@@ -1,3 +1,14 @@
+## v2.26.1 — re-corte de v2.26.0: el paquete y el registro de build decían commits distintos
+
+v2.26.0 no se publicó como definitiva: el `.fwsc` embebía el registro de **955a591a** (el `build/manifest.json`
+con el que se cortó) mientras `release/build-manifest-v2.26.0.json` decía **413fc0ca**. El sitio raíz construye su
+emulador en un worktree del commit que nombra el paquete, así que servía un emulador de 955a591 al lado de un
+registro de 413fc0ca, y el gate de Pages lo rechazó — con razón. El firmware es **el mismo**: bytes idénticos,
+mismo XIP e imagen; cambia sólo el corte, ahora borrando también `build/manifest.json` para que no herede el
+registro anterior. Se comprobó el commit embebido en el paquete contra `HEAD` antes de publicar.
+
+**Contenido sonoro**: el de v2.26.0 (NOISE RING, la quinta fuente).
+
 ## v2.26.0 — NOISE estrena una quinta fuente: RING, el siseo con altura
 
 **Lo que faltaba.** Los cuatro modos del motor eran ruido de banda ancha (ANLG, DUST) o un registro de dos niveles
