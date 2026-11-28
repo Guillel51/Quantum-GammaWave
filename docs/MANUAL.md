@@ -441,7 +441,7 @@ every engine) or with KNOB 2 (ENG) on SAVE > PRESETS. Each track's four HOME kno
 - **VOICE**: a formant voice (after klattsch): vowels, talk, breath.
 - **WHEEL**: a drawbar organ: registrations (REG), percussion (PERC: OFF, 2ND, 3RD, 2SOFT, 3SOFT, 2SLOW, 3SLOW),
   key click, drive, ROTOR (OFF, SLOW, FAST).
-- **NOISE**: coloured and metallic noise. MODE: ANLG, DUST, LFSR, META (DUST is only the crackle: at DENS 0 it still crackles softly). PEAK is its own resonance.
+- **NOISE**: coloured and metallic noise. MODE: ANLG, DUST, LFSR, META, RING (DUST is only the crackle: at DENS 0 it still crackles softly; RING multiplies the hiss by a tuned sine, so every noise component gets sidebands around the note and CRUSH moves the modulator in semitones -- bell-like air instead of hiss). PEAK is its own resonance.
 - **WTABLE**: a single-cycle wavetable. **MORPH** walks eight frames (SINE, TRIANGLE, SAW, SQUARE, PULSE 25 %, HOLLOW, METAL, VOCAL);
   it is the engine's first EDIT parameter, so the modulation matrix can move it (`E1`) with an LFO or an envelope.
   **HARM** tilts the spectrum (0 soft, 64 as the frame is, 127 bright). **UNI** adds a second, detuned copy (**DETUNE**);

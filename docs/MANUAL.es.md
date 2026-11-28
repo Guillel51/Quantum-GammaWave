@@ -452,7 +452,7 @@ click; las notas siguen.
 - **VOICE**: una voz por formantes (basada en klattsch): vocales, habla, aliento.
 - **WHEEL**: un órgano de drawbars: registraciones (REG), percusión (PERC: OFF, 2ND, 3RD, 2SOFT, 3SOFT, 2SLOW,
   3SLOW), click de tecla, drive, ROTOR (OFF, SLOW, FAST).
-- **NOISE**: ruido coloreado y metálico. MODE: ANLG, DUST, LFSR, META (DUST es solo el crepitar: con DENS en 0 igual crepita suave). PEAK es su propia resonancia.
+- **NOISE**: ruido coloreado y metálico. MODE: ANLG, DUST, LFSR, META, RING (DUST es solo el crepitar: con DENS en 0 igual crepita suave; RING multiplica el siseo por una senoide afinada, así que cada componente del ruido recibe bandas laterales alrededor de la nota y CRUSH mueve el modulador en semitonos: aire de campana en vez de siseo). PEAK es su propia resonancia.
 - **DRUM**: DRUM-X, ver [5](#5-drum-x).
 
 ### Presets Ambient & Keys (1.2-GW)

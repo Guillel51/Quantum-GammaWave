@@ -1,3 +1,28 @@
+## v2.26.0 — NOISE estrena una quinta fuente: RING, el siseo con altura
+
+**Lo que faltaba.** Los cuatro modos del motor eran ruido de banda ancha (ANLG, DUST) o un registro de dos niveles
+(LFSR, META): el motor sabía **colorear y filtrar** el ruido, pero no **afinarlo sin filtrarlo**. Entre el siseo y la
+textura atmosférica o campanosa que pide la fase, ese era el hueco.
+
+**RING**: el ruido multiplicado por una senoide afinada a la nota. Cada componente recibe dos bandas laterales
+alrededor del modulador — aire con altura, campanas, gongs, sin la banda del SVF que usa META. Comparte los controles
+que el motor ya tenía: **CRUSH es el modulador en semitonos** sobre la nota, TRK y DRIFT lo desafinan, FREQ/PEAK/COLOR
+filtran las bandas, DENSE sigue crepitando encima.
+
+- **Compatible**: el modo 4 se **añade** al final. Los 0..3 conservan nombre y sonido, y cualquier proyecto viejo
+  suena igual; la máscara satura al último modo en vez de indexar fuera de la tabla.
+- **DC**: el bloqueador que tenía META se extiende a RING (la senoide y el band-pass dejaban unos LSB de continua).
+- **Coste**: una lectura de seno y un `mulq15` por muestra, sobre estado que ya existía; sin RAM nueva. El contador de
+  instrucciones no existe en este host (`proc_pid_rusage`), así que el coste por muestra **no está medido aquí**.
+
+**Pruebas** (`tests/noise_test.c ring_mode()`, host x86-64): cinco fuentes en el descriptor con RING última, las cinco
+suenan, el espectro de RING no es el de ninguna otra (correlación 0.75 / 0.86 / 0.58 / 0.21 frente a ANLG / DUST /
+LFSR / META), sin DC, y CRUSH mueve el modulador. Todos los gates anteriores del motor siguen verdes.
+
+**No se tocaron presets**: RING se alcanza con el encoder en la página SRC del motor, y modificar un sonido de fábrica
+sólo para demostrar la función habría roto las regresiones doradas sin una razón musical. El inventario de los diez
+motores con su justificación está en `docs/FASE2_2026-11-28.md`.
+
 ## v2.25.0 — las gráficas ENV/LFO/MOD: piso degradado, pila sin peine, y una división por capa en vez de por muestra
 
 **Lo que el dueño vio** ("al tener poco attack, se pixelea") tenía dos causas distintas, y sólo una estaba arreglada: el

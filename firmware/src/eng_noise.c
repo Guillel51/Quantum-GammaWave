@@ -17,8 +17,9 @@
  * note from silence sounds the same each time), s[3] the drift target and its countdown, s[4..6] the pink
  * poles, s[7] the brown pole; ph[0] the clock phase (LFSR, META) or the hold count (CRSH), ph[1] the
  * register, the held sample or META's DC blocker, ph[2] the drift. */
-static const char *const N_NOISE_MODE[] = {"ANLG", "DUST", "LFSR", "META"};
-enum { NZ_ANLG, NZ_DUST, NZ_LFSR, NZ_META };
+static const char *const N_NOISE_MODE[] = {"ANLG", "DUST", "LFSR", "META", "RING"};   /* (v2.26.0) RING appended */
+enum { NZ_ANLG, NZ_DUST, NZ_LFSR, NZ_META, NZ_RING };   /* (v2.26.0) RING: appended, so every stored MODE keeps its
+                                                         * source (0..3 are the four the engine had) */
 static const char *const N_NOISE_LONG[] = {"L23", "L20", "L17", "L15", "L13", "L11", "L9", "L7", 0};
 static const char *const N_NOISE_META[] = {"127", "127B", "93", "63", "63B", "31", "15", "7", 0};
 static const param_desc_t NOISE_LONG = {"LEN", F_INT, 0, 127, 0, N_NOISE_LONG, 0};   /* = edit[5] but the names */
@@ -108,7 +109,9 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     int32_t banda = xamt(p, 0), evola = xamt(p, 1), hpa = p[P_MORPH];
     nz_slot_t *Z = nz_slot_of(vi);
     int32_t bp1 = Z->bp1, bp2 = Z->bp2, hslp = Z->hp;
-    uint32_t mode = (uint32_t)p[P_E0] & 3u, sel = ((uint32_t)p[P_E5] >> 4) & 7u, i;
+    uint32_t mode = (uint32_t)p[P_E0] & 7u, sel = ((uint32_t)p[P_E5] >> 4) & 7u, i;
+    if (mode > NZ_RING)
+        mode = NZ_RING;                               /* a stored value past the last mode plays the last one */
     int32_t res = p[P_E3], drft = p[P_E6], crsh = mode < NZ_LFSR ? p[P_E7] : 0;
     if (evola)                                        /* (FASE 2) EVOL: the drift deeper, so the colour wanders */
         drft = clamp(drft + evola * 96, 0, 127);
@@ -153,7 +156,8 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     {   /* level: make up most of what the filter takes from white noise (less for pink and brown), +12 dB for
          * the sparse DUST, the drift's level; Q12, mk in 1/256 octave: 2^(mk / 256), at most x 16 */
         int32_t wf = 32767 - ((colr * 230) >> 8), mk = (((((127 << 8) - cut) >> 8) * 7) * wf) >> 15;
-        mk += 214 + (mode == NZ_DUST ? 512 : 0);
+        mk += 214 + (mode == NZ_DUST ? 512 : 0) + (mode == NZ_RING ? 300 : 0);   /* (v2.26.0) RING loses half its
+                                                                                 * level to the modulator */
         if (mk > 1279)
             mk = 1279;
         gq = (4096 + ((mk & 255) << 4)) << (mk >> 8);
@@ -179,7 +183,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         if (!(reg & mask))                            /* a new note: the register from the note's seed */
             reg = (uint32_t)rng | 1u;
         reg &= mask;
-    } else if (mode == NZ_META) {
+    } else if (mode == NZ_META || mode == NZ_RING) {   /* both carry a pitch: META's period, RING's modulator */
         inc = p[P_E7] || d16 ? noise_inc(m->pitch16 + p[P_E7] * 16 + d16) : m->inc;
     }
     for (i = 0; i < n; i++) {
@@ -201,6 +205,16 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
                                                          * keeping the old phase: unsigned wrap is exact */
                 reg = (reg >> 1) ^ (-(reg & 1u) & taps);
             w = (reg & 1u) ? 12000 : -12000;
+            break;
+        }
+        case NZ_RING: {
+            /* (v2.26.0) RING: THE HISS MULTIPLIED BY A TUNED SINE. Every noise component gets a pair of sidebands
+             * around the modulator's frequency (the note's pitch, moved by CRUSH in semitones), so the broadband
+             * source turns into a clangorous, bell-like air -- a fifth texture the engine did not have: ANLG and
+             * DUST are broadband, LFSR is a square register, META is a two-level sequence. One sine read and one
+             * multiply a sample, on state the mode already had (v->ph[0]). */
+            ph += inc;
+            w = mulq15((int32_t)(noise32(&rng) >> 17) - 16384, osc_sine(ph));
             break;
         }
         default: {
@@ -243,7 +257,9 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         v1 = (v1 * bpg * 3) >> 13;
         y = v2 + (((v1 - v2) * (mix >> 3)) >> 12);
         y = soft_knee(((y >> 4) * gq) >> 8, 24000);
-        if (mode == NZ_META) {                        /* the knee bends a lopsided tone: a DC blocker, ~14 Hz */
+        if (mode == NZ_META || mode == NZ_RING) {     /* (v2.26.0) RING joins it: the modulator's own offset and
+                                                       * the band-pass leave a few LSB of DC otherwise */
+            /* the knee bends a lopsided tone: a DC blocker, ~14 Hz */
             reg += (uint32_t)(((y * 256) - (int32_t)reg) >> 9);   /* (v2.24.0) was `y << 8`: a left shift of a
                                                          * negative value is undefined, and y is negative half the
                                                          * time (the strict UBSan gate of the suite found it).
@@ -356,7 +372,7 @@ static const engine_t ENG_NOISE = {
     .name = "NOISE",
     .page_title = {"SRC", "MOVE", "CHAR"},
     .edit = {
-        {"MODE", F_ENUM, 0, 3, 0, N_NOISE_MODE, 0},
+        {"MODE", F_ENUM, 0, 4, 0, N_NOISE_MODE, 0},   /* (v2.26.0) 0..4: RING */
         {"COLOR", F_PCT, 0, 127, 64, 0, 0},
         {"FREQ", F_CUTOFF, 0, 127, 80, 0, 0},
         {"PEAK", F_PCT, 0, 127, 30, 0, 0},   /* (0.5.1: was RES, beside the FILTER page's own RES) */

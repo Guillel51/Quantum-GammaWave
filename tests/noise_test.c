@@ -453,12 +453,82 @@ static void demos(const char *dir)
     printf("noise: demos in %s: the %u presets, each playing its suggested pattern\n", dir, (uint32_t)ENG_NOISE.npresets);
 }
 
+/* ------------------------------------------------------------ (v2.26.0) RING --- */
+/* Correlation of two spectra, 1 = the same shape (used on the power spectra below, so the level does not matter). */
+static double corr(const double *a, const double *b, uint32_t n)
+{
+    double sab = 0, sa = 0, sb = 0;
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        sab += a[i] * b[i];
+        sa += a[i] * a[i];
+        sb += b[i] * b[i];
+    }
+    return sa > 0 && sb > 0 ? sab / sqrt(sa * sb) : 1.0;
+}
+/* (v2.26.0) RING, the fifth source: the hiss multiplied by a tuned sine, so every noise component gets sidebands
+ * around the note (CRUSH moves the modulator in semitones). What is checked: the knob reaches it (the descriptor's
+ * maximum and the last name), it sounds, its spectrum is not any of the other four, it carries no DC, and CRUSH
+ * moves it. The class is host x86-64. */
+static void ring_mode(void)
+{
+    static double y[5][4 * NFFT];
+    static double ps[5][NFFT / 2];
+    double psb[NFFT / 2], r[5], mean;
+    int16_t e[8];
+    uint32_t k, i;
+    const param_desc_t *d = &ENG_NOISE.edit[0];   /* MODE, the first knob */
+    /* the descriptor is the NOISE engine's: MODE 0..4 with RING last, and the four of before keep their names */
+    check("RING: MODE offers five sources and RING is the last, the four of before unchanged",
+          d && d->max == 4 && d->names && !strcmp(d->names[4], "RING") && !strcmp(d->names[0], "ANLG") &&
+              !strcmp(d->names[3], "META"));
+    for (k = 0; k < 5u; k++) {
+        for (i = 0; i < 8u; i++)
+            e[i] = ENG_NOISE.presets[0].e[i];
+        e[0] = (int16_t)k;                           /* MODE */
+        e[5] = 0;                                    /* DENSE off: the same source work for every mode */
+        e[6] = 0;                                    /* no drift */
+        e[7] = 12;                                   /* CRUSH: the modulator 12 st up, audible in every mode that
+                                                      * reads it */
+        voice_render(e, 60, y[k], 4 * NFFT);
+        spectrum(y[k], 4, ps[k]);
+        r[k] = rms(y[k], 4 * NFFT, &mean);
+    }
+    for (k = 0; k < 5u; k++) {
+        char nm[64];
+        snprintf(nm, sizeof nm, "RING: %s still sounds", d->names[k]);
+        check(nm, r[k] > 0.004);
+    }
+    for (k = 0; k < 4u; k++) {
+        char nm[96];
+        double c = corr(ps[4], ps[k], NFFT / 2);
+        snprintf(nm, sizeof nm, "RING: its spectrum is its own, not %s (correlation %.2f < 0.90)", d->names[k], c);
+        check(nm, c < 0.90);
+    }
+    check("RING: no DC into the voice (the engine's blocker holds)", mean < 0.01 && mean > -0.01);
+    {   /* CRUSH is the modulator: two settings, two spectra */
+        double c;
+        int16_t e2[8];
+        for (i = 0; i < 8u; i++)
+            e2[i] = ENG_NOISE.presets[0].e[i];
+        e2[0] = 4;                                   /* RING */
+        e2[5] = 0;
+        e2[6] = 0;
+        e2[7] = 0;
+        voice_render(e2, 60, y[0], 4 * NFFT);
+        spectrum(y[0], 4, psb);
+        c = corr(ps[4], psb, NFFT / 2);
+        check("RING: CRUSH moves the modulator (12 st up is a different spectrum)", c < 0.95);
+    }
+}
+
 int main(int argc, char **argv)
 {
     voices_boot();   /* (FASE 1/8) the factory library is decoded in .bss, as the sine is */
     colour();
     tracking();
     clock_test();
+    ring_mode();
     dc_and_clip();
     determinism();
     if (!getenv("NOCOST"))
