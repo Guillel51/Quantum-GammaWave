@@ -1,3 +1,22 @@
+## v2.24.1 — el paquete se corta en su propio commit (el gate de Pages tenía razón)
+
+**Qué pasó.** v2.24.0 se construyó dos veces: la primera en `cb93a1b0` (PANEL Y) y la segunda en `b0ef9090` (el arreglo
+de UB en NOISE). El arreglo compila a las mismas instrucciones, así que el segundo `./build.sh --release` reutilizó el
+paquete y salió **byte a byte idéntico**: mismo SHA-256 `4e051839…`. El registro que viaja **dentro** del `.fwsc`
+seguía nombrando `cb93a1b0`, mientras `release/build-manifest-v2.24.0.json` y los manifiestos laterales ya nombraban
+`b0ef9090` — los mismos bytes, dos commits distintos según el archivo que se mire.
+
+**Quién lo encontró.** El workflow `emulator` es el único publicador de Pages y su último paso compara el sitio
+publicado con el release: **falló** en `75bd13e7` con "the published site serves the signed release (root) and this
+build (/preview)". El sitio sirvió el paquete correcto (`/firmware/felucca-2.24.0.fwsc`, SHA-256 verificado) con una
+etiqueta de commit que no era la del manifiesto. No se declaró publicada la versión con ese gate en rojo.
+
+**La corrección.** v2.24.1 corta el paquete desde cero en su propio commit (`rm build/felucca.fwsc` antes del build,
+así el manifiesto empotrado se regenera): un paquete nuevo, un SHA-256 nuevo y un solo commit nombrado por el `.fwsc`,
+el build-manifest, los manifiestos laterales, `versions.json`, el emulador y el instalador. Sin cambios de código ni de
+sonido respecto de v2.24.0 (misma fuente, misma versión de firmware en su contenido): lo que cambia es que la
+trazabilidad es una sola.
+
 ## v2.24.0 — PANEL Y eliminado: el panel vuelve a ser la franja superior, para siempre
 
 **La opción se elimina, no se esconde.** `MENU > EXTRA > PANEL Y` (1.4.11 .. v2.23.0) elegía qué franja de 240 filas
