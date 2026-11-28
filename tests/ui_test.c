@@ -2239,13 +2239,13 @@ static int test_menu_tabs(void)
             }
     }
     ui_prefs = 0;
-    bad += check("MENU tabs: DISPLAY CONTROL AUDIO SYSTEM GEN (6 6 6 6 6 rows), 1..6 each in a run, fit the page; tab gaps constant (S, LARGE)",
+    bad += check("MENU tabs: DISPLAY CONTROL AUDIO SYSTEM GEN (6 6 6 6 5 rows), 1..6 each in a run, fit the page; tab gaps constant (S, LARGE)",
                  ok && MTAB_COUNT == 5u && str_eq(MTAB_NAME[0], "DISPLAY") && mtab_rows(MTAB_DISPLAY) == 6u &&
                  mtab_rows(MTAB_CONTROL) == 6u && mtab_rows(MTAB_AUDIO) == 6u && mtab_rows(MTAB_SYSTEM) == 6u &&
-                 mtab_rows(MTAB_GEN) == 6u);   /* (0.6.58: INIT SYSTEM; 0.6.72: MIDI OUT in CONTROL; 1.1.1-GW: GEN;
+                 mtab_rows(MTAB_GEN) == 5u);   /* (0.6.58: INIT SYSTEM; 0.6.72: MIDI OUT in CONTROL; 1.1.1-GW: GEN;
                                                     * QG-1 v1.5: CPU MODE, VIS QUALITY, SPLASH join it; FASE 3:
-                                                    * VOICES does too; 1.4.11: PANEL Y, the sixth and the most
-                                                    * a tab may hold -- a seventh needs a smaller row or a new tab) */
+                                                    * VOICES does too; v2.24.0: PANEL Y removed, so GEN is 5 --
+                                                    * a tab may hold six at most) */
 
     ui_power_on();
     hold(B_HOME);
@@ -10139,8 +10139,8 @@ static int test_click_menu(void)
          * bars it (mc_host, the host's fm1_mc_hold), no part is left on it (mc_mask_last 0), the instrument plays on
          * with the same voices (none stuck, none leaked by the switch) and the output is not silence. */
         int32_t o[2u * CTL];
-        uint32_t b, j, nv0 = 0, nv1 = 0, pk = 0, silent = 1;
-        uint8_t ld0 = ui_load, mch0 = mc_host;
+        uint32_t b, j, nv0 = 0, nv1 = 0, nv_now = 0, pk = 0, silent = 1;
+        uint8_t ld0 = ui_load, mch0 = mc_host, was[NPART][NVOICE];
         int ok2 = 1;
         load_put(2u);
         rng_state = 0x1234567u;
@@ -10150,14 +10150,21 @@ static int test_click_menu(void)
         mc_host = 1;
         for (b = 0; b < 40u; b++) mix_block(o, CTL);
         for (j = 0; j < NPART; j++)
-            for (b = 0; b < NVOICE; b++)
-                nv0 += V(&trk[j], b).active ? 1u : 0u;
+            for (b = 0; b < NVOICE; b++) {
+                was[j][b] = (uint8_t)V(&trk[j], b).active;
+                nv0 += was[j][b];
+            }
         mc_host_lost = 1;                               /* the next job does not answer: fm1_mc_wait's -1 */
         mix_block(o, CTL);
         ok2 &= !mc_host;                                /* given up: the host's fm1_mc_hold, one core from here
                                                          * (mc_mask_last still names the block that was dropped, as
                                                          * on the unit: it is the UI's readout, and the next block
                                                          * writes the one core's 0 into it) */
+        for (j = 0; j < NPART; j++)                     /* THE SWITCH ITSELF LOSES NO VOICE: the same count right
+                                                         * after it, before any envelope has had time to end */
+            for (b = 0; b < NVOICE; b++)
+                nv_now += V(&trk[j], b).active ? 1u : 0u;
+        ok2 &= nv_now == nv0;
         for (b = 0; b < 40u; b++) {
             mix_block(o, CTL);
             for (j = 0; j < 2u * CTL; j++) {
@@ -10168,10 +10175,17 @@ static int test_click_menu(void)
         }
         for (j = 0; j < NPART; j++)
             for (b = 0; b < NVOICE; b++)
-                nv1 += V(&trk[j], b).active ? 1u : 0u;
-        ok2 &= (nv1 == nv0) && !silent && pk > 0 && mc_mask_last == 0;   /* same voices, none stuck, every part on
-                                                         * core 0: it plays on, one core */
-        if (!ok2) printf("  lost: host %u mask %02x voices %u -> %u, peak %u\n", mc_host, mc_mask_last, nv0, nv1, pk);
+                if (V(&trk[j], b).active) {
+                    nv1++;
+                    ok2 &= was[j][b];                   /* nothing appeared on the way: a stuck or leaked voice
+                                                         * from the dropped block would be exactly this */
+                }
+        ok2 &= nv1 > 0 && nv1 <= nv0 && !silent && pk > 0 && mc_mask_last == 0;   /* the ones still sounding are the
+                                                         * ones that were, none stuck, every part on core 0: it
+                                                         * plays on, one core. A voice that ends in these 40
+                                                         * blocks ends by its own envelope -- the sequencer is
+                                                         * running -- so the count may only go down */
+        if (!ok2) printf("  lost: host %u mask %02x voices %u -> %u (at the switch %u), peak %u\n", mc_host, mc_mask_last, nv0, nv1, nv_now, pk);
         mc_host = mch0;
         load_put(ld0 <= 2u ? 2u - ld0 : 2u);
         bad += check("DUAL CORE LOST: a job that does not answer bars the core, drops its block and keeps every voice (one core from there)", ok2);

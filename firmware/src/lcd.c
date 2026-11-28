@@ -52,13 +52,15 @@ static void lcd_data(const void *p, uint32_t n)
  * 80 the picture sits 80 rows below where it is written, so the top third of every screen (the header and the page
  * titles) is off the glass and the bottom third shows memory nobody draws in. `off N` in the console moves the window
  * and forces a full redraw, so which slice this unit has is a thing the owner can see, not a thing to guess.
- * (1.4.11) It is a saved setting now -- MENU > EXTRA > PANEL Y, panel.c settings_yoff -- and its storage lives in
- * gfx.c, declared in hal/fm1_lcd_hw.h, so the host harness and the emulator (which stub lcd_fill / lcd_blit) have
- * it too. */
+ * (v2.24.0) THE SLICE IS NO LONGER A SETTING. 1.4.11 made it MENU > EXTRA > PANEL Y, saved in the settings record;
+ * that row, its byte and the console setter were removed and the panel is the top slice again -- frame-memory rows
+ * 0..239, what every build before 1.4.11 assumed, what the published ST7789 table drives and what a fresh unit shows.
+ * A record that carried 80 is migrated to 0 when it is imported (settings_persist.c), so there is no offset left to
+ * apply here: the UI's coordinates are the frame-memory coordinates. `off` in the console reports the slice for
+ * maintenance instead of changing it. */
 
-/* the raw window command: frame-memory coordinates. The callers that take the UI's 240x240 coordinates add
- * lcd_yoff themselves (lcd_fill, lcd_blit); the ones that address the memory directly (lcd_gdram_clear, and the
- * full-screen fill's other slice) do not. */
+/* the raw window command: frame-memory coordinates, which since v2.24.0 are the UI's own (the panel is the top
+ * 240-row slice; see above). The full-screen fill's other rows and lcd_gdram_clear address the memory directly. */
 static void lcd_window(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1)
 {
     lcd_sync();
@@ -107,7 +109,7 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
     k = 240u / w * w;                       /* whole rows per transfer (narrow fills: one DMA) */
     for (i = 0; i < k; i++)
         lcd_fillbuf[i] = (uint16_t)sw;
-    lcd_window(x, y + lcd_yoff, x + w - 1u, y + h - 1u + lcd_yoff);   /* (1.4.11) onto the panel's slice */
+    lcd_window(x, y, x + w - 1u, y + h - 1u);
     for (n = w * h; n; n -= k) {
         if (k > n)
             k = n;
@@ -119,10 +121,10 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
      * startup background across the bottom of the screen for the rest of the session, and it changes colour
      * with the palette without them. The clamp above still keeps every other fill inside the panel. */
     if (!x && !y && w == 240u && h == 240u) {
-        /* (1.4.8) whichever rows the UI's slice leaves out: 240..319 at offset 0, 0..(off-1) at offset 80 */
-        uint32_t g0 = lcd_yoff ? 0u : 240u, g1 = lcd_yoff ? lcd_yoff - 1u : 319u;
-        lcd_window(0, g0, 239u, g1);
-        for (n = (g1 - g0 + 1u) * 240u; n; n -= 240u)  /* 240 at a time (lcd_fillbuf's size) */
+        /* (v2.24.0) the panel is the top slice, so the rows it does not show are always 240..319: no offset to
+         * choose between any more */
+        lcd_window(0, 240u, 239u, 319u);
+        for (n = 80u * 240u; n; n -= 240u)             /* 240 at a time (lcd_fillbuf's size) */
             lcd_data(lcd_fillbuf, 240u * 2u);
     }
 }
@@ -131,7 +133,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 {
     if (!w || !h)
         return;
-    lcd_window(x, y + lcd_yoff, x + w - 1u, y + h - 1u + lcd_yoff);   /* (1.4.11) onto the panel's slice */
+    lcd_window(x, y, x + w - 1u, y + h - 1u);
     lcd_data(px, w * h * 2u);
 }
 

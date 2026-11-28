@@ -240,7 +240,7 @@ static void con_status(void)
     con_kv("playing", song.playing);
     con_kv("boots", (int32_t)felucca_dbg.boots);
     con_kv("lcd_timeouts", (int32_t)fm1_lcd_timeouts);   /* (1.4.7) a pixel transfer that ran past its bound */
-    con_kv("lcd_off", (int32_t)lcd_yoff);                /* (1.4.8) the frame-memory row the UI's row 0 lands on */
+    con_kv("lcd_off", 0);                               /* (v2.24.0) fixed at the top slice: the row the UI's row 0 lands on */
     con_kv("usb_resets", (int32_t)usb.resets);
     con_kv("usb_sof", (int32_t)usb.sof_seen);
     con_kv("usb_suspends", (int32_t)usb.suspends);
@@ -476,17 +476,10 @@ static void con_exec(const char *p)
         con_mem();
     else if (con_word(&p, "params"))
         con_params();
-    else if (con_word(&p, "off")) {              /* (1.4.8/1.4.11) the panel's 240-row slice: same setting as the menu */
-        int ok = 0;
-        uint32_t v = con_num(&p, &ok);
-        if (ok) {
-            settings_yoff = (uint8_t)(v ? 1u : 0u);    /* MENU > EXTRA > PANEL Y, so it survives the reboot */
-            lcd_yoff = settings_yoff ? 80u : 0u;
-            settings_save();
-            ui.force = 1;                              /* main.c redraws with the whole 240x240 and the other slice */
-        }
-        con_kv("off", (int32_t)lcd_yoff);
-    }
+    else if (con_word(&p, "off"))                /* (v2.24.0) read-only: the panel is the top slice, always. It used
+                                                 * to set the other one (1.4.8/1.4.11, MENU > EXTRA > PANEL Y); the
+                                                 * report stays for maintenance, the setter does not. */
+        con_kv("off", 0);
     else if (con_word(&p, "memr"))
         con_memr(p);
 #if FELUCCA_FLASH

@@ -67,8 +67,10 @@ static int settings_import(persist_t *p, int n)
         p->favorites.factory[15][20] = 0;
     if (p->favorites.factory[15][21] > 2u)         /* CPU MODE: unknown = AUTO */
         p->favorites.factory[15][21] = 0;
-    if (p->favorites.factory[15][16] > 1u)         /* (1.4.11) PANEL Y: unknown = rows 0..239 */
-        p->favorites.factory[15][16] = 0;
+    p->favorites.factory[15][16] = 0;              /* (v2.24.0) PANEL Y retired: a record of 1.4.11..v2.23.0 could
+                                                    * carry 1 (rows 80..319) there; it is cleared on import, so
+                                                    * the panel comes back at 0 TOP on the next boot and an imported
+                                                    * settings file cannot turn it back on */
     p->magic = PERSIST_MAGIC;
     p->palette = palette_to_stored(palette_from_stored(p->palette));
     settings.magic = SETTINGS_MAGIC;
@@ -77,7 +79,6 @@ static int settings_import(persist_t *p, int n)
     settings.zoom = p->zoom;
     settings_hold = (uint8_t)hold_from_stored(p->bold);
     settings_leds = (uint8_t)leds_from_stored(p->zoom);
-    settings_yoff = p->favorites.factory[15][16] & 1u;   /* (1.4.11) PANEL Y */
 #ifdef FELUCCA_FAVORITES
     memcpy(&favorites, &p->favorites, sizeof favorites);
     favorites.filter = favorites.filter == 1u;
@@ -142,6 +143,7 @@ static void settings_export(persist_t *p)
 #endif
     memcpy(p->tune, tune_slot, sizeof p->tune);   /* (FASE 7) the temperaments */
     memcpy(&p->favorites.factory[15][0], midi_learn_map, sizeof midi_learn_map);   /* (1.9.2) the MIDI Learn map */
-    p->favorites.factory[15][16] = settings_yoff;   /* (1.4.11) PANEL Y, after the copy of the live favorites: that
-                                                     * copy is what would otherwise put the byte back */
+    p->favorites.factory[15][16] = 0;               /* (v2.24.0) PANEL Y retired: the copy of the live favorites above
+                                                     * must not carry a stale byte, and a save writes the fixed
+                                                     * top slice */
 }

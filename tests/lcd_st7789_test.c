@@ -91,7 +91,7 @@ static void fm1_lcd_send_data(const void *p, uint32_t n)
 }
 
 /* (1.4.11) the panel's slice: gfx.c owns it in the firmware, and this TU builds lcd.c without gfx.c */
-uint32_t lcd_yoff;
+
 
 #include "../firmware/src/lcd.c"                       /* the real thing: lcd_init, lcd_fill, lcd_blit */
 
@@ -217,25 +217,19 @@ int main(void)
     lcd_fill(0, 240, 10, 10, 0);
     bad += check("a fill outside the panel writes nothing", px_written == 0u && out_of_range == 0u);
 
-    /* (6) PANEL Y (1.4.11): the panel may be bonded to rows 80..319 instead of 0..239. The setting moves the UI's
-     *     window onto that slice and a whole-screen fill clears the rows the slice leaves out, so no band of an
-     *     earlier background can survive on either bonding. */
-    lcd_yoff = 80u;
+    /* (6) v2.24.0: the panel is the TOP slice, always. PANEL Y and lcd_yoff were removed (MENU > EXTRA, its byte, the
+     *     console setter), so the UI's row 0 is frame-memory row 0 and a whole-screen fill still clears the rows the
+     *     panel does not show (240..319), which is what stops a band of the startup background surviving there. */
     panel_reset();
     lcd_fill(0, 0, 240, 240, 0x7777u);
-    bad += check("PANEL Y 80: a whole-screen fill also clears rows 0..79, the slice it leaves out",
-                 ay0 == 0u && ay1 == 79u && rows_of_colour(0x7777u) == GH);
-    panel_reset();
-    lcd_fill(0, 0, 240, 1, 0x1111u);
-    bad += check("PANEL Y 80: the UI's row 0 is written to frame-memory row 80", ay0 == 80u && ay1 == 80u);
-    lcd_yoff = 0u;
-    panel_reset();
-    lcd_fill(0, 0, 240, 240, 0x7777u);
-    bad += check("PANEL Y 0 (the default): a whole-screen fill still clears rows 240..319",
+    bad += check("the top slice: a whole-screen fill also clears rows 240..319, the rows the panel does not show",
                  ay0 == 240u && ay1 == 319u && rows_of_colour(0x7777u) == GH);
     panel_reset();
     lcd_fill(0, 0, 240, 1, 0x1111u);
-    bad += check("PANEL Y 0: the UI's row 0 is frame-memory row 0", ay0 == 0u && ay1 == 0u);
+    bad += check("the top slice: the UI's row 0 is frame-memory row 0", ay0 == 0u && ay1 == 0u);
+    panel_reset();
+    lcd_blit(0, 239, 240, 1, (const uint16_t *)gdram);
+    bad += check("the top slice: the UI's last row is frame-memory row 239 (no offset anywhere)", ay0 == 239u && ay1 == 239u);
 
     printf(bad ? "lcd: %d FAILED\n" : "lcd: all passed\n", bad);
     return !!bad;

@@ -191,18 +191,17 @@ int main(void)
         p = original; assert(settings_import(&p, sizeof p) == 1);
     }
 #endif
-    {   /* (1.4.11) PANEL Y (lcd.c lcd_yoff, MENU > EXTRA): 0 or 1 in favorites.factory[15][16]; 0 in every older
-         * record, so nothing moves; unknown reads as 0; a save carries it back through the export */
+    {   /* (v2.24.0) PANEL Y was removed (MENU > EXTRA, settings_yoff, lcd_yoff): its byte in favorites.factory[15][16]
+         * must come back 0 for a record of 1.4.11..v2.23.0 that still carries 1, and a save must write 0 -- so an
+         * imported settings file cannot turn the other slice back on */
         persist_t q;
         p = original; p.favorites.factory[15][16] = 1u;
-        assert(settings_import(&p, sizeof p) == 1 && settings_yoff == 1u);
+        assert(settings_import(&p, sizeof p) == 1 && p.favorites.factory[15][16] == 0u);
         p = original; p.favorites.factory[15][16] = 7u;
-        assert(settings_import(&p, sizeof p) == 1 && settings_yoff == 0u && p.favorites.factory[15][16] == 0u);
-        p = original; assert(settings_import(&p, sizeof p) == 1 && settings_yoff == 0u);
-        settings_yoff = 1u;
-        q = p; settings_export(&q); assert(q.favorites.factory[15][16] == 1u);
-        settings_yoff = 0u;
-        settings_export(&q); assert(q.favorites.factory[15][16] == 0u);
+        assert(settings_import(&p, sizeof p) == 1 && p.favorites.factory[15][16] == 0u);
+        p = original; assert(settings_import(&p, sizeof p) == 1 && p.favorites.factory[15][16] == 0u);
+        p.favorites.factory[15][16] = 1u;             /* the live copy too, as a stale favourites bank would */
+        q = p; settings_export(&q); assert(q.favorites.factory[15][16] == 0u);
     }
     assert(settings_import(&p, 3) == 0 && settings_import(&p, -1) == 0);
     assert(settings_import(&p, sizeof p - 1) == 0);

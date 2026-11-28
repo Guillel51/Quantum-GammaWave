@@ -1,3 +1,40 @@
+## v2.24.0 — PANEL Y eliminado: el panel vuelve a ser la franja superior, para siempre
+
+**La opción se elimina, no se esconde.** `MENU > EXTRA > PANEL Y` (1.4.11 .. v2.23.0) elegía qué franja de 240 filas
+de la memoria de cuadro 240x320 mostraba el panel: `0 TOP` (filas 0..239) o `80 LOW` (filas 80..319). Era un interruptor
+de puesta en marcha de cuando la unión del panel todavía era una incógnita; el firmware publicado y toda build anterior
+a 1.4.11 asumen la franja superior, que es la que la unidad muestra. Se fueron juntos, para que nada pueda devolverlo:
+la fila (`MI_YOFF`) y sus dos nombres, `settings_yoff` (`panel.c`) y `lcd_yoff` (`gfx.c`, `hal/fm1_lcd_hw.h`) con los
+desplazamientos que sumaban en `lcd_window`, `lcd_fill` y `lcd_blit` y la rama del borrado de pantalla completa, y el
+setter del consola (`off N`, que además lo guardaba). `off` **informa** `off=0` y ya no cambia nada: el diagnóstico de
+LCD que usa mantenimiento sigue ahí.
+
+**`0 TOP` es el valor efectivo en todos los caminos.** `settings_persist.c` escribe el byte `favorites.factory[15][16]`
+como 0 al guardar y lo fuerza a 0 al importar, así que un registro de 2.x que traiga `1`, un archivo de ajustes
+importado o un banco de favoritos viejo vuelven a `0 TOP` en el arranque siguiente y no pueden reactivar la otra franja.
+Arranque limpio, importación, reinicio y proyecto antiguo terminan todos con la fila 0 de la UI en la fila 0 de la
+memoria de cuadro.
+
+**Pruebas que lo fijan.** `tests/settings_test.c`: un `1` y un `7` viejos importan como `0`, y un guardado escribe `0`
+incluso con el byte vivo sucio. `tests/lcd_st7789_test.c`: fila 0 → fila 0, fila 239 → fila 239, y el relleno de
+pantalla completa sigue limpiando 240..319 (la banda que el panel no muestra). `tests/ui_test.c`: la pestaña EXTRA
+queda en cinco filas.
+
+**Sitio y documentación corregidos.** El portal y el emulador decían **283 sonidos y 19 paletas** en el texto de
+portada, la etiqueta de la portada y el título del emulador: son **296 presets de fábrica navegables** (298 entradas
+menos los dos kits DRUM legacy, que se conservan sin aparecer en la lista) y **22 paletas**. Corregido en
+`web/site/index.html`, `site/index.html`, `web/emu/index.html`, `site/emulator/index.html` y las tres lenguas de
+`i18n.js` (la clave es el texto fuente, así que la traducción sigue aplicando). `README`, `fmhub.json` y el
+`CHANGELOG` ya decían 296 y no se tocaron. `docs/EXTRA_AUDIT.md` documenta la eliminación y la migración.
+
+**Una prueba corregida, no debilitada.** La prueba `DUAL CORE LOST` de `tests/ui_test.c` comparaba el número de voces
+40 bloques después de perder el segundo núcleo y exigía igualdad exacta: eso confunde "el cambio no se lleva ninguna
+voz" con "ninguna nota termina en 40 bloques", y con la pestaña EXTRA más corta una nota del secuenciador terminaba
+dentro de la ventana y la prueba fallaba sin que hubiera nada roto. Ahora fija lo que el camino sí garantiza: el mismo
+número de voces **inmediatamente después** del bloque perdido, ninguna voz que aparezca después (una colgada o
+filtrada sería exactamente eso), el recuento sólo puede bajar (una nota que termina lo hace por su propia envolvente),
+salida no silenciosa y `mc_mask_last` en cero.
+
 ## v2.23.0 — PHASE gana su décima forma: RECT, el coseno rectificado
 
 **Una función sonora nueva, con ruta DSP, valor neutro y prueba de punta a punta.** PHASE ofrecía nueve formas

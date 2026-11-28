@@ -32,10 +32,9 @@
 #define FM1_LCD_DO (1u << 10)
 
 static uint32_t fm1_lcd_timeouts;
-/* (1.4.11) the frame-memory row the UI's row 0 lands on: 0 or 80, the 240-row slice of the controller's 240x320 the
- * panel is bonded to. Defined in gfx.c (every translation unit builds it; the host harness and the emulator stub
- * lcd.c); set from MENU > EXTRA > PANEL Y and used by lcd_window and the full-screen clear. */
-extern uint32_t lcd_yoff;
+/* (v2.24.0) there is no row offset any more: the panel is the top 240-row slice of the controller's 240x320, so the
+ * UI's row 0 is frame-memory row 0. 1.4.11..v2.23.0 had `lcd_yoff` here, set by MENU > EXTRA > PANEL Y; the row, its
+ * byte and its setter were removed together and the settings record is migrated to 0 TOP on import. */
 static uint32_t fm1_lcd_bytes;      /* (1.4.7) the size of the transfer fm1_lcd_wait is about to wait for */
 
 FM1_INLINE void fm1_lcd_hw_init(void)
