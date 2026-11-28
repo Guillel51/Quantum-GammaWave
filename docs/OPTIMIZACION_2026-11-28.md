@@ -73,9 +73,12 @@ profundidad pasa por aquí, así que un arreglo en él vale para todas las gráf
    ataque corto dibujaba un peine de seis barras verticales detrás del borde frontal: eso era el "se pixelea" que
    quedaba en ENV. Ahora la capa que el usuario edita conserva el borde vertical limpio y las de atrás se interpolan
    como cualquier segmento: la pila se lee como cinco curvas que retroceden.
-3. **Una división por capa, no por muestra.** `sw / (QZ_N - 1)` se calculaba en el piso y otra vez en la x de cada
-   muestra: 162 divisiones por capa, 972 por fotograma en las páginas de pila, en un núcleo donde dividir es una
-   llamada. Queda una por capa.
+3. **La división por muestra se intentó quitar y se revirtió, con el gate como evidencia.** `sw / (QZ_N - 1)` en la
+   x de cada muestra son 162 divisiones por capa (972 por fotograma) en un núcleo donde dividir es una llamada.
+   Sacarla del bucle cambia los píxeles: `i * sw / (QZ_N - 1)` redondea después del producto, `i * (sw / (QZ_N - 1))`
+   trunca, las columnas se mueven hasta un píxel y las capas de atrás dejan de cerrar su parte plana con el release.
+   `tests/ui_pixels.py` lo reportó en **42 frames** y la imagen revisada lo confirmó; se revirtió. Queda anotado en
+   el código para que no se reintente a ciegas: no es un intercambio que valga la pena.
 
 **Verificación visual**: `build/ui_new/ppm/GREY_env.ppm` antes y después (revisados a mano, 3×), lint de alineación
 0 hallazgos, 0 tintas sobre su propio color, 0 píxeles GREY/MONO fuera de gris/neutro. Referencia de píxeles

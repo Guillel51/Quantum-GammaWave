@@ -16,15 +16,17 @@ TILT, así que vale para todas las gráficas de ese tipo):
 - **el tramo casi vertical es sólo de la capa frontal**; las de atrás se interpolan como cualquier segmento, así que
   la pila son cinco curvas que retroceden en vez de seis barras.
 
-**Y una división por capa, no por muestra.** `sw / (QZ_N - 1)` estaba escrita en el ancho del piso y otra vez en la x
-de cada muestra: 162 divisiones por capa, 972 por fotograma en las páginas que usan la pila, en un núcleo donde dividir
-es una llamada. Queda **una por capa** (seis por fotograma) y los píxeles intentados son los mismos.
+**Una división por muestra: se intentó quitarla y el gate de píxeles tenía razón.** `sw / (QZ_N - 1)` en la x de cada
+muestra son 162 divisiones por capa (972 por fotograma) en un núcleo donde dividir es una llamada, y sacarla del
+bucle parecía gratis. No lo es: `i * sw / (QZ_N - 1)` redondea después del producto y `i * (sw / (QZ_N - 1))` trunca,
+así que las columnas se mueven hasta un píxel, la parte plana de las capas deja de encontrarse con su release y la
+pila se lee rota — el gate lo encontró en **42 frames**. Se revirtió: una división por muestra no vale una curva que
+ya no cierra. Queda documentado en el código para que nadie lo reintente a ciegas.
 
-**Cifras** (build AC791N, limpio, mismo commit): XIP **573 212 B** (+144 B frente a 573 068 de v2.24.1), imagen
-577 992 B de 583 612 (**5 620 B libres**), `.data+.bss` **90 624 B** (sin cambio), POOL 303 836 B (spare 16 672),
-LOWBUF 28 408 B. El cambio **cuesta** 144 B de XIP y **no** recupera flash: esta fase no encontró una optimización
-estructural segura dentro del presupuesto de verificación, y no se inventó una (el informe
-`docs/OPTIMIZACION_2026-11-28.md` deja medidos los candidatos y por qué no se tocaron). Registros de píxeles: 90
+**Cifras** (build AC791N, limpio, mismo commit): XIP e imagen según `release/build-manifest-v2.25.0.json`, con
+`.data+.bss` **90 624 B** (sin cambio), POOL 303 836 B (spare 16 672) y LOWBUF 28 408 B. El cambio **cuesta** XIP y **no** recupera flash: esta fase no encontró una optimización estructural segura dentro del
+presupuesto de verificación, y no se inventó una (el informe `docs/OPTIMIZACION_2026-11-28.md` deja medidos los
+candidatos y por qué no se tocaron). Registros de píxeles: 90
 frames rebasados tras revisarlos (ENV/ENV DEST en las 22 paletas × estilos: piso y pila; splash/ABOUT: la versión).
 
 ## v2.24.1 — el paquete se corta en su propio commit (el gate de Pages tenía razón)

@@ -156,11 +156,12 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
         int32_t ox = q->x0 + k * q->dx, oy = q->y0 + (q->h - sh) - k * q->dy;
         uint16_t ink = qz_ink(q, k);
         int32_t px = 0, py = 0, x;
-        /* (v2.25.0) THE COLUMN STEP IS ONE DIVISION A LAYER, NOT ONE A SAMPLE. `sw / (QZ_N - 1)` was spelled out in
-         * the glow's width and again in every sample's x: 162 integer divides a layer, 972 a frame across the five
-         * pages that use this routine, on a core where a divide is a call. Hoisted here it is six divisions a frame
-         * and the pixels are identical. */
-        const int32_t step = sw / (QZ_N - 1);
+        /* (v2.25.0) THE COLUMN STEP IS NOT HOISTED, AND HERE IS WHY. `sw / (QZ_N - 1)` in the sample's x costs 162
+         * integer divides a layer, and computing it once looked free -- it is not: `i * sw / (QZ_N - 1)` rounds
+         * after the multiply, so every sample keeps its own fraction of the width, and `i * (sw / (QZ_N - 1))`
+         * truncates it. The columns move by up to a pixel, the depth layers' flat parts stop meeting their release
+         * and the stack reads as broken -- the pixel gate caught it on 42 frames. A divide saved per sample is not
+         * worth a curve that no longer joins. */
         for (i = 0; i < QZ_N; i++) {                /* the samples the pages read as numbers (qz_v) */
             int32_t v = fn(ctx, k, i * 1000 / (QZ_N - 1));
             qz_v[i] = (int16_t)clamp(v, 0, 1000);
@@ -174,11 +175,11 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
          * fps and this replaced 95 calls with ~210, measured in ui_render's cost pass. */
         (void)x;
         for (i = 0; i < QZ_N; i++) {                /* the under-glow: what the front curve stands on */
-            int32_t sx = ox + i * step;
+            int32_t sx = ox + i * sw / (QZ_N - 1);
             int32_t y = oy + sh - qz_v[i] * sh / 1000;
             if (k == 0 && gl0) {                     /* the front curve's floor: three rows, each one further
                                                       * into the page's ground (a fill would hide the layers) */
-                int32_t fw = step + 1;
+                int32_t fw = sw / (QZ_N - 1) + 1;
                 cv_rect(sx, y + 1, fw, 1, gl0);
                 cv_rect(sx, y + 2, fw, 1, gl1);
                 if (y + 3 < q->y0 + q->h)            /* never past the box the page gave the stack */
