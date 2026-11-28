@@ -138,12 +138,29 @@ static __attribute__((noinline)) void qz_set(qz_t *q, int32_t x0, int32_t y0, in
 static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void *ctx)
 {
     int32_t k, i;
+    /* (v2.25.0) THE FRONT CURVE STANDS ON A GRADED FLOOR, NOT A BAR. The under-glow was two rows of one flat colour,
+     * so at a short attack -- where the curve's own rise is a clean vertical edge -- the strip under it read as a
+     * hard band that ended where the ink ended, and the depth stack had nothing under its front layer to stand on.
+     * Three rows now, each mixed further into the page's ground (the same T_BG mix the depth layers use, so MONO
+     * stays black and PAPER fades towards its paper): the floor follows the curve and dissolves into the page
+     * instead of stopping at a line. Two more ux_mix() calls per curve, computed once, and one more 1-row rect a
+     * sample in the front layer only. */
+    uint16_t gl0 = q->glow, gl1 = 0, gl2 = 0;
+    if (gl0) {
+        gl1 = ux_mix(T_BG, gl0, 38);
+        gl2 = ux_mix(T_BG, gl0, 76);
+    }
     for (k = q->n - 1; k >= 0; k--) {                /* back to front, so the near layer is never covered */
         int32_t sw = q->w * 1000 / (1000 + k * q->sx);
         int32_t sh = q->h * 1000 / (1000 + k * q->sy);
         int32_t ox = q->x0 + k * q->dx, oy = q->y0 + (q->h - sh) - k * q->dy;
         uint16_t ink = qz_ink(q, k);
         int32_t px = 0, py = 0, x;
+        /* (v2.25.0) THE COLUMN STEP IS ONE DIVISION A LAYER, NOT ONE A SAMPLE. `sw / (QZ_N - 1)` was spelled out in
+         * the glow's width and again in every sample's x: 162 integer divides a layer, 972 a frame across the five
+         * pages that use this routine, on a core where a divide is a call. Hoisted here it is six divisions a frame
+         * and the pixels are identical. */
+        const int32_t step = sw / (QZ_N - 1);
         for (i = 0; i < QZ_N; i++) {                /* the samples the pages read as numbers (qz_v) */
             int32_t v = fn(ctx, k, i * 1000 / (QZ_N - 1));
             qz_v[i] = (int16_t)clamp(v, 0, 1000);
@@ -157,10 +174,16 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
          * fps and this replaced 95 calls with ~210, measured in ui_render's cost pass. */
         (void)x;
         for (i = 0; i < QZ_N; i++) {                /* the under-glow: what the front curve stands on */
-            int32_t sx = ox + i * sw / (QZ_N - 1);
+            int32_t sx = ox + i * step;
             int32_t y = oy + sh - qz_v[i] * sh / 1000;
-            if (k == 0 && q->glow)                   /* the front curve's floor: two rows of light, not a fill */
-                cv_rect(sx, y + 1, sw / (QZ_N - 1) + 1, 2, q->glow);
+            if (k == 0 && gl0) {                     /* the front curve's floor: three rows, each one further
+                                                      * into the page's ground (a fill would hide the layers) */
+                int32_t fw = step + 1;
+                cv_rect(sx, y + 1, fw, 1, gl0);
+                cv_rect(sx, y + 2, fw, 1, gl1);
+                if (y + 3 < q->y0 + q->h)            /* never past the box the page gave the stack */
+                    cv_rect(sx, y + 3, fw, 1, gl2);
+            }
             if (i) {
                 /* (FASE FX 2026-11-27) A STEEP SEGMENT IS FILLED COLUMN BY COLUMN, NOT STROKED ONCE. QZ_N
                  * samples over the 220 px panel is one every 2.7 px, and a stroke from one sample to the next
@@ -172,7 +195,12 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
                  * loop runs only on a steep step (|dy| > 2) and over the one to three columns of that step;
                  * the per-column resampling of the whole curve cost 2.6 kB of XIP, this costs the loop. */
                 int32_t dy2 = y > py ? y - py : py - y, dx2 = sx - px;
-                if (dy2 > 3 * dx2 && dx2 >= 1) {
+                /* (v2.25.0) THE VERTICAL RUN IS THE FRONT CURVE'S, NOT THE STACK'S. Every layer took the same
+                 * near-vertical shortcut, so a short attack -- six layers rising at almost the same x -- drew a
+                 * comb of six tall bars behind the front edge: the "pixelated" look left on ENV at ATK 0..20. The
+                 * layer the user is editing keeps the clean vertical edge; the ones behind it are interpolated
+                 * like any other segment, so the stack reads as five curves receding instead of six bars. */
+                if (k == 0 && dy2 > 3 * dx2 && dx2 >= 1) {
                     /* (FASE FX 2026-11-27) A NEAR-VERTICAL STEP IS A VERTICAL RUN. Interpolating it column by
                      * column still stepped two or three pixels at a time on a slope of 20 px a column, which is
                      * the blocky look left on ENV's attack; an envelope's rise is drawn as a vertical line at the

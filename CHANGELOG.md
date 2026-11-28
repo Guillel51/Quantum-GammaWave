@@ -1,3 +1,32 @@
+## v2.25.0 — las gráficas ENV/LFO/MOD: piso degradado, pila sin peine, y una división por capa en vez de por muestra
+
+**Lo que el dueño vio** ("al tener poco attack, se pixelea") tenía dos causas distintas, y sólo una estaba arreglada: el
+trazado por columna (FASE FX 2026-11-27) ya había quitado la escalera de la curva frontal, pero (a) el piso bajo la
+curva frontal era **una banda plana de dos filas** que terminaba en seco, y (b) **cada capa de profundidad tomaba el
+mismo atajo de "tramo casi vertical"**: con ATK 0..20 las seis capas subían casi en la misma x y dibujaban un peine de
+seis barras altas detrás del borde frontal — eso era lo que se leía como pixelado.
+
+**El arreglo, en el motor compartido** (`ui_graph.c qz_curve`, el que usan ENV, ENV DEST, el LFO de la pila, MOD y
+TILT, así que vale para todas las gráficas de ese tipo):
+
+- **el piso de la curva frontal son tres filas degradadas** — la tinta del frente y dos mezclas más hacia el fondo de
+  la página (`ux_mix(T_BG, …)`, el mismo criterio que las capas de atrás, así MONO sigue negro y PAPER se disuelve en
+  su papel), con corte en el borde del recuadro que la página dio a la pila: la curva frontal ahora se apoya en una
+  luz que se apaga, no en una barra;
+- **el tramo casi vertical es sólo de la capa frontal**; las de atrás se interpolan como cualquier segmento, así que
+  la pila son cinco curvas que retroceden en vez de seis barras.
+
+**Y una división por capa, no por muestra.** `sw / (QZ_N - 1)` estaba escrita en el ancho del piso y otra vez en la x
+de cada muestra: 162 divisiones por capa, 972 por fotograma en las páginas que usan la pila, en un núcleo donde dividir
+es una llamada. Queda **una por capa** (seis por fotograma) y los píxeles intentados son los mismos.
+
+**Cifras** (build AC791N, limpio, mismo commit): XIP **573 212 B** (+144 B frente a 573 068 de v2.24.1), imagen
+577 992 B de 583 612 (**5 620 B libres**), `.data+.bss` **90 624 B** (sin cambio), POOL 303 836 B (spare 16 672),
+LOWBUF 28 408 B. El cambio **cuesta** 144 B de XIP y **no** recupera flash: esta fase no encontró una optimización
+estructural segura dentro del presupuesto de verificación, y no se inventó una (el informe
+`docs/OPTIMIZACION_2026-11-28.md` deja medidos los candidatos y por qué no se tocaron). Registros de píxeles: 90
+frames rebasados tras revisarlos (ENV/ENV DEST en las 22 paletas × estilos: piso y pila; splash/ABOUT: la versión).
+
 ## v2.24.1 — el paquete se corta en su propio commit (el gate de Pages tenía razón)
 
 **Qué pasó.** v2.24.0 se construyó dos veces: la primera en `cb93a1b0` (PANEL Y) y la segunda en `b0ef9090` (el arreglo
