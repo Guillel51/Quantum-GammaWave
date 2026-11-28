@@ -3,11 +3,11 @@
   "artifacts": {
    "felucca-2.25.0.fwsc": {
     "bytes": 610946,
-    "sha256": "127b6e0e6b05a148652fefc026f5d2028039b5726f55f71ae7784b81b0405b20"
+    "sha256": "6a9481804d7a3e5fb0d33e3720beaccf7f29279e1fefee72c9e222e5f2277ee8"
    },
    "felucca.bin": {
     "bytes": 577992,
-    "sha256": "3a574276849a0fdf3179119d5034d2e6f25304e761829eee22d6dbec1d85d194"
+    "sha256": "ca8d3f04997b5a1e9cc8bb016982aae9c2d59e2c8d6d49f0a62c4b7bf4eb0afa"
    },
    "loader/ota.bin": {
     "bytes": 7790,
@@ -15,7 +15,7 @@
    }
   },
   "checks": {},
-  "commit": "faf7dc3f9ad4b7920860d8b6150ce2bd9d238710",
+  "commit": "69900a57e9e9c58acdb116b753929dcc896ad7fa",
   "config": {
    "FELUCCA_CDC": "default",
    "FELUCCA_CDC_DEFAULT": "default",
@@ -36,10 +36,10 @@
   },
   "dirty": [],
   "emulator": {
-   "commit": "faf7dc3f9ad4",
+   "commit": "69900a57e9e9",
    "version": "v2.25.0",
-   "wasm_bytes": 1341562,
-   "wasm_sha256": "f8141829851d25dbe4643ce003a06b990f9011df2ac8573f0e473688ff938952"
+   "wasm_bytes": 1341564,
+   "wasm_sha256": "a62553ba2e829b46759eb07cb3154eb0f5e5fd9d148c4c1df047401db8559851"
   },
   "identity": "FM-1_965",
   "package": "felucca-2.25.0.fwsc",
@@ -61,18 +61,18 @@
   },
   "version": "v2.25.0"
  },
- "build_sha256": "e3a125d625ce15e38a5ea1c667348e1e5e075bb7fb7a1cd4cffef10e2dcca0a5",
- "created": "2026-11-28T20:13:26Z",
+ "build_sha256": "57681bc55db86e133fdd938970888702ac93e6cfc91e7d4bc2ecaa5dae5f93b4",
+ "created": "2026-11-28T20:32:57Z",
  "format": "qg1-release-1",
  "images": {
-  "felucca-2.25.0.fwsc": "127b6e0e6b05a148652fefc026f5d2028039b5726f55f71ae7784b81b0405b20",
-  "felucca.bin": "3a574276849a0fdf3179119d5034d2e6f25304e761829eee22d6dbec1d85d194",
+  "felucca-2.25.0.fwsc": "6a9481804d7a3e5fb0d33e3720beaccf7f29279e1fefee72c9e222e5f2277ee8",
+  "felucca.bin": "ca8d3f04997b5a1e9cc8bb016982aae9c2d59e2c8d6d49f0a62c4b7bf4eb0afa",
   "loader/ota.bin": "9d486073bc7a153f246cc28bc39989074e974b8eab5006b97d9a49b5ab7453aa"
  },
  "keyid": "",
  "min_firmware": "1.0.0",
  "product": "FM-1",
- "sha256": "127b6e0e6b05a148652fefc026f5d2028039b5726f55f71ae7784b81b0405b20",
+ "sha256": "6a9481804d7a3e5fb0d33e3720beaccf7f29279e1fefee72c9e222e5f2277ee8",
  "size": 610946,
  "version": "2.25.0"
 }
