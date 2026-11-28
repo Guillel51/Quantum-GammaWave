@@ -244,7 +244,11 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         y = v2 + (((v1 - v2) * (mix >> 3)) >> 12);
         y = soft_knee(((y >> 4) * gq) >> 8, 24000);
         if (mode == NZ_META) {                        /* the knee bends a lopsided tone: a DC blocker, ~14 Hz */
-            reg += (uint32_t)(((y << 8) - (int32_t)reg) >> 9);
+            reg += (uint32_t)(((y * 256) - (int32_t)reg) >> 9);   /* (v2.24.0) was `y << 8`: a left shift of a
+                                                         * negative value is undefined, and y is negative half the
+                                                         * time (the strict UBSan gate of the suite found it).
+                                                         * x 256 is the same value, well defined, and compiles to
+                                                         * the same shift on the target */
             y -= (int32_t)reg >> 8;
         }
         if (crsh) {                                   /* hold 1..16 samples, 16 .. 4 bits */
