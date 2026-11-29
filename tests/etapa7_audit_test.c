@@ -149,8 +149,8 @@ static void mod_destinations(void)
     uint32_t i, n = (uint32_t)NELEM_(N_MDST);
     /* (v1.12.13) 30 -> 32: HARM and TILT (v1.12.4) and LSHP, the LFO's curve (v1.12.5), appended after REL, so
      * every number a stored preset or motion record holds keeps its meaning; only the count grew. */
-    ck(n == 34u, "MOD: N_MDST's length changed; the destination numbers are part of the preset format "
-                 "(FASE 5 appended ATK DEC REL, v1.12.4/5 HARM TILT LSHP)");
+    ck(n == 35u, "MOD: N_MDST's length changed; the destination numbers are part of the preset format "
+                 "(FASE 5 appended ATK DEC REL, v1.12.4/5 HARM TILT LSHP, FASE 3/5 GLIDE STRUM, v2.27.0 ECRV)");
     ck((uint32_t)TP[P_M1DST].max + 1u == n, "MOD: the DEST knob's range is not the table's length");
     for (i = 0; i < n; i++)
         ck(N_MDST[i] && N_MDST[i][0], "MOD: a destination has no name");

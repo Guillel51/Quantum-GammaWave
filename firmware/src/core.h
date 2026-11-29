@@ -513,6 +513,7 @@ typedef struct {
     uint16_t fin_d;              /* (0.6.81) a chord glide's new note fading in (seq.c chord_glide); 0.6.82: as its glide
                                   * goes, the distance it set out from (1/16 st; 0 none) */
     int32_t env;                 /* Q24 */
+    int32_t curv;                /* (v2.27.0) MD_ECRV as mod_voice left it: the attack's curve, -64..63 */
     int32_t env_out;             /* last control-rate amplitude, Q15 */
     int32_t pitch16, pitch_cur;  /* 1/16 semitone, with glide */
     int32_t gstep;               /* glide TIME mode: 1/16 st per control tick, Q8 (0.6.82: slow glides smooth), 0 = RATE */
@@ -536,6 +537,7 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
     int32_t shape;               /* 0..127 << 8 */
     int32_t tilt;                /* (v1.12.4) TILT's amount, -64..63: the knob plus MD_HARM's own */
     int32_t envq15;              /* env value (for engines that use it as a mod source) */
+    int32_t ecrv;                /* (v2.27.0) the attack's curve, -64..63 (matrix destination ECRV); 0 = linear */
     int32_t fine;                /* the residual below 1/16 semitone in inc: unison detune, TUNE, bend (1/4096) */
 } vmod_t;
 
@@ -587,11 +589,12 @@ void presets_pack_init(void);          /* the boot decode: voices_boot (every ha
 #define QG_DST_VIB 11            /* MD_VIB */
 #define QG_DST_E1 12             /* MD_E1: the engine's first EDIT parameter (a formant's vowel, FM6's algorithm) */
 #define QG_SRC_N 17              /* MS_N: the matrix's sources (mod.c checks the count); (FASE 5) +1: BAR */
-#define QG_DST_N 34              /* MD_N: its destinations ((FASE 3) +1: RES; FASE 5 +3: ATK DEC REL;
+#define QG_DST_N 35              /* MD_N: its destinations ((FASE 3) +1: RES; FASE 5 +3: ATK DEC REL;
                                   * v1.12.4 +1: HARM, TILT; v1.12.5 +1: LSHP, the LFO's curve; FASE 5 +2: GLIDE,
                                   * STRUM -- the two the note reads when it attacks) */
 #define QG_DST_GLIDE 32          /* MD_GLIDE: the portamento time the next note starts with */
 #define QG_DST_STRUM 33          /* MD_STRUM: the chord's spread, low to high */
+#define QG_DST_ECRV 34           /* (v2.27.0) MD_ECRV: the attack's curvature */
 
 struct track;
 typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c files) */

@@ -984,6 +984,8 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         voice_live++;
     v->active = 1;
     v->stage = 1;
+    v->curv = 0;                                        /* (v2.27.0) a note starts on the plain ramp; the matrix's
+                                                         * ECRV slot sets it on the first block it runs */
     v->age = ++vage;
     v->fin_d = 0;
     v->gacc = 0;
@@ -1401,19 +1403,34 @@ static void trk_fade_out(track_t *t)
     }
 }
 
-/* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
-static int32_t env_tick(track_t *t, voice_t *v)
+/* one control tick (CTL samples) of the amplitude envelope; returns Q15.
+ * (v2.27.0) crv is the attack's curvature: the matrix destination ECRV, -64..63, 0 when no slot names it. The
+ * attack was the one stage with a fixed shape -- a straight line -- while the decay and the release were
+ * already exponential. A positive crv starts fast and eases in (the edge of a gate, a pick); a negative one
+ * starts slow and rushes at the top (a swell, a bowed pad). It bends the ramp's own step by where the ramp is,
+ * so the level still rises monotonically and lands exactly on the peak; at 0 the sum is the same integer as
+ * before, so every existing sound is bit-identical. */
+static int32_t env_tick(track_t *t, voice_t *v, int32_t crv)
 {
     const int16_t *p = t->p;
     int32_t sus = (int32_t)p[P_SUS] << 17;              /* Q24 */
     switch (v->stage) {
-    case 1:
-        v->env += (int32_t)ENV_LIN[p[P_ATK] & 127];
+    case 1: {
+        int32_t inc = (int32_t)ENV_LIN[p[P_ATK] & 127];
+        if (crv) {
+            int32_t d = (32768 - (v->env >> 8)) * crv;  /* +-2^21: twice the step at the foot, the plain step at the
+                                                         * top (crv > 0), or the other way round (crv < 0) */
+            inc += (int32_t)(((int64_t)inc * d) >> 21);
+            if (inc < 1)
+                inc = 1;                                /* a tick always moves: no stuck attack */
+        }
+        v->env += inc;
         if (v->env >= (1 << 24)) {
             v->env = 1 << 24;
             v->stage = 2;
         }
         break;
+    }
     case 2:
         v->env += mulq16(sus - v->env, ENV_EXP[p[P_DEC] & 127]);
         if (p[P_ELOOP] == 1 && v->gate && v->env - sus < (1 << 18))   /* (JIANT 0.4) LOOP: at the sustain (within
@@ -1521,7 +1538,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             continue;
         }
         {
-            env = env_tick(t, v);
+            env = env_tick(t, v, v->curv);   /* (v2.27.0) the curve mod_voice left on the voice last block */
             if (e->ownenv && v->active) {               /* the engine's envelopes (FM6): they end the voice */
                 if (e->done(t, v)) {
                     if (v->active)

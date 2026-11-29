@@ -45,6 +45,27 @@ static uint32_t live0(void)
 }
 static int32_t out[2 * CTL];
 
+/* (v2.27.0) blocks until the envelope passes half its peak, with VEL -> ECRV at amt (0: no slot) */
+static int32_t attack_blocks(int32_t amt)
+{
+    uint32_t k;
+    fresh();
+    trk[0].p[P_ATK] = 40;
+    trk[0].p[P_ELOOP] = 0;
+    if (amt) {
+        trk[0].p[P_M1SRC] = MS_VEL;
+        trk[0].p[P_M1DST] = MD_ECRV;
+        trk[0].p[P_M1AMT] = (int16_t)amt;
+    }
+    trk_note_on(&trk[0], 60u, 127u);
+    for (k = 0; k < 400u; k++) {
+        mix_block(out, CTL);
+        if (V(&trk[0], 0).env >= (1 << 23))
+            return (int32_t)k;
+    }
+    return -1;
+}
+
 int main(void)
 {
     uint32_t i, held, stages, loops;
@@ -154,6 +175,24 @@ int main(void)
             last = v->env;
         }
         check("the steal fade never goes back up", up == 0, (double)up, 0.0);
+    }
+
+    /* 7. (v2.27.0) THE ATTACK'S CURVE, the matrix destination ECRV. Velocity 127 through a slot at AMT 60 drives
+     * it to its ends; the same note without the slot is the straight ramp of before. A swell (negative) reaches
+     * half the peak later than the line and a gate edge (positive) sooner -- and at AMT 0 nothing moves. */
+    {
+        int32_t t_lin, t_pos, t_neg, t_zero;
+        t_lin = attack_blocks(0);
+        t_pos = attack_blocks(60);
+        t_neg = attack_blocks(-60);
+        t_zero = attack_blocks(0);
+        check("ECRV is a destination the matrix and the UI can name",
+              strcmp(mod_dst_name(&trk[0], MD_ECRV), "ENVC") == 0 && MD_N == QG_DST_N, (double)MD_ECRV, (double)MD_N);
+        check("the curve reaches half the peak at all three settings", t_lin > 0 && t_pos > 0 && t_neg > 0,
+              (double)t_lin, (double)t_neg);
+        check("a gate's edge (ECRV +) is ahead of the line", t_pos < t_lin, (double)t_pos, (double)t_lin);
+        check("a swell (ECRV -) is behind the line", t_neg > t_lin, (double)t_neg, (double)t_lin);
+        check("and with the slot silent the attack is the line again", t_zero == t_lin, (double)t_zero, (double)t_lin);
     }
 
     printf("env: %s\n", bad ? "FAILED" : "all checks ok");

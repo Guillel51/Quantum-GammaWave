@@ -1,3 +1,26 @@
+## v2.27.0 — la curva del ataque entra en la matriz (ECRV)
+
+**El ataque era la única recta del sistema.** La caída y el release ya eran exponenciales, el loop y el one-shot ya
+existían, y los tres tiempos ya eran destinos de la matriz. Lo que no se podía era cambiar **la forma** del ataque.
+
+**ECRV (destino 34)**: dobla el paso del ataque según dónde está el ataque. Positivo empieza rápido y se asienta en
+el pico (borde de compuerta, púa); negativo empieza lento y corre al final (swell, arco, aliento). **0 es la recta de
+siempre**, así que ningún sonido existente cambia. Con `VEL → ECRV` la nota dura ataca distinta que la suave; con
+`KEY` el teclado se abre hacia arriba; con `LFO` o una macro la forma respira.
+
+- **Compatible**: añadido **después** de `STRUM` (34, `QG_DST_N` 35). Los números 0..33 conservan su significado y ni
+  presets ni proyectos cambian de tamaño.
+- **Coste**: un `int32` en `voice_t` y una multiplicación por tick de control durante el ataque. Sin RAM de pila, sin
+  byte de preset, sin byte de proyecto.
+
+**Pruebas** (host x86-64): `env_test` mide bloques hasta la mitad del pico — **8** con `ECRV +`, **12** con la recta,
+**33** con `ECRV −`, **12** otra vez con AMT 0; `etapa7_audit_test` fija `N_MDST` en 35; `regress` deja sus 316
+renders dorados intactos, que es lo que garantiza el neutro.
+
+**Lo que no se hizo, y no por gusto**: hold, delay y una curva por etapa necesitan un parámetro por pista nuevo, y el
+formato de proyecto FUNB ya ocupa los 3840 B de un objeto de flash («no spare byte left» en `project.c`). Queda medido
+en `docs/FASE3_2026-11-28.md`.
+
 ## v2.26.1 — re-corte de v2.26.0: el paquete y el registro de build decían commits distintos
 
 v2.26.0 no se publicó como definitiva: el `.fwsc` embebía el registro de **955a591a** (el `build/manifest.json`

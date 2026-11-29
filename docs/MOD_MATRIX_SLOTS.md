@@ -108,3 +108,18 @@ página no estaba en su lista. Ahora son 190 pantallas y 0 hallazgos.
   lecturas más por pista y bloque, con la matriz apagada incluidas); el bloque de audio son ~725 µs y esto es
   una fracción que no se puede afirmar sin el build de destino, que aquí no existe (falta `JIELI_TOOLCHAIN`).
   `mod_test` sigue pasando su presupuesto de coste con todos los slots en uso (`MOD_COST_MAX` 5 %).
+
+## `ECRV` — the attack's curve (v2.27.0, destination 34)
+
+Appended after `STRUM`, so every stored destination number keeps its meaning and no preset or project had to move.
+
+| | |
+|---|---|
+| what it moves | `voice_t.curv` (`voice.c env_tick`): the curvature of the amp envelope's attack |
+| range | −64..63. **0 is the straight line the attack always was**, so a sound that names no `ECRV` slot is bit-identical |
+| positive | the ramp starts fast and eases into the peak: the edge of a gate, a pick, a click with body |
+| negative | the ramp starts slow and rushes at the top: a swell, a bowed pad, a breath |
+| how | the ramp's own step is bent by where the ramp is (`inc += inc * (32768 − pos) * crv >> 21`), so the level still rises monotonically and lands exactly on the peak; a tick always moves at least one unit |
+| cost | one multiply per control tick while the attack runs, and one `int32` in `voice_t`. No parameter, no preset byte, no project byte |
+| sources | any. `VEL -> ECRV` is the obvious one (harder notes cut harder), `KEY` opens the top of the keyboard, `LFO` and `M1..M4` sweep the shape; `ENV` on itself is legal and monotone |
+| tests | `tests/env_test.c` (`attack_blocks`): half the peak is reached in 8 blocks with `ECRV +`, 12 with the plain line, 33 with `ECRV −`, and 12 again with the slot at AMT 0. `etapa7_audit_test` pins `N_MDST` at 35 |

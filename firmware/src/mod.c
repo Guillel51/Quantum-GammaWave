@@ -50,7 +50,8 @@ static uint32_t ms_clock;        /* (JIANT) samples since PLAY on the transport'
                                   * 0): MS_STEP's place */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
        MD_CLIP = MD_E1 + 8, MD_PNCH, MD_X1, MD_X2, MD_X3, MD_X4, MD_RES, MD_ATK, MD_DEC, MD_REL, MD_HARM, MD_LSHP,
-       MD_GLIDE, MD_STRUM, MD_N };   /* (FASE 5) GLIDE and STRUM: both are read when the note attacks (voice.c's
+       MD_GLIDE, MD_STRUM, MD_ECRV, MD_N };   /* (v2.27.0) ECRV: the attack's curvature, appended after STRUM so
+                                        * every stored destination number keeps its meaning */   /* (FASE 5) GLIDE and STRUM: both are read when the note attacks (voice.c's
                                      * portamento, chord_voice's spread), so a per-block offset from VEL, AT, EXPR
                                      * or an LFO changes them note by note instead of once for the whole part.
                                      * Appended, so every stored destination number keeps its meaning */   /* (FASE 2) X1..X4: the engine CHARACTER
@@ -113,6 +114,7 @@ typedef struct {                 /* the part in mix_part (one at a time) */
     uint8_t amp;                 /* an AMP slot: the voice gain applies */
     uint8_t nv, nk;              /* voice terms, per-block parameters held */
     int32_t pit, cut, shp, gain; /* per voice, from the per-track sources (gain Q15) */
+    int32_t crv;                 /* (v2.27.0) the attack's curve, -64..63 (MD_ECRV) */
     uint8_t vsrc[NMSLOT], vdst[NMSLOT];
     int8_t vamt[NMSLOT];
     uint8_t kid[NMSLOT];         /* per-block: the parameter, its stored value */
@@ -251,7 +253,7 @@ static int32_t mod_gain(uint32_t s, int32_t x, int32_t a)
 
 /* a per-voice destination d by source value x, amount a */
 static __attribute__((noinline)) void mod_voice_add(uint32_t s, uint32_t d, int32_t x, int32_t a, int32_t *pit, int32_t *cut, int32_t *shp,
-                          int32_t *gain)
+                          int32_t *gain, int32_t *crv)
 {
     if (d == MD_PITCH)
         *pit += (x * a * 3) >> 15;
@@ -259,6 +261,9 @@ static __attribute__((noinline)) void mod_voice_add(uint32_t s, uint32_t d, int3
         *cut += (x * a) >> 7;
     else if (d == MD_SHP)
         *shp += (x * a) >> 7;
+    else if (d == MD_ECRV)                        /* (v2.27.0) the attack's curve: -64 (slow start, a swell) .. 63
+                                                   * (fast start, a gate's edge); 0 is the linear ramp of before */
+        *crv += (x * a) >> 13;                    /* a full source at AMT 64 moves it 64: the knobs' own span */
     else
         *gain = mulq15(*gain, mod_gain(s, x, a));
 }
@@ -305,14 +310,15 @@ static __attribute__((noinline)) void mod_block_slot(track_t *t, uint32_t k, con
     if (!s || !d || !a || s >= MS_N || d == MD_CLIP || d == MD_PNCH)   /* (the master's: macro_master; X1..X4 and RES
                                                                          * are ours) */
         return;
-    if (d <= MD_AMP) {                                 /* per voice */
+    if (d <= MD_AMP || d == MD_ECRV) {                 /* per voice (v2.27.0: ECRV lives past the engine bank and the
+                                                         * envelope's times, so it is named) */
         mp->amp |= d == MD_AMP;
         if (MS_VOICE(s)) {
             mp->vsrc[mp->nv] = (uint8_t)s;
             mp->vdst[mp->nv] = (uint8_t)d;
             mp->vamt[mp->nv++] = (int8_t)a;
         } else {
-            mod_voice_add(s, d, mod_src_block(mp, t, s, lfo), a, &mp->pit, &mp->cut, &mp->shp, &mp->gain);
+            mod_voice_add(s, d, mod_src_block(mp, t, s, lfo), a, &mp->pit, &mp->cut, &mp->shp, &mp->gain, &mp->crv);
         }
         return;
     }
@@ -353,7 +359,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     mp->sc_mask = 0;                                 /* (v1.8.1) a block's sources: resolved once each */
     mp->amp = 0;
     mp->nv = mp->nk = 0;
-    mp->pit = mp->cut = mp->shp = 0;
+    mp->pit = mp->cut = mp->shp = mp->crv = 0;
     mp->gain = 32767;
     for (; k < NMSLOT; k++)
         mod_block_slot(t, k, p, lfo, off, mp);
@@ -406,7 +412,7 @@ static __attribute__((noinline)) void mod_end(track_t *t)
 static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *m, int32_t fine)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
-    int32_t pit = mp->pit, cut = mp->cut, shp = mp->shp, gain = mp->gain, env = m->envq15;
+    int32_t pit = mp->pit, cut = mp->cut, shp = mp->shp, gain = mp->gain, env = m->envq15, crv = mp->crv;
     uint32_t k;
     if (v == &V(t, t->m_vi))
         t->m_env = env;                                 /* ENV of the latest note, for per-block destinations */
@@ -421,7 +427,7 @@ static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *
     sv[MS_PAT] = (int32_t)v->pat * 258;
     for (k = 0; k < mp->nv; k++) {
         uint32_t s = mp->vsrc[k];
-        mod_voice_add(s, mp->vdst[k], sv[s], mp->vamt[k], &pit, &cut, &shp, &gain);
+        mod_voice_add(s, mp->vdst[k], sv[s], mp->vamt[k], &pit, &cut, &shp, &gain, &crv);
     }
     if (pit) {
         m->pitch16 = clamp(m->pitch16 + pit, 0, 2047);
@@ -431,6 +437,8 @@ static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *
     }
     m->cutoff = clamp(m->cutoff + cut, -150 * 256, 150 * 256);
     m->shape = clamp(m->shape + shp, -62 * 256, 190 * 256);
+    m->ecrv = clamp(crv, -64, 63);                  /* (v2.27.0) what env_tick bends the attack with */
+    v->curv = m->ecrv;                              /* .. and where it reads it next block (voice.c env_tick) */
     if (mp->amp) {
         m->amp1 = mulq15(m->amp1, gain);
         v->env_out = m->amp1;
