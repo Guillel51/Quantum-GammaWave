@@ -786,7 +786,36 @@ static __attribute__((noinline)) void graph_steps(const track_t *t, uint16_t c)
 {
     uint32_t i, len = (uint32_t)t->p[P_SLEN];
     int32_t sm = graph_ht < 100;                     /* MENU > LARGE's strip: rows 14 px apart, bars 10 px */
-    int32_t bh = sm ? 10 : 14, pitch = sm ? 14 : 24, y0 = sm ? 2 : 4;
+    /* (FASE 8) THE PANEL'S HEIGHT WAS FIXED AT FOUR SHORT ROWS: a 16-step pattern -- the default, and most of them --
+     * drew one row of 14 px bars and left 75 % of the card black, which is why PATTERN and SHIFT read as empty pages.
+     * The rows a pattern actually needs now share the card: one row of tall bars, four of the old height, the same 16
+     * steps per row and the same x for every bar, so the grid's alignment and the row's pitch do not move. */
+    int32_t rows = (int32_t)((len + 15u) / 16u), bh, pitch, y0 = 2;
+    rows = rows < 1 ? 1 : rows > 4 ? 4 : rows;
+    {
+        int32_t gh = graph_ht > 0 ? graph_ht : 100, lo = gh < 60 ? 4 : 10;   /* the strip's bars are shorter */
+        bh = (gh - 6) / rows - 4;                    /* what fills the card this pattern needs */
+        bh = bh > 78 ? 78 : bh < lo ? lo : bh;
+        pitch = bh + 4;
+    }
+    /* (FASE 8) THE STRUCTURE BEHIND THE BARS. A pattern with two notes in it -- the common case, and the sweep's -- was
+     * a black card with two stubs: nothing said where the bar starts, where the beat falls or how many steps there
+     * are. The grid says it, in the language CHANCE already uses: a floor under each row, a separator on every beat
+     * (four steps) and the first one heavier, and a tick per step. It is the pattern's own geometry (the row's bars),
+     * not decoration: the bars can be read against it. */
+    {
+        int32_t r, g, x0 = bar_x(0) - 3, x1 = bar_x(15u) + 12;
+        for (r = 0; r < rows; r++) {
+            int32_t yy = y0 + r * pitch;
+            cv_rect(x0, yy + bh, x1 - x0, 1, T_MID);
+            for (g = 0; g <= 4; g++) {
+                int32_t gx = g < 4 ? bar_x((uint32_t)(g * 4)) - 3 : bar_x(15u) + 11;
+                cv_rect(gx, yy, 1, bh, g ? T_RAISE : T_MID);
+            }
+            for (g = 0; g < 16; g++)
+                cv_rect(bar_x((uint32_t)g) + 4, yy + bh - 1, 1, 1, T_RAISE);
+        }
+    }
     for (i = 0; i < NSTEP; i++) {
         int32_t x = bar_x(i), y = y0 + (int32_t)(i / 16u) * pitch;
         const step_t *st = &seq_steps(t)[i];
@@ -794,8 +823,12 @@ static __attribute__((noinline)) void graph_steps(const track_t *t, uint16_t c)
             continue;
         if (i % 16u == 0u && i + 16u <= len)
             GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_CELLS | AL_N(16), "step bars' row centred");
-        if (step_on(st))
-            cv_rrect(x, y, 9, bh, 2, step_heat(st, st->flags & SF_ACCENT, c), T_SURF);
+        if (step_on(st)) {                       /* (FASE 8) the bar's height was the same at velocity 30 and 127: it
+                                                  * is the step's velocity now, anchored to the row's floor, so the
+                                                  * page draws the dynamics and not only which steps fire */
+            int32_t v = st->vel ? st->vel : 100, h = 3 + (bh - 3) * v / 127;
+            cv_rrect(x, y + bh - h, 9, h, h > 6 ? 2 : 1, step_heat(st, st->flags & SF_ACCENT, c), T_SURF);
+        }
         else if (st->time == ST_TIE)
             cv_rrect(x, y + bh - 6, 9, 6, 1, T_MID, T_SURF);
         else
@@ -2778,14 +2811,16 @@ static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, ui
     for (k = 0; k < 6u; k++) {                       /* into k: its sources down to its jog row, across, down */
         for (j = 0; j < 6u; j++)
             if (m[k] >> j & 1u) {
+                uint16_t rcj = pt[(5u - j) * FP_OP + FP_OL] ? rc : T_DIM;   /* (FASE 8) a silent modulator modulates
+                                                                              * nothing: its route is drawn as it is */
                 FM6_CHART_HOOK(FMH_ROUTE, j, k);
                 /* (FASE 2/3) the band between two rows is four rows, and the lint keeps a pixel between a part and a
                  * box it does not serve. The jog goes at y - 3 (leaving the 2 px shadow of the row above its own
                  * row); the dot where the wires branch or meet, 3 x 3, goes one row lower so its top row clears
                  * that shadow -- its bottom row lands on its own box's ring, which is the box it is for. */
-                fm_route(x[j], y[j] + FM_BH + 2, x[k], y[k] - 3, y[k], rc);
-                if (fan[j] > 1u) fm_dot(x[j], y[k] - 3, rc);          /* one operator modulating several */
-                if (m[k] & (m[k] - 1u)) fm_dot(x[k], y[k] - 2, rc);   /* several modulating one */
+                fm_route(x[j], y[j] + FM_BH + 2, x[k], y[k] - 3, y[k], rcj);
+                if (fan[j] > 1u) fm_dot(x[j], y[k] - 3, rcj);         /* one operator modulating several */
+                if (m[k] & (m[k] - 1u)) fm_dot(x[k], y[k] - 2, rcj);  /* several modulating one */
             }
         if (car >> k & 1u) {
             FM6_CHART_HOOK(FMH_CAR, k, 0);
@@ -2818,11 +2853,19 @@ static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, ui
         uint32_t on = pt[(5u - k) * FP_OP + FP_OL] != 0, fill_c = (car >> k & 1u) && on;
         uint16_t f = hotset >> k & 1u ? T_ACCENT : c, fill = k == sel ? T_ACCENT : fill_c ? f : T_RAISE;
         char n[2] = {(char)('1' + k), 0};
+        int32_t lv = pt[(5u - k) * FP_OP + FP_OL];     /* (FASE 8) the operator's OUTPUT LEVEL, 0..99 */
         FM6_CHART_HOOK(FMH_BOX, k, 0);
         cv_shadow(x[k] - 10, y[k], 21, FM_BH, 2, fill);
         gw_bevel(x[k] - 10, y[k], 21, FM_BH, fill, ux_mix(fill, T_TEXT, 40), ux_mix(fill, T_BG, 42));
         GFX_HOOK_ALIGN(x[k] - 10, y[k], x[k] + 11, y[k] + FM_BH, AL_HV, "FM6 operator number in its box");
         cv_text_in(x[k] - 10, y[k] + CAP_IN(S, FM_BH), 21, &AF_S, n, fill_c || k == sel ? T_INK : on ? f : T_DIM, fill);
+        /* (FASE 8) HOW LOUD, NOT ONLY WHETHER. The chart said on or off (a level 0 numeral went DIM) and left the size
+         * of the six levels to the four columns: a carrier at 12 % and one at 99 % drew the same box. The bar under
+         * the numeral is the operator's own output level, the value FM6_ALG multiplies its sine by, so turning MLVL
+         * grows it in place and the balance between carriers and between modulators reads at a glance. */
+        cv_rect(x[k] - 8, y[k] + 13, 17, 2, ux_mix(fill, T_BG, 66));
+        if (lv > 0)
+            cv_rect(x[k] - 8, y[k] + 13, lv * 17 / 99, 2, fill_c || k == sel || hotset >> k & 1u ? T_INK : on ? f : T_DIM);
     }
     FM6_CHART_HOOK(FMH_LABEL, 0, 0);
     cv_text(10, 4 - GOY, &AF_S, b, hot == P_E0 || hot == P_E7 ? T_ACCENT : T_MID);
