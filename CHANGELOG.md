@@ -1,3 +1,20 @@
+## v2.28.1 — la portada de Web Studio dice las seis formas que el DIST tiene
+
+**Lo que estaba mal era el texto, no el motor.** El DIST tiene **seis** modelos desde FOLD (v2.16) y CRUSH (FASE 5),
+la pantalla ABOUT del instrumento ya los cuenta derivándolos de `N_DTYPE`, y la tarjeta Open Graph del banner también.
+La cabecera del Web Studio seguía impresa a mano en **cuatro**: «4 WARM TAPE SHAPES» en la línea de la portada y en la
+del pie de `web/editor.html`, y las dos copias publicadas en `site/webapp/editor/index.html`. Quien abría el editor
+leía una especificación del instrumento que el instrumento no tiene.
+
+**El arreglo** es el mismo criterio que ABOUT: no se elige un número nuevo a mano, se nombra el que el árbol tiene —
+«6 DIST SHAPES», que es lo que cuenta `N_DTYPE` y lo que el firmware dibuja. Las cuatro copias (editor y sitio) quedan
+idénticas, así que el sitio publicado y el editor del repositorio dicen lo mismo.
+
+**Sin cambios de firmware, sonido ni píxeles**: la versión sube porque el paquete, el emulador, el sitio y el
+instalador viajan juntos, y el splash y ABOUT dibujan la cadena de versión (los 48 fotogramas de siempre se rebasan
+en este commit). `ui_pixels` queda en 3 353 frames idénticos después del rebase, `node web/test_web.mjs` sigue con
+**0 diferencias** entre las tablas del firmware y las del editor, y la suite de host pasa completa.
+
 ## v2.28.0 — FX > BUSES deja de parpadear al tocar una nota
 
 **Lo que el dueño vio**: en FX > BUSES, al tocar una nota los cuadros parpadean. La causa está en el código: un bus
