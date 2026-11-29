@@ -257,8 +257,13 @@ static __attribute__((noinline)) int32_t env_lvl(void *ctx, int32_t k, int32_t u
 static __attribute__((noinline)) void graph_adsr(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
-    int32_t a = 4 + t->p[pg->id[0]] * 50 / 127, d = 6 + t->p[pg->id[1]] * 50 / 127, r = 6 + t->p[pg->id[3]] * 60 / 127;
-    int32_t top = 6 * graph_ht / 100, bot = 88 * graph_ht / 100, sus = t->p[pg->id[2]] * 1000 / 127;   /* 0..1000 */
+    /* (v2.29.1) ENV CURVE carries no ids of its own (its one card is the curve, a matrix slot, not a p[] parameter):
+     * the graph it stands on is the ENV's, so its four values are the envelope's. Without this the ids would index
+     * past the end of p[] -- and that page's whole point is that it shows the same envelope the ENV does. */
+    static const uint8_t env_ids[4] = {P_ATK, P_DEC, P_SUS, P_REL};
+    const uint8_t *eid = pg->id[0] == 0xFFu ? env_ids : pg->id;
+    int32_t a = 4 + t->p[eid[0]] * 50 / 127, d = 6 + t->p[eid[1]] * 50 / 127, r = 6 + t->p[eid[3]] * 60 / 127;
+    int32_t top = 6 * graph_ht / 100, bot = 88 * graph_ht / 100, sus = t->p[eid[2]] * 1000 / 127;   /* 0..1000 */
     int32_t x0 = 12, x1 = x0 + a, x3 = 226 - r, i, px, py;
     int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
     const voice_t *bv;                                                  /* the loudest voice, found once */
@@ -305,7 +310,7 @@ static __attribute__((noinline)) void graph_adsr(const track_t *t, uint16_t c)
                 b0 = &V(t, i);
         bv = b0;
     }
-    if (pg->id[0] == P_ATK) {                           /* (JIANT 0.5) the track's envelope now: the loudest voice's */
+    if (eid[0] == P_ATK) {                              /* (JIANT 0.5) the track's envelope now: the loudest voice's */
         int32_t lvl, x;                                 /* level as a dot on the curve, a line down to the axis */
         if (bv) {
             lvl = (int32_t)(((int64_t)bv->env * 1000) >> 24);
@@ -354,7 +359,7 @@ static __attribute__((noinline)) void graph_adsr(const track_t *t, uint16_t c)
             if (mid[3] < x3 + 2)
                 mid[3] = -1000;
         }
-        if (bv && pg->id[0] == P_ATK)
+        if (bv && eid[0] == P_ATK)
             seg_live = (int32_t)bv->stage - 1;
         cv_rect(x1, top, 1, bot - top, T_LINE);          /* a quiet guide, not a box: the curve stays the subject */
         cv_rect(x3, top, 1, bot - top, T_LINE);

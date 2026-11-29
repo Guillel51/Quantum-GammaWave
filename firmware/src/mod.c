@@ -72,6 +72,53 @@ static int32_t mslot(const track_t *t, uint32_t k, uint32_t f)
 {
     return k < 4u ? (int32_t)t->p[P_M1SRC + 3u * k + f] : (int32_t)t->mx[k - 4u][f];
 }
+/* (v2.29.1) the same cell, for writing: 1..4 are the stored parameters, 5..8 the track's own block */
+static int16_t *mslot_at(track_t *t, uint32_t k, uint32_t f)
+{
+    return k < 4u ? &t->p[P_M1SRC + 3u * k + f] : &t->mx[k - 4u][f];
+}
+/* (v2.29.1) ECRV AS A VALUE. The curve a version added lived only as a matrix destination: to set it the player
+ * had to open MOD, know that DEST hides it, and pick it from a list of 35. These two let a page read the curve
+ * the slots give and write it back into one, so the envelope's shape has a home of its own (ENV CURVE,
+ * params.c) and the matrix still shows the very same slot. A slot with no source and ECRV as its destination
+ * is the curve itself (mod_block_slot adds its amount), which is what makes this work with no new parameter:
+ * the id space the motion records and the stores carry is full at 127, and a stored slot already has a home. */
+int32_t mod_ecrv_get(const track_t *t)
+{
+    uint32_t k;
+    int32_t v = 0;
+    for (k = 0; k < NMSLOT; k++)
+        if (!mslot(t, k, 0) && (uint32_t)mslot(t, k, 1) == MD_ECRV)
+            v += mslot(t, k, 2);
+    return clamp(v, -64, 63);
+}
+
+int32_t mod_ecrv_set(track_t *t, int32_t v)
+{
+    uint32_t k, free_k = NMSLOT, any_k = NMSLOT;
+    v = clamp(v, -64, 63);
+    for (k = 0; k < NMSLOT; k++) {
+        int32_t s = mslot(t, k, 0), d = mslot(t, k, 1);
+        if (!s && (uint32_t)d == MD_ECRV) {           /* the curve's own slot: keep the rest as it is */
+            *mslot_at(t, k, 2) = (int16_t)v;
+            return 1;
+        }
+        if (free_k == NMSLOT && !s && !d)
+            free_k = k;                               /* the first slot nothing is using */
+        if (any_k == NMSLOT && (uint32_t)d == MD_ECRV)
+            any_k = k;                                /* a modulated one: the curve rides on it */
+    }
+    if (free_k != NMSLOT) {
+        *mslot_at(t, free_k, 1) = MD_ECRV;
+        *mslot_at(t, free_k, 2) = (int16_t)v;
+        return 1;
+    }
+    if (any_k != NMSLOT) {                            /* every slot taken: the curve joins the one that has it */
+        *mslot_at(t, any_k, 2) = (int16_t)v;
+        return 1;
+    }
+    return 0;                                          /* eight slots busy with other destinations: none to give */
+}
 /* (QG-1 1.6) the numbers core.h hands a preset's x[] (QG_SRC_* / QG_DST_*): keep both lists in step */
 _Static_assert(QG_SRC_VEL == MS_VEL && QG_SRC_AT == MS_AT && QG_SRC_PAT == MS_PAT, "QG_SRC_* == MS_*");
 _Static_assert(QG_SRC_N == MS_N && QG_DST_N == MD_N, "QG_SRC_N / QG_DST_N == MS_N / MD_N");
@@ -304,8 +351,17 @@ static __attribute__((noinline)) void mod_block_slot(track_t *t, uint32_t k, con
 {
     uint32_t s = (uint32_t)mslot(t, k, 0), d = (uint32_t)mslot(t, k, 1), j;
     int32_t a = mslot(t, k, 2), x;
-    if (!s || !d || !a || s >= MS_N || d == MD_CLIP || d == MD_PNCH)   /* (the master's: macro_master; X1..X4 and RES
-                                                                         * are ours) */
+    if (!d || !a || s >= MS_N || d == MD_CLIP || d == MD_PNCH)   /* (the master's: macro_master; X1..X4 and RES
+                                                                  * are ours) */
+        return;
+    if (d == MD_ECRV && !s) {                          /* (v2.29.1) NO SOURCE, ECRV AS DESTINATION: the slot IS the
+                                                        * curve (ENV CURVE, params.c, writes it). A full amount is
+                                                        * the full range, -64..63, as the page's card reads it. Every
+                                                        * slot with a source keeps the scaled sum it had */
+        mp->crv += a;
+        return;
+    }
+    if (!s)
         return;
     if (d == MD_ECRV) {                                /* (v2.27.0) the attack's curve: -64 (slow start, a swell) ..
                                                         * 63 (fast start, a gate's edge), 0 the linear ramp of before.

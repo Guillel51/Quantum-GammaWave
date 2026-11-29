@@ -200,6 +200,7 @@ muted. On the **MIXER**, asleep tracks are greyed and say OFF.
 | --- | --- | --- | --- | --- |
 | ENV | ATK | DEC | SUS | REL |
 | ENV DEST | FILTER | PITCH | SHAPE | LOOP |
+| ENV CURVE | CURVE | — | — | — |
 
 **LFO** (per track)
 
@@ -1162,6 +1163,11 @@ ensemble). Hidden with LOAD ECO
 
 ## 10. Modulation and macros
 
+- **ENV CURVE**: the attack's shape as one number, -64 to 63, 0 being the straight line every envelope drew before
+  v2.27. Right of 0 the ramp starts fast and settles (the edge of a gate); left of 0 it swells (a slow, bowed start).
+  The page draws the ENV's own graph, so what changes is the line the attack bends along, not the four knobs. The
+  number is a matrix slot with no source and **ECRV** (MOD's `ENVC`) as its destination, so MOD shows the very same
+  slot on the same track and a project, a user preset and the song carry it like any other slot.
 - **ENV DEST**: the envelope to FILTER, PITCH, SHAPE; **LOOP ON**: with the note held, the envelope goes back to the
   attack when it reaches sustain (an ADSR-shaped LFO).
 - **LFO**: RATE, WAVE (SIN, TRI, SAW, SQR, S&H), PHASE, FADE. **LFO DEST**: PITCH, FILTER, SHAPE, AMP.

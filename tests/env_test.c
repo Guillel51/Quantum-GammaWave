@@ -45,6 +45,37 @@ static uint32_t live0(void)
 }
 static int32_t out[2 * CTL];
 
+/* (v2.29.1) the same, with the curve written as a value (the ENV CURVE page's knob, mod_ecrv_set) */
+static int32_t attack_blocks_curve(int32_t crv)
+{
+    uint32_t k;
+    fresh();
+    trk[0].p[P_ATK] = 40;
+    trk[0].p[P_ELOOP] = 0;
+    if (crv && !mod_ecrv_set(&trk[0], crv))
+        return -1;
+    trk_note_on(&trk[0], 60u, 127u);
+    for (k = 0; k < 400u; k++) {
+        mix_block(out, CTL);
+        if (V(&trk[0], 0).env >= (1 << 23))
+            return (int32_t)k;
+    }
+    return -1;
+}
+
+/* how many matrix slots carry a curve of their own (no source, ECRV as the destination) */
+static int32_t curve_slots(const track_t *t)
+{
+    uint32_t k, n = 0;
+    for (k = 0; k < 8u; k++) {
+        int32_t s = k < 4u ? t->p[P_M1SRC + 3u * k] : t->mx[k - 4u][0];
+        int32_t d = k < 4u ? t->p[P_M1SRC + 3u * k + 1] : t->mx[k - 4u][1];
+        if (!s && d == MD_ECRV)
+            n++;
+    }
+    return (int32_t)n;
+}
+
 /* (v2.27.0) blocks until the envelope passes half its peak, with VEL -> ECRV at amt (0: no slot) */
 static int32_t attack_blocks(int32_t amt)
 {
@@ -193,6 +224,30 @@ int main(void)
         check("a gate's edge (ECRV +) is ahead of the line", t_pos < t_lin, (double)t_pos, (double)t_lin);
         check("a swell (ECRV -) is behind the line", t_neg > t_lin, (double)t_neg, (double)t_lin);
         check("and with the slot silent the attack is the line again", t_zero == t_lin, (double)t_zero, (double)t_lin);
+    }
+
+    /* 8. (v2.29.1) THE CURVE AS A VALUE, the ENV CURVE page's one card. ECRV was reachable only by knowing MOD's
+     * DEST list; mod_ecrv_set gives it a slot of its own (no source, ECRV as destination -- mod_block_slot adds
+     * that amount), so a page can read it, write it and a project already saves it: no new parameter id, the space
+     * those ids live in is full. The same note then bends: a gate's edge ahead of the line, a swell behind it. */
+    {
+        int32_t got, t_plain, t_edge, t_swell;
+        fresh();
+        check("ENV CURVE reads 0 on a fresh track", mod_ecrv_get(&trk[0]) == 0, 0, 0);
+        check("and writing a curve finds a slot for it", mod_ecrv_set(&trk[0], 60) == 1, 1, 0);
+        got = mod_ecrv_get(&trk[0]);
+        check("the card reads back what it wrote", got == 60, (double)got, 60);
+        check("in one slot, with no source", curve_slots(&trk[0]) == 1, (double)curve_slots(&trk[0]), 1);
+        mod_ecrv_set(&trk[0], -30);
+        got = mod_ecrv_get(&trk[0]);
+        check("a second write reuses that slot and reads -30", got == -30 && curve_slots(&trk[0]) == 1, (double)got, -30);
+        t_plain = attack_blocks_curve(0);
+        t_edge = attack_blocks_curve(60);
+        t_swell = attack_blocks_curve(-60);
+        check("the curve the page wrote bends the note: gate edge ahead, swell behind the line",
+              t_edge > 0 && t_plain > 0 && t_swell > 0 && t_edge < t_plain && t_swell > t_plain,
+              (double)t_edge, (double)t_plain);
+        check("and the block sees that curve as its own", trk[0].ecrv == -60, (double)trk[0].ecrv, -60);
     }
 
     printf("env: %s\n", bad ? "FAILED" : "all checks ok");

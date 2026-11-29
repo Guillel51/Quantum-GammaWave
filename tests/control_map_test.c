@@ -35,7 +35,9 @@ static void check(const char *what, int ok, const char *page, uint32_t slot)
 /* the slots a page computes instead of taking them from its id[] table */
 static int computed_page(const page_t *pg)
 {
-    return pg->id[0] == P_X0 ||          /* CHARACTER: the engine's bank, and MORPH on slot 3 */
+    return (pg->graph == GR_ADSR && pg->id[0] == 0xFFu) ||   /* (v2.29.1) ENV CURVE: one computed slot (the
+                                                * curve, mod.c mod_ecrv_set), the others empty */
+           pg->id[0] == P_X0 ||          /* CHARACTER: the engine's bank, and MORPH on slot 3 */
            (pg->id[0] == P_LSHP && pg->id[1] == P_X2) ||   /* (this phase) LFO CURVE: SLEW / INVERT on slots 2 and 3 */
            pg->graph == GR_FX_BUSES ||   /* FX > BUSES: KNOB 1 links, 2..4 edit the link's parameters */
            pg->graph == GR_SEQTOOLS ||   /* SEQ > TOOLS: the four actions, three of them not parameters */

@@ -573,6 +573,7 @@ typedef struct {
 typedef char qg_preset_size_check[sizeof(preset_t) == 34 ? 1 : -1];
 void presets_pack_init(void);          /* the boot decode: voices_boot (every harness) and felucca_init */
 
+
 #define FX(d, c, dl, r) .fx = {(d) + 1, (c) + 1, (dl) + 1, (r) + 1}
 #define XP(id, v) {(id) + 1, (v)}
 #define PAT(n) .pat = (n)
@@ -921,6 +922,12 @@ typedef struct track {
     uint8_t pfx_si;              /* ARP: the next of them */
     uint32_t pfx_sc;             /* samples since the last repeat */
 } track_t;
+/* (v2.29.1) THE ATTACK'S CURVE AS A VALUE. ECRV was a matrix destination and nothing else, so the feature a
+ * version added was invisible unless the player knew to open MOD and pick it from a 35-entry list. These two
+ * read the curve the slots give (mod.c) and write it back into one: a slot with no source and ECRV as its
+ * destination carries the curve itself, which is what the ENV CURVE page edits and what MOD shows. */
+int32_t mod_ecrv_get(const track_t *t);
+int32_t mod_ecrv_set(track_t *t, int32_t v);   /* 1: it found (or made) a slot to hold it */
 /* (3.5) the one storage of voices, and a part's window into it. V(t, i) is an lvalue: every use of a voice is
  * the same expression it was when the array lived in track_t. */
 extern voice_t vpool[VPOOLN];

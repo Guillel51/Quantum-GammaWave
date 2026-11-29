@@ -767,7 +767,9 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
                                                    * the alignment lint had ever seen them. BEFORE S_MOCK_HOME, which
                                                    * starts the mock branch: after it, setup() never reaches them */   S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG,
        S_MOCK_MENU, S_HOME_VIZ, S_HOME_OVERVIEW, S_HOME_MIX, S_HOME_PERF,
-       S_SCENES, S_SCENES_EMPTY, S_PRESETS_POP, S_COUNT };   /* (v1.8.5) QUANTUM MORPH: a captured pair and an empty one */
+       S_SCENES, S_SCENES_EMPTY, S_PRESETS_POP, S_ENV_CURVE, S_COUNT };   /* (v2.29.1) last, so every
+                                                          * screen the sweep already had keeps its frame: the
+                                                          * sequence is state, not just a list */   /* (v1.8.5) QUANTUM MORPH: a captured pair and an empty one */
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "pattern", "chance", "comp", "comp_trig", "comp_echo", "mutate", "morph", "dx_image", "dx_send", "page_flash", "page_flash_home", "fugue", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan",
@@ -788,7 +790,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "countin", "countin_2bars", "menu_audio", "head_play_rec", "head_rec_other", "head_bpm_turn", "head_bpm_lock",
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2",
     "mixer_tracks4", "home_tracks4", "menu_extra",
-    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop"};
+    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop", "env_curve"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1130,6 +1132,9 @@ static void setup(int s)
         break;
     case S_ENV: go_title("ENV"); ui.hot_col = 2; ui.hot_t = 30; break;
     case S_ENVDEST: go_title("ENV DEST"); break;
+    case S_ENV_CURVE: go_title("ENV CURVE"); ui.hot_col = 0; ui.hot_t = 30; break;   /* (v2.29.1) the envelope's
+                                       * third page: its one card is the attack's curve (the matrix slot with no
+                                       * source), the graph the ENV's own, untouched */
     case S_LFO: go_title("LFO"); break;
     case S_MACROS:                                  /* (FASE 8) the MACROS page: four values, two of them driving
                                                      * the matrix from the slots of this track */

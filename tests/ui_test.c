@@ -4270,7 +4270,8 @@ static int test_quick_layers(void)
         btn_down(B_ENV); frame(); turn(EN_PRESET, 1); frame(); turn(EN_PRESET, 1); frame(); btn_up(B_ENV); frames(4);
         ok &= str_eq(cur_page()->title, "ENV DEST");    /* (ENV: no layer; its tap swallowed) */
         press(B_ENV); frames(8);
-        ok &= str_eq(cur_page()->title, "ENV");         /* (a plain tap: the next page, as always) */
+        ok &= str_eq(cur_page()->title, "ENV CURVE");   /* (v2.29.1) a plain tap: the next page, which is the
+                                                          * envelope's third (ENV CURVE) since it was added */
         bad += check("JIANT 0.6.6: a page button held + PRESETS jumps through its pages (no wrap); let go: no tap, no layer; a tap as before", ok);
         {   /* (0.6.67) a button held + SELECT: ENV (no dice of its own) its pages, the turn's last detents after letting
              * go swallowed; SEQ, LFO, FX their dice under KEEP? (CANCEL: what was; OK: kept); GLO + SELECT the tempo */
@@ -10416,8 +10417,8 @@ static int test_bpm_lock(void)
     ok &= str_eq(cur_page()->title, "EDIT 2");
     turn(EN_SELECT, -5);
     ok &= str_eq(cur_page()->title, "EDIT 1");                        /* (no wrap: the section's first) */
-    go_title("ENV DEST"); frame(); turn(EN_SELECT, 3);
-    ok &= str_eq(cur_page()->title, "ENV DEST") && !ui.home;          /* (the section's last: it stays, no LFO) */
+    go_title("ENV CURVE"); frame(); turn(EN_SELECT, 3);   /* (v2.29.1: ENV CURVE is the section's last page now) */
+    ok &= str_eq(cur_page()->title, "ENV CURVE") && !ui.home;         /* (the section's last: it stays, no LFO) */
     bad += check("0.6.69: SELECT alone scrolls the section's pages (no wrap, never out of it); HOME: DICE ALL; never the tempo", ok);
     go_home(); frame();
 

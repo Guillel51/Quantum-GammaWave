@@ -1,3 +1,32 @@
+## v2.29.1 — la curva del ataque tiene página propia: ENV CURVE
+
+**Lo que estaba mal era el lugar, no el motor.** ECRV llegó en v2.27.0 como un destino de la matriz: la forma del
+ataque existía, sonaba y se guardaba, pero para tocarla había que abrir **MOD**, saber que **DEST** la esconde en una
+lista de 35 y elegir `ENVC`. Una función nueva que nadie encuentra es una función que no está.
+
+**El arreglo** es una página más en la sección ENV, al final: **ENV CURVE**, con una sola tarjeta **CURVE** de -64 a 63.
+El número no es un parámetro nuevo —los 127 ids que las grabaciones de motion y los stores pueden nombrar están
+llenos—, es un **slot de matriz sin fuente y con ECRV de destino**, y `mod_block_slot` suma su cantidad directo a la
+curva: el mismo número que MOD muestra en esa pista, guardado donde ya se guardaban los slots 5..8. Girar la perilla
+escribe el slot; abrir MOD lo enseña ya movido; cargar un proyecto lo devuelve.
+
+**Sin tocar las capas del gráfico.** La página se apoya en el gráfico de ENV (`GR_ADSR`) y lee los cuatro valores de
+la envolvente: ninguna capa, degradado ni anillo cambia de sitio, y `ui_render` sigue en **0 hallazgos de lint** y
+**0 medidas fuera por 1 px** en 4 253 411 mediciones. La página resolvió además un peligro real: los ids `0xFF` de una
+página computada habrían indexado `t->p[]` más allá de su fin en `graph_adsr`, así que el gráfico resuelve los cuatro
+ids de la envolvente cuando la página no trae los suyos.
+
+**Los píxeles que toca, rebasados.** 3 369 fotogramas: la familia ENV pasa de dos páginas a tres, así que el contador
+del pie de **ENV** y **ENV DEST** dice `1/3` y `2/3` (9 fotogramas cada uno) y **ENV CURVE** entra con los suyos en
+cada paleta; el polvo ambiente de los fotogramas que el barrido dibuja después corre un cuadro, porque el barrido
+avanza su reloj al recorrer una página más. Ninguna maquetación se movió: el verificador de alineación no encuentra
+una sola medida fuera.
+
+**Pruebas.** `env_test` comprueba el camino entero: 0 en una pista nueva, escribir encuentra (o reusa) **un** slot sin
+fuente, la tarjeta lee lo que escribió y la misma nota dobla —el filo de una compuerta antes que la recta, el crecido
+después, y el bloque ve esa curva como suya—; `control_map_test` registra la página computada (92 páginas × 10
+motores, 25 005 controles) y `ui_test` sigue sus tres páginas en las dos rutas que las recorren.
+
 ## v2.28.2 — la portada de Web Studio dice las seis formas que el DIST tiene
 
 **Lo que estaba mal era el texto, no el motor.** El DIST tiene **seis** modelos desde FOLD (v2.16) y CRUSH (FASE 5):

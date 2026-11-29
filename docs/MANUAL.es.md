@@ -208,6 +208,7 @@ a la derecha); apretá OCT+ para ejecutarla.
 | --- | --- | --- | --- | --- |
 | ENV | ATK | DEC | SUS | REL |
 | ENV DEST | FILTER | PITCH | SHAPE | LOOP |
+| ENV CURVE | CURVE | — | — | — |
 
 **LFO** (por pista)
 
@@ -1229,6 +1230,12 @@ dice entonces ECO).
 
 ## 10. Modulación y macros
 
+- **ENV CURVE**: la forma del ataque como un número, -64 a 63, con 0 la recta que dibujaban todas las envolventes
+  antes de v2.27. A la derecha de 0 la rampa arranca rápido y se asienta (el filo de una compuerta); a la izquierda
+  crece (un comienzo lento, arqueado). La página dibuja el gráfico de ENV, así que lo que cambia es la línea por la
+  que se dobla el ataque, no las cuatro perillas. El número es un slot de matriz sin fuente y con **ECRV** (el
+  `ENVC` de MOD) como destino, así que MOD muestra ese mismo slot en la misma pista y un proyecto, un preset de
+  usuario y la canción lo llevan como cualquier otro slot.
 - **ENV DEST**: la envolvente hacia FILTER, PITCH, SHAPE; **LOOP ON**: con la nota mantenida, la envolvente vuelve al
   ataque cuando llega al sustain (un LFO con forma de ADSR).
 - **LFO**: RATE, WAVE (SIN, TRI, SAW, SQR, S&H), PHASE, FADE. **LFO DEST**: PITCH, FILTER, SHAPE, AMP.

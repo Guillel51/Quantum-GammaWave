@@ -710,6 +710,14 @@ static int16_t load_ui;
 static const page_t PAGES[] = {
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ELOOP}},   /* JIANT 0.4: LOOP */
+    {"ENV CURVE", FAM_ENV, SC_TRACK, GR_ADSR, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v2.29.1) ECRV had no home of its own:
+                                     * it was a matrix destination only, so the attack's shape a version added was
+                                     * invisible unless the player opened MOD and found it in the DEST list. KNOB 1 is
+                                     * the curve (page_desc), stored in a matrix slot with no source (mod.c
+                                     * mod_ecrv_set), which is the same number MOD shows. The graph is the ENV's
+                                     * own GR_ADSR, so nothing new is drawn and no layer or gradient changed.
+                                     * (after ENV DEST, so the hand that knows the section finds the two pages it
+                                     * had where they were and the new one at the end) */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
     {"LFO DEST", FAM_LFO, SC_TRACK, GR_NONE, {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP}},
     {"LFO CURVE", FAM_LFO, SC_TRACK, GR_LFO, {P_LSHP, P_X2, P_X3, P_LPHASE}},   /* (3.0) the fourth card is RETRIG:
@@ -896,6 +904,13 @@ static void lfo_retrig_put(int32_t on)
 static const param_desc_t SLEW_DESC = {"SLEW", F_PCTINV, 0, 127, 127, 0, 0};
 static const param_desc_t INVERT_DESC = {"INVERT", F_PCTINV, 0, 127, 127, 0, 0};
 static const param_desc_t VEL_DESC = {"VEL", F_PCTINV, 0, 127, 0, 0, 0};
+/* (v2.29.1) ENV CURVE's one knob: the attack's own bend, the range MD_ECRV has (-64 a slow start, a swell .. 63
+ * the edge of a gate, 0 the straight line every envelope drew before v2.27.0). It is not a song parameter:
+ * the number lives in the track's matrix slot, which is where mod_ecrv_set/get keep it, so it survives a
+ * project save exactly as any other slot does and MOD shows the same value on the same track. */
+static const param_desc_t ECRV_DESC = {"CURVE", F_BIPCT, -64, 63, 0, 0, 0};
+static int16_t ecrv_ui, ecrv_ui_l;      /* the card's number, and the slot's last read: they differ only after a turn */
+static uint8_t ecrv_ui_ok;              /* the page has read the slot once since boot / the track changed */
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
     uint32_t id = pg->id[slot];
@@ -989,6 +1004,25 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (pg->graph == GR_SCL_TUNE) {                    /* (FASE 7) SCL > TUNE's four knobs (tune.c) */
         *valp = slot == 0u ? &tune_ui_slot : slot == 1u ? &tune_ui_note : slot == 2u ? &tune_ui_ct : &tune_ui_all;
         return slot == 0u ? &TSLOT_DESC : slot == 1u ? &TNOTE_DESC : slot == 2u ? &TCT_DESC : &TALL_DESC;
+    }
+    if (pg->graph == GR_ADSR && pg->id[0] == 0xFFu) {   /* (v2.29.1) ENV CURVE: the attack's bend, one knob. It
+                                     * reads what the slots give and writes a slot with no source (mod.c), so the
+                                     * number is the same one MOD shows and a project saves. The refresh is what
+                                     * keeps the two pages in step: the slot's value is read again whenever it moved
+                                     * under us (an edit on MOD), and a turn here is applied on the next call */
+        int32_t cur = mod_ecrv_get(TSEL);
+        if (slot) {
+            *valp = 0;
+            return 0;
+        }
+        if (!ecrv_ui_ok || cur != (int32_t)ecrv_ui_l) {
+            ecrv_ui = ecrv_ui_l = (int16_t)cur;
+            ecrv_ui_ok = 1;
+        } else if (ecrv_ui != ecrv_ui_l && mod_ecrv_set(TSEL, ecrv_ui)) {
+            ecrv_ui_l = ecrv_ui;
+        }
+        *valp = &ecrv_ui;
+        return &ECRV_DESC;
     }
     if (pg->graph == GR_WTPHASE) {                     /* (FASE 3) WAVETABLE > PHASE: the mode */
         if (slot) {
