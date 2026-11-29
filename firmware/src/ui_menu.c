@@ -120,6 +120,21 @@ static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
     return y;
 }
 
+/* (2026-11-29) THE DOCUMENT COUNTS WHAT THE TREE HAS. Three lines of the ABOUT screen were literals --
+ * "12-Voice Poly. Peak/Notch EQ.", "4 Warm Tape/Hearth/Flux Shapes.", "10 Engines. 296 Presets." -- so the
+ * DIST line still said four after FOLD (v2.16) and CRUSH (FASE 5) made six: the screen described an
+ * instrument that no longer exists, the same fault the rest of it was cleaned of. Each number is read here
+ * from the table it describes (NVOICE, N_DTYPE, NTRK, NENG_SHOWN and the engines' own libraries), so a model,
+ * an engine or a preset reaches ABOUT without a second list to keep in step. */
+static void menu_doc_count(char *b, uint32_t n, const char *tail, uint32_t sz)
+{
+    uint32_t k;
+    fmt_int(b, (int32_t)n);
+    k = str_len(b);
+    if (k < sz)
+        str_cpy(b + k, tail, sz - k);
+}
+
 static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
@@ -129,9 +144,20 @@ static int32_t menu_document(int32_t y, int draw)
         cv_text(6, y + 38, &AF_S, "QUANTUM GAMMAWAVE (QG-1) // FM-1", T_TEXT);
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
-        cv_text(6, y + 82, &AF_S, "12-Voice Poly. Peak/Notch EQ.", T_ACCENT);
-        cv_text(6, y + 100, &AF_S, "4 Warm Tape/Hearth/Flux Shapes.", T_TEXT);
-        cv_text(6, y + 118, &AF_S, "10 Engines. 296 Presets.", T_TEXT);
+        {
+            char f[40];
+            uint32_t e, np = 0;
+            for (e = 0; e < NENG_SHOWN; e++)
+                np += engine_library(ENGINES[ENGINE_ORDER[e]]);   /* ENGINES[] holds pointers */
+            menu_doc_count(f, NVOICE, "-VOICE POLY. PEAK/NOTCH EQ.", sizeof f);
+            cv_text(6, y + 82, &AF_S, f, T_ACCENT);
+            menu_doc_count(f, (uint32_t)NELEM(N_DTYPE), " DIST SHAPES. ", sizeof f);
+            menu_doc_count(f + str_len(f), NTRK, " TRACKS.", sizeof f - str_len(f));
+            cv_text(6, y + 100, &AF_S, f, T_TEXT);
+            menu_doc_count(f, NENG_SHOWN, " ENGINES. ", sizeof f);
+            menu_doc_count(f + str_len(f), np, " PRESETS.", sizeof f - str_len(f));
+            cv_text(6, y + 118, &AF_S, f, T_TEXT);
+        }
         cv_text(6, y + 138, &AF_S, "GUILLEL51 GITHUB", T_THEME);
         cv_text(6, y + 156, &AF_S, "QUANTUM GAMMAWAVE", T_ACCENT);
         cv_text(6, y + 174, &AF_S, "OCT+: SECRET VIZ", T_THEME);

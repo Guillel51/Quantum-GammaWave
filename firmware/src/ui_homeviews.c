@@ -317,9 +317,14 @@ static void hv_mix(const track_t *t, uint16_t c)
         /* the engine it is running: three letters of its own name */
         str_cpy(b, e->name, 4);
         cv_text(34, y, &AF_S, b, T_DIM);
-        /* the level: nine cells, hot ones lit in the accent, the peak held beside them */
+        /* (2026-11-29) the level: nine cells, hot ones lit in the accent, and the block's peak as a tick ON the meter, at
+         * the level it reached (trk[].peak, the same number OVERVIEW's cap draws), in the accent when it
+         * touched the top. The tick used to sit at one fixed x past the meter (127), so the screen could say
+         * "something peaked" but never how far, and the one reading a desk's meters exist for was on the other
+         * HOME screen only. Same data, same meaning, one place. */
         hv_seg(62, y + 1, 62, 6, lvl, 100, 9, lvl > 84 ? T_ACCENT : lc, T_RAISE);
-        cv_rect(127, y + 2, 2, 4, pk >= 97 ? T_ACCENT : pk > 0 ? T_MID : T_RAISE);
+        if (pk > 0)                                 /* nothing peaked: no tick at all (OVERVIEW's rule) */
+            cv_rect(62 + pk * 61 / 100, y + 2, 2, 4, pk >= 97 ? T_ACCENT : T_MID);
         /* the pan: a ruler, C in the middle, the tick on it (P_PAN is -64..63) */
         cv_rect(134, y + 4, 18, 1, T_RAISE);
         cv_rect(143, y + 5, 1, 2, T_LINE);

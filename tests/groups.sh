@@ -22,6 +22,8 @@ run_ui() {
     cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/uifix/ui_test tests/ui_test.c -lm
     ./build/uifix/ui_test
     ver=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)
+    cc -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$ver\"" -Ibuild/gen -Ifirmware/src -Itests -o build/uifix/mix_peak_test tests/mix_peak_test.c -lm
+    ./build/uifix/mix_peak_test
     cc -O1 -w "-DFELUCCA_VERSION=\"$ver\"" -Ibuild/gen -Ifirmware/src -Itests \
         -o build/uifix/ui_render tests/ui_render.c -lm
     rm -rf build/ui_group build/ui_group_slot
