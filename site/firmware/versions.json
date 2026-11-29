@@ -2,17 +2,17 @@
  {
   "version": "2.27.0",
   "file": "felucca-2.27.0.fwsc",
-  "sha256": "d714a51745d4f79ca2d138d794c7279c814970769ae5f60fdeb40bc9fb79ed6a",
+  "sha256": "2a09a9a072c99068ad7eaa371fe118a556a66fcecc523685816ce46ff95ed74b",
   "size": 610946,
   "build": {
    "artifacts": {
     "felucca-2.27.0.fwsc": {
      "bytes": 610946,
-     "sha256": "d714a51745d4f79ca2d138d794c7279c814970769ae5f60fdeb40bc9fb79ed6a"
+     "sha256": "2a09a9a072c99068ad7eaa371fe118a556a66fcecc523685816ce46ff95ed74b"
     },
     "felucca.bin": {
-     "bytes": 578164,
-     "sha256": "74791500f4989e462cd690634e2016ed0018a77e6b6cc77e27da3a7291b6e76a"
+     "bytes": 576692,
+     "sha256": "5227a8d4e2c780bb6661053125faf695d5c22e2ab4e1190c73d5b2f1851ee26d"
     },
     "loader/ota.bin": {
      "bytes": 7790,
@@ -20,7 +20,7 @@
     }
    },
    "checks": {},
-   "commit": "3e8ca23d01f8717fe527258c0427f348bd1e73ca",
+   "commit": "35242ec9cbc57c347a3d611eb4b6a3636280dd92",
    "config": {
     "FELUCCA_CDC": "default",
     "FELUCCA_CDC_DEFAULT": "default",
@@ -41,10 +41,10 @@
    },
    "dirty": [],
    "emulator": {
-    "commit": "3e8ca23d01f8",
+    "commit": "35242ec9cbc5",
     "version": "v2.27.0",
-    "wasm_bytes": 1341834,
-    "wasm_sha256": "1cd9a6782db700f0bc8c44f0960be58d99564405e09d9017e25fc193cfc99447"
+    "wasm_bytes": 1341983,
+    "wasm_sha256": "159514af7cd1d04399c51d46a0470438c5953ba09a8cfabc16ee88db6414bb6c"
    },
    "identity": "FM-1_965",
    "package": "felucca-2.27.0.fwsc",
@@ -67,8 +67,8 @@
    "version": "v2.27.0"
   },
   "emulator": {
-   "built": "2026-11-29T00:57:33Z",
-   "commit": "3e8ca23d01f8",
+   "built": "2026-11-29T01:40:52Z",
+   "commit": "35242ec9cbc5",
    "config": {
     "EMU_CFLAGS": "",
     "EMU_OPT": "-O2",
@@ -79,8 +79,8 @@
    "identity": "FM-1_965",
    "schema": "qg1-emu-1",
    "version": "v2.27.0",
-   "wasm_bytes": 1341834,
-   "wasm_sha256": "1cd9a6782db700f0bc8c44f0960be58d99564405e09d9017e25fc193cfc99447"
+   "wasm_bytes": 1341983,
+   "wasm_sha256": "159514af7cd1d04399c51d46a0470438c5953ba09a8cfabc16ee88db6414bb6c"
   },
   "manifest": "felucca-2.27.0.fwsc.manifest.json"
  },
