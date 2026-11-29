@@ -1,18 +1,18 @@
 [
  {
-  "version": "2.28.1",
-  "file": "felucca-2.28.1.fwsc",
-  "sha256": "e5f615dfc9b8a421c889fa2338af6dcbddd61b9f87a3cdd5aac7594c90c36e4a",
+  "version": "2.28.2",
+  "file": "felucca-2.28.2.fwsc",
+  "sha256": "35ee20436b95f717dcc46c14fca07e97c2147c8cae84b51ff1c0392f9b49063a",
   "size": 610946,
   "build": {
    "artifacts": {
-    "felucca-2.28.1.fwsc": {
+    "felucca-2.28.2.fwsc": {
      "bytes": 610946,
-     "sha256": "e5f615dfc9b8a421c889fa2338af6dcbddd61b9f87a3cdd5aac7594c90c36e4a"
+     "sha256": "35ee20436b95f717dcc46c14fca07e97c2147c8cae84b51ff1c0392f9b49063a"
     },
     "felucca.bin": {
-     "bytes": 579540,
-     "sha256": "438d04fd40344d3afe533fed757742484490315068fe0b96495d7b9ebf2ba5a1"
+     "bytes": 579764,
+     "sha256": "419aea25c4cf74e8ecb978172d74bd9888cebdef0b86f557f41a369bdccb4a32"
     },
     "loader/ota.bin": {
      "bytes": 7790,
@@ -20,7 +20,7 @@
     }
    },
    "checks": {},
-   "commit": "2953b743e54cf0a259ef423d0311f3d2249b15ad",
+   "commit": "5476951e96223f3f5c781e403e3c3bc553ff605c",
    "config": {
     "FELUCCA_CDC": "default",
     "FELUCCA_CDC_DEFAULT": "default",
@@ -41,33 +41,34 @@
    },
    "dirty": [],
    "emulator": {
-    "commit": "2953b743e54c",
-    "version": "v2.28.1",
-    "wasm_bytes": 1342056,
-    "wasm_sha256": "edb09b0b156ce28491d4388c530802cb9144463e7967bf66a7adcfe8e5b29f5d"
+    "commit": "5476951e9622",
+    "version": "v2.28.2",
+    "wasm_bytes": 1343765,
+    "wasm_sha256": "a6c76e3efbff8cb79a9b069046915ab87fe597ff847be8aba4e7542b7922579b"
    },
    "identity": "FM-1_965",
-   "package": "felucca-2.28.1.fwsc",
+   "package": "felucca-2.28.2.fwsc",
    "schema": "qg1-build-1",
    "sdk": {
-    "commit": "unknown",
+    "commit": "d179b4484759423312073f5fbb232501aa491047",
     "files": {
-     "cfg/eq_cfg_hw.bin": "missing",
-     "cfg_tool.bin": "missing",
-     "uboot.boot": "missing"
+     "cfg/eq_cfg_hw.bin": "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d",
+     "cfg_tool.bin": "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b",
+     "uboot.boot": "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4"
     },
-    "path": "/workspace/homes/e882c2417bc6afb1fc422734/fw-AC79_AIoT_SDK"
+    "path": "/tmp/qgbuild/AC79_SDK"
    },
    "toolchain": {
-    "name": "missing",
-    "path": "/workspace/homes/e882c2417bc6afb1fc422734/.jieli/toolchain",
-    "version": "unknown"
+    "clang_sha256": "c45189ee624de0430deb0db02e6dce171fb5538e7fe323e3964dc8ac6236240f",
+    "name": "jieli-linux-toolchains-20260730.1",
+    "path": "/tmp/qgbuild/jieli/toolchain",
+    "version": "clang version 4.0.1 () ()"
    },
-   "version": "v2.28.1"
+   "version": "v2.28.2"
   },
   "emulator": {
-   "built": "2026-11-29T03:39:29Z",
-   "commit": "2953b743e54c",
+   "built": "2026-11-29T04:26:10Z",
+   "commit": "5476951e9622",
    "config": {
     "EMU_CFLAGS": "",
     "EMU_OPT": "-O2",
@@ -77,10 +78,18 @@
    "emcc": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)",
    "identity": "FM-1_965",
    "schema": "qg1-emu-1",
-   "version": "v2.28.1",
-   "wasm_bytes": 1342056,
-   "wasm_sha256": "edb09b0b156ce28491d4388c530802cb9144463e7967bf66a7adcfe8e5b29f5d"
+   "version": "v2.28.2",
+   "wasm_bytes": 1343765,
+   "wasm_sha256": "a6c76e3efbff8cb79a9b069046915ab87fe597ff847be8aba4e7542b7922579b"
   },
+  "manifest": "felucca-2.28.2.fwsc.manifest.json"
+ },
+ {
+  "version": "2.28.1",
+  "file": "felucca-2.28.1.fwsc",
+  "sha256": "e5f615dfc9b8a421c889fa2338af6dcbddd61b9f87a3cdd5aac7594c90c36e4a",
+  "size": 610946,
+  "build": null,
   "manifest": "felucca-2.28.1.fwsc.manifest.json"
  },
  {
@@ -114,13 +123,5 @@
   "size": 610946,
   "build": null,
   "manifest": "felucca-2.26.0.fwsc.manifest.json"
- },
- {
-  "version": "2.25.0",
-  "file": "felucca-2.25.0.fwsc",
-  "sha256": "6a9481804d7a3e5fb0d33e3720beaccf7f29279e1fefee72c9e222e5f2277ee8",
-  "size": 610946,
-  "build": null,
-  "manifest": "felucca-2.25.0.fwsc.manifest.json"
  }
 ]
