@@ -132,13 +132,29 @@ static inline int32_t drw_div1270(uint32_t x)
     return (int32_t)(((uint64_t)x * 13527457u) >> 34);
 }
 
+/* (FASE 6) ROTOR IS A SPEED, NOT THREE STATES. Values 0, 1 and 2 are exactly what they were: OFF, SLOW and FAST,
+ * with the speeds, the easing and therefore the render of every preset and project written before this phase.
+ * Above 2 the same two rotors keep going, smoothly, up to 2.25x FAST (the high one 15 Hz, the low one 13 Hz):
+ * a knob, an LFO or a motion can now ride the speed instead of jumping between three points. */
+static inline int32_t drw_rot_tgt(uint32_t k, uint32_t rot)
+{
+    if (rot <= 2u)
+        return DRW_ROT_SPD[k][rot];
+    return DRW_ROT_SPD[k][2] + (int32_t)(((int64_t)DRW_ROT_SPD[k][2] * (int32_t)(rot - 2u) * 10) / 1000);
+}
+
 /* one rotor, once per block: called twice with k a constant, so the k branches fold away */
 static inline void drw_rotor(drw_trk_t *T, uint32_t k, uint32_t rot, int32_t ra)
 {
-    int32_t sp, c, sn, dep, tgt = DRW_ROT_SPD[k][rot];
+    int32_t sp, c, sn, dep, tgt = drw_rot_tgt(k, rot);
+    uint32_t sh = k ? 11u : 9u;
     if (rot && ra)                                  /* (FASE 2) ROTOR+: up to 4x the speed, neutral at 127 */
         tgt += (int32_t)(((int64_t)tgt * ra * 3) / 127);
-    T->rsp[k] += (tgt - T->rsp[k]) >> (k ? 11 : 9);
+    if (rot > 2u)                                   /* (FASE 6) the flywheel: the faster it is asked to run, the
+                                                     * heavier it is, so a change of speed comes in as a swell and
+                                                     * not as a step (up to twice the time constant at the top) */
+        sh += (rot - 2u) >> 6;
+    T->rsp[k] += (tgt - T->rsp[k]) >> sh;
     sp = T->rsp[k];
     T->rph[k] += (uint32_t)sp;
     sn = sine_i(T->rph[k]);
@@ -161,7 +177,7 @@ static void wheel_block(track_t *t)
 {
     drw_trk_t *T = &drw_t[drw_part(t)];
     const int16_t *p = t->p;
-    uint32_t k, perc = (uint32_t)p[P_E4] % 7u, rot = (uint32_t)p[P_E7] % 3u;
+    uint32_t k, perc = (uint32_t)p[P_E4] % 7u, rot = (uint32_t)(p[P_E7] < 0 ? 0 : p[P_E7] > 127 ? 127 : p[P_E7]);
     int32_t s = 0, lv[DRW_NP];
     uint32_t norm;
     for (k = 0; k < DRW_NP; k++) {
@@ -399,7 +415,8 @@ static const engine_t ENG_WHEEL = {
         {"PERC", F_ENUM, 0, 6, 0, N_DRW_PERC},
         {"CLICK", F_PCT, 0, 127, 40, 0},
         {"DRIVE", F_PCT, 0, 127, 0, 0},
-        {"ROTOR", F_ENUM, 0, 2, 1, N_DRW_ROTR},
+        {"ROTOR", F_INT, 0, 127, 1, 0},            /* (FASE 6) 0 OFF, 1 SLOW, 2 FAST (their exact sounds), 3..127
+                                                     * the same rotors carried past FAST, with the flywheel above */
     },
     .presets = WHEEL_PRESETS,
     .npresets = NELEM(WHEEL_PRESETS),

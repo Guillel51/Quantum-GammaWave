@@ -268,8 +268,9 @@ static const param_desc_t LOFI_RTRG = {"T.CLK", F_INT, 0, 1, 0, N_TCLK};
 /* (FASE 3) WAVETABLE's phase MODE, in the same retired slot: SINE is the warp the engine always had (bit for
  * bit), KNEE/HOLD/X2 replace the shape of the bend WARP asks for. WARP itself stays on CHARACTER 1 and is the
  * depth every mode reads, so the matrix and the LFO move it as before. */
-static const char *const N_WTMODE[] = {"SINE", "KNEE", "HOLD", "X2", 0};
-static const param_desc_t WTMODE_DESC = {"MODE", F_ENUM, 0, 3, 0, N_WTMODE};
+static const char *const N_WTMODE[] = {"SINE", "KNEE", "HOLD", "X2", "FOLD", 0};   /* (FASE 6) FOLD appended, so
+                                                                                        * every stored mode keeps its value */
+static const param_desc_t WTMODE_DESC = {"MODE", F_ENUM, 0, 4, 0, N_WTMODE};
 /* (FASE 3) ADDITIVE > DRAW: the level of each of the eight partials. Stored in DRUM's LEVELS slots (P_LN0..7),
  * which a non-DRUM track never reads; 127 is the profile untouched, so every existing sound renders bit for bit. */
 #define AD_DESC(k) {"H" #k, F_PCT, 0, 127, 127, 0}

@@ -101,6 +101,16 @@ static void wt_gen_init(void)
 /* two frames' points at phase ph: linear interpolation between two of the cycle's 256 values, from the half
  * the table keeps (w[WT_POINTS - i] = -w[i]). The second half is the first one walked backwards and negated:
  * one index calculation for both frames of a morph. */
+/* (FASE 6) a triangle fold with NO branch and NO loop: the value is taken modulo two full scales and the second half
+ * of that period is mirrored, which is a triangle of period 65536 centred on 0. It is exact for any int32 the gain
+ * can produce here, and it folds |amplitude| rather than the sign, so the reading point of the table -- and with it
+ * the pitch -- does not move. */
+static inline int32_t wt_fold(int32_t x)
+{
+    uint32_t u = (uint32_t)x + 32768u, w = u & 0xFFFFu;
+    return (int32_t)(((u >> 16) & 1u) ? 65535u - w : w) - 32768;
+}
+
 static inline int32_t wt_pts(uint32_t l, uint32_t f0, uint32_t f1, uint32_t ph, int32_t *b1)
 {
     const int16_t *h0 = WT_HALF(l) + f0 * WT_PTS_H, *h1 = WT_HALF(l) + f1 * WT_PTS_H;
@@ -150,7 +160,7 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
     /* (FASE 3) PHASE: which shape WARP's depth asks for. SINE (0) is the warp the engine has always had, bit for
      * bit; KNEE bends the read point asymmetrically, HOLD holds it for 32 steps of the cycle, X2 reads two
      * cycles and crossfades. The three read a coarser frame (16 harmonics) and fade out near the top of it. */
-    uint32_t mode = (uint32_t)clamp(p[P_LRTRG], 0, 3);
+    uint32_t mode = (uint32_t)clamp(p[P_LRTRG], 0, 4);   /* (FASE 6) FOLD appended, so every stored 0..3 keeps its mode */
     int32_t fxamt = wpa;
     if (mode && fxamt) {
         if (m->inc >= WT_FX_HI)
@@ -202,6 +212,12 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
         } else {
             a = wt_pts(lvl, f0, f1, wph, &b);
             s = a + (((b - a) * fx) >> 8);
+            if (mode == 4u && fxamt)                    /* (FASE 6) FOLD: the wave pushed into a triangle folder, its
+                                                         * depth the knob. Braids' folding idea on a table QG already
+                                                         * plays: the corners add the odd harmonics a plain read has
+                                                         * no way to reach, and the fold ignores the sign of the
+                                                         * input, so the pitch stays where it was */
+                s = wt_fold((s * (256 + fxamt * 6)) >> 8);
         }
         if (uni) {
             int32_t u, d, c = wt_pts(lvl, f0, f1, ph1, &d);
@@ -210,6 +226,9 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
                 c = wt_pts(lvl, f0, f1, ph1 * 2u, &d);
                 c += (((d - c) * fx) >> 8);
                 u += ((c - u) * fxamt) >> 7;
+            } else if (mode == 4u && fxamt) {            /* (FASE 6) the second oscillator is folded in its own right,
+                                                         * so the pair keeps the beating UNI is for */
+                u = wt_fold((u * (256 + fxamt * 6)) >> 8);
             }
             s = (s + u) >> 1;
             ph1 += inc2;

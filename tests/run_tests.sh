@@ -620,6 +620,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/drumx_test" tests/drumx_test.c -lm
     mkdir -p build/drumx_demo
     run "DRUM-X: every lane sounds and ends, MORPH, PITCH, NOIS, hat choke, group mutes, demos" "$OUT/drumx_test" build/drumx_demo
+    # (FASE 6/10) the three controls this phase added: WHEEL's ROTOR as a speed (SLOW and FAST still bit-exact, the
+    # flywheel above them), VOICE's TALK sign (the curve, the same rate and the same arrival) and WTABLE's FOLD mode
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/fase6_engines_test" tests/fase6_engines_test.c -lm
+    run "FASE 6: WHEEL ROTOR swept and exact at SLOW/FAST, VOICE TALK's curve, WTABLE FOLD, twelve notes at the extremes" "$OUT/fase6_engines_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/noise_test" tests/noise_test.c -lm
     mkdir -p build/noise_demo
     run "NOISE: colour slopes, key-tracked filter and clock, META period, DC, clipping, retrigger, cost, demos" "$OUT/noise_test" build/noise_demo

@@ -106,14 +106,20 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = formant_nz;
     int32_t f3a = xamt(p, 0), art = xamt(p, 1), nas = p[P_MORPH];   /* (FASE 2) CHARACTER: F3+, ARTIC, NASAL */
 
-    /* vowel: VOWEL -> VOWL2 over TALK after note-on; ENV / LFO -> FLT move both */
+    /* vowel: VOWEL -> VOWL2 over TALK after note-on; ENV / LFO -> FLT move both.
+     * (FASE 6) THE CURVE IS THE SIGN: a positive TALK is the transition it always was (the mouth opens fast, then
+     * settles); a negative one keeps the same rate and moves the weight to the far end -- the voice holds the first
+     * vowel and forms the second one late, which is what a sigh or a dipped portamento does. |TALK| is the rate, so
+     * every value 0..127 in a preset, a project or a motion reads exactly as before, and 0 is still OFF. */
     k = 0;
     if (p[P_E2]) {
-        uint32_t g = ((uint32_t)v->s[7] & FMT_TALK_MASK) + ENV_LIN[p[P_E2] & 127];
+        int32_t tk = p[P_E2];
+        uint32_t g = ((uint32_t)v->s[7] & FMT_TALK_MASK) + ENV_LIN[(uint32_t)(tk < 0 ? -tk : tk) & 127u];
         g = g > (1u << 24) ? 1u << 24 : g;
         v->s[7] = (int32_t)(((uint32_t)v->s[7] & ~(uint32_t)FMT_TALK_MASK) | g);
-        k = (int32_t)(g >> 9);                          /* Q15 */
-        k = (k * (65536 - k)) >> 15;                    /* ease out: the mouth opens fast, then settles */
+        k = (int32_t)(g >> 9);                          /* Q15, 0 .. 32768 */
+        k = tk > 0 ? (k * (65536 - k)) >> 15            /* ease out, as before */
+                   : (k * k) >> 15;                     /* (FASE 6) ease in: the vowel forms late */
     }
     {   /* RAND: both vowels move towards this note's random vowel (0 = off, 127 = fully random) */
         int32_t rv = (int32_t)(((uint32_t)v->s[7] >> 25) << 8), v0 = p[P_E0] << 8, v1 = p[P_E1] << 8;
@@ -291,7 +297,8 @@ static const engine_t ENG_FORMANT = {
     .edit = {
         {"VOWEL", F_INT, 0, 127, 0, 0},
         {"VOWEL2", F_INT, 0, 127, 64, 0},
-        {"TALK", F_TIME, 0, 127, 0, 0},
+        {"TALK", F_INT, -127, 127, 0, 0},           /* (FASE 6) it keeps a time unit's rate table; the sign picks the
+                                                     * curve, so a stored value 0..127 sounds exactly as it did */
         {"SHIFT", F_SEMI, -12, 12, 0, 0},
         {"BUZZ", F_PCT, 0, 127, 64, 0},
         {"BREATH", F_PCT, 0, 127, 10, 0},

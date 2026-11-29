@@ -26,7 +26,7 @@ FUNCS = ["mix_block",                     # (1.4.5) the whole block: fx_buses, m
          # step scan / MOTION / FUGUE / RATCHET / arp are measured here and not folded into mix_block. It is
          # checked together with the block: BLOCK_PATH below
          "analog_render", "digital_render", "digital_render_legacy", "digital_render_custom", "phase_render", "phase_render_noise", "phase_harm", "lofi_render", "formant_render",
-         "wheel_render", "wheel_block", "analog_ext", "analog_morph", "analog_dirty", "lofi_byte_render",   # (JIANT 0.4: SYNC RING SAW3,
+         "wheel_render", "wheel_block", "wt_render",   # (FASE 6) the wavetable, so its new mode is gated "analog_ext", "analog_morph", "analog_dirty", "lofi_byte_render",   # (JIANT 0.4: SYNC RING SAW3,
          # BYTE; 1.0-GW: TUBE FOLD)
          "drum_render", "noise_render", "fm6_render", "fm6_op_run", "fm6_op_fb",
          # (FASE 4/8) the rest of the FM6 render path as the image has it TODAY: fm6_note_compute is inlined into
