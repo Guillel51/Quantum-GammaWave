@@ -43,7 +43,8 @@ static const char *const N_ELOOP[] = {"OFF", "LOOP", "ONE"};   /* (v1.12.6) the 
 static const char *const N_NRATE[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "46ms"};   /* (3.5) mod.c MS_NOISE's hold:
                                      * the tempo's grid, then the free 46 ms it always was (the default, last so the
                                      * editor's list order is the knob's) */
-static const char *const N_DLYTYPE[] = {"ANALOG", "DIGITAL", 0};   /* (0.6.90) DLY 3 > TYPE */
+static const char *const N_DLYTYPE[] = {"ANALOG", "DIGITAL", "REVERSE", 0};   /* (0.6.90) DLY 3 > TYPE; (FASE 7) REVERSE
+                                                                                  appended: every stored 0 and 1 keeps its type */
 static const char *const N_EQMODE[] = {"OFF", "PEAK", "NOTCH", "LOWSH", "HIGHSH", 0};
 static const char *const N_CHOTYPE[] = {"CHORUS", "PHASER", "FLANGER", 0};   /* (QG-1) CHORUS > TYPE; (4.0) the flanger */
 /* seq.c kb_map; 1 = SNAP (stored projects: the former ON); 3 = SEQ: SNAP, and the sequencer's notes snap too as
@@ -220,7 +221,8 @@ static const param_desc_t GP[G_COUNT] = {
     /* (JIANT, FUNB) the buses: not in a project's header (project.c: after the punch-in lane) */
     [G_CSTER] = PD("STEREO", F_BIPCT, -64, 63, 0), /* (0.6.9) the CHORUS's stereo: 0 as before, -64 mono, 63 ~2x (was G_DHPF) */
     [G_WIDTH] = PD("WIDE", F_PCT, 0, 127, 0),    /* the delay's right echo up to 1/32 later, the chorus's taps apart */
-    [G_DTYPE] = {"TYPE", F_ENUM, 0, 1, 0, N_DLYTYPE},   /* (0.6.90) ANALOG (saturating, resonant, past 100 % grows) / DIGITAL */
+    [G_DTYPE] = {"TYPE", F_ENUM, 0, 2, 0, N_DLYTYPE},   /* (0.6.90) ANALOG (saturating, resonant, past 100 % grows) / DIGITAL;
+                                                          * (FASE 7) REVERSE: the repeats played backwards */
     [G_CTYPE] = {"TYPE", F_ENUM, 0, 2, 0, N_CHOTYPE},   /* (QG-1) the chorus bus: the ensemble / a PHASER; (4.0)
                                                           * the FLANGER (two bits in a project's DT block) */
     [G_DPING] = {"PING", F_ENUM, 0, 1, 0, N_ONOFF},   /* (0.6.90) PING-PONG: the repeats left, right, left .. */

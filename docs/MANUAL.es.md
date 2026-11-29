@@ -232,7 +232,7 @@ a la derecha); apretá OCT+ para ejecutarla.
 | SL PITCH | STEP | PITCH | LEN | QUANT |
 | DLY | TIME | FEEDBK | TONE | MIX |
 | DLY 2 | WIDE | PITCH | SPRAY | MOD |
-| DLY 3 | TYPE (ANALOG / DIGITAL) | PING (OFF / ON) | — | — |
+| DLY 3 | TYPE (ANALOG / DIGITAL / REVERSE) | PING (OFF / ON) | — | — |
 | REVERB | TYPE | SIZE | DAMP (RESO: FOLLOW) | PRE (SHIMMER/CLOUD: AIR; RESO: PITCH) |
 | REVERB 2 | MOD | RATE | FILT | WIDE |
 | CHORUS | RATE | DEPTH | STEREO | TYPE (CHORUS / PHASER / FLANGER) |
@@ -1190,7 +1190,11 @@ disponible mientras suena un tema (**STOP TO EDIT**). Guarda un solo paso, en RA
 - **DLY 3** (0.6.90): **TYPE**: **ANALOG** (por defecto: la saturación suave, el TONE resonante, FEEDBK pasado 100 %
   autooscila) o **DIGITAL** (repeticiones limpias, TONE un filtro común, FEEDBK 100 % como máximo: pasado eso las
   repeticiones se mantienen, nunca crecen). **PING**: **ON** manda las repeticiones izquierda, derecha, izquierda … por
-  el estéreo, cada una FEEDBK más suave (TIME hasta 0,74 s; sin WIDE ni el delay GRAIN). Se guarda con el proyecto.
+  el estéreo, cada una FEEDBK más suave (TIME hasta 0,74 s; sin WIDE ni el delay GRAIN). **REVERSE** (FASE 7): cada
+  repetición suena al revés, el golpe creciendo hacia su ataque en vez de decayendo desde él; la lectura necesita una
+  ventana entera de la línea, así que TIME se detiene en 0,74 s como con PING, y las repeticiones son una sola señal en
+  el centro (sin WIDE ni PING). Lo alimenta el bucle de ANALOG, así que FEEDBK y TONE se comportan como en ANALOG. Se
+  guarda con el proyecto; 0 y 1 conservan su significado anterior.
 
 ### Reverb (cinco modelos)
 

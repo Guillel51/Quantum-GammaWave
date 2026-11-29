@@ -87,6 +87,9 @@ static int16_t rpre_buf[RPRE_LEN] __attribute__((section(".pool")));
 static int32_t rpre_out[CTL];                     /* .. the block out of it (the reverb's input) */
 static struct {
     uint32_t dly_w, cho_w, cho_ph;
+    uint32_t dly_rp, dly_rs;             /* (FASE 7) REVERSE: the window's phase (0 .. TIME/2) and the write index it
+                                          * started at; the read plays that window, and the one before it, backwards */
+    uint8_t dly_rev_on;                  /* the mode was REVERSE last block: arming the phase, never a jump */
     int32_t dly_lp, dly_hp;              /* the delay's feedback: high cut (COLR), low cut (JIANT: HPF) */
     uint32_t rpre_w, rm_ph;              /* (JIANT) the pre-delay's write count (samples); the reverb modulation's phase */
     int32_t rm_m[4], rf_lp;              /* .. the combs' offsets (Q8 samples); the reverb's input filter (FILT) */
@@ -1217,6 +1220,22 @@ static inline int32_t dly_rd(uint32_t d, int32_t m) { return dly_rd_of(dly_buf, 
  * up to 4.46 samples further, dly_wow_adv), the Hermite's two older taps, one to spare. Past it the read wrapped onto
  * the newest samples (at the longest TIME with MOD on: the input leaked into the wet, -7.5 dB at MOD 127) */
 #define DLY_EDGE 8u
+/* (FASE 7) REVERSE: one sample of a delay whose window is played BACKWARDS. The line is written forward as always, and the
+ * read walks away from the write instead of towards it: a window that started at `s` is read from its newest sample
+ * (s-1) to its oldest (s-T), so the material arrives reversed and a hit grows into its own attack. Two windows overlap
+ * by half and crossfade, which is what keeps the seam between them inaudible without a fade at either end: at any
+ * sample the older window is still at full level when the newer one is starting from zero. The read distance grows to
+ * 1.5 TIME, which is why the mode caps TIME at half the line (0.74 s), as PING-PONG already did. Out of line: the plain
+ * read keeps the loop it always had, and this costs the caller one call a sample only in this mode. */
+static __attribute__((noinline)) int32_t dly_rev_read(uint32_t s, uint32_t p, uint32_t t, uint32_t ginc)
+{
+    uint32_t m = DLY_LEN - 1u;
+    int32_t a = dly_buf[(s - 1u - p) & m];              /* this window: its newest first, backwards */
+    int32_t b = dly_buf[(s - 1u - p - t) & m];          /* the window before it, still sounding */
+    int32_t g = (int32_t)((p * ginc) >> 5);             /* 0 .. 32768 across the half window */
+    return (a * g >> 15) + (b * (32768 - g) >> 15);
+}
+
 static uint32_t delay_samples(void)
 {
     uint32_t g = (uint32_t)song.g[G_DTIME];
@@ -2030,6 +2049,16 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     if (dig && fb > 32767) fb = 32767;                  /* (0.6.90) DIGITAL: 100 % at most, a repeat held for ever */
     if (dig && fb2 > 32767) fb2 = 32767;
     if (png && dl > (DLY_LEN - DLY_EDGE) / 2u) dl = (DLY_LEN - DLY_EDGE) / 2u;   /* (1.2.1-GW: DLY_EDGE, was 4) */
+    /* (FASE 7) REVERSE: the delay's third character. The read walks backwards through the window, so it needs 1.5 TIME of
+     * line: past half the line it caps, as PING-PONG does, and WIDE and PING are the normal read's (the reversed train is
+     * one signal, in the middle). */
+    int32_t rev = song.g[G_DTYPE] == 2;
+    if (rev) {
+        if (dl > (DLY_LEN - DLY_EDGE) / 2u)
+            dl = (DLY_LEN - DLY_EDGE) / 2u;
+        png = 0;
+        wd = 0;
+    }
     int32_t cho = sys_load != LOAD_ECO;                /* (0.6.30) LOAD ECO: no chorus */
     int32_t phz = song.g[G_CTYPE] == 1, pdep = song.g[G_CDEPTH] * 96;   /* (QG-1) the PHASER, its sweep */
     int32_t flg = song.g[G_CTYPE] == 2, famt = song.g[G_CDEPTH] * 512;   /* (4.0) the FLANGER: 0 .. 254 samples of sweep (Q8) */
@@ -2088,6 +2117,25 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         }
         rev_in = rpre_out;
     }
+    /* (FASE 7) REVERSE's window, once a block: TIME capped to half the line (the read needs 1.5 TIME), two halves that
+     * crossfade, and the step of that crossfade. `rev_inc` is 32768 over the half in Q5, so a sample multiplies and
+     * shifts and never divides. */
+    uint32_t rev_t = (uint32_t)fx.dl_now, rev_half, rev_inc;
+    if (rev_t > (DLY_LEN - DLY_EDGE) / 2u)
+        rev_t = (DLY_LEN - DLY_EDGE) / 2u;
+    if (rev_t < 64u)
+        rev_t = 64u;
+    rev_half = rev_t >> 1;
+    rev_inc = (1u << 20) / rev_half;
+    if (rev && !fx.dly_rev_on) {                         /* entering the mode: a window from here, never a jump */
+        fx.dly_rev_on = 1;
+        fx.dly_rp = 0;
+        fx.dly_rs = fx.dly_w;
+    }
+    if (!rev)
+        fx.dly_rev_on = 0;
+    if (fx.dly_rp >= rev_half)
+        fx.dly_rp = 0;
     int32_t chpk = 0, dlpk = 0;
     for (i = 0; i < n; i++) {
         int32_t y = 0, x, side = 0, xr = 0, wr = 0, ch = 0, dlout = 0;
@@ -2125,20 +2173,27 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         if (fx.gr_on || (fx.dl_xf && fx.gr_old))
             dly_grain_adv();
         wm += dwm;
+        if (rev) {                                      /* (FASE 7) the window backwards, two of them crossfading */
+            x = dly_rev_read(fx.dly_rs, fx.dly_rp, rev_t, rev_inc);
+            if (++fx.dly_rp >= rev_half) {
+                fx.dly_rp = 0;
+                fx.dly_rs = fx.dly_w;                   /* the next window: what was written since this one began */
+            }
+        } else
         x = fx.gr_on ? dly_grain(fx.dl_now) : dly_rd(fx.dl_now, wm);
-        if (fx.dl_xf) {                                 /* (0.6.81) the old read point fading out */
+        if (fx.dl_xf && !rev) {                         /* (0.6.81) the old read point fading out */
             int32_t xo = fx.gr_old ? dly_grain(fx.dl_old) : dly_rd(fx.dl_old, wm);
             x += ((xo - x) * (int32_t)fx.dl_xf) >> DXF_LOG2;
             fx.dl_xf--;
         }
-        if (png) {                                      /* (0.6.90) PING-PONG: the right, twice as far back */
+        if (png && !rev) {                              /* (0.6.90) PING-PONG: the right, twice as far back */
             xr = dly_rd(fx.dl_now * 2u, wm);
             if (fx.dl_xf) {
                 int32_t xo = dly_rd(fx.dl_old * 2u, wm);
                 xr += ((xo - xr) * (int32_t)fx.dl_xf) >> DXF_LOG2;
             }
             wr = 2;
-        } else if (wd || fx.dr_xf || fx.dr_now != fx.dl_now) {   /* (JIANT) the right echo later (0.6.81: on until it has
+        } else if (!rev && (wd || fx.dr_xf || fx.dr_now != fx.dl_now)) {   /* (JIANT) the right echo later (0.6.81: on until it has
                                                          * faded back onto the left's, WIDE to 0 stepped; read before
                                                          * the line is written, as the left: at WIDE 0, the same sample) */
             xr = dly_rd(fx.dr_now, wm);

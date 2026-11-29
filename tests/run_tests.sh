@@ -624,6 +624,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     # flywheel above them), VOICE's TALK sign (the curve, the same rate and the same arrival) and WTABLE's FOLD mode
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/fase6_engines_test" tests/fase6_engines_test.c -lm
     run "FASE 6: WHEEL ROTOR swept and exact at SLOW/FAST, VOICE TALK's curve, WTABLE FOLD, twelve notes at the extremes" "$OUT/fase6_engines_test"
+    # (FASE 7/10) the delay's third character: REVERSE, its echo train, feedback, TIME and TYPE turned under the echoes
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/delay_reverse_test" tests/delay_reverse_test.c -lm
+    run "FASE 7: the delay's REVERSE plays its window backwards, ANALOG/DIGITAL unchanged, no click on TIME or TYPE, no DC, bounded at 120 %" "$OUT/delay_reverse_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/noise_test" tests/noise_test.c -lm
     mkdir -p build/noise_demo
     run "NOISE: colour slopes, key-tracked filter and clock, META period, DC, clipping, retrigger, cost, demos" "$OUT/noise_test" build/noise_demo

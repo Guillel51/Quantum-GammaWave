@@ -229,7 +229,7 @@ The **DLY** page draws the **echo train** of the last hit: six slots, one per re
 one before, its height measured from what the line really returns inside that window. It is not a level meter:
 with no echoes there are no bars, and two repeats of equal strength draw equally tall whatever MIX is doing. The
 repeat sounding right now is marked, and the fall of the bars is FEEDBK's own.
-| DLY 3 | TYPE (ANALOG / DIGITAL) | PING (OFF / ON) | — | — |
+| DLY 3 | TYPE (ANALOG / DIGITAL / REVERSE) | PING (OFF / ON) | — | — |
 | REVERB | TYPE | SIZE | DAMP (RESO: FOLLOW) | PRE (SHIMMER/CLOUD: AIR; RESO: PITCH) |
 | REVERB 2 | MOD | RATE | FILT | WIDE |
 | CHORUS | RATE | DEPTH | STEREO | TYPE (CHORUS / PHASER / FLANGER) |
@@ -1125,7 +1125,10 @@ sounds picked with PRESETS, SEQ TOOLS actions, or ordinary knob turns. It is not
 - **DLY 3** (0.6.90): **TYPE**: **ANALOG** (the default: the soft saturation, the resonant TONE, FEEDBK past 100 %
   self-oscillating) or **DIGITAL** (clean repeats, TONE a plain filter, FEEDBK 100 % at most: past it the repeats
   just hold, never grow). **PING**: **ON** sends the repeats left, right, left … across the stereo field, each one
-  FEEDBK softer (TIME up to 0.74 s; WIDE and the GRAIN delay out of it). Saved with the project.
+  FEEDBK softer (TIME up to 0.74 s; WIDE and the GRAIN delay out of it). **REVERSE** (FASE 7): each repeat is played
+  backwards, the hit growing into its attack instead of decaying from it; the read needs a whole window of the line,
+  so TIME stops at 0.74 s as with PING, and the repeats are one signal in the middle (no WIDE, no PING). ANALOG's loop
+  is what feeds it, so FEEDBK and TONE behave as ANALOG's. Saved with the project; 0 and 1 keep their old meaning.
 
 ### Reverb (five models)
 
