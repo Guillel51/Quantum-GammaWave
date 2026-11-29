@@ -550,9 +550,9 @@ static void gen_acid(track_t *t, uint32_t len, int32_t lo)
 static int gen_808(track_t *t, uint32_t len)
 {
     const ggenre_t *g = gs.g;
-    const barch_t *a = &BASS_ARCH[gs.ba];
+    const char *an = BASS_PAT[gs.ba];             /* (FASE 2/10) the archetype as three arrays: see gen_tables.c */
     int32_t lo = g->bass_lo, prev = -1;
-    uint32_t i, alen = 16u * a->bars, kicks = 0, start = 0;
+    uint32_t i, alen = 16u * BASS_BARS[gs.ba], kicks = 0, start = 0;
     uint32_t slide = g->drum == DM_UK_DRILL ? 55u : g->drum == DM_RAGE ? 20u : 32u;
     uint32_t jump = g->drum == DM_UK_DRILL ? 30u : 15u;
     for (i = 0; i < len; i++) kicks += gs.kick[i];
@@ -561,7 +561,7 @@ static int gen_808(track_t *t, uint32_t len)
         step_t *s = &t->step[i];
         int32_t cd = gchord_deg(i), root = gbass_root(t, lo, cd), n[1], vel = 104;
         uint32_t fl = 0;
-        char c = a->n[i % alen];
+        char c = an[i % alen];
         if (!gs.kick[i] && (i % gs.csteps || prev < 0)) {
             if (prev >= 0) dstep_tie(s);
             continue;
@@ -589,15 +589,15 @@ static int gen_808(track_t *t, uint32_t len)
 static void gen_bass(track_t *t, uint32_t len)
 {
     const ggenre_t *g = gs.g;
-    const barch_t *a = &BASS_ARCH[gs.ba];
+    const char *an = BASS_PAT[gs.ba], *af = BASS_FEEL[gs.ba];
     int32_t lo = g->bass_lo, prev = -1;
-    uint32_t i, alen = 16u * a->bars, held = 0;
+    uint32_t i, alen = 16u * BASS_BARS[gs.ba], held = 0;
     gseed(GS_BASS);
     if (gs.ba == BA_ACID) { gen_acid(t, len, lo); return; }
     if (g->kick_mode == KM_808 && gen_808(t, len)) return;
     for (i = 0; i < len; i++) {
         step_t *s = &t->step[i];
-        char c = a->n[i % alen], f = a->f ? a->f[i % alen] : '.';
+        char c = an[i % alen], f = af ? af[i % alen] : '.';
         int32_t cd = gchord_deg(i), nd = gchord_deg(i + gs.csteps - i % gs.csteps), root, n[1], vel = 96;
         uint32_t fl = 0;
         if (c == '.') { held = 0; continue; }
@@ -644,7 +644,7 @@ static void gen_bass(track_t *t, uint32_t len)
             gnote(&t->step[j], n, 1, g->kick_mode == KM_DOUBLE ? 92 : 72, 0);
         }
     }
-    if (len >= 64u && gs.complex > 30u && a->bars < 4u) {   /* the fourth bar's pickup: an approach into the next root */
+    if (len >= 64u && gs.complex > 30u && BASS_BARS[gs.ba] < 4u) {   /* the fourth bar's pickup: an approach into the next root */
         uint32_t j = 62;
         int32_t n[1], cd = gchord_deg(63), nd = gchord_deg(0);
         if (t->step[j].time == ST_REST && t->step[j + 1u].time == ST_REST && gch(60)) {
