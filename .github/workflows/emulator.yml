@@ -84,8 +84,8 @@ jobs:
           AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
         run: |
-          # (FASE 5e) the emulator compiles the firmware's packed tables (preset_pack.h, lz4_tables.h), which the
-          # packing pass inside ./build.sh writes: building the emulator first stopped at "preset_pack.h not found"
+          # (FASE 5e) the emulator compiles the firmware's packed table (preset_pack.h), which the packing pass inside
+          # ./build.sh writes: building the emulator first stopped at "preset_pack.h not found"
           if [ ! -f build/gen/preset_pack.h ]; then
               ./build.sh
           fi

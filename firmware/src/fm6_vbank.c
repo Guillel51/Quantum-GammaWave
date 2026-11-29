@@ -54,26 +54,13 @@ static void fm6_bank_changed(void)
 /* (1.2-GW) no bank sent (none in flash, or no store): GW-1 KEYS, built in (tools/gen_fm6_patches.py BANK: its electric
  * pianos, bells, mallets, pads on B1..), so the presets made on them (eng_fm6.c) and B1.. always have a voice. A bank
  * sent replaces it; INIT SYSTEM leaves the sent one (its sector is its own) */
-#ifndef QG_PRESET_SOURCE
-#include "lz4_tables.h"                             /* (FASE 5e) LZ4_FM6_LEN: 0 when the image has no bank */
-extern uint8_t FM6_ROMBANK_B[];
-#if LZ4_FM6_LEN                                     /* (FASE 5e) FELUCCA_FLASH=0 compiles no bank at all */
-_Static_assert(LZ4_FM6_LEN == FM6_ROMBANK_N * FM6_PACKED, "the packed bank is the whole table");
-#endif
-#endif
+/* (FASE 4/10) READ STRAIGHT FROM THE GENERATED TABLE IN XIP, as before FASE 5c: the LZ4 copy cost 1 408 B of
+ * .bss to save 452 B of flash, and fvb_rom_read runs in the main loop only */
 static int fvb_rom_read(uint32_t k, uint8_t *pk)
 {
-#ifndef QG_PRESET_SOURCE
-    if (k >= FM6_ROMBANK_N || 0 == LZ4_FM6_LEN)
-#else
     if (k >= FM6_ROMBANK_N)
-#endif
-        return 1;                                  /* (FASE 5e) no built-in bank in this image: send one, or none */
-#ifdef QG_PRESET_SOURCE                              /* the packing pass reads the table itself */
+        return 1;                                  /* no built-in bank in this image: send one, or none */
     memcpy(pk, FM6_ROMBANK[k], FM6_PACKED);
-#else
-    memcpy(pk, FM6_ROMBANK_B + k * FM6_PACKED, FM6_PACKED);   /* (FASE 5c) unpacked at boot (lz4_tab.c) */
-#endif
     return 0;
 }
 static void fvb_rom(void)

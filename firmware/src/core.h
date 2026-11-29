@@ -550,12 +550,11 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
  * distinct strings; the strings live once in PRESET_NAMES (preset_names.c, 3 141 B) and each preset holds the
  * 2-byte offset of its own: 612 B instead of 1 224 B over the same text, 612 B of XIP. PR_NAME() adds the offset
  * back, so every reader (the browser, the footer, the generator, the console) still gets a plain const char *. */
-#ifdef QG_PRESET_SOURCE                             /* the packing pass reads the literal (params.c) */
+/* (FASE 4/10) IT IS THE LITERAL IN params.c AGAIN, NOT A .bss COPY. FASE 5c packed this table with LZ4 (2 445 B
+ * of XIP instead of 3 142) and unpacked it at boot into 3 142 B of .bss, when XIP was 1 644 B short of its floor.
+ * The three phases since then gave XIP 9 048 B of headroom while RAM did not move a byte, so the trade runs the
+ * other way now: the literal costs 697 B more XIP and gives 3 142 B of .bss back. Only the main loop reads it. */
 extern const char PRESET_NAMES[];
-#else                                               /* (FASE 5c) the app reads it out of lz4_tab.c's .bss copy */
-extern char PRESET_NAMES_BUF[];
-#define PRESET_NAMES ((const char *)PRESET_NAMES_BUF)
-#endif
 #define PR_NAME(p) (PRESET_NAMES + (int32_t)(p)->name)
 typedef struct {
     uint16_t name;               /* (FASE 1/10) the offset in PRESET_NAMES: PR_NAME(&preset) */
