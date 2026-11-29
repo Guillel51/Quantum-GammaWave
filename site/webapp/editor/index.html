@@ -3,7 +3,7 @@
      Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments -->
 <!-- Felucca web editor. One file, no libraries. Protocol: EDITOR_PROTOCOL.md.
      Add ?mock=1 to the URL to use a built-in simulated device. -->
-<html lang="ja" data-version="2.28.2">
+<html lang="ja" data-version="2.29.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2556,7 +2556,9 @@ function makeMockDevice(opt = {}) {
         P("COLD FUSION", [0,  52,  40,  88,  20,  0,  90,  0], [40,  88,  110,  86], 0, 5),
         P("BIT SWARM", [2,  12,  120,  40,  64,  96,  62,  26], [0,  66,  30,  40], 0, 1),
         P("META DUST", [3,  88,  96,  74,  88,  112,  0,  8], [0,  72,  20,  44], 1, 1),
-        P("LLUVIA DE CENIZA", [1,  60,  84,  50,  30,  104,  100,  0], [60,  90,  108,  88], 0, 5)] },
+        P("LLUVIA DE CENIZA", [1,  60,  84,  50,  30,  104,  100,  0], [60,  90,  108,  88], 0, 5),
+        P("TUNED HISS", [4,  34,  74,  62,  70,  0,  22,  0], [0,  78,  46,  92], 0, 5),
+        P("CLANG PAD", [4,  18,  52,  44,  96,  0,  58,  7], [54,  84,  120,  104], 0, 5)] },
     { name: "FM6", titles: ["OPS", "PATCH"], edit: [D("ALG", F.INT, 0, 32, 0), D("FB", F.INT, -7, 7, 0), D("MOD", F.BIPCT, -64, 63, 0),
         D("RATIO", F.INT, -16, 16, 0), D("MEG", F.BIPCT, -64, 63, 0), D("VMOD", F.INT, -7, 7, 0), D("DETUNE", F.PCT, 0, 127, 0),
         D("SLOT", F.INT, 0, FM6.FACTORY_PK.length + 32, 0)],   /* F1..F8, then OWN (eng_fm6.c, 1.0.3) */
@@ -2646,7 +2648,9 @@ function makeMockDevice(opt = {}) {
         P("REED HORN", [8,  92,  20,  30,  76,  44,  18,  20], [18,  80,  100,  50], 1, 6),
         P("AIR CHOIR", [26,  30,  10,  74,  96,  12,  0,  0], [70,  92,  116,  96], 0, 4),
         P("RULE METAL", [120,  92,  72,  60,  112,  36,  34,  24], [2,  72,  26,  56], 0, 1),
-        P("ORGAN DRAW", [12,  40,  16,  0,  84,  8,  4,  30], [0,  64,  127,  20], 0, 5)] },
+        P("ORGAN DRAW", [12,  40,  16,  0,  84,  8,  4,  30], [0,  64,  127,  20], 0, 5),
+        P("SILT BOWL", [30,  104,  86,  112,  96,  26,  6,  14], [64,  82,  122,  104], 0, 5),
+        P("IRON HYMN", [6,  34,  38,  8,  92,  30,  84,  74], [0,  88,  26,  48], 1, 1)] },
   ];
   const FM6_E = ENG.findIndex((e) => e.name === "FM6"), FM6_OWN = FM6.FACTORY_PK.length, DRUM_E = ENG.findIndex((e) => e.name === "DRUM");
   /* factory PATTERNS[] (engines.c; the device loads them from SEQ > PATTERNS, presets only suggest one): absolute
@@ -6363,7 +6367,7 @@ if (MOCK_QS) { setMock(true); connect(); }
       ctx.textAlign = "center";
       ctx.font = "10px 'IBM Plex Mono', monospace";
       ctx.fillStyle = pal.text;
-      ctx.fillText("2.28.2", 120, 194);
+      ctx.fillText("2.29.0", 120, 194);
       ctx.fillStyle = pal.theme;
       ctx.fillText("QUANTUM GAMMAWAVE // QG-1", 120, 212);
       ctx.textAlign = "left";
