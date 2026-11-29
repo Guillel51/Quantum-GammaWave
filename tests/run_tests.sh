@@ -509,6 +509,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "FX > MASTER: CLIP, PUNCH, DUCK and DREL each change the rendered mix" "$OUT/master_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fx_meter_test" tests/fx_meter_test.c
     run "FX meters: attack, release, peak hold (30 frames then a pixel a frame) and clamping" "$OUT/fx_meter_test"
+    # (FASE 5/10) the morph blend without a divide: every a, b, m a patch can hold, plus the whole dividend
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/dx_div127" tests/dx_div127.c -lm
+    run "DRUM-X morph: the divide-free blend matches /127 over all 2 097 152 inputs and both signs of the dividend" "$OUT/dx_div127"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/clamp_sym_test" tests/clamp_sym_test.c -lm
     run "DSP: the SVF's one-compare clamp is exactly clamp(v, -150000, 150000) over all of int32" "$OUT/clamp_sym_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/blep_test" tests/blep_test.c -lm
@@ -725,6 +728,10 @@ if [ -f build/felucca.map ]; then
 fi
 run "regression: target cost of the render loops (pi32v2 disassembly)" python3 tests/target_budget.py \
     build/felucca.dis tests/target_budget.txt
+# (FASE 5/10) and where that cost sits: per loop, with its nesting, its divides and its share of the route.
+# Informational (it always exits 0): target_budget.txt is the gate, this is what a phase reads to choose
+# what to attack.
+run "report: where each route's target cost sits, loop by loop (informational)" python3 tools/cost_report.py
 run "the ST7789's init table: no gamma, no brightness, no VCOM (the 1.4 black-screen class, kept out)" \
     python3 tests/resources_test.py
     python3 tests/panel_table_test.py firmware/src/lcd.c

@@ -1683,6 +1683,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     uint32_t len = t->p[P_SLEN] ? (uint32_t)t->p[P_SLEN] : 1u;
     uint32_t next_tie = seq_steps(t)[seq_src(t, (t->seq_idx + 1u) % len)].time == ST_TIE;
     uint32_t div, hits = step_parts(t, s, &div);
+    /* (FASE 5/10) the step's own length, ONCE: this function asked step_samples() for it six times, with the same
+     * t, period and seq_idx every time (neither period nor t->seq_idx changes in here), and it is an out-of-line
+     * call of nineteen instructions plus its call and reloads -- ~100 instructions a step event spent recomputing
+     * a number that cannot have moved. Same value, same arithmetic, one call. */
+    const uint32_t sl = step_samples(t, period, t->seq_idx);
     const step_t *arp = arp_owner(t, s);            /* (0.6.39) an ARP component: one of its notes a part */
     uint8_t ca = 0, aa = 0, ra = 0, oa = 0, ba = 0;
     uint32_t ac = 0, rnd = 0, oct = 0, bend = 0;
@@ -1715,7 +1720,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
                                                      * note the player held past its step ends this far into the last
                                                      * TIE step, where the model could only end it at the step's close.
                                                      * Without it a 1.9-step note and a 2-step note were the same. */ 
-                t->seq_off = step_samples(t, period, t->seq_idx) * ST_DUR(s) / 16u;
+                t->seq_off = sl * ST_DUR(s) / 16u;
             t->seq_hold = (s->flags & SF_SLIDE) != 0 || next_tie || chord_auto(t, len);   /* chains hold at any GATE /
                                                          * swing; (0.6.81) GLIDE on POLY: to the next chord */
         }
@@ -1776,9 +1781,9 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     if (ST_DUR(s) && hits <= 1u)                     /* (FASE 3) THE LENGTH THE PLAYER HELD: recorded off the keys,
                                                      * in sixteenths of the step. A RATCH's parts keep their own
                                                      * gate (each hit is a fixed slice of the step) */
-        gate = step_samples(t, period, t->seq_idx) * ST_DUR(s) / 16u;
+        gate = sl * ST_DUR(s) / 16u;
     if (hits > 1u) {                                /* RATCH: the gate of a part, no slide or tie out */
-        gate = step_samples(t, period, t->seq_idx) / div * (CT_LEN(s) ? CT_LEN(s) * 8u : (uint32_t)t->p[P_SGATE]) / 128u;
+        gate = sl / div * (CT_LEN(s) ? CT_LEN(s) * 8u : (uint32_t)t->p[P_SGATE]) / 128u;
         if (!(skip & SEQ_REP))
             t->rat_left = (uint8_t)(hits - 1u);
         if (!arp && CP_HAS(t, s, CP_ECHO, 0)) {     /* (0.6.42) ECHO: each repeat softer */
@@ -1844,7 +1849,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         if (oct) dp += cp_oct(t, oa);
         t->dpit = (int8_t)clamp(dp, -48, 48);
         t->dbend = (int16_t)(bend ? ((int32_t)(ba % 25u) - 12) * 16 : 0);
-        t->dbt = (uint16_t)clamp((int32_t)(step_samples(t, period, t->seq_idx) / CTL), 1, 65535);
+        t->dbt = (uint16_t)clamp((int32_t)(sl / CTL), 1, 65535);
     }
     if (slide_in && !kit && !arp && hits == 1u && m && t->p[P_VOICE] == V_POLY) {   /* (0.6.81) a POLY chord sliding into
                                                          * this one: its notes glide to these */
@@ -1873,7 +1878,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             hdel = d < cap ? d : cap;
         }
         if (t->mic > 0 && hits == 1u && !bend && !slide_in && !(skip & SEQ_REP))   /* (0.6.88) TIMING late: on top */
-            hdel += (uint32_t)t->mic * step_samples(t, period, t->seq_idx) / 16u;
+            hdel += (uint32_t)t->mic * sl / 16u;
     }
     sk0 = sk;                                       /* (the notes the step sounds, strummed or not: seq_notes) */
     if (!kit && !arp && m > 1u && t->p[P_CSTR] > 0 && t->p[P_VOICE] == V_POLY) {   /* (0.6.84) STRUM: the chord in
@@ -1912,7 +1917,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             uint32_t a0 = vage;
             seq_note_on(t, nn[i], vv[i]);
             if (bend && !kit && vage != a0) {   /* (0.6.42) BEND: its voice glides over the step */
-                uint32_t k2, ticks = step_samples(t, period, t->seq_idx) / CTL;
+                uint32_t k2, ticks = sl / CTL;
                 int32_t d = ((int32_t)(ba % 25u) - 12) * 16;
                 for (k2 = 0; k2 < NVOICE; k2++) {
                     voice_t *v = &V(t, k2);

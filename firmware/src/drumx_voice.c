@@ -72,6 +72,23 @@ static uint32_t dv_kb(uint32_t us)
 static void dx_trigger(dx_voice_t *v) { v->trig = 1; v->choke = 0; }
 static void dx_choke(dx_voice_t *v) { if (v->live) v->choke = 1; }
 
+/* (FASE 5/10) ONE PATCH VALUE BLENDED INTO ANOTHER, WITHOUT THE DIVIDE. The morph loop asked for
+ * `a + (b - a) * m / 127` for every parameter of the patch, once a block per ringing voice: a hardware
+ * divide in the loop's body (the pi32v2 listing shows `r7 = r7 / r6` with 127 loaded into a register),
+ * sixteen of them a block a voice. With a, b and m in 0..127 the dividend is |x| <= 16129, so the magic
+ * multiply is exact over the whole range it can reach -- ceil(2^23 / 127) = 66053, checked exhaustively
+ * (not sampled) by tests/dx_div127.c, and it stays exact to 65000 while the product stays inside 32 bits
+ * to 65000 as well, so no 64-bit multiply and no library call. The sign comes off first because C's divide truncates toward
+ * zero and an arithmetic shift of a negative value floors: the two disagree by one exactly where a
+ * negative blend is not exact, and the render has to stay bit-identical. */
+static inline int32_t dx_blend(int32_t a, int32_t b, int32_t m)
+{
+    int32_t x = (b - a) * m, s = x >> 31;            /* s: -1 negative, 0 not (^ and - take the absolute) */
+    uint32_t u = (uint32_t)((x ^ s) - s);
+    u = (u * 66053u) >> 23;                           /* ceil(2^23 / 127): exact for |x| <= 65000 */
+    return a + (int32_t)((u ^ (uint32_t)s) - (uint32_t)s);
+}
+
 /* a decay value (0..127) -> its tau in us: 3 ms x 2^(9 d / 127) */
 static uint32_t dx_tau(uint32_t d) { return ((dv_exp2(d * 9u * 4096u / 127u) >> 8) * 3000u) >> 8; }
 
@@ -177,7 +194,7 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
     }
     morph = clamp(morph, 0, 127);                        /* (the patch's values as CLASSIC takes them) */
     for (i = 0; i < DXP_N; i++)
-        q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
+        q[i] = dx_blend(L->a[i], L->b[i], morph);
     q[DXP_DECAY] = clamp(q[DXP_DECAY] + dofs, 0, 127);
     q[DXP_COLOR] = clamp(q[DXP_COLOR] + cofs, 0, 127);
     q[DXP_NOISE] = clamp(q[DXP_NOISE] + nofs, 0, 127);
@@ -301,7 +318,7 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
                                                           * the end, linearly (half the work of the heaviest lanes) */
     morph = clamp(morph, 0, 127);
     for (k = 0; k < DXP_N; k++)
-        q[k] = L->a[k] + ((L->b[k] - L->a[k]) * morph) / 127;
+        q[k] = dx_blend(L->a[k], L->b[k], morph);
     q[DXP_DECAY] = clamp(q[DXP_DECAY] + dofs, 0, 127);
     q[DXP_COLOR] = clamp(q[DXP_COLOR] + cofs, 0, 127);
     q[DXP_NOISE] = clamp(q[DXP_NOISE] + nofs, 0, 127);

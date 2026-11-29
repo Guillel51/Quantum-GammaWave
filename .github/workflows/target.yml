@@ -90,6 +90,16 @@ jobs:
       - name: build (app, loader, package; the budget checks run inside)
         run: ./build.sh
 
+      # (FASE 5/10) the real-time measurements, under their own class and never as a gate: the benches time
+      # the runner (a loaded machine is slower than an idle one) and the report says so on every run. What
+      # gates a release is the static target cost, which ./build.sh already checked above.
+      - name: real-time measurements, host class, and where each route's cost sits (informational)
+        continue-on-error: true
+        run: |
+          python3 tools/bench_report.py | head -70
+          echo
+          python3 tools/cost_report.py | head -30
+
       - name: the emulator this record names, at this commit (after the build that writes its tables)
         run: |
           python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
