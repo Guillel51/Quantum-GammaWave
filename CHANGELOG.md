@@ -1,3 +1,24 @@
+## v2.27.0 — las fases 7 a 10 del plan: delay, pantallas, animación y cierre
+
+**Delay (FASE 7).** `DLY 3 > TYPE` gana **REVERSE** detrás de ANALOG y DIGITAL: la repetición se lee al revés dentro de
+su ventana, el golpe creciendo hacia el ataque. Dos ventanas solapadas al 50 % con crossfade (nunca un salto), TIME
+limitado a media línea como PING, y la lectura fuera de línea para que `mix_block` no crezca (116 instrucciones en
+bucle, igual que antes). Append-only: 0 y 1 conservan sonido y tamaño. TAPE y GHOST se descartaron por duplicar MOD y
+TONE/SPRAY.
+
+**Pantallas (FASE 8).** El chárter de FM6 dice ahora **cuánto** suena cada operador (barra de su `FP_OL` dentro de su
+caja) y dibuja DIM la ruta de un modulador mudo; PATTERN y SHIFT comparten la tarjeta entre las filas que el patrón
+necesita, dibujan la **velocidad** como altura y una retícula de compás detrás. Barrido de UI: 0 hallazgos de lint en
+210 pantallas × 22 paletas y 0 desviaciones de alineación en 4 246 848 medidas.
+
+**Animación (FASE 9).** El túnel del delay recorre un anillo entero por periodo con `fx_dly_frac`, pulsa en cada
+repetición, y cada anillo brilla según el pico que esa repetición midió (`fx_dly_rep`); sin tren queda quieto. Los
+tres emblemas de 26 px cambian sus tonos escalonados por un degradado mezclado y se mueven con la misma señal.
+
+**Cierre (FASE 10).** README y cifras al día (22 paletas), versión `v2.27.0`; `make_release --check`,
+`coherence_check` y `manifest_test` verdes. Publicación bloqueada: sin `emcc`/`build/emu` no hay WASM, paquete,
+instalador ni sitio que sirvan el mismo commit, y no se publica una combinación incoherente.
+
 ## v2.27.0 — la curva del ataque entra en la matriz (ECRV)
 
 **El ataque era la única recta del sistema.** La caída y el release ya eran exponenciales, el loop y el one-shot ya
