@@ -253,7 +253,7 @@ static int32_t mod_gain(uint32_t s, int32_t x, int32_t a)
 
 /* a per-voice destination d by source value x, amount a */
 static __attribute__((noinline)) void mod_voice_add(uint32_t s, uint32_t d, int32_t x, int32_t a, int32_t *pit, int32_t *cut, int32_t *shp,
-                          int32_t *gain, int32_t *crv)
+                          int32_t *gain)
 {
     if (d == MD_PITCH)
         *pit += (x * a * 3) >> 15;
@@ -261,9 +261,6 @@ static __attribute__((noinline)) void mod_voice_add(uint32_t s, uint32_t d, int3
         *cut += (x * a) >> 7;
     else if (d == MD_SHP)
         *shp += (x * a) >> 7;
-    else if (d == MD_ECRV)                        /* (v2.27.0) the attack's curve: -64 (slow start, a swell) .. 63
-                                                   * (fast start, a gate's edge); 0 is the linear ramp of before */
-        *crv += (x * a) >> 13;                    /* a full source at AMT 64 moves it 64: the knobs' own span */
     else
         *gain = mulq15(*gain, mod_gain(s, x, a));
 }
@@ -310,15 +307,21 @@ static __attribute__((noinline)) void mod_block_slot(track_t *t, uint32_t k, con
     if (!s || !d || !a || s >= MS_N || d == MD_CLIP || d == MD_PNCH)   /* (the master's: macro_master; X1..X4 and RES
                                                                          * are ours) */
         return;
-    if (d <= MD_AMP || d == MD_ECRV) {                 /* per voice (v2.27.0: ECRV lives past the engine bank and the
-                                                         * envelope's times, so it is named) */
+    if (d == MD_ECRV) {                                /* (v2.27.0) the attack's curve: -64 (slow start, a swell) ..
+                                                        * 63 (fast start, a gate's edge), 0 the linear ramp of before.
+                                                        * Its own accumulator: a fourth output on mod_voice_add cost
+                                                        * mod_voice two instructions and its budget (target_budget). */
+        mp->crv += (mod_src_block(mp, t, s, lfo) * a) >> 13;   /* a full source at AMT 64 moves it 64 */
+        return;
+    }
+    if (d <= MD_AMP) {                                 /* per voice */
         mp->amp |= d == MD_AMP;
         if (MS_VOICE(s)) {
             mp->vsrc[mp->nv] = (uint8_t)s;
             mp->vdst[mp->nv] = (uint8_t)d;
             mp->vamt[mp->nv++] = (int8_t)a;
         } else {
-            mod_voice_add(s, d, mod_src_block(mp, t, s, lfo), a, &mp->pit, &mp->cut, &mp->shp, &mp->gain, &mp->crv);
+            mod_voice_add(s, d, mod_src_block(mp, t, s, lfo), a, &mp->pit, &mp->cut, &mp->shp, &mp->gain);
         }
         return;
     }
@@ -427,7 +430,11 @@ static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *
     sv[MS_PAT] = (int32_t)v->pat * 258;
     for (k = 0; k < mp->nv; k++) {
         uint32_t s = mp->vsrc[k];
-        mod_voice_add(s, mp->vdst[k], sv[s], mp->vamt[k], &pit, &cut, &shp, &gain, &crv);
+        if (mp->vdst[k] == MD_ECRV) {                /* (v2.27.0) the curve, without widening the call above */
+            crv += (sv[s] * mp->vamt[k]) >> 13;
+            continue;
+        }
+        mod_voice_add(s, mp->vdst[k], sv[s], mp->vamt[k], &pit, &cut, &shp, &gain);
     }
     if (pit) {
         m->pitch16 = clamp(m->pitch16 + pit, 0, 2047);
