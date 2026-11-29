@@ -717,7 +717,7 @@ static int test_mutate(void)
     mut_bars(6);                                          /* ORBIT: still near the anchor */
     for (i = 0, ok = 1; i < 8u; i++) {
         const param_desc_t *pd = track_desc(t, P_E0 + i);
-        if (pd->fmt != F_ENUM)
+        if (FMT(pd) != F_ENUM)
             ok &= abs(t->p[P_E0 + i] - e0[i]) <= (pd->max - pd->min) * 64 / 256 + 1;
     }
     bad += check("MUTATE ORBIT: after 7 bars every value within AMOUNT of the anchor", ok);
@@ -2672,7 +2672,7 @@ static int test_roll(void)
                 for (v = d->min; v < d->max && v - d->min < 40; v++) {
                     *vp = (int16_t)v; ui.frame += ROLL_SNAP; draw_columns();
                     *vp = (int16_t)(v + 1); ui.frame += ROLL_SNAP; draw_columns();
-                    if (ui.roll[c].from[0] && (d->fmt == F_ENUM || d->fmt == F_NOTE || d->fmt == F_ONOFF)) {
+                    if (ui.roll[c].from[0] && (FMT(d) == F_ENUM || FMT(d) == F_NOTE || FMT(d) == F_ONOFF)) {
                         printf("  %s/%s %s: %s rolls\n", ENGINES[e]->name, PAGES[id].title, d->label, ui.roll[c].from);
                         ok = 0;
                     }

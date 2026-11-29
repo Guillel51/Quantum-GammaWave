@@ -670,7 +670,7 @@ static void lock_turn(uint32_t k, int32_t s, uint64_t held)
         return;                                         /* (an empty card: nothing to lock) */
     ui.plk_rm &= ~held;                                 /* (held for a lock: its hit stays) */
     d = track_desc(t, id);
-    s = accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min);
+    s = accel(EN_K1 + k, s, FMT(d) == F_ENUM ? 0 : d->max - d->min);
     for (i = 0; i < NSTEP; i++) {
         int16_t v;
         if (!((held >> i) & 1u))
@@ -1147,7 +1147,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (!d || !vp || d->max == d->min)
         return;
     v0 = *vp;
-    v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
+    v = param_turn(d, *vp, accel(EN_K1 + slot, steps, FMT(d) == F_ENUM ? 0 : d->max - d->min));
     *vp = (int16_t)v;
     fb_turn(v0, v, slot, steps);    /* (FASE 4/8) moved: the column lights; at an end: the card says which */
     if (pg->graph == GR_LFO && pg->id[0] == P_LSHP && slot == 3u) {   /* (3.0) LFO CURVE's RETRIG: the LFO's PHASE as
@@ -1582,9 +1582,9 @@ static void sound_dice_of(track_t *t, int quiet)
         int32_t span = (d->max - d->min) / 4;
         if (!d->label || d->label[0] == '-' || d->max <= d->min)
             continue;
-        if (d->fmt == F_ENUM)
+        if (FMT(d) == F_ENUM)
             t->p[P_E0 + i] = (int16_t)(rng() % 3u ? t->p[P_E0 + i] : d->min + (int32_t)(rng() % (uint32_t)(d->max - d->min + 1)));
-        else if (d->fmt == F_SEMI)                      /* (V10.38) an interval: consonant, never a random detune */
+        else if (FMT(d) == F_SEMI)                      /* (V10.38) an interval: consonant, never a random detune */
             t->p[P_E0 + i] = (int16_t)param_semi_pick(rng(), d->min, d->max);
         else
             t->p[P_E0 + i] = (int16_t)dice_by(t->p[P_E0 + i], d->min, d->max, span ? span : 1);
@@ -2714,7 +2714,7 @@ static void ui_input_frame(void)
              * so the being's ring answers whichever column was turned, in every engine (ui_being.c). */
             int32_t was = *vp;
             ui.home_pulse = ui.frame | 1u;
-            *vp = (int16_t)param_turn(d, *vp, accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min));
+            *vp = (int16_t)param_turn(d, *vp, accel(EN_K1 + k, s, FMT(d) == F_ENUM ? 0 : d->max - d->min));
             fb_turn(was, *vp, k, s);    /* (FASE 4/8) the same answer a page's knob gives */
             motion_capture_ui(TSEL, (uint32_t)(vp - TSEL->p), *vp);
         } else {

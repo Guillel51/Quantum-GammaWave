@@ -444,11 +444,12 @@ static void hv_perf(const track_t *t, uint16_t c)
         cv_text(x, 176, &AF_S, lab, i == 0 ? c : T_MID);
         cv_text(x, 186, &AF_S, "=", T_DIM);
         if (d) {
-            if (d->fmt == F_ENUM && d->names && t->p[id] >= 0)
+            if (FMT(d) == F_ENUM && d->names && t->p[id] >= 0)
                 str_cpy(n, d->names[t->p[id]], sizeof n);
             else {
                 fmt_int(n, (int32_t)t->p[id]);
-                if (d->unit) hv_cat(n, d->unit, sizeof n);
+                {   const char *u = param_unit(d);
+                    if (u[0]) hv_cat(n, u, sizeof n); }
             }
         } else
             fmt_int(n, (int32_t)t->p[id]);

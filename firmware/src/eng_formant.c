@@ -281,22 +281,22 @@ preset_t FORMANT_PRESETS[PRESET_N_FORMANT_PRESETS];     /* (FASE 1/8) the factor
 #endif
 
 static const param_desc_t FORMANT_CH[3] = {
-    {"F3+", F_PCTINV, 0, 127, 127, 0, 0}, {"ARTIC", F_PCTINV, 0, 127, 127, 0, 0},
-    {"NASAL", F_PCT, 0, 127, 0, 0, 0},
+    {"F3+", F_PCTINV, 0, 127, 127, 0}, {"ARTIC", F_PCTINV, 0, 127, 127, 0},
+    {"NASAL", F_PCT, 0, 127, 0, 0},
 };
 
 static const engine_t ENG_FORMANT = {
     .name = "VOICE",
     .page_title = {"VOWL", "TONE", "CHAR"},
     .edit = {
-        {"VOWEL", F_INT, 0, 127, 0, 0, 0},
-        {"VOWEL2", F_INT, 0, 127, 64, 0, 0},
-        {"TALK", F_TIME, 0, 127, 0, 0, 0},
-        {"SHIFT", F_SEMI, -12, 12, 0, 0, 0},
-        {"BUZZ", F_PCT, 0, 127, 64, 0, 0},
-        {"BREATH", F_PCT, 0, 127, 10, 0, 0},
-        {"Q", F_PCT, 0, 127, 64, 0, 0},
-        {"RAND", F_PCT, 0, 127, 0, 0, 0},
+        {"VOWEL", F_INT, 0, 127, 0, 0},
+        {"VOWEL2", F_INT, 0, 127, 64, 0},
+        {"TALK", F_TIME, 0, 127, 0, 0},
+        {"SHIFT", F_SEMI, -12, 12, 0, 0},
+        {"BUZZ", F_PCT, 0, 127, 64, 0},
+        {"BREATH", F_PCT, 0, 127, 10, 0},
+        {"Q", F_PCT, 0, 127, 64, 0},
+        {"RAND", F_PCT, 0, 127, 0, 0},
     },
     .presets = FORMANT_PRESETS,
     .npresets = NELEM(FORMANT_PRESETS),

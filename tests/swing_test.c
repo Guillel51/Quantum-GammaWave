@@ -158,7 +158,7 @@ static int test_display(void)
     const param_desc_t *sw[3] = {&TP[P_SSWING], &GP[G_SWING], &TP[P_ASWING]};
     uint32_t k;
     for (k = 0; k < 3u; k++)
-        ok &= sw[k]->fmt == F_PCT && sw[k]->min == 0 && sw[k]->max == 100 && !strcmp(shown(sw[k], 100), "100") &&
+        ok &= FMT(sw[k]) == F_PCT && sw[k]->min == 0 && sw[k]->max == 100 && !strcmp(shown(sw[k], 100), "100") &&
               !strcmp(shown(sw[k], 50), "50") && !strcmp(shown(sw[k], 0), "0");
     ok &= !strcmp(shown(&TP[P_SUS], 127), "100") && !strcmp(shown(&TP[P_SUS], 64), "50") &&
           !strcmp(shown(&TP[P_DLY], 0), "0");

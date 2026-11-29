@@ -192,7 +192,7 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
     uint32_t i;
     if (!d)
         return ICON_NONE;
-    if (d->fmt == F_ENUM && d->names && v >= d->min && v <= d->max &&
+    if (FMT(d) == F_ENUM && d->names && v >= d->min && v <= d->max &&
         (str_eq(d->label, "WAVE") || str_eq(d->label, "WAVE2")))
         for (i = 0; i < sizeof(WICON_LBL) / sizeof(WICON_LBL[0]); i++)
             if (str_eq(d->names[v], WICON_LBL[i]))

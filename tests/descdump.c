@@ -35,8 +35,8 @@ static void js_desc(const param_desc_t *d)
     int32_t i;
     printf("{\"label\":");
     js_str(d->label);
-    printf(",\"fmt\":%d,\"min\":%d,\"max\":%d,\"def\":%d,\"names\":", d->fmt, d->min, d->max, d->def);
-    if (d->fmt == F_ENUM && d->names) {
+    printf(",\"fmt\":%d,\"min\":%d,\"max\":%d,\"def\":%d,\"names\":", FMT(d), d->min, d->max, d->def);
+    if (FMT(d) == F_ENUM && d->names) {
         putchar('[');
         for (i = 0; i <= d->max - d->min; i++) {
             if (i)
@@ -48,7 +48,7 @@ static void js_desc(const param_desc_t *d)
         printf("null");
     }
     printf(",\"unit\":");
-    js_str(d->unit ? d->unit : "");
+    js_str(param_unit(d));
     putchar('}');
 }
 
@@ -209,7 +209,7 @@ int main(void)
     for (k = 0, e = 0; k < (uint32_t)P_E0 + G_COUNT; k++) {
         const param_desc_t *d = k < (uint32_t)P_E0 ? &TP[k] : &GP[k - P_E0];
         int32_t x[3] = {d->min, (d->min + d->max) / 2, d->max};
-        if (d->fmt != F_PCT)
+        if (FMT(d) != F_PCT)
             continue;
         for (i = 0; i < 3u; i++) {
             char val[12];
@@ -226,7 +226,7 @@ int main(void)
         for (k = 0, e = 0; k < (uint32_t)P_E0 + G_COUNT; k++) {
             const param_desc_t *d = k < (uint32_t)P_E0 ? &TP[k] : &GP[k - P_E0];
             int32_t v = d->def, n;
-            if (d->fmt != F_ENUM || !d->names || d->max <= d->min)
+            if (FMT(d) != F_ENUM || !d->names || d->max <= d->min)
                 continue;
             for (n = 0; n < 64; n++)
                 v = param_turn(d, v, -1);

@@ -1314,7 +1314,7 @@ static void engine_block(track_t *t)
         const engine_t *e = ENGINES[t->engine % NENGINES];
         for (i = 0; i < 8u; i++) {
             const param_desc_t *d = e->desc ? e->desc(t, i) : 0;
-            if (t->p[P_E0 + i] != t->pe_old[i] && ((d ? d : &e->edit[i])->fmt == F_ENUM || (d ? d : &e->edit[i])->names))
+            if (t->p[P_E0 + i] != t->pe_old[i] && (FMT(d ? d : &e->edit[i]) == F_ENUM || (d ? d : &e->edit[i])->names))
                 break;
         }
         for (any = 0; i < 8u && any < NVOICE; any++)

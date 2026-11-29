@@ -970,8 +970,8 @@ static void gen_sound(track_t *t, uint32_t role, uint32_t ri)
     for (i = 0; i < 8u; i++) {                          /* (an eighth of each range: still that sound, a bit its own) */
         const param_desc_t *d = track_desc(t, P_E0 + i);
         int32_t span = (d->max - d->min) / 8;
-        if (!d->label || d->label[0] == '-' || d->max <= d->min || d->fmt == F_ENUM || !span) continue;
-        if (d->fmt == F_SEMI) {                         /* (V10.38) an interval stays in tune: kept (snapped) or
+        if (!d->label || d->label[0] == '-' || d->max <= d->min || FMT(d) == F_ENUM || !span) continue;
+        if (FMT(d) == F_SEMI) {                         /* (V10.38) an interval stays in tune: kept (snapped) or
                                                          * chosen from unison / fourth / fifth / octave */
             t->p[P_E0 + i] = (int16_t)(gch(25) ? param_semi_pick(gr(), d->min, d->max)
                                                : clamp(param_semi_snap(t->p[P_E0 + i]), d->min, d->max));

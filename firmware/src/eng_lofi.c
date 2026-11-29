@@ -45,8 +45,8 @@ static const uint8_t WRAM[16][16] = {
 static const char *const N_DCY[] = {"CONST", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10",
                                     "D11", "D12", "D13", "D14", "D15", "L1", "L2", "L3", "L4", "L5", "L6", "L7",
                                     "L8", "L9", "L10", "L11", "L12", "L13", "L14", "L15", 0};
-static const param_desc_t LOFI_WAVNUM = {"WAV#", F_INT, 0, 127, 64, N_WRAM, 0};   /* = edit[2] but the names */
-static const param_desc_t LOFI_DCY = {"DECAY", F_INT, 0, 127, 0, N_DCY, 0};        /* = edit[3] but the names */
+static const param_desc_t LOFI_WAVNUM = {"WAV#", F_INT, 0, 127, 64, N_WRAM};   /* = edit[2] but the names */
+static const param_desc_t LOFI_DCY = {"DECAY", F_INT, 0, 127, 0, N_DCY};        /* = edit[3] but the names */
 
 /* (JIANT 0.4) WAVE = BYTE: bytebeat, an 8-bit formula of the time t played as the wave (after viznut's 2011
  * one-liners: the music is in the formula). DUTY picks one of 32 (ALGO, DUTY / 4), CRSH is the formulas' variable
@@ -56,13 +56,13 @@ static const param_desc_t LOFI_DCY = {"DECAY", F_INT, 0, 127, 0, N_DCY, 0};     
 static const char *const N_BYTE[] = {"B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11",
                                      "B12", "B13", "B14", "B15", "B16", "B17", "B18", "B19", "B20", "B21", "B22",
                                      "B23", "B24", "B25", "B26", "B27", "B28", "B29", "B30", "B31", "B32", 0};
-static const param_desc_t LOFI_ALGO = {"ALGO", F_INT, 0, 127, 64, N_BYTE, 0};    /* = edit[2] (BYTE) */
-static const param_desc_t LOFI_VAR = {"VAR", F_PCT, 0, 127, 0, 0, 0};            /* = edit[3] (BYTE) */
+static const param_desc_t LOFI_ALGO = {"ALGO", F_INT, 0, 127, 64, N_BYTE};    /* = edit[2] (BYTE) */
+static const param_desc_t LOFI_VAR = {"VAR", F_PCT, 0, 127, 0, 0};            /* = edit[3] (BYTE) */
 /* (JIANT 0.5) BYTE's own: RES the filter's resonance (VIB's slot), LOOP (MASK's slot) t held in a window of 2^17 ..
  * 2^5 steps: the formula's long evolution (0: free) folded into a short cycle repeating at the note: a pitched tone */
-static const param_desc_t LOFI_LOOP = {"LOOP", F_PCT, 0, 127, 0, 0, 0};           /* = edit[7] (BYTE) */
+static const param_desc_t LOFI_LOOP = {"LOOP", F_PCT, 0, 127, 0, 0};           /* = edit[7] (BYTE) */
 /* (JIANT 0.5) E4 (CUT) left: the filter is the FILTER page's (TYPE, CUT, RES: P_FTYPE P_FCUT P_FRES), on every engine */
-static const param_desc_t LOFI_NONE = {"-", F_INT, 0, 0, 0, 0, 0};
+static const param_desc_t LOFI_NONE = {"-", F_INT, 0, 0, 0, 0};
 /* (JIANT 0.5.1) each formula's start, in 512 steps of t: where it is already moving (some sit silent for up to
  * ~2 s from t = 0); a note starts there, LOOP's window too. The first 17 were rewritten in 0.5.1, away from the
  * well-worn one-liners (t * (42 & t >> 10), t & t >> 8 ..): rhythms and arpeggios after Tejeez, xpansive's
@@ -116,16 +116,16 @@ static __attribute__((noinline)) uint32_t lofi_byte(uint32_t f, uint32_t t, uint
 static const char *const N_FLOAT[] = {"F01", "F02", "F03", "F04", "F05", "F06", "F07", "F08", "F09", "F10", "F11",
                                       "F12", "F13", "F14", "F15", "F16", "F17", "F18", "F19", "F20", "F21", "F22",
                                       "F23", "F24", "F25", "F26", "F27", "F28", "F29", "F30", "F31", "F32", 0};
-static const param_desc_t LOFI_FALGO = {"ALGO", F_INT, 0, 127, 64, N_FLOAT, 0};   /* = edit[2] (FLOAT) */
+static const param_desc_t LOFI_FALGO = {"ALGO", F_INT, 0, 127, 64, N_FLOAT};   /* = edit[2] (FLOAT) */
 /* .. its CHIP the resolution: 4 bits, 4 bits held over two samples, FULL (smooth, the default), 1 bit, STEP (4 bits and
  * the stepped envelope) */
 static const char *const N_FCHIP[] = {"4BIT", "4B/2", "FULL", "1BIT"};
-static const param_desc_t LOFI_FCHIP = {"CHIP", F_ENUM, 0, 3, 2, N_FCHIP, 0};    /* = edit[0] (FLOAT; 0.5.5: no STEP) */
+static const param_desc_t LOFI_FCHIP = {"CHIP", F_ENUM, 0, 3, 2, N_FCHIP};    /* = edit[0] (FLOAT; 0.5.5: no STEP) */
 /* (0.5.4) BYTE's and FLOAT's own second page: MOTN (E4, where CUT was: the time's speed, 64 as written), GRIT (BYTE,
  * E5: the samples held longer, a rate crusher), FBK (FLOAT, E5: the output back into the formula's time) */
-static const param_desc_t LOFI_MOTN = {"MOTION", F_INT, 0, 127, 64, 0, 0};          /* = edit[4] (BYTE, FLOAT) */
-static const param_desc_t LOFI_GRIT = {"GRIT", F_PCT, 0, 127, 0, 0, 0};           /* = edit[5] (BYTE) */
-static const param_desc_t LOFI_FDCY = {"FEEDBK", F_PCT, 0, 127, 0, 0, 0};            /* = edit[5] (FLOAT, 0.6.4: was DRV, a
+static const param_desc_t LOFI_MOTN = {"MOTION", F_INT, 0, 127, 64, 0};          /* = edit[4] (BYTE, FLOAT) */
+static const param_desc_t LOFI_GRIT = {"GRIT", F_PCT, 0, 127, 0, 0};           /* = edit[5] (BYTE) */
+static const param_desc_t LOFI_FDCY = {"FEEDBK", F_PCT, 0, 127, 0, 0};            /* = edit[5] (FLOAT, 0.6.4: was DRV, a
                                                          * fold that silenced it and doubled the FILTER page's DIST) */
 /* MOTN 0..127 -> the time's speed, Q8: x1/16 .. x1 (64) .. x15.5, exponential */
 static uint32_t lofi_motion(int32_t m)
@@ -670,21 +670,21 @@ preset_t LOFI_PRESETS[PRESET_N_LOFI_PRESETS];     /* (FASE 1/8) the factory libr
 #endif
 
 static const param_desc_t LOFI_CH[2] = {
-    {"BITS+", F_PCTINV, 0, 127, 127, 0, 0}, {"RATE+", F_PCTINV, 0, 127, 127, 0, 0},
+    {"BITS+", F_PCTINV, 0, 127, 127, 0}, {"RATE+", F_PCTINV, 0, 127, 127, 0},
 };
 
 static const engine_t ENG_LOFI = {
     .name = "LOFI",
     .page_title = {"CHIP", "TONE", "CHAR"},
     .edit = {
-        {"CHIP", F_ENUM, 0, 4, 0, N_CHIP, 0},
-        {"WAVE", F_ENUM, 0, 7, 0, N_RWAVE, 0},   /* (FASE 6: 7 = SYNC) */
-        {"DUTY", F_INT, 0, 127, 64, 0, 0},              /* WRAM: the table, DUTY / 8 (lofi_desc) */
-        {"CRUSH", F_PCT, 0, 127, 0, 0, 0},               /* STEP: the envelope (lofi_desc) */
-        {"CUT", F_CUTOFF, 0, 127, 110, 0, 0},          /* (JIANT 0.4: the filter, was SWP) */
-        {"VIB", F_PCT, 0, 127, 0, 0, 0},
-        {"BEND", F_PCT, 0, 127, 0, 0, 0},               /* (JIANT 0.4: the deformations, were ARP and TONE) */
-        {"MASK", F_PCT, 0, 127, 0, 0, 0},
+        {"CHIP", F_ENUM, 0, 4, 0, N_CHIP},
+        {"WAVE", F_ENUM, 0, 7, 0, N_RWAVE},   /* (FASE 6: 7 = SYNC) */
+        {"DUTY", F_INT, 0, 127, 64, 0},              /* WRAM: the table, DUTY / 8 (lofi_desc) */
+        {"CRUSH", F_PCT, 0, 127, 0, 0},               /* STEP: the envelope (lofi_desc) */
+        {"CUT", F_CUTOFF, 0, 127, 110, 0},          /* (JIANT 0.4: the filter, was SWP) */
+        {"VIB", F_PCT, 0, 127, 0, 0},
+        {"BEND", F_PCT, 0, 127, 0, 0},               /* (JIANT 0.4: the deformations, were ARP and TONE) */
+        {"MASK", F_PCT, 0, 127, 0, 0},
     },
     .presets = LOFI_PRESETS,
     .npresets = NELEM(LOFI_PRESETS),

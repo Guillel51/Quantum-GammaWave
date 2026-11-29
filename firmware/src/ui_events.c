@@ -160,7 +160,7 @@ static void ev_knob(uint32_t slot, int32_t s)
         ui.ev_id = (uint8_t)to;
     } else {                                            /* the value */
         d = track_desc(t, id);
-        s = accel(EN_K1 + slot, s, d->fmt == F_ENUM ? 0 : d->max - d->min);
+        s = accel(EN_K1 + slot, s, FMT(d) == F_ENUM ? 0 : d->max - d->min);
         (void)motion_move(t, i, step, id, (int16_t)param_turn(d, MOTION_VAL(e), s));
     }
     ev_follow(i);

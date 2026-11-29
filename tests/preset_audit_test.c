@@ -305,7 +305,7 @@ static void dump(void)
          * neighbouring values are two different sounds and the audit must not average them into "close" */
         printf("],\"typ\":[");
         for (k = 0; k < 8u; k++)
-            printf("%s%u", k ? "," : "", (unsigned)en->edit[k].fmt);
+            printf("%s%u", k ? "," : "", (unsigned)FMT(&en->edit[k]));
         printf("],\"lbl\":[");
         for (k = 0; k < 8u; k++) {
             printf("%s\"", k ? "," : "");

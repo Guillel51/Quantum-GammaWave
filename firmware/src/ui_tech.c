@@ -951,7 +951,7 @@ static void tech_dest(const track_t *t, int lfo)
         cv_rrect(12, y, 216, 16, 3, T_SURF, T_BG);
         cv_text_on(17, y + CAP_IN(S, 16), &AF_S, d->label, T_MID, T_SURF);
         param_format(d, *vp, vb, &unit);
-        if (d->fmt == F_ENUM) {                          /* a choice, not an amount (ENV DEST's LOOP): its chip and
+        if (FMT(d) == F_ENUM) {                          /* a choice, not an amount (ENV DEST's LOOP): its chip and
                                                           * the envelopes it repeats, and no rail -- a mode is not a
                                                           * route at zero and must never read as one */
             uint32_t n = *vp == 0 ? 1u : *vp == 1 ? 3u : 2u;

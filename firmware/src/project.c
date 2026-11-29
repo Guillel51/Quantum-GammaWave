@@ -1816,7 +1816,7 @@ static void mut_value(track_t *t, uint32_t id, const int16_t *base, uint32_t amt
     int32_t v = base[id];
     if (d->max <= d->min)
         return;
-    if (d->fmt == F_ENUM)
+    if (FMT(d) == F_ENUM)
         v = rng() % 254u < amt ? mut_rr(d->min, d->max) : v;
     else {
         int32_t span = (d->max - d->min) * (int32_t)amt / 256;

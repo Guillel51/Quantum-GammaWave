@@ -198,9 +198,9 @@ int main(void)
             d1 = page_desc(pg, 1, &vp);
             d2 = page_desc(pg, 2, &vp);
             d3 = page_desc(pg, 3, &vp);
-            okv = d0 && d1 && d2 && d3 && d0->fmt == F_ENUM && d0->max == TUNE_SLOTS - 1 &&
-                  !strcmp(d0->label, "PROFILE") && d1->fmt == F_NOTE && d2->fmt == F_SEMI &&
-                  d2->min == -TUNE_CMAX && d2->max == TUNE_CMAX && d3->fmt == F_SEMI && found;
+            okv = d0 && d1 && d2 && d3 && FMT(d0) == F_ENUM && d0->max == TUNE_SLOTS - 1 &&
+                  !strcmp(d0->label, "PROFILE") && FMT(d1) == F_NOTE && FMT(d2) == F_SEMI &&
+                  d2->min == -TUNE_CMAX && d2->max == TUNE_CMAX && FMT(d3) == F_SEMI && found;
         }
         ok("the page: SCL has a TUNE page whose PROFILE NOTE CENTS REF are the model's own four numbers",
            okv && found);
