@@ -12,7 +12,7 @@ not get. AURORA DRIFT did exactly that: its aftertouch to cutoff was in the seve
 tables are written inside `#ifdef QG_PRESET_SOURCE`: the old pattern, which wanted `{"NAME", ...}` on one
 line, had been matching NOTHING and this test had been passing on an empty list. The records are read by
 their braces now (a record may span lines, use a macro for its EDIT values, or carry `.legacy = 1`), and the
-count is checked against the library's own: 306 factory presets across the eleven tables.
+count is checked against the library's own: 310 factory presets across the eleven tables (v2.29.0 added four).
 """
 import glob
 import re
@@ -21,7 +21,7 @@ import sys
 SLOTS = 6
 TABLES = ["ANALOG_PRESETS", "PHASE_PRESETS", "LOFI_PRESETS", "FORMANT_PRESETS", "WHEEL_PRESETS", "DRUM_PRESETS",
           "NOISE_PRESETS", "FM6_PRESETS", "WT_PRESETS", "AD_PRESETS", "DIGITAL_PRESETS"]
-TOTAL = 306          # what the eleven tables hold (docs: the 306-sound library)
+TOTAL = 310          # what the eleven tables hold (306 before v2.29.0's four new sounds)
 
 
 def records(body):

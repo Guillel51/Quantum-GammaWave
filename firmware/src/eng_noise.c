@@ -355,6 +355,17 @@ static const preset_t NOISE_PRESETS[] = {
      {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 16), XP(P_LEVEL, 127), XP(P_HARM, 12)}},  /* F: metal perc */
     {2241, {1, 60, 84, 50, 30, 104, 100, 0}, {60, 90, 108, 88}, 0, 0, FX(0, 42, 34, 88), PAT(5),
      {XP(P_LRATE, 9), XP(P_LWAVE, 6), XP(P_LD_FLT, 18), XP(P_LD_AMP, 6), XP(P_LEVEL, 109)}},  /* G: ash rain */
+
+    /* (v2.29.0) RING, THE FIFTH SOURCE, IN TWO SOUNDS IT ALONE CAN MAKE. The hiss is multiplied by a sine tuned to
+     * the key, so the whole broadband source splits into sidebands around it: air that has a pitch instead of a
+     * tone that has air. TUNED HISS is the shortest way to hear it -- a struck bell with a noise edge, tuned by
+     * the note and by its own small interval; CLANG PAD opens it up (slow attack, long tail, the modulator a fifth
+     * above the key through CRUSH) for a pad that rings rather than sits. */
+    {3141, {NZ_RING, 34, 74, 62, 70, 0, 22, 0}, {0, 78, 46, 92}, 0, 0, FX(0, 40, 34, 74), PAT(5),
+     {XP(P_LRATE, 14), XP(P_LWAVE, 6), XP(P_LD_FLT, 12), XP(P_LEVEL, 116)}},  /* TUNED HISS */
+    {3152, {NZ_RING, 18, 52, 44, 96, 0, 58, 7}, {54, 84, 120, 104}, 0, 0, FX(0, 30, 44, 96), PAT(5),
+     {XP(P_LRATE, 5), XP(P_LWAVE, 6), XP(P_LD_AMP, 10), XP(P_LEVEL, 108), XP(P_M1SRC, 3), XP(P_M1DST, 2)}},
+     /* CLANG PAD */
 };
 #else
 #include "preset_counts.h"   /* (FASE 1/8) PRESET_N_NOISE_PRESETS: the size of the .bss array the boot decoder fills */

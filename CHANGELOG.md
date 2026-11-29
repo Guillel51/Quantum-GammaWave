@@ -14,6 +14,40 @@ juntos y el splash y ABOUT dibujan la cadena de versión: los 48 fotogramas de s
 `ui_pixels` queda en 3 353 frames idénticos. `node web/test_web.mjs` sigue en **0 diferencias** entre las tablas del
 firmware y las del editor.
 
+## v2.29.0 — cuatro sonidos nuevos: RING estrena banco y ADDTV estrena dos caminos
+
+Los motores ganaron posibilidades en las fases anteriores; el banco no las tocaba. Esta versión **no cambia el DSP**:
+son cuatro presets de fábrica, y con ellos el banco pasa de **296 a 300** sonidos navegables (306 → 310 entradas con
+los dos kits DRUM legacy).
+
+**NOISE, el quinto origen por fin en el banco (2 sonidos).** El modo **RING** existe desde v2.26.0 y ningún preset lo
+usaba: el banco entero eran ANLG, DUST, LFSR y META. Ahora:
+
+- **TUNED HISS** — el siseo multiplicado por una senoide afinada a la tecla: una campana con borde de aire, sin ataque.
+  CRUSH a 0 (el modulador en la nota), COLOR medio, cola corta con delay y reverb.
+- **CLANG PAD** — el modulador **una quinta arriba** (CRUSH 7), ataque lento (54) y cola larga (104): un pad que
+  resuena en lugar de sostenerse, con la matriz abriendo el filtro desde la velocidad.
+
+**ADDTV, el motor más superficial, con dos caminos que no tenía (2 sonidos).** Era el motor con menos presets de la
+biblioteca (12, todos campanas y teclas) y sus rangos estaban usados a medias: ningún sonido pasaba de **STRETCH 74**
+ni de **DRIVE 40**. Ahora:
+
+- **SILT BOWL** — STRETCH **112** y TILT **104** con RES bajo: las parciales se separan hasta que no queda centro de
+  altura, un cuenco de metal golpeado con aire de sedimento. Ataque lento, cola 122, reverb 86.
+- **IRON HYMN** — la esquina opuesta: DRIVE **84**, SUB **74**, MONO, DIST 34 y un quinto de matriz desde la velocidad.
+  Un bordón de lengüeta saturado, algo que la biblioteca aditiva no podía hacer.
+
+**Por qué estos cuatro y no más.** Cada motor tiene ya su territorio cubierto salvo estos dos huecos medibles (una
+fuente sin ningún preset, un motor con el rango de dos parámetros a media asta). No se retocó ningún preset existente:
+los 296 anteriores cargan byte a byte igual que en v2.28.2, y los nombres nuevos van **al final** del blob de nombres
+(los offsets de preset son absolutos: insertar en medio habría movido los otros 291).
+
+**Verificación.** `preset_audit_test` recorre los 310 presets a través del motor real: 0 silenciosos, 0 duplicados
+exactos, 0 nombres repetidos, 0 DC por encima del 2 %; `preset_audit.py --gate-sound 0.05` exige que ningún par quede
+por debajo de 0,05 de distancia sonora; `preset_library_test.py` cuenta 300 navegables y 24 en NOISE / 14 en ADDTV;
+`preset_slots_test.py` comprueba que los 310 caben en sus seis `x[]`. Todo es medición de host x86-64: **nadie ha
+escuchado estos sonidos en una FM-1** y el informe lo dice así.
+
 ## v2.28.1 — cierre de las cinco fases: documentación al día y una medición final
 
 Sin cambios de sonido ni de interfaz: el firmware es el de v2.28.0 con los manuales actualizados. Lo que se corrigió

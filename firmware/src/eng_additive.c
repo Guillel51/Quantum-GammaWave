@@ -271,6 +271,14 @@ static const preset_t AD_PRESETS[] = {
      {XP(P_X1, 22), XP(P_LRATE, 40), XP(P_LWAVE, 4), XP(P_M1SRC, 7), XP(P_M1DST, 3), XP(P_M1AMT, 10)}},
     {127, {12, 40, 16, 0, 84, 8, 4, 30}, {0, 64, 127, 20}, 0, 0, FX(0, 34, 18, 30), PAT(5),
      {XP(P_LN0, 127), XP(P_LN1, 90), XP(P_LN2, 64), XP(P_LN3, 40), XP(P_LRATE, 12), XP(P_LD_AMP, 6)}},
+    /* (v2.29.0) THE SHALLOWEST ENGINE GETS TWO ROADS IT DID NOT HAVE. Twelve sounds, all of them bells and keys:
+     * nothing used STRETCH past 74 or DRIVE past 40. SILT BOWL pulls the partials apart (STRETCH 112, TILT 104,
+     * low RES) so no pitch centre is left -- a struck bowl of silt -- and IRON HYMN is the opposite corner: a
+     * driven, sub-heavy mono reed (DRIVE 84, SUB 74) that the bank could not make before. */
+    {3162, {30, 104, 86, 112, 96, 26, 6, 14}, {64, 82, 122, 104}, 10, 0, FX(0, 22, 30, 86), PAT(5),
+     {XP(P_LRATE, 7), XP(P_LWAVE, 6), XP(P_LD_FLT, 14), XP(P_HARM, 10)}},  /* SILT BOWL */
+    {3172, {6, 34, 38, 8, 92, 30, 84, 74}, {0, 88, 26, 48}, 16, 1, FX(34, 0, 14, 26), PAT(1),
+     {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 18), XP(P_LEVEL, 122)}},  /* IRON HYMN */
 };
 #else
 #include "preset_counts.h"   /* (FASE 1/8) PRESET_N_AD_PRESETS: the size of the .bss array the boot decoder fills */

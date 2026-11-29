@@ -1053,7 +1053,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
  * preset is still read exactly as it was, through PR_NAME() (core.h), which adds the offset to this blob.
  *
  * The order is the eleven tables' own (additive, analog, drum, fm6, formant, lofi, noise, phase, wavetable, wheel,
- * digital): a name two engines share appears once, and tools/gen_preset_names.py can rewrite both sides. */
+ * digital): a name two engines share appears once. A name added after the first release of the packed form is
+ * appended at the end (v2.29.0), because the offsets are absolute and inserting in the middle would move them. */
 /* (FASE 5c) the two pointer-free tables are LZ4-packed (tools/gen_lz4_tables.py) and this is the file that
  * carries the decoder and the .bss copies: every harness that reads a preset name includes params.c, so the
  * buffers exist before PR_NAME() is first used -- no harness needs to know about it. */
@@ -1102,5 +1103,9 @@ const char PRESET_NAMES[] =
     "OCTAVE X2\0FULL ORGAN\0JAZZ PERC\0GOSPEL\0SOFT FLUTE\0ROCK DRIVE\0DOOM CATH\0BAKELITE\0"
     "DRONE ORGAN\0QUANTUM DRAW\0CHAPEL SOFT\0HURDY GURDY\0GURDY DRONE\0MEDIEVAL VIEL\0"
     "FOLK DRONE\0NORDIC ORGAN\0GOTHIC SHRINE\0CATHEDRAL REED\0TIDAL ORGAN\0TONE CABINET\0"
-    "SALT REED\0BARKING PIPE\0CORAL ORGAN\0E.PIANO\0BASS\0FUNK KEY\0";
+    "SALT REED\0BARKING PIPE\0CORAL ORGAN\0E.PIANO\0BASS\0FUNK KEY\0"
+    /* (v2.29.0) APPENDED, NOT INSERTED. A preset holds the offset of its name, so a name added in the middle of
+     * this blob would move every offset after it: the four new sounds' names go at the end, where they cost
+     * nothing but their own bytes, and no existing preset changes. */
+    "TUNED HISS\0CLANG PAD\0SILT BOWL\0IRON HYMN\0";
 #endif
