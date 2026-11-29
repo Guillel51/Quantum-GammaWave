@@ -1,3 +1,13 @@
+## v2.28.1 — cierre de las cinco fases: documentación al día y una medición final
+
+Sin cambios de sonido ni de interfaz: el firmware es el de v2.28.0 con los manuales actualizados. Lo que se corrigió
+es documental y estaba comprobado contra el código:
+
+- `docs/MANUAL.md` y `docs/MANUAL.es.md` anunciaban **v1.8.9** en su cabecera; ahora dicen la versión que corre.
+- Este CHANGELOG recoge las cinco fases y el informe `docs/INFORME_FINAL_2026-11-29.md` lleva las cifras medidas del
+  build de cierre (XIP, RAM, POOL, LOWBUF, RAMTEXT, NOINIT, coste de DSP, tamaño de firmware y de WASM) con la clase de
+  cada medición y lo que sigue pendiente de hardware.
+
 ## v2.28.0 — FX > BUSES deja de parpadear al tocar una nota
 
 **Lo que el dueño vio**: en FX > BUSES, al tocar una nota los cuadros parpadean. La causa está en el código: un bus
