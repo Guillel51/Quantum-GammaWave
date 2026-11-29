@@ -1,0 +1,61 @@
+{
+  "artifacts": {
+    "felucca-2.28.1.fwsc": {
+      "bytes": 610946,
+      "sha256": "bf16a348a15c62f69bd6143d290da0bab53d85bb14e0f46d593be3a74cdc752b"
+    },
+    "felucca.bin": {
+      "bytes": 579764,
+      "sha256": "b11bec85213bba2dfeb5dde37c68dbe6b8401316de11c5857645f5ce6bae33d2"
+    },
+    "loader/ota.bin": {
+      "bytes": 7790,
+      "sha256": "9d486073bc7a153f246cc28bc39989074e974b8eab5006b97d9a49b5ab7453aa"
+    }
+  },
+  "checks": {},
+  "commit": "2c101aabf5df01099ef5731149abc016b83eab9b",
+  "config": {
+    "FELUCCA_CDC": "default",
+    "FELUCCA_CDC_DEFAULT": "default",
+    "FELUCCA_FLASH": "default",
+    "FELUCCA_FM4": "default",
+    "FELUCCA_HOTRAM": "default",
+    "FELUCCA_ICONS": "default",
+    "FELUCCA_OTA": "default",
+    "FELUCCA_OTA_DRYRUN": "default",
+    "FELUCCA_OTA_RAMONLY": "default",
+    "FELUCCA_SIZE": "default",
+    "FELUCCA_SLICE": "default",
+    "FELUCCA_UAC": "default",
+    "FELUCCA_UAC_48K": "default",
+    "FELUCCA_UAC_TONE": "default",
+    "FELUCCA_UART": "default",
+    "FELUCCA_USB_LAYOUT": "default"
+  },
+  "dirty": [],
+  "emulator": {
+    "commit": "2c101aabf5df",
+    "version": "v2.28.1",
+    "wasm_bytes": 1343765,
+    "wasm_sha256": "194f9d1b8eb6fc9467e76db2154f047c87018e47e35df13f455e182c8707706c"
+  },
+  "identity": "FM-1_965",
+  "package": "felucca-2.28.1.fwsc",
+  "schema": "qg1-build-1",
+  "sdk": {
+    "commit": "unknown",
+    "files": {
+      "cfg/eq_cfg_hw.bin": "missing",
+      "cfg_tool.bin": "missing",
+      "uboot.boot": "missing"
+    },
+    "path": "/workspace/homes/e882c2417bc6afb1fc422734/fw-AC79_AIoT_SDK"
+  },
+  "toolchain": {
+    "name": "missing",
+    "path": "/workspace/homes/e882c2417bc6afb1fc422734/.jieli/toolchain",
+    "version": "unknown"
+  },
+  "version": "v2.28.1"
+}
