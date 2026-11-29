@@ -1,3 +1,19 @@
+## v2.28.2 — la portada de Web Studio dice las seis formas que el DIST tiene
+
+**Lo que estaba mal era el texto, no el motor.** El DIST tiene **seis** modelos desde FOLD (v2.16) y CRUSH (FASE 5):
+la pantalla ABOUT del instrumento los cuenta derivándolos de `N_DTYPE` y la tarjeta Open Graph del banner los lee del
+árbol, pero la cabecera del Web Studio seguía impresa a mano en **cuatro** — «4 WARM TAPE SHAPES» en la línea de la
+portada y en la del pie de `web/editor.html`, y sus dos copias publicadas en `site/webapp/editor/index.html`. Quien
+abría el editor leía una especificación del instrumento que el instrumento no tiene.
+
+**El arreglo** sigue el criterio de ABOUT: no se elige un número a mano, se nombra el que el árbol cuenta — **«6 DIST
+SHAPES»**, que es `N_DTYPE`. Las cuatro líneas quedan idénticas entre editor y sitio publicado.
+
+**Sin cambios de firmware, sonido ni píxeles.** La versión sube porque paquete, emulador, sitio e instalador viajan
+juntos y el splash y ABOUT dibujan la cadena de versión: los 48 fotogramas de siempre se rebasan en este commit, y
+`ui_pixels` queda en 3 353 frames idénticos. `node web/test_web.mjs` sigue en **0 diferencias** entre las tablas del
+firmware y las del editor.
+
 ## v2.28.1 — cierre de las cinco fases: documentación al día y una medición final
 
 Sin cambios de sonido ni de interfaz: el firmware es el de v2.28.0 con los manuales actualizados. Lo que se corrigió
