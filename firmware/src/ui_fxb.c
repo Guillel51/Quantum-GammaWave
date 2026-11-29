@@ -121,10 +121,21 @@ static void fxb_meters(int32_t x, int32_t y, int32_t h, int32_t snd, int32_t wet
  * the value that matters underneath -- the composition the reference uses, and the room to make each effect's
  * picture its own thing rather than a variation of the cell it lives in. Nothing new is measured: every drawing is
  * still fed by the same fx_vu peaks, the same song.g values and the same seq_src step the DSP publishes. */
+/* (v2.28.0) WHETHER A BUS BLOCK IS ON, WITH HYSTERESIS. A bus used to be on while its measured return was
+ * above 64 and off below it, and a return that follows a note crosses that line on almost every frame near the
+ * decay, so the block's head, its gradient and its drawing flipped on and off around the level: the flicker a
+ * touched key produced on FX > BUSES. The state now holds: it turns on above 64 and off below 20, so nothing
+ * between those two can make it blink. Not static so the animation test can pin the rule itself. */
+uint8_t fxb_on_hys(int32_t lvl, uint8_t prev)
+{
+    return (uint8_t)(lvl > (prev ? 20 : 64));
+}
+
 static __attribute__((noinline)) void graph_fx_buses(const track_t *t)
 {
     static const int32_t BX[3] = {3, 82, 161}, BY[2] = {17, 69};
     static const int32_t BW = 76, BH = 52, FT = 13;            /* FT: the value's row; FXB_IN: the header */
+    static uint8_t blk_on[FXB_N];                 /* (v2.28.0) each block's on/off, latched with hysteresis */
     uint32_t i;
     int32_t sel = fxb_sel();
     int32_t snd[FXB_NB], wet[FXB_NB];
@@ -155,13 +166,20 @@ static __attribute__((noinline)) void graph_fx_buses(const track_t *t)
         /* (this round) the three buses are GLOBAL: the page drew them off the selected track's send, so selecting
          * a track with DLY / REV / CHO at 0 froze the delay's ring and dimmed the block while the bus itself was
          * carrying sound. The return fx.c measured for the bus is the only thing that can animate it. */
-        case FXB_DLY: on = wet[FXB_DLY] > 64 && sys_load != LOAD_ECO; break;
-        case FXB_REV: on = wet[FXB_REV] > 64; break;
-        case FXB_CHO: on = wet[FXB_CHO] > 64 && sys_load != LOAD_ECO; break;
+        /* (v2.28.0) NO BLINKING AT THE THRESHOLD. A bus was "on" while its return was above 64 and off below,
+         * and a return that follows a note crosses 64 on almost every frame near its decay: the block's head,
+         * its gradient and its drawing flipped on and off around the level, which is the flicker the owner saw
+         * when a key was touched. The state is now a latch with hysteresis (on above 64, off below 20) and it
+         * does not depend on where in the decay the frame happens to land. Same signal, same drawings, one state
+         * that holds. */
+        case FXB_DLY: on = fxb_on_hys(wet[FXB_DLY], blk_on[i]) && sys_load != LOAD_ECO; break;
+        case FXB_REV: on = fxb_on_hys(wet[FXB_REV], blk_on[i]); break;
+        case FXB_CHO: on = fxb_on_hys(wet[FXB_CHO], blk_on[i]) && sys_load != LOAD_ECO; break;
         case FXB_SLI: on = song.g[G_SLMODE] != 0 && sys_load != LOAD_ECO; break;
         case FXB_PCH: on = song.g[G_PUNCH] > 0 || song.g[G_DUCK] > 0; break;
         default: on = 1; break;
         }
+        blk_on[i] = (uint8_t)on;                      /* (v2.28.0) the latch the next frame reads */
         head = on ? T_THEME : T_DIM;
         fxb_head(x, y, BW, FXB_BLOCKI[i], FXB_BLOCKN[i], head, on ? wet[i] : 0);
         b[0] = 0;

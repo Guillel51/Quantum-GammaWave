@@ -1,3 +1,27 @@
+## v2.28.0 — FX > BUSES deja de parpadear al tocar una nota
+
+**Lo que el dueño vio**: en FX > BUSES, al tocar una nota los cuadros parpadean. La causa está en el código: un bus
+estaba «encendido» mientras su retorno medido superaba **64** y «apagado» por debajo, y un retorno que sigue a una nota
+cruza ese umbral casi en cada fotograma mientras decae, así que la cabecera, el degradado y el dibujo del bloque se
+encendían y apagaban al ritmo del nivel. No era el dibujo: era el estado.
+
+**El arreglo**: el estado es ahora un pestillo con histéresis (`fxb_on_hys`, `ui_fxb.c`): se enciende por encima de 64 y
+se apaga por debajo de 20, así que **ningún nivel entre esos dos puede hacerlo parpadear**, y la función que ilumina el
+borde del cuadro, el tren de ecos y el resto sigue igual. Las animaciones del bloque (cabeza del eco, brillo de la cola)
+se quedan: el bloque se mueve porque se mueve la señal, no porque titile.
+
+**Pruebas** (`ui_render --fxanim`, host x86-64): una nueva comprueba que **ningún cambio de estado ocurre dentro de la
+banda 20..64** con una secuencia de niveles que antes habría titilado (70 71 64 63 40 21 20 19 127 → 0 cambios), y otra
+que el bloque **sí** enciende y apaga en los extremos (70 enciende, 19 apaga). Los 3 353 frames del barrido siguen
+idénticos: el neutro no se movió.
+
+**Pendiente de esta fase, dicho claro**: la segunda mitad del punto 6.5 —los mini iconos de FX > DLY 1/3 y 2/3 que el
+dueño ve «bugeados, parpadeando y con movimiento raro», y llevarlos a CHORUS, DIST y el resto— **no está hecha**. Esas
+páginas son `GR_NONE`: sus iconos los pinta la tarjeta de cada mando con `param_icon()`, que para TIME/FDBK/COLOR/MIX es
+estable y no depende del tiempo ni del valor, así que no pude reproducir el síntoma leyendo el código ni en el barrido
+de renders. Hace falta que el dueño diga en qué pantalla exacta o mande una captura antes de tocar nada: cambiar iconos
+a ciegas es exactamente lo que este proyecto no hace.
+
 ## v2.27.0 — la curva del ataque entra en la matriz (ECRV)
 
 **El ataque era la única recta del sistema.** La caída y el release ya eran exponenciales, el loop y el one-shot ya
