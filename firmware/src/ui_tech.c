@@ -88,24 +88,53 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
             }
         cv_rrect(x + c - 2, y + c - 2, 5, 5, 2, heat_col(clamp(190 + hot / 2, 120, 250)), T_BG);
         break;
-    case 10:                                                     /* DIGITAL: the crisp tunnel, square frames */
+    /* (FASE 9) THE THREE DELAY BADGES, REGRADED. They were three flat rings whose colour stepped by a fixed amount
+     * per ring (i * 30) and whose only motion was `ui.frame & 3`: four shades and a one-pixel jitter is what read as
+     * "artificial gradient". Now the depth is a real ramp -- `ux_mix` between the far tone and the near one, per ring
+     * -- the near end is a lit core whose brightness is the bus's return (hot), and what moves is the train itself:
+     * `fx_dly_frac` and `fx_dly_gen`, the values fx.c publishes, so the badge travels when the delay repeats and is
+     * still when it is quiet. */
+    case 10: {                                                   /* DIGITAL: crisp frames, graded with depth */
+        int32_t u = (int32_t)fx_dly_frac * (s - 10) / 2560, far = 0;
         for (i = 0; i < 4; i++) {
-            int32_t q = s - 8 - i * 4 - (int32_t)(ph & 3u);
-            cv_frame(x + (s - q) / 2, y + (s - q) / 2, q, q, heat_col(clamp(110 + i * 30 + hot / 3, 40, 245)));
+            int32_t q = s - 8 - i * (s - 10) / 5 - u;
+            uint16_t near = heat_col(clamp(150 + hot * 95 / 255, 80, 250));
+            if (q < 4)
+                break;
+            cv_frame(x + (s - q) / 2, y + (s - q) / 2, q, q,
+                     ux_mix(ux_mix(T_BG, T_THEME, 55 + far), near, 255 - far * 74));
+            far += 22;
         }
+        if (hot > 6)                                             /* the return, at the end of the tunnel */
+            cv_rrect(x + c - 1, y + c - 1, 3, 3, 1, heat_col(clamp(190 + hot / 4, 140, 252)), T_BG);
         break;
-    case 11:                                                     /* ANALOG: the same tunnel, rounded and warm */
+    }
+    case 11: {                                                   /* ANALOG: the same depth, rounded and warm */
+        int32_t u = (int32_t)fx_dly_frac * (s - 10) / 2560, far = 0;
         for (i = 0; i < 3; i++) {
-            int32_t q = s - 9 - i * 5;
-            cv_rrect(x + (s - q) / 2, y + (s - q) / 2 + (int32_t)(ph & 3u) - 1, q, q, q / 3, T_BG,
-                     heat_col(clamp(150 + i * 26 + hot / 3, 60, 245)));
+            int32_t q = s - 10 - i * (s - 12) / 4 - u;
+            uint16_t near = heat_col(clamp(160 + hot * 80 / 255, 90, 250));
+            if (q < 5)
+                break;
+            cv_rrect(x + (s - q) / 2, y + (s - q) / 2, q, q, q / 3, T_BG,
+                     ux_mix(ux_mix(T_BG, heat_col(90), 62 + far), near, 255 - far * 66));
+            far += 20;
         }
+        if (hot > 6)                                             /* the warm core: the plate the repeats land on */
+            cv_rrect(x + c - 2, y + c - 2, 4, 4, 2, heat_col(clamp(200 + hot / 5, 150, 252)), T_BG);
         break;
-    case 12: {                                                   /* PING-PONG: two lanes, the echo crossing */
-        int32_t t = (int32_t)((ph & 63u) < 32u ? (ph & 31u) * 2u : (63u - ph) * 2u), d = t * (s - 14) / 62;
-        cv_rect(x + 5, y + 8, s - 10, 1, T_MID);
-        cv_rect(x + 5, y + s - 9, s - 10, 1, T_MID);
-        cv_rrect(x + 5 + d, y + 6, 4, 5, 2, heat_col(clamp(200 + hot / 2, 140, 250)), T_BG);
+    }
+    case 12: {                                                   /* PING-PONG: two lanes, the repeat crossing with the
+                                                                  * train's own position and a trail one step behind */
+        int32_t d = (int32_t)fx_dly_frac * (s - 14) / 256;
+        if (fx_dly_gen & 1u)
+            d = s - 14 - d;                                      /* each repeat is on the other lane */
+        cv_rect(x + 5, y + 8, s - 10, 1, ux_mix(T_BG, T_MID, 80));
+        cv_rect(x + 5, y + s - 9, s - 10, 1, ux_mix(T_BG, T_MID, 80));
+        if (d > 6)
+            cv_rrect(x + 5 + d - 4, y + (fx_dly_gen & 1u ? 6 : s - 10), 3, 4, 2, ux_mix(T_BG, T_THEME, 70), T_BG);
+        cv_rrect(x + 5 + d, y + (fx_dly_gen & 1u ? s - 10 : 6), 4, 5, 2,
+                 heat_col(clamp(180 + hot / 3, 120, 250)), T_BG);
         break;
     }
     case 0:                                                      /* ROOM: the room, and its ripples */
@@ -224,7 +253,8 @@ static void tech_dly(void) { dly_tunnel(0); }
 static void dly_tunnel(int32_t split)
 {
     int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, top = TK_Y0 + 2, base = TK_Y1 - 2;
-    int32_t gen = (int32_t)fx_dly_gen, on = song.g[G_DMIX] > 0;
+    int32_t gen = (int32_t)fx_dly_gen, mix_on = song.g[G_DMIX] > 0, on = mix_on && gen > 0;
+    int32_t frac = clamp((int32_t)fx_dly_frac, 0, 256);   /* (FASE 9) 0..256 through the repeat's period */
     int32_t fb = clamp(song.g[G_DFDBK], 0, 127), tms = clamp(song.g[G_DTIME], 0, 57);
     int32_t spr = clamp(song.g[G_DSPRY], -64, 63), pit = clamp(song.g[G_DPIT], -24, 24);
     int32_t ping = song.g[G_DPING] > 0, i, side;
@@ -237,18 +267,33 @@ static void dly_tunnel(int32_t split)
         int32_t sgn = side ? -1 : 1;
         for (i = nf - 1; i >= 0; i--) {
             int32_t ix = mx * (nf - i) / nf + i, iy = my * (nf - i) / nf + i / 2;
-            int32_t dx = 0, dy = 0, live = on && gen == i;
+            int32_t dx = 0, dy = 0, live = on && gen == i, lv = 0, pl = 0;
             uint16_t ink;
+            /* (FASE 9) THE REPEAT TRAVELS ITS PERIOD INSIDE THE TUNNEL, and it hits. `fx_dly_frac` is how far through
+             * its period the repeat sounding now is (fx.c publishes it from the same `drp_left` that decides when the
+             * next one starts), so the live frame walks one ring's gap inwards as the period runs -- continuously,
+             * at the rate TIME gives it, and it stops dead when there is no train: no timer, no drift. On the change
+             * of repeat it bulges two pixels (the hit, decaying over the first fifth of the period) in ACCENT, which
+             * is what tells the repeat sounding now from the ones before it. */
+            if (live) {
+                int32_t gap = nf > 1 ? mx / nf : 0;
+                pl = frac < 48 ? (48 - frac) * 2 / 48 : 0;
+                ix = ix - frac * gap / 256 + pl;
+                iy = iy - frac * gap / 512 + pl / 2;
+            }
             if (ix < 3 || iy < 2)
                 continue;
+            if (i > 0)                                   /* the repeat's own peak, measured by fx_dly_train */
+                lv = clamp((int32_t)fx_dly_rep[i - 1] * 255 / 32767, 0, 255);
             if (ping && i)
                 dx = ((i & 1) ? 1 : -1) * ix / 3;
             dx += spr * i * (split ? 1 : 2) / 90;
             dy += sgn * pit * i * (split ? 2 : 3) / 24;
-            ink = !on ? T_RAISE
-                : live ? T_TEXT
+            /* the ring is as bright as its repeat really is, so FEEDBACK is what dims the train instead of a ramp */
+            ink = !mix_on ? T_RAISE
+                : live ? (pl ? T_ACCENT : T_TEXT)
                        : ux_mix(T_BG, i == 0 ? T_THEME : heat_col(clamp(120 + i * 26, 40, 236)),
-                                90 + (nf - i) * 60 / nf);
+                                clamp(50 + lv * 160 / 255 + (nf - i) * 45 / nf, 0, 255));
             cv_frame(cx - ix + dx, cy - iy + dy, ix * 2, iy * 2, ink);
             if (live) {
                 cv_rect(cx - ix + dx, cy - iy + dy, ix * 2, 1, T_ACCENT);
@@ -259,7 +304,8 @@ static void dly_tunnel(int32_t split)
     if (split && on)
         cv_rect(x0 + w / 2 - 1, top + 2, 1, base - top - 4, T_LINE);   /* the split between left and right */
     fx_emblem(TK_X1 - 31, TK_Y1 - 30, 26, ping ? 12 : song.g[G_DTYPE] ? 10 : 11,
-              on ? clamp(90 + gen * 18, 0, 255) : 0);                /* its type, lit by the train */
+              mix_on ? clamp(40 + (gen ? (int32_t)fx_dly_rep[gen - 1] * 215 / 32767 : 0), 0, 255) : 0);   /* (FASE 9)
+              * its type, lit by the repeat sounding now, not by how many it has counted */
 }
 static void tech_dly2(void) { dly_tunnel(1); }
 

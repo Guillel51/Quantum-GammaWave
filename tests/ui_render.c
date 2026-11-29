@@ -2491,6 +2491,59 @@ static int fxanim_main(void)
         an_check("the four meters grow with the signal (no jump, no ceiling early)", mono, prev);
     }
 
+    /* (FASE 9) THE DELAY'S TUNNEL WALKS THE TRAIN, and it stops when the train does. fx_dly_gen / fx_dly_frac are what
+     * fx.c publishes from the same `drp_left` that starts the next repeat, and fx_dly_rep[k] is the peak each repeat
+     * really reached: those three are what has to move the picture. A timer would pass the first check and fail the
+     * second; a drawn brightness ramp would pass the second and fail the third. */
+    {
+        uint32_t i;
+        setup(S_DLY);
+        song.g[G_DMIX] = 127;
+        fx_dly_gen = 2;
+        fx_dly_frac = 0;
+        for (i = 0; i < 6u; i++) fx_dly_rep[i] = 20000;
+        draw(S_DLY);
+        an_shot();
+        fx_dly_frac = 200;
+        draw(S_DLY);
+        n = an_diff();
+        an_check("the DELAY's sounding repeat travels its period through the tunnel", n > 40u, n);
+        fx_dly_gen = 0;                                    /* the train is over: nothing may move on its own */
+        fx_dly_frac = 0;
+        for (i = 0; i < 6u; i++) fx_dly_rep[i] = 0;
+        for (i = 0; i < 8u; i++) fx_vu[i] = 0;              /* the page's meters too: they were still falling */
+        for (i = 0; i < 6u; i++) draw(S_DLY);
+        fm1_ms += 400u;
+        draw(S_DLY);
+        an_shot();
+        fx_dly_frac = 200;
+        fm1_ms += 400u;
+        draw(S_DLY);
+        n = an_diff();
+        /* the card's own background drift moves with the frame counter on every page, so the bound is that: the
+         * tunnel contributes nothing. With a train the same measurement is ~800 px (the check above). */
+        an_check("with no train the DELAY's tunnel holds still (only the card's drift)", n < 120u, n);
+        fx_dly_gen = 1;
+        fx_dly_frac = 40;
+        for (i = 0; i < 6u; i++) fx_dly_rep[i] = 1500;
+        draw(S_DLY);
+        an_shot();
+        for (i = 0; i < 6u; i++) fx_dly_rep[i] = 30000;
+        draw(S_DLY);
+        n = an_diff();
+        an_check("a louder train is a brighter tunnel (FEEDBACK, through the measured peaks)", n > 30u, n);
+        fx_dly_gen = 1;
+        fx_dly_frac = 90;
+        song.g[G_DPING] = 0;
+        draw(S_DLY);
+        an_shot();
+        song.g[G_DPING] = 1;
+        draw(S_DLY);
+        n = an_diff();
+        an_check("PING-PONG changes the tunnel, not only the sound", n > 20u, n);
+        song.g[G_DPING] = 0;
+    }
+
     /* 4. FX > BUSES: the six blocks are live pictures of the six buses */
     {
         static const int32_t V[8] = {16000, 9000, 7000, 12000, 8000, 5000, 20000, 14000};
