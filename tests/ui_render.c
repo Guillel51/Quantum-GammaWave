@@ -2503,6 +2503,24 @@ static int fxanim_main(void)
         draw(S_FX_BUSES);
         n = an_diff();
         an_check("FX > BUSES' six blocks animate with signal", n > 150u, n);
+        /* (v2.28.0) AND THEY DO NOT BLINK. The rule that decides whether a block is on is pinned here, not its
+         * pixels: the drawing still moves with the clock (the echo head walks, the tail shimmers), so a pixel
+         * count between frames says nothing about the state. What mattered was the state flipping around the
+         * level, and with hysteresis nothing between 20 and 64 can flip it. */
+        {
+            static const int16_t LV[9] = {70, 71, 64, 63, 40, 21, 20, 19, 127};
+            uint8_t st = 0;
+            uint32_t k, flips = 0;
+            for (k = 0; k < 9u; k++) {
+                uint8_t nx = fxb_on_hys(LV[k], st);
+                if (k && nx != st && LV[k] > 20 && LV[k] <= 64)   /* 20 is where it is meant to turn off */
+                    flips++;                            /* a state change inside the band the latch exists for */
+                st = nx;
+            }
+            an_check("FX > BUSES: a sounding bus does not blink around its threshold", flips == 0u, (int32_t)flips);
+            an_check("FX > BUSES: and the bus still turns on and off at the ends of the band",
+                     fxb_on_hys(70, 0) == 1u && fxb_on_hys(19, 1) == 0u, (int32_t)st);
+        }
         /* and the chorus block answers the knobs the page 1/3 shows: RATE and TYPE used to be invisible here */
         setup(S_FX_BUSES);
         song.g[G_CRATE] = 6;
