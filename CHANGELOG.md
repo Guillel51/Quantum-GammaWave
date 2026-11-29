@@ -13,8 +13,8 @@ siempre**, así que ningún sonido existente cambia. Con `VEL → ECRV` la nota 
 - **Coste**: un `int32` en `voice_t` y una multiplicación por tick de control durante el ataque. Sin RAM de pila, sin
   byte de preset, sin byte de proyecto.
 
-**Pruebas** (host x86-64): `env_test` mide bloques hasta la mitad del pico — **8** con `ECRV +`, **12** con la recta,
-**33** con `ECRV −`, **12** otra vez con AMT 0; `etapa7_audit_test` fija `N_MDST` en 35; `regress` deja sus 316
+**Pruebas** (host x86-64): `env_test` mide bloques hasta la mitad del pico — **9** con `ECRV +`, **12** con la recta,
+**17** con `ECRV −`, **12** otra vez con AMT 0; `etapa7_audit_test` fija `N_MDST` en 35; `regress` deja sus 316
 renders dorados intactos, que es lo que garantiza el neutro.
 
 **Lo que no se hizo, y no por gusto**: hold, delay y una curva por etapa necesitan un parámetro por pista nuevo, y el

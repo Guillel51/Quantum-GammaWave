@@ -374,6 +374,9 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
             lo = mp->keep[j] < 0 ? lo : 0, hi = mp->keep[j] < 0 ? -1 : hi;
         t->p[id] = (int16_t)clamp(mp->keep[j] + off[j], lo, hi);
     }
+    t->ecrv = (int16_t)clamp(mp->crv, -64, 63);     /* (v2.27.0) the attack's curve for this block: env_tick reads it
+                                                     * here, not per voice, because mod_voice's loop has a budget of
+                                                     * 18 instructions and every extra term broke it */
     return 1;
 }
 
@@ -415,7 +418,7 @@ static __attribute__((noinline)) void mod_end(track_t *t)
 static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *m, int32_t fine)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
-    int32_t pit = mp->pit, cut = mp->cut, shp = mp->shp, gain = mp->gain, env = m->envq15, crv = mp->crv;
+    int32_t pit = mp->pit, cut = mp->cut, shp = mp->shp, gain = mp->gain, env = m->envq15;
     uint32_t k;
     if (v == &V(t, t->m_vi))
         t->m_env = env;                                 /* ENV of the latest note, for per-block destinations */
@@ -430,10 +433,6 @@ static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *
     sv[MS_PAT] = (int32_t)v->pat * 258;
     for (k = 0; k < mp->nv; k++) {
         uint32_t s = mp->vsrc[k];
-        if (mp->vdst[k] == MD_ECRV) {                /* (v2.27.0) the curve, without widening the call above */
-            crv += (sv[s] * mp->vamt[k]) >> 13;
-            continue;
-        }
         mod_voice_add(s, mp->vdst[k], sv[s], mp->vamt[k], &pit, &cut, &shp, &gain);
     }
     if (pit) {
@@ -444,8 +443,6 @@ static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *
     }
     m->cutoff = clamp(m->cutoff + cut, -150 * 256, 150 * 256);
     m->shape = clamp(m->shape + shp, -62 * 256, 190 * 256);
-    m->ecrv = clamp(crv, -64, 63);                  /* (v2.27.0) what env_tick bends the attack with */
-    v->curv = m->ecrv;                              /* .. and where it reads it next block (voice.c env_tick) */
     if (mp->amp) {
         m->amp1 = mulq15(m->amp1, gain);
         v->env_out = m->amp1;

@@ -513,7 +513,6 @@ typedef struct {
     uint16_t fin_d;              /* (0.6.81) a chord glide's new note fading in (seq.c chord_glide); 0.6.82: as its glide
                                   * goes, the distance it set out from (1/16 st; 0 none) */
     int32_t env;                 /* Q24 */
-    int32_t curv;                /* (v2.27.0) MD_ECRV as mod_voice left it: the attack's curve, -64..63 */
     int32_t env_out;             /* last control-rate amplitude, Q15 */
     int32_t pitch16, pitch_cur;  /* 1/16 semitone, with glide */
     int32_t gstep;               /* glide TIME mode: 1/16 st per control tick, Q8 (0.6.82: slow glides smooth), 0 = RATE */
@@ -537,7 +536,6 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
     int32_t shape;               /* 0..127 << 8 */
     int32_t tilt;                /* (v1.12.4) TILT's amount, -64..63: the knob plus MD_HARM's own */
     int32_t envq15;              /* env value (for engines that use it as a mod source) */
-    int32_t ecrv;                /* (v2.27.0) the attack's curve, -64..63 (matrix destination ECRV); 0 = linear */
     int32_t fine;                /* the residual below 1/16 semitone in inc: unison detune, TUNE, bend (1/4096) */
 } vmod_t;
 
@@ -810,6 +808,8 @@ typedef struct {
 
 typedef struct track {
     int16_t p[P_COUNT];
+    int16_t ecrv;                /* (v2.27.0) MD_ECRV for this block: the attack's curve, -64..63 (mod.c mod_begin).
+                                  * Not a p[] parameter: the ids are full, and this one shapes the envelope, not a knob */
     int16_t mx[4][3];            /* (FASE 8) the matrix's slots 5..8 (mod.c): SRC, DST, AMT each. Not p[] ids: the
                                   * 7-bit ids the motion records and the stores carry are full (P_COUNT 125 of 127).
                                   * They travel with the project (project.c 'M' 'X' block) and with a user preset

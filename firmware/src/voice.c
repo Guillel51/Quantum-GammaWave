@@ -984,8 +984,6 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         voice_live++;
     v->active = 1;
     v->stage = 1;
-    v->curv = 0;                                        /* (v2.27.0) a note starts on the plain ramp; the matrix's
-                                                         * ECRV slot sets it on the first block it runs */
     v->age = ++vage;
     v->fin_d = 0;
     v->gacc = 0;
@@ -1420,7 +1418,9 @@ static int32_t env_tick(track_t *t, voice_t *v, int32_t crv)
         if (crv) {
             int32_t d = (32768 - (v->env >> 8)) * crv;  /* +-2^21: twice the step at the foot, the plain step at the
                                                          * top (crv > 0), or the other way round (crv < 0) */
-            inc += (int32_t)(((int64_t)inc * d) >> 21);
+            inc += (int32_t)(((int64_t)inc * d) >> 22);   /* >> 22, not 21: half .. one and a half times the
+                                                         * step, so the ends of the knob are musical and not a
+                                                         * crawl (at >> 21 the swell stalled at one unit a tick */
             if (inc < 1)
                 inc = 1;                                /* a tick always moves: no stuck attack */
         }
@@ -1538,7 +1538,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             continue;
         }
         {
-            env = env_tick(t, v, v->curv);   /* (v2.27.0) the curve mod_voice left on the voice last block */
+            env = env_tick(t, v, t->ecrv);   /* (v2.27.0) the block's curve (mod.c mod_begin); 0 = the line */
             if (e->ownenv && v->active) {               /* the engine's envelopes (FM6): they end the voice */
                 if (e->done(t, v)) {
                     if (v->active)
