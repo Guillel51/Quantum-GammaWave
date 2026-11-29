@@ -9,6 +9,12 @@
 #include "hostsim.c"
 #undef main
 
+/* (link) the DSP half of the tree references these two UI / storage helpers (core.h snd_load -> pc_arm,
+ * tune.c -> settings_save). The dump only reads tables; give the linker the two symbols it never calls.
+ * They live here and not in hostsim.c because the UI tests include ui.c after it, which defines them. */
+static void pc_arm(track_t *t) { (void)t; }
+static void settings_save(void) {}
+
 static void js_str(const char *s)
 {
     putchar('"');
