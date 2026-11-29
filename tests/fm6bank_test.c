@@ -561,8 +561,18 @@ static int keys_test(void)
      * LEAD, CRUSH BASS), and the guard below was never told -- it failed from that release on. It is a guard,
      * not a spec: the per-preset checks above (extra values, the FM6 voice, the peak in range) cover every one
      * of them, and this only catches a sound arriving or leaving without anyone looking. */
-    if (n12 != 176u) printf("  %u presets past the generator's\n", n12);
-    bad += check("the 1.2, QG-1, 6.0 and 19 presets (176, past the generator's): their extra values, FM6 ones their voice, each sounds", ok && n12 == 176u);
+    /* (v2.29.0) 178: TUNED HISS and CLANG PAD carry x[] (a slow LFO each, and the pad a slot of the matrix). The
+     * two ADDTV sounds do not use x[], so the count moves by two and not by four; the per-preset checks above still
+     * cover all four. As the note says, this is a guard: a sound arriving without anyone looking is what it catches. */
+    if (n12 != 178u) {                                 /* the guard says which tables it counted */
+        uint32_t e2;
+        printf("  %u presets past the generator's\n", n12);
+        for (e2 = 0; e2 < NENGINES; e2++)
+            if (ENGINES[e2]->npresets > gen_npresets(e2))
+                printf("    %-8s %u of %u\n", ENGINES[e2]->name, ENGINES[e2]->npresets - gen_npresets(e2),
+                       ENGINES[e2]->npresets);
+    }
+    bad += check("the 1.2, QG-1, 6.0 and 19 presets (178, past the generator's): their extra values, FM6 ones their voice, each sounds", ok && n12 == 178u);
     return bad;
 }
 
