@@ -94,6 +94,24 @@ una **decisión de producto**, y las dos honestas son:
 
 Ninguna se toma sin que el dueño lo pida: son funciones, no tamaños.
 
+### El filtro del USB: medido, y no cierra el gate (2026-11-30)
+
+La palanca que quedaba era recortar el FIR polifásico del remuestreador 44,1 → 48 kHz del USB
+(`tools/gen_uac_fir.py`, 80 fases × N taps, Q15). Se midió con numpy sobre el mismo generador:
+
+| taps por fase | tabla | libera | rizado ≤18 kHz | a 20 kHz | a 22,05 kHz |
+| --- | --- | --- | --- | --- | --- |
+| **24 (el que se envía)** | 3 840 B | — | 0,059 dB | −1,17 dB | −2,93 dB |
+| 16 | 2 560 B | 1 280 B | 0,54 dB | −2,22 dB | −4,3 dB |
+| **12** | 1 920 B | **1 920 B** | **1,15 dB** | **−3,80 dB** | −5,9 dB |
+
+El primer recorte que alcanza los 1 890 B que faltan es 12 taps (1 920 B), y cuesta **20× el rizado** y
+**−3,8 dB en el borde del audiorango**: no es un ajuste fino, es otro remuestreador. Además `tests/uac_test.c`
+mide ese camino contra la especificación del diseño (0,06 dB de rizado, imágenes 90 dB abajo) y bajar esos
+umbrales es exactamente lo que `AGENTS.md` §4 prohíbe. **Conclusión medida: esta palanca no existe.** De las
+dos salidas limpias queda `FELUCCA_UAC=0` (imagen 580 084 B, 4 222 B libres, `.bss` 4 152 libres: cierra XIP
+y RAM) o aceptar los gates en NO-GO.
+
 ### El orden que se siguió y el que sigue
 
 Versión → `./build.sh --release 2.30.0` → `make_release.py --sync` → `--check` → `coherence_check.py` →

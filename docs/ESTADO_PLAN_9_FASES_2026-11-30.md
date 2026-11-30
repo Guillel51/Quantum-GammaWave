@@ -196,7 +196,8 @@ página, su auditoría mando↔DSP y sus frames, y su propio release.
 
 | decisión | qué da | qué cuesta |
 | --- | --- | --- |
-| `FELUCCA_UAC=0` | ~5–6 KB de flash y RAM de una vez, margen real para FASE 6 | quita la entrada de audio USB |
+| `FELUCCA_UAC=0` | 4 222 B de flash y 4 152 de `.bss` libres: cierra los gates XIP y RAM de una vez | quita la entrada de audio USB |
+| Recortar el FIR del USB (24 → 12 taps) | 1 920 B | **medido y descartado**: 1,15 dB de rizado y −3,8 dB a 20 kHz, otro remuestreador; los umbrales de `uac_test` no se bajan |
 | `proj_slot` 4 → 3 | 3 840 B de `.noinit`, holgura para el anillo de crash | un slot de proyecto menos (compatibilidad de lectura del viejo, si se quiere) |
 | Antialiasing a 3 bpp | ~5 KB | calidad de las fuentes |
 | Pila del supervisor −512 B | holgura de `.noinit` | margen de pila del supervisor |
