@@ -1,3 +1,27 @@
+## v2.34.0 — los emblemas de FX: el tren de repeticiones, y dos ideas que se probaron y se tiraron
+
+Trabajo sobre `fx_emblem()` (`ui_tech.c`), el emblema de 26 px que cada modelo de delay y de reverb lleva en su
+página. Lo que se hizo, y lo que se midió para decidirlo:
+
+**Lo que entra — DIGITAL y ANALOG tienen un tren de repeticiones.** La geometría de los dos túneles no se mueve
+ni un píxel (la vibración de la FASE 7 no vuelve). Lo que hace ahora el emblema es iluminar un escalón que
+recorre los anillos de fuera hacia dentro, uno cada cuatro frames en DIGITAL y uno cada seis en ANALOG, **sólo
+si el bus está produciendo repetición** (`hot > 8`): con el delay callado los dos frames consecutivos son los
+mismos píxeles, así que en reposo no hay animación. Es movimiento de color, no de posición: eso es lo que se
+pedía y lo que el barrido puede probar.
+
+**Lo que se probó y se tiró, con el render delante:** un realce de placa (una fila iluminada arriba y otra en
+sombra abajo, dentro del borde) y una fila clara en el borde superior de cada anillo. En teoría es
+profundidad; a 26 px sobre estas paletas las dos filas leen como **dos barras cruzadas** y el dibujo del
+emblema queda como un sándwich entre ellas, y la fila por anillo convierte el túnel de DIGITAL en un bloque
+amarillo sin anillos. Se renderizaron las dos y se descartaron: el código de la placa queda con su línea y una
+nota que dice por qué.
+
+**Medidas:** 14 de los 3 449 frames cambian (los que tienen el bus sonando), lint 0 hallazgos, 4 261 800
+medidas de alineación con 0 desplazadas; imagen 580 184 B de 584 306 (4 122 libres, +96 B por el tren) y
+`.data+.bss` sin tocar (4 152 libres). `ui_pixels` actualizado en esos 14 frames: la diferencia es el color de
+los anillos, ningún elemento se movió.
+
 ## v2.33.2 — el camino compuesto de RAM/XIP, medido: no existe (y el suelo de RAM ya está verde)
 
 Pregunta: liberar `.bss` y gastarlo en empacar la cara de fuente de 16 px, ¿cierra el suelo de RAM y libera

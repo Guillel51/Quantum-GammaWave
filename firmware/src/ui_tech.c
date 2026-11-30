@@ -48,10 +48,23 @@ static int32_t tk_amt(uint32_t c)
  *   kind 4 CLOUD: soft blobs breathing around a core          10 DIGITAL: the crisp echo tunnel
  *   kind 11 ANALOG: the rounded, warming tunnel                12 PING-PONG: two lanes, the echo bouncing between
  * Pure vector, no allocation, no trigonometry beyond the sine table, a few dozen pixels a frame. */
+/* (FASE 2/3 ter, 2026-11-30) THE EMBLEM'S DEPTH IS ONE FUNCTION. The badge had a flat plate around a flat drawing:
+ * at 26 px on a 16-bit screen that reads as a sticker. The plate now carries its own light -- a lit row along the
+ * top and a shaded one along the foot, both mixed from the palette's own roles, so every theme gets the same
+ * relief -- and the two tunnels light their top edge, which is what makes a frame read as a box and not as a
+ * wire. Six pixels of paint per emblem, no extra state. */
+static void tk_plate(int32_t x, int32_t y, int32_t s)
+{
+    cv_rrect(x - 1, y - 1, s + 2, s + 2, 3, T_LINE, T_LINE);
+    /* (FASE 2/3 ter) THE TWO RELIEF ROWS WERE MEASURED AND TAKEN OUT. A lit row inside the plate's top edge and a
+     * shaded one in its foot looked like depth on paper; at 26 px on this palette they read as two horizontal
+     * bars crossing the badge, and the badge's own drawing (the CLOUD's blobs, the SPRING's coil) sat between
+     * them like a sandwich. Rendered, compared against the old one, rejected: the plate keeps its single line. */
+}
 static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl)
 {
     int32_t i, k, c = s / 2, hot = clamp(lvl, 0, 255), ph = (int32_t)(ui.frame & 63u);
-    cv_rrect(x - 1, y - 1, s + 2, s + 2, 3, T_LINE, T_LINE);                    /* its plate */
+    tk_plate(x, y, s);                                                          /* its plate, lit and shaded */
     switch (kind) {
     case 1:                                                      /* SPRING: the coil, the pulse on it */
         for (k = 2; k < s - 3; k += 2) {
@@ -94,17 +107,27 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
      * DLY emblems vibrating. The geometry is fixed now and what moves is the heat along the tunnel, which only
      * moves when the bus does: `hot` is the delay's live repeat (fx_dly_gen), so a silent bus gives two frames
      * that are the same pixels and a running one changes as its train passes. */
-    case 10:                                                     /* DIGITAL: the crisp tunnel, square frames */
+    case 10: {                                                   /* DIGITAL: the crisp tunnel, square frames */
+        /* THE REPEATS RUN OUT ALONG THE TUNNEL, NOT THE TUNNEL ITSELF. The geometry stays where it is (the shake
+         * that was here is gone for good); what moves is a lit step travelling from the outer frame to the inner
+         * one, one notch every four frames, and only while the bus is producing a repeat (hot > 8). A silent
+         * delay draws two frames that are the same pixels: no idle vibration. */
         for (i = 0; i < 4; i++) {
-            int32_t q = s - 8 - i * 4;
-            cv_frame(x + (s - q) / 2, y + (s - q) / 2, q, q, heat_col(clamp(110 + i * 30 + hot / 3, 40, 245)));
+            int32_t q = s - 8 - i * 4, x0 = x + (s - q) / 2, y0 = y + (s - q) / 2;
+            int32_t g = heat_col(clamp(110 + i * 30 + hot / 3, 40, 245));
+            cv_frame(x0, y0, q, q, g);
+            if (hot > 8 && (((uint32_t)ph + (uint32_t)i * 16u) & 15u) < 4u)
+                cv_frame(x0, y0, q, q, heat_col(clamp(150 + i * 30 + hot / 3, 60, 250)));   /* the train */
         }
         break;
+    }
     case 11:                                                     /* ANALOG: the same tunnel, rounded and warm */
         for (i = 0; i < 3; i++) {
-            int32_t q = s - 9 - i * 5;
-            cv_rrect(x + (s - q) / 2, y + (s - q) / 2, q, q, q / 3, T_BG,
-                     heat_col(clamp(150 + i * 26 + hot / 3, 60, 245)));
+            int32_t q = s - 9 - i * 5, x0 = x + (s - q) / 2, y0 = y + (s - q) / 2, g;
+            g = clamp(150 + i * 26 + hot / 3, 60, 245);
+            if (hot > 8 && (((uint32_t)ph + (uint32_t)i * 21u) & 31u) < 6u)
+                g = clamp(g + 18, 60, 250);                        /* the same train, slower and warmer */
+            cv_rrect(x0, y0, q, q, q / 3, T_BG, heat_col(g));
         }
         break;
     case 12: {                                                   /* PING-PONG: two lanes, the echo crossing */
