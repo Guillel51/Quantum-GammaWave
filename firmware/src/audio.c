@@ -229,6 +229,27 @@ static __attribute__((noinline)) void shed_voice(void)
     }
 }
 
+/* (FASE 1/3, 2026-11-30) THE HALF'S BOOKKEEPING, OUT OF THE ISR'S BODY. Past the block loop the ISR published
+ * eight numbers (load_diag's peak/valid/late/shed and felucca_dbg's halves/last_us/max_us/cpu_q8) with a
+ * divide and three compares -- inline, the static-cost gate (tests/target_budget.py) charges every one of them
+ * to fm1_alnk0_irq, and it read 106 against a budget of 94. Out of line is one call, and the values written are
+ * the same eight in the same order. Same shape as shed_voice above: the ISR keeps the work, not the bookkeeping. */
+static __attribute__((noinline)) void audio_diag(uint32_t us, uint32_t cpu_q8)
+{
+    uint32_t pc = us * 100u / (HALF_FRAMES * 1000000u / FS);
+    if (pc > load_diag.peak)
+        load_diag.peak = pc;
+    if (us)
+        load_diag.valid = 1u;                       /* (3.0) there is a measurement to show */
+    load_diag.late = felucca_dbg.late;
+    load_diag.shed = shed_count;
+    felucca_dbg.halves++;
+    felucca_dbg.last_us = us;
+    if (us > felucca_dbg.max_us)
+        felucca_dbg.max_us = us;
+    felucca_dbg.cpu_q8 = cpu_q8;
+}
+
 void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) */
 {
     uint8_t p;
@@ -252,11 +273,25 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
 #if FELUCCA_UAC
         uac_render_start();
 #endif
-        for (b = 0; b < HALF_FRAMES; b += CTL) {
+        /* (FASE 1/3, 2026-11-30) THE LOOP IS THE ISR'S COST: the budget weighs one instruction inside it far
+         * more than one outside, and the per-block index math was paying for it twice -- `2u * b` for the
+         * audio pointer and `(HALF_FRAMES + b) * DAC_TICKS` (a real multiply, the ISA has no scaled add) for
+         * the play time. Both are affine in b, so both are now carried in a register: `ob` advances by 2*CTL
+         * and `tk` by CTL*DAC_TICKS. Same blocks, same samples, same tick values; 3 instructions less per
+         * iteration, measured in tests/target_budget.py. */
+        {
+            int32_t *ob = o;
 #ifdef FM1_INPUT_LAT
-            kb_out_tick = t0 + (HALF_FRAMES + b) * DAC_TICKS;   /* when this block plays (seq.c kb_lat) */
+            uint32_t tk = t0 + HALF_FRAMES * DAC_TICKS;
 #endif
-            audio_block(o + 2u * b, CTL);
+            for (b = 0; b < HALF_FRAMES; b += CTL) {
+#ifdef FM1_INPUT_LAT
+                kb_out_tick = tk;                   /* when this block plays (seq.c kb_lat) */
+                tk += CTL * DAC_TICKS;
+#endif
+                audio_block(ob, CTL);
+                ob += 2u * CTL;
+            }
         }
         audio_halves++;
         us = shed_check(fm1_ticks() - t0);
@@ -270,18 +305,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         if (fm1_audio_free_half() != half)
             felucca_dbg.late++;                         /* the DMA moved on while we rendered (1.2.1-GW: caught up
                                                          * at once, its half pending; a click only past ~1.7 halves) */
-        {   /* (0.6.17) MENU > ABOUT's numbers (voice.c load_diag) */
-            uint32_t pc = us * 100u / (HALF_FRAMES * 1000000u / FS);
-            if (pc > load_diag.peak) load_diag.peak = pc;
-            if (us) load_diag.valid = 1u;                /* (3.0) there is a measurement to show */
-            load_diag.late = felucca_dbg.late;
-            load_diag.shed = shed_count;
-        }
-        felucca_dbg.halves++;
-        felucca_dbg.last_us = us;
-        if (us > felucca_dbg.max_us)
-            felucca_dbg.max_us = us;
-        felucca_dbg.cpu_q8 = song.cpu_q8;
+        audio_diag(us, song.cpu_q8);                   /* (0.6.17) MENU > ABOUT's numbers, out of line */
     }
     felucca_dbg.in_audio = 0;
 }

@@ -1,3 +1,17 @@
+## v2.30.1 — el ISR de audio cobra menos por bloque, y la contabilidad sale de su cuerpo
+
+**Qué cambia, medido en el build AC791N:** el bucle que renderiza la media trama en `fm1_alnk0_irq` pagaba
+una multiplicación por bloque para la marca de tiempo de bajada (`(HALF_FRAMES + b) * DAC_TICKS`) y otra
+escala para el puntero de audio; las dos son afines en `b` y ahora se llevan en registros. La publicación de
+los ocho números de diagnóstico de cada media (una división y tres comparaciones) pasa a `audio_diag()`,
+`noinline`, igual que ya se hacía con `shed_voice()`.
+
+**Resultado:** instrucciones del ISR **177 → 154** (−13 %), instrucciones en bucles **70 → 64**, coste
+estático **109 → 106** (presupuesto 94). Imagen 584 148 B de 584 306 (sin cambio neto). **320 goldens
+idénticos**, 0 fallas de salud ni de voces: no se movió una muestra. Lo que sigue sobre presupuesto
+(`fm1_alnk0_irq` +13 %, `noise_render` +12 %) está en `docs/FASE1_3_OPTIMIZACION_2026-11-30.md` con la razón,
+y no se bajó ningún umbral.
+
 ## v2.30.0 — la imagen vuelve a entrar, con el área de aplicación usada hasta su frontera real
 
 **Por qué:** el árbol no linkeaba. La imagen medía 588 524 B contra un `APP_SLOT` de 583 612 (+4 912, `ld`
