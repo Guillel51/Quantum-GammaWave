@@ -1,3 +1,34 @@
+## Sin publicar — FASE 1/9: el robo de voces deja de sonar a corte
+
+**Lo que estaba mal no era el fade: era a quién se elegía y cómo se reutilizaba.** El fade de 6 bloques existía para
+la víctima de otra parte, pero cuando la ventana de una parte estaba llena la nota se reiniciaba **en el mismo slot
+con el pitch saltando en una muestra**: envolvente y fase se conservaban, la frecuencia no. Eso es el corte seco
+que se oye. Y la elección de víctima tenía dos criterios distintos en tres funciones: `voice_victim` decidía la
+cuota justa **antes** que la audibilidad (una parte una nota por encima de su cuota perdía una nota fuerte con una
+casi muda al lado), y la selección propia de `voice_alloc` no miraba el nivel en absoluto, con el índice 0 como
+último recurso.
+
+**El arreglo** es una sola escala para todo el allocator: clase (release < copia UNISON < sostenida que no es el
+bajo), frescura (una tecla pulsada hace menos de 4 bloques no se toca si hay otra), **audibilidad por cubos de
+energía**, cuota justa y edad como desempate; el bajo de cada parte y el lead de MONO / LEGATO / UNISON no son
+candidatos. La ventana propia elige ahora el release más silencioso, el sostenido más silencioso o un slot ya en
+fade, y si no hay nada que tomar deniega la nota en vez de cortar a ciegas. El guardián de sobrecarga usa la misma
+regla de frescura: dos mitades al 80 % ya no se llevan la tecla recién pulsada.
+
+**El robo en el mismo slot ya no salta de pitch.** La nota nueva arranca en la altura de la vieja y llega a la suya
+en dos ticks de control (~1.5 ms) por el glide que ya existía, conservando envolvente y fases: sin paso de
+amplitud, sin reinicio de fase y sin latencia perceptible. MONO, LEGATO, UNISON, DRUM y un GLIDE real no pasan por
+ahí. Es el único cambio de sonido: **55 de 320 renders dorados**, todos escenas donde una parte POLY reutiliza un
+slot sonando; `tests/golden.txt` se actualizó con `GOLDEN_UPDATE=1` y se verificó después (0 cambiados).
+
+**Medido, clase host x86-64.** `tests/voice_steal_test.c` (40 comprobaciones, nuevo) fija el contrato: 12 a la vez,
+saturación, 60 rondas de robo, releases largos (la cola inaudible se va, la audible sigue), fundamental de un
+acorde, MONO / LEGATO / UNISON, pedal de sustain, MIDI y ARP, ausencia de click (envolvente, fase y rampa) y
+conservación de slots. `alloc_bench` no muestra regresión medible (medianas 183→170 ns por nota nueva con el pool
+lleno; el host varía ±20 %). 320 renders, 0 fallas de salud, 0 de voces/routing. **AC791N no medido**: sin
+`JIELI_TOOLCHAIN` ni `AC79_SDK` no hay target, presupuesto estático ni paquete, así que este cambio queda *sin
+publicar* y `NVOICE` no se toca. Detalle en `docs/FASE9_VOICE_STEALING_2026-11-30.md`.
+
 ## v2.29.1 — la curva del ataque tiene página propia: ENV CURVE
 
 **Lo que estaba mal era el lugar, no el motor.** ECRV llegó en v2.27.0 como un destino de la matriz: la forma del

@@ -604,6 +604,13 @@ static uint32_t v_energy(const track_t *t, const voice_t *v)
 {
     return (uint32_t)v->env_out * (uint32_t)(t->p[P_LEVEL] + 1);
 }
+/* (FASE 1/9) A NOTE THE PLAYER JUST STRUCK. Its attack is still climbing, so its envelope reads low
+ * and every "quietest first" rule used to take it before a sustained note nobody had stopped playing.
+ * The allocator's victim pass and the overload guard both skip it while there is anything else to take. */
+static int v_fresh(const voice_t *v)
+{
+    return v->gate && (uint32_t)(vage - v->age) < 4u;
+}
 /* (3.9) FAIR SHARE. The pool is shared, so the first part to play a chord could hold most of it and every later
  * note -- another track's chord, the same player's new key -- paid for it. A part's sounding voices are counted
  * once here and a candidate that would leave its part above its fair share (the budget split evenly between the
@@ -620,9 +627,22 @@ static uint32_t vshare(void)
     uint32_t s = (voice_cap() + n - 1u) / n;
     return s ? s : 1u;
 }
+/* (FASE 1/9) WHAT LOSING A VOICE COSTS, ONE ORDER FOR THE WHOLE ALLOCATOR. The old pass sorted by class and
+ * then jumped straight to "the part over its fair share" before loudness, so a part one note over its share
+ * could lose a loud sustained note while a nearly inaudible one sat in the next part, still inside the same
+ * class. The order below is the one a listener would give:
+ *   1. the class (a released tail before a UNISON copy before a held note; the bass and the MONO / LEGATO
+ *      lead are not candidates at all);
+ *   2. freshness (a note struck two blocks ago is the player's newest sound);
+ *   3. AUDIBILITY, in 1/32-of-full-scale buckets (env_out x the part's level): an inaudible note always goes
+ *      before an audible one, whatever the fair share says;
+ *   4. the fair share (a part holding more than its even split of the budget gives first), which only decides
+ *      between voices that sound alike;
+ *   5. the raw energy, then age (the older one), so the answer is deterministic. */
 static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 {
-    uint32_t p, i, best = NVOICE, cat = 4, best_e = 0xFFFFFFFFu, best_over = 2, best_fresh = 2;
+    uint32_t p, i, best = NVOICE, cat = 4, best_e = 0, best_bucket = 0xFFFFFFFFu, best_over = 2,
+             best_fresh = 2, best_age = 0;
     uint32_t cnt[NPART], share = vshare();
     for (p = 0; p < NPART; p++) {
         cnt[p] = 0;
@@ -637,36 +657,34 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
             continue;
         for (i = 0; i < NVOICE; i++) {
             const voice_t *v = &V(t, i);
-            uint32_t c, e;
+            uint32_t c, e, bucket, fresh, over;
             if (!v->active || v->stage == 4u)
-                continue;
+                continue;                               /* a fading slot is already on its way out: never re-kill it */
             if (!v->gate)
                 c = 1;                                  /* released */
             else if (mode != V_POLY && i > 0)
                 c = 2;                                  /* extra UNISON, or a voice left by a mode / cap change */
             else if (!soft && mode == V_POLY && i != low)
-                c = 3;                                  /* held, not the bass */
+                c = 3;                                  /* held, not the chord's fundamental */
             else
-                continue;
+                continue;                               /* held bass, or the MONO / LEGATO / UNISON lead */
             e = v_energy(t, v);
-            {   /* (2026-11-08) within a class the quietest goes first, the oldest on a tie: a release tail about to
-                 * die is the cheapest thing to lose, and so is the soft note of a chord beside the loud one. (3.9)
-                 * Before both, the note a key pressed a couple of blocks ago -- the player is listening to it
-                 * start -- and, between two parts that can both give, the one holding more than its fair share. */
-                uint32_t fresh = v->gate && vage - v->age < 4u;
-                uint32_t over = cnt[p] > share ? 0u : 1u;
-                if (c < cat || (c == cat && (fresh < best_fresh || (fresh == best_fresh &&
-                        (over < best_over || (over == best_over && (e < best_e ||
-                         (e == best_e && best < NVOICE && v->age < V(*pp, best).age))))))))
-                {
-                    cat = c;
-                    best = i;
-                    best_e = e;
-                    best_over = over;
-                    best_fresh = fresh;
-                    *pp = t;
-                }
-                continue;
+            bucket = e >> 10;                           /* ~1/32 of full scale: audibility, not an exact rank */
+            fresh = (uint32_t)v_fresh(v);
+            over = cnt[p] > share ? 0u : 1u;
+            if (c < cat || (c == cat && (fresh < best_fresh || (fresh == best_fresh &&
+                    (bucket < best_bucket || (bucket == best_bucket &&
+                     (over < best_over || (over == best_over && (e < best_e ||
+                      (e == best_e && (best == NVOICE || v->age < best_age)))))))))))
+            {
+                cat = c;
+                best = i;
+                best_e = e;
+                best_bucket = bucket;
+                best_over = over;
+                best_fresh = fresh;
+                best_age = v->age;
+                *pp = t;
             }
         }
     }
@@ -799,8 +817,12 @@ static int voice_room(track_t *t, int soft)
 
 static voice_t *voice_reuse(track_t *t, voice_t *v)
 {
+    /* (FASE 1/9) A REVIVED FADE PAYS AGAIN. A stage-4 slot is not sounding (voices_busy() does not count it),
+     * so restarting it makes it one more voice than the budget has: the fade that voice_room asks for here is
+     * the payment, not a second cut for the same note. Measured with tests/regress.c chk_retrigger_budget: drop
+     * this call and a same-note retrigger of a fading slot reads thirteen voices on a budget of twelve. */
     if (v->stage == 4u)
-        voice_room(t, 0);                               /* its budget was taken before this block */
+        voice_room(t, 0);
     return v;
 }
 
@@ -890,14 +912,47 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     for (i = 0; i < np; i++)                             /* the lowest held note is protected */
         if (V(t, i).gate && (low == np || V(t, i).note < V(t, low).note))
             low = i;
-    for (i = 0; i < np; i++)                             /* oldest released (not one fading out for another part) */
-        if (!V(t, i).gate && V(t, i).stage != 4u && (best == np || V(t, i).age < V(t, best).age))
+    /* (FASE 1/9) THE PART'S OWN SLOTS, BY WHAT LOSING EACH ONE COSTS. This used to take the OLDEST release,
+     * or the oldest non-bass, without looking at how loud either was, and its last resort was voice 0 whatever
+     * played there. Now: a slot already fading (its budget is spent, it is on the way to silence and taking it
+     * does not need another kill), then the quietest release, then the quietest held note that is not the bass;
+     * age only breaks a tie. A one-voice part (cap 1) still replaces its own note, as MONO does. */
+    for (i = 0; i < np; i++)
+        if (V(t, i).active && V(t, i).stage == 4u &&
+            (best >= np || V(t, i).env_out < V(t, best).env_out))
             best = i;
-    if (best == np)
-        for (i = 0; i < np; i++)                         /* oldest held, not the bass */
-            if (i != low && (best == np || V(t, i).age < V(t, best).age))
+    if (best >= np)
+        for (i = 0; i < np; i++)
+            if (V(t, i).active && !V(t, i).gate && V(t, i).stage != 4u &&
+                (best >= np || V(t, i).env_out < V(t, best).env_out ||
+                 (V(t, i).env_out == V(t, best).env_out && V(t, i).age < V(t, best).age)))
                 best = i;
-    return voice_reuse(t, &V(t, best == np ? 0 : best));
+    if (best >= np) {
+        /* the winner's measures are kept in locals: the comparison reads them once a slot, not six times */
+        uint32_t be = 0, bf = 1, bage = 0;
+        int have = 0;
+        for (i = 0; i < np; i++) {
+            const voice_t *c = &V(t, i);
+            uint32_t e, fr;
+            if (i == low || !c->active || !c->gate)
+                continue;
+            e = v_energy(t, c);
+            fr = (uint32_t)v_fresh(c);
+            if (!have || fr < bf || (fr == bf && (e < be || (e == be && c->age < bage)))) {
+                have = 1;
+                best = i;
+                be = e;
+                bf = fr;
+                bage = c->age;
+            }
+        }
+    }
+    if (best >= np) {
+        if (np != 1u || low >= np)
+            return 0;                                    /* nothing cheap enough to take: deny, never cut blind */
+        best = low;                                      /* a one-voice part: the new note replaces its own */
+    }
+    return voice_reuse(t, &V(t, best));
 }
 
 /* glide: RATE = a fixed speed, TIME = the same time for any interval */
@@ -950,11 +1005,12 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
 {
     const engine_t *e = ENGINES[t->engine];
     int sounding = v->active && v->stage != 0;
+    int stolen = sounding && v->note != note;            /* (FASE 1/9) before v->note is overwritten below */
     /* (FASE 3) A SOUNDING VOICE TAKEN FOR ANOTHER NOTE IS A STEAL, and it used to be invisible: a part
      * whose window is full replaces its own oldest voice in place (no fade, no voice_kill), so 20 notes into
      * 12 voices reported zero steals. The note it was playing is cut all the same, and the monitor has to say
      * so. A retrigger of the same note is a repeat, not a steal. */
-    if (sounding && v->note != note) {
+    if (stolen) {
         voice_kills++;
         vpart_add(&vpart_taken[(uint32_t)(t - trk)]);    /* (FASE 2 de esta ronda) and to the part that owned
                                                          * it: this in-place path is the one a full window takes,
@@ -976,6 +1032,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     }
 #endif
     int32_t s0 = v->s[0], s1 = v->s[1], s4 = v->s[4], s5 = v->s[5], s6 = v->s[6], s7 = v->s[7];
+    int32_t pc0 = v->pitch_cur;
     uint32_t keep = e->keep;
     v->note = (uint8_t)note;
     v->vel = (uint8_t)vel;
@@ -1004,6 +1061,18 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     t->m_vi = (uint8_t)vindex(t, v);                 /* (3.6) the window index, as v - t->v was: mod.c reads
                                                      * V(t, m_vi), and a pool slot is not a window index */
     glide_set(t, v, glide);
+    /* (FASE 1/9) A STEAL THAT STAYS IN ONE SLOT DOES NOT JUMP IN PITCH. When the window is full and the
+     * cheapest voice to take is one of the part's own, the note is restarted there: the envelope and the phase
+     * were already kept (no click), but the pitch moved in a single sample, which is the "cut too abruptly" one
+     * hears. The new pitch is reached over two control ticks (~1.5 ms at CTL 32) from the phase the voice is
+     * already in: no gap, no amplitude step, and the new note is at its pitch by the end of its first block. A
+     * GLIDE or a LEGATO slide still wins -- this only fills the silence where there was no glide. */
+    if (stolen && !glide && !e->oneshot && trk_vmode(t) == V_POLY) {
+        int32_t d = v->pitch16 - pc0;
+        v->pitch_cur = pc0;
+        v->gacc = 0;
+        v->gstep = (d < 0 ? -d : d) * 128;              /* Q8, two ticks */
+    }
     if (!sounding) {
         v->env = 0;
         v->env_out = 0;

@@ -461,6 +461,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # cost of waking T5/T6 measured on the same machine in the same run.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_six_test" tests/poly_six_test.c -lm
     run "POLY SIX: six tracks x 2 = twelve sounding, twelve in one part, 4+4+2+1+1, releases (six gated six ringing), at the cap the released voice goes not a held one, the load governor does not cut a tail with room in the budget, twelve with the FX on, a preset change under the chord, TRACKS 4 sleeps, saturation refuses nothing, and the host cost of 4 vs 6 tracks" "$OUT/poly_six_test"
+    # (FASE 1/9) WHAT THE ALLOCATOR GIVES UP AND HOW: twelve at once, saturation, sixty rounds of stealing, long
+    # releases (the inaudible tail goes, the audible one rings), a chord's fundamental, MONO / LEGATO / UNISON,
+    # the sustain pedal, MIDI and the ARP, the in-place steal's amplitude/pitch/phase (no click) and the slots after.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/voice_steal_test" tests/voice_steal_test.c -lm
+    run "VOICE STEALING: twelve at once, saturation, repeated stealing, long releases (the inaudible tail goes first), a chord's bass, MONO / LEGATO / UNISON leads kept, sustain pedal, MIDI + ARP bounded, the in-place steal ramps instead of jumping (amplitude and phase kept), every slot free and every kill booked" "$OUT/voice_steal_test"
 
     # (FASE 2 de esta ronda) WHO LOST THE VOICE: the per-part counters (taken / refused), a part with no window,
     # twelve released at once, a long session with engines moving under it, and the saturation of the counters

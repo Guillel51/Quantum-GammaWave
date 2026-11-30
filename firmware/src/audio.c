@@ -192,12 +192,18 @@ static __attribute__((noinline)) void shed_voice(void)
         shed_count++;
         return;
     }
+    for (uint32_t pass = 0; pass < 2u && !best; pass++)
     for (p = 0; p < NPART; p++) {
         const track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t), low = mode == V_POLY ? lowest_held(t) : 0u;
         for (i = 0; i < NVOICE; i++) {
             voice_t *v = &V(&trk[p], i);
-            if (v->active && v->gate && v->stage != 4u &&
+            /* (FASE 1/9) NOT THE NOTE THE PLAYER JUST STRUCK. The guard took the quietest held note, and a
+             * note in its attack is exactly that: two blocks after the key went down its envelope is a fraction
+             * of the pad beside it, so the overload fade used to remove the newest sound instead of the oldest
+             * sustaining one. The allocator's own victim pass already skips it (voice.c v_fresh); the guard
+             * does the same now, and only falls back to a fresh note if nothing else is left. */
+            if (v->active && v->gate && v->stage != 4u && (pass || !v_fresh(v)) &&
                 ((mode == V_POLY && i != low) || (mode != V_POLY && i > 0u))) {
                 /* (v1.5.23, FASE 2) THE QUIETEST, NOT THE OLDEST. The candidates here are held notes the part may keep
                  * sounding; the oldest is the one that has been held longest, which is exactly the sustained body of
