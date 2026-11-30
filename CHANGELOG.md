@@ -1,3 +1,20 @@
+## v2.32.1 — el área de la aplicación, medida: 32 B antes de la VM del vendedor
+
+Sin cambios de producto: esta entrega es la auditoría del mapa y la corrección de un número que no era cierto.
+
+El comentario de `tools/fm1pkg_make.py` decía que la región de la aplicación "termina en `0x8ED2B`". La cuenta
+real, con los ficheros del SDK: `app_area_head` 288 + `APP_SLOT` 584 306 + `cfg_tool.bin` 383 + cfg 719 =
+**585 696 B escritos en `0x4000`**, o sea hasta **`0x92FE0`**: **32 B** antes de la VM del vendedor en `0x93000`,
+no 1 302. El error venía de comparar contra `0x8F000` como si el área arrancara en 0. Con la imagen en
+584 152 B quedan **154 B** en el slot y **32** antes de la VM: `APP_SLOT` no puede crecer ni 33 B y el área no
+se toca.
+
+La misma pasada deja en `docs/RELEASE_POLICY.md` dónde están los bytes —código 462 208 B, constantes 117 148 B,
+`ui_input_frame` 30 464 B, `fm1_main` 18 340 B, `draw_columns` 13 956 B— y las tres palancas de compilador que
+se midieron **y no dan nada**: `-fmerge-all-constants` + `--relax` (0 B), `-inline-threshold=0` (0 B, `_ecode`
+idéntico) y quitar `--sort-section=alignment` (sin efecto). `-Oz`, `--gc-sections`, `-ffunction-sections` y
+`-fdata-sections` ya estaban; `-flto` ya se había medido peor (+340 B).
+
 ## v2.32.0 — la tabla de niveles mide los 302 presets, no 298
 
 **El banco tiene 302 presets de fábrica y la tabla de niveles conocía 298.** `LV_NOISE` tenía 22 entradas y
