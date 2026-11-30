@@ -1,3 +1,25 @@
+## Sin publicar — FASE 6/9: el release hasta el muro de flash, y builds reproducibles
+
+**El release ya no está bloqueado por una credencial: está bloqueado por 6 804 B.** Con el toolchain JieLi
+instalado (pin `a1545cdd…`, `clang 4.0.1`) y el SDK AC79 clonado, el árbol de `v2.29.1` **vuelve a construir** aquí
+(`image 580 640 B of 583 612`, `RAM 90 808 of 98 304`, paquete `610 946 B`) y **`main` no enlaza**: `.text` se pasa
+del slot por **6 804 B** y `.noinit` por **324 B**. Crecimiento desde el último release: **+9 776 B** (caché de
+ventanas de FASE 2/6, informe de crash, rampa de arranque y los seis paneles de ADDITIVE/WHEEL). Se probaron y se
+descartaron por medición: `-flto` + LLVMgold (**+340 B**), `-fno-jump-tables` (**+1 088 B**), quitar
+`--sort-section=alignment` (**+116 B**), alineación de funciones e `inline-threshold=0` (**0 B**),
+`-enable-merge-functions` (clang 4.0.1 no la tiene). **No se publica ningún paquete**: no existe uno que enlazarlo.
+
+**Lo que sí quedó arreglado: la reproducibilidad.** ABOUT imprimía `__DATE__`, así que el mismo árbol compilado
+otro día daba otro paquete y la regla "misma fuente y toolchain, mismos bytes" no se cumplía. `tools/build.py`
+pasa ahora `-DFELUCCA_BUILD_DATE` desde `SOURCE_DATE_EPOCH` y `ui_menu.c` lo usa; medido en el árbol de v2.29.1:
+**dos builds con el mismo epoch dan el mismo sha256**, con otro epoch otro. El barrido de UI no se movió
+(**216 pantallas × 22 paletas, 0 hallazgos de lint, 4 261 800 mediciones con 0 desvíos, 3 449 frames idénticos**).
+
+Lo que queda, medido y ordenado, en `docs/FASE6_RELEASE_2026-11-30.md` §5: tablas de nombres con índice de 16
+bits (~1,2–2 KB), `WINCACHE=0` (3 288 B, con su coste en px), presets por diferencias (5–6 KB), partir
+`ui_input_frame` (5–10 KB). **El rediseño de los motores de FASE 6 no se empezó**: cada página cuesta bytes y el
+árbol ya está por encima del slot; dibujar pantallas que no se pueden enlazar no se verifica.
+
 ## Sin publicar — FASE 5/9: ADDITIVE y WHEEL, una página por cada página
 
 **Tres páginas que compartían un dibujo ahora tienen tres.** `graph_additive` y `graph_wheel` pintaban lo mismo en

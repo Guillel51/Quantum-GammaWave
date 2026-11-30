@@ -135,6 +135,14 @@ static void menu_doc_count(char *b, uint32_t n, const char *tail, uint32_t sz)
         str_cpy(b + k, tail, sz - k);
 }
 
+/* (FASE 6) THE BUILD DATE IS AN INPUT, NOT THE CLOCK: about prints it, so a package built from the same source
+ * and toolchain came out with different bytes on another day and AGENTS.md's "same source and toolchain, same
+ * bytes" could not hold. tools/build.py passes this from SOURCE_DATE_EPOCH when a caller sets it (the release
+ * and the emulator packaging do); unset, the compiler's date stands, which is what the host harness pins. */
+#ifndef FELUCCA_BUILD_DATE
+#define FELUCCA_BUILD_DATE __DATE__
+#endif
+
 static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
@@ -143,7 +151,7 @@ static int32_t menu_document(int32_t y, int draw)
         cv_rect(6, y + 34, 224, 1, T_LINE);           /* (1.7) the wordmark's rule */
         cv_text(6, y + 38, &AF_S, "QUANTUM GAMMAWAVE (QG-1) // FM-1", T_TEXT);
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
-        cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
+        cv_text_r(232, y + 61, &AF_S, FELUCCA_BUILD_DATE, T_MID, T_BG);
         {
             char f[40];
             uint32_t e, np = 0;

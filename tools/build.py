@@ -48,9 +48,8 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # not fit XIP at all (116 068 B over). A per-function -O2 would need an attribute this clang does not
 # have (it only has minsize, tools/size_fns.py, which -Oz already applies): keep -Oz unless a
 # measurement on the unit says otherwise.
-# (FASE 6) -flto: the app is already one IR module, but the final object used to be machine code, so the linker
-# could only concatenate. With -flto clang hands ld bitcode and ld runs LLVMgold.so over it, which is where the
-# 4 196 B came from. ld does not load the plugin on its own, so LTO_PLUGIN is passed to both links explicitly.
+# (FASE 6) -flto was tried here and MEASURED worse: with LLVMgold.so under ld the same tree linked 7 144 B over
+# the XIP region instead of 6 804 B (+340 B), and the loader grew 80 B. The bitcode path stays out.
 CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
@@ -254,6 +253,14 @@ def build_app():
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    # (FASE 6) ABOUT prints the build date, so __DATE__ made every rebuild a different package even from the same
+    # source and toolchain. SOURCE_DATE_EPOCH (the reproducible-builds convention, already honoured by
+    # tools/package_emu.py) pins it; unset, the compiler's date stands (and the host harness pins its own).
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if epoch and epoch.isdigit():
+        import datetime
+        stamp = datetime.datetime.fromtimestamp(int(epoch), datetime.timezone.utc).strftime("%b %d %Y")
+        flags.append(f'-DFELUCCA_BUILD_DATE="{stamp}"')
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     # felucca.c goes to LLVM IR without the optimizer, the main-loop functions (UI, stores, editor) are
