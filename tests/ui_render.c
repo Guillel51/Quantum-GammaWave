@@ -3076,6 +3076,12 @@ static int fxicons_main(void)
         if (s >= S_COUNT) { printf("fxicons: no screen %s\n", P[k].name); return 2; }
         setup(s);
         n = 0;
+        /* (2.34.0) THE GUARANTEE IS «COLOUR MAY MOVE, THE GEOMETRY MAY NOT». The emblem gained a train of repeats
+         * that lights one ring at a time, and it is documented to run ONLY while the bus is producing a repeat
+         * (`hot > 8`): this check holds the bus silent and asks five consecutive frames to be the same bytes,
+         * which is the promise a player sees on a quiet delay. The check below is the other half, with the bus
+         * running: the pixels may change inside the plate, and nothing outside it may. */
+        song.g[G_DMIX] = 0;
         for (f = 0; f < NPALETTES; f++) {          /* the emblem is drawn in heat_col: every palette, not one */
             pal(f);
             fx_dly_gen = 2;
@@ -3087,9 +3093,27 @@ static int fxicons_main(void)
                 n += an_box_diff(196, 156, 232, 192);
             }
         }
-        snprintf(what, sizeof what, "%s: the model emblem holds its position over five frames, every palette",
-                 P[k].name);
+        snprintf(what, sizeof what, "%s: with the bus silent the emblem is the same pixels over five frames, "
+                 "every palette", P[k].name);
         an_check(what, n == 0u, n);
+        n = 0;
+        {
+            uint32_t out = 0, in = 0;
+            song.g[G_DMIX] = 90;                   /* and now the bus is running: the train is allowed to move */
+            pal(UI_QUANTUM_INDEX);
+            for (f = 0; f < NPALETTES; f++) {
+                pal(f);
+                draw(s);
+                an_shot();
+                fm1_ms += 40u;
+                draw(s);
+                in += an_box_diff(196, 156, 232, 192);
+                out += (uint32_t)an_box_diff(0, 0, 240, 240) - (uint32_t)an_box_diff(196, 156, 232, 192);
+            }
+            song.g[G_DMIX] = 90;
+            snprintf(what, sizeof what, "%s: and with the bus running nothing moves outside its plate", P[k].name);
+            an_check(what, out == 0u && in > 0u, out);
+        }
         pal(UI_QUANTUM_INDEX);
         setup(s);
         fx_dly_gen = 2;
