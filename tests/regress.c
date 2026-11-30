@@ -64,7 +64,9 @@
  * the smallest of CPU_NS_REPS windows. The median of all the rows is the gate (+20 %); a single row more than
  * +40 % over is printed as a note, because on a shared machine (this VM swings 40-100 % row to row) a per-row
  * verdict would be a coin toss. A host with no block, or a host whose median is far from its baseline, is
- * NOT MEASURED, never a pass. */
+ * NOT MEASURED, never a pass. So is a host whose CPU clock steps in whole ticks coarser than a job's window
+ * (cpu_ns_tick/ns_below_tick: 10 ms here on Nov 30 2026 made an idle drum and a six-part mix read the same
+ * 226.78 ns/sample -- the clock, not the code): that case prints the tick and compares nothing. */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -1460,6 +1462,51 @@ static void slug(char *d, const char *s, size_t n)
 #define MAXJ 1024
 static job_t J[MAXJ];
 
+/* (FASE 8/9) HOW COARSE IS THIS HOST'S CPU CLOCK, AND CAN IT SEE A JOB AT ALL.
+ *
+ * The ns rows are the process's own CPU time (cpu_ns: getrusage utime+stime) over a window of one second of
+ * audio, so a row's real cost is a few ms. Some kernels and containers account that time in whole ticks -- 10 ms
+ * here -- and then EVERY job whose window costs less than a tick reads back as exactly one tick: the same
+ * number for an idle drum and for a six-part mix, which is impossible for code and is the clock. That is not a
+ * measurement and it must not be reported as one: the gate below raises a false +197 % and, worse, would hide a
+ * real regression behind the floor. So the tick is measured, and a window shorter than one tick is NOT MEASURED
+ * (never a pass, never a failure) with the number that says why. No threshold moves: on a host whose clock
+ * resolves the window, every row is compared exactly as before. */
+static uint64_t cpu_ns_tick(void)
+{
+    uint64_t best = 0;
+    uint32_t t;
+    for (t = 0; t < 8u; t++) {
+        uint64_t a = cpu_ns(), b;
+        uint32_t spin = 0;
+        while ((b = cpu_ns()) == a && spin++ < 400000000u)
+            ;                                    /* one tick, not more: the loop ends when the clock moves */
+        if (b > a && (!best || b - a < best))
+            best = b - a;
+    }
+    return best;
+}
+
+/* 1 when this clock cannot resolve any row's baseline window: every job's cost (baseline ns per sample times the
+ * window's samples) is smaller than one tick, so what the rows would report is the tick. 0 when at least one row
+ * is above it: that row is a measurement, and the rows are compared as they always were. */
+static int ns_below_tick(uint32_t c0, uint32_t c1, const kv_t *nsb, uint32_t nns, uint64_t tick)
+{
+    uint32_t i, seen = 0;
+    if (!tick)
+        return 0;
+    for (i = c0; i < c1; i++) {
+        const char *want = J[i].crashed ? NULL : kv_get(nsb, nns, J[i].name);
+        double b;
+        if (!want || (b = atof(want)) <= 0)
+            continue;
+        seen++;
+        if (b * (double)FS >= (double)tick)     /* one window this clock can see is enough to compare */
+            return 0;
+    }
+    return seen != 0;
+}
+
 /* One pass over the CPU rows: each row's ratio to its baseline and the median of those ratios, which is where the
  * gate stands. It only reads the measurements job_cpu already took; measuring again is the caller's business. */
 static double ns_ratios(uint32_t c0, uint32_t c1, const kv_t *nsb, uint32_t nns, double *ratio, double *best,
@@ -1837,6 +1884,12 @@ int main(int argc, char **argv)
             static double ratio[MAXJ], best[MAXJ];
             double med;
             uint32_t nm = 0, pass;
+            uint64_t tick = cpu_ns_tick();
+            int unresolved = ns_below_tick(c0, c1, nsb, nns, tick);
+            if (unresolved)
+                printf("regress: CPU ns: this host's CPU clock steps in %.3f ms and every job's window is smaller "
+                       "than one step: NOT MEASURED, the rows would report the clock (not a pass)\n",
+                       (double)tick / 1e6);
             med = ns_ratios(c0, c1, nsb, nns, ratio, best, &nm);
             /* The gate is the median, and the median is the machine's mood of the moment as much as its code: it
              * reads 1.06 on this host in one run and 1.17 in the next with nothing changed, which is a few percent
@@ -1845,7 +1898,7 @@ int main(int argc, char **argv)
              * measurement down, so the best of the passes is the honest reading of what the code costs. A build that
              * really got slower stays over the line in all of them and still fails: the limit did not move, only the
              * number of times it is read before the answer is given. */
-            for (pass = 0; pass < CPU_NS_REMEAS_REPS && nm && med > CPU_NS_REMEAS; pass++) {
+            for (pass = 0; pass < CPU_NS_REMEAS_REPS && nm && !unresolved && med > CPU_NS_REMEAS; pass++) {
                 static double r2[MAXJ], b2[MAXJ];
                 uint32_t nm2 = 0;
                 double again;
@@ -1866,7 +1919,9 @@ int main(int argc, char **argv)
                     memcpy(best, b2, sizeof b2);
                 }
             }
-            if (!nm) {
+            if (unresolved) {
+                ns_unmeasured = 1;              /* the clock, not the code: neither a pass nor a failure */
+            } else if (!nm) {
                 printf("regress: CPU ns: NOT MEASURED (no row of this host has a baseline)\n");
             } else if (med > 1 + CPU_NS_AGG_TOL) {
                 printf("regress: CPU ns: FAIL (every job on this host is %.0f %% slower than its baseline: a build flag, "
@@ -1981,7 +2036,7 @@ int main(int argc, char **argv)
         if (cupd)
             snprintf(cpub, sizeof cpub, "CPU not compared");
         else if (ns_unmeasured)
-            snprintf(cpub, sizeof cpub, "CPU ns NOT MEASURED (no baseline block for this host: not a pass)");
+            snprintf(cpub, sizeof cpub, "CPU ns NOT MEASURED (this host cannot resolve a job window: not a pass)");
         else
             snprintf(cpub, sizeof cpub, "%u CPU budget failures", (unsigned)c_fail);
         printf("regress: %u golden renders (%u changed, %u gone), %u health failures, %u voice / routing checks failed, "

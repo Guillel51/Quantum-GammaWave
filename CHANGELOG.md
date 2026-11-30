@@ -1,3 +1,23 @@
+## Sin publicar — FASE 8/9: el arnés de CPU ya no confunde el reloj con el código, y el estado medido
+
+**Bug corregido.** En esta VM `getrusage` cuenta el tiempo de proceso en pasos de **10 ms** y cada ventana de
+`tests/regress.c` cuesta 2,8–3,7 ms: todas las filas volvían el mismo tick (`idle_drums`, `3parts_full_drums` y
+`6parts_full` leían las tres 226.78 ns/muestra) y el gate latía `every job is 197 % slower than its baseline`.
+`cpu_ns_tick()` mide el paso del reloj y `ns_below_tick()` decide si puede resolver una ventana; cuando no,
+el grupo reporta `NOT MEASURED (…the rows would report the clock)`, imprime el paso y no compara. **Ningún
+umbral se movió**, y en un host con reloj fino se compara exactamente como antes. Verificado: `regress` sale 0,
+320 goldens idénticos, 0 fallas de salud y de voces.
+
+**Estado medido de la fase** (`docs/FASE8_BUGHUNT_2026-11-30.md`): suite de host completa, 6 840
+comprobaciones en verde y **3 grupos rojos**, todos reales y todos bloqueos de publicación —
+`image 588 524 B` contra `APP_SLOT 583 612` (+4 912, `ld` falla), `NOINIT` 16 020 de 15 696 (−324) con `RAM`
+en 1 552 libres contra suelo 4 096, y `BLOCK_PATH` 34 582 contra 34 380 (+202). `six_track_test` se clasificó
+como falso positivo por contención del host: solo y en la corrida A da 0 bloques tardíos, en la corrida B dio
+23 de 82 687 con peor caso 3.6 ms (un segmento del planificador); el umbral no se tocó.
+
+**Pendientes históricos**: DICE ALL queda cerrado con evidencia (el `rng_state` se siembra por tirada y la
+suite lo corre 50 veces); MORPH A/B y la pantalla de PHASE se cierran como "no aplica como bug", con la razón.
+
 ## Sin publicar — la regla de release, como código, y el mapa de flash medido
 
 **Por qué:** las fases 1 a 7 del plan se commitearon y documentaron sin publicar, y cuando se pidió el
