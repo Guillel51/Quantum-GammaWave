@@ -2158,6 +2158,32 @@ static int32_t click_beat_now(void)
     return clk_pos == CLK_START ? 0 : (int32_t)(clk_step >> 2);
 }
 
+/* (FASE 8/9) THE PRESET-CHANGE TEARDOWN OF ONE TRACK, OUT OF THE PER-TRACK LOOP.
+ * It ran inline in events_block, in the block a preset changed in: measured on the pi32v2 disassembly it sat inside
+ * three of that function's loop spans and took 17 344 of the block's 34 317 (271 of its 355 instructions at depth 4,
+ * each weighed 64) -- the nesting multiplier paid for a path that runs once per preset change, not per sample. Here
+ * it is one function, called once from that same place, and counted: it is a member of BLOCK_PATH in
+ * tests/target_budget.py, so the block's total still includes this work and cannot be made to disappear by moving
+ * it. Nothing about what it does changed: same release, same engine-change keep of the held notes, same fade. */
+static __attribute__((noinline)) void trk_preset_changed(track_t *t, uint32_t i, int rel_latch, int fade)
+{
+    if (rel_latch)
+        latch_release(t);                           /* (0.6.19: MIDI OUT's latched notes end too) */
+    midi_forget_track(i);
+    {   /* (0.6.41) another engine: what is held sounds on in it (kept past the release, which forgets) */
+        uint8_t hn[XP_N], hv[XP_N];                 /* (v1.5.23) was 4: a twelve-note chord is kept whole */
+        uint32_t hc = t->eng_req != t->engine ? xf_held(t, hn, hv) : 0u, h;
+        trk_all_off(t);
+        for (h = 0; h < hc; h++) { *xp_note_p(t, h) = hn[h]; *xp_vel_p(t, h) = hv[h]; }
+        t->xp_n = (uint8_t)hc;
+    }
+    if (fade)
+        trk_fade_out(t);                            /* (0.6.13: a sound load: on the old values, ~3 ms; voice.c) */
+    t->nheld = 0;
+    t->arp_phys = 0;
+    arp_forget(t);
+}
+
 /* everything that happens between two rendered blocks.
  * (1.8) Its own function, not folded into mix_block: the compiler was inlining the whole sequencer -- the step
  * scan, MOTION, FUGUE, RATCHET, the arpeggiator -- into the audio block, where it sat deepest in the nesting and
@@ -2224,29 +2250,15 @@ static __attribute__((noinline)) void events_block(uint32_t n)
     }
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
-        if (((latch_drop_req >> i) & 1u) || (((latch_was >> i) & 1u) && !key_latch(t))) {
+        int lk = key_latch(t);              /* (FASE 8/9) asked twice, answered once */
+        if (((latch_drop_req >> i) & 1u) || (((latch_was >> i) & 1u) && !lk)) {
             latch_drop_req &= (uint8_t)~(1u << i);  /* (0.6.19) a clear, or LATCH left (HOLD off, ARP on, whatever
                                                      * the keys: a key down kept it all sounding, and stacking) */
             latch_drop(t);
         }
-        latch_was = (uint8_t)(key_latch(t) ? latch_was | 1u << i : latch_was & ~(1u << i));
-        if ((pr >> i) & 1u) {
-            if ((latch_was >> i) & 1u)
-                latch_release(t);                   /* (0.6.19: MIDI OUT's latched notes end too) */
-            midi_forget_track(i);
-            {   /* (0.6.41) another engine: what is held sounds on in it (kept past the release, which forgets) */
-                uint8_t hn[XP_N], hv[XP_N];                 /* (v1.5.23) was 4: a twelve-note chord is kept whole */
-                uint32_t hc = t->eng_req != t->engine ? xf_held(t, hn, hv) : 0u, h;
-                trk_all_off(t);
-                for (h = 0; h < hc; h++) { *xp_note_p(t, h) = hn[h]; *xp_vel_p(t, h) = hv[h]; }
-                t->xp_n = (uint8_t)hc;
-            }
-            if ((fo >> i) & 1u)
-                trk_fade_out(t);                        /* (0.6.13: a sound load: on the old values, ~3 ms; voice.c) */
-            t->nheld = 0;
-            t->arp_phys = 0;
-            arp_forget(t);
-        }
+        latch_was = (uint8_t)(lk ? latch_was | 1u << i : latch_was & ~(1u << i));
+        if ((pr >> i) & 1u)
+            trk_preset_changed(t, i, (int)((latch_was >> i) & 1u), (int)((fo >> i) & 1u));
         engine_block(t);                              /* engine switch: fade, then switch (voice.c) */
         /* ARP turned off, or HOLD released with no key down: drop the latched chord */
         if ((t->armp && !t->p[P_AMODE]) || (t->aholdp && !t->p[P_AHOLD] && !t->arp_phys)) {

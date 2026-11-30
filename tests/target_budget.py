@@ -22,6 +22,9 @@ import sys
 
 FUNCS = ["mix_block",                     # (1.4.5) the whole block: fx_buses, master_out, the leveler and the
          # power-on fade, all inlined into it -- the audio ISR's cost minus the engines
+         "trk_preset_changed",             # (FASE 8/9) seq.c: the preset-change teardown of one track, its own
+         # function now (it sat in three of events_block's loop spans, 17 344 of that line); a member of BLOCK_PATH,
+         # so the block's total still carries it
          "events_block",                   # (1.8) the sequencer's block (seq.c): its own function now, so the
          # step scan / MOTION / FUGUE / RATCHET / arp are measured here and not folded into mix_block. It is
          # checked together with the block: BLOCK_PATH below
@@ -61,7 +64,7 @@ DRUM_PATH = ["dx_run", "dx_layer", "dx_run_sn", "drum_render", "drum_out", "drum
 # (1.8) The audio block as a whole: what the ISR spends between two buffers, whichever function the compiler
 # chose to inline into which. The two lines are checked on their own AND as this sum, so work moved from one to
 # the other (an inline decision, a helper split out) cannot hide a grown total.
-BLOCK_PATH = ["mix_block", "events_block",
+BLOCK_PATH = ["mix_block", "trk_preset_changed", "events_block",
               "rev_room", "rev_room_mod", "rev_room_mod_soft"]   # (FASE 4/8) the reverb networks run inside fx_run, inside the
               # block, but as calls: they were outside this sum and the phase that cut their loop could not show
               # it here. They are weighted like the rest now (mix_block -> fx_run -> rev_room is three levels).
