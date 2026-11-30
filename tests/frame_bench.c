@@ -19,9 +19,15 @@
  */
 #include "../build/capture/ui_render_nomain.c"
 
+/* (FASE 2/9) A REAL CLOCK, NOT clock(). clock() on this host answered in 10 ms steps, so every number
+ * below was rounded to a multiple of it (a `settled 0.0` was "under one tick", not "free", and the five
+ * screens' ratios were an artefact of the rounding). The monotonic clock the audio benches already use
+ * reports the wall time of the calls; nothing here is a CPU-time claim beyond that. */
 static double fb_cpu(void)
 {
-    return (double)clock() / (double)CLOCKS_PER_SEC;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
 }
 
 int main(int argc, char **argv)
@@ -29,7 +35,7 @@ int main(int argc, char **argv)
     uint32_t n = argc > 1 ? (uint32_t)strtoul(argv[1], NULL, 10) : 20000u, i;
     double c0, w0;
 
-    printf("frame_bench: host x86, the main loop with nothing to do (%u calls)\n", (unsigned)n);
+    printf("frame_bench: host x86, the main loop with nothing to do (%u calls, ns wall)\n", (unsigned)n);
     {
         FILE *sink = fopen("/dev/null", "w");
         rep = sink;

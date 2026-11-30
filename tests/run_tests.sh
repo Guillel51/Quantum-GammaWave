@@ -175,8 +175,10 @@ skip() { n_skip=$((n_skip + 1)); skips="$(printf '%s\n  - %s' "$skips" "$1")"; e
 # rights on the repository, and ":error:" is what the run's annotations carry, so a red job says which test failed.
 run() {
     n="$1"; echo "== $n"; shift
-    "$@" > /tmp/qg-test.out 2>&1
-    r=$?
+    # (FASE 2/9) A FAILING TEST IS REPORTED, NOT SWALLOWED BY `set -e`. A plain "$@" here exited the whole
+    # script on the first failure (the suite stopped at the CPU-budget gate, and no later test ran, with no
+    # summary); the if/else is the same command, the status still reaches `fail`, and the run goes on.
+    if "$@" > /tmp/qg-test.out 2>&1; then r=0; else r=$?; fi
     cat /tmp/qg-test.out
     [ "$r" = 0 ] && return 0
     fail=1
@@ -466,6 +468,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # the sustain pedal, MIDI and the ARP, the in-place steal's amplitude/pitch/phase (no click) and the slots after.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/voice_steal_test" tests/voice_steal_test.c -lm
     run "VOICE STEALING: twelve at once, saturation, repeated stealing, long releases (the inaudible tail goes first), a chord's bass, MONO / LEGATO / UNISON leads kept, sustain pedal, MIDI + ARP bounded, the in-place steal ramps instead of jumping (amplitude and phase kept), every slot free and every kill booked" "$OUT/voice_steal_test"
+    # (FASE 2/9) THE LOAD OF REFERENCE: six parts, six engines, twelve voices, the sends and their buses, the master
+    # EQ, LFO + matrix, an ARP step and the sequencer, knobs and presets moving, a release and a steal together;
+    # each part soloed and its output checked, no clip, no silence, p99 inside the block, steals and refusals counted.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/load_test" tests/load_test.c -lm
+    run "LOAD: six tracks, six engines, twelve voices, FX on four parts and their buses, master EQ, LFO + matrix, ARP + SEQ playing, knobs and presets under load, a release and a steal together: no block clips or falls silent, every part carries signal on its own, the buses ring with every part muted, twelve still gated, nothing refused, p99 inside the audio deadline (host clock)" "$OUT/load_test"
 
     # (FASE 2 de esta ronda) WHO LOST THE VOICE: the per-part counters (taken / refused), a part with no window,
     # twelve released at once, a long session with engines moving under it, and the saturation of the counters

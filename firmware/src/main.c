@@ -412,12 +412,24 @@ static void fm1_main(void)
         ui_leds();
         ui_draw();
         felucca_dbg.stage = 9;
-        while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
-            fx_rev_service();                  /* (this round) between blocks: the clear is ready before the next */
-            ui_input();
+        {   /* ~60 UI frames/s at most */
+            uint32_t wms = fm1_ms;
+            while (fm1_ms - m < 15u) {
+                fx_rev_service();              /* (this round) between blocks: the clear is ready before the next */
+                /* (FASE 2/9) NOT THE WHOLE FRAME BODY ON EVERY SPIN. This loop exists so a key or a knob does not
+                 * wait for the next frame; it called ui_input() for that, thousands of times per frame with nothing
+                 * to read, and each call ran the frame's menus, presets, scales and six engine checks. The scan
+                 * queues its edges from TIMER5, so the loop now calls it when there is something (at once) and on
+                 * the next millisecond for what has timers of its own; the audio ISR did not change: it preempts
+                 * this loop as it did before, and the wait is where the main loop spends its time. */
+                if (fm1_input_pending() || fm1_ms != wms) {
+                    ui_input();
+                    wms = fm1_ms;
+                }
 #if FELUCCA_OTA
-            ed_service();                       /* editor replies without waiting for the next frame */
+                ed_service();                   /* editor replies without waiting for the next frame */
 #endif
+            }
         }
     }
 }

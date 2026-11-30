@@ -619,6 +619,21 @@ static uint32_t fm1_input_edges(uint32_t *released)
     return p;
 }
 
+/* (FASE 2/9) IS THERE ANYTHING TO READ? The main loop's 15 ms wait used to call ui_input() again and again
+ * (~700 ns of frame logic each time on the host, thousands of times per frame) so a knob or a key would not
+ * wait for the next frame. Every one of those calls re-ran the whole frame body with nothing new: menus,
+ * presets, scales, the tracks' engine checks. This answers the question the wait really has -- an edge, an
+ * encoder step, a note -- so the loop can call it on input (at once: the scan queues it) and on a 1 ms tick
+ * for the housekeeping that has timers of its own (hold/repeat, MIDI program changes, autosave). One read
+ * each, no lock: a value that lands a few instructions late is read on the next millisecond. */
+static inline uint32_t fm1_input_pending(void)
+{
+    uint32_t i, p = fm1_in.pressed | fm1_in.released | fm1_in.notes_pressed;
+    for (i = 0; i < FM1_NENC; i++)
+        p |= (uint32_t)(fm1_in.enc_steps[i] != 0);
+    return p;
+}
+
 static uint32_t fm1_input_note_edges(void)
 {
     uint32_t k = fm1__lock();

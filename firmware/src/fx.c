@@ -2346,7 +2346,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
                                                          * voices first fade out over a block (voice_kill: they were
                                                          * cut at once, a click), its mute let go (perform.c) */
         uint32_t k, on = 0;
-        for (k = 0; k < NVOICE; k++)
+        for (k = 0; k < t->vn; k++)                    /* (FASE 2/9) the window: its tail is VDEAD */
             if (V(t, k).active) {
                 if (V(t, k).stage != 4u)
                     voice_kill(&V(t, k));
@@ -2359,6 +2359,41 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             return;
         }
     }
+    /* (FASE 2/9) NOTHING SOUNDING, NOTHING TO RENDER. A part with no voice of its own, no DIST state to run out and
+     * no fade in progress used to pay, every block: the matrix's scan and write-back into t->p, a 32-sample clear, the
+     * window's voice scan, the engine's per-part block hook and the filter's decision -- all with nothing reading the
+     * buffer or the modulated values. Six idle parts were a fifth of the work of a full scene (tests/load_test.c), and
+     * on the unit that is CPU the audio half cannot lend to anything else. The LFO keeps ticking (its phase is heard
+     * on the next note) and a modulation sequence keeps its clock (mod_silent); t->p is left as stored, its LEVEL and
+     * PAN re-seated on the next sound as the silent path below already does. */
+#ifndef FELUCCA_SILENT_SKIP
+#define FELUCCA_SILENT_SKIP 1     /* 0: the measurement beside it (tests/load_test.c), not a shipped profile */
+#endif
+#if FELUCCA_SILENT_SKIP
+    if (!t->tail && !t->xf_on && !t->xin) {
+        uint32_t k, any = 0;
+        for (k = 0; k < t->vn; k++)
+            any |= V(t, k).active;
+        if (!any) {
+            int32_t g = clamp(t->p[P_MORPH], 0, 127) << 8, c = t->mo_cur;
+            /* the matrix still runs for a part that has slots: its sources are resolved once a block (tests/mod_test
+             * counts it) and a STEP source keeps its clock; with no slot the call returns after one scan. What is not
+             * paid is the buffer, the voices and the filter's decision: nothing reads them. */
+            if (mod_begin(t))
+                mod_end(t);
+            track_lfo_tick(t);
+            if (ENGINES[t->engine]->block)              /* WHEEL's rotor keeps turning: its phase is heard when the
+                                                         * next note starts (the golden renders caught this one) */
+                ENGINES[t->engine]->block(t);
+            t->mo_prev = (uint16_t)c;                   /* MORPH keeps slewing while silent: the next note must not
+                                                         * start on the value it had before the knob moved */
+            t->mo_cur = (uint16_t)(c + clamp(g - c, -(3 << 8), 3 << 8));
+            mp_seen[trk_index(t)] = 0;
+            t->peak = 0;
+            return;
+        }
+    }
+#endif
     mod_begin(t);                                       /* the matrix's per-block values into t->p (mod.c) */
     if (track_render(t, b, n))
         t->tail = 16;                                   /* blocks of DIST state to run out after the last voice */

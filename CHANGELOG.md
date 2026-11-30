@@ -1,3 +1,32 @@
+## Sin publicar — FASE 2/9: una pista en silencio no cuesta, y la carga completa se mide
+
+**Un tema no es «el motor»: es el motor, seis pistas, la mezcla y una UI que no deje de animar.** Esta fase midió el
+conjunto y quitó el trabajo que no producía sonido, sin tocar timbres ni presupuestos. **Ningún render dorado cambia
+(320 de 320 idénticos)**: `NVOICE`, los motores, los filtros y el mezclador quedaron como estaban.
+
+**Tres cambios.** (1) Una PART sin voz activa, sin cola de DIST y sin fade no renderiza: antes pagaba cada bloque un
+clear de 32 muestras, el barrido de la ventana, el gancho por bloque del motor y la decisión del filtro — con nadie
+leyendo el buffer. Ahora mantiene lo único con estado audible o temporal (el LFO, el rotor de WHEEL — los dorados lo
+detectaron y esa llamada volvió —, la matriz, que resuelve sus fuentes una vez por bloque y hace avanzar una secuencia
+de modulación, y el slew de MORPH) y retorna. Medido con `FELUCCA_SILENT_SKIP=0` como A/B seis veces alternado: el mejor bloque en reposo baja de 2.3 a 2.2 µs
+(≈4 %) y el p95 de 3.3 a 2.3 en la mitad de las corridas — pequeño y en el borde del ruido del host; la primera
+versión, que se saltaba también la matriz, se descartó porque `tests/mod_test` la declaró regresión. (2) Los barridos por bloque recorren la ventana de cada PART (`t->vn`) y no `NVOICE`: los slots
+del final son `VDEAD`, inertes por construcción; 6 × 12 lecturas pasan a la suma de ventanas, sin tocar semántica ni RAM.
+(3) El bucle de espera de la UI (15 ms, ~60 fps) llamaba `ui_input()` en cada vuelta — 693 ns de cuerpo de frame, miles
+de veces por frame, sin nada nuevo que leer. Ahora lo llama cuando el escaneo tiene un borde o un paso de encoder
+(`fm1_input_pending`) y al siguiente milisegundo para lo que tiene temporizadores propios: misma latencia de tecla, mucho
+menos trabajo compitiendo por el bus con el ISR.
+
+**Lo que se midió, y lo que no.** `tests/load_test.c` (nuevo) es la carga de referencia: seis pistas, seis motores,
+doce voces, envíos y buses, EQ maestro, LFO + matriz, ARP + SEQ, knobs y presets cambiando, release y robo juntos.
+1500 bloques: p50 11 µs, p95 16 µs, p99 59 µs contra 725 µs de plazo, 0 bloques en el riel, 0 en silencio, 3 robos,
+0 notas denegadas, las doce sonando al final — y **cada pista sola** (RMS > 2 000 en las seis) además de los buses con
+todas muteadas (pico 7 880). `frame_bench` recuperó un reloj real (usaba `clock()`, pasos de 10 ms): entrada 693 ns,
+dibujo 2.5 µs, pantallas asentadas 20–219 µs frente a 250–325 µs forzadas — la invalidación ya evita el repintado, y no
+se recortó ninguna animación, gradiente ni partícula. **AC791N sigue sin medir**: no hay toolchain ni SDK en esta VM, así
+que RAM/stack/POOL/LOWBUF/RAMTEXT, el coste estático por motor y el doble núcleo no se afirman; el detalle y los
+pendientes están en `docs/FASE2_LOAD_2026-11-30.md`.
+
 ## Sin publicar — FASE 1/9: el robo de voces deja de sonar a corte
 
 **Lo que estaba mal no era el fade: era a quién se elegía y cómo se reutilizaba.** El fade de 6 bloques existía para

@@ -262,7 +262,7 @@ static __attribute__((noinline)) void track_comb(track_t *t, int32_t *out, uint3
     uint32_t ti = trk_index(t), i, per, age = 0, w = comb_w[ti];
     int32_t p16 = comb_p16[ti], fb = 16000 + res * 130, g = 32768 - fb;
     int16_t *b = comb_buf[ti];
-    for (i = 0; i < NVOICE; i++)                        /* the newest note sounding */
+    for (i = 0; i < t->vn; i++)                         /* the newest note sounding (FASE 2/9: the window, not NVOICE) */
         if (V(t, i).active && V(t, i).age >= age) {
             age = V(t, i).age;
             p16 = V(t, i).pitch_cur;
@@ -352,7 +352,7 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
     }
     if (own)
         return;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < t->vn; i++)                         /* (FASE 2/9) the window: the tail is VDEAD */
         if (V(t, i).active && V(t, i).stage && V(t, i).stage < 4u && (V(t, i).env >> 9) > envq)
             envq = V(t, i).env >> 9;
     {   /* (0.6.81) the sweep kept where it is heard: CUT moved down so its top stays open at most (an open filter swept
@@ -579,7 +579,7 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
 {
     uint32_t p, i, n = 0;
     for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < trk[p].vn; i++)                 /* (FASE 2/9) a slot beyond a window is VDEAD: never busy */
             n += V(&trk[p], i).active && V(&trk[p], i).stage != 4u;
     return n;
 }
@@ -1596,7 +1596,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         drum_side_begin(t, n);
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
-    for (i = 0; i < NVOICE; i++) {
+    for (i = 0; i < t->vn; i++) {                       /* (FASE 2/9) the part's window, not all NVOICE: slots past vn
+                                                         * are VDEAD, inert by construction, and the loop ran them every
+                                                         * block for every part (six parts x twelve, a fifth of the pool) */
         voice_t *v = &V(t, i);
         vmod_t m;
         int32_t env, pitch;

@@ -119,6 +119,15 @@ static uint32_t fm1_input_edges(uint32_t *released)
     return p;
 }
 static uint32_t fm1_input_note_edges(void) { uint32_t n = web_notes_pressed; web_notes_pressed = 0; return n; }
+/* (FASE 2/9) main.c's 15 ms wait asks this instead of re-running ui_input on every spin: the same answer the
+ * panel's scan gives, from the emulator's own edge and encoder queues */
+static uint32_t fm1_input_pending(void)
+{
+    uint32_t i, p = web_pressed | web_released | web_notes_pressed;
+    for (i = 0; i < 7u; i++)
+        p |= (uint32_t)(web_enc_steps[i] != 0);
+    return p;
+}
 static int32_t fm1_enc_take(uint32_t e) { int32_t s = web_enc_steps[e % 7u]; web_enc_steps[e % 7u] = 0; return s; }
 static void fm1_input_init(void) {}
 static void fm1_input_tick(void) {}
