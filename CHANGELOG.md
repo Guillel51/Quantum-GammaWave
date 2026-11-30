@@ -1,3 +1,35 @@
+## v2.32.0 — la tabla de niveles mide los 302 presets, no 298
+
+**El banco tiene 302 presets de fábrica y la tabla de niveles conocía 298.** `LV_NOISE` tenía 22 entradas y
+`LV_ADDTV` 12, con 24 y 14 en el banco: los cuatro presets añadidos en v2.29.0 —RULE METAL y los dos últimos
+de cada motor— caían en silencio al `100` por defecto, es decir, al volumen del fader sin compensar, y su
+diferencia con el resto quedaba sin corregir. No era un array mal escrito: la tabla se genera a partir de la
+medición, y la medición se hizo antes de que esos cuatro existieran.
+
+**Lo que se midió ahora, con el banco completo** (`tests/preset_levels`, C4 a velocity 100 durante 1,5 s por
+los seis canales y la mezcla real):
+
+| | antes | después |
+|---|---|---|
+| presets evaluados | 302 | 302 |
+| presets con nivel propio | 298 | **302** |
+| mediana de RMS | −18,6 dBFS | −18,6 dBFS |
+| fuera de ±3 dB de la mediana | 23 | **21** |
+| rango RMS (min..max) | 13,4 dB | **12,2 dB** |
+| clipping detectado | 0 | 0 |
+| DC por encima del 2 % | 0 | 0 |
+
+55 de las 302 entradas cambiaron de valor (la medición es una corrección sobre la anterior, no un reinicio) y
+los 4 que faltaban entraron con nivel medido: NOISE 108 y 95, ADDTV 106 y 101. `tests/preset_audit_test` sigue
+en verde sobre los 302 (0 mudos, 0 pasados de nivel, 0 nombres repetidos, 0 DC alto) y `tests/golden.txt` se
+actualizó en los **58 renders** que tocan esos presets, con `GOLDEN_UPDATE=1` y esta justificación: la única
+causa del cambio es la tabla de niveles.
+
+**Lo que queda fuera del alcance de la tabla, medido y no escondido:** 21 presets siguen a más de 3 dB de la
+mediana. Son pads y drones de ataque lento y percusivos de cola corta —UN RUIDO, un pad y un kick no se
+nivelan igual en percepción—, y varios no llegan ni con el máximo del fader (+13,5 dB sobre 100), que el
+generador lista uno por uno en vez de inventarles un número.
+
 ## v2.31.0 — la etiqueta de una tarjeta deja de arrancar dentro del icono
 
 **El defecto que se veía como "los mini iconos se tambalean" en FX > DELAY 2/3.** No era la animación: la
