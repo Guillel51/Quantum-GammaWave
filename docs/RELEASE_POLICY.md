@@ -56,7 +56,8 @@ seguro sin una unidad. El camino es reducir código, no mover fronteras.
 
 ## Lo medido en v2.30.0, palanca por palanca (2026-11-30)
 
-La imagen mide **584 148 B** en un slot de **584 306 B**: linkea con **158 B libres**. El `APP_SLOT` pasó de
+La imagen mide **584 152 B** en un slot de **584 306 B**: linkea con **154 B libres** (v2.32.0; en v2.30.0 eran
+584 148 y 158 B, los cuatro bytes que creció la tabla de niveles al pasar de 298 a 302 presets). El `APP_SLOT` pasó de
 `0x8E7BC` (583 612) a `0x8EA72` (584 306), que es el área `0x04000..0x93000` completa menos lo que el paquete
 oficial pone alrededor de `app.bin` (`app_area_head` 0x120, `cfg_tool.bin` 383 B, bloque de cfg 96 + 655 B de
 tabla de EQ). La VM del vendedor en `0x93000` no se movió: no hay evidencia de hardware para tocarla y no se toca.
@@ -111,6 +112,42 @@ mide ese camino contra la especificación del diseño (0,06 dB de rizado, imáge
 umbrales es exactamente lo que `AGENTS.md` §4 prohíbe. **Conclusión medida: esta palanca no existe.** De las
 dos salidas limpias queda `FELUCCA_UAC=0` (imagen 580 084 B, 4 222 B libres, `.bss` 4 152 libres: cierra XIP
 y RAM) o aceptar los gates en NO-GO.
+
+### Auditoría del área (2026-11-30, FASE 1/3 bis): dónde están los bytes, y qué no da nada
+
+Medido sobre el mapa del propio build AC791N, no sobre la documentación anterior:
+
+| región | tamaño |
+| --- | --- |
+| código (`0x02000120 .. _ecode`) | **462 208 B** |
+| datos constantes (`_ecode .. _etext`) | **117 148 B** |
+| `LZ4_TAB_BLOB` (las cinco tablas empacadas) | 15 790 B |
+| `AF_S_DATA` (la cara de 16 px) | 8 920 B |
+| `PRESET_BLOB` | 7 071 B |
+
+Funciones más grandes (bytes, del desensamblado): `ui_input_frame` **30 464**, `fm1_main` **18 340**,
+`draw_columns` **13 956**, `graph_tech` 9 682, `gen_make` 9 626, `ed_handle` 9 438, `draw_gen_page` 8 254,
+`draw_layer` 7 474, `edit_param` 6 962, `part_dice` 6 662, `events_block` 5 514, `seq_step` 4 486.
+
+**El mapa tiene 32 B de holgura, no 1 302.** La cuenta del área, con los ficheros del SDK:
+
+| pieza | bytes |
+| --- | --- |
+| `app_area_head` | 288 (`0x120`) |
+| `APP_SLOT` | 584 306 |
+| `cfg_tool.bin` | 383 |
+| cfg (32 de entrada + 32 + tabla de EQ de 655) | 719 |
+| **región total, escrita en `0x4000`** | **585 696** → termina en `0x92FE0` |
+
+La VM del vendedor arranca en `0x93000`: quedan **32 B** entre las dos. Un comentario viejo de
+`tools/fm1pkg_make.py` decía `0x8ED2B`; medía contra `0x8F000` como si el área empezara en 0. Corregido ahí.
+Consecuencia: `APP_SLOT` no puede crecer ni 33 B, y el área **no se toca**.
+
+**Las tres palancas de compilador que quedaban, medidas y descartadas:** `-fmerge-all-constants` con
+`--relax` → **0 B** (imagen 584 152 igual); `-inline-threshold=1 → 0` → **0 B** y `_ecode` idéntico byte a byte
+(la cadena de IR de `tools/build.py` ya fija el inlining); `--sort-section=alignment` fuera → sin efecto
+medible. `-Oz`, `-ffunction-sections`, `-fdata-sections` y `--gc-sections` ya estaban puestos, y `-flto` ya
+se midió peor (+340 B, ver la nota de `CFLAGS`).
 
 ### El orden que se siguió y el que sigue
 

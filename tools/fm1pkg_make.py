@@ -31,7 +31,12 @@ APP_SLOT = 0x8ea72       # (FASE 8/9) the whole app area: 0x8F000 B (0x4000..0x9
 #                           app_area_head (0x120), cfg_tool.bin (383) and the cfg block (751 B of eq table).
 #                           The vendor VM still starts at 0x93000: nothing outside the area moved. Formerly
 #                          not the size of the current build. The image (FLASH_SIZE) and every partition
-#                          after the app area stay where they were: the region still ends at 0x8ED2B < 0x8F000.
+#                          after the app area stay where they were. MEASURED 2026-11-30 (FASE 1/3 bis): the
+#                          region is app_area_head 288 + APP_SLOT 584 306 + cfg_tool 383 + cfg 719 = 585 696 B,
+#                          written at 0x4000, so it ends at 0x92FE0 -- 32 B before the vendor VM at 0x93000.
+#                          (An earlier comment here said 0x8ED2B; that was wrong, it measured against 0x8F000 as
+#                          if the area began at 0. The area is inside the window by 32 B, not by 1 302 B, and
+#                          APP_SLOT cannot grow by even 33 B without the region crossing LDR_APP_HI.)
 FLASH_SIZE = 0x93000     # flash.bin image size; the physical part is 1 MiB (0x100000)
 KEY = 0x980F
 LDR_APP_LO, LDR_APP_HI = 0x4000, 0x93000   # the update loader's write window (ldr_core.c)
