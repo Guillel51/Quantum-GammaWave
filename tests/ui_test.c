@@ -186,6 +186,8 @@ static struct { uint32_t stage; } felucca_dbg;
 #define PF_MS 0u                                         /* (ui_render.c sets the real one: it shows it) */
 #endif
 #include "../firmware/src/gfx.c"
+/* (FASE 7) the two big faces' bitmaps are rebuilt from their LZ4 pack at boot: the file the firmware links */
+#include "../firmware/src/lz4_tab.c"
 #include "../firmware/src/panel.c"
 /* (v1.5.20, issue #105) THE SCREEN READER IN THE UI TESTS TOO: announce.c where felucca.c includes it (before ui.c),
  * with a capture of the SAY texts in place of usb.c's USB-MIDI wire, so ui_render --announce can read what the

@@ -36,6 +36,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import aa_raster as ar  # noqa: E402
 
 FONTS = Path(__file__).resolve().parents[1] / "fonts"
+# (FASE 7) the faces whose bitmap blob is not stored in XIP: LZ4-packed from the packing pass and rebuilt in .bss
+# at boot (tools/gen_lz4_tables.py, firmware/src/lz4_tab.c). Measured on the AC791N link: AF_L_DATA 4 948 -> 4 051.
+PACKED = {"L", "M"}   # (FASE 7) L in .bss, M in .pool: the 96 KiB window has 1 512 B left, the pool 16 672
 LOCAL_INTER = os.path.expanduser("~/Library/Fonts/Inter.ttc")   # 4.001: 0 Regular, 10 Medium, 12 SemiBold
 # (v1.5.14) ONLY WHAT THE FIRMWARE DRAWS. The face used to carry (c) deg . A: O: U: a: o: u: (Latin-1) as well, and
 # nothing in firmware/src or in the generated tables ever puts one of those in a string: nine glyphs x four phases of
@@ -261,7 +264,20 @@ def emit(face, tracking, gamma, kern_min):
     lines.append(f"/* {name}: {os.path.basename(font.split('#')[0])} {px}px, h {r['h']}, baseline {r['asc']}, "
                  f"{len(chars)} glyphs x {nph} phases, {len(data)} B data"
                  + (f" (Huffman; {len(raw)} B as nibbles) */" if hc else " */"))
-    lines.append(ar.c_array(f"AF_{name}_DATA", "uint8_t", list(data), 24, "0x{:02x}"))
+    if name in PACKED:
+        # (FASE 7) THE FACE WHOSE BITMAPS ARE PACKED (tools/gen_lz4_tables.py): the pass that packs reads this
+        # array; the image points at lz4_tab.c's .bss copy instead, so the 4 948 B never reach XIP. The macro has
+        # the shape the aafont_t field wants, so no reader changes.
+        arr = ar.c_array(f"AF_{name}_DATA", "uint8_t", list(data), 24, "0x{:02x}")
+        arr = arr.replace(f"static const uint8_t AF_{name}_DATA", f"const uint8_t AF_{name}_DATA", 1)
+        lines.append("#ifdef QG_PRESET_SOURCE          /* (FASE 7) the bytes the pack is built from */")
+        lines.append(arr)
+        lines.append("#else")
+        lines.append(f"extern uint8_t AF_{name}_DATA_B[];   /* (FASE 7) lz4_tab.c rebuilds it in .bss at boot */")
+        lines.append(f"#define AF_{name}_DATA ((const uint8_t *)AF_{name}_DATA_B)")
+        lines.append("#endif")
+    else:
+        lines.append(ar.c_array(f"AF_{name}_DATA", "uint8_t", list(data), 24, "0x{:02x}"))
     if hc:
         lines.append(ar.c_array(f"AF_{name}_HC", "uint8_t", hc, 24))
     # (FASE 1, 2026-11-16) the advance is the same in every phase (checked here, not assumed): 2 B a glyph

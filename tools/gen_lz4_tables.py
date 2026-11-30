@@ -28,7 +28,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lz4blk                                                       # noqa: E402
 
-TABLES = [("PRESET_NAMES", "LZ4_PN"), ("FM6_ROMBANK", "LZ4_FM6")]
+TABLES = [("PRESET_NAMES", "LZ4_PN"), ("FM6_ROMBANK", "LZ4_FM6"),
+          # (FASE 7) the two that pay: the 26 px face's bitmap blob and FM6's factory patches. Both are pure
+          # bytes read through a pointer (aafont_t data / FM6_FACTORY[i]), both fit the 7 484 B of .bss free.
+          ("AF_L_DATA", "LZ4_AFL"), ("AF_M_DATA", "LZ4_AFM"), ("FM6_FACTORY", "LZ4_FM6F")]
 
 
 def sections(obj):

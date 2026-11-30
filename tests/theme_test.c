@@ -15,6 +15,9 @@ static void lcd_wake_now(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
 { (void)x; (void)y; (void)w; (void)h; (void)p; }
 #include "../firmware/src/gfx.c"
+/* (FASE 7) gfx.c decodes glyphs, and the two big faces' bitmaps are rebuilt from their LZ4 pack at boot: the same
+ * file the firmware links, so this harness measures the real path and not a table the firmware no longer has. */
+#include "../firmware/src/lz4_tab.c"
 
 #define SHEET_W 960u
 #define SHEET_H (((NPALETTES + 3u) / 4u) * 124u)

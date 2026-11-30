@@ -1,3 +1,29 @@
+## Sin publicar — FASE 7/9: 1 860 B de XIP liberados y medidos, con la cuenta de lo que falta
+
+**Lo que se empaquetó, y lo que midió el enlace (AC791N, región XIP temporalmente agrandada para poder leer la
+imagen):** tres tablas sin reubicaciones que el compresor del proyecto ya sabía tratar, verificando la ida y vuelta
+de cada una: `AF_L_DATA` 4 948 → 4 051 B (a `.bss`), `AF_M_DATA` 6 316 → 5 656 B (al `POOL`: la ventana de 96 KiB
+sólo tenía 1 512 B libres), `FM6_FACTORY` 1 024 → 657 B (a `.bss`). **Imagen: 590 384 → 588 524 B; el slot es
+583 612, así que faltan 4 912 B** (antes 6 772). RAM: 96 792 de 98 304 B; pool con 10 336 B de sobra (el suelo de
+`AGENTS.md` es 8 KiB).
+
+**Los lectores no cambiaron de forma.** `aafont_t.data` y `FM6_FACTORY[i]` siguen siendo punteros: el generador
+emite el array sólo en la pasada que empaqueta (`-DQG_PRESET_SOURCE`) y, en la imagen, un `#define` apunta al buffer
+que `lz4_tab.c` reconstruye al arrancar. Y como ahora las caras viven en `.bss`, `cv_alpha_hc()` llama a
+`lz4_tables_need()`: un banco que dibuje texto sin pasar por `voices_boot()` seguiría viendo ceros. Verificado
+bit a bit: `tests/text_ref_test` compara **6 732 cadenas × caras × paletas contra el renderizador de referencia con
+0 píxeles distintos**, `tests/ui_pixels.py` da **3 449 frames idénticos**, 0 hallazgos de lint y 0 desvíos en
+4 261 800 mediciones de alineación; y pasan `theme`, `backup`, `editor`, `fm6bank`, `persistence`, `settings`,
+`ui`, `ui_nav`, `scl`, `fxicons` y `fxanim`.
+
+**Lo que falta, exacto: 4 912 B.** Las siete tablas con punteros (`GENRE`, `GP`, `DSTYLE`, `RECIPE`, `ICON_MAP`,
+`PAGES`, `TP`) suman 10 564 B y pasar su puntero a índice de 16 bits ahorra 2–4 B por entrada: 46 sitios de lectura,
+y ~1 400 B en el mejor caso — sólo si las etiquetas se mudan a **un único blob** compartido con los literales que
+hoy usa el resto del código; hecha tabla por tabla, la duplicación de texto se come el ahorro (medido en el
+objeto: 145 etiquetas de `ICON_MAP` también son etiquetas de parámetro). Con eso el enlace seguiría 3 512 B corto.
+La palanca medida que sí cierra esa distancia es `FELUCCA_WINCACHE=0` (3 288 B, con su coste en píxeles quietos) o
+los presets de fábrica por diferencias (5–6 KB).
+
 ## Sin publicar — FASE 7/9: los mini iconos de FX > DLY ya no tiemblan
 
 **El icono que vibraba no era un icono.** En `FX > DLY` 1/3 y 2/3, la única zona de la pantalla que cambiaba entre

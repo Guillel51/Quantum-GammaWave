@@ -1407,7 +1407,9 @@ static const uint16_t *hc_lut(const uint8_t *hc)
 static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint8_t *hc,
                         const uint16_t *rv)
 {
+    void lz4_tables_need(void);         /* (FASE 7) a face whose bitmaps live in .bss until the boot expansion */
     const uint16_t *lut = hc_lut(hc);
+    lz4_tables_need();
     uint32_t gy, v = 0, run = 0, acc = 0, nb = 0;
     y += cv_oy;
     /* (FASE 6) a glyph whose rows and columns all land off the canvas is not decoded at all: the stream is

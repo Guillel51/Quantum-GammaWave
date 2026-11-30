@@ -13,6 +13,10 @@
  * The .bss is the price and it was measured: RAM goes from 12 232 B free to 7 682 B, above the 4 096 B floor
  * (tests/target_budget.py, tests/resources_test.py). The other three candidates the phase looked at -- DSTYLE,
  * RECIPE, ICON_MAP -- hold 21, 87 and 145 pointers between them and cannot be packed this way at all. */
+#if defined(QG_PRESET_SOURCE)
+void lz4_tables_need(void) { }          /* (FASE 7) the packing pass has the tables themselves: nothing to wait for */
+#endif
+
 #if !defined(QG_PRESET_SOURCE) && !defined(LZ4_TAB_C)   /* the packing pass has the tables themselves (build.py, two steps) */
 #define LZ4_TAB_C 1
 
@@ -20,6 +24,13 @@
 
 char PRESET_NAMES_BUF[LZ4_PN_LEN ? LZ4_PN_LEN : 1];   /* (FASE 5e) 0: FELUCCA_FLASH=0 has no table to rebuild */
 uint8_t FM6_ROMBANK_B[LZ4_FM6_LEN ? LZ4_FM6_LEN : 1];
+/* (FASE 7) the 26 px face's bitmaps and FM6's factory patches: 1 264 B less XIP, 5 972 B of .bss in all with the
+ * two above (ui_fonts.h and felucca_fm6.h point at these when the pass that packs them is not the one compiling) */
+uint8_t AF_L_DATA_B[LZ4_AFL_LEN ? LZ4_AFL_LEN : 1];
+/* the 15 px face: 6 316 B, in the pool -- the 96 KiB window has 1 512 B left and the pool 16 672, and AGENTS.md's
+ * floor for the pool is 8 KiB: 16 672 - 6 316 = 10 356 B still there. Read-only after the boot expansion. */
+uint8_t AF_M_DATA_B[LZ4_AFM_LEN ? LZ4_AFM_LEN : 1] __attribute__((section(".pool")));
+uint8_t FM6_FACTORY_B[LZ4_FM6F_LEN ? LZ4_FM6F_LEN : 1];
 
 static uint8_t lz4_tab_done;
 
@@ -52,6 +63,18 @@ static void lz4_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
     }
 }
 
+/* (FASE 7) THE FACE'S BITMAPS ARE .bss NOW, so anything that decodes a glyph needs them up. voices_boot() brings
+ * them, but a harness that draws text without going through it (tests/text_ref_test, ui_nav_test, theme_test,
+ * scl_test, the capture tools) would read zeros. This is the one place every glyph decode passes through, and the
+ * cost is a flag read per glyph, not per pixel. */
+void lz4_tables_init(void);
+
+void lz4_tables_need(void)
+{
+    if (!lz4_tab_done)
+        lz4_tables_init();
+}
+
 void lz4_tables_init(void)
 {
     if (lz4_tab_done)
@@ -61,6 +84,13 @@ void lz4_tables_init(void)
         lz4_expand((uint8_t *)PRESET_NAMES_BUF, LZ4_TAB_BLOB, LZ4_PN_CLEN);
     if (LZ4_FM6_CLEN)
         lz4_expand(FM6_ROMBANK_B, LZ4_TAB_BLOB + LZ4_PN_CLEN, LZ4_FM6_CLEN);
+    if (LZ4_AFL_CLEN)
+        lz4_expand(AF_L_DATA_B, LZ4_TAB_BLOB + LZ4_PN_CLEN + LZ4_FM6_CLEN, LZ4_AFL_CLEN);
+    if (LZ4_AFM_CLEN)
+        lz4_expand(AF_M_DATA_B, LZ4_TAB_BLOB + LZ4_PN_CLEN + LZ4_FM6_CLEN + LZ4_AFL_CLEN, LZ4_AFM_CLEN);
+    if (LZ4_FM6F_CLEN)
+        lz4_expand(FM6_FACTORY_B,
+                   LZ4_TAB_BLOB + LZ4_PN_CLEN + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN, LZ4_FM6F_CLEN);
 }
 
 #endif

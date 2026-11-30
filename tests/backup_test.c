@@ -19,6 +19,8 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 #define FELUCCA_FLASH 1
 #define PROJ_FUNB_WRITER 1                       /* (JIANT 0.6) the FUN8 image below is made of a FUNB */
 #include "../firmware/src/gfx.c"
+/* (FASE 7) the two big faces' bitmaps are rebuilt from their LZ4 pack at boot: the file the firmware links */
+#include "../firmware/src/lz4_tab.c"
 #include "../firmware/src/panel.c"
 #include "../firmware/src/ui.c"
 static void panel_setup(void) {}
