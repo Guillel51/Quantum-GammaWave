@@ -75,13 +75,24 @@ sacar 324 B de `.noinit` (`proj_slot` 15 360 + anillo de crash 660 en una ventan
 en el arranque; un SPL que no encuentra su VM puede reformatearla encima de `app.bin`. No hay evidencia para
 hacerlo y no se hace.
 
-### Las dos únicas salidas honestas
+### Qué queda por hacer, en orden (y qué no se hace)
 
-1. **Recortar función** (4-6 KB): es una decisión de producto, no de ingeniería. La cara S de la fuente
-   (8 920 B), los iconos (8 652 B), `UAC_FIR` (3 840 B) o los cuatro slots de proyecto (15 360 B de RAM) son
-   los candidatos con tamaño medido.
-2. **Conseguir evidencia de hardware** para tomar una franja de la VM del vendor: sólo con una unidad y una
-   lectura/escritura verificada, que este repositorio no tiene y no va a simular.
+Con `APP_SLOT` en el techo físico del área (`0x8EA91`) y las palancas medidas, el enlace es alcanzable: los
+7,3 KB de arriba dan una imagen de 581 221 B, **3 372 B de margen**. No es una decisión de producto: es trabajo
+de ingeniería acoplado, y en este orden:
 
-Mientras eso no pase, el árbol no linkea y no hay release. El orden de trabajo está abajo, y ningún umbral se
-mueve para que la suite diga verde.
+1. `FELUCCA_WINCACHE=0` con `RAMTEXT` subido 2 688 B (alcance 8 300 B) y su `LENGTH` bajado lo mismo.
+2. `APP_SLOT`, `XIP LENGTH`, `STOCK_APP_SIZE` y los tests de límites a `0x8EA91` (los 725 B que el área tiene
+   sin usar), con el mapa medido en este documento como evidencia.
+3. Pack de presets por campos (718 B) y las tablas a LZ4 con buffers mudados de `.bss` a `RAMTEXT`
+   (2 627 B entre iconos, cara S y los cinco arreglos que comprimen 20-45 %).
+4. `.noinit`: la ventana no crece (termina en `0x01C7FD50`). `WINCACHE=0` devuelve sólo los 48 B de `cv_win`;
+   los otros **276 B** hay que sacarlos de `proj_slot` (15 360 B, cuatro slots) o del anillo de crash (660 B),
+   y eso sí es una decisión de producto: un slot de proyecto menos o menos historial de crash.
+5. `BLOCK_PATH` de 34 582 a ≤ 34 380 (+202): el lector de tablas LZ4 en el bloque de mezcla.
+
+Nada de esto se declara hecho hasta que `./build.sh` salga verde **y** la suite no tenga grupos rojos.
+
+**Lo que no se hace:** ampliar el área hacia `0x93000` es sobrescribir la VM del vendor que el SPL lee en el
+arranque, y un SPL que no encuentra su VM puede reformatearla encima de `app.bin`. Sin una unidad y una lectura
+verificada no hay evidencia, y no se simula.
