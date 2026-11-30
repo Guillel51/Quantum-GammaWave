@@ -20,6 +20,17 @@ bits (~1,2–2 KB), `WINCACHE=0` (3 288 B, con su coste en px), presets por dife
 `ui_input_frame` (5–10 KB). **El rediseño de los motores de FASE 6 no se empezó**: cada página cuesta bytes y el
 árbol ya está por encima del slot; dibujar pantallas que no se pueden enlazar no se verifica.
 
+**Dónde están los bytes, medido tabla por tabla.** Se comprimieron con el compresor del propio proyecto las 63 200 B
+de `.rodata` sin reubicaciones, con ida y vuelta verificada: el mejor resultado es `AF_L_DATA` (4 948 → 4 051) y
+`FM6_FACTORY` (1 024 → 657), y **empaquetar datos no cierra la brecha**: con los 7 484 B de `.bss` libres el máximo
+es ~1,3 KB, y llevando los buffers a `POOL` ~1,9 KB. `GENRE`, `GP`, `DSTYLE`, `RECIPE`, `ICON_MAP`, `PAGES` y `TP`
+(11 096 B) **no se pueden empaquetar**: llevan punteros, y un puntero en `.rodata` es una dirección ya enlazada que
+ninguna copia en `.bss` reconstruye — hay que cambiar el puntero por un índice de 16 bits primero. `.noinit` no
+puede crecer: termina en `0x01C7FD50`, donde empieza `boot_info`. El censo de código (465 844 B) deja el margen en
+dos cuerpos: `ui_input_frame` (31 356 B) y `draw_columns` (14 136 B) pesan 6,7 veces la brecha. El plan completo, por
+bytes y por riesgo, y las cuatro decisiones que sólo puede tomar el dueño, en
+`docs/ESTADO_PLAN_9_FASES_2026-11-30.md`.
+
 ## Sin publicar — FASE 5/9: ADDITIVE y WHEEL, una página por cada página
 
 **Tres páginas que compartían un dibujo ahora tienen tres.** `graph_additive` y `graph_wheel` pintaban lo mismo en
