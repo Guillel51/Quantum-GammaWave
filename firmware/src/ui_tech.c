@@ -88,16 +88,22 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
             }
         cv_rrect(x + c - 2, y + c - 2, 5, 5, 2, heat_col(clamp(190 + hot / 2, 120, 250)), T_BG);
         break;
+    /* (FASE 7) THE TWO TUNNELS DO NOT WALK. Both took their size or their row from `ph & 3`, a sawtooth that
+     * repeated every four frames: DIGITAL's frames shrank and grew by 3 px and ANALOG's three rings stepped up
+     * and down 1 px, 25 times a second. On a still page that is not depth, it is a shake -- the report of the
+     * DLY emblems vibrating. The geometry is fixed now and what moves is the heat along the tunnel, which only
+     * moves when the bus does: `hot` is the delay's live repeat (fx_dly_gen), so a silent bus gives two frames
+     * that are the same pixels and a running one changes as its train passes. */
     case 10:                                                     /* DIGITAL: the crisp tunnel, square frames */
         for (i = 0; i < 4; i++) {
-            int32_t q = s - 8 - i * 4 - (int32_t)(ph & 3u);
+            int32_t q = s - 8 - i * 4;
             cv_frame(x + (s - q) / 2, y + (s - q) / 2, q, q, heat_col(clamp(110 + i * 30 + hot / 3, 40, 245)));
         }
         break;
     case 11:                                                     /* ANALOG: the same tunnel, rounded and warm */
         for (i = 0; i < 3; i++) {
             int32_t q = s - 9 - i * 5;
-            cv_rrect(x + (s - q) / 2, y + (s - q) / 2 + (int32_t)(ph & 3u) - 1, q, q, q / 3, T_BG,
+            cv_rrect(x + (s - q) / 2, y + (s - q) / 2, q, q, q / 3, T_BG,
                      heat_col(clamp(150 + i * 26 + hot / 3, 60, 245)));
         }
         break;

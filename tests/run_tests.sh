@@ -379,6 +379,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # FX page's meters at 0.9 / 10 / 60 %, the six blocks of FX > BUSES and the ADSR's attack (before and after).
     run "FX animation: chorus, the FX meters, the six BUSES blocks and the ADSR's attack, in pixels" \
         "$OUT/ui_render" --fxanim
+    # (FASE 7) the FX mini icons do not move on their own: the DLY emblem on pages 1/3 and 2/3 over five frames in
+    # every palette, and the four card icons of every FX page. The report was that they wobbled; before the fix the
+    # first check counted 518 changed pixels, and a test that cannot fail is not a test.
+    run "FX icons: the DELAY emblem and the cards hold their position, frame to frame, every palette" \
+        "$OUT/ui_render" --fxicons
     if python3 -c "import PIL" 2>/dev/null; then python3 tests/ui_render.py build/ui_new build/ui_slot; fi
     # (FASE 5) and the pixels themselves against the tracked baseline: the lint above cannot see a glyph table, a
     # palette or a 1 px offset that still parses as aligned. `ui_pixels.py --update` only when it was meant.

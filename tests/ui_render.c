@@ -3039,6 +3039,92 @@ static int home_main(void)
     return bad ? 1 : 0;
 }
 
+
+/* (FASE 7) THE FX MINI ICONS DO NOT MOVE ON THEIR OWN. The report was that the mini icons of FX > DLY, page 1/3
+ * and page 2/3, "wobble, vibrate and move erratically". It was not the four cards' 12 px icons -- param_icon() is
+ * constant per label and the cards drew the same pixels in every frame, which this measures too -- but the MODEL
+ * EMBLEM at the panel's bottom right (ui_tech.c, fx_emblem): its two tunnel kinds took their size or their row
+ * from `ui.frame & 3`, a four-frame sawtooth, so the rings stepped 1..3 px 25 times a second. This pins the
+ * property that was broken, on the two pages that showed it: with the bus at a constant level two frames are the
+ * SAME pixels, and the emblem still answers a change in the bus (fx_dly_gen is the repeat fx.c publishes). */
+static uint32_t an_box_diff(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
+{
+    int32_t x, y;
+    uint32_t n = 0;
+    for (y = y0; y < y1; y++)
+        for (x = x0; x < x1; x++)
+            if (host_screen[y * 240u + (uint32_t)x] != anA[y * 240u + (uint32_t)x])
+                n++;
+    return n;
+}
+static int fxicons_main(void)
+{
+    /* the emblem's plate: 26 px at (TK_X1 - 31, TK_Y1 - 30), with its 1 px rim -- the window is padded so a walk
+     * of a pixel or two in any direction still lands inside it */
+    static const struct { const char *name; } P[2] = {{"dly"}, {"dly2"}};
+    static const char *const FXS[] = {"fx", "fx_1", "fx_100", "dist", "chorus", "dly", "dly2", "slicer", "slbus",
+                                     "reverb_spring", "reverb_reso", "reverb_cloud", "reverb2", "master", "master_eq"};
+    uint32_t k, f, h, n;
+    state();
+    pal(UI_QUANTUM_INDEX);
+    song.g[G_DMIX] = 90;                            /* the bus is running: lvl is not 0 */
+    for (k = 0; k < 2u; k++) {
+        unsigned s = S_COUNT;
+        char what[80];
+        for (f = 0; f < S_COUNT; f++)
+            if (!strcmp(S_NAME[f], P[k].name)) { s = f; break; }
+        if (s >= S_COUNT) { printf("fxicons: no screen %s\n", P[k].name); return 2; }
+        setup(s);
+        n = 0;
+        for (f = 0; f < NPALETTES; f++) {          /* the emblem is drawn in heat_col: every palette, not one */
+            pal(f);
+            fx_dly_gen = 2;
+            draw(s);
+            an_shot();
+            for (h = 0; h < 5u; h++) {             /* five frames 40 ms apart, as the panel draws them */
+                fm1_ms += 40u;
+                draw(s);
+                n += an_box_diff(196, 156, 232, 192);
+            }
+        }
+        snprintf(what, sizeof what, "%s: the model emblem holds its position over five frames, every palette",
+                 P[k].name);
+        an_check(what, n == 0u, n);
+        pal(UI_QUANTUM_INDEX);
+        setup(s);
+        fx_dly_gen = 2;
+        draw(s);
+        an_shot();
+        fx_dly_gen = 5;                            /* the next repeat of the train: the emblem must answer it */
+        draw(s);
+        n = an_box_diff(196, 156, 232, 192);
+        snprintf(what, sizeof what, "%s: and it answers the live repeat (fx_dly_gen)", P[k].name);
+        an_check(what, n > 20u, n);
+        fx_dly_gen = 2;
+    }
+    /* THE FOUR CARDS: their 12 px icons sit at (CARD_X(c) + 5, Y_LABEL + 6) and must not move between frames
+     * either -- on every FX page, not only the two that were reported */
+    for (k = 0; k < sizeof FXS / sizeof FXS[0]; k++) {
+        unsigned s = S_COUNT;
+        char what[80];
+        for (f = 0; f < S_COUNT; f++)
+            if (!strcmp(S_NAME[f], FXS[k])) { s = f; break; }
+        if (s >= S_COUNT) continue;
+        setup(s);
+        draw(s);
+        an_shot();
+        fm1_ms += 40u;
+        draw(s);
+        n = 0;
+        for (f = 0; f < 4u; f++)
+            n += an_box_diff(3 + 59 * (int32_t)f + 5, 13 + 6, 3 + 59 * (int32_t)f + 5 + 12, 13 + 6 + 12);
+        snprintf(what, sizeof what, "%s: the four card icons do not move between frames", FXS[k]);
+        an_check(what, n == 0u, n);
+    }
+    printf("fxicons: %s\n", an_bad ? "FAILED" : "the FX mini icons hold their place and answer their effects");
+    return an_bad ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
@@ -3061,6 +3147,8 @@ int main(int argc, char **argv)
         return headers_main();
     if (argc > 1 && !strcmp(argv[1], "--announce"))
         return announce_main();
+    if (argc > 1 && !strcmp(argv[1], "--fxicons"))
+        return fxicons_main();
     if (argc > 1 && !strcmp(argv[1], "--fxanim"))
         return fxanim_main();
     static const char *const SHOW[] = {"GREY", "MONO", "GREEN", "PAPER", "NIGHT", "THERMAL", "GAMMA", "WRAITH", "QUANTUM"};   /* (NIGHT: #50, to review) */

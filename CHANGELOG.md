@@ -1,3 +1,27 @@
+## Sin publicar — FASE 7/9: los mini iconos de FX > DLY ya no tiemblan
+
+**El icono que vibraba no era un icono.** En `FX > DLY` 1/3 y 2/3, la única zona de la pantalla que cambiaba entre
+fotogramas consecutivos era una caja de 17 × 19 px en el ángulo del panel: el **emblema del modelo** (`fx_emblem`,
+`ui_tech.c`), cuyas dos formas de túnel tomaban su tamaño o su fila de `ui.frame & 3`, un diente de sierra que
+repite cada cuatro fotogramas: a 25 fps el túnel saltaba 1–3 px veinticinco veces por segundo. Medido: **518
+píxeles distintos cada cinco fotogramas**. Las cuatro tarjetas —los iconos de 12 px de `param_icon()` y
+`draw_column()`— no cambiaban **ni un píxel**, y la tira que se repinta al girar un mando empieza debajo del icono:
+las dos cosas se descartaron con medición, no por lectura del código.
+
+**La geometría es fija ahora y lo que se mueve es el calor**, que sólo se mueve cuando el bus suena (`fx_dly_gen`).
+Los fotogramas quietos no cambian: `ui_pixels.txt` sigue con **3 449 frames idénticos** (en el instante que el
+barrido dibuja, el contador viejo coincidía con el nuevo), y el barrido completo da **0 hallazgos de lint** y **0
+desvíos** en 4 261 800 mediciones de alineación.
+
+**Prueba nueva: `ui_render --fxicons`**, en `tests/run_tests.sh`: el emblema de las dos páginas mantiene su posición
+cinco fotogramas **en las 22 paletas**, responde a la repetición viva, y las cuatro tarjetas de 15 pantallas FX no
+se mueven entre fotogramas. Con el código viejo la prueba **falla con 518 px** (se comprobó volviéndolo a poner):
+una prueba que no puede fallar no es una prueba.
+
+Las demás partes del encargo (rediseño de los iconos y del resto de FX, botones en HOLD, batería, HOME y splash)
+siguen abiertas; el estado y el porqué están en `docs/FASE7_ICONOS_FX_2026-11-30.md` §6, y el rediseño de páginas
+sigue bloqueado por los **6 804 B** de XIP que documenta `docs/ESTADO_PLAN_9_FASES_2026-11-30.md`.
+
 ## Sin publicar — FASE 6/9: el release hasta el muro de flash, y builds reproducibles
 
 **El release ya no está bloqueado por una credencial: está bloqueado por 6 804 B.** Con el toolchain JieLi
