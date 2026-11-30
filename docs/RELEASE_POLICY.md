@@ -54,18 +54,34 @@ que se programa en el mismo `flash.bin` y se lee en el arranque del SPL. Ampliar
 significa sobrescribir la VM de fábrica, que es exactamente el tipo de cambio que no se puede declarar
 seguro sin una unidad. El camino es reducir código, no mover fronteras.
 
-## Lo que falta hoy, con números
+## Lo que falta hoy, medido palanca por palanca (2026-11-30)
 
-La imagen mide 588 524 B y el techo son 583 612 B: **4 912 B de más**, y para dejar margen hacen
-falta unos 9 000 B. Palancas medidas y disponibles (ninguna invisible es suficiente sola):
+La imagen mide **588 524 B**. El área de aplicación tiene 725 B sin usar (`0x8ED2B..0x8F000`), así que el
+techo físico real es `APP_SLOT = 0x8EA91` = **584 593 B**: hay que sacar **3 931 B** sólo para linkear, y unos
+5 900 B para dejar 2 KiB de margen.
 
-| palanca | ahorro | costo |
+| palanca | ahorro medido | qué cuesta |
 | --- | --- | --- |
-| ventana de caché apagada (`FELUCCA_WINCACHE=0`) | 3 288 B | quieto 21 440 → 29 952 px por frame (bajo el tope de 33 000, pero se nota) |
-| presets por diferencia (empacar `preset_t` por campos, no por bytes) | ~4-6 KB (estimado, **no medido**) | ninguno visible; toca `gen_preset_pack.py` y su reconstrucción |
-| etiquetas y `ICON_MAP` a índices de 16 bits con un blob único | ~1 400 B | ninguno visible; 46 sitios |
-| fuentes a 3 bpp | ~5 000 B | visible: el AA de 4 bpp es lo que se ve hoy |
+| ventana de caché apagada (`FELUCCA_WINCACHE=0`) | **3 808 B** | quieto 21 440 → 29 952 px/frame (bajo el tope 33 000); y `RAMTEXT` hay que subirlo 2 688 B (el chequeo de alcance exige 8 KiB: queda en 5 612) |
+| pack de presets por campos (bit-width por posición de byte) | **718 B** | nada visible; el pack por *diferencia* ya estaba hecho (7 789 B de 10 404), así que no hay 4-6 KB que recuperar: la estimación anterior era falsa |
+| etiquetas/`ICON_MAP` a índices de 16 bits | **~150 B** | nada visible, pero 46 sitios; los punteros son 46 × 4 B y las cadenas ya las fusiona `ld` |
+| tablas a LZ4 con su buffer en `RAMTEXT` (que `WINCACHE=0` deja libre) | iconos + cara S: **1 032 B**; `WT_COEF`+`BASS_ARCH`+`RECIPE`+`DSTYLE`+`PATTERNS`: **1 595 B** | 8 652 / 6 048 B de RAM; hoy `RAM` está en 1 552 libres contra suelo 4 096, así que primero hay que mudar buffers de `.bss` a `RAMTEXT` |
 
-La combinación sin costo visible (presets por diferencia + índices) debería cerrar los 4 912 B y dejar
-entre 300 B y 2 500 B, que todavía no es margen: por eso el próximo cambio mide primero el pack de
-presets y, si no alcanza solo, suma la ventana apagada. Es un cambio, no siete.
+Suma de todo lo anterior sin tocar funciones: **≈ 7 300 B** — pero exige, en el mismo cambio, mudar `RAMTEXT`,
+sacar 324 B de `.noinit` (`proj_slot` 15 360 + anillo de crash 660 en una ventana de 15 696) y bajar
+`BLOCK_PATH` de 34 582 a ≤ 34 380 (+202 sobre su presupuesto).
+
+**Lo que no da el mapa:** nada. Ampliar el área hacia `0x93000` es sobrescribir la VM del vendor que el SPL lee
+en el arranque; un SPL que no encuentra su VM puede reformatearla encima de `app.bin`. No hay evidencia para
+hacerlo y no se hace.
+
+### Las dos únicas salidas honestas
+
+1. **Recortar función** (4-6 KB): es una decisión de producto, no de ingeniería. La cara S de la fuente
+   (8 920 B), los iconos (8 652 B), `UAC_FIR` (3 840 B) o los cuatro slots de proyecto (15 360 B de RAM) son
+   los candidatos con tamaño medido.
+2. **Conseguir evidencia de hardware** para tomar una franja de la VM del vendor: sólo con una unidad y una
+   lectura/escritura verificada, que este repositorio no tiene y no va a simular.
+
+Mientras eso no pase, el árbol no linkea y no hay release. El orden de trabajo está abajo, y ningún umbral se
+mueve para que la suite diga verde.
