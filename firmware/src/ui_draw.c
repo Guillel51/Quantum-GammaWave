@@ -77,6 +77,13 @@ static __attribute__((noinline)) void draw_battery(int32_t bx)
      * report says the icon is too small). 13 rows is what the bar holds with a row of air above and below, and
      * the cells grow with it (5 x 7, 6 px apart): the same three states, readable from the front panel. */
     cv_rect(bx, y, 20, 13, ink);                        /* the body's outline, 1 px */
+    /* (FASE 2/3 bis, 2026-11-30) THE CORNERS ARE CUT. A 20 x 13 rectangle beside a 2 px tip read as a
+     * box with a handle; four corner pixels of BG turn it into a body (the same trick the cards' chamfer
+     * uses, one pixel instead of six). */
+    cv_rect(bx, y, 1, 1, T_BG);
+    cv_rect(bx + 19, y, 1, 1, T_BG);
+    cv_rect(bx, y + 12, 1, 1, T_BG);
+    cv_rect(bx + 19, y + 12, 1, 1, T_BG);
     cv_rect(bx + 1, y + 1, 18, 11, T_BG);               /* its inside, so the outline reads as a frame */
     if (lvl == 4) {                                     /* (v1.8.3) USB power: THE BOLT IS DRAWN, NOT CUT.
                                                          * It used to be three notches of BG punched out of the
@@ -93,8 +100,12 @@ static __attribute__((noinline)) void draw_battery(int32_t bx)
         cv_rect(bx + 10, y + 5, 3, 2, ink);             /* the neck, where the halves meet */
         cv_rect(bx + 7, y + 6, 5, 5, ink);              /* the foot, lower left, rows 6..10 */
     } else {
-        for (k = 0; k < lit; k++)                       /* the cells, from the left as the bars were */
-            cv_rect(bx + 2 + k * 6, y + 3, 5, 7, ink);
+        /* (FASE 2/3 bis) THE CELLS WARM UP. Three cells in one flat colour read as "some bars on" and the
+         * level -- the whole point of the icon -- had to be counted. From two cells up each one takes a step
+         * of the Quantum heat ramp, so the eye reads the level as a shape, not as a number; one cell down
+         * (the low state) keeps ACCENT, which is the warning and must stay one thing. */
+        for (k = 0; k < lit; k++)
+            cv_rect(bx + 2 + k * 6, y + 3, 5, 7, lvl >= 2 ? heat_col(50 + (int32_t)k * 20) : ink);
     }
     cv_rect(bx + 20, y + 4, 2, 5, ink);                 /* the tip */
 }

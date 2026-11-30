@@ -56,8 +56,10 @@ seguro sin una unidad. El camino es reducir código, no mover fronteras.
 
 ## Lo medido en v2.30.0, palanca por palanca (2026-11-30)
 
-La imagen mide **584 152 B** en un slot de **584 306 B**: linkea con **154 B libres** (v2.32.0; en v2.30.0 eran
-584 148 y 158 B, los cuatro bytes que creció la tabla de niveles al pasar de 298 a 302 presets). El `APP_SLOT` pasó de
+La imagen mide **580 184 B** en un slot de **584 306 B**: linkea con **4 122 B libres**, y `.data+.bss` queda en
+**94 152 B de 98 304** (4 152 libres). Es la v2.33.0, con `FELUCCA_UAC=0`: la entrada de audio USB fuera del
+build publicado (decisión de producto) devolvió 3 968 B de imagen y 2 624 B de RAM de una vez (los 96 B de la batería rediseñada van descontados). Antes de ella,
+v2.32.1 medía 584 152 B con 154 libres (y v2.30.0, 584 148 con 158). El `APP_SLOT` pasó de
 `0x8E7BC` (583 612) a `0x8EA72` (584 306), que es el área `0x04000..0x93000` completa menos lo que el paquete
 oficial pone alrededor de `app.bin` (`app_area_head` 0x120, `cfg_tool.bin` 383 B, bloque de cfg 96 + 655 B de
 tabla de EQ). La VM del vendedor en `0x93000` no se movió: no hay evidencia de hardware para tocarla y no se toca.

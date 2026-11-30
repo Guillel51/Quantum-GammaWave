@@ -24,7 +24,13 @@
 #define FELUCCA_CDC 0
 #endif
 #ifndef FELUCCA_UAC
-#define FELUCCA_UAC 1            /* USB audio input: the master output, 16-bit stereo 44.1 kHz (usb.c) */
+/* (FASE 1/3 bis, 2026-11-30) 0: THE PRODUCT DECISION. The USB audio input (the master output streamed as 16-bit
+ * stereo 44.1 kHz over the USB cable, usb.c) is off in the shipped build. It was the last feature that could
+ * give the image room: measured on the AC791N link, with it 584 152 B of a 584 306 B slot (154 free) and 32 B
+ * before the vendor VM; without it 579 930 B (4 376 free). A diagnosis build sets FELUCCA_UAC=1 (build.sh) and
+ * gets it back, exactly as FELUCCA_CDC above. USB still enumerates for MIDI IN/OUT, the drive and the serial
+ * side when that one is on: this flag removes the audio class only. */
+#define FELUCCA_UAC 0
 #endif
 #ifndef FELUCCA_UAC_TONE
 #define FELUCCA_UAC_TONE 0       /* bench: the USB input sends test triangles instead of the music */
@@ -48,7 +54,7 @@
  * full. `python3 tests/release_due.py` says whether there is work on the line that has not shipped, and
  * every release must leave margin in that area for the next one. */
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v2.32.1" /* QUANTUM GAMMAWAVE FM-1 (lineage: Pocket GammaWave, JIANT, Felucca): splash, menu,
+#define FELUCCA_VERSION "v2.33.0" /* QUANTUM GAMMAWAVE FM-1 (lineage: Pocket GammaWave, JIANT, Felucca): splash, menu,
                                     * console, editor, site, installer and emulator. This define is the single source
                                     * of the version: the package name, its manifest, the site, the installer and the
                                     * tag all derive from it (docs/VERSIONING.md). v2.5.0 opens the line that closes the

@@ -1,3 +1,35 @@
+## v2.33.0 — la entrada de audio USB, fuera: 4 KiB de imagen y 2,5 KiB de RAM, y la batería rediseñada
+
+**Decisión de producto: `FELUCCA_UAC=0`.** La entrada de audio USB —el master transmitido por el cable como
+PCM de 16 bits a 44,1 kHz— queda apagada en el build publicado, con el mismo patrón que ya tenía el
+consola de diagnóstico: un build de diagnóstico pone `FELUCCA_UAC=1` y la recupera. USB sigue enumerando
+para MIDI IN/OUT y para el almacenamiento.
+
+Medido en el enlace AC791N (`./build.sh`, mapa y `_bss_end` del propio build):
+
+| | antes (2.32.1) | después |
+| --- | --- | --- |
+| imagen | 584 152 B (154 libres) | **580 184 B (4 122 libres)** |
+| `.data+.bss` | 96 776 B (1 528 libres) | **94 152 B (4 152 libres)** |
+
+**Los 320 goldens de audio no cambian: 0 cambiados, 0 perdidos, 0 fallas de salud, 0 de voces/ruteo.** La
+entrada de audio no estaba en la cadena de la salida, y la medición lo confirma en vez de suponerlo.
+
+### La batería, rediseñada
+
+`draw_battery()` conserva su idea (dibujada, no un glifo; 20 × 13 en la barra de 16) y gana lo que le
+faltaba para leerse de un vistazo:
+
+- **Esquinas recortadas**: cuatro píxeles de fondo, como el chaflán de las tarjetas. Una caja de 20 × 13
+  junto a un terminal de 2 px leía como caja con asa; ahora lee como cuerpo.
+- **Las celdas se calientan**: de dos celdas para arriba cada una toma un paso de la rampa de calor de
+  Quantum (50, 70, 90), así el nivel se lee como forma y no hay que contarlas. Una sola celda —el estado
+  bajo— sigue en ACCENT: es el aviso y tiene que ser una sola cosa. El estado USB conserva su rayo.
+
+2 969 de los 3 449 frames del barrido cambian, y es lo esperado: la batería vive en la cabecera y la
+cabecera está en casi todas las pantallas. El lint (0 hallazgos), la alineación (4 261 800 medidas, 0
+desplazadas) y el resto del barrido siguen en verde.
+
 ## v2.32.1 — el área de la aplicación, medida: 32 B antes de la VM del vendedor
 
 Sin cambios de producto: esta entrega es la auditoría del mapa y la corrección de un número que no era cierto.
