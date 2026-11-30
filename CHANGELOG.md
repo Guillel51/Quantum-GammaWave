@@ -1,3 +1,35 @@
+## v2.33.1 — la primera extracción de `draw_columns`, medida: 96 B y ni un píxel movido
+
+La prueba que faltaba del refactor, hecha sobre un bloque real en vez de sobre una intuición. El bloque de
+**AUTO LIST** (45 líneas, el más autocontenido de `draw_columns`) sale a `dc_events()`, una función propia con
+su propio `val`, `__attribute__((noinline, cold))` —corre una vez por frame como mucho— y su sección
+`.text.cold` (el compilador la puso aparte: 648 B).
+
+| medida | antes | después |
+| --- | --- | --- |
+| `.text.draw_columns` | 13 956 B | **13 360 B** (−596) |
+| `.text.cold.dc_events` | — | 648 B |
+| imagen | 580 184 B | **580 088 B** (−96) |
+
+**Lo que esto dice del camino que pedías, y por qué no lo seguí 20 veces más:** el código extraído es el mismo
+código, así que la extracción devuelve lo que cuesta (596 de 648) y sólo gana lo que el compilador ahorra en
+presión de registros y en relleno de alineación: 96 B por bloque. A ese ritmo, 2 KiB pedirían **veinte**
+extracciones —veinte builds de cuatro minutos— para un neto que tiende a cero: no hay duplicación que
+factorizar (medido antes: 8 997 instrucciones en `ui_input_frame` sin una sola secuencia de seis que se repita
+más de dos veces).
+
+**Verificación de esta extracción:** 320 goldens de audio **0 cambiados**, 3 449 frames de `ui_pixels`
+**idénticos a la línea base**, barrido de UI con 0 hallazgos de lint y 4 261 800 medidas de alineación con 0
+desplazadas. La extracción se queda porque es gratis y deja `draw_columns` 596 B más chico y más legible; no se
+presenta como la solución del margen.
+
+### Instalador y emulador
+
+Comprobados en el árbol de 2.33.0, no supuestos: `site/webapp/installer/index.html` lleva
+`meta.version 2.33.0`, el paquete `felucca-2.33.0.fwsc` con su sha256 y `site/emulator/index.html` declara
+`v2.33.0` con el WASM de ese commit (`d431cc25…`, 1 380 456 B). Cada release los regenera con
+`make_release.py --sync`; esta los vuelve a regenerar para 2.33.1.
+
 ## v2.33.0 — la entrada de audio USB, fuera: 4 KiB de imagen y 2,5 KiB de RAM, y la batería rediseñada
 
 **Decisión de producto: `FELUCCA_UAC=0`.** La entrada de audio USB —el master transmitido por el cable como

@@ -1053,6 +1053,50 @@ static __attribute__((noinline)) void draw_foot(void)
     cv_blit(0, Y_FOOT);
 }
 /* the EDIT layer's cards (ui_layer.c): ENG (the engine), No. (its sounds: KNOB 2's list), FAV, an empty card */
+/* (FASE 1/3 ter, 2026-11-30) THE SCREEN'S OWN CARDS, OUT OF THE DISPATCHER. draw_columns was 13 956 B, and most
+ * of it was one branch per screen: the four cards of AUTO LIST, of STEP CHANCE, of the MOTION page. They share
+ * nothing but the buffer, so each one moves here as its own function with its own `val`. `cold` is the honest
+ * attribute -- these run once a frame at most, and it lets the compiler spend size, not speed, on them. */
+static __attribute__((noinline, cold)) void dc_events(void)
+{
+    const track_t *t = TSEL;
+    char val[12];
+    const char *unit;
+    uint8_t idx[MOTION_MAX];
+    uint32_t n = ev_rows(idx), r = ev_row(n), step, id;
+    int16_t v;
+    char nm[12];
+    const param_desc_t *d;
+    if (r < n) {
+        const motion_event_t *e = &motion.event[idx[r]];
+        fmt_int(val, (int32_t)r + 1);
+        str_cpy(val + str_len(val), "/", 4);
+        fmt_int(val + str_len(val), (int32_t)n);
+        step = MOTION_STEP(e);
+        id = MOTION_ID(e);
+        v = MOTION_VAL(e);
+    } else {
+        ev_fix();
+        str_cpy(val, "ADD", sizeof val);
+        step = ui.ev_step;
+        id = ui.ev_id;
+        v = id < P_COUNT ? motion_base_value(t, id) : 0;
+    }
+    draw_column(0, "ROW", val, "", VAL(0u), -1, ICON_AUTO);
+    fmt_int(val, (int32_t)step + 1);
+    draw_column(1, "STEP", val, "", r < n || step < (uint32_t)t->p[P_SLEN] ? VAL(1u) : T_DIM, -1, ICON_AUTO);
+    if (id >= P_COUNT || !ev_id_ok(t, id)) {
+        draw_column(2, "PARAM", "--", "", T_DIM, -1, ICON_AUTO);
+        draw_column(3, "VALUE", "--", "", T_DIM, -1, ICON_AUTO);
+        return;
+    }
+    ev_name(t, id, nm);
+    draw_column(2, "PARAM", nm, "", VAL(2u), -1, ICON_AUTO);
+    d = track_desc(t, id);
+    param_format(d, v, val, &unit);
+    draw_column(3, r == n ? "VALUE" : (motion.event[idx[r]].param & MOTION_LOCK) ? "LOCK" : "AUTO", val, unit,
+                r < n ? VAL(3u) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
+}
 static __attribute__((noinline)) void draw_columns(void)
 {
     uint32_t c;
@@ -1222,41 +1266,7 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (cur_page()->graph == GR_EVENTS) {              /* AUTO LIST (ui_events.c): ROW STEP PARAM VALUE */
-        const track_t *t = TSEL;
-        uint8_t idx[MOTION_MAX];
-        uint32_t n = ev_rows(idx), r = ev_row(n), step, id;
-        int16_t v;
-        char nm[12];
-        const param_desc_t *d;
-        if (r < n) {
-            const motion_event_t *e = &motion.event[idx[r]];
-            fmt_int(val, (int32_t)r + 1);
-            str_cpy(val + str_len(val), "/", 4);
-            fmt_int(val + str_len(val), (int32_t)n);
-            step = MOTION_STEP(e);
-            id = MOTION_ID(e);
-            v = MOTION_VAL(e);
-        } else {
-            ev_fix();
-            str_cpy(val, "ADD", sizeof val);
-            step = ui.ev_step;
-            id = ui.ev_id;
-            v = id < P_COUNT ? motion_base_value(t, id) : 0;
-        }
-        draw_column(0, "ROW", val, "", VAL(0u), -1, ICON_AUTO);
-        fmt_int(val, (int32_t)step + 1);
-        draw_column(1, "STEP", val, "", r < n || step < (uint32_t)t->p[P_SLEN] ? VAL(1u) : T_DIM, -1, ICON_AUTO);
-        if (id >= P_COUNT || !ev_id_ok(t, id)) {
-            draw_column(2, "PARAM", "--", "", T_DIM, -1, ICON_AUTO);
-            draw_column(3, "VALUE", "--", "", T_DIM, -1, ICON_AUTO);
-            return;
-        }
-        ev_name(t, id, nm);
-        draw_column(2, "PARAM", nm, "", VAL(2u), -1, ICON_AUTO);
-        d = track_desc(t, id);
-        param_format(d, v, val, &unit);
-        draw_column(3, r == n ? "VALUE" : (motion.event[idx[r]].param & MOTION_LOCK) ? "LOCK" : "AUTO", val, unit,
-                    r < n ? VAL(3u) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
+        dc_events();
         return;
     }
     if (cur_page()->graph == GR_MOTION) {
