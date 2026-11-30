@@ -151,6 +151,46 @@ Consecuencia: `APP_SLOT` no puede crecer ni 33 B, y el área **no se toca**.
 medible. `-Oz`, `-ffunction-sections`, `-fdata-sections` y `--gc-sections` ya estaban puestos, y `-flto` ya
 se midió peor (+340 B, ver la nota de `CFLAGS`).
 
+### El camino compuesto, medido: liberar .bss para empacar la cara S — NO EXISTE (2026-11-30)
+
+Se pidió medir la vía que quedaba a medias en este documento: liberar RAM de `.bss` (una tabla que hoy se
+calcula al arranque) y gastarla en empacar en LZ4 la cara de fuente de 16 px. Las dos mitades, medidas por
+separado con el build de 2.33.1:
+
+| pieza | número medido |
+| --- | --- |
+| `AF_S_DATA` (la cara de 16 px) | 8 920 B |
+| lo que ocupa empacada (LZ4 del propio `tools/lz4blk.py` sobre los bytes del header generado) | **6 582 B** |
+| **lo que ahorra de XIP** | **2 338 B** |
+| RAM que necesita (el buffer donde se expande al arrancar) | **8 920 B** |
+| `.bss` libre hoy (2.33.1, con `FELUCCA_UAC=0`) | **4 152 B** |
+
+**El suelo de RAM ya está cumplido, y ese es el primer dato que cambia la pregunta:** con `FELUCCA_UAC=0`
+`.data+.bss` bajó de 96 776 a 94 152 B, o sea **4 152 B libres contra un suelo de 4 096**. Los 1 528 B eran
+de la 2.32.1, antes de sacar la entrada de audio USB.
+
+**Y el compuesto no cierra, por aritmética:** empacar la cara pide 8 920 B contiguos y hay 4 152. Para juntar
+la diferencia hay que liberar 4 768 B de `.bss`, y el único candidato de ese tamaño es `fm6_exp2_tab`
+(4 100 B, tabla de `2^(k/1024)` en Q30 que `fm6_core.c` calcula al arrancar). Volverla `const` la mueve a
+XIP: **+4 100 B de imagen** para **−4 100 B de RAM**, y entonces:
+
+| escenario compuesto | RAM libre | imagen |
+| --- | --- | --- |
+| hoy | 4 152 | 580 088 B (4 218 libres) |
+| `fm6_exp2_tab` a `const` | 8 252 | 584 188 B (−2 138) |
+| + empacar `AF_S` (8 920 B de buffer) | 8 252 − 8 920 = **−668** | 584 188 − 2 338 = 581 850 B |
+
+Es decir: **rompe el suelo de RAM por 668 B** y deja la imagen prácticamente donde estaba (el ahorro de la
+cara, 2 338 B, se come casi entero el costo de mover la tabla, 4 100 B). Además `fm6_exp2_tab` alimenta la
+interpolación de `fm6_exp2()`: moverla no cambia una sola muestra, pero cuesta justo lo que se quiere ganar.
+
+**La única forma de que la cara S dé XIP sin pagar RAM es empacarla por glifo**, no entera: un bloque LZ4 por
+glifo con su tabla de offsets (95 glifos × 2 B ≈ 190 B de XIP) y un buffer de decodificación de unas decenas
+de bytes, con caché del último glifo. Ahorraría del orden de **2 100 B de XIP por ~200 B de RAM** y es la
+palanca que sí existe, pero no es un cambio de tabla: es reescribir el camino de dibujo de `cv_text` y sus
+métricas, con los 3 449 frames como única prueba aceptable. Queda anotada como el siguiente trabajo real, no
+como un ajuste.
+
 ### El orden que se siguió y el que sigue
 
 Versión → `./build.sh --release 2.30.0` → `make_release.py --sync` → `--check` → `coherence_check.py` →

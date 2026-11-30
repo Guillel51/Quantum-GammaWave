@@ -1,3 +1,25 @@
+## v2.33.2 — el camino compuesto de RAM/XIP, medido: no existe (y el suelo de RAM ya está verde)
+
+Pregunta: liberar `.bss` y gastarlo en empacar la cara de fuente de 16 px, ¿cierra el suelo de RAM y libera
+XIP a la vez? **Medido con el build de 2.33.1: no.** Primero, el suelo de RAM ya se cumple —`FELUCCA_UAC=0`
+dejó `.data+.bss` en 94 152 B de 98 304, o sea **4 152 B libres contra un suelo de 4 096**—; los 1 528 B eran
+de 2.32.1. Segundo, la aritmética del compuesto:
+
+| pieza | bytes |
+| --- | --- |
+| `AF_S_DATA` | 8 920 |
+| empacada (LZ4 sobre los bytes del header generado) | 6 582 → **ahorra 2 338 de XIP** |
+| buffer que necesita en RAM | 8 920 |
+| `.bss` libre | 4 152 |
+
+Para juntar los 8 920 hay que liberar 4 768, y el único candidato es `fm6_exp2_tab` (4 100 B): volverla
+`const` cuesta +4 100 B de imagen y deja el suelo de RAM en **−668 B**, con la imagen ganando sólo 2 338 B.
+El escenario compuesto empeora las dos cosas. El detalle está en `docs/RELEASE_POLICY.md`, con la única
+variante que sí existe (empacar por glifo, ~2 100 B de XIP por ~200 B de RAM, y una reescritura del camino de
+`cv_text` que no es un cambio de tabla).
+
+Sin cambios de producto: esta entrega es la medición y su documento.
+
 ## v2.33.1 — la primera extracción de `draw_columns`, medida: 96 B y ni un píxel movido
 
 La prueba que faltaba del refactor, hecha sobre un bloque real en vez de sobre una intuición. El bloque de
