@@ -744,8 +744,15 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
                 ix = max_lx - lw - ICON_GAP - ICON_CELL;   /* a long label: MOTION's icon moves left */
             if (!gw_rotary && FELUCCA_ICONS && ic != ICON_NONE && ix >= 1 && ix + ICON_CELL + ICON_GAP + lw <= max_lx) {
                 GFX_HOOK_ALIGN(ix, cy, ix, cy + chh, AL_V, "card icon on its label's line");
-                lx = ix + cv_icon_in(ix, cy, 0, chh, ICON_CELL, ic,   /* its ink on the label's line */
-                                     mot ? (hot ? T_ACCENT : T_THEME) : lc, T_SURF) + ICON_GAP;
+                /* (FASE 2/3, 2026-11-30) THE LABEL CLEARS THE ICON'S CELL, NOT ITS INK. The advance used to be
+                 * whatever cv_icon_in() returned, and a glyph whose ink is narrower than the 12 px cell (the
+                 * DELAY page 2/3 cards: WIDE, PITCH, SPRAY) left the label starting inside the cell, so the
+                 * icon was painted over the word's second letter -- "W DE", "P TCH", "S RAY". The icon's box
+                 * is ICON_CELL wide by construction; advancing by it is what the fit test above already
+                 * assumed, and the two now agree. */
+                cv_icon_in(ix, cy, 0, chh, ICON_CELL, ic,   /* its ink on the label's line */
+                           mot ? (hot ? T_ACCENT : T_THEME) : lc, T_SURF);
+                lx = ix + ICON_CELL + ICON_GAP;
             }
             if (mot && !hot)                            /* (1.1.1-GW, issue #2: values that moved by themselves went
                                                          * unnoticed) the label in the theme colour too */

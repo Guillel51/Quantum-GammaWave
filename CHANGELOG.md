@@ -1,3 +1,19 @@
+## v2.31.0 — la etiqueta de una tarjeta deja de arrancar dentro del icono
+
+**El defecto que se veía como "los mini iconos se tambalean" en FX > DELAY 2/3.** No era la animación: la
+etiqueta de la tarjeta arrancaba en el borde de la celda del icono, no después. `draw_column` avanzaba el
+texto por lo que devolvía `cv_icon_in()` —el avance de la tinta de ese glifo— en vez de por la celda de
+12 px que el propio test de encaje ya daba por ocupada, así que en cualquier glifo de tinta angosta el icono
+se pintaba encima de la segunda letra: **W DE, P TCH, S RAY** en DELAY 2/3, y lo mismo en toda tarjeta con
+icono y etiqueta de cuatro o cinco letras. Ahora avanza `ICON_CELL + ICON_GAP`, que es exactamente lo que el
+encaje comprueba antes de dibujar.
+
+**Verificado:** barrido completo de `tests/ui_render` —216 pantallas × 22 paletas, **0 hallazgos de lint,
+4 261 800 medidas de alineación con 0 desplazadas**, 0 píxeles fuera de gris en GREY/MONO—; `tests/ui_pixels.txt`
+actualizado en los 140 frames que cambian (las tarjetas con icono, todas a mejor: la etiqueta se lee entera);
+imagen 584 148 B de 584 306 B, sin cambio de tamaño. Capturas del sitio y del README rehendidas desde este
+build (`tools/fw_shots.py --render`, `tools/generate_screenshots.py`).
+
 ## v2.30.1 — el ISR de audio cobra menos por bloque, y la contabilidad sale de su cuerpo
 
 **Qué cambia, medido en el build AC791N:** el bucle que renderiza la media trama en `fm1_alnk0_irq` pagaba
