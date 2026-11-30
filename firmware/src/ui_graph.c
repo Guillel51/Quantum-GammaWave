@@ -2620,41 +2620,541 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     }
 }
 
-/* (1.2.6) ADDITIVE's EDIT pages: the eight partials as bars, the spectrum the engine is playing, in the
- * same language as WHEEL's drawbars. Each bar is one harmonic, its height the gain add_block normalised
- * (a partial the profile leaves out shows as a stub), and the whole row lights in the accent while the
- * knob that moves the spectrum is being turned. */
+/* (FASE 5/9) THE TWO ADDITIVE ENGINES GET A PICTURE EACH, AND NOT THE SAME ONE ON ALL THREE PAGES.
+ * ADDITIVE sums eight sines whose spectrum is the sound (eng_additive.c) and WHEEL sums nine tonewheel bars
+ * (eng_wheel.c). They shared one drawing each -- eight bars, nine bars -- shown whatever page was up, so
+ * SPECTR / TILT / DECAY / STRETCH, CUT / RES / DRIVE / SUB, EVOLVE / RULE, and on WHEEL the registration,
+ * the percussion, the rotor and the character were all changed blind. Now each page shows what its four knobs
+ * do, from the DSP's own numbers:
+ *
+ *   PARTIAL  the spectrum on a FREQUENCY axis (log, the partials move apart with STRETCH), with the profile
+ *            after 0.8 s of DECAY drawn behind each bar, TILT's slope crossing it, and the harmonic ruler
+ *   TONE     the same spectrum on the FILTER's own axis, under the filter's response (CUT, RES), with DRIVE's
+ *            transfer curve (softclip itself) and SUB's level in the corner
+ *   CHAR     EVOLVE's road of the eight profiles with the cursor walking it, RULE's generated profile and the
+ *            eight DRAW levels, all three as what they are
+ *
+ *   BARS     the nine drawbars as towers with their footage and their 0..8 digit, grouped SUB / BODY / TOP with
+ *            the offsets, the percussion strike on its bar, and the registration's own waveform below
+ *   TONE     PERC's envelope on its own time axis, CLICK's burst at the contact, DRIVE's transfer curve, and
+ *            the two rotors turning at the speeds the DSP runs (their phases are drw_t's)
+ *   CHAR     LEAK's crosstalk drawn as side lobes on every bar (the same sum wheel_block makes), ROTOR+'s
+ *            multiplying rings and P.DCY's tail length
+ *
+ * Every number read here is the one the DSP runs: ad_gains(), drw_bars() and drw_perc() are the engines' own
+ * functions (eng_additive.c, eng_wheel.c), not a second copy of their laws, so a bar cannot show a level the
+ * voice does not play; drw_t[] is read only for the rotors' live phase and ad_t[].eph for EVOLVE's place. Nothing is random, no layer
+ * moves on its own, and the signatures are extended below so a rotor or a drifting spectrum is redrawn while it
+ * moves and a still page costs nothing. */
+
+/* (FASE 5/9) e^-x on x = i/4, 0..8: the spectral decay ADDITIVE's DECAY makes on harmonic k over 0.8 s
+ * (the engine's own law: d -= d * (DECAY * k / 4) / 32768 a block, 1103 blocks) */
+static const uint16_t AG_DEC[33] = {32768, 25520, 19875, 15479, 12055, 9388, 7312, 5694, 4435, 3454, 2690,
+                                    2095, 1631, 1271, 990, 771, 600, 467, 364, 283, 221, 172, 134, 104, 81, 63,
+                                    49, 38, 30, 23, 18, 14, 11};
+/* log2(r) x 1024, r = 1.0, 1.5, .. 8.5 (the half step the stretch's ratio is interpolated on) */
+static const uint16_t AG_LG2R[16] = {0, 599, 1024, 1354, 1623, 1851, 2048, 2222, 2378, 2518, 2647, 2765, 2875,
+                                     2977, 3072, 3162};
+/* log2(r) x 1024 of a ratio r x 1024 (1.0 .. 8.5): a straight line between the table's half steps */
+static int32_t ag_lg2r(int32_t r)
+{
+    int32_t i = (r - 1024) / 512, f;
+    if (i < 0)
+        return 0;
+    if (i >= 15)
+        return AG_LG2R[15];
+    f = (r - 1024) % 512;
+    return AG_LG2R[i] + (AG_LG2R[i + 1] - AG_LG2R[i]) * f / 512;
+}
+/* a 3-D column: the shadow lane under it, the body in bands (lit at the head, the accent at the foot), a lit
+ * 1 px edge on the left and the shaded one on the right, and a bright head line. Rects only: a rounded cell
+ * would make every label that stands beside a bar "spill" in the layout lint, and the depth is in the light. */
+static void ag_col(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint16_t lit)
+{
+    int32_t k, n = h >= 24 ? 5 : h >= 12 ? 3 : 1;
+    if (h <= 0)
+        return;
+    for (k = 0; k < n; k++) {
+        int32_t a = y + h * k / n, b = y + h * (k + 1) / n;
+        cv_rect(x, a, w, b - a, ux_mix(c, lit, (n - 1 - k) * 30 / (n > 1 ? n - 1 : 1)));
+    }
+    cv_rect(x, y, 1, h, ux_mix(c, lit, 62));
+    cv_rect(x + w - 1, y + 1, 1, h - 1, ux_mix(c, T_BG, 45));
+    cv_rect(x, y, w, 1, lit);
+}
+/* the empty slot a column stands in: its floor and its back, so a silent partial still reads as a position */
+static void ag_slot(int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    cv_rect(x, y, w, h, ux_mix(T_SURF, T_BG, 26));
+    cv_rect(x, y + h - 1, w, 1, T_RAISE);
+}
+/* ADDITIVE's spectrum as the engine has it: partial k's gain (ad_gains, the block's own maths: the page shows
+ * the level the voice plays, before any block has run too), its stretched ratio x 1024, and the peak for the
+ * scale */
+static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq)
+{
+    int32_t k, mx = 1, str = clamp((int32_t)t->p[P_E3], 0, 127);
+    ad_gains(t->p, (uint32_t)ad_part(t), g);
+    for (k = 0; k < 8; k++) {
+        uint32_t r = (uint32_t)(k + 1) * 1024u +
+                     ((uint32_t)((k + 1) * (k + 1)) - 1u) * (uint32_t)str * 48u / 127u;
+        rq[k] = (int32_t)r;
+        if (g[k] > mx)
+            mx = g[k];
+    }
+    return mx;
+}
+#define AG_C4 345                        /* C4 on the filter's axis: 0..1000 over CUT 0..127 (30 Hz .. 16 kHz) */
+#define AG_OCT 110                       /* one octave on that axis */
+/* PARTIAL: the spectrum, and the three shapes that move it. x is FREQUENCY (log): STRETCH pulls the partials
+ * apart where they really sit, so a bell's eighth partial is seen to leave the octave it belongs to. */
+static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t c)
+{
+    int32_t k, x0 = 18, span = 202, base = 92, top = 24, g[8], rq[8], pos[8], mx, prev = 0;
+    int32_t tilt = clamp((int32_t)t->p[P_E1], 0, 127) - 64, dec = clamp((int32_t)t->p[P_E2], 0, 127);
+    int hot = ui.hot_t && cur_page()->id[0] == P_E0;
+    char b[24];
+    mx = ag_spec(t, g, rq);
+    for (k = 0; k < 8; k++)
+        pos[k] = x0 + ag_lg2r(rq[k]) * span / 3166;
+    /* the ruler: the octaves the partials would sit on if the spectrum were harmonic */
+    cv_rect(x0 - 8, base + 1, span + 12, 1, T_RAISE);
+    for (k = 1; k <= 3; k++) {
+        int32_t x = x0 + k * 1024 * span / 3166;
+        cv_rect(x, base - 3, 1, 4, T_GRID);
+        fmt_int(b, 1 << k);
+        str_cpy(b + str_len(b), "x", sizeof b - str_len(b));
+        cv_text(x - 6, base + 4, &AF_S, b, T_DIM);
+    }
+    /* the spectrum after 0.8 s of DECAY, behind: what the ear hears once the strike has passed */
+    for (k = 0; k < 8; k++) {
+        int32_t h = g[k] * 60 / mx, d = dec * (k + 1) * 1103 / 32768, h2;
+        if (d > 32)
+            d = 32;
+        h = h < 3 && g[k] ? 3 : h;
+        h2 = h * AG_DEC[d] >> 15;
+        ag_slot(pos[k] - 6, base - 60, 13, 60);
+        if (h2)
+            cv_rect(pos[k] - 5, base - h2, 11, h2, ux_mix(c, T_SURF, 62));
+    }
+    /* TILT: partial k is scaled by (1 + TILT * k / 32); the guide is that law across the eight of them */
+    {
+        int32_t q0 = clamp(1024 + tilt * 16, 96, 8192), q1 = clamp(1024 + tilt * 128, 96, 8192);
+        int32_t y0 = base - 8 - (q0 < 1024 ? q0 : 1024) * 46 / 1024;
+        int32_t y1 = base - 8 - (q1 < 1024 ? q1 : 1024) * 46 / 1024;
+        if (tilt)
+            cv_line(PANEL_X0 + 2, y0, PANEL_X0 + PANEL_W - 2, y1, ux_mix(T_ACCENT, T_SURF, 45));
+    }
+    /* the bars, their live gain (the envelope's head, which the decay moves per voice) and their tops joined */
+    for (k = 0; k < 8; k++) {
+        int32_t h = g[k] * 60 / mx;
+        if (g[k])
+            h = h < 3 ? 3 : h;
+        if (h)
+            ag_col(pos[k] - 5, base - h, 11, h, hot ? T_ACCENT : c, ux_mix(hot ? T_ACCENT : c, T_TEXT, 48));
+        if (k && h)
+            cv_line_t(pos[k - 1] - 5, base - (g[k - 1] * 60 / mx), pos[k] - 5, base - h, T_THEME, 1);
+        prev = h;
+    }
+    (void)prev;
+    cv_text(14, 5, &AF_S, "SPECTRUM", T_MID);
+    fmt_int(b, clamp((int32_t)t->p[P_E0], 0, 127) * 100 / 127);
+    cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
+    str_cpy(b, "TILT ", sizeof b);
+    fmt_int(b + 5, tilt);
+    cv_text(14, 107, &AF_S, b, tilt ? T_TEXT : T_DIM);
+    str_cpy(b, "DEC ", sizeof b);
+    fmt_int(b + 4, dec * 100 / 127);
+    str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
+    cv_text(76, 107, &AF_S, b, dec ? T_TEXT : T_DIM);
+    str_cpy(b, "STR ", sizeof b);
+    fmt_int(b + 4, clamp((int32_t)t->p[P_E3], 0, 127) * 100 / 127);
+    str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
+    cv_text_r(228, 107, &AF_S, b, t->p[P_E3] ? T_TEXT : T_DIM, T_SURF);
+
+}
+/* TONE: the same eight partials on the FILTER's axis -- where each one sits at C4, and the 2-pole low-pass the
+ * engine runs over them -- with DRIVE's transfer curve and SUB in the corner. */
+static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
+{
+    int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], mx, cut = clamp((int32_t)t->p[P_E4], 0, 127);
+    int32_t res = clamp((int32_t)t->p[P_E5], 0, 127), drv = clamp((int32_t)t->p[P_E6], 0, 127);
+    int32_t sub = clamp((int32_t)t->p[P_E7], 0, 127), uc = 40 + cut * 920 / 127, x, px = 0, py = 0;
+    int hot = ui.hot_t && cur_page()->id[0] == P_E4;
+    char b[24];
+    mx = ag_spec(t, g, rq);
+    for (k = 0; k < 8; k++) {                        /* the partial, where it lands on the cutoff's axis */
+        int32_t u = AG_C4 + ag_lg2r(rq[k]) * AG_OCT / 1024, h = g[k] * 44 / mx;
+        int32_t xc = x0 + clamp(u, 0, 1000) * (w - 1) / 1000;
+        if (h)
+            ag_col(xc - 3, base - h, 6, h, ux_mix(c, T_SURF, 45), ux_mix(c, T_SURF, 20));
+    }
+    for (x = 0; x < w; x++) {                        /* the filter's own response (dsp.c's 2-pole SVF) */
+        int32_t m = flt_mag(0, x * 1000 / (w - 1), uc, res, drv), y = base - m * 44 / 1180;
+        if (x)
+            cv_line_t(x0 + x - 1, py, x0 + x, y, hot ? T_ACCENT : T_THEME, 2);
+        px = x0 + x;
+        py = y;
+    }
+    (void)px;
+    cv_rect(x0, base + 1, w, 1, T_RAISE);
+    {   /* CUT is a place on this axis, and so is the band limit ADDITIVE fades its partials into (4.5 kHz) */
+        int32_t xc = x0 + clamp(uc, 0, 1000) * (w - 1) / 1000, xb = x0 + (AG_C4 + AG_OCT * 2) * (w - 1) / 1000;
+        cv_rect(xc, base - 46, 1, 6, T_ACCENT);
+        cv_rect(xc, base - 2, 1, 3, T_ACCENT);
+        if (xb < x0 + w - 6)
+            for (x = xb; x < x0 + w; x += 2)
+                cv_rect(x, base - 44, 1, 43, T_GRID);
+    }
+    /* DRIVE: the curve the engine runs over the sum (softclip), and SUB's level under it */
+    {
+        int32_t dx = 194, dy = 26, dw = 34, dh = 30, i;
+        cv_rect(dx - 2, dy - 2, dw + 4, dh + 4, ux_mix(T_SURF, T_BG, 30));
+        cv_rect(dx, dy + dh / 2, dw, 1, T_GRID);
+        for (i = 1; i < dw; i++) {
+            int32_t in = (i * 2 - dw) * 32767 / dw;
+            int32_t out = drv ? softclip((int32_t)(((int64_t)in * (32768 + drv * 512)) >> 15)) : in;
+            int32_t y = dy + dh / 2 - out * (dh / 2) / 32768;
+            cv_rect(dx + i, y, 1, 1, drv ? c : ux_mix(c, T_SURF, 50));
+        }
+        cv_text(dx - 2, dy - 12, &AF_S, "DRIVE", T_MID);
+        cv_rect(dx, dy + dh + 6, dw, 4, T_RAISE);
+        if (sub)
+            cv_rect(dx, dy + dh + 6, sub * dw / 127, 4, c);
+        cv_text(dx - 2, dy + dh + 12, &AF_S, "SUB", T_MID);
+        fmt_int(b, sub * 100 / 127);
+        cv_text_r(228, dy + dh + 12, &AF_S, b, sub ? T_TEXT : T_DIM, T_SURF);
+    }
+    cv_text(14, 5, &AF_S, "SPECTRUM x FILTER", T_MID);
+    cv_text_r(228, 104, &AF_S, "AT C4", T_DIM, T_SURF);   /* the note the filter is read at */
+    str_cpy(b, "CUT ", sizeof b);
+    fmt_int(b + 4, cut * 100 / 127);
+    cv_text(14, 104, &AF_S, b, T_TEXT);
+    str_cpy(b, "RES ", sizeof b);
+    fmt_int(b + 4, res * 100 / 127);
+    cv_text(84, 104, &AF_S, b, res ? T_TEXT : T_DIM);
+}
+/* CHAR: EVOLVE's walk along the road of the eight profiles, RULE's generated spectrum and DRAW's eight levels */
+static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
+{
+    uint32_t k, part = (uint32_t)(t - trk) % NPART;
+    int32_t ev = xamt(t->p, 0), ru = xamt(t->p, 1), pr = clamp((int32_t)t->p[P_E0], 0, 127);
+    int32_t g[8], rq[8], mx, x, cx;
+    char b[24];
+    (void)ag_spec(t, g, rq);
+    mx = 1;
+    for (k = 0; k < 8; k++)
+        if (g[k] > mx)
+            mx = g[k];
+    /* the road: the eight profiles AD_PROF holds, each its eight harmonics as a cell of the road */
+    for (k = 0; k < 8; k++) {
+        int32_t px = 12 + (int32_t)k * 27, j;
+        cv_rect(px - 2, 18, 25, 26, ux_mix(T_SURF, T_BG, 34));
+        for (j = 0; j < 8; j++) {
+            int32_t h = AD_PROF[k][j] * 20 / 127;
+            if (h)
+                cv_rect(px + j * 3, 42 - h, 2, h, ux_mix(T_SURF, T_TEXT, 30 + (int32_t)k * 4));
+        }
+    }
+    /* the cursor: SPECTR's place, walked by EVOLVE at the engine's own phase (ad_t's eph) */
+    cx = 12 + (pr * 7) * 27 + 10;
+    if (ev) {
+        uint32_t ph = ad_t[part].eph;
+        cx += (sine_i(ph) * ev * 7 / 127) * 27 / 32768;
+        cx = clamp(cx, 8, 228);
+    }
+    cv_rect(cx - 1, 14, 2, 34, T_ACCENT);
+    cv_rect(cx - 3, 12, 6, 2, T_ACCENT);
+    fmt_int(b, pr * 100 / 127);
+    cv_text(14, 5, &AF_S, "EVOLVE ROAD", T_MID);
+    cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
+    /* RULE: the generated profile against what the engine plays (the blend's two ends) */
+    {
+        int32_t row = ru ? (int32_t)ad_rule_row((uint32_t)t->p[P_E0] * 8u + part) : 0;
+        for (k = 0; k < 8; k++) {
+            int32_t px = 14 + (int32_t)k * 27, h1 = 0, h2;
+            int32_t a = ru ? ad_rule_amp((uint32_t)row, k) : 0;
+            int32_t hb = g[k] * 22 / mx;
+            h1 = a * 22 / 127;
+            h2 = hb;
+            cv_rect(px, 50, 22, 26, ux_mix(T_SURF, T_BG, 28));
+            cv_rect(px, 74, 22, 1, T_RAISE);
+            if (h2)
+                cv_rect(px + 2, 74 - h2, 8, h2, ux_mix(c, T_SURF, 40));
+            if (h1)
+                cv_rect(px + 12, 74 - h1, 8, h1, ru > xamt(t->p, 1) / 2 ? T_ACCENT : c);
+            fmt_int(b, k + 1);
+        }
+        cv_text(14, 80, &AF_S, ru ? "RULE" : "RULE OFF", ru ? T_TEXT : T_DIM);
+        fmt_int(b, ru * 100 / 127);
+        cv_text_r(228, 80, &AF_S, b, ru ? T_THEME : T_DIM, T_SURF);
+    }
+    /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7) */
+    cv_text(14, 96, &AF_S, "DRAW", T_MID);
+    for (k = 0; k < 8; k++) {
+        int32_t x2 = 62 + (int32_t)k * 20, lv = clamp((int32_t)t->p[P_LN0 + (int16_t)k], 0, 127);
+        cv_rect(x2, 96, 14, 10, ux_mix(T_SURF, T_BG, 30));
+        if (lv)
+            cv_rect(x2, 96, lv * 14 / 127, 10, lv == 127 ? ux_mix(c, T_SURF, 45) : c);
+    }
+    (void)x;
+}
 static __attribute__((noinline)) void graph_additive(const track_t *t, uint16_t c)
 {
-    static const char *const names[8] = {"1", "2", "3", "4", "5", "6", "7", "8"};
-    uint32_t k;
-    int hot = ui.hot_t && (cur_page()->id[0] == P_E0 || cur_page()->id[0] == P_E1);
-    for (k = 0; k < 8u; k++) {
-        int32_t x = 10 + (int32_t)k * 28, h = ad_partial(t, k) * 64 / 32767;
-        cv_rrect(x + 9, 4, 4, 72, 2, T_RAISE, T_SURF);
+    const page_t *pg = cur_page();
+    cv_oy = 0;                                       /* (FASE 5/9) the panel's own rows: no being's lift */
+
+    if (pg->id[0] == P_X0)
+        ag_page_char(t, c);
+    else if (pg->id[0] == P_E4)
+        ag_page_tone(t, c);
+    else
+        ag_page_partial(t, c);
+}
+/* WHEEL: the registration's own waveform -- the nine bars' sines at their footages, one cycle across the width,
+ * from the gains the block just made (drw_t[].g, LEAK included). It is the sound's shape, not a decorative scope:
+ * the 16' contributes one lobe, the 1' eight of them, and a registration with only the sub bar is one slow wave. */
+static void wh_wave(int32_t x0, int32_t y0, int32_t w, int32_t h, const int32_t *g, uint32_t ph, uint16_t c)
+{
+    static const uint16_t RQ[9] = {512, 1536, 1024, 2048, 3072, 4096, 5120, 6144, 8192};   /* drw_ratio x 1024 */
+    int32_t x, k, sum = 0, prev = y0 + h / 2, cy = y0 + h / 2;
+    for (k = 0; k < 9; k++)
+        sum += g[k];
+    if (sum <= 0)
+        sum = 1;
+    for (x = 0; x < w; x++) {
+        uint32_t a = (uint32_t)((uint64_t)x * 0xFFFFFFFFull / (uint32_t)w);
+        int32_t acc = 0, y;
+        for (k = 0; k < 9; k++)
+            acc += (int32_t)(((int64_t)g[k] * sine_i(ph + (uint32_t)(((uint64_t)a * RQ[k]) >> 10))) >> 15);
+        y = cy - acc * (h / 2) / sum;
+        if (x) {
+            cv_line(prev > y ? x0 + x - 1 : x0 + x - 1, prev, x0 + x, y, ux_mix(c, T_SURF, 55));   /* the echo */
+            cv_line(x0 + x - 1, prev + 1, x0 + x, y + 1, ux_mix(c, T_SURF, 70));
+            cv_line(x0 + x - 1, prev, x0 + x, y, c);
+        }
+        prev = y;
+    }
+    cv_rect(x0, cy, w, 1, T_GRID);
+}
+/* one rotor as it turns: a rim, six spokes and a lit blade, at the phase the DSP has for it (drw_t.rph) */
+static void wh_rotor(int32_t cx, int32_t cy, int32_t r, uint32_t ph, uint16_t c, int on)
+{
+    int32_t i;
+    for (i = 0; i < 16; i++)                            /* the rim: sixteen points, a quarter of a turn each 4 */
+        cv_rect(cx + (int32_t)((int64_t)r * sine_i(ph + (uint32_t)i * 0x10000000u) >> 15),
+                cy + (int32_t)((int64_t)r * sine_i(ph + 0x40000000u + (uint32_t)i * 0x10000000u) >> 15), 1, 1,
+                on ? ux_mix(c, T_SURF, 55) : T_RAISE);
+    for (i = 0; i < 6; i++) {
+        uint32_t a = ph + (uint32_t)i * 0x2AAAAAABu;
+        int32_t ex = cx + (int32_t)((int64_t)r * sine_i(a + 0x40000000u) >> 15);
+        int32_t ey = cy + (int32_t)((int64_t)r * sine_i(a) >> 15);
+        cv_line(cx, cy, ex, ey, i == 0 ? ux_mix(c, T_TEXT, 40) : ux_mix(c, T_SURF, 45));
+        if (i == 0)
+            cv_rect(ex - 1, ey - 1, 3, 3, on ? T_TEXT : T_RAISE);
+    }
+    cv_rect(cx - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 30));
+}
+static const char *const WH_FT[9] = {"16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1"};
+/* a bar meter's scale: the height a gain of v Q15 takes in `full` pixels, through the square root of its
+ * amplitude (so the nine quiet bars of FULL still read; the engine's sums are linear, a meter's are not) */
+static int32_t wh_hgt(int32_t v, int32_t full)
+{
+    int32_t r = 0, b = 1 << 13, t;
+    if (v <= 0)
+        return 0;
+    t = (int32_t)(((int64_t)v * full * full) / 32767);    /* the pixel height squared */
+    while (b) {
+        if ((r + b) * (r + b) <= t)
+            r += b;
+        b >>= 1;
+    }
+    return r;
+}
+/* e^-(k/8) in Q15 (k = 0..31, eight steps a tau): the decay shape, not a straight line pretending to be one */
+static const uint16_t WH_EXP8[32] = {
+    32767, 28926, 25537, 22546, 19904, 17572, 15513, 13695, 12091, 10675, 9425, 8320, 7346, 6486, 5726, 5056,
+    4463, 3940, 3479, 3071, 2711, 2394, 2113, 1866, 1647, 1454, 1284, 1134, 1001, 884, 780, 689 };
+/* BARS: the nine drawbars. Each one its footage, its 0..8 digit, the group the three offsets act on (SUB, BODY,
+ * TOP) with its amount, the percussion's strike on the bar it strikes, and the registration's waveform below. */
+static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
+{
+    int32_t k, base = 74, x0 = 16, pitch = 24, g[9], hot = ui.hot_t && cur_page()->id[0] == P_E0;
+    int32_t perc = (int32_t)((uint32_t)t->p[P_E4] % 7u), pk = perc ? 3 + ((perc - 1) & 1) : 9;
+    char b[24];
+    drw_bars(t->p, g);
+    for (k = 0; k < 9; k++) {
+        int32_t x = x0 + k * pitch, lv = drw_level(t->p, (uint32_t)k);
+        int32_t h = wh_hgt(g[k], 42), ing = k < 2 ? hot && ui.hot_col == 0u : k < 4 ? hot && ui.hot_col == 1u
+                                                : hot && ui.hot_col == 2u;
+        uint16_t col = ing ? T_ACCENT : c;
+        if (lv)
+            h = h < 3 ? 3 : h;
+        cv_rect(x - 4, base + 1, 15, 1, T_RAISE);
+        cv_rect(x - 4, base - 42, 15, 43, ux_mix(T_SURF, T_BG, 22));
         if (h)
-            cv_rrect(x + 4, 76 - h, 14, h, 3, hot ? T_ACCENT : c, T_SURF);
-        else
-            cv_rrect(x + 4, 74, 14, 2, 1, hot ? T_ACCENT : T_DIM, T_SURF);
-        GFX_HOOK_ALIGN(x + 4, 0, x + 18, 0, AL_H, "additive partial under its bar");
-        cv_text_in(x + 4, 82, 14, &AF_S, names[k], T_MID, T_SURF);
+            ag_col(x - 3, base - h, 13, h, col, ux_mix(col, T_TEXT, 45));
+        fmt_int(b, lv);
+        cv_text(x - 3, 26, &AF_S, b, lv ? T_TEXT : T_DIM);      /* the drawbar's digit */
+        cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);       /* its footage */
+        if (pk == k) {                                          /* the strike: a mark and its tail */
+            cv_rect(x + 4, base - 48, 3, 3, T_ACCENT);
+            cv_line(x + 7, base - 46, x + 13, base - 30, ux_mix(T_ACCENT, T_SURF, 60));
+        }
+    }
+    /* the three groups the offsets move: one label each, centred under its bars, with its amount */
+    {
+        int32_t i;
+        static const char *const GN[3] = {"SUB", "BODY", "TOP"};
+        for (i = 0; i < 3; i++) {
+            int32_t a = i == 0 ? x0 - 4 : i == 1 ? x0 + 2 * pitch - 4 : x0 + 4 * pitch - 4;
+            int32_t wd = i == 2 ? 5 * pitch - 2 : 2 * pitch - 2;
+            int32_t gc = t->p[P_E1 + i], tw;
+            cv_rect(a, base + 20, wd, 1, hot && ui.hot_col == (uint32_t)i ? T_ACCENT : T_MID);
+            str_cpy(b, GN[i], sizeof b);
+            if (gc) {
+                str_cpy(b + str_len(b), gc > 0 ? "+" : "-", sizeof b - str_len(b));
+                fmt_int(b + str_len(b), gc < 0 ? -gc : gc);
+            }
+            tw = text_w(&AF_S, b);                      /* centred in the group: no two amounts touch */
+            cv_text(a + (wd - tw) / 2, base + 22, &AF_S, b, gc ? T_TEXT : T_DIM);
+        }
+    }
+    cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
+    cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
+    wh_wave(14, 108, 208, 9, g, (uint32_t)fm1_ms * 4000u, ux_mix(c, T_TEXT, 30));
+}
+/* TONE: PERC's envelope on a fixed 1.2 s axis (so P.DCY is seen to shorten it), CLICK's burst at the contact,
+ * DRIVE's transfer curve and the two rotors turning at the speeds the DSP runs. */
+static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
+{
+    const drw_trk_t *T = &drw_t[drw_part(t)];        /* only for the two rotors' live phase */
+    int32_t k, x, base = 60, perc = (int32_t)((uint32_t)t->p[P_E4] % 7u), rot = (int32_t)((uint32_t)t->p[P_E7] % 3u);
+    int32_t pk, plev, clk, tau, taup, h0;
+    uint32_t pdec;
+    char b[24];
+    drw_perc(t->p, &pk, &plev, &pdec, &clk);
+    tau = pdec ? (int32_t)(65536u / (65536u - pdec)) : 206;   /* blocks a tau (206 = 0.15 s) */
+    taup = tau * 112 / 826;                              /* how far 0.6 s of axis is, in blocks */
+    h0 = plev * 40 / 32768;                              /* its level, in pixels */
+    (void)pk;
+    cv_text(14, 5, &AF_S, "PERC", T_MID);
+    cv_text_r(112, 5, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM, T_SURF);
+    cv_rect(14, base + 1, 98, 1, T_RAISE);
+    for (x = 12; x < 112; x++) {                        /* e^( -t / tau ): the curve the DSP's decay makes */
+        int32_t d = (x - 12) * 826 / 112, e = taup > 0 ? d * 8 / taup : 31, y;
+        if (e > 31)
+            e = 31;
+        y = base - h0 * WH_EXP8[e] / 32768;
+        cv_rect(x, y, 1, base - y + 1, x == 12 ? T_TEXT : ux_mix(c, T_SURF, 40 + (x - 12) * 60 / 100));
+    }
+    fmt_int(b, tau * 726 / 1000);                       /* ms (a block is 0.726 ms) */
+    str_cpy(b + str_len(b), "ms", sizeof b - str_len(b));
+    cv_text(66, base + 5, &AF_S, "P.DCY", T_MID);
+    cv_text(120, base + 5, &AF_S, b, perc ? T_TEXT : T_DIM);
+    /* CLICK: the contact's burst, its level the block's own (drw_perc's clk) */
+    cv_text(14, 79, &AF_S, "CLICK", T_MID);
+    for (k = 0; k < 9; k++) {
+        int32_t h = clk * 16 / 22860 * (9 - k) / 9;
+        cv_rect(14 + k * 5, 105 - h, 3, h, h ? c : T_RAISE);
+    }
+    /* DRIVE: y = 6/(2+g) tanh(g x/2), the curve the voice runs (eng_wheel.c wheel_render) */
+    {
+        int32_t dx = 132, dy = 22, dw = 44, dh = 30, i;
+        int32_t dg = t->p[P_E6] ? 256 + t->p[P_E6] * 6 : 0;   /* the block's own dg (eng_wheel.c) */
+        cv_text(dx - 2, 5, &AF_S, "DRIVE", T_MID);
+        cv_rect(dx - 2, dy - 2, dw + 4, dh + 4, ux_mix(T_SURF, T_BG, 30));
+        cv_rect(dx, dy + dh / 2, dw, 1, T_GRID);
+        for (i = 1; i < dw; i++) {
+            int32_t in = (i * 2 - dw) * 256 / dw, y;
+            int32_t out = dg ? 6 * 256 * in / (2 * 256 + dg) : in;   /* tanh's small-signal law, as drawn */
+            y = dy + dh / 2 - clamp(out, -256, 256) * (dh / 2) / 256;
+            cv_rect(dx + i, y, 1, 1, dg ? c : ux_mix(c, T_SURF, 50));
+        }
+        fmt_int(b, clamp((int32_t)t->p[P_E6], 0, 127) * 100 / 127);
+        cv_text_r(dx + dw + 2, 5, &AF_S, b, t->p[P_E6] ? T_TEXT : T_DIM, T_SURF);
+    }
+    /* the two rotors, at their own phases: they turn while the page is up, as the speakers do */
+    cv_text(186, 5, &AF_S, "ROTOR", T_MID);
+    wh_rotor(207, 32, 13, T->rph[0], c, rot != 0);
+    wh_rotor(207, 84, 13, T->rph[1], c, rot != 0);
+    cv_text(186, 28, &AF_S, "HI", T_DIM);
+    cv_text(186, 80, &AF_S, "LO", T_DIM);
+    cv_text_r(228, 58, &AF_S, N_DRW_ROTR[(uint32_t)t->p[P_E7] % 3u], rot ? T_THEME : T_DIM, T_SURF);
+}
+/* CHAR: LEAK (the neighbouring bars bleeding into each one, drawn as side lobes with the same sum wheel_block
+ * makes), ROTOR+ (the multiplier on the rotors' speed) and P.DCY (the percussion's tail). */
+static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
+{
+    int32_t k, base = 66, x0 = 16, pitch = 24, leak = xamt(t->p, 0), g[9];
+    char b[24];
+    drw_bars(t->p, g);
+    for (k = 0; k < 9; k++) {
+        int32_t x = x0 + k * pitch, h = wh_hgt(g[k], 40);
+        int32_t prev = g[(k + 8) % 9], next = g[(k + 1) % 9];
+        int32_t lobe = leak ? wh_hgt((int32_t)((int64_t)(prev + next) * leak / 1270), 40) : 0;
+        cv_rect(x - 4, base + 1, 15, 1, T_RAISE);
+        if (h)
+            ag_col(x - 3, base - h, 13, h, c, ux_mix(c, T_TEXT, 45));
+        if (lobe) {                                     /* the crosstalk: what the neighbours put in this bar */
+            cv_rect(x - 7, base - lobe, 2, lobe, ux_mix(c, T_SURF, 55));
+            cv_rect(x + 11, base - lobe, 2, lobe, ux_mix(c, T_SURF, 55));
+        }
+        cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
+    }
+    cv_text(14, 5, &AF_S, "LEAK", T_MID);
+    fmt_int(b, leak * 100 / 127);
+    cv_text_r(228, 5, &AF_S, b, leak ? T_THEME : T_DIM, T_SURF);
+    /* ROTOR+: 1x .. 4x the rotors' speed (eng_wheel.c drw_rotor's ra term), as a ring that fills with it */
+    {
+        int32_t ra = xamt(t->p, 1), i, cx = 40, cy = 102, r = 15;
+        cv_text(14, 80, &AF_S, "ROTOR+", T_MID);
+        fmt_int(b, 1 + ra * 3 / 127);
+        str_cpy(b + str_len(b), "x", sizeof b - str_len(b));
+        cv_text_r(68, 80, &AF_S, b, ra ? T_TEXT : T_DIM, T_SURF);
+        for (i = 0; i < 16; i++) {
+            int32_t on = i < 4 + ra * 12 / 127;
+            cv_rect(cx + (int32_t)((int64_t)r * sine_i((uint32_t)i * 0x10000000u) >> 15),
+                    cy + (int32_t)((int64_t)r * sine_i(0x40000000u + (uint32_t)i * 0x10000000u) >> 15), 1, 1,
+                    on ? c : T_RAISE);
+        }
+        for (i = 0; i < 4; i++) {
+            uint32_t a = (uint32_t)i * 0x40000000u;
+            cv_line(cx, cy, cx + (int32_t)((int64_t)r * sine_i(a + 0x40000000u) >> 15),
+                    cy + (int32_t)((int64_t)r * sine_i(a) >> 15), ux_mix(c, T_SURF, 40));
+        }
+    }
+    /* P.DCY: how long the percussion rings -- the bar is the tail (0.15 s .. 0.6 s), from drw_perc's pdec */
+    {
+        int32_t pk, plev, clk, tau, ms, wd;
+        uint32_t pdec;
+        drw_perc(t->p, &pk, &plev, &pdec, &clk);
+        (void)pk; (void)plev; (void)clk;
+        tau = pdec ? (int32_t)(65536u / (65536u - pdec)) : 206;
+        ms = tau * 726 / 1000;
+        wd = clamp((ms - 100) * 142 / 500, 0, 142);
+        cv_text(86, 80, &AF_S, "P.DCY", T_MID);
+        fmt_int(b, ms);
+        str_cpy(b + str_len(b), "ms", sizeof b - str_len(b));
+        cv_text_r(228, 80, &AF_S, b, T_TEXT, T_SURF);
+        cv_rect(86, 94, 142, 8, T_RAISE);
+        cv_rect(86, 94, wd, 8, c);
+        cv_rect(86, 104, 142, 1, ux_mix(T_SURF, T_BG, 40));
+        cv_rect(86 + 142 * 100 / 500, 104, 1, 3, T_MID);    /* 0.25 s */
+        cv_rect(228, 104, 1, 3, T_MID);                     /* 0.6 s */
     }
 }
 static __attribute__((noinline)) void graph_wheel(const track_t *t, uint16_t c)
 {
-    uint32_t k;
-    static const char *const names[9] = {"16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1"};
-    for (k = 0; k < 9u; k++) {
-        int32_t x = 11 + (int32_t)k * 25, level = drw_level(t->p, k);
-        if (t->p[P_E4] && k == 8u) level = 0; /* DSP's percussion cancels the 1-foot bar. */
-        int hot = ui.hot_t && cur_page()->id[0] == P_E0 &&
-                  (ui.hot_col == 0u || ui.hot_col == (k < 2u ? 1u : k < 4u ? 2u : 3u));
-        cv_rrect(x + 7, 2, 4, 73, 2, T_RAISE, T_SURF);
-        if (level) cv_rrect(x + 3, 75 - level * 8, 12, level * 8, 3, hot ? T_ACCENT : c, T_SURF);
-        else cv_rrect(x + 3, 73, 12, 2, 1, hot ? T_ACCENT : T_DIM, T_SURF);
-        GFX_HOOK_ALIGN(x + 7, 0, x + 11, 0, AL_H, "wheel footage under its drawbar");
-        cv_text_in(x + 3, 82, 12, &AF_S, names[k], T_MID, T_SURF);   /* under the bar, by its ink */
-    }
+    const page_t *pg = cur_page();
+    cv_oy = 0;                                       /* (FASE 5/9) as ADDITIVE's: the towers reach the floor */
+
+    if (pg->id[0] == P_X0)
+        wh_page_char(t, c);
+    else if (pg->id[0] == P_E4)
+        wh_page_tone(t, c);
+    else
+        wh_page_bars(t, c);
 }
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
@@ -3270,6 +3770,19 @@ static uint32_t graph_signature(void)
             h = (h ^ ((uint32_t)V(t, i).stage << 24 | (uint32_t)V(t, i).env >> 16)) * 16777619u;
     for (i = 0; i < P_COUNT; i++)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
+    if (pg->scope == SC_ENGINE) {                   /* (FASE 5/9) the two additive engines: EVOLVE walks and the
+                                                     * rotors turn while the page is up, and neither is a track
+                                                     * parameter -- the phases are the DSP's, so they are hashed */
+        uint32_t en = TSEL->eng_req % NENGINES;
+        if (en == ENGI_ADDITIVE)
+            h ^= (uint32_t)(ad_t[(uint32_t)(TSEL - trk) % NPART].eph >> 14) * 2654435761u;
+        else if (ENGINES[en] == &ENG_WHEEL) {
+            const drw_trk_t *T = &drw_t[drw_part(TSEL)];
+            h ^= (T->rph[0] >> 18) * 40503u ^ (T->rph[1] >> 18) * 1299709u;
+            for (i = 0; i < 9u; i++)
+                h = (h ^ (uint32_t)T->g[i]) * 16777619u;
+        }
+    }
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
          ui.ppick * 1299709u;
     if (pg->graph == GR_MSEQ)                        /* (JIANT) the step picked, the one playing, the level now */

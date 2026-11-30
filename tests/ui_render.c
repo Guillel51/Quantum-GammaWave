@@ -765,9 +765,13 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_EDIT_FILTER_VOWEL, S_EDIT_FILTER_SCREAM, S_VOICE2,   /* (FASE 1/10) EDIT > VOICE 2: the second of the two pages GR_GLIDE draws */                       /* (v1.12.9) the two pages v1.12.4 and v1.12.5 added: they had no
                                                    * frame in this sweep at all, so neither the pixel baseline nor
                                                    * the alignment lint had ever seen them. BEFORE S_MOCK_HOME, which
-                                                   * starts the mock branch: after it, setup() never reaches them */   S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG,
+                                                   * starts the mock branch: after it, setup() never reaches them */
+       /* (FASE 5/9) ADDITIVE and WHEEL, both engines' three pages: the panels this phase redesigned */
+       S_ADD_P1, S_ADD_P2, S_ADD_CH, S_WHE_P2, S_WHE_CH,
+       S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG,
        S_MOCK_MENU, S_HOME_VIZ, S_HOME_OVERVIEW, S_HOME_MIX, S_HOME_PERF,
-       S_SCENES, S_SCENES_EMPTY, S_PRESETS_POP, S_ENV_CURVE, S_COUNT };   /* (v2.29.1) last, so every
+       S_SCENES, S_SCENES_EMPTY, S_PRESETS_POP, S_ENV_CURVE,
+S_COUNT };   /* (v2.29.1) last, so every
                                                           * screen the sweep already had keeps its frame: the
                                                           * sequence is state, not just a list */   /* (v1.8.5) QUANTUM MORPH: a captured pair and an empty one */
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
@@ -790,7 +794,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "countin", "countin_2bars", "menu_audio", "head_play_rec", "head_rec_other", "head_bpm_turn", "head_bpm_lock",
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2",
     "mixer_tracks4", "home_tracks4", "menu_extra",
-    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop", "env_curve"};
+    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop", "env_curve"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1216,6 +1220,12 @@ static void setup(int s)
     case S_EDIT_DIGITAL: eng(E_FM); go_title("EDIT 1"); break;
     case S_OP_ENV: eng(1); go_title("OP1 ENV"); break;
     case S_EDIT_WHEEL: eng(7); go_title("EDIT 1"); ui.hot_col = 1; ui.hot_t = 30; break;
+    /* (FASE 5/9) ADDITIVE and WHEEL: every page of both, the ones the panels were redesigned for */
+    case S_ADD_P1: eng(15); go_title("EDIT 1"); ui.hot_col = 0; ui.hot_t = 30; break;
+    case S_ADD_P2: eng(15); go_title("EDIT 2"); ui.hot_col = 0; ui.hot_t = 30; break;
+    case S_ADD_CH: eng(15); TSEL->p[P_X0] = 40; TSEL->p[P_X1] = 52; go_title("CHARACTER"); break;
+    case S_WHE_P2: eng(7); TSEL->p[P_E4] = 2; TSEL->p[P_E7] = 2; go_title("EDIT 2"); break;
+    case S_WHE_CH: eng(7); TSEL->p[P_X0] = 96; TSEL->p[P_X1] = 40; TSEL->p[P_MORPH] = 30; go_title("CHARACTER"); break;
     case S_EDIT_SAMPLE: eng(5); go_title("EDIT 1"); break;   /* (JIANT: SAMPLE retired; VOICE in its place) */
     case S_EDIT_GRAIN: eng(11); go_title("EDIT 2"); break;   /* (GRAIN retired: NOISE's second page) */
     case S_EDIT_LOFI: eng(3); go_title("EDIT 1"); break;        /* (3.4) the chip panel, T.CLK NOTE */

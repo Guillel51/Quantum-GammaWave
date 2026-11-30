@@ -93,21 +93,14 @@ static int32_t ad_rule_amp(uint32_t row, uint32_t k)
     return 24 + (int32_t)a * 58 + (int32_t)b * 28 + (int32_t)c * 17;   /* 24 .. 127, one byte's worth */
 }
 
-/* once per block and part: where the morph falls between two profiles, the tilt, and the eight gains
- * normalised to 32767. Nothing here runs per sample. */
-static void add_block(track_t *t)
+/* the eight gains SPECTRUM, TILT, RULE and DRAW make for partial position `pr` (0..889), normalised to 32767:
+ * add_block's maths, once, so the page (ui_graph.c ag_gains) and the sound cannot disagree */
+static void ad_shape(const int16_t *p, uint32_t part, int32_t pr, int32_t *g)
 {
-    ad_trk_t *T = &ad_t[ad_part(t)];
-    const int16_t *p = t->p;
-    int32_t pr = clamp(p[P_E0], 0, 127) * (AD_NP - 1);   /* 0..889 */
-    int32_t tilt = p[P_E1] - 64, ev = xamt(p, 0), sc[AD_NP], sum = 0;
-    int32_t ra = xamt(p, 1), row = ra ? (int32_t)ad_rule_row((uint32_t)p[P_E0] * 8u + ad_part(t)) : 0;
+    int32_t tilt = p[P_E1] - 64, sc[AD_NP], sum = 0;
+    int32_t ra = xamt(p, 1), row = ra ? (int32_t)ad_rule_row((uint32_t)p[P_E0] * 8u + part) : 0;
     uint32_t f0, f1, k, scale;
     int32_t fx;
-    if (ev) {                                             /* (CHARACTER) EVOLVE: SPECTRUM drifts, slowly */
-        T->eph += 0x00200000u;                            /* ~1.4 s a cycle */
-        pr = clamp(pr + ((sine_i(T->eph) * ev) >> 14), 0, 127 * (AD_NP - 1));
-    }
     f0 = (uint32_t)(pr / 127);
     f1 = f0 + 1u < AD_NP ? f0 + 1u : f0;
     fx = (pr % 127) * 256 / 127;                          /* Q8 between the two profiles */
@@ -131,9 +124,30 @@ static void add_block(track_t *t)
     for (k = 0; k < AD_NP; k++) {                     /* (FASE 3) DRAW: harmonic k's own level. 127 is the
                                                        * untouched path, bit for bit; the others use 258/32768
                                                        * for 1/127 (0.006 % of a step, no divide per partial) */
-        int32_t lv = clamp(p[P_LN0 + k], 0, 127), g = (int32_t)(((uint32_t)sc[k] * scale) >> 8);
-        T->g[k] = lv == 127 ? g : (g * lv * 258 + 16384) >> 15;
+        int32_t lv = clamp(p[P_LN0 + k], 0, 127), v = (int32_t)(((uint32_t)sc[k] * scale) >> 8);
+        g[k] = lv == 127 ? v : (v * lv * 258 + 16384) >> 15;
     }
+}
+
+/* once per block and part: where the morph falls between two profiles, the tilt, and the eight gains
+ * normalised to 32767. Nothing here runs per sample. */
+static void add_block(track_t *t)
+{
+    ad_trk_t *T = &ad_t[ad_part(t)];
+    const int16_t *p = t->p;
+    int32_t pr = clamp(p[P_E0], 0, 127) * (AD_NP - 1);   /* 0..889 */
+    int32_t ev = xamt(p, 0);
+    if (ev) {                                             /* (CHARACTER) EVOLVE: SPECTRUM drifts, slowly */
+        T->eph += 0x00200000u;                            /* ~1.4 s a cycle */
+        pr = clamp(pr + ((sine_i(T->eph) * ev) >> 14), 0, 127 * (AD_NP - 1));
+    }
+    ad_shape(p, ad_part(t), pr, T->g);
+}
+
+/* the eight gains at SPECTRUM's own place, without EVOLVE's walk: what the UI draws (ui_graph.c ag_gains) */
+void ad_gains(const int16_t *p, uint32_t part, int32_t *g)
+{
+    ad_shape(p, (uint32_t)(part % NPART), clamp(p[P_E0], 0, 127) * (AD_NP - 1), g);
 }
 
 static void add_note_on(track_t *t, voice_t *v)

@@ -1,3 +1,31 @@
+## Sin publicar — FASE 5/9: ADDITIVE y WHEEL, una página por cada página
+
+**Tres páginas que compartían un dibujo ahora tienen tres.** `graph_additive` y `graph_wheel` pintaban lo mismo en
+EDIT 1, EDIT 2 y CHARACTER; el desplazamiento del panel (`cv_oy` a 14 px) cortaba la fila de abajo, y los gráficos
+leían `drw_t[].g` / `ad_partial()` / `T->plev`, que están a cero con el motor parado: en FULL las nueve torres de
+WHEEL salían de 3 px. **El arreglo de fondo no es dibujar más: es no tener dos implementaciones.** `ad_shape()`
+(perfiles, TILT, RULE, DRAW y la normalización), `drw_bars()` (registro, los tres offsets, PERC, LEAK) y
+`drw_perc()` (PERC y CLICK) salen del bloque y las llama también la página: **no puede dibujar un nivel que el
+motor no toque**, y se ve bien antes del primer bloque. **320 renders dorados siguen idénticos.**
+
+**ADDITIVE.** PARTIAL pone los ocho parciales en frecuencia real (log, con STRETCH moviendo cada uno a su ratio) y
+detrás el mismo espectro tras 0,8 s de DECAY, con la recta de TILT encima. TONE los pone sobre el eje del filtro con
+la respuesta de 2 polos del motor encima, más la curva de DRIVE y SUB. CHAR es la ruta de EVOLVE (ocho perfiles, la
+celda donde va el paseo), RULE y DRAW: los tres sumandos del espectro. **WHEEL.** BARS son las nueve torres con
+escala de vúmetro (raíz de la amplitud, si no FULL se ve plano), pies, los corchetes SUB/BODY/TOP con su importe en
+una etiqueta centrada —se montaban una sobre otra—, la marca de PERC y la forma del registro. TONE dibuja PERC sobre
+0,6 s con `e^(−t/τ)` real, CLICK, DRIVE y las dos ruedas con su fase. CHAR dibuja LEAK como lóbulos laterales,
+ROTOR+ como anillo y P.DCY con sus marcas de 0,25 y 0,6 s.
+
+**Pruebas.** 5 pantallas nuevas en `tests/ui_render.c` (`add_partial`, `add_tone`, `add_char`, `wheel_tone`,
+`wheel_char`; van **antes** de `S_MOCK_HOME` o `setup()` no las dibuja — el primer intento dio cinco copias de
+`env_curve`). 216 pantallas × 22 paletas: **0 hallazgos de lint**, 0 tintas fuera de su color, 0 GREY/MONO fuera de
+gris, 4 261 800 mediciones de alineación con 0 desvíos. `ui_pixels.txt` regenerado (3449 frames, la puerta vuelve a
+pasar). `--idle`: 22 080 px escritos y 0 cambiados (tope 33 000). `regress`: 320 renders, 0 cambiados, el mismo
+fallo de CPU del host que en `6f22aaa0`. Capturas en `docs/captures/fase5/`, detalle en
+`docs/FASE5_ADDITIVE_WHEEL_2026-11-30.md`. **Sigue sin release**: sin `JIELI_TOOLCHAIN`, `AC79_SDK` ni `emcc` no
+hay paquete que construir, firmar ni publicar.
+
 ## Sin publicar — FASE 4/9: el arranque en silencio y los cambios que no cortan la onda
 
 **Un click no es un timbre: es un salto de una muestra que ningún oscilador, envolvente, filtro ni fade del

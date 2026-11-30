@@ -157,11 +157,12 @@ static int32_t drw_level(const int16_t *p, uint32_t k)
 }
 
 /* once per block, before the voices: bar gains, percussion, click, drive, the rotors */
-static void wheel_block(track_t *t)
+/* the nine bar gains the registration, the three offsets, PERC's -3 dB and LEAK make, in g[9]: one
+ * implementation for the sound and for the page (ui_graph.c wh_bars), so the towers cannot show a level the
+ * engine does not play */
+static void drw_bars(const int16_t *p, int32_t *g)
 {
-    drw_trk_t *T = &drw_t[drw_part(t)];
-    const int16_t *p = t->p;
-    uint32_t k, perc = (uint32_t)p[P_E4] % 7u, rot = (uint32_t)p[P_E7] % 3u;
+    uint32_t k, perc = (uint32_t)p[P_E4] % 7u;
     int32_t s = 0, lv[DRW_NP];
     uint32_t norm;
     for (k = 0; k < DRW_NP; k++) {
@@ -174,28 +175,45 @@ static void wheel_block(track_t *t)
     if (perc == 1u || perc == 2u || perc == 5u || perc == 6u)
         norm = (norm * 23170u) >> 15;                   /* normal percussion: the bars -3 dB */
     for (k = 0; k < DRW_NP; k++)
-        T->g[k] = (int32_t)(((uint32_t)lv[k] * norm) >> 15);
-    {   /* (FASE 2) CHARACTER: LEAK, the neighbouring tonewheels bleeding into each bar (the wiring's crosstalk),
-         * from the gains just made; up to ~10 % at full. Neutral at 127. */
+        g[k] = (int32_t)(((uint32_t)lv[k] * norm) >> 15);
+    /* (FASE 2) CHARACTER: LEAK, the neighbouring tonewheels bleeding into each bar (the wiring's crosstalk),
+     * from the gains just made; up to ~10 % at full. Neutral at 127. */
+    {
         int32_t leak = xamt(p, 0);
         if (leak) {
             /* one pass: prev is the unmodified g[k-1], next is g[k+1] (not touched yet) and g0 is
              * the first bar, which k = 8 needs before this pass changed it */
-            int32_t prev = T->g[DRW_NP - 1u], next0 = T->g[0];
+            int32_t prev = g[DRW_NP - 1u], next0 = g[0];
             for (k = 0; k < DRW_NP; k++) {
-                int32_t cur = T->g[k];
-                int32_t next = k + 1u < DRW_NP ? T->g[k + 1u] : next0;
-                T->g[k] = cur + drw_div1270((uint32_t)(prev + next) * (uint32_t)leak);
+                int32_t cur = g[k];
+                int32_t next = k + 1u < DRW_NP ? g[k + 1u] : next0;
+                g[k] = cur + drw_div1270((uint32_t)(prev + next) * (uint32_t)leak);
                 prev = cur;
             }
         }
     }
-    T->pk = perc ? (int32_t)(3u + ((perc - 1u) & 1u)) : DRW_NP;   /* 2ND: 4', 3RD: 2 2/3' */
-    T->plev = perc == 3u || perc == 4u ? 12000 : 24000;
-    T->pdec = perc >= 5u ? 65457u : 65219u;             /* tau 0.6 s / 0.15 s */
+}
+
+/* PERC, CLICK: which bar the strike hits, its level Q15, the decay per block Q16 (CHARACTER 3's MORPH lengthens
+ * it) and the click's level Q15: one implementation for the sound and for the page (ui_graph.c wh_tone) */
+static void drw_perc(const int16_t *p, int32_t *pk, int32_t *plev, uint32_t *pdec, int32_t *clk)
+{
+    uint32_t perc = (uint32_t)p[P_E4] % 7u;
+    *pk = perc ? (int32_t)(3u + ((perc - 1u) & 1u)) : DRW_NP;   /* 2ND: 4', 3RD: 2 2/3' */
+    *plev = perc == 3u || perc == 4u ? 12000 : 24000;
+    *pdec = perc >= 5u ? 65457u : 65219u;               /* tau 0.6 s / 0.15 s */
     if (p[P_MORPH])                                     /* (FASE 2) CHARACTER 3: PERC DCY, a longer percussion */
-        T->pdec = 65536u - (uint32_t)(((uint64_t)(65536u - T->pdec) * (uint32_t)(127 - p[P_MORPH])) / 127u);
-    T->clk = p[P_E5] * 180;
+        *pdec = 65536u - (uint32_t)(((uint64_t)(65536u - *pdec) * (uint32_t)(127 - p[P_MORPH])) / 127u);
+    *clk = p[P_E5] * 180;
+}
+
+static void wheel_block(track_t *t)
+{
+    drw_trk_t *T = &drw_t[drw_part(t)];
+    const int16_t *p = t->p;
+    uint32_t rot = (uint32_t)p[P_E7] % 3u;
+    drw_bars(p, T->g);
+    drw_perc(p, &T->pk, &T->plev, &T->pdec, &T->clk);
     if (p[P_E6]) {                                      /* y = 6 / (2 + g) tanh(g x / 2) */
         T->dg = 256 + p[P_E6] * 6;                      /* 1 .. 4 */
         T->dcomp = (6 * 256 * 256) / (512 + T->dg);
