@@ -1,0 +1,62 @@
+{
+  "artifacts": {
+    "felucca-2.33.0.fwsc": {
+      "bytes": 610946,
+      "sha256": "843ddaf5d7e8c3421d9f96f54cc3c8fa7308a182425248af6d4a4876103a972b"
+    },
+    "felucca.bin": {
+      "bytes": 580184,
+      "sha256": "33d7d570c816a6f2a88d30de853236b28572d64ab3de25e9ce35003f494aaf7c"
+    },
+    "loader/ota.bin": {
+      "bytes": 7790,
+      "sha256": "9d486073bc7a153f246cc28bc39989074e974b8eab5006b97d9a49b5ab7453aa"
+    }
+  },
+  "checks": {},
+  "commit": "0321a5437b921b500d541cf230de871a3d9b8e84",
+  "config": {
+    "FELUCCA_CDC": "default",
+    "FELUCCA_CDC_DEFAULT": "default",
+    "FELUCCA_FLASH": "default",
+    "FELUCCA_FM4": "default",
+    "FELUCCA_HOTRAM": "default",
+    "FELUCCA_ICONS": "default",
+    "FELUCCA_OTA": "default",
+    "FELUCCA_OTA_DRYRUN": "default",
+    "FELUCCA_OTA_RAMONLY": "default",
+    "FELUCCA_SIZE": "default",
+    "FELUCCA_SLICE": "default",
+    "FELUCCA_UAC": "default",
+    "FELUCCA_UAC_48K": "default",
+    "FELUCCA_UAC_TONE": "default",
+    "FELUCCA_UART": "default",
+    "FELUCCA_USB_LAYOUT": "default"
+  },
+  "dirty": [],
+  "emulator": {
+    "commit": "0321a5437b92",
+    "version": "v2.33.0",
+    "wasm_bytes": 1380456,
+    "wasm_sha256": "d431cc2595d7118618223e19182387a5b223cd5116d1ff202d1595bb9a30c0e1"
+  },
+  "identity": "FM-1_965",
+  "package": "felucca-2.33.0.fwsc",
+  "schema": "qg1-build-1",
+  "sdk": {
+    "commit": "d179b4484759423312073f5fbb232501aa491047",
+    "files": {
+      "cfg/eq_cfg_hw.bin": "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d",
+      "cfg_tool.bin": "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b",
+      "uboot.boot": "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4"
+    },
+    "path": "/workspace/homes/1e2c3611dc2abd4a06dd898a/fw-AC79_AIoT_SDK"
+  },
+  "toolchain": {
+    "clang_sha256": "c45189ee624de0430deb0db02e6dce171fb5538e7fe323e3964dc8ac6236240f",
+    "name": "jieli-linux-toolchains-20260730.1",
+    "path": "/workspace/homes/1e2c3611dc2abd4a06dd898a/.jieli/toolchain",
+    "version": "clang version 4.0.1 () ()"
+  },
+  "version": "v2.33.0"
+}
