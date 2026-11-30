@@ -103,11 +103,16 @@ static volatile uint8_t boot_armed = 1;                /* 0: silence; 1: the ram
  * is the behaviour the fade was added for. */
 void audio_fade_in(void) { boot_gain = 0; boot_armed = 1; }
 void audio_boot_hold(void) { boot_gain = 0; boot_armed = 0; }
-void fx_boot_gain(int32_t g);                          /* fx.c: the fade, folded into the block's master gain */
+void fx_boot_gain(int32_t g, int32_t g1);               /* fx.c: the fade, folded into the block's master gain */
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
-    fx_boot_gain(boot_armed ? (int32_t)boot_gain : 0);  /* (1.4.5) the fade is on the master: USB and DAC stay the
+    int32_t bg = boot_armed ? (int32_t)boot_gain : 0, bg1 = bg;   /* (FASE 4/9) the fade across the block too */
+    if (boot_armed && boot_gain < 32768u) {
+        uint32_t nx = boot_gain + n * (32768u / BOOT_FADE);
+        bg1 = (int32_t)(nx > 32768u ? 32768u : nx);
+    }
+    fx_boot_gain(bg, bg1);                             /* (1.4.5) the fade is on the master: USB and DAC stay the
                                                          * same signal, and it costs no pass of its own. (FASE 3)
                                                          * until armed: 0, so the output is exact silence */
     fx_in_isr = 1;                                      /* (this round) the block never clears a reverb line:

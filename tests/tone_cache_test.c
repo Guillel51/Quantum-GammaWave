@@ -45,7 +45,7 @@ static uint64_t render(int32_t dcolor, int32_t rfilt)
     host_tracks_init();
     lev_env = 0; lev_g = lev_cur = 32768; lev_dg = 0; lim_env = LIM_T;
     memset(dist_w, 0, sizeof dist_w);
-    fx_boot_gain(32768);
+    fx_boot_gain(32768, 32768);
     host_preset(t, 0, 0);
     t->p[P_LEVEL] = 100;
     t->p[P_DIST] = 0;

@@ -631,6 +631,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "TONE cache: a hit is a first build's bytes, a knob turn reaches the DSP, TONE 0 is out of the chain" "$OUT/tone_cache_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/boot_fade_test" tests/boot_fade_test.c -lm
     run "BOOT FADE: gain 0 is exact silence, the ramp never goes back, 32768 is the unfaded render" "$OUT/boot_fade_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/boot_silence_test" tests/boot_silence_test.c -lm
+    run "BOOT SILENCE (FASE 4): held output is exact zeros with a note sounding, the fade's gain is smooth and reaches unity in BOOT_FADE, no DC" \
+        "$OUT/boot_silence_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/pops_test" tests/pops_test.c -lm
+    run "POPS (FASE 4): 19 moves measured sample by sample (preset, engine, FX type, models, poly, steal, bend, glide, mute) with a self-checked detector" \
+        "$OUT/pops_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/dist_models_test" tests/dist_models_test.c -lm
     run "DIST: the five models (SOFT TAPE HEARTH FLUX FOLD) sound, stay in 16 bits, FOLD loudness-neutral and DC-free, TYPE out at DRIVE 0" "$OUT/dist_models_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm

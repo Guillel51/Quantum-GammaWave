@@ -1,3 +1,35 @@
+## Sin publicar — FASE 4/9: el arranque en silencio y los cambios que no cortan la onda
+
+**Un click no es un timbre: es un salto de una muestra que ningún oscilador, envolvente, filtro ni fade del
+material produce.** Esta fase mide esa pregunta muestra a muestra sobre la salida del DAC del emulador, en 19
+movimientos, con un detector local y autocomprobado, y arregla lo que aparece. **320 renders dorados siguen
+idénticos.** **El POP analógico de encendido NO se declara eliminado**: sin unidad FM-1 no se puede oír ni medir un
+golpe del codec o del amplificador, y así queda reportado.
+
+**Arranque.** Se verificó la secuencia completa (`audio_boot_hold` antes de `audio_init`, `audio_fade_in` tras el
+segundo núcleo) y con una nota sonando debajo: 3200 muestras retenidas son **ceros exactos**, la primera muestra de
+la fade es 0, y la fade llega a unidad en 1190 de las 1200 muestras de `BOOT_FADE`. Ahí apareció un defecto real: el
+fade se aplicaba por bloque con la ganancia de su primera muestra, así que la ganancia subía **2,6 % cada 32
+muestras** — un zumbido de 1,4 kHz sobre lo que sonara mientras la salida se abría (paso de ganancia medido
+0,0275). `fx_boot_gain(g0, g1)` pasa ahora la ganancia al principio **y al final** del bloque y `lev_block`
+interpola entre los dos extremos; medido después, **0,0078** (el resto es ruido del estimador), sin escalón.
+
+**Durante el funcionamiento.** El único click de los 19 escenarios era cambiar el tipo de chorus
+(ENSEMBLE → PHASER): **0,0397** de salto contra 0,0040 de referencia (**x9,9**), porque los tres modelos escriben
+formas distintas en la misma salida y el cambio se aplicaba a ganancia llena entre dos muestras. El bus hace ahora
+una inmersión de dos bloques (~1,5 ms): se desvanece en el bloque que recibe el cambio, **cambia de modelo con el
+bus en cero** y vuelve a subir; el bloque que se desvanece sigue con el modelo viejo, y un segundo pedido cae en el
+mismo cambio. Medido después: **0,0029** (x0,7). La primera pasada de un proyecto no hace inmersión. No se recortó
+ningún ataque, no se acortó ningún release y no se tocó la polifonía.
+
+**Pruebas.** `tests/pops_test.c` (19 escenarios, un proceso por escenario, detector local con **autocomprobación**
+—se inyecta un escalón de 0,2 y tiene que verlo, x71— y **guarda de nivel**: un escenario sin material falla en vez
+de pasar en silencio) y `tests/boot_silence_test.c` (ceros exactos retenidos, ganancia de la fade medida como
+cociente entre dos renders del mismo material, sin escalones, unidad en `BOOT_FADE`, sin continua). Ambas entran en
+`tests/run_tests.sh`. `regress`: 320 renders, 0 cambiados, 0 fallos de salud, el mismo fallo de presupuesto de CPU
+del host que ya existía en `f8d4551e`. Detalle en `docs/FASE4_AUDIO_2026-11-30.md`. **Sigue sin release**: sin
+`JIELI_TOOLCHAIN`, `AC79_SDK` ni `emcc` no hay paquete que construir, firmar ni publicar.
+
 ## Sin publicar — FASE 3/9: la pantalla roja dice qué pasó, y el estado no cruza motores
 
 **Un fallo que no se puede leer no se puede arreglar.** La pantalla roja imprimía cinco palabras en hexadecimal

@@ -104,6 +104,10 @@ static struct {
     int32_t ph_s[6], ph_y;               /* .. (QG-1) the PHASER's six all-pass states and its feedback */
     int32_t flg_fb;                      /* (4.0) the FLANGER's feedback sample (its line's write) */
     uint8_t flg_on;                      /* .. set while it runs, so coming back starts clean */
+    uint8_t ct_ty, ct_fade;              /* (FASE 4/9) the chorus TYPE running and its dip (0 none, 1 out, 2 in):
+                                          * ENSEMBLE / PHASER / FLANGER are three different waveforms at the same
+                                          * output -- switching in one sample was a 0.04 step (tests/pops_test), and
+                                          * the bus fades out and in over two blocks (~1.5 ms) around the change */
     int32_t rpre_s;                      /* .. the even sample, averaged with the odd one into the line */
     uint16_t comb_i[4], ap_i[2];
     int32_t comb_lp[4];
@@ -822,8 +826,8 @@ static int32_t lev_env, lev_g = 32768, lev_cur = 32768, lev_dg;   /* the gain no
 /* (1.4.5) the power-on fade (audio.c): 0 at the first block, 32768 when it is over. Folded into lev_cur / lev_dg
  * below, which master_out multiplies anyway, so the ISR pays one compare a block instead of two multiplies a
  * sample and a pass over the samples. */
-static int32_t boot_g = 32768;
-void fx_boot_gain(int32_t g) { boot_g = g; }
+static int32_t boot_g = 32768, boot_g1 = 32768;   /* (FASE 4/9) the fade at the block's first and last sample */
+void fx_boot_gain(int32_t g, int32_t g1) { boot_g = g; boot_g1 = g1; }
 /* (1.4.5) WIDTH and the LOW CUT looked like per-sample loads worth latching once a block. Measured on the target
  * compiler's listing (tests/target_budget.py, mix_block): 2103 -> 2102 loop instructions. The compiler had already
  * hoisted them, so the latch was reverted: a knob read per sample that costs nothing stays where it reads plainly. */
@@ -858,9 +862,17 @@ static __attribute__((noinline)) void lev_block(uint32_t n)
     lev_cur = lev_g;                                    /* (master_out ramps it across the block, after the DC block) */
     lev_dg = div_by_n(g1 - lev_g, n);                   /* (FASE 1) a shift at the block length, not a divide */
     lev_g = g1;
-    if (boot_g < 32768) {                               /* (1.4.5) the power-on fade, on the gain this block ramps */
+    if (boot_g < 32768 || boot_g1 < 32768) {            /* (1.4.5) the power-on fade, folded into the gain this block
+                                                         * ramps. (FASE 4/9) at BOTH ends of the ramp: scaling the
+                                                         * whole block by its start gain stepped the gain 864 of
+                                                         * 32768 (2.6 %) every 32 samples -- a 1.4 kHz buzz on
+                                                         * anything sounding during the fade (measured: gain step
+                                                         * 0.0275, tests/boot_silence_test) */
+        int32_t e = lev_cur + (int32_t)n * lev_dg;
+        if (boot_g1 < 32768)
+            e = (int32_t)(((int64_t)e * boot_g1) >> 15);
         lev_cur = (int32_t)(((int64_t)lev_cur * boot_g) >> 15);
-        lev_dg = (int32_t)(((int64_t)lev_dg * boot_g) >> 15);
+        lev_dg = div_by_n(e - lev_cur, n);
     }
 }
 /* DUCK (G_DUCK 0..100, G_DREL its release 40 .. 600 ms): a kick (eng_drum.c duck_hit) takes the parts that are not
@@ -2031,8 +2043,12 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     if (dig && fb2 > 32767) fb2 = 32767;
     if (png && dl > (DLY_LEN - DLY_EDGE) / 2u) dl = (DLY_LEN - DLY_EDGE) / 2u;   /* (1.2.1-GW: DLY_EDGE, was 4) */
     int32_t cho = sys_load != LOAD_ECO;                /* (0.6.30) LOAD ECO: no chorus */
-    int32_t phz = song.g[G_CTYPE] == 1, pdep = song.g[G_CDEPTH] * 96;   /* (QG-1) the PHASER, its sweep */
-    int32_t flg = song.g[G_CTYPE] == 2, famt = song.g[G_CDEPTH] * 512;   /* (4.0) the FLANGER: 0 .. 254 samples of sweep (Q8) */
+    int32_t pdep = song.g[G_CDEPTH] * 96;   /* (QG-1) the PHASER, its sweep */
+    int32_t famt = song.g[G_CDEPTH] * 512;   /* (4.0) the FLANGER: 0 .. 254 samples of sweep (Q8) */
+    /* (FASE 4/9) WHICH MODEL THIS BLOCK RENDERS: the one that is running, not the one just asked for. The
+     * request dips the bus first (ct_fade 1), switches at zero (ct_fade 2) and comes back in; only at the
+     * switch does ct_ty and this pair change, so at no sample does a full-gain bus change its waveform. */
+    int32_t phz, flg;
     int32_t cs = song.g[G_CSTER], cw = 80 + wd / 2;    /* (0.6.9) the chorus's side: 0 as before, - to mono, + ~2x */
     cw = cs >= 0 ? cw + cs * 2 : (cw * (64 + cs)) >> 6;
     uint32_t dr = dl + (wd && !png ? div_samples(3) * (uint32_t)wd / 127u : 0u);   /* the right echo: up to 1/32 later */
@@ -2044,6 +2060,17 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         fx.primed = 1;
         fx.dl_now = dl; fx.dr_now = dr; fx.gr_on = (uint8_t)gr;
         fx.cd_cur = cdepth; fx.cw_cur = cw; fx.dm_cur = dmix;
+        fx.ct_ty = (uint8_t)(song.g[G_CTYPE] == 1 ? 1 : song.g[G_CTYPE] == 2 ? 2 : 0);   /* (FASE 4/9) no dip on the first block */
+    }
+    {   /* (FASE 4/9) a TYPE change dips the chorus bus: fade out over this block, switch at zero, fade in
+         * over the next one. A change requested during the dip lands on the same switch. */
+        uint8_t ty = (uint8_t)(song.g[G_CTYPE] == 1 ? 1 : song.g[G_CTYPE] == 2 ? 2 : 0);
+        if (fx.ct_fade == 0u && fx.ct_ty != ty)
+            fx.ct_fade = 1u;
+        if (fx.ct_fade == 2u)
+            fx.ct_ty = ty;
+        phz = fx.ct_ty == 1u;
+        flg = fx.ct_ty == 2u;
     }
     if (!fx.dl_xf && (dl != fx.dl_now || (uint32_t)gr != fx.gr_on)) {
         fx.dl_old = fx.dl_now; fx.gr_old = fx.gr_on;
@@ -2089,6 +2116,11 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         rev_in = rpre_out;
     }
     int32_t chpk = 0, dlpk = 0;
+    int32_t cg = fx.ct_fade == 2u ? 0 : 32768;      /* (FASE 4/9) the chorus bus's dip, per sample: the last sample
+                                                     * of the fade-in lands exactly on unity, so the block after it
+                                                     * continues the same gain (no step at the seam either) */
+    int32_t cgst = n > 1u ? (int32_t)(n - 1u) : 1;
+    int32_t cgd = fx.ct_fade == 2u ? 32768 / cgst : fx.ct_fade == 1u ? -(32768 / cgst) : 0;
     for (i = 0; i < n; i++) {
         int32_t y = 0, x, side = 0, xr = 0, wr = 0, ch = 0, dlout = 0;
         /* chorus (0.5.1: an ensemble): three taps of the line, ~7, 9.5 and 12 ms, each swept by the LFO a third of a
@@ -2115,10 +2147,13 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
             if (!phz) { fx_ph_g = fx_ph_d = 0; memset(fx.ph_s, 0, sizeof fx.ph_s); fx.ph_y = 0; }
             if (!flg)
                 fx.flg_fb = 0;
+            ch = (ch * cg) >> 15;                   /* (FASE 4/9) the dip */
+            sd = (sd * cg) >> 15;
             y += ch;
             { int32_t a = ch < 0 ? -ch : ch; if (a > chpk) chpk = a; }
             sd = (sd * fx.cw_cur) >> 7;
             side += sd;
+            cg += cgd;
         }
         fx.cho_w++;
         /* delay with a low-passed (COLR) and low-cut (HPF) feedback */
@@ -2183,6 +2218,10 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
             fx_sr[i] -= side;
         }
     }
+    if (fx.ct_fade == 1u)
+        fx.ct_fade = 2u;                    /* (FASE 4/9) the bus is at zero: next block switches and comes back */
+    else if (fx.ct_fade == 2u)
+        fx.ct_fade = 0u;
     rt = (uint32_t)song.g[G_RTYPE] <= 4u ? song.g[G_RTYPE] : 0;
     rt = REV_LITE[sys_load % 3u][rt];                   /* (0.6.29) LOAD LITE: SHIMMER, CLOUD as ROOM, RESO as SPRING; ECO:
                                                          * all SPRING */

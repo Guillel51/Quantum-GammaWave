@@ -51,13 +51,13 @@ static res_t render(int32_t gain)
         t->p[P_M1DST + (int16_t)(3 * i)] = 0;
         t->p[P_M1AMT + (int16_t)(3 * i)] = 0;
     }
-    fx_boot_gain(gain);
+    fx_boot_gain(gain, gain);
     trk_note_on(t, 45, 100);
     res_t r;
     r.peak = 0;
     r.zero = 1;
     for (b = 0; b < NBLK; b++) {
-        fx_boot_gain(gain);                    /* what audio_block does every block */
+        fx_boot_gain(gain, gain);                    /* what audio_block does every block */
         mix_block(out, CTL);
         for (i = 0; i < 2 * CTL; i++) {
             int32_t v = out[i], a = v < 0 ? -v : v;
