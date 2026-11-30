@@ -127,7 +127,7 @@ int main(void)
     eq_u("nothing painted", fm1_stk_intact(buf, 16u), 0u);
     eq_u("zero words", fm1_stk_intact(buf, 0u), 0u);
 
-    /* --- the log ring keeps the last four, the ordinal keeps counting --- */
+    /* --- the log ring keeps the last FM1_CRASH_LOG records, the ordinal keeps counting --- */
     memset(fm1_crash_log, 0, sizeof fm1_crash_log);
     fm1_crash_log_ord = 0u;
     for (i = 0; i < 6u; i++) {
@@ -137,11 +137,20 @@ int main(void)
         fm1_crash_log_add(&c);
     }
     eq_u("log ordinal after six", fm1_crash_log_ord, 6u);
-    eq_u("slot 0 holds #4", fm1_crash_log[0].count, 4u);
-    eq_u("slot 1 holds #5", fm1_crash_log[1].count, 5u);
-    eq_u("slot 2 still #2", fm1_crash_log[2].count, 2u);
-    eq_u("slot 3 still #3", fm1_crash_log[3].count, 3u);
-    eq_u("slot 1 pc follows its record", fm1_crash_log[1].pc, 0x1005u);
+    /* (FASE 8/9) THE RING'S CAPACITY IS FM1_CRASH_LOG, not a number copied here: it went from four records
+     * to one when the .noinit window filled up, and the property that matters (newest first, the ordinal
+     * still counting, the record's own fields intact) holds at any capacity. A ring of zero records has no
+     * slot to check, and this says so instead of passing on an empty loop. */
+#if FM1_CRASH_LOG >= 1
+    eq_u("the newest record is the last one added", fm1_crash_log[0].count, 5u);
+    eq_u("its pc follows its record", fm1_crash_log[0].pc, 0x1005u);
+#else
+    printf("slot: the log ring holds no records (FM1_CRASH_LOG 0): nothing to check, fm1_crash is the report\n");
+#endif
+#if FM1_CRASH_LOG >= 2
+    eq_u("the one before it comes next", fm1_crash_log[1].count, 4u);
+    eq_u("and its pc follows its record", fm1_crash_log[1].pc, 0x1004u);
+#endif
 
     if (fails) {
         printf("crash_report: %d FAIL\n", fails);

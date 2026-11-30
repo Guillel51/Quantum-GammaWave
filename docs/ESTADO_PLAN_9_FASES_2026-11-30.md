@@ -1,6 +1,6 @@
 # El plan de 9 fases, en un solo lugar: qué se pidió, qué está hecho y qué falta
 
-Fecha: 2026-11-30 · Rama: `main` @ `80197650` · Autor: agente, sobre el estado real del repositorio.
+Fecha: 2026-11-30 · Rama: `main` @ `91913189` · Versión publicada: `v2.30.0` · Autor: agente, sobre el estado real del repositorio.
 
 Este documento es el índice de verdad del plan largo: junta **todo lo pedido en el chat**, **todo lo hecho** (con su
 commit y su clase de medición), y **lo que falta**, con el número que lo bloquea. Donde una cifra no se midió, se dice.
@@ -150,31 +150,66 @@ tocar rendimiento. Los **324 B de `.noinit`** van aparte: o 512 B menos de pila 
 que por su propio comentario *no* necesita sobrevivir al reset) y `felucca_dbg` (140 B) a `.bss` — que aún dejan
 ~90 B cortos.
 
-## 6. Decisiones que sólo puede tomar el dueño
+## 6. Cierre del plan: lo que quedó publicado en v2.30.0
 
-1. **`WINCACHE`**: ¿se acepta volver a 29 952 px por frame quieto (bajo el tope de 33 000) a cambio de 3 288 B?
-2. **Antialiasing**: ¿se acepta 3 bpp en las fuentes a cambio de ~5 KB?
-3. **Pila del supervisor**: ¿se recortan 512 B de 7 936 (6,5 %) para que entre `.noinit`?
-4. **Slots de proyecto**: ¿se acepta reducir de cuatro a tres, o un formato nuevo con lectura del viejo?
+**Estado:** el árbol linkea, la release está armada desde un solo commit y el sitio sirve ese paquete.
 
-Ninguna de las cuatro se tomó por cuenta del agente: las tres primeras degradan algo que el usuario ve o siente, y la
-cuarta toca compatibilidad.
+| hecho | valor medido |
+| --- | --- |
+| commit de las fuentes | `736c0618` (tamaño) · artefactos `91913189` |
+| versión | `v2.30.0`, identidad `FM-1_965` |
+| imagen | **584 148 B** de 584 306 B de slot (**158 B** libres) |
+| `.noinit` | 15 696 de 15 696 (la ventana completa) |
+| `.data+.bss` | 96 776 de 98 304 (1 528 B libres) |
+| pool | 310 152 B, 10 336 de sobra (suelo 8 KiB) |
+| `RAMTEXT` | 3 940 B de código + 8 976 B de `.bss.ramdata`; alcance 8 204 B de los 8 192 exigidos |
+| paquete `.fwsc` | 610 946 B, sha256 `5317e4cb356b8243` |
+| emulador | `felucca.wasm` 1 379 836 B, sha256 `b5a9cba6074afee0…`, construido con emcc desde `736c0618` |
 
-## 7. FASE 6 (los motores): por qué no empezó, y cómo empieza
+Cómo se pagó el tamaño (detalle y medición en `docs/RELEASE_POLICY.md`): caché de ventana fuera de la imagen
+(3 808 B), pack de presets por campos (718 B), anillo de crash de 4 a 1 registro (276 B de `.noinit`) y
+`RAMTEXT` subido 2 720 B. El `APP_SLOT` pasó a ser el área de aplicación completa (584 306 B) menos lo que el
+paquete oficial pone alrededor; la VM del vendedor en `0x93000` no se movió.
+
+**Verificado en esta entrega:** `./build.sh` y `./build.sh --release 2.30.0` verdes; `make_release.py --check`
+y `coherence_check.py` ok; `site_check.py` 12/12; `check_fmhub.py` y `fmhub_card_test.py` 14/14;
+`install_test.py`, `web/test_pkg_bounds.mjs`; `regress` 320 goldens con 0 cambiados; `target_budget` sin
+fallas; `check_build_env.py --strict` verde con emsdk en el PATH. `tests/ui_pixels.txt` se actualizó porque el
+splash, ABOUT y CREDITS imprimen la versión: 48 frames cambian por ese texto y por nada más.
+
+**No verificado:** `tests/memory_map_test.py` se saltea en esta VM (el toolchain pi32v2 no trae `objdump`), y
+el grupo de CPU del `regress` queda en `NOT MEASURED` por el reloj de 10 ms del host.
+
+## 7. FASE 6 (los motores): lo que sigue, y su condición
 
 El encargo era renovar ANALOG, PHASE, LOFI, FORMANT, FM6, DRUM, NOISE y WAVETABLE con identidad propia. **No se
-escribió ninguna de esas páginas**: cada página cuesta entre 1 y 2 KB de XIP (FASE 5 costó 5 744 B en seis), y el
-árbol ya está 6 804 B por encima del slot. Una pantalla que no enlaza no se puede dibujar en el emulador ni comparar
-contra la base: escribirla sería entregar código sin verificar, que es lo que `AGENTS.md` prohíbe.
+escribió ninguna de esas páginas**: cada una cuesta entre 1 y 2 KB de XIP (FASE 5 costó 5 744 B en seis) y el
+release deja 158 B. Ahora la condición no es "linkea": es margen, y el margen no se cierra con compilador
+porque no queda RAM donde poner los buffers que comprimirían tablas (`.bss` 1 528 B, `RAMTEXT` 1 772 B, pool
+2 336 B usables, `.noinit` 0).
 
-El orden de arranque, entonces, queda fijado: **(a)** cerrar el presupuesto con 1+4 de §5 y el `.noinit` con §6.3,
-**(b)** release `v2.30.0` con lo ya hecho, **(c)** FASE 6 motor por motor —empezando por ANALOG y PHASE, que son los
-que más comparten hoy con la plantilla—, cada uno con su página, su auditoría mando↔DSP y sus frames, y su propio
-commit.
+Orden que queda fijado: **(a)** recuperar margen con una decisión de producto (abajo), **(b)** FASE 6 motor por
+motor —empezando por ANALOG y PHASE, que son los que más comparten hoy con la plantilla—, cada uno con su
+página, su auditoría mando↔DSP y sus frames, y su propio release.
 
-## 8. Clase de cada medición de este documento
+## 8. Decisiones que sólo puede tomar el dueño
 
-- **build AC791N** (pi32v2 clang 4.0.1 + ld 2.26.51) en host x86-64: tamaños de sección, desbordes, cifras de LZ4,
-  censo de funciones, paquete `610 946 B`.
-- **host x86-64**: barrido de UI (216 pantallas × 22 paletas, 4 261 800 mediciones de alineación), 3 449 frames.
-- **nada** en FM-1 física, y nada declarado sobre el emulador WASM en esta fase (emsdk se descargaba y no se ejecutó).
+| decisión | qué da | qué cuesta |
+| --- | --- | --- |
+| `FELUCCA_UAC=0` | ~5–6 KB de flash y RAM de una vez, margen real para FASE 6 | quita la entrada de audio USB |
+| `proj_slot` 4 → 3 | 3 840 B de `.noinit`, holgura para el anillo de crash | un slot de proyecto menos (compatibilidad de lectura del viejo, si se quiere) |
+| Antialiasing a 3 bpp | ~5 KB | calidad de las fuentes |
+| Pila del supervisor −512 B | holgura de `.noinit` | margen de pila del supervisor |
+
+Ya no están abiertas: `WINCACHE=0` (se tomó: 29 952 px por frame quieto, bajo el tope de 33 000, sin cambiar
+un píxel) y el anillo de crash a un registro (se tomó; `fm1_crash` intacto).
+
+## 9. Clase de cada medición de este documento
+
+- **build AC791N** (pi32v2 clang 4.0.1 + ld 2.26.51) en host x86-64: tamaños de sección, desbordes, cifras de
+  LZ4, censo de funciones, paquete `610 946 B`, hashes de sección.
+- **host x86-64**: barrido de UI (216 pantallas × 22 paletas), 3 449 frames, `regress` (320 renders),
+  `target_budget` sobre el desensamblado del binario de destino.
+- **emcc 6.0.11**: el WASM del emulador, construido desde `736c0618`.
+- **nada** en una FM-1 física: la unidad está fuera de alcance por regla (`AGENTS.md` §3), y por eso ninguna
+  fila de este documento se declara "funciona en hardware".
