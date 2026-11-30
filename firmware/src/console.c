@@ -387,21 +387,63 @@ static void con_inp(void)
     }
 }
 
+/* (FASE 3/9) `crash`: the cause in words, then the last four records (faults and watchdog hangs) in
+ * crash_info.h's decoding -- the same names the red screen shows, so a report typed here explains it. */
+static void con_crash_one(const fm1_crash_t *c)
+{
+    if (c->vec == 0xFFFFFFFFu) {
+        con_puts("HANG (WDT)");
+    } else {
+        con_puts("FAULT ");
+        con_puts(cr_kind_name(cr_kind(c)));
+        con_puts(" ");
+        con_puts(cr_vec_name(c->vec));
+    }
+    con_puts(" pc="); con_hex(c->pc, 8);
+    con_puts(" stage="); con_dec((int32_t)c->stage);
+    con_puts(" page="); con_dec((int32_t)c->page);
+    con_puts(" stk="); con_dec((int32_t)c->stk_used);
+    con_puts(" reset="); con_puts(cr_reset_name(c->reset));
+    con_puts("\r\n");
+}
 static void con_crash(void)
 {
+    uint32_t i;
     if (fm1_crash.magic != FM1_CRASH_MAGIC) {
         con_puts("no crash record\r\n");
         return;
     }
     con_kv("count", (int32_t)fm1_crash.count);
+    con_puts("cause "); con_puts(cr_kind_name(cr_kind(&fm1_crash)));
+    con_puts(" "); con_puts(cr_vec_name(fm1_crash.vec)); con_puts("\r\n");
+    con_kv("core", (int32_t)cr_core(&fm1_crash));
     con_kx("vec", fm1_crash.vec);
     con_kx("pc", fm1_crash.pc);
     con_kx("rets", fm1_crash.rets);
     con_kx("emu", fm1_crash.emu);
+    con_kx("dbg", fm1_crash.dbg);
     con_kx("sp", fm1_crash.sp);
     con_kx("psr", fm1_crash.psr);
     con_kv("uptime_ms", (int32_t)fm1_crash.uptime_ms);
     con_kv("early", (int32_t)fm1_crash.early);
+    con_kv("stage", (int32_t)fm1_crash.stage);
+    con_kv("page", (int32_t)fm1_crash.page);
+    con_kv("nested", (int32_t)fm1_crash.nested);
+    con_kv("stk_used", (int32_t)fm1_crash.stk_used);
+    con_kx("etm0", fm1_crash.etm[0]);
+    con_kx("etm1", fm1_crash.etm[1]);
+    con_kx("etm2", fm1_crash.etm[2]);
+    con_kx("etm3", fm1_crash.etm[3]);
+    con_puts("log:\r\n");
+    for (i = 0; i < FM1_CRASH_LOG; i++) {
+        const fm1_crash_t *c = &fm1_crash_log[i];
+        if (c->magic != FM1_CRASH_MAGIC)
+            continue;
+        con_puts("  ");
+        con_dec((int32_t)i);
+        con_putc(' ');
+        con_crash_one(c);
+    }
 }
 
 /* (1.4.6) MEM: the budgets ./build.sh prints, read from the linker's own symbols. This is the one part of the
@@ -425,6 +467,20 @@ static void con_pair(const char *k, uint32_t used, uint32_t limit)
     con_putc('/');
     con_dec((int32_t)limit);
     con_puts("\r\n");
+}
+
+/* (FASE 3/9) `stack`: what each stack has really used since the boot paint (hal/fm1_stack.h). The `mem`
+ * command prints the sizes from the linker; this one the water mark, which no map can give. */
+static void con_stack(void)
+{
+    uint32_t u, us, s, ss;
+    fm1_stk_report(&u, &us, &s, &ss);
+    con_pair("ustack ", u, us);
+    con_pair("sstack ", s, ss);
+    if (ss && s * 100u / ss >= 90u)
+        con_puts("WARNING: supervisor stack 90% used or more\r\n");
+    if (us && u * 100u / us >= 90u)
+        con_puts("WARNING: user stack 90% used or more\r\n");
 }
 
 static void con_mem(void)
@@ -472,6 +528,8 @@ static void con_exec(const char *p)
         con_crash();
     else if (con_word(&p, "inp"))
         con_inp();
+    else if (con_word(&p, "stack"))               /* (FASE 3/9) the water mark, not the size */
+        con_stack();
     else if (con_word(&p, "mem"))
         con_mem();
     else if (con_word(&p, "params"))

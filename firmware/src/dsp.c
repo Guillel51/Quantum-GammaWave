@@ -12,6 +12,18 @@
  * copy for the screens, which can afford the call. */
 static inline __attribute__((always_inline)) int32_t mulq15_i(int32_t a, int32_t b) { return (a * b) >> 15; }
 int32_t mulq15(int32_t a, int32_t b) { return mulq15_i(a, b); }
+/* (FASE 3/9) THE SAME PRODUCT FOR THE ONE SIDE THAT IS NOT BOUNDED BY Q15. mulq15_i is exact while both
+ * factors fit, and the sound paths rely on that bit for bit; but a state carried per voice can be large
+ * -- a leaky pole near 1 reaches 10^7 on a loud input, and the wavetable's tilt holds the split of a
+ * sample that another engine left in the voice -- and a*b then leaves int32, which is undefined in C and
+ * was reached by the churn run (eng_noise.c pink, eng_wavetable.c tilt). Splitting a by 32768 keeps the
+ * product inside the type: a is (a>>15)*32768 + (a & 32767) exactly, so the two halves sum to the same
+ * (a*b)>>15 whenever that result fits, and no intermediate leaves int32 for |a| < 2^31 and |b| <= 32767.
+ * Callers pass the BOUNDED factor as b. */
+static inline int32_t mulq15_wide(int32_t a, int32_t b)
+{
+    return (a >> 15) * b + (((a & 0x7FFF) * b) >> 15);
+}
 /* (F5) THE DC BLOCKER'S POLE, WRITTEN SO IT CANNOT OVERFLOW. Both additive engines filter with
  * ((v * 32744) + 16384) >> 15. The constant is 0.9994 in Q15 and the expression is fine for a normal sample,
  * but the intermediate is not bounded by the sample: 96 000 (a post-filter voice peak) times 32 744 already

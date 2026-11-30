@@ -227,9 +227,11 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         x = w;
         if (colr) {                                   /* pink: three leaky poles (Kellet), brown: a leaky integrator */
             int32_t pk;
-            b0 = ((b0 * 32690) >> 15) + ((w * 3245) >> 15);
-            b1 = ((b1 * 31555) >> 15) + ((w * 9716) >> 15);
-            b2 = ((b2 * 18678) >> 15) + ((w * 17247) >> 14);
+            /* (FASE 3/9) the poles are reals of 0.9977, so b0..b2 pass 10^7 on a loud input: mulq15_wide
+             * (dsp.c) keeps the product inside int32, which UBSan found here in the churn run */
+            b0 = mulq15_wide(b0, 32690) + ((w * 3245) >> 15);
+            b1 = mulq15_wide(b1, 31555) + ((w * 9716) >> 15);
+            b2 = mulq15_wide(b2, 18678) + ((w * 17247) >> 14);
             pk = (b0 + b1 + b2 + ((w * 6055) >> 15)) >> 2;
             if (colr <= (64 << 8)) {
                 x = w + mulq15(pk - w, cf);

@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+/* (FASE 3/9) THE RED SCREEN'S WORDS, CHECKED ON THE HOST.
+ *
+ * src/crash_info.h turns a crash record into the name a person reads: which class of violation, which
+ * vector, which reset. The red screen, `crash` in the console and this test use the same functions, so a
+ * wrong table here would be a wrong diagnosis on the unit -- and the unit is where it cannot be checked
+ * cheaply. The priority order matters more than any single name: a record that carries both the stack bit
+ * and a write-limit bit is a stack overflow (the write into the band is its consequence), and reporting it
+ * as BAD WRITE would send the search to the wrong place.
+ *
+ * Also here: the boot stack paint (hal/fm1_stack.h fm1_stk_intact) and the four-entry log ring, the two
+ * pieces of state the report reads.
+ *
+ *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o /tmp/qgt/crash_report tests/crash_report_test.c -lm
+ *   /tmp/qgt/crash_report
+ */
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+
+#define FM1_STACK_NO_HW            /* no linker script here: the scanning function only */
+#include "../firmware/hal/fm1_crash.h"
+#include "../firmware/src/crash_info.h"
+#include "../firmware/hal/fm1_stack.h"
+
+static int fails;
+
+static void eq_u(const char *what, uint32_t got, uint32_t want)
+{
+    if (got != want) {
+        printf("FAIL %-34s got %u want %u\n", what, got, want);
+        fails++;
+    }
+}
+static void eq_s(const char *what, const char *got, const char *want)
+{
+    if (strcmp(got, want)) {
+        printf("FAIL %-34s got \"%s\" want \"%s\"\n", what, got, want);
+        fails++;
+    }
+}
+
+static fm1_crash_t rec(uint32_t vec, uint32_t emu, uint32_t dbg, uint32_t core)
+{
+    fm1_crash_t c;
+    memset(&c, 0, sizeof c);
+    c.magic = FM1_CRASH_MAGIC;
+    c.vec = vec;
+    c.emu = emu;
+    c.dbg = dbg;
+    c.core = core;
+    return c;
+}
+
+int main(void)
+{
+    fm1_crash_t c;
+    uint32_t i;
+    uint32_t buf[16];
+    const uint32_t pat = FM1_STK_PATTERN;
+
+    /* --- cause: the stack bit beats every write/PC bit, on either core --- */
+    c = rec(1u, 1u << 3, (1u << 13) | (1u << 12), 0u);
+    eq_u("stack+write+pc c0 -> STACK", cr_kind(&c), CR_K_STACK);
+    c = rec(1u, 1u << 3, (1u << 11) | (1u << 10), 1u);
+    eq_u("stack+write+pc c1 -> STACK", cr_kind(&c), CR_K_STACK);
+
+    /* --- the per-core bits are not shared: core 1's write bit is core 0's PC bit --- */
+    c = rec(1u, 0u, 1u << 13, 0u);
+    eq_u("dbg 13 core0 -> BAD WRITE", cr_kind(&c), CR_K_WRITE);
+    c = rec(1u, 0u, 1u << 13, 1u);
+    eq_u("dbg 13 core1 -> not WRITE", cr_kind(&c) == CR_K_WRITE, 0u);
+    c = rec(1u, 0u, 1u << 11, 1u);
+    eq_u("dbg 11 core1 -> BAD WRITE", cr_kind(&c), CR_K_WRITE);
+    c = rec(1u, 0u, 1u << 12, 0u);
+    eq_u("dbg 12 core0 -> PC LIMIT", cr_kind(&c), CR_K_PC);
+    c = rec(1u, 0u, 1u << 10, 1u);
+    eq_u("dbg 10 core1 -> PC LIMIT", cr_kind(&c), CR_K_PC);
+    c = rec(1u, 0u, 1u << 20, 0u);
+    eq_u("dbg 20 core0 -> INVALID BUS", cr_kind(&c), CR_K_BUS);
+    c = rec(1u, 0u, 1u << 18, 1u);
+    eq_u("dbg 18 core1 -> INVALID BUS", cr_kind(&c), CR_K_BUS);
+    c = rec(1u, 0u, 1u << 7, 0u);
+    eq_u("dbg 7 core0 -> MMU", cr_kind(&c), CR_K_MMU);
+    c = rec(24u, 0u, 0u, 0u);
+    eq_u("a plain IRQ -> INTERRUPT", cr_kind(&c), CR_K_IRQ);
+    c = rec(0u, 0u, 0u, 0u);
+    eq_u("nothing at all -> NO CAUSE", cr_kind(&c), CR_K_NONE);
+
+    /* --- names --- */
+    eq_s("vec 1", cr_vec_name(1u), "CPU EXCEPTION");
+    eq_s("vec 11", cr_vec_name(11u), "ALNK0 (AUDIO)");
+    eq_s("vec 63", cr_vec_name(63u), "TIMER5 (SCAN)");
+    eq_s("vec 5 (unnamed)", cr_vec_name(5u), "IRQ");
+    eq_s("kind stack", cr_kind_name(CR_K_STACK), "STACK LIMIT");
+    eq_s("kind bus", cr_kind_name(CR_K_BUS), "INVALID BUS ACCESS");
+    eq_s("kind none", cr_kind_name(CR_K_NONE), "NO CAUSE BITS");
+    eq_s("reset wdt", cr_reset_name(CR_RST_WDT | CR_RST_POWER), "WATCHDOG");
+    eq_s("reset soft", cr_reset_name(CR_RST_SOFT), "SOFT");
+    eq_s("reset power", cr_reset_name(CR_RST_POWER), "POWER-ON");
+    eq_s("reset none", cr_reset_name(0u), "?");
+
+    /* --- the six words, in the order they are printed --- */
+    c = rec(0x11u, 0x33u, 0x44u, 0u);
+    c.pc = 0x22u;
+    c.rets = 0x55u;
+    c.sp = 0x66u;
+    eq_u("field VEC", cr_field(&c, 0u), 0x11u);
+    eq_u("field PC", cr_field(&c, 1u), 0x22u);
+    eq_u("field RETS", cr_field(&c, 2u), 0x55u);
+    eq_u("field EMU", cr_field(&c, 3u), 0x33u);
+    eq_u("field DBG", cr_field(&c, 4u), 0x44u);
+    eq_u("field SP", cr_field(&c, 5u), 0x66u);
+    eq_s("field name 3", cr_field_name(3u), "EMU");
+
+    /* --- the stack paint: intact words from the bottom, first changed word = deepest use --- */
+    for (i = 0; i < 16u; i++)
+        buf[i] = pat;
+    eq_u("all painted, nothing used", fm1_stk_intact(buf, 16u), 16u);
+    buf[4] = 0x12345678u;
+    eq_u("one word written at 4", fm1_stk_intact(buf, 16u), 4u);
+    buf[0] = 0u;
+    eq_u("the first word touched", fm1_stk_intact(buf, 16u), 0u);
+    for (i = 0; i < 16u; i++)
+        buf[i] = 0xFFFFFFFFu;
+    eq_u("nothing painted", fm1_stk_intact(buf, 16u), 0u);
+    eq_u("zero words", fm1_stk_intact(buf, 0u), 0u);
+
+    /* --- the log ring keeps the last four, the ordinal keeps counting --- */
+    memset(fm1_crash_log, 0, sizeof fm1_crash_log);
+    fm1_crash_log_ord = 0u;
+    for (i = 0; i < 6u; i++) {
+        c = rec(1u, 0u, 0u, 0u);
+        c.count = i;
+        c.pc = 0x1000u + i;
+        fm1_crash_log_add(&c);
+    }
+    eq_u("log ordinal after six", fm1_crash_log_ord, 6u);
+    eq_u("slot 0 holds #4", fm1_crash_log[0].count, 4u);
+    eq_u("slot 1 holds #5", fm1_crash_log[1].count, 5u);
+    eq_u("slot 2 still #2", fm1_crash_log[2].count, 2u);
+    eq_u("slot 3 still #3", fm1_crash_log[3].count, 3u);
+    eq_u("slot 1 pc follows its record", fm1_crash_log[1].pc, 0x1005u);
+
+    if (fails) {
+        printf("crash_report: %d FAIL\n", fails);
+        return 1;
+    }
+    printf("crash_report: ok (decoding, priority, names, log ring, stack scan)\n");
+    return 0;
+}

@@ -9,6 +9,17 @@
  */
 #define main hostsim_main
 #include "hostsim.c"
+#include <time.h>
+
+/* (FASE 3/9) nanoseconds of process CPU: clock() steps by 1.5625 us on this host, and one step in a
+ * measurement window printed as a 1562.5 ns cost, failing a 60 ns gate at random (the tilt test flaked
+ * twice in the suite runs of 2026-11-30). The gate is unchanged; the clock now resolves it. */
+static double tilt_now_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+}
 #undef main
 
 static int bad;
@@ -78,7 +89,7 @@ int main(void)
 {
     double hf0, lf0, pk0, hfb, lfb, pkb, hfd, lfd, pkd;
     uint32_t i, leaks;
-    clock_t c0, c1;
+    double c0, c1;
     double ns_off, ns_on;
 
     run(0, buf0, &hf0, &lf0, &pk0);
@@ -120,17 +131,33 @@ int main(void)
     trk_note_on(&trk[0], 84u, 100u);
     for (i = 0; i < 8u; i++)
         mix_block(buf0, CTL);
-    c0 = clock();
-    for (i = 0; i < 200u; i++)
-        mix_block(buf0, CTL);
-    c1 = clock();
-    ns_off = 1e9 * (double)(c1 - c0) / (200.0 * CTL) / (double)CLOCKS_PER_SEC;
+    {   /* the least disturbed of three windows: wall time here moves with the scheduler */
+        uint32_t r;
+        ns_off = 1e30;
+        for (r = 0; r < 3u; r++) {
+            c0 = tilt_now_ns();
+            for (i = 0; i < 1000u; i++)
+                mix_block(buf0, CTL);
+            c1 = tilt_now_ns();
+            if ((c1 - c0) < ns_off)
+                ns_off = c1 - c0;
+        }
+        ns_off /= (1000.0 * CTL);
+    }
     trk[0].p[P_HARM] = 45;
-    c0 = clock();
-    for (i = 0; i < 200u; i++)
-        mix_block(buf0, CTL);
-    c1 = clock();
-    ns_on = 1e9 * (double)(c1 - c0) / (200.0 * CTL) / (double)CLOCKS_PER_SEC;
+    {
+        uint32_t r;
+        ns_on = 1e30;
+        for (r = 0; r < 3u; r++) {
+            c0 = tilt_now_ns();
+            for (i = 0; i < 1000u; i++)
+                mix_block(buf0, CTL);
+            c1 = tilt_now_ns();
+            if ((c1 - c0) < ns_on)
+                ns_on = c1 - c0;
+        }
+        ns_on /= (1000.0 * CTL);
+    }
     printf("tilt: one voice at 45 costs %.1f ns a sample on its own (off %.1f, the render around it included)\n",
            ns_on - ns_off, ns_off);
     check("the tilt's own cost is inside the block's noise", ns_on - ns_off < 60.0 && ns_on - ns_off > -60.0, ns_on - ns_off, 60.0);

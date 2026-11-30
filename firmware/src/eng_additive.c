@@ -204,7 +204,8 @@ static __attribute__((noinline)) void add_render(track_t *t, voice_t *v, int32_t
                 acc[i] += (SINE[ph >> 22] * g1) >> 15;
             }
         } else {                                      /* a gain ramp over the block: no step at its edge */
-            int32_t gq = g0 << 5, dg = g1 - g0;
+            int32_t gq = g0 * 32, dg = g1 - g0;   /* (FASE 3/9) a negative g0 shifted left is UB in C; * 32 is
+                                                   * the same bits the compiler makes of the shift */
             for (i = 0; i < n; i++) {
                 ph += inc;
                 gq += dg;

@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+/* (FASE 3/9) THE CRASH RECORD'S TYPE, SEPARATE FROM THE INTERRUPT CONTROLLER.
+ *
+ * fm1_irq.h needs the record, and so do the decoder (src/crash_info.h) and the tests, which build on the
+ * host where fm1_irq.h's pi32v2 inline asm cannot. The type and its log therefore live here, with no
+ * register access and no dependencies beyond stdint.h; fm1_irq.h includes this and only adds the code
+ * that fills it.
+ */
+#pragma once
+#include <stdint.h>
+
+#define FM1_CRASH_MAGIC 0x43525348u          /* "CRSH" */
+typedef struct {
+    uint32_t magic, count, vec, pc, rets, emu, dbg, sp, psr, icfg, uptime_ms;
+    uint32_t etm[4];                          /* the branch trace: where it came from, four PCs back */
+    uint32_t early;                          /* consecutive crashes < 3 s after boot */
+    /* (FASE 3/9) what the report was missing to name a cause: which core, what the main loop was doing
+     * (the same breadcrumbs a WDT reset leaves), how much stack the run had used, whether the report
+     * itself faulted, and the reset that started the run */
+    uint32_t core, nested, stk_used, stage, page, home, reset;
+} fm1_crash_t;
+
+#define FM1_CRASH_LOG 4u                     /* how many records the console can still print */
+/* Not static: .noinit holds whatever the last run (or power-on) left, and a
+ * file-local object would let the compiler assume its zero initial value and
+ * fold the magic check away. */
+fm1_crash_t fm1_crash __attribute__((section(".noinit")));
+fm1_crash_t fm1_crash_log[FM1_CRASH_LOG] __attribute__((section(".noinit")));   /* the last ones, by `count` */
+uint32_t fm1_crash_log_ord __attribute__((section(".noinit")));
+
+/* (FASE 3/9) ONE ENTRY PER CRASH OR HANG, so the red screen is not the only evidence: after a reboot the
+ * console's `crash` still prints the last four (vec, pc, cause, the stage of the main loop, the stack). */
+static void fm1_crash_log_add(const fm1_crash_t *c)
+{
+    uint32_t i = c->count % (uint32_t)FM1_CRASH_LOG;
+    fm1_crash_log[i] = *c;
+    fm1_crash_log_ord++;
+}

@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+/* (FASE 3/9) WHAT THE RED SCREEN MEANS, IN ONE PLACE.
+ *
+ * The crash record (hal/fm1_irq.h fm1_crash_t) has always carried the raw words: vec, pc, rets, emu,
+ * dbg, sp. Reading them needed the bit tables of the AC791N's debug unit, which lived only in
+ * fm1_irq.h / fm1_guard.h comments. This header turns the words into a name: which reset, which
+ * vector, which class of violation -- the same answer for the red screen, the console (`crash`) and
+ * the tests, so the three can never drift.
+ *
+ * Nothing here touches hardware or state: pure functions over the record, testable on the host
+ * (tests/crash_report_test.c).
+ */
+#pragma once
+#include <stdint.h>
+#include "../hal/fm1_crash.h"        /* the record's type only: no register access, so the host tests can build it */
+
+/* the reset's cause, from P3_RST (hal/fm1_sys.h fm1_boot.p3_rst) */
+enum { CR_RST_POWER = 1u << 0, CR_RST_VDDIO = 1u << 1, CR_RST_WDT = 1u << 2, CR_RST_VCM = 1u << 3,
+       CR_RST_LONG = 1u << 4, CR_RST_1V2 = 1u << 5, CR_RST_SOFT = 1u << 6 };
+
+static const char *cr_reset_name(uint32_t p3)
+{
+    if (p3 & CR_RST_WDT) return "WATCHDOG";         /* a hang, not a fault: the audio or the main loop stopped */
+    if (p3 & CR_RST_SOFT) return "SOFT";            /* fm1_reboot / an update's own reset */
+    if (p3 & CR_RST_LONG) return "LONG PRESS";
+    if (p3 & CR_RST_VDDIO) return "VDDIO LOW";
+    if (p3 & CR_RST_VCM) return "VCM";
+    if (p3 & CR_RST_1V2) return "1V2";
+    if (p3 & CR_RST_POWER) return "POWER-ON";
+    return "?";
+}
+
+/* the vector's name: the IRQs the firmware attaches by number (hal/fm1_irq.h), the CPU exception,
+ * and a plain number for any other */
+static const char *cr_vec_name(uint32_t vec)
+{
+    switch (vec) {
+    case 1u: return "CPU EXCEPTION";
+    case 11u: return "ALNK0 (AUDIO)";
+    case 16u: return "SPI1";
+    case 20u: return "UART1";
+    case 24u: return "SARADC";
+    case 37u: return "SPI2";
+    case 63u: return "TIMER5 (SCAN)";
+    case 120u: return "SOFT0";
+    default: return "IRQ";
+    }
+}
+
+/* WHAT KIND OF VIOLATION. Priority: the stack limit first (the EMU's, the one that ends in an
+ * overflow), then the core's write / PC limits, then the bus and MMU bits of its own core, then the
+ * interrupt itself. 0 = nothing the debug unit flagged: the vector was taken without an EMU/DBG cause
+ * (a software interrupt, or a trap the core raised), and the caller says so instead of inventing one. */
+enum { CR_K_NONE, CR_K_STACK, CR_K_WRITE, CR_K_PC, CR_K_BUS, CR_K_MMU, CR_K_IRQ };
+
+static uint32_t cr_core(const fm1_crash_t *c)
+{
+    /* fm1_fault_c records it; a record written before this field existed reads 0 (core 0), which is
+     * also the only core that used to report */
+    return c->core & 1u;
+}
+
+static uint32_t cr_kind(const fm1_crash_t *c)
+{
+    uint32_t core = cr_core(c);
+    uint32_t wr = core ? (1u << 11) : (1u << 13);
+    uint32_t pc = core ? (1u << 10) : (1u << 12);
+    uint32_t bus = core ? (7u << 16) : (7u << 19);
+    uint32_t mmu = core ? (1u << 6) : (1u << 7);
+    if (c->emu & (1u << 3)) return CR_K_STACK;      /* EMU_MSG bit 3: sp outside the stacks' window */
+    if (c->dbg & wr) return CR_K_WRITE;             /* a write into a stack band or the reserved top */
+    if (c->dbg & pc) return CR_K_PC;                /* fetch outside XIP / the RAM code */
+    if (c->dbg & bus) return CR_K_BUS;              /* bus-invalid fetch / read / write */
+    if (c->dbg & mmu) return CR_K_MMU;
+    if (c->vec) return CR_K_IRQ;
+    return CR_K_NONE;
+}
+
+static const char *cr_kind_name(uint32_t kind)
+{
+    switch (kind) {
+    case CR_K_STACK: return "STACK LIMIT";
+    case CR_K_WRITE: return "BAD WRITE (GUARD)";
+    case CR_K_PC: return "PC OUT OF RANGE";
+    case CR_K_BUS: return "INVALID BUS ACCESS";
+    case CR_K_MMU: return "MMU";
+    case CR_K_IRQ: return "INTERRUPT";
+    default: return "NO CAUSE BITS";
+    }
+}
+
+/* the words worth printing in hex, in the order the red screen and the console print them */
+static const char *cr_field_name(uint32_t i)
+{
+    static const char *const N[6] = {"VEC", "PC", "RETS", "EMU", "DBG", "SP"};
+    return i < 6u ? N[i] : "?";
+}
+static uint32_t cr_field(const fm1_crash_t *c, uint32_t i)
+{
+    switch (i) {
+    case 0: return c->vec;
+    case 1: return c->pc;
+    case 2: return c->rets;
+    case 3: return c->emu;
+    case 4: return c->dbg;
+    default: return c->sp;
+    }
+}

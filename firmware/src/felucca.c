@@ -76,6 +76,8 @@
 #include "fm1_sys.h"
 #include "fm1_irq.h"
 #include "fm1_guard.h"
+#include "../hal/fm1_stack.h"        /* (FASE 3/9) the boot stack paint and its high-water mark */
+#include "crash_info.h"       /* (FASE 3/9) the crash record, named: red screen, console, tests */
 #if FELUCCA_DUAL_CORE
 #include "fm1_multicore.h"
 #endif

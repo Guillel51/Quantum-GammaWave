@@ -45,16 +45,16 @@ static inline void fm1_icfg_set(uint32_t v) { __asm__ volatile("icfg = %0" ::"r"
 static inline void fm1_irq_off(void) { __asm__ volatile("cli" ::: "memory"); }
 static inline void fm1_irq_on(void) { __asm__ volatile("csync\n\tsti" ::: "memory"); }
 
-#define FM1_CRASH_MAGIC 0x43525348u          /* "CRSH" */
-typedef struct {
-    uint32_t magic, count, vec, pc, rets, emu, dbg, sp, psr, icfg, uptime_ms;
-    uint32_t etm[4];
-    uint32_t early;                          /* consecutive crashes < 3 s after boot */
-} fm1_crash_t;
-/* Not static: .noinit holds whatever the last run (or power-on) left, and a
- * file-local object would let the compiler assume its zero initial value and
- * fold the magic check away. */
-fm1_crash_t fm1_crash __attribute__((section(".noinit")));
+#include "fm1_crash.h"       /* (FASE 3/9) the record, its log and their .noinit storage */
+/* main.c: the breadcrumbs (audio.c felucca_dbg.stage/page/home), read here so the record carries them
+ * even though the debug struct is defined later in the translation unit */
+uint32_t fm1_dbg_stage(void);
+uint32_t fm1_dbg_page(void);
+uint32_t fm1_dbg_home(void);
+/* hal/fm1_stack.h: the run's stack high-water mark (painted at boot) */
+uint32_t fm1_top_stack_used(void);                           /* supervisor stack, bytes */
+uint32_t fm1_top_stack_size(void);
+extern uint32_t fm1_crash_reset_cause;                       /* main.c: P3_RST of the boot that started this run */
 
 extern const char fm1_fatal_stubs[];
 static void fm1_fault(const fm1_crash_t *c);   /* application: report, then reset */
@@ -139,8 +139,12 @@ void fm1_fault_c(uint32_t *f)
     count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0;
     early = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.early : 0;
     fm1_irq_off();
-    if (in_fault++)                           /* fault while reporting: reset at once */
+    if (in_fault++) {                         /* fault while reporting: reset at once, and say so on the
+                                               * next boot (a report that faults hides the first one) */
+        fm1_crash.magic = FM1_CRASH_MAGIC;
+        fm1_crash.nested = (fm1_crash.nested ? fm1_crash.nested : 1u) + 1u;
         *(volatile uint32_t *)0x10000u |= 1u << 4;
+    }
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;
     fm1_crash.vec = (f[19] - (uint32_t)(uintptr_t)fm1_fatal_stubs) / 6u - 1u;
@@ -155,6 +159,14 @@ void fm1_fault_c(uint32_t *f)
     for (i = 0; i < 4u; i++)
         fm1_crash.etm[i] = FM1_ETM_PC(i);
     fm1_crash.early = fm1_crash.uptime_ms < 3000u ? early + 1u : 0u;
+    fm1_crash.core = fm1_cnum();                       /* (FASE 3/9) the exception's own core */
+    fm1_crash.stage = fm1_dbg_stage();                 /* where the main loop was, as a WDT reset leaves it */
+    fm1_crash.page = fm1_dbg_page();
+    fm1_crash.home = fm1_dbg_home();
+    fm1_crash.stk_used = fm1_top_stack_used();         /* what the run had really used, from the boot paint */
+    fm1_crash.nested = 0u;
+    fm1_crash.reset = fm1_crash_reset_cause;           /* the P3_RST of the boot that started it */
+    fm1_crash_log_add(&fm1_crash);
     fm1_fault(&fm1_crash);
     for (;;)
         ;

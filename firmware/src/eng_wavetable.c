@@ -221,7 +221,15 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
         }
         lp += (s - lp) >> 6;                              /* the tilt's split, ~1 kHz */
         if (tilt)
-            s += mulq15(tilt, s - lp);
+            s += mulq15_wide(clamp_sym(s - lp, 1 << 22), tilt);   /* (FASE 3/9) the tilt's state can be another
+                                                                 * engine's, at its own scale: bounded, and the
+                                                                 * product cannot leave int32 (churn run, UBSan) */
+        /* (FASE 3/9) THE TWO STAGES BELOW ASSUME A SAMPLE, NOT A STATE. The tilt and the DC blocker carry
+         * numbers from the previous block (and, for one block after a switch, from another engine's scale),
+         * and on a pathological input the drv product left int32 (churn run, UBSan: -792131 * 15872) and the
+         * filter's a2 * v3 went with it. Four full scales is already past every soft limiter below, so the
+         * bound changes nothing a listener could hear and keeps both products inside the type. */
+        s = clamp_sym(s, 262143);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
         s = soft_knee(tsvf_lp(&flt, s >> 1, &ic1, &ic2), 16000) * 2;

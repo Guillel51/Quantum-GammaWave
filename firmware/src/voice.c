@@ -1422,6 +1422,13 @@ static void engine_block(track_t *t)
             v->active = v->gate = 0;
             v->stage = 0;
             v->env = v->env_out = 0;
+            /* (FASE 3/9) AND ITS STATE DOES NOT CROSS ENGINES. v->s[] is the running filter, the tilt's split,
+             * the DC blocker: each engine keeps its own numbers there, at its own scale (engine_t.keep, for a
+             * re-trigger inside one engine). Handed to the engine that arrives next, a 10^7 state was the
+             * input of a Q15 multiply: signed overflow in the churn run (eng_wavetable tilt) and, before it, a
+             * blast the limiters had to catch. The voices of a switched track are dead here, so the state is
+             * cleared with them. */
+            memset(v->s, 0, sizeof v->s);
         }
         any = t->engine != eng_idx(t->eng_req);
         t->engine = eng_idx(t->eng_req);

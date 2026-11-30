@@ -1,3 +1,38 @@
+## Sin publicar — FASE 3/9: la pantalla roja dice qué pasó, y el estado no cruza motores
+
+**Un fallo que no se puede leer no se puede arreglar.** La pantalla roja imprimía cinco palabras en hexadecimal
+(`vec`, `pc`, `emu`, `dbg`, `rets`) y reiniciaba a los 4 s: sin causa, sin núcleo, sin saber si fue el stack, un bus
+inválido, un límite de escritura o una interrupción. Esta fase la convierte en un informe y arregla lo que las
+pruebas de estrés encontraron detrás. **3 de 320 renders dorados cambian, y solo los tres NOISE**, por una razón
+medida (abajo).
+
+**Diagnóstico.** `hal/fm1_crash.h` separa el registro del controlador de interrupciones y le añade núcleo, `stage`/
+`page`/`home` (las migas del bucle principal), pila usada, reset, y `nested`; guarda los últimos cuatro registros en
+`.noinit`, así que sobreviven al reinicio. `src/crash_info.h` decodifica: causa (stack > escritura > PC > bus > MMU >
+interrupción), nombre del vector y del reset. La pantalla pasa a dos páginas de 3.5 s: causa en palabras, vector,
+núcleo, etapa, `pc`/`rets`, `emu`/`dbg`, `sp`, pila usada/total, arranque/uptime/`early`, reset; y la traza `etm[0..3]`
+que el registro ya llevaba y nunca se mostraba. La consola gana `crash` decodificado con los cuatro registros y
+`stack`; un reset por watchdog se anota como `HANG (WDT)` con la etapa donde se colgó, que antes se perdía. Las pilas
+se pintan una vez en `cstart` (`hal/fm1_stack.h`): lo que queda del patrón es el margen, y una pantalla de stack dice
+cuánto se había usado antes de salirse.
+
+**Causas corregidas.** (1) `engine_block` mataba las voces de un cambio de motor pero dejaba su estado `v->s[]`
+—filtros, tilt, bloqueador de DC, cada motor en su escala— para el motor siguiente: con un estado de 10⁷, el producto
+Q15 del wavetable salía de `int32`. Ahora se limpia con las voces. (2) Los polos del ruido rosa (0.9977) pasan de 10⁷
+y `b0 * 32690` desbordaba: `mulq15_wide` (dsp.c) hace el mismo producto partido por 32768, exacto y dentro del tipo.
+(3) El `drv` del wavetable y el filtro asumían una muestra y recibían un estado: se acotan a cuatro escalas antes de
+multiplicar. (4) El ramp del aditivo desplazaba un negativo (`g0 << 5`): `g0 * 32`. (5) Un fallo dentro del reporte
+deja marca (`REPORT FAULTED n`) en vez de borrarse.
+
+**Pruebas.** `tests/crash_report_test.c` (prioridad de causas por bit y por núcleo, nombres, anillo, escaneo de pila)
+y `tests/churn_test.c` (motor + preset + modo de voz + modelo de FX + MIDI bajo notas sostenidas, **ASan y UBSan
+estrictos**, 132 cambios de motor reales en la corrida de desarrollo): verdes. `regress` 320 renders, 0 fallos de
+salud, el mismo fallo de presupuesto de CPU del host que ya existía en `f8d4551e`. Los tres NOISE cambian porque su
+aritmética anterior era overflow con signo: medido con una sonda, RMS y pico son idénticos antes y después. **La
+pantalla roja nueva no se vio dibujada** (no hay ruta de fallo en el emulador ni unidad): texto y contraste quedan sin
+verificar. **AC791N sigue sin medir** y **no hay release**: sin `JIELI_TOOLCHAIN`, `AC79_SDK` ni `emcc` no hay paquete
+que construir, firmar ni publicar. Detalle y pendientes en `docs/FASE3_ESTABILIDAD_2026-11-30.md`.
+
 ## Sin publicar — FASE 2/9: una pista en silencio no cuesta, y la carga completa se mide
 
 **Un tema no es «el motor»: es el motor, seis pistas, la mezcla y una UI que no deje de animar.** Esta fase midió el

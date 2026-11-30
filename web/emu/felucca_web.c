@@ -236,9 +236,12 @@ static void fl_plain_window_init(void) {}
 #include "../../firmware/src/gen_reel_flash.c"       /* (1.0-GW TAKES v2) the reel kept (main.c: reel_boot, reel_save_poll) */
 
 /* ------------------------------------------------- main.c and its HAL --- */
-typedef struct { uint32_t magic, count, vec, pc, emu, dbg, rets; } fm1_crash_t;
-#define FM1_CRASH_MAGIC 0x43525348u
-static fm1_crash_t fm1_crash;                     /* (none: main.c boot_leds runs the sweep) */
+/* (FASE 3/9) the record is the unit's own type now (hal/fm1_crash.h), log and all; the page has no
+ * stacks of the unit's, so fm1_stack.h hands main.c the no-op form */
+#define FM1_STACK_NO_HW
+#include "../../firmware/hal/fm1_crash.h"
+#include "../../firmware/src/crash_info.h"
+#include "../../firmware/hal/fm1_stack.h"
 static struct { uint8_t p3_rst, wdt_con; uint32_t rst_src; } fm1_boot;
 uint32_t _data_start[1], _data_end[1], _data_load[1], _bss_start[1], _bss_end[1];
 uint32_t _pool_start[1], _pool_end[1], _rt_start[1], _rt_end[1], _rt_load[1];

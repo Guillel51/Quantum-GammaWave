@@ -2,6 +2,9 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* FELUCCA boot and main loop. Boot order: WDT first, boot-loop guard, fatal vectors,
  * guards; then LCD, input (TIMER5 IRQ, 10 kHz), audio (ALNK0 IRQ). */
+#include "crash_info.h"       /* (FASE 3/9) the record, named: cause, vector, core, reset (host-safe) */
+#include "../hal/fm1_stack.h"        /* (FASE 3/9) the boot stack paint and the run's water mark */
+
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
 extern uint32_t _low_start[], _low_end[];                /* (0.6.78) main-loop buffers below the RAM code (app.ld) */
@@ -77,10 +80,108 @@ static void hexs(char *b, uint32_t v)
     b[8] = 0;
 }
 
+/* (FASE 3/9) THE RECORD'S BREADCRUMBS, READ FROM WHERE THEY LIVE. felucca_dbg is defined in audio.c,
+ * before this file; the crash record (hal/fm1_irq.h) is filled from these so a fault carries the same
+ * stage a watchdog reset leaves. */
+uint32_t fm1_crash_reset_cause;
+uint32_t fm1_dbg_stage(void) { return felucca_dbg.stage; }
+uint32_t fm1_dbg_page(void) { return felucca_dbg.page; }
+uint32_t fm1_dbg_home(void) { return felucca_dbg.home; }
+uint32_t fm1_top_stack_used(void)
+{
+    uint32_t u, us, s, ss;
+    fm1_stk_report(&u, &us, &s, &ss);
+    return s;
+}
+uint32_t fm1_top_stack_size(void)
+{
+    uint32_t u, us, s, ss;
+    fm1_stk_report(&u, &us, &s, &ss);
+    return ss;
+}
+
+/* (FASE 3/9) THE RED SCREEN, IN TWO PAGES AND IN WORDS.
+ *
+ * It printed five bare words (vec, pc, emu, dbg, rets) and rebooted after 4 s. Nobody could tell a stack
+ * overflow from an invalid read without the AC791N's bit tables, the branch trace the record already
+ * carried was never shown, and nothing said which core, where the main loop was or how much stack the run
+ * had used. Now page 1 names the cause and prints the facts, page 2 the trace, and both stay 3.5 s. The
+ * colours, the title and the fact that it ends in a reset do not change: a fault is never drawn as normal
+ * operation. The same decoding feeds the console (`crash`) and tests/crash_report_test.c (crash_info.h). */
+static char *ap(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+static char *apx(char *d, uint32_t v)
+{
+    uint32_t i;
+    for (i = 0; i < 8u; i++)
+        *d++ = "0123456789ABCDEF"[(v >> (28u - 4u * i)) & 15u];
+    *d = 0;
+    return d;
+}
+static char *api(char *d, int32_t v) { char t[12]; fmt_int(t, v); return ap(d, t); }
+static void crash_hold(uint32_t ms)
+{
+    uint32_t t0 = fm1_ticks();
+    while ((uint32_t)(fm1_ticks() - t0) < ms * 1000u * FM1_TICKS_PER_US)
+        ;
+}
+static void crash_page(const fm1_crash_t *c, uint32_t page)
+{
+    char b[64];
+    char *d;
+    uint32_t y = 6u, u, us, s, ss;
+    lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
+    draw_text_line(0, 4, 240, &AF_M, page ? "BRANCH TRACE" : "GAMMAWAVE CRASH", UI_CRASH_INK, UI_CRASH_BG, 1);
+    y = 28u;
+    if (!page) {
+        d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "VEC "); *d++ = "0123456789ABCDEF"[(c->vec >> 4) & 15u];
+        *d++ = "0123456789ABCDEF"[c->vec & 15u]; *d++ = ' '; d = ap(d, cr_vec_name(c->vec));
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "CORE "); d = api(d, (int32_t)cr_core(c)); d = ap(d, "  STAGE "); d = api(d, (int32_t)c->stage);
+        d = ap(d, "  PAGE "); api(d, (int32_t)c->page);
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "PC   "); apx(d, c->pc);
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "RETS "); apx(d, c->rets);
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); apx(d, c->dbg);
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "SP   "); apx(d, c->sp);
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        fm1_stk_report(&u, &us, &s, &ss);
+        d = ap(b, "STK "); d = api(d, (int32_t)s); d = ap(d, "/"); d = api(d, (int32_t)ss);
+        d = ap(d, "  USED "); api(d, (int32_t)(ss ? (s * 100u) / ss : 0u)); ap(d, "%");
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "BOOT "); d = api(d, (int32_t)c->count); d = ap(d, "  UP "); d = api(d, (int32_t)c->uptime_ms / 1000);
+        d = ap(d, "s  EARLY "); api(d, (int32_t)c->early);
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "RESET "); ap(d, cr_reset_name(c->reset));
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        if (c->nested) {
+            d = ap(b, "REPORT FAULTED "); api(d, (int32_t)c->nested);
+            draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+        }
+    } else {
+        for (u = 0; u < 4u; u++) {
+            d = ap(b, "ETM"); *d++ = (char)('0' + u); *d++ = ' '; apx(d, c->etm[u]);
+            draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        }
+        y += 6u;
+        d = ap(b, "PC/RETS "); d = apx(d, c->pc); d = ap(d, "/"); apx(d, c->rets);
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        d = ap(b, "PAGE/HOME "); d = api(d, (int32_t)c->page); d = ap(d, "/"); ap(d, c->home ? "TOP" : "SUB");
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        b[0] = 0;
+        d = ap(b, "PSR "); d = apx(d, c->psr); d = ap(d, " ICFG "); apx(d, c->icfg);
+        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+        draw_text_line(0, 200, 240, &AF_S, "NOT A NORMAL SCREEN", UI_CRASH_INK, UI_CRASH_BG, 1);
+        draw_text_line(0, 218, 240, &AF_S, "REBOOTING", UI_CRASH_INK, UI_CRASH_BG, 1);
+    }
+}
+
 static void fm1_fault(const fm1_crash_t *c)
 {
-    char b[12];
-    uint32_t t0;
 #if FELUCCA_DUAL_CORE
     if (fm1_mc_on)
         fm1_mc_bar_set();                             /* (0.6.71) a crash beside the second core: one core until power-off */
@@ -88,21 +189,10 @@ static void fm1_fault(const fm1_crash_t *c)
 #endif
     fm1_audio_stop();
     scr_wake_now();                                   /* (MENU > SCREEN OFF: the panel on first) */
-    lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
-    draw_text_line(0, 8, 240, &AF_M, "GAMMAWAVE CRASH", UI_CRASH_INK, UI_CRASH_BG, 1);
-    hexs(b, c->vec);
-    draw_text_line(10, 40, 220, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 0);
-    hexs(b, c->pc);
-    draw_text_line(10, 60, 220, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 0);
-    hexs(b, c->emu);
-    draw_text_line(10, 84, 220, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 0);
-    hexs(b, c->dbg);
-    draw_text_line(10, 102, 220, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 0);
-    hexs(b, c->rets);
-    draw_text_line(10, 120, 220, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 0);
-    t0 = fm1_ticks();
-    while ((uint32_t)(fm1_ticks() - t0) < 4000u * 1000u * FM1_TICKS_PER_US)
-        ;
+    crash_page(c, 0u);
+    crash_hold(3500u);
+    crash_page(c, 1u);
+    crash_hold(3500u);
     fm1_reboot();
 }
 
@@ -184,6 +274,7 @@ static void splash_step(void)
 
 static void fm1_main(void)
 {
+    fm1_crash_reset_cause = fm1_boot.p3_rst;          /* (FASE 3/9) what started this run, in every record */
     persist_boot();
 #if FELUCCA_OTA
     if (flash_ok)
@@ -214,6 +305,23 @@ static void fm1_main(void)
     felucca_dbg.prev_home = felucca_dbg.home;
     felucca_dbg.prev_frames = felucca_dbg.ui_frames;
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
+    /* (FASE 3/9) A WATCHDOG RESET IS EVIDENCE TOO. It was only a bit in P3_RST and the UI quietly skipped
+     * its sweep; the breadcrumbs that say where the main loop died (stage/page/home) were kept but never
+     * written down with it. It now goes into the same log a fault does, marked vec = 0xFFFFFFFF (a hang,
+     * no vector was taken), so `crash` after the reboot still says where the unit stopped. */
+    if ((fm1_boot.p3_rst & CR_RST_WDT) && felucca_dbg.boots > 1u) {
+        fm1_crash_t h;
+        memset(&h, 0, sizeof h);
+        h.magic = FM1_CRASH_MAGIC;
+        h.vec = 0xFFFFFFFFu;
+        h.count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;
+        h.stage = felucca_dbg.prev_stage;
+        h.page = felucca_dbg.prev_page;
+        h.home = felucca_dbg.prev_home;
+        h.reset = fm1_boot.p3_rst;
+        h.uptime_ms = felucca_dbg.prev_frames;          /* frames the last run drew before it stopped */
+        fm1_crash_log_add(&h);
+    }
     fm1_input_init();
     fm1_adc_init();
     panel_init();
@@ -484,6 +592,12 @@ void fm1_cstart(void)
     fm1_boot.p3_rst = (uint8_t)p3;
     fm1_boot.rst_src = src;
     fm1_boot.wdt_con = (uint8_t)wdt;
+    {   /* (FASE 3/9) paint the stacks from the bottom up to here, once: the untouched pattern is the headroom
+         * the run has left, which `stack` prints and a crash record carries. After .bss is zeroed and the
+         * guards are on, before anything deep runs, so the paint starts at the virgin stack. */
+        uint32_t here = (uint32_t)(uintptr_t)&here;
+        fm1_stk_paint(here);
+    }
     fm1_main();
     for (;;)
         ;

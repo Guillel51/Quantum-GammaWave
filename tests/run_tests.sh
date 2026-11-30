@@ -565,6 +565,17 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/audio_stress" tests/audio_stress.c -lm
     run "AUDIO STRESS: six engines, every bus fed, MIDI and preset changes under the notes: no NaN, no clip, no DC, no click" \
         "$OUT/audio_stress" 8
+    # (FASE 3/9) THE RED SCREEN'S WORDS AND THE MOVES THAT MAKE IT APPEAR. crash_report checks the decoder
+    # (cause priority, vector and reset names, the six words), the four-entry log and the boot stack paint on
+    # the host; churn switches engine, preset, voice mode and FX model under held notes with ASan and UBSan
+    # strict, which is where the signed overflows of the noise poles and the wavetable's tilt were found.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_report" tests/crash_report_test.c -lm
+    run "CRASH REPORT: the cause's priority, the vector and reset names, the six words, the log ring, the stack scan" \
+        "$OUT/crash_report"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
+        -o "$OUT/churn" tests/churn_test.c -lm
+    UBSAN_OPTIONS=halt_on_error=1 run "CHURN: engine + preset + voice mode + FX model + MIDI churn under held notes, ASan/UBSan strict, structure and samples checked" \
+        "$OUT/churn" 150
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fx_bench" tests/fx_bench.c -lm      # (7.0) built, not run: it measures
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/isr_bench" tests/isr_bench.c          # (FASE 1) the TIMER5 tick: built, not run
     $CC -O2 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests \
