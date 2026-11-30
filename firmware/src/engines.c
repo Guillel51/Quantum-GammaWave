@@ -203,17 +203,31 @@ void presets_pack_init(void)
     presets_ready = 1;
     for (e = 0; e < PRESET_PACK_N; e++) {
         const preset_pack_t *p = &PRESET_PACK[e];
-        const uint8_t *dflt = PRESET_BLOB + p->dflt, *bits = PRESET_BLOB + p->bits;
+        const uint8_t *dflt = PRESET_BLOB + p->dflt, *wid = PRESET_BLOB + p->wd;
+        const uint8_t *bits = PRESET_BLOB + p->bits;
         const uint8_t *vals = PRESET_BLOB + p->vals, *nm = PRESET_BLOB + p->nm;
         uint8_t *out = (uint8_t *)PRESET_DST[e];
-        uint32_t i, j;
+        uint32_t i, j, acc = 0, nb = 0;              /* (FASE 8/9) the bit cursor over vals, LSB first */
         for (i = 0; i < p->n; i++) {
             uint32_t m = (uint32_t)bits[0] | (uint32_t)bits[1] << 8 | (uint32_t)bits[2] << 16 | (uint32_t)bits[3] << 24;
             bits += 4;
             *out++ = *nm++;                          /* name: the offset in PRESET_NAMES, as preset_t has it */
             *out++ = *nm++;
-            for (j = 0; j < 32u; j++)                /* payload byte j: the pack's, or the table's default */
-                *out++ = (m >> j) & 1u ? *vals++ : dflt[j];
+            for (j = 0; j < 32u; j++) {              /* payload byte j: the pack's at its width, or the default */
+                uint32_t w;
+                if (!((m >> j) & 1u)) {
+                    *out++ = dflt[j];
+                    continue;
+                }
+                w = wid[j];
+                while (nb < w) {
+                    acc |= (uint32_t)*vals++ << nb;
+                    nb += 8u;
+                }
+                *out++ = (uint8_t)(acc & ((1u << w) - 1u));
+                acc >>= w;
+                nb -= w;
+            }
         }
     }
 }

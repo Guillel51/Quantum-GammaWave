@@ -253,6 +253,11 @@ def build_app():
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    # (FASE 8/9) THE WINDOW CACHE IS OFF IN THE IMAGE: with it on the XIP code is 3 808 B larger (measured on the
+    # AC791N link, 588 524 -> 584 716) and the app area cannot hold it. Costs idle redraw work: 21 440 -> 29 952
+    # pixels per idle frame, still under the 33 000 guard. The host tests keep the cache on, so the pixel sweep
+    # still exercises the path; the output is identical either way (it only skips a window already on the panel).
+    flags.append('-DFELUCCA_WINCACHE=0')
     # (FASE 6) ABOUT prints the build date, so __DATE__ made every rebuild a different package even from the same
     # source and toolchain. SOURCE_DATE_EPOCH (the reproducible-builds convention, already honoured by
     # tools/package_emu.py) pins it; unset, the compiler's date stands (and the host harness pins its own).

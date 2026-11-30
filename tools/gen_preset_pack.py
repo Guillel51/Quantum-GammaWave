@@ -14,8 +14,10 @@ comparing every byte against the compiler's. A mismatch stops the build; it neve
 The encoding, per engine (all offsets into one blob, so no per-table pointer costs anything):
 
     default   32 B   the common value of each payload byte (the mode over the table)
+    widths    32 B   (FASE 8/9) the bits payload byte j needs over the whole table: a mode, a 0..127 knob
+                     and a flag are not 8 bits each, and storing them as 8 wasted 718 B across the library
     masks     4 B x n   bit j set: payload byte j differs from the default
-    values    1 B each  the differing bytes, in byte order, preset by preset
+    values    1 B each  the differing bytes at their width, packed LSB first, preset by preset
     names     2 B x n   the offset in PRESET_NAMES (a delta was measured: the tables do not list their names
                         in increasing order -- DRUM's legacy kits and the reused ones jump back -- so 31 of
                         the 306 would have needed an escape; 2 absolute bytes is the smaller honest form)
@@ -71,7 +73,7 @@ def table_bytes(obj, secs, table):
 
 
 def pack(name, data):
-    """(default, masks, values, name deltas) for one table; raises when the encoding would not round-trip"""
+    """(default, widths, masks, packed values, names) for one table; the encoding round-trips or it raises"""
     rows = [data[i:i + PRESET_SIZE] for i in range(0, len(data), PRESET_SIZE)]
     if not 0 < len(rows) <= 255:
         raise SystemExit(f"gen_preset_pack: {name} has {len(rows)} presets (1..255)")
@@ -83,29 +85,53 @@ def pack(name, data):
             counts[r[2 + j]] = counts.get(r[2 + j], 0) + 1
         best = max(counts.values())
         default.append(min(v for v, c in counts.items() if c == best))
-    masks, values, names = [], bytearray(), bytearray()
+    # the width of each payload byte: the bits its largest value needs, over the table and its default
+    widths = bytearray()
+    for j in range(PAYLOAD):
+        top = max([default[j]] + [r[2 + j] for r in rows])
+        widths.append(max(1, top.bit_length()))
+    masks, names = [], bytearray()
+    acc = nbits = 0
+    values = bytearray()
     for r in rows:
         m = 0
         for j in range(PAYLOAD):
             if r[2 + j] != default[j]:
                 m |= 1 << j
-                values.append(r[2 + j])
+                v, w = r[2 + j], widths[j]
+                if v >> w:
+                    raise SystemExit(f"gen_preset_pack: {name} byte {j}: {v} does not fit {w} bits")
+                acc |= v << nbits
+                nbits += w
+                while nbits >= 8:
+                    values.append(acc & 0xFF)
+                    acc >>= 8
+                    nbits -= 8
         masks.append(m)
         names.append(r[0])
         names.append(r[1])
-    return bytes(default), masks, bytes(values), bytes(names)
+    if nbits:
+        values.append(acc & 0xFF)
+    return bytes(default), bytes(widths), masks, bytes(values), bytes(names)
 
 
-def decode(default, masks, values, names):
+def decode(default, widths, masks, values, names):
     """the inverse of pack(): the exact 34-byte records the firmware's presets_pack_init rebuilds"""
-    out, v = bytearray(), 0
+    out = bytearray()
+    v, acc, nbits = 0, 0, 0
     for i, m in enumerate(masks):
         rec = bytearray(PRESET_SIZE)
         rec[0], rec[1] = names[2 * i], names[2 * i + 1]
         for j in range(PAYLOAD):
             if (m >> j) & 1:
-                rec[2 + j] = values[v]
-                v += 1
+                w = widths[j]
+                while nbits < w:
+                    acc |= values[v] << nbits
+                    v += 1
+                    nbits += 8
+                rec[2 + j] = (acc >> 0) & ((1 << w) - 1)
+                acc >>= w
+                nbits -= w
             else:
                 rec[2 + j] = default[j]
         out += rec
@@ -120,21 +146,23 @@ def main():
     blob, counts, entry = bytearray(), [], []
     for t in TABLES:
         data = table_bytes(obj, secs, t)
-        default, masks, values, names = pack(t, data)
-        if decode(default, masks, values, names) != data:
+        default, widths, masks, values, names = pack(t, data)
+        if decode(default, widths, masks, values, names) != data:
             raise SystemExit(f"gen_preset_pack: {t}: the packed form does not decode to the compiler's bytes")
         dflt = len(blob)
         blob += default
+        wd = len(blob)
+        blob += widths
         bits = len(blob)
         blob += b"".join(struct.pack("<I", m) for m in masks)
         vals = len(blob)
         blob += values
         nm = len(blob)
         blob += names
-        entry.append((dflt, bits, vals, nm, len(masks)))
+        entry.append((dflt, wd, bits, vals, nm, len(masks)))
         counts.append((t, len(masks)))
-        print("gen_preset_pack: %-18s %2d presets  %4d B -> %4d B (default 32, masks %d, values %d, names %d)"
-              % (t, len(masks), len(data), 32 + 4 * len(masks) + len(values) + len(names),
+        print("gen_preset_pack: %-18s %2d presets  %4d B -> %4d B (default 32, widths 32, masks %d, values %d, names %d)"
+              % (t, len(masks), len(data), 64 + 4 * len(masks) + len(values) + len(names),
                  4 * len(masks), len(values), len(names)))
     if len(blob) > 0xFFFF:
         raise SystemExit("gen_preset_pack: the blob needs 16-bit offsets (over 65 535 B)")
@@ -160,14 +188,14 @@ def main():
         f.write("/* the engines, in the order PRESET_PACK lists them (engines.c builds its array names from this) */\n")
         f.write("#define QG_PRESET_TABLES(X) \\\n")
         f.write(" \\\n".join("    X(%s)" % t for t in TABLES) + "\n")
-        f.write("typedef struct { uint16_t dflt, bits, vals, nm; uint8_t n; } preset_pack_t;\n")
+        f.write("typedef struct { uint16_t dflt, wd, bits, vals, nm; uint8_t n; } preset_pack_t;\n")
         f.write("static const uint8_t PRESET_BLOB[%d] = {\n" % len(blob))
         for i in range(0, len(blob), 20):
             f.write("    " + ",".join(str(b) for b in blob[i:i + 20]) + ",\n")
         f.write("};\n")
         f.write("static const preset_pack_t PRESET_PACK[%d] = {\n" % len(entry))
-        for dflt, bits, vals, nm, n in entry:
-            f.write(f"    {{{dflt}, {bits}, {vals}, {nm}, {n}}},\n")
+        for dflt, wd, bits, vals, nm, n in entry:
+            f.write(f"    {{{dflt}, {wd}, {bits}, {vals}, {nm}, {n}}},\n")
         f.write("};\n#endif\n")
     print("gen_preset_pack: blob %d B in %s (tables: raw %d B, saved %d B)"
           % (len(blob), dest / "preset_pack.h", PRESET_SIZE * sum(n for _, n in counts),

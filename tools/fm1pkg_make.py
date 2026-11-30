@@ -27,7 +27,9 @@ import os
 import struct
 from pathlib import Path
 
-APP_SLOT = 0x8E7BC       # declared maximum app.bin (0x8DFBC + 2048, the free space inside the image);
+APP_SLOT = 0x8ea72       # (FASE 8/9) the whole app area: 0x8F000 B (0x4000..0x93000) minus the
+#                           app_area_head (0x120), cfg_tool.bin (383) and the cfg block (751 B of eq table).
+#                           The vendor VM still starts at 0x93000: nothing outside the area moved. Formerly
 #                          not the size of the current build. The image (FLASH_SIZE) and every partition
 #                          after the app area stay where they were: the region still ends at 0x8ED2B < 0x8F000.
 FLASH_SIZE = 0x93000     # flash.bin image size; the physical part is 1 MiB (0x100000)

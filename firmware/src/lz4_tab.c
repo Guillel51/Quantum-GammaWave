@@ -26,6 +26,8 @@ char PRESET_NAMES_BUF[LZ4_PN_LEN ? LZ4_PN_LEN : 1];   /* (FASE 5e) 0: FELUCCA_FL
 uint8_t FM6_ROMBANK_B[LZ4_FM6_LEN ? LZ4_FM6_LEN : 1];
 /* (FASE 7) the 26 px face's bitmaps and FM6's factory patches: 1 264 B less XIP, 5 972 B of .bss in all with the
  * two above (ui_fonts.h and felucca_fm6.h point at these when the pass that packs them is not the one compiling) */
+/* (FASE 8/9) stays in .bss: RAMTEXT keeps 9 008 B of .ramdata besides the RAM code and only 1 772 B are
+ * left there, and the 26 px face needs 4 948. */
 uint8_t AF_L_DATA_B[LZ4_AFL_LEN ? LZ4_AFL_LEN : 1];
 /* the 15 px face: 6 316 B, in the pool -- the 96 KiB window has 1 512 B left and the pool 16 672, and AGENTS.md's
  * floor for the pool is 8 KiB: 16 672 - 6 316 = 10 356 B still there. Read-only after the boot expansion. */

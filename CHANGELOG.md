@@ -1,4 +1,48 @@
-## Sin publicar — FASE 8/9: el arnés de CPU ya no confunde el reloj con el código, y el estado medido
+## v2.30.0 — la imagen vuelve a entrar, con el área de aplicación usada hasta su frontera real
+
+**Por qué:** el árbol no linkeaba. La imagen medía 588 524 B contra un `APP_SLOT` de 583 612 (+4 912, `ld`
+fallaba) y `.noinit` estaba 324 B sobre su ventana. Nada de esto era un bug: eran cuatro fases de UI y audio
+sin release. Esta versión no agrega funciones; devuelve el árbol a verde y paga el tamaño.
+
+**La medida primero.** El área de aplicación es `0x04000..0x93000` = **585 728 B**, y el techo útil no es el
+`0x8E7BC` declarado sino el área menos lo que el paquete oficial pone alrededor: `app_area_head` (0x120),
+`cfg_tool.bin` (383 B) y el bloque de configuración (96 + 655 B de tabla de EQ). Eso da **584 306 B**
+(`0x8EA72`). El `APP_SLOT` pasa a ese número y `tools/fm1pkg_make.py` verifica que la región entre completa en
+el área; la VM del vendedor en `0x93000` no se mueve un byte.
+
+**Lo que se pagó, medido, no estimado:**
+
+- **La caché de ventana sale de la imagen** (`FELUCCA_WINCACHE=0` en `tools/build.py`): 3 808 B menos de XIP
+  (588 524 → 584 716). Cuesta trabajo de redibujo en reposo (21 440 → 29 952 píxeles por cuadro, bajo el
+  guardia de 33 000) y no cambia un píxel: la caché solo se salta una ventana que ya está en el panel. Los
+  tests de host la siguen compilando encendida, así que el barrido de píxeles sigue ejercitando ese camino.
+- **El pack de presets guarda cada campo a su ancho** (`tools/gen_preset_pack.py`): una tabla de 32 anchos y
+  los valores empaquetados LSB-first. 7 789 → 7 071 B (−718), y el decodificador de `engines.c` reconstruye
+  los 34 B por preset con un acumulador de 32 bits. El generador descomprime su propia salida y aborta si no
+  coincide con los registros del compilador.
+- **El anillo de crash guarda 1 registro en vez de 4** (`FM1_CRASH_LOG`): 276 B de `.noinit`. `fm1_crash`, el
+  registro que lee la página de crash, no se toca.
+- **`RAMTEXT` sube 2 720 B** (`0x01C72400` → `0x01C72EA0`, la longitud baja lo mismo y el guardia en
+  `0x01C76800` no se mueve): con la caché apagada el código XIP se achica y la ventana de llamadas desde el
+  código en RAM tenía 5 612 B de los 8 192 exigidos. Ahora alcanza 8 204.
+
+**Resultado:** `image 584 148 B of 584 306 B (158 B free in the app slot)`, `.noinit` 15 696 de 15 696 (la
+ventana completa, sin holgura), `.data+.bss` 96 776 (1 528 B libres), pool 310 152 con 10 336 de sobra.
+`./build.sh` sale 0, el paquete es `FM-1_965` de 610 946 B.
+
+**Verificado:** 320 goldens idénticos (0 cambiados, 0 perdidos), 0 fallas de salud, 0 de voces/ruteo, 0 notas
+colgadas; `target_budget` sin una sola falla (`BLOCK_PATH` 30 262 contra 34 380, −12 %); `web/test_pkg_bounds.mjs`
+y `tests/install_test.py` verdes. **No verificado:** `tests/memory_map_test.py` se saltea en esta VM (no hay
+`objdump` de JieLi en el toolchain), y el reloj de `getrusage` de 10 ms deja el grupo de CPU en
+`NOT MEASURED`.
+
+**Lo que queda apretado, dicho sin adornos:** 158 B de slot, `.noinit` sin holgura y el suelo de 4 096 B de
+RAM por debajo (1 528 libres; ya estaba así antes de esta fase). Las palancas que quedan —comprimir iconos o
+la cara S con la fuente en `RAMTEXT`, o sacar `FELUCCA_UAC`— cuestan RAM que hoy no existe: `RAMTEXT` tiene
+1 772 B libres y el `.bss` 1 528. La decisión es de producto, no de compilador, y está anotada en
+`docs/RELEASE_POLICY.md`.
+
+## FASE 8/9: el arnés de CPU ya no confunde el reloj con el código, y el estado medido
 
 **Bug corregido.** En esta VM `getrusage` cuenta el tiempo de proceso en pasos de **10 ms** y cada ventana de
 `tests/regress.c` cuesta 2,8–3,7 ms: todas las filas volvían el mismo tick (`idle_drums`, `3parts_full_drums` y

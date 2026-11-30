@@ -16,7 +16,12 @@
  * 0x01C7FD50.. is reserved: boot_info, boot-state mailbox, vector table. */
 MEMORY
 {
-    XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8E7BC
+    /* (FASE 8/9 2026-11-30) THE SLOT IS THE AREA. The app area is [0x04000,0x93000) = 0x8F000 = 585 728 B;
+     * with the 0x120 app_area_head, cfg_tool.bin (383 B) and the cfg block (751 B of eq table) the largest
+     * app.bin the area can hold is 584306 B, and the build refuses more (tools/fm1pkg_make.py checks the
+     * region against the area). The vendor VM at 0x93000 does not move: this is the space the area had
+     * unused, not a frontier taken from anyone. */
+    XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8ea72
     LOWBUF (rw)  : ORIGIN = 0x01C00000, LENGTH = 0x8000
     RAM    (rwx) : ORIGIN = 0x01C08000, LENGTH = 96K
     POOL   (rw)  : ORIGIN = 0x01C20000, LENGTH = 0x50000
@@ -31,7 +36,11 @@ MEMORY
      * 0x01C76800 does not move: the XIP code grew with the FX page's own layout, M-WIDE's field, FX-MASTER's cards
      * and the models' emblems, and the call window from the RAM code fell to 7 036 B of the 8 192 required. The
      * window keeps the RAM code (3 940 B) and the cold .ramdata tail (9 168 B) in 17 408 B, 4 492 B to spare. */
-    RAMTEXT (rwx): ORIGIN = 0x01C72400, LENGTH = 0x4400   /* (FASE 5c 2026-11-27) up 512 B, length down the same 512
+    /* (FASE 8/9) the window cache is off (build.py: FELUCCA_WINCACHE=0), so the cold .ramdata tail it kept
+     * is gone; the 2 688 B the origin moves up are what the call window needs after the XIP code shrank
+     * (5 612 B of the 8 192 required), and the length drops the same so the guard band at 0x01C76800
+     * stays where it is. */
+    RAMTEXT (rwx): ORIGIN = 0x01C72EA0, LENGTH = 0x3960   /* (FASE 5c 2026-11-27) up 512 B, length down the same 512
                                                            * so the guard band at 0x01C76800 does not move: the LZ4
                                                            * decoder grew the XIP code by 176 B and the call window
                                                            * from the RAM code fell to 8 056 B of the 8 192 required

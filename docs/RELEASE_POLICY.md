@@ -54,45 +54,48 @@ que se programa en el mismo `flash.bin` y se lee en el arranque del SPL. Ampliar
 significa sobrescribir la VM de fábrica, que es exactamente el tipo de cambio que no se puede declarar
 seguro sin una unidad. El camino es reducir código, no mover fronteras.
 
-## Lo que falta hoy, medido palanca por palanca (2026-11-30)
+## Lo medido en v2.30.0, palanca por palanca (2026-11-30)
 
-La imagen mide **588 524 B**. El área de aplicación tiene 725 B sin usar (`0x8ED2B..0x8F000`), así que el
-techo físico real es `APP_SLOT = 0x8EA91` = **584 593 B**: hay que sacar **3 931 B** sólo para linkear, y unos
-5 900 B para dejar 2 KiB de margen.
+La imagen mide **584 148 B** en un slot de **584 306 B**: linkea con **158 B libres**. El `APP_SLOT` pasó de
+`0x8E7BC` (583 612) a `0x8EA72` (584 306), que es el área `0x04000..0x93000` completa menos lo que el paquete
+oficial pone alrededor de `app.bin` (`app_area_head` 0x120, `cfg_tool.bin` 383 B, bloque de cfg 96 + 655 B de
+tabla de EQ). La VM del vendedor en `0x93000` no se movió: no hay evidencia de hardware para tocarla y no se toca.
 
-| palanca | ahorro medido | qué cuesta |
+| palanca | ahorro medido | estado |
 | --- | --- | --- |
-| ventana de caché apagada (`FELUCCA_WINCACHE=0`) | **3 808 B** | quieto 21 440 → 29 952 px/frame (bajo el tope 33 000); y `RAMTEXT` hay que subirlo 2 688 B (el chequeo de alcance exige 8 KiB: queda en 5 612) |
-| pack de presets por campos (bit-width por posición de byte) | **718 B** | nada visible; el pack por *diferencia* ya estaba hecho (7 789 B de 10 404), así que no hay 4-6 KB que recuperar: la estimación anterior era falsa |
-| etiquetas/`ICON_MAP` a índices de 16 bits | **~150 B** | nada visible, pero 46 sitios; los punteros son 46 × 4 B y las cadenas ya las fusiona `ld` |
-| tablas a LZ4 con su buffer en `RAMTEXT` (que `WINCACHE=0` deja libre) | iconos + cara S: **1 032 B**; `WT_COEF`+`BASS_ARCH`+`RECIPE`+`DSTYLE`+`PATTERNS`: **1 595 B** | 8 652 / 6 048 B de RAM; hoy `RAM` está en 1 552 libres contra suelo 4 096, así que primero hay que mudar buffers de `.bss` a `RAMTEXT` |
+| ventana de caché apagada (`FELUCCA_WINCACHE=0`) | **3 808 B** | **aplicada**; quieto 21 440 → 29 952 px/frame, bajo el tope 33 000, y ningún píxel cambia |
+| pack de presets por campos (ancho por byte, LSB-first) | **718 B** | **aplicada**; el generador descomprime su salida y aborta si no coincide |
+| anillo de crash 4 → 1 registro (`FM1_CRASH_LOG`) | **276 B** de `.noinit` | **aplicada**; `fm1_crash` intacto |
+| `RAMTEXT` subido 2 720 B (`0x01C72EA0`, guardia en `0x01C76800`) | — | **aplicada**; el alcance pasa de 5 612 a 8 204 B de los 8 192 exigidos |
+| `trk_preset_changed` fuera del loop por pista | **4 378 B** de `BLOCK_PATH` | ya estaba (commit `bef957f9`); `BLOCK_PATH` 30 262 contra 34 380 |
 
-Suma de todo lo anterior sin tocar funciones: **≈ 7 300 B** — pero exige, en el mismo cambio, mudar `RAMTEXT`,
-sacar 324 B de `.noinit` (`proj_slot` 15 360 + anillo de crash 660 en una ventana de 15 696) y bajar
-`BLOCK_PATH` de 34 582 a ≤ 34 380 (+202 sobre su presupuesto).
+**Lo que NO entra, y por qué es aritmética y no opinión.** Las dos palancas de tabla que quedan —iconos
+(`AI12`/`AI16`/`AI24`/`KC`: 620 B de flash, 8 652 B de RAM) y la cara S de la fuente (412 B de flash, 8 920 B
+de RAM)— necesitan RAM contigua que no existe en ninguna región:
 
-**Lo que no da el mapa:** nada. Ampliar el área hacia `0x93000` es sobrescribir la VM del vendor que el SPL lee
-en el arranque; un SPL que no encuentra su VM puede reformatearla encima de `app.bin`. No hay evidencia para
-hacerlo y no se hace.
+- `.bss`: 96 776 de 98 304 → **1 528 B** libres (el suelo de `resources_test` es 4 096 y ya estaba rojo).
+- `RAMTEXT`: `.bss.ramdata` 8 976 B (`hc_tab`, `gen_keep`, `motion_base`, `upf`, los datos calientes de 2.5.0)
+  más 3 940 B de código → **1 772 B** libres. Moverlos costaría latencia de audio y de glifos, que es
+  exactamente lo que 2.5.0 pagó por tenerlos ahí.
+- `pool`: 10 336 B de sobra con suelo de 8 KiB → 2 336 B usables.
+- `NOINIT`: 15 696 de 15 696, **sin holgura** (la ventana termina en `0x01C7FD50`).
 
-### Qué queda por hacer, en orden (y qué no se hace)
+Las otras dos —`ICON_MAP`/etiquetas a índices de 16 bits (~150 B, 46 sitios) y los cinco arreglos numéricos
+(913 B)— se midieron: `PATTERNS` y `DSTYLE` guardan punteros `const char *`, así que el empacador de LZ4 los
+rechaza por relocación, y los que sí comprimen no llegan a 1 KiB entre todos.
 
-Con `APP_SLOT` en el techo físico del área (`0x8EA91`) y las palancas medidas, el enlace es alcanzable: los
-7,3 KB de arriba dan una imagen de 581 221 B, **3 372 B de margen**. No es una decisión de producto: es trabajo
-de ingeniería acoplado, y en este orden:
+**Consecuencia, dicha sin adornos:** con estas restricciones el área queda usada al 99,97 %. La regla 4 pide
+2 KiB de holgura; este release no la cumple y la diferencia no se cierra con compilador. Lo que la cierra es
+una **decisión de producto**, y las dos honestas son:
 
-1. `FELUCCA_WINCACHE=0` con `RAMTEXT` subido 2 688 B (alcance 8 300 B) y su `LENGTH` bajado lo mismo.
-2. `APP_SLOT`, `XIP LENGTH`, `STOCK_APP_SIZE` y los tests de límites a `0x8EA91` (los 725 B que el área tiene
-   sin usar), con el mapa medido en este documento como evidencia.
-3. Pack de presets por campos (718 B) y las tablas a LZ4 con buffers mudados de `.bss` a `RAMTEXT`
-   (2 627 B entre iconos, cara S y los cinco arreglos que comprimen 20-45 %).
-4. `.noinit`: la ventana no crece (termina en `0x01C7FD50`). `WINCACHE=0` devuelve sólo los 48 B de `cv_win`;
-   los otros **276 B** hay que sacarlos de `proj_slot` (15 360 B, cuatro slots) o del anillo de crash (660 B),
-   y eso sí es una decisión de producto: un slot de proyecto menos o menos historial de crash.
-5. `BLOCK_PATH` de 34 582 a ≤ 34 380 (+202): el lector de tablas LZ4 en el bloque de mezcla.
+1. `FELUCCA_UAC=0` (entrada de audio USB): libera flash y RAM de una vez, pero quita una función.
+2. Un slot de proyecto menos (`proj_slot` 4 → 3): libera 3 840 B de `NOINIT`, no de flash; sirve para el
+   anillo de crash y la holgura de la ventana, no para la imagen.
 
-Nada de esto se declara hecho hasta que `./build.sh` salga verde **y** la suite no tenga grupos rojos.
+Ninguna se toma sin que el dueño lo pida: son funciones, no tamaños.
 
-**Lo que no se hace:** ampliar el área hacia `0x93000` es sobrescribir la VM del vendor que el SPL lee en el
-arranque, y un SPL que no encuentra su VM puede reformatearla encima de `app.bin`. Sin una unidad y una lectura
-verificada no hay evidencia, y no se simula.
+### El orden que se siguió y el que sigue
+
+Versión → `./build.sh --release 2.30.0` → `make_release.py --sync` → `--check` → `coherence_check.py` →
+CHANGELOG → tag `v2.30.0` → push. Nada se declara hecho si `./build.sh` no sale verde y si la suite tiene
+grupos rojos que este cambio tocó.

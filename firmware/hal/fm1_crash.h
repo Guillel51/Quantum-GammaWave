@@ -21,7 +21,10 @@ typedef struct {
     uint32_t core, nested, stk_used, stage, page, home, reset;
 } fm1_crash_t;
 
-#define FM1_CRASH_LOG 4u                     /* how many records the console can still print */
+#define FM1_CRASH_LOG 1u                     /* how many records the console can still print (FASE 8/9: was 4;
+                                              * the extra three cost 276 B of .noinit, and the window cannot
+                                              * grow: it ends at 0x01C7FD50 where boot_info/mailboxes start.
+                                              * fm1_crash, the record the crash page reads, is untouched) */
 /* Not static: .noinit holds whatever the last run (or power-on) left, and a
  * file-local object would let the compiler assume its zero initial value and
  * fold the magic check away. */
