@@ -199,6 +199,16 @@ def sync(root):
         with open(man_path, "w", encoding="utf-8") as f:
             json.dump(mani, f, indent=1)
             f.write("\n")
+    # (2.35.0) A RECORD THAT SAYS NOTHING WAS CHECKED IS NOT A RECORD. Every release from 2.30.0 to 2.34.0 shipped
+    # `checks: {}` because `web/emu/build.sh` rewrote build/manifest.json after build.py had filled it; the fix is
+    # in build_manifest (the checks are carried over), and this refuses to publish the empty one if it returns.
+    try:
+        bm = load(bm_path)
+    except ValueError:
+        bm = {}
+    if not bm.get("checks"):
+        raise SystemExit("make_release: %s carries no checks -- rerun './build.sh --release %s' so the record "
+                         "describes what was verified" % (os.path.basename(bm_path), v))
     shutil.copyfile(bm_path, os.path.join(rel, "build-manifest-%s.json" % v))
     emu_out = os.path.join(rel, "emu")
     os.makedirs(emu_out, exist_ok=True)

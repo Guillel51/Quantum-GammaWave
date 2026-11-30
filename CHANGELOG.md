@@ -1,3 +1,32 @@
+## v2.35.0 — el manifiesto dice lo que se comprobó, y las cifras de la documentación son las del árbol
+
+Fase final de auditoría. Lo que entró es poco código y mucha verdad comprobada; lo que sigue es lo que se midió.
+
+**El `checks: {}` tenía una causa concreta, y era un archivo, no un olvido.** `build.py` sí rellena los checks
+(`checks: ok`, las notas del linker, la identidad del producto) y escribe `build/manifest.json`. Después,
+`web/emu/build.sh` llama a `tools/build_manifest.py` para plegar el manifiesto del emulador en ese mismo
+archivo, y esa llamada hacía `collect()` **sin** checks: el registro se reescribía con `{}` y
+`make_release.py` copiaba ese `{}` a `release/build-manifest-*.json`. Los artefactos estaban comprobados; el
+papel decía que no. Desde 2.30.0 todas las releases publicaron ese vacío.
+
+Corregido en los dos lados: `build_manifest.prior_checks()` traslada los checks ya escritos **sólo si la
+versión y el commit coinciden** (que es el único caso en que hablan de estos bytes), y `make_release.py`
+**se niega a publicar** un `build-manifest` sin checks, con el mensaje que dice qué reejecutar. A partir de
+2.35.0 el manifiesto publicado dice qué se verificó: es el final de un `{}` que duró cinco releases.
+
+**Presets: 302, contados, no heredados.** El banco no se toca en esta fase; se comprueba. `preset_level.c`
+suma 73 + 34 + 29 + 25 + 22 + 18 + **24** + 37 + 26 + **14** = **302**, y `tests/preset_levels` mide esos
+**302** sonidos (los 24 de NOISE y los 14 de ADDTV están, no faltan dos como en el árbol de 2.30.0, cuando eran
+22 y 12 y sumaban 298 entradas con 296 navegables). La frase «10 motores» de `BUILDING.md` se queda: son los
+que se muestran; lo que cambia es el conteo de presets, que decía **296** y ahora dice **302**, que es lo que
+imprime el test y lo que ofrece el emulador.
+
+**Lo que NO se toca, y por qué.** Los `583 612` que aparecen en `CHANGELOG.md` son **entradas históricas** del
+diario, no afirmaciones sobre hoy: describen el slot de entonces y se conservan como evidencia. La explicación
+viva del `APP_SLOT` de **584 306** está en `docs/RELEASE_POLICY.md` desde 2.32.1, con la aritmética del mapa y
+el área real de la app terminando en `0x92FE0`. Reescribir el diario para que parezca coherente sería fabricar
+historia.
+
 ## v2.34.0 — los emblemas de FX: el tren de repeticiones, y dos ideas que se probaron y se tiraron
 
 Trabajo sobre `fx_emblem()` (`ui_tech.c`), el emblema de 26 px que cada modelo de delay y de reverb lleva en su

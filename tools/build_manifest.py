@@ -330,6 +330,23 @@ def verify(path=None, require_clean=False, want_commit=None):
     return errors
 
 
+def prior_checks():
+    """(2.35.0) THE CHECKS THE BUILD RAN BELONG TO THE PACKAGE, AND THIS FILE REWRITES ITS RECORD. `web/emu/build.sh`
+    calls this tool to fold the emulator's own manifest into `build/manifest.json`; `collect()` has no way to re-run
+    build.py's checks, so the record was rewritten with `checks: {}` and every release from 2.30.0 on published a
+    manifest that said nothing had been checked -- the artefacts were checked, the record had simply lost it.
+    Carried over only for the same version and commit, which is the only case where they are still about these bytes."""
+    p = BUILD / "manifest.json"
+    try:
+        d = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+    if d.get("version") != version() or d.get("commit") != commit():
+        return {}
+    c = d.get("checks")
+    return c if isinstance(c, dict) and c else {}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--verify", nargs="?", const=str(BUILD / "manifest.json"), metavar="MANIFEST")
@@ -345,7 +362,7 @@ def main():
             raise SystemExit("manifest: the artefacts do not match the code")
         print("manifest: ok (version, commit, config, artefacts and the emulator agree)")
         return 0
-    manifest = collect()
+    manifest = collect(checks=prior_checks() or None)
     if a.print:
         print(json.dumps(manifest, indent=2, sort_keys=True))
         return 0
