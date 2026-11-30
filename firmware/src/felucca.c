@@ -41,6 +41,12 @@
 #ifndef FELUCCA_ID
 #define FELUCCA_ID "FM-1_965"    /* package identity (build.py: the .fwsc marker string; docs/IDENTITY.md) */
 #endif
+/* RELEASE RULE (AGENTS.md 10, docs/RELEASE_POLICY.md): NOTHING ARRIVES WITHOUT A RELEASE. When this file
+ * gains a feature, a palette, a page or a fix that changes what the instrument does, the same change bumps
+ * FELUCCA_VERSION below, builds with --release, runs tools/make_release.py --sync and pushes the tag. The
+ * long plan ran phases 1 to 7 with no release and then could not be shipped: the app area (572 KiB) was
+ * full. `python3 tests/release_due.py` says whether there is work on the line that has not shipped, and
+ * every release must leave margin in that area for the next one. */
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "v2.29.1" /* QUANTUM GAMMAWAVE FM-1 (lineage: Pocket GammaWave, JIANT, Felucca): splash, menu,
                                     * console, editor, site, installer and emulator. This define is the single source

@@ -1,3 +1,27 @@
+## Sin publicar — la regla de release, como código, y el mapa de flash medido
+
+**Por qué:** las fases 1 a 7 del plan se commitearon y documentaron sin publicar, y cuando se pidió el
+release la imagen ya no entraba en el área de aplicación. El trabajo estaba hecho y no se podía entregar.
+
+**Lo que agrega, sin tocar el firmware (imagen y RAM idénticas):**
+
+- `docs/RELEASE_POLICY.md`: la regla (cada cosa que se agrega trae su release, en el mismo cambio), el orden
+  fijo de pasos, y el **mapa de flash medido** con la razón por la que `APP_SLOT = 0x8E7BC` es el techo real:
+  el área de aplicación `0x04000..0x93000` (572 KiB) termina en `0x8ED2B`, 725 B antes de su frontera, y lo
+  que sigue es la VM del vendor, que el SPL lee antes que nuestro código. Ampliar el área no es una decisión
+  de mapa de flash disponible: es sobrescribir la VM de fábrica, y eso no se puede declarar seguro sin unidad.
+- `firmware/src/felucca.c`: el mensaje en el código, sobre `FELUCCA_VERSION`. `AGENTS.md` §10: la misma regla
+  como obligación del repositorio.
+- `tests/release_due.py`: dice cuántos commits hay después del último tag de la línea (`--strict` falla con
+  trabajo sin publicar). `tests/run_tests.sh` lo corre como aviso, sin poner la suite roja.
+- `tools/setup_env.sh`: una ruta para todo lo que hace falta — toolchain pi32v2 (`~/.jieli/toolchain`), SDK
+  AC79 (`~/fw-AC79_AIoT_SDK`) y emsdk 6.0.11 (`~/emsdk`) — con `--check` (no instala) y `--print` (los
+  exports), en las mismas rutas que ya busca el build.
+
+**Lo que NO cambia y falta decir:** la imagen sigue midiendo 588 524 B contra un techo de 583 612 B. Este
+cambio no la hace entrar; deja el diagnóstico exacto y la infraestructura para que el próximo sea uno solo:
+medir el pack de presets por diferencia.
+
 ## Sin publicar — FASE 7/9: 1 860 B de XIP liberados y medidos, con la cuenta de lo que falta
 
 **Lo que se empaquetó, y lo que midió el enlace (AC791N, región XIP temporalmente agrandada para poder leer la

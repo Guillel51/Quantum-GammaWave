@@ -869,6 +869,9 @@ else
         python3 tests/manifest_test.py
 fi
 
+run "release policy: nothing on the version line is committed and unshipped (a warning, not a failure)" \
+    python3 tests/release_due.py
+
 if [ "$n_skip" -gt 0 ]; then
     echo ""
     echo "$n_skip group(s) NOT RUN (a skip is not a pass):$skips"

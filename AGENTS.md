@@ -177,3 +177,19 @@ States are `GO`, `GO CONDITIONAL`, `NO-GO`, `NOT APPLICABLE`, each with evidence
 validation, residual risk and the pending action. A requirement that needs physical evidence and has only
 a simulation is **not** `GO`, and no constant, environment variable, exception or bypass may stand in for
 the evidence.
+
+## 10. Every addition ships a release (the rule this section exists for)
+
+Phases 1 to 7 of the long plan were committed, measured and documented in `main` with no release. When the
+release was finally asked for, the tree no longer fit in the app area and the work could not be delivered.
+That must not happen again:
+
+- **Each thing added ends in a release, in the same change**: bump `FELUCCA_VERSION`
+  (`firmware/src/felucca.c`), `./build.sh --release`, `python3 tools/make_release.py --sync`, `--check`,
+  `python3 tools/coherence_check.py`, CHANGELOG, `git tag`, push the tag. Never start the next feature with
+  work still unshipped.
+- **No release without a toolchain**: `python3 tools/check_build_env.py --strict` green first
+  (`tools/setup_env.sh` puts the toolchain, the AC79 SDK and emsdk where the build expects them).
+- **Always leave margin in the app area**: it is 572 KiB (`0x04000..0x93000`) and the image must sit under
+  it with room for the next feature. See `docs/RELEASE_POLICY.md` for the measured map and for what is left.
+- `python3 tests/release_due.py` reports unshipped commits; `--strict` fails on them (the release job).
