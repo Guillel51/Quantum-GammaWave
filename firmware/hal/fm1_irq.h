@@ -86,7 +86,8 @@ static void fm1_irq_attach(uint32_t n, void (*h)(void), uint32_t prio)   /* IRQs
     FM1_VEC[n] = (uint32_t)(uintptr_t)h;
     FM1_ICFG(n) = (FM1_ICFG(n) & ~(0xFu << sh)) | ((((prio & 7u) << 1) | 1u) << sh);
 }
-static void fm1_irq_mask(uint32_t n) { FM1_ICFG(n) &= ~(1u << ((n & 7u) * 4u)); }
+/* (FASE 1/8) fm1_irq_mask() was removed: every source in the firmware is masked through fm1_irq_set() with
+ * prio 0, which writes the same bit field, and nothing called the one-line form. */
 
 static void fm1_irq_enable_all(void)
 {

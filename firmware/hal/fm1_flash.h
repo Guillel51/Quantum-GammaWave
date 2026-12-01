@@ -226,18 +226,12 @@ static RAMFN int fl_read_ram(uint32_t off, uint8_t *dst, uint32_t n)   /* 0x0B f
 
 /* ---- XIP side (normal .text) ---- */
 
-/* Once at boot, before any XIP read of the data region: map the data area
- * as an unencrypted XIP window (as the SDK's IOCTL_SET_VM_INFO does). */
-static void fl_plain_window_init(void)
-{
-    SFCENC_CON &= (uint8_t)~2u;
-    SFCENC_UNENC_L = FL_XIP(0x93000u);            /* 0x0208F000 */
-    SFCENC_UNENC_H = 0x07FFFFFFu;
-    SFCENC_CON |= 2u;
-    __asm__ volatile("cli" ::: "memory");
-    fl_inval(0x93000u, 0x100000u - 0x93000u);     /* drop any decrypted lines */
-    __asm__ volatile("csync\n\tsti" ::: "memory");
-}
+/* (FASE 1/8) fl_plain_window_init() and fl_verify_xip() were removed. They were the only way to read the flash's
+ * data region back through the CPU's XIP window, and nothing called either: the package is verified on the host
+ * (SHA-256 + size before INSTALL) and the firmware's own reads go through the flash driver's plain read. The
+ * registers they used are frozen here so a future self-verify finds the values it needs without a search:
+ * SFCENC_CON (0x40300) b1 = plain window, SFCENC_UNENC_L (0x4030C) = FL_XIP(0x93000), SFCENC_UNENC_H (0x40308) =
+ * 0x07FFFFFF, then fl_inval(0x93000, 0x100000 - 0x93000) before the window is readable. */
 
 static inline uint32_t irq_save(void) { __asm__ volatile("cli" ::: "memory"); return 0; }
 static inline void irq_restore(uint32_t f) { (void)f; __asm__ volatile("csync\n\tsti" ::: "memory"); }
@@ -267,11 +261,3 @@ static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
     return 0;
 }
 
-/* Read back through XIP (needs fl_plain_window_init) and compare. */
-static int fl_verify_xip(uint32_t off, const uint8_t *ref, uint32_t n)
-{
-    const volatile uint8_t *p = (const volatile uint8_t *)FL_XIP(off);
-    uint32_t i;
-    for (i = 0; i < n; i++) if (p[i] != ref[i]) return -(int)(i + 1);
-    return 0;
-}

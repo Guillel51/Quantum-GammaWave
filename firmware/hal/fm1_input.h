@@ -339,21 +339,8 @@ static void fm1__keys(uint32_t p)                  /* the keys of column p, just
 
 static void fm1__frame(void);
 
-static void fm1_input_scan(void)
-{
-    uint32_t p;
-    for (p = 0; p < FM1_NCOL; p++) {
-        fm1__led_lines(0);
-        fm1__sr_word(0xFFFFu ^ (1u << p) ^ (p < 2u ? 1u << (11u + p) : 0u));
-        fm1__wait(FM1_SETTLE_US);
-        fm1_in.raw[p] = (uint8_t)fm1__rows();
-        fm1__keys(p);
-        fm1__led_lines(fm1_led[p]);
-        fm1__wait(FM1_LED_US);
-    }
-    fm1__led_lines(0);
-    fm1__frame();
-}
+/* (FASE 1/8) fm1_input_scan() was removed: it walked all fourteen columns in one go, and the firmware's scan is
+ * the interrupt's one-column-per-tick walk (fm1__col() above), so nothing ever called the blocking version. */
 
 static void fm1__frame(void)
 {
@@ -643,16 +630,5 @@ static uint32_t fm1_input_note_edges(void)
     return p;
 }
 
-/* LED of key id (button 0..13 or note key 14..40) */
-static void fm1_led_key(uint32_t id, int on)
-{
-    uint32_t p, r;
-    for (p = 0; p < FM1_NCOL; p++)
-        for (r = 1; r < 5u; r++)
-            if (FM1_KEYMAP[r][p] == (int8_t)id) {
-                if (on)
-                    fm1_led[p] |= (uint8_t)(1u << r);
-                else
-                    fm1_led[p] &= (uint8_t)~(1u << r);
-            }
-}
+/* (FASE 1/8) fm1_led_key() was removed: it searched the whole key matrix for one id and wrote its LED bit, and no
+ * caller ever did -- the firmware paints the panel from the LED bytes it keeps (ui_input.c), not by key id. */

@@ -1,3 +1,41 @@
+## v2.41.0 — FASE 1/8: la limpieza que el enlazador ya hacía, y una ventana mal declarada
+
+Primera fase del plan de ocho, hecha sobre el árbol de v2.40.0 y no sobre un informe viejo.
+
+**Lo que se borró** (siete funciones `static` con cero llamadas en firmware, tests, web y tools): `vz_flares()`
+(`ui_being.c`), `fm1_wdt_stop()` (`hal/fm1_sys.h`), `fm1_irq_mask()` (`hal/fm1_irq.h`), `fm1_led_key()` y
+`fm1_input_scan()` (`hal/fm1_input.h`), `fl_plain_window_init()` y `fl_verify_xip()` (`hal/fm1_flash.h`). Cada una
+deja en su sitio el comentario con el motivo y, en el caso de la ventana XIP sin cifrar, los valores de registro
+exactos por si una autoverificación futura los necesita. Los 17 símbolos que el compilador también marca sin llamadas
+pero que **sí** usan los arneses de host (`tune_*`, `scl_sel_clear`, `dice_*`, `arp_tick`, `cr_field*`, …) se quedan:
+borrarlos rompería la suite, que es la que mide el comportamiento real.
+
+**Lo que esto ahorra, medido y sin adornos: 0 B.** `build/felucca.bin` da el mismo SHA-256 antes y después
+(`0b58b83bad1311b5…`) porque `tools/build.py` enlaza con `--gc-sections`: el enlazador ya descartaba las siete. Es
+limpieza de fuente, no de presupuesto, y el CHANGELOG lo dice así. Los warnings del target bajan de 32 a 26.
+
+**La contradicción que sí había**: `tests/resources_test.py` exigía 64 B libres en NOINIT y `tools/mem_budget.py`
+declaraba la misma ventana con piso 0. La ventana acaba en `0x01C7FD50` (boot info, buzón de arranque, tabla de
+vectores) y `firmware/app.ld` ya tiene el `ASSERT` que falla el enlace si los búferes no-inicializados la pasan: los
+124 B que la auditoría de 2.5.0 midió se los quedaron el informe de crash y los cuatro slots de proyecto. El test
+pasa a comprobar la garantía real y deja el motivo escrito en el propio archivo; ningún otro umbral se toca.
+
+`AGENTS.md` gana la §11: **una fase es trabajo, no un informe** — si un presupuesto está agotado se libera, se mide,
+y se entrega con release desde el mismo commit.
+
+### Medido (build AC791N, antes = después)
+
+| | v2.40.0 | v2.41.0 |
+|---|---|---|
+| imagen | 579 228 B | 579 228 B |
+| `.data+.bss` | 92 528 / 98 304 (5 776 libres) | **igual** |
+| XIP libre | 5 078 B | **igual** |
+| ventanas | LOWBUF 4 360 · RAM 5 816 · POOL 17 528 · RAMTEXT 8 224 · NOINIT 0 (piso 0) | **igual, todas sobre su piso** |
+| SHA-256 de `felucca.bin` sin el cambio de versión | `0b58b83b…` | **`0b58b83b…`** |
+| warnings del target | 32 | **26** |
+
+Informe completo, inventario y pendientes: `docs/FASE1_LIMPIEZA_2026-12-01.md`.
+
 ## v2.40.0 — los nombres de los presets salen de `.bss`
 
 El piso de RAM (4 096 B libres en `.data+.bss`) estaba rojo por **1 360 B**: el firmware llevaba en `.bss` los

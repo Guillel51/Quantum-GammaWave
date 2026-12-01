@@ -91,7 +91,8 @@ static void fm1_wdt_arm(uint8_t t)
     fm1_p33_or(FM1_P3_WDT_CON, 0x10);                        /* enable */
 }
 static void fm1_wdt_feed(void) { fm1_p33_or(FM1_P3_WDT_CON, 0x40); }
-static void fm1_wdt_stop(void) { fm1_p33_write(FM1_P3_WDT_CON, 0); }
+/* (FASE 1/8) fm1_wdt_stop() was removed: nothing in the firmware stops the watchdog, which is the point -- a
+ * stopped WDT would turn a hang into a silent freeze. The bit it cleared is the one fm1_wdt_start sets. */
 
 /* ---------------------------------------------------- reset and reboot --- */
 static struct {

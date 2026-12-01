@@ -363,7 +363,8 @@ static __attribute__((noinline)) void gw_live_trace(int32_t x0, int32_t w, int32
  * BALANCED (1): half the sparks, a third fewer flares, the curves every 2nd column, the motion every other frame.
  * LOW (2): no sparks, eight flares, the curves every 3rd column, the motion every third frame. */
 static uint32_t vz_step(void) { return ui_viz_q >= 2u ? 3u : ui_viz_q == 1u ? 2u : 1u; }
-static uint32_t vz_flares(void) { return ui_viz_q >= 2u ? 8u : ui_viz_q == 1u ? 12u : 20u; }
+/* (FASE 1/8) vz_flares() was removed: its 8/12/20 flare counts were never read -- the visualizer draws the flares
+ * from its own table (see the sweep below), so the function only existed to be warned about. */
 /* the motion's frame snapped to vz_step(): it advances in the same size steps, once per step's frames, so a lower
  * quality updates the animation less often at the same speed (the screen still repaints every frame, so nothing
  * is left blank) */

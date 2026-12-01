@@ -193,3 +193,20 @@ That must not happen again:
 - **Always leave margin in the app area**: it is 572 KiB (`0x04000..0x93000`) and the image must sit under
   it with room for the next feature. See `docs/RELEASE_POLICY.md` for the measured map and for what is left.
 - `python3 tests/release_due.py` reports unshipped commits; `--strict` fails on them (the release job).
+
+## 11. A phase is work, not a report
+
+The owner's standing instruction for the eight-phase plan (2026-12-01) and for every phase after it: **a phase
+delivers code, measured before and after, and a release from the same commit. A turn that only audits is not a
+phase.** Concretely:
+
+- Fix, delete, consolidate and build. Do not hand technical work back to the owner and do not stop at a list.
+- If a budget is exhausted, free it: find what is spending the window and move, shrink, pack or delete it,
+  measure the result, and keep the goldens identical when the change is meant to be invisible. "It does not fit"
+  is the start of the phase, never its conclusion.
+- Every removal must show it has no dependency and that behaviour does not change. A function the linker already
+  discards is a source cleanup, and it is reported as 0 B recovered, never as a saving.
+- A wrong threshold, a contradictory tool or a stale measurement found on the way is part of the phase: fix it,
+  say what it was and why the new state is the true one. Never move a threshold to make a red go away.
+- Each phase ends with the inventory (what exists, what is missing, what is decorative), the measurements, the
+  tests that ran, the ones that did not, and the pendings that pass to the next phase.
