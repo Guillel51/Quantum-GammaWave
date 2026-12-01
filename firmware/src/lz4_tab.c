@@ -1,9 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* (FASE 5c) THE TWO POINTER-FREE TABLES, PACKED WITH LZ4 AND REBUILT IN .bss AT BOOT.
+/* (v2.40.0) THE PRESETS' NAMES LEFT .bss: SIX BITS A CHARACTER, DECODED ONE AT A TIME.
  *
- * PRESET_NAMES (3 142 B) and FM6_ROMBANK (1 408 B) cost 4 550 B of XIP and are pure bytes: the first is text
- * read through PR_NAME(), the second is eleven 128-byte FM6 banks copied out by fvb_rom_read(). tools/gen_lz4_tables.py
+ * 3 183 B of .bss held the text of 295 names -- every byte of it -- so that a frame could show a dozen of them
+ * through PR_NAME(). tools/gen_lz4_tables.py now packs the same bytes at six bits a character (the text uses 34
+ * distinct ones) into build/gen/preset_names.h: 2 388 B of XIP and no .bss at all, and because the packing is
+ * positional, character i of the text is code i and every offset a preset_t carries still points at its own
+ * character. pn_name() below reads the six bits of one name and stops at its NUL, into a ring of PN_RING slots:
+ * a pointer it returns is good until PN_RING further calls, which covers a strcmp or a printf of two at once.
+ * The XIP pays 26 B less than the LZ4 block it replaces and RAM gets all 3 183 B back; the cost is 35 loads per
+ * name drawn, none of them in the audio path (names are text on the LCD, never a sample).
+ *
+ * (FASE 5c) THE TWO POINTER-FREE TABLES, PACKED WITH LZ4 AND REBUILT IN .bss AT BOOT.
+ *
+ * FM6_ROMBANK (1 408 B) is eleven 128-byte FM6 banks copied out by fvb_rom_read(): pure bytes, 1 408 B of XIP
+ * saved. tools/gen_lz4_tables.py
  * packs them from the compiler's own object (and refuses a table that carries a relocation, which is what a
  * pointer in .rodata is -- the object's bytes would hold the linked address and no memcpy could rebuild it),
  * decompresses its own output to prove the round trip, and writes build/gen/lz4_tables.h. Here the decoder and
@@ -21,8 +32,34 @@ void lz4_tables_need(void) { }          /* (FASE 7) the packing pass has the tab
 #define LZ4_TAB_C 1
 
 #include "lz4_tables.h"
+#include "preset_names.h"                           /* (v2.40.0) PN_ALPHA, PN_PACK, PN_CODES, PN_SLOT */
 
-char PRESET_NAMES_BUF[LZ4_PN_LEN ? LZ4_PN_LEN : 1];   /* (FASE 5e) 0: FELUCCA_FLASH=0 has no table to rebuild */
+/* (v2.40.0) the names, decoded on demand: no buffer, only the ring pn_name() hands out of */
+#define PN_RING 6
+static char pn_ring[PN_RING][PN_SLOT];
+static uint8_t pn_next;
+
+const char *pn_name(unsigned int off)
+{
+    char *d = pn_ring[pn_next];
+    unsigned int i;
+    if (++pn_next == PN_RING)
+        pn_next = 0;
+    for (i = 0; i + 1u < (unsigned int)PN_SLOT && off + i < (unsigned int)PN_CODES; i++) {
+        unsigned int bit = (off + i) * 6u, r = bit & 7u;
+        const uint8_t *p = PN_PACK + (bit >> 3);
+        /* six bits, MSB first, from bit offset r of this byte: either all inside it (r <= 2) or split with the next */
+        unsigned int code = r <= 2u ? ((unsigned int)*p >> (2u - r)) & 63u
+                                    : (((unsigned int)*p & ((1u << (8u - r)) - 1u)) << (r - 2u))
+                                          | ((unsigned int)p[1] >> (10u - r));
+        d[i] = PN_ALPHA[code];                     /* PN_ALPHA[0] is the NUL: a code of 0 ends the name */
+        if (!d[i])
+            return d;
+    }
+    d[i] = 0;                                      /* PN_CODES 0 (no table this build) lands here: "" */
+    return d;
+}
+
 uint8_t FM6_ROMBANK_B[LZ4_FM6_LEN ? LZ4_FM6_LEN : 1];
 /* (FASE 7) the 26 px face's bitmaps and FM6's factory patches: 1 264 B less XIP, 5 972 B of .bss in all with the
  * two above (ui_fonts.h and felucca_fm6.h point at these when the pass that packs them is not the one compiling) */
@@ -82,17 +119,15 @@ void lz4_tables_init(void)
     if (lz4_tab_done)
         return;
     lz4_tab_done = 1;
-    if (LZ4_PN_CLEN)
-        lz4_expand((uint8_t *)PRESET_NAMES_BUF, LZ4_TAB_BLOB, LZ4_PN_CLEN);
+    /* (v2.40.0) the names are not here: they stay packed in XIP and pn_name() reads them on demand */
     if (LZ4_FM6_CLEN)
-        lz4_expand(FM6_ROMBANK_B, LZ4_TAB_BLOB + LZ4_PN_CLEN, LZ4_FM6_CLEN);
+        lz4_expand(FM6_ROMBANK_B, LZ4_TAB_BLOB, LZ4_FM6_CLEN);
     if (LZ4_AFL_CLEN)
-        lz4_expand(AF_L_DATA_B, LZ4_TAB_BLOB + LZ4_PN_CLEN + LZ4_FM6_CLEN, LZ4_AFL_CLEN);
+        lz4_expand(AF_L_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN, LZ4_AFL_CLEN);
     if (LZ4_AFM_CLEN)
-        lz4_expand(AF_M_DATA_B, LZ4_TAB_BLOB + LZ4_PN_CLEN + LZ4_FM6_CLEN + LZ4_AFL_CLEN, LZ4_AFM_CLEN);
+        lz4_expand(AF_M_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN, LZ4_AFM_CLEN);
     if (LZ4_FM6F_CLEN)
-        lz4_expand(FM6_FACTORY_B,
-                   LZ4_TAB_BLOB + LZ4_PN_CLEN + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN, LZ4_FM6F_CLEN);
+        lz4_expand(FM6_FACTORY_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN, LZ4_FM6F_CLEN);
 }
 
 #endif

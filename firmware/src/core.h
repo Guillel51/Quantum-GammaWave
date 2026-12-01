@@ -545,11 +545,15 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
  * back, so every reader (the browser, the footer, the generator, the console) still gets a plain const char *. */
 #ifdef QG_PRESET_SOURCE                             /* the packing pass reads the literal (params.c) */
 extern const char PRESET_NAMES[];
-#else                                               /* (FASE 5c) the app reads it out of lz4_tab.c's .bss copy */
-extern char PRESET_NAMES_BUF[];
-#define PRESET_NAMES ((const char *)PRESET_NAMES_BUF)
-#endif
 #define PR_NAME(p) (PRESET_NAMES + (int32_t)(p)->name)
+#else                                               /* (v2.40.0) the app decodes one name at a time, no .bss */
+/* The text is six bits a character in XIP (tools/gen_lz4_tables.py writes preset_names.h) and pn_name() (lz4_tab.c)
+ * decodes the one name an offset points at. The pointer it hands back lives in a small ring of slots and stays valid
+ * for the next few calls, so a reader uses a name the way every reader here does: straight away, or copied. Holding
+ * two names at once (a strcmp, a printf of both) is what the ring is several slots wide for. */
+const char *pn_name(unsigned int off);
+#define PR_NAME(p) pn_name((unsigned int)(p)->name)
+#endif
 typedef struct {
     uint16_t name;               /* (FASE 1/10) the offset in PRESET_NAMES: PR_NAME(&preset) */
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */

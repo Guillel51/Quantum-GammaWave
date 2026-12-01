@@ -1,3 +1,48 @@
+## v2.40.0 — los nombres de los presets salen de `.bss`
+
+El piso de RAM (4 096 B libres en `.data+.bss`) estaba rojo por **1 360 B**: el firmware llevaba en `.bss` los
+3 183 B del texto de los 295 nombres de fábrica, decodificados del bloque LZ4 en `lz4_tables_init()` al arrancar,
+para que `PR_NAME()` devolviera un puntero a una cadena que ya estaba en RAM. Un frame muestra una docena de
+esos nombres; los otros los pagaba el arranque entero.
+
+Ahora el texto **se queda en XIP** y cada nombre se decodifica cuando se pide:
+
+- `tools/gen_lz4_tables.py` ya no mete `PRESET_NAMES` en el blob LZ4: lo empaqueta a **seis bits por carácter**
+  (el texto usa 34 símbolos distintos, entre ellos el NUL) en `build/gen/preset_names.h`, con el alfabeto al lado y
+  la misma prueba de ida y vuelta byte a byte que los bloques LZ4.
+- El empaquetado es **posicional**: el carácter *i* del texto es el código *i*, así que cada offset que un
+  `preset_t` guarda sigue apuntando a su propio carácter. No hay tabla de índices ni desplazamiento de offsets:
+  los proyectos viejos, los presets de usuario y `tools/gen_preset_pack.py` siguen valiendo igual.
+- `pn_name()` (`firmware/src/lz4_tab.c`) lee los seis bits de **un** nombre y para en su NUL, en un anillo de seis
+  ranuras (`PN_RING`, 108 B). Un puntero devuelto sigue siendo válido seis llamadas después, que es lo que
+  necesita un `strcmp` o un `printf` de dos nombres a la vez.
+- `PR_NAME()` (`core.h`) pasa a ser `pn_name((unsigned int)(p)->name)`. Ningún lector cambia: los catorce usos del
+  firmware copian con `str_cpy`/`ed_str`/`con_puts` o imprimen en el acto, y ninguno está en el camino de audio.
+
+### Medido (build AC791N `--release`, `build/felucca.map`; no es una medición del FM-1)
+
+| | v2.39.1 | ahora |
+|---|---|---|
+| `.data+.bss` usado | 95 568 B | **92 528 B** |
+| RAM libre (piso 4 096) | 2 736 B, **FAIL** | **5 776 B, ok** |
+| imagen en el área de app | 581 208 B | **579 228 B** |
+| XIP libre (piso 2 048) | 3 098 B | **5 078 B** |
+| nombres | 3 183 B `.bss` (bloque LZ4 de 2 478 B en XIP) | **2 388 B XIP + alfabeto de 64 B**, 0 B de `.bss` (anillo de 108 B) |
+
+`python3 tools/mem_budget.py --show`: las cinco ventanas por encima de su piso (LOWBUF 4 360, RAM 5 816, POOL
+17 528, RAMTEXT 8 224, NOINIT 0 con piso 0). `python3 tools/ram_report.py`: RAM 92 528/98 304, XIP 99,1 %.
+
+### Verificado (host x86-64, salvo donde dice `[TARGET]`)
+
+- **320 goldens de audio**: idénticos — esto es texto en la LCD, no señal. `[HOST]`
+- `tests/ui_render`: **0 findings** de lint, alineación **4 261 800 medidas / 73 lugares / 0 fuera**. `[HOST]`
+- `tests/ui_pixels.txt`: **3 449 frames**, 48 rebasados y los 48 son el splash y ABOUT, que llevan la versión. `[HOST]`
+- Los nombres decodificados son los mismos bytes: `preset_library_test`, `preset_slots_test`, los JSON de `descdump`
+  y el barrido de pantallas comparan el texto contra `params.c`, y no cambian. `[HOST]`
+
+No se toca ni un umbral: el piso de 4 096 B es el que había, y ahora se cumple. `fm6_exp2_tab` (4 100 B) no hizo
+falta y se queda donde está.
+
 ## v2.39.1 — la chispa de FX > BUSES
 
 Las cuatro tarjetas de **FX > BUSES** (VIEW / TIME / FEEDBK / MIX) editan un *link* de la cadena, y `icon_bus_pk()`

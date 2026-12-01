@@ -1718,12 +1718,12 @@ Detalle completo, hallazgos y riesgos en [`docs/QG_FINAL_SECURITY_AUDIT.md`](QG_
 | Identidad de la unidad | **NO-GO** | no hay unidad | — | falta lectura real |
 | JEDEC y geometría reales | **NO-GO** | allowlist `0x856014` / `0xB36014`, unknowns rechazados, todo simulado | `[JEDEC]`/`[SIM]` | falta lectura por unidad |
 | Compatibilidad de escritura | **NO-GO** | loader con `_Static_assert` de ventana, `ldr_test` con cortes de alimentación y reanudación | `[SIM]` | falta escritura real |
-| Mapa de memoria aplicable | **GO** | `.data+.bss` 87 696/98 304, pool spare 15 392, RAM code 19 304/24 576 | `[TARGET]` | `memory_map_test` se saltea sin `.elf` |
+| Mapa de memoria aplicable | **GO** | v2.40.0: `.data+.bss` 92 528/98 304 (5 776 libres), XIP 579 228/584 306 (5 078 libres), POOL spare 10 336, RAM code 3 940/13 664 | `[TARGET]` | `memory_map_test` se saltea sin `.elf` |
 | Backup verificado | **NO-GO** | `tests/backup_test.py`, `web/test_backup.mjs` verdes; ninguna copia de una unidad | `[HOST]`/`[SIM]` | falta unidad |
 | Recuperación demostrada | **NO-GO** | camino de retorno probado en simulación; nunca ejecutado en silicio | `[SIM]` | falta unidad |
 | Rutas de escritura protegidas | **GO** | `FL_RANGE_OK` + 5 `_Static_assert` que rompen el build; `test_verify_only` (153 checks, cero frames de escritura) | `[HOST]`/`[SIM]` | — |
 | Estabilidad y stress | **PARCIAL** | ASan/UBSan, dos fuzzers, 220 dorados, reanudación tras 5 cortes | `[HOST]`/`[SIM]` | nada en silicio |
-| RAM/CPU con margen | **GO** | 39 entradas de `target_budget.py` en presupuesto | `[TARGET]` | coste modelado, no medido en tiempo |
+| RAM/CPU con margen | **GO** | 39 entradas de `target_budget.py` en presupuesto; v2.40.0 devuelve el piso de RAM a verde (5 776 B libres, 4 096 de piso) sacando los nombres de los presets de `.bss` (`docs/FASE_RAM_NOMBRES_2026-12-01.md`) | `[TARGET]` | coste modelado, no medido en tiempo |
 | Sincronía instalador/emulador/sitio | **GO** | `coherence_check.py` ok (923 archivos), `site_check.py`, `test_site.py` (0 FAILED) | `[HOST]` | — |
 | Revalidación post-instalación | **NO-GO** | no hay instalación | — | falta unidad |
 | **Gate del instalador** | **NO-GO** | todo lo anterior: la página sigue en Verify Only, `install.auth = none` | — | **no instalar** |
