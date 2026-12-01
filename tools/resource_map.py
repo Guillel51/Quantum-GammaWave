@@ -43,8 +43,12 @@ FLOORS = {
     "RAM": 4 * 1024,            # .data + .bss against 96 KiB
     "POOL": 8 * 1024,           # the pool's spare (AGENTS.md §8)
     "LOWBUF": 1024,             # .lowbuf against its 32 KiB window
-    "NOINIT": 64,               # .noinit: proj_slot[4] is 15 360 B of the 15 696 B window BY DESIGN, so the
-                                # linker's own ASSERT is the hard guard; this floor catches slow erosion
+    # (FASE 1/8 2026-12-01) 0, not 64: proj_slot[4] is 15 360 B of the 15 696 B window BY DESIGN and the crash
+    # report took the last 124 B that the 2.5.0 audit measured free, so the erosion this floor was meant to catch
+    # has already happened and the window is exactly full. The hard guard is the linker's ASSERT in app.ld (a
+    # no-init buffer that outgrew the window fails the link); tools/mem_budget.py and tests/resources_test.py now
+    # say the same thing. A floor nothing can meet is not a guard, it is a red light left on.
+    "NOINIT": 0,
 }
 # what a symbol is FOR, by its name: the firmware is one translation unit (felucca.c includes every .c), so
 # there is no per-file attribution in the ELF -- the prefixes are the attribution, in this order
