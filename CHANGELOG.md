@@ -1,3 +1,14 @@
+## v2.35.2 — el informe final viaja en su propia release
+
+Fase 3/3 cerrada. Esta versión no cambia producto: lleva `docs/INFORME_FINAL_2026-11-30.md` (matriz de lo
+cerrado, lo que quedó abierto, las medidas y lo que no se pudo medir) y la línea base de CPU rebaselineada.
+Se publica con sus artefactos porque una puerta en rojo (`release_due --strict`) no se deja así: el paquete,
+el manifiesto, el emulador y el sitio salen otra vez del mismo commit.
+
+El detalle de lo auditado está en el informe; el rojo que sigue abierto es el cambio ANALOG → LOFI a 1,55 × del
+umbral de 1,5 en `TRACKS`, con su corrección identificada (crossfade corto en el cambio de motor) y sin tocar
+el DSP sin medirla.
+
 ## v2.35.1 — el golden del live, que la nivelación de 2.32.0 había dejado atrás, y dos rojos que no se tapan
 
 **Un test que llevaba cinco releases sin poder pasar.** `six_track_live_test` compara el audio renderizado
