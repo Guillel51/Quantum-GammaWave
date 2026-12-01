@@ -1,0 +1,88 @@
+{
+ "build": {
+  "artifacts": {
+   "felucca-2.38.1.fwsc": {
+    "bytes": 610946,
+    "sha256": "5e3eba935cd7fff5e8f201e452f4f45af21de3d9f6bb980eacc4018ca394cdee"
+   },
+   "felucca.bin": {
+    "bytes": 580936,
+    "sha256": "d4b3f49fbf3ba808aec7a4cea372b86f50a24dad04cf0dbfcd29a094620b7b40"
+   },
+   "loader/ota.bin": {
+    "bytes": 7790,
+    "sha256": "9d486073bc7a153f246cc28bc39989074e974b8eab5006b97d9a49b5ab7453aa"
+   }
+  },
+  "checks": {
+   "checks": "ok",
+   "identity": "FM-1_965",
+   "notes": [
+    ".ram_text: 1193 insns, no calls",
+    "image 580936 B; RAM .data+.bss 95336 B of 98304; pool 310152 B, spare 10336 B; LOWBUF 28408 B of 32768",
+    "XIP code 462900 B, constants 113240 B",
+    "RAM code 3940 B of 13664; calls reach 8524 B past the code's end",
+    "register access: hal/ only (src/, loader/ clean)"
+   ]
+  },
+  "commit": "9521f9c6f1dc0d6bd7b498afc3ccf2aad2eb2a11",
+  "config": {
+   "FELUCCA_CDC": "default",
+   "FELUCCA_CDC_DEFAULT": "default",
+   "FELUCCA_FLASH": "default",
+   "FELUCCA_FM4": "default",
+   "FELUCCA_HOTRAM": "default",
+   "FELUCCA_ICONS": "default",
+   "FELUCCA_OTA": "default",
+   "FELUCCA_OTA_DRYRUN": "default",
+   "FELUCCA_OTA_RAMONLY": "default",
+   "FELUCCA_SIZE": "default",
+   "FELUCCA_SLICE": "default",
+   "FELUCCA_UAC": "default",
+   "FELUCCA_UAC_48K": "default",
+   "FELUCCA_UAC_TONE": "default",
+   "FELUCCA_UART": "default",
+   "FELUCCA_USB_LAYOUT": "default"
+  },
+  "dirty": [],
+  "emulator": {
+   "commit": "9521f9c6f1dc",
+   "version": "v2.38.1",
+   "wasm_bytes": 1385163,
+   "wasm_sha256": "03c030f29fe28a27878d0ab51944e30cdeb7afcafcb31ca413e18d38075c13c5"
+  },
+  "identity": "FM-1_965",
+  "package": "felucca-2.38.1.fwsc",
+  "schema": "qg1-build-1",
+  "sdk": {
+   "commit": "d179b4484759423312073f5fbb232501aa491047",
+   "files": {
+    "cfg/eq_cfg_hw.bin": "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d",
+    "cfg_tool.bin": "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b",
+    "uboot.boot": "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4"
+   },
+   "path": "/workspace/homes/1e2c3611dc2abd4a06dd898a/fw-AC79_AIoT_SDK"
+  },
+  "toolchain": {
+   "clang_sha256": "c45189ee624de0430deb0db02e6dce171fb5538e7fe323e3964dc8ac6236240f",
+   "name": "jieli-linux-toolchains-20260730.1",
+   "path": "/workspace/homes/1e2c3611dc2abd4a06dd898a/.jieli/toolchain",
+   "version": "clang version 4.0.1 () ()"
+  },
+  "version": "v2.38.1"
+ },
+ "build_sha256": "6f234bfcf26fa77dd9fa43c4cce01842523f2e941e3eeee413b576ceef4a7942",
+ "created": "2026-12-01T06:40:43Z",
+ "format": "qg1-release-1",
+ "images": {
+  "felucca-2.38.1.fwsc": "5e3eba935cd7fff5e8f201e452f4f45af21de3d9f6bb980eacc4018ca394cdee",
+  "felucca.bin": "d4b3f49fbf3ba808aec7a4cea372b86f50a24dad04cf0dbfcd29a094620b7b40",
+  "loader/ota.bin": "9d486073bc7a153f246cc28bc39989074e974b8eab5006b97d9a49b5ab7453aa"
+ },
+ "keyid": "",
+ "min_firmware": "1.0.0",
+ "product": "FM-1",
+ "sha256": "5e3eba935cd7fff5e8f201e452f4f45af21de3d9f6bb980eacc4018ca394cdee",
+ "size": 610946,
+ "version": "2.38.1"
+}
