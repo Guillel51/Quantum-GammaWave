@@ -458,7 +458,7 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
      * The clock used to start after the compute, and a released patch whose carriers were already under the
      * threshold returned before it: rel_t never advanced, fm6_note_done() never said yes, and the voice stayed
      * active (stage 3, its env parked at full by ownenv) for ever -- one pool slot lost per note. That is what
-     * tests/poly_parts_test.c D found on six tracks with the engine moving under them (voices still held 8.7 s
+     * tests/poly_parts_test.c D found on five tracks with the engine moving under them (voices still held 8.7 s
      * after their note-offs). A released note whose operator envelopes have fallen under the threshold cannot
      * come back -- every release is monotone -- so it hands its voice back at once, without waiting FM6_REL_MAX
      * for a tail that is no longer there. */

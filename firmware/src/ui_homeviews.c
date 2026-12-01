@@ -6,8 +6,8 @@
  * the same list of screens, the last one returning to the first (ui.c go_home). Two of them are here:
  *
  *   OVERVIEW  what is loaded and what it is doing: the track's engine and sound, the tempo, the transport, and the
- *             six tracks' patterns as 64 cells each, so a project's shape is read at a glance.
- *   MIXER     the six tracks' levels, pan, mute and voices at once, so a desk's last look is the same on HOME.
+ *             five tracks' patterns as 64 cells each, so a project's shape is read at a glance.
+ *   MIXER     the five tracks' levels, pan, mute and voices at once, so a desk's last look is the same on HOME.
  *   SYSTEM    how the instrument itself is: the version, the audio ISR's measured load, the voices in use, the
  *             battery's step, the clock source and the uptime -- every row a number the firmware already keeps,
  *             none of them invented.
@@ -205,7 +205,7 @@ static void hv_overview(const track_t *t, uint16_t c)
         cv_text_r(226, 106, &AF_S, q, T_MID, T_SURF);
     }
 
-    /* pass 1: the six parts' patterns, 64 steps each (a cell every 3 px, 2 wide) */
+    /* pass 1: the five parts' patterns, 64 steps each (a cell every 3 px, 2 wide) */
     cv_text(14, 118, &AF_S, "STEPS", T_THEME);
     cv_text_r(226, 118, &AF_S, "[HOME] NEXT", T_DIM, T_SURF);
     cv_rect(14, 131, 212, 1, T_LINE);
@@ -352,7 +352,7 @@ static void hv_mix(const track_t *t, uint16_t c)
      * within two. The bars now share one column -- x 82, 112 px wide: 194 at most -- and the numbers keep the
      * 32 px strip from 196 to 228, so a hundred-per-cent row ends a pixel before its text begins. The bar and
      * the number are the same height and the same baseline, so the row still reads as one line. */
-    /* (2.36.0) the master band gets a rule of its own: the desk's six parts above, the mix below, and the two read
+    /* (2.36.0) the master band gets a rule of its own: the desk's five parts above, the mix below, and the two read
      * as one column when nothing separates them. A plate was tried first and taken out -- it covered the LEVEL row
      * and the render lint calls a rounded rect a cell, so text sitting on it spills by definition. */
     cv_rect(14, 146, 212, 1, ux_mix(T_SURF, T_LINE, 40));

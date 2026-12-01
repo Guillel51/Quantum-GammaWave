@@ -19,7 +19,7 @@
 #include "gen_tables.c"
 
 /* (1.0-GW TAKES v2) the streams a take can make again on their own: the harmony (the genre a RANDOM throw picks, the
- * root, the scale, the progression, the bass's figure), the parts, the form, the mix. SL_DRUMS .. SL_TEX: the six parts
+ * root, the scale, the progression, the bass's figure), the parts, the form, the mix. SL_DRUMS .. SL_TEX: the roles (TEX has no part with five tracks)
  * (the keys, the sections' own variations) */
 enum { SL_HARM, SL_DRUMS, SL_BASS, SL_CHORDS, SL_ARP, SL_LEAD, SL_TEX, SL_FORM, SL_MIX, SL_N };
 #define SL_PARTS 6u                                     /* SL_DRUMS .. SL_TEX */
@@ -1642,7 +1642,8 @@ static void gen_make(void)
             if (gs.trk_of[gs.role[k]] == NTRK) gs.trk_of[gs.role[k]] = (uint8_t)k;
             next++;
         }
-        gs.act[RL_TEX] = (uint8_t)(nlive > 5u && gs.trk_of[RL_TEX] < nlive && (gs.amt[GP_CHORDS] > 0u || (gs.trap && drums)));
+        gs.act[RL_TEX] = 0;                            /* (FASE 1) TEX was the sixth part's role: the drums and the
+                                                        * four melodic roles fill five parts, so no part is left for it */
         if (gs.trap && !drums) gs.act[RL_TEX] = 0;     /* (trap: the TEX track the triplet hats, with the drums) */
     }
     for (k = 0; k < NTRK; k++) { trk[k].p[P_ROOT] = gs.root; trk[k].p[P_SCALE] = gs.scale; }
@@ -1915,7 +1916,7 @@ static void gen_press(void)
 }
 /* (the old name: tests, the films, the renders) a new throw: any genre, a new seed (the screen's settings otherwise) */
 /* (6.0) a throw changes at least two parts' engines. The recipes' weights can land the same engine on most
- * tracks, and a piece where five of six parts keep their sound is not much of a throw. This was always luck of
+ * tracks, and a piece where four of five parts keep their sound is not much of a throw. This was always luck of
  * the seed -- the 6.0 library moved the random stream and exposed it, and the pre-6.0 tree fails the same test
  * on other seeds -- so the generator now delivers it here instead of leaving it to chance. */
 static void dice_engines_move(const uint8_t *prev)

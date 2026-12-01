@@ -4646,12 +4646,14 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
         cv_rrect(5, TSS_MY, m < 3 ? 3 : m, 3, 1, T_MID, T_RAISE);
     cv_blit((uint32_t)CARD_X(c - trk_base4()), LG_Y_GRAPH);
 }
-/* (JIANT 0.6) the JIANT style's mixer: the six tracks side by side, 38 px each. The track's cushion (armed: a dot,
- * red recording), the sound's name (muted: MUTE), LEVEL as the thermal column with the meter brighter over it, its dB
- * beside it, PAN (from the middle) and the REV send as the two bars under it */
-#define T6_W 38
-#define T6_X(c) (3 + 39 * (int32_t)(c))
-static void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,
+/* (JIANT 0.6) the JIANT style's mixer: the tracks side by side across the panel, 46 px each (FASE 1: five, the
+ * instrument's parts). The track's cushion (armed: a dot, red recording), the sound's name (muted: MUTE), LEVEL as the
+ * thermal column with the meter brighter over it, its dB beside it, PAN (from the middle) and the REV send as the two
+ * bars under it */
+#define T6_W 46
+#define T6_X(c) (3 + (T6_W + 1) * (int32_t)(c))
+_Static_assert(T6_X(NTRK - 1) + T6_W <= 240, "the mixer's columns fit the panel");
+static void track_colj(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,
                        int32_t rv, const char *b)
 {
     char v[8];
@@ -4712,16 +4714,16 @@ static __attribute__((noinline)) void graph_invalidate(void)
 }
 static __attribute__((noinline)) void draw_tracks(void)
 {
-    uint32_t c, sk = strip_kind() == SK_TRK, six = !sk;   /* (0.6.80: the six columns with every COLOR and STYLE;
+    uint32_t c, sk = strip_kind() == SK_TRK, col = !sk;   /* (0.6.80: a column a part with every COLOR and STYLE;
                                                          * MENU > LARGE: four, bigger) */
-    uint32_t b4 = six ? 0u : trk_base4(), n = six ? NTRK : 4u;
+    uint32_t b4 = col ? 0u : trk_base4(), n = col ? NTRK : 4u;
     /* (v1.5.5) a full panel: a new page / a knob's page, or one a pop-up covered. A TRACK CHANGE (ui.sel_only) is
      * not one -- only the columns whose stamp moved are painted, which is what the per-column cache is for */
     int all = (ui.force && !ui.sel_only) || graph_covered;
     graph_covered = 0;
     if (all) {
         lcd_fill(0, graph_y(), 240, graph_h(), T_BG);
-        if (ux.style && !six)                        /* LINE: the strips divided as the cards above (four) */
+        if (ux.style && !col)                        /* LINE: the strips divided as the cards above (four) */
             draw_rules(graph_y(), graph_h());
         for (c = 0; c < NTRK; c++)
             ts.meter[c] = 0;
@@ -4748,7 +4750,7 @@ static __attribute__((noinline)) void draw_tracks(void)
          * selection and the one that took it can look different, and each one's own bit says so. */
         sig = str_hash(1u + (sel ? 1u : 0u) + st * 2u + (mute && arm) * 16u + hot * 32u, b) + lvl * 7919u +
               ts.meter[c] * 131u + (uint32_t)(pan + 128) * 104729u + (uint32_t)rv * 1299709u + mute * 3u + sk * 0x9E37u + c * 0x51u +
-              six * 0x3C6Fu;
+              col * 0x3C6Fu;
         if (!all && sig == ts.col[c - b4])
             continue;
         ts.col[c - b4] = sig;
@@ -4756,8 +4758,8 @@ static __attribute__((noinline)) void draw_tracks(void)
             track_strip(c, sel, st, mute, arm, hot, lvl, b);
             continue;
         }
-        if (six) {
-            track_col6(c, sel, st, mute, hot, lvl, pan, rv, b);
+        if (col) {
+            track_colj(c, sel, st, mute, hot, lvl, pan, rv, b);
             continue;
         }
         cv_begin(CARD_W, H_GRAPH, T_BG);

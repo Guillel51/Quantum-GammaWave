@@ -6,7 +6,7 @@
  *   FX   HOLD  the performance effects (perform.c) and the track mutes while held; KNOB 1..4 its macros
  *   GLO  SET   black keys 1..4 (F#3 G#3 A#3 C#4) T1..T4 MUTE (latched; lit = sounding), F3..B3 SOLO T1..T4 while
  *              held (HOLD cells, a corner triangle), C4 UNMUTE ALL, F4 TAP tempo; KNOB 1..4 T1..T4 LEVEL;
- *              black keys 5..8 (D#4 F#4 G#4 A#4) the DRUM group mutes KICK SNARE HAT PERC (eng_drum.c dx_mute; the
+ *              black keys 7..10 (D#4 F#4 G#4 A#4) the DRUM group mutes KICK SNARE HAT PERC (eng_drum.c dx_mute; the
  *              row shows while a track plays DRUM; C4 unmutes them too);
  *              GLO + PLAY: from the top without stopping
  *   SCL  SET   any key: its note name is ROOT; KNOB 1..4 ROOT SCL CHRD VOIC (LY_SCL: the SCL page's first two,
@@ -530,22 +530,23 @@ static void session_dice(uint32_t seed)
 }
 
 /* GLO's white keys after the SOLOs (F3 ..): unmute all, tap tempo; KNOB 1..4: the levels from track trk_base4() */
-#define GLO_ALL ((uint32_t)NTRK)
+#define GLO_ALL 6u                                      /* (FASE 1) E4: UNMUTE ALL keeps its key (it was NTRK when
+                                                         * six parts filled 1..6; five leaves a spare key, not a move) */
 #define GLO_TAP 7u
 #define GLO_UNDO 8u                                     /* (0.6.21) G4: UNDO the last big change (project.c undo_do) */
 #define GLO_FRZ 9u                                      /* (0.6.43) A4: MUTATE frozen / free (project.c mutate_poll) */
 static void layer_key(uint32_t l, uint32_t k)
 {
     uint32_t p = key_place(k), i;
-    if (l == LAYER_FX && key_black(k) && p < NTRK) {    /* (1.8) the six mutes: latch, not hold */
+    if (l == LAYER_FX && key_black(k) && p < NTRK) {    /* (1.8) the track mutes: latch, not hold */
         trk[p].p[P_MUTE] = (int16_t)!trk[p].p[P_MUTE];
         ui.force = 1;
     } else if (l == LAYER_GLO) {
         if (key_black(k)) {
             if (p < NTRK)
                 trk[p].p[P_MUTE] = (int16_t)!trk[p].p[P_MUTE];
-            else if (p < NTRK + 4u)
-                dx_mute_set(dx_mute ^ (1u << (p - NTRK)));
+            else if (p >= FX_KEY0 && p < FX_KEY0 + 4u)     /* (FASE 1) the DRUM group keys keep their places */
+                dx_mute_set(dx_mute ^ (1u << (p - FX_KEY0)));
         } else if (p < NTRK) {
             lys.solo |= 1u << k;                        /* (layer_masks: perf_solo while held) */
         } else if (p == GLO_ALL) {
@@ -748,7 +749,8 @@ static uint32_t layer_leds(uint32_t *br)
                 on = can && ((held >> e) & 1u);
             }
         } else if (l == LAYER_GLO) {                    /* sounding lit; SOLO held lit, the others, C4, F4 breathe */
-            on = b ? (p < NTRK && glo_sounding(p)) || (p >= NTRK && p < NTRK + 4u && !((dx_mute >> (p - NTRK)) & 1u))
+            on = b ? (p < NTRK && glo_sounding(p)) ||
+                      (p >= FX_KEY0 && p < FX_KEY0 + 4u && !((dx_mute >> (p - FX_KEY0)) & 1u))
                    : p < NTRK && ((lys.solo >> k) & 1u);      /* (a group sounding: lit) */
             can = !b && ((p < NTRK && p < trk_live) || p == GLO_ALL || (p == GLO_TAP && !song.g[G_CLOCK]) ||
                          (p == GLO_UNDO && undo_ok) || p == GLO_FRZ);   /* (the keys that do something breathe: not an
@@ -1061,7 +1063,7 @@ static void layer_fx(void)
                 cap = on && ((lat >> f) & 1u);
                 s = fx_white_name(p);
             } else if (p < NTRK) {
-                /* (2.1)(3.1) keys 1..6 are the six latched track mutes, the real seq.c bit, labelled M1..M6:
+                /* (2.1)(3.1) keys 1..NTRK are the latched track mutes, the real seq.c bit, labelled M1..M5:
                  * BKPOS and key_place are untouched, so the binding did not move. */
                 char *t = n;
                 x = FX_KEY_X0 + (FX_WHITE_W + FX_WHITE_GAP) * (p + 1) - FX_BLACK_W / 2;
@@ -1072,14 +1074,22 @@ static void layer_fx(void)
                 on = (mutes >> p) & 1u;
                 fill = T_KEYB;
                 ink = T_TEXT;
-            } else {
+            } else if (p >= FX_KEY0 && p < FX_KEY0 + (uint32_t)NELEM(FX_BLACK)) {
                 x = FX_KEY_X0 + (FX_WHITE_W + FX_WHITE_GAP) * (p + 1) - FX_BLACK_W / 2;
                 f = perf_key(k);
                 can = f == PF_TGT || (PF_IS(f) && ((ok >> f) & 1u));
                 on = can && ((held >> f) & 1u);
-                s = FX_BLACK[p - NTRK];
+                s = FX_BLACK[p - FX_KEY0];
                 fill = T_KEYB;
                 ink = can ? T_TEXT : ux_mix(T_TEXT, T_KEYB, 55);
+            } else {
+                /* (FASE 1) the eleventh accidental: five mutes and five effects no longer fill the row, and a
+                 * key past them is drawn as what it is -- a key with no function -- not read past the table. */
+                x = FX_KEY_X0 + (FX_WHITE_W + FX_WHITE_GAP) * (p + 1) - FX_BLACK_W / 2;
+                can = on = 0u;
+                s = "";
+                fill = T_KEYB;
+                ink = ux_mix(T_TEXT, T_KEYB, 55);
             }
             if (on && blk) {
                 fill = T_ACCENT;
@@ -1121,11 +1131,11 @@ static void layer_glo(void)
     n[0] = W_NOTE[GLO_FRZ];
     lcell(LC_X(1), y2, h, n, ICON_HOLD, 0, "FREEZE", mut_freeze ? LS_HELD : LS_OFF, 0);   /* (0.6.43) MUTATE */
     for (e = 0; dr && e < 4u; e++) {                    /* black keys 7..10: the DRUM groups, latched */
-        bnote(n, NTRK + e);
+        bnote(n, FX_KEY0 + e);
         lcell(LC_X(e), 68, 24, n, 0, 0, GLO_GROUP[e], (dx_mute >> e) & 1u ? LS_MUTE : LS_OFF, 0);
     }
     lc_w = G6_W;
-    for (e = 0; e < NTRK; e++) {                        /* the black keys 1..6: MUTE, latched */
+    for (e = 0; e < NTRK; e++) {                        /* the black keys 1..NTRK: MUTE, latched */
         bnote(n, e);
         lcell(G6_X(e), LM_Y, LM_H, n, ICON_NONE, trk_icon(e, 0), 0, trk[e].p[P_MUTE] ? LS_MUTE : e >= trk_live ? LS_DIM : LS_OFF,
               0);                                       /* (0.6.25: a track asleep, TRACKS 4: dim) */
@@ -1403,6 +1413,15 @@ static void layer_cards(uint32_t l)
     }
 }
 
+/* (FASE 1) THE PARTS' MUTES AS ONE SIGNATURE: one bit a part, NTRK of them. It was six hard-coded indexes, and
+ * the sixth read past the parts the day five became the ceiling (bounds-checked, a real out-of-bounds read). */
+static uint32_t layer_mute_sig(void)
+{
+    uint32_t i, m = 0;
+    for (i = 0; i < NTRK; i++)
+        m |= (uint32_t)trk[i].p[P_MUTE] << i;
+    return m;
+}
 static __attribute__((noinline)) void draw_layer(void)
 {
     uint32_t l = ui.layer % LAYER_N, sig = l * 7919u + ux.gen * 977u;
@@ -1412,12 +1431,10 @@ static __attribute__((noinline)) void draw_layer(void)
                (uint32_t)pfx_bank * 65537u + (uint32_t)(perf_k[1] > 0) * 7919u +
                (uint32_t)(perf_k[3] & 0xFF) * 4099u + perf_buf_heads() * 65537u +
                perf_buf_playing() * 4099u + (uint32_t)pb_recording * 131u +
-               (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2 |
-                          trk[3].p[P_MUTE] << 3 | trk[4].p[P_MUTE] << 4 | trk[5].p[P_MUTE] << 5) * 104729u;
+               layer_mute_sig() * 104729u;
     else if (l == LAYER_GLO)
         sig += perf_solo * 31u + (uint32_t)song.g[G_CLOCK] * 5u +
-               (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2 | trk[3].p[P_MUTE] << 3 |
-                          trk[4].p[P_MUTE] << 4 | trk[5].p[P_MUTE] << 5) * 131u +
+               layer_mute_sig() * 131u +
                ((uint32_t)dx_mute * 2u + (uint32_t)glo_drums()) * 4099u;
     else if (l == LAYER_SCL)
         sig += (uint32_t)TSEL->p[P_SCALE] * 31u;

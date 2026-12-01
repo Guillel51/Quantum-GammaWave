@@ -1,20 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (c) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* SIX TRACKS AND TWELVE VOICES, TOGETHER: the pool's real behaviour when the whole instrument is playing.
+/* FIVE TRACKS AND TWELVE VOICES, TOGETHER: the pool's real behaviour when the whole instrument is playing.
  *
  * What this proves, and each one counted where the allocator counts it (voices that are active and gated, the
  * ones ringing out, the ones given up, the ones refused) -- not a number printed for the eye:
  *
- *   A. six live tracks, two voices each: twelve gated at once, twelve busy, peak twelve, not one given up;
- *   B. the same twelve concentrated in a single part (the window grows and borrows), and then the other five
+ *   A. five live tracks (3 + 3 + 2 + 2 + 2): twelve gated at once, twelve busy, peak twelve, not one given up;
+ *   B. the same twelve concentrated in a single part (the window grows and borrows), and then the other four
  *      parts still get their voices back;
  *   C. a distribution the pool has to balance: 4 + 4 + 2 + 1 + 1 = twelve over five parts;
- *   D. releases: six of twelve let go read as six gated and six in release, peak twelve, and a new note takes
+ *   D. releases: six of ten let go read as four gated and six in release, and a new note takes
  *      a free slot instead of taking a tail;
  *   E. THE LOAD GOVERNOR (load_tight, what audio.c sets above 65 % of a half): a new note with free slots and
  *      tails ringing must NOT cut a tail short -- the budget is the contract, the governor protects at the cap;
  *   F. with the FX on (chorus, delay, reverb on every part) the twelve still sound and nothing is given up;
- *   G. a preset change under a held twelve-voice chord: the voices stay, nothing is given up, the block still
+ *   G. a preset change under a held ten-voice chord: the voices stay, nothing is given up, the block still
  *      carries signal;
  *   H. TRACKS 4 (the shipped default): T5 and T6 refuse a note, say so (asleep_hit), and that refusal is not a
  *      stolen voice;
@@ -30,7 +30,7 @@
 static int bad;
 static void check(const char *what, int ok)
 {
-    printf("six12: %-74s %s\n", what, ok ? "ok" : "FAIL");
+    printf("five12: %-74s %s\n", what, ok ? "ok" : "FAIL");
     bad += !ok;
 }
 
@@ -125,21 +125,21 @@ int main(void)
     uint32_t p, i, s, r, pk, kills;
     setvbuf(stdout, NULL, _IONBF, 0);
 
-    /* ---- A: six live tracks, two voices each = twelve ------------------------------------------------ */
+    /* ---- A: five live tracks, 3 + 3 + 2 + 2 + 2 = twelve ---------------------------------------------- */
+    static const uint8_t AN[NPART] = {3, 3, 2, 2, 2};   /* (FASE 1) five parts hold the twelve */
     fresh();
-    for (p = 0; p < NPART; p++) {
-        trk_note_on(&trk[p], 48u + p * 5u, 100u);
-        trk_note_on(&trk[p], 55u + p * 5u, 100u);
-    }
+    for (p = 0; p < NPART; p++)
+        for (i = 0; i < AN[p]; i++)
+            trk_note_on(&trk[p], 48u + p * 5u + i * 3u, 100u);
     s = gated_all();
-    printf("six12: A six parts x 2 notes  gated %u busy %u peak %u kills %u windows %u\n",
+    printf("five12: A five parts 3+3+2+2+2  gated %u busy %u peak %u kills %u windows %u\n",
            s, voices_busy(), peak_now(), voice_kills, slots_all());
-    check("A: six live tracks hold twelve gated voices at once", s == 12u && gated_all() == 12u);
+    check("A: five live tracks hold twelve gated voices at once", s == 12u && gated_all() == 12u);
     check("A: twelve busy (sounding, not fading), peak twelve", voices_busy() == 12u && peak_now() == 12u);
     check("A: nothing given up, nothing refused", voice_kills == 0u && voice_denied == 0u);
-    check("A: every one of the six parts sounds two voices of its own",
-          gated_part(&trk[0]) == 2u && gated_part(&trk[1]) == 2u && gated_part(&trk[2]) == 2u &&
-          gated_part(&trk[3]) == 2u && gated_part(&trk[4]) == 2u && gated_part(&trk[5]) == 2u);
+    check("A: every one of the five parts sounds its own voices",
+          gated_part(&trk[0]) == 3u && gated_part(&trk[1]) == 3u && gated_part(&trk[2]) == 2u &&
+          gated_part(&trk[3]) == 2u && gated_part(&trk[4]) == 2u);
     blocks(8u);
     check("A: the twelve still sound eight blocks later, still nothing given up",
           gated_all() == 12u && voice_kills == 0u);
@@ -150,7 +150,7 @@ int main(void)
     for (i = 0; i < 12u; i++)
         trk_note_on(&trk[0], 40u + i * 3u, 100u);
     s = gated_part(&trk[0]);
-    printf("six12: B one part x 12 notes  gated %u busy %u peak %u kills %u windows %u (part 0: %u)\n",
+    printf("five12: B one part x 12 notes  gated %u busy %u peak %u kills %u windows %u (part 0: %u)\n",
            s, voices_busy(), peak_now(), voice_kills, slots_all(), trk[0].vn);
     check("B: one part alone holds all twelve", s == 12u && voices_busy() == 12u && peak_now() == 12u);
     check("B: it grew its window to twelve without taking a sounding voice", trk[0].vn >= 12u && voice_kills == 0u);
@@ -159,8 +159,8 @@ int main(void)
     for (i = 0; i < 12u; i++)
         trk_note_off(&trk[0], 40u + i * 3u);
     blocks(200u);                                 /* the release tails end */
-    trk_note_on(&trk[5], 60u, 100u);
-    check("B: after it lets go, another part still gets a voice", gated_part(&trk[5]) == 1u && voice_kills == 0u);
+    trk_note_on(&trk[4], 60u, 100u);
+    check("B: after it lets go, another part still gets a voice", gated_part(&trk[4]) == 1u && voice_kills == 0u);
 
     /* ---- C: a distribution the pool must balance ------------------------------------------------------ */
     fresh();
@@ -169,12 +169,12 @@ int main(void)
     trk_note_on(&trk[3], 76u, 100u);
     trk_note_on(&trk[4], 84u, 100u);
     s = gated_all();
-    printf("six12: C 4+4+2+1+1  gated %u busy %u kills %u denied %u  parts %u %u %u %u %u %u\n", s, voices_busy(),
+    printf("five12: C 4+4+2+1+1  gated %u busy %u kills %u denied %u  parts %u %u %u %u %u\n", s, voices_busy(),
            voice_kills, voice_denied, gated_part(&trk[0]), gated_part(&trk[1]), gated_part(&trk[2]),
-           gated_part(&trk[3]), gated_part(&trk[4]), gated_part(&trk[5]));
+           gated_part(&trk[3]), gated_part(&trk[4]));
     check("C: 4 + 4 + 2 + 1 + 1 sounds as twelve, each on its own part",
           s == 12u && gated_part(&trk[0]) == 4u && gated_part(&trk[1]) == 4u && gated_part(&trk[2]) == 2u &&
-          gated_part(&trk[3]) == 1u && gated_part(&trk[4]) == 1u && gated_part(&trk[5]) == 0u);
+          gated_part(&trk[3]) == 1u && gated_part(&trk[4]) == 1u);
     check("C: the balancing gave nothing up and refused nothing", voice_kills == 0u && voice_denied == 0u);
 
     /* ---- D: releases ---------------------------------------------------------------------------------- */
@@ -190,21 +190,21 @@ int main(void)
     }
     s = gated_all();
     r = release_all();
-    printf("six12: D releases  gated %u release %u peak %u kills %u\n", s, r, peak_now(), voice_kills);
-    check("D: six let go read as six gated and six ringing out", s == 6u && r == 6u);
-    check("D: the peak is twelve, the steals none", peak_now() == 12u && voice_kills == 0u);
+    printf("five12: D releases  gated %u release %u peak %u kills %u\n", s, r, peak_now(), voice_kills);
+    check("D: six let go read as four gated and six ringing out", s == 4u && r == 6u);
+    check("D: the peak is ten (five parts, two notes), the steals none", peak_now() == 10u && voice_kills == 0u);
     /* ---- D2: at the cap the victim is a released voice, never a held one ----------------------------- */
     fresh();
-    for (p = 0; p < NPART; p++) {
-        trk_note_on(&trk[p], 45u + p * 4u, 100u);
-        trk_note_on(&trk[p], 60u + p * 4u, 100u);
+    for (p = 0; p < NPART; p++) {                  /* 3+3+2+2+2 = twelve: the pool's cap with five parts */
+        uint32_t n = p < 2u ? 3u : 2u;
+        for (i = 0; i < n; i++) trk_note_on(&trk[p], 45u + p * 4u + i * 7u, 100u);
     }
-    trk_note_off(&trk[5], 60u + 5u * 4u);         /* one of the twelve lets go */
+    trk_note_off(&trk[4], 45u + 4u * 4u + 7u);    /* one of the twelve lets go */
     s = gated_all();
     r = release_all();
     kills = voice_kills;
     trk_note_on(&trk[2], 91u, 100u);              /* the budget is full at twelve: something must go */
-    printf("six12: D2 full budget  gated %u release %u kills %u -> %u  after: gated %u release %u\n",
+    printf("five12: D2 full budget  gated %u release %u kills %u -> %u  after: gated %u release %u\n",
            s, r, kills, voice_kills, gated_all(), release_all());
     check("D2: at the cap the new note takes the released voice and no held one",
           voice_kills == kills + 1u && gated_all() == 12u && release_all() == 0u);
@@ -221,7 +221,7 @@ int main(void)
     kills = voice_kills;
     r = release_all();
     trk_note_on(&trk[3], 67u, 100u);              /* free slots exist (four of twelve busy at most) */
-    printf("six12: E load_tight  release before %u after %u kills %u -> %u busy %u\n",
+    printf("five12: E load_tight  release before %u after %u kills %u -> %u busy %u\n",
            r, release_all(), kills, voice_kills, voices_busy());
     check("E: with the budget not full, the governor does not cut a release tail",
           voice_kills == kills && release_all() == r);
@@ -240,9 +240,9 @@ int main(void)
     blocks(12u);
     s = gated_all();
     pk = block_peak();
-    printf("six12: F with FX  gated %u busy %u kills %u peak %d\n", s, voices_busy(), voice_kills, pk);
-    check("F: twelve voices still sound with chorus, delay and reverb on every part",
-          s == 12u && voice_kills == 0u);
+    printf("five12: F with FX  gated %u busy %u kills %u peak %d\n", s, voices_busy(), voice_kills, pk);
+    check("F: ten voices still sound with chorus, delay and reverb on every part",
+          s == 10u && voice_kills == 0u);
     check("F: the FX return is in the block and the rail is not", pk > 1000 && pk < 32767);
 
     /* ---- G: a preset change under a held twelve-voice chord -------------------------------------------- */
@@ -260,35 +260,32 @@ int main(void)
     blocks(4u);
     s = gated_all();
     pk = block_peak();
-    printf("six12: G preset change  gated %u busy %u kills %u -> %u peak %d\n", s, voices_busy(), kills,
+    printf("five12: G preset change  gated %u busy %u kills %u -> %u peak %d\n", s, voices_busy(), kills,
            voice_kills, pk);
     check("G: a preset change does not give up a voice or silence the chord",
-          s == 12u && voice_kills == kills && pk > 200);
+          s == 10u && voice_kills == kills && pk > 200);
 
-    /* ---- H: TRACKS 4 (the shipped default): T5 and T6 refuse, and that is not a steal ------------------ */
+    /* ---- H: TRACKS 4 (the shipped default): T5 refuses, and that is not a steal ------------------------ */
     fresh();
     trk_live = 4;
     asleep_hit = 0;
     kills = voice_kills;
     trk_note_on(&trk[4], 52u, 100u);
-    trk_note_on(&trk[5], 57u, 100u);
-    printf("six12: H tracks 4  T5 %u T6 %u asleep_hit %u kills %u\n", gated_part(&trk[4]),
-           gated_part(&trk[5]), asleep_hit, voice_kills);
-    check("H: with TRACKS 4 the two sleeping parts take no voice", gated_part(&trk[4]) == 0u &&
-          gated_part(&trk[5]) == 0u);
+    printf("five12: H tracks 4  T5 %u asleep_hit %u kills %u\n", gated_part(&trk[4]), asleep_hit, voice_kills);
+    check("H: with TRACKS 4 the sleeping part takes no voice", gated_part(&trk[4]) == 0u);
     check("H: a note for a sleeping part says so and costs no steal", asleep_hit == 1u && voice_kills == kills);
     trk_live = NTRK;
 
     /* ---- S: saturated: a thirteenth and fourteenth note take voices, they do not get refused ------------- */
     fresh();
-    for (p = 0; p < NPART; p++) {
-        trk_note_on(&trk[p], 43u + p * 5u, 100u);
-        trk_note_on(&trk[p], 55u + p * 5u, 100u);
+    for (p = 0; p < NPART; p++) {                   /* (FASE 1) the cap full with five parts: 3+3+2+2+2 */
+        uint32_t n = p < 2u ? 3u : 2u;
+        for (i = 0; i < n; i++) trk_note_on(&trk[p], 43u + p * 5u + i * 3u, 100u);
     }
     kills = voice_kills;
     trk_note_on(&trk[0], 80u, 100u);
     trk_note_on(&trk[1], 81u, 100u);
-    printf("six12: S saturated  gated %u busy %u kills +%u denied %u peak %u\n", gated_all(), voices_busy(),
+    printf("five12: S saturated  gated %u busy %u kills +%u denied %u peak %u\n", gated_all(), voices_busy(),
            voice_kills - kills, voice_denied, peak_now());
     check("S: over the budget the notes still sound: a voice is taken, none is refused",
           gated_all() == 12u && voice_denied == 0u && voice_kills == kills + 2u);
@@ -312,8 +309,8 @@ int main(void)
             sum += dt;
             if (dt < best) best = dt;
         }
-        check("I: it is still twelve voices after the measurement", gated_all() == 12u);
-        /* the same scene with TRACKS 4: what waking T5 and T6 costs, measured on the same machine in the same run */
+        check("I: it is still ten voices after the measurement", gated_all() == 10u);
+        /* the same scene with TRACKS 4: what waking T5 costs, measured on the same machine in the same run */
         fresh();
         trk_live = 4;
         for (p = 0; p < 4u; p++) {
@@ -328,7 +325,7 @@ int main(void)
             sum4 += dt;
             if (dt < best4) best4 = dt;
         }
-        printf("six12: I 4 tracks, 8 voices: mean %.1f us/block | 6 tracks, 12 voices: mean %.1f us/block "
+        printf("five12: I 4 tracks, 8 voices: mean %.1f us/block | 5 tracks, 10 voices: mean %.1f us/block "
                "(+%.0f %%), best %.1f us, deadline %.1f us (host clock)\n",
                (double)sum4 / (double)n / 1000.0, (double)sum / (double)n / 1000.0,
                100.0 * ((double)sum / (double)sum4 - 1.0), (double)best / 1000.0, (double)deadline / 1000.0);
@@ -336,6 +333,6 @@ int main(void)
         trk_live = NTRK;
     }
 
-    printf("six12: %s\n", bad ? "FAILED" : "all passed");
+    printf("five12: %s\n", bad ? "FAILED" : "all passed");
     return bad ? 1 : 0;
 }

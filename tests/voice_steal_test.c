@@ -7,7 +7,7 @@
  * includes voice.c, audio.c's guard, fx.c, seq.c and the MIDI parser). Every number is counted where the
  * allocator counts it, never inferred from the mix:
  *
- *   A. twelve voices at once, six parts x two, nothing given up, nothing refused;
+ *   A. twelve voices at once, five parts (3+3+2+2+2), nothing given up, nothing refused;
  *   B. saturation: 24 notes into a budget of twelve, the pool holds twelve on every block, no part starved,
  *      nothing denied while a voice could be taken;
  *   C. repeated stealing: sixty rounds of note-ons over a full pool, the budget holds, the parts keep a voice,
@@ -147,14 +147,15 @@ static void test_twelve(void)
     uint32_t p, i, k0;
     fresh(V_POLY);
     k0 = voice_kills;
-    for (p = 0; p < NPART; p++)
-        for (i = 0; i < 2u; i++)
+    for (p = 0; p < NPART; p++)                     /* (FASE 1) 3+3+2+2+2: twelve over five parts */
+        for (i = 0; i < (p < 2u ? 3u : 2u); i++)
             trk_note_on(&trk[p], 48u + 5u * p + i, 100);
     blocks(1);
-    check("A: six parts x two notes are twelve sounding voices", busy_all() == NVOICE);
+    check("A: five parts (3+3+2+2+2) are twelve sounding voices", busy_all() == NVOICE);
     check("A: .. the budget is the shipped one, not lowered for the test", voice_budget() == NVOICE);
     check("A: .. and not one of them was given up to fit", voice_kills == k0);
-    check("A: .. every part still has its two", ({ uint32_t q, ok = 1; for (q = 0; q < NPART; q++) ok &= gated_part(&trk[q]) == 2u; ok; }));
+    check("A: .. every part still has its own (3+3+2+2+2)", ({ uint32_t q, ok = 1; for (q = 0; q < NPART; q++)
+              ok &= gated_part(&trk[q]) == (q < 2u ? 3u : 2u); ok; }));
 }
 
 /* B. saturation, nothing refused while a steal is possible */
@@ -234,14 +235,14 @@ static void test_long_release(void)
     old_tail = tail_note(&trk[4], 80);
     new_tail = tail_note(&trk[4], 84);
     k0 = voice_kills;
-    trk_note_on(&trk[5], 60, 100);                  /* one more note, over the full pool */
+    trk_note_on(&trk[4], 60, 100);                  /* one more note, over the full pool */
     blocks(1);
     check("D: two release tails ring, one audible and one nearly silent",
           old_tail > 0 && new_tail >= 0 && new_tail < old_tail);
     check("D: a new note over the full pool takes a tail, not a held note", voice_kills == k0 + 1u);
     check("D: .. the inaudible tail is the one given up; the audible one keeps ringing",
           tail_note(&trk[4], 84) < 0 && tail_note(&trk[4], 80) >= 0);
-    check("D: .. and the ten held notes all survived", ({ uint32_t q, n = 0; for (q = 0; q < NPART; q++) if (q != 5u) n += gated_part(&trk[q]); n == 10u; }));
+    check("D: .. and the ten held notes all survived", ({ uint32_t q, n = 0; for (q = 0; q < NPART; q++) if (q != 4u) n += gated_part(&trk[q]); n == 10u; }));
 }
 
 /* E. the fundamental of a chord is not the victim while other notes of it can be */

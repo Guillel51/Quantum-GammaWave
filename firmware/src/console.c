@@ -203,7 +203,7 @@ static void con_status(void)
     con_kv("audio_lost", (int32_t)audio_lost);         /* (1.2.1-GW) halves never rendered (a click each): a render > ~2 halves */
     con_kv("voices_given_up", (int32_t)voice_kills);
     {   /* (FASE 2 de esta ronda) PER PART: taken / refused. The total above says the pool was short; this says
-         * which part paid for it and which one went silent, which is the question a session with six tracks
+         * which part paid for it and which one went silent, which is the question a session with five tracks
          * asks. One line, six fields, printed from the main loop -- the render path pays nothing for it. */
         uint32_t p;
         con_puts("voices_by_part ");

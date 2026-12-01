@@ -65,8 +65,8 @@ static double rms_of(const int32_t *b, uint32_t n)
     return sqrt(s / (double)(2u * n));
 }
 
-/* (FASE 2) the instrument as the phase describes it: six parts, six engines, sends on four of them, the
- * master's EQ and the matrix alive, the transport running an ARP step on T5 and a plain step on T6. */
+/* (FASE 2) the instrument as the phase describes it: five parts, five engines, sends on four of them, the
+ * master's EQ and the matrix alive, the transport running an ARP step on T5 and a plain step on T4. */
 static void load_scene(uint32_t with_eq)
 {
     uint32_t p;
@@ -76,7 +76,7 @@ static void load_scene(uint32_t with_eq)
     voices_boot();
     host_tracks_init();
     for (p = 0; p < NPART; p++) {
-        host_preset(&trk[p], p, 0);                 /* six different engines: 0 .. 5 */
+        host_preset(&trk[p], p, 0);                 /* five different engines: 0 .. 4 */
         trk[p].p[P_VOICE] = V_POLY;
         trk[p].p[P_LEVEL] = 96;
         trk[p].p[P_MUTE] = 0;
@@ -97,11 +97,11 @@ static void load_scene(uint32_t with_eq)
     song.g[G_EQFREQ] = 40;
     song.g[G_EQGAIN] = with_eq ? 18 : 0;
     song.master_q12 = 4096;
-    /* T5: an ARP step over a held triad -- T6: a plain sequencer step, so the transport's own path runs too */
+    /* T5: an ARP step over a held triad -- T4: a plain sequencer step, so the transport's own path runs too */
     trk[4].step[0] = (step_t){ .note = {60, 64, 67}, .n = 3, .time = ST_NOTE, .vel = 104, .hit = 0 };
     trk[4].step[0].comp = CP_ARPN;
     trk[4].step[0].carg = CP_ARG(0u, 2u, 0u);
-    trk[5].step[0] = (step_t){ .note = {48}, .n = 1, .time = ST_NOTE, .vel = 110, .hit = 0x01 };
+    trk[3].step[0] = (step_t){ .note = {48}, .n = 1, .time = ST_NOTE, .vel = 110, .hit = 0x01 };
     song.g[G_BPM] = 120;
     song.playing = 1;
     trk_live = NTRK;
@@ -141,16 +141,15 @@ int main(void)
     voices = gated_all();
     kills0 = voice_kills;
     denies0 = voice_denied;
-    printf("load: six parts, six engines, %u gated, master EQ %d, FX on 4 parts, ARP+SEQ running\n",
+    printf("load: five parts, five engines, %u gated, master EQ %d, FX on 4 parts, ARP+SEQ running\n",
            voices, master_eq.active);
-    check("six parts hold twelve gated voices at once", voices == 12u);
-    check("the six parts really carry six different engines",
+    check("five parts hold ten gated voices at once", voices == 10u);
+    check("the five parts really carry five different engines",
           trk[0].engine != trk[1].engine && trk[1].engine != trk[2].engine && trk[2].engine != trk[3].engine &&
-          trk[3].engine != trk[4].engine && trk[4].engine != trk[5].engine &&
+          trk[3].engine != trk[4].engine &&
           trk[0].engine != trk[2].engine && trk[0].engine != trk[3].engine && trk[0].engine != trk[4].engine &&
-          trk[0].engine != trk[5].engine && trk[1].engine != trk[3].engine && trk[1].engine != trk[4].engine &&
-          trk[1].engine != trk[5].engine && trk[2].engine != trk[4].engine && trk[2].engine != trk[5].engine &&
-          trk[3].engine != trk[5].engine);
+          trk[1].engine != trk[3].engine && trk[1].engine != trk[4].engine &&
+          trk[2].engine != trk[4].engine);
     check("the master EQ's biquads are in the mix, not bypassed", master_eq.active == 1);
 
     /* ---- the scene, block by block: knobs and presets moving while it plays --------------------------- */

@@ -4,7 +4,7 @@
 
 # QUANTUM GAMMAWAVE
 
-**Twelve voices. Six tracks. Ten synthesis engines. One M-VAVE FM-1.**
+**Twelve voices. Five tracks. Ten synthesis engines. One M-VAVE FM-1.**
 
 <table>
   <tr>
@@ -44,7 +44,7 @@ This is more than a firmware update: it is an ongoing evolution of the FM-1 plat
 
 ## What it is
 
-Quantum GammaWave replaces the stock firmware of the **M-VAVE FM-1** with an instrument: six tracks, twelve
+Quantum GammaWave replaces the stock firmware of the **M-VAVE FM-1** with an instrument: five tracks, twelve
 voices and ten synthesis engines, sequenced and played entirely on the unit, with a real DSP path — no
 samples, no streaming, no host in the loop.
 
@@ -83,9 +83,9 @@ Quantum GammaWave screenshot gallery. All images rendered from the firmware at 2
 
 ## Introduction
 
-Quantum GammaWave is a complete instrument built into an **M-VAVE FM-1**: a six-track FM and physical-modelling
+Quantum GammaWave is a complete instrument built into an **M-VAVE FM-1**: a five-track FM and physical-modelling
 groovebox that is sequenced, played and mixed entirely on the unit. Twelve voices across ten engines, a
-six-track sequencer with p-locks and probability, a chord and scale engine, three send effects plus a master
+five-track sequencer with p-locks and probability, a chord and scale engine, three send effects plus a master
 bus, a drum machine, a performance layer — all of it running on the FM-1's own processor, with no computer in
 the loop, no samples and no streaming.
 
@@ -101,7 +101,7 @@ What you hold is one instrument in four pieces:
 |---|---|
 | **Voices / tracks / engines** | 12 · 6 · 10 (ANALOG, PHASE, FM6, LOFI, VOICE, WHEEL, NOISE, DRUM, WTABLE, ADDTV) |
 | **Sound bank** | 302 factory presets across the ten engines, counted from the engine tables by the suite (`tests/preset_audit_test`), plus two pre-1.6 DRUM kits kept as legacy entries |
-| **Sequencing** | six tracks, per-step p-locks, probability and ratchets, arpeggiator, chord and scale tools |
+| **Sequencing** | five tracks, per-step p-locks, probability and ratchets, arpeggiator, chord and scale tools |
 | **Effects** | CHORUS, DELAY, REVERB sends, EQ / compressor / width on the master bus, punch-in FX |
 | **Screen** | 240 × 240 RGB565, twenty-two palettes (GREY and MONO included), each a set of named roles |
 | **Package** | 610 933 B (image 580 728 B of 583 612), checked by SHA-256 and size (integrity, not a signature — see `docs/SIGNING.md`) |
@@ -143,11 +143,11 @@ versions keep loading.
 
 Twelve voices are shared by the parts, with psychoacoustic stealing: a released tail about to die goes
 first, then the quietest note, and the lowest held note of a POLY part is protected. Core 0 renders the
-master buses, the UI and tracks 1–3; core 1 renders tracks 4–6.
+master buses, the UI and tracks 1–3; core 1 renders tracks 4–5.
 
 ## Sequencing and performance
 
-- **64 steps a track**, six tracks, with per-step velocity, gate, timing, ratchet, conditions and
+- **64 steps a track**, five tracks, with per-step velocity, gate, timing, ratchet, conditions and
   parameter locks (automation events or one-shot locks).
 - **Patterns** per engine with `PATTERNS`, and **MUTATE** to vary what is already playing.
 - **ARP** with modes, octaves, walk and chord memory; **SCALES / CHORDS**; **STRUM**; **ROLL**.

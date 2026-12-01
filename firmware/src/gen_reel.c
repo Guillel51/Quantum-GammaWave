@@ -1687,7 +1687,7 @@ static int gen_code_ok(const char *s)                   /* a code typed: its tak
     gen_go();
     gp.sig = gen_sig();
     if (g.nlive != (trk_live < NTRK ? trk_live : NTRK)) {   /* (made on the other number of tracks: another piece) */
-        ui_say(g.nlive > 4u ? "MADE ON 6 TRACKS" : "MADE ON 4 TRACKS", "");
+        ui_say(g.nlive > 4u ? "MADE ON 5 TRACKS" : "MADE ON 4 TRACKS", "");
         str_cpy(ui.msg2, "GLO>SYSTEM>TRACKS", sizeof ui.msg2);
     } else {
         ui_message("NOW: ITS CODE (SAVE KEEPS IT)");

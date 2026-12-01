@@ -141,7 +141,7 @@ guessed.
 
 ## 8. DSP, memory and UI rules
 
-- **Dual-core**: core 0 renders master buses, UI, display and tracks 1–3; core 1 renders tracks 4–6. Keep
+- **Dual-core**: core 0 renders master buses, UI, display and tracks 1–3; core 1 renders tracks 4–5. Keep
   the inter-core mailbox synchronised and non-blocking.
 - **Memory**: the linker budget is 96 KiB for `.data+.bss`; headroom in `POOL_END - pool_top` stays
   ≥ 8 KiB. No `malloc` in realtime audio paths.

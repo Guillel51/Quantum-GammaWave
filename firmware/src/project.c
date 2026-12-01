@@ -102,6 +102,8 @@
 #define PROJ_NP_V3 57u                         /* P_COUNT of format 3 (P_E0 was 49) */
 #define PROJ_NP_V4 69u                         /* P_COUNT of format 4 (P_E0 61) */
 #define PROJ_LT 4u                             /* the tracks of every format before FUNC */
+#define PROJ_LEGACY_T 6u                       /* (FASE 1) the tracks a FUNC written up to 2.42 may hold: read
+                                                * (its T6 parsed and dropped), never written */
 #define PROJ_PHYS 2u                           /* project_t.phys: PHYS without DUST and DRUM (see the top) */
 #define PROJ_NAME_LEN 12u                      /* the name: FUN7 bytes PROJ_NAME_OFF.. (the reserved tail's end) */
 typedef struct {                               /* one track */
@@ -608,6 +610,8 @@ static void proj_sl_migrate(project_t *q)
     q->g[G_SLDEP] = (int16_t)clamp(q->t[first].p[P_SLDEPTH], 0, 127);
     for (i = 0; i < NTRK; i++)
         q->g[G_SLT1 + i] = (int16_t)(q->t[i].p[P_SLCR] > 0 && q->t[i].p[P_SLCR] <= 2);
+    q->g[G_SLT6] = 0;                              /* (FASE 1) the sixth lane's flag the bus keeps in its layout: no
+                                                    * track feeds it now, and a migration leaves nothing stale there */
     q->g[G_SLFX] = 0;
     proj_ap_clear(q);
 }
@@ -1014,11 +1018,17 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
 }
 #endif
 /* a FUNC store (3840 bytes) -> q; 0 = not one (its hash, a value out of range, a length past its room) */
+static proj_trk_t proj_drop_trk;                         /* (FASE 1) where a six-track record's T6 is parsed: one
+                                                         * scratch, so a legacy record loads without a sixth part
+                                                         * (the parse is the record's own type, not a live part) */
+static uint8_t proj_drop_fm6[FM6_PACKED];
 static int proj_unpack_c(project_t *q, const uint8_t *b)
 {
-    uint32_t pos = 68u, t, i, size, sum, np = b[66], nt = b[67], room = PROJC_PFX_OFF;
+    uint32_t pos = 68u, t, i, size, sum, np = b[66], nt = b[67], room = PROJC_PFX_OFF,
+             keep = nt < NTRK ? nt : NTRK;
     memcpy(&size, b + 4, 4); memcpy(&sum, b + PROJ_STORE_SIZE - 4u, 4);
-    if (size != PROJ_STORE_SIZE || sum != proj_hash(b, PROJ_STORE_SIZE - 4u) || np < 8u || np > P_COUNT || !nt || nt > NTRK)
+    if (size != PROJ_STORE_SIZE || sum != proj_hash(b, PROJ_STORE_SIZE - 4u) || np < 8u || np > P_COUNT || !nt ||
+        nt > PROJ_LEGACY_T)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, G_NSTORE * 2u); q->sel = b[62];
@@ -1031,14 +1041,18 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     for (t = 0; t < nt; t++) {
         int16_t values[P_COUNT], def[P_COUNT];
         uint32_t map, e, nc = np - 8u, pm = (np + 7u) / 8u;
+        /* (FASE 1) THE SIXTH TRACK OF A PROJECT WRITTEN BEFORE FIVE WAS THE CEILING: parsed here, so every
+         * block after it lands where the record put it, and dropped (its own scratch, never the fifth part's). */
+        proj_trk_t *tp = t < NTRK ? &q->t[t] : &proj_drop_trk;
+        uint8_t *fp = t < NTRK ? q->fm6[t] : proj_drop_fm6;
         if (pos + 3u > room) return 0;
-        q->t[t].engine = (uint8_t)(e = b[pos++]); q->t[t].preset = b[pos++];
+        tp->engine = (uint8_t)(e = b[pos++]); tp->preset = b[pos++];
         if (e >= NENGINES || b[pos] > 1u) return 0;
         if (b[pos++]) {
             if (pos + FM6_PACKED > room) return 0;
-            for (i = 0; i < FM6_PACKED; i++) q->fm6[t][i] = b[pos++] & 0x7Fu;
+            for (i = 0; i < FM6_PACKED; i++) fp[i] = b[pos++] & 0x7Fu;
         } else {
-            memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
+            memcpy(fp, FM6_INIT, FM6_PACKED);
         }
         for (i = 0; i < P_COUNT; i++) def[i] = proj_pdef(e, i);
         map = pos;
@@ -1052,12 +1066,12 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             if (pos >= room || b[pos] > 191u) return 0;
             values[i] = (int16_t)b[pos++] - 64;
         }
-        params_by_count(q->t[t].p, values, np, def);
+        params_by_count(tp->p, values, np, def);
         if (pos + 8u > room) return 0;
         map = pos;
         pos += 8u;
         for (i = 0; i < NSTEP; i++) {
-            step_t *s = &q->t[t].step[i]; uint32_t meta, x = 0, nn, j, r;
+            step_t *s = &tp->step[i]; uint32_t meta, x = 0, nn, j, r;
             if (!((b[map + i / 8u] >> (i & 7u)) & 1u)) {
                 s->time = ST_REST;                      /* (an empty step: step_clear's) */
                 continue;
@@ -1176,8 +1190,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                                                          * a project written before the field plays as it did */
         for (i = 0; i < NSTEP; i++)
             step_set_dur(&q->t[t].step[i], 0u);
-    proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
-    for (t = nt; t < NTRK; t++)
+    proj_new_tracks(q, keep);                           /* (a FUNC of fewer tracks: the rest at power-on) */
+    for (t = keep; t < NTRK; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
     memcpy(q->pfx_lane, b + PROJC_PFX_OFF, sizeof q->pfx_lane);
     q->pfx_ltgt = b[PROJC_PFX_OFF + sizeof q->pfx_lane] > 2u ? 0u : b[PROJC_PFX_OFF + sizeof q->pfx_lane];

@@ -14,19 +14,19 @@
  * of glitches, not the AC791N's timing (tests/target_budget.py covers the static
  * budget; target timing is NOT tested here).
  *
- * The worst block is not the DSP's until it can be shown to be: SIX_LIVE_CPU=1 adds the thread's own
- * CPU clock beside the wall clock, and SIX_LIVE_PROBE=1 adds the page faults and context switches the
+ * The worst block is not the DSP's until it can be shown to be: FIVE_LIVE_CPU=1 adds the thread's own
+ * CPU clock beside the wall clock, and FIVE_LIVE_PROBE=1 adds the page faults and context switches the
  * block caused. A block that really did the work burns CPU; a block the host took away does not, and
  * costs no fault and no switch. tests/host_stall_probe.c is the control: the same loop, the same
  * clocks, no DSP at all. On this host it reports multi-millisecond outliers of its own (5.8 ms once,
  * ~2 % of a second lost over five minutes) with zero faults, so the 1-5 ms blocks here are the host
  * descheduling the process, never a path in the render.
  *
- * The expected hashes live in tests/six_live_golden.txt. SIX_LIVE_ACCEPT=1
+ * The expected hashes live in tests/five_live_golden.txt. FIVE_LIVE_ACCEPT=1
  * rewrites that file: it is for a deliberate change in the sound, and the diff is
  * the evidence that the change was deliberate.
  *
- * build: cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests tests/six_track_live_test.c -lm
+ * build: cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests tests/five_track_live_test.c -lm
  */
 #include <sys/resource.h>
 #define main hostsim_main
@@ -113,11 +113,11 @@ int main(void)
     static int32_t out[2 * CTL];
     static uint64_t t[100000], h[600];
     uint64_t *tv = t, *hv = h;                                /* a longer run needs more room than a minute */
-    /* ten notes over six tracks: 3 + 2 + 2 + 1 + 1 + 1 = the ten voices */
-    static const uint8_t NOTE[6][3] = {{48, 55, 64}, {41, 53, 60}, {45, 57, 69}, {50, 0, 0}, {43, 0, 0}, {36, 0, 0}};
-    static const uint8_t CNT[6] = {3, 2, 2, 1, 1, 1};
-    uint32_t secs = getenv("SIX_LIVE_SECS") ? (uint32_t)atoi(getenv("SIX_LIVE_SECS")) : 60u;
-    const uint32_t blocks = (uint32_t)((uint64_t)secs * FS / CTL);   /* 60 s by default; SIX_LIVE_SECS=n for longer */
+    /* ten notes over five tracks: 3 + 2 + 3 + 1 + 1 = the ten voices */
+    static const uint8_t NOTE[NTRK][3] = {{48, 55, 64}, {41, 53, 60}, {45, 57, 69}, {50, 0, 0}, {36, 0, 0}};
+    static const uint8_t CNT[NTRK] = {3, 2, 3, 1, 1};
+    uint32_t secs = getenv("FIVE_LIVE_SECS") ? (uint32_t)atoi(getenv("FIVE_LIVE_SECS")) : 60u;
+    const uint32_t blocks = (uint32_t)((uint64_t)secs * FS / CTL);   /* 60 s by default; FIVE_LIVE_SECS=n for longer */
     const uint32_t bsec = FS / CTL;                           /* blocks in a second */
     const uint32_t b2s = 2u * bsec;                           /* the punch-in period: two seconds */
     const uint64_t deadline = (uint64_t)CTL * 1000000ull / FS * 1000ull;
@@ -127,8 +127,8 @@ int main(void)
     uint32_t punch_blocks = 0, preset_changes = 0, notes_moved = 0, moves = 0, mpitch = 50u;
     int32_t peak = 0, step_max = 0;
     double mean, pct_quiet;
-    const int want_cpu = getenv("SIX_LIVE_CPU") != NULL;      /* two extra clock reads a block */
-    const int probe = getenv("SIX_LIVE_PROBE") != NULL;       /* and the fault/switch counters too */
+    const int want_cpu = getenv("FIVE_LIVE_CPU") != NULL;      /* two extra clock reads a block */
+    const int probe = getenv("FIVE_LIVE_PROBE") != NULL;       /* and the fault/switch counters too */
     uint64_t cdt = 0, cpu_total = 0, gap = 0, prev_end = 0;
     int64_t f0 = 0, f1 = 0, c0 = 0, c1 = 0;
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -138,7 +138,7 @@ int main(void)
     memset(&chain, 0, sizeof chain);
     host_tracks_init();
     for (i = 0; i < NPART; i++) host_preset(&trk[i], 0, 0);
-    for (i = 0; i < 6u; i++) {
+    for (i = 0; i < NTRK; i++) {
         trk[i].p[P_LEVEL] = 90;
         trk[i].p[P_DIST] = 20;
         trk[i].p[P_CHOR] = 30;
@@ -148,13 +148,13 @@ int main(void)
     }
     song.g[G_EQMODE] = 1; song.g[G_EQFREQ] = 64; song.g[G_EQGAIN] = 12; song.g[G_EQQ] = 64;
     song.master_q12 = 4096;
-    for (i = 0; i < 6u; i++)
+    for (i = 0; i < NTRK; i++)
         for (j = 0; j < CNT[i]; j++, noted++)
             trk_note_on(&trk[i], NOTE[i][j], 100);
     pf.lc = PF_TOP;                                          /* the punch-in layer, as the panel leaves it */
     for (i = 0; i < NTRK; i++) pf.mg[i] = 32768;
     pfx_tgt = 0;
-    check("the scene asks for exactly ten notes over six tracks (3+2+2+1+1+1)", noted == 10u);
+    check("the scene asks for exactly ten notes over five tracks (3+2+3+1+1)", noted == 10u);
     check("all ten voices are sounding before the first block", voices_busy() == 10u);
     kills0 = voice_kills;
     if (secs != 60u) {                                        /* beyond a minute: the buffers grow, the golden does not */
@@ -172,8 +172,8 @@ int main(void)
         if (b % 9u == 0u)  { trk[3].p[P_REV] = (uint8_t)(10u + (b / 9u) % 80u); moves++; }   /* reverb send */
         if (b % 10u == 0u) { trk[4].p[P_DIST] = (uint8_t)((b / 10u) % 60u); moves++; }       /* drive */
         if (b % bsec == 0u && b) {                            /* one preset switch a second, on the one-note track */
-            host_preset_req(&trk[5], 0, (uint32_t)(b / bsec) % 6u);
-            trk_note_on(&trk[5], NOTE[5][0], 100);            /* keep the tenth voice sounding */
+            host_preset_req(&trk[4], 0, (uint32_t)(b / bsec) % 6u);
+            trk_note_on(&trk[4], NOTE[4][0], 100);            /* keep the tenth voice sounding */
             preset_changes++;
         }
         if (b % 16u == 0u) {                                  /* MIDI traffic: the one-note track changes pitch */
@@ -278,26 +278,26 @@ int main(void)
     check("the scene really moved: every hand exercised", moves > 1000u && notes_moved > 100u &&
           preset_changes > 50u && punch_blocks > 1000u);
     {   /* the audio itself, one hash a second: a change in what it renders is a failure */
-        const char *path = getenv("SIX_LIVE_GOLDEN");
+        const char *path = getenv("FIVE_LIVE_GOLDEN");
         char line[32];
         uint32_t diff = 0, seen = 0;
         FILE *f;
-        if (!path) path = "tests/six_live_golden.txt";
+        if (!path) path = "tests/five_live_golden.txt";
         if (secs != 60u) {                                    /* the recorded hashes are one minute */
             printf("live: %u s run: the audio hash is not compared (the golden file is 60 s), last second %016llx, "
                    "whole run %016llx\n", secs, (unsigned long long)hv[nsec - 1], (unsigned long long)hrun);
             goto done;
         }
-        if (getenv("SIX_LIVE_ACCEPT")) {
+        if (getenv("FIVE_LIVE_ACCEPT")) {
             f = fopen(path, "w");
             if (!f) { printf("live: cannot write %s\n", path); bad++; }
             else {
                 for (i = 0; i < nsec; i++) fprintf(f, "%016llx\n", (unsigned long long)h[i]);
                 fclose(f);
-                printf("live: wrote %u audio hashes to %s (SIX_LIVE_ACCEPT)\n", nsec, path);
+                printf("live: wrote %u audio hashes to %s (FIVE_LIVE_ACCEPT)\n", nsec, path);
             }
         } else if (!(f = fopen(path, "r"))) {
-            printf("live: no %s: run once with SIX_LIVE_ACCEPT=1 to record it\n", path);
+            printf("live: no %s: run once with FIVE_LIVE_ACCEPT=1 to record it\n", path);
             bad++;
         } else {
             while (fgets(line, sizeof line, f)) {

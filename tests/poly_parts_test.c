@@ -133,21 +133,21 @@ int main(void)
         trk_note_on(&trk[p], 48u + p * 5u, 100u);
         trk_note_on(&trk[p], 55u + p * 5u, 100u);
     }
-    check("A: twelve sound on six parts, nothing given up", gated_all() == 12u && voice_kills == 0u);
+    check("A: ten sound on five parts, nothing given up", gated_all() == 10u && voice_kills == 0u);
     check("A: no counter has moved yet", taken_sum() == 0u && denied_sum() == 0u);
     trk_note_on(&trk[0], 72u, 100u);            /* a part that already holds two asks for a third */
     one = 0;
     for (p = 0; p < NPART; p++)
         one += vpart_taken[p] != 0u;
-    printf("parts: A 13 notes into 12  gated %u (%u,%u,%u,%u,%u,%u) kills %u taken %u,/%u,%u,%u,%u,%u denied %u peak %u\n",
+    printf("parts: A 11 notes into 10  gated %u (%u,%u,%u,%u,%u) kills %u taken %u,/%u,%u,%u,%u denied %u peak %u\n",
            gated_all(), gated_part(&trk[0]), gated_part(&trk[1]), gated_part(&trk[2]), gated_part(&trk[3]),
-           gated_part(&trk[4]), gated_part(&trk[5]), voice_kills, vpart_taken[0], vpart_taken[1], vpart_taken[2], vpart_taken[3],
-           vpart_taken[4], vpart_taken[5], voice_denied, peak_now());
+           gated_part(&trk[4]), voice_kills, vpart_taken[0], vpart_taken[1], vpart_taken[2], vpart_taken[3],
+           vpart_taken[4], voice_denied, peak_now());
     check("A: the pool gave up exactly one voice for it", voice_kills == 1u && taken_sum() == 1u);
     check("A: and the line names exactly one part", one == 1u);
     check("A: the part that asked sounds the new note (it gave up its own, the budget was full)",
           gated_part(&trk[0]) == 2u && V(&trk[0], 0).note != 0xFFu && note_gated(&trk[0], 72u));
-    check("A: still twelve sounding, nothing refused", gated_all() == 12u && voice_denied == 0u);
+    check("A: still ten sounding, nothing refused", gated_all() == 10u && voice_denied == 0u);
     check("A: the parts' sum is the pool's total", taken_sum() == voice_kills);
 
     /* ---- B: a part with no voice: the refusal is counted on that part, and only there ----------------- */
@@ -231,7 +231,7 @@ int main(void)
         }
         check("D: the pool ends empty", voices_busy() == 0u && release_all() == 0u);
         check("D: no window was lost on the way", slots_all() >= 12u && slots_all() <= VDEAD);
-        check("D: every part kept its window", trk[0].vn >= 1u && trk[5].vn >= 1u);
+        check("D: every part kept its window", trk[0].vn >= 1u && trk[4].vn >= 1u);
     }
 
 

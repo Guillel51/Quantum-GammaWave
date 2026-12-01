@@ -2132,7 +2132,7 @@ static int regions_main(void)
     /* ---- A. the preset pop-up over the MIXER: its box is not a column's, so closing it must repaint the panel.
      * The HUD is drawn over rows 96..182 of the six-column mixer, the LEVEL knob and its dB word among them; the
      * page must come back exactly as it was, and the report is the pixels left behind. ---- */
-    printf("\nA. pop-up de preset sobre el MIXER (QUANTUM, seis columnas)\n");
+    printf("\nA. pop-up de preset sobre el MIXER (QUANTUM, cinco columnas)\n");
     state(); setup(S_MIXER); pal(UI_QUANTUM_INDEX);
     written = rframe();
     rsnap();
@@ -2209,7 +2209,7 @@ static int regions_main(void)
             c3 = rrect("T3", T6_X(2) + 4, Y_GRAPH + 5, T6_X(2) + 20, Y_GRAPH + 21),
             c4 = rrect("T4", T6_X(3) + 4, Y_GRAPH + 5, T6_X(3) + 20, Y_GRAPH + 21);
         printf("  %s: el tempo x %d..%d, y %d..%d; almohadillas y %d..%d; solapamiento T3 %u px, T4 %u px\n",
-               k ? "LARGE (cuatro pistas)" : "seis columnas", rw[0], rw[2], rw[1], rw[3], c3.y0, c3.y1,
+               k ? "LARGE (cuatro pistas)" : "cinco columnas", rw[0], rw[2], rw[1], rw[3], c3.y0, c3.y1,
                rcell(&c3), rcell(&c4));
         if (rcell(&c3) || rcell(&c4)) {
             printf("  FALLA: el badge del tempo comparte pixel con los numeros de T3/T4\n");
@@ -2227,8 +2227,8 @@ static int regions_main(void)
     printf("  el frame entero, forzado: %u px escritos\n", rframe());
     rsnap();
     {
-        static const reg_t col[4] = {{"T1", 3, 78, 41, 200}, {"T2", 42, 78, 80, 200},
-                                     {"T3", 81, 78, 119, 200}, {"T4", 120, 78, 158, 200}};
+        static const reg_t col[4] = {{"T1", 3, 78, 48, 200}, {"T2", 50, 78, 95, 200},   /* (FASE 1: five columns */
+                                     {"T3", 97, 78, 142, 200}, {"T4", 144, 78, 189, 200}};   /* 46 px wide, 47 apart) */
         uint32_t old = song.sel, inside = 0, total;
         track_select((old + 1u) % trk_live);        /* the ALGORITHM encoder's own call: its invalidation */
         written = rnext();

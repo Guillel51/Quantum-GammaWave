@@ -170,8 +170,13 @@ static inline uint32_t voice_user_budget(void)
 #ifndef FELUCCA_MC_BUSY
 #define FELUCCA_MC_BUSY() 0
 #endif
-#define NPART 6                  /* synth parts: tracks 1..6 (JIANT 0.6: was 4) */
+#define NPART 5                  /* synth parts: tracks 1..5 (FASE 1: was 6; four and five are the two that
+                                  * play -- MENU > AUDIO > TRACKS -- and five is the ceiling) */
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
+/* (FASE 1) THE ACCIDENTAL THE FX LAYER'S FIVE EFFECT KEYS START AT. The track mutes take the first NTRK accidentals
+ * and the effects used to follow them, so dropping the sixth mute would have moved G#4 VIBRATO and every key after it
+ * one place. They keep their keys: the mute keys are the first five, one accidental between them and the effects. */
+#define FX_KEY0 6u
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
 #ifndef FELUCCA_FM4

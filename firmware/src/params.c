@@ -418,8 +418,10 @@ static int32_t enum_step(const param_desc_t *d, int32_t from, int32_t v)
  * -> the shown order of d's values (index: position, entry: value), 0 = the values' own order */
 static const uint8_t DIV_ORDER[10] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3};   /* 4BAR 2BAR 1/1 1/2 1/4 1/8 8T 1/16 16T 1/32 */
 static const uint8_t SLDIV_ORDER[6] = {0, 3, 1, 4, 2, 5};              /* 1/8 8T 1/16 16T 1/32 32T */
-static const uint8_t RWAVE_ORDER[7] = {5, 6, 0, 1, 2, 3, 4};   /* (JIANT 0.4) LOFI's WAVE: BYTE first (0.5.1: FLOAT
-                                                         * next), then PLS .. WRAM */
+static const uint8_t RWAVE_ORDER[8] = {5, 6, 0, 1, 2, 3, 4, 7};   /* (JIANT 0.4) LOFI's WAVE: BYTE first (0.5.1: FLOAT
+                                                         * next), then PLS .. WRAM and SYNC (FASE 6, eighth value:
+                                                         * the order table kept seven, so the last rank read 1 B
+                                                         * past it -- a real out-of-bounds read, fixed in FASE 1) */
 static const uint8_t DTIME_ORDER[58] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57};   /* the divisions as DIV_ORDER,
                                                          * then the free times, short to long */
 static const uint8_t *enum_order(const param_desc_t *d)
@@ -658,7 +660,7 @@ void fxb_step(int32_t d)
  * kept with the settings, not in the song). An id past the globals (no song.g of its own): trks_ui mirrors the setting
  * (ui.c rp_apply), a turn writes it back (ui_input.c knob_turn) */
 #define G_TRKS 0xFEu
-static const char *const N_TRKS[] = {"4 TRK", "5 TRK", "6 TRK"};   /* (3.4) ECO / BALANCED / FULL: ui.c ui_trks */
+static const char *const N_TRKS[] = {"4 TRK", "5 TRK"};   /* (3.4) ECO / BALANCED: ui.c ui_trks (FASE 1: five is the ceiling) */
 static const param_desc_t TRKS_DESC = PE("TRACKS", N_TRKS, 0);
 static int16_t trks_ui;
 /* (0.6.30) .. and LOAD, next to it (ui.c ui_load, voice.c sys_load): the heavy parts lightened or gone while they

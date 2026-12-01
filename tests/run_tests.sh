@@ -301,8 +301,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/morph_test" tests/morph_test.c -lm
     run "FASE 6: MORPH SCENES: four captured states of one sound, the position between a pair interpolates (0 is A, 127 is B), a jump walks 3 a frame, and a preset load leaves the scenes alone" "$OUT/morph_test"
 
-    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/morph_six_test" tests/morph_six_test.c -lm
-    run "MORPH under load: six parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" "$OUT/morph_six_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/morph_five_test" tests/morph_five_test.c -lm
+    run "MORPH under load: five parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" "$OUT/morph_six_test"
     run "the particle pool bays: EDIT ribbon draws none, HOME and the visualizer keep theirs inside their own rect, no allocation" python3 tests/particle_bounds_test.py
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/ratchet_test" tests/ratchet_test.c -lm
     run "RATCH: x1..x4 in a step (notes, chords, drum hits), gates, chance, swing, projects, user presets, CHANCE page" "$OUT/ratchet_test"
@@ -466,8 +466,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (v1.5.17) THE WHOLE INSTRUMENT: six live tracks and twelve voices together, concentrated, distributed and
     # saturated, with releases, the load governor, the FX, a preset change under the chord, TRACKS 4's sleep, and the
     # cost of waking T5/T6 measured on the same machine in the same run.
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_six_test" tests/poly_six_test.c -lm
-    run "POLY SIX: six tracks x 2 = twelve sounding, twelve in one part, 4+4+2+1+1, releases (six gated six ringing), at the cap the released voice goes not a held one, the load governor does not cut a tail with room in the budget, twelve with the FX on, a preset change under the chord, TRACKS 4 sleeps, saturation refuses nothing, and the host cost of 4 vs 6 tracks" "$OUT/poly_six_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_five_test" tests/poly_five_test.c -lm
+    run "POLY FIVE: five tracks 3+3+2+2+2 = twelve sounding, twelve in one part, 4+4+2+1+1, releases (six ringing), at the cap the released voice goes not a held one, the load governor does not cut a tail with room in the budget, ten with the FX on, a preset change under the chord, TRACKS 4 sleeps, saturation refuses nothing, and the host cost of 4 vs 5 tracks" "$OUT/poly_six_test"
     # (FASE 1/9) WHAT THE ALLOCATOR GIVES UP AND HOW: twelve at once, saturation, sixty rounds of stealing, long
     # releases (the inaudible tail goes, the audible one rings), a chord's fundamental, MONO / LEGATO / UNISON,
     # the sustain pedal, MIDI and the ARP, the in-place steal's amplitude/pitch/phase (no click) and the slots after.
@@ -677,7 +677,7 @@ fi
 # check or the installer preflight could not fail anything. They include hostsim.c, like the rest.
 # (FASE 3) filter_types_test: the part filter's NOTCH and SHELF measured through track_filter, with
 # LP and HP as the reference and a full-resonance sweep that must stay finite.
-for t in eq_dc_test eq_response_test eq_state_test eq_sweep_test filter_types_test six_track_test six_track_live_test; do
+for t in eq_dc_test eq_response_test eq_state_test eq_sweep_test filter_types_test five_track_test five_track_live_test; do
     if [ "$t" = filter_types_test ]; then
         $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/$t" "tests/$t.c" -lm
         run "filter types (FASE 3): NOTCH takes the cutoff out, SHELF lifts the bass, both from the SVF's own outputs" \

@@ -1698,27 +1698,24 @@ static int test_tracks(void)
     bad += check("MIXER KNOB 4 left: MUTE OFF", trk[0].p[P_MUTE] == 0);
     turn(EN_ALGO, 1);
     bad += check("ALGORITHM selects the track", song.sel == 1);
-    {   /* (0.6.55) TRACKS 4: ALGORITHM stops at T4, T5 / T6 are not offered; TRACKS 6 reaches T6; back to 4 from T6: T4 */
+    {   /* (0.6.55) TRACKS 4: ALGORITHM stops at T4, T5 is not offered; TRACKS 5 reaches T5; back to 4 from T5: T4 */
         uint32_t k;
         trks_put(0);
         for (k = 0; k < 8u; k++) turn(EN_ALGO, 1);
         bad += check("TRACKS 4: ALGORITHM stops at T4", song.sel == 3);
-        trks_put(2);                                   /* (3.4) 2 is six tracks now: 1 is five */
+        trks_put(1);                                   /* (3.4) 1 is five: the ceiling (FASE 1) */
         for (k = 0; k < 8u; k++) turn(EN_ALGO, 1);
-        bad += check("TRACKS 6: ALGORITHM reaches T6", song.sel == 5);
-        trks_put(1);                                   /* (3.4) 5 TRACKS: T6 asleep, T5 the last offered */
-        for (k = 0; k < 8u; k++) turn(EN_ALGO, 1);
-        bad += check("TRACKS 5: ALGORITHM stops at T5", song.sel == 4);
-        bad += check("TRACKS 5: trk_live is 5", trk_live == 5u);
+        bad += check("TRACKS 5: ALGORITHM reaches T5", song.sel == 4);
+        bad += check("TRACKS 5: trk_live is 5", trk_live == NTRK && NTRK == 5);
         trks_put(0);
         ui_input();
-        bad += check("TRACKS 6 -> 4 on T6: T4 selected", song.sel == 3);
+        bad += check("TRACKS 5 -> 4 on T5: T4 selected", song.sel == 3);
         bad += check("TRACKS 4: trk_live is 4", trk_live == 4u);
         trks_put(1);
-        bad += check("TRACKS 5: the older six-track bit stays clear", (ui_rec_prefs & (PREF_SIX >> 8)) == 0);
-        trks_put(2);
-        bad += check("TRACKS 6: the older six-track bit is set", (ui_rec_prefs & (PREF_SIX >> 8)) != 0);
-        bad += check("TRACKS 6: trk_live is 6", trk_live == 6u);
+        bad += check("TRACKS 5: the retired six-track bit stays clear", (ui_rec_prefs & 0x80u) == 0);
+        ui_rec_prefs |= 0x80u; ui_trks = 2u; rp_apply();   /* a settings record written by 2.42: six -> five */
+        bad += check("a stored TRACKS 6 reads as five, and the bit is cleared", trk_live == 5u && ui_trks == 1u &&
+                                                                              (ui_rec_prefs & 0x80u) == 0);
         trks_put(0);
         for (k = 0; k < 8u; k++) turn(EN_ALGO, -1);
         bad += check("ALGORITHM back down to T1", song.sel == 0);
@@ -7830,7 +7827,13 @@ static int test_gen_reel(void)
     turn(EN_PRESET, 1);                                 /* (playing: take 2 once PRESETS rests) */
     ok &= reel_want == 1 && reel_play == 0u;
     play_ms(4000);                                      /* (on the next bar) */
-    ok &= dice_print() == pr[1] && reel_play == 1u && reel_n == 3u && (song.playing || chain_busy());
+    {   /* (FASE 1) THE TAKE IS THE MUSIC: the chain plays bar by bar with its fills, so the steps of a bar are the
+         * section's, not the take's; what the scroll lands on is the take's own settings and its number. */
+        take_t tt;
+        take_fill(&tt);
+        ok &= gset_same(&reel[1].set, &tt.set) && reel_play == 1u && reel_n == 3u && (song.playing || chain_busy());
+        ok &= tt.bpm == reel[1].bpm;
+    }
     transport_req = 2;
     for (k = 0; k < 4u; k++) { frame(); events_block(CTL); }
     bad += check("GEN TAKES: playing, a scrolled take becomes the music once PRESETS rests, the music still playing", ok);
@@ -7868,7 +7871,7 @@ static int test_gen_v2(void)
     uint32_t k, st0[NTRK], sn0[NTRK], pr0, dr, ld, ch_st = 0, ch_sn = 0;
     uint16_t id0, id1;
     ui_power_on();
-    ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
+    ui_trks = 1u; rp_apply();                          /* five parts (FASE 1: the ceiling) */
     reel_n = 0; reel_cur = 0; reel_play = 0xFF; reel_want = -1;
     gen_enter();
     gp.genre = 3; gp.seed = 202; gp.form = 0;          /* TRAP ATL, a loop */
@@ -7928,7 +7931,7 @@ static int test_gen_v2(void)
     ok = reel_n == 1u && reel[0].parent == 0u && reel[0].id > id1 && gp.seed != 202u;
     bad += check("GEN v2: IDs never reused, a new seed a family's first take (no parent)", ok);
     reel_n = 0; reel_cur = 0; reel_play = 0xFF;
-    ui_rec_prefs &= (uint8_t)~(PREF_SIX >> 8); rp_apply();
+    ui_trks = 0u; rp_apply();
     ui_power_on();
     return bad;
 }
@@ -7954,7 +7957,7 @@ static int test_gen_layer(void)
     uint32_t k, st0[NTRK], sn0[NTRK], dr, ld;
     uint16_t id0;
     ui_power_on();
-    ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
+    ui_trks = 1u; rp_apply();                          /* five parts (FASE 1) */
     reel_n = 0; reel_cur = 0; reel_play = 0xFF; reel_want = -1;
     gen_enter();
     gp.genre = 3; gp.seed = 202; gp.form = 0;          /* TRAP ATL, a loop */
@@ -8017,7 +8020,7 @@ static int test_gen_layer(void)
     bad += check("GEN layer: a new seed keeps a locked part (pinned to the take's seed), drops the borrowed ones", ok);
     gp.lock = 0;
     reel_n = 0; reel_cur = 0; reel_play = 0xFF;
-    ui_rec_prefs &= (uint8_t)~(PREF_SIX >> 8); rp_apply();
+    ui_trks = 0u; rp_apply();
     ui_power_on();
     return bad;
 }
@@ -8044,7 +8047,7 @@ static int test_gen_song_takes(void)
     uint32_t a0, b0, c0, r0[CHAIN_ROWS], n0, k;
     uint16_t idA, idB;
     ui_power_on();
-    ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
+    ui_trks = 1u; rp_apply();                          /* five parts (FASE 1) */
     reel_n = 0; reel_cur = 0; reel_play = 0xFF; reel_want = -1;
     gen_enter();
     gp.genre = 3; gp.seed = 202; gp.form = 2;          /* TRAP ATL, a SONG */
@@ -8123,7 +8126,7 @@ static int test_gen_song_takes(void)
     press(B_OCTDN); frame();
     set_n = 0; jam.on = 0; jam.bars = 8;
     reel_n = 0; reel_cur = 0; reel_play = 0xFF;
-    ui_rec_prefs &= (uint8_t)~(PREF_SIX >> 8); rp_apply();
+    ui_trks = 0u; rp_apply();
     ui_power_on();
     return bad;
 }
@@ -9942,15 +9945,14 @@ static int test_click_menu(void)
     turn(EN_K4, 1); ok &= cin_bars == 1u;
     turn(EN_K4, 1); ok &= cin_bars == 2u;
     turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_TRACKS;
-    trks_put(0); frame(); ok &= trk_live == 4u && !(ui_rec_prefs & 0x80u) && menu_get(MI_TRACKS) == 0u;
-    turn(EN_K1, 1); frame(); ok &= trk_live == 5u && !(ui_rec_prefs & 0x80u) && menu_get(MI_TRACKS) == 1u;   /* (3.4) 5 */
-    turn(EN_K1, 1); frame(); ok &= trk_live == NTRK && (ui_rec_prefs & 0x80u) && menu_get(MI_TRACKS) == 2u;   /* 6 */
-    turn(EN_K1, 1); frame(); ok &= trk_live == NTRK;                                  /* stops at six */
+    trks_put(0); frame(); ok &= trk_live == 4u && menu_get(MI_TRACKS) == 0u;
+    turn(EN_K1, 1); frame(); ok &= trk_live == NTRK && menu_get(MI_TRACKS) == 1u;   /* (3.4) five, the ceiling */
+    turn(EN_K1, 1); frame(); ok &= trk_live == NTRK && menu_get(MI_TRACKS) == 1u;   /* clamps: no sixth */
     turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_LOWCUT;   /* (wraps within AUDIO) */
     press(B_HOME);
     ok &= !ui.menu;
     bad += check("MENU > AUDIO: PRESETS to CLICK, CLICK LEVEL, COUNT-IN, TRACKS; knobs / OCT step them, applied at once", ok);
-    {   /* (0.6.18) TRACKS 4 LOW: T5 takes no note and sounds nothing (its voices off); TRACKS 6: it plays again */
+    {   /* (0.6.18) TRACKS 4 LOW: T5 takes no note and sounds nothing (its voices off); TRACKS 5: it plays again */
         uint32_t k, on = 0, sel = song.sel;
         trks_put(0); frame();
         trk_note_on(&trk[4], 60, 100);
@@ -9958,7 +9960,7 @@ static int test_click_menu(void)
         for (k = 0; k < NVOICE; k++) on |= V(&trk[4], k).active | V(&trk[4], k).gate;
         ok = trk_live == 4u && !on;
         trk_all_off(&trk[4]);
-        trks_put(2); frame();
+        trks_put(1); frame();
         trk_note_on(&trk[4], 60, 100);
         events_block(CTL);
         for (k = 0; k < NVOICE; k++) on |= V(&trk[4], k).gate;
@@ -9966,26 +9968,26 @@ static int test_click_menu(void)
         trk_all_off(&trk[4]);
         events_block(CTL);
         song.sel = (uint8_t)sel; ui.msg_t = 0; ui.msg[0] = ui.msg2[0] = 0; frame();
-        bad += check("TRACKS 4 FULL: T5 asleep (no note, no voice); 6 wakes it", ok);
+        bad += check("TRACKS 4 FULL: T5 asleep (no note, no voice); 5 wakes it", ok);
         trks_put(0); frame();                           /* (0.6.28) a note sent to it: the screen says why it is silent */
         ui.msg_t = 0; ui.msg[0] = 0; fm1_ms += 5000u;
         trk_note_on(&trk[4], 60, 100); frame();
-        ok = msg_is("T5-T6 ASLEEP: ") && str_eq(ui.msg2, "GLO>SYSTEM>TRACKS");
+        ok = msg_is("T5 ASLEEP: ") && str_eq(ui.msg2, "GLO>SYSTEM>TRACKS");
         ui.msg_t = 0; ui.msg[0] = ui.msg2[0] = 0;
-        trks_put(2); frame();
-        bad += check("TRACKS 4: a note for T5 says T5-T6 ASLEEP, GLO>SYSTEM>TRACKS", ok);
+        trks_put(1); frame();
+        bad += check("TRACKS 4: a note for T5 says T5 ASLEEP, GLO>SYSTEM>TRACKS", ok);
     }
     {   /* (0.6.19) GLO > SYSTEM's TRKS (KNOB 2): the same setting, both ways */
         go_title("SYSTEM");
         trks_put(0); frame();
-        ok = trk_live == 4u && !(ui_rec_prefs & 0x80u) && trks_ui == 0;
-        turn(EN_K1, 1); frame();                        /* (3.4) 4 -> 5 -> 6 */
-        ok &= trk_live == 5u && !(ui_rec_prefs & 0x80u) && trks_ui == 1 && msg_is("5 TRACKS: T6 ASLEEP");
+        ok = trk_live == 4u && trks_ui == 0;
+        turn(EN_K1, 1); frame();                        /* (3.4) 4 -> 5 (the ceiling) */
+        ok &= trk_live == NTRK && trks_ui == 1 && msg_is("5 TRACKS: FULL");
         turn(EN_K1, 1); frame();
-        ok &= trk_live == NTRK && (ui_rec_prefs & 0x80u) && trks_ui == 2 && msg_is("6 TRACKS: FULL");
+        ok &= trk_live == NTRK && trks_ui == 1;         /* clamps at five */
         trks_put(0); frame();
         ok &= trks_ui == 0;                             /* (MENU's change shown there) */
-        trks_put(2); frame();
+        trks_put(1); frame();
         ok &= load_ui == 2 && sys_load == LOAD_FULL;    /* (0.6.30) KNOB 2 LOAD: FULL, the default */
         turn(EN_K2, -1); frame();
         ok &= load_ui == 1 && sys_load == LOAD_LITE && ui_load == 1u && msg_is("LOAD LITE: LIGHTER FX");
@@ -9994,7 +9996,7 @@ static int test_click_menu(void)
         load_put(2u); frame();
         ok &= load_ui == 2 && sys_load == LOAD_FULL && !ui_load;
         ui.msg_t = 0; ui.msg[0] = 0; press(B_HOME); frame();
-        bad += check("GLO > SYSTEM: KNOB 1 TRACKS 4 / 5 / 6, KNOB 2 LOAD ECO / LITE / FULL, the MENU's settings both ways", ok);
+        bad += check("GLO > SYSTEM: KNOB 1 TRACKS 4 / 5, KNOB 2 LOAD ECO / LITE / FULL, the MENU's settings both ways", ok);
     }
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation at most every 50 / 70 ms; FULL as it changes; a new page
          * at once; the values snap (no rolling digits) */
@@ -11074,7 +11076,8 @@ static int test_organic(void)
                 bad_dst += !m[1] || !m[2] || (pd && (pd->max <= pd->min || pd->label[0] == '-'));
             }
         }
-    ok = routes == 2u * NTRK && per[0] == NTRK / 2u && per[1] == NTRK / 2u && per[2] == NTRK / 2u && per[3] == NTRK / 2u && !bad_dst &&
+    ok = routes == 2u * NTRK && per[0] == NTRK - NTRK / 2u && per[1] == NTRK / 2u && per[2] == NTRK - NTRK / 2u &&
+         per[3] == NTRK / 2u && !bad_dst &&
          trk[2].p[P_M1SRC] == MS_LFO && trk[2].p[P_M1AMT] == 30;
     session_dice(999u);                            /* (a session restored: its routes stay, none added) */
     for (k = 0, j = 0; k < NTRK * 4u; k++)

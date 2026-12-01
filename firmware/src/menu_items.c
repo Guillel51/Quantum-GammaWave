@@ -108,7 +108,7 @@ static const char *const SELHOME_N[5] = {"BPM", "TRACK VOL", "TRACK PAN", "MASTE
 static const char *const CPU_N[3] = {"AUTO", "DUAL CORE", "SAFE SINGLE"};
 static const char *const VIZQ_N[3] = {"HIGH", "BALANCED", "LOW"};
 static const char *const SPLASH_N[3] = {"FULL", "SHORT", "OFF"};
-static const char *const TRACKS_N[3] = {"4 ECO", "5 BAL", "6 FULL"};   /* (3.4) MENU > TRACKS: trk_live 4 / 5 / 6 */
+static const char *const TRACKS_N[2] = {"4 ECO", "5 BAL"};   /* (3.4) MENU > TRACKS: trk_live 4 / 5 (FASE 1: five is the ceiling) */
 static const char *const VOICES_N[3] = {"8", "10", "12"};   /* (FASE 3) MENU > AUDIO > VOICES: the shared budget */
 /* (v2.24.0) MENU > EXTRA > PANEL Y IS GONE, with its byte and its two values. The panel is the top slice -- frame
  * memory rows 0..239 -- which is what every build before 1.4.11 assumed, what the published ST7789 table drives and
@@ -147,7 +147,7 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static uint32_t menu_n(uint32_t row)
 {
     return row == MI_COLOR ? UI_NPAL_LIVE : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD ||
-           row == MI_CPU || row == MI_VIZQ || row == MI_SPLASH || row == MI_TRACKS || row == MI_VOICES ? 3u :
+           row == MI_CPU || row == MI_VIZQ || row == MI_SPLASH || row == MI_VOICES ? 3u : row == MI_TRACKS ? 2u :
            row == MI_HOLD || row == MI_MIDIOUT ? 4u : row == MI_SELHOME ? 5u : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
 }
 static uint32_t menu_get(uint32_t row)
@@ -169,7 +169,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_CPU: return ui_cpu_mode < 3u ? ui_cpu_mode : 0u;
     case MI_VIZQ: return ui_viz_q < 3u ? ui_viz_q : 0u;
     case MI_SPLASH: return ui_splash < 3u ? ui_splash : 0u;
-    case MI_TRACKS: return trks_ui < 3u ? (uint32_t)trks_ui : 0u;   /* (3.4) 4 / 5 / 6 tracks */
+    case MI_TRACKS: return trks_ui ? 1u : 0u;           /* (3.4) 4 / 5 tracks (FASE 1) */
     case MI_VOICES: return 2u - (ui_voices < VOICE_UCAP_N ? ui_voices : 0u);   /* (FASE 3) 8 / 10 / 12 */
     case MI_LEDS:
         while (i + 1u < LEDS_COUNT && LEDS_MENU[i] != settings_leds)
@@ -197,7 +197,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_CPU: return CPU_N[v % 3u];
     case MI_VIZQ: return VIZQ_N[v % 3u];
     case MI_SPLASH: return SPLASH_N[v % 3u];
-    case MI_TRACKS: return TRACKS_N[v % 3u];
+    case MI_TRACKS: return TRACKS_N[v % 2u];
     case MI_VOICES: return VOICES_N[v % 3u];
     case MI_SCROFF: return SCROFF_N[v % NELEM(SCROFF_N)];
     case MI_LEDS: return LEDS_NAME[LEDS_MENU[v % LEDS_COUNT]];
@@ -269,7 +269,7 @@ static void menu_put(uint32_t row, uint32_t v)
         break;
     case MI_VIZQ: ui_viz_q = (uint8_t)(v % 3u); ui.force = 1; break;  /* (the visualizer redraws at once) */
     case MI_SPLASH: ui_splash = (uint8_t)(v % 3u); break;
-    case MI_TRACKS: trks_put(v % 3u); break;
+    case MI_TRACKS: trks_put(v % 2u); break;
     case MI_VOICES: voices_put(v % 3u); break;
 
     case MI_MIDIOUT: midi_out_mode = (uint8_t)(v & 3u); break;   /* (seq.c reads it every frame: ui_input) */         /* (at once: voice.c sys_load) */

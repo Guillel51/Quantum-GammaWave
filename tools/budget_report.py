@@ -117,7 +117,7 @@ def main():
     for n in (8, 10, 12):
         voice, track, preset, per_track = sizes(n)
         rows.append({"voices": n, "voice_t": voice, "track_t": track, "preset_t": preset,
-                     "six_tracks": voice * 6 * n})
+                     "five_tracks": voice * 5 * n})
     counts, legacy = library()
     report = {
         "library": {"browsable": sum(counts.values()), "legacy_drum": legacy, "per_engine": counts},
@@ -135,11 +135,11 @@ def main():
     print("library: %u browsable sounds, %u legacy DRUM entries (indices 10/11)"
           % (report["library"]["browsable"], legacy))
     print("  " + ", ".join("%s %u" % (k, v) for k, v in counts.items()))
-    print("voices  voice_t  six_tracks   vs 10")
-    base = rows[1]["six_tracks"]
+    print("voices  voice_t  five_tracks   vs 10")
+    base = rows[1]["five_tracks"]
     for r in rows:
-        print("%6d  %7d  %10d  %+6d" % (r["voices"], r["voice_t"], r["six_tracks"],
-                                        r["six_tracks"] - base))
+        print("%6d  %7d  %10d  %+6d" % (r["voices"], r["voice_t"], r["five_tracks"],
+                                        r["five_tracks"] - base))
     print("RAM per voice is exact for this ABI; the target pointer size makes it smaller, never larger.")
     c = costs()
     if c:

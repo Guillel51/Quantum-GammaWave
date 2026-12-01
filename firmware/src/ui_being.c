@@ -2592,7 +2592,7 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
 }
 
 /* ============================================================================
- * 5. SCREEN 1 (HOME): SPECTROGRAM FILTER BAY + BLAZING SUN/MOON + HEARTH & 6 TRACKS
+ * 5. SCREEN 1 (HOME): SPECTROGRAM FILTER BAY + BLAZING SUN/MOON + HEARTH & 5 TRACKS
  *    (Matches planned_1_home.png & latest GammaWave screenshot)
  * ============================================================================ */
 static __attribute__((noinline)) void graph_ecosys(void)

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* MORPH under load: six tracks, the FX buses, MIDI notes and preset changes -- measured on the
+/* MORPH under load: five tracks, the FX buses, MIDI notes and preset changes -- measured on the
  * real DSP sources, with the latency and the click at every transition.
  *
  * tests/morph_audible_test.c proves one held note per engine. This proves the same thing where it
- * has to survive the instrument's worst case: six parts sounding at once, the four FX sends and the
+ * has to survive the instrument's worst case: five parts sounding at once, the four FX sends and the
  * master clipper live, notes arriving over MIDI while MORPH moves, and a preset load landing on top.
  *
  * The whole measurement rests on one property, checked before every number: the control render and
@@ -26,7 +26,7 @@
  * state the siblings carry is the same state. What differs between them afterwards is the turn.
  *
  * Run by tests/run_tests.sh; by hand:
- *   cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/morph_six_test tests/morph_six_test.c -lm */
+ *   cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/morph_five_test tests/morph_five_test.c -lm */
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -113,7 +113,7 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
 }
 
 /* ---- a clean instrument: the part every render must share --------------------- */
-/* main.c felucca_init's audio-side state: the six tracks as at power-on (no voices, no automation),
+/* main.c felucca_init's audio-side state: the five tracks as at power-on (no voices, no automation),
  * the master, and the buses empty. fx_preset_flush() is the firmware's own (2.1: the buses'
  * registers, the chorus, the reverb's combs and allpasses, the pre-delay), and it deliberately
  * leaves the 128 KB delay line to be overwritten by the sound -- so this clears that too, plus the
@@ -157,10 +157,10 @@ static int32_t buf_ctrl[BUFN], buf_move[BUFN];
 static uint32_t turn;
 static uint32_t log_blk[LOG_N];
 
-/* six parts: ANALOG / PHASE / LOFI twice, so every engine with a morph path is sounding at once */
-static const uint8_t ENG6[NPART] = {0, 2, 3, 0, 2, 3};
-static const uint8_t PRE6[NPART] = {0, 0, 1, 11, 5, 2};   /* SAW LEAD, PHASE 0, LOFI 1, STRINGS, PHASE 5, LOFI 2 */
-static const uint8_t NOTE6[NPART] = {45, 57, 52, 64, 60, 48};
+/* five parts: ANALOG / PHASE / LOFI twice, so every engine with a morph path is sounding at once */
+static const uint8_t ENG5[NPART] = {0, 2, 3, 0, 2};
+static const uint8_t PRE5[NPART] = {0, 0, 1, 11, 5};      /* SAW LEAD, PHASE 0, LOFI 1, STRINGS, PHASE 5 */
+static const uint8_t NOTE5[NPART] = {45, 57, 52, 64, 60};
 
 static void midi_note(uint32_t ch, uint32_t note, uint32_t vel, uint32_t on)
 {
@@ -181,14 +181,14 @@ static void load_sound(track_t *t, uint32_t pi)
     motion_rebase(t);
 }
 
-/* the six parts, the FX buses and the master, as the scenario asks -- the state both children fork */
-static void setup_six(uint32_t sc)
+/* the five parts, the FX buses and the master, as the scenario asks -- the state both children fork */
+static void setup_five(uint32_t sc)
 {
     uint32_t k;
     reset_instrument();
     for (k = 0; k < NPART; k++) {
         track_t *t = &trk[k];
-        host_preset(t, ENG6[k], PRE6[k]);
+        host_preset(t, ENG5[k], PRE5[k]);
         t->p[P_VOICE] = V_POLY;
         t->p[P_LEVEL] = 88;
         t->p[P_MORPH] = 0;
@@ -216,19 +216,19 @@ static void setup_six(uint32_t sc)
     }
 }
 
-/* one render of the six parts. `move` is the ONLY difference between the two runs: the preset load
+/* one render of the five parts. `move` is the ONLY difference between the two runs: the preset load
  * and the MIDI note happen in both, at the same block, so anything that differs is MORPH's doing. */
 static void render_into(int32_t *buf, uint32_t sc, uint32_t move)
 {
     uint32_t b, i;
     if (sc & SC_MIDI) {                            /* tracks 1..4 by MIDI (G_ROUTE 0: channels 1..4) */
         for (i = 0; i < 4u; i++)
-            midi_note(i, NOTE6[i], 104, 1);
-        for (i = 4; i < NPART; i++)                /* tracks 5, 6 by the keys: MIDI CH1-4 stops at part 4 */
-            trk_note_on(&trk[i], NOTE6[i], 104);
+            midi_note(i, NOTE5[i], 104, 1);
+        for (i = 4; i < NPART; i++)                /* the fifth track by the keys: MIDI CH1-4 stops at part 4 */
+            trk_note_on(&trk[i], NOTE5[i], 104);
     } else {
         for (i = 0; i < NPART; i++)
-            trk_note_on(&trk[i], NOTE6[i], 104);
+            trk_note_on(&trk[i], NOTE5[i], 104);
     }
     for (b = 0; b < NBLK; b++) {
         int32_t o[2 * CTL];
@@ -253,7 +253,7 @@ static void render_pair(uint32_t sc)
     uint32_t mv;
     dst[0] = buf_ctrl;
     dst[1] = buf_move;
-    setup_six(sc);
+    setup_five(sc);
     turn = (sc & SC_MORPH_AFTER) ? FADE_FROM + 8u : SWITCH;
     log_blk[0] = 8u;
     log_blk[1] = turn / 2u;
@@ -412,7 +412,7 @@ static void probe_preset(void)
     post = seg_rms(buf_ctrl, at + 16u * CTL, to);
     cases++;
     printf("morph: %-36s level %.0f -> %.0f  step %5d vs %5d before -> %s\n",
-           "preset load under six parts + FX", pre, post, across, before,
+           "preset load under five parts + FX", pre, post, across, before,
            across <= before * 2 + 128 && post > 0 ? "ok (no click)" : "FAIL");
     if (across > before * 2 + 128 || post <= 0)
         fails++;
@@ -420,7 +420,7 @@ static void probe_preset(void)
 
 int main(void)
 {
-    printf("morph: the transition under load, on the real render path (six parts, FX, MIDI, presets)\n");
+    printf("morph: the transition under load, on the real render path (five parts, FX, MIDI, presets)\n");
     probe_morph("6 parts, the keys", SC_KEYS);
     probe_morph("6 parts + FX buses + clipper", SC_KEYS | SC_FX);
     probe_morph("6 parts + FX, notes over MIDI", SC_KEYS | SC_FX | SC_MIDI);

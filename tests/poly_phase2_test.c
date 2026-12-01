@@ -265,26 +265,26 @@ int main(void)
     fresh();
     for (p = 1; p < NPART; p++)
         for (i = 0; i < 2u; i++)
-            trk_note_on(&trk[p], 48u + 3u * p + i, 100u);   /* ten voices held elsewhere */
+            trk_note_on(&trk[p], 48u + 3u * p + i, 100u);   /* eight voices held elsewhere */
     k = voice_kills;
     for (i = 0; i < 8u; i++)
         trk_note_on(&trk[0], 60u + i, 100u);
-    printf("phase2: E competition  part0 %u (window %u)  others %u %u %u %u %u  busy %u kills +%u\n",
+    printf("phase2: E competition  part0 %u (window %u)  others %u %u %u %u  busy %u kills +%u\n",
            gated_part(&trk[0]), trk[0].vn, gated_part(&trk[1]), gated_part(&trk[2]), gated_part(&trk[3]),
-           gated_part(&trk[4]), gated_part(&trk[5]), voices_busy(), voice_kills - k);
+           gated_part(&trk[4]), voices_busy(), voice_kills - k);
     check("E: the part that asked for eight really holds more than the two it started with",
           gated_part(&trk[0]) >= 6u && trk[0].vn >= 6u);
     check("E: the pool is exactly the budget, no note refused", voices_busy() == 12u && voice_denied == 0u);
     check("E: every part that was holding a note still holds one (a bass is never taken)",
           gated_part(&trk[1]) > 0u && gated_part(&trk[2]) > 0u && gated_part(&trk[3]) > 0u &&
-          gated_part(&trk[4]) > 0u && gated_part(&trk[5]) > 0u);
+          gated_part(&trk[4]) > 0u);
     for (i = 0; i < 8u; i++)
         trk_note_off(&trk[0], 60u + i);
     blocks(400u);                                  /* its tails end, and the slots it lent go back */
-    s = gated_part(&trk[5]);
-    trk_note_on(&trk[5], 72u, 100u);                /* a part that lost its notes gets a voice again */
+    s = gated_part(&trk[4]);
+    trk_note_on(&trk[4], 72u, 100u);                /* a part that lost its notes gets a voice again */
     check("E: after the chord lets go, a part that gave slots still gets a voice",
-          gated_part(&trk[5]) == s + 1u);
+          gated_part(&trk[4]) == s + 1u);
 
     /* ---- F: a preset change (same engine) under the chord, FX on -------------------------------------- */
     fresh();

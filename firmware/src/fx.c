@@ -2653,14 +2653,16 @@ static uint8_t mc_mask_last;                             /* the parts core 1 had
 static uint32_t mc_jobs;                                 /* (0.6.72) blocks core 1 rendered parts in (console status) */
 static void mix_part_m(track_t *t, uint32_t n);         /* (below) */
 #define MC_FX 0x80u                                       /* (0.6.75) mc_job: the buses too */
+#define MC_PM 0x1Fu                                       /* (FASE 1) mc_job: one bit a part, five parts (was 0x3F) */
+_Static_assert(NPART <= 5, "MC_PM holds one bit per part");
 static void fx_run(uint32_t n);                          /* (below) */
-static __attribute__((noinline)) void mc_job(uint32_t a)  /* core 1: the buses (MC_FX), the parts of mask a & 0x3F, a >> 8
+static __attribute__((noinline)) void mc_job(uint32_t a)  /* core 1: the buses (MC_FX), the parts of mask a & MC_PM, a >> 8
                                                          * samples */
 {
     uint32_t i, n = a >> 8;
     if (a & MC_FX)
         fx_run(n);
-    if (a & 0x3Fu)                                   /* (FASE 4) only when a part adds into them: with no part the
+    if (a & MC_PM)                                   /* (FASE 4) only when a part adds into them: with no part the
                                                       * buffers are not joined, and clearing them was 896 B of
                                                       * stores on core 1 every block for nothing */
         for (i = 0; i < n; i++)

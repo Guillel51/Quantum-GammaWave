@@ -3,7 +3,7 @@
 /* (ETAPA 3) AUDIO STRESS: the firmware at its worst, checked for what a listener would notice.
  *
  * Every other audio test here renders one engine at a time or one golden scene. This one holds the whole box at
- * once and keeps it there for minutes of material: six parts on different engines, sixteen keys down (the voice
+ * once and keeps it there for minutes of material: five parts on different engines, sixteen keys down (the voice
  * pool granting every slot it can), every FX bus fed (chorus, delay, reverb, DIST on the parts), the sequencer
  * driving chords, MIDI arriving while it plays (notes, note-offs, program changes, CCs), and the engines being
  * switched under the notes -- the change a user makes while it sounds. It measures the output, not the source:
@@ -143,8 +143,8 @@ int main(int argc, char **argv)
     for (b = 0; b < nclk; b++)
         if (t_cpu[b] > BUDGET_S)
             over++;
-    printf("audio_stress: host x86-64, %u blocks (%.1f s of audio), 6 engines, 6 parts, every bus fed\n",
-           nblk, (double)frames / 44100.0);
+    printf("audio_stress: host x86-64, %u blocks (%.1f s of audio), %u parts, every bus fed\n",
+           nblk, (double)frames / 44100.0, (unsigned)NPART);
     printf("  peak    L %.3f  R %.3f   (%.0f frames past full scale)\n", peak_l, peak_r, (double)clipped);
     printf("  dc      L %+.4f  R %+.4f\n", dc_l, dc_r);
     printf("  jump    %.3f in one sample, %u steps over 0.5\n", jump, jumps_hot);

@@ -1,3 +1,77 @@
+## v2.42.1 — FASE ADICIONAL 1: cinco pistas, y lo que costaban las seis
+
+Cinco pistas en lugar de seis, con 4 o 5 elegibles, sobre `d21aaee3`. La sexta pista era la que menos sonaba y la
+que más costaba: tres arenas de RAM por parte, una columna del MIXER en cada vista de HOME y una ruta más en cada
+recorrido del mezclador. No se recorta nada más: ni motores, ni voces, ni presets, ni FX.
+
+### Lo que se midió (AC791N build, `build.sh --release 2.42.1`, no es una medida del FM-1)
+
+| | v2.42.0 | v2.42.1 | |
+|---|---|---|---|
+| imagen | 579 228 B (5 078 libres) | **580 616 B (3 690 libres)** | +1 388 B |
+| RAM `.data+.bss` | 92 528 B de 98 304 (5 776 libres) | **89 492 B de 98 304 (8 812 libres)** | **−3 036 B** |
+| pool, spare | 10 336 B | **11 360 B** | **+1 024 B** |
+| LOWBUF | 25 248 B de 32 768 | 25 248 B de 32 768 | 0 |
+| XIP código | 461 232 B | **462 688 B** | +1 456 B |
+| XIP constantes | 113 200 B | 113 136 B | −64 B |
+
+La RAM baja con la pista: `trk[NPART]`, `comb_buf[NPART][COMB_LEN]`, las arenas por parte del pool de voces y los
+espejos por pista de `fx.c`, `midi_control.c` y `motion.c`. El pool sube porque las ventanas de voz de cada parte
+reparten el mismo pool entre cinco. El XIP sube por el código de compatibilidad: un proyecto de seis pistas se lee
+entero y la sexta se descarta en un scratch, así que un FUNC antiguo abre en cinco sin perder nada de las otras
+cinco.
+
+### Compatibilidad: ningún proyecto ni preset se pierde
+
+- `proj_unpack_c` acepta `nt` de 5 o 6 (`PROJ_LEGACY_T 6u`); las pistas 6 de un FUNC viejo se parsean a un
+  `proj_trk_t` de scratch y se tiran: no se leen fuera de `trk[5]`, no se guarda basura.
+- El ajuste guardado `TRACKS 6` (bit `PREF_TRK6` de las preferencias) se lee como cinco y el bit se limpia en
+  cuanto se aplica, así que un aparato que venía en seis arranca en cinco, una sola vez, sin preguntar.
+- Los presets son por motor y por pista, no por índice de pista: no se tocan.
+
+### Lo que se va con la sexta pista (y por qué)
+
+- **El rol TEX** (la textura, el único rol que vivía en la sexta pista) no tiene parte con cinco: el bombo y los
+  cuatro roles melódicos las llenan. `gen.c` lo dice en el sitio donde antes lo encendía con `nlive > 5u`
+  (condición que ya no puede ser cierta) en vez de dejar una rama muerta.
+- El **sexto mute de pista** del GLO era la tecla negra 6; ahora hay cinco mutes y la negra 6 queda sin asignar.
+  **Las cuatro teclas negras de los grupos de DRUM no se mueven**: siguen en las posiciones 6..9 (`FX_KEY0`), y
+  los cinco accidentales de FX siguen donde estaban. Lo que se mueve es lo que no existía.
+
+### Los dos fallos reales que salieron por el camino
+
+- `RWAVE_ORDER` tenía 7 entradas para 8 valores de LOFI WAVE: lectura fuera de rango en cada cambio de onda.
+- La firma de mutes de `ui_layer.c` indexaba `trk[5]` en la última pista, con seis pistas: fuera de rango.
+
+### Audio bajo carga: medido, no supuesto
+
+`tests/audio_stress` con el peor caso (cinco partes en motores distintos, diez voces, todos los buses —coro,
+delay, reverb, DIST—, MIDI y cambios de preset bajo las notas, 8 s de audio, host x86-64):
+
+    peak L 0.302 R 0.302 (0 frames past full scale) · dc −0.0001 · jump 0.151, 0 pasos > 0.5 · nonfinite 0
+
+No hay saturación en el maestro con las cinco partes a la vez: quedan ~10 dB de margen y ni un sample fuera de
+rango. La pérdida de pegada de la batería que se reportaba con seis pistas no era recorte del master: era la suma
+de una parte más entrando en el compresor/limitador del maestro (LIM_T 18000, ataque 0,1 ms), que baja el mix
+entero en cada transitorio cuando hay más partes sonando. Con una parte menos la suma es menor y el limitador
+trabaja más lejos de su umbral; el CLIP del maestro (que sí satura a propósito) está a 0 por defecto y no entra.
+Este párrafo es una medida de host, no del aparato: en el FM-1 queda por medir con la unidad.
+
+### Tests
+
+- `tests/ui_test`, `project_test`, `poly_five_test`, `five_track_test`, `five_track_live_test`, `morph_five_test`
+  (renombrados de `*_six_*`: la cobertura no se borra, se convierte), `load_test`, `poly_parts_test`,
+  `poly_phase2_test`, `voice_steal_test`, `audio_stress`, `ui_render --regions` y el barrido de píxeles.
+- El golden de píxeles (`tests/ui_pixels.txt`, 3 449 frames) se rebasa porque el MIXER tiene cinco columnas de
+  46 px y la portada dice v2.42.1: es un cambio de píxeles querido, no una regresión.
+- `tests/five_live_golden.txt` regenerado: la escena es de cinco pistas (3+2+3+1+1 = diez voces).
+
+### Pendiente, dicho como pendiente
+
+- **WASM/emulador**: `emcc` no está en este entorno (`emsdk` no se pudo instalar) así que esta entrega no trae un
+  binario de emulador nuevo. El emulador y Web Studio se sirven del release anterior hasta que haya `emcc`.
+- El sitio (`web/make_site.py`) y el Firmware Hub se regeneran en el commit de artefactos.
+
 ## v2.42.0 — FASE 2/8: lo que se midió para ahorrar, y el presupuesto por familia
 
 FASE 2/8 sobre `83e2b980`. Antes de tocar nada: imagen **579 228 B** de 584 306 (**5 078 libres**), XIP 461 232 de

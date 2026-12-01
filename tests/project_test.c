@@ -902,7 +902,7 @@ int main(void)
              !eng_ok(ENGI_SAMPLE) && eng_live(ENGI_SLICE) == ENGI_PHYS_TO;
         bad += check("JIANT: GRAIN and SLICE tracks (retired) load as ANALOG, their engine motion gone, LEVEL and sends kept", ok);
     }
-    {   /* (JIANT 0.6) FUNC: six tracks in FUNB's 3840 bytes, only the steps that are not empty stored */
+    {   /* (JIANT 0.6) FUNC: five tracks in FUNB's 3840 bytes, only the steps that are not empty stored */
         static project_t f, g, h;
         static project_store_t fs, gs;
         uint32_t k, i, n;
@@ -920,32 +920,32 @@ int main(void)
                 s->note[0] = (uint8_t)(40u + i); s->note[1] = 64; s->note[2] = 67;
                 if (i == 3u) step_set_ratchet(s, 3u), step_set_chance(s, 40u);
             }
-        f.t[5].p[P_LEVEL] = 77; f.t[4].engine = ENGI_FM6; memcpy(f.fm6[4], FM6_FACTORY[3], FM6_PACKED);
-        motion_at(&f.motion.event[0], 5u << 6 | 9u, 33); f.motion.event[0].param = P_LEVEL;
+        f.t[3].p[P_LEVEL] = 77; f.t[4].engine = ENGI_FM6; memcpy(f.fm6[4], FM6_FACTORY[3], FM6_PACKED);
+        motion_at(&f.motion.event[0], 3u << 6 | 9u, 33); f.motion.event[0].param = P_LEVEL;
         motion_at(&f.motion.event[1], 4u << 6 | 2u, -20); f.motion.event[1].param = P_PAN | MOTION_LOCK;
-        f.motion.count = 2; f.motion.on = 0x30;
+        f.motion.count = 2; f.motion.on = 0x18;
         memcpy(f.name, "SIX", 3);
         f.sum = proj_sum(&f);
         ok = proj_pack(&fs, &f) && ((uint32_t *)fs.raw)[0] == PROJ_MAGIC && fs.raw[67] == NTRK && proj_import(&g, &fs, sizeof fs);
         ok &= !memcmp(g.t, f.t, sizeof f.t) && !memcmp(g.fm6, f.fm6, sizeof f.fm6) && !memcmp(&g.motion, &f.motion, sizeof f.motion) &&
               !memcmp(g.name, "SIX", 3) && !memcmp(g.g, f.g, sizeof f.g) && !memcmp(g.dx, f.dx, sizeof f.dx);
-        ok &= MOTION_TRK(&g.motion.event[0]) == 5u && MOTION_STEP(&g.motion.event[0]) == 9u && MOTION_VAL(&g.motion.event[0]) == 33 &&
+        ok &= MOTION_TRK(&g.motion.event[0]) == 3u && MOTION_STEP(&g.motion.event[0]) == 9u && MOTION_VAL(&g.motion.event[0]) == 33 &&
               MOTION_TRK(&g.motion.event[1]) == 4u && MOTION_VAL(&g.motion.event[1]) == -20;
-        bad += check("FUNC: six tracks round trip (steps, ratchet, chance, patches, T5 / T6 motion, name, globals)", ok);
+        bad += check("FUNC: five tracks round trip (steps, ratchet, chance, patches, T4 / T5 motion, name, globals)", ok);
         ok = proj_pack_vb(&gs, &f) && proj_import(&h, &gs, sizeof gs) && !memcmp(h.t, f.t, PROJ_LT * sizeof f.t[0]) &&
-             h.t[4].engine == trk_def_engine(4u) && h.t[5].engine == trk_def_engine(5u) && h.t[5].step[0].time == ST_REST;
-        bad += check("FUNB (0.5) -> six tracks: its four kept, T5 / T6 at their power-on sounds, empty", ok);
+             h.t[4].engine == trk_def_engine(4u) && h.t[4].step[0].time == ST_REST;
+        bad += check("FUNB (0.5) -> five tracks: its four kept, T5 at its power-on sound, empty", ok);
         {   /* (JIANT 0.6.3) the SLICER's bus: its globals round trip; a project of before it: from the tracks' SLICERs */
             static project_t s1, s2;
             s1 = f;
             s1.g[G_SLMODE] = 2; s1.g[G_SLPAT] = 9; s1.g[G_SLRATE] = 4; s1.g[G_SLDEP] = 77;
-            for (k = 0; k <= NTRK; k++) s1.g[G_SLT1 + k] = (int16_t)(k & 1u);
+            for (k = 0; k < NTRK; k++) s1.g[G_SLT1 + k] = (int16_t)(k & 1u);
             s1.g[G_SLPLEN] = 5; s1.g[G_SLPQ] = 0;
             for (k = 0; k < 16u; k++) s1.g[G_SLP0 + k] = (int16_t)((int)k * 3 - 24);
             s1.sum = proj_sum(&s1);
             ok = proj_pack(&fs, &s1) && proj_import(&s2, &fs, sizeof fs) &&
                  !memcmp(&s2.g[G_SLMODE], &s1.g[G_SLMODE], G_SL_N * sizeof s1.g[0]);
-            bad += check("FUNC: the SLICER bus (mode, pattern, rate, depth, T1..T6 FX, pitch LEN QNT, 16 steps) round trips", ok);
+            bad += check("FUNC: the SLICER bus (mode, pattern, rate, depth, T1..T5 FX, pitch LEN QNT, 16 steps) round trips", ok);
             s1 = f;
             for (k = 0; k < NTRK; k++) s1.t[k].p[P_SLCR] = 0;
             s1.t[1].p[P_SLCR] = SL_STUT; s1.t[1].p[P_SLPAT] = 12; s1.t[1].p[P_SLRATE] = 2; s1.t[1].p[P_SLDEPTH] = 90;
@@ -953,7 +953,7 @@ int main(void)
             s1.sum = proj_sum(&s1);
             ok = proj_pack_vb(&gs, &s1) && proj_import(&s2, &gs, sizeof gs) && s2.g[G_SLMODE] == SL_STUT && s2.g[G_SLPAT] == 12 &&
                  s2.g[G_SLRATE] == 2 && s2.g[G_SLDEP] == 90 && !s2.g[G_SLT1] && s2.g[G_SLT1 + 1] && !s2.g[G_SLT1 + 2] &&
-                 s2.g[G_SLT1 + 3] && !s2.g[G_SLT1 + 4] && !s2.g[G_SLFX];
+                 s2.g[G_SLT1 + 3] && !s2.g[G_SLT1 + 4] && !s2.g[G_SLT6] && !s2.g[G_SLFX];
             bad += check("FUNB of 0.5: the tracks' SLICERs become the bus (T2's settings, T2 and T4 in, FX out)", ok);
             for (k = 0, ok = 1; k < NTRK; k++)                /* (0.6.9: their slots are AUTO PAN's: off) */
                 ok &= s2.t[k].p[P_APDEP] == 0 && s2.t[k].p[P_APRATE] == TP[P_APRATE].def &&
@@ -989,7 +989,7 @@ int main(void)
         ok = !proj_pack(&fs, &f) && proj_full;
         f.t[0].step[0].n = 9;                           /* (a value out of range: not for room) */
         ok &= !proj_pack(&fs, &f) && !proj_full;
-        bad += check("FUNC: six full tracks do not fit: not packed, proj_full (SECTION FULL); a bad value: not proj_full", ok && n);
+        bad += check("FUNC: five full tracks do not fit: not packed, proj_full (SECTION FULL); a bad value: not proj_full", ok && n);
     }
     {   /* (FASE 8) the matrix's slots 5..8 travel in the project, in its own 'M' 'X' block (none before) */
         project_t f8;

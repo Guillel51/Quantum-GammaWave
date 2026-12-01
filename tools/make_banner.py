@@ -350,7 +350,7 @@ def banner_hero():
     d.text((x0, y), "It already is.", font=font("ChakraPetch-Medium.ttf", 32), fill=(138, 166, 204, 215))
 
     y += 70
-    c1 = chips(["12 VOICES", "6 TRACKS", "10 ENGINES"], (w, h), 1.12)
+    c1 = chips(["12 VOICES", "5 TRACKS", "10 ENGINES"], (w, h), 1.12)
     canvas.alpha_composite(c1, (x0, y))
     c2 = chips(["%d PRESETS" % NUM["presets"], "%d-STEP SEQ" % NUM["steps"], "%d PALETTES" % NUM["palettes"]], (w, h), 1.12)
     canvas.alpha_composite(c2, (x0, y + c1.height + 12))
@@ -361,7 +361,7 @@ def banner_hero():
            fill=(116, 146, 186, 205))
 
     # the real screens, right: three frames, each its own thin bezel
-    shots = [("quantum_01_home.png", "HOME / ORBITAL", "six tracks, spectrum, filter"),
+    shots = [("quantum_01_home.png", "HOME / ORBITAL", "five tracks, spectrum, filter"),
              ("quantum_03_fm6_algorithm.png", "FM6 / ALGORITHM", "six operators, 32 routings"),
              ("quantum_12_fx_rack.png", "FX / THE RACK", "chorus, delay, reverb, drive")]
     scale = 1.18
@@ -431,7 +431,7 @@ def banner_mobile():
     d.text((x0, y), "OPEN FIRMWARE FOR THE M-VAVE FM-1", font=font("ChakraPetch-SemiBold.ttf", 30),
            fill=(228, 240, 255, 240))
     y += 58
-    c1 = chips(["12 VOICES", "6 TRACKS", "10 ENGINES"], (w, h), 0.95)
+    c1 = chips(["12 VOICES", "5 TRACKS", "10 ENGINES"], (w, h), 0.95)
     canvas.alpha_composite(c1, (x0, y))
     c2 = chips(["%d PRESETS" % NUM["presets"], "%d-STEP SEQ" % NUM["steps"], "%d PALETTES" % NUM["palettes"]], (w, h), 0.95)
     canvas.alpha_composite(c2, (x0, y + c1.height + 10))
