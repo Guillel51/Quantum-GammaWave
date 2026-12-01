@@ -1,3 +1,29 @@
+## v2.35.1 — el golden del live, que la nivelación de 2.32.0 había dejado atrás, y dos rojos que no se tapan
+
+**Un test que llevaba cinco releases sin poder pasar.** `six_track_live_test` compara el audio renderizado
+segundo a segundo contra `tests/six_live_golden.txt`, grabado en **v2.29.1**. La nivelación de presets de
+2.32.0 cambió a propósito la ganancia de fábrica de 58 sonidos, así que ese audio **tenía que** cambiar y el
+golden no se regeneró: hoy sólo coincidían **3 de 61 segundos**. Regenerado con `SIX_LIVE_ACCEPT=1` y
+justificado aquí; el test pasa y las demás comprobaciones del mismo escenario (diez voces sonando en todos los
+bloques, sin robo de voz, sin muestras fuera de 16 bits, sin clics fuera del punch-in, p99.9 bajo el deadline)
+ya estaban en verde, así que el audio nuevo es el correcto y el golden era el viejo.
+
+**Dos rojos que se reportan como rojos.**
+
+1. `TRACKS`, cambio de motor **ANALOG → LOFI con un acorde sostenido**: el mayor salto de muestra en los 10 ms
+   siguientes es **5 028**, contra **3 237** de la textura asentada de LOFI → **1,55 ×** contra un umbral de
+   1,5. Reproducible en un host tranquilo (no es contención). LOFI cuantiza en escalones grandes y el paso del
+   cambio cae un 55 % por encima de su propio escalón: es un borde, no un corte (un corte real mide varios
+   múltiplos). **No se toca el umbral y no se toca el DSP a ciegas**: la corrección correcta es un crossfade
+   de pocos milisegundos en el camino del cambio de motor, y eso se mide con el test delante en la próxima
+   fase, no en el cierre de una release.
+2. `tests/key_custody_test.py`: **NOT MEASURED**, el entorno no tiene el módulo `cryptography`. No es un
+   aprobado; queda declarado.
+
+**Nada de producto cambia en esta versión**: el firmware es byte por byte el de 2.35.0 y los artefactos se
+regeneran desde este commit porque la política del proyecto exige que el paquete y su registro salgan de la
+misma revisión.
+
 ## v2.35.0 — el manifiesto dice lo que se comprobó, y las cifras de la documentación son las del árbol
 
 Fase final de auditoría. Lo que entró es poco código y mucha verdad comprobada; lo que sigue es lo que se midió.
