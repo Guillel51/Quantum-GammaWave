@@ -33,6 +33,12 @@ cambiados, 0 perdidos**: esto es dibujo, no DSP. Nueva garantía en el barrido (
 el bus a 12 000): doce fotogramas cambian **36 px dentro de las cuatro celdas y 0 fuera de ellas**, y con el bus
 callado las cuatro tarjetas son el mismo byte.
 
+**Y lo que costó en el aparato:** la imagen **581 000 B** de 584 306 (**3 306 libres**, +576 B), `.data+.bss`
+**94 152 B** intacta (4 152 libres). Las tres pasadas del glifo crecieron el código XIP lo justo para que el
+alcance de llamada desde el código en RAM bajara a 7 940 B de los 8 192 exigidos: `app.ld` sube RAMTEXT otros
+**512 B** (0x01C730A0 -> 0x01C732A0, largo 0x3760 -> 0x3560, la banda de guarda en 0x01C76800 no se mueve) y el
+alcance queda en **8 452 B**.
+
 ## v2.36.0 — HOME MIXER y HOME PERFORMANCE: profundidad sin gastar nada
 
 Dos pantallas que se miran todo el tiempo y que eran rejillas planas sobre un degradado. Lo que cambia y por qué:

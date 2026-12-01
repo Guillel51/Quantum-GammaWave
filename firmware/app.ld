@@ -40,7 +40,13 @@ MEMORY
      * is gone; the 2 688 B the origin moves up are what the call window needs after the XIP code shrank
      * (5 612 B of the 8 192 required), and the length drops the same so the guard band at 0x01C76800
      * stays where it is. */
-    RAMTEXT (rwx): ORIGIN = 0x01C730A0, LENGTH = 0x3760   /* (2.36.0) up 512 B, length down the same 512: HOME's
+    RAMTEXT (rwx): ORIGIN = 0x01C732A0, LENGTH = 0x3560   /* (2.37.0) up 512 B, length down the same 512: the card
+                                                           * glyphs' three bands (icons.c, cv_icon_card) grew the
+                                                           * XIP code just enough for the call window from the RAM
+                                                           * code to fall to 7 940 B of the 8 192 required; it is
+                                                           * 8 452 B now and the guard band at 0x01C76800 does not
+                                                           * move. The window keeps the RAM code (3 940 B) in
+                                                           * 13 664 B, 9 724 B to spare. */   /* (2.36.0) up 512 B, length down the same 512: HOME's
                                                            * MIXER and PERFORMANCE grew the XIP code by 252 B and
                                                            * the call window from the RAM code fell to 8 000 B of
                                                            * the 8 192 required. The guard band at 0x01C76800 does
