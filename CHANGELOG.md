@@ -1,3 +1,34 @@
+## v2.39.0 — las tres bandas del glifo, en todas partes
+
+El glifo de las tarjetas se pintaba en tres bandas desde 2.37.0 (arriba encendida, cuerpo, pie en sombra) y el
+mismo dibujo seguía plano en otros tres lugares: la tarjeta alta de **MENU > LARGE**, los dos iconos del **pie**
+y el **star de las listas** (las filas del navegador de presets y la fila del sonido en la capa EDIT). El mismo
+glifo se veía con dos pinturas distintas en la misma pantalla.
+
+- **`icons.c`**: la pintura se separó en `cv_icon_bands()` — las tres pasadas y el centrado de `cv_icon_in`, sin
+  el spark — y `cv_icon_card()` la llama con el `w`/`h` ya resueltos. **Nada se mueve**: el centrado es el
+  mismo código, celda por celda, y las bandas son las filas del propio glifo (12, 16 o 24 px), que
+  `cv_alpha_hc` decodifica desde el principio del stream: ni tabla nueva, ni segundo decode, ni un píxel fuera
+  de la celda.
+- **`ui_draw.c`**: tarjeta alta (`cv_icon_bands` a 16 px en la línea del pill K1..K4) y los dos iconos del pie
+  (12 px sobre la banda de mayúsculas).
+- **`ui_graph.c`**: el star de las tres listas (navegador, ranuras de usuario y fila del sonido cargado).
+- **`gfx.c`**: `NRAMP` 20 → **26**. Tres bandas piden tres rampas por par (tinta, fondo) donde el pase plano
+  pedía una, y PRESETS y MIXER pasaron de 17 a 22 pares: el barrido lo dijo con dos *findings* (22 rampas
+  reconstruidas por frame, el límite es 2). Seis ranuras son **232 B de `.bss`** y 0 B de XIP.
+
+### Medido (host x86-64, `tests/ui_render`; no es una medición del panel)
+
+| | antes (2.38.1) | ahora (2.39.0) |
+|---|---|---|
+| lint del barrido (216 pantallas × 22 paletas + barrido de páginas/valores) | 0 findings | **0 findings** |
+| alineación por tinta | 4 261 800 medidas, 73 lugares, 0 fuera | **4 261 800 / 73 / 0 fuera** |
+| `tests/ui_pixels.txt` | 3 449 frames | **3 449, 2 591 rebasados** (los glifos cambiaron de pintura y el splash/ABOUT llevan la versión) |
+| imagen | 580 936 B | **581 080 B** (+144 B) |
+| `.data+.bss` | 95 336 B (2 968 libres) | **95 568 B (2 736 libres)** — el piso de 4 096 B ya estaba en rojo desde 2.38.0 |
+
+Los 320 goldens de audio y el del live **no** se tocan: esto es pintura, no señal.
+
 ## v2.38.1 — barrido de código muerto: lo que nadie llamaba, fuera
 
 El firmware se compila como **una sola unidad** (`felucca.c` incluye los 88 `.c`), así que el compilador del

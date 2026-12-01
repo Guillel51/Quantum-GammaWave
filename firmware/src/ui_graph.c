@@ -4053,7 +4053,7 @@ static __attribute__((noinline)) void graph_browse(void)
         }
         if (favorite_has(e, k)) {
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row star centred up/down");
-            cv_icon_in(214, y, 0, 16, 12, ICON_X_STAR, sel ? T_INK : T_ACCENT, sel ? T_THEME : T_SURF);
+            cv_icon_bands(214, y, 0, 16, 12, ICON_X_STAR, sel ? T_INK : T_ACCENT, sel ? T_THEME : T_SURF);
         }
     }
     }
@@ -4149,7 +4149,7 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
         }
         if (fav) {
             GFX_HOOK_ALIGN(0, ry, 0, ry + 13, AL_V, "preset card row text centred up/down");
-            cv_icon_in(x1 - 1, ry - 1, 0, 16, 12, ICON_X_STAR, sel ? T_INK : T_ACCENT, sel ? T_THEME : T_SURF);
+            cv_icon_bands(x1 - 1, ry - 1, 0, 16, 12, ICON_X_STAR, sel ? T_INK : T_ACCENT, sel ? T_THEME : T_SURF);
         }
     }
 }
@@ -4231,7 +4231,7 @@ static void engine_sound_row(int32_t y)
     list_row(y, 1, tag, T_DIM, nm, T_TEXT, fav ? 212 : 232);
     if (fav) {
         GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row star centred up/down");
-        cv_icon_in(214, y, 0, 16, 12, ICON_X_STAR, T_INK, T_THEME);
+        cv_icon_bands(214, y, 0, 16, 12, ICON_X_STAR, T_INK, T_THEME);
     }
     (void)total;
 }

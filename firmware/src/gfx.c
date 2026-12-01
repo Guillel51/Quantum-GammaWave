@@ -1056,7 +1056,12 @@ static const uint8_t CURVE_BOLD[16] = {0, 62, 96, 126, 152, 175, 195, 212, 227, 
  * remember them: 20 slots are 760 B of the 11 KiB of RAM the linker leaves free, and no byte of XIP (the
  * modulo is a constant). Output is untouched by construction -- a cache hit returns the very array a rebuild
  * would have written, which is what the golden renders check. */
-#define NRAMP 20u
+#define NRAMP 26u
+/* (2.39.0) 20 WAS TOO SMALL ONCE THE GLYPH WAS PAINTED. The three bands of an icon (icons.c cv_icon_bands) ask
+ * for three ramps per (ink, ground) pair -- the lit top, the body and the foot -- where the flat pass asked for
+ * one, and PRESETS and MIXER went from 17 to 22 pairs: the sweep found the cache thrashing (2 findings, 22
+ * rebuilds a frame). Six slots are 234 B of .bss and no byte of XIP, and they buy back the one build per ramp
+ * per frame that was being repeated: see the RAM line of this release. */
 /* (1.5.28) HOW OFTEN A RAMP IS BUILT, because it is the text path's biggest cost: a miss walks 16 coverage
  * levels and three channels each. Counter only, no behaviour: the sweep reads it to say whether the cache is
  * big enough for a screen (see tests/ui_render.c). */

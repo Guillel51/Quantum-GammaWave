@@ -142,18 +142,25 @@ static uint32_t icon_spark(int32_t pk)
     return fx_meter_curve(pk) > 20 ? ((uint32_t)(ui.frame >> 3) & 7u) + 1u : 0u;
 }
 /* icon id at size 12, 16 or 24 px, its ink centred across x .. x + w and up and down in y .. y + h (w 0: the cell at
- * x; h 0: the cell at y), painted as above; fg on bg, spark step ph (0: none) as bright as lvl; returns its width */
-static int32_t cv_icon_card(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t size, uint32_t id, uint16_t fg,
-                            uint16_t bg, uint32_t ph, int32_t lvl)
+ * x; h 0: the cell at y), painted in the three bands above and in the same place cv_icon_in() would have put it;
+ * fg on bg; returns its width. THE BANDS AT EVERY SIZE AND EVERY PLACE (2026-12-01): the card was the first place
+ * they were measured, and the tall card of MENU > LARGE, the footer's icons and the lists' stars kept the flat pass,
+ * which is the same glyph in two different paints on one screen. The bands are the glyph's own rows of its 12, 16 or
+ * 24 px cell -- cv_alpha_hc decodes from the start of the stream, so a shorter h IS the top -- so they cost no table,
+ * no second decode of the ink and, above all, no pixel outside the cell: nothing moves, nothing is re-centred. */
+static int32_t cv_icon_bands(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t size, uint32_t id, uint16_t fg,
+                             uint16_t bg)
 {
-    int32_t b[4], k, sz = size;
+    int32_t b[4], k, sz = (int32_t)size;
+    uint32_t zs = size;
     const uint8_t *d;
     uint16_t hot = ux_mix(T_ACCENT, T_THEME, 45);            /* the icons' fringe, as it always was */
     if (id - ICON_TRK < NTRK)                       /* a track's number on its cushion: cv_trk's drawing */
         return cv_icon_in(x, y, w, h, size, id, fg, bg);
-    if ((k = icon_cell(&sz, id)) < 0)
+    if ((k = icon_cell(&zs, id)) < 0)
         return 0;
-    icon_ink(sz, id, b);
+    sz = (int32_t)zs;
+    icon_ink(zs, id, b);
     if (w)
         x += HALF_UP(w - (b[2] - b[0])) - b[0];
     if (h)
@@ -162,6 +169,27 @@ static int32_t cv_icon_card(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t
     cv_alpha_hc(x, y, sz, sz, d, AI_HC, ramp(ux_mix(fg, bg, 22), bg, hot));                /* its foot, a shade deep */
     cv_alpha_hc(x, y, sz, sz * 3u / 5u, d, AI_HC, ramp(fg, bg, hot));                     /* the body */
     cv_alpha_hc(x, y, sz, sz * 2u / 5u, d, AI_HC, ramp(ux_mix(fg, T_TEXT, 35), bg, hot));  /* and its lit top */
+    GFX_HOOK_ICON(x, y, sz, id);
+    GFX_HOOK_TEXT(x, y + cv_oy, x + (int32_t)sz, y + cv_oy + (int32_t)sz, "icon", 4u);
+    return (int32_t)sz;
+}
+/* the same, with the spark on its foot; fg on bg, spark step ph (0: none) as bright as lvl; returns its width */
+static int32_t cv_icon_card(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t size, uint32_t id, uint16_t fg,
+                            uint16_t bg, uint32_t ph, int32_t lvl)
+{
+    int32_t b[4], sz = (int32_t)size;
+    uint32_t zs = size;
+    if (id - ICON_TRK < NTRK)                       /* a track's number on its cushion: cv_trk's drawing */
+        return cv_icon_in(x, y, w, h, size, id, fg, bg);
+    if (icon_cell(&zs, id) < 0)
+        return 0;
+    sz = (int32_t)zs;
+    icon_ink(zs, id, b);
+    if (w)
+        x += HALF_UP(w - (b[2] - b[0])) - b[0];
+    if (h)
+        y += HALF_UP(h - (b[3] - b[1])) - b[1];
+    sz = cv_icon_bands(x, y, 0, 0, sz, id, fg, bg);   /* (already centred: no w, no h) */
     if (ph) {                                  /* the spark: on the glyph's own foot row, inside its ink box */
         int32_t cw = b[2] - b[0], xx = b[0], sw = cw > 5 ? 3 : 2;
         if (cw < 1)
@@ -170,9 +198,7 @@ static int32_t cv_icon_card(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t
             xx += (int32_t)((ph - 1u) * (uint32_t)(cw - sw) / 7u);
         cv_rect(x + xx, y + b[3] - 1, sw, 1, ux_mix(fg, heat_col(80 + fx_meter_curve(lvl) * 3 / 5), 80));
     }
-    GFX_HOOK_ICON(x, y, sz, id);
-    GFX_HOOK_TEXT(x, y + cv_oy, x + (int32_t)sz, y + cv_oy + (int32_t)sz, "icon", 4u);
-    return (int32_t)sz;
+    return sz;
 }
 #endif
 /* the same, its ink centred on the line cy (between rows cy - 1 and cy: the middle of rows 0 .. 2 cy - 1, the odd row
