@@ -764,6 +764,7 @@ run "regression: target cost of the render loops (pi32v2 disassembly)" python3 t
     build/felucca.dis tests/target_budget.txt
 run "the ST7789's init table: no gamma, no brightness, no VCOM (the 1.4 black-screen class, kept out)" \
     python3 tests/resources_test.py
+    python3 tests/asset_budget.py                  # (FASE 2/8) fonts, icons, graphics and preset data in bytes
     python3 tests/panel_table_test.py firmware/src/lcd.c
 run "target memory map: 1 MiB flash, RAM / pool / stacks / noinit do not overlap" python3 tests/memory_map_test.py
 run "target memory map: the ELF's RAM windows report their used and free bytes (tools/mem_map.py)" python3 tools/mem_map.py --top 3

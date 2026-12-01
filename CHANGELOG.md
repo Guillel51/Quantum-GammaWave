@@ -1,3 +1,46 @@
+## v2.42.0 — FASE 2/8: lo que se midió para ahorrar, y el presupuesto por familia
+
+FASE 2/8 sobre `83e2b980`. Antes de tocar nada: imagen **579 228 B** de 584 306 (**5 078 libres**), XIP 461 232 de
+código + 113 200 de constantes, y la región completa —`app_area_head` 288 + `APP_SLOT` 584 306 + `cfg_tool` 383 +
+`cfg` 719 = 585 696 B desde `0x4000`— terminando en `0x92FE0`, **32 B antes de la VM del fabricante**. `APP_SLOT` no
+puede crecer ni 33 B: el margen no se negocia, se mide.
+
+### Las cuatro palancas, medidas por separado (cada una con su build)
+
+| palanca | resultado |
+|---|---|
+| orden de enlace (`--sort-section=alignment`, el actual, contra sin ordenar y `=name`) | el actual es el mejor: los otros cuestan **+136 B** y **+128 B** |
+| `-fmerge-all-constants` | **0 B**: no hay constantes duplicadas en la imagen |
+| `-fno-jump-tables` | **+1 584 B** |
+| duplicados reales en `.rodata` (500 objetos, 22 grupos con el mismo hash) | los 22 son alias de relleno cero: **0 B** |
+| metadatos de presets por índice | 310 payloads distintos de 310, 11 defaults de 11, 304 máscaras de 310, 295 nombres de 310 — **deduplicar cuesta más de lo que ahorra** |
+
+Sumadas como resultados reales, no como ahorros teóricos: **0 B ganados y 1 848 B perdidos** en los dos intentos que
+empeoraban. El ahorro de esta fase no está en el tamaño: está en que ahora **nadie puede crecer sin decirlo**.
+
+### Nuevo: presupuesto por familia, con test que falla
+
+`tests/asset_budget.py` (enganchado a `tests/run_tests.sh`) suma los símbolos de `.text` por familia y compara
+contra un techo medido con su holgura:
+
+| familia | medido | techo | holgura |
+|---|---|---|---|
+| fuentes (tres caras + keycaps) | 14 575 B | 15 360 | 785 |
+| iconos (AI12/AI16/AI24) | 7 747 B | 8 192 | 445 |
+| tablas de iconos | 1 170 B | 2 048 | 878 |
+| gráficos y animación (`GW_*`, `gw_*`) | 22 686 B | 24 576 | 1 890 |
+| datos de presets (`PRESET_BLOB`, `PRESET_NAMES`, `LZ4_TAB_BLOB`) | 18 567 B | 20 480 | 1 913 |
+
+### La palanca que queda, con su número
+
+`.ram_text` (3 792 B) viaja en XIP como imagen de carga y el arranque la copia a RAM: comprimida con el LZ4 que el
+firmware ya lleva son **2 375 B**, es decir **1 417 B de XIP**. Necesita un enlace en dos pasadas y tocar el arranque,
+así que queda medida y documentada para la fase siguiente, no a medio hacer.
+
+Medido en host: firmware idéntico (mismo código, sólo cambia la cadena de versión), así que los 320 goldens de
+audio siguen siendo los mismos; `ui_pixels` rebasa los 48 frames de splash y ABOUT que llevan la versión.
+Informe: `docs/FASE2_XIP_2026-12-01.md`.
+
 ## v2.41.0 — FASE 1/8: la limpieza que el enlazador ya hacía, y una ventana mal declarada
 
 Primera fase del plan de ocho, hecha sobre el árbol de v2.40.0 y no sobre un informe viejo.
