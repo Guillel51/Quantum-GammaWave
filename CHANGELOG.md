@@ -1,3 +1,32 @@
+## v2.39.1 — la chispa de FX > BUSES
+
+Las cuatro tarjetas de **FX > BUSES** (VIEW / TIME / FEEDBK / MIX) editan un *link* de la cadena, y `icon_bus_pk()`
+no tenía caso para esa página: devolvía −1 y el glifo nunca recibía paso de chispa. Ahora la página responde al link
+que KNOB 1 tiene seleccionado, con los pares que `ui_fxb.c` ya lee para sus propios medidores:
+
+| link | qué responde (`fx_vu`) |
+|---|---|
+| TRACK | el mayor de los tres envíos (0..2) |
+| BUSES | el mayor de envíos y retornos (0..5) |
+| DLY / REV / CHO | su envío y su retorno húmedo (1,4) / (2,5) / (0,3) |
+| SLI | el envío del bus en el que vive (0) |
+| PUNCH / MASTER | la caja de batería y la salida (6,7) |
+
+La garantía no cambia: la chispa sólo se pide cuando el bus suena (`fx_meter_curve(pk) > 20`), así que callado el
+frame es el mismo byte a byte, y mientras suena, el cambio queda dentro de las cuatro celdas de 12 px.
+
+### Medido (host x86-64, `tests/ui_render`; no es una medición del panel)
+
+| | 2.39.0 | ahora |
+|---|---|---|
+| `--fxicons` | ok | **ok**, con dos chequeos nuevos: `fx_buses` callado = **0 px** en cinco frames y 22 paletas; sonando = **36 px dentro** de las celdas y **0 fuera** |
+| lint del barrido | 0 findings | **0 findings** (rc 0) |
+| alineación por tinta | 4 261 800 / 73 / 0 fuera | **4 261 800 / 73 / 0 fuera** |
+| `tests/ui_pixels.txt` | 3 449 frames | **3 449, 57 rebasados** (sólo el splash y ABOUT, que llevan la versión) |
+| warnings del target | 32 | **32** |
+
+Los 320 goldens de audio y el del live no se tocan: esto es pintura, no señal.
+
 ## v2.39.0 — las tres bandas del glifo, en todas partes
 
 El glifo de las tarjetas se pintaba en tres bandas desde 2.37.0 (arriba encendida, cuerpo, pie en sombra) y el

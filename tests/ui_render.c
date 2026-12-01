@@ -3177,6 +3177,53 @@ static int fxicons_main(void)
                  in > 0u && out == 0u, in);
         fx_vu[4] = 0;
     }
+    {   /* (2.39.1) FX > BUSES' FOUR CARDS, the same two halves. The console's cards edit the selected link, so
+         * their spark is icon_bus_pk()'s answer for THAT link (icons.c). Silent, the page must be the same bytes
+         * over five frames, every palette -- the promise every other FX page keeps -- and with the buses loud the
+         * change must stay inside the four 12 px cells. */
+        unsigned s = S_COUNT;
+        uint32_t in = 0, out = 0;
+        for (f = 0; f < S_COUNT; f++)
+            if (!strcmp(S_NAME[f], "fx_buses")) { s = f; break; }
+        if (s >= S_COUNT) { printf("fxicons: no screen fx_buses\n"); return 2; }
+        setup(s);
+        for (h = 0; h < 8u; h++)
+            fx_vu[h] = 0;
+        n = 0;
+        for (f = 0; f < NPALETTES; f++) {
+            pal(f);
+            draw(s);
+            an_shot();
+            for (h = 0; h < 5u; h++) {
+                fm1_ms += 40u;
+                draw(s);
+                n += an_box_diff(0, 13, 240, 46);      /* the four cards' band */
+            }
+        }
+        an_check("fx_buses: with the buses silent the four cards are the same pixels over five frames, every palette",
+                 n == 0u, n);
+        setup(s);
+        pal(2);                                         /* AMBER: no chamfer, the cards show their glyphs */
+        for (h = 0; h < 8u; h++)
+            fx_vu[h] = 12000;                           /* the buses' peaks, as fx.c publishes them */
+        draw(s);
+        an_shot();
+        for (h = 0; h < 12u; h++) {
+            uint32_t c, tin = 0;
+            fm1_ms += 40u;
+            draw(s);
+            for (c = 0; c < 4u; c++) {
+                int32_t x0 = 3 + 59 * (int32_t)c + 5;
+                tin += (uint32_t)an_box_diff(x0, 13, x0 + 12, 46);
+            }
+            in += tin;
+            out += (uint32_t)an_box_diff(0, 13, 240, 46) - tin;
+        }
+        an_check("fx_buses: with its buses running the card glyphs' spark moves inside their cells and nowhere else",
+                 in > 0u && out == 0u, in);
+        for (h = 0; h < 8u; h++)
+            fx_vu[h] = 0;
+    }
     printf("fxicons: %s\n", an_bad ? "FAILED" : "the FX mini icons hold their place and answer their effects");
     return an_bad ? 1 : 0;
 }

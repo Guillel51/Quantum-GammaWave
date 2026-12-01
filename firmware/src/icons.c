@@ -121,11 +121,39 @@ static uint16_t heat_col(int32_t v);              /* (ui_graph.c, after this fil
 /* the peak of the bus this page's cards answer (fx_vu, the peaks fx.c publishes), -1: the page edits no bus. The
  * idents are the ones ui_tech.c's graph_tech() dispatches on, so the page that draws an effect's panel is the page
  * whose cards answer it -- and HOME's four cards (home_param) are not a bus's, whatever the last page was. */
+int fxb_sel(void);                               /* (params.c) FX > BUSES' selected link */
 static int32_t icon_bus_pk(void)
 {
     const page_t *pg = cur_page();
     if (!pg || ui.home)
         return -1;
+    if (pg->graph == GR_FX_BUSES) {                  /* (2.39.1) THE CONSOLE'S CARDS ANSWER THE LINK THEY EDIT.
+                                                      * Its four cards (VIEW / TIME / FEEDBK / MIX) edit one link
+                                                      * of the chain, so the spark follows THAT link's bus and
+                                                      * not a page-wide one: the pairs are the ones ui_fxb.c
+                                                      * reads for its own meters (send then return, fx_vu's
+                                                      * order in fx.c). A link with no return (TRACK, SLI)
+                                                      * answers its send. */
+        int32_t s = fxb_sel(), snd, ret = 0;
+        switch (s) {
+        case 0:                                      /* TRACK: the three sends the console edits */
+            snd = fx_vu[0] > fx_vu[1] ? (int32_t)fx_vu[0] : (int32_t)fx_vu[1];
+            if (fx_vu[2] > snd) snd = fx_vu[2];
+            break;
+        case 1:                                      /* BUSES: all three, sends and returns */
+            snd = fx_vu[0] > fx_vu[1] ? (int32_t)fx_vu[0] : (int32_t)fx_vu[1];
+            if (fx_vu[2] > snd) snd = fx_vu[2];
+            ret = fx_vu[3] > fx_vu[4] ? (int32_t)fx_vu[3] : (int32_t)fx_vu[4];
+            if (fx_vu[5] > ret) ret = fx_vu[5];
+            break;
+        case 2: snd = fx_vu[1]; ret = fx_vu[4]; break;      /* DLY: its send, its wet return */
+        case 3: snd = fx_vu[2]; ret = fx_vu[5]; break;      /* REV */
+        case 4: snd = fx_vu[0]; ret = fx_vu[3]; break;      /* CHO */
+        case 5: snd = fx_vu[0]; break;                      /* SLI: it rides the delay's send */
+        default: snd = fx_vu[6]; ret = fx_vu[7]; break;     /* PUNCH, MASTER: the drum bus and the out */
+        }
+        return snd > ret ? snd : ret;
+    }
     if (pg->scope != SC_GLOBAL)
         return pg->id[0] == P_DIST ? (int32_t)fx_vu[0] : -1;          /* the track's drive */
     switch (pg->id[0]) {
