@@ -1452,15 +1452,19 @@ static void engine_block(track_t *t)
         t->pe_old[i] = t->p[P_E0 + i];
 }
 
-/* (0.6.13) the sound a track had before a load (ui.c load_begin, the main loop, before it writes the new values): the
- * fade renders with all of it, not only its engine's values (pe_old): the filter, its envelope, the LFO .. as they were.
- * One at a time (a load is one track's; a section's six: the others fade on pe_old as before) */
-static int16_t xf_snap[P_COUNT];
-static volatile uint8_t xf_snap_t = 0xFFu;              /* its track, 0xFF none */
 /* (0.6.13) a sound loaded (a preset, a user preset, a section: seq.c panic_req): what still sounds fades out over
  * XF_BLOCKS on the values it had (as an engine switch does), not its release on the new sound's (its filter, its
  * levels: the old notes jumped bright and loud, sharp highs at every preset change); the notes asked for meanwhile
- * after it */
+ * after it. (2.38.0) THE VALUES IT HAD ARE THE TRACK'S OWN, KEPT BY THE ISR (track_t.pc_old, refreshed at the end of
+ * every block that rendered voices in track_render): the fade holds whichever path changed the sound -- ui.c's
+ * load_begin, project.c, userpreset.c, song_play.c's engine per step -- and every track of a section, not one. What
+ * it replaces was load_begin's copy, one track at a time, and read from the main loop with the IRQ on: an engine
+ * switch from anywhere else (a song's step, a project) faded on the NEW values and clicked (ANALOG -> LOFI, 5 028
+ * against the 3 237 of its settled texture, tests/hostsim.c xfade_test) */
+static __attribute__((noinline)) void xf_keep(track_t *t)   /* (2.38.0) one loop, not the render path's two */
+{
+    memcpy(t->pc_old, t->p, sizeof t->pc_old);
+}
 static void trk_fade_out(track_t *t)
 {
     uint32_t i, any = 0;
@@ -1472,8 +1476,6 @@ static void trk_fade_out(track_t *t)
         t->xf_on = 1;
         t->xf = t->xf_len = t->eng_req != t->engine ? XF_ENG : XF_BLOCKS;   /* (0.6.41: another engine, longer) */
         t->xf_dip = 0;
-    } else if (xf_snap_t == (uint32_t)(t - trk)) {
-        xf_snap_t = 0xFFu;                              /* (nothing to fade: no snapshot left for a later one) */
     }
 }
 
@@ -1580,18 +1582,17 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     bend = midi_bend_q8[ti];
     bend16 = bend >= 0 ? bend / 16 : -((-bend + 15) / 16);
     bend_fine = (bend - bend16 * 16) * 2367 / 2560;
-    uint32_t nr = 0, fade = t->xf_on && t->xf, snap = fade && xf_snap_t == ti;
-    int16_t pe_new[8], p_new[P_COUNT];
+    uint32_t nr = 0, fade = t->xf_on && t->xf;
+    int16_t p_new[P_COUNT];
     for (i = 0; i < n; i++)
         out[i] = 0;
-    if (snap) {                                         /* (0.6.13) a sound load: the whole sound as it was */
+    if (fade) {                                         /* (2.38.0) the sound as it was: the common part it rendered
+                                                         * with last block and the old engine's own values */
         memcpy(p_new, t->p, sizeof p_new);
-        memcpy(t->p, xf_snap, sizeof p_new);
-    } else if (fade)                                    /* engine switch: the old engine, its own values */
-        for (i = 0; i < 8u; i++) {
-            pe_new[i] = t->p[P_E0 + i];
+        memcpy(t->p, t->pc_old, sizeof t->pc_old);
+        for (i = 0; i < 8u; i++)
             t->p[P_E0 + i] = t->pe_old[i];
-        }
+    }
     track_lfo_tick(t);
     {   /* (0.6.50) MORPH slewed (at most 3 of the knob's steps a block) and ramped by the engines across the block */
         int32_t g = clamp(p[P_MORPH], 0, 127) << 8, c = t->mo_cur;
@@ -1701,14 +1702,13 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                tf_xb[trk_index(t)] || tf_cmb[trk_index(t)]))
         /* (JIANT 0.5) the FILTER (track_post); 0.6.8: and a block more to leave the chain (track_filter's fade) */
         track_post(t, e, out, n);
-    if (snap)
+    if (fade)
         memcpy(t->p, p_new, sizeof p_new);
-    else if (fade)
-        for (i = 0; i < 8u; i++)
-            t->p[P_E0 + i] = pe_new[i];
+    else if (nr)                                        /* (2.38.0) the sound it had, for the next fade's block */
+        xf_keep(t);
     if (!fade && t->xin)
         t->xin--;                                       /* (0.6.41) the fade-in's next block */
-    if (fade && !--t->xf && snap)
-        xf_snap_t = 0xFFu;                              /* (faded out: the snapshot done with) */
+    if (fade)
+        t->xf--;                                        /* (2.38.0: was with the snapshot's clear) */
     return nr;
 }

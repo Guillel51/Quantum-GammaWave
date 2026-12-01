@@ -170,15 +170,11 @@ static void midi_note(uint32_t ch, uint32_t note, uint32_t vel, uint32_t on)
     mi_w++;
 }
 
-/* ui.c's sound load, from the audio side in: load_begin's snapshot, the release, the new values
- * (apply_preset_to) and the fade voice.c renders on the old ones (trk_fade_out). */
+/* ui.c's sound load, from the audio side in: the release, the new values (apply_preset_to) and the fade voice.c
+ * renders on the old ones (trk_fade_out; (2.38.0) it keeps them itself, track_t.pc_old). */
 static void load_sound(track_t *t, uint32_t pi)
 {
     uint32_t k = (uint32_t)(t - trk);
-    if (xf_snap_t == 0xFFu || !trk[xf_snap_t % NTRK].xf_on) {
-        memcpy(xf_snap, t->p, sizeof xf_snap);
-        xf_snap_t = (uint8_t)k;
-    }
     motion_restore(t);
     panic_req |= (uint8_t)(1u << k);
     host_preset(t, t->eng_req, pi);

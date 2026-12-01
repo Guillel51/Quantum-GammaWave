@@ -1,3 +1,45 @@
+## v2.38.0 — el crossfade del cambio de motor lo lleva el audio, con el sonido que sonaba
+
+Quedaba un rojo en TRACKS: ANALOG → LOFI con un acorde sostenido saltaba **5 028** en los 10 ms siguientes contra
+una textura asentada de 3 237, **1,55 ×** sobre el umbral de 1,5 (`tests/hostsim.c`, `xfade_test`). No faltaba
+crossfade: `voice.c` ya apaga en 16 bloques (`XF_ENG`, 11,6 ms) **con los valores viejos** y devuelve las notas
+sostenidas al motor nuevo con otro fundido de entrada de 16. Faltaba de dónde salían esos valores: `xf_snap`, el
+único que los guardaba, lo escribía `ui.c load_begin` —**un track a la vez**, y leyendo `t->p` desde el main loop
+**con la IRQ del audio encendida**—, así que todo camino que cambia sonido o motor sin pasar por ahí (el engine por
+paso de `song_play.c`, `project.c`, `userpreset.c`) fundía con el preset **nuevo** ya puesto encima.
+
+Medido antes del arreglo: en el bloque del cambio `xf` recorría 16 → 0 como siempre y los seis voices se apagaban,
+pero al primer sample la señal saltaba de +2 987 a −2 041 —5 028— mientras el mayor salto *dentro* de ese bloque
+era 308: el nivel (94), el filtro y el envelope ya eran los de LOFI.
+
+**Ahora los guarda el propio ISR, por track.** `track_t.pc_old[P_E0]` (los valores comunes; los del motor siguen en
+`pe_old`) se refresca al final de cada bloque que renderizó voices y el fundido renderiza con `pc_old` + `pe_old`.
+`xf_snap` y el bloque de `load_begin` desaparecen: el audio deja de depender de que quien cambia el sonido se
+acuerde de copiarlo, cubre los seis tracks de una sección y ya no lee `p` con la IRQ encendida.
+
+**Medido después (host x86-64, mismo `xfade_test`, umbral `at > ref * 3 / 2` sin tocar):**
+
+| cambio, 10 ms después | antes | después |
+|---|---|---|
+| ANALOG → DIGITAL (cola de release) | 234 (0,34 ×) | **169 (0,24 ×)** |
+| ANALOG → PHASE (acorde sostenido) | 387 (0,53 ×) | **387 (0,53 ×)** |
+| **ANALOG → LOFI (acorde sostenido)** | **5 028 (1,55 ×)** | **454 (0,14 ×)** |
+| peor de los cuatro | 1,55 × FAIL | **0,53 × ok** |
+
+`tests/regress`: **320 goldens, 0 cambiados, 0 perdidos**; ni un `--idle`, `--regions`, `--bands` ni `--headers`
+se mueve (no hay UI en este cambio). `tests/hostsim` completo: todas sus comprobaciones en verde.
+
+**Lo que costó, y lo que casi costó.** El campo va **al final** de `track_t` a propósito: en medio movía el offset
+de todos los campos siguientes y el código que los alcanza crecía **1 584 B de XIP** por 40 líneas (el alcance de
+llamada del código en RAM caía de 8 452 a 6 868 B y el build lo rechazaba). Al final: imagen **580 984 B** de
+584 306 (3 322 libres, 16 B menos que 2.37.0), `.data+.bss` **95 336 B** de 98 304 (2 968 libres: +1 428 de
+`pc_old` por seis tracks, −254 de `xf_snap` y el relleno), alcance **8 476 B**, paquete **610 946 B**. El refresco
+es un `memcpy` de 238 B por track y por bloque **que renderizó voices** (un track mudo no paga nada), en una
+función `noinline` para que el bucle exista una vez.
+
+`tests/ui_pixels.txt`: cambian **48** fotogramas y sólo ésos —splash y ABOUT en las seis paletas y sus dos
+variantes—, que dibujan `FELUCCA_VERSION` y la fecha de compilación; ningún otro de los 3 449 se mueve.
+
 ## v2.37.0 — los iconos de las tarjetas de FX: profundidad, gradiente y una chispa con señal
 
 El emblema de las páginas técnicas se renovó en 2.34.0, pero **no es el icono** que se veía en DIST, en FX > BUSES

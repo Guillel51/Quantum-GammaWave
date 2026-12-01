@@ -921,6 +921,10 @@ typedef struct track {
     uint8_t pfx_sn[4], pfx_snn;  /* the notes a repeat holds now */
     uint8_t pfx_si;              /* ARP: the next of them */
     uint32_t pfx_sc;             /* samples since the last repeat */
+    /* (2.38.0) AT THE END, ON PURPOSE: a field in the middle moved every offset after it and the pi32v2 code that
+     * reaches them grew 1 584 B of XIP for 40 lines (measured: the RAM code's call reach fell from 8 452 to 6 868) */
+    int16_t pc_old[P_E0];        /* the common values (0..P_E0-1) as the last block rendered them: a fade renders the
+                                  * sound it had, whichever path changed it (voice.c track_render) */
 } track_t;
 /* (v2.29.1) THE ATTACK'S CURVE AS A VALUE. ECRV was a matrix destination and nothing else, so the feature a
  * version added was invisible unless the player knew to open MOD and pick it from a 35-entry list. These two
