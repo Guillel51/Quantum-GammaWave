@@ -3145,6 +3145,38 @@ static int fxicons_main(void)
         snprintf(what, sizeof what, "%s: the four card icons do not move between frames", FXS[k]);
         an_check(what, n == 0u, n);
     }
+    {   /* (2.37.0) THE CARD'S SPARK MOVES INSIDE ITS CELL AND NOWHERE ELSE. The glyphs of an effect page's cards
+         * now carry one lit step on their foot while the page's bus carries signal (icons.c, cv_icon_card). The
+         * guarantee is the same one the emblem keeps -- colour may move, the geometry may not: twelve frames with
+         * the delay loud must change pixels INSIDE the four 12 px icon cells and none outside them (the card band
+         * of rows 13..45 is compared, its cells subtracted), and the cells must actually change. In AMBER: QUANTUM
+         * and the other chamfered palettes put a dial in the label's row and draw no icon there at all. */
+        unsigned s = S_COUNT;
+        uint32_t in = 0, out = 0;
+        for (f = 0; f < S_COUNT; f++)
+            if (!strcmp(S_NAME[f], "dly")) { s = f; break; }
+        if (s >= S_COUNT) { printf("fxicons: no screen dly\n"); return 2; }
+        setup(s);
+        pal(2);                                         /* AMBER: no chamfer, so the cards show their glyphs */
+        song.g[G_DMIX] = 90;
+        fx_vu[4] = 12000;                               /* the delay's wet return, as fx.c publishes it */
+        draw(s);
+        an_shot();
+        for (h = 0; h < 12u; h++) {
+            uint32_t c, tin = 0;
+            fm1_ms += 40u;
+            draw(s);
+            for (c = 0; c < 4u; c++) {
+                int32_t x0 = 3 + 59 * (int32_t)c + 5;
+                tin += (uint32_t)an_box_diff(x0, 13, x0 + 12, 46);
+            }
+            in += tin;
+            out += (uint32_t)an_box_diff(0, 13, 240, 46) - tin;   /* what lies outside the four cells */
+        }
+        an_check("dly: with its bus running the card glyphs' spark moves inside their cells and nowhere else",
+                 in > 0u && out == 0u, in);
+        fx_vu[4] = 0;
+    }
     printf("fxicons: %s\n", an_bad ? "FAILED" : "the FX mini icons hold their place and answer their effects");
     return an_bad ? 1 : 0;
 }
@@ -3222,6 +3254,31 @@ int main(int argc, char **argv)
                     fwrite(rgb, 1, 3, f);
                 }
             fclose(f);
+        }
+        /* (2.37.0) QG_DUMP_STRIP: the same screen eight frames on (ui.frame by 8: one step of a card glyph's
+         * spark, icons.c cv_icon_card), as /tmp/qg_strip_1..8.ppm -- a review can see the motion a still cannot
+         * show. Same draw() and same pixels the panel gets; it changes no measurement (this path exits at once). */
+        if (getenv("QG_DUMP_STRIP")) {
+            char p[48];
+            uint32_t k;
+            for (k = 1; k <= 8u; k++) {
+                FILE *f;
+                ui.frame += 8u;
+                draw(scr >= S_COUNT ? S_HOME : scr);
+                snprintf(p, sizeof p, "/tmp/qg_strip_%u.ppm", k);
+                if (!(f = fopen(p, "wb")))
+                    break;
+                fprintf(f, "P6 240 240 255\n");
+                for (yy = 0; yy < 240u; yy++)
+                    for (xx = 0; xx < 240u; xx++) {
+                        uint16_t c = swap16(host_screen[yy * 240u + xx]);
+                        unsigned char rgb[3] = {(unsigned char)(((c >> 11) & 31) * 255 / 31),
+                                                (unsigned char)(((c >> 5) & 63) * 255 / 63),
+                                                (unsigned char)((c & 31) * 255 / 31)};
+                        fwrite(rgb, 1, 3, f);
+                    }
+                fclose(f);
+            }
         }
         return 0;
     }

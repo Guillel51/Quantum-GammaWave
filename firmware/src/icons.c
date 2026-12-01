@@ -94,6 +94,87 @@ static int32_t cv_icon_in(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t s
         y += HALF_UP(h - (b[3] - b[1])) - b[1];
     return cv_icon_on(x, y, size, id, fg, bg);
 }
+/* (FASE 8, 2026-12-01) THE CARD'S GLYPH IS PAINTED, NOT STAMPED.
+ * The emblem of a tech page (ui_tech.c, fx_emblem) was renovated with depth, a gradient and a motion that only
+ * runs while its bus carries signal. The four cards above that panel were left out: their 12 px glyph was one
+ * flat pass of one flat ink, `fg` on the card, the same pixels every theme and every level. This is the same
+ * renovation, at the size a card has.
+ *   depth     the glyph's foot, the last two fifths of its rows, in an ink pulled towards the card: the cell keeps
+ *             its 12 px box and its place (nothing moves, nothing is re-centred) and the glyph reads as lit from
+ *             above instead of being printed flat into the card. Measured first as a drop shadow at +1, +1 -- the
+ *             usual 16-bit trick -- and REJECTED: at 12 px a one-pixel offset fills the counters of a thin glyph
+ *             (TYPE's three loops, SIZE's strokes) and the icon turned into a blob. The bands cost no pixel that
+ *             the glyph did not already have and no table at all.
+ *   gradient  the top two fifths of the cell's rows in an ink pulled towards the text, the body in fg, the foot
+ *             deep: light comes from above on every palette, dark or light, because the top is the higher-contrast
+ *             band in both -- and the icons keep the warm fringe they always had (ramp()'s `hot`). cv_alpha_hc
+ *             decodes row after row from the start of the stream, so a shorter h IS the top of the glyph: no second
+ *             table, no clipping window, three decodes of the same 144 nibbles.
+ *   the spark ONE 2 x 1 lit step on the glyph's foot, in the palette's heat (heat_col) as bright as the bus is
+ *             loud, at a step the caller passes in (1..8; 0: none). The caller only passes one while the page's
+ *             bus is actually sounding, so a silent page draws the same bytes frame after frame -- the promise
+ *             tests/ui_render.c's fxicons check holds -- and the step walks along the same row the glyph always
+ *             had its foot on: colour may move, the geometry may not.
+ * FELUCCA_ICONS=0 still turns all of it off with the icons. */
+#if FELUCCA_ICONS
+static uint16_t heat_col(int32_t v);              /* (ui_graph.c, after this file) the palette's heat */
+/* the peak of the bus this page's cards answer (fx_vu, the peaks fx.c publishes), -1: the page edits no bus. The
+ * idents are the ones ui_tech.c's graph_tech() dispatches on, so the page that draws an effect's panel is the page
+ * whose cards answer it -- and HOME's four cards (home_param) are not a bus's, whatever the last page was. */
+static int32_t icon_bus_pk(void)
+{
+    const page_t *pg = cur_page();
+    if (!pg || ui.home)
+        return -1;
+    if (pg->scope != SC_GLOBAL)
+        return pg->id[0] == P_DIST ? (int32_t)fx_vu[0] : -1;          /* the track's drive */
+    switch (pg->id[0]) {
+    case G_DTIME: case G_WIDTH: case G_DTYPE: return (int32_t)fx_vu[4];   /* DELAY: its wet return */
+    case G_RTYPE: case G_RMOD: return (int32_t)fx_vu[5];                 /* REVERB: its wet return */
+    case G_CRATE: return (int32_t)fx_vu[3];                              /* CHORUS */
+    default: return -1;
+    }
+}
+/* the step of the spark: 0 while the bus is under the floor a repeat would be heard at, else 1 .. 8, one step every
+ * eight frames (about three a second on the panel) -- slow enough to read as a signal, not as a flicker */
+static uint32_t icon_spark(int32_t pk)
+{
+    return fx_meter_curve(pk) > 20 ? ((uint32_t)(ui.frame >> 3) & 7u) + 1u : 0u;
+}
+/* icon id at size 12, 16 or 24 px, its ink centred across x .. x + w and up and down in y .. y + h (w 0: the cell at
+ * x; h 0: the cell at y), painted as above; fg on bg, spark step ph (0: none) as bright as lvl; returns its width */
+static int32_t cv_icon_card(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t size, uint32_t id, uint16_t fg,
+                            uint16_t bg, uint32_t ph, int32_t lvl)
+{
+    int32_t b[4], k, sz = size;
+    const uint8_t *d;
+    uint16_t hot = ux_mix(T_ACCENT, T_THEME, 45);            /* the icons' fringe, as it always was */
+    if (id - ICON_TRK < NTRK)                       /* a track's number on its cushion: cv_trk's drawing */
+        return cv_icon_in(x, y, w, h, size, id, fg, bg);
+    if ((k = icon_cell(&sz, id)) < 0)
+        return 0;
+    icon_ink(sz, id, b);
+    if (w)
+        x += HALF_UP(w - (b[2] - b[0])) - b[0];
+    if (h)
+        y += HALF_UP(h - (b[3] - b[1])) - b[1];
+    d = sz == 24u ? AI24_DATA + AI24_OFF[k] : sz == 16u ? AI16_DATA + AI16_OFF[k] : AI12_DATA + AI12_OFF[k];
+    cv_alpha_hc(x, y, sz, sz, d, AI_HC, ramp(ux_mix(fg, bg, 22), bg, hot));                /* its foot, a shade deep */
+    cv_alpha_hc(x, y, sz, sz * 3u / 5u, d, AI_HC, ramp(fg, bg, hot));                     /* the body */
+    cv_alpha_hc(x, y, sz, sz * 2u / 5u, d, AI_HC, ramp(ux_mix(fg, T_TEXT, 35), bg, hot));  /* and its lit top */
+    if (ph) {                                  /* the spark: on the glyph's own foot row, inside its ink box */
+        int32_t cw = b[2] - b[0], xx = b[0], sw = cw > 5 ? 3 : 2;
+        if (cw < 1)
+            cw = (int32_t)sz;
+        if (cw > sw)
+            xx += (int32_t)((ph - 1u) * (uint32_t)(cw - sw) / 7u);
+        cv_rect(x + xx, y + b[3] - 1, sw, 1, ux_mix(fg, heat_col(80 + fx_meter_curve(lvl) * 3 / 5), 80));
+    }
+    GFX_HOOK_ICON(x, y, sz, id);
+    GFX_HOOK_TEXT(x, y + cv_oy, x + (int32_t)sz, y + cv_oy + (int32_t)sz, "icon", 4u);
+    return (int32_t)sz;
+}
+#endif
 /* the same, its ink centred on the line cy (between rows cy - 1 and cy: the middle of rows 0 .. 2 cy - 1, the odd row
  * left over going up; header icons: each glyph sits differently in its cell) */
 static int32_t cv_icon_mid(int32_t x, int32_t cy, uint32_t size, uint32_t id, uint16_t fg, uint16_t bg)
@@ -207,6 +288,11 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
     return icon_for_label(d->label);
 }
 
+/* the spark steps a card's glyph is allowed this frame (FASE 8): 0 on a page that edits no bus, or while the bus
+ * is silent -- draw_column folds it into the card's cache key, so a still page is still cached */
+static uint32_t param_icon_spark(void) { return icon_spark(icon_bus_pk()); }
+static int32_t param_icon_bus(void) { return icon_bus_pk(); }
+
 /* the MOD page: the icon of a source, of a destination (an engine parameter: its own) */
 static uint32_t mod_src_icon(int32_t s)
 {
@@ -281,6 +367,8 @@ static uint32_t page_icon(const page_t *pg)
 #else
 static uint32_t icon_for_label(const char *l) { (void)l; return ICON_NONE; }
 static uint32_t param_icon(const param_desc_t *d, int32_t v) { (void)d; (void)v; return ICON_NONE; }
+static uint32_t param_icon_spark(void) { return 0; }
+static int32_t param_icon_bus(void) { return -1; }
 static uint32_t engine_icon(const char *name) { (void)name; return ICON_NONE; }
 static uint32_t mod_src_icon(int32_t s) { (void)s; return ICON_NONE; }
 static uint32_t mod_dst_icon(const track_t *t, int32_t d) { (void)t; (void)d; return ICON_NONE; }

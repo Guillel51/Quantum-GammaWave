@@ -624,7 +624,8 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
     uint16_t lc = hot ? T_ACCENT : T_MID;
     int32_t x, lx = 5, uw, room = COL_W - 8;
     const aafont_t *vf = &AF_M;
-    uint32_t n, kn;
+    uint32_t n, kn, iph = 0;
+    int32_t ibus = -1;
     int32_t kid = kc_tag(val, &kn);
     vc = value_col(vc, ratio);
     fmt_named = 0;                                      /* (params.c: a name, for this card only) */
@@ -634,6 +635,12 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
         unit = "";                                      /* "BPM 124 BPM", "USB OFF USB": the label says it */
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
+    /* (FASE 8) THE CARD'S GLYPH ANSWERS ITS PAGE'S BUS. On the effect pages param_icon()'s 12 px glyph is painted
+     * with depth and a lit top (icons.c, cv_icon_card) and carries one spark that walks along its foot while the
+     * page's bus is carrying signal -- and only then: on a silent page the step is 0, the card's key does not
+     * change and the frame is the one the cache already holds (tests/ui_render.c's fxicons check). */
+    iph = (!mot && icon != ICON_NONE) ? param_icon_spark() : 0u;
+    ibus = (!mot && icon != ICON_NONE) ? param_icon_bus() : -1;
     str_cpy(key, label, 12);                            /* cache key: texts + colour + gauge */
     str_cpy(key + str_len(key), "|", 2);
     str_cpy(key + str_len(key), val, 14);
@@ -655,7 +662,8 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
         key[n + 9] = (char)('A' + ((gc >> 8) & 15u));
         key[n + 10] = (char)('A' + (gc >> 12));
     }
-    key[n + 11] = 0;
+    key[n + 11] = (char)('0' + iph);                    /* (FASE 8) the spark's step: a moving glyph is a new card */
+    key[n + 12] = 0;
     uw = unit[0] ? text_w(&AF_S, unit) + UNIT_GAP : 0;
     /* (v1.9) what has to fit is the ink, not the advance: the advance of "CHORUS" is under the card's
      * width while its ink ran into the border, so the card kept the M face and the S never came. */
@@ -761,8 +769,8 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
                  * icon was painted over the word's second letter -- "W DE", "P TCH", "S RAY". The icon's box
                  * is ICON_CELL wide by construction; advancing by it is what the fit test above already
                  * assumed, and the two now agree. */
-                cv_icon_in(ix, cy, 0, chh, ICON_CELL, ic,   /* its ink on the label's line */
-                           mot ? (hot ? T_ACCENT : T_THEME) : lc, T_SURF);
+                cv_icon_card(ix, cy, 0, chh, ICON_CELL, ic,   /* its ink on the label's line */
+                             mot ? (hot ? T_ACCENT : T_THEME) : lc, T_SURF, iph, ibus);
                 lx = ix + ICON_CELL + ICON_GAP;
             }
             if (mot && !hot)                            /* (1.1.1-GW, issue #2: values that moved by themselves went

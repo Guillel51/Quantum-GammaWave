@@ -1,3 +1,38 @@
+## v2.37.0 — los iconos de las tarjetas de FX: profundidad, gradiente y una chispa con señal
+
+El emblema de las páginas técnicas se renovó en 2.34.0, pero **no es el icono** que se veía en DIST, en FX > BUSES
+ni en las tarjetas de DLY 1/3 y 2/3: ésos son los 12 px de `param_icon()` (`icons.c`), y seguían siendo una sola
+pasada de una sola tinta, los mismos píxeles en todos los temas y con el bus a cualquier nivel. Ahora se pintan:
+
+**Profundidad.** `cv_icon_card()` dibuja el glifo en tres bandas: los dos quintos de arriba en una tinta tirada
+hacia el color del texto, el cuerpo en `fg` y el pie un escalón hacia la tarjeta. La celda conserva sus 12 px y su
+sitio (nada se mueve ni se recentra), y el glifo se lee iluminado desde arriba en vez de estampado. **Se probó y se
+tiró** la sombra corrida 1 px abajo y a la derecha —el truco de 16 bits de siempre—: a 12 px rellena los contrazo-
+los de un glifo fino (los tres aros de TYPE, los trazos de SIZE) y el icono se convertía en una mancha. Las tres
+bandas no cuestan un píxel que el glifo no tuviera ni una tabla nueva: `cv_alpha_hc()` decodifica fila a fila desde
+el principio, así que un `h` más corto **es** la parte de arriba del glifo.
+
+**Gradiente.** Esas tres bandas, sobre el borde cálido que los iconos ya tenían (`ramp()` y su `hot`): arriba la
+tinta de más contraste, abajo la que más se hunde. Las ráfagas de rampas por fotograma siguen en **0**: los pares
+(fg, caliente) de las cuatro tarjetas ya estaban en la caché, así que el barrido no reconstruye ninguna.
+
+**Una chispa con señal, y sólo con señal.** El pie del glifo lleva **un** escalón de 2-3 px encendido, en el calor
+de la paleta (`heat_col`) y tan arriba como suena el bus; su sitio avanza en ocho pasos, uno cada ocho fotogramas
+(unos 3 por segundo). El paso lo recibe la tarjeta del bus **de su propia página** (`icon_bus_pk()`: `fx_vu[0]`
+para DIST, `[4]` para DLY, `[5]` para REVERB, `[3]` para CHORUS) y sólo se pasa si el bus está sonando, así que
+**una página callada dibuja los mismos bytes fotograma tras fotograma** y sigue sirviéndose de la caché de la
+tarjeta (`draw_column` mete el paso en la clave). Con el bus sonando, la tarjeta se redibuja entera una vez cada
+ocho fotogramas: en el host, el redibujado de cabecera más cuatro tarjetas mide 125 µs (sólo la razón significa
+algo en el aparato).
+
+**Medido (host x86-64, `tests/ui_render` y `tests/regress`):** 0 hallazgos de lint y **4 261 800** medidas de
+alineación con **0** desplazadas —el mismo número que en 2.36.0, así que ningún icono dejó de dibujarse—; de las
+3 449 imágenes del barrido cambian **2 147**, y todas dentro de las celdas de 12 px (GAMMA no cambia en DLY: sus
+paletas con chaflán ponen un dial en la fila de la etiqueta y no dibujan icono). Los **320 goldens de audio: 0
+cambiados, 0 perdidos**: esto es dibujo, no DSP. Nueva garantía en el barrido (`--fxicons`, la propia página DLY con
+el bus a 12 000): doce fotogramas cambian **36 px dentro de las cuatro celdas y 0 fuera de ellas**, y con el bus
+callado las cuatro tarjetas son el mismo byte.
+
 ## v2.36.0 — HOME MIXER y HOME PERFORMANCE: profundidad sin gastar nada
 
 Dos pantallas que se miran todo el tiempo y que eran rejillas planas sobre un degradado. Lo que cambia y por qué:
