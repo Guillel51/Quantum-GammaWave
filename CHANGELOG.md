@@ -14,11 +14,12 @@ borrarlos rompería la suite, que es la que mide el comportamiento real.
 (`0b58b83bad1311b5…`) porque `tools/build.py` enlaza con `--gc-sections`: el enlazador ya descartaba las siete. Es
 limpieza de fuente, no de presupuesto, y el CHANGELOG lo dice así. Los warnings del target bajan de 32 a 26.
 
-**La contradicción que sí había**: `tests/resources_test.py` exigía 64 B libres en NOINIT y `tools/mem_budget.py`
-declaraba la misma ventana con piso 0. La ventana acaba en `0x01C7FD50` (boot info, buzón de arranque, tabla de
+**La contradicción que sí había**: `tests/resources_test.py` y `tools/resource_map.py` exigían 64 B libres en NOINIT
+y `tools/mem_budget.py` declaraba la misma ventana con piso 0. La ventana acaba en `0x01C7FD50` (boot info, buzón de arranque, tabla de
 vectores) y `firmware/app.ld` ya tiene el `ASSERT` que falla el enlace si los búferes no-inicializados la pasan: los
-124 B que la auditoría de 2.5.0 midió se los quedaron el informe de crash y los cuatro slots de proyecto. El test
-pasa a comprobar la garantía real y deja el motivo escrito en el propio archivo; ningún otro umbral se toca.
+124 B que la auditoría de 2.5.0 midió se los quedaron el informe de crash y los cuatro slots de proyecto. Los tres
+herramientas pasan a declarar la misma ventana con piso 0 —la garantía real es el `ASSERT` del linker— y cada una
+deja el motivo escrito en su propio archivo; ningún otro umbral se toca.
 
 `AGENTS.md` gana la §11: **una fase es trabajo, no un informe** — si un presupuesto está agotado se libera, se mide,
 y se entrega con release desde el mismo commit.

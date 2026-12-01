@@ -40,14 +40,15 @@ que mide el comportamiento real. `fm1_mem_readable()` lo llama la consola.
 
 ## 4. Contradicción corregida entre herramientas
 
-`tests/resources_test.py` exigía **64 B libres en NOINIT** y `tools/mem_budget.py` declaraba la misma ventana con
-piso **0**. La ventana termina en `0x01C7FD50` —boot info, buzón de estado de arranque y tabla de vectores— y
+`tests/resources_test.py` y `tools/resource_map.py` exigían **64 B libres en NOINIT** y `tools/mem_budget.py`
+declaraba la misma ventana con piso **0**. La ventana termina en `0x01C7FD50` —boot info, buzón de estado de arranque y tabla de vectores— y
 `firmware/app.ld` tiene un `ASSERT` que falla el enlace si los búferes no-inicializados la pasan. Los 124 B que
 `docs/PERF_SECURITY_AUDIT.md` midió en 2.5.0 se los quedaron el informe de crash y los cuatro slots de proyecto.
 
-El test pasa a comprobar la garantía que el proyecto sí da (que la ventana cabe, con el `ASSERT` del linker como
-guardián), y el comentario en el propio test deja escrito el motivo, la fecha y quién la tenía antes. No es un
-umbral rebajado para esconder una regresión: es la misma ventana, declarada igual en las dos herramientas.
+Los tres declaran ahora la misma garantía que el proyecto sí da (que la ventana cabe, con el `ASSERT` del linker
+como guardián), y cada archivo deja escrito el motivo, la fecha y qué había antes. No es un umbral rebajado para
+esconder una regresión: es la misma ventana, declarada igual en las tres herramientas. Con el piso corregido, la
+suite deja de tener un rojo de recursos: `resources: 13 checks, 0 FAILED` y `resource_map: ok`.
 
 ## 5. Inventario verificado (del propio árbol, no de informes)
 
