@@ -1750,7 +1750,7 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
     uint16_t dust = bg_tone_mix(page, bg_col(4), 58);
     int32_t x, j;
     {   /* (FASE 4) the bulge, lit: the same gradient HOME's bay wears, wider here because the page is */
-        int32_t gy, gx, gcy = 160 - (112 * 118) / 236 + sway;
+        int32_t gy, gcy = 160 - (112 * 118) / 236 + sway;
         for (gy = -8; gy <= 8; gy++) {
             int32_t ay = gy < 0 ? -gy : gy;
             int32_t half = 26 - ay * 3;
@@ -2597,7 +2597,6 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
 static __attribute__((noinline)) void graph_ecosys(void)
 {
     static int32_t en[NTRK];
-    static uint32_t ec_frame;                           /* the frame of that draw */
     static uint32_t f0;
     int32_t tot_en = bg_energy();
     uint32_t c, dt = vz_qframe() - f0;

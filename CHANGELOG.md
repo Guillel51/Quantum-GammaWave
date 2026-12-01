@@ -1,3 +1,52 @@
+## v2.38.1 — barrido de código muerto: lo que nadie llamaba, fuera
+
+El firmware se compila como **una sola unidad** (`felucca.c` incluye los 88 `.c`), así que el compilador del
+target, con los mismos flags del build, sabe exactamente qué `static` no alcanza nadie. `tools/build.py` pasa
+`-Wno-unused-function` (el build no se ensucia con ellas): un pase con `-fsyntax-only` y
+`-Wunused-function -Wunused-variable` sobre el mismo preprocesado dio la lista, y cada nombre se cruzó después
+contra **todo** el repositorio —`firmware/`, `tests/`, `web/`, `tools/`, `docs/`— para separar "el firmware no lo
+usa" de "sólo lo usan los tests", que no es lo mismo.
+
+**Borrado (cero referencias en cualquier TU):**
+
+- **`firmware/src/ui_organic.c`**, 283 líneas y diez primitivas de dibujo (el line art de las placas de JIANT):
+  lo incluía sólo `ui_graph.c` y ninguna de sus funciones se llamaba desde ningún sitio. Con él se fue su
+  generador `tools/gen_ui_shapes.py` y el paso `ui_shapes.h` de `tools/build.py` — **50 300 B** de cabecera
+  generada que ya no incluía nadie—, y la mención de esa cabecera en `AGENTS.md` y en `tools/table_sizes.py`.
+- `hexs` (`main.c`), `dbright` (`song_dice.c`), `lfo_lvl` y su `lfo_ctx_t` (`ui_graph.c`), `panel_alert`
+  (`ui_graph.c`, declaración y cuerpo), `scl_chord_offsets` (`ui_scl.c`), `gen_page` (`gen.c`),
+  `ux_ground_bands` (`gfx.c`), `hv_route_name` (`ui_homeviews.c`).
+- Declaraciones muertas que el compilador nombró: `i` (`midi_control.c`), `gx` y `ec_frame` (`ui_being.c`),
+  `e` y `top` (`ui_graph.c`), `tms` (`ui_tech.c`), `BKPOS` y `p` (`ui_layer.c`, con el comentario que explicaba
+  la tabla).
+- **`tools/build_windows.py`**: un envoltorio Windows→WSL que nada referenciaba y que traía `/home/fred` escrito
+  a mano.
+
+**Duplicados.** Un comparador de cuerpos normalizados sobre `firmware/src` y `firmware/hal` encontró cuatro
+pares: `hv_sound_name`/`sound_name` (diez líneas idénticas: queda una definición y una declaración adelantada en
+`ui_homeviews.c`, que se incluye antes) y tres que **se quedan**: `motion_guard`/`msc_guard` y
+`mut_rr`/`dk_rr` son envoltorios locales de tres líneas en módulos que no se conocen; unificarlos acopla
+`motion.c` a `morph.c` y la UI al proyecto por menos de lo que ahorran. **Tablas redundantes**: un barrido de los
+arrays literales de `firmware/src` y `build/gen` no encontró ni un duplicado; la única tabla sin consumidor era
+`ui_shapes.h`, que se fue con el módulo. **Includes**: el único que apuntaba a código muerto era el de
+`ui_organic.c`.
+
+**Lo que se miró y se dejó, con el motivo.** Los ayudantes del HAL que nadie llama (`fm1_wdt_stop`,
+`fm1_irq_mask`, `fm1_input_scan`, `fm1_led_key`, `fl_plain_window_init`, `fl_verify_xip`) son API de driver
+`static`, no ocupan imagen y son la superficie documentada del hardware; y las que sólo llaman los tests
+(`fm6_notes_clear`, `tune_save`/`tune_equal`/`tune_init`, `slicer_reset`, `gen_power_on`, `click_beat_now`,
+`arp_tick`, `cr_field*`, `mc_cost`, `motion_replace_track`, `mut_progress`, `dice_all`, `dice_print`,
+`scl_sel_clear`) son alcanzables: borrarlas rompe la suite. En `web/` no hay código sin usar (`package.json` es
+obligatorio: los `.js` cargan como ESM y los tests los importan), `assets/screenshots` y `assets/icons-svg` son
+arte fuente, y `site/firmware/*` son los paquetes históricos que el portal sirve. `assets/ui-shapes/plates.svg`
+(**430 KB** de arte original) se queda como fuente: el módulo que lo dibujaba ya no está, el SVG sí.
+
+**Medido (AC791N con `./build.sh`, host x86-64 con `tests/regress` y `tests/run_tests.sh`):** imagen
+**580 936 B** de 584 306 (−48 B), alcance de llamada del código en RAM **8 524 B** (+48), `.data+.bss`
+**95 336 B** sin cambio, **320 goldens: 0 cambiados, 0 perdidos**; `ui_pixels`: 3 449 fotogramas idénticos (no se
+movió una pantalla), y la suite completa en verde. El remanente de la convención: `ui_graph.c` tiene un `pa`/`pb`
+que el compilador avisa como *puede quedar sin inicializar*; se anota, no se toca aquí.
+
 ## v2.38.0 — el crossfade del cambio de motor lo lleva el audio, con el sonido que sonaba
 
 Quedaba un rojo en TRACKS: ANALOG → LOFI con un acorde sostenido saltaba **5 028** en los 10 ms siguientes contra

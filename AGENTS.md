@@ -111,7 +111,7 @@ Fabricating a result is the one failure that cannot be repaired. Therefore:
   python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
   ```
   This writes `build/gen/`: `felucca_tables.h`, `felucca_fm6.h`, `ui_fonts.h`, `ui_icons.h`,
-  `ui_keycaps.h`, `ui_palettes.h`, `ui_shapes.h`.
+  `ui_keycaps.h`, `ui_palettes.h`.
 - Target firmware needs `JIELI_TOOLCHAIN` (pi32v2 clang) and `AC79_SDK` (or Docker with
   `JIELI_DOCKER=1`). `./build.sh` produces the `.fwsc`. Without both variables there is no target build,
   therefore no package to sign and no release to publish: say so instead of shipping a substitute.

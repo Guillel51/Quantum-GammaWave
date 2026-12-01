@@ -75,18 +75,9 @@ static void hv_strip(int32_t y, uint16_t c)
     }
 }
 
-/* the sound's name on a track: a user preset's or the engine's (ui_draw.c sound_name does the same for the footer;
- * ui_draw.c is included after this file, so it is written again here, four lines) */
-static void hv_sound_name(const track_t *t, char *b)
-{
-    const engine_t *e = ENGINES[t->eng_req % NENGINES];
-    b[0] = 0;
-    if (user_of(t) < UP_SLOTS)
-        up_name(user_of(t), b);
-    else if (e->npresets)
-        str_cpy(b, PR_NAME(&e->presets[t->preset % e->npresets]), 16);
-}
-
+/* (2.38.1) sound_name, ui_draw.c's: this file is included BEFORE it, so the declaration; the copy that lived
+ * here (hv_sound_name) was the same ten lines, byte for byte */
+static void sound_name(const track_t *t, char *b);
 
 /* the voices a part holds now (its window into the pool, the ones still sounding) */
 static uint32_t hv_voices(const track_t *t)
@@ -146,7 +137,7 @@ static void hv_overview(const track_t *t, uint16_t c)
 {
     char b[28], pn[20];
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
-    hv_sound_name(t, pn);
+    sound_name(t, pn);
     hv_grad();                                         /* (4.1) the ground */
     /* (FASE 7) THE VU IS A ROW OF THE INSTRUMENT, NOT A SKIRT. The six bars hv_air's floor draws -- one a track,
      * fed by trk[].vu, the level fx.c publishes -- used to land on the panel's last 18 rows, under everything else:
@@ -495,16 +486,6 @@ static void hv_perf(const track_t *t, uint16_t c)
  * P_DEC, P_SUS, P_REL), with a playhead walking it while the part holds a voice, and under it every part's peak as
  * a ladder. Nothing here is invented: the shape is the sum of those four parameters, the playhead only exists while
  * hv_voices() says the part is sounding, and the ladders are trk[].peak, the same number MIXER and OVERVIEW draw. */
-/* the third column of a bus row: which model or time that bus is set to, from the parameter's own names */
-static const char *hv_route_name(uint32_t i)
-{
-    if (i == 0)
-        return GP[G_CTYPE].names[clamp(song.g[G_CTYPE], 0, 2)];
-    if (i == 1)
-        return GP[G_DTIME].names[clamp(song.g[G_DTIME], 0, GP[G_DTIME].max)];
-    return GP[G_RTYPE].names[clamp(song.g[G_RTYPE], 0, 4)];
-}
-
 /* ROUTING (4.0): the path the audio of the selected part really takes, drawn from the numbers the DSP reads.
  *
  *   PART (the engine's voices) -> DIST (the insert, track_dist) -> the three sends (P_CHOR, P_DLY, P_REV)

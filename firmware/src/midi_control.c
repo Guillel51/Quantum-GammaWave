@@ -258,7 +258,7 @@ static uint32_t midi_std(uint32_t cc)                /* the parameter the standa
 static void __attribute__((noinline)) midi_cc_map(track_t *t, uint32_t cc, uint32_t value)
 {
     const param_desc_t *d;
-    uint32_t i, id = midi_find(cc), e;
+    uint32_t id = midi_find(cc), e;
     int32_t v;
     if (id != 0xFFFFu && !IS_MAC_ID(id) && (id >= P_COUNT || !param_desc_of(eng_idx(t->eng_req), id)))
         return;                                      /* a byte that names nothing on this engine: never applied */

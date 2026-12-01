@@ -1029,13 +1029,8 @@ static void fx_ghost(void)
 }
 static void layer_fx(void)
 {
-    /* the white-key place each black key sits after, in the engine's own order
-     * (seq.c key_place: the black keys' own index). A#3 follows A3 (place 2) and A#4
-     * follows A4 (place 9): the old 3 and 10 drew them over the next boundary, which
-     * put three black keys in a row (places 3/4/5) and left a gap where A#4 belongs. */
-    static const uint8_t BKPOS[11] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};
     uint32_t held = perf_kill ? 0u : perf_held | perf_latched, lat = perf_kill ? 0u : perf_latched, ok = perf_avail();
-    uint32_t i, p, k, f, on, can, pass, mutes = 0;
+    uint32_t i, k, f, on, can, pass, mutes = 0;
     for (i = 0; i < NTRK; i++)
         mutes |= (uint32_t)(trk[i].p[P_MUTE] != 0) << i;
     fx_surface();                                          /* first: everything else sits on it */

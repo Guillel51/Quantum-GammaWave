@@ -272,18 +272,6 @@ static const char *scl_quality(const uint8_t *nt, uint32_t n, int *lower)
         return "add9";
     return t == 3 ? "min" : "maj";
 }
-/* the degrees the chord pages work in: CHR has no chords of its own -- chord_tones borrows the major scale
- * of ROOT -- so the pages show that scale rather than triads on a chromatic ladder */
-static uint32_t scl_chord_offsets(const track_t *t, uint8_t *off)
-{
-    static const uint8_t MAJ[7] = {0, 2, 4, 5, 7, 9, 11};
-    uint32_t n = scale_offsets(t, off), i;
-    if (n != 12u)
-        return n;
-    for (i = 0; i < 7u; i++)
-        off[i] = MAJ[i];
-    return 7u;
-}
 /* the tones of a chord with their octave, for the chord page: "G3 A#3 D4 F4" (C4 = 60) */
 /* (6.2) the chord spelled as what its tones are: "P1 C  M3 E  P5 G  m7 Bb" -- each tone with the interval
  * it makes over the chord's root, read from N_ITVN and from the notes chord_from returned, so the page says

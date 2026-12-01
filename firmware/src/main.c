@@ -72,14 +72,6 @@ static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 
     fm1_timer5_start(isr_timer5, 4);   /* above ALNK0 (3): the scan nests into the render (see fm1_timer5_irq) */
 }
 
-static void hexs(char *b, uint32_t v)
-{
-    uint32_t i;
-    for (i = 0; i < 8u; i++)
-        b[i] = "0123456789ABCDEF"[(v >> (28u - 4u * i)) & 15u];
-    b[8] = 0;
-}
-
 /* (FASE 3/9) THE RECORD'S BREADCRUMBS, READ FROM WHERE THEY LIVE. felucca_dbg is defined in audio.c,
  * before this file; the crash record (hal/fm1_irq.h) is filled from these so a fault carries the same
  * stage a watchdog reset leaves. */

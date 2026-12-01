@@ -678,15 +678,6 @@ static int dname_has(const char *s, const char *w)
     }
     return 0;
 }
-static int dbright(const char *s)                       /* (0.6.32) the cheerful ones: never picked */
-{
-    static const char *const B[] = {"BELL", "BRASS", "MARIMBA", "ORGAN", "GOSPEL", "FLUTE", "8BIT", "JAZZ", "ARCADE",
-                                    "RAVE", "ROCK", "SQR BASS", "BYTEBEAT", "STEP LEAD"};
-    uint32_t i;
-    for (i = 0; i < NELEM(B); i++)
-        if (dname_has(s, B[i])) return 1;
-    return 0;
-}
 static uint32_t dice_fm6;                               /* FM6 tracks this dice: two at most (its CPU) */
 /* a part that sits high plays quieter: its level down with its average note above E4 (and its highest) */
 static void dlevel(track_t *t, uint32_t len)

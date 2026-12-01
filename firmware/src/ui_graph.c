@@ -12,7 +12,6 @@
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
-#include "ui_organic.c"
 #include "rowb.h"                              /* JIANT FM's organic line art (drawn by code) */
 #include "ui_fm6op.c"                                /* (0.6.10, from Felucca 1.5) EDIT > OPERATOR, OP ENV, OPERATOR 2 */
 static uint16_t heat_col(int32_t v);
@@ -265,7 +264,6 @@ static __attribute__((noinline)) void graph_adsr(const track_t *t, uint16_t c)
     int32_t a = 4 + t->p[eid[0]] * 50 / 127, d = 6 + t->p[eid[1]] * 50 / 127, r = 6 + t->p[eid[3]] * 60 / 127;
     int32_t top = 6 * graph_ht / 100, bot = 88 * graph_ht / 100, sus = t->p[eid[2]] * 1000 / 127;   /* 0..1000 */
     int32_t x0 = 12, x1 = x0 + a, x3 = 226 - r, i, px, py;
-    int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
     const voice_t *bv;                                                  /* the loudest voice, found once */
 #define EGY(lvl) (bot - (lvl) * (bot - top) / 1000)
     /* (v2.2) THE ENVELOPE STANDS IN SPACE. One curve says the shape; a stack of them says where it came from. The
@@ -666,18 +664,6 @@ static __attribute__((noinline)) void graph_tilt(const track_t *t, uint16_t c)
  * right in the palette's cool end, with the wave of now in front at 2 px. The playhead and the level dot stay on the
  * front one, so the animation is unchanged -- what the engine adds is the third dimension it was always drawing flat.
  * WAVE, RATE, DEPTH, FADE, PHASE and SYNC are the same values the DSP runs: a layer is a phase step, not a timer. */
-typedef struct { const track_t *t; uint32_t ph, span; } lfo_ctx_t;
-static int32_t lfo_lvl(void *ctx, int32_t k, int32_t u)
-{
-    const lfo_ctx_t *c = (const lfo_ctx_t *)ctx;
-    uint32_t px = c->ph + (uint32_t)u * c->span + (uint32_t)k * (c->span / 3u);
-    int32_t w;
-    if (c->t->p[P_LWAVE] == 4)
-        w = ((int32_t)((((px >> 29) + 1u) * 2654435761u) >> 16) - 32768);
-    else
-        w = lfo_wave((track_t *)c->t, px);
-    return 500 + w * 500 / 32768;
-}
 static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
 {
     int32_t x, g, cy = graph_ht / 2, a = 38 * graph_ht / 100, py = cy, xp = PANEL_W / 4;
@@ -1553,7 +1539,6 @@ static __attribute__((noinline)) void graph_scale(const track_t *t, uint16_t c)
     }
 }
 static void panel_note(const char *a, const char *b, const char *c);
-static void panel_alert(uint32_t id, const char *a);
 /* (QG-1) FX: four send channels and the three master modules that act on them, each in its own box.
  * (v1.12) What changed and why:
  *   - the channel names are whole ("CHORUS", "DELAY", "REVERB", not the CHOR/REV the 53 px card could
@@ -2710,7 +2695,7 @@ static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq)
  * apart where they really sit, so a bell's eighth partial is seen to leave the octave it belongs to. */
 static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t c)
 {
-    int32_t k, x0 = 18, span = 202, base = 92, top = 24, g[8], rq[8], pos[8], mx, prev = 0;
+    int32_t k, x0 = 18, span = 202, base = 92, g[8], rq[8], pos[8], mx, prev = 0;
     int32_t tilt = clamp((int32_t)t->p[P_E1], 0, 127) - 64, dec = clamp((int32_t)t->p[P_E2], 0, 127);
     int hot = ui.hot_t && cur_page()->id[0] == P_E0;
     char b[24];
@@ -4005,19 +3990,6 @@ static void panel_note(const char *a, const char *b, const char *c)
 /* the same title led by an icon (16 px, the accent's: the header message's, ui_draw.c draw_head) in the middle of
  * the panel: the title's capitals centred up and down in it, the icon's ink on them; across, the pair centred by
  * its ink */
-#define PA_GAP 6                                        /* icon ink -> title ink (setup_title's) */
-static void panel_alert(uint32_t id, const char *a)
-{
-    int32_t bi[4], bt[4], x, y = CAP_IN(M, (int32_t)graph_h());
-    icon_ink(16, id, bi);
-    text_ink(&AF_M, a, bt);
-    x = HALF_UP(240 - (bi[2] - bi[0] + PA_GAP + bt[2] - bt[0])) - bi[0];
-    GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_N(2), "panel alert centred");
-    GFX_HOOK_ALIGN(0, y + AF_M_CAP_Y, 0, y + AF_M_CAP_Y + AF_M_CAP_H, AL_V | AL_PASS, "panel alert icon on its title's line");
-    cv_icon_in(x, y + AF_M_CAP_Y, 0, AF_M_CAP_H, 16, id, T_ACCENT, T_SURF);
-    GFX_HOOK_ALIGN(0, 0, 0, (int32_t)graph_h(), AL_V | AL_PASS, "panel alert title in the panel's middle");
-    cv_text_on(x + bi[2] + PA_GAP - bt[0], y, &AF_M, a, T_TEXT, T_SURF);
-}
 
 /* preset browser: the global list (every engine), the current one selected; tag DIM, name TEXT,
  * favourites starred (the accent), the selected row's suggested pattern at its right */

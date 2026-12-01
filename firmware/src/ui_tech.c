@@ -254,7 +254,7 @@ static void dly_tunnel(int32_t split)
 {
     int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, top = TK_Y0 + 2, base = TK_Y1 - 2;
     int32_t gen = (int32_t)fx_dly_gen, on = song.g[G_DMIX] > 0;
-    int32_t fb = clamp(song.g[G_DFDBK], 0, 127), tms = clamp(song.g[G_DTIME], 0, 57);
+    int32_t fb = clamp(song.g[G_DFDBK], 0, 127);
     int32_t spr = clamp(song.g[G_DSPRY], -64, 63), pit = clamp(song.g[G_DPIT], -24, 24);
     int32_t ping = song.g[G_DPING] > 0, i, side;
     int32_t nf = dly_echoes(fb);

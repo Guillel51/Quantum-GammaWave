@@ -2054,13 +2054,6 @@ static void gen_knob(uint32_t k, int32_t s)
     }
     ui.force = 1;
 }
-/* the page: PRESETS (1.0-GW), round */
-static void gen_page(int32_t s)
-{
-    gp.page = (uint8_t)((gp.page + GEN_PAGES + (s > 0 ? 1u : GEN_PAGES - 1u)) % GEN_PAGES);
-    gp.hot = 0xFF;
-    ui.force = 1;
-}
 /* (1.0-GW) SELECT: the pages (from the reel: back to them); (TAKES v2) ALGORITHM: new sounds for the piece (the notes
  * kept), a take once it rests, playing or not; turned back, the sounds before */
 static void gen_take_arm(uint32_t how)

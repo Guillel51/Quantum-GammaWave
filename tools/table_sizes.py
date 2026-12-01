@@ -5,7 +5,7 @@
 
   table_sizes.py [build/felucca.elf] [--nm PATH]
 
-The generated headers (ui_fonts.h, ui_icons.h, ui_keycaps.h, ui_shapes.h, felucca_tables.h) are the bulk of
+The generated headers (ui_fonts.h, ui_icons.h, ui_keycaps.h, felucca_tables.h) are the bulk of
 the flash that is not code, and an estimate from the header file's size is wrong by whatever the compiler
 pads. This reads the ELF instead: every symbol's real size, grouped by the face or table it belongs to, so a
 change in a generator is measured in the image and not in a text file.
@@ -14,7 +14,6 @@ Groups (a symbol belongs to the first one whose pattern matches):
   font S / M / L     AF_S_*, AF_M_*, AF_L_*   (glyph data, glyph table, kerning, Huffman table)
   icons              AI*_*                    (cells, offsets, ink boxes, index, the code)
   keycaps            kb_*, KC_*
-  shapes             shp_*, SHP_*, ui_shapes*
   palettes           UI_PALETTES, pal_*
 
 Output: one line per symbol (size, address, name), then the group totals and the sum of all of them.
@@ -28,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = [("font S", r"^AF_S_"), ("font M", r"^AF_M_"), ("font L", r"^AF_L_"), ("icons", r"^AI[H0-9_]+"),
-          ("keycaps", r"^(kb_|KC_)"), ("shapes", r"^(shp_|SHP_|ui_shapes)"), ("palettes", r"^(UI_PALETTES|pal_)")]
+          ("keycaps", r"^(kb_|KC_)"), ("palettes", r"^(UI_PALETTES|pal_)")]
 
 
 def find_nm():
