@@ -284,12 +284,19 @@ static void hv_seg(int32_t x, int32_t y, int32_t w, int32_t h, int32_t v, int32_
                    uint16_t on, uint16_t off)
 {
     int32_t i, lit = (max > 0 && v > 0) ? (v * nseg) / max : 0;
+    uint16_t tip = ux_mix(on, T_TEXT, 35);                   /* (2.36.0) the last lit cells: the tip of the meter */
     if (lit > nseg) lit = nseg;
     for (i = 0; i < nseg; i++) {
         int32_t sx = x + (i * (w + 1)) / nseg;
         int32_t ex = x + ((i + 1) * (w + 1)) / nseg - 1;
-        cv_rect(sx, y, ex - sx > 1 ? ex - sx : 1, h, i < lit ? on : off);
+        cv_rect(sx, y, ex - sx > 1 ? ex - sx : 1, h,
+                i < lit ? (i + 2 >= lit && lit > 2 ? tip : on) : off);
     }
+    /* (2.36.0) THE CELLS SIT IN A GROOVE. One row of a darker tone under the meter and one of a lighter one over its
+     * top edge: two pixels per meter, and every desk row stops reading as a flat sticker on the gradient. Measured
+     * at 26 B of XIP for the whole screen family (the tip and the groove together). */
+    cv_rect(x, y + h, w, 1, ux_mix(off, T_BG, 55));
+    cv_rect(x, y - 1, w, 1, ux_mix(off, T_SURF, 45));
 }
 static void hv_mix(const track_t *t, uint16_t c)
 {
@@ -340,6 +347,12 @@ static void hv_mix(const track_t *t, uint16_t c)
         }
         /* where the track's fader is, in the same cells */
         hv_seg(180, y + 1, 44, 6, q2->p[P_LEVEL], 127, 6, k == song.sel ? c : T_MID, T_RAISE);
+        /* (2.36.0) a hairline between rows, and a rail on the one the encoders are turning: six rows of numbers with
+         * nothing between them read as one block, and the selection was only a colour change on "T1". */
+        if (k + 1u < NTRK)
+            cv_rect(16, y + 15, 208, 1, ux_mix(T_SURF, T_LINE, 40));
+        if (k == song.sel)
+            cv_rect(12, y - 1, 2, 13, c);
     }
     /* the mix itself: its own two peaks, with a scale, as a desk's last look */
     /* (v1.8.3) THE METERS STOP WHERE THE NUMBERS BEGIN. Each bar ran 132 px from x 82 to 214 while its
@@ -348,6 +361,10 @@ static void hv_mix(const track_t *t, uint16_t c)
      * within two. The bars now share one column -- x 82, 112 px wide: 194 at most -- and the numbers keep the
      * 32 px strip from 196 to 228, so a hundred-per-cent row ends a pixel before its text begins. The bar and
      * the number are the same height and the same baseline, so the row still reads as one line. */
+    /* (2.36.0) the master band gets a rule of its own: the desk's six parts above, the mix below, and the two read
+     * as one column when nothing separates them. A plate was tried first and taken out -- it covered the LEVEL row
+     * and the render lint calls a rounded rect a cell, so text sitting on it spills by definition. */
+    cv_rect(14, 146, 212, 1, ux_mix(T_SURF, T_LINE, 40));
     cv_text(16, 150, &AF_S, "MASTER", T_THEME);
     for (k = 0; k < 2u; k++) {
         int32_t y = 148 + (int32_t)k * 12, v = fx_vu[6u + k] > 0 ? (int32_t)((uint32_t)fx_vu[6u + k] * 100u / 32767u) : 0;
@@ -399,6 +416,12 @@ static void hv_perf(const track_t *t, uint16_t c)
     cv_text(14, 28, &AF_S, "PERFORMANCE", T_THEME);    /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */   /* (3.5) its own title, where the knob strip was */
     cv_rect(14, 41, 212, 1, T_LINE);
+    /* (2.36.0) A RULE WHERE THE SECTION CHANGES, NOT A PLATE. The globals a player sets between songs and the four
+     * knobs HOME turns were eleven rows of text at one weight on a gradient; the plate that was tried to group them
+     * covered the TEMPO row and the lint treats a rounded rect as a cell, so every glyph on it "spilled". Two
+     * hairlines say where one idea ends without touching the ground the text sits on. */
+    cv_rect(14, 86, 212, 1, ux_mix(T_SURF, T_LINE, 40));   /* one, under TEMPO: a second at 44 sat on the title's own
+                                                           * rule at 41 and read as a double line */
     cv_text(14, 48, &AF_S, "OCTAVE", T_DIM);
     fmt_int(b, (int32_t)song.octave);
     cv_text(96, 48, &AF_S, b, T_TEXT);
@@ -434,12 +457,15 @@ static void hv_perf(const track_t *t, uint16_t c)
             int32_t y = 110 + (int32_t)i * 14;
             cv_text(16, y, &AF_S, L[i], T_DIM);
             hv_seg(72, y + 1, 128, 6, t->p[id[i]], 127, 14, c, T_RAISE);
-            fmt_int(b, (int32_t)t->p[id[i]]);
+            if (i + 1u < 4u)                     /* the same hairline the desk uses: four rows, one column */
+                cv_rect(16, y + 12, 208, 1, ux_mix(T_SURF, T_LINE, 40));            fmt_int(b, (int32_t)t->p[id[i]]);
             cv_text_r(226, y, &AF_S, b, T_MID, T_SURF);
         }
     }
     /* the four knobs HOME shows: their names, so the hand knows what it will turn */
-    cv_text(14, 164, &AF_S, "KNOBS", T_THEME);
+    cv_text(14, 164, &AF_S, "KNOBS", T_THEME);          /* no rule here: with one, the SWING row's bar, the rule and
+                                                        * the title fell in 11 px and read as a pile. The ARP block
+                                                        * keeps its hairlines; the gap does the separating. */
     for (i = 0; i < 4u; i++) {
         uint32_t id = e_knob(t, i);                    /* knob[] holds parameter ids, not edit slots */
         const param_desc_t *d = id >= P_E0 && id < P_E0 + 8u ? &e_knob_eng(t)->edit[id - (uint32_t)P_E0] : 0;

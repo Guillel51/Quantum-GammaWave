@@ -40,7 +40,12 @@ MEMORY
      * is gone; the 2 688 B the origin moves up are what the call window needs after the XIP code shrank
      * (5 612 B of the 8 192 required), and the length drops the same so the guard band at 0x01C76800
      * stays where it is. */
-    RAMTEXT (rwx): ORIGIN = 0x01C72EA0, LENGTH = 0x3960   /* (FASE 5c 2026-11-27) up 512 B, length down the same 512
+    RAMTEXT (rwx): ORIGIN = 0x01C730A0, LENGTH = 0x3760   /* (2.36.0) up 512 B, length down the same 512: HOME's
+                                                           * MIXER and PERFORMANCE grew the XIP code by 252 B and
+                                                           * the call window from the RAM code fell to 8 000 B of
+                                                           * the 8 192 required. The guard band at 0x01C76800 does
+                                                           * not move; the window is 13 664 B for 3 940 B of RAM
+                                                           * code, and the build checks the rest. */   /* (FASE 5c 2026-11-27) up 512 B, length down the same 512
                                                            * so the guard band at 0x01C76800 does not move: the LZ4
                                                            * decoder grew the XIP code by 176 B and the call window
                                                            * from the RAM code fell to 8 056 B of the 8 192 required

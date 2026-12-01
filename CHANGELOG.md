@@ -1,3 +1,31 @@
+## v2.36.0 — HOME MIXER y HOME PERFORMANCE: profundidad sin gastar nada
+
+Dos pantallas que se miran todo el tiempo y que eran rejillas planas sobre un degradado. Lo que cambia y por qué:
+
+**Los medidores tienen ranura y punta.** `hv_seg` dibuja ahora una fila más oscura bajo las celdas y otra más clara
+sobre el borde superior (dos píxeles por medidor), y las dos últimas celdas encendidas se mezclan hacia el color
+del texto: el nivel deja de ser una barra pegada a la pantalla y su extremo se lee de un vistazo. Lo usan las seis
+filas del desk, los cuatro medidores del master, las cuatro barras de ARP y el fader de cada pista — un solo
+cambio, seis sitios.
+
+**El desk tiene filas.** Una hairline entre cada par de pistas y un riel de 2 px en la pista que los encoders
+están moviendo: antes la selección era sólo un cambio de color en «T1», y seis filas de números sin nada entre
+ellas se leían como un bloque.
+
+**MIXER separa la mesa del master** con una línea en 146, y PERFORMANCE pone una bajo TEMPO y hairlines entre las
+cuatro filas de ARPEGGIO, así el bloque de arpegios se lee como tabla en vez de como lista.
+
+**Lo que se probó y se tiró:** dos placas redondeadas (una detrás de MASTER, otra detrás de los cuatro KNOBS) para
+agrupar por superficie. Se renderizaron y se vieron: tapaban la fila LEVEL y el `SWIPE`/`TEMPO`, y el lint del
+barrido **trata un rectángulo redondeado como celda**, así que todo glifo encima «se sale de su celda» — 2 640
+hallazgos. Fuera. También salió una hairline en 44 que caía sobre la regla del título y se leía como línea doble,
+y la regla sobre KNOBS, que dejaba el bar de SWING, la regla y el título en 11 px.
+
+**Medido:** imagen **580 424 B** de 584 306 (**3 882 libres**, +240 B), `.data+.bss` **94 152 B** de 98 304 (4 152
+libres, sin tocar), 0 hallazgos de lint y 4 261 800 medidas de alineación con **0** desplazadas. El código creció
+lo justo para que el alcance de llamada desde el código en RAM bajara a 8 000 B de los 8 192 exigidos: `app.ld`
+sube RAMTEXT **512 B** (la banda de guarda en `0x01C76800` no se mueve) y el alcance queda en **8 512 B**.
+
 ## v2.35.2 — el informe final viaja en su propia release
 
 Fase 3/3 cerrada. Esta versión no cambia producto: lleva `docs/INFORME_FINAL_2026-11-30.md` (matriz de lo
