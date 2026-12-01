@@ -129,13 +129,13 @@ int main(void)
 
     /* ---- A: the voice a full pool takes is attributed to the part that lost it ----------------------- */
     fresh();
-    for (p = 0; p < NPART; p++) {
-        trk_note_on(&trk[p], 48u + p * 5u, 100u);
-        trk_note_on(&trk[p], 55u + p * 5u, 100u);
+    for (p = 0; p < NPART; p++) {               /* (FASE 1) the cap with five parts: 3+3+2+2+2 = 12 */
+        uint32_t n = p < 2u ? 3u : 2u;
+        for (i = 0; i < n; i++) trk_note_on(&trk[p], (uint8_t)(48u + p * 5u + 7u * i), 100u);
     }
-    check("A: ten sound on five parts, nothing given up", gated_all() == 10u && voice_kills == 0u);
+    check("A: twelve sound on five parts, nothing given up", gated_all() == 12u && voice_kills == 0u);
     check("A: no counter has moved yet", taken_sum() == 0u && denied_sum() == 0u);
-    trk_note_on(&trk[0], 72u, 100u);            /* a part that already holds two asks for a third */
+    trk_note_on(&trk[0], 72u, 100u);            /* a part that already holds three asks for a fourth */
     one = 0;
     for (p = 0; p < NPART; p++)
         one += vpart_taken[p] != 0u;
@@ -146,8 +146,8 @@ int main(void)
     check("A: the pool gave up exactly one voice for it", voice_kills == 1u && taken_sum() == 1u);
     check("A: and the line names exactly one part", one == 1u);
     check("A: the part that asked sounds the new note (it gave up its own, the budget was full)",
-          gated_part(&trk[0]) == 2u && V(&trk[0], 0).note != 0xFFu && note_gated(&trk[0], 72u));
-    check("A: still ten sounding, nothing refused", gated_all() == 10u && voice_denied == 0u);
+          gated_part(&trk[0]) == 3u && V(&trk[0], 0).note != 0xFFu && note_gated(&trk[0], 72u));
+    check("A: still twelve sounding, nothing refused", gated_all() == 12u && voice_denied == 0u);
     check("A: the parts' sum is the pool's total", taken_sum() == voice_kills);
 
     /* ---- B: a part with no voice: the refusal is counted on that part, and only there ----------------- */
@@ -165,15 +165,15 @@ int main(void)
 
     /* ---- C: twelve released at once: a release is not a steal ---------------------------------------- */
     fresh();
-    for (p = 0; p < NPART; p++) {
+    for (p = 0; p < NPART; p++) {               /* (FASE 1) 3+3+2+2+2: twelve, all let go at once */
+        uint32_t n = p < 2u ? 3u : 2u, k;
         trk[p].p[P_REL] = 110;
-        trk_note_on(&trk[p], 45u + p * 4u, 100u);
-        trk_note_on(&trk[p], 60u + p * 4u, 100u);
+        for (k = 0; k < n; k++) trk_note_on(&trk[p], (uint8_t)(45u + p * 4u + 7u * k), 100u);
     }
     slots0 = slots_all();
     for (p = 0; p < NPART; p++) {
-        trk_note_off(&trk[p], 45u + p * 4u);
-        trk_note_off(&trk[p], 60u + p * 4u);
+        uint32_t n = p < 2u ? 3u : 2u, k;
+        for (k = 0; k < n; k++) trk_note_off(&trk[p], (uint8_t)(45u + p * 4u + 7u * k));
     }
     s = gated_all();
     r = release_all();

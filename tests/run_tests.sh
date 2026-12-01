@@ -302,7 +302,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "FASE 6: MORPH SCENES: four captured states of one sound, the position between a pair interpolates (0 is A, 127 is B), a jump walks 3 a frame, and a preset load leaves the scenes alone" "$OUT/morph_test"
 
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/morph_five_test" tests/morph_five_test.c -lm
-    run "MORPH under load: five parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" "$OUT/morph_six_test"
+    run "MORPH under load: five parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" "$OUT/morph_five_test"
     run "the particle pool bays: EDIT ribbon draws none, HOME and the visualizer keep theirs inside their own rect, no allocation" python3 tests/particle_bounds_test.py
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/ratchet_test" tests/ratchet_test.c -lm
     run "RATCH: x1..x4 in a step (notes, chords, drum hits), gates, chance, swing, projects, user presets, CHANCE page" "$OUT/ratchet_test"
@@ -441,7 +441,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -w -O2 -Ibuild/gen -Ifirmware/src -o "$OUT/poly_test" tests/poly_test.c -lm
     run "POLY: three keys give three voices and three notes in the output" "$OUT/poly_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_voices_test" tests/poly_voices_test.c -lm
-    run "POLY (voices): eight and twelve notes on one part, six parts sharing the pool, LOAD LITE / ECO, MENU VOICES, the keybed, and the mix itself" "$OUT/poly_voices_test"
+    run "POLY (voices): eight and twelve notes on one part, five parts sharing the pool, LOAD LITE / ECO, MENU VOICES, the keybed, and the mix itself" "$OUT/poly_voices_test"
     # (FASE 2, issue #107) the report's own path: the engine's preset, the keybed, 1..12 keys one at a time and at
     # once, SUSTAIN, the load budget, DUAL CORE, a long chord, fast on/off, and the voice states the monitor prints
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_report_test" tests/poly_report_test.c -lm
@@ -453,7 +453,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "BOOT ORDER: main.c holds the output before audio_init (the unmute lands on zeros, the fade is not spent behind the mute), opens it after the second core, and the HAL starts the engine before it unmutes" python3 tests/boot_order_test.py
     # (FASE 3) six parts, six engines, effects, chords, fast attacks, preset changes: the allocator's counters
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_stress_test" tests/poly_stress_test.c -lm
-    run "POLY STRESS: 24 notes into 12 voices never exceed the pool, no part starved, no note denied, peak == what sounded, six parts + FX inside the block budget, an engine change under a held chord leaves nothing, 20 notes into 12 count their steals" "$OUT/poly_stress_test"
+    run "POLY STRESS: 24 notes into 12 voices never exceed the pool, no part starved, no note denied, peak == what sounded, five parts + FX inside the block budget, an engine change under a held chord leaves nothing, 20 notes into 12 count their steals" "$OUT/poly_stress_test"
     # (v1.5.13) the budget itself, measured: 8 / 10 / 12 held notes on one part all sound, the setting 10 / 8 is the
     # cap the allocator applies, LOAD ECO's 6 voices (4 a part) are what the monitor now prints, FM6's own 4, four
     # tracks at once, the release queue, and a preset change under a held chord that neither cuts the audio nor leaves
@@ -463,21 +463,21 @@ if [ -f build/gen/felucca_tables.h ]; then
     # not touch (a step's timing, its gate, its chance).
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/seq_tools_test" tests/seq_tools_test.c -lm
     run "SEQ TOOLS: DUP HALF ROT REV CLEAR still as they were, EUCLID spreads the same notes over even onsets, MIRROR inverts the line around the tonic inside the scale, THIN takes every n-th onset out, CRESC gives the phrase a direction, and none of them writes past the length or moves a gate or a chance" "$OUT/seq_tools_test"
-    # (v1.5.17) THE WHOLE INSTRUMENT: six live tracks and twelve voices together, concentrated, distributed and
+    # (v1.5.17) THE WHOLE INSTRUMENT: five live tracks and twelve voices together, concentrated, distributed and
     # saturated, with releases, the load governor, the FX, a preset change under the chord, TRACKS 4's sleep, and the
-    # cost of waking T5/T6 measured on the same machine in the same run.
+    # cost of waking T5 measured on the same machine in the same run.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_five_test" tests/poly_five_test.c -lm
-    run "POLY FIVE: five tracks 3+3+2+2+2 = twelve sounding, twelve in one part, 4+4+2+1+1, releases (six ringing), at the cap the released voice goes not a held one, the load governor does not cut a tail with room in the budget, ten with the FX on, a preset change under the chord, TRACKS 4 sleeps, saturation refuses nothing, and the host cost of 4 vs 5 tracks" "$OUT/poly_six_test"
+    run "POLY FIVE: five tracks 3+3+2+2+2 = twelve sounding, twelve in one part, 4+4+2+1+1, releases (six ringing), at the cap the released voice goes not a held one, the load governor does not cut a tail with room in the budget, ten with the FX on, a preset change under the chord, TRACKS 4 sleeps, saturation refuses nothing, and the host cost of 4 vs 5 tracks" "$OUT/poly_five_test"
     # (FASE 1/9) WHAT THE ALLOCATOR GIVES UP AND HOW: twelve at once, saturation, sixty rounds of stealing, long
     # releases (the inaudible tail goes, the audible one rings), a chord's fundamental, MONO / LEGATO / UNISON,
     # the sustain pedal, MIDI and the ARP, the in-place steal's amplitude/pitch/phase (no click) and the slots after.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/voice_steal_test" tests/voice_steal_test.c -lm
     run "VOICE STEALING: twelve at once, saturation, repeated stealing, long releases (the inaudible tail goes first), a chord's bass, MONO / LEGATO / UNISON leads kept, sustain pedal, MIDI + ARP bounded, the in-place steal ramps instead of jumping (amplitude and phase kept), every slot free and every kill booked" "$OUT/voice_steal_test"
-    # (FASE 2/9) THE LOAD OF REFERENCE: six parts, six engines, twelve voices, the sends and their buses, the master
+    # (FASE 2/9) THE LOAD OF REFERENCE: five parts, five engines, twelve voices, the sends and their buses, the master
     # EQ, LFO + matrix, an ARP step and the sequencer, knobs and presets moving, a release and a steal together;
     # each part soloed and its output checked, no clip, no silence, p99 inside the block, steals and refusals counted.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/load_test" tests/load_test.c -lm
-    run "LOAD: six tracks, six engines, twelve voices, FX on four parts and their buses, master EQ, LFO + matrix, ARP + SEQ playing, knobs and presets under load, a release and a steal together: no block clips or falls silent, every part carries signal on its own, the buses ring with every part muted, twelve still gated, nothing refused, p99 inside the audio deadline (host clock)" "$OUT/load_test"
+    run "LOAD: five tracks, five engines, twelve voices, FX on four parts and their buses, master EQ, LFO + matrix, ARP + SEQ playing, knobs and presets under load, a release and a steal together: no block clips or falls silent, every part carries signal on its own, the buses ring with every part muted, twelve still gated, nothing refused, p99 inside the audio deadline (host clock)" "$OUT/load_test"
 
     # (FASE 2 de esta ronda) WHO LOST THE VOICE: the per-part counters (taken / refused), a part with no window,
     # twelve released at once, a long session with engines moving under it, and the saturation of the counters
@@ -496,7 +496,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     # eight), a 24-note burst, twelve accumulated releases against a new chord, six parts competing, a preset change
     # under the chord with the FX on, and three saturation/recovery cycles.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_phase2_test" tests/poly_phase2_test.c -lm
-    run "POLY FASE 2: a twelve-note chord re-struck whole on the new engine after a load, twelve keys in a LEGATO stack with PRIO LOW still playing the low one, a 24-note burst with every steal counted and no stuck note, twelve accumulated tails paying for a new chord, six parts competing without starving, a preset change under the chord with the FX on, and three saturation/recovery cycles leaving the pool whole" "$OUT/poly_phase2_test"
+    run "POLY FASE 2: a twelve-note chord re-struck whole on the new engine after a load, twelve keys in a LEGATO stack with PRIO LOW still playing the low one, a 24-note burst with every steal counted and no stuck note, twelve accumulated tails paying for a new chord, five parts competing without starving, a preset change under the chord with the FX on, and three saturation/recovery cycles leaving the pool whole" "$OUT/poly_phase2_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/env_test" tests/env_test.c -lm
     run "ENV: OFF / LOOP / ONE differ (ONE frees a held voice, LOOP still cycles), a short note does not jump, two parts and two voices keep their own envelopes, and the steal fade only goes down" "$OUT/env_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/lfo_test" tests/lfo_test.c -lm
@@ -568,7 +568,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fx_probe" tests/fx_probe.c -lm
     run "FX measured: the phaser's and flanger's comb depth and sweep, the buses' routing, M-WIDE mono/wide/level, the low cut, the master EQ's shelves and peak" "$OUT/fx_probe"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/audio_stress" tests/audio_stress.c -lm
-    run "AUDIO STRESS: six engines, every bus fed, MIDI and preset changes under the notes: no NaN, no clip, no DC, no click" \
+    run "AUDIO STRESS: five parts, every engine, every bus fed, MIDI and preset changes under the notes: no NaN, no clip, no DC, no click" \
         "$OUT/audio_stress" 8
     # (FASE 3/9) THE RED SCREEN'S WORDS AND THE MOVES THAT MAKE IT APPEAR. crash_report checks the decoder
     # (cause priority, vector and reset names, the six words), the four-entry log and the boot stack paint on

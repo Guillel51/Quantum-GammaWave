@@ -65,12 +65,33 @@ Este párrafo es una medida de host, no del aparato: en el FM-1 queda por medir 
 - El golden de píxeles (`tests/ui_pixels.txt`, 3 449 frames) se rebasa porque el MIXER tiene cinco columnas de
   46 px y la portada dice v2.42.1: es un cambio de píxeles querido, no una regresión.
 - `tests/five_live_golden.txt` regenerado: la escena es de cinco pistas (3+2+3+1+1 = diez voces).
+- `tests/golden.txt` de audio rebasado: 32 de 320 renders cambian (V2.42.1), y la causa está medida, no supuesta.
+  `voice_boot` reparte el pool con `share = VDEAD / NPART`: con seis partes cada una arranca con dos slots
+  (16/6) y con cinco con tres (16/5). Un acorde de tres notas ya cabía en la ventana propia con cinco y con seis
+  pedía prestado un slot a otra parte, así que las notas caen en slots distintos y los motores que guardan estado
+  por slot (WHEEL, ADDTV, NOISE) arrancan de otro estado. Los 32 son presets con acorde: ANALOG 51/53/63, PHASE
+  03/15, LOFI 05, WHEEL 00..19 (once), NOISE 02, FM6 08/09/10/14/23/35, WTABLE 02/04/20/21, ADDTV 01/04/07 y
+  `slicer/song_gate_stut`. Ninguno pierde nota ni nivel: los health checks del mismo test (pico, DC, saturación,
+  voces libres tras el release, silencio al final) pasan en los 320.
+
+### Una fila roja, dicha como roja
+
+`tests/target_budget.py` (coste estático de los bucles sobre el desensamblado pi32v2, no una medida del aparato)
+marca `fm1_timer5_irq` en 1 389 con presupuesto 500, y en `d21aaee3` —compilado aquí, con el mismo toolchain— esa
+misma fila daba 500. No se ha subido el presupuesto (regla del repositorio: una fila roja se arregla o se declara,
+no se tapa). Lo medido: la función tiene las mismas instrucciones (1 147 contra 1 151) y las mismas 65 llamadas; lo
+que cambia es dónde cae la etiqueta de cabecera del bucle de entrada MIDI (`0x20147be` → `0x201462c`), que arrastra
+al span 361 instrucciones de código recto que el compilador colocó entre la cabecera y la rama de vuelta. El modelo
+cuenta spans por dirección, no ejecución, así que el salto es de colocación de bloques, no de trabajo por iteración.
+Queda declarado como pendiente: o se afina el modelo para no contar el código que la rama de entrada salta, o se
+reordena ese bloque en el código fuente.
 
 ### Pendiente, dicho como pendiente
 
-- **WASM/emulador**: `emcc` no está en este entorno (`emsdk` no se pudo instalar) así que esta entrega no trae un
-  binario de emulador nuevo. El emulador y Web Studio se sirven del release anterior hasta que haya `emcc`.
-- El sitio (`web/make_site.py`) y el Firmware Hub se regeneran en el commit de artefactos.
+- **WASM/emulador**: `sh web/emu/build.sh` con `emcc` 6.0.11 (`$HOME/emsdk`, no en el PATH: `web/emu/build.sh`
+  lo busca): `felucca.wasm` de 1 385 673 B, v2.42.1, build `ffe482e95f93`, sha256 `113a56af…9513076`.
+- El sitio y el Firmware Hub los escribe `tools/make_release.py --sync` desde ese paquete, en el commit de
+  artefactos.
 
 ## v2.42.0 — FASE 2/8: lo que se midió para ahorrar, y el presupuesto por familia
 

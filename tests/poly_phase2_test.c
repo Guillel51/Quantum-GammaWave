@@ -232,25 +232,25 @@ int main(void)
 
     /* ---- D: accumulated releases, then a new chord: the tails pay, the chord is kept ------------------ */
     fresh();
-    for (p = 0; p < NPART; p++) {
-        trk[p].p[P_REL] = 110;                     /* a long release: twelve tails ringing at once */
-        trk_note_on(&trk[p], 45u + p * 4u, 100u);
-        trk_note_on(&trk[p], 60u + p * 4u, 100u);
+    for (p = 0; p < NPART; p++) {                  /* (FASE 1) 3+3+2+2+2: a long release, twelve tails at once */
+        uint32_t n = p < 2u ? 3u : 2u, j;
+        trk[p].p[P_REL] = 110;
+        for (j = 0; j < n; j++) trk_note_on(&trk[p], (uint8_t)(45u + p * 4u + 7u * j), 100u);
     }
     blocks(16u);                                   /* the envelopes are up: a note released before its first
                                                     * block has no level to release, and would end at once */
     for (p = 0; p < NPART; p++) {
-        trk_note_off(&trk[p], 45u + p * 4u);
-        trk_note_off(&trk[p], 60u + p * 4u);
+        uint32_t n = p < 2u ? 3u : 2u, j;
+        for (j = 0; j < n; j++) trk_note_off(&trk[p], (uint8_t)(45u + p * 4u + 7u * j));
     }
     blocks(2u);
     k = voice_kills;
     printf("phase2: D accumulated  release %u busy %u\n", release_all(), voices_busy());
     check("D: twelve tails ring (twelve released voices, nothing given up yet)", release_all() == 12u && k == 0u);
-    for (p = 0; p < NPART; p++) {                  /* the new chord, two notes on each of the six parts, above the
-                                                    * old ones: a note that repeats would be a retrigger, not a steal */
-        trk_note_on(&trk[p], 90u + p, 100u);
-        trk_note_on(&trk[p], 100u + p, 100u);
+    for (p = 0; p < NPART; p++) {                  /* the new chord, 3+3+2+2+2 above the old ones: a note that
+                                                    * repeats would be a retrigger, not a steal */
+        uint32_t n = p < 2u ? 3u : 2u, j;
+        for (j = 0; j < n; j++) trk_note_on(&trk[p], (uint8_t)(90u + p + 3u * j), 100u);
     }
     s = gated_all();
     printf("phase2: D new chord  gated %u release %u kills +%u denied %u\n", s, release_all(),
@@ -261,7 +261,7 @@ int main(void)
     blocks(400u);
     check("D: with the tails gone the pool still holds the chord", gated_all() == 12u);
 
-    /* ---- E: six parts competing: one asks for eight beside five holding ten --------------------------- */
+    /* ---- E: the parts competing: one asks for eight beside the other four holding two each ------------ */
     fresh();
     for (p = 1; p < NPART; p++)
         for (i = 0; i < 2u; i++)
@@ -288,12 +288,12 @@ int main(void)
 
     /* ---- F: a preset change (same engine) under the chord, FX on -------------------------------------- */
     fresh();
-    for (p = 0; p < NPART; p++) {
+    for (p = 0; p < NPART; p++) {                  /* (FASE 1) 3+3+2+2+2 under the FX */
+        uint32_t n = p < 2u ? 3u : 2u, j;
         trk[p].p[P_CHOR] = 40;
         trk[p].p[P_DLY] = 35;
         trk[p].p[P_REV] = 30;
-        trk_note_on(&trk[p], 43u + p * 5u, 100u);
-        trk_note_on(&trk[p], 55u + p * 5u, 100u);
+        for (j = 0; j < n; j++) trk_note_on(&trk[p], (uint8_t)(43u + p * 5u + 11u * j), 100u);
     }
     blocks(8u);
     k = voice_kills;

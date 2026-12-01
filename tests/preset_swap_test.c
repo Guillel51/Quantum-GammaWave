@@ -127,7 +127,7 @@ static void test_reset(void)
 static void test_stress(void)
 {
     static const uint8_t ENG[6] = {4, 12, 6, 5, 10, 7};   /* ANALOG, FM6, PHASE, VOICE, LOFI, NOISE */
-    uint32_t n = 600, k, nonfinite = 0, peak_over = 0, loaded = 0, no_hold_fail = 0;
+    uint32_t n = 600, k, nonfinite = 0, peak_over = 0, loaded = 0, no_hold_fail = 0, released = 0;
     double peak = 0;
     char d[96];
     web_boot();
@@ -136,7 +136,7 @@ static void test_stress(void)
     for (k = 0; k < n; k++) {
         track_t *t = &trk[k % NTRK];
         uint32_t e = ENG[k % 6u];
-        uint32_t np;
+        uint32_t np, panic_here = 0;
         /* the player: a chord down, a knob moving, an FX send up */
         web_midi(0x90u | (uint32_t)(k % NTRK + 1u), 48u + (rnd() % 24u), 100u);
         web_midi(0x90u | (uint32_t)(k % NTRK + 1u), 60u + (rnd() % 12u), 90u);
@@ -161,6 +161,7 @@ static void test_stress(void)
             if (np) {
                 apply_preset_to(t, rnd() % np);              /* the knob's next step */
                 loaded++;
+                panic_here = 1;                              /* a sound load releases what sounds */
             }
         }
         web_render(512);                                 /* control ticks: the panic, then a block to render it */
@@ -178,9 +179,12 @@ static void test_stress(void)
             }
         }
         /* panic_req is applied at the block start: after it, no voice of the part may still hold a key
-         * (the ones that were sounding are fading, gate 0, and free themselves) */
-        {
+         * (the ones that were sounding are fading, gate 0, and free themselves). Only a SOUND LOAD asks for
+         * the panic: an engine jump on the k % 3 == 0 pass replays the keys the player still holds, by design
+         * (tests/engine_arena_test.c's "the pending notes replay"), so those passes are not this check's. */
+        if (panic_here) {
             uint32_t held = 0, i;
+            released++;
             for (i = 0; i < NVOICE; i++)
                 if (t->vidx[i] != VDEAD && V(t, i).active && V(t, i).gate)
                     held++;
@@ -200,7 +204,8 @@ static void test_stress(void)
     ck("rapid preset changes: no non-finite sample", nonfinite == 0, d);
     snprintf(d, sizeof d, "(peak %.2f, %u samples past it)", peak, peak_over);
     ck("rapid preset changes: the output stays inside the ceiling", peak_over == 0, d);
-    ck("every change releases what the part was holding", no_hold_fail == 0, "");
+    snprintf(d, sizeof d, "(%u sound loads released)", released);
+    ck("every sound load releases what the part was holding", no_hold_fail == 0 && released == loaded, d);
 
     {
         /* a HOLDING voice is one whose gate is still up: a released voice keeps fading (a slow release is a

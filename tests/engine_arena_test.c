@@ -5,13 +5,13 @@
  * ADDITIVE 68 B, NOISE 12 B). This test is the contract that makes that sharing safe:
  *
  * 1. geometry: a row holds each engine's whole struct, and every track's row and every slot's row is its own;
- * 2. six tracks at once with six different engines, chords and sustained notes (FM6, DRUM, WHEEL, ADDITIVE,
- *    NOISE, FM6): all of them take voices and the mix stays inside 16 bits;
+ * 2. five tracks at once with five different engines, chords and sustained notes (FM6, DRUM, WHEEL, ADDITIVE,
+ *    NOISE): all of them take voices and the mix stays inside 16 bits;
  * 3. engine switch under held notes (FM6 -> DRUM): the switch waits for the fade, the old engine's voices have
  *    ended at the block it changes on, and the arena row is cleared before the new engine's first note;
  * 4. DRUM -> FM6 with a hit still ringing: the lanes are dead before FM6 writes over them (no resurrected
  *    owner, no stale tail), and a switch back to DRUM starts from empty lanes;
- * 5. isolation: switching one track's engine leaves another track's FM6 notes and another slot's WHEEL state
+ * 5. isolation: switching one track's engine leaves the other tracks sounding and another slot's WHEEL state
  *    bit-identical;
  * 6. voice stealing (cap 8, twelve notes asked), UNISON while the engine is switched under it, and release:
  *    the pool drains to zero, so no arena slot is left holding a voice that no longer exists.
@@ -78,9 +78,8 @@ int main(void)
 {
     /* engines.c ENGINES[]: 12 FM6, 10 DRUM, 7 WHEEL, 15 ADDITIVE, 11 NOISE */
     static const uint8_t ENG[6] = {ENGI_FM6, ENGI_DRUM, 7u, ENGI_ADDITIVE, 11u, ENGI_FM6};
-    static const uint8_t CNT[6] = {3, 3, 2, 2, 1, 1};
-    static const uint8_t NOTE[6][3] = {{60, 64, 67}, {36, 38, 42}, {48, 55, 0}, {48, 55, 0}, {60, 0, 0}, {72, 0, 0}};
-    uint8_t row5[ENG_ARENA_BYTES];
+    static const uint8_t CNT[6] = {3, 3, 2, 2, 2, 1};    /* (FASE 1) five tracks: 3+3+2+2+2 = 12 (slot 5 unused) */
+    static const uint8_t NOTE[6][3] = {{60, 64, 67}, {36, 38, 42}, {48, 55, 0}, {48, 55, 0}, {60, 67, 0}, {72, 0, 0}};
     uint32_t i, j;
     int ok;
     int32_t peak = 0;
@@ -125,7 +124,7 @@ int main(void)
               before > after && before - after >= 4096u && before - after <= 8192u);
     }
 
-    /* 2. six tracks, six engines, chords and held notes */
+    /* 2. five tracks, five engines, chords and held notes */
     for (i = 0; i < NTRK; i++) {
         host_preset(&trk[i], ENG[i], 0);
         trk[i].p[P_LEVEL] = 70;
@@ -138,12 +137,11 @@ int main(void)
     ok = 1;
     for (i = 0; i < NTRK; i++)
         ok &= track_active(i) > 0;
-    check("all six engines took a voice (FM6, DRUM, WHEEL, ADDITIVE, NOISE, FM6)", ok);
-    check("the twelve notes are sounding (3+3+2+2+1+1)", voices_busy() == 12u);
-    check("six tracks and six engines render inside 16 bits", render(300, &peak));
+    check("all five engines took a voice (FM6, DRUM, WHEEL, ADDITIVE, NOISE)", ok);
+    check("the twelve notes are sounding (3+3+2+2+2)", voices_busy() == 12u);
+    check("five tracks and five engines render inside 16 bits", render(300, &peak));
 
     /* 3. FM6 -> DRUM under held notes: fade first, arena cleared before the new engine's first note */
-    memcpy(row5, eng_arena[5].b, sizeof row5);                       /* track 6 is FM6 too: not this switch's row */
     host_preset_req(&trk[0], ENGI_DRUM, 0);
     /* the keys are still down: they are asked for again and wait in the pending queue (voice.c trk_note_on), the
      * path the sequencer and the UI's load use; the switch replays them on the new engine */
@@ -165,8 +163,8 @@ int main(void)
         }
     }
     check("  the row was cleared: only the replayed notes' lanes carry an owner", ok);
-    check("  the other FM6 track still sounds (only its own row was cleared)",
-          track_active(5) > 0 && memcmp(row5, eng_arena[5].b, sizeof row5) != 0);
+    check("  the other tracks still sound (only this one's row was cleared)",
+          track_active(3) > 0 && track_active(4) > 0);
     check("  another track's WHEEL voices still sound on their own slot state",
           track_active(2) > 0 && slot_eng[VSLOT(&V(&trk[2], 0))] == 7u);
     ok = render(120, &peak);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (c) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* THE WHOLE INSTRUMENT UNDER LOAD (FASE 2/9): six parts playing at once, twelve voices, six different engines,
+/* THE WHOLE INSTRUMENT UNDER LOAD (FASE 2/9): five parts playing at once, twelve voices, five different engines,
  * the sends and their buses, the master EQ, the modulation matrix and the LFO, an ARP step and the sequencer,
  * knobs and presets changing while it sounds, a release and a steal in the same block -- and each part's own
  * output checked apart from the mix.
@@ -115,10 +115,10 @@ static void load_scene(uint32_t with_eq)
     asleep_hit = 0;
 }
 
-static void two_notes(uint32_t p)
+static void two_notes(uint32_t p)                       /* (FASE 1) 3+3+2+2+2: twelve over five parts */
 {
-    trk_note_on(&trk[p], 40u + p * 5u, 104u);
-    trk_note_on(&trk[p], 52u + p * 5u, 96u);
+    uint32_t k, n = p < 2u ? 3u : 2u;
+    for (k = 0; k < n; k++) trk_note_on(&trk[p], (uint8_t)(40u + p * 5u + 12u * k), k ? 96u : 104u);
 }
 
 int main(void)
@@ -143,7 +143,7 @@ int main(void)
     denies0 = voice_denied;
     printf("load: five parts, five engines, %u gated, master EQ %d, FX on 4 parts, ARP+SEQ running\n",
            voices, master_eq.active);
-    check("five parts hold ten gated voices at once", voices == 10u);
+    check("five parts hold twelve gated voices at once (3+3+2+2+2)", voices == 12u);
     check("the five parts really carry five different engines",
           trk[0].engine != trk[1].engine && trk[1].engine != trk[2].engine && trk[2].engine != trk[3].engine &&
           trk[3].engine != trk[4].engine &&
@@ -206,8 +206,8 @@ int main(void)
         rms[p] = rms_of(out, 2u * CTL);
         printf("load: solo T%u  rms %7.1f  peak %6d\n", p + 1u, rms[p], peak_of(out, 2u * CTL));
     }
-    check("every one of the six parts carries signal on its own output",
-          rms[0] > 100.0 && rms[1] > 100.0 && rms[2] > 100.0 && rms[3] > 100.0 && rms[4] > 100.0 && rms[5] > 100.0);
+    check("every one of the five parts carries signal on its own output",
+          rms[0] > 100.0 && rms[1] > 100.0 && rms[2] > 100.0 && rms[3] > 100.0 && rms[4] > 100.0);
 
     /* ---- the buses: with every part muted the returns must still ring (the sends feed them) ----------- */
     for (p = 0; p < NPART; p++)

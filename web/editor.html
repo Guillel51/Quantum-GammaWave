@@ -2809,7 +2809,7 @@ function makeMockDevice(opt = {}) {
     clearSteps(); st.p[29] = 16;
   });
   /* the power-on sounds (engines.c TRK_DEF): ACID, PAD, PULSE LD, DRUM-X, PHASE, WHEEL */
-  [[1, FM6_E, 4], [2, 3, 3], [3, 10, 0], [4, 2, 0], [5, 7, 0], [0, 0, 4]].forEach(([i, e, p]) => { st.sel = i; setEngine(e); applyPreset(p); });
+  [[1, FM6_E, 4], [2, 3, 3], [3, 10, 0], [4, 2, 0], [0, 0, 4]].forEach(([i, e, p]) => { st.sel = i; setEngine(e); applyPreset(p); });
   /* the device powers on with its sequencers empty; the mock starts as a little demo to look at: track 1 with
      the ACID pattern, track 4 with BEAT (as SEQ > PATTERNS would load them), pads left, lead right */
   st.sel = 3; loadPattern(11);

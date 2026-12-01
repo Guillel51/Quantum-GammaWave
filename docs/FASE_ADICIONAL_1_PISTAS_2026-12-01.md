@@ -94,6 +94,21 @@ No se ha bajado ningún volumen ni se ha tocado la resolución de las muestras p
   `voice_steal_test`, `audio_stress`, `ui_render.c`.
 - `tests/five_live_golden.txt` regenerado con la escena de cinco pistas (3+2+3+1+1 = 10 voces).
 - `tests/ui_pixels.txt` rebasado: 3 449 frames; el MIXER tiene cinco columnas y la portada dice v2.42.1.
+- `tests/golden.txt` rebasado: 32 de 320 renders de audio cambian. Causa medida: `voice_boot` reparte el pool como
+  `share = VDEAD / NPART`, 16/6 = 2 slots por parte con seis y 16/5 = 3 con cinco; el acorde de tres notas de cada
+  render cabía en la ventana propia con cinco y con seis pedía prestado un slot, así que las notas caen en slots
+  distintos y los motores con estado por slot (WHEEL, ADDTV, NOISE) arrancan de otro estado. Es más polifonía por
+  parte, no menos: los health checks del test (pico, DC, saturación, voces libres, silencio final) pasan en los 320.
+
+## 6.b La una fila roja de la suite
+
+`tests/target_budget.py` marca `fm1_timer5_irq` en 1 389 (presupuesto 500). En `d21aaee3`, compilado en esta misma
+máquina con el mismo toolchain, esa fila daba 500. No se ha rebasado el presupuesto. La función tiene las mismas
+instrucciones (1 147 contra 1 151) y las mismas 65 llamadas que antes; lo que cambia es la dirección de la cabecera
+del bucle de entrada MIDI, que pasa a cubrir 361 instrucciones de código recto que el compilador colocó entre la
+cabecera y la rama de vuelta. El modelo mide spans por dirección: el número sube por colocación de bloques, no por
+trabajo por iteración. Clase de la medida: estimación estática sobre el desensamblado del AC791N, no una medida del
+FM-1. Pendiente: afinar el modelo (no contar el código que la rama de entrada salta) o reordenar el bloque.
 
 ## 7. Inventario
 
@@ -104,5 +119,7 @@ proyectos FUNC de cinco y de seis pistas abren; el generador reparte roles entre
 Se va, con motivo: el rol TEX (vivía en la sexta), el sexto mute de pista (la sexta tecla negra queda libre),
 la sexta columna del MIXER en HOME.
 
-Pendiente: binario WASM/emulador y sitio regenerados (sin `emcc` en este entorno); medición en la unidad física
-(no autorizada aquí: nunca se escribe el FM-1).
+Existe: el emulador WASM de esta versión (`sh web/emu/build.sh`, `emcc` 6.0.11 desde `$HOME/emsdk`), 1 385 673 B,
+build `ffe482e95f93`; el sitio y el Firmware Hub se escriben desde el paquete con `tools/make_release.py --sync`.
+
+Pendiente: la medición en la unidad física (no autorizada aquí: nunca se escribe el FM-1).
