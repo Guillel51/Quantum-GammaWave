@@ -40,7 +40,14 @@ MEMORY
      * is gone; the 2 688 B the origin moves up are what the call window needs after the XIP code shrank
      * (5 612 B of the 8 192 required), and the length drops the same so the guard band at 0x01C76800
      * stays where it is. */
-    RAMTEXT (rwx): ORIGIN = 0x01C735A0, LENGTH = 0x3260   /* (FASE ADICIONAL 3, 2.42.3) up 512 B, length down the same, the guard band at 0x01C76800 unmoved: the delay's
+    RAMTEXT (rwx): ORIGIN = 0x01C739A0, LENGTH = 0x2E60   /* (FASE 6, 2.42.10) up 1 KiB, length down the same, the guard band at 0x01C76800 unmoved:
+                                                           * the four FX badges (the chorus, the phaser, the flanger, the
+                                                           * distortion), the ENV's lit edge and the chorus pages' own
+                                                           * rate grew the XIP code ~600 B and the call window fell to
+                                                           * 7 580 B of the 8 192 required; it is 8 604 B now. The
+                                                           * window is 11 872 B; the glyph LUTs (hc_tab, 1 548 B) go
+                                                           * back to .bss, which has the room, so the cold tail fits. */
+                                                           /* (FASE ADICIONAL 3, 2.42.3) up 512 B, length down the same, the guard band at 0x01C76800 unmoved: the delay's
                                                            * guard, its sliced clear and the breadcrumbs grew the XIP code
                                                            * by 472 B and the call window fell to 7 876 B of 8 192 (8 388
                                                            * now); the window keeps the RAM code (3 940 B) in 12 896 B. */

@@ -1359,7 +1359,10 @@ static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t
  * 256-entry table made once per font in RAM (symbol | length << 8; 0 = a longer code: bit by bit). The
  * stream is read in order, so rows outside the clip are decoded and dropped; a run spans rows */
 #define HC_FONTS 3                       /* the codes: the faces M and L (gen_aa_font.py HUFF), the icons (AI_HC) */
-static struct { const uint8_t *hc; uint16_t lut[256]; } hc_tab[HC_FONTS] __attribute__((section(".bss.ramdata")));
+/* (FASE 6, 2.42.10) BACK IN .bss. The glyph LUTs sat in the RAMTEXT tail when the main RAM was full; they are 1 548 B
+ * and .bss has room now (84.7 of 96 KiB), while the tail was 280 B short of the FX badges and the call window needed
+ * its 1 KiB. Plain .bss is the same RAM, zeroed at boot and built before the first glyph, as before. */
+static struct { const uint8_t *hc; uint16_t lut[256]; } hc_tab[HC_FONTS];
 /* (2.5.0) the tables are built on the main loop as a face is first decoded, and nothing in the audio ISR asks for
  * them: they sit in the RAMTEXT tail, out of the 96 KiB window, at the same SRAM speed. */
 /* (1.3.2) A "last slot used" cache in front of this search was built and measured: +16 B of XIP (the binding region)
