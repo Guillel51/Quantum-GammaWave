@@ -2,17 +2,17 @@
  {
   "version": "2.42.5",
   "file": "felucca-2.42.5.fwsc",
-  "sha256": "18c9bab7f5c4b2f26e5cbe36a0d16f0992470f7684026737831a8c59c5ca04fa",
+  "sha256": "be210a6ef47fbba09afd1d3cdfd0b3a86f5b7eb2baeb362cb17186406e931f38",
   "size": 610946,
   "build": {
    "artifacts": {
     "felucca-2.42.5.fwsc": {
      "bytes": 610946,
-     "sha256": "18c9bab7f5c4b2f26e5cbe36a0d16f0992470f7684026737831a8c59c5ca04fa"
+     "sha256": "be210a6ef47fbba09afd1d3cdfd0b3a86f5b7eb2baeb362cb17186406e931f38"
     },
     "felucca.bin": {
-     "bytes": 582340,
-     "sha256": "a860db0c7b8c1b24c91372cdaaaf776e2347cb460831e1ed778812bbca678c4e"
+     "bytes": 582244,
+     "sha256": "7355d186882292cfe13ef7daa9a10947551aa733c1fcab3426c404d7d4872f24"
     },
     "loader/ota.bin": {
      "bytes": 7790,
@@ -24,13 +24,13 @@
     "identity": "FM-1_965",
     "notes": [
      ".ram_text: 1193 insns, no calls",
-     "image 582340 B; RAM .data+.bss 91072 B of 98304; pool 309128 B, spare 11360 B; LOWBUF 25248 B of 32768",
-     "XIP code 464068 B, constants 113480 B",
-     "RAM code 3940 B of 12384; calls reach 8636 B past the code's end",
+     "image 582244 B; RAM .data+.bss 89524 B of 98304; pool 309128 B, spare 11360 B; LOWBUF 25248 B of 32768",
+     "XIP code 463972 B, constants 113480 B",
+     "RAM code 3940 B of 12896; calls reach 8220 B past the code's end",
      "register access: hal/ only (src/, loader/ clean)"
     ]
    },
-   "commit": "07ea100cf9c9edc5a293b5c331c053cf4953efb0",
+   "commit": "0c4af364265de6afc15806a3435f039c35d57caa",
    "config": {
     "FELUCCA_CDC": "default",
     "FELUCCA_CDC_DEFAULT": "default",
@@ -51,7 +51,7 @@
    },
    "dirty": [],
    "emulator": {
-    "commit": "07ea100cf9c9",
+    "commit": "9a82e7b1e58f",
     "version": "v2.42.5",
     "wasm_bytes": 1388277,
     "wasm_sha256": "c1ab6dcc80ef8f71a46b318c69e6e941972e5ed8da196e7cc9eaded4ca32617e"
@@ -77,8 +77,8 @@
    "version": "v2.42.5"
   },
   "emulator": {
-   "built": "2026-12-02T09:11:22Z",
-   "commit": "07ea100cf9c9",
+   "built": "2026-12-02T09:13:00Z",
+   "commit": "9a82e7b1e58f",
    "config": {
     "EMU_CFLAGS": "",
     "EMU_OPT": "-O2",
