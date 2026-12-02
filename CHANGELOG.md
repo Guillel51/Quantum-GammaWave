@@ -1,3 +1,30 @@
+## v2.42.9 — FASE 5/8: la medida de niveles sube de C4/v100 a todo el teclado y toda la velocidad
+
+Bump incremental sobre `v2.42.8`. Informe completo en `docs/FASE_5_8_VOCES_2026-12-02.md`.
+
+**Lo que cambia el árbol.** `tests/preset_levels` era una medida que la suite compilaba y **nunca ejecutaba**, con una
+nota, una velocidad y 1,5 s: un preset mudo al fondo del teclado, sordo a la velocidad o pasado de escala pasaba
+verde. Ahora tiene `--scan`, y es puerta en `tests/run_tests.sh`: cada preset a **C2/C4/C6** y **velocity 1/100/127**,
+con sustain y cola tras NOTE OFF, sobre piscina de voces y estado de FX limpios. Falla si algo recorta, si algo es
+mudo, o si la velocidad no hace nada.
+
+**Lo que la puerta encontró y se corrigió en el acto.** El arnés sufría contaminación: la piscina y la línea de delay
+del preset anterior seguían sonando dentro del render siguiente (ASHRAM leía el mismo nivel a velocity 1 y 127 porque
+medía la nota anterior). Se limpia con `voices_boot()` y el clear propio del firmware, `fx_trip(0, CTL)`: con eso
+ASHRAM da −80 dB a v1 y −35 dB a v127. Queda **una** excepción legítima en lista blanca —`FM6 4 PAD`, un parche DX
+con KVS 0 en todos los operadores— y cualquier otro preset que ignore la velocidad falla.
+
+**Resultado medido (host x86-64):** 302 presets, **0 recortes a velocity 127, 0 mudos en C2/C4/C6**, 0 velocidades
+ignoradas fuera de la lista; la tabla por motor está en el informe (§1). La tabla de niveles (`preset_level.c`) se
+deja: regenerada con la medida limpia mueve 16 índices de 302, todos ≤ 2 pasos (≤ 0,5 dB), con la misma mediana
+(−18,6 dB) y los mismos 21 presets fuera de ±3 dB — mover medio decibel no mejora nada audible.
+
+**Inventario:** 302 presets y la distribución del encargo, exacta (73/34/29/25/22/18/24/37/26/14). Ningún índice de
+nivel falta: los huecos son motores retirados. No se retira ni se añade ningún preset en esta fase.
+
+**Cambio de motor:** el ANALOG → LOFI que quedó abierto a **1,55×** mide hoy **0,14×** (454 frente a 3 190 de textura
+asentada) y el peor caso de los tres cambios es **0,53×**: el crossfade `XF_ENG` (11,6 ms) y la referencia contra la
+textura del motor nuevo lo cierran, sin voces extra.
 ## v2.42.8 — FASE 4/8: la medida de CPU, corregida y con fuente
 
 Bump incremental sobre `v2.42.7`. El informe completo está en `docs/FASE_4_8_CPU_2026-12-02.md`. Todas las cifras

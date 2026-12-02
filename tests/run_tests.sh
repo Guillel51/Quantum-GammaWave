@@ -216,6 +216,15 @@ run "evidence index: docs/EVIDENCE.md is exactly what docs/VALIDATION_MATRIX.md 
 # aftertouch its matrix never got, 1.5.19 to 1.12.11). The tables are read, so the count is a test.
 run "factory presets: every x[] fits its six slots" python3 tests/preset_slots_test.py
 
+# (FASE 5/8) THE LEVELS, NOT ONLY AT C4 AND VELOCITY 100. tests/preset_levels was a measurement nobody ran in
+# this suite: one note, one velocity, one second and a half, and a sound could be silent at the bottom of the
+# keyboard, dead to velocity or past full scale and the run stayed green. --scan renders every preset at C2 / C4 /
+# C6 and at velocity 1 / 100 / 127 on a clean pool and a clean FX state, and gates the three things the bank must
+# not do: clip, go silent on a note, or ignore the player (one DX pad with KVS 0 is listed with its reason).
+$CC -O2 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/preset_levels" tests/preset_levels.c -lm
+run "factory presets: C2 / C4 / C6 and velocity 1..127, nothing clips, nothing is silent, velocity is not ignored (level scan)" \
+    "$OUT/preset_levels" --scan
+
 $CC -Ibuild/gen -Ifirmware/src -o "$OUT/storage_test" tests/storage_test.c
 run "flash storage (A/B, torn writes)" "$OUT/storage_test"
 
