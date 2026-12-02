@@ -1359,7 +1359,12 @@ static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t
  * 256-entry table made once per font in RAM (symbol | length << 8; 0 = a longer code: bit by bit). The
  * stream is read in order, so rows outside the clip are decoded and dropped; a run spans rows */
 #define HC_FONTS 3                       /* the codes: the faces M and L (gen_aa_font.py HUFF), the icons (AI_HC) */
-static struct { const uint8_t *hc; uint16_t lut[256]; } hc_tab[HC_FONTS] __attribute__((section(".bss.ramdata")));
+/* (FASE ADICIONAL 4, 2.42.5) back to plain .bss: it is a lazily built cache (the LUT is rebuilt whenever the font
+ * changes) read by the main loop, never by the ISR, and it sat in the RAMTEXT tail for the RAM window's sake when
+ * that window was the tight one. Now the tight one is RAMTEXT -- the call window from the RAM code needs 8 KiB past
+ * the XIP code's end and 1 560 B of this table inside it did not leave room -- so the table pays its 1 560 B out of
+ * the 96 KiB window, which has 8.7 KiB spare, and the RAMTEXT tail gets them back. */
+static struct { const uint8_t *hc; uint16_t lut[256]; } hc_tab[HC_FONTS];
 /* (2.5.0) the tables are built on the main loop as a face is first decoded, and nothing in the audio ISR asks for
  * them: they sit in the RAMTEXT tail, out of the 96 KiB window, at the same SRAM speed. */
 /* (1.3.2) A "last slot used" cache in front of this search was built and measured: +16 B of XIP (the binding region)
