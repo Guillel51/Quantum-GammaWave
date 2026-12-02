@@ -74,7 +74,19 @@ ASan/UBSan sobre el test de estrés: **0 errores de memoria**. UBSan sí señala
 `eng_formant.c`): son el idioma de saturación del DSP, no de esta fase, y no se tocan aquí porque cambiarían el
 sonido. Queda declarado.
 
-## 4. Regresión de lo que ya existía
+## 4. Lo que costó (AC791N build, `build.sh --release 2.42.3`; no es una medida del FM-1)
+
+| | v2.42.2 | v2.42.3 | |
+|---|---|---|---|
+| imagen | 581 284 B (3 022 libres) | **581 824 B (2 482 libres)** | +540 B |
+| RAM `.data+.bss` | 89 492 B de 98 304 | 89 524 B de 98 304 | +32 B |
+| XIP código | 463 332 B | **463 804 B** | +472 B |
+| XIP constantes | 113 160 B | 113 228 B | +68 B |
+
+`app.ld`: RAMTEXT sube 512 B (`0x01C733A0` → `0x01C735A0`, longitud `0x3460` → `0x3260`); la guarda en
+`0x01C76800` no se mueve y la ventana de llamada vuelve a 8 388 B de los 8 192 exigidos.
+
+## 5. Regresión de lo que ya existía
 
 - `dly_echo_test` (tren de ecos del FX>DLY), `pops_test` (19 escenarios sin discontinuidad), `chorus_rate_test`:
   **PASS** con los cambios aplicados.
@@ -82,7 +94,7 @@ sonido. Queda declarado.
   neutral, 4 259 224 medidas de alineación con **0 desviaciones**; `tests/ui_pixels.txt` rebasado (versión) y
   después **3 449/3 449 idénticos**.
 
-## 5. Pendiente real
+## 6. Pendiente real
 
 - El crash de la pantalla roja **no tiene todavía una causa reproducida**: se ha mejorado la captura (breadcrumbs)
   y se han corrido los escenarios de estrés sin reproducirlo. Un fallo que solo aparece en la unidad sigue
