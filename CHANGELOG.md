@@ -1,3 +1,42 @@
+## v2.42.13 — FASE 8: los iconos y los keycaps salen de XIP, y el margen que queda medido
+
+Bump sobre `v2.42.12`, sin cambios de comportamiento: los mismos píxeles, los mismos sonidos, el mismo contrato.
+Lo que cambia es dónde viven tres tablas frías y cuánto sobra después.
+
+**Lo que se movió.** `AI12_DATA` (las 114 celdas de icono de 12 px), `AI16_DATA` (32 de 16 px) y `KC_DATA` (las
+píldoras de tecla y los badges) eran los últimos bloques de bits con **copia cero**: se leían desde XIP con el
+decodificador Huffman que comparten. Ahora viajan LZ4 dentro de `LZ4_TAB_BLOB`, `lz4_tables_init()` los reconstruye
+en `.bss` en el arranque y `cv_alpha_hc()` —el único camino por el que se lee una celda— llama a
+`lz4_tables_need()` antes de tocar el flujo, igual que ya hacía con las caras. El pase de empaquetado compila los
+bytes que empaqueta (`-DQG_PRESET_SOURCE`), `gen_lz4_tables.py` descomprime su propia salida y aborta si un byte no
+coincide, y los lectores siguen escribiendo `AI12_DATA`/`KC_DATA`: es una macro con el tipo del arreglo.
+
+**El número.** Imagen **581 344 B de 584 306**, **2 962 B libres** contra el suelo de **2 048** (v2.42.12 dejaba
+2 506: **+456 B**). RAM **92 976 de 98 304**, **5 284 B libres** contra 4 096; pool 10 016 libres, lowbuf 2 572.
+Los 7 956 B de `.bss` que piden las tres copias existen desde v2.40.0, cuando los nombres de los presets salieron
+de esa ventana; hasta hoy esa RAM no tenía destino que ahorrara XIP.
+
+**Por qué 456 y no más, medido.** Las tres tablas ya venían codificadas con Huffman: LZ4 sólo devuelve el 6-9 %
+(`AI12` 4 024 → 3 746, `AI16` 1 954 → 1 897, `KC` 1 982 → 1 813). Lo que queda en el árbol, con su precio:
+
+| tabla fría | XIP que devuelve | RAM que pide | decisión |
+| --- | --- | --- | --- |
+| `AF_S_DATA` (cara de 12 px) | **412 B** | 8 920 B | **no**: dejaría RAM en 4 324 B, 228 sobre su suelo, y come el margen de la fase siguiente |
+| `AI24_DATA` | 3 B | 220 B | no |
+| `str1.1` (las 2 670 cadenas de la UI) | **14 115 B** con zlib / 7 706 con LZ4 | **25 600 B** | no: no hay ventana de ese tamaño, y empaquetarlas a 6 bits rompería los `const char *` de todo el árbol |
+| `GENRE` / `DSTYLE` / `RECIPE` / `GP` | ~1,8 KB entre las cuatro | ~4,5 KB | no en esta fase: guardan `const char *` (relocación), hay que cambiarles el campo de nombre primero |
+
+Del lado del código no hay nada gratis: 1 475 funciones, **2 B** de relleno de alineación en todo `.text`, 110 B de
+cuerpos duplicados y `-Oz` con `-inline-threshold=1` ya aplicados (`-flto` se midió peor, 7 144 B más, y está
+documentado en `tools/build.py`).
+
+**Los píxeles son los mismos.** La barrida de render (2 170 pantallas × paletas) no encuentra ni un hallazgo de
+lint ni una alineación fuera; `text_ref_test` compara 6 732 cadenas × caras × paletas contra el renderizador de
+referencia con **0 píxeles distintos**, y `ui_nav_test` recorre 14 estados con **0 diferencias** contra un redibujo
+completo. La base de píxeles se regrabó sólo por la versión que llevan la cabecera y la consola.
+
+**Lo demás, igual que en v2.42.12.** Mismos nueve sonidos nuevos, mismas categorías (309), misma tabla de niveles,
+mismo instalador que acepta la etiqueta con o sin «v».
 ## v2.42.12 — FASE 7: nueve sonidos que enseñan lo que ADDTV, DRUM y WHEEL saben hacer, y el slot que los pagó
 
 La fase 5/8 dejó declarado un pendiente: los tres motores que el banco no estaba enseñando. Esta release lo cumple
