@@ -1,7 +1,7 @@
 [
  {
-  "version": "2.42.19",
-  "file": "felucca-2.42.19.fwsc",
+  "version": "2.42.20",
+  "file": "felucca-2.42.20.fwsc",
   "sha256": "bc2a0ac54d1806249824d21043625499307fccc25c1a633b7256f81d000978a5",
   "size": 610879,
   "build": {
@@ -30,7 +30,7 @@
      "register access: hal/ only (src/, loader/ clean)"
     ]
    },
-   "commit": "6a388b1608dceb59ab555d8c8d5cd158150e7dfd",
+   "commit": "5056a3c63f70af6b8c8f51271b3b80e9dbc69c16",
    "config": {
     "FELUCCA_CDC": "default",
     "FELUCCA_CDC_DEFAULT": "default",
@@ -51,10 +51,10 @@
    },
    "dirty": [],
    "emulator": {
-    "commit": "6a388b1608dc",
-    "version": "v2.42.19",
+    "commit": "5056a3c63f70",
+    "version": "v2.42.20",
     "wasm_bytes": 1400628,
-    "wasm_sha256": "2ac5478e6697f366de8f1776f1bfced0c4fde95b9b835d89edaa49ba209e6caf"
+    "wasm_sha256": "57b6b4682461e61b0a5c30fb7b637a7479271e8d3d8ee141fbc38d9ce7b67301"
    },
    "identity": "FM-1_965",
    "package": "felucca-2.42.20.fwsc",
@@ -74,11 +74,11 @@
     "path": "/workspace/homes/c6126fe6ac7b23ba4c56264f/.jieli/toolchain",
     "version": "clang version 4.0.1 () ()"
    },
-   "version": "v2.42.19"
+   "version": "v2.42.20"
   },
   "emulator": {
-   "built": "2026-12-02T23:00:18Z",
-   "commit": "6a388b1608dc",
+   "built": "2026-12-02T23:01:44Z",
+   "commit": "5056a3c63f70",
    "config": {
     "EMU_CFLAGS": "",
     "EMU_OPT": "-O2",
@@ -88,10 +88,18 @@
    "emcc": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)",
    "identity": "FM-1_965",
    "schema": "qg1-emu-1",
-   "version": "v2.42.19",
+   "version": "v2.42.20",
    "wasm_bytes": 1400628,
-   "wasm_sha256": "2ac5478e6697f366de8f1776f1bfced0c4fde95b9b835d89edaa49ba209e6caf"
+   "wasm_sha256": "57b6b4682461e61b0a5c30fb7b637a7479271e8d3d8ee141fbc38d9ce7b67301"
   },
+  "manifest": "felucca-2.42.20.fwsc.manifest.json"
+ },
+ {
+  "version": "2.42.19",
+  "file": "felucca-2.42.19.fwsc",
+  "sha256": "bc2a0ac54d1806249824d21043625499307fccc25c1a633b7256f81d000978a5",
+  "size": 610879,
+  "build": null,
   "manifest": "felucca-2.42.19.fwsc.manifest.json"
  },
  {
@@ -125,13 +133,5 @@
   "size": 610879,
   "build": null,
   "manifest": "felucca-2.42.15.fwsc.manifest.json"
- },
- {
-  "version": "2.42.14",
-  "file": "felucca-2.42.14.fwsc",
-  "sha256": "0e060e87978947c096a02054276a4365df43ffda7f45de9dff2612ab32495562",
-  "size": 610946,
-  "build": null,
-  "manifest": "felucca-2.42.14.fwsc.manifest.json"
  }
 ]
