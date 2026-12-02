@@ -2,17 +2,17 @@
  {
   "version": "2.42.19",
   "file": "felucca-2.42.19.fwsc",
-  "sha256": "e3db7c03eb6d7051fe65573568d14a476d84665dfb7879a06af9cccce83c91ad",
+  "sha256": "344bcfb505fd1b2fb891ce2d3c28b10d2b86eb172ba674a78321ce13c126c050",
   "size": 610879,
   "build": {
    "artifacts": {
     "felucca-2.42.19.fwsc": {
      "bytes": 610879,
-     "sha256": "e3db7c03eb6d7051fe65573568d14a476d84665dfb7879a06af9cccce83c91ad"
+     "sha256": "344bcfb505fd1b2fb891ce2d3c28b10d2b86eb172ba674a78321ce13c126c050"
     },
     "felucca.bin": {
      "bytes": 581460,
-     "sha256": "aea1b9720d189d551b04999db0cbbc00029502765d6784fb4dbd22295e02ad5c"
+     "sha256": "27a002743c68a75e1150a48aa122a4a26c5886cea66f46945750c9f9481c4ae7"
     },
     "loader/ota.bin": {
      "bytes": 7723,
@@ -24,13 +24,13 @@
     "identity": "FM-1_965",
     "notes": [
      ".ram_text: 1193 insns, no calls",
-     "image 581460 B; RAM .data+.bss 95196 B of 98304; pool 310496 B, spare 10016 B; LOWBUF 30196 B of 32768",
+     "image 581460 B; RAM .data+.bss 93328 B of 98304; pool 310496 B, spare 10016 B; LOWBUF 30196 B of 32768",
      "XIP code 465816 B, constants 110852 B",
      "RAM code 3940 B of 11072; calls reach 8200 B past the code's end",
      "register access: hal/ only (src/, loader/ clean)"
     ]
    },
-   "commit": "e4b7b6cdc6f3c447a08bfb0c9a57e8f66b634df5",
+   "commit": "fe19dc98f7dafb588093fd1d7cf065c08b154a53",
    "config": {
     "FELUCCA_CDC": "default",
     "FELUCCA_CDC_DEFAULT": "default",
@@ -51,7 +51,7 @@
    },
    "dirty": [],
    "emulator": {
-    "commit": "e4b7b6cdc6f3",
+    "commit": "fe19dc98f7da",
     "version": "v2.42.19",
     "wasm_bytes": 1400628,
     "wasm_sha256": "2ac5478e6697f366de8f1776f1bfced0c4fde95b9b835d89edaa49ba209e6caf"
@@ -77,8 +77,8 @@
    "version": "v2.42.19"
   },
   "emulator": {
-   "built": "2026-12-02T22:33:09Z",
-   "commit": "e4b7b6cdc6f3",
+   "built": "2026-12-02T22:45:15Z",
+   "commit": "fe19dc98f7da",
    "config": {
     "EMU_CFLAGS": "",
     "EMU_OPT": "-O2",
