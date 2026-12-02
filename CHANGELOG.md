@@ -1,3 +1,52 @@
+## v2.42.12 — FASE 7: nueve sonidos que enseñan lo que ADDTV, DRUM y WHEEL saben hacer, y el slot que los pagó
+
+La fase 5/8 dejó declarado un pendiente: los tres motores que el banco no estaba enseñando. Esta release lo cumple
+con nueve sonidos —tres por motor—, cada uno en una esquina que las tablas no usaban, todos medidos por la puerta
+`preset_levels --scan` y con las tres bases (tabla de niveles, contadores y categorías) regeneradas desde la medida
+nueva. El banco pasa de **302 a 311 entradas**: 309 navegables más los dos kits legacy de DRUM.
+
+**ADDTV, 14 -> 17.** `ODD COLUMN` deja SPECTR en 118 sin DRIVE, el único sitio del banco donde el espectro se abre
+del todo y la saturación no lo recorta. `FURNACE REED` (DRIVE 84, SUB 40, RES 52) muestra la saturación dentro del
+motor aditivo. `DEEP LATTICE` junta STRETCH 122 con SUB 102: el estiramiento de parciales que ningún sonido llevaba
+al extremo.
+
+**DRUM, 18 -> 21.** `RUST KIT` dobla a FOLD 62 con DRIVE 52 (el banco sólo usaba el plegado de pasada). `DEEP HOUSE`
+lleva DECAY a 116 con TUNE 38, la cola larga y grave que ningún kit tenía. `SWARM KIT` combina MORPH 112, FM 40 y
+NOISE 92: los tres motores del kit a la vez.
+
+**WHEEL, 22 -> 25.** `SUB TONE` es la barra de pedal sola (REG 0, SUB 8) con un swell lento. `PERC 3RD` pone la
+percusión delante (PERC 4, CLICK 70). `BROKEN ROTOR` es el rotor con drive (ROTOR 2, DRIVE 92) en mono, que el banco
+sólo hacía limpio.
+
+**La puerta de niveles, los 311.** `--scan` renderiza cada preset en C2/C4/C6 y a velocidad 1/100/127: **0 recortes,
+0 mudos, 0 que ignoren la velocidad**. La auditoría de estructura (`preset_audit_test`) paró `SUB TONE` con SUB = 14,
+fuera del rango -8..8 del motor; es 8 —el máximo del rango— y el sonido sigue siendo la barra de pedal sola.
+
+**El pack del banco, reempaquetado desde los bytes del compilador** (el árbol traía el header generado de un estado
+anterior), volvió a pasar su propia verificación byte a byte y enseñó lo que la puerta de velocidad tenía delante:
+no era un pad de FM6 con KVS 0 sino **cuatro** (`VIBES`, `WARM PAD`, `GLASS PAD`, `PAPER ORGAN`, 0,3..0,5 dB entre
+velocidad 1 y 127). Se añaden a la lista declarada de `tests/preset_levels.c`, con su nombre, como estaba `PAD`; el
+umbral de 0,5 dB no se toca y cualquier otro sonido que lo cruce sigue siendo rojo.
+
+**El slot pagó los sonidos.** Con los nueve presets el slot de aplicación quedaba en **1 814 B libres** contra el
+suelo de **2 048 B** de `tests/resources_test.py`. En vez de tocar el suelo se liberó espacio de verdad: catorce
+celdas de icono que ninguna pantalla, página ni test dibuja —las cinco baterías (sustituidas por la batería dibujada
+en v1.12.2), `x_usb`, `x_hpf`, `x_tstop`, `x_freeze` (features retiradas con la capa PERFORM), las flechas de octava
+y `x_matrix`/`x_gauge`/`x_dyn`— dejan de rasterizarse en 12, 16 y 24 px. `NOT_DRAWN` ya existía para `tape`: **702 B
+devueltos**, imagen **581 800 B de 584 306**, **2 506 B libres**. El suelo no se movió.
+
+**La tabla de niveles, con su causa.** `gen_preset_levels.py` corrige cada sonido contra la mediana del banco, y la
+mediana se movió al entrar nueve sonidos: **38 entradas se mueven un paso** (±1, ~0,1 dB; las mayores, ANALOG 62/63
++2/+4, FM6 31 −3 y ADDTV 10 +6) y las nueve nuevas entran con la suya (WHEEL 93/93/95, DRUM 93/82/106, ADDTV
+115/111/87). No hay sonido fuera del alcance del fader.
+
+**Categorías y nombres, de la misma fuente.** `gen_preset_categories.py` reescribe `docs/PRESET_CATEGORIES.md`,
+`web/preset_categories.json` y `build/gen/preset_cats.h`: **309/309** con una categoría primaria cada uno, y los
+nueve nombres van al final de `PRESET_NAMES` (offsets 3 182..3 267) para que ningún id existente se mueva.
+
+**Lo demás, igual que en v2.42.11.** Mismo chorus a la velocidad del DSP, mismo instalador que acepta la etiqueta con
+o sin «v», mismos emblemas de modelo, misma purga de versiones viejas en `release/` y `site/firmware/`.
+
 ## v2.42.11 — El chorus, una sola imagen: la copia duplicada fuera, y el slot otra vez sobre su suelo
 
 Bump sobre `v2.42.10`, del que no cambia ninguna promesa: mismo chorus a la velocidad del DSP (`CH_HZ_X100` vía
