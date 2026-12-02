@@ -288,7 +288,6 @@ static int32_t gnear_ct(int32_t deg, int32_t cdeg)        /* the chord tone near
 }
 
 /* -------------------------------------------------------------------------------------------------- drums --- */
-static uint32_t glevel(char c) { return c == 'X' ? 255u : c >= '1' && c <= '9' ? (uint32_t)(c - '0') * 26u : 0u; }
 /* (FASE 7 2026-12-02) THE GRIDS ARE NIBBLES. A step was a character in a 17-byte string per line; they are packed
  * two to a byte in gen_tables.c ('.' 0, the digit its value, 'X' 10). gp_ch() gives back the character glevel()
  * and the generators were already written against, and GP_USED() the "this lane exists" test the empty grids used
@@ -1115,10 +1114,7 @@ static void gen_mix(track_t *t, uint32_t r)
  * went to .bss because LOWBUF had no room for it (with the flash driver's buffer moved there the window kept 2 204 B,
  * and one that ends 28 B from its limit is a trap for the next buffer). (2.5.0) it is in the RAMTEXT tail instead:
  * idle SRAM nobody else was using, never touched by the audio ISR, so the 96 KiB RAM window gets its 2 176 B back. */
-/* (FASE 7 2026-12-02) THE KEPT STEPS LEAVE THE RAM CODE WINDOW. They are 2 176 B of cold state written by memcpy
- * between two generator runs, never touched by an interrupt: they sat in .bss.ramdata, inside RAMTEXT, where they
- * only ate the window the flash routines and the hot code share. Plain .bss, same RAM, 2 176 B of the window back. */
-static step_t gen_keep[2][NSTEP];
+static step_t gen_keep[2][NSTEP] __attribute__((section(".bss.ramdata")));
 static void section_store(uint32_t s);                  /* (song_main.c) */
 static int section_load(uint32_t s);
 static uint32_t section_bars(uint32_t s);

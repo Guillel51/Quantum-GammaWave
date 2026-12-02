@@ -434,7 +434,9 @@ static struct { uint16_t x, y, w, h; uint32_t hh, gen; uint8_t on; } cv_last;
  * share rows 26..46, and a per-window table would throw the shared rows away every time the window changed --
  * which is exactly what sent the whole 240 x 176 body again. One table of the panel's own rows needs no key: a row
  * whose pixels are the ones the panel already shows is not sent, whichever canvas drew it. */
-static uint32_t cv_rowh[CV_ROW_MAX];                 /* panel row -> hash of what the panel shows there */
+/* (FASE 7 2026-12-02) THE ROW CACHE TAKES THE WINDOW SEAT. 960 B of hashes the compositor writes and reads while
+ * drawing; it gives the same bytes back to main RAM as motion_base gave the window, so neither budget pays. */
+static uint32_t cv_rowh[CV_ROW_MAX] __attribute__((section(".bss.ramdata")));
 static uint8_t cv_rowv[CV_ROW_MAX];                  /* .. and whether that hash still describes the panel: a */
                                                      /* canvas that does not go through the table (the columns, */
                                                      /* the header, anything narrower than 240 or shorter than */

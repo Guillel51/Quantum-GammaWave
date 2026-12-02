@@ -9,9 +9,10 @@ cadenas viejas: 0 discrepancias.
 (v2.42.18 dejaba 1 334): **+1 512 B** y el suelo de 2 048 B vuelve a cumplirse, con **798 B** de sobra. Sin mover el
 umbral y sin tocar sonido: misma semilla, mismos niveles.
 
-De paso, `gen_keep` (2 176 B de estado frío del generador) salió de `.bss.ramdata` —dentro de la ventana `RAMTEXT`—
-a `.bss`: misma RAM, contada en otro sitio, y 2 176 B de ventana libres que permitieron subir `RAMTEXT` 64 B para
-que el alcance de llamadas desde RAM volviera a pasar (8 200 de 8 192). Ese margen de 8 B es lo próximo a recuperar.
+De paso hizo falta un intercambio para que el alcance de llamadas desde RAM volviera a pasar: bajó a 8 136 B y el
+suelo es 8 192, así que `RAMTEXT` subió 64 B (`0x01C73CC0`, largo `0x2B40`) pagándolo con `motion_base` (1 270 B)
+fuera de la ventana y `cv_rowh` (960 B) dentro. RAM `.data+.bss` 93 328 de 98 304, **4 976 libres**; alcance 8 200.
+Ese margen de 8 B es lo próximo a recuperar.
 ## v2.42.18 — FASE 6b: relieve en ADDITIVE > CHAR y WHEEL > CHAR
 
 Las dos páginas de carácter dejan de tener columnas sin borde. En ADDITIVE > CHAR cada armónico de la carretera
