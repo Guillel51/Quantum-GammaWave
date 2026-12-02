@@ -1,3 +1,54 @@
+## v2.42.7 — FASE 3/8: auditoría de memoria y 6 316 B devueltos al presupuesto SDK
+
+Bump incremental sobre `v2.42.6`. El informe completo, región por región, está en
+`docs/FASE_3_8_MEMORIA_2026-12-02.md`. Clase de toda medida: build AC791N (pi32v2 clang + ld) y arnés de host
+x86-64; nada de esto es una medida de la FM-1 física (AGENTS.md §4).
+
+**Medido antes de tocar nada** (mapa real del enlazador de v2.42.6):
+
+| Región | Usado / tamaño | Libre | Suelo |
+|---|---|---|---|
+| `.data+.bss` (presupuesto SDK) | 89 524 / 98 304 B (91,1 %) | 8 780 B | 4 KiB |
+| LOWBUF | 25 248 / 32 768 B (77,1 %) | 7 520 B | 1 KiB |
+| POOL | 309 128 / 327 680 B (94,3 %) | 11 384 B | 8 KiB |
+| NOINIT | 15 696 / 15 696 B | 0 B | 0 |
+| RAMTEXT | 12 664 / 12 896 B | 232 B | — |
+| XIP (imagen) | 582 244 / 584 306 B | 2 062 B | 2 048 |
+| Pilas (enlazador) | usuario 14 080 B, excepción 7 936 B, núcleo 1 7 168 B | — | — |
+
+**La auditoría encontró tres cosas y ninguna era una fuga.** No hay fragmentación (todo es estático y cada ventana
+tiene 0 B de hueco de alineación). No hay dos buffers que puedan compartirse sin demostrar antes que no coexisten:
+`sec_stage` lo toma el ISR por bandera (`ready`), `proj_scratch` vive durante todo un guardado/carga, `st_buf` es el
+staging de almacenamiento y `undo_st`/`mut_anchor`/`song_keep` son imágenes distintas del proyecto, no copias. Lo
+que sí había era **memoria de la UI pagando el presupuesto del SDK**: `AF_L_DATA_B` (la fuente de 26 px, 4 948 B,
+sólo la lee el dibujo del bucle principal) y `proj_drop_trk` (1 368 B, scratch del parseo de un proyecto de seis
+pistas) vivían en `.bss` mientras LOWBUF tenía 7 520 B sin usar y el POOL 11 384.
+
+**Lo que se movió, con la prueba de que es seguro.** `AF_L_DATA_B` → `.lowbuf` (main-loop, NOLOAD, con el ASSERT
+del enlazador detrás; la decodifica `lz4_tables_init()` desde `voices_boot()`, que corre *después* de que `main.c`
+limpie `_low_start.._low_end`, así que el orden de arranque no la pierde) y `proj_drop_trk` → `.pool`. Ninguno de los
+dos lo lee el ISR ni el núcleo 1: no hay memoria de audio movida y no se comparte nada entre núcleos.
+
+**Medido después** — el presupuesto SDK recupera **6 316 B**, y cada ventana sigue por encima de su suelo:
+
+| Región | Antes | Después | Diferencia |
+|---|---|---|---|
+| `.data+.bss` libre | 8 780 B | **15 096 B** | **+6 316** |
+| LOWBUF libre | 7 520 B | 2 572 B | −4 948 (suelo 1 024) |
+| POOL libre | 11 384 B | 10 016 B | −1 368 (suelo 8 192) |
+| NOINIT / RAMTEXT | 0 B / 232 B | 0 B / 232 B | sin cambio |
+| XIP libre | 2 062 B | 2 066 B | +4 |
+
+**Pilas, medidas y no supuestas.** El arnés de host (`tests/stack_watermark.c`, host x86-64) da la cadena más
+profunda en **4 991 B** de las 40 tramas de UI (la mezcla de seis pistas con todos los buses, 1 623 B; captura +
+empaquetado de proyecto, 0 B más que la trama de la escena), dentro de su presupuesto de 24 576 B. En el aparato las
+ventanas son del enlazador (14 080 / 7 936 / 7 168 B) y `fm1_stk_paint` mide el consumo real en la unidad; esa
+lectura sigue pendiente de hardware y se reporta como tal.
+
+**Píxeles.** El barrido completo da **3 465 fotogramas idénticos** con la versión anterior: la fase de memoria no
+mueve un píxel. Con la versión nueva cambian sólo los 48 fotogramas de ABOUT (paleta × escala), que imprimen
+`FELUCCA_VERSION`; la base se regrabó por eso y por nada más.
+
 ## v2.42.6 — el sitio publicado vuelve a seguir al firmware, y deja de depender del toolchain
 
 Bump incremental sobre `v2.42.5`. Lo medido y lo que falta está en
