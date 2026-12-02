@@ -1637,8 +1637,9 @@ static void fx_fader_bar(int32_t x, int32_t y, int32_t h, int32_t pct)
  * state with no way back: a screen drawn after another one started its bars from the peaks and the hold lines the
  * previous screen had left, so the sweep's frames (and the pixel baseline) depended on the order of the screens.
  * ui_fx_meter_reset() puts them back to nothing, which is exactly the state the device powers on with. */
-uint8_t fxm_vu[4], fxm_hold[4], fxm_hold_t[4];   /* (the harness's power-on resets them: see tests/ui_test.c) */
-int32_t fxm_trk = -1;
+static uint8_t fxm_vu[4], fxm_hold[4], fxm_hold_t[4];   /* (the harness's power-on resets them: it includes this
+                                                        * file, so it is the same translation unit) */
+static int32_t fxm_trk = -1;
 
 static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
 {
