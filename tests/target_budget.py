@@ -7,7 +7,15 @@ inside loops (every address range closed by a backward branch: the per-sample lo
 contain), and the hardware divides and calls in them. cost = the loop instructions, each weighted 4 per
 level of nesting (an inner loop runs several times per sample) and 1 + 8 for a divide (many cycles). A static count, not a cycle count: it changes only when the compiled code changes,
 so it is exact run to run, and it catches a render loop that grew (more work per sample, a new divide,
-something not inlined any more). Compared with tests/target_budget.txt at +10 %. The host
+something not inlined any more).
+
+(FASE 4/8) THE BODY IS WHAT THE LOOP RUNS, NOT WHAT IT SPANS. A span was every instruction between a loop's head
+and the branch back to it; code the compiler placed inside that range and the function reaches by a jump from
+before the head was charged as a per-iteration instruction. The body is now the set reachable from the head by
+fallthrough and by branches that stay inside the span -- a branch out of it ends that path. Measured on the
+v2.42.7 image, that corrected nine functions (BLOCK_PATH -29 %, lofi_render -26 %, drum_out -47 %); the budgets
+were re-taken from the corrected numbers, except fm1_timer5_irq's 500, which is kept (its line still reads over:
+the tick's pulse path IS reachable from its loop's head, so the 2.6x is not placement). Compared with tests/target_budget.txt at +10 %. The host
 CPU check (regress.c) is the primary one; this one sees the target compiler's code.
 
 What it measures: the work per sample of one function's own loops, as the target compiler emitted it.
@@ -118,10 +126,40 @@ def cost(insns):
         if m and lo <= int(m.group(1), 16) < a:
             h = int(m.group(1), 16)
             heads[h] = max(heads.get(h, a), a)
+    # (FASE 4/8) WHAT THE LOOP RUNS, NOT WHAT IT SPANS. A span was "every instruction between the head
+    # and the branch back", so straight-line code the compiler placed inside the range and the entry
+    # reaches by a jump from before the head was counted as a per-iteration instruction. That is how
+    # fm1_timer5_irq read 2.77x its budget while its loop ran a third of what the line charged (see
+    # docs/FASE_ADICIONAL_1_PISTAS_2026-12-01.md): block placement, not work. The body is now the set
+    # reachable from the head by fallthrough and by branches that stay inside the span -- a branch out
+    # of it ends that path, so the code it lands on is not charged to the loop.
+    at = {a: t for a, t in insns}
+    order = [a for a, _ in insns]
+    nxt = {order[i]: (order[i + 1] if i + 1 < len(order) else None) for i in range(len(order))}
+    body = {}
+    for h, e in heads.items():
+        seen, stack = set(), [h]
+        while stack:
+            a = stack.pop()
+            if a in seen or a not in at:
+                continue
+            seen.add(a)
+            t = at[a]
+            m = re.search(r"goto -?\d+ <[^>]*: ([0-9a-f]+) >", t)
+            if m:
+                tg = int(m.group(1), 16)
+                if h <= tg <= e:
+                    stack.append(tg)
+            if t.startswith("goto") or "{pc," in t or t.startswith("return"):
+                continue
+            nx = nxt.get(a)
+            if nx is not None and nx <= e:
+                stack.append(nx)
+        body[h] = seen
     n = divs = calls = 0
     w = 0
     for a, t in insns:
-        d = min(sum(1 for h, e in heads.items() if h <= a <= e), MAXD)
+        d = min(sum(1 for h, e in heads.items() if h <= a <= e and a in body[h]), MAXD)
         if not d:
             continue
         k = NEST ** (d - 1)
