@@ -5,6 +5,12 @@ Why: `grecipe_t.w[3]` held three `const char *` per recipe (twelve bytes each, t
 pointers named a word another recipe already owned; `ggenre_t.name` was another pointer per genre. Packing them
 into one blob per table and storing a 16-bit offset instead removes the pointer arrays and the repeated strings.
 
+MEASURED, NOT USED (2026-12-02, AC791N build): applied to the tree as it stood in v2.42.19 it made the image
+**larger**: code +488 B, constants -112 B, image +376 B, and the RAM call reach fell from 8 200 to 7 712 B. The
+compiler already merges identical string literals, so the repeated words cost nothing to begin with and only the
+pointer arrays were saved (180 B of `w[3]` plus 98 B of `name`), less than the accessor branches cost. It is kept
+because the measurement is the result: running it again on this tree reproduces that number.
+
 The tool rewrites the initialisers in place, emits the blobs and the two accessors, and is idempotent: a file that
 already carries the blobs is left alone. Run it from the repository root:
 

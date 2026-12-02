@@ -1,3 +1,17 @@
+## v2.42.20 — FASE 8: la internación no pagó; el alcance de llamadas sí
+
+`tools/gen_intern.py` internó `RECIPE.w` (87 palabras, 65 únicas) y `GENRE.name` (49) en un blob por tabla con
+desplazamientos de 16 bits. **Medido, hizo la imagen 376 B más grande** (código +488, constantes −112, alcance de
+llamadas 8 200 → 7 712): el compilador ya fusionaba los literales idénticos, así que sólo se ahorraban los arrays de
+punteros y las ramas de los accesores costaban más. Revertido; el script queda con la cifra en su cabecera.
+
+Lo que sí se arregló es el margen de 8 B del alcance de llamadas desde RAM: los dos cachés de fila del compositor
+intercambian sitio (`cv_rowh` 960 B fuera de la ventana, `cv_rowv` 240 B dentro) y `RAMTEXT` sube 512 B
+(`0x01C73EC0`, largo `0x2940`), con lo que el alcance queda en **8 748 B de 8 192**.
+
+**La cifra.** Imagen **581 428 B de 584 306** → **2 878 B libres**, 830 sobre el suelo de 2 048. RAM `.data+.bss`
+94 048 de 98 304 → **4 256 libres** (suelo 4 096). `resources_test`: 13 checks, 0 fallos. Base de píxeles regrabada:
+sólo cambian las 48 pantallas `about`, por el número de versión.
 ## v2.42.19 — FASE 7: los grids de batería caben en la mitad
 
 `DM_PAT` y los cinco pools de percusión eran 144 cadenas de 17 B (dieciséis pasos de texto y el NUL). Ahora son
