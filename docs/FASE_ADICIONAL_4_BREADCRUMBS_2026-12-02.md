@@ -143,6 +143,20 @@ No se corrige aquí: es una fase propia (los cuatro sitios son del motor, no del
 como el siguiente candidato real para la pantalla roja, porque el UB de verdad es justo lo que cambia el sonido según
 cómo se compile. El `golden.txt` queda grabado con el perfil de la suite, que es el que la suite compara.
 
+### El presupuesto del IRQ del temporizador, medido en los dos árboles
+
+`tests/target_budget.py` marca `fm1_timer5_irq` **sobre presupuesto**: 1138 instrucciones, 630 en bucles, 2 divisiones,
+19 llamadas, coste **1384** contra un presupuesto de **500** (+177 %). Para saber si era de esta fase se compiló el
+commit anterior (`2a745399`, v2.42.3) en un worktree aparte y se midió su propio `felucca.dis`:
+
+```
+v2.42.3: fm1_timer5_irq  1138 instructions, 630 in loops, cost 1384 (budget 500) OVER BUDGET (+177 %)
+v2.42.4: fm1_timer5_irq  1138 instructions, 630 in loops, cost 1384 (budget 500) OVER BUDGET (+177 %)
+```
+
+Idéntico hasta la instrucción: **no es de esta fase**. La línea base del presupuesto es de `v2.29.1` y el IRQ creció
+2.8× desde entonces. No se toca el presupuesto (moverlo sería tapar el rojo): queda como fase propia.
+
 ## Medidas (host x86)
 
 | Medida | Valor |

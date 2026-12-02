@@ -54,6 +54,12 @@ coma flotante, así que eso es comportamiento indefinido. `-fsanitize=undefined,
 `eng_analog.c:138`/`:26` y `eng_lofi.c:245` (desplazamiento a la izquierda de un negativo) y `fm6_core.c:591`
 (desbordamiento con signo). No se corrige en esta fase; queda como el siguiente candidato real para la pantalla roja.
 
+### Rojos preexistentes que siguen ahí (no son de esta fase)
+
+`tests/target_budget.py` marca `fm1_timer5_irq` sobre presupuesto: 1138 instrucciones, coste 1384 contra 500 (+177 %).
+Compilado el commit de `v2.42.3` en un worktree aparte da **exactamente lo mismo** (1138 / 1384), así que el IRQ creció
+2.8× desde la línea base de `v2.29.1` en releases anteriores. No se mueve el presupuesto: es una fase propia.
+
 El fallo de la unidad **no se reproduce en el host**; la lista de evidencia que falta (pantalla roja páginas 1 y 2,
 `crash` con `evtlast=` después del reinicio, condiciones de reproducción) está en la doc de la fase.
 
