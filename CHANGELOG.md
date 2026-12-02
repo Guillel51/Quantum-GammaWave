@@ -1,3 +1,13 @@
+## v2.42.21 — FASE 7: el ataque del ENV deja de ser una arista
+
+Con ATK bajo el ENV 1/3 dibujaba la subida en 4 px: curva, pip del pico y etiqueta `ATK` en las mismas columnas, y
+`DEC` suprimida por falta de sitio. El ataque conserva ahora un suelo de **12 px** (12..54), el ancho que su etiqueta
+necesita, así que la subida es una pendiente legible y el knob sigue recorriendo todo el rango. El eje de esta página
+siempre fue un boceto en píxeles, no una escala de tiempo: el cambio no inventa una duración.
+
+`ui_render`: 0 hallazgos de lint, 0 alineaciones fuera en 4 261 327 medidas. Base de píxeles regrabada (ENV y ENV
+CURVE, 22 paletas × 2 tamaños; `0 gone, 0 new`). Sin cambios de sonido. XIP: los números del build de v2.42.21; el
+cambio es una constante, no código nuevo.
 ## v2.42.20 — FASE 8: la internación no pagó; el alcance de llamadas sí
 
 `tools/gen_intern.py` internó `RECIPE.w` (87 palabras, 65 únicas) y `GENRE.name` (49) en un blob por tabla con

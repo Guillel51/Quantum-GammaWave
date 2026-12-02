@@ -287,7 +287,13 @@ static __attribute__((noinline)) void graph_adsr(const track_t *t, uint16_t c)
      * past the end of p[] -- and that page's whole point is that it shows the same envelope the ENV does. */
     static const uint8_t env_ids[4] = {P_ATK, P_DEC, P_SUS, P_REL};
     const uint8_t *eid = pg->id[0] == 0xFFu ? env_ids : pg->id;
-    int32_t a = 4 + t->p[eid[0]] * 50 / 127, d = 6 + t->p[eid[1]] * 50 / 127, r = 6 + t->p[eid[3]] * 60 / 127;
+    /* (FASE 7 2026-12-02) THE ATTACK KEEPS A SHAPE AT ITS OWN FLOOR. The x axis here is a sketch in pixels, not a
+     * scale of seconds (a is 4..54 px, r 6..66 for the same two knobs), and with a = 4 px an envelope at ATK 1 ms was
+     * a vertical edge one sample wide: the curve, its peak pip and the ATK label all landed on the same four columns
+     * and the page read as empty on the left. Twelve px is the width its own label needs (three glyphs of AF_S), so
+     * the rise is a slope the eye can follow and the knob still moves it all the way to 54. Same sketch, one legible
+     * floor: nothing here claims a time. */
+    int32_t a = 12 + t->p[eid[0]] * 42 / 127, d = 6 + t->p[eid[1]] * 50 / 127, r = 6 + t->p[eid[3]] * 60 / 127;
     int32_t top = 6 * graph_ht / 100, bot = 88 * graph_ht / 100, sus = t->p[eid[2]] * 1000 / 127;   /* 0..1000 */
     int32_t x0 = 12, x1 = x0 + a, x3 = 226 - r, i, px, py;
     const voice_t *bv;                                                  /* the loudest voice, found once */
