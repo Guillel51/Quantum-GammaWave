@@ -12,6 +12,9 @@
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
+/* (v2.42.11) ui_tech.c is compiled into this file (see the include at the end), and its FX badges live there; the
+ * chorus sweep draws its own badge now, so the declaration has to come before the use. */
+static void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl);
 #include "rowb.h"                              /* JIANT FM's organic line art (drawn by code) */
 #include "ui_fm6op.c"                                /* (0.6.10, from Felucca 1.5) EDIT > OPERATOR, OP ENV, OPERATOR 2 */
 static uint16_t heat_col(int32_t v);
@@ -688,6 +691,13 @@ static void tilt_spread(uint16_t c, int32_t amt, int32_t dx)
             y = cy + ((right - cy) * (d + band)) / (2 * band);
         cv_rect(PANEL_X0 + x, y, 1, 1, qz_back_ink(heat_y(y, cy - a, cy + a, c), 820));   /* dimmer than the front, still a reading */
     }
+    /* (v2.42.11) THE MODEL'S BADGE, HERE, ONCE. The CHO page's second drawing carried one and this one did not; with
+     * that drawing gone (ui_tech.c), the badge lives with the picture the page shows. Its plate is the top-right
+     * corner of the panel, above the sweeps. */
+    fx_emblem(PANEL_X0 + PANEL_W - 25, 1, 20, 20 + (int32_t)clamp((int32_t)clamp(song.g[G_CTYPE], 0, 2), 0, 2),
+              46 + (int32_t)clamp((int32_t)fx_vu[3], 0, 255) * 209 / 255);   /* lit even on a silent bus: a badge
+                                                                                 * nobody can find is not a badge */
+
 }
 static __attribute__((noinline)) void graph_tilt(const track_t *t, uint16_t c)
 {

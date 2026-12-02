@@ -602,81 +602,12 @@ static void tech_rev2(void)
 
 
 
-/* (v2.1) THE CHORUS'S TWO CHANNELS, AS TWO FIGURES. Three parallel sines say "it modulates"; they do not say which
- * side is ahead, how far apart the voices sit, or how wide the bus is. A chorus' data is two delay lanes sweeping in
- * quadrature, and a figure-eight is exactly that pair plotted against each other: X is the lane, Y is the sweep. Left
- * is drawn on the left of the panel and right on the right, their phase offset is STEREO (0: one line, exactly as the
- * DSP's taps line up at 0), RATE turns the sweep, DEPTH its height. Both are read from the same parameters the effect
- * runs, and both stop moving when nothing is sounding -- the same rule as every other graph here. */
-static void tech_chorus(void)
-{
-    int32_t rate = tk(0), depth = tk(1), ster = clamp(song.g[G_CSTER], -64, 63);
-    int32_t x0 = TK_X0 + 3, w = PANEL_W - 6, lgd = TK_Y0 + 1, top = lgd + 13, base = TK_Y1 - 1, k;
-    int32_t cy = (top + base) / 2;
-    int32_t amp = ((base - top) / 2 - 6) * (300 + depth * 700 / 1000) / 1000;   /* tk() is per-mille */
-    /* (this round) ONE SMOOTH SPEED OVER THE WHOLE KNOB. ph used to advance by (40 + rate) * 4: rate is the
-     * knob's position 0..1000 and the engine's RATE is exponential, so the picture ran 26 times faster at the top
-     * than at the bottom -- "very fast, or very slow, depending on the rate" with three quarters of the sweep
-     * unreadable. It walks 900 .. 2 700 Q16 a frame now (one wave every 0.8 .. 2.4 s at 30 fps): monotonic,
-     * always visible, and still clearly faster when the knob says so. DEPTH still sets the height. */
-    /* (FASE 6) THE SPEED IS THE SOUND'S, AND THE DARK BAND IS GONE. inc was 900..2700 a frame -- a made-up ramp
-     * that said 0.42 .. 1.25 Hz whatever the bus did -- while the DSP runs CH_HZ_X100 (0.05 .. 6 Hz, exponential).
-     * The phase now advances at the bus's own period at this frame rate, so the sweep and the sound move together
-     * and the top of the knob really is ~120x the bottom. The five dark fills that stood under the waves read as a
-     * dark rectangle on the page (the owner's report); the quarter lines and the zero line are what the scale
-     * needs, and the page's own plate is the ground. */
-    uint32_t rb = (uint32_t)(clamp(rate, 0, 1000) * 127 / 1000), pm = chorus_per_ms((int32_t)rb);
-    uint32_t inc = pm ? 65536000u / (pm * 30u) : 2400u;   /* 65536 * 1000 / (ms * 30 fps), in 32 bits: the */
-                                                          /* target has no 64-bit divide (__udivdi3) */
-    uint32_t ph = bg_energy() > 2 ? (uint32_t)ui.frame * inc : 0u;
-    if (inc < 24u)
-        inc = 24u;                                       /* (0.05 Hz at 30 fps: the picture still breathes) */
-    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, 20 + (int32_t)clamp(song.g[G_CTYPE], 0, 2),
-              (int32_t)clamp((int32_t)fx_vu[3], 0, 255));
-    cv_rect(x0, cy, w, 1, T_RAISE);                     /* the zero line, quiet under both figures */
-    cv_rect(x0, cy - (base - top) / 4, w, 1, ux_mix(T_SURF, T_LINE, 40));   /* the quarter lines: a scale to read */
-    cv_rect(x0, cy + (base - top) / 4, w, 1, ux_mix(T_SURF, T_LINE, 40));
-    /* (v2.3.9) THE DEPTH IS THE SAME STACK THE CURVES USE. The lane used to be drawn three times with a per-copy
-     * phase nudge and a fixed lift: three bright lines of the same weight a few pixels apart, which at this height
-     * read as one thick smear -- the figure said "it moves" and nothing about where it sits. It is now the stack
-     * MORPH, TILT and FILTER wear: four passes of the SAME sweep, each one flatter (sy = 1000 - k*80) and lifted
-     * (dy = -k*5), inked through qz_back_ink so the far ones sink towards the page's own ground. The front pass,
-     * the one that is the effect's data, is the only one at full ink and two pixels thick. */
-    for (k = 0; k < 2; k++) {                           /* k 0 = left, 1 = right */
-        /* STEREO: how far apart the two lanes sit. 0: the taps line up and the two figures are one line, as the
-         * DSP's are -- they used to stand 6 px apart at 0, a thickness the effect did not have. */
-        int32_t sep = (ster < 0 ? -ster : ster) * 22 / 63;
-        int32_t lane = cy + (k ? 1 : -1) * sep;
-        uint32_t po = k ? (uint32_t)(ster * 300) : 0u;  /* .. and how far ahead the right one is (STEREO 0: same
-                                                         * phase, the one line the DSP's taps make at 0) */
-        uint16_t ink = k ? T_ACCENT : T_THEME;
-        int32_t g;
-        for (g = 2; g >= 0; g--) {                      /* back to front, so the near sweep is never covered */
-            int32_t sy = 1000 - g * 90, dy = -g * 6;      /* (FASE 4) a wider stack: the depth reads */
-            int32_t a_k = amp * sy / 1000, lane_k = lane + dy;
-            uint16_t gi = g ? qz_back_ink(ink, sy) : ink;
-            int32_t px = 0, py = lane_k, i2;
-            for (i2 = 0; i2 <= w; i2++) {
-                uint32_t a = (uint32_t)i2 * (3u * 65536u) / (uint32_t)w + ph + po;
-                int32_t y = lane_k - ((bg_sin(a) * a_k) >> 15) * (k ? 3 : 4) / 4;
-                if (i2)
-                    cv_line_t(x0 + px, clamp(py, top, base), x0 + i2, clamp(y, top, base), gi, g ? 1 : 2);
-                px = i2;
-                py = y;
-            }
-        }
-    }
-    cv_rect(x0 + w / 2 - 1, top + 2, 1, base - top - 4, T_LINE);   /* the split between the two channels */
-    /* (this round) THE LEGEND, ON TOP AND OUT OF THE WAVE. The bare L / R sat on the sweep's ground and a deep wave
-     * crossed them; a dark keycap under each puck keeps the channel's colour readable at every DEPTH. */
-    for (k = 0; k < 2; k++) {
-        int32_t lx = x0 + 2 + k * 14;
-        uint16_t ink = k ? T_ACCENT : T_THEME;
-        cv_rrect(lx, lgd, 11, 11, 3, ink, T_SURF);
-        cv_text_on(lx + 3, lgd - 1, &AF_S, k ? "R" : "L", T_INK, ink);
-    }
-    cv_text_on(x0 + 34, lgd - 1, &AF_S, "CHORUS SWEEP", ux_mix(T_SURF, T_TEXT, 45), T_SURF);
-}
+/* (v2.42.11) THE SECOND CHORUS PICTURE IS GONE. tech_chorus drew the same bus as graph_chorus in ui_graph.c --
+ * two implementations, two rate ramps, two grounds -- and only one of them ever got a fix at a time: the owner saw the
+ * dark band and the rate that only answered RATE on whichever one the page dispatched. The CHORUS page keeps
+ * graph_chorus (three taps, the heads, the DSP's period, its badge); graph_tech hands G_CRATE back. The resource
+ * gate also wanted the bytes: the duplicate was ~1.3 KB of XIP. */
+
 
 /* MASTER EQ: the response of the same Q24 biquad the audio path runs, on a logarithmic
  * 20 Hz .. 20 kHz X axis. (1.8.6) The old graph plotted the parameter index as if it were
@@ -1224,7 +1155,6 @@ static int graph_tech(const track_t *t, const page_t *pg)
     case G_WIDTH: tech_dly2(); return 1;
     case G_RTYPE: tech_rev(); return 1;
     case G_RMOD: tech_rev2(); return 1;
-    case G_CRATE: tech_chorus(); return 1;
     case G_CLIP: tech_master(); return 1;
     case G_EQMODE: tech_master_eq(); return 1;
     case G_BPM: tech_global(); return 1;
