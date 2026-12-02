@@ -167,8 +167,8 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
         /* (v2.42.11) ONE BODY: the phaser's notches and the flanger's comb are the same tick, counted differently. */
         int32_t n = kind == 21 ? 4 : 6;
         for (i = 0; i < n; i++) {
-            int32_t tx = x + 4 + i * (s - 8) / n + (int32_t)(((uint32_t)ph + (uint32_t)i * 13u) & (kind == 21 ? 7u : 0u));
-            int32_t hh = kind == 21 ? s / 3 : (s - 10) / 2 + ((bg_sin((uint32_t)i * 9000u) * (s / 6)) >> 15);
+            int32_t tx = x + 4 + i * (s - 8) / n;
+            int32_t hh = s / 3 - (i & 1) * (kind == 21 ? 0 : 3);      /* the comb's teeth alternate in height */
             cv_rect(tx, y + s / 2 - hh, 1, hh * 2, ux_mix(T_BG, heat_col(clamp(120 + i * 22 + hot / 3, 40, 245)), 80));
         }
         break;
