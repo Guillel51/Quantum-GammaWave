@@ -9,6 +9,11 @@ tenía degradado.
 `ui_render`: 0 hallazgos de lint, 0 alineaciones fuera, base regrabada (3 465). Sin cambios de sonido. Con esto
 las seis páginas de ADDITIVE y WHEEL quedan con relieve propio: TONE y el decaimiento de PERC en v2.42.16, CHAR en
 esta.
+
+**El número.** Imagen **582 972 B de 584 306** (1 334 libres; v2.42.17 dejaba 1 686 → las dos páginas cuestan
+352 B). El código nuevo volvió a dejar el alcance de llamadas bajo 8 KiB y `RAMTEXT` subió 224 B
+(`0x01C73C80`, largo `0x2B80`): el alcance queda en **8 196 de 8 192, con 4 B de margen**. El suelo de XIP está
+714 B por debajo: dicho, no tapado.
 ## v2.42.17 — auditoría de RAM por símbolo, y por qué esta vez no hay recorte
 
 Bump sin cambio de comportamiento. El árbol no tenía una tabla BEFORE por símbolo: había cifras de región y
