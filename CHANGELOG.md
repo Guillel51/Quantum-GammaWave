@@ -13,10 +13,12 @@ Medido, no deducido, y eran cuatro portadores distintos:
   decaimiento con marca de tiempo lea «hace mucho» en vez de desbordarse; y `ui.frame = 10 000 000`, por la misma
   razón (`ui_power_on` ya lo ponía a 0, pero un reloj que vuelve atrás deja las marcas en el futuro).
 - **Los medidores de la página FX** (`ui_graph.c`): `vu/hold/hold_t/meter_trk` eran estáticos de función sin vuelta
-  atrás. Medido: 72 px de una barra en `GAMMA_fx`. Ahora suben a ámbito de fichero (`fxm_*`) y `ui_fx_meter_reset()`
-  los devuelve a nada, que es el estado con el que el aparato enciende.
-- **El sistema de HOME** (`ui_being.c`): `pl_ex`, `pl_flash`, `pl_poke_t`, la banda, la estrella y su anillo. Nuevo
-  `ui_being_reset()`.
+  atrás. Medido: 72 px de una barra en `GAMMA_fx`. Pasan a `fxm_*` de ámbito de fichero (siguen estáticos) y el
+  power-on del arnés (`tests/ui_test.c`, que incluye `ui_graph.c`) los devuelve a nada: el estado con el que el
+  aparato enciende.
+- **El sistema de HOME** (`ui_being.c`): `pl_ex`, `pl_flash`, `pl_poke_t`, la banda, la estrella y su anillo. Se
+  escribió un `ui_being_reset()` y **medido no movía un fotograma** (0 de 3 456 y 3 465 idénticos con y sin él), así
+  que se retiró: el XIP vive en el suelo del slot y el código que no cambia nada no se queda.
 - **La habitación de la capa** (`ui_layer.c`): se sembraba con `ux.gen`, un **contador** que sube `palette_set`, así
   que la misma capa abría un fondo distinto según cuántas paletas se habían aplicado antes (volcado de `.data+.bss`:
   `ux` era el único símbolo del firmware distinto, byte 44). Ahora se siembra con `ux.bg`: cambia con el tema, no con
@@ -31,10 +33,10 @@ Medidas de host: con la lista completa y con AUTO PAN saltada, los **3 456 fotog
 312 movidos); el barrido da 0 hallazgos de lint, 0 tintas sobre su propio color, 0 píxeles GREY/MONO fuera de
 gris/neutro y 0 desalineaciones en 4 261 339 medidas.
 
-El enlazador también lo notó: los resets crecieron el código XIP 512 B y la ventana de llamada quedó en 8 124 B de
-los 8 192 que exige `tools/build.py`, así que RAMTEXT sube 512 B (misma banda de guarda); el rabo `.ramdata` se
-pasaba 280 B y `hc_tab` (1 560 B, cache de LUT que sólo lee el bucle principal) vuelve a `.bss`. Imagen de AC791N:
-582 340 B de 584 306, `.data+.bss` 91 072 B de 98 304, paquete 610 946 B (**FM-1_965**).
+El arreglo final cuesta **16 B** de XIP y no pide mapa: `RAMTEXT` y `hc_tab` quedan como en v2.42.4 (la primera
+versión, con tres resets en firmware, crecía 512 B y hubo que subir `RAMTEXT`; al medir pieza por pieza sobró casi
+todo). Build AC791N: imagen **582 244 B** de 584 306 (2 062 libres, suelo 2 048), `.data+.bss` 89 524 B de 98 304,
+código en RAM 3 940 B con llamadas que alcanzan 8 220 B de los 8 192 exigidos, paquete 610 946 B (**FM-1_965**).
 
 La base de píxeles se regrabó **entera** (3 465 fotogramas), y esto hay que decirlo sin adornos: la base anterior
 guardaba la fase acumulada de la corrida —los 312 eran sólo la parte que se movía al añadir una pantalla—, así que

@@ -24,24 +24,26 @@ La causa no era una: eran cuatro, y cada una se encontró midiendo, no leyendo.
 | Los medidores | `firmware/src/ui_graph.c` | `vu[4] / hold[4] / hold_t[4]` eran estáticos de función sin vuelta atrás: la página FX comenzaba sus barras con los picos y las líneas de retención de la pantalla anterior. Medido: 72 px de una barra en `GAMMA_fx`. |
 | La habitación de la capa | `firmware/src/ui_layer.c` | `ux_ambient(..., l * K + ux.gen, ...)`: `ux.gen` es un **contador** (lo sube `palette_set`), así que la misma capa, en la misma paleta, abría un fondo distinto según cuántas paletas se habían aplicado antes. Medido con un volcado de `.data+.bss`: 2 833 B distintos, de los que `ux` era el único símbolo del firmware implicado, y dentro de `ux`, el byte 44 (`gen`). |
 
-Además, `ui_being_reset()` (nuevo, `ui_being.c`) devuelve el sistema a su reposo — `pl_ex`, `pl_flash`, `pl_poke_t`,
-la banda (`gal_t`), la estrella y su anillo, y el estanque de chispas cuando `UI_NO_DRIFT=0` — porque en el aparato
-el sistema es una cosa continua y en un barrido cada pantalla tiene que empezar donde arranca el aparato.
+El sistema de HOME (`pl_ex`, `pl_flash`, `pl_poke_t`, la banda, la estrella y su anillo) **no resultó portador**. Se
+escribió un `ui_being_reset()` para devolverlo a su reposo y, medido, no movía **ni un fotograma**: con los relojes
+reiniciados por delante de la corrida y con la habitación sembrada con `ux.bg`, el barrido ya daba 0 diferencias
+antes y después (0 de 3 456 en el invariante, 3 465 idénticos en la base, 18/18 en la prueba de orden). Se retiró
+en vez de dejarlo en el binario: el XIP vive en el suelo del slot y un reset que no cambia nada es código gastado.
 
 ## Los cambios
 
 - `tests/ui_render.c` `setup()`: `fm1_ms = 3 600 000` (una hora), `host_ticks = 3 600 000 000` (µs), `ui.frame =
   10 000 000` — los mismos para cada pantalla, y **por delante** de cualquier marca que la corrida haya dejado, para
   que un decaimiento con marca de tiempo lea «hace mucho» y no se desborde. Además `fx_preset_flush()` (los
-  registros de los buses y `fx_vu`), `ui_fx_meter_reset()` y `ui_being_reset()`.
-- `firmware/src/ui_graph.c`: `vu/hold/hold_t/meter_trk` suben a ámbito de fichero (`fxm_*`) y `ui_fx_meter_reset()`
-  los devuelve a nada, que es el estado con el que el aparato enciende. La balística sigue igual: lo que cambia es
-  que ahora hay una forma de volver al principio.
-- `firmware/src/ui_being.c`: `ui_being_reset()`.
+  registros de los buses, el chorus, el reverb y `fx_vu`; sin él se movían 172 fotogramas, porque `fx_vu` alimenta
+  las chispas de la página FX).
+- `firmware/src/ui_graph.c`: `vu/hold/hold_t/meter_trk` pasan a `fxm_*` de ámbito de fichero (siguen **estáticos**:
+  con enlace externo el compilador los direcciona por literales y el código crece 80 B) y el arnés los reinicia en
+  su power-on. `tests/ui_test.c` incluye `ui_graph.c`, así que es la misma unidad de traducción: no hace falta API
+  nueva en el firmware.
 - `firmware/src/ui_layer.c`: la habitación se siembra con `ux.bg` (el color de la paleta y del STYLE) en vez de con
   el contador `ux.gen`. La intención se conserva — dos capas abren en dibujos distintos, y el campo cambia con el
   tema — sin que el número de veces que se aplicó una paleta sea un dato del dibujo.
-- `firmware/src/core.h`: los dos prototipos nuevos.
 - `tests/ui_sweep_order_test.c` (nuevo, registrado en `tests/run_tests.sh`): el invariante, medido. Nueve pantallas
   (HOME, HOME MIX, VISUALIZER, FX, MIXER, ROLL tocando, una capa, EDIT PEEK, HEAD GLO TURN) en dos paletas (GREY y
   GAMMA): cada una se dibuja primero (referencia), después se dibuja AUTO PAN, después una capa sobre HOME y se
@@ -82,14 +84,22 @@ el sistema es una cosa continua y en un barrido cada pantalla tiene que empezar 
 - El render a `-O1` y a `-O2` con DSP entero sigue dando píxeles distintos (UB anotada en la fase anterior, sin
   corregir): no se toca aquí.
 
-## El enganche del enlazador (y por qué RAMTEXT subió)
+## El enlazador no se toca (y lo que costó llegar ahí)
 
-Los tres resets por pantalla crecieron el código XIP 512 B, y `tools/build.py` exige que desde el código en RAM se
-llegue **8 192 B** más allá del final del código XIP (la ventana de llamada). Quedó en 8 124 B: en rojo. RAMTEXT sube
-512 B y la longitud baja lo mismo, así que la banda de guarda de `0x01C76800` no se mueve. Ese movimiento dejó al
-descubierto el enganche siguiente: el rabo `.ramdata` del mismo ventana, que se pasaba **280 B**. Se sacó de allí
-`hc_tab` (1 560 B, `gfx.c`): es una cache de LUT que se reconstruye cuando cambia la fuente y que sólo lee el bucle
-principal, nunca el ISR, y estaba en el rabo de RAMTEXT cuando el ventana apretada era el de 96 KiB. Ahora el
-apretado es RAMTEXT: la tabla paga sus 1 560 B en el ventana de RAM (que tiene 7 232 B libres) y el rabo recibe los
-suyos. Medido (AC791N, imagen de v2.42.5): imagen **582 340 B** de 584 306, `.data+.bss` **91 072 B** de 98 304,
-XIP 464 068 B de código + 113 480 B de constantes, RAM code 3 940 B, paquete **610 946 B** (FM-1_965).
+La primera versión del arreglo eran **tres resets en firmware** (reloj, medidores y sistema de HOME). Creció el XIP
+512 B, la ventana de llamada cayó a 8 124 B de los 8 192 que exige `tools/build.py`, y se pagó subiendo RAMTEXT
+y sacando `hc_tab` del rabo `.ramdata`. Después se midió pieza por pieza y sobraba casi todo: el reset de HOME no
+movía un fotograma (retirado), el de los medidores puede vivir en el power-on del arnés (misma unidad de
+traducción, sin API) y los `fxm_*` se quedan estáticos. El arreglo final cuesta **16 B** de XIP:
+
+| Medida (clase: build AC791N, pi32v2 clang + ld) | Valor |
+|---|---|
+| Imagen | **582 244 B** de 584 306 (2 062 B libres en el slot, suelo 2 048) |
+| `.data+.bss` | **89 524 B** de 98 304 (8 780 libres) |
+| XIP | 463 972 B de código + 113 480 B de constantes |
+| Código en RAM | 3 940 B de 12 896; las llamadas alcanzan **8 220 B** de los 8 192 exigidos |
+| `RAMTEXT` / `hc_tab` | **sin cambios** respecto a v2.42.4 (`0x01C735A0`/`0x3260`, `hc_tab` en `.ramdata`) |
+| Paquete | 610 946 B, identidad **FM-1_965** |
+
+La lección queda escrita porque se va a repetir: con el slot a 2 062 B del borde, cada reset se paga; el que no
+mueve un píxel no se queda, y el que sí mueve píxeles se implementa en el arnés cuando el arnés incluye el fichero.
