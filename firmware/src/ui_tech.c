@@ -271,6 +271,7 @@ static void tech_dist(const track_t *t)
         int32_t xi = s / 2 + en * (s / 2) / 256;
         tk_dot(x0 + xi, clamp(cy - tk_dist_y(type, en * 512, d ? g : 4096, d) * (s / 2) / 32767, y0, y0 + s));
     }
+    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, 23, (int32_t)clamp(en * 3, 0, 255));   /* (FASE 6) the model */
     {   /* the tone: a low-pass's response, its corner from TONE and DRIVE (fx.c track_dist k) */
         int32_t k = clamp(32000 - d * 95 + tone * 300, 2500, 32767), fx = 140, fw = 82, fc = fx + 8 + (k - 2500) * (fw - 34) / 30267, f;
         tk_axes(fx, y0 + 30, fx + fw, y0 + s);
