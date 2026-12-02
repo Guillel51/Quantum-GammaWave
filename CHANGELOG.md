@@ -1,3 +1,24 @@
+## v2.42.17 — auditoría de RAM por símbolo, y por qué esta vez no hay recorte
+
+Bump sin cambio de comportamiento. El árbol no tenía una tabla BEFORE por símbolo: había cifras de región y
+nombres sueltos. Ahora está en `docs/RAM_AUDIT_BEFORE_2026-12-02.md`, leída del ELF real (`readelf`) del commit
+`f395c1fe`: `.bss` 92 124 B en **790 objetos** (`trk` 10 040, `WT_GEN` 6 192, `eng_arena` 6 080,
+`fm6_exp2_tab` 4 100, `AI12_DATA_B` 4 024…), `.pool` 179 415 B en 41 (`cv_buf` 59 520, `sl_buf` y `rv_buf`
+32 768 cada uno, `undo_st` 7 680…), `.lowbuf` 30 194 en 12 (`proj_scratch` 8 140, `sec_stage` 7 946…),
+`.noinit` 15 696 (`proj_slot` 15 360).
+
+**Ningún recorte se aplicó, y cada candidato lleva su clasificación.** `midi_sel_on` ya está empaquetado a 4 bits
+(PASS, no hay byte que quitar); `SINE` y `fm6_exp2_tab` (6 150 B) se generan al arrancar y los leen los ISR, así
+que moverlas a Flash costaría 6 150 B de XIP y las rutas de audio no pueden leer Flash (SKIPPED); las tablas de
+iconos en `.bss` (7 960 B) existen para devolver 456 B de XIP y revertirlas empeoraría la región que está 362 B
+bajo su piso (FAIL como ahorro); `proj_slot` necesita autorización del propietario (SKIPPED); los buffers de audio
+simultáneos (138 368 B) no se comparten sin demostrar solape en el ISR y el segundo núcleo (SKIPPED);
+`proj_scratch`/`sec_stage`, `undo_st`/`song_keep` y las pilas del núcleo 1 quedan NOT MEASURED con lo que falta
+para medirlos.
+
+Es una entrega honesta y corta: la medición que faltaba, sin un cambio de RAM que no se pueda demostrar. El
+siguiente paso con valor real es medir el uso máximo de `proj_scratch` y `sec_stage` con un proyecto de tamaño
+máximo y una OTA.
 ## v2.42.16 — FASE 6: volumen en ADDITIVE > TONE y WHEEL > TONE
 
 Dos páginas de motor dejan de tener un trazo plano donde el volumen explica algo. ADDITIVE > TONE dibuja la
