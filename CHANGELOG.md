@@ -31,6 +31,11 @@ Medidas de host: con la lista completa y con AUTO PAN saltada, los **3 456 fotog
 312 movidos); el barrido da 0 hallazgos de lint, 0 tintas sobre su propio color, 0 píxeles GREY/MONO fuera de
 gris/neutro y 0 desalineaciones en 4 261 339 medidas.
 
+El enlazador también lo notó: los resets crecieron el código XIP 512 B y la ventana de llamada quedó en 8 124 B de
+los 8 192 que exige `tools/build.py`, así que RAMTEXT sube 512 B (misma banda de guarda); el rabo `.ramdata` se
+pasaba 280 B y `hc_tab` (1 560 B, cache de LUT que sólo lee el bucle principal) vuelve a `.bss`. Imagen de AC791N:
+582 340 B de 584 306, `.data+.bss` 91 072 B de 98 304, paquete 610 946 B (**FM-1_965**).
+
 La base de píxeles se regrabó **entera** (3 465 fotogramas), y esto hay que decirlo sin adornos: la base anterior
 guardaba la fase acumulada de la corrida —los 312 eran sólo la parte que se movía al añadir una pantalla—, así que
 hacer la fase reproducible mueve los 3 465. La segunda mitad del encargo («la base con sólo los cambios de los siete

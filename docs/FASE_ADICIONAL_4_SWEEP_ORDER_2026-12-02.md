@@ -81,3 +81,15 @@ el sistema es una cosa continua y en un barrido cada pantalla tiene que empezar 
 - `fm1_timer5_irq` sigue por encima de su presupuesto (hallazgo de la fase anterior, preexistente).
 - El render a `-O1` y a `-O2` con DSP entero sigue dando píxeles distintos (UB anotada en la fase anterior, sin
   corregir): no se toca aquí.
+
+## El enganche del enlazador (y por qué RAMTEXT subió)
+
+Los tres resets por pantalla crecieron el código XIP 512 B, y `tools/build.py` exige que desde el código en RAM se
+llegue **8 192 B** más allá del final del código XIP (la ventana de llamada). Quedó en 8 124 B: en rojo. RAMTEXT sube
+512 B y la longitud baja lo mismo, así que la banda de guarda de `0x01C76800` no se mueve. Ese movimiento dejó al
+descubierto el enganche siguiente: el rabo `.ramdata` del mismo ventana, que se pasaba **280 B**. Se sacó de allí
+`hc_tab` (1 560 B, `gfx.c`): es una cache de LUT que se reconstruye cuando cambia la fuente y que sólo lee el bucle
+principal, nunca el ISR, y estaba en el rabo de RAMTEXT cuando el ventana apretada era el de 96 KiB. Ahora el
+apretado es RAMTEXT: la tabla paga sus 1 560 B en el ventana de RAM (que tiene 7 232 B libres) y el rabo recibe los
+suyos. Medido (AC791N, imagen de v2.42.5): imagen **582 340 B** de 584 306, `.data+.bss` **91 072 B** de 98 304,
+XIP 464 068 B de código + 113 480 B de constantes, RAM code 3 940 B, paquete **610 946 B** (FM-1_965).
