@@ -213,9 +213,7 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
                      * column and a half-lit neighbour now (cv_line_a, the same fractional ink the front curve's
                      * flat parts use), so the edge keeps its weight and loses the stair. */
                     cv_line_a((px + sx) / 2, py < y ? py : y, (px + sx) / 2, y, ink, 100, 1);
-                    cv_line_a((px + sx) / 2 + 1, py < y ? py : y, (px + sx) / 2 + 1, y, ink, dx2 > 1 ? 52 : 34, 1);
-                    if (dx2 > 1)
-                        cv_line_a((px + sx) / 2 + 2, py < y ? py : y, (px + sx) / 2 + 2, y, ink, 24, 1);
+                    cv_line_a((px + sx) / 2 + 1, py < y ? py : y, (px + sx) / 2 + 1, y, ink, dx2 > 1 ? 46 : 30, 1);
                 } else if (dy2 > 2 && dx2 > 1) {
                     int32_t xx, yy = py;
                     for (xx = px; xx < sx; xx++) {

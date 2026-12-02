@@ -163,18 +163,16 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
         break;
     }
     case 21:                                                     /* PHASER: the notches walking the band */
-        for (i = 0; i < 4; i++) {
-            int32_t nx = x + 5 + i * (s - 10) / 4 + (int32_t)(((uint32_t)ph + (uint32_t)i * 13u) & 7u);
-            cv_rect(nx, y + 5, 1, s - 10, ux_mix(T_BG, T_MID, 60));
-            cv_rect(nx + 1, y + 5 + (s - 10) / 3, 2, (s - 10) / 3, heat_col(clamp(150 + hot / 2, 70, 245)));
+    case 22: {                                                   /* FLANGER: a tight comb */
+        /* (v2.42.11) ONE BODY: the phaser's notches and the flanger's comb are the same tick, counted differently. */
+        int32_t n = kind == 21 ? 4 : 6;
+        for (i = 0; i < n; i++) {
+            int32_t tx = x + 4 + i * (s - 8) / n + (int32_t)(((uint32_t)ph + (uint32_t)i * 13u) & (kind == 21 ? 7u : 0u));
+            int32_t hh = kind == 21 ? s / 3 : (s - 10) / 2 + ((bg_sin((uint32_t)i * 9000u) * (s / 6)) >> 15);
+            cv_rect(tx, y + s / 2 - hh, 1, hh * 2, ux_mix(T_BG, heat_col(clamp(120 + i * 22 + hot / 3, 40, 245)), 80));
         }
         break;
-    case 22:                                                     /* FLANGER: a tight comb */
-        for (i = 0; i < 6; i++) {
-            int32_t cx2 = x + 4 + i * (s - 8) / 6, hh = (s - 10) / 2 + ((bg_sin((uint32_t)i * 9000u) * (s / 6)) >> 15);
-            cv_rect(cx2, y + c - hh, 1, hh * 2, ux_mix(T_BG, heat_col(clamp(110 + i * 20 + hot / 3, 40, 240)), 80));
-        }
-        break;
+    }
     case 23:                                                     /* DIST: the folded transfer curve */
         /* (v2.42.11) THREE STROKES, NOT A SAMPLED LOOP: the same fold, a third of the code. */
         cv_rect(x + 4, y + s / 2, s - 8, 1, T_RAISE);
