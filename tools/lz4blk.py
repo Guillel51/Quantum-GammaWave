@@ -15,20 +15,75 @@ def _len_bytes(n):
     return out
 
 
+CHAIN = 96                                          # (FASE 1 2026-12-02) candidates kept per 4-byte key
+
+
 def compress(src: bytes) -> bytes:
+    """(FASE 1 2026-12-02) THE SAME BLOCK FORMAT, A BETTER SEARCH.
+
+    The encoder kept ONE candidate per 4-byte key -- the most recent one -- and took it if it matched four
+    bytes, then extended it. On the firmware's tables that leaves a lot on the table: the same run appears
+    several times (the same face byte sequence in two rows, the same zero tail in two banks) and only the last
+    occurrence was ever tried, with no second look when the shorter candidate would have cost more literals.
+    Two changes, decoder untouched (the format is the same and the generator still round-trips its own
+    output byte for byte):
+
+      * a bounded chain of the last CHAIN positions per key, and the longest of them wins;
+      * one lazy step: if the match found at i is short, i+1 is tried and preferred when it is longer.
+
+    It is slower in the generator (a build-time tool) and free on the target: the same blocks, fewer bytes."""
     n, out, table = len(src), bytearray(), {}
     anchor, i = 0, 0
     limit = n - 12                                  # matches must start before this
+    maxm_all = n - 5                                # leave the last 5 bytes as literals
+
+    def push(q):
+        key = src[q:q + 4]
+        lst = table.get(key)
+        if lst is None:
+            table[key] = [q]
+        else:
+            lst.append(q)
+            if len(lst) > CHAIN:
+                del lst[0]
+
+    def search(q):
+        lst = table.get(src[q:q + 4])
+        if not lst:
+            return 0, 0
+        best, bp = 0, 0
+        room = maxm_all - q
+        if room < 4:
+            return 0, 0
+        for c in reversed(lst):
+            off = q - c
+            if off > 65535:
+                break
+            m = 4
+            while m < room and src[c + m] == src[q + m]:
+                m += 1
+            if m > best:
+                best, bp = m, c
+                if best >= room:
+                    break
+        return best, bp
+
     while i < limit:
-        key = src[i:i + 4]
-        cand = table.get(key)
-        table[key] = i
-        if cand is None or i - cand > 65535:
+        mlen, cand = search(i)
+        if mlen < 4:
+            push(i)
             i += 1
             continue
-        mlen = 4                                    # extend; leave the last 5 bytes as literals
-        while i + mlen < n - 5 and src[cand + mlen] == src[i + mlen]:
-            mlen += 1
+        while True:                                 # the lazy step: one byte further, a longer match?
+            push(i)
+            if mlen >= 64 or i + 1 >= limit:
+                break
+            m2, c2 = search(i + 1)
+            if m2 > mlen + 1:
+                i += 1
+                mlen, cand = m2, c2
+                continue
+            break
         lit = src[anchor:i]
         tok = (min(len(lit), 15) << 4) | min(mlen - 4, 15)
         out.append(tok)

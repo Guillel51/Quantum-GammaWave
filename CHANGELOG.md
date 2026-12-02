@@ -1,3 +1,34 @@
+## v2.42.15 — FASE 1: la auditoría de recursos sobre el estado real, y un experimento que se descartó por medido
+
+Bump sin cambio de comportamiento. Lo que trae es la medición que faltaba y la disciplina aplicada a un candidato
+de optimización.
+
+**El estado real, medido hoy.** Imagen **582 460 B de 584 306** (1 846 B libres),
+RAM **93 020 de 98 304** (5 284), pool 10 016, lowbuf 2 572, **NOINIT 0 de 15 696**, RAMTEXT 500. La cifra del
+pedido (582 240 / 2 066) no es la del árbol: se deja dicha la real, con la clase de la medida (build AC791N en
+host, no una lectura de unidad). Los diez mayores objetos y el reparto por subsistema están en
+`docs/FASE_1_RECURSOS_2026-12-02.md`.
+
+**Un candidato, medido y revertido.** El byte «¿algún LED respira?» se calculaba en el ISR recorriendo 11 bytes
+por frame (~910 Hz). Pasarlo al escritor (`ui_leds`) quita ~10 000 OR/s de la interrupción pero el compilador
+emitió **+128 B de XIP** y volvió a dejar la distancia del código en RAM a 8 104 B (suelo 8 192, arreglado en
+v2.42.14). Revertido: no entra un cambio que empeora el recurso escaso para ahorrar trabajo no medible en el
+presupuesto de ciclos.
+
+**Lo aplicado: el codificador LZ4 de las tablas frías busca mejor (+100 B).** `tools/lz4blk.py` guardaba un solo
+candidato por clave de 4 bytes y no volvía a mirar; ahora lleva una cadena acotada de posiciones recientes, se
+queda con la coincidencia más larga y da un paso perezoso a `i + 1` cuando la de `i` es corta. El formato de
+bloque no cambia —el decodificador del firmware es el mismo— y el generador sigue comprobando su salida byte a
+byte contra los bytes del compilador. Medido: `KC_DATA` 1 813 → 1 807 y la imagen **582 560 → 582 460 B**
+(−100 B). Es poco porque estas tablas ya vienen del Huffman de `cv_alpha_hc`: están en su entropía.
+
+**Lo que sigue en rojo y no se toca.** `fm1_timer5_irq` **1 318 / 500**: su cuerpo son los bucles del escaneo y
+el frame de LEDs. Bajarlo pide sacar el frame de LEDs del tick a otro temporizador o al bucle principal, con la
+latencia demostrada; el umbral no se mueve. El suelo de XIP de 2 048 B **sigue sin cumplirse por 202 B** (eran
+302): se dice, no se tapa.
+
+**Lo demás igual que v2.42.14**: mismos píxeles (la base de render sólo cambia por la cadena de versión), mismos
+sonidos, mismo mapa de flash.
 ## v2.42.14 — FASE 9: el delay y las rampas planas ganan profundidad, y tres páginas más su modelo
 
 Sobre `v2.42.13`. Ningún sonido, ninguna tabla de niveles ni categoría cambia: es la sección FX y dos gráficos.
