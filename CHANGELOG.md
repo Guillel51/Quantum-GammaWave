@@ -7,7 +7,12 @@ paso de banda y el render mostró una losa que se comía los parciales: corregid
 corrección queda documentada con las dos capturas en `docs/FASE_6_MOTORES_VISUAL_2026-12-02.md`.
 
 `ui_render`: 0 hallazgos de lint, 0 alineaciones fuera, 21 fotogramas cambiados (las dos páginas por paleta y el
-splash por versión), base regrabada. Sin cambios de sonido. Las ideas del punto 4 (Voice Monitor, Modulation Flow,
+splash por versión), base regrabada. Sin cambios de sonido.
+
+**El número.** Imagen **582 620 B de 584 306** (1 686 libres; v2.42.15 dejaba 1 846 → las dos páginas costaron
+160 B), RAM 5 284 libres, pool 10 016. El código nuevo volvió a dejar el alcance del código en RAM bajo 8 KiB y
+`RAMTEXT` subió otros 256 B (`0x01C73BA0`, largo `0x2C60`). El suelo de XIP queda 362 B por debajo: dicho, no
+tapado. Las ideas del punto 4 (Voice Monitor, Modulation Flow,
 Spectral Motion, Track Activity, Parameter Motion) quedan evaluadas y no entran: cada una necesita render propio y
 el margen de XIP está por debajo de su suelo.
 ## v2.42.15 — FASE 1: la auditoría de recursos sobre el estado real, y un experimento que se descartó por medido

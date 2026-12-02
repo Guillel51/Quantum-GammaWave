@@ -39,5 +39,9 @@ transparente y el espectro conserva su contraste. Es la razón de que el resulta
 
 `ui_render`: 0 hallazgos de lint, 0 alineaciones fuera en 4 261 327 medidas, 21 fotogramas cambiados (las dos
 páginas por paleta y el splash por la versión); base regrabada (3 465). `ui_pixels` idéntico tras la regrabación.
-XIP e imagen: los que publique el build de `v2.42.16` (ver CHANGELOG); el suelo de 2 048 B sigue sin cumplirse y
-esta fase lo reduce un poco más, que es el precio de las dos páginas.
+Imagen **582 620 B de 584 306** (XIP **1 686 B libres**: 362 por debajo del suelo de 2 048; v2.42.15 dejaba 1 846,
+así que estas dos páginas costan 160 B), RAM 93 020 de 98 304 (5 284 libres), pool 10 016, lowbuf 2 572.
+
+El código nuevo movió el final de XIP y `tools/build.py` volvió a medir el alcance del código en RAM por debajo de
+8 KiB; `RAMTEXT` sube otros 256 B (`0x01C73AA0` → `0x01C73BA0`, longitud `0x2D60` → `0x2C60`) y la banda de guarda
+sigue en `0x01C76800`. El suelo de XIP sigue sin cumplirse: se dice, no se mueve.
