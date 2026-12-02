@@ -40,7 +40,7 @@ MEMORY
      * is gone; the 2 688 B the origin moves up are what the call window needs after the XIP code shrank
      * (5 612 B of the 8 192 required), and the length drops the same so the guard band at 0x01C76800
      * stays where it is. */
-    RAMTEXT (rwx): ORIGIN = 0x01C73AA0, LENGTH = 0x2D60   /* (FASE 6, 2.42.10) up 1 KiB, length down the same, the guard band at 0x01C76800 unmoved:
+    RAMTEXT (rwx): ORIGIN = 0x01C73BA0, LENGTH = 0x2C60   /* (FASE 6, 2.42.10) up 1 KiB, length down the same, the guard band at 0x01C76800 unmoved:
                                                            * the four FX badges (the chorus, the phaser, the flanger, the
                                                            * distortion), the ENV's lit edge and the chorus pages' own
                                                            * rate grew the XIP code ~600 B and the call window fell to
