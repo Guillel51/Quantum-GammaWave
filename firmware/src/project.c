@@ -1018,7 +1018,7 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
 }
 #endif
 /* a FUNC store (3840 bytes) -> q; 0 = not one (its hash, a value out of range, a length past its room) */
-static proj_trk_t proj_drop_trk;                         /* (FASE 1) where a six-track record's T6 is parsed: one
+static proj_trk_t proj_drop_trk __attribute__((section(".pool")));   /* (FASE 1) where a six-track record's T6 is parsed: one
                                                          * scratch, so a legacy record loads without a sixth part
                                                          * (the parse is the record's own type, not a live part) */
 static uint8_t proj_drop_fm6[FM6_PACKED];

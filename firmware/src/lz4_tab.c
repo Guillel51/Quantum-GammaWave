@@ -63,9 +63,16 @@ const char *pn_name(unsigned int off)
 uint8_t FM6_ROMBANK_B[LZ4_FM6_LEN ? LZ4_FM6_LEN : 1];
 /* (FASE 7) the 26 px face's bitmaps and FM6's factory patches: 1 264 B less XIP, 5 972 B of .bss in all with the
  * two above (ui_fonts.h and felucca_fm6.h point at these when the pass that packs them is not the one compiling) */
-/* (FASE 8/9) stays in .bss: RAMTEXT keeps 9 008 B of .ramdata besides the RAM code and only 1 772 B are
- * left there, and the 26 px face needs 4 948. */
-uint8_t AF_L_DATA_B[LZ4_AFL_LEN ? LZ4_AFL_LEN : 1];
+/* (FASE 8/9) was in .bss: RAMTEXT keeps 9 008 B of .ramdata besides the RAM code and only 1 772 B were left
+ * there, and the 26 px face needs 4 948.
+ * (FASE 3/8 2026-12-02) THE 26 PX FACE GOES TO LOWBUF, WHICH IS WHERE MAIN-LOOP BUFFERS BELONG. Measured
+ * before the move: the 96 KiB .data+.bss window was 89 524 of 98 304 (8 780 free, 4 KiB of floor) while LOWBUF
+ * was 25 248 of 32 768 with 7 520 free -- the face's 4 948 B cost the SDK budget and left more than a third of
+ * the main-loop window idle. The face is only ever read by the drawing code (gfx.c, core 0's main loop; the audio
+ * ISR draws nothing), and it is decoded by lz4_tables_init() from voices_boot(), which runs *after* main.c has
+ * cleared _low_start.._low_end, so the boot order does not lose it. The section is NOLOAD like every other
+ * .lowbuf buffer and the build's ASSERT fails the link if LOWBUF ever fills. */
+uint8_t AF_L_DATA_B[LZ4_AFL_LEN ? LZ4_AFL_LEN : 1] __attribute__((section(".lowbuf")));
 /* the 15 px face: 6 316 B, in the pool -- the 96 KiB window has 1 512 B left and the pool 16 672, and AGENTS.md's
  * floor for the pool is 8 KiB: 16 672 - 6 316 = 10 356 B still there. Read-only after the boot expansion. */
 uint8_t AF_M_DATA_B[LZ4_AFM_LEN ? LZ4_AFM_LEN : 1] __attribute__((section(".pool")));
