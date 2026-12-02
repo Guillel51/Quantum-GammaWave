@@ -393,6 +393,17 @@ static const preset_t WHEEL_PRESETS[] = {
      {XP(P_LRATE, 32), XP(P_LWAVE, 4), XP(P_LD_FLT, 12), XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 14)}},  /* D: industrial reed */
     {3107, {13, 2, 4, 2, 0, 20, 8, 2}, {30, 90, 116, 88}, 6, 0, FX(0, 52, 26, 70), PAT(5),
      {XP(P_LRATE, 14), XP(P_LWAVE, 1), XP(P_LD_FLT, 10)}},  /* B: organ pad */
+
+    /* (FASE 7) THREE DRAW THE BANK NEVER ASKED FOR. Every one of the 22 sounds has BODY above -6 and almost none
+     * leaves REG at 0 with SUB high: SUB TONE is the pedal drawbar alone (REG 0, SUB 8, the drawbar turned up) with a slow swell, PERC
+     * 3RD puts the percussion in front (PERC 4, CLICK 70), and BROKEN ROTOR is the driven rotor at its fastest
+     * (ROTOR 2, DRIVE 92) in mono, which the bank only does clean. */
+    {3249, {0, 8, 6, 3, 0, 8, 0, 0}, {36, 64, 127, 96}, 0, 0, FX(0, 30, 22, 90), PAT(5),
+     {XP(P_LRATE, 9), XP(P_LWAVE, 6), XP(P_LD_FLT, 10)}},  /* SUB TONE */
+    {3258, {9, 2, 1, 2, 4, 70, 24, 2}, {0, 64, 127, 40}, 0, 0, FX(10, 16, 12, 30), PAT(6),
+     {XP(P_LRATE, 22), XP(P_LWAVE, 1), XP(P_LD_FLT, 8)}},  /* PERC 3RD */
+    {3267, {7, 5, 3, -1, 1, 55, 92, 2}, {10, 80, 110, 60}, 16, 1, FX(30, 26, 18, 54), PAT(4),
+     {XP(P_LRATE, 18), XP(P_LWAVE, 4), XP(P_LD_FLT, 12), XP(P_HARM, 10)}},  /* BROKEN ROTOR */
 };
 #else
 #include "preset_counts.h"   /* (FASE 1/8) PRESET_N_WHEEL_PRESETS: the size of the .bss array the boot decoder fills */

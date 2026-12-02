@@ -135,11 +135,17 @@ SMALL_EXTRA = ["x_star", "x_lock", "x_cog", "x_warn", "x_folder", "x_left", "x_r
                # any more: their cells (3 x ~40 B) went with the feature. The names stay in the enum
                ]
 # legacy names no screen draws (1.1): kept in the enum (assets/icons.json's order), not rasterised (no cell)
-NOT_DRAWN = ["tape"]
+NOT_DRAWN = ["tape",
+             # (FASE 7) FOURTEEN CELLS NOBODY DRAWS. icons.c maps names to cells and no screen, harness or
+             # page in the tree names ICON_X_USB, the five battery glyphs (v1.12.2 replaced them with a drawn
+             # battery), X_HPF/X_TSTOP/X_FREEZE (the PERFORM layer's removed features), X_OCT_UP/DN, X_MATRIX,
+             # X_GAUGE and X_DYN. They were rasterised at 12, 16 and 24 px all the same: the slot wanted the
+             # bytes back for the nine new sounds. The names stay in the enum, as tape's did.
+             "x_usb", "x_bat0", "x_bat1", "x_bat3", "x_bat4", "x_bat_chg", "x_hpf", "x_tstop", "x_freeze", "x_oct_up", "x_oct_dn", "x_matrix", "x_gauge", "x_dyn"]
 
 # the 24 px set: the header battery (Fukiai's battery is a wide, short glyph: at 16 px its body was 12 x 6)
 # and the FX map's effect cells (ui_layer.c layer_fx: the icon alone, no name)
-HUGE_DEFAULT = ["x_bat0", "x_bat1", "x_bat3", "x_bat4", "x_bat_chg",   # (4.2) no x_usb / x_hpf / x_tstop / x_freeze
+HUGE_DEFAULT = [# (4.2) no x_usb / x_hpf / x_tstop / x_freeze
                 "x_repeat", "x_reverse", "cutoff"]                  #  and no x_oct_up / x_oct_dn: nobody draws them
 
 # the 16 px set: header, footer, dialogs and menu rows (everything else only exists at 12 px)
@@ -148,8 +154,7 @@ BIG_DEFAULT = ["x_play", "x_stop", "x_rec", "x_rec_o", "x_star",
                "x_cog", "x_warn", "x_speaker", "x_info", "x_eye",
                "wave", "algorithm", "phase", "bits", "sample", "mouth", "trio", "drawbar", "slice", "grain",
                "phys", "drum", "noise", "mod", "tempo",
-               "x_song", "x_motion", "x_motion_del", "x_doctor", "x_knob", "rate", "x_bat0", "x_bat1", "x_bat3", "x_bat4", "x_bat_chg",
-               "x_nofile"]
+               "x_song", "x_motion", "x_motion_del", "x_doctor", "x_knob", "rate", "x_nofile"]
 
 
 def glyph_table(font_path):

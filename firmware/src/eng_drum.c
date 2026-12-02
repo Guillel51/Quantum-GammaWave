@@ -564,6 +564,17 @@ static const preset_t DRUM_PRESETS[] = {
      {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 18)}},  /* F: perc */
     {1089, {86, 64, 62, 46, 90, 24, 18, 24}, {0, 60, 0, 34}, 0, 1, FX(18, 14, 26, 30), PAT(12),
      {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 16)}},  /* F: clap */
+
+    /* (FASE 7) THREE KITS FOR WHAT THE ENGINE DOES AND THE BANK DID NOT ASK. No kit used FOLD past 22 with DRIVE
+     * past 30: RUST KIT is the saturated kit (FOLD 62, DRIVE 52), DEEP HOUSE holds a long decay and a low TUNE
+     * with almost no noise (the 808 and the SUB FLOOR are short), and SWARM KIT sets MORPH 112 with FM 40 and
+     * NOISE 92, the one corner the sixteen kits never visit. */
+    {3219, {34, 58, 82, 88, 44, 22, 62, 52}, {0, 100, 127, 100}, 0, 1, FX(30, 12, 26, 32), PAT(12),
+     {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 18)}},  /* RUST KIT */
+    {3228, {12, 38, 48, 116, 16, 2, 4, 14}, {0, 100, 127, 100}, 0, 1, FX(0, 10, 6, 20), PAT(12),
+     {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 12)}},  /* DEEP HOUSE */
+    {3239, {112, 60, 74, 62, 92, 40, 20, 24}, {0, 100, 127, 100}, 0, 1, FX(24, 18, 22, 28), PAT(12),
+     {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 22)}},  /* SWARM KIT */
 };
 #else
 #include "preset_counts.h"   /* (FASE 1/8) PRESET_N_DRUM_PRESETS: the size of the .bss array the boot decoder fills */

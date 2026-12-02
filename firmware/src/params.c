@@ -1143,5 +1143,10 @@ const char PRESET_NAMES[] =
     /* (v2.29.0) APPENDED, NOT INSERTED. A preset holds the offset of its name, so a name added in the middle of
      * this blob would move every offset after it: the four new sounds' names go at the end, where they cost
      * nothing but their own bytes, and no existing preset changes. */
-    "TUNED HISS\0CLANG PAD\0SILT BOWL\0IRON HYMN\0";
+    "TUNED HISS\0CLANG PAD\0SILT BOWL\0IRON HYMN\0"
+    /* (FASE 7) THE NINE NAMES OF THE NEW SOUNDS, ALSO AT THE END (see the note above: a name in the middle
+     * would move every offset after it). The tables below carry their offsets: 3182 .. 3280. */
+    "ODD COLUMN\0FURNACE REED\0DEEP LATTICE\0"
+    "RUST KIT\0DEEP HOUSE\0SWARM KIT\0"
+    "SUB TONE\0PERC 3RD\0BROKEN ROTOR\0";
 #endif

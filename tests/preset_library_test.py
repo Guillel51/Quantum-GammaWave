@@ -25,8 +25,8 @@ ENGINES = [
     ("PHASE", "eng_phase.c", "PHASE_PRESETS", 34),
     ("LOFI", "eng_lofi.c", "LOFI_PRESETS", 29),
     ("FORMANT", "eng_formant.c", "FORMANT_PRESETS", 25),
-    ("WHEEL", "eng_wheel.c", "WHEEL_PRESETS", 22),
-    ("DRUM", "eng_drum.c", "DRUM_PRESETS", 16),
+    ("WHEEL", "eng_wheel.c", "WHEEL_PRESETS", 25),
+    ("DRUM", "eng_drum.c", "DRUM_PRESETS", 19),
     # (v2.29.0) 24: TUNED HISS and CLANG PAD are the two RING sounds -- the fifth source had no preset at all
     ("NOISE", "eng_noise.c", "NOISE_PRESETS", 24),
     ("FM6", "eng_fm6.c", "FM6_PRESETS", 37),
@@ -40,12 +40,14 @@ ENGINES = [
     # (1.3.4) ten: REED HORN and AIR CHOIR joined, the two sounds the engine did not have.
     # (ETAPA 4) PHASE SYNC CATHEDRAL joined; (FASE 5) two more: 12, and 296 browsable in total.
     # (v2.29.0) the shallowest engine gets two roads it lacked (SILT BOWL, IRON HYMN): 14, and 300 browsable.
-    ("ADDTV", "eng_additive.c", "AD_PRESETS", 14),
+    ("ADDTV", "eng_additive.c", "AD_PRESETS", 17),
 ]
-TOTAL = 300
+TOTAL = 309
 DRUM_KEEP = ["DRUM-X", "909 PUNCH", "808 SUB", "LINNDRUM", "ACOUSTIC", "SUB FLOOR",
              "LOFI VINYL", "INDUSTRIAL", "ELECTRO", "QUANTUM BEAT",
-             "CONCRETE KICK", "GLASS SNARE", "TIN HAT", "TOMS OF MUD", "RITUAL PERC", "NEON CLAP"]
+             "CONCRETE KICK", "GLASS SNARE", "TIN HAT", "TOMS OF MUD", "RITUAL PERC", "NEON CLAP",
+             # (v2.42.12) the three the bank was missing: a folded kit, a deep-house kit and the morph/FM/noise one
+             "RUST KIT", "DEEP HOUSE", "SWARM KIT"]
 LEGACY = ["HEARTH KIT", "CYBER DRUM"]
 NEW = {"QUANTUM BLOOM", "ABYSSAL DRONE", "PRISM KEYS", "GLASS BELL", "AURORA PLUCK",
        "EVOLVING GLASS", "TAPE DRONE", "SOLAR WIND", "BREATH CHOIR", "EVOLVE BELL",

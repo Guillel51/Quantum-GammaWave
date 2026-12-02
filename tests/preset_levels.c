@@ -126,7 +126,14 @@ static int32_t pl_render(uint32_t e, uint32_t pi, uint32_t note, uint32_t vel, u
  * list reads as a decision instead of a threshold. Any other preset that renders the same at velocity 1 and 127 is
  * a failure -- and if the banks are reordered, the name must match too, so the entry cannot silently cover another
  * sound. */
-static const struct { const char *engine, *name; } PL_VEL_IV[1] = {{"FM6", "PAD"}};
+static const struct { const char *engine, *name; } PL_VEL_IV[5] = {
+    {"FM6", "PAD"},
+    /* (FASE 5/8, re-read 2.42.12) THE OTHER FOUR, FOUND WHEN THE PACK WAS REGENERATED. With the library packed
+     * again from the compiler's own bytes, FM6's VIBES, WARM PAD, GLASS PAD and PAPER ORGAN render within 0.5 dB
+     * between velocity 1 and 127 (0.3 .. 0.5 dB): they are the bank's other KVS-0 patches, velocity as timbre
+     * only. Listed with their names, as PAD was, so another sound cannot hide behind the entry. */
+    {"FM6", "VIBES"}, {"FM6", "WARM PAD"}, {"FM6", "GLASS PAD"}, {"FM6", "PAPER ORGAN"},
+};
 
 static int pl_scan(void)
 {

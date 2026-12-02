@@ -294,6 +294,18 @@ static const preset_t AD_PRESETS[] = {
      {XP(P_LRATE, 7), XP(P_LWAVE, 6), XP(P_LD_FLT, 14), XP(P_HARM, 10)}},  /* SILT BOWL */
     {3172, {6, 34, 38, 8, 92, 30, 84, 74}, {0, 88, 26, 48}, 16, 1, FX(34, 0, 14, 26), PAT(1),
      {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 18), XP(P_LEVEL, 122)}},  /* IRON HYMN */
+
+    /* (FASE 7) THREE CORNERS THE ADDITIVE BANK DID NOT HAVE. The 14 sounds left SPECTR under 30 only for the two
+     * basses and never pushed STRETCH past 112 with a high CUT: ODD COLUMN is the odd-partial column (SPECTR 118,
+     * TILT 84, no DRIVE), FURNACE REED is the driven reed (DRIVE 84 with SUB 40 and a tight RES 52), and DEEP
+     * LATTICE holds the partials far apart (STRETCH 122) over a full SUB so the low end has a body the gongs and
+     * the bowls never use. */
+    {3182, {118, 84, 42, 108, 112, 26, 0, 0}, {6, 74, 96, 70}, 0, 0, FX(0, 30, 26, 62), PAT(5),
+     {XP(P_LRATE, 14), XP(P_LWAVE, 1), XP(P_LD_FLT, 12), XP(P_M1SRC, 1), XP(P_M1DST, 12), XP(P_M1AMT, 20)}},  /* ODD COLUMN */
+    {3193, {24, 96, 26, 44, 74, 52, 84, 40}, {0, 86, 20, 44}, 16, 1, FX(32, 0, 12, 24), PAT(1),
+     {XP(P_M1SRC, 3), XP(P_M1DST, 2), XP(P_M1AMT, 18), XP(P_LEVEL, 122)}},  /* FURNACE REED */
+    {3206, {58, 22, 104, 122, 118, 10, 0, 102}, {80, 92, 120, 110}, 0, 0, FX(0, 44, 30, 92), PAT(7),
+     {XP(P_LRATE, 8), XP(P_LWAVE, 6), XP(P_LD_FLT, 14), XP(P_HARM, -12)}},  /* DEEP LATTICE */
 };
 #else
 #include "preset_counts.h"   /* (FASE 1/8) PRESET_N_AD_PRESETS: the size of the .bss array the boot decoder fills */
