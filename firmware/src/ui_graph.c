@@ -2976,11 +2976,19 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     for (k = 0; k < 8; k++) {
         int32_t px = 12 + (int32_t)k * 27, j;
         cv_rect(px - 2, 18, 25, 26, ux_mix(T_SURF, T_BG, 34));
+        /* (FASE 6b 2026-12-02) EACH PROFILE IS A TILE WITH A LIT EDGE. Eight 2 px columns per cell read as a
+         * texture: at 240x240 the eye could not tell which harmonic was which nor where the cell ended. Every
+         * column keeps its own tone by height and gains a one-row lit cap, and the cell gets a foot on the road,
+         * so the eight profiles are eight objects with a top and a base instead of grey stripes. */
         for (j = 0; j < 8; j++) {
             int32_t h = AD_PROF[k][j] * 20 / 127;
-            if (h)
-                cv_rect(px + j * 3, 42 - h, 2, h, ux_mix(T_SURF, T_TEXT, 30 + (int32_t)k * 4));
+            if (h) {
+                uint16_t bh = ux_mix(T_SURF, T_TEXT, 30 + (int32_t)k * 4);
+                cv_rect(px + j * 3, 42 - h, 2, h, bh);
+                cv_rect(px + j * 3, 42 - h, 2, 1, ux_mix(bh, T_TEXT, 65));
+            }
         }
+        cv_rect(px - 2, 43, 25, 1, ux_mix(T_SURF, c, 26));
     }
     /* the cursor: SPECTR's place, walked by EVOLVE at the engine's own phase (ad_t's eph) */
     cx = 12 + (pr * 7) * 27 + 10;
@@ -2990,7 +2998,9 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
         cx = clamp(cx, 8, 228);
     }
     cv_rect(cx - 1, 14, 2, 34, T_ACCENT);
+    cv_rect(cx + 1, 15, 1, 33, ux_mix(T_SURF, T_ACCENT, 34));   /* (FASE 6b) the cursor's shaded side */
     cv_rect(cx - 3, 12, 6, 2, T_ACCENT);
+    cv_rect(cx - 3, 12, 6, 1, ux_mix(T_ACCENT, T_TEXT, 60));
     fmt_int(b, pr * 100 / 127);
     cv_text(14, 5, &AF_S, "EVOLVE ROAD", T_MID);
     cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
@@ -3005,8 +3015,10 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
             h2 = hb;
             cv_rect(px, 50, 22, 26, ux_mix(T_SURF, T_BG, 28));
             cv_rect(px, 74, 22, 1, T_RAISE);
-            if (h2)
+            if (h2) {
                 cv_rect(px + 2, 74 - h2, 8, h2, ux_mix(c, T_SURF, 40));
+                cv_rect(px + 2, 74 - h2, 8, 1, ux_mix(c, T_TEXT, 45));   /* (FASE 6b) the played profile's crest */
+            }
             if (h1)
                 cv_rect(px + 12, 74 - h1, 8, h1, ru > xamt(t->p, 1) / 2 ? T_ACCENT : c);
             fmt_int(b, k + 1);
@@ -3236,8 +3248,14 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         if (h)
             ag_col(x - 3, base - h, 13, h, c, ux_mix(c, T_TEXT, 45));
         if (lobe) {                                     /* the crosstalk: what the neighbours put in this bar */
-            cv_rect(x - 7, base - lobe, 2, lobe, ux_mix(c, T_SURF, 55));
-            cv_rect(x + 11, base - lobe, 2, lobe, ux_mix(c, T_SURF, 55));
+            /* (FASE 6b 2026-12-02) THE LOBES GET AN EDGE. Two flat 2 px columns either side of a tower read as
+             * noise beside it; with a lit cap they read as what they are -- the neighbours' own energy arriving
+             * here -- and the tower's own gradient stays the brightest thing in the row. */
+            uint16_t lc = ux_mix(c, T_SURF, 55);
+            cv_rect(x - 7, base - lobe, 2, lobe, lc);
+            cv_rect(x + 11, base - lobe, 2, lobe, lc);
+            cv_rect(x - 7, base - lobe, 2, 1, ux_mix(lc, T_TEXT, 55));
+            cv_rect(x + 11, base - lobe, 2, 1, ux_mix(lc, T_TEXT, 55));
         }
         cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
     }
@@ -3262,6 +3280,8 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
             cv_line(cx, cy, cx + (int32_t)((int64_t)r * sine_i(a + 0x40000000u) >> 15),
                     cy + (int32_t)((int64_t)r * sine_i(a) >> 15), ux_mix(c, T_SURF, 40));
         }
+        cv_rect(cx - 1, cy - 1, 3, 3, ra ? T_ACCENT : ux_mix(T_SURF, c, 45));   /* (FASE 6b) the hub */
+        cv_rect(cx - 1, cy - 1, 3, 1, ux_mix(T_SURF, T_TEXT, 40));
     }
     /* P.DCY: how long the percussion rings -- the bar is the tail (0.15 s .. 0.6 s), from drw_perc's pdec */
     {
@@ -3278,6 +3298,8 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         cv_text_r(228, 80, &AF_S, b, T_TEXT, T_SURF);
         cv_rect(86, 94, 142, 8, T_RAISE);
         cv_rect(86, 94, wd, 8, c);
+        if (wd)                                             /* (FASE 6b) the tail's lit top edge */
+            cv_rect(86, 94, wd, 1, ux_mix(c, T_TEXT, 55));
         cv_rect(86, 104, 142, 1, ux_mix(T_SURF, T_BG, 40));
         cv_rect(86 + 142 * 100 / 500, 104, 1, 3, T_MID);    /* 0.25 s */
         cv_rect(228, 104, 1, 3, T_MID);                     /* 0.6 s */

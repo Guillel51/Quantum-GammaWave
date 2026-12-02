@@ -1,3 +1,14 @@
+## v2.42.18 — FASE 6b: relieve en ADDITIVE > CHAR y WHEEL > CHAR
+
+Las dos páginas de carácter dejan de tener columnas sin borde. En ADDITIVE > CHAR cada armónico de la carretera
+de ocho perfiles gana tapa iluminada, cada celda un pie, el cursor un lado en sombra y el perfil que suena una
+cresta; en WHEEL > CHAR los cuatro lóbulos de LEAK llevan tapa, la barra de P.DCY filo y la rueda de ROTOR+ buje.
+Es el mismo relieve de ENV/FX (luz arriba, sombra abajo) aplicado sólo donde faltaba, sin repetirlo sobre lo que ya
+tenía degradado.
+
+`ui_render`: 0 hallazgos de lint, 0 alineaciones fuera, base regrabada (3 465). Sin cambios de sonido. Con esto
+las seis páginas de ADDITIVE y WHEEL quedan con relieve propio: TONE y el decaimiento de PERC en v2.42.16, CHAR en
+esta.
 ## v2.42.17 — auditoría de RAM por símbolo, y por qué esta vez no hay recorte
 
 Bump sin cambio de comportamiento. El árbol no tenía una tabla BEFORE por símbolo: había cifras de región y
