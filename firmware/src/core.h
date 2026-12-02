@@ -400,6 +400,25 @@ void perf_reset(void);   /* (2.1) a new preset: the punch-in latches, the macros
 int32_t fx_master_g(void);
 int32_t fx_lim_env(void);
 void fx_preset_flush(void);   /* (2.1) a new preset: the buses' short state and their small lines */
+/* (FASE ADICIONAL 3) the breadcrumbs felucca_dbg keeps for the red screen and `crash` (audio.c) */
+enum { DBG_EV_BOOT = 1, DBG_EV_PRESET, DBG_EV_ENGINE, DBG_EV_FXTYPE, DBG_EV_SCREEN, DBG_EV_VOICE,
+       DBG_EV_MIDI, DBG_EV_PATTERN, DBG_EV_TRANSPORT, DBG_EV_SAVE, DBG_EV_DRUM, DBG_EV_MENU };
+
+/* (FASE ADICIONAL 3) WHAT HAPPENED JUST BEFORE A FAULT. The report calls the red screen random, and the one thing
+ * the record never carried was what the instrument had been asked to do a moment earlier: a preset, an engine, an
+ * FX model, a screen. Eight one-byte codes in a ring (the counter's low bits pick the slot), written where those
+ * transitions happen and read by the red screen's second page and by the console's `crash`. It is two statics in
+ * the unity object -- 36 B of .bss, no allocation, no lock, one counter store and one byte per event -- and it
+ * lives beside the code that writes it, so the host harnesses and the firmware share exactly one definition. */
+static uint8_t dbg_evt_ring[8];
+static uint32_t dbg_evt_n;
+static inline void dbg_evt(uint32_t c)
+{
+    uint32_t n = dbg_evt_n++;
+    dbg_evt_ring[n & 7u] = (uint8_t)c;
+}
+void fx_dly_flush(void);      /* (FASE ADICIONAL 3) the delay line, cleared in slices while the audio runs */
+void fx_dly_flush_if_ringing(void);   /* .. and only when the loop is ringing (a preset change, issue #106) */
 void fx_rev_service(void);    /* (this round) a reverb model change's clear of its lines: main loop, never the ISR */
 extern volatile uint8_t fx_in_isr;   /* set around mix_block by the audio ISR (audio.c): no clear inside it */
 int fxb_sel(void);            /* (6.1) FX > BUSES: the link the console's knobs edit */

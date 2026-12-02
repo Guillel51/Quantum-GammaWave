@@ -167,6 +167,24 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         b[0] = 0;
         d = ap(b, "PSR "); d = apx(d, c->psr); d = ap(d, " ICFG "); apx(d, c->icfg);
         draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+        {   /* (FASE ADICIONAL 3) WHAT WAS ASKED JUST BEFORE. The report calls the red screen random; the last four
+             * things the instrument was told to do (preset, engine, FX model, voice, screen, transport) are what turns
+             * a random fault into a reproducible one. felucca_dbg.evt is the ring audio.c writes, decoded by
+             * crash_info.h so the console prints the same three letters. */
+            uint32_t n = dbg_evt_n, i;
+            d = ap(b, "EVT "); apx(d, n);
+            draw_text_line(0, 160, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+            b[0] = 0;
+            d = b;
+            for (i = 0; i < 4u; i++) {
+                uint32_t q = n >= 4u ? n - 4u + i : i;
+                d = ap(d, cr_evt_short(dbg_evt_ring[q & 7u]));
+                if (i < 3u)
+                    *d++ = ' ';
+                *d = 0;
+            }
+            draw_text_line(0, 178, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+        }
         draw_text_line(0, 200, 240, &AF_S, "NOT A NORMAL SCREEN", UI_CRASH_INK, UI_CRASH_BG, 1);
         draw_text_line(0, 218, 240, &AF_S, "REBOOTING", UI_CRASH_INK, UI_CRASH_BG, 1);
     }
@@ -496,6 +514,8 @@ static void fm1_main(void)
         cdc_task();
 #endif
         felucca_dbg.ui_frames++;
+        if (felucca_dbg.page != ui.page)
+            dbg_evt(DBG_EV_SCREEN);                    /* (FASE ADICIONAL 3) the page changed: a breadcrumb */
         felucca_dbg.page = ui.page;
         felucca_dbg.home = ui.home;
         felucca_dbg.stage = 1;

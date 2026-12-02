@@ -565,6 +565,15 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "REVERB TYPE: ROOM bit-identical, SPRING decay / chirp / stability / level, model change, cost, demos" "$OUT/reverb_test" build/fx_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/dly_echo_test" tests/dly_echo_test.c -lm
     run "DELAY echo train: the repeats FX > DLY draws, one TIME apart, falling by FEEDBK, none without echoes" "$OUT/dly_echo_test"
+    # (FASE ADICIONAL 3) the feedback loop cannot run away, and a ringing loop does not outlive its preset:
+    # FEEDBK 0..127 never reaches unity; 120 decays; 100 still rings; the loop's guard holds; a preset change
+    # and MIX 0 clear the line; an ordinary tail survives (issue #106).
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/delay_stability_test" tests/delay_stability_test.c -lm
+    run "DELAY feedback: no runaway, no drone, high feedback still rings, the line clears when it must" "$OUT/delay_stability_test"
+    # (FASE ADICIONAL 3) the transitions the crash report calls random, run as audio: TRACKS 4 and 5, twelve
+    # voices, high feedback, presets/engines/FX changed under the sequencer, the delay toggled 200 times.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/stress_test" tests/stress_test.c -lm
+    run "STRESS: 4 and 5 tracks, 12 voices, preset/engine/FX churn, high feedback, delay toggled 200 times" "$OUT/stress_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fx_probe" tests/fx_probe.c -lm
     run "FX measured: the phaser's and flanger's comb depth and sweep, the buses' routing, M-WIDE mono/wide/level, the low cut, the master EQ's shelves and peak" "$OUT/fx_probe"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/audio_stress" tests/audio_stress.c -lm

@@ -88,6 +88,8 @@ static int32_t rpre_out[CTL];                     /* .. the block out of it (the
 static struct {
     uint32_t dly_w, cho_w, cho_ph;
     int32_t dly_lp, dly_hp;              /* the delay's feedback: high cut (COLR), low cut (JIANT: HPF) */
+    int32_t dly_env;                     /* (FASE ADICIONAL 3) the loop's level: what dly_loop_gain reads to stop
+                                          * a repeat train that would otherwise grow through the resonance */
     uint32_t rpre_w, rm_ph;              /* (JIANT) the pre-delay's write count (samples); the reverb modulation's phase */
     int32_t rm_m[4], rf_lp;              /* .. the combs' offsets (Q8 samples); the reverb's input filter (FILT) */
     uint32_t gr_ph, gr_sp[2];            /* .. the GRAIN delay: grain 0's phase (Q16), each grain's spray (samples) */
@@ -255,6 +257,12 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
     }
 }
 
+/* (FASE ADICIONAL 3) the two numbers the delay's protection and its clear are built on, defined here because
+ * fx_preset_flush below reads them: the level at which the loop's gain starts coming down, and how many blocks a
+ * 128 KB line takes to clear without overrunning a block. */
+#define DLY_GUARD 22000
+#define DLY_FLUSH_BLKS 64u
+static volatile uint32_t dly_flush_blk;
 /* (2.1) A NEW PRESET: the effect state belongs to the sound that made it. This clears what the buses
  * carry in their own registers and the short lines (chorus 4 KB, the reverb's combs and allpasses 12 KB,
  * the pre-delay 4 KB): the old preset's chorus tail or spring ring cannot colour the new one. The delay
@@ -263,6 +271,8 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
  * Called in main context with the audio IRQ off (ui.c apply_preset_to). */
 void fx_preset_flush(void)
 {
+    if (fx.dly_env > DLY_GUARD / 4)      /* (FASE ADICIONAL 3) a ringing loop does not outlive the preset */
+        dly_flush_blk = DLY_FLUSH_BLKS;
     memset(&fx, 0, sizeof fx);
     memset(cho_buf, 0, sizeof cho_buf);
     memset(rv_buf.raw, 0, sizeof rv_buf.raw);            /* every reverb line (CLOUD, SHIMMER, ROOM, SPRING, RESO) */
@@ -1147,9 +1157,51 @@ static __attribute__((noinline)) int32_t dly_grain(uint32_t dl)
  * and the knob's top 84 %, so it never built up); each pass a little darker (~8 kHz, TONE lower darker still) and
  * thinner (~80 Hz, TONE higher thinner still); the read points drift by WOW (0.6 Hz, +-6 samples) and FLUTTER
  * (5.3 Hz, +-1), so each repeat bends a little further from the last. FEEDBK 0..80 as before */
-static int32_t dly_fb(int32_t v)                    /* FEEDBK (0..120) -> the loop's gain, Q15: 100 = 1 */
+/* (FASE ADICIONAL 3) THE LOOP NEVER REACHES UNITY. FEEDBK 0..120 used to map to 0 .. 37 660 in Q15: from 100 up
+ * the request came back LOUDER than it left, on purpose ("the loop past 100 % grows into it and holds"), and the
+ * loop held it by saturating in dly_sat(). With the resonant TONE filter in the same loop -- its peak at the cutoff
+ * is about unity, and the Chamberlin state runs a few percent past it at the extreme settings -- that made the bus
+ * a self-oscillator: raise FEEDBK past 100, send one note, and a steady tone stayed in the line for ever, at the
+ * saturator's ceiling, surviving the note, the preset change (the line is not cleared: see fx_preset_flush) and
+ * every later sound. 100 on the knob is now 0.977 of unity: the train still rings for minutes (60 dB down over
+ * ~250 repeats at a 1/4 note) and always ends. The requested character is kept -- high feedback is still an
+ * enormous tail -- and the runaway is not a setting any more. */
+#define DLY_FB_MAX 32000
+static int32_t dly_fb(int32_t v)                    /* FEEDBK (0..120) -> the loop's gain, Q15: 100 ~ 0.98 */
 {
-    return v <= 80 ? v * 230 : v <= 100 ? 18400 + (v - 80) * 718 : 32760 + (v - 100) * 245;
+    int32_t fb = v <= 80 ? v * 230 : v <= 100 ? 18400 + (v - 80) * 718 : 32760 + (v - 100) * 245;
+    return fb > DLY_FB_MAX ? DLY_FB_MAX : fb;
+}
+/* (FASE ADICIONAL 3) AND IF ANYTHING ELSE STILL AMPLIFIES, THE LOOP'S OWN LEVEL STOPS IT. A peak follower on the
+ * signal the feedback is taken from (attack a quarter, release a 512th: a few milliseconds up, ~12 ms down) and, past
+ * DLY_GUARD, the gain the block asks for is divided by how far past it the loop already is. Below the guard nothing
+ * happens at all -- every normal delay is bit for bit what it was -- and above it the loop converges to the guard
+ * instead of climbing into the saturator, which is the difference between a loud tail and a drone. */
+static int32_t dly_loop_gain(int32_t fb)
+{
+    int32_t e = fx.dly_env;
+    if (e <= DLY_GUARD)
+        return fb;
+    {
+        int32_t g = (int32_t)(((int64_t)fb * DLY_GUARD) / e);
+        return g < 256 ? 256 : g;
+    }
+}
+/* (FASE ADICIONAL 3) THE LINE CAN BE CLEARED WITHOUT A STALL. fx_preset_flush has always said why it left the delay
+ * line alone: 128 KB inside a block costs more than the block. It is cleared in 64 slices instead, one 1 KB slice a
+ * block, with the delay's output muted while it happens (~46 ms): no long memset, no block overrun, and the loop's
+ * old content -- a drone, a stuck repeat -- is gone before the next sound is heard. Main context sets the counter,
+ * the audio block only decrements it: one 32-bit store either way. */
+void fx_dly_flush(void)
+{
+    dly_flush_blk = DLY_FLUSH_BLKS;
+}
+/* a preset change clears the line only when it is ringing: a normal echo tail belongs to whoever is still playing
+ * (issue #106), a self-oscillation is nobody's sound and must not colour the next preset */
+void fx_dly_flush_if_ringing(void)
+{
+    if (fx.dly_env > DLY_GUARD / 4)
+        dly_flush_blk = DLY_FLUSH_BLKS;
 }
 static inline int32_t dly_sat(int32_t u)            /* Q15 in, out within +-32767 */
 {   /* (0.6.89) exact up to half scale (a repeat the very copy of what came in), then a quadratic knee to full scale at
@@ -2014,6 +2066,13 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
      * knob turn, CLOUD's FREEZE (its gate stays open) or any non-zero send wakes them at once, gate opening from
      * 0 as before. */
     if (!any && fxg_shut) {                             /* (out of line: fx_buses is inlined twice) */
+        if (dly_flush_blk) {                            /* (FASE ADICIONAL 3) a clear asked for while asleep still
+                                                         * happens: the slice a block continues here, where the
+                                                         * delay is not being read anyway */
+            uint32_t q = (DLY_FLUSH_BLKS - dly_flush_blk) * (DLY_LEN / DLY_FLUSH_BLKS);
+            memset(&dly_buf[q], 0, (DLY_LEN / DLY_FLUSH_BLKS) * sizeof dly_buf[0]);
+            dly_flush_blk--;
+        }
         fx_sleep(n, wet);
         return;
     }
@@ -2031,6 +2090,27 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     int dton = tc_dly.on;
     if (!dton) fx.dt1 = fx.dt2 = 0;   /* (8 kHz .. 250 Hz | 73 Hz .. 3 kHz, Q 1.4) */
     int32_t dmix = song.g[G_DMIX] * 258;
+    /* (FASE ADICIONAL 3) the delay's state belongs to the settings that made it. Switched off (MIX 0) the line is
+     * cleared at once -- the wet is muted while a slice a block goes, so it is not heard -- and a preset change that
+     * found the loop ringing (fx_preset_flush) asked for the same clear; both end in this slice walk. The delay's
+     * mix is forced to 0 for the length of it and glides back up afterwards, which is the recovery the report asks
+     * for: an effect that is turned off is a clean effect the next time it is turned on. */
+    {
+        static int16_t dmix_seen;
+        int16_t dm = song.g[G_DMIX];
+        if (!dm && dmix_seen)
+            dly_flush_blk = DLY_FLUSH_BLKS;
+        dmix_seen = dm;
+    }
+    if (dly_flush_blk) {
+        uint32_t q = (DLY_FLUSH_BLKS - dly_flush_blk) * (DLY_LEN / DLY_FLUSH_BLKS);
+        memset(&dly_buf[q], 0, (DLY_LEN / DLY_FLUSH_BLKS) * sizeof dly_buf[0]);
+        dly_flush_blk--;
+        dmix = 0;
+        fx.dm_cur = 0;
+        fx.dly_lp = fx.dly_hp = fx.dt1 = fx.dt2 = 0;
+        fx.dly_env = 0;
+    }
     int32_t cdepth = song.g[G_CDEPTH] * 6, rt;
     uint32_t cinc = chorus_inc(song.g[G_CRATE]) / CTL;   /* (this phase) 0.05 .. 6.00 Hz, clamped */
     int32_t hk = 5, wd = song.g[G_WIDTH];             /* (the loop's DC block: ~1 Hz, 0.6.89); WIDTH */
@@ -2069,6 +2149,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
             fx.ct_fade = 1u;
         if (fx.ct_fade == 2u)
             fx.ct_ty = ty;
+            dbg_evt(DBG_EV_FXTYPE);                  /* (FASE ADICIONAL 3) the chorus bus changed model */
         phz = fx.ct_ty == 1u;
         flg = fx.ct_ty == 2u;
     }
@@ -2196,12 +2277,20 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         {
             int32_t lf = (wr == 2 ? xr : x) - ((fx.dly_hp + 128) >> 8), w;
             if (dton) lf = tone_run(dtn, lf, &fx.dt1, &fx.dt2);
-            w = (dly_in[i] >> 1) + mulq15(clamp(lf, -32767, 32767), wr == 2 ? fb2 : fb);
+            {   /* (FASE ADICIONAL 3) the loop's level, for dly_loop_gain: fast up, slow down */
+                int32_t ae = lf < 0 ? -lf : lf;
+                fx.dly_env += (ae - fx.dly_env) >> (ae > fx.dly_env ? 2 : 9);
+            }
+            /* (FASE ADICIONAL 3) while a clear is running the loop is opened: the slices are wiped ahead of the
+             * write pointer, and reading the old tail back into them would refill what was just cleared. */
+            w = (dly_in[i] >> 1) + mulq15(clamp(lf, -32767, 32767),
+                                          dly_flush_blk ? 0 : dly_loop_gain(wr == 2 ? fb2 : fb));
             dly_buf[fx.dly_w & (DLY_LEN - 1u)] = (int16_t)(dig ? clamp(w, -32767, 32767) : dly_sat(w));   /* (DIGITAL: clean, a clip
                                                          * at full scale only) */
         }
         if (wr == 2)
-            xr = mulq15(clamp(xr, -65535, 65535), fb > 32767 ? 32767 : fb);   /* (the right: one repeat later, FEEDBK softer) */
+            xr = mulq15(clamp(xr, -65535, 65535),
+                        dly_flush_blk ? 0 : dly_loop_gain(fb > 32767 ? 32767 : fb));   /* (the right: one repeat later, FEEDBK softer) */
         if (wr) {                                       /* mid and side */
             side += mulq15(x - xr, fx.dm_cur);
             x = (x + xr) >> 1;

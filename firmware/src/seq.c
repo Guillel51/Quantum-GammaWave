@@ -1284,6 +1284,7 @@ static void seq_start(void)
     bar_n = 0;
     clk_pos = CLK_START;                           /* the metronome's first beat with step 0 */
     song.playing = 1;
+    dbg_evt(DBG_EV_TRANSPORT);                     /* (FASE ADICIONAL 3) the transport started */
     slicer_start();                                /* slicer.c: its step 0 with the sequencer's */
     perf_start();                                  /* perform.c: its 1/16 grid too */
 }

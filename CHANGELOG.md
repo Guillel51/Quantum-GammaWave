@@ -1,3 +1,47 @@
+## v2.42.3 — FASE ADICIONAL 3: el pitido del Delay, la captura del fallo y el estrés
+
+Bump incremental sobre `v2.42.2`. No se abre la 3.0, no se oculta la pantalla roja y no se desactiva ninguna
+protección. El detalle con las medidas está en `docs/FASE_ADICIONAL_3_ESTABILIDAD_2026-12-02.md`.
+
+### Delay: el feedback ya no puede quedarse sonando
+
+- `dly_fb()` devolvía hasta **1.149** de la unidad desde FEEDBK 100: el repetidor volvía más fuerte de lo que
+  entró, a propósito, y el bucle lo sostenía saturando. Con el filtro TONE resonante dentro del lazo, el bus se
+  volvía un oscilador: un tono fijo, para siempre. La ganancia del bucle se limita ahora a **32 000/32767 (0.977)**:
+  FEEDBK 100 sigue siendo una cola de minutos y **siempre** decae.
+- Un seguidor de nivel sobre el lazo (`DLY_GUARD` 22 000) baja la ganancia si algo más amplifica: por debajo del
+  guardia el delay es bit a bit el de antes.
+- `fx_preset_flush()` no borraba la línea de 128 KB (no cabe en un bloque). Ahora se borra **en 64 rebanadas de
+  1 KB, una por bloque** (~46 ms, salida en silencio), al apagar el efecto (MIX 0) y al cambiar de preset **solo si
+  el lazo está sonando**, para no cortar la cola de otra pista (issue #106).
+
+Medido (`tests/delay_stability_test.c`, 10/10 PASS): ganancia máxima 32 000; FEEDBK 120 decae de 20 000 a 264 en
+2.2 s; FEEDBK 100 sigue sonando y termina; entrada continua deja el lazo en 5 656; un cambio de preset con el lazo
+sonando deja el delay en 0; MIX 0→127 en 0; una cola normal sobrevive (8 999).
+
+### Pantalla roja: qué se acababa de pedir
+
+Un anillo de 8 códigos (36 B de `.bss`, un contador y un byte por evento, sin bloqueo) escribe las transiciones que
+el informe llama aleatorias: preset (`PST`), motor (`ENG`), modelo de FX (`FX`), voz robada (`VOI`), pantalla
+(`SCR`), transporte (`TRA`). La segunda página de la pantalla roja y el comando `crash` de la consola imprimen las
+cuatro últimas. El fallo sigue terminando en reset: no se oculta nada.
+
+### Estrés y regresión
+
+- `tests/stress_test.c` (nuevo): NTRK 4 y 5 con **11 y 12 voces**, cambios de preset/motor/FX bajo el secuenciador,
+  batería, transporte parado y arrancado: ninguna voz fuera del pool, salida dentro de 16 bits, `fx_bad` nunca
+  puesto, bucle bajo el guardia. FEEDBK alto con cambios debajo: decae. Delay encendido/apagado 200 veces: sin tono.
+- `dly_echo_test`, `pops_test` (19 escenarios) y `chorus_rate_test`: PASS.
+- Sweep de UI tras el bump: 0 hallazgos, 0 píxeles fuera de neutral, 0 desviaciones de alineación; base de píxeles
+  rebasada y de nuevo 3 449/3 449 idéntica.
+
+### No medido / pendiente
+
+- Pantalla roja real, watchdog, DMA y reloj de audio: **NOT MEASURED** (solo la unidad).
+- El crash no está reproducido: se ha mejorado la evidencia y no ha aparecido en el estrés de host.
+- UBSan señala desbordamientos enteros preexistentes en la aritmética fija de varios motores; ASan no encuentra
+  ningún error de memoria.
+
 ## v2.42.2 — FASE ADICIONAL 2: FX-Master, DELAY, CHORUS, ENV y los glifos de FX
 
 Renovación visual sobre `v2.42.1`. Un bump incremental: no se abre la 3.0, no se toca ningún dato, preset,

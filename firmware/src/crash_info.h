@@ -90,6 +90,28 @@ static const char *cr_kind_name(uint32_t kind)
     }
 }
 
+/* (FASE ADICIONAL 3) THE BREADCRUMBS, NAMED. felucca_dbg's last eight events (audio.c, dbg_evt) are the things
+ * the instrument was asked to do before it stopped; three letters each so the red screen's second page can print
+ * four of them on one line of AF_S, and the console can print the same words. */
+static const char *cr_evt_short(uint32_t c)
+{
+    switch (c) {
+    case 1u: return "BOT";
+    case 2u: return "PST";
+    case 3u: return "ENG";
+    case 4u: return "FX";
+    case 5u: return "SCR";
+    case 6u: return "VOI";
+    case 7u: return "MID";
+    case 8u: return "PAT";
+    case 9u: return "TRA";
+    case 10u: return "SAV";
+    case 11u: return "DRM";
+    case 12u: return "MEN";
+    default: return "---";
+    }
+}
+
 /* the words worth printing in hex, in the order the red screen and the console print them */
 static const char *cr_field_name(uint32_t i)
 {

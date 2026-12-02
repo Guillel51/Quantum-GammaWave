@@ -1012,6 +1012,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
      * so. A retrigger of the same note is a repeat, not a steal. */
     if (stolen) {
         voice_kills++;
+        dbg_evt(DBG_EV_VOICE);                     /* (FASE ADICIONAL 3) a voice was taken from a note */
         vpart_add(&vpart_taken[(uint32_t)(t - trk)]);    /* (FASE 2 de esta ronda) and to the part that owned
                                                          * it: this in-place path is the one a full window takes,
                                                          * so it is the one that most needs a name */

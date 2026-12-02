@@ -1307,6 +1307,7 @@ static uint32_t gen_npresets(uint32_t e)
 static void apply_preset_to(track_t *t, uint32_t pi)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    dbg_evt(DBG_EV_PRESET);                          /* (FASE ADICIONAL 3) a breadcrumb for a fault: what was asked */
     uint32_t i;
 #if !FELUCCA_FM4
     if (t->eng_req % NENGINES == ENGI_DIGITAL) {
@@ -1346,6 +1347,12 @@ static void apply_preset_to(track_t *t, uint32_t pi)
             perf_reset();
             fx_preset_flush();
         }
+        /* (FASE ADICIONAL 3) AND THE ONE TAIL THAT IS NOT A PERFORMANCE. The delay's 128 KB line is not cleared by
+         * fx_preset_flush (it would cost more than a block), so a loop that had run away -- the FEEDBK region that
+         * used to come back louder than it left -- kept its tone through every preset change, on every track, until
+         * power-off. Out here, outside the `any` test, a change on a silent track clears that line too, but only when
+         * the loop is actually ringing: an ordinary echo tail still belongs to whoever is playing (issue #106). */
+        fx_dly_flush_if_ringing();
     }
     fm1_irq_on();
     t->user = 0;
@@ -1419,6 +1426,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
 {
     const engine_t *e;
     uint32_t i;
+    dbg_evt(DBG_EV_ENGINE);
     if (eng_gone(ei % NENGINES))                     /* PHYS SAMPLE GRAIN SLICE (retired, core.h): ANALOG */
         ei = ENGI_PHYS_TO;
     e = ENGINES[ei % NENGINES];

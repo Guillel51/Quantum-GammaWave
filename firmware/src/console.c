@@ -405,6 +405,15 @@ static void con_crash_one(const fm1_crash_t *c)
     con_puts(" stk="); con_dec((int32_t)c->stk_used);
     con_puts(" reset="); con_puts(cr_reset_name(c->reset));
     con_puts("\r\n");
+    {   /* (FASE ADICIONAL 3) the breadcrumbs: the last four things asked before the fault */
+        uint32_t n = dbg_evt_n, k;
+        con_puts("  evt="); con_dec((int32_t)n);
+        for (k = 0; k < 4u; k++) {
+            uint32_t q = n >= 4u ? n - 4u + k : k;
+            con_puts(" "); con_puts(cr_evt_short(dbg_evt_ring[q & 7u]));
+        }
+        con_puts("\r\n");
+    }
 }
 static void con_crash(void)
 {
