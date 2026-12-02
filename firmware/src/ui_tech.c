@@ -197,6 +197,42 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
         cv_frame(x + c - i, y + c - i, i * 2, i * 2, ux_mix(T_BG, bg_col(200), 70));
         cv_rrect(x + c - 2, y + c - 2, 4, 4, 2, heat_col(clamp(160 + hot / 2, 100, 250)), T_BG);
         break;
+    /* (FASE 9) THE REST OF THE FX SECTION GETS ITS BADGE TOO. AUTOPAN, SLICER and MASTER said what their knobs do
+     * and not which thing is running, the same gap DIST, CHORUS and the two buses had before. Same plate, same
+     * thermal light, same rule: the geometry is the effect's and the light is its own live signal -- the part's
+     * level for the pan, the slicer's gate activity for the chop, the master peak for the rack. Nothing moves on
+     * its own; what moves is when the effect does. */
+    case 30: {                                                   /* AUTOPAN: the pan dot orbiting its centre */
+        uint32_t a = (uint32_t)((ph * 512) + hot * 3) & 0xFFFFu;
+        int32_t rr = s / 3, ox = x + c, oy = y + c;
+        int32_t px = ox + ((bg_sin(a) * rr) >> 15), py = oy + ((bg_sin(a + 16384u) * rr) >> 15);
+        cv_rect(ox - rr - 2, oy, 1, 1, T_DIM);                   /* L */
+        cv_rect(ox + rr + 1, oy, 1, 1, T_DIM);                   /* R */
+        cv_rrect(px - 2, py - 2, 5, 5, 2, heat_col(clamp(150 + hot / 3, 60, 245)), T_BG);
+        cv_rect(ox - 1, oy - 1, 2, 2, ux_mix(T_BG, T_MID, 70));
+        break;
+    }
+    case 31: {                                                   /* SLICER: the steps of the gate */
+        int32_t w = (s - 8) / 8, j;
+        for (j = 0; j < 8; j++) {
+            int32_t hh = 3 + (j * 5 + (int32_t)(ph / 8)) % (s - 10);
+            cv_rect(x + 4 + j * w, y + s - 5 - hh, w - 1, hh, ux_mix(T_BG, heat_col(clamp(120 + j * 18 + hot / 3, 50, 245)), 85));
+        }
+        cv_rect(x + 4, y + s - 4, s - 8, 1, T_RAISE);
+        break;
+    }
+    case 32: {                                                   /* MASTER: the fader pair and the limiter line */
+        int32_t j;
+        for (j = 0; j < 2; j++) {
+            int32_t fx0 = x + 7 + j * 8, hh = s - 12 - j * 3;
+            cv_rect(fx0, y + 6, 1, hh, ux_mix(T_BG, T_MID, 60));
+            cv_rrect(fx0 - 3, y + 6 + hh - (hh * (hot > 128 ? 3 : 2)) / 3, 7, 4, 1,
+                     heat_col(clamp(140 + j * 40 + hot / 2, 60, 245)), T_BG);
+        }
+        cv_rect(x + 4, y + s - 4, s - 8, 1, T_ACCENT);           /* the limiter's ceiling */
+        break;
+    }
+
     }
 }
 static void tk_axes(int32_t x0, int32_t y0, int32_t x1, int32_t y1)   /* a plot's frame: corner ticks, the axes */
@@ -298,6 +334,8 @@ static int32_t dly_echoes(int32_t fb)
     return n;
 }
 static void dly_tunnel(int32_t split);
+/* (FASE 9) the touch pulse and the signature that arms it: file scope, because the frame loop reads them */
+static int32_t dly_was, dly_hit;
 static void tech_dly(void) { dly_tunnel(0); }
 
 /* (v2.1) DLY 2: THE SAME TUNNEL, ONE PER SIDE. The pitch grains were six bars over a centre line; the tunnel is
@@ -311,12 +349,34 @@ static void dly_tunnel(int32_t split)
      * which is the collision the owner reported on DELAY RESONANCE. The picture now stops TK_EMB + 4 rows above the
      * panel's foot, so the corner is empty and the badge sits in it with 3 px of margin on both sides -- the rings
      * keep their centre and their count, they are four rows shorter, and nothing is drawn over anything. */
-    int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, top = TK_Y0 + 10, base = TK_Y1 - TK_EMB - 4;
+    /* (FASE 9) THE BADGE COMES DOWN AND THE TUNNEL GROWS. The plate sat three rows above the panel's foot and the
+     * picture stopped TK_EMB + 4 above it, so the corner cost the tunnel four rows it could use: the badge is now
+     * one row off the edge (its own 1 px outline lands on TK_Y1 - 2, inside the panel) and the tunnel reaches two
+     * rows lower. The frames are no longer flat outlines either: each one carries a lit top edge and a shaded
+     * foot, the same relief the emblem's plate and the ENV stack use, and the innermost repeat stands on the
+     * three-row graded floor the ENV's front curve has -- so the picture reads as depth in every palette and not
+     * as six wiring rectangles. */
+    int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, top = TK_Y0 + 10, base = TK_Y1 - TK_EMB - 2;
     int32_t gen = (int32_t)fx_dly_gen, on = song.g[G_DMIX] > 0;
     int32_t fb = clamp(song.g[G_DFDBK], 0, 127);
     int32_t spr = clamp(song.g[G_DSPRY], -64, 63), pit = clamp(song.g[G_DPIT], -24, 24);
     int32_t ping = song.g[G_DPING] > 0, i, side;
     int32_t nf = dly_echoes(fb);
+    /* (FASE 9) A PULSE WHEN THE HAND TOUCHES THE EFFECT. The train only said which repeat was sounding; the moment
+     * a knob moved (TIME, MIX, FDBK, SPREAD, PITCH, PING-PONG) the picture snapped to the new geometry with nothing
+     * to say it had changed. A 16-frame pulse now runs outward from the dry frame to the last repeat: `hit` is armed
+     * by the knob signature and decays with the frame counter, the same ui.frame the rest of the UI animates on, so
+     * it is idempotent and still when nothing is touched. */
+    {
+        int32_t now = (int32_t)(song.g[G_DMIX] * 131 + song.g[G_DFDBK] * 17 + song.g[G_DTIME] * 7 +
+                                spr * 3 + pit * 5 + (ping ? 1 : 0));
+        if (now != dly_was) {
+            dly_was = now;
+            dly_hit = 16;
+        } else if (dly_hit > 0 && !ANIM_SNAP()) {
+            dly_hit--;
+        }
+    }
     
     for (side = 0; side < (split ? 2 : 1); side++) {
         int32_t cx = split ? x0 + w / 4 + side * (w / 2) : x0 + w / 2;
@@ -337,17 +397,35 @@ static void dly_tunnel(int32_t split)
                 : live ? T_TEXT
                        : ux_mix(T_BG, i == 0 ? T_THEME : heat_col(clamp(120 + i * 26, 40, 236)),
                                 90 + (nf - i) * 60 / nf);
-            cv_frame(cx - ix + dx, cy - iy + dy, ix * 2, iy * 2, ink);
+            if (on && dly_hit > 0 && i == (16 - dly_hit) * nf / 16)   /* (FASE 9) the touch pulse */
+                ink = ux_mix(ink, T_ACCENT, 70);
+            /* (FASE 9) THE FRAME STANDS UP. A flat 1 px outline reads as a line drawing; a lit top edge, the side
+             * in its own ink and a foot mixed into the page's ground read as a box with a top face, which is the
+             * same relief the ENV stack gets from qz_ink. The innermost repeat (the dry hit) also lays the ENV's
+             * graded floor under itself, three rows each mixed further into T_BG. */
+            int32_t fx0 = cx - ix + dx, fy0 = cy - iy + dy, fw2 = ix * 2, fh2 = iy * 2;
+            uint16_t lit = ux_mix(ink, T_TEXT, 42), foot = ux_mix(T_BG, ink, 62);
+            if (!on) {
+                lit = foot = T_RAISE;
+            }
+            cv_rect(fx0, fy0, fw2, 1, lit);                       /* the lit top face */
+            cv_rect(fx0, fy0 + fh2 - 1, fw2, 1, foot);            /* the shaded foot */
+            cv_rect(fx0, fy0 + 1, 1, fh2 - 2, ink);
+            cv_rect(fx0 + fw2 - 1, fy0 + 1, 1, fh2 - 2, ink);
+            if (i == 0 && on) {                                   /* the floor the dry hit stands on */
+                cv_rect(fx0, fy0 + fh2 + 1, fw2, 1, ux_mix(T_BG, ink, 26));
+                cv_rect(fx0 + 2, fy0 + fh2 + 2, fw2 - 4, 1, ux_mix(T_BG, ink, 14));
+            }
             if (live) {
-                cv_rect(cx - ix + dx, cy - iy + dy, ix * 2, 1, T_ACCENT);
-                cv_rect(cx - ix + dx, cy + iy + dy - 1, ix * 2, 1, T_ACCENT);
+                cv_rect(fx0, fy0, fw2, 1, T_ACCENT);
+                cv_rect(fx0, fy0 + fh2 - 1, fw2, 1, T_ACCENT);
             }
         }
     }
     if (split && on)
         cv_rect(x0 + w / 2 - 1, top + 2, 1, base - top - 4, T_LINE);   /* the split between left and right */
-    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y1 - TK_EMB - 3, TK_EMB, ping ? 12 : song.g[G_DTYPE] ? 10 : 11,
-              on ? clamp(90 + gen * 18, 0, 255) : 0);                /* its type, lit by the train */
+    fx_emblem(TK_X1 - TK_EMB - 2, TK_Y1 - TK_EMB - 1, TK_EMB, ping ? 12 : song.g[G_DTYPE] ? 10 : 11,
+              on ? clamp(90 + gen * 18, 0, 255) : 0);                /* its type, lit by the train, on the foot */
 }
 static void tech_dly2(void) { dly_tunnel(1); }
 
@@ -821,6 +899,10 @@ static void tech_master(void)
 {
     int32_t clip = song.g[G_CLIP], g = 1024 + clip * 31, i, py = 0, x0 = 22, y0 = TK_Y0, s = 100, cy = y0 + s / 2;
     int32_t en = bg_energy(), punch = song.g[G_PUNCH], duck = song.g[G_DUCK];
+    /* (FASE 9) THE RACK'S BADGE, in the corner no drawing of this page reaches (the transfer curve's box ends at
+     * x 122 and the meters live under it), lit by the master peak: the same plate and the same rule as the two
+     * buses. Drawn first so nothing of the page paints over it. */
+    fx_emblem(TK_X1 - TK_EMB - 2, TK_Y1 - TK_EMB - 1, TK_EMB, 32, (int32_t)clamp(en * 2, 0, 255));
     if (ux.chamfer && !ux.style) {
         static const char *const RACK_N[4] = {"CRUSH", "DELAY", "REVERB", "CHORUS"};
         int32_t rv[4][3];
@@ -1094,6 +1176,8 @@ static void tech_autopan(const track_t *t)
         int32_t y = clamp(cy - (tk_apwave(wv, (uint32_t)now, (uint32_t)(now >> 32)) * dep / 127) * a / 32768, TK_Y0, TK_Y1);
         cv_rrect(x0 + xp - 3, y - 3, 7, 7, 3, T_TEXT, T_SURF);
     }
+    fx_emblem(TK_X1 - TK_EMB - 2, TK_Y1 - TK_EMB - 1, TK_EMB, 30,
+              (int32_t)clamp((int32_t)(t->vu >> 7), 0, 255));   /* (FASE 9) the model, lit by the part */
 }
 
 /* RETRIG (LOFI BYTE / FLOAT): T.CLK, the formula's clock, over four notes (their ticks under it).

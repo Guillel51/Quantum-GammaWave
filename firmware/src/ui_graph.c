@@ -1935,6 +1935,10 @@ static __attribute__((noinline)) void graph_slicer(uint16_t c)
                 cv_rect(x, 65, 9, 2, T_ACCENT);
         }
     }
+    /* (FASE 9) THE SLICER'S BADGE. The tape deck fills 4..90 and the bus chips 74..90; rows 92..112 of the panel
+     * are empty on this page, so the plate goes there, clear of every drawing, lit by the gate the slicer is
+     * opening now (the same pattern the steps above read). */
+    fx_emblem(228 - 22 - 2, 96, 22, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));
     for (i = 0; i < NTRK + 1u; i++) {                   /* T1..T6, FX: in or not */
         int32_t x = 8 + 32 * (int32_t)i, on = song.g[G_SLT1 + i] != 0;
         uint16_t fill = on ? (mode == SL_OFF ? T_MID : c) : T_RAISE, ink = on ? T_INK : T_DIM;
@@ -2589,12 +2593,33 @@ static uint32_t str_hash(uint32_t h, const char *s)
  * change here), the pulse width on its period, the crusher's staircase, and a T.CLK timeline that shows what
  * NOTE and FREE do -- a note restarts the formula, or the formula keeps running and the note joins it where it
  * is (eng_lofi.c lofi_note_on, voice.c's retrigger). */
+/* (FASE 9) THE FLAT RAMPS GET THE ENV'S DEPTH. LOFI's T.CLK timeline and PHASE's bent ramp were single 2 px
+ * strokes on a panel whose ENV page had been a stack of four since v2.3.3: the same figure in the same section
+ * of the UI read as a picture of a curve on one page and as a curve on the other. Both are the same reading as
+ * before -- the formula's clock restarting per note or running on, the phase bent where DCW puts the knee --
+ * drawn through the existing qz_set()/qz_curve() stack, with each curve's own level function and the front
+ * layer in the page's ink. No new geometry: qz_* is the engine ENV, ADSR and the FX pages already use. */
+typedef struct { int32_t fr; } lofi_rq_t;
+static int32_t lofi_ramp_lvl(void *ctx, int32_t k, int32_t u)
+{
+    (void)k;
+    return ((const lofi_rq_t *)ctx)->fr ? u : (u % 250) * 4;   /* NOTE: four ramps, FREE: one long one */
+}
+typedef struct { int32_t knee; } phase_rq_t;
+static int32_t phase_ramp_lvl(void *ctx, int32_t k, int32_t u)
+{
+    int32_t kn = ((const phase_rq_t *)ctx)->knee;
+    (void)k;
+    if (u < kn)
+        return kn > 0 ? u * 1000 / kn : 1000;                  /* up to the knee ... */
+    return kn < 1000 ? (1000 - u) * 1000 / (1000 - kn) : 0;    /* ... and back down */
+}
 static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     int32_t chip = clamp(t->p[P_E0], 0, 4), wv = clamp(t->p[P_E1], 0, 6);
     int32_t duty = clamp(t->p[P_E2], 0, 127), crush = clamp(t->p[P_E3], 0, 127);
-    int32_t fr = clamp(t->p[P_LRTRG], 0, 1), i, x, px = 18, py = 102;
+    int32_t fr = clamp(t->p[P_LRTRG], 0, 1), i;
 
     gw_oct_panel(8, 2, 224, 68, 4, T_BG, T_LINE, 1, c);
     cv_text_on(14, 4, &AF_S, "LOFI CHIP", T_THEME, T_BG);
@@ -2622,14 +2647,15 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
     cv_text_r(226, 76, &AF_S, fr ? "FREE" : "NOTE", fr ? T_ACCENT : T_MID, T_BG);
     /* five notes across the timeline, at the spacing the formula's period has */
     for (i = 0; i < 5; i++)
-        cv_rect(18 + (int32_t)i * 43, 91, 1, 11, T_LINE);
-    for (x = 18; x <= 230; x++) {                     /* NOTE: the phase restarts at each note; FREE: runs on */
-        int32_t y = fr ? 102 - (x - 18) * 11 / 212 : 102 - ((x - 18) % 43) * 11 / 43;
-        if (x > 18)
-            cv_line(px, py, x, y, fr ? T_ACCENT : c);
-        px = x;
-        py = y;
+        cv_rect(18 + (int32_t)i * 43, 88, 1, 10, T_LINE);
+    {   /* NOTE: the phase restarts at each note; FREE: runs on -- now as the ENV's depth stack */
+        qz_t q;
+        lofi_rq_t rq;
+        rq.fr = fr;
+        qz_set(&q, 18, 88, 212, 10, 4, fr ? T_ACCENT : c, T_BG);   /* above the caption at 103 */
+        qz_curve(&q, lofi_ramp_lvl, &rq);
     }
+
     cv_text_on(14, 103, &AF_S, fr ? "runs on, note joins" : "each note restarts", T_DIM, T_BG);
 }
 
@@ -2668,8 +2694,13 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
 
     cv_rect(x0, y1, x1 - x0, 1, T_RAISE);                /* the axes */
     cv_rect(x0, y0, 1, y1 - y0 + 1, T_RAISE);
-    cv_line_t(x0, y1, knee, y0, c, 2);                   /* the phase, bent at the knee */
-    cv_line_t(knee, y0, x1, y1, ux_mix(c, T_MID, 80), 2);
+    {   /* (FASE 9) the phase, bent at the knee, with the ENV stack's depth */
+        qz_t q;
+        phase_rq_t rq;
+        rq.knee = clamp((96 + dcw) * 1000 / 224, 1, 999);
+        qz_set(&q, x0, y0, x1 - x0, y1 - y0, 4, c, T_BG);
+        qz_curve(&q, phase_ramp_lvl, &rq);
+    }
     cv_rect(knee - 1, y0 - 4, 3, 3, T_ACCENT);           /* DCW's knee */
 
     {   /* the figures the page has no column for: ENV, DT, SUB, FB (EDIT 1 and EDIT 2 together) */
