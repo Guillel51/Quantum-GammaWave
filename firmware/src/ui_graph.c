@@ -205,7 +205,14 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
                      * column still stepped two or three pixels at a time on a slope of 20 px a column, which is
                      * the blocky look left on ENV's attack; an envelope's rise is drawn as a vertical line at the
                      * middle of the step instead, so ATK 0..20 reads as one clean edge. */
-                    cv_rect((px + sx) / 2, py < y ? py : y, dx2 > 1 ? 2 : 1, dy2 + 1, ink);
+                    /* (FASE 6) THE EDGE IS LIT, NOT STAMPED. A 2 px solid bar was the last hard edge left on the
+                     * ENV at ATK 0..20 -- the owner still read the attack as pixelated. The rise is one solid
+                     * column and a half-lit neighbour now (cv_line_a, the same fractional ink the front curve's
+                     * flat parts use), so the edge keeps its weight and loses the stair. */
+                    cv_line_a((px + sx) / 2, py < y ? py : y, (px + sx) / 2, y, ink, 100, 1);
+                    cv_line_a((px + sx) / 2 + 1, py < y ? py : y, (px + sx) / 2 + 1, y, ink, dx2 > 1 ? 52 : 34, 1);
+                    if (dx2 > 1)
+                        cv_line_a((px + sx) / 2 + 2, py < y ? py : y, (px + sx) / 2 + 2, y, ink, 24, 1);
                 } else if (dy2 > 2 && dx2 > 1) {
                     int32_t xx, yy = py;
                     for (xx = px; xx < sx; xx++) {
@@ -570,7 +577,7 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
     int32_t st = clamp((int32_t)song.g[G_CSTER], -64, 63);
     uint32_t span = 0xFFFFFFFFu / (uint32_t)(PANEL_W / 2);          /* one cycle across half the panel */
     uint32_t step = span * (type == 0 ? 1u : type == 1 ? 3u : 5u);  /* CHORUS / PHASER / FLANGER */
-    uint32_t per = 1200u - rate * 1050u / 127u;                     /* ms a cycle: RATE is the LFO's time */
+    uint32_t per = chorus_per_ms((int32_t)rate);                    /* ms a cycle: the DSP's own CH_HZ_X100 */
     uint32_t ph = (uint32_t)fm1_ms * (0xFFFFFFFFu / (per ? per : 1u));
     uint32_t third = 0xFFFFFFFFu / 3u;                              /* the taps sit 120 deg apart */
     int32_t pyb = 0, pyt[3], pyr = 0;
@@ -583,7 +590,11 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
      * flat ground while FX's cards, FX > BUSES and the ENV stack all stand on the console's gradient; the same
      * row-by-row ramp now sits under the taps, so the traces read as lifted off a floor instead of printed on it.
      * It is the primitive the rest of the instrument uses -- a handful of fills, no per-pixel work. */
-    ux_ground_rows(PANEL_X0, 0, PANEL_W, graph_ht, 18, 44, 4, 17, 0, graph_ht, 100);
+    /* (FASE 6) NO DARK BAND UNDER THE SWEEP. The console's ground ramp was painted here at (18..44) over the page's
+     * own plate: behind the traces it read as a dark rectangle lying on the panel -- the owner's "quedó un fondo oscuro
+     * detrás de la gráfica". The page already stands on the console's gradient (draw_graph's own plate), so the
+     * sweep does not need a second, darker floor: the centre line and the graded foot of the front trace are what
+     * give it a ground, exactly as the other FX pages do. */
     cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);                     /* the centre, the dry signal */
     for (k = 2; k >= 0; k--) {                                      /* two copies behind, THEN the taps */
         int32_t lift = k * (graph_ht / 16 + 1);

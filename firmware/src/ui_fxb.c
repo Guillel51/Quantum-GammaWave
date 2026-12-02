@@ -258,7 +258,7 @@ static __attribute__((noinline)) void graph_fx_buses(const track_t *t)
              * live bus is seen to be live even while its wave is momentarily still. */
             int32_t k, cy = dy + dh / 2, t3;
             int32_t dep = clamp(song.g[G_CDEPTH], 0, 127), rst = clamp(song.g[G_CRATE], 0, 127);
-            uint32_t ty = (uint32_t)clamp(song.g[G_CTYPE], 0, 2), per = 1200u - (uint32_t)rst * 1050u / 127u;
+            uint32_t ty = (uint32_t)clamp(song.g[G_CTYPE], 0, 2), per = chorus_per_ms(rst);   /* (FASE 6) the DSP's rate */
             uint32_t ph = (uint32_t)fm1_ms * (0xFFFFFFFFu / (per ? per : 1u)), third = 0xFFFFFFFFu / 3u;
             int32_t amp = 2 + dep * (dh / 2 - 3) / 127;
             int32_t stx = (clamp(song.g[G_CSTER], -64, 63) + 64) * 7 / 128;      /* 0 .. 7 px of lane offset */

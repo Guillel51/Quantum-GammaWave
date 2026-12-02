@@ -139,6 +139,50 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
             cv_rrect(x0, y0, q, q, q / 3, T_BG, heat_col(g));
         }
         break;
+    /* (FASE 6) THE REST OF THE FX PAGES GET THEIR BADGE. FX > DIST and FX > CHORUS had none: the two pages said what
+     * the effect does but not WHICH model is running, which is the thing the reverb and delay badges were added for.
+     * Same plate, same heat, same rule -- the geometry is the model's, the light is the bus's live return, and
+     * nothing moves on its own. */
+    case 20: {                                                   /* CHORUS: three sweeps, the head travelling */
+        int32_t x1 = x + s - 4, yc = y + s / 2, ph2 = (int32_t)((uint32_t)ph * 2u + (uint32_t)hot / 12u);
+        for (k = 0; k < 3; k++) {
+            uint16_t ink = ux_mix(T_BG, heat_col(clamp(120 + k * 30 + hot / 3, 50, 245)), 60 + k * 12);
+            int32_t py = yc, px = x + 4;
+            for (i = x + 4; i <= x1; i++) {
+                int32_t yy = yc - ((bg_sin((uint32_t)(i - x) * 2600u + (uint32_t)ph2 * 1400u + (uint32_t)k * 21000u) *
+                                  (s / 4)) >> 15);
+                if (i > x + 4)
+                    cv_line_t(px, py, i, yy, ink, k == 2 ? 1 : 1);
+                px = i;
+                py = yy;
+            }
+        }
+        i = x + 4 + (int32_t)(((uint32_t)ph * (uint32_t)(s - 9)) / 64u);
+        cv_rrect(i - 1, yc - 4, 3, 9, 1, heat_col(clamp(190 + hot / 2, 130, 250)), T_BG);
+        break;
+    }
+    case 21:                                                     /* PHASER: the notches walking the band */
+        for (i = 0; i < 4; i++) {
+            int32_t nx = x + 5 + i * (s - 10) / 4 + (int32_t)(((uint32_t)ph + (uint32_t)i * 13u) & 7u);
+            cv_rect(nx, y + 5, 1, s - 10, ux_mix(T_BG, T_MID, 60));
+            cv_rect(nx + 1, y + 5 + (s - 10) / 3, 2, (s - 10) / 3, heat_col(clamp(150 + hot / 2, 70, 245)));
+        }
+        break;
+    case 22:                                                     /* FLANGER: a tight comb */
+        for (i = 0; i < 6; i++) {
+            int32_t cx2 = x + 4 + i * (s - 8) / 6, hh = (s - 10) / 2 + ((bg_sin((uint32_t)i * 9000u) * (s / 6)) >> 15);
+            cv_rect(cx2, y + c - hh, 1, hh * 2, ux_mix(T_BG, heat_col(clamp(110 + i * 20 + hot / 3, 40, 240)), 80));
+        }
+        break;
+    case 23:                                                     /* DIST: the folded transfer curve */
+        cv_rect(x + 4, y + s / 2, s - 8, 1, T_RAISE);
+        cv_rect(x + s / 2, y + 4, 1, s - 8, T_RAISE);
+        for (i = 4; i < s - 4; i++) {
+            int32_t u = (i - s / 2) * 2, v = u * (u < 0 ? -u : u) / (s / 2);   /* a soft knee: y = x|x| */
+            int32_t yy = y + s / 2 - clamp(v * (s - 8) / (s * 2), -(s / 2 - 4), s / 2 - 4);
+            cv_rect(x + i, yy, 1, 2, heat_col(clamp(140 + hot / 3, 60, 245)));
+        }
+        break;
     case 12: {                                                   /* PING-PONG: two lanes, the echo crossing */
         int32_t t = (int32_t)((ph & 63u) < 32u ? (ph & 31u) * 2u : (63u - ph) * 2u), d = t * (s - 14) / 62;
         cv_rect(x + 5, y + 8, s - 10, 1, T_MID);
@@ -147,8 +191,11 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
         break;
     }
     case 0:                                                      /* ROOM: the room, and its ripples */
-        cv_frame(x + 2, y + 5, s - 12, s - 14, ux_mix(T_BG, T_MID, 70));
-        cv_frame(x + 3, y + 9, s - 12, s - 14, ux_mix(T_BG, T_THEME, 80));
+        /* (FASE 6) THE ROOM IS A SQUARE. The two frames were s-12 wide and s-14 tall, started at y+5 and y+9: the
+         * owner's "el cuadrado del mini icono no es un cuadrado perfecto". Both frames are square now and centred in
+         * the plate -- one size, one centre, 2 px between them -- and the ripples still grow from the middle. */
+        cv_frame(x + (s - (s - 10)) / 2, y + (s - (s - 10)) / 2, s - 10, s - 10, ux_mix(T_BG, T_MID, 70));
+        cv_frame(x + (s - (s - 14)) / 2, y + (s - (s - 14)) / 2, s - 14, s - 14, ux_mix(T_BG, T_THEME, 80));
         i = 3 + (ph & 31) / 4 + hot / 60;
         cv_frame(x + c - i, y + c - i, i * 2, i * 2, ux_mix(T_BG, bg_col(200), 70));
         cv_rrect(x + c - 2, y + c - 2, 4, 4, 2, heat_col(clamp(160 + hot / 2, 100, 250)), T_BG);
@@ -571,11 +618,19 @@ static void tech_chorus(void)
      * than at the bottom -- "very fast, or very slow, depending on the rate" with three quarters of the sweep
      * unreadable. It walks 900 .. 2 700 Q16 a frame now (one wave every 0.8 .. 2.4 s at 30 fps): monotonic,
      * always visible, and still clearly faster when the knob says so. DEPTH still sets the height. */
-    uint32_t inc = 900u + (uint32_t)clamp(rate, 0, 1000) * 1800u / 1000u;
+    /* (FASE 6) THE SPEED IS THE SOUND'S, AND THE DARK BAND IS GONE. inc was 900..2700 a frame -- a made-up ramp
+     * that said 0.42 .. 1.25 Hz whatever the bus did -- while the DSP runs CH_HZ_X100 (0.05 .. 6 Hz, exponential).
+     * The phase now advances at the bus's own period at this frame rate, so the sweep and the sound move together
+     * and the top of the knob really is ~120x the bottom. The five dark fills that stood under the waves read as a
+     * dark rectangle on the page (the owner's report); the quarter lines and the zero line are what the scale
+     * needs, and the page's own plate is the ground. */
+    uint32_t rb = (uint32_t)(clamp(rate, 0, 1000) * 127 / 1000);
+    uint32_t inc = (uint32_t)((65536ull * 1000ull) / ((uint64_t)chorus_per_ms((int32_t)rb) * 30ull));
     uint32_t ph = bg_energy() > 2 ? (uint32_t)ui.frame * inc : 0u;
-    int32_t b;
-    for (b = 0; b < 5; b++)                             /* a ground warmer at the floor: depth, five fills */
-        cv_rect(x0, top + b * (base - top) / 5, w, (base - top) / 5 + 1, ux_mix(T_SURF, T_THEME, 5 + b * 4));
+    if (inc < 24u)
+        inc = 24u;                                       /* (0.05 Hz at 30 fps: the picture still breathes) */
+    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, 20 + (int32_t)clamp(song.g[G_CTYPE], 0, 2),
+              (int32_t)clamp((int32_t)fx_vu[3], 0, 255));
     cv_rect(x0, cy, w, 1, T_RAISE);                     /* the zero line, quiet under both figures */
     cv_rect(x0, cy - (base - top) / 4, w, 1, ux_mix(T_SURF, T_LINE, 40));   /* the quarter lines: a scale to read */
     cv_rect(x0, cy + (base - top) / 4, w, 1, ux_mix(T_SURF, T_LINE, 40));

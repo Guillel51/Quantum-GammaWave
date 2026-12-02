@@ -54,6 +54,13 @@ const isInt = (n) => typeof n === "number" && Number.isInteger(n) && n > 0;
 
 // "v1.9.0" or "v1.9.0-61a3198": the label may carry the commit it was built from, never another
 function labelMatches(label, version, commit) {
+  /* (FASE 6) THE LEADING v IS THE SAME VERSION. The build record says "v2.42.9"; the site's versions.json and the
+   * installer's meta label the same package "2.42.9". The exact compare refused every release with "The file to
+   * install is damaged ... the label and the artefact disagree" for bytes that were the record's own. Normalised,
+   * with the commit still required when the label carries one. */
+  const norm = (v) => String(v == null ? "" : v).replace(/^v/i, "");
+  label = norm(label);
+  version = norm(version);
   if (label === version) return true;
   const pre = version + "-";
   if (!label.startsWith(pre)) return false;

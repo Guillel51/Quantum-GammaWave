@@ -120,6 +120,18 @@ async function valid() {
   ok(!labelled.error, "provenance: a label carrying the record's own commit passes");
   ok(await refused(() => verifyProvenance(PKG, base, { version: `v1.9.0-${COMMIT.slice(0, 7)}1` })),
      "provenance: a label with one extra commit digit is refused");
+  /* (FASE 6) THE SITE LABELS WITHOUT THE v, THE RECORD WITH IT. versions.json and the installer's meta say "1.9.0",
+   * the build record "v1.9.0"; the exact compare refused every release -- "The file to install is damaged ... the
+   * label and the artefact disagree" -- for bytes that were the record's own. Both spellings are the same version;
+   * a different version, or a different commit in the label, is still refused. */
+  const bare = await ref(() => verifyProvenance(PKG, base, { version: "1.9.0" }));
+  ok(!bare.error, "provenance: a label without the leading v passes (the site labels 1.9.0, the record v1.9.0)");
+  ok(!(await ref(() => verifyProvenance(PKG, base, { version: "V1.9.0" }))).error,
+     "provenance: the same with a capital V");
+  ok(await refused(() => verifyProvenance(PKG, base, { version: "1.8.9" })),
+     "provenance: and a different version without the v is still refused");
+  ok(await refused(() => verifyProvenance(PKG, base, { version: `1.9.0-${COMMIT.slice(0, 7)}1` })),
+     "provenance: the bare label still has to name this commit");
 }
 
 // ---- 2. the token -------------------------------------------------------------------------------

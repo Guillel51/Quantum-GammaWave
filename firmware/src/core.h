@@ -230,6 +230,15 @@ static inline __attribute__((always_inline)) uint32_t chorus_inc(int32_t v)
 {
     return CH_INC[v < 0 ? 0 : v > 127 ? 127 : v];
 }
+/* (FASE 6) THE BUS'S OWN PERIOD, FOR THE PICTURES. Three views of the chorus (the FX console's card, the FX page's
+ * sweep and the CHO tech page) walked a linear ramp of their own -- 0.83 .. 6.7 Hz -- while the DSP runs CH_HZ_X100:
+ * 0.05 .. 6 Hz, exponential, so the low end of the knob is 16x slower than the picture claimed and the sweep's
+ * speed was not the sound's. Every photograph of this bus reads its period here now, in milliseconds. */
+static inline uint32_t chorus_per_ms(int32_t v)
+{
+    uint32_t h = CH_HZ_X100[v < 0 ? 0 : v > 127 ? 127 : v];
+    return h ? 100000u / h : 20000u;
+}
 /* ------------------------------------------------------- parameters --- */
 enum {
     F_INT, F_PCT, F_BIPCT, F_TIME, F_LFOHZ, F_CUTOFF, F_DB, F_SEMI, F_ENUM, F_BPM, F_NOTE,
