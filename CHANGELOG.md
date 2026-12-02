@@ -1,3 +1,15 @@
+## v2.42.16 — FASE 6: volumen en ADDITIVE > TONE y WHEEL > TONE
+
+Dos páginas de motor dejan de tener un trazo plano donde el volumen explica algo. ADDITIVE > TONE dibuja la
+respuesta del filtro con cresta iluminada y una cinta de cinco filas bajo ella; WHEEL > TONE da al decaimiento de
+PERC el mismo relieve (cresta que se apaga, cuerpo en dos bandas, pie en el eje). El primer corte rellenaba todo el
+paso de banda y el render mostró una losa que se comía los parciales: corregido a cinta antes de publicar, y la
+corrección queda documentada con las dos capturas en `docs/FASE_6_MOTORES_VISUAL_2026-12-02.md`.
+
+`ui_render`: 0 hallazgos de lint, 0 alineaciones fuera, 21 fotogramas cambiados (las dos páginas por paleta y el
+splash por versión), base regrabada. Sin cambios de sonido. Las ideas del punto 4 (Voice Monitor, Modulation Flow,
+Spectral Motion, Track Activity, Parameter Motion) quedan evaluadas y no entran: cada una necesita render propio y
+el margen de XIP está por debajo de su suelo.
 ## v2.42.15 — FASE 1: la auditoría de recursos sobre el estado real, y un experimento que se descartó por medido
 
 Bump sin cambio de comportamiento. Lo que trae es la medición que faltaba y la disciplina aplicada a un candidato

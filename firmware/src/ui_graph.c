@@ -2896,12 +2896,31 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         if (h)
             ag_col(xc - 3, base - h, 6, h, ux_mix(c, T_SURF, 45), ux_mix(c, T_SURF, 20));
     }
-    for (x = 0; x < w; x++) {                        /* the filter's own response (dsp.c's 2-pole SVF) */
-        int32_t m = flt_mag(0, x * 1000 / (w - 1), uc, res, drv), y = base - m * 44 / 1180;
-        if (x)
-            cv_line_t(x0 + x - 1, py, x0 + x, y, hot ? T_ACCENT : T_THEME, 2);
-        px = x0 + x;
-        py = y;
+    /* (FASE 6 2026-12-02) THE RESPONSE IS A SURFACE, NOT A LINE. A 2 px stroke said where the filter cuts and
+     * nothing about what it does to the sound between the partials; the area under it is the pass band, so it is
+     * filled now -- three bands, each mixed further into the panel, the same graded relief qz_curve gives the ENV
+     * -- with a lit crest on the curve itself and a shaded foot where it meets the axis. It is the same
+     * flt_mag() the engine runs, column by column: no new geometry, only the volume of what was already drawn. */
+    {
+        uint16_t body = ux_mix(T_SURF, hot ? T_ACCENT : c, 26);
+        uint16_t body2 = ux_mix(T_SURF, hot ? T_ACCENT : c, 14);
+        uint16_t crest = ux_mix(hot ? T_ACCENT : c, T_TEXT, 55);
+        for (x = 0; x < w; x++) {
+            int32_t m = flt_mag(0, x * 1000 / (w - 1), uc, res, drv), y = base - m * 44 / 1180;
+            (void)body; (void)body2;
+            /* THE SURFACE IS A RIBBON UNDER THE CREST, NOT A SLAB. Filling the whole pass band turned the plot
+             * into one olive block and buried the eight partials drawn in it: the response is read from its edge,
+             * so the volume under it is five rows deep, each mixed further into the panel, and the plot stays
+             * transparent below so the spectrum keeps its own contrast. */
+            cv_rect(x0 + x, y + 1, 1, 2, ux_mix(body, body2, 90));
+            cv_rect(x0 + x, y + 3, 1, 2, ux_mix(T_SURF, c, 8));
+            if (x)
+                cv_line_t(x0 + x - 1, py, x0 + x, y, crest, 2);
+            else
+                cv_rect(x0 + x, y, 1, 2, crest);
+            px = x0 + x;
+            py = y;
+        }
     }
     (void)px;
     cv_rect(x0, base + 1, w, 1, T_RAISE);
@@ -3148,12 +3167,25 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     cv_text(14, 5, &AF_S, "PERC", T_MID);
     cv_text_r(112, 5, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM, T_SURF);
     cv_rect(14, base + 1, 98, 1, T_RAISE);
-    for (x = 12; x < 112; x++) {                        /* e^( -t / tau ): the curve the DSP's decay makes */
-        int32_t d = (x - 12) * 826 / 112, e = taup > 0 ? d * 8 / taup : 31, y;
-        if (e > 31)
-            e = 31;
-        y = base - h0 * WH_EXP8[e] / 32768;
-        cv_rect(x, y, 1, base - y + 1, x == 12 ? T_TEXT : ux_mix(c, T_SURF, 40 + (x - 12) * 60 / 100));
+    /* (FASE 6 2026-12-02) THE TAIL, SHADED. The decay was a column per pixel in one flat mix, so the curve the
+     * DSP actually makes (e^-t/tau, WH_EXP8) had no edge to read: the eye saw a gradient, not an envelope. The top
+     * row of every column is the lit crest now, the body under it two bands further into the panel, and the
+     * columns stand on a foot drawn on the axis -- the same relief the ADDITIVE pages got, at 9 px of height. */
+    {
+        uint16_t b1 = ux_mix(c, T_SURF, 46), b2 = ux_mix(c, T_SURF, 26), crest = ux_mix(c, T_TEXT, 40);
+        for (x = 12; x < 112; x++) {                    /* e^( -t / tau ): the curve the DSP's decay makes */
+            int32_t d = (x - 12) * 826 / 112, e = taup > 0 ? d * 8 / taup : 31, y, hh;
+            if (e > 31)
+                e = 31;
+            y = base - h0 * WH_EXP8[e] / 32768;
+            hh = base - y;
+            if (hh > 1) {
+                cv_rect(x, y + 1, 1, hh / 2, b1);
+                cv_rect(x, y + 1 + hh / 2, 1, hh - hh / 2, b2);
+            }
+            cv_rect(x, y, 1, 1, x == 12 ? T_TEXT : crest);
+            cv_rect(x, base, 1, 1, ux_mix(T_SURF, c, 30));
+        }
     }
     fmt_int(b, tau * 726 / 1000);                       /* ms (a block is 0.726 ms) */
     str_cpy(b + str_len(b), "ms", sizeof b - str_len(b));
