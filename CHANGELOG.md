@@ -1,3 +1,52 @@
+## v2.42.10 — FASE 6: el chorus se mueve a la velocidad del bus, y el instalador deja de rechazar releases
+
+Bump incremental sobre `v2.42.9`. Informe completo en `docs/FASE_6_UI_FX_2026-12-02.md`.
+
+**Lo que estaba mal en el chorus, y se midió.** Las tres vistas del bus —la tarjeta del consola FX, el barrido de la
+página FX y la página técnica CHO— calculaban su período con una rampa propia, `1200 − rate·1050/127` ms, es decir
+**0,83 .. 6,7 Hz lineales**. El DSP no corre eso: `CH_HZ_X100` (generada en `tools/gen_tables.py`) da
+**0,05 .. 6 Hz exponenciales**, el mismo mapeo que usa `chorus_inc`. A RATE bajo la imagen corría hasta **16× más
+rápido** que el sonido y la sensación del knob era lineal donde el motor es exponencial: «la velocidad del rate está
+mal interpretada». Las tres lecturas pasan por `chorus_per_ms()` (`core.h`), que devuelve el período de la tabla del
+DSP, y el avance de fase de la página técnica se calcula a 30 fps con esa cifra en 32 bits (el `ld` de pi32v2 no
+tiene `__udivdi3`, comprobado en el enlace).
+
+**El fondo oscuro.** `graph_chorus` pintaba `ux_ground_rows(..., 18, 44, ...)` encima de la placa de la página: la
+banda se leía como un rectángulo oscuro detrás de las trazas. Se retira esa capa; la página ya tiene su degradado.
+La página técnica CHO pintaba además cinco rellenos `T_SURF→T_THEME` bajo las ondas, también retirados: quedan la
+línea de cero y las de cuarto, que es lo que la escala necesita.
+
+**El cuadrado que no era cuadrado.** El emblema ROOM (`fx_emblem`, `case 0`) dibujaba dos marcos de `s−12` de ancho
+por `s−14` de alto, con orígenes `y+5` e `y+9`: no era cuadrado y estaba descentrado. Ahora son dos cuadrados
+concéntricos (`s−10` y `s−14`) centrados en la placa.
+
+**Mini iconos que faltaban.** FX > CHORUS y FX > DIST eran las dos únicas páginas FX sin emblema de modelo. Se añaden
+cuatro formas al mismo lenguaje de las de reverb y delay (`case 20..23`): tres barridos con cabeza viajera (CHORUS),
+las muescas del phaser, el peine del flanger y la curva de transferencia doblada de la distorsión, iluminadas por el
+retorno real del bus (`fx_vu[3]` / energía), sin animación propia.
+
+**Legibilidad del ENV con ataque bajo.** El tramo casi vertical del frente de `qz_curve` se estampaba como una barra
+sólida de 2 px: era el último borde duro que quedaba. Ahora es una columna a tinta plena con una vecina al 52 % y una
+tercera al 24 %, el mismo recurso de tinta fraccional que ya usaba el resto de la curva.
+
+**El instalador: «The file to install is damaged … nothing was sent».** No era el paquete: era la comparación.
+`labelMatches()` exigía igualdad exacta entre la etiqueta del sitio (`2.42.9`) y la del registro de compilación
+(`v2.42.9`), y por eso **rechazaba toda release publicada**. Se normaliza la «v» inicial en las dos copias de la
+lógica (`site/webapp/installer/index.html` y `web/fm1provenance.js`), manteniendo la regla de que una etiqueta con
+commit tiene que nombrar ese commit. `web/test_provenance.mjs` gana cinco casos: sin «v» pasa, con «V» pasa, una
+versión distinta sin «v» se rechaza, y la etiqueta sin «v» sigue obligada a nombrar el commit.
+
+**Memoria, medida.** Los cuatro emblemas y las páginas del chorus crecieron el código XIP ~600 B: la ventana de
+llamada desde el código en RAM cayó a **7 580 B de los 8 192** que exige la puerta de `tools/build.py`, y la cola
+`.ramdata` de RAMTEXT se quedaba **280 B corta** al subir la ventana. `hc_tab` (1 548 B de LUTs de glifos, construidas
+en el arranque) vuelve a `.bss`, que tiene 13,5 KiB libres, y RAMTEXT sube 1 KiB con la longitud bajando lo mismo: la
+banda de guarda en `0x01C76800` no se mueve y la ventana de llamada queda en **8 604 B**. Imagen **582 904 B de
+584 306** del slot; `.data+.bss` **84 756 B de 98 304**.
+
+**Repositorio sin versiones viejas.** Se retiran **818 ficheros** de paquetes y manifiestos pasados de `release/` y
+`site/firmware/` (~195 MB): queda sólo el paquete 2.42.10, su manifiesto y el registro de build; `SHA256SUMS` y
+`versions.json` se regeneran desde lo que hay. `CHANGELOG.md` y los informes de `docs/` se conservan como registro
+histórico.
 ## v2.42.9 — FASE 5/8: la medida de niveles sube de C4/v100 a todo el teclado y toda la velocidad
 
 Bump incremental sobre `v2.42.8`. Informe completo en `docs/FASE_5_8_VOCES_2026-12-02.md`.

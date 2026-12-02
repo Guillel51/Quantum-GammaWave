@@ -3,11 +3,11 @@
   "artifacts": {
    "felucca-2.42.10.fwsc": {
     "bytes": 610946,
-    "sha256": "05cbafd3f2afc05be0f77e3a9fdc63a65d391efa7d1054bda959b42aaf0b26ea"
+    "sha256": "9a5bb2fa587b29159e1258c77fca14ec6d2e4bd0f79869023d2d194ba9f024cb"
    },
    "felucca.bin": {
-    "bytes": 582888,
-    "sha256": "225a2757edcd9937db13a75b08fbe44d363227c2db0e5ef05ef612cf5a521e13"
+    "bytes": 582904,
+    "sha256": "92df50c868f7e1dd10004e461558ea5b0188d42f14f0f3815c93a0d6b6b2bad9"
    },
    "loader/ota.bin": {
     "bytes": 7790,
@@ -19,13 +19,13 @@
    "identity": "FM-1_965",
    "notes": [
     ".ram_text: 1193 insns, no calls",
-    "image 582888 B; RAM .data+.bss 84756 B of 98304; pool 310496 B, spare 10016 B; LOWBUF 30196 B of 32768",
-    "XIP code 464612 B, constants 113484 B",
-    "RAM code 3940 B of 11872; calls reach 8604 B past the code's end",
+    "image 582904 B; RAM .data+.bss 84756 B of 98304; pool 310496 B, spare 10016 B; LOWBUF 30196 B of 32768",
+    "XIP code 464632 B, constants 113480 B",
+    "RAM code 3940 B of 11872; calls reach 8584 B past the code's end",
     "register access: hal/ only (src/, loader/ clean)"
    ]
   },
-  "commit": "3c321b250ddd8b8751a7e7375b0b55b898d59a6b",
+  "commit": "e87f43e8dba4944c289a9b4a5fd04054d1d62957",
   "config": {
    "FELUCCA_CDC": "default",
    "FELUCCA_CDC_DEFAULT": "default",
@@ -46,10 +46,10 @@
   },
   "dirty": [],
   "emulator": {
-   "commit": "3c321b250ddd",
+   "commit": "e87f43e8dba4",
    "version": "v2.42.10",
-   "wasm_bytes": 1390399,
-   "wasm_sha256": "9fd2320152df069a7563686688b54e1b9bc6c71a3195eccc5ecc30cc98e44293"
+   "wasm_bytes": 1390433,
+   "wasm_sha256": "6605a23b5bf10964fc83a03fe2b290f53fea2894ddf928d13e039fd6f3c8a8ff"
   },
   "identity": "FM-1_965",
   "package": "felucca-2.42.10.fwsc",
@@ -71,18 +71,18 @@
   },
   "version": "v2.42.10"
  },
- "build_sha256": "cad3efbf2a80e2e8f39236d12c1a1ed067dc3fec73174ccbbb5a7dcbb5ce01c2",
- "created": "2026-12-02T15:41:40Z",
+ "build_sha256": "556dfe6c02fb4eb4fc3aa01a1fc16086313d508d1b72b8f409f84f12a8e539ee",
+ "created": "2026-12-02T15:58:25Z",
  "format": "qg1-release-1",
  "images": {
-  "felucca-2.42.10.fwsc": "05cbafd3f2afc05be0f77e3a9fdc63a65d391efa7d1054bda959b42aaf0b26ea",
-  "felucca.bin": "225a2757edcd9937db13a75b08fbe44d363227c2db0e5ef05ef612cf5a521e13",
+  "felucca-2.42.10.fwsc": "9a5bb2fa587b29159e1258c77fca14ec6d2e4bd0f79869023d2d194ba9f024cb",
+  "felucca.bin": "92df50c868f7e1dd10004e461558ea5b0188d42f14f0f3815c93a0d6b6b2bad9",
   "loader/ota.bin": "9d486073bc7a153f246cc28bc39989074e974b8eab5006b97d9a49b5ab7453aa"
  },
  "keyid": "",
  "min_firmware": "1.0.0",
  "product": "FM-1",
- "sha256": "05cbafd3f2afc05be0f77e3a9fdc63a65d391efa7d1054bda959b42aaf0b26ea",
+ "sha256": "9a5bb2fa587b29159e1258c77fca14ec6d2e4bd0f79869023d2d194ba9f024cb",
  "size": 610946,
  "version": "2.42.10"
 }
