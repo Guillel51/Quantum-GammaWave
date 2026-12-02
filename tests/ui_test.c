@@ -242,6 +242,10 @@ static void ui_power_on(void)
         if ((dice_secs >> i) & 1u) memset(proj_slot[i].raw, 0, 4);
     dice_secs = 0;
     memset(&ui, 0, sizeof ui);
+    memset(fxm_vu, 0, sizeof fxm_vu);            /* (FASE ADICIONAL 4) the FX page's meter ballistics, at rest */
+    memset(fxm_hold, 0, sizeof fxm_hold);
+    memset(fxm_hold_t, 0, sizeof fxm_hold_t);
+    fxm_trk = -1;
     gen_power_on();                               /* (QG-1 audit) no GEN settings from the test before */
     cin_left = cin_total = 0;                     /* (no count-in) */
     memset(&nm, 0, sizeof nm);                    /* NAME closed, no project name */
