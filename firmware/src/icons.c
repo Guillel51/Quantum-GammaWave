@@ -335,6 +335,10 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
                 return WAVE_ICON[i].icon;
     if (d == &TP[P_LWAVE])
         return ICON_LFO_WAVE;                 /* "WAVE" is also the oscillator wave */
+    if (d >= &GP[G_SLMODE] && d <= &GP[G_SLDEP])
+        return ICON_X_SLICER;                   /* (FASE ADICIONAL 4) the SLICER's MODE, PAT, RATE and DEPTH: one
+                                               * effect, one drawing -- before the division rule below, which used to
+                                               * own its RATE and gave the page an arp's glyph */
     if (d == &TP[P_ARATE] || d == &GP[G_SLRATE] || d == &AP_BEAT)
         return ICON_DIVISION;                 /* arp / SLICER / AUTO PAN on the tempo: a note division, not Hz */
     if (d->names == N_NOISE_MODE)
@@ -345,12 +349,36 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
         return ICON_SLICE;                    /* (0.6.24: "MODE" also the arp's and the glide's) */
     if (d == &TP[P_GLMODE])
         return ICON_GLIDE;
+    /* (FASE ADICIONAL 4) THE SEVEN EFFECTS' OWN GLYPHS. AUTO PAN, the SLICER, M-WIDE and the LATCH had cards whose
+     * icon was whatever their label happened to mean (DEPTH was the MOD glyph, MODE the ARP's, M-WIDE had none):
+     * each one answers its own effect now, and the two the FX cards replace by TYPE (PHASER / FLANGER / SHIMMER)
+     * are chosen in ui_graph.c's graph_fx, where the type is drawn. */
+    if (d == &TP[P_APDEP] || d == &TP[P_APRATE])
+        return ICON_X_AUTOPAN;
+
+    if (d == &GP[G_MWIDTH])
+        return ICON_X_MWIDE;
     return icon_for_label(d->label);
 }
 
 /* the spark steps a card's glyph is allowed this frame (FASE 8): 0 on a page that edits no bus, or while the bus
  * is silent -- draw_column folds it into the card's cache key, so a still page is still cached */
-static uint32_t param_icon_spark(void) { return icon_spark(icon_bus_pk()); }
+/* (FASE ADICIONAL 4) THE SEVEN EFFECT GLYPHS ARE ANIMATED BY THEIR PARAMETER. On the pages that edit AUTO PAN,
+ * the SLICER, M-WIDE or the LATCH there is no bus of their own to read (icon_bus_pk answers -1), so the spark
+ * walked nowhere and the glyph was flat. For these seven the step is the card's own gauge (0..1000, the value the
+ * bar under it already shows): still when the knob is still -- the promise fxicons pins -- and one step further
+ * along the glyph's foot for every seventh of it. */
+static int32_t fx_own_icon(uint32_t id)
+{
+    return id == ICON_X_PHASER || id == ICON_X_FLANGER || id == ICON_X_SHIMMER || id == ICON_X_AUTOPAN ||
+           id == ICON_X_SLICER || id == ICON_X_MWIDE || id == ICON_X_LATCH;
+}
+static uint32_t param_icon_spark(uint32_t id, int32_t ratio)
+{
+    if (fx_own_icon(id))
+        return ratio > 0 ? 1u + (uint32_t)(clamp(ratio, 0, 1000) * 7 / 1000) : 0u;
+    return icon_spark(icon_bus_pk());
+}
 static int32_t param_icon_bus(void) { return icon_bus_pk(); }
 
 /* the MOD page: the icon of a source, of a destination (an engine parameter: its own) */
@@ -427,7 +455,7 @@ static uint32_t page_icon(const page_t *pg)
 #else
 static uint32_t icon_for_label(const char *l) { (void)l; return ICON_NONE; }
 static uint32_t param_icon(const param_desc_t *d, int32_t v) { (void)d; (void)v; return ICON_NONE; }
-static uint32_t param_icon_spark(void) { return 0; }
+static uint32_t param_icon_spark(uint32_t id, int32_t ratio) { (void)id; (void)ratio; return 0; }
 static int32_t param_icon_bus(void) { return -1; }
 static uint32_t engine_icon(const char *name) { (void)name; return ICON_NONE; }
 static uint32_t mod_src_icon(int32_t s) { (void)s; return ICON_NONE; }

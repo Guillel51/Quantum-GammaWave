@@ -85,6 +85,13 @@ EXTRA = {
     "x_knob": "ui_knob", "x_hpf": "function_filter_hpf",
     "x_repeat": "control_arrow_loop", "x_reverse": "control_reverse_f", "x_tstop": "symbol_stop",
     "x_freeze": "symbol_freeze",
+    # (FASE ADICIONAL 4) the seven effects' own mini icons, each from the glyph that draws what the effect does:
+    # the phaser a notch, the flanger a sync sweep, the shimmer the octave it adds, auto pan the ping-pong arrow,
+    # the slicer an impulse train, M-WIDE the two fields it opens, the LATCH an open lock. EXTRA, not legacy: they
+    # are appended to the enum, so every ICON_* the screens already use keeps its number.
+    "x_phaser": "function_filter_notch", "x_flanger": "waveform_sync", "x_shimmer": "waveform_harmonic",
+    "x_autopan": "control_arrow_pingpong", "x_slicer": "function_impulse", "x_mwide": "function_signal_both",
+    "x_latch": "symbol_lock_close_o",
     # OCT UP / OCT DN (the harmonizer): stand-ins until Fukiai has a pitch-shift glyph;
     # the first of each tuple the font has
     "x_oct_up": ("symbol_pitch_up", "control_arrow_up"), "x_oct_dn": ("symbol_pitch_down", "control_arrow_down"),
@@ -119,6 +126,8 @@ FIT_TO = {"system_battery_0": "system_battery_4"}
 SMALL_EXTRA = ["x_star", "x_lock", "x_cog", "x_warn", "x_folder", "x_left", "x_right",
                "x_mixer", "x_pattern", "x_song", "x_motion", "x_motion_rec", "x_motion_del",
                "x_repeat", "x_reverse",
+               # (FASE ADICIONAL 4) the seven effects' glyphs: 12 px, the size every card draws them at
+               "x_phaser", "x_flanger", "x_shimmer", "x_autopan", "x_slicer", "x_mwide", "x_latch",
                # (4.1) the eight drawn ones: FX BUS draws them at 12 px in the chain row and the block headers, and
                # HOME's strip is 12 px, so that is the only size they need (a 16 px cell would be 128 B each)
                "x_chain", "x_bus", "x_punch", "x_master", "x_hgrid", "x_perf",

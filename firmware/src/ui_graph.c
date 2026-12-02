@@ -1637,6 +1637,13 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
     static const char *const FX_LABELS[4] = {"DIST", "CHORUS", "DELAY", "REVERB"};
     static const char *const DIST_TYPES[6] = {"SOFT", "TAPE", "HRTH", "FLUX", "FOLD", "CRSH"};   /* (FASE 5) CRSH: appended with the model */
     static const uint16_t FX_ICON[4] = {ICON_DIST, ICON_CHORUS, ICON_DELAY, ICON_REVERB};
+    /* (FASE ADICIONAL 4) THE CARD'S GLYPH IS THE EFFECT THAT IS RUNNING, not the card's name. CHORUS > TYPE draws
+     * ENSEMBLE / PHASER / FLANGER (fx.c: the same line, a swept ensemble or four all-passes) and REVERB > TYPE draws
+     * ROOM / SPRING / SHIMR / RESO / CLOUD; both cards kept the ensemble's and the spring's glyph whatever was
+     * selected. Each type has its own drawing now (assets/icons.json), and the spark still comes from the bus's
+     * real return below, so the glyph says WHAT and the spark says HOW MUCH. */
+    static const uint16_t CH_ICON[3] = {ICON_CHORUS, ICON_X_PHASER, ICON_X_FLANGER};
+    static const uint16_t RV_ICON[5] = {ICON_REVERB, ICON_REVERB, ICON_X_SHIMMER, ICON_REVERB, ICON_REVERB};
     /* (4.0) one ballistics for every bar in the firmware: fx_meter_step (core.h), the helper the FX meter test
      * pins -- an immediate attack, a quarter of the way down per frame, a 30-frame hold. The FX page had grown
      * its own one-pixel release here while that helper sat unused outside its test; now a bus's bar and HOME's
@@ -1707,8 +1714,15 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
          * still drawing the flat 12 px icon. They use the same primitive now, with the same spark, driven by the
          * return this card's own meter is already showing: a silent bus keeps the frame the cache holds, and the
          * four glyphs move only when their effect is heard. */
-        cv_icon_card(cx + 3, 33, 0, 0, 12, FX_ICON[i], T_MID, ux_ground_at(28, 73, 10, 45),
-                     icon_spark(lvl), lvl);
+        {
+            uint32_t ic = FX_ICON[i];
+            if (i == 1u)
+                ic = CH_ICON[(uint32_t)song.g[G_CTYPE] % 3u];
+            else if (i == 3u)
+                ic = RV_ICON[(uint32_t)song.g[G_RTYPE] % 5u];
+            cv_icon_card(cx + 3, 33, 0, 0, 12, ic, T_MID, ux_ground_at(28, 73, 10, 45),
+                         icon_spark(lvl), lvl);
+        }
         /* (3.1) the four sends are MIDI 0..127 inside (presets, automation, the DSP's own maths keep
          * that range) and 0..100 % on screen: the conversion happens here, once, for the label. */
         fmt_int(num, (val * 100 + 63) / 127);

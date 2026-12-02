@@ -639,7 +639,7 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
      * with depth and a lit top (icons.c, cv_icon_card) and carries one spark that walks along its foot while the
      * page's bus is carrying signal -- and only then: on a silent page the step is 0, the card's key does not
      * change and the frame is the one the cache already holds (tests/ui_render.c's fxicons check). */
-    iph = (!mot && icon != ICON_NONE) ? param_icon_spark() : 0u;
+    iph = (!mot && icon != ICON_NONE) ? param_icon_spark(icon, ratio) : 0u;
     ibus = (!mot && icon != ICON_NONE) ? param_icon_bus() : -1;
     str_cpy(key, label, 12);                            /* cache key: texts + colour + gauge */
     str_cpy(key + str_len(key), "|", 2);
@@ -653,17 +653,22 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
     key[n + 2] = (char)('A' + ((vc >> 8) & 15u));
     key[n + 3] = (char)('A' + (vc >> 12));
     key[n + 4] = (char)(' ' + (ratio < 0 ? 0 : 1 + clamp(ratio, 0, 1000) * (COL_W - 10) / 1000));   /* (the gauge's px) */
-    key[n + 5] = (char)(icon == ICON_NONE ? '~' : '!' + icon % 90u);
-    key[n + 6] = (char)('0' + hot + 2 * mot + 4 * (int)kind + 8 * (lim != 0));
+    /* (FASE ADICIONAL 4) THE ICON IN THE KEY IS THE WHOLE ID. It was folded into 90 values ('!' + id % 90) and
+     * the atlas has had more than 90 icons for a long time, so two different icons could share a key: the card
+     * then compared equal to the frame before and kept the other glyph (a stale picture, never a redraw). Two
+     * characters hold every id the atlas can reach. */
+    key[n + 5] = (char)(icon == ICON_NONE ? '~' : '!' + icon / 90u);
+    key[n + 6] = (char)(icon == ICON_NONE ? '~' : '!' + icon % 90u);
+    key[n + 7] = (char)('0' + hot + 2 * mot + 4 * (int)kind + 8 * (lim != 0));
     {   /* (0.6.10) the gauge's colour too: JIANT's heat runs over 256 steps, the width over its pixels */
         uint16_t gc = ratio < 0 ? 0u : gauge_col(ratio);
-        key[n + 7] = (char)('A' + (gc & 15u));
-        key[n + 8] = (char)('A' + ((gc >> 4) & 15u));
-        key[n + 9] = (char)('A' + ((gc >> 8) & 15u));
-        key[n + 10] = (char)('A' + (gc >> 12));
+        key[n + 8] = (char)('A' + (gc & 15u));
+        key[n + 9] = (char)('A' + ((gc >> 4) & 15u));
+        key[n + 10] = (char)('A' + ((gc >> 8) & 15u));
+        key[n + 11] = (char)('A' + (gc >> 12));
     }
-    key[n + 11] = (char)('0' + iph);                    /* (FASE 8) the spark's step: a moving glyph is a new card */
-    key[n + 12] = 0;
+    key[n + 12] = (char)('0' + iph);                    /* (FASE 8) the spark's step: a moving glyph is a new card */
+    key[n + 13] = 0;
     uw = unit[0] ? text_w(&AF_S, unit) + UNIT_GAP : 0;
     /* (v1.9) what has to fit is the ink, not the advance: the advance of "CHORUS" is under the card's
      * width while its ink ran into the border, so the card kept the M face and the S never came. */

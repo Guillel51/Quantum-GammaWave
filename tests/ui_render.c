@@ -771,6 +771,10 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG,
        S_MOCK_MENU, S_HOME_VIZ, S_HOME_OVERVIEW, S_HOME_MIX, S_HOME_PERF,
        S_SCENES, S_SCENES_EMPTY, S_PRESETS_POP, S_ENV_CURVE,
+       S_FX_APAN,   /* (FASE ADICIONAL 4) FX page 2: the AUTO PAN DEPTH / RATE / WAVE cards, the page the seven
+                     * effects' icons could not be checked on because no frame drew it. LAST on purpose: the sweep
+                     * draws its screens in order and every state is built on the same RNG, so a screen inserted
+                     * anywhere else would move every frame after it (the file's own note: the sequence is state) */
 S_COUNT };   /* (v2.29.1) last, so every
                                                           * screen the sweep already had keeps its frame: the
                                                           * sequence is state, not just a list */   /* (v1.8.5) QUANTUM MORPH: a captured pair and an empty one */
@@ -794,7 +798,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "countin", "countin_2bars", "menu_audio", "head_play_rec", "head_rec_other", "head_bpm_turn", "head_bpm_lock",
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2",
     "mixer_tracks4", "home_tracks4", "menu_extra",
-    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop", "env_curve"};
+    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop", "env_curve", "fx_apan"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -976,7 +980,7 @@ static void setup(int s)
     memset(kb_on, 0, sizeof kb_on);               /* no key held (roll_playing holds one) */
     live.req = live.cur = -1; live.mode = live.srec = live.dirty = 0; lys.nqc = 0;   /* (the song layer: off) */
     trk_live = NTRK;                              /* (the six awake but on *_tracks4) */
-    if (s >= S_MOCK_HOME) {
+    if (s >= S_MOCK_HOME && s != S_FX_APAN) {       /* (FASE ADICIONAL 4) the last screen is a real page, not a mock */
         mock_state(s);
         return;
     }
@@ -1166,6 +1170,20 @@ static void setup(int s)
         trk[0].p[P_DTYPE] = 0; trk[0].vu = 0;
         fx_vu[0] = fx_vu[1] = fx_vu[2] = 0; fx_vu[3] = fx_vu[4] = fx_vu[5] = 0;
         break;
+    case S_FX_APAN: {
+        /* the second page whose title is FX: P_DIST..P_REV are the first four, DEPTH (P_APDEP) the fifth */
+        uint32_t j, seen = 0;
+        go_title("FX");
+        for (j = 0; j < NPAGES; j++)
+            if (PAGES[j].fam == FAM_FX && str_eq(PAGES[j].title, "FX") && ++seen == 2u) {
+                ui.page = (uint8_t)j;
+                break;
+            }
+        trk[0].p[P_APDEP] = 96;                       /* its card's value and the glyph's spark */
+        trk[0].p[P_APRATE] = 3;
+        trk[0].p[P_APWAVE] = 1;
+        break;
+    }
     case S_SLICER: song.g[G_SLMODE] = 1; go_title("SLICER"); break;   /* (0.6.3: the bus) */
     case S_SLBUS: song.g[G_SLMODE] = 2; song.g[G_SLT1 + 2] = 0; song.g[G_SLFX] = 0; go_title("SL BUS 2"); break;
     case S_SLPITCH: {
@@ -2391,6 +2409,33 @@ static void ann_flush(void)
  * -- that is the renders' and the eye's job -- only that the motion exists and that it answers. */
 static uint16_t anA[240u * 240u];
 static void an_shot(void) { memcpy(anA, host_screen, sizeof anA); }
+/* (FASE ADICIONAL 4) every pixel that differs from the last an_shot(), its count and the larger side of its box */
+static uint32_t an_bbox(uint32_t *w, uint32_t *h)
+{
+    int32_t x, y, x0 = 999, y0 = 999, x1 = -1, y1 = -1;
+    uint32_t n = 0;
+    for (y = 0; y < 240; y++)
+        for (x = 0; x < 240; x++)
+            if (host_screen[y * 240 + x] != anA[y * 240 + x]) {
+                n++;
+                if (x < x0) x0 = x;
+                if (y < y0) y0 = y;
+                if (x > x1) x1 = x;
+                if (y > y1) y1 = y;
+            }
+    *w = x1 < x0 ? 0u : (uint32_t)(x1 - x0 + 1);
+    *h = y1 < y0 ? 0u : (uint32_t)(y1 - y0 + 1);
+    return n;
+}
+/* (FASE ADICIONAL 4) a whole redraw of the page as set up, without setup() putting the state back */
+static void an_page(void)
+{
+    memset(host_screen, 0, sizeof host_screen);
+    gfx_forget();
+    ui.graph_sig = 0;
+    ui.force = 1;
+    ui_draw();
+}
 static uint32_t an_diff(void)
 {
     uint32_t i, n = 0;
@@ -3224,6 +3269,103 @@ static int fxicons_main(void)
                  in > 0u && out == 0u, in);
         for (h = 0; h < 8u; h++)
             fx_vu[h] = 0;
+    }
+    {   /* (FASE ADICIONAL 4) THE SEVEN EFFECTS' OWN MINI ICONS. Each has a drawing of its own (a phaser a notch, a
+         * flanger a sync sweep, a shimmer the octave it adds, auto pan a ping-pong arrow, a slicer an impulse train,
+         * M-WIDE the two fields it opens, the latch an open lock) and the card that edits it must show THAT one: the
+         * atlas is asked what the seven are, the wiring is asked which one each parameter gets, and the spark is
+         * asked to follow the parameter's own value (0 at 0, the last step at 1000, never a step outside the glyph).
+         * The overlap question -- an icon painted over a label, a gauge or a control -- is the sweep's lint (every
+         * screen, every palette, the icon's ink box registered against the texts' and the dividers'). */
+        static const struct { uint32_t id; const char *name; } G[7] = {
+            {ICON_X_PHASER, "PHASER"}, {ICON_X_FLANGER, "FLANGER"}, {ICON_X_SHIMMER, "SHIMMER"},
+            {ICON_X_AUTOPAN, "AUTO PAN"}, {ICON_X_SLICER, "SLICER"}, {ICON_X_MWIDE, "M-WIDE"}, {ICON_X_LATCH, "LATCH"}};
+        uint8_t cell[7][144];
+        uint32_t a, b, ink, max_out = 0, bad_pair = 0, spark_bad = 0;
+        char what[96];
+        for (a = 0; a < 7u; a++) {
+            uint32_t sz = 12, k = (uint32_t)(icon_cell(&sz, G[a].id));
+            if ((int32_t)k < 0 || sz != 12u) { printf("fxset: %s has no 12 px cell\n", G[a].name); bad_pair |= 1u; continue; }
+            icon_unpack(AI12_DATA + AI12_OFF[k], cell[a], 144);
+            for (ink = 0, b = 0; b < 144u; b++)
+                ink += cell[a][b] != 0;
+            snprintf(what, sizeof what, "fxset: %s has a drawing of its own at 12 px (%u px of ink)", G[a].name, ink);
+            an_check(what, ink >= 6u && ink <= 120u, ink);
+        }
+        for (a = 0; a < 7u; a++)
+            for (b = a + 1u; b < 7u; b++)
+                if (!memcmp(cell[a], cell[b], 144)) {
+                    printf("fxset: %s and %s are the same pixels\n", G[a].name, G[b].name);
+                    bad_pair++;
+                }
+        an_check("fxset: the seven drawings are seven different cells", bad_pair == 0u, bad_pair);
+        /* the wiring: the card of each parameter asks for its effect's glyph */
+        an_check("fxset: AUTO PAN's DEPTH and RATE cards ask for the auto pan's glyph",
+                 param_icon(&TP[P_APDEP], trk[0].p[P_APDEP]) == ICON_X_AUTOPAN &&
+                 param_icon(&TP[P_APRATE], trk[0].p[P_APRATE]) == ICON_X_AUTOPAN, 0);
+        an_check("fxset: the SLICER's four cards ask for the slicer's glyph",
+                 param_icon(&GP[G_SLMODE], song.g[G_SLMODE]) == ICON_X_SLICER &&
+                 param_icon(&GP[G_SLPAT], song.g[G_SLPAT]) == ICON_X_SLICER &&
+                 param_icon(&GP[G_SLRATE], song.g[G_SLRATE]) == ICON_X_SLICER &&
+                 param_icon(&GP[G_SLDEP], song.g[G_SLDEP]) == ICON_X_SLICER, 0);
+        an_check("fxset: M-WIDE's card asks for M-WIDE's glyph", param_icon(&GP[G_MWIDTH], 64) == ICON_X_MWIDE, 0);
+        /* the spark answers the parameter: silent at 0, the last of its eight steps at the top, monotonic, and a
+         * value that does not move gives the same step (the stillness fxicons pins above, per card) */
+        for (a = 0; a <= 1000u; a += 25u) {
+            uint32_t s0 = param_icon_spark(ICON_X_MWIDE, (int32_t)a);
+            if (s0 > 8u || s0 != param_icon_spark(ICON_X_MWIDE, (int32_t)a) ||
+                (a && s0 < param_icon_spark(ICON_X_MWIDE, (int32_t)a - 25)) ||
+                (a == 1000u && s0 != 8u) || (a == 0u && s0 != 0u))
+                spark_bad++;
+        }
+        for (a = 0; a < 7u; a++)
+            if (param_icon_spark(G[a].id, 0) != 0u)
+                spark_bad++;
+        an_check("fxset: each glyph's spark is its parameter's value, still when the value is", spark_bad == 0u, spark_bad);
+        /* on the FX page the CHORUS and REVERB cards show the type that is running: the pixels that change are the
+         * card's 12 px cell and nothing else (the gauge and the texts do not move with the type) */
+        {
+            unsigned s = S_COUNT;
+            static const int32_t CX[2] = {6 + 57 + 3, 6 + 57 * 3 + 3};   /* cv_icon_card(cx + 3, 33): CHORUS, REVERB */
+            /* the four-card FX console is whichever screen opens the page whose graph is GR_FX: its name has
+             * changed with the menus, the page it draws has not. With every bus quiet the cards' meters, faders
+             * and dot are still, so a change of TYPE can only move the glyph: the whole frame is compared and the
+             * difference must be one 12 x 12 cell -- that is the icon and nothing else, no text and no graphic
+             * under it, which is also the property the sweep's lint checks for every screen and palette. */
+            for (f = 0; f < S_COUNT && s >= S_COUNT; f++) {
+                setup((int)f);
+                if (PAGES[ui.page].graph == GR_FX)
+                    s = f;
+            }
+            if (s >= S_COUNT) { printf("fxset: no screen draws the FX console\n"); return 2; }
+            setup(s);
+            pal(2);
+            for (h = 0; h < 8u; h++)
+                fx_vu[h] = 0;
+            {
+            uint32_t bw, bh;
+            trk[0].p[P_DIST] = trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+            song.g[G_CTYPE] = 1;                                    /* PHASER */
+            for (h = 0; h < 24u; h++)                               /* the meters' ease and hold reach zero */
+                an_page();
+            an_shot();
+            song.g[G_CTYPE] = 2;                                    /* FLANGER: same card, other drawing */
+            an_page();
+            n = an_bbox(&bw, &bh);
+            an_check("fx console: CHORUS > TYPE PHASER and FLANGER draw different glyphs", n > 8u, n);
+            an_check("fx console: and the swap stays inside one 12 px cell", n <= 144u && bh <= 12u, bh);
+            song.g[G_CTYPE] = 1;
+            song.g[G_RTYPE] = 2;                                    /* SHIMMER */
+            for (h = 0; h < 24u; h++)
+                an_page();
+            an_shot();
+            song.g[G_RTYPE] = 0;                                    /* ROOM */
+            an_page();
+            n = an_bbox(&bw, &bh);
+            an_check("fx console: REVERB > TYPE SHIMR and ROOM draw different glyphs", n > 8u, n);
+            an_check("fx console: and the swap stays inside one 12 px cell", n <= 144u && bh <= 12u, bh);
+            }
+        }
     }
     printf("fxicons: %s\n", an_bad ? "FAILED" : "the FX mini icons hold their place and answer their effects");
     return an_bad ? 1 : 0;

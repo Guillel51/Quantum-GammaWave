@@ -1363,7 +1363,7 @@ static void layer_cards(uint32_t l)
         int32_t fc = pf.ht ? 63 - (pf.hc >> 8) : 63 - (pf.lc >> 8);
         fmt_int(val, dp);
         draw_column(0, "LATCH", lat_on ? "ON" : "OFF", lat_on ? "OCT+" : "HOLD", lat_on ? VAL(0u) : T_DIM,
-                    lat_on ? 1000 : 0, ICON_HOLD);
+                    lat_on ? 1000 : 0, ICON_X_LATCH);   /* (FASE ADICIONAL 4) the latch's own open lock */
         draw_column(1, "DEPTH", val, "%", VAL(1u), dp * 10, ICON_MIX);
         draw_column(2, "FILTER", pf.ht ? "HPF" : pf.lt ? "LPF" : "K1", "", lit ? VAL(2u) : T_DIM,
                     clamp(fc, 0, 63) * 15, ICON_TONE);
