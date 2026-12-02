@@ -122,6 +122,27 @@ La suite completa, al correrla para esta fase, estaba **roja por dos motivos que
   (~0.2 s, cuatro órdenes de magnitud sobre el tick): mide 5 ns por llamada y la diferencia da 0 o −5 ns, estable en
   tres corridas. No se movió el umbral.
 
+### El golden, el nivel de optimización y el UB que queda
+
+`tests/golden.txt` estaba sin tocar desde `v2.42.1`. Con el perfil de la suite (`-O1 -Wall`) **13 de los 320 renders
+cambiaron** —los plucks y campanas de ANALOG/PHASE/LOFI, los que llevan el delay en su cadena— y siguen cambiando
+respecto de lo que la suite midió entonces: el cambio de sonido es el del tope de ganancia del delay de `v2.42.3`, que
+también obligó a reescribir `reverb_test`. Se rebasaron los 13 (una línea cada uno) con `GOLDEN_UPDATE=1` y la
+corrida siguiente da 0 cambiados.
+
+Pero al comprobarlo apareció algo que no es de esta fase y no se tapa: **el render no es idéntico entre `-O1` y
+`-O2`**. El DSP no usa coma flotante (`voice.c`, `fx.c`, `dsp.c`: cero `float`), así que dos niveles de optimización
+que dan bits distintos sobre aritmética entera son **comportamiento indefinido**. `regress` compilado con
+`-fsanitize=undefined,bounds` lo nombra, y todo es anterior a esta fase:
+
+- `firmware/src/eng_analog.c:138` y `:26` — `left shift of negative value`;
+- `firmware/src/eng_lofi.c:245` — `left shift of negative value`;
+- `firmware/src/fm6_core.c:591` — `signed integer overflow` (`251990016 - -2133460104`).
+
+No se corrige aquí: es una fase propia (los cuatro sitios son del motor, no del registro de fallos) y queda anotado
+como el siguiente candidato real para la pantalla roja, porque el UB de verdad es justo lo que cambia el sonido según
+cómo se compile. El `golden.txt` queda grabado con el perfil de la suite, que es el que la suite compara.
+
 ## Medidas (host x86)
 
 | Medida | Valor |

@@ -44,6 +44,16 @@ falla con el rastro medido arriba: la corrección está probada, no supuesta.
 - `tests/ui_pixels.txt`: 48 frames cambiados y **los 48 son `splash`/`about`/`about_rec`**, las pantallas que llevan
   la versión. Rebasado y verificado: 3 465 frames idénticos después.
 
+### El golden estaba viejo, y el render cambia con `-O1`/`-O2`
+
+`tests/golden.txt` no se tocaba desde `v2.42.1`: con el perfil de la suite, 13 de los 320 renders (los plucks y
+campanas que llevan el delay) cambian por el tope de ganancia de `v2.42.3`. Rebasados y verificados a 0 cambiados.
+
+La comprobación destapó algo anterior y más serio: el render **no es idéntico entre `-O1` y `-O2`** y el DSP no usa
+coma flotante, así que eso es comportamiento indefinido. `-fsanitize=undefined,bounds` lo nombra:
+`eng_analog.c:138`/`:26` y `eng_lofi.c:245` (desplazamiento a la izquierda de un negativo) y `fm6_core.c:591`
+(desbordamiento con signo). No se corrige en esta fase; queda como el siguiente candidato real para la pantalla roja.
+
 El fallo de la unidad **no se reproduce en el host**; la lista de evidencia que falta (pantalla roja páginas 1 y 2,
 `crash` con `evtlast=` después del reinicio, condiciones de reproducción) está en la doc de la fase.
 
