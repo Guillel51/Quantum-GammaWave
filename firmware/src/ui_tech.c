@@ -22,6 +22,8 @@
 #define TK_X1 (PANEL_X0 + PANEL_W)
 #define TK_Y0 8
 #define TK_Y1 112
+#define TK_EMB 22                                /* (FASE ADICIONAL 2) the type badge: 26 px covered the graph it
+                                                   * names, 22 fits the corner with a 3 px margin all round */
 /* the current page's knob c as 0..1000 (no knob: 500) */
 static int32_t tk(uint32_t c)
 {
@@ -112,18 +114,25 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
          * that was here is gone for good); what moves is a lit step travelling from the outer frame to the inner
          * one, one notch every four frames, and only while the bus is producing a repeat (hot > 8). A silent
          * delay draws two frames that are the same pixels: no idle vibration. */
+        /* (FASE ADICIONAL 2) THE REPEATS SCALE WITH THE PLATE. The frames were spaced for a 26 px badge (q = s - 8 - i 4):
+         * at the 22 px badge the two inner ones collapsed to 3 x 3 and 2 x 2 and the lit step had nowhere to show,
+         * so the page could no longer be read as "which repeat is sounding". The spacing is proportional now -- four
+         * frames at 16, 13, 10 and 7 px inside the same plate -- and the lit one is drawn in the accent as well as
+         * in its own heat, so the step is visible at 22 px from arm's length instead of being a one-pixel flicker. */
         for (i = 0; i < 4; i++) {
-            int32_t q = s - 8 - i * 4, x0 = x + (s - q) / 2, y0 = y + (s - q) / 2;
+            int32_t q = s - 6 - i * 3, x0 = x + (s - q) / 2, y0 = y + (s - q) / 2;
             int32_t g = heat_col(clamp(110 + i * 30 + hot / 3, 40, 245));
             cv_frame(x0, y0, q, q, g);
-            if (hot > 8 && (((uint32_t)ph + (uint32_t)i * 16u) & 15u) < 4u)
+            if (hot > 8 && (((uint32_t)ph + (uint32_t)i * 16u) & 15u) < 4u) {
                 cv_frame(x0, y0, q, q, heat_col(clamp(150 + i * 30 + hot / 3, 60, 250)));   /* the train */
+                cv_rect(x0 + 1, y0 + q - 2, q - 2, 1, ux_mix(g, T_ACCENT, 55));              /* and its lit foot */
+            }
         }
         break;
     }
     case 11:                                                     /* ANALOG: the same tunnel, rounded and warm */
         for (i = 0; i < 3; i++) {
-            int32_t q = s - 9 - i * 5, x0 = x + (s - q) / 2, y0 = y + (s - q) / 2, g;
+            int32_t q = s - 7 - i * 4, x0 = x + (s - q) / 2, y0 = y + (s - q) / 2, g;
             g = clamp(150 + i * 26 + hot / 3, 60, 245);
             if (hot > 8 && (((uint32_t)ph + (uint32_t)i * 21u) & 31u) < 6u)
                 g = clamp(g + 18, 60, 250);                        /* the same train, slower and warmer */
@@ -252,7 +261,12 @@ static void tech_dly(void) { dly_tunnel(0); }
  * so the pair can never say different things about the same effect. */
 static void dly_tunnel(int32_t split)
 {
-    int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, top = TK_Y0 + 2, base = TK_Y1 - 2;
+    /* (FASE ADICIONAL 2) THE BADGE HAS ITS OWN ROW. The type emblem is a 22 px plate in the panel's bottom-right
+     * corner, and the tunnel used to be drawn out to TK_Y1 - 2: the outermost ring ran straight through the plate,
+     * which is the collision the owner reported on DELAY RESONANCE. The picture now stops TK_EMB + 4 rows above the
+     * panel's foot, so the corner is empty and the badge sits in it with 3 px of margin on both sides -- the rings
+     * keep their centre and their count, they are four rows shorter, and nothing is drawn over anything. */
+    int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, top = TK_Y0 + 10, base = TK_Y1 - TK_EMB - 4;
     int32_t gen = (int32_t)fx_dly_gen, on = song.g[G_DMIX] > 0;
     int32_t fb = clamp(song.g[G_DFDBK], 0, 127);
     int32_t spr = clamp(song.g[G_DSPRY], -64, 63), pit = clamp(song.g[G_DPIT], -24, 24);
@@ -287,7 +301,7 @@ static void dly_tunnel(int32_t split)
     }
     if (split && on)
         cv_rect(x0 + w / 2 - 1, top + 2, 1, base - top - 4, T_LINE);   /* the split between left and right */
-    fx_emblem(TK_X1 - 31, TK_Y1 - 30, 26, ping ? 12 : song.g[G_DTYPE] ? 10 : 11,
+    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y1 - TK_EMB - 3, TK_EMB, ping ? 12 : song.g[G_DTYPE] ? 10 : 11,
               on ? clamp(90 + gen * 18, 0, 255) : 0);                /* its type, lit by the train */
 }
 static void tech_dly2(void) { dly_tunnel(1); }
@@ -330,7 +344,10 @@ static void tech_rev(void)
     tk_axes(x0, TK_Y0, x0 + w, base);
     /* (FASE 5e) the model's own badge, 26 px in the panel's bottom-right corner (the tail is shortest there), lit by
      * what the bus returns: the page says WHICH reverb it is showing, not only that it is a reverb. */
-    fx_emblem(TK_X1 - 31, TK_Y1 - 30, 26, ty, rev_act);
+    /* (FASE ADICIONAL 2) the badge moved to the top-right corner: the impulse response is tallest at its left and
+     * decays to the right, so the foot of the panel is where its last (shortest) bars are -- and where the 26 px
+     * plate used to cover them. The tail's own ends are the emptiest ink on the page. */
+    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, ty, rev_act);
     if (ty == 3) {                                      /* RESO: the room's four strings resolved into combs, each
                                                          * ringing as long as SIZE lets it and as bright as DAMP leaves
                                                          * it, with the energy travelling along it */

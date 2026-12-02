@@ -40,7 +40,14 @@ MEMORY
      * is gone; the 2 688 B the origin moves up are what the call window needs after the XIP code shrank
      * (5 612 B of the 8 192 required), and the length drops the same so the guard band at 0x01C76800
      * stays where it is. */
-    RAMTEXT (rwx): ORIGIN = 0x01C732A0, LENGTH = 0x3560   /* (2.37.0) up 512 B, length down the same 512: the card
+    RAMTEXT (rwx): ORIGIN = 0x01C733A0, LENGTH = 0x3460   /* (FASE ADICIONAL 2, 2.42.2) up 256 B, length down the same
+                                                           * 256 so the guard band at 0x01C76800 does not move: this
+                                                           * phase's visual work (the FX cards' painted glyphs, the
+                                                           * chorus floor, the emblem's rescaled frames) grew the XIP
+                                                           * code by 644 B and the call window from the RAM code fell
+                                                           * to 8 092 B of the 8 192 required; it is 8 348 B now. The
+                                                           * window keeps the RAM code (3 940 B) in 13 408 B, 9 468 B
+                                                           * to spare. */   /* (2.37.0) up 512 B, length down the same 512: the card
                                                            * glyphs' three bands (icons.c, cv_icon_card) grew the
                                                            * XIP code just enough for the call window from the RAM
                                                            * code to fall to 7 940 B of the 8 192 required; it is

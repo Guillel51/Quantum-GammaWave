@@ -213,6 +213,24 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
                         cv_line_t(xx, yy, xx + 1, yy2, ink, k ? 1 : 2);
                         yy = yy2;
                     }
+                } else if (!k && dx2 >= 1) {
+                    /* (FASE ADICIONAL 2) THE FRONT CURVE IS TRACED IN SIXTEENTHS OF A ROW. With one sample a column
+                     * the only step left is the row itself, and on an ADSR's decay or a slow LFO that is a visible
+                     * staircase. Each column now lands between the two rows it really passes between (cv_pset_frac),
+                     * with a second, quieter row under it so the stroke keeps its 2 px weight. Nothing is stored and
+                     * the layers behind the front one keep the plain line: the curve the user edits is the smoothest
+                     * thing on the page, the stack recedes in steps the way distance would. */
+                    int32_t xx, y16 = py * 16, step16 = (y - py) * 16 / dx2, last = py;
+                    for (xx = px; xx < sx; xx++) {
+                        int32_t yb = y16 >> 4, fr = y16 & 15;
+                        cv_line_a(xx, yb, xx, yb, ink, 100, 1);              /* its own row: the curve's ink */
+                        cv_line_a(xx, yb + 1, xx, yb + 1, ink, 58, 1);       /* the stroke's weight */
+                        if (yb != last)                                     /* the corner of the step: a quarter */
+                            cv_line_a(xx, last, xx, last, ink, 42, 1);
+                        (void)fr;
+                        last = yb;
+                        y16 += step16;
+                    }
                 } else {
                     cv_line_t(px, py, sx, y, ink, k ? 1 : 2);
                 }
@@ -561,6 +579,11 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
     if (type == 2)                                                  /* the flanger's sweep is tighter */
         a = a * 72 / 100;
     side = (st + 64) * (int32_t)(span / 8u) / 128;                  /* STEREO: 0 closes the pair */
+        /* (FASE ADICIONAL 2) THE PANEL IS A ROOM, NOT A SHEET. The chorus page was the only effect graph drawn on a
+     * flat ground while FX's cards, FX > BUSES and the ENV stack all stand on the console's gradient; the same
+     * row-by-row ramp now sits under the taps, so the traces read as lifted off a floor instead of printed on it.
+     * It is the primitive the rest of the instrument uses -- a handful of fills, no per-pixel work. */
+    ux_ground_rows(PANEL_X0, 0, PANEL_W, graph_ht, 18, 44, 4, 17, 0, graph_ht, 100);
     cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);                     /* the centre, the dry signal */
     for (k = 2; k >= 0; k--) {                                      /* two copies behind, THEN the taps */
         int32_t lift = k * (graph_ht / 16 + 1);
@@ -575,6 +598,13 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
             }
             continue;
         }
+        /* (FASE ADICIONAL 2) THE TAP STANDS ON A GRADED FLOOR. The front trace was a 2 px stroke on the ramp and
+         * nothing else, so it read as a line drawn over a picture rather than as the nearest of three waves. Three
+         * rows under it, each one further into the panel's ground (the mix pair is computed once, not per column),
+         * give it the same footing the ENV's front curve has: the wave lifts off the floor and the two copies
+         * behind it sit in the distance. Three one-row fills a column on the front trace only. */
+        uint16_t gl1 = ux_mix(T_BG, col, 30), gl2 = ux_mix(T_BG, col, 14), gl3 = ux_mix(T_BG, col, 6);
+
         for (t3 = 0; t3 < 3; t3++)                                  /* the three taps, a third apart */
             pyt[t3] = 0;
         for (x = 0; x < PANEL_W; x++) {
@@ -589,6 +619,11 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
                 if (x)
                     cv_line_t(PANEL_X0 + x - 1, pyt[t3], PANEL_X0 + x, y,
                               t3 ? ux_mix(T_BG, col, t3 == 1 ? 62 : 38) : col, t3 ? 1 : 2);
+                if (!t3) {                                      /* the floor under the near tap */
+                    cv_rect(PANEL_X0 + x, y + 2, 1, 1, gl1);
+                    cv_rect(PANEL_X0 + x, y + 3, 1, 1, gl2);
+                    cv_rect(PANEL_X0 + x, y + 4, 1, 1, gl3);
+                }
                 pyt[t3] = y;
             }
         }
@@ -606,7 +641,16 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
         for (t3 = 0; t3 < 3; t3++) {
             int32_t hx = (thead + t3 * (int32_t)PANEL_W / 3) % (PANEL_W ? PANEL_W : 1);
             int32_t hy = cy - osc_sine(ph + (uint32_t)hx * step + (uint32_t)t3 * third) * a / 32768;
-            cv_rrect(PANEL_X0 + hx - 2, hy - 2, 5, 5, 2, t3 ? T_THEME : T_TEXT, T_BG);
+            /* (FASE ADICIONAL 2) THE HEADS ARE LIT, NOT PAINTED. A flat 5 px square on the trace read as a
+             * cursor; a halo one step into the ground, the solid bead and one lit row on its top edge read as a
+             * bead standing in the panel's light -- the same three values the plates and the knobs use, three
+             * small rects, no gradient and no state. */
+            {
+                uint16_t hc = t3 ? T_THEME : T_TEXT;
+                cv_rrect(PANEL_X0 + hx - 4, hy - 4, 9, 9, 4, ux_mix(T_BG, hc, 28), T_BG);
+                cv_rrect(PANEL_X0 + hx - 2, hy - 2, 5, 5, 2, hc, T_BG);
+                cv_rect(PANEL_X0 + hx - 1, hy - 2, 3, 1, ux_mix(hc, T_ACCENT, 45));
+            }
         }
     }
     cv_rrect(PANEL_X0 + PANEL_W / 2 - 3, cy - 3, 7, 7, 3, T_TEXT, T_SURF);   /* the centre: the dry path */
@@ -1657,7 +1701,14 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
         cv_text_on(cx + 3, 5, &AF_S, FX_LABELS[i], T_TEXT, ux_ground_at(0, 73, 10, 45));   /* the whole name, on its own line */
         /* (1.3) the value owns the card's left column and the icon sits under it: with the meter 16 px wide the
          * value could not stay right-aligned to it without running into the icon (the old pair was 12 px apart). */
-        cv_icon_on(cx + 3, 33, 12, FX_ICON[i], T_MID, ux_ground_at(28, 73, 10, 45));
+        /* (FASE ADICIONAL 2) THE FOUR CARDS' GLYPHS ANSWER THEIR OWN BUS. Every effect page has painted its
+         * parameter glyph with depth and one spark walking its foot while the page's bus carries signal
+         * (icons.c, cv_icon_card); the FX page's four cards -- the bus console itself -- were the last place
+         * still drawing the flat 12 px icon. They use the same primitive now, with the same spark, driven by the
+         * return this card's own meter is already showing: a silent bus keeps the frame the cache holds, and the
+         * four glyphs move only when their effect is heard. */
+        cv_icon_card(cx + 3, 33, 0, 0, 12, FX_ICON[i], T_MID, ux_ground_at(28, 73, 10, 45),
+                     icon_spark(lvl), lvl);
         /* (3.1) the four sends are MIDI 0..127 inside (presets, automation, the DSP's own maths keep
          * that range) and 0..100 % on screen: the conversion happens here, once, for the label. */
         fmt_int(num, (val * 100 + 63) / 127);
@@ -5188,6 +5239,20 @@ static __attribute__((noinline)) void graph_song(void)
 }
 
 #include "ui_tech.c"                                /* (JIANT 0.5) the technical graphs (FX, DEST, VOICE, GLOBAL) */
+/* (FASE ADICIONAL 2) THE VU'S OWN LETTERS. L and R were AF_S caps (9 px of ink) drawn at y + 1 beside an 8 px
+ * bar: two rows taller than the meter they name, off its centre. They are a 4 x 7 hand-set pair now, drawn on the
+ * bar's own rows, so each letter is as tall as the meter's ink is thick and sits on its middle: "reducir un poco
+ * el tamaño" and "alinear con la altura de su VU" without a second font in Flash. */
+static void vu_letter(int32_t x, int32_t y, int32_t ch, uint16_t col)
+{
+    static const uint8_t G[2][7] = {{0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x0F},   /* L */
+                                    {0x0E, 0x09, 0x09, 0x0E, 0x0A, 0x09, 0x09}};  /* R */
+    int32_t r, b;
+    for (r = 0; r < 7; r++)
+        for (b = 0; b < 4; b++)
+            if (G[ch][r] & (0x08u >> b))
+                cv_rect(x + b, y + r, 1, 1, col);
+}
 /* (1.7) MASTER's page: four faders from the live G_* values, a scale and fixed dust, in the cards' language */
 static __attribute__((noinline)) void graph_master(void)
 {
@@ -5198,8 +5263,8 @@ static __attribute__((noinline)) void graph_master(void)
      * audio_out_peak(), the same ring the DAC writes. */
 #define VU_X0 30
 #define VU_W 190
-#define VU_Y0 70
-#define VU_H 8
+#define VU_Y0 74                                 /* (FASE ADICIONAL 2) the meters sit lower, off the cards */
+#define VU_H 7                                   /* and one row thinner: the pair clears the label's line */
     cv_oy = 0;                                       /* this panel is laid out on its own 0..100 scale */
     if (str_eq(cur_page()->title, "STEREO M/S")) {
         /* (FASE 5e) M-WIDE, DRAWN AS THE FIELD IT IS. The page showed two columns of four bars either side of a line:
@@ -5319,7 +5384,7 @@ static __attribute__((noinline)) void graph_master(void)
             int32_t px = meter_px(pk) * VU_W / (TS_MH - 2);
             int32_t y = VU_Y0 + ch * (VU_H + 2);
             cv_rect(VU_X0, y, VU_W, VU_H, T_BG);
-            cv_text_on(VU_X0 + VU_W + 2, y + 1, &AF_S, ch ? "R" : "L", T_MID, T_BG);
+            vu_letter(VU_X0 + VU_W + 3, y, ch, T_MID);   /* (FASE ADICIONAL 2) on the bar's own rows, 7 px tall */
             if (px > (int32_t)vpx[ch]) vpx[ch] = (uint8_t)px;        /* instant rise */
             else if (vpx[ch] > 0u) vpx[ch]--;                        /* a px a frame back down */
             if (px > (int32_t)vhold[ch]) vhold[ch] = (uint8_t)px;    /* the cap rises with the bar, */

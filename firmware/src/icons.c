@@ -224,7 +224,13 @@ static int32_t cv_icon_card(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t
             cw = (int32_t)sz;
         if (cw > sw)
             xx += (int32_t)((ph - 1u) * (uint32_t)(cw - sw) / 7u);
-        cv_rect(x + xx, y + b[3] - 1, sw, 1, ux_mix(fg, heat_col(80 + fx_meter_curve(lvl) * 3 / 5), 80));
+        /* (FASE ADICIONAL 2) THE SPARK FOLLOWS THE PALETTE. The FX page's four cards carry this spark now that they
+         * are painted by this primitive (icons.c), and on the day they did, MONO's pixel gate caught it: heat_col
+         * is a saturated ramp, so a bus at 27 % left a green dot on a neutral screen. Where the palette has no
+         * accent to heat towards (MONO's T_ACCENT is T_MID, the same test ui_draw's hot knob uses) the spark is the
+         * glyph's own ink, lifted: the dot still walks, it just stops inventing a colour the screen does not have. */
+        uint16_t hot = T_ACCENT == T_MID ? fg : heat_col(80 + fx_meter_curve(lvl) * 3 / 5);
+        cv_rect(x + xx, y + b[3] - 1, sw, 1, ux_mix(fg, hot, 80));
     }
     return sz;
 }

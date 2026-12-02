@@ -3059,7 +3059,8 @@ static uint32_t an_box_diff(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 }
 static int fxicons_main(void)
 {
-    /* the emblem's plate: 26 px at (TK_X1 - 31, TK_Y1 - 30), with its 1 px rim -- the window is padded so a walk
+    /* (FASE ADICIONAL 2) the emblem's plate: 22 px at (TK_X1 - 25, TK_Y1 - 25), with its 1 px rim -- the window is
+     * padded so a walk
      * of a pixel or two in any direction still lands inside it */
     static const struct { const char *name; } P[2] = {{"dly"}, {"dly2"}};
     static const char *const FXS[] = {"fx", "fx_1", "fx_100", "dist", "chorus", "dly", "dly2", "slicer", "slbus",
@@ -3090,7 +3091,7 @@ static int fxicons_main(void)
             for (h = 0; h < 5u; h++) {             /* five frames 40 ms apart, as the panel draws them */
                 fm1_ms += 40u;
                 draw(s);
-                n += an_box_diff(196, 156, 232, 192);
+                n += an_box_diff(202, 158, 230, 186);
             }
         }
         snprintf(what, sizeof what, "%s: with the bus silent the emblem is the same pixels over five frames, "
@@ -3107,8 +3108,8 @@ static int fxicons_main(void)
                 an_shot();
                 fm1_ms += 40u;
                 draw(s);
-                in += an_box_diff(196, 156, 232, 192);
-                out += (uint32_t)an_box_diff(0, 0, 240, 240) - (uint32_t)an_box_diff(196, 156, 232, 192);
+                in += an_box_diff(202, 158, 230, 186);
+                out += (uint32_t)an_box_diff(0, 0, 240, 240) - (uint32_t)an_box_diff(202, 158, 230, 186);
             }
             song.g[G_DMIX] = 90;
             snprintf(what, sizeof what, "%s: and with the bus running nothing moves outside its plate", P[k].name);
@@ -3121,7 +3122,7 @@ static int fxicons_main(void)
         an_shot();
         fx_dly_gen = 5;                            /* the next repeat of the train: the emblem must answer it */
         draw(s);
-        n = an_box_diff(196, 156, 232, 192);
+        n = an_box_diff(202, 158, 230, 186);
         snprintf(what, sizeof what, "%s: and it answers the live repeat (fx_dly_gen)", P[k].name);
         an_check(what, n > 20u, n);
         fx_dly_gen = 2;

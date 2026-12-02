@@ -1,3 +1,79 @@
+## v2.42.2 — FASE ADICIONAL 2: FX-Master, DELAY, CHORUS, ENV y los glifos de FX
+
+Renovación visual sobre `v2.42.1`. Un bump incremental: no se abre la 3.0, no se toca ningún dato, preset,
+proyecto ni parámetro, y no se reemplaza ninguna gráfica funcional por decoración. Todo lo que se describe se
+midió con el render real del firmware (`tests/ui_render.c`), no con maquetas. El detalle completo, con las
+capturas antes/después, está en `docs/FASE_ADICIONAL_2_VISUAL_2026-12-02.md`.
+
+### FX-Master: las letras y los VU
+
+- `L` y `R` dejan `AF_S` (9 px de mayúscula) por un par dibujado a mano de **4 × 7 px** (`vu_letter()`), en las
+  filas propias de la barra y centrados en ella: más pequeños y alineados con su medidor.
+- Los VU bajan: `VU_Y0` 70 → **74** y la barra pasa de 8 a **7 px**; el par queda en 74..88 con aire bajo las
+  tarjetas y 3 px de separación con la letra.
+
+### DELAY / DELAY RESONANCE: el emblema ya no choca
+
+Era el defecto reportado: la placa del tipo (26 px en `TK_X1 - 31, TK_Y1 - 30`) caía sobre el anillo exterior del
+túnel, que se dibujaba hasta `TK_Y1 - 2`.
+
+- Placa de **22 px** (`TK_EMB`) con **3 px de margen** en las dos direcciones.
+- El túnel reserva la esquina (`base = TK_Y1 - TK_EMB - 4`, `top = TK_Y0 + 10`): conserva centro y número de
+  anillos y no toca la placa.
+- Geometría interna reescalada para 22 px (cuadros de **16, 13, 10 y 7 px** en vez de 3 × 3 y 2 × 2 ilegibles):
+  el repetidor encendido vuelve a leerse y lleva su pie en acento.
+- REVERB, con la misma placa, la lleva a la esquina superior derecha: la respuesta al impulso es más alta a la
+  izquierda y la placa tapaba sus últimas barras.
+
+### CHORUS
+
+Suelo del panel (`ux_ground_rows`, tenue), suelo de tres filas bajo la traza delantera y cabezas con halo, cuenta
+sólida y fila encendida. Los tres taps, STEREO, TYPE y RATE siguen leyendo los valores del DSP. Se probó y se
+descartó una cinta rellena entre taps: a DEPTH alto cubría las trazas y empeoraba la lectura.
+
+### ENV
+
+El frente de la pila une columnas con el peso completo en su fila, el 58 % en la de abajo (grosor de 2 px) y un
+42 % en la fila que se deja cuando la curva cambia de fila: el diente de 1 px pasa a ser un degradado. Se probó un
+trazo fraccionado 16/16 y se descartó: el píxel al 6 % se pierde en el redondeo a RGB565 y dejaba huecos.
+
+### Mini iconos de FX
+
+- Los cuatro glifos de la página **FX** eran los últimos dibujados planos; usan `cv_icon_card` (relieve, banda
+  iluminada, chispa en el pie), con la chispa movida por el **retorno de ese bus**: silencio, frame quieto.
+- La chispa respeta la paleta: en MONO usa la tinta del glifo. Sin eso el sweep encontró 6 píxeles verdes fuera de
+  neutral en `MONO/fx`.
+
+### Lo que se midió (AC791N build, `build.sh --release 2.42.2`, no es una medida del FM-1)
+
+| | v2.42.1 | v2.42.2 | |
+|---|---|---|---|
+| imagen | 580 616 B (3 690 libres) | **581 284 B (3 022 libres)** | +668 B |
+| RAM `.data+.bss` | 89 492 B de 98 304 | 89 492 B de 98 304 | 0 |
+| pool, spare | 11 360 B | 11 360 B | 0 |
+| XIP código | 462 688 B | **463 332 B** | +644 B |
+| XIP constantes | 113 136 B | 113 160 B | +24 B |
+
+`app.ld`: RAMTEXT sube 256 B (`0x01C732A0` → `0x01C733A0`, longitud `0x3560` → `0x3460`); la banda de guarda en
+`0x01C76800` no se mueve y la ventana de llamada vuelve a 8 348 B de los 8 192 exigidos.
+
+### Verificación
+
+- Sweep: 216 pantallas × 22 paletas, **0 hallazgos de lint**, 0 tintas sobre su propio color, **0 píxeles
+  GREY/MONO fuera de neutral**, 4 259 224 medidas de alineación con **0 desviaciones ≥ 1 px**.
+- `--fxicons`, `--fxanim`, `--idle`, `--bands`: pasan (la placa responde al repetidor vivo, las chispas se mueven
+  solo dentro de su celda, un frame quieto no reenvía píxeles).
+- `tests/ui_pixels.txt` rebasado en este commit: 220 de 3 449 frames cambian con este trabajo, y después la base
+  coincide **3 449/3 449**.
+- `ui_render --env` (sonda manual, fuera de la suite): mismo peor desvío que en `v2.42.1` (**9 px** en los release
+  de la configuración "normal"). No lo introduce este cambio y queda declarado como pendiente.
+
+### Pendiente, declarado
+
+PHASER, FLANGER, SHIMMER, AUTO PAN, SLICER, M-WIDE y FX LATCH conservan su glifo de tarjeta (relieve + chispa), sin
+un dibujo propio. El 3D de morph/filtros, osciladores, LFO, espectros, secuenciador y teclado no se ha tocado en
+esta fase.
+
 ## v2.42.1 — FASE ADICIONAL 1: cinco pistas, y lo que costaban las seis
 
 Cinco pistas en lugar de seis, con 4 o 5 elegibles, sobre `d21aaee3`. La sexta pista era la que menos sonaba y la
