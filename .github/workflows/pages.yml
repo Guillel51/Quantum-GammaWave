@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# THE SITE, PUBLISHED FROM THE RELEASE THAT IS IN THE TREE.
+#
+# Why this exists, in one paragraph: the site was published by the `emulator` workflow, and that workflow needs
+# JieLi's toolchain (the emulator compiles the firmware's packed preset tables). When the toolchain download from
+# gitee failed -- it does, often -- the `the emulator` step failed, the deploy job was skipped, and the public site
+# stayed at whatever had last gone up: it answered **v2.29.1** for weeks while the tree was at v2.42.5 and every
+# local check was green (`make_release --check`, `coherence_check`, `ui_pixels`). A release whose installer and
+# emulator are already committed must not wait on a download to be published.
+#
+# So this workflow publishes `site/` as committed -- which `make_release.py --sync` writes from the signed release
+# in `release/` -- and refuses to publish anything that contradicts the tree: no package without its manifest, no
+# portal that names another version, no emulator page or installer meta at an older version, no SHA256SUMS that
+# does not verify. It needs Python and git, nothing else: no toolchain, no emsdk, no network but GitHub's own.
+#
+# The `emulator` workflow still builds, smoke-tests and keeps the emulator as an artifact, and still assembles the
+# /preview channel; it no longer publishes the root. One publisher, as it must be: two publishers is how a side
+# branch once put an older tree back over main's.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "release/**", "firmware/src/felucca.c", "tools/coherence_check.py", "tools/site_check.py",
+            "web/test_site.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Fail closed on what is published: the version in firmware/src/felucca.c, the package in release/, its
+      # manifest, the build record, the emulator record, the portal, the emulator page, the installer meta, the
+      # site's versions.json and release/SHA256SUMS all have to describe one release.
+      - name: the tree agrees with itself (version, package, manifests, emulator, installer, SHA256SUMS)
+        run: python3 tools/coherence_check.py
+      - name: the committed pages pass their own checks (ids, assets, the version the page shows)
+        run: python3 web/test_site.py site
+      - name: the release this site belongs to
+        id: rel
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, re, pathlib
+          v = re.search(r'^#define FELUCCA_VERSION "([^"]+)"',
+                        pathlib.Path("firmware/src/felucca.c").read_text(), re.M).group(1)
+          build = json.loads(pathlib.Path(f"release/build-manifest-{v}.json").read_text())
+          pkg = json.loads(pathlib.Path(f"release/felucca-{v}.fwsc.manifest.json").read_text())
+          emu = json.loads(pathlib.Path("release/emu/manifest.json").read_text())
+          print("version=" + v)
+          print("commit=" + str(build.get("commit") or (build.get("build") or {}).get("commit", "")))
+          print("sha256=" + str(pkg.get("sha256", "")).lower())
+          print("emu_commit=" + str(emu.get("commit", "")))
+          EOF
+          sed -n 's/^/release: /p' "$GITHUB_OUTPUT"
+      - name: "Pages is enabled (Settings > Pages > Source: GitHub Actions)"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh api "repos/${{ github.repository }}/pages" > /tmp/pages.json 2>/dev/null; then
+            echo "::error::GitHub Pages is not enabled for ${{ github.repository }}: Settings > Pages > Build and deployment > Source: GitHub Actions."
+            exit 1
+          fi
+          echo "Pages: $(tr -d '\n' < /tmp/pages.json)"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      # Pages answers "Deployment failed, try again later." from deployment_failed, a terminal status the action
+      # stops polling on: the artifact is fine. A second attempt is what GitHub's own issue tracker recommends.
+      - name: Deploy to GitHub Pages (one retry, Pages' deployment_failed is transient)
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          timeout: 600000
+      # A deploy that reported success is not a site that serves this release: Pages keeps the previous artifact
+      # up until it switches. This reads the published origin and holds versions.json, the package, the emulator
+      # page, its wasm and the installer to the release in the tree, retrying while the switch happens.
+      - name: the published origin serves this release (labels, hashes and wasm)
+        env:
+          REL: ${{ steps.rel.outputs.commit }}
+          SHA: ${{ steps.rel.outputs.sha256 }}
+          EMU: ${{ steps.rel.outputs.emu_commit }}
+        run: |
+          sleep 20
+          for i in $(seq 1 20); do
+            if python3 tools/site_check.py --expect-commit "$REL" --expect-sha256 "$SHA" --expect-emu-commit "$EMU"; then
+              exit 0
+            fi
+            echo "::notice::the site is not serving the expected artefacts yet (attempt $i/20); waiting 15 s"
+            sleep 15
+          done
+          echo "::error::the deployed site still does not serve ${{ steps.rel.outputs.version }} after 5 minutes"
+          exit 1

@@ -86,6 +86,33 @@ jobs:
                           s=i-25; if (s<1) s=1; e=i+8; if (e>NR) e=NR;
                           for (j=s;j<=e;j++) print l[j] } }' /tmp/run.log | cut -c1-2000 | tail -400
             echo
+            echo "## the failing step, whole"
+            # (2026-12-02) A step can fail without ever printing a line that names the failure ("the emulator"
+            # failed on every push with two lines in the log, and the site's publisher was waiting on it). The
+            # first 100 and last 400 lines of every step whose conclusion is a failure are kept here, whatever
+            # they say.
+            python3 - <<'PY3' > /tmp/steps.txt || true
+          import json
+          try:
+              d = json.load(open("/tmp/jobs.json"))
+          except Exception:
+              raise SystemExit(0)
+          for j in d.get("jobs", []):
+              for s in j.get("steps", []):
+                  if s.get("conclusion") is None or s.get("conclusion") in ("success", "skipped"):
+                      continue
+                  print(j.get("name") + "\t" + s.get("name"))
+          PY3
+            while IFS=$'\t' read -r JOB STEP; do
+              [ -n "${STEP:-}" ] || continue
+              echo "### $JOB / $STEP"
+              awk -F'\t' -v J="$JOB" -v S="$STEP" '$1==J && $2==S {print}' /tmp/run.log \
+                | sed -n '1,100p' | cut -c1-2000
+              echo "  ..."
+              awk -F'\t' -v J="$JOB" -v S="$STEP" '$1==J && $2==S {l[NR]=$0} END{n=0; for(i=NR;i>=1;i--){print l[i]; if(++n>=400) break}}' /tmp/run.log \
+                | cut -c1-2000
+            done < /tmp/steps.txt
+            echo
             echo "## tail"
             tail -400 /tmp/run.log | cut -c1-2000
             echo

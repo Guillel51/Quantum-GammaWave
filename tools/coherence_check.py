@@ -176,7 +176,7 @@ def check_portal(root, version, problems):
         problems.append(f"site/index.html does not name {version}: the portal would label another build")
 
 
-def check_site(root, digest, problems):
+def check_site(root, version, digest, problems):
     path = os.path.join(root, "site", "firmware", "versions.json")
     if not os.path.exists(path) or digest is None:
         return
@@ -188,6 +188,54 @@ def check_site(root, digest, problems):
     latest = entries[0]
     if latest.get("sha256") != digest:
         problems.append(f"site serves sha256 {str(latest.get('sha256'))[:16]}… but the package is {digest[:16]}…")
+    # (2026-12-02) THE SITE'S VERSION IS CHECKED TOO, NOT ONLY ITS HASH. The hash comparison above says the
+    # site serves this package; it says nothing about the label the emulator and the installer print, and for
+    # weeks the published site answered v2.29.1 while the tree was at v2.42.5 with every check green: the pages
+    # that name a version were never read here. These are read.
+    if str(latest.get("version")).lstrip("v") != version.lstrip("v"):
+        problems.append(f"site/firmware/versions.json names {latest.get('version')!r}, the firmware {version!r}")
+
+
+def check_site_pages(root, version, problems):
+    """The emulator's page and the installer's meta: what a visitor reads as "the version".
+
+    `site_check.py` reads them on the live origin, which is the right place for "what is published" -- but
+    nothing read the committed copies before publishing, so a site that was never redeployed could sit at an
+    old version with `make_release --check` and `coherence_check` both green. These two do not need the
+    network and they are the pages the user names when they say the site is out of date.
+    """
+    page = os.path.join(root, "site", "emulator", "index.html")
+    try:
+        html = open(page, encoding="utf-8", errors="replace").read()
+    except OSError:
+        problems.append("site/emulator/index.html is missing: Pages would publish no emulator")
+    else:
+        want = f'const EXPECTED_VERSION = "{version}"'
+        if want not in html:
+            got = [ln.strip() for ln in html.splitlines() if "EXPECTED_VERSION =" in ln][:1]
+            problems.append("site/emulator/index.html does not expect %s (it says %s)"
+                            % (version, got[0] if got else "nothing"))
+    emu = os.path.join(root, "site", "emulator", "manifest.json")
+    if not os.path.exists(emu):
+        problems.append("site/emulator/manifest.json is missing: the published emulator has no record")
+    else:
+        try:
+            with open(emu, encoding="utf-8") as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            problems.append("site/emulator/manifest.json is not valid JSON")
+        else:
+            if str(rec.get("version")) != version:
+                problems.append(f"site/emulator/manifest.json names {rec.get('version')!r}, the firmware {version!r}")
+    inst = os.path.join(root, "site", "webapp", "installer", "index.html")
+    try:
+        html = open(inst, encoding="utf-8", errors="replace").read()
+    except OSError:
+        problems.append("site/webapp/installer/index.html is missing: the published installer would be gone")
+    else:
+        want = '"version": "%s"' % version.lstrip("v")
+        if want not in html:
+            problems.append("site/webapp/installer/index.html does not offer %s" % version)
 
 
 def check_sums(root, problems):
@@ -240,8 +288,9 @@ def main():
         pkg, digest = check_package(root, version, problems)
         record = check_build_record(root, version, problems)
         check_emulator(root, version, record, problems)
-        check_site(root, digest, problems)
+        check_site(root, version, digest, problems)
         check_portal(root, version, problems)
+        check_site_pages(root, version, problems)
         check_sums(root, problems)
 
     if problems:
@@ -249,8 +298,9 @@ def main():
         for p in problems:
             print(f"  - {p}")
         return 1
-    print(f"coherence: ok — {version}, package and manifest agree, the site serves that package, "
-          f"the emulator record matches the build, SHA256SUMS verifies, {scanned} files carry no merge marker")
+    print(f"coherence: ok — {version}, package and manifest agree, the site serves that package and names it "
+          f"in the emulator and the installer, the emulator record matches the build, SHA256SUMS verifies, "
+          f"{scanned} files carry no merge marker")
     return 0
 
 

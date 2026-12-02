@@ -1,3 +1,35 @@
+## v2.42.6 — el sitio publicado vuelve a seguir al firmware, y deja de depender del toolchain
+
+Bump incremental sobre `v2.42.5`. Lo medido y lo que falta está en
+`docs/FASE_ADICIONAL_5_PUBLICACION_2026-12-02.md`. Todo esto es CI y build, no una prueba sobre la unidad (§4).
+
+**El síntoma, medido y no supuesto.** El sitio público respondía `v2.29.1` mientras el árbol estaba en v2.42.5, con
+`make_release --check` y `coherence_check` en verde. Leído del origen con `tools/site_check.py` y con la API de
+GitHub: los seis últimos runs del workflow `emulator` (996 a 1001, del 04:35 al 10:17 de hoy) terminaron en
+**failure** en el paso `the emulator`, el trabajo `deploy` quedó **skipped**, y Pages siguió sirviendo el último
+artefacto que llegó a publicarse. Ese paso necesita el toolchain de JieLi (el emulador compila las tablas
+empaquetadas del firmware) y su descarga desde gitee falla a menudo; el paso del toolchain es `continue-on-error`,
+así que el fallo llegaba tarde y en silencio: dos líneas de log y nada más.
+
+**Las tres cosas que se arreglan.**
+
+- `pages.yml` (nuevo): publica el `site/` **comprometido** —el que `make_release.py --sync` escribe desde la
+  release firmada de `release/`— y verifica el origen publicado al final contra esa release. No necesita toolchain,
+  ni emsdk, ni red más allá de la de GitHub: una descarga de gitee ya no puede dejar el sitio viejo. Falla cerrado
+  con `coherence_check` y `web/test_site.py` sobre el árbol comprometido antes de subir nada.
+- `emulator.yml` deja de publicar (un solo publicador, como manda la nota de M3.4) y, si el build de destino o el
+  del emulador fallan, imprime el log de lo que falló como líneas `::error::`, que es lo que `ci_diag` conserva.
+  `ci_diag` guarda además el log **entero** del paso que falla (primeras 100 y últimas 400 líneas), no sólo las
+  líneas que nombran un fallo: así la próxima vez el motivo está escrito antes de volver a ejecutar nada.
+- `coherence_check.py` leía el hash del paquete y el portal, y **no** la versión: ni `EXPECTED_VERSION` de
+  `site/emulator/index.html`, ni el `meta` del instalador, ni la versión de `site/firmware/versions.json` contra
+  `FELUCCA_VERSION`. Un sitio atrasado pasaba todas las comprobaciones. Ahora las lee y nombra el número que vio.
+
+**La regla, escrita donde se lee antes de trabajar.** `AGENTS.md` §10 lleva desde hoy la regla permanente del
+dueño: cada modificación termina en release (bump de `FELUCCA_VERSION`, build, emulador, sync, check, coherencia,
+CHANGELOG, doc, tag, push) y esa release es la que sirven el emulador, el instalador y el sitio; el workflow
+publicador comprueba el origen y se pone en rojo si el sitio no quedó en esa versión.
+
 ## v2.42.5 — FASE ADICIONAL 4: el orden del barrido no es estado (cada pantalla parte del mismo estado de animación)
 
 Bump incremental sobre `v2.42.4`. Causas, medidas y lo que falta están en

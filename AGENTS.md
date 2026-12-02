@@ -194,6 +194,28 @@ That must not happen again:
   it with room for the next feature. See `docs/RELEASE_POLICY.md` for the measured map and for what is left.
 - `python3 tests/release_due.py` reports unshipped commits; `--strict` fails on them (the release job).
 
+### The rule the owner set on 2026-12-02, permanent
+
+**Every modification ends in a release, and that release is what the emulator, the installer and the public
+site serve.** It is not a preference for tidy history: the public site answered **v2.29.1** for weeks while the
+tree was at v2.42.5, every local check said ok, and the owner had to ask more than once. So, on every change,
+with no exceptions and no "next time":
+
+1. Bump `FELUCCA_VERSION` in `firmware/src/felucca.c` (a new version for every shipped change, never reuse one).
+2. `./build.sh --release X.Y.Z` from a clean tree; `sh web/emu/build.sh` from that same commit.
+3. `python3 tools/make_release.py --sync` and `--check`, then `python3 tools/coherence_check.py`: the package,
+   its manifest, the build record, the emulator record, the portal, `site/emulator`'s `EXPECTED_VERSION`,
+   `site/webapp/installer`'s meta, `site/firmware/versions.json` and `release/SHA256SUMS` must all name that
+   one version. `coherence_check.py` reads those pages now; before that, a site stuck at an old version passed.
+4. CHANGELOG entry and the phase document in `docs/`, in the same commit as the code.
+5. Commit, tag `vX.Y.Z`, push the branch. `pages.yml` then publishes the committed `site/` and verifies the
+   live origin (`tools/site_check.py`) against this release; if the live site is not on that version when the
+   workflow ends, the workflow is red -- a green one is the proof that the emulator, the installer and the site
+   moved with the firmware.
+6. If the toolchain or a download blocks a step, the release is reported as blocked, never published with an
+   older emulator/installer: the site's publisher does not need the toolchain precisely so that this cannot
+   happen again.
+
 ## 11. A phase is work, not a report
 
 The owner's standing instruction for the eight-phase plan (2026-12-01) and for every phase after it: **a phase

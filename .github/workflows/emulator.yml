@@ -19,10 +19,11 @@ on:
     paths: ["firmware/**", "web/**", "tools/**", "site/**", "tests/target_budget.txt", "tests/target_budget.py",
             "build.sh", ".github/workflows/emulator.yml"]
   workflow_dispatch:
+# (2026-12-02) No Pages here any more: `pages.yml` publishes the committed site from the release in the tree.
+# This workflow builds and validates the emulator and keeps it as an artifact; a download from gitee failing
+# here can no longer leave the public site at an old version.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: emulator-${{ github.ref }}
   cancel-in-progress: true
@@ -86,10 +87,32 @@ jobs:
         run: |
           # (FASE 5e) the emulator compiles the firmware's packed tables (preset_pack.h, lz4_tables.h), which the
           # packing pass inside ./build.sh writes: building the emulator first stopped at "preset_pack.h not found"
+          #
+          # (2026-12-02) AND A FAILURE HERE HAS TO SAY WHY. This step failed on every push for weeks with two
+          # lines in the log, JieLi's toolchain step is `continue-on-error` (gitee is flaky), and the run that
+          # answered "the emulator" left nothing to read: the site's publisher waited on this and the published
+          # site stayed at v2.29.1. The whole log of whatever fails is now printed as ::error:: lines, which is
+          # what ci_diag keeps, so the next reader does not need a token, a re-run or a guess.
+          dump() { echo "::error::$1 failed; its last 80 lines follow"; tail -n 80 "$2" | sed 's/^/::error::/'; }
           if [ ! -f build/gen/preset_pack.h ]; then
-              ./build.sh
+              set +e
+              ./build.sh > /tmp/target.log 2>&1
+              rc=$?
+              set -e
+              echo "target build exit code: $rc"
+              if [ "$rc" -ne 0 ]; then
+                  echo "::notice::toolchain step outcome: ${{ steps.tc.outcome }}"
+                  python3 tools/check_build_env.py || true
+                  dump "the target build (./build.sh)" /tmp/target.log
+                  exit "$rc"
+              fi
           fi
-          sh web/emu/build.sh
+          set +e
+          sh web/emu/build.sh > /tmp/emu.log 2>&1
+          rc=$?
+          set -e
+          [ "$rc" -eq 0 ] || { dump "the emulator build (web/emu/build.sh)" /tmp/emu.log; exit "$rc"; }
+          cat /tmp/emu.log
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -325,123 +348,4 @@ jobs:
       # the build instead of shipping a page that contradicts its own record.
       - name: the site is the one its records name
         run: python3 web/test_site.py build/site
-      # (M3.4) main only. The public site is one artefact and Pages keeps the last one published, so a
-      # side branch that deployed could (and did) put an older tree back over main's: the site went from
-      # the new build back to v1.9.0-7eb9636 with no push to main in between. A branch that wants to be
-      # seen publishes an artifact, not the site.
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: build/site
-  deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    steps:
-      # (QG-1 stage 2) deploy-pages fails with "Get Pages site failed (404)" when Pages has never been
-      # enabled, and GitHub does not let the job's own token create the site: say what to do instead
-      - name: "Pages is enabled (Settings > Pages > Build and deployment > Source: GitHub Actions)"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! gh api "repos/${{ github.repository }}/pages" > /tmp/pages.json 2>/dev/null; then
-            echo "::error::GitHub Pages is not enabled for ${{ github.repository }}: deploy-pages would fail with HTTP 404. Enable it once, Settings > Pages > Build and deployment > Source: GitHub Actions (no workflow change is needed)."
-            exit 1
-          fi
-          echo "Pages: $(tr -d '\n' < /tmp/pages.json)"
-      - id: deployment
-        uses: actions/deploy-pages@v4
-      # Pages answers "Deployment failed, try again later." from deployment_failed, a terminal status the
-      # action stops polling on: the artifact is fine and the build job is green (runs 42261322522 and
-      # 42267114599 both died here, after the site had been built and uploaded). A second attempt is what
-      # GitHub's own issue tracker recommends for this status, and it is the only retry this workflow makes.
-      - name: Deploy to GitHub Pages (one retry, Pages' deployment_failed is transient)
-        if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
-        with:
-          timeout: 600000
-      # A deploy that reported success is not a site that serves this commit: Pages can take a moment to
-      # switch over, and the previous artifact stays up until it does. This reads the published origin
-      # and holds versions.json, the package, the emulator manifest, the wasm, the portal and the
-      # installer to this run's commit, retrying while the switch happens rather than sampling once.
-      # (the deploy job never checked the repository out: without this the check could not even run,
-      # and run 42276334594 failed on a script that was not there while the site was serving the commit)
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            tools/site_check.py
-            release
-          sparse-checkout-cone-mode: false
-      - name: the published site serves the signed release (root) and this build (/preview)
-        run: |
-          # the root installs the signed release, so what it must serve is that release's commit, not this
-          # run's: main moves, the signature does not.
-          # (FASE 8) THE COMMIT IS THE BUILD's, NOT THE PACKAGE MANIFEST's. The signed .fwsc carries the
-          # record it was cut at, and a byte-identical rebuild keeps that record while every other file
-          # in release/ moves to the new build; versions.json -- which is what site_check reads -- names
-          # the build that produced the site and its emulator. Reading the package manifest here compared
-          # those two different facts and called a correct site stale.
-          REL=$(python3 - <<'EOF'
-          import glob, json
-          def key(v):
-              try: return tuple(int(x) for x in str(v).strip().lstrip("v").split("."))
-              except (TypeError, ValueError): return (0,)
-          best = None
-          for m in glob.glob("release/build-manifest-*.json"):
-              try: d = json.load(open(m))
-              except (OSError, ValueError): continue
-              k = key(d.get("version"))
-              if best is None or k > best[0]: best = (k, d)
-          print((best[1].get("commit") or (best[1].get("build") or {}).get("commit", "")) if best else "")
-          EOF
-          )
-          echo "the signed release was built from '${REL:-nothing}'"
-          [ -n "$REL" ] || { echo "::error::no signed release manifest in the tree: the root would serve an unsigned build"; exit 1; }
-          # (FASE 8) AND THE BYTES, NOT ONLY THE COMMIT. A commit is a claim about a build; the SHA-256 is
-          # the artefact. The site served a package whose record named one build while the bytes were
-          # another run's, and a commit-only check cannot see that: this session's own SHA256SUMS line was
-          # carrying an annotation that made `sha256sum -c` fail for the package as well.
-          SHA=$(python3 - <<'EOF'
-          import glob, json
-          def key(v):
-              try: return tuple(int(x) for x in str(v).strip().lstrip("v").split("."))
-              except (TypeError, ValueError): return (0,)
-          best = None
-          for m in glob.glob("release/*.fwsc.manifest.json"):
-              try: d = json.load(open(m))
-              except (OSError, ValueError): continue
-              k = key(d.get("version"))
-              if best is None or k > best[0]: best = (k, d)
-          print(str((best[1].get("sha256") or "")).lower()) if best else print("")
-          EOF
-          )
-          echo "the signed package is ${SHA:-unsigned in this tree}"
-          sleep 20                                   # Pages switches after the deploy reports, not during it
-          for i in $(seq 1 20); do
-            if python3 tools/site_check.py --expect-emu-commit "$REL" --expect-commit "$REL" ${SHA:+--expect-sha256 "$SHA"}; then
-              exit 0
-            fi
-            echo "::notice::the site is not serving the expected artefacts yet (attempt $i/20); waiting 15 s"
-            sleep 15
-          done
-          echo "::error::the deployed site still does not serve the expected artefacts after 5 minutes"
-          exit 1
-      # (M3.4) and /preview/ is this run, not last week's: it carries main's sources and the emulator
-      # built from them, so its manifest must name this commit. Without this the channel could be stale
-      # for weeks and nobody would know, which is exactly what happened to the root before.
-      - name: the preview channel serves this run (main's emulator at /preview/)
-        run: |
-          BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
-          WANT="${GITHUB_SHA:0:12}"
-          for i in $(seq 1 20); do
-            C=$(curl -fsS "$BASE/preview/emulator/manifest.json" 2>/dev/null \
-                | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null) || C=""
-            if [ "$C" = "$WANT" ]; then
-              echo "preview: /preview/ serves $C"
-              exit 0
-            fi
-            echo "::notice::/preview/ is not serving $WANT yet ($C, attempt $i/20); waiting 15 s"
-            sleep 15
-          done
-          echo "::error::/preview/ still does not serve $WANT"
-          exit 1
+      
