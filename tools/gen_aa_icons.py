@@ -135,6 +135,7 @@ SMALL_EXTRA = ["x_star", "x_lock", "x_cog", "x_warn", "x_folder", "x_left", "x_r
                # any more: their cells (3 x ~40 B) went with the feature. The names stay in the enum
                ]
 # legacy names no screen draws (1.1): kept in the enum (assets/icons.json's order), not rasterised (no cell)
+PACKED = {12, 16}   # (FASE 8) the sizes whose cell block is LZ4-packed into .bss (24 px is 220 B: not worth a copy)
 NOT_DRAWN = ["tape",
              # (FASE 7) FOURTEEN CELLS NOBODY DRAWS. icons.c maps names to cells and no screen, harness or
              # page in the tree names ICON_X_USB, the five battery glyphs (v1.12.2 replaced them with a drawn
@@ -312,7 +313,20 @@ def main():
         data += bytes(2)                               # gfx.c cv_alpha_hc reads up to 2 bytes ahead
         assert len(data) < 65536
         out.append(f"#define AI{s}_N {len(offs)}")
-        out.append(ar.c_array(f"AI{s}_DATA", "uint8_t", list(data), 24, "0x{:02x}"))
+        arr = ar.c_array(f"AI{s}_DATA", "uint8_t", list(data), 24, "0x{:02x}")
+        if s in PACKED:
+            # (FASE 8) THE CELLS' BLOCK LIVES IN .bss, DECODED AT BOOT (tools/gen_lz4_tables.py, lz4_tab.c).
+            # 278 B (12 px) and 57 B (16 px) come back to the app slot; the pack's own pass compiles the bytes
+            # it reads, and every reader keeps writing AI{s}_DATA because the macro has the array's own type.
+            arr = arr.replace(f"static const uint8_t AI{s}_DATA", f"const uint8_t AI{s}_DATA", 1)
+            out.append("#ifdef QG_PRESET_SOURCE          /* (FASE 8) the bytes the pack is built from */")
+            out.append(arr)
+            out.append("#else")
+            out.append(f"extern uint8_t AI{s}_DATA_B[];   /* (FASE 8) lz4_tab.c rebuilds it in .bss at boot */")
+            out.append(f"#define AI{s}_DATA ((const uint8_t *)AI{s}_DATA_B)")
+            out.append("#endif")
+        else:
+            out.append(arr)
         out.append(ar.c_array(f"AI{s}_OFF", "uint16_t", offs, 16))
         out.append(ar.c_array(f"AI{s}_IDX", "uint8_t", idx, 24))
         if s <= 16:   # each cell's ink box (icons.c icon_ink: centring by ink): x0 y0 x1-1 y1-1, a nibble each

@@ -77,6 +77,14 @@ uint8_t AF_L_DATA_B[LZ4_AFL_LEN ? LZ4_AFL_LEN : 1] __attribute__((section(".lowb
  * floor for the pool is 8 KiB: 16 672 - 6 316 = 10 356 B still there. Read-only after the boot expansion. */
 uint8_t AF_M_DATA_B[LZ4_AFM_LEN ? LZ4_AFM_LEN : 1] __attribute__((section(".pool")));
 uint8_t FM6_FACTORY_B[LZ4_FM6F_LEN ? LZ4_FM6F_LEN : 1];
+/* (FASE 8, 2026-12-02) THE ICONS AND THE KEYCAPS, OUT OF XIP. Their bit-blobs are already Huffman-coded, so
+ * LZ4 only gives 504 B back -- but it is 504 B the app slot had nowhere else to find, and the copies cost
+ * 7 956 B of a window that has 13 244 free since the preset names left .bss (v2.40.0). Same contract as the
+ * faces: the pack pass compiles the bytes, the image points here, cv_alpha_hc() calls lz4_tables_need() before
+ * it reads a cell, and the boot expansion runs in voices_boot(). */
+uint8_t AI12_DATA_B[LZ4_AI12_LEN ? LZ4_AI12_LEN : 1];
+uint8_t AI16_DATA_B[LZ4_AI16_LEN ? LZ4_AI16_LEN : 1];
+uint8_t KC_DATA_B[LZ4_KC_LEN ? LZ4_KC_LEN : 1];
 
 static uint8_t lz4_tab_done;
 
@@ -135,6 +143,16 @@ void lz4_tables_init(void)
         lz4_expand(AF_M_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN, LZ4_AFM_CLEN);
     if (LZ4_FM6F_CLEN)
         lz4_expand(FM6_FACTORY_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN, LZ4_FM6F_CLEN);
+    /* (FASE 8) the same order gen_lz4_tables.py concatenates them in, each one after the last */
+    if (LZ4_AI12_CLEN)
+        lz4_expand(AI12_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN,
+                   LZ4_AI12_CLEN);
+    if (LZ4_AI16_CLEN)
+        lz4_expand(AI16_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
+                   + LZ4_AI12_CLEN, LZ4_AI16_CLEN);
+    if (LZ4_KC_CLEN)
+        lz4_expand(KC_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
+                   + LZ4_AI12_CLEN + LZ4_AI16_CLEN, LZ4_KC_CLEN);
 }
 
 #endif

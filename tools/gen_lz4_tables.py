@@ -36,7 +36,12 @@ import lz4blk                                                       # noqa: E402
 TABLES = [("FM6_ROMBANK", "LZ4_FM6"),
           # (FASE 7) the two that pay: the 26 px face's bitmap blob and FM6's factory patches. Both are pure
           # bytes read through a pointer (aafont_t data / FM6_FACTORY[i]), both fit the 7 484 B of .bss free.
-          ("AF_L_DATA", "LZ4_AFL"), ("AF_M_DATA", "LZ4_AFM"), ("FM6_FACTORY", "LZ4_FM6F")]
+          ("AF_L_DATA", "LZ4_AFL"), ("AF_M_DATA", "LZ4_AFM"), ("FM6_FACTORY", "LZ4_FM6F"),
+          # (FASE 8, 2026-12-02) the icons' three Huffman bit-blobs and the keycaps'. They were the last
+          # tables with no copy of their own: 8 176 B of .bss that the 96 KiB window has had since the presets
+          # left it, for 504 B of XIP. Appended AFTER FM6_FACTORY so the offsets the firmware already uses do not
+          # move, and every one of them goes through gen_lz4_tables' byte-for-byte round trip.
+          ("AI12_DATA", "LZ4_AI12"), ("AI16_DATA", "LZ4_AI16"), ("KC_DATA", "LZ4_KC")]
 
 
 def sections(obj):

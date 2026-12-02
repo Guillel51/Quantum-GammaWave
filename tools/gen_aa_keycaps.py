@@ -139,7 +139,14 @@ def main():
     lines += [f"    KC_{c},   /* {l} */" for c, l, _, _ in rows]
     lines += ["    KC_COUNT", "};", "/* kc_t {off, w, label} (src/gfx.c) */", "static const kc_t KC[KC_COUNT] = {"]
     lines += [f'    {{{off}, {w}, "{l}"}},' for _, l, off, w in rows]
-    lines += ["};", ar.c_array("KC_DATA", "uint8_t", list(data), fmt="0x{:02x}"),
+    kc = ar.c_array("KC_DATA", "uint8_t", list(data), fmt="0x{:02x}")
+    lines += ["};",
+              "#ifdef QG_PRESET_SOURCE          /* (FASE 8) the bytes the pack is built from */",
+              kc.replace("static const uint8_t KC_DATA", "const uint8_t KC_DATA", 1),
+              "#else",
+              "extern uint8_t KC_DATA_B[];     /* (FASE 8) lz4_tab.c rebuilds it in .bss at boot */",
+              "#define KC_DATA ((const uint8_t *)KC_DATA_B)",
+              "#endif",
               ar.c_array("KC_HC", "uint8_t", hc, 24), ""]
     knob_bytes = 0
     for name, r in KNOBS:
