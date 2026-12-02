@@ -2147,9 +2147,16 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         uint8_t ty = (uint8_t)(song.g[G_CTYPE] == 1 ? 1 : song.g[G_CTYPE] == 2 ? 2 : 0);
         if (fx.ct_fade == 0u && fx.ct_ty != ty)
             fx.ct_fade = 1u;
-        if (fx.ct_fade == 2u)
+        if (fx.ct_fade == 2u) {
+            if (fx.ct_ty != ty)
+                dbg_evt(DBG_EV_FXTYPE);              /* (FASE ADICIONAL 3) the chorus bus changed model. (FASE
+                                                      * ADICIONAL 4) INSIDE the if: without the braces it ran on
+                                                      * every block, so the eight-entry ring was FX, FX, FX ..
+                                                      * after one block and the preset, the engine, the stolen
+                                                      * voice or the page a fault followed were already gone --
+                                                      * the breadcrumb was recording the audio's heartbeat. */
             fx.ct_ty = ty;
-            dbg_evt(DBG_EV_FXTYPE);                  /* (FASE ADICIONAL 3) the chorus bus changed model */
+        }
         phz = fx.ct_ty == 1u;
         flg = fx.ct_ty == 2u;
     }

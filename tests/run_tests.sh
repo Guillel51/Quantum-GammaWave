@@ -574,6 +574,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # voices, high feedback, presets/engines/FX changed under the sequencer, the delay toggled 200 times.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/stress_test" tests/stress_test.c -lm
     run "STRESS: 4 and 5 tracks, 12 voices, preset/engine/FX churn, high feedback, delay toggled 200 times" "$OUT/stress_test"
+    # (FASE ADICIONAL 4) THE BREADCRUMBS THEMSELVES: the ring, the decoder the red screen and `crash` use, and the
+    # preset/engine/FX/page/voice/transport trail under 3 200 blocks of load. It exists because the FX one was
+    # recording the audio's heartbeat and a twelve-voice steal pushed the rest out of eight slots.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/crash_trace_test" tests/crash_trace_test.c -lm
+    run "CRASH TRACE: the ring, cr_evt_short and the six transitions' trail under load" "$OUT/crash_trace_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fx_probe" tests/fx_probe.c -lm
     run "FX measured: the phaser's and flanger's comb depth and sweep, the buses' routing, M-WIDE mono/wide/level, the low cut, the master EQ's shelves and peak" "$OUT/fx_probe"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/audio_stress" tests/audio_stress.c -lm
@@ -744,7 +749,7 @@ else
         $SCC -DOWN_PKG=1 -o "$A/ota_test" tests/ota_test.c
         run "ASan/UBSan: M-UPGRADE entry (own loader)" "$A/ota_test" "$PKG"
     fi
-    for t in editor_test project_test pattern_len_test backup_test robust_test fm6bank_test; do
+    for t in editor_test project_test pattern_len_test backup_test robust_test fm6bank_test crash_trace_test; do
         $SCC -o "$A/$t" tests/$t.c -lm
         run "ASan/UBSan: $t" "$A/$t"
     done

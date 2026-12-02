@@ -1,3 +1,49 @@
+## v2.42.4 — FASE ADICIONAL 4: los breadcrumbs, probados bajo carga (y los tres defectos que tenían)
+
+Bump incremental sobre `v2.42.3`. Las medidas, el escenario y la evidencia que falta de la unidad están en
+`docs/FASE_ADICIONAL_4_BREADCRUMBS_2026-12-02.md`. Nada de esto es una prueba sobre la unidad (AGENTS.md §4).
+
+### Los breadcrumbs no podían decir lo que se les pedía
+
+El anillo de la FASE ADICIONAL 3 existía para explicar la pantalla roja, y un escenario de host que reproduce sus
+transiciones (`tests/crash_trace_test.c`) encontró tres defectos en él:
+
+- **`FX` latía.** En `fx.c` el `dbg_evt(DBG_EV_FXTYPE)` quedó fuera del `if` que aplica el cambio de modelo (sin
+  llaves): corría **en cada bloque**, 43 veces por segundo, así que con ocho ranuras el anillo era `FX FX FX FX` y el
+  preset, el motor, la voz robada y la pantalla que precedieron al fallo ya no estaban. Ahora va dentro, y sólo
+  cuando el modelo cambia de verdad.
+- **La ráfaga de voces robadas expulsaba el resto.** Doce `VOI` seguidos se llevaban las ocho ranuras (medido: el
+  rastro quedaba `ENG PST SCR VOI VOI VOI VOI TRA`). `dbg_evt()` ya no gasta ranura repitiendo el código que tiene
+  el último: el mismo rastro queda `FX PST ENG PST SCR VOI TRA`.
+- **El rastro no sobrevivía al reset.** El anillo vive en `.bss` y `crash`, después del reinicio, imprimía
+  `evt=0 --- --- ---`; un cuelgue por watchdog no llega a la pantalla roja y no dejaba nada. Los mismos nueve bytes
+  se escriben ahora en `.noinit` (9 B, con una magia contra la RAM sin inicializar) y la consola imprime
+  **`evtlast=`** con el rastro del run que terminó.
+
+Además, el cambio de pantalla quedó en un solo sitio (`dbg_evt_page()` en `core.h`): el bucle principal y el
+escenario de host llaman al mismo código.
+
+### Medido (host x86)
+
+`tests/crash_trace_test.c`, **14/14 PASS**, ASan+UBSan limpio: el mecanismo (ocho ranuras, orden, las cuatro
+impresas, `---` con menos de cuatro, el decodificador y la supervivencia al reset), y una tormenta de 400 rondas ×
+8 bloques (3 200 bloques, cinco pistas, doce voces) con preset/motor/modelo de FX/pantalla/robo de voz/transporte:
+pico de mezcla 23 055, `fx_bad` 0, ninguna voz fuera del pozo, el slot inerte nunca suena, ningún índice de motor
+fuera de rango, y el rastro `FX PST ENG PST SCR VOI TRA` intacto al final. Con cada defecto reintroducido el test
+falla con el rastro medido arriba: la corrección está probada, no supuesta.
+
+### Dos herramientas rojas que no eran de este cambio
+
+- `tests/reverb_test.c` afirmaba el comportamiento que `v2.42.3` sustituyó (FEEDBK 120 "crece y se sostiene", TONE en
+  los extremos "autooscila"): desde el tope de 32 000 del lazo, 100 y 120 comparten techo y la cola siempre decae
+  (medido: −8.3 dB a los 6 s, pico 19 412). Las tres lecturas se reescribieron para afirmar el invariante que existe
+  (0..80 igual, cola larga que decae, mismo techo, nunca fuera de escala completa), no para tapar el rojo.
+- `tests/ui_pixels.txt`: 48 frames cambiados y **los 48 son `splash`/`about`/`about_rec`**, las pantallas que llevan
+  la versión. Rebasado y verificado: 3 465 frames idénticos después.
+
+El fallo de la unidad **no se reproduce en el host**; la lista de evidencia que falta (pantalla roja páginas 1 y 2,
+`crash` con `evtlast=` después del reinicio, condiciones de reproducción) está en la doc de la fase.
+
 ## v2.42.3 — FASE ADICIONAL 3: el pitido del Delay, la captura del fallo y el estrés
 
 Bump incremental sobre `v2.42.2`. No se abre la 3.0, no se oculta la pantalla roja y no se desactiva ninguna

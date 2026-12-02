@@ -412,10 +412,46 @@ enum { DBG_EV_BOOT = 1, DBG_EV_PRESET, DBG_EV_ENGINE, DBG_EV_FXTYPE, DBG_EV_SCRE
  * lives beside the code that writes it, so the host harnesses and the firmware share exactly one definition. */
 static uint8_t dbg_evt_ring[8];
 static uint32_t dbg_evt_n;
+/* (FASE ADICIONAL 4) ONE SLOT PER THING THAT HAPPENED, NOT PER CALL. A twelve-voice chord's first notes are all
+ * stolen from the same window, so voice.c asked twelve times in a row and the eight slots held VOI VOI VOI .. -- the
+ * preset, the engine, the model and the page a fault followed were pushed out before the screen could print them.
+ * A repeat of the code the ring holds last adds nothing to a trail ("this happened, then this happened"), so it
+ * does not take a slot. The count still grows with what was recorded: evt= is breadcrumbs, not calls. */
+/* (FASE ADICIONAL 4) AND IT OUTLIVES THE RESET. .bss is cleared at boot, so the trail a fault left was readable
+ * only on the red screen for the seconds before it rebooted: `crash` afterwards printed evt=0 --- --- ---, and a
+ * hang (a watchdog reset) never reached the red screen at all. The same nine bytes are kept in .noinit beside the
+ * live ring, written by the same call, so after any reset the console can print the trail of the run that ended.
+ * The magic is what tells a fresh board's uninitialised .noinit from a trail: without it a power-on would decode
+ * whatever the RAM held. */
+static uint8_t dbg_evt_ring[8];                    /* the run that is going, for the red screen */
+static uint8_t dbg_evt_past[8] __attribute__((section(".noinit")));   /* the run that ended, for `crash` */
+static uint8_t dbg_evt_past_magic __attribute__((section(".noinit")));
+static uint32_t dbg_evt_past_n __attribute__((section(".noinit")));
+#define DBG_EVT_PAST_MAGIC 0x45u               /* 'E': .noinit is not cleared, so a stale byte is not a trail */
 static inline void dbg_evt(uint32_t c)
 {
-    uint32_t n = dbg_evt_n++;
+    uint32_t n = dbg_evt_n;
+    if (n && dbg_evt_ring[(n - 1u) & 7u] == (uint8_t)c)
+        return;
+    dbg_evt_n = n + 1u;
     dbg_evt_ring[n & 7u] = (uint8_t)c;
+    dbg_evt_past[n & 7u] = (uint8_t)c;             /* (the same byte: .noinit, for after the reset) */
+    dbg_evt_past_n = n + 1u;
+    dbg_evt_past_magic = DBG_EVT_PAST_MAGIC;
+}
+/* the four codes the console prints after a reboot, or 0 when this board's .noinit held no trail */
+static inline uint32_t dbg_evt_last_n(void)
+{
+    return dbg_evt_past_magic == DBG_EVT_PAST_MAGIC ? dbg_evt_past_n : 0u;
+}
+/* (FASE ADICIONAL 4) THE PAGE CHANGE, ONE PLACE. The main loop asked its own copy of these three lines and a host
+ * scenario that reproduces the unit's transitions asked another; now both ask this, so what the ring holds after a
+ * page change is the firmware's own code and not a re-implementation of it. */
+static inline void dbg_evt_page(uint32_t page, uint32_t *last)
+{
+    if (page != *last)
+        dbg_evt(DBG_EV_SCREEN);
+    *last = page;
 }
 void fx_dly_flush(void);      /* (FASE ADICIONAL 3) the delay line, cleared in slices while the audio runs */
 void fx_dly_flush_if_ringing(void);   /* .. and only when the loop is ringing (a preset change, issue #106) */

@@ -405,12 +405,16 @@ static void con_crash_one(const fm1_crash_t *c)
     con_puts(" stk="); con_dec((int32_t)c->stk_used);
     con_puts(" reset="); con_puts(cr_reset_name(c->reset));
     con_puts("\r\n");
-    {   /* (FASE ADICIONAL 3) the breadcrumbs: the last four things asked before the fault */
-        uint32_t n = dbg_evt_n, k;
-        con_puts("  evt="); con_dec((int32_t)n);
+    {   /* (FASE ADICIONAL 3) the breadcrumbs: the last four things asked before the fault. (FASE ADICIONAL 4)
+         * AFTER A REBOOT this is the record of the run that ended: the live ring is empty and .noinit's copy is
+         * what survives, printed as evtlast= so it cannot be mistaken for what is happening now. */
+        int past = dbg_evt_n == 0u && dbg_evt_last_n() != 0u;
+        const uint8_t *ring = past ? dbg_evt_past : dbg_evt_ring;
+        uint32_t n = past ? dbg_evt_last_n() : dbg_evt_n, k;
+        con_puts(past ? "  evtlast=" : "  evt="); con_dec((int32_t)n);
         for (k = 0; k < 4u; k++) {
             uint32_t q = n >= 4u ? n - 4u + k : k;
-            con_puts(" "); con_puts(cr_evt_short(dbg_evt_ring[q & 7u]));
+            con_puts(" "); con_puts(cr_evt_short(ring[q & 7u]));
         }
         con_puts("\r\n");
     }

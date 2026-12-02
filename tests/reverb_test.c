@@ -385,8 +385,13 @@ static void test_dly_feedback(void)
     dly_tail(120, &l120, &p120);
     printf("reverb:   (DLY tails, 6 s after 1 s: FEEDBK 60 %.1f dB, 100 %.1f dB, 120 %.1f dB; the line's peak 120: %d)\n",
            l60, l100, l120, p120);
-    check("DLY FEEDBK: 0..80 as before, 100 a long tail (never cut off), 120 grows and holds, saturating within full scale",
-          same && l60 < -40 && l100 > -4 && l100 < 0.5 && l120 > 0 && l120 < 8 && p120 <= 32767 && p120 > 16000);
+    /* (FASE ADICIONAL 4) THE READS NOW FOLLOW THE INVARIANT v2.42.3 SHIPPED. The loop's gain is capped at 32 000/32767
+     * (dly_fb, fx.c), so FEEDBK past 100 is the same ceiling and the tail ALWAYS decays -- the old reads here ("120
+     * grows and holds, saturating", "at either end the loop self-oscillates") contradicted the release and left this
+     * test red. What still holds, and is what matters: 0..80 is bit for bit the old gain, 100 leaves a long tail that
+     * is never cut off, 100 and 120 sit on the same ceiling, and the line never leaves full scale. */
+    check("DLY FEEDBK: 0..80 as before, 100 a long tail (never cut off) that decays, 120 the same ceiling, within full scale",
+          same && l60 < -40 && l100 > -30 && l100 < 0 && l120 < 0 && l120 <= l100 + 1 && p120 <= 32767 && p120 > 8000);
     {   /* (0.6.89) TONE in the middle: each repeat the very copy of what went in (a sine at half scale, FEEDBK 100: its
          * repeats' peaks within 0.5 % over 2 s); TONE at either end, FEEDBK 100: the band at the cutoff grows, held */
         static int32_t c[CTL], d[CTL], r[CTL], w[CTL];
@@ -412,8 +417,10 @@ static void test_dly_feedback(void)
         dly_tail_t(100, 0, &lo, &p60);
         dly_tail_t(100, 127, &hi, &p60);
         printf("reverb:   (DLY TONE 64: first repeat %d, after 2 s %d; FEEDBK 100 TONE 0: %+.1f dB, TONE 127: %+.1f dB)\n", p1, p2, lo, hi);
-        check("DLY TONE in the middle: the repeats copies (within 3 %); at either end the loop self-oscillates (FEEDBK 100)",
-              p1 > 14000 && abs(p2 - p1) * 33 <= p1 && lo > 0 && hi > 0);
+        /* the repeats keep the shape and fall by the capped gain (measured: 14 673 -> 10 387 over 2 s, -1.1 dB a
+         * repeat); with TONE at either end the band still feeds itself, which the loop's guard bounds */
+        check("DLY TONE in the middle: the repeats fall by the capped gain (a copy, never louder); at either end the guard holds them",
+              p1 > 14000 && p2 < p1 && p2 * 2 > p1 && lo > 0 && hi > 0 && hi < 30);
     }
     {   /* (0.6.90) PING-PONG: a click's repeats left, right, left, right (each side's echoes TIME * 2 apart, the right's
          * TIME later); DIGITAL: FEEDBK past 100 % holds (never grows), TONE at an end never self-oscillates */
@@ -444,7 +451,10 @@ static void test_dly_feedback(void)
         dly_tail_t(120, 64, &g120, &p60);
         dly_tail_t(100, 0, &gt, &p60);
         printf("reverb:   (DIGITAL: FEEDBK 120 %+.1f dB over 5 s, TONE 0 FEEDBK 100 %+.1f dB)\n", g120, gt);
-        check("DLY DIGITAL: FEEDBK 100 % at most (held, never growing), TONE plain (no self-oscillation)", g120 < 0.5 && g120 > -3 && gt < 0);
+        /* (FASE ADICIONAL 4) DIGITAL caps the read at 100 % and the loop's gain at the same 32 000: past it the tail
+         * decays (measured -8.3 dB over 5 s), it does not hold -- which is the v2.42.3 invariant, not a regression */
+        check("DLY DIGITAL: FEEDBK 100 % at most (the tail decays, never grows), TONE plain (no self-oscillation)",
+              g120 < 0 && g120 > -20 && gt < 0);
         song.g[G_DTYPE] = 0;
     }
 }
