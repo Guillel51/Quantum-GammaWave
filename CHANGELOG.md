@@ -1,3 +1,45 @@
+## v2.42.14 — FASE 9: el delay y las rampas planas ganan profundidad, y tres páginas más su modelo
+
+Sobre `v2.42.13`. Ningún sonido, ninguna tabla de niveles ni categoría cambia: es la sección FX y dos gráficos.
+
+**El delay, en sus dos páginas.** El túnel ya no son seis rectángulos de 1 px: cada eco lleva una cara superior
+iluminada (`ux_mix(ink, T_TEXT, 42)`), el canto en su propia tinta y un pie fundido en el suelo de la página
+(`ux_mix(T_BG, ink, 62)`), que es el mismo relieve que el ENV saca de `qz_ink`; el eco seco se apoya en dos filas de
+degradado, como la curva frontal del ENV. La placa del modelo bajó del `TK_Y1 - TK_EMB - 3` al `- 1` (y su x del
+`- 3` al `- 2`), y el túnel llega dos filas más abajo (`base` de `TK_Y1 - TK_EMB - 4` a `- 2`): el gráfico es más
+grande y el icono queda pegado al pie del panel, dentro de su borde.
+
+**Animación al tocar.** Una firma de los seis controles (TIME, MIX, FDBK, SPREAD, PITCH, PING-PONG) arma un pulso
+de 16 fotogramas que recorre los ecos de dentro afuera en el acento de la página; decae con `ui.frame` y con
+`ANIM_SNAP()` no avanza, así que con ANIM OFF no se mueve nada y con el bus en silencio los fotogramas son iguales.
+Antes el dibujo saltaba a la geometría nueva sin decir que había cambiado.
+
+**LOFI y PHASE.** La rampa T.CLK de LOFI (`graph_lofi`, cuatro dientes en NOTE / una rampa en FREE) y la fase
+doblada en la rodilla de PHASE (`graph_phase`) eran trazos de 2 px. Ahora pasan por `qz_set()`/`qz_curve()` con
+cuatro capas y su propia función de nivel (`lofi_ramp_lvl`, `phase_ramp_lvl`), el mismo motor que ENV, ADSR y las
+páginas FX. La banda de LOFI se subió a 88..97 para que la pila no toque el pie «each note restarts» (103).
+
+**Tres emblemas más.** `fx_emblem` gana los tipos 30 (AUTOPAN: el punto de pan orbitando su centro, encendido por
+el `vu` de la pista), 31 (SLICER: los ocho peldaños de la compuerta, en la banda 92..112 del panel, que estaba
+vacía, y encendido por el patrón de la rejilla) y 32 (MASTER: el par de faders y el techo del limitador, encendido
+por el pico maestro). La misma placa, la misma regla: la geometría es del efecto y la luz es su señal viva.
+
+**El enlace.** Subir el código movió el final de XIP y la comprobación de `tools/build.py` saltó: el código en RAM
+quedaba a 8 020 B del final (suelo 8 192). `RAMTEXT` sube 256 B en `firmware/app.ld` (`0x01C739A0` → `0x01C73AA0`,
+longitud `0x2E60` → `0x2D60`, la banda de guarda en `0x01C76800` no se mueve).
+
+**El número.** Imagen **582 560 B de 584 306**, **1 746 B libres**; RAM **93 020 de 98 304**, **5 284 B libres**;
+pool 10 016, lowbuf 2 572. El suelo de 2 048 B de XIP que se venía usando **no se cumple: faltan 302 B**, y queda
+dicho aquí en vez de taparlo moviendo el umbral. Esa profundidad cuesta 1 216 B de XIP frente a v2.42.13; el
+siguiente paso de margen tiene que ser código (o `GENRE`/`DSTYLE`/`RECIPE`/`GP` a blob empaquetado), no otra tabla.
+
+**Los píxeles.** `ui_render` barre 217 pantallas × 22 paletas: **0 hallazgos de lint**, 0 alineaciones fuera de su
+sitio en 4 261 327 medidas. 139 fotogramas cambian (los seis de delay/lofi/phase/slicer/autopan/master por paleta y
+el splash por la versión); la base se regrabó con `ui_pixels.py --update` (3 465 fotogramas).
+
+**Lo que no entra en esta fase.** La cinta del SLICER y la curva del MONITOR no se pasaron al stack (la primera
+comparte panel con siete chips y la segunda es una lectura de medidas, no una curva de sonido); los indicadores de
+pista de OVERVIEW siguen en su tamaño; y el margen de XIP queda 302 B por debajo del suelo que se venía usando.
 ## v2.42.13 — FASE 8: los iconos y los keycaps salen de XIP, y el margen que queda medido
 
 Bump sobre `v2.42.12`, sin cambios de comportamiento: los mismos píxeles, los mismos sonidos, el mismo contrato.
