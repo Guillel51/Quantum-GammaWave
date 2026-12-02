@@ -1,3 +1,31 @@
+## v2.42.11 — El chorus, una sola imagen: la copia duplicada fuera, y el slot otra vez sobre su suelo
+
+Bump sobre `v2.42.10`, del que no cambia ninguna promesa: mismo chorus a la velocidad del DSP (`CH_HZ_X100` vía
+`chorus_per_ms()`), mismo instalador que acepta la etiqueta con o sin «v», mismos emblemas de modelo. Cambia **cómo**
+se cumple y lo que costaba.
+
+**Dos dibujos del mismo bus, y sólo se arreglaba uno.** La página CHORUS elegía entre `graph_chorus` (`ui_graph.c`) y
+`tech_chorus` (`ui_tech.c`, a través de `graph_tech`) según el estado en que llegara; las dos tenían su propia rampa
+de RATE, su propio suelo y su propio juego de capas. Por eso el dueño veía cosas distintas en el mismo sitio y cada
+fase arreglaba una de las dos. Se retira `tech_chorus`: la página usa `graph_chorus` siempre —tres taps, las
+cabezas, el período del DSP y el emblema del modelo, que ahora dibuja la propia gráfica—, y `graph_tech` devuelve
+`G_CRATE` a la ruta común.
+
+**El recurso que la puerta pedía, medido.** Con el trabajo de v2.42.10 el slot de aplicación quedaba en **1 402 B
+libres** contra el suelo de **2 048 B** de `tests/resources_test.py`, y el repositorio ya venía operando a 2 062 B:
+no había margen para añadir nada. En vez de tocar el umbral se liberó espacio: la copia duplicada (~400 B de código
+tras optimizar), el emblema del chorus leyendo su ciclo de **ocho muestras** en lugar de muestrear `bg_sin` por píxel
+y sin cabeza redondeada, el phaser y el flanger compartiendo un solo cuerpo de «ticks» sin seno ni máscara de fase, y
+la curva de la distorsión en tres trazos en lugar de un bucle muestreado. Resultado: imagen **582 240 B de 584 306**,
+**2 066 B libres**. El suelo no se movió.
+
+**Lo demás, igual que en v2.42.10.** El fondo oscuro del chorus sigue retirado, el emblema ROOM vuelve a ser cuadrado
+(`s−10` y `s−14` concéntricos, centrados), el ENV conserva el borde de ataque con tinta fraccional (ahora una columna
+a plena y su vecina al 46 %), FX > CHORUS y FX > DIST tienen emblema de modelo, y el instalador normaliza la «v»
+inicial en `web/fm1provenance.js` y en la página con los cuatro casos nuevos de `web/test_provenance.mjs`.
+
+**Repositorio sin versiones viejas:** se mantiene la purga de v2.42.10 — 818 ficheros de paquetes y manifiestos
+pasados fuera de `release/` y `site/firmware/`; sólo el paquete de esta release, su manifiesto y el registro de build.
 ## v2.42.10 — FASE 6: el chorus se mueve a la velocidad del bus, y el instalador deja de rechazar releases
 
 Bump incremental sobre `v2.42.9`. Informe completo en `docs/FASE_6_UI_FX_2026-12-02.md`.

@@ -788,9 +788,13 @@ if [ -f build/felucca.map ]; then
 fi
 run "regression: target cost of the render loops (pi32v2 disassembly)" python3 tests/target_budget.py \
     build/felucca.dis tests/target_budget.txt
-run "the ST7789's init table: no gamma, no brightness, no VCOM (the 1.4 black-screen class, kept out)" \
+# (v2.42.11) THE LABEL WAS THE WRONG TEST'S. This gate has been printing the ST7789's name while running the resource
+# map -- so the slot's XIP floor failed twice (v2.42.10, "XIP free 1402 < floor 2048") under a title about the panel,
+# and the panel test itself was never a gate. Each one says what it runs now.
+run "the resource map passes its ceilings (96 KiB RAM, 8 KiB pool spare, XIP and window floors)" \
     python3 tests/resources_test.py
     python3 tests/asset_budget.py                  # (FASE 2/8) fonts, icons, graphics and preset data in bytes
+run "the ST7789's init table: the published sequence, no gamma, no brightness, no VCOM (the 1.4 black-screen class)" \
     python3 tests/panel_table_test.py firmware/src/lcd.c
 run "target memory map: 1 MiB flash, RAM / pool / stacks / noinit do not overlap" python3 tests/memory_map_test.py
 run "target memory map: the ELF's RAM windows report their used and free bytes (tools/mem_map.py)" python3 tools/mem_map.py --top 3
