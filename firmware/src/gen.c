@@ -289,6 +289,13 @@ static int32_t gnear_ct(int32_t deg, int32_t cdeg)        /* the chord tone near
 
 /* -------------------------------------------------------------------------------------------------- drums --- */
 static uint32_t glevel(char c) { return c == 'X' ? 255u : c >= '1' && c <= '9' ? (uint32_t)(c - '0') * 26u : 0u; }
+/* (FASE 7 2026-12-02) THE GRIDS ARE NIBBLES. A step was a character in a 17-byte string per line; they are packed
+ * two to a byte in gen_tables.c ('.' 0, the digit its value, 'X' 10). gp_ch() gives back the character glevel()
+ * and the generators were already written against, and gp_used() the "this lane exists" test the empty grids used
+ * to give by being "". Same values, a third of the bytes, and no reader elsewhere. */
+static uint32_t gp_ch(const uint8_t *g, uint32_t p) { uint32_t v = (g[p >> 1] >> ((p & 1u) * 4u)) & 15u;
+    return v == 10u ? (uint32_t)'X' : v ? (uint32_t)('0' + v) : (uint32_t)'.'; }
+static uint32_t gp_used(const uint8_t *g) { return (g[0] & 15u) != 15u; }
 static void gdrum_clear_region(track_t *t, uint32_t from, uint32_t to, uint32_t lanes)
 {
     uint32_t i;
@@ -326,7 +333,7 @@ static void gen_drums_idm(track_t *t, uint32_t len)
 static void gen_drums(track_t *t, uint32_t len)
 {
     const ggenre_t *g = gs.g;
-    const char *map[8];
+    const uint8_t *map[8];
     static const int8_t OFF[8] = {40, 20, 20, 0, 0, -20, -20, -20};
     uint32_t a = gs.amt[GP_DRUMS], dens = (uint32_t)clamp(40 + (int32_t)a * 2 + ((int32_t)gs.energy - 50) / 2, 20, 255), i, l, bars = len / 16u ? len / 16u : 1u;
     /* (0.6.93) ENERGY: the density and the velocities with it, the hats sixteenths above 66, the percussion thinned under 34 */
@@ -348,7 +355,7 @@ static void gen_drums(track_t *t, uint32_t len)
         if (gch(45)) map[6] = RS_POOL[gr() % 6u];
         if (g->drum != DM_PHONK && gch(25)) map[7] = CB_POOL[gr() % 4u];
         if (gch(40)) map[5] = TM_POOL[gr() % 4u];
-        if (map[1][0] && map[2][0] && gch(35)) { const char *x = map[1]; map[1] = map[2]; map[2] = x; }
+        if (gp_used(map[1]) && gp_used(map[2]) && gch(35)) { const uint8_t *x = map[1]; map[1] = map[2]; map[2] = x; }
     }
     if (g->drum == DM_IDM) {
         gen_drums_idm(t, len);
@@ -359,12 +366,12 @@ static void gen_drums(track_t *t, uint32_t len)
         step_t *s = &t->step[i];
         uint32_t b = i / 16u, p = i % 16u, h = 0, acc = 0, hat_only = 1, lv_sum = 0, lv_n = 0, ghost_lv = 0;
         for (l = 0; l < 8u; l++) {
-            uint32_t lv = map[l][0] ? glevel(map[l][p]) : 0u, lim;
+            uint32_t lv = gp_used(map[l]) ? glevel((char)gp_ch(map[l], p)) : 0u, lim;
             int32_t d;
             if (!lv) {
                 /* Per-seed syncopated kick / perc injection on offbeat 16ths */
                 if (l == 0u && p && (p == 3u || p == 6u || p == 7u || p == 10u || p == 11u || p == 14u) &&
-                    (!map[1][0] || glevel(map[1][p]) < 180u) && gch(10 + gs.complex / 6u))
+                    (!gp_used(map[1]) || glevel((char)gp_ch(map[1], p)) < 180u) && gch(10 + gs.complex / 6u))
                     lv = 150u;
                 else continue;
             }
@@ -393,7 +400,7 @@ static void gen_drums(track_t *t, uint32_t len)
             s->vel = (uint8_t)clamp(vel, 30, 127);
         }
     }
-    if (gs.energy > 66u && map[3][0]) {                 /* the hats driven: the empty sixteenth after a closed hat, softly */
+    if (gs.energy > 66u && gp_used(map[3])) {                 /* the hats driven: the empty sixteenth after a closed hat, softly */
         uint8_t ch[NSTEP];
         for (i = 0; i < len; i++) ch[i] = (uint8_t)(t->step[i].time == ST_NOTE && (t->step[i].hit & 8u));
         for (i = 1; i < len; i++) {
@@ -439,7 +446,7 @@ static void gen_drums(track_t *t, uint32_t len)
         uint32_t fl = gs.drum_fill ? gs.drum_fill : g->fills, last = bars - 1u, base = last * 16u, k;
         int32_t e = (int32_t)gs.energy;
         if (bars >= 2u && fl != FL_NONE && (bars >= 4u || gs.drum_fill || gch(50))) {
-            uint32_t lane = map[1][0] ? 1u : map[2][0] ? 2u : 6u;
+            uint32_t lane = gp_used(map[1]) ? 1u : gp_used(map[2]) ? 2u : 6u;
             switch (fl) {
             case FL_ROLL:
                 gdrum_clear_region(t, base + 12u, base + 16u, 0x10u);
