@@ -400,6 +400,8 @@ void perf_reset(void);   /* (2.1) a new preset: the punch-in latches, the macros
 int32_t fx_master_g(void);
 int32_t fx_lim_env(void);
 void fx_preset_flush(void);   /* (2.1) a new preset: the buses' short state and their small lines */
+void ui_fx_meter_reset(void);  /* (FASE ADICIONAL 4) the FX page's meter ballistics back to nothing (ui_graph.c) */
+void ui_being_reset(void);     /* (FASE ADICIONAL 4) the bay's strikes, pokes and star back to rest (ui_being.c) */
 /* (FASE ADICIONAL 3) the breadcrumbs felucca_dbg keeps for the red screen and `crash` (audio.c) */
 enum { DBG_EV_BOOT = 1, DBG_EV_PRESET, DBG_EV_ENGINE, DBG_EV_FXTYPE, DBG_EV_SCREEN, DBG_EV_VOICE,
        DBG_EV_MIDI, DBG_EV_PATTERN, DBG_EV_TRANSPORT, DBG_EV_SAVE, DBG_EV_DRUM, DBG_EV_MENU };

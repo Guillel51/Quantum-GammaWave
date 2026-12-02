@@ -977,14 +977,35 @@ static void roll_scene(int s)
 
 static void setup(int s)
 {
+    /* (FASE ADICIONAL 4) EVERY SCREEN STARTS FROM THE SAME ANIMATION STATE. The dust (ui_being.c gw_embers, a function
+     * of ui.frame) and the deep field (gw_viz_world, a function of fm1_ms) were being drawn from whatever clock the
+     * screens before them had left: adding one screen moved the phase of every screen after it in that palette and in
+     * every palette after, which is how adding the AUTO PAN page's two frames moved 312 frames that had nothing to do
+     * with it. Both clocks are put back here, before the scene is built (state() already zeroes ui.frame through
+     * ui_power_on), so a screen's pixels depend on the screen and the palette and on nothing else. A screen added
+     * anywhere in the list then adds its own frames and moves none. */
+    /* The values are the SAME for every screen and, on purpose, an uptime long past every animation the run could
+     * have left behind (an hour of clock, ten million frames): a screen's own scene may stamp a time into a decay
+     * (pl_poke_t is a ui.frame, a meter's hold is in frames), and restarting at 0 makes that stamp look like the
+     * future -- the decay then underflows and the leftover draws at an arbitrary phase. Restarted ahead of every
+     * leftover, the same arithmetic reads "long expired" whichever screen came before, which is no state at all. */
+    fm1_ms = 3600000u;                            /* an hour */
+    host_ticks = 3600000000u;                     /* .. in the host's microseconds */
+    ui.frame = 10000000u;                         /* .. and ten million frames: past any phase in the run */
+    fx_preset_flush();                            /* the buses' registers, the chorus/reverb lines and fx_vu: a screen's
+                                                   * meters are its own, not the tail of the screen before it */
+    ui_fx_meter_reset();                          /* and the FX page's bars' own ballistics (ui_graph.c) */
+    ui_being_reset();                             /* and the bay's strikes, pokes and star (ui_being.c) */
     memset(kb_on, 0, sizeof kb_on);               /* no key held (roll_playing holds one) */
     live.req = live.cur = -1; live.mode = live.srec = live.dirty = 0; lys.nqc = 0;   /* (the song layer: off) */
     trk_live = NTRK;                              /* (the six awake but on *_tracks4) */
     if (s >= S_MOCK_HOME && s != S_FX_APAN) {       /* (FASE ADICIONAL 4) the last screen is a real page, not a mock */
         mock_state(s);
+        ui.frame = 10000000u;                     /* (ui_power_on zeroes it: the phase the screen starts from) */
         return;
     }
     state();
+    ui.frame = 10000000u;                         /* (ui_power_on zeroes it: the phase the screen starts from) */
     switch (s) {
     case S_HOME: song.octave = 2; song.rec = 1; usb.config = 1; break;
     case S_HOME_IDLE: song.playing = 0; song.batt_raw = 570; ui.hot_col = 1; ui.hot_t = 30; break;

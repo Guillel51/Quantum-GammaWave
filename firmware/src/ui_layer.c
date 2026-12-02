@@ -1479,7 +1479,13 @@ static __attribute__((noinline)) void draw_layer(void)
             /* (FASE 3) THE ROOM: every layer's body gets the same back rank and the same dust, seeded by the
              * layer so no two layers open on the same picture, and stepped by the ambient clock (ui.frame / 15,
              * ~2 Hz). Inside the plate: x 8..232, and the rank's foot stops 10 px above the plate's own. */
-            ux_ambient(8, 2, 224, H_GRAPH - 12, (uint32_t)l * 2654435761u + ux.gen, ui.frame / 15u);
+            /* (FASE ADICIONAL 4) THE ROOM IS SEEDED BY THE THEME, NOT BY HOW MANY TIMES IT WAS APPLIED.
+             * The seed was l * K + ux.gen, and ux.gen is a counter (gfx.c palette_set bumps it): the same
+             * layer, in the same palette, opened on a different back rank depending on how many palettes
+             * had been applied before it -- which is how a screen drawn after another one moved pixels that
+             * were its own. ux.bg is the palette's (and the STYLE's) own colour, so the field still changes
+             * with the theme, and two layers still open on different pictures. */
+            ux_ambient(8, 2, 224, H_GRAPH - 12, (uint32_t)l * 2654435761u + ux.bg, ui.frame / 15u);
             if (l == LAYER_GLO)
                 layer_glo();
             else if (l == LAYER_SCL)

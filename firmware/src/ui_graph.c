@@ -1632,6 +1632,21 @@ static void fx_fader_bar(int32_t x, int32_t y, int32_t h, int32_t pct)
     }
 }
 
+/* (FASE ADICIONAL 4) THE FX PAGE'S METERS ARE A SCREEN'S, NOT A SESSION'S. vu/hold/hold_t are the bars' ballistics
+ * and they must carry from frame to frame -- that is what makes a meter readable -- but they were file-lifetime
+ * state with no way back: a screen drawn after another one started its bars from the peaks and the hold lines the
+ * previous screen had left, so the sweep's frames (and the pixel baseline) depended on the order of the screens.
+ * ui_fx_meter_reset() puts them back to nothing, which is exactly the state the device powers on with. */
+static uint8_t fxm_vu[4], fxm_hold[4], fxm_hold_t[4];
+static int32_t fxm_trk = -1;
+void ui_fx_meter_reset(void)
+{
+    memset(fxm_vu, 0, sizeof fxm_vu);
+    memset(fxm_hold, 0, sizeof fxm_hold);
+    memset(fxm_hold_t, 0, sizeof fxm_hold_t);
+    fxm_trk = -1;
+}
+
 static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
 {
     static const char *const FX_LABELS[4] = {"DIST", "CHORUS", "DELAY", "REVERB"};
@@ -1648,8 +1663,6 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
      * pins -- an immediate attack, a quarter of the way down per frame, a 30-frame hold. The FX page had grown
      * its own one-pixel release here while that helper sat unused outside its test; now a bus's bar and HOME's
      * mixer's read the same real peaks (fx_vu / trk[].vu) and step them the same way. */
-    static uint8_t vu[4], hold[4], hold_t[4];
-    static int32_t meter_trk = -1;
     int32_t pk = t->vu < 0 ? -t->vu : t->vu;   /* the track's post-FX envelope (fx.c mix_part) */
     /* DIST is an insert on the selected track: when it is off (P_DIST == 0) track_dist() leaves the
      * signal untouched and its meter must stay dark, instead of following the dry track the way it
@@ -1659,11 +1672,11 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
     int32_t bus[4] = {pk, fx_vu[3], fx_vu[4], fx_vu[5]};   /* DIST, chorus, delay, reverb returns */
     int32_t send[4] = {pk, fx_vu[0], fx_vu[1], fx_vu[2]};  /* what each bus actually receives */
     uint32_t i;
-    if (meter_trk != (int32_t)(t - trk)) {           /* the meters belong to one track */
-        memset(vu, 0, sizeof vu);
-        memset(hold, 0, sizeof hold);
-        memset(hold_t, 0, sizeof hold_t);
-        meter_trk = (int32_t)(t - trk);
+    if (fxm_trk != (int32_t)(t - trk)) {           /* the meters belong to one track */
+        memset(fxm_vu, 0, sizeof fxm_vu);
+        memset(fxm_hold, 0, sizeof fxm_hold);
+        memset(fxm_hold_t, 0, sizeof fxm_hold_t);
+        fxm_trk = (int32_t)(t - trk);
     }
 
     /* (1.3) THE PANEL USES ITS WHOLE HEIGHT, and every meter sits inside its card. The four cards were 62 px tall
@@ -1757,7 +1770,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
              * the peak, so a quiet part sat in the bottom few pixels: see fx_meter_curve (core.h). */
             int32_t target = fx_meter_curve(lvl);
             uint16_t heat0 = i == 0 ? 60u : (uint16_t)(96u + (uint32_t)i * 24u);
-            gw_plasma_bar(mx + 2, my, 9, mh, 8, fx_meter_step(&vu[i], &hold[i], &hold_t[i], target, 255), heat0);
+            gw_plasma_bar(mx + 2, my, 9, mh, 8, fx_meter_step(&fxm_vu[i], &fxm_hold[i], &fxm_hold_t[i], target, 255), heat0);
         }
         /* (FASE 4) and the fader's own setting beside the meter, in the 5 px the value's line leaves free
          * between cx + 29 (where "100 %" ends) and mx - 1: the two bars now answer both questions at a

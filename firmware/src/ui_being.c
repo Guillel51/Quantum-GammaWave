@@ -488,6 +488,42 @@ static uint32_t pl_poke_t[NPL];                              /* ui.frame of the 
 static uint8_t pl_poke_on[NPL], pl_sr[NPL], pl_order[NPL];
 static uint32_t gal_t;                                       /* (3.1.5) the frame the band was touched */   /* touched? the radius drawn, the depth order */
 static int16_t pl_sx[NPL], pl_sy[NPL];                       /* where each body was drawn: the hit test's */
+
+/* (FASE ADICIONAL 4) THE BAY'S REACTIONS BELONG TO THE SCREEN THAT DREW THEM. Everything above is a decay or a
+ * strike stamped in frames and clock (pl_ex/pl_flash/pl_poke_t, the band's gal_t, the star's own place), so a
+ * screen that draws the bay without touching it still reads the previous screen's leftovers: a strike half way
+ * down, a ring opening, a star 3 px off its rest. On the device that is the point -- the bay is one continuous
+ * thing -- but a test that draws screens one after the other needs each one from rest, and rest is exactly what
+ * the device powers on with. ui_being_reset() puts the bay there and nowhere else touches it. */
+void ui_being_reset(void)
+{
+    uint32_t k;
+    for (k = 0; k < NPL; k++) {
+        pl_ex[k] = 0;
+        pl_flash[k] = 0;
+        pl_poke_t[k] = 0;
+        pl_poke_on[k] = 0;
+        pl_sr[k] = 0;
+        pl_order[k] = 0;
+        pl_sx[k] = 0;
+        pl_sy[k] = 0;
+    }
+    gal_t = 0;
+    sys_star_x = 53;                                  /* the bay's own rest, as declared above */
+    sys_star_y = 92;
+    sys_star_r = 4;
+    sys_ring_lift = 0;
+#if !UI_NO_DRIFT
+    memset(pl_seen, 0, sizeof pl_seen);
+    memset(vz_np, 0, sizeof vz_np);
+    vz_np_next = 0;
+    vz_np_owner = 0;
+    vz_np_drawn = 0xFFFFFFFFu;
+    memset(vz_nv, 0, sizeof vz_nv);
+    vz_nv_frame = 0xFFFFFFFFu;
+#endif
+}
+
 static int32_t gw_span(int32_t r, int32_t dy)                /* the row's half width, no sqrt, no libm */
 {
     int32_t s;

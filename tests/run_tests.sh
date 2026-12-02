@@ -402,6 +402,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/home_roundtrip" tests/home_roundtrip_test.c -lm
     run "HOME round trip (UI_NO_DRIFT=1, fixed clock): 50 entries into and out of each of the five views, twice, entry by entry -- a page that does not come back the same fails" \
         "$OUT/home_roundtrip"
+    $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_sweep_order" tests/ui_sweep_order_test.c -lm
+    run "the sweep's order is not state (FASE ADICIONAL 4): every screen drawn after the AUTO PAN page is the picture it was drawn first, in two palettes -- a clock, a decay or a seed that crosses screens fails" \
+        "$OUT/ui_sweep_order"
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/mix_peak_test" tests/mix_peak_test.c -lm
     run "HOME > MIXER: the peak tick stands at the level it reached (50 % and 88 % in different places, nothing left at the old fixed dot)" \
         "$OUT/mix_peak_test"

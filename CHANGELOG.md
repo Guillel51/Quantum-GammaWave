@@ -1,3 +1,42 @@
+## v2.42.5 — FASE ADICIONAL 4: el orden del barrido no es estado (cada pantalla parte del mismo estado de animación)
+
+Bump incremental sobre `v2.42.4`. Causas, medidas y lo que falta están en
+`docs/FASE_ADICIONAL_4_SWEEP_ORDER_2026-12-02.md`. Host x86: nada de esto es una prueba sobre la unidad (AGENTS.md §4).
+
+Añadir la pantalla AUTO PAN al barrido de `ui_render` movió **312 fotogramas** de polvo y medidores que no tenían
+nada que ver: el barrido dibuja las pantallas en un solo proceso y cada una heredaba lo que dejó la anterior.
+Medido, no deducido, y eran cuatro portadores distintos:
+
+- **El reloj.** `setup()` no reiniciaba `fm1_ms` ni `host_ticks`: el campo profundo y el sistema (`ui_being.c`) se
+  dibujaban con la fase que había acumulado el barrido. Ahora cada pantalla arranca en `fm1_ms = 3 600 000` y
+  `host_ticks = 3 600 000 000`, **por delante** de cualquier marca que la corrida haya dejado, para que un
+  decaimiento con marca de tiempo lea «hace mucho» en vez de desbordarse; y `ui.frame = 10 000 000`, por la misma
+  razón (`ui_power_on` ya lo ponía a 0, pero un reloj que vuelve atrás deja las marcas en el futuro).
+- **Los medidores de la página FX** (`ui_graph.c`): `vu/hold/hold_t/meter_trk` eran estáticos de función sin vuelta
+  atrás. Medido: 72 px de una barra en `GAMMA_fx`. Ahora suben a ámbito de fichero (`fxm_*`) y `ui_fx_meter_reset()`
+  los devuelve a nada, que es el estado con el que el aparato enciende.
+- **El sistema de HOME** (`ui_being.c`): `pl_ex`, `pl_flash`, `pl_poke_t`, la banda, la estrella y su anillo. Nuevo
+  `ui_being_reset()`.
+- **La habitación de la capa** (`ui_layer.c`): se sembraba con `ux.gen`, un **contador** que sube `palette_set`, así
+  que la misma capa abría un fondo distinto según cuántas paletas se habían aplicado antes (volcado de `.data+.bss`:
+  `ux` era el único símbolo del firmware distinto, byte 44). Ahora se siembra con `ux.bg`: cambia con el tema, no con
+  el número de veces que se aplicó.
+
+Además, `fx_preset_flush()` por pantalla (los registros de los buses y `fx_vu`) y un test nuevo que mide el
+invariante: `tests/ui_sweep_order_test.c`, nueve pantallas en dos paletas, dibujadas primero, después de AUTO PAN y
+de una capa sobre HOME, y con el reloj avanzado como lo harían las pantallas anteriores; **18/18 en 0 px** con el
+arreglo y **5 casos en rojo** sin él (probado quitando el bloque de `setup()`).
+
+Medidas de host: con la lista completa y con AUTO PAN saltada, los **3 456 fotogramas comunes son idénticos** (antes:
+312 movidos); el barrido da 0 hallazgos de lint, 0 tintas sobre su propio color, 0 píxeles GREY/MONO fuera de
+gris/neutro y 0 desalineaciones en 4 261 339 medidas.
+
+La base de píxeles se regrabó **entera** (3 465 fotogramas), y esto hay que decirlo sin adornos: la base anterior
+guardaba la fase acumulada de la corrida —los 312 eran sólo la parte que se movía al añadir una pantalla—, así que
+hacer la fase reproducible mueve los 3 465. La segunda mitad del encargo («la base con sólo los cambios de los siete
+iconos») no se puede cumplir a la vez que la primera; la base nueva ya es reproducible pantalla a pantalla, que es
+lo que impide que la próxima mueva 312.
+
 ## v2.42.4 — FASE ADICIONAL 4: los breadcrumbs, probados bajo carga (y los tres defectos que tenían)
 
 Bump incremental sobre `v2.42.3`. Las medidas, el escenario y la evidencia que falta de la unidad están en
