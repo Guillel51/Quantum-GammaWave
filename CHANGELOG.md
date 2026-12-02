@@ -1,3 +1,28 @@
+## v2.42.8 — FASE 4/8: la medida de CPU, corregida y con fuente
+
+Bump incremental sobre `v2.42.7`. El informe completo está en `docs/FASE_4_8_CPU_2026-12-02.md`. Todas las cifras
+llevan su clase: build del AC791N (estático, exacto), host x86-64 (reloj real, cuantía 78 ns) o `NOT MEASURED`
+(ciclos en la FM-1 física, que no se pueden tomar aquí).
+
+**La corrección.** `tests/target_budget.py` cobraba como "en bucle" todo lo que cae entre la cabeza de un bucle y su
+rama de vuelta, incluido el código recto al que sólo se llega saltando desde antes de la cabeza. El cuerpo pasa a ser
+lo **alcanzable** desde la cabeza (caída y ramas que no salen del span). Sobre la misma imagen, nueve líneas bajan y
+ninguna sube: `BLOCK_PATH` 30 332 → **21 453** (−29 %), `events_block` −29 %, `drum_out` −47 %, `lofi_render` −26 %,
+`analog_render` −15 %, `analog_ext` −13 %, `perf_block` −9 %, `wheel_render` −4 %, `fm6_render` −1 %. Los
+presupuestos se re-toman de esas cifras (apretarlos no es tapar nada); **`fm1_timer5_irq` conserva su 500 y sigue
+rojo**: con la regla nueva su pulso sí es alcanzable desde la cabeza (1 318), así que la explicación de
+"colocación de bloques" de la fase anterior queda corregida y el rojo es real.
+
+**Lo medido, por motor** (estático, una voz): ANALOG 117+152, PHASE 100/119/23, LOFI 148/83, VOICE 247, WHEEL 241,
+DRUM (camino completo) 1 001, NOISE 245, FM6 (camino completo) 400. Todos en o por debajo de su presupuesto.
+**Por FX:** la capa completa 335, ROOM 152, SPRING 127, SLICER 801, matriz 55. **Por escenario:** bloque de audio
+21 453, ISR de audio 110, división entre núcleos 98. **UI** (host, fotograma asentado): OVERVIEW 12,7 µs, MIXER 19,0,
+PERFORMANCE 25,3, HOME main 46,5, visualizador 131,3 — la UI inactiva no toca el audio, y el visualizador queda como
+el mayor coste pendiente.
+
+**Sin cambios de código de motor ni de FX**: el mapa no muestra trabajo que quitar sin degradar calidad, y la medida
+que falta para decidirlo (ciclos en la unidad) se declara `NOT MEASURED`. No se rebaselinó ningún umbral para que
+pasara nada. `eng_bench` (pasos de 5 µs) se usa sólo para "cabe en el bloque", no para ordenar motores.
 ## v2.42.7 — FASE 3/8: auditoría de memoria y 6 316 B devueltos al presupuesto SDK
 
 Bump incremental sobre `v2.42.6`. El informe completo, región por región, está en
