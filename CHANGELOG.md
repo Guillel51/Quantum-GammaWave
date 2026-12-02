@@ -1,3 +1,17 @@
+## v2.42.19 — FASE 7: los grids de batería caben en la mitad
+
+`DM_PAT` y los cinco pools de percusión eran 144 cadenas de 17 B (dieciséis pasos de texto y el NUL). Ahora son
+`uint8_t[144][8]`, un dieciseisavo por nibble, con `'.'` 0, el dígito su valor, `'X'` 10 y 15 de centinela para el grid
+vacío; `GP_NB()`/`glevel_n()` en `gen.c` son los únicos lectores. Las 144 tablas se decodificaron y compararon con las
+cadenas viejas: 0 discrepancias.
+
+**La cifra.** XIP: constantes 112 424 → **110 852 B**; imagen 582 972 → **581 460 B**, es decir **2 846 B libres**
+(v2.42.18 dejaba 1 334): **+1 512 B** y el suelo de 2 048 B vuelve a cumplirse, con **798 B** de sobra. Sin mover el
+umbral y sin tocar sonido: misma semilla, mismos niveles.
+
+De paso, `gen_keep` (2 176 B de estado frío del generador) salió de `.bss.ramdata` —dentro de la ventana `RAMTEXT`—
+a `.bss`: misma RAM, contada en otro sitio, y 2 176 B de ventana libres que permitieron subir `RAMTEXT` 64 B para
+que el alcance de llamadas desde RAM volviera a pasar (8 200 de 8 192). Ese margen de 8 B es lo próximo a recuperar.
 ## v2.42.18 — FASE 6b: relieve en ADDITIVE > CHAR y WHEEL > CHAR
 
 Las dos páginas de carácter dejan de tener columnas sin borde. En ADDITIVE > CHAR cada armónico de la carretera
