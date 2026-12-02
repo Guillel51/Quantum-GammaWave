@@ -624,8 +624,9 @@ static void tech_chorus(void)
      * and the top of the knob really is ~120x the bottom. The five dark fills that stood under the waves read as a
      * dark rectangle on the page (the owner's report); the quarter lines and the zero line are what the scale
      * needs, and the page's own plate is the ground. */
-    uint32_t rb = (uint32_t)(clamp(rate, 0, 1000) * 127 / 1000);
-    uint32_t inc = (uint32_t)((65536ull * 1000ull) / ((uint64_t)chorus_per_ms((int32_t)rb) * 30ull));
+    uint32_t rb = (uint32_t)(clamp(rate, 0, 1000) * 127 / 1000), pm = chorus_per_ms((int32_t)rb);
+    uint32_t inc = pm ? 65536000u / (pm * 30u) : 2400u;   /* 65536 * 1000 / (ms * 30 fps), in 32 bits: the */
+                                                          /* target has no 64-bit divide (__udivdi3) */
     uint32_t ph = bg_energy() > 2 ? (uint32_t)ui.frame * inc : 0u;
     if (inc < 24u)
         inc = 24u;                                       /* (0.05 Hz at 30 fps: the picture still breathes) */
