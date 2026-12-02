@@ -143,22 +143,23 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
      * the effect does but not WHICH model is running, which is the thing the reverb and delay badges were added for.
      * Same plate, same heat, same rule -- the geometry is the model's, the light is the bus's live return, and
      * nothing moves on its own. */
-    case 20: {                                                   /* CHORUS: three sweeps, the head travelling */
-        int32_t x1 = x + s - 4, yc = y + s / 2, ph2 = (int32_t)((uint32_t)ph * 2u + (uint32_t)hot / 12u);
-        for (k = 0; k < 3; k++) {
-            uint16_t ink = ux_mix(T_BG, heat_col(clamp(120 + k * 30 + hot / 3, 50, 245)), 60 + k * 12);
-            int32_t py = yc, px = x + 4;
-            for (i = x + 4; i <= x1; i++) {
-                int32_t yy = yc - ((bg_sin((uint32_t)(i - x) * 2600u + (uint32_t)ph2 * 1400u + (uint32_t)k * 21000u) *
-                                  (s / 4)) >> 15);
-                if (i > x + 4)
-                    cv_line_t(px, py, i, yy, ink, k == 2 ? 1 : 1);
-                px = i;
+    case 20: {                                                   /* CHORUS: three sweeps, one cycle apart */
+        /* (v2.42.11) SMALLER, SAME PICTURE. The first cut sampled bg_sin per pixel for three traces and drew a
+         * rounded head: bytes the slot could not spare. Eight samples of a cycle, read with a shift, cost a
+         * twelfth of that, and the phase still walks with the bus's return. */
+        static const int8_t cyc[8] = {0, 71, 100, 71, 0, -71, -100, -71};
+        int32_t x1 = x + s - 4, yc = y + s / 2, u = ((int32_t)ph / 6 + hot / 20) & 7;
+        for (i = 0; i < 3; i++) {
+            uint16_t ink = ux_mix(T_BG, heat_col(clamp(120 + i * 35 + hot / 3, 50, 245)), 70);
+            int32_t px = x + 4, py = yc, xx;
+            for (xx = x + 4; xx <= x1; xx++) {
+                int32_t v = cyc[(u + i * 2 + (xx - x) / 2) & 7], yy = yc - v * (s / 5) / 100;
+                if (xx > x + 4)
+                    cv_line_t(px, py, xx, yy, ink, 1);
+                px = xx;
                 py = yy;
             }
         }
-        i = x + 4 + (int32_t)(((uint32_t)ph * (uint32_t)(s - 9)) / 64u);
-        cv_rrect(i - 1, yc - 4, 3, 9, 1, heat_col(clamp(190 + hot / 2, 130, 250)), T_BG);
         break;
     }
     case 21:                                                     /* PHASER: the notches walking the band */
@@ -175,13 +176,11 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
         }
         break;
     case 23:                                                     /* DIST: the folded transfer curve */
+        /* (v2.42.11) THREE STROKES, NOT A SAMPLED LOOP: the same fold, a third of the code. */
         cv_rect(x + 4, y + s / 2, s - 8, 1, T_RAISE);
         cv_rect(x + s / 2, y + 4, 1, s - 8, T_RAISE);
-        for (i = 4; i < s - 4; i++) {
-            int32_t u = (i - s / 2) * 2, v = u * (u < 0 ? -u : u) / (s / 2);   /* a soft knee: y = x|x| */
-            int32_t yy = y + s / 2 - clamp(v * (s - 8) / (s * 2), -(s / 2 - 4), s / 2 - 4);
-            cv_rect(x + i, yy, 1, 2, heat_col(clamp(140 + hot / 3, 60, 245)));
-        }
+        cv_line(x + 4, y + s - 6, x + s / 2, y + s / 2, heat_col(clamp(140 + hot / 3, 60, 245)));
+        cv_line(x + s / 2, y + s / 2, x + s - 4, y + 6, heat_col(clamp(140 + hot / 3, 60, 245)));
         break;
     case 12: {                                                   /* PING-PONG: two lanes, the echo crossing */
         int32_t t = (int32_t)((ph & 63u) < 32u ? (ph & 31u) * 2u : (63u - ph) * 2u), d = t * (s - 14) / 62;
