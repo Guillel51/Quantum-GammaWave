@@ -116,6 +116,12 @@ La suite completa, al correrla para esta fase, estaba **roja por dos motivos que
   (`ui_pixels.py`: 0 cambiados, 0 desaparecidos, 0 nuevos). Nada más cambió en píxeles: ni un icono, ni una pantalla
   nueva, ni una alineación.
 
+- `tests/lfo_test.c` medía el coste de `lfo_wave()` con 100 000 llamadas y `clock()`: una llamada cuesta ~0.1 µs y el
+  reloj tiene un tick de 1 µs, así que la medida se cuantizaba a **0.0 o 100.0 ns** y la comprobación (`ns1 < ns0 +
+  60`) se ponía roja según de qué lado del tick cayera cada ventana. La ventana pasó a **dos millones de llamadas**
+  (~0.2 s, cuatro órdenes de magnitud sobre el tick): mide 5 ns por llamada y la diferencia da 0 o −5 ns, estable en
+  tres corridas. No se movió el umbral.
+
 ## Medidas (host x86)
 
 | Medida | Valor |

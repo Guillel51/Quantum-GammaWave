@@ -149,17 +149,21 @@ int main(void)
     trk[0].p[P_LWAVE] = 2;                           /* SAW: the switch's cheapest branch, so the skew shows */
     trk[0].p[P_LSHP] = 0;
     acc = 0;
+    /* (FASE ADICIONAL 4) THE WINDOW IS LONG ENOUGH TO BE READ. clock() has a 1 us tick here and a hundred thousand
+     * calls at ~0.1 us are one tick or two, so the measurement quantised to 0.0 or 100.0 ns and the check below went
+     * red on which side of a tick each window happened to land. Two million calls put the window at ~0.2 s, four
+     * orders of magnitude above the tick: the same 60 ns tolerance now compares something. */
     c0 = clock();
-    for (i = 0; i < 100000u; i++)
+    for (i = 0; i < 2000000u; i++)
         acc += lfo_wave(&trk[0], i << 12);
     c1 = clock();
-    ns0 = 1e9 * (double)(c1 - c0) / 100000.0 / (double)CLOCKS_PER_SEC;
+    ns0 = 1e9 * (double)(c1 - c0) / 2000000.0 / (double)CLOCKS_PER_SEC;
     trk[0].p[P_LSHP] = 60;
     c0 = clock();
-    for (i = 0; i < 100000u; i++)
+    for (i = 0; i < 2000000u; i++)
         acc += lfo_wave(&trk[0], i << 12);
     c1 = clock();
-    ns1 = 1e9 * (double)(c1 - c0) / 100000.0 / (double)CLOCKS_PER_SEC;
+    ns1 = 1e9 * (double)(c1 - c0) / 2000000.0 / (double)CLOCKS_PER_SEC;
     printf("lfo: (acc %d)\n", (int)acc);
     printf("lfo: one wave costs %.1f ns with the curve off, %.1f with it (control rate: once a block a part)\n",
            ns0, ns1);

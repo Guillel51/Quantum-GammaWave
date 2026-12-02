@@ -38,6 +38,9 @@ falla con el rastro medido arriba: la corrección está probada, no supuesta.
   los extremos "autooscila"): desde el tope de 32 000 del lazo, 100 y 120 comparten techo y la cola siempre decae
   (medido: −8.3 dB a los 6 s, pico 19 412). Las tres lecturas se reescribieron para afirmar el invariante que existe
   (0..80 igual, cola larga que decae, mismo techo, nunca fuera de escala completa), no para tapar el rojo.
+- `tests/lfo_test.c` medía con una ventana de 100 000 llamadas y un reloj de 1 µs: cuantizaba a 0.0 o 100.0 ns y
+  fallaba según el tick. La ventana es ahora de dos millones de llamadas (4 órdenes sobre el tick) con el mismo
+  umbral de 60 ns: mide 5 ns por llamada, estable.
 - `tests/ui_pixels.txt`: 48 frames cambiados y **los 48 son `splash`/`about`/`about_rec`**, las pantallas que llevan
   la versión. Rebasado y verificado: 3 465 frames idénticos después.
 
