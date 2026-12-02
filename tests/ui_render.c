@@ -995,7 +995,6 @@ static void setup(int s)
     fx_preset_flush();                            /* the buses' registers, the chorus/reverb lines and fx_vu: a screen's
                                                    * meters are its own, not the tail of the screen before it */
     ui_fx_meter_reset();                          /* and the FX page's bars' own ballistics (ui_graph.c) */
-    ui_being_reset();                             /* and the bay's strikes, pokes and star (ui_being.c) */
     memset(kb_on, 0, sizeof kb_on);               /* no key held (roll_playing holds one) */
     live.req = live.cur = -1; live.mode = live.srec = live.dirty = 0; lys.nqc = 0;   /* (the song layer: off) */
     trk_live = NTRK;                              /* (the six awake but on *_tracks4) */
