@@ -616,6 +616,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     UBSAN_OPTIONS=halt_on_error=1 run "CHURN: engine + preset + voice mode + FX model + MIDI churn under held notes, ASan/UBSan strict, structure and samples checked" \
         "$OUT/churn" 150
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fx_bench" tests/fx_bench.c -lm      # (7.0) built, not run: it measures
+    # (ETAPA 4/10) THE AUDIO'S OWN QUALITY DOOR: eight fixed scenes through the real block renderer, compared sample
+    # by sample (hash) and against its ceilings (peak, DC, step, clicks), with the release scene required to die.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/audio_quality" tests/audio_quality.c -lm
+    run "AUDIO QUALITY: six parts and twelve voices, preset / engine / sends changed under sounding notes, rapid notes, maximum load, a release that dies: the samples match tests/audio_quality.txt and no ceiling moved (host x86-64, fixed point)" \
+        python3 tests/audio_quality_check.py --bin "$OUT/audio_quality"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/isr_bench" tests/isr_bench.c          # (FASE 1) the TIMER5 tick: built, not run
     $CC -O2 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/frame_bench" tests/frame_bench.c -lm                                     # (FASE 2/9) the idle main loop: built, not run

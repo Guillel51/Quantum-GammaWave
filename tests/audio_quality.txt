@@ -1,0 +1,11 @@
+# (ETAPA 4/10) the audio quality reference: tests/audio_quality_check.py compares the bench with this.
+# scene	peak	dc	step	hits	hash
+
+one ANALOG note, held	17824	-16	8271	1	f3e7c3f3563ceb8e
+six parts, twelve voices	19731	-254	5631	0	b49d88493b7b9073
+preset change under notes	18178	112	3831	0	63edc6cfbc2a681d
+engine change under notes	18117	238	5444	0	412b3ee4fc66d822
+sends to zero and back under notes	19676	-250	4668	0	2e14ec3a1cc5d6c3
+rapid notes on block boundaries	17436	305	4738	0	56a7265dd52cbc3f
+maximum load: every bus fed, twelve voices	19444	-219	5461	0	4139cf27dbe53212
+everything released at 200 (REL 20): the tail dies	3912	210	484	0	2de434788ad9f266

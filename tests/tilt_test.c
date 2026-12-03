@@ -131,24 +131,25 @@ int main(void)
     trk_note_on(&trk[0], 84u, 100u);
     for (i = 0; i < 8u; i++)
         mix_block(buf0, CTL);
-    {   /* the least disturbed of three windows: wall time here moves with the scheduler */
+    /* (ETAPA 4/10) THE TWO SIDES ARE MEASURED IN TURNS, NOT ONE AFTER THE OTHER. Best-of-three per side was still
+     * biased: the machine drifts (turbo, another tenant) between the two groups and the on/off difference carried the
+     * drift -- a run here measured the tilt 95 ns a sample FASTER than no tilt, which is not a thing the code does,
+     * and failed the window. Interleaving the two configurations puts both in the same conditions, and the best of
+     * each is still the least disturbed estimate. */
+    {
         uint32_t r;
-        ns_off = 1e30;
-        for (r = 0; r < 3u; r++) {
+        ns_off = ns_on = 1e30;
+        for (r = 0; r < 4u; r++) {
+            trk[0].p[P_HARM] = 0;
+            mix_block(buf0, CTL);
             c0 = tilt_now_ns();
             for (i = 0; i < 1000u; i++)
                 mix_block(buf0, CTL);
             c1 = tilt_now_ns();
             if ((c1 - c0) < ns_off)
                 ns_off = c1 - c0;
-        }
-        ns_off /= (1000.0 * CTL);
-    }
-    trk[0].p[P_HARM] = 45;
-    {
-        uint32_t r;
-        ns_on = 1e30;
-        for (r = 0; r < 3u; r++) {
+            trk[0].p[P_HARM] = 45;
+            mix_block(buf0, CTL);
             c0 = tilt_now_ns();
             for (i = 0; i < 1000u; i++)
                 mix_block(buf0, CTL);
@@ -156,6 +157,7 @@ int main(void)
             if ((c1 - c0) < ns_on)
                 ns_on = c1 - c0;
         }
+        ns_off /= (1000.0 * CTL);
         ns_on /= (1000.0 * CTL);
     }
     printf("tilt: one voice at 45 costs %.1f ns a sample on its own (off %.1f, the render around it included)\n",

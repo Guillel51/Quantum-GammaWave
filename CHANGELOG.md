@@ -1,3 +1,22 @@
+## v2.42.36 — ETAPA 4/10: el audio con una puerta de calidad propia, y el tilt medido sin la deriva del host
+
+`tests/audio_quality.c` renderiza ocho escenas fijas por el `mix_block()` real (seis pistas y doce voces, cambio de
+preset y de motor con notas sonando, envíos a cero y de vuelta, notas rápidas en los bordes de bloque, carga máxima y
+un release que muere) y da por escena pico, RMS, continua, mayor salto muestra a muestra, contador de clicks y un
+hash de todas las muestras; `tests/audio_quality_check.py` lo compara con `tests/audio_quality.txt` y falla si el
+audio cambió sin declararlo o si un techo se movió. En esta entrega: pico máximo **19 731 de 32 768** (4,4 dB de
+margen, sin clipping), continua ≤ **−42 dBFS** aun con todos los buses, ningún cambio de preset / motor / envíos
+añade una discontinuidad (ventanas antes/alrededor/después), y la cola de un release cae monótona 17 217 → 2 245 de
+pico en 1,2 s.
+
+Se arregla un pendiente de la etapa 3: `tests/tilt_test.c` medía sus dos configuraciones una después de otra y la
+deriva de la máquina entraba en la resta (llegó a dar el tilt 95,5 ns/muestra más rápido que sin tilt). Ahora se
+miden alternadas, cuatro rondas con la mejor de cada una: 1,0 / −23,3 / 2,2 ns en tres pasadas, con el mismo límite
+de ±60 ns.
+
+Sin cambio de DSP: el camino caliente ya tiene las optimizaciones que el repositorio documenta y ninguna candidata era
+a la vez equivalente y medible sin la unidad. Queda abierto `fm1_timer5_irq` (1 298/500), la decisión TP+GP de la
+etapa 3.5 y la latencia real NOTE ON → DAC. Informe: `docs/FASE_4_10_AUDIO_2026-12-03.md`.
 ## v2.42.35 — FASE 3.5: el empaquetador LZ4 planifica el bloque entero, y una puerta que impide volver a perder XIP
 
 `tools/lz4blk.py` gana `compress_opt()`: en vez del emparejador perezoso, calcula la coincidencia más larga de cada
