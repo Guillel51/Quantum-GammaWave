@@ -814,6 +814,10 @@ run "target memory map: the ELF's RAM windows report their used and free bytes (
 run "engine size: which symbol belongs to which engine, XIP vs RAM, the map cross-check" python3 tests/engine_size_test.py
 run "engine size of this build: XIP and .data+.bss per engine (skips without build/felucca.syms)" \
     python3 tools/engine_size.py --strict --map --no-image
+# (ETAPA 5/10) THE BUDGET: every window with its expansion reserve, the cost of a voice and of each group of
+# modules, and the host CPU baseline -- one table, from one build. --gate fails when a reserve is gone.
+run "BUDGET: XIP, RAMTEXT/reach, .data+.bss, LOWBUF, POOL and NOINIT each keep their expansion reserve" \
+    python3 tools/budget.py --gate
 # (FASE 3.5) THE XIP DOOR: the image against the snapshot in the tree, section by section, and .text byte by byte.
 # A change that grows .text, .data, .bss, the pool, the low buffer or the noinit stops here; one that wins XIP
 # passes and updates tests/xip_snapshot.json (tools/xip_audit.py --save) in its own commit.

@@ -1,3 +1,19 @@
+## v2.42.37 — ETAPA 5/10: el presupuesto de toda la plataforma en una tabla, con sus reservas de expansión
+
+`tools/budget.py` reúne en un solo informe reproducible —de un único build— las seis ventanas de memoria con su
+**reserva de expansión** y su veredicto (XIP imagen 581 128 de 585 728, libre 4 600 con reserva 4 096; RAMTEXT 3 940 de
+10 416 con `reach` 8 940 ≥ 8 192; `.data`+`.bss` 94 048 de 98 304, libre 4 256; LOWBUF 31 412 de 32 768, libre 1 356;
+POOL 310 496 de 320 512, spare 10 016; NOINIT 15 696 de 15 696, libre 0), el coste de una voz (92 B, pool
+compartido), el coste por grupo de módulos (UI 120 264 B de XIP, secuenciador 59 522, FX+slicer 28 760, motores
+19 262, almacenamiento/OTA 19 052, voz+modulación 6 790, USB+MIDI 1 524, libc 270) y la línea base de CPU del host
+(mín 286 / media 1 056 / máx 1 574 instrucciones por muestra sobre 69 presets, figura del host, no del AC791N).
+`--gate` falla si una reserva se pierde y está enganchado a `tests/run_tests.sh` y `tests/groups.sh`; `--json` es
+para CI.
+
+El presupuesto dice lo que la etapa tenía que contestar: con 4 600 B libres de XIP un motor nuevo de clase ANALOG
+(4 338 B) **no entra** con la reserva intacta; la palanca medida que queda es `TP`+`GP` empaquetados (2 113 B de XIP
+por 3 232 B de `.bss`, que hoy dejaría el `.bss` por debajo de su reserva y por eso no se toma sin liberar antes RAM),
+y en NOINIT no hay un byte libre por diseño. Informe: `docs/FASE_5_10_MEMORIA_2026-12-03.md`.
 ## v2.42.36 — ETAPA 4/10: el audio con una puerta de calidad propia, y el tilt medido sin la deriva del host
 
 `tests/audio_quality.c` renderiza ocho escenas fijas por el `mix_block()` real (seis pistas y doce voces, cambio de

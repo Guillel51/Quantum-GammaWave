@@ -152,6 +152,7 @@ run_target() {
     python3 tests/target_budget.py
     python3 tests/memory_map_test.py
     python3 tests/xip_gate.py                  # (FASE 3.5) no section grew against tests/xip_snapshot.json
+    python3 tools/budget.py --gate              # (ETAPA 5) every window keeps its expansion reserve
 }
 
 # (FASE 8) THE PUBLISHED SITE, FROM OUTSIDE THE TREE. Every other group reads the checkout; a Pages
