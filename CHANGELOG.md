@@ -1,3 +1,17 @@
+## v3.0.1 — Una sola clave de víctima para el pool y para la pista
+
+`steal_scan` recalculaba el mérito de la víctima por su cuenta (`env_out × nivel`, y el gate sumado con otro peso)
+en vez de usar la clave con la que cada pista ya había elegido su candidata. Ahora hay una sola definición,
+`steal_key()`, y las dos búsquedas comparan el mismo par `(k1, k2)`: la mejor voz de una pista es de verdad la
+mejor candidata del pool. `steal_scan_part()` devuelve su clave por punteros, así que el pool no adivina ni
+recalcula; desaparecieron la variable `i` sin uso y su `(void)i`, y `RELEASE` quedó como filtro explícito (una voz
+sostenida no es candidata) en lugar de un caso más del `switch`.
+
+Coste: **−20 B de XIP** (580 444 B, 3 862 libres) y 0 B de RAM. `steal_strategy_test` da exactamente las mismas
+víctimas que antes (auto/release/hybrid → 71, quietest/oldest → 61), `pops_test` sigue en 19 escenarios sin
+discontinuidad, `poly_fase5_test` 20/20 y `target_budget` 0 OVER/0 FAIL: la refactorización no cambia el
+comportamiento, sólo quita la segunda definición del criterio.
+
 ## v3.0.0 — Quantum GammaWave 3.0: dos identidades nuevas en el selector de temas
 
 El selector pasa de 19 a 21 paletas con dos identidades que no son variaciones de las existentes:

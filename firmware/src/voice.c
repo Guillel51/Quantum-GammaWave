@@ -805,54 +805,58 @@ enum { VSTEAL_AUTO, VSTEAL_RELEASE, VSTEAL_QUIET, VSTEAL_OLDEST, VSTEAL_HYBRID, 
 static uint32_t vsteal_mode;
 void voice_steal_mode_set(uint32_t m) { vsteal_mode = m < VSTEAL_MODES ? m : VSTEAL_AUTO; }
 uint32_t voice_steal_mode_get(void) { return vsteal_mode; }
-static uint32_t steal_scan_part(const track_t *t, uint32_t low)
+/* (FASE 5/7) THE VICTIM'S KEY, ONE DEFINITION FOR BOTH SCANS. A policy ranks a voice by two integers, the first
+ * coarser than the second (smaller is a better victim); the pool and the part both compare (k1, k2) exactly the
+ * same way now, so the best voice of a part is really the best candidate for the pool. The old pool wrapper
+ * recomputed a different score from env_out, the part's level and the gate, which could pick a part whose best
+ * voice was not the best one on the table. RELEASE is a filter, not a key: a held voice is not a candidate at all. */
+static void steal_key(const track_t *t, const voice_t *v, uint32_t *k1, uint32_t *k2)
+{
+    *k2 = (uint32_t)v->env_out * (uint32_t)(t->p[P_LEVEL] + 1);
+    switch (vsteal_mode) {
+    case VSTEAL_RELEASE: *k1 = 0; break;
+    case VSTEAL_QUIET:   *k1 = 0; break;
+    case VSTEAL_OLDEST:  *k1 = 0; *k2 = v->t_on; break;
+    default:             *k1 = v->gate ? 1u : 0u; break;   /* HYBRID: released first */
+    }
+}
+static uint32_t steal_scan_part(const track_t *t, uint32_t low, uint32_t *k1o, uint32_t *k2o)
 {
     uint32_t i, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
     for (i = 0; i < NVOICE; i++) {
-        const voice_t *v = &V((track_t *)t, i);
+        voice_t *v = &V((track_t *)t, i);
         uint32_t k1, k2;
         if (i == low || !v->active || v->stage == 4u || v->prio)
             continue;
-        k2 = (uint32_t)v->env_out * (uint32_t)(t->p[P_LEVEL] + 1);
-        switch (vsteal_mode) {
-        case VSTEAL_RELEASE:
-            if (v->gate)
-                continue;
-            k1 = 0;
-            break;
-        case VSTEAL_QUIET:  k1 = 0; break;
-        case VSTEAL_OLDEST: k1 = 0; k2 = v->t_on; break;
-        default:            k1 = v->gate ? 1u : 0u; break;   /* HYBRID */
-        }
+        if (vsteal_mode == VSTEAL_RELEASE && v->gate)
+            continue;
+        steal_key(t, v, &k1, &k2);
         if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {
             bk1 = k1;
             bk2 = k2;
             best = i;
         }
     }
+    if (k1o)
+        *k1o = bk1;
+    if (k2o)
+        *k2o = bk2;
     return best;
 }
 static uint32_t steal_scan(track_t **pp)
 {
-    uint32_t p, i, best = NVOICE, bestk = 0xFFFFFFFFu;
+    uint32_t p, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
     for (p = 0; p < NPART; p++) {
-        uint32_t k = steal_scan_part(&trk[p], NVOICE);
+        uint32_t k1, k2, k = steal_scan_part(&trk[p], NVOICE, &k1, &k2);
         if (k == NVOICE)
             continue;
-        /* the part with the oldest/quietest candidate wins: its own score, read the same way */
-        {
-            const voice_t *v = &V(&trk[p], k);
-            uint32_t s = vsteal_mode == VSTEAL_OLDEST ? v->t_on
-                       : (uint32_t)v->env_out * (uint32_t)(trk[p].p[P_LEVEL] + 1) * 2u
-                         + (v->gate && vsteal_mode == VSTEAL_HYBRID ? 1u : 0u);
-            if (s < bestk) {
-                bestk = s;
-                best = k;
-                *pp = &trk[p];
-            }
+        if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {   /* the same key the part itself used */
+            bk1 = k1;
+            bk2 = k2;
+            best = k;
+            *pp = &trk[p];
         }
     }
-    (void)i;
     return best;
 }
 
@@ -994,7 +998,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
      * then quiet release, then quiet held). When a policy is selected it replaces those tiers for this part, with
      * the same protections: the lowest held note stays, a fading slot is never taken twice, prio is respected. */
     if (vsteal_mode != VSTEAL_AUTO) {
-        uint32_t pick = steal_scan_part(t, low);
+        uint32_t pick = steal_scan_part(t, low, 0, 0);
         if (pick < np)
             return voice_reuse(t, &V(t, pick));
     }
