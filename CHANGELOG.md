@@ -1,3 +1,10 @@
+## v3.0.8 — the release that covers the merge with the phase 6/7 line
+
+Two v3.0.7 were built from two branches: the quiet_tail fold (this line) and the phase 6/7 line that had already
+published its own v3.0.7. The merge took the published artefacts for that version and this release carries the fold on
+top of them, so the site, the installer and the emulator name one package again. No source conflict: the only
+overlap was the generated release material.
+
 ## v3.0.7 — quiet_tail is gone: the AUTO policy is the shared scanner with a −40 dB threshold
 
 `quiet_tail()` and `steal_scan_part()` walked the same 6 × 12 slots with the same energy
