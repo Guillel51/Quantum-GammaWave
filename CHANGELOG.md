@@ -1,5 +1,8 @@
 ## v2.42.46 — FASE 2/7: el informe de memoria por subsistema y los objetivos del plan como puertas
 
+Nota sobre los goldens: la línea base tenía **217 fotogramas `LARGE-LINE_*` obsoletos**. El barrido ya sólo pinta LARGE en FLAT (`ui_render.c`: LINE usa trazo tramado y no se puede medir en una pasada), así que esos fotogramas no se producían y sólo sobrevivían como ficheros viejos. La base queda en **3 264 fotogramas**, todos reproducidos y comparados: no se pierde cobertura, se retira la que ya no existe.
+
+
 La RAM se decidía leyendo `readelf` a mano y eligiendo el array más grande. Ahora `tools/mem_report.py` contesta la
 pregunta correcta: **qué subsistema gasta la ventana**. Agrupa cada residente por módulo (voice, fx, engines,
 project, ui, usb, core) y por ventana (RAM, LOWBUF, POOL, NOINIT) desde el ELF enlazado, escribe
