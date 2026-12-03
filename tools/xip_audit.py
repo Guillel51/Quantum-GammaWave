@@ -20,7 +20,7 @@ It reads only the ELF and the disassembly the build already writes (`build/feluc
 compiler and never changes a file unless `--save` is asked for.
 
   xip_audit.py [--elf build/felucca.elf] [--dis build/felucca.dis] [--top N] [--relocs]
-               [--save build/xip_snapshot.json] [--diff OLD.json] [--json]
+               [--save build/xip_snapshot.json [--accept-below-ideal "why"]] [--diff OLD.json] [--json]
 """
 import argparse
 import collections
@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+IDEAL = 4096                              # (docs/RELEASE_POLICY.md) the XIP band a re-baseline may not spend from
 TEXT = ".text"
 CONST_SECTION = "1"                       # (readelf index) .text, where -Oz puts the constants too
 LABEL = re.compile(r"^([A-Za-z_][A-Za-z_0-9.]*):$")
@@ -163,12 +164,25 @@ def report(elf, dis_path, top):
             "symbols": {name: {"size": size, "kind": kind} for _, size, name, kind, _ in syms}}
 
 
+def xip_free():
+    """the XIP window's free bytes, from the map the build just wrote (resource_map.py -> resources.json)"""
+    path = ROOT / "build" / "resources.json"
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text()).get("regions", {}).get("XIP", {}).get("free")
+    except (ValueError, OSError):
+        return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("--elf", default=str(ROOT / "build" / "felucca.elf"))
     ap.add_argument("--dis", default=str(ROOT / "build" / "felucca.dis"))
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--save")
+    ap.add_argument("--accept-below-ideal", metavar="WHY",
+                    help="save the snapshot even though the XIP window is under the ideal band (recorded in the file)")
     ap.add_argument("--diff", help="a snapshot written by --save to compare against")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--relocs", action="store_true", help="(FASE 1/7) the relocation bill, by section and target")
@@ -178,8 +192,24 @@ def main(argv=None):
         raise SystemExit(f"xip_audit: no such ELF: {elf} (build first)")
     snap = report(elf, dis, a.top)
     if a.save:
+        # (v3.0.5) A RE-BASELINE IS NOT AN ACCOUNTING ENTRY. The snapshot is the zero the gate measures growth against,
+        # so saving it while the window is under the ideal band turns every byte of debt into "the new normal" and the
+        # gate goes green on the next commit no matter what it cost. v2.42.57 did exactly that with +160 B. The ideal
+        # band is a condition of the save now: recover the bytes, or say in the file why they are being spent.
+        free = xip_free()
+        if free is not None and free < IDEAL and not a.accept_below_ideal:
+            raise SystemExit(
+                f"xip_audit: refusing to save the snapshot: the XIP window has {free} B free, "
+                f"{IDEAL - free} B under the ideal band ({IDEAL} B).\n"
+                f"  Recover the bytes first (the gate cannot see growth once the snapshot moves), or pass\n"
+                f"  --accept-below-ideal \"why these bytes are spent\" and the reason is written into the snapshot.")
+        snap["xip"] = {"free": free, "ideal": IDEAL,
+                       "under_ideal": None if free is None else max(0, IDEAL - free),
+                       "accepted_below_ideal": a.accept_below_ideal}
         Path(a.save).write_text(json.dumps(snap, indent=1, sort_keys=True) + "\n")
-        print(f"xip_audit: snapshot saved to {a.save}")
+        print(f"xip_audit: snapshot saved to {a.save}"
+              + (f" (accepted below the ideal band: {free} B free, {IDEAL - free} B short)"
+                 if free is not None and free < IDEAL else ""))
     if a.diff:
         old = json.loads(Path(a.diff).read_text())
         oldx = {k: v["size"] for k, v in old["symbols"].items()}

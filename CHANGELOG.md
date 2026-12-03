@@ -1,3 +1,13 @@
+## v3.0.5 — El snapshot de XIP ya no se puede mover por debajo de la banda ideal sin decirlo
+
+Revisión crítica del re-basado de v2.42.57: **sí absorbió crecimiento que debía recuperarse**. El snapshot pasó de
+575 512 B de `.text` (v2.42.56) a 575 672 B (+160 B) y desde entonces el gate no puede ver esos bytes; la ventana
+quedó en 3 878 B libres, 218 bajo la banda ideal, y ningún commit posterior podía marcarlo como deuda.
+
+`tools/xip_audit.py --save` **se niega a escribir el snapshot si la ventana está bajo 4 096 B libres**; si la deuda se
+acepta a conciencia, `--accept-below-ideal "razón"` la escribe dentro del snapshot (`free`, `ideal`, `under_ideal`,
+razón). Regla documentada en `docs/RELEASE_POLICY.md`. Sin cambios de firmware: `.text` y RAM como en v3.0.4.
+
 ## v3.0.4 — Fuzzing y ASan/UBSan corridos, y la guarda de presets puesta al día
 
 La fase 7/7 pedía fuzzing y sanitizadores; faltaban. Corridos con el árbol de v3.0.3:

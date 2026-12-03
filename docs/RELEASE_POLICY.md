@@ -222,3 +222,29 @@ esa es toda la fase en bytes: constantes **110 616 → 109 036 B**, imagen **581
 15 696 de 15 696. El código sigue siendo la pared: 260 B de margen de llamada, y una página con el gráfico mediano
 (668 B) no entra. `tools/budget.py --gate` hace cumplir además un tope de código XIP por módulo
 (`tests/module_budget.json`), y `tools/cost_estimate.py` estima el coste antes de escribir.
+
+## El snapshot de XIP es una deuda, no un cero móvil (v3.0.5)
+
+`tests/xip_gate.py` mide el crecimiento de cada sección contra `tests/xip_snapshot.json`. Mover ese snapshot con
+`tools/xip_audit.py --save` **no es contabilidad: es una amnistía**. Todo lo que creció deja de existir para el gate,
+que en el commit siguiente pasa en verde sin importar cuántos bytes costó. El caso que lo destapó es v2.42.57: el
+snapshot se re-basó con `.text` en 575 672 B, **+160 B** sobre los 575 512 B de v2.42.56, y la deuda que ese re-basado
+absorbió es la que hoy deja la ventana en 3 878 B libres, 218 por debajo de la banda ideal.
+
+**La regla, desde v3.0.5, la hace cumplir el propio `--save`:**
+
+1. Se puede re-basar **sólo con la ventana XIP en la banda ideal (4 096 B libres)**. Si está por debajo, el comando
+   sale con error y no escribe nada.
+2. Si el crecimiento es deliberado y la deuda se acepta a conciencia, hay que decirlo:
+   `tools/xip_audit.py --save tests/xip_snapshot.json --accept-below-ideal "para qué son esos bytes"`. La razón y las
+   cifras (`free`, `ideal`, `under_ideal`) quedan escritas en el snapshot, así que el próximo que lo lea ve la deuda
+   sin tener que reconstruirla desde el historial de git.
+3. El suelo de publicación (`resources_test`, 2 560 B) **no se toca** y el `xip_gate` sigue exigiendo la reserva de
+   3 072 B: esta regla se suma, no reemplaza. La banda ideal deja de ser "reportada" para el único camino que podía
+   gastarla sin que nadie mirara.
+
+**Lo que la propia herramienta dice que hay para recuperar** (v3.0.4, `xip_audit.py`): **372 B** en funciones con
+stream de instrucciones idéntico (`mut_rr`/`grr`/`dk_rr` 64 B, `xp_kt`/`snd_trk`/`drw_part` 60 B, `set_engine`/
+`apply_preset`, `fx_eq_sqrt_gain_q24`/`fx_eq_gain_q24`, `gch`/`chance`…) y **192 B** en ventanas de constantes
+duplicadas (`N_CLEN` <-> `N_FM6_ALG`). Alcanza para pagar los 218 B sin sacrificar nada, y es el trabajo pendiente
+antes del próximo re-basado.
