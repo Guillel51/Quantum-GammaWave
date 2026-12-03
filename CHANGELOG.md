@@ -1,3 +1,9 @@
+## v3.0.2 — El README del repositorio nombra Quantum GammaWave 3.0
+
+Se integra el cambio llegado a `main` (el README anunciaba v2.30.0) sobre la release v3.0.1, y se publica la
+versión que lo cubre: paquete, emulador, instalador, sitio y ambos SHA256SUMS, otra vez desde un solo commit.
+Sin cambios de código de firmware: `.text` y RAM quedan como en v3.0.1 (XIP 580 444 B, 3 862 libres).
+
 ## v3.0.1 — Una sola clave de víctima para el pool y para la pista
 
 `steal_scan` recalculaba el mérito de la víctima por su cuenta (`env_out × nivel`, y el gate sumado con otro peso)
