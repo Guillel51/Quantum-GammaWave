@@ -40,10 +40,11 @@ MEMORY
      * is gone; the 2 688 B the origin moves up are what the call window needs after the XIP code shrank
      * (5 612 B of the 8 192 required), and the length drops the same so the guard band at 0x01C76800
      * stays where it is. */
-    /* (FASE 1/3 2026-12-03) up 16 B, length down the same, guard band at 0x01C76800 unmoved: the legible floors
-     * of OP ENV and LFO CURVE added 12 B of XIP and the call window from the RAM code landed at 8 188 B, four short
-     * of the 8 192 the build requires. The RAM code itself is 3 940 B of this. */
-    RAMTEXT (rwx): ORIGIN = 0x01C73ED0, LENGTH = 0x2930   /* (FASE 6, 2.42.10) up 1 KiB, length down the same, the guard band at 0x01C76800 unmoved:
+    /* (FASE 1/3 2026-12-03) up 144 B in all (0x01C73EC0 -> 0x01C73F50), length down the same, the guard band at
+     * 0x01C76800 unmoved: the legible floors of OP ENV and LFO CURVE added 12 B of XIP, and the DSTYLE pack moved
+     * 1 218 B out of .text into the LZ4 blob, which grew the code a little and left the call window at 8 092.
+     * The RAM code itself is 3 940 B of what is left here. */
+    RAMTEXT (rwx): ORIGIN = 0x01C73F50, LENGTH = 0x28B0   /* (FASE 6, 2.42.10) up 1 KiB, length down the same, the guard band at 0x01C76800 unmoved:
                                                            * the four FX badges (the chorus, the phaser, the flanger, the
                                                            * distortion), the ENV's lit edge and the chorus pages' own
                                                            * rate grew the XIP code ~600 B and the call window fell to

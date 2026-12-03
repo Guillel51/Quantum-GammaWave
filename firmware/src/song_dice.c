@@ -57,8 +57,10 @@ enum { AR_UPDOWN, AR_ALBERTI, AR_GLASS, AR_PULSE, AR_WALK, AR_SEQ };   /* how th
 #define SC_MIX 4u
 #define SC_LYD 9u
 
+/* (FASE 1/3 2026-12-03) NO `name` POINTER. Nothing in the firmware ever read it (no ->name caller), and it was
+ * what kept this table out of the LZ4 pack: a pointer is a relocation and a packed copy could not be rebuilt by
+ * memcpy. Its 21 strings went with it; what is left is pure bytes, 60 per style. */
 typedef struct {
-    const char *name;
     uint8_t bpm_lo, bpm_hi, swing;
     uint8_t scale[4];
     int8_t prog[3][4];                                  /* scale degrees, a chord each (127: the progression ends) */
@@ -80,28 +82,32 @@ typedef struct {
 #define P_PADS {RL_PAD, RL_TEX, RL_LEAD, RL_BASS, RL_ARP}
 #define P_SONG {RL_BASS, RL_LEAD, RL_PAD, RL_ARP, RL_TEX}
 #define P_CLASS {RL_ARP, RL_PAD, RL_LEAD, RL_TEX, RL_BASS}
-static const dstyle_t DSTYLE[] = {
-    {"IDM", 86, 140, 10, {SC_PHRY, SC_HARM, SC_MIN, SC_DOR}, {{0, 5, 1, X}, {0, 3, 1, 5}, {0, 1, 5, 4}},
+/* the packing pass (build/preset_src.o) needs the bytes; the image does not: DSTYLE points at the decoded block */
+#if defined(QG_PRESET_SOURCE)
+__attribute__((used))
+#endif
+static const dstyle_t DSTYLE_SRC[] = {
+    {86, 140, 10, {SC_PHRY, SC_HARM, SC_MIN, SC_DOR}, {{0, 5, 1, X}, {0, 3, 1, 5}, {0, 1, 5, 4}},
      DS_IDM, 100, {KT_GLITCH, KT_CLICK}, BS_IDM, PS_SPARSE, VC_MIX, LM_MOTIF, AR_WALK, 0, 2, P_ARPS, 60,
      {EG_FM, EG_A, EG_PH}, {EG_FM, EG_PH, EG_LO}, {EG_PH, EG_LO, EG_FM}, {EG_FM, EG_LO, EG_PH}, {EG_NO, EG_LO, EG_PH},
      {4, 3}, {4, 5}, 1, 60},
-    {"DARK IDM", 78, 112, 14, {SC_PHRY, SC_HARM, SC_PHRY, SC_MIN}, {{0, X, X, X}, {0, 1, X, X}, {0, 5, 1, X}},
+    {78, 112, 14, {SC_PHRY, SC_HARM, SC_PHRY, SC_MIN}, {{0, X, X, X}, {0, 1, X, X}, {0, 5, 1, X}},
      DS_IDM, 90, {KT_GLITCH, KT_INDUS}, BS_DRONE, PS_SPARSE, VC_QUART, LM_SPARSE, AR_WALK, 0, 1, P_PADS, 60,
      {EG_FM, EG_PH, EG_A}, {EG_PH, EG_FM, EG_VO}, {EG_PH, EG_VO, EG_FM}, {EG_FM, EG_PH, EG_LO}, {EG_NO, EG_VO, EG_LO},
      {4, 3}, {5, 4}, 2, 75},
-    {"DARK MINIMAL", 122, 128, 4, {SC_MIN, SC_PHRY, SC_DOR, SC_MIN}, {{0, X, X, X}, {0, 5, X, X}, {0, 1, X, X}},
+    {122, 128, 4, {SC_MIN, SC_PHRY, SC_DOR, SC_MIN}, {{0, X, X, X}, {0, 5, X, X}, {0, 1, X, X}},
      DS_MINIMAL, 100, {KT_CLICK, KT_808}, BS_ROLL, PS_DUB, VC_9, LM_OSTINATO, AR_PULSE, 0, 1, P_DANCE, 40,
      {EG_A, EG_FM, EG_A}, {EG_PH, EG_A, EG_FM}, {EG_A, EG_PH, EG_FM}, {EG_FM, EG_A, EG_PH}, {EG_NO, EG_VO, EG_PH},
      {0, 4}, {1, 4}, 2, 60},
-    {"DUB TECHNO", 116, 124, 6, {SC_MIN, SC_DOR, SC_MIN, SC_MPEN}, {{0, X, X, X}, {0, 3, X, X}, {0, 5, 3, X}},
+    {116, 124, 6, {SC_MIN, SC_DOR, SC_MIN, SC_MPEN}, {{0, X, X, X}, {0, 3, X, X}, {0, 5, 3, X}},
      DS_DEEP, 100, {KT_SOFT, KT_808}, BS_SUB, PS_DUB, VC_9, LM_SPARSE, AR_PULSE, 0, 1, P_PADS, 0,
      {EG_A, EG_FM, EG_A}, {EG_A, EG_PH, EG_FM}, {EG_PH, EG_A, EG_VO}, {EG_FM, EG_A, EG_PH}, {EG_NO, EG_VO, EG_A},
      {4, 0}, {0, 4}, 2, 85},
-    {"DARK ELECTRO", 126, 134, 0, {SC_PHRY, SC_MIN, SC_HARM, SC_PHRY}, {{0, 0, 1, 0}, {0, 5, 1, X}, {0, X, X, X}},
+    {126, 134, 0, {SC_PHRY, SC_MIN, SC_HARM, SC_PHRY}, {{0, 0, 1, 0}, {0, 5, 1, X}, {0, X, X, X}},
      DS_ELECTRO, 100, {KT_ELECTRO, KT_808}, BS_PUMP, PS_STAB, VC_SUS, LM_OSTINATO, AR_UPDOWN, 1, 2, P_DANCE, 0,
      {EG_A, EG_FM, EG_PH}, {EG_A, EG_PH, EG_FM}, {EG_A, EG_PH, EG_VO}, {EG_A, EG_LO, EG_FM}, {EG_NO, EG_VO, EG_A},
      {1, 0}, {4, 1}, 1, 35},
-    {"ACID NIGHT", 124, 132, 4, {SC_PHRY, SC_HARM, SC_MIN, SC_DOR}, {{0, X, X, X}, {0, 1, X, X}, {0, 5, X, X}},
+    {124, 132, 4, {SC_PHRY, SC_HARM, SC_MIN, SC_DOR}, {{0, X, X, X}, {0, 1, X, X}, {0, 5, X, X}},
      DS_MINIMAL, 95, {KT_808, KT_HARD}, BS_ACID, PS_SPARSE, VC_QUART, LM_SPARSE, AR_PULSE, 1, 2, P_DANCE, 0,
      {EG_A, EG_A, EG_PH}, {EG_PH, EG_A, EG_FM}, {EG_A, EG_PH, EG_VO}, {EG_FM, EG_A, EG_PH}, {EG_NO, EG_VO, EG_PH},
      {0, 4}, {4, 1}, 2, 45},
@@ -111,46 +117,46 @@ static const dstyle_t DSTYLE[] = {
     /* (0.6.81, measured on Joy Division and Bauhaus: the kick on every beat, the hat on the offbeat eighths, the bass
      * repeating each note two to four eighths, one chord or two over four bars, major too (Love Will Tear Us Apart:
      * A, D), bright) */
-    {"POST PUNK", 118, 150, 0, {SC_MIN, SC_MAJ, SC_PHRY, SC_MIN}, {{0, X, X, X}, {0, 3, X, X}, {0, 5, X, X}},
+    {118, 150, 0, {SC_MIN, SC_MAJ, SC_PHRY, SC_MIN}, {{0, X, X, X}, {0, 3, X, X}, {0, 5, X, X}},
      DS_POSTPUNK, 100, {KT_SOFT, KT_808}, BS_HOOK, PS_POWER, VC_POWER, LM_SPARSE, AR_UPDOWN, 1, 2,
      {RL_BASS, RL_LEAD, RL_PAD, RL_TEX, RL_ARP}, 0,
      {EG_A, EG_A, EG_PH}, {EG_A, EG_PH, EG_FM}, {EG_A, EG_FM, EG_PH}, {EG_A, EG_PH, EG_FM}, {EG_NO, EG_A, EG_VO},
      {0, 1}, {1, 0}, 4, 55, 1},
-    {"BROKEN", 80, 100, 14, {SC_DOR, SC_MIN, SC_MEL, SC_DOR}, {{0, 3, X, X}, {0, X, X, X}, {0, 6, 3, X}},
+    {80, 100, 14, {SC_DOR, SC_MIN, SC_MEL, SC_DOR}, {{0, 3, X, X}, {0, X, X, X}, {0, 6, 3, X}},
      DS_BROKEN, 90, {KT_SOFT, KT_GLITCH}, BS_DRONE, PS_SPARSE, VC_QUART, LM_MOTIF, AR_WALK, 0, 1, P_SONG, 60,
      {EG_FM, EG_VO, EG_PH}, {EG_PH, EG_VO, EG_FM}, {EG_VO, EG_FM, EG_PH}, {EG_FM, EG_PH, EG_LO}, {EG_VO, EG_NO, EG_PH},
      {4, 3}, {0, 4}, 2, 65},
-    {"HYPNOTIC", 124, 130, 2, {SC_PHRY, SC_MIN, SC_DOR, SC_HARM}, {{0, X, X, X}, {0, X, X, X}, {0, 1, X, X}},
+    {124, 130, 2, {SC_PHRY, SC_MIN, SC_DOR, SC_HARM}, {{0, X, X, X}, {0, X, X, X}, {0, 1, X, X}},
      DS_DEEP, 100, {KT_CLICK, KT_808}, BS_BLIP, PS_DUB, VC_SUS, LM_OSTINATO, AR_PULSE, 1, 2, P_ARPS, 50,
      {EG_A, EG_FM, EG_PH}, {EG_PH, EG_A, EG_FM}, {EG_A, EG_PH, EG_LO}, {EG_A, EG_FM, EG_PH}, {EG_NO, EG_PH, EG_VO},
      {0, 4}, {5, 1}, 2, 55},
-    {"DEEP BREAKS", 108, 122, 8, {SC_MIN, SC_HARM, SC_DOR, SC_PHRY}, {{0, 5, X, X}, {0, 6, 5, X}, {0, 3, 1, X}},
+    {108, 122, 8, {SC_MIN, SC_HARM, SC_DOR, SC_PHRY}, {{0, 5, X, X}, {0, 6, 5, X}, {0, 3, 1, X}},
      DS_BREAK, 100, {KT_ELECTRO, KT_SOFT}, BS_ACID, PS_STAB, VC_9, LM_MOTIF, AR_UPDOWN, 1, 2, P_DANCE, 0,
      {EG_A, EG_PH, EG_A}, {EG_PH, EG_A, EG_FM}, {EG_A, EG_PH, EG_VO}, {EG_A, EG_FM, EG_PH}, {EG_NO, EG_VO, EG_PH},
      {1, 4}, {4, 1}, 1, 40},
-    {"SOUNDTRACK", 64, 92, 0, {SC_MIN, SC_DOR, SC_MEL, SC_MPEN}, {{0, 5, 3, 6}, {0, 3, X, X}, {0, 5, 2, 6}},
+    {64, 92, 0, {SC_MIN, SC_DOR, SC_MEL, SC_MPEN}, {{0, 5, 3, 6}, {0, 3, X, X}, {0, 5, 2, 6}},
      DS_SPARSE, 35, {KT_SOFT, KT_808}, BS_SUB, PS_SWELL, VC_ADD9, LM_SPARSE, AR_ALBERTI, 0, 1, P_PADS, 30,
      {EG_A, EG_FM, EG_PH}, {EG_A, EG_PH, EG_VO}, {EG_FM, EG_PH, EG_VO}, {EG_FM, EG_A, EG_PH}, {EG_NO, EG_VO, EG_PH},
      {4, 0}, {0, 4}, 2, 90},
-    {"HARD TECHNO", 138, 150, 0, {SC_PHRY, SC_MIN, SC_HARM, SC_PHRY}, {{0, X, X, X}, {0, 1, X, X}, {0, X, X, X}},
+    {138, 150, 0, {SC_PHRY, SC_MIN, SC_HARM, SC_PHRY}, {{0, X, X, X}, {0, 1, X, X}, {0, X, X, X}},
      DS_HARD, 100, {KT_HARD, KT_INDUS}, BS_RUMBLE, PS_STAB, VC_SUS, LM_OSTINATO, AR_PULSE, 1, 2, P_DANCE, 0,
      {EG_A, EG_PH, EG_A}, {EG_PH, EG_A, EG_FM}, {EG_A, EG_PH, EG_LO}, {EG_A, EG_PH, EG_FM}, {EG_NO, EG_NO, EG_PH},
      {1, 0}, {4, 2}, 2, 30},
-    {"SYNTH POP", 118, 130, 0, {SC_MIN, SC_DOR, SC_MIN, SC_PHRY}, {{0, 6, X, X}, {0, 3, X, X}, {3, 6, 0, 0}},
+    {118, 130, 0, {SC_MIN, SC_DOR, SC_MIN, SC_PHRY}, {{0, 6, X, X}, {0, 3, X, X}, {3, 6, 0, 0}},
      DS_NEWORD, 100, {KT_ELECTRO, KT_808}, BS_HOOK, PS_STAB, VC_TRIAD, LM_MOTIF, AR_SEQ, 1, 2,
      {RL_BASS, RL_ARP, RL_LEAD, RL_PAD, RL_TEX}, 0,
      {EG_A, EG_FM, EG_A}, {EG_A, EG_PH, EG_FM}, {EG_A, EG_FM, EG_PH}, {EG_FM, EG_A, EG_PH}, {EG_NO, EG_VO, EG_A},
      {0, 4}, {1, 2}, 1, 40},
-    {"MINIMAL SYNTH", 104, 132, 0, {SC_MIN, SC_DOR, SC_MIN, SC_PHRY}, {{0, X, X, X}, {0, X, X, X}, {0, 3, X, X}},
+    {104, 132, 0, {SC_MIN, SC_DOR, SC_MIN, SC_PHRY}, {{0, X, X, X}, {0, X, X, X}, {0, 3, X, X}},
      DS_RBOX, 100, {KT_808, KT_SOFT}, BS_SUICIDE, PS_DRONE, VC_POWER, LM_SPARSE, AR_PULSE, 0, 1,
      {RL_BASS, RL_PAD, RL_LEAD, RL_TEX, RL_ARP}, 0,
      {EG_A, EG_LO, EG_A}, {EG_A, EG_LO, EG_PH}, {EG_A, EG_VO, EG_A}, {EG_A, EG_LO, EG_PH}, {EG_NO, EG_LO, EG_A},
      {1, 0}, {2, 1}, 2, 50},
-    {"NEO CLASSICAL", 70, 112, 0, {SC_MIN, SC_DOR, SC_MAJ, SC_MEL}, {{0, 5, 3, 4}, {0, 3, 4, 0}, {0, 2, 5, 4}},
+    {70, 112, 0, {SC_MIN, SC_DOR, SC_MAJ, SC_MEL}, {{0, 5, 3, 4}, {0, 3, 4, 0}, {0, 2, 5, 4}},
      DS_NONE, 0, {KT_SOFT, KT_SOFT}, BS_SUB, PS_HOLD, VC_ADD9, LM_TINTI, AR_GLASS, 0, 1, P_CLASS, 50,
      {EG_FM, EG_PH, EG_A}, {EG_PH, EG_A, EG_VO}, {EG_FM, EG_PH, EG_VO}, {EG_FM, EG_PH, EG_A}, {EG_VO, EG_PH, EG_NO},
      {0, 4}, {0, 1}, 2, 70},
-    {"MAN MACHINE", 100, 124, 0, {SC_MIN, SC_MAJ, SC_DOR, SC_MIN}, {{0, X, X, X}, {0, 3, X, X}, {0, 3, 0, 4}},
+    {100, 124, 0, {SC_MIN, SC_MAJ, SC_DOR, SC_MIN}, {{0, X, X, X}, {0, 3, X, X}, {0, 3, 0, 4}},
      DS_KLING, 100, {KT_ELECTRO, KT_CLICK}, BS_SEQ, PS_HOLD, VC_TRIAD, LM_MECH, AR_SEQ, 1, 2,
      {RL_BASS, RL_LEAD, RL_ARP, RL_PAD, RL_TEX}, 0,
      {EG_A, EG_PH, EG_FM}, {EG_A, EG_PH, EG_FM}, {EG_A, EG_PH, EG_FM}, {EG_PH, EG_A, EG_FM}, {EG_VO, EG_NO, EG_PH},
@@ -158,35 +164,40 @@ static const dstyle_t DSTYLE[] = {
     /* (0.6.81) EBM (DAF, Nitzer Ebb, Front 242: a galloping sequenced bass, a hard machine, a shout), GOTHIC (Bauhaus,
      * Sisters of Mercy, the Cure: the bass singing, chorused chords, a big room), BREAKBEAT (the break and an acid
      * bass), IMPRESSION (Debussy, Ravel: lydian, ninths moving in parallel, arps like water, no beat or a breath) */
-    {"EBM", 112, 126, 0, {SC_PHRY, SC_MIN, SC_PHRY, SC_HARM}, {{0, X, X, X}, {0, X, X, X}, {0, 3, X, X}},
+    {112, 126, 0, {SC_PHRY, SC_MIN, SC_PHRY, SC_HARM}, {{0, X, X, X}, {0, X, X, X}, {0, 3, X, X}},
      DS_EBM, 100, {KT_HARD, KT_ELECTRO}, BS_EBM, PS_STAB, VC_POWER, LM_SPARSE, AR_SEQ, 1, 2,
      {RL_BASS, RL_LEAD, RL_ARP, RL_PAD, RL_TEX}, 0,
      {EG_A, EG_PH, EG_FM}, {EG_A, EG_PH, EG_FM}, {EG_VO, EG_A, EG_PH}, {EG_A, EG_PH, EG_LO}, {EG_NO, EG_VO, EG_LO},
      {0, 1}, {1, 2}, 2, 25},
-    {"GOTHIC", 98, 140, 0, {SC_MIN, SC_HARM, SC_PHRY, SC_MIN}, {{0, X, X, X}, {0, X, X, X}, {0, 5, X, X}},
+    {98, 140, 0, {SC_MIN, SC_HARM, SC_PHRY, SC_MIN}, {{0, X, X, X}, {0, X, X, X}, {0, 5, X, X}},
      DS_POSTPUNK, 100, {KT_SOFT, KT_808}, BS_HOOK, PS_SWELL, VC_TRIAD, LM_SPARSE, AR_UPDOWN, 1, 2,
      {RL_BASS, RL_PAD, RL_LEAD, RL_ARP, RL_TEX}, 0,
      {EG_A, EG_PH, EG_A}, {EG_A, EG_FM, EG_PH}, {EG_A, EG_FM, EG_PH}, {EG_PH, EG_A, EG_FM}, {EG_NO, EG_VO, EG_A},
      {1, 0}, {1, 4}, 4, 75, 1},
-    {"BREAKBEAT", 126, 140, 6, {SC_MIN, SC_DOR, SC_PHRY, SC_MIN}, {{0, X, X, X}, {0, 3, X, X}, {0, 6, X, X}},
+    {126, 140, 6, {SC_MIN, SC_DOR, SC_PHRY, SC_MIN}, {{0, X, X, X}, {0, 3, X, X}, {0, 6, X, X}},
      DS_BREAK, 100, {KT_ELECTRO, KT_HARD}, BS_ACID, PS_STAB, VC_9, LM_OSTINATO, AR_UPDOWN, 1, 2, P_DANCE, 0,
      {EG_A, EG_PH, EG_A}, {EG_PH, EG_A, EG_FM}, {EG_A, EG_PH, EG_VO}, {EG_A, EG_FM, EG_PH}, {EG_NO, EG_VO, EG_PH},
      {1, 0}, {2, 4}, 1, 40},
-    {"IMPRESSION", 60, 92, 0, {SC_LYD, SC_MAJ, SC_LYD, SC_MPEN}, {{0, 1, X, X}, {0, 3, X, X}, {0, 5, 1, X}},
+    {60, 92, 0, {SC_LYD, SC_MAJ, SC_LYD, SC_MPEN}, {{0, 1, X, X}, {0, 3, X, X}, {0, 5, 1, X}},
      DS_SPARSE, 30, {KT_SOFT, KT_SOFT}, BS_SUB, PS_SWELL, VC_9, LM_TINTI, AR_UPDOWN, 0, 1,
      {RL_PAD, RL_ARP, RL_LEAD, RL_TEX, RL_BASS}, 50,
      {EG_FM, EG_PH, EG_A}, {EG_FM, EG_PH, EG_A}, {EG_FM, EG_PH, EG_VO}, {EG_FM, EG_PH, EG_A}, {EG_VO, EG_PH, EG_NO},
      {4, 0}, {0, 4}, 2, 90},
     /* (0.6.81) DARKWAVE (Boy Harsher, measured: four on the floor, the snare on 2 and 4, the hat on the offbeat, a low
      * synth bass hammering its root in eighths, minor, one chord or two, a lot of room) */
-    {"DARKWAVE", 124, 136, 0, {SC_MIN, SC_PHRY, SC_DOR, SC_MIN}, {{0, X, X, X}, {0, 3, X, X}, {0, 6, X, X}},
+    {124, 136, 0, {SC_MIN, SC_PHRY, SC_DOR, SC_MIN}, {{0, X, X, X}, {0, 3, X, X}, {0, 6, X, X}},
      DS_DARK, 100, {KT_808, KT_ELECTRO}, BS_DARK, PS_HOLD, VC_TRIAD, LM_SPARSE, AR_PULSE, 1, 2,
      {RL_BASS, RL_PAD, RL_LEAD, RL_TEX, RL_ARP}, 0,
      {EG_A, EG_A, EG_PH}, {EG_A, EG_PH, EG_A}, {EG_A, EG_PH, EG_FM}, {EG_A, EG_PH, EG_FM}, {EG_NO, EG_VO, EG_A},
      {0, 1}, {1, 2}, 4, 50, 1},
 };
 #undef X
-#define NDSTYLE (sizeof DSTYLE / sizeof DSTYLE[0])
+#define NDSTYLE (sizeof DSTYLE_SRC / sizeof DSTYLE_SRC[0])
+/* (FASE 1/3) THE STYLES LIVE PACKED. DSTYLE_SRC is the table the compiler makes and tools/gen_lz4_tables.py packs;
+ * lz4_tab.c expands it into LOWBUF at boot, and DSTYLE is the view of it, the same shape every caller already used. */
+extern uint8_t DSTYLE_B[];
+static const dstyle_t *const DSTYLE = (const dstyle_t *)(const void *)DSTYLE_B;
+void lz4_tables_need(void);
 #define DSTYLE_IDM 2u
 #define DSTYLE_DARK 10u                                 /* (the first ten: the night's) */
 /* (0.6.80) the wave's four (POST PUNK, SYNTH POP, MINIMAL SYNTH, MAN MACHINE; 0.6.81: and EBM, GOTHIC, BREAKBEAT,
@@ -758,7 +769,9 @@ static const char *dice_seq(track_t *t)
 {
     static const char *const RN[RL_N] = {"SEQ DICED: DRUMS", "SEQ DICED: BASS", "SEQ DICED: PAD", "SEQ DICED: LEAD",
                                          "SEQ DICED: ARP", "SEQ DICED: TEXTURE"};
-    const dstyle_t *st = &DSTYLE[dstyle_pick()];
+    const dstyle_t *st;
+    lz4_tables_need();                       /* (FASE 1/3) the styles are the packed block now */
+    st = &DSTYLE[dstyle_pick()];
     uint32_t r, i, len, pr = rng() % 3u, lo = 0, cnt = 0, chord = 0;
     rng_state ^= fm1_ticks() * 2654435761u;
     if (!rng_state) rng_state = 0x1234567u;

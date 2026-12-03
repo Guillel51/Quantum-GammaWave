@@ -85,6 +85,10 @@ uint8_t FM6_FACTORY_B[LZ4_FM6F_LEN ? LZ4_FM6F_LEN : 1];
 uint8_t AI12_DATA_B[LZ4_AI12_LEN ? LZ4_AI12_LEN : 1];
 uint8_t AI16_DATA_B[LZ4_AI16_LEN ? LZ4_AI16_LEN : 1];
 uint8_t KC_DATA_B[LZ4_KC_LEN ? LZ4_KC_LEN : 1];
+/* (FASE 1/3 2026-12-03) THE DICE'S STYLES. 21 x 60 B of pure numbers that sat in XIP because one pointer in the
+ * struct made the section a relocation. LOWBUF has room (the styles are read by the main loop's dice, never by the
+ * audio ISR) and the boot expansion fills them; song_dice.c calls lz4_tables_need() before reading one. */
+uint8_t DSTYLE_B[LZ4_DS_LEN ? LZ4_DS_LEN : 1] __attribute__((section(".lowbuf")));
 
 static uint8_t lz4_tab_done;
 
@@ -153,6 +157,9 @@ void lz4_tables_init(void)
     if (LZ4_KC_CLEN)
         lz4_expand(KC_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN, LZ4_KC_CLEN);
+    if (LZ4_DS_CLEN)
+        lz4_expand(DSTYLE_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
+                   + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN, LZ4_DS_CLEN);
 }
 
 #endif

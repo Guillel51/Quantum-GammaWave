@@ -1,3 +1,15 @@
+## v2.42.25 — FASE 1/3: la tabla de estilos del dado, en el LZ4 que ya existía (−316 B de imagen)
+
+`dstyle_t` no daba bytes por empaquetado — sus 58 B numéricos por estilo ya eran de un byte —, pero tenía un
+`const char *name` que **ningún llamador leía**. Quitado ese puntero (y sus 21 cadenas), la tabla queda en 1 218 B
+de números puros y entra en el mecanismo que ya empaqueta fuentes, iconos y bancos de FM6: `gen_lz4_tables.py` la
+comprime a **973 B**, `lz4_tab.c` la expande al arranque en **LOWBUF** y `song_dice.c` la lee por `DSTYLE`.
+
+Verificado: el bloque decodificado es idéntico byte a byte a los 1 218 B del compilador (`sha256 2dea5aee…`) y el
+dado pasa sus 50 tiradas (`ui_test`, `UI_ONLY=dice_all UI_REPEAT_DICE=50`).
+
+Imagen **581 988 → 581 672** (−316, libre **2 634**); XIP código +112, constantes −428; alcance 8 204 → **8 220**
+con `RAMTEXT` 128 B arriba (guarda en 0x01C76800 intacta); LOWBUF libre 1 356 (suelo 1 024); RAM sin cambios.
 ## v2.42.24 — FASE 1/3: OP ENV y LFO CURVE conservan una forma legible en sus extremos
 
 El criterio del ataque del ENV (un suelo de 12 px, porque estos ejes son bocetos en píxeles) faltaba en dos

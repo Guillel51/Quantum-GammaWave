@@ -41,7 +41,10 @@ TABLES = [("FM6_ROMBANK", "LZ4_FM6"),
           # tables with no copy of their own: 8 176 B of .bss that the 96 KiB window has had since the presets
           # left it, for 504 B of XIP. Appended AFTER FM6_FACTORY so the offsets the firmware already uses do not
           # move, and every one of them goes through gen_lz4_tables' byte-for-byte round trip.
-          ("AI12_DATA", "LZ4_AI12"), ("AI16_DATA", "LZ4_AI16"), ("KC_DATA", "LZ4_KC")]
+          ("AI12_DATA", "LZ4_AI12"), ("AI16_DATA", "LZ4_AI16"), ("KC_DATA", "LZ4_KC"),
+          # (FASE 1/3 2026-12-03) the dice's style table. It was excluded for years because of its `name` pointer;
+          # that pointer was never read, so it went, and the 21 x 60 B of pure numbers now pack like the rest.
+          ("DSTYLE_SRC", "LZ4_DS")]
 
 
 def sections(obj):
