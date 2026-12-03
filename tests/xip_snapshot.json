@@ -11,9 +11,9 @@
   ".ram_text": 3792,
   ".ramdata": 6144,
   ".shstrtab": 115,
-  ".strtab": 37990,
-  ".symtab": 54720,
-  ".text": 576368,
+  ".strtab": 38021,
+  ".symtab": 54768,
+  ".text": 576832,
   "NULL": 0
  },
  "symbols": {
@@ -21,13 +21,9 @@
    "kind": "OBJECT",
    "size": 468
   },
-  ".L_MergedGlobals.2406": {
-   "kind": "OBJECT",
-   "size": 312
-  },
   ".L_MergedGlobals.2407": {
    "kind": "OBJECT",
-   "size": 508
+   "size": 312
   },
   ".L_MergedGlobals.2408": {
    "kind": "OBJECT",
@@ -47,7 +43,7 @@
   },
   ".L_MergedGlobals.2412": {
    "kind": "OBJECT",
-   "size": 504
+   "size": 508
   },
   ".L_MergedGlobals.2413": {
    "kind": "OBJECT",
@@ -55,23 +51,23 @@
   },
   ".L_MergedGlobals.2414": {
    "kind": "OBJECT",
-   "size": 452
+   "size": 504
   },
   ".L_MergedGlobals.2415": {
    "kind": "OBJECT",
-   "size": 480
+   "size": 452
   },
   ".L_MergedGlobals.2416": {
    "kind": "OBJECT",
-   "size": 448
+   "size": 480
   },
   ".L_MergedGlobals.2417": {
    "kind": "OBJECT",
-   "size": 496
+   "size": 448
   },
   ".L_MergedGlobals.2418": {
    "kind": "OBJECT",
-   "size": 384
+   "size": 496
   },
   ".L_MergedGlobals.2419": {
    "kind": "OBJECT",
@@ -99,27 +95,27 @@
   },
   ".L_MergedGlobals.2425": {
    "kind": "OBJECT",
-   "size": 388
+   "size": 384
   },
   ".L_MergedGlobals.2426": {
    "kind": "OBJECT",
-   "size": 480
+   "size": 388
   },
   ".L_MergedGlobals.2427": {
    "kind": "OBJECT",
-   "size": 372
+   "size": 480
   },
   ".L_MergedGlobals.2428": {
    "kind": "OBJECT",
-   "size": 428
+   "size": 372
   },
   ".L_MergedGlobals.2429": {
    "kind": "OBJECT",
-   "size": 496
+   "size": 428
   },
   ".L_MergedGlobals.2430": {
    "kind": "OBJECT",
-   "size": 256
+   "size": 496
   },
   ".L_MergedGlobals.2431": {
    "kind": "OBJECT",
@@ -139,23 +135,23 @@
   },
   ".L_MergedGlobals.2435": {
    "kind": "OBJECT",
-   "size": 260
+   "size": 256
   },
   ".L_MergedGlobals.2436": {
    "kind": "OBJECT",
-   "size": 277
+   "size": 260
   },
   ".L_MergedGlobals.2437": {
    "kind": "OBJECT",
-   "size": 288
+   "size": 277
   },
   ".L_MergedGlobals.2438": {
    "kind": "OBJECT",
-   "size": 304
+   "size": 288
   },
   ".L_MergedGlobals.2439": {
    "kind": "OBJECT",
-   "size": 320
+   "size": 304
   },
   ".L_MergedGlobals.2440": {
    "kind": "OBJECT",
@@ -163,33 +159,37 @@
   },
   ".L_MergedGlobals.2441": {
    "kind": "OBJECT",
-   "size": 324
+   "size": 320
   },
   ".L_MergedGlobals.2442": {
    "kind": "OBJECT",
-   "size": 336
+   "size": 324
   },
   ".L_MergedGlobals.2443": {
    "kind": "OBJECT",
-   "size": 392
+   "size": 336
   },
   ".L_MergedGlobals.2444": {
    "kind": "OBJECT",
-   "size": 432
+   "size": 392
   },
   ".L_MergedGlobals.2445": {
    "kind": "OBJECT",
-   "size": 436
+   "size": 432
   },
   ".L_MergedGlobals.2446": {
    "kind": "OBJECT",
-   "size": 480
+   "size": 436
   },
   ".L_MergedGlobals.2447": {
    "kind": "OBJECT",
    "size": 480
   },
   ".L_MergedGlobals.2448": {
+   "kind": "OBJECT",
+   "size": 480
+  },
+  ".L_MergedGlobals.2449": {
    "kind": "OBJECT",
    "size": 480
   },
@@ -221,39 +221,39 @@
    "kind": "OBJECT",
    "size": 72
   },
-  ".Lswitch.table.2397": {
+  ".Lswitch.table.2398": {
    "kind": "OBJECT",
    "size": 44
   },
-  ".Lswitch.table.2398": {
-   "kind": "OBJECT",
-   "size": 24
-  },
   ".Lswitch.table.2399": {
    "kind": "OBJECT",
-   "size": 48
+   "size": 24
   },
   ".Lswitch.table.2400": {
    "kind": "OBJECT",
-   "size": 104
+   "size": 48
   },
   ".Lswitch.table.2401": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 104
   },
   ".Lswitch.table.2402": {
    "kind": "OBJECT",
-   "size": 24
+   "size": 16
   },
   ".Lswitch.table.2403": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 24
   },
   ".Lswitch.table.2404": {
    "kind": "OBJECT",
-   "size": 12
+   "size": 16
   },
   ".Lswitch.table.2405": {
+   "kind": "OBJECT",
+   "size": 12
+  },
+  ".Lswitch.table.2406": {
    "kind": "OBJECT",
    "size": 36
   },
@@ -3667,7 +3667,7 @@
   },
   "draw_graph": {
    "kind": "FUNC",
-   "size": 5184
+   "size": 5186
   },
   "draw_graph.gr_key": {
    "kind": "OBJECT",
@@ -6720,6 +6720,10 @@
   "graph_wheel": {
    "kind": "FUNC",
    "size": 62
+  },
+  "graph_wtable": {
+   "kind": "FUNC",
+   "size": 366
   },
   "graph_y": {
    "kind": "FUNC",
@@ -12481,6 +12485,14 @@
    "kind": "FUNC",
    "size": 22
   },
+  "wt_pos": {
+   "kind": "FUNC",
+   "size": 56
+  },
+  "wt_preview": {
+   "kind": "FUNC",
+   "size": 60
+  },
   "wt_pts": {
    "kind": "FUNC",
    "size": 132
@@ -12495,7 +12507,7 @@
   },
   "wt_render": {
    "kind": "FUNC",
-   "size": 1420
+   "size": 1380
   },
   "xamt": {
    "kind": "FUNC",
