@@ -1,3 +1,15 @@
+## v2.42.34 — ETAPA 3/10: el tick de 10 kHz pierde su división, y el rojo del ISR queda medido
+
+`fm1_timer5_irq` sacaba su fase con `sub % 5u`: una división hardware del pi32v2 diez mil veces por segundo para un
+contador de 0 a 9. Ahora es una comparación y una selección, con los mismos ticks (USB en 0 y 5, UART en 2 y 7). Medido
+con el modelo estático del target: **1 318 → 1 298** de coste, 1 138 → 1 132 instrucciones, 621 → 606 en bucles y
+**2 → 1 divisiones**; XIP código 465 768 → **465 732 B**, imagen 581 264 → 581 228, `reach` 8 904 → 8 940.
+
+El rojo sigue abierto y el informe lo dice sin adornos: 1 298 contra un presupuesto de 500 no se cierra sin un
+recuento de ciclos en la unidad (el modelo cuenta instrucciones, no tiempo) y sin mover el frame de LEDs fuera del
+tick, que cambiaría la frecuencia del breathing de 910 Hz a la del bucle principal. En host: `isr_bench` 50–100 ns
+por tick y `load_test` 14,2 µs por bloque con EQ (plazo del aparato: 725 µs), ambos pasan.
+`docs/FASE_3_10_CPU_2026-12-03.md` tiene las cifras, las clases de medida y lo que queda para la etapa 4.
 ## v2.42.33 — el reintento de Pages que nunca corría
 
 v2.42.32 publicó su paquete y el workflow `pages` falló en `actions/deploy-pages@v4`; los pasos 10 y 11 —los dos
