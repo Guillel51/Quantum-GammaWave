@@ -1,3 +1,23 @@
+## v2.42.48 — MONO/TEXTO: la causa real, medida, y la política XIP en un solo número
+
+`theme_test` caía bajo MONO y el defecto estaba en el renderizador: `ramp()` construía el paso de cobertura con
+`ux_gray()`, que expande un nivel de 5 bits a los tres canales con **verde = v << 1**, así que su blanco es `0xFFDF`
+y no el `0xFFFF` que MONO usa como tinta. Un píxel al 100 % de cobertura salía un paso corto de verde. Ahora los dos
+extremos del ramp son exactos (0 % = fondo, 100 % = tinta) y sólo el interior es mezcla.
+
+`text_ref_test` era **otra cosa**, y se demostró con estadística antes de tocar nada: de 75 174 píxeles, tras el
+arreglo del endpoint quedaban 44 670, **todos en MONO** (0 en las otras 21 paletas), **0 con cambios en R o B**,
+**0 "otros"**, todos dentro de G=2R/B=R, 29 578 de ellos exactamente ±1 LSB de verde. Ese patrón es la firma de
+"neutro contra por canal": la **referencia** seguía mezclando MONO canal a canal porque sólo probaba `ux.mono`, y el
+firmware toma el camino de un canal para GREY **y** MONO desde ETAPA 7/10. Se corrigió el modelo de referencia (no
+el renderizador) y `text_ref_test` queda en **0 píxeles y 0 pines finales**. La comprobación de que no era el
+renderizador: al forzar MONO por canal en el firmware, GREY rompía con 51 797 diferencias.
+
+Política XIP unificada en las cuatro herramientas: **2 560 B suelo absoluto de publicación**, **3 072 B reserva
+recomendada**, **4 096 B ideal**. `xip_gate` imprime las tres bandas y falla bajo el suelo; `resources_test` publica
+en qué banda está; `budget.py` usa 2 560 como reserva y expone objetivo e ideal; `module_budget.json` lo documenta.
+Medido hoy: **4 466 B libres — banda ideal**.
+
 ## v2.42.47 — FASE 3/7: la cifra de 1 298 investigada y un perfil de carga que separa estático de host
 
 El tick de 10 kHz (`fm1_timer5_irq`) sigue marcando 1 295 frente al presupuesto de 500, y esta fase explica por qué

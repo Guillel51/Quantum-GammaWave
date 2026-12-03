@@ -182,6 +182,17 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
      * (tests/ui_render.c MONO: pixel 37,137 = be37). Both flat palettes take the one-channel path now, which is
      * what tools/gen_ui_palettes.py promises of them: set, never blended. */
     if (ux.mono || ux.bw) {
+        /* (FASE 3/7) THE TWO ENDS ARE EXACT. ux_gray(v) expands a 5-bit level onto all three channels, and its green
+         * is v << 1 -- 62 for white, not 63 -- because a 5-bit level cannot name every 6-bit one. That is fine for a
+         * mix of two greys (the eye cannot see the one step) but it is NOT fine at the ends: a glyph pixel at 100 %
+         * coverage must be the ink, and MONO's white is 0xFFFF, which ux_gray cannot produce. theme_test's assertion
+         * caught exactly that (0xFFDF for an ffff ink) and it is the renderer that was wrong, not the test. At 0 %
+         * the pixel is the background and at 100 % it is the ink, whatever the palette: the endpoints are not a
+         * blend. The interior keeps the one-channel path, which is what makes GREY and MONO neutral. */
+        if (pct <= 0)
+            return a;
+        if (pct >= 100)
+            return b;
         int32_t x = a >> 11, d = ((b >> 11) - x) * pct, v = x + (d + (d >= 0 ? 50 : -50)) / 100;
         return ux_gray((uint32_t)(v < 0 ? 0 : v > 31 ? 31 : v));
     }
@@ -1120,8 +1131,20 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg, uint16_t hot)
         int32_t w = cv[a];
         uint16_t ink = hot && a < 6u ? ux_mix(fg, hot, (6 - (int32_t)a) * 17) : fg;
         if (ux.mono || ux.bw) {                            /* (ETAPA 7/10) MONO keeps the neutral axis too */
-            int32_t x = bg >> 11;
-            out = ux_gray((uint32_t)(x + ((((ink >> 11) - x) * w + 128) >> 8)));
+            /* (FASE 3/7) THE ENDS OF THE RAMP ARE THE COLOURS THEMSELVES. ux_gray() puts a 5-bit level on the three
+             * channels with green = v << 1, so its white is 0xFFDF and not the 0xFFFF MONO's ink is: a glyph pixel
+             * the coverage says is fully inked came out one green step short, and theme_test's assertion caught it
+             * (`swap16(cv_px[2]) == ink` failed on MONO alone, after passing on every other palette). A pixel at
+             * w = 255 is the ink and at w = 0 the background; only the interior is a mix, and it keeps the
+             * one-channel path that makes GREY and MONO neutral. */
+            if (w <= 0)
+                out = bg;
+            else if (w >= 255)
+                out = ink;
+            else {
+                int32_t x = bg >> 11;
+                out = ux_gray((uint32_t)(x + ((((ink >> 11) - x) * w + 128) >> 8)));
+            }
         } else {
             for (k = 0; k < 3u; k++) {
                 int32_t x = (bg >> SH[k]) & MK[k], y = (ink >> SH[k]) & MK[k];

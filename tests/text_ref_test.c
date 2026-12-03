@@ -13,6 +13,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #define __attribute__(x)
 static void lcd_sync(void) {}
@@ -46,7 +47,13 @@ static void ref_ramp(uint16_t fg, uint16_t bg)
     const uint8_t *cv = ux.light ? CURVE_LIGHT : CURVE_DARK;
     for (uint32_t a = 0; a < 16u; a++) {
         uint32_t out = 0;
-        if (ux.mono) {
+        /* (mini 3/7) MONO IS A NEUTRAL PALETTE TOO. This model tested ux.mono alone, so it kept blending MONO per
+         * channel while the firmware has taken the one-channel path for GREY and MONO since ETAPA 7/10 -- the fix
+         * that stopped MONO's 46 % blends landing three steps off the axis. The model was stale, not the renderer:
+         * measured, all 44 670 of its differences were in MONO, all of them with R and B equal on both sides and
+         * green the only channel that moved (29 578 by one LSB), which is the fingerprint of the
+         * neutral-vs-per-channel blend and of nothing else. */
+        if (ux.mono || ux.bw) {
             int32_t x = bg >> 11, y = fg >> 11;
             rv[a] = ux_gray((uint32_t)(x + (((y - x) * (int32_t)cv[a] + 128) >> 8)));
             continue;
@@ -149,8 +156,11 @@ static int32_t ref_text(int32_t x, int32_t y, const aafont_t *f, const char *s, 
     return x + ((pen + 8) >> 4);
 }
 
+static uint32_t d_hist[32][3], d_green1[32][3], d_green[32][3], d_rb[32][3], d_other[32][3], d_rule[32][3];
+static int diag;
 int main(void)
 {
+    diag = getenv("QG_TEXT_DIAG") != NULL;
     const aafont_t *F[3] = {&AF_S, &AF_M, &AF_L};
     uint32_t n = 0, bad_px = 0, bad_pen = 0;
     for (uint32_t p = 0; p < NPALETTES; p++) {
@@ -165,9 +175,35 @@ int main(void)
                     cv_begin(W, H, bg);
                     e1 = cv_text(3, 2, F[f], STR[s], fg);
                     bad_pen += e0 != e1;
-                    for (uint32_t i = 0; i < W * H; i++) bad_px += swap16(cv_px[i]) != ref[i];
+                    for (uint32_t i = 0; i < W * H; i++) {
+                        uint16_t a = swap16(cv_px[i]), b = ref[i];
+                        if (a == b) continue;
+                        bad_px++;
+                        /* (mini 3/7) the diagnostic: what KIND of difference, never a change to what passes */
+                        if (diag) {
+                            int dr = (int)(a >> 11) - (int)(b >> 11), dg = (int)((a >> 5) & 63) - (int)((b >> 5) & 63),
+                                db = (int)(a & 31) - (int)(b & 31);
+                            d_hist[p][f]++;
+                            if (!dr && !db && (dg == 1 || dg == -1)) d_green1[p][f]++;
+                            else if (!dr && !db && dg) d_green[p][f]++;
+                            else if (!dg && !db && (dr || db)) d_rb[p][f]++;
+                            else d_other[p][f]++;
+                            if (!dr && !db && dg) d_rule[p][f] += (a >> 5 & 63) == 2 * (a >> 11) && (a & 31) == (a >> 11);
+                        }
+                    }
                     n++;
                 }
+    }
+    if (diag) {
+        for (uint32_t p = 0; p < NPALETTES; p++) {
+            uint32_t t = 0;
+            for (uint32_t f = 0; f < 3u; f++) t += d_hist[p][f];
+            if (!t) continue;
+            printf("%-7s %6u diff  S %5u M %5u L %5u | green +-1 LSB %5u, green other %5u, R/B only %5u, other %5u, G=2R&B=R %5u\n",
+                   UI_PALETTES[p].name, t, d_hist[p][0], d_hist[p][1], d_hist[p][2], d_green1[p][0] + d_green1[p][1] + d_green1[p][2],
+                   d_green[p][0] + d_green[p][1] + d_green[p][2], d_rb[p][0] + d_rb[p][1] + d_rb[p][2],
+                   d_other[p][0] + d_other[p][1] + d_other[p][2], d_rule[p][0] + d_rule[p][1] + d_rule[p][2]);
+        }
     }
     printf("text: %u strings x fonts x palettes against the mock renderer: %u end pens and %u pixels differ %s\n",
            n, bad_pen, bad_px, bad_pen || bad_px ? "FAIL" : "ok");

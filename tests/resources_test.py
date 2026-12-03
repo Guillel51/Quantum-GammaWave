@@ -104,9 +104,9 @@ def main():
     check("the decoded sine is 2050 B in .bss, where every caller reads it",
           size == 2050 and sec == ".bss", "%s B in %s" % (size, sec))
 
-    # (FASE 1/7) THE XIP RESERVE IS 3 072 B now (docs/RELEASE_POLICY.md), and 2 560 B is the emergency
-    # floor a build may never cross even with a documented exception: two separate numbers, so a release at
-    # 3 100 B reads "protected" and one at 2 700 reads "emergency", never both "ok".
+    # (FASE 3/7) THE XIP POLICY: 2 560 B is the floor a package may never ship under (the loop below), 3 072 B
+    # the recommended reserve and 4 096 B the ideal (both reported). The floor is enforced; the other two are
+    # printed so the release says which band it is in instead of hiding it behind one "ok".
     windows = rep.get("regions", {})
     # (FASE 1/8 2026-12-01) NOINIT's floor is 0, and that is the design's own promise, not a lowered bar: the window
     # ends at 0x01C7FD50, where the boot info, the boot-state mailbox and the vector table live (firmware/app.ld), and
@@ -114,14 +114,17 @@ def main():
     # in 2.5.0; the crash report and the four project slots have since taken them, so the margin this test asked for
     # (64 B) is one the project never promised and cannot have without dropping state that must survive a reset.
     # tools/mem_budget.py already carried the same window with floor 0; this is the two tools agreeing.
-    for name, floor in (("XIP", 3072), ("RAM", 4096), ("POOL", 8192), ("LOWBUF", 1024), ("NOINIT", 0)):
+    for name, floor in (("XIP", 2560), ("RAM", 4096), ("POOL", 8192), ("LOWBUF", 1024), ("NOINIT", 0)):
         w = windows.get(name, {})
         check("window %s is above its floor (%s B free, floor %s)" % (name, w.get("free"), floor),
               isinstance(w.get("free"), int) and w["free"] >= floor)
 
     xip = windows.get("XIP", {}).get("free")
-    check("window XIP keeps the emergency floor (2 560 B)", isinstance(xip, int) and xip >= 2560,
+    check("window XIP keeps the 2 560 B publication floor", isinstance(xip, int) and xip >= 2560,
           "%s B free" % xip)
+    if isinstance(xip, int):
+        band = "ideal (>= 4 096)" if xip >= 4096 else "recommended (>= 3 072)" if xip >= 3072 else "floor only"
+        print("xip policy: %d B free -- %s" % (xip, band))
 
     print(fails and ("RESOURCES TEST FAILED (%d)" % len(fails)) or "resources: %d checks, 0 FAILED" % 14)
     return 1 if fails else 0

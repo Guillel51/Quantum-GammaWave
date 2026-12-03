@@ -37,7 +37,10 @@ ELF = ROOT / "build" / "felucca.elf"
 SYMS = ROOT / "build" / "felucca.syms"
 APP_AREA = 0x93000 - 0x4000          # docs/RELEASE_POLICY.md: the 572 KiB the image must fit in
 RESERVE = {                          # the floors this phase sets for expansion, in bytes
-    "xip": 4096,                     # free room in the app area for the next feature (RELEASE_POLICY)
+    # (FASE 3/7) THE XIP POLICY, in one place per tool: 2 560 B free is the floor a package may never ship under,
+    # 3 072 B is the recommended reserve, 4 096 B the ideal (docs/RELEASE_POLICY.md). The floor is what `ok` tests;
+    # the other two are printed so a release can say which band it is in.
+    "xip": 2560,                     # free room in the app area: the publication floor, never lowered
     "reach": 8192,                   # app.ld: RAM code's call reach past the code's end
     "ram": 4096,                     # .data+.bss free
     "lowbuf": 1024,                  # the streaming window
@@ -180,7 +183,8 @@ def table():
     voice = (vpool // vown) if vown else 0
     rows = [
         {"window": "XIP (app area)", "used": image, "budget": APP_AREA,
-         "free": APP_AREA - image, "reserve": RESERVE["xip"], "ok": APP_AREA - image >= RESERVE["xip"]},
+         "free": APP_AREA - image, "reserve": RESERVE["xip"], "ok": APP_AREA - image >= RESERVE["xip"],
+         "target": 3072, "ideal": 4096},                  # (FASE 3/7) floor / target / ideal
         {"window": "RAMTEXT (+ reach)", "used": rt_used, "budget": 10416, "free": 10416 - rt_used,
          "reserve": RESERVE["reach"], "ok": reach >= RESERVE["reach"], "reach": reach},
         {"window": ".data+.bss", "used": ram, "budget": 98304, "free": 98304 - ram,

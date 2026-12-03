@@ -26,8 +26,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GROW_ONLY_DOWN = (".data", ".bss", ".pool", ".lowbuf", ".noinit", ".ram_text", ".c1_stacks")
 ALLOW_BYTES = 0                          # .text may not grow at all without a new snapshot
-RESERVE = 3072                           # (FASE 1/7) the XIP reserve every build must keep free in the app window
-EMERGENCY = 2560                         # .. and the floor no build may cross, exception or not
+RESERVE = 3072                           # (FASE 3/7) the recommended XIP reserve (docs/RELEASE_POLICY.md)
+EMERGENCY = 2560                         # .. the publication floor: no package may ship under it, ever
+IDEAL = 4096                             # .. and the ideal when the budget allows it (reported, not enforced)
 
 
 def snapshot(elf):
@@ -91,8 +92,8 @@ def main(argv=None):
         free, used, size = win.get("free"), win.get("used"), win.get("window")
         was = (old.get("sections", {}) or {}).get(".text")
         growth = (now - was) if was else 0
-        print(f"xip_gate: XIP {used} of {size} B, free {free} B; reserve {RESERVE} (+{free - RESERVE} B), "
-              f"emergency floor {EMERGENCY}; .text growth this build {growth:+d} B")
+        print(f"xip_gate: XIP {used} of {size} B, free {free} B; floor {EMERGENCY}, reserve {RESERVE} "
+              f"(+{free - RESERVE} B), ideal {IDEAL} ({(free - IDEAL):+d} B); .text growth this build {growth:+d} B")
         if not isinstance(free, int):
             bad.append("the XIP window has no free figure")
         elif free < EMERGENCY:
