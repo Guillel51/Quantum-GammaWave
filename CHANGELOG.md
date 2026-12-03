@@ -1,3 +1,17 @@
+## v2.42.52 — Fase 4/7: presupuesto consolidado por subsistema y estado medido del audio
+
+`docs/FASE_4_7_AUDIO.md` reúne por primera vez el presupuesto en una tabla: XIP **580 064/584 306** (4 242 B
+libres, banda ideal), RAM `.bss` **91 956 B** con **6 304 B** libres, LOWBUF **31 412/32 768** (1 356 B libres),
+NOINIT 0, CPU de audio estático (`BLOCK_PATH` 21 451, `DRUM_PATH` 1 001, `FM6_PATH` 400, tick 213 + escaneo
+1 021) y el perfil de host (min 286 / media 1 056 / máx 1 574 instrucciones por muestra sobre 69 presets).
+La reserva de crecimiento —4 242 B de XIP, 6 304 B de RAM y el POOL sobre 8 KiB— queda **intacta**: esta fase
+no consume margen recuperando funciones a costa de la seguridad.
+
+Sobre pops y transiciones la fase es explícita: lo que ya estaba (arranque por `voices_boot()` con el buffer
+en silencio, `ux_mix()` saturando por canal) se documenta como estado, y **no se declara resuelto** el pop de
+arranque, el click al activar motores, el cambio de preset ni el barrido de volumen: cada uno necesita una
+captura de la unidad o del emulador muestreando la salida, y aquí no hay ninguna.
+
 ## v2.42.51 — Los umbrales del tick quedan como estaban: el 500 de `fm1_timer5_irq` no se toca
 
 Tras partir el tick de 10 kHz, esta entrega corrige lo único que sí era una regresión de método: `fm1_timer5_irq`
