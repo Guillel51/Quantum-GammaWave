@@ -1,3 +1,19 @@
+## v2.42.56 — Fase 5/7, paso 3: las pruebas de polifonía, y una nota colgada no pasa
+
+`tests/poly_fase5_test.c` (ya en `run_tests.sh`) cubre lo que la fase pedía, sobre el asignador real y el bloque de
+audio real (`mix_block`): doce notas simultáneas, una decimotercera, un acorde largo de 200 bloques, seis pistas
+con dos notas cada una, cincuenta repeticiones de la misma tecla, notas sostenidas bajo una tirada rápida, el pedal
+de sustain, legato en MONO y una secuencia de 400 eventos. **20 comprobaciones, 0 fallos.**
+
+El criterio de nota colgada es el único honesto: después de cada escenario se manda *all notes off* y se corre la
+liberación hasta 20 000 bloques (~15 s); si el pool todavía suena, hay una nota que no termina. Los recuentos se
+hacen sobre `vpool`, no sobre el contador del monitor, y las voces en `stage 4` (ya apagándose) no cuentan para el
+tope de doce.
+
+Pendientes heredados de fases anteriores, revisados y anotados en `docs/FASE_5_7_POLY_TESTS_2026-12-03.md`:
+sostenuto separado de sustain, NOTE OFF fuera de orden desde MIDI externo, y la comparación de estrategias con
+material real (el arnés de host sale con `env_out = 0`). Ninguno bloquea el tope ni las pruebas de esta entrega.
+
 ## v2.42.55 — Fase 5/7, paso 2: robo de voces seleccionable, con las cuatro políticas medidas
 
 El asignador admite ahora cuatro políticas además de la publicada: **release** (la liberada más silenciosa),
