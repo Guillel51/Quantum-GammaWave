@@ -1,3 +1,21 @@
+## v2.42.35 — FASE 3.5: el empaquetador LZ4 planifica el bloque entero, y una puerta que impide volver a perder XIP
+
+`tools/lz4blk.py` gana `compress_opt()`: en vez del emparejador perezoso, calcula la coincidencia más larga de cada
+posición y una pasada hacia atrás sobre el coste exacto del token elige el parse más barato. El formato y el
+decodificador de la firmware no cambian; las ocho tablas empaquetadas pasan de **19 649 a 19 549 B** (rompiente: AF_L
+4 040→4 025, FM6_ROMBANK 912→892, FM6_FACTORY 627→610, DSTYLE 973→934), y con ellas las constantes de **110 704 a
+110 604 B** y la imagen de **581 228 a 581 128 B**. Código, RAM, POOL, LOWBUF y NOINIT no se mueven.
+
+La fase pedía 2 KB y **no los dio**: la auditoría medida dice por qué. `AF_S_DATA` está a 7,90 bits/byte (su techo es
+~500 B, no los 2 100 que estimaba el informe anterior), las tablas empaquetadas están a 100 B de su techo de formato,
+no hay duplicados de código más allá de 372 B ni duplicados de datos, y los 2 113 B que sí quedan (`TP` + `GP`) cuestan
+3 232 B de `.bss` que esta fase prohíbe gastar. `docs/FASE_3_5_XIP_2026-12-03.md` tiene cada medición, la clase de
+cada una y la decisión que queda en manos del dueño.
+
+Queda además la herramienta permanente: `tools/xip_audit.py` (secciones, mayores funciones y constantes, duplicados,
+snapshot y `--diff` símbolo a símbolo entre dos builds) y `tests/xip_gate.py`, que falla si `.text`, `.data`, `.bss`,
+el pool, el low buffer o el noinit crecen contra `tests/xip_snapshot.json`. Está enganchada a `tests/run_tests.sh` y a
+`tests/groups.sh`, así que ninguna fase futura puede costar XIP sin que se vea en el mismo commit.
 ## v2.42.34 — ETAPA 3/10: el tick de 10 kHz pierde su división, y el rojo del ISR queda medido
 
 `fm1_timer5_irq` sacaba su fase con `sub % 5u`: una división hardware del pi32v2 diez mil veces por segundo para un

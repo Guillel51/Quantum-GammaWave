@@ -809,6 +809,11 @@ run "target memory map: the ELF's RAM windows report their used and free bytes (
 run "engine size: which symbol belongs to which engine, XIP vs RAM, the map cross-check" python3 tests/engine_size_test.py
 run "engine size of this build: XIP and .data+.bss per engine (skips without build/felucca.syms)" \
     python3 tools/engine_size.py --strict --map --no-image
+# (FASE 3.5) THE XIP DOOR: the image against the snapshot in the tree, section by section, and .text byte by byte.
+# A change that grows .text, .data, .bss, the pool, the low buffer or the noinit stops here; one that wins XIP
+# passes and updates tests/xip_snapshot.json (tools/xip_audit.py --save) in its own commit.
+run "XIP audit: no section grew against tests/xip_snapshot.json (tools/xip_audit.py)" \
+    python3 tests/xip_gate.py
 
 # (JIANT 0.6.83) the audio path's CPU where proc_pid_rusage is missing (Linux): callgrind's exact counts, section by
 # section (each engine's heaviest preset, every REVERB TYPE, a full mix, the sequencer at its heaviest), against

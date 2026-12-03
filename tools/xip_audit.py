@@ -1,156 +1,180 @@
 #!/usr/bin/env python3
-"""The XIP audit: what every read-only constant costs and whether anything still points at it.
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+"""THE XIP AUDIT: where the bytes are, what changed, and what is duplicated.
 
-Why this exists
---------------
-The image budget is the only one this firmware cannot grow: 583 612 B of app slot, and `--gc-sections` already
-drops what nothing calls. So the question "what XIP data is unreachable?" has an uncomfortable answer that this
-tool makes measurable instead of guessed: with `-fdata-sections` on, the linker keeps exactly the read-only
-sections something references -- and the real cost of a constant is not whether it is referenced, but how many
-bytes it takes to *be* referenced (a hand-written table, a switch table, a font).
+(FASE 3.5, 2026-12-03) Every size phase so far started by reading `readelf` by hand and guessing which of the 1 500
+functions and 700 constant blobs was worth attacking. This tool answers that from the linked image, reproducibly:
 
-What it reports, all from the linked ELF and its map (class: TARGET AC791N, the toolchain's own output):
-  * every `.rodata.*` input section: its size, its symbol if it has one, and how many 32-bit words of the
-    image point into it (references found by address, which is how pi32v2 encodes them);
-  * DEAD: a section nothing in the image points into (a candidate for removal, and rare: gc did its job);
-  * the padding the output section pays to align each input section, which is bytes spent on nothing;
-  * per category totals (fonts, presets, curves, switch tables, everything else).
+  * per-section sizes (code, constants, RAMTEXT, .data/.bss, .pool, .lowbuf, .noinit);
+  * the biggest functions and the biggest constant objects;
+  * exact duplicate functions (same normalized instruction stream) and the bytes a merge could give back;
+  * duplicate constant windows between two named tables (a table copied into two modules);
+  * a JSON snapshot of every symbol's size, and `--diff OLD.json` to see what grew or shrank between two builds,
+    by symbol and by section. That is what `tests/xip_gate.py` uses to stop a commit that quietly costs XIP.
 
-Usage: python3 tools/xip_audit.py [--md docs/XIP_AUDIT.md]
-Exit status is 0 always: this is an audit, not a gate. `tools/build.py` keeps the budget.
+It reads only the ELF and the disassembly the build already writes (`build/felucca.dis`); it never runs the
+compiler and never changes a file unless `--save` is asked for.
+
+  xip_audit.py [--elf build/felucca.elf] [--dis build/felucca.dis] [--top N]
+               [--save build/xip_snapshot.json] [--diff OLD.json] [--json]
 """
-import os
+import argparse
+import collections
+import hashlib
+import json
 import re
-import struct
 import subprocess
 import sys
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ELF = os.path.join(ROOT, "build", "felucca.elf")
-MAP = os.path.join(ROOT, "build", "felucca.map")
-
-# A section name says a lot about what the bytes are for; the report groups them so the total is legible.
-CATS = [
-    ("fonts", ("AF_S", "AF_M", "AF_L", "AF_S_G", "ui_fonts", "GLYPH", "glyph")),
-    ("presets", ("preset", "PRESET", "ANALOG_PRESETS", "FM4_PRESET", "GENRE")),
-    ("curves", ("WT_", "FM6_", "SINE", "sine", "ENV_", "AI12", "AI16", "KC_", "UAC_FIR", "TP", "GP")),
-    ("switch tables", ("switch.table",)),
-]
+ROOT = Path(__file__).resolve().parents[1]
+TEXT = ".text"
+CONST_SECTION = "1"                       # (readelf index) .text, where -Oz puts the constants too
+LABEL = re.compile(r"^([A-Za-z_][A-Za-z_0-9.]*):$")
+INSN = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*(.*)$")
+SEC = re.compile(r"\s*\[\s*\d+\]\s+(\S+)\s+(\S+)\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)")
 
 
-def cat_of(name):
-    for c, keys in CATS:
-        for k in keys:
-            if k in name:
-                return c
-    return "other"
+def readelf(*args):
+    out = subprocess.run(["readelf", *args], capture_output=True, text=True)
+    if out.returncode:
+        raise SystemExit("xip_audit: readelf failed: " + out.stderr.strip())
+    return out.stdout
 
 
-def parse_map(path):
-    """[(section, address, size, object)] for every input section the map lists with a size."""
-    txt = open(path, encoding="utf-8", errors="replace").read()
+def sections(elf):
+    """{name: (addr, offset, size)} from `readelf -SW`"""
+    found = {}
+    for line in readelf("-SW", str(elf)).splitlines():
+        m = SEC.match(line)
+        if m:
+            found[m.group(1)] = (int(m.group(3), 16), int(m.group(4), 16), int(m.group(5), 16))
+    return found
+
+
+def symbols(elf):
+    """[(addr, size, name, kind, sec_index)] for every sized symbol the image defines"""
     out = []
-    pat = re.compile(r"^\s*(\.\S+)\s*\n?\s*0x([0-9a-fA-F]+)\s+0x([0-9a-fA-F]+)\s+(\S+)", re.M)
-    for m in pat.finditer(txt):
-        out.append((m.group(1), int(m.group(2), 16), int(m.group(3), 16), m.group(4)))
+    for line in readelf("-sW", str(elf)).splitlines():
+        f = line.split()
+        if len(f) < 8 or f[3] not in ("FUNC", "OBJECT") or f[6] == "UND":
+            continue
+        try:
+            size, addr = int(f[2]), int(f[1], 16)
+        except ValueError:
+            continue
+        if size:
+            out.append((addr, size, f[7], f[3], f[6]))
     return out
 
 
-def parse_symbols(path):
-    """[(name, address, size)] for the data symbols in the image (nm -S)."""
-    syms = []
-    p = subprocess.run(["/usr/bin/nm", "-S", path], capture_output=True, text=True)
-    for line in p.stdout.splitlines():
-        f = line.split()
-        if len(f) == 4 and f[3] not in (".text", ".data", ".bss"):
-            try:
-                syms.append((f[3], int(f[0], 16), int(f[1], 16)))
-            except ValueError:
-                pass
-    return syms
+def disassembly(path):
+    """{function: [normalized instruction text]} -- addresses and immediates normalized away"""
+    funcs, cur = {}, None
+    for line in path.read_text(errors="ignore").splitlines():
+        m = LABEL.match(line.strip())
+        if m:
+            cur = m.group(1)
+            funcs.setdefault(cur, [])
+            continue
+        m = INSN.match(line)
+        if m and cur is not None:
+            t = re.sub(r"0x[0-9a-f]+|\b\d+ <[^>]*>|<[^>]*>|#-?\d+", "#", m.group(3).strip())
+            funcs[cur].append(t)
+    return funcs
 
 
-def main():
-    if not os.path.exists(ELF) or not os.path.exists(MAP):
-        print("xip_audit: build/felucca.elf and build/felucca.map are needed (./build.sh)", file=sys.stderr)
-        return 1
-    img = open(ELF, "rb").read()
-    syms = parse_symbols(ELF)
-    secs = [s for s in parse_map(MAP) if s[0].startswith(".rodata") and s[2]]
-    total = sum(s[2] for s in secs)
+def report(elf, dis_path, top):
+    secs, syms = sections(elf), symbols(elf)
+    text_addr, text_off, text_size = secs[TEXT]
+    code = [s for s in syms if s[4] == CONST_SECTION and s[3] == "FUNC"]
+    const = [s for s in syms if s[4] == CONST_SECTION and s[3] == "OBJECT"]
+    print(f"xip_audit: {elf}")
+    for name in (TEXT, ".ram_text", ".c1_text", ".data", ".bss", ".pool", ".c1_stacks", ".lowbuf", ".noinit"):
+        if name in secs:
+            print(f"  section {name:12s} {secs[name][2]:7d} B")
+    print(f"  functions in .text      {len(code):5d}   {sum(s[1] for s in code):7d} B")
+    print(f"  constants in .text      {len(const):5d}   {sum(s[1] for s in const):7d} B")
+    print("  the biggest functions:")
+    for size, name in sorted(((s[1], s[2]) for s in code), reverse=True)[:top]:
+        print(f"    {size:6d} B  {name}")
+    print("  the biggest constant blobs:")
+    for size, name in sorted(((s[1], s[2]) for s in const), reverse=True)[:top]:
+        print(f"    {size:6d} B  {name}")
+    print(f"  duplicate functions (same instruction stream, >= 16 B):")
+    funcs = disassembly(dis_path) if dis_path and dis_path.exists() else {}
+    groups = collections.defaultdict(list)
+    for addr, size, name, kind, _ in code:
+        body = funcs.get(name)
+        if body and size >= 16:
+            groups[hashlib.md5("\n".join(body).encode()).hexdigest()].append((size, name))
+    dupes = 0
+    for g in sorted(groups.values(), key=lambda g: -sum(s for s, _ in g)):
+        if len(g) > 1:
+            g.sort(reverse=True)
+            dupes += sum(s for s, _ in g[1:])
+            print("    " + ", ".join(f"{n} ({s} B)" for s, n in g) + f" -> {sum(s for s, _ in g[1:])} B")
+    print(f"    a merge would give back {dupes} B")
+    print("  duplicate constant windows (>= 64 B, two differently named tables):")
+    seen, hits = {}, 0
+    for addr, size, name, kind, _ in sorted((s for s in const if s[1] >= 64), key=lambda s: -s[1]):
+        off = text_off + (addr - text_addr)
+        raw = Path(elf).read_bytes()[off:off + size]
+        for length in (512, 256, 128, 64):
+            step = max(1, size // length)
+            for i in range(0, max(1, size - length + 1), step):
+                h = hashlib.md5(raw[i:i + length]).digest()
+                if h in seen and seen[h][0] != name:
+                    print(f"    {length} B  {seen[h][0]}  <->  {name}")
+                    hits += 1
+                    break
+                seen.setdefault(h, (name,))
+            if hits and seen.get(h) == (name,) and size < length * 2:
+                break
+    if not hits:
+        print("    none")
+    return {"sections": {k: v[2] for k, v in secs.items()},
+            "symbols": {name: {"size": size, "kind": kind} for _, size, name, kind, _ in syms}}
 
-    # every 4-byte word of the image, as the addresses pi32v2 encodes: a reference is a word inside a section
-    words = struct.unpack_from("<%dI" % (len(img) // 4), img)
-    refs = {}
-    for name, addr, size, obj in secs:
-        lo, hi = addr, addr + size
-        n = 0
-        for w in words:
-            if lo <= w < hi:
-                n += 1
-        refs[(name, addr)] = n
 
-    # the address of each symbol, so a section gets a name a person recognises
-    def sym_at(addr):
-        best = "."
-        for nm, sa, sz in syms:
-            if sa <= addr < sa + sz and sz:
-                best = nm
-        return best
-
-    rows = sorted(secs, key=lambda s: -s[2])
-    by_cat = {}
-    dead = []
-    for name, addr, size, obj in rows:
-        c = cat_of(name + " " + sym_at(addr))
-        by_cat[c] = by_cat.get(c, 0) + size
-        if refs[(name, addr)] == 0:
-            dead.append((name, addr, size, obj))
-
-    # padding: the output section's size against the sum of its input sections
-    ro = [l for l in open(MAP, encoding="utf-8", errors="replace").read().splitlines() if re.search(r"^\s*\.rodata\s+0x", l)]
-    out_size = 0
-    if ro:
-        f = ro[0].split()
-        try:
-            out_size = int(f[2], 16)
-        except (IndexError, ValueError):
-            out_size = 0
-    pad = max(0, out_size - total) if out_size else 0
-
-    print("xip_audit: %d read-only sections, %d B in them, %d B of padding" % (len(rows), total, pad))
-    print("%-44s %-9s %8s %6s  %s" % ("section", "symbol", "bytes", "refs", "category"))
-    for name, addr, size, obj in rows[:28]:
-        print("%-44s %-9s %8d %6d  %s" % (name[:44], sym_at(addr)[:9], size, refs[(name, addr)], cat_of(name + " " + sym_at(addr))))
-    print()
-    for c in sorted(by_cat, key=lambda k: -by_cat[k]):
-        print("  %-14s %6d B  %4.1f %%" % (c, by_cat[c], 100.0 * by_cat[c] / total if total else 0.0))
-    print("  %-14s %6d B (padding / unnamed)" % ("overhead", pad))
-    print()
-    if dead:
-        print("DEAD sections (nothing points into them; gc left them for a reason worth knowing):")
-        for name, addr, size, obj in dead:
-            print("  %-40s %6d B  %s" % (name[:40], size, obj))
-        print("  %d B in %d sections" % (sum(d[2] for d in dead), len(dead)))
-    else:
-        print("DEAD sections: none. Every read-only byte is pointed at from the image.")
-
-    md = sys.argv[sys.argv.index("--md") + 1] if "--md" in sys.argv else None
-    if md:
-        with open(os.path.join(ROOT, md), "w", encoding="utf-8") as f:
-            f.write("# The XIP audit (AC791N build)\n\n")
-            f.write("Generated by `tools/xip_audit.py` from `build/felucca.elf` and `build/felucca.map`:\n")
-            f.write("class **TARGET**, the toolchain's own output, not an estimate.\n\n")
-            f.write("| | bytes |\n|---|---|\n")
-            f.write("| read-only sections | %d |\n| of which padding | %d |\n" % (total, pad))
-            for c in sorted(by_cat, key=lambda k: -by_cat[k]):
-                f.write("| %s | %d |\n" % (c, by_cat[c]))
-            f.write("\n| section | symbol | bytes | references | category |\n|---|---|---|---|---|\n")
-            for name, addr, size, obj in rows:
-                f.write("| `%s` | `%s` | %d | %d | %s |\n" % (name, sym_at(addr), size, refs[(name, addr)],
-                                                             cat_of(name + " " + sym_at(addr))))
-            f.write("\n**Dead sections: %d (%d B).**\n" % (len(dead), sum(d[2] for d in dead)))
-        print("xip_audit: wrote %s" % md)
+def main(argv=None):
+    ap = argparse.ArgumentParser(add_help=True)
+    ap.add_argument("--elf", default=str(ROOT / "build" / "felucca.elf"))
+    ap.add_argument("--dis", default=str(ROOT / "build" / "felucca.dis"))
+    ap.add_argument("--top", type=int, default=15)
+    ap.add_argument("--save")
+    ap.add_argument("--diff", help="a snapshot written by --save to compare against")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    elf, dis = Path(a.elf), Path(a.dis)
+    if not elf.exists():
+        raise SystemExit(f"xip_audit: no such ELF: {elf} (build first)")
+    snap = report(elf, dis, a.top)
+    if a.save:
+        Path(a.save).write_text(json.dumps(snap, indent=1, sort_keys=True) + "\n")
+        print(f"xip_audit: snapshot saved to {a.save}")
+    if a.diff:
+        old = json.loads(Path(a.diff).read_text())
+        oldx = {k: v["size"] for k, v in old["symbols"].items()}
+        rows = []
+        for name, v in snap["symbols"].items():
+            was = oldx.get(name, 0)
+            if was != v["size"]:
+                rows.append((v["size"] - was, name, was, v["size"]))
+        rows.sort()
+        grew = sum(d for d, _, _, _ in rows if d > 0)
+        shrank = sum(d for d, _, _, _ in rows if d < 0)
+        print(f"  changes against {a.diff}: {len(rows)} symbols, {shrank:+d} B shrank, {grew:+d} B grew, "
+              f"net {-shrank - grew:+d} B of XIP won")
+        for d, name, was, now in rows[:a.top]:
+            print(f"    {d:+6d} B  {name} ({was} -> {now})")
+        for name in sorted(set(old["sections"]) | set(snap["sections"])):
+            was, now = old["sections"].get(name, 0), snap["sections"].get(name, 0)
+            if was != now:
+                print(f"    section {name:12s} {was:7d} -> {now:7d} ({now - was:+d} B)")
+    if a.json:
+        print(json.dumps(snap, sort_keys=True))
     return 0
 
 

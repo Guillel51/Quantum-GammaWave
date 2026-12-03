@@ -142,7 +142,7 @@ def main(argv):
                              f"compressed copy could not be rebuilt by memcpy")
         off, size = secs[sym]
         raw = data[off:off + size]
-        packed = lz4blk.compress(raw)
+        packed = lz4blk.compress_opt(raw)
         if lz4blk.decompress(packed) != raw:                  # the blob has to reproduce the compiler's bytes
             raise SystemExit(f"gen_lz4_tables: {sym} does not survive the round trip")
         sizes[tag + "_LEN"] = size

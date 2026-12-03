@@ -151,6 +151,7 @@ run_target() {
     JIELI_TOOLCHAIN=$tl AC79_SDK=$sdk python3 tools/build.py
     python3 tests/target_budget.py
     python3 tests/memory_map_test.py
+    python3 tests/xip_gate.py                  # (FASE 3.5) no section grew against tests/xip_snapshot.json
 }
 
 # (FASE 8) THE PUBLISHED SITE, FROM OUTSIDE THE TREE. Every other group reads the checkout; a Pages

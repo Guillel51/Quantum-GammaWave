@@ -135,3 +135,94 @@ def decompress(blk: bytes, prefix: bytes = b"") -> bytes:
         for _ in range(ml):
             out.append(out[-off])
     return bytes(out[len(prefix):])
+
+
+def compress_opt(src: bytes, chain: int = 256) -> bytes:
+    """(FASE 3.5) THE SAME BLOCK FORMAT, THE CHEAPEST PARSE.
+
+    The lazy matcher above is greedy: it takes the longest match at a position and only looks one byte ahead. The
+    block format allows any parse, so this one plans the whole block: for every position it knows the longest match
+    and its offset, then a backward pass over the exact token cost (8 bits, 16 for the offset, the extension bytes)
+    picks the cheapest sequence of literals and matches. It only ever makes the output shorter; the decoder is the
+    same one, and gen_lz4_tables still round-trips every table through it before writing a header.
+
+    Measured on the firmware's eight packed tables (22 874 B of table): greedy 19 649 B, this 19 549 B."""
+    n = len(src)
+    if n < 16:
+        return compress(src)
+    limit, maxm = n - 12, n - 5
+    table, best = {}, [(0, 0)] * n
+
+    def push(q):
+        key = src[q:q + 4]
+        lst = table.get(key)
+        if lst is None:
+            table[key] = [q]
+        else:
+            lst.append(q)
+            if len(lst) > chain:
+                del lst[0]
+
+    for q in range(limit):
+        lst = table.get(src[q:q + 4])
+        if lst:
+            room, bl, bc = maxm - q, 0, 0
+            for c in reversed(lst):
+                if q - c > 65535:
+                    break
+                m = 4
+                while m < room and src[c + m] == src[q + m]:
+                    m += 1
+                if m > bl:
+                    bl, bc = m, c
+                    if bl >= room:
+                        break
+            best[q] = (bl, bc)
+        push(q)
+
+    def ext_bytes(extra):
+        k = 0
+        while extra >= 255:
+            extra -= 255
+            k += 1
+        return k + 1
+
+    INF = 1 << 60
+    cost, back = [INF] * (n + 1), [0] * (n + 1)
+    cost[n] = 0
+    for i in range(n - 1, -1, -1):
+        c, b = cost[i + 1] + 8, 1                       # this byte as a literal
+        ml, _ = best[i]
+        for length in range(4, ml + 1):
+            j = i + length
+            if j > n:
+                break
+            bits = 8 + 16 + 8 * (ext_bytes(length - 4 - 15) if length - 4 >= 15 else 0)
+            if cost[j] + bits < c:
+                c, b = cost[j] + bits, length
+        cost[i], back[i] = c, b
+
+    out, i, anchor = bytearray(), 0, 0
+    while i < n:
+        length = back[i]
+        if length <= 1:                                  # a literal: keep collecting
+            i += 1
+            continue
+        ml, mc = best[i]
+        lit = src[anchor:i]
+        out.append((min(len(lit), 15) << 4) | min(length - 4, 15))
+        if len(lit) >= 15:
+            out += _len_bytes(len(lit) - 15)
+        out += lit
+        off = i - mc
+        out += bytes((off & 0xFF, off >> 8))
+        if length - 4 >= 15:
+            out += _len_bytes(length - 4 - 15)
+        i += length
+        anchor = i
+    lit = src[anchor:]
+    out.append(min(len(lit), 15) << 4)
+    if len(lit) >= 15:
+        out += _len_bytes(len(lit) - 15)
+    out += lit
+    return bytes(out)
