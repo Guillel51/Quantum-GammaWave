@@ -1,4 +1,4 @@
-## v3.0.1 — Fase 6/7: la página NOISE tiene su dibujo, y el techo de código medido
+## v3.0.2 — Fase 6/7: la página NOISE tiene su dibujo, y el techo de código medido
 
 `SRC`, `MOVE` y `CHAR` de NOISE caían en el ser genérico. Ahora `graph_noise()` dibuja lo que `eng_noise.c`
 ejecuta: la fuente (catorce barras de una hash de `MODE` y `DENSE`, no de un reloj) y la respuesta del SVF con su
