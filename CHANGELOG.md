@@ -1,3 +1,20 @@
+## v2.42.49 — 2 048 B de RAM reales: `WT_COEF` deja de ser residente
+
+`WT_COEF[512]` eran **2 048 B de `.bss`** que sólo existían para construir `WT_GEN` una vez en el arranque y se
+quedaban ahí toda la vida de la unidad. Ahora `wt_coef()` lee cada amplitud del mapa de 64 bytes y de los 280
+valores Q30 guardados: para un índice cuenta los bits puestos por debajo (512 índices × 64 bytes, una vez, antes del
+primer bloque) y devuelve el valor, o 0 si el frame no lleva ese armónico. Los mismos enteros, la misma tabla, el
+mismo render.
+
+| | v2.42.48 | v2.42.49 |
+|---|---|---|
+| `.bss` | 94 048 B | **91 956 B (−2 092)** |
+| RAM libre (`.data+.bss`) | 4 256 B | **6 304 B (+2 048)** |
+| XIP libre | 4 466 B | 4 434 B (−32: el código del ayudante) |
+
+Pruebas: `wavetable_test` verde (mismas muestras, 11 ns por muestra y voz en host), barrido 218 × 22 con 0 lint y
+**3 264 goldens idénticos** (la tabla generada es la misma), `resources_test` 14/14 y `xip_gate` ok.
+
 ## v2.42.48 — MONO/TEXTO: la causa real, medida, y la política XIP en un solo número
 
 `theme_test` caía bajo MONO y el defecto estaba en el renderizador: `ramp()` construía el paso de cobertura con

@@ -51,12 +51,19 @@ static uint8_t wt_ready;
 /* (FASE 2/5, 2026-11-25) WT_COEF in .bss, 512 Q30 amplitudes expanded once from a 64-byte map and the 280 nonzero
  * values (1 184 B of XIP instead of 2 048 B). Same integers, same table, same render; the expansion is 512 mask
  * tests before the first wt_gen_init pass, never inside a block. */
-int32_t WT_COEF[WT_COEF_N];
-static void wt_coef_init(void)
+/* (mini 2/7) THE 2 048 B OF WT_COEF ARE NOT IN .bss ANY MORE. The 512 Q30 amplitudes exist to build WT_GEN at boot
+ * and for nothing else; expanding them into an array kept a boot-time scratch resident for the life of the unit.
+ * wt_coef() reads the amplitude from the 64-byte mask and the 280 stored values instead: for an index it counts the
+ * set bits below it (512 indices x 64 mask bytes, once, before the first block) and returns WT_COEF_NZ[count], or 0
+ * when the frame does not carry that harmonic. Same integers, same table, same render -- and 2 048 B of .bss back. */
+static int32_t wt_coef(uint32_t idx)
 {
     uint32_t i, n = 0;
-    for (i = 0; i < WT_COEF_N; i++)
-        WT_COEF[i] = (WT_COEF_MASK[i >> 3] >> (i & 7u)) & 1u ? WT_COEF_NZ[n++] : 0;
+    if (!((WT_COEF_MASK[idx >> 3] >> (idx & 7u)) & 1u))
+        return 0;
+    for (i = 0; i < idx; i++)
+        n += (WT_COEF_MASK[i >> 3] >> (i & 7u)) & 1u;
+    return WT_COEF_NZ[n];
 }
 
 /* a frame's point before its peak: the sum of that frame's sines (tools/gen_tables.py), Q15 */
@@ -65,7 +72,7 @@ static inline int32_t wt_raw(uint32_t f, uint32_t lim, uint32_t i)
     int64_t x = 0;
     uint32_t k;
     for (k = 1; k <= lim; k++)
-        x += (int64_t)WT_COEF[(k - 1u) * WT_FRAMES + f] * SINE[((k * i) & (WT_POINTS - 1u)) * 4u];
+        x += (int64_t)wt_coef((k - 1u) * WT_FRAMES + f) * SINE[((k * i) & (WT_POINTS - 1u)) * 4u];
     return (int32_t)(x >> 30);
 }
 
@@ -77,7 +84,6 @@ static void wt_gen_init(void)
     uint32_t l, f, i;
     if (wt_ready)
         return;
-    wt_coef_init();
     for (l = 0; l < WT_LEVELS; l++) {
         uint32_t lim = l == 0u ? 64u : l == 1u ? 16u : 5u;
         for (f = 0; f < WT_FRAMES; f++) {
