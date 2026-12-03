@@ -1,3 +1,32 @@
+## v2.42.44 — FASE 3/3: la matriz de pendientes, con su precio, y la puerta de XIP otra vez en verde
+
+La fase anterior cerró el bug de ENV y el cableado de los mini iconos, pero dejó `tests/xip_gate.py` en rojo: el
+`.text` había crecido **+16 B** (dos cadenas de etiqueta y su entrada en el mapa) y la puerta no admite crecer sin
+una base nueva. Se recuperaron retirando la entrada **M-WIDE** del `ICON_MAP`, que era redundante porque
+`param_icon()` ya contesta ese parámetro por id; el mapa cobra 12 B por entrada y su cadena, y el resultado es
+**+8 B** de un cambio deliberado, con la base reescrita por `tools/xip_audit.py --save` --el mecanismo que el
+propio `xip_gate` documenta-- sin tocar `ALLOW_BYTES` ni el suelo de 8 192 B de llamada RAM→XIP. Holgura hoy:
+**324 B** (8 516 de llamada), contra 260 B al empezar.
+
+`docs/FASE_3_3_MATRIZ_2026-12-03.md` es la matriz que el encargo pedía antes de tocar nada: una fila por
+pendiente de las diez etapas con su archivo, su estado (**cerrado** con prueba ejecutada, **bloqueado** con la
+cuenta del recurso, **sin medir** cuando hace falta la FM-1 física), la solución, el coste y la prueba de cierre.
+De ella salen las cuentas que importan: la curva de transferencia de DIST cuesta **616 B** y hoy hay 324, así que
+faltan 292 y la puerta prohíbe bajar el suelo para que entre; los cuatro motores candidatos (QUANTUM FORMULA,
+VOSIM, WAVEFOLD, RESONATOR LITE) no entran sin quitar otro, y el siguiente ahorro ya está localizado en el
+`switch` de 43 casos de `draw_graph`, que repite `cv_oy = 0;` en cada rama.
+
+La misma matriz fija el presupuesto permanente: 0 B de `.text` por entrega sin base justificada, ≥ 8 192 B de
+llamada, 2 048 B libres de imagen, ≤ 300 B por función de UI, ≤ 24 B por mini icono, ≤ 320 B por gráfica, ≤ 2 KB
+de `.bss` por motor, ≤ 1 600 instrucciones/muestra por animación y +10 % por módulo contra su línea base. Todo
+lo que necesita hardware queda marcado como no medido: POP de encendido, latencia NOTE ON→DAC, audio USB,
+MIDI/SysEx con teclado real, JEDEC de los dos chips e instalación sobre la unidad.
+
+Pruebas de esta entrega: build AC791N (imagen 580 064 B), `run_tests.sh` verde, 218 pantallas × 22 paletas con 0
+lint / 0 tintas sobre sí mismas / 0 px de alineación en 4 148 362 medidas, 3 481 goldens idénticos, `resources_test`
+13/13, `xip_gate` ok, `target_budget` ok, web y backup verdes, `install_test` verde (el restore V15 sigue
+saltándose sin el paquete), `check_fmhub` y `coherence_check` verdes.
+
 ## v2.42.43 — FASE 2/3: la subida de ENV existe, y las tarjetas FX dejan de ser genéricas
 
 El lado izquierdo de ENV no se veía con ATTACK bajo, y no era un problema de contraste ni de geometría: **no se

@@ -157,7 +157,7 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
         int32_t sh = q->h * 1000 / (1000 + k * q->sy);
         int32_t ox = q->x0 + k * q->dx, oy = q->y0 + (q->h - sh) - k * q->dy;
         uint16_t ink = qz_ink(q, k);
-        int32_t px = 0, py = 0, x;
+        int32_t px = 0, py = 0;
         /* (v2.25.0) THE COLUMN STEP IS NOT HOISTED, AND HERE IS WHY. `sw / (QZ_N - 1)` in the sample's x costs 162
          * integer divides a layer, and computing it once looked free -- it is not: `i * sw / (QZ_N - 1)` rounds
          * after the multiply, so every sample keeps its own fraction of the width, and `i * (sw / (QZ_N - 1))`
@@ -175,7 +175,6 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
          * one-pixel step to the next, so a vertical rise is a solid run of ink at any ATK, LFO rate or
          * MORPH shape. The cost is sw calls of a function that is a few adds; the page is drawn at 20..60
          * fps and this replaced 95 calls with ~210, measured in ui_render's cost pass. */
-        (void)x;
         for (i = 0; i < QZ_N; i++) {                /* the under-glow: what the front curve stands on */
             int32_t sx = ox + i * sw / (QZ_N - 1);
             int32_t y = oy + sh - qz_v[i] * sh / 1000;
@@ -230,12 +229,11 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
                      * thing on the page, the stack recedes in steps the way distance would. */
                     int32_t xx, y16 = py * 16, step16 = (y - py) * 16 / dx2, last = py;
                     for (xx = px; xx < sx; xx++) {
-                        int32_t yb = y16 >> 4, fr = y16 & 15;
+                        int32_t yb = y16 >> 4;
                         cv_line_a(xx, yb, xx, yb, ink, 100, 1);              /* its own row: the curve's ink */
                         cv_line_a(xx, yb + 1, xx, yb + 1, ink, 58, 1);       /* the stroke's weight */
                         if (yb != last)                                     /* the corner of the step: a quarter */
                             cv_line_a(xx, last, xx, last, ink, 42, 1);
-                        (void)fr;
                         last = yb;
                         y16 += step16;
                     }
