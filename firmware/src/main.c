@@ -27,7 +27,11 @@ extern uint32_t _hot_start[], _hot_end[], _hot_load[];   /* (0.6.78) core 0's ho
 void fm1_timer5_irq(void)
 {
     static uint32_t sub, owed;
-    uint32_t t0 = fm1_ticks(), ph = sub % 5u, usb_due = ph == 0u;   /* (FASE 1) the modulo once, not twice */
+    /* (ETAPA 3/10) NO HARDWARE DIVIDE IN THE 10 kHz TICK. `sub % 5u` was a divide (pi32v2's div unit, ~9 cycles
+     * by the budget model's weight) run 10 000 times a second for a phase that only counts 0..9: with sub in
+     * 0..9 the phase is sub - 5 * (sub >= 5), a compare and a select, and it means exactly the same ticks (0/5
+     * USB, 2/7 UART). Same behaviour, no divide. */
+    uint32_t t0 = fm1_ticks(), ph = sub >= 5u ? sub - 5u : sub, usb_due = sub == 0u || sub == 5u;
     fm1_timer5_ack();
     felucca_dbg.timer_irqs++;
     fm1_input_tick();
