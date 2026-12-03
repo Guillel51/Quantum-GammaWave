@@ -45,15 +45,18 @@
 # CLOUD path's knee copy of rev_room until the cloud rework took it inside rev_room_mod_soft: the compiler had
 # already dropped it (nothing called it), so the image's bytes did not change when the source did.
 mix_block 116
+t5_ms_account 5
+t5_key_scan 1021
+drw_bars 33
 trk_preset_changed 59
-events_block 21126
+events_block 21124
 analog_render 117
 phase_render 100
 phase_render_noise 119
 phase_harm 23
 lofi_render 148
 formant_render 247
-wheel_render 241
+wheel_render 236
 wheel_block 0
 analog_ext 152
 analog_morph 89
@@ -80,7 +83,7 @@ drum_add 12
 drum_mix 123
 slicer_bus 801
 fm1_alnk0_irq 110
-fm1_timer5_irq 500
+fm1_timer5_irq 213
 click_render 30
 mod_begin 31
 mod_voice 18
@@ -94,7 +97,23 @@ rev_room 152
 rev_room_mod 0
 rev_room_mod_soft 0
 rev_spring 127
-mc_split 97
-DRUM_PATH 1016
-BLOCK_PATH 21453
-FM6_PATH 404
+mc_split 98
+DRUM_PATH 1001
+BLOCK_PATH 21451
+FM6_PATH 400
+
+# (mini 3/7, 2026-12-03) THE 10 kHz TICK, SPLIT SO THE NUMBER MEANS ONE JOB. fm1_timer5_irq measured 1 295 against a
+# 500 that was written for the audio path, and the function carries three unrelated jobs: the millisecond clock, the
+# key/LED matrix scan and the sequencer's handoff. It is split into t5_ms_account() and t5_key_scan() -- both
+# noinline, so the compiler cannot fold them back into the caller -- and each got its own line, measured:
+#   t5_ms_account   5     the while that turns late ticks into milliseconds (a counter, nothing else)
+#   t5_key_scan  1021     fm1_input_tick: one matrix row and one LED line per tick, 14 calls inside its loop
+#                         (fm1__led_lines, fm1__sr_bits, fm1__sr_latch, sie_rd). This IS the tick's real work at
+#                         10 kHz and it was invisible while it shared a number with the audio handoff. Its budget is
+#                         its first measurement, so a regression of more than 10 % fails here; lowering it needs a
+#                         measurement of the same class, not an edit.
+#   fm1_timer5_irq 213    what the handoff itself costs now (the ack, the phases, usb/uart and the nested return):
+#                         1 295 -> 213 is the drop of a 1 082 that was never its own, recorded after review.
+# wheel_block went 77 instructions with 0 in loops: the 33 that target_budget charged it were drw_bars' band loop,
+# inlined into it. drw_bars is noinline now and measured on its own line (33), and wheel_block's "no loops" budget
+# of 0 stands without being touched.

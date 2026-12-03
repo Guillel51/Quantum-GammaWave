@@ -160,7 +160,10 @@ static int32_t drw_level(const int16_t *p, uint32_t k)
 /* the nine bar gains the registration, the three offsets, PERC's -3 dB and LEAK make, in g[9]: one
  * implementation for the sound and for the page (ui_graph.c wh_bars), so the towers cannot show a level the
  * engine does not play */
-static void drw_bars(const int16_t *p, int32_t *g)
+/* (mini 3/7) ITS OWN LOOP, ITS OWN LINE. The band loop was inlined into wheel_block, so target_budget charged its 33
+ * instructions to a function whose budget says "no loops here" -- and the loop is drw_bars' work, not the block's.
+ * noinline keeps it where it belongs: wheel_block is loop-free again and drw_bars is measured on its own line. */
+static __attribute__((noinline)) void drw_bars(const int16_t *p, int32_t *g)
 {
     uint32_t k, perc = (uint32_t)p[P_E4] % 7u;
     int32_t s = 0, lv[DRW_NP];

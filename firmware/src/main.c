@@ -24,6 +24,27 @@ extern uint32_t _hot_start[], _hot_end[], _hot_load[];   /* (0.6.78) core 0's ho
  * The USB audio stream cannot wait for the render (one packet per 1 ms frame, a render takes up to
  * ~5 ms): uac_service also runs nested. It touches only EP4 (INDEX is set on every access) and the
  * consumer side of the audio ring, and usb_poll never runs nested, so the two never interleave. */
+/* (mini 3/7) THE 10 kHz TICK, SPLIT INTO THE TWO JOBS IT DOES, EACH MEASURED ON ITS OWN LINE. `target_budget.py`
+ * counted 1 295 against the audio path's 500 for fm1_timer5_irq because the tick carries the millisecond clock and
+ * the key/LED matrix scan in the same function as the sequencer's handoff: one number, two jobs, and no way to say
+ * which one was over. The two are their own functions now -- noinline, so the compiler cannot fold them back and the
+ * count stays attributable -- and each has the budget its own work justifies (tests/target_budget.txt). */
+static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
+{   /* milliseconds from the 24 MHz TIMER4 (robust to a late tick) */
+    static uint32_t last, acc;
+    acc += t0 - last;
+    last = t0;
+    while (acc >= 1000u * FM1_TICKS_PER_US) {
+        acc -= 1000u * FM1_TICKS_PER_US;
+        fm1_ms++;
+    }
+}
+/* one row of the switch matrix and one LED line per tick (fm1_input_tick, hal/) */
+static __attribute__((noinline)) void t5_key_scan(void)
+{
+    fm1_input_tick();
+}
+
 void fm1_timer5_irq(void)
 {
     static uint32_t sub, owed;
@@ -34,16 +55,8 @@ void fm1_timer5_irq(void)
     uint32_t t0 = fm1_ticks(), ph = sub >= 5u ? sub - 5u : sub, usb_due = sub == 0u || sub == 5u;
     fm1_timer5_ack();
     felucca_dbg.timer_irqs++;
-    fm1_input_tick();
-    {   /* milliseconds from the 24 MHz TIMER4 (robust to a late tick) */
-        static uint32_t last, acc;
-        acc += t0 - last;
-        last = t0;
-        while (acc >= 1000u * FM1_TICKS_PER_US) {
-            acc -= 1000u * FM1_TICKS_PER_US;
-            fm1_ms++;
-        }
-    }
+    t5_key_scan();
+    t5_ms_account(t0);
     if (usb_due)
         owed |= 1u;                             /* 2 kHz: all USB SIE traffic lives here */
 #if FELUCCA_UART

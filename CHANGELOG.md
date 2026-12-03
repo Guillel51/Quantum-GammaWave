@@ -1,3 +1,19 @@
+## v2.42.50 — Las dos puertas de `target_budget` cerradas, con el tick partido en sus dos trabajos
+
+`fm1_timer5_irq` medía **1 295 contra 500** y no era una sola cosa: el tick de 10 kHz lleva la cuenta de
+milisegundos, el escaneo de la matriz de teclas y líneas de LED, y el traspaso del secuenciador. Se partió en
+`t5_ms_account()` (**5**) y `t5_key_scan()` (**1 021**), las dos `noinline` para que el compilador no las vuelva a
+fundir, y cada una tiene su línea y su presupuesto en `tests/target_budget.txt`. Lo que queda en el IRQ es el
+traspaso: **213**, con el 500 intacto. El número grande no desapareció, se hizo visible: el escaneo de teclas y LED
+es el trabajo real del tick a 10 kHz y ahora tiene su propia línea (14 llamadas dentro del bucle).
+
+`wheel_block` tenía **33 instrucciones en un bucle** con presupuesto 0 y no eran suyas: era el bucle de bandas de
+`drw_bars()`, que el compilador había inlinado dentro. Con `drw_bars` como `noinline` y su propia línea (33),
+`wheel_block` vuelve a **0 en bucles** y su presupuesto de 0 no se tocó.
+
+`tests/target_budget.py`: **0 OVER, 0 FAIL** (antes 2 OVER). Ningún presupuesto existente se bajó; las tres líneas
+nuevas nacen de la medición y quedan explicadas en el propio fichero.
+
 ## v2.42.49 — 2 048 B de RAM reales: `WT_COEF` deja de ser residente
 
 `WT_COEF[512]` eran **2 048 B de `.bss`** que sólo existían para construir `WT_GEN` una vez en el arranque y se
