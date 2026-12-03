@@ -1,3 +1,13 @@
+## v2.42.51 — Los umbrales del tick quedan como estaban: el 500 de `fm1_timer5_irq` no se toca
+
+Tras partir el tick de 10 kHz, esta entrega corrige lo único que sí era una regresión de método: `fm1_timer5_irq`
+se había re-basado de 500 a 213. Un umbral no se baja porque el trabajo se haya mudado a otra función. Vuelve a
+**500** y lo medido queda en 213; las dos partes que salieron tienen sus líneas propias, nacidas de la medición:
+`t5_ms_account` **5** y `t5_key_scan` **1 021** (el escaneo de matriz y LED, 14 llamadas dentro del bucle).
+`drw_bars` conserva su línea propia (**33**) y `wheel_block` sigue en **0 en bucles** con su presupuesto de 0.
+
+`tests/target_budget.py`: **0 OVER, 0 FAIL** con el fichero de umbrales intacto salvo las tres líneas nuevas.
+
 ## v2.42.50 — Las dos puertas de `target_budget` cerradas, con el tick partido en sus dos trabajos
 
 `fm1_timer5_irq` medía **1 295 contra 500** y no era una sola cosa: el tick de 10 kHz lleva la cuenta de
