@@ -3449,6 +3449,98 @@ int main(int argc, char **argv)
             printf("%3d %6d\n", k, wt_preview(40, 0, (uint32_t)k * 44739243u));
         return 0;
     }
+#ifndef QG_NO_SPROBE
+    if (argc > 1 && !strcmp(argv[1], "--sbench")) {   /* (ETAPA 8) the arithmetic the motion adds, alone */
+        int32_t g[16];
+        unsigned i;
+        clock_t t0;
+        track_t *t = &trk[0];
+        set_engine_of(t, ENGI_ADDITIVE);
+        t->p[P_E0] = 64; t->p[P_E3] = 0; t->p[P_XID[0]] = 100;
+        t0 = clock();
+        for (i = 0; i < 1000000u; i++) { ad_t[0].eph = i * 4096u; ad_motion(t, g); }
+        printf("ad_motion  %6.1f ns/call (1e6 calls, host x86 cc -O1)\n",
+               (double)(clock() - t0) * 1e9 / (double)CLOCKS_PER_SEC / 1e6);
+        t0 = clock();
+        for (i = 0; i < 1000000u; i++) ad_gains(t->p, 0, g);
+        printf("ad_gains   %6.1f ns/call (the still spectrum it replaces)\n",
+               (double)(clock() - t0) * 1e9 / (double)CLOCKS_PER_SEC / 1e6);
+        set_engine_of(t, 7);
+        drw_bars(t->p, drw_t[0].g);
+        t0 = clock();
+        for (i = 0; i < 1000000u; i++) { drw_t[0].am[0] = (int32_t)(20000u + (i & 1023u) * 12u); drw_motion(t, tune_inc(60 * 16), g); }
+        printf("drw_motion %6.1f ns/call (nine bars + the rotor's amplitude)\n",
+               (double)(clock() - t0) * 1e9 / (double)CLOCKS_PER_SEC / 1e6);
+        t0 = clock();
+        for (i = 0; i < 1000000u; i++) drw_bars(t->p, g);
+        printf("drw_bars   %6.1f ns/call (the still registration it replaces)\n",
+               (double)(clock() - t0) * 1e9 / (double)CLOCKS_PER_SEC / 1e6);
+        return 0;
+    }
+#endif
+    if (argc > 1 && !strcmp(argv[1], "--scost")) {    /* (ETAPA 8) the cost of the two moving pages */
+        static const char *const N[4] = {"add_partial", "add_char", "wheel_tone", "wheel_char"};
+        unsigned s, i;
+        for (s = 0; s < 4u; s++) {
+            unsigned scr = 0, k;
+            clock_t t0;
+            for (k = 0; k < S_COUNT; k++)
+                if (!strcmp(S_NAME[k], N[s])) { scr = k; break; }
+            state();
+            setup(scr);
+            pal(UI_QUANTUM_INDEX);
+            trk[0].p[P_XID[0]] = 100;                     /* EVOLVE on: the walk is the measured path */
+            trk[0].p[P_E7] = 2;                            /* ROTOR FAST on the WHEEL pages */
+            draw(scr);
+            t0 = clock();
+            for (i = 0; i < 2000u; i++) {
+                ui.frame++;
+                draw(scr);
+            }
+            printf("%-12s %6.1f us/frame (host x86, cc -O1; ratio only)\n", N[s],
+                   (double)(clock() - t0) * 1e6 / (double)CLOCKS_PER_SEC / 2000.0);
+        }
+        return 0;
+    }
+#ifndef QG_NO_SPROBE
+    if (argc > 1 && !strcmp(argv[1], "--sprobe")) {   /* (ETAPA 8) SPECTRAL MOTION: what the pages read */
+        int32_t g[8], h[9], rq[8], p0 = 0, p1 = 0, sum = 0;
+        int k, moved = 0;
+        track_t *t = &trk[0];
+        set_engine_of(t, ENGI_ADDITIVE);
+        t->p[P_E0] = 64;                               /* SPECTRUM half way along the road */
+        t->p[P_E3] = 0;                                /* no STRETCH: harmonic ratios */
+        t->p[P_XID[0]] = 0;                            /* EVOLVE 127: still */
+        ad_t[0].eph = 0;
+        p0 = ad_motion(t, g);
+        printf("ADDITIVE still   pr %3d  g", p0);
+        for (k = 0; k < 8; k++) { printf(" %5d", g[k]); sum += g[k]; }
+        printf("  sum %d\n", sum);
+        t->p[P_XID[0]] = 100;                          /* EVOLVE 27: the walk is on */
+        ad_t[0].eph = 0;
+        p0 = ad_motion(t, g);
+        ad_t[0].eph = 0x00200000u * 110u;              /* a fifth of the cycle later */
+        p1 = ad_motion(t, h);
+        printf("ADDITIVE moved   pr %3d -> %3d  g", p0, p1);
+        for (k = 0; k < 8; k++) { printf(" %5d", h[k]); if (h[k] != g[k]) moved++; }
+        printf("  bars moved %d/8\n", moved);
+        set_engine_of(t, 7);                          /* 7: WHEEL (core.h N_ENGNAME) */
+        t->p[P_E0] = 9;                                /* a registration with every bar */
+        drw_bars(t->p, drw_t[0].g);
+        drw_t[0].am[0] = drw_t[0].am[1] = 32767;       /* ROTOR OFF: the still registration */
+        drw_motion(t, tune_inc(60 * 16), h);
+        printf("WHEEL    still  g");
+        for (k = 0; k < 9; k++) printf(" %5d", h[k]);
+        printf("\n");
+        drw_t[0].am[0] = 22000;                        /* the high rotor swinging */
+        drw_t[0].am[1] = 16000;                        /* and the low one */
+        drw_motion(t, tune_inc(60 * 16), h);
+        printf("WHEEL    rotors g");
+        for (k = 0; k < 9; k++) printf(" %5d", h[k]);
+        printf("  (am %d / %d)\n", drw_t[0].am[0], drw_t[0].am[1]);
+        return 0;
+    }
+#endif
     static const char *const SHOW[] = {"GREY", "MONO", "GREEN", "PAPER", "NIGHT", "THERMAL", "GAMMA", "WRAITH", "QUANTUM"};   /* (NIGHT: #50, to review) */
     /* QG_DUMP=<screen>[,<palette>]: render one screen into /tmp/qg_dump.ppm for a visual review.
      * It is the same draw() the suite measures, so what it shows is what the panel gets; the

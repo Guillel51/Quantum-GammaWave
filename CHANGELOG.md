@@ -1,3 +1,22 @@
+## v2.42.41 — ETAPA 8/10: Spectral Motion, el espectro que suena
+
+La etapa 7 dejó pendiente la firma espectral animada. ADITIVO dibujaba el espectro **en el sitio que marca
+SPECTRUM**, sin EVOLVE, aunque el motor camina el perfil cada bloque con `ad_t[].eph`; WHEEL dibujaba la matrícula
+sola, sin la amplitud de rotor que `wheel_render` multiplica en cada barra. Las dos páginas se repintaban igual
+—la firma ya hasheaba esas fases— y el dibujo no se movía: trabajo de panel tirado.
+
+Entran dos accesos, sin FFT, sin buffer y sin estado nuevo, con la ley del motor y no una copia: `ad_motion()`
+(`eng_additive.c`) corre la aritmética de `add_block` sobre la fase viva y devuelve el sitio caminado, que la página
+PARTIAL escribe en su lectura de SPECTRUM; `drw_motion()` (`eng_wheel.c`) aplica a cada barra el
+`mulq15(T->g[k], T->am[r])` de `wheel_render`, con su *fold* y su cruce de rotor, en la nota a la que la página ya
+dibuja (C4). Medido con `--sprobe`: con EVOLVE en 27 el sitio camina 448 → 465 y cambian las 8 barras; con los
+rotores a 22 000/16 000 las barras de 8' bajan a 11 732 y la de 16' a 8 532, exactamente la ley del bloque.
+
+CPU (host x86, cc -O1): `ad_motion` 20 ns/llamada frente a los 20 de `ad_gains`, `drw_motion` 20 frente a los 40 de
+`drw_bars`; una llamada por frame, en el núcleo que dibuja. El coste de página sube porque las filas que cambian se
+envían de verdad (antes se repintaba el mismo dibujo). Goldens de píxeles idénticos: el barrido pinta con EVOLVE en
+127 y ROTOR en OFF, donde las dos funciones devuelven lo mismo que antes.
+
 ## v2.42.40 — ETAPA 7/10 (2/2): WAVETABLE dibuja su tabla; ANALOG, medido y fuera por presupuesto
 
 Cuatro motores caían en `graph_being`, el ser genérico, por no tener rama propia: ANALOG, VOICE, NOISE y WAVETABLE.

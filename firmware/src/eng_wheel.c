@@ -194,6 +194,27 @@ static void drw_bars(const int16_t *p, int32_t *g)
     }
 }
 
+/* (ETAPA 8) SPECTRAL MOTION: THE BARS AS THE BLOCK'S ROTORS LEAVE THEM.
+ *
+ * drw_bars() gives the registration's nine gains; what a voice plays is those gains times this block's rotor
+ * amplitude -- wheel_render's mulq15(T->g[k], T->am[r]) -- with the rotor picked by the bar's own frequency
+ * against DRW_XOVER and the same fold above ~6 kHz. This applies exactly that law to the page's own axis (x is
+ * the note increment the caller draws at: C4, the note the WHEEL pages already read their filter at), so the
+ * towers breathe with the rotors and stop when they stop. Read-only: no FFT, no buffer, no new state -- drw_t
+ * already keeps g[] and am[], and this only reads them once per frame on the drawing core. */
+void drw_motion(const track_t *t, uint32_t x, int32_t *g)
+{
+    const drw_trk_t *T = &drw_t[drw_part(t)];
+    uint32_t k;
+    for (k = 0; k < DRW_NP; k++) {
+        uint32_t inc = x;
+        while (inc > DRW_FOLD_LIM[k])
+            inc >>= 1;                                 /* wheel_render's fold, before the ratio */
+        inc = drw_ratio(k, inc);
+        g[k] = mulq15(T->g[k], T->am[inc < DRW_XOVER ? 0 : 1]);
+    }
+}
+
 /* PERC, CLICK: which bar the strike hits, its level Q15, the decay per block Q16 (CHARACTER 3's MORPH lengthens
  * it) and the click's level Q15: one implementation for the sound and for the page (ui_graph.c wh_tone) */
 static void drw_perc(const int16_t *p, int32_t *pk, int32_t *plev, uint32_t *pdec, int32_t *clk)

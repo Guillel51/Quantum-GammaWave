@@ -2798,11 +2798,13 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
  *   CHAR     LEAK's crosstalk drawn as side lobes on every bar (the same sum wheel_block makes), ROTOR+'s
  *            multiplying rings and P.DCY's tail length
  *
- * Every number read here is the one the DSP runs: ad_gains(), drw_bars() and drw_perc() are the engines' own
+ * Every number read here is the one the DSP runs: ad_motion(), drw_motion() and drw_perc() are the engines' own
  * functions (eng_additive.c, eng_wheel.c), not a second copy of their laws, so a bar cannot show a level the
- * voice does not play; drw_t[] is read only for the rotors' live phase and ad_t[].eph for EVOLVE's place. Nothing is random, no layer
- * moves on its own, and the signatures are extended below so a rotor or a drifting spectrum is redrawn while it
- * moves and a still page costs nothing. */
+ * voice does not play; drw_t[] is read only for the rotors' live phase and ad_t[].eph for EVOLVE's place.
+ * (ETAPA 8) SPECTRAL MOTION: the spectrum is the one the block is *playing*, not the one the knob names --
+ * ad_motion() walks EVOLVE on the engine's live phase and drw_motion() applies each rotor's amplitude to its
+ * bars -- and graph_signature() already hashes both phases, so the page is redrawn while it moves and a still
+ * page costs nothing. No FFT, no buffer, no new state. */
 
 /* (FASE 5/9) e^-x on x = i/4, 0..8: the spectral decay ADDITIVE's DECAY makes on harmonic k over 0.8 s
  * (the engine's own law: d -= d * (DECAY * k / 4) / 32768 a block, 1103 blocks) */
@@ -2845,13 +2847,13 @@ static void ag_slot(int32_t x, int32_t y, int32_t w, int32_t h)
     cv_rect(x, y, w, h, ux_mix(T_SURF, T_BG, 26));
     cv_rect(x, y + h - 1, w, 1, T_RAISE);
 }
-/* ADDITIVE's spectrum as the engine has it: partial k's gain (ad_gains, the block's own maths: the page shows
- * the level the voice plays, before any block has run too), its stretched ratio x 1024, and the peak for the
- * scale */
-static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq)
+/* ADDITIVE's spectrum as the engine has it: partial k's gain (ad_motion, the block's own maths with EVOLVE's
+ * walk on the live phase -- the level the voices are playing, and the place they are playing it at), its
+ * stretched ratio x 1024, the peak for the scale and that walked place, 0..889, in ad_shape's own units */
+static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq, int32_t *pr)
 {
     int32_t k, mx = 1, str = clamp((int32_t)t->p[P_E3], 0, 127);
-    ad_gains(t->p, (uint32_t)ad_part(t), g);
+    *pr = ad_motion(t, g);
     for (k = 0; k < 8; k++) {
         uint32_t r = (uint32_t)(k + 1) * 1024u +
                      ((uint32_t)((k + 1) * (k + 1)) - 1u) * (uint32_t)str * 48u / 127u;
@@ -2867,11 +2869,11 @@ static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq)
  * apart where they really sit, so a bell's eighth partial is seen to leave the octave it belongs to. */
 static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t c)
 {
-    int32_t k, x0 = 18, span = 202, base = 92, g[8], rq[8], pos[8], mx, prev = 0;
+    int32_t k, x0 = 18, span = 202, base = 92, g[8], rq[8], pos[8], mx, prev = 0, pr;
     int32_t tilt = clamp((int32_t)t->p[P_E1], 0, 127) - 64, dec = clamp((int32_t)t->p[P_E2], 0, 127);
     int hot = ui.hot_t && cur_page()->id[0] == P_E0;
     char b[24];
-    mx = ag_spec(t, g, rq);
+    mx = ag_spec(t, g, rq, &pr);
     for (k = 0; k < 8; k++)
         pos[k] = x0 + ag_lg2r(rq[k]) * span / 3166;
     /* the ruler: the octaves the partials would sit on if the spectrum were harmonic */
@@ -2915,7 +2917,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     }
     (void)prev;
     cv_text(14, 5, &AF_S, "SPECTRUM", T_MID);
-    fmt_int(b, clamp((int32_t)t->p[P_E0], 0, 127) * 100 / 127);
+    fmt_int(b, pr * 100 / (127 * (AD_NP - 1)));       /* (ETAPA 8) the walked place, not the knob's */
     cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
     str_cpy(b, "TILT ", sizeof b);
     fmt_int(b + 5, tilt);
@@ -2936,10 +2938,11 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
 {
     int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], mx, cut = clamp((int32_t)t->p[P_E4], 0, 127);
     int32_t res = clamp((int32_t)t->p[P_E5], 0, 127), drv = clamp((int32_t)t->p[P_E6], 0, 127);
-    int32_t sub = clamp((int32_t)t->p[P_E7], 0, 127), uc = 40 + cut * 920 / 127, x, px = 0, py = 0;
+    int32_t sub = clamp((int32_t)t->p[P_E7], 0, 127), uc = 40 + cut * 920 / 127, x, px = 0, py = 0, pr;
     int hot = ui.hot_t && cur_page()->id[0] == P_E4;
     char b[24];
-    mx = ag_spec(t, g, rq);
+    mx = ag_spec(t, g, rq, &pr);
+    (void)pr;
     for (k = 0; k < 8; k++) {                        /* the partial, where it lands on the cutoff's axis */
         int32_t u = AG_C4 + ag_lg2r(rq[k]) * AG_OCT / 1024, h = g[k] * 44 / mx;
         int32_t xc = x0 + clamp(u, 0, 1000) * (w - 1) / 1000;
@@ -3015,9 +3018,10 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
 {
     uint32_t k, part = (uint32_t)(t - trk) % NPART;
     int32_t ev = xamt(t->p, 0), ru = xamt(t->p, 1), pr = clamp((int32_t)t->p[P_E0], 0, 127);
-    int32_t g[8], rq[8], mx, x, cx;
+    int32_t g[8], rq[8], mx, x, cx, prw;
     char b[24];
-    (void)ag_spec(t, g, rq);
+    (void)ag_spec(t, g, rq, &prw);
+    (void)prw;
     mx = 1;
     for (k = 0; k < 8; k++)
         if (g[k] > mx)
@@ -3170,7 +3174,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     int32_t k, base = 74, x0 = 16, pitch = 24, g[9], hot = ui.hot_t && cur_page()->id[0] == P_E0;
     int32_t perc = (int32_t)((uint32_t)t->p[P_E4] % 7u), pk = perc ? 3 + ((perc - 1) & 1) : 9;
     char b[24];
-    drw_bars(t->p, g);
+    drw_motion(t, tune_inc(60 * 16), g);              /* (ETAPA 8) the rotor's amplitude on every bar */
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, lv = drw_level(t->p, (uint32_t)k);
         int32_t h = wh_hgt(g[k], 42), ing = k < 2 ? hot && ui.hot_col == 0u : k < 4 ? hot && ui.hot_col == 1u
@@ -3289,7 +3293,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
 {
     int32_t k, base = 66, x0 = 16, pitch = 24, leak = xamt(t->p, 0), g[9];
     char b[24];
-    drw_bars(t->p, g);
+    drw_motion(t, tune_inc(60 * 16), g);
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, h = wh_hgt(g[k], 40);
         int32_t prev = g[(k + 8) % 9], next = g[(k + 1) % 9];

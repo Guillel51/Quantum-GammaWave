@@ -150,6 +150,29 @@ void ad_gains(const int16_t *p, uint32_t part, int32_t *g)
     ad_shape(p, (uint32_t)(part % NPART), clamp(p[P_E0], 0, 127) * (AD_NP - 1), g);
 }
 
+/* (ETAPA 8) SPECTRAL MOTION: THE EIGHT GAINS THE BLOCK IS PLAYING, EVOLVE's walk included.
+ *
+ * ad_gains() answers for SPECTRUM alone, which is what a still page needed; with EVOLVE anywhere below 127 the
+ * spectrum drifts, add_block moves the profile each block, and the page kept drawing the place the knob names
+ * while the voices played another one -- the page was a still of the sound, not the sound. This runs the same
+ * arithmetic add_block does -- the walk on the engine's own phase (ad_t[].eph, state that already exists) and
+ * then ad_shape, the block's own maths -- so there is no second copy of any law, no FFT, no buffer and no state
+ * beyond what the engine already keeps. It returns the walked place in the units ad_shape takes, 0..889.
+ *
+ * Read-only and cheap by construction: it runs once per frame on the drawing core, not per sample, and it
+ * touches nothing the audio ISR writes except reading eph. */
+int32_t ad_motion(const track_t *t, int32_t *g)
+{
+    uint32_t part = ad_part(t);
+    const int16_t *p = t->p;
+    int32_t pr = clamp(p[P_E0], 0, 127) * (AD_NP - 1);
+    int32_t ev = xamt(p, 0);
+    if (ev)                                            /* add_block's own line, on the live phase */
+        pr = clamp(pr + ((sine_i(ad_t[part].eph) * ev) >> 14), 0, 127 * (AD_NP - 1));
+    ad_shape(p, part, pr, g);
+    return pr;
+}
+
 static void add_note_on(track_t *t, voice_t *v)
 {
     ad_vc_t *V = ad_slot(VSLOT(v));
