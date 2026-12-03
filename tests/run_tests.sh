@@ -162,6 +162,10 @@ case "${POLY:-12}" in
     *)  echo "poly: POLY=${POLY:?} (the measured profiles are 10 and 12)" >&2; exit 2 ;;
 esac
 fail=0
+mkdir -p build
+RUNOUT=$(mktemp build/qg-test.XXXXXX) || { echo "cannot create the run's output file"; exit 1; }
+trap 'rm -f "$RUNOUT"' EXIT
+
 # (2.16) A group that did not run is not a green result. Every "skip" here says so in the summary, and
 # STRICT_EMU=1 (CI, where emsdk is installed by the workflow) turns a skipped emulator group into a
 # failure: a run that cannot build the WASM must not look like a run that did and passed.
@@ -178,13 +182,17 @@ run() {
     # (FASE 2/9) A FAILING TEST IS REPORTED, NOT SWALLOWED BY `set -e`. A plain "$@" here exited the whole
     # script on the first failure (the suite stopped at the CPU-budget gate, and no later test ran, with no
     # summary); the if/else is the same command, the status still reaches `fail`, and the run goes on.
-    if "$@" > /tmp/qg-test.out 2>&1; then r=0; else r=$?; fi
-    cat /tmp/qg-test.out
+    # (FASE 2/3 2026-12-03) A FILE OF THIS RUN, NOT A PATH OF THE MACHINE. This wrote /tmp/qg-test.out: two runs
+    # of the suite at once (a CI matrix, a developer with a second shell) shared it, and on a host where the path
+    # already belonged to another user `> ` failed and every group was reported as a FAIL while `cat` printed that
+    # other project's output -- a suite that lies in both directions. mktemp makes it this run's own file.
+    if "$@" > "$RUNOUT" 2>&1; then r=0; else r=$?; fi
+    cat "$RUNOUT"
     [ "$r" = 0 ] && return 0
     fail=1
     echo "FAIL: $n"
     echo "::error::FAIL: $n"                    # the test's name, and the last lines it printed, in the annotations
-    tail -8 /tmp/qg-test.out | while IFS= read -r l; do
+    tail -8 "$RUNOUT" | while IFS= read -r l; do
         [ -n "$l" ] && echo "::error::$l"
     done
 }

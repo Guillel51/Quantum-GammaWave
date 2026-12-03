@@ -21,7 +21,22 @@ import sys
 SLOTS = 6
 TABLES = ["ANALOG_PRESETS", "PHASE_PRESETS", "LOFI_PRESETS", "FORMANT_PRESETS", "WHEEL_PRESETS", "DRUM_PRESETS",
           "NOISE_PRESETS", "FM6_PRESETS", "WT_PRESETS", "AD_PRESETS", "DIGITAL_PRESETS"]
-TOTAL = 310          # what the eleven tables hold (306 before v2.29.0's four new sounds)
+# (FASE 2/3 2026-12-03) NO HARDCODED TOTAL. This said 310 while the library had grown to 319 (DIGITAL's eight
+# presets, fm4_convert.c), so the suite was red on a tree that was right, and a stale constant is exactly the kind
+# of "the report says 311" gap this phase exists to close. The number comes from the generated header the firmware
+# itself sizes its .bss arrays from: one source of truth, and a missing header is an error, not a default.
+def library_total():
+    path = "build/gen/preset_counts.h"
+    try:
+        body = open(path, encoding="utf-8").read()
+    except OSError:
+        print("preset_slots: %s is missing: run tools/gen_preset_pack.py (or ./build.sh) first" % path)
+        return None
+    counts = [int(n) for n in re.findall(r"#define PRESET_N_\w+\s+(\d+)", body)]
+    return sum(counts) if counts else None
+
+
+TOTAL = library_total()
 
 
 def records(body):
@@ -51,7 +66,9 @@ for f in sorted(glob.glob("firmware/src/*.c")):
             if used > SLOTS:
                 print("preset_slots: %s: %s has %d entries in %d slots" % (f, table, used, SLOTS))
                 bad += 1
-if n != TOTAL:
+if TOTAL is None:
+    bad += 1
+elif n != TOTAL:
     print("preset_slots: read %d factory presets, the library has %d" % (n, TOTAL))
     bad += 1
 print("preset_slots: %d factory presets, all inside their %d slots" % (n, SLOTS))

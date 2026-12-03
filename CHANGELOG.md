@@ -1,3 +1,25 @@
+## v2.42.26 — FASE 2/3: la matriz de pendientes y la suite que podía mentir
+
+Auditoría cruzada de las ocho fases, los planes y los 347 documentos de `docs/`, con el presupuesto medido de
+verdad: quedan **2 634 B de imagen** pero sólo **28 B de código XIP** (el margen de llamada `reach` de `RAMTEXT`
+está en 8 220 de 8 192), y `RAMTEXT` termina en la banda de guarda `0x01C76800`. Todo lo que la fase intentó añadir
+como gráfico nuevo (`DIST`, +616 B) deja el build en rojo por esa pared; queda documentado, medido y revertido, no
+«pendiente» de palabra.
+
+Lo que sí se entregó, y no es cosmético: **`tests/run_tests.sh` escribía su salida en `/tmp/qg-test.out`**, un
+nombre fijo de la máquina. En un host donde ese fichero pertenece a otro usuario, cada grupo se marcaba FAIL y el
+`cat` imprimía el resultado de otro proyecto: la suite mentía en verde y en rojo. Reproducido (una pasada completa
+reportó `v2.41.0` y etiquetas 3.x) y corregido con un `mktemp` por ejecución, borrado en el `EXIT`.
+
+Matriz, inventario verificado (92 páginas, 69 con gráfico, 23 planas, 0 TODO/FIXME) y el coste de cada pendiente en
+Segundo defecto, mismo origen que el sitio sirviendo una versión vieja: `tests/preset_slots_test.py` tenía
+`TOTAL = 310` escrito a mano mientras la biblioteca tiene **319** (DIGITAL 8 incluidos), así que la suite estaba
+roja en un árbol correcto. Ahora el total se deriva de `build/gen/preset_counts.h`, el mismo header del que el
+firmware dimensiona sus arrays.
+
+Quedan dos fallos reales localizados y **no** arreglados aquí, anotados con evidencia en la matriz: el test de los
+16 kits de DRUM y 8 píxeles no neutros en GREY/MONO (`MONO/edit_phase 37,137 = be37`). Firmware sin cambios de
+comportamiento: la versión sube para que el paquete, el emulador, el instalador y el sitio sirvan un único árbol.
 ## v2.42.25 — FASE 1/3: la tabla de estilos del dado, en el LZ4 que ya existía (−316 B de imagen)
 
 `dstyle_t` no daba bytes por empaquetado — sus 58 B numéricos por estilo ya eran de un byte —, pero tenía un
