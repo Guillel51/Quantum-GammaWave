@@ -134,14 +134,10 @@ static void ad_shape(const int16_t *p, uint32_t part, int32_t pr, int32_t *g)
 static void add_block(track_t *t)
 {
     ad_trk_t *T = &ad_t[ad_part(t)];
-    const int16_t *p = t->p;
-    int32_t pr = clamp(p[P_E0], 0, 127) * (AD_NP - 1);   /* 0..889 */
-    int32_t ev = xamt(p, 0);
-    if (ev) {                                             /* (CHARACTER) EVOLVE: SPECTRUM drifts, slowly */
+    if (xamt(t->p, 0))                                    /* (CHARACTER) EVOLVE: SPECTRUM drifts, slowly */
         T->eph += 0x00200000u;                            /* ~1.4 s a cycle */
-        pr = clamp(pr + ((sine_i(T->eph) * ev) >> 14), 0, 127 * (AD_NP - 1));
-    }
-    ad_shape(p, ad_part(t), pr, T->g);
+    /* (ETAPA 8) one law, not two: ad_motion is the walk plus ad_shape, and the block and the page both run it */
+    (void)ad_motion(t, T->g);
 }
 
 /* the eight gains at SPECTRUM's own place, without EVOLVE's walk: what the UI draws (ui_graph.c ag_gains) */
