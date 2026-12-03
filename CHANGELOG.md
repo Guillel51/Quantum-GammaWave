@@ -1,3 +1,21 @@
+## v2.42.47 — FASE 3/7: la cifra de 1 298 investigada y un perfil de carga que separa estático de host
+
+El tick de 10 kHz (`fm1_timer5_irq`) sigue marcando 1 295 frente al presupuesto de 500, y esta fase explica por qué
+sin bajar el listón: la cuenta de `target_budget` son instrucciones en los bucles que emitió el compilador del
+AC791N — 1 127 en total, 603 en bucles, 19 llamadas dentro de ellos — y esos bucles son la **cuenta de milisegundos
+del tick**, el **escaneo de teclas y líneas de LED** y el traspaso anidado, no el mezclador. El presupuesto de 500 se
+fijó para el camino de audio; compararlos no compara lo mismo. Un ciclo real necesita el contador del FM-1, que este
+host no tiene.
+
+`tools/load_profile.py` (nuevo) publica el perfil con las dos únicas medidas que existen aquí, sin mezclarlas: coste
+estático del AC791N por camino (una voz 400, el bloque 21 453, drum 1 001, tick 1 295) y coste dinámico del host x86
+sobre los 69 presets (min 286, media 1 056, máx 1 574 instrucciones/muestra). Los escenarios de 6/12 voces y todo el
+FX a la vez quedan marcados como no medibles aquí: los publica `load_diag` en GLO > MONITOR en la unidad.
+
+También se intentó y se revirtió bajar el escaneo de teclas a 5 kHz: −3 puntos estáticos a cambio de cambiar un
+periférico. Y quedan **dos puertas en rojo sin tocar el presupuesto**: `fm1_timer5_irq` (+159 %) y `wheel_block`
+(33 instrucciones en un bucle donde no se admite ninguno).
+
 ## v2.42.46 — FASE 2/7: el informe de memoria por subsistema y los objetivos del plan como puertas
 
 Nota sobre los goldens: la línea base tenía **217 fotogramas `LARGE-LINE_*` obsoletos**. El barrido ya sólo pinta LARGE en FLAT (`ui_render.c`: LINE usa trazo tramado y no se puede medir en una pasada), así que esos fotogramas no se producían y sólo sobrevivían como ficheros viejos. La base queda en **3 264 fotogramas**, todos reproducidos y comparados: no se pierde cobertura, se retira la que ya no existe.
