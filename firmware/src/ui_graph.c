@@ -743,6 +743,12 @@ static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
      * level dot read the smoothed, flipped value, so a knob turn moves the picture the way it moves the sound. */
     int32_t sl = xamt(t->p, 2), inv = t->p[P_X3];
     uint32_t span = 0xFFFFFFFFu / (PANEL_W / 2u), ph = t->lfo_ph - (uint32_t)xp * span;
+    /* (FASE 1/3) THE SLEW KEEPS A FLOOR. At SLEW's top the one-pole's coefficient is 32767/2016 and the drawn wave
+     * collapsed onto the centre line: a flat stroke with a dot on it. The picture stops smoothing at 1/8 (coefficient
+     * 4 095, a visible wave), which is the same decision ENV's attack took -- the sketch keeps the shape legible at
+     * the extreme, and the page's own CURVE number still reads the value the engine runs. */
+    int32_t coef = 32767 / (1 + sl * sl / 8);
+    if (coef < 4096) coef = 4096;
     int32_t now = cy - mulq15(t->lfo_val, t->lfo_fade) * a / 32768;   /* (the engine's value: smoothed, flipped) */
     cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
     for (g = 3; g >= 0; g--) {                       /* (v2.3.4) four layers: the wave and three behind it */
@@ -767,7 +773,7 @@ static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
             if (sh)                                  /* S&H: a value per cycle part, held */
                 w = (int32_t)((((px >> 29) + 1u) * 2654435761u) >> 16) - 32768;
             if (sl)                                  /* SLEW: the engine's own coefficient, along the picture */
-                sm += ((w - sm) * (32767 / (1 + sl * sl / 8))) >> 15;
+                sm += ((w - sm) * coef) >> 15;
             else
                 sm = w;
             if (inv != 127)                          /* INVERT: the byte's own subtraction (127 is neutral) */
@@ -3538,7 +3544,11 @@ static __attribute__((noinline)) void graph_fm6env(const track_t *t, uint16_t c)
     uint32_t sg = fop_stg & 3u;
     char b[24] = {'O', 'P', (char)('1' + fop_op % 6u), 0};
 #define FEGY(l) (bot - (int32_t)(l) * (bot - top) / 99)
-#define FEGW(r) (4 + (99 - (int32_t)(r)) * (99 - (int32_t)(r)) * 44 / 9801)
+#define FEGW(r) (12 + (99 - (int32_t)(r)) * (99 - (int32_t)(r)) * 36 / 9801)   /* (FASE 1/3) THE STAGE\
+ * KEEPS A LEGIBLE WIDTH, as ENV's attack does: at RATE 99 the knee was 4 px, so the stage, its level\
+ * change and its own shadow fell in the same four columns and the picture read as a vertical edge.\
+ * 12 px is the narrowest a stage can be and still be seen as a stage; the curve still reaches the same\
+ * levels at the same rates, only the sketch's floor changed. */
     x[0] = 12;
     y[0] = FEGY(op[FP_L1 + 3]);
     for (k = 0; k < 3; k++) {

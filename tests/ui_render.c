@@ -1165,7 +1165,11 @@ static void setup(int s)
     case S_ENV_CURVE: go_title("ENV CURVE"); ui.hot_col = 0; ui.hot_t = 30; break;   /* (v2.29.1) the envelope's
                                        * third page: its one card is the attack's curve (the matrix slot with no
                                        * source), the graph the ENV's own, untouched */
-    case S_LFO: go_title("LFO"); break;
+    case S_LFO:                                  /* (FASE 1/3) SLEW at its top is the case that used to flatten the
+                                                  * wave onto the centre line: the frame has to show the floor */
+        TSEL->p[P_XID[2]] = 0; TSEL->p[P_XID[3]] = 127; TSEL->p[P_LWAVE] = 1;
+        TSEL->lfo_ph = 0x20000000u; TSEL->lfo_val = 26000; TSEL->lfo_fade = 32767;
+        go_title("LFO"); break;
     case S_MACROS:                                  /* (FASE 8) the MACROS page: four values, two of them driving
                                                      * the matrix from the slots of this track */
         macro_set(0, 90); macro_set(1, 32); macro_set(2, 0); macro_set(3, 120);
@@ -1282,7 +1286,12 @@ static void setup(int s)
     case S_EDIT_FILTER_VOWEL: TSEL->p[P_FTYPE] = 4; TSEL->p[P_E5] = 20; TSEL->p[P_E6] = 30; go_page(GR_FILTER); break;
     case S_EDIT_FILTER_SCREAM: TSEL->p[P_FTYPE] = 5; TSEL->p[P_E5] = 110; TSEL->p[P_E6] = 120; go_page(GR_FILTER); break;
     case S_FM_OP_ENV:                                    /* (v2.3.5) OP ENV: the operator envelope, now in depth */
-        eng(ENGI_FM6); go_title("OP ENV"); break;
+        eng(ENGI_FM6);
+        {   /* (FASE 1/3) every stage at RATE 99: the narrowest a stage can be, the case the floor exists for */
+            uint8_t *op = (uint8_t *)fop_bytes(0);
+            op[FP_R1] = op[FP_R1 + 1] = op[FP_R1 + 2] = op[FP_R1 + 3] = 99;
+        }
+        go_title("OP ENV"); break;
     case S_EDIT_FILTER:                                  /* (v2.3.4) the FILTER page draws its response now */
         TSEL->p[P_FTYPE] = 0; TSEL->p[P_E5] = 98; TSEL->p[P_E6] = 84; go_page(GR_FILTER); break;
     case S_TILT: TSEL->p[P_HARM] = 45; go_page(GR_TILT); break;         /* (v1.12.9) the page and its graph:

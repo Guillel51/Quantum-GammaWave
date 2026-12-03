@@ -1,3 +1,18 @@
+## v2.42.24 — FASE 1/3: OP ENV y LFO CURVE conservan una forma legible en sus extremos
+
+El criterio del ataque del ENV (un suelo de 12 px, porque estos ejes son bocetos en píxeles) faltaba en dos
+gráficas más.
+
+**OP ENV**: a RATE 99 cada etapa medía 4 px (`FEGW` arrancaba en 4) y la etapa, su cambio de nivel y su sombra caían
+en las mismas columnas. El mínimo pasa a **12 px** (`12 + (99−r)²·36/9801`), sin cambiar niveles ni RATE.
+
+**LFO CURVE**: SLEW dibujaba el coeficiente real del DSP, `32767/(1+sl²/8)`, que al máximo vale 16 y aplastaba la
+onda sobre la línea central. El dibujo deja de suavizar en 1/8 (coeficiente 4 096); el sonido no cambia y el valor
+de CURVE sigue siendo el del motor.
+
+Coste: **+12 B de XIP** y **+16 B de imagen** (libre 2 318). El alcance quedó en 8 188 y `RAMTEXT` subió 16 B, con
+la banda de guarda en 0x01C76800 intacta. `ui_render` 218 × 22, 0 hallazgos, 0 desalineaciones en 4 262 471
+medidas; base de píxeles regrabada con los dos extremos fijados en el arnés.
 ## v2.42.23 — FASE 1/3: DLY 3 dibuja su campo de ecos (y el empaquetado de descriptores medido en 0 B)
 
 `param_desc_t` ya era de 16 B con los cuatro campos numéricos de un byte (FASE 1/10): no había nada que empaquetar.
