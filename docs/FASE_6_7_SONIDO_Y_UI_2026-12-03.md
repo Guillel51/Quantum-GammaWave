@@ -75,6 +75,11 @@ de la puerta indica. La ventana sigue por encima de sus 2 048 B de holgura y `.b
 
 ## 3. Presupuesto final, medido en el paquete `v3.0.7`
 
+La tabla siguiente es el delta de esta entrega aislada sobre `v3.0.0`. Al integrar `origin/main` (`v3.0.6`, que ya
+traía `v3.0.1`..`v3.0.6`) el árbol publicado mide, en el build de esta entrega: **XIP código 467 000 B, imagen
+580 684 B (3 622 B libres), `reach` 8 244 B, RAM 92 428 B (5 876 B libres)**. Es la referencia que el paquete
+sirve; las diferencias con la tabla son del código que ya estaba en `main`, no de esta fase.
+
 | recurso | `v3.0.0` | `v3.0.7` | delta | puerta |
 |---|---:|---:|---:|---|
 | Código XIP | 466 780 | 467 032 | **+252 B** | `xip_gate` re-basado a esta entrega, +0 B después |

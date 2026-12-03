@@ -6,7 +6,8 @@ codo en `FREQ`. Coste: **+252 B de código, +256 B de imagen**.
 
 Se pagaron moviendo `cv_rowv` (240 B, caché escrita antes de leerse) de la cola `.bss.ramdata` a `.bss` y subiendo
 `RAMTEXT` 272 B (origen `0x01C7418C`, longitud `0x2674`, guarda `0x01C76800` sin mover): la llamada RAM→XIP pasa de
-**8 192 a 8 212 B**. Imagen 3 590 B libres, RAM 5 876 B libres, POOL y LOWBUF intactos.
+**8 192 a 8 244 B** en el árbol integrado (8 212 B sobre `v3.0.0` aislado). Imagen 3 622 B libres, RAM
+5 876 B libres, POOL y LOWBUF intactos.
 
 **Lo que se midió y no entra**, dicho con su número: `graph_sync()` de ANALOG cuesta 704 B, el perfil completo de
 NOISE 664 B, el gráfico ANALOG 882 B (ya se sabía) y el prototipo QUANTUM FORMULA 264 B **sólo de render**, sin
