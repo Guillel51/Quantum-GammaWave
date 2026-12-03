@@ -1,3 +1,11 @@
+## v2.42.30 — el `:` que dejó mudo al publicador del sitio
+
+v2.42.29 añadió el tercer intento a `pages.yml` y, en el mismo commit, renombró el paso del segundo intento a
+`(second attempt: Pages' deployment_failed is transient)`: un dos puntos sin comillas dentro de un escalar YAML.
+GitHub no pudo leer el workflow —la ejecución apareció con el nombre del fichero en vez de `pages` y murió en
+segundos—, así que el sitio siguió en v2.42.27 dos releases por detrás. El paso se llama ahora
+`(second attempt, Pages' deployment_failed is transient)`; `yaml.safe_load` lo acepta y lo verifica el propio sitio
+al publicarse. Sin cambios de firmware: 465 940 B de código XIP, imagen 581 440 B, margen 8 732 B.
 ## v2.42.29 — el publicador del sitio, con el tercer intento que hizo falta
 
 La release de v2.42.28 se publicó (paquete, manifiesto, WASM, instalador, SHA256SUMS y sitio coherentes) y el
