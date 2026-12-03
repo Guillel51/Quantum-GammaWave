@@ -19,7 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "site"
 ROUTES = ("emulator/", "webapp/editor/", "webapp/installer/", "firmware/versions.json")
-REQUIRED = ("Quantum", "QUANTUM", "FM-1", "versions.json", "SHA-256", "Web Studio", "Instalador", "Web Site",
+REQUIRED = ("Quantum", "QUANTUM", "FM-1", "versions.json", "SHA-256", "Web Studio", "Install", "Web Site",
             "Web Emulator")
 # The portal names the browser build "Web Emulator" and keeps the Quantum identity: Solar Heat was the
 # original palette and must not come back as the dominant design or as the access name.
@@ -95,13 +95,16 @@ def main(site_dir=None):
         bad.append("reveal hides copy until the scroll observer runs")
     if 'id="ver-sha"' not in text or "versions.json" not in text:
         bad.append("version panel is not wired to versions.json")
-    if 'id="lang"' not in text or '<script src="i18n.js"></script>' not in text:
-        bad.append("language selector or i18n.js is missing")
-    if 'id="lang"' in text and 'localStorage' not in text:
-        bad.append("language choice is not persisted")
-    for word in ("English", "Español", "中文"):
-        if word not in text:
-            bad.append(f"language selector misses {word}")
+    # (v3.0.6) ONE LANGUAGE IN THE SOURCE. The portal used to ship Spanish copy with a runtime i18n layer that
+    # translated it on load; the owner asked for English everywhere, so the copy is English now and the layer is
+    # gone. What this check protects is that the page still DECLARES its language for screen readers and that the
+    # removed machinery does not come back half-alive: an English page with a selector that switches nothing is
+    # worse than no selector.
+    if '<html lang="en">' not in text:
+        bad.append("the portal does not declare lang=\"en\"")
+    for gone in ('id="lang"', 'i18n.js', "QG_I18N", "Español", "中文"):
+        if gone in text:
+            bad.append(f"the portal still carries the removed language machinery ({gone!r})")
 
     if site_dir:
         out = Path(site_dir)
@@ -196,7 +199,7 @@ def main(site_dir=None):
     if ".access-card.wide { grid-column: 2; grid-row: 2; }" not in html:
         bad.append("USB INSTALLER does not sit under the studio in the second column")
     for want in ('WEB EMULATOR', 'Web Emulator', 'WEB STUDIO · WEBAPP / EDITOR', 'USB INSTALLER',
-                 'Abrir Web Emulator'):
+                 'Open Web Emulator'):
         if want not in acc:
             bad.append(f"the access grid is missing {want!r}")
     if 'WEB SITE' in acc:

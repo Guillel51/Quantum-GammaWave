@@ -60,13 +60,19 @@ def counts():
     if not pal.is_file():
         raise SystemExit("make_banner: build/gen/ui_palettes.h is missing (run tools/build.py generate)")
     body = pal.read_text(encoding="utf-8").split("UI_PALETTES[]", 1)[1].split("};", 1)[0]
-    pals = len(re.findall(r'\{\s*"', body))          # one row of the table per palette
+    # (v3.0.6) THE TABLE HAS ALIAS ROWS. UI_PALETTES[] carries 24 entries but UI_PAL_SLOT[] maps them onto the live
+    # positions: three rows repeat a palette, so counting rows printed "24 PALETTES" for a twenty-one-palette UI.
+    # The number the banner says is the number the selector can reach: the distinct positions in the slot map.
+    slot = pal.read_text(encoding="utf-8").split("UI_PAL_SLOT[", 1)[1].split("};", 1)[0]
+    pals = len(set(int(v) for v in re.findall(r"\b\d+\b", slot.split("=", 1)[1])))
     core = (HERE / "firmware" / "src" / "core.h").read_text(encoding="utf-8")
     def n(name, default):
         mm = re.search(r"#define\s+" + name + r"\s+(\d+)", core)
         return int(mm.group(1)) if mm else default
+    # NPART is the number of synth parts the code allocates; the drum is its own lane, so the banner says "parts"
+    # and does not turn a UI with six channels into six synth tracks.
     return {"presets": presets, "palettes": pals, "voices": n("NVOICE", 12),
-            "tracks": n("NTRK", 6), "steps": n("NSTEP", 64)}
+            "tracks": n("NPART", 5), "steps": n("NSTEP", 64)}
 
 
 NUM = counts()
@@ -350,7 +356,7 @@ def banner_hero():
     d.text((x0, y), "It already is.", font=font("ChakraPetch-Medium.ttf", 32), fill=(138, 166, 204, 215))
 
     y += 70
-    c1 = chips(["12 VOICES", "5 TRACKS", "10 ENGINES"], (w, h), 1.12)
+    c1 = chips(["12 VOICES", "%d SYNTH PARTS" % NUM["tracks"], "10 ENGINES"], (w, h), 1.12)
     canvas.alpha_composite(c1, (x0, y))
     c2 = chips(["%d PRESETS" % NUM["presets"], "%d-STEP SEQ" % NUM["steps"], "%d PALETTES" % NUM["palettes"]], (w, h), 1.12)
     canvas.alpha_composite(c2, (x0, y + c1.height + 12))
@@ -401,7 +407,7 @@ def card_og():
     g = gradient_text((w, h), "GAMMAWAVE", fg, [(0.0, (198, 148, 255)), (0.6, (139, 92, 255)), (1.0, (78, 240, 208))], 2, 100)
     canvas.alpha_composite(g, (x0, 88 + q.height - 14))
     y = 88 + q.height + g.height
-    d.text((x0, y + 8), "%d voices \u00b7 %d tracks \u00b7 10 engines" % (NUM["voices"], NUM["tracks"]), font=font("ChakraPetch-Medium.ttf", 27),
+    d.text((x0, y + 8), "%d voices \u00b7 %d synth parts \u00b7 10 engines" % (NUM["voices"], NUM["tracks"]), font=font("ChakraPetch-Medium.ttf", 27),
            fill=(212, 232, 255, 235))
     d.text((x0, y + 46), "%d presets \u00b7 %d-step sequencer \u00b7 %d palettes" % (NUM["presets"], NUM["steps"], NUM["palettes"]), font=font("ChakraPetch-Medium.ttf", 21),
            fill=(146, 174, 212, 220))
@@ -431,7 +437,7 @@ def banner_mobile():
     d.text((x0, y), "OPEN FIRMWARE FOR THE M-VAVE FM-1", font=font("ChakraPetch-SemiBold.ttf", 30),
            fill=(228, 240, 255, 240))
     y += 58
-    c1 = chips(["12 VOICES", "5 TRACKS", "10 ENGINES"], (w, h), 0.95)
+    c1 = chips(["12 VOICES", "%d SYNTH PARTS" % NUM["tracks"], "10 ENGINES"], (w, h), 0.95)
     canvas.alpha_composite(c1, (x0, y))
     c2 = chips(["%d PRESETS" % NUM["presets"], "%d-STEP SEQ" % NUM["steps"], "%d PALETTES" % NUM["palettes"]], (w, h), 0.95)
     canvas.alpha_composite(c2, (x0, y + c1.height + 10))

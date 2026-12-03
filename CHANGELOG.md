@@ -1,3 +1,26 @@
+## v3.0.6 — README and portal rebuilt in English, with the firmware's own captures and its real numbers
+
+The README and the portal are one voice now: English in the source, Quantum GammaWave's own identity, and only
+pixels the firmware produced.
+
+- **README**: rewritten around the instrument — a hero built from `assets/branding/quantum_banner.png` (composed by
+  `tools/make_banner.py` from the firmware's 240 × 240 framebuffer captures), a curated panel table, engines,
+  voices, sequencing, effects, hardware, install path, build commands, documentation, the "what this project does
+  not claim" section and the credits, all kept verbatim in spirit and extended where the tree had moved on.
+- **Portal**: the copy is English now and the runtime language layer is gone (`site/i18n.js` deleted, the selector
+  removed). `web/test_site.py` no longer asks for a selector that switches nothing: it asserts `<html lang="en">`
+  and that the removed machinery (`id="lang"`, `i18n.js`, `QG_I18N`) does not come back half-alive.
+- **No illustration pretends to be the device.** The banner, the social card and the portal hero are the firmware's
+  own screens in thin bezels; there is no photo or drawing of an FM-1 this repository does not have.
+- **Two numbers the banner was printing were wrong**, and they are fixed at the source: it counted palette *rows*
+  (24, with three aliases) instead of the 21 positions the selector reaches, and it said "5 TRACKS" for what the
+  code calls five synth parts plus the drum lane. It also says **309** browsable presets — the number the library
+  test enforces — while the engine tables hold 311 entries including the two legacy kits.
+
+Tests run: `web/test_site.py site` (19 ids, 10 images, 31 links, 0 FAILED), `tools/make_banner.py` regenerated from
+the tree, `tools/coherence_check.py`, `tools/make_release.py --check`. No firmware change: `.text` and RAM are
+those of v3.0.5.
+
 ## v3.0.5 — El snapshot de XIP ya no se puede mover por debajo de la banda ideal sin decirlo
 
 Revisión crítica del re-basado de v2.42.57: **sí absorbió crecimiento que debía recuperarse**. El snapshot pasó de
