@@ -1,4 +1,4 @@
-## v3.0.2 — Fase 6/7: la página NOISE tiene su dibujo, y el techo de código medido
+## v3.0.7 — Fase 6/7: la página NOISE tiene su dibujo, y el techo de código medido
 
 `SRC`, `MOVE` y `CHAR` de NOISE caían en el ser genérico. Ahora `graph_noise()` dibuja lo que `eng_noise.c`
 ejecuta: la fuente (catorce barras de una hash de `MODE` y `DENSE`, no de un reloj) y la respuesta del SVF con su
@@ -17,6 +17,97 @@ La gráfica ENV con ataque bajo ya estaba corregida (`cv_line_t` en el tramo cas
 entrega añade la medida que faltaba: `ui_render --env` incluye **ATK 0** y pasa a **25 colocaciones**, peor desvío
 2 px. El barrido sigue en 0 lint, 0 tintas sobre sí mismas y 0 px de alineación en 4 148 362 medidas; goldens
 re-basados (48 fotogramas de ABOUT/splash por la versión y 12 de `edit_noise` por el dibujo).
+
+## v3.0.6 — README and portal rebuilt in English, with the firmware's own captures and its real numbers
+
+The README and the portal are one voice now: English in the source, Quantum GammaWave's own identity, and only
+pixels the firmware produced.
+
+- **README**: rewritten around the instrument — a hero built from `assets/branding/quantum_banner.png` (composed by
+  `tools/make_banner.py` from the firmware's 240 × 240 framebuffer captures), a curated panel table, engines,
+  voices, sequencing, effects, hardware, install path, build commands, documentation, the "what this project does
+  not claim" section and the credits, all kept verbatim in spirit and extended where the tree had moved on.
+- **Portal**: the copy is English now and the runtime language layer is gone (`site/i18n.js` deleted, the selector
+  removed). `web/test_site.py` no longer asks for a selector that switches nothing: it asserts `<html lang="en">`
+  and that the removed machinery (`id="lang"`, `i18n.js`, `QG_I18N`) does not come back half-alive.
+- **No illustration pretends to be the device.** The banner, the social card and the portal hero are the firmware's
+  own screens in thin bezels; there is no photo or drawing of an FM-1 this repository does not have.
+- **Two numbers the banner was printing were wrong**, and they are fixed at the source: it counted palette *rows*
+  (24, with three aliases) instead of the 21 positions the selector reaches, and it said "5 TRACKS" for what the
+  code calls five synth parts plus the drum lane. It also says **309** browsable presets — the number the library
+  test enforces — while the engine tables hold 311 entries including the two legacy kits.
+
+Tests run: `web/test_site.py site` (19 ids, 10 images, 31 links, 0 FAILED), `tools/make_banner.py` regenerated from
+the tree, `tools/coherence_check.py`, `tools/make_release.py --check`. No firmware change: `.text` and RAM are
+those of v3.0.5.
+
+## v3.0.5 — El snapshot de XIP ya no se puede mover por debajo de la banda ideal sin decirlo
+
+Revisión crítica del re-basado de v2.42.57: **sí absorbió crecimiento que debía recuperarse**. El snapshot pasó de
+575 512 B de `.text` (v2.42.56) a 575 672 B (+160 B) y desde entonces el gate no puede ver esos bytes; la ventana
+quedó en 3 878 B libres, 218 bajo la banda ideal, y ningún commit posterior podía marcarlo como deuda.
+
+`tools/xip_audit.py --save` **se niega a escribir el snapshot si la ventana está bajo 4 096 B libres**; si la deuda se
+acepta a conciencia, `--accept-below-ideal "razón"` la escribe dentro del snapshot (`free`, `ideal`, `under_ideal`,
+razón). Regla documentada en `docs/RELEASE_POLICY.md`. Sin cambios de firmware: `.text` y RAM como en v3.0.4.
+
+## v3.0.4 — Fuzzing y ASan/UBSan corridos, y la guarda de presets puesta al día
+
+La fase 7/7 pedía fuzzing y sanitizadores; faltaban. Corridos con el árbol de v3.0.3:
+
+| Prueba | Resultado |
+|---|---|
+| `editor_test`, `project_test`, `pattern_len_test`, `backup_test`, `robust_test`, `fm6bank_test`, `crash_trace_test` bajo ASan+UBSan | verdes (tras el arreglo de abajo) |
+| `fuzz_ed` 20 000 iteraciones, semilla 7 (SysEx del editor y paquetes USB-MIDI crudos) | verde |
+| `fuzz_proj` 5 000, semilla 13 y 20 000, semilla 7 (proyectos mutados → import → restore → render) | verdes |
+| `ui_test` con UBSan estricto (`undefined,bounds`, `halt_on_error=1`) | verde |
+
+**El único rojo era una guarda, no un fallo de audio**: `fm6bank_test` comparaba con 178 los presets que viven en el
+tramo de cada motor más allá de la tabla generada, y son **184** desde que llegaron seis sonidos nuevos después de
+v2.29.0. El lazo que precede a la guarda ya aplica, suena y verifica rango, valores extra y voz FM6 de cada uno de
+esos 184; la guarda sólo avisa cuando un sonido aparece o desaparece sin que nadie mire, así que se mueve con las
+tablas. No se relajó ninguna comprobación: se corrigió el número y se documentó por qué.
+
+Sin cambios de firmware: `.text` y RAM quedan como en v3.0.3 (XIP 580 428 B, 3 878 libres).
+
+## v3.0.3 — El robo seleccionable, más simple y con el bajo protegido en el pool
+
+Revisión del código de robo con ojos frescos: menos casos, ninguna duplicación y una protección que faltaba.
+
+- **Una sola clave, sin `switch`**: `steal_key()` son dos líneas. Sólo HYBRID ordena por fase (`k1`: liberada antes
+  que sostenida); QUIET, RELEASE y OLDEST ordenan por un número (la energía, o `t_on`). Los dos casos que devolvían
+  lo mismo desaparecieron.
+- **RELEASE es un filtro, no una tercera rama**: una voz sostenida no entra en el barrido.
+- **El bajo se protege también en el pool**: `part_low()` es la única definición de "la nota más grave sostenida"
+  y el barrido del pool la aplica por pista, así que ninguna política puede cortar el suelo de una pista — lo que
+  la política publicada ya evitaba y las alternativas no. `voice_alloc` usa la misma función en vez de repetir el
+  lazo, y se fue la asignación muerta `low = np`.
+- **`steal_pick` en una línea**: el barrido de la política, y `voice_victim()` como respaldo que siempre decide (una
+  política nunca puede dejar una nota esperando sin voz ni colgarla).
+
+`steal_strategy_test` verifica ahora, además de la víctima, que **la 60 (el bajo) sobrevive en las cinco
+políticas**. Coste: **−36 B de XIP** (580 428 B, 3 878 libres), 0 B de RAM. `poly_fase5_test` 20/20, `pops_test`
+19 escenarios, `target_budget` 0 OVER/0 FAIL, `resources_test` 14/14, `mem_report --check` y `xip_gate` verdes.
+
+## v3.0.2 — El README del repositorio nombra Quantum GammaWave 3.0
+
+Se integra el cambio llegado a `main` (el README anunciaba v2.30.0) sobre la release v3.0.1, y se publica la
+versión que lo cubre: paquete, emulador, instalador, sitio y ambos SHA256SUMS, otra vez desde un solo commit.
+Sin cambios de código de firmware: `.text` y RAM quedan como en v3.0.1 (XIP 580 444 B, 3 862 libres).
+
+## v3.0.1 — Una sola clave de víctima para el pool y para la pista
+
+`steal_scan` recalculaba el mérito de la víctima por su cuenta (`env_out × nivel`, y el gate sumado con otro peso)
+en vez de usar la clave con la que cada pista ya había elegido su candidata. Ahora hay una sola definición,
+`steal_key()`, y las dos búsquedas comparan el mismo par `(k1, k2)`: la mejor voz de una pista es de verdad la
+mejor candidata del pool. `steal_scan_part()` devuelve su clave por punteros, así que el pool no adivina ni
+recalcula; desaparecieron la variable `i` sin uso y su `(void)i`, y `RELEASE` quedó como filtro explícito (una voz
+sostenida no es candidata) en lugar de un caso más del `switch`.
+
+Coste: **−20 B de XIP** (580 444 B, 3 862 libres) y 0 B de RAM. `steal_strategy_test` da exactamente las mismas
+víctimas que antes (auto/release/hybrid → 71, quietest/oldest → 61), `pops_test` sigue en 19 escenarios sin
+discontinuidad, `poly_fase5_test` 20/20 y `target_budget` 0 OVER/0 FAIL: la refactorización no cambia el
+comportamiento, sólo quita la segunda definición del criterio.
 
 ## v3.0.0 — Quantum GammaWave 3.0: dos identidades nuevas en el selector de temas
 

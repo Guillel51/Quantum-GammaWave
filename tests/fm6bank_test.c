@@ -566,7 +566,11 @@ static int keys_test(void)
     /* (v2.29.0) 178: TUNED HISS and CLANG PAD carry x[] (a slow LFO each, and the pad a slot of the matrix). The
      * two ADDTV sounds do not use x[], so the count moves by two and not by four; the per-preset checks above still
      * cover all four. As the note says, this is a guard: a sound arriving without anyone looking is what it catches. */
-    if (n12 != 178u) {                                 /* the guard says which tables it counted */
+    /* (QG 3.0) 184, NOT 178: six presets arrived in the built-in tails of the engine tables after v2.29.0 and the
+     * guard kept its old number, so the suite was red on a count and not on a sound. The loop above already applied,
+     * played and range-checked every one of them (extra values, the FM6 voice, the peak); this line only notices a
+     * sound arriving or leaving without anyone looking, so it moves with the tables. */
+    if (n12 != 184u) {                                 /* the guard says which tables it counted */
         uint32_t e2;
         printf("  %u presets past the generator's\n", n12);
         for (e2 = 0; e2 < NENGINES; e2++)
@@ -574,7 +578,7 @@ static int keys_test(void)
                 printf("    %-8s %u of %u\n", ENGINES[e2]->name, ENGINES[e2]->npresets - gen_npresets(e2),
                        ENGINES[e2]->npresets);
     }
-    bad += check("the 1.2, QG-1, 6.0 and 19 presets (178, past the generator's): their extra values, FM6 ones their voice, each sounds", ok && n12 == 178u);
+    bad += check("the 1.2, QG-1, 6.0 and 19 presets (184, past the generator's): their extra values, FM6 ones their voice, each sounds", ok && n12 == 184u);
     return bad;
 }
 

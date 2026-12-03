@@ -1,6 +1,6 @@
 # FASE 6/7 — La página NOISE, el techo de código medido y lo que no entra
 
-Versión `v3.0.2`. Clase de toda cifra de esta página: **build AC791N** (`pi32v2 clang 4.0.1 + ld` sobre
+Versión `v3.0.7`. Clase de toda cifra de esta página: **build AC791N** (`pi32v2 clang 4.0.1 + ld` sobre
 `build/felucca.elf`) y **host x86-64** (barrido de UI y goldens). Ninguna medida es de una unidad FM-1: no hay
 FM-1 en este entorno y nada de lo que sigue se afirma sobre ella.
 
@@ -73,9 +73,9 @@ de la puerta indica. La ventana sigue por encima de sus 2 048 B de holgura y `.b
 
 ---
 
-## 3. Presupuesto final, medido en el paquete `v3.0.2`
+## 3. Presupuesto final, medido en el paquete `v3.0.7`
 
-| recurso | `v3.0.0` | `v3.0.2` | delta | puerta |
+| recurso | `v3.0.0` | `v3.0.7` | delta | puerta |
 |---|---:|---:|---:|---|
 | Código XIP | 466 780 | 467 032 | **+252 B** | `xip_gate` re-basado a esta entrega, +0 B después |
 | Constantes | 108 888 | 108 892 | +4 B | — |
@@ -176,7 +176,7 @@ No se modificó ninguna pantalla que ya era correcta sólo para cambiar su apari
 
 ## 8. El release
 
-`FELUCCA_VERSION` pasa a `v3.0.2`. El paquete, su manifiesto, el registro de build, el emulador, el portal,
+`FELUCCA_VERSION` pasa a `v3.0.7`. El paquete, su manifiesto, el registro de build, el emulador, el portal,
 `site/emulator` y `site/firmware/versions.json` se sincronizan con `tools/make_release.py --sync` y `--check`, y
 `tools/coherence_check.py` debe quedar verde. El árbol se construye desde un commit limpio: el manifiesto no
 puede decir «no sé qué código son estos bytes».

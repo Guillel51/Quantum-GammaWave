@@ -454,7 +454,8 @@ def main(pkg, version, out, prev=None, manifest=None, emu_manifest=None, use_rel
         '<!doctype html><meta charset="utf-8"><title>Preview</title>'
         '<meta http-equiv="refresh" content="0; url=../"><a href="../">Preview</a>\n', encoding="utf-8")
     (out / "index.html").write_text(portal, encoding="utf-8")
-    shutil.copy(site / "i18n.js", out / "i18n.js")
+    # (v3.0.6) the portal is English in the source: the runtime i18n layer was removed with its selector, so there
+    # is no script to copy. A missing file here used to be a hard error, which is how its removal was noticed.
     assets = out / "assets"
     if assets.exists():
         shutil.rmtree(assets)
