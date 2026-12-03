@@ -408,8 +408,17 @@ if [ -f build/gen/felucca_tables.h ]; then
         python3 tests/ui_pixels.py build/ui_new/ppm
     # (FASE 7) the perf log's host side: the CSV the console prints, read back from a capture made by hand. What it
     # cannot prove is what the unit does -- that is the unit's -- but it pins the shape of the line and the grouping.
+    # (mini 3/7) THE PERF LOG DRAWS ITS THREE PICTURES WITH PILLOW. The suite ran it with the system `python3`, which
+    # on a clean host has no Pillow while the project's own interpreter does, so the test failed on the environment
+    # instead of on the code (ModuleNotFoundError: PIL, from tools/perf_log.py _canvas). It now prefers an
+    # interpreter that has Pillow and falls back to python3, which skips nothing: if no interpreter has it, the test
+    # still says so.
+    PYPERF=python3
+    for cand in .venv/bin/python python3; do
+        if "$cand" -c "import PIL" >/dev/null 2>&1; then PYPERF="$cand"; break; fi
+    done
     run "perf log: a captured stream is parsed, grouped by screen and by song, and its three pictures are written" \
-        python3 tests/perf_log_test.py
+        $PYPERF tests/perf_log_test.py
     mkdir -p build/capture            # (a clean build/ has no capture dir: the sed below used to fail first)
     sed 's/^int main(/int ui_render_main(/' tests/ui_render.c > build/capture/ui_render_nomain.c
     mkdir -p build/capture/ppm

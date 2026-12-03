@@ -18,6 +18,8 @@ recomendada**, **4 096 B ideal**. `xip_gate` imprime las tres bandas y falla baj
 en qué banda está; `budget.py` usa 2 560 como reserva y expone objetivo e ideal; `module_budget.json` lo documenta.
 Medido hoy: **4 466 B libres — banda ideal**.
 
+También se corrigió un fallo de entorno de la suite: `perf_log_test` corría con el `python3` del sistema, sin Pillow, y fallaba con `ModuleNotFoundError: PIL`; ahora la suite elige un intérprete que lo tenga (`.venv/bin/python`) sin saltarse la comprobación.
+
 ## v2.42.47 — FASE 3/7: la cifra de 1 298 investigada y un perfil de carga que separa estático de host
 
 El tick de 10 kHz (`fm1_timer5_irq`) sigue marcando 1 295 frente al presupuesto de 500, y esta fase explica por qué
