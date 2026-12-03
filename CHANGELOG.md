@@ -1,3 +1,25 @@
+## v2.42.46 — FASE 2/7: el informe de memoria por subsistema y los objetivos del plan como puertas
+
+La RAM se decidía leyendo `readelf` a mano y eligiendo el array más grande. Ahora `tools/mem_report.py` contesta la
+pregunta correcta: **qué subsistema gasta la ventana**. Agrupa cada residente por módulo (voice, fx, engines,
+project, ui, usb, core) y por ventana (RAM, LOWBUF, POOL, NOINIT) desde el ELF enlazado, escribe
+`build/mem_report.json` y comprueba los objetivos del plan: **RAM ≥ 4 KB libres, LOWBUF ≥ 1 KB, POOL ≥ 8 KB**.
+
+La foto de hoy, con las cifras de la ventana que publica `resource_map`:
+
+| Ventana | Libre | Objetivo | Quién la gasta |
+|---|---|---|---|
+| RAM (`.data+.bss`) | 4 256 B | 4 096 B | `trk` 10 040 B (las seis pistas), `WT_GEN` 6 192, `eng_arena` 6 080, `fm6_exp2_tab` 4 100 |
+| LOWBUF | 1 356 B | 1 024 B | `proj_scratch` 8 140, `sec_stage` 7 946, `AF_L_DATA_B` 4 948, `st_buf` 3 840 |
+| POOL | 10 016 B | 8 192 B | `cv_buf` 59 520, `sl_buf` y `rv_buf` 32 768 cada uno, `undo_st` 7 680 |
+| NOINIT | 0 B | sin residentes nuevos | `proj_slot` 15 360 (los cuatro slots), crash log 184 |
+
+**Ningún buffer se fusionó en esta entrega, y es una decisión medida, no una omisión**: `proj_scratch` (el proyecto
+decodificado del hilo principal) y `sec_stage` (la sección que suena, que el ISR intercambia) **coexisten** — se
+guarda un proyecto mientras la canción sigue andando —, así que unirlos sería el ahorro artificial que el encargo
+prohíbe. Lo mismo con `undo_st` frente a `proj_scratch`. El detalle y los otros nueve candidatos están en
+`docs/FASE_2_7_RAM_2026-12-03.md`.
+
 ## v2.42.45 — FASE 1/7: 216 B de XIP recuperados y el presupuesto nuevo (3 072 B, con suelo de emergencia)
 
 El `ICON_MAP` tenía **154 etiquetas y 18 que ninguna página del firmware nombra**. Cada una costaba su entrada de
