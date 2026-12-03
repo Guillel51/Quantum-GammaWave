@@ -1,3 +1,19 @@
+## v3.0.7 — quiet_tail is gone: the AUTO policy is the shared scanner with a −40 dB threshold
+
+`quiet_tail()` and `steal_scan_part()` walked the same 6 × 12 slots with the same energy
+(`env_out × (P_LEVEL + 1)`); they differed in three constants, not in the search. They are one function now, and the
+constants are arguments: the threshold (`120`, i.e. −40 dB, only for AUTO), whether a held note may be a victim
+(AUTO and RELEASE: no) and the bass to protect (`NVOICE` = none, which is what AUTO always did).
+
+- **Behaviour is unchanged for AUTO, byte for byte**: released, below −40 dB, quietest, first found on a tie, then
+  `voice_victim`'s own order. The other four policies keep their bass protection.
+- **Measured**: `tests/xip_gate.py` reports `.text growth −52 B` against the snapshot (the fold removed `quiet_tail`
+  and shrank the scanner's call sites; part of it came back as constants), and the target build's RAM-code call reach
+  went **8060 → 8240 B of the 8192 required**, so `app.ld` needs no change. XIP window unchanged: 580 428 of 584 306 B,
+  3 878 free (reserve 3 072 holds, ideal band still 218 B away).
+- **Tests**: `steal_strategy_test` (all five policies cut exactly one note: 71/61/61/71/71), `poly_fase5_test`
+  (20 checks), `pops_test` (19 scenarios, no discontinuity) — all green, plus the full target build's own checks.
+
 ## v3.0.6 — README and portal rebuilt in English, with the firmware's own captures and its real numbers
 
 The README and the portal are one voice now: English in the source, Quantum GammaWave's own identity, and only

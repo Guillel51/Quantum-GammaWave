@@ -767,29 +767,6 @@ static void voice_kill(voice_t *v)                      /* fade out over ~6 ms (
     }
 }
 
-/* (v1.4-QG) Smart psychoacoustic voice stealing: evaluates release state and psychoacoustic loudness
- * (env_out * gain). Prioritizes imperceptible dying release tails (<-40 dB, env_out < 120),
- * avoiding clicks and preserving audible sustained polyphony. */
-static uint32_t quiet_tail(track_t **pp)
-{
-    uint32_t p, i, best = NVOICE;
-    uint32_t lowest_energy = 0xFFFFFFFFu;
-    for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++) {
-            const voice_t *v = &V(&trk[p], i);
-            if (!v->active || v->gate || v->stage == 4u || v->env_out >= 120)
-                continue;
-            /* Psychoacoustic metric: envelope value weighted with track level */
-            uint32_t energy = (uint32_t)v->env_out * (uint32_t)(trk[p].p[P_LEVEL] + 1);
-            if (energy < lowest_energy) {
-                lowest_energy = energy;
-                best = i;
-                *pp = &trk[p];
-            }
-        }
-    return best;
-}
-
 /* (FASE 5/7, paso 2) THE STEALING POLICY, SELECTABLE. The allocator used to have one policy hard-wired: the
  * quietest release tail (quiet_tail, <-40 dB, released) and, if there was none, voice_victim's own order. Four
  * policies share the same scan now, so the same sequence can be run under each and the note that gets cut can be
@@ -824,8 +801,15 @@ static uint32_t part_low(track_t *t)
             low = i;
     return low;
 }
-/* the best candidate of one part (NVOICE: none). *k1o / *k2o carry its key, so the caller does not recompute it */
-static uint32_t steal_scan_part(track_t *t, uint32_t low, uint32_t *k1o, uint32_t *k2o)
+/* the best candidate of one part (NVOICE: none). *k1o / *k2o carry its key, so the caller does not recompute it.
+ * (v3.0.7) THE DYING-TAIL THRESHOLD IS AN ARGUMENT, AND quiet_tail IS GONE. The AUTO policy used to walk the pool in
+ * a function of its own (quiet_tail) looking for the quietest released voice below -40 dB (env_out < 120): the same
+ * scan with one extra test. Both are this function now, told what to look for:
+ *   thr     0 = any level (QUIET, OLDEST, HYBRID); 120 = only a tail about to die (AUTO, the shipped policy)
+ *   gate_ok 0 = released voices only (AUTO, RELEASE); 1 = either phase (QUIET, OLDEST, HYBRID)
+ *   low     the part's bass to leave alone; NVOICE = protect nothing (AUTO never did, and tests/probe):
+ *           AUTO is the function it always was, reached through the shared scanner instead of a copy of it. */
+static uint32_t steal_scan_part(track_t *t, uint32_t low, uint32_t mode, uint32_t *k1o, uint32_t *k2o)
 {
     uint32_t i, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
     for (i = 0; i < NVOICE; i++) {
@@ -833,8 +817,10 @@ static uint32_t steal_scan_part(track_t *t, uint32_t low, uint32_t *k1o, uint32_
         uint32_t k1, k2;
         if (i == low || !v->active || v->stage == 4u || v->prio)
             continue;                                  /* the bass, a fading slot and a protected note are out */
-        if (vsteal_mode == VSTEAL_RELEASE && v->gate)
-            continue;                                  /* RELEASE only gives up a note that is already letting go */
+        if (v->gate && mode != VSTEAL_QUIET && mode != VSTEAL_OLDEST && mode != VSTEAL_HYBRID)
+            continue;                                  /* AUTO and RELEASE only give up a note that is letting go */
+        if (mode == VSTEAL_AUTO && v->env_out >= 120)
+            continue;                                  /* AUTO: only a tail below -40 dB is imperceptible */
         steal_key(t, v, &k1, &k2);
         if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {
             bk1 = k1;
@@ -848,11 +834,12 @@ static uint32_t steal_scan_part(track_t *t, uint32_t low, uint32_t *k1o, uint32_
         *k2o = bk2;
     return best;
 }
-static uint32_t steal_scan(track_t **pp)
+static uint32_t steal_scan(track_t **pp, uint32_t mode)
 {
     uint32_t p, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
+    uint32_t quiet = mode == VSTEAL_AUTO;              /* the dying tail: the threshold, and no bass to protect */
     for (p = 0; p < NPART; p++) {
-        uint32_t k1, k2, k = steal_scan_part(&trk[p], part_low(&trk[p]), &k1, &k2);
+        uint32_t k1, k2, k = steal_scan_part(&trk[p], quiet ? NVOICE : part_low(&trk[p]), mode, &k1, &k2);
         if (k == NVOICE)
             continue;
         if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {
@@ -869,7 +856,7 @@ static uint32_t steal_scan(track_t **pp)
  * fallback that guarantees a decision (so a policy can never leave the note waiting without a voice) */
 static uint32_t steal_pick(track_t *t, int soft, track_t **pp)
 {
-    uint32_t k = vsteal_mode == VSTEAL_AUTO ? quiet_tail(pp) : steal_scan(pp);
+    uint32_t k = steal_scan(pp, vsteal_mode);
     return k != NVOICE ? k : voice_victim(t, soft, pp);
 }
 
@@ -996,7 +983,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
      * then quiet release, then quiet held). When a policy is selected it replaces those tiers for this part, with
      * the same protections: the lowest held note stays, a fading slot is never taken twice, prio is respected. */
     if (vsteal_mode != VSTEAL_AUTO) {
-        uint32_t pick = steal_scan_part(t, low, 0, 0);
+        uint32_t pick = steal_scan_part(t, low, vsteal_mode, 0, 0);
         if (pick < np)
             return voice_reuse(t, &V(t, pick));
     }
