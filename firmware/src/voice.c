@@ -790,6 +790,84 @@ static uint32_t quiet_tail(track_t **pp)
     return best;
 }
 
+/* (FASE 5/7, paso 2) THE STEALING POLICY, SELECTABLE. The allocator used to have one policy hard-wired: the
+ * quietest release tail (quiet_tail, <-40 dB, released) and, if there was none, voice_victim's own order. Four
+ * policies share the same scan now, so the same sequence can be run under each and the note that gets cut can be
+ * compared -- which is the only way to say a policy is better without a unit to listen to. VSTEAL_AUTO is the
+ * shipped behaviour, byte for byte: quiet_tail, then voice_victim. The others read the fields FASE 5/7 paso 1
+ * added (t_on, t_off, prio) and the envelope level the pool already kept:
+ *   RELEASE  a released voice (gate = 0), the quietest one first
+ *   QUIET    the quietest voice of any phase (energy = env_out x the part's level)
+ *   OLDEST   the oldest voice by t_on, among those with no musical priority
+ *   HYBRID   released before held, then the quietest, then the oldest
+ * A voice with prio != 0 is never taken by an alternative policy, and a stage-4 slot (already fading) never is. */
+enum { VSTEAL_AUTO, VSTEAL_RELEASE, VSTEAL_QUIET, VSTEAL_OLDEST, VSTEAL_HYBRID, VSTEAL_MODES };
+static uint32_t vsteal_mode;
+void voice_steal_mode_set(uint32_t m) { vsteal_mode = m < VSTEAL_MODES ? m : VSTEAL_AUTO; }
+uint32_t voice_steal_mode_get(void) { return vsteal_mode; }
+static uint32_t steal_scan_part(const track_t *t, uint32_t low)
+{
+    uint32_t i, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
+    for (i = 0; i < NVOICE; i++) {
+        const voice_t *v = &V((track_t *)t, i);
+        uint32_t k1, k2;
+        if (i == low || !v->active || v->stage == 4u || v->prio)
+            continue;
+        k2 = (uint32_t)v->env_out * (uint32_t)(t->p[P_LEVEL] + 1);
+        switch (vsteal_mode) {
+        case VSTEAL_RELEASE:
+            if (v->gate)
+                continue;
+            k1 = 0;
+            break;
+        case VSTEAL_QUIET:  k1 = 0; break;
+        case VSTEAL_OLDEST: k1 = 0; k2 = v->t_on; break;
+        default:            k1 = v->gate ? 1u : 0u; break;   /* HYBRID */
+        }
+        if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {
+            bk1 = k1;
+            bk2 = k2;
+            best = i;
+        }
+    }
+    return best;
+}
+static uint32_t steal_scan(track_t **pp)
+{
+    uint32_t p, i, best = NVOICE, bestk = 0xFFFFFFFFu;
+    for (p = 0; p < NPART; p++) {
+        uint32_t k = steal_scan_part(&trk[p], NVOICE);
+        if (k == NVOICE)
+            continue;
+        /* the part with the oldest/quietest candidate wins: its own score, read the same way */
+        {
+            const voice_t *v = &V(&trk[p], k);
+            uint32_t s = vsteal_mode == VSTEAL_OLDEST ? v->t_on
+                       : (uint32_t)v->env_out * (uint32_t)(trk[p].p[P_LEVEL] + 1) * 2u
+                         + (v->gate && vsteal_mode == VSTEAL_HYBRID ? 1u : 0u);
+            if (s < bestk) {
+                bestk = s;
+                best = k;
+                *pp = &trk[p];
+            }
+        }
+    }
+    (void)i;
+    return best;
+}
+
+/* one entry point for every "make room" decision: the policy, then the allocator's own order */
+static uint32_t steal_pick(track_t *t, int soft, track_t **pp)
+{
+    uint32_t k;
+    if (vsteal_mode == VSTEAL_AUTO) {
+        k = quiet_tail(pp);
+        return k != NVOICE ? k : voice_victim(t, soft, pp);
+    }
+    k = steal_scan(pp);
+    return k != NVOICE ? k : voice_victim(t, soft, pp);
+}
+
 /* the budget is full: free a voice for part t. 0 = nothing to take (soft) */
 static int voice_room(track_t *t, int soft)
 {
@@ -808,9 +886,7 @@ static int voice_room(track_t *t, int soft)
          * halves above 80 %. tests/poly_six_test.c E measures this with the governor set. */
         return 1;
     }
-    k = quiet_tail(&vp);
-    if (k == NVOICE)
-        k = voice_victim(t, soft, &vp);
+    k = steal_pick(t, soft, &vp);
     if (k == NVOICE)
         return !soft;                                   /* hard: over the budget (cannot happen: each of the
                                                          * NPART < NVOICE parts protects one voice at most) */
@@ -880,9 +956,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
          * exact scan (and the victim search behind it) runs only when it could be. Same branch, same steals. */
         if (voice_live >= voice_cap() && voices_busy() >= voice_cap()) {   /* (0.6.18: a dying tail when the
                                                                            * budget is full) */
-            k = quiet_tail(&vp);
-            if (k == NVOICE)
-                k = voice_victim(t, 0, &vp);
+            k = steal_pick(t, 0, &vp);
             if (k < np && vp == t)
                 return &V(t, k);                        /* our own: restart it in place (no click) */
             if (k < NVOICE)
@@ -915,6 +989,15 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     for (i = 0; i < np; i++)                             /* the lowest held note is protected */
         if (V(t, i).gate && (low == np || V(t, i).note < V(t, low).note))
             low = i;
+    /* (FASE 5/7, paso 2) A SELECTED POLICY DECIDES HERE TOO. Most steals never reach the pool: with the part's
+     * window full and no free slot, the victim is one of this part's own, and that tiers were hard-wired (fading,
+     * then quiet release, then quiet held). When a policy is selected it replaces those tiers for this part, with
+     * the same protections: the lowest held note stays, a fading slot is never taken twice, prio is respected. */
+    if (vsteal_mode != VSTEAL_AUTO) {
+        uint32_t pick = steal_scan_part(t, low);
+        if (pick < np)
+            return voice_reuse(t, &V(t, pick));
+    }
     /* (FASE 1/9) THE PART'S OWN SLOTS, BY WHAT LOSING EACH ONE COSTS. This used to take the OLDEST release,
      * or the oldest non-bass, without looking at how loud either was, and its last resort was voice 0 whatever
      * played there. Now: a slot already fading (its budget is spent, it is on the way to silence and taking it

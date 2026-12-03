@@ -1,3 +1,16 @@
+## v2.42.55 — Fase 5/7, paso 2: robo de voces seleccionable, con las cuatro políticas medidas
+
+El asignador admite ahora cuatro políticas además de la publicada: **release** (la liberada más silenciosa),
+**quietest** (la más silenciosa de cualquier fase), **oldest** (la más antigua por `t_on`) y **hybrid** (liberadas
+antes que sostenidas, y dentro de cada grupo la energía), con `voice_steal_mode_set()` y el modo automático actual
+como valor por defecto. Todas comparten `steal_pick()`, respetan la nota más grave sostenida, no vuelven a robar
+una ranura que ya se apaga y excluyen `prio != 0`.
+
+`tests/steal_strategy_test.c` corre la misma secuencia de trece notas bajo las cinco: **release, hybrid y auto
+cortan la 71, que ya estaba en release; quietest y oldest cortan la 61, sostenida**. Documentado en
+`docs/FASE_5_7_STEALING_2026-12-03.md`: la mejor continuidad es **hybrid**, que además queda como modo recomendado
+cuando el usuario fija la política a mano. `pops_test` sigue en 19 escenarios sin discontinuidad.
+
 ## v2.42.54 — Fase 5/7, paso 1: `voice_t` gana edad, tiempos y prioridad, sin tocar el asignador
 
 `voice_t` lleva ahora `t_on`, `t_off` y `prio`, sellados contra un reloj de control común a las seis pistas

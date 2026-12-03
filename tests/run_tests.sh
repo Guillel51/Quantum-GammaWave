@@ -687,6 +687,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/boot_silence_test" tests/boot_silence_test.c -lm
     run "BOOT SILENCE (FASE 4): held output is exact zeros with a note sounding, the fade's gain is smooth and reaches unity in BOOT_FADE, no DC" \
         "$OUT/boot_silence_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/steal_strategy_test" tests/steal_strategy_test.c -lm
+    run "STEAL: the four policies cut one note each on the same thirteen-note sequence (auto / release / quietest / oldest / hybrid)" "$OUT/steal_strategy_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/pops_test" tests/pops_test.c -lm
     run "POPS (FASE 4): 19 moves measured sample by sample (preset, engine, FX type, models, poly, steal, bend, glide, mute) with a self-checked detector" \
         "$OUT/pops_test"
