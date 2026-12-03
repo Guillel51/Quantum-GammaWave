@@ -127,6 +127,19 @@ static void wt_pos(int32_t morph, uint32_t *f0, uint32_t *f1, int32_t *fx)
     *fx = (q % 127) * 256 / 127;
 }
 
+/* (ETAPA 7/10) THE TABLE, FOR THE PAGE. MORPH's two frames, the fraction between them and the interpolation are
+ * wt_pos and wt_pts -- the engine's own, not a second copy of the law -- and the table is WT_GEN after wt_gen_init,
+ * so the curve the page draws is the cycle the voice plays at that MORPH and that band limit. ph is Q24 of a cycle
+ * (the renderer's own), level 0 = 64 harmonics, 1 = 16, 2 = 5 (WT_LIMIT). */
+int32_t wt_preview(int32_t morph, int32_t level, uint32_t ph)
+{
+    uint32_t f0, f1;
+    int32_t fx, b1;
+    wt_gen_init();
+    wt_pos(morph, &f0, &f1, &fx);
+    return wt_pts((uint32_t)clamp(level, 0, 2), f0, f1, ph, &b1);
+}
+
 static void wt_note_on(track_t *t, voice_t *v)
 {
     (void)t;

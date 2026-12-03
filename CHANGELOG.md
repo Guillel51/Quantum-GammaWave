@@ -1,3 +1,20 @@
+## v2.42.40 — ETAPA 7/10 (2/2): WAVETABLE y ANALOG dejan de compartir el dibujo genérico
+
+Cuatro motores caían en `graph_being`, el ser genérico, por no tener rama propia: ANALOG, VOICE, NOISE y WAVETABLE.
+Dos ya no. **WAVETABLE** dibuja ahora SU tabla: `wt_preview()` (nuevo, en `eng_wavetable.c`) llama a `wt_gen_init`,
+`wt_pos` y `wt_pts` —las funciones del motor— sobre `WT_GEN`, así que la curva de la página es el ciclo que la voz
+toca al MORPH que marcan los knobs, con los ocho frames como tira y el de MORPH encendido. **ANALOG** dibuja sus dos
+osciladores (INT y DETUNE colocan el segundo), la suma que mezcla MIX en su banda, la marca de SYNC y las cuatro
+barras NOI/CUT/RES/DRV que la página no tiene como columna; las formas salen de familias de 16 puntos y el código lo
+dice, en vez de presentarlas como la muestra exacta.
+
+De paso, la revisión encontró un error real: el primer trazo de WTABLE usaba `0x1000000` como paso de fase, que en la
+tabla (Q32) es una 256-ava parte de un ciclo, y dibujaba 1,4° como una recta; corregido. Dos herramientas nuevas para
+revisar, sin efecto en ninguna medida: `QG_DUMP_ENGINE=<n>` (la página con ese `ENGI_*`) y `--wtprobe`.
+
+La suite entera sigue en verde con el cambio: 0 lint, 0 inks sobre su propio color, 0 píxeles GREY/MONO fuera de su
+eje, 0 desalineaciones en 4 262 471 medidas, `--fxanim` y `--fxicons` sin fallos. VOICE y NOISE siguen con el ser
+genérico y pasan a la etapa 8 junto con Modulation Flow y Spectral Motion (docs/FASE_7_10_UI_2026-12-03.md §7).
 ## v2.42.39 — ETAPA 7/10: la UI entera en verde, los tres rojos de la etapa 5 cerrados por su causa
 
 La suite de la UI llevaba tres rojos aceptados desde la etapa 5. Los tres están cerrados, y el de color era un defecto

@@ -3443,6 +3443,12 @@ int main(int argc, char **argv)
         return fxicons_main();
     if (argc > 1 && !strcmp(argv[1], "--fxanim"))
         return fxanim_main();
+    if (argc > 1 && !strcmp(argv[1], "--wtprobe")) {   /* (ETAPA 7/10) what wt_preview gives the WTABLE page */
+        int k;
+        for (k = 0; k <= 96; k += 8)
+            printf("%3d %6d\n", k, wt_preview(40, 0, (uint32_t)k * 44739243u));
+        return 0;
+    }
     static const char *const SHOW[] = {"GREY", "MONO", "GREEN", "PAPER", "NIGHT", "THERMAL", "GAMMA", "WRAITH", "QUANTUM"};   /* (NIGHT: #50, to review) */
     /* QG_DUMP=<screen>[,<palette>]: render one screen into /tmp/qg_dump.ppm for a visual review.
      * It is the same draw() the suite measures, so what it shows is what the panel gets; the
@@ -3464,6 +3470,13 @@ int main(int argc, char **argv)
             ui_prefs |= PREF_LARGE;
         }
         pal(pal_i);
+        /* QG_DUMP_ENGINE=<n>: the engine of the selected track, so a review can see an engine's own pages
+         * (WAVETABLE, NOISE, VOICE ...) instead of whichever one the setup happened to leave. Same indices the
+         * stores use (core.h ENGI_*); no effect on any measurement, this path exits at the frame. */
+        if (getenv("QG_DUMP_ENGINE")) {
+            set_engine_of(TSEL, (uint32_t)atoi(getenv("QG_DUMP_ENGINE")));
+            draw(scr >= S_COUNT ? S_HOME : scr);
+        }
         if (getenv("QG_DUMP_FX")) {   /* the echo train as the bus measures it (tests/dly_echo_test) and the
                                        * buses' peaks as fx.c publishes them (fx_vu), put in after setup so
                                        * the FX page has real signal to draw: the delay train, the four sends /

@@ -88,6 +88,8 @@ uint8_t preset_level_of(uint32_t e, uint32_t pi);   /* 0..2 the chorus/delay/rev
  * wet return inside each of those windows (fx_dly_rep[0] is repeat 1). Zero when nothing is ringing,
  * so the page shows no bars at all rather than a silent VU. fx_dly_gen is the repeat sounding now
  * (0: the hit itself, 1..6 the repeats) and fx_dly_frac is 0..256 through its period. */
+/* (ETAPA 7/10) WAVETABLE's own cycle at MORPH, for its page (eng_wavetable.c wt_preview) */
+int32_t wt_preview(int32_t morph, int32_t level, uint32_t ph);
 extern volatile int32_t fx_dly_rep[6];
 extern volatile uint8_t fx_dly_gen;
 extern volatile uint16_t fx_dly_frac;
