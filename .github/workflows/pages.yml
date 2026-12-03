@@ -77,7 +77,7 @@ jobs:
         uses: actions/deploy-pages@v4
       # Pages answers "Deployment failed, try again later." from deployment_failed, a terminal status the action
       # stops polling on: the artifact is fine. A second attempt is what GitHub's own issue tracker recommends.
-      - name: Deploy to GitHub Pages (second attempt: Pages' deployment_failed is transient)
+      - name: Deploy to GitHub Pages (second attempt, Pages' deployment_failed is transient)
         id: retry1
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
