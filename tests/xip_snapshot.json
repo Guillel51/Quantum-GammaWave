@@ -11,9 +11,9 @@
   ".ram_text": 3792,
   ".ramdata": 6144,
   ".shstrtab": 115,
-  ".strtab": 38077,
-  ".symtab": 54848,
-  ".text": 575512,
+  ".strtab": 38107,
+  ".symtab": 54880,
+  ".text": 575672,
   "NULL": 0
  },
  "symbols": {
@@ -35,7 +35,7 @@
   },
   ".L_MergedGlobals.2392": {
    "kind": "OBJECT",
-   "size": 504
+   "size": 508
   },
   ".L_MergedGlobals.2393": {
    "kind": "OBJECT",
@@ -2771,7 +2771,7 @@
   },
   "chain_apply": {
    "kind": "FUNC",
-   "size": 240
+   "size": 238
   },
   "chain_bar": {
    "kind": "FUNC",
@@ -3587,7 +3587,7 @@
   },
   "draw_columns": {
    "kind": "FUNC",
-   "size": 13360
+   "size": 13234
   },
   "draw_columns.DIVN": {
    "kind": "OBJECT",
@@ -3703,7 +3703,7 @@
   },
   "draw_layer": {
    "kind": "FUNC",
-   "size": 7408
+   "size": 7388
   },
   "draw_load": {
    "kind": "FUNC",
@@ -5579,7 +5579,7 @@
   },
   "fx_gate": {
    "kind": "FUNC",
-   "size": 350
+   "size": 346
   },
   "fx_glide": {
    "kind": "FUNC",
@@ -5647,7 +5647,7 @@
   },
   "fx_run": {
    "kind": "FUNC",
-   "size": 3552
+   "size": 3556
   },
   "fx_scn": {
    "kind": "OBJECT",
@@ -6327,7 +6327,7 @@
   },
   "graph_browse": {
    "kind": "FUNC",
-   "size": 730
+   "size": 728
   },
   "graph_chance": {
    "kind": "FUNC",
@@ -6603,7 +6603,7 @@
   },
   "graph_pop_sig": {
    "kind": "FUNC",
-   "size": 214
+   "size": 218
   },
   "graph_preset_pop": {
    "kind": "FUNC",
@@ -6615,7 +6615,7 @@
   },
   "graph_project_used": {
    "kind": "FUNC",
-   "size": 154
+   "size": 158
   },
   "graph_project_used.frame": {
    "kind": "OBJECT",
@@ -7771,7 +7771,7 @@
   },
   "macro_get": {
    "kind": "FUNC",
-   "size": 22
+   "size": 16
   },
   "macro_master": {
    "kind": "FUNC",
@@ -7783,7 +7783,7 @@
   },
   "macro_set": {
    "kind": "FUNC",
-   "size": 38
+   "size": 32
   },
   "macro_ui": {
    "kind": "OBJECT",
@@ -8263,7 +8263,7 @@
   },
   "mod_tsrc": {
    "kind": "FUNC",
-   "size": 324
+   "size": 320
   },
   "mod_ui_slot": {
    "kind": "OBJECT",
@@ -9727,7 +9727,7 @@
   },
   "preset_at": {
    "kind": "FUNC",
-   "size": 98
+   "size": 96
   },
   "preset_favorite": {
    "kind": "FUNC",
@@ -9739,7 +9739,7 @@
   },
   "preset_pass": {
    "kind": "FUNC",
-   "size": 66
+   "size": 64
   },
   "preset_pat_hint": {
    "kind": "FUNC",
@@ -9747,7 +9747,7 @@
   },
   "preset_pos": {
    "kind": "FUNC",
-   "size": 106
+   "size": 104
   },
   "preset_rank": {
    "kind": "FUNC",
@@ -9755,7 +9755,7 @@
   },
   "preset_step": {
    "kind": "FUNC",
-   "size": 214
+   "size": 212
   },
   "preset_visible": {
    "kind": "FUNC",
@@ -9963,7 +9963,7 @@
   },
   "project_capture": {
    "kind": "FUNC",
-   "size": 500
+   "size": 502
   },
   "project_cur_name": {
    "kind": "FUNC",
@@ -9983,7 +9983,7 @@
   },
   "project_restore_runtime": {
    "kind": "FUNC",
-   "size": 1260
+   "size": 1258
   },
   "project_save_as": {
    "kind": "FUNC",
@@ -10056,10 +10056,6 @@
   "qg_tiny": {
    "kind": "FUNC",
    "size": 34
-  },
-  "quiet_tail": {
-   "kind": "FUNC",
-   "size": 104
   },
   "qz_back_ink": {
    "kind": "FUNC",
@@ -10447,7 +10443,7 @@
   },
   "scene_capture": {
    "kind": "FUNC",
-   "size": 96
+   "size": 100
   },
   "scene_pfx": {
    "kind": "OBJECT",
@@ -11145,6 +11141,14 @@
    "kind": "FUNC",
    "size": 108
   },
+  "steal_pick": {
+   "kind": "FUNC",
+   "size": 254
+  },
+  "steal_scan_part": {
+   "kind": "FUNC",
+   "size": 140
+  },
   "step_accents": {
    "kind": "FUNC",
    "size": 24
@@ -11783,7 +11787,7 @@
   },
   "trk_note_on": {
    "kind": "FUNC",
-   "size": 1820
+   "size": 1646
   },
   "trk_nvoice": {
    "kind": "FUNC",
@@ -11939,7 +11943,7 @@
   },
   "ui_input_frame": {
    "kind": "FUNC",
-   "size": 30502
+   "size": 30718
   },
   "ui_input_frame.ed_t0": {
    "kind": "OBJECT",
@@ -12319,7 +12323,7 @@
   },
   "voice_room": {
    "kind": "FUNC",
-   "size": 114
+   "size": 100
   },
   "voice_start": {
    "kind": "FUNC",
@@ -12382,6 +12386,10 @@
    "size": 1
   },
   "vq_replay": {
+   "kind": "OBJECT",
+   "size": 4
+  },
+  "vsteal_mode": {
    "kind": "OBJECT",
    "size": 4
   },

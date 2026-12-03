@@ -1,3 +1,14 @@
+## v2.42.57 — Fase 7/7: matriz de pendientes, gates re-basados y auditoría del ecosistema
+
+`docs/FASE_7_7_AUDITORIA_2026-12-03.md` deja la matriz completa (solicitud, fase, módulo, estado real,
+implementación, trabajo faltante, coste y prueba) y separa lo hecho de lo que **no** lo está: la fase 6/7 no se
+entregó, los *fuzzers* y ASan/UBSan no se corrieron, y nada se declara medido en la FM-1.
+
+El gate de XIP estaba en rojo por un snapshot viejo: el robo de voces seleccionable creció `.text` 160 B desde
+v2.42.54 y `tests/xip_snapshot.json` seguía en esa base. Re-basado con `xip_audit --save`; `xip_gate` vuelve a
+verde con 4 242 B libres (banda ideal) y `.text` +0 % sobre la nueva base. `target_budget` 0 OVER/0 FAIL,
+`resources_test` 14/14, `mem_report --check`, `install_test`, los tres tests de `web/` y `coherence_check` verdes.
+
 ## v2.42.56 — Fase 5/7, paso 3: las pruebas de polifonía, y una nota colgada no pasa
 
 `tests/poly_fase5_test.c` (ya en `run_tests.sh`) cubre lo que la fase pedía, sobre el asignador real y el bloque de
