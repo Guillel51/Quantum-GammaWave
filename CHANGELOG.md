@@ -1,3 +1,22 @@
+## v3.0.3 — El robo seleccionable, más simple y con el bajo protegido en el pool
+
+Revisión del código de robo con ojos frescos: menos casos, ninguna duplicación y una protección que faltaba.
+
+- **Una sola clave, sin `switch`**: `steal_key()` son dos líneas. Sólo HYBRID ordena por fase (`k1`: liberada antes
+  que sostenida); QUIET, RELEASE y OLDEST ordenan por un número (la energía, o `t_on`). Los dos casos que devolvían
+  lo mismo desaparecieron.
+- **RELEASE es un filtro, no una tercera rama**: una voz sostenida no entra en el barrido.
+- **El bajo se protege también en el pool**: `part_low()` es la única definición de "la nota más grave sostenida"
+  y el barrido del pool la aplica por pista, así que ninguna política puede cortar el suelo de una pista — lo que
+  la política publicada ya evitaba y las alternativas no. `voice_alloc` usa la misma función en vez de repetir el
+  lazo, y se fue la asignación muerta `low = np`.
+- **`steal_pick` en una línea**: el barrido de la política, y `voice_victim()` como respaldo que siempre decide (una
+  política nunca puede dejar una nota esperando sin voz ni colgarla).
+
+`steal_strategy_test` verifica ahora, además de la víctima, que **la 60 (el bajo) sobrevive en las cinco
+políticas**. Coste: **−36 B de XIP** (580 428 B, 3 878 libres), 0 B de RAM. `poly_fase5_test` 20/20, `pops_test`
+19 escenarios, `target_budget` 0 OVER/0 FAIL, `resources_test` 14/14, `mem_report --check` y `xip_gate` verdes.
+
 ## v3.0.2 — El README del repositorio nombra Quantum GammaWave 3.0
 
 Se integra el cambio llegado a `main` (el README anunciaba v2.30.0) sobre la release v3.0.1, y se publica la

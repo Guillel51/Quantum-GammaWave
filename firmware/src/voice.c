@@ -805,31 +805,36 @@ enum { VSTEAL_AUTO, VSTEAL_RELEASE, VSTEAL_QUIET, VSTEAL_OLDEST, VSTEAL_HYBRID, 
 static uint32_t vsteal_mode;
 void voice_steal_mode_set(uint32_t m) { vsteal_mode = m < VSTEAL_MODES ? m : VSTEAL_AUTO; }
 uint32_t voice_steal_mode_get(void) { return vsteal_mode; }
-/* (FASE 5/7) THE VICTIM'S KEY, ONE DEFINITION FOR BOTH SCANS. A policy ranks a voice by two integers, the first
- * coarser than the second (smaller is a better victim); the pool and the part both compare (k1, k2) exactly the
- * same way now, so the best voice of a part is really the best candidate for the pool. The old pool wrapper
- * recomputed a different score from env_out, the part's level and the gate, which could pick a part whose best
- * voice was not the best one on the table. RELEASE is a filter, not a key: a held voice is not a candidate at all. */
-static void steal_key(const track_t *t, const voice_t *v, uint32_t *k1, uint32_t *k2)
+/* (FASE 5/7) THE VICTIM'S KEY. Two numbers, the first coarser than the second, smaller = better victim; the pool
+ * and the part compare exactly the same pair, so the best voice of a part is really the best candidate on the
+ * table. Only HYBRID ranks by phase (a released voice before a held one); QUIET, RELEASE and OLDEST rank by one
+ * number -- the energy, or the note's start -- and RELEASE is a filter below, not a third case here. */
+static void steal_key(track_t *t, const voice_t *v, uint32_t *k1, uint32_t *k2)
 {
-    *k2 = (uint32_t)v->env_out * (uint32_t)(t->p[P_LEVEL] + 1);
-    switch (vsteal_mode) {
-    case VSTEAL_RELEASE: *k1 = 0; break;
-    case VSTEAL_QUIET:   *k1 = 0; break;
-    case VSTEAL_OLDEST:  *k1 = 0; *k2 = v->t_on; break;
-    default:             *k1 = v->gate ? 1u : 0u; break;   /* HYBRID: released first */
-    }
+    *k1 = vsteal_mode == VSTEAL_HYBRID && v->gate;
+    *k2 = vsteal_mode == VSTEAL_OLDEST ? v->t_on : (uint32_t)v->env_out * (uint32_t)(t->p[P_LEVEL] + 1);
 }
-static uint32_t steal_scan_part(const track_t *t, uint32_t low, uint32_t *k1o, uint32_t *k2o)
+/* (FASE 5/7) THE ONE NOTE A POLICY NEVER TAKES: a part's lowest held note, its bass. The pool scan applies it per
+ * part, so a policy cannot do what the shipped allocator avoided -- cutting the floor out from under a part. */
+static uint32_t part_low(track_t *t)
+{
+    uint32_t i, low = NVOICE;
+    for (i = 0; i < t->vn; i++)
+        if (V(t, i).gate && (low == NVOICE || V(t, i).note < V(t, low).note))
+            low = i;
+    return low;
+}
+/* the best candidate of one part (NVOICE: none). *k1o / *k2o carry its key, so the caller does not recompute it */
+static uint32_t steal_scan_part(track_t *t, uint32_t low, uint32_t *k1o, uint32_t *k2o)
 {
     uint32_t i, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
     for (i = 0; i < NVOICE; i++) {
-        voice_t *v = &V((track_t *)t, i);
+        const voice_t *v = &V(t, i);
         uint32_t k1, k2;
         if (i == low || !v->active || v->stage == 4u || v->prio)
-            continue;
+            continue;                                  /* the bass, a fading slot and a protected note are out */
         if (vsteal_mode == VSTEAL_RELEASE && v->gate)
-            continue;
+            continue;                                  /* RELEASE only gives up a note that is already letting go */
         steal_key(t, v, &k1, &k2);
         if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {
             bk1 = k1;
@@ -847,10 +852,10 @@ static uint32_t steal_scan(track_t **pp)
 {
     uint32_t p, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
     for (p = 0; p < NPART; p++) {
-        uint32_t k1, k2, k = steal_scan_part(&trk[p], NVOICE, &k1, &k2);
+        uint32_t k1, k2, k = steal_scan_part(&trk[p], part_low(&trk[p]), &k1, &k2);
         if (k == NVOICE)
             continue;
-        if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {   /* the same key the part itself used */
+        if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {
             bk1 = k1;
             bk2 = k2;
             best = k;
@@ -860,15 +865,11 @@ static uint32_t steal_scan(track_t **pp)
     return best;
 }
 
-/* one entry point for every "make room" decision: the policy, then the allocator's own order */
+/* one entry point for every "make room" decision: the policy's scan, then the allocator's own order, which is the
+ * fallback that guarantees a decision (so a policy can never leave the note waiting without a voice) */
 static uint32_t steal_pick(track_t *t, int soft, track_t **pp)
 {
-    uint32_t k;
-    if (vsteal_mode == VSTEAL_AUTO) {
-        k = quiet_tail(pp);
-        return k != NVOICE ? k : voice_victim(t, soft, pp);
-    }
-    k = steal_scan(pp);
+    uint32_t k = vsteal_mode == VSTEAL_AUTO ? quiet_tail(pp) : steal_scan(pp);
     return k != NVOICE ? k : voice_victim(t, soft, pp);
 }
 
@@ -938,7 +939,6 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             np = trk_nvoice(t);
     }
     best = np;
-    low = np;
     if (t->engine == ENGI_DRUM) {
         voice_t *v = drum_reuse(t, note);
         if (v)
@@ -990,9 +990,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     }
     if (best < np)
         return &V(t, best);
-    for (i = 0; i < np; i++)                             /* the lowest held note is protected */
-        if (V(t, i).gate && (low == np || V(t, i).note < V(t, low).note))
-            low = i;
+    low = part_low(t);                                   /* the lowest held note is protected */
     /* (FASE 5/7, paso 2) A SELECTED POLICY DECIDES HERE TOO. Most steals never reach the pool: with the part's
      * window full and no free slot, the victim is one of this part's own, and that tiers were hard-wired (fading,
      * then quiet release, then quiet held). When a policy is selected it replaces those tiers for this part, with

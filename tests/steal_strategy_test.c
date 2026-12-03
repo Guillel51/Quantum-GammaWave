@@ -73,6 +73,10 @@ static uint32_t victim_of(uint32_t mode)
     if (seen == 1) printf("%u", gone);
     printf("  [%s]\n", seen == 1 ? "one victim, as expected" : "MISMATCH");
     bad += seen != 1u;
+    if (!sounding(60u)) {                              /* the bass: no policy may take it */
+        printf("steal %-16s CUT THE BASS (60): a protected note was stolen\n", nm[mode]);
+        bad++;
+    }
     return seen == 1u ? gone : 0u;
 }
 int main(void)
