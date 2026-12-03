@@ -2044,8 +2044,13 @@ static int test_browse_categories(void)
     pos = preset_pos(&total);
     bad += check("PRESETS opens on ALL: the whole library", pcat == 0 && total == sum && pos < total);
     bad += check("every sound of the shipping library has a category: WTABLE's and DRUM's included", !missing && sum > 200u);
-    bad += check("DRUM lists its 16 kits, the two legacy ids stay out and do not shift the ones after them",
-                 engine_library(&ENG_DRUM) == 16u && eng_preset_nth(&ENG_DRUM, 10) == 12u &&
+    /* (FASE 3/3 2026-12-03) NOT A LITERAL 16. FASE 7 added three kits (RUST, DEEP HOUSE, SWARM) and the count
+     * became 19 of 21 records; the test kept asking for 16 and failed on a library that was right. The rule it
+     * exists for is what is checked now: every kit but the two legacy ids is listed, and the ids after 10/11 have
+     * not moved (index 10 is id 12, index 15 is id 17), so nothing shifted when the legacy pair was hidden. */
+    bad += check("DRUM lists every kit but its two legacy ids, and they do not shift the ones after them",
+                 engine_library(&ENG_DRUM) + 2u == ENG_DRUM.npresets &&
+                 eng_preset_nth(&ENG_DRUM, 10) == 12u &&
                  eng_preset_nth(&ENG_DRUM, 15) == 17u && pcat_of(ENGI_DRUM, 12) == pcat_of(ENGI_DRUM, 0));
     turn(EN_SELECT, 1);
     pos = preset_pos(&total);

@@ -1,3 +1,17 @@
+## v2.42.27 — FASE 3/3: dos tests que pedían cifras congeladas, y el cierre con la verdad delante
+
+`ui_test` exigía **16 kits de DRUM** cuando la biblioteca tiene **19 visibles de 21 registros** desde que la FASE 7
+añadió RUST, DEEP HOUSE y SWARM: ahora comprueba la regla (todos menos los dos ids legacy 10/11, y que los índices
+posteriores no se muevan), no la cifra. `preset_slots_test.py` deja de llevar el total de fábrica escrito a mano y
+lo deriva de `build/gen/preset_counts.h` (**319** presets).
+
+Golden renders actualizados (`*_about*`, 48 fotogramas): la cadena de versión del ABOUT es lo único que cambió,
+y se dice aquí porque el test lo exige.
+
+Se publica **2.42.27 y no 3.0**: quedan abiertos los 4 píxeles no neutros de `MONO/edit_phase`, el movimiento
+fuera de placa de la página DLY con el bus caliente (`fxanim: dly 1788 px`, `dly2 2108 px`), la causa de la
+pantalla roja (NOT MEASURED sin unidad) y las 23 páginas sin gráfico, con 28 B de código disponibles.
+`docs/FASE_3_3_CIERRE_2026-12-03.md` tiene la matriz y los números.
 ## v2.42.26 — FASE 2/3: la matriz de pendientes y la suite que podía mentir
 
 Auditoría cruzada de las ocho fases, los planes y los 347 documentos de `docs/`, con el presupuesto medido de
