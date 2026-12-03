@@ -1,3 +1,15 @@
+## v2.42.23 — FASE 1/3: DLY 3 dibuja su campo de ecos (y el empaquetado de descriptores medido en 0 B)
+
+`param_desc_t` ya era de 16 B con los cuatro campos numéricos de un byte (FASE 1/10): no había nada que empaquetar.
+El único puntero eliminable, `unit`, lo usan inicializaciones reales, el protocolo del editor y el texto de dos
+pantallas, así que el intento se revirtió: **0 B**.
+
+Con el margen existente entra la tercera página de DELAY, **ECHO FIELD** (`graph_echo`): cada eco es una cabeza
+sobre la línea de suelo, su altura es el nivel que le queda (FEEDBACK), PING-PONG alterna el lado, WIDE separa su
+soporte y SPRAY la desplaza. Todo sale de `song.g`; la página no anima sola.
+
+Imagen 581 428 → **581 972** (+544, libre 2 334); XIP 465 784 → 466 328 (+544); alcance 8 744 → **8 200**
+(suelo 8 192); RAM +44 B. `ui_render` 218 × 22 con 0 hallazgos y 0 desalineaciones en 4 262 471 medidas.
 ## v2.42.22 — FASE 8: las cifras del sitio, contra la fuente; banner nuevo
 
 El sitio anunciaba **296** sonidos de fábrica y **22** paletas; el README decía 302 y las paletas vivas son 19. Contado

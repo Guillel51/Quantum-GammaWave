@@ -5586,6 +5586,44 @@ static __attribute__((noinline)) void graph_glide(const track_t *t, uint16_t c)
     cv_rect(vx + off - 1, nr - 1, 3, 2, ux_mix(T_SURF, T_MID, 80));   /* where the voice sets off */
 }
 
+/* (FASE 1/3) ECHO FIELD: THE DELAY'S THIRD PAGE, DRAWN FROM THE REPEATS ITS OWN KNOBS MAKE.
+ * The page carried the model (ANALOG / DIGITAL) and PING-PONG as two words and a GR_NONE: nothing on it showed
+ * what the bus does. The picture is the bus itself. Each repeat is a hit standing on a ground line, its distance
+ * from the dry hit set by TIME, its height by the level that repeat still has (FEEDBACK: more repeats reach
+ * further, each one lower), PING-PONG flipping every other hit to the other side of the centre line, WIDE sliding
+ * the right lane away from the left, and SPRAY scattering the hits off the line they would otherwise share -- the
+ * grain delay's own scatter, not a decoration. All of it is read from song.g on every pass, so a knob moves the
+ * picture; nothing animates on its own, so the page is not redrawn while it stands still. */
+static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
+{
+    int32_t fb = clamp((int32_t)song.g[G_DFDBK], 0, 120), mix = clamp((int32_t)song.g[G_DMIX], 0, 127);
+    int32_t wid = clamp((int32_t)song.g[G_WIDTH], 0, 127), spry = clamp((int32_t)song.g[G_DSPRY], 0, 127);
+    /* WIDE slides each hit's own stand sideways: the right lane, kept off the left one's line */
+    int32_t ping = (int32_t)song.g[G_DPING] & 1, n = 2 + fb * 6 / 120;          /* repeats the tail still has */
+    int32_t cy = graph_ht * 58 / 100, a = graph_ht * 26 / 100, x, y, k, px = PANEL_X0, py = 0;
+    uint32_t seed = 0x9E3779B9u * (uint32_t)n + (uint32_t)fb;
+    (void)t;
+    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);                                /* the ground: where the hits stand */
+    for (k = 0; k <= n; k++) {                                                 /* k = 0 is the dry hit */
+        int32_t h = k ? a * (n + 1 - k) / (n + 1) : a;                         /* the tail falls as it travels */
+        int32_t side = ping && (k & 1) ? -1 : 1;
+        int32_t jit = k && spry ? ((int32_t)((seed >> (k * 3 & 31)) & 15u) - 7) * spry / 127 : 0;
+        uint16_t col;
+        x = PANEL_X0 + PANEL_W * k / (n + 1);
+        y = cy - (k ? side * h * 3 / 4 : a) + jit;
+        col = k ? ux_mix(T_BG, heat_y(cy + a, cy - a, cy + a, c), 92 - k * 72 / (n + 1))
+                : ux_mix(T_BG, T_TEXT, mix * 70 / 127 + 30);
+        if (k) {                                                              /* the way the last hit travelled */
+            cv_line_t(px, py, x, y, ux_mix(T_BG, col, 40), 1);
+            cv_rect(x + wid * 12 / 127, cy + 1, 1, (y > cy ? y : cy) - cy - 1,
+                    ux_mix(T_BG, col, 26));                                    /* its stand, to the ground */
+        }
+        cv_rect(x - 1, y - 1, 3, 2, col);                                      /* the head */
+        px = x;
+        py = y;
+    }
+}
+
 static __attribute__((noinline)) void draw_graph(void)
 {
     const page_t *pg = cur_page();
@@ -5734,6 +5772,10 @@ static __attribute__((noinline)) void draw_graph(void)
         case GR_CHORUS:                              /* (this phase) the bus: RATE, DEPTH, STEREO, TYPE */
             cv_oy = 0;
             graph_chorus(t, c);
+            break;
+        case GR_ECHO:                                /* (FASE 1/3) DLY 3: the field the repeats make */
+            cv_oy = 0;
+            graph_echo(t, c);
             break;
         case GR_GLIDE:                               /* (FASE 1/10) VOICE and VOICE 2: the move, in perspective */
             cv_oy = 0;
