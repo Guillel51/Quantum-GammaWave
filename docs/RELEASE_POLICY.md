@@ -196,3 +196,19 @@ como un ajuste.
 Versión → `./build.sh --release 2.30.0` → `make_release.py --sync` → `--check` → `coherence_check.py` →
 CHANGELOG → tag `v2.30.0` → push. Nada se declara hecho si `./build.sh` no sale verde y si la suite tiene
 grupos rojos que este cambio tocó.
+
+## Presupuesto medido en v2.42.31 (2026-12-03, etapa 1/10)
+
+| recurso | usado | tope | libre |
+| --- | --- | --- | --- |
+| Imagen en el slot | **581 264 B** | 584 306 B | **3 042 B** (suelo 2 048 → 994 gastables) |
+| XIP código | **465 768 B** | — | `reach` **8 904 B** contra los 8 192 exigidos → 712 B |
+| XIP constantes | 110 704 B | — | — |
+| RAM `.data+.bss` | 94 048 B | 98 304 B | 4 256 B |
+| `RAMTEXT` | 3 940 B (5 rutinas de flash) | 10 416 B | 6 476 B |
+| `POOL` | — | — | 10 016 B (suelo 8 192 → 1 824 usables) |
+| `LOWBUF` | 31 412 B | 32 768 B | 1 356 B |
+| `NOINIT` | 15 696 B | 15 696 B | 0 |
+
+Las cifras de 2026-11-30 de la sección anterior son historia: describen v2.30.0. El detalle de cómo se llegó a
+éstas, qué se midió y qué se descartó está en `docs/FASE_1_10_XIP_2026-12-03.md`.

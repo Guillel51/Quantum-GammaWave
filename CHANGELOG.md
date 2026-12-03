@@ -1,3 +1,20 @@
+## v2.42.31 — ETAPA 1/10: auditoría de XIP/RAMTEXT y 172 B de código recuperados
+
+Barrido mecánico del build actual antes de tocar nada: hash de los bytes de las 1 472 funciones (5 grupos de código
+idéntico, 140 B), de los 606 objetos constantes (1 par de 8 B), casi-duplicados (0 parejas por encima de 400 B) y
+duplicados de fuente (70 ventanas). No hay relleno de alineación (1 471 huecos, todos de 0 B) y `RAMTEXT` son 3 792 B
+en cinco rutinas de flash —`fl_prog_ram`, `fl_erase4k_ram`, `fl_read_ram`, `fl_status_ram`, `fl_jedec_ram`—, ninguna
+movible a XIP sin romper la escritura de flash.
+
+Lo aplicado: la cola de migración de `proj_phys_gone` y `proj_perc` (motion de los tracks convertidos, compactado y
+checksum) era byte a byte la misma y pasa a `proj_motion_purge()`; el cuerpo del visualizador `gw_deep_body` dibujaba
+la misma fila en dos bucles espejo y ahora la dibuja en uno. XIP código **465 940 → 465 768 B**, constantes
+110 708 → 110 704, imagen 581 440 → **581 264 B**, `reach` 8 732 → **8 904 B** (712 sobre el suelo de 8 192), con
+RAM, `RAMTEXT`, `POOL`, `LOWBUF` y `NOINIT` intactos. Golden renders: 3 481 fotogramas idénticos; 0 hallazgos de lint.
+
+Probado y descartado, medido: `-fmerge-all-constants` deja los mismos bytes (revertido) y `tune_clamp → clamp` costaba
+una declaración implícita por 12 B (revertido). `docs/FASE_1_10_XIP_2026-12-03.md` tiene el mapa, la tabla de
+candidatos pendientes y el presupuesto nuevo en `docs/RELEASE_POLICY.md`.
 ## v2.42.30 — el `:` que dejó mudo al publicador del sitio
 
 v2.42.29 añadió el tercer intento a `pages.yml` y, en el mismo commit, renombró el paso del segundo intento a

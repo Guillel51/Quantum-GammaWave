@@ -1706,18 +1706,16 @@ static __attribute__((noinline)) void gw_deep_body(int32_t cx, int32_t cy, int32
     int32_t dy, span = 0;
     if (ring)                                          /* its ring first, so the body hides its middle */
         gw_ring_tab(cx, cy, r + 3, (r + 3) / 3, edge, 0);
-    for (dy = -r; dy <= 0; dy++) {
-        while (span < r && (span + 1) * (span + 1) + dy * dy <= r * r)
-            span++;
-        gw_deep_row(cx, cy + dy, span, ph, lit, shade, edge);
-        if (span > 2 && kind == 1 && (dy == -(r / 3) || dy == r / 3))     /* a gas giant's belts */
-            cv_rect(cx - span + 1, cy + dy, 2 * span - 1, 1, shade);
-        if (span > 3 && kind == 0 && (dy == 0 || dy == r / 2))            /* a rocky world's craters */
-            cv_pset(cx + span / 3, cy + dy, shade);
-    }
-    for (dy = 1; dy <= r; dy++) {
-        while (span > 0 && span * span + dy * dy > r * r)
-            span--;
+    /* (v2.42.31) one pass from the top to the bottom: the upper half grows the row's half-width, the lower half
+     * shrinks it, and the row, its belts and its craters are drawn once. Two mirrored loops held the same body twice. */
+    for (dy = -r; dy <= r; dy++) {
+        if (dy <= 0) {
+            while (span < r && (span + 1) * (span + 1) + dy * dy <= r * r)
+                span++;
+        } else {
+            while (span > 0 && span * span + dy * dy > r * r)
+                span--;
+        }
         gw_deep_row(cx, cy + dy, span, ph, lit, shade, edge);
         if (span > 2 && kind == 1 && (dy == -(r / 3) || dy == r / 3))
             cv_rect(cx - span + 1, cy + dy, 2 * span - 1, 1, shade);

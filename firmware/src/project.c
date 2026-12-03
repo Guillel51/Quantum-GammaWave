@@ -387,6 +387,24 @@ static void proj_fm4(project_t *q)
 #endif
 }
 
+/* (v2.42.31) The tail that three load-time migrations share: the motion events of the tracks in `hit` that touch an
+ * EDIT value are dropped (their meanings did not carry over), the rest is compacted down, the freed slots zeroed and the
+ * project's checksum recomputed. It was copied verbatim in proj_phys_gone and proj_perc; one function, one behaviour. */
+static void proj_motion_purge(project_t *q, uint32_t hit)
+{
+    uint32_t i, n;
+    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
+        const motion_event_t *e = &q->motion.event[i];
+        if (((hit >> MOTION_TRK(e)) & 1u) && MOTION_ID(e) >= P_E0)
+            continue;
+        q->motion.event[n++] = *e;
+    }
+    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
+        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
+    q->motion.count = (uint8_t)n;
+    q->sum = proj_sum(q);
+}
+
 /* tracks of a retired engine (PHYS 9 in TONIC; SAMPLE 4, GRAIN 8, SLICE 13 in JIANT: core.h eng_gone) -> ANALOG with its first preset's EDIT values
  * and envelope; the mix, the sends, the matrix and the steps stay. Their motion events on the EDIT values go (PHYS's
  * meanings do not carry over). After proj_phys and proj_perc (a PHYS DRUM of before 1.0, a SAMPLE PERC are DRUM by
@@ -394,7 +412,7 @@ static void proj_fm4(project_t *q)
 static void proj_phys_gone(project_t *q)
 {
     const preset_t *pr = &ENGINES[ENGI_PHYS_TO]->presets[0];
-    uint32_t k, i, n, hit = 0;
+    uint32_t k, i, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
         if (!eng_gone(d->engine))
@@ -417,18 +435,8 @@ static void proj_phys_gone(project_t *q)
             d->preset = 0;
         hit |= 1u << k;
     }
-    if (!hit)
-        return;
-    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
-        const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && MOTION_ID(e) >= P_E0)
-            continue;
-        q->motion.event[n++] = *e;
-    }
-    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
-        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
-    q->motion.count = (uint8_t)n;
-    q->sum = proj_sum(q);
+    if (hit)
+        proj_motion_purge(q, hit);
 }
 
 /* SAMPLE tracks of the retired PERC set (SET 4) -> DRUM with its default kit (see the top; core.h drum_from_perc,
@@ -436,7 +444,7 @@ static void proj_phys_gone(project_t *q)
  * Their motion events on the EDIT values go. Idempotent */
 static void proj_perc(project_t *q)
 {
-    uint32_t k, i, n, hit = 0;
+    uint32_t k, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
         if (!drum_from_perc(d->engine, &d->p[P_E0]))
@@ -446,18 +454,8 @@ static void proj_perc(project_t *q)
             d->preset = 0;
         hit |= 1u << k;
     }
-    if (!hit)
-        return;
-    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
-        const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && MOTION_ID(e) >= P_E0)
-            continue;
-        q->motion.event[n++] = *e;
-    }
-    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
-        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
-    q->motion.count = (uint8_t)n;
-    q->sum = proj_sum(q);
+    if (hit)
+        proj_motion_purge(q, hit);
 }
 
 /* a format 4 project (n bytes in *v4) -> slot q as format 6 */
