@@ -456,7 +456,10 @@ static struct { uint16_t x, y, w, h; uint32_t hh, gen; uint8_t on; } cv_last;
  * window keeps one of the two (240 B) and hands 960 B back, which is what `RAMTEXT` needs to move up 512 B and put
  * the RAM call reach back over 8 KiB with room to spare. */
 static uint32_t cv_rowh[CV_ROW_MAX];
-static uint8_t cv_rowv[CV_ROW_MAX] __attribute__((section(".bss.ramdata")));   /* .. and whether that hash still
+static uint8_t cv_rowv[CV_ROW_MAX];   /* (FASE 6/7) .bss, not the RAMTEXT tail: this cache is written before it is
+                                     * read (every reader checks the flag it sets), so it needs no preserved window; the
+                                     * 240 B go back to RAMTEXT, which moves its origin up by the same amount and buys
+                                     * the call reach the NOISE page's graph spends. */   /* .. and whether that hash still
                                                      * describes the panel: a (FASE 8) these 240 B take the
                                                      * window seat the 960 B row cache gives back */
                                                      /* canvas that does not go through the table (the columns, */
