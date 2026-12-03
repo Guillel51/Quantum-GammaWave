@@ -3017,11 +3017,10 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
 {
     uint32_t k, part = (uint32_t)(t - trk) % NPART;
-    int32_t ev = xamt(t->p, 0), ru = xamt(t->p, 1), pr = clamp((int32_t)t->p[P_E0], 0, 127);
+    int32_t ru = xamt(t->p, 1);
     int32_t g[8], rq[8], mx, x, cx, prw;
     char b[24];
     (void)ag_spec(t, g, rq, &prw);
-    (void)prw;
     mx = 1;
     for (k = 0; k < 8; k++)
         if (g[k] > mx)
@@ -3044,18 +3043,14 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
         }
         cv_rect(px - 2, 43, 25, 1, ux_mix(T_SURF, c, 26));
     }
-    /* the cursor: SPECTR's place, walked by EVOLVE at the engine's own phase (ad_t's eph) */
-    cx = 12 + (pr * 7) * 27 + 10;
-    if (ev) {
-        uint32_t ph = ad_t[part].eph;
-        cx += (sine_i(ph) * ev * 7 / 127) * 27 / 32768;
-        cx = clamp(cx, 8, 228);
-    }
+    /* (ETAPA 8) the cursor: the place ad_motion just walked -- the engine's own, not a second copy of the
+     * walk -- over the road of eight cells, 0..889 in 12 + k * 27 px */
+    cx = 12 + prw * 27 / 127 + 10;
     cv_rect(cx - 1, 14, 2, 34, T_ACCENT);
     cv_rect(cx + 1, 15, 1, 33, ux_mix(T_SURF, T_ACCENT, 34));   /* (FASE 6b) the cursor's shaded side */
     cv_rect(cx - 3, 12, 6, 2, T_ACCENT);
     cv_rect(cx - 3, 12, 6, 1, ux_mix(T_ACCENT, T_TEXT, 60));
-    fmt_int(b, pr * 100 / 127);
+    fmt_int(b, prw * 100 / (127 * (AD_NP - 1)));
     cv_text(14, 5, &AF_S, "EVOLVE ROAD", T_MID);
     cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
     /* RULE: the generated profile against what the engine plays (the blend's two ends) */

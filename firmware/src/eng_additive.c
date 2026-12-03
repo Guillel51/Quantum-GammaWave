@@ -337,10 +337,6 @@ preset_t AD_PRESETS[PRESET_N_AD_PRESETS];     /* (FASE 1/8) the factory library,
                                         * tools/gen_preset_pack.py builds out of the table above) */
 #endif
 
-/* the UI's bars (ui_graph.c graph_additive): the gain each partial has in this part's last block. The
- * engine owns its state, so the graph asks instead of reaching into ad_t. */
-int32_t ad_partial(const track_t *t, uint32_t k) { return k < AD_NP ? ad_t[ad_part(t)].g[k] : 0; }
-
 static const param_desc_t AD_CH[2] = {
     {"EVOLVE", F_PCT, 0, 127, 127, 0, 0},            /* (CHARACTER) a slow walk of SPECTRUM, inverted as the
                                                       * first two slots are: 127 still, down from there drifts */
