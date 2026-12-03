@@ -44,7 +44,8 @@ MEMORY
      * 0x01C76800 unmoved: the legible floors of OP ENV and LFO CURVE added 12 B of XIP, and the DSTYLE pack moved
      * 1 218 B out of .text into the LZ4 blob, which grew the code a little and left the call window at 8 092.
      * The RAM code itself is 3 940 B of what is left here. */
-    RAMTEXT (rwx): ORIGIN = 0x01C73F50, LENGTH = 0x28B0   /* (FASE 6, 2.42.10) up 1 KiB, length down the same, the guard band at 0x01C76800 unmoved:
+    RAMTEXT (rwx): ORIGIN = 0x01C74050, LENGTH = 0x27B0  /* (FASE 5/7) up 256 B, length down the same: t_on/t_off/prio grew .text 240 B and the
+                                                         * RAM code's 8 KiB call reach fell to 8 048; the window's end and the guard band do not move. */ /*  /* (FASE 6, 2.42.10) up 1 KiB, length down the same, the guard band at 0x01C76800 unmoved:
                                                            * the four FX badges (the chorus, the phaser, the flanger, the
                                                            * distortion), the ENV's lit edge and the chorus pages' own
                                                            * rate grew the XIP code ~600 B and the call window fell to

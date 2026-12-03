@@ -147,6 +147,9 @@ static void voice_grow_to(track_t *t, uint32_t want)
         ;
 }
 static uint32_t vage;                                   /* voice ages: one clock for every part */
+/* (FASE 5/7, paso 1) the clock t_on / t_off are stamped with: one tick per part per block, the same rate the
+ * envelopes run at, so a strategy can compare times across parts without knowing which core rendered them. */
+static uint32_t vclock;
 /* (v1.12.5) LFO CURVE: THE PHASE, BENT -- ONE PLACE FOR EVERY WAVE.
  * The LFO could already choose a wave, a rate, a sync, a phase, a fade, a slew and an invert, and none of them
  * changed the SHAPE of the motion: a triangle always leaned the same way, a saw always fell straight. CURVE bends
@@ -1043,6 +1046,9 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->active = 1;
     v->stage = 1;
     v->age = ++vage;
+    v->t_on = vclock;                              /* (FASE 5/7) the note's age, in control ticks */
+    v->t_off = 0;
+    v->prio = 0;
     v->fin_d = 0;
     v->gacc = 0;
     v->pitch16 = ((int32_t)note + trk_trans(t)) * 16 + t->pfx_rpit;   /* (pfx.c RANDOM: 0 but while it is held) */
@@ -1379,6 +1385,7 @@ static uint32_t xf_held(const track_t *t, uint8_t *nt, uint8_t *vl)   /* the not
 }
 static void engine_block(track_t *t)
 {
+    vclock++;                                   /* (FASE 5/7, paso 1) the control clock: one tick per part per block */
     uint32_t i, any = 0;
     if (!t->xf_on && t->eng_req == t->engine && !eng_kit(t->engine)) {   /* a list value changed while it sounds */
         const engine_t *e = ENGINES[t->engine % NENGINES];
@@ -1613,6 +1620,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         int32_t env, pitch;
         if (!v->active)
             continue;
+        /* (FASE 5/7, paso 1) the release's age, stamped once where every path that lifts a gate ends up: the
+         * note-off, the panic, the engine swap and a steal all leave gate = 0 behind them. Recorded only. */
+        if (!v->gate && !v->t_off)
+            v->t_off = vclock ? vclock : 1u;
         if (v->mstart) {                                /* (3.5) M.STRT: still waiting; the envelope has not begun */
             v->mstart--;
             continue;

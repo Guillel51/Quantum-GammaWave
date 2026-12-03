@@ -607,6 +607,13 @@ typedef struct {
     uint8_t pat;                 /* (QG-1 1.6) this key's polyphonic aftertouch (MIDI 0xA0), 0 = none */
     uint8_t gacc;                /* (0.6.82) the glide's fraction of a 1/16 st carried (gstep Q8) */
     int16_t mrnd;
+    /* (FASE 5/7, paso 1) WHAT THE VOICE MANAGER NEEDS TO KNOW ABOUT AGE AND PHASE, RECORDED BUT NOT YET ACTED ON.
+     * `age` above is an ordinal (which note was started later); these are times, from one clock shared by the six
+     * parts, so a strategy can ask "how long ago" instead of "how many notes ago". Nothing reads them yet: the
+     * allocator behaves exactly as it did, which is the point of a data-only step. */
+    uint32_t t_on;               /* the clock at the last NOTE ON (0: never started) */
+    uint32_t t_off;              /* the clock at the NOTE OFF of this voice (0: still held, or never released) */
+    uint8_t prio;                /* musical priority, 0 = none; set by the layers that know it (FASE 5/7 paso 2) */
 } voice_t;
 
 typedef struct {                 /* per-voice control-rate modulation, computed in voice.c */

@@ -1,3 +1,15 @@
+## v2.42.54 — Fase 5/7, paso 1: `voice_t` gana edad, tiempos y prioridad, sin tocar el asignador
+
+`voice_t` lleva ahora `t_on`, `t_off` y `prio`, sellados contra un reloj de control común a las seis pistas
+(`vclock`, un tick por pista y bloque en `engine_block`). Nada los lee todavía: el robo de voces se comporta
+exactamente igual, que es el objetivo de un paso de datos. `t_off` se marca en el único lazo por voz, así que
+NOTE OFF, pánico, cambio de motor y robo quedan cubiertos sin editar el asignador.
+
+Coste medido: `.bss` **+188 B** (91 104 → 91 292), `.text` **+240 B**, RAM libre **6 116 B**, XIP libre 4 242 B.
+El crecimiento dejó el alcance del código en RAM en 8 048 B y el build lo rechazó; se resolvió subiendo `RAMTEXT`
+256 B (`ORIGIN` 0x01C74050, `LENGTH` 0x27B0) sin mover el umbral. `target_budget` 0 OVER/0 FAIL, `five_track_test`
+y `pops_test` (19 escenarios) verdes.
+
 ## v2.42.53 — Las filas de POOL y NOINIT de la fase 4/7, medidas sobre el ELF
 
 `docs/FASE_4_7_AUDIO.md` deja de tener huecos: **POOL** queda en **317 664 B usados de 327 680** con **10 016 B
