@@ -26,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GROW_ONLY_DOWN = (".data", ".bss", ".pool", ".lowbuf", ".noinit", ".ram_text", ".c1_stacks")
 ALLOW_BYTES = 0                          # .text may not grow at all without a new snapshot
+RESERVE = 3072                           # (FASE 1/7) the XIP reserve every build must keep free in the app window
+EMERGENCY = 2560                         # .. and the floor no build may cross, exception or not
 
 
 def snapshot(elf):
@@ -35,6 +37,17 @@ def snapshot(elf):
         raise SystemExit("xip_gate: xip_audit failed:\n" + out.stderr)
     line = out.stdout.strip().splitlines()[-1]
     return json.loads(line)
+
+
+def xip_window():
+    """the app window's free/used bytes, from the map the build just wrote (resource_map.py -> resources.json)"""
+    path = ROOT / "build" / "resources.json"
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text()).get("regions", {}).get("XIP")
+    except (ValueError, OSError):
+        return None
 
 
 def main(argv=None):
@@ -67,11 +80,30 @@ def main(argv=None):
         w = old["sections"].get(name)
         if w is not None and w != size and name not in GROW_ONLY_DOWN and name != ".text":
             print(f"  {name}: {w} -> {size} ({size - w:+d} B)")
+    # (FASE 1/7) THE XIP BUDGET IS PART OF THIS DOOR, and its numbers are reported apart: how much the window
+    # holds, how much is free, the reserve it must keep, the margin left above that reserve, and the emergency
+    # floor. A build at 3 100 B free is "protected", one at 2 700 B is "emergency": the same test says which.
+    win = xip_window()
+    if win is None:
+        print(f"xip_gate: no build/resources.json: the XIP window cannot be checked (build first)")
+        bad.append("the XIP window was not measured")
+    else:
+        free, used, size = win.get("free"), win.get("used"), win.get("window")
+        was = (old.get("sections", {}) or {}).get(".text")
+        growth = (now - was) if was else 0
+        print(f"xip_gate: XIP {used} of {size} B, free {free} B; reserve {RESERVE} (+{free - RESERVE} B), "
+              f"emergency floor {EMERGENCY}; .text growth this build {growth:+d} B")
+        if not isinstance(free, int):
+            bad.append("the XIP window has no free figure")
+        elif free < EMERGENCY:
+            bad.append(f"XIP free {free} B is under the emergency floor ({EMERGENCY} B)")
+        elif free < RESERVE:
+            bad.append(f"XIP free {free} B is under the reserve ({RESERVE} B): recover bytes, do not lower the floor")
     if bad:
         for b in bad:
             print("  FAIL " + b)
         return 1
-    print("  ok -- no section grew and .text did not grow")
+    print("  ok -- no section grew, .text did not grow and the XIP reserve holds")
     return 0
 
 

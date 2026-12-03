@@ -10,13 +10,16 @@ functions and 700 constant blobs was worth attacking. This tool answers that fro
   * the biggest functions and the biggest constant objects;
   * exact duplicate functions (same normalized instruction stream) and the bytes a merge could give back;
   * duplicate constant windows between two named tables (a table copied into two modules);
+  * (FASE 1/7) the relocation report: how many REL/RELA records each section carries and how many bytes of the
+    image they are (a 32-bit absolute slot is 4 B), by section and by target symbol -- that is the bill the TP/GP
+    pointer tables pay, and it is what a table turned into indices would give back;
   * a JSON snapshot of every symbol's size, and `--diff OLD.json` to see what grew or shrank between two builds,
     by symbol and by section. That is what `tests/xip_gate.py` uses to stop a commit that quietly costs XIP.
 
 It reads only the ELF and the disassembly the build already writes (`build/felucca.dis`); it never runs the
 compiler and never changes a file unless `--save` is asked for.
 
-  xip_audit.py [--elf build/felucca.elf] [--dis build/felucca.dis] [--top N]
+  xip_audit.py [--elf build/felucca.elf] [--dis build/felucca.dis] [--top N] [--relocs]
                [--save build/xip_snapshot.json] [--diff OLD.json] [--json]
 """
 import argparse
@@ -85,6 +88,28 @@ def disassembly(path):
     return funcs
 
 
+def relocations(elf):
+    """{section: [count, bytes]} and the symbols the absolute slots point at, from `readelf -rW`"""
+    per, targets = collections.Counter(), collections.Counter()
+    section, count = None, 0
+    for line in readelf("-rW", str(elf)).splitlines():
+        if line.startswith("Relocation section"):
+            if section is not None:
+                per[section] = count
+            m = re.search(r"'(\S+?)'", line)
+            section, count = (m.group(1) if m else "?"), 0
+            continue
+        f = line.split()
+        if len(f) >= 5 and re.fullmatch(r"[0-9a-f]{8}", f[0] or ""):
+            count += 1
+            # the last field is the addend or the target symbol, depending on the ABI
+            if f[-1] and not re.fullmatch(r"[+-]?[0-9a-fx]+", f[-1]):
+                targets[f[-1]] += 1
+    if section is not None:
+        per[section] = count
+    return per, targets
+
+
 def report(elf, dis_path, top):
     secs, syms = sections(elf), symbols(elf)
     text_addr, text_off, text_size = secs[TEXT]
@@ -146,6 +171,7 @@ def main(argv=None):
     ap.add_argument("--save")
     ap.add_argument("--diff", help="a snapshot written by --save to compare against")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--relocs", action="store_true", help="(FASE 1/7) the relocation bill, by section and target")
     a = ap.parse_args(argv)
     elf, dis = Path(a.elf), Path(a.dis)
     if not elf.exists():
@@ -173,6 +199,23 @@ def main(argv=None):
             was, now = old["sections"].get(name, 0), snap["sections"].get(name, 0)
             if was != now:
                 print(f"    section {name:12s} {was:7d} -> {now:7d} ({now - was:+d} B)")
+    if a.relocs:
+        per, targets = relocations(elf)
+        total = sum(per.values())
+        if not total:
+            # the linked image carries none: the loader's own copy of .data is the bill (every 4-byte pointer slot
+            # in TP/GP is initialised by the loader, not by a dynamic relocation record). Reported, not invented.
+            print("the relocation bill: none in the linked image -- TP/GP's pointer slots are .data the loader copies "
+                  "(4 B each), not dynamic relocation records.")
+            if a.json:
+                print(json.dumps(snap, sort_keys=True))
+            return 0
+        print(f"the relocation bill ({total} records, {total * 4} B of absolute slots):")
+        for name in sorted(per, key=lambda k: -per[k])[:a.top]:
+            print(f"  {per[name]:6d}  {name}")
+        print("the symbols the absolute slots point at:")
+        for name in sorted(targets, key=lambda k: -targets[k])[:a.top]:
+            print(f"  {targets[name]:6d}  {name}")
     if a.json:
         print(json.dumps(snap, sort_keys=True))
     return 0

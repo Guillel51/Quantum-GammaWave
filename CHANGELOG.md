@@ -1,3 +1,22 @@
+## v2.42.45 — FASE 1/7: 216 B de XIP recuperados y el presupuesto nuevo (3 072 B, con suelo de emergencia)
+
+El `ICON_MAP` tenía **154 etiquetas y 18 que ninguna página del firmware nombra**. Cada una costaba su entrada de
+12 B y su cadena: se retiraron (VOIC, KTR, SWP, BITS, INT2, INT3, PW, START, PTCH, DCAY, POS, SPRD, MODEL, STRC,
+BRIT, BOW, EXC, SYMP) y el barrido de 218 pantallas × 22 paletas mide **0 hallazgos de lint** y los mismos píxeles
+fuera de la cadena de versión. `.text`: **575 264 → 575 048 B (−216)**; imagen **580 056 → 579 840 B**; XIP libre
+**4 250 → 4 466 B**.
+
+Un intento previo de esta fase (subir `cv_oy = 0;` fuera del `switch` de `draw_graph`) **se revirtió**: el valor por
+defecto es `GOY` y cada `= 0` era una anulación por caso, así que el cambio movía todas las gráficas y el barrido
+lo cazó con 13 118 hallazgos. Queda escrito para que nadie lo repita: no es código repetido, es una anulación.
+
+El presupuesto cambia de forma y de número: el suelo de XIP del `resources_test` pasa de **2 048 a 3 072 B** (la
+reserva que el encargo fija) y se añade un **suelo de emergencia de 2 560 B** que ningún build cruza. `xip_gate`
+informa ahora por separado ventana usada, libre, reserva, margen efectivo (+1 394 B) y crecimiento de `.text`, y
+falla si la reserva o el suelo de emergencia no se cumplen. `xip_audit --relocs` publica el informe de
+relocaciones: **el ELF enlazado no lleva ninguna** (TP/GP son punteros `.data` que copia el cargador, 4 B cada uno,
+no registros de relocación), y lo dice en lugar de inventar una cifra.
+
 ## v2.42.44 — FASE 3/3: la matriz de pendientes, con su precio, y la puerta de XIP otra vez en verde
 
 La fase anterior cerró el bug de ENV y el cableado de los mini iconos, pero dejó `tests/xip_gate.py` en rojo: el
