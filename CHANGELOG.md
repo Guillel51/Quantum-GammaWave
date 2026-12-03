@@ -1,3 +1,18 @@
+## v2.42.22 — FASE 8: las cifras del sitio, contra la fuente; banner nuevo
+
+El sitio anunciaba **296** sonidos de fábrica y **22** paletas; el README decía 302 y las paletas vivas son 19. Contado
+con `tests/preset_audit_test` sobre las tablas de los motores: **311 presets** (ANALOG 73, FM6 37, PHASE 34, LOFI 29,
+WTABLE 26, VOICE 25, WHEEL 25, NOISE 24, DRUM 21, ADDTV 17; 0 silenciosos, 0 duplicados, DC máx 1,48 %) y
+**19 paletas** (`UI_NPAL_LIVE`). Corregido en el portal, el emulador, las tres lenguas de `i18n.js` y el README.
+
+Banner rehecho desde cero (`assets/branding/quantum_banner.png` 2 400 × 900 y `site/assets/og.png` 1 200 × 630): fondo
+oscuro con rejilla tenue, Michroma/ChakraPetch/IBM Plex y **tres capturas auténticas** del firmware en marcos con
+relieve. **No hay fotografía del FM-1 en el repositorio**, así que el banner no muestra el dispositivo y no se inventó
+uno: el recurso que falta queda declarado.
+
+Gates: `make_release --check`, `coherence_check`, `site_check`, `check_fmhub` y `release_due --strict` en verde;
+`resources_test` 13/13; `ui_render` 217 × 22 con 0 hallazgos. Siguen **NOT MEASURED**: custodia de claves
+(falta `cryptography`), POP de encendido y todo lo que necesita una FM-1 física.
 ## v2.42.21 — FASE 7: el ataque del ENV deja de ser una arista
 
 Con ATK bajo el ENV 1/3 dibujaba la subida en 4 px: curva, pip del pico y etiqueta `ATK` en las mismas columnas, y
