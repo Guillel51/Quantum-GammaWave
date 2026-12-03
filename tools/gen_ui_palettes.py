@@ -80,6 +80,12 @@ PALETTES = [
     ("MINIMAL", (10, 10, 11),   (24, 24, 26),    (232, 232, 234), (255, 255, 255), (214, 168, 96)),
     # RETRO: amber phosphor on warm brown, a green cursor
     ("RETRO",   (12, 10, 6),    (32, 26, 14),    (255, 242, 206), (255, 160, 40),  (140, 255, 120)),
+    # (FASE 8/8, QG 3.0) TWO NEW IDENTITIES. Neither is a variation of an existing one: ABYSSAL is the cold,
+    # translucent end (deep water under glass: near-black blue ground, a teal-cyan material colour and a pale
+    # aqua accent that reads as a reflection), ION BLOOM the warm, organic one (a plum ground with a magenta
+    # bloom and an acid-green accent -- a pairing no other palette in the table uses).
+    ("ABYSSAL", (3, 10, 18),    (8, 24, 36),     (222, 240, 252), (0, 190, 210),   (170, 246, 255)),
+    ("IONBLOOM",(14, 4, 18),    (34, 10, 38),    (255, 236, 248), (255, 86, 164),  (176, 255, 120)),
 ]
 BW = "MONO"
 BW_GREY = (82, 82, 82)             # MONO's one mid grey (RGB565 10/20/10): DIM LINE RAISE LANE

@@ -1,3 +1,17 @@
+## v3.0.0 — Quantum GammaWave 3.0: dos identidades nuevas en el selector de temas
+
+El selector pasa de 19 a 21 paletas con dos identidades que no son variaciones de las existentes:
+
+- **ABYSSAL** (Abyssal Glass): fondo (3,10,18), superficie (8,24,36), texto (222,240,252), tema (0,190,210)
+  teal-cristalino y acento (170,246,255) aqua pálido. El extremo frío y translúcido: agua profunda bajo vidrio.
+- **IONBLOOM** (Ion Bloom): fondo (14,4,18), superficie (34,10,38), texto (255,236,248), tema (255,86,164)
+  magenta en flor y acento (176,255,120) verde ácido. La pareja cálida/ácida que ninguna otra paleta usa.
+
+Las dos se generan con `tools/gen_ui_palettes.py`, que valida el contraste WCAG de cada emparejamiento antes de
+escribir el encabezado, y quedan vivas en `UI_PAL_LIVE` (21 entradas) sin retirar ninguna existente. `theme_test`
+verde (margen mínimo ×1.02), `text_ref_test` con **0 diferencias** sobre las 24 paletas × fuentes, `target_budget`
+0 OVER/0 FAIL, `resources_test` 14/14. Coste: 0 B de RAM y 24 B de XIP (dos filas de 12 B en la tabla de paletas).
+
 ## v2.42.57 — Fase 7/7: matriz de pendientes, gates re-basados y auditoría del ecosistema
 
 `docs/FASE_7_7_AUDITORIA_2026-12-03.md` deja la matriz completa (solicitud, fase, módulo, estado real,
