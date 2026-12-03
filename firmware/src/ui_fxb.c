@@ -131,8 +131,7 @@ uint8_t fxb_on_hys(int32_t lvl, uint8_t prev)
     return (uint8_t)(lvl > (prev ? 20 : 64));
 }
 
-static __attribute__((noinline)) void graph_fx_buses(const track_t *t)
-{
+static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t gc) {
     static const int32_t BX[3] = {3, 82, 161}, BY[2] = {17, 69};
     static const int32_t BW = 76, BH = 52, FT = 13;            /* FT: the value's row; FXB_IN: the header */
     static uint8_t blk_on[FXB_N];                 /* (v2.28.0) each block's on/off, latched with hysteresis */

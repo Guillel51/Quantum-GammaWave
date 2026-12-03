@@ -1,3 +1,17 @@
+## v2.42.28 — FASE 3/3 bis: 512 B de código XIP recuperados del despacho de gráficos
+
+El `switch` de `draw_graph()` tenía 45 ramas; 35 hacían lo mismo (fijar `cv_oy`, llamar a una función, salir). Ahora
+son `GR_TAB` —código, escala y función— y el `switch` guarda sólo las 8 que difieren de verdad. Medido con dos
+builds completos: **el despacho costaba 512 B**, no los 74 816 B que dio el experimento extremo de quitar el
+`switch` entero (eso eran las funciones de gráfico que `gc-sections` ya no podía alcanzar).
+
+Mapa antes/después (mismo árbol, misma toolchain; el baseline en un worktree limpio de `504d76b2`): XIP código
+466 452 → **465 940**, constantes 110 428 → 110 708 (la tabla), imagen 581 672 → **581 440**, margen de llamada
+8 220 → **8 732**. RAM, POOL, LOWBUF, RAMTEXT y NOINIT sin cambios. Golden renders: **3 481 fotogramas idénticos**.
+
+El margen de código pasa de 28 B a 540 B y la imagen tiene 2 866 B libres (818 gastables): un gráfico de hasta
+~500 B entra; la página DIST medida (616 B) todavía no. `docs/FASE_3_3_XIP_RECLAIM_2026-12-03.md` tiene la tabla y
+el método.
 ## v2.42.27 — FASE 3/3: dos tests que pedían cifras congeladas, y el cierre con la verdad delante
 
 `ui_test` exigía **16 kits de DRUM** cuando la biblioteca tiene **19 visibles de 21 registros** desde que la FASE 7

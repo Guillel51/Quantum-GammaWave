@@ -1014,8 +1014,7 @@ static __attribute__((noinline)) void graph_comp(const track_t *t, uint16_t c)
 
 /* (0.6.43) SEQ > MUTATE: a row a track, the next 32 bars: SOUND's changes an orange mark on top, PATTERN's a violet one
  * under it; the bar now ACCENT; the selected track's row lit; ORBIT / DRIFT at the right; FROZEN over it all */
-static __attribute__((noinline)) void graph_mutate(void)
-{
+static __attribute__((noinline)) void graph_mutate (const track_t *gt, uint16_t gc) {
     uint32_t k, b, now = song.playing ? bar_n : 0u;
     for (k = 0; k < NTRK; k++) {
         const track_t *t = &trk[k];
@@ -1130,8 +1129,7 @@ static void morph_pass(const track_t *t, const morph_st *st, int32_t th, int bac
     }
 }
 
-static __attribute__((noinline)) void graph_morph(const track_t *t)
-{
+static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc) {
     const int16_t *p = t->p;
     uint32_t e = t->eng_req % NENGINES, i, a0 = 0, a1 = 0;
     int32_t px = 0, py = 0, pos, f;
@@ -1894,8 +1892,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
 /* SLICER and SL BUS pages (JIANT 0.6.3: one, on a bus): the pattern's 16 steps, a 'x' step a full bar; a '.' step: GATE
  * a bar as high as it stays open (DEPTH), STUT hatched (it repeats the last 'x'); the step playing underlined. Under
  * them what goes in: T1..T6 and FX, lit ON. Grey when OFF */
-static __attribute__((noinline)) void graph_slicer(uint16_t c)
-{
+static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t c) {
     uint32_t i, pat = sl_pattern(), mode = (uint32_t)song.g[G_SLMODE], cur = sl.idx;
     int32_t open = 52 - song.g[G_SLDEP] * 52 / 127;     /* px a closed GATE step keeps */
     uint16_t col = mode == SL_OFF ? T_DIM : c;
@@ -2195,8 +2192,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
 
 /* SL PITCH (JIANT 0.6.3): the repeats' 16 pitch steps as bars from the middle (+-24 semitones), past LEN dim, the one
  * KNOB 2 edits underlined, the one playing (STUT running) lit */
-static __attribute__((noinline)) void graph_slpitch(uint16_t c)
-{
+static __attribute__((noinline)) void graph_slpitch (const track_t *gt, uint16_t c) {
     uint32_t i, len = (uint32_t)clamp(song.g[G_SLPLEN], 1, 16), now = song.g[G_SLMODE] == SL_STUT ? sl.idx % len : 0xFFu;
     int32_t y0 = 46, hmax = 38;
     cv_rect(10, y0, 220, 1, T_RAISE);
@@ -2220,8 +2216,7 @@ static __attribute__((noinline)) void graph_slpitch(uint16_t c)
  * core 1's last job really took (hal/fm1_multicore.h fm1_mc_job_us, stamped by core 1 itself around the job and
  * published before `done`), plus the late blocks and the voices shed for them (audio.c load_diag). Every figure has
  * a writer; none is a constant. */
-static __attribute__((noinline)) void graph_diag(uint16_t c)
-{
+static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c) {
     uint32_t i, n1 = 0, n0, step = 0, slen = 1, sounding, release, fading, peak, steals, denied, cap;
     char b[80];                    /* (v1.5.13) the longest row (POLYPHONY with every counter up) is 55; (FASE 3/8) the
                                     * pool's own figures add 12 */
@@ -2432,8 +2427,7 @@ static __attribute__((noinline)) void graph_diag(uint16_t c)
  * the destinations as chips -- and, while its knob is being turned, the row's frame takes the accent and a pip
  * travels the gauge: the same "this is the one you touched" the cards use, and only while hot (the UI redraws
  * every frame then, so the animation costs nothing when the page is still). */
-static __attribute__((noinline)) void graph_macros(uint16_t c)
-{
+static __attribute__((noinline)) void graph_macros (const track_t *gt, uint16_t c) {
     uint32_t i, k, tr = (uint32_t)song.sel;
     const char *L[4] = {"M1", "M2", "M3", "M4"};
     for (i = 0; i < 4u; i++) {
@@ -2477,8 +2471,7 @@ static __attribute__((noinline)) void graph_macros(uint16_t c)
  * end draws no fill: the pair is not armed and turning MORPH would do nothing). Read only: the four knobs under
  * the panel are the page's, and the fill's colour follows HEAT when the palette is chamfered, as the MACROS
  * gauges do. Cheap by construction: a handful of rectangles and two numbers a frame, no per-id loop. */
-static __attribute__((noinline)) void graph_scenes(void)
-{
+static __attribute__((noinline)) void graph_scenes (const track_t *gt, uint16_t gc) {
     int32_t x0 = PANEL_X0 + 4, x1 = PANEL_X0 + PANEL_W - 4, w = x1 - x0;
     int32_t pos = clamp(msc_pos, 0, 127), mx = x0 + w * pos / 127, k;
     uint32_t hv[2];
@@ -3797,8 +3790,7 @@ static __attribute__((noinline)) void graph_title(void)
 
 /* (0.6.52) SEQ > FUGUE: the steps (their notes as heat) with the sequencer's playhead, then a lane each for heads 2..4:
  * where it is, its RATE DIR INTERVAL; the head edited lit */
-static __attribute__((noinline)) void graph_fugue(const track_t *t)
-{
+static __attribute__((noinline)) void graph_fugue (const track_t *t, uint16_t gc) {
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, k, ti = song.sel % NTRK;
     int32_t w = PANEL_W / (int32_t)len, x0 = PANEL_X0 + (PANEL_W - w * (int32_t)len) / 2;
     if (w < 2) w = 2;
@@ -4185,8 +4177,7 @@ static void panel_note(const char *a, const char *b, const char *c)
 
 /* preset browser: the global list (every engine), the current one selected; tag DIM, name TEXT,
  * favourites starred (the accent), the selected row's suggested pattern at its right */
-static __attribute__((noinline)) void graph_browse(void)
-{
+static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t gc) {
     uint32_t total, cur = preset_pos(&total), e, k;
     int32_t row;
     if (!total) {                                       /* (FASE 2) which filter emptied the list is said */
@@ -4506,8 +4497,7 @@ static __attribute__((noinline)) void graph_ground_ramp(void)
     ux_ground_ramp(0, y0, 240, y1 - y0, 10, T_SURF, ux_mix(T_SURF, warm, top), 100);
 }
 
-static __attribute__((noinline)) void graph_user(void)
-{
+static __attribute__((noinline)) void graph_user (const track_t *gt, uint16_t gc) {
     int32_t row, first = clamp((int32_t)ui.uslot - 3, 0, UP_SLOTS - 7);
     for (row = 0; row < 7; row++) {
         uint32_t k = (uint32_t)(first + row);
@@ -4522,8 +4512,7 @@ static __attribute__((noinline)) void graph_user(void)
     }
 }
 /* SEQ > PATTERNS: the pattern list around the one picked ("03  MELODY", "U07  MY BASS") */
-static __attribute__((noinline)) void graph_pats(void)
-{
+static __attribute__((noinline)) void graph_pats (const track_t *gt, uint16_t gc) {
     uint32_t n = pat_count(), cur = pat_pick();
     int32_t row, first = clamp((int32_t)cur - 3, 0, (int32_t)n > 7 ? (int32_t)n - 7 : 0);
     for (row = 0; row < 7 && (uint32_t)(first + row) < n; row++) {
@@ -4539,8 +4528,7 @@ static __attribute__((noinline)) void graph_pats(void)
  * automation drawn as it sounds -- the sound's own value until the first record, each record held to the next --
  * with its locks as ticks on the step they belong to, the recorder's grid under it (KNOB 2) and, while the song
  * plays, the step sounding. The counts stay in the columns above, the page's actions in KNOB 4. */
-static __attribute__((noinline)) void graph_motion(void)
-{
+static __attribute__((noinline)) void graph_motion (const track_t *gt, uint16_t gc) {
     const track_t *t = TSEL;
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), k = trk_index(t), id = ui.mo_id, i, step;
     uint32_t r = motion_res_steps(k), span;
@@ -4585,8 +4573,7 @@ static __attribute__((noinline)) void graph_motion(void)
         px = x; py = y;
     }
 }
-static __attribute__((noinline)) void graph_events(void)
-{
+static __attribute__((noinline)) void graph_events (const track_t *gt, uint16_t gc) {
     const track_t *t = TSEL;
     uint8_t idx[MOTION_MAX];
     uint32_t n = ev_rows(idx), cur = ev_row(n), k;
@@ -4637,8 +4624,7 @@ static __attribute__((noinline)) void graph_events(void)
 }
 /* (0.6.12) SAVE > TOOLS: a list of what it can do (on what: the track, the song's row), the one picked (KNOB 1 or
  * PRESETS, 0.6.25: was a knob each) filled; OCT+ does it (a dialog first) */
-static __attribute__((noinline)) void graph_tools(void)
-{
+static __attribute__((noinline)) void graph_tools (const track_t *gt, uint16_t gc) {
     static const char *const WHAT[7] = {"CLEAR SEQ", "INIT SOUND", "DELETE ROW", "CLEAR SONG", "NEW PROJECT", "CPU TEST",
                                         "CLEAR PROJ"};
     static const char *const ON[7] = {"STEPS + AUTO", "ENGINE DEFAULT", "", "ALL ROWS", "EVERYTHING", "HEAVY SONG",
@@ -4664,8 +4650,7 @@ static __attribute__((noinline)) void graph_tools(void)
 /* (0.6.12) SAVE > PROJECT: the project (one of NSONG: a song of storage.c) and its four sections. A title line
  * (PROJECT n, the section the music came from or went to), the sections A-D (name, USED or --; the one picked filled;
  * the music's: NOW; the bars each plays in the project's song), then the song (ARRANGE) in a line: A4 > B8 > .. */
-static __attribute__((noinline)) void graph_slots(void)
-{
+static __attribute__((noinline)) void graph_slots (const track_t *gt, uint16_t gc) {
     uint32_t i, r, bars[4] = {0, 0, 0, 0};
     char b[40];
     for (r = 0; r < chain_config.count && r < CHAIN_ROWS; r++)
@@ -5292,8 +5277,7 @@ static void song_chip(int32_t x, int32_t y, uint32_t s, int saved, int sel, uint
     GFX_HOOK_ALIGN(x, y, x + 18, y + 14, AL_HV, "song chip letter centred");
     cv_text_on(x + (18 - text_w(&AF_S, b)) / 2, y + CAP_IN(S, 14), &AF_S, b, sel ? T_THEME : saved ? T_BG : T_DIM, c);
 }
-static __attribute__((noinline)) void graph_song(void)
-{
+static __attribute__((noinline)) void graph_song (const track_t *gt, uint16_t gc) {
     uint32_t end = song_end_row(), first, i, total = 0, played = 0;
     int32_t mh = (int32_t)graph_h() - 22, my = 4, acc = 0;
     if (!chain_config.count && ui.song_row == 0u) {
@@ -5634,6 +5618,31 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     }
 }
 
+/* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the
+ * same three things -- set cv_oy, call one function with (t, c), break -- and each cost a compare, a branch and a
+ * store of its own; thirty-five of them are one lookup now: GR_TAB holds the code, whether the graph sits on the 100 px scale
+ * (oy) or on the whole panel, and the fn; `goto gr_done` skips the switch, which keeps only the cases that differ
+ * (a page that picks between two draws, one guarded by fop_ok(), the default that reads the title and the scope).
+ * Nothing about a graph changed: each function gets the cv_oy it used to get, and the pixel gate compares the
+ * frames. The map before/after is in docs/FASE_3_3_XIP_RECLAIM_2026-12-03.md. */
+typedef void (*gr_draw_t)(const track_t *t, uint16_t c);
+static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
+    {GR_ADSR, 1, graph_adsr}, {GR_LFO, 1, graph_lfo}, {GR_TILT, 1, graph_tilt},
+    {GR_FILTER, 1, graph_filter}, {GR_STEPS, 1, graph_steps}, {GR_COMP, 1, graph_comp},
+    {GR_SCALE, 1, graph_scale}, {GR_MSEQ, 1, graph_mseq},
+    {GR_MOD, 0, graph_mod}, {GR_CHORUS, 0, graph_chorus}, {GR_ECHO, 0, graph_echo},
+    {GR_GLIDE, 0, graph_glide}, {GR_ARP, 0, graph_arp}, {GR_FX, 0, graph_fx},
+
+    {GR_MUTATE, 1, graph_mutate}, {GR_MORPH, 1, graph_morph}, {GR_FUGUE, 1, graph_fugue},
+    {GR_SCL_SCALE, 0, graph_scl_scale}, {GR_SCL_CHORD, 0, graph_scl_chord},
+    {GR_SCL_TUNE, 0, graph_scl_tune}, {GR_SEQTOOLS, 0, graph_seq_tools},
+    {GR_FX_BUSES, 0, graph_fx_buses}, {GR_DIAG, 1, graph_diag}, {GR_SLCR, 1, graph_slicer},
+    {GR_SLPIT, 1, graph_slpitch}, {GR_MACROS, 0, graph_macros}, {GR_SCENES, 0, graph_scenes},
+    {GR_BROWSE, 0, graph_browse}, {GR_SLOTS, 0, graph_slots}, {GR_USER, 0, graph_user},
+    {GR_SONG, 0, graph_song}, {GR_PATS, 0, graph_pats}, {GR_MOTION, 0, graph_motion},
+    {GR_EVENTS, 0, graph_events}, {GR_TOOLS, 0, graph_tools},
+};
+
 static __attribute__((noinline)) void draw_graph(void)
 {
     const page_t *pg = cur_page();
@@ -5702,40 +5711,22 @@ static __attribute__((noinline)) void draw_graph(void)
         else
             graph_ecosys();                          /* (JIANT 0.5: the system's beings, was the scope) */
     } else {
-        switch (pg->graph) {
-        case GR_ADSR:
-            graph_adsr(t, c);
-            break;
-        case GR_LFO:
-            graph_lfo(t, c);
-            break;
-        case GR_TILT:
-            graph_tilt(t, c);
-            break;
-        case GR_FILTER:                              /* (v2.3.4) the part's filter response, in depth */
-            graph_filter(t, c);
-            break;
-        case GR_STEPS:
-            graph_steps(t, c);
-            break;
-        case GR_COMP:
-            graph_comp(t, c);
-            break;
-        case GR_MUTATE:
-            graph_mutate();
-            break;
-        case GR_MORPH:
-            graph_morph(t);
-            break;
+        {   /* the cases that are one shape: the table first, the switch below for the rest */
+        uint32_t k;
+        for (k = 0; k < sizeof GR_TAB / sizeof GR_TAB[0]; k++)
+            if (GR_TAB[k].gr == (int16_t)pg->graph) {
+                cv_oy = GR_TAB[k].oy ? GOY : 0;
+                GR_TAB[k].fn(t, c);
+                goto gr_done;
+            }
+    }
+    switch (pg->graph) {
         case GR_DXIMG:                               /* (0.6.58) KIT 3: the colony; STEREO: IMAGE */
             if (DX_KIT3(pg)) {
                 cv_oy = 0;
                 graph_colony(t, -1);
             } else
                 graph_dximg(t);
-            break;
-        case GR_FUGUE:
-            graph_fugue(t);
             break;
         case GR_CHANCE:                              /* (ETAPA 6) the bank's 16 chances, drawn */
             cv_oy = 0;
@@ -5752,101 +5743,6 @@ static __attribute__((noinline)) void draw_graph(void)
             else
                 graph_roll(t, c);
             break;
-        case GR_SCALE:                               /* (6.1) the SCL layer's keyboard (ui_layer.c LY_SCL) */
-            graph_scale(t, c);
-            break;
-        case GR_SCL_SCALE:                           /* (2.8) SCL's tools (ui_scl.c) */
-            cv_oy = 0;
-            graph_scl_scale(t, c);
-            break;
-        case GR_SCL_CHORD:
-            cv_oy = 0;
-            graph_scl_chord(t, c);
-            break;
-        case GR_SCL_TUNE:                             /* (FASE 7) SCL > TUNE (ui_scl.c) */
-            cv_oy = 0;
-            graph_scl_tune(t);
-            break;
-        case GR_SEQTOOLS:                            /* (6.2) SEQ > TOOLS: the edits and their undo (ui_seqtools.c) */
-            cv_oy = 0;
-            graph_seq_tools(t, c);
-            break;
-        case GR_FX_BUSES:                            /* (6.1) FX > BUSES: the routing console (ui_fxb.c) */
-            cv_oy = 0;
-            graph_fx_buses(t);
-            break;
-        case GR_FX:
-            cv_oy = 0;
-            graph_fx(t, c);
-            break;
-        case GR_CHORUS:                              /* (this phase) the bus: RATE, DEPTH, STEREO, TYPE */
-            cv_oy = 0;
-            graph_chorus(t, c);
-            break;
-        case GR_ECHO:                                /* (FASE 1/3) DLY 3: the field the repeats make */
-            cv_oy = 0;
-            graph_echo(t, c);
-            break;
-        case GR_GLIDE:                               /* (FASE 1/10) VOICE and VOICE 2: the move, in perspective */
-            cv_oy = 0;
-            graph_glide(t, c);
-            break;
-        case GR_DIAG:
-            graph_diag(c);
-            break;
-        case GR_SLCR:
-            graph_slicer(c);
-            break;
-        case GR_ARP:
-            cv_oy = 0;                               /* the arp page is laid out on the whole 122 px panel */
-            graph_arp(t, c);
-            break;
-        case GR_SLPIT:
-            graph_slpitch(c);
-            break;
-        case GR_MOD:
-            cv_oy = 0;
-            graph_mod(t, c);
-            break;
-        case GR_MACROS:
-            cv_oy = 0;
-            graph_macros(c);
-            break;
-        case GR_SCENES:                                /* (v1.8.5) the morph's rail */
-            cv_oy = 0;
-            graph_scenes();
-            break;
-        case GR_BROWSE:
-            cv_oy = 0;
-            graph_browse();
-            break;
-        case GR_SLOTS:
-            cv_oy = 0;
-            graph_slots();
-            break;
-        case GR_USER:
-            cv_oy = 0;
-            graph_user();
-            break;
-        case GR_MSEQ:
-            graph_mseq(t, c);
-            break;
-        case GR_SONG:
-            cv_oy = 0;
-            graph_song();
-            break;
-        case GR_PATS:
-            cv_oy = 0;
-            graph_pats();
-            break;
-        case GR_MOTION:                              /* (FASE 5/9) the recorded movement, over the steps */
-            cv_oy = 0;
-            graph_motion();
-            break;
-        case GR_EVENTS:
-            cv_oy = 0;
-            graph_events();
-            break;
         case GR_FMOP:                                /* (0.6.10) FM6's operators: the chart, the operator picked */
         case GR_FMOP2:
             if (fop_ok()) graph_fm6(t, c, fop_op % 6u);
@@ -5857,10 +5753,6 @@ static __attribute__((noinline)) void draw_graph(void)
         case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
             cv_oy = 0;
             graph_colony(t, dx_ui_lane);
-            break;
-        case GR_TOOLS:                               /* (0.6.12) what each knob does, the one picked filled */
-            cv_oy = 0;
-            graph_tools();
             break;
         default:
             if (str_eq(pg->title, "MASTER") || str_eq(pg->title, "STEREO M/S")) {
@@ -5891,6 +5783,7 @@ static __attribute__((noinline)) void draw_graph(void)
             }
             break;
         }
+gr_done:;
     }
     cv_oy = 0;
     if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u)

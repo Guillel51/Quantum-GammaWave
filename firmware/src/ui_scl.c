@@ -761,8 +761,7 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
  *
  * Everything here is a function of (profile, edited note): no animation, no counter, no cache. The circle costs
  * twelve spokes of two pixels and the column six texts, which is what an edit page can spend. */
-static __attribute__((noinline)) void graph_scl_tune(const track_t *t)
-{
+static __attribute__((noinline)) void graph_scl_tune (const track_t *t, uint16_t gc) {
     uint32_t k, slot, cur, held = 0, nh = 0;
     int32_t ct, all, ax, bx, bass = -1;
     char l[20], v[8];
