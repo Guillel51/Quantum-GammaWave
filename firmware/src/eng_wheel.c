@@ -434,22 +434,22 @@ preset_t WHEEL_PRESETS[PRESET_N_WHEEL_PRESETS];     /* (FASE 1/8) the factory li
 #endif
 
 static const param_desc_t WHEEL_CH[3] = {
-    {"LEAK", F_PCTINV, 0, 127, 127, 0, 0}, {"ROTOR+", F_PCTINV, 0, 127, 127, 0, 0},
-    {"P.DCY", F_PCT, 0, 127, 0, 0, 0},
+    {"LEAK", F_PCTINV, 0, 127, 127, 0}, {"ROTOR+", F_PCTINV, 0, 127, 127, 0},
+    {"P.DCY", F_PCT, 0, 127, 0, 0},
 };
 
 static const engine_t ENG_WHEEL = {
     .name = "WHEEL",
     .page_title = {"BARS", "TONE", "CHAR"},
     .edit = {
-        {"REG", F_ENUM, 0, 15, 4, N_DRW_REG, 0},
-        {"SUB", F_INT, -8, 8, 0, 0, 0},
-        {"BODY", F_INT, -8, 8, 0, 0, 0},
-        {"TOP", F_INT, -8, 8, 0, 0, 0},
-        {"PERC", F_ENUM, 0, 6, 0, N_DRW_PERC, 0},
-        {"CLICK", F_PCT, 0, 127, 40, 0, 0},
-        {"DRIVE", F_PCT, 0, 127, 0, 0, 0},
-        {"ROTOR", F_ENUM, 0, 2, 1, N_DRW_ROTR, 0},
+        {"REG", F_ENUM, 0, 15, 4, N_DRW_REG},
+        {"SUB", F_INT, -8, 8, 0, 0},
+        {"BODY", F_INT, -8, 8, 0, 0},
+        {"TOP", F_INT, -8, 8, 0, 0},
+        {"PERC", F_ENUM, 0, 6, 0, N_DRW_PERC},
+        {"CLICK", F_PCT, 0, 127, 40, 0},
+        {"DRIVE", F_PCT, 0, 127, 0, 0},
+        {"ROTOR", F_ENUM, 0, 2, 1, N_DRW_ROTR},
     },
     .presets = WHEEL_PRESETS,
     .npresets = NELEM(WHEEL_PRESETS),

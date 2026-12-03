@@ -11,9 +11,9 @@
   ".ram_text": 3792,
   ".ramdata": 6144,
   ".shstrtab": 115,
-  ".strtab": 38021,
-  ".symtab": 54768,
-  ".text": 576832,
+  ".strtab": 38045,
+  ".symtab": 54800,
+  ".text": 575256,
   "NULL": 0
  },
  "symbols": {
@@ -267,11 +267,11 @@
   },
   "AD_CH": {
    "kind": "OBJECT",
-   "size": 32
+   "size": 24
   },
   "AD_DRAW": {
    "kind": "OBJECT",
-   "size": 128
+   "size": 96
   },
   "AD_PRESETS": {
    "kind": "OBJECT",
@@ -423,7 +423,7 @@
   },
   "ANALOG_CH": {
    "kind": "OBJECT",
-   "size": 32
+   "size": 24
   },
   "ANALOG_PRESETS": {
    "kind": "OBJECT",
@@ -431,15 +431,15 @@
   },
   "AN_SUB": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "AN_SYNC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "AP_BEAT": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "AP_SIXT": {
    "kind": "OBJECT",
@@ -487,7 +487,7 @@
   },
   "CHORD_DESC": {
    "kind": "OBJECT",
-   "size": 48
+   "size": 36
   },
   "CH_HZ_X100": {
    "kind": "OBJECT",
@@ -503,7 +503,7 @@
   },
   "CLEN_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "CLICK_GAIN": {
    "kind": "OBJECT",
@@ -679,7 +679,7 @@
   },
   "DXIMG_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "DX_KIT_DEF": {
    "kind": "OBJECT",
@@ -695,7 +695,7 @@
   },
   "ECRV_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "ED_BK_IDS": {
    "kind": "OBJECT",
@@ -719,51 +719,51 @@
   },
   "ENG_ADDITIVE": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_ANALOG": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_DRUM": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_FM4_GONE": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_FM6": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_FORMANT": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_GONE": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_LOFI": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_NOISE": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_PHASE": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_WAVETABLE": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENG_WHEEL": {
    "kind": "OBJECT",
-   "size": 200
+   "size": 168
   },
   "ENT_RES": {
    "kind": "OBJECT",
@@ -855,7 +855,7 @@
   },
   "FM6_CH": {
    "kind": "OBJECT",
-   "size": 32
+   "size": 24
   },
   "FM6_COARSE": {
    "kind": "OBJECT",
@@ -923,7 +923,7 @@
   },
   "FORMANT_CH": {
    "kind": "OBJECT",
-   "size": 48
+   "size": 36
   },
   "FORMANT_PRESETS": {
    "kind": "OBJECT",
@@ -939,7 +939,7 @@
   },
   "FXBT_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "FXB_BLOCKI": {
    "kind": "OBJECT",
@@ -1019,7 +1019,7 @@
   },
   "GP": {
    "kind": "OBJECT",
-   "size": 1200
+   "size": 900
   },
   "GR_RATIO": {
    "kind": "OBJECT",
@@ -1059,7 +1059,7 @@
   },
   "HUM_DESC": {
    "kind": "OBJECT",
-   "size": 48
+   "size": 36
   },
   "ICON_MAP": {
    "kind": "OBJECT",
@@ -1067,7 +1067,7 @@
   },
   "INVERT_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "KB_WHITE": {
    "kind": "OBJECT",
@@ -1135,47 +1135,47 @@
   },
   "LOAD_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_ALGO": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_CH": {
    "kind": "OBJECT",
-   "size": 32
+   "size": 24
   },
   "LOFI_DCY": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_FALGO": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_FCHIP": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_FDCY": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_GRIT": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_LOOP": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_MOTN": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_NONE": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_ORDER": {
    "kind": "OBJECT",
@@ -1187,15 +1187,15 @@
   },
   "LOFI_RTRG": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_VAR": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LOFI_WAVNUM": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "LV_ADDTV": {
    "kind": "OBJECT",
@@ -1255,19 +1255,19 @@
   },
   "MAC1_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MAC2_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MAC3_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MAC4_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MAC_DESC": {
    "kind": "OBJECT",
@@ -1307,23 +1307,23 @@
   },
   "MORPH_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MSCA_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MSCB_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MSCG_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MSCP_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "MTAB_ICON": {
    "kind": "OBJECT",
@@ -1339,7 +1339,7 @@
   },
   "MUT_DESC": {
    "kind": "OBJECT",
-   "size": 64
+   "size": 48
   },
   "NM_ABC": {
    "kind": "OBJECT",
@@ -1359,19 +1359,19 @@
   },
   "NOISE_CH": {
    "kind": "OBJECT",
-   "size": 48
+   "size": 36
   },
   "NOISE_CLK": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "NOISE_LONG": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "NOISE_META": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "NOISE_PRESETS": {
    "kind": "OBJECT",
@@ -1747,7 +1747,7 @@
   },
   "PHASE_CH": {
    "kind": "OBJECT",
-   "size": 32
+   "size": 24
   },
   "PHASE_PRESETS": {
    "kind": "OBJECT",
@@ -1803,7 +1803,7 @@
   },
   "RECQ_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "REEL_FLAV": {
    "kind": "OBJECT",
@@ -1811,19 +1811,19 @@
   },
   "RESO_FOLW": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "RESO_PITCH": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "RETRIG_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "REV_AIR": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "REV_AP": {
    "kind": "OBJECT",
@@ -1839,7 +1839,7 @@
   },
   "REV_PRE": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "ROLL_EASE": {
    "kind": "OBJECT",
@@ -1915,7 +1915,7 @@
   },
   "SLEW_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "SL_DEN": {
    "kind": "OBJECT",
@@ -1955,19 +1955,19 @@
   },
   "SQAMT_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "SQGO_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "SQOP_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "SQUNDO_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "SR_ALT": {
    "kind": "OBJECT",
@@ -1999,7 +1999,7 @@
   },
   "TALL_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "TANH_Q15": {
    "kind": "OBJECT",
@@ -2011,7 +2011,7 @@
   },
   "TCT_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "TFLAV": {
    "kind": "OBJECT",
@@ -2055,7 +2055,7 @@
   },
   "TNOTE_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "TONAL_W": {
    "kind": "OBJECT",
@@ -2063,7 +2063,7 @@
   },
   "TP": {
    "kind": "OBJECT",
-   "size": 2032
+   "size": 1524
   },
   "TPROG": {
    "kind": "OBJECT",
@@ -2087,11 +2087,11 @@
   },
   "TRKS_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "TRK_CHANCE": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "TRK_DEF": {
    "kind": "OBJECT",
@@ -2099,7 +2099,7 @@
   },
   "TSLOT_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "TS_CTR": {
    "kind": "OBJECT",
@@ -2143,7 +2143,7 @@
   },
   "VEL_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "VIZQ_N": {
    "kind": "OBJECT",
@@ -2167,7 +2167,7 @@
   },
   "WHEEL_CH": {
    "kind": "OBJECT",
-   "size": 48
+   "size": 36
   },
   "WHEEL_PRESETS": {
    "kind": "OBJECT",
@@ -2187,11 +2187,11 @@
   },
   "WTMODE_DESC": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "WT_CH": {
    "kind": "OBJECT",
-   "size": 48
+   "size": 36
   },
   "WT_COEF": {
    "kind": "OBJECT",
@@ -2249,9 +2249,9 @@
    "kind": "FUNC",
    "size": 482
   },
-  "ad_gains": {
+  "ad_motion": {
    "kind": "FUNC",
-   "size": 46
+   "size": 136
   },
   "ad_part": {
    "kind": "FUNC",
@@ -2279,7 +2279,7 @@
   },
   "add_block": {
    "kind": "FUNC",
-   "size": 144
+   "size": 50
   },
   "add_note_on": {
    "kind": "FUNC",
@@ -2303,19 +2303,19 @@
   },
   "ag_page_char": {
    "kind": "FUNC",
-   "size": 1084
+   "size": 940
   },
   "ag_page_partial": {
    "kind": "FUNC",
-   "size": 1002
+   "size": 1000
   },
   "ag_page_tone": {
    "kind": "FUNC",
-   "size": 1040
+   "size": 1042
   },
   "ag_spec": {
    "kind": "FUNC",
-   "size": 94
+   "size": 92
   },
   "an_dirt": {
    "kind": "FUNC",
@@ -2447,7 +2447,7 @@
   },
   "apply_preset_to": {
    "kind": "FUNC",
-   "size": 688
+   "size": 690
   },
   "apx": {
    "kind": "FUNC",
@@ -2767,7 +2767,7 @@
   },
   "ch_desc": {
    "kind": "FUNC",
-   "size": 26
+   "size": 28
   },
   "chain": {
    "kind": "OBJECT",
@@ -3591,7 +3591,7 @@
   },
   "draw_columns": {
    "kind": "FUNC",
-   "size": 13352
+   "size": 13356
   },
   "draw_columns.DIVN": {
    "kind": "OBJECT",
@@ -3889,13 +3889,13 @@
    "kind": "FUNC",
    "size": 26
   },
-  "drw_bars": {
-   "kind": "FUNC",
-   "size": 212
-  },
   "drw_level": {
    "kind": "FUNC",
    "size": 68
+  },
+  "drw_motion": {
+   "kind": "FUNC",
+   "size": 90
   },
   "drw_part": {
    "kind": "FUNC",
@@ -3904,6 +3904,10 @@
   "drw_perc": {
    "kind": "FUNC",
    "size": 114
+  },
+  "drw_ratio": {
+   "kind": "FUNC",
+   "size": 56
   },
   "drw_rotor": {
    "kind": "FUNC",
@@ -4231,7 +4235,7 @@
   },
   "ed_desc": {
    "kind": "FUNC",
-   "size": 80
+   "size": 82
   },
   "ed_eng": {
    "kind": "FUNC",
@@ -4247,7 +4251,7 @@
   },
   "ed_handle": {
    "kind": "FUNC",
-   "size": 9488
+   "size": 9504
   },
   "ed_handle.r": {
    "kind": "OBJECT",
@@ -4439,7 +4443,7 @@
   },
   "eng_preset_nth": {
    "kind": "FUNC",
-   "size": 48
+   "size": 46
   },
   "eng_vis": {
    "kind": "FUNC",
@@ -6491,7 +6495,7 @@
   },
   "graph_home_view": {
    "kind": "FUNC",
-   "size": 3964
+   "size": 3954
   },
   "graph_home_viz": {
    "kind": "FUNC",
@@ -7223,7 +7227,7 @@
   },
   "init_sound_of": {
    "kind": "FUNC",
-   "size": 202
+   "size": 204
   },
   "init_sound_of.ENVP": {
    "kind": "OBJECT",
@@ -7647,7 +7651,7 @@
   },
   "lock_id": {
    "kind": "FUNC",
-   "size": 124
+   "size": 122
   },
   "lock_page_ok": {
    "kind": "FUNC",
@@ -9031,7 +9035,7 @@
   },
   "page_desc": {
    "kind": "FUNC",
-   "size": 1224
+   "size": 1228
   },
   "page_desc.D": {
    "kind": "OBJECT",
@@ -9051,15 +9055,15 @@
   },
   "page_desc.MAMT_D": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "page_desc.MDST_D": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "page_desc.MSRC_D": {
    "kind": "OBJECT",
-   "size": 16
+   "size": 12
   },
   "page_desc.UNDO": {
    "kind": "OBJECT",
@@ -9155,7 +9159,7 @@
   },
   "param_desc_of": {
    "kind": "FUNC",
-   "size": 94
+   "size": 96
   },
   "param_fit": {
    "kind": "FUNC",
@@ -9163,11 +9167,11 @@
   },
   "param_format": {
    "kind": "FUNC",
-   "size": 722
+   "size": 726
   },
   "param_icon": {
    "kind": "FUNC",
-   "size": 248
+   "size": 246
   },
   "param_kept": {
    "kind": "FUNC",
@@ -9193,6 +9197,10 @@
    "kind": "FUNC",
    "size": 184
   },
+  "param_unit": {
+   "kind": "FUNC",
+   "size": 30
+  },
   "params_by_count": {
    "kind": "FUNC",
    "size": 58
@@ -9203,7 +9211,7 @@
   },
   "part_dice": {
    "kind": "FUNC",
-   "size": 6780
+   "size": 6778
   },
   "part_dice.last_ms": {
    "kind": "OBJECT",
@@ -9751,7 +9759,7 @@
   },
   "preset_rank": {
    "kind": "FUNC",
-   "size": 86
+   "size": 84
   },
   "preset_step": {
    "kind": "FUNC",
@@ -11587,7 +11595,7 @@
   },
   "track_desc": {
    "kind": "FUNC",
-   "size": 266
+   "size": 272
   },
   "track_filter": {
    "kind": "FUNC",
@@ -12443,7 +12451,7 @@
   },
   "wh_page_bars": {
    "kind": "FUNC",
-   "size": 1052
+   "size": 1062
   },
   "wh_page_bars.GN": {
    "kind": "OBJECT",
@@ -12451,7 +12459,7 @@
   },
   "wh_page_char": {
    "kind": "FUNC",
-   "size": 1050
+   "size": 1060
   },
   "wh_page_tone": {
    "kind": "FUNC",
@@ -12467,7 +12475,7 @@
   },
   "wheel_block": {
    "kind": "FUNC",
-   "size": 202
+   "size": 424
   },
   "wheel_note_on": {
    "kind": "FUNC",
@@ -12475,7 +12483,7 @@
   },
   "wheel_render": {
    "kind": "FUNC",
-   "size": 774
+   "size": 702
   },
   "wt_gen_init": {
    "kind": "FUNC",

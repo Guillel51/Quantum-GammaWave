@@ -246,14 +246,19 @@ enum {
     F_INT, F_PCT, F_BIPCT, F_TIME, F_LFOHZ, F_CUTOFF, F_DB, F_SEMI, F_ENUM, F_BPM, F_NOTE,
     F_ONOFF, F_OCT, F_STEPS,
     F_PCTINV,                    /* (JIANT 0.6.37) a share of 127 shown and turned the other way: 0 is 100 % */
-    F_CHHZ                       /* (this phase) the CHORUS bus's RATE: 0.05 .. 6.00 Hz, its own tables */
+    F_CHHZ,                      /* (this phase) the CHORUS bus's RATE: 0.05 .. 6.00 Hz, its own tables */
+    F_STCLK,                     /* (this phase) F_INT in steps: the NOISE clock's own unit, "st" */
+    F_CENTK                      /* (this phase) F_INT in cents: a detune's own unit, "ct" */
 };
 
-/* (FASE 1/10) THE DESCRIPTOR IS 16 BYTES, NOT 20: fmt, min, max and def were 8 bytes of range behind fmt's one
+/* (FASE 1/10) THE DESCRIPTOR IS 12 BYTES, NOT 20: fmt, min, max and def were 8 bytes of range behind fmt's one
  * byte and two of padding; one byte each keeps the declaration order every positional initializer already relies
- * on and lands on 4 + 4 + 8. Measured over every PD/GP entry: min -99..40, max 0..240, def 0..127, fmt 0..15 --
- * each width below holds its field with room, and nothing takes the address of min/max/def. 127 entries 4 B
- * shorter is 508 B of TP alone, plus GP. */
+ * on and lands on 4 + 4 + 4. Measured over every PD/GP entry: min -99..40, max 0..240, def 0..127, fmt 0..17 --
+ * each width below holds its field with room, and nothing takes the address of min/max/def.
+ * (this phase) THE unit POINTER IS GONE. Of the ~320 descriptors in the image exactly three carried one -- the
+ * NOISE clock's "st" and the two DETUNE's "ct" -- and the field cost 4 B in every one of them, in XIP: 127 TP
+ * entries, 75 GP and 150 engine entries. The two units are now fmt values of their own (F_STCLK, F_CENTK) and
+ * param_unit() answers for them, so the bytes go back to the image and no initializer has to know. */
 typedef struct {
     const char *label;
     uint8_t fmt;
@@ -261,8 +266,13 @@ typedef struct {
     uint8_t max;
     uint8_t def;
     const char *const *names;   /* F_ENUM */
-    const char *unit;           /* F_INT / F_ENUM optional unit */
 } param_desc_t;
+
+/* (this phase) the unit a descriptor itself asks for; every other one takes it from its fmt (param_format) */
+static inline const char *param_unit(const param_desc_t *d)
+{
+    return d->fmt == F_STCLK ? "st" : d->fmt == F_CENTK ? "ct" : "";
+}
 
 enum {                          /* per-track parameters */
     P_LEVEL,

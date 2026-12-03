@@ -344,22 +344,22 @@ preset_t WT_PRESETS[PRESET_N_WT_PRESETS];     /* (FASE 1/8) the factory library,
 #endif
 
 static const param_desc_t WT_CH[3] = {
-    {"WARP", F_PCTINV, 0, 127, 127, 0, 0}, {"POSMOD", F_PCTINV, 0, 127, 127, 0, 0},
-    {"FOLD", F_PCT, 0, 127, 0, 0, 0},
+    {"WARP", F_PCTINV, 0, 127, 127, 0}, {"POSMOD", F_PCTINV, 0, 127, 127, 0},
+    {"FOLD", F_PCT, 0, 127, 0, 0},
 };
 
 static const engine_t ENG_WAVETABLE = {
     .name = "WTABLE",                                      /* six characters: the engine field fits six */
     .page_title = {"TABLE", "TONE", "CHAR"},
     .edit = {
-        {"MORPH", F_PCT, 0, 127, 0, 0, 0},               /* MD_E1: the matrix's first engine destination */
-        {"DETUNE", F_PCT, 0, 127, 20, 0, 0},
-        {"UNI", F_ENUM, 0, 1, 1, N_WT_UNI, 0},
-        {"SUB", F_PCT, 0, 127, 0, 0, 0},
-        {"CUT", F_PCT, 0, 127, 110, 0, 0},
-        {"RES", F_PCT, 0, 127, 8, 0, 0},
-        {"DRIVE", F_PCT, 0, 127, 0, 0, 0},
-        {"HARM", F_PCT, 0, 127, 64, 0, 0},
+        {"MORPH", F_PCT, 0, 127, 0, 0},               /* MD_E1: the matrix's first engine destination */
+        {"DETUNE", F_PCT, 0, 127, 20, 0},
+        {"UNI", F_ENUM, 0, 1, 1, N_WT_UNI},
+        {"SUB", F_PCT, 0, 127, 0, 0},
+        {"CUT", F_PCT, 0, 127, 110, 0},
+        {"RES", F_PCT, 0, 127, 8, 0},
+        {"DRIVE", F_PCT, 0, 127, 0, 0},
+        {"HARM", F_PCT, 0, 127, 64, 0},
     },
     .presets = WT_PRESETS,
     .npresets = NELEM(WT_PRESETS),

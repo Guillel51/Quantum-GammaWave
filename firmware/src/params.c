@@ -220,10 +220,10 @@ static const param_desc_t GP[G_COUNT] = {
     /* (JIANT, FUNB) the buses: not in a project's header (project.c: after the punch-in lane) */
     [G_CSTER] = PD("STEREO", F_BIPCT, -64, 63, 0), /* (0.6.9) the CHORUS's stereo: 0 as before, -64 mono, 63 ~2x (was G_DHPF) */
     [G_WIDTH] = PD("WIDE", F_PCT, 0, 127, 0),    /* the delay's right echo up to 1/32 later, the chorus's taps apart */
-    [G_DTYPE] = {"TYPE", F_ENUM, 0, 1, 0, N_DLYTYPE, 0},   /* (0.6.90) ANALOG (saturating, resonant, past 100 % grows) / DIGITAL */
-    [G_CTYPE] = {"TYPE", F_ENUM, 0, 2, 0, N_CHOTYPE, 0},   /* (QG-1) the chorus bus: the ensemble / a PHASER; (4.0)
+    [G_DTYPE] = {"TYPE", F_ENUM, 0, 1, 0, N_DLYTYPE},   /* (0.6.90) ANALOG (saturating, resonant, past 100 % grows) / DIGITAL */
+    [G_CTYPE] = {"TYPE", F_ENUM, 0, 2, 0, N_CHOTYPE},   /* (QG-1) the chorus bus: the ensemble / a PHASER; (4.0)
                                                           * the FLANGER (two bits in a project's DT block) */
-    [G_DPING] = {"PING", F_ENUM, 0, 1, 0, N_ONOFF, 0},   /* (0.6.90) PING-PONG: the repeats left, right, left .. */
+    [G_DPING] = {"PING", F_ENUM, 0, 1, 0, N_ONOFF},   /* (0.6.90) PING-PONG: the repeats left, right, left .. */
     [G_DMOD] = PD("MOD", F_PCT, 0, 127, 0),      /* (0.6.89: 0, the repeats exact copies, by default) */     /* (0.6.86) the delay's drift: WOW + FLUTTER (fx.c dly_wow_adv) */
     [G_RMOD] = PD("MOD", F_PCT, 0, 127, 0),      /* the reverb's modulation depth (ROOM: the combs, SPRING: its wobble) */
     [G_RRATE] = PD("RATE", F_LFOHZ, 0, 127, 30), /* .. its rate */
@@ -251,7 +251,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_SLP0 + 10] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 11] = PD("PITCH", F_SEMI, -24, 24, 0),
     [G_SLP0 + 12] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 13] = PD("PITCH", F_SEMI, -24, 24, 0),
     [G_SLP0 + 14] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP15] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_EQMODE] = {"MODE", F_ENUM, 0, 4, 0, N_EQMODE, 0},
+    [G_EQMODE] = {"MODE", F_ENUM, 0, 4, 0, N_EQMODE},
     [G_EQFREQ] = PD("FREQ", F_CUTOFF, 0, 127, 64),
     [G_EQGAIN] = PD("GAIN", F_BIPCT, -24, 24, 0),
     [G_EQQ] = PD("Q", F_PCT, 0, 127, 64),
@@ -264,15 +264,15 @@ static const param_desc_t GP[G_COUNT] = {
  * bytebeat is heard when it is left running). It was a plain ON/OFF called RTRG whose ON only mattered on a
  * retrigger of a sounding voice -- in POLY, where every note is a fresh voice, it changed nothing at all. */
 static const char *const N_TCLK[] = {"NOTE", "FREE", 0};
-static const param_desc_t LOFI_RTRG = {"T.CLK", F_INT, 0, 1, 0, N_TCLK, 0};
+static const param_desc_t LOFI_RTRG = {"T.CLK", F_INT, 0, 1, 0, N_TCLK};
 /* (FASE 3) WAVETABLE's phase MODE, in the same retired slot: SINE is the warp the engine always had (bit for
  * bit), KNEE/HOLD/X2 replace the shape of the bend WARP asks for. WARP itself stays on CHARACTER 1 and is the
  * depth every mode reads, so the matrix and the LFO move it as before. */
 static const char *const N_WTMODE[] = {"SINE", "KNEE", "HOLD", "X2", 0};
-static const param_desc_t WTMODE_DESC = {"MODE", F_ENUM, 0, 3, 0, N_WTMODE, 0};
+static const param_desc_t WTMODE_DESC = {"MODE", F_ENUM, 0, 3, 0, N_WTMODE};
 /* (FASE 3) ADDITIVE > DRAW: the level of each of the eight partials. Stored in DRUM's LEVELS slots (P_LN0..7),
  * which a non-DRUM track never reads; 127 is the profile untouched, so every existing sound renders bit for bit. */
-#define AD_DESC(k) {"H" #k, F_PCT, 0, 127, 127, 0, 0}
+#define AD_DESC(k) {"H" #k, F_PCT, 0, 127, 127, 0}
 static const param_desc_t AD_DRAW[8] = {AD_DESC(1), AD_DESC(2), AD_DESC(3), AD_DESC(4),
                                         AD_DESC(5), AD_DESC(6), AD_DESC(7), AD_DESC(8)};
 /* (FASE 5b) ANALOG > SYNC / SUB: two knobs in the same two slots AD_DRAW's first two use (P_LN0, P_LN1), which a
@@ -282,30 +282,30 @@ static const param_desc_t AD_DRAW[8] = {AD_DESC(1), AD_DESC(2), AD_DESC(3), AD_D
  * sound renders sample for sample -- and so does an old project, whose 100 % in those bytes is handed down from
  * DRUM's LEVELS: the knob is F_PCTINV, its neutral is the stored 127, and eng_analog.c reads the distance from
  * there (an_sync / an_sub), so 127 there means 0 here. */
-static const param_desc_t AN_SYNC = {"SYNC", F_PCTINV, 0, 127, 127, 0, 0};
-static const param_desc_t AN_SUB = {"SUB", F_PCTINV, 0, 127, 127, 0, 0};
-static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
-static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0, 0};   /* (0.6.45) P_MORPH */
+static const param_desc_t AN_SYNC = {"SYNC", F_PCTINV, 0, 127, 127, 0};
+static const param_desc_t AN_SUB = {"SUB", F_PCTINV, 0, 127, 127, 0};
+static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
+static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0};   /* (0.6.45) P_MORPH */
 static const char *const N_CLEN[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
                                      "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29",
                                      "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43",
                                      "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57",
                                      "58", "59", "60", "61", "62", "63", "64", 0};
-static const param_desc_t CLEN_DESC = {"C.LEN", F_ENUM, 0, 64, 0, N_CLEN, 0};   /* (0.6.47) P_CLEN */
-static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0, 0};       /* (0.6.48) P_DXIMG */
+static const param_desc_t CLEN_DESC = {"C.LEN", F_ENUM, 0, 64, 0, N_CLEN};   /* (0.6.47) P_CLEN */
+static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
 static const char *const N_MUTBARS[] = {"OFF", "1", "2", "4", "8", "16", "32"};
 static const char *const N_MUTMODE[] = {"ORBIT", "DRIFT"};
 static const param_desc_t MUT_DESC[4] = {                /* (0.6.43) MUTATE: P_MSND P_MPAT P_MAMT P_MMODE */
-    {"SOUND", F_ENUM, 0, 6, 0, N_MUTBARS, 0}, {"PATTERN", F_ENUM, 0, 6, 0, N_MUTBARS, 0},
-    {"AMOUNT", F_PCT, 0, 127, 0, 0, 0}, {"MODE", F_ENUM, 0, 1, 0, N_MUTMODE, 0}};
+    {"SOUND", F_ENUM, 0, 6, 0, N_MUTBARS}, {"PATTERN", F_ENUM, 0, 6, 0, N_MUTBARS},
+    {"AMOUNT", F_PCT, 0, 127, 0, 0}, {"MODE", F_ENUM, 0, 1, 0, N_MUTMODE}};
 static const char *const N_CHRD[] = {"OFF", "TRIAD", "7TH", "ADD9", "SUS2", "SUS4", "MAJ", "MIN", "7", "MAJ7", "MIN7",
                                      "POWER", 0};
 static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", "DROP2", "DROP3", "QUART", "SPREAD", 0};
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
-    {"CHORD", F_ENUM, 0, 11, 0, N_CHRD, 0}, {"VOICING", F_ENUM, 0, 7, 0, N_CVOI, 0}, {"STRUM", F_PCT, 0, 127, 0, 0, 0}};
+    {"CHORD", F_ENUM, 0, 11, 0, N_CHRD}, {"VOICING", F_ENUM, 0, 7, 0, N_CVOI}, {"STRUM", F_PCT, 0, 127, 0, 0}};
 static const param_desc_t HUM_DESC[3] = {                /* (0.6.87) SEQ > HUMAN: P_HVEL P_HTIM P_HGAT (127 = 0 %) */
-    {"VEL", F_PCTINV, 0, 127, 127, 0, 0}, {"TIME", F_PCTINV, 0, 127, 127, 0, 0}, {"GATE", F_PCTINV, 0, 127, 127, 0, 0}};
-static const param_desc_t RECQ_DESC = {"REC Q", F_PCT, 0, 127, 127, 0, 0};   /* (0.6.88) P_HRQ: 100 % on the grid */
+    {"VEL", F_PCTINV, 0, 127, 127, 0}, {"TIME", F_PCTINV, 0, 127, 127, 0}, {"GATE", F_PCTINV, 0, 127, 127, 0}};
+static const param_desc_t RECQ_DESC = {"REC Q", F_PCT, 0, 127, 127, 0};   /* (0.6.88) P_HRQ: 100 % on the grid */
 /* (FASE 2) a CHARACTER slot's descriptor for an engine (0: the engine does not have that slot) */
 static const param_desc_t *ch_desc(const engine_t *e, uint32_t k)
 {
@@ -580,9 +580,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
          * this branch is 10, on a numeric-only site), so the name is kept whole up to eight characters and the
          * card's own fit (the small face, then an ellipsis) decides the rest. */
         str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 9);
-        if (d->unit)
-            *unit = d->unit;
-        break;
+        break;   /* no F_ENUM descriptor ever carried a unit: the three that did are F_STCLK / F_CENTK */
     case F_BPM:
         fmt_int(val, v);
         *unit = "BPM";
@@ -606,8 +604,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         } else {
             fmt_int(val, v);
         }
-        if (d->unit)
-            *unit = d->unit;
+        *unit = param_unit(d);
         break;
     }
 }
@@ -903,14 +900,14 @@ static void lfo_retrig_put(int32_t on)
         *ph = -1;                                     /* FREE */
     }
 }
-static const param_desc_t SLEW_DESC = {"SLEW", F_PCTINV, 0, 127, 127, 0, 0};
-static const param_desc_t INVERT_DESC = {"INVERT", F_PCTINV, 0, 127, 127, 0, 0};
-static const param_desc_t VEL_DESC = {"VEL", F_PCTINV, 0, 127, 0, 0, 0};
+static const param_desc_t SLEW_DESC = {"SLEW", F_PCTINV, 0, 127, 127, 0};
+static const param_desc_t INVERT_DESC = {"INVERT", F_PCTINV, 0, 127, 127, 0};
+static const param_desc_t VEL_DESC = {"VEL", F_PCTINV, 0, 127, 0, 0};
 /* (v2.29.1) ENV CURVE's one knob: the attack's own bend, the range MD_ECRV has (-64 a slow start, a swell .. 63
  * the edge of a gate, 0 the straight line every envelope drew before v2.27.0). It is not a song parameter:
  * the number lives in the track's matrix slot, which is where mod_ecrv_set/get keep it, so it survives a
  * project save exactly as any other slot does and MOD shows the same value on the same track. */
-static const param_desc_t ECRV_DESC = {"CURVE", F_BIPCT, -64, 63, 0, 0, 0};
+static const param_desc_t ECRV_DESC = {"CURVE", F_BIPCT, -64, 63, 0, 0};
 static int16_t ecrv_ui, ecrv_ui_l;      /* the card's number, and the slot's last read: they differ only after a turn */
 static uint8_t ecrv_ui_ok;              /* the page has read the slot once since boot / the track changed */
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)

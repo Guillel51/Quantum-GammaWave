@@ -212,3 +212,13 @@ grupos rojos que este cambio tocó.
 
 Las cifras de 2026-11-30 de la sección anterior son historia: describen v2.30.0. El detalle de cómo se llegó a
 éstas, qué se midió y qué se descartó está en `docs/FASE_1_10_XIP_2026-12-03.md`.
+
+## Presupuesto medido en v2.42.42 (2026-12-03, fase 1/3)
+
+El descriptor de parámetro pasó de 16 a 12 B (el `unit`, que sólo usaban tres descriptores, es ahora un `fmt`), y
+esa es toda la fase en bytes: constantes **110 616 → 109 036 B**, imagen **581 572 → 580 048 B**, libre en el slot
+**2 734 → 5 680 B** (suelo 2 048 → 3 632 gastables), a cambio de **56 B de código** (`reach` 8 508 → 8 452). RAM
+`.data+.bss` 94 048 de 98 304; `RAMTEXT` 3 940 de 10 416; `POOL` 10 016 libres; `LOWBUF` 1 356 libres; `NOINIT`
+15 696 de 15 696. El código sigue siendo la pared: 260 B de margen de llamada, y una página con el gráfico mediano
+(668 B) no entra. `tools/budget.py --gate` hace cumplir además un tope de código XIP por módulo
+(`tests/module_budget.json`), y `tools/cost_estimate.py` estima el coste antes de escribir.

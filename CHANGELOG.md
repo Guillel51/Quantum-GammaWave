@@ -1,3 +1,18 @@
+## v2.42.42 — FASE 1/3: el descriptor de parámetro baja a 12 B (1 524 B de imagen)
+
+De los ~395 descriptores de parámetro del firmware, sólo tres llevaban unidad — `NOISE` CLOCK (`"st"`) y los dos
+`DETUNE` (`"ct"`) — y el campo `const char *unit` costaba 4 B en todos, en XIP, para servir a tres cadenas. El campo
+desaparece: la unidad pasa a ser un `fmt` propio (`F_STCLK`, `F_CENTK`) que `param_format` resuelve, y el editor
+sigue exportando `F_INT` para esos dos, así que ningún fichero de librería cambia. `param_desc_t` pasa de 16 a 12 B:
+**constantes 110 616 → 109 036 B, imagen 581 572 → 580 048 B (−1 524), libre en el slot 2 734 → 5 680 B**, a cambio
+de 56 B de código (`reach` 8 508 → 8 452). RAM, `RAMTEXT`, `POOL`, `LOWBUF` y `NOINIT` no se mueven.
+
+Los 3 481 fotogramas golden salen **idénticos**. `tools/budget.py` atribuye ahora cada función al fichero que la
+define (1 398 de 1 484; antes sólo 293 KB de 466 KB) y `tests/module_budget.json` congela un tope de código XIP por
+módulo que `--gate` hace cumplir. `tools/cost_estimate.py` estima antes de escribir el coste de una página, un icono,
+una tabla, un efecto o un motor, y proyecta imagen, `reach`, RAM y el tope del módulo. Detalle y lo descartado con
+su medida: `docs/FASE_1_3_RECUPERACION_2026-12-03.md`.
+
 ## v2.42.41 — ETAPA 8/10: Spectral Motion, el espectro que suena
 
 La etapa 7 dejó pendiente la firma espectral animada. ADITIVO dibujaba el espectro **en el sitio que marca

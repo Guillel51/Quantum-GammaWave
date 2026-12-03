@@ -46,13 +46,21 @@ RESERVE = {                          # the floors this phase sets for expansion,
 }
 SEC = re.compile(r"\s*\[\s*\d+\]\s+(\S+)\s+(\S+)\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)")
 SYM = re.compile(r"^([0-9a-f]+)(?:\s+\w+){0,2}\s+(\S+)\s+([0-9a-f]+)\s+(\S+)$")
-DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const|inline|__attribute__)[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
+SYM_KIND = re.compile(r"^([0-9a-f]+)\s+\w\s+(\w)\s+(\S+)\s+([0-9a-f]+)\s+(\S+)$")
+# (this phase) a definition, not a call: the name, its parameters, then a body. It replaces the old
+# signature-word regex, which missed every `char *`, `bool`, `float`, `size_t` and `__attribute__` return and
+# left 173 KB of the image in "other". This one is scanned per file (fast) and per symbol for the leftovers.
+DEF_CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)[^;{}]{0,80}?\{", re.S)
+DEF_ONE = "(?<![A-Za-z0-9_])%s\\s*\\([^;{}]*\\)[^;{}]{0,80}?\\{"
 MODULES = [("engines", ("eng_",)), ("voice + mod", ("voice.c", "mod.c", "drumx_voice.c")),
            ("fx + slicer", ("fx.c", "slicer.c", "click.c", "pfx.c")),
-           ("graph sequencer", ("seq.c", "song_chain.c", "song_play.c", "motion.c", "fugue.c", "gen")),
-           ("ui", ("ui", "editor", "icons.c", "gfx.c", "lcd.c", "announce.c", "favorites.c", "menu_items.c")),
+           ("graph + sequencer", ("seq.c", "song_chain.c", "song_play.c", "motion.c", "fugue.c", "gen")),
+           ("graph (the pages)", ("ui_graph.c", "ui_tech.c", "ui_being.c", "ui_homeviews.c", "ui_dxb", "ui_dx.c",
+                                 "ui_fm6op.c", "ui_fxb.c", "ui_scl.c", "ui_seqtools.c")),
+           ("ui (the rest)", ("ui", "editor", "icons.c", "gfx.c", "lcd.c", "announce.c", "favorites.c", "menu_items.c")),
            ("storage + ota", ("storage", "ota", "upreset", "up_fm6.c", "fm1_", "fm6_vbank.c", "project.c")),
            ("usb + midi", ("usb.c", "midi_", "console.c")), ("libc", ("libc.c",))]
+CAPS = ROOT / "tests" / "module_budget.json"
 
 
 def sections(elf):
@@ -66,14 +74,17 @@ def sections(elf):
 
 
 def symbols():
-    """{name: (size, section)} from the syms file the build already writes"""
+    """{name: (size, section, kind)} from the syms file the build already writes"""
     found = {}
     if not SYMS.exists():
         return found
     for line in SYMS.read_text(errors="ignore").splitlines():
-        m = SYM.match(line.strip())
+        line = line.strip()
+        m = SYM_KIND.match(line)
+        kind = m.group(2) if m else ""
+        m = SYM.match(line)
         if m and int(m.group(3), 16):
-            found.setdefault(m.group(4), (int(m.group(3), 16), m.group(2)))
+            found.setdefault(m.group(4), (int(m.group(3), 16), m.group(2), kind))
     return found
 
 
@@ -85,25 +96,57 @@ def sym_value(name):
     return 0
 
 
-def module_costs(syms):
-    """attribute every named symbol to the source file that defines it (the same reading size_fns.py makes)"""
-    owner = {}
+def _owner_map(names):
+    """{function: source file} from the definitions in firmware/src, not from a signature keyword.
+
+    Two passes: one regex per file for every definition-shaped group (0.2 s for the whole tree), then the
+    exact-name pattern only for the symbols it did not name (asm and header-only statics stay unattributed
+    and are reported as such). 1 398 of 1 484 functions are attributed in the v2.42.41 image; the rest are
+    the flash writer in hal/fm1_isr.S and static inlines from core.h, which are core, not a module.
+    """
+    text = {}
     for src in sorted((ROOT / "firmware" / "src").glob("*.c")):
-        text = re.sub(r"/\*.*?\*/|//[^\n]*", " ", src.read_text(errors="ignore"), flags=re.S)
-        for m in DEF.finditer(text):
-            owner.setdefault(m.group(1), src.name)
-    groups = {name: {"xip": 0, "ram": 0} for name, _ in MODULES}
-    groups["other"] = {"xip": 0, "ram": 0}
-    for name, (size, sec) in syms.items():
+        text[src.name] = re.sub(r"/\*.*?\*/|//[^\n]*", " ", src.read_text(errors="ignore"), flags=re.S)
+    owner = {}
+    for fname, body in text.items():
+        for name in set(DEF_CALL.findall(body)):
+            if name in names:
+                owner.setdefault(name, fname)
+    for name in sorted(names - set(owner)):
+        pat = re.compile(DEF_ONE % re.escape(name), re.S)
+        for fname, body in text.items():
+            if pat.search(body):
+                owner[name] = fname
+                break
+    return owner
+
+
+def module_costs(syms):
+    """XIP code (functions) attributed to the source file that defines it, and the free margin per module."""
+    funcs = {n: v[0] for n, v in syms.items() if v[2] == "F" and v[1] == ".text"}
+    owner = _owner_map(set(funcs))
+    groups = {name: {"xip": 0, "functions": 0} for name, _ in MODULES}
+    groups["core + unattributed"] = {"xip": 0, "functions": 0}
+    for name, size in funcs.items():
         f = owner.get(name)
         if not f:
+            groups["core + unattributed"]["xip"] += size
+            groups["core + unattributed"]["functions"] += 1
             continue
         for gname, keys in MODULES:
             if f.startswith(keys) or any(k in f for k in keys):
-                groups[gname]["xip" if sec == ".text" else "ram"] += size
+                groups[gname]["xip"] += size
+                groups[gname]["functions"] += 1
                 break
         else:
-            groups["other"]["xip" if sec == ".text" else "ram"] += size
+            groups["core + unattributed"]["xip"] += size
+            groups["core + unattributed"]["functions"] += 1
+    caps = {}
+    if CAPS.exists():
+        caps = json.loads(CAPS.read_text()).get("xip_code", {})
+    for name in groups:
+        if name in caps:
+            groups[name]["cap"] = caps[name]
     return groups
 
 
@@ -132,8 +175,8 @@ def table():
     ram = (sym_value("_bss_end") - sym_value("_data_start")) if sym_value("_data_start") else \
         secs[".data"][1] + secs[".bss"][1]
     reach = (sym_value("_rt_start") + 0x400000 - code_end) if sym_value("_rt_start") else 0
-    vpool = syms.get("vpool", (0, ""))[0]
-    vown = syms.get("vown", (0, ""))[0]
+    vpool = syms.get("vpool", (0, "", ""))[0]
+    vown = syms.get("vown", (0, "", ""))[0]
     voice = (vpool // vown) if vown else 0
     rows = [
         {"window": "XIP (app area)", "used": image, "budget": APP_AREA,
@@ -177,10 +220,18 @@ def main(argv=None):
         bad += 0 if r["ok"] else 1
     print(f"  stacks: user {b['stacks']['user']} B, exception {b['stacks']['exception']} B (guarded, app.ld)")
     print(f"  one voice: {b['voice']} B (vpool / VDEAD); the pool is shared by every part")
-    print("  per group of modules (XIP / RAM):")
+    print("  per module, XIP code (functions attributed to the file that defines them):")
+    over = 0
     for name, v in sorted(b["modules"].items(), key=lambda kv: -kv[1]["xip"]):
-        if v["xip"] or v["ram"]:
-            print(f"    {name:<18} {v['xip']:7d} / {v['ram']:6d}")
+        if not v["xip"]:
+            continue
+        cap = v.get("cap")
+        if cap is None:
+            state = "     --"
+        else:
+            state = f"{cap - v['xip']:+6d}" + ("  FAIL" if v["xip"] > cap else "  ok")
+            over += v["xip"] > cap
+        print(f"    {name:<22} {v['xip']:7d} / {str(cap) if cap is not None else '-':>6} B  {state}")
     if b["cpu"]:
         c = b["cpu"]
         print(f"  CPU (host x86, instructions/sample over {c['n']} presets): min {c['min']}, mean {c['mean']}, "
@@ -189,7 +240,10 @@ def main(argv=None):
         if bad:
             print(f"  FAIL: {bad} window(s) below their expansion reserve")
             return 1
-        print("  ok -- every window keeps its expansion reserve")
+        if over:
+            print(f"  FAIL: {over} module(s) over their XIP cap (tests/module_budget.json)")
+            return 1
+        print("  ok -- every window keeps its expansion reserve and every module its XIP cap")
     return 0
 
 

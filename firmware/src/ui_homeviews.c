@@ -470,7 +470,7 @@ static void hv_perf(const track_t *t, uint16_t c)
                 str_cpy(n, d->names[t->p[id]], sizeof n);
             else {
                 fmt_int(n, (int32_t)t->p[id]);
-                if (d->unit) hv_cat(n, d->unit, sizeof n);
+                if (param_unit(d)[0]) hv_cat(n, param_unit(d), sizeof n);   /* the one descriptor unit */
             }
         } else
             fmt_int(n, (int32_t)t->p[id]);

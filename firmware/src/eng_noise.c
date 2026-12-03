@@ -22,9 +22,9 @@ enum { NZ_ANLG, NZ_DUST, NZ_LFSR, NZ_META, NZ_RING };   /* (v2.26.0) RING: appen
                                                          * source (0..3 are the four the engine had) */
 static const char *const N_NOISE_LONG[] = {"L23", "L20", "L17", "L15", "L13", "L11", "L9", "L7", 0};
 static const char *const N_NOISE_META[] = {"127", "127B", "93", "63", "63B", "31", "15", "7", 0};
-static const param_desc_t NOISE_LONG = {"LEN", F_INT, 0, 127, 0, N_NOISE_LONG, 0};   /* = edit[5] but the names */
-static const param_desc_t NOISE_META = {"LEN", F_INT, 0, 127, 0, N_NOISE_META, 0};
-static const param_desc_t NOISE_CLK = {"CLOCK", F_INT, 0, 127, 0, 0, "st"};           /* = edit[7]: above the key */
+static const param_desc_t NOISE_LONG = {"LEN", F_INT, 0, 127, 0, N_NOISE_LONG};   /* = edit[5] but the names */
+static const param_desc_t NOISE_META = {"LEN", F_INT, 0, 127, 0, N_NOISE_META};
+static const param_desc_t NOISE_CLK = {"CLOCK", F_STCLK, 0, 127, 0, 0};           /* = edit[7]: above the key */
 
 /* Galois taps of the long registers (maximal length: 2^n - 1 clocks) */
 static const uint32_t NOISE_TAPS[8] = {0x420000u, 0x90000u, 1u << 16 | 1u << 13, 0x6000u, 0x100Du, 0x500u, 0x110u, 0x60u};
@@ -377,22 +377,22 @@ preset_t NOISE_PRESETS[PRESET_N_NOISE_PRESETS];     /* (FASE 1/8) the factory li
 #endif
 
 static const param_desc_t NOISE_CH[3] = {
-    {"BAND", F_PCTINV, 0, 127, 127, 0, 0}, {"EVOL", F_PCTINV, 0, 127, 127, 0, 0},
-    {"HPF", F_PCT, 0, 127, 0, 0, 0},
+    {"BAND", F_PCTINV, 0, 127, 127, 0}, {"EVOL", F_PCTINV, 0, 127, 127, 0},
+    {"HPF", F_PCT, 0, 127, 0, 0},
 };
 
 static const engine_t ENG_NOISE = {
     .name = "NOISE",
     .page_title = {"SRC", "MOVE", "CHAR"},
     .edit = {
-        {"MODE", F_ENUM, 0, 4, 0, N_NOISE_MODE, 0},   /* (v2.26.0) 0..4: RING */
-        {"COLOR", F_PCT, 0, 127, 64, 0, 0},
-        {"FREQ", F_CUTOFF, 0, 127, 80, 0, 0},
-        {"PEAK", F_PCT, 0, 127, 30, 0, 0},   /* (0.5.1: was RES, beside the FILTER page's own RES) */
-        {"TRK", F_PCT, 0, 127, 64, 0, 0},
-        {"DENSE", F_PCT, 0, 127, 0, 0, 0},           /* LFSR, META: the register (noise_desc) */
-        {"DRIFT", F_PCT, 0, 127, 0, 0, 0},
-        {"CRUSH", F_PCT, 0, 127, 0, 0, 0},           /* LFSR, META: the clock above the key */
+        {"MODE", F_ENUM, 0, 4, 0, N_NOISE_MODE},   /* (v2.26.0) 0..4: RING */
+        {"COLOR", F_PCT, 0, 127, 64, 0},
+        {"FREQ", F_CUTOFF, 0, 127, 80, 0},
+        {"PEAK", F_PCT, 0, 127, 30, 0},   /* (0.5.1: was RES, beside the FILTER page's own RES) */
+        {"TRK", F_PCT, 0, 127, 64, 0},
+        {"DENSE", F_PCT, 0, 127, 0, 0},           /* LFSR, META: the register (noise_desc) */
+        {"DRIFT", F_PCT, 0, 127, 0, 0},
+        {"CRUSH", F_PCT, 0, 127, 0, 0},           /* LFSR, META: the clock above the key */
     },
     .presets = NOISE_PRESETS,
     .npresets = NELEM(NOISE_PRESETS),
