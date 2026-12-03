@@ -1,3 +1,14 @@
+## v2.42.29 — el publicador del sitio, con el tercer intento que hizo falta
+
+La release de v2.42.28 se publicó (paquete, manifiesto, WASM, instalador, SHA256SUMS y sitio coherentes) y el
+workflow `pages` **falló dos veces seguidas** en `actions/deploy-pages@v4` con el artefacto intacto
+(`deployment_failed`, el estado terminal que la acción deja de sondear): el sitio se quedó en v2.42.27 mientras el
+árbol iba una release por delante — la deriva silenciosa que ese workflow existe para evitar. El workflow tenía un
+reintento; ahora tiene dos, con el mismo fail-closed de antes (coherencia, páginas, versión y hashes se comprueban
+igual) y sin publicar nada que no haya pasado esos chequeos.
+
+Sin cambios de firmware: XIP código 465 940 B, imagen 581 440 B, margen de llamada 8 732 B — los números de
+v2.42.28, que esta release vuelve a servir.
 ## v2.42.28 — FASE 3/3 bis: 512 B de código XIP recuperados del despacho de gráficos
 
 El `switch` de `draw_graph()` tenía 45 ramas; 35 hacían lo mismo (fijar `cv_oy`, llamar a una función, salir). Ahora
