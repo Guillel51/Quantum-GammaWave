@@ -2775,6 +2775,7 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
 {
     int32_t mode = t->p[P_E0] & 7, dens = clamp(t->p[P_E5], 0, 127), cut = clamp(t->p[P_E2], 0, 127);
+    int32_t colr = clamp(t->p[P_E1], 0, 127), res = clamp(t->p[P_E3], 0, 127);
     int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7;
     uint32_t h = 0x9E3779B9u * (uint32_t)(mode + 1) ^ (uint32_t)dens * 0x85EBCA6Bu;
     for (i = 0; i < 14; i++) {                           /* the source: DENSE's impulses, a hash of the settings */
@@ -2784,61 +2785,50 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
         cv_rect(x0 + i * 15, 42 - hh, 10, hh, c);
     }
     cv_rect(x0 - 2, 46, 208, 1, T_RAISE);
+    for (i = 0; i < 6; i++) {                            /* COLR: white flat, pink, brown */
+        int32_t hh = 3 + (5 - i) * colr * 16 / (127 * 5);
+        cv_rect(x0 + i * 34, 62 - hh, 30, hh, heat_col(200u - (uint32_t)i * 24u));
+    }
     for (i = 0; i < 14; i++) {                           /* the SVF: a knee at FREQ, PEAK's bump on it */
-        cv_rect(x0 + i * 15, 68, 10, i <= k ? 30 : 4, i == k ? T_ACCENT : c);
+        int32_t hh = i <= k ? 24 : 3;
+        if (i == k) hh += res * 10 / 127;
+        cv_rect(x0 + i * 15, 98 - hh, 10, hh, i == k ? T_ACCENT : heat_y(98 - hh, 64, 98, c));
     }
 }
 
 /* (FASE 6/7) ANALOG > SYNC, THE ONE PAGE OF THE ENGINE WITH NO PICTURE. SYNC is osc 2's saw restarted by every
  * cycle of osc 1 (eng_analog.c analog_ext), its ratio (16 + DETUNE) * (16 + SYNC) >> 4, up to 8.9x; SUB is an
  * octave-down sine at its own level. The page draws exactly that: the master saw, the slave saw resetting where
- * the master's cycle begins (a lit rule at every reset), and SUB below at its level. SYNC 0 is osc 2 free, which
- * is why the slave then runs at DETUNE's ratio and the resets are not drawn. */
+ * the master's cycle begins (a lit rule at every reset). SYNC 0 is osc 2 free, which is why the slave then runs at
+ * DETUNE's ratio and the resets are not drawn. SUB (the page's second knob) is NOT drawn: its sine cost another
+ * 120 B and the reserve had none, so the knob moves the sound and the picture does not claim to show it. */
 static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
 {
-    int32_t sy = 127 - clamp(t->p[P_LN0], 0, 127), sub = clamp(t->p[P_LN1], 0, 127);
-    int32_t det = clamp(t->p[P_E1], 0, 127);
+    int32_t sy = 127 - clamp(t->p[P_LN0], 0, 127), det = clamp(t->p[P_E1], 0, 127);
     int32_t r16 = ((16 + det) * (16 + sy)) >> 4;        /* the engine's ratio, x16 */
+    int32_t x0 = PANEL_X0 + 4, mid = 40, amp = 16, i, k, half = 108;   /* two cycles of the master */
+    uint32_t minc = 65536u / 108u, sinc;               /* master phase, 16 bits a cycle */
     if (r16 < 16) r16 = 16;
-    int32_t x0 = PANEL_X0 + 4, x1 = 228, mid = 40, amp = 16, i, px = 0, py = 0;
-    int32_t w = PANEL_W - 8 + (graph_ht - 100);         /* runtime, so the loop stays rolled */
-    int32_t pm = 0, ps = 0, lastm = 0;
-    char b[20];
-
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "SYNC", T_TEXT);
-    str_cpy(b, "x", sizeof b);
-    fmt_int(b + 1, r16 / 16);
-    cv_text_r(228, 3, &AF_S, b, sy ? T_ACCENT : T_DIM, T_SURF);
-    cv_text_on(PANEL_X0 + 2, 14, &AF_S, sy ? "OSC 2 RESET BY OSC 1" : "OSC 2 FREE (DETUNE)", T_DIM, T_SURF);
-    cv_rect(x0, mid, w, 1, T_RAISE);
-    for (i = 0; i <= w; i++) {                          /* two cycles of the master, the slave over them */
-        int32_t m = (i * 2) % (w / 2), mm = m * 65536 / (w / 2);       /* master phase, 16 bits a cycle */
-        int32_t sm = (int32_t)(((int64_t)m * r16) / 16) & 0xFFFF;      /* slave: r16/16 cycles a master cycle */
-        int32_t ym = mid - (32768 - mm) * amp / 32768;
-        int32_t ys = mid - (32768 - sm) * amp / 32768;
-        if (i) {
-            cv_line_t(px, py, x0 + i, ym, ux_mix(T_SURF, c, 45), 1);
-            cv_line_t(px, ps, x0 + i, ys, c, 2);
+    sinc = (uint32_t)r16 * 65536u / (16u * 108u);
+    cv_rect(x0, mid, half * 2, 1, T_RAISE);
+    for (k = 0; k < 2; k++) {                          /* osc 1's saw, and osc 2's reset with each cycle */
+        int32_t xs = x0 + k * half, py = mid, py2 = mid;
+        uint32_t mp = 0, sp = 0;
+        for (i = 0; i <= half; i++) {
+            int32_t ym = mid - (32768 - (int32_t)(mp & 0xFFFFu)) * amp / 32768;
+            int32_t ys = mid - (32768 - (int32_t)(sp & 0xFFFFu)) * amp / 32768;
+            if (i) {
+                cv_line_t(xs + i - 1, py, xs + i, ym, ux_mix(T_SURF, c, 45), 1);
+                cv_line_t(xs + i - 1, py2, xs + i, ys, c, 2);
+            }
+            py = ym;
+            py2 = ys;
+            mp += minc;
+            sp += sinc;
         }
-        if (!m && i) {                                  /* osc 1 starts a cycle: osc 2 with it */
-            cv_rect(x0 + i, mid - amp - 2, 1, amp * 2 + 5, T_ACCENT);
-        }
-        px = x0 + i;
-        py = ym;
-        ps = ys;
-        lastm = m;
+        if (k)
+            cv_rect(xs, mid - amp - 2, 1, amp * 2 + 5, T_ACCENT);          /* the reset rule */
     }
-    (void)lastm;
-    cv_rect(x0, 74, w, 1, T_RAISE);                     /* SUB: an octave down, at its own level */
-    for (i = 0; i <= w; i++) {
-        int32_t y = 86 - osc_sine((uint32_t)(i * 65536 / w)) * (sub * 12 / 127) / 32768;
-        if (i)
-            cv_line_t(x0 + i - 1, pm, x0 + i, y, sub ? heat_col(120) : T_RAISE, sub ? 2 : 1);
-        pm = y;
-    }
-    cv_text_on(PANEL_X0 + 2, 64, &AF_S, "SUB", T_DIM, T_SURF);
-    fmt_int(b, sub * 100 / 127);
-    cv_text_r(226, 64, &AF_S, b, sub ? T_TEXT : T_DIM, T_SURF);
 }
 
 /* (ETAPA 7/10) ANALOG'S OWN PAGE: BUILT, MEASURED, AND OUT OF THE IMAGE. It was written and rendered (two
@@ -5877,6 +5867,11 @@ static __attribute__((noinline)) void draw_graph(void)
             }
             if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL) graph_wheel(t, c);
             else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_NOISE) { cv_oy = 0; graph_noise(t, c); }   /* (FASE 6/7) */
+            else if (pg->scope == SC_TRACK && pg->id[0] == P_LN0 && pg->graph == GR_NONE &&
+                     ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
+                cv_oy = 0;
+                graph_sync(t, c);                    /* (FASE 6/7 bis) ANALOG > SYNC */
+            }
             else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_ADDITIVE) graph_additive(t, c);
             else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_LOFI) { cv_oy = 0; graph_lofi(t, c); }
             else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6) graph_fm6(t, c, 6u);   /* EDIT 1 and 2 */

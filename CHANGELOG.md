@@ -1,3 +1,24 @@
+## v3.0.8 — Fase 6/7 bis: la página SYNC, y la ventana RAM que la pagó
+
+`ANALOG > SYNC` era la última página de motor que caía en el ser genérico. Ahora `graph_sync()` dibuja lo que
+`eng_analog.c` hace: el diente de sierra de osc 1 (tenue) y el de osc 2 encima, reiniciado en cada ciclo del
+maestro con su regla encendida, al ratio que el motor calcula, `(16 + DETUNE) · (16 + SYNC) >> 4`.
+
+**De dónde salieron los bytes**: `cv_rowh` (960 B, toda lectura va detrás de `cv_rowv`) salió de `.bss` a `.pool`
+y `gen_keep` (2 176 B) de la cola `.bss.ramdata` a `.bss` —`main.c` ya ponía a cero esa cola en el arranque, así
+que el buffer nunca necesitó la ventana—. `RAMTEXT` sube a `ORIGIN = 0x01C749EC, LENGTH = 0x1E14` con la guarda
+`0x01C76800` inmóvil: la llamada RAM→XIP pasa de **8 244 a 9 852 B**, con RAM **4 660 B** libres y POOL **9 056 B**.
+El primer `graph_sync()` (maestro + esclavo + SUB + rótulos) costaba 704 B; reescrito con dos fases incrementales,
+ancho constante y sin SUB ni ratio, cuesta ~268 B y deja el build en **3 094 B libres de imagen** (3 110 B en el
+mapa del enlazador): sobre el suelo de 2 560 y sobre la reserva de 3 072.
+
+La página NOISE gana además `COLR` (seis barras de color, `P_E1`) y el bulto de `PEAK` sobre el codo del SVF
+(`P_E3`): +244 B. El gráfico ANALOG propio se midió otra vez: **588 B**; con él la imagen quedaría en 2 522 B, bajo
+el suelo de publicación, así que no entra y su número queda escrito.
+
+Nueva escena `edit_sync` en el barrido (219 pantallas × 22 paletas, 0 lint, 0 px de alineación en 4 149 316
+medidas); goldens de `edit_sync` y `edit_noise` re-basados, y el resto idéntico.
+
 ## v3.0.7 — Fase 6/7: la página NOISE tiene su dibujo, y el techo de código medido
 
 `SRC`, `MOVE` y `CHAR` de NOISE caían en el ser genérico. Ahora `graph_noise()` dibuja lo que `eng_noise.c`

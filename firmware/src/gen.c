@@ -1114,7 +1114,9 @@ static void gen_mix(track_t *t, uint32_t r)
  * went to .bss because LOWBUF had no room for it (with the flash driver's buffer moved there the window kept 2 204 B,
  * and one that ends 28 B from its limit is a trap for the next buffer). (2.5.0) it is in the RAMTEXT tail instead:
  * idle SRAM nobody else was using, never touched by the audio ISR, so the 96 KiB RAM window gets its 2 176 B back. */
-static step_t gen_keep[2][NSTEP] __attribute__((section(".bss.ramdata")));
+static step_t gen_keep[2][NSTEP];   /* (FASE 6/7 bis) .bss, not the RAMTEXT tail: main.c zeroes .ramdata at boot
+                                     * (the for over _rd_start.._rd_end), so this buffer never needed the window; its
+                                     * 2 176 B go back to RAMTEXT, which rises another 2 144 B for the pending pages */
 static void section_store(uint32_t s);                  /* (song_main.c) */
 static int section_load(uint32_t s);
 static uint32_t section_bars(uint32_t s);

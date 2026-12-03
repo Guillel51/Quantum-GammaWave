@@ -1,19 +1,19 @@
 {
  "sections": {
-  ".bss": 91532,
+  ".bss": 92748,
   ".c1_stacks": 7168,
   ".c1_text": 148,
   ".data": 852,
   ".hot_text": 0,
   ".lowbuf": 31412,
   ".noinit": 15696,
-  ".pool": 310496,
+  ".pool": 311456,
   ".ram_text": 3792,
-  ".ramdata": 5904,
+  ".ramdata": 3728,
   ".shstrtab": 115,
-  ".strtab": 38141,
-  ".symtab": 54912,
-  ".text": 575924,
+  ".strtab": 38148,
+  ".symtab": 54928,
+  ".text": 576420,
   "NULL": 0
  },
  "symbols": {
@@ -3667,7 +3667,7 @@
   },
   "draw_graph": {
    "kind": "FUNC",
-   "size": 5206
+   "size": 5352
   },
   "draw_graph.gr_key": {
    "kind": "OBJECT",
@@ -6575,7 +6575,7 @@
   },
   "graph_noise": {
    "kind": "FUNC",
-   "size": 204
+   "size": 318
   },
   "graph_pats": {
    "kind": "FUNC",
@@ -6692,6 +6692,10 @@
   "graph_steps": {
    "kind": "FUNC",
    "size": 288
+  },
+  "graph_sync": {
+   "kind": "FUNC",
+   "size": 276
   },
   "graph_tech": {
    "kind": "FUNC",
@@ -9217,6 +9221,10 @@
    "kind": "OBJECT",
    "size": 4
   },
+  "part_low": {
+   "kind": "FUNC",
+   "size": 82
+  },
   "pat_count": {
    "kind": "FUNC",
    "size": 22
@@ -11151,11 +11159,11 @@
   },
   "steal_pick": {
    "kind": "FUNC",
-   "size": 254
+   "size": 620
   },
   "steal_scan_part": {
    "kind": "FUNC",
-   "size": 140
+   "size": 156
   },
   "step_accents": {
    "kind": "FUNC",
@@ -11795,7 +11803,7 @@
   },
   "trk_note_on": {
    "kind": "FUNC",
-   "size": 1646
+   "size": 1592
   },
   "trk_nvoice": {
    "kind": "FUNC",
@@ -12345,10 +12353,6 @@
    "kind": "FUNC",
    "size": 26
   },
-  "voice_victim": {
-   "kind": "FUNC",
-   "size": 442
-  },
   "voice_window_grow": {
    "kind": "FUNC",
    "size": 260
@@ -12573,5 +12577,11 @@
    "kind": "FUNC",
    "size": 36
   }
+ },
+ "xip": {
+  "accepted_below_ideal": "Fase 6/7 bis: la ventana RAM gano 2 144 B (gen_keep a .bss, cv_rowh a .pool) y la pagina SYNC se reescribio en dos trazos con fases incrementales y ancho constante, 460 B mas barata que el primer intento. El build deja 3 094 B libres: sobre el suelo de 2 560 y sobre la reserva de 3 072; la banda ideal de 4 096 queda 1 002 B arriba y no se alcanza sin retirar una pagina. Se acepta la reserva, no el suelo.",
+  "free": 3110,
+  "ideal": 4096,
+  "under_ideal": 986
  }
 }

@@ -455,7 +455,10 @@ static struct { uint16_t x, y, w, h; uint32_t hh, gen; uint8_t on; } cv_last;
  * compositor writes and reads while drawing and neither is touched by an interrupt, so they can trade places: the
  * window keeps one of the two (240 B) and hands 960 B back, which is what `RAMTEXT` needs to move up 512 B and put
  * the RAM call reach back over 8 KiB with room to spare. */
-static uint32_t cv_rowh[CV_ROW_MAX];
+static uint32_t cv_rowh[CV_ROW_MAX] __attribute__((section(".pool")));   /* (FASE 6/7 bis) .pool, zero-initialised at
+                                     * boot and outside both .bss and RAMTEXT: every read is gated by cv_rowv, so an
+                                     * uninitialised value is never trusted. It gives .bss the 960 B gen_keep needs. */
+
 static uint8_t cv_rowv[CV_ROW_MAX];   /* (FASE 6/7) .bss, not the RAMTEXT tail: this cache is written before it is
                                      * read (every reader checks the flag it sets), so it needs no preserved window; the
                                      * 240 B go back to RAMTEXT, which moves its origin up by the same amount and buys

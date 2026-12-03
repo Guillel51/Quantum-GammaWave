@@ -204,3 +204,38 @@ se informa como bloqueada, nunca como publicada.
 5. **La holgura de 20 B**: liberar código es el primer trabajo de la próxima fase; los candidatos medidos
    (`upf` 3 728 B y `gen_keep` 2 176 B en `.bss.ramdata`) no caben en `.bss` sin bajar su suelo de 4 096 B
    libres, y `.pool` no tiene sitio sin bajar el suyo de 8 192 B.
+
+---
+
+## 10. Fase 6/7 bis (v3.0.8): SYNC entra, y el precio de lo que queda fuera
+
+La §9 pedía liberar bytes antes de añadir. Se hizo en dos frentes y con la medida delante:
+
+| movimiento | bytes | efecto |
+|---|---:|---|
+| `cv_rowh` de `.bss` a `.pool` (lectura siempre tras `cv_rowv`) | 960 | `.bss` libre para `gen_keep` |
+| `gen_keep` de `.bss.ramdata` a `.bss` (`main.c` ya la ponía a cero) | 2 176 | ventana RAM +2 144 B |
+| `RAMTEXT` a `0x01C749EC / 0x1E14`, guarda `0x01C76800` inmóvil | — | `reach` 8 244 → **9 852 B** |
+
+Con esa holgura entraron dos dibujos y se midió un tercero:
+
+- **ANALOG > SYNC** (`graph_sync()`): osc 1 tenue, osc 2 reiniciado con cada ciclo del maestro (regla encendida)
+  al ratio `(16 + DETUNE)·(16 + SYNC) >> 4`. Primer intento 704 B; reescrito con dos fases incrementales, ancho
+  constante, sin SUB ni rótulo de ratio: **~268 B**. El SUB (120 B) y el ratio (52 B) se midieron y no entraron; la
+  perilla SUB sigue moviendo el sonido y la página no finge dibujarla.
+- **NOISE `COLR` + `PEAK`**: seis barras de color desde `P_E1` y el bulto de resonancia sobre el codo del SVF desde
+  `P_E3`: **244 B**.
+- **Gráfico ANALOG propio**: **588 B** medidos por diferencia de build. Con SYNC y NOISE dentro, la imagen quedaría
+  en 2 522 B, bajo el suelo de publicación de 2 560: no entra. Queda como el primer pendiente con su precio.
+
+Presupuesto final del paquete `v3.0.8`: XIP código **467 536 B**, constantes 108 884 B, imagen **581 212 B
+(3 094 B libres; 3 110 B en el mapa del enlazador)**, `reach` **9 852 B**, RAM `.data+.bss` 93 644 B (4 660 libres),
+POOL 9 056 B, LOWBUF 31 412 B, NOINIT en su suelo. `resources_test` 14/14 y `xip_gate` verde con la reserva; la
+banda ideal de 4 096 B sigue fuera y el snapshot lleva la razón escrita.
+
+Verificación de esta entrega: `ui_render` 219 pantallas × 22 paletas, 0 lint, 0 tintas sobre sí mismas, 0 píxeles
+GREY/MONO fuera de su gris, **4 149 316 medidas de alineación, 0 desvíos**; `--env` 25 medidas (ATK 0, peor 2 px);
+`--fxicons` y `--fxanim` verdes; nueva escena `edit_sync`; goldens de `edit_sync` y `edit_noise` re-basados, el
+resto idéntico. La imagen `docs/img/fase6_7bis_pages.png` es el render del host de las dos páginas.
+
+**Lo que no se afirma**: nada sobre la FM-1 física. Todo lo anterior es build AC791N y render x86.
