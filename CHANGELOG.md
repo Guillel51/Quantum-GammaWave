@@ -1,3 +1,29 @@
+## v2.42.38 — ETAPA 6/10: el inventario real de motores, el presupuesto de la etapa y el prototipo QUANTUM FORMULA medido
+
+La etapa pedía no escribir un motor sin el presupuesto aprobado, y este cierre lo deja por escrito y medido. La
+auditoría del inventario **compilado** (`ENGINES[]`, no el README) da once motores vivos de dieciséis índices y cinco
+reservados (`ENG_GONE`: SAMPLE, TRIO, GRAIN, PHYS, SLICE), y confirma que fórmula, VOSIM, plegado y resonadores son
+huecos reales. `python3 tools/budget.py` sobre v2.42.37 fija el marco: XIP libre 4 600 B con reserva 4 096 (suelo duro
+2 048), `.bss` 4 256 B libre, NOINIT 0 por diseño, grupo de motores 19 262 B para doce motores; la etapa se aprueba
+con **1 024 B de XIP por prototipo**, porque un motor *completo* (render + ocho descriptores + títulos + presets +
+editor) se estima en 800–1 400 B y tres motores nuevos no caben con la reserva intacta.
+
+`prototypes/formula/` trae QUANTUM FORMULA ya implementado y medido, **fuera de la imagen de producción a propósito**:
+cinco algoritmos estructuralmente distintos (STEP: cuadrada de pulso escalonado y octava por xor; MULT: el chirp
+`t * (t >> k)`; XOR: registro xorshift de 32 bits, metálico e inarmónico; FOLD: plegador de triángulo por máscara y
+signo, sin rama; MIX: cuadrada cuya fase decide el registro), enteros, sin float, sin división por muestra, sin tablas
+ni samples, 8 B de estado por voz y salida acotada a [-32768, 32767]. Medido en el host (x86-64, 12 voces × 32
+muestras × 4 000 bloques): 2,37 / 3,23 / 3,73 / 3,34 / 5,27 ns por muestra y voz, hashes estables entre pasadas; y
+compilado con el clang **pi32v2** del toolchain del proyecto a `-Oz`: **264 B de XIP** (`246 B` el render + `18 B` el
+xorshift). `tests/formula_proto_test.py` vigila las tres cosas que importan —acotado, determinista, y ≤ 1 024 B de
+render— y `sh tools/formula_size.sh` reproduce el tamaño desde un `.o` real del target; ambos están enganchados a
+`tests/run_tests.sh`.
+
+El veredicto está en `docs/FASE_6_10_MOTOR_2026-12-03.md`: el motor completo no entra en esta etapa porque sus 800–1
+400 B dejarían la ventana de XIP en ~3 200–3 800 B, por encima del suelo pero por debajo de la reserva de 4 096 B de
+la etapa 5, y bajar la reserva es una decisión del dueño (3 000 B lo admiten). VOSIM, WAVEFOLD y RESONATOR LITE no se
+descartan: se recolocan donde no duplican nada (modo de VOICE, curva de PHASE, modo de NOISE) con su coste estimado.
+Ninguna medida de este cierre es de la FM-1: no hay unidad, y así se dice en el informe.
 ## v2.42.37 — ETAPA 5/10: el presupuesto de toda la plataforma en una tabla, con sus reservas de expansión
 
 `tools/budget.py` reúne en un solo informe reproducible —de un único build— las seis ventanas de memoria con su

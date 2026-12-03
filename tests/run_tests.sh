@@ -818,6 +818,10 @@ run "engine size of this build: XIP and .data+.bss per engine (skips without bui
 # modules, and the host CPU baseline -- one table, from one build. --gate fails when a reserve is gone.
 run "BUDGET: XIP, RAMTEXT/reach, .data+.bss, LOWBUF, POOL and NOINIT each keep their expansion reserve" \
     python3 tools/budget.py --gate
+# (ETAPA 6/10) THE FORMULA PROTOTYPE, kept out of the production image on purpose: its gates still run, because a
+# prototype that clips, drifts between runs or reports a size it does not have would be a bad basis for a decision.
+run "FORMULA prototype: five integer-formula algorithms, bounded, deterministic, and 264 B of pi32v2 render" \
+    python3 tests/formula_proto_test.py
 # (FASE 3.5) THE XIP DOOR: the image against the snapshot in the tree, section by section, and .text byte by byte.
 # A change that grows .text, .data, .bss, the pool, the low buffer or the noinit stops here; one that wins XIP
 # passes and updates tests/xip_snapshot.json (tools/xip_audit.py --save) in its own commit.
