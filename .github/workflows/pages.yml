@@ -79,17 +79,21 @@ jobs:
       # stops polling on: the artifact is fine. A second attempt is what GitHub's own issue tracker recommends.
       - name: Deploy to GitHub Pages (second attempt, Pages' deployment_failed is transient)
         id: retry1
-        if: steps.deployment.outcome == 'failure'
+        if: failure() && steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
         with:
           timeout: 600000
+      # (v2.42.33) TWO WERE NOT ENOUGH, AND THE RETRY NEVER RAN: GitHub prepends success() to an `if:`
+      # that does not call a status function, so on the run of v2.42.32 the first deploy failed, step 10 and step 11
+      # were SKIPPED (the run log says so) and the site stayed on the previous release. Both conditions now start
+      # with failure(), which is what makes them run after a failed step at all.
       # (v2.42.29) A THIRD ATTEMPT, BECAUSE TWO WERE NOT ENOUGH. The run of v2.42.28 failed in deploy-pages twice
       # in a row ("Deployment failed, try again later": deployment_failed, the terminal status the action stops
       # polling on) with the artifact intact, so the site stayed on v2.42.27 while the tree was one release ahead
       # -- exactly the silent drift this workflow exists to prevent. One more attempt, after a pause, is the same
       # remedy applied once more; it costs a minute and never publishes anything the checks above did not pass.
       - name: Deploy to GitHub Pages (third attempt)
-        if: steps.deployment.outcome == 'failure' && steps.retry1.outcome == 'failure'
+        if: failure() && steps.retry1.outcome == 'failure'
         uses: actions/deploy-pages@v4
         with:
           timeout: 600000

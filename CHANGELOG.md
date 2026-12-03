@@ -1,3 +1,10 @@
+## v2.42.33 — el reintento de Pages que nunca corría
+
+v2.42.32 publicó su paquete y el workflow `pages` falló en `actions/deploy-pages@v4`; los pasos 10 y 11 —los dos
+reintentos añadidos en v2.42.29— aparecen **skipped** en el log de la ejecución. La causa es de GitHub Actions: a un
+`if:` que no llama a una función de estado se le antepone `success()`, así que `if: steps.deployment.outcome ==
+'failure'` se evalúa como `success() && …` y nunca entra tras un fallo. Las dos condiciones empiezan ahora por
+`failure()`. Sin cambios de firmware: mismas cifras de XIP, imagen, RAM y `reach` que v2.42.31/32.
 ## v2.42.32 — ETAPA 2/10: el mapa de vida de SRAM, BSS, LOWBUF y POOL, y por qué no se toca nada
 
 Auditoría medida del build actual (readelf sobre el ELF, no estimaciones): `.data+.bss` 94 048/98 304, LOWBUF 31 412/32 768,
