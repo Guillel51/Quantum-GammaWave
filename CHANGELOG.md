@@ -1,3 +1,22 @@
+## v3.0.4 — Fuzzing y ASan/UBSan corridos, y la guarda de presets puesta al día
+
+La fase 7/7 pedía fuzzing y sanitizadores; faltaban. Corridos con el árbol de v3.0.3:
+
+| Prueba | Resultado |
+|---|---|
+| `editor_test`, `project_test`, `pattern_len_test`, `backup_test`, `robust_test`, `fm6bank_test`, `crash_trace_test` bajo ASan+UBSan | verdes (tras el arreglo de abajo) |
+| `fuzz_ed` 20 000 iteraciones, semilla 7 (SysEx del editor y paquetes USB-MIDI crudos) | verde |
+| `fuzz_proj` 5 000, semilla 13 y 20 000, semilla 7 (proyectos mutados → import → restore → render) | verdes |
+| `ui_test` con UBSan estricto (`undefined,bounds`, `halt_on_error=1`) | verde |
+
+**El único rojo era una guarda, no un fallo de audio**: `fm6bank_test` comparaba con 178 los presets que viven en el
+tramo de cada motor más allá de la tabla generada, y son **184** desde que llegaron seis sonidos nuevos después de
+v2.29.0. El lazo que precede a la guarda ya aplica, suena y verifica rango, valores extra y voz FM6 de cada uno de
+esos 184; la guarda sólo avisa cuando un sonido aparece o desaparece sin que nadie mire, así que se mueve con las
+tablas. No se relajó ninguna comprobación: se corrigió el número y se documentó por qué.
+
+Sin cambios de firmware: `.text` y RAM quedan como en v3.0.3 (XIP 580 428 B, 3 878 libres).
+
 ## v3.0.3 — El robo seleccionable, más simple y con el bajo protegido en el pool
 
 Revisión del código de robo con ojos frescos: menos casos, ninguna duplicación y una protección que faltaba.
