@@ -1,3 +1,11 @@
+## v2.42.53 — Las filas de POOL y NOINIT de la fase 4/7, medidas sobre el ELF
+
+`docs/FASE_4_7_AUDIO.md` deja de tener huecos: **POOL** queda en **317 664 B usados de 327 680** con **10 016 B
+libres** (`POOL_END` 0x01C70000 − `pool_top` 0x01C6D8E0; `.pool` 310 496 B más las pilas del core 1 de 7 168 B),
+por encima del suelo de 8 KiB. **NOINIT** queda medido con sus símbolos: `_ni_start` 0x01C7C000 y `_ni_end`
+0x01C7FD50 dan **15 696 B usados de 15 696**, o sea **0 B libres**: la ventana está exactamente llena y el `ASSERT`
+del linker pasa por igualdad, sin holgura. La fila anterior decía 0 B de uso, que era falso.
+
 ## v2.42.52 — Fase 4/7: presupuesto consolidado por subsistema y estado medido del audio
 
 `docs/FASE_4_7_AUDIO.md` reúne por primera vez el presupuesto en una tabla: XIP **580 064/584 306** (4 242 B

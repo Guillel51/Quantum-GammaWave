@@ -11,13 +11,13 @@ NOTE ON→DAC, ni tiempo de bloque del DMA.
 | XIP (`.text`) | 580 064 B | 584 306 B | **4 242 B** | ideal 4 096 ✔, suelo 2 560 |
 | RAM `.data+.bss` (96 KiB) | 91 956 B de `.bss` | 98 304 B | **6 304 B** | suelo 4 KiB ✔ |
 | LOWBUF | 31 412 B | 32 768 B | **1 356 B** | sin reserva: es la ventana que primero se llena |
-| POOL | — | — | ≥ 8 KiB objetivo | `POOL_END - pool_top`, no se toca en esta fase |
-| NOINIT | 0 B | — | — | 0 por diseño (nada sobrevive a un reinicio sin validar) |
+| POOL | 317 664 B (`.pool` 310 496 + pilas del core 1 7 168) | 327 680 B | **10 016 B** | `POOL_END - pool_top` = 0x01C70000 − 0x01C6D8E0, por encima del suelo de 8 KiB ✔ |
+| NOINIT | **15 696 B** (`_ni_end` − `_ni_start`) | 15 696 B | **0 B** | ventana exactamente llena: el `ASSERT` del linker pasa por igualdad, sin holgura |
 | CPU audio (estático) | BLOCK_PATH 21 451 · DRUM_PATH 1 001 · FM6_PATH 400 | 21 451 / 21 451 (baseline) | +10 % por puerta | 0 % consumido del margen |
 | CPU tick | `fm1_timer5_irq` 213 · `t5_key_scan` 1 021 | 500 / 1 021 | — | 0 % del margen |
 | CPU host (x86) | instrucciones/muestra sobre 69 presets: min 286, media 1 056, máx 1 574 | — | — | figura de host, no del AC791N |
 
-**Margen de crecimiento reservado**: 4 242 B de XIP, 6 304 B de RAM y el POOL por encima de 8 KiB. Esta
+**Margen de crecimiento reservado**: 4 242 B de XIP, 6 304 B de RAM y 10 016 B de POOL. NOINIT no tiene margen (0 B libres). Esta
 fase **no los consume**: no se recuperan funciones nuevas a costa de la reserva.
 
 ## 1. Audio y buffers — inventario medido
