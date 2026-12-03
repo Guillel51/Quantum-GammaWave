@@ -1,20 +1,24 @@
-## v2.42.40 — ETAPA 7/10 (2/2): WAVETABLE y ANALOG dejan de compartir el dibujo genérico
+## v2.42.40 — ETAPA 7/10 (2/2): WAVETABLE dibuja su tabla; ANALOG, medido y fuera por presupuesto
 
 Cuatro motores caían en `graph_being`, el ser genérico, por no tener rama propia: ANALOG, VOICE, NOISE y WAVETABLE.
-Dos ya no. **WAVETABLE** dibuja ahora SU tabla: `wt_preview()` (nuevo, en `eng_wavetable.c`) llama a `wt_gen_init`,
-`wt_pos` y `wt_pts` —las funciones del motor— sobre `WT_GEN`, así que la curva de la página es el ciclo que la voz
-toca al MORPH que marcan los knobs, con los ocho frames como tira y el de MORPH encendido. **ANALOG** dibuja sus dos
-osciladores (INT y DETUNE colocan el segundo), la suma que mezcla MIX en su banda, la marca de SYNC y las cuatro
-barras NOI/CUT/RES/DRV que la página no tiene como columna; las formas salen de familias de 16 puntos y el código lo
-dice, en vez de presentarlas como la muestra exacta.
+**WAVETABLE** ya no: `wt_preview()` (nuevo, en `eng_wavetable.c`) llama a `wt_gen_init`, `wt_pos` y `wt_pts` —las
+funciones del motor— sobre `WT_GEN`, así que la curva de la página es el ciclo que la voz toca al MORPH que marcan
+los knobs, con los ocho frames como tira y el de MORPH encendido. Cuesta **426 B de XIP** (366 el dibujo, 60 el
+acceso) y deja la ventana en 4 118 B libres con su reserva de 4 096 intacta.
 
-De paso, la revisión encontró un error real: el primer trazo de WTABLE usaba `0x1000000` como paso de fase, que en la
-tabla (Q32) es una 256-ava parte de un ciclo, y dibujaba 1,4° como una recta; corregido. Dos herramientas nuevas para
-revisar, sin efecto en ninguna medida: `QG_DUMP_ENGINE=<n>` (la página con ese `ENGI_*`) y `--wtprobe`.
+**ANALOG** se escribió, se renderizó y se midió: dos osciladores por INT/DETUNE, la suma de MIX, las marcas de SYNC y
+las barras NOI/CUT/RES/DRV. Costaba **946 B** (882 + 64 de tablas de forma) y con él la ventana quedaba en 3 120 B
+libres —por debajo de la reserva— y el `reach` del código en RAM caía a 7 560 B, con el build fallando por debajo de
+8 KiB. La etapa prohíbe incorporar gráficos que rompan presupuestos, así que **no entra**: queda documentado con su
+coste para la etapa 8, donde o se baja la reserva a propósito o se libera XIP antes (docs/FASE_5_10).
 
-La suite entera sigue en verde con el cambio: 0 lint, 0 inks sobre su propio color, 0 píxeles GREY/MONO fuera de su
-eje, 0 desalineaciones en 4 262 471 medidas, `--fxanim` y `--fxicons` sin fallos. VOICE y NOISE siguen con el ser
-genérico y pasan a la etapa 8 junto con Modulation Flow y Spectral Motion (docs/FASE_7_10_UI_2026-12-03.md §7).
+De paso, la revisión encontró un error real en el primer trazo de WTABLE: usaba `0x1000000` como paso de fase, que
+en la tabla (Q32) es una 256-ava parte de un ciclo, y dibujaba 1,4° como una recta; corregido. Dos herramientas nuevas
+para revisar, sin efecto en ninguna medida: `QG_DUMP_ENGINE=<n>` (la página con ese `ENGI_*`) y `--wtprobe`.
+
+La suite sigue en verde: 0 lint, 0 inks sobre su propio color, 0 píxeles GREY/MONO fuera de su eje, 0 desalineaciones
+en 4 262 471 medidas, `--fxanim` y `--fxicons` sin fallos. VOICE y NOISE siguen con el ser genérico y pasan a la
+etapa 8 junto con Modulation Flow y Spectral Motion (docs/FASE_7_10_UI_2026-12-03.md §7).
 ## v2.42.39 — ETAPA 7/10: la UI entera en verde, los tres rojos de la etapa 5 cerrados por su causa
 
 La suite de la UI llevaba tres rojos aceptados desde la etapa 5. Los tres están cerrados, y el de color era un defecto

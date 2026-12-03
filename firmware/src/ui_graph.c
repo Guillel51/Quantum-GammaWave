@@ -2769,79 +2769,13 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
     }
 }
 
-/* (ETAPA 7/10) ANALOG'S OWN PAGE, FROM ITS TWO OSCILLATORS. It fell on graph_being too. ANALOG is osc 1 plus osc 2
- * at INT / DETUNE, mixed by MIX, through the SVF; its WAVE list is the eleven shapes eng_analog.c renders. The page
- * draws both oscillators over two cycles (osc 1 in the theme colour, osc 2 in the accent, placed by INT and dilated
- * by DETUNE), the mixed sum underneath at MIX's weight, and -- for the shapes that are a relation between the two
- * (SYNC, RING, PM) -- the marks where osc 2 acts on osc 1. The shapes are drawn from a 16-point table of one cycle,
- * not by calling the renderer (the renderer's per-sample path costs more than a frame's budget), so what is shown is
- * the family the WAVE name promises at the knobs' ratios: sawness, symmetry and fold, not the exact sample. */
-static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
-{
-    static const int8_t R16[16] = {-100, -88, -75, -62, -50, -38, -25, -12, 0, 12, 25, 38, 50, 62, 75, 88};
-    static const int8_t S16[16] = {0, 39, 71, 92, 100, 92, 71, 39, 0, -39, -71, -92, -100, -92, -71, -39};
-    static const int8_t Q16[16] = {100, 100, 100, 100, 100, 100, 100, 100, -100, -100, -100, -100, -100, -100, -100, -100};
-    static const int8_t T16[16] = {0, 50, 100, 50, 0, -50, -100, -50, 0, 50, 100, 50, 0, -50, -100, -50};
-    int32_t wave = clamp(t->p[P_E0], 0, 10), det = clamp(t->p[P_E1], 0, 127), mix = clamp(t->p[P_E2], 0, 127);
-    int32_t noise = clamp(t->p[P_E3], 0, 127), cut = clamp(t->p[P_E4], 0, 127), res = clamp(t->p[P_E5], 0, 127);
-    int32_t drv = clamp(t->p[P_E6], 0, 127), itv = clamp(t->p[P_E7], -24, 24);
-    /* the eleven WAVE names, by family: SAW/SAW3/TUBE/SYNC a ramp, SQR/PWM a square, TRI/FOLD a triangle,
-     * SIN/RING/PM a sine -- the shape each name renders, at the ratios the knobs set */
-    const int8_t *tab = wave == 1 || wave == 4 ? Q16 : wave == 2 || wave == 9 ? T16 :
-                        wave == 3 || wave == 6 || wave == 10 ? S16 : R16;
-    int32_t x0 = PANEL_X0 + 4, x1 = 228, mid = 28, amp = 13, i, px = x0, py = mid;
-    int32_t ratio = itv ? (itv > 0 ? 2 : 1) : 1, ph2 = (det * 3 / 32) + (itv ? 8 : 0);
-    char b[24];
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "ANALOG", T_TEXT);
-    {   /* which of the related shapes is running: the two oscillators' relation, named */
-        const char *rel = wave == 5 ? "SYNC" : wave == 6 ? "RING" : wave == 10 ? "PM" : 0;
-        if (rel)
-            cv_text_r(228, 3, &AF_S, rel, T_THEME, T_SURF);
-    }
-    cv_rect(x0, mid, x1 - x0, 1, T_RAISE);
-    for (i = 0; i <= 96; i++) {                                   /* osc 1: two cycles of its shape */
-        int32_t k = (i * 32 / 96) & 15, v = tab[k] * amp / 100, yy = mid - v;
-        if (i)
-            cv_line_t(px, py, x0 + (x1 - x0 - 1) * i / 96, yy, c, 2);
-        px = x0 + (x1 - x0 - 1) * i / 96;
-        py = yy;
-    }
-    px = x0;
-    py = mid;
-    for (i = 0; i <= 96; i++) {                                   /* osc 2: INT's ratio away, DETUNE dilating it */
-        int32_t k = (i * 32 / 96 * ratio + ph2) & 15, v = tab[k] * amp / 100, yy = mid - v;
-        if (i)
-            cv_line_t(px, py, x0 + (x1 - x0 - 1) * i / 96, yy, ux_mix(T_BG, T_ACCENT, 82), 1);
-        px = x0 + (x1 - x0 - 1) * i / 96;
-        py = yy;
-    }
-    {   /* the sum the voice plays: osc 1 and osc 2 weighted by MIX, in its own band under the two traces */
-        int32_t base = 52, a2 = 9, px2 = x0, py2 = base;
-        for (i = 0; i <= 96; i++) {
-            int32_t a = tab[(i * 32 / 96) & 15], o = tab[(i * 32 / 96 * ratio + ph2) & 15];
-            int32_t m = (a * (127 - mix) + o * mix) / 127, yy = base - m * a2 / 100;
-            if (i)
-                cv_line_t(px2, py2, x0 + (x1 - x0 - 1) * i / 96, yy, ux_mix(T_BG, c, 70), 1);
-            px2 = x0 + (x1 - x0 - 1) * i / 96;
-            py2 = yy;
-        }
-        cv_rect(x0, base, x1 - x0, 1, T_RAISE);
-    }
-    if (wave == 5)                                                /* SYNC: osc 2 resets osc 1 here */
-        for (i = 1; i <= 3; i++)
-            cv_rect(x0 + (x1 - x0) * i / 4, mid - amp - 3, 1, amp * 2 + 7, ux_mix(T_BG, T_ACCENT, 60));
-    {   /* the four knobs the OSC page has no column for, as bars: NOISE, CUT, RES, DRIVE */
-        static const char *const NM[4] = {"NOI", "CUT", "RES", "DRV"};
-        int32_t v[4], k;
-        v[0] = noise; v[1] = cut; v[2] = res; v[3] = drv;
-        for (k = 0; k < 4; k++) {
-            cv_text(PANEL_X0 + 2 + k * 56, 62, &AF_S, NM[k], T_DIM);
-            cv_rect(PANEL_X0 + 24 + k * 56, 66, 26, 3, T_RAISE);
-            if (v[k])
-                cv_rect(PANEL_X0 + 24 + k * 56, 66, v[k] * 26 / 127, 3, c);
-        }
-    }
-}
+/* (ETAPA 7/10) ANALOG'S OWN PAGE: BUILT, MEASURED, AND OUT OF THE IMAGE. It was written and rendered (two
+ * oscillators by INT/DETUNE, the MIX sum, the SYNC marks, NOI/CUT/RES/DRV bars) and cost 882 B of XIP plus 64 B of
+ * shape tables: with WAVETABLE's 426 B it left the app area at 3 120 B free, under the 4 096 B reserve, and pushed
+ * the RAM code's reach to 7 560 B (the build fails under 8 KiB). The stage's rule is not to ship a graphic that
+ * breaks a budget, so ANALOG keeps the generic being for now and the drawing goes to the next stage WITH its cost
+ * already known: either the reserve is lowered deliberately, or XIP is freed first (docs/FASE_5_10).
+ */
 
 /* (FASE 5/9) THE TWO ADDITIVE ENGINES GET A PICTURE EACH, AND NOT THE SAME ONE ON ALL THREE PAGES.
  * ADDITIVE sums eight sines whose spectrum is the sound (eng_additive.c) and WHEEL sums nine tonewheel bars
@@ -5881,10 +5815,6 @@ static __attribute__((noinline)) void draw_graph(void)
             else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_WAVETABLE) {
                 cv_oy = 0;
                 graph_wtable(t, c);                  /* (ETAPA 7/10) the table, not the creature */
-            }
-            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_ANALOG) {
-                cv_oy = 0;
-                graph_analog(t, c);                  /* (ETAPA 7/10) its two oscillators and their mix */
             }
             else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_PHASE) {
                 cv_oy = 0;
