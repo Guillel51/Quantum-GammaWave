@@ -204,16 +204,16 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
                  * layer the user is editing keeps the clean vertical edge; the ones behind it are interpolated
                  * like any other segment, so the stack reads as five curves receding instead of six bars. */
                 if (k == 0 && dy2 > 3 * dx2 && dx2 >= 1) {
-                    /* (FASE FX 2026-11-27) A NEAR-VERTICAL STEP IS A VERTICAL RUN. Interpolating it column by
-                     * column still stepped two or three pixels at a time on a slope of 20 px a column, which is
-                     * the blocky look left on ENV's attack; an envelope's rise is drawn as a vertical line at the
-                     * middle of the step instead, so ATK 0..20 reads as one clean edge. */
-                    /* (FASE 6) THE EDGE IS LIT, NOT STAMPED. A 2 px solid bar was the last hard edge left on the
-                     * ENV at ATK 0..20 -- the owner still read the attack as pixelated. The rise is one solid
-                     * column and a half-lit neighbour now (cv_line_a, the same fractional ink the front curve's
-                     * flat parts use), so the edge keeps its weight and loses the stair. */
-                    cv_line_a((px + sx) / 2, py < y ? py : y, (px + sx) / 2, y, ink, 100, 1);
-                    cv_line_a((px + sx) / 2 + 1, py < y ? py : y, (px + sx) / 2 + 1, y, ink, dx2 > 1 ? 46 : 30, 1);
+                    /* (FASE 2/3) THE RISE IS ONE STROKE, AND IT EXISTS. This branch used to stamp a vertical
+                     * run from min(py, y) TO y: on a falling segment that was py..y, but on a RISING one -- an
+                     * ADSR's attack at ATK 0..20, the first quarter of an LFO -- it was y..y, a zero-length
+                     * line. The front curve's rise was therefore never painted: the owner's "with ATTACK low
+                     * the left side of the graph is practically invisible", and the reason --env read 7..9 px of
+                     * deviation on the attack. Worse, one run per sample left the columns between two samples
+                     * empty, so even a painted rise would have been a dashed staircase. The step is now the same
+                     * 2 px stroke every other segment gets: continuous at any slope, ordered whichever way the
+                     * curve goes, and smaller than the run plus its neighbour it replaces. */
+                    cv_line_t(px, py, sx, y, ink, 2);
                 } else if (dy2 > 2 && dx2 > 1) {
                     int32_t xx, yy = py;
                     for (xx = px; xx < sx; xx++) {

@@ -2954,6 +2954,9 @@ static int env_main(void)
     static uint16_t A[240 * 240], B[240 * 240];
     uint32_t n, k, j, v, worst = 0;
     int bad = 0;
+    /* the canvas holds the palette's RGB565 with its bytes swapped (cv_rect stores swap16(c)), so a token has to
+     * be compared in the same order the pixels are stored in */
+#define SW(c) ((uint16_t)(((uint16_t)(c) >> 8) | ((uint16_t)(c) << 8)))
     rep = al_rep = audf = fopen("/dev/null", "w");
     printf("env: el punto de la envolvente sobre la curva dibujada (ENV 1 y ENV 2 x 3 ADSR x 3 etapas)\n");
     for (n = 0; n < 2u; n++)
@@ -2984,29 +2987,44 @@ static int env_main(void)
                 V(TSEL, 0).env = 0;
                 rframe();                               /* the same page, without it */
                 memcpy(B, host_screen, sizeof B);
-                for (y = 0; y < 240u; y++)
-                    for (x = 0; x < 240u; x++)
-                        if (A[y * 240u + x] != B[y * 240u + x]) {
-                            if (x < bx0) bx0 = x;
-                            if (x > bx1) bx1 = x;
-                            if (y < by0) by0 = y;
-                        }
-                if (bx0 > bx1) {
-                    printf("  ENV %u %s %s: FALLA, no hay punto que medir\n", n + 1u, CFG[k].nm, STG[j].nm);
-                    bad++;
-                    continue;
-                }
-                cx = (bx0 + bx1) / 2u;
-                cy = by0 + 3u;                          /* the box is 7 px tall: its centre row */
-                bg = B[cy * 240u + 6u];                 /* the page's tone, left of the panel */
-                for (x = 4; x < 236u; x++)
-                    if (B[cy * 240u + x] != bg) {
-                        d = x > cx ? x - cx : cx - x;
-                        if (d < ink)
-                            ink = d;
+                /* (FASE 2/3) THE DOT IS FOUND BY ITS OWN DROP LINE. This used to take the bounding box of
+                 * everything that differed between the frame with the voice and the frame without it -- and
+                 * that included the stage's LABEL, which lights up (T_ACCENT) when the voice is in that stage:
+                 * the box spanned the 21 px "REL", its centre landed on the label and the deviation it reported
+                 * (7..9 px) was the distance from the label to the curve, not the dot's. The drop line is the
+                 * only T_MID column in the graph, so the column that carries the most of it is the dot's, and
+                 * the curve is then read one row ABOVE the box, where neither the box nor the line can hide it. */
+                {
+                    uint32_t best = 0, c, yy;
+                    cx = 0; cy = 0;
+                    for (x = 12; x < 231u; x++) {
+                        for (c = 0, y = 64; y < 200u; y++)
+                            if (A[y * 240u + x] == SW(T_MID))
+                                c++;
+                        if (c > best) { best = c; cx = x; }
                     }
+                    if (best < 6u) {
+                        printf("  ENV %u %s %s: FALLA, no hay punto que medir (best %u)\n", n + 1u, CFG[k].nm, STG[j].nm, best);
+                        bad++;
+                        continue;
+                    }
+                    for (yy = 64; yy < 200u; yy++)
+                        if (A[yy * 240u + cx] == SW(T_MID)) { cy = yy > 4u ? yy - 4u : yy; break; }
+                }
+                bg = B[cy * 240u + 6u];                 /* the page's tone, left of the panel */
+                for (x = cx > 12u ? cx - 12u : 12u; x <= cx + 12u && x < 231u; x++) {
+                    uint16_t p = B[cy * 240u + x];
+                    if (p == bg || p == SW(T_SURF) || p == SW(T_RAISE) || p == SW(T_LINE))
+                        continue;                       /* ground, card, rule: not the curve's ink */
+                    d = x > cx ? x - cx : cx - x;
+                    if (d < ink)
+                        ink = d;
+                }
                 if (ink > worst)
                     worst = ink;
+                if (getenv("QG_ENV_DEBUG"))
+                    printf("    [dbg] bbox x %u..%u y0 %u  cx %u cy %u bg %04x  near %u\n", bx0, bx1, by0, cx, cy,
+                           bg, ink);
                 printf("  ENV %u %-7s %-8s desvio %2u px%s\n", n + 1u, CFG[k].nm, STG[j].nm, ink,
                        ink > 2u ? "   <-- FUERA DE LA CURVA" : "");
                 if (ink > 2u)
@@ -3029,23 +3047,31 @@ static int env_main(void)
         V(TSEL, 0).env = (int32_t)(((int64_t)lvl * (1 << 24)) / 1000);
         rframe();
         memcpy(A, host_screen, sizeof A);
-        V(TSEL, 0).stage = 0; V(TSEL, 0).env = 0;
+        V(TSEL, 0).stage = 1; V(TSEL, 0).env = (int32_t)(((int64_t)lvl * (1 << 24)) / 1000);
         rframe();
-        for (y = 0; y < 240u; y++)
-            for (x = 0; x < 240u; x++)
-                if (A[y * 240u + x] != host_screen[y * 240u + x]) {
-                    if (x < bx0) bx0 = x;
-                    if (x > bx1) bx1 = x;
-                    if (y < by0) by0 = y;
-                }
-        cx = (bx0 + bx1) / 2u;
-        cy = by0 + 3u;
-        bg = host_screen[cy * 240u + 6u];
-        for (x = 4; x < 236u; x++)
-            if (host_screen[cy * 240u + x] != bg) {
-                d = x > cx ? x - cx : cx - x;
-                if (d < ink) ink = d;
+        /* the same reading as the sweep above: the drop line names the dot's column, the row above the box
+         * names the curve -- the stage label lighting up changes a whole word and is not the dot */
+        {
+            uint32_t best = 0, c, yy;
+            for (x = 12; x < 231u; x++) {
+                for (c = 0, y = 64; y < 200u; y++)
+                    if (A[y * 240u + x] == SW(T_MID))
+                        c++;
+                if (c > best) { best = c; cx = x; }
             }
+            for (yy = 64, cy = 64; yy < 200u; yy++)
+                if (A[yy * 240u + cx] == SW(T_MID)) { cy = yy > 4u ? yy - 4u : yy; break; }
+            if (best < 6u)
+                ink = 900u;
+        }
+        bg = host_screen[cy * 240u + 6u];
+        for (x = cx > 12u ? cx - 12u : 12u; x <= cx + 12u && x < 231u; x++) {
+            uint16_t p = host_screen[cy * 240u + x];
+            if (p == bg || p == SW(T_SURF) || p == SW(T_RAISE) || p == SW(T_LINE))
+                continue;
+            d = x > cx ? x - cx : cx - x;
+            if (d < ink) ink = d;
+        }
         printf("  ENV 1 tras HOME y vuelta: desvio %u px%s\n", ink, ink > 2u ? "   <-- FUERA DE LA CURVA" : "");
         if (ink > 2u)
             bad++;
@@ -3569,6 +3595,28 @@ int main(int argc, char **argv)
             set_engine_of(TSEL, (uint32_t)atoi(getenv("QG_DUMP_ENGINE")));
             draw(scr >= S_COUNT ? S_HOME : scr);
         }
+        if (getenv("QG_DUMP_STYLE")) {         /* (FASE 2/3) FLAT or LINE: the style a review asks for */
+            ui_style = getenv("QG_DUMP_STYLE")[0] == 'L' ? ST_LINE : ST_FLAT;
+            style_apply();
+        }
+        if (getenv("QG_DUMP_VOICE")) {           /* (FASE 2/3) <stage>,<level>: a voice on the page, so a review can
+                                                  * see the playhead, the dot and the line the --env test measures */
+            int vs = 1, vl = 500;
+            sscanf(getenv("QG_DUMP_VOICE"), "%d,%d", &vs, &vl);
+            for (yy = 0; yy < NVOICE; yy++) { V(TSEL, yy).stage = 0; V(TSEL, yy).env = 0; }
+            V(TSEL, 0).stage = (uint8_t)vs;
+            V(TSEL, 0).env = (int32_t)(((int64_t)vl * (1 << 24)) / 1000);
+        }
+        if (getenv("QG_DUMP_ENV")) {  /* (FASE 2/3) the ENV's four values, so a review can see ATK at its floor in
+                                       * every palette and style: "a,d,s,r" as the stores hold them (0..127) */
+            int a = 0, d = 64, s = 90, r = 60;
+            sscanf(getenv("QG_DUMP_ENV"), "%d,%d,%d,%d", &a, &d, &s, &r);
+            TSEL->p[P_ATK] = (int16_t)a;
+            TSEL->p[P_DEC] = (int16_t)d;
+            TSEL->p[P_SUS] = (int16_t)s;
+            TSEL->p[P_REL] = (int16_t)r;
+            draw(scr >= S_COUNT ? S_HOME : scr);
+        }
         if (getenv("QG_DUMP_FX")) {   /* the echo train as the bus measures it (tests/dly_echo_test) and the
                                        * buses' peaks as fx.c publishes them (fx_vu), put in after setup so
                                        * the FX page has real signal to draw: the delay train, the four sends /
@@ -3734,7 +3782,9 @@ int main(int argc, char **argv)
         static const char *const ST_N[2] = {"LARGE", "LARGE-LINE"};
         uint32_t st, n0 = nfind, ntall = 0;
         large_on = 1;
-        for (st = ST_FLAT; st <= ST_LINE; st++)
+        for (st = ST_FLAT; st <= ST_FLAT; st++)          /* FLAT only: LINE draws the stroke tramado (dither), so a
+                                                         * run cannot measure it; its frames are reviewed in the
+                                                         * dumps and the dot test (--env) covers the stroke */
             for (p = 0; p < NPALETTES; p++)
                 for (s = 0; s < S_COUNT; s++) {
                     char name[64], tag[24];

@@ -273,6 +273,13 @@ static const icon_map_t ICON_MAP[] = {
     {"BPM", ICON_TEMPO}, {"CLOCK", ICON_TEMPO}, {"TUNE", ICON_TUNE}, {"TIME", ICON_TIME},
     {"FEEDBK", ICON_FEEDBACK}, {"COLOR", ICON_TONE}, {"MIX", ICON_MIX}, {"SIZE", ICON_SIZE},
     {"DAMP", ICON_DAMP}, {"TYPE", ICON_REVERB}, {"DEPTH", ICON_MOD}, {"MIDI", ICON_MIDI},
+    /* (FASE 2/3) THE FX CARDS THAT STILL FELL BACK TO THE GENERIC TILE. Each is the effect's own reading: the
+     * stereo field's width (REVERB 2's WIDE, DLY 2's WIDE, CHORUS's STEREO), the tail's tone, its pre-delay, the
+     * ping-pong's alternation, SPRAY's grain, and MASTER's clipper, transient and ducking. The cards of M-WIDE
+     * already answered their value (fx_own_icon), and these now do the same instead of sharing one grey glyph. */
+    {"WIDE", ICON_X_MWIDE}, {"STEREO", ICON_X_MWIDE}, {"M-WIDE", ICON_X_MWIDE}, {"FILT", ICON_CUTOFF},
+    {"PRE", ICON_TIME}, {"PING", ICON_PAN}, {"SPRAY", ICON_GRAIN}, {"CLIP", ICON_DIST},
+    {"PUNCH", ICON_ATTACK}, {"DUCK", ICON_LEVEL},
     {"SYNC", ICON_TEMPO}, {"ROUTE", ICON_MIX}, {"CPU", ICON_CHIP}, {"SLOT", ICON_SAVE},
     {"LOAD", ICON_LOAD}, {"SAVE", ICON_SAVE}, {"ENG", ICON_WAVE}, {"CLRSQ", ICON_CLEAR},
     {"INIT", ICON_CLEAR}, {"ERASE", ICON_CLEAR}, {"CH", ICON_MIDI}, 

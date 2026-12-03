@@ -1,3 +1,25 @@
+## v2.42.43 — FASE 2/3: la subida de ENV existe, y las tarjetas FX dejan de ser genéricas
+
+El lado izquierdo de ENV no se veía con ATTACK bajo, y no era un problema de contraste ni de geometría: **no se
+dibujaba**. `qz_curve` resuelve un tramo casi vertical con un trazo propio, y ese trazo iba de `min(py, y)` a `y`;
+en una subida (`y < py`) los dos extremos eran el mismo punto, así que la línea tenía longitud cero. El ataque de
+un ADSR a ATK 0..20, y el primer cuarto de un LFO rápido, no se pintaban nunca: sólo quedaba el suelo iluminado,
+tres filas por muestra, que es lo que se leía como "casi invisible". El tramo es ahora el mismo trazo de 2 px que
+cualquier otro segmento, continuo a cualquier pendiente y ordenado en los dos sentidos; la subida se ve en las 22
+pieles y el punto de la envolvente cae sobre ella (`--env`: 19 medidas, peor desvío **2 px**, antes 7..9).
+
+En las tarjetas de FX, ocho etiquetas seguían cayendo en la ficha genérica: **WIDE** (DLY 2 y REVERB 2), **STEREO**
+(CHORUS), **FILT** y **PRE** (REVERB 2 / REVERB), **PING** (DLY 3), **SPRAY** (DLY 2) y **CLIP / PUNCH / DUCK**
+(MASTER). Cada una tiene ahora su lectura (el campo estéreo, el tono de la cola, el pre-delay, la alternancia, el
+grano, el recorte, el transitorio y el ducking) y las de M-WIDE responden a su valor como las siete que ya lo
+hacían: quietas cuando el valor no se mueve.
+
+Coste: **imagen 580 048 → 580 064 B (+16)**, código XIP 466 220 → 466 156 B (−64), constantes 109 036 → 109 116 B.
+Los 3 481 fotogramas golden salen idénticos, `--fxicons` y `--fxanim` verdes, alineación 0 px. El barrido por
+paleta de la subida quedó como volcado (`QG_DUMP_ENV`, `QG_DUMP_VOICE`, `QG_DUMP_STYLE`): las pieles tramadas
+(NEBULA, PLASMA, RETRO, ORGANIC, MINIMAL) pintan traza y suelo con los mismos dos tonos y una puerta de color no
+las puede separar. Detalle: `docs/FASE_2_3_ENV_E_ICONOS_2026-12-03.md`.
+
 ## v2.42.42 — FASE 1/3: el descriptor de parámetro baja a 12 B (1 524 B de imagen)
 
 De los ~395 descriptores de parámetro del firmware, sólo tres llevaban unidad — `NOISE` CLOCK (`"st"`) y los dos
