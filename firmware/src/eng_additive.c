@@ -57,6 +57,9 @@ typedef struct {                  /* per part, once per block (add_block) */
     uint32_t eph;                 /* (CHARACTER) EVOLVE: the slow sine that walks the spectrum */
 } ad_trk_t;
 
+/* (ETAPA 8) the walked spectrum: add_block() and the page both call it (defined below with ad_gains' place) */
+int32_t ad_motion(const track_t *t, int32_t *g);
+
 typedef struct {                  /* per voice, keyed by pool slot (as WHEEL's drw_v): 68 B */
     uint32_t ph[AD_NP];           /* 32 B: one phase a partial (STRETCH makes them inharmonic) */
     uint16_t dk[AD_NP];           /* 16 B: the decay left, Q16 (65535 = the profile as SPECTRUM has it) */
