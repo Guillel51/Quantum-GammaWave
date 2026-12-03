@@ -1,3 +1,19 @@
+## v2.42.32 — ETAPA 2/10: el mapa de vida de SRAM, BSS, LOWBUF y POOL, y por qué no se toca nada
+
+Auditoría medida del build actual (readelf sobre el ELF, no estimaciones): `.data+.bss` 94 048/98 304, LOWBUF 31 412/32 768,
+POOL con 10 016 libres, `.ramdata` 6 144/6 144, RAMTEXT 10 084/10 416, NOINIT 15 696/15 696 y las pilas del core 1
+7 168 B. Relleno de alineación: 215 B en `.bss`, 12 B en `.data`, 0 en LOWBUF y NOINIT — todo lo demás está cubierto
+por símbolos con nombre.
+
+`docs/FASE_2_10_RAM_2026-12-03.md` es el mapa de vida de cada residente grande (tamaño, ventana, dueño, núcleo, vida,
+lectores/escritores y si se libera) y las comprobaciones que descartan las uniones fáciles: `sec_stage` se llena
+*desde* `proj_scratch` (mismo instante), `undo_st`/`song_keep`/`mut_anchor`/`proj_wire_u` son cuatro imágenes vivas a
+la vez, los arenas de motor están fijados por `_Static_assert`, y la caché de ventana ya está fuera del build.
+
+No hay reducción neta segura y esta release no la finge: el firmware es byte a byte el de v2.42.31. Las tres únicas
+salidas reales —decodificar proyectos en streaming (8 140 B), la cara de 26 px bajo demanda (4 948 B) o tres slots de
+proyecto (3 840 B)— cambian comportamiento y quedan anotadas con su precio para que el dueño decida. La etapa 2 queda
+abierta, no declarada terminada.
 ## v2.42.31 — ETAPA 1/10: auditoría de XIP/RAMTEXT y 172 B de código recuperados
 
 Barrido mecánico del build actual antes de tocar nada: hash de los bytes de las 1 472 funciones (5 grupos de código
