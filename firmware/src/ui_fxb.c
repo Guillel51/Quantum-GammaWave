@@ -190,7 +190,14 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
              * -- the parameter the bus actually applies -- with a bright head that walks one echo a tick so the
              * repeat is seen to repeat. Nothing new is measured: FEEDBK and MIX are song.g, the tick is fm1_ms. */
             int32_t fb = clamp(song.g[G_DFDBK], 0, 127), mx = clamp(song.g[G_DMIX], 0, 127), k, n = 5;
-            int32_t step = (dw - 2) / n, ph = on ? (int32_t)((fm1_ms / 42u) % (uint32_t)n) : -1;
+            /* (ETAPA 7/10) THE LIT ECHO IS THE ONE SOUNDING, NOT THE CLOCK. The head walked `fm1_ms / 42`
+             * whenever the block was on, so with a delay half up and no audio the train still marched: the page
+             * animated on its own, and the owner's rule -- nothing moves unless the bus does -- was broken on
+             * exactly the pages that have a bus to show. fx.c already publishes which repeat is sounding
+             * (fx_dly_gen, the same value the emblem reads); the head follows it, so a silent delay is a still
+             * picture and a ringing one shows its repeat passing. 0 = nothing sounding: no head at all. */
+            int32_t step = (dw - 2) / n, rep = on ? (int32_t)fx_dly_gen : 0,
+                    ph = rep > 0 ? (rep - 1) % n : -1;
             int32_t hmax = 40 + fb * 87 / 127;                     /* 31 % .. full: FEEDBK is the tail */
             for (k = 0; k < n; k++) {
                 int32_t h = (dh - 4) * (n - k) * hmax / (n * 127), bx = dx + 1 + k * step;

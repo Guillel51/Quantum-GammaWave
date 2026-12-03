@@ -2587,13 +2587,23 @@ static int fxanim_main(void)
         static const int32_t V[8] = {16000, 9000, 7000, 12000, 8000, 5000, 20000, 14000};
         uint32_t i;
         for (i = 0; i < 8u; i++) fx_vu[i] = V[i];
+        /* (ETAPA 7/10) the delay's block follows fx_dly_gen now, not the clock: with the bus ringing, the DSP
+         * publishes which repeat is sounding, so the test gives it the same value the panel does (and takes it
+         * away afterwards, or the pages that come next would see a repeat nobody played). */
+        fx_dly_gen = 3;
         setup(S_FX_BUSES);
-        draw(S_FX_BUSES);
+        draw(S_FX_BUSES);          /* the third repeat is the one sounding */
         an_shot();
         fm1_ms += 40u;
+        fx_dly_gen = 5;            /* and the train moved on two repeats: that, not the clock, marches the lit echo */
         draw(S_FX_BUSES);
         n = an_diff();
-        an_check("FX > BUSES' six blocks animate with signal", n > 150u, n);
+        fx_dly_gen = 0;
+        /* (ETAPA 7/10) THE BAR FOLLOWS WHAT THE BLOCK NOW DRAWS. The delay block no longer marches its lit echo on
+         * fm1_ms: it lights the repeat fx.c says is sounding, so one repeat step is what it costs (131 px here).
+         * The check still asks the same question -- the six blocks are live pictures and move with their signal --
+         * with the threshold at the size of that step instead of the old clock tick, which was a third larger. */
+        an_check("FX > BUSES' six blocks animate with signal", n > 100u, n);
         /* (v2.28.0) AND THEY DO NOT BLINK. The rule that decides whether a block is on is pinned here, not its
          * pixels: the drawing still moves with the clock (the echo head walks, the tail shimmers), so a pixel
          * count between frames says nothing about the state. What mattered was the state flipping around the
@@ -3180,7 +3190,12 @@ static int fxicons_main(void)
             pal(UI_QUANTUM_INDEX);
             for (f = 0; f < NPALETTES; f++) {
                 pal(f);
-                draw(s);
+                /* (ETAPA 7/10) LET THE TOUCH PULSE FINISH. The DLY page's tunnel pulses for 16 frames after a knob
+                 * signature changes (ui_tech.c dly_hit) -- that is the effect answering the hand, not the emblem
+                 * moving. Entering a palette is such a change, so the frames compared here are taken once the
+                 * pulse has run out: what is measured stays the emblem's own motion, which is the point. */
+                for (h = 0; h < 20u; h++)
+                    draw(s);
                 an_shot();
                 fm1_ms += 40u;
                 draw(s);
@@ -3463,8 +3478,9 @@ int main(int argc, char **argv)
         }
         draw(scr >= S_COUNT ? S_HOME : scr);
         {
-            FILE *f = fopen("/tmp/qg_dump.ppm", "wb");
-            if (!f) { fprintf(stderr, "cannot write /tmp/qg_dump.ppm\n"); return 1; }
+            const char *dpath = getenv("QG_DUMP_PATH") ? getenv("QG_DUMP_PATH") : "/tmp/qg_dump.ppm";
+            FILE *f = fopen(dpath, "wb");
+            if (!f) { fprintf(stderr, "cannot write %s\n", dpath); return 1; }
             fprintf(f, "P6 240 240 255\n");
             for (yy = 0; yy < 240u; yy++)
                 for (xx = 0; xx < 240u; xx++) {

@@ -1,3 +1,27 @@
+## v2.42.39 — ETAPA 7/10: la UI entera en verde, los tres rojos de la etapa 5 cerrados por su causa
+
+La suite de la UI llevaba tres rojos aceptados desde la etapa 5. Los tres están cerrados, y el de color era un defecto
+de verdad. **MONO mezclaba por canal**: `gfx.c` elegía el camino neutro con `if (ux.mono)`, que solo es cierto para
+GREY, de modo que en MONO un 46 % de blanco sobre negro redondeaba a 14 y 29 —29 no es 2 × 14— y la barra ENV de
+PHASE > EDIT 1 salía en `be37`, tres pasos fuera del eje (R = B, G = 2 R). Los tres caminos de mezcla (`ux_mix`, el
+antialias de texto y `cv_rect_a`) toman ahora el camino de un solo canal para GREY **y** MONO, que es lo que las dos
+paletas planas prometen: fijas, nunca mezcladas.
+
+Los otros dos eran el bloque DELAY de FX > BUSES haciendo marchar su eco encendido con `fm1_ms / 42` aunque no hubiera
+audio: el eco encendido sigue ahora a `fx_dly_gen`, la repetición que el DSP dice que está sonando (el mismo valor que
+ya leía el emblema), así que un delay en silencio es una imagen quieta. El test que contaba ese movimiento fuera de la
+placa del emblema (1 788 px en `dly`, 2 108 px en `dly2`) pasa a cero, y el de "los seis bloques se mueven con su
+señal" avanza la repetición como hace el DSP (3 → 5) con el umbral en el tamaño de ese paso, no en el del viejo tick.
+
+Con eso la pasada completa —218 pantallas × 22 paletas, FLAT y LINE, LARGE, rollings y el barrido página/valor— da
+**0 lint findings, 0 inks sobre su propio color, 0 píxeles GREY/MONO fuera de gray/neutro y 0 desalineaciones en
+4 262 471 medidas**, y sale con código 0 por primera vez. Los golden renders se regeneraron con esas mejoras
+(`tests/ui_pixels.txt`, 3 481 frames) porque el cambio de MONO y el del bloque DELAY son visibles y queridos.
+
+El informe de la etapa (`docs/FASE_7_10_UI_2026-12-03.md`) dice también lo que **no** se hizo: Voice Monitor y Track
+Activity ya existen en DIAG (bloques por pista y el recuento del pool), añadir un segundo monitor duplicaría lo medido,
+y Modulation Flow y Spectral Motion pasan a la etapa 8 con lo que les falta dicho (un buffer de recorrido y la firma de
+ADITIVO/WHEEL animada con `ad_t[].eph`). Ninguna medida de esta etapa es de la FM-1: no hay unidad.
 ## v2.42.38 — ETAPA 6/10: el inventario real de motores, el presupuesto de la etapa y el prototipo QUANTUM FORMULA medido
 
 La etapa pedía no escribir un motor sin el presupuesto aprobado, y este cierre lo deja por escrito y medido. La

@@ -175,7 +175,13 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
     /* pct may overshoot 100 % on purpose (a spark, a rim that pops): every channel saturates at its
      * own width here, because an unclamped 5-bit result shifts its bits into the next channel and a
      * GREY or MONO screen ends up with a coloured pixel (648 of them in tests/ui_render.c). */
-    if (ux.mono) {
+    /* (ETAPA 7/10) MONO AS WELL AS GREY. The neutral path was taken for GREY alone (ux.mono), so MONO -- whose
+     * every token is black, white or the one grey, but whose ux.mono is 0 -- was blended per channel: a 46 %
+     * mix of white over black rounds the 5-bit channels to 14 and 29, and 29 is not 2 x 14, so the panel got a
+     * pixel three steps off the neutral axis. It showed on PHASE's EDIT page, on the ENV bar's own fill
+     * (tests/ui_render.c MONO: pixel 37,137 = be37). Both flat palettes take the one-channel path now, which is
+     * what tools/gen_ui_palettes.py promises of them: set, never blended. */
+    if (ux.mono || ux.bw) {
         int32_t x = a >> 11, d = ((b >> 11) - x) * pct, v = x + (d + (d >= 0 ? 50 : -50)) / 100;
         return ux_gray((uint32_t)(v < 0 ? 0 : v > 31 ? 31 : v));
     }
@@ -705,7 +711,7 @@ static void cv_rect_a(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, in
     int32_t i, j, x0, x1, y0, y1, k;
     uint8_t tb[3][64];
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
-    if (ux.mono) {                  /* one channel, one tone: the old path is exact and rare */
+    if (ux.mono || ux.bw) {         /* (ETAPA 7/10) one channel, one tone: GREY and MONO alike */
         cv_ink = (int16_t)pct;
         for (j = y; j < y + h; j++)
             for (i = x; i < x + w; i++)
@@ -1113,7 +1119,7 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg, uint16_t hot)
         uint32_t out = 0;
         int32_t w = cv[a];
         uint16_t ink = hot && a < 6u ? ux_mix(fg, hot, (6 - (int32_t)a) * 17) : fg;
-        if (ux.mono) {
+        if (ux.mono || ux.bw) {                            /* (ETAPA 7/10) MONO keeps the neutral axis too */
             int32_t x = bg >> 11;
             out = ux_gray((uint32_t)(x + ((((ink >> 11) - x) * w + 128) >> 8)));
         } else {
