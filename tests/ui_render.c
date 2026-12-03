@@ -1271,7 +1271,9 @@ static void setup(int s)
     case S_WHE_P2: eng(7); TSEL->p[P_E4] = 2; TSEL->p[P_E7] = 2; go_title("EDIT 2"); break;
     case S_WHE_CH: eng(7); TSEL->p[P_X0] = 96; TSEL->p[P_X1] = 40; TSEL->p[P_MORPH] = 30; go_title("CHARACTER"); break;
     case S_EDIT_SAMPLE: eng(5); go_title("EDIT 1"); break;   /* (JIANT: SAMPLE retired; VOICE in its place) */
-    case S_EDIT_GRAIN: eng(11); go_title("EDIT 2"); break;   /* (GRAIN retired: NOISE's second page) */
+    case S_EDIT_GRAIN: eng(11); TSEL->p[P_E5] = 88; TSEL->p[P_E2] = 96; go_title("EDIT 2"); break;   /* (GRAIN retired:
+                                   * NOISE's second page; (FASE 6/7) DENSE 88 and FREQ 96 so the sweep draws the
+                                   * impulses and the shelf the new graph reads, not an empty floor */
     case S_EDIT_LOFI: eng(3); go_title("EDIT 1"); break;        /* (3.4) the chip panel, T.CLK NOTE */
     case S_EDIT_LOFI_FREE: eng(3); TSEL->p[P_LRTRG] = 1; go_title("EDIT 2"); break;   /* .. and FREE */
     case S_EDIT_PHASE: eng(2); go_title("EDIT 1"); break;       /* (3.6) PHASE's own screen */
@@ -2949,7 +2951,8 @@ static int bands_main(void)
 static int env_main(void)
 {
     static const struct { const char *nm; int a, d, s, r; } CFG[] = {
-        {"rapido", 6, 20, 40, 14}, {"normal", 64, 64, 71, 64}, {"lento", 120, 104, 88, 120}};
+        {"rapido", 6, 20, 40, 14}, {"normal", 64, 64, 71, 64}, {"lento", 120, 104, 88, 120},
+        {"attack0", 0, 20, 40, 14}};
     static const struct { const char *nm; uint8_t st; } STG[] = {{"ataque", 1u}, {"decay", 2u}, {"release", 3u}};
     static uint16_t A[240 * 240], B[240 * 240];
     uint32_t n, k, j, v, worst = 0;
@@ -2958,7 +2961,7 @@ static int env_main(void)
      * be compared in the same order the pixels are stored in */
 #define SW(c) ((uint16_t)(((uint16_t)(c) >> 8) | ((uint16_t)(c) << 8)))
     rep = al_rep = audf = fopen("/dev/null", "w");
-    printf("env: el punto de la envolvente sobre la curva dibujada (ENV 1 y ENV 2 x 3 ADSR x 3 etapas)\n");
+    printf("env: el punto de la envolvente sobre la curva dibujada (ENV 1 y ENV 2 x 4 ADSR x 3 etapas)\n");
     for (n = 0; n < 2u; n++)
         for (k = 0; k < 3u; k++)
             for (j = 0; j < 3u; j++) {
@@ -3077,7 +3080,7 @@ static int env_main(void)
             bad++;
         if (ink > worst) worst = ink;
     }
-    printf("env: %s (peor desvio %u px)\n", bad ? "FAILED" : "el punto cae sobre la curva en las 19 medidas", worst);
+    printf("env: %s (peor desvio %u px)\n", bad ? "FAILED" : "el punto cae sobre la curva en las 25 medidas", worst);
     return bad ? 1 : 0;
 }
 

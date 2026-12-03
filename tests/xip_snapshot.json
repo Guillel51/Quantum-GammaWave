@@ -1,6 +1,6 @@
 {
  "sections": {
-  ".bss": 91292,
+  ".bss": 91532,
   ".c1_stacks": 7168,
   ".c1_text": 148,
   ".data": 852,
@@ -9,11 +9,11 @@
   ".noinit": 15696,
   ".pool": 310496,
   ".ram_text": 3792,
-  ".ramdata": 6144,
+  ".ramdata": 5904,
   ".shstrtab": 115,
-  ".strtab": 38107,
-  ".symtab": 54880,
-  ".text": 575672,
+  ".strtab": 38141,
+  ".symtab": 54912,
+  ".text": 575924,
   "NULL": 0
  },
  "symbols": {
@@ -115,7 +115,7 @@
   },
   ".L_MergedGlobals.2412": {
    "kind": "OBJECT",
-   "size": 496
+   "size": 480
   },
   ".L_MergedGlobals.2413": {
    "kind": "OBJECT",
@@ -139,23 +139,23 @@
   },
   ".L_MergedGlobals.2418": {
    "kind": "OBJECT",
-   "size": 260
+   "size": 256
   },
   ".L_MergedGlobals.2419": {
    "kind": "OBJECT",
-   "size": 277
+   "size": 260
   },
   ".L_MergedGlobals.2420": {
    "kind": "OBJECT",
-   "size": 288
+   "size": 277
   },
   ".L_MergedGlobals.2421": {
    "kind": "OBJECT",
-   "size": 304
+   "size": 288
   },
   ".L_MergedGlobals.2422": {
    "kind": "OBJECT",
-   "size": 320
+   "size": 304
   },
   ".L_MergedGlobals.2423": {
    "kind": "OBJECT",
@@ -163,33 +163,37 @@
   },
   ".L_MergedGlobals.2424": {
    "kind": "OBJECT",
-   "size": 324
+   "size": 320
   },
   ".L_MergedGlobals.2425": {
    "kind": "OBJECT",
-   "size": 336
+   "size": 324
   },
   ".L_MergedGlobals.2426": {
    "kind": "OBJECT",
-   "size": 392
+   "size": 336
   },
   ".L_MergedGlobals.2427": {
    "kind": "OBJECT",
-   "size": 432
+   "size": 392
   },
   ".L_MergedGlobals.2428": {
    "kind": "OBJECT",
-   "size": 436
+   "size": 432
   },
   ".L_MergedGlobals.2429": {
    "kind": "OBJECT",
-   "size": 480
+   "size": 436
   },
   ".L_MergedGlobals.2430": {
    "kind": "OBJECT",
    "size": 480
   },
   ".L_MergedGlobals.2431": {
+   "kind": "OBJECT",
+   "size": 480
+  },
+  ".L_MergedGlobals.2432": {
    "kind": "OBJECT",
    "size": 480
   },
@@ -3663,7 +3667,7 @@
   },
   "draw_graph": {
    "kind": "FUNC",
-   "size": 5186
+   "size": 5206
   },
   "draw_graph.gr_key": {
    "kind": "OBJECT",
@@ -5447,7 +5451,7 @@
   },
   "fugue_tick": {
    "kind": "FUNC",
-   "size": 752
+   "size": 780
   },
   "fvb_boot": {
    "kind": "FUNC",
@@ -6568,6 +6572,10 @@
   "graph_mutate": {
    "kind": "FUNC",
    "size": 524
+  },
+  "graph_noise": {
+   "kind": "FUNC",
+   "size": 204
   },
   "graph_pats": {
    "kind": "FUNC",

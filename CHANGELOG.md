@@ -14,6 +14,28 @@ constants are arguments: the threshold (`120`, i.e. −40 dB, only for AUTO), wh
 - **Tests**: `steal_strategy_test` (all five policies cut exactly one note: 71/61/61/71/71), `poly_fase5_test`
   (20 checks), `pops_test` (19 scenarios, no discontinuity) — all green, plus the full target build's own checks.
 
+## v3.0.7 — Fase 6/7: la página NOISE tiene su dibujo, y el techo de código medido
+
+`SRC`, `MOVE` y `CHAR` de NOISE caían en el ser genérico. Ahora `graph_noise()` dibuja lo que `eng_noise.c`
+ejecuta: la fuente (catorce barras de una hash de `MODE` y `DENSE`, no de un reloj) y la respuesta del SVF con su
+codo en `FREQ`. Coste: **+252 B de código, +256 B de imagen**.
+
+Se pagaron moviendo `cv_rowv` (240 B, caché escrita antes de leerse) de la cola `.bss.ramdata` a `.bss` y subiendo
+`RAMTEXT` 272 B (origen `0x01C7418C`, longitud `0x2674`, guarda `0x01C76800` sin mover): la llamada RAM→XIP pasa de
+**8 192 a 8 244 B** en el árbol integrado (8 212 B sobre `v3.0.0` aislado). Imagen 3 622 B libres, RAM
+5 876 B libres, POOL y LOWBUF intactos.
+
+**Lo que se midió y no entra**, dicho con su número: `graph_sync()` de ANALOG cuesta 704 B, el perfil completo de
+NOISE 664 B, el gráfico ANALOG 882 B (ya se sabía) y el prototipo QUANTUM FORMULA 264 B **sólo de render**, sin
+motor, estado, página ni presets. Nada de eso se incorpora con 20 B de holgura. Los motores que el encargo pedía
+(WAVEFOLD, modulación de fase, SYNC, RING) ya existen dentro de ANALOG/PHASE/NOISE y no se duplican.
+
+La gráfica ENV con ataque bajo ya estaba corregida (`cv_line_t` en el tramo casi vertical de `qz_curve`); esta
+entrega añade la medida que faltaba: `ui_render --env` incluye **ATK 0** y pasa a **25 colocaciones**, peor desvío
+2 px. El barrido sigue en 0 lint, 0 tintas sobre sí mismas y 0 px de alineación en 4 148 362 medidas; goldens
+re-basados (48 fotogramas de ABOUT/splash por la versión y 12 de `edit_noise` por el dibujo).
+
+
 ## v3.0.6 — README and portal rebuilt in English, with the firmware's own captures and its real numbers
 
 The README and the portal are one voice now: English in the source, Quantum GammaWave's own identity, and only
