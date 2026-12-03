@@ -15,7 +15,13 @@ rotores a 22 000/16 000 las barras de 8' bajan a 11 732 y la de 16' a 8 532, exa
 CPU (host x86, cc -O1): `ad_motion` 20 ns/llamada frente a los 20 de `ad_gains`, `drw_motion` 20 frente a los 40 de
 `drw_bars`; una llamada por frame, en el núcleo que dibuja. El coste de página sube porque las filas que cambian se
 envían de verdad (antes se repintaba el mismo dibujo). Goldens de píxeles idénticos: el barrido pinta con EVOLVE en
-127 y ROTOR en OFF, donde las dos funciones devuelven lo mismo que antes.
+127 y ROTOR en OFF, donde las dos funciones devuelven lo mismo que antes; los 74 frames que cambian son la cadena
+de versión de la splash y las páginas WHEEL con rotor, que ahora muestran la amplitud que el bloque aplica.
+
+XIP (AC791N): imagen 581 572 B, **4 156 B libres** con la reserva de 4 096 intacta — **52 B menos** que la
+v2.42.40. El primer build de la etapa dio 3 916 y el gate en rojo; se pagó quitando duplicados, no umbrales:
+`add_block` repite ahora la caminata por `ad_motion` (una ley, una copia), el cursor de CHAR usa el sitio del
+motor y `ad_partial()` (sin llamadores) se fue.
 
 ## v2.42.40 — ETAPA 7/10 (2/2): WAVETABLE dibuja su tabla; ANALOG, medido y fuera por presupuesto
 
