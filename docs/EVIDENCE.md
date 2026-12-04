@@ -11,19 +11,19 @@ cannot stay invisible: the file is regenerated in the same push.
 
 | | |
 |---|---:|
-| rows in the matrix | 915 |
-| rows whose state is a verdict (GO / NO-GO / PENDING / FAIL) | 462 |
-| rows still asking for evidence | 33 |
+| rows in the matrix | 932 |
+| rows whose state is a verdict (GO / NO-GO / PENDING / FAIL) | 475 |
+| rows still asking for evidence | 34 |
 
 Classes of evidence named across the matrix (a row can name more than one):
 
 | class | rows |
 |---|---:|
 | AC791N | 29 |
-| host | 206 |
-| emul | 37 |
+| host | 210 |
+| emul | 38 |
 | WASM | 35 |
-| render | 56 |
+| render | 57 |
 | browser | 14 |
 | physical | 3 |
 | HW | 12 |
@@ -65,6 +65,7 @@ Classes of evidence named across the matrix (a row can name more than one):
 | [2824](VALIDATION_MATRIX.md#L2824) | CPU aggregate of the host simulation | **red, environment**: this VM runs ~24 % slower than the baseline it was recorded on; the binaries of the previous commit fail it by the same margin, and the 307 golden renders are 0 changed. Not rebaselined (§31.4). |  |
 | [3525](VALIDATION_MATRIX.md#L3525) | línea base escalada ×0,83 (+28 %) | **FAIL**, exit 1, tras 2 remediciones |  |
 | [3526](VALIDATION_MATRIX.md#L3526) | línea base escalada ×0,70 (+53 %) | **FAIL**, exit 1, tras 2 remediciones |  |
+| [4376](VALIDATION_MATRIX.md#L4376) | Suite de host en `main` | **verde, 0 FAILED** | run `47411958052` (`host tests`), todos los grupos; los únicos `SKIPPED` imprimen su motivo (emcc, `FM1_REAL_DUMP`, restore V15, bancos de presets vacíos) `[CI]` |
 
 ## What this page cannot say
 
