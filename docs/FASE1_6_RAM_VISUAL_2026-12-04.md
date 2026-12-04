@@ -77,7 +77,7 @@ Medido con los renders del propio firmware: **HOME 27,5 % de píxeles distintos,
 color, 0 píxeles GREY/MONO fuera de gris, 4 149 316 medidas de alineación con 0 desvíos**, y el enlace
 AC791N **no gasta un byte**: imagen 581 520 B, RAM 93 644 B, POOL y LOWBUF iguales que antes del cambio.
 
-Antes / después de HOME: `build/home_before_after.png` (izquierda antes, derecha después).
+Antes / después de HOME: `docs/shots/fase1_6_home_before_after.png` (izquierda antes, derecha después).
 
 ## 3. Lo que esta fase NO hace
 
