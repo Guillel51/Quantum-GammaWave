@@ -101,7 +101,7 @@ def failed_jobs(api, run_id):
 
 def job_log(api, job_id, limit=250):
     """The job's log as text. A failed job's cause is in it, and the annotation may only carry the tail."""
-    status, payload = api.call("/repos/%s/actions/jobs/%s/logs" % (api.repo, job_id), raw=True)
+    status, payload = follow(api, "/repos/%s/actions/jobs/%s/logs" % (api.repo, job_id))
     if status != 200 or not payload:
         return ""
     return payload.decode("utf-8", "replace")
@@ -119,9 +119,13 @@ def interesting(text, limit=12):
     return out[-limit:]
 
 
-def artifact_zip(api, artifact_id):
-    """an artefact's zip is a 302 to a pre-signed URL, and that URL rejects our Authorization header (401)"""
-    req = urllib.request.Request(API + "/repos/%s/actions/artifacts/%s/zip" % (api.repo, artifact_id))
+def follow(api, path):
+    """logs and artefact zips are a 302 to a pre-signed URL, and that URL rejects our Authorization header (401)"""
+    return api_follow(api, API + path)
+
+
+def api_follow(api, url):
+    req = urllib.request.Request(url)
     req.add_header("Accept", "application/vnd.github+json")
     req.add_header("Authorization", "Bearer " + api.tok)
     opener = urllib.request.build_opener(NoRedirect)
@@ -156,7 +160,7 @@ def verify_artifacts(api, runs, sha):
         for a in d.get("artifacts", []):
             if not a["name"].startswith("emulator-"):
                 continue
-            status, payload = artifact_zip(api, a["id"])
+            status, payload = follow(api, "/repos/%s/actions/artifacts/%s/zip" % (api.repo, a["id"]))
             if status != 200:
                 print("  artefact %s: cannot download (HTTP %s)" % (a["name"], status))
                 bad += 1
