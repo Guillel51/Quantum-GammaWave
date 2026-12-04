@@ -46,7 +46,9 @@ static void run(int wave, int morph, int engi, int verbose)
     t->p[P_E0] = (int16_t)wave;
     t->p[P_MORPH] = (int16_t)morph;
     cv_begin(240, graph_h(), T_BG);
-    graph_morph(t);
+    graph_morph(t, ACC);                             /* (2026-12-04) the panel's own graph colour: graph_morph grew it
+                                                      * in 331a79a2 and this call was never brought along, so the host suite
+                                                      * stopped here on every run after the pixel baseline had failed */
     if (verbose)
         printf("  panel: x %d..%d, y %d..%d (visible), canvas %d px\n",
                MG_X0, MG_X0 + PANEL_W - 1, MG_MID - MG_AMP, MG_MID + MG_AMP, graph_h());
