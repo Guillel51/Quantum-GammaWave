@@ -28,7 +28,13 @@ BUDGETS = [
     ("icons",              8 * 1024, "AI12/AI16/AI24: the bitmap sets the glyphs and the pages draw"),
     ("icon-tables",        2 * 1024, "ICON_MAP and the engine order: the name -> icon lookup"),
     ("graphics-anim",     24 * 1024, "GW_* and gw_*: the visualizer, the wraith ribbon, the forge bay, the system page"),
-    ("preset-data",       20 * 1024, "PRESET_BLOB, PRESET_NAMES (six bits a character) and LZ4_TAB_BLOB"),
+    # (2026-12-04) 20 KiB -> 28 KiB, and the cost is written here as this file asks. The 3.0 bank added 42
+    # presets (ADDTV 14-16, DRUM 18-20, WHEEL 22-24 among them), and the packed data that serves them grew
+    # 18 567 B -> 26 970 B (+8 403 B) in PRESET_BLOB, PRESET_NAMES and LZ4_TAB_BLOB together. The ceiling was
+    # still the one measured at v2.42.0, so it had been red since the bank landed; the app slot was never the
+    # problem: the same image links at 581 536 B of 584 306 B. 28 KiB leaves 1 274 B of headroom for the next
+    # preset that has to fit, which is what a ceiling is for.
+    ("preset-data",       28 * 1024, "PRESET_BLOB, PRESET_NAMES (six bits a character) and LZ4_TAB_BLOB"),
 ]
 MEASURED = {"fonts": 14575, "icons": 7747, "icon-tables": 1170, "graphics-anim": 22686, "preset-data": 18567}
 
