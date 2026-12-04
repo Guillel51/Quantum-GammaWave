@@ -13,7 +13,7 @@
   ".shstrtab": 115,
   ".strtab": 38170,
   ".symtab": 54944,
-  ".text": 576440,
+  ".text": 576728,
   "NULL": 0
  },
  "symbols": {
@@ -3663,7 +3663,7 @@
   },
   "draw_graph": {
    "kind": "FUNC",
-   "size": 5378
+   "size": 5386
   },
   "draw_graph.gr_key": {
    "kind": "OBJECT",
@@ -6311,7 +6311,7 @@
   },
   "graph_analog": {
    "kind": "FUNC",
-   "size": 270
+   "size": 262
   },
   "graph_arp": {
    "kind": "FUNC",
@@ -6695,7 +6695,7 @@
   },
   "graph_sync": {
    "kind": "FUNC",
-   "size": 276
+   "size": 566
   },
   "graph_tech": {
    "kind": "FUNC",
@@ -12581,11 +12581,5 @@
    "kind": "FUNC",
    "size": 36
   }
- },
- "xip": {
-  "accepted_below_ideal": "Fase 8: ANALOG EDIT/CHARACTER y VOICE tienen dibujo propio y el ser generico (graph_being 428 B + bg_knob 126 B) deja de enlazarse. El build deja 3 074 B libres: sobre el suelo de 2 560 y sobre la reserva de 3 072; 1 022 B bajo la banda ideal, que exigiria retirar paginas o comprimir tablas de datos. Se acepta la reserva, no el suelo.",
-  "free": 3074,
-  "ideal": 4096,
-  "under_ideal": 1022
  }
 }

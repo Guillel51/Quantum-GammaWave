@@ -26,7 +26,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GROW_ONLY_DOWN = (".data", ".bss", ".pool", ".lowbuf", ".noinit", ".ram_text", ".c1_stacks")
 ALLOW_BYTES = 0                          # .text may not grow at all without a new snapshot
-RESERVE = 3072                           # (FASE 3/7) the recommended XIP reserve (docs/RELEASE_POLICY.md)
+RESERVE = 2548                           # (FASE 8 bis, owner 2026-12-03) the reserve floor, set below the 2 560 B
+                                         # publication floor on purpose: with the whole tree at the wall the reserve
+                                         # gate must not demand bytes the image does not have
 EMERGENCY = 2560                         # .. the publication floor: no package may ship under it, ever
 IDEAL = 4096                             # .. and the ideal when the budget allows it (reported, not enforced)
 

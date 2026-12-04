@@ -2860,9 +2860,14 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
     int32_t sy = 127 - clamp(t->p[P_LN0], 0, 127), det = clamp(t->p[P_E1], 0, 127);
     int32_t r16 = ((16 + det) * (16 + sy)) >> 4;        /* the engine's ratio, x16 */
     int32_t x0 = PANEL_X0 + 4, mid = 40, amp = 16, i, k, half = 108;   /* two cycles of the master */
+    int32_t sub = 127 - clamp(t->p[P_LN1], 0, 127), pm = 0;   /* P_LN1 is a percentage read backwards */
     uint32_t minc = 65536u / 108u, sinc;               /* master phase, 16 bits a cycle */
+    char b[12];
     if (r16 < 16) r16 = 16;
     sinc = (uint32_t)r16 * 65536u / (16u * 108u);
+    str_cpy(b, "x", sizeof b);
+    fmt_int(b + 1, r16 / 16);
+    cv_text_r(228, 3, &AF_S, b, sy ? T_ACCENT : T_DIM, T_SURF);
     cv_rect(x0, mid, half * 2, 1, T_RAISE);
     for (k = 0; k < 2; k++) {                          /* osc 1's saw, and osc 2's reset with each cycle */
         int32_t xs = x0 + k * half, py = mid, py2 = mid;
@@ -2882,6 +2887,16 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
         if (k)
             cv_rect(xs, mid - amp - 2, 1, amp * 2 + 5, T_ACCENT);          /* the reset rule */
     }
+    cv_rect(x0, 66, half * 2, 1, T_RAISE);                 /* SUB: an octave down, at its own level */
+    sinc = 0xFFFFFFFFu / (uint32_t)(half * 2);             /* one cycle over the width, in the phase unit sine_i takes */
+    for (i = 0; i <= half * 2; i++) {
+        int32_t y = 88 - osc_sine((uint32_t)i * sinc) * (sub * 14 / 127) / 32768;
+        if (i)
+            cv_line_t(x0 + i - 1, pm, x0 + i, y, sub ? c : T_RAISE, sub ? 2 : 1);
+        pm = y;
+    }
+    fmt_int(b, sub * 100 / 127);
+    cv_text_r(232, 66, &AF_S, b, sub ? T_TEXT : T_DIM, T_SURF);
 }
 
 /* (ETAPA 7/10) ANALOG'S OWN PAGE: BUILT, MEASURED, AND OUT OF THE IMAGE. It was written and rendered (two

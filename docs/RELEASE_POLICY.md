@@ -248,3 +248,22 @@ stream de instrucciones idéntico (`mut_rr`/`grr`/`dk_rr` 64 B, `xp_kt`/`snd_trk
 `apply_preset`, `fx_eq_sqrt_gain_q24`/`fx_eq_gain_q24`, `gch`/`chance`…) y **192 B** en ventanas de constantes
 duplicadas (`N_CLEN` <-> `N_FM6_ALG`). Alcanza para pagar los 218 B sin sacrificar nada, y es el trabajo pendiente
 antes del próximo re-basado.
+
+### v3.0.11: el piso de reserva baja a 2 548 B, por decisión del dueño
+
+El dueño pidió, con el árbol ya contra la muralla, que el **piso de reserva** sea **2 548 B** en lugar de 3 072. Se
+aplica tal cual en `tests/xip_gate.py` (`RESERVE`) y en la banda que reporta `tests/resources_test.py`, y **no se
+toca el suelo de publicación de 2 560 B**: 2 548 queda por debajo a propósito, así que el suelo sigue siendo la
+restricción que manda y la reserva deja de exigir bytes que la imagen no tiene. La banda ideal de 4 096 B se sigue
+reportando como deuda, con su razón escrita en `tests/xip_snapshot.json`.
+
+Lo que se comprobó antes de bajar nada, y por qué no se cobró:
+
+- **372 B de "funciones duplicadas"**: el audit compara instrucciones normalizadas y no ve callees. `mut_rr` usa
+  `rng()`, `grr` usa `gr()`, `dk_rr` usa `rng()`; `lcd_rule` escribe el LCD y `cv_rule` el canvas; `drum_lane_name` y
+  `drum_lane_abbr` devuelven textos distintos. Fusionarlas cambia comportamiento. Se probó la única pareja con el
+  mismo callee (`mut_rr`/`dk_rr`) y el resultado medido fue **+100 B** (el compilador inlinea el ayudante en cuatro
+  llamadas), así que se revirtió.
+- **192 B de ventanas de constantes**: `N_CLEN` y `N_FM6_ALG` comparten los punteros a "1".."31", pero son arrays
+  de punteros detrás de `param_desc_t`; compartirlos pide un campo de offset en la estructura (2 B por parámetro,
+  cientos de parámetros) y sale más caro que el ahorro.

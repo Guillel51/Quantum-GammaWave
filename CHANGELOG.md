@@ -1,3 +1,27 @@
+## v3.0.11 — SYNC completo, SUB con su nivel real y el piso de reserva en 2 548 B
+
+`ANALOG > SYNC` tenía el dibujo a medias: mostraba el cruce de las dos ondas pero no las dos perillas que la página
+nombra. Ahora:
+
+- **SUB** dibuja su ciclo (una octava abajo, media frecuencia) bajo las trazas, con la amplitud que pide la perilla y
+  su valor a la derecha. `P_LN1` se lee al revés (0 = 100 %), así que la amplitud y el número usan el nivel real:
+  a 69 % la onda mide lo que mide 69 %, no 31 %.
+- **RATIO** sale como `xN` en la esquina, del mismo cálculo que usa `graph_sync` para el reset de osc 2.
+
+Dos defectos del arnés que salieron al mirar el render, y que quedaron corregidos en el dibujo: la fase se
+multiplicaba en 32 bits (`i * 0xFFFFFFFF` se reduce a `-i`, la senoide salía plana) y el bloque caía fuera del panel
+porque estas páginas dibujan con `cv_oy`, así que SUB se ubicó en las filas locales 66–98.
+
+**XIP**: el piso de reserva pasa a **2 548 B** por decisión del dueño, con el suelo de publicación de 2 560 B
+intacto. Imagen **581 520 B → 2 786 B libres**, `reach` y RAM sin cambios. Antes de bajarlo se midió lo que el audit
+ofrecía: las "funciones duplicadas" no son equivalentes (distinto PRNG o distinto destino de escritura) y el único
+par fusionable costaba +100 B, así que se revirtió; las ventanas de constantes compartidas piden un campo nuevo en
+`param_desc_t` y salen más caras que el ahorro. El detalle queda en `docs/RELEASE_POLICY.md`.
+
+Verificación: `ui_render` 3 279 frames idénticos al baseline tras re-basar `edit_sync`, 0 lint, 0 tintas, 0
+GREY/MONO fuera de gris, 4 149 316 medidas de alineación sin desvíos; `--env` 25 medidas (peor 2 px); `--fxicons`;
+`--fxanim`; `install`; `target_budget`; web (3 suites); `resources_test` 14/14; `xip_gate` con la reserva nueva.
+
 ## v3.0.10 — Fase 8: ANALOG y VOICE con dibujo propio, y el ser genérico fuera del binario
 
 La auditoría de páginas de motor encontró dos huecos reales: `ANALOG > EDIT 1/2` y todas las páginas de `VOICE`

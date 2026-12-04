@@ -123,7 +123,7 @@ def main():
     check("window XIP keeps the 2 560 B publication floor", isinstance(xip, int) and xip >= 2560,
           "%s B free" % xip)
     if isinstance(xip, int):
-        band = "ideal (>= 4 096)" if xip >= 4096 else "recommended (>= 3 072)" if xip >= 3072 else "floor only"
+        band = "ideal (>= 4 096)" if xip >= 4096 else "recommended (>= 2 548)" if xip >= 2548 else "floor only"
         print("xip policy: %d B free -- %s" % (xip, band))
 
     print(fails and ("RESOURCES TEST FAILED (%d)" % len(fails)) or "resources: %d checks, 0 FAILED" % 14)
