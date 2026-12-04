@@ -58,16 +58,17 @@ jobs:
         env:
           JIELI_TOOLCHAIN_SHA256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
         run: tools/get_toolchain.sh "${{ github.workspace }}/../jieli"
-      - name: AC79 SDK (pinned branch, the three files the package needs)
+      - name: AC79 SDK (pinned AC79NN_SDK_V1.2.1, verified by sha256)
         run: |
+          # (2026-12-04) This step cloned gitee without `--branch` and only when uboot.boot was absent, so
+          # a fresh runner packed the tables with the SDK's DEFAULT branch: the image ended at 0x9324f,
+          # past the update loader's window 0x4000-0x93000, and this job went red on main for a reason
+          # that had nothing to do with the host tests. tools/get_ac791n.py fetches the three blobs of the
+          # pinned tag and verifies each against build.SDK_SHA256 before writing it; --check then proves
+          # the bytes on disk are the pinned ones, whatever a cache or a previous clone left there.
           retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
-          T="$HOME/fw-AC79_AIoT_SDK/cpu/wl82/tools"
-          if [ ! -s "$T/uboot.boot" ]; then
-              retry git clone --filter=blob:none --no-checkout --depth 1 \
-                  https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
-              (cd "$HOME/fw-AC79_AIoT_SDK" && git sparse-checkout set --no-cone \
-                  /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin /cpu/wl82/tools/cfg/eq_cfg_hw.bin && retry git checkout)
-          fi
+          retry python3 tools/get_ac791n.py --sdk "$HOME/fw-AC79_AIoT_SDK" --toolchain "${{ github.workspace }}/../jieli"
+          python3 tools/get_ac791n.py --check --sdk "$HOME/fw-AC79_AIoT_SDK" --toolchain "${{ github.workspace }}/../jieli"
       - name: host tests (ASan + UBSan included; package tests skipped)
         # (FASE 5e) a failure that stops the script before a test (a compile line under set -e, the packing
         # pass) leaves no FAIL line: its last lines go to the annotations too, so a red job names its cause
