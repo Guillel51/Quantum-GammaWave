@@ -215,7 +215,7 @@ La §9 pedía liberar bytes antes de añadir. Se hizo en dos frentes y con la me
 |---|---:|---|
 | `cv_rowh` de `.bss` a `.pool` (lectura siempre tras `cv_rowv`) | 960 | `.bss` libre para `gen_keep` |
 | `gen_keep` de `.bss.ramdata` a `.bss` (`main.c` ya la ponía a cero) | 2 176 | ventana RAM +2 144 B |
-| `RAMTEXT` a `0x01C749EC / 0x1E14`, guarda `0x01C76800` inmóvil | — | `reach` 8 244 → **9 852 B** |
+| `RAMTEXT` a `0x01C749EC / 0x1E14`, guarda `0x01C76800` inmóvil | — | `reach` 8 244 → **9 868 B** |
 
 Con esa holgura entraron dos dibujos y se midió un tercero:
 
@@ -228,8 +228,7 @@ Con esa holgura entraron dos dibujos y se midió un tercero:
 - **Gráfico ANALOG propio**: **588 B** medidos por diferencia de build. Con SYNC y NOISE dentro, la imagen quedaría
   en 2 522 B, bajo el suelo de publicación de 2 560: no entra. Queda como el primer pendiente con su precio.
 
-Presupuesto final del paquete `v3.0.9`: XIP código **467 536 B**, constantes 108 884 B, imagen **581 212 B
-(3 094 B libres; 3 110 B en el mapa del enlazador)**, `reach` **9 852 B**, RAM `.data+.bss` 93 644 B (4 660 libres),
+Presupuesto final del paquete `v3.0.9`: XIP código **467 520 B**, constantes 108 884 B, imagen **581 196 B (3 110 B libres)**, `reach` **9 868 B**, RAM `.data+.bss` 93 644 B (4 660 libres),
 POOL 9 056 B, LOWBUF 31 412 B, NOINIT en su suelo. `resources_test` 14/14 y `xip_gate` verde con la reserva; la
 banda ideal de 4 096 B sigue fuera y el snapshot lleva la razón escrita.
 
