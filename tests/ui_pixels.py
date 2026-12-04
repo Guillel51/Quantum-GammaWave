@@ -47,7 +47,9 @@ def main():
         return 2
     now = {f.name: digest(f) for f in files}
     if update:
-        LIST.write_text("".join("%s %s\n" % (n, now[n]) for n in sorted(now)))
+        # (2026-12-04) newline="\n": Python's text mode rewrites \n to CRLF on Windows, and a
+        # golden written that way is a different file from the one git stores (text=auto eol=lf).
+        LIST.write_text("".join("%s %s\n" % (n, now[n]) for n in sorted(now)), newline="\n")
         print("ui pixels: %d frames recorded in %s" % (len(now), LIST.name))
         return 0
     old = read_list()
