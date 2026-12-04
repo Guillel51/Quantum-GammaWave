@@ -1,3 +1,30 @@
+## v3.0.10 — Fase 8: ANALOG y VOICE con dibujo propio, y el ser genérico fuera del binario
+
+La auditoría de páginas de motor encontró dos huecos reales: `ANALOG > EDIT 1/2` y todas las páginas de `VOICE`
+(FORMANT) caían en `graph_being`, el ser genérico. Ahora:
+
+- `graph_analog()` dibuja un ciclo completo de la onda que `WAVE` nombra (SAW / SQR / TRI / SIN) y osc 2 a los
+  cents de `DETUNE`, que son las dos primeras perillas de la página. No dibuja filtro: FILTER tiene su página.
+- `graph_voice()` dibuja los tres formantes que el DSP afina (342–3000 Hz), con el ancho que pide `Q` y la altura
+  que deja `BREATH`, leídos de la propia tabla de `eng_formant.c` por `formant_show()`: la imagen no puede
+  separarse del sonido.
+- Las páginas `CHARACTER` de ambos motores no reciben estos dibujos (sus perillas son KTR/TONE/F3+/ARTIC/NASAL):
+  caen al osciloscopio del motor, que es lo que de verdad muestran.
+
+**Bytes**: al cubrirse el último motor que usaba el ser, `graph_being` (428 B) y su `bg_knob` (126 B) dejan de
+enlazarse. Las dos páginas cuestan ~590 B: el neto es +36 B de imagen usada. El build queda en **XIP 467 568 B,
+imagen 581 232 B (3 074 B libres: suelo 2 560 y reserva 3 072), `reach` 9 820 B, RAM 4 660 B, POOL 9 056 B**.
+
+Verificación: `ui_render` 219 pantallas × 22 paletas, 0 lint, 0 tintas sobre sí mismas, 0 GREY/MONO fuera de su
+gris y 4 149 316 medidas de alineación sin desvíos; `--env` 25 medidas (ATK 0, peor 2 px); `--fxicons` y
+`--fxanim` verdes; `install`, web, `target_budget`, `resources_test` 14/14 y `xip_gate` con la reserva. Goldens
+re-basados: `edit_analog`, `edit_char`, `edit_voice`, `edit_voice_char` y la versión de ABOUT/splash.
+
+Lo que esta entrega **no** hace, dicho para que no se lea como hecho: no re-estiliza todas las secciones con el
+lenguaje de HOME/FX-BUS, no añade sombras/relieve 3D generales, no rehace el popup de presets ni el secuenciador,
+y no toca el DSP. La muralla es la misma: con 3 074 B de reserva, cada página nueva se paga con código muerto y
+no hay espacio para una pasada visual global sin comprimir o retirar tablas de datos.
+
 ## v3.0.9 — Fase 6/7 bis: la página SYNC, y la ventana RAM que la pagó
 
 `ANALOG > SYNC` era la última página de motor que caía en el ser genérico. Ahora `graph_sync()` dibuja lo que

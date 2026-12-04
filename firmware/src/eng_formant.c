@@ -64,6 +64,9 @@ static void vowel_at(int32_t pos, int32_t *f, int32_t *b)
     }
 }
 
+/* (FASE 8) read-only, for the UI: the three formants of a vowel position, Hz * 16 and bandwidths * 16 */
+void formant_show(int32_t pos, int32_t *f, int32_t *b) { vowel_at(pos, f, b); }
+
 typedef struct { int32_t a, b, c; } fres_t;
 static int32_t formant_nz = 0x2545F491;                 /* breath noise, one xorshift for all voices */
 

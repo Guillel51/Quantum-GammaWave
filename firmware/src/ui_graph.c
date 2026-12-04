@@ -2767,6 +2767,59 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
     }
 }
 
+/* (FASE 8) ANALOG'S EDIT PAGES. EDIT 1, EDIT 2 and CHARACTER were the last ANALOG screens on the generic being.
+ * One cycle of the wave WAVE names (SAW / SQR / TRI / SIN, the shapes the panel offers) and osc 2 at DETUNE's
+ * cents behind it, so the two knobs the page puts first are the two things it shows. No filter here: FILTER has
+ * its own page and this one does not control it. */
+static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
+{
+    int32_t w = clamp(t->p[P_E0], 0, 10), det = clamp(t->p[P_E1], 0, 127);
+    int32_t x0 = PANEL_X0 + 6, mid = 44, amp = 20, i, py = 44, py2 = 44;
+    uint32_t inc = 0xFFFFFFFFu / 216u;
+    uint32_t inc2 = inc + ((inc >> 6) * (uint32_t)det) / 27u;   /* DETUNE is cents: inc * det / 1731 */
+    uint32_t ph = 0, ph2 = 0;
+    for (i = 0; i <= 216; i++) {
+        int32_t u = (int32_t)(ph >> 16) - 32768, a, y, y2;
+        if (w == 1)
+            a = (u >= 0) ? 32767 : -32768;                       /* SQR: the loop's 50 % pulse */
+        else if (w == 2)
+            a = osc_tri(ph);                                     /* TRI */
+        else if (w == 3)
+            a = osc_sine(ph);                                    /* SIN */
+        else
+            a = u;                                               /* SAW (and the special waves' base) */
+        y = mid - a * amp / 32768;
+        y2 = mid - ((int32_t)(ph2 >> 16) - 32768) * amp / 32768;
+        if (i) {
+            cv_line_t(x0 + i - 1, py2, x0 + i, y2, ux_mix(T_SURF, c, 45), 1);   /* osc 2, DETUNE apart */
+            cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);                          /* osc 1 */
+        }
+        py = y;
+        py2 = y2;
+        ph += inc;
+        ph2 += inc2;
+    }
+}
+
+/* (FASE 8) VOICE (FORMANT). Its three pages fell on the generic being. The engine is three formant resonators
+ * fed by a buzz, so the page draws exactly the three the DSP tunes: VOWEL -> VOWL2 over the TALK morph, at the
+ * bandwidth their Q asks for, taller as BREATH gives way to voicing. The values come from eng_formant.c's own
+ * vowel table through formant_show(), so the picture cannot drift from the sound. */
+static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
+{
+    int32_t v0 = clamp(t->p[P_E0], 0, 127) << 8, v1 = clamp(t->p[P_E1], 0, 127) << 8;
+    int32_t mix = clamp(t->p[P_E7], 0, 127), q = clamp(t->p[P_E6], 0, 127), br = clamp(t->p[P_E5], 0, 127);
+    int32_t f[3], b[3], i, x0 = PANEL_X0 + 6, w = 216, base = 118;
+    formant_show(v0 + ((v1 - v0) * mix) / 127, f, b);
+    for (i = 0; i < 3; i++) {
+        int32_t hz = f[i] >> 4, bw = b[i] >> 4, x, bwid, hh;
+        x = x0 + ((hz - 90) * w) / 4910;          /* VOWEL_F is 342..3000 Hz: no clamp needed */
+        bwid = 4 + (bw * (160 - q) * w) / 384000;  /* Q narrows the band (eng_formant.c's bws) */               /* Q narrows the band (eng_formant.c's bws) */
+        hh = 16 + (88 * (127 - br)) / 127;
+        cv_rect(x - bwid / 2, base - hh, bwid, hh, i == 0 ? T_ACCENT : heat_col(90u + (uint32_t)i * 45u));
+    }
+}
+
 /* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
  * drawing shared -- so the engine whose sound IS its source had no picture. Bars from the numbers eng_noise.c
  * plays: the source at DENSE, COLR's tilt and the SVF's response at FREQ with PEAK's bump. The impulses are a
@@ -5891,7 +5944,14 @@ static __attribute__((noinline)) void draw_graph(void)
             else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && t->eng_req % NENGINES == ENGI_DIGITAL)
                 graph_fm(t, c);                      /* (OP LEVEL too: the levels on the chart) */
 #endif
-            else if (pg->scope == SC_ENGINE) { cv_oy = 0; graph_being(t); }   /* (JIANT 0.5: the being, was the scope) */
+            else if (pg->scope == SC_ENGINE && pg->id[0] == P_E0 &&
+                     (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG || ENGINES[t->eng_req % NENGINES] == &ENG_FORMANT)) {
+                cv_oy = 0;
+                if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG)
+                    graph_analog(t, c);              /* (FASE 8) ANALOG EDIT 1 / EDIT 2 */
+                else
+                    graph_voice(t, c);               /* (FASE 8) VOICE EDIT 1 / EDIT 2 */
+            }
             else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
                 cv_oy = 0;
                 if (!graph_tech(t, pg))

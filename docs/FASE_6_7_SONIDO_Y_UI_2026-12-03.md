@@ -238,3 +238,34 @@ GREY/MONO fuera de su gris, **4 149 316 medidas de alineación, 0 desvíos**; `-
 resto idéntico. La imagen `docs/img/fase6_7bis_pages.png` es el render del host de las dos páginas.
 
 **Lo que no se afirma**: nada sobre la FM-1 física. Todo lo anterior es build AC791N y render x86.
+
+---
+
+## 11. Fase 8 (v3.0.10): las dos últimas páginas de motor y el ser fuera del binario
+
+**Auditoría de páginas de motor** (estado real, no documentación): tenían dibujo propio ADDITIVE, ANALOG > SYNC,
+LOFI, NOISE, PHASE, WHEEL, FM6, WAVETABLE y DRUM (colonia + SOUND). Caían en `graph_being` las páginas
+`ANALOG > EDIT 1 / EDIT 2` y todas las de `VOICE (FORMANT)`; `CHARACTER` de ambos también.
+
+**Lo entregado**
+
+| página | dibujo | de dónde sale |
+|---|---|---|
+| ANALOG EDIT 1/2 | un ciclo de la onda de `WAVE` (SAW/SQR/TRI/SIN) + osc 2 a `DETUNE` | parámetros que la página muestra |
+| VOICE EDIT 1/2 | tres formantes (342–3000 Hz) con ancho de `Q` y altura de `BREATH` | tabla de vocales de `eng_formant.c` vía `formant_show()` |
+| CHARACTER (ambos) | osciloscopio del motor | el dibujo anterior era falso para esas perillas |
+
+**Bytes**: `graph_being` 428 B + `bg_knob` 126 B dejan de enlazarse; las páginas cuestan ~590 B → neto +36 B.
+Final: XIP 467 568 B, imagen 581 232 B (**3 074 B libres**: suelo 2 560, reserva 3 072), `reach` 9 820 B,
+RAM 4 660 B, POOL 9 056 B, LOWBUF 31 412 B. `xip_gate`, `resources_test` 14/14.
+
+**Pruebas ejecutadas (host x86, render + build AC791N)**: `ui_render` 219 pantallas × 22 paletas, 0 lint,
+0 tintas sobre sí mismas, 0 GREY/MONO fuera de gris, **4 149 316 medidas de alineación, 0 desvíos**; `--env`
+25 medidas (ATK 0, peor 2 px); `--fxicons`, `--fxanim`; `install_test`; los tres tests web; `target_budget`.
+Goldens: `edit_analog`, `edit_char`, `edit_voice`, `edit_voice_char`, versión de ABOUT/splash.
+
+**Pendiente, con su razón**: la pasada visual global (lenguaje HOME/FX-BUS en todas las secciones, sombras y
+relieve), el popup de presets, el secuenciador y el suavizado de parámetros no entran en esta entrega. No es una
+decisión estética: con 3 074 B de reserva y la banda ideal en 4 096 B, cualquier página nueva exige liberar
+código muerto primero, y las tablas grandes (`AF_S_DATA` 8 920 B, `GENRE` 2 548 B) no caben comprimidas en POOL
+sin bajar su suelo de 8 192 B. Queda como el trabajo siguiente, con los números delante.
