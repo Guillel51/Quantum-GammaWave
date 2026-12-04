@@ -310,3 +310,15 @@ Es el que el dueño pidió y el que la automatización ya soporta:
 
 Los pasos 4 y 5 son los que hoy necesitan algo que esta máquina no tiene: la credencial de push para el 5,
 y el toolchain/SDK (o CI) para el 4. Ninguno de los dos se puede sustituir por una declaración.
+
+## 17. Ruido de fin de línea al correr los tests en Windows
+
+Al correr `tests/preset_categories_test.py` (que importa `tools/gen_preset_categories.py`), ese generador
+reescribe `web/preset_categories.json` y `docs/PRESET_CATEGORIES.md` con `open(..., "w")`, y en Windows eso
+emite CRLF. Los dos archivos aparecen como modificados aunque su contenido sea idéntico byte a byte salvo el
+final de línea (`git diff --ignore-cr-at-eol` sale vacío).
+
+No es una corrupción y no cambia ningún commit: `.gitattributes` normaliza a LF al agregar. Si aparece en
+`git status`, `git checkout -- web/preset_categories.json docs/PRESET_CATEGORIES.md` deja el árbol limpio.
+Lo que sí hay que recordar es la regla que este incidente confirma: **cualquier chequeo de hashes en Windows
+se corre sobre el árbol con LF**, o informa de diferencias que no existen.
