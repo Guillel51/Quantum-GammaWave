@@ -232,3 +232,38 @@ phase.** Concretely:
   say what it was and why the new state is the true one. Never move a threshold to make a red go away.
 - Each phase ends with the inventory (what exists, what is missing, what is decorative), the measurements, the
   tests that ran, the ones that did not, and the pendings that pass to the next phase.
+
+## 12. Working locally on Windows (recovery of 2026-12-04)
+
+The copy opened in Freebuff Desktop is `C:\Users\Guille\Documents\Quantum-GammaWave`: a normal clone of
+`https://github.com/Guillel51/Quantum-GammaWave` at `origin/main` = `7b8d7c816e5ce6bf9dea2b2c4b15b02920e59dd2`
+(v3.1.0 + one commit). The Cloud session's recovered tree stays untouched at
+`Documents\Quantum-GammaWave-RECUPERADO`, with an independent verified backup beside it. Details:
+`docs/RECUPERACION_LOCAL_FREEBUFF_2026-12-04.md`.
+
+**Line endings are pinned, and that is not cosmetic.** `.gitattributes` sets `* text=auto eol=lf`. Git for
+Windows installs with `core.autocrlf=true`, which rewrote 1 475 of 1 484 files to CRLF; this repository
+publishes SHA-256 hashes of its own files, so `coherence_check`, `make_release.py --check` and
+`install_test.py` all failed on hashes that were correct in git. A fresh clone on Windows must run
+`git config core.autocrlf false` before any hash check, or the tree it checks is not the tree that was
+committed.
+
+**Cloud checkpoints carry only what the build cannot regenerate.** `.freebuffignore` keeps `build/`,
+`emsdk/`, `fw-AC79_AIoT_SDK/`, `.tools/`, `.jieli/`, `node_modules/`, `.venv/` and caches out of the
+archive; a 16.1 GB `build/` was what crossed the 4 GiB limit and stopped the Cloud session from saving.
+Keep those directories outside the tree (the `tools/setup_env.sh` defaults, `$HOME/...`) or out of the
+checkpoint, never committed.
+
+**What runs on this machine and what does not** (measured 2026-12-04, Windows, no toolchain):
+`tools/coherence_check.py`, `tools/make_release.py --check`, `tests/release_due.py`,
+`tests/install_test.py`, `tests/manifest_test.py`, `tests/panel_table_test.py`, `tests/fmhub_card_test.py`,
+`tests/boot_order_test.py`, `tests/chip_test.py` and `tools/site_check.py` (read-only, against the live
+site) all pass with Python alone. `./build.sh`, `tests/run_tests.sh`, `web/emu/build.sh` and
+`node web/test_*.mjs` need the pi32v2 toolchain, `cc`, `emcc` and `node`, which this host does not have
+yet: a release that needs them is reported as blocked, never faked.
+
+**Publishing needs no key here.** `coherence.yml` and `pages.yml` run on a push to `main`;
+`tag-and-publish.yml` then creates the annotated tag and the GitHub Release and dispatches `release.yml`,
+which builds and attests through the shared `zvenson/fm1-build` workflow (SHA-256 model, `docs/SIGNING.md`).
+The only local requirement is a push credential for `https://github.com`; reading this public repository is
+anonymous, writing is not.

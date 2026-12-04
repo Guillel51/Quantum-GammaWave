@@ -210,3 +210,103 @@ manifiestos, `release/*.fwsc` y `site/firmware/*.fwsc` siguen dentro (las dos ú
   pi32v2, el SDK AC79 y Emscripten para cuando se vaya a compilar de verdad.
 - **`AC79_SDK`**: el proyecto original es `https://github.com/fvalente/GammaWave-FM1`; este
   documento no verificó ninguna relación con él más allá de lo que ya dice el `README`.
+
+## 11. La automatización auditada (qué hay, qué se dispara y con qué)
+
+Un push a `main` es el único disparador que hace falta. La cadena está entera en GitHub Actions, no en
+scripts locales:
+
+| workflow | disparador | qué hace | secretos/permisos |
+|---|---|---|---|
+| `coherence.yml` | push a cualquier rama, PR | `tools/coherence_check.py`: la versión del árbol, el paquete, su manifiesto, el sitio, el emulador y `SHA256SUMS` no se contradicen | `contents: read`, sin secretos |
+| `pages.yml` | push a `main` que toque `site/**`, `release/**`, `felucca.c`, `coherence_check.py`, `site_check.py` | publica `site/` **tal como está commiteado** y verifica el origen en vivo con `site_check.py` | `pages: write`, `id-token: write` |
+| `tag-and-publish.yml` | push a `main` | verifica el paquete contra su manifiesto, crea el tag anotado, crea el GitHub Release (`gh release create --verify-tag`) y **despacha** `release.yml` | `contents/id-token/attestations/actions: write` |
+| `release.yml` | push de tag `v*` o dispatch | construye y atesta el `.fwsc` con el workflow compartido `zvenson/fm1-build` (pinneado a un SHA, no a un tag) | `id-token`, `attestations` |
+| `target.yml` | push a `main` | toolchain JieLi + SDK AC79 en CI, `./build.sh`, presupuestos, manifiesto, emulador | `contents: read` |
+| `emulator.yml` | push/PR | compila el WASM, smoke-test, canal `/preview` | `contents: read` |
+| `signed-release.yml` | manual | camino Ed25519 histórico, **obsoleto** para instalar (`docs/SIGNING.md`) | — |
+
+Conclusión medida: **publicar no necesita ninguna clave en esta máquina**. No hay firma local en el camino
+activo (modelo SHA-256 + manifiesto + GitHub Artifact Attestation). Lo único que el entorno local aporta es
+el commit y el push; a partir de ahí el runner crea tag, release, atestación y sitio.
+
+## 12. Permisos reales comprobados
+
+| prueba | resultado |
+|---|---|
+| `git ls-remote origin HEAD` (lectura anónima) | **OK** (`7b8d7c81…`) |
+| `git push --dry-run origin <rama>` con `GIT_TERMINAL_PROMPT=0` | **falla**: `could not read Username for 'https://github.com'` |
+| `git config credential.helper` | `manager` (Git Credential Manager), sin credencial guardada para github.com |
+| `gh` (GitHub CLI) | no instalado |
+
+Es decir: el repositorio se puede leer, clonar, comparar y commitear localmente sin intervención; **escribir
+en GitHub requiere una autenticación que no existe todavía en esta sesión**. No se intentó ninguna forma de
+saltarla. Es la única dependencia externa del flujo.
+
+## 13. Prueba controlada del flujo (sin publicar)
+
+Ejecutada el 2026-12-04 sobre una rama temporal, sin tocar `main` ni el remoto:
+
+1. `git switch -c test/flujo-automatico-2026-12-04` → rama creada.
+2. `git commit --allow-empty -m "prueba: …"` → commit `719859ea` creado por el agente.
+3. `python tools/coherence_check.py` → **verde** con el commit de prueba.
+4. `git switch recovery/freebuff-cloud-2026-12-04` y `git branch -D` → rama y commit de prueba eliminados;
+   sin restos en el árbol.
+5. `python tools/site_check.py` contra el sitio **en vivo** (solo lectura): 13 comprobaciones, todas `ok`
+   —la versión publicada, el tamaño y SHA-256 del paquete, el emulador y su wasm, el portal y el instalador
+   describen un mismo build—.
+
+Lo que el agente puede hacer sin intervención: leer y editar el árbol real, ejecutar los chequeos de
+coherencia y release, correr los tests de Python, crear ramas y commits locales, y verificar el sitio
+publicado. Lo que **no** puede todavía: `git push` (falta credencial), y por tanto tag, release y
+publicación, que dependen de ese push.
+
+## 14. Pruebas ejecutadas en esta recuperación (ampliación de §7)
+
+En verde, sólo con Python, en Windows y sin toolchain:
+
+```
+tools/coherence_check.py     ok — v3.1.0, paquete/manifiesto/sitio/emulador de acuerdo, SHA256SUMS verifica, 1486 archivos sin marcadores de merge
+tools/make_release.py --check ok — release/, site/, instalador, editor y ambos SHA256SUMS describen un paquete
+tests/release_due.py         3 commits después de v3.1.0 (aviso, no fallo)
+tests/install_test.py        install tests passed
+tests/manifest_test.py       manifest test passed
+tests/panel_table_test.py    panel: la tabla es la secuencia publicada 240x240
+tests/fmhub_card_test.py     14 comprobaciones, 0 fallos
+tests/boot_order_test.py     boot order: ok
+tests/chip_test.py           chip / backup test passed (0 failed)
+tools/site_check.py          13/13 ok contra el sitio en vivo
+python -m py_compile tools/gen_ui_palettes.py  OK
+```
+
+No ejecutadas: `tests/run_tests.sh` y los goldens de UI (sin `cc`), `web/test_*.mjs` (sin `node`),
+`./build.sh` (sin toolchain ni SDK), `web/emu/build.sh` (sin `emcc`).
+
+## 15. Un defecto de entorno encontrado y corregido
+
+`core.autocrlf=true` (el default del instalador de Git para Windows) reescribió **1 475 de 1 484** archivos
+a CRLF. Como el repositorio publica hashes SHA-256 de sus propios archivos, `coherence_check.py`,
+`make_release.py --check` e `install_test.py` fallaban con hashes que en Git eran correctos: el que estaba
+mal era el árbol de trabajo. Medido: el blob de `release/felucca-v3.1.0.fwsc.manifest.json` en `HEAD` da
+`b292fd55…`, idéntico a `SHA256SUMS`; en disco daba `360d249d…`.
+
+Corrección: `git config core.autocrlf false` en este clon, reescritura del árbol desde el índice (sin tocar
+historial: el árbol estaba limpio y todo el contenido venía de `HEAD`), y `.gitattributes` nuevo que fija
+`* text=auto eol=lf` para que un clon nuevo en Windows no vuelva a romperlo. Tras eso, los dos chequeos
+pasaron a verde.
+
+## 16. Procedimiento normal para las próximas fases
+
+Es el que el dueño pidió y el que la automatización ya soporta:
+
+1. El dueño manda un prompt con la fase.
+2. El agente inspecciona el estado real (`git status`, `git log`, `coherence_check`).
+3. Implementa el cambio y corre lo que el host permita; lo que no pueda correr, lo dice.
+4. Bump de `FELUCCA_VERSION` + `./build.sh --release` + `make_release.py --sync/--check` +
+   `coherence_check.py` + CHANGELOG + documento de fase (regla de `AGENTS.md` §10).
+5. Commit descriptivo y push a `main`.
+6. GitHub hace el resto: coherencia, Pages, tag, Release, atestación, build target.
+7. Informe corto: versión, commit, pruebas, artefactos, enlaces.
+
+Los pasos 4 y 5 son los que hoy necesitan algo que esta máquina no tiene: la credencial de push para el 5,
+y el toolchain/SDK (o CI) para el 4. Ninguno de los dos se puede sustituir por una declaración.

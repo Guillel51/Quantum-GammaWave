@@ -1,0 +1,27 @@
+# End of line, pinned for every checkout.
+#
+# Why this file exists: `core.autocrlf=true` (Git for Windows' installer default) rewrites LF to CRLF
+# when a tree is checked out. This repository publishes SHA-256 hashes of its own files -- SHA256SUMS,
+# every release manifest, `site/firmware/versions.json` -- and `tools/coherence_check.py`,
+# `tools/make_release.py --check` and `tests/install_test.py` compare those hashes against the bytes on
+# disk. On a Windows clone with autocrlf on, every one of them failed for a reason that had nothing to
+# do with the code: the working tree held CRLF while the committed bytes (and therefore every published
+# hash) are LF. Measured on 2026-12-04: 1 475 of 1 484 files carried CRLF and coherence_check exited 1.
+#
+# Committed bytes are LF (that is what Linux CI has always received), so pinning LF here changes nothing
+# for CI and makes Windows agree with it.
+
+* text=auto eol=lf
+
+# Binary: never converted, hashed as stored.
+*.fwsc binary
+*.bin binary
+*.zip binary
+*.syx binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.wasm binary
