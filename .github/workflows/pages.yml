@@ -27,6 +27,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write        # a re-run deletes the first attempt's github-pages artefact (see below)
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -70,6 +71,27 @@ jobs:
             exit 1
           fi
           echo "Pages: $(tr -d '\n' < /tmp/pages.json)"
+      # (2026-12-04) A RE-RUN OF THIS JOB COULD NOT DEPLOY. `upload-pages-artifact` always names its artefact
+      # `github-pages`, and a re-run uploads a SECOND one: deploy-pages then refuses with "Multiple artifacts
+      # named github-pages were unexpectedly found ... count is 2", three attempts in a row, and the site stays
+      # on the previous release -- which is exactly the silent drift this workflow exists to catch. The first
+      # attempt's artefact is stale by definition when we get here again, so it goes before the new one is made.
+      - name: drop a previous attempt's github-pages artefact (a re-run would leave two)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          ids=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts?per_page=100"                   --jq '.artifacts[] | select(.name == "github-pages") | .id' 2>/dev/null || true)
+          for id in $ids; do
+            if gh api -X DELETE "repos/$REPO/actions/artifacts/$id" >/dev/null 2>&1; then
+              echo "deleted stale github-pages artefact $id"
+            else
+              echo "::warning::could not delete github-pages artefact $id"
+            fi
+          done
+          echo "github-pages artefacts now: $(gh api "repos/$REPO/actions/runs/$RUN/artifacts"                   --jq '[.artifacts[] | select(.name == "github-pages")] | length' 2>/dev/null || echo '?')"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
