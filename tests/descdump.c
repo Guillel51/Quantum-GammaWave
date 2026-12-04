@@ -54,7 +54,9 @@ static void js_desc(const param_desc_t *d)
         printf("null");
     }
     printf(",\"unit\":");
-    js_str(d->unit ? d->unit : "");
+    /* (2026-12-04) param_desc_t lost its unit pointer when the three units it carried became
+     * fmt values of their own (F_STCLK "st", F_CENTK "ct"); param_unit() is that answer now. */
+    js_str(param_unit(d));
     putchar('}');
 }
 
