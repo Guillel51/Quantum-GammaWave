@@ -207,7 +207,7 @@ se informa como bloqueada, nunca como publicada.
 
 ---
 
-## 10. Fase 6/7 bis (v3.0.8): SYNC entra, y el precio de lo que queda fuera
+## 10. Fase 6/7 bis (v3.0.9): SYNC entra, y el precio de lo que queda fuera
 
 La §9 pedía liberar bytes antes de añadir. Se hizo en dos frentes y con la medida delante:
 
@@ -228,7 +228,7 @@ Con esa holgura entraron dos dibujos y se midió un tercero:
 - **Gráfico ANALOG propio**: **588 B** medidos por diferencia de build. Con SYNC y NOISE dentro, la imagen quedaría
   en 2 522 B, bajo el suelo de publicación de 2 560: no entra. Queda como el primer pendiente con su precio.
 
-Presupuesto final del paquete `v3.0.8`: XIP código **467 536 B**, constantes 108 884 B, imagen **581 212 B
+Presupuesto final del paquete `v3.0.9`: XIP código **467 536 B**, constantes 108 884 B, imagen **581 212 B
 (3 094 B libres; 3 110 B en el mapa del enlazador)**, `reach` **9 852 B**, RAM `.data+.bss` 93 644 B (4 660 libres),
 POOL 9 056 B, LOWBUF 31 412 B, NOINIT en su suelo. `resources_test` 14/14 y `xip_gate` verde con la reserva; la
 banda ideal de 4 096 B sigue fuera y el snapshot lleva la razón escrita.

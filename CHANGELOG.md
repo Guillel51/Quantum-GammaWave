@@ -1,4 +1,4 @@
-## v3.0.8 — Fase 6/7 bis: la página SYNC, y la ventana RAM que la pagó
+## v3.0.9 — Fase 6/7 bis: la página SYNC, y la ventana RAM que la pagó
 
 `ANALOG > SYNC` era la última página de motor que caía en el ser genérico. Ahora `graph_sync()` dibuja lo que
 `eng_analog.c` hace: el diente de sierra de osc 1 (tenue) y el de osc 2 encima, reiniciado en cada ciclo del
@@ -18,6 +18,29 @@ el suelo de publicación, así que no entra y su número queda escrito.
 
 Nueva escena `edit_sync` en el barrido (219 pantallas × 22 paletas, 0 lint, 0 px de alineación en 4 149 316
 medidas); goldens de `edit_sync` y `edit_noise` re-basados, y el resto idéntico.
+
+## v3.0.8 — the release that covers the merge with the phase 6/7 line
+
+Two v3.0.7 were built from two branches: the quiet_tail fold (this line) and the phase 6/7 line that had already
+published its own v3.0.7. The merge took the published artefacts for that version and this release carries the fold on
+top of them, so the site, the installer and the emulator name one package again. No source conflict: the only
+overlap was the generated release material.
+
+## v3.0.7 — quiet_tail is gone: the AUTO policy is the shared scanner with a −40 dB threshold
+
+`quiet_tail()` and `steal_scan_part()` walked the same 6 × 12 slots with the same energy
+(`env_out × (P_LEVEL + 1)`); they differed in three constants, not in the search. They are one function now, and the
+constants are arguments: the threshold (`120`, i.e. −40 dB, only for AUTO), whether a held note may be a victim
+(AUTO and RELEASE: no) and the bass to protect (`NVOICE` = none, which is what AUTO always did).
+
+- **Behaviour is unchanged for AUTO, byte for byte**: released, below −40 dB, quietest, first found on a tie, then
+  `voice_victim`'s own order. The other four policies keep their bass protection.
+- **Measured**: `tests/xip_gate.py` reports `.text growth −52 B` against the snapshot (the fold removed `quiet_tail`
+  and shrank the scanner's call sites; part of it came back as constants), and the target build's RAM-code call reach
+  went **8060 → 8240 B of the 8192 required**, so `app.ld` needs no change. XIP window unchanged: 580 428 of 584 306 B,
+  3 878 free (reserve 3 072 holds, ideal band still 218 B away).
+- **Tests**: `steal_strategy_test` (all five policies cut exactly one note: 71/61/61/71/71), `poly_fase5_test`
+  (20 checks), `pops_test` (19 scenarios, no discontinuity) — all green, plus the full target build's own checks.
 
 ## v3.0.7 — Fase 6/7: la página NOISE tiene su dibujo, y el techo de código medido
 
@@ -39,6 +62,7 @@ La gráfica ENV con ataque bajo ya estaba corregida (`cv_line_t` en el tramo cas
 entrega añade la medida que faltaba: `ui_render --env` incluye **ATK 0** y pasa a **25 colocaciones**, peor desvío
 2 px. El barrido sigue en 0 lint, 0 tintas sobre sí mismas y 0 px de alineación en 4 148 362 medidas; goldens
 re-basados (48 fotogramas de ABOUT/splash por la versión y 12 de `edit_noise` por el dibujo).
+
 
 ## v3.0.6 — README and portal rebuilt in English, with the firmware's own captures and its real numbers
 

@@ -3,11 +3,11 @@
   "artifacts": {
    "felucca-3.0.8.fwsc": {
     "bytes": 610879,
-    "sha256": "921e5a886b81bc0c6741f796a979e4d27c14cc33c426f9c60a30f13649fef6bb"
+    "sha256": "179e81be7ed6664370658457cccd3ff3a330b6fd69b1a8cbb58aa7724373cd0a"
    },
    "felucca.bin": {
-    "bytes": 581212,
-    "sha256": "4aeb30541333aba5806d7525988bc14662e2df16175e92cb17abdd7c8beeb27d"
+    "bytes": 580668,
+    "sha256": "ef612c673d86bb1f277089b7b5a6afbead615d3c9dada17859160adbaa39eb92"
    },
    "loader/ota.bin": {
     "bytes": 7723,
@@ -19,13 +19,13 @@
    "identity": "FM-1_965",
    "notes": [
     ".ram_text: 1193 insns, no calls",
-    "image 581212 B; RAM .data+.bss 93644 B of 98304; pool 311456 B, spare 9056 B; LOWBUF 31412 B of 32768",
-    "XIP code 467536 B, constants 108884 B",
-    "RAM code 3940 B of 7700; calls reach 9852 B past the code's end",
+    "image 580668 B; RAM .data+.bss 92428 B of 98304; pool 310496 B, spare 10016 B; LOWBUF 31412 B of 32768",
+    "XIP code 466984 B, constants 108892 B",
+    "RAM code 3940 B of 9844; calls reach 8260 B past the code's end",
     "register access: hal/ only (src/, loader/ clean)"
    ]
   },
-  "commit": "04cf90ae5892fd2a3917c247ea6a278b3680e5cf",
+  "commit": "44c0bbc48ca0763b798974da18e1890532a01cc5",
   "config": {
    "FELUCCA_CDC": "default",
    "FELUCCA_CDC_DEFAULT": "default",
@@ -46,10 +46,10 @@
   },
   "dirty": [],
   "emulator": {
-   "commit": "04cf90ae5892",
+   "commit": "44c0bbc48ca0",
    "version": "v3.0.8",
-   "wasm_bytes": 1408326,
-   "wasm_sha256": "50d11a618781216142a9cc6abd57e2723637ae33bc75d30fda860fe237600890"
+   "wasm_bytes": 1406020,
+   "wasm_sha256": "804d8afaaceadae867699784a12fcd8d62c2b2a7561ff2cc73ff7934f45e63e8"
   },
   "identity": "FM-1_965",
   "package": "felucca-3.0.8.fwsc",
@@ -61,28 +61,28 @@
     "cfg_tool.bin": "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b",
     "uboot.boot": "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4"
    },
-   "path": "/workspace/homes/a800078dfe850582075512b6/fw-AC79_AIoT_SDK"
+   "path": "/workspace/homes/22f693493859018e380f2828/fw-AC79_AIoT_SDK"
   },
   "toolchain": {
    "clang_sha256": "c45189ee624de0430deb0db02e6dce171fb5538e7fe323e3964dc8ac6236240f",
    "name": "jieli-linux-toolchains-20260730.1",
-   "path": "/workspace/homes/a800078dfe850582075512b6/.jieli/toolchain",
+   "path": "/workspace/homes/22f693493859018e380f2828/.jieli/toolchain",
    "version": "clang version 4.0.1 () ()"
   },
   "version": "v3.0.8"
  },
- "build_sha256": "01dace468258fe5a4c64c4f99018d87208455fbf6add80e460d65b07af9bdda3",
- "created": "2026-12-04T00:01:20Z",
+ "build_sha256": "44501a0c48ce10769e2c6314151d47db31dc277b717479f7a98fee99549a7e51",
+ "created": "2026-12-03T23:12:07Z",
  "format": "qg1-release-1",
  "images": {
-  "felucca-3.0.8.fwsc": "921e5a886b81bc0c6741f796a979e4d27c14cc33c426f9c60a30f13649fef6bb",
-  "felucca.bin": "4aeb30541333aba5806d7525988bc14662e2df16175e92cb17abdd7c8beeb27d",
+  "felucca-3.0.8.fwsc": "179e81be7ed6664370658457cccd3ff3a330b6fd69b1a8cbb58aa7724373cd0a",
+  "felucca.bin": "ef612c673d86bb1f277089b7b5a6afbead615d3c9dada17859160adbaa39eb92",
   "loader/ota.bin": "e265fe694b0692efa3dd16bc75fb707843b804e99908f05671604b08d6d21dd7"
  },
  "keyid": "",
  "min_firmware": "1.0.0",
  "product": "FM-1",
- "sha256": "921e5a886b81bc0c6741f796a979e4d27c14cc33c426f9c60a30f13649fef6bb",
+ "sha256": "179e81be7ed6664370658457cccd3ff3a330b6fd69b1a8cbb58aa7724373cd0a",
  "size": 610879,
  "version": "3.0.8"
 }
