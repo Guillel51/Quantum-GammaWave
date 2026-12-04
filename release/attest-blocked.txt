@@ -1,0 +1,6 @@
+the tags whose attested build this pipeline cannot produce, one per line: <tag> <reason>. tag-and-publish
+skips them with the reason in the run summary instead of dispatching release.yml on every push to main.
+A skip is not a pass: the release stays published as history, and the block with its evidence lives in
+docs/VALIDATION_MATRIX.md section 39. An entry leaves this file only when a tag can pass its own suite,
+which for an immutable tag means never; the next firmware delivery carries a new version and a new tag.
+v3.1.0 its tree predates the baselines 98e9d257 (preset-data 20 KiB vs 26 970 B measured) and 4b6e4016 (module caps of v2.42.42) re-measured, so release.yml builds it and its own host suite cannot pass

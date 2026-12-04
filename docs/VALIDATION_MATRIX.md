@@ -4413,6 +4413,14 @@ recuperación. **Se reporta bloqueado, nunca GO.** El camino compatible es la pr
 mueve la versión y con ella el tag que `release.yml` reconstruye; la release v3.1.0 y sus artefactos quedan
 publicados como historia, sin reescribirse.
 
+Un efecto de ese bloqueo se corrigió en el dispatcher: `tag-and-publish.yml` reenviaba `release.yml` en **cada**
+push a `main` mientras no existiera un run verde del tag, así que el push que añadió esta sección produjo otro
+run rojo idéntico (`029431e2`). Ahora `release/attest-blocked.txt` nombra los tags que este pipeline no puede
+atestiguar con su motivo, y el dispatcher los salta escribiendo ese motivo en el resumen del run: un salto no es
+un pase, y la entrada sólo sale del archivo cuando el tag pueda pasar su propia suite, cosa que un tag inmutable
+no puede. Es el mismo criterio con el que `1c105ff0` dejó de reintentar v1.3.6, con la causa medida en lugar de
+un `continue-on-error`.
+
 ### Lo que esta sesión no ejecutó
 
 Nada sobre un FM-1 (ni escritura, ni borrado, ni recuperación): no hay unidad conectada y no se tocó la del

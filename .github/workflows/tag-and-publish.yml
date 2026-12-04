@@ -258,6 +258,15 @@ jobs:
               say "  $V: predates tools/requirements.txt in its own tree, so this pipeline cannot build it -- skipped"
               continue
             fi
+            # (2026-12-04) A TAG WHOSE OWN TREE CANNOT PASS THE SUITE CANNOT BE ATTESTED, and dispatching it on every
+            # push to main produced one red run per push, forever, beside a healthy tree -- the same shape as v1.3.6.
+            # `release/attest-blocked.txt` names those tags with the reason, which goes to the summary, so a skip is
+            # never silent and the block itself stays recorded in docs/VALIDATION_MATRIX.md (section 39).
+            blocked=$(sed -n "s/^ *$V[[:space:]][[:space:]]*\(.*\)$/\1/p" release/attest-blocked.txt | head -1)
+            if [ -n "$blocked" ]; then
+              say "  $V: attestation blocked -- $blocked"
+              continue
+            fi
             runs=$(gh run list --repo "$REPO" --workflow=release.yml --limit 100 --json name,status,conclusion \
                      --jq "[.[] | select(.name == \"release $V\") | .status + \"/\" + (.conclusion // \"-\")] | join(\" \")" 2>&1)
             case " $runs " in
