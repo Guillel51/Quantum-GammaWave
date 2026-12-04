@@ -188,15 +188,20 @@ def header(path):
         "}",
         "",
     ]
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
     return len(cats) + 1, len(packed), sum(1 for b in base if b != 0xFFFF)
 
 
-def main():
+def main(root=ROOT):
+    """Write the document and the editor's table under `root` (the repo root by default; the test gives it a
+    temporary directory). Every text write names newline="\\n" explicitly: Python's text mode rewrites a
+    newline to CRLF on Windows otherwise, and a tree that publishes SHA-256 hashes of its own files cannot
+    carry a line ending that changes with the machine that generated it."""
     rows = table()
-    os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
-    with open(os.path.join(ROOT, "docs/PRESET_CATEGORIES.md"), "w", encoding="utf-8") as f:
+    os.makedirs(os.path.join(root, "docs"), exist_ok=True)
+    os.makedirs(os.path.join(root, "web"), exist_ok=True)
+    with open(os.path.join(root, "docs/PRESET_CATEGORIES.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# Factory preset categories (1.7)\n\n")
         f.write("Generated from `firmware/src/eng_*.c` by `tools/gen_preset_categories.py`. Names, ids and\n")
         f.write("order are untouched. Primary category rules: engine default plus the name keywords below.\n\n")
@@ -257,7 +262,7 @@ búsqueda sin resultados. Esto es navegador con el simulador: no es el FM-1 fís
 la lista, la estrella en cada fila y el filtro `ALL`/`FAV` en KNOB 4. Editor y firmware leen la misma tabla, que
 genera `tools/gen_preset_categories.py`.
 """)
-    with open(os.path.join(ROOT, "web/preset_categories.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(root, "web/preset_categories.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump([{"engine": e, "index": i, "name": n, "category": c} for e, i, n, c in rows],
                   f, indent=1, ensure_ascii=False)
         f.write("\n")

@@ -11,6 +11,7 @@ the simulated unit answers the same 0x12/0x13 frames fm1_probe.py sends.
 """
 import hashlib
 import json
+import os
 import queue
 import struct
 import sys
@@ -231,47 +232,57 @@ def main():
         ok(R.main(["--backup", str(man_path), "--write", "--programmer", "nope:x"]) == 2,
            "write: an unknown programmer is refused with exit 2")
 
-        # an external SPI programmer: a stand-in flashrom, so the command line and the readback compare run
-        bindir = Path(tmp) / "bin"
-        bindir.mkdir()
-        chip = Path(tmp) / "chip.bin"
-        chip.write_bytes(b"\xff" * 0x100000)
-        fake = bindir / "flashrom"
-        fake.write_text("#!/bin/sh\nwhile [ $# -gt 0 ]; do\n"
-                        f"  case \"$1\" in -w) cp \"$2\" {chip} ;; -r) cp {chip} \"$2\" ;; esac\n"
-                        "  shift\ndone\n")
-        fake.chmod(0o755)
-        saved_flashrom = R.FLASHROM
-        R.FLASHROM = str(fake)
-        try:
-            ok(R.main(["--backup", str(man_path), "--write", "--programmer", "flashrom:ch341a_spi"]) == 5,
-               "write: flashrom without --include-head is refused (it cannot skip the boot header)")
-            ok(R.main(["--backup", str(man_path), "--write", "--programmer", "flashrom:ch341a_spi",
-                       "--include-head"]) == 0,
-               "write: the flashrom backend writes, reads the part back and compares it (exit 0)")
-            ok(chip.read_bytes() == raw, "write: the stand-in part holds the image after the flashrom run")
-
-            # a programmer that reports success but leaves a byte wrong must not pass
+        # (2026-12-04) These fixtures are POSIX shell scripts and the backend executes the programmer
+        # directly, so Windows' CreateProcess refuses them (WinError 193). The three checks are reported as
+        # not applicable here and keep running in the POSIX job (c-cpp.yml, ubuntu); the refusal without
+        # --include-head below needs no executable and still runs everywhere.
+        if os.name == "nt":
+            for what in ("write: the flashrom backend writes, reads the part back and compares it (exit 0)",
+                         "write: a readback that differs exits 8 even when flashrom claimed success",
+                         "write: a programmer that fails exits 2 instead of reporting a restore"):
+                print(f"{what:<70} n/a (POSIX shell fixture)")
+        else:
+            # an external SPI programmer: a stand-in flashrom, so the command line and the readback compare run
+            bindir = Path(tmp) / "bin"
+            bindir.mkdir()
+            chip = Path(tmp) / "chip.bin"
+            chip.write_bytes(b"\xff" * 0x100000)
+            fake = bindir / "flashrom"
             fake.write_text("#!/bin/sh\nwhile [ $# -gt 0 ]; do\n"
-                            f"  case \"$1\" in -w) cp \"$2\" {chip} ;; "
-                            "-r) cp " + str(chip) + " \"$2\"; printf '\\377' | dd of=\"$2\" bs=1 seek=0 conv=notrunc 2>/dev/null ;; esac\n"
+                            f"  case \"$1\" in -w) cp \"$2\" {chip} ;; -r) cp {chip} \"$2\" ;; esac\n"
                             "  shift\ndone\n")
-            ok(R.main(["--backup", str(man_path), "--write", "--programmer", "flashrom:ch341a_spi",
-                       "--include-head"]) == 8,
-               "write: a readback that differs exits 8 even when flashrom claimed success")
-        finally:
-            R.FLASHROM = saved_flashrom
+            fake.chmod(0o755)
+            saved_flashrom = R.FLASHROM
+            R.FLASHROM = str(fake)
+            try:
+                ok(R.main(["--backup", str(man_path), "--write", "--programmer", "flashrom:ch341a_spi"]) == 5,
+                   "write: flashrom without --include-head is refused (it cannot skip the boot header)")
+                ok(R.main(["--backup", str(man_path), "--write", "--programmer", "flashrom:ch341a_spi",
+                           "--include-head"]) == 0,
+                   "write: the flashrom backend writes, reads the part back and compares it (exit 0)")
+                ok(chip.read_bytes() == raw, "write: the stand-in part holds the image after the flashrom run")
 
-        bad = bindir / "flashrom_bad"
-        bad.write_text("#!/bin/sh\necho 'No EEPROM/flash device found.' >&2\nexit 3\n")
-        bad.chmod(0o755)
-        R.FLASHROM = str(bad)
-        try:
-            ok(R.main(["--backup", str(man_path), "--write", "--programmer", "flashrom:ch341a_spi",
-                       "--include-head"]) == 2,
-               "write: a programmer that fails exits 2 instead of reporting a restore")
-        finally:
-            R.FLASHROM = saved_flashrom
+                # a programmer that reports success but leaves a byte wrong must not pass
+                fake.write_text("#!/bin/sh\nwhile [ $# -gt 0 ]; do\n"
+                                f"  case \"$1\" in -w) cp \"$2\" {chip} ;; "
+                                "-r) cp " + str(chip) + " \"$2\"; printf '\\377' | dd of=\"$2\" bs=1 seek=0 conv=notrunc 2>/dev/null ;; esac\n"
+                                "  shift\ndone\n")
+                ok(R.main(["--backup", str(man_path), "--write", "--programmer", "flashrom:ch341a_spi",
+                           "--include-head"]) == 8,
+                   "write: a readback that differs exits 8 even when flashrom claimed success")
+            finally:
+                R.FLASHROM = saved_flashrom
+
+            bad = bindir / "flashrom_bad"
+            bad.write_text("#!/bin/sh\necho 'No EEPROM/flash device found.' >&2\nexit 3\n")
+            bad.chmod(0o755)
+            R.FLASHROM = str(bad)
+            try:
+                ok(R.main(["--backup", str(man_path), "--write", "--programmer", "flashrom:ch341a_spi",
+                           "--include-head"]) == 2,
+                   "write: a programmer that fails exits 2 instead of reporting a restore")
+            finally:
+                R.FLASHROM = saved_flashrom
 
         # exit codes through main(): a good archive is 0, a write is 5, an archive problem is 1
         ok(R.main(["--backup", str(man_path)]) == 0, "main: a usable archive exits 0")

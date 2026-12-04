@@ -603,6 +603,18 @@ async function editorFm4() {
 
 /* ------------------------------------- editor protocol v2: librarian + live --- */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* (2026-12-04) A fixed 10 ms wait is below Windows' timer granularity (~15.6 ms) and the mock delivers every
+   push with setTimeout, so a check that waited 10 ms read the pushes before they arrived: "live: PING keeps
+   WATCH on" failed on Windows and passed on Linux. These waits watch the event itself. The bound is the
+   point: a push that never arrives still fails the assertion, it just fails after a second, not after 10 ms. */
+async function until(fn, ms = 1000) {
+  const t0 = Date.now();
+  while (!fn()) {
+    if (Date.now() - t0 > ms) return false;
+    await sleep(4);
+  }
+  return true;
+}
 const js = (x) => JSON.stringify(x);
 /* a mock + Link pair; counts frames sent per cmd and timeouts reported */
 function attachMock(opt, linkOpt = {}) {
@@ -875,7 +887,7 @@ async function editorLive() {
   m.sim.step(3);
   const pend2 = rq(E.req.stepGet(7));
   const s7 = E.parse[C.STEP_GET](await pend2);
-  await sleep(10);
+  await until(() => ev.pushes.some((f) => f.cmd === C.RELOAD) && ev.pushes.some((f) => f.cmd === C.STEP_CHANGED));
   const r = ev.pushes.find((f) => f.cmd === C.RELOAD), sc = ev.pushes.find((f) => f.cmd === C.STEP_CHANGED);
   ok(s7.index === 7 && r && E.parse[C.RELOAD](r.a).preset === rl.preset && sc && E.parse[C.STEP_CHANGED](sc.a).index === 3,
     "live: RELOAD and STEP_CHANGED routed");
@@ -890,7 +902,7 @@ async function editorLive() {
     const oi = E.parse[C.INFO](await o.rq(E.req.info()));
     await E.startWatch(o.rq);
     await o.rq(E.req.preset(1, 2));
-    await sleep(10);
+    await until(() => o.ev.pushes.some((f) => f.cmd === C.RELOAD));
     ok(oi.syncCaps === 0 && oi.fm6 && o.ev.pushes.filter((f) => f.cmd === C.RELOAD).length === 1,
       "live: firmware before the sync tag echoes the editor's PRESET as RELOAD (the editor skips it)");
     o.done();
@@ -901,11 +913,15 @@ async function editorLive() {
     ok(f3.fm6 && f3.fm6.bank === 0 && f3.fm6.caps === 3 && f3.syncCaps === 3, "live: the INFO trailer of 1.0.3: FM6 v2 after the sync tag (no bank, preset patches)");
   }
 
-  /* PING keeps the watch on; without requests it ends */
+  /* PING keeps the watch on; without requests it ends.
+     (2026-12-04) The noSync block above leaves this mock without requests for longer than watchMs, so its WATCH
+     lapses there -- on Linux the block was fast enough to hide it, on Windows the timers round up to ~16 ms and
+     it is not. The check needs an armed watch to have something to keep, so it arms one and says so. */
+  ok(await E.startWatch(rq), "live: WATCH armed again for the PING check");
   for (let i = 0; i < 4; i++) { await sleep(120); await rq(E.req.ping()); }
   let n0 = ev.pushes.length;
   m.sim.knob();
-  await sleep(10);
+  await until(() => ev.pushes.length > n0);
   ok(ev.pushes.length === n0 + 1, "live: PING keeps WATCH on");
   await sleep(320);
   n0 = ev.pushes.length;
@@ -992,7 +1008,7 @@ async function editorTracks() {
   ok(await E.startWatch(rq), "tracks: WATCH on");
   m.sim.track(2);
   m.sim.step(4);
-  await sleep(10);
+  await until(() => ev.pushes.some((f) => f.cmd === C.RELOAD) && ev.pushes.some((f) => f.cmd === C.STEP_CHANGED));
   const rl = ev.pushes.find((f) => f.cmd === C.RELOAD), sc = ev.pushes.find((f) => f.cmd === C.STEP_CHANGED);
   ok(rl && E.parse[C.RELOAD](rl.a).track === 2 && sc && E.parse[C.STEP_CHANGED](sc.a).track === 2 && E.parse[C.STEP_CHANGED](sc.a).index === 4,
     "tracks: RELOAD / STEP_CHANGED carry the selected track");
@@ -1043,14 +1059,14 @@ async function editorMixer() {
   /* the device's TRACKS page: level of the selected track pushes CHANGED; REC arm shows in TRACK */
   m.sim.level(33);
   m.sim.arm(1);
-  await sleep(10);
+  await until(() => ev.pushes.some((f) => f.cmd === C.CHANGED && E.parse[C.CHANGED](f.a).value === 33));
   const ch = ev.pushes.filter((f) => f.cmd === C.CHANGED).map((f) => E.parse[C.CHANGED](f.a)).pop();
   const m3 = await E.mixer.read(rq, info, { pan: PAN });
   ok(ch && ch.scope === 0 && ch.id === 0 && ch.value === 33 && m3.tracks[0].level === 33 && m3.tracks[1].armed === 1 && m3.tracks[0].armed === 0,
     "mixer: device-side level (CHANGED push) and REC arm read back");
   await rq(E.req.track(3));
   m.sim.level(90);
-  await sleep(10);
+  await until(() => ev.pushes.some((f) => f.cmd === C.CHANGED && E.parse[C.CHANGED](f.a).value === 90));
   const chd = E.parse[C.CHANGED](ev.pushes.filter((f) => f.cmd === C.CHANGED).pop().a);
   ok(chd.scope === 0 && chd.id === 0 && chd.value === 90, "mixer: track 4's level on the device pushes its LEVEL (P_LEVEL)");
   /* track 4's demo beat: the DRUM kit's lane hits and accents */
@@ -1092,7 +1108,8 @@ async function editorTrackParam() {
   m.sim.param(2, PAN, 30);
   m.sim.param(3, MUTE, 1);
   m.sim.param(0, PAN, -7);
-  await sleep(10);
+  await until(() => ev.pushes.filter((f) => f.cmd === C.TRACK_CHANGED).length >= 2
+    && ev.pushes.some((f) => f.cmd === C.CHANGED));
   const tc = ev.pushes.filter((f) => f.cmd === C.TRACK_CHANGED).map((f) => E.parse[C.TRACK_CHANGED](f.a));
   const ch = ev.pushes.filter((f) => f.cmd === C.CHANGED).map((f) => E.parse[C.CHANGED](f.a)).pop();
   ok(tc.length === 2 && tc[0].track === 2 && tc[0].id === PAN && tc[0].value === 30 && tc[1].track === 3 && tc[1].id === MUTE && tc[1].value === 1

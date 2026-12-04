@@ -61,7 +61,13 @@ def main():
     priv = TMP / "qg1-release-1.pem"
     pub1 = S.keygen(priv, "qg1-release-1")
     ok(len(bytes.fromhex(pub1)) == 32, "keygen outside the checkout: a 32-byte Ed25519 key")
-    ok(stat.S_IMODE(priv.stat().st_mode) == 0o600, "keygen: the private key is 0600 from the first byte")
+    # (2026-12-04) NTFS has no POSIX mode bits: os.chmod on Windows only toggles the read-only flag, so the
+    # 0600 of a key is not a property this host can show. It is reported as not applicable, never as a pass,
+    # and the POSIX job that runs this file (c-cpp.yml, ubuntu) keeps asserting it.
+    if os.name == "nt":
+        print(f"{'keygen: the private key is 0600 from the first byte':<70} n/a (Windows has no POSIX mode bits)")
+    else:
+        ok(stat.S_IMODE(priv.stat().st_mode) == 0o600, "keygen: the private key is 0600 from the first byte")
     ok(priv.read_bytes().startswith(b"-----BEGIN PRIVATE KEY-----"), "keygen: PKCS#8 PEM")
     refuses("exists", lambda: S.keygen(priv, "qg1-release-1"), "keygen never overwrites a key")
 

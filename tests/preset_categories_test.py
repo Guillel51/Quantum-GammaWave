@@ -68,6 +68,26 @@ if len(nib) != (len(allrows) + 1) // 2:
 if any(base[num] is None for num in {r[1] for r in allrows}):
     fails.append("preset_cats.h has no base for an engine that has sounds")
 
+# (2026-12-04) The generator writes these two files, and Python's text mode turned every newline into CRLF on
+# Windows: `git status` then showed two modified files after a plain `build.generate()`, and the tree publishes
+# SHA-256 hashes of its own files, so a CRLF tree is a tree whose hashes are wrong. Generate into a temporary
+# directory and require LF only -- twice, because the second run must produce the same bytes.
+with tempfile.TemporaryDirectory() as tmp:
+    g.main(tmp)
+    first = {}
+    for rel in ("docs/PRESET_CATEGORIES.md", "web/preset_categories.json"):
+        with open(os.path.join(tmp, rel), "rb") as f:
+            first[rel] = f.read()
+        if b"\r\n" in first[rel]:
+            fails.append("%s carries CRLF: the generator must write LF on every host" % rel)
+        if not first[rel].endswith(b"\n"):
+            fails.append("%s does not end with a newline" % rel)
+    g.main(tmp)
+    for rel, b in first.items():
+        with open(os.path.join(tmp, rel), "rb") as f:
+            if f.read() != b:
+                fails.append("the generator is not deterministic: %s changed on a second run" % rel)
+
 if fails:
     print("PRESET CATEGORY TEST FAILED")
     for f in fails[:20]:

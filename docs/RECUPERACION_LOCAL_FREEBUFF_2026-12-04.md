@@ -322,3 +322,72 @@ No es una corrupción y no cambia ningún commit: `.gitattributes` normaliza a L
 `git status`, `git checkout -- web/preset_categories.json docs/PRESET_CATEGORIES.md` deja el árbol limpio.
 Lo que sí hay que recordar es la regla que este incidente confirma: **cualquier chequeo de hashes en Windows
 se corre sobre el árbol con LF**, o informa de diferencias que no existen.
+
+## 15. Segunda pasada (2026-12-04, sesión autónoma): entorno restaurado y defectos corregidos
+
+Todo lo de esta sección se ejecutó en la máquina del propietario, en `Documents\Quantum-GammaWave`, sobre la
+rama `recovery/freebuff-cloud-2026-12-04`. No hubo hardware, no hubo push, no hubo cambio de versión.
+
+### 15.1 Herramientas, fuera del árbol
+
+Node.js v26.14.0 LTS y clang 23.1.7 (llvm-mingw `x86_64-w64-windows-gnu`) viven en `~/.qg-tools`, junto con
+Pillow 13.0.0, numpy 2.5.5 y fontTools 4.69.1 en el site-packages del usuario. Ninguno necesitó administrador
+y ninguno está dentro del repositorio, así que no engordan el checkpoint de Cloud. `~/.qg-tools/activate.sh`
+los pone en el entorno de una sesión (`PATH` y `$QG_CC`).
+
+### 15.2 `tools/local_session.sh`, el flujo de arranque
+
+Un solo comando imprime rama, commit y limpieza del árbol, dice qué herramientas encontró y corre todo lo que
+el host puede correr (generadores, coherencia, release, tests de Python y de Node). Es el procedimiento de
+`AGENTS.md` §13.
+
+### 15.3 CRLF: corregido en la causa, con prueba
+
+`tools/gen_preset_categories.py` abría los archivos en modo texto, y en Windows eso convierte cada `\n` en
+CRLF: `build.generate()` dejaba dos archivos versionados sucios y sus hashes publicados habrían dejado de
+corresponder. Ahora las tres escrituras (el header, el documento y el JSON) llevan `newline="\n"`, y
+`main(root=...)` acepta un directorio, que es lo que usa la prueba nueva en
+`tests/preset_categories_test.py`: genera en un directorio temporal, exige LF y no CRLF, y exige los mismos
+bytes en una segunda pasada. Medido: `build.generate()` deja `git status` vacío.
+
+### 15.4 Los tests web: la espera era el bug, y había otro
+
+`web/test_web.mjs` esperaba 10 ms fijos después de eventos que el mock entrega con `setTimeout`. La
+granularidad de temporizador de Windows es ~15,6 ms, así que leía los pushes antes de que llegaran. Se
+reemplazaron esas esperas por `until(fn, ms)` (acotado: un push que no llega sigue fallando), y los chequeos
+que afirman que **no** llega nada conservaron su ventana fija, porque eso es lo que miden.
+
+Al instrumentarlo apareció la causa real de `live: PING keeps WATCH on`: el bloque `noSync` anterior deja ese
+mock sin peticiones más tiempo que su `watchMs` (250 ms), así que el WATCH caducaba antes del chequeo. En Linux
+el bloque era lo bastante rápido para taparlo. El chequeo ahora arma el WATCH y lo dice, que es lo que la
+prueba necesita para medir algo. Medido: `node web/test_web.mjs` 3 de 3 verde (antes, 3 de 3 rojo).
+
+### 15.5 Tests obsoletos o de plataforma, corregidos por su causa
+
+| Archivo | Qué pasaba | Corrección |
+|---|---|---|
+| `tests/readme_nav_test.py` | exigía una tabla HTML de tres filas que el README ya no tiene (`git log -S"<table"` muestra que se fue en la reescritura de la línea 3.x): el test estaba rojo contra un README que nunca podría cumplirlo | ahora valida el bloque real de la portada: los cinco accesos en orden, cada destino resuelto, sin EMULADOR ni FLASH FM-1 ni COPYLEFT |
+| `tests/key_custody_test.py` | `0600` del archivo de clave: NTFS no tiene bits POSIX y `os.chmod` en Windows sólo alterna el read-only | en Windows el chequeo se informa `n/a` con el motivo; en POSIX (CI ubuntu) sigue siendo estricto |
+| `tests/restore_test.py` | los dobles de `flashrom` son scripts `sh` y el backend ejecuta el programador directamente: Windows devuelve `WinError 193` | los tres chequeos que ejecutan el doble se informan `n/a` en Windows; el resto corre igual |
+| `tools/fm1_restore.py` | un programador que existe pero no se puede ejecutar (`WinError 193`, binario de otra arquitectura) salía como traceback | se captura `OSError` y se informa `RestoreError("programmer", ...)`: negativa limpia, nunca un restore a medias |
+
+### 15.6 Lo que este host no puede hacer, y por qué no es un fallo
+
+`tests/run_tests.sh` exige `build/gen/preset_pack.h` y `lz4_tables.h`, que `./build.sh` escribe leyendo el
+objeto del compilador pi32v2. Ese compilador (`jieli-linux-toolchains-20260730.1.tar.xz`) es un ELF de Linux;
+esta máquina no tiene WSL ni Docker, el clang del host no tiene target `pi32v2` y los dos headers nunca se
+committearon. No hay sustituto local y no se inventó ninguno: los tests que dependen de artefactos
+(`asset_budget`, `audio_quality_check`, `cpu_vg`, `emu_sync`, `formula_proto_test`, `preflight`,
+`preset_slots`, `ui_pixels`, `xip_gate`) quedan **bloqueados**, no verdes.
+
+La compilación completa la hacen los workflows en Ubuntu: `target.yml` (toolchain JieLi, SDK AC79 pinneado,
+`./build.sh`, presupuestos, manifiesto, emulador) y `emulator.yml` (WASM y smoke test). `target.yml` acepta
+`workflow_dispatch`, así que una rama se puede compilar y medir sin fusionarla:
+`gh workflow run target.yml --ref <rama>`. Para compilar en local hace falta WSL2 (`wsl --install -d Ubuntu`,
+distribución firmada por Microsoft) y un clon dentro del filesystem de WSL.
+
+### 15.7 Autenticación
+
+`credential.helper=manager` con Git Credential Manager 2.9.1 presente: el primer `git push` abre la ventana
+de inicio de sesión del navegador y guarda la credencial en el almacén de Windows. No se pidió ni se escribió
+ninguna clave ni token, y no se hizo push.

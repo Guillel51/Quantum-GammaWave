@@ -235,6 +235,8 @@ phase.** Concretely:
 
 ## 12. Working locally on Windows (recovery of 2026-12-04)
 
+> The procedure to start a session is in §13; §12 records why this checkout looks the way it does.
+
 The copy opened in Freebuff Desktop is `C:\Users\Guille\Documents\Quantum-GammaWave`: a normal clone of
 `https://github.com/Guillel51/Quantum-GammaWave` at `origin/main` = `7b8d7c816e5ce6bf9dea2b2c4b15b02920e59dd2`
 (v3.1.0 + one commit). The Cloud session's recovered tree stays untouched at
@@ -267,3 +269,56 @@ yet: a release that needs them is reported as blocked, never faked.
 which builds and attests through the shared `zvenson/fm1-build` workflow (SHA-256 model, `docs/SIGNING.md`).
 The only local requirement is a push credential for `https://github.com`; reading this public repository is
 anonymous, writing is not.
+
+---
+
+## 13. Starting a local session (the procedure, 2026-12-04)
+
+Four steps, no rediscovery, no Cloud checkpoint:
+
+```bash
+cd /c/Users/Guille/Documents/Quantum-GammaWave      # 1. the main folder, the only working copy
+sh tools/local_session.sh                          # 2. state, then every check this host can run
+#    (--check for the state only, --env to just print PATH/CC for eval)
+```
+
+3. Read what it printed: branch and commit, whether the tree is clean, which tools it found. 4. Develop.
+If a check failed, fix the cause first; the script prints the failing output, not a summary of it.
+
+**Where the tools are, and why there.** Node 26 LTS, llvm-mingw clang and Pillow/numpy/fonttools live in
+`~/.qg-tools` (installed 2026-12-04, no administrator): outside the tree on purpose, so they are never part of
+a commit and never weight the Cloud checkpoint, which is what broke the previous session. `local_session.sh`
+finds them by name (`node-*/`, `llvm-mingw*/`), so a new checkout needs no configuration.
+
+**A generator that dirties the tree is a bug.** `.gitattributes` pins `text=auto eol=lf`; Python's text mode
+still rewrites `\n` to CRLF on Windows, which is why `tools/gen_preset_categories.py` writes with
+`newline="\n"` and `tests/preset_categories_test.py` generates into a temporary directory and requires LF,
+twice, for determinism. Any new generator that writes a tracked file does the same.
+
+**A test that waits for time instead of for the event is a bug.** Windows' timer granularity is ~15.6 ms, so
+a fixed `sleep(10)` after a `setTimeout`-delivered push reads the pushes before they arrive: `live: PING keeps
+WATCH on` failed here for weeks and passed on Linux. `web/test_web.mjs` now waits with `until(fn, ms)` —
+bounded, so a push that never arrives still fails — and a check that asserts *nothing* arrives keeps its fixed
+window, because that is what it measures. The same PING check also re-arms WATCH: the block before it leaves
+the mock idle for longer than `watchMs`, which is a property of the test's sequencing, not of the firmware.
+
+**What is blocked here, and the two supported ways around it.** `tests/run_tests.sh` needs
+`build/gen/preset_pack.h` and `lz4_tables.h`, which `./build.sh` writes from the target compiler's own
+object; that compiler (`jieli-linux-toolchains-*.tar.xz`) is a **Linux ELF** and this host has no WSL and no
+Docker. Host clang has no `pi32v2` target and the two headers were never committed, so there is no local
+substitute — a red here is a blocked requirement, reported as blocked.
+
+- **CI does the full build, no merge required.** `target.yml` accepts `workflow_dispatch`, so a branch can
+  be built and its budgets checked before anything reaches `main`:
+  `gh workflow run target.yml --ref <branch>` (or the Actions tab: Run workflow). The artefact is
+  `ac791n-<sha>`, and `emulator.yml` does the same for the WASM. Neither needs a local toolchain.
+- **WSL2, if the work needs a local target build.** `wsl --install -d Ubuntu` (the Microsoft-signed
+  distribution; never an image from anywhere else), then a clone **inside** the WSL filesystem -- not
+  `/mnt/c`, whose I/O makes the render sweep unusable -- and `tools/setup_env.sh` there, which puts the
+  toolchain in `~/.jieli/toolchain` and the SDK in `~/fw-AC79_AIoT_SDK`. The Windows checkout stays the
+  place where edits and commits happen; WSL is a compiler, not a second tree.
+
+**The first push.** Git Credential Manager 2.9.1 is installed with `credential.helper=manager`, so
+`git push -u origin <branch>` opens the browser sign-in and stores the credential in Windows' credential
+vault. Nothing is asked for in chat, no token is written to a file, and no push happens without that
+interaction. Reading, cloning and committing need no credential at all.

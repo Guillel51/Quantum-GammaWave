@@ -256,7 +256,13 @@ def flashrom_restore(programmer, raw):
         img, back = Path(tmp) / "image.bin", Path(tmp) / "readback.bin"
         img.write_bytes(raw)
         for args in (("-w", str(img)), ("-r", str(back))):
-            r = subprocess.run([exe, "-p", programmer, *args], capture_output=True, text=True)
+            try:
+                r = subprocess.run([exe, "-p", programmer, *args], capture_output=True, text=True)
+            except OSError as e:
+                # (2026-12-04) A programmer that exists but cannot be executed -- a shell script on Windows,
+                # a binary for another architecture -- raised straight out of main() as a traceback. It is
+                # the same failure as a missing one: a clean refusal, never a half-done restore.
+                raise RestoreError("programmer", f"{exe} could not be executed: {e}")
             if r.returncode:
                 tail = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["no output"]
                 raise RestoreError("programmer", f"flashrom -p {programmer} {args[0]} failed "
