@@ -209,8 +209,10 @@ jobs:
       # without the physical NOR id. test_web.mjs counts the frames the simulated FM-1 receives, and
       # preflight_test.py does the same for the CLI (including a direct Updater.write()).
       - name: the install gate cannot be bypassed (CLI and web)
+        # (2026-12-04) no `continue-on-error`: a gate that can fail while the run stays green is not a gate.
+        # host tests run the same six files under `sh tests/run_tests.sh`, so a real regression is caught there
+        # too -- this step exists to keep the evidence next to the emulator, not to be the only one that sees it.
         if: steps.tc.outcome == 'success' || always()
-        continue-on-error: true
         run: |
           node web/test_web.mjs
           node web/test_verify_only.mjs

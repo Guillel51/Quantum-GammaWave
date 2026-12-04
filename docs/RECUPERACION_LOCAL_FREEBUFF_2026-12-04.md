@@ -171,7 +171,9 @@ Ejecutadas, con su resultado real:
 1. **v3.2.0 vs v3.1.0.** El `README.md` recuperado declara `v3.2.0`; `FELUCCA_VERSION`,
    `site/firmware/versions.json`, `release/` y el pie del sitio siguen en `3.1.0`. No existe un tag
    `v3.2.0` en el remoto (`git ls-remote --tags` no lo devuelve). Por tanto **v3.2.0 no es una
-   release publicada**: es una identificación declarada de más. No se corrigió, según lo pedido.
+   release publicada**: es una identificación declarada de más.
+   **Corregido el 2026-12-04:** `README.md` vuelve a `v3.1.0`, que es la entrega real; no se inventó una
+   3.2.0 para tapar la discrepancia.
 2. **`UI_RAISE_PCT`.** `tools/gen_ui_palettes.py` dice 16, pero `firmware/src/ui_palettes.h` sigue con
    `#define UI_RAISE_PCT 12`. El cambio del generador sólo se materializa al regenerar
    (`build/gen/ui_palettes.h` en la próxima compilación). No se regeneró aquí: cambiaría la UI más
@@ -197,11 +199,10 @@ manifiestos, `release/*.fwsc` y `site/firmware/*.fwsc` siguen dentro (las dos ú
 
 ## 10. Pendientes que requieren decisión del propietario
 
-- **Push**: no se hizo. La rama `recovery/freebuff-cloud-2026-12-04` es local; publicarla es decisión
-  del propietario.
+- **Push**: hecho. La rama `recovery/freebuff-cloud-2026-12-04` está publicada y su contenido se integra en
+  `main`; el flujo normal vuelve a ser commit y push directo a `main` (AGENTS.md §2/§14).
 - **Release**: no se creó ni se cambió ninguna versión, tag ni release (lo pedía esta recuperación).
-- **v3.2.0**: decidir si el README vuelve a `v3.1.0` o si se prepara una release 3.2.0 real con su
-  bump, paquete, manifiestos y sitio.
+- ~~**v3.2.0**~~: resuelto a favor de `v3.1.0` (no hay entrega de firmware 3.2.0 que publicar).
 - **`UI_RAISE_PCT`**: decidir si se regenera la paleta (cambia la UI en todas las pantallas) o si el
   cambio del generador espera a la próxima fase.
 - **Prueba de píxeles de `gfx.c`**: instalar un compilador de host para correr `ui_pixels.py` y los
