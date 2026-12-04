@@ -31,3 +31,10 @@ release/emu/fonts/
 /artifacts/
 wt/
 .venv/
+
+# third-party SDKs and toolchains unpacked inside the checkout instead of their $HOME defaults
+# (tools/setup_env.sh: $HOME/emsdk, $HOME/fw-AC79_AIoT_SDK, $HOME/.jieli/toolchain). Inputs to a
+# build, gigabytes of vendor tree, never part of what the commit is -- the same reason .tools/ is above.
+/emsdk/
+/fw-AC79_AIoT_SDK/
+/.jieli/

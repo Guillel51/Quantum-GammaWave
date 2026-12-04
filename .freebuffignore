@@ -1,0 +1,47 @@
+# .freebuffignore — what the Freebuff Cloud checkpoint must never archive.
+#
+# Verified, not assumed: Freebuff Desktop 0.0.209 reads this file from the project root with the
+# `ignore` matcher (resources/orchestrator/orchestrator.js, the archive walk that lists a folder's
+# files), layer by layer per directory, on top of .gitignore. The Cloud limits that this file exists
+# for are in the same binary: a 4 GiB compressed archive, 16 GiB expanded and 200 000 files.
+# A `!pattern` line is a force-include, for a config file that must travel even though it is ignored.
+#
+# The rule this list follows: nothing here is source, documentation, a test, a manifest, a released
+# artefact or a real change. It is only output a build rewrites and a third-party toolchain that is
+# downloaded again with one command (tools/setup_env.sh). If a line here could hide something the
+# firmware needs to be rebuilt from this tree, the line is wrong.
+
+# Regenerable build output: build.py writes build/gen (tables, fonts, palettes), build/host (the
+# native test binaries) and build/emu (the WebAssembly emulator). It was 16.1 GB in the Cloud
+# session that hit the 4 GiB checkpoint limit, and every byte of it is reproduced by ./build.sh.
+build/
+
+# Unpacked pi32v2 toolchain when it sits inside the checkout instead of $HOME/.jieli/toolchain.
+.tools/
+
+# Emscripten 6.0.11 (~4.5 GB measured in the blocked Cloud session). setup_env.sh installs it in
+# $HOME/emsdk; this covers a copy unpacked inside the tree.
+emsdk/
+
+# The JieLi AC79 SDK (~3 GB measured in the blocked Cloud session): a clone of the vendor tree,
+# pinned by tools/setup_env.sh. Never edited here, never part of a QG commit.
+fw-AC79_AIoT_SDK/
+
+# The pi32v2 toolchain under its default $HOME name, when a copy lives inside the checkout.
+.jieli/
+
+# Downloadable dependencies and interpreters.
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Local test and build logs, scratch renders, audit copies and worktrees.
+.build-logs/
+artifacts/
+.shots/
+audit_external/
+wt/
+
+# The packaging step copies the emulator page's own webfont here: build output, not source.
+release/emu/fonts/
