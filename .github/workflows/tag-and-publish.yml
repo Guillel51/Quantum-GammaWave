@@ -249,6 +249,15 @@ jobs:
               say "  $V: not tagged, nothing to attest"
               continue
             fi
+            # (2026-12-04) A TAG FROM BEFORE THE PIPELINE CANNOT BE ATTESTED BY IT. release.yml builds the tag's
+            # own tree; v1.3.6 predates tools/requirements.txt, so the install had nothing to read and the build
+            # died on the first import that needed a wheel (fontTools). That dispatched run failed on every push
+            # to main, forever, next to a healthy tree. Skipping is the honest answer: nothing to attest, and the
+            # reason is written here instead of a red run nobody can fix.
+            if ! git cat-file -e "$V:tools/requirements.txt" 2>/dev/null; then
+              say "  $V: predates tools/requirements.txt in its own tree, so this pipeline cannot build it -- skipped"
+              continue
+            fi
             runs=$(gh run list --repo "$REPO" --workflow=release.yml --limit 100 --json name,status,conclusion \
                      --jq "[.[] | select(.name == \"release $V\") | .status + \"/\" + (.conclusion // \"-\")] | join(\" \")" 2>&1)
             case " $runs " in
