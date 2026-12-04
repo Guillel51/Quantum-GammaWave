@@ -233,7 +233,9 @@ static uint16_t ux_shade(uint16_t c, int32_t pct)
  * colour is introduced; the percentages are small on purpose. A light palette keeps its paper (ux.light),
  * and GREY keeps every ink on the grey line (the whole screen is checked for it, tests/ui_test.c). */
 #define UI_DEEP_BG_PCT 16      /* the background, that much darker */
-#define UI_DEEP_SURF_PCT 5     /* the surface, a third as much: the step to the background widens */
+#define UI_DEEP_SURF_PCT 13    /* (FASE 1/6) was 5: the surface now sits a visible step under the ink instead of
+                                * almost on the background, so a card, a bay and a list row read as raised panels and the
+                                * page behind them reads as recessed -- the same tokens, no extra draw */ 
 #define UI_VIVID_PCT 18        /* the theme and the accent, that much further from their luma */
 static uint16_t ux_sat(uint16_t c, int32_t pct)
 {
@@ -897,10 +899,13 @@ static uint16_t plate_ramp_at(int32_t k, int32_t n, uint16_t hi, uint16_t lo)
 static void cv_plate_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
 {
     int32_t k, n;
-    cv_rect(x + r, y, w - 2 * r, 1, ux_mix(c, T_LINE, 55));           /* the frame */
-    cv_rect(x + r, y + h - 1, w - 2 * r, 1, ux_mix(c, T_LINE, 38));
-    cv_rect(x, y + r, 1, h - 2 * r, ux_mix(c, T_LINE, 48));
-    cv_rect(x + w - 1, y + r, 1, h - 2 * r, ux_mix(c, T_LINE, 48));
+    /* (FASE 1/6) THE RIM HAS A LIGHT SIDE AND A SHADE SIDE. The top edge takes a little of the text colour (a lit
+     * bezel) and the foot goes the other way, so a plate is not framed by four equal lines: light falls from above
+     * on every page of every palette, which is what makes the ramp under it read as depth instead of as a wash. */
+    cv_rect(x + r, y, w - 2 * r, 1, ux_mix(c, T_TEXT, 15));          /* the frame, lit */
+    cv_rect(x + r, y + h - 1, w - 2 * r, 1, ux_mix(c, T_BG, 58));     /* its foot, shaded */
+    cv_rect(x, y + r, 1, h - 2 * r, ux_mix(c, T_LINE, 52));
+    cv_rect(x + w - 1, y + r, 1, h - 2 * r, ux_mix(c, T_BG, 44));
     cv_rect(x + r + 2, y, 10, 1, T_ACCENT);                           /* the mark, as LINE's modules have */
     cv_rect(x, y + r + 2, 1, 8, T_ACCENT);
     /* (FASE 3) THE PLATE IS A GRADIENT, one row per pixel: a lit top (a little of T_TEXT mixed in) down to a
@@ -915,7 +920,7 @@ static void cv_plate_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
      * row it replaced, and a slightly textured row instead of four visible steps. Cards keep the banded
      * ramp, which is where the depth reads. */
     if (h < 24) {
-        gw_dither(x + 1, y + 1, w - 2, h - 2, ux_mix(c, T_TEXT, 4), ux_mix(c, T_BG, 74), 50);   /* (FASE 4) */
+        gw_dither(x + 1, y + 1, w - 2, h - 2, ux_mix(c, T_TEXT, 9), ux_mix(c, T_BG, 82), 50);   /* (FASE 1/6) */
         return;
     }
     n = (h - 2 + 1) / 2;
@@ -930,7 +935,7 @@ static void cv_plate_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
          * result is one quiet surface with a lit edge -- a gradient, not a wash -- and it is the same primitive
          * for all 191 screens. cv_plate_rows and cv_plate_cut_ground carry the same numbers: a strip repainted
          * alone has to leave the surface the full pass leaves. */
-        uint16_t hi = ux_mix(c, T_TEXT, 4), lo = ux_mix(c, T_BG, 74), g = plate_ramp_at(0, n, hi, lo);
+        uint16_t hi = ux_mix(c, T_TEXT, 9), lo = ux_mix(c, T_BG, 82), g = plate_ramp_at(0, n, hi, lo);   /* (FASE 1/6) */
         int32_t r0 = 0, bh = (h - 2) / n;
         for (k = 1; k < n; k++) {
             uint16_t gn = plate_ramp_at(k, n, hi, lo);
@@ -951,7 +956,7 @@ static void cv_plate_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
 static void cv_plate_rows(int32_t x, int32_t y0, int32_t y1, int32_t w, int32_t h, uint16_t c)
 {
     int32_t n = h >= 24 ? (h - 1) / 2 : (h > 6 ? 4 : 1), bh, k, a, b;
-    uint16_t hi = ux_mix(c, T_TEXT, 4), lo = ux_mix(c, T_BG, 74);   /* (FASE 4) the numbers of cv_plate_ground */
+    uint16_t hi = ux_mix(c, T_TEXT, 9), lo = ux_mix(c, T_BG, 82);   /* (FASE 1/6) the numbers of cv_plate_ground */
     if (w < 3 || h < 3 || n < 1)
         return;
     bh = (h - 2) / n;
@@ -971,7 +976,7 @@ static void cv_plate_rows(int32_t x, int32_t y0, int32_t y1, int32_t w, int32_t 
 static void cv_plate_cut_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
 {
     int32_t j, n = h > 7 ? (h - 4 + 1) / 2 : 1, y0 = 0, w0 = -1;
-    uint16_t hi = ux_mix(c, T_TEXT, 8), lo = ux_mix(c, T_BG, 74), g = 0;   /* (FASE 4) as cv_plate_ground */
+    uint16_t hi = ux_mix(c, T_TEXT, 11), lo = ux_mix(c, T_BG, 82), g = 0;   /* (FASE 1/6) as cv_plate_ground */
     for (j = 0; j <= h - 4; j++) {
         int32_t dy = j + 2, db = h - 3 - j;                  /* rows to the plate's top and to its foot */
         int32_t d = dy < db ? dy : db, in = d < r ? r - d : 0;
@@ -1288,7 +1293,7 @@ static void ux_ambient(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t seed
         if (bx + bw > x + w)
             bx = x + w - bw;
         cv_rect(bx, by, bw, bh, body);
-        cv_rect(bx, by, bw, 1, ux_mix(body, d == 2 ? T_ACCENT : T_TEXT, d == 2 ? 45 : 22));   /* the lit top */
+        cv_rect(bx, by, bw, 1, ux_mix(body, d == 2 ? T_ACCENT : T_TEXT, d == 2 ? 62 : 30));   /* (FASE 1/6) the lit top */
         cv_rect(bx, by + bh - 1, bw, 1, ux_mix(body, T_INK, 60));                            /* the foot */
         cv_rect(bx, by + 1, 1, bh - 2, ux_mix(body, T_TEXT, d == 2 ? 26 : 12));               /* the near side */
     }
@@ -1299,7 +1304,7 @@ static void ux_ambient(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t seed
         int32_t sp = (int32_t)d + 1, sz = (int32_t)d + 1;
         int32_t px = x + (int32_t)((hs >> 8) % (uint32_t)w);
         int32_t py = y + (int32_t)(((hs >> 20) + t * (uint32_t)sp * 3u) % (uint32_t)h);
-        cv_rect(px, py, sz, sz, ux_mix(T_BG, T_ACCENT, 16 + (int32_t)d * 14));
+        cv_rect(px, py, sz, sz, ux_mix(T_BG, T_ACCENT, 20 + (int32_t)d * 18));   /* (FASE 1/6): the field reads */
     }
 }
 /* (FASE 6) A RAMP BETWEEN TWO COLOURS, in `n` solid bands. ux_ground_bands walks two of the palette's own

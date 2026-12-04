@@ -1,3 +1,30 @@
+## v3.1.0 — FASE 1/6: profundidad global de las superficies, con el mapa de memoria medido
+
+La primera pasada visual de la ronda nueva se hizo en las primitivas compartidas y no cuesta un byte de
+imagen: las 191 pantallas y las 22 paletas se mueven juntas.
+
+- **Profundidad de superficie**: `UI_DEEP_SURF_PCT` 5 → 13 (el panel se separa del fondo), el borde superior
+de un panel pasa de `LINE` 55 % a `TEXT` 15 % y su pie de `LINE` 38 % a `BG` 58 % (luz desde arriba a la
+izquierda), la cresta del degradado de `TEXT` 4 % a 9 % con el pie a `BG` 82 %, y el rank ambiental del
+fondo sube su rim al 62 % con el polvo más presente. Mismo lenguaje, misma identidad: no entra ningún
+color nuevo ni se cambia la función de ningún mando.
+- **Medido, no estimado**: HOME 27,5 % de píxeles distintos, MENU 49,1 %, EDIT ANALOG 68,7 % (QUANTUM),
+con 0 hallazgos de lint, 0 tintas sobre su propio color, 0 píxeles GREY/MONO fuera de gris y 4 149 316
+medidas de alineación sin desvíos. El enlace AC791N queda igual: imagen 581 520 B (2 786 libres), RAM
+93 644 B, POOL 9 056 libres, LOWBUF 1 356 libres.
+- **Auditoría de RAM/SRAM/POOL/LOWBUF** en `docs/FASE1_6_RAM_VISUAL_2026-12-04.md`, sobre el mapa real del
+build: las seis ventanas con su usado, su tope y su suelo; los diez objetos mayores por región; y lo que se
+midió y **no** da bytes (reempaquetado LZ4 con `CHAIN` 96 → 1024 = 0 B; fusionar los cuatro buffers de
+3 840 B cambia comportamiento; las tablas constantes a XIP cuestan el recurso más escaso). La única palanca
+con evidencia sigue siendo empaquetar la cara S por glifo (~2 100 B de XIP por ~200 B de RAM), que es una
+reescritura del camino de texto y no se tomó en esta fase.
+- **README**: la línea de versión decía `v3.0.6` y ahora la escribe la versión real. El `release/build-manifest.json`
+que seguía nombrando v2.7.0 se regenera con este paquete (`make_release.py --sync`).
+
+Verificación: `./build.sh --release 3.1.0`, `resources_test` (14/14), `target_budget`, `ui_render` con sus
+barridos, `ui_pixels` re-basado a propósito, `install_test`, las suites web, `make_release.py --check` y
+`coherence_check.py`.
+
 ## v3.0.11 — SYNC completo, SUB con su nivel real y el piso de reserva en 2 548 B
 
 `ANALOG > SYNC` tenía el dibujo a medias: mostraba el cruce de las dos ondas pero no las dos perillas que la página
