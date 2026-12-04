@@ -81,7 +81,13 @@ jobs:
         git checkout -q "refs/tags/$V"
         test "$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c | head -1)" = "$V"
         echo "building $(git describe --tags --always) ($(git rev-parse HEAD))"
-        python3 -m pip install --quiet -r tools/requirements.txt
+        # (2026-12-04) a backfilled tag can predate this file: v1.3.6 has no tools/requirements.txt, so the
+        # install failed on every push that re-dispatched it, forever. Nothing to install is not a failure.
+        if [ -f tools/requirements.txt ]; then
+          python3 -m pip install --quiet -r tools/requirements.txt
+        else
+          echo "$(git describe --tags --always) predates tools/requirements.txt: nothing to install"
+        fi
         ./build.sh --release "${V#v}"
       packages: build/*.fwsc
       # blocking: the host suite, then the installer, the package bounds and the provenance gate. A
