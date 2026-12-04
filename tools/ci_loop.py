@@ -119,6 +119,33 @@ def interesting(text, limit=12):
     return out[-limit:]
 
 
+def artifact_zip(api, artifact_id):
+    """an artefact's zip is a 302 to a pre-signed URL, and that URL rejects our Authorization header (401)"""
+    req = urllib.request.Request(API + "/repos/%s/actions/artifacts/%s/zip" % (api.repo, artifact_id))
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("Authorization", "Bearer " + api.tok)
+    opener = urllib.request.build_opener(NoRedirect)
+    try:
+        with opener.open(req, timeout=120) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        if e.code not in (301, 302, 303, 307, 308):
+            return e.code, b""
+        location = e.headers.get("Location")
+    if not location:
+        return 0, b""
+    try:
+        with urllib.request.urlopen(location, timeout=300) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def verify_artifacts(api, runs, sha):
     """an emulator artefact carries manifest.json: its commit must be this one, not another tree's"""
     bad = 0
@@ -129,7 +156,7 @@ def verify_artifacts(api, runs, sha):
         for a in d.get("artifacts", []):
             if not a["name"].startswith("emulator-"):
                 continue
-            status, payload = api.call("/repos/%s/actions/artifacts/%s/zip" % (api.repo, a["id"]), raw=True)
+            status, payload = artifact_zip(api, a["id"])
             if status != 200:
                 print("  artefact %s: cannot download (HTTP %s)" % (a["name"], status))
                 bad += 1
@@ -142,9 +169,13 @@ def verify_artifacts(api, runs, sha):
                 bad += 1
                 continue
             got = str(m.get("commit", ""))
-            ok = got and sha.startswith(got) or got.startswith(sha[:12])
-            print("  artefact %s: manifest commit %s, wasm %d B, %s"
-                  % (a["name"], got or "(none)", int(m.get("wasm_bytes") or 0), "ok" if ok else "MISMATCH"))
+            # the name is `emulator-<sha>`, and on a pull_request run that sha is the merge commit: what must
+            # never happen is an artefact named for one commit that carries another commit's manifest
+            named = a["name"].split("-", 1)[1] if "-" in a["name"] else ""
+            ok = bool(got) and bool(named) and (got.startswith(named[:12]) or named.startswith(got[:12]))
+            note = "" if got.startswith(sha[:12]) else " (a PR's merge commit, not this commit)"
+            print("  artefact %s: manifest commit %s, wasm %d B, %s%s"
+                  % (a["name"], got or "(none)", int(m.get("wasm_bytes") or 0), "ok" if ok else "MISMATCH", note))
             bad += 0 if ok else 1
     return bad
 
@@ -160,7 +191,12 @@ def main():
     ap.add_argument("--rerun-failed", action="store_true", help="re-run the failed jobs once, then exit")
     a = ap.parse_args()
 
+    # the API's head_sha filter is an exact match: a short sha returns 0 runs and looks like "no run started"
     sha = a.sha or head_sha()
+    if sha and not (len(sha) == 40 and all(c in "0123456789abcdef" for c in sha)):
+        r = subprocess.run(["git", "rev-parse", sha], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            sha = r.stdout.strip()
     if not sha:
         raise SystemExit("ci_loop: no commit (not a git tree?)")
     tok = token()
