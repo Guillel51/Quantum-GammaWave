@@ -6,7 +6,7 @@
 
 **Five synth tracks and a drum machine. Twelve voices. Ten engines. One M-VAVE FM-1.**
 
-`v3.1.0` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
+`v3.2.0` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
 
 [**Portal**](https://guillel51.github.io/Quantum-GammaWave/) ·
 [**Web Emulator**](https://guillel51.github.io/Quantum-GammaWave/emulator/) ·
@@ -218,6 +218,22 @@ sh web/emu/build.sh
 - Twelve voices are validated by the host suite and the static CPU budget as well as by playing on those units;
   no blind listening test of the stealing order is claimed.
 - No secure boot, no DRM, no vendor material in the packages.
+
+## Support Quantum GammaWave
+
+Quantum GammaWave es un proyecto independiente de firmware y herramientas para el M-VAVE FM-1. Tu aporte
+voluntario ayuda a mantener el desarrollo, mejorar el sonido, incorporar nuevas funciones, renovar la interfaz,
+realizar pruebas y mantener las herramientas y el ecosistema del proyecto.
+
+Cada contribución es bienvenida y ayuda a que el proyecto siga creciendo. ¡Muchas gracias por apoyar Quantum
+GammaWave!
+
+[**Donar con Mercado Pago**](https://link.mercadopago.com.uy/quantumgammawave)
+
+The same link is the only support channel published in [`.github/FUNDING.yml`](.github/FUNDING.yml) and on the
+[portal](https://guillel51.github.io/Quantum-GammaWave/#apoyo): there is no GitHub Sponsors account, and no
+other processor is offered. Free software, GPL-3.0-only: donating changes nothing about what you can use, and
+is never required.
 
 ## Credits and licence
 

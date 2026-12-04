@@ -236,7 +236,9 @@ static uint16_t ux_shade(uint16_t c, int32_t pct)
 #define UI_DEEP_SURF_PCT 13    /* (FASE 1/6) was 5: the surface now sits a visible step under the ink instead of
                                 * almost on the background, so a card, a bay and a list row read as raised panels and the
                                 * page behind them reads as recessed -- the same tokens, no extra draw */ 
-#define UI_VIVID_PCT 18        /* the theme and the accent, that much further from their luma */
+#define UI_VIVID_PCT 24        /* (FASE 2/6, was 18) the theme and the accent sit further from their luma: the bright
+                                * zones of every gradient gain the saturation the Quantum look asks for, and the values,
+                                * curves and meters of all 191 screens follow together. No channel is re-hued. */
 static uint16_t ux_sat(uint16_t c, int32_t pct)
 {
     int32_t r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
@@ -1204,9 +1206,19 @@ static void gw_dither(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t a, ui
         cv_rect(x, y, w, h, b);
         return;
     }
-    for (j = 0; j < h; j++)
+    /* (FASE 2/6) ONE FILL A ROW, THEN ONLY THE PIXELS THAT TAKE `b`. This loop painted every pixel of the band
+     * with its own cv_rect -- a fill call, a clip and a store each -- and it is the body of HOME's ground and of
+     * every short plate's fill: 111 279 px filled on HOME's own static frame, most of them here. The pattern is
+     * the same, pixel for pixel: a row is painted `a` in one run and then the bayer positions that pass the
+     * threshold are set. Fewer calls, the same bytes, and tests/ui_pixels (every frame of the sweep, hashed)
+     * is the proof that not one pixel moved. */
+    for (j = 0; j < h; j++) {
+        const uint8_t *bay = BAY + (j & 3) * 4;
+        cv_rect(x, y + j, w, 1, a);
         for (i = 0; i < w; i++)
-            cv_rect(x + i, y + j, 1, 1, (int32_t)BAY[(j & 3) * 4 + (i & 3)] * 100 / 16 < pct ? b : a);
+            if ((int32_t)bay[i & 3] * 100 / 16 < pct)
+                cv_pset(x + i, y + j, b);
+    }
 }
 /* (FASE 3) THE GROUND, ROW BY ROW. (3.6) put a shared band primitive here, ux_ground_bands, for HOME's views
  * and FX > BUSES' blocks; nothing ended up calling it -- its ramp jumps once every h/n rows, and that is what read

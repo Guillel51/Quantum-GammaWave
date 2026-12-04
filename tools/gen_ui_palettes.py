@@ -100,7 +100,7 @@ PAL_TAG = 64                       # stored id = PAL_TAG + index; below 20: an o
 REC_DARK, REC_LIGHT = (255, 72, 72), (190, 24, 40)
 QR_LIGHT, QR_DARK, CRASH_BG, CRASH_INK = (255, 255, 255), (0, 0, 0), (160, 0, 0), (255, 255, 255)
 PCT = {"MID": 70, "DIM": 42, "LINE": 18, "SEL": 80, "TINT": 12, "KEY": 78}
-RAISE_PCT = 12                     # SURF -> TEXT
+RAISE_PCT = 16                     # SURF -> TEXT (FASE 2/6: 12 -> 16, controls read as raised)
 
 
 def to565(c, exact=False):
