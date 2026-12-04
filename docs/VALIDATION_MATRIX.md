@@ -4362,3 +4362,62 @@ Detalle y cifras: `docs/XIP_AUDIT.md`, generado por `tools/xip_audit.py` desde e
 | Suite completa | **PARCIAL** | `build/tests_full.log`: 0 fallos nuevos; quedan `text_spacing` (0,258 px en «Gl», límite 0,25, ya documentado en fase 2) y `cloud_hot` (6,1 dB vs 6,0 en FREEZE+RATE 127, sin clamp ni click). Se reportan, no se relajan | HOST |
 | Memoria/CPU | **PASS** | RAM 75 600 B (22 704 libres), POOL 24 352 libres, LOWBUF 28 488 B, RAMTEXT 20 596 B, NOINIT 124 libres, XIP 576 552 B (7 060 libres); BLOCK_PATH +4 % del límite +10 % | TARGET |
 | Unidad física | **N/A** | No se tocó ni se midió el FM-1 del propietario | — |
+
+## 39. Recuperación 2026-12-04 — `main` en verde, y el build atestiguado del tag v3.1.0 bloqueado
+
+Registro de la sesión de recuperación de `docs/RECUPERACION_LOCAL_FREEBUFF_2026-12-04.md`. Lo que sigue se
+leyó de la API de Actions y del árbol, no de un informe anterior. Clases: `[CI]` ejecutado por GitHub Actions
+sobre el SHA nombrado, `[HOST]` ejecutado en esta máquina, `[STATIC]` inspeccionado sin ejecutar.
+
+**Árbol:** `main` = `bebb085c`, limpio (`git status --porcelain` vacío), sin ramas temporales.
+
+| Comprobación | Estado | Evidencia | Clase |
+|---|---|---|---|
+| Suite de host en `main` | **verde, 0 FAILED** | run `47411958052` (`host tests`), todos los grupos; los únicos `SKIPPED` imprimen su motivo (emcc, `FM1_REAL_DUMP`, restore V15, bancos de presets vacíos) | `[CI]` |
+| Build de destino en `main` | **verde** | run `47411957804` (`target build`) | `[CI]` |
+| Emulador en `main` | **verde** | run `47411957675` (`emulator`) | `[CI]` |
+| Coherencia paquete/manifiesto/sitio/emulador | **verde** | run `47411957563` (`coherence`) | `[CI]` |
+| `tag and publish` en `main` | **verde** | run `47411957658`: no hay tag nuevo que crear y el gate de versión no declara entrega | `[CI]` |
+| `ci-diag` (copia el log del run a `ci/log/`) | **verde** | runs `47412070237` y `47412883745` | `[CI]` |
+| Presupuestos medidos sobre el ELF de CI | **dentro de ventana** | XIP 581 536/585 728 (libre 4 192), RAMTEXT 3 940/10 416, `.data+.bss` 93 644/98 304, LOWBUF 31 412/32 768, POOL 311 456/320 512, NOINIT 15 696/15 696 | `[CI]` (artefacto `felucca-elf`) |
+| `tools/coherence_check.py`, `tools/make_release.py --check`, `tools/site_check.py` contra el origen en vivo | **verde** | «all checks passed»; los generadores son idempotentes (árbol limpio tras ejecutarlos) | `[HOST]` |
+| Automatización | **operativa y documentada** | `tools/ci_loop.py` (espera el SHA exacto con tope, sigue el redirect firmado de logs y artefactos, `--verify-artifacts`, `--rerun-failed` una vez) + `AGENTS.md` §2/§14: push directo a `main`, un solo escritor | `[HOST]` |
+
+### El único rojo, y por qué no se puede cerrar
+
+| Comprobación | Estado | Evidencia | Clase |
+|---|---|---|---|
+| `release v3.1.0` (run `47412029530`) | **BLOQUEADO** | `gate` success; `build / build` **failure** en el paso `Tests`, etapa `host suite` (12 min), pasos siguientes `skipped`; `verify` no se ejecutó | `[CI]` |
+
+El run se despacha sobre `main` (`head_sha` `bebb085c`), pero su primer paso hace
+`git fetch refs/tags/v3.1.0` + `git checkout refs/tags/v3.1.0`: construye y prueba el árbol del tag, que es
+`5455d4ce` (2026-12-04 03:46:47Z), no el de `main`. Ese árbol es **anterior** a los commits que volvieron a
+medir sus propias líneas base, así que su suite es roja por construcción:
+
+| Archivo en el árbol del tag | Qué dice el tag | Qué se midió después | Commit |
+|---|---|---|---|
+| `tests/asset_budget.py` | techo `preset-data` = 20 KiB | el banco 3.0 empaqueta **26 970 B** (18 567 → 26 970, +8 403 B): el techo llevaba rojo desde que aterrizó el banco; se sube a 28 KiB | `98e9d257` |
+| `tests/module_budget.json` | techos congelados en v2.42.42 | siete módulos por encima, **+1 990 B** en total, con XIP libre 4 192 B (la ventana real no estaba apretada); se re-basa sobre el ELF de CI | `4b6e4016` |
+| `tests/golden.txt`, `tests/ui_pixels.txt` | goldens anteriores a la recuperación de los cinco cambios del Cloud | regenerados con el renderer del runner | `a93703e0`, `fd605f45` |
+| `tests/morph_depth.c`, `tests/descdump.c` | `graph_morph` y descriptor anteriores | actualizados a la firma y al descriptor sin unidad | `ed7de7c5`, `fd605f45` |
+
+Lo que el log público **no** da: el detalle de las líneas que fallaron. El helper de etapas del workflow
+compartido imprime `FAILED: host suite -- the failing lines, then the last 20`, pero tanto `echo "$bad"` como
+`tail -20` salieron vacíos y la anotación sólo lleva `Process completed with exit code 1`. Por eso los checks
+concretos se identifican por las líneas base del propio árbol del tag (tabla de arriba), no se releyeron de ese
+log.
+
+No hay arreglo compatible: mover el tag es force-push (prohibido) y regenerar sus goldens o subir sus techos
+exigiría escribir en el pasado; una entrega de firmware no existe porque `firmware/src` no cambió en toda la
+recuperación. **Se reporta bloqueado, nunca GO.** El camino compatible es la próxima entrega de firmware, que
+mueve la versión y con ella el tag que `release.yml` reconstruye; la release v3.1.0 y sus artefactos quedan
+publicados como historia, sin reescribirse.
+
+### Lo que esta sesión no ejecutó
+
+Nada sobre un FM-1 (ni escritura, ni borrado, ni recuperación): no hay unidad conectada y no se tocó la del
+propietario. `./build.sh`, `tests/run_tests.sh` de destino, `web/emu/build.sh` y los `web/test_*.mjs` no se
+corrieron aquí: esta máquina no tiene el toolchain pi32v2 ni `emcc`, y WSL/Docker no están disponibles; por eso
+todas las cifras de destino de esta sección son artefactos de CI y no mediciones locales. Tampoco se abrió un
+navegador contra el sitio: `site_check.py` valida HTML, enlaces y coherencia de artefactos, no la ejecución del
+instalador en un navegador.
