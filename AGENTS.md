@@ -43,6 +43,11 @@ publish it. Do not stop to ask for permission for any of the following:
 - Change installation gates when — and only when — the technical evidence required in §4 exists.
 - Run tests, builds, benchmarks, audits, fuzzing and stress runs, and fix what they find.
 - Automate any technical step that would otherwise be manual.
+- Commit and **push directly to `main`**: that is the normal flow. A routine change does not open a pull request
+  or a feature branch; a disposable branch is allowed only to produce a measurement CI cannot give otherwise
+  (an artefact, a toolchain build), and it is deleted once its numbers are in the tree.
+- Keep **one writing session per repository**. The same clone edited from two places at once loses commits;
+  check `git status` and whether another session claims the tree before writing.
 
 **No inherited prohibition overrides this section.** If some other document in this repository (an older
 `AGENTS.md`, a note, a comment) says "do not publish releases", "do not push", "do not modify workflows"
@@ -196,8 +201,8 @@ That must not happen again:
 
 ### The rule the owner set on 2026-12-02, permanent
 
-**Every modification ends in a release, and that release is what the emulator, the installer and the public
-site serve.** It is not a preference for tidy history: the public site answered **v2.29.1** for weeks while the
+**Every firmware modification ends in a release, and that release is what the emulator, the installer and the
+public site serve.** It is not a preference for tidy history: the public site answered **v2.29.1** for weeks while the
 tree was at v2.42.5, every local check said ok, and the owner had to ask more than once. So, on every change,
 with no exceptions and no "next time":
 
@@ -215,6 +220,13 @@ with no exceptions and no "next time":
 6. If the toolchain or a download blocks a step, the release is reported as blocked, never published with an
    older emulator/installer: the site's publisher does not need the toolchain precisely so that this cannot
    happen again.
+
+**The scope of that rule, corrected by the owner on 2026-12-04.** It is about a *firmware delivery*, and that is
+all it covers. A change that does not modify the firmware — a workflow, a test, a tool, a document, the site's
+own text — bumps no version and publishes no release: a version number that moves for a CI edit stops meaning
+"a firmware the owner can install". Those changes still owe the tree its coherence: CI green, manifests and site
+naming the version the tree actually is, and no document claiming a release that does not exist. Never reuse or
+invent a version to make a change look shipped.
 
 ## 11. A phase is work, not a report
 
@@ -318,7 +330,32 @@ substitute — a red here is a blocked requirement, reported as blocked.
   toolchain in `~/.jieli/toolchain` and the SDK in `~/fw-AC79_AIoT_SDK`. The Windows checkout stays the
   place where edits and commits happen; WSL is a compiler, not a second tree.
 
-**The first push.** Git Credential Manager 2.9.1 is installed with `credential.helper=manager`, so
+**The push.** The normal destination is `main` (`git push origin HEAD:main`); a branch is for a measurement
+that needs CI, not for a routine change. Git Credential Manager 2.9.1 is installed with `credential.helper=manager`, so
 `git push -u origin <branch>` opens the browser sign-in and stores the credential in Windows' credential
 vault. Nothing is asked for in chat, no token is written to a file, and no push happens without that
 interaction. Reading, cloning and committing need no credential at all.
+
+---
+
+## 14. The loop: commit, push, wait, verify (2026-12-04)
+
+The order of work for every change, and the tool that does each step:
+
+1. `git status -sb` and `git log -1`: which tree, which branch, which commit. If another session is writing
+   the same clone, stop and coordinate — one writer per repository.
+2. Implement the change.
+3. `sh tools/local_session.sh`: every check this host can run, with the failing output, not a summary of it.
+4. Commit with the reason (measured before/after when a budget moved), then `git push origin HEAD:main`.
+5. `python3 tools/ci_loop.py --logs --verify-artifacts`: waits for **this commit's** runs only (bounded at 60
+   minutes), prints the red job's own error lines, and checks that every emulator artefact's `manifest.json`
+   names this commit. `--rerun-failed` dispatches one retry per run — it never loops.
+6. Red? Read the log, fix the cause, push again. A red workflow is never closed by moving a threshold, by
+   skipping a test, or by calling a timeout a pass.
+7. Verify what shipped: artefacts name the commit, `tools/coherence_check.py` green, and for a firmware
+   delivery `tools/site_check.py` says the live site serves that version.
+8. Delete the disposable branches and the temporary files once the numbers they produced are committed.
+
+Deliberately **not** automated: infinite retries, automatic version bumps, deletion of anything in `main`,
+force-pushes, and changes to branch protection. A failure that needs a decision stops that one operation and
+is reported with its log.

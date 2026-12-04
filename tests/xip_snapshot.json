@@ -13,7 +13,7 @@
   ".shstrtab": 115,
   ".strtab": 38170,
   ".symtab": 54944,
-  ".text": 576728,
+  ".text": 576744,
   "NULL": 0
  },
  "symbols": {
@@ -3529,6 +3529,10 @@
    "kind": "FUNC",
    "size": 132
   },
+  "dly_buf": {
+   "kind": "OBJECT",
+   "size": 131072
+  },
   "dly_flush_blk": {
    "kind": "OBJECT",
    "size": 4
@@ -6839,7 +6843,7 @@
   },
   "gw_dither": {
    "kind": "FUNC",
-   "size": 130
+   "size": 142
   },
   "gw_dither.BAY": {
    "kind": "OBJECT",
@@ -12581,5 +12585,11 @@
    "kind": "FUNC",
    "size": 36
   }
+ },
+ "xip": {
+  "accepted_below_ideal": null,
+  "free": null,
+  "ideal": 4096,
+  "under_ideal": null
  }
 }
