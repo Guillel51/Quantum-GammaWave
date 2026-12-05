@@ -5811,6 +5811,19 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
  * and nothing animates on its own. */
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
+    /* (FASE 7) TWO PAGES, ONE TRAIN. 1/3's knobs are the bus's own (TIME, FEEDBK, TONE, MIX) and they set how many
+     * repeats there are and how far apart. 2/3's four act ON the repeats, not on their count -- WIDE puts the right
+     * echo up to 1/32 later, PITCH puts each repeat through two grains up and down, SPRAY takes each grain from a
+     * random place, MOD drifts the pair -- so the train is the same drawing and the page decides what distorts it.
+     * One loop, one set of positions: the second page is not a copy of the first. */
+    const page_t *pg = cur_page();
+    int32_t second = pg->id[0] == G_WIDTH, wid = 0, pit = 0, spr = 0, mod = 0;
+    if (second) {                                      /* DLY 2: WIDE, PITCH, SPRAY, MOD */
+        wid = clamp((int32_t)song.g[G_WIDTH], 0, 127);
+        pit = clamp((int32_t)song.g[G_DPIT], -12, 12); /* semitones: each grain this far up / down */
+        spr = clamp((int32_t)song.g[G_DSPRY], 0, 127);
+        mod = clamp((int32_t)song.g[G_DMOD], 0, 127);  /* the wow / flutter */
+    }
     int32_t tm = clamp((int32_t)song.g[G_DTIME], 0, 127), fb = clamp((int32_t)song.g[G_DFDBK], 0, 127);
     int32_t tn = clamp((int32_t)song.g[G_DCOLOR], 0, 127) * 100 / 127, mx = clamp((int32_t)song.g[G_DMIX], 0, 127);
     int32_t cy = graph_ht * 78 / 100, a = graph_ht * 42 / 100, n = 2 + fb * 7 / 127, k, px = PANEL_X0, py = 0;
@@ -5829,9 +5842,23 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
             cv_line_t(px, py, x, cy - h, ux_mix(T_BG, col, 40), 1);
             cv_rect(x + 1, cy + 1, 1, 2, ux_mix(T_BG, col, 30));
         }
-        cv_rect(x - 1, cy - h - 2, 3, 4, col);                          /* the head of the repeat */
-        px = x;
-        py = cy - h;
+        if (!second) {
+            cv_rect(x - 1, cy - h - 2, 3, 4, col);                      /* the head of the repeat */
+            px = x;
+            py = cy - h;
+            continue;
+        }
+        {   /* DLY 2/3: the two grains of this repeat, where its own knobs put them */
+            int32_t up = pit * a / 24;                                  /* PITCH: -12..12 st, +-21 px at this height */
+            int32_t wob = (int32_t)(((int64_t)bg_sin((uint32_t)k * 4096u) * mod) >> 15) * 3 / 127;   /* MOD */
+            int32_t j0 = spr ? (int32_t)((((uint32_t)k * 2654435761u >> 12) & 15u) - 8u) * spr / 127 : 0;
+            int32_t j1 = spr ? (int32_t)((((uint32_t)k * 40503u + 7u >> 5) & 15u) - 8u) * spr / 127 : 0;
+            int32_t dx = wid * step / 127;                              /* WIDE: the right echo lands later */
+            cv_rect(x - 1 + j0, cy - h - 2 - up + wob, 3, 3, col);
+            cv_rect(x - 1 + dx + j1, cy - h - 2 + up + wob, 3, 3, ux_mix(col, T_SURF, 40));
+            px = x + dx;
+            py = cy - h;
+        }
     }
 }
 
