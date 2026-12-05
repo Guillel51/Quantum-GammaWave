@@ -1,3 +1,32 @@
+## v3.3.3 — la biblioteca de fábrica deja de ocupar .bss, y las páginas FX cierran su auditoría
+
+La suma de los cambios de FASE 7 que quedaron sin publicar. Todo lo medido aquí es **HOST** (clang del
+host, `tests/mem_delta.py` y el sweep de `tests/ui_render`); el ELF de destino y su XIP real los produce
+`target.yml` sobre este mismo commit.
+
+- **Presets: la biblioteca guarda nombres; el sonido se decodifica cuando se carga.** Los 319 registros de
+  34 B que `presets_pack_init()` reconstruía en `.bss` (10 846 B) se van: quedan los offsets de nombre
+  (638 B) y un bitmap de 41 B con el flag de alias legacy. `preset_take()` decodifica el registro en la
+  memoria del que lo pide, así que dos registros pueden estar vivos a la vez sin aliasarse y ningún puntero
+  queda "válido hasta la próxima llamada". `apply_preset_to()` toma el suyo antes de `fm1_irq_off()`: el
+  recorrido del bitstream no corre con la interrupción cerrada. Pie estático medido: **−10 012 B**.
+- **DLY 2/3 dibuja lo suyo.** La 2/3 repetía el tren de la 1/3 (TIME / FEEDBK / TONE / MIX) y no respondía a
+  WIDE, PITCH, SPRAY ni MOD. Ahora el mismo tren se deforma con los knobs de su página: WIDE atrasa el eco
+  derecho, PITCH separa cada repetición en dos granos arriba/abajo, SPRAY los dispersa y MOD los mece.
+- **Auditoría FX cerrada** (`docs/FASE7_FX_AUDIT_2026-12-05.md`): badges en REVERB 2/2 y DLY 3/3, badge del
+  SLICER dentro del panel (20 px en `y=91`, no 22 en 96), marca de paso del SLICER sobre su compás, la cola
+  de REVERB 2/2 se apaga hacia el fondo en vez de dejar rectángulos más oscuros que el panel, y los golpes
+  de DLY 3/3 pasan de 1 px a 3×3 con piso de tinta.
+- **HOME/PERFORMANCE** lleva en la fila del título las voces en uso de las 12 compartidas, el pico de carga
+  del bloque y una marca cuando alguna mitad se pasó del deadline: todo leído de `voice_stats()` y
+  `load_diag`, sin una operación más en la ruta de audio.
+- **`tests/mem_delta.py` mide también `.text`**: atribuye XIP por símbolo (`code::`), incluye los símbolos
+  que sólo existen de un lado y lee la ventana y el piso de XIP de `build/resources.json`, así que el coste
+  de un cambio se ve antes de CI.
+
+Pendiente y declarado: el margen de POOL de la sexta parte (160 B sobre el piso) sigue abierto; este cambio
+no toca esa región.
+
 ## v3.3.2 — el hoist de WAVETABLE no se puede demostrar, y se saca
 
 La FASE 3 dejo en `eng_wavetable.c` un cambio que sacaba el calculo de la fila de la tabla fuera del lazo de
