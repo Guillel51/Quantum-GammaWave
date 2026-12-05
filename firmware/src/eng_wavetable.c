@@ -107,9 +107,13 @@ static void wt_gen_init(void)
 /* two frames' points at phase ph: linear interpolation between two of the cycle's 256 values, from the half
  * the table keeps (w[WT_POINTS - i] = -w[i]). The second half is the first one walked backwards and negated:
  * one index calculation for both frames of a morph. */
-static inline int32_t wt_pts(uint32_t l, uint32_t f0, uint32_t f1, uint32_t ph, int32_t *b1)
+/* (FASE 3 2026-12-05) THE TWO ROW POINTERS ARE HOISTED OUT OF THE SAMPLE LOOP. `f0`, `f1` and the band limit
+ * are per BLOCK (wt_pos and m->inc), so `WT_HALF(l) + f * WT_PTS_H` -- two multiplies, a load of the section base
+ * and an add, per frame -- was being recomputed for every sample, up to three times with UNI and X2. wt_pts_h()
+ * takes the two rows; wt_pts() keeps the old signature for wt_preview. Same addresses, same arithmetic, same
+ * samples: only the address computation moved. */
+static inline int32_t wt_pts_h(const int16_t *h0, const int16_t *h1, uint32_t ph, int32_t *b1)
 {
-    const int16_t *h0 = WT_HALF(l) + f0 * WT_PTS_H, *h1 = WT_HALF(l) + f1 * WT_PTS_H;
     uint32_t i = ph >> 24, x = (ph >> 16) & 255u;
     if (i & 0x80u) {                           /* the second half */
         uint32_t n = WT_POINTS - i;            /* 1..128 */
@@ -122,6 +126,10 @@ static inline int32_t wt_pts(uint32_t l, uint32_t f0, uint32_t f1, uint32_t ph, 
         *b1 = c + (((h1[i + 1u] - c) * (int32_t)x) >> 8);
         return a + (((h0[i + 1u] - a) * (int32_t)x) >> 8);
     }
+}
+static inline int32_t wt_pts(uint32_t l, uint32_t f0, uint32_t f1, uint32_t ph, int32_t *b1)
+{
+    return wt_pts_h(WT_HALF(l) + f0 * WT_PTS_H, WT_HALF(l) + f1 * WT_PTS_H, ph, b1);
 }
 
 /* the two frames MORPH falls between, and its fraction (Q8) */
@@ -192,6 +200,7 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
         morph = clamp(morph + (psm >> 8), 0, 127);
     }
     wt_pos(morph, &f0, &f1, &fx);
+    const int16_t *wh0 = WT_HALF(lvl) + f0 * WT_PTS_H, *wh1 = WT_HALF(lvl) + f1 * WT_PTS_H;   /* (FASE 3) */
     tsvf_coef(&flt, cut, p[P_E5]);
     inc = m->inc;
     inc2 = uni && p[P_E1] ? cents_inc(m->pitch16, p[P_E1], 0) : inc;
@@ -213,20 +222,20 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
             }
         }
         if (mode == 3u) {                                          /* X2: two cycles, crossfaded in */
-            int32_t d, c = wt_pts(lvl, f0, f1, ph0, &d);
+            int32_t d, c = wt_pts_h(wh0, wh1, ph0, &d);
             a = c + (((d - c) * fx) >> 8);
-            c = wt_pts(lvl, f0, f1, ph0 * 2u, &d);
+            c = wt_pts_h(wh0, wh1, ph0 * 2u, &d);
             b = c + (((d - c) * fx) >> 8);
             s = a + (((b - a) * fxamt) >> 7);
         } else {
-            a = wt_pts(lvl, f0, f1, wph, &b);
+            a = wt_pts_h(wh0, wh1, wph, &b);
             s = a + (((b - a) * fx) >> 8);
         }
         if (uni) {
-            int32_t u, d, c = wt_pts(lvl, f0, f1, ph1, &d);
+            int32_t u, d, c = wt_pts_h(wh0, wh1, ph1, &d);
             u = c + (((d - c) * fx) >> 8);
             if (mode == 3u) {
-                c = wt_pts(lvl, f0, f1, ph1 * 2u, &d);
+                c = wt_pts_h(wh0, wh1, ph1 * 2u, &d);
                 c += (((d - c) * fx) >> 8);
                 u += ((c - u) * fxamt) >> 7;
             }
