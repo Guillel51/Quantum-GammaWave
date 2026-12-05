@@ -1527,7 +1527,11 @@ static __attribute__((noinline)) void draw_columns(void)
         int16_t *vp;
         const param_desc_t *d = page_desc(cur_page(), c, &vp);
         if (!d || !d->label || d->label[0] == '-') {
-            draw_column(c, "", "", "", T_THEME, -1, ICON_AUTO);
+            /* (FASE 7) A SLOT WITH NO PARAMETER SAYS SO. These cards were drawn with an empty label and value,
+             * which a 240 px panel reads as an icon that failed to arrive -- the owner's "iconos faltantes" on
+             * DLY 3/3 (two slots) and on M-WIDE (three). A dim em dash with no glyph and no gauge is what the
+             * page means: no knob here. */
+            draw_column(c, "--", "", "", T_DIM, -1, ICON_NONE);
             continue;
         }
         if (cur_page()->id[c] == G_MIDI && cur_page()->scope == SC_GLOBAL) {
