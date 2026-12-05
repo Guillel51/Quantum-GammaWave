@@ -264,6 +264,14 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
     int32_t kd = 8192 - (p[P_FRES] > 50 ? p[P_FRES] : 50) * 7600 / 127;   /* (0.5.4: the FILTER page's RES alone) */
     uint32_t bs = p[P_E6] ? 13u - (uint32_t)p[P_E6] / 11u : 0u;   /* BEND: the fold's shift, 13 .. 2 (0: none) */
     int32_t held = v->s[0], cnt = v->s[1], ic1 = v->s[4], ic2 = v->s[5], l1 = v->s[3], l2 = (int32_t)v->ph[2];
+    /* (FASE 2) THE STATE IS BOUNDED ONCE PER BLOCK, NOT PER SAMPLE. The two one-poles below multiply their step by
+     * 19500, and `(held >> 1) - l1` left int32 when a voice's state arrived from another engine (the shared v->s[]
+     * slots mean different things per engine; UBSan: 19500 * -915210597, tests/stress_live_test.c). The held sample
+     * is a 16-bit table value, so |held| <= 32 768; with the state bounded to the same range here (the clamps are
+     * outside the loop: the loop's instruction count does not change) the step is at most 65 536, and
+     * 65 536 * 19 500 = 1.28e9 fits int32. Inside that range the arithmetic is exactly the one it always was. */
+    l1 = l1 < -32768 ? -32768 : l1 > 32768 ? 32768 : l1;
+    l2 = l2 < -32768 ? -32768 : l2 > 32768 ? 32768 : l2;
     uint32_t lm = p[P_E7] ? (1u << (17u - (uint32_t)p[P_E7] * 12u / 127u)) - 1u : 0xFFFFFFFFu;   /* LOOP: t's window */
     uint32_t t0 = (uint32_t)BYTE_T0[f & 31u] << 9;    /* (0.5.1: the formula's start) */
     uint32_t mul = lofi_motion(p[P_E4]), ts = v->ph[1], var = vr;   /* (0.5.4) MOTN: the slow time, Q8 */
@@ -283,22 +291,9 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
         tt += tf >> 24;
         tf &= 0xFFFFFFu;
         ts += ((ti >> 8) * mul) >> 16;
-        /* (FASE 2) THE ONE-POLES IN 64 BITS. `(held - l1) * 19500` overflowed int32 when a voice's state arrived
-         * from another engine (the shared v->s[] slots mean different things per engine) and the filter was handed a
-         * wrapped number: UBSan stopped on it at 19500 * -915210597 (tests/stress_live_test.c). The product is taken
-         * wide and saturated, so a stale state decays instead of exploding. */
-        {   /* (FASE 2) THE STEP IS BOUNDED, NOT THE PRODUCT. The wide version of this was defined but cost the
-             * target real time (lofi_byte_render 83 -> 121 instructions in its loops, tests/target_budget.py: two
-             * 64-bit multiplies per sample on a 32-bit core). A sample's step is at most 65 536 in any signal the
-             * engine makes, and 65 536 * 19 500 = 1.28e9 still fits int32, so bounding the step is enough to make
-             * the multiply defined -- and the arithmetic is bit for bit the same one inside that range. */
-            int32_t d1 = (held >> 1) - l1;
-            d1 = d1 < -65536 ? -65536 : d1 > 65536 ? 65536 : d1;
-            l1 += (d1 * 19500) >> 15;
-            d1 = l1 - l2;
-            d1 = d1 < -65536 ? -65536 : d1 > 65536 ? 65536 : d1;
-            l2 += (d1 * 19500) >> 15;
-        }
+        l1 += ((held >> 1) - l1) * 19500 >> 15;        /* (JIANT 0.5) the 8-bit steps rounded: two one-poles at
+                                                         * ~6 kHz before the filter (BYTE was knife-sharp) */
+        l2 += (l1 - l2) * 19500 >> 15;
         out[i] += voice_amp(soft_knee(svf_mode(flt, l2, &ic1, &ic2, ft, kd), 16000) * 2, m, i);
     }
     v->s[3] = l1;
