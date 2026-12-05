@@ -1,3 +1,24 @@
+## v3.1.7 — la profundidad visual que quedó atrapada en el Cloud, entregada
+
+El checkpoint de Freebuff Cloud pasó el límite de 4 GiB y dejó de guardar: cinco cambios existían sólo en el
+árbol recuperado y en ninguna referencia del remoto. Tres de ellos son de firmware y llegan acá, sobre el
+árbol de v3.1.0, sin tocar ningún otro archivo.
+
+- **Profundidad de las superficies**: `UI_VIVID_PCT` 18 → 24 (el relleno de bandas sube su saturación) y el
+  relleno de bandas se hace por filas, con el mismo cálculo en las 191 pantallas y las 22 paletas: no entra
+  ningún color nuevo ni cambia la función de ningún mando. El generador de paletas sube `RAISE_PCT` 12 → 16,
+  que es el suelo de claridad con el que una tinta se separa de su propio color.
+- **Web Studio igual al firmware**: el mock de `web/editor.html` vuelve a nombrar los presets y el `fmt` de
+  `DETUNE` que el firmware tiene, y `web/test_web.mjs` compara las tablas contra el firmware, no contra una
+  copia.
+- **Sin cambios de sonido**: no se toca ningún lazo de render ni ninguna tabla de presets; el inventario de
+  fábrica queda igual.
+
+Verificación: el build de destino y el emulador salen del mismo commit (`target build` y `emulator`), el
+paquete se ensambla con `tools/make_release.py --sync` desde esos artefactos, y `coherence_check.py`,
+`make_release.py --check`, `web/test_site.py` y la suite de host corren sobre el resultado. Las cifras de
+memoria y del paquete de esta entrega están en `docs/ENTREGA_v3.1.7_2026-12-04.md`.
+
 ## v3.1.0 — FASE 1/6: profundidad global de las superficies, con el mapa de memoria medido
 
 La primera pasada visual de la ronda nueva se hizo en las primitivas compartidas y no cuesta un byte de
