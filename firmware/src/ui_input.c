@@ -816,7 +816,9 @@ static void timing_edit(uint32_t slot, int32_t steps)
         d = clamp((int32_t)step_dur(st) + (steps > 0 ? 1 : -1), 0, 15);
         if (d == (int32_t)step_dur(st)) {
             if (steps)
-                ui_message(d ? "FULL STEP" : "GATE");
+                ui_message(d ? (d >= 15 ? "15/16 MAX, TIE" : "FULL STEP") : "GATE");   /* (FASE 2) the knob's own
+                                                        * bound is the step: past it a note is a TIE, and the
+                                                        * TIE goes as far as the pattern's LEN */
             return;
         }
         step_set_dur(st, (uint32_t)d);

@@ -135,7 +135,9 @@ static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32
 static uint32_t an_pw(const track_t *t, const vmod_t *m)
 {
     int32_t q = (m->shape - (64 << 8)) + (t->p[P_E0] == 4 ? t->mo_cur * 2 : 0);
-    return 0x80000000u + (uint32_t)(clamp(q, -16384, 65000) << 15);
+    /* (FASE 2) the shift is on the unsigned word: `clamp(...) << 15` shifts a negative value whenever the width
+     * is below the mid point, which is undefined behaviour (UBSan, tests/stress_live_test.c). Same bits. */
+    return 0x80000000u + ((uint32_t)clamp(q, -16384, 65000) << 15);
 }
 
 /* SYNC RING SAW3 (see the top): a render of their own (the other WAVEs' loop untouched), the same noise, drive and

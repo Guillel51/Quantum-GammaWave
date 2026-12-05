@@ -242,7 +242,12 @@ static inline uint32_t lofi_bend(const lofi_bend_t *b, uint32_t ph)
     return p << 16 | (ph & 0xFFFFu);
 }
 /* the sample out of the hold: quantized, MASKed, filtered, into out (the oscillators' shared tail) */
-static inline int32_t lofi_mask(int32_t s, int32_t msk) { return msk ? (((s >> 8) ^ msk) << 8) : s; }
+/* (FASE 2) the shift is on the unsigned word. `(s >> 8) ^ msk` is negative whenever the sample is, and a left
+ * shift of a negative value is undefined behaviour -- UBSan stops the host build on it (eng_lofi.c:245, found
+ * by tests/stress_live_test.c changing LOFI under the player) and the target is free to do anything with it.
+ * The bits are the same ones the two's-complement machine produced; only the type is explicit. */
+static inline int32_t lofi_mask(int32_t s, int32_t msk)
+{ return msk ? (int32_t)((uint32_t)((s >> 8) ^ msk) << 8) : s; }
 
 /* BYTE's samples (lofi_render's set-up done: inc the note's, the hold, the bits, the filter): t in v->s[2], its
  * fraction (Q24) in v->ph[0] */
@@ -278,9 +283,17 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
         tt += tf >> 24;
         tf &= 0xFFFFFFu;
         ts += ((ti >> 8) * mul) >> 16;
-        l1 += ((held >> 1) - l1) * 19500 >> 15;        /* (JIANT 0.5) the 8-bit steps rounded: two one-poles at
-                                                         * ~6 kHz before the filter (BYTE was knife-sharp) */
-        l2 += (l1 - l2) * 19500 >> 15;
+        /* (FASE 2) THE ONE-POLES IN 64 BITS. `(held - l1) * 19500` overflowed int32 when a voice's state arrived
+         * from another engine (the shared v->s[] slots mean different things per engine) and the filter was handed a
+         * wrapped number: UBSan stopped on it at 19500 * -915210597 (tests/stress_live_test.c). The product is taken
+         * wide and saturated, so a stale state decays instead of exploding. */
+        {
+            int64_t d1 = ((int64_t)((held >> 1) - l1) * 19500) >> 15;
+            int64_t d2;
+            l1 += (int32_t)(d1 < -131072 ? -131072 : d1 > 131072 ? 131072 : d1);
+            d2 = ((int64_t)(l1 - l2) * 19500) >> 15;
+            l2 += (int32_t)(d2 < -131072 ? -131072 : d2 > 131072 ? 131072 : d2);
+        }
         out[i] += voice_amp(soft_knee(svf_mode(flt, l2, &ic1, &ic2, ft, kd), 16000) * 2, m, i);
     }
     v->s[3] = l1;

@@ -14,11 +14,18 @@
  *   B. the same recording on a 32-step pattern ties for twenty steps: the cap is the pattern's LEN, not 16;
  *   C. a hold that reaches every other step of the pattern stops where it started and leaves that step's note;
  *   D. playback keeps the note over the wrap: the sound is not re-triggered at step 0.
+ *   E. the TRANSPORT writes those ties by itself: the same hold driven through seq_tick, which is what runs while
+ *      the pattern plays, and not through rec_hold called by hand;
+ *   F. the MIDI port's own entry (midi_note_event, the function USB and TRS feed) records the note and its hold,
+ *      so a note played in from outside crosses the loop like one played on the keys;
+ *   G. the project keeps it: the tie chain and the tail's held length survive proj_pack / proj_import, and
+ *      project_restore_runtime puts them back in the tracks.
  */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
 #define PROJ_HOST 1
+#define PROJ_FUNB_WRITER 1              /* (as project_test) proj_pack_vb: the FUNB writer */
 #include "../firmware/src/project.c"
 
 static int bad;
@@ -123,6 +130,84 @@ int main(void)
                     played |= 1u << k;
         }
         check("D: the note is not re-triggered at step 0 of the next loop", (played & 1u) == 0u);
+    }
+
+    /* ---- E. real time: the transport's own ticks write the ties, across the loop ---- */
+    {
+        uint32_t k;
+        seq_reset(t, 16u);
+        memset(t->step, 0, sizeof t->step);
+        song.playing = 1u;
+        t->seq_idx = 13u;
+        t->seq_pos = 0u;                               /* the transport at the top of step 13 */
+        rec_note(t, 64u, 100u);                        /* pressed on step 13 of a 16-step pattern */
+        for (k = 0u; k < 5u; k++)                      /* five blocks of one step: 14, 15, 0, 1, 2 (seq_tick
+                                                        * walks the index itself, as it does on the unit) */
+            seq_tick(t, div_samples(2u));
+        song.playing = 0u;
+        ties(t, 16u, &n_tie, &n_other);
+        check("E: the transport ties the held note across the loop (14, 15, 0, 1, 2)", n_tie == 5u &&
+              t->step[14].time == ST_TIE && t->step[15].time == ST_TIE && t->step[0].time == ST_TIE &&
+              t->step[1].time == ST_TIE && t->step[2].time == ST_TIE && t->step[3].time != ST_TIE);
+        check("E: and step 13 still holds the note itself", t->step[13].time == ST_NOTE && t->step[13].note[0] == 64u);
+    }
+
+    /* ---- F. MIDI: the port's own entry, not a key ---- */
+    {
+        uint32_t k;
+        seq_reset(t, 16u);
+        memset(t->step, 0, sizeof t->step);
+        song.playing = 1u;
+        t->seq_idx = 12u;
+        t->seq_pos = 0u;
+        midi_note_event(0u, 67u, 100u);                 /* channel 1 -> part 1 (midi_track), note-on */
+        check("F: a MIDI note-on is recorded into the armed track", t->step[12].time == ST_NOTE &&
+              t->step[12].n == 1u && t->step[12].note[0] == 67u);
+        for (k = 0u; k < 5u; k++)                       /* 13, 14, 15, 0, 1 */
+            seq_tick(t, div_samples(2u));
+        midi_note_event(0u, 67u, 0u);                   /* note-off, early in step 1 */
+        song.playing = 0u;
+        ties(t, 16u, &n_tie, &n_other);
+        check("F: its hold ties over the loop (13, 14, 15, 0) and the early release puts step 1 back",
+              n_tie == 4u && t->step[13].time == ST_TIE && t->step[15].time == ST_TIE &&
+              t->step[0].time == ST_TIE && t->step[1].time != ST_TIE && t->step[12].time == ST_NOTE);
+    }
+
+    /* ---- G. persistence: the crossing note is what the project stores and what loads back ---- */
+    {
+        project_t a, c;
+        project_store_t st;
+        int ok;
+        seq_reset(t, 16u);
+        memset(t->step, 0, sizeof t->step);
+        t->seq_idx = 14u;
+        rec_note(t, 60u, 100u);
+        rec_hold(t, 15u, 16u);
+        rec_hold(t, 0u, 16u);
+        rec_hold(t, 1u, 16u);
+        step_set_dur(&t->step[1], 9u);                  /* (the tail's held length, as the note-off writes it) */
+        memset(&a, 0, sizeof a);                        /* the project as the firmware makes it (project_capture is
+                                                         * not in PROJ_HOST: project_test fills it the same way) */
+        a.magic = PROJ_MAGIC;
+        a.size = sizeof a;
+        a.parts = NPART;
+        a.phys = PROJ_PHYS;
+        chain_defaults(&a.chain);
+        for (i = 0; i < NTRK; i++)                      /* the patches as the firmware keeps them: an untouched
+                                                         * one is FM6_INIT, not five hundred zero bytes */
+            memcpy(a.fm6[i], FM6_INIT, FM6_PACKED);
+        a.t[0].engine = trk[0].engine;
+        a.t[0].preset = trk[0].preset;
+        a.t[0].p[P_SLEN] = trk[0].p[P_SLEN];
+        memcpy(a.t[0].step, trk[0].step, sizeof trk[0].step);
+        a.sum = proj_sum(&a);
+        ok = proj_pack(&st, &a) && proj_import(&c, &st, sizeof st);
+        check("G: the project keeps the tie chain over the loop", ok && c.t[0].step[15].time == ST_TIE &&
+              c.t[0].step[0].time == ST_TIE && c.t[0].step[1].time == ST_TIE && c.t[0].step[2].time != ST_TIE);
+        check("G: and the tail's held length, which the old loader dropped", step_dur(&c.t[0].step[1]) == 9u &&
+              step_dur(&c.t[0].step[14]) == 0u);
+        check("G: the imported pattern is the recorded one, step for step",
+              !memcmp(c.t[0].step, a.t[0].step, sizeof a.t[0].step) && c.t[0].p[P_SLEN] == 16);
     }
 
     printf("hold: %s\n", bad ? "FAILED" : "all passed");

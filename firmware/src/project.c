@@ -809,9 +809,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
             if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0;
         for (i = 0; i < NSTEP; i++) {
             const step_t *s = &q->t[t].step[i];
-            if (s->n > 4u || s->time > ST_REST || (s->flags & ~(3u | SF_RATCH)) || s->probability > 101u ||
-                s->comp >= CP_N || s->comp2 >= CP_N || CT_DIV(s) >= CT_NDIV || s->ctime > 127u ||
-                (s->flags & ~(3u | SF_RATCH | SF_DUR))) return 0;
+            if (s->n > 4u || s->time > ST_REST || (s->flags & ~(3u | SF_RATCH | SF_DUR)) || s->probability > 101u ||
+                s->comp >= CP_N || s->comp2 >= CP_N || CT_DIV(s) >= CT_NDIV || s->ctime > 127u) return 0;
+            /* (FASE 2) SF_DUR IS A FLAG OF THE STEP, NOT DIRT. The first mask here left it out while the second
+             * allowed it, so the first one won: a step with a recorded length made proj_pack refuse the whole
+             * project ("SAVE FORMAT ERROR"), which is why the length a player recorded never reached a project. */
         }
     }
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u || !dx_kit_ok(q->dx)) return 0;
@@ -1082,7 +1084,9 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             if (meta & 128u) {
                 if (pos + 1u > room) return 0;
                 x = b[pos++];
-                if (!x || (x & ~63u)) return 0;
+                if (!x || (x & 0x80u)) return 0;      /* (FASE 2) 0x40 is the recorded length: proj_step_x
+                                                       * sets it for every step that carries one, and the
+                                                       * old mask (~63) rejected the writer's own image */
                 if (x & 8u) nn = 4u;
             }
             if (pos + nn + 1u > room) return 0;
@@ -1184,10 +1188,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                 pos += 3u;
             }
     }
-    for (t = 0; t < NTRK; t++)                          /* (FASE 3) no length unless the step's own x byte says so:
-                                                         * a project written before the field plays as it did */
-        for (i = 0; i < NSTEP; i++)
-            step_set_dur(&q->t[t].step[i], 0u);
+    /* (FASE 2) THE CLEAR THAT ATE WHAT WAS JUST READ. A project written before the recorded length existed plays as
+     * it did because `memset(q, 0, ...)` at the top of this function leaves every duration at 0, and the x byte's
+     * 0x40 is the only thing that sets one. This loop used to clear them again here -- after the steps were parsed --
+     * so every load dropped the lengths the player had recorded, and with them the tail of a note that crossed the
+     * loop. It is gone: the memset above is the whole of that rule. */
     proj_new_tracks(q, keep);                           /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = keep; t < NTRK; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);

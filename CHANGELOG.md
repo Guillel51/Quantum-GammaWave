@@ -1,3 +1,30 @@
+## v3.2.0 — la duración que se grababa y no se guardaba
+
+Tres defectos del mismo camino, encontrados por la prueba que el ítem 3 pedía (una nota que cruza el loop, en
+tiempo real, por MIDI y guardada):
+
+- **`proj_pack` rechazaba el proyecto entero** si un paso llevaba largo grabado: la validación de los flags del
+  paso no incluía `SF_DUR` (bits 2 y 5..7), así que un proyecto con una nota de duración real no se podía guardar
+  (`SAVE FORMAT ERROR`) y nada de esa sesión llegaba al slot.
+- **`proj_unpack_c` rechazaba su propia imagen**: el byte `x` del paso usa `0x40` para el largo grabado y el lector
+  lo filtraba con `x & ~63u`, de modo que la lectura del formato actual fallaba y el proyecto sólo se recuperaba por
+  el camino viejo, sin las duraciones.
+- **el lector volvía a cero las duraciones después de leerlas**: un lazo pensado para proyectos anteriores a la
+  versión borraba los largos ya importados. El `memset` de la cabecera ya los deja en cero, así que el lazo era a
+  la vez redundante y destructivo.
+
+Además, las cinco operaciones con comportamiento indefinido que el reproductor de estrés (ítem 1) encontró en el
+camino de audio, acotadas en 64 bits o saturadas: el `mask` de LOFI, los dos productos de DIST, los polos de LOFI
+y el ancho de PWM de ANALOG. Son correcciones de rango: los renders de referencia deben quedar idénticos.
+
+La interfaz ahora dice lo que el modelo hace: en **SEQ > NOTE** la columna LEN es la longitud de la nota en pasos y
+la unidad pasa a **=LEN** cuando la cadena de TIEs llega al largo del patrón; en **TIMING > HOLD**, al tope de
+15/16, el panel dice `15/16 MAX, TIE` en vez de `FULL STEP`, porque más que un paso es un TIE y su tope es el LEN.
+
+`tests/seq_hold_test.c` suma E (el transporte escribe los TIEs con `seq_tick`, cruzando el loop), F (el puerto
+MIDI, `midi_note_event`, graba y sostiene igual que una tecla) y G (la cadena y el largo sobreviven a
+`proj_pack`/`proj_import`, paso por paso).
+
 ## v3.1.9 — la 3.1.8 no podía pasar su propio gate: el margen de XIP
 
 `v3.1.8` publicó el paquete, el emulador y el sitio, pero su suite quedó en rojo por una razón que no era

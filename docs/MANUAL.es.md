@@ -560,6 +560,23 @@ patrones de distinto largo giran unos contra otros.
 
 ### Escribir pasos
 
+### Cuánto dura una nota, y que no es el largo del patrón
+
+Son dos números distintos y la pantalla los separa:
+
+- **La duración de una nota** es lo que se edita en **TIMING > HOLD** (o el KNOB 4 de WHEN): GATE (el de la pista) o
+  1/16 … 15/16 **de un paso**. Es el tope de lo que cabe dentro de un paso; 15/16 queda justo antes del siguiente. Si la
+  perilla no pasa de ahí, el panel lo dice (`15/16 MAX, TIE`).
+- **Una nota más larga que un paso** se graba sosteniendo la tecla mientras REC está armado: cada paso que el
+  secuenciador entra con la nota todavía apretada se escribe como **TIE**, y la nota sigue sonando por todos ellos. Esa
+  cadena **cruza el final del loop** (una nota del paso 14 de un patrón de 16 sigue por el 15, después el 0, el 1 …) y
+  puede durar tanto como el patrón.
+- **El tope es el LEN del patrón (1–64), no dieciséis.** Un patrón de 32 pasos sostiene una nota de 32 pasos. La cadena
+  se corta al volver al paso donde la nota empieza, porque un TIE encima de ese paso borraría dónde arranca.
+- **SEQ > NOTE** muestra las dos cosas sin mezclarlas: la columna **LEN** es la longitud **de la nota**, en pasos (ST);
+  cuando la cadena llega al LEN del patrón, la unidad dice **=LEN** — la nota llena la vuelta.
+
+
 - **SEQ > STEP** en una pista melódica es un **piano roll**. KNOB 1 mueve el cursor de paso, KNOB 2 transpone el paso,
   KNOB 3 fija NOTE / TIE / REST, KNOB 4 fija acento / slide. Un paso guarda hasta cuatro notas.
 - **Grabación por pasos**: en STEP, con el transporte **parado**, apretá **REC** (la pantalla dice KEYS WRITE STEPS).

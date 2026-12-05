@@ -548,6 +548,23 @@ of different lengths turn against each other.
 
 ### Writing steps
 
+### How long a note lasts, and why that is not the pattern's length
+
+They are two different numbers, and the panel keeps them apart:
+
+- **A note's duration** is what **TIMING > HOLD** edits (or WHEN's KNOB 4): GATE (the track's) or 1/16 … 15/16 **of one
+  step**. That is the bound of what fits inside a step; 15/16 sits just short of the next. When the knob cannot go
+  further the panel says so (`15/16 MAX, TIE`).
+- **A note longer than a step** is recorded by holding the key while REC is armed: every step the sequencer enters with
+  the key still down is written as a **TIE**, and the note keeps sounding through all of them. That chain **crosses the
+  end of the loop** (a note on step 14 of a 16-step pattern continues through 15, then 0, 1 …) and can last as long as
+  the pattern.
+- **The cap is the pattern's LEN (1–64), not sixteen.** A 32-step pattern holds a 32-step note. The chain stops when it
+  comes back to the step the note starts on, because a TIE over that step would erase where it begins.
+- **SEQ > NOTE** shows both without mixing them: the **LEN** column is the **note's** length in steps (ST); when the
+  chain reaches the pattern's LEN the unit reads **=LEN** — the note fills the loop.
+
+
 - **SEQ > STEP** on a melodic track is a **piano roll**. KNOB 1 moves the step cursor, KNOB 2 transposes the step,
   KNOB 3 sets NOTE / TIE / REST, KNOB 4 sets accent / slide. A step holds up to four notes.
 - **Step recording**: on STEP, while **stopped**, press **REC** (the screen says KEYS WRITE STEPS). Play a note or a

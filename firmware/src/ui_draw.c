@@ -1468,7 +1468,7 @@ static __attribute__((noinline)) void draw_columns(void)
     }
     if (cur_page()->scope == SC_STEP && cur_page()->id[0] == 4u) {   /* (0.6.81) SEQ > NOTE: FOCUS PITCH MOVE LEN */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
-        uint32_t on = st->time == ST_NOTE && st->n, f = on && ui.pr_focus <= st->n ? ui.pr_focus : 0u, l = 1, len;
+        uint32_t on = st->time == ST_NOTE && st->n, f = on && ui.pr_focus <= st->n ? ui.pr_focus : 0u, l = 1, len, full;
         char fo[8], pn[8], sn[8], ln[8];
         len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
         while (on && l < len && seq_steps(TSEL)[(ui.cursor + l) % len].time == ST_TIE) l++;
@@ -1480,7 +1480,11 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(0, "FOCUS", fo, "", on ? VAL(0u) : T_DIM, -1, ICON_AUTO);
         draw_column(1, "PITCH", pn, "", on ? VAL(1u) : T_DIM, -1, ICON_AUTO);
         draw_column(2, "MOVE", sn, "<>", on ? VAL(2u) : T_DIM, -1, ICON_AUTO);
-        draw_column(3, "LEN", on ? ln : "--", on ? "ST" : "", on ? VAL(3u) : T_DIM, -1, ICON_AUTO);
+        full = on && l >= len;                         /* (FASE 2) the chain reaches the pattern's LEN: the note
+                                                        * fills the loop. The column says so instead of leaving the
+                                                        * player to guess whether the number is the note or the
+                                                        * pattern: the note's length is in ST, and =LEN marks it */
+        draw_column(3, "LEN", on ? ln : "--", on ? (full ? "=LEN" : "ST") : "", on ? VAL(3u) : T_DIM, -1, ICON_AUTO);
         return;
     }
     if (cur_page()->scope == SC_STEP) {

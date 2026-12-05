@@ -161,14 +161,22 @@ _Static_assert(sizeof rev_comb / 2u >= SP_LEN && sizeof rev_u.sp / 4u >= 4u * (S
 enum { DT_SOFT, DT_TAPE, DT_HEARTH, DT_FLUX, DT_FOLD, DT_CRUSH };   /* (FASE 5) CRUSH appended: the store's value stays */
 static __attribute__((noinline)) int32_t dist_shape(track_t *t, uint32_t type, int32_t x, int32_t g, int32_t d)
 {
-    int32_t v = ((x >> 2) * g) >> 10, a;
+    /* (FASE 2) THE PRODUCT DOES NOT WRAP. `(x >> 2) * g` was an int32 multiply: with a hot part x can pass
+     * 2^27 and g reaches the drive's top, the product overflowed (UBSan, tests/stress_live_test.c: -521826787 *
+     * 8898) and the shape was computed from a wrapped number -- a click, not a distortion. The product is taken
+     * in 64 bits and saturated to the shape's own input range, which is what a wider machine would have done. */
+    int64_t vv = ((int64_t)(x >> 2) * g) >> 10;
+    int32_t v = (int32_t)(vv < -131072 ? -131072 : vv > 131072 ? 131072 : vv), a;
     switch (type) {
     case DT_HEARTH: {                                    /* GammaWave Hearth: tube Heat + HF Sparks + sub Weight */
         int32_t h = softclip(v + 4800) - softclip(4800);
         int32_t dx = x - t->dist_hold;
         int32_t sp, wt;
         t->dist_hold = x;
-        sp = softclip(((dx >> 2) * g) >> 10) >> 2;
+        {   /* the same 64-bit product as above: dx is x minus the last x, and x can be hot */
+            int64_t spv = ((int64_t)(dx >> 2) * g) >> 10;
+            sp = softclip((int32_t)(spv < -131072 ? -131072 : spv > 131072 ? 131072 : spv)) >> 2;
+        }
         a = x < 0 ? -x : x;
         t->dist_dc += (a - t->dist_dc) >> 7;
         wt = (x >= 0 ? t->dist_dc : -t->dist_dc) >> 3;
