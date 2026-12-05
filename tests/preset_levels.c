@@ -159,7 +159,7 @@ static int pl_scan(void)
                     if (ni == 1u) {
                         bad_silent++;
                         printf("scan: %s %u %s is silent at C4 / velocity 100 (%.1f dB)\n", ENGINES[e]->name,
-                               (unsigned)pi, PR_NAME(&ENGINES[e]->presets[pi]), db_of(r));
+                               (unsigned)pi, PRN_OFS(ENGINES[e], pi), db_of(r));
                     }
                 }
             }
@@ -179,26 +179,26 @@ static int pl_scan(void)
                     uint32_t ai, ok = 0;
                     for (ai = 0; ai < NELEM(PL_VEL_IV); ai++)
                         if (!strcmp(ENGINES[e]->name, PL_VEL_IV[ai].engine) &&
-                            !strcmp(PR_NAME(&ENGINES[e]->presets[pi]), PL_VEL_IV[ai].name))
+                            !strcmp(PRN_OFS(ENGINES[e], pi), PL_VEL_IV[ai].name))
                             ok = 1;
                     if (ok)
                         printf("scan: %s %u %s: velocity ignored, listed (KVS 0 on its operators)\n",
-                               ENGINES[e]->name, (unsigned)pi, PR_NAME(&ENGINES[e]->presets[pi]));
+                               ENGINES[e]->name, (unsigned)pi, PRN_OFS(ENGINES[e], pi));
                     else {
                         bad_vel++;
                         printf("scan: %s %u %s: velocity ignored (v1 %.1f, v127 %.1f dB)\n", ENGINES[e]->name,
-                               (unsigned)pi, PR_NAME(&ENGINES[e]->presets[pi]), db_of(a), db_of(c));
+                               (unsigned)pi, PRN_OFS(ENGINES[e], pi), db_of(a), db_of(c));
                     }
                 }
                 if (db_of(a) > db_of(b) + 12.0)
                     printf("scan: %s %u %s: velocity 1 is %.1f dB over velocity 100 (a note that only plays softly?)\n",
-                           ENGINES[e]->name, (unsigned)pi, PR_NAME(&ENGINES[e]->presets[pi]),
+                           ENGINES[e]->name, (unsigned)pi, PRN_OFS(ENGINES[e], pi),
                            db_of(a) - db_of(b));
             }
             if (pk127 >= 32768) {
                 bad_clip++;
                 printf("scan: %s %u %s clips at velocity 127 (peak past full scale)\n", ENGINES[e]->name,
-                       (unsigned)pi, PR_NAME(&ENGINES[e]->presets[pi]));
+                       (unsigned)pi, PRN_OFS(ENGINES[e], pi));
             }
             if ((uint32_t)rms100 < slow_lo) slow_lo = (uint32_t)rms100;
             if ((uint32_t)rms100 > slow_hi) slow_hi = (uint32_t)rms100;
@@ -230,7 +230,7 @@ static int pl_one(int e, int pi)
         pl_setup();
         host_preset(&trk[0], (uint32_t)e, (uint32_t)pi);
         trk_note_on(&trk[0], 60u, (uint32_t)v);
-        printf("one: %s %d %s velocity %d:", ENGINES[e]->name, pi, PR_NAME(&ENGINES[e]->presets[pi]), (int)v);
+        printf("one: %s %d %s velocity %d:", ENGINES[e]->name, pi, PRN_OFS(ENGINES[e], pi), (int)v);
         for (b = 0; b < PL_FS * 3u / 5u / CTL; b++) {
             uint32_t k;
             int32_t pk = 0;
@@ -289,10 +289,10 @@ int main(int argc, char **argv)
             rms_all[cnt++] = rms;
             if (csv)
                 printf("%u,%u,\"%s\",\"%s\",%.1f,%.1f\n", (unsigned)e, (unsigned)pi,
-                       ENGINES[e]->name, PR_NAME(&ENGINES[e]->presets[pi]), db_of(rms), db_of(pk));
+                       ENGINES[e]->name, PRN_OFS(ENGINES[e], pi), db_of(rms), db_of(pk));
             else
                 printf("%-9s %2u %-12s rms %+6.1f dB  peak %+6.1f dB\n", ENGINES[e]->name, (unsigned)pi,
-                       PR_NAME(&ENGINES[e]->presets[pi]), db_of(rms), db_of(pk));
+                       PRN_OFS(ENGINES[e], pi), db_of(rms), db_of(pk));
         }
     }
     if (!csv) {

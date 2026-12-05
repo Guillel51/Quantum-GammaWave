@@ -77,9 +77,8 @@ static const preset_t DIGITAL_PRESETS[] = {
 };
 #else
 #include "preset_counts.h"   /* (FASE 1/8) PRESET_N_DIGITAL_PRESETS: the size of the .bss array the boot decoder fills */
-preset_t DIGITAL_PRESETS[PRESET_N_DIGITAL_PRESETS];     /* (FASE 1/8) the factory library, decoded in place at boot
-                                        * (engines.c presets_pack_init, from the pack
-                                        * tools/gen_preset_pack.py builds out of the table above) */
+uint16_t DIGITAL_PRESETS[PRESET_N_DIGITAL_PRESETS];   /* (3.3.3) the name offsets: each record is decoded on
+                                          * demand by preset_take() (engines.c), not kept decoded */
 #endif
 #define FM4_NPRESETS 8u
 _Static_assert(NELEM(DIGITAL_PRESETS) == FM4_NPRESETS, "DIGITAL presets");
@@ -206,9 +205,12 @@ static uint32_t fm4_nearest(const int16_t *e)
     uint32_t k, i, best = 0;
     int32_t bd = 0x7FFFFFFF;
     for (k = 0; k < FM4_NPRESETS; k++) {
-        int32_t d = ((e[0] & 7) != DIGITAL_PRESETS[k].e[0]) * 1000;
+        preset_t pr;                                     /* (3.3.3) one record, taken per candidate */
+        int32_t d;
+        preset_take_pk(&pr, 10u, k);
+        d = ((e[0] & 7) != pr.e[0]) * 1000;
         for (i = 1; i < 7u; i++)
-            d += fm4_abs(e[i] - DIGITAL_PRESETS[k].e[i]) * (i < 4u ? 8 : 1);
+            d += fm4_abs(e[i] - pr.e[i]) * (i < 4u ? 8 : 1);
         if (d < bd)
             bd = d, best = k;
     }
@@ -338,7 +340,9 @@ static uint32_t fm4_convert(int16_t *p, uint8_t *v)
     v[FP_LFS] = 35;
     v[FP_TRNSP] = 24;
     for (k = 0; k < FM4_NPRESETS && !name; k++) {      /* a DIGITAL preset as it is: its name */
-        const preset_t *pr = &DIGITAL_PRESETS[k];
+        preset_t pr_;                                    /* (3.3.3) the record is decoded, not kept */
+        const preset_t *pr = &pr_;
+        preset_take_pk(&pr_, 10u, k);   /* pack entry 10: DIGITAL (engines.c PACK_OF_ENG) */
         uint32_t i, same = pr->env[0] == p[P_ATK] && pr->env[1] == p[P_DEC] && pr->env[2] == p[P_SUS] &&
                            pr->env[3] == p[P_REL];
         for (i = 0; i < 7u; i++)
@@ -371,8 +375,10 @@ static uint32_t fm4_convert(int16_t *p, uint8_t *v)
 static void fm4_preset_values(int16_t *p, uint32_t k)
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
-    const preset_t *pr = &DIGITAL_PRESETS[k % FM4_NPRESETS];
+    preset_t pr_;                                        /* (3.3.3) decoded on demand, into this frame */
+    const preset_t *pr = &pr_;
     uint32_t i;
+    preset_take_pk(&pr_, 10u, k % FM4_NPRESETS);
     for (i = 0; i < 8u; i++)
         p[P_E0 + i] = pr->e[i];
     p[P_ATK] = pr->env[0];

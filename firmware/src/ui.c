@@ -1307,6 +1307,8 @@ static uint32_t gen_npresets(uint32_t e)
 static void apply_preset_to(track_t *t, uint32_t pi)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    preset_t rec;                                     /* (3.3.3) this sound's record, decoded below */
+    const preset_t *pr = &rec;
     dbg_evt(DBG_EV_PRESET);                          /* (FASE ADICIONAL 3) a breadcrumb for a fault: what was asked */
     uint32_t i;
 #if !FELUCCA_FM4
@@ -1327,8 +1329,13 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     panic_req |= (uint8_t)(1u << trk_index(t));       /* MONO/POLY may change: release what sounds */
     /* (v1.12) a new sound starts clean: the punch-in latches and macros, the buses' short state and the
      * reverb/chorus lines are the old preset's, not this one's (delay: see fx_preset_flush) */
-    fm1_irq_off();
-    {   /* (FASE 2, issue #106) THE BUSES ARE EVERY TRACK'S. Flushing them for a track with nothing sounding cut
+    /* (3.3.3) THE SOUND'S RECORD, DECODED BEFORE THE INTERRUPT CLOSES. It used to be a pointer into a .bss
+     * library; now preset_take() walks the engine's pack entry, which is flash reads and bit shifts -- work that
+     * has no business inside the IRQ-off block below. Everything that reads the record reads `pr`. */
+    preset_take(&rec, e, (uint32_t)pi);
+    pr = &rec;
+    {   fm1_irq_off();
+    /* (FASE 2, issue #106) THE BUSES ARE EVERY TRACK'S. Flushing them for a track with nothing sounding cut
          * whatever another part still had ringing in the delay and the reverb -- the report's "the audio cuts when I
          * change preset, even when that preset is not making any sound". A silent track has nothing of its own in
          * the lines, so their tails are left alone. */
@@ -1379,16 +1386,15 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         if (!param_kept(i))                           /* sounds the same after any edit */
             t->p[i] = TP[i].def;
     for (i = 0; i < 8u; i++)
-        t->p[P_E0 + i] = (int16_t)e->presets[pi].e[i];
-    t->p[P_ATK] = e->presets[pi].env[0];
-    t->p[P_DEC] = e->presets[pi].env[1];
-    t->p[P_SUS] = e->presets[pi].env[2];
-    t->p[P_REL] = e->presets[pi].env[3];
-    t->p[P_ED_FLT] = e->presets[pi].fenv;
-    t->p[P_VOICE] = e->presets[pi].mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+        t->p[P_E0 + i] = (int16_t)pr->e[i];
+    t->p[P_ATK] = pr->env[0];
+    t->p[P_DEC] = pr->env[1];
+    t->p[P_SUS] = pr->env[2];
+    t->p[P_REL] = pr->env[3];
+    t->p[P_ED_FLT] = pr->fenv;
+    t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
     {   /* the sends */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
-        const preset_t *pr = &e->presets[pi];
         for (i = 0; i < 4u; i++)
             t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
         for (i = 0; i < NELEM(pr->x); i++)             /* (1.2-GW) its extra values: the LFO, the matrix, VOICE .. */
@@ -1413,7 +1419,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         char nb[40];
         str_cpy(nb, e->name, sizeof nb);
         str_cpy(nb + str_len(nb), " ", sizeof nb - str_len(nb));
-        str_cpy(nb + str_len(nb), PR_NAME(&e->presets[pi]), sizeof nb - str_len(nb));
+        str_cpy(nb + str_len(nb), PRN_OFS(e, pi), sizeof nb - str_len(nb));
         ann_say(nb, 0, ANN_NOW);
     }
 #endif
@@ -1584,11 +1590,14 @@ static int32_t preset_pat_hint(void)
 {
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     uint32_t u = user_of(TSEL);
+    preset_t take;
     if (u < UP_SLOTS)
         return up_has_pat(u) ? (int32_t)(NPATTERNS + up_pat_rank(u)) : -1;
     if (!e->npresets)
         return -1;
-    u = e->presets[TSEL->preset % e->npresets].pat;
+    take.pat = 0;                                       /* (3.3.3) the record is decoded into a local now */
+    preset_take(&take, e, (uint32_t)(TSEL->preset % e->npresets));
+    u = take.pat;
     return u && u <= NPATTERNS ? (int32_t)u - 1 : -1;
 }
 

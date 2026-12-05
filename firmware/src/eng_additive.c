@@ -331,9 +331,8 @@ static const preset_t AD_PRESETS[] = {
 };
 #else
 #include "preset_counts.h"   /* (FASE 1/8) PRESET_N_AD_PRESETS: the size of the .bss array the boot decoder fills */
-preset_t AD_PRESETS[PRESET_N_AD_PRESETS];     /* (FASE 1/8) the factory library, decoded in place at boot
-                                        * (engines.c presets_pack_init, from the pack
-                                        * tools/gen_preset_pack.py builds out of the table above) */
+uint16_t AD_PRESETS[PRESET_N_AD_PRESETS];   /* (3.3.3) the name offsets: each record is decoded on
+                                          * demand by preset_take() (engines.c), not kept decoded */
 #endif
 
 static const param_desc_t AD_CH[2] = {

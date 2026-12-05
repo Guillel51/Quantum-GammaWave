@@ -96,7 +96,7 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
         return;
     }
     pi %= n;
-    p = &ENGINES[e]->presets[pi];
+    p = host_rec(ENGINES[e], pi);
     t->preset = (uint8_t)pi;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = p->e[i];
@@ -258,7 +258,7 @@ static void fingerprint(void)
             printf("{\"engine\":");
             jstr(en->name);
             printf(",\"index\":%u,\"name\":", (unsigned)i);
-            jstr(PR_NAME(&en->presets[i]));
+            jstr(PRN_OFS(en, i));
             printf(",\"rms\":%.1f,\"peak\":%d,\"atk_ms\":%.1f,\"dec_ms\":%.1f,\"bands\":[",
                    rms, (int)peak, atk_b * (double)CTL * 1000.0 / (double)FS,
                    dec_b * (double)CTL * 1000.0 / (double)FS);
@@ -319,7 +319,7 @@ static void dump(void)
     for (e = 0; e < NENGINES; e++) {
         const engine_t *en = ENGINES[e];
         for (i = 0; i < en->npresets; i++) {
-            const preset_t *p = &en->presets[i];
+            const preset_t *p = host_preset(en, i);
             printf("{\"engine\":");
             jstr(en->name);
             printf(",\"index\":%u,\"name\":", (unsigned)i);
@@ -369,7 +369,7 @@ int main(int argc, char **argv)
         if (!n)
             continue;
         for (i = 0; i < n; i++) {
-            const preset_t *p = &en->presets[i];
+            const preset_t *p = host_preset(en, i);
             int32_t peak;
             double rms, hot;
             total++;
@@ -386,11 +386,11 @@ int main(int argc, char **argv)
                    p->env[0], p->env[1], p->env[2], p->env[3]);
             }
             for (k = 0; k < i; k++)
-                if (strcmp(PR_NAME(p), PR_NAME(&en->presets[k])) == 0) e_dupn++;
+                if (strcmp(PR_NAME(p), PRN_OFS(en, k)) == 0) e_dupn++;
             for (k = 0; k < i; k++)
-                if (same_as(p, &en->presets[k])) {
+                if (same_as(p, host_preset(en, k))) {
                     e_dupp++;
-                    printf("  duplicate: %-8s %-16s has the parameters of %s\n", en->name, PR_NAME(p), PR_NAME(&en->presets[k]));
+                    printf("  duplicate: %-8s %-16s has the parameters of %s\n", en->name, PR_NAME(p), PRN_OFS(en, k));
                 }
             render_preset(e, i, &peak, &rms, &hot);
             if (fabs(dc_last) > e_dc) e_dc = fabs(dc_last);

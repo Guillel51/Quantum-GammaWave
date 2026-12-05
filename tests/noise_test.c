@@ -48,7 +48,7 @@ static const int16_t *pe(uint32_t pi)
     static int16_t e[8];
     uint32_t i;
     for (i = 0; i < 8u; i++)
-        e[i] = ENG_NOISE.presets[pi].e[i];
+        e[i] = host_rec(&ENG_NOISE, pi).e[i];
     return e;
 }
 
@@ -278,12 +278,12 @@ static void dc_and_clip(void)
             mean += m1 / 16;
         }
         if (getenv("VERBOSE"))
-            printf("noise:   %-10s RMS %6.1f dB  mean %+.5f\n", PR_NAME(&ENG_NOISE.presets[pi]), 20 * log10(r + 1e-12), mean);
+            printf("noise:   %-10s RMS %6.1f dB  mean %+.5f\n", PR_NAME(host_rec(&ENG_NOISE, pi)), 20 * log10(r + 1e-12), mean);
         if (fabs(mean) * 32768.0 / VOICE_FS > worst)
             worst = fabs(mean) * 32768.0 / VOICE_FS, worst_p = pi;
     }
     snprintf(what, sizeof what, "no DC: worst |mean| %.2f %% of a voice's full scale (%s)", worst * 100,
-             PR_NAME(&ENG_NOISE.presets[worst_p]));
+             PR_NAME(host_rec(&ENG_NOISE, worst_p)));
     check(what, worst < 0.01);
     for (m = 0; m < 4u; m++)
         for (k = 0; k < 64u; k++) {                   /* the corners of COLR FREQ RES DENS CRSH TRK */
@@ -383,7 +383,7 @@ static void cost(void)
     for (pi = 0; pi <= ENG_NOISE.npresets; pi++) {
         const int16_t *e = pi < ENG_NOISE.npresets ? pe(pi) : HEAVY;
         c = (mix_cost(e, 8) - idle) / 8;
-        printf("noise:   %-10s %5.0f  ~%.2f %%\n", pi < ENG_NOISE.npresets ? PR_NAME(&ENG_NOISE.presets[pi]) : "(corner)", c,
+        printf("noise:   %-10s %5.0f  ~%.2f %%\n", pi < ENG_NOISE.npresets ? PR_NAME(host_rec(&ENG_NOISE, pi)) : "(corner)", c,
                c * 0.017);
         worst = c > worst ? c : worst;
     }
@@ -396,7 +396,7 @@ static void cost(void)
 static void demo(const char *dir, uint32_t pi)
 {
     static int32_t o[2 * CTL];
-    const preset_t *pr = &ENG_NOISE.presets[pi];
+    const preset_t *pr = host_rec(&ENG_NOISE, pi);
     uint32_t pat = pr->pat ? pr->pat - 1u : 4u, step = FS / 8u, s, i, held = 0, frames = 0;
     char path[512], nm[32];
     FILE *w;
@@ -484,7 +484,7 @@ static void ring_mode(void)
               !strcmp(d->names[3], "META"));
     for (k = 0; k < 5u; k++) {
         for (i = 0; i < 8u; i++)
-            e[i] = ENG_NOISE.presets[0].e[i];
+            e[i] = host_rec(&ENG_NOISE, 0).e[i];
         e[0] = (int16_t)k;                           /* MODE */
         e[5] = 0;                                    /* DENSE off: the same source work for every mode */
         e[6] = 0;                                    /* no drift */
@@ -510,7 +510,7 @@ static void ring_mode(void)
         double c;
         int16_t e2[8];
         for (i = 0; i < 8u; i++)
-            e2[i] = ENG_NOISE.presets[0].e[i];
+            e2[i] = host_rec(&ENG_NOISE, 0).e[i];
         e2[0] = 4;                                   /* RING */
         e2[5] = 0;
         e2[6] = 0;

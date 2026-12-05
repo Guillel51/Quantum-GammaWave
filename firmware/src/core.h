@@ -664,6 +664,19 @@ typedef struct {
  * build here instead of decoding a library that is quietly wrong. */
 typedef char qg_preset_size_check[sizeof(preset_t) == 34 ? 1 : -1];
 void presets_pack_init(void);          /* the boot decode: voices_boot (every harness) and felucca_init */
+/* (3.3.3) THE RECORD IS DECODED WHEN IT IS ASKED FOR. The library in .bss is the 2-byte name offset of each
+ * preset (319 x 2 = 638 B) instead of the 34-byte record (10 846 B); a sound that is loaded decodes its own
+ * record into the caller's preset_t, so the storage lives as long as the caller and two of them can never
+ * alias. Nothing in the audio path reads a preset: apply_preset_to() is a control-block action. */
+#ifdef QG_PRESET_SOURCE
+#define PR_TAB(en) ((const preset_t *)(en)->presets)
+#define PRN_OFS(en, i) PR_NAME(&PR_TAB(en)[i])
+#define PRN_N(en) ((uint32_t)(en)->npresets)
+#else
+#define PR_OFS(en) ((const uint16_t *)(en)->presets)
+#define PRN_OFS(en, i) pn_name((unsigned int)PR_OFS(en)[i])
+#define PRN_N(en) ((uint32_t)(en)->npresets)
+#endif
 
 
 #define FX(d, c, dl, r) .fx = {(d) + 1, (c) + 1, (dl) + 1, (r) + 1}
@@ -692,7 +705,9 @@ typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c 
     const char *name;            /* "ANALOG" (PRESETS, the editor) */
     const char *page_title[3];   /* EDIT 1, EDIT 2 and CHARACTER (FASE 2) */
     param_desc_t edit[8];        /* P_E0..P_E7 */
-    const preset_t *presets;
+    const void *presets;         /* (3.3.3) the app pass: the uint16_t NAME OFFSETS of the library; the
+                                  * QG_PRESET_SOURCE pass: the literal preset_t[] the pack is made from. Only the
+                                  * offsets live in .bss -- a record is decoded when a sound is loaded. */
     uint8_t npresets;
     uint8_t legacy_n;            /* (FASE 2) how many entries are legacy aliases: engine_library leaves them out of
                                   * the list, and eng_preset_nth / eng_preset_rank step over them wherever they sit
@@ -728,6 +743,12 @@ typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c 
     uint8_t ownenv;
     int (*done)(struct track *t, voice_t *v);
 } engine_t;
+/* (3.3.3) THE LEGACY ALIASES ARE A BITMAP, NOT A RECORD. eng_preset_nth/rank used to read preset_t.legacy out of
+ * the decoded library; with the records gone that would mean decoding every entry to browse one, so the boot
+ * decoder keeps just this bit (319 bits = 40 B) and the list walks it. */
+int32_t eng_legacy_bit(const engine_t *en, uint32_t i);
+void preset_take(preset_t *dst, const engine_t *en, uint32_t idx);
+void preset_take_pk(preset_t *dst, uint32_t pk, uint32_t idx);
 /* (QG-1 1.6 audit) the sounds browsing offers: the table's, less the legacy ones kept at its end so a project made
  * before they were retired still loads the exact kit it saved. No index moves (npresets stays the table's size, and
  * every stored index is taken modulo it), so DRUM 10 HEARTH KIT and 11 CYBER DRUM still resolve. */
@@ -744,7 +765,7 @@ static inline uint32_t eng_preset_nth(const engine_t *e, uint32_t n)
     if (!e->legacy_n)
         return n;
     for (i = 0; i < e->npresets; i++)
-        if (!e->presets[i].legacy && !n--)
+        if (!eng_legacy_bit(e, i) && !n--)       /* (3.3.3) the flag lives in a bitmap, not in a decoded record */
             return i;
     return 0;
 }
@@ -754,7 +775,7 @@ static inline uint32_t eng_preset_rank(const engine_t *e, uint32_t k)
     if (!e->legacy_n)
         return k;
     for (i = 0; i < k && i < e->npresets; i++)
-        n += !e->presets[i].legacy;
+        n += !eng_legacy_bit(e, i);
     return n;
 }
 

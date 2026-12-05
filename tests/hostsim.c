@@ -109,6 +109,17 @@ static int host_rom_read(uint32_t k, uint8_t *pk)
     return 0;
 }
 static void host_rom_bank(void) { fm6_bank_used = (1u << FM6_ROMBANK_N) - 1u; fm6_bank_read = host_rom_read; }
+/* (3.3.3) THE FACTORY LIBRARY IS NO LONGER AN ARRAY OF RECORDS. A host test that used to take a pointer into
+ * eng->presets[i] now decodes the record here; the ring is four deep, so a test can hold two sounds at once
+ * (a comparison) and still be looking at its own copies. */
+static preset_t host_preset_ring[4];
+static uint32_t host_preset_at;
+static const preset_t *host_rec(const engine_t *en, uint32_t i)
+{
+    preset_t *p = &host_preset_ring[host_preset_at++ & 3u];
+    preset_take(p, en, i);
+    return p;
+}
 static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset_t *p)
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
@@ -156,7 +167,7 @@ static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
         return;
     }
     pi %= n;
-    host_preset_values(t, e, pi, &ENGINES[e]->presets[pi]);
+    host_preset_values(t, e, pi, host_rec(ENGINES[e], pi));
 }
 static void host_preset(track_t *t, uint32_t e, uint32_t pi)
 {
@@ -967,7 +978,7 @@ static int tracks_test(const char *dir)
             /* (FASE 3 2026-12-05) PR_NAME(), not .name: preset_t.name has been an OFFSET into PRESET_NAMES since the
              * pack landed, so printing it as a string read whatever lives at address 0..127 -- which is where the
              * "presets null" this host reported came from, not from the presets themselves. */
-            printf(" %s %s %.1f%s", ENGINES[e]->name, PR_NAME(&ENGINES[e]->presets[heavy[e]]), best_e[e],
+            printf(" %s %s %.1f%s", ENGINES[e]->name, PRN_OFS(ENGINES[e], heavy[e]), best_e[e],
                    e + 1u < NENGINES ? "," : "\n");
     {   /* FM (DIGITAL with FELUCCA_FM4, else FM6), PHASE, VOICE (their heaviest presets) and drums on part 4 at once:
          * 3 + 3 + 2 notes and the hits in the budget of 8 */
@@ -984,7 +995,7 @@ static int tracks_test(const char *dir)
         four_full = tracks_cost(full, &bm2);
         two_voice = tracks_cost(vv, &bm3);
         none = tracks_cost(idle, 0);
-        printf("tracks: worst single part: %s %s %.1f ns\n", ENGINES[worst_e]->name, PR_NAME(&ENGINES[worst_e]->presets[worst_p]), worst);
+        printf("tracks: worst single part: %s %s %.1f ns\n", ENGINES[worst_e]->name, PRN_OFS(ENGINES[worst_e], worst_p), worst);
         printf("tracks: %s + PHASE + VOICE + drums, 3 + 3 + 2 notes: %.1f ns (%.2f x the worst single part), "
                "%u voices\n", ENGINES[fm]->name, four, four / worst, bm);
         printf("tracks: the same, 8 + 8 + 4 notes asked for (budget keeps %u): %.1f ns (%.2f x)\n", bm2, four_full,
@@ -1015,7 +1026,7 @@ int main(int argc, char **argv)
     inst.eng_req = inst.engine = (uint8_t)eng;
     for (i = 0; i < 8; i++) inst.p[P_E0 + i] = ENGINES[eng]->edit[i].def;
     if (ENGINES[eng]->npresets) {
-        const preset_t *p = &ENGINES[eng]->presets[preset % ENGINES[eng]->npresets];
+        const preset_t *p = host_rec(ENGINES[eng], (uint32_t)preset % ENGINES[eng]->npresets);
         for (i = 0; i < 8; i++) inst.p[P_E0 + i] = p->e[i];
         inst.p[P_ATK] = p->env[0]; inst.p[P_DEC] = p->env[1];
         inst.p[P_SUS] = p->env[2]; inst.p[P_REL] = p->env[3]; inst.p[P_ED_FLT] = p->fenv;

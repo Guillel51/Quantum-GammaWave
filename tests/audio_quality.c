@@ -94,7 +94,7 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
         return;
     }
     pi %= n;
-    p = &en->presets[pi];
+    p = host_preset(en, pi);
     t->preset = (uint8_t)pi;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = p->e[i];

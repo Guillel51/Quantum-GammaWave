@@ -89,7 +89,7 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
         return;
     }
     pi %= n;
-    p = &ENGINES[e]->presets[pi];
+    p = host_rec(ENGINES[e], pi);
     t->preset = (uint8_t)pi;
     for (i = 0; i < P_E0; i++)
         t->p[i] = TP[i].def;

@@ -411,7 +411,9 @@ static void proj_motion_purge(project_t *q, uint32_t hit)
  * then). Idempotent */
 static void proj_phys_gone(project_t *q)
 {
-    const preset_t *pr = &ENGINES[ENGI_PHYS_TO]->presets[0];
+    preset_t pr_phys;
+    const preset_t *pr = &pr_phys;
+    preset_take(&pr_phys, ENGINES[ENGI_PHYS_TO], 0);
     uint32_t k, i, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
@@ -1349,7 +1351,9 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
 static void proj_legacy_drums(track_t *t)
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
-    const preset_t *pr = &ENGINES[ENGI_DRUM]->presets[0];
+    preset_t pr_drum;
+    const preset_t *pr = &pr_drum;
+    preset_take(&pr_drum, ENGINES[ENGI_DRUM], 0);
     uint32_t i;
     t->eng_req = ENGI_DRUM;
     t->preset = 0;

@@ -488,7 +488,7 @@ static int test_sound_loads(void)
                  t->p[P_LEVEL] == (int16_t)preset_level_of(t->eng_req % NENGINES, t->preset));
     bad += check("..and no warning about the sequence", !msg_is("T1 SEQ REPLACED"));
     for (i = 0; i < ENGINES[0]->npresets; i++)
-        if (str_eq(PR_NAME(&ENGINES[0]->presets[i]), "RAVE"))
+        if (str_eq(PRN_OFS(ENGINES[0], i), "RAVE"))
             break;
     t->p[P_AMODE] = 0;
     t->preset = (uint8_t)(i - 1u);
@@ -2057,7 +2057,7 @@ static int test_browse_categories(void)
     want = 0;
     for (e = 0; e < NENGINES; e++)
         for (i = 0; e != ENGI_DIGITAL && i < ENGINES[e]->npresets; i++)
-            if (!ENGINES[e]->presets[i].legacy && pcat_of(e, i) == pcat)
+            if (!eng_legacy_bit(ENGINES[e], i) && pcat_of(e, i) == pcat)
                 want++;
     bad += check("SELECT on the PRESETS page steps the category and says which",
                  pcat == 1u && str_eq(ui.msg, "CATEGORY BASS") && want && total == want);
@@ -4508,7 +4508,7 @@ static int test_quick_layers(void)
     ok &= ui.home && ui.confirm == CF_INIT_SOUND;
     press(B_OCTUP);
     bad += check("  F3 INIT (dialog, closes the layer, no tap; OCT+): the engine's first preset, the factory kit", ok &&
-                 !ui.confirm && msg_is("SOUND INIT") && TSEL->p[P_E0] == ENG_DRUM.presets[0].e[0] &&
+                 !ui.confirm && msg_is("SOUND INIT") && TSEL->p[P_E0] == host_rec(&ENG_DRUM, 0)->e[0] &&
                  dx_kit[1].a[DXP_PITCH] == DX_KIT_DEF[1].a[DXP_PITCH] && !memcmp(TSEL->step, before.step, sizeof before.step));
     set_engine_of(TSEL, 0);
     TSEL->p[P_E1] = (int16_t)(TSEL->p[P_E1] + 7);
@@ -5463,7 +5463,7 @@ static int test_fm4_retired(void)
     uint8_t v[FP_SIZE + 1u];
     ui_power_on();
     bad += check("power-on: track 2 is FM6 PAD (TRK_DEF, was DIGITAL PAD)", trk[1].eng_req == ENGI_FM6 &&
-                 str_eq(PR_NAME(&ENGINES[ENGI_FM6]->presets[trk[1].preset]), "PAD"));
+                 str_eq(PR_NAME(host_rec(ENGINES[ENGI_FM6], trk[1).preset]), "PAD"));
     preset_all_pos(&total);
     for (i = 0; i < total; i++) {
         e = preset_all_at(i, &k);

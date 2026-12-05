@@ -677,9 +677,8 @@ static const preset_t LOFI_PRESETS[] = {
 };
 #else
 #include "preset_counts.h"   /* (FASE 1/8) PRESET_N_LOFI_PRESETS: the size of the .bss array the boot decoder fills */
-preset_t LOFI_PRESETS[PRESET_N_LOFI_PRESETS];     /* (FASE 1/8) the factory library, decoded in place at boot
-                                        * (engines.c presets_pack_init, from the pack
-                                        * tools/gen_preset_pack.py builds out of the table above) */
+uint16_t LOFI_PRESETS[PRESET_N_LOFI_PRESETS];   /* (3.3.3) the name offsets: each record is decoded on
+                                          * demand by preset_take() (engines.c), not kept decoded */
 #endif
 
 static const param_desc_t LOFI_CH[2] = {

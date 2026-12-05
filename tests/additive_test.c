@@ -427,7 +427,7 @@ static void health(void)
         uint32_t cnt = 0;
         int16_t e[8];
         for (i = 0; i < 8u; i++)
-            e[i] = ENGINES[eng_additive()]->presets[pi].e[i];
+            e[i] = host_rec(ENGINES[eng_additive()], pi).e[i];
         setup(e);
         for (i = 0; i < 10u; i++)
             trk_note_on(&trk[0], 60u + i * 2u, 127);
@@ -447,7 +447,7 @@ static void health(void)
         if (cnt && fabs(sum / cnt) > 0.02 * VOICE_FS) {
             ndc++;
             printf("additive:   %s: mean %.0f (%.2f %% of a voice's full scale)\n",
-                   PR_NAME(&ENGINES[eng_additive()]->presets[pi]), sum / cnt, 100 * fabs(sum / cnt) / VOICE_FS);
+                   PR_NAME(host_rec(ENGINES[eng_additive()], pi)), sum / cnt, 100 * fabs(sum / cnt) / VOICE_FS);
         }
         for (i = 0; i < 10u; i++)
             trk_note_off(&trk[0], 60u + i * 2u);

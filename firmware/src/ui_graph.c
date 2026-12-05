@@ -4384,7 +4384,7 @@ static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t 
             up_name(k, nm);
         } else {
             str_cpy(tag, eng_abbr(ENGINES[e]->name), sizeof tag);
-            str_cpy(nm, PR_NAME(&ENGINES[e]->presets[k]), sizeof nm);
+            str_cpy(nm, PRN_OFS(ENGINES[e], k), sizeof nm);
         }
         if (hint >= 0) {
             pat_label((uint32_t)hint, pt, pn);
@@ -4492,7 +4492,7 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
             up_name(k, nm);
         } else {
             str_cpy(tag, eng_abbr(ENGINES[e]->name), sizeof tag);
-            str_cpy(nm, PR_NAME(&ENGINES[e]->presets[k]), sizeof nm);
+            str_cpy(nm, PRN_OFS(ENGINES[e], k), sizeof nm);
         }
         fav = favorite_has(e, k);
         if (fav)
@@ -4588,7 +4588,7 @@ static void engine_sound_row(int32_t y)
         tag[0] = (char)('0' + (cur + 1u) / 10u % 10u);
         tag[1] = (char)('0' + (cur + 1u) % 10u);
         tag[2] = 0;
-        str_cpy(nm, e->npresets ? PR_NAME(&e->presets[TSEL->preset % e->npresets]) : "", sizeof nm);
+        str_cpy(nm, e->npresets ? PRN_OFS(e, TSEL->preset % e->npresets) : "", sizeof nm);
     }
     list_row(y, 1, tag, T_DIM, nm, T_TEXT, fav ? 212 : 232);
     if (fav) {
@@ -4947,7 +4947,7 @@ static void trk_short_name(uint32_t c, char *b)      /* the track's sound, b hol
     if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), b);
     else if (e->npresets)
-        str_cpy(b, PR_NAME(&e->presets[t->preset % e->npresets]), 13);
+        str_cpy(b, PRN_OFS(e, t->preset % e->npresets), 13);
     else
         str_cpy(b, e->name, 13);
 }

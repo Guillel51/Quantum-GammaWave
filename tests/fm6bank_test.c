@@ -518,7 +518,7 @@ static int keys_test(void)
     for (eng = 0; eng < NENGINES; eng++) {
         const engine_t *en = ENGINES[eng];
         for (i = gen_npresets(eng); i < en->npresets; i++) {
-            const preset_t *pr = &en->presets[i];
+            const preset_t *pr = host_preset(en, i);
             track_t *t = &trk[0];
             int32_t pk = 0;
             uint32_t f, j, x;

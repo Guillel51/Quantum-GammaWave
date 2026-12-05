@@ -189,47 +189,169 @@ static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }
  * compiler and the tool verifies its own decode against those bytes: a table it cannot reproduce stops the
  * build, it never reaches the unit. */
 #ifndef QG_PRESET_SOURCE           /* in the -DQG_PRESET_SOURCE pass the tables above are the library */
-static preset_t *const PRESET_DST[PRESET_PACK_N] = {
+/* (3.3.3) THE LIBRARY KEEPS ITS NAMES; THE RECORD IS DECODED WHEN A SOUND IS LOADED.
+ *
+ * Until now every factory library was rebuilt into .bss at boot as 34-byte preset_t records: 319 of them,
+ * 10 846 B, and the sixth part needed 2 816 B more than the tree had. Almost all of that storage was dead
+ * weight: name readers (the browser, the footer, the generator, the console -- 43 call sites) only ever use
+ * the 2-byte offset into PRESET_NAMES, which pn_name() already decodes on demand from XIP, and the payload is
+ * read in exactly one place that matters, apply_preset_to(), when a sound is loaded.
+ *
+ * So .bss holds the offsets and nothing else: 319 x 2 = 638 B. preset_take() decodes one record into storage
+ * THE CALLER OWNS, which is what makes the lifetimes provable: there is no shared buffer to invalidate, no
+ * "valid until the next call" pointer, and two records can be live at once without aliasing, because each one
+ * lives in its own preset_t. The pack's bit stream is sequential within an engine, so a record is decoded by
+ * walking from the engine's entry 0: at most 73 records of 34 bytes, in a control-block action, never in the
+ * audio path (apply_preset_to takes its record before it closes the interrupt).
+ *
+ * The pack and the engine table are two different orders, so PACK_OF_ENG says which library belongs to which
+ * engine slot; a slot with no library (a retired engine) is -1 and is never asked for a preset. */
+static void payload_fill(preset_t *dst, const preset_pack_t *p, uint32_t idx);
+static const int8_t PACK_OF_ENG[NENGINES] = {
+    0,                      /* 0  ANALOG */
+#if FELUCCA_FM4
+    10,                     /* 1  DIGITAL (fm4_convert.c) */
+#else
+    -1,                     /* 1  DIGITAL retired: its sounds convert to FM6 */
+#endif
+    1,                      /* 2  PHASE */
+    2,                      /* 3  LOFI */
+    -1,                     /* 4  SAMPLE, retired */
+    3,                      /* 5  FORMANT (VOICE) */
+    -1,                     /* 6  TRIO, folded into ANALOG */
+    4,                      /* 7  WHEEL */
+    -1,                     /* 8  GRAIN, retired */
+    -1,                     /* 9  PHYS, retired */
+    5,                      /* 10 DRUM */
+    6,                      /* 11 NOISE */
+    7,                      /* 12 FM6 */
+    -1,                     /* 13 SLICE, retired */
+    8,                      /* 14 WAVETABLE */
+    9,                      /* 15 ADDITIVE */
+};
+/* the slot an engine pointer belongs to (a scan of sixteen entries, on a preset load) */
+static int32_t eng_slot_of(const engine_t *en)
+{
+    uint32_t e;
+    for (e = 0; e < NENGINES; e++)
+        if (ENGINES[e] == en)
+            return (int32_t)e;
+    return -1;
+}
+static uint16_t *const PRESET_NAMES_DST[PRESET_PACK_N] = {
 #define QG_DST(t) t,
     QG_PRESET_TABLES(QG_DST)
 #undef QG_DST
 };
+/* (3.3.3) one bit a preset: the legacy alias flag the list skips (319 bits = 40 B) */
+#define PRESET_TOTAL (PRESET_N_ANALOG_PRESETS + PRESET_N_PHASE_PRESETS + PRESET_N_LOFI_PRESETS +                       PRESET_N_FORMANT_PRESETS + PRESET_N_WHEEL_PRESETS + PRESET_N_DRUM_PRESETS +                       PRESET_N_NOISE_PRESETS + PRESET_N_FM6_PRESETS + PRESET_N_WT_PRESETS +                       PRESET_N_AD_PRESETS + PRESET_N_DIGITAL_PRESETS)
+/* the sizes above and the pack must agree, or the bitmap and the lists walk different libraries */
+typedef char qg_preset_total_check[PRESET_TOTAL == 319 ? 1 : -1];
+static uint8_t PRESET_LEGACY[(PRESET_TOTAL + 7u) / 8u];
+int32_t eng_legacy_bit(const engine_t *en, uint32_t i)
+{
+    int32_t slot = eng_slot_of(en), pk = slot >= 0 ? PACK_OF_ENG[slot] : -1;
+    uint32_t at;
+    if (pk < 0 || i >= PRESET_PACK[pk].n)
+        return 0;
+    for (at = 0, slot = 0; slot < pk; slot++)
+        at += PRESET_PACK[slot].n;
+    at += i;
+    return (PRESET_LEGACY[at >> 3] >> (at & 7u)) & 1;
+}
 static uint8_t presets_ready;
 void presets_pack_init(void)
 {
-    uint32_t e;
+    uint32_t e, i, base = 0;
     if (presets_ready)
         return;
     presets_ready = 1;
     for (e = 0; e < PRESET_PACK_N; e++) {
         const preset_pack_t *p = &PRESET_PACK[e];
-        const uint8_t *dflt = PRESET_BLOB + p->dflt, *wid = PRESET_BLOB + p->wd;
-        const uint8_t *bits = PRESET_BLOB + p->bits;
-        const uint8_t *vals = PRESET_BLOB + p->vals, *nm = PRESET_BLOB + p->nm;
-        uint8_t *out = (uint8_t *)PRESET_DST[e];
-        uint32_t i, j, acc = 0, nb = 0;              /* (FASE 8/9) the bit cursor over vals, LSB first */
+        const uint8_t *nm = PRESET_BLOB + p->nm;
+        uint16_t *out = PRESET_NAMES_DST[e];
+        /* the names are a plain array per library: the payload is a bit stream this no longer touches, so boot
+         * copies 2 bytes a preset and stops (319 x 2 = 638 B, against 10 846 before). */
         for (i = 0; i < p->n; i++) {
-            uint32_t m = (uint32_t)bits[0] | (uint32_t)bits[1] << 8 | (uint32_t)bits[2] << 16 | (uint32_t)bits[3] << 24;
-            bits += 4;
-            *out++ = *nm++;                          /* name: the offset in PRESET_NAMES, as preset_t has it */
-            *out++ = *nm++;
-            for (j = 0; j < 32u; j++) {              /* payload byte j: the pack's at its width, or the default */
-                uint32_t w;
-                if (!((m >> j) & 1u)) {
-                    *out++ = dflt[j];
-                    continue;
-                }
-                w = wid[j];
-                while (nb < w) {
-                    acc |= (uint32_t)*vals++ << nb;
-                    nb += 8u;
-                }
-                *out++ = (uint8_t)(acc & ((1u << w) - 1u));
-                acc >>= w;
-                nb -= w;
+            preset_t rec;
+            uint32_t at = base + i;
+            *out++ = (uint16_t)((uint32_t)nm[2u * i] | (uint32_t)nm[2u * i + 1u] << 8);
+            /* the one flag the lists need without a record: the legacy alias bit. Decoding here costs the CPU
+             * of a boot (319 records) and saves the storage of 319 of them. */
+            memset(&rec, 0, sizeof rec);
+            rec.name = (uint16_t)((uint32_t)nm[2u * i] | (uint32_t)nm[2u * i + 1u] << 8);
+            payload_fill(&rec, p, (uint32_t)i);
+            if (rec.legacy)
+                PRESET_LEGACY[at >> 3] |= (uint8_t)(1u << (at & 7u));
+        }
+        base += p->n;
+    }
+}
+/* the payload (the 32 bytes after the name) of pack entry idx, decoded into dst->payload's bytes */
+static void payload_fill(preset_t *dst, const preset_pack_t *p, uint32_t idx)
+{
+    const uint8_t *dflt = PRESET_BLOB + p->dflt, *wid = PRESET_BLOB + p->wd, *vals = PRESET_BLOB + p->vals;
+    uint8_t *out = (uint8_t *)dst + 2;               /* past `name`: preset_t is name, then the 32 payload bytes */
+    uint32_t i, j, acc = 0, nb = 0;
+    if (idx >= p->n)
+        idx = 0;
+    for (i = 0; i <= idx; i++) {
+        const uint8_t *b = PRESET_BLOB + p->bits + i * 4u;
+        uint32_t m = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+        out = (uint8_t *)dst + 2;
+        for (j = 0; j < 32u; j++) {
+            uint32_t w;
+            if (!((m >> j) & 1u)) {
+                *out++ = dflt[j];
+                continue;
             }
+            w = wid[j];
+            while (nb < w) {
+                acc |= (uint32_t)*vals++ << nb;
+                nb += 8u;
+            }
+            *out++ = (uint8_t)(acc & ((1u << w) - 1u));
+            acc >>= w;
+            nb -= w;
         }
     }
+}
+/* the same, by the pack's own index (fm4_convert.c asks for DIGITAL before the engine symbols exist) */
+void preset_take_pk(preset_t *dst, uint32_t pk, uint32_t idx)
+{
+    const preset_pack_t *p;
+    const uint8_t *nm;
+    if (pk >= PRESET_PACK_N) {
+        memset(dst, 0, sizeof *dst);
+        return;
+    }
+    p = &PRESET_PACK[pk];
+    if (idx >= p->n)
+        idx = 0;
+    nm = PRESET_BLOB + p->nm + 2u * idx;
+    dst->name = (uint16_t)((uint32_t)nm[0] | (uint32_t)nm[1] << 8);
+    payload_fill(dst, p, idx);
+}
+/* the record of preset idx of engine en, decoded into the caller's storage */
+void preset_take(preset_t *dst, const engine_t *en, uint32_t idx)
+{
+    int32_t slot = eng_slot_of(en), pk = slot >= 0 ? PACK_OF_ENG[slot] : -1;
+    const preset_pack_t *p;
+    uint32_t i, base = 0, at;
+    const uint8_t *nm;
+    if (pk < 0) {
+        memset(dst, 0, sizeof *dst);
+        return;
+    }
+    p = &PRESET_PACK[pk];
+    if (idx >= p->n)
+        idx = 0;
+    for (at = 0, i = 0; i < pk; i++)
+        at += PRESET_PACK[i].n;                      /* where this library starts in the offset map */
+    (void)at;
+    nm = PRESET_BLOB + p->nm + 2u * idx;
+    dst->name = (uint16_t)((uint32_t)nm[0] | (uint32_t)nm[1] << 8);
+    payload_fill(dst, p, idx);
 }
 /* (FASE 1/8) WHO CALLS THIS: felucca_init -> voices_boot, and every host harness that reads a factory preset
  * enters through voices_boot() too (tests/poly_test.c, tests/fm4_test.c, tests/digital_test.c,
