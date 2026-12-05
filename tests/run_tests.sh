@@ -338,8 +338,10 @@ if [ -f build/gen/felucca_tables.h ]; then
 
     posix_test morph_test morph_test.c "FASE 6: MORPH SCENES: four captured states of one sound, the position between a pair interpolates (0 is A, 127 is B), a jump walks 3 a frame, and a preset load leaves the scenes alone" -Itests
 
-    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/morph_five_test" tests/morph_five_test.c -lm
-    run "MORPH under load: five parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" "$OUT/morph_five_test"
+    # (FASE 1 2026-12-05) this one builds without <sys/wait.h> but NEEDS it: the two renders of every transition
+    # run in separate processes, and without fork it falls back to one process, prints "THE RUNS ARE NOT
+    # COMPARABLE" and fails five checks it cannot decide. A check that cannot be decided is blocked, not red.
+    posix_test morph_five_test morph_five_test.c "MORPH under load: five parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" -O1
     run "the particle pool bays: EDIT ribbon draws none, HOME and the visualizer keep theirs inside their own rect, no allocation" python3 tests/particle_bounds_test.py
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/ratchet_test" tests/ratchet_test.c -lm
     run "RATCH: x1..x4 in a step (notes, chords, drum hits), gates, chance, swing, projects, user presets, CHANCE page" "$OUT/ratchet_test"

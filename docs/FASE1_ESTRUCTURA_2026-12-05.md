@@ -101,7 +101,7 @@ slot más, y el proyecto sigue tirando la sexta pista al leer.
 | `python3 tools/part_cost.py --parts 6` | lectura del ELF AC791N | **sale 1**: no entra, faltan 3 840 B |
 | `tests/install_test.py`, `manifest_test.py`, `panel_table_test.py`, `coherence_check.py` | HOST, Python | **pasan** |
 | `./build.sh --release`, `web/emu/build.sh` | AC791N / WASM | **bloqueado**: sin toolchain, sin SDK, sin emsdk |
-| `tests/run_tests.sh` (suites C) | HOST x86‑64, clang 23 (llvm-mingw) | **827 checks `ok`, 0 `FAIL`**; se detiene en dos requisitos que este host no tiene y ahora los informa como bloqueados (ver §5) |
+| `tests/run_tests.sh` (suites C) | HOST x86‑64, clang 23 (llvm-mingw) | **827 checks `ok`, 0 `FAIL`** hasta el primer requisito POSIX; al seguir más allá (primera vez en este host) llegó a **861 `ok`** y ahí aparecieron 5 fallos de `morph_five_test` que **no son del código**: sin `fork` compara dos renders en el mismo proceso y su propio mensaje dice que no son comparables. Ahora esa suite se informa bloqueada (ver §5). La corrida completa posterior a ese arreglo no llegó a terminar en esta sesión |
 | audio, estrés, presupuesto de 725 µs | AC791N / unidad | **no ejecutado** (el `pm` y `lofi` de la corrida host no son una medición de CPU del destino) |
 | escritura en una FM‑1 | unidad física | **nunca** (AGENTS §3) |
 
@@ -117,13 +117,16 @@ slot más, y el proyecto sigue tirando la sexta pista al leer.
   `llvm-readelf`/`llvm-nm` de `~/.qg-tools`, y `tools/local_session.sh` los corre en cada sesión. Antes, en
   Windows, la comprobación de ventanas no corría nunca: el piso de 4 KiB y el margen del pool no se miraban
   fuera de CI.
-- **La batería C vuelve a correr en este host.** Tres defectos de entorno la tenían apagada y el documento de
+- **La batería C vuelve a correr en este host.** Cuatro defectos de entorno la tenían apagada y el documento de
   operación decía que era imposible: (1) llvm-mingw no exporta `clock_gettime`, así que `uac_test` no linkeaba y
   la suite moría antes de correr nada — `tests/host_clock.h` lo resuelve sobre `QueryPerformanceCounter` y se
   incluye con `-include` en `tests/run_tests.sh`; (2) `install_test` construía el import ESM de `fm1pkg.js` con
   una ruta Windows, que node rechaza (`ERR_UNSUPPORTED_ESM_URL_SCHEME`), y ahora usa `as_uri()`; (3) el bloque de
   empaquetado abortaba la suite sin `AC79_SDK`, y `phase2_test.c` sin `<sys/wait.h>`: los dos se informan como
-  **bloqueados** y el resto de la corrida sigue. Resultado medido: **827 checks `ok`, 0 `FAIL`**.
+  **bloqueados** y el resto de la corrida sigue; (4) `morph_five_test` sin `fork` compara dos renders que no son
+  comparables y falla cinco checks que no puede decidir — ahora también se informa bloqueada. Resultado medido:
+  **827 checks `ok`, 0 `FAIL`** en la primera corrida que arrancó, y **861 `ok`** al empujar la corrida más allá
+  del primer bloqueo, donde el único rojo fue ese fallback de `morph_five_test`.
 - **`tools/part_cost.py`**: el coste de una parte más, derivado del link y no de una estimación, con salida 1
   cuando no entra. Es el número que la restauración de la sexta parte necesita antes de empezar.
 
