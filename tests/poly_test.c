@@ -115,7 +115,7 @@ static void preset_mode(void)
 {
     uint32_t i, mp = NENGINES;
     for (i = 0; i < ENGINES[ENGI_ANALOG]->npresets; i++)
-        if (host_rec(ENGINES[ENGI_ANALOG], i).mono) { mp = i; break; }
+        if (host_rec(ENGINES[ENGI_ANALOG], i)->mono) { mp = i; break; }
     fresh2();
     host_preset(&trk[0], ENGI_ANALOG, mp);
     check("a MONO sound loads the track as LEGATO: the mode is the sound's", mp < NENGINES && trk[0].p[P_VOICE] == V_LEGATO);

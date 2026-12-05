@@ -48,7 +48,7 @@ static const int16_t *pe(uint32_t pi)
     static int16_t e[8];
     uint32_t i;
     for (i = 0; i < 8u; i++)
-        e[i] = host_rec(&ENG_NOISE, pi).e[i];
+        e[i] = host_rec(&ENG_NOISE, pi)->e[i];
     return e;
 }
 
@@ -484,7 +484,7 @@ static void ring_mode(void)
               !strcmp(d->names[3], "META"));
     for (k = 0; k < 5u; k++) {
         for (i = 0; i < 8u; i++)
-            e[i] = host_rec(&ENG_NOISE, 0).e[i];
+            e[i] = host_rec(&ENG_NOISE, 0)->e[i];
         e[0] = (int16_t)k;                           /* MODE */
         e[5] = 0;                                    /* DENSE off: the same source work for every mode */
         e[6] = 0;                                    /* no drift */
@@ -510,7 +510,7 @@ static void ring_mode(void)
         double c;
         int16_t e2[8];
         for (i = 0; i < 8u; i++)
-            e2[i] = host_rec(&ENG_NOISE, 0).e[i];
+            e2[i] = host_rec(&ENG_NOISE, 0)->e[i];
         e2[0] = 4;                                   /* RING */
         e2[5] = 0;
         e2[6] = 0;

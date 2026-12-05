@@ -64,7 +64,10 @@ static const char *const N_RATIO[] = {".5", "1", "2", "3", "4", "5", "6", "7", "
 
 /* the factory presets (the stores' preset numbers of engine 1 index this table) */
 #ifdef QG_PRESET_SOURCE
-static const preset_t DIGITAL_PRESETS[] = {
+/* (3.3.3) `used`: in the packing pass fm4_convert's own readers no longer touch this table (they call
+ * preset_take_pk, which is the app's path), so a static const table nobody reads is dropped and
+ * gen_preset_pack.py finds no .rodata.DIGITAL_PRESETS -- the pack's DIGITAL entry would silently vanish. */
+static const preset_t DIGITAL_PRESETS[] __attribute__((used)) = {
     /* ALG R2 R3 R4 INDEX MODDEC FDBK - */
     {3119, {4, 1, 1, 14, 70, 55, 0, 0}, {0, 80, 40, 60}, 0, 0, FX(0, 50, 25, 35), PAT(6)},
     {1109, {4, 8, 1, 4, 90, 70, 0, 0}, {0, 95, 0, 85}, 0, 0, FX(0, 0, 30, 70), PAT(7)},

@@ -114,7 +114,7 @@ static void host_rom_bank(void) { fm6_bank_used = (1u << FM6_ROMBANK_N) - 1u; fm
  * (a comparison) and still be looking at its own copies. */
 static preset_t host_preset_ring[4];
 static uint32_t host_preset_at;
-static const preset_t *host_rec(const engine_t *en, uint32_t i)
+static preset_t *host_rec(const engine_t *en, uint32_t i)
 {
     preset_t *p = &host_preset_ring[host_preset_at++ & 3u];
     preset_take(p, en, i);

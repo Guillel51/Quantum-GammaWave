@@ -485,7 +485,7 @@ int main(void)
         to_v4(&v4, &q);
         memcpy(&buf, &v4, sizeof v4);
         ok = proj_import(&q2, &buf, (int)sizeof v4) && q2.phys == PROJ_PHYS && q2.t[1].engine == ENGI_PHYS_TO &&
-             q2.t[1].p[P_E0] == host_rec(ENGINES[ENGI_PHYS_TO], 0).e[0];
+             q2.t[1].p[P_E0] == host_rec(ENGINES[ENGI_PHYS_TO], 0)->e[0];
         bad += check("FUN4 phys 0: PHYS DUST -> ANALOG (PHYS retired)", ok);
     }
 
@@ -820,7 +820,7 @@ int main(void)
         for (i = 0; i < PROJ_NP_V2 - 8u; i++)
             w1.t.p[i] = TP[i].def;
         for (i = 0; i < 8u; i++)
-            w1.t.p[PROJ_NP_V2 - 8u + i] = DIGITAL_PRESETS[1].e[i];   /* BELL */
+            w1.t.p[PROJ_NP_V2 - 8u + i] = host_rec(ENGINES[ENGI_DIGITAL], 1)->e[i];   /* BELL */
         w1.t.engine = ENGI_DIGITAL;
         w1.t.preset = 1;
         w1.sum = proj_hash(&w1, sizeof w1 - 4u);
@@ -863,12 +863,12 @@ int main(void)
 #define PERC_OK(c) ((c).t[2].engine == ENGI_DRUM && (c).t[2].preset == 0u && !memcmp(&(c).t[2].p[P_E0], KIT, sizeof KIT) && \
                     !memcmp((c).t[2].p, a.t[2].p, P_E0 * sizeof(int16_t)) && \
                     !memcmp((c).t[2].step, a.t[2].step, sizeof a.t[2].step) && \
-                    (c).t[0].engine == ENGI_PHYS_TO && (c).t[0].p[P_E0] == host_rec(ENGINES[ENGI_PHYS_TO], 0).e[0] && \
+                    (c).t[0].engine == ENGI_PHYS_TO && (c).t[0].p[P_E0] == host_rec(ENGINES[ENGI_PHYS_TO], 0)->e[0] && \
                     (c).t[1].engine == ENGI_PHYS_TO)
         ok = proj_pack_vb(&st, &a) && proj_import(&c, &st, sizeof st);
         bad += check("FUN8 with a SAMPLE PERC track: DRUM's kit, the rest of the sound and the steps kept; SAMPLE tracks ANALOG", ok && PERC_OK(c) &&
                      str_eq(PRN_OFS(ENGINES[ENGI_DRUM], 0), "DRUM-X") &&
-                     !memcmp(host_rec(ENGINES[ENGI_DRUM], 0).e, (int8_t[8])DRUM_KIT_E, 8));
+                     !memcmp(host_rec(ENGINES[ENGI_DRUM], 0)->e, (int8_t[8])DRUM_KIT_E, 8));
         bad += check("  its motion on CUT goes, the retired SAMPLE track's too (ANALOG now); a send's stays",
                      c.motion.count == 1u && c.motion.event[0].param == P_REV && motion_valid(&c.motion) && proj_ok(&c));
         bad += check("  imported again: as it is (DRUM now)", proj_import(&d, &c, sizeof c) && !memcmp(&d, &c, sizeof d));
@@ -898,7 +898,7 @@ int main(void)
         g.sum = proj_sum(&g);
         ok = proj_pack_vb(&gs, &g) && proj_import(&h, &gs, sizeof gs) && h.t[1].engine == ENGI_PHYS_TO &&
              h.t[2].engine == ENGI_PHYS_TO && h.t[2].p[P_LEVEL] == 66 && h.motion.count == 1u && h.motion.event[0].param == P_REV &&
-             h.t[2].p[P_E0] == host_rec(ENGINES[ENGI_PHYS_TO], 0).e[0] && !eng_ok(ENGI_GRAIN) && !eng_ok(ENGI_SLICE) &&
+             h.t[2].p[P_E0] == host_rec(ENGINES[ENGI_PHYS_TO], 0)->e[0] && !eng_ok(ENGI_GRAIN) && !eng_ok(ENGI_SLICE) &&
              !eng_ok(ENGI_SAMPLE) && eng_live(ENGI_SLICE) == ENGI_PHYS_TO;
         bad += check("JIANT: GRAIN and SLICE tracks (retired) load as ANALOG, their engine motion gone, LEVEL and sends kept", ok);
     }

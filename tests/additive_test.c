@@ -427,7 +427,7 @@ static void health(void)
         uint32_t cnt = 0;
         int16_t e[8];
         for (i = 0; i < 8u; i++)
-            e[i] = host_rec(ENGINES[eng_additive()], pi).e[i];
+            e[i] = host_rec(ENGINES[eng_additive()], pi)->e[i];
         setup(e);
         for (i = 0; i < 10u; i++)
             trk_note_on(&trk[0], 60u + i * 2u, 127);

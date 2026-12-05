@@ -5463,7 +5463,7 @@ static int test_fm4_retired(void)
     uint8_t v[FP_SIZE + 1u];
     ui_power_on();
     bad += check("power-on: track 2 is FM6 PAD (TRK_DEF, was DIGITAL PAD)", trk[1].eng_req == ENGI_FM6 &&
-                 str_eq(PR_NAME(host_rec(ENGINES[ENGI_FM6], trk[1).preset]), "PAD"));
+                 str_eq(PR_NAME(host_rec(ENGINES[ENGI_FM6], trk[1].preset)), "PAD"));
     preset_all_pos(&total);
     for (i = 0; i < total; i++) {
         e = preset_all_at(i, &k);

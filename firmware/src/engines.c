@@ -209,11 +209,8 @@ static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }
 static void payload_fill(preset_t *dst, const preset_pack_t *p, uint32_t idx);
 static const int8_t PACK_OF_ENG[NENGINES] = {
     0,                      /* 0  ANALOG */
-#if FELUCCA_FM4
-    10,                     /* 1  DIGITAL (fm4_convert.c) */
-#else
-    -1,                     /* 1  DIGITAL retired: its sounds convert to FM6 */
-#endif
+    10,                     /* 1  DIGITAL (fm4_convert.c): its library is in the pack even when the engine is
+                             * retired, because the conversion to FM6 reads DIGITAL_PRESETS to find the match */
     1,                      /* 2  PHASE */
     2,                      /* 3  LOFI */
     -1,                     /* 4  SAMPLE, retired */
