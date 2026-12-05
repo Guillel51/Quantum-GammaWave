@@ -146,8 +146,11 @@ jobs:
           V="${{ steps.ver.outputs.version }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A release site/emulator site/webapp/installer site/firmware site/versions.json 2>/dev/null || true
-          git add -A release site
+          # EVERYTHING THE SYNC WROTE, including the root `SHA256SUMS`: `release/SHA256SUMS` lists the
+          # artefacts and the root one lists them with their `release/` path. Adding only release/ and site/
+          # committed half the set, `make_release.py --check` then refused the release set (8 problems), the
+          # tag never happened, and v3.3.1 sat built and unshipped.
+          git add -A
           if git diff --cached --quiet; then
             echo "::error::the build produced no release set for $V: nothing to commit, nothing to publish"
             exit 1
