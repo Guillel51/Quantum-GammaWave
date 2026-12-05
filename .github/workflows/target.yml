@@ -156,6 +156,11 @@ jobs:
             build/manifest.json
             build/felucca.bin
             build/loader/ota.bin
+            # (FASE 2, item 2) the disassembly and the map travel with the image: tests/target_budget.py reads the
+            # per-engine instruction counts out of felucca.dis, and without it the only cost a checkout can measure is
+            # the host's. It is the target's own code listing, not a device reading.
+            build/felucca.dis
+            build/felucca.map
             build/felucca.fwsc
 
   no-storage:
