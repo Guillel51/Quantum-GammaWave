@@ -1,3 +1,23 @@
+## v3.3.2 — el hoist de WAVETABLE no se puede demostrar, y se saca
+
+La FASE 3 dejo en `eng_wavetable.c` un cambio que sacaba el calculo de la fila de la tabla fuera del lazo de
+muestras (`wt_pts_h`). Se fue sin prueba de equivalencia ni de mejora. Las dos se hicieron:
+
+- **Equivalencia: probada.** `tests/wt_equiv_test.c` (nuevo) renderiza el motor por `trk_note_on` +
+  `mix_block`, sin depender de las tablas de preset que genera la toolchain -- `tests/hostsim.c` sin ellas
+  da silencio, y nueve motores dieron el mismo hash de 176 556 bytes de ceros, que no prueba nada. Recorre
+  MORPH 0..127, WARP con las cuatro formas de PHASE, UNI, SUB y CUT, y hashea cada muestra de 24 bloques por
+  escena: **el mismo hash antes y despues** (`105387DD`), con pico 15 479 (no es silencio) y sensibilidad
+  verificada (dos escenas distintas dan hashes distintos).
+- **Mejora: no existe.** Con el banco de CPU (`load_bench`, minimo de 5 pasadas dentro del proceso, tres
+  procesos): antes 2,73 - 3,52 - 4,30 us/bloque, despues 4,30 - 4,30 - 4,69. El minimo de antes es mas bajo
+  que el de despues: clang ya hoistea esa direccion por LICM, asi que el cambio no compraba nada y el signo
+  apuntaba a un retroceso.
+
+Se revierte a como estaba (el diff contra `b6ea6be3^` de ese fichero queda vacio), y el arnes queda en el
+arbol con su modo `bench` para que ninguna optimizacion futura del motor se vuelva a commitear sin las dos
+pruebas.
+
 ## v3.3.1 — la sexta parte entra, y el paquete lo construye CI
 
 **El diagnóstico de RAM estaba mal y el instrumento se lo creyó.** `tools/part_cost.py` le cargaba
