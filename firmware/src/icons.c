@@ -408,6 +408,13 @@ static uint32_t mod_dst_icon(const track_t *t, int32_t d)
         return ICON_SHAPE;
     if (d >= MD_CLIP && d <= MD_PNCH)                   /* (the master's CLIP / PNCH) */
         return d == MD_CLIP ? ICON_DIST : ICON_LEVEL;
+    /* (FASE 7) A DESTINATION PAST THE ENGINE'S EIGHT SLOTS IS NOT ONE. From MD_CLIP up to MD_ECRV sit the four
+     * CHARACTER slots, RES, the envelope's three times, HARM, LSHP, GLIDE, STRUM and the attack's curve -- none of
+     * them a P_E0..P_E7 edit parameter. Mapping them anyway as P_E0 + (d - MD_E1) asked track_desc for ids up to
+     * P_E0 + 22, past the eight it answers, and its fallback returns &TP[id] out of bounds: a garbage descriptor
+     * whose label is (const char *)-1, which icon_for_label then dereferenced. That is the render sweep's 139. */
+    if ((uint32_t)(d - MD_E1) >= 8u)
+        return ICON_GENERIC;
     id = P_E0 + (uint32_t)(d - MD_E1);
     return param_icon(track_desc(t, id), t->p[id]);
 }
