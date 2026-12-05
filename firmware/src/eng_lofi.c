@@ -287,12 +287,17 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
          * from another engine (the shared v->s[] slots mean different things per engine) and the filter was handed a
          * wrapped number: UBSan stopped on it at 19500 * -915210597 (tests/stress_live_test.c). The product is taken
          * wide and saturated, so a stale state decays instead of exploding. */
-        {
-            int64_t d1 = ((int64_t)((held >> 1) - l1) * 19500) >> 15;
-            int64_t d2;
-            l1 += (int32_t)(d1 < -131072 ? -131072 : d1 > 131072 ? 131072 : d1);
-            d2 = ((int64_t)(l1 - l2) * 19500) >> 15;
-            l2 += (int32_t)(d2 < -131072 ? -131072 : d2 > 131072 ? 131072 : d2);
+        {   /* (FASE 2) THE STEP IS BOUNDED, NOT THE PRODUCT. The wide version of this was defined but cost the
+             * target real time (lofi_byte_render 83 -> 121 instructions in its loops, tests/target_budget.py: two
+             * 64-bit multiplies per sample on a 32-bit core). A sample's step is at most 65 536 in any signal the
+             * engine makes, and 65 536 * 19 500 = 1.28e9 still fits int32, so bounding the step is enough to make
+             * the multiply defined -- and the arithmetic is bit for bit the same one inside that range. */
+            int32_t d1 = (held >> 1) - l1;
+            d1 = d1 < -65536 ? -65536 : d1 > 65536 ? 65536 : d1;
+            l1 += (d1 * 19500) >> 15;
+            d1 = l1 - l2;
+            d1 = d1 < -65536 ? -65536 : d1 > 65536 ? 65536 : d1;
+            l2 += (d1 * 19500) >> 15;
         }
         out[i] += voice_amp(soft_knee(svf_mode(flt, l2, &ic1, &ic2, ft, kd), 16000) * 2, m, i);
     }

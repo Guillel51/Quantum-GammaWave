@@ -19,6 +19,16 @@ enum { FT_LP, FT_HP, FT_BP, FT_COMB, FT_VOWEL, FT_SCREAM, FT_NOTCH, FT_SHELF }; 
 static inline int32_t svf_mode(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t *ic2, uint32_t ft, int32_t k)
 {
     int32_t v3 = in - *ic2;
+    /* (FASE 2) THE FILTER IS FED A SAMPLE, NOT A PRODUCT. `in` arrives from the oscillator sum (and, for one block
+     * after an engine or preset change, from a state the previous engine left at its own scale): a 9e8 input made
+     * `c->a2 * v3` overflow int32 in the churn run (tests/stress_live_test.c, UBSan: 2096 * 915175824). Every
+     * engine's samples live inside four full scales after their own clamp, so bounding here changes nothing that a
+     * listener can hear and keeps the two multiplies below inside the type. */
+    if (in > 262143)
+        in = 262143;
+    else if (in < -262143)
+        in = -262143;
+    v3 = in - *ic2;
     int32_t v1 = (c->a1 * *ic1 + c->a2 * v3) >> 13;
     int32_t v2 = *ic2 + ((c->a2 * *ic1 + c->a3 * v3) >> 13);
     int32_t s1 = 2 * v1 - *ic1;

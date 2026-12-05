@@ -1,22 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (c) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* (FASE 2, item 2) WHAT A BLOCK COSTS WHEN THE WHOLE BOX IS PLAYING, ONE ENGINE AT A TIME.
+/* (FASE 2, item 2 y 7) WHAT A BLOCK COSTS, BY ENGINE, BY VOICE COUNT AND BY EFFECT.
  *
  * tests/eng_bench measures one engine on one part with the rest silent; tests/fx_bench measures one fixed scene.
- * The report is about the other case: every part sounding, the pool at its twelve voices, the sequencer running and
- * the effects fed -- and the question "which engine, or which effect, is the one that does not fit the block".
+ * This one measures the load the unit actually carries: every part sounding, the sequencer running, the effects fed,
+ * one engine at a time -- and then the same scene with one held key per part (mono) so the price of polyphony is a
+ * difference and not a guess -- and finally one part with each bus alone, so each effect has its own number.
  *
- *   tests/load_bench [blocks]      (default 1200 blocks of 32 samples)
+ *   tests/load_bench [blocks]      (default 20000 blocks of 32 samples per scene)
  *
- * For each of the engines a player can pick: all five parts on it, four keys down on each (twenty asked, the pool
- * grants its twelve), the transport running, every track's DIST/chorus/delay/reverb set to a bus that is doing
- * something, then N blocks through the real mix_block. Then the same for the widest factory presets, and the same
- * scenes with the effects switched off, so the cost of the FX chain is a difference and not a guess.
- *
- * The number printed is PROCESS CPU TIME per block, measured with clock() on this host: it orders the engines and
- * shows what a change costs, and it is NOT the FM-1's time. The 725 us line is the device's budget for 32 samples
- * (AGENTS.md §8); the ratio printed beside it is this host's, which is why it reads far below 1.0 -- what matters
- * here is the order and the gaps between scenes.
+ * The number printed is PROCESS WALL TIME per block on this host: it orders the engines and shows what a change
+ * costs. It is NOT the FM-1's time; the device's budget is 725 us for 32 samples (AGENTS.md §8) and the ratio the
+ * bench prints is this host's, which is why it reads far below 1.0.
  */
 #include <time.h>
 #if defined(_WIN32)
@@ -52,7 +47,7 @@ static const char *const ENG_NAME[] = { "ANALOG", "ADDITIVE", "FM6", "GRAIN", "L
 
 static int32_t out[2u * CTL];
 
-static void scene(uint32_t engine, int fx)
+static void scene(uint32_t engine, int fx, uint32_t keys)
 {
     uint32_t p, i;
     memset(trk, 0, sizeof trk);
@@ -76,9 +71,30 @@ static void scene(uint32_t engine, int fx)
             trk[p].p[P_REV] = 60;
         }
     }
-    for (p = 0; p < NPART; p++)                           /* four keys down on each part: the pool at its twelve */
-        for (i = 0; i < 4u; i++)
+    for (p = 0; p < NPART; p++)                           /* four keys down on each part: the pool at its twelve;
+                                                         * one: what a single held note per part costs */
+        for (i = 0; i < keys; i++)
             trk_note_on(&trk[p], (uint8_t)(48u + p * 3u + i * 2u), 100u);
+}
+
+/* one part sounding with only the buses asked for on: what each effect costs by itself */
+static void fx_scene(int dist, int chor, int dly, int rev)
+{
+    uint32_t p, i;
+    memset(trk, 0, sizeof trk);
+    memset(&song, 0, sizeof song);
+    memset(&chain, 0, sizeof chain);
+    host_tracks_init();
+    for (p = 0; p < NPART; p++) {
+        host_preset(&trk[p], ENGI_ANALOG, (p * 3u) % 16u);
+        trk[p].p[P_VOICE] = V_POLY;
+    }
+    trk[0].p[P_DIST] = (int16_t)dist;
+    trk[0].p[P_CHOR] = (int16_t)chor;
+    trk[0].p[P_DLY] = (int16_t)dly;
+    trk[0].p[P_REV] = (int16_t)rev;
+    for (i = 0; i < 4u; i++)
+        trk_note_on(&trk[0], (uint8_t)(48u + i * 3u), 100u);
 }
 
 static double block_us(uint32_t blocks)
@@ -98,36 +114,58 @@ static double block_us(uint32_t blocks)
     return best;
 }
 
+static void row(const char *name, double us, uint32_t voices)
+{
+    printf("  %-12s %8.1f us/block   %2u voices", name, us, voices);
+    putchar(10);
+}
+
 int main(int argc, char **argv)
 {
     uint32_t blocks = argc > 1 ? (uint32_t)strtoul(argv[1], NULL, 10) : 20000u;
-    uint32_t e, busy = 0;
+    uint32_t e, v;
     double t[2u * NENG_N], worst = 0;
     int w = 0;
 
     setvbuf(stdout, NULL, _IONBF, 0);
-    printf("load: %u blocks of %u samples per scene, host CPU time (clock()), five parts, twelve voices\n", blocks, CTL);
+    printf("load: %u blocks of %u samples per scene, wall time per block on this host", blocks, CTL);
+    putchar(10);
 
-    for (e = 0; e < NENG_N; e++) {
-        scene(ENG[e], 1);
-        t[e] = block_us(blocks);
-        scene(ENG[e], 0);
+    for (e = 0; e < NENG_N; e++) {                        /* mono: one held key per part */
+        scene(ENG[e], 1, 1u);
         t[NENG_N + e] = block_us(blocks);
+    }
+    for (e = 0; e < NENG_N; e++) {                        /* poly: the pool at its twelve */
+        scene(ENG[e], 1, 4u);
+        t[e] = block_us(blocks);
+        v = busy_now();
         if (t[e] > worst) {
             worst = t[e];
             w = (int)e;
         }
-        busy = busy_now();
-        printf("  %-10s fx on %8.1f us/block   fx off %8.1f us/block   voices %u\n",
-               ENG_NAME[e], t[e], t[NENG_N + e], busy);
+        printf("  %-12s poly %7.1f   mono %7.1f us/block   %2u voices", ENG_NAME[e], t[e], t[NENG_N + e], v);
+        putchar(10);
     }
-    printf("load: the block budget on the device is 725 us for %u samples; this host's worst scene is %s at %.1f us "
-           "(%.2f of that budget, host ratio)\n", CTL, ENG_NAME[w], worst, worst / 725.0);
+    printf("load: the block budget on the device is 725 us for %u samples; this host's worst scene is %s at %.1f us",
+           CTL, ENG_NAME[w], worst);
+    putchar(10);
 
-    /* the widest factory presets on one engine, one part each: the chords and layers are what cost */
-    scene(ENG[2], 1);
+    scene(ENG[2], 1, 4u);                                 /* the widest factory presets on one engine */
     for (e = 0; e < NPART; e++)
         host_preset(&trk[e], ENG[2], 4u + e);
-    printf("load: FM6 with the widest presets      %8.1f us/block\n", block_us(blocks));
+    row("FM6 widest", block_us(blocks), busy_now());
+
+    printf("load: one part, four voices, each bus alone (the rest off)");
+    putchar(10);
+    fx_scene(0, 0, 0, 0);
+    row("none", block_us(blocks), 4u);
+    fx_scene(90, 0, 0, 0);
+    row("DIST", block_us(blocks), 4u);
+    fx_scene(0, 80, 0, 0);
+    row("CHORUS", block_us(blocks), 4u);
+    fx_scene(0, 0, 70, 0);
+    row("DELAY", block_us(blocks), 4u);
+    fx_scene(0, 0, 0, 60);
+    row("REVERB", block_us(blocks), 4u);
     return 0;
 }
