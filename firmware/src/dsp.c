@@ -188,8 +188,16 @@ static inline int32_t amp_at(const vmod_t *m, uint32_t i)
 
 /* a voice's sample s (Q15) at the amplitude ramp's sample i, scaled to the voice level (VOICE_FS);
  * engines whose signal peaks near half scale add it << 1 */
+/* (FASE 4 2026-12-05) A CONSTANT AMPLITUDE IS NOT A RAMP. amp_at() is two multiplies, two shifts and a
+ * branchless rounding per sample, and it is called once per sample per voice from every engine (twenty call
+ * sites). When amp0 == amp1 -- a held note inside a block, which is most blocks of most notes -- amp_at()
+ * returns amp0 for every i, so the whole walk is `mulq15_wide(mulq15_wide(s, amp0), VOICE_FS)`. The test is
+ * one comparison per sample and the result is bit-identical: amp_at() with amp1 == amp0 computes x = 0, and
+ * 0 + ((0 + 0) >> 5) is 0, so the value it returns is exactly amp0. */
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
 {
+    if (m->amp0 == m->amp1)
+        return mulq15_wide(mulq15_wide(s, m->amp0), VOICE_FS);
     /* (FASE 2 2026-12-05) THE FIRST PRODUCT IS SPLIT. m->amp is Q15 and bounded, but `s` is not always a
      * sample: an engine's state reaches here one block after a switch (a leaky noise pole near 1, the
      * wavetable's tilt split of another engine's scale), and then s * amp leaves int32, which is undefined

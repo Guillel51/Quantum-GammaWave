@@ -9,29 +9,33 @@
  *
  *   tests/load_bench [blocks]      (default 20000 blocks of 32 samples per scene)
  *
- * The number printed is PROCESS WALL TIME per block on this host: it orders the engines and shows what a change
- * costs. It is NOT the FM-1's time; the device's budget is 725 us for 32 samples (AGENTS.md §8) and the ratio the
- * bench prints is this host's, which is why it reads far below 1.0.
+ * The number printed is PROCESS CPU TIME per block on this host (see below: wall time was not stable enough to
+ * judge anything): it orders the engines and shows what a change costs. It is NOT the FM-1's time; the device's
+ * budget is 725 us for 32 samples (AGENTS.md §8) and the ratio the bench prints is this host's, which is why it
+ * reads far below 1.0.
  */
 #include <time.h>
+/* (FASE 4 2026-12-05) PROCESS CPU TIME, NOT WALL TIME. The phase asked for this bench to be stable before any
+ * engine was judged by it, and it was not: the same binary, unchanged, measured ANALOG at 32.2 us and at 96.4 us
+ * per block in two runs of this machine, and WAVETABLE at 45.5 and 89.7. That is the host preempting the run, not
+ * the engine. Every clock below is the CPU the process actually used, so a descheduled block costs what it costs
+ * and nothing else; the least noisy of three runs stays on top of it. It is still this host's time and never the
+ * AC791N's (AGENTS.md §4). */
 #if defined(_WIN32)
-/* the high-resolution timer without windows.h: its CP_NONE macro collides with core.h's enum */
-__declspec(dllimport) int __stdcall QueryPerformanceCounter(long long *count);
-__declspec(dllimport) int __stdcall QueryPerformanceFrequency(long long *freq);
+__declspec(dllimport) int __stdcall GetProcessTimes(void *proc, void *created, void *exited, void *kernel, void *user);
+__declspec(dllimport) void *__stdcall GetCurrentProcess(void);
 static double now_us(void)
 {
-    static long long f;
-    long long c;
-    if (!f)
-        QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&c);
-    return (double)c * 1e6 / (double)f;
+    /* kernel + user, in 100 ns units: the time this process has been running */
+    unsigned long long a, b, c, d;
+    GetProcessTimes(GetCurrentProcess(), &a, &b, &c, &d);
+    return (double)(c + d) / 10.0;
 }
 #else
 static double now_us(void)
 {
     struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts);
     return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec / 1e3;
 }
 #endif
@@ -149,6 +153,22 @@ int main(int argc, char **argv)
     printf("load: the block budget on the device is 725 us for %u samples; this host's worst scene is %s at %.1f us",
            CTL, ENG_NAME[w], worst);
     putchar(10);
+
+    /* (FASE 4 2026-12-05) THE NINE ENGINES THE PHASE ASKS FOR, by the index the stores, the editor protocol
+     * and the projects use (engines.c: ANALOG 0, FM6 12, PHASE 2, WHEEL 7, VOICE 5, LOFI 3, DRUM 10, NOISE 11,
+     * ADDITIVE 15). Every part carries that engine with its own preset and four held keys, the buses off: the
+     * difference between two rows is the engine. block_us() keeps the least noisy of three runs. */
+    printf("load: the phase's nine engines, every part on that engine, four keys each, buses off");
+    putchar(10);
+    {
+        static const uint32_t E9[] = {0, 12, 2, 7, 5, 3, 10, 11, 15};
+        static const char *const N9[] = {"ANALOG", "FM6", "PHASE", "WHEEL", "VOICE",
+                                         "LOFI", "DRUM-X", "NOISE", "ADDTV"};
+        for (e = 0; e < 9u; e++) {
+            scene(E9[e], 0, 4u);
+            row(N9[e], block_us(blocks), busy_now());
+        }
+    }
 
     scene(ENG[2], 1, 4u);                                 /* the widest factory presets on one engine */
     for (e = 0; e < NPART; e++)
