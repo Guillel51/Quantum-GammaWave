@@ -5802,6 +5802,39 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     }
 }
 
+/* (FASE 7) DLY AND DLY 2 DRAW THE TRAIN THEIR BUS MAKES. Both were GR_NONE and fell through to the generic plate
+ * -- four concentric frames that shrink -- which the owner read as "unos cuadrados que se hacen cada vez mas
+ * chicos": it was the fallback, and it measured nothing. Now they draw the repeats the bus produces, from the four
+ * values the DSP applies: TIME sets how far apart the hits land, FEEDBK how many there are and how fast each one
+ * falls, TONE how warm each repeat is drawn and MIX how present the dry hit is. Same rule as the third page
+ * (graph_echo) and as every graph here: the picture is a function of song.g, so a silent delay is a still picture
+ * and nothing animates on its own. */
+static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
+{
+    int32_t tm = clamp((int32_t)song.g[G_DTIME], 0, 127), fb = clamp((int32_t)song.g[G_DFDBK], 0, 127);
+    int32_t tn = clamp((int32_t)song.g[G_DCOLOR], 0, 127) * 100 / 127, mx = clamp((int32_t)song.g[G_DMIX], 0, 127);
+    int32_t cy = graph_ht * 78 / 100, a = graph_ht * 42 / 100, n = 2 + fb * 7 / 127, k, px = PANEL_X0, py = 0;
+    int32_t base = (PANEL_W - 6) / (n + 1);                             /* the train always fills the panel: TIME spreads
+                                                                         * the hits inside that, it does not shrink them */
+    int32_t step = base * (60 + tm * 40 / 127) / 100;
+    (void)t;
+    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);                         /* the ground the hits stand on */
+    for (k = 0; k <= n; k++) {
+        int32_t x = PANEL_X0 + 1 + k * step;
+        int32_t h = k ? a * (n + 1 - k) / (n + 1) : a * (40 + mx * 87 / 127) / 127;   /* FEEDBK: the tail falls; MIX: the dry hit */
+        uint16_t col = k ? ux_mix(T_BG, ux_mix(c, T_ACCENT, tn), 96 - k * 60 / (n + 1))
+                         : ux_mix(T_BG, T_TEXT, 55 + mx * 45 / 127);
+        if (h < 3) h = 3;
+        if (k) {                                                        /* the way it travelled, and its stand */
+            cv_line_t(px, py, x, cy - h, ux_mix(T_BG, col, 40), 1);
+            cv_rect(x + 1, cy + 1, 1, 2, ux_mix(T_BG, col, 30));
+        }
+        cv_rect(x - 1, cy - h - 2, 3, 4, col);                          /* the head of the repeat */
+        px = x;
+        py = cy - h;
+    }
+}
+
 /* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the
  * same three things -- set cv_oy, call one function with (t, c), break -- and each cost a compare, a branch and a
  * store of its own; thirty-five of them are one lookup now: GR_TAB holds the code, whether the graph sits on the 100 px scale
@@ -5815,6 +5848,7 @@ static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_FILTER, 1, graph_filter}, {GR_STEPS, 1, graph_steps}, {GR_COMP, 1, graph_comp},
     {GR_SCALE, 1, graph_scale}, {GR_MSEQ, 1, graph_mseq},
     {GR_MOD, 0, graph_mod}, {GR_CHORUS, 0, graph_chorus}, {GR_ECHO, 0, graph_echo},
+    {GR_DLY, 0, graph_dly_train},
     {GR_GLIDE, 0, graph_glide}, {GR_ARP, 0, graph_arp}, {GR_FX, 0, graph_fx},
 
     {GR_MUTATE, 1, graph_mutate}, {GR_MORPH, 1, graph_morph}, {GR_FUGUE, 1, graph_fugue},
