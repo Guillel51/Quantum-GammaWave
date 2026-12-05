@@ -1,3 +1,42 @@
+## v3.3.1 — la sexta parte entra, y el paquete lo construye CI
+
+**El diagnóstico de RAM estaba mal y el instrumento se lo creyó.** `tools/part_cost.py` le cargaba
+`comb_buf` (5 120 B, sección `.pool`) entero a la RAM de 96 KiB, así que decía "faltan 3 840 B" cuando el
+déficit real era 2 816 B en `.data+.bss` y 160 B en POOL. El tool ahora lee la sección de cada símbolo del
+mismo ELF (`readelf`, no una suposición) y cobra la parte en la ventana donde cae; además arregla el
+`UnboundLocalError` del camino que sí entraba y la lectura de la ventana LOWBUF.
+
+Con eso la sexta parte (cinco de síntesis y una de batería) **entra**, y lo que la paga es una unión, no un
+recorte de capacidades:
+
+- `st_buf` (3 840 B, staging del driver de flash) y `proj_scratch` (8 140 B, el proyecto decodificado)
+  comparten un solo buffer de LOWBUF. Nunca están vivos a la vez: `st_load` copia a `dst` antes de importar,
+  `st_save` no lleva `proj_scratch` de fuente y el PUT de `editor_backup` importa desde `ED_BK_RAW`. La
+  prueba está, camino por camino, en `firmware/src/storage.c`; `may_alias` en la unión y un `_Static_assert`
+  en `project.c` que falla el link si `project_t` crece.
+- `AI12_DATA_B` (4 024 B de celdas de iconos de 12 px) sale de `.bss` a LOWBUF: sólo lo lee el dibujo del
+  lazo principal.
+- `ed_bk_buf` (256 B, el chunk de un PUT) vuelve a `.bss` y deja al POOL por encima de su piso.
+
+Medición con `part_cost.py --parts 6` sobre el ELF AC791N (clase: símbolos del build de destino más los
+cambios de sección, no un relink nuevo; el relink es del `target build` de CI):
+
+```
+antes    RAM 97 024/98 304 (faltan 2 816) · POOL 319 648 (faltan 160)   exit 1
+después  RAM 93 256 · POOL 319 392 · LOWBUF 31 596   → 952 / 96 / 148 B sobre los pisos, exit 0
+```
+
+Los márgenes son finos (96 B en POOL): la sexta parte entra y el próximo buffer que crezca en POOL la vuelve
+a sacar. No se tocó audio, voces ni polifonía; las 12 voces siguen siendo 12.
+
+**Y el paquete deja de depender de una máquina Linux.** `tag and publish` exige que el paquete de la versión
+esté en el árbol, y sólo una máquina con la toolchain pi32v2 podía escribirlo: en este checkout un cambio de
+firmware no se podía publicar nunca. `.github/workflows/release_package.yml` hace con CI lo que `target.yml`
+ya sabía hacer (toolchain fijada por hash, SDK fijado por rama, firmware **y** emulador del mismo commit) y
+añade el set de release: `build.sh --release`, `make_release.py --sync`, `--check`, `coherence_check.py`,
+`web/test_site.py`, commit y push. Es idempotente: si el paquete de la versión ya está, no construye ni
+commitea.
+
 ## v3.3.0 — el cierre del plan: nada nuevo en el motor, todo verificado
 
 **El firmware hace exactamente lo que v3.2.0.** No hay un solo cambio en `firmware/src` respecto del paquete

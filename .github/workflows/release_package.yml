@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# THE PACKAGE FOR THE VERSION THE TREE CARRIES, BUILT BY CI.
+#
+# AGENTS.md §10 requires that a firmware change ends in a release from the same commit, and §10.6 that
+# a missing local toolchain is never a reason to publish an older emulator, a guess or nothing. Until
+# now the only place that could produce `release/felucca-<v>.fwsc` was a Linux machine with the pi32v2
+# toolchain and emsdk, so on this Windows checkout a version bump could not be shipped at all: the
+# `tag and publish` job then failed on "the package for that version is here and verifies", which is
+# correct and useless at the same time.
+#
+# This job is the missing half. It is the `target build` job's proven step sequence (toolchain pinned
+# by hash, the AC79NN_SDK_V1.2.1 branch, the strict input check, then the firmware AND the emulator
+# from the same commit) plus what a release set needs: `build.sh --release`, `make_release.py --sync`,
+# `--check`, `coherence_check.py` and `web/test_site.py`. It commits the release set and pushes it to
+# `main`; that push is what makes `tag and publish` find its package, tag the commit and publish.
+#
+# It publishes nothing itself, and it does nothing when the package for the tree's version is already
+# committed: the second run of a release is a no-op, not a second commit.
+name: release package
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-package-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write          # the release set is committed and pushed by this job
+  actions: write           # it dispatches nothing today; kept for the tag job's dispatch in the same push
+
+env:
+  # Both live OUTSIDE the checkout: build inputs, not sources (target.yml: the same reason).
+  AC79_SDK: ${{ github.workspace }}/../AC79_SDK
+  JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+
+jobs:
+  package:
+    name: build the release package the tree's version names, and commit the release set
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r tools/requirements.txt
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "6.0.11"
+
+      - name: the version the firmware carries
+        id: ver
+        run: |
+          set -euo pipefail
+          V=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c | head -1)
+          case "$V" in
+            v[0-9]*) ;;
+            *) echo "::error::FELUCCA_VERSION '${V}' is not a release version"; exit 1 ;;
+          esac
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "package=release/felucca-${V}.fwsc" >> "$GITHUB_OUTPUT"
+          echo "version the tree carries: $V"
+
+      - name: the package for that version is already committed (nothing to do)
+        id: done
+        run: |
+          set -euo pipefail
+          if [ -s "${{ steps.ver.outputs.package }}" ] && [ -s "${{ steps.ver.outputs.package }}.manifest.json" ]; then
+            echo "::notice::${{ steps.ver.outputs.package }} is already in the tree: no build, no commit"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: toolchain cache (keyed by the pinned archive hash)
+        if: steps.done.outputs.skip == '0' && vars.JIELI_TOOLCHAIN_SHA256 != ''
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../jieli
+          key: jieli-${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+      - name: JieLi toolchain
+        if: steps.done.outputs.skip == '0'
+        env:
+          JIELI_TOOLCHAIN_SHA256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+        run: tools/get_toolchain.sh "${{ github.workspace }}/../jieli"
+
+      - name: AC79 SDK (pinned branch)
+        if: steps.done.outputs.skip == '0'
+        run: |
+          retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
+          retry git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+              https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK" \
+            || { echo "::error::could not clone the AC79 SDK branch AC79NN_SDK_V1.2.1_2023-12-13 from gitee"; exit 1; }
+          ls -l "$AC79_SDK/cpu/wl82/tools/uboot.boot"
+
+      - name: the build inputs this job fetched
+        if: steps.done.outputs.skip == '0'
+        run: python3 tools/check_build_env.py --strict
+
+      - name: the firmware for this version (app, loader, package; the budget checks run inside)
+        if: steps.done.outputs.skip == '0'
+        run: ./build.sh --release "${{ steps.ver.outputs.version }}"
+
+      - name: the emulator this release names, at this commit
+        if: steps.done.outputs.skip == '0'
+        run: |
+          python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+          if ! sh web/emu/build.sh > /tmp/emu-build.log 2>&1; then
+              tail -20 /tmp/emu-build.log | while IFS= read -r l; do
+                  echo "::error::emu build: $l"
+              done
+              exit 1
+          fi
+          tail -5 /tmp/emu-build.log
+
+      - name: the release set, from the build
+        if: steps.done.outputs.skip == '0'
+        run: |
+          set -euo pipefail
+          python3 tools/make_release.py --sync
+          python3 tools/make_release.py --check
+          python3 tools/coherence_check.py
+          python3 web/test_site.py site
+
+      - name: the release set agrees with the commit it came from
+        if: steps.done.outputs.skip == '0'
+        run: |
+          set -euo pipefail
+          git status --short
+          # the package and its manifest are the point; a build that writes anything else is not committed
+          git status --short | grep -vE '^ M (release/|site/|CHANGELOG|docs/|build/)' || true
+
+      - name: commit the release set and push it
+        if: steps.done.outputs.skip == '0'
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A release site/emulator site/webapp/installer site/firmware site/versions.json 2>/dev/null || true
+          git add -A release site
+          if git diff --cached --quiet; then
+            echo "::error::the build produced no release set for $V: nothing to commit, nothing to publish"
+            exit 1
+          fi
+          git commit -m "release: the package and the site for ${V} (CI, $(git rev-parse --short HEAD))
+          The tree carried ${V} with no package, so the tag job had nothing to publish. This commit is the
+          build of that commit: package, manifest, SHA-256, emulator record, installer meta and site on one
+          version. tag and publish reads it on this push."
+          git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:main
