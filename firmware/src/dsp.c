@@ -190,7 +190,15 @@ static inline int32_t amp_at(const vmod_t *m, uint32_t i)
  * engines whose signal peaks near half scale add it << 1 */
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
 {
-    return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS);
+    /* (FASE 2 2026-12-05) THE FIRST PRODUCT IS SPLIT. m->amp is Q15 and bounded, but `s` is not always a
+     * sample: an engine's state reaches here one block after a switch (a leaky noise pole near 1, the
+     * wavetable's tilt split of another engine's scale), and then s * amp leaves int32, which is undefined
+     * in C. It is reproducible: UBSan on tests/stress_live_test.c, seed included, reported
+     * `signed integer overflow: -876598195 * 15429` right here. mulq15_wide splits the unbounded factor and
+     * is bit-identical whenever the product fits, which is every in-range sample, so the sound does not move
+     * (tests/golden.txt stays as it is). The second stage multiplies a bounded Q15 by VOICE_FS and was
+     * already safe; it is written the same way so neither stage can overflow again. */
+    return mulq15_wide(mulq15_wide(s, amp_at(m, i)), VOICE_FS);
 }
 
 /* linear up to k, then a soft knee: only the peaks above k saturate (|y| - k must stay < 2^30) */

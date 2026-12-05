@@ -713,6 +713,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "POLY 5/7: 12 at once, 13 requested, long chords, six parts, repeats, held, pedal, legato, fast runs -- and no stuck note after all notes off" "$OUT/poly_fase5_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/steal_strategy_test" tests/steal_strategy_test.c -lm
     run "STEAL: the four policies cut one note each on the same thirteen-note sequence (auto / release / quietest / oldest / hybrid)" "$OUT/steal_strategy_test"
+    # (FASE 2 2026-12-05) the worst block of every acceptance scenario, not the average: the report that opened
+    # the phase is an underrun with several instruments, and a mean cannot see it. Host class, stated as such.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/load_max_test" tests/load_max_test.c -lm
+    run "LOAD MAX: five parts on five engines, every bus fed, preset changes, MIDI, twelve voices and the sequencer's dense material -- the WORST block of each, against the budget" "$OUT/load_max_test"
     posix_test pops_test pops_test.c "POPS (FASE 4): 19 moves measured sample by sample (preset, engine, FX type, models, poly, steal, bend, glide, mute) with a self-checked detector"
     posix_test dist_models_test dist_models_test.c "DIST: the five models (SOFT TAPE HEARTH FLUX FOLD) sound, stay in 16 bits, FOLD loudness-neutral and DC-free, TYPE out at DRIVE 0"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm

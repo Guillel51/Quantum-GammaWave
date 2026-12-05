@@ -14,6 +14,7 @@ evidencia** respalda cada afirmación (AGENTS §4: build, host, emulador y unida
 | `VALIDATION_MATRIX.md` | La matriz de compuertas de instalación, requisito por requisito, con su evidencia y su estado. |
 | `FASE1_ESTRUCTURA_2026-12-05.md` | Las ventanas de memoria y flash del último build AC791N, el coste medido de una parte más (4 448 B) y el estado real de la sexta parte: qué existe, qué se perdió en v2.42.1 y qué falta para recuperarla. |
 | `POLITICA_SESIONES_2026-12-05.md` | La política permanente de sesión y de fase (§15 de AGENTS): duración, recursos, clases de evidencia, versiones y checkpoint, con el comando que comprueba cada punto. |
+| `FASE2_ESTABILIDAD_2026-12-05.md` | El UB corregido en `voice_amp` (reproducido con UBSan y con 14 motores idénticos byte a byte) y el **peor** bloque de la matriz de aceptación medido en host, con lo que queda bloqueado por hardware y toolchain. |
 | `FASE9_CIERRE_2026-11-24.md` | El cierre 9/9: auditoría de seguridad, limpieza, pruebas medidas y lo que queda pendiente por hardware. |
 
 ## Arranque y pantalla
