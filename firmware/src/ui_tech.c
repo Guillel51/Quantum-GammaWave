@@ -213,12 +213,28 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
         break;
     }
     case 31: {                                                   /* SLICER: the steps of the gate */
-        int32_t w = (s - 8) / 8, j;
+        /* (FASE 2) THE EMPTY PLATE. This badge divided its 22 px into eight bars and then took one pixel off every
+         * one of them: (s - 8) / 8 - 1 is 0 at the badge's size, so cv_rect() drew eight rects of zero width and the
+         * page showed a plate with nothing inside it -- the owner's "cuadrado gris que no muestra nada". The bars are
+         * one pixel wide on a two pixel pitch now (eight of them reach s - 5), which is what the 22 px plate can hold:
+         * a gate pattern, not eight columns filling the cell. */
+        int32_t j;
         for (j = 0; j < 8; j++) {
             int32_t hh = 3 + (j * 5 + (int32_t)(ph / 8)) % (s - 10);
-            cv_rect(x + 4 + j * w, y + s - 5 - hh, w - 1, hh, ux_mix(T_BG, heat_col(clamp(120 + j * 18 + hot / 3, 50, 245)), 85));
+            cv_rect(x + 4 + j * 2, y + s - 5 - hh, 1, hh, ux_mix(T_BG, heat_col(clamp(120 + j * 18 + hot / 3, 50, 245)), 85));
         }
         cv_rect(x + 4, y + s - 4, s - 8, 1, T_RAISE);
+        break;
+    }
+    case 33: {                                                   /* M-WIDE: the field opening */
+        int32_t wd = clamp(hot, 0, 255), sp = 3 + wd * 5 / 255, j;
+        cv_rect(x + c, y + 5, 1, s - 10, ux_mix(T_BG, T_MID, 60));    /* the mid, the field's axis */
+        for (j = 0; j < 2; j++) {
+            int32_t dx = j ? sp : -sp;
+            cv_line(x + c, y + s - 5, x + c + dx, y + 6, heat_col(clamp(140 + wd / 2, 60, 245)));
+            cv_rect(x + c + dx / 2, y + (s + 1) / 2, 2, 2, ux_mix(T_BG, T_ACCENT, 85));
+        }
+        cv_rrect(x + c - 1, y + s - 6, 3, 3, 1, T_TEXT, T_BG);        /* where the field starts: one point */
         break;
     }
     case 32: {                                                   /* MASTER: the fader pair and the limiter line */

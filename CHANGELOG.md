@@ -1,3 +1,23 @@
+## v3.1.8 — FASE 2 (1/4): los badges del FX que faltaban, y el cuadrado gris
+
+El informe del usuario traía cuatro badges del FX: tres páginas con un cuadrado gris y la marca de M-WIDE,
+CHORUS y MASTER sin badge. Las cuatro tenían causa, y ninguna era cosmética:
+
+- **SLICER: el cuadrado gris era una placa vacía.** El badge repartía sus 22 px en ocho barras y después le
+  restaba un píxel a cada una: `(22 - 8) / 8 - 1 == 0`, así que `cv_rect()` dibujaba ocho rectángulos de ancho
+  cero y la página quedaba con la placa sola. Las barras son de 1 px sobre paso de 2 (las ocho llegan a `s - 5`),
+  que es lo que la placa puede sostener: se lee la compuerta, no ocho columnas que llenen la celda.
+- **CHORUS: el badge vivía en la función equivocada.** Estaba en `tilt_spread()`, que `graph_tilt` llama sólo
+  mientras DETUNE no es 0: en una página de chorus con DETUNE en 0 — todos los presets de fábrica — no había
+  badge. Se dibuja en `graph_chorus`, una vez, sobre sus tres barridos.
+- **MASTER: el badge estaba en otra página.** `tech_master()` (ui_tech.c) lo dibuja para `G_CLIP`, y la página
+  MASTER la dibuja `graph_master()` (ui_graph.c): el rack no tenía badge. Va ahí, al final, bajo los medidores.
+- **M-WIDE: no había badge.** Kind 33: el campo abriéndose desde un punto, con la luz del ancho que pide la
+  perilla.
+
+No se toca ninguna función de DSP: las cuatro son dibujo. `ui_render --fxicons` (host x86, clang) sigue verde,
+incluidas las cuatro comprobaciones de que las tarjetas del SLICER y de M-WIDE piden su glifo.
+
 ## v3.1.7 — la profundidad visual que quedó atrapada en el Cloud, entregada
 
 El checkpoint de Freebuff Cloud pasó el límite de 4 GiB y dejó de guardar: cinco cambios existían sólo en el

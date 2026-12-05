@@ -670,6 +670,11 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
         }
     }
     cv_rrect(PANEL_X0 + PANEL_W / 2 - 3, cy - 3, 7, 7, 3, T_TEXT, T_SURF);   /* the centre: the dry path */
+    /* (FASE 2) THE MODEL'S BADGE, ON THE PICTURE THE PAGE SHOWS: the chorus's own three sweeps, phaser's notches or
+     * flanger's comb, in the panel's top-right corner, lit by the bus's live return. Drawn after the traces so they do
+     * not paint over it, and on every chorus page -- not only while DETUNE is up (see tilt_spread, ui_tech.c). */
+    fx_emblem(PANEL_X0 + PANEL_W - 25, 1, 20, 20 + (int32_t)type,
+              (int32_t)clamp(46 + (int32_t)fx_vu[3] * 209 / 255, 0, 255));
 }
 /* (this phase) DETUNE, ON THE SAME PAGE, AS A DIFFERENT MOVEMENT. The part's voices sit k * DETUNE * 56 / 889 cents
  * apart (voice.c's unison spread), which on this graph's axis is a slide, not a bend: the page draws TILT's own
@@ -693,13 +698,9 @@ static void tilt_spread(uint16_t c, int32_t amt, int32_t dx)
             y = cy + ((right - cy) * (d + band)) / (2 * band);
         cv_rect(PANEL_X0 + x, y, 1, 1, qz_back_ink(heat_y(y, cy - a, cy + a, c), 820));   /* dimmer than the front, still a reading */
     }
-    /* (v2.42.11) THE MODEL'S BADGE, HERE, ONCE. The CHO page's second drawing carried one and this one did not; with
-     * that drawing gone (ui_tech.c), the badge lives with the picture the page shows. Its plate is the top-right
-     * corner of the panel, above the sweeps. */
-    fx_emblem(PANEL_X0 + PANEL_W - 25, 1, 20, 20 + (int32_t)clamp((int32_t)clamp(song.g[G_CTYPE], 0, 2), 0, 2),
-              46 + (int32_t)clamp((int32_t)fx_vu[3], 0, 255) * 209 / 255);   /* lit even on a silent bus: a badge
-                                                                                 * nobody can find is not a badge */
-
+    /* (FASE 2) THE CHO BADGE MOVED OUT OF HERE. It was drawn in this helper, which only runs while DETUNE is not 0,
+     * so a chorus page with DETUNE at 0 -- every factory preset -- had no badge at all: the owner's "falta el mini
+     * icono en Chorus". tilt_spread() draws TILT's spread and nothing else; the badge is graph_chorus's (above). */
 }
 static __attribute__((noinline)) void graph_tilt(const track_t *t, uint16_t c)
 {
@@ -5606,6 +5607,10 @@ static __attribute__((noinline)) void graph_master(void)
         str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
         cv_text_on(198, 24, &AF_M, b, T_TEXT, T_SURF);
         cv_text_on(198, 42, &AF_S, wd == 0 ? "MONO" : wd < 96 ? "MID" : "WIDE", wd == 0 ? T_DIM : T_ACCENT, T_SURF);
+        /* (FASE 2) M-WIDE'S BADGE, in the corner the readout and the two channel bars leave free: the field opening
+         * from one point, lit by the width the knob is set to. The page had none (the owner's "agregar el mini icono
+         * en ... M-Wide"). */
+        fx_emblem(198, 56, 22, 33, (int32_t)clamp(20 + wd * 235 / 127, 0, 255));
         return;
     }
     int32_t i, py = 0, en = bg_energy(), clip = clamp(song.g[G_CLIP], 0, 127);
@@ -5702,6 +5707,11 @@ static __attribute__((noinline)) void graph_master(void)
             clip_hold--;
     }
 #undef MC_H
+    /* (FASE 2) MASTER'S BADGE, drawn last so nothing of the page paints over it. tech_master() (ui_tech.c) carried one
+     * for G_CLIP, and G_CLIP's page is not this one: the MASTER page is drawn here, so the rack had no badge at all --
+     * the owner's "agregar el mini icono en ... master". The plate takes the band under the two meters, lit by the
+     * output peak the meters are already reading. */
+    fx_emblem(206, 88, 22, 32, (int32_t)clamp(en * 2, 0, 255));
     /* (3.1) The LVL / LIM / CPU / PK band is gone by request: MASTER shows what it controls (CLIP,
      * PUNCH, DUCK, REL) and the output meters, not the CPU or the limiter's internal envelope. The
      * space it held is the VU's now, so the page has no empty hole and nothing moved off the panel. */
