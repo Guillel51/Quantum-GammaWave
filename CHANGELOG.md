@@ -1,3 +1,37 @@
+## v3.3.0 — el cierre del plan: nada nuevo en el motor, todo verificado
+
+**El firmware hace exactamente lo que v3.2.0.** No hay un solo cambio en `firmware/src` respecto del paquete
+publicado salvo la cadena de versión: este release existe porque el árbol se movió en `tools/` después de que
+v3.2.0 saliera, y §5 del documento de operación prohíbe que un manifiesto nombre código que ya no es el del árbol.
+`tests/manifest_test.py` lo dijo con el commit exacto:
+
+```
+manifest: live: this tree's manifest verifies   FAIL
+    commit df519e05... in the manifest, ceea9701... is the code being checked
+```
+
+El cambio que lo movió es `tools/make_release.py`, que ahora escribe los archivos generados con `newline="
+"`:
+en Windows el modo texto convertía `
+` en CRLF, el hash que el propio generador escribía cubría bytes que git
+nunca guarda, y `coherence_check` lo cazó en CI (`SHA256SUMS says 18283d34… for felucca-v3.2.0.fwsc.manifest.json,
+the file hashes differently`). Con eso v3.2.0 salió con el paquete reensamblado en LF y la comprobación en verde.
+
+Lo que v3.3.0 empaqueta, además de ese paquete idéntico:
+
+- **Capturas de toda la interfaz en las 22 paletas** (`tests/ui_render.c`): de 3279 a 6126 imágenes, 219 pantallas
+  por paleta, 0 hallazgos del lint, 0 de alineación, 0 de tinta sobre su propio color. Antes sólo nueve paletas
+  tenían imagen en disco y trece no se podían revisar.
+- **La escala de coste con varias pistas** (`tests/part_scale_test.c`): 1..5 partes del mismo motor, con la
+  aserción de que cinco partes no cuestan más de 5,25 veces una. En los ocho motores medidos pasa, con el pool de
+  `NVOICE 12` como techo (2,2–2,7× una parte, no 5×).
+- **`docs/FASE4_AUDITORIA_UI_2026-12-05.md`** (inventario real: 22 paletas, 219 pantallas, cinco pistas y no seis,
+  contraste mínimo 10,03:1) y **`docs/FASE5_ESCALA_MOTORES_2026-12-05.md`** (la tabla de escala y los dos muros de
+  capacidad de la fase siguiente: `P_COUNT` en 127/127 y el proyecto como estructura fija).
+
+Nada de esto cambia el sonido, el guardado ni la interfaz del instrumento: los renders de referencia, que el arnés
+compara, no se tocaron.
+
 ## v3.2.0 — la duración que se grababa y no se guardaba
 
 Tres defectos del mismo camino, encontrados por la prueba que el ítem 3 pedía (una nota que cruza el loop, en
