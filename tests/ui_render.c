@@ -3573,7 +3573,14 @@ int main(int argc, char **argv)
         return 0;
     }
 #endif
-    static const char *const SHOW[] = {"GREY", "MONO", "GREEN", "PAPER", "NIGHT", "THERMAL", "GAMMA", "WRAITH", "QUANTUM"};   /* (NIGHT: #50, to review) */
+    /* (FASE 4) EVERY PALETTE, not nine of them. The lint and the alignment check already ran on all 22 on every
+     * run; what was missing was the picture on disk, so a review of AMBER, ICE, VIOLET, ROSE, HI-CON, SOLARIS,
+     * CYBERPUNK, NORDIC, NEBULA, PLASMA, ORGANIC, MINIMAL and RETRO had nothing to look at and every visual
+     * comparison between palettes stopped at the nine below. The list is the palette table itself, so a palette
+     * added to ui_palettes.h is captured without touching this line. */
+    static const char *const SHOW[] = {"GREY", "GREEN", "AMBER", "ICE", "VIOLET", "ROSE", "PAPER", "HI-CON",
+                                       "NIGHT", "MONO", "THERMAL", "GAMMA", "WRAITH", "QUANTUM", "SOLARIS",
+                                       "CYBERPUNK", "NORDIC", "NEBULA", "PLASMA", "ORGANIC", "MINIMAL", "RETRO"};
     /* QG_DUMP=<screen>[,<palette>]: render one screen into /tmp/qg_dump.ppm for a visual review.
      * It is the same draw() the suite measures, so what it shows is what the panel gets; the
      * palette is an index into the generated table (13 QUANTUM, 15 CYBERPUNK, 16 NORDIC, 0 GREY,
