@@ -82,6 +82,27 @@ jobs:
           fi
           exit "$rc"
 
+      # (v3.1.7) The sweep draws the frames HERE, and a version bump moves the digits ABOUT and SPLASH print: the
+      # list has to follow those 45 frames. The machine that cuts a release has no host compiler, so a manual
+      # dispatch of this workflow produces the re-based `tests/ui_pixels.txt` as an artifact instead of asking
+      # for a laptop build. A push never runs this step, and the list is only rewritten when the sweep wrote a
+      # frame for every entry it already has: a sweep that stopped early would otherwise delete frames.
+      - name: UI pixel baseline, from this runner (dispatch only)
+        if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -eu
+          frames=$(ls build/ui_new/ppm/*.ppm | wc -l)
+          lines=$(grep -c . tests/ui_pixels.txt)
+          [ "$frames" = "$lines" ] || { echo "::error::$frames frames against $lines listed: the sweep did not finish, the list is left alone"; exit 1; }
+          python3 tests/ui_pixels.py build/ui_new/ppm --update
+          git diff --stat tests/ui_pixels.txt
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+        with:
+          name: ui-pixels
+          path: tests/ui_pixels.txt
+          if-no-files-found: error
+
       # The external-reader verifier: a simulated chip with a clean pair and every way a dump lies.
       - name: external SPI dump verifier
         run: python3 tests/spi_dump_test.py
