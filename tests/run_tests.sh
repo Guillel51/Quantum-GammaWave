@@ -156,6 +156,21 @@ mkdir -p "$OUT"
 # suites (hostsim, uac_test, the benches) do not link without it -- the suite stopped at the first one and the
 # rest never ran. The header is empty on POSIX hosts, so nothing changes where the symbol already exists.
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function -include tests/host_clock.h"
+# (FASE 1 2026-12-05) THE SUITES THAT FORK. Nine of them run the firmware in a child process and include
+# <sys/wait.h> unguarded, which does not exist on a Windows host: the run stopped at the first one after 827
+# green checks and the lint and the golden renders after it never ran. Each is built and run through this
+# helper, which reports the block on a host without POSIX headers and changes nothing where they exist.
+POSIX_HDRS=0
+printf '#include <sys/wait.h>\n' | $CC -E -x c - >/dev/null 2>&1 && POSIX_HDRS=1
+posix_test() {   # posix_test BIN SRC DESCRIPTION [extra compiler flags]
+    _b=$1; _s=$2; _d=$3; shift 3
+    if [ "$POSIX_HDRS" = 1 ]; then
+        $CC -O2 -w -Ibuild/gen -Ifirmware/src "$@" -o "$OUT/$_b" "tests/$_s" -lm
+        run "$_d" "$OUT/$_b"
+    else
+        echo "== blocked: $_s needs <sys/wait.h> (POSIX), not available with this host's compiler"
+    fi
+}
 # POLY=10 builds every host test with NVOICE=10 (firmware/src/core.h): the 10-voice profile, which is still
 # built and measured. The shipped value is 12. Anything else is refused, so a typo cannot quietly produce a
 # build whose voice count nobody wrote down.
@@ -315,27 +330,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "LOFI T.CLK: NOTE restarts the formula every note, FREE joins it where the track clock is (audio, not a screen), keeps the level, survives a sound change and does not click" "$OUT/lofi_tclk_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/pm_test" tests/pm_test.c -lm
     run "(FASE 2) PM: ANALOG's WAVE = PM and PHASE's LINE = PM bend the phase, move with MORPH / DCW, brighten and are not SIN / MIX / RING" "$OUT/pm_test"
-    # (FASE 1 2026-12-05) this suite is the one that includes <sys/wait.h> unguarded, so on Windows the whole
-    # run stopped there after 827 green checks and the lint/goldens after it never ran. A POSIX-only check is
-    # reported as blocked on a host without POSIX headers, the same way the SDK packaging step above is.
-    if $CC -E -x c - >/dev/null 2>&1 <<'QGPOSIX'
-#include <sys/wait.h>
-QGPOSIX
-    then
-        $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/phase2_test" tests/phase2_test.c -lm
-        run "FASE 2: every engine's CHARACTER bank moves the sound, LFO SLEW / INVERT, ENV VEL, the pages and a project round trip" "$OUT/phase2_test"
-    else
-        echo "== blocked: phase2_test needs <sys/wait.h> (POSIX); not available with $CC on this host"
-    fi
+    posix_test phase2_test phase2_test.c "FASE 2: every engine's CHARACTER bank moves the sound, LFO SLEW / INVERT, ENV VEL, the pages and a project round trip"
     # (FASE 3) PHASE's tenth wave: RECT. Ten renders, one per WAVE value, ten different sounds; RECT in range,
     # DC-blocked and deterministic; the nine waves of before keep their names (and so their stored numbers).
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/phase_wave_test" tests/phase_wave_test.c -lm
-    run "FASE 3: PHASE's ten waves are ten different sounds, RECT in range and DC-free, the old nine unchanged" "$OUT/phase_wave_test"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/phase5_test" tests/phase5_test.c -lm
-    run "FASE 5: BAR is the bar's phase as a matrix source (silent when stopped, an arc inside the bar) and ATK DEC REL are the envelope's times as destinations (VEL -> ATK lengthens the loud note, nothing leaks)" "$OUT/phase5_test"
+    posix_test phase_wave_test phase_wave_test.c "FASE 3: PHASE's ten waves are ten different sounds, RECT in range and DC-free, the old nine unchanged" -Itests
+    posix_test phase5_test phase5_test.c "FASE 5: BAR is the bar's phase as a matrix source (silent when stopped, an arc inside the bar) and ATK DEC REL are the envelope's times as destinations (VEL -> ATK lengthens the loud note, nothing leaks)" -Itests
 
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/morph_test" tests/morph_test.c -lm
-    run "FASE 6: MORPH SCENES: four captured states of one sound, the position between a pair interpolates (0 is A, 127 is B), a jump walks 3 a frame, and a preset load leaves the scenes alone" "$OUT/morph_test"
+    posix_test morph_test morph_test.c "FASE 6: MORPH SCENES: four captured states of one sound, the position between a pair interpolates (0 is A, 127 is B), a jump walks 3 a frame, and a preset load leaves the scenes alone" -Itests
 
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/morph_five_test" tests/morph_five_test.c -lm
     run "MORPH under load: five parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" "$OUT/morph_five_test"
@@ -703,22 +704,15 @@ QGPOSIX
     run "CHORUS RATE: 0.05..6.00 Hz on every path, the DSP's own rate at the top, a corrupt stored byte, the merged pages" "$OUT/chorus_rate_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/cloud_hot_test" tests/cloud_hot_test.c -lm
     run "CLOUD driven hot (JIANT): the loop never runs away, its line never clamps, no grain across the write head, SIZE 127 from silence" "$OUT/cloud_hot_test" build/fx_demo
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/tone_cache_test" tests/tone_cache_test.c -lm
-    run "TONE cache: a hit is a first build's bytes, a knob turn reaches the DSP, TONE 0 is out of the chain" "$OUT/tone_cache_test"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/boot_fade_test" tests/boot_fade_test.c -lm
-    run "BOOT FADE: gain 0 is exact silence, the ramp never goes back, 32768 is the unfaded render" "$OUT/boot_fade_test"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/boot_silence_test" tests/boot_silence_test.c -lm
-    run "BOOT SILENCE (FASE 4): held output is exact zeros with a note sounding, the fade's gain is smooth and reaches unity in BOOT_FADE, no DC" \
-        "$OUT/boot_silence_test"
+    posix_test tone_cache_test tone_cache_test.c "TONE cache: a hit is a first build's bytes, a knob turn reaches the DSP, TONE 0 is out of the chain"
+    posix_test boot_fade_test boot_fade_test.c "BOOT FADE: gain 0 is exact silence, the ramp never goes back, 32768 is the unfaded render"
+    posix_test boot_silence_test boot_silence_test.c "BOOT SILENCE (FASE 4): held output is exact zeros with a note sounding, the fade's gain is smooth and reaches unity in BOOT_FADE, no DC"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_fase5_test" tests/poly_fase5_test.c -lm
     run "POLY 5/7: 12 at once, 13 requested, long chords, six parts, repeats, held, pedal, legato, fast runs -- and no stuck note after all notes off" "$OUT/poly_fase5_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/steal_strategy_test" tests/steal_strategy_test.c -lm
     run "STEAL: the four policies cut one note each on the same thirteen-note sequence (auto / release / quietest / oldest / hybrid)" "$OUT/steal_strategy_test"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/pops_test" tests/pops_test.c -lm
-    run "POPS (FASE 4): 19 moves measured sample by sample (preset, engine, FX type, models, poly, steal, bend, glide, mute) with a self-checked detector" \
-        "$OUT/pops_test"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/dist_models_test" tests/dist_models_test.c -lm
-    run "DIST: the five models (SOFT TAPE HEARTH FLUX FOLD) sound, stay in 16 bits, FOLD loudness-neutral and DC-free, TYPE out at DRIVE 0" "$OUT/dist_models_test"
+    posix_test pops_test pops_test.c "POPS (FASE 4): 19 moves measured sample by sample (preset, engine, FX type, models, poly, steal, bend, glide, mute) with a self-checked detector"
+    posix_test dist_models_test dist_models_test.c "DIST: the five models (SOFT TAPE HEARTH FLUX FOLD) sound, stay in 16 bits, FOLD loudness-neutral and DC-free, TYPE out at DRIVE 0"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/preset_swap" tests/preset_swap_test.c -lm
