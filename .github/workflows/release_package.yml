@@ -102,9 +102,13 @@ jobs:
         if: steps.done.outputs.skip == '0'
         run: python3 tools/check_build_env.py --strict
 
+      # build.py takes X.Y.Z and writes the `v` itself (tools/build.py: `--release X.Y`, VERSION = "v" + arg),
+      # so the tag form the firmware carries is not the form this argument takes.
       - name: the firmware for this version (app, loader, package; the budget checks run inside)
         if: steps.done.outputs.skip == '0'
-        run: ./build.sh --release "${{ steps.ver.outputs.version }}"
+        env:
+          REL: ${{ steps.ver.outputs.version }}
+        run: ./build.sh --release "${REL#v}"
 
       - name: the emulator this release names, at this commit
         if: steps.done.outputs.skip == '0'

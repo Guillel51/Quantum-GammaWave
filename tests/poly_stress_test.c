@@ -79,7 +79,13 @@ int main(void)
 
     /* 1. six parts, six engines, four-note chords on each: 24 notes into a 12-voice budget */
     fresh_all();
-    for (r = 0; r < 6u; r++) {                        /* a preset per part, from its own engine's list */
+    /* (FASE 3 2026-12-05) THE BOUND IS NTRK, NOT A SIX. This loop wrote `trk[5]` while `trk[]` is
+     * `track_t trk[NTRK]` with NPART = 5: 282 B past the end of the global, into whatever the linker put
+     * next. Under ASan it is a global-buffer-overflow at hostsim.c's `t->eng_req`; on a plain build it was
+     * a silent corruption of a neighbouring buffer, which is the class of bug that reads as "random crash".
+     * `six` is the text of a test written when the instrument had six parts. */
+    _Static_assert(NTRK == NPART, "every track is a part: the pool and the arrays agree");
+    for (r = 0; r < NTRK; r++) {                      /* a preset per part, from its own engine's list */
         host_preset(&trk[r], (uint32_t)r, (uint32_t)(r * 3));
         trk[r].p[P_VOICE] = V_POLY;
     }
