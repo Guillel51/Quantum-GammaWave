@@ -1939,14 +1939,18 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
                 if (open > 3)
                     cv_rrect(x, 62 - open, 9, open, 2, T_RAISE, T_SURF);
             }
-            if (mode != SL_OFF && i == cur)
-                cv_rect(x, 65, 9, 2, T_ACCENT);
+            if (mode != SL_OFF && i == cur)         /* (FASE 7) on the bars' own foot: at 65 it was three rows
+                                                      * below them and, at the left edge, read as a stray tick */
+                cv_rect(x, 63, 9, 2, T_ACCENT);
         }
     }
     /* (FASE 9) THE SLICER'S BADGE. The tape deck fills 4..90 and the bus chips 74..90; rows 92..112 of the panel
      * are empty on this page, so the plate goes there, clear of every drawing, lit by the gate the slicer is
      * opening now (the same pattern the steps above read). */
-    fx_emblem(228 - 22 - 2, 96, 22, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));
+    /* (FASE 7) INSIDE THE PANEL. At y = 96 with a 22 px plate the badge ran to row 118 and the panel's foot is at
+     * 112: the last two rows were painted over the border and the glyph read as cut. A 20 px plate at 91 ends on
+     * 110, one row clear of the panel's foot, under the bus chips. */
+    fx_emblem(228 - 20 - 2, 91, 20, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));
     for (i = 0; i < NTRK + 1u; i++) {                   /* T1..T6, FX: in or not */
         int32_t x = 8 + 32 * (int32_t)i, on = song.g[G_SLT1 + i] != 0;
         uint16_t fill = on ? (mode == SL_OFF ? T_MID : c) : T_RAISE, ink = on ? T_INK : T_DIM;
@@ -5789,17 +5793,25 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
         uint16_t col;
         x = PANEL_X0 + PANEL_W * k / (n + 1);
         y = cy - (k ? side * h * 3 / 4 : a) + jit;
-        col = k ? ux_mix(T_BG, heat_y(cy + a, cy - a, cy + a, c), 92 - k * 72 / (n + 1))
+        /* (FASE 7) THE TAIL USED TO FADE OUT OF THE SCREEN, NOT INTO IT. The mix went 92 -> 20, so the last
+         * repeats were a hole in the ground rather than a quieter hit; the floor of 52 keeps every repeat
+         * visible while keeping the fall-off, and the heads are 3 x 3 so they read as hits at 240 x 240. */
+        col = k ? ux_mix(T_BG, heat_y(cy + a, cy - a, cy + a, c), clamp(92 - k * 72 / (n + 1), 52, 92))
                 : ux_mix(T_BG, T_TEXT, mix * 70 / 127 + 30);
         if (k) {                                                              /* the way the last hit travelled */
             cv_line_t(px, py, x, y, ux_mix(T_BG, col, 40), 1);
             cv_rect(x + wid * 12 / 127, cy + 1, 1, (y > cy ? y : cy) - cy - 1,
                     ux_mix(T_BG, col, 26));                                    /* its stand, to the ground */
         }
-        cv_rect(x - 1, y - 1, 3, 2, col);                                      /* the head */
+        cv_rect(x - 1, y - 1, 3, 3, col);                                      /* the head */
         px = x;
         py = y;
     }
+    /* (FASE 7) AND WHICH DELAY IT IS. The page draws its own field now, so it owes the badge the other two
+     * delay pages carry: ANALOG / DIGITAL / PING-PONG, lit by what the delay bus returns (fx_vu[4]). The
+     * train falls to the right, so the top-right corner is the emptiest ink on the page. */
+    fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : song.g[G_DTYPE] ? 10 : 11,
+              (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767);
 }
 
 /* (FASE 7) DLY AND DLY 2 DRAW THE TRAIN THEIR BUS MAKES. Both were GR_NONE and fell through to the generic plate

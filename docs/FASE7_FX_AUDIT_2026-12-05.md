@@ -24,7 +24,7 @@ conviven con un `--fxicons` verde: el chequeo mide otra cosa.
 Correcto: cuatro tarjetas con icono y valor, los 9 compases que el patrón gatea, los seis botones
 `1..5 FX`.
 
-Defectos vistos:
+Defectos vistos (**corregidos**, ver *Cierre* al pie):
 - El **badge de la esquina inferior derecha** se dibuja sobre el borde del panel y su glifo se lee como
   rayas verticales: parece recortado por el `cv_oy` de la página.
 - La **marca del paso seleccionado** (la línea corta accent) queda a la izquierda del primer compás,
@@ -34,7 +34,7 @@ Defectos vistos:
 
 Correcto: las cuatro tarjetas (MOD / RATE / FILT / WIDE) con icono, valor y gauge.
 
-Defectos vistos:
+Defectos vistos (**corregidos**, ver *Cierre* al pie):
 - **No hay badge**: la esquina inferior derecha está vacía. Es el "iconos faltantes" que el dueño
   nombró para esta página, y sigue presente.
 - El peine de la cola tiene un **rectángulo oscuro suelto** en el centro-derecha (sobre la línea de
@@ -44,9 +44,10 @@ Defectos vistos:
 
 Correcto: TYPE y PING con icono; el campo de ecos dibuja los golpes desde los parámetros.
 
-Defectos vistos:
+Defectos vistos (**corregidos**, ver *Cierre* al pie):
 - **Dos tarjetas vacías** a la derecha (los slots 3 y 4 de la página son `0xFF`: no hay parámetro).
-  Se dibujan como cajas oscuras sin etiqueta ni valor: se leen como iconos que faltan.
+  Se dibujan como cajas oscuras sin etiqueta ni valor: se leen como iconos que faltan. (Ya no: dicen
+  `--` en `T_DIM`, commit `1680ba88`.)
 - **No hay badge** en la esquina inferior derecha.
 - Los golpes del campo de ecos son puntos de 1 px: a 240×240 casi no se ven.
 
@@ -84,4 +85,24 @@ Defectos vistos:
 
 - Nada sobre el build AC791N ni sobre la pantalla física: son renders de host.
 - El sweep completo sigue rojo en `icon_for_label` (label `(char*)-1`), así que el lint de alineación
-  y el resto de las páginas no se pudieron medir en esta sesión.
+  y el resto de las páginas no se pudieron medir en esta sesión. (Superado: el sweep corre verde desde
+  `a52eac2e`; en el cierre de abajo da su resultado.)
+
+## Cierre de esta auditoría (misma fecha, renders reales antes/después)
+
+Cada página se volvió a renderizar con `QG_DUMP` a 240×240, paleta AMBER, clase **HOST**, antes y
+después del cambio; las coordenadas de abajo se leyeron del PPM, no a ojo.
+
+| defecto | causa | corrección | antes → después (medido) |
+|---|---|---|---|
+| REVERB 2/2 sin badge | `tech_rev2()` no llamaba a `fx_emblem` | el mismo emblema que REVERB, arriba a la derecha, `kind` = `G_RTYPE`, luz de `rev_act` | esquina vacía → placa dentro del panel, arriba a la derecha |
+| REVERB 2/2 rectángulo oscuro | `heat_col()` al final de la cola es **más oscuro que el fondo** degradado | las barras se mezclan hacia `T_BG` (`fade = 42 + env*58/1000`): la cola se apaga *hacia* el fondo | barras negras sueltas → degradado continuo |
+| DLY 3/3 sin badge | `graph_echo()` no lo dibujaba | emblema arriba a la derecha, `kind` = PING-PONG / DIGITAL / ANALOG, luz de `fx_vu[4]` | esquina vacía → placa dentro del panel |
+| DLY 3/3 golpes de 1 px | cabeza de 3×2 y tinta que caía a alpha 20 | cabeza 3×3 y piso `clamp(...,52,92)` | punto 1 px → cuadrado 3×3 en todas las repeticiones |
+| SLICER fuera del panel | placa de 22 px en `y=96` → filas 96..117, pie del panel en 112 | placa de 20 px en `y=91` → 91..110 | 4 filas sobre el borde → 1 fila de margen, glifo entero |
+| SLICER marca de paso | `y=65`, tres filas bajo el pie de las barras (62) | `y=63` | tick flotante (12..20, 154..155) → subrayado pegado (12..20, 152..153) |
+
+Lo que **no** se tocó: DLY 1/3 y DLY 2/3 (arreglados en `594ede47` y `c3048a46`), REVERB 1/2 (ya
+tenía badge), M-WIDE (sus tarjetas vacías ya decían `--` desde `1680ba88`), y ninguna otra página del
+barrido. El sweep completo (219 pantallas × 22 paletas) es el que dice si algo se rompió fuera de estas
+cuatro páginas.

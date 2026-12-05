@@ -668,7 +668,7 @@ static void tech_rev(void)
 static void tech_rev2(void)
 {
     int32_t mod = tk(0), wide = tk(3) * 8 / 1000, filt = song.g[G_RFILT];
-    int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, mid = (TK_Y0 + TK_Y1) / 2, i;
+    int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, mid = (TK_Y0 + TK_Y1) / 2, i, fade;
     int32_t wob = (int32_t)((bg_sin((uint32_t)(ui.frame * 900u)) * mod) >> 12) * 4 / 1000;
     rev_tick();
     cv_rect(x0, mid, w, 1, T_RAISE);
@@ -678,9 +678,15 @@ static void tech_rev2(void)
         int32_t heat = clamp(env * 200 / 1000 + filt + (int32_t)rev_act / 8, 6, 246);
         if (bh <= 0)
             continue;
-        cv_rect(x0 + i, mid - 2 - wide - bh - wob / 4, 3, bh, heat_col(heat));
-        cv_rect(x0 + i, mid + 2 + wide + wob / 4, 3, bh, heat_col(heat - 12));
+        /* (FASE 7) THE TAIL COOLS INTO THE GROUND, IT DOES NOT PUNCH HOLES IN IT. heat_col at the far end of the
+         * tail is darker than the page's gradient, so the last bars read as loose dark rectangles sitting on the
+         * symmetry line, on a page where nothing else is dark. Mixed towards T_BG, the same tail fades away. */
+        fade = 42 + env * 58 / 1000;
+        cv_rect(x0 + i, mid - 2 - wide - bh - wob / 4, 3, bh, ux_mix(T_BG, heat_col(heat), fade));
+        cv_rect(x0 + i, mid + 2 + wide + wob / 4, 3, bh, ux_mix(T_BG, heat_col(heat - 12), fade));
     }
+    /* (FASE 7) AND ITS BADGE, where REVERB puts its own: the model this page is running, lit by the return. */
+    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, (int32_t)song.g[G_RTYPE], rev_act);
 }
 
 
