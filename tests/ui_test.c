@@ -3346,6 +3346,37 @@ static uint32_t leds_at(uint32_t ms)
     return m | (((ms / 250u) & 1u) ? 0u : br);
 }
 
+/* (FASE 4 2026-12-05) A BRIEF PRESS IS NOT A HELD ONE. FX, EDIT, GLO, ENV and SCL open a layer while held and
+ * change page when tapped. A one-frame press must leave neither the layer nor the "still held" state behind: the
+ * latch this catches is `pj_btn` (ui_input.c, "the button a page jump was made with: no layer while held"), which
+ * keeps that button's layer shut and its page from tapping until the button is seen up. If it survives the release,
+ * the owner sees exactly the reported symptom -- a short press behaving as if the button were held down. */
+static int test_brief_press(void)
+{
+    static const uint32_t LAB[5] = {B_FX, B_EDIT, B_GLO, B_ENV, B_SCL};
+    static const char *const NM[5] = {"FX", "EDIT", "GLO", "ENV", "SCL"};
+    char msg[128];
+    int bad = 0;
+    uint32_t i;
+    for (i = 0; i < 5u; i++) {
+        int ok;
+        ui_power_on();
+        btn_down(LAB[i]); frame();          /* the shortest press the UI can see: one frame, then released */
+        btn_up(LAB[i]); frame();
+        ok = pj_btn == 0xFFu;               /* nothing left waiting for a release that already happened */
+        frames(320);                        /* 0.3 s, under HOLD: no layer, and nothing latched either */
+        ok &= !ui.layer && ui.confirm == CF_NONE && !ui.menu && pj_btn == 0xFFu;
+        /* the same button again, still brief: the second tap behaves as the first, so nothing accumulated */
+        btn_down(LAB[i]); frame();
+        btn_up(LAB[i]); frame();
+        frames(320);
+        ok &= !ui.layer && ui.confirm == CF_NONE && pj_btn == 0xFFu;
+        snprintf(msg, sizeof msg, "brief press: %s tapped for one frame is not left held (twice in a row)", NM[i]);
+        bad += check(msg, ok);
+    }
+    return bad;
+}
+
 static int test_layer(void)
 {
     int bad = 0, ok, flash;
@@ -12294,6 +12325,7 @@ int main(void)
     bad += test_roll();
     bad += test_soak_cards();
     bad += test_panel();
+    bad += test_brief_press();
     bad += test_layer();
     bad += test_layer_knob_leak();
     bad += test_layer_knob_race();
