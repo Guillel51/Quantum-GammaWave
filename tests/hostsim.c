@@ -961,9 +961,13 @@ static int tracks_test(const char *dir)
             }
         }
     printf("tracks: one part, 8 notes held (host -O2, ns per sample, heaviest preset per engine):");
+    putchar(10);
     for (e = 0; e < NENGINES; e++)
         if (eng_ok(e))
-            printf(" %s %s %.1f%s", ENGINES[e]->name, ENGINES[e]->presets[heavy[e]].name, best_e[e],
+            /* (FASE 3 2026-12-05) PR_NAME(), not .name: preset_t.name has been an OFFSET into PRESET_NAMES since the
+             * pack landed, so printing it as a string read whatever lives at address 0..127 -- which is where the
+             * "presets null" this host reported came from, not from the presets themselves. */
+            printf(" %s %s %.1f%s", ENGINES[e]->name, PR_NAME(&ENGINES[e]->presets[heavy[e]]), best_e[e],
                    e + 1u < NENGINES ? "," : "\n");
     {   /* FM (DIGITAL with FELUCCA_FM4, else FM6), PHASE, VOICE (their heaviest presets) and drums on part 4 at once:
          * 3 + 3 + 2 notes and the hits in the budget of 8 */
