@@ -376,12 +376,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "UI: DICE ALL on its own, 50 throws in a row in one process (no state left by the test before)" \
         env UI_ONLY=dice_all UI_REPEAT_DICE=50 "$OUT/ui_test"
     FV=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)   # (the splash, ABOUT: the real version)
-    # (FASE 6 2026-12-05) THE SWEEP NEEDS A REAL STACK ON WINDOWS. Windows hands the main thread 1 MiB and
-    # Linux hands it 8 MiB, so this binary rendered every page on CI and here died with 139 before writing a
-    # single line -- the sweep looked green because nobody on this host had seen it fail. It is the tool's own
-    # stack (the harness keeps whole framebuffers as locals), not the firmware's: the flag is PE-only, so it is
-    # passed only where the linker accepts it. Measured: without it, 139 and an empty log; with it, the whole
-    # sweep (6 126 frames written before the run was cut short for time) and exit 0.
+    # (FASE 6 2026-12-05) THE SWEEP NEEDS A REAL STACK ON WINDOWS -- AND THAT IS NOT THE WHOLE STORY. Windows
+    # hands the main thread 1 MiB and Linux 8 MiB, so this binary died with 139 before writing a single line: it
+    # is the tool's own stack (the harness keeps whole framebuffers as locals), not the firmware's, and the flag
+    # is PE-only. WITH the flag it renders all 6 126 frames and THEN still exits 139, inside icon_for_label
+    # (firmware/src/icons.c:314) with a label of (const char *)-1 -- a sentinel the sweep's `!d->label` guard does
+    # not catch. So: the flag is necessary, it is not a green sweep, and the sweep is still red here until that
+    # label is found. Do not read this flag as the crash fixed.
     UISTACK=""
     case $(uname -s) in MINGW* | MSYS* | CYGWIN*) UISTACK="-Wl,--stack,67108864" ;; esac
     $CC -O1 -w $UISTACK "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render" tests/ui_render.c -lm
