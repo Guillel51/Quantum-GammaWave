@@ -88,7 +88,7 @@ def root_sums_names(root):
 
 
 def write_text(path, lines):
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
 
 
@@ -196,7 +196,7 @@ def sync(root):
         except ValueError:
             keep = False
     if not keep:
-        with open(man_path, "w", encoding="utf-8") as f:
+        with open(man_path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(mani, f, indent=1)
             f.write("\n")
     # (2.35.0) A RECORD THAT SAYS NOTHING WAS CHECKED IS NOT A RECORD. Every release from 2.30.0 to 2.34.0 shipped
