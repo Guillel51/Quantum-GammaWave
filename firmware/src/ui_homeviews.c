@@ -406,6 +406,27 @@ static void hv_perf(const track_t *t, uint16_t c)
     hv_strip(29, c);
     cv_text(14, 28, &AF_S, "PERFORMANCE", T_THEME);    /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */   /* (3.5) its own title, where the knob strip was */
+    {   /* (FASE 1 2026-12-05) THE DIAGNOSTIC ON THE TITLE'S OWN ROW: voices in use of the shared pool, the peak
+         * load of the audio half since the last reset, and the halves that missed their deadline. Not one of these
+         * numbers is produced here: voice_stats() is the pool's own count and load_diag is what audio_diag() already
+         * writes every half -- the same ones the console's `status` prints and MENU > ABOUT shows. The audio path
+         * does no work for this screen; the UI only reads what the DSP left behind, the way it reads cpu_q8. */
+        uint32_t snd = 0, rel = 0, fad = 0, pk = 0, st = 0, dn = 0, used;
+        char d[12];
+        voice_stats(&snd, &rel, &fad, &pk, &st, &dn);
+        used = snd + rel;                              /* sounding + releasing: what the pool has out */
+        fmt_int(d, (int32_t)used);
+        hv_cat(d, "/12", sizeof d);                    /* NVOICE: the budget every part shares */
+        cv_text(122, 28, &AF_S, d, used >= NVOICE ? T_ACCENT : T_MID);   /* past the title (ends ~113) and clear of
+                                                                          * the header's own glyph at 198..215 */
+        if (load_diag.valid) {                         /* (3.0) no measurement yet, no number: not a zero that lies */
+            fmt_int(d, (int32_t)load_diag.peak);
+            hv_cat(d, "%", sizeof d);
+            cv_text(158, 28, &AF_S, d, load_diag.peak >= 85u ? T_ACCENT : T_MID);
+        }
+        if (load_diag.late)                            /* a late half is not a number to read at a glance: a mark */                                                                    
+            cv_rect(222, 34, 3, 3, T_ACCENT);
+    }
     cv_rect(14, 41, 212, 1, T_LINE);
     /* (2.36.0) A RULE WHERE THE SECTION CHANGES, NOT A PLATE. The globals a player sets between songs and the four
      * knobs HOME turns were eleven rows of text at one weight on a gradient; the plate that was tried to group them
