@@ -520,6 +520,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 3 de esta ronda) a step remembers the length the key was really held for
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/seq_dur_test" tests/seq_dur_test.c -lm
     run "SEQ DUR: playback ends the note where the recorded length says and dur 0 is the GATE, recording measures a quarter of the step as 4/16 and a chord keeps its longest key, a note that crosses steps keeps the tail it really held in the last TIE step (recorded and played back), and a project carries the lengths in the step itself (no byte when there is none)" "$OUT/seq_dur_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/seq_hold_test" tests/seq_hold_test.c -lm
+    run "SEQ HOLD: a held note ties across the loop boundary (step 14 of 16 through 15, 0, 1, 2, 3), a twenty-step hold on a 32-step pattern is nineteen ties (the cap is the pattern's LEN, not sixteen), a hold that covers the whole pattern stops where it started and leaves its own step's note, and playback does not re-trigger it at step 0" "$OUT/seq_hold_test"
     # (v1.5.23, FASE 2) the situations the earlier poly tests do not reach: a twelve-note chord through a sound load
     # that changes engine (xp_note held four), twelve keys on a MONO / LEGATO part with PRIO LOW (mono_stack held
     # eight), a 24-note burst, twelve accumulated releases against a new chord, six parts competing, a preset change
