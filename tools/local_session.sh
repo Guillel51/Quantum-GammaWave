@@ -39,6 +39,8 @@ NODE_DIR=$(ls -d "$TOOLS"/node-*/ 2>/dev/null | head -1)
 CC_DIR=$(ls -d "$TOOLS"/llvm-mingw*/ 2>/dev/null | head -1)
 [ -n "$NODE_DIR" ] && PATH="$NODE_DIR:$PATH" && export PATH
 [ -n "$CC_DIR" ] && CC="$CC_DIR/bin/clang.exe" && export CC
+# (FASE 1 2026-12-05) LLVM's binutils, so resource_map/part_cost read the target ELF on this host
+[ -n "$CC_DIR" ] && PATH="$CC_DIR/bin:$PATH" && export PATH
 
 if [ "$MODE" = env ]; then
     echo "export PATH=\"$NODE_DIR:\$PATH\""
@@ -96,6 +98,14 @@ run "coherence_check" python3 tools/coherence_check.py
 run "make_release --check" python3 tools/make_release.py --check
 run "install_test" python3 tests/install_test.py
 run "manifest_test" python3 tests/manifest_test.py
+# (FASE 1 2026-12-05) the memory windows, read from the last target ELF: this host could not measure them
+# before because there is no elfutils here, and now it can (llvm-readelf from ~/.qg-tools).
+if [ -f build/felucca.elf ]; then
+    run "resource_map" python3 tools/resource_map.py --check
+    run "part_cost" python3 tools/part_cost.py
+else
+    echo "resource map                       blocked (no build/felucca.elf: a target build first)"
+fi
 run "panel_table_test" python3 tests/panel_table_test.py
 run "preset_categories_test" python3 tests/preset_categories_test.py
 run "gate_test" python3 tests/gate_test.py

@@ -72,7 +72,10 @@ def subsystem(name):
 
 
 def tool(name):
-    for p in (name, os.path.join(os.environ.get("JIELI_TOOLCHAIN", ""), "bin", "pi32v2-linux-" + name)):
+    # (FASE 1 2026-12-05) a Windows checkout has no elfutils, but ~/.qg-tools carries LLVM's binutils, so
+    # the same memory check that CI does from the pi32v2 toolchain runs here from llvm-readelf/.exe.
+    for p in (name, os.path.join(os.environ.get("JIELI_TOOLCHAIN", ""), "bin", "pi32v2-linux-" + name),
+              "llvm-" + name, "llvm-" + name + ".exe", name + ".exe"):
         try:
             subprocess.run([p, "--version"], capture_output=True, check=True)
             return p

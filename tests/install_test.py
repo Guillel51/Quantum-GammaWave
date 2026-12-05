@@ -411,9 +411,13 @@ def against_js():
     if not shutil.which("node") or not clean.exists():
         print("logical image vs fm1pkg.js: skipped (needs node and build/felucca.fwsc)")
         return
+    # (FASE 1 2026-12-05) a Windows path is not an ES module specifier: node refuses 'C:\\...\\fm1pkg.js'
+    # (ERR_UNSUPPORTED_ESM_URL_SCHEME), and this check -- one of the few that reads the package with the
+    # browser's own code -- failed here while the rest of the battery was green. `as_uri()` is file:///C:/...
+    # and works on every platform.
     js = ("import { logicalImage, productOf } from %r; import { readFileSync } from 'node:fs';"
           "const p = readFileSync(process.argv[1]); process.stderr.write(productOf(p));"
-          "process.stdout.write(logicalImage(p));") % str(ROOT / "web/fm1pkg.js")
+          "process.stdout.write(logicalImage(p));") % (ROOT / "web/fm1pkg.js").as_uri()
     r = subprocess.run(["node", "--input-type=module", "-e", js, str(clean)], capture_output=True, check=True)
     raw = clean.read_bytes()
     ok(I.logical_image(raw) == r.stdout and I.product_of(raw) == r.stderr.decode(),

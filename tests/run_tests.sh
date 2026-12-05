@@ -152,7 +152,10 @@ export AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}"
 cd "$(dirname "$0")/.."
 OUT=build/host
 mkdir -p "$OUT"
-CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
+# (FASE 1 2026-12-05) -include tests/host_clock.h: llvm-mingw's UCRT has no clock_gettime, and the timing
+# suites (hostsim, uac_test, the benches) do not link without it -- the suite stopped at the first one and the
+# rest never ran. The header is empty on POSIX hosts, so nothing changes where the symbol already exists.
+CC="${CC:-cc} -O1 -Wall -Wno-unused-function -include tests/host_clock.h"
 # POLY=10 builds every host test with NVOICE=10 (firmware/src/core.h): the 10-voice profile, which is still
 # built and measured. The shipped value is 12. Anything else is refused, so a typo cannot quietly produce a
 # build whose voice count nobody wrote down.
@@ -270,6 +273,12 @@ done
 
 if [ "${NO_PACKAGE:-0}" = 1 ]; then
     echo "== skip the package / loader tests (NO_PACKAGE=1: no ./build.sh package)"
+elif [ ! -f "$AC79_SDK/cpu/wl82/tools/uboot.boot" ]; then
+    # (FASE 1 2026-12-05) `fm1pkg_make.py` needs the vendor SDK's uboot.boot to build the .fwsc these tests
+    # read, and a Windows host without the SDK used to abort the whole suite here, after 615 checks had passed
+    # and before the lint and the golden renders ran. It is a blocked requirement and it is reported as one;
+    # with the SDK present (CI, WSL2) the block runs exactly as before.
+    echo "== blocked: the package / loader tests need $AC79_SDK/cpu/wl82/tools/uboot.boot (set AC79_SDK, or NO_PACKAGE=1)"
 else
     PKG="$(ls build/felucca*.fwsc 2>/dev/null | head -1)"    # a release build names it felucca-X.Y.fwsc
     [ -n "$PKG" ] && [ -f "$PKG" ] || { echo "run ./build.sh first (or NO_PACKAGE=1 for the host-only run)"; exit 1; }
@@ -306,8 +315,18 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "LOFI T.CLK: NOTE restarts the formula every note, FREE joins it where the track clock is (audio, not a screen), keeps the level, survives a sound change and does not click" "$OUT/lofi_tclk_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/pm_test" tests/pm_test.c -lm
     run "(FASE 2) PM: ANALOG's WAVE = PM and PHASE's LINE = PM bend the phase, move with MORPH / DCW, brighten and are not SIN / MIX / RING" "$OUT/pm_test"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/phase2_test" tests/phase2_test.c -lm
-    run "FASE 2: every engine's CHARACTER bank moves the sound, LFO SLEW / INVERT, ENV VEL, the pages and a project round trip" "$OUT/phase2_test"
+    # (FASE 1 2026-12-05) this suite is the one that includes <sys/wait.h> unguarded, so on Windows the whole
+    # run stopped there after 827 green checks and the lint/goldens after it never ran. A POSIX-only check is
+    # reported as blocked on a host without POSIX headers, the same way the SDK packaging step above is.
+    if $CC -E -x c - >/dev/null 2>&1 <<'QGPOSIX'
+#include <sys/wait.h>
+QGPOSIX
+    then
+        $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/phase2_test" tests/phase2_test.c -lm
+        run "FASE 2: every engine's CHARACTER bank moves the sound, LFO SLEW / INVERT, ENV VEL, the pages and a project round trip" "$OUT/phase2_test"
+    else
+        echo "== blocked: phase2_test needs <sys/wait.h> (POSIX); not available with $CC on this host"
+    fi
     # (FASE 3) PHASE's tenth wave: RECT. Ten renders, one per WAVE value, ten different sounds; RECT in range,
     # DC-blocked and deterministic; the nine waves of before keep their names (and so their stored numbers).
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/phase_wave_test" tests/phase_wave_test.c -lm

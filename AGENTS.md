@@ -268,13 +268,19 @@ archive; a 16.1 GB `build/` was what crossed the 4 GiB limit and stopped the Clo
 Keep those directories outside the tree (the `tools/setup_env.sh` defaults, `$HOME/...`) or out of the
 checkpoint, never committed.
 
-**What runs on this machine and what does not** (measured 2026-12-04, Windows, no toolchain):
+**What runs on this machine and what does not** (re-measured 2026-12-05). With Python alone:
 `tools/coherence_check.py`, `tools/make_release.py --check`, `tests/release_due.py`,
 `tests/install_test.py`, `tests/manifest_test.py`, `tests/panel_table_test.py`, `tests/fmhub_card_test.py`,
-`tests/boot_order_test.py`, `tests/chip_test.py` and `tools/site_check.py` (read-only, against the live
-site) all pass with Python alone. `./build.sh`, `tests/run_tests.sh`, `web/emu/build.sh` and
-`node web/test_*.mjs` need the pi32v2 toolchain, `cc`, `emcc` and `node`, which this host does not have
-yet: a release that needs them is reported as blocked, never faked.
+`tests/boot_order_test.py`, `tests/chip_test.py`, `tests/release_gate_test.py` and `tools/site_check.py`
+(read-only, against the live site). **Also runs now, from `~/.qg-tools`:** `tests/run_tests.sh` (clang 23;
+827 checks green on 2026-12-05), `node web/test_*.mjs`, `tools/resource_map.py --check` and
+`tools/part_cost.py` over the last target ELF (LLVM `readelf`/`nm`), and `tests/resources_test.py`. The
+2026-12-04 line that said `tests/run_tests.sh` needed the target build was wrong in two ways: the generated
+headers were still in `build/gen/`, and the only real gaps were a missing `clock_gettime` in llvm-mingw's
+UCRT (`tests/host_clock.h` now supplies it) and a POSIX-only suite that now reports itself blocked.
+Still blocked here, and reported as blocked: `./build.sh --release` (pi32v2 is a Linux ELF), `web/emu/build.sh`
+(no emsdk), the package/loader tests (need `AC79_SDK`'s `uboot.boot`) and `tests/phase2_test.c`
+(`<sys/wait.h>`). Never faked.
 
 **Publishing needs no key here.** `coherence.yml` and `pages.yml` run on a push to `main`;
 `tag-and-publish.yml` then creates the annotated tag and the GitHub Release and dispatches `release.yml`,
@@ -359,3 +365,44 @@ The order of work for every change, and the tool that does each step:
 Deliberately **not** automated: infinite retries, automatic version bumps, deletion of anything in `main`,
 force-pushes, and changes to branch protection. A failure that needs a decision stops that one operation and
 is reported with its log.
+
+---
+
+## 15. La política permanente de sesión y de fase (2026-12-05)
+
+El propietario la fijó para todas las fases, mensajes y sesiones futuras, **incluidas las que abran un chat
+nuevo**. Se lee al empezar y se obedece sin volver a preguntar; el desarrollo largo está en
+`docs/POLITICA_SESIONES_2026-12-05.md`.
+
+1. **Duración.** Una fase completa ocupa normalmente entre **1 h y 1 h 30 min** de trabajo efectivo. Un
+   mensaje corto o una tarea puntual, entre **30 min y 1 h** según su complejidad. **Nunca** se superan las
+   **2 h** disponibles de una sesión de Freebuff local. Los tiempos son objetivos flexibles, no esperas
+   artificiales: no se cierra en 20–30 minutos por responder rápido si queda trabajo importante.
+2. **Recursos antes y después.** Revisar RAM libre, espacio en disco, procesos, builds y cachés al empezar y
+   al terminar. Liberar de forma segura: cerrar procesos innecesarios y limpiar sólo temporales, cachés y
+   artefactos regenerables. Nunca fuentes, datos, backups ni resultados importantes.
+3. **Estado real primero.** Se trabaja sobre el estado real del repositorio: `git status`, `HEAD`, rama,
+   upstream, tags y releases antes de tocar nada. Los pendientes heredados se resuelven antes de avanzar. No
+   se duplican funciones, no se pierden características y **no se degrada el audio**.
+4. **Doce voces, ninguna menos.** Las 12 voces compartidas no se reducen; no se eliminan motores, presets,
+   parámetros ni compatibilidad para hacer entrar un cambio.
+5. **Historial intacto.** Sin `force-push`, sin `reset` destructivo, sin borrar historial.
+6. **Clases de evidencia.** HOST, firmware AC791N, WASM, emulador y hardware físico son cinco afirmaciones
+   distintas (§4). Una prueba no realizada no se declara nunca, ni "por analogía".
+7. **Versiones.** Se mantiene la línea publicada **3.3.x**; no se abre una 3.4.x sin autorización expresa. Un
+   cambio de firmware sube la versión y publica su patch release cuando los gates se cumplen (§10); un cambio
+   que no toca el firmware no sube versión.
+8. **Cada fase entrega código.** Implementar, medir antes y después, probar, documentar e integrar en el
+   mismo turno. Un turno que sólo audita no es una fase (§11).
+9. **Una sola entrega coherente.** Del mismo commit salen firmware, instalador, documentación, manifiestos,
+   SHA-256, WASM, Web Studio, sitio, descargas y Firmware Hub cuando corresponda; los enlaces y archivos
+   publicados se verifican, no se suponen.
+10. **Checkpoint antes del límite.** Si el límite de sesión impide terminar, se guardan checkpoints seguros
+    —cambios commiteados, estado documentado, pruebas pendientes nombradas— y se continúa en otra sesión sin
+    perder cambios ni omitir pruebas.
+
+**Cómo se hace cumplir.** `tools/local_session.sh` abre cada sesión con el estado del árbol y las
+comprobaciones que este host puede correr; `tools/release_gate.py` deja pasar el parche de una línea ya
+publicada y sigue exigiendo autorización para abrir una línea nueva; `tools/resource_map.py` y
+`tools/part_cost.py` miden las ventanas de memoria y el coste de una parte más desde el ELF del build;
+`tests/release_due.py --strict` falla si una fase deja firmware sin publicar.

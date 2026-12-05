@@ -56,7 +56,8 @@ def main():
 
     # the exp2 storage, by symbol: 2046 B of int16 differences in .text, 4100 B of points in .bss
     readelf = None
-    for cand in ("readelf", os.path.join(os.environ.get("JIELI_TOOLCHAIN", ""), "bin", "pi32v2-linux-readelf")):
+    for cand in ("readelf", os.path.join(os.environ.get("JIELI_TOOLCHAIN", ""), "bin", "pi32v2-linux-readelf"),
+                 "llvm-readelf", "llvm-readelf.exe"):   # (FASE 1) a Windows host has LLVM's, not elfutils'
         try:
             subprocess.run([cand, "--version"], capture_output=True, check=True)
             readelf = cand
