@@ -221,7 +221,11 @@ def main(site_dir=None):
     for wrong in ("paypal", "stripe", "<form", "fetch(", "XMLHttpRequest"):
         if wrong in sup.lower():
             bad.append(f"the support section carries {wrong!r}: it must stay a plain link")
-    for want in ("Support Quantum GammaWave", "DONATE"):
+    # (v3.1.7) the box is written in the project's own language -- the commit that brought the Mercado
+    # Pago link in wrote it in Spanish, and the portal the site serves is that one. The check names the
+    # copy the reader gets, not the English draft the template used to carry: it had drifted, and this
+    # test passed only because it read `web/site/index.html` while the site served `site/index.html`.
+    for want in ("Apoyá Quantum GammaWave", "Donar con Mercado Pago"):
         if want not in sup:
             bad.append(f"the support section is missing {want!r}")
 
