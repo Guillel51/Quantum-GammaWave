@@ -82,7 +82,11 @@ uint8_t FM6_FACTORY_B[LZ4_FM6F_LEN ? LZ4_FM6F_LEN : 1];
  * 7 956 B of a window that has 13 244 free since the preset names left .bss (v2.40.0). Same contract as the
  * faces: the pack pass compiles the bytes, the image points here, cv_alpha_hc() calls lz4_tables_need() before
  * it reads a cell, and the boot expansion runs in voices_boot(). */
-uint8_t AI12_DATA_B[LZ4_AI12_LEN ? LZ4_AI12_LEN : 1];
+/* (FASE 3 2026-12-05) THE 12 PX ICON CELLS MOVE OUT OF .bss. 4 024 B that only cv_alpha_hc reads while drawing
+ * (main loop, never the audio ISR) sat in the 96 KiB window, which is the one that had 608 B of margin and needs
+ * 3 224 B for the sixth part. LOWBUF has the room once st_buf shares its scratch with proj_scratch (core.h), and the
+ * boot expansion fills it as before (lz4_tables_need). */
+uint8_t AI12_DATA_B[LZ4_AI12_LEN ? LZ4_AI12_LEN : 1] __attribute__((section(".lowbuf"), aligned(4)));
 uint8_t AI16_DATA_B[LZ4_AI16_LEN ? LZ4_AI16_LEN : 1];
 uint8_t KC_DATA_B[LZ4_KC_LEN ? LZ4_KC_LEN : 1];
 /* (FASE 1/3 2026-12-03) THE DICE'S STYLES. 21 x 60 B of pure numbers that sat in XIP because one pointer in the

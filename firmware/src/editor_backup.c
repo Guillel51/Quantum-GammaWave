@@ -25,7 +25,12 @@ static uint32_t ed_bk_song_obj(uint32_t s, uint32_t k) { return s ? OBJ_SONG1 + 
  * PUT's unpacked chunk (written by ed_unpack7 before it is read). They live in the POOL window, which keeps 9 248
  * B spare against its 8 KiB floor, instead of the 96 KiB RAM window, which had 4 160 B free against a 4 096 B
  * floor. Neither is zero at boot there: both are written from their first byte before every use. */
-static uint8_t ed_bk_buf[256] __attribute__((section(".pool")));       /* a PUT's chunk, unpacked */
+/* (FASE 3 2026-12-05) THE PUT CHUNK COMES BACK TO .bss. It is 256 B written from its first byte before every use,
+ * and the sixth part's POOL cost (the comb line, 1 024 B) left the pool 160 B above its floor while the RAM window
+ * had 1 208 B of margin once the 12 px icons left it (lz4_tab.c). The two sides swap: 256 B into RAM, 256 B out of
+ * POOL. tools/part_cost.py --parts 6 --move AI12_DATA_B:ram>lowbuf --free lowbuf:3840 --move ed_bk_buf:pool>ram
+ * is the measurement. */
+static uint8_t ed_bk_buf[256];                                     /* a PUT's chunk, unpacked */
 _Static_assert(sizeof proj_wire_u.raw >= sizeof(upf_t) && sizeof proj_wire_u.raw >= sizeof(fm6_bank_t), "backup staging");
 static persist_t ed_bk_settings __attribute__((section(".pool")));
 static uint8_t ed_bk_valid, ed_bk_put, ed_bk_id, ed_bk_gen;

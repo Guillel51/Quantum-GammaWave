@@ -91,6 +91,41 @@ def symbols(elf):
     return sz, typ
 
 
+def windows(elf):
+    """{símbolo: ventana} -- en qué ventana cayó cada símbolo, leído del mismo ELF (readelf, no supuesto).
+
+    La sección importa: el peine `comb_buf` vive en POOL y `trk`/`eng_arena` en .bss, así que una parte
+    nueva no cuesta lo mismo en cada ventana. El modelo lo suponía y le cargaba el peine entero a la RAM
+    de 96 KiB (1 024 B de más, medido contra este mismo ELF).
+    """
+    rd = tool("readelf")
+    if rd is None:
+        return {}
+    out = subprocess.run([rd, "-SW", elf], capture_output=True, text=True)
+    if out.returncode:
+        return {}
+    names = {}
+    for ln in out.stdout.splitlines():
+        m = re.match(r"^\s*\[\s*(\d+)\]\s+(\S+)", ln)
+        if m:
+            names[int(m.group(1))] = m.group(2)
+    out = subprocess.run([rd, "-sW", elf], capture_output=True, text=True)
+    where = {}
+    for ln in out.stdout.splitlines():
+        f = ln.split()
+        if len(f) < 8 or not f[0].rstrip(":").isdigit():
+            continue
+        try:
+            sec = names.get(int(f[6]), "")
+        except ValueError:
+            continue
+        w = ("pool" if sec.startswith(".pool") else "lowbuf" if sec.startswith(".lowbuf") else
+             "ram" if sec.startswith((".bss", ".sbss", ".data")) else None)
+        if w:
+            where[f[7]] = w
+    return where
+
+
 def free_margins():
     """Lo que resource_map.py midió de este mismo ELF, si está su JSON al lado."""
     p = os.path.join(ROOT, "build", "resources.json")
@@ -104,6 +139,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elf", default=os.path.join(ROOT, "build", "felucca.elf"))
     ap.add_argument("--parts", type=int, default=None, help="partes que el build tendría que tener")
+    ap.add_argument("--move", action="append", default=[], metavar="SYM:A>B",
+                    help="mueve el símbolo (tamaño leído del ELF) de la ventana A a la B: ram, pool, lowbuf")
+    ap.add_argument("--free", action="append", default=[], metavar="WIN:N",
+                    help="N B que una unión ya hecha en el código le devuelve a la ventana WIN")
     a = ap.parse_args()
     if not os.path.exists(a.elf):
         print("part_cost: no %s (un build primero: AC791N en CI/WSL2, o el host)" % a.elf)
@@ -111,6 +150,7 @@ def main():
 
     npart, ntrk, nvoice = constants()
     sz, _ = symbols(a.elf)
+    win = windows(a.elf)
     vpooln = nvoice + npart
 
     print("part cost model: %s" % os.path.relpath(a.elf, ROOT))
@@ -125,15 +165,18 @@ def main():
         return 2
 
     per_part = 0
+    per_win = {"ram": 0, "pool": 0, "lowbuf": 0}
     for name, _ in PER_PART:
         each = sz[name] // npart
         per_part += each
-        print("  %-10s %7d B / %d = %6d B por parte" % (name, sz[name], npart, each))
+        per_win[win.get(name, "ram")] += each
+        print("  %-10s %7d B / %d = %6d B por parte  (%s)" % (name, sz[name], npart, each, win.get(name, "ram")))
     per_slot = 0
     for name in PER_SLOT:
         each = sz[name] / float(vpooln)
         per_slot += int(round(each))
-        print("  %-10s %7d B / %d = %6.0f B por slot" % (name, sz[name], vpooln, each))
+        per_win[win.get(name, "ram")] += int(round(each))
+        print("  %-10s %7d B / %d = %6.0f B por slot  (%s)" % (name, sz[name], vpooln, each, win.get(name, "ram")))
     print("  una parte más, hoy: %d B (estructuras) + %d B (un slot de pool por parte) = %d B"
           % (per_part, per_slot, per_part + per_slot))
 
@@ -148,28 +191,50 @@ def main():
 
     ram = rep.get("regions", {}).get("RAM", {})
     pool = rep.get("regions", {}).get("POOL", {})
+    low = rep.get("lowbuf") or rep.get("regions", {}).get("LOWBUF") or {}
+    if not low.get("window"):
+        low = dict(rep.get("regions", {}).get("LOWBUF") or {}, **low)
     if not ram or not pool:
         print("  (el resources.json no tiene las ventanas RAM/POOL)")
         return 0
     want = a.parts if a.parts is not None else npart + 1
-    extra = (want - npart) * (per_part + per_slot) if want > npart else 0
-    # el pool crece un slot por parte nueva; el resto de la parte va a .bss
-    ram_after = rep["ram"]["data_bss"] + (want - npart) * per_part
-    pool_after = pool["used"] + (want - npart) * per_slot
-    print("  con %d partes: RAM .data+.bss %d B de %d (piso %s) y pool %d de %d (piso %s)"
-          % (want, ram_after, rep["ram"]["budget"], ram.get("floor"), pool_after, pool.get("window"),
-             pool.get("floor")))
-    bad = []
-    if ram_after > rep["ram"]["budget"] - (ram.get("floor") or 0):
-        bad.append("RAM")
-    if pool_after > pool.get("window", 0) - (pool.get("floor") or 0):
-        bad.append("POOL")
+    add = max(0, want - npart)
+    used = {"ram": rep["ram"]["data_bss"] + add * per_win["ram"],
+            "pool": pool["used"] + add * per_win["pool"],
+            "lowbuf": low.get("used", 0) + add * per_win["lowbuf"]}
+    cap = {"ram": (rep["ram"]["budget"], ram.get("floor") or 0),
+           "pool": (pool.get("window", 0), pool.get("floor") or 0),
+           "lowbuf": (low.get("window", 0), low.get("floor") or 0)}
+    for mv in a.move:                     # un símbolo que cambia de ventana: tamaño del ELF, cambio del código
+        sym, _, rest = mv.partition(":")
+        src, _, dst = rest.partition(">")
+        if sym not in sz or src not in used or dst not in used:
+            print("part_cost: --move %s no se puede leer (símbolo o ventana)" % mv)
+            return 2
+        used[src] -= sz[sym]
+        used[dst] += sz[sym]
+        print("  movido %s: %d B de %s a %s" % (sym, sz[sym], src, dst))
+    for fr in a.free:                     # una unión ya hecha: su prueba vive en el comentario del código
+        w, _, n = fr.partition(":")
+        if w not in used:
+            print("part_cost: --free %s no se puede leer" % fr)
+            return 2
+        used[w] -= int(n)
+        print("  liberado: %s B en %s" % (n, w))
+    print("  con %d partes: RAM .data+.bss %d de %d (piso %d), pool %d de %d (piso %d), lowbuf %d de %d (piso %d)"
+          % (want, used["ram"], *cap["ram"], used["pool"], *cap["pool"], used["lowbuf"], *cap["lowbuf"]))
+    bad, short = [], {}
+    for w in ("ram", "pool", "lowbuf"):
+        window, floor = cap[w]
+        if window and used[w] > window - floor:
+            bad.append(w)
+            short[w] = used[w] - (window - floor)
     if bad:
-        free_now = rep["ram"]["budget"] - rep["ram"]["data_bss"] - (ram.get("floor") or 0)
-        print("  NO ENTRA en %s: faltan %d B de margen por encima del piso; hay que liberarlos antes"
-              % ("/".join(bad), max(0, extra - free_now)))
+        print("  NO ENTRA en %s: faltan %s B por encima del piso; hay que liberarlos antes"
+              % ("/".join(bad).upper(), ", ".join("%d en %s" % (short[w], w) for w in bad)))
         return 1
-    print("  entra: quedan %d B de margen por encima del piso en RAM" % (free_now - extra))
+    print("  entra: quedan %s B de margen por encima de los pisos"
+          % ", ".join("%d en %s" % (cap[w][0] - cap[w][1] - used[w], w) for w in ("ram", "pool", "lowbuf") if cap[w][0]))
     return 0
 
 

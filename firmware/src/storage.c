@@ -88,9 +88,32 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
     return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
 }
 
+/* (FASE 3 2026-12-05) THE MAIN LOOP'S LOWBUF SCRATCH IS ONE BUFFER. proj_scratch (project.c: the decoded project,
+ * 8 140 B measured on the AC791N link) and st_buf (below: the flash driver's payload staging, 3 840 B) are never
+ * live at the same time, so they share the storage of the larger one and LOWBUF gives 3 840 B back. The proof, path
+ * by path:
+ *   - st_load(obj, dst, n) reads the sector into st_buf and copies it out to dst; the decode into proj_scratch
+ *     (proj_import) runs after that copy, from the caller's own buffer (proj_wire_u);
+ *   - st_save(obj, src, n) copies src (proj_wire_u, up_bank, song_idx, proj_slot, upf...) into st_buf and programs
+ *     it; proj_scratch is never one of those sources -- project.c packs proj_scratch into proj_wire first;
+ *   - editor_backup's PUT path imports into proj_scratch from ED_BK_RAW (proj_wire_u.raw), never from st_buf, and
+ *     its GET path hands st_buf out for a flash song section while nothing touches proj_scratch;
+ *   - gen_reel_flash stages the reel in st_buf; the reel takes no project.
+ * `may_alias` is on the union: the bytes are addressed as project_t by project.c and as uint8_t here, and the
+ * compiler must not assume the two never meet. QG_SCRATCH_BYTES is the measured sizeof(project_t): project.c holds
+ * the _Static_assert that fails the link if the struct grows past it. */
+#define QG_SCRATCH_BYTES 8140u
+typedef union __attribute__((may_alias)) {
+    uint64_t align;
+    uint8_t b[QG_SCRATCH_BYTES];
+} qg_scratch_t;
+static qg_scratch_t qg_scratch __attribute__((aligned(4), section(".lowbuf")));
+
 /* (1.4.5) the flash driver's staging buffer is main-loop only (the audio ISR never reads across a write): it lives
- * in LOWBUF, below the RAM code, so its 3 840 B are not part of the 96 KiB .data+.bss budget */
-static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4), section(".lowbuf")));
+ * in LOWBUF, below the RAM code, so its 3 840 B are not part of the 96 KiB .data+.bss budget. (FASE 3) and it is
+ * the shared scratch above, not a buffer of its own. */
+#define st_buf (qg_scratch.b)
+_Static_assert(ST_PAYLOAD_MAX <= QG_SCRATCH_BYTES, "the storage payload fits the main loop's shared scratch");
 
 static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record valid: 0 */
 {

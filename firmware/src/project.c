@@ -1368,7 +1368,12 @@ static void proj_legacy_drums(track_t *t)
         t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
 }
 
-static project_t proj_scratch __attribute__((section(".lowbuf")));   /* (0.6.78: below the RAM code, app.ld) */   /* decoded main-loop work, never audio ISR (0.6: pool) */
+/* (0.6.78: below the RAM code, app.ld) decoded main-loop work, never audio ISR (0.6: pool).
+ * (FASE 3 2026-12-05) it now shares core.h's qg_scratch with the flash driver's payload staging (st_buf): the two
+ * are never live together (the proof is in core.h) and the union is what frees the 3 840 B in LOWBUF. */
+#define proj_scratch (*(project_t *)(void *)qg_scratch.b)
+_Static_assert(sizeof(project_t) <= QG_SCRATCH_BYTES && sizeof(proj_scratch) <= QG_SCRATCH_BYTES,
+    "proj_scratch outgrew the shared LOWBUF scratch: raise QG_SCRATCH_BYTES and the LOWBUF budget with it");
 static char proj_name[PROJ_NAME_LEN + 1u]    /* the name of the music as it is now (loaded, saved, the editor's */
     __attribute__((section(".pool")));       /* runtime restore); "" = none. A save takes it unless one is given */
 #define PROJ_NO_SLOT 0xFFu
