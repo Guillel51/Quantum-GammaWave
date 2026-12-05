@@ -31,3 +31,14 @@ secciones CHORUS, MASTER y M-WIDE no tenían mini icono.
 Ninguna función de DSP, ninguna tabla de presets, ninguna ruta de audio: `fx_emblem` sólo pinta, y el badge
 de MASTER y el de M-WIDE leen valores que la página ya tenía (`bg_energy()`, `G_MWIDTH`). El gate de píxeles
 se re-basa para los fotogramas de estas cuatro páginas, con el mecanismo de dispatch de `c-cpp.yml`.
+
+## El gate que la 3.1.8 no pasó (y por qué esto es la 3.1.9)
+
+La suite de host del árbol del tag quedó en rojo con `FAIL  window XIP is above its floor (2514 B free, floor
+2560)`: los cuatro badges añadían 248 B de XIP y el área de aplicación ya estaba contra su pared. El piso es el
+de publicación (`tools/budget.py`, `tests/resources_test.py`) y no se toca para que un rojo se vaya.
+
+Los cuatro casos se reescribieron con pocas primitivas y colores del tema, sin `heat_col()`/`ux_mix()` por barra:
+medido en el render de host (x86-64, clang `-O1`), `fx_emblem` baja de 2 543 a 2 190 instrucciones. El número de
+destino lo da el `target build` de este commit y está en `docs/ENTREGA_v3.1.9_*.md`.
+

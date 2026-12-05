@@ -1,3 +1,18 @@
+## v3.1.9 — la 3.1.8 no podía pasar su propio gate: el margen de XIP
+
+`v3.1.8` publicó el paquete, el emulador y el sitio, pero su suite quedó en rojo por una razón que no era
+cosmética: los cuatro badges dibujados sumaban **248 B de XIP** y dejaban el área de aplicación con **2 514 B
+libres**, 46 B por debajo del piso de publicación de 2 560 B (`tests/resources_test.py`, `tools/budget.py`). Un
+paquete que no puede pasar su propio gate no se atestigua, y eso es exactamente lo que le pasó a la 3.1.7.
+
+Los cuatro glifos se dibujan ahora con un puñado de primitivas y colores del tema, sin la cadena
+`heat_col()`/`ux_mix()` por barra: el barrido del SLICER marca el paso de la compuerta con el color de frente, el
+par de faders del MASTER lleva sus topes en la altura de la señal y el campo de M-WIDE abre sus dos lados según
+el ancho pedido. En el render de host (x86-64, clang `-O1`) `fx_emblem` pasa de **2 543 a 2 190 instrucciones**;
+el paquete de destino baja de los 610 879 B de la 3.1.8.
+
+No cambia ninguna función de DSP ni ningún lazo de audio.
+
 ## v3.1.8 — FASE 2 (1/4): los badges del FX que faltaban, y el cuadrado gris
 
 El informe del usuario traía cuatro badges del FX: tres páginas con un cuadrado gris y la marca de M-WIDE,
