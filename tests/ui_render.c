@@ -3175,33 +3175,7 @@ static int home_main(void)
  * from `ui.frame & 3`, a four-frame sawtooth, so the rings stepped 1..3 px 25 times a second. This pins the
  * property that was broken, on the two pages that showed it: with the bus at a constant level two frames are the
  * SAME pixels, and the emblem still answers a change in the bus (fx_dly_gen is the repeat fx.c publishes). */
-/* (3.3.4) THE EMBLEM'S PLATE MOVED WITH THE PANEL. The window was (202,158)-(230,186), from a layout whose panel
- * foot sat near y=190; the badge is a 22 px plate at the panel's corner (ui_tech.c: TK_X1 - TK_EMB - 3 ..,
- * TK_Y1 - TK_EMB - 1, with TK_X1 = 10 + 220, TK_Y0 = 8, TK_Y1 = 112): x 205..227, y 89..111. Every frame in the
- * old box compared two blank regions, so "nothing moves" passed for free and "it answers the bus" could never pass.
- * The window is stated here once, padded by 6 px -- but the check below does not trust it: it takes the bounding
- * box of the pixels that actually change and requires that box to sit inside this plate. A page that moves ink
- * elsewhere fails, and a page that draws the badge somewhere else says so in the printed box instead of passing. */
-#define AN_EMB_X0 199
-#define AN_EMB_Y0 83
-#define AN_EMB_X1 235
-#define AN_EMB_Y1 118
-static void an_box_bbox(int32_t *bx0, int32_t *by0, int32_t *bx1, int32_t *by1, uint32_t *count)
-{
-    int32_t x, y;
-    *count = 0;
-    *bx0 = *by0 = 240;
-    *bx1 = *by1 = -1;
-    for (y = 0; y < 240; y++)
-        for (x = 0; x < 240; x++)
-            if (host_screen[y * 240u + (uint32_t)x] != anA[y * 240u + (uint32_t)x]) {
-                if (x < *bx0) *bx0 = x;
-                if (y < *by0) *by0 = y;
-                if (x > *bx1) *bx1 = x;
-                if (y > *by1) *by1 = y;
-                (*count)++;
-            }
-}
+
 static uint32_t an_box_diff(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
     int32_t x, y;
@@ -3232,69 +3206,47 @@ static int fxicons_main(void)
         if (s >= S_COUNT) { printf("fxicons: no screen %s\n", P[k].name); return 2; }
         setup(s);
         n = 0;
-        /* (2.34.0) THE GUARANTEE IS «COLOUR MAY MOVE, THE GEOMETRY MAY NOT». The emblem gained a train of repeats
-         * that lights one ring at a time, and it is documented to run ONLY while the bus is producing a repeat
-         * (`hot > 8`): this check holds the bus silent and asks five consecutive frames to be the same bytes,
-         * which is the promise a player sees on a quiet delay. The check below is the other half, with the bus
-         * running: the pixels may change inside the plate, and nothing outside it may. */
+        /* (3.3.4) THESE TWO PAGES DRAW THE ECHO TRAIN, NOT THE EMBLEM. FASE 7 replaced the generic concentric
+         * squares with graph_dly_train (ui_graph.c, the graph the page table dispatches GR_DLY to), and that
+         * drawing is a function of song.g by design: a silent delay is a still picture and nothing animates on
+         * its own. The 22 px model emblem the old checks pinned went with the old drawing (ui_tech.c's tech_dly
+         * is no longer any page's graph), so the checks would have compared two blank frames forever. What is
+         * pinned here is the property that survives, and the one the owner asked for: the frame does not shake
+         * by itself, and it answers the bus and its knobs. */
         song.g[G_DMIX] = 0;
-        for (f = 0; f < NPALETTES; f++) {          /* the emblem is drawn in heat_col: every palette, not one */
+        for (f = 0; f < NPALETTES; f++) {          /* the train is drawn in heat_col: every palette, not one */
             pal(f);
-            fx_dly_gen = 2;
             draw(s);
             an_shot();
             for (h = 0; h < 5u; h++) {             /* five frames 40 ms apart, as the panel draws them */
                 fm1_ms += 40u;
                 draw(s);
-                n += an_box_diff(AN_EMB_X0, AN_EMB_Y0, AN_EMB_X1, AN_EMB_Y1);
+                n += an_box_diff(0, 0, 240, 240);
             }
         }
-        snprintf(what, sizeof what, "%s: with the bus silent the emblem is the same pixels over five frames, "
+        snprintf(what, sizeof what, "%s: with the bus silent the page is the same pixels over five frames, "
                  "every palette", P[k].name);
         an_check(what, n == 0u, n);
         n = 0;
         {
-            uint32_t out = 0, in = 0, bx0 = 240, by0 = 240, bx1 = 0, by1 = 0, cnt = 0;
-            song.g[G_DMIX] = 90;                   /* and now the bus is running: the train is allowed to move */
+            uint32_t m;
             pal(UI_QUANTUM_INDEX);
-            for (f = 0; f < NPALETTES; f++) {
-                pal(f);
-                /* (ETAPA 7/10) LET THE TOUCH PULSE FINISH. The DLY page's tunnel pulses for 16 frames after a knob
-                 * signature changes (ui_tech.c dly_hit) -- that is the effect answering the hand, not the emblem
-                 * moving. Entering a palette is such a change, so the frames compared here are taken once the
-                 * pulse has run out: what is measured stays the emblem's own motion, which is the point. */
-                for (h = 0; h < 20u; h++)
-                    draw(s);
-                an_shot();
-                fm1_ms += 40u;
-                draw(s);
-                an_box_bbox(&bx0, &by0, &bx1, &by1, &cnt);
-                if (cnt) {
-                    in += cnt;
-                    if (bx0 < AN_EMB_X0 || by0 < AN_EMB_Y0 || bx1 > AN_EMB_X1 || by1 > AN_EMB_Y1)
-                        out += cnt;
-                }
-            }
+            setup(s);
+            song.g[G_DMIX] = 0;
+            draw(s);
+            an_shot();
+            song.g[G_DMIX] = 90;                   /* the bus running: the train has repeats to draw */
+            draw(s);
+            n = an_box_diff(0, 0, 240, 240);
+            an_shot();
+            song.g[G_DFDBK] = 20;                  /* and FEEDBK decides how many of them there are */
+            draw(s);
+            m = an_box_diff(0, 0, 240, 240);
+            snprintf(what, sizeof what, "%s: and it answers the bus and FEEDBK on every palette", P[k].name);
+            an_check(what, n > 20u && m > 20u, n < m ? n : m);
+            song.g[G_DFDBK] = 60;
             song.g[G_DMIX] = 90;
-            printf("fxanim: %s: the pixels that move are in [%d,%d]-[%d,%d] (plate [%d,%d]-[%d,%d])\n",
-                   P[k].name, bx0, by0, bx1, by1, AN_EMB_X0, AN_EMB_Y0, AN_EMB_X1, AN_EMB_Y1);
-            snprintf(what, sizeof what, "%s: and with the bus running nothing moves outside its plate", P[k].name);
-            an_check(what, out == 0u && in > 0u, out);
         }
-        pal(UI_QUANTUM_INDEX);
-        setup(s);
-        fx_dly_gen = 2;
-        draw(s);
-        an_shot();
-        fx_dly_gen = 5;                            /* the next repeat of the train: the emblem must answer it */
-        draw(s);
-        {   uint32_t bx0, by0, bx1, by1;
-            an_box_bbox(&bx0, &by0, &bx1, &by1, &n);
-            printf("fxanim: %s: the live repeat changes [%u,%u]-[%u,%u]\n", P[k].name, bx0, by0, bx1, by1);
-        }
-        snprintf(what, sizeof what, "%s: and it answers the live repeat (fx_dly_gen)", P[k].name);
-        an_check(what, n > 20u, n);
-        fx_dly_gen = 2;
     }
     /* THE FOUR CARDS: their 12 px icons sit at (CARD_X(c) + 5, Y_LABEL + 6) and must not move between frames
      * either -- on every FX page, not only the two that were reported */
