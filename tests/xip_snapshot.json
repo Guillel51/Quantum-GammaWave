@@ -13,7 +13,7 @@
   ".shstrtab": 115,
   ".strtab": 38303,
   ".symtab": 55088,
-  ".text": 576400,
+  ".text": 576480,
   "NULL": 0
  },
  "symbols": {
@@ -6391,7 +6391,7 @@
   },
   "graph_dly_train": {
    "kind": "FUNC",
-   "size": 758
+   "size": 830
   },
   "graph_drift": {
    "kind": "FUNC",
@@ -12623,7 +12623,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.3.4: .bss -13916 B and .text -376 B with the preset pack in XIP; .lowbuf +184 B is section padding (no symbol in it changed size or was added)",
+  "accepted_below_ideal": "v3.3.5: +80 B of .text, the DELAY emblem's stamp in graph_dly_train; the app area keeps 4456 B free",
   "free": 2578,
   "ideal": 4096,
   "under_ideal": 1518

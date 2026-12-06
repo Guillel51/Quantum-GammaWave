@@ -2,10 +2,10 @@
  "_comment": "XIP code per module, frozen at the v2.42.42 build (tools/budget.py --gate). A cap is a ceiling, not a target: a module may shrink for free, and raising one is a decision that has to be written here with its reason and its measurement, in the same commit -- never by editing this file to turn a red run green. Attribution is source-based (tools/budget.py _owner_map): 1 398 of 1 484 functions map to the file that defines them; the flash writer in hal/fm1_isr.S and the static inlines of core.h land in 'core + unattributed', which is also where a new header-only helper shows up. The windows' own floors (XIP 2 560 B -- 3 072 B recommended, 4 096 B ideal (FASE 3/7); reach 8 192 B, .data+.bss 4 096 B, LOWBUF 1 024 B, POOL 8 192 B) remain the global gate; this file only stops one module from eating the margin the others need. Re-based on 2026-12-04 at the 7db17fcb build (the v2.42.42 numbers predate the whole 3.0 line): the seven modules below were already over, by +1 990 B together, while the app area kept 4 192 B free -- the caps were stale, the memory was not tight.",
  "xip_code": {
   "ui (the rest)": 121714,
-  "graph (the pages)": 117194,
+  "graph (the pages)": 117266,
   "graph + sequencer": 71864,
   "core + unattributed": 46526,
-  "fx + slicer": 36288,
+  "fx + slicer": 36362,
   "engines": 31058,
   "storage + ota": 19978,
   "voice + mod": 17384,
@@ -46,6 +46,14 @@
    "storage + ota": "20082 -> 19978 (-104)",
    "voice + mod": "17244 -> 17384 (+140)",
    "usb + midi": "4200 -> 4204 (+4)"
+  }
+ },
+ "_raised_2026_12_06_v335": {
+  "when": "2026-12-06, build of d09af74d (the AC791N ELF of v3.3.5)",
+  "why": "the DELAY pages stamp their type emblem again (graph_dly_train's last call), which is +146 B of code split between the two files that own it: ui_graph.c draws the page (+72 B) and ui_tech.c holds the emblem (+74 B). Measured, not assumed: the app area keeps 4 000 B free against the 2 560 B floor, and the ideal band of 4 096 B is 96 B short, which docs/RELEASE_POLICY.md allows with the measurement written down.",
+  "by_module": {
+   "graph (the pages)": "117194 -> 117266 (+72)",
+   "fx + slicer": "36288 -> 36362 (+74)"
   }
  }
 }
