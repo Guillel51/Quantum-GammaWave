@@ -1,3 +1,21 @@
+## v3.3.7 — el baseline de píxeles deja de poder quedarse atrás de la versión
+
+Sin cambios visibles: es la corrección del gate que v3.3.6 rompió sin tocar un píxel.
+
+- **Los frames `about` y `splash` imprimen la versión.** Al subir a `v3.3.6` la suite HOST falló listando 63
+  frames distintos (`*_about.ppm`, `*_about_rec.ppm`, `*_splash.ppm`) que nadie había tocado: lo que había
+  cambiado era el texto de la versión dentro del frame. El baseline se regenera en el mismo commit del bump, y
+  de aquí en adelante lo dice él mismo: `tests/ui_pixels.txt` empieza con `# vX.Y.Z`, y `ui_pixels.py` compara
+  esa marca con `FELUCCA_VERSION` de `felucca.c` y se niega a comparar frames de otra versión, con un mensaje
+  que dice qué hacer en lugar de una lista de 63 cambios.
+- **El baseline de esta versión está regenerado y verificado:** `6126 frames identical to the baseline` en las
+  24 paletas definidas.
+- **Los gates de release-set y de páginas corren de nuevo sobre el commit de artefactos.** El commit del bump de
+  versión falla por diseño el test del conjunto de release (el paquete aparece en el commit siguiente, que
+  escribe `tag and publish`) y los push de ese commit hechos con `GITHUB_TOKEN` no disparan workflows: en
+  v3.3.6 hubo que relanzar `pages` y `coherence` a mano sobre `00a94755`. Queda anotado como pendiente de
+  proceso para la próxima fase; esta versión se verificó relanzándolos.
+
 ## v3.3.6 — XIP que se puede gastar: el túnel de eco que ninguna página dibujaba
 
 Cambio de firmware. El ahorro no viene de una estimación en HOST ni de mover un umbral: viene de código que

@@ -15,6 +15,7 @@ SHA-256, one per line, sorted). --update rewrites it -- do that only when the pi
 say why in the commit.
 """
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -26,15 +27,27 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
+def tree_version():
+    """the version the firmware carries, from the one place that defines it (felucca.c FELUCCA_VERSION)."""
+    src = (HERE.parent / "firmware" / "src" / "felucca.c").read_text(errors="ignore")
+    m = re.search(r'#define\s+FELUCCA_VERSION\s+"(v[0-9][^"]*)"', src)
+    return m.group(1) if m else None
+
+
 def read_list():
+    """{frame: hash}, and the version the baseline was recorded with (its first line '# vX.Y.Z')."""
     if not LIST.exists():
-        return {}
-    out = {}
+        return {}, None
+    out, stamp = {}, None
     for line in LIST.read_text().splitlines():
-        if line.strip():
-            name, h = line.split()
-            out[name] = h
-    return out
+        if not line.strip():
+            continue
+        if line.startswith("#"):
+            stamp = line[1:].strip()
+            continue
+        name, h = line.split()
+        out[name] = h
+    return out, stamp
 
 
 def main():
@@ -49,16 +62,28 @@ def main():
     if update:
         # (2026-12-04) newline="\n": Python's text mode rewrites \n to CRLF on Windows, and a
         # golden written that way is a different file from the one git stores (text=auto eol=lf).
-        LIST.write_text("".join("%s %s\n" % (n, now[n]) for n in sorted(now)), newline="\n")
+        # (2026-12-06) THE BASELINE CARRIES THE VERSION IT WAS RECORDED WITH. The about and splash frames PRINT
+        # the version, so every bump moves them: v3.3.6 bumped and the baseline stayed at v3.3.5, and the host
+        # suite failed listing 63 frames whose pixels nobody had touched. The stamp names the version instead, and
+        # the comparison below refuses a baseline recorded for another one.
+        ver = tree_version()
+        LIST.write_text("# %s\n" % (ver or "unknown")
+                        + "".join("%s %s\n" % (n, now[n]) for n in sorted(now)), newline="\n")
         print("ui pixels: %d frames recorded in %s" % (len(now), LIST.name))
         return 0
-    old = read_list()
+    old, stamp = read_list()
     if not old:
         print("ui pixels: %s is missing -- run this with --update once" % LIST.name)
         return 2
     changed = sorted(n for n in now if n in old and old[n] != now[n])
     gone = sorted(n for n in old if n not in now)
     new = sorted(n for n in now if n not in old)
+    ver = tree_version()
+    if ver and stamp and stamp != ver:
+        print("ui pixels: the baseline was recorded with %s and the tree carries %s -- the about and splash "
+              "frames print the version, so they move with every bump; run 'ui_pixels.py --update' in the same "
+              "commit as the bump" % (stamp, ver))
+        return 1
     if not (changed or gone or new):
         print("ui pixels: %d frames identical to the baseline" % len(now))
         return 0
