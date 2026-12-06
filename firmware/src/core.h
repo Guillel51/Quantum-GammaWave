@@ -57,6 +57,25 @@ static inline int32_t fx_meter_curve(int32_t pk)
     return (int32_t)r;
 }
 
+/* (2026-12-06) THE FX PAGE'S FOUR CARDS STILL READ LOW IN THE BAR. fx_meter_curve() is a square root of the
+ * linear conversion, so a part at -30 dBFS (3 % of full scale) lights 33 % of the 0..255 target -- on a 43 px
+ * bar with eight plasma segments that is two segments, and the owner read it as "they only react at high
+ * percentages". This is one step further, halfway between the square root and its root again: 3 % -> 47 %,
+ * 10 % -> 60 %, 30 % -> 79 %, 60 % -> 90 %, 100 % -> 100 %. Every figure is still the DSP's own peak, and the
+ * top is still full scale, so a meter cannot lie; it only spends its low end where a quieter signal lives. */
+static inline int32_t fx_meter_curve_soft(int32_t pk)
+{
+    int32_t a = fx_meter_curve(pk);
+    uint32_t b = (uint32_t)a * 255u, r = 0, bit = 1u << 15;
+    while (bit) {
+        uint32_t c = r + bit;
+        if (c * c <= b)
+            r = c;
+        bit >>= 1;
+    }
+    return (a + (int32_t)r) / 2;
+}
+
 static inline int32_t fx_meter_step(uint8_t *vu, uint8_t *hold, uint8_t *hold_t, int32_t target, int32_t mh)
 {
     int32_t v;

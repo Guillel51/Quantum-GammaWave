@@ -96,9 +96,14 @@ static __attribute__((noinline)) void draw_battery(int32_t bx)
          * it (the report again: the battery icon still reads odd while the unit is charging). The head is wide and to
          * the right, the neck is one cell of overlap, and the foot drops wide to the left: the diagonal is what
          * the eye reads, and every run is at least 3 px so it survives the panel's own dithering. */
-        cv_rect(bx + 9, y + 2, 5, 4, ink);              /* the head, upper right, rows 2..5 */
-        cv_rect(bx + 10, y + 5, 3, 2, ink);             /* the neck, where the halves meet */
-        cv_rect(bx + 7, y + 6, 5, 5, ink);              /* the foot, lower left, rows 6..10 */
+        /* (2026-12-06) A BOLT, CENTRED AND IN THREE STEPS. The head, the neck and the foot were three runs of
+         * different widths (5 x 4, 3 x 2, 5 x 5) that overlapped on the diagonal, so at arm's length the shape
+         * read as a lump with a notch on one side. It is three 4 x 3 runs now, each one stepping two pixels left
+         * and two rows down, centred in the 18 x 11 body (x 5..12 of it, rows 2..9): the diagonal is the same, and
+         * the three runs are the same width and the same height, which is what the eye needs to read a bolt. */
+        cv_rect(bx + 10, y + 1, 4, 3, ink);             /* upper arm, rows 1..3 */
+        cv_rect(bx + 8, y + 3, 4, 3, ink);              /* the kink, rows 3..5 */
+        cv_rect(bx + 6, y + 6, 4, 4, ink);              /* lower arm, rows 6..9 */
     } else {
         /* (FASE 2/3 bis) THE CELLS WARM UP. Three cells in one flat colour read as "some bars on" and the
          * level -- the whole point of the icon -- had to be counted. From two cells up each one takes a step

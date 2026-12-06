@@ -200,7 +200,7 @@ static uint8_t sync_reload;                  /* engine / preset / project / user
 #define H_GRAPH 122                    /* (3.5) the panel keeps its height: the graph code's own rows are
                                         * measured against it, and growing it moved the piano roll's labels */
 #define Y_FOOT 204
-#define H_FOOT 36                     /* (1.0) two rows less: its two lines already end at row 30 */
+#define H_FOOT 34                     /* (1.0) two rows less: its two lines already end at row 30 */
 /* MENU > LARGE (large_kind below): on the value pages the cards are tall (20..124) and the panel a strip
  * (128..200); elsewhere (lists, rolls, layers) the layout above, its card labels in M */
 #define LG_CARD_H 104

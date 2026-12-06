@@ -502,9 +502,16 @@ static void filter_pass(int32_t type, int32_t uc, int32_t q, int32_t dr, int32_t
         int32_t g = flt_mag(type, u, uc, q, dr) * sy / 1000;
         int32_t y = bot - (g - lo) * (bot - top) / span;
         y = clamp(y, top, bot);
-        if (x) {
+        {   /* (2026-12-06) A WALL, NOT A TRACE. Four strokes a pixel thick, lifted and dimmed behind the front
+             * one, read as four oscilloscope traces -- the owner's report on this page. The response is drawn as
+             * the surface the filter really is: every column filled from the curve down to the floor with the
+             * panel's own heat ramp (so the height IS the gain and the colour says it twice), and the front pass
+             * carries a lit ridge on top. The copies behind stay, and they are what gives the extrusion its
+             * depth: each one is lifted by `dy` and dimmed by `sy`, so the wall has a visible thickness. */
             uint16_t ink = heat_y(y, top, bot, T_THEME);
-            cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, back ? qz_back_ink(ink, sy) : ink, th);
+            cv_rect(PANEL_X0 + x, y, 1, bot - y, back ? qz_back_ink(ink, sy) : ink);
+            if (!back)
+                cv_rect(PANEL_X0 + x, y - 1, 1, 2, ux_mix(ink, T_TEXT, 70));     /* the ridge */
         }
         px = PANEL_X0 + x;
         py = y;
@@ -548,9 +555,25 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
             cv_rect(x - 7, bot - 2, 15, 2, T_RAISE);
         }
     }
-    for (k = 3; k >= 1; k--)
-        filter_pass(type, uc, q, dr, 1000 - k * 80, -k * 4, 1, k, f_lo, f_hi);
+    for (k = 2; k >= 1; k--)
+        filter_pass(type, uc, q, dr, 1000 - k * 90, -k * 5, 1, k, f_lo, f_hi);
     filter_pass(type, uc, q, dr, 1000, 0, 2, 0, f_lo, f_hi);
+    /* (2026-12-06) THE LEDGE IS DRIVE'S. The wall stands on a plate whose thickness is the part's own DRIVE, so the
+     * knob that pushes the filter into saturation is the one that raises the surface off the floor -- it is the
+     * third thing the page draws, after the slope (CUT, the whole curve) and the corner (RES, the peak at the
+     * cutoff), and it is the one the old four-stroke version had nowhere to put. */
+    {
+        int32_t bot = graph_ht * 82 / 100, led = 2 + dr * 7 / 127;
+        cv_rect(PANEL_X0, bot - led, PANEL_W, led, ux_mix(T_BG, T_ACCENT, 30 + dr * 70 / 127));
+        cv_rect(PANEL_X0, bot - led, PANEL_W, 1, ux_mix(T_BG, T_TEXT, dr ? 70 : 34));   /* its top face */
+        /* the corner RES makes sharp: a lit seam where the cutoff is, as tall as the resonance, so a high Q reads
+         * as an edge and not as a slightly higher curve. */
+        if (q > 8) {
+            int32_t xc = PANEL_X0 + clamp(uc * (PANEL_W - 1) / 1000, 0, PANEL_W - 1);
+            int32_t hh = 3 + q * 22 / 127;
+            cv_rect(xc - 1, bot - led - hh, 3, hh, ux_mix(T_BG, T_ACCENT, 40 + q * 60 / 127));
+        }
+    }
     (void)c;
 }
 /* (this phase) THE CHORUS BUS, DRAWN FROM ITS FOUR KNOBS. The page had no graph (GR_NONE), so RATE, DEPTH,
@@ -1794,7 +1817,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
         {   /* (3.7) HOME's own meter: the segmented plasma bar, with the same attack/decay ballistics */
             /* (FASE FX 2026-11-27) THE CURVE, NOT THE RAW AMPLITUDE. It was fx_meter_target(), linear in
              * the peak, so a quiet part sat in the bottom few pixels: see fx_meter_curve (core.h). */
-            int32_t target = fx_meter_curve(lvl);
+            int32_t target = fx_meter_curve_soft(lvl);
             uint16_t heat0 = i == 0 ? 60u : (uint16_t)(96u + (uint32_t)i * 24u);
             gw_plasma_bar(mx + 2, my, 9, mh, 8, fx_meter_step(&fxm_vu[i], &fxm_hold[i], &fxm_hold_t[i], target, 255), heat0);
         }

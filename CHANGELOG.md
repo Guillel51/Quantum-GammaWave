@@ -1,3 +1,24 @@
+## v3.3.13 — rayo de carga limpio, VU de FX sensible abajo, FILTER como superficie y 2 px más de cuerpo
+
+Cambio de firmware.
+
+- **Rayo de la batería.** El rayo de carga eran tres tramos de anchos distintos (5x4, 3x2, 5x5) solapados en
+la diagonal: a distancia de brazo se leía como un bulto con un muesca. Ahora son tres tramos de 4x3 centrados en
+el cuerpo de 18x11 (x 6..13, filas 1..9), el del medio en el codo: el mismo rayo, con la misma diagonal, y un
+solo grosor. Los cuatro estados (vacío, una celda, dos, lleno y USB) se revisaron juntos en el barrido.
+- **Los VU de la página FX responden abajo.** `fx_meter_curve` era una raíz cuadrada del nivel lineal, así que
+un 3 % de escala llenaba un tercio de la barra de 0..255 y en la barra de plasma de ocho segmentos eran dos:
+"sólo reaccionan a porcentajes altos". `fx_meter_curve_soft` avanza un paso más (media entre la raíz y su raíz:
+3 % → 47 %, 10 % → 60 %, 30 % → 79 %, 60 % → 90 %), con el tope en escala completa y la misma balística.
+- **FILTER ya no son trazas de osciloscopio.** La respuesta se dibuja como la superficie que el filtro es:
+cada columna rellena desde la curva hasta el suelo con la rampa de calor (la altura es la ganancia, el color lo
+dice dos veces), cresta iluminada en la pasada frontal y dos copias detrás levantadas y atenuadas que dan el
+espesor. La pendiente es CUT (la curva entera), el filo es RES (una costura iluminada en el corte, alta como la
+resonancia) y el zócalo es DRIVE (una repisa cuyo grosor crece con el drive). Sigue leyendo el filtro real de
+la parte (`flt_mag` sobre `P_FTYPE/P_E4..E6` o `P_FCUT/P_FRES/P_DIST`).
+- **Dos píxeles más de cuerpo.** La barra inferior pasa de 36 a 34 px (sus dos líneas ya terminaban en la fila
+30), devolviendo 2 px al área principal sin mover ningún texto.
+
 ## v3.3.12 — el delay anima al tocar, y su playhead recorre la ventana
 
 Cambio de firmware. El defecto reportado era que DLY 1/3 no mostraba animación al tocar una nota.
