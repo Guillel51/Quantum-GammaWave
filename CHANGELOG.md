@@ -1,3 +1,17 @@
+## v3.3.10 — el piso de XIP, recuperado con código que ningún jugador podía alcanzar
+
+Cambio de firmware. Cierra el bloqueo de la entrega anterior: v3.3.8 y v3.3.9 dejaron el gate de XIP en rojo.
+
+- **`tech_master` (MASTER) y `tech_voice` (VOICE) eran inalcanzables.** Las páginas MASTER y VOICE llevan
+`GR_NONE` y `GR_GLIDE` en la tabla de `ui_graph.c`, que el despachador consulta **antes** de `graph_tech()`:
+`graph_master()` y `graph_glide()` las responden y el `switch` de `ui_tech.c` nunca se ejecuta para ellas. No
+otra página lleva `G_CLIP` ni `P_VOICE` en su primer knob, así que ambas funciones se enlazaban y no se podían
+dibujar. Mismo hallazgo que `tech_dly` en v3.3.6, borradas por la misma razón.
+- **Los píxeles no cambian**: el baseline se rebasó en la versión que imprime la placa y el barrido da
+`6126 frames identical`; solo se movieron las tramas de *about* y *splash*, que llevan el número de versión.
+- La medición del ELF AC791N de este commit es la que decide: se reporta en el commit de artefactos, no se estima
+en HOST.
+
 ## v3.3.9 — la misma renovación de FX, dentro del piso de XIP
 
 Cambio de firmware. Mismo trabajo visible que v3.3.8 (las páginas de FX), con el dibujo recompactado y el

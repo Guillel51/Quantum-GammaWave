@@ -814,87 +814,10 @@ static void tech_master_eq(void)
 }
 
 /* MASTER: Modular 4-Slot Master FX Rack + Globals Meters (QUANTUM GAMMAWAVE // QG-1) */
-static void tech_master(void)
-{
-    int32_t clip = song.g[G_CLIP], g = 1024 + clip * 31, i, py = 0, x0 = 22, y0 = TK_Y0, s = 100, cy = y0 + s / 2;
-    int32_t en = bg_energy(), punch = song.g[G_PUNCH], duck = song.g[G_DUCK];
-    /* (FASE 9) THE RACK'S BADGE, in the corner no drawing of this page reaches (the transfer curve's box ends at
-     * x 122 and the meters live under it), lit by the master peak: the same plate and the same rule as the two
-     * buses. Drawn first so nothing of the page paints over it. */
-    fx_emblem(TK_X1 - TK_EMB - 2, TK_Y1 - TK_EMB - 1, TK_EMB, 32, (int32_t)clamp(en * 2, 0, 255));
-    if (ux.chamfer && !ux.style) {
-        static const char *const RACK_N[4] = {"CRUSH", "DELAY", "REVERB", "CHORUS"};
-        int32_t rv[4][3];
-        int32_t r, k;
-        rv[0][0] = clamp(TSEL->p[P_DIST] * 2, 0, 256);
-        rv[0][1] = clamp(TSEL->p[P_DTONE] * 2, 0, 256);
-        rv[0][2] = clamp(clip * 2 + 64, 0, 256);
-        rv[1][0] = clamp(song.g[G_DTIME] * 2, 0, 256);
-        rv[1][1] = clamp(song.g[G_DFDBK] * 2, 0, 256);
-        rv[1][2] = clamp(song.g[G_DMIX] * 2, 0, 256);
-        rv[2][0] = clamp(song.g[G_RSIZE] * 2, 0, 256);
-        rv[2][1] = clamp(song.g[G_RDAMP] * 2, 0, 256);
-        rv[2][2] = clamp(song.g[G_RMOD] * 2, 0, 256);
-        rv[3][0] = clamp(song.g[G_CRATE] * 2, 0, 256);
-        rv[3][1] = clamp(song.g[G_RWIDE] * 2, 0, 256);
-        rv[3][2] = clamp((song.g[G_CSTER] + 64) * 2, 0, 256);
-
-        /* Left Bay (x = 8..176): 4 Stacked Modular FX Rack Slots */
-        for (r = 0; r < 4; r++) {
-            int32_t ry = y0 - 2 + r * 26, rh = 24;
-            int active = (rv[r][2] > 8 || r == 0);
-            gw_oct_panel(8, ry, 168, rh, 3, T_BG, active ? T_LINE : T_RAISE, active, (r & 1) ? T_ACCENT : T_THEME);
-            /* Active Slot Orange + Green LEDs */
-            cv_rect(14, ry + 7, 4, 4, active ? bg_col(184) : T_DIM);
-            cv_rect(14, ry + 13, 4, 4, active ? T_ACCENT : T_RAISE);
-            cv_text_on(22, ry + 5, &AF_S, RACK_N[r], active ? T_TEXT : T_DIM, T_BG);
-            /* 3 Mini Bakelite Rotary Knobs per FX Rack Slot */
-            for (k = 0; k < 3; k++) {
-                int32_t kx = 104 + k * 28;
-                gw_mini_bakelite_knob(kx, ry + 12, 7, rv[r][k], (k == 2) ? T_THEME : T_ACCENT);
-            }
-        }
-
-        /* Right Bay (x = 180..232): GLOBALS Master Knob + L / R / PUMP meters. The first two are the
-         * master's real peaks (fx_vu[6..7], the same envelope HOME reads), not a shape drawn from the
-         * envelope generator: a meter that moves with the knobs but not with the audio is a lie, and the
-         * owner has been told one of those before. PUMP is the duck gain -- zero when DUCK is off, because
-         * then nothing is pumping. */
-        gw_oct_panel(180, y0 - 2, 52, 102, 4, T_BG, T_LINE, 1, T_ACCENT);
-        gw_mini_bakelite_knob(206, y0 + 16, 9, clamp(180 + clip, 0, 256), T_THEME);
-        cv_rect(185, y0 + 32, 42, 1, T_LINE);
-        gw_plasma_bar(188, y0 + 37, 8, 58, 9, clamp(fx_vu[6] * 256 / 32767, 0, 256), 64);
-        gw_plasma_bar(201, y0 + 37, 8, 58, 9, clamp(fx_vu[7] * 256 / 32767, 0, 256), 96);
-        gw_plasma_bar(214, y0 + 37, 10, 58, 9, duck ? clamp(duck_g1 * 256 / 32767, 0, 256) : 0, 140);
-        return;
-    }
-    tk_axes(x0, y0, x0 + s, y0 + s);
-    cv_rect(x0, cy, s, 1, T_LINE);
-    for (i = 0; i <= s; i++) {
-        int32_t x = (i - s / 2) * 32767 / (s / 2), y = cy - softclip(x * g >> 10) * (s / 2) / 32767;
-        if (i)
-            cv_line_t(x0 + i - 1, py, x0 + i, y, heat_y(y < cy ? y : 2 * cy - y, y0, cy, T_THEME), 2);
-        py = y;
-    }
-    if (en > 2)
-        tk_dot(x0 + s / 2 + en * (s / 2) / 256, cy - softclip(en * 128 * g >> 10) * (s / 2) / 32767);
-    {   /* PUNCH: a drum hit's envelope (~190 ms) times punch_gain (eng_drum.c): the push, the fuller body */
-        int32_t px0 = 136, pw = 60, b = y0 + s, py2 = b - 45;
-        tk_axes(px0, y0 + 20, px0 + pw, b);
-        for (i = 0; i <= pw; i++) {
-            int32_t e = 45 * (pw - i) / pw, y = b - (e * punch_gain((uint32_t)i * 255u / (uint32_t)pw, punch) >> 15);
-            if (i)
-                cv_line_t(px0 + i - 1, py2, px0 + i, y, heat_y(y, y0 + 20, b, T_THEME), 2);
-            py2 = y;
-        }
-    }
-    {   /* DUCK: the gain the other parts get now (full: no duck) */
-        int32_t mx = 210, mh = s, gh = duck_g1 * mh / 32767;
-        cv_rect(mx, y0, 10, mh, T_RAISE);
-        cv_rect(mx, y0 + mh - gh, 10, gh, duck ? heat_col(60 + gh * 180 / mh) : T_DIM);
-    }
-}
-
+/* (FASE 2, 2026-12-06) `tech_master` IS GONE, AND IT COULD NOT BE DRAWN. It was reachable only from
+ * `case G_CLIP`, and G_CLIP is the first knob of the MASTER page -- which draw_graph() answers with
+ * graph_master() BEFORE this switch (title "MASTER"). No other page carries G_CLIP, so the function was
+ * linked and unreachable: the same finding as tech_dly in v3.3.6, deleted for the same reason. */
 /* (FASE EXTRA) ENV DEST / LFO DEST: THE SOURCE IN DEPTH, AND THE FOUR ROUTES IT DRIVES.
  * The page was four bare columns: no name, no value, no scale, and nothing saying which way a route moved. Two
  * bands now, one question each:
@@ -1004,28 +927,10 @@ static void tech_dest(const track_t *t, int lfo)
 }
 
 /* VOICE: the track's voices now; the glide between two notes */
-static void tech_voice(const track_t *t)
-{
-    uint32_t i, nv = trk_nvoice(t) ? trk_nvoice(t) : NVOICE;
-    int32_t sw = PANEL_W / (int32_t)NVOICE, glide = t->p[P_GLIDE], py = 0, x;
-    for (i = 0; i < NVOICE; i++) {
-        int32_t x0 = TK_X0 + (int32_t)i * sw + 2, h = 40, lv = 0;
-        if (V(t, i).stage && V(t, i).stage < 4u)
-            lv = (int32_t)(((int64_t)V(t, i).env * h) >> 24);
-        cv_rrect(x0, TK_Y0, sw - 4, h, 2, i < nv ? T_RAISE : T_LINE, T_SURF);
-        if (lv > 0)
-            cv_rect(x0 + 1, TK_Y0 + h - lv, sw - 6, lv, heat_col(60 + lv * 190 / h));
-    }
-    for (x = 0; x <= PANEL_W - 20; x++) {               /* the glide: low note to high, as slow as GLIDE */
-        int32_t tm = glide ? x * 127 * 6 / (glide * 4 + 1) : 1000, k = tm > 255 ? 255 : tm;
-        int32_t y = TK_Y1 - 4 - 40 * (x < 30 ? 0 : (k * (255 - (255 - k) * (255 - k) / 255)) / 255) / 255;
-        if (x < 30) y = TK_Y1 - 4;
-        if (x)
-            cv_line_t(TK_X0 + 10 + x - 1, py, TK_X0 + 10 + x, y, heat_y(y, TK_Y1 - 44, TK_Y1 - 4, T_THEME), 2);
-        py = y;
-    }
-}
-
+/* (FASE 2, 2026-12-06) `tech_voice` IS GONE FOR THE SAME REASON. It was reachable only from `case P_VOICE`,
+ * and P_VOICE is the first knob of the VOICE page, whose graph is GR_GLIDE -- answered by the table in
+ * ui_graph.c before graph_tech() is called. The page keeps graph_glide(); the tunnel it never showed does
+ * not need bytes. */
 /* GLOBAL (JIANT 0.5): the bar as 16 columns, one a sixteenth, in four beats; each as hot as the tempo (40 BPM cold ..
  * 240 white), the downbeats taller, the off-beats late by SWING, the one playing now white; under them CLK's three
  * sources (the one followed lit, its name over it) and TUNE as a bar from the middle (flat left, sharp right) */
@@ -1152,14 +1057,12 @@ static int graph_tech(const track_t *t, const page_t *pg)
         case P_LRTRG: if (pg->id[1] != 0xFFu) return 0; tech_retrig(t); return 1;   /* (not DIGITAL's OP1 ENV) */
         case P_ED_FLT: tech_dest(t, 0); return 1;
         case P_LD_PIT: tech_dest(t, 1); return 1;
-        case P_VOICE: tech_voice(t); return 1;
         case P_MSDIV: cv_oy = GOY; graph_mseq(t, T_THEME); return 1;   /* (MSEQ's, on the 100 px scale) */
         default: return 0;
         }
     switch (pg->id[0]) {
     case G_RTYPE: tech_rev(); return 1;
     case G_RMOD: tech_rev2(); return 1;
-    case G_CLIP: tech_master(); return 1;
     case G_EQMODE: tech_master_eq(); return 1;
     case G_BPM: tech_global(); return 1;
     default: return 0;
