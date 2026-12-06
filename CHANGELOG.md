@@ -10,6 +10,13 @@ Sin cambios visibles: es la corrección del gate que v3.3.6 rompió sin tocar un
   que dice qué hacer en lugar de una lista de 63 cambios.
 - **El baseline de esta versión está regenerado y verificado:** `6126 frames identical to the baseline` en las
   24 paletas definidas.
+- **El guardia de rebase de CI no podía pasar nunca.** El paso «UI pixel baseline» comparaba la lista contra
+  `ls` con `comm`: la lista guarda `NAME.ppm` y el guardia le quitaba `.ppm` al `ls`, así que comparaba dos
+  cadenas distintas — y además contaba el `# vX.Y.Z` como frame (`6126 frames against 6127 listed`). Sobre un
+  barrido completo contestó `6127 listed frame(s) missing`, en `686bbf36`. Lo resuelve `ui_pixels.py
+  --check-set`: el mismo parser lee la lista, la marca no es un frame y la respuesta es por nombre (un frame
+  nuevo es el barrido haciendo más; uno que falta es un barrido que se paró). Probado en HOST con los 6126
+  nombres: completo da 0 faltantes y código 0, quitando uno da 1 faltante y código 1.
 - **Los gates de release-set y de páginas corren de nuevo sobre el commit de artefactos.** El commit del bump de
   versión falla por diseño el test del conjunto de release (el paquete aparece en el commit siguiente, que
   escribe `tag and publish`) y los push de ese commit hechos con `GITHUB_TOKEN` no disparan workflows: en

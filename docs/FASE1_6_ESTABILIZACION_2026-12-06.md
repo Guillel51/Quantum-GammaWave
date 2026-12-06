@@ -110,3 +110,36 @@ Con el alcance de esta entrega, y declarado para no venderlo como hecho:
   más allá de lo que toca la versión; los defectos FX cerrados en la auditoría no se reabrieron, porque no hay
   regresión reproducible.
 - `tests/ui_test.c` no compila en mingw local (usa `fork`/`waitpid` POSIX): su resultado es el de CI.
+
+## 8. El gate que faltaba: el baseline de píxeles y la versión (`v3.3.7`)
+
+Al subir a `v3.3.6`, la suite HOST listó **63 frames distintos** — `*_about.ppm`, `*_about_rec.ppm`,
+`*_splash.ppm` de todas las paletas — que nadie había tocado: esos frames **imprimen la versión**. Mi build
+local los había dado por buenos porque compilé `ui_render` con `-DFELUCCA_VERSION="v3.3.5"`, así que el fallo
+solo apareció en CI, con el árbol real. Es exactamente el modo de error que esta fase tenía que encontrar: el
+"verde local" no era el verde del árbol.
+
+Se corrigió como pide la regla del tag: versión nueva, `v3.3.7`, con el baseline regenerado **en el mismo
+commit** del bump (`6126 frames identical to the baseline`, 24 paletas), y el baseline ahora empieza con
+`# vX.Y.Z`: `ui_pixels.py` compara esa marca con `FELUCCA_VERSION` de `felucca.c` y, si no coinciden, se niega
+a comparar frames contestando qué hacer, en lugar de listar 63 cambios. Probado a mano: con la marca puesta en
+`v3.3.5` y el árbol en `v3.3.7`, el script sale con código 1 y ese mensaje.
+
+**Y el guardia que debía vigilar ese rebase no podía pasar nunca.** El paso «UI pixel baseline, from this
+runner» de `c-cpp.yml` preguntaba con `comm` sobre `ls`: la lista guarda `NAME.ppm` y el guardia le quitaba
+`.ppm` a la salida de `ls`, de modo que comparaba `AMBER_about.ppm` contra `AMBER_about` y ningún nombre
+coincidía; encima `grep -c .` contaba el `# v3.3.7` como si fuera un frame. Con el barrido completo escribiendo
+6126 frames contestó `6126 frames against 6127 listed, 6127 listed frame(s) missing` y se puso rojo en
+`686bbf36`. Reproducido en HOST sobre los 6126 nombres de la lista: el pipeline daba 6127 faltantes.
+
+Ahora el guardia es `ui_pixels.py --check-set`: el mismo parser que lee la lista, la marca de versión no cuenta
+como frame y la comparación es por nombre, así que un frame nuevo es el barrido haciendo más y uno que falta es
+un barrido que se paró. Probado en HOST dos veces: con los 6126 nombres, `0 listed frame(s) missing` y código 0;
+quitando `AMBER_about.ppm`, `1 listed frame(s) missing` con el nombre y código 1.
+
+**Pendiente de proceso, dicho como es:** el commit del bump de versión falla por diseño el test del conjunto
+de release (el paquete lo escribe el commit siguiente, `tag and publish`) y los workflows de `pages` y
+`coherence` no se dispararon solos sobre el commit de artefactos en v3.3.6. En ambas versiones hubo que
+relanzarlos a mano; conviene que `tag and publish` los dispare al terminar, o que el test del conjunto de
+release acepte "paquete pendiente" solo en el commit del bump.
+

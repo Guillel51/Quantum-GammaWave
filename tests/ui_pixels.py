@@ -50,6 +50,27 @@ def read_list():
     return out, stamp
 
 
+def check_set(ppm):
+    """Is every listed frame still drawn? (2026-12-06) The CI re-base guard asked this in shell and could only
+    answer NO: the list stores `NAME.ppm` and the guard stripped `.ppm` from `ls`, so it compared two different
+    strings -- 6126 frames against 6127 listed (the `# vX.Y.Z` line counted as a frame) and 6127 missing, on a
+    sweep that had drawn every frame. The same parser that reads the list answers here, by name, comment lines
+    ignored. New frames are the sweep doing more, not less; a MISSING frame is a sweep that stopped."""
+    old, _stamp = read_list()
+    now = {f.name for f in ppm.glob("*.ppm")}
+    gone = sorted(n for n in old if n not in now)
+    new = sorted(n for n in now if n not in old)
+    print("ui pixels: %d frames drawn, %d listed, %d listed frame(s) missing, %d new"
+          % (len(now), len(old), len(gone), len(new)))
+    for n in gone[:10]:
+        print("ui pixels: %s is listed and not drawn" % n)
+    if gone:
+        print("ui pixels: the sweep did not finish; the list is left alone (dispatch with pixels=reset only "
+              "if the frame set itself changed)")
+        return 1
+    return 0
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     update = "--update" in sys.argv
@@ -58,6 +79,8 @@ def main():
     if not files:
         print("ui pixels: no frames in %s -- run tests/ui_render first" % ppm)
         return 2
+    if "--check-set" in sys.argv:
+        return check_set(ppm)
     now = {f.name: digest(f) for f in files}
     if update:
         # (2026-12-04) newline="\n": Python's text mode rewrites \n to CRLF on Windows, and a

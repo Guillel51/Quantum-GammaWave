@@ -113,22 +113,17 @@ jobs:
         if: ${{ always() && github.event_name == 'workflow_dispatch' }}
         run: |
           set -eu
-          frames=$(ls build/ui_new/ppm/*.ppm | wc -l)
-          lines=$(grep -c . tests/ui_pixels.txt)
-          missing=$(comm -23 <(awk '{print $1}' tests/ui_pixels.txt | sort) \
-                              <(ls build/ui_new/ppm | sed 's/\.ppm$//' | sort) | wc -l)
+          # (2026-12-06) The guard asks `ui_pixels.py --check-set`, not `comm` over `ls`: the list stores
+          # `NAME.ppm` and the old shell compared it against `ls` output with `.ppm` stripped, so every name
+          # missed and every dispatch of this step failed on a complete sweep. One parser reads the list now,
+          # the `# vX.Y.Z` line is not a frame, and the answer is by name (a new frame is the sweep doing more).
           # `pixels=reset` is the documented wholesale replacement, and it is the ONLY path that skips the guard:
-          # it says out loud how many frames were listed and how many of those the sweep no longer draws, which
-          # is what a renamed palette set (24 live palettes against a list of 22) looks like. Every other run
-          # keeps the guard: a sweep that lost a frame leaves the list alone.
+          # a renamed palette set means frames the list has and the sweep no longer draws. Every other run keeps
+          # the guard: a sweep that lost a frame leaves the list alone.
           if [ "${{ inputs.pixels }}" = "reset" ]; then
-            echo "::warning::pixels=reset: $frames frames drawn, $lines listed, $missing of those not drawn any more: replacing the list wholesale"
+            echo "::warning::pixels=reset: replacing the list wholesale"
           else
-            if [ "$frames" -lt "$lines" ] || [ "$missing" != 0 ]; then
-              echo "::error::$frames frames against $lines listed, $missing listed frame(s) missing: the sweep did not finish, the list is left alone (dispatch with pixels=reset only if the frame set itself changed)"
-              exit 1
-            fi
-            echo "$frames frames, $lines listed, 0 missing: re-basing"
+            python3 tests/ui_pixels.py build/ui_new/ppm --check-set
           fi
           python3 tests/ui_pixels.py build/ui_new/ppm --update
           git diff --stat tests/ui_pixels.txt
