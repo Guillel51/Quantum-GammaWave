@@ -137,7 +137,9 @@ static uint32_t fm4_convert_ref(int16_t *p, uint8_t *v)
     v[FP_LFS] = 35;
     v[FP_TRNSP] = 24;
     for (k = 0; k < FM4_NPRESETS && !name; k++) {      /* a DIGITAL preset as it is: its name */
-        const preset_t *pr = &DIGITAL_PRESETS[k];
+        preset_t pr_cur;                    /* (3.3.3) DIGITAL's library decodes on demand: slot 10 of the pack */
+        preset_take_pk(&pr_cur, 10u, k);
+        const preset_t *pr = &pr_cur;
         uint32_t i, same = pr->env[0] == p[P_ATK] && pr->env[1] == p[P_DEC] && pr->env[2] == p[P_SUS] &&
                            pr->env[3] == p[P_REL];
         for (i = 0; i < 7u; i++)
@@ -284,9 +286,12 @@ int main(void)
             ok = q.t[t].engine == ENGI_FM6 && q.t[t].preset == pr && pr == FM4_TO_FM6[(k + t + 4u) % FM4_NPRESETS] &&
                  !memcmp(q.fm6[t], pk, FM6_PACKED) && !memcmp(q.t[t].p, ref, sizeof ref);
         }
-        if (!k)
-            check("ORGAN: INDEX + FLT ENV is 0 (#61's divisor)", str_eq(PR_NAME(&DIGITAL_PRESETS[4]), "ORGAN") &&
+        if (!k) {
+            preset_t organ;
+            preset_take_pk(&organ, 10u, 4u);
+            check("ORGAN: INDEX + FLT ENV is 0 (#61's divisor)", str_eq(PR_NAME(&organ), "ORGAN") &&
                   full[0][P_E4] == 0 && full[0][P_ED_FLT] == 0);
+        }
         check(k ? "a 0.9 project (FUN3), DIGITAL E.PIANO BELL BASS BRASS: FM6, the same patches as before"
                 : "a 0.9 project (FUN3), DIGITAL ORGAN PAD MARIMBA FUNK KEY: FM6, the same patches as before", ok);
     }
