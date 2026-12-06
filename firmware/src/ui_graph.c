@@ -4176,8 +4176,8 @@ static uint32_t graph_signature(void)
             h = (h ^ (uint16_t)song.g[i]) * 16777619u;
         for (i = 0; i < 6u; i++)
             h = (h ^ (uint32_t)fx_dly_rep[i]) * 16777619u;
-        h ^= (uint32_t)fx_dly_gen * 40503u + (uint32_t)fx_dly_frac * 131u;
-        if (fx_dly_gen)
+        h ^= (uint32_t)fx_dly_gen * 40503u + (uint32_t)fx_dly_frac * 131u + (uint32_t)fx_dly_armed * 7919u;
+        if (fx_dly_armed)                              /* the hit's own window counts: it is when the page lights */
             h ^= ui.frame * 1299709u;
     }
     if ((pg->graph == GR_SLCR || pg->graph == GR_SLPIT) && song.g[G_SLMODE])   /* the SLICER's step playing */
@@ -5865,7 +5865,9 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
     fb = clamp((int32_t)song.g[G_DFDBK], 0, 127);
     tn = clamp((int32_t)song.g[G_DCOLOR], 0, 127);
     mx = clamp((int32_t)song.g[G_DMIX], 0, 127);
-    live = fx_dly_gen > 0;                              /* nothing marches while the bus is silent */
+    live = fx_dly_armed != 0;                           /* nothing marches while the bus is silent; the hit's own
+                                                         * window is live too (fx_dly_armed), which is what makes a
+                                                         * note light the page on the frame it is struck */
     n = 2 + fb * 6 / 127;                               /* FEEDBK: how many repeats the tail still has */
     reach = (vx - x0 - 10) * (55 + tm * 45 / 127) / 100;   /* TIME: how far the train reaches */
     dly_room(cy, x0, vx, reach, n, c);
@@ -5890,8 +5892,14 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
             hb = 6;
         if (spr)                                        /* SPRAY: each repeat taken from a random place */
             jit = (int32_t)((((uint32_t)(k + 1) * 2654435761u >> 13) & 15u) - 8) * spr / 127;
-        if (second && mod) {                            /* MOD: the drift, phased by the repeat sounding */
-            uint32_t ph = (uint32_t)(k + 1) * 5461u + (uint32_t)fx_dly_frac * 256u;
+        if (second && mod) {                            /* MOD: one cycle per repeat window, and the phase walks on
+                                                         * from window to window instead of restarting: a window's
+                                                         * fraction was the whole phase, so every wrap snapped the
+                                                         * drift back to where the last one began (the report's
+                                                         * "salta y vibra en DLY 2"). Window index * 65536 + the
+                                                         * fraction is the same phase the DSP's own window counter
+                                                         * walks, so the pair breathes across the boundary. */
+            uint32_t ph = (uint32_t)fx_dly_gen * 65536u + (uint32_t)fx_dly_frac * 256u;
             wob = (int32_t)(((int64_t)bg_sin(ph) * mod) >> 15) * 2 / 127;
         }
         if (second)                                     /* WIDE: the right lane lands later */
@@ -5921,10 +5929,18 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         } else
             dly_bead(x, cy - hb, s, col, lit);
     }
-    if (live && reach) {                                /* the playhead: the repeat the bus is on, and where */
-        int32_t u = (int32_t)fx_dly_gen > 0 ? (int32_t)fx_dly_gen - 1 : 0;
-        int32_t xh = x0 + reach * ((u * (n + 2)) * 1000 / ((u + 2) * n)) / 1000;
-        xh += (reach / (n + 2)) * (int32_t)fx_dly_frac / 256;
+    if (live && reach) {                                /* the playhead: the window the bus is on, and where in it.
+                                                         * Window 0 is the hit's own, so the beam starts at the dry
+                                                         * hit the instant it is struck instead of one TIME later. */
+        /* (FASE 1 FX 2) THE BEAM SWEEPS THE WHOLE WINDOW. It used to advance a fixed reach/(n+2) times the
+         * fraction, which inside the hit's window is a third of the distance to the first echo: the picture moved
+         * 23 px in a full delay time and read as frozen. It now interpolates between this window's own position on
+         * the perspective curve and the next one's, so it leaves bead k exactly when bead k+1 lights -- the DSP's
+         * window, drawn at the DSP's speed. */
+        int32_t u = (int32_t)fx_dly_gen, fr = clamp((int32_t)fx_dly_frac, 0, 255);
+        int32_t t0 = (u * (n + 2)) * 1000 / ((u + 2) * n);
+        int32_t t1 = ((u + 1) * (n + 2)) * 1000 / ((u + 3) * n);
+        int32_t xh = x0 + reach * (t0 + (t1 - t0) * fr / 256) / 1000;
         cv_rect(xh, cy - 34, 1, 68, ux_mix(T_BG, c, 40));
         cv_rect(xh - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 60));
     }
@@ -5945,7 +5961,7 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     int32_t fb = clamp((int32_t)song.g[G_DFDBK], 0, 127), mix = clamp((int32_t)song.g[G_DMIX], 0, 127);
     int32_t wid = clamp((int32_t)song.g[G_WIDTH], 0, 127), spry = clamp((int32_t)song.g[G_DSPRY], 0, 127);
     int32_t ping = (int32_t)song.g[G_DPING] & 1, warm = song.g[G_DTYPE] != 0;
-    int32_t n = 2 + fb * 6 / 127, live = fx_dly_gen > 0, k;
+    int32_t n = 2 + fb * 6 / 127, live = fx_dly_armed != 0, k;
     int32_t cy = graph_ht / 2, half = 11 + wid * 13 / 127;
     int32_t x0 = PANEL_X0 + 10, x1 = PANEL_X0 + PANEL_W - 32, tm = clamp((int32_t)song.g[G_DTIME], 0, 127);
     int32_t reach = (x1 - x0) * (55 + tm * 45 / 127) / 100;

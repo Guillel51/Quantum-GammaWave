@@ -208,6 +208,43 @@ int main(void)
           !pk[0] && !pk[1] && !pk[2] && !pk[3] && !pk[4] && !pk[5]);
     check(".. and 'sounding now' is back to the hit", gen_now == 0);
 
+
+    /* ---- 9. (FASE 1 FX 2) the page's clock: armed from the hit's own window, and a fraction that walks ---- */
+    {
+        uint32_t b2, i2, first_armed = 0xFFFFFFFFu, wraps = 0;
+        int32_t prev_frac = -1, prev_gen = -1, mono_bad = 0, armed_off_late = 0;
+        params(100, 60, 0, 60);                        /* a long TIME: the windows are easy to watch */
+        for (b2 = 0; b2 < 2600u; b2++) {
+            for (i2 = 0; i2 < CTL; i2++) { d[i2] = b2 < 2u ? noise(20000) : 0; c[i2] = r[i2] = 0; }
+            fx_buses(c, d, r, w, CTL);
+            fx_dly_train(CTL);
+            if (b2 < 2u && !fx_dly_armed)
+                armed_off_late = 1;                    /* the hit's own window must be armed at once */
+            if (first_armed == 0xFFFFFFFFu && fx_dly_armed)
+                first_armed = b2;
+            if (fx_dly_armed) {                        /* the fraction only walks forward inside a window */
+                if (fx_dly_gen == prev_gen && (int32_t)fx_dly_frac < prev_frac)
+                    mono_bad = 1;
+                if (fx_dly_gen != prev_gen && prev_gen >= 0)
+                    wraps++;
+                prev_frac = (int32_t)fx_dly_frac;
+                prev_gen = (int32_t)fx_dly_gen;
+            }
+        }
+        check("a hit arms the delay's page on the block it is struck (fx_dly_armed)", first_armed == 0u);
+        check(".. the hit's own window is never reported as silent", !armed_off_late);
+        check("the page's fraction walks forward inside every window (it does not jump back)", !mono_bad);
+        check("the windows really turn over while the train rings (frac wraps with gen)", wraps >= 2u);
+        printf("dlx: %u window turns seen, last gen %d frac %d armed %u\n", wraps, prev_gen, prev_frac,
+               (unsigned)fx_dly_armed);
+        for (b2 = 0; b2 < 8000u; b2++) {               /* and when the line is empty the page is disarmed */
+            for (i2 = 0; i2 < CTL; i2++) c[i2] = d[i2] = r[i2] = 0;
+            fx_buses(c, d, r, w, CTL);
+            fx_dly_train(CTL);
+        }
+        check("with the line empty the page disarms (no playhead on a silent bus)", !fx_dly_armed && !fx_dly_gen);
+    }
+
     printf("dlx: %s\n", bad ? "FAIL" : "all passed");
     return bad ? 1 : 0;
 }

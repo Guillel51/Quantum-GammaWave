@@ -1,3 +1,23 @@
+## v3.3.12 — el delay anima al tocar, y su playhead recorre la ventana
+
+Cambio de firmware. El defecto reportado era que DLY 1/3 no mostraba animación al tocar una nota.
+
+- **La causa era el reloj publicado, no el dibujo.** `fx.c` publicaba `fx_dly_gen` = 0 mientras estaba abierta
+la ventana del propio golpe (una `TIME` completa) y `0` significaba "silencio" en las tres páginas: la pantalla
+sólo se encendía un `TIME` después de cada nota, justo cuando ya no había nada que enseñar en el instante del
+golpe. Ahora `fx.c` publica también `fx_dly_armed` (el tren está corriendo), y las páginas encienden con él:
+el golpe ilumina la página en el frame en que se toca.
+- **El playhead barre la ventana entera.** Avanzaba `reach/(n+2)` por fracción, que dentro de la ventana del
+golpe son 23 px en una `TIME` completa: se leía congelado. Ahora interpola entre la posición de esta ventana en
+la curva de perspectiva y la de la siguiente, así que abandona el eco k exactamente cuando se enciende el k+1.
+- **DLY 2/3 ya no vibra al cambiar de ventana:** la fase de MOD reiniciaba en cada ventana (`frac` era la fase
+entera) y el salto se veía como un tirón; ahora la fase es `ventana * 65536 + fracción`, continua entre ventanas.
+- **Pruebas nuevas, una por página** (`ui_render --dlyanim`, 19 comprobaciones): silencio quieto, golpe que
+ilumina en el acto, playhead que recorre la ventana, eco encendido que sigue a `fx_dly_gen`, y TIME/FEEDBK/TONE/
+MIX en 1/3 y WIDE/PITCH/SPRAY/MOD en 2/3 cada uno cambiando su parte; doce cambios rápidos terminan en el
+último estado. En la DSP (`tests/dly_echo_test`): armado en el bloque del golpe, fracción monótona dentro de
+cada ventana, vueltas de ventana reales y desarme con la línea vacía.
+
 ## v3.3.11 — LEVELS deja de ser una página vacía, y FLT 2/10 queda identificada
 
 Cambio de firmware. Primer bloque de la FASE 2 (EDIT), con la investigación de la página de filtro hecha sobre el

@@ -3495,6 +3495,166 @@ static int fxicons_main(void)
     return an_bad ? 1 : 0;
 }
 
+
+/* (FASE 1 FX 2, 2026-12-06) THE TWO DELAY PAGES, EACH ON ITS OWN. DLY 1/3 and DLY 2/3 share graph_dly_train()
+ * but they are not the same page: 1/3 carries TIME, FEEDBK, TONE and MIX, 2/3 carries WIDE, PITCH, SPRAY and MOD,
+ * and the report was that 1/3 did not animate when a note was struck. What is measured here is the page, frame by
+ * frame, with the numbers fx.c publishes (fx_dly_rep, fx_dly_gen, fx_dly_frac, fx_dly_armed) -- not with a clock:
+ *   silence      nothing moves at all over four frames
+ *   note-on      the hit lights the page on the frame it is struck (armed, gen 0: the hit's own window)
+ *   playhead     the beam walks out of the hit's window as the fraction advances
+ *   repeats      the lit repeat moves from one echo to the next and the page follows
+ *   TIME/FEEDBK/TONE/MIX   each knob changes its own part of the picture
+ *   DLY 2/3      WIDE, PITCH, SPRAY and MOD change it too, and MOD's phase walks on across a window boundary
+ * A test that only says "some pixels changed" is not enough: the note-on change is required to be inside the panel,
+ * and the playhead's is required to be away from the hit's column. */
+static void dly_conf(int32_t mix, int32_t fb, int32_t tone, int32_t tm, int32_t wid, int32_t pit, int32_t spr,
+                     int32_t mod, int32_t gen, int32_t frac)
+{
+    static const int32_t T[6] = {15463, 6515, 2747, 1159, 489, 208};
+    int32_t k;
+    song.g[G_DMIX] = (int16_t)mix;
+    song.g[G_DFDBK] = (int16_t)fb;
+    song.g[G_DCOLOR] = (int16_t)tone;
+    song.g[G_DTIME] = (int16_t)tm;
+    song.g[G_WIDTH] = (int16_t)wid;
+    song.g[G_DPIT] = (int16_t)pit;
+    song.g[G_DSPRY] = (int16_t)spr;
+    song.g[G_DMOD] = (int16_t)mod;
+    fx_dly_armed = 1;
+    fx_dly_gen = (uint8_t)gen;
+    fx_dly_frac = (uint16_t)frac;
+    for (k = 0; k < 6; k++)
+        fx_dly_rep[k] = T[k];
+}
+static int dlyanim_main(void)
+{
+    static const struct { int scr; const char *name; } PG[2] = {{S_DLY, "DLY 1/3"}, {S_DLY2, "DLY 2/3"}};
+    char what[96];
+    uint32_t n, p, k;
+    int32_t bx0, by0, bx1, by1, cnt;
+    state();
+    pal(UI_QUANTUM_INDEX);
+    for (p = 0; p < 2u; p++) {
+        int scr = PG[p].scr, second = p == 1;
+        /* 1. silence: the page is a still picture */
+        setup(scr);
+        song.g[G_DMIX] = 90;
+        song.g[G_DFDBK] = 60;
+        song.g[G_DTIME] = 40;
+        song.g[G_WIDTH] = 0;
+        song.g[G_DPIT] = 0;
+        song.g[G_DSPRY] = 0;
+        song.g[G_DMOD] = 0;
+        fx_dly_armed = 0;
+        fx_dly_gen = 0;
+        fx_dly_frac = 0;
+        for (k = 0; k < 6u; k++) fx_dly_rep[k] = 0;
+        draw(scr);
+        an_shot();
+        for (k = 0; k < 4u; k++) {
+            fm1_ms += 40u;
+            draw(scr);
+        }
+        n = an_diff();
+        snprintf(what, sizeof what, "%s: silence is a still picture (four frames)", PG[p].name);
+        an_check(what, n == 0u, n);
+
+        /* 2. the hit lights the page at once: armed, the hit's own window, no repeat measured yet */
+        dly_conf(90, 60, 64, 40, 0, 0, 0, 0, 0, 0);
+        draw(scr);
+        n = an_diff();
+        an_box_bbox(&bx0, &by0, &bx1, &by1, &cnt);
+        snprintf(what, sizeof what, "%s: note-on lights the page on the spot", PG[p].name);
+        an_check(what, n > 150u && bx0 >= 8 && bx1 <= 232, n);
+
+        /* 3. the playhead walks out of the hit's window as the fraction advances */
+        setup(scr);
+        dly_conf(90, 60, 64, 90, 0, 0, 0, 0, 0, 0);
+        draw(scr);
+        an_shot();
+        dly_conf(90, 60, 64, 90, 0, 0, 0, 0, 0, 200);
+        draw(scr);
+        n = an_box_diff(PANEL_X0 + 24, 0, PANEL_X0 + PANEL_W, 240);
+        an_box_bbox(&bx0, &by0, &bx1, &by1, &cnt);
+        snprintf(what, sizeof what, "%s: the playhead walks through the window (frac 0 -> 200)", PG[p].name);
+        an_check(what, n > 10u && bx1 > PANEL_X0 + 40, n);
+
+        /* 4. the lit repeat moves with the bus: gen 1 -> gen 2 */
+        an_shot();
+        dly_conf(90, 60, 64, 40, 0, 0, 0, 0, 2, 120);
+        draw(scr);
+        n = an_diff();
+        snprintf(what, sizeof what, "%s: the lit repeat follows fx_dly_gen (1 -> 2)", PG[p].name);
+        an_check(what, n > 20u, n);
+
+        /* 5. its own knobs, one at a time, at a fixed bus state */
+        {
+            struct { int32_t a, b; const char *w; } K[4];
+            if (!second) {
+                K[0].a = 10; K[0].b = 120; K[0].w = "TIME changes the spacing of the train";
+                K[1].a = 0;  K[1].b = 120; K[1].w = "FEEDBK changes how far the train reaches";
+                K[2].a = 10; K[2].b = 120; K[2].w = "TONE changes the colour of the repeats";
+                K[3].a = 20; K[3].b = 120; K[3].w = "MIX separates the dry hit from the wet";
+            } else {
+                K[0].a = 0;   K[0].b = 127; K[0].w = "WIDE opens the two lanes";
+                K[1].a = -12; K[1].b = 12;  K[1].w = "PITCH tilts the pair";
+                K[2].a = 0;   K[2].b = 127; K[2].w = "SPRAY scatters the landing";
+                K[3].a = 0;   K[3].b = 127; K[3].w = "MOD makes the pair breathe";
+            }
+            for (k = 0; k < 4u; k++) {
+                setup(scr);
+                dly_conf(second ? 90 : (k == 3 ? K[3].a : 90), second ? 60 : (k == 1 ? K[1].a : 60),
+                         second ? 64 : (k == 2 ? K[2].a : 64), second ? 40 : (k == 0 ? K[0].a : 40),
+                         second ? (k == 0 ? K[0].a : 0) : 0,
+                         second ? (k == 1 ? K[1].a : 0) : 0,
+                         second ? (k == 2 ? K[2].a : 0) : 0,
+                         second ? (k == 3 ? K[3].a : 0) : 0, 1, 60);
+                draw(scr);
+                an_shot();
+                dly_conf(second ? 90 : (k == 3 ? K[3].b : 90), second ? 60 : (k == 1 ? K[1].b : 60),
+                         second ? 64 : (k == 2 ? K[2].b : 64), second ? 40 : (k == 0 ? K[0].b : 40),
+                         second ? (k == 0 ? K[0].b : 0) : 0,
+                         second ? (k == 1 ? K[1].b : 0) : 0,
+                         second ? (k == 2 ? K[2].b : 0) : 0,
+                         second ? (k == 3 ? K[3].b : 0) : 0, 1, 60);
+                draw(scr);
+                n = an_diff();
+                snprintf(what, sizeof what, "%s: %s", PG[p].name, K[k].w);
+                an_check(what, n > (k == 3 && second ? 10u : 40u), n);
+            }
+        }
+        /* 6. MOD's phase walks across a window boundary instead of snapping to where the last one began */
+        if (second) {
+            setup(scr);
+            dly_conf(90, 60, 64, 40, 0, 0, 120, 120, 1, 250);
+            draw(scr);
+            an_shot();
+            dly_conf(90, 60, 64, 40, 0, 0, 120, 120, 2, 5);   /* the next window: 11 units later in phase */
+            draw(scr);
+            n = an_diff();
+            snprintf(what, sizeof what, "%s: MOD does not snap at a window boundary", PG[p].name);
+            an_check(what, n < 900u, n);
+        }
+        /* 7. fast knob turns leave no frozen frame: the last state is drawn, not the first */
+        setup(scr);
+        dly_conf(90, 60, 64, 40, 0, 0, 0, 0, 0, 0);
+        draw(scr);
+        an_shot();
+        for (k = 0; k < 12u; k++) {
+            dly_conf(90, 60, 64, 40, 0, 0, 0, 0, (int32_t)(k % 3u), (int32_t)(k * 20u));
+            draw(scr);
+        }
+        dly_conf(90, 60, 64, 40, 0, 0, 0, 0, 2, 240);
+        draw(scr);
+        n = an_diff();
+        snprintf(what, sizeof what, "%s: twelve fast changes end on the last state, not a stale one", PG[p].name);
+        an_check(what, n > 20u, n);
+    }
+    printf("fxanim: %s\n", an_bad ? "DELAY PAGES FAILED" : "the delay pages follow the bus, both of them");
+    return an_bad ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
@@ -3519,6 +3679,8 @@ int main(int argc, char **argv)
         return announce_main();
     if (argc > 1 && !strcmp(argv[1], "--fxicons"))
         return fxicons_main();
+    if (argc > 1 && !strcmp(argv[1], "--dlyanim"))
+        return dlyanim_main();
     if (argc > 1 && !strcmp(argv[1], "--fxanim"))
         return fxanim_main();
     if (argc > 1 && !strcmp(argv[1], "--wtprobe")) {   /* (ETAPA 7/10) what wt_preview gives the WTABLE page */

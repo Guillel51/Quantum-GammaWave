@@ -29,6 +29,7 @@ volatile int32_t fx_vu[8];   /* (1.8) real bus peaks: sends 0..2, wet returns 3.
  * block so a train that has finished reads as finished. */
 volatile int32_t fx_dly_rep[6];
 volatile uint8_t fx_dly_gen;
+volatile uint8_t fx_dly_armed;
 volatile uint16_t fx_dly_frac;
 static int32_t drp_pk[6];                 /* this train's peaks, 0..32767 */
 static uint32_t drp_left;                 /* samples left in the window being peaked */
@@ -287,7 +288,7 @@ void fx_preset_flush(void)
     memset(rpre_buf, 0, sizeof rpre_buf);
     fx_vu[0] = fx_vu[1] = fx_vu[2] = fx_vu[3] = fx_vu[4] = fx_vu[5] = fx_vu[6] = fx_vu[7] = 0;
     {   int32_t k; for (k = 0; k < 6; k++) { fx_dly_rep[k] = 0; drp_pk[k] = 0; }
-        fx_dly_gen = 0; fx_dly_frac = 0; drp_on = 0; drp_gen = 0; drp_left = 0; drp_t0 = 0; }
+        fx_dly_gen = 0; fx_dly_frac = 0; fx_dly_armed = 0; drp_on = 0; drp_gen = 0; drp_left = 0; drp_t0 = 0; }
 }
 
 /* master: peak limiter in front of the soft clipper. Fast attack (~0.1 ms),
@@ -2943,6 +2944,7 @@ static __attribute__((noinline)) void fx_dly_train(uint32_t n)
         fx_dly_rep[k] = drp_pk[k];
     }
     fx_dly_gen = drp_on ? drp_gen : 0u;
+    fx_dly_armed = drp_on ? 1u : 0u;                 /* the hit's window is armed too: the page lights at once */
     fx_dly_frac = (uint16_t)(((dl - (drp_left > dl ? dl : drp_left)) * 256u) / dl);
 }
 static inline __attribute__((always_inline)) void fx_run_t(uint32_t n)

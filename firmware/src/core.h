@@ -92,6 +92,11 @@ uint8_t preset_level_of(uint32_t e, uint32_t pi);   /* 0..2 the chorus/delay/rev
 int32_t wt_preview(int32_t morph, int32_t level, uint32_t ph);
 extern volatile int32_t fx_dly_rep[6];
 extern volatile uint8_t fx_dly_gen;
+extern volatile uint8_t fx_dly_armed;   /* (FASE 1 FX 2, 2026-12-06) the train is running: set from the hit's own
+                                        * window, one TIME before the first repeat is measured. Without it the page
+                                        * had nothing to draw for a whole delay time after every note -- the
+                                        * "touching a note does not animate the delay" report: gen is 0 while the
+                                        * hit's window is open, and 0 meant silent. */
 extern volatile uint16_t fx_dly_frac;
 /* (1.8) dB response of the master EQ at a 0..127 frequency index, Q8 dB (0 = 0 dB). */
 int32_t fx_master_eq_db(int32_t freq_idx);
