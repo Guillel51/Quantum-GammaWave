@@ -1,3 +1,19 @@
+## v3.3.9 — la misma renovación de FX, dentro del piso de XIP
+
+Cambio de firmware. Mismo trabajo visible que v3.3.8 (las páginas de FX), con el dibujo recompactado y el
+baseline de píxeles rebasado en su versión.
+
+- **v3.3.8 se midió en el ELF AC791N y el gate la rechazó**: `.text` 575 312 → 577 376 B (+2 064 B),
+imagen XIP 582 168 de 584 306, **2 138 B libres** contra un piso de publicación de 2 560 B. El gate
+`tests/xip_gate.py` falló por dos motivos (`+.text` creció y el libre quedó bajo el piso de emergencia).
+No se acepta: los píxeles no son excusa para bajar el margen.
+- **Qué se recuperó sin tocar la función ni la calidad.** El cabezal del delay pasó a ser parte de la
+página (una función menos), el bead perdió el halo doble y el pie repetido, la sala perdió el suelo de tres
+bandas y la sombra por bead, el carril de DLY 3 quedó en una línea y el túnel en tres marcos. El diseño
+(profundidad, repeticiones medidas, cabezal real, carriles estéreo, PING-PONG) es el mismo.
+- Medición final en el ELF AC791N del CI y snapshot en `tests/xip_snapshot.json`, en el commit siguiente a
+la construcción: se reporta el número real, no una estimación HOST.
+
 ## v3.3.8 — FX con profundidad, y los knobs del delay por fin repintan
 
 Cambio de firmware visible en las páginas de FX. Nada del audio, de la polifonía ni de los motores cambia.

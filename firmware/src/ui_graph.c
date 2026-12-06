@@ -5837,35 +5837,16 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, int32_t 
         int32_t rx = x0 + reach * tp / 1000, rh = 34 - 31 * tp / 1000;
         cv_rect(rx, cy - rh, 1, rh * 2, ux_mix(T_BG, T_MID, 16 + k * 3));
     }
-    /* (FASE 1 FX) A 2 px lip under the near frame, not a slab: the three 5 px bands read as a table lying on the
-     * panel (rendered and rejected), which is the same objection FASE 6 made about the chorus's dark floor. */
-    cv_rect(x0, cy + 35, reach + 2, 1, ux_mix(T_BG, c, 18));
-    cv_rect(x0, cy + 36, reach + 2, 1, ux_mix(T_BG, c, 8));
+    cv_rect(x0, cy + 35, reach + 2, 1, ux_mix(T_BG, c, 16));        /* the floor line, and nothing under it */
     cv_rect(x0 + 2, cy, vx - x0 - 2, 1, ux_mix(T_BG, c, 22));       /* the centre: the dry signal's line */
 }
 /* a bead of the train: its glow, its body and one lit row -- three rects, the panel's own light language */
 static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
 {
-    if (lit) {                                                       /* the sounding one: a halo, then the bead */
-        cv_rrect(x - s - 2, y - s - 2, (s + 2) * 2 + 1, (s + 2) * 2 + 1, s + 2, ux_mix(T_BG, col, 26), T_BG);
-        cv_rrect(x - s - 1, y - s - 1, (s + 1) * 2 + 1, (s + 1) * 2 + 1, s + 1, ux_mix(T_BG, col, 46), T_BG);
-    }
+    if (lit)                                                         /* the sounding one: one halo, then the bead */
+        cv_rrect(x - s - 2, y - s - 2, (s + 2) * 2 + 1, (s + 2) * 2 + 1, s + 2, ux_mix(T_BG, col, 30), T_BG);
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
-    cv_rect(x - s + 1, y + s, s * 2 - 1, 1, ux_mix(col, T_BG, 45));     /* and the foot, in its own shadow */
-}
-/* the playhead: the repeat the bus is on now, between two depths, with the fraction of its period walked */
-static void dly_head(int32_t cy, int32_t x0, int32_t reach, int32_t n, uint16_t c)
-{
-    int32_t g = (int32_t)fx_dly_gen, u, tpos, x;
-    if (g <= 0 || !reach)
-        return;
-    u = g - 1;
-    tpos = (u * (n + 2)) * 1000 / ((u + 2) * n);
-    x = x0 + reach * tpos / 1000;
-    x += (reach / (n + 2)) * (int32_t)fx_dly_frac / 256;
-    cv_rect(x, cy - 35, 1, 70, ux_mix(T_BG, c, 40));                 /* the beam */
-    cv_rect(x - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 60));             /* and its head on the centre line */
 }
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
@@ -5922,8 +5903,6 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         yl = clamp(cy - hb - (second ? pit * f / 220 : 0) + wob + jit, 4, graph_ht - 6);   /* the left lane */
         yr = clamp(cy + hb + (second ? pit * f / 220 : 0) - wob + jit, 4, graph_ht - 6);   /* the right lane */
         s = 3 + f / 200;                                /* perspective: the near beads read bigger */
-        /* the drop shadow first, so the bead stands on the floor instead of floating over it */
-        cv_rrect(x - s + (k ? 1 : 0), (k ? yl : cy - hb) + s + 2, s * 2, 2, 1, ux_mix(T_BG, T_BG, 0), T_BG);
         cv_rect(x, cy + 1, 1, 3, ux_mix(T_BG, col, 24));            /* its stand, into the floor */
         if (k) {                                        /* the way it travelled, from the one before */
             int32_t denp = (k + 1) * n, tp = denp ? ((k - 1) * (n + 2)) * 1000 / denp : 0;
@@ -5942,7 +5921,13 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         } else
             dly_bead(x, cy - hb, s, col, lit);
     }
-    dly_head(cy, x0, reach, n, c);
+    if (live && reach) {                                /* the playhead: the repeat the bus is on, and where */
+        int32_t u = (int32_t)fx_dly_gen > 0 ? (int32_t)fx_dly_gen - 1 : 0;
+        int32_t xh = x0 + reach * ((u * (n + 2)) * 1000 / ((u + 2) * n)) / 1000;
+        xh += (reach / (n + 2)) * (int32_t)fx_dly_frac / 256;
+        cv_rect(xh, cy - 34, 1, 68, ux_mix(T_BG, c, 40));
+        cv_rect(xh - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 60));
+    }
     /* (3.3.4) the badge, in the corner the train leaves free, lit by the repeat the bus is on */
     fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
               song.g[G_DMIX] > 0 ? clamp(90 + (int32_t)fx_dly_gen * 18, 0, 255) : 0);
@@ -5967,8 +5952,6 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     (void)t;
     cv_rect(x0, cy - half, reach + 2, 1, ux_mix(T_BG, T_MID, 58));       /* the two lanes */
     cv_rect(x0, cy + half, reach + 2, 1, ux_mix(T_BG, T_MID, 58));
-    cv_rect(x0, cy - half - 3, reach + 2, 1, ux_mix(T_BG, c, 10));       /* the floor each lane stands on */
-    cv_rect(x0, cy + half + 3, reach + 2, 1, ux_mix(T_BG, c, 10));
     cv_rect(x0, cy - half, 1, half * 2, ux_mix(T_BG, T_MID, 26));        /* the dry hit's strike */
     for (k = 0; k <= n; k++) {                                          /* the repeats, left to right */
         int32_t x = x0 + reach * k / (n + 1);
@@ -5985,10 +5968,8 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
         else if (lv < 3000)
             s = 2;
         col = lv > 4000 ? col : ux_mix(T_BG, col, 55);           /* a repeat that has died is drawn colder */
-        {   /* its stand: from the lane to where SPRAY put it, never a negative height */
-            int32_t ly = cy + side * half, jj = jit < 0 ? -jit : jit;
-            cv_rect(x, y < ly ? y : ly, 1, jj ? jj : 1, ux_mix(T_BG, col, 22));
-        }
+        if (jit)                                            /* SPRAY's offset, joined to its lane */
+            cv_rect(x, y + (jit < 0 ? jit : 0), 1, jit < 0 ? -jit : jit, ux_mix(T_BG, col, 22));
         if (k)
             dly_bead(x, y, s, col, live && k == (int32_t)fx_dly_gen);
         else
@@ -5998,7 +5979,7 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     }
     {   /* the model's tunnel: four frames closing on the point, lit by the same repeat */
         int32_t i, bx = x1 + 2, q;
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < 3; i++) {
             q = 26 - i * 5;
             if (warm)
                 cv_rrect(bx + i, cy - q / 2, q, q, q / 3, T_BG,
