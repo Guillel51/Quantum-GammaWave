@@ -80,6 +80,14 @@ static int host_rom_read(uint32_t k, uint8_t *pk)
     memcpy(pk, FM6_ROMBANK[k], FM6_PACKED);
     return 0;
 }
+static preset_t host_rec_ring[4];
+static uint32_t host_rec_at;
+static preset_t *host_rec(const engine_t *en, uint32_t i)
+{
+    preset_t *p = &host_rec_ring[host_rec_at++ & 3u];
+    preset_take(p, en, i);
+    return p;
+}
 static void host_preset(track_t *t, uint32_t e, uint32_t pi)
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
@@ -94,7 +102,7 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
         return;
     }
     pi %= n;
-    p = host_preset(en, pi);
+    p = host_rec(en, pi);
     t->preset = (uint8_t)pi;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = p->e[i];

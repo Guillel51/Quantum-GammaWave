@@ -52,8 +52,15 @@ n = 0
 for f in sorted(glob.glob("firmware/src/*.c")):
     src = open(f, encoding="utf-8").read()
     for table in TABLES:
-        at = src.find("static const preset_t %s[] = {" % table)
+        # (3.3.3) an array may carry an attribute between its declarator and its initializer
+        # (DIGITAL_PRESETS[] __attribute__((used)) = {): start at the `= {` that follows the name, not at the name
+        at = src.find("static const preset_t %s[]" % table)
         if at < 0:
+            continue
+        at = src.find("= {", at)
+        if at < 0:
+            print("preset_slots: %s: %s has no initializer" % (f, table))
+            bad += 1
             continue
         body = src[src.find("{", at):src.find("\n};", at) + 1]
         recs = records(body)

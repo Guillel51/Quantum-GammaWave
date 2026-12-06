@@ -75,6 +75,7 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
     const engine_t *en = ENGINES[e];
     const preset_t *p;
+    preset_t cur;
     uint32_t i, n = en->npresets;
     t->eng_req = (uint8_t)e;
     if (!n) {
@@ -84,7 +85,8 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
         return;
     }
     pi %= n;
-    p = host_preset(en, pi);
+    p = &cur;                                /* (3.3.3) decoded on demand into this frame, not into the ring */
+    preset_take(&cur, en, pi);
     t->preset = (uint8_t)pi;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = p->e[i];

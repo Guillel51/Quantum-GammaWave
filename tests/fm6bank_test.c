@@ -518,7 +518,10 @@ static int keys_test(void)
     for (eng = 0; eng < NENGINES; eng++) {
         const engine_t *en = ENGINES[eng];
         for (i = gen_npresets(eng); i < en->npresets; i++) {
-            const preset_t *pr = host_preset(en, i);
+            preset_t pr_cur;                          /* (3.3.3) the record under test, kept out of the decode
+                                                       * ring: apply_preset_to/preset_level_of decode too */
+            preset_take(&pr_cur, en, i);
+            const preset_t *pr = &pr_cur;
             track_t *t = &trk[0];
             int32_t pk = 0;
             uint32_t f, j, x;
