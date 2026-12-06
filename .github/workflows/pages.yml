@@ -65,17 +65,23 @@ jobs:
       - name: "Pages is enabled (Settings > Pages > Source: GitHub Actions)"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
-          if ! gh api "repos/${{ github.repository }}/pages" > /tmp/pages.json 2>/dev/null; then
-            echo "::error::GitHub Pages is not enabled for ${{ github.repository }}: Settings > Pages > Build and deployment > Source: GitHub Actions."
+          # (2026-12-06) A 403 IS NOT "PAGES IS OFF". This step failed on every run since v3.3.9 -- the site stayed
+          # at v3.3.8 while the tree said v3.3.16 -- because it asked `gh api .../pages` and treated ANY non-zero
+          # exit as "not enabled". Pages is enabled (build_type workflow, public, https enforced) and the token was
+          # getting 403 from that endpoint: a permission of the API, not a fact about the site. Only a 404 means the
+          # site is off. Anything else is reported and the deploy goes on: deploy-pages is the authority on whether
+          # the site can be written, and it says so itself when it cannot.
+          code=$(curl -s -o /tmp/pages.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/pages") || code=000
+          echo "Pages API: HTTP $code"
+          if [ "$code" = "404" ]; then
+            echo "::error::GitHub Pages is not enabled for $REPO: Settings > Pages > Source: GitHub Actions."
             exit 1
           fi
-          echo "Pages: $(tr -d '\n' < /tmp/pages.json)"
-      # (2026-12-04) A RE-RUN OF THIS JOB COULD NOT DEPLOY. `upload-pages-artifact` always names its artefact
-      # `github-pages`, and a re-run uploads a SECOND one: deploy-pages then refuses with "Multiple artifacts
-      # named github-pages were unexpectedly found ... count is 2", three attempts in a row, and the site stays
-      # on the previous release -- which is exactly the silent drift this workflow exists to catch. The first
-      # attempt's artefact is stale by definition when we get here again, so it goes before the new one is made.
+          if [ "$code" != "200" ]; then
+            echo "::warning::could not read the Pages settings (HTTP $code); deploy-pages reports whether the site can be written"
+          fi
       - name: drop a previous attempt's github-pages artefact (a re-run would leave two)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

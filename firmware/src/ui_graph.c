@@ -6081,40 +6081,35 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
  * engine's filter does to the note -- fall through every branch to the generic scope. This is that filter at work:
  * a saw at the note's pitch through the engine's one-pole (CUT sets its corner), the resonance's peak added back the
  * way the engine's feedback adds it, the top flattened at DRIVE's ceiling, and INT's second oscillator drawn beside
- * it. All four knobs are read from t->p[] on every frame, so the page moves when any of them does. */
+ * it. All four knobs are read from t->p[] on every frame, so the page moves when any of them does.
+ *
+ * (FASE 2/2, v3.3.17) THE SECOND CURVE AND THE TWO BADGES ARE GONE. The function was 540 B of .text and the
+ * release had 338 B above the XIP floor. The osc-2 curve was a second `cv_line_t` per pixel -- 217 more calls a
+ * frame -- for a lane the page does not measure (INT is osc 2's pitch, and the trace is the filter's answer to
+ * osc 1), and the OPEN/CLEAN/DRIVEN badges were two `cv_text` calls and five strings for what CUT and DRIVE
+ * already show on the cards. Both removed; what is left is the saw through its one-pole, its resonance and its
+ * ceiling, which is what the four knobs on this page do. */
 static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_t c)
 {
     int32_t cut = clamp(t->p[P_E4], 0, 127), res = clamp(t->p[P_E5], 0, 127);
-    int32_t drv = clamp(t->p[P_E6], 0, 127), in = clamp((int32_t)t->p[P_E7], -24, 24);
-    int32_t x0 = PANEL_X0 + 6, mid = 52, amp = 26, i, py = mid, py2 = mid, lp = 0, prev = 0;
+    int32_t drv = clamp(t->p[P_E6], 0, 127);
+    int32_t x0 = PANEL_X0 + 6, mid = 52, amp = 26, i, py = mid, lp = 0, prev = 0;
     int32_t k = 32 + cut * 960 / 127;             /* the one-pole: 32 (dark) .. 992 of 1024 (open) */
     int32_t lim = 32767 - drv * 210;              /* DRIVE: the ceiling comes down and the top flattens */
     uint32_t inc = 0xFFFFFFFFu / 216u;
-    uint32_t inc2 = in >= 0 ? inc + inc / 100u * (uint32_t)in * 6u / 3u
-                            : inc - inc / 100u * (uint32_t)(-in) * 4u / 3u;
-    uint32_t ph = 0, ph2 = 0;
+    uint32_t ph = 0;
     for (i = 0; i <= 216; i++) {
         int32_t u = (int32_t)(ph >> 16) - 32768;
-        int32_t u2 = (int32_t)(ph2 >> 16) - 32768;
-        int32_t y, y2;
+        int32_t y;
         prev = lp;
         lp += ((u - lp) * k) >> 10;               /* the engine's one-pole */
         y = lp + ((lp - prev) * res * 7) / 127;   /* .. and its resonance, back through the loop */
         y = clamp(y, -lim, lim);
-        y2 = clamp(u2, -lim, lim);                /* osc 2, INT semitones away */
-        cv_line_t(x0 + i - 1, mid - y * amp / 32767, x0 + i, mid - y * amp / 32767,
-                  i ? ux_mix(T_SURF, c, 40) : T_BG, 1);
-        if (i) {
+        if (i)
             cv_line_t(x0 + i - 1, py, x0 + i, mid - y * amp / 32767, c, 2);
-            cv_line_t(x0 + i - 1, py2, x0 + i, mid - y2 * amp / 32767, ux_mix(T_SURF, c, 55), 1);
-        }
         py = mid - y * amp / 32767;
-        py2 = mid - y2 * amp / 32767;
         ph += inc;
-        ph2 += inc2;
     }
-    cv_text(x0, 6, &AF_S, cut > 96 ? "OPEN" : cut < 24 ? "CLOSED" : "CUT", T_DIM);
-    cv_text_r(x0 + 216, 6, &AF_S, drv ? (drv > 90 ? "DRIVEN" : "DRIVE") : "CLEAN", T_DIM, T_SURF);
 }
 
 typedef void (*gr_draw_t)(const track_t *t, uint16_t c);

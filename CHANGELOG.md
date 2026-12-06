@@ -1,3 +1,20 @@
+## v3.3.17 — `graph_analog_flt` pierde la segunda curva y los rótulos, y el sitio vuelve a publicarse
+
+Cambio de firmware.
+
+- **ANALOG > FLT, recortado.** El gráfico entró en v3.3.15 con 540 B de `.text` y dejó la XIP con 338 B sobre el
+  piso. Fuera la **curva del oscilador 2** (un `cv_line_t` más por píxel, 217 llamadas/frame, para una línea que la
+  página no mide: INT es la afinación de osc 2 y la traza es la respuesta del filtro a osc 1) y fuera los **dos
+  rótulos** OPEN/CLEAN/DRIVEN (dos `cv_text` y cinco cadenas para lo que ya dicen las tarjetas CUT y DRIVE). Queda
+  la sierra por su one-pole, su resonancia y su techo: los tres knobs que hacen algo en esta página. El ahorro
+  medido está en el informe de la entrega (ELF del CI, símbolo por símbolo).
+- **El sitio público vuelve a publicarse.** El workflow `pages` fallaba en **todos** los runs desde v3.3.9 y el
+  sitio quedó en **v3.3.8** mientras el árbol iba por v3.3.16: el paso "Pages is enabled" trataba cualquier salida
+  no-cero de `gh api .../pages` como "Pages deshabilitado", y lo que recibía era un **403** (permiso del token
+  sobre ese endpoint). Ahora consulta la API con `curl`, distingue el **404** real (deshabilitado) del resto y sólo
+  se detiene en el 404; `deploy-pages` es la autoridad sobre si puede escribir. Es la causa de que instalador y
+  emulador no se actualizaran, no un fallo de `make_release`: sus ficheros ya estaban en v3.3.16 en el repo.
+
 ## v3.3.16 — la banda galáctica deja de salirse de su panel, y el coste de HOME queda medido
 
 Cambio de firmware.
