@@ -8,7 +8,7 @@ lint and the alignment of the ink. What it never did was compare the PIXELS: a c
 palette, a shade or a 1 px offset could pass the whole suite and only be seen by eye. This hashes every frame
 the sweep writes and compares the list with the tracked one, so a pixel that moves fails the run.
 
-  ui_pixels.py [PPM_DIR] [--update]
+  ui_pixels.py [PPM_DIR] [--update] [--check-set]
 
 PPM_DIR defaults to build/ui_new/ppm; the list lives in tests/ui_pixels.txt (name + the first 16 hex of the
 SHA-256, one per line, sorted). --update rewrites it -- do that only when the pixels were MEANT to change, and
