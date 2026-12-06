@@ -430,6 +430,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # on the frame it is struck, the playhead walking through the window, the lit repeat following fx_dly_gen, and
     # TIME / FEEDBK / TONE / MIX (1/3) and WIDE / PITCH / SPRAY / MOD (2/3) each changing its own part of it.
     run "DELAY pages: DLY 1/3 and DLY 2/3 follow the bus, frame by frame, and every knob of each moves its own part"         "$OUT/ui_render" --dlyanim
+    # (FASE 2, 2026-12-06) HOME's five bodies and the six parts: with the drift live (-DUI_NO_DRIFT=0, the frozen
+    # build has no excitation to measure) a note on part 1 or 4 lights planet 1, the two outer worlds stay scenery,
+    # a muted part excites nothing and the next note adds to the body instead of resetting it.
+    $CC -O1 -w -DUI_NO_DRIFT=0 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render_live" tests/ui_render.c -lm
+    run "HOME planets: each body answers its own part, muted parts are silent, and notes add"         "$OUT/ui_render_live" --planets
     # (FASE 7) the FX mini icons do not move on their own: the DLY emblem on pages 1/3 and 2/3 over five frames in
     # every palette, and the four card icons of every FX page. The report was that they wobbled; before the fix the
     # first check counted 518 changed pixels, and a test that cannot fail is not a test.

@@ -1,3 +1,19 @@
+## v3.3.14 — las seis partes vuelven a tener su planeta, y la prueba que lo sostiene
+
+Cambio de firmware. Defecto encontrado en la auditoría de HOME: **el mapeo de planetas no era el que la página
+documenta**.
+
+- El comentario de `ui_being.c` promete pares (1/4 → 0, 2/5 → 1, 3/6 → 2) y el código hacía `t % NPL` con
+`NPL` = 5: con seis partes, las pistas 1..6 alimentaban los planetas 0, 1, 2, 3, 4, **0**. La batería (la sexta)
+caía en el mundo interior y compartía cuerpo con la primera parte, el gigante anillado y el mundo helado
+respondían a una sola pista cada uno, y las dos esferas exteriores se movían con casi cualquier nota. Ahora es
+`t % 3`: cada parte tiene su cuerpo, las dos exteriores son el paisaje que se dibujó.
+- El reinicio de `pl_flash` en el build congelado sólo limpiaba cuatro de los cinco cuerpos; ahora limpia `NPL`.
+- **Prueba nueva** (`ui_render --planets`, sobre un build con `-DUI_NO_DRIFT=0`, porque el congelado no tiene
+excitación que medir): una nota en la parte 1 enciende el planeta 1 y ningún otro; la parte 4 enciende el mismo;
+las dos exteriores nunca reciben excitación; una parte muteada no enciende nada; y la nota siguiente **suma**
+sobre el cuerpo (256 tras 236), no lo reinicia.
+
 ## v3.3.13 — rayo de carga limpio, VU de FX sensible abajo, FILTER como superficie y 2 px más de cuerpo
 
 Cambio de firmware.

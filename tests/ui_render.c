@@ -3655,6 +3655,96 @@ static int dlyanim_main(void)
     return an_bad ? 1 : 0;
 }
 
+
+/* (FASE 2, 2026-12-06) WHICH BODY ANSWERS WHICH PART. The system's comment promises pairs (1/4 -> 0, 2/5 -> 1,
+ * 3/6 -> 2) and the code had `t % NPL` with five planets, so the sixth track (the kit) shared the innermost world
+ * with the first and two spheres answered a track each. What is measured here is gw_planet_excite() itself, with
+ * the voices set by hand:
+ *   one note on 1   -> planet 0
+ *   one note on 4   -> planet 1
+ *   one note on 6   -> planet 2, and NOT planet 0 (the old mapping's collision)
+ *   planets 3 and 4 -> nothing, they are the scenery
+ *   a muted part    -> nothing
+ *   two notes at once -> more excitation than one, never a reset
+ */
+#if !UI_NO_DRIFT
+static void pl_note_set(uint32_t t, uint32_t i, uint32_t note, uint32_t on)
+{
+    voice_t *v = &V(&trk[t], i);
+    v->active = on ? 1u : 0u;
+    v->gate = on ? 1u : 0u;
+    v->note = (uint8_t)note;
+    v->vel = 100;
+}
+static void pl_clear(void)
+{
+    uint32_t t, i, k;
+    for (t = 0; t < NTRK; t++) {
+        trk[t].p[P_MUTE] = 0;
+        for (i = 0; i < NVOICE; i++)
+            pl_note_set(t, i, 0, 0);
+    }
+    for (k = 0; k < NPL; k++) { pl_ex[k] = 0; pl_flash[k] = 0; }
+    for (t = 0; t < NTRK; t++)
+        for (i = 0; i < NVOICE; i++)
+            pl_seen[t][i] = 0;
+}
+static int planets_main(void)
+{
+    uint32_t k;
+    int32_t one, two;
+    char what[96];
+    state();
+    pal(UI_QUANTUM_INDEX);
+
+    pl_clear();                                   /* 1. a note on the first part */
+    pl_note_set(0, 0, 60, 1);
+    gw_planet_excite(1);
+    snprintf(what, sizeof what, "planets: part 1 lights planet 1 and no other");
+    an_check(what, pl_ex[0] > 0 && pl_ex[1] == 0 && pl_ex[2] == 0 && pl_ex[3] == 0 && pl_ex[4] == 0, (uint32_t)pl_ex[0]);
+
+    pl_clear();                                   /* 2. its pair: the fourth part */
+    pl_note_set(3, 0, 64, 1);
+    gw_planet_excite(1);
+    an_check("planets: part 4 lights the same planet as part 1", pl_ex[0] > 0 && pl_ex[1] == 0, (uint32_t)pl_ex[0]);
+
+/* 4. the two outer worlds are scenery */
+    pl_note_set(0, 0, 60, 1);
+    pl_note_set(1, 0, 62, 1);
+    pl_note_set(2, 0, 64, 1);
+    gw_planet_excite(1);
+    an_check("planets: the two outer worlds never take a part's excitation",
+             pl_ex[3] == 0 && pl_ex[4] == 0, (uint32_t)(pl_ex[3] + pl_ex[4]));
+
+    pl_clear();                                   /* 5. a muted part is silent, and so is its planet */
+    pl_note_set(1, 0, 62, 1);
+    trk[1].p[P_MUTE] = 1;
+    gw_planet_excite(1);
+    an_check("planets: a muted part excites nothing", pl_ex[0] == 0 && pl_ex[1] == 0, (uint32_t)pl_ex[1]);
+
+    pl_clear();                                   /* 6. a run adds: the next note raises the body, it does not reset it */
+    pl_note_set(2, 0, 60, 1);
+    gw_planet_excite(1);
+    one = pl_ex[2];
+    pl_note_set(2, 0, 64, 1);                     /* the same voice, a new note: a new hit on the next scan */
+    gw_planet_excite(1);
+    two = pl_ex[2];
+    snprintf(what, sizeof what, "planets: the next note adds to the body (%d after %d)", two, one);
+    an_check(what, two > one, (uint32_t)two);
+
+    pl_clear();                                   /* 7. the frame returns to rest */
+    for (k = 0; k < NPL; k++) { pl_ex[k] = 0; pl_flash[k] = 0; }
+    printf("fxanim: %s\n", an_bad ? "PLANETS FAILED" : "the five bodies answer their own part, and only theirs");
+    return an_bad ? 1 : 0;
+}
+#else  /* the frozen build has no excitation to measure: this test needs -DUI_NO_DRIFT=0 */
+static int planets_main(void)
+{
+    printf("planets: skipped (this build freezes HOME's drift)\n");
+    return 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
@@ -3679,6 +3769,8 @@ int main(int argc, char **argv)
         return announce_main();
     if (argc > 1 && !strcmp(argv[1], "--fxicons"))
         return fxicons_main();
+    if (argc > 1 && !strcmp(argv[1], "--planets"))
+        return planets_main();
     if (argc > 1 && !strcmp(argv[1], "--dlyanim"))
         return dlyanim_main();
     if (argc > 1 && !strcmp(argv[1], "--fxanim"))

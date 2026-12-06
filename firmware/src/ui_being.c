@@ -777,7 +777,13 @@ static __attribute__((noinline)) void gw_planet_excite(int on)
             int live = sounding && v->active && v->gate && v->note < 128u;
             uint8_t tag = live ? (uint8_t)(v->note + 1u) : 0u;
             if (live && pl_seen[t][i] != tag) {
-                g = t % NPL;
+                /* (FASE 2, 2026-12-06) THE PAIRING THE COMMENT ABOVE PROMISES. It was `t % NPL` with NPL 5,
+                 * so a six-track project fed planets 0, 1, 2, 3, 4, 0: the drum track (the sixth) landed on the
+                 * innermost world, sharing it with track 1, the ringed giant and the frozen world each answered a
+                 * single track, and two of the five spheres moved on nearly every note -- the opposite of the
+                 * "own pair of tracks" the page documents. `t % 3` is that pairing: 1/4 -> 0, 2/5 -> 1, 3/6 -> 2,
+                 * every part has one body, and the two outer worlds are the scenery they were drawn as. */
+                g = t % 3u;
                 hit[g] = 1;
                 if (v->vel > vel[g]) vel[g] = v->vel;
             }
@@ -801,8 +807,7 @@ static __attribute__((noinline)) void gw_planet_excite(int on)
 static __attribute__((noinline)) void gw_planet_excite(int on)
 {
     (void)on;
-    { uint32_t k; for (k = 0; k < NPL; k++) pl_ex[k] = 0; }
-    pl_flash[0] = pl_flash[1] = pl_flash[2] = pl_flash[3] = 0;
+    { uint32_t k; for (k = 0; k < NPL; k++) { pl_ex[k] = 0; pl_flash[k] = 0; } }
 }
 #endif
 
