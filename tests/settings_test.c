@@ -27,6 +27,8 @@ static void settings_save(void) {}
 #include "../firmware/src/favorites.c"
 #endif
 static uint8_t midi_learn_map[16];                /* (core.h in the firmware: the MIDI Learn map the record carries) */
+#include "felucca_tables.h"   /* (3.3.3) tune.c calls pitch_inc(), a static inline that lives in this header:
+                             * in the firmware felucca.c includes it before tune.c, and this TU must too */
 #include "../firmware/src/settings_persist.c"
 int main(void)
 {
