@@ -12,6 +12,12 @@ on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
+    inputs:
+      pixels:
+        description: "UI pixel baseline: keep (only re-base if every listed frame still exists), rebase (same), reset (the palette set itself changed -- replaces the list wholesale and says how many)"
+        type: choice
+        options: [ keep, rebase, reset ]
+        default: keep
 
 concurrency:
   group: host-${{ github.ref }}
@@ -100,11 +106,19 @@ jobs:
           lines=$(grep -c . tests/ui_pixels.txt)
           missing=$(comm -23 <(awk '{print $1}' tests/ui_pixels.txt | sort) \
                               <(ls build/ui_new/ppm | sed 's/\.ppm$//' | sort) | wc -l)
-          if [ "$frames" -lt "$lines" ] || [ "$missing" != 0 ]; then
-            echo "::error::$frames frames against $lines listed, $missing listed frame(s) missing: the sweep did not finish, the list is left alone"
-            exit 1
+          # `pixels=reset` is the documented wholesale replacement, and it is the ONLY path that skips the guard:
+          # it says out loud how many frames were listed and how many of those the sweep no longer draws, which
+          # is what a renamed palette set (24 live palettes against a list of 22) looks like. Every other run
+          # keeps the guard: a sweep that lost a frame leaves the list alone.
+          if [ "${{ inputs.pixels }}" = "reset" ]; then
+            echo "::warning::pixels=reset: $frames frames drawn, $lines listed, $missing of those not drawn any more: replacing the list wholesale"
+          else
+            if [ "$frames" -lt "$lines" ] || [ "$missing" != 0 ]; then
+              echo "::error::$frames frames against $lines listed, $missing listed frame(s) missing: the sweep did not finish, the list is left alone (dispatch with pixels=reset only if the frame set itself changed)"
+              exit 1
+            fi
+            echo "$frames frames, $lines listed, 0 missing: re-basing"
           fi
-          echo "$frames frames, $lines listed, 0 missing: re-basing"
           python3 tests/ui_pixels.py build/ui_new/ppm --update
           git diff --stat tests/ui_pixels.txt
       - uses: actions/upload-artifact@v4
