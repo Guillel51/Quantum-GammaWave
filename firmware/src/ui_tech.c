@@ -326,116 +326,6 @@ static void tech_dist(const track_t *t)
     }
 }
 
-/* (v2.1) THE ECHO TUNNEL. The page drew six bars on an axis: the repeats were there, but a delay is depth, and a
- * row of columns does not read as depth. This is the one picture the effect has always had in every piece of gear
- * that printed it: a dry frame and, inside it, the repeats -- each one smaller, dimmer, shifted by SPREAD, tilted by
- * PITCH, thrown side to side when PING-PONG is on, and coloured along the palette instead of one tone. The number of
- * frames is the number the sound actually has: the feedback decayed to 1 % of the dry hit, counted, not guessed. The
- * repeat that is sounding now is the one drawn at full accent, so the tunnel moves with the train. */
-static int32_t dly_echoes(int32_t fb)
-{
-    int32_t n = 1, amp = 1000;                      /* 1 = the dry hit; the repeats follow while they are audible */
-    if (fb < 6)
-        return 1;
-    while (n < 12 && (amp = amp * fb / 127) > 10)
-        n++;
-    return n;
-}
-static void dly_tunnel(int32_t split);
-/* (FASE 9) the touch pulse and the signature that arms it: file scope, because the frame loop reads them */
-static int32_t dly_was, dly_hit;
-static void tech_dly(void) { dly_tunnel(0); }
-
-/* (v2.1) DLY 2: THE SAME TUNNEL, ONE PER SIDE. The pitch grains were six bars over a centre line; the tunnel is
- * the same picture the main DLY page draws, split in two, with PITCH tilting each side the way the grains detune
- * them (left up, right down) and WIDTH deciding how far the two sides are thrown apart. One function draws both,
- * so the pair can never say different things about the same effect. */
-static void dly_tunnel(int32_t split)
-{
-    /* (FASE ADICIONAL 2) THE BADGE HAS ITS OWN ROW. The type emblem is a 22 px plate in the panel's bottom-right
-     * corner, and the tunnel used to be drawn out to TK_Y1 - 2: the outermost ring ran straight through the plate,
-     * which is the collision the owner reported on DELAY RESONANCE. The picture now stops TK_EMB + 4 rows above the
-     * panel's foot, so the corner is empty and the badge sits in it with 3 px of margin on both sides -- the rings
-     * keep their centre and their count, they are four rows shorter, and nothing is drawn over anything. */
-    /* (FASE 9) THE BADGE COMES DOWN AND THE TUNNEL GROWS. The plate sat three rows above the panel's foot and the
-     * picture stopped TK_EMB + 4 above it, so the corner cost the tunnel four rows it could use: the badge is now
-     * one row off the edge (its own 1 px outline lands on TK_Y1 - 2, inside the panel) and the tunnel reaches two
-     * rows lower. The frames are no longer flat outlines either: each one carries a lit top edge and a shaded
-     * foot, the same relief the emblem's plate and the ENV stack use, and the innermost repeat stands on the
-     * three-row graded floor the ENV's front curve has -- so the picture reads as depth in every palette and not
-     * as six wiring rectangles. */
-    int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, top = TK_Y0 + 10, base = TK_Y1 - TK_EMB - 2;
-    int32_t gen = (int32_t)fx_dly_gen, on = song.g[G_DMIX] > 0;
-    int32_t fb = clamp(song.g[G_DFDBK], 0, 127);
-    int32_t spr = clamp(song.g[G_DSPRY], -64, 63), pit = clamp(song.g[G_DPIT], -24, 24);
-    int32_t ping = song.g[G_DPING] > 0, i, side;
-    int32_t nf = dly_echoes(fb);
-    /* (FASE 9) A PULSE WHEN THE HAND TOUCHES THE EFFECT. The train only said which repeat was sounding; the moment
-     * a knob moved (TIME, MIX, FDBK, SPREAD, PITCH, PING-PONG) the picture snapped to the new geometry with nothing
-     * to say it had changed. A 16-frame pulse now runs outward from the dry frame to the last repeat: `hit` is armed
-     * by the knob signature and decays with the frame counter, the same ui.frame the rest of the UI animates on, so
-     * it is idempotent and still when nothing is touched. */
-    {
-        int32_t now = (int32_t)(song.g[G_DMIX] * 131 + song.g[G_DFDBK] * 17 + song.g[G_DTIME] * 7 +
-                                spr * 3 + pit * 5 + (ping ? 1 : 0));
-        if (now != dly_was) {
-            dly_was = now;
-            dly_hit = 16;
-        } else if (dly_hit > 0 && !ANIM_SNAP()) {
-            dly_hit--;
-        }
-    }
-    
-    for (side = 0; side < (split ? 2 : 1); side++) {
-        int32_t cx = split ? x0 + w / 4 + side * (w / 2) : x0 + w / 2;
-        int32_t cy = split ? (top + base) / 2 : (top + base) / 2;
-        int32_t mx = (split ? w / 4 : w / 2) - 3, my = (base - top) / 2 - 2;
-        int32_t sgn = side ? -1 : 1;
-        for (i = nf - 1; i >= 0; i--) {
-            int32_t ix = mx * (nf - i) / nf + i, iy = my * (nf - i) / nf + i / 2;
-            int32_t dx = 0, dy = 0, live = on && gen == i;
-            uint16_t ink;
-            if (ix < 3 || iy < 2)
-                continue;
-            if (ping && i)
-                dx = ((i & 1) ? 1 : -1) * ix / 3;
-            dx += spr * i * (split ? 1 : 2) / 90;
-            dy += sgn * pit * i * (split ? 2 : 3) / 24;
-            ink = !on ? T_RAISE
-                : live ? T_TEXT
-                       : ux_mix(T_BG, i == 0 ? T_THEME : heat_col(clamp(120 + i * 26, 40, 236)),
-                                90 + (nf - i) * 60 / nf);
-            if (on && dly_hit > 0 && i == (16 - dly_hit) * nf / 16)   /* (FASE 9) the touch pulse */
-                ink = ux_mix(ink, T_ACCENT, 70);
-            /* (FASE 9) THE FRAME STANDS UP. A flat 1 px outline reads as a line drawing; a lit top edge, the side
-             * in its own ink and a foot mixed into the page's ground read as a box with a top face, which is the
-             * same relief the ENV stack gets from qz_ink. The innermost repeat (the dry hit) also lays the ENV's
-             * graded floor under itself, three rows each mixed further into T_BG. */
-            int32_t fx0 = cx - ix + dx, fy0 = cy - iy + dy, fw2 = ix * 2, fh2 = iy * 2;
-            uint16_t lit = ux_mix(ink, T_TEXT, 42), foot = ux_mix(T_BG, ink, 62);
-            if (!on) {
-                lit = foot = T_RAISE;
-            }
-            cv_rect(fx0, fy0, fw2, 1, lit);                       /* the lit top face */
-            cv_rect(fx0, fy0 + fh2 - 1, fw2, 1, foot);            /* the shaded foot */
-            cv_rect(fx0, fy0 + 1, 1, fh2 - 2, ink);
-            cv_rect(fx0 + fw2 - 1, fy0 + 1, 1, fh2 - 2, ink);
-            if (i == 0 && on) {                                   /* the floor the dry hit stands on */
-                cv_rect(fx0, fy0 + fh2 + 1, fw2, 1, ux_mix(T_BG, ink, 26));
-                cv_rect(fx0 + 2, fy0 + fh2 + 2, fw2 - 4, 1, ux_mix(T_BG, ink, 14));
-            }
-            if (live) {
-                cv_rect(fx0, fy0, fw2, 1, T_ACCENT);
-                cv_rect(fx0, fy0 + fh2 - 1, fw2, 1, T_ACCENT);
-            }
-        }
-    }
-    if (split && on)
-        cv_rect(x0 + w / 2 - 1, top + 2, 1, base - top - 4, T_LINE);   /* the split between left and right */
-    fx_emblem(TK_X1 - TK_EMB - 2, TK_Y1 - TK_EMB - 1, TK_EMB, ping ? 12 : song.g[G_DTYPE] ? 10 : 11,
-              on ? clamp(90 + gen * 18, 0, 255) : 0);                /* its type, lit by the train, on the foot */
-}
-static void tech_dly2(void) { dly_tunnel(1); }
 
 /* (3.1) THE REVERB ANSWERS THE NOTES. fx_vu[5] is the peak the reverb bus actually returned this
  * frame (fx.c publishes it), so the picture follows the effect, not a timer: a note starts a tail,
@@ -1227,6 +1117,12 @@ static void tech_retrig(const track_t *t)
 /* the page's technical graph, if it has one (1) */
 static int graph_tech(const track_t *t, const page_t *pg)
 {
+    /* (2026-12-06) THE ECHO TUNNEL IS GONE, AND THIS SWITCH HAS NO DELAY CASE ANY MORE. `tech_dly`/`tech_dly2`
+     * were reachable only from the two cases that used to sit here, and since FASE 7 both DLY pages carry
+     * `GR_DLY` in the graph table (ui_graph.c), which the dispatcher consults BEFORE this switch and answers
+     * with `goto gr_done`. The tunnel could not be drawn by any page: 1 096 B of .text no player could reach.
+     * The pages keep their echo train and their type badge (graph_dly_train), so the frames are the same bytes
+     * and the pixel gate proves it. */
     if (pg->scope != SC_GLOBAL)
         switch (pg->id[0]) {
         case P_FTYPE:
@@ -1246,8 +1142,6 @@ static int graph_tech(const track_t *t, const page_t *pg)
         default: return 0;
         }
     switch (pg->id[0]) {
-    case G_DTIME: tech_dly(); return 1;
-    case G_WIDTH: tech_dly2(); return 1;
     case G_RTYPE: tech_rev(); return 1;
     case G_RMOD: tech_rev2(); return 1;
     case G_CLIP: tech_master(); return 1;

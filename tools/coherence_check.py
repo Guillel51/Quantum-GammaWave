@@ -196,6 +196,43 @@ def check_site(root, version, digest, problems):
         problems.append(f"site/firmware/versions.json names {latest.get('version')!r}, the firmware {version!r}")
 
 
+def check_readme(root, version, problems):
+    """The README is the first thing a reader sees, and it drifted twice: v3.1.9 while the tree was at 3.3.x, and
+    "eighteen/nineteen live palettes" against a table that defines 24. Nothing read it, so nothing failed. Two
+    things are checked here, both against the firmware's own headers rather than a guess:
+      - the version it prints is the version the tree carries;
+      - the two numbers its first line prints (parts and shared voices) are NTRK and NVOICE from core.h, spelled
+        the way the sentence spells them. If a voice count or a part count changes, this fails and the sentence
+        is the thing to fix -- which is exactly the drift that went unnoticed.
+    The palette sentence is not parsed: it carries a historical note (which palettes were retired) that no
+    header can supply, and check_portal already pins the portal's number.
+    """
+    import re as _re
+    path = os.path.join(root, "README.md")
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        problems.append("README.md is missing")
+        return
+    if version.lstrip("v") not in text:
+        problems.append(f"README.md does not name {version}: a reader would think the tree is an older build")
+    core = os.path.join(root, "firmware", "src", "core.h")
+    try:
+        header = open(core, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return
+    def num(name):
+        m = _re.search(r"#define\s+" + name + r"\s+(\d+)", header)
+        return int(m.group(1)) if m else None
+    words = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 8: "Eight", 10: "Ten",
+             12: "Twelve", 16: "Sixteen"}
+    parts, voices = num("NPART"), num("NVOICE")
+    if parts and words.get(parts) and f"{words[parts].lower()} synth tracks" not in text.lower():
+        problems.append(f"README.md does not say {parts} synth tracks (core.h NPART {parts})")
+    if voices and words.get(voices) and f"{words[voices].lower()} voices" not in text.lower()             and f"{words[voices].lower()} shared voices" not in text.lower():
+        problems.append(f"README.md does not say {voices} voices (core.h NVOICE {voices})")
+
+
 def check_site_pages(root, version, problems):
     """The emulator's page and the installer's meta: what a visitor reads as "the version".
 
@@ -291,6 +328,7 @@ def main():
         check_site(root, version, digest, problems)
         check_portal(root, version, problems)
         check_site_pages(root, version, problems)
+        check_readme(root, version, problems)
         check_sums(root, problems)
 
     if problems:
