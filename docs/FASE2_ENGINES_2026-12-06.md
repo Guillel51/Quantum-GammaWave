@@ -50,19 +50,23 @@ gate.
 Se mide con `tools/xip_audit.py` sobre el `felucca.elf` del CI (artefacto `ac791n-<sha>`): el tamaño de cada
 función de gráfico en `.text` y el total de la imagen. Un motor "cuesta" lo que suman sus funciones de dibujo.
 
-| Motor | Función(es) | Bytes |
+| Motor | Función(es) | Bytes en `.text` (ELF v3.3.15) |
 |---|---|---|
-| ANALOG | `graph_analog` + `graph_analog_flt` | a rellenar con el ELF de v3.3.15 |
-| VOICE | `graph_voice` | .. |
-| FM6 | `graph_fm6` + `graph_fm6env` | .. |
-| PHASE | `graph_phase` | .. |
-| WHEEL | `graph_wheel` | .. |
-| LOFI | `graph_lofi` | .. |
-| DRUM-X | `graph_colony` + `graph_grid` | .. |
-| NOISE | `graph_noise` | .. |
-| WTABLE | `graph_wtable` | .. |
-| ADDTV | `graph_additive` | .. |
-| RETRIG | `tech_retrig` | .. |
+| ANALOG | `graph_analog` + `graph_analog_flt` | 262 + **540** = **802** |
+| VOICE | `graph_voice` | 272 |
+| FM6 | `graph_fm6` + `graph_fm6env` | 2 056 + 672 = **2 728** |
+| PHASE | `graph_phase` | 816 |
+| WHEEL | `graph_wheel` | 62 |
+| LOFI | `graph_lofi` | 632 |
+| DRUM-X | `graph_colony` + `graph_grid` | 634 + 546 = **1 180** |
+| NOISE | `graph_noise` | 318 |
+| WTABLE | `graph_wtable` | 366 |
+| ADDTV | `graph_additive` | 62 |
+| RETRIG | `tech_retrig` (inlined en `graph_tech`, sin símbolo propio) | no medible por símbolo |
+
+Total de los diez motores: **7 160 B** de los 466 184 B de funciones en `.text` (1,5 %). El crecimiento de esta
+entrega es **+572 B** — `graph_analog_flt` (540 B) y BUZZ en `graph_voice` — y deja **2 886 B libres** (piso 2 560,
++338; ideal 4 096, −1 210, aceptado con razón en `tests/xip_snapshot.json`).
 
 ## 5. Lo que NO está hecho
 
