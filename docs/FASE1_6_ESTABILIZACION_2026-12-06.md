@@ -137,6 +137,13 @@ como frame y la comparación es por nombre, así que un frame nuevo es el barrid
 un barrido que se paró. Probado en HOST dos veces: con los 6126 nombres, `0 listed frame(s) missing` y código 0;
 quitando `AMBER_about.ppm`, `1 listed frame(s) missing` con el nombre y código 1.
 
+Confirmado en CI sobre `868e853d` (run `47664210009`, `workflow_dispatch`): `host tests` **success** con `ui pixels: 6126
+frames identical to the baseline` y `ALL HOST TESTS PASSED`, y el paso del baseline **success** con `ui pixels:
+6126 frames drawn, 6126 listed, 0 listed frame(s) missing, 0 new` más `6126 frames recorded in ui_pixels.txt`
+(el `git diff --stat` de la lista quedó vacío: el rebase reescribe el mismo contenido). Ese run es el mismo código
+de guardia que `c3512127`; el `host tests` de push sobre `868e853d` (run `47664100580`) fue **cancelado** por el
+propio dispatch —el grupo de concurrencia del workflow cancela el run anterior—, no fallado.
+
 **Pendiente de proceso, dicho como es:** el commit del bump de versión falla por diseño el test del conjunto
 de release (el paquete lo escribe el commit siguiente, `tag and publish`) y los workflows de `pages` y
 `coherence` no se dispararon solos sobre el commit de artefactos en v3.3.6. En ambas versiones hubo que
