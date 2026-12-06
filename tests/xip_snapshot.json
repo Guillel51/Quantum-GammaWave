@@ -13,7 +13,7 @@
   ".shstrtab": 115,
   ".strtab": 38270,
   ".symtab": 55040,
-  ".text": 576280,
+  ".text": 576392,
   "NULL": 0
  },
  "symbols": {
@@ -6635,7 +6635,7 @@
   },
   "graph_pop_plate": {
    "kind": "FUNC",
-   "size": 844
+   "size": 948
   },
   "graph_pop_sent": {
    "kind": "OBJECT",
@@ -12619,9 +12619,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.3.17: the trim of graph_analog_flt gave back 348 B of .text; 3234 B free, 686 B above the 2560 B floor.",
-  "free": 3234,
+  "accepted_below_ideal": "v3.3.18: +112 B for the depth on the preset card (graph_pop_plate); 3122 B free, 574 B above the 2560 B floor.",
+  "free": 3122,
   "ideal": 4096,
-  "under_ideal": 862
+  "under_ideal": 974
  }
 }
