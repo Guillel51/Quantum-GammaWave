@@ -11,9 +11,9 @@
   ".ram_text": 3792,
   ".ramdata": 3728,
   ".shstrtab": 115,
-  ".strtab": 38240,
-  ".symtab": 55008,
-  ".text": 575864,
+  ".strtab": 38253,
+  ".symtab": 55024,
+  ".text": 575880,
   "NULL": 0
  },
  "symbols": {
@@ -3671,7 +3671,7 @@
   },
   "draw_graph": {
    "kind": "FUNC",
-   "size": 5458
+   "size": 5474
   },
   "draw_graph.gr_key": {
    "kind": "OBJECT",
@@ -5537,6 +5537,10 @@
    "kind": "FUNC",
    "size": 180
   },
+  "fx_dly_armed": {
+   "kind": "OBJECT",
+   "size": 1
+  },
   "fx_dly_flush_if_ringing": {
    "kind": "FUNC",
    "size": 30
@@ -5555,7 +5559,7 @@
   },
   "fx_dly_train": {
    "kind": "FUNC",
-   "size": 324
+   "size": 336
   },
   "fx_ease": {
    "kind": "FUNC",
@@ -5659,7 +5663,7 @@
   },
   "fx_preset_flush": {
    "kind": "FUNC",
-   "size": 170
+   "size": 178
   },
   "fx_rev_service": {
    "kind": "FUNC",
@@ -6383,7 +6387,7 @@
   },
   "graph_dly_train": {
    "kind": "FUNC",
-   "size": 1796
+   "size": 1778
   },
   "graph_drift": {
    "kind": "FUNC",
@@ -12611,9 +12615,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "FASE 2: graph_levels spends 472 B of .text to draw DRUM's eight sound levels on LEVELS and LEVELS 2, two pages that drew nothing at all; the reserve stays above the 2560 B floor (3650 B free).",
-  "free": 3650,
+  "accepted_below_ideal": "FASE 1 FX 2: 16 B of .text publish fx_dly_armed and interpolate the delay's playhead; 3634 B free, 1086 B above the 2560 B floor.",
+  "free": 3634,
   "ideal": 4096,
-  "under_ideal": 446
+  "under_ideal": 462
  }
 }
