@@ -1,3 +1,23 @@
+## v3.3.4 — el árbol de v3.3.3, con la suite que sí corre
+
+Sin cambios de DSP: el firmware es el de v3.3.3 más la cadena de versión. Esta versión existe porque la
+atestación de v3.3.3 compila **el árbol de su etiqueta** (`32e90418`), que todavía tenía los tests rotos
+por la decodificación de presets bajo demanda; los tags no se mueven por diseño, así que esa atestación
+no era regenerable. `tests/release_due.py` reportaba los cinco arreglos como trabajo sin publicar.
+
+- **`preset_swap` mide contra el descriptor real.** Recorría `TP[i]` para todos los ids, incluidos
+  `P_E0..P_E7`, cuyos rangos los declara el descriptor del motor (`track_desc`). Ahora usa ése, y un
+  descriptor sin span (`max <= min`, el slot CUT de LOFI fuera de BYTE/FLOAT) no declara espacio de
+  valor: se salta, igual que el firmware. 311 presets sobre 16 motores, 0 fallos.
+- **`descdump` decodifica como la aplicación.** Llamaba `host_preset` con la firma vieja y leía
+  `DIGITAL_PRESETS[k]` como tabla de registros; ahora usa `host_rec()` y `preset_take_pk(&pr, 10u, k)`
+  (pack 10 = DIGITAL).
+- Los arreglos previos de la serie: anillo de 4 en `host_rec`, `preset_take_pk` en los tests que
+  decodifican, `preset_slots_test.py` desde el `= {` tras el atributo, y `settings_test` incluyendo
+  `felucca_tables.h` antes de `settings_persist.c`.
+- Medición de destino (AC791N, CI): XIP **576 400 B** de 584 306 (7 906 libres), RAM 79 728 de
+  98 304, pool con spare 9 312. Detalle y clase de cada número: `docs/RELEASE_v3.3.4_2026-12-06.md`.
+
 ## v3.3.3 — la biblioteca de fábrica deja de ocupar .bss, y las páginas FX cierran su auditoría
 
 La suma de los cambios de FASE 7 que quedaron sin publicar. Todo lo medido aquí es **HOST** (clang del

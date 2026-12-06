@@ -97,7 +97,7 @@ int main(void)
         printf(",\"presets\":[");
         for (k = 0; k < engine_library(en); k++) {   /* (1.6 audit) the browser's 200, no legacy (FASE 2: the
                                                       * list's index, the table's without the aliases) */
-            const preset_t *p = host_preset(en, eng_preset_nth(en, k));
+            const preset_t *p = host_rec(en, eng_preset_nth(en, k));
             printf("%s\n  {\"name\":", k ? "," : "");
             js_str(PR_NAME(p));
             for (i = 0; i < 8u; i++)
@@ -146,7 +146,9 @@ int main(void)
         printf("%s%d", k ? "," : "", DRUM_LANE_NOTE[k]);
     printf("],\n\"FM4\":{\"presets\":[");             /* DIGITAL (retired): its presets and conversions (fm4_convert.c) */
     for (k = 0; k < FM4_NPRESETS; k++) {
-        const preset_t *p = &DIGITAL_PRESETS[k];
+        preset_t pr;                                  /* (3.3.3) decoded on demand, not kept in .bss */
+        const preset_t *p = &pr;
+        preset_take_pk(&pr, 10u, k);                  /* pack entry 10: DIGITAL (engines.c PACK_OF_ENG) */
         printf("%s\n {\"name\":", k ? "," : "");
         js_str(PR_NAME(p));
         for (i = 0; i < 8u; i++)

@@ -67,9 +67,10 @@ static void dirty_fill(track_t *t, uint32_t salt)
 {
     uint32_t i;
     for (i = 0; i < P_COUNT; i++) {
-        int32_t lo = TP[i].min, hi = TP[i].max, span = hi - lo;
+        const param_desc_t *d = track_desc(t, i);   /* P_E0..P_E7: the engine's, not TP's */
+        int32_t lo = d->min, hi = d->max, span = hi - lo;
         int32_t v = lo + (int32_t)((i * 37u + salt * 101u) % (uint32_t)(span ? span + 1 : 1));
-        if (v == TP[i].def && span)
+        if (v == d->def && span)
             v = lo + (int32_t)((uint32_t)(v - lo + 1u) % (uint32_t)(span + 1));
         t->p[i] = (int16_t)v;
     }
@@ -103,7 +104,12 @@ static void test_reset(void)
             memcpy(b, t->p, sizeof b);
             cases++;
             for (i = 0; i < P_COUNT; i++) {
-                int32_t lo = TP[i].min, hi = TP[i].max;
+                const param_desc_t *pd = track_desc(t, i);   /* P_E0..P_E7: the engine's, not TP's */
+                int32_t lo = pd->min, hi = pd->max;
+                /* a descriptor with no span declares no value (LOFI's CUT slot outside BYTE/FLOAT is LOFI_NONE):
+                 * there is no range to leave, and the firmware guards it the same way (d->max > d->min) */
+                if (hi <= lo)
+                    continue;
                 if (b[i] < lo || b[i] > hi) {
                     snprintf(d, sizeof d, "engine %u preset %u: p[%u]=%d outside [%d,%d]", e, pi, i, b[i], lo, hi);
                     ck("preset load leaves every parameter in range", 0, d);
