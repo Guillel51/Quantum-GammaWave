@@ -82,6 +82,16 @@ static int host_rom_read(uint32_t k, uint8_t *pk)
     return 0;
 }
 static void host_rom_bank(void) { fm6_bank_used = (1u << FM6_ROMBANK_N) - 1u; fm6_bank_read = host_rom_read; }
+/* (3.3.3) the factory library is decoded, not an array of records: this test keeps its own ring of four
+ * (as tests/hostsim.c does), so two sounds can be held at once in a comparison */
+static preset_t host_rec_ring[4];
+static uint32_t host_rec_at;
+static preset_t *host_rec(const engine_t *en, uint32_t i)
+{
+    preset_t *p = &host_rec_ring[host_rec_at++ & 3u];
+    preset_take(p, en, i);
+    return p;
+}
 static void host_preset(track_t *t, uint32_t e, uint32_t pi)
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
@@ -319,7 +329,11 @@ static void dump(void)
     for (e = 0; e < NENGINES; e++) {
         const engine_t *en = ENGINES[e];
         for (i = 0; i < en->npresets; i++) {
-            const preset_t *p = host_preset(en, i);
+            /* (3.3.3) the record under test lives here, not in the decode ring: the duplicate scan below
+             * decodes other presets, and a ring of four would hand back this slot again */
+            preset_t cur;
+            preset_take(&cur, en, i);
+            const preset_t *p = &cur;
             printf("{\"engine\":");
             jstr(en->name);
             printf(",\"index\":%u,\"name\":", (unsigned)i);
@@ -369,7 +383,7 @@ int main(int argc, char **argv)
         if (!n)
             continue;
         for (i = 0; i < n; i++) {
-            const preset_t *p = host_preset(en, i);
+            const preset_t *p = host_rec(en, i);
             int32_t peak;
             double rms, hot;
             total++;
@@ -388,7 +402,7 @@ int main(int argc, char **argv)
             for (k = 0; k < i; k++)
                 if (strcmp(PR_NAME(p), PRN_OFS(en, k)) == 0) e_dupn++;
             for (k = 0; k < i; k++)
-                if (same_as(p, host_preset(en, k))) {
+                if (same_as(p, host_rec(en, k))) {
                     e_dupp++;
                     printf("  duplicate: %-8s %-16s has the parameters of %s\n", en->name, PR_NAME(p), PRN_OFS(en, k));
                 }
