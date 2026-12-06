@@ -235,12 +235,14 @@ static void presets(void)
         int16_t p[P_COUNT];
         uint8_t v[FP_SIZE + 1u];
         uint32_t i;
+        preset_t rec;                   /* (3.3.3) DIGITAL's library is decoded on demand: slot 10 of the pack */
+        preset_take_pk(&rec, 10u, k);
         for (i = 0; i < P_COUNT; i++)
             p[i] = TP[i < P_E0 ? i : 0].def;
         fm4_preset_values(p, k);
         ok &= fm4_convert(p, v) == FM4_TO_FM6[k] && p[P_E7] == FM4_TO_FM6[k] && !p[P_E0] && !p[P_E6];
-        for (i = 0; i < 10u && PR_NAME(&DIGITAL_PRESETS[k])[i]; i++)
-            names &= v[FP_NAME + i] == (uint8_t)PR_NAME(&DIGITAL_PRESETS[k])[i];
+        for (i = 0; i < 10u && PR_NAME(&rec)[i]; i++)
+            names &= v[FP_NAME + i] == (uint8_t)PR_NAME(&rec)[i];
     }
     check("presets: each converts to PTCH = the FM6 preset that covers it, the macros neutral", ok);
     check("presets: the patch is named after the DIGITAL preset", names);
