@@ -77,7 +77,18 @@ def sections(elf):
 
 
 def symbols():
-    """{name: (size, section, kind)} from the syms file the build already writes"""
+    """{name: (size, section, kind)} from the syms file the build already writes.
+
+    (2026-12-06) THE SYMBOLS AND THE TREE MUST COME FROM THE SAME LINK, OR THE CAPS LIE. Measuring v3.3.6, this
+    tool read a `build/felucca.syms` left over from the v3.3.5 image next to a tree that no longer defined a
+    function: the stale symbol became "unattributed", one module dropped 1 096 B and the leftover bucket grew by
+    exactly as much, so the report accused a module of growing when nothing had. A measurement that silently
+    mixes two builds is worse than none: it refuses instead.
+    """
+    elf = ROOT / "build" / "felucca.elf"
+    if SYMS.exists() and elf.exists() and SYMS.stat().st_mtime + 1 < elf.stat().st_mtime:
+        raise SystemExit(f"budget: {SYMS.name} is older than {elf.name} -- regenerate it from this ELF "
+                         f"(llvm-objdump -t build/felucca.elf > build/felucca.syms) before reading the caps")
     found = {}
     if not SYMS.exists():
         return found

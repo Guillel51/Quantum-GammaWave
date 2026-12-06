@@ -1,3 +1,22 @@
+## v3.3.6 — XIP que se puede gastar: el túnel de eco que ninguna página dibujaba
+
+Cambio de firmware. El ahorro no viene de una estimación en HOST ni de mover un umbral: viene de código que
+seguía enlazado y no podía ejecutarse.
+
+- **`tech_dly`, `tech_dly2` y `dly_tunnel` eran inalcanzables.** `graph_tech` (ui_tech.c) tenía dos casos,
+  `G_DTIME` y `G_WIDTH`, que los llamaban. Desde FASE 7 las dos páginas DLY llevan `GR_DLY` en `GR_TAB`
+  (ui_graph.c), y el despachador consulta esa tabla **antes** del switch y sale con `goto gr_done`: los dos
+  casos no se ejecutaban nunca y `dly_tunnel` medía 1096 B en el ELF AC791N. Se van las tres funciones, sus dos
+  casos y los dos estáticos de la pulsación (`dly_was`, `dly_hit`).
+- **Nada visible cambia, y está medido.** El barrido completo (`ui_render build/ui_new build/ui_slot`) escribe
+  6126 frames y `tests/ui_pixels.py` contesta `6126 frames identical to the baseline`: ni un píxel distinto en
+  24 paletas. `ui_render --fxicons` sigue en verde (40 ok, 0 FAIL), que es el gate que vigila el emblema de
+  DELAY que sí se dibuja (`graph_dly_train`).
+- **El README vuelve a tener quien lo lea.** Decía `v3.3.4` con el árbol en `v3.3.5`, y antes había dicho
+  `v3.1.9` durante semanas: nadie lo comprobaba. `tools/coherence_check.py` gana `check_readme`, que exige que
+  el README nombre la versión del firmware y que sus números de partes y voces sean `NPART` y `NVOICE` leídos de
+  `firmware/src/core.h` — no copiados a mano. Con el README viejo falla; con este pasa.
+
 ## v3.3.5 — el emblema de DELAY vuelve al panel, y el gate que lo mide no se toca
 
 Cambio de firmware: las páginas **DLY 1/3 y 2/3** volvían a no decir qué efecto son. La causa no era el test:
