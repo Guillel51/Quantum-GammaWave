@@ -1094,7 +1094,17 @@ static void setup(int s)
     }
     case S_DIST_PAGE: TSEL->p[P_DIST] = 70; TSEL->p[P_DTYPE] = 2; TSEL->p[P_DTONE] = 20; go_title("DIST"); break;
     /* (JIANT 0.5) the technical graphs (ui_tech.c) */
-    case S_DLY2: song.g[G_WIDTH] = 90; song.g[G_DPIT] = 5; song.g[G_DSPRY] = 60; go_title("DLY 2"); break;
+    case S_DLY2: {                                  /* (3.3.4) go_title() searches the FAMILY the UI is in and this
+                                                     * file starts at HOME, so "DLY 2" landed on HOME and the frame
+                                                     * lied (the same note S_TILT carries). By graph, then by KNOB 1. */
+        uint32_t i;
+        song.g[G_WIDTH] = 90; song.g[G_DPIT] = 5; song.g[G_DSPRY] = 60;
+        go_page(GR_DLY);
+        for (i = 0; i < NPAGES; i++)
+            if (PAGES[i].graph == GR_DLY && PAGES[i].id[0] == G_WIDTH)
+                ui.page = (uint8_t)i;
+        break;
+    }
     /* (FASE 1/3) ECHO FIELD: the third DELAY page, with the tail it draws (FEEDBACK, WIDE, SPRAY, PING-PONG on) */
     case S_DLY3: song.g[G_DFDBK] = 96; song.g[G_DMIX] = 90; song.g[G_WIDTH] = 100; song.g[G_DSPRY] = 40;
                  song.g[G_DPING] = 1; song.g[G_DTYPE] = 0; go_title("DLY 3"); break;
@@ -1220,7 +1230,7 @@ static void setup(int s)
         song.g[G_SLMODE] = 2; song.g[G_SLPLEN] = 12; sl_ui_step = 2; go_title("SL PITCH");
         break;
     }
-    case S_DLY: go_title("DLY"); break;
+    case S_DLY: go_page(GR_DLY); break;             /* (3.3.4) by graph, not by title: see S_DLY2 */
     case S_SCL_SCALE:                        /* (2.8) the SCL tools: a pentatonic (the D1 case), the chords of
                                               * a major key, its voicings, dorian's intervals, a progression and
                                               * the twelve keys of CHR (the widest grid) */
@@ -3165,6 +3175,33 @@ static int home_main(void)
  * from `ui.frame & 3`, a four-frame sawtooth, so the rings stepped 1..3 px 25 times a second. This pins the
  * property that was broken, on the two pages that showed it: with the bus at a constant level two frames are the
  * SAME pixels, and the emblem still answers a change in the bus (fx_dly_gen is the repeat fx.c publishes). */
+/* (3.3.4) THE EMBLEM'S PLATE MOVED WITH THE PANEL. The window was (202,158)-(230,186), from a layout whose panel
+ * foot sat near y=190; the badge is a 22 px plate at the panel's corner (ui_tech.c: TK_X1 - TK_EMB - 3 ..,
+ * TK_Y1 - TK_EMB - 1, with TK_X1 = 10 + 220, TK_Y0 = 8, TK_Y1 = 112): x 205..227, y 89..111. Every frame in the
+ * old box compared two blank regions, so "nothing moves" passed for free and "it answers the bus" could never pass.
+ * The window is stated here once, padded by 6 px -- but the check below does not trust it: it takes the bounding
+ * box of the pixels that actually change and requires that box to sit inside this plate. A page that moves ink
+ * elsewhere fails, and a page that draws the badge somewhere else says so in the printed box instead of passing. */
+#define AN_EMB_X0 199
+#define AN_EMB_Y0 83
+#define AN_EMB_X1 235
+#define AN_EMB_Y1 118
+static void an_box_bbox(int32_t *bx0, int32_t *by0, int32_t *bx1, int32_t *by1, uint32_t *count)
+{
+    int32_t x, y;
+    *count = 0;
+    *bx0 = *by0 = 240;
+    *bx1 = *by1 = -1;
+    for (y = 0; y < 240; y++)
+        for (x = 0; x < 240; x++)
+            if (host_screen[y * 240u + (uint32_t)x] != anA[y * 240u + (uint32_t)x]) {
+                if (x < *bx0) *bx0 = x;
+                if (y < *by0) *by0 = y;
+                if (x > *bx1) *bx1 = x;
+                if (y > *by1) *by1 = y;
+                (*count)++;
+            }
+}
 static uint32_t an_box_diff(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
     int32_t x, y;
@@ -3209,7 +3246,7 @@ static int fxicons_main(void)
             for (h = 0; h < 5u; h++) {             /* five frames 40 ms apart, as the panel draws them */
                 fm1_ms += 40u;
                 draw(s);
-                n += an_box_diff(202, 158, 230, 186);
+                n += an_box_diff(AN_EMB_X0, AN_EMB_Y0, AN_EMB_X1, AN_EMB_Y1);
             }
         }
         snprintf(what, sizeof what, "%s: with the bus silent the emblem is the same pixels over five frames, "
@@ -3217,7 +3254,7 @@ static int fxicons_main(void)
         an_check(what, n == 0u, n);
         n = 0;
         {
-            uint32_t out = 0, in = 0;
+            uint32_t out = 0, in = 0, bx0 = 240, by0 = 240, bx1 = 0, by1 = 0, cnt = 0;
             song.g[G_DMIX] = 90;                   /* and now the bus is running: the train is allowed to move */
             pal(UI_QUANTUM_INDEX);
             for (f = 0; f < NPALETTES; f++) {
@@ -3231,10 +3268,16 @@ static int fxicons_main(void)
                 an_shot();
                 fm1_ms += 40u;
                 draw(s);
-                in += an_box_diff(202, 158, 230, 186);
-                out += (uint32_t)an_box_diff(0, 0, 240, 240) - (uint32_t)an_box_diff(202, 158, 230, 186);
+                an_box_bbox(&bx0, &by0, &bx1, &by1, &cnt);
+                if (cnt) {
+                    in += cnt;
+                    if (bx0 < AN_EMB_X0 || by0 < AN_EMB_Y0 || bx1 > AN_EMB_X1 || by1 > AN_EMB_Y1)
+                        out += cnt;
+                }
             }
             song.g[G_DMIX] = 90;
+            printf("fxanim: %s: the pixels that move are in [%d,%d]-[%d,%d] (plate [%d,%d]-[%d,%d])\n",
+                   P[k].name, bx0, by0, bx1, by1, AN_EMB_X0, AN_EMB_Y0, AN_EMB_X1, AN_EMB_Y1);
             snprintf(what, sizeof what, "%s: and with the bus running nothing moves outside its plate", P[k].name);
             an_check(what, out == 0u && in > 0u, out);
         }
@@ -3245,7 +3288,10 @@ static int fxicons_main(void)
         an_shot();
         fx_dly_gen = 5;                            /* the next repeat of the train: the emblem must answer it */
         draw(s);
-        n = an_box_diff(202, 158, 230, 186);
+        {   uint32_t bx0, by0, bx1, by1;
+            an_box_bbox(&bx0, &by0, &bx1, &by1, &n);
+            printf("fxanim: %s: the live repeat changes [%u,%u]-[%u,%u]\n", P[k].name, bx0, by0, bx1, by1);
+        }
         snprintf(what, sizeof what, "%s: and it answers the live repeat (fx_dly_gen)", P[k].name);
         an_check(what, n > 20u, n);
         fx_dly_gen = 2;

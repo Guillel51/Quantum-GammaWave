@@ -105,7 +105,9 @@ static int eng_by_name(const char *n)
 /* engine e, its preset pi, EDIT knob k forced to v: the note rendered into buf; fills rms and zcr */
 static void render(uint32_t e, uint32_t pi, int k, int v, double *rms, double *zcr)
 {
-    const preset_t *pr = ENGINES[e]->presets + pi;
+    preset_t pr_;                                     /* (3.3.4) decoded, not read out of the offset table */
+    const preset_t *pr = &pr_;
+    preset_take(&pr_, ENGINES[e], pi);
     uint32_t b, i, n = 0, xc = 0;
     double acc = 0;
     host_tracks_init();
@@ -113,7 +115,9 @@ static void render(uint32_t e, uint32_t pi, int k, int v, double *rms, double *z
     trk[0].preset = 0;
     for (i = 0; i < 8u; i++)
         trk[0].p[P_E0 + i] = ENGINES[e]->edit[i].def;
-    for (i = 0; i < 8u && (pr->x[i].id || i == 0u); i++)
+    /* (3.3.4) x[] is SIX entries. Reading to 8 walked past it -- harmless while pr pointed into the big factory
+     * table, a read past a stack record once the preset is decoded on demand */
+    for (i = 0; i < (uint32_t)(sizeof pr->x / sizeof pr->x[0]) && (pr->x[i].id || i == 0u); i++)
         if (pr->x[i].id) {
             uint32_t id = pr->x[i].id - 1u;
             trk[0].p[id] = (int16_t)clamp(pr->x[i].v, TP[id].min, TP[id].max);
@@ -182,7 +186,9 @@ int main(void)
             int found = 0;
             for (ee = 0; ee < NENGINES && !found; ee++)
                 for (nn = ENGINES[ee]->npresets, pp = 0; pp < nn && !found; pp++) {
-                    const preset_t *pr = ENGINES[ee]->presets + pp;
+                    preset_t pr_;
+                    const preset_t *pr = &pr_;
+                    preset_take(&pr_, ENGINES[ee], (uint32_t)pp);
                     for (kk = 0; kk < 6; kk++)
                         if (pr->x[kk].id == want[w] + 1 && pr->x[kk].v == val[w]) {
                             found = 1;
@@ -224,8 +230,10 @@ int main(void)
         uint32_t pi, n;
         if ((e = eng_by_name("LOFI")) >= 0)
             for (n = ENGINES[e]->npresets, pi = 0; pi < n; pi++) {
-                const preset_t *pr = ENGINES[e]->presets + pi;
-                for (k = 0; k < 8; k++)
+                preset_t pr_;
+                const preset_t *pr = &pr_;
+                preset_take(&pr_, ENGINES[e], pi);
+                for (k = 0; k < (int)(sizeof pr->x / sizeof pr->x[0]); k++)
                     if (pr->x[k].id == P_E0 + 1 && pr->x[k].v == 7)
                         used_wave++;
             }

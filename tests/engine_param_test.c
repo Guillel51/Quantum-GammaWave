@@ -160,8 +160,10 @@ static void render_preset(uint32_t e, uint32_t pi, int32_t *peak, double *rms, d
     host_preset(&trk[0], e, pi);
     {   /* (FASE 7) the preset's x[] as ui.c applies it on load (ids below P_E0), so a LEVEL set there is
          * measured; the knob audit then overrides LEVEL to compare every preset at one level */
-        const preset_t *pr = ENGINES[e]->presets + pi;
+        preset_t pr_;                                 /* (3.3.4) decoded, not read out of the offset table */
+        const preset_t *pr = &pr_;
         uint32_t k;
+        preset_take(&pr_, ENGINES[e], pi);
         for (k = 0; k < 6u; k++)
             if (pr->x[k].id && pr->x[k].id - 1u < P_E0)
                 trk[0].p[pr->x[k].id - 1u] = (int16_t)clamp(pr->x[k].v, TP[pr->x[k].id - 1u].min,

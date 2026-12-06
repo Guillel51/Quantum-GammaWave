@@ -176,7 +176,7 @@ int main(void)
         v[b] = dt;
         sum += dt;
         if (dt > deadline) late++;
-        pk = peak_of(out, 2u * CTL);
+        pk = peak_of(out, CTL);             /* (3.3.4) peak_of walks the stereo buffer: n is frames, not samples */
         if (pk >= 32767) rail++;
         if (!pk) silent++;
         if ((uint32_t)pk > pkmax) pkmax = (uint32_t)pk;
@@ -203,8 +203,8 @@ int main(void)
             trk[k].p[P_MUTE] = k != p;
         for (i = 0; i < 4u; i++)                    /* the FX returns of the others still ring for a block */
             mix_block(out, CTL);
-        rms[p] = rms_of(out, 2u * CTL);
-        printf("load: solo T%u  rms %7.1f  peak %6d\n", p + 1u, rms[p], peak_of(out, 2u * CTL));
+        rms[p] = rms_of(out, CTL);
+        printf("load: solo T%u  rms %7.1f  peak %6d\n", p + 1u, rms[p], peak_of(out, CTL));
     }
     check("every one of the five parts carries signal on its own output",
           rms[0] > 100.0 && rms[1] > 100.0 && rms[2] > 100.0 && rms[3] > 100.0 && rms[4] > 100.0);
@@ -214,7 +214,7 @@ int main(void)
         trk[p].p[P_MUTE] = 1;
     for (i = 0; i < 3u; i++)
         mix_block(out, CTL);
-    pk = peak_of(out, 2u * CTL);
+    pk = peak_of(out, CTL);                 /* (3.3.4) frames, not samples: the helper already doubles */
     printf("load: buses with every part muted  peak %d\n", pk);
     check("the sends still feed the FX buses with every part silent", pk > 200);
     for (p = 0; p < NPART; p++)

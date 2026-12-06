@@ -325,8 +325,10 @@ static void health(void)
         int32_t peak = 0;
         uint32_t cnt = 0;
         int16_t e[8];
+        preset_t pr_;                                 /* (3.3.4) decoded, not read out of the offset table */
+        preset_take(&pr_, ENGINES[eng_wavetable()], pi);
         for (i = 0; i < 8u; i++)
-            e[i] = ENGINES[eng_wavetable()]->presets[pi].e[i];
+            e[i] = pr_.e[i];
         setup(e);
         for (i = 0; i < 10u; i++)                        /* C4..F5: hundreds of cycles a second, so the
                                                           * average over a window is the DC */
