@@ -13,7 +13,7 @@
   ".shstrtab": 115,
   ".strtab": 38253,
   ".symtab": 55024,
-  ".text": 575880,
+  ".text": 576040,
   "NULL": 0
  },
  "symbols": {
@@ -4655,7 +4655,7 @@
   },
   "filter_pass": {
    "kind": "FUNC",
-   "size": 268
+   "size": 234
   },
   "fl_cnt": {
    "kind": "OBJECT",
@@ -6423,7 +6423,7 @@
   },
   "graph_filter": {
    "kind": "FUNC",
-   "size": 590
+   "size": 758
   },
   "graph_fm6": {
    "kind": "FUNC",
@@ -6443,7 +6443,7 @@
   },
   "graph_fx": {
    "kind": "FUNC",
-   "size": 1982
+   "size": 2010
   },
   "graph_fx.CH_ICON": {
    "kind": "OBJECT",
@@ -12615,9 +12615,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "FASE 1 FX 2: 16 B of .text publish fx_dly_armed and interpolate the delay's playhead; 3634 B free, 1086 B above the 2560 B floor.",
-  "free": 3634,
+  "accepted_below_ideal": "FASE 1 FX 2 (v3.3.13): the filter surface, the softer meter curve and the battery bolt spend .text; the reserve stays 1000+ B above the 2560 B floor.",
+  "free": 3474,
   "ideal": 4096,
-  "under_ideal": 462
+  "under_ideal": 622
  }
 }
