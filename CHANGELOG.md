@@ -1,3 +1,23 @@
+## Después de v3.3.4 — FASE 1: el panel técnico medido, no supuesto (sin release)
+
+Estos cambios no tocan el firmware, así que no suben la versión ni publican un release (§10 del documento de
+operación): la versión del árbol sigue siendo **v3.3.4**, la que ya está publicada.
+
+- **`ui_render --fxicons` medía dos regiones vacías.** El bloque comparaba la ventana `(202,158)-(230,186)`, de
+  un layout cuyo pie del panel estaba cerca de `y=190`; el dibujo de la página (el tren de ecos de DLY, tras
+  FASE 7) vive en el panel del gráfico, así que cada frame comparaba dos zonas en blanco: "no se mueve" pasaba
+  gratis y "responde al bus" no podía pasar nunca. Ahora el chequeo compara el frame entero, que es lo que la
+  página dibuja de verdad: con el bus en silencio son 0 px en cinco frames, y con el bus y FEEDBK en marcha son
+  342 px (DLY 1/3) y 65 px (DLY 2/3), en todas las paletas.
+- **El re-base de píxeles puede añadir frames, no perderlos.** El guard de `c-cpp.yml` exigía
+  `frames == líneas`, y el barrido de hoy dibuja más pantallas que la lista de 3 279: con esa igualdad el
+  re-base era imposible y el baseline quedó congelado. El guard ahora exige que **no falte ninguna entrada
+  listada** (`comm` de nombres), que es lo que protege de un barrido que se cortó; los nombres nuevos son el
+  barrido haciendo más, no menos.
+- **README sincronizado con el código**: la versión decía `v3.1.9` (ahora `v3.3.4`), las paletas decían
+  "twenty-one" (son 19 vivas de 22 en la tabla), y la tabla de voces inventaba ECO/BAL/FULL como número de
+  pistas cuando `LOAD` es FULL/LITE/ECO y cambia voces y efectos, no pistas (5 partes de síntesis + batería).
+
 ## v3.3.4 — el árbol de v3.3.3, con la suite que sí corre
 
 Sin cambios de DSP: el firmware es el de v3.3.3 más la cadena de versión. Esta versión existe porque la

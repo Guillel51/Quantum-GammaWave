@@ -6,7 +6,7 @@
 
 **Five synth tracks and a drum machine. Twelve voices. Ten engines. One M-VAVE FM-1.**
 
-`v3.1.9` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
+`v3.3.4` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
 
 [**Portal**](https://guillel51.github.io/Quantum-GammaWave/) ·
 [**Web Emulator**](https://guillel51.github.io/Quantum-GammaWave/emulator/) ·
@@ -38,7 +38,9 @@ It is one ecosystem built around that firmware:
 | **[Portal](https://guillel51.github.io/Quantum-GammaWave/)** | current screens, download, documentation, preview channel |
 
 The identity is part of the instrument: a 240 × 240 panel drawn entirely by the firmware, twenty-one live
-palettes (each a set of named roles, not a colour filter), a starfield and orbital HOME that answers the tracks,
+palettes (24 defined in the table, AMBER, ICE and VIOLET retired; each a set of named roles, not a
+colour filter), a starfield
+and orbital HOME that answers the tracks,
 and one type and one grid across every page. None of it is a bitmap pasted from a design tool — the pixels are
 code.
 
@@ -80,11 +82,14 @@ an old project loads the sound it saved: 311 entries in the engine tables, count
 
 ## Voices, tracks and CPU
 
-| Setting | Tracks | Notes |
-|---|---|---|
-| **ECO** | 4 | the lightest: fewer parts, no chorus, the slicer off, every reverb a spring |
-| **BAL** | 5 | the middle setting |
-| **FULL** | 6 | all six parts, the full effects chain |
+The instrument has **five synth parts** (`NPART 5`) plus the drum lane, and **twelve voices** shared by all of
+them. `LOAD` changes how much the unit renders, never how many tracks exist:
+
+| Setting | Voices and effects |
+|---|---|
+| **FULL** | everything as set: the full effects chain, animation on, 8 voices across the tracks |
+| **LITE** | no animation, SHIMMER and CLOUD play as ROOM, RESO as SPRING |
+| **ECO** | as LITE plus: every reverb is a spring, no slicer, no chorus, at most 4 voices per synth part and 6 between all tracks |
 
 Twelve voices are shared by the parts, with psychoacoustic stealing: a released tail about to die goes first,
 then the quietest note, and the lowest held note of a POLY part is protected. The policy is selectable
