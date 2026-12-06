@@ -87,13 +87,24 @@ jobs:
       # dispatch of this workflow produces the re-based `tests/ui_pixels.txt` as an artifact instead of asking
       # for a laptop build. A push never runs this step, and the list is only rewritten when the sweep wrote a
       # frame for every entry it already has: a sweep that stopped early would otherwise delete frames.
+      #
+      # (3.3.4) THE GUARD ASKS WHAT IT MEANS, NOT FOR EQUAL NUMBERS. It required `frames == lines`, and a sweep
+      # that adds screens (this tree draws frames the old list never had) can never satisfy it, so the re-base
+      # was impossible and the list stayed frozen from before FASE 7. What the guard protects is that no entry
+      # is lost: every name in the list must still have its frame. New names are the sweep doing more, not less.
       - name: UI pixel baseline, from this runner (dispatch only)
         if: ${{ always() && github.event_name == 'workflow_dispatch' }}
         run: |
           set -eu
           frames=$(ls build/ui_new/ppm/*.ppm | wc -l)
           lines=$(grep -c . tests/ui_pixels.txt)
-          [ "$frames" = "$lines" ] || { echo "::error::$frames frames against $lines listed: the sweep did not finish, the list is left alone"; exit 1; }
+          missing=$(comm -23 <(awk '{print $1}' tests/ui_pixels.txt | sort) \
+                              <(ls build/ui_new/ppm | sed 's/\.ppm$//' | sort) | wc -l)
+          if [ "$frames" -lt "$lines" ] || [ "$missing" != 0 ]; then
+            echo "::error::$frames frames against $lines listed, $missing listed frame(s) missing: the sweep did not finish, the list is left alone"
+            exit 1
+          fi
+          echo "$frames frames, $lines listed, 0 missing: re-basing"
           python3 tests/ui_pixels.py build/ui_new/ppm --update
           git diff --stat tests/ui_pixels.txt
       - uses: actions/upload-artifact@v4
