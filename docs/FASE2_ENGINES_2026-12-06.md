@@ -73,9 +73,18 @@ entrega es **+572 B** — `graph_analog_flt` (540 B) y BUZZ en `graph_voice` —
 - Los diez motores **no** se han rediseñado página por página: se corrigió el despacho de los dos que perdían
   páginas enteras y se les dio su gráfico. No hay gráficos nuevos para las páginas EDIT de FM6, PHASE, WHEEL, LOFI,
   DRUM-X, NOISE, WTABLE y ADDTV más allá de los que ya tenían, ni se ha verificado una por una su reactividad.
-- **RETRIG** sí tiene dibujo (`tech_retrig`, alcanzado por `graph_tech` con `id[1] == 0xFF`): el informe anterior lo
-  dio por vacío sin comprobarlo. Lo que falta es la prueba de que reacciona y una captura que lo enseñe; no está
-  verificado en esta sesión.
+- **RETRIG** sí tiene dibujo, y ahora está **capturado**. Las pantallas ya existían en el barrido (`retrig_note` y
+  `retrig_free`, `tests/ui_render.c:1120`: motor LOFI, `P_E1 = RW_BYTE`, `P_E2 = 4`, `P_LRTRG` 0 o 1, título
+  "RETRIG"), así que no hubo que añadir ninguna: se renderizan en las seis paletas y pasan el lint como el resto.
+  Lo que faltaba era la imagen. Las dos capturas están en `docs/fx_2026-12-06/`:
+
+  - `retrig_note_v3.3.17.png` — `T.CLK: NOTE`, rótulo **RESTARTS AT EVERY NOTE**: cuatro rampas de sierra que
+    vuelven arriba en cada nota, con la marca de reinicio y el tick de nota (cian) bajo cada una.
+  - `retrig_free_v3.3.17.png` — `T.CLK: FREE`, rótulo **RUNS ON: THE NOTE JOINS IT**: una sola rampa continua de
+    lado a lado y sus marcas sobre ella.
+
+  Ambas salen de `build/ui_new/ppm/AMBER_retrig_*.ppm` (barrido v3.3.17), ampliadas ×2 sin suavizado. El dibujo
+  es `tech_retrig`, al que se llega por `graph_tech` (caso `P_LRTRG` con `id[1] == 0xFF`).
 - La matriz automática de reactividad (el `--engpages` retirado) queda pendiente.
 - Instalador y emulador: se actualizan con el mismo paquete que la release (el workflow `tag-and-publish`); la
   comprobación es `tools/coherence_check.py` y `tools/site_check.py`, y sus resultados van en el informe.
