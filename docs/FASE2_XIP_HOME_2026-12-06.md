@@ -54,3 +54,19 @@ Entregado: la auditoría de XIP con sus números, el defecto real de HOME y su p
 - LEVELS/SYNC/VOICE: LEVELS recibió `graph_levels` (v3.3.11); SYNC ya estaba dibujada por título; VOICE sigue con
   `graph_glide` y no se rediseñó en esta pasada.
 - WASM/emulador: no verificados (sin emsdk en esta máquina).
+
+
+## 6. Estado al cerrar la fase (v3.3.16, 2026-12-06)
+
+Lo que estaba pendiente en §2 y lo que es ahora:
+
+| pendiente | estado |
+|---|---|
+| VISUALIZER: banda galáctica | **corregido en v3.3.16**: `gw_viz_milky` escribía en las columnas 2 y 236, fuera del panel (4..235); ahora 5..233 |
+| VISUALIZER: coste | **medido en v3.3.16** (`ui_render --cost`, HOST x86): 780 µs/frame, la más cara de HOME por 6 µs sobre MAIN |
+| HOME MAIN: corona, órbitas, profundidad, partículas | **no cambiado**: la escena ya tiene corona giratoria, fulgor, fulguraciones, arcos de atmósfera, anillos y polvo (gw_star, gw_planet, gw_ring_*, gw_embers); lo que falta es criterio de arte, no código ausente. No se tocó para no romper 6 182 frames sin una dirección visual acordada |
+| OVERVIEW / MIXER / PERFORMANCE: costuras de 88 filas | **verificado por el gate, no por ojo**: 4 194 861 mediciones de alineación en 73 lugares, 0 desalineadas, con `home_overview`, `home_mix`, `home_perf` y `mixer` en el barrido; los dos pases del visualizador son 26..113 y 114..201 por construcción (`top_y = pass ? 114 : 26`, 88 filas) |
+| EDIT: los diez motores | los dos que perdían páginas enteras están corregidos (v3.3.15: ANALOG FLT y VOICE TONE); los otros ocho conservan sus gráficos. Sigue **pendiente** el repaso página por página con reactividad medida |
+| Cabecera: reducir apenas | **no hecho**: los glifos de la barra miden 16 px y no hay cuerpo menor en el set; reducirlo pide cambiar la tipografía de la barra, y eso no es un ajuste sutil |
+| `tests/run_tests.sh` completo | **no ejecutado** en esta sesión: se corrieron los modos de `ui_render` (`--cost`, `--planets`, barrido con lint) y el barrido de píxeles, no la suite entera |
+| WASM / emulador | **bloqueado**: no hay emsdk en esta máquina; el workflow `emulator.yml` lo construye en CI |
