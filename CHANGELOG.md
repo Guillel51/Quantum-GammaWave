@@ -1,3 +1,20 @@
+## v3.3.15 — ANALOG > FLT tiene su propio gráfico, y VOICE deja de perder BUZZ
+
+Cambio de firmware. Auditoría de las tres páginas EDIT de cada motor, buscando las que no dibujan nada propio.
+
+- **ANALOG > FLT (EDIT 2).** El despachador sólo respondía a `pg->id[0] == P_E0`; EDIT 2 (CUT, RES, DRIVE, INT) y
+CHARACTER no encajaban en ninguna rama y caían al **osciloscopio genérico** — dos de las seis páginas de ANALOG
+mostraban un dibujo que no nombraba ni al motor ni a sus knobs. Editar el filtro no movía un píxel.
+- Gráfico nuevo `graph_analog_flt`: el filtro trabajando. Una sierra a la altura de la nota pasa por el one-pole del
+motor (CUT fija su esquina), su pico de resonancia vuelve por el lazo como en el DSP (RES), el techo se aplana en el
+límite de DRIVE, y el segundo oscilador aparece al lado a INT semitonos. Los cuatro knobs se leen de `t->p[]` en
+cada frame, así que la página se mueve con cualquiera de ellos.
+- **VOICE (FORMANT) > TONE (EDIT 2).** Mismo defecto de despacho: BUZZ, BREATH, Q y MIX caían al scope. Ahora las
+tres páginas del motor llegan a `graph_voice`, y ese gráfico **lee BUZZ** (la altura de los tres resonadores es la
+que da el nivel de la fuente), además de BREATH, Q y MIX, que ya leía.
+- Dos pantallas nuevas en el barrido (`EDIT_ANALOG2`, `EDIT_VOICE_TONE`) para que las dos páginas tengan frame y
+lint propios: antes no había ninguna imagen que las cubriera.
+
 ## v3.3.14 — las seis partes vuelven a tener su planeta, y la prueba que lo sostiene
 
 Cambio de firmware. Defecto encontrado en la auditoría de HOME: **el mapeo de planetas no era el que la página

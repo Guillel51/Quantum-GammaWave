@@ -775,6 +775,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
                      * effects' icons could not be checked on because no frame drew it. LAST on purpose: the sweep
                      * draws its screens in order and every state is built on the same RNG, so a screen inserted
                      * anywhere else would move every frame after it (the file's own note: the sequence is state) */
+       S_EDIT_ANALOG2, S_EDIT_VOICE_TONE,   /* (FASE 2/2) the two EDIT 2 pages that fell to the generic scope */
        S_EDIT_SYNC, /* (FASE 6/7 bis) ANALOG > SYNC, the page graph_sync draws: it had no frame at all. After FX_APAN
                      * so no screen the sweep already had moves */
 S_COUNT };   /* (v2.29.1) last, so every
@@ -800,7 +801,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "countin", "countin_2bars", "menu_audio", "head_play_rec", "head_rec_other", "head_bpm_turn", "head_bpm_lock",
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2",
     "mixer_tracks4", "home_tracks4", "menu_extra",
-    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop", "env_curve", "fx_apan", "edit_sync"};
+    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop", "env_curve", "fx_apan", "edit_analog2", "edit_voice_tone", "edit_sync"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -999,7 +1000,7 @@ static void setup(int s)
     memset(kb_on, 0, sizeof kb_on);               /* no key held (roll_playing holds one) */
     live.req = live.cur = -1; live.mode = live.srec = live.dirty = 0; lys.nqc = 0;   /* (the song layer: off) */
     trk_live = NTRK;                              /* (the six awake but on *_tracks4) */
-    if (s >= S_MOCK_HOME && s != S_FX_APAN && s != S_EDIT_SYNC) {   /* (FASE 6/7 bis) SYNC is a real page too */
+    if (s >= S_MOCK_HOME && s != S_FX_APAN && s != S_EDIT_SYNC && s != S_EDIT_ANALOG2 && s != S_EDIT_VOICE_TONE) {   /* (FASE 6/7 bis) SYNC is a real page too */
         mock_state(s);
         ui.frame = 10000000u;                     /* (ui_power_on zeroes it: the phase the screen starts from) */
         return;
@@ -1291,6 +1292,8 @@ static void setup(int s)
     case S_EDIT_PHASE: eng(2); go_title("EDIT 1"); break;       /* (3.6) PHASE's own screen */
     /* (FASE 2) the contextual CHARACTER page (ANALOG's two slots, VOICE's three) and LFO SHAPE */
     case S_EDIT_CHAR: eng(0); TSEL->p[P_X0] = 80; TSEL->p[P_X1] = 34; go_title("CHARACTER"); break;
+    case S_EDIT_ANALOG2: eng(0); TSEL->p[P_E4] = 104; TSEL->p[P_E5] = 74; TSEL->p[P_E6] = 26; TSEL->p[P_E7] = 7; go_title("EDIT 2"); break;   /* (FASE 2/2) ANALOG's CUT RES DRIVE INT: graph_analog_flt */
+    case S_EDIT_VOICE_TONE: eng(5); TSEL->p[P_E4] = 96; TSEL->p[P_E5] = 60; TSEL->p[P_E6] = 44; TSEL->p[P_E7] = 70; go_title("EDIT 2"); break;   /* (FASE 2/2) VOICE's BUZZ BREATH Q MIX */
     case S_EDIT_SYNC: eng(0); TSEL->p[P_LN0] = 96; TSEL->p[P_LN1] = 40; go_title("SYNC"); break;   /* (FASE 6/7 bis) */
     case S_EDIT_VOICE_CHAR: eng(5); TSEL->p[P_X0] = 96; TSEL->p[P_X1] = 44; TSEL->p[P_MORPH] = 70; go_title("CHARACTER"); break;
     case S_LFO_SHAPE: TSEL->p[P_X2] = 40; TSEL->p[P_X3] = 90; go_title("LFO CURVE"); break;   /* (this phase) SLEW and
@@ -3744,6 +3747,7 @@ static int planets_main(void)
     return 0;
 }
 #endif
+
 
 int main(int argc, char **argv)
 {

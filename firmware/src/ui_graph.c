@@ -2847,7 +2847,7 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
         int32_t hz = f[i] >> 4, bw = b[i] >> 4, x, bwid, hh;
         x = x0 + ((hz - 90) * w) / 4910;          /* VOWEL_F is 342..3000 Hz: no clamp needed */
         bwid = 4 + (bw * (160 - q) * w) / 384000;  /* Q narrows the band (eng_formant.c's bws) */               /* Q narrows the band (eng_formant.c's bws) */
-        hh = 16 + (88 * (127 - br)) / 127;
+        hh = (16 + (88 * (127 - br)) / 127) * (24 + clamp(t->p[P_E4], 0, 127)) / 151;   /* BUZZ: the source's own level */
         cv_rect(x - bwid / 2, base - hh, bwid, hh, i == 0 ? T_ACCENT : heat_col(90u + (uint32_t)i * 45u));
     }
 }
@@ -6075,6 +6075,48 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
     cv_text(PANEL_X0, top - 2, &AF_S, "KIT LEVELS", T_DIM);
     cv_text_r(PANEL_X0 + PANEL_W, top - 2, &AF_S, pg->id[0] == P_LN0 ? "S1-4" : "S5-8", T_DIM, T_SURF);
 }
+
+/* (FASE 2/2, 2026-12-06) ANALOG > FLT HAD NO PICTURE OF ITS OWN. The dispatcher answered EDIT 1 (WAVE, DETUNE,
+ * MIX, NOISE) with graph_analog and let EDIT 2 -- CUT, RES, DRIVE and INT, the four knobs that decide what the
+ * engine's filter does to the note -- fall through every branch to the generic scope. This is that filter at work:
+ * a saw at the note's pitch through the engine's one-pole (CUT sets its corner), the resonance's peak added back the
+ * way the engine's feedback adds it, the top flattened at DRIVE's ceiling, and INT's second oscillator drawn beside
+ * it. All four knobs are read from t->p[] on every frame, so the page moves when any of them does. */
+static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_t c)
+{
+    int32_t cut = clamp(t->p[P_E4], 0, 127), res = clamp(t->p[P_E5], 0, 127);
+    int32_t drv = clamp(t->p[P_E6], 0, 127), in = clamp((int32_t)t->p[P_E7], -24, 24);
+    int32_t x0 = PANEL_X0 + 6, mid = 52, amp = 26, i, py = mid, py2 = mid, lp = 0, prev = 0;
+    int32_t k = 32 + cut * 960 / 127;             /* the one-pole: 32 (dark) .. 992 of 1024 (open) */
+    int32_t lim = 32767 - drv * 210;              /* DRIVE: the ceiling comes down and the top flattens */
+    uint32_t inc = 0xFFFFFFFFu / 216u;
+    uint32_t inc2 = in >= 0 ? inc + inc / 100u * (uint32_t)in * 6u / 3u
+                            : inc - inc / 100u * (uint32_t)(-in) * 4u / 3u;
+    uint32_t ph = 0, ph2 = 0;
+    for (i = 0; i <= 216; i++) {
+        int32_t u = (int32_t)(ph >> 16) - 32768;
+        int32_t u2 = (int32_t)(ph2 >> 16) - 32768;
+        int32_t y, y2;
+        prev = lp;
+        lp += ((u - lp) * k) >> 10;               /* the engine's one-pole */
+        y = lp + ((lp - prev) * res * 7) / 127;   /* .. and its resonance, back through the loop */
+        y = clamp(y, -lim, lim);
+        y2 = clamp(u2, -lim, lim);                /* osc 2, INT semitones away */
+        cv_line_t(x0 + i - 1, mid - y * amp / 32767, x0 + i, mid - y * amp / 32767,
+                  i ? ux_mix(T_SURF, c, 40) : T_BG, 1);
+        if (i) {
+            cv_line_t(x0 + i - 1, py, x0 + i, mid - y * amp / 32767, c, 2);
+            cv_line_t(x0 + i - 1, py2, x0 + i, mid - y2 * amp / 32767, ux_mix(T_SURF, c, 55), 1);
+        }
+        py = mid - y * amp / 32767;
+        py2 = mid - y2 * amp / 32767;
+        ph += inc;
+        ph2 += inc2;
+    }
+    cv_text(x0, 6, &AF_S, cut > 96 ? "OPEN" : cut < 24 ? "CLOSED" : "CUT", T_DIM);
+    cv_text_r(x0 + 216, 6, &AF_S, drv ? (drv > 90 ? "DRIVEN" : "DRIVE") : "CLEAN", T_DIM, T_SURF);
+}
+
 typedef void (*gr_draw_t)(const track_t *t, uint16_t c);
 static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_ADSR, 1, graph_adsr}, {GR_LFO, 1, graph_lfo}, {GR_TILT, 1, graph_tilt},
@@ -6236,13 +6278,20 @@ static __attribute__((noinline)) void draw_graph(void)
             else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && t->eng_req % NENGINES == ENGI_DIGITAL)
                 graph_fm(t, c);                      /* (OP LEVEL too: the levels on the chart) */
 #endif
-            else if (pg->scope == SC_ENGINE && pg->id[0] == P_E0 &&
+            else if (pg->scope == SC_ENGINE &&
                      (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG || ENGINES[t->eng_req % NENGINES] == &ENG_FORMANT)) {
+                /* (FASE 2/2) THE WHOLE EDIT LAYER OF THESE TWO ENGINES, NOT ONLY ITS FIRST PAGE. The condition used
+                 * to be `pg->id[0] == P_E0`: EDIT 2 (ANALOG's CUT/RES/DRIVE/INT, VOICE's BUZZ/BREATH/Q/MIX) and
+                 * CHARACTER matched nothing and fell to the generic scope, two of the six pages these engines have
+                 * showing a drawing that named neither. Each page now gets the one that reads its own knobs. */
                 cv_oy = 0;
-                if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG)
-                    graph_analog(t, c);              /* (FASE 8) ANALOG EDIT 1 / EDIT 2 */
-                else
-                    graph_voice(t, c);               /* (FASE 8) VOICE EDIT 1 / EDIT 2 */
+                if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
+                    if (pg->id[0] == P_E4)
+                        graph_analog_flt(t, c);      /* (FASE 2/2) CUT RES DRIVE INT: the filter at work */
+                    else
+                        graph_analog(t, c);          /* EDIT 1 and CHARACTER: the oscillator pair */
+                } else
+                    graph_voice(t, c);               /* (FASE 8) VOICE: VOWL, TONE (BUZZ included) and CHAR */
             }
             else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
                 cv_oy = 0;
