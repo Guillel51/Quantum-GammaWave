@@ -1,3 +1,17 @@
+## v3.3.19 — la tabla de íconos pierde los punteros, y la medición corrige la cuenta
+
+Cambio de firmware.
+
+- **`ICON_MAP`: 136 entradas de 8 bytes → tres tablas de 4, 2 y 1 byte.** Era `{const char *label; uint8_t icon;}`;
+  ahora es un blob de etiquetas NUL-separadas, un `uint16_t` de offsets y un `uint8_t` de glifos, con dos
+  `_Static_assert` que mantienen las tres en paso. La búsqueda sigue siendo el mismo barrido lineal.
+- **El ELF dice −4 B, no los 680 B que la estructura prometía.** Las etiquetas ya estaban en el pool como literales
+  compartidos con las tablas de parámetros: el blob las duplica y se come lo que la tabla ahorra. Se queda porque el
+  neto sigue siendo negativo y el texto vive en XIP en vez de en `.pool`, pero queda escrito con el número real, no
+  con el esperado.
+- Informe completo del mapa antes/después, buffers por sección y lo que **no** se auditó:
+  `docs/FASE_2_6_MEMORIA_2026-12-06.md`.
+
 ## v3.3.18 — la tarjeta de PRESETS flota, y las donaciones suben en el README
 
 Cambio de firmware.
