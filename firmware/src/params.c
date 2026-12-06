@@ -619,7 +619,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_COMP, GR_MUTATE, GR_MORPH, GR_DXIMG, GR_FUGUE, GR_SHAPE, GR_DIAG,
        GR_SCL_SCALE, GR_SCL_CHORD, GR_SCL_TUNE, GR_FX_BUSES, GR_SEQTOOLS, GR_MACROS, GR_TILT,          /* (FASE EXTRA) MODMAP removed: nine screens in FAM_LFO */
        GR_SCENES, GR_FILTER, GR_DRAW, GR_WTPHASE, GR_CHORUS, GR_GLIDE, GR_ECHO,
-       GR_DLY};                                    /* (FASE 7) appended like every one before it: no stored number moves */   /* (FASE 1/10) GR_GLIDE: the portamento in
+       GR_DLY, GR_LEVELS};                                    /* (FASE 7) appended like every one before it: no stored number moves */   /* (FASE 1/10) GR_GLIDE: the portamento in
                                      * perspective on VOICE and VOICE 2, appended like the ones before it */   /* (v1.8.5) the MORPH rail, appended as GR_TILT was: no stored number moves */   /* (v1.12.7)
                                      * GR_TILT: the response TILT draws on its own page, appended so every stored /
                                      * internal number above keeps its meaning */   /* (FASE 8) MACROS: M1..M4 */   /* (6.1) SCL's three pages and FX>
@@ -803,8 +803,8 @@ static const page_t PAGES[] = {
     {"SOUND 2", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"SOUND 3", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) MODE, the pitch modulation, DRIVE */
     {"SOUND 4", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.6.54) LAYER, FEEDBK, SEND */
-    {"LEVELS", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the sounds' levels (was LANES) */
-    {"LEVELS 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
+    {"LEVELS", FAM_EDIT, SC_TRACK, GR_LEVELS, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the sounds' levels (was LANES) */
+    {"LEVELS 2", FAM_EDIT, SC_TRACK, GR_LEVELS, {P_LN4, P_LN5, P_LN6, P_LN7}},
     {"DRAW", FAM_EDIT, SC_TRACK, GR_DRAW, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* (FASE 3) ADDITIVE's eight
                                      * partial levels, in the slots DRUM's LEVELS uses: per track, per project, eight
                                      * bytes, 127 = the profile untouched. KNOBS 1..4 are harmonics 1..4 */

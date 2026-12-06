@@ -6,7 +6,7 @@
 
 **Five synth tracks and a drum machine. Twelve voices. Ten engines. One M-VAVE FM-1.**
 
-`v3.3.10` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
+`v3.3.11` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
 
 [**Portal**](https://guillel51.github.io/Quantum-GammaWave/) ·
 [**Web Emulator**](https://guillel51.github.io/Quantum-GammaWave/emulator/) ·

@@ -6000,13 +6000,49 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
  * (a page that picks between two draws, one guarded by fop_ok(), the default that reads the title and the scope).
  * Nothing about a graph changed: each function gets the cv_oy it used to get, and the pixel gate compares the
  * frames. The map before/after is in docs/FASE_3_3_XIP_RECLAIM_2026-12-03.md. */
+/* (FASE 2, 2026-12-06) LEVELS, LEVELS 2 AND SYNC HAD NO GRAPH AT ALL. They are GR_NONE pages: four knobs, a panel,
+ * and nothing drawn on it -- the emptiest screens in EDIT. Both graphs here read only what the page's own knobs hold
+ * (t->p[pg->id[k]], hashed by graph_signature with the rest of p[]), so a knob moves its picture on the next frame
+ * and nothing is invented: DRUM's eight sound levels, ANALOG's hard sync and sub.
+ *
+ * LEVELS is a floor with four blocks on it: each stands on the lane's own row, its height is the sound's level, its
+ * top face is the block seen from above and its side the shadow the light does not reach -- the same three faces the
+ * cards' chamfer and the FX pages' rooms use, so the page reads as the kit standing up, not as four bars. A sound at
+ * 0 draws its footprint only: it is in the kit and silent, which is what LEVELS is for. */
+static void lv_block(int32_t x, int32_t base, int32_t w, int32_t h, uint16_t col)
+{
+    if (h < 1)
+        h = 1;
+    cv_rect(x, base - h, w, h, col);                                  /* the face */
+    cv_rect(x + 2, base - h - 3, w, 3, ux_mix(col, T_TEXT, 48));      /* the top, two to the right: depth */
+    cv_rect(x + w, base - h - 3, 2, h + 3, ux_mix(col, T_BG, 42));    /* the side, away from the light */
+}
+static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
+{
+    const page_t *pg = cur_page();
+    int32_t k, base = graph_ht * 74 / 100, top = graph_ht * 14 / 100, span = base - top;
+    cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);                 /* the floor */
+    cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));     /* and its far edge, so it has depth */
+    for (k = 0; k < 4; k++) {
+        int32_t v = clamp((int32_t)t->p[pg->id[k]], 0, 127), x = PANEL_X0 + 14 + k * 52;
+        int32_t h = v * span / 127, i;
+        uint16_t col = v ? heat_col(60 + v * 70 / 127) : ux_mix(T_BG, T_MID, 30);
+        for (i = 0; i < 3; i++)                                       /* the lane it stands on, receding */
+            cv_rect(x - 4, base + 6 + i * 3, 40, 1, ux_mix(T_BG, c, 8 + i * 3));
+        lv_block(x, base, 26, h, col);
+        if (v)                                                        /* the level, as a lit pip at its height */
+            cv_rect(x - 3, base - h, 2, 2, ux_mix(col, T_TEXT, 70));
+    }
+    cv_text(PANEL_X0, top - 2, &AF_S, "KIT LEVELS", T_DIM);
+    cv_text_r(PANEL_X0 + PANEL_W, top - 2, &AF_S, pg->id[0] == P_LN0 ? "S1-4" : "S5-8", T_DIM, T_SURF);
+}
 typedef void (*gr_draw_t)(const track_t *t, uint16_t c);
 static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_ADSR, 1, graph_adsr}, {GR_LFO, 1, graph_lfo}, {GR_TILT, 1, graph_tilt},
     {GR_FILTER, 1, graph_filter}, {GR_STEPS, 1, graph_steps}, {GR_COMP, 1, graph_comp},
     {GR_SCALE, 1, graph_scale}, {GR_MSEQ, 1, graph_mseq},
     {GR_MOD, 0, graph_mod}, {GR_CHORUS, 0, graph_chorus}, {GR_ECHO, 0, graph_echo},
-    {GR_DLY, 0, graph_dly_train},
+    {GR_DLY, 0, graph_dly_train}, {GR_LEVELS, 1, graph_levels},
     {GR_GLIDE, 0, graph_glide}, {GR_ARP, 0, graph_arp}, {GR_FX, 0, graph_fx},
 
     {GR_MUTATE, 1, graph_mutate}, {GR_MORPH, 1, graph_morph}, {GR_FUGUE, 1, graph_fugue},

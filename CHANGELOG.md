@@ -1,3 +1,22 @@
+## v3.3.11 — LEVELS deja de ser una página vacía, y FLT 2/10 queda identificada
+
+Cambio de firmware. Primer bloque de la FASE 2 (EDIT), con la investigación de la página de filtro hecha sobre el
+código y la ruta de señal, no sobre la memoria.
+
+- **LEVELS y LEVELS 2 dibujaban nada.** Son páginas `GR_NONE` de DRUM: cuatro knobs y un panel en blanco, el caso
+more claro de "página visualmente vacía". Ahora llevan `GR_LEVELS` (id nuevo, apéndice del enum, ningún número
+guardado se mueve) y `graph_levels`: un suelo con perspectiva y cuatro bloques de tres caras (frente, tapa y
+sombra lateral) cuya altura es el nivel real del sonido, con la pipa iluminada a esa altura y la huella del sonido
+que está en 0 (en el kit y callado, que es exactamente lo que la página cuenta). El nivel sale de `t->p[pg->id[k]]`,
+que `graph_signature` ya hashea, así que cada knob repinta su bloque en el frame siguiente.
+- **FLT 2/10 no es redundante y no se elimina.** Las dos páginas llamadas FILTER son **variantes de una misma
+página**: `ui.c:511` elige la de ANALOG (`P_E4/P_E5/P_E6`) o la del resto de motores (`P_FCUT/P_FRES/P_DIST`), y
+nunca coexisten. Su filtro es **por parte** (SVF/peine dentro del motor, `eng_analog.c:124`, `eng_lofi.c:505`),
+mientras que MASTER EQ es un **paramétrico del bus maestro** sobre `song.g[]` (`G_EQMODE/G_EQFREQ/G_EQGAIN/G_EQQ`):
+señal, destino y parámetros distintos. Borrarla habría quitado el filtro de cada parte.
+- SYNC **no** estaba vacía: el despachador la responde por título con `graph_sync` (sierra maestra, sierra esclava
+reiniciada, la regla de reset y el SUB). Se verificó antes de tocar nada y no se duplicó.
+
 ## v3.3.10 — el piso de XIP, recuperado con código que ningún jugador podía alcanzar
 
 Cambio de firmware. Cierra el bloqueo de la entrega anterior: v3.3.8 y v3.3.9 dejaron el gate de XIP en rojo.
