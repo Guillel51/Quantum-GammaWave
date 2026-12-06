@@ -289,6 +289,26 @@
     .version-head strong { font-size: 28px; }
     .instrument { padding: 10px; }
   }
+    .access-card .thumb{margin:0 0 14px;border-radius:10px;overflow:hidden;background:#000;
+                        border:1px solid rgba(120,170,255,.14)}
+    .access-card .thumb img{display:block;width:100%;height:158px;object-fit:cover;object-position:top center}
+    .access-card.wide .thumb img{height:182px}
+
+    /* (2026-12-06) FIVE ACCESSES, PLACED BY NAME. The grid was written for three ("three ecosystem accesses, not
+       four") and the portal now offers five, two of them `.primary`. Both primaries asked for column 1 rows
+       1-2, so they landed on the same cells and card 03 sat on top of card 01 -- the Web Emulator, the most
+       important entry, was invisible on the page. Explicit placement, one cell each, and the tall left column
+       for the emulator; below 900 px it is one column again and every card is reset. */
+    .access { grid-template-columns: 1.15fr 1fr 1fr; grid-template-rows: auto auto; }
+    .access > a:nth-child(1) { grid-column: 1; grid-row: 1 / span 2; align-content: space-between; }
+    .access > a:nth-child(2) { grid-column: 2; grid-row: 1; }
+    .access > a:nth-child(3) { grid-column: 2; grid-row: 2; }
+    .access > a:nth-child(4) { grid-column: 3; grid-row: 1; }
+    .access > a:nth-child(5) { grid-column: 3; grid-row: 2; }
+    @media (max-width: 900px) {
+      .access { grid-template-columns: 1fr; }
+      .access > a:nth-child(n) { grid-column: auto; grid-row: auto; }
+    }
 </style>
 </head>
 <body>
@@ -375,6 +395,7 @@
       </div>
       <div class="access">
         <a class="access-card primary" href="emulator/">
+          <figure class="thumb"><img loading="lazy" decoding="async" src="assets/shots/emulator.png" alt="The Web Emulator running the published firmware: the FM-1 panel and its HOME screen at 3.3.5."></figure>
           <span class="no">01 / WEB EMULATOR</span>
           <b>Web Emulator</b>
           <span class="url">/emulator/</span>
@@ -382,6 +403,7 @@
           <span class="go">Open Web Emulator <span class="arrow">↗</span></span>
         </a>
         <a class="access-card" href="webapp/editor/">
+          <figure class="thumb"><img loading="lazy" decoding="async" src="assets/shots/studio.png" alt="Web Studio: the sound editor, the track map and the FM-1 panel the studio drives."></figure>
           <span class="no">02 / WEB STUDIO · WEBAPP / EDITOR</span>
           <b>Web Studio · Webapp / Editor</b>
           <span class="url">/webapp/editor/</span>
@@ -389,6 +411,7 @@
           <span class="go">Enter the studio <span class="arrow">↗</span></span>
         </a>
         <a class="access-card primary" href="webapp/installer/">
+          <figure class="thumb"><img loading="lazy" decoding="async" src="assets/shots/installer.png" alt="The USB installer: the checklist of what it verifies before INSTALL is enabled, and the package it loaded."></figure>
           <span class="no">03 / USB INSTALLER · STABLE</span>
           <b>USB Installer</b>
           <span class="url">/webapp/installer/</span>
@@ -396,6 +419,7 @@
           <span class="go">Open installer <span class="arrow">↗</span></span>
         </a>
         <a class="access-card" href="plan/">
+          <figure class="thumb"><img loading="lazy" decoding="async" src="assets/shots/plan.png" alt="The install plan: the package it checked, the flash chip, and the 145 sectors it would erase."></figure>
           <span class="no">04 / THE PLAN</span>
           <b>Install plan</b>
           <span class="url">/plan/</span>
@@ -403,6 +427,7 @@
           <span class="go">See the plan <span class="arrow">↗</span></span>
         </a>
         <a class="access-card wide" href="preview/">
+          <figure class="thumb"><img loading="lazy" decoding="async" src="assets/shots/preview.png" alt="The Preview channel page: the release it points to and where main's builds are."></figure>
           <span class="no">05 / PREVIEW · MAIN</span>
           <b>Preview</b>
           <span class="url">/preview/</span>

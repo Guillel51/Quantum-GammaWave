@@ -75,10 +75,21 @@ jobs:
           retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
           retry python3 tools/get_ac791n.py --sdk "$HOME/fw-AC79_AIoT_SDK" --toolchain "${{ github.workspace }}/../jieli"
           python3 tools/get_ac791n.py --check --sdk "$HOME/fw-AC79_AIoT_SDK" --toolchain "${{ github.workspace }}/../jieli"
+      # (2026-12-06) THE EMULATOR GROUP RUNS HERE, IT IS NOT A SKIP. The suite's own table says it: "a skipped
+      # group is a gap in the evidence, not a green result". This job never installed Emscripten, so
+      # `browser emulator` came out NOT RUN on every push and the suite could never be green -- and the
+      # parity check (the same song through the WASM and through the native build, bit for bit) lives there.
+      # Same pinned version emulator.yml tests with; STRICT_EMU=1 turns a future missing emcc into a named
+      # failure instead of a skip that hides.
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 6.0.11                # (the version the emulator is tested with, emulator.yml)
       - name: host tests (ASan + UBSan included; package tests skipped)
         # (FASE 5e) a failure that stops the script before a test (a compile line under set -e, the packing
         # pass) leaves no FAIL line: its last lines go to the annotations too, so a red job names its cause
         # without the private log.
+        env:
+          STRICT_EMU: "1"
         run: |
           set +e
           NO_PACKAGE=1 sh tests/run_tests.sh 2>&1 | tee /tmp/suite.log

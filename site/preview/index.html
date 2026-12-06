@@ -1,1 +1,102 @@
-<!doctype html><meta charset="utf-8"><title>Preview</title><meta http-equiv="refresh" content="0; url=../"><a href="../">Preview</a>
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     (2026-12-06) THIS PAGE IS A REAL PAGE. It used to be one line -- a meta refresh to `../` -- so the portal's card
+     05 promised "main's current build with its own emulator and its commit" and delivered the home page. What is
+     true is written here instead of a redirect that hides it: the builds that follow main live in this
+     repository's Actions, nothing here is installable, and the emulator on the portal is the release's. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preview channel · Quantum GammaWave</title>
+<meta name="description" content="What the Preview channel is: the builds that follow main, in this repository's Actions. Nothing here is installable.">
+<link rel="canonical" href="https://guillel51.github.io/Quantum-GammaWave/preview/">
+<style>
+  :root{--ink:#eef4ff;--muted:#9aabcc;--faint:#62739a;--bg:#000410;--panel:#080e1d;--edge:#16233d;--acc:#ff8a1e;--cyan:#39d7ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:860px;margin:0 auto;padding:28px 22px 72px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:22px}
+  .brand{font-weight:700;letter-spacing:.14em;font-size:12px}
+  .eyebrow{color:var(--faint);font-size:11px;letter-spacing:.22em;text-transform:uppercase}
+  h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:10px 0 14px;letter-spacing:-.02em}
+  h2{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:34px 0 10px}
+  p{color:var(--muted);margin:0 0 12px}
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px 20px;margin:14px 0}
+  .kv{display:grid;grid-template-columns:160px 1fr;gap:8px 16px;margin:0;font-size:14px}
+  .kv dt{color:var(--faint);font-size:11px;letter-spacing:.14em;text-transform:uppercase;padding-top:4px}
+  .kv dd{margin:0;color:var(--ink);word-break:break-word}
+  code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;border:1px solid var(--edge);
+       color:var(--ink);font-size:13px;letter-spacing:.04em;background:#0b1426}
+  .btn.primary{background:linear-gradient(180deg,#ff9c3c,#ff7a10);color:#1a0d00;border-color:transparent;font-weight:600}
+  .note{border-left:3px solid var(--acc);padding:2px 0 2px 14px;color:var(--muted);margin:18px 0}
+  .mono{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--faint)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="brand" href="../">← QUANTUM GAMMAWAVE</a>
+    <span class="eyebrow">Preview · main</span>
+  </div>
+
+  <div class="eyebrow">Channel</div>
+  <h1>The build that follows main,<br>not the one you install.</h1>
+  <p>This page is the Preview channel. It is not a second installer and it ships no package: it is where the work
+     that comes after the published release can be followed while it is being built.</p>
+
+  <div class="note"><b>Nothing on this page is installable.</b> The installer — the only write path in this
+    project — lives on the portal and serves the published release, whose SHA-256 is beside it.</div>
+
+  <h2>The published release</h2>
+  <div class="card">
+    <dl class="kv">
+      <dt>Version</dt><dd id="ver">reading firmware/versions.json…</dd>
+      <dt>Emulator</dt><dd><a href="../emulator/">/emulator/</a> — compiled from the release's own commit</dd>
+      <dt>Package</dt><dd id="pkg">—</dd>
+    </dl>
+    <div class="row">
+      <a class="btn primary" href="../emulator/">Open the release's emulator</a>
+      <a class="btn" href="../">Back to the portal</a>
+    </div>
+  </div>
+
+  <h2>What follows main</h2>
+  <div class="card">
+    <p>Every push to <code>main</code> builds the AC791N image, the WebAssembly emulator and runs the host suite.
+       The artefacts of those runs are the honest preview: they carry the commit they were built from, and they
+       are not signed for installation.</p>
+    <div class="row">
+      <a class="btn" href="https://github.com/Guillel51/Quantum-GammaWave/actions" target="_blank" rel="noopener">Builds on GitHub Actions ↗</a>
+      <a class="btn" href="https://github.com/Guillel51/Quantum-GammaWave/commits/main" target="_blank" rel="noopener">Commits on main ↗</a>
+      <a class="btn" href="https://github.com/Guillel51/Quantum-GammaWave/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog ↗</a>
+    </div>
+  </div>
+
+  <h2>Why it is separate</h2>
+  <p>The stable channel and this one answer different questions. The portal answers “what can I install, and can I
+     verify it?” — one release, its hashes, its installer. This page answers “what is being built right now?” —
+     without pretending that a build of main is a release.</p>
+  <p class="mono">The version above is read from the deployment's own <code>firmware/versions.json</code>; if that
+     file is unavailable this page says so instead of inventing a number.</p>
+</div>
+<script>
+  // (2026-12-06) read, never invent: the record is the portal's own source of truth.
+  fetch('../firmware/versions.json', {cache: 'no-store'})
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      var v = (Array.isArray(d) ? d[0] : d) || {};
+      document.getElementById('ver').textContent = v.version || 'the record has no version';
+      document.getElementById('pkg').textContent = v.file ? (v.file + (v.size ? ' · ' + v.size : '')) : 'not named in the record';
+    })
+    .catch(function () {
+      document.getElementById('ver').textContent = 'unavailable: firmware/versions.json could not be read';
+      document.getElementById('pkg').textContent = 'unavailable';
+    });
+</script>
+</body>
+</html>
