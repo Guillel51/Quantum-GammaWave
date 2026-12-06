@@ -219,16 +219,31 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
          * one pixel wide on a two pixel pitch now, and the step the gate is on is the one in the front colour:
          * a chop pattern, not eight columns filling the cell, and no per-bar blend in the image. */
         int32_t j, k = (int32_t)((ph >> 3) & 7u);
+        /* (FASE 1 FX, 2026-12-06) THE BARS WERE T_DIM ON A DARK PLATE, WHICH IS WHY THE PAGE LOOKED LIKE IT HAD NO
+         * BADGE. The owner read SLICER as "missing its mini icon" while the glyph was there at one third of the
+         * panel's contrast; the bars are the palette's mid now, the step the gate is on is the accent, and the
+         * plate's floor is lit, so the badge reads at 240 x 240 like the other FX badges do. */
         for (j = 0; j < 8; j++)
-            cv_rect(x + 4 + j * 2, y + 6 + j, 1, s - 12 - j, j == k ? T_TEXT : T_DIM);
-        cv_rect(x + 4, y + s - 5, s - 8, 1, T_RAISE);
+            cv_rect(x + 4 + j * 2, y + 6 + j, 1, s - 12 - j, j == k ? ux_mix(T_ACCENT, T_TEXT, 50) : T_MID);
+        cv_rect(x + 4, y + s - 5, s - 8, 1, ux_mix(T_BG, T_ACCENT, 45));
         break;
     }
-    case 33: {                                                   /* M-WIDE: the field opening */
-        int32_t d = 2 + hot / 42;                                /* 2..8: how far the sides have opened */
-        cv_line(x + c, y + 5, x + c - d, y + s - 5, T_MID);
-        cv_line(x + c, y + 5, x + c + d, y + s - 5, T_MID);
-        cv_rect(x + c - d / 2 - 1, y + s / 2, d + 3, 1, T_ACCENT);
+    case 33: {                                                   /* M-WIDE: the stereo field, opening */
+        /* (FASE 1 FX, 2026-12-06) THE TRIANGLE WAS THE COMPLAINT. "El triángulo actual se ve extraño": two open
+         * strokes from one point read as an arrow, not as a field. A stereo field is a LENS between the two
+         * channels -- closed at both ends, widest at the MID line, filled in the palette's accent, lit by the
+         * width the knob is set to -- with the mid axis through it and L / R marked where the field reaches.
+         * The geometry is symmetric about the plate's own centre, which is what the badge was missing. */
+        int32_t d = 3 + hot / 40, yy, ww;                        /* 3..9: how far the field has opened */
+        cv_rect(x + c, y + 5, 1, s - 10, ux_mix(T_BG, T_MID, 45));          /* M: the mid axis */
+        for (yy = 5; yy <= s - 6; yy++) {
+            int32_t q = (yy - 5) * (s - 5 - yy);
+            ww = 1 + q * d * 4 / ((s - 5) * (s - 5));
+            cv_rect(x + c - ww, y + yy, ww * 2 + 1, 1, ux_mix(T_BG, T_ACCENT, 28 + hot / 5));
+        }
+        cv_rect(x + c - d - 1, y + s - 5, d * 2 + 3, 1, ux_mix(T_BG, T_MID, 55));   /* the field's floor */
+        cv_rrect(x + 4, y + c - 1, 3, 3, 1, ux_mix(T_BG, T_TEXT, 60), T_BG);        /* L */
+        cv_rrect(x + s - 7, y + c - 1, 3, 3, 1, ux_mix(T_BG, T_TEXT, 60), T_BG);    /* R */
         break;
     }
     case 32: {                                                   /* MASTER: the fader pair and the ceiling */

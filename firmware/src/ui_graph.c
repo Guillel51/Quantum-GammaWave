@@ -673,7 +673,11 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
     /* (FASE 2) THE MODEL'S BADGE, ON THE PICTURE THE PAGE SHOWS: the chorus's own three sweeps, phaser's notches or
      * flanger's comb, in the panel's top-right corner, lit by the bus's live return. Drawn after the traces so they do
      * not paint over it, and on every chorus page -- not only while DETUNE is up (see tilt_spread, ui_tech.c). */
-    fx_emblem(PANEL_X0 + PANEL_W - 25, 1, 20, 20 + (int32_t)type,
+    /* (FASE 1 FX, 2026-12-06) THE OWNER'S "MOVER EL MINI ICONO A LA PARTE INFERIOR". It sat in the panel's
+     * top-right corner, on the first crests of the sweep; the foot of the panel is empty on this page -- the
+     * traces are centred and the heads stay around the centre line -- so the plate goes there, clear of every
+     * trace, on the same 3 px margin the other FX badges keep. */
+    fx_emblem(PANEL_X0 + PANEL_W - 24, graph_ht - 27, 20, 20 + (int32_t)type,
               (int32_t)clamp(46 + (int32_t)fx_vu[3] * 209 / 255, 0, 255));
 }
 /* (this phase) DETUNE, ON THE SAME PAGE, AS A DIFFERENT MOVEMENT. The part's voices sit k * DETUNE * 56 / 889 cents
@@ -4162,6 +4166,20 @@ static uint32_t graph_signature(void)
     }
     if (pg->graph == GR_MOD)
         h ^= (mod_ui_slot + 1u) * 40503u;
+    /* (FASE 1 FX, 2026-12-06) THE DELAY PAGES ANSWER THEIR KNOBS. Every value DLY, DLY 2 and DLY 3 draw is a
+     * song.g global (TIME, FEEDBK, TONE, MIX, WIDE, PITCH, SPRAY, MOD, TYPE, PING) and the signature hashed only
+     * the track's p[] -- so turning a delay knob left the old picture on the glass until something else forced a
+     * frame, which is the "the knob does nothing" report. The repeats' measured levels and the playhead's position
+     * are the DSP's state, so they are hashed too, and the frame only while a repeat is actually sounding. */
+    if (pg->graph == GR_DLY || pg->graph == GR_ECHO) {
+        for (i = 0; i < G_COUNT; i++)
+            h = (h ^ (uint16_t)song.g[i]) * 16777619u;
+        for (i = 0; i < 6u; i++)
+            h = (h ^ (uint32_t)fx_dly_rep[i]) * 16777619u;
+        h ^= (uint32_t)fx_dly_gen * 40503u + (uint32_t)fx_dly_frac * 131u;
+        if (fx_dly_gen)
+            h ^= ui.frame * 1299709u;
+    }
     if ((pg->graph == GR_SLCR || pg->graph == GR_SLPIT) && song.g[G_SLMODE])   /* the SLICER's step playing */
         h ^= (sl.idx + 1u) * 2654435761u;
     if (pg->graph == GR_SLCR || pg->graph == GR_SLPIT)   /* (its globals: the page's knobs and the bus) */
@@ -5632,7 +5650,7 @@ static __attribute__((noinline)) void graph_master(void)
         uint32_t m;
         for (m = 0; m < 3u; m++) {
             cv_rrect(MC_X[m], 3, MC_W[m], 60, 5, T_SURF, T_BG);
-            cv_text_on(MC_X[m] + 3, 6, &AF_S, MC_N[m], T_DIM, T_SURF);
+            cv_text_in(MC_X[m], 6, MC_W[m], &AF_S, MC_N[m], T_DIM, T_SURF);   /* (FASE 1 FX) centred in its card */
         }
         /* CLIP: the transfer curve the DSP runs, the live level on it, the amount on the card's own line */
         {
@@ -5674,11 +5692,16 @@ static __attribute__((noinline)) void graph_master(void)
             if (gh > 0)
                 cv_rrect(x0 + 1, top + h - 1 - gh, 10, gh, 2, heat_col(clamp(60 + gh * 180 / (h - 2), 40, 240)), T_BG);
             cv_rect(x0 - 1, top + h / 2, 14, 1, T_ACCENT);             /* unity gain */
-            cv_rrect(x0 + 24, top, 8, h, 2, T_BG, T_RAISE);
-            cv_rrect(x0 + 25, top + h - 1 - clamp(drel, 0, 127) * (h - 2) / 127, 6,
+            /* (FASE 1 FX, 2026-12-06) TWO CONTROLS, NOT ONE. DUCK and REL stood 3 px apart with their captions
+             * overlapping under them ("ON" at x0, "REL" at x0 + 21) and read as a single two-bar meter -- the
+             * owner's "parecen un solo control". The divider names the split, REL moves clear of it, and both
+             * captions are centred under their own bar. */
+            cv_rect(x0 + 31, top, 1, h, T_RAISE);
+            cv_rrect(x0 + 36, top, 8, h, 2, T_BG, T_RAISE);
+            cv_rrect(x0 + 37, top + h - 1 - clamp(drel, 0, 127) * (h - 2) / 127, 6,
                      clamp(drel, 0, 127) * (h - 2) / 127, 2, T_THEME, T_BG);
-            cv_text_on(x0 + 21, 50, &AF_S, "REL", T_DIM, T_SURF);
-            cv_text_on(x0, 50, &AF_S, duck ? "ON" : "OFF", duck ? T_ACCENT : T_DIM, T_SURF);
+            cv_text_in(x0 - 2, 50, 18, &AF_S, duck ? "ON" : "OFF", duck ? T_ACCENT : T_DIM, T_SURF);
+            cv_text_in(x0 + 31, 50, 17, &AF_S, "REL", T_DIM, T_SURF);
         }
     }
     /* OUT: the master's stereo VU, under the cards. Every value is audio_out_peak(): the peak of the very ring the
@@ -5715,7 +5738,10 @@ static __attribute__((noinline)) void graph_master(void)
      * for G_CLIP, and G_CLIP's page is not this one: the MASTER page is drawn here, so the rack had no badge at all --
      * the owner's "agregar el mini icono en ... master". The plate takes the band under the two meters, lit by the
      * output peak the meters are already reading. */
-    fx_emblem(206, 88, 22, 32, (int32_t)clamp(en * 2, 0, 255));
+    /* (FASE 1 FX, 2026-12-06) DOWN, AND OFF THE METERS. At (206, 88) with a 22 px plate the badge's top row fell
+     * on the VU's second bar (rows 87..93) and the two read as one object -- the owner's "se superpone". It is 18 px
+     * at row 92 now: clear of the meters above, and its foot at 110 inside the panel's 112. */
+    fx_emblem(210, 92, 18, 32, (int32_t)clamp(en * 2, 0, 255));
     /* (3.1) The LVL / LIM / CPU / PK band is gone by request: MASTER shows what it controls (CLIP,
      * PUNCH, DUCK, REL) and the output meters, not the CPU or the limiter's internal envelope. The
      * space it held is the VU's now, so the page has no empty hole and nothing moved off the panel. */
@@ -5776,113 +5802,214 @@ static __attribute__((noinline)) void graph_glide(const track_t *t, uint16_t c)
  * the right lane away from the left, and SPRAY scattering the hits off the line they would otherwise share -- the
  * grain delay's own scatter, not a decoration. All of it is read from song.g on every pass, so a knob moves the
  * picture; nothing animates on its own, so the page is not redrawn while it stands still. */
-static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
+/* (FASE 1 FX, 2026-12-06) THE ECHO TRAIN, IN A ROOM WITH DEPTH — AND IT MOVES BECAUSE THE BUS DOES.
+ *
+ * The page drew the repeats as beads on one flat line: the geometry was right and the picture read as an
+ * oscilloscope, which is what the owner reported. What the bus is, is a room: a near frame, two rails that
+ * close into a vanishing point, and a rib at every depth the repeats use. `dly_room()` is that room, and the
+ * delay pages put their own bus in it.
+ *
+ *   DLY    TIME sets how far the train reaches, and the repeats sit on one perspective curve, so turning TIME
+ *          is seen to move them apart; FEEDBK how many there are and how far each falls; MIX the dry hit;
+ *          TONE how warm each bead is drawn. WIDE opens the two channels into their own lanes when it is up.
+ *   DLY 2  the same room, and its own four knobs act on the repeats: WIDE lands the right lane later, PITCH
+ *          tilts the pair, SPRAY scatters it, MOD makes it breathe -- with the phase of the repeat the bus is
+ *          actually on, never with a frame counter.
+ *   DLY 3  the model's own page (graph_echo, below): the two lanes seen from above, PING-PONG crossing them.
+ *
+ * WHAT MOVES IS WHAT SOUNDS. The beads' heights are `fx_dly_rep[]` -- the wet peak fx.c measured inside each
+ * repeat's own window -- and the playhead is `fx_dly_gen`/`fx_dly_frac`, the repeat and the fraction of its
+ * period the bus is on. A silent delay draws its room, its beads at the levels the knobs promise, dim, and no
+ * playhead: a still, coherent picture, never an animation running on its own. A handful of rects a frame, no
+ * trigonometry beyond the sine table, and nothing read from or written to the audio ISR.
+ */
+static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, int32_t n, uint16_t c)
 {
-    int32_t fb = clamp((int32_t)song.g[G_DFDBK], 0, 120), mix = clamp((int32_t)song.g[G_DMIX], 0, 127);
-    int32_t wid = clamp((int32_t)song.g[G_WIDTH], 0, 127), spry = clamp((int32_t)song.g[G_DSPRY], 0, 127);
-    /* WIDE slides each hit's own stand sideways: the right lane, kept off the left one's line */
-    int32_t ping = (int32_t)song.g[G_DPING] & 1, n = 2 + fb * 6 / 120;          /* repeats the tail still has */
-    int32_t cy = graph_ht * 58 / 100, a = graph_ht * 26 / 100, x, y, k, px = PANEL_X0, py = 0;
-    uint32_t seed = 0x9E3779B9u * (uint32_t)n + (uint32_t)fb;
-    (void)t;
-    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);                                /* the ground: where the hits stand */
-    for (k = 0; k <= n; k++) {                                                 /* k = 0 is the dry hit */
-        int32_t h = k ? a * (n + 1 - k) / (n + 1) : a;                         /* the tail falls as it travels */
-        int32_t side = ping && (k & 1) ? -1 : 1;
-        int32_t jit = k && spry ? ((int32_t)((seed >> (k * 3 & 31)) & 15u) - 7) * spry / 127 : 0;
-        uint16_t col;
-        x = PANEL_X0 + PANEL_W * k / (n + 1);
-        y = cy - (k ? side * h * 3 / 4 : a) + jit;
-        /* (FASE 7) THE TAIL USED TO FADE OUT OF THE SCREEN, NOT INTO IT. The mix went 92 -> 20, so the last
-         * repeats were a hole in the ground rather than a quieter hit; the floor of 52 keeps every repeat
-         * visible while keeping the fall-off, and the heads are 3 x 3 so they read as hits at 240 x 240. */
-        col = k ? ux_mix(T_BG, heat_y(cy + a, cy - a, cy + a, c), clamp(92 - k * 72 / (n + 1), 52, 92))
-                : ux_mix(T_BG, T_TEXT, mix * 70 / 127 + 30);
-        if (k) {                                                              /* the way the last hit travelled */
-            cv_line_t(px, py, x, y, ux_mix(T_BG, col, 40), 1);
-            cv_rect(x + wid * 12 / 127, cy + 1, 1, (y > cy ? y : cy) - cy - 1,
-                    ux_mix(T_BG, col, 26));                                    /* its stand, to the ground */
-        }
-        cv_rect(x - 1, y - 1, 3, 3, col);                                      /* the head */
-        px = x;
-        py = y;
+    int32_t k, top = cy - 34, bot = cy + 34;
+    cv_line_t(x0, top, vx, cy - 3, ux_mix(T_BG, T_MID, 52), 1);     /* the two rails, closing on the point */
+    cv_line_t(x0, bot, vx, cy + 3, ux_mix(T_BG, T_MID, 52), 1);
+    cv_line_t(x0, top, x0, bot, ux_mix(T_BG, T_MID, 34), 1);        /* the near frame */
+    /* (FASE 1 FX) A RIB AT EVERY REPEAT'S OWN DEPTH. Nine evenly spaced ribs described a grid the beads did
+     * not sit on; drawn from the same perspective curve the train uses, the rib IS the repeat's window, and
+     * the eye reads the spacing (TIME) and the count (FEEDBK) off one structure instead of two. */
+    for (k = 0; k <= n; k++) {
+        int32_t den = (k + 2) * n, tp = den ? (k * (n + 2)) * 1000 / den : 1000;
+        int32_t rx = x0 + reach * tp / 1000, rh = 34 - 31 * tp / 1000;
+        cv_rect(rx, cy - rh, 1, rh * 2, ux_mix(T_BG, T_MID, 16 + k * 3));
     }
-    /* (FASE 7) AND WHICH DELAY IT IS. The page draws its own field now, so it owes the badge the other two
-     * delay pages carry: ANALOG / DIGITAL / PING-PONG, lit by what the delay bus returns (fx_vu[4]). The
-     * train falls to the right, so the top-right corner is the emptiest ink on the page. */
-    fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : song.g[G_DTYPE] ? 10 : 11,
-              (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767);
+    /* (FASE 1 FX) A 2 px lip under the near frame, not a slab: the three 5 px bands read as a table lying on the
+     * panel (rendered and rejected), which is the same objection FASE 6 made about the chorus's dark floor. */
+    cv_rect(x0, cy + 35, reach + 2, 1, ux_mix(T_BG, c, 18));
+    cv_rect(x0, cy + 36, reach + 2, 1, ux_mix(T_BG, c, 8));
+    cv_rect(x0 + 2, cy, vx - x0 - 2, 1, ux_mix(T_BG, c, 22));       /* the centre: the dry signal's line */
 }
-
-/* (FASE 7) DLY AND DLY 2 DRAW THE TRAIN THEIR BUS MAKES. Both were GR_NONE and fell through to the generic plate
- * -- four concentric frames that shrink -- which the owner read as "unos cuadrados que se hacen cada vez mas
- * chicos": it was the fallback, and it measured nothing. Now they draw the repeats the bus produces, from the four
- * values the DSP applies: TIME sets how far apart the hits land, FEEDBK how many there are and how fast each one
- * falls, TONE how warm each repeat is drawn and MIX how present the dry hit is. Same rule as the third page
- * (graph_echo) and as every graph here: the picture is a function of song.g, so a silent delay is a still picture
- * and nothing animates on its own. */
+/* a bead of the train: its glow, its body and one lit row -- three rects, the panel's own light language */
+static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
+{
+    if (lit) {                                                       /* the sounding one: a halo, then the bead */
+        cv_rrect(x - s - 2, y - s - 2, (s + 2) * 2 + 1, (s + 2) * 2 + 1, s + 2, ux_mix(T_BG, col, 26), T_BG);
+        cv_rrect(x - s - 1, y - s - 1, (s + 1) * 2 + 1, (s + 1) * 2 + 1, s + 1, ux_mix(T_BG, col, 46), T_BG);
+    }
+    cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
+    cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
+    cv_rect(x - s + 1, y + s, s * 2 - 1, 1, ux_mix(col, T_BG, 45));     /* and the foot, in its own shadow */
+}
+/* the playhead: the repeat the bus is on now, between two depths, with the fraction of its period walked */
+static void dly_head(int32_t cy, int32_t x0, int32_t reach, int32_t n, uint16_t c)
+{
+    int32_t g = (int32_t)fx_dly_gen, u, tpos, x;
+    if (g <= 0 || !reach)
+        return;
+    u = g - 1;
+    tpos = (u * (n + 2)) * 1000 / ((u + 2) * n);
+    x = x0 + reach * tpos / 1000;
+    x += (reach / (n + 2)) * (int32_t)fx_dly_frac / 256;
+    cv_rect(x, cy - 35, 1, 70, ux_mix(T_BG, c, 40));                 /* the beam */
+    cv_rect(x - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 60));             /* and its head on the centre line */
+}
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
-    /* (FASE 7) TWO PAGES, ONE TRAIN. 1/3's knobs are the bus's own (TIME, FEEDBK, TONE, MIX) and they set how many
-     * repeats there are and how far apart. 2/3's four act ON the repeats, not on their count -- WIDE puts the right
-     * echo up to 1/32 later, PITCH puts each repeat through two grains up and down, SPRAY takes each grain from a
-     * random place, MOD drifts the pair -- so the train is the same drawing and the page decides what distorts it.
-     * One loop, one set of positions: the second page is not a copy of the first. */
     const page_t *pg = cur_page();
-    int32_t second = pg->id[0] == G_WIDTH, wid = 0, pit = 0, spr = 0, mod = 0;
-    if (second) {                                      /* DLY 2: WIDE, PITCH, SPRAY, MOD */
-        wid = clamp((int32_t)song.g[G_WIDTH], 0, 127);
-        pit = clamp((int32_t)song.g[G_DPIT], -12, 12); /* semitones: each grain this far up / down */
-        spr = clamp((int32_t)song.g[G_DSPRY], 0, 127);
-        mod = clamp((int32_t)song.g[G_DMOD], 0, 127);  /* the wow / flutter */
-    }
-    int32_t tm = clamp((int32_t)song.g[G_DTIME], 0, 127), fb = clamp((int32_t)song.g[G_DFDBK], 0, 127);
-    int32_t tn = clamp((int32_t)song.g[G_DCOLOR], 0, 127) * 100 / 127, mx = clamp((int32_t)song.g[G_DMIX], 0, 127);
-    int32_t cy = graph_ht * 78 / 100, a = graph_ht * 42 / 100, n = 2 + fb * 7 / 127, k, px = PANEL_X0, py = 0;
-    int32_t base = (PANEL_W - 6) / (n + 1);                             /* the train always fills the panel: TIME spreads
-                                                                         * the hits inside that, it does not shrink them */
-    int32_t step = base * (60 + tm * 40 / 127) / 100;
+    int32_t second = pg->id[0] == G_WIDTH, wid, pit = 0, spr = 0, mod = 0;
+    int32_t tm, fb, tn, mx, n, k, live, cy = graph_ht / 2;
+    int32_t x0 = PANEL_X0 + 8, vx = PANEL_X0 + PANEL_W - 12, reach;
     (void)t;
-    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);                         /* the ground the hits stand on */
-    for (k = 0; k <= n; k++) {
-        int32_t x = PANEL_X0 + 1 + k * step;
-        int32_t h = k ? a * (n + 1 - k) / (n + 1) : a * (40 + mx * 87 / 127) / 127;   /* FEEDBK: the tail falls; MIX: the dry hit */
-        uint16_t col = k ? ux_mix(T_BG, ux_mix(c, T_ACCENT, tn), 96 - k * 60 / (n + 1))
-                         : ux_mix(T_BG, T_TEXT, 55 + mx * 45 / 127);
-        if (h < 3) h = 3;
-        if (k) {                                                        /* the way it travelled, and its stand */
-            cv_line_t(px, py, x, cy - h, ux_mix(T_BG, col, 40), 1);
-            cv_rect(x + 1, cy + 1, 1, 2, ux_mix(T_BG, col, 30));
-        }
-        if (!second) {
-            cv_rect(x - 1, cy - h - 2, 3, 4, col);                      /* the head of the repeat */
-            px = x;
-            py = cy - h;
-            continue;
-        }
-        {   /* DLY 2/3: the two grains of this repeat, where its own knobs put them */
-            int32_t up = pit * a / 24;                                  /* PITCH: -12..12 st, +-21 px at this height */
-            int32_t wob = (int32_t)(((int64_t)bg_sin((uint32_t)k * 4096u) * mod) >> 15) * 3 / 127;   /* MOD */
-            int32_t j0 = spr ? (int32_t)((((uint32_t)k * 2654435761u >> 12) & 15u) - 8u) * spr / 127 : 0;
-            int32_t j1 = spr ? (int32_t)((((uint32_t)k * 40503u + 7u >> 5) & 15u) - 8u) * spr / 127 : 0;
-            int32_t dx = wid * step / 127;                              /* WIDE: the right echo lands later */
-            cv_rect(x - 1 + j0, cy - h - 2 - up + wob, 3, 3, col);
-            cv_rect(x - 1 + dx + j1, cy - h - 2 + up + wob, 3, 3, ux_mix(col, T_SURF, 40));
-            px = x + dx;
-            py = cy - h;
-        }
+    if (second) {                                       /* DLY 2: its four knobs act ON the repeats */
+        pit = clamp((int32_t)song.g[G_DPIT], -12, 12);
+        spr = clamp((int32_t)song.g[G_DSPRY], 0, 127);
+        mod = clamp((int32_t)song.g[G_DMOD], 0, 127);
     }
-    /* (3.3.4) THE BADGE DID NOT TRAVEL WITH THE TRAIN. These two pages used to draw the technical panel
-     * (ui_tech.c tech_dly / tech_dly2), whose last statement stamps the effect's type emblem; FASE 7 replaced
-     * that drawing with the train above and the badge went with it, so the page stopped saying which delay it
-     * is -- graph_echo, the third page, still stamps its own at this very corner. Same call as graph_echo:
-     * the panel's top-right, the emptiest ink on the page because the train falls to the right, and the corner
-     * tests/ui_render.c pins (the panel's foot-right in canvas coordinates lands 81 px lower on screen, out of
-     * that window). Stamped AFTER the train, so the plate covers ink instead of being crossed by it (the
-     * collision the owner reported), and lit by the repeat the bus is on (fx_dly_gen): silent is dark, and each
-     * repeat lights it one step further. */
+    wid = clamp((int32_t)song.g[G_WIDTH], 0, 127);
+    tm = clamp((int32_t)song.g[G_DTIME], 0, 127);
+    fb = clamp((int32_t)song.g[G_DFDBK], 0, 127);
+    tn = clamp((int32_t)song.g[G_DCOLOR], 0, 127);
+    mx = clamp((int32_t)song.g[G_DMIX], 0, 127);
+    live = fx_dly_gen > 0;                              /* nothing marches while the bus is silent */
+    n = 2 + fb * 6 / 127;                               /* FEEDBK: how many repeats the tail still has */
+    reach = (vx - x0 - 10) * (55 + tm * 45 / 127) / 100;   /* TIME: how far the train reaches */
+    dly_room(cy, x0, vx, reach, n, c);
+    for (k = 0; k <= n; k++) {                          /* k = 0 is the dry hit */
+        int32_t den = (k + 2) * n, tpos = den ? (k * (n + 2)) * 1000 / den : 1000;
+        int32_t x = x0 + reach * tpos / 1000;
+        int32_t f = 1000 - tpos * 820 / 1000;           /* perspective: 1000 near, 180 at the point */
+        int32_t lv, hb, yl, yr, s, jit = 0, wob = 0, dx = 0;
+        uint16_t col;
+        int32_t lit = live && k == (int32_t)fx_dly_gen;
+        if (k) {
+            lv = clamp((int32_t)fx_dly_rep[k - 1], 0, 32767);
+            if (lv <= 0)                                /* silent: the level FEEDBK promises, drawn dim */
+                lv = (36 - k * 24 / (n + 1)) * 900;
+            col = ux_mix(T_BG, ux_mix(c, T_ACCENT, tn), live ? 72 : 38);
+        } else {
+            lv = 6000 + mx * 26000 / 127;               /* MIX: the dry hit */
+            col = ux_mix(T_BG, T_TEXT, live ? 82 : 40);
+        }
+        hb = (9 + lv * 40 / 32767) * f / 1000;          /* the level, in depth: the repeat's measured peak */
+        if (hb < 6)
+            hb = 6;
+        if (spr)                                        /* SPRAY: each repeat taken from a random place */
+            jit = (int32_t)((((uint32_t)(k + 1) * 2654435761u >> 13) & 15u) - 8) * spr / 127;
+        if (second && mod) {                            /* MOD: the drift, phased by the repeat sounding */
+            uint32_t ph = (uint32_t)(k + 1) * 5461u + (uint32_t)fx_dly_frac * 256u;
+            wob = (int32_t)(((int64_t)bg_sin(ph) * mod) >> 15) * 2 / 127;
+        }
+        if (second)                                     /* WIDE: the right lane lands later */
+            dx = wid * (reach / (n + 2)) / 127;
+        else if (wid > 0)
+            dx = wid * (reach / (n + 3)) / 254;
+        if (hb > 30)
+            hb = 30;                                    /* (FASE 1 FX) inside the room: a bead never leaves the rails */
+        yl = clamp(cy - hb - (second ? pit * f / 220 : 0) + wob + jit, 4, graph_ht - 6);   /* the left lane */
+        yr = clamp(cy + hb + (second ? pit * f / 220 : 0) - wob + jit, 4, graph_ht - 6);   /* the right lane */
+        s = 3 + f / 200;                                /* perspective: the near beads read bigger */
+        /* the drop shadow first, so the bead stands on the floor instead of floating over it */
+        cv_rrect(x - s + (k ? 1 : 0), (k ? yl : cy - hb) + s + 2, s * 2, 2, 1, ux_mix(T_BG, T_BG, 0), T_BG);
+        cv_rect(x, cy + 1, 1, 3, ux_mix(T_BG, col, 24));            /* its stand, into the floor */
+        if (k) {                                        /* the way it travelled, from the one before */
+            int32_t denp = (k + 1) * n, tp = denp ? ((k - 1) * (n + 2)) * 1000 / denp : 0;
+            cv_line_t(x0 + reach * tp / 1000, cy, x, cy, ux_mix(T_BG, col, 18), 1);
+        }
+        if (k == 0 && (wid > 0 || second)) {            /* the hit strikes both lanes; it is not two beads */
+            cv_rect(x, yl, 2, 5, col);
+            cv_rect(x + dx, yr, 2, 5, col);
+            cv_rect(x, yl + 2, dx > 0 ? dx : 2, 1, ux_mix(T_BG, col, 40));
+        } else if (wid > 0 || second) {                 /* the channels, when they are apart */
+            dly_bead(x, yl, s, col, lit);
+            dly_bead(x + dx, yr, s, ux_mix(col, T_ACCENT, second ? 30 : 18), lit);
+        } else if (k == 0) {                            /* MIX, mono: the hit strikes the centre line */
+            cv_rect(x, cy - hb - 4, 2, 2 * hb + 9, col);
+            cv_rect(x - 1, cy - 1, 4, 3, ux_mix(col, T_TEXT, 55));
+        } else
+            dly_bead(x, cy - hb, s, col, lit);
+    }
+    dly_head(cy, x0, reach, n, c);
+    /* (3.3.4) the badge, in the corner the train leaves free, lit by the repeat the bus is on */
     fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
               song.g[G_DMIX] > 0 ? clamp(90 + (int32_t)fx_dly_gen * 18, 0, 255) : 0);
+}
+
+/* (FASE 1 FX, 2026-12-06) DLY 3: THE SAME BUS FROM ABOVE. This page carries the MODEL (ANALOG / DIGITAL,
+ * PING-PONG) and used to draw the same standing beads as 1/3, so the three pages said one thing. Seen from
+ * above, a ping-pong delay is two lanes and a train crossing them: the dry hit strikes both, every repeat
+ * lands on one lane and each one is drawn at the level its own window measured, WIDE slides the lanes apart
+ * and SPRAY scatters the landing. The model's own tunnel sits at the end of the lanes -- crisp square frames
+ * for DIGITAL, rounded warm ones for ANALOG -- and the repeat the bus is on is the lit one. Silent bus: two
+ * lanes, the beads the knobs promise, dim, and no pulse. */
+static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
+{
+    int32_t fb = clamp((int32_t)song.g[G_DFDBK], 0, 127), mix = clamp((int32_t)song.g[G_DMIX], 0, 127);
+    int32_t wid = clamp((int32_t)song.g[G_WIDTH], 0, 127), spry = clamp((int32_t)song.g[G_DSPRY], 0, 127);
+    int32_t ping = (int32_t)song.g[G_DPING] & 1, warm = song.g[G_DTYPE] != 0;
+    int32_t n = 2 + fb * 6 / 127, live = fx_dly_gen > 0, k;
+    int32_t cy = graph_ht / 2, half = 11 + wid * 13 / 127;
+    int32_t x0 = PANEL_X0 + 10, x1 = PANEL_X0 + PANEL_W - 32, tm = clamp((int32_t)song.g[G_DTIME], 0, 127);
+    int32_t reach = (x1 - x0) * (55 + tm * 45 / 127) / 100;
+    (void)t;
+    cv_rect(x0, cy - half, reach + 2, 1, ux_mix(T_BG, T_MID, 58));       /* the two lanes */
+    cv_rect(x0, cy + half, reach + 2, 1, ux_mix(T_BG, T_MID, 58));
+    cv_rect(x0, cy - half - 3, reach + 2, 1, ux_mix(T_BG, c, 10));       /* the floor each lane stands on */
+    cv_rect(x0, cy + half + 3, reach + 2, 1, ux_mix(T_BG, c, 10));
+    cv_rect(x0, cy - half, 1, half * 2, ux_mix(T_BG, T_MID, 26));        /* the dry hit's strike */
+    for (k = 0; k <= n; k++) {                                          /* the repeats, left to right */
+        int32_t x = x0 + reach * k / (n + 1);
+        int32_t lv = k ? clamp((int32_t)fx_dly_rep[k - 1], 0, 32767) : 6000 + mix * 26000 / 127;
+        int32_t side = ping && (k & 1) ? -1 : 1;                        /* PING-PONG: every other one crosses */
+        int32_t jit = spry ? (int32_t)((((uint32_t)(k + 3) * 40503u >> 7) & 15u) - 8) * spry / 100 : 0;
+        int32_t y = cy + side * half + jit, s = 3;
+        uint16_t col = k ? ux_mix(T_BG, ux_mix(c, T_ACCENT, 40), live ? 74 : 36)
+                         : ux_mix(T_BG, T_TEXT, live ? 80 : 40);
+        if (k && lv <= 0)
+            lv = (36 - k * 24 / (n + 1)) * 900;
+        if (lv > 20000)
+            s = 4;                                              /* the level this window measured, in size */
+        else if (lv < 3000)
+            s = 2;
+        col = lv > 4000 ? col : ux_mix(T_BG, col, 55);           /* a repeat that has died is drawn colder */
+        {   /* its stand: from the lane to where SPRAY put it, never a negative height */
+            int32_t ly = cy + side * half, jj = jit < 0 ? -jit : jit;
+            cv_rect(x, y < ly ? y : ly, 1, jj ? jj : 1, ux_mix(T_BG, col, 22));
+        }
+        if (k)
+            dly_bead(x, y, s, col, live && k == (int32_t)fx_dly_gen);
+        else
+            cv_rect(x, cy - half, 2, half * 2 + 1, col);        /* the dry hit, as the strike it is */
+        if (!k)                                                          /* the dry hit marks both lanes */
+            cv_rect(x, cy - half, 1, half * 2, ux_mix(T_BG, col, 30));
+    }
+    {   /* the model's tunnel: four frames closing on the point, lit by the same repeat */
+        int32_t i, bx = x1 + 2, q;
+        for (i = 0; i < 4; i++) {
+            q = 26 - i * 5;
+            if (warm)
+                cv_rrect(bx + i, cy - q / 2, q, q, q / 3, T_BG,
+                         ux_mix(T_BG, heat_col(clamp(120 + i * 26 + (int32_t)fx_dly_gen * 12, 40, 240)), 80));
+            else
+                cv_frame(bx + i, cy - q / 2, q, q,
+                         ux_mix(T_BG, heat_col(clamp(120 + i * 26 + (int32_t)fx_dly_gen * 12, 40, 240)), 80));
+        }
+    }
+    fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,
+              (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767);
 }
 
 /* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the

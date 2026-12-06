@@ -1,3 +1,31 @@
+## v3.3.8 — FX con profundidad, y los knobs del delay por fin repintan
+
+Cambio de firmware visible en las páginas de FX. Nada del audio, de la polifonía ni de los motores cambia.
+
+- **El defecto de fondo: los knobs del delay no repintaban.** `graph_signature()` no hasheaba `song.g[]`
+  para `GR_DLY`/`GR_ECHO` —y todo lo que esas páginas dibujan es un global de bus—, así que girar TIME,
+  FEEDBK, TONE, MIX, WIDE, PITCH, SPRAY o MOD dejaba el dibujo anterior hasta que otra cosa forzara un
+  frame. La firma incluye ahora esos globales, los niveles medidos `fx_dly_rep[]` y `fx_dly_gen` /
+  `fx_dly_frac`, y el frame sólo mientras suena una repetición.
+- **DLY / DLY 2 / DLY 3 dibujan una sala, no un osciloscopio.** Marco cercano, rieles que cierran en el
+  punto de fuga, una costilla en la profundidad de cada repetición, beads con halo, filo iluminado y pie en
+  sombra. TIME cambia la separación visible del tren, FEEDBK su número y su caída, MIX el golpe seco, TONE
+  su temperatura; WIDE abre los dos canales, PITCH/SPRAY/MOD deforman el par, y PING-PONG cruza los
+  carriles en la vista cenital de DLY 3. La animación sale del bus (`fx_dly_rep`, `fx_dly_gen`,
+  `fx_dly_frac`): sin señal, la sala queda quieta y sin cabezal.
+- **CHORUS**: el mini icono se mueve a la parte inferior del panel.
+- **SLICER**: el glyph existía a un tercio del contraste y se leía como ausente; ahora es `T_MID` con el
+  paso activo mezclado con el acento y el pie de la placa iluminado.
+- **MASTER**: el mini icono baja a la fila 92 (18 px) para no tocar el VU, y los títulos de las tres
+  tarjetas se centran en su tarjeta. **DUCK / REL** quedan separados por un divisor, con REL a 36 px y cada
+  leyenda centrada bajo su barra.
+- **M-WIDE**: el triángulo se cambia por el campo estéreo (lente cerrada en los extremos, eje M, marcas
+  L/R), simétrico respecto del centro de la placa.
+- **Medido en HOST:** `ui_render --fxanim` verde (chorus 3 448 px entre dos frames de 40 ms; RATE / DEPTH /
+  STEREO / TYPE 4 667 / 4 585 / 697 / 7 532 px) y `--fxicons` verde. El baseline de píxeles se rebasa en
+  este mismo commit porque las páginas FX cambian a propósito.
+- El coste XIP de esta versión se mide en el ELF AC791N del CI; aquí no se declara ahorro.
+
 ## v3.3.7 — el baseline de píxeles deja de poder quedarse atrás de la versión
 
 Sin cambios visibles: es la corrección del gate que v3.3.6 rompió sin tocar un píxel.
