@@ -4410,7 +4410,7 @@ static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t 
         return;
     }
     {   /* (v1.11) the pop-up's five rows are the pop-up's: painted by its band, not here (see graph_preset_pop) */
-        int32_t pop = ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u;
+        int32_t pop = ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1700u;
     for (row = -3; row <= 3; row++) {
         int32_t y = LIST_Y(row + 3), x1 = 212;
         if (pop && row >= -2 && row <= 2) continue;
@@ -4490,6 +4490,20 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
         gw_bevel(x0, y0, w, h, T_SURF, ux_mix(T_SURF, T_TEXT, 12), ux_mix(T_SURF, T_BG, 58));
         cv_rect(x0 + 7, y0 + 1, w - 14, 2, T_ACCENT);          /* the rail: the card's own edge, as HOME's panels */
     }
+    /* (FASE XIP/PRESETS, v3.3.18) THE CARD FLOATS, AND IT DOES IT INSIDE ITS OWN BOX. The transient is a plate
+     * lying on the panel: the head strip, the rows and the frame, all on one flat tone. Three things lift it, and
+     * none of them paints outside 208 x 86 -- the region case measures exactly that box:
+     *   the body   a breath of the palette's heat over the whole face (T_THEME at 8 of 255: a tint, not a wash),
+     *   the light  one bright row under the top edge and one shade above the bottom edge, the bevel's own law read
+     *              from the inside, which is what makes a face read as raised rather than drawn,
+     *   the well   the five rows sit on a slightly darker floor than the head strip, so the list is set into the
+     *              card instead of printed on it.
+     * All of it is flat rects and one translucent fill: no clock, no gradient loop, and the frame the card sends is
+     * the same 86 rows it always sent. */
+    cv_rect_a(x0 + 3, y0 + 3, w - 6, h - 6, T_THEME, 8);
+    cv_rect(x0 + 6, y0 + h - 20, w - 12, 19, ux_mix(T_SURF, T_BG, 26));
+    cv_rect(x0 + 6, y0 + 2, w - 12, 1, ux_mix(T_SURF, T_TEXT, 24));
+    cv_rect(x0 + 6, y0 + h - 2, w - 12, 1, ux_mix(T_SURF, T_BG, 46));
     {   /* the head: what the picked sound is, and how loud. Its own canvas tone keeps it inside the plate. */
         uint32_t total2, index = cur;
         int32_t lvx = 0;

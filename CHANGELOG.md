@@ -1,3 +1,18 @@
+## v3.3.18 — la tarjeta de PRESETS flota, y las donaciones suben en el README
+
+Cambio de firmware.
+
+- **PRESETS: la tarjeta emergente tiene cuerpo.** Era una losa plana con cabecera y cinco filas. Ahora, dentro de
+  su misma caja de 208 × 86 (la que `--regions` mide), lleva un tinte cálido de la paleta sobre toda la cara
+  (`T_THEME` al 8/255: color, no velo), una fila de luz bajo el borde superior y una de sombra sobre el inferior, y
+  las cinco filas se apoyan en un suelo algo más oscuro que la cabecera: la lista queda hundida en la tarjeta en
+  vez de impresa en ella. Sin animación, sin bucle de degradado, y la tarjeta sigue enviando las mismas 86 filas.
+- **La tarjeta dura 1,7 s**, como pide el encargo (era 1,5): tres umbrales en `ui_draw.c`/`ui_graph.c`.
+- Lo que ya traía y se conserva: nombre y número de biblioteca ("06/309"), motor y categoría en la cabecera, la
+  barra de nivel medida, la estrella de favorito y la etiqueta de usuario para los sonidos propios.
+- **README: las donaciones suben y se acortan.** El bloque pasa de tres párrafos al final a cuatro líneas justo
+  antes de "What it is", con el enlace de Mercado Pago, `FUNDING.yml` y el portal en una sola frase.
+
 ## v3.3.17 — `graph_analog_flt` pierde la segunda curva y los rótulos, y el sitio vuelve a publicarse
 
 Cambio de firmware.

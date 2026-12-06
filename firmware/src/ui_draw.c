@@ -2250,7 +2250,7 @@ static void ui_draw_page(uint32_t counting)
      * is the graph's, not a band's: when it goes, the panel AND every column must be painted again in this very frame.
      * It used to clear the graph's signature only -- and after the graph, so the columns' own stamps ("nothing changed
      * in this one") kept the preset's name over the MIXER's dB zone for good (ui_render --regions, case A). */
-    if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) >= 1500u) {
+    if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) >= 1700u) {
         ui.preset_pop_ms = 0;
         graph_invalidate();
     }
@@ -2334,7 +2334,7 @@ static void ui_draw_page(uint32_t counting)
         draw_columns();
         felucca_dbg.stage = 5;
         draw_graph();
-        if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u) {
+        if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1700u) {
             /* Transient 1.5s compact translucent HUD preset popup over current page. It rode the panel's canvas
              * when draw_graph drew it this frame (v1.7.20: one send per row); a cached panel needs its own. */
             if (graph_pop_frame != ui.frame)
