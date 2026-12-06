@@ -1,22 +1,31 @@
-## Después de v3.3.4 — FASE 1: el panel técnico medido, no supuesto (sin release)
+## v3.3.5 — el emblema de DELAY vuelve al panel, y el gate que lo mide no se toca
 
-Estos cambios no tocan el firmware, así que no suben la versión ni publican un release (§10 del documento de
-operación): la versión del árbol sigue siendo **v3.3.4**, la que ya está publicada.
+Cambio de firmware: las páginas **DLY 1/3 y 2/3** volvían a no decir qué efecto son. La causa no era el test:
+el despachador de grafos consulta `GR_TAB` primero y hace `goto gr_done`, y esa tabla registraba
+`{GR_DLY, 0, graph_dly_train}`. Esa entrada ensombrecía la rama `default`, que es la que llama a
+`graph_tech()` → `tech_dly()` / `tech_dly2()` — el panel técnico, cuyo último trazo estampa el emblema del tipo.
+FASE 7 sustituyó el dibujo del túnel por el tren de ecos y el badge se fue con él: dos dibujos para una página,
+y ganaba el que no tiene panel. Es el mismo error que el repositorio ya había documentado y revertido en
+`v2.0.1` («las páginas FX conservan los grafos de `ui_tech.c`; durante un tiempo se redirigieron a dibujos
+estáticos añadidos en `ui_graph.c`, que ocultaron los grafos técnicos»).
 
-- **`ui_render --fxicons` medía dos regiones vacías.** El bloque comparaba la ventana `(202,158)-(230,186)`, de
-  un layout cuyo pie del panel estaba cerca de `y=190`; el dibujo de la página (el tren de ecos de DLY, tras
-  FASE 7) vive en el panel del gráfico, así que cada frame comparaba dos zonas en blanco: "no se mueve" pasaba
-  gratis y "responde al bus" no podía pasar nunca. Ahora el chequeo compara el frame entero, que es lo que la
-  página dibuja de verdad: con el bus en silencio son 0 px en cinco frames, y con el bus y FEEDBK en marcha son
-  342 px (DLY 1/3) y 65 px (DLY 2/3), en todas las paletas.
-- **El re-base de píxeles puede añadir frames, no perderlos.** El guard de `c-cpp.yml` exigía
-  `frames == líneas`, y el barrido de hoy dibuja más pantallas que la lista de 3 279: con esa igualdad el
-  re-base era imposible y el baseline quedó congelado. El guard ahora exige que **no falte ninguna entrada
-  listada** (`comm` de nombres), que es lo que protege de un barrido que se cortó; los nombres nuevos son el
-  barrido haciendo más, no menos.
-- **README sincronizado con el código**: la versión decía `v3.1.9` (ahora `v3.3.4`), las paletas decían
-  "twenty-one" (son 19 vivas de 22 en la tabla), y la tabla de voces inventaba ECO/BAL/FULL como número de
-  pistas cuando `LOAD` es FULL/LITE/ECO y cambia voces y efectos, no pistas (5 partes de síntesis + batería).
+- **El tren se queda; el badge vuelve.** `graph_dly_train` sigue dibujando los ecos de TIME, FEEDBK, TONE y
+  MIX, y al final estampa el emblema en la esquina superior derecha del panel, con la misma llamada que
+  `graph_echo` (la tercera página) ya usaba: `fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 22, ...)`. Va después del
+  tren, así que la placa cubre la tinta en vez de que el tren la cruce, que era la colisión reportada. Su nivel
+  es la repetición en la que está el bus (`fx_dly_gen`): en silencio está apagado y cada repetición lo sube un
+  escalón.
+- **La esquina importa, y no es la del túnel.** `tech_dly` estampa el badge en coordenadas del lienzo
+  (`TK_Y1 - TK_EMB - 1` = 89), y en pantalla el lienzo del gráfico está desplazado 81 px: eso cae en `y ≈ 170`,
+  el pie del panel. La ventana que el gate fija, `(199,83)-(235,118)`, es la franja superior del panel — la
+  misma donde `graph_echo` pone el suyo. El arreglo es de dibujo, no de ventana.
+- **`fxicons` vuelve a su comprobación original, sin ensanchar nada.** Se restauró el bloque tal como estaba
+  (ventana `(199,83)-(235,118)`, bbox de lo que se mueve, `> 20 px` para la repetición en vivo): con el emblema
+  dibujado da **40 ok, 0 FAIL**, `0 px` con el bus en silencio en las 24 paletas y `28 px` al pasar de
+  `fx_dly_gen` 2 a 5 en ambas páginas. Antes de este cambio, `--fxicons` daba `0 px` en todo el frame: el gate
+  tenía razón.
+- **Baseline de píxeles regenerada** desde este árbol (`v3.3.5` mueve los dígitos que ABOUT y SPLASH imprimen,
+  y el badge añade tinta a dos páginas), y snapshot XIP re-medido desde el ELF AC791N de este commit.
 
 ## v3.3.4 — el árbol de v3.3.3, con la suite que sí corre
 

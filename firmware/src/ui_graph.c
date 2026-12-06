@@ -5872,6 +5872,17 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
             py = cy - h;
         }
     }
+    /* (3.3.4) THE BADGE DID NOT TRAVEL WITH THE TRAIN. These two pages used to draw the technical panel
+     * (ui_tech.c tech_dly / tech_dly2), whose last statement stamps the effect's type emblem; FASE 7 replaced
+     * that drawing with the train above and the badge went with it, so the page stopped saying which delay it
+     * is -- graph_echo, the third page, still stamps its own at this very corner. Same call as graph_echo:
+     * the panel's top-right, the emptiest ink on the page because the train falls to the right, and the corner
+     * tests/ui_render.c pins (the panel's foot-right in canvas coordinates lands 81 px lower on screen, out of
+     * that window). Stamped AFTER the train, so the plate covers ink instead of being crossed by it (the
+     * collision the owner reported), and lit by the repeat the bus is on (fx_dly_gen): silent is dark, and each
+     * repeat lights it one step further. */
+    fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
+              song.g[G_DMIX] > 0 ? clamp(90 + (int32_t)fx_dly_gen * 18, 0, 255) : 0);
 }
 
 /* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the
