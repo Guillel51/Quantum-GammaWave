@@ -1,3 +1,28 @@
+## v3.3.16 — la banda galáctica deja de salirse de su panel, y el coste de HOME queda medido
+
+Cambio de firmware.
+
+- **VISUALIZER / banda galáctica.** `gw_viz_milky` recorría `x = 2 .. 235` y pintaba también `x + 1`: escribía
+  píxeles en la columna 2 y en la 236, **fuera del panel**, que va de 4 a 235. Dos columnas del núcleo brillante
+  sobre el fondo de la página, justo en los bordes del marco, leían como una línea que se escapa del panel. La
+  banda y su polvo empiezan ahora en 5 y acaban en 234, un píxel dentro del chaflán (mismo recorrido de 229 px,
+  misma densidad): la imagen cambia sólo en esos bordes.
+- **El coste de las cinco pantallas de HOME, medido.** Nuevo `ui_render --cost`: dibuja cada pantalla 30 veces y
+  toma la mejor, con `clock_gettime` porque el `clock()` de la UCRT devuelve 0 en este host. Clase **HOST x86**,
+  sin LCD ni DMA — sirve para ordenar las pantallas entre sí, no como tiempo de frame del AC791N:
+
+  | pantalla | µs/frame |
+  |---|---|
+  | HOME 1/5 MAIN | 774 |
+  | HOME 2/5 VISUALS | 780 |
+  | HOME 3/5 OVERVIEW | 601 |
+  | HOME 4/5 MIXER | 544 |
+  | HOME 5/5 PERFORMANCE | 601 |
+  | MIXER (página) | 643 |
+
+  El visualizador es la más cara de las cinco, con 6 µs sobre HOME MAIN: el campo profundo no es un problema de
+  coste frente al resto de la pantalla.
+
 ## v3.3.15 — ANALOG > FLT tiene su propio gráfico, y VOICE deja de perder BUZZ
 
 Cambio de firmware. Auditoría de las tres páginas EDIT de cada motor, buscando las que no dibujan nada propio.

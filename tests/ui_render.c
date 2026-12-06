@@ -37,6 +37,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <time.h>
+#include "host_clock.h"   /* (FASE 2/2) clock() is the UCRT's, and it returns 0 here: measured with clock_gettime */
 #include <math.h>
 
 typedef struct { int16_t x0, y0, x1, y1; uint8_t flags; char s[28]; } rbox_t;
@@ -3749,6 +3750,42 @@ static int planets_main(void)
 #endif
 
 
+
+/* (FASE 2/2, 2026-12-06) WHAT A HOME FRAME COSTS, MEASURED. The phase asked for the visualizer's cost and trigger
+ * to be measured and never were: the sweep proves the frames are right, not what they cost. This mode draws each
+ * of HOME's four screens and the visualizer thirty times and reports CPU time per frame. It is a HOST measurement
+ * (this machine's clock() over the host build, no display, no DMA, no LCD): it ranks the screens against each
+ * other, and it is NOT a claim about the AC791N's frame time.
+ */
+static int cost_main(void)
+{
+    static const struct { const char *nm; int s; } C[] = {
+        {"HOME 1/5 MAIN", S_HOME}, {"HOME 2/5 VISUALS", S_HOME_VIZ}, {"HOME 3/5 OVERVIEW", S_HOME_OVERVIEW},
+        {"HOME 4/5 MIXER", S_HOME_MIX}, {"HOME 5/5 PERFORMANCE", S_HOME_PERF}, {"MIXER", S_MIXER},
+    };
+    uint32_t i, k;
+    for (i = 0; i < sizeof C / sizeof C[0]; i++) {
+        double best = 1e9;
+        state();
+        pal(UI_GREY_INDEX);
+        setup(C[i].s);
+        for (k = 0; k < 30u; k++) {
+            struct timespec t0, t1;
+            double us;
+            nscr = npend = nrules = 0;
+            ui.force = 1;
+            fm1_ms += 16u;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            draw(C[i].s);
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            us = (double)(t1.tv_sec - t0.tv_sec) * 1e6 + (double)(t1.tv_nsec - t0.tv_nsec) / 1e3;
+            if (us < best) best = us;
+        }
+        printf("cost: %-22s %8.1f us/frame (best of 30, HOST x86)\n", C[i].nm, best);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
@@ -3773,6 +3810,8 @@ int main(int argc, char **argv)
         return announce_main();
     if (argc > 1 && !strcmp(argv[1], "--fxicons"))
         return fxicons_main();
+    if (argc > 1 && !strcmp(argv[1], "--cost"))
+        return cost_main();
     if (argc > 1 && !strcmp(argv[1], "--planets"))
         return planets_main();
     if (argc > 1 && !strcmp(argv[1], "--dlyanim"))

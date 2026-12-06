@@ -1763,7 +1763,12 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
             cv_rect(112 - half, gcy + gy, 2 * half + 1, 1, bg_tone_mix(page, bg_col(110), 5 + (8 - ay) * 2));
         }
     }
-    for (x = 2; x < 236; x += 2) {                    /* the band: two px wide, thicker at the bulge */
+    /* (FASE 2/2, 2026-12-06) THE BAND STAYS INSIDE ITS PLATE. It ran `x = 2 .. 235` and painted `x + 1`, so it
+     * wrote pixels at 2 and at 236 -- outside the panel, which is 4 .. 235: two columns of a bright core line on
+     * the page's own background, which at the panel's left and right edges read as the band leaking out of its
+     * frame. The band and its dust now start at 5 and stop at 234, one pixel inside the chamfer, and nothing of
+     * the sky is drawn outside the plate it belongs to. */
+    for (x = 5; x < 234; x += 2) {                    /* the band: two px wide, thicker at the bulge */
         int32_t y = 160 - (x * 118) / 236 + sway;
         int32_t d = x > 112 ? x - 112 : 112 - x;
         int32_t t = 2 + (d < 104 ? 4 * (104 - d) / 104 : 0);
@@ -1812,10 +1817,10 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
         int32_t k;
         for (k = 0; k < 22; k++) {
             uint32_t h = (uint32_t)k * 2654435761u + 0x7F4A7C15u;
-            int32_t bx = 2 + (int32_t)(h % 232u);
+            int32_t bx = 5 + (int32_t)(h % 229u);
             int32_t sp = 1 + (int32_t)((h >> 9) % 3u);
             int32_t dy = (int32_t)((h >> 13) % 9u) - 4;
-            int32_t px = 2 + (bx + (int32_t)((fm1_ms / 16u) * (uint32_t)sp / 30u)) % 232;
+            int32_t px = 5 + (bx + (int32_t)((fm1_ms / 16u) * (uint32_t)sp / 30u)) % 229;
             int32_t py = 160 - (px * 118) / 236 + sway + dy;
             int32_t d = px > 112 ? px - 112 : 112 - px;
             int32_t to = 20 + (int32_t)((h >> 19) % 30u) + (d < 90 ? (90 - d) / 6 : 0);
