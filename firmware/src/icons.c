@@ -254,71 +254,80 @@ typedef struct {
 
 /* label -> icon. Labels shared by several parameters (RATE, WAVE, SET) are
  * told apart by descriptor in param_icon(). Unknown labels get ICON_GENERIC. */
-static const icon_map_t ICON_MAP[] = {
-    /* track: ENV, LFO, destinations */
-    {"LEVEL", ICON_LEVEL}, {"ATK", ICON_ATTACK}, {"DEC", ICON_DECAY}, {"SUS", ICON_SUSTAIN},
-    {"REL", ICON_RELEASE}, {"FILTER", ICON_CUTOFF}, {"PITCH", ICON_PITCH}, {"SHAPE", ICON_SHAPE},
-    {"FX", ICON_MOD}, {"RATE", ICON_RATE}, {"WAVE", ICON_WAVE}, {"PHASE", ICON_PHASE},
-    {"FADE", ICON_FADE}, {"AMP", ICON_LEVEL},
-    /* arp, scale, pattern */
-    {"MODE", ICON_ARP}, {"OCT", ICON_OCTAVE}, {"GATE", ICON_GATE}, {"SWING", ICON_SWING},
-    {"PROB", ICON_PROB}, {"HOLD", ICON_HOLD}, {"ORDER", ICON_ORDER}, {"ROOT", ICON_PITCH},
-    {"SCALE", ICON_SCALE}, {"QUANT", ICON_QUANTIZE}, {"TRANS", ICON_TRANSPOSE}, {"LEN", ICON_LENGTH},
-    {"DIV", ICON_DIVISION},/* (CHRD: below, PHYS's) */
-    /* fx sends, voice */
-    {"DIST", ICON_DIST}, {"CHORUS", ICON_CHORUS}, {"DLY", ICON_DELAY}, {"REV", ICON_REVERB},
-    {"VOICE", ICON_VOICE}, {"GLIDE", ICON_GLIDE}, {"PRIO", ICON_ORDER},
-    {"ALLOC", ICON_VOICE}, {"PAN", ICON_PAN}, {"MUTE", ICON_MUTE},
-    /* global */
-    {"BPM", ICON_TEMPO}, {"CLOCK", ICON_TEMPO}, {"TUNE", ICON_TUNE}, {"TIME", ICON_TIME},
-    {"FEEDBK", ICON_FEEDBACK}, {"COLOR", ICON_TONE}, {"MIX", ICON_MIX}, {"SIZE", ICON_SIZE},
-    {"DAMP", ICON_DAMP}, {"TYPE", ICON_REVERB}, {"DEPTH", ICON_MOD}, {"MIDI", ICON_MIDI},
-    /* (FASE 2/3) THE FX CARDS THAT STILL FELL BACK TO THE GENERIC TILE. Each is the effect's own reading: the
-     * stereo field's width (REVERB 2's WIDE, DLY 2's WIDE, CHORUS's STEREO), the tail's tone, its pre-delay, the
-     * ping-pong's alternation, SPRAY's grain, and MASTER's clipper, transient and ducking. The cards of M-WIDE
-     * already answered their value (fx_own_icon; G_MWIDTH is matched by id, so it needs no label here), and these
-     * now do the same instead of sharing one grey glyph. */
-    {"WIDE", ICON_X_MWIDE}, {"STEREO", ICON_X_MWIDE}, {"FILT", ICON_CUTOFF},   /* M-WIDE is the id case below */
-    {"PRE", ICON_TIME}, {"PING", ICON_PAN}, {"SPRAY", ICON_GRAIN}, {"CLIP", ICON_DIST},
-    {"PUNCH", ICON_ATTACK}, {"DUCK", ICON_LEVEL},
-    {"SYNC", ICON_TEMPO}, {"ROUTE", ICON_MIX}, {"CPU", ICON_CHIP}, {"SLOT", ICON_SAVE},
-    {"LOAD", ICON_LOAD}, {"SAVE", ICON_SAVE}, {"ENG", ICON_WAVE}, {"CLRSQ", ICON_CLEAR},
-    {"INIT", ICON_CLEAR}, {"ERASE", ICON_CLEAR}, {"CH", ICON_MIDI}, 
-    /* engines (eng_*.c edit[] labels) */
-    {"DETUNE", ICON_DETUNE}, {"NOISE", ICON_NOISE}, {"CUT", ICON_CUTOFF}, {"RES", ICON_RESO},
-    {"DRIVE", ICON_DRIVE},{"ALG", ICON_ALGORITHM}, {"R2", ICON_RATIO},
-    {"R3", ICON_RATIO}, {"R4", ICON_RATIO}, {"IDX", ICON_MOD}, {"MDEC", ICON_DECAY},
-    {"FB", ICON_FEEDBACK}, {"CHIP", ICON_CHIP}, {"DUTY", ICON_PULSE}, {"CRUSH", ICON_BITS},
-{"VIB", ICON_VIBRATO}, {"ARP", ICON_ARP}, {"TONE", ICON_TONE},
-    {"SET", ICON_SAMPLE},{"LOOP", ICON_LOOP}, {"WAVE2", ICON_WAVE},
-    {"DCW", ICON_SHAPE}, {"ENV", ICON_ENV}, {"LINE", ICON_MIX}, {"SUB", ICON_SUB},
-    {"FOLD", ICON_FOLD}, {"WAV#", ICON_WAVE}, {"DECAY", ICON_DECAY},
-    {"REG", ICON_DRAWBAR}, {"BODY", ICON_LEVEL}, {"TOP", ICON_TONE}, {"PERC", ICON_DECAY},
-    {"CLICK", ICON_ATTACK}, {"ROTOR", ICON_VIBRATO},
-    {"SRC", ICON_SAMPLE},
-{"DENSE", ICON_GRAIN},
-/* PHYS */
-    {"HARM", ICON_RATIO}, {"BEND", ICON_SWEEP}, {"CHRD", ICON_SCALE},
-    {"SNAP", ICON_NOISE}, {"KIT", ICON_SAMPLE}, {"KICK", ICON_ATTACK},       /* PHYS: MEMB, SYMP; DRUM */
-    {"VOWEL", ICON_VOICE}, {"VOWEL2", ICON_VOICE}, {"TALK", ICON_SWEEP}, {"SHIFT", ICON_TRANSPOSE},
-    {"BUZZ", ICON_PULSE}, {"BREATH", ICON_NOISE}, {"Q", ICON_RESO}, {"RAND", ICON_PROB},
-    {"FREQ", ICON_CUTOFF}, {"TRK", ICON_KEYTRACK}, {"DRIFT", ICON_SWEEP},   /* NOISE (COLR, DENS, CRSH: above) */
-    {"MOD", ICON_MOD}, {"RATIO", ICON_RATIO}, {"MEG", ICON_DECAY}, {"VMOD", ICON_ACCENT}, 
-                                                       /* FM6 (ALG, FB: above) */
-    /* fixed columns drawn by ui_draw.c (STEP page, preset browser, SYSTEM) */
-    {"NOTE", ICON_PITCH}, {"STEP", ICON_STEPS}, {"FLAG", ICON_ACCENT}, {"ACC", ICON_ACCENT}, {"LANE", ICON_DRUM}, {"HIT", ICON_GATE}, {"SLD", ICON_SLIDE}, {"USB", ICON_MIDI},
-    {"TRACK", ICON_MIX},                  /* TRACKS page (LEVEL, LEN, PAN: above) */
-    {"PAT", ICON_STEPS},   /* SLICER page (RATE: param_icon) */
+/* (FASE 2/6, 2026-12-06) THE LABEL TABLE WAS 1 088 B OF POINTERS. `icon_map_t` is {const char *, uint8_t}:
+ * eight bytes an entry for a pointer into the pool and a glyph number, 136 entries. Here the labels are one
+ * NUL-separated blob with a `uint16_t` of offsets beside a `uint8_t` of glyphs: 408 B of tables, and the text
+ * was already in the pool once per label. The scan is the same linear pass, one add per compare; the strings
+ * are one literal per label so an escape cannot run into the next character. */
+static const char ICON_LABEL_BLOB[] =
+    "LEVEL\0" "ATK\0" "DEC\0" "SUS\0" "REL\0" "FILTER\0"
+    "PITCH\0" "SHAPE\0" "FX\0" "RATE\0" "WAVE\0" "PHASE\0"
+    "FADE\0" "AMP\0" "MODE\0" "OCT\0" "GATE\0" "SWING\0"
+    "PROB\0" "HOLD\0" "ORDER\0" "ROOT\0" "SCALE\0" "QUANT\0"
+    "TRANS\0" "LEN\0" "DIV\0" "DIST\0" "CHORUS\0" "DLY\0"
+    "REV\0" "VOICE\0" "GLIDE\0" "PRIO\0" "ALLOC\0" "PAN\0"
+    "MUTE\0" "BPM\0" "CLOCK\0" "TUNE\0" "TIME\0" "FEEDBK\0"
+    "COLOR\0" "MIX\0" "SIZE\0" "DAMP\0" "TYPE\0" "DEPTH\0"
+    "MIDI\0" "WIDE\0" "STEREO\0" "FILT\0" "PRE\0" "PING\0"
+    "SPRAY\0" "CLIP\0" "PUNCH\0" "DUCK\0" "SYNC\0" "ROUTE\0"
+    "CPU\0" "SLOT\0" "LOAD\0" "SAVE\0" "ENG\0" "CLRSQ\0"
+    "INIT\0" "ERASE\0" "CH\0" "DETUNE\0" "NOISE\0" "CUT\0"
+    "RES\0" "DRIVE\0" "ALG\0" "R2\0" "R3\0" "R4\0"
+    "IDX\0" "MDEC\0" "FB\0" "CHIP\0" "DUTY\0" "CRUSH\0"
+    "VIB\0" "ARP\0" "TONE\0" "SET\0" "LOOP\0" "WAVE2\0"
+    "DCW\0" "ENV\0" "LINE\0" "SUB\0" "FOLD\0" "WAV#\0"
+    "DECAY\0" "REG\0" "BODY\0" "TOP\0" "PERC\0" "CLICK\0"
+    "ROTOR\0" "SRC\0" "DENSE\0" "HARM\0" "BEND\0" "CHRD\0"
+    "SNAP\0" "KIT\0" "KICK\0" "VOWEL\0" "VOWEL2\0" "TALK\0"
+    "SHIFT\0" "BUZZ\0" "BREATH\0" "Q\0" "RAND\0" "FREQ\0"
+    "TRK\0" "DRIFT\0" "MOD\0" "RATIO\0" "MEG\0" "VMOD\0"
+    "NOTE\0" "STEP\0" "FLAG\0" "ACC\0" "LANE\0" "HIT\0"
+    "SLD\0" "USB\0" "TRACK\0" "PAT\0";
+static const uint16_t ICON_LABEL_OFF[] = {
+    0, 6, 10, 14, 18, 22, 29, 35, 41, 44,
+    49, 54, 60, 65, 69, 74, 78, 83, 89, 94,
+    99, 105, 110, 116, 122, 128, 132, 136, 141, 148,
+    152, 156, 162, 168, 173, 179, 183, 188, 192, 198,
+    203, 208, 215, 221, 225, 230, 235, 240, 246, 251,
+    256, 263, 268, 272, 277, 283, 288, 294, 299, 304,
+    310, 314, 319, 324, 329, 333, 339, 344, 350, 353,
+    360, 366, 370, 374, 380, 384, 387, 390, 393, 397,
+    402, 405, 410, 415, 421, 425, 429, 434, 438, 443,
+    449, 453, 457, 462, 466, 471, 476, 482, 486, 491,
+    495, 500, 506, 512, 516, 522, 527, 532, 537, 542,
+    546, 551, 557, 564, 569, 575, 580, 587, 589, 594,
+    599, 603, 609, 613, 619, 623, 628, 633, 638, 643,
+    647, 652, 656, 660, 664, 670,
 };
+static const uint8_t ICON_GLYPH[] = {
+    ICON_LEVEL, ICON_ATTACK, ICON_DECAY, ICON_SUSTAIN, ICON_RELEASE, ICON_CUTOFF, ICON_PITCH, ICON_SHAPE, ICON_MOD, ICON_RATE, ICON_WAVE, ICON_PHASE,
+    ICON_FADE, ICON_LEVEL, ICON_ARP, ICON_OCTAVE, ICON_GATE, ICON_SWING, ICON_PROB, ICON_HOLD, ICON_ORDER, ICON_PITCH, ICON_SCALE, ICON_QUANTIZE,
+    ICON_TRANSPOSE, ICON_LENGTH, ICON_DIVISION, ICON_DIST, ICON_CHORUS, ICON_DELAY, ICON_REVERB, ICON_VOICE, ICON_GLIDE, ICON_ORDER, ICON_VOICE, ICON_PAN,
+    ICON_MUTE, ICON_TEMPO, ICON_TEMPO, ICON_TUNE, ICON_TIME, ICON_FEEDBACK, ICON_TONE, ICON_MIX, ICON_SIZE, ICON_DAMP, ICON_REVERB, ICON_MOD,
+    ICON_MIDI, ICON_X_MWIDE, ICON_X_MWIDE, ICON_CUTOFF, ICON_TIME, ICON_PAN, ICON_GRAIN, ICON_DIST, ICON_ATTACK, ICON_LEVEL, ICON_TEMPO, ICON_MIX,
+    ICON_CHIP, ICON_SAVE, ICON_LOAD, ICON_SAVE, ICON_WAVE, ICON_CLEAR, ICON_CLEAR, ICON_CLEAR, ICON_MIDI, ICON_DETUNE, ICON_NOISE, ICON_CUTOFF,
+    ICON_RESO, ICON_DRIVE, ICON_ALGORITHM, ICON_RATIO, ICON_RATIO, ICON_RATIO, ICON_MOD, ICON_DECAY, ICON_FEEDBACK, ICON_CHIP, ICON_PULSE, ICON_BITS,
+    ICON_VIBRATO, ICON_ARP, ICON_TONE, ICON_SAMPLE, ICON_LOOP, ICON_WAVE, ICON_SHAPE, ICON_ENV, ICON_MIX, ICON_SUB, ICON_FOLD, ICON_WAVE,
+    ICON_DECAY, ICON_DRAWBAR, ICON_LEVEL, ICON_TONE, ICON_DECAY, ICON_ATTACK, ICON_VIBRATO, ICON_SAMPLE, ICON_GRAIN, ICON_RATIO, ICON_SWEEP, ICON_SCALE,
+    ICON_NOISE, ICON_SAMPLE, ICON_ATTACK, ICON_VOICE, ICON_VOICE, ICON_SWEEP, ICON_TRANSPOSE, ICON_PULSE, ICON_NOISE, ICON_RESO, ICON_PROB, ICON_CUTOFF,
+    ICON_KEYTRACK, ICON_SWEEP, ICON_MOD, ICON_RATIO, ICON_DECAY, ICON_ACCENT, ICON_PITCH, ICON_STEPS, ICON_ACCENT, ICON_ACCENT, ICON_DRUM, ICON_GATE,
+    ICON_SLIDE, ICON_MIDI, ICON_MIX, ICON_STEPS,
+};
+#define ICON_MAP_N 136u
+_Static_assert(sizeof(ICON_LABEL_OFF) / sizeof(ICON_LABEL_OFF[0]) == ICON_MAP_N,
+               "one label offset per glyph");
+_Static_assert(sizeof(ICON_GLYPH) / sizeof(ICON_GLYPH[0]) == ICON_MAP_N,
+               "one glyph per label offset");
+
 
 static uint32_t icon_for_label(const char *l)
 {
     uint32_t i;
     if (!l || !l[0] || l[0] == '-')
         return ICON_NONE;
-    for (i = 0; i < sizeof(ICON_MAP) / sizeof(ICON_MAP[0]); i++)
-        if (str_eq(l, ICON_MAP[i].label))
-            return ICON_MAP[i].icon;
+    for (i = 0; i < ICON_MAP_N; i++)
+        if (str_eq(l, ICON_LABEL_BLOB + ICON_LABEL_OFF[i]))
+            return ICON_GLYPH[i];
     return ICON_GENERIC;
 }
 
