@@ -498,7 +498,6 @@ static inline void dbg_evt_page(uint32_t page, uint32_t *last)
         dbg_evt(DBG_EV_SCREEN);
     *last = page;
 }
-void fx_dly_flush(void);      /* (FASE ADICIONAL 3) the delay line, cleared in slices while the audio runs */
 void fx_dly_flush_if_ringing(void);   /* .. and only when the loop is ringing (a preset change, issue #106) */
 void fx_rev_service(void);    /* (this round) a reverb model change's clear of its lines: main loop, never the ISR */
 extern volatile uint8_t fx_in_isr;   /* set around mix_block by the audio ISR (audio.c): no clear inside it */

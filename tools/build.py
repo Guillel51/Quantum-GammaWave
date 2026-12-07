@@ -313,7 +313,11 @@ def build_app():
         else:
             tc("cc", *cf, "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
     elf = OUT / "felucca.elf"
-    tc("pi32v2/bin/ld", "-T", FW / "app.ld", "--gc-sections", "--sort-section=alignment", "-Map", OUT / "felucca.map",
+    # (ETAPA 1 2026-12-07) --icf=all: identical code folding. The disassembly's own audit found no function duplicated
+    # whole, but the compiler emits the same prologue/epilogue pair and the same short accessors in many places, and
+    # .text is at the wall. Folding is a link-time pass: same instruction bytes, one copy, no source change and no
+    # behavioural change -- two routines with the same body are interchangeable by definition.
+    tc("pi32v2/bin/ld", "-T", FW / "app.ld", "--gc-sections", "--icf=all", "--sort-section=alignment", "-Map", OUT / "felucca.map",
        OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "felucca.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin"):
         (OUT / sect).unlink(missing_ok=True)

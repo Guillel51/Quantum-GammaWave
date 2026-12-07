@@ -1201,10 +1201,6 @@ static int32_t dly_loop_gain(int32_t fb)
  * block, with the delay's output muted while it happens (~46 ms): no long memset, no block overrun, and the loop's
  * old content -- a drone, a stuck repeat -- is gone before the next sound is heard. Main context sets the counter,
  * the audio block only decrements it: one 32-bit store either way. */
-void fx_dly_flush(void)
-{
-    dly_flush_blk = DLY_FLUSH_BLKS;
-}
 /* a preset change clears the line only when it is ringing: a normal echo tail belongs to whoever is still playing
  * (issue #106), a self-oscillation is nobody's sound and must not colour the next preset */
 void fx_dly_flush_if_ringing(void)
