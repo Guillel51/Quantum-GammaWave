@@ -700,7 +700,11 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
      * top-right corner, on the first crests of the sweep; the foot of the panel is empty on this page -- the
      * traces are centred and the heads stay around the centre line -- so the plate goes there, clear of every
      * trace, on the same 3 px margin the other FX badges keep. */
-    fx_emblem(PANEL_X0 + PANEL_W - 24, graph_ht - 27, 20, 20 + (int32_t)type,
+    /* (v3.3.21) LOWER AND SMALLER: the owner's "bajar la altura del mini icono de Chorus, se superpone con la
+     * gráfica". At 20 px on row graph_ht-27 the plate's top third sat on the sweeps' lower crests whenever DEPTH
+     * lifted the traces; 16 px on the last free rows (foot at graph_ht-4, the panel's own 3 px margin) leaves the
+     * traces alone at every DEPTH. */
+    fx_emblem(PANEL_X0 + PANEL_W - 20, graph_ht - 20, 16, 20 + (int32_t)type,
               (int32_t)clamp(46 + (int32_t)fx_vu[3] * 209 / 255, 0, 255));
 }
 /* (this phase) DETUNE, ON THE SAME PAGE, AS A DIFFERENT MOVEMENT. The part's voices sit k * DETUNE * 56 / 889 cents
@@ -5778,7 +5782,9 @@ static __attribute__((noinline)) void graph_master(void)
     /* (FASE 1 FX, 2026-12-06) DOWN, AND OFF THE METERS. At (206, 88) with a 22 px plate the badge's top row fell
      * on the VU's second bar (rows 87..93) and the two read as one object -- the owner's "se superpone". It is 18 px
      * at row 92 now: clear of the meters above, and its foot at 110 inside the panel's 112. */
-    fx_emblem(210, 92, 18, 32, (int32_t)clamp(en * 2, 0, 255));
+    /* (v3.3.21) AND THE SAME FOR MASTER: 16 px at row 94 instead of 18 at 92, so its top row clears the meters'
+     * 93 and its foot lands on 110, two rows inside the panel. */
+    fx_emblem(212, 94, 16, 32, (int32_t)clamp(en * 2, 0, 255));
     /* (3.1) The LVL / LIM / CPU / PK band is gone by request: MASTER shows what it controls (CLIP,
      * PUNCH, DUCK, REL) and the output meters, not the CPU or the limiter's internal envelope. The
      * space it held is the VU's now, so the page has no empty hole and nothing moved off the panel. */

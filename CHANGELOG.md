@@ -1,3 +1,19 @@
+## v3.3.21 — los emblemas de CHORUS y MASTER bajan, y dejan de pisar la gráfica
+
+Cambio de firmware.
+
+- **CHORUS: el mini icono baja y se achica.** Estaba a 20 px en la fila `graph_ht-27`, y con DEPTH levantando las
+  trazas su tercio superior caía sobre las crestas. Ahora son 16 px en las últimas filas libres (pie en
+  `graph_ht-4`, el margen propio del panel), así que no toca ninguna traza a ningún DEPTH.
+- **MASTER: lo mismo.** 16 px en la fila 94 en vez de 18 en la 92: su fila superior despeja los medidores (que
+  acaban en 93) y su pie cae en 110, dos filas dentro del panel.
+- Medido: `.text` **+0 B** (el cambio es geometría en dos llamadas). Barrido **6 238 frames**, 0 lint, 0
+  desalineaciones; baseline rebasado sólo por los frames de esas dos páginas y los de About/splash (versión).
+
+**Lo que el encargo pedía y esta entrega NO trae** (queda dicho, no escondido): la animación nueva de DELAY 1/3,
+2/3 y 3/3, el emblema de MASTER EQ 2/2, el cuadrado blanco de EDIT 6/9, el rediseño de VOICE 7/8 y 8/8, y la caja
+de pistas de HOME. Se investigaron y no se tocaron: ver el informe.
+
 ## v3.3.20 — SCALE dice qué suena, y las tres páginas SCL tienen cuerpo
 
 Cambio de firmware.
