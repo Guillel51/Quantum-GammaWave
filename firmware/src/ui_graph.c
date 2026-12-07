@@ -6063,7 +6063,7 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
      * The heat is the repeat the bus is on; with nothing sounding there is no repeat, and the badge is lit by
      * its own geometry at rest. */
     fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
-              (live || fx_vu[4] > 64) && song.g[G_DMIX] > 0
+              live && song.g[G_DMIX] > 0
                   ? clamp(90 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 18u >> 8), 0, 255)
                   : 0);
 }
