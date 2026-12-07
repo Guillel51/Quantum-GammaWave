@@ -28,8 +28,8 @@ static void set(int mode, int freq, int gain, int q)
     qg_biquad_init(&master_eq);
     if (mode == 1) qg_biquad_set_peak(&master_eq, freq, gain, q);
     else if (mode == 2) qg_biquad_set_notch(&master_eq, freq, q);
-    else if (mode == 3) qg_biquad_set_lowshelf(&master_eq, freq, gain);
-    else qg_biquad_set_highshelf(&master_eq, freq, gain);
+    else if (mode == 3) qg_biquad_set_shelf(&master_eq, freq, gain, 1);
+    else qg_biquad_set_shelf(&master_eq, freq, gain, -1);
 }
 
 /* RMS gain in dB at hz. A 20 Hz pole needs seconds to settle: 60 cycles of the test tone

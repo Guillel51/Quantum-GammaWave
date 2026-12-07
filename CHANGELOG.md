@@ -1,3 +1,18 @@
+## v3.3.37 — etapa 1: los dos estantes del EQ eran la misma función, y la auditoría de XIP con números
+
+`qg_biquad_set_lowshelf` y `qg_biquad_set_highshelf` eran el mismo cuerpo escrito dos veces: los mismos
+coeficientes con el signo del término cruzado cambiado. Ahora hay un `qg_biquad_set_shelf(eq, freq, gain, sigma)`
+con `sigma` +1 para el grave y -1 para el agudo. El signo se aplica **después** del desplazamiento (`(-x) >> 26`
+no es `-(x >> 26)`), así que los coeficientes salen bit a bit los mismos que antes: lo confirman `eq_sweep_test`,
+`eq_response_test`, `eq_dc_test` y `eq_state_test`, que miden la respuesta de los filtros, no el código.
+`fx_dly_flush` (muerto: solo se declaraba, nadie lo llamaba) se fue.
+
+Lo que se midió y **no** dio ahorro, para que nadie lo vuelva a intentar sin números: `--icf=all` en el `ld`
+de JieLi (el linker responde `unrecognized option`, no existe el plegado de código idéntico); recomprimir el
+blob de tablas LZ4 con `compress_opt(chain=1024)` (0 B sobre las diez tablas, 28 658 B, ya incompresibles);
+`-flto` (+7 144 B, medido en la etapa 7). La imagen y los pisos de esta versión están en
+`docs/ETAPA1_XIP_CPU_2026-12-07.md`.
+
 ## v3.3.36 — el mismo cambio con el mapa de XIP en verde
 
 El paquete de 3.3.35 se construyó desde 16a844c5, cuyo build medía **582 348 B** en el ELF AC791N: 1 958 B de XIP

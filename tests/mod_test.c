@@ -1228,7 +1228,7 @@ static void test_jiant_fx(void)
         int32_t lb[CTL], rb[CTL], pk = 0;
         uint32_t b, i;
         memset(&master_eq, 0, sizeof master_eq);
-        qg_biquad_set_lowshelf(&master_eq, 0, 24);
+        qg_biquad_set_shelf(&master_eq, 0, 24, 1);
         printf("mod:   (LOW SHELF coeff b0 %d b1 %d b2 %d a1 %d a2 %d active %d)\n",
                (int)master_eq.b0, (int)master_eq.b1, (int)master_eq.b2, (int)master_eq.a1, (int)master_eq.a2, (int)master_eq.active);
         for (b = 0; b < 32u; b++) {

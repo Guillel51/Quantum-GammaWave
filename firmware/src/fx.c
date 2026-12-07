@@ -483,8 +483,14 @@ static void qg_biquad_set_peak(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_d
     if (a0_un > 100) qg_biquad_commit(eq, b0_un, b1_un, b2_un, a1_un, a2_un, a0_un);
 }
 
-/* Set Low Shelf Filter: freq (0..127), gain_db (-24..+24) in Q14 */
-static void qg_biquad_set_lowshelf(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_db)
+/* (ETAPA 1 2026-12-07) THE TWO SHELF SETTERS WERE ONE BODY WRITTEN TWICE. Low and high shelf are the same
+ * coefficients with the sign of the cross term flipped: qg_biquad_set_lowshelf and qg_biquad_set_highshelf were
+ * byte-for-byte the same function except for `ct`, and the sign of `ct` inside b0/b2/a0/a2 and of the am1 term in
+ * b1/a1. sigma is that sign (+1 low, -1 high) and the arithmetic is the same integer sequence: the products are
+ * int64 and a negation of an int64 is exact, so every coefficient is bit-identical to the function it replaces --
+ * tests/eq_*_test.py and eq_sweep_test measure the responses, and they are the proof, not this comment.
+ * Calling convention: gain_db in Q14 (as before), sigma +1 for the low shelf and -1 for the high. */
+static void qg_biquad_set_shelf(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_db, int32_t sigma)
 {
     freq_idx = clamp(freq_idx, 0, 127);
     gain_db = clamp(gain_db, -24, 24);
@@ -497,49 +503,28 @@ static void qg_biquad_set_lowshelf(qg_biquad_t *eq, int32_t freq_idx, int32_t ga
     int32_t a = fx_eq_gain_q24(gain_db);
     int32_t sq = fx_eq_sqrt_gain_q24(gain_db);
     int32_t alpha = (int32_t)(((int64_t)sn * 2896) >> 12);    /* sin / sqrt(2), Q24 */
-    int64_t ap1, am1, ct, two_sq_alpha, b0, b1, b2, a0, a1, a2;
+    int64_t ap1, am1, ct, sam, two_sq_alpha, b0, b1, b2, a0, a1, a2, x;
     if (a < (BQ_U >> 3)) a = BQ_U >> 3;
     if (sq < (BQ_U >> 3)) sq = BQ_U >> 3;
     ap1 = (int64_t)a + BQ_U;
     am1 = (int64_t)a - BQ_U;
-    ct = (am1 * cs) >> 26;
+    ct = (am1 * cs) >> 26;                            /* the same shift in both, as it always was */
+    x = (ap1 * cs) >> 26;
+    if (sigma < 0) {
+        ct = -ct;                                     /* the sign goes on AFTER the shift: (-x) >> 26 and
+                                                       * -(x >> 26) are not the same number, and the shelves were
+                                                       * written on the shifted value */
+        sam = -am1;
+    } else {
+        sam = am1;
+    }
     two_sq_alpha = ((int64_t)2 * sq * alpha) >> 26;
     b0 = (a * ((ap1 - ct) + two_sq_alpha)) >> 26;
-    b1 = ((int64_t)2 * a * (am1 - ((ap1 * cs) >> 26))) >> 26;
+    b1 = ((int64_t)2 * a * (sam - x)) >> 26;
     b2 = (a * ((ap1 - ct) - two_sq_alpha)) >> 26;
     a0 = ap1 + ct + two_sq_alpha;
-    a1 = -2 * (am1 + ((ap1 * cs) >> 26));
+    a1 = -2 * (sam + x);
     a2 = ap1 + ct - two_sq_alpha;
-    if (a0 > 100) qg_biquad_commit(eq, b0, b1, b2, a1, a2, (int32_t)a0);
-}
-
-/* Set High Shelf Filter: freq (0..127), gain_db (-24..+24) in Q14 */
-static void qg_biquad_set_highshelf(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_db)
-{
-    freq_idx = clamp(freq_idx, 0, 127);
-    gain_db = clamp(gain_db, -24, 24);
-    if (gain_db == 0) {
-        qg_biquad_init(eq);
-        return;
-    }
-    uint32_t angle = fx_eq_angle(freq_idx);
-    int32_t sn = fx_eq_sin_q26(angle), cs = fx_eq_cos_q26(angle);
-    int32_t a = fx_eq_gain_q24(gain_db);
-    int32_t sq = fx_eq_sqrt_gain_q24(gain_db);
-    int32_t alpha = (int32_t)(((int64_t)sn * 2896) >> 12);
-    int64_t ap1, am1, ct, two_sq_alpha, b0, b1, b2, a0, a1, a2;
-    if (a < (BQ_U >> 3)) a = BQ_U >> 3;
-    if (sq < (BQ_U >> 3)) sq = BQ_U >> 3;
-    ap1 = (int64_t)a + BQ_U;
-    am1 = (int64_t)a - BQ_U;
-    ct = (am1 * cs) >> 26;
-    two_sq_alpha = ((int64_t)2 * sq * alpha) >> 26;
-    b0 = (a * ((ap1 + ct) + two_sq_alpha)) >> 26;
-    b1 = ((int64_t)-2 * a * (am1 + ((ap1 * cs) >> 26))) >> 26;
-    b2 = (a * ((ap1 + ct) - two_sq_alpha)) >> 26;
-    a0 = ap1 - ct + two_sq_alpha;
-    a1 = 2 * (am1 - ((ap1 * cs) >> 26));
-    a2 = ap1 - ct - two_sq_alpha;
     if (a0 > 100) qg_biquad_commit(eq, b0, b1, b2, a1, a2, (int32_t)a0);
 }
 
@@ -708,9 +693,9 @@ static void master_eq_update(void)
     } else if (mode == 2) {
         qg_biquad_set_notch(&master_eq, freq, q);
     } else if (mode == 3) {
-        qg_biquad_set_lowshelf(&master_eq, freq, gain);
+        qg_biquad_set_shelf(&master_eq, freq, gain, 1);
     } else if (mode == 4) {
-        qg_biquad_set_highshelf(&master_eq, freq, gain);
+        qg_biquad_set_shelf(&master_eq, freq, gain, -1);
     }
 }
 static __attribute__((noinline)) void master_begin(void)
@@ -781,9 +766,9 @@ static int32_t fx_master_eq_db_at(uint32_t w)
     else if (mode == 2)
         qg_biquad_set_notch(&eq, cut, q);
     else if (mode == 3)
-        qg_biquad_set_lowshelf(&eq, cut, gain);
+        qg_biquad_set_shelf(&eq, cut, gain, 1);
     else if (mode == 4)
-        qg_biquad_set_highshelf(&eq, cut, gain);
+        qg_biquad_set_shelf(&eq, cut, gain, -1);
     if (!eq.active)
         return 0;
     sn = fx_eq_sin_q30(w);
@@ -944,9 +929,9 @@ static volatile uint8_t fx_lowcut;     /* settings: 1 LOWCUT 12 dB/oct ~110 Hz, 
 void qg_fx_update_eq(uint8_t mode)
 {
     if (mode == 1) {
-        qg_biquad_set_highshelf(&prof_eq, 90, 3);      /* LOWCUT profile: gentle high shelf compensation */
+        qg_biquad_set_shelf(&prof_eq, 90, 3, -1);      /* LOWCUT profile: gentle high shelf compensation */
     } else if (mode == 2) {
-        qg_biquad_set_lowshelf(&prof_eq, 35, 4);       /* BASS+ profile: warm low shelf boost */
+        qg_biquad_set_shelf(&prof_eq, 35, 4, 1);       /* BASS+ profile: warm low shelf boost */
     } else {
         qg_biquad_init(&prof_eq);
     }

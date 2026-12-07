@@ -38,8 +38,8 @@ static void dc(int mode, int freq, int gain, double secs, int32_t *yl, int32_t *
     qg_biquad_init(&master_eq);
     if (mode == 1) qg_biquad_set_peak(&master_eq, freq, gain, 64);
     else if (mode == 2) qg_biquad_set_notch(&master_eq, freq, 64);
-    else if (mode == 3) qg_biquad_set_lowshelf(&master_eq, freq, gain);
-    else qg_biquad_set_highshelf(&master_eq, freq, gain);
+    else if (mode == 3) qg_biquad_set_shelf(&master_eq, freq, gain, 1);
+    else qg_biquad_set_shelf(&master_eq, freq, gain, -1);
     while (n < want) {
         for (i = 0; i < CTL; i++) l[i] = r[i] = 1000;
         qg_biquad_process(&master_eq, l, r, CTL);
@@ -60,7 +60,7 @@ int main(void)
 
     host_tracks_init();
     qg_biquad_init(&master_eq);
-    qg_biquad_set_lowshelf(&master_eq, 0, 24);
+    qg_biquad_set_shelf(&master_eq, 0, 24, 1);
     b0 = master_eq.b0 / (double)BQ_ONE;
     b1 = master_eq.b1 / (double)BQ_ONE;
     b2 = master_eq.b2 / (double)BQ_ONE;
@@ -110,7 +110,7 @@ int main(void)
             int32_t out;
             double g, err;
             qg_biquad_init(&master_eq);
-            qg_biquad_set_lowshelf(&master_eq, 0, 24);
+            qg_biquad_set_shelf(&master_eq, 0, 24, 1);
             for (n = 0; n < 4L * FS; n += CTL) {
                 for (i = 0; i < CTL; i++) l[i] = r[i] = IN[k];
                 qg_biquad_process(&master_eq, l, r, CTL);
