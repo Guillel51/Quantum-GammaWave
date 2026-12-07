@@ -32,7 +32,10 @@ Cambio de firmware; cambia la cara de la capa FX (y los frames de about/splash, 
   (`ORIGIN 0x01C749EC → 0x01C74BEC`, `LENGTH 0x1E14 → 0x1C14`; la banda de guarda `0x01C76800` no se mueve), y para
   que el origen pueda subir, la cola fría le devuelve el banco de usuario FM6 (`upf`, 3 728 B) a `.bss`, donde el
   banco de RAM tiene 8 520 B libres. La cola queda en los 3 940 B del código RAM y la ventana de llamada en
-  8 384 B (los números se confirman en el build de CI).
+  8 384 B. Con eso el mapa de recursos quedó con **1 842 B libres de XIP** (piso 2 048), así que la página
+  `tech_master_eq()` —que sólo se dibuja con MASTER EQ en pantalla— se muda a `.ram_text`, que tiene 3 248 B
+  libres: son ~400 B menos de XIP sin tocar nada de lo que corre. Los números finales se confirman en el build de
+  CI del commit de release.
 - **Clase de la medición**: HOST x86 (`ui_render`, barrido de píxeles). El tamaño del ELF AC791N se mide en CI;
   no hay unidad física involucrada.
 
