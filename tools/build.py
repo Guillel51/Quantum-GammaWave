@@ -313,7 +313,13 @@ def build_app():
         else:
             tc("cc", *cf, "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
     elf = OUT / "felucca.elf"
-    tc("pi32v2/bin/ld", "-T", FW / "app.ld", "--gc-sections", "--sort-section=alignment", "-Map", OUT / "felucca.map",
+    /* (FASE 2/6, v3.3.22) IDENTICAL CODE FOLDS. tools/xip_audit.py finds twelve pairs of functions with the same
+     * instruction stream (368 B between them: mut_rr/grr/dk_rr, xp_kt/snd_trk/drw_part, gch/chance, lcd_rule/cv_rule,
+     * osc_tri/dx_tri, trk_index/ad_part, tl_take/steps_sig and the rest). They are duplicated because each one's
+     * static state lives in its own file -- that is why the source cannot merge them -- but the linker folds a copy
+     * that nothing takes the address of, which is what `safe` limits itself to. Nothing in the source changes and no
+     * address of a folded function is ever taken: every one of those calls is a direct call. */
+    tc("pi32v2/bin/ld", "-T", FW / "app.ld", "--gc-sections", "--icf=safe", "--sort-section=alignment", "-Map", OUT / "felucca.map",
        OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "felucca.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin"):
         (OUT / sect).unlink(missing_ok=True)
