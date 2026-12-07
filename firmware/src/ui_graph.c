@@ -2026,6 +2026,9 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
 static const char *const ARP_SUF[] = {"", "m", "dim", "aug", "sus2", "sus4", "7", "maj7", "m7", "dim7", "m7b5", "6", "m6"};
 static const uint16_t ARP_TMP[] = {0x091, 0x089, 0x049, 0x111, 0x085, 0x0A1, 0x491, 0x891, 0x489, 0x249, 0x449, 0x291, 0x289};
 #define ARP_NTMP 13u
+/* the words the page prints for the bass's degree and for the three values */
+static const char *const ARP_INV[] = {"ROOT", "1st", "2nd", "3rd"};
+static const char *const ARP_METER[] = {"GATE ", "SWING ", "PROB "};
 /* the chord of the held notes: 1 when it has a name, with its root pitch class and the inversion the bass makes
  * (0 root position, 1 first inversion, ...). `bass` is the lowest note held, in MIDI. */
 static int arp_chord_name(const track_t *t, char *nm, uint32_t sz, uint32_t *root, uint32_t *inv, int32_t *bass)
@@ -2168,7 +2171,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     cv_rect(12, 17, 216, 1, T_LINE);
 
     /* ---- INPUT: the chord itself, named, with its root, bass, inversion and size ---- */
-    cv_rect(116, 22, 1, 44, T_LINE);                    /* the wall between what goes in and what comes out */
+    cv_rect(116, 22, 1, 44, T_LINE);                     /* the wall between what goes in and what comes out */
     cv_text(10, 18, &AF_S, "IN", T_MID);
     cv_text(122, 18, &AF_S, "OUT", T_MID);
     {
@@ -2176,43 +2179,31 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
         uint32_t root = 0, inv = 0, named;
         named = (uint32_t)arp_chord_name(t, cn, (uint32_t)sizeof cn, &root, &inv, &bass);
         arp_note_str(bs, bass);
-        if (named) {                                    /* a slash chord names its bass: C/E */
-            if (inv) {
-                str_cpy(cn + str_len(cn), "/", sizeof cn - str_len(cn));
-                str_cpy(cn + str_len(cn), N_NOTE[(uint32_t)bass % 12u], sizeof cn - str_len(cn));
-            }
-            cv_text(10, 30, &AF_M, cn, T_TEXT);
-            cv_text(10, 48, &AF_S, "ROOT ", T_MID);
-            cv_text(10 + text_w(&AF_S, "ROOT "), 48, &AF_S, N_NOTE[root], T_TEXT);
-            cv_text(58, 48, &AF_S, "BASS ", T_MID);
-            cv_text(58 + text_w(&AF_S, "BASS "), 48, &AF_S, bs, T_TEXT);
-            cv_text(10, 58, &AF_S, "INV ", T_MID);
-            if (inv) {
-                fmt_int(q, (int32_t)inv);
-                str_cpy(q + str_len(q), "st", sizeof q - str_len(q));
-            } else {
-                str_cpy(q, "ROOT", sizeof q);
-            }
-            cv_text(10 + text_w(&AF_S, "INV "), 58, &AF_S, q, T_TEXT);
-            fmt_int(b2, cnt > 1u ? (int32_t)cnt : 1);
-            str_cpy(b2 + str_len(b2), cnt > 1u ? " NOTES" : " NOTE", sizeof b2 - str_len(b2));
-            cv_text(58, 58, &AF_S, b2, T_TEXT);
-        } else {                                        /* no name: it is still the input, so its size is */
-            cv_text(10, 30, &AF_M, nh ? "?" : "--", nh ? T_MID : T_DIM);
-            cv_text(10, 48, &AF_S, nh ? "NO NAME" : "NO KEYS", T_DIM);
-            if (nh) {
-                cv_text(10, 58, &AF_S, "BASS ", T_MID);
-                cv_text(10 + text_w(&AF_S, "BASS "), 58, &AF_S, bs, T_TEXT);
-                fmt_int(b2, (int32_t)cnt);
-                str_cpy(b2 + str_len(b2), cnt > 1u ? " NOTES" : " NOTE", sizeof b2 - str_len(b2));
-                cv_text(62, 70, &AF_S, b2, T_TEXT);
-            }
+        if (named && inv) {                              /* a slash chord names its bass: C/E */
+            str_cpy(cn + str_len(cn), "/", sizeof cn - str_len(cn));
+            str_cpy(cn + str_len(cn), N_NOTE[(uint32_t)bass % 12u], sizeof cn - str_len(cn));
         }
+        cv_text(10, 30, &AF_M, named ? cn : nh ? "?" : "--", named ? T_TEXT : T_DIM);
+        cv_text(10, 48, &AF_S, "ROOT ", T_MID);
+        cv_text(10 + text_w(&AF_S, "ROOT "), 48, &AF_S, named ? N_NOTE[root] : "--", named ? T_TEXT : T_DIM);
+        cv_text(58, 48, &AF_S, "BASS ", T_MID);
+        cv_text(58 + text_w(&AF_S, "BASS "), 48, &AF_S, nh ? bs : "--", nh ? T_TEXT : T_DIM);
+        cv_text(10, 58, &AF_S, "INV ", T_MID);
+        cv_text(10 + text_w(&AF_S, "INV "), 58, &AF_S, named ? ARP_INV[inv > 3u ? 3u : inv] : "--",
+                named ? T_TEXT : T_DIM);
+        if (nh) {
+            fmt_int(b2, (int32_t)cnt);
+            str_cpy(b2 + str_len(b2), cnt > 1u ? " NOTES" : " NOTE", sizeof b2 - str_len(b2));
+        } else {
+            str_cpy(b2, "NO KEYS", sizeof b2);
+        }
+        cv_text(58, 58, &AF_S, b2, nh ? T_TEXT : T_DIM);
     }
     /* ---- OUTPUT: what the arpeggiator is actually playing, and its next step only when it can be known ---- */
     {
         char n[8], nv[24];
         uint32_t k;
+        int32_t nx;
         arp_note_str(n, (int32_t)t->arp_note);
         cv_text(122, 30, &AF_M, t->arp_note ? n : "--", t->arp_note ? T_ACCENT : T_DIM);
         nv[0] = 0;
@@ -2224,96 +2215,75 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             }
         cv_text(122, 48, &AF_S, "VOICES ", T_MID);
         cv_text(122 + text_w(&AF_S, "VOICES "), 48, &AF_S, nv[0] ? nv : "--", nv[0] ? T_TEXT : T_DIM);
-        {
-            int32_t nx = arp_next_note(t, list, len, m);
-            if (nx >= 0) {                              /* only a mode whose next pick is known beforehand */
-                char nb[8];
-                arp_note_str(nb, nx);
-                cv_text(122, 58, &AF_S, "NEXT ", T_MID);
-                cv_text(122 + text_w(&AF_S, "NEXT "), 58, &AF_S, nb, T_ACCENT);
-            }
+        nx = arp_next_note(t, list, len, m);
+        if (nx >= 0) {                                   /* only a mode whose next pick is known beforehand */
+            arp_note_str(n, nx);
+            cv_text(122, 58, &AF_S, "NEXT ", T_MID);
+            cv_text(122 + text_w(&AF_S, "NEXT "), 58, &AF_S, n, T_ACCENT);
         }
     }
     /* ---- ROUTE: the notes the arp built, with a playhead that is the one sounding ---- */
     if (len) {
+        int32_t per = (int32_t)div_samples((uint32_t)clamp(t->p[P_ARATE], 0, 9)), pos, gw, g;
         if (cur < len && cur >= 8u)
             start = cur - 7u;
+        if (per < 1)
+            per = 1;
+        pos = t->arp_pos > (uint32_t)per ? per : (int32_t)t->arp_pos;
+        gw = pos * 24 / per;
         for (i = 0; i < 8u && start + i < len; i++) {
             uint32_t idx = start + i, note = list[idx];
             int on = m == AM_CHORD || idx == cur;
-            int32_t x = 10 + (int32_t)i * 25, cy = 85;
+            int32_t x = 10 + (int32_t)i * 25;
             char n[6];
             arp_note_str(n, (int32_t)note);
-            cv_rrect(x, cy, 24, 13, 2, on ? T_ACCENT : T_RAISE, T_SURF);
+            cv_rrect(x, 85, 24, 13, 2, on ? T_ACCENT : T_RAISE, T_SURF);
             /* what the synth is sounding THIS step: the note and the three voices are framed on their chips */
             if (note == (uint32_t)t->arp_note || note == (uint32_t)t->arp_ch[0] ||
                 note == (uint32_t)t->arp_ch[1] || note == (uint32_t)t->arp_ch[2]) {
-                cv_rect(x, cy, 24, 1, T_TEXT);
-                cv_rect(x, cy + 12, 24, 1, T_TEXT);
-                cv_rect(x, cy, 1, 13, T_TEXT);
-                cv_rect(x + 23, cy, 1, 13, T_TEXT);
+                cv_rect(x, 85, 24, 1, T_TEXT);
+                cv_rect(x, 97, 24, 1, T_TEXT);
+                cv_rect(x, 85, 1, 13, T_TEXT);
+                cv_rect(x + 23, 85, 1, 13, T_TEXT);
             }
-            cv_text_in(x, cy + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
-        }
-        /* the clock under the chips: the slot fills as its time runs and the tick is where GATE closes the note.
-         * arp_pos and arp_off are the sequencer's own counters, so this moves with the clock, swing included */
-        {
-            int32_t per = (int32_t)div_samples((uint32_t)clamp(t->p[P_ARATE], 0, 9));
-            int32_t pos, gw, g;
-            if (per < 1)
-                per = 1;
-            pos = t->arp_pos > (uint32_t)per ? per : (int32_t)t->arp_pos;
-            gw = pos * 24 / per;
-            for (i = 0; i < 8u && start + i < len; i++) {
-                int32_t x = 10 + (int32_t)i * 25;
-                cv_rect(x, 99, 24, 2, T_RAISE);
-                if (m == AM_CHORD || start + i == cur) {
-                    if (gw > 0)
-                        cv_rect(x, 99, gw, 2, T_ACCENT);
-                    if (t->arp_off) {
-                        g = (pos + (int32_t)t->arp_off) * 24 / per;
-                        if (g < 24)
-                            cv_rect(x + g, 99, 1, 4, T_TEXT);
-                    }
+            cv_text_in(x, 85 + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
+            /* the clock under the chip: the slot fills as its time runs and the tick is where GATE closes the
+             * note. arp_pos and arp_off are the sequencer's own counters, so swing is in them already */
+            cv_rect(x, 99, 24, 2, T_RAISE);
+            if (on) {
+                if (gw > 0)
+                    cv_rect(x, 99, gw, 2, T_ACCENT);
+                if (t->arp_off) {
+                    g = (pos + (int32_t)t->arp_off) * 24 / per;
+                    if (g < 24)
+                        cv_rect(x + g, 99, 1, 4, T_TEXT);
                 }
             }
         }
     }
     /* the counter: the playhead's place out of the list's length; a mode whose pick cannot be known ahead of
      * time says so instead of inventing a place */
-    if (len && m == AM_CHORD)
-        cv_text_r(230, 72, &AF_S, "ALL", T_MID, T_SURF);
-    else if (len && cur >= len)
-        cv_text_r(230, 72, &AF_S, "RND", T_MID, T_SURF);
-    else if (len) {
+    if (len && cur < len) {
         fmt_int(q, (int32_t)cur + 1);
         str_cpy(q + str_len(q), "/", sizeof q - str_len(q));
         fmt_int(q + str_len(q), (int32_t)len);
-        cv_text_r(230, 72, &AF_S, q, T_MID, T_SURF);
-    } else
-        cv_text_r(230, 72, &AF_S, m == AM_TRNS ? "TRNS" : m ? "NO KEYS" : "OFF", T_DIM, T_SURF);
-        /* (v3.3.31) THE THREE VALUES ON ONE ROW. The bars took 16 rows the input and output sections needed; the
-     * numbers are the same ones and they are what the page is read for, so GATE, SWING and PROB sit side by side */
-    fmt_int(q, (gate * 100 + 63) / 127);
-    str_cpy(q + str_len(q), "%", sizeof q - str_len(q));
-    str_cpy(b2, "GATE ", sizeof b2);
-    str_cpy(b2 + str_len(b2), q, sizeof b2 - str_len(b2));
-    cv_text(14, 107, &AF_S, b2, T_MID);
-    fmt_int(q, swing);
-    str_cpy(q + str_len(q), "%", sizeof q - str_len(q));
-    str_cpy(b2, "SWING ", sizeof b2);
-    str_cpy(b2 + str_len(b2), q, sizeof b2 - str_len(b2));
-    cv_text(88, 107, &AF_S, b2, T_MID);
-    fmt_int(q, (prob * 100 + 63) / 127);
-    str_cpy(q + str_len(q), "%", sizeof q - str_len(q));
-    str_cpy(b2, "PROB ", sizeof b2);
-    str_cpy(b2 + str_len(b2), q, sizeof b2 - str_len(b2));
-    cv_text(162, 107, &AF_S, b2, T_MID);
-
+    } else {
+        str_cpy(q, !len ? (m == AM_TRNS ? "TRNS" : m ? "NO KEYS" : "OFF") : m == AM_CHORD ? "ALL" : "RND", sizeof q);
+    }
+    cv_text_r(230, 72, &AF_S, q, (len && cur < len) ? T_MID : T_DIM, T_SURF);
     /* ORDER, the one value the header's knobs do not carry: RATE, OCT and GATE are up there already */
     str_cpy(b, "ORDER ", sizeof b);
     str_cpy(b + str_len(b), N_ORDER[t->p[P_AORDER] ? 1 : 0], sizeof b - str_len(b));
     cv_text(14, 72, &AF_S, b, T_MID);
+    /* the three values on one row: their bars took the 16 rows the input and output sections needed */
+    for (i = 0; i < 3u; i++) {
+        int32_t v = i ? (i == 1 ? swing : prob) : gate, mx = i == 1 ? 100 : 127;
+        str_cpy(b2, ARP_METER[i], sizeof b2);
+        fmt_int(q, (v * 100 + mx / 2) / mx);
+        str_cpy(q + str_len(q), "%", sizeof q - str_len(q));
+        str_cpy(b2 + str_len(b2), q, sizeof b2 - str_len(b2));
+        cv_text(14 + (int32_t)i * 74, 107, &AF_S, b2, T_MID);
+    }
 }
 
 /* SL PITCH (JIANT 0.6.3): the repeats' 16 pitch steps as bars from the middle (+-24 semitones), past LEN dim, the one

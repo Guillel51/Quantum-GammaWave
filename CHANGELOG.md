@@ -1,3 +1,20 @@
+## v3.3.31 — la página ARP, dentro del piso de XIP
+
+Cambio de firmware; sube la versión porque el paquete de v3.3.30 dejó el mapa de recursos por debajo de un piso.
+
+- **Qué pasó**: el paquete de v3.3.30 se publicó del commit `1b2b9414` y su build de CI midió **1 858 B libres de
+  XIP contra un piso de 2 048**. La página ARP nueva costaba 240 B más de código que el teclado que reemplazó: el
+  job que empaqueta no corre ese chequeo y el que lo corre estaba en rojo por un error de compilación, así que el
+  número que decide la publicación no se miró antes de taggear. Esta versión es la misma página, más chica.
+- **Qué se hizo, sin cambiar lo que se ve**: el nombre, la raíz, el bajo, la inversión y la cantidad de notas se
+  dibujan por un solo camino —el acorde sin nombre usa el mismo código con un guion— en vez de dos ramas
+  paralelas; la inversión sale de una tabla de cuatro palabras en vez de formatear un número y pegarle "st"; y
+  GATE, SWING y PROB se imprimen desde un lazo sobre dos tablas en vez de tres bloques copiados.
+- **Verificación**: barrido HOST completo, 6 389 frames, **idénticos al baseline de v3.3.30** (la compactación no
+  movió un píxel); 0 hallazgos del lint, 0 desalineaciones. El piso de XIP lo mide el build AC791N de CI de este
+  commit, que es el que decide si el paquete se publica.
+- **Clase de la medición**: HOST x86 (`ui_render`) para la cara; build AC791N de CI para la memoria.
+
 ## v3.3.30 — la página ARP con la entrada y la salida separadas, y el paquete de v3.3.29 rehecho
 
 Cambio de firmware; sube la versión porque la cara de ARP cambia y porque el paquete de v3.3.29 se construyó de
