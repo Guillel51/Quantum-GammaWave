@@ -2028,7 +2028,7 @@ static const uint16_t ARP_TMP[] = {0x091, 0x089, 0x049, 0x111, 0x085, 0x0A1, 0x4
 #define ARP_NTMP 13u
 /* the chord of the held notes: 1 when it has a name, with its root pitch class and the inversion the bass makes
  * (0 root position, 1 first inversion, ...). `bass` is the lowest note held, in MIDI. */
-static int arp_chord_name(const track_t *t, char *nm, size_t sz, uint32_t *root, uint32_t *inv, int32_t *bass)
+static int arp_chord_name(const track_t *t, char *nm, uint32_t sz, uint32_t *root, uint32_t *inv, int32_t *bass)
 {
     uint32_t pc[16], n = 0, m = 0, i, j, k;
     int32_t lo = 128;
@@ -2174,7 +2174,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     {
         char cn[16], bs[8];
         uint32_t root = 0, inv = 0, named;
-        named = (uint32_t)arp_chord_name(t, cn, sizeof cn, &root, &inv, &bass);
+        named = (uint32_t)arp_chord_name(t, cn, (uint32_t)sizeof cn, &root, &inv, &bass);
         arp_note_str(bs, bass);
         if (named) {                                    /* a slash chord names its bass: C/E */
             if (inv) {
