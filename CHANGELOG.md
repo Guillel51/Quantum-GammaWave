@@ -24,11 +24,24 @@ Cambio de firmware **medido en HOST, no publicado**: la imagen sigue con el pend
   ninguna zona blanca sólida (una franja son miles de píxeles, la cresta son decenas), que el muro siga
   dibujado (no se puede pasar vaciando la página) y que el resto del panel no quede en blanco. Resultado en
   HOST: **16 páginas FILTER, 0 con franja blanca** (antes 10 486 px blancos; ahora 0).
-- **Clase de cada medición**: los frames, la enumeración y la comprobación son **HOST x86** (`ui_render`). No
-  hay build AC791N ni unidad física en esta sesión, así que no se afirma nada sobre la imagen ni el panel: el
-  tamaño del binario no se movió de medición y el release sigue **bloqueado** por el piso de XIP de v3.3.24.
-- **Pendiente heredado**: empaquetar `AF_S_DATA` (432 B) y recortar ~40 B para alcanzar los 2 560 B libres y
-  poder publicar v3.3.24+v3.3.25 juntas.
+- **La cara de 26 px sale de XIP**: `AF_S_DATA` (8 920 B, la más dibujada y la menos compresible) va al pack
+  LZ4 que ya llevaban L y M — 8 920 → 8 488 (**432 B** de XIP) por 8 920 B de `.bss`, que estaban libres desde
+  que v3.3.24 movió `DM_PAT`. FASE 8/9 la había descartado cuando el `.bss` no tenía ese hueco.
+- **El emblema de PING-PONG pierde su cruce punteado**: las dos líneas y las dos cuentas en contrafase ya dicen
+  lo que el badge significa, y el bucle del diagonal era el último tramo que el piso necesitaba (~40 B).
+- **Medido en el ELF de CI** (build AC791N del commit, `resource_map.py --check` corrió dentro del workflow):
+  imagen **581 840 B de 584 306 → 2 466 B libres** (antes 2 098); `RAM .data+.bss` 89 784 de 98 304
+  (**8 520 libres**, piso 4 096); `POOL` 318 368 de 327 680 (**9 312 libres**, piso 8 192); `LOWBUF` 31 596 de
+  32 768 (**1 172 libres**, piso 1 024). Todas las ventanas por encima de su piso.
+- **NO alcanza para publicar, y no se publicó**: el piso de publicación es **2 560 B** y la imagen tiene
+  **2 466: 94 B corta** (94 también contra el de reserva, 2 548). `tag and publish` no se disparó.
+- **Lo que se probó y no sirve**: empaquetar también `AF_S_G` (las 1 708 B de registros de la misma cara) da
+  **1 708 → 1 705**: 3 B por 1 708 B de RAM y 12 B más de decodificador, o sea la imagen **empeora** 12 B. Se
+  revirtió; queda medido para que nadie lo reintente.
+- **Clase de cada medición**: los frames, la enumeración y `--editsquare` son **HOST x86** (`ui_render`); los
+  bytes de la imagen son el **build AC791N de CI** de este commit. No hay unidad física.
+- **Pendiente que pasa a la próxima**: los **94 B** que faltan. El cruce ya está cortado y la cara ya está
+  empaquetada: lo que queda es un recorte de código (no otra tabla) o bajar el emblema de nuevo.
 
 ## v3.3.24 — las rejillas de batería salen de XIP (release RETENIDO: falta margen para el piso de publicación)
 
