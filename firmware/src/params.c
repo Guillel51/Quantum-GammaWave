@@ -750,7 +750,11 @@ static const page_t PAGES[] = {
     {"DLY 2", FAM_FX, SC_GLOBAL, GR_DLY, {G_WIDTH, G_DPIT, G_DSPRY, G_DMOD}},     /* same train, same four bus values
                                      * (TIME / FEEDBK / TONE / MIX are the bus's, not this page's): the second page
                                      * keeps its own four knobs and shows the bus the same way the first one does */
-    {"DLY 3", FAM_FX, SC_GLOBAL, GR_ECHO, {G_DTYPE, G_DPING, 0xFF, 0xFF}},   /* (0.6.90) ANALOG / DIGITAL, PING-PONG */   /* JIANT: width, the grains (0.4: the low cut
+    /* (MINI FASE FX 2026-12-07) THE TWO EMPTY CARDS OF THIS PAGE ARE TWO KNOBS. Slots 3 and 4 carried 0xFF and the
+     * page drew two "--" plates with no control behind them -- the owner reported them as unfinished. TIME and
+     * FEEDBK live in song.g like TYPE and PING, are the two values this page is about (how far the train reaches,
+     * how many repeats it has), and moving them here moves the picture on this page too. */
+    {"DLY 3", FAM_FX, SC_GLOBAL, GR_ECHO, {G_DTYPE, G_DPING, G_DTIME, G_DFDBK}},   /* (0.6.90) ANALOG / DIGITAL, PING-PONG */   /* JIANT: width, the grains (0.4: the low cut
                                                                                  * in DLY's TONE; G_DHPF stored, unused) */
     {"REVERB", FAM_FX, SC_GLOBAL, GR_NONE, {G_RTYPE, G_RSIZE, G_RDAMP, G_RPRE}},   /* TYPE: ROOM / SPRING */
     {"REVERB 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_RMOD, G_RRATE, G_RFILT, G_RWIDE}},   /* JIANT: modulation, tone, width */
@@ -763,7 +767,11 @@ static const page_t PAGES[] = {
     {"SL PITCH", FAM_FX, SC_GLOBAL, GR_SLPIT, {0xFF, G_SLP0, G_SLPLEN, G_SLPQ}},   /* KNOB 1 the step (sl_ui_step) */
     {"MASTER", FAM_FX, SC_GLOBAL, GR_NONE, {G_CLIP, G_PUNCH, G_DUCK, G_DREL}},   /* JIANT: clipper, drum bus, ducking */
     {"MASTER EQ", FAM_FX, SC_GLOBAL, GR_NONE, {G_EQMODE, G_EQFREQ, G_EQGAIN, G_EQQ}},   /* QG-1 v1.4: Peak/Notch/Shelf Parametric EQ */
-    {"STEREO M/S", FAM_FX, SC_GLOBAL, GR_NONE, {G_MWIDTH, 0xFF, 0xFF, 0xFF}},            /* QG-1 v1.4: Dedicated Master Stereo Width */
+    /* (MINI FASE FX 2026-12-07) THE THREE "--" OF THIS PAGE ARE THE EQ IT SITS BESIDE. 2/2 of the master EQ drew
+     * one card and three empty plates: a page that looks unfinished on the instrument the owner plays. The three
+     * values of the master EQ are the neighbours of the width (this page IS MASTER EQ 2/2), so they are here as
+     * well, with the same ids the 1/2 page uses: one value, two doors, and no empty card. */
+    {"STEREO M/S", FAM_FX, SC_GLOBAL, GR_NONE, {G_MWIDTH, G_EQFREQ, G_EQGAIN, G_EQQ}},            /* QG-1 v1.4: Dedicated Master Stereo Width */
     {"SCALE", FAM_SCL, SC_TRACK, GR_SCL_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_TRANS}},   /* (6.1) the note circle and
                                      * the keyboard: the key, its family and what snaps to it */
     {"CHORD", FAM_SCL, SC_TRACK, GR_SCL_CHORD, {P_CHRD, P_CVOI, P_CSTR, P_ROOT}},   /* (0.6.81) a key plays a chord;

@@ -3397,6 +3397,10 @@ static int fxicons_main(void)
         {
             uint32_t out = 0, in = 0, bx0 = 240, by0 = 240, bx1 = 0, by1 = 0, cnt = 0;
             song.g[G_DMIX] = 90;                   /* and now the bus is running: the train is allowed to move */
+            fx_dly_armed = 1;                      /* (MINI FASE FX) "running" is the flag that says a repeat is in
+                                                    * flight, not the MIX knob: the page was moving its badge with
+                                                    * MIX alone, which is the idle animation the owner reported.
+                                                    * The assertion below is unchanged. */
             pal(UI_QUANTUM_INDEX);
             for (f = 0; f < NPALETTES; f++) {
                 pal(f);
@@ -3424,6 +3428,8 @@ static int fxicons_main(void)
         }
         pal(UI_QUANTUM_INDEX);
         setup(s);
+        fx_dly_armed = 1;                          /* (MINI FASE FX) the same: a repeat in flight, or the badge has
+                                                    * nothing to answer */
         fx_dly_gen = 2;
         draw(s);
         an_shot();

@@ -5764,6 +5764,12 @@ static __attribute__((noinline)) void graph_master(void)
                     cv_line_t(x0 + i - 1, py, x0 + i, y, heat_y(y, 18, base, T_THEME), 2);
                 py = y;
             }
+            /* (MINI FASE FX 2026-12-07) THE PUNCH CARD IS NOT EMPTY WHEN PUNCH IS LOW. punch_gain() is a flat
+             * line at unity for small amounts, so the card drew one nearly invisible row and the word HIT under
+             * it -- the owner read the box as blank. A unity line, dotted as CLIP's, says where the envelope
+             * starts; the boost above it is the punch, and it stays readable at 0. */
+            for (i = 0; i <= w; i += 5)
+                cv_rect(x0 + i, 28, 1, 1, T_DIM);
             cv_text_on(x0, 50, &AF_S, punch > 0 ? "HIT" : "OFF", punch > 0 ? T_ACCENT : T_DIM, T_SURF);
         }
         /* DUCK: the sidechain gain the other tracks have now (duck_g1) against unity, and REL beside it */
@@ -5921,16 +5927,27 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, int32_t 
         int32_t rx = x0 + reach * tp / 1000, rh = 34 - 31 * tp / 1000;
         cv_rect(rx, cy - rh, 1, rh * 2, ux_mix(T_BG, T_MID, 16 + k * 3));
     }
-    cv_rect(x0, cy + 35, reach + 2, 1, ux_mix(T_BG, c, 16));        /* the floor line, and nothing under it */
+    /* (MINI FASE FX 2026-12-07) THE FLOOR EDGE CLOSES ON THE POINT. It was a 1 px line that stopped level with
+     * the train and read as a stray dash floating under the beads: an edge that ends in mid air is not a floor.
+     * Drawn from the near frame to the vanishing point it belongs to the room and gives the beads something to
+     * stand on, at one line's cost. */
+    cv_line_t(x0, cy + 35, vx, cy + 2, ux_mix(T_BG, c, 18), 1);
     cv_rect(x0 + 2, cy, vx - x0 - 2, 1, ux_mix(T_BG, c, 22));       /* the centre: the dry signal's line */
 }
 /* a bead of the train: its glow, its body and one lit row -- three rects, the panel's own light language */
 static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
 {
+    /* (MINI FASE FX 2026-12-07) A BEAD SITS ON THE PLANE, IT DOES NOT FLOAT ON IT. Two pixels of shadow under
+     * the body say "object above a surface", which is the depth the owner asked for; the colour alone said
+     * "dot". It is the frame's own pixels, no second pass, and a silent page draws the same two rows every
+     * frame (tests/ui_render.c measures what MOVES, and this does not). */
+    cv_rect(x - s, y + s + 1, s * 2 + 1, 1, ux_mix(T_BG, T_MID, 34));
+    cv_rect(x - s + 1, y + s + 2, s * 2 - 1, 1, ux_mix(T_BG, T_MID, 18));
     if (lit)                                                         /* the sounding one: one halo, then the bead */
         cv_rrect(x - s - 2, y - s - 2, (s + 2) * 2 + 1, (s + 2) * 2 + 1, s + 2, ux_mix(T_BG, col, 30), T_BG);
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
+    cv_rect(x - s + 1, y - s + 1, 1, 1, ux_mix(col, T_TEXT, 85));       /* and its specular corner */
 }
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
@@ -5999,7 +6016,16 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         yl = clamp(cy - hb - (second ? pit * f / 220 : 0) + wob + jit, 4, graph_ht - 6);   /* the left lane */
         yr = clamp(cy + hb + (second ? pit * f / 220 : 0) - wob + jit, 4, graph_ht - 6);   /* the right lane */
         s = 3 + f / 200;                                /* perspective: the near beads read bigger */
-        cv_rect(x, cy + 1, 1, 3, ux_mix(T_BG, col, 24));            /* its stand, into the floor */
+        /* (MINI FASE FX 2026-12-07) THE DROP LINE. One 3 px tick under each bead, always at the centre, read as a
+         * lamp post standing on the midline and not as the repeat's own depth: the bead floated above it. It
+         * now runs from the bead's own foot to the midline it hangs from, so the bead is held by the train and
+         * its height is the level that was measured. */
+        if (!second) {   int32_t ybot = yl;
+            if (ybot + s + 2 < cy)
+                cv_rect(x, ybot + s + 2, 1, cy - (ybot + s + 2), ux_mix(T_BG, col, 26));
+            else if (ybot - s - 2 > cy)
+                cv_rect(x, cy + 1, 1, ybot - s - 2 - cy, ux_mix(T_BG, col, 26));
+        }
         if (k) {                                        /* the way it travelled, from the one before */
             int32_t denp = (k + 1) * n, tp = denp ? ((k - 1) * (n + 2)) * 1000 / denp : 0;
             cv_line_t(x0 + reach * tp / 1000, cy, x, cy, ux_mix(T_BG, col, 18), 1);
@@ -6037,8 +6063,13 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
      * the frame a repeat began -- a visible tick at every echo, once per delay time. The fraction of the window is
      * the same quantity the playhead already reads, so the heat now rises across the window it belongs to and the
      * emblem brightens with the train instead of in time with the counter. */
+    /* (MINI FASE FX 2026-12-07) A SILENT BUS DOES NOT BREATHE. The badge was handed a heat from MIX alone, so it
+     * was `hot > 8` with the delay at rest and its tunnel ran the frame counter's own breath forever -- the four
+     * pixels that moved on a still page (tests/ui_render.c --dlyanim measured them at [211,85]-[221,95]).
+     * The heat is the repeat the bus is on; with nothing sounding there is no repeat, and the badge is lit by
+     * its own geometry at rest. */
     fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
-              song.g[G_DMIX] > 0
+              (live || fx_vu[4] > 64) && song.g[G_DMIX] > 0
                   ? clamp(90 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 18u >> 8), 0, 255)
                   : 0);
 }
@@ -6063,6 +6094,13 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     cv_rect(x0, cy - half, reach + 2, 1, ux_mix(T_BG, T_MID, 58));       /* the two lanes */
     cv_rect(x0, cy + half, reach + 2, 1, ux_mix(T_BG, T_MID, 58));
     cv_rect(x0, cy - half, 1, half * 2, ux_mix(T_BG, T_MID, 26));        /* the dry hit's strike */
+    /* (MINI FASE FX 2026-12-07) THE LANES SAY WHICH IS WHICH, and the crossings are drawn. The page had two
+     * lines and beads landing on them: with PING-PONG on, half the repeats changed lane and nothing in the
+     * picture said why. L and R name the lanes at the near frame, and a hairline joins each repeat to the one
+     * before it, so a ping-pong delay reads as the zig-zag it is and a plain one as two straight rows. */
+    cv_text_on(PANEL_X0 + 3, cy - half - 5, &AF_S, "L", T_MID, T_BG);
+    cv_text_on(PANEL_X0 + 3, cy + half + 5, &AF_S, "R", T_MID, T_BG);
+    {   int32_t py = cy, px = x0;                                       /* the path: where the last one landed */
     for (k = 0; k <= n; k++) {                                          /* the repeats, left to right */
         int32_t x = x0 + reach * k / (n + 1);
         int32_t lv = k ? clamp((int32_t)fx_dly_rep[k - 1], 0, 32767) : 6000 + mix * 26000 / 127;
@@ -6080,12 +6118,17 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
         col = lv > 4000 ? col : ux_mix(T_BG, col, 55);           /* a repeat that has died is drawn colder */
         if (jit)                                            /* SPRAY's offset, joined to its lane */
             cv_rect(x, y + (jit < 0 ? jit : 0), 1, jit < 0 ? -jit : jit, ux_mix(T_BG, col, 22));
+        if (k)                                              /* the way the train travelled, bead to bead */
+            cv_line_t(px, py, x, y, ux_mix(T_BG, col, 20), 1);
+        px = x;
+        py = y;
         if (k)
             dly_bead(x, y, s, col, live && k == (int32_t)fx_dly_gen);
         else
             cv_rect(x, cy - half, 2, half * 2 + 1, col);        /* the dry hit, as the strike it is */
         if (!k)                                                          /* the dry hit marks both lanes */
             cv_rect(x, cy - half, 1, half * 2, ux_mix(T_BG, col, 30));
+    }
     }
     {   /* the model's tunnel: four frames closing on the point, lit by the same repeat */
         int32_t i, bx = x1 + 2, q;
@@ -6100,7 +6143,8 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
         }
     }
     fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,
-              (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767);
+              (live || fx_vu[4] > 0) ? (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767 : 0);   /* (MINI FASE FX) same: a
+                                                                                          * silent bus, a still badge */
 }
 
 /* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the

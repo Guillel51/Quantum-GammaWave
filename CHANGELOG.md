@@ -1,3 +1,22 @@
+## v3.3.38 — las tres páginas DELAY y una sección FX que dice lo que hace
+
+Las pantallas se miraron renderizadas antes de tocar nada, y lo que se arregló es lo que se veía:
+
+- **El delay ya no vibra en silencio.** El emblema de la esquina se encendía con el valor de MIX, así que con el
+  bus en reposo su túnel respiraba con el contador de frames para siempre. El calor ahora es el repetidor en vuelo
+  o el retorno real del bus: con el delay callado la página tiene **0 px de movimiento** (`--dlyanim`, que en
+  `main` fallaba con 4 px).
+- **El suelo de la sala cierra en el punto de fuga** (era un rayón que terminaba en el aire) y cada bola tiene
+  sombra y brillo: profundidad de objeto, no de punto.
+- **DLY 3/3**: los carriles se rotulan **L** y **R** y una hairline une cada repetidor con el anterior, así que
+  PING-PONG se lee como el zig-zag que es. Las dos tarjetas **"--"** que quedaban son ahora **TIME** y **FEEDBK**.
+- **STEREO M/S**: sus tres tarjetas vacías son los tres valores del EQ maestro (FREQ, GAIN, Q), los mismos ids de
+  la página 1/2.
+- **MASTER**: la tarjeta PUNCH lleva su línea de unidad punteada y no se ve vacía con PUNCH bajo.
+
+CHANGELOG completo de la auditoría, las pruebas que corrieron y la medición del ELF en
+`docs/MINI_FASE_FX_DELAY_2026-12-07.md`.
+
 ## v3.3.37 — etapa 1: los dos estantes del EQ eran la misma función, y la auditoría de XIP con números
 
 `qg_biquad_set_lowshelf` y `qg_biquad_set_highshelf` eran el mismo cuerpo escrito dos veces: los mismos
