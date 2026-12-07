@@ -2753,35 +2753,21 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
     fmt_int(b + str_len(b), cur + 1);
     str_cpy(b + str_len(b), fx ? "/8 MORPH >" : "/8", sizeof b - str_len(b));
     cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
-    /* (FASE 2) THE CYCLE HAD NO GROUND: one 2 px stroke on an empty panel. It stands on the panel's own floor now
-     * (one band ramp a frame, ux_ground_ramp), with a horizon over it, the shadow the thickness casts two pixels
-     * below, and the crest over the top -- the same three faces the ANALOG pages use. The eight frames are blocks
-     * with a lit top instead of hairlines, so MORPH's position in the set is a volume you can see. Every number is
-     * wt_preview()'s: the table, its frame, and the mix MORPH is at. */
-    ux_ground_ramp(x0 - 4, 12, 224, 30, 6, T_SURF, ux_mix(c, T_BG, 80), 100);
-    cv_rect(x0 - 4, 12, 224, 1, ux_mix(T_BG, T_TEXT, 42));                    /* the horizon */
     for (i = 0; i <= 96; i++) {                                   /* the cycle, from the table itself */
         /* one full cycle: the phase is Q32 (0x100000000 a cycle), so the step is 2^32 / 96 -- 0x1000000 would
          * be a 256th of it, which drew the first 1.4 degrees as a straight line */
         int32_t v = wt_preview(morph, 0, (uint32_t)i * 44739243u) * amp / 32000;
         int32_t yy = mid - (v < -amp ? -amp : v > amp ? amp : v);
-        int32_t xx = x0 + (x1 - x0 - 1) * i / 96;
-        if (i) {
-            cv_line_t(px, py - 1, xx, yy - 1, ux_mix(c, T_TEXT, 45), 1);       /* and the crest above */
-            cv_line_t(px, py, xx, yy, c, 2);                                   /* the ribbon itself */
-        }
-        px = xx;
+        if (i)
+            cv_line_t(px, py, x0 + (x1 - x0 - 1) * i / 96, yy, c, 2);
+        px = x0 + (x1 - x0 - 1) * i / 96;
         py = yy;
     }
     /* the eight frames as one strip: the one MORPH sits on lit, the one it mixes towards outlined, no text -- the
      * row above is the page's own cells and a number here would land in it (tests/ui_render.c's lint said so) */
     for (f = 0; f < 8; f++) {
-        int32_t bx = x0 + f * bw, on = f == cur;
-        cv_rect(bx + 1, 38, bw - 3, 7, on ? c : T_SURF);
-        cv_rect(bx + 2, 37, bw - 3, 2, on ? ux_mix(c, T_TEXT, 55) : ux_mix(T_SURF, T_TEXT, 18));  /* its lit top */
-        cv_rect(bx + bw - 3, 37, 1, 8, on ? ux_mix(c, T_BG, 50) : ux_mix(T_SURF, T_BG, 45));       /* the side */
-        if (f == cur + 1 && fx)
-            cv_rect(bx + 1, 47, bw - 3, 1, ux_mix(c, T_ACCENT, 60));          /* the frame it mixes towards */
+        int32_t bx = x0 + f * bw;
+        cv_rrect(bx + 1, 37, bw - 3, 5, 2, f == cur ? c : T_SURF, f == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
     }
 }
 

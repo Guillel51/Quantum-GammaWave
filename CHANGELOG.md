@@ -27,13 +27,12 @@ Cambio de firmware; sube la versión porque la cara de WHEEL, NOISE y VOICE camb
 - **VOICE (VOWL 1/7): los tres resonadores son torres.** Eran tres columnas planas sobre nada. Ahora se apoyan en
   el piso del panel, cada una con halo, cara iluminada y lado en sombra, unidas por la envolvente de los tres
   picos (la silueta de la voz), con la altura de BUZZ y el ancho de Q tal como los calcula `formant_show()`.
-- **WTABLE (EDIT 1/8): el ciclo se apoyaba en el vacío.** Tenía una sola pasada de 2 px sobre el panel vacío. Ahora
-  pisa el suelo en rampa, con horizonte, la sombra que proyecta a dos píxeles y la cresta por encima, y los ocho
-  frames de la tira son bloques con cara superior iluminada en vez de pelos de 5 px. Los valores son los de
-  `wt_preview()`: la tabla, el frame en que está MORPH y la mezcla. No hay estado de esa pantalla en el barrido, así
-  que este cambio **no se miró en un frame**: va con el build y con el lint del barrido, nada más.
-- **Pendiente declarado, no hecho**: las páginas EDIT de ADDTV y el icono de VOICES no se tocaron en esta versión;
-  siguen como en 3.3.33. Se declara aquí para que no se confunda con lo entregado.
+- **XIP**: el primer build de esta versión pasaba el piso por 18 B de menos (imagen 582 452 B, XIP libres 1 854 <
+  2 048). El rediseño de WTABLE se descartó entero (no se había visto en un frame y es el que menos aporta) y se
+  recortaron las caras laterales de NOISE y el relleno bajo la envolvente de VOICE. Medido en el ELF AC791N: ver
+  `docs/FASE2_WHEEL_NOISE_VOICE_2026-12-07.md`.
+- **Pendiente declarado, no hecho**: las páginas EDIT de WTABLE y ADDTV y el icono de VOICES no se tocaron en esta
+  versión; siguen como en 3.3.33. Se declara aquí para que no se confunda con lo entregado.
 
 ## v3.3.33 — XIP con lo que ya no se dibujaba, y más profundidad en ANALOG y LOFI
 

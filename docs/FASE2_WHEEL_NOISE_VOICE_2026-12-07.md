@@ -24,8 +24,6 @@ no es el rotor.
   hasta el piso, corona en la esquina cuando PEAK > 6. Números de `eng_noise.c`.
 - VOICE: suelo, tres torres con halo, cara iluminada y lado en sombra, la envolvente de los tres picos y el
   cuerpo bajo esa envolvente. Números de `formant_show()` y BUZZ.
-- WTABLE (EDIT 1/8): el ciclo se apoyaba en el vacío como un trazo de 2 px. Ahora tiene rampa de suelo, horizonte,
-  sombra a dos píxeles y cresta por encima, y los ocho frames son bloques con cara superior iluminada.
 
 ## 3. Matriz de verificación
 
@@ -39,9 +37,23 @@ Lo comprobado con el barrido HOST (223 pantallas × 22 paletas + el barrido de p
 | WHEEL | CHAR 3/7 | hecho: ROTOR+ como pips, sin solape, aro fuera |
 | NOISE | MOVE 2/7 | hecho: profundidad, tres caras, faldón, corona |
 | VOICE | VOWL 1/7 | hecho: torres, halo, envolvente, piso |
-| WTABLE | EDIT | hecho en código (suelo, sombra y cresta, frames como bloques) — **sin captura**: la pantalla WTABLE no está entre los estados del barrido, así que no se miró el frame |
+| WTABLE | EDIT | **no hecho**: el rediseño se descartó por XIP (ver §4) |
 | ADDTV | EDIT | **no hecho** en esta versión |
 | todos | VOICES | **no hecho** en esta versión |
 
 Lo que **no** se comprobó: no hay audio en esta máquina (los motores de sonido no se ejecutaron), la medición de
 XIP y RAM es la del ELF AC791N del CI, y el dispositivo físico no se tocó.
+
+## 4. XIP
+
+El primer build de 3.3.34 no pasaba el piso: imagen **582 452 B**, XIP libres **1 854** frente al piso de 2 048
+(18 B de más la segunda vez, 582 276). Los rediseños costaban 576 B respecto de 3.3.33 (581 876 / 2 430).
+
+Para volver al piso, sin tocar ningún motor ni ninguna página ya entregada:
+
+1. El rediseño de WTABLE se descartó entero: volvió a 3.3.33. Era el que menos aportaba y no se había visto en un
+   frame (no hay estado de esa pantalla en el barrido), así que no tenía por qué costar XIP.
+2. NOISE perdió las caras laterales de sus barras (quedan la cara y la superior iluminada).
+3. VOICE perdió el relleno por columna bajo la envolvente (quedan las torres y la línea de la envolvente).
+
+Medición AC791N de cada intento en el log del job "AC791N build + memory budgets + manifest".
