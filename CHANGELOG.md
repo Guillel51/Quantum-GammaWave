@@ -1,3 +1,13 @@
+## v3.3.36 — el mismo cambio con el mapa de XIP en verde
+
+El paquete de 3.3.35 se construyó desde 16a844c5, cuyo build medía **582 348 B** en el ELF AC791N: 1 958 B de XIP
+libres, 90 por debajo del piso de 2 048. Dos anillos de la portada se dibujaban antes del cuerpo del planeta y
+quedaban tapados por él (32 segmentos más un halo de ocho puntos, con comentarios `//`, los únicos del archivo):
+se fueron. Medido en el ELF de este commit: imagen **582 060 B**, XIP libres **2 246**, `resource_map: ok -- every
+window (XIP, RAM, POOL, LOBUF, NOINIT) above its floor`. La portada se ve igual.
+
+Vale todo lo de 3.3.35, que se publicó antes de esta medición:
+
 ## v3.3.35 — la tira de pasos sigue la canción, y la portada tiene tipografía
 
 Cambio de firmware; sube la versión porque la tira del pie y la portada cambian.

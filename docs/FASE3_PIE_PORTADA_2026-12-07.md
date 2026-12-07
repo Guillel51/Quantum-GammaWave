@@ -1,4 +1,4 @@
-# FASE 3 — la tira de pasos del pie y la portada (v3.3.35)
+# FASE 3 — la tira de pasos del pie y la portada (v3.3.35 / v3.3.36)
 
 ## 1. La tira de pasos: el defecto
 
@@ -30,3 +30,15 @@ los pasos 16..31, con las barras que corresponden a las notas de esa página del
 - Baseline de píxeles regenerada: `tests/ui_pixels.txt`.
 - Capturas revisadas a ojo: `splash` (AMBER) y `roll_len32_p2` (AMBER), el pie ampliado.
 - XIP/RAM: medido en el ELF AC791N del CI (`target.yml`), no en host.
+
+## 4. XIP: dos mediciones y por qué hay una 3.3.36
+
+| commit | imagen | XIP libres | piso 2 048 |
+|---|---|---|---|
+| 16a844c5 (lo que se publicó como 3.3.35) | 582 348 B | 1 958 | **FAIL por 90 B** |
+| b25502cb (los dos anillos fuera) | 582 060 B | 2 246 | ok |
+
+El paquete de 3.3.35 salió del primer build, así que el árbol quedó con código que el mapa no aprobaba.
+Como un paquete no se puede reescribir bajo el mismo número, este cambio va como **3.3.36** desde b25502cb: mismo
+comportamiento, mapa en verde. Los dos anillos que se quitaron se dibujaban antes del cuerpo y quedaban debajo de
+él; la portada se ve igual (comparado en la captura del frame `splash` AMBER).
