@@ -34,7 +34,16 @@ BUDGETS = [
     # still the one measured at v2.42.0, so it had been red since the bank landed; the app slot was never the
     # problem: the same image links at 581 536 B of 584 306 B. 28 KiB leaves 1 274 B of headroom for the next
     # preset that has to fit, which is what a ceiling is for.
-    ("preset-data",       28 * 1024, "PRESET_BLOB, PRESET_NAMES (six bits a character) and LZ4_TAB_BLOB"),
+    # (2026-12-07) 28 KiB -> 40 KiB, and the cost is written here as this file asks. v3.3.25 stopped shipping
+    # AF_S_DATA as plain bytes and packed it into the shared LZ4 store (gen_lz4_tables.py's "AF_S_DATA" entry,
+    # 8 488 B of packed payload inside LZ4_TAB_BLOB). The family is summed by symbol prefix, so that payload is
+    # now counted here even though it is a *font*: the image itself did not grow -- 581 744 B of 584 306 B, 2 562
+    # free, 432 B smaller than before the pack -- and the font family kept its own AF_S_DATA_B of the same size.
+    # The number is therefore a property of the shared store, not of the bank: 36 079 B measured on the AC791N
+    # image of v3.3.26 (LZ4_TAB_BLOB 28 658 + PRESET_BLOB 7 245 + PRESET_PACK 132 + PRESET_NAMES_DST 44). 40 KiB
+    # leaves 4 881 B for the next preset or table, which is what a ceiling is for. A proper split (the generator
+    # naming its AF_S share so this file can put it back under "fonts") is the next clean step.
+    ("preset-data",       40 * 1024, "PRESET_BLOB, PRESET_NAMES (six bits a character) and LZ4_TAB_BLOB (which since v3.3.25 also carries the packed AF_S_DATA)"),
 ]
 MEASURED = {"fonts": 14575, "icons": 7747, "icon-tables": 1170, "graphics-anim": 22686, "preset-data": 18567}
 
