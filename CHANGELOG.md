@@ -1,3 +1,40 @@
+## v3.3.34 — WHEEL quieto y con las etiquetas en su sitio, NOISE y VOICE con cuerpo
+
+Cambio de firmware; sube la versión porque la cara de WHEEL, NOISE y VOICE cambia y el mapa de XIP se mueve.
+
+- **WHEEL > BARS (1/7): las barras ya no se mueven solas.** Se animaban porque pedían el estado del rotor:
+  `drw_motion()` aplica la amplitud **viva** del Leslie (`drw_t[].am`, que barre mientras giran los altavoces), así
+  que la página respiraba aunque nadie tocara una perilla y tapaba lo único que esa página tiene que mostrar, el
+  registro. Ahora las nueve barras leen la ganancia del propio registro (`drw_level`, el dígito 0..8) y se quedan
+  quietas hasta que un knob las cambie. La onda del registro tampoco camina: se dibuja con fase 0, no con
+  `fm1_ms`. Y `graph_signature()` ya no mete `drw_t[].rph` en el hash: era lo que forzaba un redibujo completo
+  por frame (el parpadeo). Las perillas del motor ya estaban en el hash de `t->p[]`.
+- **WHEEL > TONE (2/7): los rotores no pisan sus etiquetas y se distinguen.** Cada disco medía 13 px con centro en
+  x 207 (194..220) y su etiqueta estaba en x 186: el texto y el aro compartían columnas. Ahora cada rotor va en
+  (206, 30) y (206, 80) con r 11, las etiquetas `HI`/`LO` se corren a x 170 y los dos mecanismos se leen distintos
+  de un vistazo: HI dibuja **ocho** radios sobre un aro de doce puntos, LO **tres** sobre el mismo aro. Y no giran
+  solos: la fase es fija por rotor, no `drw_t[].rph`.
+- **WHEEL > CHAR (3/7): el indicador ROTOR+ salió de encima de las notas y el aro del panel.** Estaba como aro de
+  16 puntos en (40, 88) con la etiqueta en y 80, que es exactamente la fila donde se imprimen los pies de las
+  barras: "ROTOR+ 3x" se escribía sobre "16 5.3 8 4 2.7 2 1.6 1.3 1". Ahora es una fila de cuatro pips bajo la
+  barra de P.DCY, uno por múltiplo, encendidos hasta el que el knob elige, y el aro (que además se salía del panel
+  de 100 px por abajo) ya no se dibuja.
+- **NOISE (MOVE 2/7): las tres bandas tienen cuerpo.** Eran rectángulos planos sobre tres reglas. Ahora el panel
+  tiene su suelo en rampa, cada impulso de DENSE es un bloque con cara superior iluminada y canto en sombra, la
+  fila de COLR también, y la respuesta del SVF lleva su faldón hasta el piso con una corona en la esquina cuando
+  PEAK sube. Todos los números son los de `eng_noise.c`: DENSE los impulsos, COLR la inclinación, FREQ la rodilla,
+  PEAK la altura del pico, Q el ancho.
+- **VOICE (VOWL 1/7): los tres resonadores son torres.** Eran tres columnas planas sobre nada. Ahora se apoyan en
+  el piso del panel, cada una con halo, cara iluminada y lado en sombra, unidas por la envolvente de los tres
+  picos (la silueta de la voz), con la altura de BUZZ y el ancho de Q tal como los calcula `formant_show()`.
+- **WTABLE (EDIT 1/8): el ciclo se apoyaba en el vacío.** Tenía una sola pasada de 2 px sobre el panel vacío. Ahora
+  pisa el suelo en rampa, con horizonte, la sombra que proyecta a dos píxeles y la cresta por encima, y los ocho
+  frames de la tira son bloques con cara superior iluminada en vez de pelos de 5 px. Los valores son los de
+  `wt_preview()`: la tabla, el frame en que está MORPH y la mezcla. No hay estado de esa pantalla en el barrido, así
+  que este cambio **no se miró en un frame**: va con el build y con el lint del barrido, nada más.
+- **Pendiente declarado, no hecho**: las páginas EDIT de ADDTV y el icono de VOICES no se tocaron en esta versión;
+  siguen como en 3.3.33. Se declara aquí para que no se confunda con lo entregado.
+
 ## v3.3.33 — XIP con lo que ya no se dibujaba, y más profundidad en ANALOG y LOFI
 
 Cambio de firmware; sube la versión porque la cara de varias páginas cambia y el mapa de XIP se mueve.
