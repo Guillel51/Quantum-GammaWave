@@ -1,3 +1,27 @@
+## v3.3.23 — los emblemas de DELAY respiran en vez de parpadear
+
+Cambio de firmware.
+
+- **El tren de los emblemas ya no es un estrobo.** Las tres páginas de DELAY encendían su paso con
+  `((ph + i*16) & 15) < 4`: cuatro frames encendido, doce apagado. Cada frame lleva ahora su propio brillo
+  graduado (un triángulo sobre el mismo período), sale un solo pase por frame y no hay borde de encendido/apagado.
+- **El calor del emblema camina con la ventana.** En 1/3 y 2/3 era `fx_dly_gen * 18` y en el túnel de 3/3
+  `* 12`: la placa entera daba un salto en el frame en que empezaba un repeat. Ahora usa `fx_dly_frac`, la misma
+  fracción que ya lee el playhead, así que sube a lo largo de la ventana en vez de a saltos.
+- **PING-PONG dibuja lo que es.** Un bead sobre el carril de arriba saltando atrás pasó a ser dos carriles con un
+  bead cada uno en contrafase y el cruce punteado. Se lee de un vistazo, incluso en los frames en que los dos
+  beads están en los extremos.
+- **Los beads del tren caen en altura par.** El último bit del pico medido movía la fila de arriba cada frame:
+  ese era el brillo inquieto de la página. Dos píxeles leen como el nivel que es; uno lee como ruido.
+- Medido frame por frame en la placa del emblema, ocho frames avanzando un repeat (`ui_render --fxicons`):
+  antes **dly 0..84 px, dly2 0..84 px, dly3 0..48 px** — pares de frames consecutivos idénticos y después un
+  salto; después **dly 12..84, dly2 12..84, dly3 17..46**, y ningún frame de los ocho repite al anterior. El
+  chequeo nuevo pide exactamente eso (`lo > 0`, `hi <= 160`); el de silencio (cinco frames iguales con el bus
+  apagado) no cambió.
+- Medido en el ELF de CI: `.text` **+208 B**, absorbidos por el redondeo del mapa — XIP libre sigue en **3 122 B**,
+  **574 B** sobre el piso de reserva. Barrido **6 238 frames**, 0 lint, 0 desalineaciones; el baseline cambió sólo
+  en las tres pantallas de DELAY y en splash/About (la cadena de versión).
+
 ## v3.3.21 — los emblemas de CHORUS y MASTER bajan, y dejan de pisar la gráfica
 
 Cambio de firmware.
