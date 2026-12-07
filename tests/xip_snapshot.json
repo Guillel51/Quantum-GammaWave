@@ -11,9 +11,9 @@
   ".ram_text": 3792,
   ".ramdata": 3728,
   ".shstrtab": 115,
-  ".strtab": 38303,
-  ".symtab": 55072,
-  ".text": 576388,
+  ".strtab": 38327,
+  ".symtab": 55104,
+  ".text": 577484,
   "NULL": 0
  },
  "symbols": {
@@ -6695,15 +6695,15 @@
   },
   "graph_scl_chord": {
    "kind": "FUNC",
-   "size": 2348
+   "size": 2360
   },
   "graph_scl_scale": {
    "kind": "FUNC",
-   "size": 1728
+   "size": 2534
   },
   "graph_scl_tune": {
    "kind": "FUNC",
-   "size": 1366
+   "size": 1360
   },
   "graph_scope": {
    "kind": "FUNC",
@@ -10563,11 +10563,19 @@
   },
   "scl_live_mask": {
    "kind": "FUNC",
-   "size": 58
+   "size": 68
+  },
+  "scl_notes_oct": {
+   "kind": "FUNC",
+   "size": 140
   },
   "scl_pkey": {
    "kind": "FUNC",
    "size": 304
+  },
+  "scl_plate": {
+   "kind": "FUNC",
+   "size": 148
   },
   "scl_quality": {
    "kind": "FUNC",
@@ -12627,7 +12635,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.3.19: 3122 B free (574 above the 2560 floor). The ICON_MAP offsets pay for themselves but the labels were already shared strings, so the net is -4 B, not the 680 B the pointer count suggested.",
+  "accepted_below_ideal": "v3.3.20: +1096 B for the LIVE row (scl_live_notes, the octave spelling and the source tag) plus the cards on the three SCL pages; 3122 B free, 574 B above the 2560 floor.",
   "free": 3122,
   "ideal": 4096,
   "under_ideal": 974
