@@ -1,3 +1,21 @@
+## v3.3.35 — la tira de pasos sigue la canción, y la portada tiene tipografía
+
+Cambio de firmware; sube la versión porque la tira del pie y la portada cambian.
+
+- **La tira de pasos del pie ya no se queda en los primeros dieciséis.** Dibujaba
+  `seq_steps[ui.bank*16 .. +16]`, y `ui.bank` es la página del cursor de SEQ: sólo se mueve cuando se mueve el
+  cursor. Con LEN en 32 o 64, mientras la canción corría, el pie seguía enseñando 0..15 y los pasos a los que la
+  canción ya había pasado no aparecían nunca. Ahora `foot_bank()` devuelve la página que está **sonando** si la
+  canción corre, y la del cursor si no; el hash del pie incluye esa página, así que cambia cuando cambia.
+- **Y dice cuántas páginas hay.** Con más de una, el pie pone una pila de pips en los 12 px que las barras dejan a
+  la izquierda: uno por página, el de la que se ve encendido con su filo iluminado.
+- **Barras con volumen.** Cada paso encendido es un bloque de tres bandas (cresta, cuerpo, pie en su propia
+  sombra) en todas las paletas, no sólo con el bisel de GAMMAWAVE; el acento conserva su color.
+- **Portada: las letras.** La versión pasaba en la fuente pequeña y en gris, más apagada que la línea de abajo.
+  Ahora va en la fuente media, en blanco, es lo único encendido del bloque; debajo una regla que va del gris de
+  línea al acento, y la firma `QUANTUM GAMMAWAVE // QG-1` en gris debajo. Las letras del nombre ya no cambian de
+  color a mitad de palabra: GAMMAWAVE hace un degradado continuo del tema al acento, letra a letra.
+
 ## v3.3.34 — WHEEL quieto y con las etiquetas en su sitio, NOISE y VOICE con cuerpo
 
 Cambio de firmware; sube la versión porque la cara de WHEEL, NOISE y VOICE cambia y el mapa de XIP se mueve.

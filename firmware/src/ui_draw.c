@@ -902,11 +902,21 @@ static void sound_name(const track_t *t, char *b)
         str_cpy(b, PRN_OFS(e, t->preset % e->npresets), 16);
 }
 
+/* (FASE 3, 2026-12-07) THE STRIP'S PAGE. It was ui.bank, and ui.bank is the SEQ cursor's page, a value that only
+ * moves when the cursor does. A pattern longer than sixteen steps therefore kept drawing 0..15 on the footer: while a
+ * 32- or 64-step pattern played, the steps the song had moved on to never appeared at the bottom of the screen. The
+ * strip follows the page that is SOUNDING while the song runs, and the cursor's page when it is not. */
+static uint32_t foot_bank(const track_t *t)
+{
+    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), src = seq_src(t, t->seq_idx);
+    return song.playing && src < len ? src / 16u : ui.bank;
+}
+
 static __attribute__((noinline)) void draw_foot(void)
 {
     char s[48], pn[16], ti[20];
     const track_t *t = TSEL;
-    uint32_t sig;
+    uint32_t sig, fb = foot_bank(t);
     const page_t *pg = cur_page();
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const char *ename = e->name;
@@ -947,10 +957,10 @@ static __attribute__((noinline)) void draw_foot(void)
     str_cpy(s + str_len(s), pn, 16);
     str_cpy(s + str_len(s), ti, sizeof ti);
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
-        uint32_t ph = song.playing && seq_src(t, t->seq_idx) / 16u == ui.bank ? seq_src(t, t->seq_idx) : 0xFFu;
+        uint32_t ph = song.playing && seq_src(t, t->seq_idx) / 16u == fb ? seq_src(t, t->seq_idx) : 0xFFu;
         sig = str_hash(0x9E3779B9u, s) + ph * 97u + (song.seq_mode ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
               (ui.home ? 0u : page_icon(pg)) * 7121u +
-              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
+              fb * 7u + (uint32_t)t->p[P_SLEN] * 13u;
     }
     if (act_cols()) {                                  /* the hint, and whether OCT+ would act */
         char ha[16], hb[16];
@@ -993,21 +1003,32 @@ static __attribute__((noinline)) void draw_foot(void)
         else
             cv_key_hint(232 - kh_w(KC_KEYS, "STEPS"), 2, KC_KEYS, "STEPS", 1, T_BG);   /* the keys are the steps */
     } else {
-        uint32_t i;
-        if ((ui.bank + 1u) * 16u <= (uint32_t)t->p[P_SLEN])
+        uint32_t i, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pages = (len + 15u) / 16u;
+        if ((fb + 1u) * 16u <= len)
             GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_CELLS | AL_N(16), "footer step bars centred");
-        for (i = 0; i < 16u; i++) {                   /* row 1: the cursor's bank, 16 bars in 4 groups */
-            uint32_t si = ui.bank * 16u + i;
+        /* (FASE 3) THE PAGE PIPS: with more than one page, the strip says how many there are and which one is on
+         * screen -- the count the footer had nowhere else to put, in the 12 px the bars leave at the left. */
+        if (pages > 1u) {
+            uint32_t q;
+            for (q = 0; q < pages; q++) {
+                int32_t py = 2 + (int32_t)q * 3;
+                cv_rect(3, py, 4, 2, q == fb ? T_ACCENT : T_RAISE);
+                if (q == fb)
+                    cv_rect(3, py, 4, 1, ux_mix(T_ACCENT, T_TEXT, 55));   /* the page's lit edge */
+            }
+        }
+        for (i = 0; i < 16u; i++) {                   /* row 1: the sounding (or edited) page, 16 bars in 4 groups */
+            uint32_t si = fb * 16u + i;
             int32_t sx = bar_x(i);                    /* (as the PATTERN page's, centred: x 12 .. 228) */
             const step_t *st = &seq_steps(t)[si];
-            if (si >= (uint32_t)t->p[P_SLEN])
+            if (si >= len)
                 continue;
-            if (step_on(st)) {                        /* a note: a bar (accented: the accent) */
-                cv_rrect(sx, 1, 9, 11, 2, (st->flags & SF_ACCENT) ? T_ACCENT : T_THEME, T_BG);
-                if (ux.chamfer) {
-                    cv_rect(sx + 1, 2, 7, 2, (st->flags & SF_ACCENT) ? T_TEXT : T_ACCENT);
-                    cv_rect(sx + 1, 8, 7, 3, ux_mix(T_BG, (st->flags & SF_ACCENT) ? T_ACCENT : T_THEME, 55));
-                }
+            if (step_on(st)) {                        /* a note: a bar three bands deep, accented: the accent */
+                uint16_t bc = (st->flags & SF_ACCENT) ? T_ACCENT : T_THEME;
+                cv_rrect(sx, 1, 9, 11, 2, bc, T_BG);
+                cv_rect(sx + 1, 2, 7, 1, ux_mix(bc, T_TEXT, 70));     /* the crest, under the light */
+                cv_rect(sx + 1, 3, 7, 2, ux_mix(bc, T_TEXT, 34));     /* its first fall */
+                cv_rect(sx + 1, 8, 7, 3, ux_mix(T_BG, bc, 55));       /* and the foot, in its own shadow */
             } else if (ux.chamfer && !ux.style) {     /* GAMMAWAVE: boxed step matrix well */
                 cv_rrect(sx, 2, 9, 10, 1, st->time == ST_TIE ? T_MID : T_SURF, T_BG);
                 cv_frame(sx, 2, 9, 10, (i & 3u) == 0u ? T_RAISE : T_LINE);
@@ -1593,7 +1614,7 @@ static __attribute__((noinline)) void draw_columns(void)
 #define SPL_SY 40                                   /* the art's canvas on the screen (240 x SPL_ART_H) */
 #define SPL_ART_H 124                               /* .. 40 .. 163, the band ui_render measures for ink */
 #define SPL_BARS 16                                 /* the rail's bars */
-#define SPL_TY 186                                  /* the two lines under it */
+#define SPL_TY 182                                  /* the version's plate and the tagline under it */
 static const char *const SPLASH_LINES[] = {FELUCCA_VERSION, "QUANTUM GAMMAWAVE // QG-1"};
 static uint8_t spl_anim;                            /* main.c: 1 = the signature to be written (splash_write) */
 static uint32_t spl_shown;                          /* (QG-1 v1.5) the art's signature actually on screen: splash_sig is
@@ -1803,7 +1824,7 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         if ((int32_t)prog >= at) {
             int32_t slide = (int32_t)prog - at, ly = 42 + (slide < 14 ? (14 - slide) / 4 : 0);
             gw_logo_letter("GAMMAWAVE"[i], 50 + i * 16, ly, 13, 13,
-                           mono ? (i == 0 ? T_TEXT : T_DIM) : (i < 5 ? ux_mix(T_THEME, T_TEXT, 40) : T_ACCENT), 2);
+                           mono ? (i == 0 ? T_TEXT : T_DIM) : ux_mix(T_THEME, T_ACCENT, i * 127 / 8), 2);
         }
     }
     /* 5. THE POWER RAIL under the name: it fills with the boot, and at the end an energy pulse runs the
@@ -1941,10 +1962,15 @@ static __attribute__((noinline)) void draw_splash(void)
     uint32_t k;
     /* Clear full 240x240 frame with authentic theme background to eliminate any black line artifacts */
     lcd_fill(0, 0, 240, 240, T_BG);
-    cv_begin(240, 36, T_BG);
-    cv_rect(0, 0, 240, 36, T_BG);
-    for (k = 0; k < 2u; k++)
-        cv_text_in(0, (int32_t)k * 16, 240, &AF_S, SPLASH_LINES[k], k ? T_DIM : T_MID, T_BG);
+    cv_begin(240, 40, T_BG);
+    cv_rect(0, 0, 240, 40, T_BG);
+    /* (FASE 3) THE TWO LINES WERE GREY ON BLACK, the version the dimmer of the two. Here the version is the one
+     * line that is lit (it is what the panel is telling you it just booted), the tagline sits under it, and a rule
+     * between them runs from the theme to the accent -- the same two inks the wordmark above is made of. */
+    cv_text_in(0, 1, 240, &AF_M, SPLASH_LINES[0], T_TEXT, T_BG);     /* the one line lit, a size up */
+    for (k = 0; k < 12u; k++)
+        cv_rect(88 + (int32_t)k * 5, 21, 5, 1, ux_mix(T_LINE, T_ACCENT, (int32_t)k * 127 / 11));
+    cv_text_in(0, 24, 240, &AF_S, SPLASH_LINES[1], T_MID, T_BG);
     cv_blit(0, SPL_TY);
     spl_shown = 0;                                  /* the frame was just cleared under it: write the art again */
     /* (1.4) THE SPLASH ANIMATION IS NOT MENU > ANIM. That bit is about values (rolling digits, glides: ui.c
