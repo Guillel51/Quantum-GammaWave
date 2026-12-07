@@ -5918,7 +5918,7 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, uint16_t
     int32_t top = cy - 34, bot = cy + 34;
     cv_line_t(x0, top, vx, cy - 3, ux_mix(T_BG, T_MID, 52), 1);     /* the two rails, closing on the point */
     cv_line_t(x0, bot, vx, cy + 3, ux_mix(T_BG, T_MID, 52), 1);
-    cv_line_t(x0, top, x0, bot, ux_mix(T_BG, T_MID, 34), 1);        /* the near frame */
+    cv_line_t(x0, top, x0, bot, T_LINE, 1);                          /* the near frame */
     /* (FASE 1 FX) A RIB AT EVERY REPEAT'S OWN DEPTH. Nine evenly spaced ribs described a grid the beads did
      * not sit on; drawn from the same perspective curve the train uses, the rib IS the repeat's window, and
      * the eye reads the spacing (TIME) and the count (FEEDBK) off one structure instead of two. */
@@ -5945,7 +5945,6 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
         cv_rrect(x - s - 2, y - s - 2, (s + 2) * 2 + 1, (s + 2) * 2 + 1, s + 2, ux_mix(T_BG, col, 30), T_BG);
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
-    cv_rect(x - s + 1, y - s + 1, 1, 1, T_TEXT);                        /* and its specular corner */
 }
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
