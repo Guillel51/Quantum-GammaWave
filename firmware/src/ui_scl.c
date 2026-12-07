@@ -236,17 +236,20 @@ static uint32_t scl_live_notes(const track_t *t, uint8_t *nt, uint32_t max, int3
 static void scl_notes_oct(const uint8_t *nt, uint32_t n, char *b, uint32_t sz)
 {
     uint32_t i;
-    b[0] = 0;
-    for (i = 0; i < n && str_len(b) + 6u < sz; i++) {
+    char *p = b, *end = b + sz - 6;                   /* six bytes are one note's worst case, "A#-1" and its
+                                                       * space: past that a note would be cut, so stop before it */
+    for (i = 0; i < n && p < end; i++) {
+        const char *nn = N_NOTE[nt[i] % 12u];
+        char ob[3];
         if (i)
-            str_cpy(b + str_len(b), " ", 2);
-        str_cpy(b + str_len(b), N_NOTE[nt[i] % 12u], sz - str_len(b));
-        {
-            char ob[3];
-            fmt_int(ob, (int32_t)(nt[i] / 12u) - 1);   /* C4 = 60, the MIDI convention the panel uses */
-            str_cpy(b + str_len(b), ob, sz - str_len(b));
-        }
+            *p++ = ' ';
+        str_cpy(p, nn, 4);
+        p += str_len(nn);
+        fmt_int(ob, (int32_t)(nt[i] / 12u) - 1);       /* C4 = 60, the MIDI convention the panel uses */
+        str_cpy(p, ob, 3);
+        p += str_len(ob);
     }
+    *p = 0;
 }
 /* the SCL pages' card: one face with depth -- a light row under its top edge and a shade over its bottom one, so
  * the page sits in the panel instead of being printed flat on it. No clock and no gradient loop: two rows. */
@@ -254,11 +257,12 @@ static void scl_plate(int32_t x, int32_t y, int32_t w, int32_t h)
 {
     /* rows, not a registered cell: the faces these cards sit under carry text of their own above and below, and a
      * cell would make the lint ask each of them to fit inside a card that only delimits the body */
+    uint16_t side = ux_mix(T_SURF, T_BG, 34);                           /* both sides: one mix, not two */
     cv_rect(x, y, w, h, T_SURF);
     cv_rect(x + 1, y, w - 2, 1, ux_mix(T_SURF, T_TEXT, 22));            /* the light under the top edge */
     cv_rect(x + 1, y + h - 1, w - 2, 1, ux_mix(T_SURF, T_BG, 92));      /* the shade over the bottom one */
-    cv_rect(x, y + 1, 1, h - 2, ux_mix(T_SURF, T_BG, 34));
-    cv_rect(x + w - 1, y + 1, 1, h - 2, ux_mix(T_SURF, T_BG, 34));
+    cv_rect(x, y + 1, 1, h - 2, side);
+    cv_rect(x + w - 1, y + 1, 1, h - 2, side);
 }
 static void scl_head(const char *l, const char *r, uint16_t rc)
 {
@@ -268,6 +272,51 @@ static void scl_head(const char *l, const char *r, uint16_t rc)
 static void scl_field(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {
     cv_text_on(x, y + CAP_IN(S, 16), &AF_S, s, fg, bg);
+}
+/* append s to b, which stays NUL-terminated, never past its buffer: every row below builds its string a piece at a
+ * time, and `str_cpy(b + str_len(b), ...)` at each piece is the same three instructions written six times */
+static void scl_cat(char *b, uint32_t sz, const char *s)
+{
+    uint32_t n = str_len(b);
+    if (n + 1u < sz)
+        str_cpy(b + n, s, sz - n);
+}
+/* the right column of the LIVE rows: the chord's root and bass, whether it is the root position or an inversion (and
+ * which), and how many true names the set has when it is ambiguous -- "C E ROOT", "C E INV 1", "G B D AMB 2" */
+static void scl_meta(const scl_rec_t *r, char *b, uint32_t sz)
+{
+    char q[3];
+    b[0] = 0;
+    if (r->root >= 0) {
+        scl_cat(b, sz, N_NOTE[r->root]);
+        scl_cat(b, sz, " ");
+    }
+    if (r->bass >= 0) {
+        scl_cat(b, sz, N_NOTE[r->bass]);
+        scl_cat(b, sz, " ");
+    }
+    if (r->inv) {
+        fmt_int(q, (int32_t)r->inv);
+        scl_cat(b, sz, "INV ");
+        scl_cat(b, sz, q);
+    } else
+        scl_cat(b, sz, "ROOT");
+    if (r->amb > 1u) {
+        fmt_int(q, (int32_t)r->amb);
+        scl_cat(b, sz, " AMB");
+        scl_cat(b, sz, q);
+    }
+}
+/* one row of these pages: a tag, the value that follows it, and the row's end. The tag's box, the cap-height offset
+ * and the cut are the same in every row of SCL's body, so they are written once; `xr` is where the value stops --
+ * 228 when the row carries a right column, 232 when it may use the full width -- and the caller places a right
+ * column itself, where the row has one. */
+static void scl_row(int32_t x, int32_t y, const char *tag, uint16_t tc, int32_t vx, const char *val, uint16_t vc,
+                    int32_t xr)
+{
+    int32_t ty = y + CAP_IN(S, 16);
+    cv_text_on(x, ty, &AF_S, tag, tc, T_SURF);
+    cv_text_fit(vx, ty, &AF_S, val, vc, T_SURF, xr - vx);
 }
 /* a key of the keyboard strip: rounded, a lit top and a contour, drawn from rows (no registered cell: the
  * accidentals sit over the naturals) */
@@ -747,116 +796,87 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
      * when nothing sounds, exactly as before. */
     {
         uint8_t lnt[12];
-        int32_t lbass;
+        int32_t lbass, vx;
         uint32_t lnn = scl_live_notes(t, lnt, 12, &lbass);
-        if (lnn) {
+        char meta[24];
+        if (lnn) {                                   /* the track is sounding: LIVE owns both rows */
             scl_rec_t lrec;
-            char lnm[16], meta[24], q[3];
+            char lnm[16], q[3];
             uint32_t lpc = 0, j;
-            int32_t x;
             for (j = 0; j < lnn; j++)
                 lpc |= SCL_PC(lnt[j]);
             scl_recognise((uint16_t)lpc, lbass < 0 ? -1 : (lbass % 12 + 12) % 12, (int32_t)root, &lrec);
             scl_chord_name(&lrec, lnm, sizeof lnm);
-            if (lnn == 1u) {                           /* one note is a note: its letter and its octave, never a
+            if (lnn == 1u)                             /* one note is a note: its letter and its octave, never a
                                                         * chord invented around it */
                 scl_notes_oct(lnt, 1, lnm, sizeof lnm);
-            }
-            scl_field(12, 56, "LIVE", T_ACCENT, T_SURF);
-            x = 12 + text_w(&AF_S, "LIVE") + 7;
-            cv_text_fit(x, 56 + CAP_IN(S, 16), &AF_S, lnm, T_ACCENT, T_SURF, 228 - x);
-            meta[0] = 0;
-            if (lrec.root >= 0) {
-                str_cpy(meta, N_NOTE[lrec.root], sizeof meta);
-                str_cpy(meta + str_len(meta), " ", 2);
-            }
-            if (lrec.bass >= 0) {
-                str_cpy(meta + str_len(meta), N_NOTE[lrec.bass], sizeof meta - str_len(meta));
-                str_cpy(meta + str_len(meta), " ", 2);
-            }
-            fmt_int(q, (int32_t)lrec.inv);
-            str_cpy(meta + str_len(meta), lrec.inv ? "INV" : "ROOT", sizeof meta - str_len(meta));
-            if (lrec.inv) {
-                str_cpy(meta + str_len(meta), " ", 2);
-                str_cpy(meta + str_len(meta), q, sizeof meta - str_len(meta));
-            }
-            if (lrec.amb > 1u) {
-                str_cpy(meta + str_len(meta), " AMB", sizeof meta - str_len(meta));
-                fmt_int(q, (int32_t)lrec.amb);
-                str_cpy(meta + str_len(meta), q, sizeof meta - str_len(meta));
-            }
-            cv_text_r(228, 68 + CAP_IN(S, 16), &AF_S, meta, lrec.amb > 1u ? T_MID : T_THEME, T_SURF);
             scl_notes_oct(lnt, lnn, row, sizeof row);
-            scl_field(12, 68, "NOTE", T_DIM, T_SURF);
-            cv_text_fit(50, 68 + CAP_IN(S, 16), &AF_S, row, T_TEXT, T_SURF, 228 - 50 - text_w(&AF_S, meta) - 6);
-        } else {
-            cv_text_on(12, 56 + CAP_IN(S, 16), &AF_S, tn ? "SEL" : "CHORD", tn ? T_THEME : T_DIM, T_SURF);
-            {
-                int32_t x = 12 + text_w(&AF_S, tn ? "SEL" : "CHORD") + 7;
-                scl_notes(nt, tn, row, sizeof row);
-                cv_text_fit(x, 56 + CAP_IN(S, 16), &AF_S, tn ? nm : "", tn ? T_ACCENT : T_DIM, T_SURF, 232 - x);
-                if (rec.amb > 1u)
-                    cv_text_r(228, 56 + CAP_IN(S, 16), &AF_S, "AMB", T_MID, T_SURF);
+            scl_meta(&lrec, meta, sizeof meta);
+            vx = 12 + text_w(&AF_S, "LIVE") + 7;
+            scl_row(12, 56, "LIVE", T_ACCENT, vx, lnm, T_ACCENT, 228);
+            cv_text_r(228, 68 + CAP_IN(S, 16), &AF_S, meta, lrec.amb > 1u ? T_MID : T_THEME, T_SURF);
+            scl_row(12, 68, "NOTE", T_DIM, 50, row, T_TEXT, 228 - text_w(&AF_S, meta) - 6);
+        } else {                                       /* nothing sounding: the selection keeps its rows */
+            scl_notes(nt, tn, row, sizeof row);
+            vx = 12 + text_w(&AF_S, tn ? "SEL" : "CHORD") + 7;
+            scl_row(12, 56, tn ? "SEL" : "CHORD", tn ? T_THEME : T_DIM, vx, tn ? nm : "",
+                    tn ? T_ACCENT : T_DIM, 232);
+            if (rec.amb > 1u)
+                cv_text_r(228, 56 + CAP_IN(S, 16), &AF_S, "AMB", T_MID, T_SURF);
+            row[0] = 0;
+            if (tn) {                                  /* the selection's degrees in the key, a dash outside it */
+                uint32_t k;
+                for (k = 0; k < tn && str_len(row) + 5u < sizeof row; k++) {
+                    int32_t d = scl_degree(nt[k], root, off, sn);
+                    char dg[4];
+                    if (k)
+                        str_cpy(row + str_len(row), " ", 2);
+                    if (d >= 0) {
+                        fmt_int(dg, d + 1);
+                        str_cpy(row + str_len(row), dg, sizeof row - str_len(row));
+                    } else
+                        str_cpy(row + str_len(row), "-", sizeof row - str_len(row));
+                }
+            } else {                                   /* nothing held: the key's own semitone steps */
+                uint32_t k;
+                for (k = 0; k < sn; k++) {
+                    char sb[4];
+                    if (k)
+                        str_cpy(row + str_len(row), " ", 2);
+                    fmt_int(sb, (int32_t)off[k]);
+                    str_cpy(row + str_len(row), sb, sizeof row - str_len(row));
+                }
             }
-        }
-        if (!lnn) {
-    row[0] = 0;
-    if (tn) {
-        uint32_t k;
-        for (k = 0; k < tn && str_len(row) + 5u < sizeof row; k++) {
-            int32_t d = scl_degree(nt[k], root, off, sn);
-            char dg[4];
-            if (k)
-                str_cpy(row + str_len(row), " ", 2);
-            if (d >= 0) {
-                fmt_int(dg, d + 1);
-                str_cpy(row + str_len(row), dg, sizeof row - str_len(row));
-            } else
-                str_cpy(row + str_len(row), "-", sizeof row - str_len(row));
-        }
-    } else {
-        /* nothing held: the key's own semitone steps, the thing the ladder is drawn from */
-        uint32_t k;
-        for (k = 0; k < sn; k++) {
-            char sb[4];
-            if (k)
-                str_cpy(row + str_len(row), " ", 2);
-            fmt_int(sb, (int32_t)off[k]);
-            str_cpy(row + str_len(row), sb, sizeof row - str_len(row));
-        }
-    }
-    scl_field(12, 68, tn ? "DEG" : "STEPS", T_DIM, T_SURF);
-    cv_text_fit(48, 68 + CAP_IN(S, 16), &AF_S, row, tn ? T_THEME : T_MID, T_SURF, tn ? 90 : 180);
-    {
-        int32_t w = text_w(&AF_S, row);            /* where the degrees end, so the intervals never sit on them */
-        if (w > 90)
-            w = 90;
-        xiv = 48 + w + 12;
-    }
-    row[0] = 0;
-    if (!tn) {
-        /* the key's semitone steps own the row when nothing is held: twelve numbers need its full width */
-    } else if (rec.n > 1u) {
-        uint32_t k;
-        for (k = 0; k < tn && str_len(row) + 5u < sizeof row; k++) {
-            int32_t iv = ((int32_t)nt[k] - (int32_t)nt[0]) % 12;
-            if (iv < 0)
-                iv += 12;
-            if (k)
-                str_cpy(row + str_len(row), " ", 2);
-            str_cpy(row + str_len(row), N_ITVN[iv], sizeof row - str_len(row));
-        }
-        scl_field(xiv, 68, "IVL", T_DIM, T_SURF);
-        cv_text_fit(xiv + 32, 68 + CAP_IN(S, 16), &AF_S, row, T_ACCENT, T_SURF, 228 - (xiv + 32));
-    } else {
-        for (i = 0; i < 12u; i++)
-            ln += (live >> i) & 1u;
-        if (ln) {
-            fmt_int(row, (int32_t)ln);
-            scl_field(xiv, 68, "LIVE", T_DIM, T_SURF);
-            cv_text_fit(xiv + 32, 68 + CAP_IN(S, 16), &AF_S, row, T_TEXT, T_SURF, 228 - (xiv + 32));
-        }
-    }
+            scl_row(12, 68, tn ? "DEG" : "STEPS", T_DIM, 48, row, tn ? T_THEME : T_MID,
+                    48 + (tn ? 90 : 180));
+            {
+                int32_t w = text_w(&AF_S, row);        /* where the degrees end, so IVL never sits on them */
+                if (w > 90)
+                    w = 90;
+                xiv = 48 + w + 12;
+            }
+            row[0] = 0;
+            if (!tn) {
+                /* the key's semitone steps own the row when nothing is held: twelve numbers need its width */
+            } else if (rec.n > 1u) {                   /* the intervals over the root */
+                uint32_t k;
+                for (k = 0; k < tn && str_len(row) + 5u < sizeof row; k++) {
+                    int32_t iv = ((int32_t)nt[k] - (int32_t)nt[0]) % 12;
+                    if (iv < 0)
+                        iv += 12;
+                    if (k)
+                        str_cpy(row + str_len(row), " ", 2);
+                    str_cpy(row + str_len(row), N_ITVN[iv], sizeof row - str_len(row));
+                }
+                scl_row(xiv, 68, "IVL", T_DIM, xiv + 32, row, T_ACCENT, 228);
+            } else {                                   /* a set of one or two notes: how many are sounding */
+                for (i = 0; i < 12u; i++)
+                    ln += (live >> i) & 1u;
+                if (ln) {
+                    fmt_int(row, (int32_t)ln);
+                    scl_row(xiv, 68, "LIVE", T_DIM, xiv + 32, row, T_TEXT, 228);
+                }
+            }
         }   /* end of the selection's rows: LIVE owns them while the track sounds */
     }
     {
