@@ -219,8 +219,12 @@ static uint32_t scl_live_notes(const track_t *t, uint8_t *nt, uint32_t max, int3
             ;
         if (k < n && nt[k] == note)                /* two voices on one note: the set has it once */
             continue;
-        memmove(&nt[k + 1], &nt[k], n - k);        /* a uint32_t count: the target headers do not declare
-                                                    * size_t, and the host accepted a cast the AC791N rejected */
+        {                                          /* the target has no memmove: shift the tail by hand, eight
+                                                    * bytes at most */
+            uint32_t j;
+            for (j = n; j > k; j--)
+                nt[j] = nt[j - 1];
+        }
         nt[k] = note;
         n++;
         if (*bass < 0 || (int32_t)note < *bass)
