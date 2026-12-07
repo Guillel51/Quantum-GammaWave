@@ -59,6 +59,15 @@ def main(argv=None):
     ap.add_argument("--elf", default=str(ROOT / "build" / "felucca.elf"))
     ap.add_argument("--update", action="store_true", help="write the snapshot from this build")
     a = ap.parse_args(argv)
+    # (v3.3.24) A STALE IMAGE IS A WRONG MEASUREMENT, NOT A SMALL ONE. tools/resource_map.py takes the XIP line
+    # from build/felucca.bin, and copying only the ELF out of a CI artefact leaves the bin of an older build
+    # behind: that is how v3.3.23 passed this gate at 3 122 B free while its own image left 1 822. Refuse to
+    # print a number that cannot belong to this ELF.
+    elf_p, bin_p = Path(a.elf), ROOT / "build" / "felucca.bin"
+    if elf_p.exists() and bin_p.exists() and bin_p.stat().st_mtime < elf_p.stat().st_mtime:
+        print(f"xip_gate: build/felucca.bin is older than {elf_p.name}: the XIP line would describe another image. "
+              f"Copy the bin that came with the ELF (same artefact) and run again.")
+        return 1
     snap = snapshot(a.elf)
     if a.update:
         Path(a.snapshot).write_text(json.dumps(snap, indent=1, sort_keys=True) + "\n")

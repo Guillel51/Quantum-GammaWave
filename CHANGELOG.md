@@ -1,3 +1,23 @@
+## v3.3.24 — las rejillas de batería salen de XIP (release RETENIDO: falta margen para el piso de publicación)
+
+Cambio de firmware, **medido y no publicado**: el árbol lo lleva, la imagen no llega al piso de 2 560 B.
+
+- **`DM_PAT` (116 × 8 celdas de nibbles, 928 B) va empaquetada con el LZ4 que la imagen ya lleva**: 928 → 621 B
+  por `tools/gen_lz4_tables.py`, expandida a `.bss` en el arranque por `lz4_tables_init()`. Es la única tabla
+  sin punteros que el audit encontró comprimible (`TP`, `GP`, `BASS_ARCH`, `DRECIPE`, `PAGES`, `DRUM_BAR`,
+  `MENU_CREDITS` y `TS_*` llevan punteros; `PITCH_OCT` 768 → 772 y `GEN_KEY`/`N_NOTE` no comprimen).
+- **Medido en el ELF de CI**: `.text` 577 692 → 577 416 (**−276 B**), `.bss` 78 816 → 79 744 (**+928 B**),
+  `.data`, `.pool` (9 312 libres) y `.lowbuf` (1 172 libres) sin cambios. RAM queda en **17 664 B libres**
+  sobre un piso de 4 096.
+- **La imagen XIP**: 582 208 B de 584 306 → **2 098 B libres**. Es 462 B menos que el piso de publicación
+  (2 560) y 450 menos que el de reserva (2 548), así que **no se publica**.
+- **Hallazgo**: v3.3.23 se publicó con una imagen de 582 484 B (**1 822 B libres, 226 B bajo el piso duro de
+  2 048 y 738 bajo el de publicación**). El gate local decía 3 122 porque leía un `build/felucca.bin` viejo.
+  `tests/xip_gate.py` ahora se niega a medir con un bin más antiguo que el ELF, y `target.yml` corre
+  `tools/resource_map.py --check` en cada build para que ningún piso vuelva a pasar inadvertido.
+- **Lo que falta para publicar**: empaquetar `AF_S_DATA` (8 920 → 8 488, **432 B**) y recortar ~40 B del
+  emblema de DELAY, con lo que la imagen quedaría en ~2 570 B libres.
+
 ## v3.3.23 — los emblemas de DELAY respiran en vez de parpadear
 
 Cambio de firmware.

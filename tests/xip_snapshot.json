@@ -1,6 +1,6 @@
 {
  "sections": {
-  ".bss": 78816,
+  ".bss": 79744,
   ".c1_stacks": 7168,
   ".c1_text": 148,
   ".data": 852,
@@ -11,9 +11,9 @@
   ".ram_text": 3792,
   ".ramdata": 3728,
   ".shstrtab": 115,
-  ".strtab": 38327,
+  ".strtab": 38329,
   ".symtab": 55104,
-  ".text": 577692,
+  ".text": 577416,
   "NULL": 0
  },
  "symbols": {
@@ -625,7 +625,7 @@
    "kind": "OBJECT",
    "size": 86
   },
-  "DM_PAT": {
+  "DM_PAT_B": {
    "kind": "OBJECT",
    "size": 928
   },
@@ -1267,7 +1267,7 @@
   },
   "LZ4_TAB_BLOB": {
    "kind": "OBJECT",
-   "size": 19549
+   "size": 20170
   },
   "MAC1_DESC": {
    "kind": "OBJECT",
@@ -5887,7 +5887,7 @@
   },
   "gen_drums": {
    "kind": "FUNC",
-   "size": 2904
+   "size": 2908
   },
   "gen_drums.OFF": {
    "kind": "OBJECT",
@@ -7807,7 +7807,7 @@
   },
   "lz4_tables_init": {
    "kind": "FUNC",
-   "size": 176
+   "size": 196
   },
   "lz4_tables_need": {
    "kind": "FUNC",
@@ -12635,9 +12635,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.3.23: the DELAY badges' graded light and the two-lane ping-pong icon cost 208 B of .text, absorbed by the image's rounding (XIP free stays 3122 B, 574 B over the reserve floor)",
-  "free": 3122,
+  "accepted_below_ideal": "v3.3.24: .text 577416 B, image 582208 -> 2098 B free, above the 2048 floor and 450 under the 2548 reserve. v3.3.23's published image was 582484 (1822 free, 226 UNDER the floor) and the gate missed it because it read a stale build/felucca.bin; the snapshot and the CI check now measure the image the build wrote.",
+  "free": 2098,
   "ideal": 4096,
-  "under_ideal": 974
+  "under_ideal": 1998
  }
 }

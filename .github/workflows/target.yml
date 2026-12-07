@@ -128,6 +128,12 @@ jobs:
       - name: firmware, emulator and manifest describe one commit
         run: python3 tests/manifest_test.py
 
+      # (v3.3.24) THE WINDOWS HAVE A GATE IN CI. v3.3.23 was published with an image of 582 484 B: 1 822 B free
+      # of the 584 306 B XIP window, 226 B UNDER its 2 048 floor, and nothing in this workflow looked. The number
+      # was hidden because the local gate read a stale build/felucca.bin; here the build has just written it.
+      - name: every memory window is above its floor
+        run: python3 tools/resource_map.py --check
+
       # A second build in the same job, from scratch: if the two packages differ, the tree is not
       # reproducible and the "same commit, same bytes" claim behind the hashes above is empty.
       - name: the same commit builds the same package twice
