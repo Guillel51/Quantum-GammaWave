@@ -106,6 +106,10 @@ _Static_assert(LZ4_DM_LEN == 928, "the drum grids are the whole table the pack p
  * expansion runs in voices_boot(). */
 uint8_t AF_S_DATA_B[LZ4_AFS_LEN ? LZ4_AFS_LEN : 1];
 _Static_assert(LZ4_AFS_LEN == 8920, "the small face is the whole table the pack promises");
+/* and its glyph records, 2 752 B of aag_t words the same decoder brings back: ui_fonts.h casts this buffer to the
+ * aag_t* the face's field wants, so the four-byte alignment is part of the contract. */
+uint8_t AF_S_G_B[LZ4_AFSG_LEN ? LZ4_AFSG_LEN : 1] __attribute__((aligned(4)));
+_Static_assert(LZ4_AFSG_LEN % 4 == 0, "aag_t words: the table is a whole number of four-byte records");
 
 static uint8_t lz4_tab_done;
 
@@ -183,6 +187,10 @@ void lz4_tables_init(void)
     if (LZ4_AFS_CLEN)                                 /* (v3.3.25) the 26 px face, last in the blob */
         lz4_expand(AF_S_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN, LZ4_AFS_CLEN);
+    if (LZ4_AFSG_CLEN)                                /* (v3.3.25) and its glyph records, last of all */
+        lz4_expand(AF_S_G_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
+                   + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN
+                   + LZ4_AFS_CLEN, LZ4_AFSG_CLEN);
 }
 
 #endif
