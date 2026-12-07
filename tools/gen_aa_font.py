@@ -38,11 +38,7 @@ import aa_raster as ar  # noqa: E402
 FONTS = Path(__file__).resolve().parents[1] / "fonts"
 # (FASE 7) the faces whose bitmap blob is not stored in XIP: LZ4-packed from the packing pass and rebuilt in .bss
 # at boot (tools/gen_lz4_tables.py, firmware/src/lz4_tab.c). Measured on the AC791N link: AF_L_DATA 4 948 -> 4 051.
-PACKED = {"L", "M", "S"}
-# (v3.3.25) THE FACES WHOSE GLYPH TABLE IS PACKED AS WELL, not only their bitmaps: 2 752 B of pure words for S,
-# no pointer among them (offset, box and the phase flags), rebuilt in .bss by the same decoder. The macro keeps the
-# aag_t* shape of aafont_t's field, so no reader changes.
-PACKED_T = {"S"}   # (FASE 7) L and M out of XIP; (v3.3.25) S too
+PACKED = {"L", "M", "S"}   # (FASE 7) L and M out of XIP; (v3.3.25) S too
 #                     (FASE 8/9 said S had nowhere to go: its 8 920 B did not fit the .bss the 96 KiB window had
 #                     then. v3.3.24 moved DM_PAT into .bss and left 17 664 B there, so the copy fits and leaves
 #                     8 744 -- over the 4 096 floor -- for the 432 B of XIP it gives back. See docs/RELEASE_POLICY.md)
@@ -301,23 +297,13 @@ def emit(face, tracking, gamma, kern_min):
     # truncated. 4 B a phase: 1 304 B less XIP across S, M and L; the bitmaps and the drawn pixels do not move.
     # (3.0) off is 14 bits (gfx.c aag_t): the word was 31, so the extra bit was the spare and costs nothing; S at 8
     # phases needed 8 223 B of bitmaps and the 13-bit record refused the whole header.
-    gpack = name in PACKED_T
-    garr = [f"{'const' if gpack else 'static const'} aag_t AF_{name}_G[{len(table)}] = {{"]
+    lines.append(f"static const aag_t AF_{name}_G[{len(table)}] = {{")
     for off, adv, bx, by, bw, bh in table:
         assert 0 <= off <= 0x3FFF and -1 <= bx <= 5 and 0 <= by <= 31 and 0 <= bw <= 31 and 0 <= bh <= 31, \
             f"{name}: glyph record out of range: {off} {bx} {by} {bw} {bh}"
         w = off | ((bx + 1) & 7) << 14 | by << 17 | bw << 22 | bh << 27
-        garr.append(f"    {{0x{w:08x}u}},")
-    garr.append("};")
-    if gpack:                                     # (v3.3.25) the records never reach XIP: lz4_tab.c's copy is read
-        lines.append("#ifdef QG_PRESET_SOURCE          /* (v3.3.25) the bytes the pack is built from */")
-        lines.extend(garr)
-        lines.append("#else")
-        lines.append(f"extern uint8_t AF_{name}_G_B[];   /* (v3.3.25) lz4_tab.c rebuilds it in .bss at boot */")
-        lines.append(f"#define AF_{name}_G ((const aag_t *)AF_{name}_G_B)")
-        lines.append("#endif")
-    else:
-        lines.extend(garr)
+        lines.append(f"    {{0x{w:08x}u}},")
+    lines.append("};")
     if keys:
         lines.append(ar.c_array(f"AF_{name}_KERN", "uint16_t", keys, 12))
         lines.append(ar.c_array(f"AF_{name}_KD", "int8_t", deltas, 24))

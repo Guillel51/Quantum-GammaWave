@@ -53,10 +53,7 @@ TABLES = [("FM6_ROMBANK", "LZ4_FM6"),
           # window had then; v3.3.24's DM_PAT move left 17 664 B there, so the copy fits with 8 744 to spare over
           # the 4 096 floor, and the face gives 432 B of XIP back. Appended LAST so every blob before it keeps the
           # offset it already had in LZ4_TAB_BLOB.
-          ("AF_S_DATA", "LZ4_AFS"),
-          # (v3.3.25) and the face's glyph records: 2 752 B of pointer-free words, the second half of what the
-          # publication floor needed. Appended after its own bitmaps, so no earlier offset moves.
-          ("AF_S_G", "LZ4_AFSG")]
+          ("AF_S_DATA", "LZ4_AFS")]
 
 
 def sections(obj):
