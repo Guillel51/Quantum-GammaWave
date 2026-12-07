@@ -114,7 +114,26 @@ Target (CI, `target.yml`): los tres jobs AC791N (normal, WASM, `FELUCCA_FLASH=0`
 los pisos de esta versión son los que imprime el job AC791N de este commit; el gate `xip_gate` no deja crecer
 el `.text` y `resource_map` exige todos los pisos.
 
-## 7. Resultado
+## 7. Resultado, medido
 
-Medición pendiente del job AC791N de este commit (misma toolchain, mismas flags): la imagen, el XIP libre y
-los pisos se completan acá con el número que imprima el CI, no con una estimación.
+ELF AC791N del job `AC791N build + memory budgets + manifest` de `target.yml` para este commit, comparado con
+el del mismo job para v3.3.36 (la misma toolchain, las mismas flags, el mismo `.text` de origen):
+
+| | v3.3.36 | v3.3.37 | diferencia |
+|---|---|---|---|
+| imagen | 582 060 B | **581 660 B** | **−400 B** |
+| XIP `.text` (código + constantes) | 577 268 B (469 012 + 108 256) | **576 868 B** (468 624 + 108 244) | **−400 B** |
+| XIP libre del slot de 584 306 B | 2 246 B | **2 646 B** | **+400 B** |
+
+`xip_gate` sobre ese ELF: `XIP 581660 of 584306 B, free 2646 B; floor 2560, reserve 2548 (+98 B), ideal 4096
+(-1450 B); .text growth this build +0 B -- ok`, y `resource_map: ok -- every window (XIP, RAM, POOL, LOWBUF,
+NOINIT) above its floor`. RAM, POOL, LOWBUF y NOINIT no se movieron: 93 512 B de 98 304, spare 9 312, 31 596
+de 32 768, y el mismo NOINIT.
+
+Los 400 B son el cuerpo duplicado del estante que se fue, no una estimación. Para la próxima etapa queda
+medido, y anotado acá, lo que este ELF todavía tiene repetido: el auditor cuenta 234 B en ventanas idénticas
+entre pares de funciones (`mut_rr`/`dk_rr` 32 B, `gch`/`chance` 30 B, `set_engine`/`apply_preset` 28 B,
+`gw_ring_tab`/`gw_ring_clip` 28 B, `drw_slot`/`ad_slot` 26 B, `lcd_rule`/`cv_rule` 24 B, `tl_take`/`steps_sig`
+18 B, `drum_lane_name`/`drum_lane_abbr` 16 B) y 192 B en constantes (`N_CLEN`↔`N_FM6_ALG`). Revisados uno por
+uno: casi todos son prólogo común o usan generadores distintos (`gr()` contra `rng()`), así que no son un
+cuerpo que sobre — el número del auditor es un techo, no un ahorro disponible.

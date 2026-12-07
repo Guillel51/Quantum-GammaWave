@@ -10,8 +10,10 @@ no es `-(x >> 26)`), así que los coeficientes salen bit a bit los mismos que an
 Lo que se midió y **no** dio ahorro, para que nadie lo vuelva a intentar sin números: `--icf=all` en el `ld`
 de JieLi (el linker responde `unrecognized option`, no existe el plegado de código idéntico); recomprimir el
 blob de tablas LZ4 con `compress_opt(chain=1024)` (0 B sobre las diez tablas, 28 658 B, ya incompresibles);
-`-flto` (+7 144 B, medido en la etapa 7). La imagen y los pisos de esta versión están en
-`docs/ETAPA1_XIP_CPU_2026-12-07.md`.
+`-flto` (+7 144 B, medido en la etapa 7). Medido en el ELF AC791N de este commit: imagen **581 660 B** (v3.3.36: 582 060), XIP `.text` **576 868 B**
+(577 268) y **2 646 B de XIP libres** (2 246): **−400 B de imagen, +400 B de XIP libre**, con `xip_gate` y
+`resource_map` en verde. RAM, POOL, LOWBUF y NOINIT no se movieron. El resto de la auditoría, con lo que se
+midió y no ganó, está en `docs/ETAPA1_XIP_CPU_2026-12-07.md`.
 
 ## v3.3.36 — el mismo cambio con el mapa de XIP en verde
 
