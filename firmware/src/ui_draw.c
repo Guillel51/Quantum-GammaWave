@@ -350,6 +350,14 @@ static __attribute__((noinline)) void draw_head(void)
     int msg = ui.msg_t || ui.layer;
     int32_t mend = 0;          /* (3.9) where a message's ink ends: the battery keeps its cell while it fits */
     int centre = 1;             /* (3.9) always: nothing a preset load does may move the header's elements */
+    /* (v3.3.32) A MESSAGE THAT DOES NOT FIT THE RIGHT SLOT TAKES THE BAND. The right of the BPM is 94 px, and the
+     * sweep caught "LOADED 07 A VERY LONG PATTERN NAME" cut to "LOADED 07 A VE…" there, and "[SAVE] HOLD TO
+     * UNDO" to "[SAVE] HOLD TO…". The centred path this code already had draws the message across the whole
+     * band, so a long one borrows it: the play state, the metronome and the BPM come back when it expires, and
+     * the header's stamp carries the message, so the frame that takes over and the one that gives it back are
+     * each painted whole. */
+    if (msg && text_w(&AF_S, (ui.msg_t ? ui.msg : layer_head()) + ((ui.msg_t ? ui.msg : layer_head())[0] == MSG_NOFILE[0])) > 236 - 142)
+        centre = 0;
     if (song.g[G_BPM] != ui.roll_bpm) {
         char a[8];
         fmt_int(a, ui.roll_bpm);
@@ -418,7 +426,8 @@ static __attribute__((noinline)) void draw_head(void)
             mend = head_msg(x, 236 - x);
         }
     } else {
-        (void)head_msg(-1, HEAD_MSG_W);
+        (void)head_msg(24, 210);                       /* (v3.3.32) the whole band, not the 158 px slot: a
+                                                        * long message is the reason this path is taken */
     }
     if (!msg && (chain.running || song.octave))
         head_group();

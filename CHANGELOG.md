@@ -1,3 +1,22 @@
+## v3.3.32 — el mensaje largo deja de cortarse, y dos bytes de alineación por función
+
+Cambio de firmware; sube la versión porque la cabecera se dibuja distinto y porque cambia el binario.
+
+- **Qué se veía**: el barrido de 6 389 frames marcaba **tres** textos libres cortados, y eran los tres que quedaban:
+  `LOADED 07 A VE…` y `[SAVE] HOLD TO…` en la cabecera, y `MWMWMW…` en el pie de SONG. La cabecera reservaba
+  94 px para el mensaje, a la derecha del BPM, y ahí no entra nada de más de ~10 caracteres.
+- **Qué se hizo**: un mensaje que no entra en ese hueco **toma la banda**. El estado de transporte, el metrónomo y
+  el BPM vuelven cuando el mensaje expira; el sello de la cabecera lleva el mensaje, así que el frame que lo toma y
+  el que lo devuelve se pintan enteros (el camino centrado ya existía: se reusa, no se agrega otro). `[SAVE] HOLD
+  TO UNDO` ahora se lee completo.
+- **Lo que queda**: `LOADED 07 A VERY LONG PATTERN NAME` son 32 caracteres a ~8,6 px = 275 px en una banda de 240:
+  no entra ni con la banda entera. Pide dos líneas y la banda de 22 px no las tiene; se deja dicho, no se disimula.
+- **Alineación de funciones**: `tools/build.py` compila con `-falign-functions=2`. Nada en este firmware necesita
+  que una función empiece en múltiplo de 4 —el ISA tiene instrucciones de 16 bits y toda llamada es relativa a un
+  símbolo—, así que el relleno que clang ponía delante de cada una de las ~2 800 funciones era XIP puro. Lo mide
+  el build AC791N de CI de este commit.
+- **Clase de la medición**: HOST x86 (`ui_render`) para la cara; build AC791N de CI para la memoria.
+
 ## v3.3.31 — la página ARP, dentro del piso de XIP
 
 Cambio de firmware; sube la versión porque el paquete de v3.3.30 dejó el mapa de recursos por debajo de un piso.
