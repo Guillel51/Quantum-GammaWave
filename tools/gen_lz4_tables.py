@@ -44,7 +44,11 @@ TABLES = [("FM6_ROMBANK", "LZ4_FM6"),
           ("AI12_DATA", "LZ4_AI12"), ("AI16_DATA", "LZ4_AI16"), ("KC_DATA", "LZ4_KC"),
           # (FASE 1/3 2026-12-03) the dice's style table. It was excluded for years because of its `name` pointer;
           # that pointer was never read, so it went, and the 21 x 60 B of pure numbers now pack like the rest.
-          ("DSTYLE_SRC", "LZ4_DS")]
+          ("DSTYLE_SRC", "LZ4_DS"),
+          # (v3.3.24) the drum grids: the one pointer-free table the XIP audit still found compressible. 928 B of
+          # 116 x 8 nibble cells -> 621 B, expanded into .bss by lz4_tables_init(). Appended LAST on purpose: every
+          # blob before it keeps the offset it already had in LZ4_TAB_BLOB.
+          ("DM_PAT", "LZ4_DM")]
 
 
 def sections(obj):

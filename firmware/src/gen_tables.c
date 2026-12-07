@@ -22,6 +22,12 @@ enum { DM_HOUSE, DM_DEEP, DM_MICRO, DM_TECHHOUSE, DM_TECHNO, DM_DETROIT, DM_DUBT
 /* (FASE 1/10) THE MAP IS INDICES. The 44 x 8 cells were 352 four-byte pointers (1 408 B) into 116 distinct
  * 16-character lines; a byte each into the line list is 352 B plus the 116 pointers the lines need anyway, the
  * same strings in the same cells (gen.c gen_drums is the only reader: map[l] = DM_PAT[DRUM_MAP[drum][l]]). */
+/* (v3.3.24) THE 928 B OF DRUM GRIDS LEAVE XIP. `DM_PAT` is the one table the audit found that is pure bytes
+ * (no pointer, no relocation) and still compresses: 928 B -> 621 B with the LZ4 block tools/lz4blk.py already
+ * builds for the faces, the icons and the dice's styles. The packing pass compiles this definition; the app links
+ * the blob and reads the copy lz4_tables_init() rebuilds in .bss at boot, so gen.c's
+ * `DM_PAT[DRUM_MAP[drum][l]]` reads exactly the same bytes through the same expression. */
+#ifdef QG_PRESET_SOURCE
 static const uint8_t DM_PAT[116][8] = {
     /* (FASE 7 2026-12-02) A SIXTEENTH PER NIBBLE. Each grid was 17 B of text (16 steps and the NUL)
      * read one character at a time by gen.c: fourteen hundred steps of ASCII describing values 0..9. They
@@ -144,6 +150,10 @@ static const uint8_t DM_PAT[116][8] = {
     {0x00, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x50, 0x00},
     {0x08, 0x08, 0x88, 0x08, 0x08, 0x08, 0x88, 0x88},
 };
+#else
+extern uint8_t DM_PAT_B[];             /* (v3.3.24) lz4_tab.c rebuilds it in .bss at boot */
+#define DM_PAT ((const uint8_t (*)[8])DM_PAT_B)
+#endif
 
 static const uint8_t DRUM_MAP[][8] = {
     [DM_HOUSE] = {0, 1, 2, 3, 4, 1, 5, 1},

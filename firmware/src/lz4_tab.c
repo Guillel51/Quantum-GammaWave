@@ -93,6 +93,12 @@ uint8_t KC_DATA_B[LZ4_KC_LEN ? LZ4_KC_LEN : 1];
  * struct made the section a relocation. LOWBUF has room (the styles are read by the main loop's dice, never by the
  * audio ISR) and the boot expansion fills them; song_dice.c calls lz4_tables_need() before reading one. */
 uint8_t DSTYLE_B[LZ4_DS_LEN ? LZ4_DS_LEN : 1] __attribute__((section(".lowbuf")));
+/* (v3.3.24) THE DRUM GRIDS. 928 B of pure bytes read by gen.c's gen_drums (main loop: the dice and a preset's
+ * patterns, never the audio ISR) and by nothing else. RAM has 18 592 B free of the 96 KiB window and POOL only
+ * 1 120 above its floor, LOWBUF 148, so the copy goes where the room is: 928 B here leave 17 664 B and the floor
+ * at 4 096. */
+uint8_t DM_PAT_B[LZ4_DM_LEN ? LZ4_DM_LEN : 1];
+_Static_assert(LZ4_DM_LEN == 928, "the drum grids are the whole table the pack promises");
 
 static uint8_t lz4_tab_done;
 
@@ -164,6 +170,9 @@ void lz4_tables_init(void)
     if (LZ4_DS_CLEN)
         lz4_expand(DSTYLE_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN, LZ4_DS_CLEN);
+    if (LZ4_DM_CLEN)                                  /* (v3.3.24) the drum grids, last in the blob */
+        lz4_expand(DM_PAT_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
+                   + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN, LZ4_DM_CLEN);
 }
 
 #endif

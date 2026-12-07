@@ -331,6 +331,8 @@ static void gen_drums_idm(track_t *t, uint32_t len)
         if (!(h & 1u) && gch(30)) step_set_chance(s, (uint32_t)grr(45, 85));
     }
 }
+void lz4_tables_need(void);           /* (v3.3.24) the drum grids live in .bss until the boot expansion */
+
 static void gen_drums(track_t *t, uint32_t len)
 {
     const ggenre_t *g = gs.g;
@@ -344,6 +346,7 @@ static void gen_drums(track_t *t, uint32_t len)
     gseed(GS_DRUMS);
     memset(gs.kick, 0, sizeof gs.kick);
     memset(gs.snare, 0, sizeof gs.snare);
+    lz4_tables_need();                                  /* (v3.3.24) DM_PAT is the packed block now */
     for (l = 0; l < 8u; l++) map[l] = DM_PAT[DRUM_MAP[g->drum][l]];   /* (FASE 1/10) a byte per cell, the lines in DM_PAT */
     if (trap) {                                         /* only straight eighths or sixteenths from the pool (drill keeps
                                                          * its 3-3-2); its open hats, percussion and snares are its own */
