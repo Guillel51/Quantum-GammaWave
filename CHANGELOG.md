@@ -1,3 +1,35 @@
+## v3.3.25 — el cuadrado blanco de EDIT FILTER (y el barrido que no miraba esa página)
+
+Cambio de firmware **medido en HOST, no publicado**: la imagen sigue con el pendiente de XIP de v3.3.24.
+
+- **El barrido no tenía frames de las páginas EDIT.** Hasta ahora cada motor aportaba uno o dos frames, y los
+  dos eran EDIT 1: ninguna página posterior a EDIT 2 se había dibujado nunca en un frame, y por eso un
+  defecto de FILTER pudo vivir sin que el barrido lo viera. `tests/ui_render.c` enumera ahora las páginas EDIT
+  con la misma regla que el panel (`page_visible()` sobre `PAGES[]`, familia `FAM_EDIT`), así que el "k/n" del
+  header coincide con el nombre del frame: **149 frames** `EDIT_<motor>_<k>` (motores 0..15, entre 7 y 15
+  páginas cada uno) más `MASTER_1`/`MASTER_2` para las dos páginas de MASTER, en el barrido oficial
+  (`build/ui_new/ppm`) y en `tests/ui_pixels.txt`, que pasa de 6 238 a **6 389 frames**. El modo
+  `--editpages [DIR]` escribe el mismo conjunto para mirarlo suelto.
+- **El defecto**: `filter_pass()` rellenaba cada columna del muro con **una sola tinta**, la que `heat_y()`
+  devuelve en la fila de la curva — y `heat_y()` llega a `0xFFFF` en el extremo caliente de la rampa. Toda
+  columna cuya curva tocaba el techo de su propio span se pintaba **blanca** desde la curva hasta el piso: el
+  "cuadrado blanco" que el propietario vio en EDIT 5/9. Estaba en **las 10 páginas FILTER de los 16 motores**
+  (10 486 px blancos por frame), no en un motor.
+- **El arreglo**: el muro se rellena **por filas**, no por columnas. Cada fila toma su color de la rampa
+  (`FLT_HEAT`, que tope en 236 y nunca llega al blanco de `heat_col()`) y se pinta como un tramo por cada
+  corrida de columnas por encima de ella: el gradiente caliente-arriba/frío-abajo que el muro decía tener, el
+  alto de la curva sigue mandando el color, y cuesta **menos rectángulos** que antes. La cresta iluminada de la
+  pasada frontal queda igual.
+- **La prueba**: modo `--editsquare`, que recorre la página FILTER de cada motor y exige tres cosas del panel —
+  ninguna zona blanca sólida (una franja son miles de píxeles, la cresta son decenas), que el muro siga
+  dibujado (no se puede pasar vaciando la página) y que el resto del panel no quede en blanco. Resultado en
+  HOST: **16 páginas FILTER, 0 con franja blanca** (antes 10 486 px blancos; ahora 0).
+- **Clase de cada medición**: los frames, la enumeración y la comprobación son **HOST x86** (`ui_render`). No
+  hay build AC791N ni unidad física en esta sesión, así que no se afirma nada sobre la imagen ni el panel: el
+  tamaño del binario no se movió de medición y el release sigue **bloqueado** por el piso de XIP de v3.3.24.
+- **Pendiente heredado**: empaquetar `AF_S_DATA` (432 B) y recortar ~40 B para alcanzar los 2 560 B libres y
+  poder publicar v3.3.24+v3.3.25 juntas.
+
 ## v3.3.24 — las rejillas de batería salen de XIP (release RETENIDO: falta margen para el piso de publicación)
 
 Cambio de firmware, **medido y no publicado**: el árbol lo lleva, la imagen no llega al piso de 2 560 B.

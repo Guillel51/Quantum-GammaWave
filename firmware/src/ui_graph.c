@@ -495,29 +495,48 @@ static int32_t flt_mag(int32_t type, int32_t u, int32_t uc, int32_t q, int32_t d
 static void filter_pass(int32_t type, int32_t uc, int32_t q, int32_t dr, int32_t sy, int32_t dy, int32_t th,
                         int back, int32_t lo, int32_t hi)
 {
-    int32_t x, cy = graph_ht * 42 / 100 + dy, top = graph_ht * 12 / 100, bot = graph_ht * 82 / 100;
-    int32_t px = 0, py = 0, span = hi > lo ? hi - lo : 1;
+    int32_t x, r, cy = graph_ht * 42 / 100 + dy, top = graph_ht * 12 / 100, bot = graph_ht * 82 / 100;
+    int32_t span = hi > lo ? hi - lo : 1;
+    static uint8_t row_y[PANEL_W];                   /* (v3.3.25) the curve, one row per column */
+    (void)cy;
+    /* (2026-12-06) A WALL, NOT A TRACE. Four strokes a pixel thick, lifted and dimmed behind the front one, read
+     * as four oscilloscope traces -- the owner's report on this page. The response is drawn as the surface the
+     * filter really is: the area under the curve, filled with the panel's heat ramp so the height IS the gain and
+     * the colour says it twice. The copies behind stay, and they are what gives the extrusion its depth: each one
+     * is dimmed and shortened by `sy`. */
+    /* (v3.3.25) THE WALL IS FILLED BY ROWS, NOT BY COLUMNS. A column used to be one flat rect whose ink came from
+     * the curve's own row -- and heat_y() returns 0xFFFF at the top of its ramp, so every column whose curve sat at
+     * the top of its span was painted WHITE from the curve down to the floor: the white slab the owner reported on
+     * EDIT, which no sweep frame had ever shown because none had drawn a FILTER page. Filling by row instead gives
+     * the wall the hot-top to cold-floor ramp it was meant to have, keeps the height driving the colour (a taller
+     * wall reaches warmer rows), never touches the ramp's white end (FLT_HEAT tops out at 236, the white-1 step),
+     * and costs fewer rects than the columns did: one span per run of columns per row. */
+#define FLT_HEAT(r) heat_col(24 + (bot - (r)) * 212 / (bot - top))
     for (x = 0; x < PANEL_W; x++) {
         int32_t u = x * 1000 / (PANEL_W - 1);
         int32_t g = flt_mag(type, u, uc, q, dr) * sy / 1000;
-        int32_t y = bot - (g - lo) * (bot - top) / span;
-        y = clamp(y, top, bot);
-        {   /* (2026-12-06) A WALL, NOT A TRACE. Four strokes a pixel thick, lifted and dimmed behind the front
-             * one, read as four oscilloscope traces -- the owner's report on this page. The response is drawn as
-             * the surface the filter really is: every column filled from the curve down to the floor with the
-             * panel's own heat ramp (so the height IS the gain and the colour says it twice), and the front pass
-             * carries a lit ridge on top. The copies behind stay, and they are what gives the extrusion its
-             * depth: each one is lifted by `dy` and dimmed by `sy`, so the wall has a visible thickness. */
-            uint16_t ink = heat_y(y, top, bot, T_THEME);
-            cv_rect(PANEL_X0 + x, y, 1, bot - y, back ? qz_back_ink(ink, sy) : ink);
-            if (!back)
-                cv_rect(PANEL_X0 + x, y - 1, 1, 2, ux_mix(ink, T_TEXT, 70));     /* the ridge */
-        }
-        px = PANEL_X0 + x;
-        py = y;
+        row_y[x] = (uint8_t)clamp(bot - (g - lo) * (bot - top) / span, top, bot);
     }
-    (void)cy;
-    (void)px;
+    for (r = top; r < bot; r++) {
+        uint16_t ink = (uint16_t)FLT_HEAT(r);
+        int32_t x0 = -1;
+        if (back)
+            ink = qz_back_ink(ink, sy);
+        for (x = 0; x <= PANEL_W; x++) {
+            int up = x < PANEL_W && row_y[x] <= r;
+            if (up && x0 < 0)
+                x0 = x;
+            else if (!up && x0 >= 0) {
+                cv_rect(PANEL_X0 + x0, r, x - x0, 1, ink);
+                x0 = -1;
+            }
+        }
+    }
+    if (!back)                                       /* the front pass carries the lit ridge on top */
+        for (x = 0; x < PANEL_W; x++)
+            cv_rect(PANEL_X0 + x, (int32_t)row_y[x] - 1, 1, 2, ux_mix((uint16_t)FLT_HEAT(row_y[x]), T_TEXT, 70));
+#undef FLT_HEAT
+    (void)th;
 }
 static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
 {

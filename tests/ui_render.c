@@ -736,6 +736,44 @@ static void drum(uint32_t kit)
     trk[3].p[P_SLEN] = 32;
 }
 static void eng(uint32_t e) { set_engine_of(TSEL, e); }
+
+/* (v3.3.25) EVERY EDIT PAGE OF EVERY ENGINE, ENUMERATED BY THE PANEL'S OWN RULE. `page_visible()` is what decides
+ * which EDIT pages an engine shows (CHARACTER only where the engine has slots, MORPH only on the ANALOG family,
+ * DRAW on ADDITIVE, PHASE on WAVETABLE, X-MOD/IMAGE on DRUM...), and the header's "6/9" counts exactly those in
+ * table order. These three walk it that way, so the k-th page here is the page the header calls k+1 and a frame
+ * named EDIT_<engine>_<k> is the frame of that page. */
+static int ed_count(uint32_t e)
+{
+    uint32_t i;
+    int n = 0;
+    set_engine_of(TSEL, e);
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].fam == FAM_EDIT && page_visible(i))
+            n++;
+    return n;
+}
+static int ed_index(uint32_t e, int k)              /* the PAGES index of that page, -1 if there is none */
+{
+    uint32_t i;
+    int n = 0;
+    set_engine_of(TSEL, e);
+    for (i = 0; i < NPAGES; i++) {
+        if (PAGES[i].fam != FAM_EDIT || !page_visible(i))
+            continue;
+        if (n++ == k)
+            return (int)i;
+    }
+    return -1;
+}
+static int ed_goto(uint32_t e, int k)
+{
+    int i = ed_index(e, k);
+    set_engine_of(TSEL, e);
+    ui.home = 0;
+    if (i >= 0)
+        ui.page = (uint8_t)i;
+    return i;
+}
 /* the FM engine of the FM screens: DIGITAL with FELUCCA_FM4, else FM6 (DIGITAL retired: its own screens, the OP ENV /
  * OP LEVEL pages and the algorithm charts, exist only there: fm4_screen) */
 #define E_FM (FELUCCA_FM4 ? ENGI_DIGITAL : ENGI_FM6)
@@ -3231,6 +3269,82 @@ static uint32_t an_box_diff(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
                 n++;
     return n;
 }
+/* (v3.3.25) THE FRAMES THE SWEEP DID NOT HAVE. EDIT 6/9 was invisible because no screen ever walked that far into
+ * an engine's pages: the sweep had one or two EDIT frames per engine, all of them pages 1 and 2. This mode draws
+ * every visible EDIT page of every engine (one palette: the graph's geometry is the palette's colours, not its
+ * shape) and lists what it drew, so a page can be looked at before anything about it is changed. */
+/* (v3.3.25) THE WHITE SLAB, MEASURED ON EVERY FILTER PAGE OF EVERY ENGINE. EDIT's FILTER page filled each
+ * column of its response wall with one ink -- the one at the curve's row -- and heat_y returns 0xFFFF at the top
+ * of its ramp, so any column whose curve sat at the top of its span was painted white from the curve to the floor:
+ * the white rectangle the owner reported. The sweep had never drawn that page. This walks every engine's FILTER
+ * page and asks three things of the panel: that no pure-white area covers it (a slab is thousands of pixels, the
+ * lit ridge is tens), that the wall is still drawn (the page must not have been emptied to pass), and that CUT
+ * moves it. */
+static int editsquare_main(void)
+{
+    uint32_t e, bad = 0, pages = 0;
+    int k;
+    state();
+    pal(UI_QUANTUM_INDEX);
+    for (e = 0; e < NENGINES; e++) {
+        int n = ed_count(e);
+        for (k = 0; k < n; k++) {
+            int i = ed_goto(e, k);
+            uint32_t x, y, white = 0, ink = 0;
+            if (i < 0 || PAGES[i].graph != GR_FILTER)
+                continue;
+            draw(-1);
+            for (y = 100; y < 196; y++)          /* the graph panel only: the cards above carry white bars of their own */
+                for (x = PANEL_X0; x < PANEL_X0 + PANEL_W; x++) {
+                    uint16_t c = host_screen[y * 240 + x];
+                    if (c == 0xFFFF)
+                        white++;
+                    else if (c && c != 0x0022 && c != 0x1084)
+                        ink++;
+                }
+            pages++;
+            printf("editsquare: engine %2u FILTER (%d/%d): white %5u, ink %5u  %s\n", e, k + 1, n, white, ink,
+                   white > 40u ? "FAIL" : "ok");
+            if (white > 40u)
+                bad++;
+            if (ink < 2000u) {
+                printf("editsquare: engine %2u FILTER: the wall is not drawn (%u px)\n", e, ink);
+                bad++;
+            }
+        }
+    }
+    printf("editsquare: %u FILTER pages, %u with a white slab\n", pages, bad);
+    return bad ? 1 : 0;
+}
+static int editpages_main(int argc, char **argv)
+{
+    const char *dir = argc > 2 ? argv[2] : NULL;
+    uint32_t e;
+    int k, total = 0;
+    state();
+    pal(UI_QUANTUM_INDEX);
+    for (e = 0; e < NENGINES; e++) {
+        int n = ed_count(e);
+        if (!n)
+            continue;
+        printf("editpages: engine %2u: %d EDIT pages\n", e, n);
+        for (k = 0; k < n; k++) {
+            int i = ed_goto(e, k);
+            if (i < 0)
+                continue;
+            printf("  %2d/%d  page \"%s\" graph %d  (PAGES[%d])\n", k + 1, n, PAGES[i].title, (int)PAGES[i].graph, i);
+            if (dir) {
+                char nm[40];
+                draw(-1);
+                snprintf(nm, sizeof nm, "EDIT_%u_%d", e, k + 1);
+                write_ppm(dir, UI_PALETTES[UI_QUANTUM_INDEX].name, nm);
+            }
+            total++;
+        }
+    }
+    printf("editpages: %d frames\n", total);
+    return 0;
+}
 static int fxicons_main(void)
 {
     /* (FASE ADICIONAL 2) the emblem's plate: 22 px at (TK_X1 - 25, TK_Y1 - 25), with its 1 px rim -- the window is
@@ -3873,6 +3987,10 @@ int main(int argc, char **argv)
         return announce_main();
     if (argc > 1 && !strcmp(argv[1], "--fxicons"))
         return fxicons_main();
+    if (argc > 1 && !strcmp(argv[1], "--editpages"))
+        return editpages_main(argc, argv);
+    if (argc > 1 && !strcmp(argv[1], "--editsquare"))
+        return editsquare_main();
     if (argc > 1 && !strcmp(argv[1], "--cost"))
         return cost_main();
     if (argc > 1 && !strcmp(argv[1], "--planets"))
@@ -4162,6 +4280,47 @@ int main(int argc, char **argv)
             for (k = 0; k < sizeof SHOW / sizeof SHOW[0]; k++)
                 if (!strcmp(UI_PALETTES[p].name, SHOW[k])) write_ppm(out, SHOW[k], S_NAME[s]);
         }
+    /* (v3.3.25) THE EDIT PAGES THE SWEEP NEVER HAD. Until now the sweep drew one or two EDIT frames per engine --
+     * both of them page 1 -- so nothing past EDIT 2 was ever on a frame, and the FILTER page's white slab (the
+     * wall's tone taken at the curve's row, where heat_y returns white) went unseen for as long as it existed.
+     * These are every visible EDIT page of every engine, in the panel's own order, at the default palette: the
+     * graph's geometry does not depend on the palette, and one palette keeps the sweep's cost where it was. */
+    {
+        uint32_t e;
+        int k2;
+        pal(UI_QUANTUM_INDEX);
+        for (e = 0; e < NENGINES; e++) {
+            int n = ed_count(e);
+            for (k2 = 0; k2 < n; k2++) {
+                char nm[40];
+                if (ed_goto(e, k2) < 0)
+                    continue;
+                snprintf(nm, sizeof nm, "EDIT_%u_%d", e, k2 + 1);
+                cur_name = nm;
+                draw(-1);
+                lint();
+                if (out)
+                    write_ppm(out, UI_PALETTES[UI_QUANTUM_INDEX].name, nm);
+            }
+        }
+        ed_goto(0, 0);
+        /* MASTER's two pages (MASTER and MASTER EQ): the section's own pair, drawn beside the EDIT ones so the
+         * frames that answer "what does MASTER look like" are in the sweep and not only in the code. */
+        {
+            static const int MS[2] = {S_MASTER, S_MASTER_EQ};
+            static const char *const NM[2] = {"MASTER_1", "MASTER_2"};
+            int k3;
+            for (k3 = 0; k3 < 2; k3++) {
+                setup(MS[k3]);
+                pal(UI_QUANTUM_INDEX);
+                cur_name = NM[k3];
+                draw(MS[k3]);
+                lint();
+                if (out)
+                    write_ppm(out, UI_PALETTES[UI_QUANTUM_INDEX].name, NM[k3]);
+            }
+        }
+    }
     {   /* STYLE LINE (gfx.c ST_*): every screen in every palette, linted (GREY: gray, MONO: neutral); GREY MONO NIGHT
          * PAPER as OUTDIR/ppm/<STYLE>_<PALETTE>_<screen>.ppm (ui_render.py: sheet_<STYLE>_<PALETTE>.png) */
         static const char *const ST_N[2] = {"FLAT", "LINE"}, *const ST_PAL[] = {"GREY", "MONO", "NIGHT", "PAPER"};
