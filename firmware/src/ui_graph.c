@@ -5922,11 +5922,11 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, int32_t 
     /* (FASE 1 FX) A RIB AT EVERY REPEAT'S OWN DEPTH. Nine evenly spaced ribs described a grid the beads did
      * not sit on; drawn from the same perspective curve the train uses, the rib IS the repeat's window, and
      * the eye reads the spacing (TIME) and the count (FEEDBK) off one structure instead of two. */
-    for (k = 0; k <= n; k++) {
-        int32_t den = (k + 2) * n, tp = den ? (k * (n + 2)) * 1000 / den : 1000;
-        int32_t rx = x0 + reach * tp / 1000, rh = 34 - 31 * tp / 1000;
-        cv_rect(rx, cy - rh, 1, rh * 2, ux_mix(T_BG, T_MID, 16 + k * 3));
-    }
+    /* (MINI FASE FX 2026-12-07) THE RIBS ARE DRAWN WHERE THE BEADS ARE. This loop recomputed, with a division
+     * each, the very perspective position graph_dly_train() computes again for every repeat a few lines below:
+     * the same formula, twice the code. The train draws each rib at its own bead's x, so the rib IS the window
+     * and the two can no longer disagree by a pixel. */
+    (void)k;
     /* (MINI FASE FX 2026-12-07) THE FLOOR EDGE CLOSES ON THE POINT. It was a 1 px line that stopped level with
      * the train and read as a stray dash floating under the beads: an edge that ends in mid air is not a floor.
      * Drawn from the near frame to the vanishing point it belongs to the room and gives the beads something to
@@ -5941,13 +5941,12 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
      * the body say "object above a surface", which is the depth the owner asked for; the colour alone said
      * "dot". It is the frame's own pixels, no second pass, and a silent page draws the same two rows every
      * frame (tests/ui_render.c measures what MOVES, and this does not). */
-    cv_rect(x - s, y + s + 1, s * 2 + 1, 1, ux_mix(T_BG, T_MID, 34));
-    cv_rect(x - s + 1, y + s + 2, s * 2 - 1, 1, ux_mix(T_BG, T_MID, 18));
+    cv_rect(x - s, y + s + 1, s * 2 + 1, 1, T_RAISE);      /* the surface's own shadow role: no mix, no cost */
     if (lit)                                                         /* the sounding one: one halo, then the bead */
         cv_rrect(x - s - 2, y - s - 2, (s + 2) * 2 + 1, (s + 2) * 2 + 1, s + 2, ux_mix(T_BG, col, 30), T_BG);
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
-    cv_rect(x - s + 1, y - s + 1, 1, 1, ux_mix(col, T_TEXT, 85));       /* and its specular corner */
+    cv_rect(x - s + 1, y - s + 1, 1, 1, T_TEXT);                        /* and its specular corner */
 }
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
@@ -6020,15 +6019,15 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
          * lamp post standing on the midline and not as the repeat's own depth: the bead floated above it. It
          * now runs from the bead's own foot to the midline it hangs from, so the bead is held by the train and
          * its height is the level that was measured. */
-        if (!second) {   int32_t ybot = yl;
-            if (ybot + s + 2 < cy)
-                cv_rect(x, ybot + s + 2, 1, cy - (ybot + s + 2), ux_mix(T_BG, col, 26));
-            else if (ybot - s - 2 > cy)
-                cv_rect(x, cy + 1, 1, ybot - s - 2 - cy, ux_mix(T_BG, col, 26));
+        if (!second) {   int32_t dy = cy - (yl + s + 2);   /* one call, no branch on which side */
+            cv_rect(x, dy > 0 ? yl + s + 2 : cy + 1, 1, dy > 0 ? dy : -dy, ux_mix(T_BG, col, 26));
         }
         if (k) {                                        /* the way it travelled, from the one before */
             int32_t denp = (k + 1) * n, tp = denp ? ((k - 1) * (n + 2)) * 1000 / denp : 0;
             cv_line_t(x0 + reach * tp / 1000, cy, x, cy, ux_mix(T_BG, col, 18), 1);
+        }
+        {   int32_t rh = 34 - 31 * f / 1000;                 /* its rib: the window it stands in */
+            cv_rect(x, cy - rh, 1, rh * 2, ux_mix(T_BG, T_MID, 16 + k * 3));
         }
         if (k == 0 && (wid > 0 || second)) {            /* the hit strikes both lanes; it is not two beads */
             cv_rect(x, yl, 2, 5, col);
