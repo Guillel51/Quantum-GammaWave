@@ -123,7 +123,6 @@ static drw_vc_t *drw_slot(uint32_t vi)
     return (drw_vc_t *)(void *)slot_arena[vi % VPOOLN].b;
 }
 
-static uint32_t drw_part(const track_t *t) { return (uint32_t)(t - trk) % NPART; }
 
 /* (3.0) x / 1270, exact for the leak's range (x <= 65534 * 127): the target's divide is one of the
  * slowest instructions in a loop, and a multiply-high has the same result here. */
@@ -207,7 +206,7 @@ static __attribute__((noinline)) void drw_bars(const int16_t *p, int32_t *g)
  * already keeps g[] and am[], and this only reads them once per frame on the drawing core. */
 void drw_motion(const track_t *t, uint32_t x, int32_t *g)
 {
-    const drw_trk_t *T = &drw_t[drw_part(t)];
+    const drw_trk_t *T = &drw_t[xp_kt(t)];
     uint32_t k;
     for (k = 0; k < DRW_NP; k++) {
         uint32_t inc = x;
@@ -233,7 +232,7 @@ static void drw_perc(const int16_t *p, int32_t *pk, int32_t *plev, uint32_t *pde
 
 static void wheel_block(track_t *t)
 {
-    drw_trk_t *T = &drw_t[drw_part(t)];
+    drw_trk_t *T = &drw_t[xp_kt(t)];
     const int16_t *p = t->p;
     uint32_t rot = (uint32_t)p[P_E7] % 3u;
     drw_bars(p, T->g);
@@ -287,7 +286,7 @@ static void wheel_note_on(track_t *t, voice_t *v)
 
 static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    const drw_trk_t *T = &drw_t[drw_part(t)];
+    const drw_trk_t *T = &drw_t[xp_kt(t)];
     drw_vc_t *V = drw_slot(VSLOT(v));
     int32_t acc[CTL], perc1, clk0, clk1;
     uint32_t i, k;

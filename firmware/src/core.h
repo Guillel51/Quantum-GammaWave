@@ -1163,7 +1163,10 @@ static inline uint8_t *ms_p(const track_t *t, uint32_t i)
 static uint8_t snd_dirty;                       /* bit per track */
 static uint8_t snd_first = 1;                   /* the boot sound is the starting point, not an edit */
 static uint32_t snd_ref[NTRK];                  /* the sound as the last load / save left it */
-static inline uint32_t snd_trk(const track_t *t) { return (uint32_t)(t - trk) % NTRK; }
+/* (v3.3.26) ONE INDEX, ONE BODY. snd_trk and xp_kt were the same function written twice -- the same `% NTRK` of
+ * the same pointer subtraction -- and the linker kept both: two 30 B copies of four instructions. xp_kt is the one
+ * that exists (three accessors in this file read it); snd_trk is its name for the sound paths. */
+#define snd_trk(t) xp_kt(t)
 /* (FASE 2/9) A WORD AT A TIME. p[] and mx[] are 16-bit, so the byte walk this used to do stepped twice per
  * value it was actually hashing -- and it runs every frame on all six tracks (ui_notices). Two values go into
  * one FNV step now, built from 16-bit loads (p is 2-byte aligned, not 4: a 32-bit read would be an unaligned

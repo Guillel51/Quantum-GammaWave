@@ -76,7 +76,6 @@ static ad_vc_t *ad_slot(uint32_t vi)
     return (ad_vc_t *)(void *)slot_arena[vi % VPOOLN].b;
 }
 
-static uint32_t ad_part(const track_t *t) { return (uint32_t)(t - trk); }   /* NTRK == NPART */
 
 /* (FASE 3) THE RULE PROFILE, generated, never stored. Two generations of an eight-cell rule of our own (a
  * left/right/step XOR family, in the spirit of the elementary automata, not one of their tables) seeded by the
@@ -136,7 +135,7 @@ static void ad_shape(const int16_t *p, uint32_t part, int32_t pr, int32_t *g)
  * normalised to 32767. Nothing here runs per sample. */
 static void add_block(track_t *t)
 {
-    ad_trk_t *T = &ad_t[ad_part(t)];
+    ad_trk_t *T = &ad_t[trk_index(t)];
     if (xamt(t->p, 0))                                    /* (CHARACTER) EVOLVE: SPECTRUM drifts, slowly */
         T->eph += 0x00200000u;                            /* ~1.4 s a cycle */
     /* (ETAPA 8) one law, not two: ad_motion is the walk plus ad_shape, and the block and the page both run it */
@@ -162,7 +161,7 @@ void ad_gains(const int16_t *p, uint32_t part, int32_t *g)
  * touches nothing the audio ISR writes except reading eph. */
 int32_t ad_motion(const track_t *t, int32_t *g)
 {
-    uint32_t part = ad_part(t);
+    uint32_t part = trk_index(t);
     const int16_t *p = t->p;
     int32_t pr = clamp(p[P_E0], 0, 127) * (AD_NP - 1);
     int32_t ev = xamt(p, 0);
@@ -187,7 +186,7 @@ static void add_note_on(track_t *t, voice_t *v)
 
 static __attribute__((noinline)) void add_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    const ad_trk_t *T = &ad_t[ad_part(t)];
+    const ad_trk_t *T = &ad_t[trk_index(t)];
     ad_vc_t *V = ad_slot(VSLOT(v));
     const int16_t *p = t->p;
     int32_t acc[CTL], ic1 = v->s[0], ic2 = v->s[1], dcx = v->s[2], dcy = v->s[3];

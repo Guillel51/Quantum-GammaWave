@@ -3400,7 +3400,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
  * DRIVE's transfer curve and the two rotors turning at the speeds the DSP runs. */
 static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
 {
-    const drw_trk_t *T = &drw_t[drw_part(t)];        /* only for the two rotors' live phase */
+    const drw_trk_t *T = &drw_t[xp_kt(t)];        /* only for the two rotors' live phase */
     int32_t k, x, base = 60, perc = (int32_t)((uint32_t)t->p[P_E4] % 7u), rot = (int32_t)((uint32_t)t->p[P_E7] % 3u);
     int32_t pk, plev, clk, tau, taup, h0;
     uint32_t pdec;
@@ -4175,7 +4175,7 @@ static uint32_t graph_signature(void)
         if (en == ENGI_ADDITIVE)
             h ^= (uint32_t)(ad_t[(uint32_t)(TSEL - trk) % NPART].eph >> 14) * 2654435761u;
         else if (ENGINES[en] == &ENG_WHEEL) {
-            const drw_trk_t *T = &drw_t[drw_part(TSEL)];
+            const drw_trk_t *T = &drw_t[xp_kt(TSEL)];
             h ^= (T->rph[0] >> 18) * 40503u ^ (T->rph[1] >> 18) * 1299709u;
             for (i = 0; i < 9u; i++)
                 h = (h ^ (uint32_t)T->g[i]) * 16777619u;

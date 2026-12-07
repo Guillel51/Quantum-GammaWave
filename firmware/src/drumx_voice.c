@@ -76,11 +76,6 @@ static void dx_choke(dx_voice_t *v) { if (v->live) v->choke = 1; }
 static uint32_t dx_tau(uint32_t d) { return ((dv_exp2(d * 9u * 4096u / 127u) >> 8) * 3000u) >> 8; }
 
 /* (0.6.49) LAYER's oscillator: a triangle (no table, a few operations; its odd partials add to the clang) */
-static inline int32_t dx_tri(uint32_t ph)
-{
-    int32_t s = (int32_t)(ph >> 15);                     /* 0 .. 131071 */
-    return s < 65536 ? s - 32768 : 98303 - s;
-}
 
 /* (0.6.49) the oscillator's loop with LAYER (dx_run's FM ENV / FEEDBK loop and a triangle at sqrt 2 of it, frequency
  * modulated by it, its index up as LAYER's square; up to ~70 % of the mix): a function of its own (dx_run's loops as
@@ -95,7 +90,7 @@ static __attribute__((noinline)) void dx_layer(dx_voice_t *v, int32_t *y, uint32
         for (i = 0; i < n; i++, inc += dinc, ga += dga, ix += dix) {
             int32_t o2;
             o = sine_i(ph + (uint32_t)(sine_i(ph2) * ix) * 512u + (uint32_t)(o * fbk));
-            o2 = dx_tri(ph4 + (uint32_t)o * (uint32_t)lx);   /* (v1.5.16) the wrap is unsigned on purpose: the
+            o2 = osc_tri(ph4 + (uint32_t)o * (uint32_t)lx);   /* (v1.5.16) the wrap is unsigned on purpose: the
                                                                    * product overflows int32, and that is undefined */
             y[i] = mulq15(o + (((o2 - o) * lm) >> 6), ga >> 8);
             ph += (uint32_t)inc << 4;
@@ -106,7 +101,7 @@ static __attribute__((noinline)) void dx_layer(dx_voice_t *v, int32_t *y, uint32
         for (i = 0; i < n; i++, inc += dinc, ga += dga) {
             int32_t o2;
             o = sine_i(ph + (uint32_t)(o * fbk));
-            o2 = dx_tri(ph4 + (uint32_t)o * (uint32_t)lx);   /* (v1.5.16) the wrap is unsigned on purpose: the
+            o2 = osc_tri(ph4 + (uint32_t)o * (uint32_t)lx);   /* (v1.5.16) the wrap is unsigned on purpose: the
                                                                    * product overflows int32, and that is undefined */
             y[i] = mulq15(o + (((o2 - o) * lm) >> 6), ga >> 8);
             ph += (uint32_t)inc << 4;
