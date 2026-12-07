@@ -685,10 +685,7 @@ static void eq_db_txt(char *b, int32_t q8, int32_t n)
     str_cpy(b + str_len(b), t, (uint32_t)n - str_len(b));
     str_cpy(b + str_len(b), " dB", (uint32_t)n - str_len(b));
 }
-/* (v3.3.29) .ram_text, not XIP: this page is drawn only while MASTER EQ is on screen, and the XIP window came within
- * 206 B of its floor when the FX keyboard's shading grew the code. The RAM window has 3 248 B free and this function
- * is as cold as a page drawer gets: it moves 400-odd bytes out of the tight region without touching what runs. */
-static void __attribute__((section(".ram_text"))) tech_master_eq(void)
+static void tech_master_eq(void)
 {
     int32_t mode = clamp(song.g[G_EQMODE], 0, 4);
     int32_t y0 = TK_Y0, gx0 = 32, gw = 192, gtop = y0 + 20, gbot = y0 + 84, i;
