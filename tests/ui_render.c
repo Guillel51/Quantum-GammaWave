@@ -1448,9 +1448,14 @@ static void setup(int s)
      * at 72 BPM: a REPEAT 1/16 waiting for its 1/16 (shown THEME) beside LPF playing, and REPEAT 1/8
      * held, too long at that tempo (dimmed) */
     case S_FX_PEEK: go_title("ENV"); ui.layer = LAYER_FX; break;
+    /* (v3.3.29) THE MAP'S FOUR SHADINGS ON THIS ONE FRAME: REPEAT 1/16 is pressed (held, not latched), LPF is
+     * latched (the same key held and locked: raised, ringed and capped), M2 is an engaged mute (a dark key with the
+     * accent bar) and the rest are released. The four states the owner asked to tell apart, side by side. */
     case S_FX_HELD:
         go_home(); ui.layer = LAYER_FX;
         perf_held = perf_act = PF_BIT(PF_R16) | PF_BIT(PF_LPF) | PF_BIT(PF_M1 + 1);
+        perf_latched = PF_BIT(PF_LPF);
+        trk[1].p[P_MUTE] = 1;
         perf_k[0] = -40; perf_k[1] = 25; perf_k[3] = 30; ui.hot_col = 0; ui.hot_t = 30;
         break;
     case S_FX_WAIT:

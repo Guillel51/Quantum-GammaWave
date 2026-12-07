@@ -1,3 +1,35 @@
+## v3.3.29 — el teclado de PUNCH IN FX, con luz y profundidad
+
+Cambio de firmware; cambia la cara de la capa FX (y los frames de about/splash, que imprimen la versión).
+
+- **Qué se veía**: las 27 teclas del mapa eran un rectángulo plano con una fila clara arriba y una oscura abajo.
+  Una tecla pisada y una que sólo estaba ahí se distinguían por el color y nada más; una tecla latcheada no se
+  distinguía de una que se estaba sosteniendo; una tecla muteada se veía igual que una viva; y una tecla que el
+  motor no puede ofrecer en ese tempo (los tres REPEAT a 40 BPM) apenas se diferenciaba por la tinta.
+- **Qué se hizo**: una sola función, `fx_key()`, dibuja ahora las cinco situaciones del mapa como cinco dibujos
+  del mismo objeto, sin inventar colores:
+  - *liberada* (disponible): tecla levantada — sombra proyectada a su derecha y bajo ella, rampa vertical de
+    cuatro bandas de un borde superior iluminado a un pie en sombra, y bisel;
+  - *pisada*: la misma tecla hundida — sin sombra proyectada, el borde de arriba en su propia sombra y el pie
+    recibiendo la luz que perdió arriba;
+  - *latcheada*: sigue levantada y suma el anillo y la tapa del acento que ya tenía, así se lee «levantada y
+    trabada»;
+  - *muteada* (un mute de track encendido, M1..M5): cuerpo oscuro con barra de acento al pie y rótulo en acento,
+    en vez del cuerpo de acento de una tecla pisada;
+  - *sin función* (fuera de alcance por tempo/estado): rehundida, un solo tono, sin bisel ni sombra y con la
+    tinta baja.
+- **Lo que no cambió**: las 27 teclas, su geometría (`FX_KEY_X0`, 12 + 2 px, negras de 10 px), sus asignaciones
+  (`perf_key()`, el mapa de `seq.c`) y su comportamiento (`perf_held`, `perf_latched`, los mutes de `trk[]`).
+  El estado es una decisión de dibujo: no hay una sola rama nueva de entrada, ni en el ISR ni en el motor.
+- **Verificación**: no hizo falta una pantalla nueva. El frame que el barrido ya tenía, `perform_held`, pone
+  ahora los cuatro estados en una sola imagen: REPEAT 1/16 **pisada**, LPF **latcheada**, M2 **muteada** (track 2
+  en mute) y el resto **liberadas**, en las 22 paletas. Barrido HOST completo contra `tests/ui_pixels.txt`; los
+  frames que cambian son los que dibujan la capa FX (`perform_peek`, `perform_held`, `perform_wait`,
+  `perform_harm`, `layer_lock_fx`), más about/splash por la versión, y el baseline se rebasó con ellos en el mismo
+  commit. `ui_render` cierra con 0 hallazgos del lint, 0 tintas sobre su propio color y 0 medidas desalineadas.
+- **Clase de la medición**: HOST x86 (`ui_render`, barrido de píxeles). El tamaño del ELF AC791N se mide en CI;
+  no hay unidad física involucrada.
+
 ## v3.3.28 — el mini icono de MASTER EQ 2/2 baja, como CHORUS y MASTER
 
 Cambio de firmware; la cara de la pantalla es la única que cambia (4 frames del barrido, uno por paleta).

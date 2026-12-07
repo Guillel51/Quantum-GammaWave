@@ -1011,17 +1011,95 @@ static void fx_surface(void)
 /* (FASE FX LATCH) ONE KEY, ONE DRAWING CODE PATH. The map's twenty-seven keys were two inlined bodies (white and
  * black), so a bevel added to one had to be added to the other and the layer paid for both; with the keys as
  * objects (fill, a lit top, a foot, a cap and a vertical label) the shading is one function and each key is a
- * colour decision. `r` rounds the accidentals; `cap` is the lit strip of a held or latched key, `ring` its frame. */
-static void fx_key(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t fill,
-                   int32_t ly, int32_t lh, const char *s, uint16_t ink, int32_t cap, int32_t ring)
+ * colour decision. `r` rounds the accidentals. */
+/* (v3.3.29) THE KEYS GET LIGHT AND DEPTH, AND THEIR STATE IS THE SHADING. The map was flat: one fill, one lit row
+ * and one dark row, so a key that was down and a key that was merely there differed only in hue, and a key the
+ * engine cannot offer read exactly like one that can. The four states the FX layer really has are now four
+ * drawings of the same object, and none of them is a new colour: released is a raised key (a cast shadow to its
+ * right and under it, a four-band ramp from a lit top to a shadowed foot, and a bevel); pressed is the same key
+ * pushed in (no cast shadow, the top in its own shade, the foot catching the light); latched keeps the cast
+ * shadow and adds the accent ring and cap it already had, so it reads as raised AND locked; muted (an engaged
+ * track mute) keeps the black body and takes an accent foot bar and accent label instead of the accent body a
+ * pressed effect key has; and a key with nothing behind it is recessed -- one tone, no bevel, no shadow. Nothing
+ * here moves a key, changes its binding or touches perf_*: the geometry, the 27 keys and seq.c's map are the
+ * same numbers they were. */
+enum { FXK_IDLE, FXK_PRESS, FXK_LATCH, FXK_MUTE, FXK_OFF };
+/* a key's body: `bands` solid steps from `hi` to `lo`, each step softened on its last row by half of the next,
+ * so a 12 px wide key reads as a gradient and not as a stack. Four bands is the most a 50 px accidental can
+ * show; the white keys use the same four over 108 px, which is where the ramp is visible. */
+static void fx_grad(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t hi, uint16_t lo, int32_t bands)
 {
-    if (r) cv_rrect(x, y, w, h, r, fill, ux_mix(fill, T_INK, 30));
-    else cv_rect(x, y, w, h, fill);
-    cv_rect(x, y + 1, w, 1, ux_mix(fill, T_TEXT, 30));             /* the lit top edge */
-    cv_rect(x, y + h - 1, w, 1, ux_mix(fill, T_INK, 62));          /* the foot: the key sits, it does not float */
-    if (ring) cv_frame(x, y, w, h, ux_mix(T_ACCENT, T_TEXT, 45));
-    if (cap) cv_rect(x + 2, y + 2, w - 4, 2, ux_mix(T_ACCENT, T_INK, 25));
-    fx_vtext(x, w, ly, lh, s, ink, fill);
+    int32_t b, bh;
+    if (h <= 0 || w <= 0 || bands < 2)
+        return;
+    bh = h / bands;
+    if (bh < 2) {
+        cv_rect(x, y, w, h, ux_mix(hi, lo, 50));
+        return;
+    }
+    for (b = 0; b < bands; b++) {
+        int32_t yb = y + b * bh, hb = b == bands - 1 ? y + h - yb : bh;
+        uint16_t c = ux_mix(hi, lo, b * 100 / (bands - 1));
+        uint16_t cn = b == bands - 1 ? c : ux_mix(hi, lo, (b + 1) * 100 / (bands - 1));
+        if (hb <= 0)
+            continue;
+        cv_rect(x, yb, w, hb, c);
+        if (hb > 2)
+            cv_rect(x, yb + hb - 1, w, 1, ux_mix(c, cn, 50));
+    }
+}
+static void fx_key(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t fill, int32_t st,
+                   int32_t ly, int32_t lh, const char *s, uint16_t ink)
+{
+    uint16_t hi, lo, body;
+    int32_t raised = st != FXK_PRESS && st != FXK_OFF;
+    switch (st) {
+    case FXK_PRESS:                                      /* pushed in: its own shade above, light on the foot */
+        hi = ux_mix(fill, T_INK, 32); lo = ux_mix(fill, T_INK, 8); break;
+    case FXK_LATCH:                                      /* lit and locked */
+        hi = ux_mix(fill, T_TEXT, 28); lo = ux_mix(fill, T_INK, 18); break;
+    case FXK_MUTE:                                       /* a mute that is on: a dark key, not a lit one */
+        hi = ux_mix(fill, T_TEXT, 10); lo = ux_mix(fill, T_INK, 34); break;
+    case FXK_OFF:                                        /* nothing behind it: one recessed tone */
+        hi = lo = ux_mix(fill, T_BG, 52); break;
+    default:                                             /* released and available: a light ramp, gentler at
+                                                          * the foot than a key could take without losing the
+                                                          * contrast of its own label (T_INK on T_KEYW) */
+        hi = ux_mix(fill, T_TEXT, 14); lo = ux_mix(fill, T_INK, 14); break;
+    }
+    /* the vertical label's own background: the ramp's tone on the row the glyphs sit on, so the capitals never
+     * carry a halo of a colour that is not under them (the same rule the grounds follow) */
+    body = ux_mix(hi, lo, clamp(lh > 0 ? (ly + lh / 2 - y) * 100 / (h > 1 ? h - 1 : 1) : 50, 0, 100));
+    if (raised) {                                        /* the key sits on the surface, so it casts */
+        cv_rect_a(x + 1, y + h, w + 1, 2, T_INK, 42);    /* the shadow under it, in the row the band keeps */
+        cv_rect_a(x + w, y + 2, 2, h - 1, T_INK, 28);    /* and the slab in the gap between keys */
+    }
+    if (r) {                                             /* the accidentals: rounded, ramp inside the rim */
+        cv_rrect(x, y, w, h, r, hi, ux_mix(hi, T_INK, 30));
+        fx_grad(x + 1, y + 1, w - 2, h - 2, hi, lo, 4);
+    } else {
+        fx_grad(x, y, w, h, hi, lo, 4);
+    }
+    if (st == FXK_PRESS) {                               /* no bevel: the top edge is the shade of the finger, */
+        cv_rect(x, y, w, 1, ux_mix(fill, T_INK, 52));    /* and the foot catches the light it lost above */
+        cv_rect(x, y + 1, w, 1, ux_mix(fill, T_INK, 26));
+        cv_rect(x, y + h - 1, w, 1, ux_mix(fill, T_TEXT, 38));
+    } else if (st != FXK_OFF) {                          /* raised: a lit top and a foot in its shadow */
+        cv_rect(x, y, w, 1, ux_mix(hi, T_TEXT, 48));
+        cv_rect(x, y + h - 1, w, 1, ux_mix(lo, T_INK, 58));
+    } else {                                             /* recessed: the lip above it shades its first row */
+        cv_rect(x, y, w, 1, ux_mix(lo, T_BG, 62));
+    }
+    if (st == FXK_LATCH) {                               /* its ring and cap are read against the accent body, not
+                                                          * against the palette's accent: in PAPER and NORDIC an accent
+                                                          * ring on an accent key is the same hue twice, and pressed
+                                                          * and latched looked alike there */
+        cv_frame(x, y, w, h, ux_mix(fill, T_TEXT, 65));
+        cv_rect(x + 2, y + 2, w - 4, 2, ux_mix(fill, T_TEXT, 80));
+    }
+    if (st == FXK_MUTE)                                  /* the mute's own bar: the accent at its foot */
+        cv_rect(x + 1, y + h - 4, w - 2, 2, ux_mix(T_ACCENT, T_TEXT, 60));
+    fx_vtext(x, w, ly, lh, s, ink, body);
 }
 /* (FASE FX LATCH) THE ROW BEHIND: the keyboard's own silhouette, 6 px up and 4 px right, at 12 % of the text ink,
  * before the keys are drawn. What it buys is the one thing a flat map cannot say: the keys sit on something. */
@@ -1046,7 +1124,7 @@ static void layer_fx(void)
             uint16_t fill, ink;
             const char *s;
             char n[3];
-            int32_t cap = 0;
+            int32_t cap = 0, st = FXK_IDLE;              /* (v3.3.29) the shading states of fx_key() */
             if (blk != (int32_t)pass)
                 continue;
             if (!blk) {
@@ -1061,6 +1139,7 @@ static void layer_fx(void)
                 fill = on ? ((ux.mono || ux.bw) ? T_KEYB : T_ACCENT) : T_KEYW;
                 ink = on ? ((ux.mono || ux.bw) ? T_TEXT : T_INK) : can ? T_INK : ux_mix(T_INK, T_KEYW, 45);
                 cap = on && ((lat >> f) & 1u);
+                st = on ? (cap ? FXK_LATCH : FXK_PRESS) : can ? FXK_IDLE : FXK_OFF;
                 s = fx_white_name(p);
             } else if (p < NTRK) {
                 /* (2.1)(3.1) keys 1..NTRK are the latched track mutes, the real seq.c bit, labelled M1..M5:
@@ -1073,7 +1152,8 @@ static void layer_fx(void)
                 s = n;
                 on = (mutes >> p) & 1u;
                 fill = T_KEYB;
-                ink = T_TEXT;
+                ink = on ? T_ACCENT : T_TEXT;            /* a muted track: the accent says which */
+                st = on ? FXK_MUTE : FXK_IDLE;
             } else if (p >= FX_KEY0 && p < FX_KEY0 + (uint32_t)NELEM(FX_BLACK)) {
                 x = FX_KEY_X0 + (FX_WHITE_W + FX_WHITE_GAP) * (p + 1) - FX_BLACK_W / 2;
                 f = perf_key(k);
@@ -1082,6 +1162,7 @@ static void layer_fx(void)
                 s = FX_BLACK[p - FX_KEY0];
                 fill = T_KEYB;
                 ink = can ? T_TEXT : ux_mix(T_TEXT, T_KEYB, 55);
+                st = on ? (cap ? FXK_LATCH : FXK_PRESS) : can ? FXK_IDLE : FXK_OFF;
             } else {
                 /* (FASE 1) the eleventh accidental: five mutes and five effects no longer fill the row, and a
                  * key past them is drawn as what it is -- a key with no function -- not read past the table. */
@@ -1090,11 +1171,14 @@ static void layer_fx(void)
                 s = "";
                 fill = T_KEYB;
                 ink = ux_mix(T_TEXT, T_KEYB, 55);
+                st = FXK_OFF;
             }
-            if (on && blk) {
+            if (on && blk && st != FXK_MUTE) {            /* (v3.3.29) an engaged mute keeps its dark body:
+                                                           * what it says is "silenced", and the accent bar and
+                                                           * label say it louder than a lit key would */
                 fill = T_ACCENT;
                 ink = T_INK;
-            } else if (on) {                               /* (FASE 6) a white key that is IN lifts its body toward
+            } else if (on && st != FXK_MUTE) {                               /* (FASE 6) a white key that is IN lifts its body toward
                                                             * the accent: the map says which of the nine effects the
                                                             * DSP is running for this part, in colour, not just in
                                                             * the vertical capitals. Reuses the palette mix, no code
@@ -1102,8 +1186,8 @@ static void layer_fx(void)
                 fill = ux_mix(fill, T_ACCENT, 48);
             }
             fx_key(x, FX_KEY_Y, blk ? FX_BLACK_W : FX_WHITE_W, blk ? FX_BLACK_H : FX_KEY_H, blk ? 2 : 0, fill,
-                   blk ? FX_BLACK_LABEL_Y : FX_WHITE_LABEL_Y, blk ? FX_BLACK_LABEL_H : FX_WHITE_LABEL_H,
-                   s, ink, cap, cap);
+                   st, blk ? FX_BLACK_LABEL_Y : FX_WHITE_LABEL_Y, blk ? FX_BLACK_LABEL_H : FX_WHITE_LABEL_H,
+                   s, ink);
             /* THE CAPTURE HEADS' OWN BAR: bank 2's five buffer effects (REV FRZ TAPE GLCH RTRG) show where the
              * read head is in its loop -- perform.c perf_buf_ui(), the real position of the shared recording's
              * reader -- so the map says what the DSP is doing, not only that a key is lit. */
