@@ -1024,65 +1024,43 @@ static void fx_surface(void)
  * here moves a key, changes its binding or touches perf_*: the geometry, the 27 keys and seq.c's map are the
  * same numbers they were. */
 enum { FXK_IDLE, FXK_PRESS, FXK_LATCH, FXK_MUTE, FXK_OFF };
-/* a key's body: `bands` solid steps from `hi` to `lo`, each step softened on its last row by half of the next,
- * so a 12 px wide key reads as a gradient and not as a stack. Four bands is the most a 50 px accidental can
- * show; the white keys use the same four over 108 px, which is where the ramp is visible. */
-static void fx_grad(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t hi, uint16_t lo, int32_t bands)
-{
-    int32_t b, bh;
-    if (h <= 0 || w <= 0 || bands < 2)
-        return;
-    bh = h / bands;
-    if (bh < 2) {
-        cv_rect(x, y, w, h, ux_mix(hi, lo, 50));
-        return;
-    }
-    for (b = 0; b < bands; b++) {
-        int32_t yb = y + b * bh, hb = b == bands - 1 ? y + h - yb : bh;
-        uint16_t c = ux_mix(hi, lo, b * 100 / (bands - 1));
-        uint16_t cn = b == bands - 1 ? c : ux_mix(hi, lo, (b + 1) * 100 / (bands - 1));
-        if (hb <= 0)
-            continue;
-        cv_rect(x, yb, w, hb, c);
-        if (hb > 2)
-            cv_rect(x, yb + hb - 1, w, 1, ux_mix(c, cn, 50));
-    }
-}
+/* the five bodies as two mixes each: toward T_TEXT at the top, toward T_INK or the page at the foot. A table and not
+ * a switch because the XIP window is the build's tightest budget (the five states cost 10 bytes of constants here
+ * instead of a chain of compares and five pairs of ux_mix arguments). */
+static const uint8_t FXK_TONE[5][3] = {   /* {top %TEXT, foot %INK, foot %BG (INK wins when both are set)} */
+    {14, 14, 0},                         /* IDLE: released and available */
+    {0, 32, 0},                          /* PRESS: pushed in, its own shade above */
+    {28, 18, 0},                         /* LATCH: lit and locked */
+    {10, 34, 0},                         /* MUTE: a mute that is on */
+    {0, 0, 52},                          /* OFF: nothing behind it, one recessed tone */
+};
 static void fx_key(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t fill, int32_t st,
                    int32_t ly, int32_t lh, const char *s, uint16_t ink)
 {
-    uint16_t hi, lo, body;
-    int32_t raised = st != FXK_PRESS && st != FXK_OFF;
-    switch (st) {
-    case FXK_PRESS:                                      /* pushed in: its own shade above, light on the foot */
-        hi = ux_mix(fill, T_INK, 32); lo = ux_mix(fill, T_INK, 8); break;
-    case FXK_LATCH:                                      /* lit and locked */
-        hi = ux_mix(fill, T_TEXT, 28); lo = ux_mix(fill, T_INK, 18); break;
-    case FXK_MUTE:                                       /* a mute that is on: a dark key, not a lit one */
-        hi = ux_mix(fill, T_TEXT, 10); lo = ux_mix(fill, T_INK, 34); break;
-    case FXK_OFF:                                        /* nothing behind it: one recessed tone */
-        hi = lo = ux_mix(fill, T_BG, 52); break;
-    default:                                             /* released and available: a light ramp, gentler at
-                                                          * the foot than a key could take without losing the
-                                                          * contrast of its own label (T_INK on T_KEYW) */
-        hi = ux_mix(fill, T_TEXT, 14); lo = ux_mix(fill, T_INK, 14); break;
-    }
+    uint16_t hi = ux_mix(fill, T_TEXT, FXK_TONE[st][0]), lo, body, mid;
+    int32_t raised = st != FXK_PRESS && st != FXK_OFF, half = h / 2;
+    if (st == FXK_OFF)
+        hi = lo = ux_mix(fill, T_BG, FXK_TONE[st][2]);
+    else
+        lo = ux_mix(fill, T_INK, FXK_TONE[st][1]);
+    mid = ux_mix(hi, lo, 50);
     /* the vertical label's own background: the ramp's tone on the row the glyphs sit on, so the capitals never
      * carry a halo of a colour that is not under them (the same rule the grounds follow) */
-    body = ux_mix(hi, lo, clamp(lh > 0 ? (ly + lh / 2 - y) * 100 / (h > 1 ? h - 1 : 1) : 50, 0, 100));
-    if (raised) {                                        /* the key sits on the surface, so it casts */
-        cv_rect_a(x + 1, y + h, w + 1, 2, T_INK, 42);    /* the shadow under it, in the row the band keeps */
-        cv_rect_a(x + w, y + 2, 2, h - 1, T_INK, 28);    /* and the slab in the gap between keys */
-    }
-    if (r) {                                             /* the accidentals: rounded, ramp inside the rim */
+    body = lh > 0 && ly + lh / 2 - y >= half ? lo : mid;
+    if (raised)                                          /* the key sits on the surface, so it casts: its foot */
+        cv_rect_a(x + 1, y + h, w + 1, 2, T_INK, 42);    /* row under it, and the slab in the gap beside it */
+    if (raised)
+        cv_rect_a(x + w, y + 2, 2, h - 1, T_INK, 28);
+    if (r)                                               /* the accidentals: rounded, ramp inside the rim */
         cv_rrect(x, y, w, h, r, hi, ux_mix(hi, T_INK, 30));
-        fx_grad(x + 1, y + 1, w - 2, h - 2, hi, lo, 4);
-    } else {
-        fx_grad(x, y, w, h, hi, lo, 4);
+    if (half > 0) {
+        int32_t x0 = r ? x + 1 : x, w0 = r ? w - 2 : w, y0 = r ? y + 1 : y, h0 = r ? h - 2 : h;
+        cv_rect(x0, y0, w0, h0 / 2, hi);                 /* the ramp: lit above, in shade below, one row between */
+        cv_rect(x0, y0 + h0 / 2, w0, h0 - h0 / 2, lo);
+        cv_rect(x0, y0 + h0 / 2 - 1, w0, 1, mid);
     }
     if (st == FXK_PRESS) {                               /* no bevel: the top edge is the shade of the finger, */
-        cv_rect(x, y, w, 1, ux_mix(fill, T_INK, 52));    /* and the foot catches the light it lost above */
-        cv_rect(x, y + 1, w, 1, ux_mix(fill, T_INK, 26));
+        cv_rect(x, y, w, 2, ux_mix(fill, T_INK, 40));    /* and the foot catches the light it lost above */
         cv_rect(x, y + h - 1, w, 1, ux_mix(fill, T_TEXT, 38));
     } else if (st != FXK_OFF) {                          /* raised: a lit top and a foot in its shadow */
         cv_rect(x, y, w, 1, ux_mix(hi, T_TEXT, 48));
@@ -1090,10 +1068,8 @@ static void fx_key(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16
     } else {                                             /* recessed: the lip above it shades its first row */
         cv_rect(x, y, w, 1, ux_mix(lo, T_BG, 62));
     }
-    if (st == FXK_LATCH) {                               /* its ring and cap are read against the accent body, not
-                                                          * against the palette's accent: in PAPER and NORDIC an accent
-                                                          * ring on an accent key is the same hue twice, and pressed
-                                                          * and latched looked alike there */
+    if (st == FXK_LATCH) {                               /* ring and cap read against the accent body: in PAPER an
+                                                          * accent ring on an accent key was the same hue twice */
         cv_frame(x, y, w, h, ux_mix(fill, T_TEXT, 65));
         cv_rect(x + 2, y + 2, w - 4, 2, ux_mix(fill, T_TEXT, 80));
     }

@@ -8,8 +8,8 @@ Cambio de firmware; cambia la cara de la capa FX (y los frames de about/splash, 
   motor no puede ofrecer en ese tempo (los tres REPEAT a 40 BPM) apenas se diferenciaba por la tinta.
 - **Qué se hizo**: una sola función, `fx_key()`, dibuja ahora las cinco situaciones del mapa como cinco dibujos
   del mismo objeto, sin inventar colores:
-  - *liberada* (disponible): tecla levantada — sombra proyectada a su derecha y bajo ella, rampa vertical de
-    cuatro bandas de un borde superior iluminado a un pie en sombra, y bisel;
+  - *liberada* (disponible): tecla levantada — sombra proyectada bajo ella y en el hueco de al lado, rampa
+    vertical de un borde superior iluminado a un pie en sombra, y bisel;
   - *pisada*: la misma tecla hundida — sin sombra proyectada, el borde de arriba en su propia sombra y el pie
     recibiendo la luz que perdió arriba;
   - *latcheada*: sigue levantada y suma el anillo y la tapa del acento que ya tenía, así se lee «levantada y
@@ -32,7 +32,10 @@ Cambio de firmware; cambia la cara de la capa FX (y los frames de about/splash, 
   (`ORIGIN 0x01C749EC → 0x01C74BEC`, `LENGTH 0x1E14 → 0x1C14`; la banda de guarda `0x01C76800` no se mueve), y para
   que el origen pueda subir, la cola fría le devuelve el banco de usuario FM6 (`upf`, 3 728 B) a `.bss`, donde el
   banco de RAM tiene 8 520 B libres. La cola queda en los 3 940 B del código RAM y la ventana de llamada en
-  8 384 B (los números se confirman en el build de CI).
+  8 384 B (los números se confirman en el build de CI). El presupuesto de XIP no admitía el dibujo tal como salió
+  la primera vez —el mapa de recursos midió **1 842 B libres** contra un piso de 2 048—, así que los cinco cuerpos
+  se escribieron como tabla de dos tonos y una rampa de dos mitades en vez de una función aparte de cuatro bandas:
+  el mismo relieve, ~300 B menos de código. Esa reclama del XIP se confirma en el build de CI del commit de release.
 - **Clase de la medición**: HOST x86 (`ui_render`, barrido de píxeles). El tamaño del ELF AC791N se mide en CI;
   no hay unidad física involucrada.
 
