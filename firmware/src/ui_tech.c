@@ -200,8 +200,12 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
         int32_t k;
         cv_rect(x + 5, y + 8, s - 10, 1, T_MID);
         cv_rect(x + 5, y + s - 9, s - 10, 1, T_MID);
-        for (k = 0; k < span; k += 3)                             /* the crossing, dotted so no lane is confused for it */
-            cv_rect(x + 5 + k, y + 9 + (s - 18) * k / span, 1, 1, ux_mix(T_BG, T_MID, 40));
+        /* (v3.3.25) THE DOTTED CROSSING IS GONE. It was ten 1 px rects and their blend, drawn to say what PING-PONG
+         * means when both beads are at the ends -- but the two lanes and the two beads in antiphase already say it,
+         * and the diagonal is what made the badge read as a scratched plate at 22 px. Twelve bytes of constants and
+         * the loop's code come back to the app area, which is what the XIP floor needed; the geometry it left is
+         * the model: two lanes, one echo in one lane at a time. */
+        (void)k;
         cv_rrect(x + 5 + d, y + 6, 4, 5, 2, heat_col(clamp(200 + hot / 2, 140, 250)), T_BG);        /* top lane */
         cv_rrect(x + 5 + dr, y + s - 10, 4, 5, 2, heat_col(clamp(120 + hot / 3, 90, 220)), T_BG);   /* bottom lane */
         break;

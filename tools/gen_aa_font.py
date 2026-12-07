@@ -38,10 +38,10 @@ import aa_raster as ar  # noqa: E402
 FONTS = Path(__file__).resolve().parents[1] / "fonts"
 # (FASE 7) the faces whose bitmap blob is not stored in XIP: LZ4-packed from the packing pass and rebuilt in .bss
 # at boot (tools/gen_lz4_tables.py, firmware/src/lz4_tab.c). Measured on the AC791N link: AF_L_DATA 4 948 -> 4 051.
-PACKED = {"L", "M"}   # (FASE 7) L in .bss, M in .pool: the 96 KiB window has 1 512 B left, the pool 16 672
-#                     (FASE 8/9: S was tried too and 412 B of it pack, but its 8 920 B have nowhere to go --
-#                     .bss is 1 528 B short even after L moves out, the pool is under its 8 KiB floor and the
-#                     RAMTEXT window has 5 832 B; see docs/RELEASE_POLICY.md for the standing numbers)
+PACKED = {"L", "M", "S"}   # (FASE 7) L and M out of XIP; (v3.3.25) S too
+#                     (FASE 8/9 said S had nowhere to go: its 8 920 B did not fit the .bss the 96 KiB window had
+#                     then. v3.3.24 moved DM_PAT into .bss and left 17 664 B there, so the copy fits and leaves
+#                     8 744 -- over the 4 096 floor -- for the 432 B of XIP it gives back. See docs/RELEASE_POLICY.md)
 LOCAL_INTER = os.path.expanduser("~/Library/Fonts/Inter.ttc")   # 4.001: 0 Regular, 10 Medium, 12 SemiBold
 # (v1.5.14) ONLY WHAT THE FIRMWARE DRAWS. The face used to carry (c) deg . A: O: U: a: o: u: (Latin-1) as well, and
 # nothing in firmware/src or in the generated tables ever puts one of those in a string: nine glyphs x four phases of

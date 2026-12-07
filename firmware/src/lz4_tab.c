@@ -99,6 +99,13 @@ uint8_t DSTYLE_B[LZ4_DS_LEN ? LZ4_DS_LEN : 1] __attribute__((section(".lowbuf"))
  * at 4 096. */
 uint8_t DM_PAT_B[LZ4_DM_LEN ? LZ4_DM_LEN : 1];
 _Static_assert(LZ4_DM_LEN == 928, "the drum grids are the whole table the pack promises");
+/* (v3.3.25) THE 26 PX FACE LEAVES XIP. 8 920 B of text bitmaps, the most drawn and least compressible face, pack
+ * to 8 488 -- 432 B of the app area for a copy that lands where the room is since v3.3.24's DM_PAT move left
+ * 17 664 B in the 96 KiB window: 8 920 here, 8 744 left over the 4 096 floor. Same contract as L and M: the pack
+ * pass compiles the bytes, the glyph decoder calls lz4_tables_need() before it reads a cell, and the boot
+ * expansion runs in voices_boot(). */
+uint8_t AF_S_DATA_B[LZ4_AFS_LEN ? LZ4_AFS_LEN : 1];
+_Static_assert(LZ4_AFS_LEN == 8920, "the small face is the whole table the pack promises");
 
 static uint8_t lz4_tab_done;
 
@@ -173,6 +180,9 @@ void lz4_tables_init(void)
     if (LZ4_DM_CLEN)                                  /* (v3.3.24) the drum grids, last in the blob */
         lz4_expand(DM_PAT_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN, LZ4_DM_CLEN);
+    if (LZ4_AFS_CLEN)                                 /* (v3.3.25) the 26 px face, last in the blob */
+        lz4_expand(AF_S_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
+                   + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN, LZ4_AFS_CLEN);
 }
 
 #endif

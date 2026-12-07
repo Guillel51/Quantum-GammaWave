@@ -48,7 +48,12 @@ TABLES = [("FM6_ROMBANK", "LZ4_FM6"),
           # (v3.3.24) the drum grids: the one pointer-free table the XIP audit still found compressible. 928 B of
           # 116 x 8 nibble cells -> 621 B, expanded into .bss by lz4_tables_init(). Appended LAST on purpose: every
           # blob before it keeps the offset it already had in LZ4_TAB_BLOB.
-          ("DM_PAT", "LZ4_DM")]
+          ("DM_PAT", "LZ4_DM"),
+          # (v3.3.25) THE 26 PX FACE, at last. FASE 8/9 left it out because its 8 920 B did not fit the .bss the
+          # window had then; v3.3.24's DM_PAT move left 17 664 B there, so the copy fits with 8 744 to spare over
+          # the 4 096 floor, and the face gives 432 B of XIP back. Appended LAST so every blob before it keeps the
+          # offset it already had in LZ4_TAB_BLOB.
+          ("AF_S_DATA", "LZ4_AFS")]
 
 
 def sections(obj):
