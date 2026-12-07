@@ -3237,7 +3237,7 @@ static int fxicons_main(void)
      * padded so a walk
      * of a pixel or two in any direction still lands inside it */
     static const struct { const char *name; } P[2] = {{"dly"}, {"dly2"}};
-    static const char *const FXS[] = {"fx", "fx_1", "fx_100", "dist", "chorus", "dly", "dly2", "slicer", "slbus",
+    static const char *const FXS[] = {"fx", "fx_1", "fx_100", "dist", "chorus", "dly", "dly2", "dly3", "slicer", "slbus",
                                      "reverb_spring", "reverb_reso", "reverb_cloud", "reverb2", "master", "master_eq"};
     uint32_t k, f, h, n;
     state();
@@ -3333,6 +3333,54 @@ static int fxicons_main(void)
             n += an_box_diff(3 + 59 * (int32_t)f + 5, 13 + 6, 3 + 59 * (int32_t)f + 5 + 12, 13 + 6 + 12);
         snprintf(what, sizeof what, "%s: the four card icons do not move between frames", FXS[k]);
         an_check(what, n == 0u, n);
+    }
+    /* (v3.3.23) FRAME BY FRAME ON THE THREE DELAY PAGES. The badges of 1/3, 2/3 and 3/3 switched their lit step on
+     * for four frames and off for twelve and took their heat from the repeat counter, so every echo ticked the whole
+     * plate and the tunnel strobed. Each frame now carries its own graded light. This walks eight frames one repeat
+     * forward and asks two things of the plate: that it never changes more than a third of itself between two
+     * consecutive frames (a strobe changes most of it), and that it does change, because the bus is running. Silence
+     * is the other half, and the check above already holds it: five frames, the same pixels. */
+    {   static const char *const DLYS[] = {"dly", "dly2", "dly3"};
+        uint32_t d;
+        for (d = 0; d < sizeof DLYS / sizeof DLYS[0]; d++) {
+            unsigned sl = S_COUNT;
+            uint32_t lo = 0xFFFFFFFFu, hi = 0, moved = 0;
+            char whatd[96];
+            for (f = 0; f < S_COUNT; f++)
+                if (!strcmp(S_NAME[f], DLYS[d])) { sl = f; break; }
+            if (sl >= S_COUNT) continue;
+            setup(sl);
+            song.g[G_DMIX] = 90;
+            fx_dly_armed = 1;
+            pal(UI_QUANTUM_INDEX);
+            fx_dly_gen = 1;
+            fx_dly_frac = 0;
+            for (h = 0; h < 80u; h++)              /* let the page's touch pulse (dly_hit) run out first */
+                draw(sl);
+            an_shot();
+            for (h = 0; h < 8u; h++) {
+                uint32_t e;
+                fx_dly_frac = (uint16_t)(32u * h);
+                fx_dly_gen = 1u + h / 4u;
+                fm1_ms += 40u;
+                draw(sl);
+                e = an_box_diff(AN_EMB_X0, AN_EMB_Y0, AN_EMB_X1, AN_EMB_Y1);
+                if (e < lo) lo = e;
+                if (e > hi) hi = e;
+                moved += e;
+                an_shot();
+            }
+            printf("fxanim: %s: the badge changes %u..%u px between consecutive frames\n", DLYS[d], lo, hi);
+            snprintf(whatd, sizeof whatd, "%s: the badge breathes, none of eight frames strobes it", DLYS[d]);
+            /* (v3.3.23) AND NO FRAME OF THE EIGHT REPEATS. The pass this replaced measured 0..84 px: some pairs of
+             * consecutive frames were the same picture (the lit step off, the heat on a counter that had not moved)
+             * and the next pair jumped -- still, then a tick, which is what a strobe is made of. `lo > 0` is the
+             * property: while the bus is running, every frame differs from the one before it. */
+            an_check(whatd, moved > 0u && lo > 0u && hi <= 160u, hi);
+            fx_dly_armed = 0;
+        }
+        fx_dly_gen = 2;
+        fx_dly_frac = 0;
     }
     {   /* (2.37.0) THE CARD'S SPARK MOVES INSIDE ITS CELL AND NOWHERE ELSE. The glyphs of an effect page's cards
          * now carry one lit step on their foot while the page's bus carries signal (icons.c, cv_icon_card). The

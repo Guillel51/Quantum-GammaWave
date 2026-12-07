@@ -5951,6 +5951,10 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
             dx = wid * (reach / (n + 3)) / 254;
         if (hb > 30)
             hb = 30;                                    /* (FASE 1 FX) inside the room: a bead never leaves the rails */
+        hb &= ~1;                                       /* (v3.3.23) an even height: the measured peak's last bit
+                                                         * moved the bead's top row up and down every frame (the
+                                                         * page's own shimmer). Two-pixel steps read as the level it
+                                                         * is; one-pixel ones read as noise. */
         yl = clamp(cy - hb - (second ? pit * f / 220 : 0) + wob + jit, 4, graph_ht - 6);   /* the left lane */
         yr = clamp(cy + hb + (second ? pit * f / 220 : 0) - wob + jit, 4, graph_ht - 6);   /* the right lane */
         s = 3 + f / 200;                                /* perspective: the near beads read bigger */
@@ -5988,8 +5992,14 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         cv_rect(xh - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 60));
     }
     /* (3.3.4) the badge, in the corner the train leaves free, lit by the repeat the bus is on */
+    /* (v3.3.23) THE BADGE'S HEAT WALKS WITH THE WINDOW, NOT BY STEPS. `gen * 18` jumped the whole plate 18 levels on
+     * the frame a repeat began -- a visible tick at every echo, once per delay time. The fraction of the window is
+     * the same quantity the playhead already reads, so the heat now rises across the window it belongs to and the
+     * emblem brightens with the train instead of in time with the counter. */
     fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
-              song.g[G_DMIX] > 0 ? clamp(90 + (int32_t)fx_dly_gen * 18, 0, 255) : 0);
+              song.g[G_DMIX] > 0
+                  ? clamp(90 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 18u >> 8), 0, 255)
+                  : 0);
 }
 
 /* (FASE 1 FX, 2026-12-06) DLY 3: THE SAME BUS FROM ABOVE. This page carries the MODEL (ANALOG / DIGITAL,
@@ -6040,12 +6050,12 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
         int32_t i, bx = x1 + 2, q;
         for (i = 0; i < 3; i++) {
             q = 26 - i * 5;
+            int32_t heat = clamp(120 + i * 26 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 12u >> 8),
+                                 40, 240);              /* (v3.3.23) the same ramp as the badge above */
             if (warm)
-                cv_rrect(bx + i, cy - q / 2, q, q, q / 3, T_BG,
-                         ux_mix(T_BG, heat_col(clamp(120 + i * 26 + (int32_t)fx_dly_gen * 12, 40, 240)), 80));
+                cv_rrect(bx + i, cy - q / 2, q, q, q / 3, T_BG, ux_mix(T_BG, heat_col(heat), 80));
             else
-                cv_frame(bx + i, cy - q / 2, q, q,
-                         ux_mix(T_BG, heat_col(clamp(120 + i * 26 + (int32_t)fx_dly_gen * 12, 40, 240)), 80));
+                cv_frame(bx + i, cy - q / 2, q, q, ux_mix(T_BG, heat_col(heat), 80));
         }
     }
     fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,

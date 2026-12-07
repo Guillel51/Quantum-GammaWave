@@ -119,23 +119,32 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
          * so the page could no longer be read as "which repeat is sounding". The spacing is proportional now -- four
          * frames at 16, 13, 10 and 7 px inside the same plate -- and the lit one is drawn in the accent as well as
          * in its own heat, so the step is visible at 22 px from arm's length instead of being a one-pixel flicker. */
+        /* (v3.3.23) THE TRAIN BREATHES, IT NO LONGER BLINKS. `< 4` of 16 turned the step on for four frames and
+         * off for twelve: at 25 fps that is a strobe on a 22 px square, not a repeat travelling down the tunnel
+         * (the owner's "parpadeo"). Each frame now carries its own graded brightness -- a triangle over the same
+         * sixteen-frame period, so the light rises for eight frames and falls for eight, one pass per frame and no
+         * on/off edge. The foot's accent is graded with it, so the step is read as movement and not as a flash. */
         for (i = 0; i < 4; i++) {
             int32_t q = s - 6 - i * 3, x0 = x + (s - q) / 2, y0 = y + (s - q) / 2;
-            int32_t g = heat_col(clamp(110 + i * 30 + hot / 3, 40, 245));
-            cv_frame(x0, y0, q, q, g);
-            if (hot > 8 && (((uint32_t)ph + (uint32_t)i * 16u) & 15u) < 4u) {
-                cv_frame(x0, y0, q, q, heat_col(clamp(150 + i * 30 + hot / 3, 60, 250)));   /* the train */
-                cv_rect(x0 + 1, y0 + q - 2, q - 2, 1, ux_mix(g, T_ACCENT, 55));              /* and its lit foot */
-            }
+            uint32_t t4 = ((uint32_t)ph + (uint32_t)i * 16u) & 15u;
+            int32_t ramp = t4 < 8u ? (int32_t)t4 : 15 - (int32_t)t4;   /* 0..7, a breath */
+            int32_t g = clamp(110 + i * 30 + hot / 3, 40, 245);
+            if (hot > 8)
+                g = clamp(g + ramp * 4, 60, 250);
+            cv_frame(x0, y0, q, q, heat_col(g));
+            if (hot > 8)
+                cv_rect(x0 + 1, y0 + q - 2, q - 2, 1, ux_mix(T_BG, T_ACCENT, 18 + ramp * 6));   /* its foot, graded */
         }
         break;
     }
     case 11:                                                     /* ANALOG: the same tunnel, rounded and warm */
         for (i = 0; i < 3; i++) {
             int32_t q = s - 7 - i * 4, x0 = x + (s - q) / 2, y0 = y + (s - q) / 2, g;
+            uint32_t t6 = ((uint32_t)ph + (uint32_t)i * 21u) & 31u;
+            int32_t ramp = t6 < 16u ? (int32_t)t6 : 31 - (int32_t)t6;   /* 0..15 over twice the period */
             g = clamp(150 + i * 26 + hot / 3, 60, 245);
-            if (hot > 8 && (((uint32_t)ph + (uint32_t)i * 21u) & 31u) < 6u)
-                g = clamp(g + 18, 60, 250);                        /* the same train, slower and warmer */
+            if (hot > 8)                                                /* (v3.3.23) the same breath, not a gate */
+                g = clamp(g + ramp * 2, 60, 250);
             cv_rrect(x0, y0, q, q, q / 3, T_BG, heat_col(g));
         }
         break;
@@ -181,10 +190,20 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
         cv_line(x + s / 2, y + s / 2, x + s - 4, y + 6, heat_col(clamp(140 + hot / 3, 60, 245)));
         break;
     case 12: {                                                   /* PING-PONG: two lanes, the echo crossing */
-        int32_t t = (int32_t)((ph & 63u) < 32u ? (ph & 31u) * 2u : (63u - ph) * 2u), d = t * (s - 14) / 62;
+        /* (v3.3.23) TWO BEADS, ONE PER LANE, MOVING OPPOSITE WAYS. One bead sliding along the top lane and jumping
+         * back was the picture of a delay that pings between two places; a repeat is one echo in one lane at a time,
+         * so the pair now travels in antiphase and the lane the echo is on is the lit one. The dotted diagonal is
+         * the crossing itself, so the model reads even on the frames where both beads sit at the ends. */
+        uint32_t half = 32u, ph32 = (uint32_t)ph & 63u;
+        int32_t t = (int32_t)(ph32 < half ? ph32 : 63u - ph32), span = s - 14;
+        int32_t d = t * span / 31, dr = (int32_t)(half - t) * span / 31;
+        int32_t k;
         cv_rect(x + 5, y + 8, s - 10, 1, T_MID);
         cv_rect(x + 5, y + s - 9, s - 10, 1, T_MID);
-        cv_rrect(x + 5 + d, y + 6, 4, 5, 2, heat_col(clamp(200 + hot / 2, 140, 250)), T_BG);
+        for (k = 0; k < span; k += 3)                             /* the crossing, dotted so no lane is confused for it */
+            cv_rect(x + 5 + k, y + 9 + (s - 18) * k / span, 1, 1, ux_mix(T_BG, T_MID, 40));
+        cv_rrect(x + 5 + d, y + 6, 4, 5, 2, heat_col(clamp(200 + hot / 2, 140, 250)), T_BG);        /* top lane */
+        cv_rrect(x + 5 + dr, y + s - 10, 4, 5, 2, heat_col(clamp(120 + hot / 3, 90, 220)), T_BG);   /* bottom lane */
         break;
     }
     case 0:                                                      /* ROOM: the room, and its ripples */
