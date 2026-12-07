@@ -2767,7 +2767,6 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
         int32_t yy = mid - (v < -amp ? -amp : v > amp ? amp : v);
         int32_t xx = x0 + (x1 - x0 - 1) * i / 96;
         if (i) {
-            cv_line_t(px, py + 2, xx, yy + 2, ux_mix(T_BG, c, 45), 1);         /* the shadow it casts */
             cv_line_t(px, py - 1, xx, yy - 1, ux_mix(c, T_TEXT, 45), 1);       /* and the crest above */
             cv_line_t(px, py, xx, yy, c, 2);                                   /* the ribbon itself */
         }
@@ -2870,15 +2869,8 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
         px[i] = x;
         py[i] = base - hh - 2;                        /* the peak's own height, for the response below */
     }
-    for (i = 0; i < 2; i++) {                          /* the formant envelope: the voice's outline through its peaks */
-        int32_t a = px[i], b2 = px[i + 1], ya = py[i], yb = py[i + 1], xx;
-        cv_line_t(a, ya, b2, yb, ux_mix(T_TEXT, c, 35), 1);
-        for (xx = a; xx < b2; xx++)                    /* and the body under it, so the space between the peaks is
-                                                        * the spectrum and not a hole: the interpolation is the
-                                                        * straight line the outline already draws */
-            cv_rect(xx, ya + (yb - ya) * (xx - a) / (b2 - a > 0 ? b2 - a : 1), 1, base - (ya + (yb - ya) * (xx - a) / (b2 - a > 0 ? b2 - a : 1)),
-                    ux_mix(T_BG, c, 26));
-    }
+    for (i = 0; i < 2; i++)                           /* the formant envelope: the voice's outline through its peaks */
+        cv_line_t(px[i], py[i], px[i + 1], py[i + 1], ux_mix(T_TEXT, c, 40), 1);
     cv_rect(x0, base + 1, 200, 1, ux_mix(T_BG, c, 16));    /* the axis the three sit on (the labels below it
                                                             * are the page's own: y 122 is past the panel) */
 }
@@ -2906,7 +2898,6 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
         hh = 3 + (int32_t)((h >> 24) & 7u) * (dens + 2) / 9;
         cv_rect(bx, 42 - hh, 10, hh, c);                                     /* the face */
         cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, dens > 84 ? 66 : 46));   /* its top face */
-        cv_rect(bx + 10, 42 - hh - 3, 2, hh + 3, ux_mix(c, T_BG, 45));       /* the side away from the light */
     }
     cv_rect(x0 - 2, 46, 208, 1, T_RAISE);
     cv_rect(x0 - 2, 49, 208, 1, ux_mix(T_BG, c, 14));                        /* its far edge, for depth */
@@ -2915,7 +2906,6 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
         uint16_t col = heat_col(200u - (uint32_t)i * 24u);
         cv_rect(bx, 62 - hh, 30, hh, col);
         cv_rect(bx + 2, 62 - hh - 3, 30, 3, ux_mix(col, T_TEXT, 40));
-        cv_rect(bx + 30, 62 - hh - 3, 2, hh + 3, ux_mix(col, T_BG, 50));
     }
     for (i = 0; i < 14; i++) {                           /* the SVF: a knee at FREQ, PEAK's bump on it */
         int32_t hh = i <= k ? 24 : 3, bx = x0 + i * 15;
