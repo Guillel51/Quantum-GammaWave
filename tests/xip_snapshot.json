@@ -13,7 +13,7 @@
   ".shstrtab": 115,
   ".strtab": 38327,
   ".symtab": 55104,
-  ".text": 577484,
+  ".text": 577692,
   "NULL": 0
  },
  "symbols": {
@@ -5575,7 +5575,7 @@
   },
   "fx_emblem": {
    "kind": "FUNC",
-   "size": 2774
+   "size": 2924
   },
   "fx_emblem.cyc": {
    "kind": "OBJECT",
@@ -6399,7 +6399,7 @@
   },
   "graph_dly_train": {
    "kind": "FUNC",
-   "size": 1778
+   "size": 1842
   },
   "graph_drift": {
    "kind": "FUNC",
@@ -6415,7 +6415,7 @@
   },
   "graph_echo": {
    "kind": "FUNC",
-   "size": 928
+   "size": 926
   },
   "graph_ecosys": {
    "kind": "FUNC",
@@ -12635,7 +12635,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.3.21: +0 B; the change is the geometry of two emblem calls. 3122 B free, 574 above the 2560 floor.",
+  "accepted_below_ideal": "v3.3.23: the DELAY badges' graded light and the two-lane ping-pong icon cost 208 B of .text, absorbed by the image's rounding (XIP free stays 3122 B, 574 B over the reserve floor)",
   "free": 3122,
   "ideal": 4096,
   "under_ideal": 974
