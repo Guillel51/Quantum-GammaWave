@@ -1300,13 +1300,16 @@ static void setup(int s)
         TSEL->p[P_ROOT] = 0; TSEL->nheld = 3; TSEL->held[0] = 48; TSEL->held[1] = 52; TSEL->held[2] = 55;
         go_title("TUNE"); break;
     case S_SHIFT: TSEL->p[P_SOFS] = -3; TSEL->p[P_POFS] = 7; go_title("SHIFT"); break;
-    case S_ARP:                              /* (FASE 3) an arp that is really running: three keys held, UPDN over two
-                                              * octaves, the route's fifth step sounding (64), so the screen draws
-                                              * its keyboard, route and meters from state, not from a pattern */
+    case S_ARP:                              /* (v3.3.31) an arp that is really running, and a chord the page can
+                                              * name: E4 G4 C5 held is C major in its first inversion (C/E, one
+                                              * note in the bass), UPDN over two octaves, E4 sounding — E4 is
+                                              * list slot 4 while the counters point at slot 5, so the playhead
+                                              * and the note disagree and the true playhead shows it */
         TSEL->p[P_AMODE] = AM_UPDN; TSEL->p[P_ARATE] = 2; TSEL->p[P_AOCT] = 2; TSEL->p[P_AGATE] = 80;
         TSEL->p[P_ASWING] = 25; TSEL->p[P_APROB] = 100; TSEL->p[P_AHOLD] = 0; TSEL->p[P_AORDER] = 0;
-        TSEL->nheld = 3; TSEL->held[0] = 48; TSEL->held[1] = 52; TSEL->held[2] = 55;
-        TSEL->arp_idx = 5; TSEL->arp_note = 64; TSEL->arp_ch[0] = TSEL->arp_ch[1] = TSEL->arp_ch[2] = 0;
+        TSEL->nheld = 3; TSEL->held[0] = 52; TSEL->held[1] = 55; TSEL->held[2] = 60;
+        TSEL->arp_idx = 5; TSEL->arp_note = 64; TSEL->arp_ch[0] = 64; TSEL->arp_ch[1] = 67; TSEL->arp_ch[2] = 72;   /* the three voices it is sounding now */
+        TSEL->arp_walk = 4;
         TSEL->arp_pos = div_samples(2) / 3;              /* (FASE 8) a third into the step, gate still open */
         TSEL->arp_off = div_samples(2) * 80 / 128 - TSEL->arp_pos / 2;
         go_title("ARP"); break;

@@ -2017,34 +2017,97 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
  * are down, the route strip lists the notes the arp built (sorted or as played, over OCT octaves) and
  * marks the place arp_pick took this step, and the three meters are GATE, SWING and PROB as stored.
  * A page with the arp off says so and draws no route. */
-static void arp_key(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t face, uint16_t brd)
+/* (v3.3.31) THE CHORD THE PLAYER IS HOLDING, NAMED. The ARP page drew one thing at a time: the keyboard lit
+ * what was down, but nothing said WHICH chord it was, what its root was, which note was in the bass or how many
+ * notes it had, and the route mixed what the arp built with what the arp was sounding. This page separates the
+ * two: the input is the chord, named from its own pitch classes, and the output is the note the arp is playing.
+ * The name is a template match over the twelve pitch classes (triads, sevenths and sixths): exact masks only, so
+ * a chord the table does not know is named by nothing at all instead of by a guess. */
+static const char *const ARP_SUF[] = {"", "m", "dim", "aug", "sus2", "sus4", "7", "maj7", "m7", "dim7", "m7b5", "6", "m6"};
+static const uint16_t ARP_TMP[] = {0x091, 0x089, 0x049, 0x111, 0x085, 0x0A1, 0x491, 0x891, 0x489, 0x249, 0x449, 0x291, 0x289};
+#define ARP_NTMP 13u
+/* the chord of the held notes: 1 when it has a name, with its root pitch class and the inversion the bass makes
+ * (0 root position, 1 first inversion, ...). `bass` is the lowest note held, in MIDI. */
+static int arp_chord_name(const track_t *t, char *nm, size_t sz, uint32_t *root, uint32_t *inv, int32_t *bass)
 {
-    /* (v1.12.11) A KEY WITH A LIGHT ON IT. The face was one flat colour and a two-line contour, so the fourteen
-     * naturals read as grey rectangles and the accidentals as five loose chips. Three bands from the lit top to
-     * the shaded body give each key the same ramp SCL's keybed uses, and the bottom and right edges keep the
-     * contour: the keybed now reads as one instrument instead of fourteen buttons. */
-    int32_t k, n = h >= 12 ? 3 : 2, bh = h / n;
-    for (k = 0; k < n; k++)
-        cv_rect(x, y + k * bh, w, k == n - 1 ? h - bh * (n - 1) : bh, ux_mix(face, brd, 30 - k * 15));
-    cv_rect(x, y + h - 1, w, 1, brd);
-    cv_rect(x + w - 1, y, 1, h, brd);
+    uint32_t pc[16], n = 0, m = 0, i, j, k;
+    int32_t lo = 128;
+    for (i = 0; i < t->nheld && i < 16u; i++) {
+        uint32_t p = t->held[i] % 12u, x;
+        if ((int32_t)t->held[i] < lo)
+            lo = t->held[i];
+        if ((m >> p) & 1u)
+            continue;
+        m |= 1u << p;
+        for (x = n; x > 0u && pc[x - 1u] > p; x--)     /* ascending, so the root search starts at the lowest one */
+            pc[x] = pc[x - 1u];
+        pc[x] = p, n++;
+    }
+    *bass = n ? lo : 0;
+    if (!n)
+        return 0;
+    for (i = 0; i < n; i++) {
+        uint32_t r = pc[i], rel = 0, b, d, v;
+        for (j = 0; j < n; j++)
+            rel |= 1u << ((pc[j] + 12u - r) % 12u);
+        for (k = 0; k < ARP_NTMP; k++) {
+            if (rel != ARP_TMP[k])
+                continue;
+            b = (uint32_t)((lo % 12 + 12 - (int32_t)r) % 12);
+            d = 0;
+            for (v = 0; v < 12u; v++)                  /* the bass's degree in the chord's own stack */
+                if (rel & (1u << v)) {
+                    if (v == b)
+                        break;
+                    d++;
+                }
+            str_cpy(nm, N_NOTE[r], sz);
+            str_cpy(nm + str_len(nm), ARP_SUF[k], sz - str_len(nm));
+            *root = r, *inv = d;
+            return 1;
+        }
+    }
+    return 0;
 }
-/* (FASE 3) the three read-only meters under ARP's route: label and value on one row, a 3 px bar two rows under
- * them. The label was T_DIM on SURF and the bar 5 px tall starting at y + 14, which put its foot on the footer's
- * own row: the panel's last line read as text crossed by three bars. The label is T_MID now, the value T_TEXT,
- * and the bar is 3 px at y + 13, clear of both. */
-static void arp_meter(int32_t x, int32_t y, const char *lab, int32_t v, int32_t max, uint16_t c)
+/* a note as "C#4": its name and its octave, in the 8 B slot the caller hands over */
+static void arp_note_str(char *b, int32_t note)
 {
-    char b[8];
-    int32_t pct = (v * 100 + max / 2) / max, w = v * 50 / max;
-    cv_text(x, y, &AF_S, lab, T_MID);
-    fmt_int(b, pct);
-    str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
-    cv_text_r(x + 62, y, &AF_S, b, T_TEXT, T_SURF);
-    cv_rect(x, y + 13, 50, 3, T_RAISE);
-    if (w > 0)
-        cv_rect(x, y + 13, w < 2 ? 2 : w, 3, c);
+    b[0] = 0;
+    if (note <= 0)
+        return;
+    str_cpy(b, N_NOTE[(uint32_t)note % 12u], 8);
+    fmt_int(b + str_len(b), note / 12 - 1);
 }
+/* the note the NEXT step will pick, when the mode lets it be known before it happens: -1 when it cannot (RND
+ * rolls its coin on the step itself, CHORD sounds the whole list at once, TRANS follows the keys) */
+static int32_t arp_next_note(const track_t *t, const uint32_t *list, uint32_t len, uint32_t m)
+{
+    if (!len || m == AM_TRNS || m == AM_RND || m == AM_CHORD)
+        return -1;
+    if (m == AM_WALK)
+        return (int32_t)list[t->arp_walk < len ? t->arp_walk : len - 1u];
+    return (int32_t)list[arp_step_index(m, t->arp_idx, len) % len];
+}
+static uint32_t arp_route_now(const track_t *t, uint32_t len);
+/* the list slot being sounded right now, taken from the note itself: the same place the formula points at when
+ * the two agree, and otherwise the slot whose note IS the one the synth is playing. 0xFFFFFFFF when nothing is
+ * sounding or the place is not knowable (RND before its first pick). */
+static uint32_t arp_true_cur(const track_t *t, const uint32_t *list, uint32_t len)
+{
+    uint32_t i, cand, fallback = 0xFFFFFFFFu;
+    if (!len || !t->arp_note)
+        return 0xFFFFFFFFu;
+    cand = arp_route_now(t, len);
+    for (i = 0; i < len; i++)
+        if (list[i] == (uint32_t)t->arp_note) {
+            if (i == cand)
+                return i;
+            if (fallback == 0xFFFFFFFFu)
+                fallback = i;
+        }
+    return fallback;
+}
+
 /* the place in the route this step took: the same formulas arp_pick uses, with arp_idx having already
  * advanced one past the pick. RND cannot be known before it is drawn (a sentinel), CHORD takes all. */
 static uint32_t arp_route_now(const track_t *t, uint32_t len)
@@ -2068,8 +2131,8 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     uint32_t i, j, o, m = (uint32_t)clamp(t->p[P_AMODE], 0, 15), oct = (uint32_t)clamp(t->p[P_AOCT], 1, 4);
     uint32_t len = 0, list[64], cnt, cur, start = 0, nh = t->nheld;
     int32_t gate = clamp(t->p[P_AGATE], 1, 127), swing = clamp(t->p[P_ASWING], 0, 100);
-    int32_t prob = clamp(t->p[P_APROB], 0, 127), base, lo = 128, hi = -1;
-    char b[24], q[10];
+    int32_t prob = clamp(t->p[P_APROB], 0, 127), base, lo = 128, hi = -1, bass = 0;
+    char b[24], q[10], b2[12];
 
     for (i = 0; i < nh; i++) {
         list[len++] = t->held[i];
@@ -2090,7 +2153,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     if (m == AM_UP8 && len && len < 64u)
         list[len++] = (uint32_t)clamp((int32_t)list[0] + 12 * (int32_t)oct, 0, 127);
     if (m == AM_TRNS || !m) len = 0;
-    cur = arp_route_now(t, len);
+    cur = arp_true_cur(t, list, len);        /* the slot that is really sounding, not the formula's */
 
     /* header: the mode and whether the keys are being held or latched */
     str_cpy(b, "ARP  ", sizeof b);
@@ -2104,95 +2167,85 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     scl_head(b, q, t->p[P_AHOLD] ? T_ACCENT : nh ? T_MID : T_DIM);
     cv_rect(12, 17, 216, 1, T_LINE);
 
-    /* the keyboard: two octaves around the keys held, so what is down is always on it */
-    base = lo < 128u ? (int32_t)(lo / 12u) * 12 : 48;
-    if (hi >= 0 && hi > base + 23)
-        base = (int32_t)(hi / 12u) * 12 - 12;
-    base = clamp(base, 0, 104);
-    for (o = 0; o < 2u; o++)
-        for (i = 0; i < 7u; i++) {
-            int32_t note = base + (int32_t)(12u * o) + WN[i], x = 14 + (int32_t)(7u * o + i) * 15;
-            uint32_t k;
-            int down = 0, snd = note == (int32_t)t->arp_note;
-            for (k = 0; k < nh; k++)
-                if (t->held[k] == note) down = 1;
-            for (k = 0; k < 3u; k++)
-                if (t->arp_ch[k] && t->arp_ch[k] == note) snd = 1;
-            arp_key(x, 20, 14, 39, snd ? T_ACCENT : down ? T_THEME : ux_mix(T_KEYW, T_BG, 20),
-                    snd ? T_TEXT : down ? T_THEME : ux_mix(T_KEYW, T_BG, 58));
-            /* (FASE 3) the name on the key's foot, in the ink the face takes: T_DIM on a light key left the
-             * letters as grey on grey. Every one of the fourteen white keys is named, held or not. */
-            cv_text_in(x, 46, 14, &AF_S, N_NOTE[(uint32_t)note % 12u],
-                       snd ? T_INK : ux_mix(T_KEYW, T_BG, down ? 96 : 88),
-                       snd ? T_ACCENT : down ? T_THEME : ux_mix(T_KEYW, T_BG, 20));
-        }
-    for (o = 0; o < 2u; o++)
-        for (i = 0; i < 5u; i++) {
-            int32_t note = base + (int32_t)(12u * o) + BK[i];
-            int32_t x = 14 + (int32_t)(7u * o + BW[i] + 1u) * 15 - 5;
-            uint32_t k;
-            int down = 0, snd = note == (int32_t)t->arp_note;
-            for (k = 0; k < nh; k++)
-                if (t->held[k] == note) down = 1;
-            for (k = 0; k < 3u; k++)
-                if (t->arp_ch[k] && t->arp_ch[k] == note) snd = 1;
-            arp_key(x, 20, 11, 22, snd ? T_ACCENT : down ? T_THEME : T_KEYB,
-                    snd ? T_TEXT : down ? T_THEME : ux_mix(T_KEYB, T_TEXT, 26));
-            /* (FASE 3) AND THE FIVE ACCIDENTALS ARE NAMED. A 9 px key has no room for "C#" on one line, so the
-             * letter sits on the key's head and its sharp under it: the two rows of the small face fit the 25 px
-             * key, and both of them are in the ink that reads on the key's own face. */
-            {
-                uint16_t kc = snd ? T_INK : down ? T_THEME : ux_mix(T_KEYB, T_TEXT, 78);
-                char nn[2] = {N_NOTE[(uint32_t)note % 12u][0], 0};
-                /* (v1.12.11) 11 px wide and two rows 1 px apart from the key's edges: the letter and its sharp
-                 * used to sit 10 px below it on a 9 px face with a blank row in between, which read as two
-                 * unrelated glyphs floating over the naturals. */
-                cv_text_in(x, 20, 11, &AF_S, nn, kc, snd ? T_ACCENT : down ? T_THEME : T_KEYB);
-                cv_text_in(x, 30, 11, &AF_S, "#", kc, snd ? T_ACCENT : down ? T_THEME : T_KEYB);   /* 1 px clear of the letter's last row */
+    /* ---- INPUT: the chord itself, named, with its root, bass, inversion and size ---- */
+    cv_rect(116, 22, 1, 44, T_LINE);                    /* the wall between what goes in and what comes out */
+    cv_text(10, 18, &AF_S, "IN", T_MID);
+    cv_text(122, 18, &AF_S, "OUT", T_MID);
+    {
+        char cn[16], bs[8];
+        uint32_t root = 0, inv = 0, named;
+        named = (uint32_t)arp_chord_name(t, cn, sizeof cn, &root, &inv, &bass);
+        arp_note_str(bs, bass);
+        if (named) {                                    /* a slash chord names its bass: C/E */
+            if (inv) {
+                str_cpy(cn + str_len(cn), "/", sizeof cn - str_len(cn));
+                str_cpy(cn + str_len(cn), N_NOTE[(uint32_t)bass % 12u], sizeof cn - str_len(cn));
+            }
+            cv_text(10, 30, &AF_M, cn, T_TEXT);
+            cv_text(10, 48, &AF_S, "ROOT ", T_MID);
+            cv_text(10 + text_w(&AF_S, "ROOT "), 48, &AF_S, N_NOTE[root], T_TEXT);
+            cv_text(58, 48, &AF_S, "BASS ", T_MID);
+            cv_text(58 + text_w(&AF_S, "BASS "), 48, &AF_S, bs, T_TEXT);
+            cv_text(10, 58, &AF_S, "INV ", T_MID);
+            if (inv) {
+                fmt_int(q, (int32_t)inv);
+                str_cpy(q + str_len(q), "st", sizeof q - str_len(q));
+            } else {
+                str_cpy(q, "ROOT", sizeof q);
+            }
+            cv_text(10 + text_w(&AF_S, "INV "), 58, &AF_S, q, T_TEXT);
+            fmt_int(b2, cnt > 1u ? (int32_t)cnt : 1);
+            str_cpy(b2 + str_len(b2), cnt > 1u ? " NOTES" : " NOTE", sizeof b2 - str_len(b2));
+            cv_text(58, 58, &AF_S, b2, T_TEXT);
+        } else {                                        /* no name: it is still the input, so its size is */
+            cv_text(10, 30, &AF_M, nh ? "?" : "--", nh ? T_MID : T_DIM);
+            cv_text(10, 48, &AF_S, nh ? "NO NAME" : "NO KEYS", T_DIM);
+            if (nh) {
+                cv_text(10, 58, &AF_S, "BASS ", T_MID);
+                cv_text(10 + text_w(&AF_S, "BASS "), 58, &AF_S, bs, T_TEXT);
+                fmt_int(b2, (int32_t)cnt);
+                str_cpy(b2 + str_len(b2), cnt > 1u ? " NOTES" : " NOTE", sizeof b2 - str_len(b2));
+                cv_text(62, 70, &AF_S, b2, T_TEXT);
             }
         }
-
-    /* the route: the notes the arp built, in the order the list holds them, and the one playing now */
-    cv_text(14, 59, &AF_S, "ROUTE", T_MID);
-    if (t->arp_note) {                                  /* (FASE 8) what it is sounding right now, as note names */
-        char s[24];
-        uint32_t k;
-        s[0] = 0;
-        str_cpy(s, N_NOTE[t->arp_note % 12u], sizeof s);
-        fmt_int(s + str_len(s), (int32_t)t->arp_note / 12 - 1);
-        for (k = 0; k < 3u; k++)
-            if (t->arp_ch[k] && str_len(s) < sizeof s - 4u) {
-                str_cpy(s + str_len(s), " ", sizeof s - str_len(s));
-                str_cpy(s + str_len(s), N_NOTE[t->arp_ch[k] % 12u], sizeof s - str_len(s));
-                fmt_int(s + str_len(s), (int32_t)t->arp_ch[k] / 12 - 1);
-            }
-        cv_text(56, 59, &AF_S, s, T_ACCENT);
     }
-    if (len && m == AM_CHORD)
-        cv_text_r(226, 59, &AF_S, "ALL", T_MID, T_SURF);
-    else if (len && m == AM_RND)
-        cv_text_r(226, 59, &AF_S, "RND", T_MID, T_SURF);
-    else if (len) {
-        fmt_int(q, (int32_t)(cur < len ? cur + 1u : 0u));
-        str_cpy(q + str_len(q), "/", sizeof q - str_len(q));
-        fmt_int(q + str_len(q), (int32_t)len);
-        cv_text_r(226, 59, &AF_S, q, T_MID, T_SURF);
-    } else
-        cv_text_r(226, 59, &AF_S, m == AM_TRNS ? "TRNS" : m ? "NO KEYS" : "OFF", T_DIM, T_SURF);
+    /* ---- OUTPUT: what the arpeggiator is actually playing, and its next step only when it can be known ---- */
+    {
+        char n[8], nv[24];
+        uint32_t k;
+        arp_note_str(n, (int32_t)t->arp_note);
+        cv_text(122, 30, &AF_M, t->arp_note ? n : "--", t->arp_note ? T_ACCENT : T_DIM);
+        nv[0] = 0;
+        for (k = 0; k < 3u; k++)
+            if (t->arp_ch[k]) {
+                if (nv[0])
+                    str_cpy(nv + str_len(nv), " ", sizeof nv - str_len(nv));
+                arp_note_str(nv + str_len(nv), (int32_t)t->arp_ch[k]);
+            }
+        cv_text(122, 48, &AF_S, "VOICES ", T_MID);
+        cv_text(122 + text_w(&AF_S, "VOICES "), 48, &AF_S, nv[0] ? nv : "--", nv[0] ? T_TEXT : T_DIM);
+        {
+            int32_t nx = arp_next_note(t, list, len, m);
+            if (nx >= 0) {                              /* only a mode whose next pick is known beforehand */
+                char nb[8];
+                arp_note_str(nb, nx);
+                cv_text(122, 58, &AF_S, "NEXT ", T_MID);
+                cv_text(122 + text_w(&AF_S, "NEXT "), 58, &AF_S, nb, T_ACCENT);
+            }
+        }
+    }
+    /* ---- ROUTE: the notes the arp built, with a playhead that is the one sounding ---- */
     if (len) {
         if (cur < len && cur >= 8u)
             start = cur - 7u;
         for (i = 0; i < 8u && start + i < len; i++) {
             uint32_t idx = start + i, note = list[idx];
             int on = m == AM_CHORD || idx == cur;
-            int32_t x = 10 + (int32_t)i * 25, cy = 74;
+            int32_t x = 10 + (int32_t)i * 25, cy = 85;
             char n[6];
-            str_cpy(n, N_NOTE[note % 12u], sizeof n);
-            fmt_int(n + str_len(n), (int32_t)note / 12 - 1);
+            arp_note_str(n, (int32_t)note);
             cv_rrect(x, cy, 24, 13, 2, on ? T_ACCENT : T_RAISE, T_SURF);
-            /* (FASE 3) what the synth is sounding THIS step, not only the arp's place in the list: the note and
-             * the three voices of a chord are marked on their chips, so the route and the keyboard tell the same
-             * story at the same instant. */
+            /* what the synth is sounding THIS step: the note and the three voices are framed on their chips */
             if (note == (uint32_t)t->arp_note || note == (uint32_t)t->arp_ch[0] ||
                 note == (uint32_t)t->arp_ch[1] || note == (uint32_t)t->arp_ch[2]) {
                 cv_rect(x, cy, 24, 1, T_TEXT);
@@ -2202,9 +2255,8 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             }
             cv_text_in(x, cy + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
         }
-        /* (FASE 8) the clock, right above the notes: the slot of the step being played fills as its time runs and the
-         * tick is where GATE closes the note. arp_pos and arp_off are the sequencer's own counters (samples into the
-         * step and to the note-off), so this moves with the clock, swing included, and stops when it stops */
+        /* the clock under the chips: the slot fills as its time runs and the tick is where GATE closes the note.
+         * arp_pos and arp_off are the sequencer's own counters, so this moves with the clock, swing included */
         {
             int32_t per = (int32_t)div_samples((uint32_t)clamp(t->p[P_ARATE], 0, 9));
             int32_t pos, gw, g;
@@ -2214,33 +2266,54 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             gw = pos * 24 / per;
             for (i = 0; i < 8u && start + i < len; i++) {
                 int32_t x = 10 + (int32_t)i * 25;
-                cv_rect(x, 71, 24, 2, T_RAISE);
+                cv_rect(x, 99, 24, 2, T_RAISE);
                 if (m == AM_CHORD || start + i == cur) {
                     if (gw > 0)
-                        cv_rect(x, 71, gw, 2, T_ACCENT);
+                        cv_rect(x, 99, gw, 2, T_ACCENT);
                     if (t->arp_off) {
                         g = (pos + (int32_t)t->arp_off) * 24 / per;
                         if (g < 24)
-                            cv_rect(x + g, 71, 1, 4, T_TEXT);
+                            cv_rect(x + g, 99, 1, 4, T_TEXT);
                     }
                 }
             }
         }
     }
-    arp_meter(14, 88, "GATE", gate, 127, c);
-    arp_meter(88, 88, "SWING", swing, 100, c);
-    arp_meter(162, 88, "PROB", prob, 127, c);
+    /* the counter: the playhead's place out of the list's length; a mode whose pick cannot be known ahead of
+     * time says so instead of inventing a place */
+    if (len && m == AM_CHORD)
+        cv_text_r(230, 72, &AF_S, "ALL", T_MID, T_SURF);
+    else if (len && cur >= len)
+        cv_text_r(230, 72, &AF_S, "RND", T_MID, T_SURF);
+    else if (len) {
+        fmt_int(q, (int32_t)cur + 1);
+        str_cpy(q + str_len(q), "/", sizeof q - str_len(q));
+        fmt_int(q + str_len(q), (int32_t)len);
+        cv_text_r(230, 72, &AF_S, q, T_MID, T_SURF);
+    } else
+        cv_text_r(230, 72, &AF_S, m == AM_TRNS ? "TRNS" : m ? "NO KEYS" : "OFF", T_DIM, T_SURF);
+        /* (v3.3.31) THE THREE VALUES ON ONE ROW. The bars took 16 rows the input and output sections needed; the
+     * numbers are the same ones and they are what the page is read for, so GATE, SWING and PROB sit side by side */
+    fmt_int(q, (gate * 100 + 63) / 127);
+    str_cpy(q + str_len(q), "%", sizeof q - str_len(q));
+    str_cpy(b2, "GATE ", sizeof b2);
+    str_cpy(b2 + str_len(b2), q, sizeof b2 - str_len(b2));
+    cv_text(14, 107, &AF_S, b2, T_MID);
+    fmt_int(q, swing);
+    str_cpy(q + str_len(q), "%", sizeof q - str_len(q));
+    str_cpy(b2, "SWING ", sizeof b2);
+    str_cpy(b2 + str_len(b2), q, sizeof b2 - str_len(b2));
+    cv_text(88, 107, &AF_S, b2, T_MID);
+    fmt_int(q, (prob * 100 + 63) / 127);
+    str_cpy(q + str_len(q), "%", sizeof q - str_len(q));
+    str_cpy(b2, "PROB ", sizeof b2);
+    str_cpy(b2 + str_len(b2), q, sizeof b2 - str_len(b2));
+    cv_text(162, 107, &AF_S, b2, T_MID);
 
-    /* footer: the values the two ARP pages own, in the words the descriptors use */
-    str_cpy(b, "RATE ", sizeof b);
-    str_cpy(b + str_len(b), N_DIV[(uint32_t)clamp(t->p[P_ARATE], 0, 9)], sizeof b - str_len(b));
-    cv_text(14, 106, &AF_S, b, T_MID);
-    str_cpy(b, "OCT x", sizeof b);
-    fmt_int(b + str_len(b), (int32_t)oct);
-    cv_text(96, 106, &AF_S, b, T_MID);
+    /* ORDER, the one value the header's knobs do not carry: RATE, OCT and GATE are up there already */
     str_cpy(b, "ORDER ", sizeof b);
     str_cpy(b + str_len(b), N_ORDER[t->p[P_AORDER] ? 1 : 0], sizeof b - str_len(b));
-    cv_text_r(226, 106, &AF_S, b, T_MID, T_SURF);
+    cv_text(14, 72, &AF_S, b, T_MID);
 }
 
 /* SL PITCH (JIANT 0.6.3): the repeats' 16 pitch steps as bars from the middle (+-24 semitones), past LEN dim, the one

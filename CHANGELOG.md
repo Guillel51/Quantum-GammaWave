@@ -1,3 +1,44 @@
+## v3.3.30 — la página ARP con la entrada y la salida separadas, y el paquete de v3.3.29 rehecho
+
+Cambio de firmware; sube la versión porque la cara de ARP cambia y porque el paquete de v3.3.29 se construyó de
+un árbol anterior a sus dos correcciones.
+
+- **Qué se veía en ARP**: un teclado que se encendía con las teclas apretadas, la ruta de notas del arpegiador y
+  los tres medidores. Nada decía **qué acorde** era: ni su nombre, ni su raíz, ni qué nota estaba en el bajo, ni
+  cuántas notas lo formaban, y la ruta mezclaba lo que el arp construye con lo que el arp está sonando. La nota
+  que sonaba sólo se podía deducir de la fórmula del modo; y en los modos que eligen sobre la marcha no se podía.
+- **Qué se hizo**: dos bloques, y cada uno contesta una sola pregunta:
+  - **IN** — el acorde que toca el usuario. El nombre sale de las clases de altura de `held[]`/`nheld` contra una
+    tabla de máscaras exactas (mayor, menor, dim, aug, sus2, sus4, 7, maj7, m7, dim7, m7b5, 6, m6): un acorde que
+    la tabla no conoce **no se nombra** en vez de adivinarse. Con raíz, `BASS` (la nota más grave, con octava),
+    `INV` (el grado del bajo en la pila del acorde: `ROOT`, `1st`, `2nd`) y la cantidad de notas; un acorde
+    invertido se escribe con barra, `C/E`.
+  - **OUT** — lo que el arpegiador está sonando de verdad: `arp_note` y las tres voces de `arp_ch[]`. `NEXT` sólo
+    aparece cuando el próximo paso es determinable antes de que suene (`arp_step_index()` o `arp_walk`); en RND
+    —que tira la moneda en el paso—, en CHORD —que suena la lista entera— y en TRANS se calla en vez de inventar.
+  - **Playhead** — la ficha encendida es la del sonido actual, buscada por su nota en la lista, no la que dice la
+    fórmula: `arp_true_cur()` devuelve el mismo sitio cuando los dos coinciden y el de la nota cuando no. La barra
+    de reloj bajo las fichas sigue saliendo de `arp_pos`/`arp_off`, con el tick de GATE y el swing incluidos.
+- **Lo que no cambió**: OCT, GATE, SWING y PROB siguen en la página (los tres números, ahora en una fila, y OCT
+  en su perilla del encabezado), la lista de notas y las fórmulas de los modos son las mismas, y no hay una sola
+  rama nueva de entrada: la página lee el estado que el secuenciador ya lleva (`held`, `arp_note`, `arp_ch[]`,
+  `arp_walk`, `arp_idx`, `arp_pos`, `arp_off`).
+- **Por qué el paquete se rehace**: el que v3.3.29 publicó lo construyó CI del commit `5d0e717e`, y después de
+  él el mismo cambio recibió dos correcciones medidas en CI: `RAMTEXT` +512 B con el banco de usuario FM6 de
+  vuelta en `.bss` (la llamada RAM→XIP estaba en 7 872 B) y los cinco cuerpos del teclado FX reescritos como
+  tabla de dos tonos (el mapa de recursos había medido 1 842 B libres de XIP contra un piso de 2 048). El árbol
+  final es `e3045910`, y su build de CI mide **8 660 B** de alcance RAM→XIP, **XIP 577 416 B**, RAM **93 512 B** de 98 304, pool con
+  **9 312 B** libres y `resource_map: ok — every window above its floor`. Un paquete con la versión vieja y otro
+  binario no es la entrega; esta es la versión que lo nombra.
+- **Lo que se ve en el teclado FX**: idéntico a lo descrito en v3.3.29 (sombra, rampa, bisel y los cinco
+  estados); esa parte no cambia de cara, sólo de tamaño de código.
+- **Verificación**: barrido HOST completo, 223 pantallas × 22 paletas = 6 389 frames, 0 hallazgos del lint, 0
+  tintas sobre su propio color, 0 desalineaciones. Contra el baseline de v3.3.29 cambian 110 frames y ninguno
+  más: `*_arp` (la página nueva) y `*_about`, `*_about_rec`, `*_splash` (imprimen la versión). El frame `arp`
+  sostiene E4 G4 C5 con `arp_idx` 5 y `arp_note` 64, así que prueba el playhead verdadero (la ficha encendida es
+  la 4, la de la nota) y no sólo el caso en que fórmula y nota coinciden.
+- **Clase de la medición**: HOST x86 (`ui_render`) para la cara; build AC791N de CI para los números de memoria.
+
 ## v3.3.29 — el teclado de PUNCH IN FX, con luz y profundidad
 
 Cambio de firmware; cambia la cara de la capa FX (y los frames de about/splash, que imprimen la versión).
