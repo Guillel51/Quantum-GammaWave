@@ -61,8 +61,10 @@ typedef struct {
 } upf_t;
 _Static_assert(sizeof(upf_t) == 3728u, "user preset FM6 patches layout (at most ST_PAYLOAD_MAX, 3840)");
 _Static_assert(sizeof(up_rec_t) == 192u && sizeof(((up_rec_t *)0)->name) == 12u, "upf_tag: the name at bytes 4..15");
-static upf_t upf __attribute__((section(".bss.ramdata")));   /* (0.6.53: .pool then .bss; (2.5.0) the RAMTEXT tail: main
-                                                          * loop only, and the RAM window needs the 3 728 B back) */
+static upf_t upf;   /* (v3.3.29) .bss again, out of the RAMTEXT tail. It had been moved there in 2.5.0 because the pool
+                     * wanted the 3 728 B back; now it is the tail that is short: the FX keyboard's shading grew the XIP
+                     * code enough that the RAM->XIP call fell under its 8 KiB floor, and the only way to raise RAMTEXT's
+                     * origin is to give its tail back. Both regions are zeroed at boot (main.c), so nothing else moves. */
 
 static int upf_valid(const upf_t *u) { return u->magic == UPF_MAGIC && u->ver == 1u && u->nslot == UP_SLOTS; }
 
