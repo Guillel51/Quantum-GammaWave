@@ -1,3 +1,39 @@
+## v3.3.27 — la fila LIVE y la tarjeta de SCL, escritas una vez en lugar de siete
+
+Cambio de firmware **medido en el ELF de CI** (build AC791N del commit `eae5c2d1`). El comportamiento no
+cambia ni un píxel; lo que cambia es cuántas veces está escrito el mismo código.
+
+- **Qué se escribía siete veces.** La línea LIVE y las filas de la selección dibujaban la misma forma siete
+  veces: una etiqueta, el valor detrás de ella, el desplazamiento de mayúsculas y el corte. Cada una repetía
+  `text_w()`, `cv_text_on()`, `cv_text_fit()` y la aritmética de x. Ahora hay dos ayudantes —`scl_row()` (la
+  fila) y `scl_meta()` (la columna derecha: raíz, bajo, `ROOT`/`INV n`, `AMB n`)— más `scl_cat()`, que
+  agrega a una cadena sin recalcular su largo en cada trozo, y `scl_notes_oct()` avanza un cursor en vez de
+  llamar `str_len()` cuatro veces por nota. `scl_plate()` mezcla una sola vez el color que usaban sus dos
+  lados.
+- **Nada de la imagen se movió.** El barrido de render es **byte a byte idéntico**: 6 389 de 6 389 frames
+  contra `tests/ui_pixels.txt`, medido **dos veces** —con v3.3.26 antes del bump, y otra vez después—; el
+  bump sólo cambia la línea de cabecera de la baseline (0 hashes de frame reescritos). El `scl_test` (18
+  checks de `scl_live_notes()`/`SCL_PC()`) sigue verde en HOST.
+- **Medido en el ELF de CI** (misma configuración; `.text` leído con `readelf -SW`, símbolos con
+  `readelf -sW`):
+
+  | símbolo / ventana | v3.3.26 | **v3.3.27** | Δ |
+  |---|---|---|---|
+  | `.text` (XIP código) | 576 952 | **576 792** | **−160 B** |
+  | `graph_scl_scale` (la fila LIVE está dentro) | 2 534 | **2 278** | **−256 B** |
+  | símbolos `scl_*` + `graph_scl_*` juntos | 9 098 | **8 942** | **−156 B** |
+  | `scl_notes_oct` | 140 | **132** | −8 B |
+  | `scl_plate` | 148 | **156** | +8 B (un `ux_mix` menos, pero hoistea el color) |
+  | nuevos: `scl_row` / `scl_cat` | — | **68 / 32** | +100 B |
+  | imagen (`felucca.bin`, slot 584 306) | 581 744 → 2 562 libres | **581 584 → 2 722 libres** | **−160 B** |
+
+  160 B son **parte** de los 1 096 B que costaron la fila LIVE y la tarjeta, no todos: el resto está en las
+  estructuras que la fila necesita (el reconocimiento, el armado de las cadenas) y en las filas de la
+  selección, que siguen siendo código propio. Lo recuperado se suma al margen del área de app: **2 722 B**
+  libres sobre el piso de publicación de 2 560.
+- **Clase de cada medición**: los bytes son el **build AC791N de CI** de este commit; el barrido y el
+  `scl_test` son **HOST x86**. No hay unidad física ni medición en el FM-1.
+
 ## v3.3.26 — cuatro ayudantes que eran la misma función, devueltos al área de app
 
 Cambio de firmware **medido en el ELF de CI** (build AC791N del commit): cierra los 94 B que v3.3.25 dejó
