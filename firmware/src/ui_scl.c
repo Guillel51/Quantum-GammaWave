@@ -49,7 +49,8 @@ static const uint8_t SCL_WNOTE[7] = {0, 2, 4, 5, 7, 9, 11};
  * pressed last, and the frame of the last touch so a key can flash. Nothing here is recomputed per pixel and
  * nothing depends on a counter: the picture of one frame is a function of (mask, bass, frame).
  * ========================================================================================== */
-#define SCL_PC(n) (1u << ((n) & 11))                    /* a pitch class as a bit */
+#define SCL_PC(n) (1u << ((n) % 12u))                    /* a pitch class as a bit: modulo, not a mask --
+                                                           * (n) & 11 clears bit 2, so C#4 (61) landed on A# */
 static uint16_t scl_selm[NTRK];                        /* the notes picked, by pitch class */
 static uint8_t scl_selb[NTRK];                         /* the lowest one: the chord's bass, 0xFF = none */
 static void scl_sel_clear(uint32_t ti)
@@ -200,6 +201,60 @@ static uint32_t scl_live_mask(const track_t *t)
     return m;
 }
 
+/* (FASE 2/6) WHAT THE TRACK IS SOUNDING, note by note and low to high. `scl_live_mask()` answers "which pitch
+ * classes" for the ladder's marks; a chord's name needs the notes themselves, because the octave is what makes a
+ * bass a bass, and the bass is what makes an inversion. The array is the caller's: nothing is allocated, nothing
+ * is sorted per pixel -- a track holds twelve keys at most and the voices are already ordered by allocation. */
+static uint32_t scl_live_notes(const track_t *t, uint8_t *nt, uint32_t max, int32_t *bass)
+{
+    uint32_t i, k, n = 0;
+    *bass = -1;
+    for (i = 0; i < NVOICE && n < max; i++) {
+        const voice_t *v = &V(t, i);
+        uint8_t note;
+        if (!v->active || !v->gate || v->note >= 128u)
+            continue;
+        note = (uint8_t)v->note;
+        for (k = 0; k < n && nt[k] < note; k++)
+            ;
+        if (k < n && nt[k] == note)                /* two voices on one note: the set has it once */
+            continue;
+        memmove(&nt[k + 1], &nt[k], (size_t)(n - k));
+        nt[k] = note;
+        n++;
+        if (*bass < 0 || (int32_t)note < *bass)
+            *bass = (int32_t)note;
+    }
+    return n;
+}
+/* the sounding notes spelled with their octave -- "G3 B3 D4 F4" -- for the line that names what is playing */
+static void scl_notes_oct(const uint8_t *nt, uint32_t n, char *b, uint32_t sz)
+{
+    uint32_t i;
+    b[0] = 0;
+    for (i = 0; i < n && str_len(b) + 6u < sz; i++) {
+        if (i)
+            str_cpy(b + str_len(b), " ", 2);
+        str_cpy(b + str_len(b), N_NOTE[nt[i] % 12u], sz - str_len(b));
+        {
+            char ob[3];
+            fmt_int(ob, (int32_t)(nt[i] / 12u) - 1);   /* C4 = 60, the MIDI convention the panel uses */
+            str_cpy(b + str_len(b), ob, sz - str_len(b));
+        }
+    }
+}
+/* the SCL pages' card: one face with depth -- a light row under its top edge and a shade over its bottom one, so
+ * the page sits in the panel instead of being printed flat on it. No clock and no gradient loop: two rows. */
+static void scl_plate(int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    /* rows, not a registered cell: the faces these cards sit under carry text of their own above and below, and a
+     * cell would make the lint ask each of them to fit inside a card that only delimits the body */
+    cv_rect(x, y, w, h, T_SURF);
+    cv_rect(x + 1, y, w - 2, 1, ux_mix(T_SURF, T_TEXT, 22));            /* the light under the top edge */
+    cv_rect(x + 1, y + h - 1, w - 2, 1, ux_mix(T_SURF, T_BG, 92));      /* the shade over the bottom one */
+    cv_rect(x, y + 1, 1, h - 2, ux_mix(T_SURF, T_BG, 34));
+    cv_rect(x + w - 1, y + 1, 1, h - 2, ux_mix(T_SURF, T_BG, 34));
+}
 static void scl_head(const char *l, const char *r, uint16_t rc)
 {
     cv_text_on(12, 3 + CAP_IN(S, 16), &AF_S, l, T_THEME, T_SURF);
@@ -629,6 +684,7 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
     str_cpy(l + str_len(l), N_SCALELONG[sc], sizeof l - str_len(l));
     scl_head(l, t->p[P_QUANT] ? "QUANT" : "FREE", t->p[P_QUANT] ? T_ACCENT : T_DIM);
 
+    scl_plate(6, 16, 228, 66);                           /* (FASE 2/6) the ladder and its rows, on a card */
     /* --- the ladder --- */
     for (i = 0; i < (uint32_t)SCL_CELLS; i++) {
         uint32_t deg = i, pc = (root + i) % 12u;
@@ -677,15 +733,68 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
     /* --- two rows under the ladder, so the keybed can be 12 px taller: the chord, then its degrees beside its
      * intervals. The third row (a line of its own for IVL) was mostly empty air over the keyboard; the pair
      * reads together because they are the same notes said twice -- which one, and how far from the root. --- */
-    cv_text_on(12, 56 + CAP_IN(S, 16), &AF_S, tn ? nm : "CHORD", tn ? T_ACCENT : T_DIM, T_SURF);
+    /* (FASE 2/6) THE TWO ANSWERS, APART. The page used to print one chord and never said which one it was: the
+     * set the hand picked (scl_selm, `SEL`) or the notes the voices are sounding (scl_live_mask, `LIVE`). They
+     * are different questions -- a picked chord a key is not playing, a key held that was never picked -- and the
+     * row now names its source in a tag before the name. When the track sounds anything, LIVE owns both rows:
+     * the name with its quality, the tones with their octave ("G3 B3 D4"), and root, bass and inversion at the
+     * right, so an inversion is read off the bass and not guessed from the letters. The selection keeps its rows
+     * when nothing sounds, exactly as before. */
     {
-        int32_t x = 12 + text_w(&AF_S, tn ? nm : "CHORD") + 8;
-        scl_notes(nt, tn, row, sizeof row);
-        cv_text_fit(x, 56 + CAP_IN(S, 16), &AF_S, tn ? row : "TAP A NOTE", tn ? T_TEXT : T_DIM, T_SURF,
-                    232 - x);
-        if (rec.amb > 1u)
-            cv_text_r(228, 56 + CAP_IN(S, 16), &AF_S, "AMB", T_MID, T_SURF);
-    }
+        uint8_t lnt[12];
+        int32_t lbass;
+        uint32_t lnn = scl_live_notes(t, lnt, 12, &lbass);
+        if (lnn) {
+            scl_rec_t lrec;
+            char lnm[16], meta[24], q[3];
+            uint32_t lpc = 0, j;
+            int32_t x;
+            for (j = 0; j < lnn; j++)
+                lpc |= SCL_PC(lnt[j]);
+            scl_recognise((uint16_t)lpc, lbass < 0 ? -1 : (lbass % 12 + 12) % 12, (int32_t)root, &lrec);
+            scl_chord_name(&lrec, lnm, sizeof lnm);
+            if (lnn == 1u) {                           /* one note is a note: its letter and its octave, never a
+                                                        * chord invented around it */
+                scl_notes_oct(lnt, 1, lnm, sizeof lnm);
+            }
+            scl_field(12, 56, "LIVE", T_ACCENT, T_SURF);
+            x = 12 + text_w(&AF_S, "LIVE") + 7;
+            cv_text_fit(x, 56 + CAP_IN(S, 16), &AF_S, lnm, T_ACCENT, T_SURF, 228 - x);
+            meta[0] = 0;
+            if (lrec.root >= 0) {
+                str_cpy(meta, N_NOTE[lrec.root], sizeof meta);
+                str_cpy(meta + str_len(meta), " ", 2);
+            }
+            if (lrec.bass >= 0) {
+                str_cpy(meta + str_len(meta), N_NOTE[lrec.bass], sizeof meta - str_len(meta));
+                str_cpy(meta + str_len(meta), " ", 2);
+            }
+            fmt_int(q, (int32_t)lrec.inv);
+            str_cpy(meta + str_len(meta), lrec.inv ? "INV" : "ROOT", sizeof meta - str_len(meta));
+            if (lrec.inv) {
+                str_cpy(meta + str_len(meta), " ", 2);
+                str_cpy(meta + str_len(meta), q, sizeof meta - str_len(meta));
+            }
+            if (lrec.amb > 1u) {
+                str_cpy(meta + str_len(meta), " AMB", sizeof meta - str_len(meta));
+                fmt_int(q, (int32_t)lrec.amb);
+                str_cpy(meta + str_len(meta), q, sizeof meta - str_len(meta));
+            }
+            cv_text_r(228, 68 + CAP_IN(S, 16), &AF_S, meta, lrec.amb > 1u ? T_MID : T_THEME, T_SURF);
+            scl_notes_oct(lnt, lnn, row, sizeof row);
+            scl_field(12, 68, "NOTE", T_DIM, T_SURF);
+            cv_text_fit(50, 68 + CAP_IN(S, 16), &AF_S, row, T_TEXT, T_SURF, 228 - 50 - text_w(&AF_S, meta) - 6);
+        } else {
+            cv_text_on(12, 56 + CAP_IN(S, 16), &AF_S, tn ? "SEL" : "CHORD", tn ? T_THEME : T_DIM, T_SURF);
+            {
+                int32_t x = 12 + text_w(&AF_S, tn ? "SEL" : "CHORD") + 7;
+                scl_notes(nt, tn, row, sizeof row);
+                cv_text_fit(x, 56 + CAP_IN(S, 16), &AF_S, tn ? nm : "", tn ? T_ACCENT : T_DIM, T_SURF, 232 - x);
+                if (rec.amb > 1u)
+                    cv_text_r(228, 56 + CAP_IN(S, 16), &AF_S, "AMB", T_MID, T_SURF);
+            }
+        }
+        if (!lnn) {
     row[0] = 0;
     if (tn) {
         uint32_t k;
@@ -743,6 +852,8 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
             cv_text_fit(xiv + 32, 68 + CAP_IN(S, 16), &AF_S, row, T_TEXT, T_SURF, 228 - (xiv + 32));
         }
     }
+        }   /* end of the selection's rows: LIVE owns them while the track sounds */
+    }
     {
         scl_rect_t r = scl_bed_rect(GR_SCL_SCALE);      /* (FASE 8) the same rectangle scl_tap() measures */
         scl_keyboard(t, r.x0, r.y0, r.w, r.h, 0);
@@ -786,7 +897,8 @@ static __attribute__((noinline)) void graph_scl_tune (const track_t *t, uint16_t
             bass = (int32_t)t->held[k];
     }
 
-    cv_rect(8, 12, 224, 100, T_SURF);
+    scl_plate(8, 16, 224, 94);                           /* (FASE 2/6) the card, under the header and clear of its
+                                                          * feet, with its edges lit and shaded */
     /* the header: which temperament, and whether it still is the one it was picked from */
     str_cpy(l, N_TUNE[slot], sizeof l);
     if (tune_dirty) {
@@ -890,6 +1002,8 @@ static __attribute__((noinline)) void graph_scl_chord(const track_t *t, uint16_t
     scl_rec_t rec;
     char l[28], b[24], sp[40];
     (void)c;
+    scl_plate(6, 4, 228, 80);                            /* (FASE 2/6) the whole page on a card: painted first, so
+                                                          * the header keeps its own rows and nothing covers it */
     sn = scale_offsets(t, off);
     tn = scl_sel_notes(ti, nt, 12);
     scl_recognise(sel, bass, root, &rec);

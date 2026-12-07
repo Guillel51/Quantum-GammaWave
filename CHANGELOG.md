@@ -1,3 +1,22 @@
+## v3.3.20 — SCALE dice qué suena, y las tres páginas SCL tienen cuerpo
+
+Cambio de firmware.
+
+- **SCALE separa las dos respuestas.** La página imprimía un acorde y nunca decía de dónde salía: el conjunto que
+  la mano eligió (`scl_selm`) o las notas que las voces están sonando (`scl_live_mask`). Ahora la fila lleva su
+  origen en una etiqueta -- **LIVE** en acento cuando algo suena, **SEL** cuando es la selección -- y con LIVE la
+  página dice el nombre con su calidad, las notas con su octava ("G3 B3 D4") y, a la derecha, raíz, bajo e
+  inversión ("G G ROOT", "G B INV 1"), más `AMB n` cuando más de una raíz encaja. Una sola nota se escribe como
+  nota: `G3`, nunca un acorde inventado alrededor. Sin voces, las filas vuelven a ser las de la selección.
+- **`SCL_PC` era una máscara y es un módulo.** `1u << (n & 11)` borra el bit 2: C#4 (61) caía en A#, D4 (62) en
+  A#, F#4 (66) en D#. Todas las marcas de "suena ahora" del teclado y de la escalera estaban corridas para seis de
+  las doce clases; ahora `1u << (n % 12u)`.
+- **SCALE, CHORD y TUNE se apoyan en una tarjeta** con filo claro arriba y sombra abajo: el cuerpo de CHORD
+  entero, la escalera y sus filas en SCALE, y la tarjeta que TUNE ya tenía. Cuatro filas por página, sin reloj ni
+  bucle de degradado, y pintadas antes del texto para que nada quede tapado.
+- Dos pantallas nuevas en el barrido (`scl_live`, `scl_live1`: un acorde y una nota sola, con las voces puestas)
+  porque ninguna prueba miraba el caso LIVE. Informe: `docs/FASE_2_6_SCL_2026-12-06.md`.
+
 ## v3.3.19 — la tabla de íconos pierde los punteros, y la medición corrige la cuenta
 
 Cambio de firmware.
