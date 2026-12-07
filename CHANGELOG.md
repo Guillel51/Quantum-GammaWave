@@ -1,3 +1,34 @@
+## v3.3.26 — cuatro ayudantes que eran la misma función, devueltos al área de app
+
+Cambio de firmware **medido en el ELF de CI** (build AC791N del commit): cierra los 94 B que v3.3.25 dejó
+faltando y **llega al piso de publicación**.
+
+- **Cómo se buscó**: hash de los bytes de **cada** función del ELF contra el de las demás. El enlazador estaba
+  manteniendo copias idénticas de cuatro ayudantes de una línea: `xp_kt` y `snd_trk` (el mismo `% NTRK` de la
+  misma resta de punteros, 30 B cada uno), `drw_part` en `eng_wheel.c` (30 B, el mismo `% NPART`), `ad_part` en
+  `eng_additive.c` (18 B, `trk_index` sin el módulo) y `dx_tri` en `drumx_voice.c` (24 B, byte por byte el
+  `osc_tri` de `dsp.c`). Cada llamador usa ahora el que existe; `snd_trk` es el nombre de `xp_kt`.
+- **Nada más se movió**: ninguna tabla, ni RAM, ni POOL, ni LOWBUF, ni un píxel de la UI.
+- **Medido en el ELF de CI** (misma configuración, `resource_map.py --check` dentro del workflow):
+
+  | ventana | v3.3.25 | **v3.3.26** | piso |
+  |---|---|---|---|
+  | imagen (slot de 584 306) | 581 840 → 2 466 | **581 744 → 2 562 libres** | **2 560** |
+  | XIP código + constantes | 468 908 + 108 152 | **468 788 + 108 164** = 576 952 | — |
+  | RAM `.data+.bss` | 89 784 | **89 784 de 98 304 → 8 520 libres** | 4 096 |
+  | POOL | 318 368 | **318 368 de 327 680 → 9 312 libres** | 8 192 |
+  | LOWBUF | 31 596 | **31 596 de 32 768 → 1 172 libres** | 1 024 |
+  | NOINIT / RAMTEXT | 15 696 / 7 668 | **15 696 / 7 668** (32 libres) | 0 / — |
+
+  Código **−120 B**, constantes **+12 B** (la tabla de símbolos de `xp_kt` reemplaza tres): neto **−96 B** de
+  imagen, que son los 94 que faltaban más 2.
+- **El margen queda fino, y se dice**: **2 B** sobre el piso de publicación y **14 B** sobre el de reserva. Es
+  la única cifra que este cambio logra sin tocar RAM ni comportamiento; el próximo trabajo de XIP (recortar
+  código de verdad, no otra tabla) arranca con eso como primer pendiente y está anotado abajo.
+- **Clase de cada medición**: los bytes de la imagen son el **build AC791N de CI** de este commit. La UI no se
+  tocó; el barrido HOST de 6 389 frames y `--editsquare` (16 páginas FILTER, 0 con franja blanca) siguen
+  idénticos a la baseline. No hay unidad física.
+
 ## v3.3.25 — el cuadrado blanco de EDIT FILTER (y el barrido que no miraba esa página)
 
 Cambio de firmware **medido en HOST, no publicado**: la imagen sigue con el pendiente de XIP de v3.3.24.
