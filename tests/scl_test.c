@@ -468,6 +468,130 @@ static void page_tests(void)
     scl_sel_clear(ti);
 }
 
+
+/* (v3.3.27) and the class map covers the whole MIDI range exactly once per twelve: a table of 128 shifts that has
+ * to agree with the modulo, asked once instead of trusted. */
+static int scl_pc_selfcheck(void)
+{
+    static uint16_t seen[128];
+    uint32_t n, k;
+    for (n = 0; n < 128u; n++) {
+        uint16_t b = (uint16_t)SCL_PC(n);
+        int bits = 0;
+        for (k = 0; k < 12u; k++)
+            bits += (b >> k) & 1u;
+        seen[n] = (uint16_t)bits;
+        if (bits != 1 || b != (uint16_t)(1u << (n % 12u)))
+            return 0;
+    }
+    (void)seen;
+    return 1;
+}
+
+/* (v3.3.27) THE LIVE ROW, UNIT BY UNIT. scl_live_notes() is the only place a page asks the voices anything, and
+ * SCL_PC() is the one helper a note becomes a bit through; both were exercised only through a drawing, so a
+ * change in either could still leave a picture that looked plausible. This asks them directly: the notes come out
+ * low to high with no duplicate, a note that is off or a voice that is free is not sounding, the bass is the
+ * lowest one, `max` is respected, and a pitch class is the note modulo twelve -- not the mask that put C#4 on A#. */
+static void voices_off(void)
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++) {
+        TSEL->vidx[i] = (uint8_t)i;     /* the test owns the state: slot i is voice i, or every write lands on one */
+        V(TSEL, i).active = 0;
+        V(TSEL, i).gate = 0;
+        V(TSEL, i).note = 0;
+    }
+}
+static void voice_on(uint32_t i, uint8_t note, uint8_t gate)
+{
+    V(TSEL, i).active = 1;
+    V(TSEL, i).gate = gate;
+    V(TSEL, i).note = note;
+}
+static void live_tests(void)
+{
+    uint8_t nt[NVOICE];
+    int32_t bass;
+    uint32_t n;
+
+    voices_off();
+    n = scl_live_notes(TSEL, nt, NVOICE, &bass);
+    ok("no voice sounding: no notes, no bass", n == 0u && bass == -1);
+
+    voice_on(0, 60, 1);                                  /* C4, one key */
+    n = scl_live_notes(TSEL, nt, NVOICE, &bass);
+    ok("one key held: the note and its bass", n == 1u && nt[0] == 60u && bass == 60);
+
+    voices_off();
+    voice_on(0, 67, 1);                                  /* G4 allocated first */
+    voice_on(1, 60, 1);                                  /* C4 */
+    voice_on(2, 64, 1);                                  /* E4 */
+    n = scl_live_notes(TSEL, nt, NVOICE, &bass);
+    ok("a chord comes out low to high whatever the allocation order",
+       n == 3u && nt[0] == 60u && nt[1] == 64u && nt[2] == 67u);
+    ok("the bass of that chord is its lowest note", bass == 60);
+
+    voice_on(3, 60, 1);                                  /* the same note on a second voice */
+    n = scl_live_notes(TSEL, nt, NVOICE, &bass);
+    ok("two voices on one note: the set holds it once", n == 3u);
+
+    voices_off();
+    voice_on(0, 48, 0);                                  /* C3 held, then let go: gate down */
+    voice_on(1, 55, 1);                                  /* G3 still down */
+    n = scl_live_notes(TSEL, nt, NVOICE, &bass);
+    ok("a note let go is not sounding", n == 1u && nt[0] == 55u && bass == 55);
+
+    voices_off();
+    V(TSEL, 0).active = 0;                               /* a free voice that kept its note */
+    V(TSEL, 0).note = 40;
+    V(TSEL, 0).gate = 1;
+    n = scl_live_notes(TSEL, nt, NVOICE, &bass);
+    ok("a free voice says nothing even with its gate up", n == 0u);
+
+    voices_off();                                        /* an inversion: the bass is not the root */
+    voice_on(0, 52, 1);                                  /* E3 */
+    voice_on(1, 60, 1);                                  /* C4 */
+    voice_on(2, 67, 1);                                  /* G4 */
+    n = scl_live_notes(TSEL, nt, NVOICE, &bass);
+    ok("an inversion's bass is its lowest note, not its root", n == 3u && bass == 52 && nt[0] == 52u);
+
+    n = scl_live_notes(TSEL, nt, 2u, &bass);             /* the caller's room is the limit */
+    ok("max caps the notes and keeps the lowest", n == 2u && nt[0] == 52u && nt[1] == 60u);
+
+    voices_off();                                        /* twelve voices: seven notes, no duplicate */
+    {
+        static const uint8_t nn[12] = {60, 64, 67, 71, 62, 65, 69, 72, 74, 76, 77, 79};
+        uint32_t i, k;
+        int sorted = 1, dup = 0;
+        for (i = 0; i < NVOICE && i < 12u; i++)
+            voice_on(i, nn[i], 1);
+        n = scl_live_notes(TSEL, nt, NVOICE, &bass);
+        for (i = 1; i < n; i++) {
+            if (nt[i] < nt[i - 1])
+                sorted = 0;
+            if (nt[i] == nt[i - 1])
+                dup = 1;
+        }
+        for (k = 0; k < n; k++)
+            if (nt[k] != nt[k])
+                dup = 1;
+        ok("twelve voices come out sorted", sorted && n == (NVOICE < 12u ? NVOICE : 12u));
+        ok("and with no duplicate", !dup);
+        ok("with the lowest of them as the bass", bass == 60);
+    }
+
+    /* SCL_PC: the class is the note modulo twelve. `n & 11` -- the bug this macro exists for -- cleared bit 2,
+     * so C#4 (61) landed on A# (bit 10) and a chord was named from the wrong note. */
+    ok("SCL_PC(60) is C", SCL_PC(60) == (1u << 0));
+    ok("SCL_PC(61) is C#, not A#", SCL_PC(61) == (1u << 1));
+    ok("SCL_PC(71) is B", SCL_PC(71) == (1u << 11));
+    ok("SCL_PC(72) is C an octave up", SCL_PC(72) == (1u << 0));
+    ok("SCL_PC(48) is the same class as 60", SCL_PC(48) == SCL_PC(60));
+    ok("SCL_PC(122) is the class of 2", SCL_PC(122) == (1u << 2));
+    ok("every note 0..127 maps to exactly one class", scl_pc_selfcheck());
+    voices_off();
+}
 int main(void)
 {
     FILE *sink = fopen("/dev/null", "w");
@@ -481,6 +605,7 @@ int main(void)
     ruler_tests();
     selection_tests();
     page_tests();
+    live_tests();
     printf("scl: %s\n", bad ? "FAILED" : "all passed");
     return bad ? 1 : 0;
 }
