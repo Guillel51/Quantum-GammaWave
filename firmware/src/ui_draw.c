@@ -1852,29 +1852,10 @@ static void splash_sig(uint32_t prog, uint32_t ms)
 {
     int32_t pr = 3 + (int32_t)(prog * 15u / 256u), px = 120, py = 84;
     int32_t an = (int32_t)(drv * 6u) & 0xFFFF, k, j;
-    // Enhanced: multiple rings for depth - inner, main, outer
-    if (!mono) {
-        // Outer diffuse glow ring
-        for (j = 0; j < 8; j++) {
-            int32_t outer_a = (int32_t)(drv * 17u + j * 30000) & 0xFFFF;
-            int32_t orx2 = pr + 20 + j * 4, ory2 = (pr + 20 + j * 4) * 35 / 100;
-            int32_t ox = px + (orx2 * bg_sin((uint32_t)outer_a + 0x2000u) >> 15);
-            int32_t oy = py + (ory2 * bg_sin((uint32_t)outer_a) >> 15);
-            cv_pset(ox, oy, ux_mix(card, bg_col(180 + j * 20), 100));
-        }
-        // Main ring with varied thickness
-        for (k = 0; k < 32; k++) {
-            int32_t r1a = (k * 65536 / 32 + an) & 0xFFFF;
-            int32_t rx1 = pr + 5 + (k & 3) * 2, ry1 = (pr + 5 + (k & 3) * 2) * 28 / 100;
-            int32_t rx2 = pr + 9 + (k & 3) * 2, ry2 = (pr + 9 + (k & 3) * 2) * 35 / 100;
-            int32_t qx1 = px + (rx1 * bg_sin((uint32_t)r1a + 0x4000u) >> 15);
-            int32_t qy1 = py + (ry1 * bg_sin((uint32_t)r1a) >> 15);
-            int32_t qx2 = px + (rx2 * bg_sin((uint32_t)r1a + 0x6000u) >> 15);
-            int32_t qy2 = py + (ry2 * bg_sin((uint32_t)r1a + 0x2000u) >> 15);
-            if (k & 1)
-                cv_line(qx1, qy1, qx2, qy2, ux_mix(card, bg_col(190), 200));
-        }
-    }
+    /* (FASE 3) Two rings were drawn here before the body and then hidden behind it -- a 32-segment ring at pr+5..9
+     * and an eight-point glow orbit, both with C99 // comments, the only ones in this file. The body's own glow
+     * discs and the ring drawn after it already carry that depth, so they are gone: the planet looks the same and
+     * the splash stops paying for a layer nobody sees. */
     // Planet body with enhanced shading - 3 layers for depth
     gw_disc(px, py, pr + 7, ux_mix(spl_wash(prog, py), mono ? T_RAISE : heat_col(70), 22 + (int32_t)prog / 10));
     gw_disc(px, py, pr + 4, ux_mix(spl_wash(prog, py), mono ? T_MID : heat_col(110), 36 + (int32_t)prog / 8));
