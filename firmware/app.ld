@@ -44,7 +44,11 @@ MEMORY
      * 0x01C76800 unmoved: the legible floors of OP ENV and LFO CURVE added 12 B of XIP, and the DSTYLE pack moved
      * 1 218 B out of .text into the LZ4 blob, which grew the code a little and left the call window at 8 092.
      * The RAM code itself is 3 940 B of what is left here. */
-    RAMTEXT (rwx): ORIGIN = 0x01C749EC, LENGTH = 0x1E14   /* (FASE 6/7 bis) up 2 144 B, length down the same: gen_keep (2 176 B) left the cold tail for .bss and cv_rowh (960 B) left .bss for .pool; guard band 0x01C76800 unmoved. */  /* (FASE 5/7) up 256 B, length down the same: t_on/t_off/prio grew .text 240 B and the
+    RAMTEXT (rwx): ORIGIN = 0x01C74BEC, LENGTH = 0x1C14   /* (v3.3.29) up 512 B, length down the same: the FX
+                                                           * keyboard's state shading (fx_grad, the five key bodies)
+                                                           * grew the XIP code until the RAM->XIP call reached only
+                                                           * 7 872 B past its end, under the 8 KiB floor; the guard
+                                                           * band 0x01C76800 does not move. */  /* (FASE 6/7 bis) up 2 144 B, length down the same: gen_keep (2 176 B) left the cold tail for .bss and cv_rowh (960 B) left .bss for .pool; guard band 0x01C76800 unmoved. */  /* (FASE 5/7) up 256 B, length down the same: t_on/t_off/prio grew .text 240 B and the
                                                          * RAM code's 8 KiB call reach fell to 8 048; the window's end and the guard band do not move. */ /*  /* (FASE 6, 2.42.10) up 1 KiB, length down the same, the guard band at 0x01C76800 unmoved:
                                                            * the four FX badges (the chorus, the phaser, the flanger, the
                                                            * distortion), the ENV's lit edge and the chorus pages' own

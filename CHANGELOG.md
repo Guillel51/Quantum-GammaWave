@@ -27,6 +27,10 @@ Cambio de firmware; cambia la cara de la capa FX (y los frames de about/splash, 
   frames que cambian son los que dibujan la capa FX (`perform_peek`, `perform_held`, `perform_wait`,
   `perform_harm`, `layer_lock_fx`), más about/splash por la versión, y el baseline se rebasó con ellos en el mismo
   commit. `ui_render` cierra con 0 hallazgos del lint, 0 tintas sobre su propio color y 0 medidas desalineadas.
+- **Layout del firmware**: el dibujo nuevo creció el código XIP lo justo para que la llamada RAM→XIP quedara en
+  **7 872 B** medidos en el build de CI, por debajo del piso de 8 KiB, así que `RAMTEXT` sube **512 B**
+  (`ORIGIN 0x01C749EC → 0x01C74BEC`, `LENGTH 0x1E14 → 0x1C14`); la banda de guarda `0x01C76800` no se mueve y la
+  ventana queda en 8 384 B (se confirma con el número del build de CI siguiente).
 - **Clase de la medición**: HOST x86 (`ui_render`, barrido de píxeles). El tamaño del ELF AC791N se mide en CI;
   no hay unidad física involucrada.
 
