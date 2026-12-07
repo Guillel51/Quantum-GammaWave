@@ -10,10 +10,11 @@ cambia ni un píxel; lo que cambia es cuántas veces está escrito el mismo cód
   agrega a una cadena sin recalcular su largo en cada trozo, y `scl_notes_oct()` avanza un cursor en vez de
   llamar `str_len()` cuatro veces por nota. `scl_plate()` mezcla una sola vez el color que usaban sus dos
   lados.
-- **Nada de la imagen se movió.** El barrido de render es **byte a byte idéntico**: 6 389 de 6 389 frames
-  contra `tests/ui_pixels.txt`, medido **dos veces** —con v3.3.26 antes del bump, y otra vez después—; el
-  bump sólo cambia la línea de cabecera de la baseline (0 hashes de frame reescritos). El `scl_test` (18
-  checks de `scl_live_notes()`/`SCL_PC()`) sigue verde en HOST.
+- **Nada de la imagen se movió.** Con la versión anterior en el árbol, el barrido de render es **byte a byte
+  idéntico**: 6 389 de 6 389 frames contra `tests/ui_pixels.txt`. Después del bump se rebasa la baseline y
+  cambian **84 frames, exactamente los que imprimen la versión** (about y splash en las cuatro paletas), que es
+  lo que mueve cualquier bump; ningún otro frame se toca. El `scl_test` (18 checks de
+  `scl_live_notes()`/`SCL_PC()`) sigue verde en HOST.
 - **Medido en el ELF de CI** (misma configuración; `.text` leído con `readelf -SW`, símbolos con
   `readelf -sW`):
 
