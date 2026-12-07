@@ -6188,7 +6188,7 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_t c)
 {
     int32_t cut = clamp(t->p[P_E4], 0, 127), res = clamp(t->p[P_E5], 0, 127);
-    int32_t drv = clamp(t->p[P_E6], 0, 127);
+    int32_t drv = clamp(t->p[P_E6], 0, 127), itv = t->p[P_E7];      /* the descriptor bounds it to -24..24 */
     int32_t x0 = PANEL_X0 + 6, mid = 52, amp = 26, i, py = mid, lp = 0, prev = 0;
     int32_t k = 32 + cut * 960 / 127;             /* the one-pole: 32 (dark) .. 992 of 1024 (open) */
     int32_t lim = 32767 - drv * 210;              /* DRIVE: the ceiling comes down and the top flattens */
@@ -6196,15 +6196,26 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
     uint32_t ph = 0;
     for (i = 0; i <= 216; i++) {
         int32_t u = (int32_t)(ph >> 16) - 32768;
-        int32_t y;
+        int32_t y, yp;
         prev = lp;
         lp += ((u - lp) * k) >> 10;               /* the engine's one-pole */
         y = lp + ((lp - prev) * res * 7) / 127;   /* .. and its resonance, back through the loop */
         y = clamp(y, -lim, lim);
+        yp = mid - y * amp / 32767;
         if (i)
-            cv_line_t(x0 + i - 1, py, x0 + i, mid - y * amp / 32767, c, 2);
-        py = mid - y * amp / 32767;
+            cv_line_t(x0 + i - 1, py, x0 + i, yp, c, 2);
+        py = yp;
         ph += inc;
+    }
+    /* (v3.3.33) INT IS OSC 2'S INTERVAL AND THIS PAGE HAD NOTHING FOR IT TO MOVE. The knob is in semitones
+     * (eng_analog.c: P_E7, -24..24) and the graph draws CUT, RES and DRIVE only, so turning INT changed the
+     * card's number and not one pixel of the panel. A second trace -- osc 2 through the same filter -- is the
+     * per-pixel work this page cannot pay for, so INT gets a ruler instead: one rule along the panel's foot at
+     * osc 2's 0, and the accent tick where INT puts it, two lines and no pixel of the curve touched. */
+    {
+        int32_t ay = mid + amp + 8, tx = x0 + 108 + itv * 9 / 2;   /* the foot, and where osc 2 sits on it */
+        cv_rect(x0, ay, 217, 1, T_RAISE);                          /* the rule: one fill, not a stroked line */
+        cv_line_t(tx, ay - 4, tx, ay + 3, c, 2);                   /* and INT's tick on it */
     }
 }
 

@@ -1,3 +1,27 @@
+## v3.3.32 — INT vuelve a mover la página ANALOG > FLT
+
+Cambio de firmware; sube la versión porque la cara de una página cambia.
+
+- **Qué se veía**: en `ANALOG > FLT` la perilla INT (el intervalo del oscilador 2, en semitonos, `P_E7`) cambiaba su
+  número en la tarjeta y **ni un píxel del panel**. El gráfico dibuja CUT, RES y DRIVE, y después del recorte del
+  panel nada del estado de INT llegaba al dibujo.
+- **Qué se hizo**: una **regla de intervalo** al pie del panel. Una línea recta sobre el 0 del oscilador 2 y un
+  tick de acento donde INT lo pone: a `+7 st` cae a la derecha del centro, a `-24 st` en el extremo izquierdo. Son
+  **dos líneas** y nada más: ni una curva más cara por píxel, ni un segundo lazo de 217 segmentos. La traza del
+  filtro no se toca.
+- **Un detalle que se pagó solo**: la vuelta dibujaba `mid - y * amp / 32767` dos veces por píxel; ahora una, en
+  una variable. La página dibuja lo mismo y cuesta menos. Con eso el mapa quedó en 2 046 B libres de XIP contra un
+  piso de 2 048 —**dos bytes corto**— y el `clamp()` de INT se fue: el descriptor del parámetro ya lo acota a
+  -24..24 y el motor lo lee igual de crudo (`eng_analog.c`), así que era un clamp de un valor ya acotado.
+- **Verificación**: barrido HOST completo, 6 389 frames, 0 hallazgos del lint y 0 desalineaciones; cambian sólo
+  `edit_analog2` (22 paletas) y `about`/`about_rec`/`splash` por la versión. `edit_analog2` (INT `+7 st`) es la
+  pantalla que lo prueba.
+- **Costo en el ELF de CI** (run 47858577406, artefacto `ac791n-c5371fa6`): `graph_analog_flt` pasa de **206 B a
+  250 B** de `.text` (`llvm-nm -S`, `0xCE` → `0xFA`), **+44 B**. El mapa queda `resource_map: ok` — XIP
+  582 244 de 584 306 (**2 062 libres**, piso 2 048), RAM 4 792 libres, POOL 9 312, LOWBUF 1 172, calls reach
+  8 748 B.
+- **Clase de la medición**: HOST x86 (`ui_render`) para la cara; build AC791N de CI para la memoria.
+
 ## v3.3.31 — la página ARP, dentro del piso de XIP
 
 Cambio de firmware; sube la versión porque el paquete de v3.3.30 dejó el mapa de recursos por debajo de un piso.
