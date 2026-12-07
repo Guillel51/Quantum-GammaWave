@@ -11,8 +11,12 @@ Cambio de firmware; sube la versión porque el paquete de v3.3.30 dejó el mapa 
   paralelas; la inversión sale de una tabla de cuatro palabras en vez de formatear un número y pegarle "st"; y
   GATE, SWING y PROB se imprimen desde un lazo sobre dos tablas en vez de tres bloques copiados.
 - **Verificación**: barrido HOST completo, 6 389 frames, **idénticos al baseline de v3.3.30** (la compactación no
-  movió un píxel); 0 hallazgos del lint, 0 desalineaciones. El piso de XIP lo mide el build AC791N de CI de este
-  commit, que es el que decide si el paquete se publica.
+  movió un píxel); 0 hallazgos del lint, 0 desalineaciones.
+- **Medición del build AC791N de CI** (run 47835598420, sobre este árbol): `resource_map: ok -- every window above
+  its floor` — **XIP 582 212 de 584 306 B, 2 094 libres** (piso 2 048; la compactación recuperó 236 B), RAM
+  93 512 de 98 304 (4 792 libres), POOL 9 312 libres, LOWBUF 1 172, RAM code 3 940 de 7 188 y **calls reach
+  8 792 B**. El margen de XIP queda en 46 B sobre el piso: es lo que hay, y la próxima página tiene que pagar su
+  propio código.
 - **Clase de la medición**: HOST x86 (`ui_render`) para la cara; build AC791N de CI para la memoria.
 
 ## v3.3.30 — la página ARP con la entrada y la salida separadas, y el paquete de v3.3.29 rehecho
