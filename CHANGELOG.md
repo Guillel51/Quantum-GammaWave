@@ -11,10 +11,12 @@ Cambio de firmware; sube la versión porque la cabecera se dibuja distinto y por
   TO UNDO` ahora se lee completo.
 - **Lo que queda**: `LOADED 07 A VERY LONG PATTERN NAME` son 32 caracteres a ~8,6 px = 275 px en una banda de 240:
   no entra ni con la banda entera. Pide dos líneas y la banda de 22 px no las tiene; se deja dicho, no se disimula.
-- **Alineación de funciones**: `tools/build.py` compila con `-falign-functions=2`. Nada en este firmware necesita
-  que una función empiece en múltiplo de 4 —el ISA tiene instrucciones de 16 bits y toda llamada es relativa a un
-  símbolo—, así que el relleno que clang ponía delante de cada una de las ~2 800 funciones era XIP puro. Lo mide
-  el build AC791N de CI de este commit.
+- **Una idea medida y descartada**: `-falign-functions=2` parecía XIP gratis (~2 800 funciones sin relleno) y el
+  build AC791N de CI midió lo contrario: **582 564 B de imagen contra 582 212** (+352) y 1 742 B libres contra el
+  piso de 2 048. Se revirtió en el mismo turno. Un ahorro se mide, no se supone.
+- **Memoria, tal como la midió CI antes de este cambio**: XIP 582 212 de 584 306 B (2 094 libres), RAM 4 792
+  libres, POOL 9 312, LOWBUF 1 172, calls reach 8 792 B. Esta versión no cambia ese mapa salvo por su propio
+  código; el número de este commit lo da su build.
 - **Clase de la medición**: HOST x86 (`ui_render`) para la cara; build AC791N de CI para la memoria.
 
 ## v3.3.31 — la página ARP, dentro del piso de XIP
