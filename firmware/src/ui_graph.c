@@ -5760,6 +5760,8 @@ static __attribute__((noinline)) void graph_master(void)
             py = base - 1;
             for (i = 0; i <= w; i++) {
                 int32_t y = base - (punch_gain((uint32_t)i * 255u / (uint32_t)w, punch) >> 15) * 20 / 32767;
+                if (!(i % 5))
+                    cv_rect(x0 + i, 28, 1, 1, T_DIM);          /* unity, dotted: the card is never blank */
                 if (i)
                     cv_line_t(x0 + i - 1, py, x0 + i, y, heat_y(y, 18, base, T_THEME), 2);
                 py = y;
@@ -5768,8 +5770,6 @@ static __attribute__((noinline)) void graph_master(void)
              * line at unity for small amounts, so the card drew one nearly invisible row and the word HIT under
              * it -- the owner read the box as blank. A unity line, dotted as CLIP's, says where the envelope
              * starts; the boost above it is the punch, and it stays readable at 0. */
-            for (i = 0; i <= w; i += 5)
-                cv_rect(x0 + i, 28, 1, 1, T_DIM);
             cv_text_on(x0, 50, &AF_S, punch > 0 ? "HIT" : "OFF", punch > 0 ? T_ACCENT : T_DIM, T_SURF);
         }
         /* DUCK: the sidechain gain the other tracks have now (duck_g1) against unity, and REL beside it */
@@ -5913,9 +5913,9 @@ static __attribute__((noinline)) void graph_glide(const track_t *t, uint16_t c)
  * playhead: a still, coherent picture, never an animation running on its own. A handful of rects a frame, no
  * trigonometry beyond the sine table, and nothing read from or written to the audio ISR.
  */
-static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, int32_t n, uint16_t c)
+static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, uint16_t c)
 {
-    int32_t k, top = cy - 34, bot = cy + 34;
+    int32_t top = cy - 34, bot = cy + 34;
     cv_line_t(x0, top, vx, cy - 3, ux_mix(T_BG, T_MID, 52), 1);     /* the two rails, closing on the point */
     cv_line_t(x0, bot, vx, cy + 3, ux_mix(T_BG, T_MID, 52), 1);
     cv_line_t(x0, top, x0, bot, ux_mix(T_BG, T_MID, 34), 1);        /* the near frame */
@@ -5926,7 +5926,6 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, int32_t 
      * each, the very perspective position graph_dly_train() computes again for every repeat a few lines below:
      * the same formula, twice the code. The train draws each rib at its own bead's x, so the rib IS the window
      * and the two can no longer disagree by a pixel. */
-    (void)k;
     /* (MINI FASE FX 2026-12-07) THE FLOOR EDGE CLOSES ON THE POINT. It was a 1 px line that stopped level with
      * the train and read as a stray dash floating under the beads: an edge that ends in mid air is not a floor.
      * Drawn from the near frame to the vanishing point it belongs to the room and gives the beads something to
@@ -5970,7 +5969,7 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
                                                          * note light the page on the frame it is struck */
     n = 2 + fb * 6 / 127;                               /* FEEDBK: how many repeats the tail still has */
     reach = (vx - x0 - 10) * (55 + tm * 45 / 127) / 100;   /* TIME: how far the train reaches */
-    dly_room(cy, x0, vx, reach, n, c);
+    dly_room(cy, x0, vx, reach, c);
     for (k = 0; k <= n; k++) {                          /* k = 0 is the dry hit */
         int32_t den = (k + 2) * n, tpos = den ? (k * (n + 2)) * 1000 / den : 1000;
         int32_t x = x0 + reach * tpos / 1000;
@@ -6015,13 +6014,10 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         yl = clamp(cy - hb - (second ? pit * f / 220 : 0) + wob + jit, 4, graph_ht - 6);   /* the left lane */
         yr = clamp(cy + hb + (second ? pit * f / 220 : 0) - wob + jit, 4, graph_ht - 6);   /* the right lane */
         s = 3 + f / 200;                                /* perspective: the near beads read bigger */
-        /* (MINI FASE FX 2026-12-07) THE DROP LINE. One 3 px tick under each bead, always at the centre, read as a
-         * lamp post standing on the midline and not as the repeat's own depth: the bead floated above it. It
-         * now runs from the bead's own foot to the midline it hangs from, so the bead is held by the train and
-         * its height is the level that was measured. */
-        if (!second) {   int32_t dy = cy - (yl + s + 2);   /* one call, no branch on which side */
-            cv_rect(x, dy > 0 ? yl + s + 2 : cy + 1, 1, dy > 0 ? dy : -dy, ux_mix(T_BG, col, 26));
-        }
+        /* (MINI FASE FX 2026-12-07) NO LAMP POST. There was a 3 px tick under every bead, always at the centre:
+         * it read as a post on the midline and not as the repeat's depth. The rib drawn below IS the bead's own
+         * window -- it runs from cy - rh to cy + rh at the bead's x -- so the drop is already there and a second
+         * line would only double it. One rect saved per bead and per frame, and the page reads cleaner. */
         if (k) {                                        /* the way it travelled, from the one before */
             int32_t denp = (k + 1) * n, tp = denp ? ((k - 1) * (n + 2)) * 1000 / denp : 0;
             cv_line_t(x0 + reach * tp / 1000, cy, x, cy, ux_mix(T_BG, col, 18), 1);
