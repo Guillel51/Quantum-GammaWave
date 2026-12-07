@@ -59,12 +59,54 @@ def drawable(name, ch):
     return first <= c <= last or c in ex or c == ELLIPSIS
 
 
+def strip_comments(text):
+    """the source with its comments blanked, newlines kept, string and character literals intact.
+
+    A comment is not drawn: (2026-12-07) a /* ... */ sentence that quoted the owner in prose (the M-WIDE
+    note, "El triángulo actual se ve extraño") was read as a string literal and demanded glyphs for two
+    letters the panel never paints. The scan is over what the compiler sees as a literal, so it has to skip
+    the comments the way the compiler does -- and keep the line numbers, which is why the comment becomes
+    spaces instead of disappearing."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "/" and text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("".join(ch if ch == chr(10) else " " for ch in text[i:j]))
+            i = j
+        elif c == "/" and text.startswith("//", i):
+            j = text.find(chr(10), i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif c in ('"', "'"):
+            q, j = c, i + 1
+            while j < n:
+                if text[j] == chr(92):
+                    j += 2
+                    continue
+                if text[j] == q:
+                    j += 1
+                    break
+                if text[j] == chr(10):
+                    break
+                j += 1
+            out.append(text[i:j])
+            i = j
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
 def literals():
     files = sorted((ROOT / "firmware" / "src").rglob("*.c")) + sorted((ROOT / "firmware" / "src").rglob("*.h"))
     files += sorted((ROOT / "build" / "gen").glob("*.h"))
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
     for f in files:
-        text = f.read_text(encoding="utf-8", errors="ignore")
+        text = strip_comments(f.read_text(encoding="utf-8", errors="ignore"))
         for m in lit.finditer(text):
             body = m.group(1)
             if "\\" in body:
