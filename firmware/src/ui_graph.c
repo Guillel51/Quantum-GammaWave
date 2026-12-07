@@ -5692,7 +5692,11 @@ static __attribute__((noinline)) void graph_master(void)
         /* (FASE 2) M-WIDE'S BADGE, in the corner the readout and the two channel bars leave free: the field opening
          * from one point, lit by the width the knob is set to. The page had none (the owner's "agregar el mini icono
          * en ... M-Wide"). */
-        fx_emblem(198, 56, 22, 33, (int32_t)clamp(20 + wd * 235 / 127, 0, 255));
+        /* (v3.3.28) DOWN, AS CHORUS AND MASTER WENT DOWN. 22 px at row 56 put the plate's top row on WIDE's feet --
+         * the word ends at 54 -- and its left edge 8 px off the R bar, so the badge read as part of the readout it
+         * was meant to illustrate. It is MASTER's plate now: 16 px at (212, 94), its top two rows clear of the L/R
+         * letters' 97 and its foot on 110, two rows inside the panel. */
+        fx_emblem(212, 94, 16, 33, (int32_t)clamp(20 + wd * 235 / 127, 0, 255));
         return;
     }
     int32_t i, py = 0, en = bg_energy(), clip = clamp(song.g[G_CLIP], 0, 127);

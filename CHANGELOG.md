@@ -1,3 +1,18 @@
+## v3.3.28 — el mini icono de MASTER EQ 2/2 baja, como CHORUS y MASTER
+
+Cambio de firmware; la cara de la pantalla es la única que cambia (4 frames del barrido, uno por paleta).
+
+- **Qué se veía**: en MASTER EQ 2/2 (la página STEREO M/S, el goniómetro del campo estéreo) el emblema de M-WIDE
+  estaba a 22 px en (198, 56): su fila de arriba caía sobre los pies de `WIDE` —la palabra termina en 54— y su
+  borde izquierdo quedaba a 8 px de la barra R, así que la placa se leía como parte del readout al que tenía que
+  ilustrar. Es el mismo defecto que el dueño reportó en CHORUS y en MASTER.
+- **Qué se hizo**: la placa es la de MASTER —16 px en (212, 94)—, con sus dos filas de arriba libres de las
+  letras L/R y su pie en 110, dos filas dentro del panel. Mismo emblema (kind 33), misma luz (la anchura del
+  knob), ningún píxel de la gráfica movido.
+- **Medido**: barrido HOST de 6 389 frames contra `tests/ui_pixels.txt`; cambian **4** frames y son exactamente
+  los del barrido de esta página (`<paleta>_msside`), rebasados en el mismo commit. Ningún otro frame se toca.
+- **Clase**: HOST x86 (`ui_render`). No hay build AC791N nuevo para esta página (es UI pura) ni unidad física.
+
 ## v3.3.27 — la fila LIVE y la tarjeta de SCL, escritas una vez en lugar de siete
 
 Cambio de firmware **medido en el ELF de CI** (build AC791N del commit `eae5c2d1`). El comportamiento no
