@@ -1562,104 +1562,6 @@ static __attribute__((noinline)) void graph_grid(const track_t *t, uint16_t c)
  *     degree digit that sat beside it read as a key number, not as a scale degree;
  *   - the title (ROOT + SCALE, QUANTIZED) sits above the keys, never on one.
  * Every figure read here is the parameter the engine plays. */
-static __attribute__((noinline)) void graph_scale(const track_t *t, uint16_t c)
-{
-    /* (v2.0.1) THE SCL TABLES AND THE LIVE MASK ARE THE ONES THE SCL PAGES USE: this page had its own copies of the
-     * three note tables and its own scan of the voices, which is the same information ui_scl.c already keeps. */
-    uint32_t i, mask = scale_mask(t), root = (uint32_t)t->p[P_ROOT] % 12u, live = scl_live_mask(t);
-    /* (3.1) the piano, measured: 7 white keys 29 px wide with a 2 px gap (12..228), 60 px tall,
-     * five black keys 18 x 38 centred on their seam. Both are rounded bevels with a 1 px contour,
-     * a light grey face for the naturals and a darker one for the accidentals, so the layout reads
-     * as a keyboard on every theme instead of a wall of one colour. The scale is shown by a 2 px
-     * top strip (ROOT: accent, other degrees: theme), not by filling whole keys orange and cyan:
-     * that combination was the one the owner called unattractive, and it fought every palette. */
-    const int32_t x0 = 12, kw = 29, kg = 2, y0 = 25, kh = 60, bw = 18, bh = 38;
-    char sb[24];
-
-    if (ux.chamfer && !ux.style)
-        gw_oct_panel(8, 2, 224, 118, 5, T_BG, T_LINE, 1, c);
-    else
-        cv_rrect(8, 2, 224, 118, 4, T_SURF, T_BG);
-
-    /* the title line, above the keys */
-    str_cpy(sb, N_NOTE[root], sizeof sb);
-    str_cpy(sb + str_len(sb), " ", 2);
-    str_cpy(sb + str_len(sb), N_SCALE[clamp(t->p[P_SCALE], 0, 17)], sizeof sb - str_len(sb));
-    cv_text_on(12, 7, &AF_S, sb, T_THEME, T_SURF);
-    if (t->p[P_QUANT])
-        cv_text_r(228, 7, &AF_S, "QUANTIZED", T_ACCENT, T_SURF);
-
-    /* the seven naturals */
-    for (i = 0; i < 7u; i++) {
-        uint32_t note = SCL_WNOTE[i], deg = (note + 12u - root) % 12u;
-        int32_t kx = x0 + (int32_t)i * (kw + kg);
-        int in = (mask >> deg) & 1u, is_root = in && deg == 0u;
-        int sound = (live >> note) & 1u;
-        uint16_t face = in ? T_KEYW : ux_mix(T_KEYW, T_BG, 24);
-        uint16_t brd = ux_mix(face, T_BG, 58);
-        uint16_t strip = is_root ? T_ACCENT : in ? T_THEME : 0;
-        if (sound)
-            face = ux_mix(face, T_THEME, 34);
-        scl_pkey(kx, y0, kw, kh, face, brd);
-        if (strip)
-            cv_rect(kx + 2, y0 + 1, kw - 4, 2, strip);
-        cv_rect(kx + kw - 1, y0 + 3, 1, kh - 6, ux_mix(face, T_BG, 32));
-        /* (3.2) the naturals carry their NOTE NAME only: the degree digit ("1 C", "3 D") sat
-         * beside it and read as a key number the player could press. The scale is already
-         * said twice -- the strip on top and the face -- and the accidentals never had it. */
-        cv_text_r(kx + kw - 4, y0 + kh - 15, &AF_S, N_NOTE[note], in ? T_INK : T_DIM, face);
-        if (in) {                                    /* (2.8) the degree, at the top of the key: beside the
-                                                      * name it read as a key number, stacked it does not */
-            uint32_t rk = 0, kk;
-            char db[4];
-            for (kk = 0; kk < deg; kk++)
-                rk += (mask >> kk) & 1u;
-            fmt_int(db, (int32_t)rk + 1);
-            /* centred in the key's exposed middle: an accidental overhangs 8 px of it on either side,
-             * so the free band is the 12 px in the middle -- which is where a two-digit degree fits */
-            cv_text_in(kx, y0 + 6, kw, &AF_S, db, is_root ? T_ACCENT : T_MID, face);
-        }
-        if (sound)                                    /* the note is sounding: one clear bar */
-            cv_rect(kx + 2, y0 + kh - 4, kw - 4, 2, T_ACCENT);
-    }
-    /* the five accidentals, over the seam they belong to */
-    for (i = 0; i < 12u; i++) {
-        uint32_t deg = (i + 12u - root) % 12u;
-        int32_t kx;
-        int in, is_root, sound;
-        uint16_t face, ink, strip;
-        if (!SCL_BLACK[i])
-            continue;
-        kx = x0 + (int32_t)SCL_WKEY[i] * (kw + kg) + kw + kg / 2 - bw / 2;
-        in = (mask >> deg) & 1u;
-        is_root = in && deg == 0u;
-        sound = (live >> i) & 1u;
-        face = sound ? ux_mix(T_KEYB, T_THEME, 46) : T_KEYB;
-        ink = in ? T_TEXT : T_MID;
-        strip = is_root ? T_ACCENT : in ? T_THEME : 0;
-        scl_pkey(kx, y0, bw, bh, face, ux_mix(T_KEYB, T_TEXT, 24));
-        if (strip)
-            cv_rect(kx + 2, y0 + bh - 3, bw - 4, 2, strip);
-        cv_rect(kx, y0 + bh, bw, 2, T_BG);            /* its shadow on the naturals */
-        GFX_HOOK_ALIGN(kx, y0, kx + bw, y0 + bh, AL_HV, "SCL accidental name in its key");
-        cv_text_in(kx, y0 + CAP_IN(S, bh), bw, &AF_S, N_NOTE[i], ink, face);
-        if (sound)
-            cv_rect(kx + 2, y0 + bh - 3, bw - 4, 2, T_TEXT);
-    }
-
-    /* the footer: what this page's two other values are */
-    cv_rect(12, 89, 216, 1, T_LINE);
-    {
-        char fb[24], tb[8];
-        fmt_int(tb, t->p[P_TRANS]);
-        str_cpy(fb, "TRANS ", sizeof fb);
-        str_cpy(fb + str_len(fb), t->p[P_TRANS] > 0 ? "+" : "", 2);
-        str_cpy(fb + str_len(fb), tb, sizeof fb - str_len(fb));
-        cv_text_on(12, 91, &AF_S, fb, T_MID, T_SURF);
-        cv_text_r(228, 91, &AF_S, t->p[P_CHRD] ? "CHORD ON" : "CHORD OFF",
-                  t->p[P_CHRD] ? T_ACCENT : T_DIM, T_SURF);
-    }
-}
 static void panel_note(const char *a, const char *b, const char *c);
 /* (QG-1) FX: four send channels and the three master modules that act on them, each in its own box.
  * (v1.12) What changed and why:
@@ -2731,17 +2633,21 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
     cv_rect(12, 20, 216, 1, T_LINE);
     cv_rect(12, 33, 216, 1, T_GRID);
     gw_live_trace(14, 212, 33, 12, 148);             /* the master trace: the sound this track is making */
-    cv_rect(12, 49, 216, 1, T_LINE);
+    cv_rect(12, 47, 216, 1, T_LINE);
 
-    /* the pulse width, on its own period */
-    cv_rect(14, 53, 96, 7, T_RAISE);
+    /* (this phase) THE STRIP HAD ITS TWO READINGS ON ONE ROW: the pulse width's bar sat at 53..60 and the
+     * converter's five steps climbed from 60 to 50, so the staircase crossed the bar and the line above it and the
+     * three read as one tangle. Each now keeps its own band -- the pulse from 50 to 55, the staircase standing from
+     * the panel's floor at 66 up to 56 -- so neither touches the other nor the trace's rule. */
+    cv_rect(14, 50, 96, 5, T_RAISE);
     if (duty)
-        cv_rect(14, 53, duty * 96 / 127, 7, c);
-    /* the converter's staircase: five steps, lit as far as CRUSH keeps them */
-    for (i = 0; i < 5; i++) {
+        cv_rect(14, 50, duty * 96 / 127, 5, c);
+    for (i = 0; i < 5; i++) {                        /* the converter's staircase: five steps, lit as far as CRUSH
+                                                      * keeps them, each one its own tower on the floor */
         int32_t bh = 2 + i * 2;
-        cv_rect(150 + i * 9, 60 - bh, 7, bh, crush * 5 / 128 > i ? c : T_RAISE);
+        cv_rect(150 + i * 9, 66 - bh, 7, bh, crush * 5 / 128 > i ? c : T_RAISE);
     }
+    cv_rect(150, 66, 43, 1, ux_mix(T_BG, c, 22));    /* their floor, so the steps stand on something */
 
     gw_oct_panel(8, 74, 224, 44, 4, T_BG, T_LINE, fr, T_ACCENT);
     cv_text_on(14, 76, &AF_S, "T.CLK", T_THEME, T_BG);
@@ -2872,10 +2778,18 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 {
     int32_t w = clamp(t->p[P_E0], 0, 10), det = clamp(t->p[P_E1], 0, 127);
-    int32_t x0 = PANEL_X0 + 6, mid = 44, amp = 20, i, py = 44, py2 = 44;
+    int32_t mix = clamp(t->p[P_E2], 0, 127), noi = clamp(t->p[P_E3], 0, 127);
+    int32_t x0 = PANEL_X0 + 6, mid = 40, amp = 6 + 15 * mix / 127, i, py = mid, py2 = mid;
     uint32_t inc = 0xFFFFFFFFu / 216u;
     uint32_t inc2 = inc + ((inc >> 6) * (uint32_t)det) / 27u;   /* DETUNE is cents: inc * det / 1731 */
     uint32_t ph = 0, ph2 = 0;
+    /* (this phase) THE WAVE HAD NO GROUND. The ribbon now stands on the panel's own floor (one band ramp a frame,
+     * the same ux_ground_ramp the home screens use), so the trace reads as a surface receding, not as a stroke on a
+     * void: a horizon line, a lit edge, the shadow its own thickness casts, and osc 2 one step behind. Every knob
+     * of the page moves something here: WAVE the shape, DETUNE how far osc 2 walks and how far apart they drift,
+     * MIX the amplitude the two are summed at, NOISE the grains the source adds on top. */
+    ux_ground_ramp(x0 - 6, 54, 232, 44, 8, T_SURF, ux_mix(c, T_BG, 78), 100);
+    cv_rect(x0 - 6, 54, 232, 1, ux_mix(T_BG, T_TEXT, 44));                    /* the horizon */
     for (i = 0; i <= 216; i++) {
         int32_t u = (int32_t)(ph >> 16) - 32768, a, y, y2;
         if (w == 1)
@@ -2889,13 +2803,25 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
         y = mid - a * amp / 32768;
         y2 = mid - ((int32_t)(ph2 >> 16) - 32768) * amp / 32768;
         if (i) {
-            cv_line_t(x0 + i - 1, py2, x0 + i, y2, ux_mix(T_SURF, c, 45), 1);   /* osc 2, DETUNE apart */
-            cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);                          /* osc 1 */
+            cv_line_t(x0 + i - 1, py2 + 5, x0 + i, y2 + 5, ux_mix(T_SURF, c, 34), 2);   /* osc 2, one step back */
+            cv_line_t(x0 + i - 1, py + 3, x0 + i, y + 3, ux_mix(T_BG, c, 42), 6);        /* the side in shadow */
+            cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);                                  /* the lit edge */
         }
         py = y;
         py2 = y2;
         ph += inc;
         ph2 += inc2;
+    }
+    {   /* NOISE: the source's grains over the surface, a still hash of the settings so the page never shimmers */
+        uint32_t h = 0x9E3779B9u * (uint32_t)(noi + 1) ^ (uint32_t)w * 0x85EBCA6Bu;
+        for (i = 0; i < 26; i++) {
+            int32_t gx, gy;
+            h = h * 1664525u + 1013904223u;
+            gx = x0 + (int32_t)((h >> 20) & 0xFFu) % 216;
+            gy = 58 + (int32_t)((h >> 9) & 31u) * 36 / 31;
+            if ((int32_t)((h >> 4) & 127u) < noi)
+                cv_rect(gx, gy, 1, 1, ux_mix(T_BG, T_TEXT, 60));
+        }
     }
 }
 
@@ -2966,7 +2892,14 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
     str_cpy(b, "x", sizeof b);
     fmt_int(b + 1, r16 / 16);
     cv_text_r(228, 3, &AF_S, b, sy ? T_ACCENT : T_DIM, T_SURF);
+    /* (this phase) THE SYNCHRONISATION HAS ITS REFERENCES. The page drew two saws and a reset rule and nothing that
+     * said what they were synchronised TO: now the master's cycle carries a phase grid (a tick every quarter of the
+     * cycle, four across the width) with a lit marker at the reset, so the moment osc 2 is restarted is a line the
+     * eye can follow, and the slave trace has the shadow its own depth casts. The SUB below keeps its sine and adds
+     * the level as a lit body under it, so the knob that sets it moves a quantity and not only a number. */
     cv_rect(x0, mid, half * 2, 1, T_RAISE);
+    for (k = 0; k < 8; k++)                            /* the phase grid: eight eighths of the master's cycle */
+        cv_rect(x0 + k * (half * 2 / 8), mid - amp, 1, amp * 2 + 1, T_GRID);
     for (k = 0; k < 2; k++) {                          /* osc 1's saw, and osc 2's reset with each cycle */
         int32_t xs = x0 + k * half, py = mid, py2 = mid;
         uint32_t mp = 0, sp = 0;
@@ -2974,6 +2907,7 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
             int32_t ym = mid - (32768 - (int32_t)(mp & 0xFFFFu)) * amp / 32768;
             int32_t ys = mid - (32768 - (int32_t)(sp & 0xFFFFu)) * amp / 32768;
             if (i) {
+                cv_line_t(xs + i - 1, py2 + 3, xs + i, ys + 3, ux_mix(T_BG, c, 28), 3);   /* the slave's shadow */
                 cv_line_t(xs + i - 1, py, xs + i, ym, ux_mix(T_SURF, c, 45), 1);
                 cv_line_t(xs + i - 1, py2, xs + i, ys, c, 2);
             }
@@ -2989,8 +2923,10 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
     sinc = 0xFFFFFFFFu / (uint32_t)(half * 2);             /* one cycle over the width, in the phase unit sine_i takes */
     for (i = 0; i <= half * 2; i++) {
         int32_t y = 88 - osc_sine((uint32_t)i * sinc) * (sub * 14 / 127) / 32768;
-        if (i)
+        if (i) {
+            cv_rect(x0 + i, y + 1, 1, 96 - y, ux_mix(T_BG, c, 15));   /* its body: the level as volume */
             cv_line_t(x0 + i - 1, pm, x0 + i, y, sub ? c : T_RAISE, sub ? 2 : 1);
+        }
         pm = y;
     }
     fmt_int(b, sub * 100 / 127);
@@ -6156,17 +6092,27 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
     int32_t k, base = graph_ht * 74 / 100, top = graph_ht * 14 / 100, span = base - top;
+    /* (this phase) THE BARS USED TO RUN INTO THEIR OWN TITLE. The tallest block reached `top` exactly, which is the
+     * row the caption sits on, so at LEVEL 127 the words and the tower were the same pixels. The blocks now stop
+     * 18 px under the caption (its own row plus a gap), the value has a column of its own on the floor under each
+     * block, and the body is two tones -- its face and a lit quarter next to the light -- so a level reads as a
+     * volume with a side and a top, not as a flat rectangle. */
     cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);                 /* the floor */
     cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));     /* and its far edge, so it has depth */
     for (k = 0; k < 4; k++) {
         int32_t v = clamp((int32_t)t->p[pg->id[k]], 0, 127), x = PANEL_X0 + 14 + k * 52;
-        int32_t h = v * span / 127, i;
+        int32_t h = v * (span - 18) / 127, i;
         uint16_t col = v ? heat_col(60 + v * 70 / 127) : ux_mix(T_BG, T_MID, 30);
+        char b[4];
         for (i = 0; i < 3; i++)                                       /* the lane it stands on, receding */
             cv_rect(x - 4, base + 6 + i * 3, 40, 1, ux_mix(T_BG, c, 8 + i * 3));
         lv_block(x, base, 26, h, col);
+        if (h > 4)                                                    /* the lit quarter: the light comes from the left */
+            cv_rect(x + 1, base - h + 1, 5, h - 1, ux_mix(col, T_TEXT, v > 84 ? 62 : 40));
         if (v)                                                        /* the level, as a lit pip at its height */
             cv_rect(x - 3, base - h, 2, 2, ux_mix(col, T_TEXT, 70));
+        fmt_int(b, v * 100 / 127);
+        cv_text(x + 2, base + 7, &AF_S, b, v ? T_MID : T_DIM);
     }
     cv_text(PANEL_X0, top - 2, &AF_S, "KIT LEVELS", T_DIM);
     cv_text_r(PANEL_X0 + PANEL_W, top - 2, &AF_S, pg->id[0] == P_LN0 ? "S1-4" : "S5-8", T_DIM, T_SURF);
@@ -6192,6 +6138,7 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
     int32_t x0 = PANEL_X0 + 6, mid = 52, amp = 26, i, py = mid, lp = 0, prev = 0;
     int32_t k = 32 + cut * 960 / 127;             /* the one-pole: 32 (dark) .. 992 of 1024 (open) */
     int32_t lim = 32767 - drv * 210;              /* DRIVE: the ceiling comes down and the top flattens */
+    int32_t fl = mid + amp + 3;                   /* the floor the body under the curve is filled down to */
     uint32_t inc = 0xFFFFFFFFu / 216u;
     uint32_t ph = 0;
     for (i = 0; i <= 216; i++) {
@@ -6202,11 +6149,28 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
         y = lp + ((lp - prev) * res * 7) / 127;   /* .. and its resonance, back through the loop */
         y = clamp(y, -lim, lim);
         yp = mid - y * amp / 32767;
-        if (i)
+        if (i) {
+            if (yp < fl)                          /* (this phase) THE CURVE IS A BODY, NOT A STROKE: the area under
+                                                   * it is filled in the page's own ink, so the filter reads as a
+                                                   * surface with a ridge on top and the top of the response is a
+                                                   * place, not a line. One fill a column, no extra pass. */
+                cv_rect(x0 + i, yp + 1, 1, fl - yp, ux_mix(T_BG, c, 30));
             cv_line_t(x0 + i - 1, py, x0 + i, yp, c, 2);
+            cv_line_t(x0 + i - 1, py - 1, x0 + i, yp - 1, ux_mix(c, T_TEXT, 55), 1);   /* the lit ridge */
+        }
         py = yp;
         ph += inc;
     }
+    /* the corner: RES lifts it, CUT puts it where the knob says. DRIVE's ceiling is drawn as the rail the curve
+     * is clamped against, so the knob that flattens the top is visible as the line the top sits on. */
+    cv_rect(x0, fl + 1, 217, 1, T_RAISE);
+    if (res > 8) {
+        int32_t xc = x0 + clamp(32 + cut * 960 / 127, 0, 1024) * 216 / 1024, hh = 3 + res * 16 / 127;
+        cv_rect(xc - 1, mid - amp - 2, 3, hh, ux_mix(T_BG, T_ACCENT, 45 + res * 55 / 127));
+    }
+    if (drv > 2)                                    /* DRIVE's ceiling: a short rail at the right, where the top
+                                                     * flattens, so the knob that squashes it has an edge to show */
+        cv_rect(x0 + 162, mid - amp * lim / 32767, 54, 1, ux_mix(T_BG, T_ACCENT, 26 + drv * 54 / 127));
     /* (v3.3.33) INT IS OSC 2'S INTERVAL AND THIS PAGE HAD NOTHING FOR IT TO MOVE. The knob is in semitones
      * (eng_analog.c: P_E7, -24..24) and the graph draws CUT, RES and DRIVE only, so turning INT changed the
      * card's number and not one pixel of the panel. A second trace -- osc 2 through the same filter -- is the
@@ -6223,7 +6187,7 @@ typedef void (*gr_draw_t)(const track_t *t, uint16_t c);
 static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_ADSR, 1, graph_adsr}, {GR_LFO, 1, graph_lfo}, {GR_TILT, 1, graph_tilt},
     {GR_FILTER, 1, graph_filter}, {GR_STEPS, 1, graph_steps}, {GR_COMP, 1, graph_comp},
-    {GR_SCALE, 1, graph_scale}, {GR_MSEQ, 1, graph_mseq},
+    {GR_MSEQ, 1, graph_mseq},
     {GR_MOD, 0, graph_mod}, {GR_CHORUS, 0, graph_chorus}, {GR_ECHO, 0, graph_echo},
     {GR_DLY, 0, graph_dly_train}, {GR_LEVELS, 1, graph_levels},
     {GR_GLIDE, 0, graph_glide}, {GR_ARP, 0, graph_arp}, {GR_FX, 0, graph_fx},

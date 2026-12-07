@@ -1,3 +1,30 @@
+## v3.3.33 — XIP con lo que ya no se dibujaba, y más profundidad en ANALOG y LOFI
+
+Cambio de firmware; sube la versión porque la cara de varias páginas cambia y el mapa de XIP se mueve.
+
+- **XIP: 1 114 B recuperados**. `graph_scale` (el dibujo del círculo de escalas) quedó huérfano cuando SCALE pasó
+  a `graph_scl_scale`: seguía en `GR_TAB` sin que ninguna página pidiera `GR_SCALE`, así que `--gc-sections` no
+  podía tirarlo. Se borró la función y su entrada de la tabla. Medido en el ELF AC791N: `graph_scale` era
+  **0x45a = 1 114 B**. No cambia un píxel de ninguna pantalla: la ruta no era alcanzable.
+- **ANALOG > OSC (1/10)**: la traza flotaba en el vacío. Ahora la onda se apoya en el piso del panel
+  (`ux_ground_ramp`, un rampa de ocho bandas por frame), con horizonte, borde iluminado, el canto en sombra y
+  osc 2 un paso atrás. Las cuatro perillas mueven algo: WAVE la forma, DETUNE cuánto camina osc 2 y cuánto se
+  separan, MIX la amplitud a la que se suman, NOISE los granos del origen sobre la superficie.
+- **ANALOG > FLT (2/10)**: la curva es un **cuerpo** y no un trazo: el área debajo se rellena con la tinta de la
+  página (un relleno por columna), encima queda la cresta iluminada, RES levanta una brecha vertical en la
+  esquina y DRIVE deja ver el techo donde el pico se aplana. La regla de INT del pie se queda.
+- **ANALOG > SYNC (8/10)**: una rejilla de fase de ocho tramos sobre el ciclo maestro, la traza esclava con su
+  sombra, y SUB ahora también **cuerpo**: el nivel se ve como volumen y no sólo como número.
+- **LEVELS**: las barras más altas llegaban justo a la fila del título y se comían las palabras. Los bloques
+  paran 18 px abajo, cada uno tiene su valor en el piso y una cara iluminada, así que etiqueta, valor y barra
+  tienen su propia columna.
+- **LOFI > CHIP (1/8)**: la barra de ancho de pulso y la escalera del conversor compartían fila y se cruzaban.
+  Cada una tiene su banda (pulso 50..55, escalera 56..66 de pie en su propio piso).
+- **20 kHz (investigado, no implementado)**: `CUTOFF_HZ` y `SVF_G` recorren 30 Hz..16 kHz. Llevar el techo a
+  20 kHz **no es una edición de tabla**: la ley es logarítmica sobre todo el rango, así que cambia el corte de
+  **todos** los presets a igual perilla, y a 44.1 kHz el bilineal queda en `tan(pi·20000/44100) = 6.92`, donde el
+  SVF ya no filtra sino que satura la banda. Se deja documentado con el número medido.
+
 ## v3.3.32 — INT vuelve a mover la página ANALOG > FLT
 
 Cambio de firmware; sube la versión porque la cara de una página cambia.
