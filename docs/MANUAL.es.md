@@ -1526,7 +1526,7 @@ valor. HOME lo cierra (en ese momento se guarda la configuración).
 
 | Pestaña | Fila | Valores |
 | --- | --- | --- |
-| DISPLAY | COLOR | GREY, GREEN, AMBER, ICE, VIOLET, ROSE, PAPER, HI-CON, NIGHT, MONO, THERMAL, **GAMMA** (por defecto), WRAITH |
+| DISPLAY | COLOR | GREY, GREEN, ROSE, PAPER, COBALT, NIGHT, MONO, THERMAL, **GAMMA** (por defecto), SAKURA, QUANTUM, SOLARIS, CYBERPUNK, NORDIC, NEBULA, PLASMA, ORGANIC, TUNDRA, RETRO, ABYSSAL, IONBLOOM, GRAPHITE, OXIDE |
 | DISPLAY | STYLE | FLAT, LINE |
 | DISPLAY | LARGE | OFF, ON (etiquetas y valores grandes) |
 | DISPLAY | ANIM | ON, OFF (los valores saltan directo; la firma de encendido aparece entera) |
@@ -1754,7 +1754,7 @@ propio CUT y RES) y el tipo de filtro; la pantalla dice cuál es. UNDO deshace u
 - **Monitor de Telemetría GLO 2**: Visualización en vivo del reparto de las 10 voces por pista, recuento de ciclos de CPU de ambos núcleos (`mc_fx_tk`) y salud del búfer de audio.
 - **Páginas EDIT**: Dos osciloscopios en vivo sobre la **cinta Wraith**. Sus seis zonas — **FLU · WHI · VOX · CHR · BEL · SCR** — marcan el rango del cutoff, y la aguja sigue a CUT (y al LFO del filtro). Con el filtro VOWEL o SCREAM, o en el motor VOICE, la cinta muestra las vocales **OO · OH · AH · EH · EE**.
 - **SLICER**: Dibujado como cuatro pistas de cinta. **DRUM**: Los ocho pads del kit con la barra A/B de MORPH.
-- **17 Paletas Visuales**: MENU > DISPLAY > COLOR incluye **QUANTUM** (insignia), **SOLARIS** (oro solar), **CYBERPUNK** (neón de alto contraste), **NORDIC** (aurora esmeralda sobre obsidiana), **GAMMA**, **THERMAL**, **WRAITH**, etc.
+- **23 Paletas Visuales**: MENU > DISPLAY > COLOR incluye **QUANTUM** (insignia), **SOLARIS** (oro solar), **CYBERPUNK** (neón de alto contraste), **NORDIC** (aurora esmeralda sobre obsidiana), **GAMMA**, **THERMAL**, **COBALT**, **SAKURA**, **TUNDRA**, y los dos de fondo negro **GRAPHITE** y **OXIDE**, etc.
 - **ABOUT**: Métricas del sistema en tiempo real, versión oficial de Quantum GammaWave y código QR directo a la web oficial del proyecto.
 
 ### El visualizador

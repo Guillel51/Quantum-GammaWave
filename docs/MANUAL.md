@@ -1441,7 +1441,7 @@ closes it (settings are saved then).
 
 | Tab | Row | Values |
 | --- | --- | --- |
-| DISPLAY | COLOR | GREY, GREEN, AMBER, ICE, VIOLET, ROSE, PAPER, HI-CON, NIGHT, MONO, THERMAL, **GAMMA** (default), WRAITH |
+| DISPLAY | COLOR | GREY, GREEN, ROSE, PAPER, COBALT, NIGHT, MONO, THERMAL, **GAMMA** (default), SAKURA, QUANTUM, SOLARIS, CYBERPUNK, NORDIC, NEBULA, PLASMA, ORGANIC, TUNDRA, RETRO, ABYSSAL, IONBLOOM, GRAPHITE, OXIDE |
 | DISPLAY | STYLE | FLAT, LINE |
 | DISPLAY | LARGE | OFF, ON (big labels and values) |
 | DISPLAY | ANIM | ON, OFF (values snap; the power-on signature appears whole) |
@@ -1653,7 +1653,7 @@ and the filter type; the screen says which one. UNDO takes a macro back.
 - **GLO 2 Telemetry Monitor**: Real-time voice allocation across 6 tracks (10-voice budget), dual-core CPU execution ticks (`mc_fx_tk`), and DSP buffer integrity.
 - **EDIT pages**: Two live scope traces over the **Wraith ribbon**. Its six zones — **FLU · WHI · VOX · CHR · BEL · SCR** — label the cutoff range, and the needle follows CUT (and the filter LFO). With the VOWEL or SCREAM filter, or on the VOICE engine, the ribbon shows the vowels **OO · OH · AH · EH · EE** instead.
 - **SLICER**: Drawn as four tape lanes. **DRUM**: The kit's eight pads with the A/B MORPH bar.
-- **17 Visual Themes**: MENU > DISPLAY > COLOR includes **QUANTUM** (signature theme), **SOLARIS** (solar gold), **CYBERPUNK** (neon grid), **NORDIC** (emerald aurora on obsidian), **GAMMA**, **THERMAL**, **WRAITH**, and more.
+- **23 Visual Themes**: MENU > DISPLAY > COLOR includes **QUANTUM** (signature), **SOLARIS** (solar gold), **CYBERPUNK** (neon grid), **NORDIC** (emerald aurora on obsidian), **GAMMA**, **THERMAL**, **COBALT**, **SAKURA**, **TUNDRA**, and the two true-black ones **GRAPHITE** and **OXIDE**, and more.
 - **ABOUT**: Real-time audio engine metrics, official Quantum GammaWave version, and an on-screen QR code pointing directly to the project website.
 
 ### The visualizer
