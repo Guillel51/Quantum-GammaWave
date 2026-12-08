@@ -153,6 +153,9 @@ jobs:
           echo "reproducible: $(sha256sum build/felucca.fwsc build/emu/felucca.wasm | tr '\n' ' ')"
 
       - name: manifest and package for the record
+        # (3.3.39) ALWAYS. A build that fails a budget check is exactly the build whose ELF the next phase has to
+        # read to find the bytes; uploading only on green left the audit with no artefact to measure (2026-12-08).
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ac791n-${{ github.sha }}
