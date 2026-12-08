@@ -118,11 +118,16 @@ static int drum_muted(uint32_t note) { return dx_lane_muted(drum_lane(note)); }
  * table keeps both (0: the name, 1: the drum machine's abbreviation for the grid's lane column) */
 static const char *drum_lane_txt(const track_t *t, uint32_t l, uint32_t abbr)
 {
-    static const char *const N[2][NLANE] = {
-        {"KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"},
-        {"BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"}};
+    /* (3.3.39) THE SIXTEEN NAMES IN ONE STRING AND A BYTE OFFSET EACH. The table was sixteen `const char *`
+     * (64 B of 32-bit pointers in XIP) for 65 B of text; the text is one pool and the row of offsets is a byte,
+     * so the same 81 B answer costs 81 B. Only the address the caller draws changes, never the characters. */
+    static const char LP[] = "KICK\0SNARE\0CLAP\0HATCL\0HATOP\0TOM\0RIM\0BELL\0"
+                             "BD\0SD\0CP\0CH\0OH\0TM\0RS\0CB";
+    static const uint8_t OFF[2][NLANE] = {
+        {0, 5, 11, 16, 22, 28, 32, 36},
+        {41, 44, 47, 50, 53, 56, 59, 62}};
     (void)t;
-    return N[abbr & 1u][l & (NLANE - 1u)];
+    return LP + OFF[abbr & 1u][l & (NLANE - 1u)];
 }
 
 /* the lanes step s strikes: its hits, and its notes on their lanes (a NOTE step only) */
