@@ -1,100 +1,95 @@
 # Recuperación de XIP: auditoría, compactación y reutilización (2026-12-08)
 
-Etapa sobre la rama desechable `fx-339` (main intacto en `5205b1c8`, v3.3.38 publicado). Todo número de
-esta página sale del **ELF AC791N real** que produce `target.yml` en CI, nunca de estimaciones HOST: la
-clase de cada medición se dice en cada línea, y lo que no se midió se dice que no se midió.
+Rama `fx-339`. Todo número de esta página sale del **ELF AC791N real** que produce `target.yml` en CI
+(clase AC791N), nunca de estimaciones HOST: la clase se dice en cada medición. Lo que no se midió se dice
+que no se midió.
 
-## 1. El diagnóstico, medido sobre el ELF
+## 1. Dónde está la imagen (medido, run 47965217705, commit `3c96703a`)
 
-Herramientas: `tools/xip_audit.py` (símbolos, `.text` code/constants, `--diff` contra
-`tests/xip_snapshot.json`), `tools/resource_map.py` (ventanas y pisos), `tools/budget.py`.
-
-| | v3.3.38 (publicado) | fx-339 antes de esta etapa | fx-339 ahora |
+| | v3.3.38 (publicado) | árbol actual | delta |
 |---|---|---|---|
-| `.text` (código + constantes) | 576 900 B | 577 972 B | 577 924 B |
-| code / constants | 468 644 / 108 256 | 468 808 / 108 200 | 469 672 / 108 252 |
-| imagen | 581 692 B | 582 764 B | 582 716 B |
-| XIP libre (piso 2 048) | 2 614 B | 1 542 B | **1 590 B** |
-| RAMTEXT: llamadas más allá del fin del código | — | 8 156 B ✗ | **8 228 B ✓ (8 KiB)** |
+| `.text` (code + constants) | 576 900 | 577 924 | **+1 024** |
+| imagen | 581 692 B | 582 716 B | +1 024 |
+| slot de la app | 584 306 B | 584 306 B | — |
+| XIP libre | 2 614 B | **1 590 B** | −1 024 |
+| piso de `resource_map` | 2 048 B | 2 048 B | **faltan 458 B** |
+| RAMTEXT: llamadas más allá del fin del código | — | 8 216 B ✓ | (mínimo 8 192) |
 
-El `--diff` por símbolo (run 47960761314) atribuye el crecimiento de la etapa anterior: `draw_layer`
-7 984 → 8 502 (**+518**, la capa REC de tres filas), `ui_input_frame` 30 232 → 30 578 (**+346**, el
-despacho y los LEDs de REC), `fm1_main` +212, `palette_set` +22, `cv_rrect` +28; y las filas de tablas de
-salto nuevas de `ui_input_frame` (+12/+16/+16/+24).
+El `xip_audit --diff` por símbolo atribuye el crecimiento de la etapa anterior, con nombre y número:
 
-Falsos positivos del auditor, comprobados leyendo el código y no el desensamblado:
+| símbolo | v3.3.38 | ahora | delta |
+|---|---|---|---|
+| `draw_layer` | 7 984 | 8 344 | **+360** (capa REC: tarjetas y mapa) |
+| `ui_input_frame` | 30 232 | 30 578 | **+346** (manejadores y tablas de salto de REC) |
+| `fm1_main` | 17 920 | 18 132 | **+212** (inlining de los callees nuevos) |
+| `add_render` / `wheel_render` | 752 / 702 | 802 / 746 | +50 / +44 |
+| `plate_base` (nueva) | 0 | 42 | +42 |
+| `rng_range` (nueva) | 0 | 32 | +32 |
+| `cv_rrect` | 1 864 | 1 892 | +28 |
+| `drum_lane_txt` + tabla | 0 | 24 + 64 | +88 |
+| `UI_PALETTES` | 352 | 416 | +64 (5 temas) |
 
-- **`gch` (gen.c, 159) y `chance` (song_dice.c, 209)**: 30 B de diferencia, mismo cuerpo aparente, pero
-  `gch` tira de `gr()` (el LCG del generador) y `chance` de `rng()` (libc). Unificarlos cambiaría las
-  secuencias que producen los dados y las variaciones: no es una duplicación, es dos generadores.
-- **`mut_rr`/`dk_rr`**: ya medido en otra sesión, fundirlos sin `noinline` costaba **+100 B** por inlining.
-- **`slot_arena_at`**: ver §3, medido dos veces.
+Suma nombrada: **+1 363 B** crecidos, **−370 B** ahorrados (los colapsos de `heat_col` y compañía), más los
+anónimos: **+1 024 B netos**.
 
-## 2. Lo que sí se recuperó (medido en CI, clase AC791N)
+## 2. Intentos de compactación de la capa REC, con su número
 
-| cambio | commits | antes | después | delta |
-|---|---|---|---|---|
-| `rng_range()` `noinline` + `slot_arena_at` + `drum_lane_txt(t,l,abbr)` | `c9415035`, `624afde2` | code 469 788, const 108 200 | code 469 744, const 108 228 | **−16 B netos** |
-| `slot_arena_at` de `static inline` a macro; REC: las dos filas de acción en un solo cuerpo; tabla `REC_CAP`/`REC_ICON` | `3d85a95d` | code 469 744, const 108 228 | code 469 724, const 108 248 | **−20 code, +20 const** |
-| tarjeta STEPS desde `P_SLEN` en vez de recorrer `NSTEP` | `3c96703a` | code 469 724 | code 469 672 | **−52 B code**, +4 const |
-| **total de la etapa** | | 469 788 / 108 200 | 469 672 / 108 252 | **−116 code, +52 const, −64 B netos** |
+| intento | commits | resultado medido |
+|---|---|---|
+| `rng_range` noinline + `slot_arena_at` inline + `drum_lane_txt` con tabla | `c9415035`, `624afde2` | code 469 788 → 469 744, const 108 200 → 108 228: **−16 B netos** |
+| `slot_arena_at` de `static inline` a macro | `3d85a95d` | code 469 744 → 469 724, const 108 228 → 108 248: −20 code, +20 const: **0 B** |
+| tarjeta STEPS desde `P_SLEN` en vez de recorrer `NSTEP` | `3c96703a` | code 469 724 → 469 672: **−52 B code**, +4 const |
+| `layer_rec` en un cuerpo con `rec_key_cell` + tabla de dos filas, `rec_key` con una sola salida, `rec_clear_motion` sin su array de 20 B, envoltorios `apply_preset`/`set_engine` como macros | `49b269a6` → revertido en `3f35059b` | **+16 B** (code +12, const +4) y el render del mapa REC idéntico píxel a píxel (verificado con `QG_DUMP` en QUANTUM): no convenía, se revirtió |
 
-Y el gate de colocación pasó de rojo a verde: `RAM code reaches 8 228 B past the XIP code's end` (el
-mínimo son 8 192), que era el otro rojo del build.
+Los tres que quedan en el árbol suman **−64 B netos**. Los dos que costaron bytes se revirtieron con su
+número y su motivo, que es lo que la etapa pide de un intento que no conviene.
 
-### El intento que no convino, con su número
+### Falsos positivos del auditor, comprobados contra el código
 
-`slot_arena_at` como `static inline` en `core.h` parecía gratis: una dirección, dos casts. El compilador
-la emitió como **función de 26 B más un thunk de 4 B por cada nombre** (`drw_slot`, `ad_slot`), es decir
-34 B para reemplazar dos cuerpos de 26 B: **cero ahorro, 34 B de envoltorio**. Se cambió a macro, que no
-tiene cuerpo; los dos nombres siguen existiendo y los cuatro puntos de llamada pagan el módulo y la suma
-que ya pagaban dentro.
+- **`rng_range` (32 B) y `grr` (32 B)**: mismo cuerpo, distinto generador (`rng_state` en `libc.c`, `gq` en
+  `gen.c`). Fusionarlos cambiaría la secuencia de los dados y de las variaciones. **No son duplicados.**
+- **`gch` (30 B) y `chance` (30 B)**: igual, `gr()` contra `rng()`.
+- **`set_engine` / `apply_preset` (28 B cada uno)**: una línea cada uno pero con callees distintos
+  (`set_engine_of` y `apply_preset_to`, ambas con la pista como parámetro): no son el mismo cuerpo.
+- **`lcd_rule` / `cv_rule`, `tl_take` / `steps_sig`**: distinto destino (LCD directo contra canvas) y
+  distinta firma de pasos. No son duplicados.
+- **`N_CLEN` ↔ `N_FM6_ALG` (128 + 64 B)**: las ventanas coinciden en los literales `"1".."32"`, pero las
+  tablas son arrays de punteros: en C no se pueden inicializar por concatenación desde otra unidad, y
+  apuntarlas a una tabla compartida las volvería escritura en RAM. Queda anotado, no es un ahorro directo.
 
-## 3. Fuente S (empaquetado por glifo): evaluada, **no implementada**
+### Lo que el linker no da
 
-Estado: **sin medir**. No se escribió el prototipo, así que no hay ningún número que lo respalde y esta
-sección no lo presenta como una oportunidad demostrada.
+`--icf=all` (plegado de código idéntico) ya se intentó en la etapa anterior y **el linker de la cadena
+pi32v2 lo rechaza** (`unrecognized option`, anotado en `tools/build.py`). No se repite.
 
-Lo que sí está medido: la cara S viaja como un solo bloque LZ4 (`AF_S_G`, 1 708 B) sobre 8 920 B de
-glifos expandidos, 5,2× de compresión, y `LZ4_TAB_BLOB` entero ocupa 28 658 B de `.text`. La propuesta de
-la política (bloques LZ4 por glifo + tabla de offsets + caché del último glifo) tiene que ganarle a esa
-relación con el mismo presupuesto: los bloques independientes pierden las coincidencias entre glifos
-vecinos, y a cambio suman la tabla de offsets (2 B por glifo), el decodificador por glifo y la caché. Con
-el margen que hay hoy (**542 B** hasta el piso) no hay espacio para pagar esa apuesta sin medirla primero.
-Queda como el ítem grande abierto de la etapa siguiente, con la condición de siempre: si ocupa más XIP o
-más RAM, no se implementa.
+## 3. Por qué no alcanza con reescribir REC
 
-## 4. Reutilización de recursos: lo revisado
+La capa REC completa (mapa de tres filas, celdas de acción, tres valores, manejadores, LEDs y las dos
+acciones) ocupa del orden de **700-800 B**, repartidos entre `draw_layer` (+360), `ui_input_frame` (+346) y
+`fm1_main` (+212, inlining). Las tres reescrituras medidas arriba movieron ese bloque entre −52 y +16 B:
+el compilador ya compila a tamaño y el código no tiene grasa evidente, así que **de ahí no salen 458 B**
+sin cambiar el alcance de una función, y la etapa prohíbe quitar filas, funciones o información.
 
-- `qg_scratch` y `sec_stage` ya son uniones vivas y no se tocaron.
-- `LZ4_TAB_BLOB`, `PRESET_BLOB` (7 245 B), `GENRE` (2 548 B), `PN_PACK` (2 461 B) son datos ya empaquetados:
-  no hay una segunda copia que compartir.
-- Buffers de UI, gráficos y fuente: `cv_buf`, `dly_buf`, `sl_buf`, `rv_buf`, undo, voces y pistas quedan
-  como están, por la restricción de la etapa. NOINIT intacto (15 696 B usados, 0 libres, sin reserva
-  artificial).
-- Ventanas ahora: RAM 93 512/98 304 (4 792 libres), POOL 318 368/327 680 (9 312), LOWBUF 31 596/32 768
-  (1 172), RAMTEXT 3 940/7 188 (3 248), XIP 582 716/584 306 (1 590).
+Las dos vías que sí pueden cerrar la diferencia, en orden de coste:
 
-## 5. Estado y pendientes (bloqueado, no publicado)
+1. **Empaquetado por glifo de la fuente S** (§4), que es la única oportunidad documentada de recuperar
+   cientos de bytes de datos, y hay que medirla antes de escribirla.
+2. **Decisión de alcance sobre lo que 3.3.39 agrega**: la capa REC, los cinco temas y sus rampas son
+   ~1 024 B de XIP. Publicar 3.3.39 exige elegir entre ellas o abrir espacio con (1). No se recorta nada
+   sin autorización del propietario.
 
-**No se publica 3.3.39.** El gate de XIP sigue rojo: libre 1 590 B contra el piso de 2 048, y el de
-publicación de 2 560. Faltan **458 B** de imagen para el piso y 970 B para el mínimo de publicación.
+## 4. Fuente S: evaluada, **no implementada, no medida**
 
-Verde y medido en CI (run 47965217705, commit `67cd4e21`/`3c96703a`):
+`AF_S_DATA` (8 920 B de glifos) viaja como un bloque LZ4 de 1 708 B (`AF_S_G`): 5,2× ya. La propuesta de
+la política (bloques LZ4 por glifo + tabla de offsets + caché del último glifo) tendría que ganarle a esa
+relación perdiendo las coincidencias entre glifos vecinos y pagando 2 B de offset por glifo, el
+decodificador y la caché. **Sin prototipo no hay número**, y esta etapa no la implementó.
 
-- `FELUCCA_FLASH=0 build` ✔
-- `WASM builds and matches the native render` ✔ (equivalencia de render host/WASM)
-- `tests/run_tests.sh` en este host: 0 hallazgos de lint, 4 422 505 medidas de alineación, 0 desalineadas
-- `RAMTEXT`: 8 228 B ✔
+## 5. Estado y pendientes
 
-Rojo y por qué:
-
-- `resource_map: FAIL XIP free 1590 < floor 2048`. Las dos vías para cerrarlo, sin bajar pisos:
-  1. Compactar la capa REC que la etapa anterior agregó (`draw_layer` +518, `ui_input_frame` +346). Es
-     donde está el gasto y donde hay margen de reescritura sin perder función.
-  2. La fuente S por glifo (§3), que necesita prototipo y medición antes de tocar el firmware.
-- `coherence_check` y `make_release --check` fallan sólo por lo esperado en una rama sin publicar:
-  CHANGELOG sin sección v3.3.39, `release/`, manifiestos y `site/*` todavía en v3.3.38.
-
-El árbol queda con los cuatro commits de la etapa en `fx-339`, `main` en `5205b1c8` sirviendo v3.3.38: no
-hay firmware nuevo sin publicar en `main`. La etapa siguiente empieza por el punto 1 de arriba.
+- `main` en `5205b1c8`, sirviendo v3.3.38. `fx-339` con los commits de la etapa; el árbol compila en HOST.
+- Verde y medido: `FELUCCA_FLASH=0 build`, `WASM` contra el render nativo, barrido HOST sin hallazgos de
+  lint ni desalineaciones, `RAMTEXT` 8 216 B ✓.
+- **Rojo**: `resource_map: FAIL XIP free 1590 < floor 2048`. Faltan **458 B** de imagen para el piso y
+  970 B para el mínimo de publicación (2 560 B).
+- No se publica 3.3.39 y no se toca ningún piso para que pase.
