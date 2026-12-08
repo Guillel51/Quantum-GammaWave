@@ -1503,16 +1503,16 @@ static void layer_cards(uint32_t l)
         }
     } else if (l == LAYER_REC) {                        /* (3.3.39) CLICK, the take's AUTOMATION and the pattern's
                                                          * LEN as real cards (the row had three empty ones).
-                                                         * (3.3.39b) LEN is the stored length, not a count of the
-                                                         * steps that happen to be on: the count was a loop over
-                                                         * NSTEP on the card row, and this is a read. */
+                                                         * (3.3.39b) the count is the stored length, not a walk
+                                                         * over NSTEP: the loop cost code in the card row and said
+                                                         * nothing the length does not, and the label stays. */
         uint32_t v = rp_get(RL_F[0]), m = motion_count(TSEL), ln = (uint32_t)TSEL->p[P_SLEN];
         draw_column(0, RL_LABEL[0], rl_name(0, v), "", !v ? T_DIM : VAL(0u), (int32_t)v * 500, RL_ICON[0]);
         fmt_int(val, (int32_t)m);
         draw_column(1, "AUTO", val, "", m ? VAL(1u) : T_DIM, m >= MOTION_MAX ? 1000 : (int32_t)m * 1000 / MOTION_MAX,
                     ICON_X_MOTION_REC);
         fmt_int(val, (int32_t)ln);
-        draw_column(2, "LEN", val, "", VAL(2u), (int32_t)ln * 1000 / NSTEP, ICON_X_PATTERN);
+        draw_column(2, "STEPS", val, "", VAL(2u), (int32_t)ln * 1000 / NSTEP, ICON_X_PATTERN);
     } else {                                            /* the page's four (SCL: LY_SCL) */
         uint8_t h = ui.home, pg = ui.page;
         ui.home = 0;
