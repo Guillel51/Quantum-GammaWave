@@ -1705,6 +1705,24 @@ static int32_t cv_text_in(int32_t x0, int32_t y, int32_t w, const aafont_t *f, c
     return cv_text_on(x0 + ink_in(f, s, w), y, f, s, fg, bg);
 }
 
+/* (3.3.39) THE DISPLAY TYPE HAS A DEPTH. A second weight in flash, a bevelled glyph table or a pre-rendered
+ * shadow sheet would each cost the thing this image does not have -- and the cards' values are already 21 px of
+ * AF_L drawn every time a knob moves. So the depth is one more pass of the SAME masks, one pixel down and
+ * right, in the value's own ink dragged most of the way to what lies under it: the glyph reads raised on its
+ * card, the advance is the plain one (the shadow rides the same pen and returns nothing), and no glyph row is
+ * stored twice. Only the display face gets it: a parameter's label, a unit, a hint and the free texts stay flat,
+ * so the eye still reads value first, label second. */
+static int32_t cv_text_emb(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
+{
+    cv_text_on(x + 1, y + 1, f, s, ux_mix(fg, bg, 74), bg);
+    return cv_text_on(x, y, f, s, fg, bg);
+}
+static int32_t cv_text_in_emb(int32_t x0, int32_t y, int32_t w, const aafont_t *f, const char *s, uint16_t fg,
+                             uint16_t bg)
+{
+    return cv_text_emb(x0 + ink_in(f, s, w), y, f, s, fg, bg);
+}
+
 /* s into d (n bytes), at most maxw px wide: never a smaller font, the end ellipsised. 1 = cut */
 static int text_fit(char *d, uint32_t n, const char *s, const aafont_t *f, int32_t maxw)
 {

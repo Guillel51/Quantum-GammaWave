@@ -591,7 +591,7 @@ static __attribute__((noinline)) void draw_column_tall(uint32_t c, const char *l
             cv_text_fit(2, vy, vf, val, vc, T_SURF, COL_W - 4);
         } else {
             GFX_HOOK_ALIGN(0, LG_VB, COL_W, LG_VB + AF_L_CAP_H, AL_HV, "large card value centred");
-            cv_text_in(0, vy, COL_W, vf, val, vc, T_SURF);
+            cv_text_in_emb(0, vy, COL_W, vf, val, vc, T_SURF);   /* (3.3.39) the value is the one raised line */
         }
     }
     if (unit[0]) {
@@ -603,6 +603,10 @@ static __attribute__((noinline)) void draw_column_tall(uint32_t c, const char *l
         uint16_t trk = gauge_track();              /* a groove of the card's own colour, never the page's black */
         cv_rrect(5, LG_GY, gw, 3, 1, trk, T_SURF);
         cv_rrect(5, LG_GY, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(ratio), trk);
+        /* (3.3.39) the gauge's top pixel is its light: the same 3 px bar, lit along its upper edge, reads as a
+         * groove with a filled core instead of a painted rectangle. No extra geometry, no second bar. */
+        if (fx >= 4)
+            cv_rect(6, LG_GY, fx - 2, 1, ux_mix(hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(ratio), T_SURF, 62));
     }
     cv_blit((uint32_t)CARD_X(c), Y_LABEL);
 }
