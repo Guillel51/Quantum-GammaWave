@@ -137,3 +137,29 @@ entre pares de funciones (`mut_rr`/`dk_rr` 32 B, `gch`/`chance` 30 B, `set_engin
 18 B, `drum_lane_name`/`drum_lane_abbr` 16 B) y 192 B en constantes (`N_CLEN`↔`N_FM6_ALG`). Revisados uno por
 uno: casi todos son prólogo común o usan generadores distintos (`gr()` contra `rng()`), así que no son un
 cuerpo que sobre — el número del auditor es un techo, no un ahorro disponible.
+
+## Los tres pares que quedaban abiertos: medidos, fundidos, y lo que dieron
+
+Los tres pares que el párrafo de arriba dejó sin tocar se revisaron de nuevo uno por uno. En los tres el
+cuerpo es el mismo y el comportamiento es idéntico por construcción, no por parecido:
+
+| par | qué era | por qué idéntico | cambio |
+|---|---|---|---|
+| `mut_rr` / `dk_rr` | las mismas tres líneas (`hi <= lo ? lo : lo + rng() % (hi-lo+1)`) en `project.c` y en `ui_input.c` | los dos llaman al **mismo** `rng()` de `libc.c` (es el par que el informe anterior marcaba como distinto: `gr()` es de `gen.c`, y ninguno de estos dos lo usa), y el orden de llamadas por acción no cambia | un solo `rng_range()` en `libc.c`, **`noinline` a propósito**: en la etapa anterior fundirlos costó +100 B porque el compilador copió el cuerpo en los seis sitios |
+| `drw_slot` / `ad_slot` | la misma aritmética de dirección, `slot_arena[vi % VPOOLN].b`, con dos tipos de retorno | es la misma dirección; el tipo es un cast, que no existe en el binario | un `slot_arena_at()` `static inline` en `core.h`; `drw_slot`/`ad_slot` quedan como envoltorios inline, así que los llamadores y `engine_arena_test` no cambian |
+| `drum_lane_name` / `drum_lane_abbr` | un cuerpo con **dos tablas** (el nombre de cinco letras y la abreviatura de dos) | los textos son distintos, el cuerpo no: mismo índice `l & (NLANE-1)` sobre `N[NLANE]` | un solo `drum_lane_txt(t, l, abbr)` y una tabla `N[2][NLANE]`; los siete llamadores pasan la fila |
+
+Medido en el ELF AC791N de CI (run `47959285279`, `fx-339`, mismo commit que el build fallido anterior):
+**XIP code 469 788 → 469 744 B (−44 B)**, **constantes 108 200 → 108 228 B (+28 B)**, neto **−16 B**. El
+ahorro es real y chico: el auditor contaba 74 B de ventanas idénticas entre los tres pares, y el cuerpo
+fundido paga sus llamadas y el redondeo de sección. No alcanza para el gate: el chequeo de colocación sigue
+en rojo (**RAM code reaches only 8 156 B past the XIP code's end, < 8 KiB**, 36 B corto), y el piso de XIP
+sigue lejos.
+
+Verificación de comportamiento: `engine_arena_test` verde (los dos slots siguen siendo direcciones distintas),
+barrido completo **223 pantallas × 26 paletas: 0 lint, 0 desalineaciones, 0 tintas sobre su propio color**, y
+**7 950 frames de píxeles idénticos a la línea base** — los nombres de lane, las abreviaturas de la grilla y
+las pantallas de dice/mutate se dibujan exactamente igual que antes.
+
+Quedan, para quien siga: `gch`/`chance` (30 B), `set_engine`/`apply_preset` (28 B), `gw_ring_tab`/`gw_ring_clip`
+(28 B), `lcd_rule`/`cv_rule` (24 B), `tl_take`/`steps_sig` (18 B) y las constantes `N_CLEN`↔`N_FM6_ALG`.
