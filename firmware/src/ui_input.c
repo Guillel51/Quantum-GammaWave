@@ -2384,8 +2384,13 @@ static void ui_input_frame(void)
                 }
             } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
                 if (!chain_busy()) {
-                    init_sound_of(TSEL, TSEL->eng_req);
-                    if (drum_track(TSEL)) {
+                    /* (3.3.40) THE TRACK LOOKUP ONCE. TSEL is &trk[song.sel], and the AC791N link builds it as
+                     * load song.sel, multiply by sizeof(track_t) = 2 008, materialise trk, add -- twelve bytes
+                     * each time, after every call, because the compiler cannot prove the call left song.sel
+                     * alone. Here nothing between the two uses can select another track, so it is one lookup. */
+                    track_t *const t = TSEL;
+                    init_sound_of(t, t->eng_req);
+                    if (drum_track(t)) {
                         memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
                         memset(dx_mot, 0, sizeof dx_mot);   /* (0.5.1: X-MOD off) */
                         memset(dx_snd, 0, sizeof dx_snd);   /* (0.6.48: no SEND) */
@@ -2709,6 +2714,7 @@ static void ui_input_frame(void)
         if (ui.home) {
             int16_t *vp;
             const param_desc_t *d = home_param(k, &vp);
+            track_t *const t = TSEL;                    /* (3.3.40) the two uses below, one lookup */
             /* (1.3.4) EVERY KNOB ANSWERS ON THE MAIN SCREEN. HOME's picture is the engine's and it pulses when
              * something changes, but only PRESETS, a HOME tap and the menu set the pulse: turning EDIT knobs 1 and 4
              * looked alive (their value rows redraw) while 2 and 3 moved a value nothing else showed. The four set it,
@@ -2717,7 +2723,7 @@ static void ui_input_frame(void)
             ui.home_pulse = ui.frame | 1u;
             *vp = (int16_t)param_turn(d, *vp, accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min));
             fb_turn(was, *vp, k, s);    /* (FASE 4/8) the same answer a page's knob gives */
-            motion_capture_ui(TSEL, (uint32_t)(vp - TSEL->p), *vp);
+            motion_capture_ui(t, (uint32_t)(vp - t->p), *vp);   /* (3.3.40) one lookup, not two */
         } else {
             edit_param(k, s);
         }
