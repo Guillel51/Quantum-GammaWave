@@ -146,3 +146,13 @@ iguales; en las tablas pequeñas el índice de 32 bits es la forma más barata d
 Con el que se queda, la imagen es **581 704 B** y el XIP libre **2 602 B**: pasa el piso de publicación de
 2 560 B por 42 B. No se publica nada en esta etapa (no hay cambio visible que lo pida; ver
 `docs/UI_EVOLUCION_2026-12-08.md`).
+
+## 9. Round-trip de las barras contra el ELF que las tocaba
+
+`tests/drum_bars_test.c` compara la tabla empaquetada con las cadenas guardadas en el test. Para que la
+afirmación sea sobre el firmware y no sobre una copia, `tools/drum_bars_elf.py --elf build/curx/felucca.elf`
+lee `DRUM_BAR` del ELF AC791N anterior al cambio (símbolo de 512 B en `.text`, 128 punteros), sigue los 128
+punteros, lee las cadenas que el binario realmente tocaba, decodifica `BAR_BITS`/`BAR_IDX` del header y
+compara paso a paso. Medido: **128 barras, 2 048 pasos, idénticos**. Se engancha en `run_tests.sh` cuando
+ese ELF está en `build/curx/` y, cuando no está, lo dice: un artefacto ausente es una prueba salteada, nunca
+un pase.

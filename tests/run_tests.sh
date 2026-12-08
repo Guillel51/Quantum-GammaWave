@@ -852,6 +852,17 @@ fi
 if [ -f build/felucca.map ]; then
     run "memory: every RAM window keeps its floor (AC791N link map)" python3 tools/mem_budget.py
 fi
+# (3.3.39) THE DRUM BARS AGAINST THE IMAGE THAT SHIPPED THE POINTER TABLE. tests/drum_bars_test.c checks the
+# packed header against the strings; this reads DRUM_BAR out of an AC791N ELF built before the change and
+# compares all 128 bars, so the claim is about the firmware and not about a copy of it. Only an ELF that still
+# has the table can answer (any build before df4d735e), so it runs where such an ELF was kept and says so when
+# there is none: a missing artefact is a skipped check, never a pass.
+if [ -f build/curx/felucca.elf ]; then
+    run "drum bars: the packed table plays what the pre-packing ELF shipped (2 048 steps)" \
+        python3 tools/drum_bars_elf.py --elf build/curx/felucca.elf
+else
+    echo "drum bars: skipped, no pre-packing ELF at build/curx/felucca.elf (an AC791N build before df4d735e)"
+fi
 run "regression: target cost of the render loops (pi32v2 disassembly)" python3 tests/target_budget.py \
     build/felucca.dis tests/target_budget.txt
 # (v2.42.11) THE LABEL WAS THE WRONG TEST'S. This gate has been printing the ST7789's name while running the resource
