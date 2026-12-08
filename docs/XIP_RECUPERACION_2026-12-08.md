@@ -121,3 +121,24 @@ Las tablas `const char *const` de nombre de parámetro (`N_CLEN` 260, `N_DTIME` 
 `eng_abbr.A` 104) son el mismo caso con otro lector: un pool de caracteres compartido, offsets de 16 bits,
 `param_desc_t.names` a `const strtab_t *` y los 21 sitios que leen `d->names[i]` a `STRTAB(...)`. Es el
 camino para los ~600-1 000 B que faltan para el objetivo de 3 072; no entra en esta etapa sin medirlo.
+
+## 8. Los ahorros chicos, uno por uno, en el ELF de CI (2026-12-08)
+
+Cada uno se midió solo, sobre el AC791N de `target.yml`, y se quedó en el árbol únicamente el que bajó la
+imagen. Punto de partida: 581 800 B (XIP libre 2 506).
+
+| cambio | commit | imagen | veredicto |
+|---|---|---|---|
+| `slot_arena_at` como **una función** en `voice.c` (la macro metía el módulo y la suma dentro de `add_render` y `wheel_render`; WHEEL, ADDITIVE y NOISE la llaman) | `c63203f6` | **581 704** (−96) | **se queda** |
+| `drum_lane_txt`: los 16 nombres en un pool + offsets de un byte | `c8ec28b5` | 581 724 (**+20**) | revertido (`512080fc`) |
+| `KEY_NAME` (F3..G5): el nombre escrito de un pool de notas y un dígito, en vez de 27 punteros | `eef2a24a` | 581 740 (**+36**) | revertido |
+
+Lo que dicen los dos revertidos: **quitar punteros no es gratis si el lector deja de ser una carga.** La
+tabla de punteros es `[base + índice*4]` seguida de la cadena; el pool con offsets es `[base + índice]`, una
+suma y una copia o un recorrido, y en `drum_lane_txt` el lector además tiene que devolver una dirección
+calculada en vez de una palabra ya cargada. `KEY_NAME` es peor todavía porque el nombre se arma carácter a
+carácter (con un `/12` y un `%12` por llamada) en dos sitios que dibujan texto. Los literales, además, ya
+compartían bytes entre sí dentro de la unidad. La lección es la contraria a la que sugería el inventario de
+`tools/ptr_tables.py`: un pool sólo gana cuando el lector ya tiene un bucle o un buffer (es lo que pasó con
+las barras de batería, que se leían carácter por carácter) o cuando la tabla es de decenas de entradas
+iguales; en las tablas pequeñas el índice de 32 bits es la forma más barata de decir "aquí está la cadena".
