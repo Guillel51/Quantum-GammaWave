@@ -183,17 +183,7 @@ static uint8_t sync_reload;                  /* engine / preset / project / user
 
 #define ACC T_THEME                /* values, curves */
 #define VAL(c) ((c) == ui.hot_col && ui.hot_t ? T_ACCENT : T_THEME)   /* the knob just turned: accent */
-/* (3.3.40) THE CARD'S RATIO, OUT OF LINE. RATIO is a macro -- two loads, a comparison and a hardware divide --
- * and draw_columns alone asks for it eleven times: inlined, that is eleven copies of the same sequence, because
- * each call site sits in a different basic block and nothing shares them. Factoring a helper that the compiler
- * then inlines back grows code on this target (measured three times); asking for one copy and calling it is the
- * other direction. The parameter form leaves the arithmetic identical, so the golden renders cannot move. */
-static __attribute__((noinline)) int32_t ratio_pct(const param_desc_t *d, int32_t v)
-{
-    int32_t lo = d->min, hi = d->max;
-    return hi > lo ? (v - lo) * 1000 / (hi - lo) : -1;
-}
-#define RATIO(d, v) ratio_pct((d), (v))
+#define RATIO(d, v) ((d)->max > (d)->min ? ((int32_t)(v) - (d)->min) * 1000 / ((d)->max - (d)->min) : -1)
 /* layout: header 0..16, four cards 20..76 (57 px wide, 56 tall, at x 3 + 59 c),
  * the panel 78..200 (a SURF area; the graphs live in it), footer 204..240; BG between them.
  * (1.0) The two status strips gave four rows back to the cards: the header is a 16 px bar with its 16 px
