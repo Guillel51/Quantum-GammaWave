@@ -118,10 +118,7 @@ static drw_trk_t drw_t[NPART];
  * slot's engine arena (core.h slot_arena): WHEEL, ADDITIVE and NOISE are never the same slot's engine, and
  * voice.c clears the row when another engine takes the slot. */
 _Static_assert(sizeof(drw_vc_t) <= SLOT_ARENA_BYTES, "the WHEEL voice state outgrew the slot's engine arena");
-static drw_vc_t *drw_slot(uint32_t vi)
-{
-    return (drw_vc_t *)(void *)slot_arena[vi % VPOOLN].b;
-}
+static inline drw_vc_t *drw_slot(uint32_t vi) { return (drw_vc_t *)slot_arena_at(vi); }
 
 
 /* (3.0) x / 1270, exact for the leak's range (x <= 65534 * 127): the target's divide is one of the

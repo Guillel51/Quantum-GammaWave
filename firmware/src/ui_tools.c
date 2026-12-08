@@ -382,7 +382,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         msg = "BASIC BEAT";
         break;
     default:                                            /* the lane's */
-        str_cpy(b, drum_lane_name(t, l), sizeof b);
+        str_cpy(b, drum_lane_txt(t, l, 0), sizeof b);
         if (p == TL_LCLR) {
             tl_lane_clear(t, len, l);
             msg = " CLEARED";

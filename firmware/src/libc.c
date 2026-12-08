@@ -84,3 +84,11 @@ static uint32_t rng(void)
     rng_state ^= rng_state << 5;
     return rng_state;
 }
+/* (3.3.39) ONE RANDOM IN A RANGE, ONE BODY. project.c's mut_rr and ui_input.c's dk_rr were the same three lines
+ * twice, both drawing from this very generator, so merging them changes no value, no sequence and no sound: the
+ * same rng_state, the same call order at every site. noinline on purpose -- it is called from six places and
+ * letting the compiler copy it into each is what made the earlier attempt cost 100 B more, not less. */
+static __attribute__((noinline)) int32_t rng_range(int32_t lo, int32_t hi)
+{
+    return hi <= lo ? lo : lo + (int32_t)(rng() % (uint32_t)(hi - lo + 1));
+}

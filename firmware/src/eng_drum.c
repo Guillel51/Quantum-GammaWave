@@ -113,19 +113,16 @@ static uint32_t drum_lane(uint32_t note) { return (uint32_t)DRUM_GM[drum_gm_ix(n
 /* a note of a muted group (dx_mute): voice.c trk_note_on drops it */
 static int drum_muted(uint32_t note) { return dx_lane_muted(drum_lane(note)); }
 
-/* the lane's name (5 characters at most) */
-static const char *drum_lane_name(const track_t *t, uint32_t l)
+/* (3.3.39) THE LANE'S NAME IN ONE BODY. drum_lane_name and drum_lane_abbr were the same function twice, one index
+ * apart: the five-letter name and the two-letter abbreviation are its two rows, so the body is shared and the
+ * table keeps both (0: the name, 1: the drum machine's abbreviation for the grid's lane column) */
+static const char *drum_lane_txt(const track_t *t, uint32_t l, uint32_t abbr)
 {
-    static const char *const N[NLANE] = {"KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"};
+    static const char *const N[2][NLANE] = {
+        {"KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"},
+        {"BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"}};
     (void)t;
-    return N[l & (NLANE - 1u)];
-}
-/* .. in two letters, the drum machine way (the grid's lane column) */
-static const char *drum_lane_abbr(const track_t *t, uint32_t l)
-{
-    static const char *const N[NLANE] = {"BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"};
-    (void)t;
-    return N[l & (NLANE - 1u)];
+    return N[abbr & 1u][l & (NLANE - 1u)];
 }
 
 /* the lanes step s strikes: its hits, and its notes on their lanes (a NOTE step only) */

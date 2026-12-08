@@ -1256,7 +1256,7 @@ static void layer_edit(void)                            /* F3 INIT, G3 RECALL (a
         uint32_t l;
         lc_w = 26;
         for (l = 0; l < NLANE; l++)
-            lcell(6 + 29 * (int32_t)l, 54, 24, 0, ICON_COUNT, 0, drum_lane_abbr(TSEL, l), dx_lane_muted(l) ? LS_MUTE : LS_OFF, 0);
+            lcell(6 + 29 * (int32_t)l, 54, 24, 0, ICON_COUNT, 0, drum_lane_txt(TSEL, l, 1), dx_lane_muted(l) ? LS_MUTE : LS_OFF, 0);
         lc_w = LC_W;
     }
     engine_sound_row(104);
@@ -1281,7 +1281,7 @@ static void layer_seq(void)
         str_cpy(nm, TL_NAME[p], sizeof nm);
         if (p >= TL_LCLR) {                             /* the lane's: "CLR BD" */
             str_cpy(nm + str_len(nm), " ", 2);
-            str_cpy(nm + str_len(nm), drum_lane_abbr(TSEL, ui.lane), sizeof nm - str_len(nm));
+            str_cpy(nm + str_len(nm), drum_lane_txt(TSEL, ui.lane, 1), sizeof nm - str_len(nm));
         }
         lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, TL_ICON[p], 0, nm, st, 0);
     }
@@ -1289,7 +1289,7 @@ static void layer_seq(void)
         int32_t x = 6 + 29 * (int32_t)p;
         uint16_t ink, fill = lc_box(x, 100, 25, 18, lc_fill(p == ui.lane % NLANE ? LS_SEL : LS_OFF, &ink));
         GFX_HOOK_ALIGN(x, 100, x + 25, 118, AL_HV, "tools lane cell name centred");
-        cv_text_in(x, 100 + CAP_IN(S, 18), 25, &AF_S, drum_lane_abbr(TSEL, p), ink, fill);
+        cv_text_in(x, 100 + CAP_IN(S, 18), 25, &AF_S, drum_lane_txt(TSEL, p, 1), ink, fill);
     }
 }
 

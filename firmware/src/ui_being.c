@@ -2765,7 +2765,7 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
 
         cv_shadow(px, py, pw, ph, 4, is_sel ? T_ACCENT : muted ? T_DIM : e > 12 ? bg_col(140 + e / 2) : T_THEME);
         gw_oct_panel(px, py, pw, ph, 4, fill, brd, is_sel || e > 16, is_sel ? T_ACCENT : T_THEME);
-        cv_text_on(px + 5, py + 2, &AF_S, drum_lane_abbr(t, l),
+        cv_text_on(px + 5, py + 2, &AF_S, drum_lane_txt(t, l, 1),
                    is_sel ? T_ACCENT : muted ? T_DIM : T_TEXT, fill);
         if (!muted && e > 8)
             cv_rect(px + pw - 9, py + 5, 4, 4, bg_col(180 + (e >> 2)));

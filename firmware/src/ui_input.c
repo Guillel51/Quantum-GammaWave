@@ -1606,11 +1606,10 @@ static struct {                                         /* what CANCEL puts back
     const char *msg;
 } dk;
 static const char *dice_seq(track_t *t);                /* song_dice.c */
-static int32_t dk_rr(int32_t lo, int32_t hi) { return hi <= lo ? lo : lo + (int32_t)(rng() % (uint32_t)(hi - lo + 1)); }
 static int32_t dk_frac(const param_desc_t *d, int32_t a, int32_t b)   /* a value a% .. b% up the range */
 {
     int32_t span = d->max - d->min;
-    return dk_rr(d->min + span * a / 100, d->min + span * b / 100);
+    return rng_range(d->min + span * a / 100, d->min + span * b / 100);
 }
 static void dk_keep(uint32_t kind)
 {
@@ -1674,11 +1673,11 @@ static void fx_dice(track_t *t)
     d = track_desc(t, P_APDEP); t->p[P_APDEP] = (int16_t)(rng() % 3u ? 0 : dk_frac(d, 25, 80));
     d = track_desc(t, P_APRATE); t->p[P_APRATE] = (int16_t)dk_frac(d, 20, 80);
     d = track_desc(t, P_APWAVE); t->p[P_APWAVE] = (int16_t)dk_frac(d, 0, 100);
-    song.g[G_RTYPE] = (int16_t)dk_rr(GP[G_RTYPE].min, GP[G_RTYPE].max);
-    song.g[G_RSIZE] = (int16_t)dk_rr(GP[G_RSIZE].min + (GP[G_RSIZE].max - GP[G_RSIZE].min) / 3, GP[G_RSIZE].max);
-    song.g[G_RDAMP] = (int16_t)dk_rr(GP[G_RDAMP].min, GP[G_RDAMP].max);
-    song.g[G_DTIME] = (int16_t)dk_rr(GP[G_DTIME].min, GP[G_DTIME].max);
-    song.g[G_DFDBK] = (int16_t)dk_rr(20, 70);
+    song.g[G_RTYPE] = (int16_t)rng_range(GP[G_RTYPE].min, GP[G_RTYPE].max);
+    song.g[G_RSIZE] = (int16_t)rng_range(GP[G_RSIZE].min + (GP[G_RSIZE].max - GP[G_RSIZE].min) / 3, GP[G_RSIZE].max);
+    song.g[G_RDAMP] = (int16_t)rng_range(GP[G_RDAMP].min, GP[G_RDAMP].max);
+    song.g[G_DTIME] = (int16_t)rng_range(GP[G_DTIME].min, GP[G_DTIME].max);
+    song.g[G_DFDBK] = (int16_t)rng_range(20, 70);
     {   static const int8_t PIT[4] = {-12, -5, 7, 12};
         song.g[G_DPIT] = (int16_t)(rng() % 5u ? 0 : clamp(PIT[rng() % 4u], GP[G_DPIT].min, GP[G_DPIT].max)); }
 }

@@ -1846,7 +1846,6 @@ static void mut_keep(void)
     for (uint32_t k = 0; k < NTRK; k++)
         mut.sig[k] = steps_sig(&trk[k]);
 }
-static int32_t mut_rr(int32_t lo, int32_t hi) { return hi <= lo ? lo : lo + (int32_t)(rng() % (uint32_t)(hi - lo + 1)); }
 static void mut_value(track_t *t, uint32_t id, const int16_t *base, uint32_t amt)
 {
     const param_desc_t *d = track_desc(t, id);
@@ -1854,10 +1853,10 @@ static void mut_value(track_t *t, uint32_t id, const int16_t *base, uint32_t amt
     if (d->max <= d->min)
         return;
     if (d->fmt == F_ENUM)
-        v = rng() % 254u < amt ? mut_rr(d->min, d->max) : v;
+        v = rng() % 254u < amt ? rng_range(d->min, d->max) : v;
     else {
         int32_t span = (d->max - d->min) * (int32_t)amt / 256;
-        v += mut_rr(-span, span);
+        v += rng_range(-span, span);
     }
     t->p[id] = (int16_t)clamp(v, d->min, d->max);
 }
@@ -1898,7 +1897,7 @@ static void mut_pattern(track_t *t, const proj_trk_t *a)
                 s.n = 0; s.time = ST_REST;
             } else {
                 if (rng() % 256u < amt) {               /* up / down the scale */
-                    int32_t d = mut_rr(-2, 2);
+                    int32_t d = rng_range(-2, 2);
                     if (!d) d = 1;
                     for (j = 0; j < s.n && j < 4u; j++)
                         s.note[j] = (uint8_t)clamp(scale_steps(t, s.note[j], d), 0, 127);
@@ -1909,7 +1908,7 @@ static void mut_pattern(track_t *t, const proj_trk_t *a)
         } else if (s.time == ST_REST && (i & 1u) && last >= 0 && rng() % 1024u < amt) {   /* one added, off the beat */
             memset(&s, 0, sizeof s);
             s.n = 1; s.time = ST_NOTE; s.vel = 90;
-            s.note[0] = (uint8_t)clamp(scale_steps(t, last, mut_rr(-1, 1)), 0, 127);
+            s.note[0] = (uint8_t)clamp(scale_steps(t, last, rng_range(-1, 1)), 0, 127);
         }
         t->step[i] = s;
     }
