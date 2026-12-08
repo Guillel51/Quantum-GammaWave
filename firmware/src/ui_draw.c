@@ -1136,11 +1136,6 @@ static __attribute__((noinline, cold)) void dc_events(void)
     draw_column(3, r == n ? "VALUE" : (motion.event[idx[r]].param & MOTION_LOCK) ? "LOCK" : "AUTO", val, unit,
                 r < n ? VAL(3u) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
 }
-/* (3.3.40) ONE COPY OF THE CARD'S VALUE STRING. str_cpy is inlined at all fourteen sites that fill `val` in
- * draw_columns, and each copy is a ten-instruction loop in XIP for a string of a handful of bytes. noinline
- * keeps a single copy and pays a call: same characters on screen, ~30 B less at every site. */
-static __attribute__((noinline)) void val_set(char *v, const char *s, unsigned max) { str_cpy(v, s, max); }
-
 static __attribute__((noinline)) void draw_columns(void)
 {
     uint32_t c;
@@ -1178,22 +1173,22 @@ static __attribute__((noinline)) void draw_columns(void)
         if (ui.song_row >= song_end_row()) {            /* (0.6.22) the song's END: STOP / x2 .. x8 / LOOP */
             uint32_t e = SONG_END(&chain_config);
             draw_column(0, "ROW", "END", "", VAL(0u), -1, ICON_X_SONG);
-            if (e == SONG_FOREVER) val_set(val, "LOOP", sizeof val);
+            if (e == SONG_FOREVER) str_cpy(val, "LOOP", sizeof val);
             else if (e >= 2u) { val[0] = 'x'; fmt_int(val + 1, (int32_t)e); }
-            else val_set(val, "STOP", sizeof val);
+            else str_cpy(val, "STOP", sizeof val);
             draw_column(1, "END", val, "", VAL(1u), -1, ICON_LOOP);
             draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
             draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
             return;
         }
-        if (row == chain_config.count) val_set(val, "ADD", sizeof val);
+        if (row == chain_config.count) str_cpy(val, "ADD", sizeof val);
         else fmt_int(val, (int32_t)row + 1);
         draw_column(0, "ROW", val, "", VAL(0u), -1, ICON_X_SONG);
         if (used) { val[0] = (char)('A' + chain_config.row[row].slot); val[1] = 0; }
-        else val_set(val, "--", sizeof val);
+        else str_cpy(val, "--", sizeof val);
         draw_column(1, "SECT", val, "", used ? VAL(1u) : T_DIM, -1, ICON_X_PATTERN);
         if (used) fmt_int(val, chain_config.row[row].bars);
-        else val_set(val, "--", sizeof val);
+        else str_cpy(val, "--", sizeof val);
         draw_column(2, "BARS", val, "", used ? VAL(2u) : T_DIM, -1, ICON_AUTO);
         draw_column(3, "SCENE", used && song_idx.scene[song_cur][row].on ? "ON" : "--", "",
                     used && song_idx.scene[song_cur][row].on ? VAL(3u) : T_DIM, -1, ICON_MIX);   /* (JIANT) */
@@ -1206,7 +1201,7 @@ static __attribute__((noinline)) void draw_columns(void)
         fmt_int(val + 1, k > 0 ? k : -k);
         draw_column(0, "STRETCH", val, "", ui.act == 1u ? VAL(0u) : T_DIM, (int32_t)shp_i * 1000 / 13, ICON_X_REPEAT);
         if (shp_r < 7u) { val[0] = 'x'; fmt_int(val + 1, (int32_t)shp_r + 2); }
-        else val_set(val, "TO 64", sizeof val);
+        else str_cpy(val, "TO 64", sizeof val);
         draw_column(1, "REPEAT", val, "", ui.act == 2u ? VAL(1u) : T_DIM, (int32_t)shp_r * 1000 / 7, ICON_X_PATTERN);
         draw_column(2, "NUDGE", "< >", "", VAL(2u), -1, ICON_ORDER);
         fmt_int(val, (int32_t)len);
@@ -1241,7 +1236,7 @@ static __attribute__((noinline)) void draw_columns(void)
                 draw_column(1u + k, k ? "B" : "A", c ? WN[w] : "-", "", c && w ? VAL(1u + k) : T_DIM, -1, ICON_PROB);
             }
             if (CT_LEN(cs)) { fmt_int(val, (int32_t)CT_LEN(cs)); str_cpy(val + str_len(val), "/16", 4); }
-            else val_set(val, "GATE", sizeof val);
+            else str_cpy(val, "GATE", sizeof val);
             draw_column(3, "LEN", val, "", CT_LEN(cs) ? VAL(3u) : T_DIM, -1, ICON_X_REPEAT);
             return;
         }
@@ -1255,7 +1250,7 @@ static __attribute__((noinline)) void draw_columns(void)
             draw_column(2, "RATCH", val, "", VAL(2u), -1, ICON_X_REPEAT);
         } else if (v == COMP_TRIG) {
             const uint8_t *c = CP_TRIGS[ca % CP_NTRIG];
-            if (!c[0]) val_set(val, c[1] == 1u ? "FIRST" : "!1ST", sizeof val);
+            if (!c[0]) str_cpy(val, c[1] == 1u ? "FIRST" : "!1ST", sizeof val);
             else { val[0] = (char)('0' + c[0]); val[1] = ':'; val[2] = (char)('0' + c[1]); val[3] = 0; }
             draw_column(2, "COND", val, "", VAL(2u), -1, ICON_PROB);
         } else if (v > COMP_TRIG) {                    /* (0.6.42) the others' one value */
@@ -1265,7 +1260,7 @@ static __attribute__((noinline)) void draw_columns(void)
             val[0] = 0;
             switch (v) {
             case COMP_RAND: lb = "RANGE"; fmt_int(val, a); un = "DEG"; break;
-            case COMP_OCT: lb = "MODE"; val_set(val, OCTN[a % 6], sizeof val); un = "OCT"; break;
+            case COMP_OCT: lb = "MODE"; str_cpy(val, OCTN[a % 6], sizeof val); un = "OCT"; break;
             case COMP_TONAL: lb = "SHIFT"; a -= 7; val[0] = a < 0 ? '-' : '+'; fmt_int(val + 1, a < 0 ? -a : a); un = "DEG"; break;
             case COMP_BEND: lb = "BEND"; a -= 12; val[0] = a < 0 ? '-' : '+'; fmt_int(val + 1, a < 0 ? -a : a); un = "ST"; break;
             case COMP_ECHO: lb = "REPEAT"; val[0] = 'x'; fmt_int(val + 1, 2 + a % 7); break;
@@ -1347,7 +1342,7 @@ static __attribute__((noinline)) void draw_columns(void)
         uint32_t total, cur = preset_pos(&total);
         char u[8];
         if (cur < total) fmt_int(val, (int32_t)cur + 1);
-        else val_set(val, total ? "--" : "NONE", 8);   /* (0.6.25: an empty list said "--/0") */
+        else str_cpy(val, total ? "--" : "NONE", 8);   /* (0.6.25: an empty list said "--/0") */
         str_cpy(u, "/", 8);
         fmt_int(u + 1, (int32_t)total);
         if (!total) u[0] = 0;
@@ -1537,7 +1532,7 @@ static __attribute__((noinline)) void draw_columns(void)
                 fmt_int(u + 1, (int32_t)cnt - 1);
             }
         } else {
-            val_set(val, "--", 12);
+            str_cpy(val, "--", 12);
             u[0] = 0;
         }
         {
@@ -1566,7 +1561,7 @@ static __attribute__((noinline)) void draw_columns(void)
             continue;
         }
         if (cur_page()->id[c] == G_MIDI && cur_page()->scope == SC_GLOBAL) {
-            val_set(val, !usb.up ? "OFF" : usb.config ? "MIDI" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", 12);
+            str_cpy(val, !usb.up ? "OFF" : usb.config ? "MIDI" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", 12);
             unit = "USB";
             draw_column(c, "USB", val, unit, T_THEME, -1, ICON_AUTO);
             continue;
