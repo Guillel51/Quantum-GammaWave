@@ -11100,11 +11100,14 @@ static int test_organic(void)
     turn(EN_K2, 1);
     ok &= mac_latch && macro_v[1] == 1;            /* on another page too */
     press(B_LFO); frames(400);
-    ok &= !mac_latch && !str_eq(cur_page()->title, "LFO");   /* LFO again: off, no LFO page */
+    /* (3.3.39) ONE CLICK, NOT TWO. This press used to drop the latch and do nothing else, so the section only came
+     * back on a second press -- the owner's report: holding LFO left the UI on the cards and a quick LFO was needed to
+     * recover. The release is a page tap now. */
+    ok &= !mac_latch && str_eq(cur_page()->title, "LFO");
     go_home(); frames(64);
     turn(EN_K1, 1);
     ok &= macro_v[0] == 5;
-    bad += check("MACRO: LFO held, let go: latched (M1..M4 on the knobs, any page); LFO again: off; HOME the sound's", ok);
+    bad += check("MACRO: LFO held, let go: latched (M1..M4 on the knobs, any page); LFO again: off AND its page, one click", ok);
     ui_power_on();
     for (k = 0; k < NTRK; k++)
         for (j = 0; j < 12u; j++)
@@ -12265,6 +12268,36 @@ static int test_fb_kernel(void)
     return bad;
 }
 
+
+/* (ETAPA 2, 3.3.39) A HELD BUTTON MUST NOT TRAP THE SCREEN. GLO, EDIT, LFO, SCL, SAVE and REC are the buttons the
+ * owner reported: holding one leaves its own screen (a layer's map, or the MACRO cards) in front, and navigation
+ * only came back with a second click. After the release: no layer and no latch left, and ONE tap of any section
+ * lands there -- including LFO, whose hold latches its cards. */
+static int test_hold_nav(void)
+{
+    static const uint32_t held[6] = {B_GLO, B_EDIT, B_LFO, B_SCL, B_SAVE, B_REC};
+    static const char *const name[6] = {"GLO", "EDIT", "LFO", "SCL", "SAVE", "REC"};
+    int bad = 0;
+    uint32_t i;
+    for (i = 0; i < 6u; i++) {
+        char what[112];
+        int ok;
+        const char *lbl = name[i];
+        ui_power_on();
+        go_title("ARP"); frames(80);
+        btn_down(held[i]); frames(800); btn_up(held[i]); frames(160);
+        ok = !ui.ly && !ui.layer && !mac_latch && !ui.menu && !ui.confirm;   /* nothing left holding the screen */
+        press(B_LFO);                                                       /* one tap: LFO's own screen */
+        ok &= !mac_latch && !ui.menu && !ui.confirm && str_eq(cur_page()->title, "LFO");
+        press(B_GLO);                                                       /* and another section, still one tap */
+        ok &= !mac_latch && !ui.menu && !ui.confirm &&
+              (cur_page()->fam != FAM_ARP);                                 /* GLO left the ARP section */
+        snprintf(what, sizeof what, "HOLD %s: let go, the screen is the page's again and one tap navigates (LFO, GLO)", lbl);
+        bad += check(what, ok);
+    }
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -12281,6 +12314,12 @@ int main(void)
             bad += test_home_viz();
             if (bad) printf("ui: home_viz: %d FAILED\n", bad);
             else printf("ui: home_viz: all passed\n");
+            return bad ? 1 : 0;
+        }
+        if (only && !strcmp(only, "hold_nav")) {
+            bad += test_hold_nav();
+            if (bad) printf("ui: hold_nav: %d FAILED\n", bad);
+            else printf("ui: hold_nav: all passed\n");
             return bad ? 1 : 0;
         }
         if (only && !strcmp(only, "dice_all")) {
@@ -12386,6 +12425,7 @@ int main(void)
     bad += test_quick_layers();
     bad += test_shift_page();
     bad += test_macro_layer();
+    bad += test_hold_nav();
     bad += test_fm6_ops();
     bad += test_rec_combos();
     bad += test_bughunt_ui();

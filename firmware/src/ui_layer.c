@@ -164,6 +164,11 @@ static void layer_arm(uint32_t pressed, uint32_t now)
     uint32_t l;
     if (ui.ly)
         return;
+    if (mac_latch && !(pressed & ly_bit(LAYER_MACRO))) {   /* (3.3.39) any other press: the MACRO cards go and the
+                                                          * button's own page tap does the rest (see below) */
+        mac_latch = 0;
+        ui.force = 1;
+    }
     if (fx_lock && (pressed & ly_bit(LAYER_FX))) {      /* (0.6.44) FX pressed again: the lock off, nothing else */
         fx_lock = 0;
         ui.force = 1;
@@ -172,12 +177,16 @@ static void layer_arm(uint32_t pressed, uint32_t now)
         ui_message("FX UNLOCKED");
         return;
     }
-    if (mac_latch && (pressed & ly_bit(LAYER_MACRO))) { /* (JIANT 0.4) LFO pressed again: the latch off, nothing else */
+    /* (3.3.39) THE LATCH IS A PEEK, NOT A MODE. Holding LFO latches the MACRO cards (JIANT 0.4), and ui_draw draws
+     * those INSTEAD of the page while the flag is up, so every other button felt dead: its press could not arm a
+     * page tap (`lay` was set) and the screen kept the cards. The owner's report: holding LFO trapped the UI on that
+     * screen, and only a quick LFO press -- which turned the latch off and did nothing else -- brought it back.
+     * Now a press of any button drops the latch, and LFO's own press drops it and stays a plain page tap, so the
+     * section opens on the release of that same click (one click, not two) and the page is drawn again at once. */
+    if (mac_latch && (pressed & ly_bit(LAYER_MACRO))) {
         mac_latch = 0;
         ui.force = 1;
-        ui.ly = LAYER_MACRO;
-        ui.ly_t0 = (now & ~15u) | 1u | LY_DEAD;
-        return;
+        return;                                         /* no arm: the release is the page tap, not a swallow */
     }
     for (l = LAYER_FX; l < LAYER_N; l++)
         if ((pressed & ly_bit(l)) && ly_avail(l)) {
@@ -1572,8 +1581,16 @@ static __attribute__((noinline)) void draw_layer(void)
      * loop's rate), so a screen nobody is touching still breathes without repainting at the frame rate: the band
      * is redrawn twice a second, not thirty times. Zero when the ambient is off (MONO, where a field of specks is
      * noise, and the FX map, which has its own rank). */
+    /* (3.3.39, ETAPA 2) THE ROOM BREATHES FASTER WHILE ITS BUTTON IS DOWN. 15 frames was the idle cadence -- a layer
+     * map nobody is touching, redrawn twice a second so a still screen still lives -- but a HELD button is the moment
+     * the owner looked at: the dust under the plate moved at 2 Hz and read as a frozen screen ("particles at very low
+     * FPS while holding GLO / EDIT / LFO / SCL / SAVE / REC"). The phase now steps every 4 frames (~7.5 Hz) while a
+     * layer is armed and every 15 when it is only latched or nothing is held, so the band is repainted three times
+     * as often for as long as a finger is on the button and never more: same field, same dust, same plate, only the
+     * clock of the ambient is finer. Nothing here touches the audio path. */
+    uint32_t astep = ui.ly ? 4u : 15u;
     if (l != LAYER_FX && !(ux.mono || ux.bw))
-        sig += (ui.frame / 15u) & 3u;
+        sig += (ui.frame / astep) & 3u;
     if (ui.force || sig != ui.layer_sig) {
         ui.layer_sig = sig;
         if (l == LAYER_FX) {                           /* (FASE FX LATCH) one band: the map is the graph's 122 px */
@@ -1602,7 +1619,7 @@ static __attribute__((noinline)) void draw_layer(void)
              * had been applied before it -- which is how a screen drawn after another one moved pixels that
              * were its own. ux.bg is the palette's (and the STYLE's) own colour, so the field still changes
              * with the theme, and two layers still open on different pictures. */
-            ux_ambient(8, 2, 224, H_GRAPH - 12, (uint32_t)l * 2654435761u + ux.bg, ui.frame / 15u);
+            ux_ambient(8, 2, 224, H_GRAPH - 12, (uint32_t)l * 2654435761u + ux.bg, ui.frame / astep);
             if (l == LAYER_GLO)
                 layer_glo();
             else if (l == LAYER_SCL)
