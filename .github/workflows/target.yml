@@ -139,7 +139,11 @@ jobs:
       # regla de app.ld, el orden de linkeo o el paso ELF -> BIN empieza a gastar imagen en otra cosa, se ve
       # acá en vez de comerse el área de aplicación en silencio.
       - name: the image is its sections end to end, with no air
-        run: python3 tests/image_layout_test.py build/felucca.elf build/felucca.bin
+        # ALWAYS: the build step above fails on a budget (today: reach), and the ELF it wrote is exactly the one
+        # whose structure this measures -- same reason the artefact uploads with `if: always()`. --require makes a
+        # missing ELF a failure here, because in CI that is a build that stopped before linking, not a host gap.
+        if: always()
+        run: python3 tests/image_layout_test.py --require build/felucca.elf build/felucca.bin
 
       # A second build in the same job, from scratch: if the two packages differ, the tree is not
       # reproducible and the "same commit, same bytes" claim behind the hashes above is empty.

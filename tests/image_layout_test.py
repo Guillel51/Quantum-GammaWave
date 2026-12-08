@@ -23,7 +23,10 @@ What it measures: sections, sizes and inter-symbol padding in one ELF, and the B
 What it does not: it is not a boot test and it says nothing about the device. It needs the target ELF
 (`./build.sh` or CI's `ac791n-<sha>` artefact); without one it reports itself blocked.
 
-    tests/image_layout_test.py [ELF [BIN]]        (default build/felucca.elf, build/felucca.bin)
+    tests/image_layout_test.py [--require] [ELF [BIN]]     (default build/felucca.elf, build/felucca.bin)
+
+`--require` turns the blocked path into a failure: CI has the toolchain, so no ELF there is a build
+that stopped before linking, not a host that cannot build, and it must not read as a pass.
 """
 import os
 import subprocess
@@ -81,12 +84,18 @@ def symbols(tool, elf):
 
 
 def main():
-    elf = sys.argv[1] if len(sys.argv) > 1 else "build/felucca.elf"
-    binp = sys.argv[2] if len(sys.argv) > 2 else "build/felucca.bin"
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    require = "--require" in sys.argv
+    elf = args[0] if args else "build/felucca.elf"
+    binp = args[1] if len(args) > 1 else "build/felucca.bin"
     tool = readelf()
     if tool is None or not os.path.exists(elf):
-        print(f"image layout: BLOCKED -- no target ELF at {elf} and no readelf: this host cannot build "
-              f"pi32v2 (run it in CI on the ac791n-<sha> artefact)")
+        msg = (f"image layout: no target ELF at {elf} and no readelf: this host cannot build pi32v2 "
+               f"(run it in CI on the ac791n-<sha> artefact)")
+        if require:
+            print(f"image layout: FAILED -- {msg}, and --require was asked for")
+            return 1
+        print(f"image layout: BLOCKED -- {msg}")
         return 0
 
     rows = sections(tool, elf)
