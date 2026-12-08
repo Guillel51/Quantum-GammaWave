@@ -232,9 +232,9 @@ static uint16_t ux_shade(uint16_t c, int32_t pct)
  * more violet, more turquoise, and the gradients built on them carry further. No channel is re-hued and no
  * colour is introduced; the percentages are small on purpose. A light palette keeps its paper (ux.light),
  * and GREY keeps every ink on the grey line (the whole screen is checked for it, tests/ui_test.c). */
-#define UI_DEEP_BG_PCT 26      /* (3.3.39, was 16) the background, that much darker: every dark theme a step
+#define UI_DEEP_BG_PCT 34      /* (3.3.40, was 26, and 16 before it) the background, that much darker: every dark theme a step
                                   * deeper, which is the owner's whole-table request done at the tokens (0 B) */
-#define UI_DEEP_SURF_PCT 20    /* (3.3.39, was 13) the surface with it; (FASE 1/6) was 5: the surface now sits a visible step under the ink instead of
+#define UI_DEEP_SURF_PCT 26    /* (3.3.40, was 20, and 13 before it) the surface with it; (FASE 1/6) was 5: the surface now sits a visible step under the ink instead of
                                 * almost on the background, so a card, a bay and a list row read as raised panels and the
                                 * page behind them reads as recessed -- the same tokens, no extra draw */ 
 #define UI_VIVID_PCT 24        /* (FASE 2/6, was 18) the theme and the accent sit further from their luma: the bright
@@ -1368,6 +1368,17 @@ static void ux_ground_ramp(int32_t x, int32_t y, int32_t w, int32_t h, int32_t n
     (void)n;                                        /* (FASE 3) per row, not per band: `n` is now only a hint */
     if (h < 2)
         return;
+    /* (3.3.40) A RAMP BETWEEN TWO BLACKS IS NOT A RAMP. THERMAL, GRAPHITE, OXIDE and NIGHT carry bg = 0x0000 by
+     * design, and every panel in the UI ramps T_SURF toward a colour mixed most of the way back to T_BG: on those
+     * four both ends came out the same black, so the gradient each page is drawn on disappeared -- THERMAL is the
+     * one the owner reported, and the two new black themes had it too. When the ground itself is black the ramp is
+     * given the palette's own light: the THEME at 16 % at the top, the THEME/ACCENT pair at 30 % at the foot, which
+     * is a thermal/steel/rust wash off black and not a grey card. MONO and GREY are excluded (their ramps are set,
+     * not blended), and a palette with any ground at all keeps the ramp it had. */
+    if (T_BG == 0x0000u && !ux.bw && !ux.mono) {
+        from = ux_mix(from, T_THEME, 16);
+        to = ux_mix(to, ux_mix(T_THEME, T_ACCENT, 45), 30);
+    }
     g = ramp_at(0, h, from, to);
     for (k = 1; k < h; k++) {
         gn = ramp_at(k, h, from, to);

@@ -4878,9 +4878,16 @@ static __attribute__((noinline)) void graph_heat(void)
         warm = ux_mix(T_SURF, T_TEXT, 8);
         top = 9;
     }
-    for (k = 0; k < 3; k++) {                      /* under the bezel: -18 .. -6 */
-        int32_t a = y0 + k * span * 4 / 100, b = y0 + (k + 1) * span * 4 / 100;
-        cv_rect(7, a, 226, b - a, ux_mix(T_SURF, T_BG, 18 - k * 6));
+    /* (3.3.40) the shade under the bezel on a black palette: T_SURF -> T_BG is 0 -> 0 there, so THERMAL and the two
+     * black themes opened on a flat black strip where every other palette shows the bezel's cast. The shade walks
+     * toward the THEME instead, which is the same three steps of the same law, just on a ground that has no room
+     * below it. */
+    {
+        uint16_t shade = T_BG == 0x0000u ? T_THEME : T_BG;
+        for (k = 0; k < 3; k++) {                  /* under the bezel: -18 .. -6 */
+            int32_t a = y0 + k * span * 4 / 100, b = y0 + (k + 1) * span * 4 / 100;
+            cv_rect(7, a, 226, b - a, ux_mix(T_SURF, shade, 18 - k * 6));
+        }
     }
     /* (7.4) ONE RAMP, NOT TWO. The foot glow that used to end here is gone: graph_ground_ramp() runs from under the
      * bezel to the panel's own floor, so each page carries a single gradient -- the console's -- instead of a ramp
