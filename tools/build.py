@@ -380,6 +380,11 @@ def bootpack(app, ref):
     the build.
     """
     elf = OUT / "felucca.elf"
+    # the reference has to be a COPY, not a path: pass 2 relinks felucca.elf, and a path that still points at it
+    # would compare the packed image with itself (measured: the first attempt reported both sections DIFFERS while
+    # the sizes matched exactly, which is what reading a NOLOAD section through its file offset looks like)
+    shutil.copyfile(ref, OUT / "felucca_pass1.elf")
+    ref = OUT / "felucca_pass1.elf"
     py = sys.executable
     tool = str(SRC / "tools" / "bootpack.py")
     subprocess.run([py, tool, "--ld", str(FW / "app.ld"), str(OUT / "gen" / "app_boot.ld")], check=True)
