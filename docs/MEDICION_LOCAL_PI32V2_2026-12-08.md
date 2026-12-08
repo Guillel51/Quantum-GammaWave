@@ -37,6 +37,23 @@ No sube artefactos, no commitea, no publica, y no reemplaza a `target.yml`: un c
 publicar sigue teniendo que pasar el job completo (segunda build reproducible, emulador, paridad,
 manifiestos).
 
+### Corre y da los mismos números (medido)
+
+Run `48179308317` sobre `bae21caf`, **1 min 44 s** de punta a punta (cachés frías: la segunda corrida
+las encuentra). Imprimió:
+
+```
+ok    image 579472 B; RAM .data+.bss 93512 B of 98304; pool 311200 B, spare 9312 B; LOWBUF 29144 B of 32768
+ok    XIP code 471124 B, constants 105664 B
+ok    RAM code 3940 B of 6036; calls reach 7928 B past the code's end
+FAIL  RAM code reaches only 7928 B past the XIP code's end (< 8 KiB): move RAMTEXT up (app.ld)
+```
+
+El run completo de `target.yml` sobre el mismo código (`48172152577`) dio **579 472 / 471 124 / 7 928**,
+los mismos tres números. Los dos son builds AC791N en `ubuntu-24.04` con la toolchain del mismo pin: la
+clase de medición es la misma, sólo cambia cuánto se espera. Queda en rojo a propósito — el presupuesto
+está rojo, y un rojo no se cierra bajando el umbral.
+
 ## Las dos maneras de tener un build local de verdad
 
 1. **Una VM con Linux (VirtualBox + Ubuntu)**: no necesita ninguna característica de Windows, usa VT-x
