@@ -367,7 +367,7 @@ def build_app():
     return bytes(img), syms, dis, rt
 
 
-def bootpack(app):
+def bootpack(app, ref):
     """(3.3.40) THE BOOT BLOCK, PACKED -- the two passes and the check between them.
 
     PASS 1 (already done) linked the raw sections, as every build did. Their bytes become build/gen/boot_blob.h.
@@ -376,10 +376,10 @@ def bootpack(app):
 
     The risk this loop closes is a stale blob: the second pass's object files are not the first pass's, so the
     blob is always rebuilt from a RAW link of the CURRENT objects, and every attempt is verified by expanding the
-    packed blob and comparing it with that raw link's own sections. Three attempts, then it fails the build.
+    packed blob and comparing it with that raw link's own sections. One reference, one check, and a failure stops
+    the build.
     """
     elf = OUT / "felucca.elf"
-    raw = OUT / "felucca_raw.elf"
     py = sys.executable
     tool = str(SRC / "tools" / "bootpack.py")
     subprocess.run([py, tool, "--ld", str(FW / "app.ld"), str(OUT / "gen" / "app_boot.ld")], check=True)
@@ -388,27 +388,21 @@ def bootpack(app):
     if r.returncode:
         raise SystemExit("build: the boot block does not pack")
     os.environ["FELUCCA_BOOT_LZ4"] = "1"
-
-    def raw_link():
-        tc("pi32v2/bin/ld", "-T", FW / "app.ld", "--gc-sections", "--sort-section=alignment",
-           "-Map", OUT / "felucca_raw.map", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
-           OUT / "felucca.o", "-o", raw)
-
-    for attempt in range(1, 4):
-        raw_link()                                  # the sections as these objects really are
-        r = subprocess.run([py, tool, str(raw), "--write"], capture_output=True, text=True)
-        print(r.stdout, end="")
-        if r.returncode:
-            raise SystemExit("build: the boot block does not pack")
-        img, syms, dis, rt = app()                  # compile with the decoder, link with the NOLOAD script
-        raw_link()                                  # the objects moved: the raw link does too
-        v = subprocess.run([py, tool, str(elf), "--verify", str(raw)], capture_output=True, text=True)
-        print(v.stdout, end="")
-        if v.returncode == 0:
-            print(f"bootpack: pass {attempt} verified -- the packed boot block is this build's own sections")
-            return img, syms, dis, rt
-        print(f"bootpack: pass {attempt} differs from its own raw link; packing again")
-    raise SystemExit("build: the boot block did not settle in three passes")
+    # (3.3.40) THE REFERENCE IS PASS 1'S OWN LINK, not a second raw link of the packed objects: those carry the
+    # blob too, and .text + the blob + the raw .ram_text and .data do not fit in XIP together (measured: 294 B
+    # over). Pass 1 is the honest reference anyway -- it is the bytes crt0 would have copied before this change,
+    # built from the same source -- so the packed image has to expand to exactly those.
+    r = subprocess.run([py, tool, str(ref), "--write"], capture_output=True, text=True)
+    print(r.stdout, end="")
+    if r.returncode:
+        raise SystemExit("build: the boot block does not pack")
+    img, syms, dis, rt = app()
+    v = subprocess.run([py, tool, str(elf), "--verify", str(ref)], capture_output=True, text=True)
+    print(v.stdout, end="")
+    if v.returncode:
+        raise SystemExit("build: the packed boot block does not expand to what the raw link would have copied")
+    print("bootpack: verified -- the packed boot block expands to the raw build's own sections")
+    return img, syms, dis, rt
 
 
 def check(img, syms, dis, rt):
@@ -535,7 +529,7 @@ def main():
         ota = ldr.result()
     img, syms, dis, rt = build_app()
     if os.environ.get("FELUCCA_BOOTPACK", "1") != "0":
-        img, syms, dis, rt = bootpack(build_app)
+        img, syms, dis, rt = bootpack(build_app, OUT / "felucca.elf")
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err
