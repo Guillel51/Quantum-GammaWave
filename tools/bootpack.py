@@ -56,6 +56,25 @@ def sections(data):
 NOLOAD = (".ram_text", ".data")      # the two the blob carries: they leave XIP entirely
 
 
+def section_size(elf, name):
+    """The section's size from the header table, which is right even when its file image is not readable here."""
+    data = Path(elf).read_bytes()
+    shoff = struct.unpack_from("<I", data, 0x20)[0]
+    shentsize = struct.unpack_from("<H", data, 0x2E)[0]
+    shnum = struct.unpack_from("<H", data, 0x30)[0]
+    shstr = struct.unpack_from("<H", data, 0x32)[0]
+
+    def sh(i):
+        return struct.unpack_from("<IIIIII", data, shoff + i * shentsize)
+
+    stroff = sh(shstr)[4]
+    for i in range(shnum):
+        nm = data[stroff + sh(i)[0]:data.index(b"\0", stroff + sh(i)[0])].decode()
+        if nm == name:
+            return sh(i)[5]
+    return 0
+
+
 def ld_script(src, out):
     """The packed link: .ram_text and .data stop carrying a load image in XIP, because the blob is that image.
 
@@ -115,10 +134,18 @@ def main():
         return verify(elf, args[1])
     secs = sections(elf.read_bytes())
     if ".boot_blob" in secs:                           # the packed link: .ram_text and .data are NOLOAD there
-        # already packed: the sections carry no image, so there is nothing to compress -- report the blob itself
-        rt_len, data_len, rt_clen, data_clen = struct.unpack_from("<IIII", secs[".boot_blob"], 0)
-        print(f"bootpack: {elf.name} -- already packed: {rt_len + data_len} B of boot block in "
-              f"{16 + rt_clen + data_clen} B of .boot_blob, saving {rt_len + data_len - 16 - rt_clen - data_clen} B")
+        # already packed: the sections carry no image, so there is nothing to compress -- report the blob itself.
+        # The link's own file image of .boot_blob is not always readable through the section offset (it is a
+        # relocated XIP section), so the header is read when it is, and the size alone when it is not.
+        blob = secs[".boot_blob"]
+        if len(blob) >= 16:
+            rt_len, data_len, rt_clen, data_clen = struct.unpack_from("<IIII", blob, 0)
+            print(f"bootpack: {elf.name} -- already packed: {rt_len + data_len} B of boot block in "
+                  f"{16 + rt_clen + data_clen} B of .boot_blob, saving "
+                  f"{rt_len + data_len - 16 - rt_clen - data_clen} B")
+        else:
+            print(f"bootpack: {elf.name} -- already packed (.boot_blob, {section_size(elf, '.boot_blob')} B); "
+                  f"the build's own --verify is the check of its contents")
         return 0
     raw = comp = 0
     streams = {}
