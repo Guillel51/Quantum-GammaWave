@@ -272,3 +272,33 @@ rec_cell +32, `KEY_NAME` +36, `drum_lane_txt` +20, nombres +100), ninguna pagó;
 datos leídos paso a paso (barras −916) o borraron cuerpos repetidos (−96, −64, −48). El repuesto actual es
 **2 714 B** en el slot y el piso de publicación son 2 560 B: el margen ya está por encima, pero llegar al
 objetivo de 3 072 exige otra clase de cambio, no otra tabla.
+
+## 14. Auditoría de la imagen con números: dónde no queda nada barato (3.3.39)
+
+Antes de tocar nada se midió el ELF del tip (`build/cur2/felucca.elf`, imagen 581 592 B, 2 714 B libres) buscando
+clases de ahorro, no corazonadas:
+
+| vía | medida | veredicto |
+|---|---|---|
+| funciones con cuerpo **idéntico** (candidatas a ICF manual) | 1 493 funciones, **5 grupos, 48 B** en total | `irq_save`/`irq_restore`, `fm1_ticks`, `clamp`, cuatro stubs de 2 B. Nada que ganar. |
+| **bloques de código repetidos** (5 líneas o más, idénticos) | **26 bloques**, 11 179 caracteres en copias | el árbol ya está deduplicado por las fases anteriores; los que quedan son cuerpos DSP de 5 líneas que se leen peor como función. |
+| **máscaras de preset** (4 B × 319 registros = 1 276 B) | **313 distintas de 319** | ya casi no hay repetición: indexarlas costaría −295 B *más* de lo que ahorra. |
+| tablas `uint32_t` que caben en `uint16_t` | una sola (`DRW_FOLD_LIM`, 9 entradas) | **−18 B**. `TIME_MS_X10` llega a 100 000 (10 s × 10), `ENV_LIN`/`CH_INC`/`LFO_INC` a Q24/Q32, `PITCH_OCT` a 2^31. No hay clase "estrechar el elemento". |
+| relleno de alineación en `.text` | 20 828 B de huecos, pero casi todos son **una sola** zona de datos y las colas de sección, no 1 493 × 3 B | no es margen recuperable con `-falign-functions=1`. |
+| **buscador LZ4** (la única perilla del formato) | cadena 256 → 4 096: 13 546 → 13 106 B en 40 KB de fuente AA (**3.2 %**) | **en el blob real da 0 B**: los bloques son de 1–9 KB y la cadena larga no encuentra nada nuevo (`FM6_ROMBANK 1 408->892, AF_L 4 948->4 025, AF_M 6 316->5 645, …` idénticos con 256 y con 4 096). Revertido: misma imagen, más tiempo de generador. |
+| `PRESET_BLOB` (7 245 B) con LZ4 | bloque de 7 245 B y **acceso aleatorio** por offsets (`p->nm`, `p->bits`, `p->vals`) | expandirlo pide 7 245 B de `.bss` y hay 4 792 B libres: no cabe. Sin cambio. |
+| `PN_PACK` (nombres de preset, 6 bits/carácter) | alfabeto real de **34 símbolos** (` -`, `.`, `0-9`, `A-Z`) → 6 bits es el mínimo exacto; 5 bits con escape ahorraría ~410 B y cuesta un decodificador nuevo | pendiente, pequeño. |
+
+**Conclusión medida.** La imagen es 81 % código (469 404 B) y 19 % datos; los datos grandes ya están empaquetados
+(LZ4 con parse óptimo, presets a máscara+ancho, barras de batería, nombres a 6 bits) y el código no tiene cuerpos
+repetidos que borrar. Las vías que quedan son de **formato**, no de limpieza:
+
+1. **Codificador de entropía para los bitmaps de fuente** (AF_S/M/L son 4 bpp y LZ4 les saca sólo 5 %): con un
+   decodificador de ~400–600 B de código, 28 658 B de blob podrían bajar 15–25 % ⇒ **+2 500 a 4 500 B netos**.
+   Es la única vía grande que queda medida como posible.
+2. **`PN_PACK` a 5 bits con escape**: −410 B, decodificador de ~60 B.
+3. Las cuatro vías de "quitar punteros" (esta sesión y §7/§11/§12) quedan cerradas con número: **no pagan**.
+
+Rama `fx-339`, HEAD tras revertir el buscador: imagen **581 592 B**, **2 714 B libres** en el slot, RAM 93 512/98 304,
+POOL 311 200 con 9 312 de repuesto, LOWBUF 31 596/32 768. Los tres jobs de build del CI en verde; `coherence`
+sigue en rojo por los 9 puntos de empaquetado de la 3.3.39, anteriores a este trabajo.
