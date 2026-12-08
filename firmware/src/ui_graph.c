@@ -2692,7 +2692,7 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
  * stepping, the colour and the line, and the level is a kind: 0 TONE's folded wave, 1 CHAR's quantized word,
  * 2 CHAR's held staircase, 3 CHARACTER's shelf, 4 CHARACTER's tracked cutoff. `a` carries the kind's own
  * numbers, in its own order; the pixels are the same ones, the arithmetic its own self. */
-static void pg_walk(int32_t x0, int32_t x1, uint16_t col, int32_t kind, const int32_t *a)
+static __attribute__((noinline)) void pg_walk(int32_t x0, int32_t x1, uint16_t col, int32_t kind, const int32_t *a)
 {
     int32_t x, py = 0, span = x1 - x0, y = 0;
     for (x = 0; x <= span; x++) {
@@ -2723,7 +2723,7 @@ static void pg_walk(int32_t x0, int32_t x1, uint16_t col, int32_t kind, const in
 }
 
 /* (3.3.40) the three pages stand on the same floor: one band ramp over the panel, mixed towards the page's ink */
-static void pg_ground(int32_t y, int32_t h, uint16_t c, int32_t to_bg)
+static __attribute__((noinline)) void pg_ground(int32_t y, int32_t h, uint16_t c, int32_t to_bg)
 {
     ux_ground_ramp(PANEL_X0, y, 232, h, 6, T_SURF, ux_mix(c, T_BG, to_bg), 100);
 }
