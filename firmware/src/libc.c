@@ -19,25 +19,6 @@ void *memcpy(void *d, const void *s, unsigned n)
     return d;
 }
 
-/* (3.3.41) with -fbuiltin (tools/build.py) loop idiom recognition turns an overlapping copy into a
- * memmove call, and this image had none: song_switch's shift was the first one the linker named. The
- * backwards pass is what makes it a memmove and not a memcpy. */
-void *memmove(void *d, const void *s, unsigned n)
-{
-    unsigned char *p = d;
-    const unsigned char *q = s;
-    if (p < q) {
-        while (n--)
-            *p++ = *q++;
-    } else if (p > q) {
-        p += n;
-        q += n;
-        while (n--)
-            *--p = *--q;
-    }
-    return d;
-}
-
 int memcmp(const void *a, const void *b, unsigned n)
 {
     const unsigned char *p = a, *q = b;
