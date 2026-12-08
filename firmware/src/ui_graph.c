@@ -2686,21 +2686,59 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
  * MASK's bit flip -- and none of them is in the chip drawing. Here is that path: the folded, masked wave on top
  * and the phase transfer BEND folds underneath, MASK's levels ruled across it. All of it is the engine's own
  * arithmetic (lofi_bend_set, lofi_mask, the vibrato's shift), read from t->p[] each frame. */
+/* (3.3.40) THE THREE PAGES WALKED THE SAME COLUMNS FIVE TIMES. ANALOG>CHAR, LOFI>TONE and LOFI>CHAR each
+ * carried its own copy of the loop that steps x across the panel, works out a level and calls cv_line_t: the
+ * same scaffolding five times, and TONE also two 32-bit divisions built before its loop. One walker does the
+ * stepping, the colour and the line, and the level is a kind: 0 TONE's folded wave, 1 CHAR's quantized word,
+ * 2 CHAR's held staircase, 3 CHARACTER's shelf, 4 CHARACTER's tracked cutoff. `a` carries the kind's own
+ * numbers, in its own order; the pixels are the same ones, the arithmetic its own self. */
+static void pg_walk(int32_t x0, int32_t x1, uint16_t col, int32_t kind, const int32_t *a)
+{
+    int32_t x, py = 0, span = x1 - x0, y = 0;
+    for (x = 0; x <= span; x++) {
+        if (kind == 0) {                                /* TONE: BEND's fold, MASK's word, VIB, MOTN's drift */
+            int32_t p = (x * 65535) / span;
+            /* unsigned: 65535 << 15 is 2^31 and does not fit an int32 */
+            int32_t f = p < a[0] ? (int32_t)(((uint32_t)p << 15) / (uint32_t)a[0]) :
+                       32768 + (int32_t)(((uint32_t)(p - a[0]) << 15) / (uint32_t)(65535 - a[0]));
+            int32_t q = ((f - 32768) * a[1]) / 8;             /* MASK */
+            int32_t w = ((osc_sine((uint32_t)x << 13) >> 8) * a[2]) >> 12;   /* VIB */
+            y = a[3] - (q + w * 24) * 26 / 32768 + (a[4] >> 4);              /* MOTN */
+        } else if (kind == 1) {                         /* CHAR: a sine snapped to the levels BITS+ leaves */
+            int32_t n = (osc_sine((uint32_t)x << 13) * a[0]) / 32768;
+            y = a[1] - (n * 32768 / a[0]) * 24 / 32768;
+        } else if (kind == 2) {                         /* CHAR: the sample held for RATE+, one step each */
+            int32_t k = (x / (a[0] * 4)) % 6;
+            y = a[1] - (k < 3 ? k : 5 - k) * 8;
+        } else if (kind == 3) {                         /* CHARACTER: the one-pole shelf's tilt */
+            y = a[2] - (((x * a[0]) / span) * 26) / 127;
+        } else {                                        /* CHARACTER: the cutoff KTR+ tracks per note */
+            int32_t d = clamp(((x * 120) / span - 60) * a[0] / 60, -34, 34);
+            y = a[1] - 4 - d * 30 / 34;
+        }
+        if (x)
+            cv_line_t(x0 + x - 1, py, x0 + x, y, col, 2);
+        py = y;
+    }
+}
+
+/* (3.3.40) the three pages stand on the same floor: one band ramp over the panel, mixed towards the page's ink */
+static void pg_ground(int32_t y, int32_t h, uint16_t c, int32_t to_bg)
+{
+    ux_ground_ramp(PANEL_X0, y, 232, h, 6, T_SURF, ux_mix(c, T_BG, to_bg), 100);
+}
+
 static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t c)
 {
     int32_t motn = clamp(t->p[P_E4], 0, 127), vib = clamp(t->p[P_E5], 0, 127);
     int32_t bend = clamp(t->p[P_E6], 0, 127), mask = clamp(t->p[P_E7], 0, 127);
-    int32_t x0 = PANEL_X0 + 6, x1 = 224, x, y, py = 0, mid = 40;
+    int32_t x0 = PANEL_X0 + 6, x1 = 224, mid = 40;
     int32_t xk = 32768 - bend * 250;                    /* lofi_bend_set: the fold's knee */
-    /* (3.3.40) unsigned: 32768 * 65536 is 2^31 and does not fit an int32 */
-    int32_t k0 = (int32_t)((32768u * 65536u) / (uint32_t)xk);
-    int32_t k1 = (int32_t)((32767u * 65536u) / (uint32_t)(65535 - xk));
     int32_t lv = 8 - mask / 18;                         /* MASK: the word, coarser as it goes */
+    int32_t a[5];
     char b[44];
 
     cv_text(PANEL_X0 + 2, 3, &AF_S, "TONE", T_THEME);
-    fmt_int(b, motn);
-    str_cpy(b + str_len(b), "  ", sizeof b - str_len(b));
     {   /* the four amounts, the page's own: MOTN VIB BEND MASK */
         static const char *const NM[4] = {"MOTN ", "VIB ", "BEND ", "MASK "};
         int32_t v[4], k;
@@ -2718,19 +2756,10 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
     }
 
     /* the wave that path makes, on the same ground as the chip page's ribbon */
-    ux_ground_ramp(x0 - 6, 12, 232, 44, 6, T_SURF, ux_mix(c, T_BG, 76), 100);
+    pg_ground(12, 44, c, 76);
     cv_rect(x0 - 6, mid, 232, 1, ux_mix(T_BG, T_TEXT, 30));
-    for (x = 0; x <= x1 - x0; x++) {
-        int32_t p = (x * 65535) / (x1 - x0);
-        int32_t f = p < xk ? (p * k0) >> 16 : 32768 + (((p - xk) * k1) >> 16);   /* BEND */
-        int32_t a = (f - 32768) * lv / 8;                      /* MASK */
-        int32_t w = ((osc_sine((uint32_t)x << 13) >> 8) * vib) >> 12;   /* VIB */
-        y = mid - (a + w * 24) * 26 / 32768 + (motn >> 4);     /* MOTN: the slow drift */
-        if (x)
-            cv_line_t(x0 + x - 1, py, x0 + x, y, ux_mix(T_BG, c, 130), 2);
-        py = y;
-    }
-
+    a[0] = xk; a[1] = lv; a[2] = vib; a[3] = mid; a[4] = motn;
+    pg_walk(x0, x1, ux_mix(T_BG, c, 130), 0, a);
     cv_rect(x0 + (xk * (x1 - x0)) / 65535 - 1, mid - 2, 3, 3, T_ACCENT);   /* BEND's knee, on the wave */
 }
 
@@ -2743,7 +2772,8 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
     /* (3.3.40) the same clamp eng_lofi.c does: BITS+ at its top takes the word to 1 bit, never below, and the
      * ladder needs at least one rung (1 >> -4 and a division by q = 0 are what the first render of this page did) */
     int32_t bits = 8 - ba * 12 / 127, hold = 1 + ra * 8 / 127;
-    int32_t x0 = PANEL_X0 + 6, x1 = 224, x, y, py = 0, mid = 40, lv;
+    int32_t x0 = PANEL_X0 + 6, x1 = 224, mid = 40, lv;
+    int32_t a[2];
     if (bits < 1)
         bits = 1;
     lv = bits > 4 ? 16 : 1 << bits;
@@ -2757,27 +2787,15 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
     cv_text_r(226, 3, &AF_S, b, T_ACCENT, T_SURF);
 
     /* the word: a sine snapped to the levels BITS+ leaves, on the page's ground */
-    ux_ground_ramp(x0 - 6, 12, 232, 44, 6, T_SURF, ux_mix(c, T_BG, 74), 100);
+    pg_ground(12, 44, c, 74);
     cv_rect(x0 - 6, mid, 232, 1, ux_mix(T_BG, T_TEXT, 28));
-    for (x = 0; x <= x1 - x0; x++) {
-        int32_t q = lv / 2;
-        int32_t n = (osc_sine((uint32_t)x << 13) * q) / 32768;
-        y = mid - (n * 32768 / q) * 24 / 32768;
-        if (x)
-            cv_line_t(x0 + x - 1, py, x0 + x, y, ux_mix(T_BG, c, 130), 2);
-        py = y;
-    }
+    a[0] = lv / 2; a[1] = mid;
+    pg_walk(x0, x1, ux_mix(T_BG, c, 130), 1, a);
 
-    /* the rate: the sample held for RATE+, one step each, and the ticks the clock puts under them */
+    /* the rate: the sample held for RATE+, one step each, under the word */
     cv_rect(x0 - 6, 106, 232, 1, ux_mix(T_BG, T_TEXT, 30));
-    for (x = 0; x <= x1 - x0; x++) {
-        int32_t k = (x / (hold * 4)) % 6;                /* the held value walking up and down */
-        int32_t step = k < 3 ? k : 5 - k;
-        y = 104 - step * 8;
-        if (x)
-            cv_line_t(x0 + x - 1, py, x0 + x, y, ux_mix(T_MID, c, 60), 2);
-        py = y;
-    }
+    a[0] = hold; a[1] = 104;
+    pg_walk(x0, x1, ux_mix(T_MID, c, 60), 2, a);
 }
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
@@ -2947,7 +2965,8 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_t c)
 {
     int32_t ktr = xamt(t->p, 0), tone = xamt(t->p, 1);     /* 127 = 0 %: the amounts analog_character() reads */
-    int32_t x0 = PANEL_X0 + 6, x1 = 224, x, y, py = 0, kb = 106, i;
+    int32_t x0 = PANEL_X0 + 6, x1 = 224, kb = 106, i;
+    int32_t a[3];
     char b[24];
 
     cv_text(PANEL_X0 + 2, 3, &AF_S, "KTR+", T_THEME);
@@ -2958,14 +2977,9 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
 
     /* TONE: the one-pole high shelf after the filter. The low end pinned (analog_character leaves it alone) and the
      * top tilted by the amount, so the line is the page's own figure and not a bar. */
-    ux_ground_ramp(x0 - 6, 12, 232, 36, 6, T_SURF, ux_mix(c, T_BG, 70), 100);
-    for (x = 0; x <= x1 - x0; x++) {
-        int32_t g = (x * tone) / (x1 - x0);
-        y = 46 - (g * 26) / 127;
-        if (x)
-            cv_line_t(x0 + x - 1, py, x0 + x, y, ux_mix(T_BG, c, 120), 2);
-        py = y;
-    }
+    pg_ground(12, 36, c, 70);
+    a[0] = tone; a[1] = 0; a[2] = 46;
+    pg_walk(x0, x1, ux_mix(T_BG, c, 120), 3, a);
 
     /* the keyboard, and the band KTR+ tilts over it: the note across, the cutoff the tracking gives each one */
     cv_rect(x0 - 6, kb, 232, 16, ux_mix(T_BG, T_TEXT, 14));
@@ -2976,15 +2990,8 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
             cv_rect(kx + 6, kb, 6, 8, ux_mix(T_BG, T_TEXT, 28));
     }
     cv_rect(x0 + 226, kb, 1, 16, ux_mix(T_BG, T_TEXT, 50));   /* the last white's edge */
-    py = 0;
-    for (x = 0; x <= x1 - x0; x++) {
-        int32_t pos = (x * 120) / (x1 - x0) - 60;        /* the note, -60 .. +60 semitones about C4 */
-        int32_t d = clamp(pos * ktr / 60, -34, 34);      /* KTR+ x the note, in the panel's own pixels */
-        y = kb - 4 - d * 30 / 34;
-        if (x)
-            cv_line_t(x0 + x - 1, py, x0 + x, y, c, 2);
-        py = y;
-    }
+    a[0] = ktr; a[1] = kb;
+    pg_walk(x0, x1, c, 4, a);                            /* the note -> the cutoff KTR+ gives it */
 }
 
 /* (FASE 8) VOICE (FORMANT). Its three pages fell on the generic being. The engine is three formant resonators
