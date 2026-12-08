@@ -71,7 +71,7 @@ static ad_trk_t ad_t[NPART];
 /* one entry per pool slot: it follows the voice. (FASE 1 2026-11-25) in the slot's engine arena (core.h):
  * WHEEL and NOISE never own the same slot at once, and voice.c clears it when another engine takes it. */
 _Static_assert(sizeof(ad_vc_t) <= SLOT_ARENA_BYTES, "the ADDITIVE voice state outgrew the slot's engine arena");
-static inline ad_vc_t *ad_slot(uint32_t vi) { return (ad_vc_t *)slot_arena_at(vi); }
+#define ad_slot(vi) ((ad_vc_t *)slot_arena_at(vi))
 
 
 /* (FASE 3) THE RULE PROFILE, generated, never stored. Two generations of an eight-cell rule of our own (a

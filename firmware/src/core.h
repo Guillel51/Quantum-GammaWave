@@ -1085,9 +1085,11 @@ extern eng_arena_t eng_arena[NTRK];             /* the active engine's state, pe
 #define SLOT_ARENA_BYTES 96u                   /* WHEEL 92 B; ADDITIVE 68 B; NOISE 12 B */
 typedef union { uint64_t align; uint8_t b[SLOT_ARENA_BYTES]; } slot_arena_t;
 extern slot_arena_t slot_arena[VPOOLN];         /* the active engine's state, per pool slot */
-/* (3.3.39) THE SLOT'S ADDRESS, ONCE. eng_wheel.c's drw_slot and eng_additive.c's ad_slot were the same two
- * instructions twice, one modulo apart from the other; they are one address and two casts, and a cast is free. */
-static inline void *slot_arena_at(uint32_t vi) { return (void *)slot_arena[vi % VPOOLN].b; }
+/* (3.3.39) THE SLOT'S ADDRESS, ONCE, AND A MACRO. eng_wheel.c's drw_slot and eng_additive.c's ad_slot were the
+ * same two instructions twice. A static inline helper looked right and was not: the compiler emitted it as a
+ * 26 B function plus a 4 B thunk for each name, 34 B to save 52. A macro has no body, so the two 26 B bodies are
+ * simply gone and each of the four call sites pays the modulo and the add it already paid inside them. */
+#define slot_arena_at(vi) ((void *)slot_arena[(vi) % VPOOLN].b)
 extern uint8_t slot_eng[VPOOLN];                /* its engine tag; 0 (ANALOG) means no arena engine has taken
                                                  * it -- ANALOG keeps no per-slot state, so the zeroed .bss is
                                                  * already a valid "untaken" tag and voices_boot, which never
