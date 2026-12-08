@@ -1501,18 +1501,18 @@ static void layer_cards(uint32_t l)
             fmt_int(val, macro_v[c] * 100 / 127);
             draw_column(c, M[c], val, "%", macro_routes(c, 0, 0) ? VAL(c) : T_DIM, macro_v[c] * 1000 / 127, ICON_MIX);
         }
-    } else if (l == LAYER_REC) {                        /* (3.3.39) CLICK and the take's AUTOMATION as real cards
-                                                         * (the two that were empty), and the steps it holds, so
-                                                         * nothing on the row is a placeholder */
-        uint32_t v = rp_get(RL_F[0]), m = motion_count(TSEL), n = 0;
+    } else if (l == LAYER_REC) {                        /* (3.3.39) CLICK, the take's AUTOMATION and the pattern's
+                                                         * LEN as real cards (the row had three empty ones).
+                                                         * (3.3.39b) LEN is the stored length, not a count of the
+                                                         * steps that happen to be on: the count was a loop over
+                                                         * NSTEP on the card row, and this is a read. */
+        uint32_t v = rp_get(RL_F[0]), m = motion_count(TSEL), ln = (uint32_t)TSEL->p[P_SLEN];
         draw_column(0, RL_LABEL[0], rl_name(0, v), "", !v ? T_DIM : VAL(0u), (int32_t)v * 500, RL_ICON[0]);
         fmt_int(val, (int32_t)m);
         draw_column(1, "AUTO", val, "", m ? VAL(1u) : T_DIM, m >= MOTION_MAX ? 1000 : (int32_t)m * 1000 / MOTION_MAX,
                     ICON_X_MOTION_REC);
-        for (c = 0; c < NSTEP; c++)
-            n += step_on(&seq_steps(TSEL)[c]) ? 1u : 0u;
-        fmt_int(val, (int32_t)n);
-        draw_column(2, "STEPS", val, "", n ? VAL(2u) : T_DIM, (int32_t)n * 1000 / NSTEP, ICON_X_PATTERN);
+        fmt_int(val, (int32_t)ln);
+        draw_column(2, "LEN", val, "", VAL(2u), (int32_t)ln * 1000 / NSTEP, ICON_X_PATTERN);
     } else {                                            /* the page's four (SCL: LY_SCL) */
         uint8_t h = ui.home, pg = ui.page;
         ui.home = 0;
