@@ -114,7 +114,7 @@ def main():
             return 2
         return verify(elf, args[1])
     secs = sections(elf.read_bytes())
-    if ".boot_blob" in secs and len(secs.get(".ram_text", b"")) == 0:
+    if ".boot_blob" in secs:                           # the packed link: .ram_text and .data are NOLOAD there
         # already packed: the sections carry no image, so there is nothing to compress -- report the blob itself
         rt_len, data_len, rt_clen, data_clen = struct.unpack_from("<IIII", secs[".boot_blob"], 0)
         print(f"bootpack: {elf.name} -- already packed: {rt_len + data_len} B of boot block in "
