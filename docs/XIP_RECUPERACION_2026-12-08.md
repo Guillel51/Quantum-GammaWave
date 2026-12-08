@@ -142,3 +142,7 @@ compartían bytes entre sí dentro de la unidad. La lección es la contraria a l
 `tools/ptr_tables.py`: un pool sólo gana cuando el lector ya tiene un bucle o un buffer (es lo que pasó con
 las barras de batería, que se leían carácter por carácter) o cuando la tabla es de decenas de entradas
 iguales; en las tablas pequeñas el índice de 32 bits es la forma más barata de decir "aquí está la cadena".
+
+Con el que se queda, la imagen es **581 704 B** y el XIP libre **2 602 B**: pasa el piso de publicación de
+2 560 B por 42 B. No se publica nada en esta etapa (no hay cambio visible que lo pida; ver
+`docs/UI_EVOLUCION_2026-12-08.md`).
