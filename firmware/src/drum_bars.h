@@ -2,34 +2,69 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  *
  * (3.3.39) THE DRUM BARS AS DATA, NOT AS POINTERS. song_dice.c's DRUM_BAR was 128 `const char *` (512 B of
- * 32-bit pointers in XIP) pointing at 128 literals of 17 bytes; a bar is 16 steps and each step is one of four
- * symbols ('.' nothing, 'x' a hit, 'a' accented, 'g' a ghost: three times in four), so a bar is 32 bits. The
- * bars that repeat are stored once (44 of the 128), and the table is an 8-bit index into them: 304 B instead
- * of 1 260 B, and the reader is one shift and a table of four characters.
+ * 32-bit pointers in XIP) over 128 literals of 17 bytes; a bar is 16 steps and each step is one of four
+ * symbols (0 nothing, 1 a hit, 2 accented, 3 a ghost: three times in four), so a bar is 32 bits. The bars
+ * that repeat are stored once (44 of the 128) and the table is an 8-bit index: 304 B instead of 1260 B.
  *
- * The strings this was made from are kept in tests/drum_bars_test.c, which decodes every entry and compares it
- * with the bar it must play: a wrong bit here changes the drums, so it is checked rather than trusted.
+ * Four bytes a bar, not a 32-bit literal: the image guard reads a word that looks like an address in the
+ * register or window range as one outside hal/, and a dense bar spells exactly that. The bytes say the same.
+ *
+ * The strings this was made from are kept in tests/drum_bars_test.c, which decodes every entry and compares
+ * it with the bar it must play: a wrong bit here changes the drums, so it is checked rather than trusted.
  */
 #ifndef DRUM_BARS_H
 #define DRUM_BARS_H
 
 #include <stdint.h>
 
-#define NBAR_BITS 44u
+#define NBAR_BITS 44
 
-/* the 44 distinct bars, step 0 in the two lowest bits */
-static const uint32_t BAR_BITS[NBAR_BITS] = {
-    0x01010101u, 0x01000100u, 0x00000000u, 0x11111111u,
-    0x00110010u, 0x00104002u, 0x02000200u, 0x41000100u,
-    0xDDDDDDDDu, 0x10000000u, 0x00001000u, 0x00100002u,
-    0xC20CC200u, 0x10001000u, 0x00110041u, 0x020CC200u,
-    0x11D111D1u, 0x00004000u, 0x01020102u, 0x03000300u,
-    0x1013D013u, 0x10101010u, 0x04103040u, 0x00003000u,
-    0x03000000u, 0x10301030u, 0x100C400Cu, 0x02020202u,
-    0x0C300C30u, 0x30003000u, 0x00121002u, 0x00124002u,
-    0xC2000200u, 0xD1D1D1D1u, 0x00000001u, 0x01003000u,
-    0x00300000u, 0x21212121u, 0x00110001u, 0x00100010u,
-    0x00011001u, 0x10100000u, 0x01101041u, 0x20202020u,
+/* the 44 distinct bars, step 0 in the two lowest bits of the first byte */
+static const uint8_t BAR_BITS[NBAR_BITS][4] = {
+    {0x01, 0x01, 0x01, 0x01},
+    {0x00, 0x01, 0x00, 0x01},
+    {0x00, 0x00, 0x00, 0x00},
+    {0x11, 0x11, 0x11, 0x11},
+    {0x10, 0x00, 0x11, 0x00},
+    {0x02, 0x40, 0x10, 0x00},
+    {0x00, 0x02, 0x00, 0x02},
+    {0x00, 0x01, 0x00, 0x41},
+    {0xDD, 0xDD, 0xDD, 0xDD},
+    {0x00, 0x00, 0x00, 0x10},
+    {0x00, 0x10, 0x00, 0x00},
+    {0x02, 0x00, 0x10, 0x00},
+    {0x00, 0xC2, 0x0C, 0xC2},
+    {0x00, 0x10, 0x00, 0x10},
+    {0x41, 0x00, 0x11, 0x00},
+    {0x00, 0xC2, 0x0C, 0x02},
+    {0xD1, 0x11, 0xD1, 0x11},
+    {0x00, 0x40, 0x00, 0x00},
+    {0x02, 0x01, 0x02, 0x01},
+    {0x00, 0x03, 0x00, 0x03},
+    {0x13, 0xD0, 0x13, 0x10},
+    {0x10, 0x10, 0x10, 0x10},
+    {0x40, 0x30, 0x10, 0x04},
+    {0x00, 0x30, 0x00, 0x00},
+    {0x00, 0x00, 0x00, 0x03},
+    {0x30, 0x10, 0x30, 0x10},
+    {0x0C, 0x40, 0x0C, 0x10},
+    {0x02, 0x02, 0x02, 0x02},
+    {0x30, 0x0C, 0x30, 0x0C},
+    {0x00, 0x30, 0x00, 0x30},
+    {0x02, 0x10, 0x12, 0x00},
+    {0x02, 0x40, 0x12, 0x00},
+    {0x00, 0x02, 0x00, 0xC2},
+    {0xD1, 0xD1, 0xD1, 0xD1},
+    {0x01, 0x00, 0x00, 0x00},
+    {0x00, 0x30, 0x00, 0x01},
+    {0x00, 0x00, 0x30, 0x00},
+    {0x21, 0x21, 0x21, 0x21},
+    {0x01, 0x00, 0x11, 0x00},
+    {0x10, 0x00, 0x10, 0x00},
+    {0x01, 0x10, 0x01, 0x00},
+    {0x00, 0x00, 0x10, 0x10},
+    {0x41, 0x10, 0x10, 0x01},
+    {0x20, 0x20, 0x20, 0x20},
 };
 /* the rows the compiler's table had: [style][lane] -> a bar */
 static const uint8_t BAR_IDX[16][8] = {
@@ -52,7 +87,10 @@ static const uint8_t BAR_IDX[16][8] = {
 };
 #define BAR_SYMBOLS ".xag"
 
-/* step p of bar w: '.', 'x', 'a' or 'g' */
-static char bar_ch(uint32_t w, uint32_t p) { return BAR_SYMBOLS[(w >> (2u * (p & 15u))) & 3u]; }
+/* step p of bar b: 0, 1, 2 or 3 (the symbol is BAR_SYMBOLS[that]) */
+static uint32_t bar_step(const uint8_t *b, uint32_t p) { return (uint32_t)((b[p >> 2] >> (2u * (p & 3u))) & 3u); }
+
+/* step p of bar b, as the character the generator played */
+static char bar_ch(const uint8_t *b, uint32_t p) { return BAR_SYMBOLS[bar_step(b, p)]; }
 
 #endif

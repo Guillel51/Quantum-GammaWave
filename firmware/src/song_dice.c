@@ -301,10 +301,8 @@ static void dice_drums(track_t *t, const dstyle_t *st, uint32_t len)
             char c;
             if (l == 0u && kick)
                 c = kick[p];
-            else {
-                uint32_t w = BAR_BITS[BAR_IDX[st->drums][l]];
-                c = w ? bar_ch(w, p) : '.';
-            }
+            else
+                c = bar_ch(BAR_BITS[BAR_IDX[st->drums][l]], p);
             if (c == 'x' || c == 'a' || (c == 'g' && rng() % 4u)) h |= 1u << l;
             if (c == 'a') a |= 1u << l;
             if (c == 'g') ghost = 1;

@@ -31,9 +31,9 @@ int main(void)
     int bad = 0, s, l, p;
     for (s = 0; s < 16; s++)
         for (l = 0; l < 8; l++) {
-            uint32_t w = BAR_BITS[BAR_IDX[s][l]];
+            const uint8_t *w = BAR_BITS[BAR_IDX[s][l]];
             for (p = 0; p < 16; p++) {
-                char got = w ? bar_ch(w, (uint32_t)p) : '.';
+                char got = bar_ch(w, (uint32_t)p);
                 if (got != EXPECT[s][l][p]) {
                     printf("drum_bars: style %d lane %d step %d'", s, l, p);
                     bad++;
