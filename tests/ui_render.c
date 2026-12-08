@@ -4116,9 +4116,10 @@ int main(int argc, char **argv)
      * CYBERPUNK, NORDIC, NEBULA, PLASMA, ORGANIC, MINIMAL and RETRO had nothing to look at and every visual
      * comparison between palettes stopped at the nine below. The list is the palette table itself, so a palette
      * added to ui_palettes.h is captured without touching this line. */
-    static const char *const SHOW[] = {"GREY", "GREEN", "AMBER", "ICE", "VIOLET", "ROSE", "PAPER", "HI-CON",
-                                       "NIGHT", "MONO", "THERMAL", "GAMMA", "WRAITH", "QUANTUM", "SOLARIS",
-                                       "CYBERPUNK", "NORDIC", "NEBULA", "PLASMA", "ORGANIC", "MINIMAL", "RETRO"};
+    static const char *const SHOW[] = {"GREY", "GREEN", "AMBER", "ICE", "VIOLET", "ROSE", "PAPER", "COBALT",
+                                       "NIGHT", "MONO", "THERMAL", "GAMMA", "SAKURA", "QUANTUM", "SOLARIS",
+                                       "CYBERPUNK", "NORDIC", "NEBULA", "PLASMA", "ORGANIC", "TUNDRA", "RETRO",
+                                       "ABYSSAL", "IONBLOOM", "GRAPHITE", "OXIDE"};
     /* QG_DUMP=<screen>[,<palette>]: render one screen into /tmp/qg_dump.ppm for a visual review.
      * It is the same draw() the suite measures, so what it shows is what the panel gets; the
      * palette is an index into the generated table (13 QUANTUM, 15 CYBERPUNK, 16 NORDIC, 0 GREY,

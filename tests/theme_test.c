@@ -51,11 +51,11 @@ int main(int argc, char **argv)
     static const uint8_t pd[] = {0x08, 0xf0};
     const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, pa, pd, 0, 0, 0, 2, 0, 0, 1, 0};
     double worst = 100;
-    assert(NPALETTES >= 13u && !strcmp(UI_PALETTES[0].name, "GREY") && !strcmp(UI_PALETTES[7].name, "HI-CON") &&
+    assert(NPALETTES >= 13u && !strcmp(UI_PALETTES[0].name, "GREY") && !strcmp(UI_PALETTES[7].name, "COBALT") &&
            !strcmp(UI_PALETTES[8].name, "NIGHT") && !strcmp(UI_PALETTES[9].name, "MONO") && UI_BW_INDEX == 9u &&
            !strcmp(UI_PALETTES[10].name, "THERMAL") && UI_JIANT_INDEX == 10u &&
            !strcmp(UI_PALETTES[11].name, "GAMMA") && UI_GAMMA_INDEX == 11u &&
-           !strcmp(UI_PALETTES[12].name, "WRAITH") && UI_WRAITH_INDEX == 12u &&
+           !strcmp(UI_PALETTES[12].name, "SAKURA") && UI_SAKURA_INDEX == 12u &&
            !strcmp(UI_PALETTES[13].name, "QUANTUM") && UI_QUANTUM_INDEX == 13u);   /* (appended: ids stay) */
     /* (#50, 1.0.2: appended, the ids stay; GREY is the MONO of 1.0.1, id 0) */
     for (unsigned st = ST_FLAT; st <= ST_LINE; st++) {   /* MONO: every token black or white, in FLAT and LINE */

@@ -18,12 +18,12 @@ static void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl
 #include "rowb.h"                              /* JIANT FM's organic line art (drawn by code) */
 #include "ui_fm6op.c"                                /* (0.6.10, from Felucca 1.5) EDIT > OPERATOR, OP ENV, OPERATOR 2 */
 static uint16_t heat_col(int32_t v);
-/* GAMMA / WRAITH / JIANT (thermal): a curve's colour at canvas row y, hot at the top (y0) and cold at the bottom (y1); else c */
+/* GAMMA / JIANT (thermal): a curve's colour at canvas row y, hot at the top (y0) and cold at the bottom (y1); else c */
 static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
 {
     return ux.chamfer && y1 > y0 ? heat_col(24 + (y1 - y) * 232 / (y1 - y0)) : c;
 }
-/* GAMMA / WRAITH / JIANT: a hit or note as hot as it plays (velocity x chance; an accent white hot); else ACCENT or c */
+/* GAMMA / JIANT: a hit or note as hot as it plays (velocity x chance; an accent white hot); else ACCENT or c */
 static uint16_t step_heat(const step_t *st, int acc, uint16_t c)
 {
     int32_t v = (st->vel ? st->vel : 100) * (int32_t)step_chance(st) / 100;
@@ -3968,42 +3968,14 @@ static void page_title(char *ti)
  * - JIANT: cyan (cold) .. blue .. violet .. red .. orange .. yellow .. white */
 static uint16_t heat_col(int32_t v)
 {
-    static const uint16_t H[7]  = {0x069Fu, 0x59FFu, 0xB19Cu, 0xF146u, 0xFBC0u, 0xFEA0u, 0xFFFFu};
-    static const uint16_t HG[7] = {0x131Au, 0x4116u, 0xA8E4u, 0xEA20u, 0xFC80u, 0xFFE6u, 0xFFFFu};
-    static const uint16_t HW[7] = {0x2092u, 0x611Au, 0xB8EEu, 0xF9CAu, 0xFD94u, 0x7FEFu, 0xFFFFu};
-    static const uint16_t HQ[7] = {0x1047u, 0x2ADBu, 0x06FFu, 0xD959u, 0xFCA2u, 0xFF51u, 0xFFFFu};   /* QUANTUM: vacuum indigo, blue, cyan, magenta, amber, gold, white */
-    static const uint16_t HS[7] = {0x2082u, 0x7940u, 0xC260u, 0xE980u, 0xFD60u, 0xFFE0u, 0xFFFFu};   /* SOLARIS: deep forge ember, warm copper, flame orange, sun gold, white */
-    static const uint16_t HC[7] = {0x1848u, 0x03FFu, 0x067Fu, 0xB8BFu, 0xF972u, 0xFF7Du, 0xFFFFu};   /* CYBERPUNK: neon dark blue, electric cyan, laser blue, violet, neon pink, white */
-    static const uint16_t HN[7] = {0x08A6u, 0x0BF3u, 0x1E59u, 0x47B0u, 0x8772u, 0xFEEAu, 0xFFFFu};   /* NORDIC: polar deep teal, arctic ice, aurora green, mint, pale gold, white */
-    /* (FASE 2/5) THE SKINS' RAMPS. A skin that only recoloured the chrome left every curve, meter and planet
-     * on the previous palette's ramp (they all fell through to H, the thermal one), so NEBULA read as
-     * quantum-with-a-violet-border and MINIMAL still had orange physics. Each skin carries its own ramp now:
-     * cold at 0, white at 256, the same seven points the other palettes use, so nothing that reads heat had
-     * to change. */
-    static const uint16_t HNB[7] = {0x0845u, 0x294Fu, 0x5299u, 0x8B3Eu, 0xCBDCu, 0xFD5Bu, 0xFFFFu};  /* NEBULA: deep indigo, blue, violet, orchid, lilac, white */
-    static const uint16_t HPP[7] = {0x1802u, 0x5806u, 0xA84Au, 0xE14Fu, 0xFB67u, 0xFDEBu, 0xFFFDu};  /* PLASMA: black cherry, wine, magenta, hot pink, coral, cream */
-    static const uint16_t HOG[7] = {0x00A1u, 0x11E3u, 0x2B66u, 0x5D48u, 0xAE8Au, 0xF72Fu, 0xFFFEu};  /* ORGANIC: moss, fern, leaf, lime, honey, white */
-    static const uint16_t HMN[7] = {0x10A2u, 0x39E7u, 0x6B6Eu, 0xA514u, 0xCE7Au, 0xEF7Eu, 0xFFFFu};  /* MINIMAL: graphite to paper */
-    static const uint16_t HRT[7] = {0x1060u, 0x4121u, 0x8A21u, 0xD3C2u, 0xFDA6u, 0xFF12u, 0xFFFEu};  /* RETRO: ember, amber, phosphor gold */
-    const uint16_t *R = settings.palette == UI_GAMMA_INDEX ? HG :
-                        settings.palette == UI_WRAITH_INDEX ? HW :
-                        settings.palette == UI_QUANTUM_INDEX ? HQ :
-                        settings.palette == UI_SOLARIS_INDEX ? HS :
-                        settings.palette == UI_CYBER_INDEX ? HC :
-                        settings.palette == UI_NORDIC_INDEX ? HN :
-                        settings.palette == UI_NEBULA_INDEX ? HNB :
-                        settings.palette == UI_PLASMA_INDEX ? HPP :
-                        settings.palette == UI_ORGANIC_INDEX ? HOG :
-                        settings.palette == UI_MINIMAL_INDEX ? HMN :
-                        settings.palette == UI_RETRO_INDEX ? HRT :
-                        settings.palette == UI_JIANT_INDEX ? H : 0;   /* (3.5) THERMAL keeps the camera's own ramp:
-                                                                       * a thermal page whose physics came from its
-                                                                       * five chrome tokens read as black on black */
-    /* (3.5) EVERY THEME HAS ITS OWN RAMP. A palette with no hand-tuned table above (GREY, GREEN, ROSE, PAPER,
-     * HI-CON, NIGHT, MONO, THERMAL) fell through to H, the thermal one: its curves, meters and planets were the
-     * same colours as GAMMA's, which is what made HOME's five worlds look alike whichever theme was chosen. The
-     * ramp is now derived from the palette's own tokens -- cold at 0, the theme and the accent in the middle,
-     * the text at 256 -- so a theme that only names five colours still gets a full ramp of its own. */
+    /* (3.3.39) ONE RAMP: THE PALETTE'S OWN. Thirteen hand-tuned seven-point tables and the chain of compares that
+     * picked one cost 182 B of constants and ~150 B of code, and every theme that is not THERMAL now derives its
+     * ramp from its own five tokens -- cold at 0, its theme then its accent in the middle, its text at 256 -- which
+     * is the law GREY, NIGHT and MONO already ran on, and it reads as that theme's physics either way. THERMAL keeps
+     * the camera's own ramp: it is the one skin whose palette is a measurement, and a thermal page whose heat came
+     * from five chrome tokens read as black on black. A new theme gets a full ramp here for 0 B. */
+    static const uint16_t H[7] = {0x069Fu, 0x59FFu, 0xB19Cu, 0xF146u, 0xFBC0u, 0xFEA0u, 0xFFFFu};
+    const uint16_t *R = settings.palette == UI_JIANT_INDEX ? H : 0;
     uint16_t own[7];
     int32_t k;
     if (!R) {

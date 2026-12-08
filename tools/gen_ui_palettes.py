@@ -42,8 +42,10 @@ PALETTES = [
     ("ICE",    (8, 16, 24),     (20, 36, 52),    (228, 240, 248), (80, 184, 236),  (255, 140, 100)),
     ("VIOLET", (16, 12, 28),    (36, 28, 60),    (240, 232, 252), (178, 136, 246), (110, 228, 168)),
     ("ROSE",   (24, 10, 18),    (52, 22, 40),    (252, 232, 242), (244, 114, 182), (255, 214, 110)),
-    ("PAPER",  (244, 239, 228), (232, 224, 208), (34, 30, 24),    (10, 84, 70),    (150,44,0)),
-    ("HI-CON", (0, 0, 0),       (40, 40, 40),    (255, 255, 255), (255, 232, 0),   (0, 230, 255)),
+    ("PAPER",  (244, 239, 228), (232, 224, 208), (18, 16, 12),    (6, 64, 54),     (128,36,0)),
+    # (3.3.39) COBALT: the slot HI-CON had (a saved record that named it reads this one, which is what "give the
+    # place to a new theme" means). Deep navy ground, cobalt values, a warm amber for the one active thing.
+    ("COBALT", (4, 8, 26),     (14, 22, 54),    (228, 238, 255), (72, 148, 255),  (255, 186, 72)),
     # appended (saved ids are indices: append only). #50, the 0.9 look: true black, green-tinted text and lines
     # (the derived MID / DIM / LINE are tints of TEXT), phosphor-green values, white for the one active thing
     ("NIGHT",  (0, 0, 0),       (0, 24, 10),     (150, 230, 170), (56, 220, 100),  (255, 255, 255)),
@@ -55,8 +57,9 @@ PALETTES = [
     ("THERMAL", (0, 0, 0),      (0, 0, 0),       (244, 241, 234), (184, 112, 255), (255, 122, 0)),   # (0.6.60: SURF black, no boxes)
     # GAMMAWAVE FM-1 (by ShadowTune): Bakelite Amber (#f27121) + Cyan mod highlight on dark charcoal octagonal modules
     ("GAMMA",  (10, 10, 12),    (28, 26, 24),    (248, 242, 230), (255, 136, 36),  (96, 228, 255)),
-    # WRAITH (by ShadowTune): Spectral Crimson-Rose + Bio-Luminescent Cyan-Mint on dark obsidian-plum modules
-    ("WRAITH", (10, 8, 12),     (28, 20, 30),    (246, 238, 250), (255, 96, 132),  (80, 236, 212)),
+    # (3.3.39) SAKURA takes WRAITH's slot: a plum brown ground, blossom pink for what is selected, pale gold for
+    # the one active thing (a warm pair no other palette uses).
+    ("SAKURA", (24, 10, 20),    (52, 22, 40),    (255, 240, 246), (255, 168, 200), (255, 214, 120)),
     # QUANTUM (Quantum GammaWave, v1.3-QG): deep quantum indigo, Cherenkov cyan values, the Hearth amber for the one
     # active thing (GAMMA's colours swapped onto a cold vacuum)
     ("QUANTUM", (6, 6, 18),     (20, 20, 44),    (236, 240, 255), (56, 220, 255),  (255, 168, 32)),
@@ -76,8 +79,8 @@ PALETTES = [
     ("PLASMA",  (10, 2, 10),    (32, 8, 26),     (255, 238, 246), (255, 140, 214), (255, 206, 84)),
     # ORGANIC: moss and living green on dark earth, honey for the active control
     ("ORGANIC", (8, 14, 8),     (22, 34, 18),    (238, 246, 226), (150, 214, 96),  (255, 186, 92)),
-    # MINIMAL: graphite and paper-white, one warm accent and nothing else
-    ("MINIMAL", (10, 10, 11),   (24, 24, 26),    (232, 232, 234), (255, 255, 255), (214, 168, 96)),
+    # (3.3.39) TUNDRA takes MINIMAL's slot: cold slate water, ice cyan values, a hot coral for the one active thing.
+    ("TUNDRA", (8, 14, 18),     (20, 32, 40),    (232, 244, 246), (120, 214, 232), (255, 150, 110)),
     # RETRO: amber phosphor on warm brown, a green cursor
     ("RETRO",   (12, 10, 6),    (32, 26, 14),    (255, 242, 206), (255, 160, 40),  (140, 255, 120)),
     # (FASE 8/8, QG 3.0) TWO NEW IDENTITIES. Neither is a variation of an existing one: ABYSSAL is the cold,
@@ -86,6 +89,11 @@ PALETTES = [
     # bloom and an acid-green accent -- a pairing no other palette in the table uses).
     ("ABYSSAL", (3, 10, 18),    (8, 24, 36),     (222, 240, 252), (0, 190, 210),   (170, 246, 255)),
     ("IONBLOOM",(14, 4, 18),    (34, 10, 38),    (255, 236, 248), (255, 86, 164),  (176, 255, 120)),
+    # (3.3.39) TWO THEMES ON TRUE BLACK, different subject: GRAPHITE is the industrial one (steel grey values,
+    # an acid-green active thing: a machine readout), OXIDE the wet one (rust values, patina teal: a weathered
+    # panel). Both ground at 0,0,0, so their darkening is a no-op and they stay black on the panel.
+    ("GRAPHITE",(0, 0, 0),      (14, 14, 16),    (236, 236, 240), (178, 180, 190), (204, 255, 120)),
+    ("OXIDE",  (0, 0, 0),       (16, 8, 6),      (246, 236, 226), (255, 132, 64),  (110, 224, 208)),
 ]
 BW = "MONO"
 BW_GREY = (82, 82, 82)             # MONO's one mid grey (RGB565 10/20/10): DIM LINE RAISE LANE
@@ -93,9 +101,9 @@ BW_GREY = (82, 82, 82)             # MONO's one mid grey (RGB565 10/20/10): DIM 
 OLD = ["GREEN", "AMBER", "CYAN", "RED", "MONO", "VIOLET", "PINK", "ICE", "WARM", "OCEAN", "DUSK", "HI-CON",
        "LIGHT", "PAPER", "SKY", "MINT", "LILAC", "ROSE", "SAND", "L-HICON"]
 OLD_TO_NEW = {"GREEN": "GREEN", "AMBER": "AMBER", "CYAN": "ICE", "RED": "ROSE", "MONO": "GREY", "VIOLET": "VIOLET",
-              "PINK": "ROSE", "ICE": "ICE", "WARM": "AMBER", "OCEAN": "ICE", "DUSK": "VIOLET", "HI-CON": "HI-CON",
+              "PINK": "ROSE", "ICE": "ICE", "WARM": "AMBER", "OCEAN": "ICE", "DUSK": "VIOLET", "HI-CON": "NIGHT",
               "LIGHT": "PAPER", "PAPER": "PAPER", "SKY": "PAPER", "MINT": "PAPER", "LILAC": "PAPER", "ROSE": "PAPER",
-              "SAND": "PAPER", "L-HICON": "HI-CON"}
+              "SAND": "PAPER", "L-HICON": "NIGHT"}
 PAL_TAG = 64                       # stored id = PAL_TAG + index; below 20: an old id
 REC_DARK, REC_LIGHT = (255, 72, 72), (190, 24, 40)
 QR_LIGHT, QR_DARK, CRASH_BG, CRASH_INK = (255, 255, 255), (0, 0, 0), (160, 0, 0), (255, 255, 255)
@@ -167,8 +175,23 @@ def contrast(a, b):
 # correction is the driver's and MENU > EXTRA > BRIGHT's.
 
 
+# (3.3.39) EVERY GROUND A STEP DARKER. The owner reads the whole table as too bright on the FM-1's panel; the
+# background and the surface are stored a little deeper (12 % and 8 % of each channel), and PAPER -- the one light
+# theme, whose ink was deepened with it -- a little less, so it is still paper and still 12:1. Nothing else moves:
+# the text, the values and the accents are the same colours on a darker ground, which can only raise contrast.
+DARK_BG, DARK_SURF, DARK_LIGHT_BG, DARK_LIGHT_SURF = 12, 8, 8, 6
+
+
+def darken(c, pct):
+    return tuple(max(0, (v * (100 - pct) + 50) // 100) for v in c)
+
+
 def derive(p):
     name, *cols = p
+    light = luma(to565(cols[0])) > 128
+    cols = list(cols)
+    cols[0] = darken(cols[0], DARK_LIGHT_BG if light else DARK_BG)
+    cols[1] = darken(cols[1], DARK_LIGHT_SURF if light else DARK_SURF)
     bg, surf, text, theme, accent = (to565(c, name == BW) for c in cols)
     mono = name == "GREY"
     d = dict(bg=bg, surf=surf, text=text, theme=theme, accent=accent,
@@ -240,7 +263,6 @@ def main():
                 f"#define UI_BW_INDEX {names.index(BW)}u          /* MONO: black and white (src/gfx.c palette_set) */",
                 f"#define UI_JIANT_INDEX {names.index('THERMAL')}u          /* THERMAL: thermal camera */",
                 f"#define UI_GAMMA_INDEX {names.index('GAMMA')}u          /* GAMMAWAVE FM: default Bakelite Amber + Cherenkov */",
-                f"#define UI_WRAITH_INDEX {names.index('WRAITH')}u         /* WRAITH Specimen Scan */",
                 f"#define UI_QUANTUM_INDEX {names.index('QUANTUM')}u        /* QUANTUM: the default (Quantum GammaWave) */",
                 f"#define UI_SOLARIS_INDEX {names.index('SOLARIS')}u        /* SOLARIS: Solar gold & amber */",
                 f"#define UI_CYBER_INDEX {names.index('CYBERPUNK')}u        /* CYBERPUNK: Neon cyan & magenta */",
@@ -248,8 +270,14 @@ def main():
                 f"#define UI_NEBULA_INDEX {names.index('NEBULA')}u         /* (FASE 2/5) skin: NEBULA */",
                 f"#define UI_PLASMA_INDEX {names.index('PLASMA')}u         /* skin: PLASMA */",
                 f"#define UI_ORGANIC_INDEX {names.index('ORGANIC')}u        /* skin: ORGANIC */",
-                f"#define UI_MINIMAL_INDEX {names.index('MINIMAL')}u        /* skin: MINIMAL */",
                 f"#define UI_RETRO_INDEX {names.index('RETRO')}u          /* skin: RETRO */",
+                f"#define UI_ABYSSAL_INDEX {names.index('ABYSSAL')}u       /* ABYSSAL */",
+                f"#define UI_IONBLOOM_INDEX {names.index('IONBLOOM')}u     /* ION BLOOM */",
+                f"#define UI_COBALT_INDEX {names.index('COBALT')}u         /* (3.3.39) COBALT (HI-CON's slot) */",
+                f"#define UI_SAKURA_INDEX {names.index('SAKURA')}u         /* (3.3.39) SAKURA (WRAITH's slot) */",
+                f"#define UI_TUNDRA_INDEX {names.index('TUNDRA')}u         /* (3.3.39) TUNDRA (MINIMAL's slot) */",
+                f"#define UI_GRAPHITE_INDEX {names.index('GRAPHITE')}u     /* (3.3.39) true black: steel + acid */",
+                f"#define UI_OXIDE_INDEX {names.index('OXIDE')}u           /* (3.3.39) true black: rust + patina */",
                 f"#define UI_BW_GREY 0x{to565(BW_GREY):04x}u          /* MONO's one grey: DIM LINE RAISE LANE */",
                 f"#define UI_PAL_TAG {PAL_TAG}u          /* stored id = UI_PAL_TAG + index; below 20: an old id */"]
         # (3.5) AMBER, ICE and VIOLET ARE GONE. They are retired in place rather than deleted from the table:

@@ -2715,10 +2715,12 @@ function makeMockDevice(opt = {}) {
                                                                 * live list (index 13 in UI_PALETTES, 3.5 retired
                                                                 * three before it) */
     vbank: { valid: false, name: "", voices: new Array(32).fill(null) }, vtx: null,   /* (0.6.11) FM6's voice bank */
-    /* firmware/src/ui_palettes.h order: GREY .. MONO 0..9, THERMAL 10, GAMMA 11, WRAITH 12, QUANTUM 13, SOLARIS 14, CYBERPUNK 15, NORDIC 16 */
+    /* firmware/src/ui_palettes.h order: GREY .. MONO 0..9, THERMAL 10, GAMMA 11, QUANTUM 13, SOLARIS 14, CYBERPUNK 15,
+       NORDIC 16 (3.3.39: COBALT 7, SAKURA 12 and TUNDRA 20 took HI-CON's, WRAITH's and MINIMAL's slots; GRAPHITE 24
+       and OXIDE 25 are appended on true black) */
     /* (3.5) the live list, UI_PAL_LIVE's order: AMBER, ICE and VIOLET are not offered; the device replaces
      * this whole array with its own UI_PALETTES reply as soon as it answers */
-    palettes: ["GREY", "GREEN", "ROSE", "PAPER", "HI-CON", "NIGHT", "MONO", "THERMAL", "GAMMA", "WRAITH", "QUANTUM", "SOLARIS", "CYBERPUNK", "NORDIC", "NEBULA", "PLASMA", "ORGANIC", "MINIMAL", "RETRO"],
+    palettes: ["GREY", "GREEN", "ROSE", "PAPER", "COBALT", "NIGHT", "MONO", "THERMAL", "GAMMA", "SAKURA", "QUANTUM", "SOLARIS", "CYBERPUNK", "NORDIC", "NEBULA", "PLASMA", "ORGANIC", "TUNDRA", "RETRO", "ABYSSAL", "IONBLOOM", "GRAPHITE", "OXIDE"],
     favorites: Array.from({ length: ENG.length + 1 }, () => []),
     watch: false, v4: false, lastReq: 0,
   };

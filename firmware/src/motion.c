@@ -200,6 +200,27 @@ static void motion_clear(track_t *t)
     motion_unguard(f);
 }
 static void motion_reset(track_t *t) { motion_clear(t); }
+/* (3.3.39) TRACK t's AUTOMATION ALONE: the events a knob move wrote while REC was armed (kind 0), gone, the values
+ * back to the stored ones. The parameter LOCKS stay -- they are the step's own settings, not what was played in --
+ * and so does every other track's automation. The records it removed */
+static uint32_t motion_clear_auto(track_t *t)
+{
+    uint32_t f = motion_guard(), k = trk_index(t), i, n = 0, gone, left = 0;
+    motion_restore(t);
+    for (i = 0; i < motion.count; i++) {
+        const motion_event_t *e = &motion.event[i];
+        if (MOTION_TRK(e) == k && !(e->param & MOTION_LOCK)) continue;
+        motion.event[n++] = *e;
+        if (MOTION_TRK(e) == k) left = 1;
+    }
+    gone = motion.count - n;
+    memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
+    motion.count = (uint8_t)n;
+    if (!left && gone) motion.on &= (uint8_t)~(1u << k);
+    motion_full = 0;
+    motion_unguard(f);
+    return gone;
+}
 /* a record of kind 0 (automation) or MOTION_LOCK on track t's step / id: a new one, or the one there (of either kind)
  * becomes this. 0 ok, 1 invalid, 2 the 64 are used (motion_full: "AUTOMATION FULL") */
 static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uint32_t kind)

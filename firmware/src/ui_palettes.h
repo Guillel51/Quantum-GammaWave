@@ -10,13 +10,13 @@ static const ui_pal_t UI_PALETTES[] = {
     {"ICE", 0x0883, 0x1126, 0xe79f, 0x55dd, 0xfc6c},
     {"VIOLET", 0x1063, 0x20e7, 0xf75f, 0xb45e, 0x6f35},
     {"ROSE", 0x1842, 0x30a5, 0xff5e, 0xf396, 0xfead},
-    {"PAPER", 0xf77c, 0xef1a, 0x20e3, 0x0aa8, 0x9160},
-    {"HI-CON", 0x0000, 0x2945, 0xffdf, 0xff40, 0x073f},
+    {"PAPER", 0xf77c, 0xef1a, 0x1081, 0x0206, 0x8120},
+    {"COBALT", 0x0043, 0x08a6, 0xe77f, 0x4cbf, 0xfdc9},
     {"NIGHT", 0x0000, 0x00c1, 0x9735, 0x3eec, 0xffdf},
     {"MONO", 0x0000, 0x0000, 0xffff, 0xffff, 0xffff},
     {"THERMAL", 0x0000, 0x0000, 0xf79d, 0xbb9f, 0xfbc0},
     {"GAMMA", 0x0841, 0x18c3, 0xff9c, 0xfc44, 0x673f},
-    {"WRAITH", 0x0841, 0x18a3, 0xf77f, 0xfb10, 0x577a},
+    {"SAKURA", 0x1842, 0x30a5, 0xff9e, 0xfd59, 0xfeaf},
     {"QUANTUM", 0x0022, 0x10a5, 0xef9f, 0x3eff, 0xfd44},
     {"SOLARIS", 0x1040, 0x20c1, 0xffbb, 0xfde5, 0xfac2},
     {"CYBERPUNK", 0x0822, 0x1885, 0xf79f, 0x079f, 0xf950},
@@ -24,15 +24,18 @@ static const ui_pal_t UI_PALETTES[] = {
     {"NEBULA", 0x0021, 0x1064, 0xef7f, 0xbd5f, 0x5f3f},
     {"PLASMA", 0x0801, 0x2043, 0xff7e, 0xfc7a, 0xfe6a},
     {"ORGANIC", 0x0861, 0x1102, 0xefbc, 0x96ac, 0xfdcb},
-    {"MINIMAL", 0x0841, 0x18c3, 0xef5d, 0xffdf, 0xd54c},
+    {"TUNDRA", 0x0862, 0x1105, 0xefbe, 0x7ebd, 0xfcad},
     {"RETRO", 0x0840, 0x20c1, 0xff99, 0xfd05, 0x8fef},
+    {"ABYSSAL", 0x0042, 0x08c4, 0xdf9f, 0x05fa, 0xafbf},
+    {"IONBLOOM", 0x0822, 0x2044, 0xff7f, 0xfab4, 0xb7ef},
+    {"GRAPHITE", 0x0000, 0x0862, 0xef7e, 0xb5b7, 0xcfef},
+    {"OXIDE", 0x0000, 0x1040, 0xf77c, 0xfc28, 0x6f1a},
 };
-#define UI_NPALETTES 22u
+#define UI_NPALETTES 26u
 #define UI_GREY_INDEX 0u
 #define UI_BW_INDEX 9u          /* MONO: black and white (src/gfx.c palette_set) */
 #define UI_JIANT_INDEX 10u          /* THERMAL: thermal camera */
 #define UI_GAMMA_INDEX 11u          /* GAMMAWAVE FM: default Bakelite Amber + Cherenkov */
-#define UI_WRAITH_INDEX 12u         /* WRAITH Specimen Scan */
 #define UI_QUANTUM_INDEX 13u        /* QUANTUM: the default (Quantum GammaWave) */
 #define UI_SOLARIS_INDEX 14u        /* SOLARIS: Solar gold & amber */
 #define UI_CYBER_INDEX 15u        /* CYBERPUNK: Neon cyan & magenta */
@@ -40,20 +43,26 @@ static const ui_pal_t UI_PALETTES[] = {
 #define UI_NEBULA_INDEX 17u         /* (FASE 2/5) skin: NEBULA */
 #define UI_PLASMA_INDEX 18u         /* skin: PLASMA */
 #define UI_ORGANIC_INDEX 19u        /* skin: ORGANIC */
-#define UI_MINIMAL_INDEX 20u        /* skin: MINIMAL */
 #define UI_RETRO_INDEX 21u          /* skin: RETRO */
+#define UI_ABYSSAL_INDEX 22u       /* ABYSSAL */
+#define UI_IONBLOOM_INDEX 23u     /* ION BLOOM */
+#define UI_COBALT_INDEX 7u         /* (3.3.39) COBALT (HI-CON's slot) */
+#define UI_SAKURA_INDEX 12u         /* (3.3.39) SAKURA (WRAITH's slot) */
+#define UI_TUNDRA_INDEX 20u         /* (3.3.39) TUNDRA (MINIMAL's slot) */
+#define UI_GRAPHITE_INDEX 24u     /* (3.3.39) true black: steel + acid */
+#define UI_OXIDE_INDEX 25u           /* (3.3.39) true black: rust + patina */
 #define UI_BW_GREY 0x528au          /* MONO's one grey: DIM LINE RAISE LANE */
 #define UI_PAL_TAG 64u          /* stored id = UI_PAL_TAG + index; below 20: an old id */
-#define UI_NPAL_LIVE 19u   /* (3.5) the palettes the menu offers: AMBER, ICE and VIOLET retired */
-static const uint8_t UI_PAL_LIVE[UI_NPAL_LIVE] = {0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21};
-static const uint8_t UI_PAL_SLOT[UI_NPALETTES] = {0, 1, 2, 13, 14, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18};   /* index -> live position */
+#define UI_NPAL_LIVE 23u   /* (3.5) the palettes the menu offers: AMBER, ICE and VIOLET retired */
+static const uint8_t UI_PAL_LIVE[UI_NPAL_LIVE] = {0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25};
+static const uint8_t UI_PAL_SLOT[UI_NPALETTES] = {0, 1, 2, 13, 14, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22};   /* index -> live position */
 #define UI_MID_PCT 70
 #define UI_DIM_PCT 42
 #define UI_LINE_PCT 18
 #define UI_SEL_PCT 80
 #define UI_TINT_PCT 12
 #define UI_KEY_PCT 78
-#define UI_RAISE_PCT 12   /* SURF -> TEXT */
+#define UI_RAISE_PCT 16   /* SURF -> TEXT */
 #define UI_REC_DARK 0xfa49u
 #define UI_REC_LIGHT 0xb8c5u
 #define UI_QR_LIGHT 0xffdfu
@@ -62,4 +71,4 @@ static const uint8_t UI_PAL_SLOT[UI_NPALETTES] = {0, 1, 2, 13, 14, 2, 3, 4, 5, 6
 #define UI_CRASH_INK 0xffdfu
 
 /* the 20 palettes of earlier firmware: GREEN AMBER CYAN RED MONO VIOLET PINK ICE WARM OCEAN DUSK HI-CON LIGHT PAPER SKY MINT LILAC ROSE SAND L-HICON */
-static const uint8_t UI_PALETTE_MIGRATE[20] = {1, 2, 3, 5, 0, 4, 5, 3, 2, 3, 4, 7, 6, 6, 6, 6, 6, 6, 6, 7};
+static const uint8_t UI_PALETTE_MIGRATE[20] = {1, 2, 3, 5, 0, 4, 5, 3, 2, 3, 4, 8, 6, 6, 6, 6, 6, 6, 6, 8};

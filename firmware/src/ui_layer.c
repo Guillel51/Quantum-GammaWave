@@ -380,6 +380,31 @@ static void rec_clear(void)
     }
     ui.force = 1;
 }
+/* (3.3.39) REC + F#3: THE AUTOMATION GOES, THE STEPS STAY. The knobs turned while REC is armed write automation into
+ * the take (motion_capture); until now the only way back was SEQ's CLR AUTO or REC + the page button that wrote it,
+ * both of which ask the user to know which page wrote what. This is the one-place undo for "what I recorded by
+ * moving knobs": the selected track's automation, every page of it, its values back to the stored ones. */
+static void rec_clear_motion(void)
+{
+    track_t *t = TSEL;
+    if (chain_busy()) {
+        ui_message("STOP TO EDIT");
+        return;
+    }
+    if (!motion_count(t)) {
+        ui_message("NOTHING RECORDED");
+        return;
+    }
+    undo_mark();                                        /* (0.6.21, as CLEAR: GLO + G4 brings it back) */
+    (void)motion_clear_auto(t);
+    {
+        char cb[20] = "T1 AUTOMATION GONE";
+        cb[1] = (char)('1' + (t - trk));
+        ui_say(cb, "");
+        str_cpy(ui.msg2, "SEQ+REC: ALL TRACKS", sizeof ui.msg2);
+    }
+    ui.force = 1;
+}
 /* REC's settings, row r (G3, KNOB 1): CLICK as MENU > AUDIO steps it (ui.c rp_*). TONIC: COUNT-IN and CLICK LEVEL
  * left the layer (MENU > AUDIO still has them) */
 #define RL_N 1u
@@ -394,11 +419,16 @@ static void rec_set(uint32_t r, uint32_t v)
     rp_put(RL_F[r], v);
     lys.rp_dirty = 1;
 }
+#define RL_ROWS (2u + RL_N)                          /* CLEAR, CLEAR AUTOMATION, then the settings */
 static void rec_key(uint32_t p)
 {
-    uint32_t r = p - 1u, v;
+    uint32_t r = p - 2u, v;
     if (p == 0u) {
         rec_clear();
+        return;
+    }
+    if (p == 1u) {
+        rec_clear_motion();
         return;
     }
     v = (rp_get(RL_F[r]) + 1u) % 3u;                    /* the next value, round */
@@ -588,7 +618,7 @@ static void layer_key(uint32_t l, uint32_t k)
         else
             confirm_open(p == LY_INIT ? CF_INIT_SOUND : CF_RECALL_SOUND, song.sel);   /* (the dialog closes the layer) */
     } else if (l == LAYER_REC) {
-        if (!key_black(k) && p < 1u + RL_N)
+        if (!key_black(k) && p < RL_ROWS)
             rec_key(p);
     } else if (l == LAYER_SEQ) {
         if (!key_black(k))
@@ -773,9 +803,11 @@ static uint32_t layer_leds(uint32_t *br)
             on = (p < SK_STORE && live.cur == (int8_t)p) || (p == SK_REC && live.srec) ||   /* actions breathe */
                  (p == SK_MODE && live.mode);
             can = p < SK_STORE ? project_used(p) : p < SK_STORE + 4u || p == SK_MODE || p == SK_REC || p == SK_PAGE;
-        } else if (l == LAYER_REC && !b && p < 1u + RL_N) {   /* the click on: lit, else it breathes; CLEAR: */
-            on = p == 1u && rp_get(RP_CLICK) != 0u;    /* something to clear, not while a song plays */
-            can = p ? 1u : !chain_busy() && rec_clearable();
+        } else if (l == LAYER_REC && !b && p < RL_ROWS) {   /* the click on: lit, else it breathes; the two CLEARs:
+                                                             * something to clear, and not while a song plays */
+            on = p == 2u && rp_get(RP_CLICK) != 0u;
+            can = p == 0u ? !chain_busy() && rec_clearable()
+                : p == 1u ? !chain_busy() && motion_count(TSEL) != 0u : 1u;
         }
         m |= on << k;
         n |= (can & !on) << k;
@@ -1330,17 +1362,20 @@ static void layer_rec(void)
 {
     uint32_t r, v;
     char n[3] = {0, 0, 0}, b[16];
-    for (r = 0; r < 1u + RL_N; r++) {
+    for (r = 0; r < RL_ROWS; r++) {
         int32_t y = 4 + (LR_H + 4) * (int32_t)r, x = 6, vx = 6 + LR_KW + 4;
-        uint32_t dim = r == 0u && (chain_busy() || !rec_clearable());
+        uint32_t dim = r == 0u ? (chain_busy() || !rec_clearable())
+                     : r == 1u ? (chain_busy() || !motion_count(TSEL)) : 0u;
         uint16_t ink, fill = lc_box(x, y, LR_KW, LR_H, lc_fill(dim ? LS_DIM : LS_OFF, &ink));
         n[0] = W_NOTE[r];
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
         cv_text_on(x + 5, y + CAP_IN(S, LR_H), &AF_S, n, fill == T_RAISE || fill == T_SURF ? T_MID : ink, fill);
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
-        cv_icon_in(x + 15, y, 0, LR_H, 12, r ? RL_ICON[r - 1u] : ICON_CLEAR, ink, fill);
+        cv_icon_in(x + 15, y, 0, LR_H, 12, r == 0u ? ICON_CLEAR : r == 1u ? ICON_X_MOTION_REC : RL_ICON[r - 2u], ink,
+                   fill);
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
-        cv_text_r(x + LR_KW - 5, y + CAP_IN(S, LR_H), &AF_S, r ? RL_LABEL[r - 1u] : "CLEAR", ink, fill);
+        cv_text_r(x + LR_KW - 5, y + CAP_IN(S, LR_H), &AF_S, r == 0u ? "CLEAR" : r == 1u ? "AUTO" : RL_LABEL[r - 2u],
+                  ink, fill);
         if (r == 0u) {                                   /* "T2 SEQUENCE" / "T2 EMPTY" (a song playing: why not) */
             int32_t w = 234 - vx;
             b[0] = 'T';
@@ -1353,10 +1388,28 @@ static void layer_rec(void)
             cv_text_in(vx, y + CAP_IN(S, LR_H), w, &AF_S, b, ink, fill);
             continue;
         }
+        if (r == 1u) {                                   /* (3.3.39) the take's automation: what the key does, and
+                                                          * how much of it there is */
+            int32_t w = 234 - vx;
+            uint32_t c = motion_count(TSEL);
+            char cb[8];
+            b[0] = 'T';
+            b[1] = (char)('1' + song.sel);
+            str_cpy(b + 2, chain_busy() ? " STOP TO EDIT" : c ? " AUTOMATION" : " NO AUTO", sizeof b - 2);
+            fill = lc_box(vx, y, w, LR_H, lc_fill(dim ? LS_DIM : LS_OFF, &ink));
+            GFX_HOOK_ALIGN(vx, y, vx + w, y + LR_H, AL_HV, "rec layer automation cell centred");
+            cv_text_in(vx, y + CAP_IN(S, LR_H), w, &AF_S, b, ink, fill);
+            if (!chain_busy() && c) {
+                fmt_int(cb, (int32_t)c);
+                GFX_HOOK_ALIGN(vx, y, vx + w, y + LR_H, AL_V, "rec layer automation count on its middle");
+                cv_text_r(vx + w - 6, y + CAP_IN(S, LR_H), &AF_S, cb, T_THEME, fill);
+            }
+            continue;
+        }
         for (v = 0; v < 3u; v++, vx += LR_VW + 4) {
-            fill = lc_box(vx, y, LR_VW, LR_H, lc_fill(v == rp_get(RL_F[r - 1u]) ? LS_SEL : LS_OFF, &ink));
+            fill = lc_box(vx, y, LR_VW, LR_H, lc_fill(v == rp_get(RL_F[r - 2u]) ? LS_SEL : LS_OFF, &ink));
             GFX_HOOK_ALIGN(vx, y, vx + LR_VW, y + LR_H, AL_HV, "rec layer value cell centred");
-            cv_text_in(vx, y + CAP_IN(S, LR_H), LR_VW, &AF_S, rl_name(r - 1u, v), ink, fill);
+            cv_text_in(vx, y + CAP_IN(S, LR_H), LR_VW, &AF_S, rl_name(r - 2u, v), ink, fill);
         }
     }
 }
@@ -1453,14 +1506,18 @@ static void layer_cards(uint32_t l)
             fmt_int(val, macro_v[c] * 100 / 127);
             draw_column(c, M[c], val, "%", macro_routes(c, 0, 0) ? VAL(c) : T_DIM, macro_v[c] * 1000 / 127, ICON_MIX);
         }
-    } else if (l == LAYER_REC) {                        /* CLICK, then empty cards */
-        for (c = 0; c < 4u; c++) {
-            uint32_t v = c < RL_N ? rp_get(RL_F[c]) : 0u;
-            if (c < RL_N)
-                draw_column(c, RL_LABEL[c], rl_name(c, v), "", !v ? T_DIM : VAL(c), (int32_t)v * 500, RL_ICON[c]);
-            else
-                draw_column(c, "", "", "", T_THEME, -1, ICON_NONE);
-        }
+    } else if (l == LAYER_REC) {                        /* (3.3.39) CLICK and the take's AUTOMATION as real cards
+                                                         * (the two that were empty), and the steps it holds, so
+                                                         * nothing on the row is a placeholder */
+        uint32_t v = rp_get(RL_F[0]), m = motion_count(TSEL), n = 0;
+        draw_column(0, RL_LABEL[0], rl_name(0, v), "", !v ? T_DIM : VAL(0u), (int32_t)v * 500, RL_ICON[0]);
+        fmt_int(val, (int32_t)m);
+        draw_column(1, "AUTO", val, "", m ? VAL(1u) : T_DIM, m >= MOTION_MAX ? 1000 : (int32_t)m * 1000 / MOTION_MAX,
+                    ICON_X_MOTION_REC);
+        for (c = 0; c < NSTEP; c++)
+            n += step_on(&seq_steps(TSEL)[c]) ? 1u : 0u;
+        fmt_int(val, (int32_t)n);
+        draw_column(2, "STEPS", val, "", n ? VAL(2u) : T_DIM, (int32_t)n * 1000 / NSTEP, ICON_X_PATTERN);
     } else {                                            /* the page's four (SCL: LY_SCL) */
         uint8_t h = ui.home, pg = ui.page;
         ui.home = 0;

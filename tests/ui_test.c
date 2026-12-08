@@ -2127,14 +2127,14 @@ static int test_display_preferences(void)
                  settings.palette == 6 && T_BG == UI_PALETTES[6].bg && ux.light && ui.menu == 1 && !song.octave &&
                  memcmp(before, host_screen, sizeof before) && !memcmp(sounds, trk, sizeof sounds));
     turn(EN_K1, 1);
-    bad += check("COLOR KNOB 1 steps on to HI-CON, NIGHT, MONO, THERMAL, GAMMA, WRAITH, QUANTUM, the six "
+    bad += check("COLOR KNOB 1 steps on to COBALT, NIGHT, MONO, THERMAL, GAMMA, SAKURA, QUANTUM, the "
                  "skins, then wraps to GREY",
                  settings.palette == 7 && (turn(EN_K1, 1), settings.palette == 8u) && T_BG == 0u &&
                  str_eq(UI_PALETTES[8].name, "NIGHT") && (turn(EN_K1, 1), settings.palette == UI_BW_INDEX) &&
                  str_eq(UI_PALETTES[UI_BW_INDEX].name, "MONO") && T_BG == 0u && T_TEXT == 0xFFFFu &&
                  (turn(EN_K1, 1), settings.palette == UI_JIANT_INDEX) && str_eq(UI_PALETTES[UI_JIANT_INDEX].name, "THERMAL") &&
                  (turn(EN_K1, 1), settings.palette == UI_GAMMA_INDEX) && str_eq(UI_PALETTES[UI_GAMMA_INDEX].name, "GAMMA") &&
-                 (turn(EN_K1, 1), settings.palette == UI_WRAITH_INDEX) && str_eq(UI_PALETTES[UI_WRAITH_INDEX].name, "WRAITH") &&
+                 (turn(EN_K1, 1), settings.palette == UI_SAKURA_INDEX) && str_eq(UI_PALETTES[UI_SAKURA_INDEX].name, "SAKURA") &&
                  (turn(EN_K1, 1), settings.palette == UI_QUANTUM_INDEX) && str_eq(UI_PALETTES[UI_QUANTUM_INDEX].name, "QUANTUM") &&
                  (turn(EN_K1, 1), settings.palette == UI_SOLARIS_INDEX) && str_eq(UI_PALETTES[UI_SOLARIS_INDEX].name, "SOLARIS") &&
                  (turn(EN_K1, 1), settings.palette == UI_CYBER_INDEX) && str_eq(UI_PALETTES[UI_CYBER_INDEX].name, "CYBERPUNK") &&
@@ -2143,8 +2143,13 @@ static int test_display_preferences(void)
                  (turn(EN_K1, 1), settings.palette == UI_NEBULA_INDEX) && str_eq(UI_PALETTES[UI_NEBULA_INDEX].name, "NEBULA") &&
                  (turn(EN_K1, 1), settings.palette == UI_PLASMA_INDEX) && str_eq(UI_PALETTES[UI_PLASMA_INDEX].name, "PLASMA") &&
                  (turn(EN_K1, 1), settings.palette == UI_ORGANIC_INDEX) && str_eq(UI_PALETTES[UI_ORGANIC_INDEX].name, "ORGANIC") &&
-                 (turn(EN_K1, 1), settings.palette == UI_MINIMAL_INDEX) && str_eq(UI_PALETTES[UI_MINIMAL_INDEX].name, "MINIMAL") &&
+                 (turn(EN_K1, 1), settings.palette == UI_TUNDRA_INDEX) && str_eq(UI_PALETTES[UI_TUNDRA_INDEX].name, "TUNDRA") &&
                  (turn(EN_K1, 1), settings.palette == UI_RETRO_INDEX) && str_eq(UI_PALETTES[UI_RETRO_INDEX].name, "RETRO") &&
+                 /* (3.3.39) the two themes on true black, appended after IONBLOOM */
+                 (turn(EN_K1, 1), settings.palette == UI_ABYSSAL_INDEX) && str_eq(UI_PALETTES[UI_ABYSSAL_INDEX].name, "ABYSSAL") &&
+                 (turn(EN_K1, 1), settings.palette == UI_IONBLOOM_INDEX) && str_eq(UI_PALETTES[UI_IONBLOOM_INDEX].name, "IONBLOOM") &&
+                 (turn(EN_K1, 1), settings.palette == UI_GRAPHITE_INDEX) && str_eq(UI_PALETTES[UI_GRAPHITE_INDEX].name, "GRAPHITE") &&
+                 (turn(EN_K1, 1), settings.palette == UI_OXIDE_INDEX) && str_eq(UI_PALETTES[UI_OXIDE_INDEX].name, "OXIDE") &&
                  (turn(EN_K1, 1), settings.palette == UI_GREY_INDEX) && str_eq(UI_PALETTES[UI_GREY_INDEX].name, "GREY"));
     settings.lowcut = 2;
     ui.menu_sel = MI_LOWCUT;

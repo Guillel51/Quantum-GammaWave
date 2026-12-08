@@ -232,8 +232,9 @@ static uint16_t ux_shade(uint16_t c, int32_t pct)
  * more violet, more turquoise, and the gradients built on them carry further. No channel is re-hued and no
  * colour is introduced; the percentages are small on purpose. A light palette keeps its paper (ux.light),
  * and GREY keeps every ink on the grey line (the whole screen is checked for it, tests/ui_test.c). */
-#define UI_DEEP_BG_PCT 16      /* the background, that much darker */
-#define UI_DEEP_SURF_PCT 13    /* (FASE 1/6) was 5: the surface now sits a visible step under the ink instead of
+#define UI_DEEP_BG_PCT 26      /* (3.3.39, was 16) the background, that much darker: every dark theme a step
+                                  * deeper, which is the owner's whole-table request done at the tokens (0 B) */
+#define UI_DEEP_SURF_PCT 20    /* (3.3.39, was 13) the surface with it; (FASE 1/6) was 5: the surface now sits a visible step under the ink instead of
                                 * almost on the background, so a card, a bay and a list row read as raised panels and the
                                 * page behind them reads as recessed -- the same tokens, no extra draw */ 
 #define UI_VIVID_PCT 24        /* (FASE 2/6, was 18) the theme and the accent sit further from their luma: the bright
@@ -257,7 +258,7 @@ static void palette_set(uint32_t i)
     i %= NPALETTES;
     ux.mono = i == UI_GREY_INDEX;
     ux.bw = i == UI_BW_INDEX;
-    ux.chamfer = i == UI_JIANT_INDEX || i == UI_GAMMA_INDEX || i == UI_WRAITH_INDEX || i == UI_QUANTUM_INDEX ||
+    ux.chamfer = i == UI_JIANT_INDEX || i == UI_GAMMA_INDEX || i == UI_QUANTUM_INDEX ||
                  i == UI_SOLARIS_INDEX || i == UI_CYBER_INDEX || i == UI_NORDIC_INDEX;
     if (ux_luma(bg) <= 128u) {                     /* a dark palette: the darkest zones a step deeper */
         bg = ux_shade(bg, UI_DEEP_BG_PCT);
@@ -898,8 +899,18 @@ static uint16_t plate_ramp_at(int32_t k, int32_t n, uint16_t hi, uint16_t lo)
         return ux_mix(hi, lo, t * t / 100);
     }
 }
+/* (3.3.39) A PLATE ON A BLACK GROUND. THERMAL's surface is the background (0,0,0), so every ramp built on c
+ * collapsed -- mix(black, TEXT, 9) and mix(black, BG, 82) are both black -- and each card, menu row and panel was
+ * a flat hole on the page: the gradient the whole UI is built on simply did not exist on that skin, on every
+ * screen. The base is lifted off the background by a breath of the palette's accent, so the same ramp code paints
+ * a gradient there and nowhere else changes (GREY and MONO are excluded: MONO must stay black and white). */
+static uint16_t plate_base(uint16_t c)
+{
+    return c == T_BG && !ux.bw && !ux.mono ? ux_mix(T_BG, T_ACCENT, 12) : c;
+}
 static void cv_plate_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
 {
+    c = plate_base(c);
     int32_t k, n;
     /* (FASE 1/6) THE RIM HAS A LIGHT SIDE AND A SHADE SIDE. The top edge takes a little of the text colour (a lit
      * bezel) and the foot goes the other way, so a plate is not framed by four equal lines: light falls from above
@@ -957,6 +968,7 @@ static void cv_plate_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
  * cv_plate_ground, of which these are rows y0..y1 of a plate h tall filled with c. */
 static void cv_plate_rows(int32_t x, int32_t y0, int32_t y1, int32_t w, int32_t h, uint16_t c)
 {
+    c = plate_base(c);
     int32_t n = h >= 24 ? (h - 1) / 2 : (h > 6 ? 4 : 1), bh, k, a, b;
     uint16_t hi = ux_mix(c, T_TEXT, 9), lo = ux_mix(c, T_BG, 82);   /* (FASE 1/6) the numbers of cv_plate_ground */
     if (w < 3 || h < 3 || n < 1)
@@ -977,6 +989,7 @@ static void cv_plate_rows(int32_t x, int32_t y0, int32_t y1, int32_t w, int32_t 
  * same width, so the two columns the three-rect fill left flat cost no more than the corners do. */
 static void cv_plate_cut_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
 {
+    c = plate_base(c);
     int32_t j, n = h > 7 ? (h - 4 + 1) / 2 : 1, y0 = 0, w0 = -1;
     uint16_t hi = ux_mix(c, T_TEXT, 11), lo = ux_mix(c, T_BG, 82), g = 0;   /* (FASE 1/6) as cv_plate_ground */
     for (j = 0; j <= h - 4; j++) {
