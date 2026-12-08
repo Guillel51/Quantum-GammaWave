@@ -50,12 +50,7 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # measurement on the unit says otherwise.
 # (FASE 6) -flto was tried here and MEASURED worse: with LLVMgold.so under ld the same tree linked 7 144 B over
 # the XIP region instead of 6 804 B (+340 B), and the loader grew 80 B. The bitcode path stays out.
-# (3.3.41, cuarta etapa de XIP) -fno-builtin WAS IN THIS LINE FROM THE FIRST BUILD and nothing had measured what it
-# costs: with it the front end and SimplifyLibCalls neither fold nor recognise the libc calls this tree ships
-# (libc.c: memset, memcpy, memcmp), so every loop that idiom recognition turns into one stays a call the optimiser
-# cannot size, and every constant-size copy stays a call. -fbuiltin puts those decisions back; the routines exist in
-# the image, so a call is linkable. Measured on the AC791N link (the number lives in the commit that touched this line).
-CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-ffunction-sections", "-fdata-sections", "-fbuiltin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
