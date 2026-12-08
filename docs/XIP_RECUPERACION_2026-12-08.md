@@ -156,3 +156,26 @@ punteros, lee las cadenas que el binario realmente tocaba, decodifica `BAR_BITS`
 compara paso a paso. Medido: **128 barras, 2 048 pasos, idénticos**. Se engancha en `run_tests.sh` cuando
 ese ELF está en `build/curx/` y, cuando no está, lo dice: un artefacto ausente es una prueba salteada, nunca
 un pase.
+
+## 10. La capa REC, atacada con el auditor en la mano (2026-12-08)
+
+El auditor atribuye **+518 B** a `draw_layer` y **+346 B** a `ui_input_frame` desde que existe la capa REC, y
+ahí es donde hay que mirar: `draw_layer` mide 8 344 B y `ui_input_frame` 30 578 B en el ELF del tip, con
+`layer_rec` y `layer_key`/`layer_knob` inlined dentro. Tres pasos, cada uno medido solo en el AC791N de CI,
+partiendo de 581 704 B:
+
+| paso | commit | imagen | veredicto |
+|---|---|---|---|
+| el estado de cada fila se pregunta una vez (`chain_busy` abría 4 veces por fotograma, `rec_clearable` 2, `motion_count` 2) | `144ab91a` | **581 640** (−64) | **se queda** |
+| icono y rótulo por fila en dos tablas indexadas por la fila, no cuatro tablas tras un ternario; `rl_name` de función a macro | `324b10a4` | **581 592** (−48) | **se queda** |
+| `rec_cell()`: la celda de tecla como un cuerpo estático y cinco llamadas | `b41e8f97` | 581 624 (**+32**) | revertido |
+
+Total recuperado de la capa REC: **−112 B**. XIP libre: 2 602 → **2 714 B**.
+
+**Por qué no los ~460 B.** `rec_cell()` lo demostró: la celda no estaba copiada cinco veces, está **dentro
+de un bucle**, así que ya era un solo cuerpo y sacarla sólo añadió una llamada. Lo que queda de la capa es
+una copia del bucle y 25 celdas dibujadas (5 filas × 5 llamadas: caja, nota, icono, rótulo, valor), a ~15 B
+por celda, más las cadenas. Bajar de ahí exige dibujar menos celdas, fundir filas o perder información —
+las tres cosas que la etapa prohíbe. Los 460 B no están en la capa REC como duplicación: están en su
+tamaño mínimo para decir lo que dice. El presupuesto grande sigue estando en las tablas de nombre de
+parámetro (§7), que es duplicación de verdad: 1 000 B de punteros para texto que ya está en flash.
