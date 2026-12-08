@@ -5,6 +5,11 @@
 /* ----------------------------------------------------------- LEDs --- */
 /* The LED picture is built off-line and copied one byte per column: clearing
  * and relighting would let the 10 kHz scan catch the dark gap and flicker. */
+/* (3.3.40) "NO POPUP OWNS THE SCREEN": one predicate for the thirteen places that asked it. Each read the two
+ * flags itself, so both loads and both branches were emitted at every site; the flags are the same at the same
+ * moment, so no guard moved in time. */
+static int modal_open(void) { return (ui.menu || ui.confirm) ? 1 : 0; }
+
 static uint8_t led_pos[41];                        /* (col << 3) | row bit, 0xFF = none */
 
 static void led_pos_init(void)
@@ -507,7 +512,7 @@ static void tracks_edit(uint32_t slot, int32_t steps)
 /* SEQ > STEP's piano roll (not the DRUM grid, whose white keys stay its steps): where step recording writes */
 static int roll_on(void)
 {
-    return !ui.home && !ui.menu && !ui.confirm && song.seq_mode && cur_page()->graph == GR_ROLL && !drum_track(TSEL);
+    return !ui.home && !modal_open() && song.seq_mode && cur_page()->graph == GR_ROLL && !drum_track(TSEL);
 }
 
 /* REC tap on every page: arm / disarm recording on the selected track without navigating; arming while stopped
@@ -2103,11 +2108,11 @@ static void ui_input_frame(void)
     if (!((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u) || ((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u)) {
         octdn_shift = 0;
     } else if (((pressed >> panel.btn[B_OCTDN]) & 1u) && !(fm1_in.buttons & ~(1u << panel.btn[B_OCTDN])) &&
-               !ui.ly && !ui.menu && !ui.confirm && !name_on() && !act_cols() && !layer_set_open()) {
+               !ui.ly && !modal_open() && !name_on() && !act_cols() && !layer_set_open()) {
         octdn_prev_oct = song.octave;
         octdn_shift = 1;
     }
-    if (octdn_shift && !ui.menu && !ui.confirm && !name_on()) {
+    if (octdn_shift && !modal_open() && !name_on()) {
         uint32_t non_oct = pressed & ~((1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]));
         for (id = 0; non_oct && id < 14u; id++) {
             if (((non_oct >> id) & 1u) && gw_oct_combo(panel_btn_of(id))) {
@@ -2123,7 +2128,7 @@ static void ui_input_frame(void)
      * pl_react[] that no screen ever read -- so on the panel, which has no pointer, HOME's tap changed
      * nothing at all. It now fires the star's own gesture: the whole system pulses and every body takes the
      * light. A single body can still be poked on its own wherever there is a pointer (ui_tap, the LCD). */
-    if (home == BT_TAP && !ui.menu && !ui.confirm && !ui.layer && ui.home && !ui.home_viz) {
+    if (home == BT_TAP && !modal_open() && !ui.layer && ui.home && !ui.home_viz) {
         gw_planet_poke((int32_t)NPL);
         ui.force = 1;
     }
@@ -2135,7 +2140,7 @@ static void ui_input_frame(void)
         static uint16_t fx_oct_prev;
         uint16_t fx_now = (uint16_t)fm1_in.buttons, fx_dn = (uint16_t)(fx_now & ~fx_oct_prev);
         fx_oct_prev = fx_now;
-        if (fx_dn && !ui.home && !ui.menu && !ui.confirm && !ui.layer && !name_on() && cur_page()->graph == GR_FX) {
+        if (fx_dn && !ui.home && !modal_open() && !ui.layer && !name_on() && cur_page()->graph == GR_FX) {
             if (fx_dn & (1u << panel.btn[B_OCTUP])) {
                 int had = fx_scn_used(song.sel, 0u);
                 fx_scn_store(TSEL, song.sel, 0u);
@@ -2154,7 +2159,7 @@ static void ui_input_frame(void)
         }
     }
     rec = btn_hold(&ui.rec_t0, B_REC, now, 0);          /* (a tap; held, the REC layer: ui_layer.c) */
-    seq = btn_hold(&ui.seq_t0, B_SEQ, now, !ui.menu && !ui.confirm);
+    seq = btn_hold(&ui.seq_t0, B_SEQ, now, !modal_open());
     save = btn_hold(&ui.save_t0, B_SAVE, now, 0);       /* (a tap; held, the song layer: ui_layer.c) */
     layer_arm(pressed, now);
     if (((pressed >> panel.btn[B_REC]) & 1u) && ui.ly == LAYER_REC)
@@ -2174,7 +2179,7 @@ static void ui_input_frame(void)
         static uint32_t pj_sel_ms;
         uint32_t f = held_family(), hb = (fm1_in.buttons >> panel.btn[B_HOME]) & 1u;
         int32_t ps;
-        if (!ui.menu && !ui.confirm && !name_on() && (f != FAM_COUNT || hb) && f != FAM_GLO &&
+        if (!modal_open() && !name_on() && (f != FAM_COUNT || hb) && f != FAM_GLO &&
             (ps = panel_enc(EN_SELECT)) != 0) {
             uint32_t k = f == FAM_EDIT ? CF_DICE_SOUND : f == FAM_SEQ ? CF_DICE_SEQ : f == FAM_LFO ? CF_DICE_LFO :
                          f == FAM_FX ? CF_DICE_FX : 0u;
@@ -2198,7 +2203,7 @@ static void ui_input_frame(void)
                 page_jump(f, ps);
             }
             pj_sel_ms = fm1_ms | 1u;
-        } else if (f != FAM_COUNT && !ui.menu && !ui.confirm && !name_on() && !ly_used &&
+        } else if (f != FAM_COUNT && !modal_open() && !name_on() && !ly_used &&
                    (ps = panel_enc(EN_PRESET)) != 0) {   /* (a layer already used: PRESETS stays its, dropped) */
             page_jump(f, ps);
         } else if (pj_sel_ms && fm1_ms - pj_sel_ms < 400u) {
@@ -2282,7 +2287,7 @@ static void ui_input_frame(void)
             song.seq_mode = 0;
         }
     }
-    if (rec == BT_TAP && !ui.menu && !ui.confirm && !name_on())   /* REC pressed in another layer (REC alone: */
+    if (rec == BT_TAP && !modal_open() && !name_on())   /* REC pressed in another layer (REC alone: */
         rec_tap();                                      /* its layer's tap); nothing in the menu, a dialog or NAME */
     if (ui.menu) {                                      /* SAVE / REC taps do nothing here (HOME: above) */
         if (ui.save_t0)
@@ -2507,7 +2512,7 @@ static void ui_input_frame(void)
                 transport_req = 1;
             break;
         case B_REC:                                     /* (JIANT) with SEQ held: CLEAR ALL? (every track's steps) */
-            if ((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u && !ui.menu && !ui.confirm) {
+            if ((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u && !modal_open()) {
                 ui.seq_t0 |= 2u;                        /* (SEQ: neither its tap nor its hold now) */
                 if (ui.ly)
                     ui.ly_t0 |= 2u | 4u;                 /* (LY_OPEN LY_COMBO: the armed layer, no tap when let go) */
@@ -2535,12 +2540,12 @@ static void ui_input_frame(void)
                 (b == B_OCTUP && ui.ly == LAYER_FX) ||  /* (3.1) with FX armed, OCT+ is the map's LATCH switch
                                                          * (ui_layer.c layer_oct); OCT- stays the octave while
                                                          * LATCH is off, as it always was */
-                (!ui.home && !ui.menu && !ui.confirm && !ui.layer && !name_on() &&
+                (!ui.home && !modal_open() && !ui.layer && !name_on() &&
                  cur_page()->graph == GR_FX))           /* (1.3.3) on the FX page these two keys are the track's
                                                          * scene, stored and called back above: with them the
                                                          * octave moved too, so saving a scene transposed it */
                 break;
-            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_MUTATE) {   /* (0.6.43) KEEP, FREEZE */
+            if (!ui.home && !modal_open() && cur_page()->graph == GR_MUTATE) {   /* (0.6.43) KEEP, FREEZE */
                 if (b == B_OCTUP) { mut_keep(); ui_message("ANCHOR: THE MUSIC NOW"); }
                 else { mut_freeze = (uint8_t)!mut_freeze; ui_message(mut_freeze ? "MUTATE FROZEN" : "MUTATE FREE"); }
                 break;
@@ -2685,7 +2690,7 @@ static void ui_input_frame(void)
         uint64_t held;
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
-        if (mac_latch && !ui.menu && !ui.confirm) {     /* (JIANT 0.4) the MACRO layer latched: M1..M4 */
+        if (mac_latch && !modal_open()) {     /* (JIANT 0.4) the MACRO layer latched: M1..M4 */
             macro_set(k, (int32_t)macro_v[k] + accel(EN_K1 + k, s, 127));
             continue;
         }
