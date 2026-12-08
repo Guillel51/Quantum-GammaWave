@@ -260,30 +260,12 @@ static int euclid(uint32_t i, uint32_t k, uint32_t n, uint32_t rot)
     return (i * k) % n < k;
 }
 
-/* ---- DRUMS (lanes: 0 BD, 1 SD, 2 CP, 3 CH, 4 OH, 5 TM, 6 RS, 7 CB): a family's bar as strings ('x' a hit, 'a'
- * accented, 'g' a ghost: three times in four), a fill over the loop's last beat (0.6.35: as 0.6.33 wrote them, the
- * energy leaves the drums alone: they sounded better) */
-static const char *const DRUM_BAR[][8] = {
-    [DS_MOTORIK] = {"x...x...x...x...", "....x.......x...", "", "x.x.x.x.x.x.x.x.", "", "", "..x.....x.x.....", ""},
-    [DS_ELECTRO] = {"a......x..x.....", "....a.......a...", "....x.......x..x", "xgxgxgxgxgxgxgxg", "", "..............x.", "", "......x........."},
-    [DS_BREAK]   = {"a.........x.....", "....a..g.g..a..g", "", "x.x.x.x.x.x.x.x.", "......x.......x.", "", "", ""},
-    [DS_BROKEN]  = {"x..x....x.x.....", "....a..g.g..a...", "", "x.xgx.x.x.xgx.x.", ".......x........", "", "", ""},
-    [DS_MINIMAL] = {"a...x...a...x...", "", "....g.......g...", "g.x...xgg.x...x.", "..x...x...x...x.", "", "...x..g...x..x..", "......g........."},
-    [DS_DEEP]    = {"a...x...a...x...", "", "............g...", "..x...x...x...x.", "..g...x...g...x.", "", ".g.....x.g....x.", ""},
-    [DS_HARD]    = {"a...a...a...a...", "", "....x.......x...", "xgxgxgxgxgxgxgxg", "..x...x...x...x.", "", "..g..g....g..g..", "......g.......g."},
-    [DS_PUNK]    = {"a.....x.a.x.....", "....a.......a...", "", "x.x.x.x.x.x.x.x.", "", "", "", ""},
-    [DS_INDIE]   = {"a......xa.x.....", "....a.......a..g", "", "x.xgx.xgx.xgx.xg", "..............x.", "", "", ""},
-    [DS_SPARSE]  = {"x...............", "", "", "", "", "", "......g.....x...", "..........g....."},
-    /* (0.6.80) the wave's: Stephen Morris's tight kit (sixteenths on the hat, the floor tom answering), a cheap rhythm
-     * box (Suicide), Blue Monday's four on the floor and its handclap, Kraftwerk's dry machine and its metal */
-    [DS_POSTPUNK] = {"a...x...a...x...", "....a.......a...", "", "x.a.x.a.x.a.x.a.", "", "", "", ""},   /* (0.6.81:
-                                                         * measured, the kick on every beat, the hat's offbeats) */
-    [DS_RBOX]     = {"x.......x.x.....", "....x.......x...", "", "xgxgxgxgxgxgxgxg", "", "", "", ""},
-    [DS_NEWORD]   = {"a...a...a...a...", "", "....a.......a...", "xgxgxgxgxgxgxgxg", "..x.......x.....", "", "", ""},
-    [DS_KLING]    = {"x.....x.x.......", "....x.......x...", "", "x.x.x.x.x.x.x.x.", "", "", "..........x...x.", "x..x..x...x.x..."},
-    [DS_EBM]      = {"a...a...a...a...", "....a.......a...", "....x.......x...", "..x...x...x...x.", "", "", "", ""},   /* (0.6.81) */
-    [DS_DARK]     = {"a...a...a...a...", "....a.......a...", "....x.......x...", "..a...a...a...a.", "", "", "", ""},
-};
+/* ---- DRUMS (lanes: 0 BD, 1 SD, 2 CP, 3 CH, 4 OH, 5 TM, 6 RS, 7 CB): a family's bar, 'x' a hit, 'a' accented,
+ * 'g' a ghost (three times in four), a fill over the loop's last beat (0.6.35: as 0.6.33 wrote them, the energy
+ * leaves the drums alone: they sounded better). (3.3.39) THE BARS ARE TWO BITS A STEP in drum_bars.h: the table
+ * of 128 pointers was 512 B of XIP for data a 32-bit word holds, and the 128 literals went with it. */
+#include "drum_bars.h"
+
 static void dice_drums(track_t *t, const dstyle_t *st, uint32_t len)
 {
     uint32_t i, l;
@@ -314,8 +296,15 @@ static void dice_drums(track_t *t, const dstyle_t *st, uint32_t len)
         uint32_t fill = len > 16u && i >= len - 4u && st->drums != DS_DEEP && st->drums != DS_SPARSE &&
                         st->drums != DS_KLING && st->drums != DS_RBOX && st->drums != DS_DARK;   /* (machines: no fills) */
         for (l = 0; l < NLANE; l++) {
-            const char *b = l == 0u && kick ? kick : DRUM_BAR[st->drums][l];
-            char c = b && b[0] ? b[p] : '.';
+            /* (3.3.39) the bar is a word of two-bit steps; the kick the style overrides for a throw is still a
+             * string, so only that one is read as characters */
+            char c;
+            if (l == 0u && kick)
+                c = kick[p];
+            else {
+                uint32_t w = BAR_BITS[BAR_IDX[st->drums][l]];
+                c = w ? bar_ch(w, p) : '.';
+            }
             if (c == 'x' || c == 'a' || (c == 'g' && rng() % 4u)) h |= 1u << l;
             if (c == 'a') a |= 1u << l;
             if (c == 'g') ghost = 1;

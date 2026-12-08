@@ -827,7 +827,7 @@ else
         $SCC -DOWN_PKG=1 -o "$A/ota_test" tests/ota_test.c
         run "ASan/UBSan: M-UPGRADE entry (own loader)" "$A/ota_test" "$PKG"
     fi
-    for t in editor_test project_test pattern_len_test backup_test robust_test fm6bank_test crash_trace_test; do
+    for t in editor_test project_test pattern_len_test backup_test robust_test fm6bank_test crash_trace_test drum_bars_test; do
         $SCC -o "$A/$t" tests/$t.c -lm
         run "ASan/UBSan: $t" "$A/$t"
     done
