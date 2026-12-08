@@ -423,7 +423,6 @@ static void rec_set(uint32_t r, uint32_t v)
     rp_put(RL_F[r], v);
     lys.rp_dirty = 1;
 }
-#define RL_ROWS (2u + RL_N)                          /* CLEAR, CLEAR AUTOMATION, then the settings */
 static void rec_key(uint32_t p)
 {
     uint32_t r = p - 2u, v;
