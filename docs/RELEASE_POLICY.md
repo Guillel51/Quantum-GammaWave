@@ -31,6 +31,7 @@ imagen ya no entraba en el área de aplicación (`0x8F000` = 585 728 B) y hubo q
 | Chequeo estricto | `python3 tests/release_due.py --strict` | falla con trabajo sin publicar (lo que corre el job de release) |
 | Rutas de las herramientas | `tools/setup_env.sh` (`--check`, `--print`) | toolchain pi32v2, SDK AC79 y emsdk, con la ruta exacta y cómo arreglarla |
 | Estado del host | `python3 tools/check_build_env.py [--firmware] [--strict]` | qué hay y qué falta, sin fallar por lo que este target no usa |
+| Estructura de la imagen | `python3 tests/image_layout_test.py build/felucca.elf build/felucca.bin` (job AC791N) | la imagen es sus cuatro secciones de corrido: sin padding, sin secciones ajenas, sin relleno en el BIN |
 
 `tests/run_tests.sh` corre el chequeo en modo aviso: la suite no se pone roja por tener trabajo en
 curso, pero lo dice todas las veces.
@@ -53,6 +54,41 @@ real, y por eso agrandarlo no es una decisión de mapa de flash: la zona siguien
 que se programa en el mismo `flash.bin` y se lee en el arranque del SPL. Ampliar el área hacia ahí
 significa sobrescribir la VM de fábrica, que es exactamente el tipo de cambio que no se puede declarar
 seguro sin una unidad. El camino es reducir código, no mover fronteras.
+
+## De qué está hecha la imagen, medido (tercera etapa de XIP, 2026-12-08)
+
+La tercera etapa buscó bytes en la estructura física: padding, alineaciones, huecos, secciones
+huérfanas, metadatos y lo que el paso ELF → BIN agrega. Medido sobre el ELF AC791N de `fff3a5b9`
+(artefacto `ac791n-fff3a5b9`, el mismo build que imprime los presupuestos):
+
+| sección | dirección | tamaño | qué es |
+| --- | --- | --- | --- |
+| `.text` | `0x02000120` | 576 632 B | código y constantes, ejecutado desde flash (XIP) |
+| `.ram_text` | `0x01C7506C` | 3 792 B | código que corre desde RAM, copiado en el arranque |
+| `.c1_text` | `0x01C75F3C` | 148 B | código del núcleo 1, copiado en el arranque |
+| `.data` | `0x01C08000` | 852 B | datos inicializados, copiados en el arranque |
+
+**576 632 + 3 792 + 148 + 852 = 581 424 B**, exactamente el tamaño de `felucca.bin`. No hay nada más:
+las secciones con `ALLOC` son esas cuatro y `.shstrtab`/`.symtab`/`.strtab` no se cargan. No hay
+`.eh_frame`, `.comment`, `.rodata` aparte ni secciones de diagnóstico en la imagen.
+
+- **Padding entre funciones en `.text`: 0 B.** (Con sólo símbolos `FUNC` aparecían 2 B; contando
+también los `OBJECT` de `.text`, el linker no deja ni un byte.) Los 858 B que no cubre ningún símbolo
+por tamaño son la entrada del vector y las tablas de salto que genera el compilador (`.GJT*`), que son
+código real.
+- **Los huecos del archivo ELF no son imagen.** Entre `.text` y `.ram_text` el ELF deja 2 036 B de
+alineación y 48 B antes de `.data`; `felucca.bin` los tira: es la concatenación de las cuatro
+secciones, sin relleno. Confundir el offset del ELF con XIP ocupada fue el error que esta etapa tenía
+que no repetir.
+- **El `app_area_head` son 288 B** (`0x02000000..0x02000120`) y no forman parte del BIN: el límite de
+`585 728 B` (área `0x04000..0x93000`) es el que cuenta, y el BIN empieza justo donde el head termina.
+
+**Conclusión medida: la estructura no tiene bytes que recuperar** (0 B de 256 exigidos), y el número
+verdadero de XIP libre es `585 728 − 581 424 = 4 304 B` (2 882 B dentro del `APP_SLOT` de 584 306 B).
+Lo que falta para el build verde no es layout: es `reach`, 120 B de código RAM→XIP. Para que nadie
+vuelva a auditar esto a mano, `tests/image_layout_test.py` sostiene la identidad en el job AC791N:
+si una regla de `app.ld`, el orden de linkeo o el paso ELF → BIN empieza a gastar imagen en otra cosa,
+falla ahí y no en el área de aplicación.
 
 ## Lo medido en v2.30.0, palanca por palanca (2026-11-30)
 

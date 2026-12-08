@@ -8,12 +8,12 @@ windows, `engine_size.py` the engines, `target_budget.py` the block's static cos
 `resources_test.py` the ceilings, and the CPU only lived in a baseline file. This tool answers the question a new
 engine actually asks -- *how much is left, and where* -- from one build, in one table, with the reserves stated:
 
-    window            used / budget       free   reserve   state
-    XIP (app area)    581128 / 585728     4600      4096   ok
-    RAMTEXT             3940 /  10416     6476   reach 8940 (>= 8192)   ok
-    .data+.bss         94048 /  98304     4256      4096   ok
-    LOWBUF             31412 /  32768     1356      1024   ok
-    POOL              310496 / 327680    10016      8192   ok
+    window            used / budget       free   reserve   state        <- the v3.3.39 image at fff3a5b9,
+    XIP (app area)    581424 / 585728     4304      2560   ok            from the build's own lines; the
+    RAMTEXT             3940 /   6036     2096   reach 8072 (>= 8192)   FAIL   table prints the live numbers
+    .data+.bss         93512 /  98304     4792      4096   ok            of the ELF it reads, and that image
+    LOWBUF             29144 /  32768     3624      1024   ok            still misses reach by 120 B
+    POOL              311200 / 320512     9312      8192   ok
     NOINIT             15696 /  15696        0         0   ok
 
 plus the cost of one voice, the cost of each engine and of each group of modules, and the host CPU baseline.
