@@ -4867,17 +4867,10 @@ static __attribute__((noinline)) void graph_heat(void)
      * untouched is also the cheapest: nine fills, and the screens whose data sits in the middle keep the tone
      * they were drawn on. */
     int32_t k, h = graph_h(), y0 = 2, y1 = h - 2, span = y1 - y0;
-    uint16_t warm;
-    int32_t top;
     if (ux.bw || span < 24)
         return;
-    warm = ux_mix(T_ACCENT, T_TEXT, 12);           /* the accent, warmed one step toward gold */
-    top = 15;
-    if (ux_luma(T_SURF) > 150) {                   /* a light page: the accent is darker than the paper, so a
-                                                    * full-strength foot reads as a smudge rather than a glow */
-        warm = ux_mix(T_SURF, T_TEXT, 8);
-        top = 9;
-    }
+    /* (3.3.40) the foot glow moved to graph_ground_ramp in 7.4 and two ux_mix() calls plus their stores stayed
+     * here being thrown away ((void)warm, (void)top): dead work on every page draw, and its code in the image. */
     /* (3.3.40) the shade under the bezel on a black palette: T_SURF -> T_BG is 0 -> 0 there, so THERMAL and the two
      * black themes opened on a flat black strip where every other palette shows the bezel's cast. The shade walks
      * toward the THEME instead, which is the same three steps of the same law, just on a ground that has no room
@@ -4891,9 +4884,7 @@ static __attribute__((noinline)) void graph_heat(void)
     }
     /* (7.4) ONE RAMP, NOT TWO. The foot glow that used to end here is gone: graph_ground_ramp() runs from under the
      * bezel to the panel's own floor, so each page carries a single gradient -- the console's -- instead of a ramp
-     * that stopped short of another one below it. `warm` and `top` are the ramp's, which the caller now uses. */
-    (void)warm;
-    (void)top;
+     * that stopped short of another one below it. The ramp's own warm and top are graph_ground_ramp's. */
 }
 
 /* (3.7) THE SEQUENCER'S GROUND. graph_heat() already gives every page the bezel's shade at the top and the
