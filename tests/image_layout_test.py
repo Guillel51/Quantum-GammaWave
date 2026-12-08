@@ -120,7 +120,7 @@ def main():
             bad.append(f"{name} ({size} B) is loaded into the image and is not code, RAM code, "
                        f"core-1 code, .data or the packed boot block: it spends XIP on something the "
                        f"firmware never runs")
-    missing = ({PACKED_BOOT} if packed else {RAW_BOOT}) - names
+    missing = (PACKED_BOOT if packed else RAW_BOOT) - names
     if missing:
         bad.append(f"the image no longer contains {sorted(missing)}: app.ld changed and the BIN's "
                    f"composition with it")

@@ -609,7 +609,7 @@ void fm1_cstart(void)
          * the RAM it belongs to. The lengths are what the block must come out as, the stream lengths are how the
          * blob is split (tools/bootpack.py --write and --verify read them the same way). */
 #include "boot_blob.h"
-        extern unsigned char lz4_boot_expand(uint8_t *, const uint8_t *, uint32_t);
+        extern void lz4_boot_expand(uint8_t *, const uint8_t *, uint32_t);      /* lz4_tab.c: void, not a status */
         lz4_boot_expand((uint8_t *)_rt_start, BOOT_LZ4 + 16, BOOT_LZ4_RT_CLEN);
         lz4_boot_expand((uint8_t *)_data_start, BOOT_LZ4 + 16 + BOOT_LZ4_RT_CLEN, BOOT_LZ4_DATA_CLEN);
     }
