@@ -50,6 +50,37 @@ Renderizadas `dly`, `dly2`, `dly3`, `fx`, `fx_buses`, `chorus`, `reverb2`, `mast
 - `panel_table_test`, `preset_categories_test`, `gate_test`, `manifest_test`, `install_test`, `resources_test`,
   `release_gate_test`, `fmhub_card_test`: ok.
 
-## 4. Medición de recursos
+## 4. Medición de recursos (ELF AC791N, misma toolchain)
 
-Se completa con el número del job AC791N de este commit (imagen, XIP libre, RAM/POOL/LOWBUF/NOINIT y el gate).
+| | v3.3.37 | v3.3.38 | diferencia |
+|---|---|---|---|
+| imagen | 581 660 B | **581 692 B** | +32 B |
+| XIP `.text` | 576 868 B | **576 900 B** | +32 B |
+| XIP libre (slot 584 306) | 2 646 B | **2 614 B** | -32 B |
+| RAM `.data+.bss` | 93 512 B | 93 512 B | 0 |
+| POOL spare / LOWBUF / NOINIT | 9 312 / 31 596 de 32 768 / lleno por diseño | iguales | 0 |
+
+`xip_gate`: `XIP 581692 of 584306 B, free 2614 B; floor 2560, reserve 2548 (+66 B); .text growth +0 B - ok`.
+`resource_map: ok -- every window above its floor`. Nada se movió en RAM: la fase es dibujo y tablas de página,
+no estado nuevo.
+
+**Cómo se pagó el dibujo, byte por byte** (medido con `llvm-nm` antes y después, no estimado): el trabajo visual
+sumó **+352 B** en su primera versión (`dly_bead` +104, `graph_echo` +126, `graph_dly_train` +56, `graph_master`
++28). Tres reestructuraciones devolvieron **320 B** de eso:
+
+1. **Las costillas se dibujan donde están las bolas** (`dly_room` perdió su bucle y su división por costilla):
+   el tren ya calculaba esa misma posición de perspectiva, dos veces el mismo código.
+2. **La profundidad usa los roles de la paleta** (`T_RAISE`, `T_LINE`) en vez de tres `ux_mix` por bola.
+3. **La caída del eco es la costilla** (no una segunda línea) y **los puntos de unidad de PUNCH** van dentro
+   del bucle de la envolvente, no en un pase extra.
+
+Neto: **+32 B** de imagen, con 54 B de margen sobre el piso de publicación. No se reporta como ahorro: es el
+precio medido de las pantallas nuevas, ya descontado todo lo que se pudo compartir sin perder identidad.
+
+## 5. Pendientes que pasan a la próxima fase
+
+- `DIST` conserva una tarjeta "--" (su cuarta perilla no existe en la página): o se le da un parámetro real o se
+  dibujan tres tarjetas anchas. No se tocó para no cambiar la página sin sus pruebas.
+- La auditoría de duplicación sigue marcando 234 B en ventanas idénticas entre pares de funciones; revisados,
+  casi todos son prólogo común o generadores distintos (`gr()` contra `rng()`), y las bolas libres del slot de
+  XIP (54 B) no alcanzan para una sexta pasada de refactor.

@@ -13,7 +13,7 @@
   ".shstrtab": 115,
   ".strtab": 38268,
   ".symtab": 55056,
-  ".text": 576868,
+  ".text": 576900,
   "NULL": 0
  },
  "symbols": {
@@ -3563,7 +3563,7 @@
   },
   "dly_bead": {
    "kind": "FUNC",
-   "size": 130
+   "size": 164
   },
   "dly_buf": {
    "kind": "OBJECT",
@@ -6387,7 +6387,7 @@
   },
   "graph_dly_train": {
    "kind": "FUNC",
-   "size": 1842
+   "size": 1658
   },
   "graph_drift": {
    "kind": "FUNC",
@@ -6403,7 +6403,7 @@
   },
   "graph_echo": {
    "kind": "FUNC",
-   "size": 926
+   "size": 1052
   },
   "graph_ecosys": {
    "kind": "FUNC",
@@ -6551,7 +6551,7 @@
   },
   "graph_master": {
    "kind": "FUNC",
-   "size": 2350
+   "size": 2394
   },
   "graph_master.MC_N": {
    "kind": "OBJECT",
@@ -12623,9 +12623,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "The XIP window has run below the ideal 4096 B band since v3.3.x: the app area is 572 KiB and the image sits under it. Every flag lever was measured and none gains (LTO +7144 B, -Os worse, ICF absent from the JieLi ld, LZ4 tables already optimal); this snapshot records the 3.3.37 ELF, 400 B smaller than 3.3.36 after merging the two EQ shelf setters, so the gate measures growth from here.",
-  "free": 2098,
+  "accepted_below_ideal": "The XIP window runs below the ideal 4096 B band: the app area is 572 KiB. This snapshot is the v3.3.38 ELF, whose DELAY/FX work added 352 B of drawing and recovered 320 B of it by structural work (ribs at the bead positions instead of a second perspective loop, palette roles instead of three mixes per bead, no second pass for PUNCH's unity dots); net +32 B, free 2614 B, above the 2560 B publication floor.",
+  "free": 2614,
   "ideal": 4096,
-  "under_ideal": 1998
+  "under_ideal": 1482
  }
 }

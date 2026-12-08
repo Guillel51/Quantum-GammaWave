@@ -14,8 +14,11 @@ Las pantallas se miraron renderizadas antes de tocar nada, y lo que se arregló 
   la página 1/2.
 - **MASTER**: la tarjeta PUNCH lleva su línea de unidad punteada y no se ve vacía con PUNCH bajo.
 
-CHANGELOG completo de la auditoría, las pruebas que corrieron y la medición del ELF en
-`docs/MINI_FASE_FX_DELAY_2026-12-07.md`.
+Medido en el ELF AC791N de este commit: imagen **581 692 B** (v3.3.37: 581 660) y **2 614 B de XIP libres**,
+54 B sobre el piso de publicación. El dibujo nuevo sumó 352 B y tres reestructuraciones devolvieron 320 B de
+esos bytes (costillas en la posición de las bolas en vez de un segundo cálculo de perspectiva, roles de la
+paleta en vez de tres mezclas por bola, los puntos de PUNCH dentro del bucle que ya existe). RAM, POOL, LOWBUF y
+NOINIT no se movieron. Detalle y pendientes en `docs/MINI_FASE_FX_DELAY_2026-12-07.md`.
 
 ## v3.3.37 — etapa 1: los dos estantes del EQ eran la misma función, y la auditoría de XIP con números
 
