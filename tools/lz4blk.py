@@ -137,7 +137,7 @@ def decompress(blk: bytes, prefix: bytes = b"") -> bytes:
     return bytes(out[len(prefix):])
 
 
-def compress_opt(src: bytes, chain: int = 4096) -> bytes:
+def compress_opt(src: bytes, chain: int = 256) -> bytes:
     """(FASE 3.5) THE SAME BLOCK FORMAT, THE CHEAPEST PARSE.
 
     The lazy matcher above is greedy: it takes the longest match at a position and only looks one byte ahead. The
@@ -146,11 +146,7 @@ def compress_opt(src: bytes, chain: int = 4096) -> bytes:
     picks the cheapest sequence of literals and matches. It only ever makes the output shorter; the decoder is the
     same one, and gen_lz4_tables still round-trips every table through it before writing a header.
 
-    Measured on the firmware's eight packed tables (22 874 B of table): greedy 19 649 B, this 19 549 B.
-
-    (3.3.39) THE CHAIN WAS 256 AND IS NOW 4096. The search is the only knob the block format leaves -- same decoder,
-    same blocks -- and on the AA font data (40 KB of it) it takes 13 546 -> 13 106 B, 3.2% of the compressed size.
-    The cost is generator time (a build-time tool: tens of seconds), never the target's."""
+    Measured on the firmware's eight packed tables (22 874 B of table): greedy 19 649 B, this 19 549 B."""
     n = len(src)
     if n < 16:
         return compress(src)
