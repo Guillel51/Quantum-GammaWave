@@ -542,7 +542,12 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
     int32_t type = (int32_t)t->p[pg->id[0]], cut = (int32_t)t->p[pg->id[1]], res = (int32_t)t->p[pg->id[2]], k;
-    int32_t uc = 40 + clamp(cut, 0, 127) * 920 / 127;   /* 4 % .. 96 % of the sweep */
+    /* (3.3.40) THE SWEEP KEEPS THE TAIL THE PEAK NEEDS. The cutoff used to walk to 96 % of the axis, and every type
+     * draws its resonance as a bump +-150 units wide around it: at CUT's top the peak's right flank fell off the panel
+     * and what was drawn was a half-spike against the edge -- the "deformed at the extreme" report. It now stops at
+     * 86 %, which leaves ~140 units (31 px) of tail, more than the bump's half width, so the whole corner is on screen
+     * at every CUT. The curve's own span gets a floor below (filter_pass's own window). */
+    int32_t uc = 40 + clamp(cut, 0, 127) * 820 / 127;   /* 4 % .. 86 % of the sweep */
     int32_t q = clamp(res, 0, 127), dr = clamp((int32_t)t->p[pg->id[3]], 0, 127), f_lo, f_hi;
     {   /* (FASE 4) the span the curve is read on: its own, over the sweep */
         int32_t x0, lo = 2000, hi = -2000;
@@ -550,6 +555,16 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
             int32_t v = flt_mag(type, x0 * 1000 / (PANEL_W - 1), uc, q, dr);
             if (v < lo) lo = v;
             if (v > hi) hi = v;
+        }
+        /* (3.3.40) A FLOOR ON THE WINDOW, so a nearly flat response is not blown up to the panel's full height. On a
+         * low pass whose corner sits at the top of the axis the whole curve lived in a 7-unit band (993..1000), so
+         * the twelfth-of-a-span margin rounded to 0 and the flat part was pinned to the panel's top row with the last
+         * 9 px falling to the floor as a cliff. 120 units is a tenth of flt_mag's 1 180 ceiling: below it the window
+         * stops shrinking and the curve keeps the shape its numbers have. */
+        if (hi - lo < 120) {
+            int32_t mid = (hi + lo) / 2, half = 60;
+            lo = mid - half;
+            hi = mid + half;
         }
         f_lo = lo - (hi - lo) / 12;
         f_hi = hi + (hi - lo) / 12;
@@ -2677,7 +2692,9 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
     int32_t bend = clamp(t->p[P_E6], 0, 127), mask = clamp(t->p[P_E7], 0, 127);
     int32_t x0 = PANEL_X0 + 6, x1 = 224, x, y, py = 0, mid = 40;
     int32_t xk = 32768 - bend * 250;                    /* lofi_bend_set: the fold's knee */
-    int32_t k0 = (32768 * 65536) / xk, k1 = (32767 * 65536) / (65535 - xk);
+    /* (3.3.40) unsigned: 32768 * 65536 is 2^31 and does not fit an int32 */
+    int32_t k0 = (int32_t)((32768u * 65536u) / (uint32_t)xk);
+    int32_t k1 = (int32_t)((32767u * 65536u) / (uint32_t)(65535 - xk));
     int32_t lv = 8 - mask / 18;                         /* MASK: the word, coarser as it goes */
     char b[44];
 
@@ -2737,8 +2754,13 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
 static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t c)
 {
     int32_t ba = xamt(t->p, 0), ra = xamt(t->p, 1);     /* BITS+ / RATE+, 127 = neutral */
+    /* (3.3.40) the same clamp eng_lofi.c does: BITS+ at its top takes the word to 1 bit, never below, and the
+     * ladder needs at least one rung (1 >> -4 and a division by q = 0 are what the first render of this page did) */
     int32_t bits = 8 - ba * 12 / 127, hold = 1 + ra * 8 / 127;
-    int32_t x0 = PANEL_X0 + 6, x1 = 224, x, y, py = 0, mid = 40, lv = bits > 4 ? 16 : 1 << bits;
+    int32_t x0 = PANEL_X0 + 6, x1 = 224, x, y, py = 0, mid = 40, lv;
+    if (bits < 1)
+        bits = 1;
+    lv = bits > 4 ? 16 : 1 << bits;
     char b[16];
 
     cv_text(PANEL_X0 + 2, 3, &AF_S, "CHAR", T_THEME);

@@ -821,6 +821,8 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
                                    * answers the LIVE row can give. Last, so no screen the sweep had moves */
        S_LOFI_TONE, S_LOFI_CHAR,  /* (3.3.40) LOFI's pages 2 and 3: the deformations and the word, each with its own
                                    * drawing now. Last, so no screen the sweep had moves */
+       S_FILTER_MAX,              /* (3.3.40) FILTER 6/8 with CUT at its top: the frame the half-peak against the
+                                   * panel's edge had no picture of, which is how it survived */
 S_COUNT };   /* (v2.29.1) last, so every
                                                           * screen the sweep already had keeps its frame: the
                                                           * sequence is state, not just a list */   /* (v1.8.5) QUANTUM MORPH: a captured pair and an empty one */
@@ -845,7 +847,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2",
     "mixer_tracks4", "home_tracks4", "menu_extra",
     "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop",     "env_curve", "fx_apan", "edit_analog2", "edit_voice_tone", "edit_sync", "scl_live", "scl_live1",
-    "lofi_tone", "lofi_char"};
+    "lofi_tone", "lofi_char", "filter_max"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1044,8 +1046,13 @@ static void setup(int s)
     memset(kb_on, 0, sizeof kb_on);               /* no key held (roll_playing holds one) */
     live.req = live.cur = -1; live.mode = live.srec = live.dirty = 0; lys.nqc = 0;   /* (the song layer: off) */
     trk_live = NTRK;                              /* (the six awake but on *_tracks4) */
+    /* (3.3.40) A SCREEN ADDED AFTER S_MOCK_HOME IS A MOCK UNLESS IT SAYS OTHERWISE. This range test sends everything
+     * appended to mock_state(), which draws HOME: the two LOFI pages and filter_max of this phase came out as HOME
+     * with their parameters set, and the pixels looked plausible enough to be recorded. Each new real page is named
+     * here, as the SCALE pair and SYNC already were. */
     if (s >= S_MOCK_HOME && s != S_FX_APAN && s != S_EDIT_SYNC && s != S_EDIT_ANALOG2 && s != S_EDIT_VOICE_TONE &&
-        s != S_SCL_LIVE && s != S_SCL_LIVE1) {   /* (FASE 2/6) the two SCALE frames are real pages too */   /* (FASE 6/7 bis) SYNC is a real page too */
+        s != S_SCL_LIVE && s != S_SCL_LIVE1 && s != S_LOFI_TONE && s != S_LOFI_CHAR && s != S_FILTER_MAX) {
+        /* (FASE 2/6) the two SCALE frames are real pages too */   /* (FASE 6/7 bis) SYNC is a real page too */
         mock_state(s);
         ui.frame = 10000000u;                     /* (ui_power_on zeroes it: the phase the screen starts from) */
         return;
@@ -1343,8 +1350,17 @@ static void setup(int s)
     case S_EDIT_ANALOG2: eng(0); TSEL->p[P_E4] = 104; TSEL->p[P_E5] = 74; TSEL->p[P_E6] = 26; TSEL->p[P_E7] = 7; go_title("EDIT 2"); break;   /* (FASE 2/2) ANALOG's CUT RES DRIVE INT: graph_analog_flt */
     case S_EDIT_VOICE_TONE: eng(5); TSEL->p[P_E4] = 96; TSEL->p[P_E5] = 60; TSEL->p[P_E6] = 44; TSEL->p[P_E7] = 70; go_title("EDIT 2"); break;   /* (FASE 2/2) VOICE's BUZZ BREATH Q MIX */
     case S_EDIT_SYNC: eng(0); TSEL->p[P_LN0] = 96; TSEL->p[P_LN1] = 40; go_title("SYNC"); break;   /* (FASE 6/7 bis) */
-    case S_LOFI_TONE: eng(3); TSEL->p[P_E4] = 44; TSEL->p[P_E5] = 62; TSEL->p[P_E6] = 26; TSEL->p[P_E7] = 96; go_title("TONE"); break;   /* (3.3.40) MOTN VIB BEND MASK */
-    case S_LOFI_CHAR: eng(3); TSEL->p[P_X0] = 70; TSEL->p[P_X1] = 40; go_title("CHAR"); break;   /* (3.3.40) BITS+ and RATE+ */
+    /* (3.3.40) FILTER with CUT at its top. The page's ids are {P_FTYPE, P_E4, P_E5, P_E6}: CUT is E4, RES is E5 and
+     * DRIVE is E6 (the scenes above set E5 and E6, so their frames have the default CUT and only move RES and DRIVE).
+     * eng(0) first: the page is the engine's own, and without it the scene ran on the LOFI engine the case above leaves,
+     * go_page found no GR_FILTER and the frame came out as HOME with the parameters set. Both of those happened to the
+     * first render of this screen. */
+    case S_FILTER_MAX: eng(0); TSEL->p[P_FTYPE] = 0; TSEL->p[P_E4] = 127; TSEL->p[P_E5] = 84; TSEL->p[P_E6] = 0; go_page(GR_FILTER); break;
+    /* (3.3.40) the LOFI pages are the EDIT family's EDIT 2 and CHARACTER, as every engine's: "TONE" and "CHAR" are
+     * the engine's own header words (page_title), not page names, and go_title("TONE") found no page and left ui.page
+     * past the table -- the sweep crashed on the first render of this screen. */
+    case S_LOFI_TONE: eng(3); TSEL->p[P_E4] = 44; TSEL->p[P_E5] = 62; TSEL->p[P_E6] = 26; TSEL->p[P_E7] = 96; go_title("EDIT 2"); break;   /* (3.3.40) MOTN VIB BEND MASK */
+    case S_LOFI_CHAR: eng(3); TSEL->p[P_X0] = 70; TSEL->p[P_X1] = 40; go_title("CHARACTER"); break;   /* (3.3.40) BITS+ and RATE+ */
     case S_SCL_LIVE: case S_SCL_LIVE1: {       /* (FASE 2/6) the voices themselves: G3 B3 D4, then middle C alone */
         uint32_t v;
         TSEL->p[P_ROOT] = 0;
