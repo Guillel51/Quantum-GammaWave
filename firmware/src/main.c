@@ -604,10 +604,19 @@ void fm1_cstart(void)
      * 8 976 B, once, on the same path that already clears 312 KiB of pool and 31 KiB of lowbuf. */
     for (d = _rd_start; d < _rd_end; d++)
         *d = 0;
+#ifdef FELUCCA_BOOT_LZ4                     /* (3.3.40) the boot block packed: tools/bootpack.py measures and writes it */
+    {   /* BOOT_LZ4 is [rt_len u32][data_len u32] then the two streams, each expanded into the RAM it belongs to */
+#include "boot_blob.h"
+        extern unsigned char lz4_boot_expand(uint8_t *, const uint8_t *, uint32_t);
+        lz4_boot_expand((uint8_t *)_rt_start, BOOT_LZ4 + 8, BOOT_LZ4_RT_CLEN);
+        lz4_boot_expand((uint8_t *)_data_start, BOOT_LZ4 + 8 + BOOT_LZ4_RT_CLEN, BOOT_LZ4_DATA_CLEN);
+    }
+#else
     for (s = _data_load, d = _data_start; d < _data_end; s++, d++)
         *d = *s;
     for (s = _rt_load, d = _rt_start; d < _rt_end; s++, d++)
         *d = *s;                                /* flash driver code that must run from RAM */
+#endif
 #if FELUCCA_DUAL_CORE
     for (s = _c1t_load, d = _c1t_start; d < _c1t_end; s++, d++)
         *d = *s;                                /* (0.6.71) the second core's waiting loop (hal/fm1_multicore.h) */

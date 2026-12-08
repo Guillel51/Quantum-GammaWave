@@ -145,6 +145,13 @@ jobs:
         if: always()
         run: python3 tests/image_layout_test.py --require build/felucca.elf build/felucca.bin
 
+      # (3.3.40) the boot block (.ram_text + .data, copied to RAM at boot) is carried raw in XIP. This prints what
+      # LZ4 makes of it on every build and verifies the round trip, so the avenue is measured rather than argued.
+      # Not a gate: the packing is not wired into the boot path yet (FELUCCA_BOOT_LZ4).
+      - name: what the boot block would save, packed
+        if: always()
+        run: python3 tools/bootpack.py build/felucca.elf
+
       # A second build in the same job, from scratch: if the two packages differ, the tree is not
       # reproducible and the "same commit, same bytes" claim behind the hashes above is empty.
       - name: the same commit builds the same package twice
