@@ -133,7 +133,10 @@ def main():
             return 2
         return verify(elf, args[1])
     secs = sections(elf.read_bytes())
-    if ".boot_blob" in secs:                           # the packed link: .ram_text and .data are NOLOAD there
+    # (3.3.40) the RAW link has an empty .boot_blob too (app.ld keeps the section), so the section'S PRESENCE says
+    # nothing; its size does. Packed means the blob is really there, raw means it is still 0 B and this is the pass
+    # that has to fill it.
+    if section_size(elf, ".boot_blob") >= 16:          # the packed link: .ram_text and .data are NOLOAD there
         # already packed: the sections carry no image, so there is nothing to compress -- report the blob itself.
         # The link's own file image of .boot_blob is not always readable through the section offset (it is a
         # relocated XIP section), so the header is read when it is, and the size alone when it is not.
