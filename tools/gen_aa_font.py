@@ -55,9 +55,14 @@ CODE = {0x2026: 0x85}                  # characters outside Latin-1 -> their one
 # keeps, per glyph, the even ones for the rest (the same 0, 1/4, 1/2, 3/4 grid, so their bitmaps do not change) and
 # all of them for these; AF_<N>_GI is each glyph's first entry and AF_<N>_X its log2 phases.
 DEEP = {"S": "GRacdehilmnopqrstvxy"}
-PHASES, PHASES_M, PHASES_L = 4, 2, 2  # horizontal phases per glyph (aa_raster.raster_font): S, M, L. (4.2) M went to
+PHASES, PHASES_M, PHASES_L = 4, 2, 1  # horizontal phases per glyph (aa_raster.raster_font): S, M, L. (4.2) M went to
                                        # 2: it is the monospace face, every advance is 9 px, and its fourth-phase cells
-                                       # were 8 KB of flash for a quarter of a pixel.
+                                       # were 8 KB of flash for a quarter of a pixel. (3.3.40) L went to 1: the three
+                                       # drawings of ANALOG>CHAR, LOFI>TONE and LOFI>CHAR cost 1 840 B of code and left
+                                       # 554 B of XIP, and one phase of L -- 18 px Michroma, the big label, the face
+                                       # with the fewest glyphs -- is 2 454 B of data where a phase of S was 4 334
+                                       # (docs/XIP_DECISION_2026-12-08.md). Its pen now sits on whole pixels; the
+                                       # bitmaps of that one grid are the same, the text no longer lands between them.
 # faces stored Huffman-coded (--huff): M, L and S. S was left raw until now -- 2 px per byte, so the labels
 # drew at full speed -- because it is the most drawn face and the least compressible (-15 %); with the flash
 # slot down to 8 B free, 1.4 KiB of constants that decode to the same pixels is the only headroom the firmware
