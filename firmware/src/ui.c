@@ -1452,10 +1452,8 @@ static void set_engine_of(track_t *t, uint32_t ei)
     load_end(t);
 }
 
-/* (3.3.39c) apply_preset and set_engine were the same one-line wrapper twice (28 B each) for two call sites
- * in editor.c: the calls name their track there, as everything else in that file does. */
-#define apply_preset(pi) apply_preset_to(TSEL, (pi))
-#define set_engine(ei) set_engine_of(TSEL, (ei))
+static void apply_preset(uint32_t pi) { apply_preset_to(TSEL, pi); }
+static void set_engine(uint32_t ei) { set_engine_of(TSEL, ei); }
 /* (0.6.46) INIT SOUND, NEW PROJECT, (0.6.49) the power-on: the engine's own defaults (its EDIT values as the engine
  * declares them, not its first preset's colour; the envelope, VOICE and the filter envelope as a new track has them),
  * dry (no DIST CHOR DLY REV send: the effects are the player's to add), on FM6 the init voice */
