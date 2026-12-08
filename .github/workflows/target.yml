@@ -145,12 +145,24 @@ jobs:
         if: always()
         run: python3 tests/image_layout_test.py --require build/felucca.elf build/felucca.bin
 
-      # (3.3.40) the boot block (.ram_text + .data, copied to RAM at boot) is carried raw in XIP. This prints what
-      # LZ4 makes of it on every build and verifies the round trip, so the avenue is measured rather than argued.
-      # Not a gate: the packing is not wired into the boot path yet (FELUCCA_BOOT_LZ4).
-      - name: what the boot block would save, packed
+      # (3.3.40) the boot block (.ram_text + .data) travels packed in .boot_blob: build.py packs it, links with the
+      # NOLOAD script and verifies the expansion against the raw link. This prints the numbers from the shipped ELF.
+      - name: the boot block, packed
         if: always()
         run: python3 tools/bootpack.py build/felucca.elf
+
+      # (3.3.40) AND THE DECODER THAT SHIPS EXPANDS IT. build.py proves the blob with the Python encoder; main.c
+      # boots with lz4_tab.c's. This compiles that file with the same flag and the same blob and compares the
+      # output against the hashes bootpack.py took of the raw link -- a real execution of the boot decode path on
+      # today's bytes. Class: HOST, on an AC791N-built blob. It does not prove the unit runs it.
+      - name: the image's own decoder expands the shipped boot block
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p build/host
+          test -f build/gen/boot_blob.h || { echo "::error::no build/gen/boot_blob.h: the target build did not pack"; exit 1; }
+          cc -O2 -w -DFELUCCA_BOOT_LZ4 -Ibuild/gen -Ifirmware/src -o build/host/boot_lz4_test tests/boot_lz4_test.c
+          build/host/boot_lz4_test
 
       # A second build in the same job, from scratch: if the two packages differ, the tree is not
       # reproducible and the "same commit, same bytes" claim behind the hashes above is empty.

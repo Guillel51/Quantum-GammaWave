@@ -142,8 +142,9 @@ static void lz4_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
  * XIP and copied to RAM by a word loop; tools/bootpack.py measures what packing them costs (4 644 B -> 2 517 B on
  * the fff3a5b9 image, 2 127 B of XIP, round trip verified). This is the same block decoder, exposed so that copy
  * can expand instead: it takes two pointers and no global, so it is safe to call before .data and .ram_text
- * exist, which is exactly when it is called. The path is behind FELUCCA_BOOT_LZ4 until app.ld carries the blob
- * and the two-pass build writes it; until then nothing calls this and the image is unchanged. */
+ * exist, which is exactly when it is called. app.ld carries the blob (.boot_blob), tools/build.py writes it in two
+ * passes and main.c's FELUCCA_BOOT_LZ4 branch calls this instead of the copy loops; tests/boot_lz4_test.c runs
+ * this same function on the shipped blob in CI. */
 #ifdef FELUCCA_BOOT_LZ4
 void lz4_boot_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
 {
