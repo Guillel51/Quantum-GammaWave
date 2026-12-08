@@ -227,3 +227,48 @@ son mucho más caras de cambiar, así que **antes de tocar `param_desc_t` hay qu
 mismo método** — datos reales, compresor real, offsets y decodificador incluidos — y quedarse sólo si el
 número es negativo. El patrón que sí ha pagado, dos veces, es otro: empaquetar datos que se leen carácter o
 paso a paso (barras de batería, −916 B) y quitar cuerpos repetidos en vez de moverlos (`slot_arena_at`, −96 B).
+
+## 13. Las tablas de nombre llevadas hasta el final: −1 428 B de datos, +100 B de imagen
+
+§7 dejó el plan y §12 la condición. Esta vez se hizo el cambio entero y se midió en el ELF AC791N de CI.
+
+**El generador** (`tools/gen_pd_pool.py`) lee del fuente las listas `static const char *const N_*[]` que algún
+descriptor toma como `names` (72 tablas, 730 nombres), funde su texto en **un solo pool con dedup** (541 cadenas
+distintas, 2 453 B), y emite `uint16_t` por nombre, con el identificador de cada tabla conservado como macro
+(`#define N_CLEN N_CLEN_OFF`), de modo que los 320 inicializadores de descriptor y las comparaciones de identidad
+de `params.c` (`d->names == N_FM6_PATCH`, `N_DIV`, `N_SLDIV`, `N_DTIME`) se leen igual. `PDN(n, i)` es la lectura
+del sitio: `PD_POOL + (n)[i]`. Round-trip cadena por cadena antes de escribir nada, y 0xFFFF como fin sólo en las
+listas que tenían terminador 0.
+
+**La contabilidad de datos, del propio generador:** punteros (4 B × 730 = 2 920) + texto (2 453) = **5 373 B**
+antes; pool (2 453) + offsets (2 B × 732 = 1 464) = **3 945 B** después ⇒ **−1 428 B de datos**. Es el número más
+grande que ha dado la clase "quitar punteros" en todo el día, y no es una estimación: sale del mismo fuente que
+compiló CI.
+
+**El resultado en la imagen (run `48000142588`, commit `bd8d75fb`):**
+
+| | antes (`d470c487`) | pool de nombres | neto |
+|---|---|---|---|
+| code | — | 468 644 B | — |
+| constants | — | 108 256 B | — |
+| **image** | **581 592 B** | **581 692 B** | **+100 B** |
+
+Es decir: los datos bajaron 1 428 B y el **código subió ~1 528 B**. La razón es la misma que en `drum_lane_txt`
+(+20) y `KEY_NAME` (+36), sólo que a escala: un lector que antes hacía *una* carga desde una dirección constante
+(`N_RWAVE[a0]`) ahora calcula `PD_POOL + offset` — una carga del offset de 16 bits, una extensión, una suma y
+luego la carga del carácter. Con ~100 sitios de lectura (unas 40 por `names[]`, el resto índices directos sobre
+las tablas convertidas por el barrido) el peaje se come el pool y 100 B más. La comparación de identidad y el
+bucle `while (d->names[k])` no costaron nada; el coste está donde siempre: en dejar de cargar de una dirección.
+
+**Decisión: revertido** (`04ac82a7`), como manda la regla de la clase. La imagen vuelve a 581 592 B y el árbol a
+v3.3.39 sin tocar. El generador se queda como herramienta de medida (`--report` da el lado de los datos para
+cualquier disposición futura) y no como cambio: la vía que podría pagar es una en la que la lectura no tenga
+suma, por ejemplo un pool por motor/tabla con índice de 8 bits cuando el pool de esa tabla quepa en 256 B, o
+`[tabla][índice]` en una sola estructura que el compilador pueda plegar a dirección constante. Ambas exigen el
+mismo banco de pruebas: medir en el ELF de CI, no en el HOST.
+
+**Lo que queda claro del día:** de las cuatro vías de "quitar punteros" medidas (fuente por glifo +2 040,
+rec_cell +32, `KEY_NAME` +36, `drum_lane_txt` +20, nombres +100), ninguna pagó; las que pagaron empaquetaron
+datos leídos paso a paso (barras −916) o borraron cuerpos repetidos (−96, −64, −48). El repuesto actual es
+**2 714 B** en el slot y el piso de publicación son 2 560 B: el margen ya está por encima, pero llegar al
+objetivo de 3 072 exige otra clase de cambio, no otra tabla.
