@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# THE CHEAP MEASUREMENT RUN: the AC791N build and its budget lines, and nothing else.
+#
+# Why it exists (2026-12-08): every attempt at a byte of XIP cost a full target.yml run -- three jobs,
+# a second from-scratch build to prove reproducibility, the emulator, the parity check -- about ten
+# minutes of wall clock for a number that `tools/build.py` prints in the first ninety seconds. This
+# workflow runs that one command, with the toolchain and the SDK restored from caches keyed by the same
+# pins target.yml uses, and writes the budget lines to the run's summary. It never replaces target.yml:
+# a change that is going to be shipped still has to pass the full job.
+#
+# It is deliberately read-only: no artefact is uploaded, nothing is committed, no release is touched.
+name: measure (AC791N budgets only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AC79_SDK: ${{ github.workspace }}/../AC79_SDK
+  JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+
+jobs:
+  budgets:
+    name: the ELF, its numbers, and no more
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r tools/requirements.txt
+
+      # Same pin, same key, same place target.yml uses: a cache hit here is a cache hit there.
+      - name: toolchain cache (keyed by the pinned archive hash)
+        if: vars.JIELI_TOOLCHAIN_SHA256 != ''
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../jieli
+          key: jieli-${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+      - name: JieLi toolchain
+        env:
+          JIELI_TOOLCHAIN_SHA256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+        run: tools/get_toolchain.sh "${{ github.workspace }}/../jieli"
+
+      # The SDK is a pinned branch and it is big: a fresh clone of it was most of the wall clock this
+      # workflow exists to remove, so it is cached by branch and re-cloned only when the cache misses.
+      - name: AC79 SDK (pinned branch, cached)
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../AC79_SDK
+          key: ac79-sdk-AC79NN_SDK_V1.2.1_2023-12-13
+      - name: AC79 SDK (clone when the cache missed)
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
+          retry git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+              https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK" \
+            || { echo "::error::could not clone the AC79 SDK branch AC79NN_SDK_V1.2.1_2023-12-13 from gitee"; exit 1; }
+      - name: the SDK files this build expects
+        run: ls -l "$AC79_SDK/cpu/wl82/tools/uboot.boot"
+
+      # THE MEASUREMENT. build.py prints its budget notes before it exits on a failed one, so the numbers
+      # are in the log either way; the exit code is kept, because a red budget is a red budget.
+      - name: build the app and print its budgets
+        run: |
+          set +e
+          OUT=$(python3 tools/build.py 2>&1); rc=$?
+          printf '%s\n' "$OUT"
+          {
+            echo '## AC791N budgets'
+            echo '```'
+            printf '%s\n' "$OUT" | grep -E '^  (ok|FAIL) |ok    image|ok    XIP code|ok    RAM code' | sed 's/^  //'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      # The numbers the whole exercise is about, from the ELF the build just wrote, when the build
+      # stopped before its own report (a link error, a failed pack).
+      - name: the windows, read from the ELF
+        if: always()
+        run: |
+          if [ -f build/felucca.elf ]; then
+            python3 tools/resource_map.py --check || true
+          else
+            echo '::error::no build/felucca.elf: the build stopped before linking'
+            exit 1
+          fi
