@@ -8,9 +8,7 @@
  * from osc 1, as a classic two-oscillator synth (fifths, octaves; SAW3: its osc 2). (FASE 2) PM: osc 2 (a saw) bends
  * osc 1's phase before the mix -- FM's cousin with the two oscillators this engine already has; the index is MORPH
  * plus SHAPE (0.78 .. ~4 rad) and the ratio INT / DTUNE, as SYNC and RING's. Appended: the stores' 0..9 stay. */
-/* (3.3.39) N_ANALOG_WAVE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_ANALOG_WAVE[] = {"SAW", "SQR", "TRI", "SIN", "PWM", "SYNC", "RING", "SAW3", "TUBE", "FOLD", "PM"};
 enum { AW_SYNC = 5, AW_RING, AW_SAW3, AW_TUBE, AW_FOLD, AW_PM };   /* (FASE 2: PM appended, the stores' values stay) */
 /* (JIANT 0.5) FILTER TYPE (P_FTYPE): LP as before (analog_render's loop); HP BP from the same state-variable filter
  * (analog_ext's loop, every WAVE); COMB the filter open, the part's sum through a feedback comb tuned to the newest

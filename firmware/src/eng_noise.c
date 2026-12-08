@@ -17,17 +17,11 @@
  * note from silence sounds the same each time), s[3] the drift target and its countdown, s[4..6] the pink
  * poles, s[7] the brown pole; ph[0] the clock phase (LFSR, META) or the hold count (CRSH), ph[1] the
  * register, the held sample or META's DC blocker, ph[2] the drift. */
-/* (3.3.39) N_NOISE_MODE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (v2.26.0) RING appended */
+static const char *const N_NOISE_MODE[] = {"ANLG", "DUST", "LFSR", "META", "RING"};   /* (v2.26.0) RING appended */
 enum { NZ_ANLG, NZ_DUST, NZ_LFSR, NZ_META, NZ_RING };   /* (v2.26.0) RING: appended, so every stored MODE keeps its
                                                          * source (0..3 are the four the engine had) */
-/* (3.3.39) N_NOISE_LONG lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_NOISE_META lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_NOISE_LONG[] = {"L23", "L20", "L17", "L15", "L13", "L11", "L9", "L7", 0};
+static const char *const N_NOISE_META[] = {"127", "127B", "93", "63", "63B", "31", "15", "7", 0};
 static const param_desc_t NOISE_LONG = {"LEN", F_INT, 0, 127, 0, N_NOISE_LONG};   /* = edit[5] but the names */
 static const param_desc_t NOISE_META = {"LEN", F_INT, 0, 127, 0, N_NOISE_META};
 static const param_desc_t NOISE_CLK = {"CLOCK", F_STCLK, 0, 127, 0, 0};           /* = edit[7]: above the key */

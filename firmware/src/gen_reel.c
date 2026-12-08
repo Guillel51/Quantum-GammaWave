@@ -596,7 +596,7 @@ static void draw_launch(void)
         str_cpy(b + str_len(b), " BPM  ", 7);
         str_cpy(b + str_len(b), REEL_KEY[t->root % 12u], 4);
         str_cpy(b + str_len(b), " ", 2);
-        str_cpy(b + str_len(b), PDN(N_SCALE, t->scl % NELEM(N_SCALE)), 6);
+        str_cpy(b + str_len(b), N_SCALE[t->scl % NELEM(N_SCALE)], 6);
         draw_text_box(0, 182, 240, &AF_S, b, T_MID, 1);
     } else {
         draw_text_box(0, 160, 240, &AF_M, reel_n ? "PLAY A TAKE" : "NO TAKES YET", T_TEXT, 1);
@@ -709,7 +709,7 @@ static void draw_reel(void)
         str_cpy(b + x, " BPM  ", sizeof b - x);
         str_cpy(b + str_len(b), REEL_KEY[k->root % 12u], 4);
         str_cpy(b + str_len(b), " ", 2);
-        str_cpy(b + str_len(b), PDN(N_SCALE, k->scl % NELEM(N_SCALE)), 6);
+        str_cpy(b + str_len(b), N_SCALE[k->scl % NELEM(N_SCALE)], 6);
         cv_text(26, 37, &AF_S, b, T_MID);
         for (r = 0; r < nl; r++)                        /* the thumbnail: a row a live track, 32 steps */
             for (i = 0; i < 32u; i++)

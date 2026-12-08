@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Parameter descriptors, formatting and the page table. */
-/* (3.3.39) N_LWAVE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (FASE 4) TRAP, STEP: appended, so every stored WAVE keeps its value */   /* (QG-1 1.6) EVO: appended; (FASE 2) HSIN, PULSE;
+static const char *const N_LWAVE[] = {"SIN", "TRI", "SAW", "SQR", "S&H", "RAMP", "EVO", "HSIN", "PULSE", "PLUK", "TRAP", "STEP"};   /* (FASE 4) TRAP, STEP: appended, so every stored WAVE keeps its value */   /* (QG-1 1.6) EVO: appended; (FASE 2) HSIN, PULSE;
                                                                                         * (FASE 3) PLUK: a decay a cycle */
 /* (QG-1 1.6) TOUCH > VEL CURVE: how a key's / MIDI note's velocity reaches the engines (voice.c vel_curve) */
 /* (JIANT 0.6.51) the LFO's RATE below 0: in time with the tempo, -1 the slowest, -14 the fastest (ETAPA 5: 1/2D, 1/16D) */
@@ -12,23 +10,19 @@ static const char *const N_LSYNC[14] = {"4BAR", "2BAR", "1BAR", "1/2", "1/4", "1
                                                                               * the fast end, in order: ETAPA 5 had put
                                                                               * 1/2D and 1/16D here, so turning RATE past
                                                                               * 1/32 jumped back to a slow one */
-/* (3.3.39) N_AMODE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-       /* (JIANT: seq.c AM_TRNS) */   /* (ETAPA 5: ALBT is the Alberti
+static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT",   /* (append-only: seq.c AM_*) */
+                                       "DNUP", "UP+8", "CONV", "DIVG", "PINKY", "THUMB", "WALK", "CHORD",
+                                       "TRNS", "PEDAL", "ALBT"};       /* (JIANT: seq.c AM_TRNS) */   /* (ETAPA 5: ALBT is the Alberti
                                               * figure; 6 chars, as every mode name is -- a card holds 6) */
-/* (3.3.39) N_DIV lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_DIV[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"};
 /* (JIANT 0.4) the delay's TIME: N_DIV's ten, then 48 free times past the last division (5 ms .. 1.48 s, exponential;
  * fx.c delay_samples, DTIME_MS) */
 #define DT_FREE 10
-/* (3.3.39) N_DTIME lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_DTIME[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR", "5ms", "6ms", "7ms", "8ms", "9ms", "10ms", "11ms", "12ms", "13ms", "15ms", "17ms", "19ms", "21ms", "24ms", "27ms", "31ms", "35ms", "39ms", "44ms", "50ms", "56ms", "64ms", "72ms", "81ms", "91ms", "103ms", "116ms", "131ms", "148ms", "167ms", "189ms", "213ms", "241ms", "272ms", "307ms", "346ms", "391ms", "441ms", "498ms", "562ms", "634ms", "716ms", "808ms", "912ms", "1.03s", "1.16s", "1.31s", "1.48s"};
 static const uint16_t DTIME_MS[48] = {5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 17, 19, 21, 24, 27, 31, 35, 39, 44, 50, 56, 64, 72, 81, 91, 103, 116, 131, 148, 167, 189, 213, 241, 272, 307, 346, 391, 441, 498, 562, 634, 716, 808, 912, 1029, 1162, 1311, 1480};
-/* (3.3.39) N_SCALE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (ETAPA 5) the two the set was missing: Phrygian
+static const char *const N_SCALE[] = {"CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM",
+                                    "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH",
+                                    "HIJAZ", "HUNGMIN"};   /* (ETAPA 5) the two the set was missing: Phrygian
                                                             * dominant and Hungarian minor */
 /* (2.8) SCL > SCALE names the scale in full and its family, which is what the explorer is for: CHR is no key
  * at all, the rest are major, minor, modal, pentatonic (blues too) or symmetric (whole tone, diminished) */
@@ -40,112 +34,61 @@ static const char *const N_SCLFAM[] = {"ATONAL", "MAJOR", "MINOR", "MODAL", "MOD
                                        "MODAL", "MODAL", "MODAL", "MINOR", "BLUES", "SYMM", "SYMM", "SYMM",
                                        "MODAL", "MINOR"};   /* (ETAPA 5) HIJAZ is modal (it is Phrygian with a major
                                                              * third), HUNG MINOR is a minor key */
-/* (3.3.39) N_ONOFF lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_ELOOP lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (v1.12.6) the envelope's behaviour while a key is
+static const char *const N_ONOFF[] = {"OFF", "ON"};
+static const char *const N_ELOOP[] = {"OFF", "LOOP", "ONE"};   /* (v1.12.6) the envelope's behaviour while a key is
                                                                 * held: OFF the plain ADSR, LOOP back to the attack at
                                                                 * the sustain (an ADSR-shaped LFO), ONE the release
                                                                 * from the sustain by itself -- a key gives the note its
                                                                 * full shape whether it is held or not */
-/* (3.3.39) N_NRATE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (3.5) mod.c MS_NOISE's hold:
+static const char *const N_NRATE[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "46ms"};   /* (3.5) mod.c MS_NOISE's hold:
                                      * the tempo's grid, then the free 46 ms it always was (the default, last so the
                                      * editor's list order is the knob's) */
-/* (3.3.39) N_DLYTYPE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (0.6.90) DLY 3 > TYPE */
-/* (3.3.39) N_EQMODE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_CHOTYPE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (QG-1) CHORUS > TYPE; (4.0) the flanger */
+static const char *const N_DLYTYPE[] = {"ANALOG", "DIGITAL", 0};   /* (0.6.90) DLY 3 > TYPE */
+static const char *const N_EQMODE[] = {"OFF", "PEAK", "NOTCH", "LOWSH", "HIGHSH", 0};
+static const char *const N_CHOTYPE[] = {"CHORUS", "PHASER", "FLANGER", 0};   /* (QG-1) CHORUS > TYPE; (4.0) the flanger */
 /* seq.c kb_map; 1 = SNAP (stored projects: the former ON); 3 = SEQ: SNAP, and the sequencer's notes snap too as
  * they play (seq.c seq_step; the steps keep what was written). Append-only: older projects hold 0..2 */
-/* (3.3.39) N_QUANT lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_DTYPE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (FASE 5) CRUSH appended */   /* (QUANTUM) fx.c DT_SOFT..DT_FLUX; (FASE 2) FOLD appended */
-/* (3.3.39) N_FTYPE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (GAMMAWAVE) P_FTYPE: eng_analog.c FT_*;
+static const char *const N_QUANT[] = {"OFF", "SNAP", "WHITE", "SEQ"};
+static const char *const N_DTYPE[] = {"SOFT", "TAPE", "HEARTH", "FLUX", "FOLD", "CRUSH"};   /* (FASE 5) CRUSH appended */   /* (QUANTUM) fx.c DT_SOFT..DT_FLUX; (FASE 2) FOLD appended */
+static const char *const N_FTYPE[] = {"LP", "HP", "BP", "COMB", "VOWEL", "SCREAM", "NOTCH", "SHELF"};   /* (GAMMAWAVE) P_FTYPE: eng_analog.c FT_*;
                                                                         * (FASE 3) NOTCH, SHELF appended */
-/* (3.3.39) N_VOICE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* V_POLY .. V_UNISON */
-/* (3.3.39) N_GLMODE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_PRIO lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_ALLOC lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_ORDER lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_CLOCK lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_MIDI_INPUT lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_ROUTE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* MIDI IN (seq.c): 1..6 -> parts, 7..16 ignored / all -> selected */
+static const char *const N_VOICE[] = {"POLY", "MONO", "LEG", "UNI"};   /* V_POLY .. V_UNISON */
+static const char *const N_GLMODE[] = {"RATE", "TIME"};
+static const char *const N_PRIO[] = {"LAST", "LOW", "HIGH"};
+static const char *const N_ALLOC[] = {"ROT", "REUSE"};
+static const char *const N_ORDER[] = {"NOTE", "PLAY"};
+static const char *const N_CLOCK[] = {"INT", "USB", "TRS"};
+static const char *const N_MIDI_INPUT[] = {"USB", "TRS"};
+static const char *const N_ROUTE[] = {"CH1-6", "SEL"};   /* MIDI IN (seq.c): 1..6 -> parts, 7..16 ignored / all -> selected */
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-/* (3.3.39) N_DASH lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_RTYPE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (JIANT 0.5: + 3) */   /* G_RTYPE: the reverb bus's model (fx.c) */
-/* (3.3.39) N_GO lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_SLCR lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-             /* SL_OFF .. SL_STUT (slicer.c) */
-/* (3.3.39) N_SLDIV lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* SL_DEN */
-/* (3.3.39) N_SLPQ lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-                      /* (JIANT 0.6.3) the SLICER's pitch steps */
-/* (3.3.39) N_APWAVE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* AUTO PAN has its own
+static const char *const N_DASH[] = {"--"};
+static const char *const N_RTYPE[] = {"ROOM", "SPRING", "SHIMR", "RESO", "CLOUD"};   /* (JIANT 0.5: + 3) */   /* G_RTYPE: the reverb bus's model (fx.c) */
+static const char *const N_GO[] = {"--", "GO"};
+static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
+static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
+static const char *const N_SLPQ[] = {"CHR", "SCL"};                      /* (JIANT 0.6.3) the SLICER's pitch steps */
+static const char *const N_APWAVE[] = {"SIN", "TRI", "SAW", "SQR", "S&H", "RAMP", "EVO"};   /* AUTO PAN has its own
                                      * shapes (fx.c: 0..4): (FASE 2) HSIN / PULSE are the track LFO's, not its */
-/* (3.3.39) N_APSYNC lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-                  /* (JIANT 0.6.9) AUTO PAN's RATE: Hz / the tempo */
-/* (3.3.39) N_APDIV lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* .. BEAT (fx.c AP_SIXT) */
+static const char *const N_APSYNC[] = {"FREE", "BEAT"};                  /* (JIANT 0.6.9) AUTO PAN's RATE: Hz / the tempo */
+static const char *const N_APDIV[] = {"4BAR", "2BAR", "1BAR", "1/2", "1/4", "1/8", "1/16", "1/32"};   /* .. BEAT (fx.c AP_SIXT) */
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels) */
-/* (3.3.39) N_MSRC lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (QG-1 1.6) PAT: this key's poly aftertouch; (FASE 5) BAR:
+static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR",
+                                     "M1", "M2", "M3", "M4", "STEP", "NOISE", "PAT",
+                                     "BAR"};   /* (QG-1 1.6) PAT: this key's poly aftertouch; (FASE 5) BAR:
                                                * the bar's phase, a ramp from the downbeat to the next one (mod.c) */   /* (JIANT: the macros, LFO held; the modulation
                                                          * sequence; 1.2.1-GW, JIANT 0.7.8: a smooth random wander) */
-/* (3.3.39) N_MDST lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (v2.27.0) ECRV: the attack's curve (-64 swell .. 63 gate edge) */   /* (FASE 5) the envelope's three times: a source can
+static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE",
+                                     "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8",
+                                     "CLIP", "PNCH", "X1", "X2", "X3", "X4", "RES",
+                                     "ATK", "DEC", "REL", "HARM", "LSHP", "GLIDE", "STRUM",
+                                     "ENVC"};   /* (v2.27.0) ECRV: the attack's curve (-64 swell .. 63 gate edge) */   /* (FASE 5) the envelope's three times: a source can
                                      * stretch or shorten them per block (mod.c); appended after RES, so every
                                      * stored destination number keeps its meaning */   /* (JIANT: the master, FX > MASTER);
                                      * (FASE 2) X1..X4: the engine CHARACTER bank, appended so every stored
                                      * destination number keeps its meaning; (FASE 3) RES: the track filter's
                                      * resonance (voice.c track_filter), appended for the same reason */
-/* (3.3.39) N_ENGNAME lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired;
+static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "-", "VOICE", "-", "WHEEL", "-", "-",
+                                             "DRUM", "NOISE", "FM6", "-", "WTABLE", "ADDTV"};   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired;
                                                                                        * QG-1 3.0: 14 WAVETABLE) */
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}
@@ -320,16 +263,12 @@ static const param_desc_t GP[G_COUNT] = {
  * the track clock and each note joins it where it is, so successive notes land on different points of it (the way
  * bytebeat is heard when it is left running). It was a plain ON/OFF called RTRG whose ON only mattered on a
  * retrigger of a sounding voice -- in POLY, where every note is a fresh voice, it changed nothing at all. */
-/* (3.3.39) N_TCLK lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_TCLK[] = {"NOTE", "FREE", 0};
 static const param_desc_t LOFI_RTRG = {"T.CLK", F_INT, 0, 1, 0, N_TCLK};
 /* (FASE 3) WAVETABLE's phase MODE, in the same retired slot: SINE is the warp the engine always had (bit for
  * bit), KNEE/HOLD/X2 replace the shape of the bend WARP asks for. WARP itself stays on CHARACTER 1 and is the
  * depth every mode reads, so the matrix and the LFO move it as before. */
-/* (3.3.39) N_WTMODE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_WTMODE[] = {"SINE", "KNEE", "HOLD", "X2", 0};
 static const param_desc_t WTMODE_DESC = {"MODE", F_ENUM, 0, 3, 0, N_WTMODE};
 /* (FASE 3) ADDITIVE > DRAW: the level of each of the eight partials. Stored in DRUM's LEVELS slots (P_LN0..7),
  * which a non-DRUM track never reads; 127 is the profile untouched, so every existing sound renders bit for bit. */
@@ -347,26 +286,21 @@ static const param_desc_t AN_SYNC = {"SYNC", F_PCTINV, 0, 127, 127, 0};
 static const param_desc_t AN_SUB = {"SUB", F_PCTINV, 0, 127, 127, 0};
 static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
 static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0};   /* (0.6.45) P_MORPH */
-/* (3.3.39) N_CLEN lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_CLEN[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
+                                     "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29",
+                                     "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43",
+                                     "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57",
+                                     "58", "59", "60", "61", "62", "63", "64", 0};
 static const param_desc_t CLEN_DESC = {"C.LEN", F_ENUM, 0, 64, 0, N_CLEN};   /* (0.6.47) P_CLEN */
 static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
-/* (3.3.39) N_MUTBARS lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_MUTMODE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_MUTBARS[] = {"OFF", "1", "2", "4", "8", "16", "32"};
+static const char *const N_MUTMODE[] = {"ORBIT", "DRIFT"};
 static const param_desc_t MUT_DESC[4] = {                /* (0.6.43) MUTATE: P_MSND P_MPAT P_MAMT P_MMODE */
     {"SOUND", F_ENUM, 0, 6, 0, N_MUTBARS}, {"PATTERN", F_ENUM, 0, 6, 0, N_MUTBARS},
     {"AMOUNT", F_PCT, 0, 127, 0, 0}, {"MODE", F_ENUM, 0, 1, 0, N_MUTMODE}};
-/* (3.3.39) N_CHRD lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_CVOI lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_CHRD[] = {"OFF", "TRIAD", "7TH", "ADD9", "SUS2", "SUS4", "MAJ", "MIN", "7", "MAJ7", "MIN7",
+                                     "POWER", 0};
+static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", "DROP2", "DROP3", "QUART", "SPREAD", 0};
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
     {"CHORD", F_ENUM, 0, 11, 0, N_CHRD}, {"VOICING", F_ENUM, 0, 7, 0, N_CVOI}, {"STRUM", F_PCT, 0, 127, 0, 0}};
 static const param_desc_t HUM_DESC[3] = {                /* (0.6.87) SEQ > HUMAN: P_HVEL P_HTIM P_HGAT (127 = 0 %) */
@@ -645,7 +579,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
          * drew the fragment as if it were the name. Every caller's buffer is 12 bytes (the smallest that reaches
          * this branch is 10, on a numeric-only site), so the name is kept whole up to eight characters and the
          * card's own fit (the small face, then an ellipsis) decides the rest. */
-        str_cpy(val, PDN(d->names, v < d->min ? d->min : v > d->max ? d->max : v), 9);
+        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 9);
         break;   /* no F_ENUM descriptor ever carried a unit: the three that did are F_STCLK / F_CENTK */
     case F_BPM:
         fmt_int(val, v);
@@ -655,7 +589,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         str_cpy(val, N_NOTE[v % 12], 6);
         break;
     case F_ONOFF:
-        str_cpy(val, PDN(N_ONOFF, v ? 1 : 0), 6);
+        str_cpy(val, N_ONOFF[v ? 1 : 0], 6);
         break;
     case F_STEPS:
         fmt_int(val, v);
@@ -664,9 +598,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     default:
         if (d->names) {                               /* F_INT with a 0-terminated name list: the range */
             uint32_t k = 0;                           /* split evenly over the names (engine desc hooks) */
-            while (d->names[k] != PD_END)
+            while (d->names[k])
                 k++;
-            str_cpy(val, PDN(d->names, (uint32_t)(clamp(v, d->min, d->max) - d->min) * k / (uint32_t)(d->max - d->min + 1)), 6);
+            str_cpy(val, d->names[(uint32_t)(clamp(v, d->min, d->max) - d->min) * k / (uint32_t)(d->max - d->min + 1)], 6);
         } else {
             fmt_int(val, v);
         }
@@ -708,9 +642,7 @@ static const param_desc_t TALL_DESC = PD("REF", F_SEMI, -99, 99, 0);
  * tune.c keeps, the way GR_MOD's KNOB 1 is the slot (tests/control_map knows the page as one of those). */
 /* (6.1) FX > BUSES: the link KNOB 1 selects, and the ids KNOB 2..4 edit for it (page_desc). Its rows are the
  * parameters the other FX pages already own, so the console sets exactly what the engine reads. */
-/* (3.3.39) N_FXBT lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_FXBT[] = {"TRACK", "BUSES", "DLY", "REV", "CHO", "SLI", "PUNCH", "MASTER"};
 static const param_desc_t FXBT_DESC = PE("VIEW", N_FXBT, 0);
 /* (this round) it opens on BUSES, not on TRACK. The page's three blocks print the three bus globals and its
  * knobs 2..4 edit the selected link: on TRACK they edited one track's sends while the numbers stood still, which
@@ -719,16 +651,14 @@ static int16_t fxb_tab = 1;
 int fxb_sel(void) { return fxb_tab; }
 void fxb_step(int32_t d)
 {
-    fxb_tab = (int16_t)clamp((int32_t)fxb_tab + d, 0, (int32_t)(sizeof N_FXBT / sizeof PDN(N_FXBT, 0)) - 1);
+    fxb_tab = (int16_t)clamp((int32_t)fxb_tab + d, 0, (int32_t)(sizeof N_FXBT / sizeof N_FXBT[0]) - 1);
 }
 
 /* (0.6.18) GLO > SYSTEM's TRKS: how many tracks play, the setting of MENU > AUDIO > TRACKS (ui.c ui_rec_prefs bit 7,
  * kept with the settings, not in the song). An id past the globals (no song.g of its own): trks_ui mirrors the setting
  * (ui.c rp_apply), a turn writes it back (ui_input.c knob_turn) */
 #define G_TRKS 0xFEu
-/* (3.3.39) N_TRKS lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (3.4) ECO / BALANCED: ui.c ui_trks (FASE 1: five is the ceiling) */
+static const char *const N_TRKS[] = {"4 TRK", "5 TRK"};   /* (3.4) ECO / BALANCED: ui.c ui_trks (FASE 1: five is the ceiling) */
 static const param_desc_t TRKS_DESC = PE("TRACKS", N_TRKS, 0);
 static int16_t trks_ui;
 /* (0.6.30) .. and LOAD, next to it (ui.c ui_load, voice.c sys_load): the heavy parts lightened or gone while they
@@ -758,22 +688,18 @@ static const param_desc_t *const MAC_DESC[4] = {&MAC1_DESC, &MAC2_DESC, &MAC3_DE
 #define G_MSCB 0xF7u
 #define G_MSCG 0xF8u
 #define IS_MSC_ID(id) ((id) >= G_MSCP && (id) <= G_MSCG)
-/* (3.3.39) N_MSCS lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_MSCS[] = {"1", "2", "3", "4"};
 /* (v1.8.5) KNOB 4's list: the two captures of the edit buffer, DIFF (reserved), then A < T1..T6 and
  * B < T1..T6 -- an end taken from another track's sound (morph.c msc_capture_trk). 16 entries: an encoder
  * walks them, the card shows the four-character name */
-/* (3.3.39) N_MSCG lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_MSCG[] = {"--", "STORE A", "STORE B", "DIFF",
+                                     "A < T1", "A < T2", "A < T3", "A < T4", "A < T5", "A < T6",
+                                     "B < T1", "B < T2", "B < T3", "B < T4", "B < T5", "B < T6"};
 static const param_desc_t MSCP_DESC = PD("MORPH", F_PCT, 0, 127, 64);
 static const param_desc_t MSCA_DESC = PE("A", N_MSCS, 0);
 static const param_desc_t MSCB_DESC = PE("B", N_MSCS, 1);
 static const param_desc_t MSCG_DESC = PE("SCENE", N_MSCG, 0);
-/* (3.3.39) N_LOAD lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_LOAD[] = {"ECO", "LITE", "FULL"};
 static const param_desc_t LOAD_DESC = PE("LOAD", N_LOAD, 2);
 static int16_t load_ui;
 /* (FASE 1/10) THE PAGES' TITLES BY OFFSET. page_t carried a 4-byte pointer to a title and 0 B of padding
@@ -950,9 +876,7 @@ static const page_t PAGES[] = {
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..7) KNOB 2..4 edit */
 static uint8_t ms_ui_step;       /* (JIANT) the MSEQ page: the step (0..15) KNOB 2 edits */
-/* (3.3.39) N_RFOLW lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_RFOLW[] = {"OFF", "T1", "T2", "T3", "T4", "T5", "T6"};
 static const param_desc_t RESO_PITCH = PD("PITCH", F_INT, 0, 14, 0);   /* (0.6.5) RESO: the chord's steps up the scale (G_RPRE) */
 static const param_desc_t RESO_FOLW = PE("FOLLOW", N_RFOLW, 0);          /* .. the track whose notes it follows (G_RDAMP) */
 static const param_desc_t REV_PRE = PD("PRE", F_INT, 0, 100, 0);       /* ROOM / SPRING: the pre-delay, ms (G_RPRE) */
@@ -964,29 +888,22 @@ static uint8_t sl_ui_step;       /* (JIANT 0.6.3) the SL PITCH page: the step KN
 /* (6.2) SEQ > TOOLS: the operation, its TIMES and the two actions the page's knobs turn (ui_seqtools.c). */
 enum { SQOP_DUP, SQOP_HALF, SQOP_ROTL, SQOP_ROTR, SQOP_REV, SQOP_CLR, SQOP_EUCLID, SQOP_MIRROR, SQOP_THIN,
        SQOP_CRESC, SQOP_COUNT };
-/* (3.3.39) N_SQOP lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-   /* (v1.5.18, appended: the stored
+static const char *const N_SQOP[] = {"DUP", "HALF", "ROT <", "ROT >", "REV", "CLEAR",
+                                     "EUCLID", "MIRROR", "THIN", "CRESC"};   /* (v1.5.18, appended: the stored
                                      * numbers of a project's tools keep their meaning; these are not stored) */
 static int16_t sq_op, sq_amt = 1;
 static const param_desc_t SQOP_DESC = PE("OP", N_SQOP, 0);
 static const param_desc_t SQAMT_DESC = PD("TIMES", F_INT, 1, 8, 0);
-/* (3.3.39) N_SQGO lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_SQGO[] = {"--", "TURN: GO"};
 static const param_desc_t SQGO_DESC = PE("APPLY", N_SQGO, 0);
-/* (3.3.39) N_SQUNDO lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_SQUNDO[] = {"--", "TURN: UNDO"};
 static const param_desc_t SQUNDO_DESC = PE("UNDO", N_SQUNDO, 0);
 /* (FASE 2) LFO SHAPE's two, and VOICE 2's VEL (an amount: stored 0 = 100 % velocity, 127 = none) */
 /* (3.0) LFO CURVE's fourth card: RETRIG, the LFO's own. ON: a note restarts the LFO from PHASE; OFF: FREE, the LFO
  * runs on and a note joins it where it is. It was only reachable as PHASE's -1 on the LFO page, which reads as a
  * number; the card says what it does and keeps the phase PHASE asks for (0 if it was FREE). */
 static int16_t lfo_rt_ui;
-/* (3.3.39) N_RT lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_RT[] = {"OFF", "ON"};
 static const param_desc_t RETRIG_DESC = PE("RETRIG", N_RT, 1);
 static void lfo_retrig_put(int32_t on)
 {

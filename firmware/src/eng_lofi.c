@@ -9,12 +9,8 @@
  * ADSR curve (lofi_amp), the triangle becomes a 32-step 4-bit staircase, the pulse
  * duties are 12.5 / 25 / 50 / 75 %; CRSH then sets the envelope (shown as "DCY"). */
 #define ENGI_LOFI 3u             /* engines.c ENGINES[] (append-only): the index ui_graph.c dispatches on */
-/* (3.3.39) N_CHIP lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
-/* (3.3.39) N_RWAVE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_CHIP[] = {"4BIT", "4B/2", "8BIT", "1BIT", "STEP"};
+static const char *const N_RWAVE[] = {"PLS", "TRI", "SAW", "NOIS", "WRAM", "BYTE", "FLOAT", "SYNC"};
 static const char *const N_RARP[] = {"OFF", "OCT", "MAJ", "MIN"};
 enum { CHIP_4BIT, CHIP_4B2, CHIP_8BIT, CHIP_1BIT, CHIP_STEP };
 enum { RW_PLS, RW_TRI, RW_SAW, RW_NOIS, RW_WRAM, RW_BYTE, RW_FLOAT, RW_SYNC };
@@ -22,9 +18,8 @@ enum { RW_PLS, RW_TRI, RW_SAW, RW_NOIS, RW_WRAM, RW_BYTE, RW_FLOAT, RW_SYNC };
 /* wave RAM: 16 tables x 32 samples x 4 bits, two samples a byte (high nibble first);
  * our own shapes, from simple formulas (squares, sine, triangle, saws, harmonic sums,
  * one formant peak for the vowels). DC is taken out per table in lofi_render. */
-/* (3.3.39) N_WRAM lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_WRAM[] = {"SQ50", "SQ25", "SQ12", "SINE", "TRI", "SAW", "SAW2", "BAS1",
+                                     "BAS2", "ORGN", "HOLW", "VOXA", "VOXO", "VOXE", "BUZZ", "STAIR", 0};
 static const uint8_t WRAM[16][16] = {
     {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},   /* SQ50 */
     {0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},   /* SQ25 */
@@ -47,9 +42,9 @@ static const uint8_t WRAM[16][16] = {
 
 /* CHIP = STEP: CRSH as the envelope, CRSH / 4 = b: 0 constant volume, 1..16 a one-shot decay
  * (divider period 0..15), 17..31 a looping one (period 1..15) */
-/* (3.3.39) N_DCY lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_DCY[] = {"CONST", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10",
+                                    "D11", "D12", "D13", "D14", "D15", "L1", "L2", "L3", "L4", "L5", "L6", "L7",
+                                    "L8", "L9", "L10", "L11", "L12", "L13", "L14", "L15", 0};
 static const param_desc_t LOFI_WAVNUM = {"WAV#", F_INT, 0, 127, 64, N_WRAM};   /* = edit[2] but the names */
 static const param_desc_t LOFI_DCY = {"DECAY", F_INT, 0, 127, 0, N_DCY};        /* = edit[3] but the names */
 
@@ -58,9 +53,9 @@ static const param_desc_t LOFI_DCY = {"DECAY", F_INT, 0, 127, 0, N_DCY};        
  * a (VAR: 1 .. 16); t runs with the note played (C4: ~8 kHz, the classic rate; an octave up twice as fast), restarts
  * at each note-on; the hold (4B/2), the bits (CHIP), TONE and the rest as for the other waves. Our own picks and
  * variations; each a few operations a sample */
-/* (3.3.39) N_BYTE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_BYTE[] = {"B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11",
+                                     "B12", "B13", "B14", "B15", "B16", "B17", "B18", "B19", "B20", "B21", "B22",
+                                     "B23", "B24", "B25", "B26", "B27", "B28", "B29", "B30", "B31", "B32", 0};
 static const param_desc_t LOFI_ALGO = {"ALGO", F_INT, 0, 127, 64, N_BYTE};    /* = edit[2] (BYTE) */
 static const param_desc_t LOFI_VAR = {"VAR", F_PCT, 0, 127, 0, 0};            /* = edit[3] (BYTE) */
 /* (JIANT 0.5) BYTE's own: RES the filter's resonance (VIB's slot), LOOP (MASK's slot) t held in a window of 2^17 ..
@@ -118,15 +113,13 @@ static __attribute__((noinline)) uint32_t lofi_byte(uint32_t f, uint32_t t, uint
  * The same t as BYTE's: MOTN runs its slow bits at their own speed, VAR mutates it (lofi_mut), BEND folds it, LOOP
  * holds it in a window; FBK (E5, 0.6.4) feeds the output back into t, from a shimmer to chaos; CHIP the bits, RES the
  * filter's */
-/* (3.3.39) N_FLOAT lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_FLOAT[] = {"F01", "F02", "F03", "F04", "F05", "F06", "F07", "F08", "F09", "F10", "F11",
+                                      "F12", "F13", "F14", "F15", "F16", "F17", "F18", "F19", "F20", "F21", "F22",
+                                      "F23", "F24", "F25", "F26", "F27", "F28", "F29", "F30", "F31", "F32", 0};
 static const param_desc_t LOFI_FALGO = {"ALGO", F_INT, 0, 127, 64, N_FLOAT};   /* = edit[2] (FLOAT) */
 /* .. its CHIP the resolution: 4 bits, 4 bits held over two samples, FULL (smooth, the default), 1 bit, STEP (4 bits and
  * the stepped envelope) */
-/* (3.3.39) N_FCHIP lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
- * (tools/gen_pd_pool.py, round-tripped string by string). */
-
+static const char *const N_FCHIP[] = {"4BIT", "4B/2", "FULL", "1BIT"};
 static const param_desc_t LOFI_FCHIP = {"CHIP", F_ENUM, 0, 3, 2, N_FCHIP};    /* = edit[0] (FLOAT; 0.5.5: no STEP) */
 /* (0.5.4) BYTE's and FLOAT's own second page: MOTN (E4, where CUT was: the time's speed, 64 as written), GRIT (BYTE,
  * E5: the samples held longer, a rate crusher), FBK (FLOAT, E5: the output back into the formula's time) */

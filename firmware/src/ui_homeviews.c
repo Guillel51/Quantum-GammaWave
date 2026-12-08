@@ -444,7 +444,7 @@ static void hv_perf(const track_t *t, uint16_t c)
     str_cpy(b, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 8);
     cv_text(96, 62, &AF_S, b, T_TEXT);
     cv_text(130, 62, &AF_S, "SCALE", T_DIM);
-    str_cpy(b, PDN(N_SCALE, clamp(t->p[P_SCALE], 0, (int32_t)(sizeof N_SCALE / sizeof N_SCALE[0]) - 1)), 10);
+    str_cpy(b, N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)(sizeof N_SCALE / sizeof N_SCALE[0]) - 1)], 10);
     cv_text(180, 62, &AF_S, b, T_TEXT);
     cv_text(14, 76, &AF_S, "TEMPO", T_DIM);
     fmt_int(b, (int32_t)song.g[G_BPM]);
@@ -460,7 +460,7 @@ static void hv_perf(const track_t *t, uint16_t c)
     cv_rect(14, 90, 212, 1, T_LINE);
     /* the arpeggiator: the four knobs HOME turns, and what they are set to */
     cv_text(14, 96, &AF_S, "ARPEGGIO", T_THEME);
-    cv_text_r(226, 96, &AF_S, PDN(N_AMODE, clamp(t->p[P_AMODE], 0, (int32_t)(sizeof N_AMODE / sizeof N_AMODE[0]) - 1)),
+    cv_text_r(226, 96, &AF_S, N_AMODE[clamp(t->p[P_AMODE], 0, (int32_t)(sizeof N_AMODE / sizeof N_AMODE[0]) - 1)],
               T_MID, T_SURF);
     {   static const char *const L[4] = {"RATE", "OCT", "GATE", "SWING"};
         uint32_t id[4];
@@ -488,7 +488,7 @@ static void hv_perf(const track_t *t, uint16_t c)
         cv_text(x, 186, &AF_S, "=", T_DIM);
         if (d) {
             if (d->fmt == F_ENUM && d->names && t->p[id] >= 0)
-                str_cpy(n, PDN(d->names, t->p[id]), sizeof n);
+                str_cpy(n, d->names[t->p[id]], sizeof n);
             else {
                 fmt_int(n, (int32_t)t->p[id]);
                 if (param_unit(d)[0]) hv_cat(n, param_unit(d), sizeof n);   /* the one descriptor unit */

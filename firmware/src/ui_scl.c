@@ -925,7 +925,7 @@ static __attribute__((noinline)) void graph_scl_tune (const track_t *t, uint16_t
     scl_plate(8, 16, 224, 94);                           /* (FASE 2/6) the card, under the header and clear of its
                                                           * feet, with its edges lit and shaded */
     /* the header: which temperament, and whether it still is the one it was picked from */
-    str_cpy(l, PDN(N_TUNE, slot), sizeof l);
+    str_cpy(l, N_TUNE[slot], sizeof l);
     if (tune_dirty) {
         str_cpy(l + str_len(l), " *", sizeof l - str_len(l));
     }
