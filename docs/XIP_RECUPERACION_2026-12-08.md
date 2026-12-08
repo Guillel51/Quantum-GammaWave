@@ -93,3 +93,31 @@ decodificador y la caché. **Sin prototipo no hay número**, y esta etapa no la 
 - **Rojo**: `resource_map: FAIL XIP free 1590 < floor 2048`. Faltan **458 B** de imagen para el piso y
   970 B para el mínimo de publicación (2 560 B).
 - No se publica 3.3.39 y no se toca ningún piso para que pase.
+
+## 6. Lo que sí se recuperó: las barras de batería como datos (2026-12-08, AC791N)
+
+Medido sobre el ELF AC791N del run 47979929392 (`df4d735e`), no sobre HOST.
+
+`DRUM_BAR` en `song_dice.c` era `const char *const[][8]`: **512 B de punteros de 32 bits en XIP** más 128
+literales de 17 bytes (~765 B), y se leía carácter por carácter. Una barra son 16 pasos y cada paso es uno
+de cuatro símbolos (nada, golpe, acentuado, fantasma), así que entra en **cuatro bytes**; de las 128 barras
+sólo **44 son distintas**, y la tabla pasa a ser un índice de un byte por pista: **304 B en lugar de
+1 260 B** (`firmware/src/drum_bars.h`), con `bar_ch()` de una línea y `bar_step()` para el valor.
+
+- Se escriben como cuatro bytes y no como una palabra de 32 bits porque el guardián de imagen lee un
+  `0x02......` como dirección de registro/ventana fuera de `hal/`: una barra densa se escribe así sola.
+- La forma de la tabla es la del compilador: mismo orden de `DS_*` (0..15), `DS_IDM` sigue por su rama de
+  euclides y `DS_NONE` nunca llega al lector.
+- `tests/drum_bars_test.c` (nuevo, en el bucle ASan de `run_tests.sh`) decodifica las **128 barras, 2 048
+  pasos**, contra las cadenas de las que se generaron, que viven en el test: 2 048/2 048 idénticos.
+
+Efecto en la imagen: 582 716 → **581 800 B** (−916 B), XIP libre 1 590 → **2 506 B**.
+`resource_map` y `xip_gate` de 2 048 pasan; el piso de publicación de **2 560 B queda a 54 B**.
+
+## 7. Siguiente paso medido (no implementado)
+
+Las tablas `const char *const` de nombre de parámetro (`N_CLEN` 260, `N_DTIME` 232, `N_FM6_PATCH` 164,
+`N_MDST` 140, `N_FM6_ALG` 132, `N_FLOAT`/`N_DCY`/`N_BYTE` 128 c/u, `MI_NAME` 116, `KEY_NAME` 108,
+`eng_abbr.A` 104) son el mismo caso con otro lector: un pool de caracteres compartido, offsets de 16 bits,
+`param_desc_t.names` a `const strtab_t *` y los 21 sitios que leen `d->names[i]` a `STRTAB(...)`. Es el
+camino para los ~600-1 000 B que faltan para el objetivo de 3 072; no entra en esta etapa sin medirlo.

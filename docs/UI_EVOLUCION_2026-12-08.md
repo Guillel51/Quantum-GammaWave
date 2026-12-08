@@ -68,3 +68,22 @@ Tres razones, ninguna cosmética:
 `main` sigue en `5205b1c8` sirviendo v3.3.38. En `fx-339` quedan los commits de la etapa de XIP y el
 revert de este intento: el árbol compila en HOST y no deja lint roto. **No se publica nada**: el gate de
 XIP sigue rojo por los 460 B que la etapa anterior dejó sin recuperar.
+
+## Estado del 2026-12-08 (cierre de la sesión)
+
+La etapa visual **no se implementó**, y no por falta de análisis: está detrás del piso de recursos. El
+barrido de punteros de `song_dice.c` (§ `docs/XIP_RECUPERACION_2026-12-08.md` §6) recuperó **916 B**
+medidos en el ELF AC791N (imagen 582 716 → 581 800; XIP libre 1 590 → **2 506 B**), y con eso
+`resource_map`/`xip_gate` de 2 048 pasan, pero el piso de publicación de **2 560 B queda a 54 B**. La
+tipografía de display medida antes costaba **+168 B** de código: sumada a lo que falta, dejaría el piso
+otra vez en rojo, y `AGENTS.md` §11 prohíbe recortar filas o funciones para hacerla entrar.
+
+Lo que queda listo para la próxima etapa, y ya medido:
+
+- `cv_icon_card`, `gauge_col`, `ui.limit_t`, `ui.roll` y `cv_shadow` existen y están en uso: la decoración
+  se construye sobre ellos, no encima de un sistema nuevo.
+- Cualquier emboss o bisel pasa por `cv_text_flags`/`GFX_HOOK_TEXT`, que es lo que el lint de alineación
+  mide: la pasada decorativa necesita su bit de "esto es decoración" o el barrido HOST se llena de
+  hallazgos (ya pasó con `cv_text_emb`: 541 478).
+- El camino de bytes que falta es el de §7 del documento de XIP: tablas de nombre de parámetro a pool +
+  offsets de 16 bits, ~600-1 000 B, que es lo que abre el presupuesto para la tipografía y los iconos.
