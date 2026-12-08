@@ -234,7 +234,7 @@ def build_app():
     flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
-                 "FELUCCA_CDC_DEFAULT", "FELUCCA_WINCACHE"):
+                 "FELUCCA_CDC_DEFAULT", "FELUCCA_WINCACHE", "FELUCCA_BOOT_LZ4"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -316,11 +316,17 @@ def build_app():
     # (ETAPA 1 2026-12-07) --icf=all WAS TRIED HERE AND THE LINKER REFUSED IT: "unrecognized option '--icf=all'" from
     # jieli-linux-toolchains pi32v2/bin/ld. Identical code folding is not available with this toolchain, so the
     # duplicate work is done in the source (see qg_biquad_set_shelf) or not at all.
-    tc("pi32v2/bin/ld", "-T", FW / "app.ld", "--gc-sections", "--sort-section=alignment", "-Map", OUT / "felucca.map",
+    # (3.3.40) THE PACKED LINK: with the boot block compressed, .ram_text and .data carry no load image in XIP and
+    # tools/bootpack.py writes app_boot.ld from app.ld, changing exactly those two attributes and nothing else.
+    ld = OUT / "gen" / "app_boot.ld" if os.environ.get("FELUCCA_BOOT_LZ4") == "1" else FW / "app.ld"
+    if not ld.exists():
+        raise SystemExit(f"build: {ld} is missing (tools/bootpack.py --ld firmware/app.ld {ld})")
+    tc("pi32v2/bin/ld", "-T", ld, "--gc-sections", "--sort-section=alignment", "-Map", OUT / "felucca.map",
        OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "felucca.o", "-o", elf)
-    for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin"):
+    for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin", "bootblob.bin"):
         (OUT / sect).unlink(missing_ok=True)
-    *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
+    *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".boot_blob", elf, OUT / "bootblob.bin"),
+                               ("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".data", elf, OUT / "data.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".ram_text", elf, OUT / "ramtext.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".c1_text", elf, OUT / "c1text.bin"),
@@ -336,8 +342,12 @@ def build_app():
     img = bytearray((OUT / "text.bin").read_bytes())
     # .ram_text, .c1_text (0.6.71: the second core's loop), .hot_text (0.6.78: core 0's hot audio code) and .data follow .text at their load addresses; crt0 copies
     # them by words
-    for sect, lname in (("ramtext.bin", "_rt_load"), ("c1text.bin", "_c1t_load"), ("hottext.bin", "_hot_load"),
-                        ("data.bin", "_data_load")):
+    # (3.3.40) a packed section has no binary and no load address to place: it travels inside .boot_blob, which is
+    # in XIP with .text and is placed by its own start symbol. An empty objcopy output is how that shows up here.
+    for sect, lname in (("bootblob.bin", "_bb_start"), ("ramtext.bin", "_rt_load"), ("c1text.bin", "_c1t_load"),
+                        ("hottext.bin", "_hot_load"), ("data.bin", "_data_load")):
+        if not (OUT / sect).exists() or not (OUT / sect).stat().st_size:
+            continue
         load = symv(lname)
         if load % 4:
             raise SystemExit(f"{lname} {load:#x} is not word aligned")
@@ -350,6 +360,50 @@ def build_app():
     img += b"\xff" * (-len(img) % 4)
     (OUT / "felucca.bin").write_bytes(img)
     return bytes(img), syms, dis, rt
+
+
+def bootpack(app):
+    """(3.3.40) THE BOOT BLOCK, PACKED -- the two passes and the check between them.
+
+    PASS 1 (already done) linked the raw sections, as every build did. Their bytes become build/gen/boot_blob.h.
+    PASS 2 compiles with FELUCCA_BOOT_LZ4 (the decoder instead of the copy loops) and links with app_boot.ld, where
+    .ram_text and .data are NOLOAD: the image stops carrying 4 644 B of code it copies to RAM anyway.
+
+    The risk this loop closes is a stale blob: the second pass's object files are not the first pass's, so the
+    blob is always rebuilt from a RAW link of the CURRENT objects, and every attempt is verified by expanding the
+    packed blob and comparing it with that raw link's own sections. Three attempts, then it fails the build.
+    """
+    elf = OUT / "felucca.elf"
+    raw = OUT / "felucca_raw.elf"
+    py = sys.executable
+    tool = str(SRC / "tools" / "bootpack.py")
+    subprocess.run([py, tool, "--ld", str(FW / "app.ld"), str(OUT / "gen" / "app_boot.ld")], check=True)
+    r = subprocess.run([py, tool, str(elf)], capture_output=True, text=True)
+    print(r.stdout, end="")
+    if r.returncode:
+        raise SystemExit("build: the boot block does not pack")
+    os.environ["FELUCCA_BOOT_LZ4"] = "1"
+
+    def raw_link():
+        tc("pi32v2/bin/ld", "-T", FW / "app.ld", "--gc-sections", "--sort-section=alignment",
+           "-Map", OUT / "felucca_raw.map", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
+           OUT / "felucca.o", "-o", raw)
+
+    for attempt in range(1, 4):
+        raw_link()                                  # the sections as these objects really are
+        r = subprocess.run([py, tool, str(raw), "--write"], capture_output=True, text=True)
+        print(r.stdout, end="")
+        if r.returncode:
+            raise SystemExit("build: the boot block does not pack")
+        img, syms, dis, rt = app()                  # compile with the decoder, link with the NOLOAD script
+        raw_link()                                  # the objects moved: the raw link does too
+        v = subprocess.run([py, tool, str(elf), "--verify", str(raw)], capture_output=True, text=True)
+        print(v.stdout, end="")
+        if v.returncode == 0:
+            print(f"bootpack: pass {attempt} verified -- the packed boot block is this build's own sections")
+            return img, syms, dis, rt
+        print(f"bootpack: pass {attempt} differs from its own raw link; packing again")
+    raise SystemExit("build: the boot block did not settle in three passes")
 
 
 def check(img, syms, dis, rt):
@@ -475,6 +529,8 @@ def main():
         gen.result()
         ota = ldr.result()
     img, syms, dis, rt = build_app()
+    if os.environ.get("FELUCCA_BOOTPACK", "1") != "0":
+        img, syms, dis, rt = bootpack(build_app)
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err

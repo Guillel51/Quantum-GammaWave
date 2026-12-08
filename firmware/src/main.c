@@ -605,11 +605,13 @@ void fm1_cstart(void)
     for (d = _rd_start; d < _rd_end; d++)
         *d = 0;
 #ifdef FELUCCA_BOOT_LZ4                     /* (3.3.40) the boot block packed: tools/bootpack.py measures and writes it */
-    {   /* BOOT_LZ4 is [rt_len u32][data_len u32] then the two streams, each expanded into the RAM it belongs to */
+    {   /* BOOT_LZ4 is [rt_len][data_len][rt_clen][data_clen], four u32, then the two streams; each expands into
+         * the RAM it belongs to. The lengths are what the block must come out as, the stream lengths are how the
+         * blob is split (tools/bootpack.py --write and --verify read them the same way). */
 #include "boot_blob.h"
         extern unsigned char lz4_boot_expand(uint8_t *, const uint8_t *, uint32_t);
-        lz4_boot_expand((uint8_t *)_rt_start, BOOT_LZ4 + 8, BOOT_LZ4_RT_CLEN);
-        lz4_boot_expand((uint8_t *)_data_start, BOOT_LZ4 + 8 + BOOT_LZ4_RT_CLEN, BOOT_LZ4_DATA_CLEN);
+        lz4_boot_expand((uint8_t *)_rt_start, BOOT_LZ4 + 16, BOOT_LZ4_RT_CLEN);
+        lz4_boot_expand((uint8_t *)_data_start, BOOT_LZ4 + 16 + BOOT_LZ4_RT_CLEN, BOOT_LZ4_DATA_CLEN);
     }
 #else
     for (s = _data_load, d = _data_start; d < _data_end; s++, d++)

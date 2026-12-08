@@ -107,6 +107,10 @@ SECTIONS
      * presets, strings): only code calls or is called by the RAM code, so the call reach (build.py) is measured to
      * _ecode, not to the image's end */
     .text : { KEEP(*(.text.crt0)) *(.text*) . = ALIGN(4); _ecode = .; *(.rodata*) . = ALIGN(4); _etext = .; } > XIP
+    /* (3.3.40) THE BOOT BLOCK, PACKED (tools/bootpack.py, FELUCCA_BOOT_LZ4). The two sections crt0 copies to RAM
+     * (.ram_text and .data, 4 644 B together) travel here compressed, and the decoder writes them where they belong.
+     * It sits after .text in XIP, so _ecode and the call reach from the RAM code do not move; it carries no code. */
+    .boot_blob : { _bb_start = .; KEEP(*(.boot_blob)) . = ALIGN(4); _bb_end = .; } > XIP
     .ram_text : { _rt_start = .; KEEP(*(.ram_text*)) . = ALIGN(4); _rt_end = .; } > RAMTEXT AT > XIP
     _rt_load = LOADADDR(.ram_text);
     /* (JIANT 0.6.71) the second core's waiting loop (hal/fm1_multicore.h): in RAM, after the flash driver, inside the

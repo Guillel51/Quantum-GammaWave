@@ -32,7 +32,13 @@ import os
 import subprocess
 import sys
 
-LOADED = {".text", ".ram_text", ".c1_text", ".data"}   # what the BIN is made of, in order
+# what the BIN is made of. (3.3.40) THE TWO LAYOUTS: with the boot block packed, .ram_text and .data carry no load
+# image at all and their bytes travel inside .boot_blob, so the BIN is .text + .boot_blob + .c1_text (+ .hot_text
+# when the hot RAM code is on). Either composition is legal; a mix of half the boot block raw and half packed is not.
+ALWAYS = {".text", ".c1_text", ".hot_text"}
+RAW_BOOT = {".ram_text", ".data"}
+PACKED_BOOT = {".boot_blob"}
+LOADED = ALWAYS | RAW_BOOT
 HEAD = 0x120                    # app_area_head: flash 0x02000000..0x02000120, outside the BIN
 XIP_BASE = 0x02000000
 MAX_PAD = 64                    # inter-function padding we accept (measured: 2 B in 1 498 functions)
@@ -105,14 +111,22 @@ def main():
     if text is None:
         print("image layout: FAIL -- the ELF has no .text")
         return 1
+# which of the two compositions this ELF is
+    names = {n for n, _, _ in loaded}
+    packed = bool(PACKED_BOOT & names)
+    LOADED = ALWAYS | (PACKED_BOOT if packed else RAW_BOOT)
     for name, addr, size in loaded:
         if name not in LOADED:
             bad.append(f"{name} ({size} B) is loaded into the image and is not code, RAM code, "
-                       f"core-1 code or .data: it spends XIP on something the firmware never runs")
-    missing = LOADED - {n for n, _, _ in loaded}
+                       f"core-1 code, .data or the packed boot block: it spends XIP on something the "
+                       f"firmware never runs")
+    missing = ({PACKED_BOOT} if packed else {RAW_BOOT}) - names
     if missing:
         bad.append(f"the image no longer contains {sorted(missing)}: app.ld changed and the BIN's "
                    f"composition with it")
+    if packed and (RAW_BOOT & names):
+        bad.append(f"the boot block is packed and also in the image raw ({sorted(RAW_BOOT & names)}): "
+                   f"the NOLOAD link put the bytes back")
 
     total = sum(s for n, _, s in loaded if n in LOADED)
     print(f"image layout: ELF {elf}")
