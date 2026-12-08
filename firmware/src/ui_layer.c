@@ -409,14 +409,14 @@ static void rec_clear_motion(void)
  * left the layer (MENU > AUDIO still has them) */
 #define RL_N 1u
 static const uint8_t RL_F[RL_N] = {RP_CLICK};
-static const char *const RL_LABEL[RL_N] = {"CLICK"};
-static const uint8_t RL_ICON[RL_N] = {ICON_TEMPO};
 /* (3.3.39) CLICK's three values, one row (rl_name was a call that threw its first argument away) */
 #define rl_name(r, v) CLICK_N[(v) % 3u]
 /* (3.3.39) the map's left column, row by row: the two actions and then the setting */
 #define RL_ROWS (2u + RL_N)                          /* CLEAR, CLEAR AUTOMATION, then the settings */
-static const char *const REC_CAP[2] = {"CLEAR", "AUTO"};   /* the two actions; a setting takes RL_LABEL */
-static const uint8_t REC_ICON[2] = {ICON_CLEAR, ICON_X_MOTION_REC};
+/* the row's icon and caption, in row order: the actions first, the setting after them (RL_F[0] is row 2)
+ * (3.3.39) one table per column instead of two indexed by a ternary: the loop reads REC_ROW_*[r] */
+static const uint8_t REC_ROW_ICON[RL_ROWS] = {ICON_CLEAR, ICON_X_MOTION_REC, ICON_TEMPO};
+static const char *const REC_ROW_CAP[RL_ROWS] = {"CLEAR", "AUTO", "CLICK"};
 static void rec_set(uint32_t r, uint32_t v)
 {
     if (v == rp_get(RL_F[r]))
@@ -1384,9 +1384,9 @@ static void layer_rec(void)
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
         cv_text_on(x + 5, y + CAP_IN(S, LR_H), &AF_S, n, fill == T_RAISE || fill == T_SURF ? T_MID : ink, fill);
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
-        cv_icon_in(x + 15, y, 0, LR_H, 12, r < 2u ? REC_ICON[r] : RL_ICON[r - 2u], ink, fill);
+        cv_icon_in(x + 15, y, 0, LR_H, 12, REC_ROW_ICON[r], ink, fill);
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
-        cv_text_r(x + LR_KW - 5, y + CAP_IN(S, LR_H), &AF_S, r < 2u ? REC_CAP[r] : RL_LABEL[r - 2u], ink, fill);
+        cv_text_r(x + LR_KW - 5, y + CAP_IN(S, LR_H), &AF_S, REC_ROW_CAP[r], ink, fill);
         if (r < 2u) {                                    /* the two actions: one body, as their boxes and their
                                                           * "T2 ..." line are the same eleven lines */
             int32_t w = 234 - vx;
@@ -1512,7 +1512,7 @@ static void layer_cards(uint32_t l)
                                                          * over NSTEP: the loop cost code in the card row and said
                                                          * nothing the length does not, and the label stays. */
         uint32_t v = rp_get(RL_F[0]), m = motion_count(TSEL), ln = (uint32_t)TSEL->p[P_SLEN];
-        draw_column(0, RL_LABEL[0], rl_name(0, v), "", !v ? T_DIM : VAL(0u), (int32_t)v * 500, RL_ICON[0]);
+        draw_column(0, REC_ROW_CAP[2], rl_name(0, v), "", !v ? T_DIM : VAL(0u), (int32_t)v * 500, REC_ROW_ICON[2]);
         fmt_int(val, (int32_t)m);
         draw_column(1, "AUTO", val, "", m ? VAL(1u) : T_DIM, m >= MOTION_MAX ? 1000 : (int32_t)m * 1000 / MOTION_MAX,
                     ICON_X_MOTION_REC);
