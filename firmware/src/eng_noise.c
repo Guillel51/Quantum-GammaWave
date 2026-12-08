@@ -97,10 +97,7 @@ static void noise_note_on(track_t *t, voice_t *v)
  * engine takes the slot (a NOISE slot's first note then starts from these zeros again). */
 typedef struct { int32_t bp1, bp2, hp; } nz_slot_t;
 _Static_assert(sizeof(nz_slot_t) <= SLOT_ARENA_BYTES, "the NOISE slot state outgrew the slot's engine arena");
-static nz_slot_t *nz_slot_of(uint32_t vi)
-{
-    return (nz_slot_t *)(void *)slot_arena[vi % VPOOLN].b;
-}
+static nz_slot_t *nz_slot_of(uint32_t vi) { return (nz_slot_t *)slot_arena_at(vi); }
 
 static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {

@@ -19,6 +19,12 @@ voice_t vpool[VPOOLN];
 eng_arena_t eng_arena[NTRK];
 slot_arena_t slot_arena[VPOOLN];
 uint8_t slot_eng[VPOOLN];
+/* (3.3.39) the slot's address, written once for WHEEL, ADDITIVE and NOISE (core.h): as a macro the modulo and the
+ * add were emitted at every call site, inside `add_render` and `wheel_render`. One call is four bytes. */
+void *slot_arena_at(uint32_t vi)
+{
+    return slot_arena[vi % VPOOLN].b;
+}
 /* (FASE 3) THE LIVE COUNT. The monitor's peak used to walk all NPART x NVOICE voices inside every note-on
  * (voices_busy()): on the host that scan cost more than starting the note itself (tests/alloc_bench.c,
  * 270 ns -> 143 ns a note with it moved out). The count is kept where a voice starts and where it ends
