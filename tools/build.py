@@ -50,6 +50,11 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # measurement on the unit says otherwise.
 # (FASE 6) -flto was tried here and MEASURED worse: with LLVMgold.so under ld the same tree linked 7 144 B over
 # the XIP region instead of 6 804 B (+340 B), and the loader grew 80 B. The bitcode path stays out.
+# (3.3.41, cuarta etapa de XIP) -fno-builtin STAYS, AND THIS IS THE MEASUREMENT IT NEVER HAD. Removing it (-fbuiltin,
+# so the front end and SimplifyLibCalls know libc.c's own memset/memcpy/memcmp) made the AC791N link overflow the XIP
+# region by 742 B where the tree fits with 4 818 B free: the constant-size copies and zeroings that -Oz leaves as calls
+# were inlined back, and one overlapping copy became a memmove the tree did not even have (the undefined reference was
+# the first symptom, run 48163382456). Reverted with the number; the flag is a size lever, not a leftover.
 CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
