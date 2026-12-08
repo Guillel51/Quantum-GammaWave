@@ -2750,12 +2750,11 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
     char b[16];
 
     cv_text(PANEL_X0 + 2, 3, &AF_S, "CHAR", T_THEME);
-    fmt_int(b, bits);
-    str_cpy(b + str_len(b), " bits", sizeof b - str_len(b));
-    cv_text_r(120, 3, &AF_S, b, T_MID, T_SURF);
-    fmt_int(b, hold);
+    fmt_int(b, bits);                                    /* the word and the rate, one string */
+    str_cpy(b + str_len(b), " bits  ", sizeof b - str_len(b));
+    fmt_int(b + str_len(b), hold);
     str_cpy(b + str_len(b), " x", sizeof b - str_len(b));
-    cv_text_r(226, 3, &AF_S, b, T_ACCENT, T_SURF);       /* RATE: samples held */
+    cv_text_r(226, 3, &AF_S, b, T_ACCENT, T_SURF);
 
     /* the word: a sine snapped to the levels BITS+ leaves, on the page's ground */
     ux_ground_ramp(x0 - 6, 12, 232, 44, 6, T_SURF, ux_mix(c, T_BG, 74), 100);
@@ -2949,14 +2948,13 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
 {
     int32_t ktr = xamt(t->p, 0), tone = xamt(t->p, 1);     /* 127 = 0 %: the amounts analog_character() reads */
     int32_t x0 = PANEL_X0 + 6, x1 = 224, x, y, py = 0, kb = 106, i;
-    char b[18];
+    char b[24];
 
     cv_text(PANEL_X0 + 2, 3, &AF_S, "KTR+", T_THEME);
-    fmt_int(b, ktr);
-    cv_text_r(58, 3, &AF_S, b, T_MID, T_SURF);
-    cv_text(62, 3, &AF_S, "TONE", T_THEME);
-    fmt_int(b, tone);
-    cv_text_r(122, 3, &AF_S, b, T_MID, T_SURF);
+    fmt_int(b, ktr);                                     /* KTR+ and TONE, one string */
+    str_cpy(b + str_len(b), "  TONE ", sizeof b - str_len(b));
+    fmt_int(b + str_len(b), tone);
+    cv_text_r(226, 3, &AF_S, b, T_MID, T_SURF);
 
     /* TONE: the one-pole high shelf after the filter. The low end pinned (analog_character leaves it alone) and the
      * top tilted by the amount, so the line is the page's own figure and not a bar. */

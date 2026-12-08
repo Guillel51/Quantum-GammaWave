@@ -44,16 +44,17 @@ MEMORY
      * 0x01C76800 unmoved: the legible floors of OP ENV and LFO CURVE added 12 B of XIP, and the DSTYLE pack moved
      * 1 218 B out of .text into the LZ4 blob, which grew the code a little and left the call window at 8 092.
      * The RAM code itself is 3 940 B of what is left here. */
-    RAMTEXT (rwx): ORIGIN = 0x01C753EC, LENGTH = 0x1414   /* (3.3.40) up 2 048 B, length down the same: the three
+    RAMTEXT (rwx): ORIGIN = 0x01C7506C, LENGTH = 0x1794   /* (3.3.40) up 1 152 B, length down the same: the three
                                                            * drawings of ANALOG>CHAR, LOFI>TONE and LOFI>CHAR added
                                                            * 1 840 B of XIP code (graph_lofi_tone 782,
                                                            * graph_analog_chr 534, graph_lofi_chr 524) and the
                                                            * RAM->XIP call reach fell from 8 216 to 6 392 B of the
                                                            * 8 192 the loader needs; the font grid gave the image
                                                            * back 1 808 B but those are constants, not code, so the
-                                                           * window is what moves. The RAM code is 3 940 B of the
-                                                           * 5 140 left here, and the guard band at 0x01C76800
-                                                           * does not move. */   /* (v3.3.29) up 512 B, length down the same: the FX
+                                                           * window is what moves. It stops at 1 152 B because the
+                                                           * RAM code needs 2 048 B of headroom (3 940 B of the
+                                                           * 5 988 left here) and the rest must come from code; the
+                                                           * guard band at 0x01C76800 does not move. */   /* (v3.3.29) up 512 B, length down the same: the FX
                                                            * keyboard's state shading (fx_grad, the five key bodies)
                                                            * grew the XIP code until the RAM->XIP call reached only
                                                            * 7 872 B past its end, under the 8 KiB floor; the guard
