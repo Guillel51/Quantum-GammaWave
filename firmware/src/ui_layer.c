@@ -411,7 +411,8 @@ static void rec_clear_motion(void)
 static const uint8_t RL_F[RL_N] = {RP_CLICK};
 static const char *const RL_LABEL[RL_N] = {"CLICK"};
 static const uint8_t RL_ICON[RL_N] = {ICON_TEMPO};
-static const char *rl_name(uint32_t r, uint32_t v) { (void)r; return CLICK_N[v % 3u]; }
+/* (3.3.39) CLICK's three values, one row (rl_name was a call that threw its first argument away) */
+#define rl_name(r, v) CLICK_N[(v) % 3u]
 /* (3.3.39) the map's left column, row by row: the two actions and then the setting */
 #define RL_ROWS (2u + RL_N)                          /* CLEAR, CLEAR AUTOMATION, then the settings */
 static const char *const REC_CAP[2] = {"CLEAR", "AUTO"};   /* the two actions; a setting takes RL_LABEL */
@@ -1363,12 +1364,21 @@ static void layer_macro(void)
 
 static void layer_rec(void)
 {
-    uint32_t r, v;
+    uint32_t r, v, busy, clearable = 0, auto_n = 0;
     char n[3] = {0, 0, 0}, b[16];
+    /* (3.3.39) THE ROW'S STATE, ASKED ONCE. chain_busy() opened four times in this one loop (twice per action row),
+     * rec_clearable() twice and motion_count() twice, and each is a call that walks the track: the loop asks the
+     * same three questions per frame, so it asks them once. Fewer calls and fewer bytes, same decisions. */
+    b[0] = 'T';
+    b[1] = (char)('1' + song.sel);
+    busy = (uint32_t)(chain_busy() != 0);
+    if (!busy) {
+        clearable = (uint32_t)(rec_clearable() != 0);
+        auto_n = motion_count(TSEL);
+    }
     for (r = 0; r < RL_ROWS; r++) {
         int32_t y = 4 + (LR_H + 4) * (int32_t)r, x = 6, vx = 6 + LR_KW + 4;
-        uint32_t dim = r == 0u ? (chain_busy() || !rec_clearable())
-                     : r == 1u ? (chain_busy() || !motion_count(TSEL)) : 0u;
+        uint32_t dim = r < 2u && (busy || (r == 0u ? !clearable : !auto_n));
         uint16_t ink, fill = lc_box(x, y, LR_KW, LR_H, lc_fill(dim ? LS_DIM : LS_OFF, &ink));
         n[0] = W_NOTE[r];
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
@@ -1377,24 +1387,20 @@ static void layer_rec(void)
         cv_icon_in(x + 15, y, 0, LR_H, 12, r < 2u ? REC_ICON[r] : RL_ICON[r - 2u], ink, fill);
         GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
         cv_text_r(x + LR_KW - 5, y + CAP_IN(S, LR_H), &AF_S, r < 2u ? REC_CAP[r] : RL_LABEL[r - 2u], ink, fill);
-        if (r <= 1u) {                                   /* (3.3.39) the two actions: one body, as their boxes and
-                                                          * their "T2 ..." line are the same eleven lines */
+        if (r < 2u) {                                    /* the two actions: one body, as their boxes and their
+                                                          * "T2 ..." line are the same eleven lines */
             int32_t w = 234 - vx;
-            uint32_t c = motion_count(TSEL);
-            b[0] = 'T';
-            b[1] = (char)('1' + song.sel);
-            if (chain_busy())
+            if (busy)
                 str_cpy(b, "STOP TO EDIT", sizeof b);
-            else if (r == 0u)
-                str_cpy(b + 2, rec_clearable() ? " SEQUENCE" : " EMPTY", sizeof b - 2);
             else
-                str_cpy(b + 2, c ? " AUTOMATION" : " NO AUTO", sizeof b - 2);
+                str_cpy(b + 2, r == 0u ? (clearable ? " SEQUENCE" : " EMPTY")
+                                       : (auto_n ? " AUTOMATION" : " NO AUTO"), sizeof b - 2);
             fill = lc_box(vx, y, w, LR_H, lc_fill(dim ? LS_DIM : LS_OFF, &ink));
             GFX_HOOK_ALIGN(vx, y, vx + w, y + LR_H, AL_HV, "rec layer action cell centred");
             cv_text_in(vx, y + CAP_IN(S, LR_H), w, &AF_S, b, ink, fill);
-            if (r == 1u && !chain_busy() && c) {         /* how much of it there is, at the cell's right */
+            if (r == 1u && auto_n) {                     /* how much of it there is, at the cell's right */
                 char cb[8];
-                fmt_int(cb, (int32_t)c);
+                fmt_int(cb, (int32_t)auto_n);
                 GFX_HOOK_ALIGN(vx, y, vx + w, y + LR_H, AL_V, "rec layer automation count on its middle");
                 cv_text_r(vx + w - 6, y + CAP_IN(S, LR_H), &AF_S, cb, T_THEME, fill);
             }
