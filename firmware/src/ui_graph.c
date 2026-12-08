@@ -3386,13 +3386,11 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
 {
     uint32_t k, part = (uint32_t)(t - trk) % NPART;
     int32_t ru = xamt(t->p, 1);
-    int32_t g[8], rq[8], mx, x, cx, prw;
+    int32_t g[8], rq[8], cx, prw;
+    /* (3.3.41) ag_spec() RETURNS THE PEAK it just walked: mx is its result, not a second search over g[].
+     * This function threw it away and recomputed the same maximum in its own eight-step loop. */
+    int32_t mx = ag_spec(t, g, rq, &prw);
     char b[24];
-    (void)ag_spec(t, g, rq, &prw);
-    mx = 1;
-    for (k = 0; k < 8; k++)
-        if (g[k] > mx)
-            mx = g[k];
     /* the road: the eight profiles AD_PROF holds, each its eight harmonics as a cell of the road */
     for (k = 0; k < 8; k++) {
         int32_t px = 12 + (int32_t)k * 27, j;
@@ -3452,7 +3450,6 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
         if (lv)
             cv_rect(x2, 96, lv * 14 / 127, 10, lv == 127 ? ux_mix(c, T_SURF, 45) : c);
     }
-    (void)x;
 }
 static __attribute__((noinline)) void graph_additive(const track_t *t, uint16_t c)
 {
