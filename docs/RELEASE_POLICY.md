@@ -48,12 +48,16 @@ Medido en este árbol (no es una suposición):
 | `0xE0000..0xE5000` | 20 KiB | staging de OTA y almacén propio de Felucca (`0xE5000`, `0xE6000`) |
 | `0xE9000..0xFC000` | 76 KiB | `BTIF` y `USR` del vendor |
 
-El área de aplicación no tiene aire: `0x120 + APP_SLOT + cfg_tool(383) + cfg eq` termina en
-`0x8ED2B`, o sea 725 B antes de `0x8F000`. Por eso `APP_SLOT = 0x8E7BC` (583 612 B) *es* el techo
-real, y por eso agrandarlo no es una decisión de mapa de flash: la zona siguiente es la VM del vendor,
-que se programa en el mismo `flash.bin` y se lee en el arranque del SPL. Ampliar el área hacia ahí
+El área de aplicación no tiene aire. Medido el 2026-11-30 y corregido el 2026-12-08 (una versión
+anterior de este párrafo decía `0x8ED2B` y "725 B antes de `0x8F000`": medía contra `0x8F000` como si el
+área empezara en 0): la región es `app_area_head` 288 + `APP_SLOT` 584 306 + `cfg_tool.bin` 383 + cfg 719
+= **585 696 B**, se escribe en `0x4000` y **termina en `0x92FE0`, 32 B antes de la VM del vendor en
+`0x93000`**. `APP_SLOT = 0x8EA72` (584 306 B) es el techo real: no puede crecer 33 B sin que la región
+cruce `LDR_APP_HI`. Y agrandarlo no es una decisión de mapa de flash: la zona siguiente es la VM del
+vendor, que se programa en el mismo `flash.bin` y se lee en el arranque del SPL. Ampliar el área hacia ahí
 significa sobrescribir la VM de fábrica, que es exactamente el tipo de cambio que no se puede declarar
-seguro sin una unidad. El camino es reducir código, no mover fronteras.
+seguro sin una unidad. El camino es reducir código, no mover fronteras. (La corrección vive en
+`tools/fm1pkg_make.py`, que es quien empaqueta; este documento decía lo contrario.)
 
 ## De qué está hecha la imagen, medido (tercera etapa de XIP, 2026-12-08)
 
