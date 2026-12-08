@@ -1140,6 +1140,7 @@ static __attribute__((noinline)) void draw_columns(void)
 {
     uint32_t c;
     char val[12];
+    const page_t *pg = cur_page();                    /* one lookup for the whole card row (38 calls before) */
     const char *unit;
     (void)motion_mask(song.sel, card_mot_mask);       /* (PLAY OFF: no scan) */
     /* (1.3.2) THE SCREENS THAT OWN THE WHOLE BODY DO NOT DRAW THE CARD ROW. OVERVIEW, MIX and PERFORMANCE open
@@ -1159,15 +1160,15 @@ static __attribute__((noinline)) void draw_columns(void)
         }
         return;
     }
-    if (cur_page()->graph == GR_DXSND) {               /* EDIT > SOUND (ui_dx.c) */
-        dx_cards(cur_page());
+    if (pg->graph == GR_DXSND) {               /* EDIT > SOUND (ui_dx.c) */
+        dx_cards(pg);
         return;
     }
-    if (DX_KIT3(cur_page())) {                         /* (0.6.54) EDIT > KIT 3 */
+    if (DX_KIT3(pg)) {                         /* (0.6.54) EDIT > KIT 3 */
         dx_kit3_cards();
         return;
     }
-    if (cur_page()->graph == GR_SONG) {
+    if (pg->graph == GR_SONG) {
         uint32_t row = ui.song_row < CHAIN_ROWS ? ui.song_row : CHAIN_ROWS - 1u;
         int used = row < chain_config.count;
         if (ui.song_row >= song_end_row()) {            /* (0.6.22) the song's END: STOP / x2 .. x8 / LOOP */
@@ -1194,7 +1195,7 @@ static __attribute__((noinline)) void draw_columns(void)
                     used && song_idx.scene[song_cur][row].on ? VAL(3u) : T_DIM, -1, ICON_MIX);   /* (JIANT) */
         return;
     }
-    if (cur_page()->graph == GR_SHAPE) {               /* (0.6.85) STRETCH REPEAT NUDGE, the LEN after */
+    if (pg->graph == GR_SHAPE) {               /* (0.6.85) STRETCH REPEAT NUDGE, the LEN after */
         int32_t k = shp_k();
         uint32_t len = (uint32_t)clamp(TSEL->p[P_SLEN], 1, NSTEP);
         val[0] = k > 0 ? 'x' : '/';
@@ -1209,7 +1210,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "LEN", val, "", VAL(3u), -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->graph == GR_FUGUE) {               /* (0.6.52) HEAD RATE DIR INTERVAL */
+    if (pg->graph == GR_FUGUE) {               /* (0.6.52) HEAD RATE DIR INTERVAL */
         const fg_set_t *f = &fg_set[song.sel % NTRK][fg_ui % FG_HEADS];
         fmt_int(val, (int32_t)(fg_ui % FG_HEADS) + 2);
         draw_column(0, "HEAD", val, "", VAL(0u), (int32_t)(fg_ui % FG_HEADS) * 500, ICON_X_PATTERN);
@@ -1221,7 +1222,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "INTVL", val, "DEG", f->rate ? VAL(3u) : T_DIM, (int32_t)(f->ivl + 14) * 1000 / 28, ICON_PITCH);
         return;
     }
-    if (cur_page()->graph == GR_COMP) {                /* (0.6.39) STEP TYPE and the TYPE's two values */
+    if (pg->graph == GR_COMP) {                /* (0.6.39) STEP TYPE and the TYPE's two values */
         const step_t *cs = &TSEL->step[ui.cursor];
         uint32_t v = comp_view(), ca = comp_arg(cs), ct = comp_type(cs);
         static const char *const ORD[4] = {"UP", "DOWN", "UP-DN", "RND"};
@@ -1290,7 +1291,7 @@ static __attribute__((noinline)) void draw_columns(void)
             draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
         return;
     }
-    if (cur_page()->graph == GR_CHANCE) {              /* STEP CHANCE RATCH: the cursor step's, of all of it */
+    if (pg->graph == GR_CHANCE) {              /* STEP CHANCE RATCH: the cursor step's, of all of it */
         const step_t *cs = &TSEL->step[ui.cursor];
         int rplays = cs->time == ST_NOTE && (cs->n || cs->hit);   /* RATCH does nothing on a REST, a TIE, empty: DIM */
         fmt_int(val, (int32_t)ui.cursor + 1);
@@ -1304,11 +1305,11 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
         return;
     }
-    if (cur_page()->graph == GR_EVENTS) {              /* AUTO LIST (ui_events.c): ROW STEP PARAM VALUE */
+    if (pg->graph == GR_EVENTS) {              /* AUTO LIST (ui_events.c): ROW STEP PARAM VALUE */
         dc_events();
         return;
     }
-    if (cur_page()->graph == GR_MOTION) {
+    if (pg->graph == GR_MOTION) {
         draw_column(0, "PLAY", motion_enabled(TSEL) ? "ON" : "OFF", "", VAL(0u), -1, motion_icon());
         fmt_int(val, (int32_t)(motion_count(TSEL) - motion_lock_count(TSEL)));
         draw_column(1, "EVENT", val, "", T_MID, -1, ICON_NONE);
@@ -1317,13 +1318,13 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_act_column(3, "CLEAR", T_MID, ICON_X_MOTION_DEL);
         return;
     }
-    if (cur_page()->graph == GR_TOOLS) {
+    if (pg->graph == GR_TOOLS) {
         static const char *const labels[] = {"PAT", "SOUND", "ROW", "SONG"};
         static const uint8_t icons[] = {ICON_AUTO, ICON_AUTO, ICON_X_SONG, ICON_X_SONG};   /* ROW, SONG: the song's */
         for (c = 0; c < 4u; c++) draw_act_column(c, labels[c], VAL(c), icons[c]);
         return;
     }
-    if (cur_page()->scope == SC_TRK) {                 /* LEVEL PAN REV MUTE of the selected track */
+    if (pg->scope == SC_TRK) {                 /* LEVEL PAN REV MUTE of the selected track */
         const track_t *t = TSEL;
         uint32_t lvl = trk_level(song.sel);
         param_format(&TP[P_LEVEL], (int32_t)lvl, val, &unit);   /* (0: OFF) */
@@ -1338,7 +1339,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "MUTE", t->p[P_MUTE] ? "ON" : "OFF", "", t->p[P_MUTE] ? T_ACCENT : VAL(3u), -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->graph == GR_BROWSE) {
+    if (pg->graph == GR_BROWSE) {
         uint32_t total, cur = preset_pos(&total);
         char u[8];
         if (cur < total) fmt_int(val, (int32_t)cur + 1);
@@ -1355,7 +1356,7 @@ static __attribute__((noinline)) void draw_columns(void)
                     ICON_X_FOLDER);
         return;
     }
-    if (cur_page()->graph == GR_PATS) {                  /* PAT, then LOAD (a GO button) */
+    if (pg->graph == GR_PATS) {                  /* PAT, then LOAD (a GO button) */
         uint32_t n = pat_count(), k = pat_pick();
         char tag[4], nm[13];
         pat_label(k, tag, nm);
@@ -1365,7 +1366,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "", "", "", T_THEME, -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->graph == GR_SLOTS) {                 /* (0.6.12) PROJECT, SECT A-D, then LOAD and SAVE */
+    if (pg->graph == GR_SLOTS) {                 /* (0.6.12) PROJECT, SECT A-D, then LOAD and SAVE */
         uint32_t k = (uint32_t)song.g[G_SLOT] - 1u;
         int used = graph_project_used(k);
         fmt_int(val, (int32_t)song_cur + 1);
@@ -1376,7 +1377,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_act_column(3, "SAVE", T_THEME, ICON_AUTO);
         return;
     }
-    if (cur_page()->graph == GR_USER) {                  /* SLOT, then three GO buttons */
+    if (pg->graph == GR_USER) {                  /* SLOT, then three GO buttons */
         int used = up_used(ui.uslot);
         up_slot_label(val, ui.uslot);
         draw_column(0, "SLOT", val, "", VAL(0u), (int32_t)ui.uslot * 1000 / (int32_t)(UP_SLOTS - 1u), ICON_AUTO);
@@ -1385,7 +1386,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_act_column(3, "SAVE", T_THEME, ICON_AUTO);
         return;
     }
-    if (cur_page()->graph == GR_SLPIT) {                 /* (JIANT 0.6.3) STEP, its PIT, LEN, QNT */
+    if (pg->graph == GR_SLPIT) {                 /* (JIANT 0.6.3) STEP, its PIT, LEN, QNT */
         uint32_t id = G_SLP0 + (sl_ui_step & 15u);
         fmt_int(val, (int32_t)sl_ui_step + 1);
         draw_column(0, "STEP", val, "/16", sl_ui_step < (uint32_t)song.g[G_SLPLEN] ? VAL(0u) : T_DIM,
@@ -1398,7 +1399,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "QUANT", val, unit, VAL(3u), -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->graph == GR_MSEQ) {                  /* (JIANT) STEP, its LVL, LEN, SLEW */
+    if (pg->graph == GR_MSEQ) {                  /* (JIANT) STEP, its LVL, LEN, SLEW */
         const track_t *t = TSEL;
         uint32_t id = P_MS0 + (ms_ui_step & 15u);
         fmt_int(val, (int32_t)ms_ui_step + 1);
@@ -1412,7 +1413,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "SLEW", val, unit, t->p[P_MSSLW] ? VAL(3u) : T_DIM, RATIO(&TP[P_MSSLW], t->p[P_MSSLW]), ICON_GLIDE);
         return;
     }
-    if (fop_page(cur_page()->graph)) {                   /* (0.6.10) FM6: OP, then three of its bytes (ui_fm6op.c) */
+    if (fop_page(pg->graph)) {                   /* (0.6.10) FM6: OP, then three of its bytes (ui_fm6op.c) */
         for (c = 0; c < 4u; c++) {
             const char *lb, *u;
             int32_t r;
@@ -1427,7 +1428,7 @@ static __attribute__((noinline)) void draw_columns(void)
         }
         return;
     }
-    if (cur_page()->graph == GR_MOD) {                   /* SLOT, then that slot's SRC DST AMT */
+    if (pg->graph == GR_MOD) {                   /* SLOT, then that slot's SRC DST AMT */
         const track_t *t = TSEL;
         uint32_t id = P_M1SRC + 3u * mod_ui_slot;
         int32_t s = t->p[id], d = t->p[id + 1u], a = t->p[id + 2u];
@@ -1439,7 +1440,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "AMT", val, unit, a ? VAL(3u) : T_DIM, RATIO(&TP[id + 2u], a), mod_src_icon(MS_OFF));
         return;
     }
-    if (cur_page()->graph == GR_ROLL && lock_held()) {   /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
+    if (pg->graph == GR_ROLL && lock_held()) {   /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
         uint64_t held = lock_held();
         uint32_t st = 0;
         while (!((held >> st) & 1u))
@@ -1462,7 +1463,7 @@ static __attribute__((noinline)) void draw_columns(void)
         }
         return;
     }
-    if (cur_page()->scope == SC_STEP && drum_track(TSEL)) {   /* the grid: STEP LANE HIT ACC */
+    if (pg->scope == SC_STEP && drum_track(TSEL)) {   /* the grid: STEP LANE HIT ACC */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         uint32_t b = 1u << ui.lane, on = (step_lanes(st) & b) != 0u, ac = (step_accents(st) & b) != 0u;
         char sn[8], sl[8];
@@ -1475,7 +1476,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "ACC", ac ? "ON" : "--", "", ac ? VAL(3u) : T_DIM, -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->scope == SC_STEP && cur_page()->id[0] == 8u) {   /* (0.6.88) SEQ > TIMING: STEP OFFSET REC Q HOLD */
+    if (pg->scope == SC_STEP && pg->id[0] == 8u) {   /* (0.6.88) SEQ > TIMING: STEP OFFSET REC Q HOLD */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         int32_t m = ST_MICRO(st), on = st->time == ST_NOTE && (st->n || st->hit), q = TSEL->p[P_HRQ];
         uint32_t du = step_dur(st);
@@ -1492,7 +1493,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "HOLD", ho, "", on && du ? VAL(3u) : T_DIM, (int32_t)du * 1000 / 16, ICON_ORDER);
         return;
     }
-    if (cur_page()->scope == SC_STEP && cur_page()->id[0] == 4u) {   /* (0.6.81) SEQ > NOTE: FOCUS PITCH MOVE LEN */
+    if (pg->scope == SC_STEP && pg->id[0] == 4u) {   /* (0.6.81) SEQ > NOTE: FOCUS PITCH MOVE LEN */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         uint32_t on = st->time == ST_NOTE && st->n, f = on && ui.pr_focus <= st->n ? ui.pr_focus : 0u, l = 1, len, full;
         char fo[8], pn[8], sn[8], ln[8];
@@ -1513,7 +1514,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "LEN", on ? ln : "--", on ? (full ? "=LEN" : "ST") : "", on ? VAL(3u) : T_DIM, -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->scope == SC_STEP) {
+    if (pg->scope == SC_STEP) {
         static const char *const TIME_N[3] = {"NOTE", "TIE", "REST"};
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         char u[8];
@@ -1551,7 +1552,7 @@ static __attribute__((noinline)) void draw_columns(void)
     }
     for (c = 0; c < 4u; c++) {
         int16_t *vp;
-        const param_desc_t *d = page_desc(cur_page(), c, &vp);
+        const param_desc_t *d = page_desc(pg, c, &vp);
         if (!d || !d->label || d->label[0] == '-') {
             /* (FASE 7) A SLOT WITH NO PARAMETER SAYS SO. These cards were drawn with an empty label and value,
              * which a 240 px panel reads as an icon that failed to arrive -- the owner's "iconos faltantes" on
@@ -1560,7 +1561,7 @@ static __attribute__((noinline)) void draw_columns(void)
             draw_column(c, "--", "", "", T_DIM, -1, ICON_NONE);
             continue;
         }
-        if (cur_page()->id[c] == G_MIDI && cur_page()->scope == SC_GLOBAL) {
+        if (pg->id[c] == G_MIDI && pg->scope == SC_GLOBAL) {
             str_cpy(val, !usb.up ? "OFF" : usb.config ? "MIDI" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", 12);
             unit = "USB";
             draw_column(c, "USB", val, unit, T_THEME, -1, ICON_AUTO);
@@ -1570,16 +1571,16 @@ static __attribute__((noinline)) void draw_columns(void)
             draw_act_column(c, d->label, T_THEME, ICON_AUTO);
             continue;
         }
-        if (cur_page()->id[c] == G_INFO && cur_page()->scope == SC_GLOBAL) {
+        if (pg->id[c] == G_INFO && pg->scope == SC_GLOBAL) {
             fmt_int(val, (int32_t)(song.cpu_q8 * 100u / 256u));
             unit = "%";
         } else {
             param_format(d, *vp, val, &unit);
-            if (sys_load && cur_page()->scope == SC_GLOBAL &&   /* (0.6.29) LOAD LITE / ECO swaps it while it sounds */
-                ((cur_page()->id[c] == G_RTYPE && REV_LITE[sys_load % 3u][*vp <= 4 ? *vp : 0] != *vp) ||
-                 ((cur_page()->id[c] == G_DPIT || cur_page()->id[c] == G_DSPRY) && *vp)))
+            if (sys_load && pg->scope == SC_GLOBAL &&   /* (0.6.29) LOAD LITE / ECO swaps it while it sounds */
+                ((pg->id[c] == G_RTYPE && REV_LITE[sys_load % 3u][*vp <= 4 ? *vp : 0] != *vp) ||
+                 ((pg->id[c] == G_DPIT || pg->id[c] == G_DSPRY) && *vp)))
                 unit = N_LOAD[LOAD_ECO - sys_load % 3u];
-            if (sys_load == LOAD_ECO && cur_page()->scope == SC_TRACK && cur_page()->id[c] == P_CHOR && *vp)
+            if (sys_load == LOAD_ECO && pg->scope == SC_TRACK && pg->id[c] == P_CHOR && *vp)
                 unit = "ECO";                           /* (0.6.30) no chorus: the send goes nowhere */
         }
         card_mot_of(vp);                                /* (a global: never) */
