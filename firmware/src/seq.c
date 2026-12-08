@@ -813,6 +813,23 @@ static uint32_t seq_src(const track_t *t, uint32_t idx)
  * of the last one puts that step back (rec_release), so a short note stays one step.
  * A note recorded into another step ends the hold before (the step model ties the
  * notes of one step only). */
+/* (3.3.40) ONE PLACE THAT PUTS A NOTE IN A STEP'S FOUR SLOTS. rec_note ran the same loop twice, in its drum branch
+ * and in its synth branch, and the compiler emitted it twice; the three callers that only need "is this note
+ * already here, and if not put it in" say so once now. Overdub semantics are the loop's own: a repeated note is
+ * not added twice, a full step replaces its last slot. */
+static int st_add_note(step_t *s, uint32_t note)
+{
+    uint32_t k;
+    for (k = 0; k < s->n && s->note[k] != note; k++)
+        ;
+    if (k != s->n)
+        return 0;
+    if (s->n < 4u)
+        s->n++;
+    s->note[s->n - 1u] = (uint8_t)note;
+    return 1;
+}
+
 static void rec_note(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, idx = t->seq_idx % len, k;
@@ -843,13 +860,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
             if (vel > 110)
                 s->acc |= (uint8_t)(1u << l);
         } else {                                    /* another GM drum (a low tom, a crash): a note */
-            for (k = 0; k < s->n && s->note[k] != note; k++)
-                ;
-            if (k == s->n) {
-                if (s->n < 4u)
-                    s->n++;
-                s->note[s->n - 1u] = (uint8_t)note;
-            }
+            (void)st_add_note(s, note);
             if (vel > 110)
                 s->flags |= SF_ACCENT;
         }
@@ -872,13 +883,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
 
         ST_MICRO_SET(s, mic);                       /* (0.6.88) its place off the grid (REC Q) */
     }
-    for (k = 0; k < s->n && s->note[k] != note; k++)
-        ;
-    if (k == s->n) {
-        if (s->n < 4u)
-            s->n++;
-        s->note[s->n - 1u] = (uint8_t)note;
-    }
+    (void)st_add_note(s, note);
     s->time = ST_NOTE;
     if (vel > 110)
         s->flags |= SF_ACCENT;
