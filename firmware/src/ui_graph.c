@@ -2731,21 +2731,7 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
         py = y;
     }
 
-    /* underneath, in depth: the transfer BEND folds, with MASK's levels ruled across it */
-    cv_rect(x0 - 6, 106, 232, 1, ux_mix(T_BG, T_TEXT, 34));
-    cv_rect(x0 - 6, 64, 1, 43, ux_mix(T_BG, T_TEXT, 20));
-    for (y = 66; y < 105; y += (mask ? 5 + (127 - mask) / 16 : 12))
-        cv_rect(x0, y, x1 - x0, 1, ux_mix(T_BG, T_TEXT, 16));
-    py = 106;
-    for (x = 0; x <= x1 - x0; x++) {
-        int32_t p = (x * 65535) / (x1 - x0);
-        int32_t f = p < xk ? (p * k0) >> 16 : 32768 + (((p - xk) * k1) >> 16);
-        y = 106 - (f >> 9) * 42 / 128;
-        if (x)
-            cv_line_t(x0 + x - 1, py, x0 + x, y, heat_y(y, 106, 64, T_THEME), 2);
-        py = y;
-    }
-    cv_rect(x0 + (xk * (x1 - x0)) / 65535 - 1, 63, 3, 3, T_ACCENT);   /* BEND's knee, on the transfer and the wave */
+    cv_rect(x0 + (xk * (x1 - x0)) / 65535 - 1, mid - 2, 3, 3, T_ACCENT);   /* BEND's knee, on the wave */
 }
 
 /* (3.3.40) LOFI > CHAR: BITS+ and RATE+. eng_lofi.c takes the word down (8 -> 1 bit) and divides the sample rate
@@ -2789,8 +2775,6 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
         int32_t k = (x / (hold * 4)) % 6;                /* the held value walking up and down */
         int32_t step = k < 3 ? k : 5 - k;
         y = 104 - step * 8;
-        if (x % (hold * 4) == 0)                         /* the step's edge, and its tick below the rule */
-            cv_rect(x0 + x, 108, 1, 4, ux_mix(T_BG, T_TEXT, 40));
         if (x)
             cv_line_t(x0 + x - 1, py, x0 + x, y, ux_mix(T_MID, c, 60), 2);
         py = y;
@@ -2987,19 +2971,18 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
 
     /* the keyboard, and the band KTR+ tilts over it: the note across, the cutoff the tracking gives each one */
     cv_rect(x0 - 6, kb, 232, 16, ux_mix(T_BG, T_TEXT, 14));
-    for (i = 0; i <= 18; i++)
-        cv_rect(x0 - 6 + i * 232 / 18, kb, 1, 16, ux_mix(T_BG, T_TEXT, 50));
-    for (i = 0; i < 18; i++)
+    for (i = 0; i < 18; i++) {                           /* the whites' edges and the blacks, one pass */
+        int32_t kx = x0 - 6 + i * 232 / 18;
+        cv_rect(kx, kb, 1, 16, ux_mix(T_BG, T_TEXT, 50));
         if (i % 7 != 2 && i % 7 != 6)                    /* the blacks, where a keyboard has them */
-            cv_rect(x0 - 6 + i * 232 / 18 + 6, kb, 6, 8, ux_mix(T_BG, T_TEXT, 28));
+            cv_rect(kx + 6, kb, 6, 8, ux_mix(T_BG, T_TEXT, 28));
+    }
+    cv_rect(x0 + 226, kb, 1, 16, ux_mix(T_BG, T_TEXT, 50));   /* the last white's edge */
     py = 0;
     for (x = 0; x <= x1 - x0; x++) {
         int32_t pos = (x * 120) / (x1 - x0) - 60;        /* the note, -60 .. +60 semitones about C4 */
         int32_t d = clamp(pos * ktr / 60, -34, 34);      /* KTR+ x the note, in the panel's own pixels */
         y = kb - 4 - d * 30 / 34;
-        for (i = y + 2; i < kb - 2; i += 3)              /* the open band under the line */
-            if (i > 52)
-                cv_rect(x0 + x, i, 1, 1, ux_mix(T_BG, c, 24));
         if (x)
             cv_line_t(x0 + x - 1, py, x0 + x, y, c, 2);
         py = y;
