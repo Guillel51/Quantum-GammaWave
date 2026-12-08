@@ -392,19 +392,8 @@ static const uint8_t GKEY[27] = {                       /* F3 .. G5: a part (SL_
     GK_DROP + 3u, GK_PARENT, GK_DROP + 4u, GK_JAM, GK_DROP + 5u, GK_MIX, GK_CODE, GK_VARY};
 static const char *const GK_SAY[RL_N] = {"KIT", "BASS SOUND", "PAD SOUND", "LEAD SOUND", "ARP SOUND", "TEX SOUND"};
 static const char *const SL_SAY[SL_PARTS] = {"DRUMS", "BASS", "CHORDS", "ARP", "LEAD", "TEX"};
-/* (3.3.39) THE KEY'S NAME, WRITTEN NOT STORED. The table was 27 `const char *` (108 B of XIP pointers) over 27
- * literals of three or four bytes, and it is F3 to G5: twelve names and an octave, so the name is a letter pair
- * from a 29-byte pool and one digit. Both callers already had a buffer (key_say's `a`, draw_launch's `nb`). */
-static void key_name(char *out, uint32_t k)
-{
-    static const char NT[] = "C\0C#\0D\0D#\0E\0F\0F#\0G\0G#\0A\0A#\0B";
-    static const uint8_t OFF[12] = {0, 2, 5, 7, 10, 12, 14, 17, 19, 22, 24, 27};
-    const char *p = NT + OFF[(k + 5u) % 12u];
-    while (*p)
-        *out++ = *p++;
-    *out++ = (char)('0' + 3u + (k + 5u) / 12u);
-    *out = 0;
-}
+static const char *const KEY_NAME[27] = {"F3", "F#3", "G3", "G#3", "A3", "A#3", "B3", "C4", "C#4", "D4", "D#4", "E4", "F4",
+                                         "F#4", "G4", "G#4", "A4", "A#4", "B4", "C5", "C#5", "D5", "D#5", "E5", "F5", "F#5", "G5"};
 static const uint8_t KB_WHITE[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 #define KB_BLACKS 0x0252A52Au                          /* (F#3 G#3 A#3 C#4 D#4 F#4 G#4 A#4 C#5 D#5 F#5) */
 typedef struct { const char *s; uint16_t c; } wd_t;
@@ -496,7 +485,7 @@ static void key_say(uint32_t k, char *a, char *b)
 {
     uint32_t c = GKEY[k];
     const take_t *o = gp.view == 1u && !reel_on_now && reel_cur < reel_n && reel_cur != reel_play ? &reel[reel_cur] : 0;
-    key_name(a, k);
+    str_cpy(a, KEY_NAME[k], 40);
     str_cpy(a + str_len(a), " ", 2);
     b[0] = 0;
     if (c >= SL_DRUMS && c <= SL_TEX) {
@@ -573,11 +562,10 @@ static void draw_launch(void)
         uint32_t k = KB_WHITE[i], x = (i % 8u) * 30u, y = 28u + (i / 8u) * 52u;
         int has = i < reel_n, play = has && i == reel_play, dn = (fm1_in.notes >> k) & 1u;
         char nb[4];
-        key_name(nb, k);
         cv_begin(28, 48, T_BG);
         cv_rrect(0, 0, 28, 48, 4, dn && has ? T_TEXT : play ? T_THEME : (int)i == cue ? T_TEXT : has ? T_RAISE : T_SURF, T_BG);
         if ((int)i == cue && !dn) cv_rrect(2, 2, 24, 44, 3, T_RAISE, T_TEXT);
-        cv_text((28 - text_w(&AF_S, nb)) / 2, 4, &AF_S, nb, (play || dn) && has ? T_INK : T_MID);
+        cv_text((28 - text_w(&AF_S, KEY_NAME[k])) / 2, 4, &AF_S, KEY_NAME[k], (play || dn) && has ? T_INK : T_MID);
         if (has) {
             fmt_int(nb, i + 1u);
             cv_text((28 - text_w(&AF_M, nb)) / 2, 22, &AF_M, nb, play || dn ? T_INK : T_TEXT);
