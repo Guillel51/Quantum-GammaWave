@@ -815,13 +815,23 @@ static uint32_t part_low(track_t *t)
  *   gate_ok 0 = released voices only (AUTO, RELEASE); 1 = either phase (QUIET, OLDEST, HYBRID)
  *   low     the part's bass to leave alone; NVOICE = protect nothing (AUTO never did, and tests/probe):
  *           AUTO is the function it always was, reached through the shared scanner instead of a copy of it. */
+static uint32_t steal_turn;                         /* (3.3.40) where the next tie starts (see below) */
 static uint32_t steal_scan_part(track_t *t, uint32_t low, uint32_t mode, uint32_t *k1o, uint32_t *k2o)
 {
-    uint32_t i, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
-    for (i = 0; i < NVOICE; i++) {
-        const voice_t *v = &V(t, i);
-        uint32_t k1, k2;
-        if (i == low || !v->active || v->stage == 4u || v->prio)
+    uint32_t n, i = steal_turn, best = NVOICE, bk1 = 0xFFFFFFFFu, bk2 = 0xFFFFFFFFu;
+    /* (3.3.40) A TIE ROTATES. Two voices with exactly the same key (the same level, or the same start) used to be
+     * settled by slot order, so the scan took slot 0 every time and one voice paid for every steal in the pool --
+     * the others never aged out of that position. The scan starts one slot after the last victim and wraps, so
+     * among equals the cost moves round the part. The comparison is unchanged, and so is the winner whenever the
+     * keys differ: this only decides the case the policy itself calls a tie. */
+    for (n = 0; n < NVOICE; n++) {
+        const voice_t *v;
+        uint32_t slot = i, k1, k2;
+        if (slot >= NVOICE)
+            slot = 0;
+        i = slot + 1u;                              /* the walk keeps going whatever the tests below skip */
+        v = &V(t, slot);
+        if (slot == low || !v->active || v->stage == 4u || v->prio)
             continue;                                  /* the bass, a fading slot and a protected note are out */
         if (v->gate && mode != VSTEAL_QUIET && mode != VSTEAL_OLDEST && mode != VSTEAL_HYBRID)
             continue;                                  /* AUTO and RELEASE only give up a note that is letting go */
@@ -831,13 +841,15 @@ static uint32_t steal_scan_part(track_t *t, uint32_t low, uint32_t mode, uint32_
         if (k1 < bk1 || (k1 == bk1 && k2 < bk2)) {
             bk1 = k1;
             bk2 = k2;
-            best = i;
+            best = slot;
         }
     }
     if (k1o)
         *k1o = bk1;
     if (k2o)
         *k2o = bk2;
+    if (best != NVOICE)
+        steal_turn = best + 1u;                     /* the next tie starts after this victim */
     return best;
 }
 static uint32_t steal_scan(track_t **pp, uint32_t mode)

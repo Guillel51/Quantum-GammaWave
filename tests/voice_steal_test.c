@@ -456,6 +456,34 @@ static void test_conservation(void)
     check("K: no note-on was ever refused in this scene", voice_denied == 0u);
 }
 
+/* (3.3.40) L. A TIE ROTATES. Twelve tails with exactly the same key (same level, same phase) used to be settled by
+ * slot order: slot 0 paid for every steal. The scan now starts one slot after the last victim, so among equals the
+ * cost moves round the part -- measured here on the scan itself, which is the function that decides. */
+static void test_tie_rotates(void)
+{
+    uint32_t i, picks = 0, seen = 0, first, distinct = 0;
+    memset(trk, 0, sizeof trk);
+    trk[0].vn = NVOICE;
+    for (i = 0; i < NVOICE; i++) {
+        V(&trk[0], i).active = 1u;
+        V(&trk[0], i).gate = 0u;
+        V(&trk[0], i).env_out = 100u;               /* the same level: AUTO's tail threshold is met by all */
+        V(&trk[0], i).stage = 0u;
+        V(&trk[0], i).prio = 0u;
+    }
+    first = steal_scan_part(&trk[0], NVOICE, VSTEAL_AUTO, 0, 0);
+    for (i = 0; i < NVOICE; i++) {
+        uint32_t k = steal_scan_part(&trk[0], NVOICE, VSTEAL_AUTO, 0, 0);
+        if (k < NVOICE)
+            seen |= 1u << k;
+        picks++;
+    }
+    for (i = 0; i < NVOICE; i++)
+        distinct += (seen >> i) & 1u;
+    check("L: twelve identical tails give a valid victim every time", picks == NVOICE && first < NVOICE);
+    check("L: and the victim rotates instead of one slot paying for every steal", distinct > 1u);
+}
+
 int main(void)
 {
     test_twelve();
@@ -469,6 +497,7 @@ int main(void)
     test_midi_arp();
     test_no_click();
     test_conservation();
+    test_tie_rotates();
     printf("voice_steal_test: %s\n", bad ? "FAILED" : "all checks ok");
     return bad != 0;
 }
