@@ -1195,20 +1195,20 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
         dcw = (dcw * 56000u) >> 16;
         a0 = ((uint32_t)pos >> 8) & 7u; a1 = (a0 + 1u) & 7u;
         pd_setup(&pa, a0, dcw); pd_setup(&pb, a1, dcw);
-        n0 = N_PD_WAVE[a0]; n1 = N_PD_WAVE[a1];
+        n0 = PDN(N_PD_WAVE, a0); n1 = PDN(N_PD_WAVE, a1);
     } else if (ENGINES[e] == &ENG_LOFI) {
         pos = clamp(p[P_E1] * 256 + p[P_MORPH] * 768 / 127, 0, RW_WRAM * 256);
         a0 = (uint32_t)pos >> 8; a1 = a0 + 1u < RW_BYTE ? a0 + 1u : a0;
-        n0 = N_RWAVE[a0]; n1 = N_RWAVE[a1];
+        n0 = PDN(N_RWAVE, a0); n1 = PDN(N_RWAVE, a1);
     } else if (p[P_E0] == AW_PM) {                    /* (FASE 2) PM: a sine whose phase osc 2 bends, MORPH the index */
         pmw = 1;
         pos = 0;
-        n0 = n1 = N_ANALOG_WAVE[AW_PM];
+        n0 = n1 = PDN(N_ANALOG_WAVE, AW_PM);
     } else if (p[P_E0] >= AW_TUBE) {                  /* (1.0-GW) TUBE FOLD: the sine as MORPH makes it dirty */
         an_dirt_set(&dt, p[P_MORPH] << 8);
         dirt = 1;
         pos = 0;
-        n0 = n1 = N_ANALOG_WAVE[(uint32_t)p[P_E0] % NELEM(N_ANALOG_WAVE)];
+        n0 = n1 = PDN(N_ANALOG_WAVE, (uint32_t)p[P_E0] % NELEM(N_ANALOG_WAVE));
     } else {
         if (p[P_E0] >= 4 && p[P_E0] <= 7) {             /* (this phase) PWM SYNC RING SAW3: their own wave, and
                                                          * now the shared depth stack, the travel bar and the label
@@ -1224,7 +1224,7 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
         }
         pos = clamp(p[P_E0] * 256 + p[P_MORPH] * 768 / 127, 0, 1536);
         a0 = ((uint32_t)pos >> 8) & 3u; a1 = (a0 + 1u) & 3u;
-        n0 = N_ANALOG_WAVE[a0]; n1 = N_ANALOG_WAVE[a1];
+        n0 = PDN(N_ANALOG_WAVE, a0); n1 = PDN(N_ANALOG_WAVE, a1);
         f = pos & 255;
     }
     if (!sp)
@@ -1795,7 +1795,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
             fx_ease(&bar[0], px);
             if (em) {
                 int32_t c = 34;                        /* the centre: 0 dB */
-                str_cpy(vb, N_EQMODE[em], sizeof vb);
+                str_cpy(vb, PDN(N_EQMODE, em), sizeof vb);
                 cv_text_on(MX3[0] + 4, 94, &AF_S, vb, T_THEME, ux_ground_at(11, 37, 10, 45));
                 if (bar[0] >= c)
                     cv_rect(MX3[0] + 4 + c, 110, bar[0] - c, 5, T_THEME);   /* boost: centre -> right */
@@ -1825,7 +1825,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
         /* SLICER: OFF / GATE / STUT, the pattern it will gate and the step running now (slicer.c sl.idx) */
         {
             uint32_t sm = (uint32_t)clamp(song.g[G_SLMODE], 0, 2), k, pat = sl_pattern();
-            str_cpy(vb, N_SLCR[sm], sizeof vb);
+            str_cpy(vb, PDN(N_SLCR, sm), sizeof vb);
             cv_text_on(MX3[2] + 4, 94, &AF_S, vb, sm ? T_THEME : T_DIM, ux_ground_at(11, 37, 10, 45));
             for (k = 0; k < 16u; k++) {
                 int32_t sx = MX3[2] + 4 + (int32_t)k * 4;
@@ -2062,7 +2062,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
 
     /* header: the mode and whether the keys are being held or latched */
     str_cpy(b, "ARP  ", sizeof b);
-    str_cpy(b + str_len(b), N_AMODE[m], sizeof b - str_len(b));
+    str_cpy(b + str_len(b), PDN(N_AMODE, m), sizeof b - str_len(b));
     if (t->p[P_AHOLD])
         str_cpy(q, "LATCH", sizeof q);
     else {
@@ -2175,7 +2175,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     cv_text_r(230, 72, &AF_S, q, (len && cur < len) ? T_MID : T_DIM, T_SURF);
     /* ORDER, the one value the header's knobs do not carry: RATE, OCT and GATE are up there already */
     str_cpy(b, "ORDER ", sizeof b);
-    str_cpy(b + str_len(b), N_ORDER[t->p[P_AORDER] ? 1 : 0], sizeof b - str_len(b));
+    str_cpy(b + str_len(b), PDN(N_ORDER, t->p[P_AORDER] ? 1 : 0), sizeof b - str_len(b));
     cv_text(14, 72, &AF_S, b, T_MID);
     /* the three values on one row: their bars took the 16 rows the input and output sections needed */
     for (i = 0; i < 3u; i++) {
@@ -2540,7 +2540,7 @@ static __attribute__((noinline)) void graph_mod(const track_t *t, uint16_t c)
         GFX_HOOK_ALIGN(0, y, 0, y + 13, AL_V, "mod row text centred up/down");
         cv_text_on(13, y - 1, &AF_S, nb, sel ? T_INK : on ? T_THEME : T_MID, bg);
         GFX_HOOK_ALIGN(0, y, 0, y + 13, AL_V, "mod row text centred up/down");
-        cv_text_on(22, y - 1, &AF_S, N_MSRC[clamp(s, 0, MS_N - 1)], col, bg);
+        cv_text_on(22, y - 1, &AF_S, PDN(N_MSRC, clamp(s, 0, MS_N - 1)), col, bg);
         cv_line(58, y + 6, 64, y + 6, col);              /* an arrow */
         cv_line(61, y + 3, 64, y + 6, col);
         cv_line(61, y + 9, 64, y + 6, col);
@@ -2626,10 +2626,10 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
 
     gw_oct_panel(8, 2, 224, 68, 4, T_BG, T_LINE, 1, c);
     cv_text_on(14, 4, &AF_S, "LOFI CHIP", T_THEME, T_BG);
-    if (e->edit[0].names && e->edit[0].names[chip])
-        cv_text_r(170, 4, &AF_S, e->edit[0].names[chip], T_ACCENT, T_BG);
-    if (e->edit[1].names && e->edit[1].names[wv])
-        cv_text_r(228, 4, &AF_S, e->edit[1].names[wv], T_MID, T_BG);
+    if (e->edit[0].names)
+        cv_text_r(170, 4, &AF_S, PDN(e->edit[0].names, chip), T_ACCENT, T_BG);
+    if (e->edit[1].names)
+        cv_text_r(228, 4, &AF_S, PDN(e->edit[1].names, wv), T_MID, T_BG);
     cv_rect(12, 20, 216, 1, T_LINE);
     cv_rect(12, 33, 216, 1, T_GRID);
     gw_live_trace(14, 212, 33, 12, 148);             /* the master trace: the sound this track is making */
@@ -3411,7 +3411,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
         }
     }
     cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
-    cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
+    cv_text_r(228, 5, &AF_S, PDN(N_DRW_REG, (uint32_t)t->p[P_E0] & 15u), T_THEME, T_SURF);
     wh_wave(14, 108, 208, 9, g, 0u, ux_mix(c, T_TEXT, 30));   /* (FASE 2) the registration's wave, still: it was
                                                               * scrolling on fm1_ms whether or not a knob moved */
 }
@@ -3429,7 +3429,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     h0 = plev * 40 / 32768;                              /* its level, in pixels */
     (void)pk;
     cv_text(14, 5, &AF_S, "PERC", T_MID);
-    cv_text_r(112, 5, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM, T_SURF);
+    cv_text_r(112, 5, &AF_S, PDN(N_DRW_PERC, (uint32_t)t->p[P_E4] % 7u), perc ? T_THEME : T_DIM, T_SURF);
     cv_rect(14, base + 1, 98, 1, T_RAISE);
     /* (FASE 6 2026-12-02) THE TAIL, SHADED. The decay was a column per pixel in one flat mix, so the curve the
      * DSP actually makes (e^-t/tau, WH_EXP8) had no edge to read: the eye saw a gradient, not an envelope. The top
@@ -3488,7 +3488,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     wh_rotor(206, 80, 11, 0x20000000u, c, rot != 0, 3);
     cv_text(170, 26, &AF_S, "HI", T_DIM);
     cv_text(170, 76, &AF_S, "LO", T_DIM);
-    cv_text_r(228, 58, &AF_S, N_DRW_ROTR[(uint32_t)t->p[P_E7] % 3u], rot ? T_THEME : T_DIM, T_SURF);
+    cv_text_r(228, 58, &AF_S, PDN(N_DRW_ROTR, (uint32_t)t->p[P_E7] % 3u), rot ? T_THEME : T_DIM, T_SURF);
 }
 /* CHAR: LEAK (the neighbouring bars bleeding into each one, drawn as side lobes with the same sum wheel_block
  * makes), ROTOR+ (the multiplier on the rotors' speed) and P.DCY (the percussion's tail). */
@@ -3958,7 +3958,7 @@ static void page_title(char *ti)
     if (pg->graph == GR_ROLL && !drum_track(t)) {  /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);
         str_cpy(ti + str_len(ti), " ", 4);
-        str_cpy(ti + str_len(ti), N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)(sizeof N_SCALE / sizeof N_SCALE[0]) - 1)], 8);
+        str_cpy(ti + str_len(ti), PDN(N_SCALE, clamp(t->p[P_SCALE], 0, (int32_t)(sizeof N_SCALE / sizeof N_SCALE[0]) - 1)), 8);
     }
 }
 /* the strip's title: L centred (M when L lacks a glyph or is too wide) */

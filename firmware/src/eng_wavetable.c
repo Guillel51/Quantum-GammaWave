@@ -32,7 +32,9 @@
 #define WT_FX_HI 67108864u        /* 2^32 / 64: ~689 Hz */
 #define WT_FX_LO 44739242u        /* ~459 Hz */
 
-static const char *const N_WT_UNI[] = {"1 VOICE", "2 VOICES"};
+/* (3.3.39) N_WT_UNI lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
+ * (tools/gen_pd_pool.py, round-tripped string by string). */
+
 
 /* (FASE 1) the two top band limits are rebuilt here instead of carried as flash: the frames' harmonic
  * amplitudes (WT_COEF, 2 048 B) and 8 192 B of .bss stand in for 8 192 B of stored wave. Once, before the

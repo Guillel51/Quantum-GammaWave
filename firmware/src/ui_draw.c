@@ -1433,7 +1433,7 @@ static __attribute__((noinline)) void draw_columns(void)
         int32_t s = t->p[id], d = t->p[id + 1u], a = t->p[id + 2u];
         fmt_int(val, (int32_t)mod_ui_slot + 1);
         draw_column(0, "SLOT", val, "/8", VAL(0u), (int32_t)mod_ui_slot * 1000 / (NMSLOT - 1), mod_src_icon(MS_OFF));   /* (the mod icon) */
-        draw_column(1, "SRC", N_MSRC[clamp(s, 0, MS_N - 1)], "", s ? VAL(1u) : T_DIM, -1, mod_src_icon(s));
+        draw_column(1, "SRC", PDN(N_MSRC, clamp(s, 0, MS_N - 1)), "", s ? VAL(1u) : T_DIM, -1, mod_src_icon(s));
         draw_column(2, "DEST", mod_dst_name(t, d), "", d ? VAL(2u) : T_DIM, -1, mod_dst_icon(t, d));
         param_format(&TP[id + 2u], a, val, &unit);
         draw_column(3, "AMT", val, unit, a ? VAL(3u) : T_DIM, RATIO(&TP[id + 2u], a), mod_src_icon(MS_OFF));
@@ -1578,7 +1578,7 @@ static __attribute__((noinline)) void draw_columns(void)
             if (sys_load && cur_page()->scope == SC_GLOBAL &&   /* (0.6.29) LOAD LITE / ECO swaps it while it sounds */
                 ((cur_page()->id[c] == G_RTYPE && REV_LITE[sys_load % 3u][*vp <= 4 ? *vp : 0] != *vp) ||
                  ((cur_page()->id[c] == G_DPIT || cur_page()->id[c] == G_DSPRY) && *vp)))
-                unit = N_LOAD[LOAD_ECO - sys_load % 3u];
+                unit = PDN(N_LOAD, LOAD_ECO - sys_load % 3u);
             if (sys_load == LOAD_ECO && cur_page()->scope == SC_TRACK && cur_page()->id[c] == P_CHOR && *vp)
                 unit = "ECO";                           /* (0.6.30) no chorus: the send goes nowhere */
         }

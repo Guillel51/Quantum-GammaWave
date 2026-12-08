@@ -557,5 +557,5 @@ static const char *mod_dst_name(const track_t *t, int32_t v)
         if (l && l[0] && l[0] != '-')
             return l;
     }
-    return N_MDST[v];
+    return PDN(N_MDST, v);
 }

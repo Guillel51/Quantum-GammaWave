@@ -283,14 +283,21 @@ enum {
  * NOISE clock's "st" and the two DETUNE's "ct" -- and the field cost 4 B in every one of them, in XIP: 127 TP
  * entries, 75 GP and 150 engine entries. The two units are now fmt values of their own (F_STCLK, F_CENTK) and
  * param_unit() answers for them, so the bytes go back to the image and no initializer has to know. */
+/* (3.3.39) THE NAMES AS OFFSETS INTO ONE POOL. `names` was `const char *const *`: 4 B of XIP a pointer on top of
+ * the text itself. build/gen/pd_pool.h (tools/gen_pd_pool.py) holds the characters once and a 16-bit offset a
+ * name, keeping each table's own identifier as a macro, so every descriptor initializer and every identity
+ * comparison (`d->names == N_FM6_PATCH`, params.c) reads exactly as before. PDN() is what a reader needs: the
+ * offset, and the pool's base. 72 tables, 730 names, one 2 453 B pool: the data alone is 1 428 B lighter. */
+#include "pd_pool.h"
 typedef struct {
     const char *label;
     uint8_t fmt;
     int8_t min;
     uint8_t max;
     uint8_t def;
-    const char *const *names;   /* F_ENUM */
+    const uint16_t *names;      /* F_ENUM: offsets into PD_POOL (PD_END at the end of a 0-terminated list) */
 } param_desc_t;
+#define PDN(n, i) (PD_POOL + (uint32_t)(n)[(i)])
 
 /* (this phase) the unit a descriptor itself asks for; every other one takes it from its fmt (param_format) */
 static inline const char *param_unit(const param_desc_t *d)

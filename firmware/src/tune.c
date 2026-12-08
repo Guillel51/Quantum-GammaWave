@@ -56,7 +56,9 @@ static const int8_t TUNE_TEMP[TUNE_FACT][12] = {
     {0, -24, -7, 10, -14, 3, -21, -3, 14, -10, 7, -17},           /* MEAN */
     {0, -10, -3, 10, -14, -2, -10, -3, 14, -16, 6, -12},          /* WERCK */
 };
-static const char *const N_TUNE[] = {"EQUAL", "JUST", "PYTHAG", "MEAN", "WERCK", "USER 1", "USER 2", "USER 3"};
+/* (3.3.39) N_TUNE lives in build/gen/pd_pool.h: one pool and a 16-bit offset a name
+ * (tools/gen_pd_pool.py, round-tripped string by string). */
+
 
 static tune_t tune_live;                 /* what the engines read */
 static tune_t tune_slot[TUNE_USER];      /* USER 1..3: the shelf (settings_persist.c keeps it) */

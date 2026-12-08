@@ -14,7 +14,7 @@ static __attribute__((noinline)) void graph_seq_tools(const track_t *t, uint16_t
     char b[24];
     uint32_t i, len = (uint32_t)t->p[P_SLEN];
     (void)c;
-    cv_text_on(12, 3, &AF_M, N_SQOP[(uint32_t)clamp(sq_op, 0, SQOP_COUNT - 1)], T_ACCENT, T_SURF);
+    cv_text_on(12, 3, &AF_M, PDN(N_SQOP, (uint32_t)clamp(sq_op, 0, SQOP_COUNT - 1)), T_ACCENT, T_SURF);
     {   /* (v1.5.18) the amount in the operator's own unit, and a line saying what it will do to the pattern */
         uint32_t op = (uint32_t)clamp(sq_op, 0, SQOP_COUNT - 1), a = (uint32_t)clamp(sq_amt, 1, 8);
         const char *hint;

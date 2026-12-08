@@ -1246,7 +1246,7 @@ static void layer_scl(void)                             /* KNOB 2's scales, 4 x 
         uint16_t ink, fill = lc_fill(i == sc ? LS_SEL : LS_OFF, &ink);
         fill = lc_box(x, y, LC_W, 25, fill);
         GFX_HOOK_ALIGN(x, y, x + LC_W, y + 25, AL_HV, "scale cell name centred");
-        cv_text_in(x, y + CAP_IN(S, 25), LC_W, &AF_S, TP[P_SCALE].names[i], ink, fill);
+        cv_text_in(x, y + CAP_IN(S, 25), LC_W, &AF_S, PDN(TP[P_SCALE].names, i), ink, fill);
     }
 }
 static void layer_edit(void)                            /* F3 INIT, G3 RECALL (a DRUM track: with the kit), the sound */

@@ -191,7 +191,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_CLICK: return CLICK_N[v % 3u];
     case MI_CLKLVL: return CLKLVL_N[v % 3u];
     case MI_COUNTIN: return COUNTIN_N[v % 3u];
-    case MI_LOAD: return N_LOAD[v % 3u];
+    case MI_LOAD: return PDN(N_LOAD, v % 3u);
     case MI_MIDIOUT: return MIDIOUT_N[v & 3u];
     case MI_SELHOME: return SELHOME_N[v % 5u];
     case MI_CPU: return CPU_N[v % 3u];
