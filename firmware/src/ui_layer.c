@@ -1362,25 +1362,10 @@ static void layer_macro(void)
     }
 }
 
-/* (3.3.39) THE ROW'S KEY CELL, ONE BODY. Five rows drew it five times inside draw_layer (layer_rec is inlined
- * there): the same box, the note, the icon and the caption, only the row and its state changing. One static body
- * and five calls says the same once. */
-static __attribute__((noinline)) void rec_cell(int32_t y, uint32_t r, uint32_t dim)
-{
-    char n[3] = {0, 0, 0};
-    uint16_t ink, fill = lc_box(6, y, LR_KW, LR_H, lc_fill(dim ? LS_DIM : LS_OFF, &ink));
-    n[0] = W_NOTE[r];
-    GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
-    cv_text_on(11, y + CAP_IN(S, LR_H), &AF_S, n, fill == T_RAISE || fill == T_SURF ? T_MID : ink, fill);
-    GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
-    cv_icon_in(21, y, 0, LR_H, 12, REC_ROW_ICON[r], ink, fill);
-    GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
-    cv_text_r(6 + LR_KW - 5, y + CAP_IN(S, LR_H), &AF_S, REC_ROW_CAP[r], ink, fill);
-}
 static void layer_rec(void)
 {
     uint32_t r, v, busy, clearable = 0, auto_n = 0;
-    char b[16];
+    char n[3] = {0, 0, 0}, b[16];
     /* (3.3.39) THE ROW'S STATE, ASKED ONCE. chain_busy() opened four times in this one loop (twice per action row),
      * rec_clearable() twice and motion_count() twice, and each is a call that walks the track: the loop asks the
      * same three questions per frame, so it asks them once. Fewer calls and fewer bytes, same decisions. */
@@ -1392,10 +1377,16 @@ static void layer_rec(void)
         auto_n = motion_count(TSEL);
     }
     for (r = 0; r < RL_ROWS; r++) {
-        int32_t y = 4 + (LR_H + 4) * (int32_t)r, vx = 6 + LR_KW + 4;
+        int32_t y = 4 + (LR_H + 4) * (int32_t)r, x = 6, vx = 6 + LR_KW + 4;
         uint32_t dim = r < 2u && (busy || (r == 0u ? !clearable : !auto_n));
-        uint16_t ink, fill;
-        rec_cell(y, r, dim);
+        uint16_t ink, fill = lc_box(x, y, LR_KW, LR_H, lc_fill(dim ? LS_DIM : LS_OFF, &ink));
+        n[0] = W_NOTE[r];
+        GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
+        cv_text_on(x + 5, y + CAP_IN(S, LR_H), &AF_S, n, fill == T_RAISE || fill == T_SURF ? T_MID : ink, fill);
+        GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
+        cv_icon_in(x + 15, y, 0, LR_H, 12, REC_ROW_ICON[r], ink, fill);
+        GFX_HOOK_ALIGN(0, y, 0, y + LR_H, AL_V, "rec layer key cell on its middle");
+        cv_text_r(x + LR_KW - 5, y + CAP_IN(S, LR_H), &AF_S, REC_ROW_CAP[r], ink, fill);
         if (r < 2u) {                                    /* the two actions: one body, as their boxes and their
                                                           * "T2 ..." line are the same eleven lines */
             int32_t w = 234 - vx;
@@ -1415,11 +1406,10 @@ static void layer_rec(void)
             }
             continue;
         }
-        v = rp_get(RL_F[r - 2u]);                       /* (3.3.39) asked once, not once a value: it is a call */
-        for (uint32_t c = 0; c < 3u; c++, vx += LR_VW + 4) {
-            fill = lc_box(vx, y, LR_VW, LR_H, lc_fill(c == v ? LS_SEL : LS_OFF, &ink));
+        for (v = 0; v < 3u; v++, vx += LR_VW + 4) {
+            fill = lc_box(vx, y, LR_VW, LR_H, lc_fill(v == rp_get(RL_F[r - 2u]) ? LS_SEL : LS_OFF, &ink));
             GFX_HOOK_ALIGN(vx, y, vx + LR_VW, y + LR_H, AL_HV, "rec layer value cell centred");
-            cv_text_in(vx, y + CAP_IN(S, LR_H), LR_VW, &AF_S, rl_name(r - 2u, c), ink, fill);
+            cv_text_in(vx, y + CAP_IN(S, LR_H), LR_VW, &AF_S, rl_name(r - 2u, v), ink, fill);
         }
     }
 }
