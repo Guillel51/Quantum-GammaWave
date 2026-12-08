@@ -2694,7 +2694,7 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
  * numbers, in its own order; the pixels are the same ones, the arithmetic its own self. */
 static __attribute__((noinline)) void pg_walk(int32_t x0, int32_t x1, uint16_t col, int32_t kind, const int32_t *a)
 {
-    int32_t x, py = 0, span = x1 - x0, y = 0;
+    int32_t x, py = 0, span = x1 - x0, y = 0, st = 0, ph = 0;
     for (x = 0; x <= span; x++) {
         if (kind == 0) {                                /* TONE: BEND's fold, MASK's word, VIB, MOTN's drift */
             int32_t p = (x * 65535) / span;
@@ -2707,9 +2707,11 @@ static __attribute__((noinline)) void pg_walk(int32_t x0, int32_t x1, uint16_t c
         } else if (kind == 1) {                         /* CHAR: a sine snapped to the levels BITS+ leaves */
             int32_t n = (osc_sine((uint32_t)x << 13) * a[0]) / 32768;
             y = a[1] - (n * 32768 / a[0]) * 24 / 32768;
-        } else if (kind == 2) {                         /* CHAR: the sample held for RATE+, one step each */
-            int32_t k = (x / (a[0] * 4)) % 6;
-            y = a[1] - (k < 3 ? k : 5 - k) * 8;
+        } else if (kind == 2) {                         /* CHAR: the sample held for RATE+, one step each, on a
+                                                          * counter instead of a division per column */
+            y = a[1] - (st < 3 ? st : 5 - st) * 8;
+            if (++ph >= a[0] * 4)
+                ph = 0, st = st < 5 ? st + 1 : 0;
         } else if (kind == 3) {                         /* CHARACTER: the one-pole shelf's tilt */
             y = a[2] - (((x * a[0]) / span) * 26) / 127;
         } else {                                        /* CHARACTER: the cutoff KTR+ tracks per note */
@@ -2726,6 +2728,16 @@ static __attribute__((noinline)) void pg_walk(int32_t x0, int32_t x1, uint16_t c
 static __attribute__((noinline)) void pg_ground(int32_t y, int32_t h, uint16_t c, int32_t to_bg)
 {
     ux_ground_ramp(PANEL_X0, y, 232, h, 6, T_SURF, ux_mix(c, T_BG, to_bg), 100);
+}
+
+/* (3.3.40) A PAGE'S HEADER FIGURES, one copy. TONE appended "NAME v" four times in a loop and PHASE four
+ * times inline, each with its own fmt_int and two str_cpy: this is the one place that builds them now. */
+static void cat_amt(char *b, size_t n, const char *nm, int32_t v)
+{
+    char t[8];
+    str_cpy(b + str_len(b), nm, n - str_len(b));
+    fmt_int(t, v);
+    str_cpy(b + str_len(b), t, n - str_len(b));
 }
 
 static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t c)
@@ -2745,10 +2757,7 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
         v[0] = motn; v[1] = vib; v[2] = bend; v[3] = mask;
         b[0] = 0;
         for (k = 0; k < 4; k++) {
-            char n[4];
-            fmt_int(n, v[k]);
-            str_cpy(b + str_len(b), NM[k], sizeof b - str_len(b));
-            str_cpy(b + str_len(b), n, sizeof b - str_len(b));
+            cat_amt(b, sizeof b, NM[k], v[k]);
             if (k < 3)
                 str_cpy(b + str_len(b), " ", sizeof b - str_len(b));
         }
@@ -2817,18 +2826,11 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     char b[40], h[40];
 
     cv_text(PANEL_X0 + 2, 3, &AF_S, "PHASE", T_TEXT);   /* (the right header carries the rest) */
-    fmt_int(b, w);
-    str_cpy(h, "WAVE ", sizeof h);
-    str_cpy(h + str_len(h), b, sizeof h - str_len(h));
-    fmt_int(b, w2);
-    str_cpy(h + str_len(h), line ? "  RING  W2 " : "  MIX  W2 ", sizeof h - str_len(h));
-    str_cpy(h + str_len(h), b, sizeof h - str_len(h));
-    fmt_int(b, dtn);
-    str_cpy(h + str_len(h), "  DT ", sizeof h - str_len(h));
-    str_cpy(h + str_len(h), b, sizeof h - str_len(h));
-    fmt_int(b, dcw);
-    str_cpy(h + str_len(h), "  DCW ", sizeof h - str_len(h));
-    str_cpy(h + str_len(h), b, sizeof h - str_len(h));
+    h[0] = 0;
+    cat_amt(h, sizeof h, "WAVE ", w);
+    cat_amt(h, sizeof h, line ? "  RING  W2 " : "  MIX  W2 ", w2);
+    cat_amt(h, sizeof h, "  DT ", dtn);
+    cat_amt(h, sizeof h, "  DCW ", dcw);
     cv_text_r(228, 3, &AF_S, h, T_MID, T_SURF);
 
     cv_rect(x0, y1, x1 - x0, 1, T_RAISE);                /* the axes */
