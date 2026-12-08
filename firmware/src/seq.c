@@ -816,7 +816,13 @@ static uint32_t seq_src(const track_t *t, uint32_t idx)
 /* (3.3.40) ONE PLACE THAT PUTS A NOTE IN A STEP'S FOUR SLOTS. rec_note ran the same loop twice, in its drum branch
  * and in its synth branch, and the compiler emitted it twice; the three callers that only need "is this note
  * already here, and if not put it in" say so once now. Overdub semantics are the loop's own: a repeated note is
- * not added twice, a full step replaces its last slot. */
+ * not added twice, a full step replaces its last slot.
+ * (3.3.40) WHAT IT COSTS, measured four ways on the AC791N ELF in one build (runs 48140494916..48140521393):
+ * the two loops, as rec_note had them, are 579 536 B of image / 471 188 B of XIP; always_inline is the same
+ * 579 536, because -Oz had already merged the two calls; graph_heat's dead-work cleanup alone is 579 536 too,
+ * so it buys no bytes (it deletes work, and is kept for that); and this plain static, inlined by the compiler
+ * on its own terms, is 579 488 / 471 144 -- 48 B below the tree without the change. Plain and noinline come
+ * out at the same size, so the helper stays without an attribute: the one that pays is the compiler's call. */
 static int st_add_note(step_t *s, uint32_t note)
 {
     uint32_t k;
