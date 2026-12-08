@@ -11,10 +11,9 @@
  * What this proves [HOST, x86-64, the real sources]:
  *   A. the same pitch pressed twice in one step leaves one slot, not two;
  *   B. two pitches in one step are two slots (the overdub a POLY part is for);
- *   C. (OPEN) a step already holding a note keeps it when the same key comes again, but the length of the two
- *      presses is NOT written: an open defect of the repeated-key path, reproduced by putting the two rec_note()
- *      calls of A back to back with two rec_release()s inside the same step (step_dur comes out 0 = the GATE).
- *      It is not asserted here because it fails today; it is reported as a pending, not hidden;
+ *   C. a key pressed twice inside one step keeps the length measured from its FIRST press, once the last press is
+ *      up (3.3.40 fixed this: the length was measured and then thrown away, so a repeated note played as the whole
+ *      GATE); and a stray note-off after the group closed writes nothing;
  *   D. the fourth note goes in and the fifth replaces the last slot (the model's cap), never a fifth slot.
  */
 #define main hostsim_main
@@ -44,11 +43,19 @@ static void seq_reset(track_t *t, uint32_t slen, uint32_t gate)
     t->seq_pos = 0x7FFFFFFF;
     t->seq_off = 0;
     t->seq_notes[0] = 0xFF;
+    memset(rdq, 0, sizeof rdq);             /* the hold groups start empty: case A presses without releasing */
+    t->rh_n = 0;                            /* and so does the recorded hold's key list, which rec_note only
+                                             * rewinds when its step changes (a stale list would look like keys
+                                             * that are still down) */
+    t->rh_start = 0xFF;
+    t->rh_ties = 0;
+    t->rh_last = 0xFF;
 }
 
 int main(void)
 {
     track_t *t = &trk[0];
+    uint32_t step;
     int ok;
 
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -56,7 +63,8 @@ int main(void)
     memset(&song, 0, sizeof song);
     memset(&chain, 0, sizeof chain);
     song.playing = 1;
-    song.rec = 1u;                                   /* track 0 armed: rec_note and rec_release only write then */
+    song.rec = 1u;
+    step = div_samples(2u);                                   /* track 0 armed: rec_note and rec_release only write then */
 
     /* A: the same key twice in the step it started in */
     seq_reset(t, 4u, 127u);
@@ -71,6 +79,31 @@ int main(void)
     rec_note(t, 64u, 100u);
     ok = t->step[0].n == 2u && t->step[0].note[0] == 60u && t->step[0].note[1] == 64u;
     check("B: two pitches in the same step are two slots", ok);
+
+    /* C: the repeated press does not wipe the length measured from the first one */
+    seq_reset(t, 4u, 127u);
+    t->seq_idx = 0u;
+    t->seq_pos = 0u;
+    t->ext = 0u;
+    rec_note(t, 60u, 100u);
+    t->seq_pos = step / 4u;                          /* the same key again, still in this step */
+    rec_note(t, 60u, 100u);
+    rec_release(t, 60u);                             /* first press up: the group is still held */
+    ok = step_dur(&t->step[0]) == 0u;
+    check("C: the first release alone writes no length", ok);
+    t->seq_pos = step / 2u;
+    rec_release(t, 60u);                             /* last press up: the length is written now */
+    printf("overdub: C dur %u/16 over %u samples; on=%u slen=%u idx=%u seq_idx=%u pos=%d ext=%d ties=%u last=%u time=%u\n",
+           step_dur(&t->step[0]), step, rdq[0].on, rdq[0].slen, rdq[0].idx, t->seq_idx, (int)t->seq_pos,
+           (int)t->ext, t->rh_ties, t->rh_last, t->step[0].time);
+    ok = t->step[0].n == 1u && t->step[0].note[0] == 60u &&
+         step_dur(&t->step[0]) >= 7u && step_dur(&t->step[0]) <= 8u;
+    check("C: a key pressed twice keeps the length of its FIRST press (8/16)", ok);
+
+    /* C2: a note-off with no group behind it finds no length to write */
+    t->seq_pos = step * 3u / 4u;
+    rec_release(t, 60u);
+    check("C2: a stray note-off after the group closed writes nothing", step_dur(&t->step[0]) == 8u);
 
     /* D: the cap is four slots and the fifth replaces the last one */
     seq_reset(t, 4u, 127u);

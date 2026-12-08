@@ -954,8 +954,15 @@ static void rec_release(track_t *t, uint32_t note)
             t->rh_note[k++] = t->rh_note[i];
     if (rdq[trk_index(t)].on)                       /* (FASE 3) the group counts down with every key, held or not */
         rdq[trk_index(t)].on--;
-    if (k == t->rh_n || (t->rh_n = (uint8_t)k))
-        return;                                     /* not one of them, or others still held */
+    /* (3.3.40) THE LAST PRESS UP IS WHAT CLOSES THE GROUP, NOT THE LAST SLOT EMPTY. A key pressed twice in the same
+     * step empties its slot on the FIRST release, so the old guard (k == t->rh_n) returned there and the length the
+     * group had measured was never written: a repeated note played back as the whole GATE. The count in rdq[].on is
+     * the one that knows a press is still down -- it counts every press, held or not -- so it decides. */
+    if (t->rh_n && k == t->rh_n)
+        return;                                     /* a stray note-off: not in the list, others still listed */
+    t->rh_n = (uint8_t)k;                           /* an emptied list is not the same as a closed group: a key
+                                                     * pressed twice empties its slot on the first release, and
+                                                     * rdq[].on (below) is what says a press is still down */
     if (t->rh_ties && seq_src(t, t->seq_idx) == t->rh_last &&
         t->seq_pos < step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) / 2u)
         t->step[t->rh_last] = t->rh_bak;            /* released early in it: not held into this step */
@@ -982,6 +989,8 @@ static void rec_release(track_t *t, uint32_t note)
                 step_set_dur(st, (uint32_t)du > 15u ? 15u : (uint32_t)du);   /* 15: just short of the step; a
                                                                               * full one is the GATE */
         }
+        rdq[q].slen = 0;                            /* (3.3.40) the group is closed: a stray note-off after this
+                                                     * one finds no length to measure and writes nothing */
     }
 }
 
