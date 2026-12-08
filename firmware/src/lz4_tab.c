@@ -144,10 +144,12 @@ static void lz4_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
  * can expand instead: it takes two pointers and no global, so it is safe to call before .data and .ram_text
  * exist, which is exactly when it is called. The path is behind FELUCCA_BOOT_LZ4 until app.ld carries the blob
  * and the two-pass build writes it; until then nothing calls this and the image is unchanged. */
+#ifdef FELUCCA_BOOT_LZ4
 void lz4_boot_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
 {
     lz4_expand(dst, src, clen);
 }
+#endif
 
 /* (FASE 7) THE FACE'S BITMAPS ARE .bss NOW, so anything that decodes a glyph needs them up. voices_boot() brings
  * them, but a harness that draws text without going through it (tests/text_ref_test, ui_nav_test, theme_test,
