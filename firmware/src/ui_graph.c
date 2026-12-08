@@ -2732,7 +2732,7 @@ static __attribute__((noinline)) void pg_ground(int32_t y, int32_t h, uint16_t c
 
 /* (3.3.40) A PAGE'S HEADER FIGURES, one copy. TONE appended "NAME v" four times in a loop and PHASE four
  * times inline, each with its own fmt_int and two str_cpy: this is the one place that builds them now. */
-static void cat_amt(char *b, size_t n, const char *nm, int32_t v)
+static void cat_amt(char *b, uint32_t n, const char *nm, int32_t v)
 {
     char t[8];
     str_cpy(b + str_len(b), nm, n - str_len(b));
