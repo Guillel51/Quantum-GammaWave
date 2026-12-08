@@ -301,7 +301,7 @@ def main():
                 "/* the 20 palettes of earlier firmware: " + " ".join(OLD) + " */",
                 "static const uint8_t UI_PALETTE_MIGRATE[20] = {" +
                 ", ".join(str(names.index(OLD_TO_NEW[n])) for n in OLD) + "};", ""]
-        Path(a.out).write_text("\n".join(out))
+        Path(a.out).write_text("\n".join(out), newline="\n")   # LF: a tracked file is never CRLF (AGENTS.md 13)
     for f in fails:
         print("FAIL", f)
     if fails:
