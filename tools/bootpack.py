@@ -114,6 +114,12 @@ def main():
             return 2
         return verify(elf, args[1])
     secs = sections(elf.read_bytes())
+    if ".boot_blob" in secs and len(secs.get(".ram_text", b"")) == 0:
+        # already packed: the sections carry no image, so there is nothing to compress -- report the blob itself
+        rt_len, data_len, rt_clen, data_clen = struct.unpack_from("<IIII", secs[".boot_blob"], 0)
+        print(f"bootpack: {elf.name} -- already packed: {rt_len + data_len} B of boot block in "
+              f"{16 + rt_clen + data_clen} B of .boot_blob, saving {rt_len + data_len - 16 - rt_clen - data_clen} B")
+        return 0
     raw = comp = 0
     streams = {}
     for name in (".ram_text", ".c1_text", ".data"):

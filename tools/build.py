@@ -344,8 +344,13 @@ def build_app():
     # them by words
     # (3.3.40) a packed section has no binary and no load address to place: it travels inside .boot_blob, which is
     # in XIP with .text and is placed by its own start symbol. An empty objcopy output is how that shows up here.
+    # (3.3.40) a packed section is NOLOAD: it has no load address and no bytes of its own (objcopy still copies the
+    # file range the section header names, which is nothing of ours), so it is skipped by name here, not by size.
+    packed = os.environ.get("FELUCCA_BOOT_LZ4") == "1"
     for sect, lname in (("bootblob.bin", "_bb_start"), ("ramtext.bin", "_rt_load"), ("c1text.bin", "_c1t_load"),
                         ("hottext.bin", "_hot_load"), ("data.bin", "_data_load")):
+        if packed and sect in ("ramtext.bin", "data.bin"):
+            continue
         if not (OUT / sect).exists() or not (OUT / sect).stat().st_size:
             continue
         load = symv(lname)
