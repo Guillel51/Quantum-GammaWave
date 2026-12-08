@@ -258,6 +258,10 @@ jobs:
           # "run ./build.sh once first" and this job used to never build them. Everything is captured so
           # a failure names the command that failed, in a public annotation, not only in the job log.
           log=build/parity.log; mkdir -p build/host
+          # (3.3.40) `bash -e` killed the script at the first failing command, so the block's own log
+          # -- the only place the reason ever appears -- was never printed and the job went red as a
+          # bare "exit code 1" for days. The block runs unprotected and the code is checked after.
+          set +e
           {
             python3 tools/build.py
             sh web/emu/build.sh
@@ -265,6 +269,7 @@ jobs:
             build/host/emu_native build/host/emu_native.f32
             node web/emu/emu_test.mjs build/emu/felucca.wasm build/host/emu_native.f32
           } > "$log" 2>&1; rc=$?
+          set -e
           tail -40 "$log"
           [ "$rc" -eq 0 ] || echo "::error::$(tail -25 "$log" | tr '\n' ' ' | cut -c1-600)"
           exit "$rc"
