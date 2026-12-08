@@ -55,7 +55,11 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # region by 742 B where the tree fits with 4 818 B free: the constant-size copies and zeroings that -Oz leaves as calls
 # were inlined back, and one overlapping copy became a memmove the tree did not even have (the undefined reference was
 # the first symptom, run 48163382456). Reverted with the number; the flag is a size lever, not a leftover.
-CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+# (3.3.41, cuarta etapa de XIP) LOOKING FOR CODE THE OPTIMISER ADDS, NOT SAVES. Jump threading duplicates a block
+# into its predecessors to remove a branch: it is a speed transform and it spends bytes, and nothing here had ever
+# asked whether -Oz's pipeline still runs it. -enable-merge-functions is the IR-level twin of --icf (which this
+# linker does not have). Both are measured together on the AC791N link; a tree that grows keeps neither.
+CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-enable-jump-threading=false", "-mllvm", "-enable-merge-functions", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
