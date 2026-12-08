@@ -2267,6 +2267,49 @@ static int idle_main(void)
                                                   * page whose canvas really moves every frame is not waste */
 }
 static int rbad;
+static void png_write(const char *path, uint32_t w, uint32_t h)
+{
+    FILE *f = fopen(path, "wb");
+    uint32_t i;
+    if (!f) { fprintf(stderr, "cannot write %s\n", path); return; }
+    fprintf(f, "P6\n%u %u\n255\n", w, h);
+    for (i = 0; i < w * h; i++) {
+        uint16_t c = swap16(host_screen[i]);
+        uint8_t b[3] = {(uint8_t)((c >> 11) * 255u / 31u), (uint8_t)(((c >> 5) & 63u) * 255u / 63u),
+                        (uint8_t)((c & 31u) * 255u / 31u)};
+        fwrite(b, 1, 3, f);
+    }
+    fclose(f);
+}
+/* (3.3.40) ONE SCREEN IN ONE PALETTE AS A PNG, for looking at a palette's gradient: --shot OUTDIR PALETTE SCREEN.
+ * It reuses the sweep's own drawing so the picture is the frame the sweep measures. */
+static int shot_main(int argc, char **argv)
+{
+    char nm[64], out[600];
+    uint32_t p;
+    int s = -1, k;
+    if (argc < 5)
+        return 2;
+    for (p = 0; p < NPALETTES; p++)
+        if (!strcmp(UI_PALETTES[p].name, argv[3]))
+            break;
+    for (k = 0; k < (int)S_COUNT; k++)
+        if (!strcmp(S_NAME[k], argv[4]))
+            s = k;
+    if (p >= NPALETTES || s < 0) {
+        fprintf(stderr, "shot: unknown palette or screen\n");
+        return 2;
+    }
+    state();
+    setup((uint32_t)s);
+    pal(p);
+    draw(s);
+    snprintf(nm, sizeof nm, "%s_%s.ppm", argv[3], argv[4]);
+    snprintf(out, sizeof out, "%s/%s", argv[2], nm);
+    png_write(out, 240, 240);
+    printf("shot: %s\n", out);
+    return 0;
+}
 static int regions_main(void)
 {
     uint32_t k, written;
@@ -4006,6 +4049,8 @@ int main(int argc, char **argv)
     uint32_t p, s;
     if (argc > 1 && !strcmp(argv[1], "--regions"))
         return regions_main();
+    if (argc > 1 && !strcmp(argv[1], "--shot"))
+        return shot_main(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--idle"))
         return idle_main();
     if (argc > 1 && !strcmp(argv[1], "--bands"))

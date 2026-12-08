@@ -4911,6 +4911,25 @@ static __attribute__((noinline)) void graph_ground_ramp(void)
     int32_t top = ux_luma(T_SURF) > 150 ? 8 : 22;                /* a light page takes a lighter hand */
     if (y1 - y0 < 12)
         return;
+    /* (3.3.40) OXIDE'S FOOT HANDS THE PATINA BACK. On rust, the ground ramp ends on the accent at the panel's last
+     * row, and against the footer's black that edge read as a patina band laid over the copper instead of a floor
+     * lit from above. The wash now peaks three quarters of the way down and hands the colour back to the panel's
+     * own tone at the bottom edge, so nothing ends at full strength against the black; the patina is a fifth of
+     * the hand it had there. Every other palette takes the one call below, unchanged. */
+    if (settings.palette == UI_OXIDE_INDEX) {
+        uint16_t base = ux_mix(T_SURF, T_THEME, 12), peak = ux_mix(base, ux_mix(T_ACCENT, T_TEXT, 20), 16);
+        int32_t h = y1 - y0, pk = h * 74 / 100, k, yb = y0;
+        uint16_t last = base;
+        for (k = 0; k <= h; k++) {
+            int32_t w = k <= pk ? (pk ? k * 100 / pk : 100) : 100 - (k - pk) * 100 / (h - pk > 0 ? h - pk : 1);
+            uint16_t c = ux_mix(base, peak, w);
+            if (k == h || c != last) {
+                cv_rect(0, yb, 240, y0 + k - yb, last);   /* the rows this colour held, in one fill */
+                last = c, yb = y0 + k;
+            }
+        }
+        return;
+    }
     ux_ground_ramp(0, y0, 240, y1 - y0, 10, T_SURF, ux_mix(T_SURF, warm, top), 100);
 }
 
