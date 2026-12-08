@@ -397,10 +397,12 @@ static void rec_clear_motion(void)
     }
     undo_mark();                                        /* (0.6.21, as CLEAR: GLO + G4 brings it back) */
     (void)motion_clear_auto(t);
-    /* (3.3.39b) no "T1" prefix: the line under it already says which take, and the two stores into a 20-byte
-     * array were the most expensive part of this handler in XIP */
-    ui_say("AUTOMATION GONE", "");
-    str_cpy(ui.msg2, "SEQ+REC: ALL TRACKS", sizeof ui.msg2);
+    {
+        char cb[20] = "T1 AUTOMATION GONE";
+        cb[1] = (char)('1' + (t - trk));
+        ui_say(cb, "");
+        str_cpy(ui.msg2, "SEQ+REC: ALL TRACKS", sizeof ui.msg2);
+    }
     ui.force = 1;
 }
 /* REC's settings, row r (G3, KNOB 1): CLICK as MENU > AUDIO steps it (ui.c rp_*). TONIC: COUNT-IN and CLICK LEVEL
@@ -424,11 +426,12 @@ static void rec_set(uint32_t r, uint32_t v)
 static void rec_key(uint32_t p)
 {
     uint32_t r = p - 2u, v;
-    if (p < 2u) {                                       /* (3.3.39b) the two actions: one branch, not two */
-        if (p)
-            rec_clear_motion();
-        else
-            rec_clear();
+    if (p == 0u) {
+        rec_clear();
+        return;
+    }
+    if (p == 1u) {
+        rec_clear_motion();
         return;
     }
     v = (rp_get(RL_F[r]) + 1u) % 3u;                    /* the next value, round */
