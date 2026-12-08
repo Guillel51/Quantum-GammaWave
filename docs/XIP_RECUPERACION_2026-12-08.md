@@ -179,3 +179,51 @@ por celda, más las cadenas. Bajar de ahí exige dibujar menos celdas, fundir fi
 las tres cosas que la etapa prohíbe. Los 460 B no están en la capa REC como duplicación: están en su
 tamaño mínimo para decir lo que dice. El presupuesto grande sigue estando en las tablas de nombre de
 parámetro (§7), que es duplicación de verdad: 1 000 B de punteros para texto que ya está en flash.
+
+## 11. LZ4 por glifo en la fuente S: prototipo medido, **no gana** (2026-12-08)
+
+Primero, la premisa: **los 1 708 B de `AF_S_G` no son datos comprimidos.** `AF_S_G[427]` es la tabla de
+descriptores de glifo (`aag_t { uint32_t w }`, 427 × 4 B, `gfx.c` línea 19), y los bitmaps de la cara ya
+viajan como **un bloque LZ4 de 8 488 B** dentro de `LZ4_TAB_BLOB` (`LZ4_AFS_CLEN`; la suma de los diez
+bloques da exactamente los 28 658 B del símbolo en el ELF). Así que el objetivo real de la comparación son
+8 488 B, no 1 708.
+
+`tools/font_glyph_lz4.py` (nuevo, sin tocar firmware) parte `AF_S_DATA` en sus 423 ranuras de glifo usando
+los offsets de `AF_S_G` (`w & 0x3FFF`, como `AG_OFF`) y mide, con el mismo compresor óptimo que usa el
+build (`tools/lz4blk.py:compress_opt`), el coste neto de empaquetar por grupos — bytes comprimidos + 2 B de
+offset por bloque + 24 B de decodificador de rebanada + 8 B de caché del último glifo:
+
+| grupo | comprimido | offsets | caché+dec. | neto | vs. un bloque |
+|---|---|---|---|---|---|
+| 1 glifo | 9 650 | 846 | 32 | 10 528 | **+2 040** |
+| 4 | 9 049 | 212 | 32 | 9 293 | +805 |
+| 8 | 8 943 | 106 | 32 | 9 081 | +593 |
+| 16 | 8 877 | 54 | 32 | 8 963 | +475 |
+| 32 | 8 833 | 28 | 32 | 8 893 | +405 |
+| 64 | 8 681 | 14 | 32 | 8 727 | +239 |
+| 128 | 8 634 | 8 | 32 | 8 674 | +186 |
+
+El modelo está validado: comprimir la tabla entera da **8 488 B**, el número exacto que publica el firmware.
+Por glifo se pierden 1 162 B de coincidencias y se pagan 846 B de offsets; incluso en bloques de 128 glifos
+—donde ya casi no hay caché que ganar— sigue **186 B por encima**. La caché del último glifo no cambia el
+XIP: es RAM y tiempo de decodificación, y aquí ni se llega a ella.
+
+## 12. Siguiente vía probada: fundir los tres bloques de fuente en uno
+
+Como el coste por glifo no paga, la vía hermana era dejar que las coincidencias crucen de una cara a otra:
+S, M y L viajan como tres bloques LZ4 independientes (8 488 + 5 645 + 4 025 = 18 158 B). Medido con el
+mismo compresor sobre los datos reales del header, en los tres órdenes:
+
+- S+M+L en un bloque: **18 146 B (−12)**.
+- M+L+S: 18 147 (−11). L+M+S: 18 152 (−6). S+M solo: 14 132 (−1). M+L solo: 9 660 (−10).
+
+Como mucho 12 B para reorganizar tres bloques, sus offsets y su expansión en `.bss`. **No se toca**: no es
+un ahorro, es ruido. Las caras son bitmaps ya codificados por Huffman y no comparten coincidencias entre sí.
+
+**Lo que esto dice del plan grande.** Las dos últimas vías ya medidas que quitaban punteros
+(`drum_lane_txt` +20 B, `KEY_NAME` +36 B) perdieron por la misma razón que ésta: quitar punteros no es
+gratis si el lector deja de ser una carga. Las tablas de nombre de parámetro (§7) tienen el mismo riesgo y
+son mucho más caras de cambiar, así que **antes de tocar `param_desc_t` hay que prototiparlas con este
+mismo método** — datos reales, compresor real, offsets y decodificador incluidos — y quedarse sólo si el
+número es negativo. El patrón que sí ha pagado, dos veces, es otro: empaquetar datos que se leen carácter o
+paso a paso (barras de batería, −916 B) y quitar cuerpos repetidos en vez de moverlos (`slot_arena_at`, −96 B).
