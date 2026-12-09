@@ -1707,8 +1707,11 @@ static __attribute__((noinline)) void cv_text_depth(int32_t x, int32_t y, const 
         cv_text_face(x, y - 1, f, s, ux_mix(fg, ux.text, 45), bg, 0);
     cv_quiet = q;
 }
-static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
-                             uint32_t flags)
+/* (measured) .. AND THE WRAPPER IS ONE COPY TOO. Inlined, each call site carried the branch and the call, and the
+ * fx + slicer window -- which files fx.c, slicer.c and pfx.c own -- went 172 B over the size it had before this
+ * phase with not one line of those files changed. A site now pays one call, and every module keeps its room. */
+static __attribute__((noinline)) int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s,
+                                                       uint16_t fg, uint16_t bg, uint32_t flags)
 {
     if (f->h >= 15)
         cv_text_depth(x, y, f, s, fg, bg);
