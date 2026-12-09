@@ -158,10 +158,10 @@ static void dx_cards(const page_t *pg)
         draw_column(0, "RATE", RT[dx_mot[XM_RATE] % 9u], "", dx_mot[XM_RATE] ? VAL(0u) : T_DIM, dx_mot[XM_RATE] * 125,
                     ICON_RATE);
         fmt_int(val, dx_mot[XM_DPTH]);
-        draw_column(1, "DEPTH", val, "", dx_mot[XM_DPTH] ? VAL(1u) : T_DIM, sc127(dx_mot[XM_DPTH], 1000), ICON_LEVEL);
+        draw_column(1, "DEPTH", val, "", dx_mot[XM_DPTH] ? VAL(1u) : T_DIM, dx_mot[XM_DPTH] * 1000 / 127, ICON_LEVEL);
         draw_column(2, "SHAPE", SH[dx_mot[XM_SHPE] % 5u], "", VAL(2u), dx_mot[XM_SHPE] * 250, ICON_WAVE);
         fmt_int(val, dx_mot[XM_RAND]);
-        draw_column(3, "RAND", val, "", dx_mot[XM_RAND] ? VAL(3u) : T_DIM, sc127(dx_mot[XM_RAND], 1000), ICON_NOISE);
+        draw_column(3, "RAND", val, "", dx_mot[XM_RAND] ? VAL(3u) : T_DIM, dx_mot[XM_RAND] * 1000 / 127, ICON_NOISE);
         return;
     }
     str_cpy(ln, DX_LANE_ABBR[dx_ui_lane & 7u], sizeof ln);   /* KNOB 1: the sound (SOUND 2 its side too: the values') */
@@ -208,18 +208,18 @@ static void dx_cards(const page_t *pg)
     }
     if (pn == 2u) {                                     /* SOUND 2 */
         fmt_int(val, v[DXP_DECAY]);
-        draw_column(1, "DECAY", val, "", VAL(1u), sc127(v[DXP_DECAY], 1000), ICON_DECAY);
+        draw_column(1, "DECAY", val, "", VAL(1u), v[DXP_DECAY] * 1000 / 127, ICON_DECAY);
         fmt_int(val, v[DXP_NOISE]);
-        draw_column(2, "NOISE", val, "", VAL(2u), sc127(v[DXP_NOISE], 1000), ICON_NOISE);
+        draw_column(2, "NOISE", val, "", VAL(2u), v[DXP_NOISE] * 1000 / 127, ICON_NOISE);
         fmt_int(val, v[DXP_COLOR]);
-        draw_column(3, "COLOR", val, "", VAL(3u), sc127(v[DXP_COLOR], 1000), ICON_TONE);
+        draw_column(3, "COLOR", val, "", VAL(3u), v[DXP_COLOR] * 1000 / 127, ICON_TONE);
         return;
     }
     draw_column(1, "SIDE", dx_ui_side ? "B" : "A", "", VAL(1u), dx_ui_side ? 1000 : 0, ICON_MIX);   /* SOUND */
     fmt_int(val, v[DXP_PITCH]);
-    draw_column(2, "PITCH", val, "", VAL(2u), sc127(v[DXP_PITCH], 1000), ICON_PITCH);
+    draw_column(2, "PITCH", val, "", VAL(2u), v[DXP_PITCH] * 1000 / 127, ICON_PITCH);
     fmt_int(val, v[DXP_PMOD]);
-    draw_column(3, "PMOD", val, "", VAL(3u), sc127(v[DXP_PMOD], 1000), ICON_ENV);
+    draw_column(3, "PMOD", val, "", VAL(3u), v[DXP_PMOD] * 1000 / 127, ICON_ENV);
 }
 /* what the cards and the panel show changed */
 static uint32_t dx_sig(void)

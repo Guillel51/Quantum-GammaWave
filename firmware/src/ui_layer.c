@@ -1359,7 +1359,7 @@ static void layer_macro(void)
     uint32_t m;
     char n[4] = {'M', 0, 0, 0}, b[48];
     for (m = 0; m < 4u; m++) {
-        int32_t y = 4 + (LMC_H + 3) * (int32_t)m, w = sc127(macro_v[m], 44);
+        int32_t y = 4 + (LMC_H + 3) * (int32_t)m, w = macro_v[m] * 44 / 127;
         uint32_t c = macro_routes(m, b, sizeof b);
         uint16_t ink, fill = lc_box(6, y, 30, LMC_H, lc_fill(c ? LS_OFF : LS_DIM, &ink));
         n[1] = (char)('1' + m);
@@ -1367,7 +1367,7 @@ static void layer_macro(void)
         cv_text_in(6, y + CAP_IN(S, LMC_H), 30, &AF_S, n, ink, fill);
         cv_rrect(42, y + LMC_H / 2 - 2, 44, 5, 2, T_RAISE, T_SURF);
         if (w > 0)
-            cv_rrect(42, y + LMC_H / 2 - 2, w < 4 ? 4 : w, 5, 2, heat_col(48 + sc127(macro_v[m], 200)), T_SURF);
+            cv_rrect(42, y + LMC_H / 2 - 2, w < 4 ? 4 : w, 5, 2, heat_col(48 + macro_v[m] * 200 / 127), T_SURF);
         GFX_HOOK_ALIGN(0, y, 0, y + LMC_H, AL_V, "macro row routes on its middle");
         cv_text_on(92, y + CAP_IN(S, LMC_H), &AF_S, c ? b : "NO ROUTE: MOD SRC", c ? T_TEXT : T_DIM, T_SURF);
     }
@@ -1514,8 +1514,8 @@ static void layer_cards(uint32_t l)
     } else if (l == LAYER_MACRO) {                      /* M1..M4, 0..100 % */
         static const char *const M[4] = {"M1", "M2", "M3", "M4"};
         for (c = 0; c < 4u; c++) {
-            fmt_int(val, sc127(macro_v[c], 100));
-            draw_column(c, M[c], val, "%", macro_routes(c, 0, 0) ? VAL(c) : T_DIM, sc127(macro_v[c], 1000), ICON_MIX);
+            fmt_int(val, macro_v[c] * 100 / 127);
+            draw_column(c, M[c], val, "%", macro_routes(c, 0, 0) ? VAL(c) : T_DIM, macro_v[c] * 1000 / 127, ICON_MIX);
         }
     } else if (l == LAYER_REC) {                        /* (3.3.39) CLICK, the take's AUTOMATION and the pattern's
                                                          * LEN as real cards (the row had three empty ones).

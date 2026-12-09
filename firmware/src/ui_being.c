@@ -2745,7 +2745,7 @@ static __attribute__((noinline)) void gw_drum_wave(uint32_t lane, int32_t x0, in
 static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel)
 {
     const drum_lane_t *K = drum_kit_of(t);
-    int32_t morph = clamp(t->p[P_E0] + dx_mot_v, 0, 127), mx = 30 + sc127(morph, 180);
+    int32_t morph = clamp(t->p[P_E0] + dx_mot_v, 0, 127), mx = 30 + morph * 180 / 127;
     uint32_t l;
 
     /* 1. Top X-MOD Morph Ribbon (A <-> B) */

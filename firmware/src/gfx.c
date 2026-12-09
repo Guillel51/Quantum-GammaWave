@@ -159,10 +159,6 @@ static struct {
 #define NPALETTES UI_NPALETTES
 
 static inline uint16_t ux_gray(uint32_t x5) { return (uint16_t)((x5 << 11) | (x5 << 6) | x5); }
-/* (3.3.40) A VALUE SCALED BY 127 IN ONE PLACE. "v * n / 127" -- a 0..127 parameter times a
- * width, a height or a hundred -- appears at eighty sites of the drawing code, and a signed
- * divide by 127 is a multiply-high with a shift and the sign fix at each of them. */
-static __attribute__((noinline)) int32_t sc127(int32_t v, int32_t n) { return v * n / 127; }
 /* a + (b - a) * pct / 100 per channel, rounded; GREY on the red channel, so it stays gray */
 #ifdef GFX_MIX_COUNT
 /* (v1.7.21, tests only) how many blends a frame of this screen asks for: a COUNT, not a time, so the test that guards

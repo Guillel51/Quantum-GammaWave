@@ -2638,7 +2638,7 @@ static void ui_input_frame(void)
                 t->p[P_LEVEL] = (int16_t)nv;
                 msg_buf[0] = 'T'; msg_buf[1] = (char)('1' + song.sel); msg_buf[2] = ' ';
                 msg_buf[3] = 'V'; msg_buf[4] = 'O'; msg_buf[5] = 'L'; msg_buf[6] = ' ';
-                fmt_int(msg_buf + 7, sc127(nv, 100));
+                fmt_int(msg_buf + 7, nv * 100 / 127);
                 str_cpy(msg_buf + str_len(msg_buf), "%", sizeof msg_buf - str_len(msg_buf));
                 ui_message(msg_buf);
                 ui.force = 1;

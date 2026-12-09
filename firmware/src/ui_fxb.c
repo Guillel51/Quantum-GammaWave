@@ -198,7 +198,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
              * picture and a ringing one shows its repeat passing. 0 = nothing sounding: no head at all. */
             int32_t step = (dw - 2) / n, rep = on ? (int32_t)fx_dly_gen : 0,
                     ph = rep > 0 ? (rep - 1) % n : -1;
-            int32_t hmax = 40 + sc127(fb, 87);                     /* 31 % .. full: FEEDBK is the tail */
+            int32_t hmax = 40 + fb * 87 / 127;                     /* 31 % .. full: FEEDBK is the tail */
             for (k = 0; k < n; k++) {
                 int32_t h = (dh - 4) * (n - k) * hmax / (n * 127), bx = dx + 1 + k * step;
                 uint16_t col;
@@ -215,7 +215,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
             break;
         }
         case FXB_REV: {
-            /* the tail as a decay, and CONTINUOUS in SIZE. It used to be 4 + sc127(size, 5) bars, so the drawing
+            /* the tail as a decay, and CONTINUOUS in SIZE. It used to be 4 + size * 5 / 127 bars, so the drawing
              * re-quantised itself five times over the knob's whole travel: turning SIZE made the tail jump from
              * four bars to five with their widths and heights all changing at once, which is what read as the
              * line leaping when it was touched. Nine bars now, always, and SIZE sets the slope between them, so
@@ -223,7 +223,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
             int32_t size = clamp(song.g[G_RSIZE], 0, 127), k, h;
             int32_t amp = clamp(wet[FXB_REV] + snd[FXB_REV] / 2, 0, 7000);
             int32_t top = (dh - 2) * (300 + amp * 970 / 7000) / 1000;      /* the tail's head, from the return */
-            int32_t fall = 300 - sc127(size, 250);                         /* per-mille per bar: SIZE 0 gone at the end, 127 still ringing */
+            int32_t fall = 300 - size * 250 / 127;                         /* per-mille per bar: SIZE 0 gone at the end, 127 still ringing */
             h = top;
             /* (2.16.3) THE TAIL SHIMMERS. Nine bars that only got dimmer read as a still picture once the return
              * settled; a highlight now walks the decay with the clock, so the tail is seen to ring while it rings.
@@ -312,7 +312,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
         case FXB_PCH: {
             /* the transient and the dip it ducks */
             int32_t punch = clamp(song.g[G_PUNCH], 0, 127), duck = clamp(song.g[G_DUCK], 0, 127), k;
-            int32_t amp = clamp(sc127(punch, dh) + fxb_px(wet[FXB_PCH]) / 4, 0, dh);
+            int32_t amp = clamp(punch * dh / 127 + fxb_px(wet[FXB_PCH]) / 4, 0, dh);
             for (k = 0; k < dw - 8; k++) {
                 int32_t h = amp * ((dw - 8) - k) / (dw - 8);
                 if (h <= 0)
