@@ -44,7 +44,14 @@ MEMORY
      * 0x01C76800 unmoved: the legible floors of OP ENV and LFO CURVE added 12 B of XIP, and the DSTYLE pack moved
      * 1 218 B out of .text into the LZ4 blob, which grew the code a little and left the call window at 8 092.
      * The RAM code itself is 3 940 B of what is left here. */
-    RAMTEXT (rwx): ORIGIN = 0x01C7506C, LENGTH = 0x1794   /* (3.3.40) up 1 152 B, length down the same: the three
+    RAMTEXT (rwx): ORIGIN = 0x01C7509C, LENGTH = 0x1764   /* (3.3.40, final) up another 48 B, the last of the window:
+                                                           * cv_pill and cv_row took the XIP code down from 471 120 to
+                                                           * 470 896 B and the reach from 7 932 to 8 156 of the 8 192
+                                                           * the loader needs, so 36 B were still missing and the RAM
+                                                           * code's headroom could give exactly 48: 6 036 - 48 - 3 940
+                                                           * leaves 2 048 B, which is the floor build.py checks. XIP
+                                                           * free 5 074 B. The guard band at 0x01C76800 does not move.
+                                                           * (3.3.40) up 1 152 B, length down the same: the three
                                                            * drawings of ANALOG>CHAR, LOFI>TONE and LOFI>CHAR added
                                                            * 1 840 B of XIP code (graph_lofi_tone 782,
                                                            * graph_analog_chr 534, graph_lofi_chr 524) and the
