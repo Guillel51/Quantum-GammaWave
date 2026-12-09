@@ -60,15 +60,7 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # (run 48211994338), and at 0 the build is byte-for-byte the same as at 1 -- image 579 360 B, XIP code
 # 471 024 B, reach 8 028 B (run 48212473946). So nothing was being inlined at 1, the inliner is the price
 # and not the saving, and 1 is the measured optimum of that curve: keep it, and do not raise it.
-# (ETAPA 1 2026-12-09) THE MACHINE OUTLINER IS THE ONE ICF THIS LINKER CANNOT GIVE US. pi32v2/bin/ld refuses
-# --icf=all (tried here in the 2026-12-07 stage), and the ELF says there is nothing left for it anyway: five
-# byte-identical function bodies (48 B) and zero identical constant objects (build/dupfns2.py, build/dupobj.py
-# over the ac791n artifact). What a linker cannot do at the branch level, the compiler can do at the machine
-# level: -enable-machine-outliner lifts a repeated instruction sequence into one outlined function and calls
-# it from each site. It is off by default for every target but Thumb/AArch64/RISC-V/x86, so the first thing
-# this run has to answer is whether it fires at all on pi32v2: if the image comes back byte-for-byte the same
-# it is inert here and goes out, and if it changes the size only the measured direction decides.
-CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-enable-machine-outliner", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
