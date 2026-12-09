@@ -2111,9 +2111,9 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             str_cpy(cn + str_len(cn), N_NOTE[(uint32_t)bass % 12u], sizeof cn - str_len(cn));
         }
         cv_text(10, 30, &AF_M, named ? cn : nh ? "?" : "--", named ? T_TEXT : T_DIM);
-        cv_text_next(10, 41, &AF_S, "ROOT ", T_MID, named ? N_NOTE[root] : "--", named ? T_TEXT : T_DIM);
-        cv_text_next(58, 41, &AF_S, "BASS ", T_MID, nh ? bs : "--", nh ? T_TEXT : T_DIM);
-        cv_text_next(10, 53, &AF_S, "INV ", T_MID, named ? ARP_INV[inv > 3u ? 3u : inv] : "--",
+        cv_text_next(10, 50, &AF_S, "ROOT ", T_MID, named ? N_NOTE[root] : "--", named ? T_TEXT : T_DIM);
+        cv_text_next(58, 50, &AF_S, "BASS ", T_MID, nh ? bs : "--", nh ? T_TEXT : T_DIM);
+        cv_text_next(10, 62, &AF_S, "INV ", T_MID, named ? ARP_INV[inv > 3u ? 3u : inv] : "--",
                      named ? T_TEXT : T_DIM);
         if (nh) {
             fmt_int(b2, (int32_t)cnt);
@@ -2121,7 +2121,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
         } else {
             str_cpy(b2, "NO KEYS", sizeof b2);
         }
-        cv_text(58, 53, &AF_S, b2, nh ? T_TEXT : T_DIM);
+        cv_text(58, 62, &AF_S, b2, nh ? T_TEXT : T_DIM);
     }
     /* ---- OUTPUT: what the arpeggiator is actually playing, and its next step only when it can be known ---- */
     {
@@ -2137,11 +2137,11 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
                     str_cpy(nv + str_len(nv), " ", sizeof nv - str_len(nv));
                 arp_note_str(nv + str_len(nv), (int32_t)t->arp_ch[k]);
             }
-        cv_text_next(122, 41, &AF_S, "VOICES ", T_MID, nv[0] ? nv : "--", nv[0] ? T_TEXT : T_DIM);
+        cv_text_next(122, 50, &AF_S, "VOICES ", T_MID, nv[0] ? nv : "--", nv[0] ? T_TEXT : T_DIM);
         nx = arp_next_note(t, list, len, m);
         if (nx >= 0) {                                   /* only a mode whose next pick is known beforehand */
             arp_note_str(n, nx);
-            cv_text_next(122, 53, &AF_S, "NEXT ", T_MID, n, T_ACCENT);
+            cv_text_next(122, 62, &AF_S, "NEXT ", T_MID, n, T_ACCENT);
         }
     }
     /* ---- ROUTE: the notes the arp built, with a playhead that is the one sounding ---- */
@@ -2159,26 +2159,26 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             int32_t x = 10 + (int32_t)i * 25;
             char n[6];
             arp_note_str(n, (int32_t)note);
-            cv_rrect(x, 68, 24, 13, 2, on ? T_ACCENT : T_RAISE, T_SURF);
+            cv_rrect(x, 74, 24, 13, 2, on ? T_ACCENT : T_RAISE, T_SURF);
             /* what the synth is sounding THIS step: the note and the three voices are framed on their chips */
             if (note == (uint32_t)t->arp_note || note == (uint32_t)t->arp_ch[0] ||
                 note == (uint32_t)t->arp_ch[1] || note == (uint32_t)t->arp_ch[2]) {
-                cv_rect(x, 68, 24, 1, T_TEXT);
-                cv_rect(x, 80, 24, 1, T_TEXT);
-                cv_rect(x, 68, 1, 13, T_TEXT);
-                cv_rect(x + 23, 68, 1, 13, T_TEXT);
+                cv_rect(x, 74, 24, 1, T_TEXT);
+                cv_rect(x, 86, 24, 1, T_TEXT);
+                cv_rect(x, 74, 1, 13, T_TEXT);
+                cv_rect(x + 23, 74, 1, 13, T_TEXT);
             }
-            cv_text_in(x, 68 + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
+            cv_text_in(x, 74 + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
             /* the clock under the chip: the slot fills as its time runs and the tick is where GATE closes the
              * note. arp_pos and arp_off are the sequencer's own counters, so swing is in them already */
-            cv_rect(x, 81, 24, 2, T_RAISE);
+            cv_rect(x, 87, 24, 2, T_RAISE);
             if (on) {
                 if (gw > 0)
-                    cv_rect(x, 81, gw, 2, T_ACCENT);
+                    cv_rect(x, 87, gw, 2, T_ACCENT);
                 if (t->arp_off) {
                     g = (pos + (int32_t)t->arp_off) * 24 / per;
                     if (g < 24)
-                        cv_rect(x + g, 81, 1, 4, T_TEXT);
+                        cv_rect(x + g, 87, 1, 4, T_TEXT);
                 }
             }
         }
@@ -2194,8 +2194,8 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             kmask |= 1u << (list[i] % 12u);
         if (t->arp_note)
             ksel = 1u << ((uint32_t)t->arp_note % 12u);
-        cv_rect(10, 84, 220, 1, ux_mix(T_BG, T_TEXT, 26));      /* the bed's own foot */
-        scl_keys(t, 12, 88, 216, 22, kmask, kroot, ksel, 1);
+        cv_rect(10, 90, 220, 1, ux_mix(T_BG, T_TEXT, 26));      /* the bed's own foot */
+        scl_keys(t, 12, 93, 216, 19, kmask, kroot, ksel, 1);
     }
     /* the counter: the playhead's place out of the list's length; a mode whose pick cannot be known ahead of
      * time says so instead of inventing a place */
@@ -2206,7 +2206,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     } else {
         str_cpy(q, !len ? (m == AM_TRNS ? "TRNS" : m ? "NO KEYS" : "OFF") : m == AM_CHORD ? "ALL" : "RND", sizeof q);
     }
-    cv_text_r(230, 53, &AF_S, q, (len && cur < len) ? T_MID : T_DIM, T_SURF);
+    cv_text_r(230, 62, &AF_S, q, (len && cur < len) ? T_MID : T_DIM, T_SURF);
     /* ORDER, the one value the header's knobs do not carry: RATE, OCT and GATE are up there already */
     /* (FASE 2 TIPOGRAFÍA) THE ORDER LINE IS GONE AS A WORD. Its value is the ORDER card of the ARP 2 page, and
      * on a 122-row canvas the row it took put the label on the INV row's feet and the chips on its own. The
