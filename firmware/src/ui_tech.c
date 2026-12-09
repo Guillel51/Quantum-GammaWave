@@ -417,7 +417,7 @@ static void tech_rev(void)
          * both from tables and ui.frame: no per-pixel trigonometry, no allocation. */
         int32_t nd = 3 + song.g[G_RRATE] / 32, fr = (int32_t)((ui.frame * (1u + (uint32_t)rev_act / 32u)) & 63u);
         for (i = 0; i < 4; i++) {
-            int32_t x = x0 + 30 + i * 44 + (mod > 64 && i >= 2 ? 10 : 0), k, hh = 30 + size * 55 / 127;
+            int32_t x = x0 + 30 + i * 44 + (mod > 64 && i >= 2 ? 10 : 0), k, hh = 30 + sc127(size, 55);
             int32_t len = clamp(hh * 3 / 2, 20, w - (x - x0) - 8);
             uint16_t sc = heat_col(clamp(200 - i * 22 - damp / 2 + (int32_t)rev_act / 6, 20, 236));
             for (k = 0; k < 6; k++) {                       /* the comb: six teeth, finer as SIZE rises */
@@ -445,7 +445,7 @@ static void tech_rev(void)
             for (pass = 0; pass < 2; pass++)
             for (i2 = 0; i2 < 4; i2++) {
                 int32_t xx = x0 + 30 + i2 * 44 + (mod > 64 && i2 >= 2 ? 10 : 0);
-                int32_t hh2 = 30 + size * 55 / 127;
+                int32_t hh2 = 30 + sc127(size, 55);
                 int32_t len2 = clamp(hh2 * 3 / 2, 20, w - (xx - x0) - 8);
                 int32_t pulse = ((rev_ph + pass * 80) * (3 + i2 + pass)) % (len2 > 0 ? len2 : 1);
                 int32_t yy = base - hh2 - 6 + pulse * (hh2 + 6) / (len2 > 0 ? len2 : 1);
@@ -459,7 +459,7 @@ static void tech_rev(void)
             int32_t i3;
             for (i3 = 0; i3 < 4; i3++) {
                 int32_t xx = x0 + 30 + i3 * 44 + (mod > 64 && i3 >= 2 ? 10 : 0);
-                int32_t hh2 = 30 + size * 55 / 127;
+                int32_t hh2 = 30 + sc127(size, 55);
                 if (xx > x0 && xx < x0 + w)
                     cv_rect(xx - 1, base - hh2 - 8, 3, 2, ux_mix(T_BG, bg_col(245), 60 + (int32_t)rev_act / 5));
             }
@@ -900,8 +900,8 @@ static void tech_dest(const track_t *t, int lfo)
             cv_rrect(px - 2, by + bh / 2 - src * (bh / 2) / 32767 - 2, 5, 5, 2, T_TEXT, T_BG);
         } else {
             static env_ctx_t ec;                     /* 100 B of .bss, filled every draw: no allocation */
-            int32_t at = 4 + t->p[P_ATK] * 50 / 127, de = 6 + t->p[P_DEC] * 50 / 127;
-            int32_t re = 6 + t->p[P_REL] * 60 / 127, su = t->p[P_SUS] * 1000 / 127;
+            int32_t at = 4 + sc127(t->p[P_ATK], 50), de = 6 + sc127(t->p[P_DEC], 50);
+            int32_t re = 6 + sc127(t->p[P_REL], 60), su = sc127(t->p[P_SUS], 1000);
             int32_t ly;
             for (k = 0; k < 3; k++)
                 ec.a[k] = at, ec.d[k] = de, ec.r[k] = re, ec.s[k] = su, ec.t[k] = 44;
@@ -928,7 +928,7 @@ static void tech_dest(const track_t *t, int lfo)
             cv_rrect(rx0, y + 2, 40, 12, 2, *vp ? T_KEY : T_RAISE, T_SURF);
             cv_text_on(rx0 + 5, y + CAP_IN(S, 16), &AF_S, vb, *vp ? T_INK : T_DIM, *vp ? T_KEY : T_RAISE);
             for (k = 0; k < (int32_t)n; k++)
-                dest_glyph(110 + k * 26, y + 14, 18, 11, t->p[P_SUS] * 1000 / 127, k ? T_DIM : T_ACCENT);
+                dest_glyph(110 + k * 26, y + 14, 18, 11, sc127(t->p[P_SUS], 1000), k ? T_DIM : T_ACCENT);
         } else {
             uw = unit[0] ? text_w(&AF_S, unit) : 0;      /* the value, the unit beside it, at the plate's edge */
             if (uw)

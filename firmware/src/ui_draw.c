@@ -1328,7 +1328,7 @@ static __attribute__((noinline)) void draw_columns(void)
         uint32_t lvl = trk_level(song.sel);
         param_format(&TP[P_LEVEL], (int32_t)lvl, val, &unit);   /* (0: OFF) */
         card_mot_of(&TSEL->p[P_LEVEL]);
-        draw_column(0, "LEVEL", val, unit, lvl && !t->p[P_MUTE] ? VAL(0u) : T_DIM, (int32_t)lvl * 1000 / 127, ICON_AUTO);
+        draw_column(0, "LEVEL", val, unit, lvl && !t->p[P_MUTE] ? VAL(0u) : T_DIM, (int32_t)sc127(lvl, 1000), ICON_AUTO);
         param_format(&TP[P_PAN], t->p[P_PAN], val, &unit);
         card_mot_of(&TSEL->p[P_PAN]);
         draw_column(1, "PAN", val, unit, VAL(1u), RATIO(&TP[P_PAN], t->p[P_PAN]), param_icon(&TP[P_PAN], t->p[P_PAN]));
@@ -1488,7 +1488,7 @@ static __attribute__((noinline)) void draw_columns(void)
         else { fmt_int(ho, (int32_t)du); str_cpy(ho + str_len(ho), "/16", 4); }
         draw_column(0, "STEP", sn, "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "OFFSET", mo, "", on && m ? VAL(1u) : T_DIM, on ? (m + 8) * 1000 / 15 : -1, ICON_ORDER);
-        draw_column(2, "REC Q", rq, "%", q < 127 ? VAL(2u) : T_DIM, q * 1000 / 127, ICON_X_PATTERN);
+        draw_column(2, "REC Q", rq, "%", q < 127 ? VAL(2u) : T_DIM, sc127(q, 1000), ICON_X_PATTERN);
         draw_column(3, "HOLD", ho, "", on && du ? VAL(3u) : T_DIM, (int32_t)du * 1000 / 16, ICON_ORDER);
         return;
     }
