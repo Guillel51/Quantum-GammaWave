@@ -1131,8 +1131,8 @@ static __attribute__((noinline)) void graph_dximg(const track_t *t)
         uint16_t c = k < 256 && img ? T_MID : heat_col(60u + l * 22u);   /* (narrowed by DRV DIST FILTER: grey) */
         cv_rect(p < 0 ? x : cx, y + 6, p < 0 ? cx - x : x - cx, 1, c);
         cv_shadow(x - 13, y, 26, 12, 2, c);
-        cv_rrect(x - 13, y, 26, 12, 2, c, T_SURF);
-        cv_text_in(x - 13, y + CAP_IN(S, 13), 26, &AF_S, AB[l], T_INK, c);   /* (FASE 2/3) inside its cell, not 1 px above */
+        /* (FASE 2/3) inside its cell, not 1 px above; (3.3.40) pill and word in one call */
+        cv_pill(x - 13, y, 26, 12, 2, &AF_S, AB[l], CAP_IN(S, 13), T_INK, c, T_SURF);
     }
 }
 
@@ -1937,9 +1937,8 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
         uint16_t fill = on ? (mode == SL_OFF ? T_MID : c) : T_RAISE, ink = on ? T_INK : T_DIM;
         char b[3] = {(char)('1' + i), 0, 0};
         if (i == NTRK) { b[0] = 'F'; b[1] = 'X'; }
-        cv_rrect(x, 74, 26, 16, 4, fill, T_SURF);
         GFX_HOOK_ALIGN(x, 74, x + 26, 90, AL_HV, "SLICER bus chip label centred");
-        cv_text_in(x, 74 + CAP_IN(S, 16), 26, &AF_S, b, ink, fill);
+        cv_pill(x, 74, 26, 16, 4, &AF_S, b, CAP_IN(S, 16), ink, fill, T_SURF);
     }
 }
 /* (FASE 3) ARP: the keys the player is holding, the note the arpeggiator is sounding and the route it
@@ -2469,9 +2468,8 @@ static __attribute__((noinline)) void graph_macros (const track_t *gt, uint16_t 
         }
         cv_rrect(4, y, 232, 27, 3, T_SURF, T_BG);       /* the row's plate (its own ramp); touched, its pill and
                                                           * its gauge take the accent (hot, below) */
-        cv_rrect(10, y + 7, 25, 13, 3, used ? (hot ? T_ACCENT : T_KEY) : T_RAISE, T_SURF);
-        cv_text_in(10, y + 7 + CAP_IN(S, 13), 25, &AF_S, L[i], used ? T_INK : T_MID,
-                   used ? (hot ? T_ACCENT : T_KEY) : T_RAISE);
+        cv_pill(10, y + 7, 25, 13, 3, &AF_S, L[i], CAP_IN(S, 13), used ? T_INK : T_MID,
+                used ? (hot ? T_ACCENT : T_KEY) : T_RAISE, T_SURF);
         fmt_int(vb, v);
         cv_text_on(41, y + 5, &AF_M, vb, used ? c : T_DIM, T_SURF);       /* the value, in the cards' face */
         cv_rrect(gx, y + 10, gw, 7, 1, T_GRID, T_SURF);                  /* the gauge: a track and a fill */
@@ -4056,9 +4054,9 @@ static __attribute__((noinline)) void graph_fm(const track_t *t, uint16_t c)
         uint32_t on = t->p[P_FM1_LEVEL + k * 5u] != 0, fill_c = (car >> k & 1u) && on;
         uint16_t f = k == hop ? T_ACCENT : c, fill = fill_c ? f : T_RAISE;
         cv_shadow(x[k] - 10, y[k], 21, FM_BH, 3, fill);
-        cv_rrect(x[k] - 10, y[k], 21, FM_BH, 3, fill, T_SURF);
         GFX_HOOK_ALIGN(x[k] - 10, y[k], x[k] + 11, y[k] + FM_BH, AL_HV, "DIGITAL operator number in its box");
-        cv_text_in(x[k] - 10, y[k] + CAP_IN(S, FM_BH), 21, &AF_S, b, fill_c ? T_INK : on ? f : T_DIM, fill);
+        cv_pill(x[k] - 10, y[k], 21, FM_BH, 3, &AF_S, b, CAP_IN(S, FM_BH),
+                fill_c ? T_INK : on ? f : T_DIM, fill, T_SURF);
     }
 }
 #endif

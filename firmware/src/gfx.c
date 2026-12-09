@@ -1715,6 +1715,16 @@ static int32_t cv_text_in(int32_t x0, int32_t y, int32_t w, const aafont_t *f, c
 {
     return cv_text_on(x0 + ink_in(f, s, w), y, f, s, fg, bg);
 }
+/* (3.3.40) A PILL AND THE WORD INSIDE IT ARE ONE CALL. Eight badges and chips of the drawing code did
+ * cv_rrect(x, y, w, h, r, fill, edge) and then cv_text_in(x, y + CAP_IN(F, h), w, f, s, ink, fill): two
+ * calls, thirteen arguments, and the second one recomputes the same x and the same w. `cap` is the
+ * CAP_IN the site used. The reach of the RAM code is what this pays for, and it pays per call site. */
+static void cv_pill(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, const aafont_t *f,
+                    const char *s, int32_t cap, uint16_t ink, uint16_t fill, uint16_t edge)
+{
+    cv_rrect(x, y, w, h, r, fill, edge);
+    cv_text_in(x, y + cap, w, f, s, ink, fill);
+}
 
 /* s into d (n bytes), at most maxw px wide: never a smaller font, the end ellipsised. 1 = cut */
 static int text_fit(char *d, uint32_t n, const char *s, const aafont_t *f, int32_t maxw)

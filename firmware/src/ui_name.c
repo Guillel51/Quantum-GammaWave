@@ -371,9 +371,8 @@ static void nm_draw_panel(void)
             char c[2] = {g[i], 0};
             int typed = i == nm.tap, next = i == (nm.tap + 1u) % n;
             uint16_t f = typed ? T_THEME : T_RAISE;
-            cv_rrect(x, 4, 22, 22, 4, f, T_SURF);
             GFX_HOOK_ALIGN(x, 4, x + 22, 26, AL_HV, "name cycling letter in its cell");
-            cv_text_in(x, 4 + CAP_IN(M, 22), 22, &AF_M, c, typed ? T_INK : next ? T_ACCENT : T_TEXT, f);
+            cv_pill(x, 4, 22, 22, 4, &AF_M, c, CAP_IN(M, 22), typed ? T_INK : next ? T_ACCENT : T_TEXT, f, T_SURF);
         }
         cv_text_on(14 + 26 * (int32_t)n, 8, &AF_S, "TAP AGAIN: NEXT", T_MID, T_SURF);
     } else {
@@ -386,9 +385,8 @@ static void nm_draw_panel(void)
         int act = nm.key == i + 1u;
         uint16_t f = act ? T_THEME : T_RAISE;
         const char *g = nm_group(i);
-        cv_rrect(x, y, 26, 20, 4, f, T_SURF);
         GFX_HOOK_ALIGN(x, y, x + 26, y + 20, AL_HV, "name white key letters centred");
-        cv_text_in(x, y + CAP_IN(S, 20), 26, &AF_S, g, act ? T_INK : T_TEXT, f);
+        cv_pill(x, y, 26, 20, 4, &AF_S, g, CAP_IN(S, 20), act ? T_INK : T_TEXT, f, T_SURF);
     }
     for (i = 0; i < 5u; i++) {                         /* the black keys, by name */
         int32_t x = 9 + 45 * (int32_t)i, y = 80;
