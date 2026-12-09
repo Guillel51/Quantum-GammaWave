@@ -35,9 +35,12 @@ están en las tarjetas), y el espacio que dejan lleva los chips y el teclado a s
 
 | pantalla | antes | después | delta |
 |---|---|---|---|
-| HOME 1/5 MAIN | 818 µs | 925 µs | +13 % |
-| HOME 3/5 OVERVIEW | 642 µs | 864 µs | +35 % |
-| MIXER | 678 µs | 850 µs | +25 % |
+| HOME 1/5 MAIN | 818 µs | 821 µs | +0,4 % |
+| HOME 3/5 OVERVIEW | 642 µs | 712 µs | +11 % |
+| MIXER | 678 µs | 764 µs | +13 % |
+
+(El primer intento aplicaba sombra y cresta a toda cara ≥ 15 px y costaba +22 % / +32 %; la cresta se limitó a
+los títulos L y el relieve pasó a ser una función fuera de línea.)
 
 El primer intento aplicaba sombra **y** cresta a toda cara ≥ 15 px y costaba +22 % / +32 %; la cresta se limitó
 a los títulos L y el coste bajó. El relieve se paga en píxeles de texto, no en RAM ni en XIP de datos. La ruta
@@ -45,9 +48,16 @@ de audio, el ISR y el repintado por firma de cada página no cambian: una págin
 
 ## Recursos
 
-El código nuevo son dos llamadas y dos comparaciones (≤ ~150 B de XIP). Dentro de la misma fase se retiraron
-la fila de medidores de ARP y la línea ORDER (código y cadenas), que devuelven parte de ese coste. El número
-neto lo da `target.yml` del commit; se anota cuando el run termina.
+Del `target.yml` (run `48328651907`, commit `db396dd6`): imagen **578 644 B** (5 662 libres), XIP código
+470 756 + constantes 105 204, RAM 4 776 libres. El total baja 128 B respecto del commit anterior porque la
+página ARP perdió su fila de medidores y su línea ORDER.
+
+**El build AC791N está en rojo por un módulo, no por la imagen:** `tests/module_budget.json` da
+`fx + slicer 36 486 / 36 362 B (-124)`. Las pasadas de relieve son código nuevo en el archivo de texto, y el
+reparto por ventanas del presupuesto lo cuenta en esa ventana; el espacio libre de la imagen (5 662 B) no cambia
+el resultado. La regla del proyecto prohíbe subir el tope para tapar el rojo, así que la fase queda **abierta**
+con ese pendiente: hay que liberar ≥ 124 B en esa ventana (los candidatos son el bloque de las cuatro tarjetas
+de `graph_fx` y las tres de módulos, que repiten `ux_ground_at` por tarjeta) o volver a medir el reparto.
 
 ## Verificación
 
