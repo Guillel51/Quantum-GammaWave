@@ -54,6 +54,7 @@ SSTACK_LO, SSTACK_TOP = 0x01C7A100, 0x01C7C000
 NOINIT_LO, NOINIT_LEN = 0x01C7C000, 0x3D50
 RESERVED_LO = 0x01C7FD50       # boot_info, boot-state mailbox, vector table
 
+C1_STACKS = 7168              # .c1_stacks, inside the POOL window (app.ld: `. += 7168`)
 BSS_BUDGET = 96 * 1024
 POOL_SPARE_MIN = 8 * 1024
 LOWBUF_FLOOR = 1024

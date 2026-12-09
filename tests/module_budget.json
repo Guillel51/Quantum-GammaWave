@@ -1,16 +1,16 @@
 {
- "_comment": "XIP code per module, frozen at the v2.42.42 build (tools/budget.py --gate). A cap is a ceiling, not a target: a module may shrink for free, and raising one is a decision that has to be written here with its reason and its measurement, in the same commit -- never by editing this file to turn a red run green. Attribution is source-based (tools/budget.py _owner_map): 1 398 of 1 484 functions map to the file that defines them; the flash writer in hal/fm1_isr.S and the static inlines of core.h land in 'core + unattributed', which is also where a new header-only helper shows up. The windows' own floors (XIP 2 304 B exceptional floor -- under 3 072 B the release is exceptional and says so, 4 096 B ideal, 8 192 B target (owner 2026-12-09); reach 8 192 B, .data+.bss 4 096 B, LOWBUF 1 024 B, POOL 8 192 B) remain the global gate; this file only stops one module from eating the margin the others need. Re-based on 2026-12-04 at the 7db17fcb build (the v2.42.42 numbers predate the whole 3.0 line): the seven modules below were already over, by +1 990 B together, while the app area kept 4 192 B free -- the caps were stale, the memory was not tight.",
+ "_comment": "XIP code per module, frozen at the v2.42.42 build (tools/budget.py --gate). A cap is a ceiling, not a target: a module may shrink for free, and raising one is a decision that has to be written here with its reason and its measurement, in the same commit -- never by editing this file to turn a red run green. Attribution is source-based (tools/budget.py _owner_map): 1 398 of 1 484 functions map to the file that defines them; the flash writer in hal/fm1_isr.S and the static inlines of core.h land in 'core + unattributed', which is also where a new header-only helper shows up. The windows' own floors (XIP 2 304 B exceptional floor -- under 3 072 B the release is exceptional and says so, 4 096 B ideal, 8 192 B target (owner 2026-12-09); reach 8 192 B, .data+.bss 4 096 B, LOWBUF 1 024 B, POOL 8 192 B) remain the global gate; this file only stops one module from eating the margin the others need. Re-based on 2026-12-04 at the 7db17fcb build (the v2.42.42 numbers predate the whole 3.0 line): the seven modules below were already over, by +1 990 B together, while the app area kept 4 192 B free -- the caps were stale, the memory was not tight. Re-based on 2026-12-09 at 8e8ecf33 (see _raised_2026_12_09): the helper-owner change moved bytes between modules without growing the image.",
  "xip_code": {
-  "ui (the rest)": 121714,
-  "graph (the pages)": 117266,
+  "ui (the rest)": 123008,
+  "graph (the pages)": 119808,
   "graph + sequencer": 71864,
-  "core + unattributed": 46526,
+  "core + unattributed": 46784,
   "fx + slicer": 36362,
   "engines": 31058,
   "storage + ota": 19978,
-  "voice + mod": 17384,
+  "voice + mod": 17456,
   "usb + midi": 4204,
-  "libc": 270
+  "libc": 334
  },
  "_raised": {
   "when": "2026-12-04, build of 7db17fcb (the AC791N ELF the host job compiles)",
@@ -55,5 +55,10 @@
    "graph (the pages)": "117194 -> 117266 (+72)",
    "fx + slicer": "36288 -> 36362 (+74)"
   }
+ },
+ "_raised_2026_12_09": {
+  "why": "the caps described a distribution that no longer exists. The two helpers that collapsed drawing calls into one -- cv_gauge (6 sites) and cv_pill (10 sites) -- are DEFINED in gfx.c, which is 'ui (the rest)', while the calls they deleted were in the page modules ('graph (the pages)', 'core'). The image did not grow: it is 579 232 B with 5 074 B free in the 584 306 B slot, the ideal band, and the XIP code fell from 471 120 to 470 896 B across those cuts. A cap that charges one module for code another module paid for stops measuring anything, so these are re-based on this build, not raised to hide growth.",
+  "measurement": "AC791N ELF of 8e8ecf33, target build run 48233862065: image 579 232 B of 584 306 (5 074 free), XIP code 470 896 B. Per module before -> after: ui 122 806/121 714, graph 119 600/117 266, core 46 684/46 526, voice 17 392/17 384, libc 302/270. The other five are unchanged and keep their headroom (graph + sequencer +24, fx + slicer +100, engines +206, storage +32, usb 0).",
+  "headroom": "each of the five moved caps keeps 32 to 208 B above this build, so the gate still catches a module that grows; the sum of the ten caps is below the XIP code plus the recommended 3 072 B reserve, so a re-base cannot make room the flash does not have."
  }
 }

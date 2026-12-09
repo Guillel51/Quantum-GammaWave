@@ -52,6 +52,13 @@ def main():
     src = (ROOT / "tools" / "build.py").read_text(encoding="utf-8")
     ck("build.py imports APP_SLOT instead of keeping one", "APP_SLOT = fm1pkg_make.APP_SLOT" in src)
     ck("budget.py counts the whole area", budget.APP_AREA == memmap.AREA, "%d" % budget.APP_AREA)
+    ck("budget.py's RAM budget is memmap's", budget.memmap.BSS_BUDGET == memmap.BSS_BUDGET, "%d" % budget.memmap.BSS_BUDGET)
+    ck("budget.py's LOWBUF window is the linker's", budget.LOW_CAP == memmap.LOWBUF_HI - memmap.LOWBUF_LO,
+       "%d" % budget.LOW_CAP)
+    ck("budget.py's POOL budget keeps the c1 stacks out of it",
+       budget.POOL_CAP == memmap.POOL_HI - memmap.POOL_LO - memmap.C1_STACKS, "%d" % budget.POOL_CAP)
+    ck("budget.py reads NOINIT's window from memmap", "memmap.NOINIT_LEN" in
+       (ROOT / "tools" / "budget.py").read_text(encoding="utf-8"))
     ck("resource_map uses the slot, not a stock reading", resource_map.app_slot() == memmap.APP_SLOT,
        "%s" % resource_map.app_slot())
 

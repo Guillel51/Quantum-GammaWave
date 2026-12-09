@@ -68,6 +68,10 @@ MODULES = [("engines", ("eng_",)), ("voice + mod", ("voice.c", "mod.c", "drumx_v
            ("storage + ota", ("storage", "ota", "upreset", "up_fm6.c", "fm1_", "fm6_vbank.c", "project.c")),
            ("usb + midi", ("usb.c", "midi_", "console.c")), ("libc", ("libc.c",))]
 CAPS = ROOT / "tests" / "module_budget.json"
+# (2026-12-09) the windows below come from tools/memmap.py: one place, so a check cannot pass against a
+# budget the linker never declared. POOL keeps the 7 168 B .c1_stacks that live inside its window.
+LOW_CAP = memmap.LOWBUF_HI - memmap.LOWBUF_LO
+POOL_CAP = memmap.POOL_HI - memmap.POOL_LO - memmap.C1_STACKS
 
 
 def readelf():
@@ -218,17 +222,17 @@ def table():
          "target": 3072, "ideal": 4096},                  # (FASE 3/7) floor / target / ideal
         {"window": "RAMTEXT (+ reach)", "used": rt_used, "budget": 10416, "free": 10416 - rt_used,
          "reserve": RESERVE["reach"], "ok": reach >= RESERVE["reach"], "reach": reach},
-        {"window": ".data+.bss", "used": ram, "budget": 98304, "free": 98304 - ram,
-         "reserve": RESERVE["ram"], "ok": 98304 - ram >= RESERVE["ram"]},
-        {"window": "LOWBUF", "used": secs[".lowbuf"][1], "budget": 32768,
-         "free": 32768 - secs[".lowbuf"][1], "reserve": RESERVE["lowbuf"],
-         "ok": 32768 - secs[".lowbuf"][1] >= RESERVE["lowbuf"]},
-        {"window": "POOL", "used": secs[".pool"][1], "budget": 320512,
-         "free": 320512 - secs[".pool"][1], "reserve": RESERVE["pool"],
-         "ok": 320512 - secs[".pool"][1] >= RESERVE["pool"]},
-        {"window": "NOINIT", "used": secs[".noinit"][1], "budget": 15696,
-         "free": 15696 - secs[".noinit"][1], "reserve": RESERVE["noinit"],
-         "ok": 15696 - secs[".noinit"][1] >= RESERVE["noinit"]},
+        {"window": ".data+.bss", "used": ram, "budget": memmap.BSS_BUDGET, "free": memmap.BSS_BUDGET - ram,
+         "reserve": RESERVE["ram"], "ok": memmap.BSS_BUDGET - ram >= RESERVE["ram"]},
+        {"window": "LOWBUF", "used": secs[".lowbuf"][1], "budget": LOW_CAP,
+         "free": LOW_CAP - secs[".lowbuf"][1], "reserve": RESERVE["lowbuf"],
+         "ok": LOW_CAP - secs[".lowbuf"][1] >= RESERVE["lowbuf"]},
+        {"window": "POOL", "used": secs[".pool"][1], "budget": POOL_CAP,
+         "free": POOL_CAP - secs[".pool"][1], "reserve": RESERVE["pool"],
+         "ok": POOL_CAP - secs[".pool"][1] >= RESERVE["pool"]},
+        {"window": "NOINIT", "used": secs[".noinit"][1], "budget": memmap.NOINIT_LEN,
+         "free": memmap.NOINIT_LEN - secs[".noinit"][1], "reserve": RESERVE["noinit"],
+         "ok": memmap.NOINIT_LEN - secs[".noinit"][1] >= RESERVE["noinit"]},
     ]
     return {"image": image, "code": code_end - 0x02000120, "rest": image - (code_end - 0x02000120),
             "reach": reach, "voice": voice, "rows": rows, "modules": module_costs(syms), "cpu": cpu(),
