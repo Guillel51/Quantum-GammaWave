@@ -53,10 +53,16 @@ def main():
     names = [n for n, _f, _s in engines]
     check("every engine source is found, with its own name", len(engines) >= 10 and "ADDTV" in names)
     add = dict((n, s) for n, _f, s in engines)
-    # (FASE 1/8) ad_v is the slot arena now: ad_slot() and ad_vc_t, not a static voice array
+    # (FASE 1/8) ad_v is the slot arena now: ad_slot() and ad_vc_t, not a static voice array.
+    # (2026-12-09) ad_slot IS A MACRO, NOT A SYMBOL. ETAPA1_XIP_CPU left it as
+    # `#define ad_slot(vi) ((ad_vc_t *)slot_arena_at(vi))` -- a wrapper with no function body, so it cannot appear in
+    # any symbol table and this check could never pass again on a build: it was asserting a name the tree stopped
+    # emitting. The symbol set stays as it is, and the arena access is asserted where it lives, in the source.
+    _addsrc = (ROOT / "firmware" / "src" / "eng_additive.c").read_text(encoding="utf-8", errors="ignore")
     check("ADDTV declares the symbols the engine is made of",
           {"add_render", "add_block", "add_note_on", "AD_PROF", "AD_PRESETS", "ENG_ADDITIVE",
-           "ad_t", "ad_slot"} <= add["ADDTV"])
+           "ad_t"} <= add["ADDTV"]
+          and "#define ad_slot(vi)" in _addsrc and "slot_arena_at" in _addsrc)
     check("no symbol is claimed by two engines",
           sum(len(s) for s in add.values()) == len(set().union(*add.values())))
     check("an engine's set carries no header static (trk, song, TSEL)",

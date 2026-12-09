@@ -179,7 +179,13 @@ int main(void)
                     for (uint32_t i = 0; i < W * H; i++) ref[i] = bg;
                     e0 = ref_text(3, 2, F[f], STR[s], fg, bg);
                     cv_begin(W, H, bg);
-                    e1 = cv_text(3, 2, F[f], STR[s], fg);
+                    /* (v3.3.40) THE FACE, NOT THE RELIEF. cv_text now draws a shadow under every M and L word and a
+                     * crest over every L title (the 3D pass, gfx.c cv_text_depth), so comparing cv_text with a
+                     * single-pass reference compared decoration with rasterisation: 1 735 538 pixels "differed" in
+                     * 2026-12-09 with the glyphs themselves identical. This test's subject is the pen, the kerning
+                     * and the coverage ramp, which is cv_text_face -- the one pass the reference restates. The relief
+                     * is measured where it belongs: the render sweep and its alignment lint. */
+                    e1 = cv_text_face(3, 2, F[f], STR[s], fg, bg, 0, 0);
                     bad_pen += e0 != e1;
                     for (uint32_t i = 0; i < W * H; i++) {
                         uint16_t a = swap16(cv_px[i]), b = ref[i];

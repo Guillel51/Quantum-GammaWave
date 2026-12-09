@@ -1658,15 +1658,18 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
  * truest and no glyph is a whole step from its true place (tools/aa_raster.py, text_spacing_test.py).
  * A glyph with one phase (its phases share one bitmap: figures and .) sits at the rounded pen, as when it
  * is drawn alone at text_w of what precedes it (ui_draw.c roll_text). */
-static uint8_t cv_quiet;                   /* the depth passes: their box is the face's, the lint reads it once */
 /* (FASE 2 TIPOGRAFÍA) THE FACE, WITHOUT ITS DEPTH. Every text in the firmware ends up in cv_text_flags, so the
  * volume is added once there instead of at a thousand call sites: this function is the old body (the face at the
  * pen it was given), and cv_text_flags paints the crest and the shadow around it. */
+/* (v3.3.40) `silent`: the depth passes have the face's own box and must not report it twice. It was a file-static
+ * flag and it cost 16 B of .bss -- the flag itself is 4 B, and making room for a variable that two functions now
+ * touch un-merged a group the compiler had folded away, so tests/xip_gate.py saw .bss grow 92 616 -> 92 632 with no
+ * new data in the image. An argument says the same thing and allocates nothing. */
 static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
-                            uint32_t flags)
+                            uint32_t flags, int silent)
 {
     int32_t b[4], pen = text_run(x, y, f, s, ramp(fg, bg, 0), b);
-    if (GFX_HOOKS && !cv_quiet && b[2] > b[0]) {
+    if (GFX_HOOKS && !silent && b[2] > b[0]) {
         int32_t y0 = b[1], y1 = b[3];
         if (b[0] < 0 || b[2] > (int32_t)cv_w || y0 + cv_oy < cv_cy0 || y1 + cv_oy > cv_cy1)
             flags |= 2u;                             /* cut by the canvas */
@@ -1700,12 +1703,9 @@ static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char 
 static __attribute__((noinline)) void cv_text_depth(int32_t x, int32_t y, const aafont_t *f, const char *s,
                                                     uint16_t fg, uint16_t bg)
 {
-    uint8_t q = cv_quiet;
-    cv_quiet = 1;
-    cv_text_face(x + 1, y + 1, f, s, ux_mix(fg, bg, 78), bg, 0);
+    cv_text_face(x + 1, y + 1, f, s, ux_mix(fg, bg, 78), bg, 0, 1);
     if (f->h >= 26)
-        cv_text_face(x, y - 1, f, s, ux_mix(fg, ux.text, 45), bg, 0);
-    cv_quiet = q;
+        cv_text_face(x, y - 1, f, s, ux_mix(fg, ux.text, 45), bg, 0, 1);
 }
 /* (measured) .. AND THE WRAPPER IS ONE COPY TOO. Inlined, each call site carried the branch and the call, and the
  * fx + slicer window -- which files fx.c, slicer.c and pfx.c own -- went 172 B over the size it had before this
@@ -1715,7 +1715,7 @@ static __attribute__((noinline)) int32_t cv_text_flags(int32_t x, int32_t y, con
 {
     if (f->h >= 15)
         cv_text_depth(x, y, f, s, fg, bg);
-    return cv_text_face(x, y, f, s, fg, bg, flags);
+    return cv_text_face(x, y, f, s, fg, bg, flags, 0);
 }
 static int32_t cv_text_on(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
 {

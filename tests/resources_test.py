@@ -17,6 +17,10 @@ wherever the target has not been built):
 """
 import json
 import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+import memmap as _memmap  # noqa: E402  (3.3.40: the one place the flash map is stated)
 import subprocess
 import sys
 
@@ -54,8 +58,14 @@ def main():
           isinstance(ram.get("data_bss"), int) and ram["data_bss"] <= 96 * 1024)
     check("the map reports the pool headroom (%s B, floor %s)" % (pool.get("spare"), pool.get("floor")),
           isinstance(pool.get("spare"), int) and pool["spare"] >= 8 * 1024)
-    check("the map reads the app slot from web/fm1pkg.js (%s B)" % flash.get("app_slot"),
-          flash.get("app_slot") == 0x8E7BC)
+    # (2026-12-09) THIS CHECK DEMANDED THE BUG. It wanted 0x8E7BC, the app.bin of the vendor's V1.5 firmware, which
+    # is what tools/resource_map.py used to read out of web/fm1pkg.js and print as "an app slot of 583 612 B": every
+    # free-XIP figure it published was 694 B short and its floor was checked against the wrong budget
+    # (docs/RELEASE_POLICY.md, "Una sola verdad"). 3.3.40 moved the slot to tools/memmap.py; this test kept asking for
+    # the old constant, so it failed the moment the map was correct. It asks memmap now, and it refuses the vendor's
+    # number, so the two cannot drift back together.
+    check("the map reads the app slot from tools/memmap.py (%s B)" % flash.get("app_slot"),
+          flash.get("app_slot") == _memmap.APP_SLOT and flash.get("app_slot") != 0x8E7BC)
 
     # the exp2 storage, by symbol: 2046 B of int16 differences in .text, 4100 B of points in .bss
     readelf = None
