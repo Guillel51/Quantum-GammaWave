@@ -63,6 +63,23 @@ def main():
           {"add_render", "add_block", "add_note_on", "AD_PROF", "AD_PRESETS", "ENG_ADDITIVE",
            "ad_t"} <= add["ADDTV"]
           and "#define ad_slot(vi)" in _addsrc and "slot_arena_at" in _addsrc)
+    # (2026-12-09) THE SOURCE AND THE BUILD AGREE ABOUT ADDTV. The check above reads eng_additive.c, so it can
+    # only say that the names are still defined there; the AC791N link is what decides which of them survive.
+    # ad_gains() was defined and called by nobody after the page moved to ad_motion(), the link discarded it, and
+    # engine_size attributed 12 symbols to ADDTV while the source declared 13 -- a bare FAIL with no name on it.
+    # When the build's symbol table is here (./build.sh writes build/felucca.syms; CI's host job has none) the
+    # same set is looked up in it and a lost symbol is printed by name.
+    _syms = ROOT / "build" / "felucca.syms"
+    if _syms.exists():
+        _elf = {s.name for s in E.parse_syms(_syms.read_text(errors="replace"))}
+        _lost = sorted(add["ADDTV"] - _elf)
+        if _lost:
+            print("ADDTV: the source declares %d symbols, the AC791N ELF is missing %s"
+                  % (len(add["ADDTV"]), ", ".join(_lost)))
+        check("every ADDTV symbol the source declares is in the AC791N ELF", not _lost)
+    else:
+        print("%-78s %s" % ("every ADDTV symbol the source declares is in the AC791N ELF",
+                            "skip (no build/felucca.syms)"))
     check("no symbol is claimed by two engines",
           sum(len(s) for s in add.values()) == len(set().union(*add.values())))
     check("an engine's set carries no header static (trk, song, TSEL)",

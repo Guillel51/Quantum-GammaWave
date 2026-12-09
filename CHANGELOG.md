@@ -22,6 +22,26 @@ host el arranque es silencioso, en el panel real falta la prueba.
 - el nombre de página del pie gana una regla encendida de su propio ancho, y la tarjeta cuyo knob gira enciende
   su filo superior mientras el valor se mueve.
 
+**ADDTV: el simbolo que el link ya habia soltado.** `ad_gains()` seguia definida en `eng_additive.c` y ya nadie la
+llamaba desde que la pagina usa `ad_motion()`: el link de AC791N la descartaba, asi que `engine_size` contaba 12
+simbolos para ADDTV contra los 13 que declaraba la fuente. Se quita la definicion (0 B recuperados: el linker ya
+la habia dejado fuera) y `tests/engine_size_test.py` compara ahora la fuente con `build/felucca.syms` y nombra el
+simbolo perdido en vez de fallar a secas. `ADDTV 1672 B XIP / 214 B .bss / 12 symbolos` en el ELF de `f63dbafe`.
+
+**La cache de rampas de texto, 40 ranuras y la curva en la clave.** Con 26 ranuras el barrido marcaba 3 hallazgos
+(PRESETS 31, MIXER 34, FX 35 rampas rehechas por cuadro). Con 40 son 0. Y la clave no incluia la curva
+(`ux.light`/bold): una pagina que cambia de curva entre dos textos del mismo par podia recibir la rampa de la
+otra, y cual recibia dependia de si la ranura seguia en la cache; el cuadro `QUANTUM_EDIT_12_8` lo mostraba. La
+clave lleva la curva y ese cuadro queda rebasado.
+
+**Grabar un acorde: el primer release soltaba el TIE.** Levantar una tecla de un acorde sostenido deshacia el
+TIE que el acorde acababa de escribir (el restore de "soltado temprano" corria con cada tecla, no con el grupo
+cerrado): el acorde de dos teclas terminaba NOTE / REST / TIE. Ahora decide `rdq[].on`, la cuenta de pulsaciones
+que siguen abajo.
+
+**La capa REC, en su mapa de 3.3.39.** F3 limpia la toma, G3 limpia la automatizacion y A3 es CLICK; el test
+seguia pulsando G3 para CLICK.
+
 **El arranque, con el numero de version mas chico.** La linea de version del splash estaba en AF_M (15 px), la
 misma altura que el rotulo; pasa a AF_S (12 px) y dos pixeles mas abajo, asi la regla mantiene su aire. La
 tagline no cambia. `tests/ui_pixels.txt` se re-basa completo en este commit (venia de v3.3.39 y no se habia

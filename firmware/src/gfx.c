@@ -1105,7 +1105,7 @@ static const uint8_t CURVE_BOLD[16] = {0, 62, 96, 126, 152, 175, 195, 212, 227, 
  * remember them: 20 slots are 760 B of the 11 KiB of RAM the linker leaves free, and no byte of XIP (the
  * modulo is a constant). Output is untouched by construction -- a cache hit returns the very array a rebuild
  * would have written, which is what the golden renders check. */
-#define NRAMP 26u
+#define NRAMP 40u
 /* (2.39.0) 20 WAS TOO SMALL ONCE THE GLYPH WAS PAINTED. The three bands of an icon (icons.c cv_icon_bands) ask
  * for three ramps per (ink, ground) pair -- the lit top, the body and the foot -- where the flat pass asked for
  * one, and PRESETS and MIXER went from 17 to 22 pairs: the sweep found the cache thrashing (2 findings, 22
@@ -1130,6 +1130,12 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg, uint16_t hot)
 {
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
     const uint8_t *cv = cv_bold ? CURVE_BOLD : ux.light ? CURVE_LIGHT : CURVE_DARK;
+    /* (v3.3.40) THE CURVE IS PART OF THE KEY. The lookup compared (fg, bg, hot, bold) and the ramp is built from
+     * CURVE_BOLD, CURVE_LIGHT or CURVE_DARK: a page that flips ux.light between two texts of the same pair could
+     * be handed the other curve's ramp, and which one it got depended on whether the slot was still in the cache
+     * -- the EDIT page's 12/8 frame painted one glyph differently with 26 slots and with 40. The key carries the
+     * curve now, so a ramp is only ever reused by the curve that built it. */
+    const uint8_t ckey = (uint8_t)(cv_bold | (ux.light ? 2u : 0u));
     uint32_t i, a, k;
     uint16_t *v;
     if (fg == bg)                                /* MONO: DIM on a RAISE well (one grey): black, recessed */
@@ -1140,7 +1146,7 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg, uint16_t hot)
         rc.n = rc.next = 0;
     }
     for (i = 0; i < rc.n; i++)
-        if (rc.fg[i] == fg && rc.bg[i] == bg && rc.hot[i] == hot && rc.bold[i] == cv_bold)
+        if (rc.fg[i] == fg && rc.bg[i] == bg && rc.hot[i] == hot && rc.bold[i] == ckey)
             return rc.v[i];
     i = rc.next;
     gfx_ramp_builds++;
@@ -1150,7 +1156,7 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg, uint16_t hot)
     rc.fg[i] = fg;
     rc.bg[i] = bg;
     rc.hot[i] = hot;
-    rc.bold[i] = cv_bold;
+    rc.bold[i] = ckey;
     v = rc.v[i];
     for (a = 0; a < 16u; a++) {
         uint32_t out = 0;

@@ -57,7 +57,7 @@ typedef struct {                  /* per part, once per block (add_block) */
     uint32_t eph;                 /* (CHARACTER) EVOLVE: the slow sine that walks the spectrum */
 } ad_trk_t;
 
-/* (ETAPA 8) the walked spectrum: add_block() and the page both call it (defined below with ad_gains' place) */
+/* (ETAPA 8) the walked spectrum: add_block() and the page both call it (the block's own maths, below) */
 int32_t ad_motion(const track_t *t, int32_t *g);
 
 typedef struct {                  /* per voice, keyed by pool slot (as WHEEL's drw_v): 68 B */
@@ -139,12 +139,13 @@ static void add_block(track_t *t)
     (void)ad_motion(t, T->g);
 }
 
-/* the eight gains at SPECTRUM's own place, without EVOLVE's walk: what the UI draws (ui_graph.c ag_gains) */
-void ad_gains(const int16_t *p, uint32_t part, int32_t *g)
-{
-    ad_shape(p, (uint32_t)(part % NPART), clamp(p[P_E0], 0, 127) * (AD_NP - 1), g);
-}
-
+/* (v3.3.40) ad_gains() IS GONE, AND THE ELF HAD ALREADY LET IT GO. It was "the eight gains at SPECTRUM's own
+ * place, without EVOLVE's walk", written for the page that drew a still spectrum; when the page moved to
+ * ad_motion() (below) it kept the place the block is playing, and nothing called ad_gains any more. The AC791N
+ * link discarded it, so engine_size attributed 12 symbols to ADDTV while the source still declared 13, and the
+ * symbol it was missing was this one. Removing the definition recovers no byte -- the linker had already dropped
+ * it -- and it is what lets "each engine claims exactly its own bytes" stay true on both sides.
+ */
 /* (ETAPA 8) SPECTRAL MOTION: THE EIGHT GAINS THE BLOCK IS PLAYING, EVOLVE's walk included.
  *
  * ad_gains() answers for SPECTRUM alone, which is what a still page needed; with EVOLVE anywhere below 127 the

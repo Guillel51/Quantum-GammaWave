@@ -969,7 +969,11 @@ static void rec_release(track_t *t, uint32_t note)
     t->rh_n = (uint8_t)k;                           /* an emptied list is not the same as a closed group: a key
                                                      * pressed twice empties its slot on the first release, and
                                                      * rdq[].on (below) is what says a press is still down */
-    if (t->rh_ties && seq_src(t, t->seq_idx) == t->rh_last &&
+    /* (v3.3.40) THE EARLY RELEASE IS THE GROUP'S, NOT ONE KEY'S. This restore ran on every release, so lifting one
+     * key of a held chord before the middle of the step it had just tied took that tie away again: the two-key
+     * chord of tests/hostsim.c ended NOTE / REST / TIE instead of NOTE / TIE / TIE. rdq[].on counts the presses
+     * still down (a key pressed twice keeps its slot), so it is what says the group has closed. */
+    if (!rdq[trk_index(t)].on && t->rh_ties && seq_src(t, t->seq_idx) == t->rh_last &&
         t->seq_pos < step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) / 2u)
         t->step[t->rh_last] = t->rh_bak;            /* released early in it: not held into this step */
     if (!rdq[trk_index(t)].on && rdq[trk_index(t)].slen) {

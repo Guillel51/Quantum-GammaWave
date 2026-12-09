@@ -9046,16 +9046,16 @@ static int test_rec_layer(void)
         static const char *const NM[3] = {"CLICK REC", "CLICK ON", "CLICK OFF"};
         static const uint32_t WANT[3] = {1, 2, 0};
         for (i = 0; i < 3u; i++) {
-            key_down(white(1)); frame(); key_up(white(1)); frame();
+            key_down(white(2)); frame(); key_up(white(2)); frame();   /* (3.3.39) CLICK is A3: F3 and G3 clear */
             ok &= menu_rec(0) == WANT[i] && msg_is(NM[i]) && !gates() &&
                   str_eq(menu_vname(MI_CLICK, menu_rec(0)), rl_name(0, rp_get(RL_F[0])));
         }
-        key_down(white(2)); frame(); key_up(white(2)); frame();   /* A3: nothing now */
         key_down(white(3)); frame(); key_up(white(3)); frame();   /* B3: nothing now */
+        key_down(white(4)); frame(); key_up(white(4)); frame();   /* C4: nothing now */
     }
     ok &= ui_rec_prefs == 0u;                           /* (round: as it was; A3 B3 changed nothing) */
     bad += check("REC + G3 CLICK OFF>REC>ON: MENU's values; A3 B3 nothing (COUNT-IN, LEVEL: MENU)", ok);
-    key_down(white(1)); frame(); key_up(white(1)); frame();        /* CLICK REC */
+    key_down(white(2)); frame(); key_up(white(2)); frame();        /* CLICK REC (A3) */
     ok = click_mode == 1u && lys.rp_dirty;
     rec_up();
     ok &= !ui.layer && !lys.rp_dirty;                  /* (closed: settings_save) */
@@ -9082,8 +9082,8 @@ static int test_rec_layer(void)
     my_steps(&trk[1]);
     memcpy(before, trk[1].step, sizeof before);
     rec_down(); frames(512);
-    key_down(white(1)); frame(); key_up(white(1)); frame();
-    key_down(white(0)); frame(); key_up(white(0)); frame();
+    key_down(white(2)); frame(); key_up(white(2)); frame();        /* CLICK ON (A3) */
+    key_down(white(0)); frame(); key_up(white(0)); frame();        /* CLEAR the take (F3) */
     ok = seq_is_empty(&trk[1]) && click_mode == 1u;
     press(B_OCTDN);
     ok &= seq_is_empty(&trk[1]) && click_mode == 1u && !msg_is("REC PUT BACK") && song.octave == 0 &&
@@ -9097,7 +9097,7 @@ static int test_rec_layer(void)
     my_steps(TSEL);
     rec_down(); frames(512);
     {
-        uint32_t a = leds_at(0), b = leds_at(250), w0 = 1u << white(0), w1 = 1u << white(1);
+        uint32_t a = leds_at(0), b = leds_at(250), w0 = 1u << white(0), w1 = 1u << white(2);   /* CLEAR (F3), CLICK (A3) */
         ok = ((a ^ b) & (w0 | w1)) == (w0 | w1) && !(a & b) && !((a | b) & ~(w0 | w1));
         rp_put(RP_CLICK, 2);
         a = leds_at(0); b = leds_at(250);

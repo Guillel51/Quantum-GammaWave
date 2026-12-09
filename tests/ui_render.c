@@ -4122,10 +4122,9 @@ int main(int argc, char **argv)
         for (i = 0; i < 1000000u; i++) { ad_t[0].eph = i * 4096u; ad_motion(t, g); }
         printf("ad_motion  %6.1f ns/call (1e6 calls, host x86 cc -O1)\n",
                (double)(clock() - t0) * 1e9 / (double)CLOCKS_PER_SEC / 1e6);
-        t0 = clock();
-        for (i = 0; i < 1000000u; i++) ad_gains(t->p, 0, g);
-        printf("ad_gains   %6.1f ns/call (the still spectrum it replaces)\n",
-               (double)(clock() - t0) * 1e9 / (double)CLOCKS_PER_SEC / 1e6);
+        /* (v3.3.40) THE COMPARISON AGAINST ad_gains() IS GONE WITH IT. It was the still spectrum the page drew
+         * before ad_motion(), and nothing in the firmware called it any more: the AC791N link discarded it,
+         * so the bench was timing a symbol no build carries and no player hears. */
         set_engine_of(t, 7);
         drw_bars(t->p, drw_t[0].g);
         t0 = clock();
