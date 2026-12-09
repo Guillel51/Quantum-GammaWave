@@ -22,6 +22,13 @@ host el arranque es silencioso, en el panel real falta la prueba.
 - el nombre de página del pie gana una regla encendida de su propio ancho, y la tarjeta cuyo knob gira enciende
   su filo superior mientras el valor se mueve.
 
+**El emblema de DELAY, con la fase del repeat.** El emblema tomaba su fase de `ui.frame`, el contador de
+cuadros, y por eso la caminata de ocho cuadros del badge cambiaba sólo el calor: dos cuadros caían en el mismo
+color y `--fxicons` marcaba "el badge cambia 0..68 px". `fx_emblem_ph()` acepta la fase y la página DELAY le pasa
+la del repeat que dibuja (`fx_dly_gen`/`fx_dly_frac`, cuatro pasos de fracción por muesca) más el reloj de audio;
+un bus callado sigue quieto. Los ocho cuadros difieren (0..92 px), sin tocar el umbral y sin saturar el extremo
+brillante.
+
 Coste medido en el host (`--cost`, mejor de 30 cuadros, x86): HOME **818 a 821 µs (+0,4 %)**, OVERVIEW
 **642 a 710 µs (+10,5 %)**, MIXER **678 a 687 µs (+1,3 %)**. El primer intento, con sombra y cresta en toda cara
 de 15 px o más, costaba +22 % y +32 %: por eso la cresta es sólo de los títulos.

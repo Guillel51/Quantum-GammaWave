@@ -31,6 +31,8 @@ static int32_t graph_ht = 100;
 /* (v2.42.11) ui_tech.c is compiled into this file (see the include at the end), and its FX badges live there; the
  * chorus sweep draws its own badge now, so the declaration has to come before the use. */
 static void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl);
+/* (v3.3.40) the same badge, with the phase of the repeat it draws instead of the frame counter */
+static void fx_emblem_ph(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl, int32_t ph);
 #include "rowb.h"                              /* JIANT FM's organic line art (drawn by code) */
 #include "ui_fm6op.c"                                /* (0.6.10, from Felucca 1.5) EDIT > OPERATOR, OP ENV, OPERATOR 2 */
 static uint16_t heat_col(int32_t v);
@@ -6255,10 +6257,15 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
      * pixels that moved on a still page (tests/ui_render.c --dlyanim measured them at [211,85]-[221,95]).
      * The heat is the repeat the bus is on; with nothing sounding there is no repeat, and the badge is lit by
      * its own geometry at rest. */
-    fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
-              live && song.g[G_DMIX] > 0
-                  ? clamp(90 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 18u >> 8), 0, 255)
-                  : 0);
+    fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
+                 live && song.g[G_DMIX] > 0
+                     ? clamp(90 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 18u >> 8), 0, 255)
+                     : 0,
+                 /* (v3.3.40) the phase is the repeat's own: 4 fraction steps are one notch of the 64 the emblem
+                  * reads, so the eight-frame walk of the delay page moves the light instead of recolouring it */
+                 live && song.g[G_DMIX] > 0   /* a silent bus: the badge's geometry at rest, no idle motion */
+                     ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
+                     : 0);
 }
 
 /* (FASE 1 FX, 2026-12-06) DLY 3: THE SAME BUS FROM ABOVE. This page carries the MODEL (ANALOG / DIGITAL,
@@ -6329,9 +6336,12 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
                 cv_frame(bx + i, cy - q / 2, q, q, ux_mix(T_BG, heat_col(heat), 80));
         }
     }
-    fx_emblem(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,
-              (live || fx_vu[4] > 0) ? (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767 : 0);   /* (MINI FASE FX) same: a
-                                                                                          * silent bus, a still badge */
+    fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,
+                 (live || fx_vu[4] > 0) ? (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767 : 0,
+                 (live || fx_vu[4] > 0)       /* (MINI FASE FX) same: a
+                  * silent bus, a still badge */
+                     ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
+                     : 0);
 }
 
 /* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the

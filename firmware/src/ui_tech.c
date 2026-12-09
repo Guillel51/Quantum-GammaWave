@@ -63,9 +63,15 @@ static void tk_plate(int32_t x, int32_t y, int32_t s)
      * bars crossing the badge, and the badge's own drawing (the CLOUD's blobs, the SPRING's coil) sat between
      * them like a sandwich. Rendered, compared against the old one, rejected: the plate keeps its single line. */
 }
-static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl)
+/* (v3.3.40) THE BADGE'S PHASE CAN COME FROM THE MUSIC. `ph` was `ui.frame & 63`, the frame counter, and a page that
+ * redraws without the counter moving drew the same badge twice: the DELAY page's eight-frame walk changed only the
+ * heat, and one pair of frames landed on the same colour, so tests/ui_render.c --fxicons reported "the badge
+ * changes 0..68 px". The delay badge is now handed the phase of the repeat it is drawing (fx_dly_gen/fx_dly_frac),
+ * which is the quantity the plate is about; every other caller keeps the frame counter through fx_emblem(). */
+static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl,
+                                                  int32_t ph)
 {
-    int32_t i, k, c = s / 2, hot = clamp(lvl, 0, 255), ph = (int32_t)(ui.frame & 63u);
+    int32_t i, k, c = s / 2, hot = clamp(lvl, 0, 255);
     tk_plate(x, y, s);                                                          /* its plate, lit and shaded */
     switch (kind) {
     case 1:                                                      /* SPRING: the coil, the pulse on it */
@@ -280,6 +286,12 @@ static __attribute__((noinline)) void fx_emblem(int32_t x, int32_t y, int32_t s,
     }
 
     }
+}
+
+/* the frame counter's phase, for the pages that have no other clock to hand */
+static void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl)
+{
+    fx_emblem_ph(x, y, s, kind, lvl, (int32_t)(ui.frame & 63u));
 }
 static void tk_axes(int32_t x0, int32_t y0, int32_t x1, int32_t y1)   /* a plot's frame: corner ticks, the axes */
 {
