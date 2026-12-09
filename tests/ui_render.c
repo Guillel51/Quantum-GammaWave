@@ -3584,6 +3584,7 @@ static int fxicons_main(void)
                 if (e < lo) lo = e;
                 if (e > hi) hi = e;
                 moved += e;
+                if (getenv("QG_FXDBG")) printf("   %s frame %u: %u px\n", DLYS[d], h, e);
                 an_shot();
             }
             printf("fxanim: %s: the badge changes %u..%u px between consecutive frames\n", DLYS[d], lo, hi);
