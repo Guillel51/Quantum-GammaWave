@@ -109,6 +109,9 @@ fi
 run "panel_table_test" python3 tests/panel_table_test.py
 run "preset_categories_test" python3 tests/preset_categories_test.py
 run "gate_test" python3 tests/gate_test.py
+# (2026-12-09) the publishing gate itself: which run counts as the host suite's evidence, and what a
+# release commit may carry on top of the record. Pure decisions, no network.
+run "host_suite_gate_test" python3 tests/host_suite_gate_test.py
 if command -v node >/dev/null 2>&1; then
     run "web/test_web.mjs" node web/test_web.mjs
     run "web/test_backup.mjs" node web/test_backup.mjs

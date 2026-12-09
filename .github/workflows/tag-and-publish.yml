@@ -69,6 +69,28 @@ jobs:
           QG_RELEASE_APPROVED: ${{ vars.QG_RELEASE_APPROVED }}
         run: python3 tools/release_gate.py "${{ steps.ver.outputs.version }}" "${QG_RELEASE_APPROVED:-false}"
 
+      # AGENTS.md §4 again, from the other side: publishing was possible for any package the tree happened to
+      # carry, green suite or not. This job cannot wait for a run of its OWN commit -- the release set is pushed
+      # with GITHUB_TOKEN and such a push starts no workflow, so the wait could only time out (the circular
+      # block). It reads the record `release package` committed, asks the API again that the run really passed
+      # for that exact SHA, checks the package's build manifest names that commit, and requires that this commit
+      # differs from it only in the paths the release sync writes. Same sources, same tests: no cycle.
+      - name: the host suite of the tree that carries this package is green
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.version }}"
+          if git ls-remote --tags origin "refs/tags/$V" | grep -q . && gh release view "$V" >/dev/null 2>&1; then
+            echo "::notice::$V is already tagged and released: nothing is published for the first time, and a"
+            echo "::notice::record that did not exist when it shipped cannot block a re-run of it"
+            exit 0
+          fi
+          python3 tools/host_suite_gate.py verify \
+            --record release/host-suite.json \
+            --manifest "release/build-manifest-${V}.json" \
+            --guard-diff
+
       - name: the package for that version is here and verifies
         run: |
           set -euo pipefail

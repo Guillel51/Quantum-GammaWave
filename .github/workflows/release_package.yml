@@ -40,7 +40,8 @@ jobs:
   package:
     name: build the release package the tree's version names, and commit the release set
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    # 70 was the build alone; the suite gate waits for a run that overlaps it, so the ceiling covers both
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,6 +123,20 @@ jobs:
           fi
           tail -5 /tmp/emu-build.log
 
+      # AGENTS.md §4: a build is not a test. This workflow can compile any tree, so until now a red host suite
+      # shipped as long as the artefact built. The gate runs HERE and not before the build on purpose: the build
+      # takes 25-35 min and `host tests` takes ~37, so they overlap and the wait below is the short remainder.
+      # `host tests` needs nothing from this workflow (NO_PACKAGE=1), so the dependency runs one way and there is
+      # no cycle: the only thing waited for is a run of THIS commit, started by the same push.
+      - name: the host suite of this commit is green before a package exists
+        id: suite
+        if: steps.done.outputs.skip == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 tools/host_suite_gate.py wait --commit "$GITHUB_SHA" --record release/host-suite.json --max-minutes 50
+
       - name: the release set, from the build
         if: steps.done.outputs.skip == '0'
         run: |
@@ -139,6 +154,9 @@ jobs:
           # the package and its manifest are the point; a build that writes anything else is not committed
           git status --short | grep -vE '^ M (release/|site/|CHANGELOG|docs/|build/)' || true
 
+      # `release/host-suite.json` names the commit and the run that passed, and it is committed beside the
+      # package: `tag and publish` cannot start a run of its own commit (a GITHUB_TOKEN push starts no
+      # workflow), so that record plus the diff guard is what lets it open without a wait, and without a cycle.
       - name: commit the release set and push it
         if: steps.done.outputs.skip == '0'
         run: |
@@ -171,6 +189,8 @@ jobs:
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
           test -s "${{ steps.ver.outputs.package }}" || { echo "::error::${V} has no package on main: nothing to tag"; exit 1; }
+          # the tag job opens on this record: no green host suite of this commit, no tag
+          test -s release/host-suite.json || { echo "::error::release/host-suite.json is missing: ${V} has no host suite evidence"; exit 1; }
           code=$(curl -s -o /tmp/dispatch.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer ${{ github.token }}" \
             -H "Accept: application/vnd.github+json" \
