@@ -2791,12 +2791,12 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
         for (q = 1; q < lv; q++)
             cv_rect(x0 - 4, mid - (q - lv / 2) * st, 216, 1, ux_mix(T_BG, T_TEXT, 26 + mask / 4));
     }
-    /* the reference: the sine as it arrives, before the fold -- VIB moves it, BEND folds the lit one away from it */
-    for (i = 0; i <= 216; i += 2) {
+    /* the reference: the sine as it arrives, before the fold -- one point every 3 px is enough to read it, and three
+     * points a pixel cost 216 calls of what the body below already says */
+    for (i = 0; i <= 216; i += 3) {
         int32_t u = osc_sine(ph) * amp / 32768;
-        if (i)
-            cv_rect(x0 + i, mid - u, 1, 1, ux_mix(T_BG, c, 60));
-        ph += inc * 2u;
+        cv_rect(x0 + i, mid - u, 1, 1, ux_mix(T_BG, c, 60));
+        ph += inc * 3u;
     }
     ph = 0;
     for (i = 0; i <= 216; i++) {                        /* the path itself: fold, word, wobble and drift */
@@ -2848,20 +2848,14 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
     for (k = 0; k < bits; k++)
         cv_rect(PANEL_X0 + 8, fl - 3 - k * 46 / (bits > 0 ? bits : 1), 46, 2,
                 ux_mix(T_BG, c, 80 + k * 40 / (bits > 0 ? bits : 1)));
-    {
-        int32_t ph = 0, st = 0, py = mid, x, w = 158, x1 = x0 + 64;
-        for (x = 0; x <= w; x++) {
-            int32_t y = mid + 22 - (st < 3 ? st : 5 - st) * 11;
-            if (x) {
-                cv_rect(x1 + x, y, 1, fl - y, ux_mix(T_BG, c, 26));
-                cv_line_t(x1 + x - 1, py, x1 + x, y, c, 2);
-                cv_line_t(x1 + x - 1, py - 1, x1 + x, y - 1, ux_mix(c, T_TEXT, 52), 1);
-            }
-            py = y;
-            if (++ph >= hold * 4) {
-                ph = 0;
-                st = st < 5 ? st + 1 : 0;
-            }
+    {   /* the held sample: one flat run per step, each as wide as RATE+ holds it -- six fills, not a scan line */
+        int32_t st, x = x0 + 64, w = 5 + hold * 3;
+        for (st = 0; st < 6 && x < 226; st++) {
+            int32_t y = mid + 22 - (st < 3 ? st : 5 - st) * 11, ww = x + w > 226 ? 226 - x : w;
+            cv_rect(x, y, ww, 1, c);
+            cv_rect(x, y + 1, ww, fl - y, ux_mix(T_BG, c, 24));
+            cv_rect(x, y, ww, 1, ux_mix(c, T_TEXT, 52));
+            x += w;
         }
     }
 }
