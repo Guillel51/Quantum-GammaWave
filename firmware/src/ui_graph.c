@@ -3607,8 +3607,9 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             cv_text(a + (wd - tw) / 2, base + 22, &AF_S, b, gc ? T_TEXT : T_DIM);
         }
     }
-    cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
-    cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
+    /* (2026-12-09) ONE HEADER, ONE DRAW. The label and the registration were drawn twice in this function -- the
+     * second pair left behind by an edit -- so the alignment lint read 'DRAWBARS' over 'DRAWBARS' on every
+     * palette, and every frame painted the same two words twice. */
     wh_wave(14, 108, 208, 9, g, 0u, ux_mix(c, T_TEXT, 30));   /* (FASE 2) the registration's wave, still: it was
                                                               * scrolling on fm1_ms whether or not a knob moved */
 }
