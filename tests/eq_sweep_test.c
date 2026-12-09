@@ -37,8 +37,8 @@ static void zeros(void)
 static void set_mode(int mode, int freq, int gain, int q)
 {
     qg_biquad_init(&master_eq);
-    if (mode == 1) qg_biquad_set_peak(&master_eq, freq, gain, q);
-    else if (mode == 2) qg_biquad_set_notch(&master_eq, freq, q);
+    if (mode == 1) qg_biquad_set_peak(&master_eq, freq, gain, q, 0);
+    else if (mode == 2) qg_biquad_set_peak(&master_eq, freq, 0, q, 1);
     else if (mode == 3) qg_biquad_set_shelf(&master_eq, freq, gain, 1);
     else if (mode == 4) qg_biquad_set_shelf(&master_eq, freq, gain, -1);
 }

@@ -462,14 +462,20 @@ static int32_t qg_inv_2q(uint32_t q_idx)
     int32_t nxt = 16384 >> (q_shift + 1);
     return base - (int32_t)(((base - nxt) * q_frac) >> 5);
 }
-static void qg_biquad_set_peak(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_db, int32_t q_idx)
+/* (XIP 2026-12-09) THE PEAK AND THE NOTCH ARE ONE FUNCTION. Both clamp the three indices, both need sin/cos of the
+ * frequency and 1/(2Q), and both end in the same commit; the notch is the same filter with no gain on the feedback
+ * (b0 = b2 = 1, a = 1 +- alpha) and no GAIN 0 shortcut. `notch` selects those two lines, so the shared 40 lines are
+ * compiled once instead of twice, with the same numbers. */
+static void qg_biquad_set_peak(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_db, int32_t q_idx, int notch)
 {
     freq_idx = clamp(freq_idx, 0, 127);
-    gain_db = clamp(gain_db, -24, 24);
     q_idx = clamp(q_idx, 0, 127);
-    if (gain_db == 0) {
-        qg_biquad_init(eq);
-        return;
+    if (!notch) {
+        gain_db = clamp(gain_db, -24, 24);
+        if (gain_db == 0) {
+            qg_biquad_init(eq);
+            return;
+        }
     }
     uint32_t angle = fx_eq_angle(freq_idx);
     int32_t sn = fx_eq_sin_q26(angle);
@@ -477,17 +483,22 @@ static void qg_biquad_set_peak(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_d
 
     int32_t inv_2q = qg_inv_2q((uint32_t)q_idx);
     int32_t alpha = (int32_t)(((int64_t)sn * inv_2q) >> 14);  /* Q24 */
+    int32_t b0_un, b2_un, a0_un, a2_un;
+    int32_t b1_un = -2 * cs, a1_un = -2 * cs;
 
-    int32_t a_q24 = fx_eq_gain_q24(gain_db);
-    int32_t a_inv_q24 = fx_div64_32((int64_t)BQ_U * BQ_U, a_q24);
-
-    int32_t b0_un = BQ_U + (int32_t)(((int64_t)alpha * a_q24) >> 26);
-    int32_t b1_un = -2 * cs;
-    int32_t b2_un = BQ_U - (int32_t)(((int64_t)alpha * a_q24) >> 26);
-    int32_t a0_un = BQ_U + (int32_t)(((int64_t)alpha * a_inv_q24) >> 26);
-    int32_t a1_un = -2 * cs;
-    int32_t a2_un = BQ_U - (int32_t)(((int64_t)alpha * a_inv_q24) >> 26);
-
+    if (notch) {
+        b0_un = BQ_U;
+        b2_un = BQ_U;
+        a0_un = BQ_U + alpha;
+        a2_un = BQ_U - alpha;
+    } else {
+        int32_t a_q24 = fx_eq_gain_q24(gain_db);
+        int32_t a_inv_q24 = fx_div64_32((int64_t)BQ_U * BQ_U, a_q24);
+        b0_un = BQ_U + (int32_t)(((int64_t)alpha * a_q24) >> 26);
+        b2_un = BQ_U - (int32_t)(((int64_t)alpha * a_q24) >> 26);
+        a0_un = BQ_U + (int32_t)(((int64_t)alpha * a_inv_q24) >> 26);
+        a2_un = BQ_U - (int32_t)(((int64_t)alpha * a_inv_q24) >> 26);
+    }
     if (a0_un > 100) qg_biquad_commit(eq, b0_un, b1_un, b2_un, a1_un, a2_un, a0_un);
 }
 
@@ -534,28 +545,6 @@ static void qg_biquad_set_shelf(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_
     a1 = -2 * (sam + x);
     a2 = ap1 + ct - two_sq_alpha;
     if (a0 > 100) qg_biquad_commit(eq, b0, b1, b2, a1, a2, (int32_t)a0);
-}
-
-/* Set Notch Filter: freq (0..127), q_idx (0..127 -> Q 0.5..8.0) */
-static void qg_biquad_set_notch(qg_biquad_t *eq, int32_t freq_idx, int32_t q_idx)
-{
-    freq_idx = clamp(freq_idx, 0, 127);
-    q_idx = clamp(q_idx, 0, 127);
-    uint32_t angle = fx_eq_angle(freq_idx);
-    int32_t sn = fx_eq_sin_q26(angle);
-    int32_t cs = fx_eq_cos_q26(angle);
-
-    int32_t inv_2q = qg_inv_2q((uint32_t)q_idx);
-    int32_t alpha = (int32_t)(((int64_t)sn * inv_2q) >> 14);  /* Q24 */
-
-    int32_t b0_un = BQ_U;
-    int32_t b1_un = -2 * cs;
-    int32_t b2_un = BQ_U;
-    int32_t a0_un = BQ_U + alpha;
-    int32_t a1_un = -2 * cs;
-    int32_t a2_un = BQ_U - alpha;
-
-    if (a0_un > 100) qg_biquad_commit(eq, b0_un, b1_un, b2_un, a1_un, a2_un, a0_un);
 }
 
 /* Q25 coefficient * Q13 sample. A LOW SHELF can need b0 > 1.0 (up to ~16x at +24 dB), and a 32-bit
@@ -693,9 +682,9 @@ static void master_eq_update(void)
     if (mode == 0) {
         qg_biquad_init(&master_eq);
     } else if (mode == 1) {
-        qg_biquad_set_peak(&master_eq, freq, gain, q);
+        qg_biquad_set_peak(&master_eq, freq, gain, q, 0);
     } else if (mode == 2) {
-        qg_biquad_set_notch(&master_eq, freq, q);
+        qg_biquad_set_peak(&master_eq, freq, 0, q, 1);
     } else if (mode == 3) {
         qg_biquad_set_shelf(&master_eq, freq, gain, 1);
     } else if (mode == 4) {
@@ -766,9 +755,9 @@ static int32_t fx_master_eq_db_at(uint32_t w)
     uint32_t ns, ds, mag;
     qg_biquad_init(&eq);
     if (mode == 1)
-        qg_biquad_set_peak(&eq, cut, gain, q);
+        qg_biquad_set_peak(&eq, cut, gain, q, 0);
     else if (mode == 2)
-        qg_biquad_set_notch(&eq, cut, q);
+        qg_biquad_set_peak(&eq, cut, 0, q, 1);
     else if (mode == 3)
         qg_biquad_set_shelf(&eq, cut, gain, 1);
     else if (mode == 4)

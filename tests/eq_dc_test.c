@@ -36,8 +36,8 @@ static void dc(int mode, int freq, int gain, double secs, int32_t *yl, int32_t *
     long n = 0, want = (long)(secs * FS);
     int i;
     qg_biquad_init(&master_eq);
-    if (mode == 1) qg_biquad_set_peak(&master_eq, freq, gain, 64);
-    else if (mode == 2) qg_biquad_set_notch(&master_eq, freq, 64);
+    if (mode == 1) qg_biquad_set_peak(&master_eq, freq, gain, 64, 0);
+    else if (mode == 2) qg_biquad_set_peak(&master_eq, freq, 0, 64, 1);
     else if (mode == 3) qg_biquad_set_shelf(&master_eq, freq, gain, 1);
     else qg_biquad_set_shelf(&master_eq, freq, gain, -1);
     while (n < want) {
