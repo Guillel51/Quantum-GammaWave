@@ -1,3 +1,53 @@
+## v3.3.39 — el mapa de memoria con una sola verdad, y el build que vuelve a entrar
+
+Esta entrega junta los 117 commits que quedaron sin publicar desde v3.3.38 (las páginas FX y DELAY, la
+capa sobre página, las etapas de XIP y de datos, los filtros 6/8 y las mediciones locales, cada una con su
+documento en `docs/`: `ETAPA1_XIP_CPU_2026-12-07.md`, `ETAPA_XIP_4_2026-12-08.md`, `XIP_DATOS_2026-12-08.md`,
+`XIP_RECUPERACION_2026-12-08.md`, `XIP_DECISION_2026-12-08.md`, `XIP_FUENTES_ENTROPIA_2026-12-08.md`,
+`CAPA_SOBRE_PAGINA_2026-12-08.md`, `FILTER_6_8_2026-12-08.md`, `UI_BOTONES_2026-12-08.md`,
+`UI_EVOLUCION_2026-12-08.md`) y lo que faltaba para que volviera a linkear y a publicarse.
+
+**El `reach` del código de RAM, que era el único rojo.** La comprobación mide `_rt_start + 0x400000 − _ecode`:
+cuánto código nuevo puede crecer todavía la XIP antes de que el código de RAM (los 3 940 B calientes del
+audio) deje de poder llamarlo. Estaba en **7 932 B** de los 8 192 que exige el loader. Lo que pagó, medido
+corte por corte en el ELF AC791N:
+
+- `cv_gauge()` (6 barras «pozo+relleno»): reach 7 932 → **8 020** (+88).
+- `cv_pill()` (la pastilla y la palabra que lleva dentro, una sola llamada): 6 sitios → **8 116** (+88),
+  y 4 sitios más → **8 156** (+40). Dos sitios no se pueden plegar y lo dicen en el código: SCALE dibuja su
+  escala de 2 px ENTRE la celda y su nota (plegarlo la tapaba: 150 frames distintos) y la palabra de reloj de
+  GLOBAL se apoya en la página, no en la pastilla (60 frames distintos).
+- `cv_row()` (etiqueta + valor, 6 sitios): **+4 B** en vez de ahorrar: diez argumentos cuestan más que la
+  llamada que evitan. **Revertido con el número** (`7b3b6dd8`).
+- Los 48 B que quedaban de ventana en `RAMTEXT`, que el propio `app.ld` documentaba: **8 156 + 48 = 8 204 ✓**.
+
+**Lo que se midió y no paga**, para que nadie lo repita sin números: `-inline-threshold=10` desborda la XIP
+por **3 130 B** y `0` da exactamente lo mismo que `1` (imagen 579 360, código 471 024, reach 8 028): nada se
+estaba inlineando y el inliner es el precio, no el ahorro. `cv_row()` con diez argumentos: +4 B. El idioma que
+paga es **una llamada menos con muchos menos argumentos**, ~15 B por sitio; quitar una división paga 0,6 B.
+
+**Una cifra que medía mal.** `tools/resource_map.py` leía `STOCK_APP_SIZE` de `web/fm1pkg.js` y lo imprimía como
+«an app slot of 583 612 B». Ese número es el `app.bin` del firmware de fábrica V1.5 —una lectura del archivo del
+vendedor—, no el slot de este firmware, que es `0x8EA72` = **584 306 B**. Cada cifra de XIP libre que publicaba
+estaba **694 B corta** y su suelo de 2 048 B se comprobaba contra el presupuesto equivocado (el de publicación
+es 2 560 B). Los cinco números del mapa (área 585 728, slot 584 306, región escrita 585 696, stock 583 612,
+paquete) están ahora explicados en `docs/RELEASE_POLICY.md`, escritos una sola vez en `tools/memmap.py`, y
+`tests/memmap_test.py` (27 comprobaciones, en la suite host) falla si `app.ld`, el empaquetador, `budget.py`,
+`resource_map.py`, un suelo o el pin del vendedor se separan.
+
+Medido en el ELF AC791N de este commit (`measure.yml`, run 48222609222, **verde**): imagen **579 232 B** de un
+slot de 584 306 (**5 074 B de XIP libres**, suelo 2 560), código XIP 470 896 + constantes 105 652, código de RAM
+3 940 B de 5 988 y **reach 8 204 B**. RAM `.data+.bss` 93 512 de 98 304 (4 792 libres, suelo 4 096), POOL con
+9 312 B de sobra (suelo 8 192), LOWBUF 29 144 de 32 768 (3 624 libres, suelo 1 024), NOINIT lleno por diseño.
+Host: **7 377 frames idénticos** al baseline en los tres cortes de dibujo, 0 hallazgos del lint de alineación
+en 4 426 321 medidas, y la suite completa en verde.
+
+**Sigue sin alcanzar los objetivos de expansión**, y se dice con la aritmética: XIP libre 5 074 B (objetivo
+8 192), RAM 4 792 (8 192), POOL 9 312 (16 384), LOWBUF 3 624 (2 048 ✓), reach 8 204 (objetivo 12 288). El
+`reach` está ahora **en su piso exacto**: `RAMTEXT` no tiene un byte más que dar sin bajar la reserva de 2 048 B
+del código de RAM, así que el próximo byte de código es el que decide. Lo pendiente por región, con el pago
+medido de cada idioma, está en `docs/RELEASE_POLICY.md`.
+
 ## v3.3.38 — las tres páginas DELAY y una sección FX que dice lo que hace
 
 Las pantallas se miraron renderizadas antes de tocar nada, y lo que se arregló es lo que se veía:
