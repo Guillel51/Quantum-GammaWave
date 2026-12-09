@@ -22,6 +22,14 @@ typedef struct {
 #define PERSIST_MAGIC_4 0x50455234u
 #define JIANT_PAL_SEEN 0x51u                    /* favorites.factory[15][23]: the palette set to QUANTUM once (0x47: GAMMA, GW-1) */
 
+/* (XIP 2026-12-09) a stored value the menu no longer knows goes back to its default (0), never beyond the highest
+ * legal one. Seven settings share this clamp; it is one body so they cost one. */
+static void fx_clamp(uint8_t *f, uint32_t col, uint32_t hi)
+{
+    if ((uint32_t)f[col] > hi)
+        f[col] = 0;
+}
+
 /* Normalize in place; 1 = current, 2 = migrated, 0 = invalid. */
 static int settings_import(persist_t *p, int n)
 {
@@ -51,22 +59,18 @@ static int settings_import(persist_t *p, int n)
                 b &= ~(3u << (2u * f));
         p->favorites.factory[15][28] = (uint8_t)b;
     }
-    if (p->favorites.factory[15][26] > 2u)         /* LOAD (JIANT 0.6.30, ui.c ui_load): unknown = FULL */
-        p->favorites.factory[15][26] = 0;
-    if (p->favorites.factory[15][22] > 4u)         /* KNOB SELECT MODE (QG-1, ui.c ui_sel_home): 0..4, default 0 (BPM) */
-        p->favorites.factory[15][22] = 0;
-    if (p->favorites.factory[15][24] > 3u)         /* MIDI OUT (JIANT 0.6.72, ui.c midi_out_mode): unknown = KEYS */
-        p->favorites.factory[15][24] = 0;
-    if (p->favorites.factory[15][27] > 7u)         /* SCREEN OFF (1.1.5, ui.c SCR_CODE): unknown = 0 (NEVER since 1.1.5.1) */
-        p->favorites.factory[15][27] = 0;
+    /* (XIP 2026-12-09) THE UNKNOWN-VALUE CLAMP, SEVEN TIMES THE SAME: `if (f[col] > hi) f[col] = 0;` -- LOAD, KNOB SELECT
+     * MODE, MIDI OUT, SCREEN OFF, STARTUP SPLASH, VISUALIZER QUALITY and CPU MODE. One body, the column and the
+     * highest legal value as its arguments. */
+    fx_clamp(p->favorites.factory[15], 26, 2u);    /* LOAD (JIANT 0.6.30, ui.c ui_load): unknown = FULL */
+    fx_clamp(p->favorites.factory[15], 22, 4u);    /* KNOB SELECT MODE (QG-1, ui.c ui_sel_home): 0..4, default 0 */
+    fx_clamp(p->favorites.factory[15], 24, 3u);    /* MIDI OUT (JIANT 0.6.72, ui.c midi_out_mode): unknown = KEYS */
+    fx_clamp(p->favorites.factory[15], 27, 7u);    /* SCREEN OFF (1.1.5, ui.c SCR_CODE): unknown = 0 */
     /* (QG-1 v1.5) MENU > EXTRA: 0 is the default in every older record (a byte no engine uses, engine 15), so the
      * three only need the unknown-value clamp the rest have: a corrupt or future value reads as the default. */
-    if (p->favorites.factory[15][19] > 2u)         /* STARTUP SPLASH: unknown = FULL */
-        p->favorites.factory[15][19] = 0;
-    if (p->favorites.factory[15][20] > 2u)         /* VISUALIZER QUALITY: unknown = HIGH */
-        p->favorites.factory[15][20] = 0;
-    if (p->favorites.factory[15][21] > 2u)         /* CPU MODE: unknown = AUTO */
-        p->favorites.factory[15][21] = 0;
+    fx_clamp(p->favorites.factory[15], 19, 2u);    /* STARTUP SPLASH: unknown = FULL */
+    fx_clamp(p->favorites.factory[15], 20, 2u);    /* VISUALIZER QUALITY: unknown = HIGH */
+    fx_clamp(p->favorites.factory[15], 21, 2u);    /* CPU MODE: unknown = AUTO */
     p->favorites.factory[15][16] = 0;              /* (v2.24.0) PANEL Y retired: a record of 1.4.11..v2.23.0 could
                                                     * carry 1 (rows 80..319) there; it is cleared on import, so
                                                     * the panel comes back at 0 TOP on the next boot and an imported

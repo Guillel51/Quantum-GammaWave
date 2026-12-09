@@ -347,6 +347,33 @@ static void proj_phys(project_t *q)
     q->sum = proj_sum(q);
 }
 
+/* (v2.42.31) The tail that every load-time migration shares: the motion events of the tracks in `hit` whose id is in
+ * [lo, hi] (no such range when hi is 0), or is an EDIT value (P_E0 or above), are dropped -- their meanings did not carry
+ * over --, the rest is compacted down, the freed slots zeroed and the project's checksum recomputed. It was copied
+ * verbatim in four places; one function, one behaviour. */
+static void proj_motion_purge(project_t *q, uint32_t hit, uint8_t lo, uint8_t hi)
+{
+    uint32_t i, n;
+    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
+        const motion_event_t *e = &q->motion.event[i];
+        uint32_t id = MOTION_ID(e);
+        if (((hit >> MOTION_TRK(e)) & 1u) && (id >= P_E0 || (hi && id >= lo && id <= hi)))
+            continue;
+        q->motion.event[n++] = *e;
+    }
+    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
+        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
+    q->motion.count = (uint8_t)n;
+    q->sum = proj_sum(q);
+}
+
+/* (XIP 2026-12-09) A record of an older format that checks out becomes this version's: the body is cleared and stamped. Four
+ * loaders (V4, V3, V2, V1) wrote these three lines; it is one body so they cost one. */
+static void proj_blank(project_t *q)
+{
+    proj_blank(q);
+}
+
 /* DIGITAL tracks (engine 1; without FELUCCA_FM4) -> FM6 with the converted patch as the track's own (fm4_convert.c,
  * whatever format the project is: the conversion runs on every load, the stored record keeps what it holds until it
  * is saved again). Their motion events on the EDIT values or the OP ENV values go: DIGITAL's meanings do not carry
@@ -354,7 +381,7 @@ static void proj_phys(project_t *q)
 static void proj_fm4(project_t *q)
 {
 #if !FELUCCA_FM4
-    uint32_t k, i, n, hit = 0;
+    uint32_t k, i, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
         uint8_t v[FP_SIZE + 1u];
@@ -372,37 +399,10 @@ static void proj_fm4(project_t *q)
     }
     if (!hit)
         return;
-    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
-        const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && (MOTION_ID(e) >= P_E0 || (MOTION_ID(e) >= P_FM1_ATK && MOTION_ID(e) <= P_FM4_LEVEL)))
-            continue;
-        q->motion.event[n++] = *e;
-    }
-    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
-        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
-    q->motion.count = (uint8_t)n;
-    q->sum = proj_sum(q);
+    proj_motion_purge(q, hit, P_FM1_ATK, P_FM4_LEVEL);  /* the FM macros and the EDIT values go, the rest stays */
 #else
     (void)q;
 #endif
-}
-
-/* (v2.42.31) The tail that three load-time migrations share: the motion events of the tracks in `hit` that touch an
- * EDIT value are dropped (their meanings did not carry over), the rest is compacted down, the freed slots zeroed and the
- * project's checksum recomputed. It was copied verbatim in proj_phys_gone and proj_perc; one function, one behaviour. */
-static void proj_motion_purge(project_t *q, uint32_t hit)
-{
-    uint32_t i, n;
-    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
-        const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && MOTION_ID(e) >= P_E0)
-            continue;
-        q->motion.event[n++] = *e;
-    }
-    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
-        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
-    q->motion.count = (uint8_t)n;
-    q->sum = proj_sum(q);
 }
 
 /* tracks of a retired engine (PHYS 9 in TONIC; SAMPLE 4, GRAIN 8, SLICE 13 in JIANT: core.h eng_gone) -> ANALOG with its first preset's EDIT values
@@ -438,7 +438,7 @@ static void proj_phys_gone(project_t *q)
         hit |= 1u << k;
     }
     if (hit)
-        proj_motion_purge(q, hit);
+        proj_motion_purge(q, hit, 0, 0);
 }
 
 /* SAMPLE tracks of the retired PERC set (SET 4) -> DRUM with its default kit (see the top; core.h drum_from_perc,
@@ -457,7 +457,7 @@ static void proj_perc(project_t *q)
         hit |= 1u << k;
     }
     if (hit)
-        proj_motion_purge(q, hit);
+        proj_motion_purge(q, hit, 0, 0);
 }
 
 /* a format 4 project (n bytes in *v4) -> slot q as format 6 */
@@ -467,9 +467,7 @@ static int proj_from_v4(project_t *q, const project_v4_t *v4, int n)
     if (n != (int)sizeof *v4 || v4->magic != PROJ_MAGIC_V4 || v4->size != sizeof *v4 ||
         v4->sum != proj_hash(v4, sizeof *v4 - 4u))
         return 0;
-    memset(q, 0, sizeof *q);
-    q->magic = PROJ_MAGIC;
-    q->size = sizeof *q;
+    proj_blank(q);
     proj_g_from_v2(q->g, v4->g);
     proj_rtype_room(q->g);
     q->sel = v4->sel;
@@ -490,9 +488,7 @@ static int proj_from_v3(project_t *q, const project_v3_t *v3, int n)
     if (n != (int)sizeof *v3 || v3->magic != PROJ_MAGIC_V3 || v3->size != sizeof *v3 ||
         v3->sum != proj_hash(v3, sizeof *v3 - 4u))
         return 0;
-    memset(q, 0, sizeof *q);
-    q->magic = PROJ_MAGIC;
-    q->size = sizeof *q;
+    proj_blank(q);
     proj_g_from_v2(q->g, v3->g);
     proj_rtype_room(q->g);
     q->sel = v3->sel;
@@ -512,9 +508,7 @@ static int proj_from_v2(project_t *q, const project_v2_t *v2, int n)
     if (n != (int)sizeof *v2 || v2->magic != PROJ_MAGIC_V2 || v2->size != sizeof *v2 ||
         v2->sum != proj_hash(v2, sizeof *v2 - 4u))
         return 0;
-    memset(q, 0, sizeof *q);
-    q->magic = PROJ_MAGIC;
-    q->size = sizeof *q;
+    proj_blank(q);
     proj_g_from_v2(q->g, v2->g);
     q->sel = v2->sel;
     for (i = 0; i < PROJ_LT; i++)
@@ -532,9 +526,7 @@ static int proj_from_v1(project_t *q, const project_v1_t *v1, int n)
     if (n != (int)sizeof *v1 || v1->magic != PROJ_MAGIC_V1 || v1->size != sizeof *v1 ||
         v1->sum != proj_hash(v1, sizeof *v1 - 4u))
         return 0;
-    memset(q, 0, sizeof *q);
-    q->magic = PROJ_MAGIC;
-    q->size = sizeof *q;
+    proj_blank(q);
     proj_g_from_v2(q->g, v1->g);
     q->parts = NPART;                          /* (format 1 had no track 4) */
     proj_trk_from_v2(&q->t[0], &v1->t);
