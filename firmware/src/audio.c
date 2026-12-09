@@ -317,6 +317,11 @@ static void audio_init(void)                   /* codec and ALNK0 bring-up (fm1_
     for (i = 0; i < 2u * HALF_WORDS; i++)
         abuf[i] = 0;
     boot_gain = 0;                                     /* (1.4.2.1) the fade starts at silence ... */
-    boot_armed = 1;                                    /* ... armed here: main.c holds it with audio_boot_hold() */
+    /* (ETAPA 2) ... AND THE HOLD SET BEFORE THIS CALL STAYS SET. This line armed the ramp again, so
+     * audio_boot_hold() -- which main.c calls *before* audio_init, on purpose -- was undone one line later: the
+     * 25 ms of fm1_audio_init's own blocks spent the fade behind the still-muted amp, and the unmute (pc6) met a
+     * DAC already at ~93 %, which is the step the fade exists to hide. The static default above is armed, so a
+     * caller that never holds (every host test, the emulator) still renders the engine's output, and the boot
+     * arms it itself with audio_fade_in() once its interrupts-off stages are done. */
     fm1_audio_init(abuf, HALF_WORDS, isr_alnk0, 3);
 }

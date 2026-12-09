@@ -1676,6 +1676,22 @@ static __attribute__((noinline)) void gw_logo_letter(char ch, int32_t x, int32_t
     }
 }
 
+/* (ETAPA 2) THE WORDMARK HAS VOLUME. A flat 3 px stroke on a 240 px panel reads as a stencil; the letters now
+ * carry their own extrusion -- two steps down and to the right in the page's shadow -- and a lit top edge, so the
+ * two words sit above the sky instead of on it. Four passes of the same glyph routine, no table, no texture, and
+ * only while the splash is up: hv is the sheen the boot's own clock moves along the word (0 = none). */
+static void gw_logo_3d(char ch, int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t t, int32_t hv)
+{
+    uint16_t sh = ux_mix(c, T_BG, 72), mid = ux_mix(c, T_BG, 46);
+    gw_logo_letter(ch, x + 2, y + 2, w, h, sh, t);      /* the extrusion, far face */
+    gw_logo_letter(ch, x + 1, y + 1, w, h, mid, t);     /* .. and its near face */
+    /* the bevel: the same strokes one row up in a lighter tone, with the face drawn one row down over them, so
+     * each stroke keeps a lit top edge. The sheen (hv) is what makes that edge brighter as the boot's clock passes
+     * over the word -- a glint that travels, not a keyframe of its own. */
+    gw_logo_letter(ch, x, y, w, h, ux_mix(c, T_TEXT, 26 + (hv > 0 ? hv : 0)), t);
+    gw_logo_letter(ch, x, y + 1, w, h - 1, c, t);
+}
+
 /* Authentic QUANTUM GAMMAWAVE // QG-1 Wave-Surfing Boot Splash:
  *   - Chamfered Octagonal Quantum Frame with Top-Left Cyan Bracket
  *   - Upper Bay: Quantum Core Blazing Cyan/Amber + Orbiting Electron Rings
@@ -1814,16 +1830,18 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         int32_t at = 6 + i * 5;
         if ((int32_t)prog >= at) {
             int32_t slide = (int32_t)prog - at, ly = 22 + (slide < 18 ? (18 - slide) / 3 : 0);
-            gw_logo_letter("QUANTUM"[i], 60 + i * 17, ly, 13, 15,
-                           mono ? T_TEXT : (i == 0 ? T_ACCENT : T_THEME), 3);
+            gw_logo_3d("QUANTUM"[i], 58 + i * 17, ly, 13, 15,
+                       mono ? T_TEXT : (i == 0 ? T_ACCENT : T_THEME), 3,
+                       mono ? 0 : (int32_t)((drv / 9u + (uint32_t)i * 3u) % 40u < 9u ? 34 : 0));
         }
     }
     for (i = 0; i < 9; i++) {
         int32_t at = 42 + i * 4;
         if ((int32_t)prog >= at) {
             int32_t slide = (int32_t)prog - at, ly = 42 + (slide < 14 ? (14 - slide) / 4 : 0);
-            gw_logo_letter("GAMMAWAVE"[i], 50 + i * 16, ly, 13, 13,
-                           mono ? (i == 0 ? T_TEXT : T_DIM) : ux_mix(T_THEME, T_ACCENT, i * 127 / 8), 2);
+            gw_logo_3d("GAMMAWAVE"[i], 48 + i * 16, ly, 13, 13,
+                       mono ? (i == 0 ? T_TEXT : T_DIM) : ux_mix(T_THEME, T_ACCENT, i * 127 / 8), 2,
+                       mono ? 0 : (int32_t)((drv / 9u + (uint32_t)i * 2u) % 44u < 9u ? 30 : 0));
         }
     }
     /* 5. THE POWER RAIL under the name: it fills with the boot, and at the end an energy pulse runs the
