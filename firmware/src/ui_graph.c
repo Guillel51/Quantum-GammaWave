@@ -2726,13 +2726,14 @@ static void cat_amt(char *b, uint32_t n, const char *nm, int32_t v)
  * string shared the row, both under the plate's 5 px top arc: the caps of the first letters and the last figure were
  * cut by the corner, and on TONE the four amounts ran into it. Here the title sits at y=6, the values right-align at
  * y=6 with a 4 px gap the arc never reaches, and a rule at 15 separates the head from the drawing. */
-static void pg_head(const char *ttl, const char *val, uint16_t vc)
+static void pg_head_at(const char *ttl, const char *val, uint16_t vc, int32_t y)
 {
-    cv_text(PANEL_X0 + 3, 6, &AF_S, ttl, T_MID);
-    cv_rect(PANEL_X0 + 2, 15, 228, 1, ux_mix(T_SURF, T_BG, 70));
+    cv_text(PANEL_X0 + 3, y, &AF_S, ttl, T_MID);
+    cv_rect(PANEL_X0 + 2, y + 12, 228, 1, ux_mix(T_SURF, T_BG, 70));
     if (val && *val)
-        cv_text_r(226, 6, &AF_S, val, vc, T_SURF);
+        cv_text_r(226, y, &AF_S, val, vc, T_SURF);
 }
+static void pg_head(const char *ttl, const char *val, uint16_t vc) { pg_head_at(ttl, val, vc, 6); }
 
 /* (ETAPA 1 2026-12-09) A 3D TOWER: the body in its colour, the top face lit, the right side in shadow and the shadow it
  * casts on the plate's floor. ANALOG's tracking ramp, LOFI's rung ladder and WHEEL's drawbars are the same object with
@@ -2832,63 +2833,123 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
  * their footages under them */
-/* (3.6) PHASE's own screen. Its EDIT 1 and EDIT 2 pages fell through to the generic being, so the one
- * engine whose whole character IS a bent phase had no picture of it. This is that picture and nothing
- * invented: a phase ramp (the phase the oscillator walks, x) bent at the knee DCW puts it, drawn from the
- * track's own P_E0..P_E7 -- the values eng_phase.c plays -- plus the figures the page does not carry.
- * Moving DCW moves the knee and moving the page's WAVE moves what the header says, because those are the
- * parameters; no state is kept here and no audio is read. */
+/* (3.6) PHASE's own screen: the phase the oscillator walks (x), bent at the knee DCW puts.
+ * (ETAPA 2) THREE PAGES, THREE PICTURES. PHS and LINE shared one ramp with four gauges, so DETUNE, LINE, SUB and FB
+ * were not on the glass at all and the page the engine is named for had no depth. The ramp is an extruded ribbon now
+ * -- body, lit crest, shadow and the knee as a lit post -- PHS carries ENV and DETUNE as the two gauges it has room
+ * for, LINE draws the second ramp at DETUNE's own offset with the sum LINE makes (MIX, RING or PM), and CHARACTER
+ * shows HARM's phase depth as the ribbon's fold with NOISE's grains over it. Every number read is the track's. */
+static void pd_ramp(int32_t x0, int32_t x1, int32_t y0, int32_t y1, int32_t knee, int32_t depth, uint16_t c, int fill)
+{
+    int32_t x, w = x1 - x0, py = y1;
+    for (x = 0; x <= w; x++) {
+        int32_t p = x * 1000 / (w > 0 ? w : 1), f;
+        int32_t y;
+        if (p < knee)
+            f = p * 1000 / (knee > 0 ? knee : 1) * depth / 1000;
+        else
+            f = 1000 - (p - knee) * 1000 / (1000 - (knee < 999 ? knee : 999)) + 0;
+        if (f > 1000)
+            f = 1000;
+        y = y1 - (f < 0 ? 0 : f) * (y1 - y0) / 1000;
+        if (x) {
+            if (fill)
+                cv_rect(x0 + x, y + 1, 1, y1 - y, ux_mix(T_BG, c, 22));
+            cv_line_t(x0 + x - 1, py + 2, x0 + x, y + 2, ux_mix(T_BG, c, 12), 1);
+            cv_line_t(x0 + x - 1, py, x0 + x, y, ux_mix(c, T_TEXT, 45), 1);
+        }
+        py = y;
+    }
+    cv_rect(x0, y1 + 1, w + 1, 1, ux_mix(T_BG, T_TEXT, 40));
+}
 static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
 {
     int32_t w = (int32_t)(t->p[P_E0] & 7), w2 = clamp(t->p[P_E1], 0, 8);
     int32_t dcw = clamp(t->p[P_E2], 0, 127), env = clamp(t->p[P_E3], 0, 127);
-    int32_t dtn = clamp(t->p[P_E4], 0, 127), line = t->p[P_E5] & 1;
+    int32_t dtn = clamp(t->p[P_E4], 0, 127), line = t->p[P_E5] % 3;
     int32_t sub = clamp(t->p[P_E6], 0, 127), fb = clamp(t->p[P_E7], 0, 127);
-    int32_t x0 = PANEL_X0 + 2, x1 = 228, y0 = 26, y1 = 66;
-    int32_t knee = x0 + (x1 - x0) * (96 + dcw) / 224;   /* DCW 0: the knee mid, 127: at the right */
-    char b[40], h[40];
-
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "PHASE", T_TEXT);   /* (the right header carries the rest) */
-    h[0] = 0;
-    cat_amt(h, sizeof h, "WAVE ", w);
-    cat_amt(h, sizeof h, line ? "  RING  W2 " : "  MIX  W2 ", w2);
-    cat_amt(h, sizeof h, "  DT ", dtn);
-    cat_amt(h, sizeof h, "  DCW ", dcw);
-    cv_text_r(228, 3, &AF_S, h, T_MID, T_SURF);
-
-    cv_rect(x0, y1, x1 - x0, 1, T_RAISE);                /* the axes */
-    cv_rect(x0, y0, 1, y1 - y0 + 1, T_RAISE);
-    {   /* (FASE 9) the phase, bent at the knee, with the ENV stack's depth */
-        qz_t q;
-        phase_rq_t rq;
-        rq.knee = clamp((96 + dcw) * 1000 / 224, 1, 999);
-        qz_set(&q, x0, y0, x1 - x0, y1 - y0, 4, c, T_BG);
-        qz_curve(&q, phase_ramp_lvl, &rq);
-    }
-    cv_rect(knee - 1, y0 - 4, 3, 3, T_ACCENT);           /* DCW's knee */
-
-    {   /* the figures the page has no column for: ENV, DT, SUB, FB (EDIT 1 and EDIT 2 together) */
-        static const char *const NM[4] = {"ENV", "DT ", "SUB", "FB "};
-        int32_t v[4], k;
-        v[0] = env; v[1] = dtn; v[2] = sub; v[3] = fb;
-        for (k = 0; k < 4; k++) {
-            int32_t yy = 68 + k * 10;
-            cv_text(PANEL_X0 + 2, yy, &AF_S, NM[k], T_DIM);
-            cv_gauge(PANEL_X0 + 40, yy + 3, 110, 3, v[k], 127, T_RAISE, c);
-            cv_num_r(228, yy, &AF_S, pct127(v[k]), 0, v[k] ? T_TEXT : T_DIM, T_SURF);   /* percent, as the page's
-                                                                                       * columns read */
+    int32_t x0 = PANEL_X0 + 4, x1 = 226, y0 = 24, y1 = 84, knee = 96 + dcw;
+    int32_t harm = xamt(t->p, 0), nz = xamt(t->p, 1);
+    char b[24];
+    if (cur_page()->id[0] == P_X0) {                     /* CHARACTER: HARM's depth and NOISE over it */
+        b[0] = 0;
+        cat_amt(b, sizeof b, "HARM ", harm);
+        pg_head_at("CHAR", b, harm ? T_THEME : T_DIM, 16);
+        pg_ground(28, 62, c, 76);
+        pd_ramp(x0, x1, 34, 86, knee, 1000 - harm * 6, c, 1);
+        if (nz) {                                        /* NOISE: the grains the engine adds over the phase */
+            uint32_t h = 0x9E3779B9u * (uint32_t)(nz + 1);
+            int32_t i;
+            for (i = 0; i < 30; i++) {
+                int32_t gx, gy;
+                h = h * 1664525u + 1013904223u;
+                gx = x0 + (int32_t)((h >> 20) & 0xFFu) % 220;
+                gy = 22 + (int32_t)((h >> 11) & 31u) * 60 / 31;
+                if ((int32_t)((h >> 5) & 127u) < nz)
+                    cv_rect(gx, gy, 1, 1, ux_mix(T_BG, T_TEXT, 60));
+            }
         }
+        cv_text(x0, 106, &AF_S, "NOISE", T_MID);
+        cv_gauge(x0 + 44, 109, 110, 4, nz, 127, T_RAISE, c);
+        cv_num_r(226, 106, &AF_S, pct127(nz), 0, nz ? T_TEXT : T_DIM, T_SURF);
+        return;
     }
-    if (w2 > 0) {                                       /* W2 alternates with WAVE: mark it on the ramp */
-        int32_t x = x0 + (x1 - x0) * w2 / 9;
-        cv_rect(x - 1, y0 - 2, 3, 3, ux_mix(c, T_ACCENT, 120));
-        cv_text(PANEL_X0 + 2, 112, &AF_S, "W2", T_DIM);
-        fmt_int(b, w2);
-        cv_text(PANEL_X0 + 24, 112, &AF_S, b, T_TEXT);
-        cv_text(PANEL_X0 + 40, 112, &AF_S, line == 1 ? "RING" : line == 2 ? "PM" : "MIX", T_DIM);
+    if (cur_page()->id[0] == P_E4) {                     /* LINE: the pair, DETUNE's offset and LINE's sum */
+        b[0] = 0;
+        cat_amt(b, sizeof b, "DET ", dtn);
+        pg_head_at("LINE", b, c, 16);
+        pg_ground(28, 60, c, 76);
+        pd_ramp(x0, x1, 34, 88, knee, 1000, ux_mix(c, T_SURF, 70), 0);
+        w2 = w2;
+        {   /* the second ramp, DETUNE's offset to the right: what LINE combines with the first */
+            int32_t off = dtn * 40 / 127, x, py = 88;
+            for (x = 0; x <= 220; x++) {
+                int32_t p = (x + off) % 221, y = 88 - (p * 60 / 110 > 60 ? 60 : p * 60 / 110);
+                if (x) {
+                    cv_line_t(x0 + x - 1, py, x0 + x, y, ux_mix(T_BG, c, 45), 2);   /* the shadow */
+                    cv_rect(x0 + x, y, 1, 1, T_ACCENT);
+                }
+                py = y;
+            }
+        }
+        if (line == 2 && fb) {                           /* PM: the second phase as the first one's bend */
+            int32_t x, py = 0;
+            for (x = 0; x < 220; x++) {
+                int32_t u = (x * 20 + (int32_t)sine_i((uint32_t)x * 0x25000u) * fb / 12) % 220;
+                int32_t y = 84 - (u * 60 / 110 > 60 ? 60 : u * 60 / 110);
+                if (x)
+                    cv_line_t(x0 + x - 1, py, x0 + x, y, ux_mix(T_ACCENT, T_TEXT, 40), 1);
+                py = y;
+            }
+        }
+        cv_rect(x0, 92, 222, 1, ux_mix(T_BG, T_TEXT, 38));
+        cv_text(x0, 96, &AF_S, line == 1 ? "RING" : line == 2 ? "PM" : "MIX", T_ACCENT);
+        cv_text(x0 + 60, 96, &AF_S, "SUB", T_MID);
+        cv_gauge(x0 + 96, 99, 46, 4, sub, 127, T_RAISE, c);
+        cv_num_r(166, 96, &AF_S, pct127(sub), 0, sub ? T_TEXT : T_DIM, T_SURF);
+        cv_text(x0 + 176, 96, &AF_S, "FB", T_MID);
+        cv_num_r(226, 96, &AF_S, pct127(fb), 0, fb ? T_TEXT : T_DIM, T_SURF);
+        return;
     }
+    /* PHS: the phase, bent at DCW's knee, extruded; ENV and DETUNE under it */
+    b[0] = 0;
+    cat_amt(b, sizeof b, "WAVE ", w);
+    pg_head_at("PHS", b, T_THEME, 16);
+    pg_ground(28, 56, c, 76);
+    y0 = 34;
+    pd_ramp(x0, x1, y0, y1, knee, 1000, c, 1);
+    cv_rect(x0 + knee * 220 / 1000 - 1, y0 - 4, 3, 5, T_ACCENT);      /* DCW's knee, as a lit post */
+    cv_rect(x0 + knee * 220 / 1000, y0 + 1, 1, y1 - y0, ux_mix(T_BG, T_TEXT, 26));
+    cv_text(x0, 100, &AF_S, "ENV", T_MID);
+    cv_gauge(x0 + 40, 103, 120, 4, env, 127, T_RAISE, c);
+    cv_num_r(226, 100, &AF_S, pct127(env), 0, env ? T_TEXT : T_DIM, T_SURF);
+    b[0] = 0;
+    cat_amt(b, sizeof b, "W2 ", w2);
+    cv_text(x0, 110, &AF_S, b, w2 ? T_TEXT : T_DIM);
+    b[0] = 0;
+    cat_amt(b, sizeof b, "DCW ", pct127(dcw));
+    cv_text(x0 + 96, 110, &AF_S, b, T_TEXT);
 }
-
 
 /* (ETAPA 7/10) WAVETABLE'S OWN PAGE. Its three pages fell on graph_being -- the creature every engine without a
  * drawing shared -- so TABLE, TONE and CHAR showed the same generic picture. WTABLE is a table walked by MORPH:
@@ -3047,48 +3108,138 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
                                                             * are the page's own: y 122 is past the panel) */
 }
 
-/* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
- * drawing shared -- so the engine whose sound IS its source had no picture. Bars from the numbers eng_noise.c
- * plays: the source at DENSE, COLR's tilt and the SVF's response at FREQ with PEAK's bump. The impulses are a
- * hash of the settings, so a still page is still. Twelve bars a row, runtime counts: no per-pixel divide and no
- * unrolled loop, which is what fits the call-reach budget. */
+/* (ETAPA 2) NOISE'S THREE PAGES, ONE PICTURE EACH. All three fell on one drawing -- impulses, colour bars and
+ * the SVF's bars -- whatever page was up, so TRK / DENSE / DRIFT / CRUSH and BAND / EVOL / HPF moved sound and no
+ * pixel. Each page draws its own four knobs now, from eng_noise.c's own numbers: the source's waveform by MODE, the
+ * colour's tilt by COLR, the SVF's knee by FREQ and PEAK; the cutoff's walk by TRK and DRIFT with CRUSH's stair over
+ * it and DENSE's impulses under it; the spectrum BAND narrows, HPF's low cut and EVOL's breathing band. No FFT, no
+ * buffer: a column per 2 px, the same three primitives the other pages use. */
 static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
 {
-    int32_t mode = t->p[P_E0] & 7, dens = clamp(t->p[P_E5], 0, 127), cut = clamp(t->p[P_E2], 0, 127);
-    int32_t colr = clamp(t->p[P_E1], 0, 127), res = clamp(t->p[P_E3], 0, 127);
-    int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7;
+    int32_t mode = (int32_t)((uint32_t)t->p[P_E0] % 5u), colr = clamp(t->p[P_E1], 0, 127);
+    int32_t cut = clamp(t->p[P_E2], 0, 127), res = clamp(t->p[P_E3], 0, 127);
+    int32_t trk = clamp(t->p[P_E4], 0, 127), dens = clamp(t->p[P_E5], 0, 127);
+    int32_t dft = clamp(t->p[P_E6], 0, 127), crs = clamp(t->p[P_E7], 0, 127);
+    int32_t bnd = xamt(t->p, 0), evl = xamt(t->p, 1), hpf = clamp(t->p[P_MORPH], 0, 127);
+    int32_t x0 = PANEL_X0 + 4, fl = 100, i;
+    char b[24];
     uint32_t h = 0x9E3779B9u * (uint32_t)(mode + 1) ^ (uint32_t)dens * 0x85EBCA6Bu;
-    /* (FASE 2) THE THREE BANDS WERE FLAT RECTANGLES ON THREE RULES. Each row is a surface now: a band of ground
-     * behind it (one ramp a page, ux_ground_ramp), the bar with a lit top face two pixels above and to the right
-     * and a side face away from the light -- the same three faces the cards and the LEVELS page use -- and the
-     * SVF's row carries the response as a filled skirt under its bars, so the knee FREQ puts and the bump PEAK
-     * adds are a shape and not a step. Every number is still the one eng_noise.c plays. */
-    ux_ground_ramp(x0 - 4, 14, 208, 88, 6, T_SURF, ux_mix(c, T_BG, 84), 100);
-    for (i = 0; i < 14; i++) {                           /* the source: DENSE's impulses, a hash of the settings */
-        int32_t hh, bx = x0 + i * 15;
-        h = h * 1664525u + 1013904223u;
-        hh = 3 + (int32_t)((h >> 24) & 7u) * (dens + 2) / 9;
-        cv_rect(bx, 42 - hh, 10, hh, c);                                     /* the face */
-        cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, dens > 84 ? 66 : 46));   /* its top face */
+
+    if (cur_page()->id[0] == P_X0) {                     /* CHARACTER: the spectrum BAND and HPF leave, EVOL's band */
+        b[0] = 0;
+        cat_amt(b, sizeof b, "BAND ", bnd);
+        pg_head_at("CHAR", b, bnd ? T_THEME : T_DIM, 16);
+        pg_ground(28, 72, c, 78);
+        for (i = 0; i < 16; i++) {                       /* BAND: at 0 flat, at 127 one narrow band in the middle */
+            int32_t d = i < 8 ? 7 - i : i - 8;
+            int32_t hh = 54 - d * bnd * 50 / (127 * 7);
+            if (hh < 2)
+                hh = 2;
+            if (i < hpf * 16 / 128)                      /* HPF: the low end taken back out */
+                hh = 0;
+            pg_tower(x0 + 6 + i * 13, fl, 10, hh, hh ? ux_mix(T_BG, c, 90 + i * 20 / 16) : T_SURF);
+        }
+        cv_rect(x0 + 4, fl + 1, 214, 1, ux_mix(T_BG, T_TEXT, 38));
+        if (hpf)                                         /* the corner HPF puts, as the hole it leaves */
+            cv_rect(x0 + 4 + hpf * 200 / 127, 24, 1, 78, ux_mix(T_ACCENT, T_SURF, 70));
+        if (evl) {                                       /* EVOL: the band the colour wanders in, under the head */
+            int32_t w = 40 + evl * 120 / 127;
+            cv_rect(x0 + 6 + (200 - w) / 2, 27, w, 1, ux_mix(T_ACCENT, T_TEXT, 40));
+        }
+        cv_text(x0, 104, &AF_S, "HPF", T_MID);
+        cv_num_r(226, 104, &AF_S, pct127(hpf), 0, hpf ? T_TEXT : T_DIM, T_SURF);
+        return;
     }
-    cv_rect(x0 - 2, 46, 208, 1, T_RAISE);
-    cv_rect(x0 - 2, 49, 208, 1, ux_mix(T_BG, c, 14));                        /* its far edge, for depth */
-    for (i = 0; i < 6; i++) {                            /* COLR: white flat, pink, brown */
-        int32_t hh = 3 + (5 - i) * colr * 16 / (127 * 5), bx = x0 + i * 34;
-        uint16_t col = heat_col(200u - (uint32_t)i * 24u);
-        cv_rect(bx, 62 - hh, 30, hh, col);
-        cv_rect(bx + 2, 62 - hh - 3, 30, 3, ux_mix(col, T_TEXT, 40));
+    if (cur_page()->id[0] == P_E4) {                     /* MOVE: the cutoff's walk, CRUSH's stair, DENSE's ticks */
+        b[0] = 0;
+        cat_amt(b, sizeof b, "TRK ", trk);
+        pg_head_at("MOVE", b, c, 16);
+        pg_ground(28, 70, c, 76);
+        for (i = 0; i <= 216; i += 2) {                  /* FREQ walked by TRK and DRIFT, over 2 s */
+            int32_t d = (int32_t)sine_i((uint32_t)i * 0x02E00000u) * dft / 32768;
+            int32_t u = cut + trk * 34 / 127 - 17 + d / 2;
+            int32_t y = fl - clamp(u, 0, 127) * 52 / 127;
+            cv_rect(x0 + i, y, 2, 1, ux_mix(c, T_TEXT, 50));                     /* the lit crest */
+            cv_rect(x0 + i, y + 1, 2, fl - y, ux_mix(T_BG, c, 26));              /* the body under it */
+        }
+        if (crs) {                                       /* CRUSH: the same walk held in 16/(n+1) steps */
+            int32_t st = 1 + crs / 16, q = 0, py = 0, px = 0;
+            for (i = 0; i <= 216; i += 2) {
+                int32_t d = (int32_t)sine_i((uint32_t)i * 0x02E00000u) * dft / 32768;
+                int32_t u = clamp(cut + trk * 34 / 127 - 17 + d / 2, 0, 127);
+                int32_t y = fl - (u / st * st) * 52 / 127;
+                if (i) {
+                    cv_line_t(px, py, x0 + i, py, T_ACCENT, 1);
+                    cv_line_t(x0 + i, py, x0 + i, y, T_ACCENT, 1);
+                }
+                px = x0 + i;
+                py = y;
+                q += 0;
+            }
+            (void)q;
+        }
+        {   /* DENSE: the impulses under the walk, 2^(DENS * 11 / 127) a second */
+            int32_t n = 2 + dens * 14 / 127;
+            for (i = 0; i < n; i++) {
+                h = h * 1664525u + 1013904223u;
+                cv_rect(x0 + i * 208 / (n > 0 ? n : 1), fl + 4, 2, 2 + (int32_t)((h >> 24) & 7u), ux_mix(T_BG, c, 60));
+            }
+        }
+        cv_rect(x0, fl + 1, 216, 1, ux_mix(T_BG, T_TEXT, 38));
+        cv_text(x0, 108, &AF_S, "DRIFT", T_MID);
+        cv_gauge(x0 + 40, 111, 70, 4, dft, 127, T_RAISE, c);
+        cv_text(x0 + 112, 108, &AF_S, "CRUSH", T_MID);
+        cv_gauge(x0 + 158, 111, 44, 4, crs, 127, T_RAISE, c);
+        cv_num_r(226, 108, &AF_S, pct127(dens), 0, dens ? T_TEXT : T_DIM, T_SURF);
+        return;
     }
-    for (i = 0; i < 14; i++) {                           /* the SVF: a knee at FREQ, PEAK's bump on it */
-        int32_t hh = i <= k ? 24 : 3, bx = x0 + i * 15;
-        if (i == k) hh += res * 10 / 127;
-        cv_rect(bx, 98 - hh, 10, hh, i == k ? T_ACCENT : heat_y(98 - hh, 64, 98, c));
-        if (i <= k)                                                  /* the skirt under the response, so the knee */
-            cv_rect(bx, 98, 10, 1, ux_mix(T_BG, c, 30));              /* meets the floor without a hard cut */
+    /* SRC: the source's own shape by MODE, the colour's tilt by COLR, the SVF's knee by FREQ and PEAK */
+    b[0] = 0;
+    cat_amt(b, sizeof b, "FREQ ", cut);
+    pg_head_at("SRC", b, c, 16);
+    pg_ground(28, 58, c, 78);
+    for (i = 0; i < 216; i += 2) {                       /* the source as it arrives: a shape per MODE */
+        int32_t a, y;
+        if (mode == NZ_LFSR)
+            a = ((i >> 3) & 1) ? 26000 : -26000;
+        else if (mode == NZ_META)
+            a = ((i >> 4) & 1) ? 24000 : -12000;
+        else if (mode == NZ_RING)
+            a = osc_sine((uint32_t)i * 0x2E0000u) / 2;
+        else {
+            h = h * 1664525u + 1013904223u;
+            a = (int32_t)(h >> 17) - 16384;
+            if (mode == NZ_DUST) {                       /* DUST: impulses and nothing between them */
+                a = (int32_t)((h >> 4) & 15u) > 4 + dens / 8 ? (a << 1) : 0;
+            }
+        }
+        y = 54 - a * 16 / 32768;
+        cv_rect(x0 + i, y, 2, 1, ux_mix(c, T_TEXT, 52));
+        cv_rect(x0 + i, y + 1, 2, 55 - y, ux_mix(T_BG, c, 24));
     }
-    cv_rect(x0 - 2, 99, 208, 1, ux_mix(T_BG, T_TEXT, 36));
-    if (res > 6)                                          /* PEAK's own crown on the corner */
-        cv_rect(x0 + k * 15 + 3, 98 - 24 - res * 10 / 127 - 2, 4, 2, ux_mix(T_ACCENT, T_TEXT, 60));
+    cv_rect(x0, 56, 216, 1, ux_mix(T_BG, T_TEXT, 36));
+    for (i = 0; i < 6; i++) {                            /* COLR: white flat, pink, brown -- the tilt as towers */
+        int32_t hh = 4 + (5 - i) * colr * 14 / (127 * 5);
+        pg_tower(x0 + 4 + i * 34, 76, 30, hh, heat_col(200u - (uint32_t)i * 24u));
+    }
+    cv_rect(x0, 78, 216, 1, ux_mix(T_BG, T_TEXT, 30));
+    {   /* the SVF: a knee at FREQ, PEAK's bump on it, the pass band as a body under the crest */
+        int32_t k = cut * 14 >> 7;
+        for (i = 0; i < 15; i++) {
+            int32_t hh = i <= k ? 16 + (i * 4) / (k + 1) : 3;
+            if (i == k)
+                hh += res * 8 / 127;
+            cv_rect(x0 + 2 + i * 14, fl - hh, 4, hh, i == k ? T_ACCENT : ux_mix(T_BG, c, 70));
+            if (i <= k)
+                cv_rect(x0 + 2 + i * 14, fl - hh, 4, 1, ux_mix(c, T_TEXT, 45));
+            if (i <= k)
+                cv_rect(x0 + 6 + i * 14, fl - hh + 1, 10, hh - 1, ux_mix(T_BG, c, 20));
+        }
+        cv_rect(x0, fl + 1, 216, 1, ux_mix(T_BG, T_TEXT, 36));
+        cv_text(x0, 108, &AF_S, "PEAK", T_MID);
+        cv_gauge(x0 + 40, 111, 120, 4, res, 127, T_RAISE, c);
+        cv_num_r(226, 108, &AF_S, pct127(res), 0, res ? T_TEXT : T_DIM, T_SURF);
+    }
 }
 
 /* (FASE 6/7) ANALOG > SYNC, THE ONE PAGE OF THE ENGINE WITH NO PICTURE. SYNC is osc 2's saw restarted by every
@@ -3255,6 +3406,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     for (k = 0; k < 8; k++)
         pos[k] = x0 + ag_lg2r(rq[k]) * span / 3166;
     /* the ruler: the octaves the partials would sit on if the spectrum were harmonic */
+    pg_ground(24, 68, c, 76);
     cv_rect(x0 - 8, base + 1, span + 12, 1, T_RAISE);
     for (k = 1; k <= 3; k++) {
         int32_t x = x0 + k * 1024 * span / 3166;
@@ -3294,9 +3446,11 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         prev = h;
     }
     (void)prev;
-    cv_text(14, 5, &AF_S, "SPECTRUM", T_MID);
-    /* (ETAPA 8) the walked place, not the knob's */
-    cv_num_r(228, 5, &AF_S, pr * 100 / (127 * (AD_NP - 1)), 0, T_THEME, T_SURF);
+    {   /* (ETAPA 2) the header the other pages got: title, the walked place, and the rule under both */
+        b[0] = 0;
+        cat_amt(b, sizeof b, "E", pr * 100 / (127 * (AD_NP - 1)));
+        pg_head_at("PARTIAL", b, T_THEME, 10);
+    }
     str_cpy(b, "TILT ", sizeof b);
     fmt_int(b + 5, tilt);
     cv_text(14, 107, &AF_S, b, tilt ? T_TEXT : T_DIM);
@@ -3321,6 +3475,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
     char b[24];
     mx = ag_spec(t, g, rq, &pr);
     (void)pr;
+    pg_ground(24, 64, c, 74);
     for (k = 0; k < 8; k++) {                        /* the partial, where it lands on the cutoff's axis */
         int32_t u = AG_C4 + ag_lg2r(rq[k]) * AG_OCT / 1024, h = g[k] * 44 / mx;
         int32_t xc = x0 + clamp(u, 0, 1000) * (w - 1) / 1000;
@@ -3365,7 +3520,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
     }
     /* DRIVE: the curve the engine runs over the sum (softclip), and SUB's level under it */
     {
-        int32_t dx = 194, dy = 26, dw = 34, dh = 30, i;
+        int32_t dx = 194, dy = 32, dw = 34, dh = 30, i;
         cv_rect(dx - 2, dy - 2, dw + 4, dh + 4, ux_mix(T_SURF, T_BG, 30));
         cv_rect(dx, dy + dh / 2, dw, 1, T_GRID);
         for (i = 1; i < dw; i++) {
@@ -3379,14 +3534,13 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         cv_text(dx - 2, dy + dh + 12, &AF_S, "SUB", T_MID);
         cv_num_r(228, dy + dh + 12, &AF_S, pct127(sub), 0, sub ? T_TEXT : T_DIM, T_SURF);
     }
-    cv_text(14, 5, &AF_S, "SPECTRUM x FILTER", T_MID);
-    cv_text_r(228, 104, &AF_S, "AT C4", T_DIM, T_SURF);   /* the note the filter is read at */
-    str_cpy(b, "CUT ", sizeof b);
-    fmt_int(b + 4, pct127(cut));
-    cv_text(14, 104, &AF_S, b, T_TEXT);
-    str_cpy(b, "RES ", sizeof b);
-    fmt_int(b + 4, pct127(res));
-    cv_text(84, 104, &AF_S, b, res ? T_TEXT : T_DIM);
+    {   /* (ETAPA 2) the same head as the other pages, and no second copy of the two cards above */
+        pg_head_at("TONE", 0, T_TEXT, 10);
+    }
+    cv_text(x0, 100, &AF_S, "AT C4", T_DIM);
+    b[0] = 0;
+    cat_amt(b, sizeof b, "RES ", pct127(res));
+    cv_text(x0 + 60, 100, &AF_S, b, res ? T_TEXT : T_DIM);
 }
 /* CHAR: EVOLVE's walk along the road of the eight profiles, RULE's generated spectrum and DRAW's eight levels */
 static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
@@ -3423,9 +3577,8 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     cv_rect(cx + 1, 15, 1, 33, ux_mix(T_SURF, T_ACCENT, 34));   /* (FASE 6b) the cursor's shaded side */
     cv_rect(cx - 3, 12, 6, 2, T_ACCENT);
     cv_rect(cx - 3, 12, 6, 1, ux_mix(T_ACCENT, T_TEXT, 60));
-    fmt_int(b, prw * 100 / (127 * (AD_NP - 1)));
-    cv_text(14, 5, &AF_S, "EVOLVE ROAD", T_MID);
-    cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
+    /* (ETAPA 2) NO HEAD HERE: the road starts at 18 and a title at 10 crossed it. EVOLVE and RULE are the two
+     * cards above the panel, so the head would repeat them; the cursor's own figure is the walked place. */
     /* RULE: the generated profile against what the engine plays (the blend's two ends) */
     {
         int32_t row = ru ? (int32_t)ad_rule_row((uint32_t)t->p[P_E0] * 8u + part) : 0;
@@ -3445,6 +3598,7 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
                 cv_rect(px + 12, 74 - h1, 8, h1, ru > xamt(t->p, 1) / 2 ? T_ACCENT : c);
             fmt_int(b, k + 1);
         }
+        cv_rect(12, 76, 214, 1, ux_mix(T_BG, T_TEXT, 34));        /* the floor the eight cells stand on */
         cv_text(14, 80, &AF_S, ru ? "RULE" : "RULE OFF", ru ? T_TEXT : T_DIM);
         cv_num_r(228, 80, &AF_S, pct127(ru), 0, ru ? T_THEME : T_DIM, T_SURF);
     }

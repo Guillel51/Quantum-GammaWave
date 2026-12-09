@@ -807,6 +807,9 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
                                                    * starts the mock branch: after it, setup() never reaches them */
        /* (FASE 5/9) ADDITIVE and WHEEL, both engines' three pages: the panels this phase redesigned */
        S_ADD_P1, S_ADD_P2, S_ADD_CH, S_WHE_P2, S_WHE_CH,
+       S_NOI_MOVE, S_NOI_CH, S_PHA_LINE, S_PHA_CH,   /* (ETAPA 2) NOISE 2/3 and 3/3, PHASE 2/3 and 3/3: four pages
+                                                     * the sweep never had a frame of. BEFORE S_MOCK_HOME, which
+                                                     * starts the mock branch: after it setup() never reaches them */
        S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG,
        S_MOCK_MENU, S_HOME_VIZ, S_HOME_OVERVIEW, S_HOME_MIX, S_HOME_PERF,
        S_SCENES, S_SCENES_EMPTY, S_PRESETS_POP, S_ENV_CURVE,
@@ -846,7 +849,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "countin", "countin_2bars", "menu_audio", "head_play_rec", "head_rec_other", "head_bpm_turn", "head_bpm_lock",
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2",
     "mixer_tracks4", "home_tracks4", "menu_extra",
-    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop",     "env_curve", "fx_apan", "edit_analog2", "edit_voice_tone", "edit_sync", "scl_live", "scl_live1",
+    "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "noise_move", "noise_char", "phase_line", "phase_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop",     "env_curve", "fx_apan", "edit_analog2", "edit_voice_tone", "edit_sync", "scl_live", "scl_live1",
     "lofi_tone", "lofi_char", "filter_max"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
@@ -1345,6 +1348,14 @@ static void setup(int s)
     case S_EDIT_LOFI: eng(3); go_title("EDIT 1"); break;        /* (3.4) the chip panel, T.CLK NOTE */
     case S_EDIT_LOFI_FREE: eng(3); TSEL->p[P_LRTRG] = 1; go_title("EDIT 2"); break;   /* .. and FREE */
     case S_EDIT_PHASE: eng(2); go_title("EDIT 1"); break;       /* (3.6) PHASE's own screen */
+    /* (ETAPA 2) the four pages the sweep had no frame of: NOISE's MOVE and CHARACTER, PHASE's LINE and CHARACTER */
+    case S_NOI_MOVE: eng(11); TSEL->p[P_E4] = 96; TSEL->p[P_E5] = 88; TSEL->p[P_E6] = 40; TSEL->p[P_E7] = 76;
+                     go_title("EDIT 2"); break;
+    case S_NOI_CH: eng(11); TSEL->p[P_X0] = 40; TSEL->p[P_X1] = 90; TSEL->p[P_X2] = 60;
+                   go_title("CHARACTER"); break;
+    case S_PHA_LINE: eng(2); TSEL->p[P_E4] = 40; TSEL->p[P_E5] = 1; TSEL->p[P_E6] = 80; TSEL->p[P_E7] = 60;
+                     go_title("EDIT 2"); break;
+    case S_PHA_CH: eng(2); TSEL->p[P_X0] = 70; TSEL->p[P_X1] = 40; go_title("CHARACTER"); break;
     /* (FASE 2) the contextual CHARACTER page (ANALOG's two slots, VOICE's three) and LFO SHAPE */
     case S_EDIT_CHAR: eng(0); TSEL->p[P_X0] = 80; TSEL->p[P_X1] = 34; go_title("CHARACTER"); break;
     case S_EDIT_ANALOG2: eng(0); TSEL->p[P_E4] = 104; TSEL->p[P_E5] = 74; TSEL->p[P_E6] = 26; TSEL->p[P_E7] = 7; go_title("EDIT 2"); break;   /* (FASE 2/2) ANALOG's CUT RES DRIVE INT: graph_analog_flt */
