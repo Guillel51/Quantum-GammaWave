@@ -1975,7 +1975,10 @@ static __attribute__((noinline)) void draw_splash(void)
     /* (FASE 3) THE TWO LINES WERE GREY ON BLACK, the version the dimmer of the two. Here the version is the one
      * line that is lit (it is what the panel is telling you it just booted), the tagline sits under it, and a rule
      * between them runs from the theme to the accent -- the same two inks the wordmark above is made of. */
-    cv_text_in(0, 1, 240, &AF_M, SPLASH_LINES[0], T_TEXT, T_BG);     /* the one line lit, a size up */
+    /* (v3.3.40) THE VERSION IS A SIZE DOWN. At AF_M (15 px) the number sat as tall as the wordmark and the
+     * owner asked for it smaller: AF_S (12 px), still the lit line of the two, two pixels lower so the rule
+     * keeps its air above it. The tagline stays AF_S and the band is unchanged. */
+    cv_text_in(0, 3, 240, &AF_S, SPLASH_LINES[0], T_TEXT, T_BG);
     for (k = 0; k < 12u; k++)
         cv_rect(88 + (int32_t)k * 5, 21, 5, 1, ux_mix(T_LINE, T_ACCENT, (int32_t)k * 127 / 11));
     cv_text_in(0, 24, 240, &AF_S, SPLASH_LINES[1], T_MID, T_BG);

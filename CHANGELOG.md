@@ -22,6 +22,11 @@ host el arranque es silencioso, en el panel real falta la prueba.
 - el nombre de página del pie gana una regla encendida de su propio ancho, y la tarjeta cuyo knob gira enciende
   su filo superior mientras el valor se mueve.
 
+**El arranque, con el numero de version mas chico.** La linea de version del splash estaba en AF_M (15 px), la
+misma altura que el rotulo; pasa a AF_S (12 px) y dos pixeles mas abajo, asi la regla mantiene su aire. La
+tagline no cambia. `tests/ui_pixels.txt` se re-basa completo en este commit (venia de v3.3.39 y no se habia
+re-basado con el relieve de la tipografia ni con la version), 7 505 cuadros.
+
 **El emblema de DELAY, con la fase del repeat.** El emblema tomaba su fase de `ui.frame`, el contador de
 cuadros, y por eso la caminata de ocho cuadros del badge cambiaba sólo el calor: dos cuadros caían en el mismo
 color y `--fxicons` marcaba "el badge cambia 0..68 px". `fx_emblem_ph()` acepta la fase y la página DELAY le pasa
