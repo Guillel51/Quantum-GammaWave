@@ -720,7 +720,8 @@ static void tech_master_eq(void)
                 cv_text_on(gx - 7, y0 + 87, &AF_S, GN[i], T_DIM, T_BG);
         }
         cv_rect(gx0, gtop, 1, gbot - gtop, T_GRID);
-        cv_row(10, 230, y0 + 87, "20", "20k", &AF_S, T_LINE, T_LINE, T_BG, T_BG);
+        cv_text_on(10, y0 + 87, &AF_S, "20", T_LINE, T_BG);
+        cv_text_r(230, y0 + 87, &AF_S, "20k", T_LINE, T_BG);
         /* the gain scale, in the gutter: the plot runs +-24 dB, so +12 and -12 sit halfway to each end */
         cv_text_on(10, mid_y - 30, &AF_S, "+12", T_DIM, T_BG);
         cv_text_on(14, mid_y - 6, &AF_S, "0", T_DIM, T_BG);

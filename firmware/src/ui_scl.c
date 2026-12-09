@@ -266,7 +266,8 @@ static void scl_plate(int32_t x, int32_t y, int32_t w, int32_t h)
 }
 static void scl_head(const char *l, const char *r, uint16_t rc)
 {
-    cv_row(12, 228, 3 + CAP_IN(S, 16), l, r, &AF_S, T_THEME, rc, T_SURF, T_SURF);
+    cv_text_on(12, 3 + CAP_IN(S, 16), &AF_S, l, T_THEME, T_SURF);
+    cv_text_r(228, 3 + CAP_IN(S, 16), &AF_S, r, rc, T_SURF);
 }
 static void scl_field(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {

@@ -2564,7 +2564,8 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
 
     /* 1. Upper-Left Module (x=8..118, y=2..82): WAVE 1 (Oscillator Scope + 4 Mini Bakelite Knobs) */
     gw_oct_panel(8, 2, 110, 81, 4, T_BG, T_LINE, 1, T_THEME);
-    cv_row(14, 113, 4, "WAVE 1", "UNI", &AF_S, T_THEME, T_ACCENT, T_BG, T_BG);
+    cv_text_on(14, 4, &AF_S, "WAVE 1", T_THEME, T_BG);
+    cv_text_r(113, 4, &AF_S, "UNI", T_ACCENT, T_BG);
     cv_rect(12, 18, 102, 1, T_LINE);
     cv_rect(12, 34, 102, 1, T_GRID);
     gw_live_trace(14, 98, 34, 13, 148);
@@ -2580,7 +2581,8 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
 
     /* 2. Upper-Right Module (x=122..232, y=2..82): WAVE 2 + MIXER (Wave 1/2/Sub/Noise/FM/Ring/Grain) */
     gw_oct_panel(122, 2, 110, 81, 4, T_BG, T_LINE, 1, T_ACCENT);
-    cv_row(128, 227, 4, "WAVE 2", "MIX", &AF_S, T_ACCENT, T_MID, T_BG, T_BG);
+    cv_text_on(128, 4, &AF_S, "WAVE 2", T_ACCENT, T_BG);
+    cv_text_r(227, 4, &AF_S, "MIX", T_MID, T_BG);
     cv_rect(126, 18, 102, 1, T_LINE);
     gw_live_trace(128, 98, 29, 9, 88);
     cv_rect(126, 41, 102, 1, T_LINE);

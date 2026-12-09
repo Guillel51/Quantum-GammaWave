@@ -2675,7 +2675,8 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
     cv_rect(150, 66, 43, 1, ux_mix(T_BG, c, 22));    /* their floor, so the steps stand on something */
 
     gw_oct_panel(8, 74, 224, 44, 4, T_BG, T_LINE, fr, T_ACCENT);
-    cv_row(14, 226, 76, "T.CLK", fr ? "FREE" : "NOTE", &AF_S, T_THEME, fr ? T_ACCENT : T_MID, T_BG, T_BG);
+    cv_text_on(14, 76, &AF_S, "T.CLK", T_THEME, T_BG);
+    cv_text_r(226, 76, &AF_S, fr ? "FREE" : "NOTE", fr ? T_ACCENT : T_MID, T_BG);
     /* five notes across the timeline, at the spacing the formula's period has */
     for (i = 0; i < 5; i++)
         cv_rect(18 + (int32_t)i * 43, 88, 1, 10, T_LINE);
@@ -5635,7 +5636,8 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
 
         if (pass) {
             cv_rrect(12, 184, 72, 15, 3, T_THEME, vsf);
-            cv_row(16, 228, 183, "[HOME] EXIT", "SPECTRUM / WAVEFORM", &AF_S, T_INK, T_TEXT, T_THEME, vsf);
+            cv_text_on(16, 183, &AF_S, "[HOME] EXIT", T_INK, T_THEME);
+            cv_text_r(228, 183, &AF_S, "SPECTRUM / WAVEFORM", T_TEXT, vsf);
         }
 
         cv_oy = 0;
