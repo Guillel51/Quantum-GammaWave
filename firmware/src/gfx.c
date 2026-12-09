@@ -1693,6 +1693,15 @@ static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s
     cv_text_on(xr - w, y, f, s, fg, bg);
     return xr - w;
 }
+/* (3.3.40) A ROW IS A LABEL ON THE LEFT AND A VALUE ON THE RIGHT, AND THAT IS ONE CALL. Six rows of the
+ * drawing code did cv_text_on(xl, y, f, l, cl, bl) and then cv_text_r(xr, y, f, r, cr, br) on the same y:
+ * two calls and twelve arguments for one row. Two backgrounds because one row puts its value on a plate. */
+static void cv_row(int32_t xl, int32_t xr, int32_t y, const char *l, const char *r, const aafont_t *f,
+                    uint16_t cl, uint16_t cr, uint16_t bl, uint16_t br)
+{
+    cv_text_on(xl, y, f, l, cl, bl);
+    cv_text_r(xr, y, f, r, cr, br);
+}
 /* (centred: cv_text_in, by the ink; by the advance a text sat up to 1.5 px off) */
 
 /* centring by ink: the ink of s in f drawn at (0, 0) across (b[0] .. b[2], past it; b[2] <= b[0]: none); up and down
