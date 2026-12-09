@@ -7,6 +7,16 @@
  * graph_signature() changes. The look:
  * curves THEME (2 px), guides and empty marks RAISE, captions MID / DIM, the active thing ACCENT,
  * bars rounded; a list's selected row is a THEME bar with INK text. */
+/* (3.3.40) THE WELL AND ITS FILL ARE ONE CALL. Six pages drew a gauge as two cv_rect calls with the same
+ * four coordinates -- the well in RAISE, then the level -- and scaled the value by 127 or 255 in each of
+ * them, so the same divide was compiled once per page. Here it is once, and each site is one call. */
+static __attribute__((noinline)) void cv_gauge(int32_t x, int32_t y, int32_t w, int32_t h,
+                                               int32_t v, int32_t max, uint16_t track, uint16_t fill)
+{
+    cv_rect(x, y, w, h, track);
+    if (v > 0)
+        cv_rect(x, y, v > max ? w : v * w / max, h, fill);
+}
 #define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
 #define PANEL_W 220
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
@@ -1303,9 +1313,7 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
     /* (3.4) WHERE the morph is, not only what it sounds like: the bottom of the panel is the travel from A to
      * B and the marker is the position the knob is on, so the panel answers the question the page is about --
      * how far between the two waves this sound sits -- without another number to read. */
-    cv_rect(PANEL_X0 + 1, 82, PANEL_W - 2, 5, T_RAISE);
-    if (f)
-        cv_rect(PANEL_X0 + 1, 82, (PANEL_W - 2) * f / 255, 5, ux_mix(T_RAISE, T_ACCENT, 120));
+    cv_gauge(PANEL_X0 + 1, 82, PANEL_W - 2, 5, f, 255, T_RAISE, ux_mix(T_RAISE, T_ACCENT, 120));
     cv_rect(PANEL_X0 + (PANEL_W - 3) * f / 255, 79, 2, 11, T_ACCENT);
 }
 
@@ -2654,9 +2662,7 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
      * converter's five steps climbed from 60 to 50, so the staircase crossed the bar and the line above it and the
      * three read as one tangle. Each now keeps its own band -- the pulse from 50 to 55, the staircase standing from
      * the panel's floor at 66 up to 56 -- so neither touches the other nor the trace's rule. */
-    cv_rect(14, 50, 96, 5, T_RAISE);
-    if (duty)
-        cv_rect(14, 50, duty * 96 / 127, 5, c);
+    cv_gauge(14, 50, 96, 5, duty, 127, T_RAISE, c);
     for (i = 0; i < 5; i++) {                        /* the converter's staircase: five steps, lit as far as CRUSH
                                                       * keeps them, each one its own tower on the floor */
         int32_t bh = 2 + i * 2;
@@ -2852,9 +2858,7 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
         for (k = 0; k < 4; k++) {
             int32_t yy = 68 + k * 10;
             cv_text(PANEL_X0 + 2, yy, &AF_S, NM[k], T_DIM);
-            cv_rect(PANEL_X0 + 40, yy + 3, 110, 3, T_RAISE);
-            if (v[k] > 0)
-                cv_rect(PANEL_X0 + 40, yy + 3, v[k] * 110 / 127, 3, c);
+            cv_gauge(PANEL_X0 + 40, yy + 3, 110, 3, v[k], 127, T_RAISE, c);
             fmt_int(b, v[k] * 100 / 127);                /* percent, as the page's columns read */
             cv_text_r(228, yy, &AF_S, b, v[k] ? T_TEXT : T_DIM, T_SURF);
         }
@@ -3365,9 +3369,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
             cv_rect(dx + i, y, 1, 1, drv ? c : ux_mix(c, T_SURF, 50));
         }
         cv_text(dx - 2, dy - 12, &AF_S, "DRIVE", T_MID);
-        cv_rect(dx, dy + dh + 6, dw, 4, T_RAISE);
-        if (sub)
-            cv_rect(dx, dy + dh + 6, sub * dw / 127, 4, c);
+        cv_gauge(dx, dy + dh + 6, dw, 4, sub, 127, T_RAISE, c);
         cv_text(dx - 2, dy + dh + 12, &AF_S, "SUB", T_MID);
         fmt_int(b, sub * 100 / 127);
         cv_text_r(228, dy + dh + 12, &AF_S, b, sub ? T_TEXT : T_DIM, T_SURF);
@@ -4621,9 +4623,7 @@ static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t 
             int32_t lv = (int32_t)preset_level_of(e, k);
             int32_t bw = 16;
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row level bar centred up/down");
-            cv_rect(170, y + 6, bw, 3, sel ? T_INK : T_RAISE);
-            if (lv > 0)
-                cv_rect(170, y + 6, bw * (lv > 127 ? 127 : lv) / 127, 3, sel ? T_INK : T_ACCENT);
+            cv_gauge(170, y + 6, bw, 3, lv, 127, sel ? T_INK : T_RAISE, sel ? T_INK : T_ACCENT);
             if (x1 > 164)
                 x1 = 164;                       /* (the bar's own column: the selected row keeps its pattern
                                                      * number at 186 and the star at 214 clear of it) */
@@ -4706,9 +4706,7 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
             str_cpy(b + str_len(b), cat, sizeof b - str_len(b));
             cv_text(x0 + 9, y0 + 4, &AF_S, b, T_TEXT);         /* "ANALOG KEYS" */
             lvx = x0 + w - 9 - text_w(&AF_S, bq) - 8 - 26;      /* the bar sits left of the place, clear of both */
-            cv_rect(lvx, y0 + 11, 26, 3, T_RAISE);             /* its measured level, as the browser's bar */
-            if (lv > 0)
-                cv_rect(lvx, y0 + 11, 26 * (lv > 127 ? 127 : lv) / 127, 3, T_ACCENT);
+            cv_gauge(lvx, y0 + 11, 26, 3, lv, 127, T_RAISE, T_ACCENT);   /* its measured level, as the browser's bar */
         }
         total2 = total;
         (void)total2;
