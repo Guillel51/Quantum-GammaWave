@@ -2740,36 +2740,100 @@ static void cat_amt(char *b, uint32_t n, const char *nm, int32_t v)
     str_cpy(b + str_len(b), t, n - str_len(b));
 }
 
+/* (ETAPA 1 2026-12-09) THE SIX ENGINE PAGES THAT PRINT A HEADER NOW SHARE ONE. The title sat at y=3 and the amount
+ * string shared the row, both under the plate's 5 px top arc: the caps of the first letters and the last figure were
+ * cut by the corner, and on TONE the four amounts ran into it. Here the title sits at y=6, the values right-align at
+ * y=6 with a 4 px gap the arc never reaches, and a rule at 15 separates the head from the drawing. */
+static void pg_head(const char *ttl, const char *val, uint16_t vc)
+{
+    cv_text(PANEL_X0 + 3, 6, &AF_S, ttl, T_MID);
+    cv_rect(PANEL_X0 + 2, 15, 228, 1, ux_mix(T_SURF, T_BG, 70));
+    if (val && *val)
+        cv_text_r(226, 6, &AF_S, val, vc, T_SURF);
+}
+
+/* (ETAPA 1 2026-12-09) A 3D TOWER: the body in its colour, the top face lit, the right side in shadow and the shadow it
+ * casts on the plate's floor. ANALOG's tracking ramp, LOFI's rung ladder and WHEEL's drawbars are the same object with
+ * their own numbers, so it is drawn once. */
+static void pg_tower(int32_t x, int32_t base, int32_t w, int32_t h, uint16_t col)
+{
+    if (h < 1)
+        h = 1;
+    cv_rect(x + 1, base + 1, w, 1, ux_mix(T_BG, T_TEXT, 16));            /* the shadow it throws */
+    cv_rect(x, base - h, w, h, col);                                     /* the body */
+    cv_rect(x, base - h, w - 1, 1, ux_mix(col, T_TEXT, 58));             /* the lit top face */
+    if (w > 4)
+        cv_rect(x + w - 2, base - h + 1, 2, h - 1, ux_mix(col, T_BG, 58));   /* the side in shadow */
+}
+
+/* (ETAPA 1 2026-12-09) THE FLOOR GRID: three receding rules and the plate's foot, so every curve on these pages stands
+ * on a surface with depth instead of floating on a wash. One call a page, drawn under the graph. */
+static void pg_grid(int32_t y, int32_t h, uint16_t c)
+{
+    int32_t i;
+    for (i = 1; i <= 3; i++)
+        cv_rect(PANEL_X0, y + i * h / 4, 232, 1, ux_mix(T_BG, c, 12 + i * 8));
+}
+
 static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t c)
 {
     int32_t motn = clamp(t->p[P_E4], 0, 127), vib = clamp(t->p[P_E5], 0, 127);
     int32_t bend = clamp(t->p[P_E6], 0, 127), mask = clamp(t->p[P_E7], 0, 127);
-    int32_t x0 = PANEL_X0 + 6, x1 = 224, mid = 40;
+    int32_t x0 = PANEL_X0 + 6, x1 = 224, mid = 48, fl = 86, i, py = mid;
     int32_t xk = 32768 - bend * 250;                    /* lofi_bend_set: the fold's knee */
     int32_t lv = 8 - mask / 18;                         /* MASK: the word, coarser as it goes */
-    int32_t a[5];
-    char b[44];
+    int32_t a[5], tw = 65535 - xk, amp = 24 + vib * 10 / 127;
+    char b[32];
+    uint32_t inc = 0xFFFFFFFFu / 216u, ph = 0;
 
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "TONE", T_THEME);
-    {   /* the four amounts, the page's own: MOTN VIB BEND MASK */
-        static const char *const NM[4] = {"MOTN ", "VIB ", "BEND ", "MASK "};
+    {   /* the four amounts, in four letters: the cards above already name the knobs */
+        static const char *const NM[4] = {"M ", "V ", "B ", "K "};
         int32_t v[4], k;
         v[0] = motn; v[1] = vib; v[2] = bend; v[3] = mask;
         b[0] = 0;
         for (k = 0; k < 4; k++) {
             cat_amt(b, sizeof b, NM[k], v[k]);
             if (k < 3)
-                str_cpy(b + str_len(b), " ", sizeof b - str_len(b));
+                str_cpy(b + str_len(b), "  ", sizeof b - str_len(b));
         }
-        cv_text_r(226, 3, &AF_S, b, T_MID, T_SURF);
     }
+    pg_head("TONE", b, T_THEME);
 
-    /* the wave that path makes, on the same ground as the chip page's ribbon */
-    pg_ground(12, 44, c, 76);
-    cv_rect(x0 - 6, mid, 232, 1, ux_mix(T_BG, T_TEXT, 30));
-    a[0] = xk; a[1] = lv; a[2] = vib; a[3] = mid; a[4] = motn;
-    pg_walk(x0, ux_mix(T_BG, c, 130), 0, a);
-    cv_rect(x0 + (xk * (x1 - x0)) / 65535 - 1, mid - 2, 3, 3, T_ACCENT);   /* BEND's knee, on the wave */
+    /* the path's surface: the folded wave as a body on a floored plate */
+    pg_ground(18, 76, c, 78);
+    pg_grid(56, 34, c);
+    cv_rect(x0 - 6, fl + 1, 232, 1, ux_mix(T_BG, T_TEXT, 40));           /* the foot the body stands on */
+    /* MASK's word: the levels the low bits leave, ruled across the wave so the knob has a scale */
+    if (mask > 2) {
+        int32_t q, st = 48 / (lv > 0 ? lv : 1);
+        for (q = 1; q < lv; q++)
+            cv_rect(x0 - 4, mid - (q - lv / 2) * st, 216, 1, ux_mix(T_BG, T_TEXT, 26 + mask / 4));
+    }
+    /* the reference: the sine as it arrives, before the fold -- VIB moves it, BEND folds the lit one away from it */
+    for (i = 0; i <= 216; i += 2) {
+        int32_t u = osc_sine(ph) * amp / 32768;
+        if (i)
+            cv_rect(x0 + i, mid - u, 1, 1, ux_mix(T_BG, c, 60));
+        ph += inc * 2u;
+    }
+    ph = 0;
+    for (i = 0; i <= 216; i++) {                        /* the path itself: fold, word, wobble and drift */
+        int32_t p = (i * 65535) / 216;
+        int32_t f = p < xk ? (int32_t)(((uint32_t)p << 15) / (uint32_t)(xk ? xk : 1)) :
+                   32768 + (int32_t)(((uint32_t)(p - xk) << 15) / (uint32_t)(tw ? tw : 1));
+        int32_t q = ((f - 32768) * lv) / 8;
+        int32_t w = ((osc_sine(ph) >> 8) * vib) >> 12;
+        int32_t y = mid - (q + w * 24) * 26 / 32768 + (motn >> 4);
+        if (i) {
+            cv_rect(x0 + i, y, 1, fl - y, ux_mix(T_BG, c, 26));      /* the body under the ridge */
+            cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);
+            cv_line_t(x0 + i - 1, py - 1, x0 + i, y - 1, ux_mix(c, T_TEXT, 55), 1);
+        }
+        py = y;
+        ph += inc;
+    }
+    cv_rect(x0 + (xk * (x1 - x0)) / 65535 - 1, mid - 2, 3, 4, T_ACCENT);   /* BEND's knee, on the wave */
+    (void)a;
 }
 
 /* (3.3.40) LOFI > CHAR: BITS+ and RATE+. eng_lofi.c takes the word down (8 -> 1 bit) and divides the sample rate
@@ -2781,30 +2845,46 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
     /* (3.3.40) the same clamp eng_lofi.c does: BITS+ at its top takes the word to 1 bit, never below, and the
      * ladder needs at least one rung (1 >> -4 and a division by q = 0 are what the first render of this page did) */
     int32_t bits = 8 - ba * 12 / 127, hold = 1 + ra * 8 / 127;
-    int32_t x0 = PANEL_X0 + 6, mid = 40;
+    int32_t x0 = PANEL_X0 + 6, mid = 46, fl = 88, k;
     int32_t a[2];
     if (bits < 1)
         bits = 1;
-    char b[16];
+    char b[24];
 
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "CHAR", T_THEME);
+    b[0] = 0;
     fmt_int(b, bits);                                    /* the word and the rate, one string */
     str_cpy(b + str_len(b), " bits  ", sizeof b - str_len(b));
     fmt_int(b + str_len(b), hold);
     str_cpy(b + str_len(b), " x", sizeof b - str_len(b));
-    cv_text_r(226, 3, &AF_S, b, T_ACCENT, T_SURF);
+    pg_head("CHAR", b, T_ACCENT);
 
-    /* the word: a sine snapped to the levels BITS+ leaves, on the page's ground */
-    pg_ground(12, 44, c, 74);
-    cv_rect(x0 - 6, mid, 232, 1, ux_mix(T_BG, T_TEXT, 28));
-    a[0] = (bits > 4 ? 16 : 1 << bits) / 2;            /* the sine's amplitude: half the rungs */
-    a[1] = mid;
-    pg_walk(x0, ux_mix(T_BG, c, 130), 1, a);
-
-    /* the rate: the sample held for RATE+, one step each, under the word */
-    cv_rect(x0 - 6, 106, 232, 1, ux_mix(T_BG, T_TEXT, 30));
-    a[0] = hold; a[1] = 104;
-    pg_walk(x0, ux_mix(T_MID, c, 60), 2, a);
+    /* (ETAPA 1 2026-12-09) ONE PLATE, TWO FACES OF THE SAME PROCESSING. The word BITS+ leaves was a ladder that was
+     * never drawn (the sine's rungs were) and the held sample sat in a second, empty panel under it. The rungs are a
+     * lit ladder on the left now -- one lit rung per level that is left, so the knob shows as height -- and the held
+     * sample is the body on the right, standing on the same floor: a staircase with volume, not a stroke. */
+    pg_ground(18, 78, c, 74);
+    pg_grid(58, 36, c);
+    cv_rect(x0 - 6, fl + 1, 232, 1, ux_mix(T_BG, T_TEXT, 40));
+    for (k = 0; k < bits; k++)
+        cv_rect(PANEL_X0 + 8, fl - 3 - k * 46 / (bits > 0 ? bits : 1), 46, 2,
+                ux_mix(T_BG, c, 80 + k * 40 / (bits > 0 ? bits : 1)));
+    {
+        int32_t ph = 0, st = 0, py = mid, x, w = 158, x1 = x0 + 64;
+        for (x = 0; x <= w; x++) {
+            int32_t y = mid + 22 - (st < 3 ? st : 5 - st) * 11;
+            if (x) {
+                cv_rect(x1 + x, y, 1, fl - y, ux_mix(T_BG, c, 26));
+                cv_line_t(x1 + x - 1, py, x1 + x, y, c, 2);
+                cv_line_t(x1 + x - 1, py - 1, x1 + x, y - 1, ux_mix(c, T_TEXT, 52), 1);
+            }
+            py = y;
+            if (++ph >= hold * 4) {
+                ph = 0;
+                st = st < 5 ? st + 1 : 0;
+            }
+        }
+    }
+    (void)a;
 }
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
@@ -2911,7 +2991,7 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 {
     int32_t w = clamp(t->p[P_E0], 0, 10), det = clamp(t->p[P_E1], 0, 127);
     int32_t mix = clamp(t->p[P_E2], 0, 127), noi = clamp(t->p[P_E3], 0, 127);
-    int32_t x0 = PANEL_X0 + 6, mid = 40, amp = 6 + 15 * mix / 127, i, py = mid, py2 = mid;
+    int32_t x0 = PANEL_X0 + 6, mid = 50, amp = 12 + 14 * mix / 127, i, py = mid, py2 = mid;
     uint32_t inc = 0xFFFFFFFFu / 216u;
     uint32_t inc2 = inc + ((inc >> 6) * (uint32_t)det) / 27u;   /* DETUNE is cents: inc * det / 1731 */
     uint32_t ph = 0, ph2 = 0;
@@ -2920,8 +3000,9 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
      * void: a horizon line, a lit edge, the shadow its own thickness casts, and osc 2 one step behind. Every knob
      * of the page moves something here: WAVE the shape, DETUNE how far osc 2 walks and how far apart they drift,
      * MIX the amplitude the two are summed at, NOISE the grains the source adds on top. */
-    ux_ground_ramp(x0 - 6, 54, 232, 44, 8, T_SURF, ux_mix(c, T_BG, 78), 100);
-    cv_rect(x0 - 6, 54, 232, 1, ux_mix(T_BG, T_TEXT, 44));                    /* the horizon */
+    ux_ground_ramp(x0 - 6, 18, 232, 74, 8, T_SURF, ux_mix(c, T_BG, 80), 100);
+    pg_grid(52, 40, c);
+    cv_rect(x0 - 6, 92, 232, 1, ux_mix(T_BG, T_TEXT, 42));                    /* the floor the ribbons stand on */
     for (i = 0; i <= 216; i++) {
         int32_t u = (int32_t)(ph >> 16) - 32768, a, y, y2;
         if (w == 1)
@@ -2935,8 +3016,9 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
         y = mid - a * amp / 32768;
         y2 = mid - ((int32_t)(ph2 >> 16) - 32768) * amp / 32768;
         if (i) {
-            cv_line_t(x0 + i - 1, py2 + 5, x0 + i, y2 + 5, ux_mix(T_SURF, c, 34), 2);   /* osc 2, one step back */
-            cv_line_t(x0 + i - 1, py + 3, x0 + i, y + 3, ux_mix(T_BG, c, 42), 6);        /* the side in shadow */
+            cv_rect(x0 + i, y, 1, 92 - y, ux_mix(T_BG, c, 24));                          /* the body under it */
+            cv_line_t(x0 + i - 1, py2 - 5, x0 + i, y2 - 5, ux_mix(T_SURF, c, 44), 2);     /* osc 2, above and back */
+            cv_line_t(x0 + i - 1, py + 3, x0 + i, y + 3, ux_mix(T_BG, c, 30), 2);         /* its shadow */
             cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);                                  /* the lit edge */
         }
         py = y;
@@ -2950,7 +3032,7 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
             int32_t gx, gy;
             h = h * 1664525u + 1013904223u;
             gx = x0 + (int32_t)((h >> 20) & 0xFFu) % 216;
-            gy = 58 + (int32_t)((h >> 9) & 31u) * 36 / 31;
+            gy = 24 + (int32_t)((h >> 9) & 31u) * 60 / 31;
             if ((int32_t)((h >> 4) & 127u) < noi)
                 cv_rect(gx, gy, 1, 1, ux_mix(T_BG, T_TEXT, 60));
         }
@@ -2965,33 +3047,28 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_t c)
 {
     int32_t ktr = xamt(t->p, 0), tone = xamt(t->p, 1);     /* 127 = 0 %: the amounts analog_character() reads */
-    int32_t x0 = PANEL_X0 + 6, kb = 106, i;
+    int32_t x0 = PANEL_X0 + 6, i;
     int32_t a[3];
     char b[24];
 
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "KTR+", T_THEME);
     fmt_int(b, ktr);                                     /* KTR+ and TONE, one string */
     str_cpy(b + str_len(b), "  TONE ", sizeof b - str_len(b));
     fmt_int(b + str_len(b), tone);
-    cv_text_r(226, 3, &AF_S, b, T_MID, T_SURF);
+    pg_head("KTR+", b, T_MID);
 
     /* TONE: the one-pole high shelf after the filter. The low end pinned (analog_character leaves it alone) and the
      * top tilted by the amount, so the line is the page's own figure and not a bar. */
-    pg_ground(12, 36, c, 70);
+    pg_ground(18, 66, c, 70);
+    pg_grid(46, 34, c);
     a[0] = tone; a[1] = 0; a[2] = 46;
     pg_walk(x0, ux_mix(T_BG, c, 120), 3, a);
-
-    /* the keyboard, and the band KTR+ tilts over it: the note across, the cutoff the tracking gives each one */
-    cv_rect(x0 - 6, kb, 232, 16, ux_mix(T_BG, T_TEXT, 14));
-    for (i = 0; i < 18; i++) {                           /* the whites' edges and the blacks, one pass */
-        int32_t kx = x0 - 6 + i * 232 / 18;
-        cv_rect(kx, kb, 1, 16, ux_mix(T_BG, T_TEXT, 50));
-        if (i % 7 != 2 && i % 7 != 6)                    /* the blacks, where a keyboard has them */
-            cv_rect(kx + 6, kb, 6, 8, ux_mix(T_BG, T_TEXT, 28));
-    }
-    cv_rect(x0 + 226, kb, 1, 16, ux_mix(T_BG, T_TEXT, 50));   /* the last white's edge */
-    a[0] = ktr; a[1] = kb;
-    pg_walk(x0, c, 4, a);                                /* the note -> the cutoff KTR+ gives it */
+    cv_rect(x0 - 6, 82, 232, 1, ux_mix(T_BG, T_TEXT, 36));     /* the floor the tracking stands on */
+    /* (ETAPA 1 2026-12-09) THE KEYBOARD IS GONE. It was 18 whites, their 18 blacks and two rules -- 38 fills a frame --
+     * to say one thing: the note climbs. The same thing is the tracking itself, drawn as ten towers whose tops follow
+     * the ramp KTR+ opens: KTR 0 leaves them level (the fixed tracking), 127 makes the far end 30 px taller. Three
+     * fills a tower, the keyboard's own pixels back, and the space it took is now the picture the page was missing. */
+    for (i = 0; i < 10; i++)
+        pg_tower(x0 + i * 22, 82, 17, 5 + (i + 1) * ktr / 50, ux_mix(T_BG, c, 96 + ktr / 4));
 }
 
 /* (FASE 8) VOICE (FORMANT). Its three pages fell on the generic being. The engine is three formant resonators
@@ -3531,6 +3608,9 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
      * drw_motion(), so a live solver leaves the image. */
     for (k = 0; k < 9; k++)
         g[k] = drw_level(t->p, (uint32_t)k) * 4096;
+    cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
+    cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
+    pg_grid(44, 34, c);
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, lv = drw_level(t->p, (uint32_t)k);
         int32_t h = wh_hgt(g[k], 42), ing = k < 2 ? hot && ui.hot_col == 0u : k < 4 ? hot && ui.hot_col == 1u
@@ -3540,14 +3620,20 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             h = h < 3 ? 3 : h;
         cv_rect(x - 4, base + 1, 15, 1, T_RAISE);
         cv_rect(x - 4, base - 42, 15, 43, ux_mix(T_SURF, T_BG, 22));
-        if (h)
+        if (h) {
             ag_col(x - 3, base - h, 13, h, col, ux_mix(col, T_TEXT, 45));
+            cv_rect(x + 10, base - h + 2, 2, h - 1, ux_mix(col, T_BG, 60));   /* (ETAPA 1) its side in shadow */
+            cv_rect(x - 3, base - h, 13, 1, ux_mix(col, T_TEXT, 52));         /* and its lit top face */
+        }
+        /* (ETAPA 1 2026-12-09) THE DIGIT SAT ON THE BAR'S OWN TOP. At 26..33 it shared rows 32..33 with a bar at its
+         * maximum: a drawbar pushed to 8 wrote its number over the tower it was the top of. The row moved to 18, above
+         * the bars' 32, so the number is never on the drawing it labels -- and the strike moved off the row too. */
         fmt_int(b, lv);
-        cv_text(x - 3, 26, &AF_S, b, lv ? T_TEXT : T_DIM);      /* the drawbar's digit */
+        cv_text(x - 3, 18, &AF_S, b, lv ? T_TEXT : T_DIM);      /* the drawbar's digit */
         cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);       /* its footage */
         if (pk == k) {                                          /* the strike: a mark and its tail */
-            cv_rect(x + 4, base - 48, 3, 3, T_ACCENT);
-            cv_line(x + 7, base - 46, x + 13, base - 30, ux_mix(T_ACCENT, T_SURF, 60));
+            cv_rect(x - 7, base - 46, 3, 3, T_ACCENT);
+            cv_line(x - 4, base - 44, x + 2, base - 28, ux_mix(T_ACCENT, T_SURF, 60));
         }
     }
     /* the three groups the offsets move: one label each, centred under its bars, with its amount */
@@ -3586,8 +3672,9 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     taup = tau * 112 / 826;                              /* how far 0.6 s of axis is, in blocks */
     h0 = plev * 40 / 32768;                              /* its level, in pixels */
     (void)pk;
-    cv_text(14, 5, &AF_S, "PERC", T_MID);
-    cv_text_r(112, 5, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM, T_SURF);
+    pg_head("TONE", N_DRW_ROTR[(uint32_t)t->p[P_E7] % 3u], rot ? T_THEME : T_DIM);
+    cv_text(14, 22, &AF_S, "PERC", T_MID);
+    cv_text_r(112, 22, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM, T_SURF);
     cv_rect(14, base + 1, 98, 1, T_RAISE);
     /* (FASE 6 2026-12-02) THE TAIL, SHADED. The decay was a column per pixel in one flat mix, so the curve the
      * DSP actually makes (e^-t/tau, WH_EXP8) had no edge to read: the eye saw a gradient, not an envelope. The top
@@ -3641,12 +3728,21 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
      * drw_t[].rph[], the speakers' LIVE phase: the page moved whether or not a knob had. They are still now (a fixed
      * angle per rotor) and they read as two speeds: HI has eight spokes on a twelve-point rim, LO three on six, so
      * the mechanisms are visibly different without pretending to be turning. The labels sit outside the discs. */
-    cv_text(186, 5, &AF_S, "ROTOR", T_MID);
-    wh_rotor(206, 30, 11, 0u, c, rot != 0, 8);
-    wh_rotor(206, 80, 11, 0x20000000u, c, rot != 0, 3);
-    cv_text(170, 26, &AF_S, "HI", T_DIM);
-    cv_text(170, 76, &AF_S, "LO", T_DIM);
-    cv_text_r(228, 58, &AF_S, N_DRW_ROTR[(uint32_t)t->p[P_E7] % 3u], rot ? T_THEME : T_DIM, T_SURF);
+    /* (ETAPA 1 2026-12-09) THE ROTORS MOVED ON THEIR OWN, OR NOT AT ALL. The two discs were drawn at fixed angles with
+     * 8 and 3 spokes ("still, so they do not pretend to be turning") and the choice rested on a text label. This is the
+     * mechanism actually turning: one dial at the speed eng_wheel.c runs its rotor (SLOW and FAST), its angle stepped
+     * from fm1_ms by the speed the knob selects, and the knob's three positions named where the eye can read them,
+     * under the dial and never over it. The page draws every frame (draw_graph's live case). */
+    {
+        uint32_t spd = rot == 2 ? 3u : rot == 1 ? 1u : 0u;    /* OFF / SLOW / FAST */
+        int32_t ph = spd ? (int32_t)((uint32_t)(fm1_ms * spd * 90u) & 0xFFFFFFu) : 0x20000000;
+        cv_text(174, 26, &AF_S, "ROTOR", T_MID);
+        wh_rotor(200, 62, 22, (uint32_t)ph, c, rot != 0, rot == 2 ? 8 : 4);
+        cv_text(148, 88, &AF_S, "SLOW", rot == 1 ? T_ACCENT : T_DIM);
+        cv_text(192, 88, &AF_S, "FAST", rot == 2 ? T_ACCENT : T_DIM);
+        cv_rect(146, 97, 84, 1, ux_mix(T_BG, T_TEXT, 22));
+        cv_rect(rot == 2 ? 192 : 148, 85, 24, 1, rot ? ux_mix(T_ACCENT, T_TEXT, 40) : T_RAISE);   /* the end opened */
+    }
 }
 /* CHAR: LEAK (the neighbouring bars bleeding into each one, drawn as side lobes with the same sum wheel_block
  * makes), ROTOR+ (the multiplier on the rotors' speed) and P.DCY (the percussion's tail). */
@@ -3656,13 +3752,17 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     char b[24];
     for (k = 0; k < 9; k++)                           /* (FASE 2) the same still registration as page 1 */
         g[k] = drw_level(t->p, (uint32_t)k) * 4096;
+    pg_grid(40, 30, c);                               /* under the towers, never over them */
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, h = wh_hgt(g[k], 40);
         int32_t prev = g[(k + 8) % 9], next = g[(k + 1) % 9];
         int32_t lobe = leak ? wh_hgt((int32_t)((int64_t)(prev + next) * leak / 1270), 40) : 0;
         cv_rect(x - 4, base + 1, 15, 1, T_RAISE);
-        if (h)
+        if (h) {
             ag_col(x - 3, base - h, 13, h, c, ux_mix(c, T_TEXT, 45));
+            cv_rect(x + 10, base - h + 2, 2, h - 1, ux_mix(c, T_BG, 60));
+            cv_rect(x - 3, base - h, 13, 1, ux_mix(c, T_TEXT, 52));
+        }
         if (lobe) {                                     /* the crosstalk: what the neighbours put in this bar */
             /* (FASE 6b 2026-12-02) THE LOBES GET AN EDGE. Two flat 2 px columns either side of a tower read as
              * noise beside it; with a lit cap they read as what they are -- the neighbours' own energy arriving
@@ -3675,8 +3775,12 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         }
         cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
     }
-    cv_text(14, 5, &AF_S, "LEAK", T_MID);
-    cv_num_r(228, 5, &AF_S, pct127(leak), 0, leak ? T_THEME : T_DIM, T_SURF);
+    {
+        char v[8];
+        fmt_int(v, pct127(leak));
+        str_cpy(v + str_len(v), "%", sizeof v - str_len(v));
+        pg_head("LEAK", v, leak ? T_THEME : T_DIM);
+    }
     /* ROTOR+: 1x .. 4x the rotors' speed (eng_wheel.c drw_rotor's ra term). (FASE 2) it was a 16-point ring at
      * (40, 88) with its label at 80 -- and 80 is the row the drawbar footage numbers are printed on, so "ROTOR+ 3x"
      * was written straight across "16 5.3 8 4 2.7 2 1.6 1.3 1". It is a row of four pips on the strip under P.DCY's
@@ -6379,10 +6483,13 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
     }
     /* the corner: RES lifts it, CUT puts it where the knob says. DRIVE's ceiling is drawn as the rail the curve
      * is clamped against, so the knob that flattens the top is visible as the line the top sits on. */
+    pg_grid(60, 32, c);
     cv_rect(x0, fl + 1, 217, 1, T_RAISE);
-    if (res > 8) {
-        int32_t xc = x0 + clamp(32 + cut * 960 / 127, 0, 1024) * 216 / 1024, hh = 3 + res * 16 / 127;
-        cv_rect(xc - 1, mid - amp - 2, 3, hh, ux_mix(T_BG, T_ACCENT, 45 + res * 55 / 127));
+    if (res > 2) {                                  /* the corner: a lit wall on the floor, taller and brighter with
+                                                     * RES, at the frequency CUT puts it */
+        int32_t xc = x0 + clamp(32 + cut * 960 / 127, 0, 1024) * 216 / 1024, hh = 4 + res * 26 / 127;
+        cv_rect(xc, fl - hh, 5, hh, ux_mix(T_BG, T_ACCENT, 40 + res * 45 / 127));
+        cv_rect(xc, fl - hh, 5, 1, ux_mix(T_ACCENT, T_TEXT, 45));
     }
     if (drv > 2)                                    /* DRIVE's ceiling: a short rail at the right, where the top
                                                      * flattens, so the knob that squashes it has an edge to show */
@@ -6393,9 +6500,12 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
      * per-pixel work this page cannot pay for, so INT gets a ruler instead: one rule along the panel's foot at
      * osc 2's 0, and the accent tick where INT puts it, two lines and no pixel of the curve touched. */
     {
-        int32_t ay = mid + amp + 8, tx = x0 + 108 + itv * 9 / 2;   /* the foot, and where osc 2 sits on it */
-        cv_rect(x0, ay, 217, 1, T_RAISE);                          /* the rule: one fill, not a stroked line */
-        cv_line_t(tx, ay - 4, tx, ay + 3, c, 2);                   /* and INT's tick on it */
+        int32_t ay = 90, tx = x0 + 108 + itv * 9 / 2, k2;          /* INT: osc 2's interval, -24..24 semitones */
+        cv_rect(x0, ay, 217, 1, ux_mix(T_BG, T_TEXT, 34));         /* the ruler */
+        for (k2 = 0; k2 <= 4; k2++)                                /* -24, -12, 0, +12, +24 */
+            cv_rect(x0 + k2 * 54, ay - 2, 1, 5, ux_mix(T_BG, T_TEXT, 40));
+        cv_rect(tx - 1, ay - 5, 3, 11, c);                         /* INT's marker */
+        cv_rect(tx - 1, ay - 6, 3, 1, ux_mix(c, T_TEXT, 55));
     }
 }
 
@@ -6418,6 +6528,14 @@ static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_EVENTS, 0, graph_events}, {GR_TOOLS, 0, graph_tools},
 };
 
+/* (ETAPA 1 2026-12-09) WHEEL > TONE SHOWS TWO ROTORS TURNING. Like the chorus page it is live by nature: the angle is
+ * a function of fm1_ms and the speed the knob selects, so the signature cannot carry it and a frame kept on a
+ * signature match would freeze the mechanism for ever. One place names the page. */
+static int wh_live(const page_t *pg)
+{
+    return pg->scope == SC_ENGINE && ENGINES[TSEL->eng_req % NENGINES] == &ENG_WHEEL && pg->id[0] == P_E4;
+}
+
 static __attribute__((noinline)) void draw_graph(void)
 {
     const page_t *pg = cur_page();
@@ -6434,7 +6552,7 @@ static __attribute__((noinline)) void draw_graph(void)
      * no knob moved a pixel of it -- the "the chorus does not move and nothing moves it" report. Its signature can
      * be whatever it is (a bus knob's own numbers are in song.g, the phase is not); the page is drawn every frame
      * it is up, exactly as an animated graph, and the DSP's own values are read fresh on each pass. */
-    if (!ui.force && sig == ui.graph_sig && pg->graph != GR_CHORUS)
+    if (!ui.force && sig == ui.graph_sig && pg->graph != GR_CHORUS && !wh_live(pg))
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
          * redrawing a curve) at most every 50 / 70 ms (~20 / 14 frames a second, FULL: as fast as it changes), so the
