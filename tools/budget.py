@@ -27,6 +27,7 @@ FM-1: these are the bytes the linker and the compiler produced.
     tools/budget.py --json          the same, machine readable
 """
 import json
+import os
 import re
 
 import memmap                     # (3.3.40) the one place the memory map and its floors are stated
@@ -69,8 +70,24 @@ MODULES = [("engines", ("eng_",)), ("voice + mod", ("voice.c", "mod.c", "drumx_v
 CAPS = ROOT / "tests" / "module_budget.json"
 
 
+def readelf():
+    """the readelf to use: the JieLi toolchain's when the build environment names it, else the PATH's.
+
+    (2026-12-09) The per-module caps now have a gate in target.yml, next to the build that wrote the ELF.
+    That step does not inherit build.sh's PATH, and `readelf` there can be the LLVM one -- both read an
+    AC791N ELF's section table the same way, so the name is all this needs.
+    """
+    tc = os.environ.get("JIELI_TOOLCHAIN", "")
+    if tc:
+        for rel in ("pi32v2/bin/readelf", "bin/readelf"):
+            cand = os.path.join(tc, rel)
+            if os.path.exists(cand):
+                return cand
+    return "readelf"
+
+
 def sections(elf):
-    out = subprocess.run(["readelf", "-SW", str(elf)], capture_output=True, text=True).stdout
+    out = subprocess.run([readelf(), "-SW", str(elf)], capture_output=True, text=True).stdout
     found = {}
     for line in out.splitlines():
         m = SEC.match(line)

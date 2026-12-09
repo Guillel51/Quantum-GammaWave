@@ -134,6 +134,17 @@ jobs:
       - name: every memory window is above its floor
         run: python3 tools/resource_map.py --check
 
+      # (2026-12-09) THE PER-MODULE XIP CAPS HAD NO GATE IN CI. tools/budget.py --gate is the only thing that
+      # compares each module's flash code against tests/module_budget.json, and it ran only inside the host
+      # suite -- where the AC791N ELF does not exist, so it read a stale build/ or skipped. Here the ELF and the
+      # syms are the ones this job just linked, which is the only place those caps can mean anything: an overrun
+      # now fails the target build, and the target build is what the release package starts from.
+      - name: per-module XIP caps and the memory reserves
+        # ALWAYS for the same reason as the image check below: a build that stopped on `reach` still wrote the
+        # ELF whose modules this measures; a missing ELF is its own failure, not a skip.
+        if: always()
+        run: python3 tools/budget.py --gate
+
       # (3.3.39, tercera etapa de XIP) LA IMAGEN ES SUS CUATRO SECCIONES, DE CORRIDO. Medido en fff3a5b9:
       # 576 632 + 3 792 + 148 + 852 = 581 424 B, exactamente el BIN; cero padding entre funciones. Si una
       # regla de app.ld, el orden de linkeo o el paso ELF -> BIN empieza a gastar imagen en otra cosa, se ve
