@@ -1690,15 +1690,28 @@ static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char 
  * ink and one row of light above it turns into a smear; the S face keeps the shadow alone, which is what makes a
  * label sit on a gradient instead of floating over it. A face drawn twice is the cost: measured, see
  * docs/TIPOGRAFIA_3D_2026-12-09.md. */
-static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
-                             uint32_t flags)
+/* (measured) THE RELIEF IS ONE COPY AND TWO RULES. cv_text_flags is inlined at every call site, so glyph runs
+ * written inside it were copied into every page that draws an M word: the AC791N build's fx + slicer window went
+ * 88 B over its own cap with the drawing unchanged. The passes are a function, so a carrying site holds a call.
+ * The shadow is for the M and L faces (values, names, titles); the crest, the row of light, for the L face only,
+ * because a 12-15 px word is nine to eleven rows of ink and one row of light over it smears. The S labels stay
+ * flat: that is the half of the hierarchy that recedes, and it keeps the frame cost down (HOST --cost: the first
+ * build with a shadow on every 12 px word cost +22 % on HOME and +32 % on MIXER). */
+static __attribute__((noinline)) void cv_text_depth(int32_t x, int32_t y, const aafont_t *f, const char *s,
+                                                    uint16_t fg, uint16_t bg)
 {
     uint8_t q = cv_quiet;
     cv_quiet = 1;
     cv_text_face(x + 1, y + 1, f, s, ux_mix(fg, bg, 78), bg, 0);
-    if (f->h >= 15)
+    if (f->h >= 26)
         cv_text_face(x, y - 1, f, s, ux_mix(fg, ux.text, 45), bg, 0);
     cv_quiet = q;
+}
+static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
+                             uint32_t flags)
+{
+    if (f->h >= 15)
+        cv_text_depth(x, y, f, s, fg, bg);
     return cv_text_face(x, y, f, s, fg, bg, flags);
 }
 static int32_t cv_text_on(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
