@@ -1695,6 +1695,16 @@ static void cv_text_cw(int32_t x0, int32_t w, int32_t y, const aafont_t *f, cons
 {
     cv_text(x0 + (w - text_w(f, s)) / 2, y, f, s, fg);
 }
+/* (v3.3.41) A LABEL AND ITS VALUE ON ONE ROW: `cv_text(x, y, f, lab, lc); cv_text(x + text_w(f, lab), y, f,
+ * val, vc);` -- the ARP page writes five of these (ROOT, BASS, INV, VOICES, NEXT), each measuring its label twice,
+ * once here and once to give the value its x. Same face, same row, same background: the two calls are one text
+ * written in two pieces, and the helper measures the label once. */
+static void cv_text_next(int32_t x, int32_t y, const aafont_t *f, const char *lab, uint16_t lc,
+                         const char *val, uint16_t vc)
+{
+    cv_text(x, y, f, lab, lc);
+    cv_text(x + text_w(f, lab), y, f, val, vc);
+}
 /* right-aligned: the advance ends at xr */
 static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
 {

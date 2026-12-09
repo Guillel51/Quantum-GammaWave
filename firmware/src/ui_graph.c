@@ -2108,13 +2108,10 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             str_cpy(cn + str_len(cn), N_NOTE[(uint32_t)bass % 12u], sizeof cn - str_len(cn));
         }
         cv_text(10, 30, &AF_M, named ? cn : nh ? "?" : "--", named ? T_TEXT : T_DIM);
-        cv_text(10, 48, &AF_S, "ROOT ", T_MID);
-        cv_text(10 + text_w(&AF_S, "ROOT "), 48, &AF_S, named ? N_NOTE[root] : "--", named ? T_TEXT : T_DIM);
-        cv_text(58, 48, &AF_S, "BASS ", T_MID);
-        cv_text(58 + text_w(&AF_S, "BASS "), 48, &AF_S, nh ? bs : "--", nh ? T_TEXT : T_DIM);
-        cv_text(10, 58, &AF_S, "INV ", T_MID);
-        cv_text(10 + text_w(&AF_S, "INV "), 58, &AF_S, named ? ARP_INV[inv > 3u ? 3u : inv] : "--",
-                named ? T_TEXT : T_DIM);
+        cv_text_next(10, 48, &AF_S, "ROOT ", T_MID, named ? N_NOTE[root] : "--", named ? T_TEXT : T_DIM);
+        cv_text_next(58, 48, &AF_S, "BASS ", T_MID, nh ? bs : "--", nh ? T_TEXT : T_DIM);
+        cv_text_next(10, 58, &AF_S, "INV ", T_MID, named ? ARP_INV[inv > 3u ? 3u : inv] : "--",
+                     named ? T_TEXT : T_DIM);
         if (nh) {
             fmt_int(b2, (int32_t)cnt);
             str_cpy(b2 + str_len(b2), cnt > 1u ? " NOTES" : " NOTE", sizeof b2 - str_len(b2));
@@ -2137,13 +2134,11 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
                     str_cpy(nv + str_len(nv), " ", sizeof nv - str_len(nv));
                 arp_note_str(nv + str_len(nv), (int32_t)t->arp_ch[k]);
             }
-        cv_text(122, 48, &AF_S, "VOICES ", T_MID);
-        cv_text(122 + text_w(&AF_S, "VOICES "), 48, &AF_S, nv[0] ? nv : "--", nv[0] ? T_TEXT : T_DIM);
+        cv_text_next(122, 48, &AF_S, "VOICES ", T_MID, nv[0] ? nv : "--", nv[0] ? T_TEXT : T_DIM);
         nx = arp_next_note(t, list, len, m);
         if (nx >= 0) {                                   /* only a mode whose next pick is known beforehand */
             arp_note_str(n, nx);
-            cv_text(122, 58, &AF_S, "NEXT ", T_MID);
-            cv_text(122 + text_w(&AF_S, "NEXT "), 58, &AF_S, n, T_ACCENT);
+            cv_text_next(122, 58, &AF_S, "NEXT ", T_MID, n, T_ACCENT);
         }
     }
     /* ---- ROUTE: the notes the arp built, with a playhead that is the one sounding ---- */
