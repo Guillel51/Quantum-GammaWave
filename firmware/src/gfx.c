@@ -1724,13 +1724,31 @@ static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s
  * buffer's only job is to hold it across those two statements: eleven sites spent a setup and two calls on it. The
  * prefix is the label some of them printed before the value ("LOOP ", "x", "OF "), so the buffer and its str_cpy go
  * with it. Eight arguments against ten and one call against two pays the helper's own bytes in the fourth site. */
+/* (XIP 2026-12-09) the digits of v into b, and the end. gfx.c called libc.c's fmt_int here, which is a static in a file
+ * this one is built without in every host test that includes it (tests/settings_test.c and seven more): the call did not
+ * link there and the UI suite could not be built. Its own, as the only place gfx.c needs one. */
+static char *cv_digits(char *b, int32_t v)
+{
+    char t[6];
+    uint32_t u = (uint32_t)(v < 0 ? -v : v), n = 0;
+    do {
+        t[n++] = (char)('0' + u % 10u);
+        u /= 10u;
+    } while (u);
+    if (v < 0)
+        *b++ = '-';
+    while (n)
+        *b++ = t[--n];
+    *b = 0;
+    return b;
+}
 static void cv_num_r(int32_t xr, int32_t y, const aafont_t *f, int32_t v, const char *pre, uint16_t fg, uint16_t bg)
 {
     char b[20];
     uint32_t n = 0;
     while (pre && *pre && n < 16u)
         b[n++] = *pre++;
-    fmt_int(b + n, v);
+    cv_digits(b + n, v);
     cv_text_r(xr, y, f, b, fg, bg);
 }
 /* (centred: cv_text_in, by the ink; by the advance a text sat up to 1.5 px off) */

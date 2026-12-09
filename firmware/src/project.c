@@ -371,7 +371,9 @@ static void proj_motion_purge(project_t *q, uint32_t hit, uint8_t lo, uint8_t hi
  * loaders (V4, V3, V2, V1) wrote these three lines; it is one body so they cost one. */
 static void proj_blank(project_t *q)
 {
-    proj_blank(q);
+    memset(q, 0, sizeof *q);
+    q->magic = PROJ_MAGIC;
+    q->size = sizeof *q;
 }
 
 /* DIGITAL tracks (engine 1; without FELUCCA_FM4) -> FM6 with the converted patch as the track's own (fm4_convert.c,
