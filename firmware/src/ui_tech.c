@@ -977,6 +977,7 @@ static void tech_global(void)
     for (k = 0; k < 3; k++) {                           /* CLK: the sources */
         int32_t x = x0 + k * 40, on = song.g[G_CLOCK] == k;
         cv_rrect(x, 74, 34, 6, 3, on ? heat_col(200) : T_RAISE, T_SURF);
+        /* not cv_pill: this word sits on the page, not on the pill (its background is T_SURF, not the fill) */
         cv_text_in(x, 82, 34, &AF_S, CK[k], on ? T_TEXT : T_DIM, T_SURF);
     }
     cx = x0 + 120 + (w - 120) / 2;                      /* TUNE: from the middle */
@@ -1064,9 +1065,9 @@ static void tech_retrig(const track_t *t)
     {
         uint16_t chip = freerun ? T_ACCENT : T_MID;
         int32_t top = TK_Y0 - 3;
-        cv_rrect(TK_X1 - 40, top, 40, 11, 5, chip, T_SURF);
-        cv_text_in(TK_X1 - 38, top + CAP_IN(S, 11), 36, &AF_S, freerun ? "FREE" : "NOTE",
-                   freerun ? T_BG : T_TEXT, chip);
+        /* (3.3.40) the word centred in the 40 px chip: x+2 and w-4 centre on the same pixel as the chip's own x and w */
+        cv_pill(TK_X1 - 40, top, 40, 11, 5, &AF_S, freerun ? "FREE" : "NOTE", CAP_IN(S, 11),
+                freerun ? T_BG : T_TEXT, chip, T_SURF);
     }
     for (i = 0; i < 4; i++)
         cv_rect(TK_X1 - 40 + i * 10, TK_Y0 + 12, 8, 5, (!freerun || i == 0) ? T_ACCENT : T_RAISE);

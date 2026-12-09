@@ -5891,8 +5891,8 @@ static __attribute__((noinline)) void graph_master(void)
         static const char *const MC_N[3] = {"CLIP", "PUNCH", "DUCK"};
         uint32_t m;
         for (m = 0; m < 3u; m++) {
-            cv_rrect(MC_X[m], 3, MC_W[m], 60, 5, T_SURF, T_BG);
-            cv_text_in(MC_X[m], 6, MC_W[m], &AF_S, MC_N[m], T_DIM, T_SURF);   /* (FASE 1 FX) centred in its card */
+            /* (FASE 1 FX) centred in its card; (3.3.40) pill and word in one call */
+            cv_pill(MC_X[m], 3, MC_W[m], 60, 5, &AF_S, MC_N[m], 3, T_DIM, T_SURF, T_BG);
         }
         /* CLIP: the transfer curve the DSP runs, the live level on it, the amount on the card's own line */
         {

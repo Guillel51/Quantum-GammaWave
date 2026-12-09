@@ -751,7 +751,7 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
         face = picked ? ux_mix(T_RAISE, T_ACCENT, 52) : in ? T_RAISE : ux_mix(T_SURF, T_BG, 46);
         ink = in ? T_TEXT : T_DIM;
         edge = picked ? T_ACCENT : ux_mix(face, T_BG, 52);
-        cv_rrect(x, y, w, h, 3, face, edge);
+        cv_rrect(x, y, w, h, 3, face, edge);   /* not cv_pill: the scale goes BETWEEN the cell and its note */
         if (in)                                        /* the scale, on the cell's top edge */
             cv_rect(x + 3, y + 1, w - 6, 2, is_root ? T_ACCENT : T_THEME);
         cv_text_in(x, y + 6, w, &AF_S, N_NOTE[pc], is_root ? T_ACCENT : ink, face);
