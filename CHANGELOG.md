@@ -28,6 +28,9 @@ repartidas en 14 archivos. Ahora hay `str_cat(b, sz, s)` en `libc.c` y los 96 lu
 con tope y el NUL final no cambian, y `scl_cat()` de `ui_scl.c` se retira porque era el mismo cuerpo con otro
 nombre (sus 10 llamadas pasan tambien a `str_cat`). Verificado en host: el barrido completo escribe sus 7 505
 cuadros **identicos** a `tests/ui_pixels.txt`, 0 hallazgos de lint y 0 desalineaciones en 4 446 526 medidas.
+**En el ELF de AC791N** (`0598457e`): XIP de codigo **447 328 -> 446 240 B (-1 088 B)**, constantes 103 832 B
+sin cambio, imagenes 551 616 -> **550 528 B**. RAM (.data+.bss) 88 104 B y POOL 9 984 B libres no se movieron:
+el ahorro queda en XIP y no se traslado a otra region.
 
 **Lo que se midio y no dio nada (queda como registro).** El linker de pi32v2 rechaza `--icf=all`, asi que se
 conto lo que un ICF podria recuperar en el ELF de AC791N: **48 B** en cinco cuerpos de funcion identicos, **0 B**
