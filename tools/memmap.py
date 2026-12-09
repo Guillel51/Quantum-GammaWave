@@ -58,7 +58,15 @@ BSS_BUDGET = 96 * 1024
 POOL_SPARE_MIN = 8 * 1024
 LOWBUF_FLOOR = 1024
 RAM_FLOOR = 4096
-XIP_FLOOR = 2560               # the publication floor (docs/RELEASE_POLICY.md)
+# (owner, 2026-12-09) THE XIP PUBLICATION POLICY. 2 304 B is the exceptional absolute floor: a package
+# may ship under 3 072 B only as an EXCEPTIONAL release, and the release note has to say so -- it is a
+# relaxation of the gate, not memory recovered. 3 072 B is the recommended reserve, 4 096 B the ideal,
+# 8 192 B the recovery target. Every tool reads these four numbers from here (tests/memmap_test.py fails
+# if one of them drifts).
+XIP_FLOOR = 2304               # the exceptional absolute floor: no package may ship under it
+XIP_RECOMMENDED = 3072         # the recommended reserve: under it the release is exceptional
+XIP_IDEAL = 4096               # the ideal band
+XIP_TARGET = 8192              # the recovery target for future versions
 REACH_FLOOR = 8192             # RAM code's call reach past the code's end (tools/build.py)
 
 

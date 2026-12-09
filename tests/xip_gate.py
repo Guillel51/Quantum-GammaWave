@@ -24,13 +24,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import memmap                   # (owner 2026-12-09) the one place the floors are stated
 GROW_ONLY_DOWN = (".data", ".bss", ".pool", ".lowbuf", ".noinit", ".ram_text", ".c1_stacks")
 ALLOW_BYTES = 0                          # .text may not grow at all without a new snapshot
-RESERVE = 2548                           # (FASE 8 bis, owner 2026-12-03) the reserve floor, set below the 2 560 B
-                                         # publication floor on purpose: with the whole tree at the wall the reserve
-                                         # gate must not demand bytes the image does not have
-EMERGENCY = 2560                         # .. the publication floor: no package may ship under it, ever
-IDEAL = 4096                             # .. and the ideal when the budget allows it (reported, not enforced)
+RESERVE = memmap.XIP_FLOOR               # (owner 2026-12-09) the EXCEPTIONAL publication floor, read from
+                                         # tools/memmap.py: a package under 3 072 B ships only as an exceptional
+                                         # release, and the note says so. This is a relaxed gate, not memory gained.
+EMERGENCY = memmap.XIP_FLOOR             # .. the same number: no package may ship under it, ever
+IDEAL = memmap.XIP_IDEAL                             # .. and the ideal when the budget allows it (reported, not enforced)
 
 
 def snapshot(elf):

@@ -298,9 +298,9 @@ absorbió es la que hoy deja la ventana en 3 878 B libres, 218 por debajo de la 
    `tools/xip_audit.py --save tests/xip_snapshot.json --accept-below-ideal "para qué son esos bytes"`. La razón y las
    cifras (`free`, `ideal`, `under_ideal`) quedan escritas en el snapshot, así que el próximo que lo lea ve la deuda
    sin tener que reconstruirla desde el historial de git.
-3. El suelo de publicación (`resources_test`, 2 560 B) **no se toca** y el `xip_gate` sigue exigiendo la reserva de
-   3 072 B: esta regla se suma, no reemplaza. La banda ideal deja de ser "reportada" para el único camino que podía
-   gastarla sin que nadie mirara.
+3. El suelo de publicación y la reserva del `xip_gate` son los de la política vigente (§«La política de XIP», al
+   final): esta regla se suma, no los reemplaza. La banda ideal deja de ser "reportada" para el único camino que
+   podía gastarla sin que nadie mirara.
 
 **Lo que la propia herramienta dice que hay para recuperar** (v3.0.4, `xip_audit.py`): **372 B** en funciones con
 stream de instrucciones idéntico (`mut_rr`/`grr`/`dk_rr` 64 B, `xp_kt`/`snd_trk`/`drw_part` 60 B, `set_engine`/
@@ -326,3 +326,24 @@ Lo que se comprobó antes de bajar nada, y por qué no se cobró:
 - **192 B de ventanas de constantes**: `N_CLEN` y `N_FM6_ALG` comparten los punteros a "1".."31", pero son arrays
   de punteros detrás de `param_desc_t`; compartirlos pide un campo de offset en la estructura (2 B por parámetro,
   cientos de parámetros) y sale más caro que el ahorro.
+
+## La política de XIP, fijada por el dueño el 2026-12-09
+
+Cuatro números, escritos **una sola vez** en `tools/memmap.py` y leídos de ahí por `tools/budget.py`,
+`tools/resource_map.py`, `tests/resources_test.py` y `tests/xip_gate.py` (`tests/memmap_test.py` falla si uno de
+los cuatro se separa):
+
+| Banda | Bytes libres | Qué significa |
+|---|---:|---|
+| piso excepcional absoluto | **2 304** | ningún paquete se publica por debajo. Entre 2 304 y 3 071 el release es **EXCEPCIONAL** y su nota lo dice |
+| reserva recomendada | **3 072** | por debajo, el release no tiene margen saludable |
+| ideal | **4 096** | la banda en la que el árbol deja de mirar el muro |
+| objetivo de recuperación | **8 192** | margen para las próximas versiones |
+
+Bajar el piso **es flexibilizar el gate, no ahorrar memoria**: no cambia ni un byte de la imagen y no se presenta
+como espacio recuperado. La prioridad sigue siendo recuperar XIP real, y el camino que paga está medido: una
+llamada menos con muchos menos argumentos (~15 B por sitio: `cv_gauge` +88 B en 6 sitios, `cv_pill` +128 B en 10),
+mientras quitar una división paga 0,6 B y subir el inliner cuesta 3 130 B.
+
+Estado medido del build de v3.3.39 (`measure.yml`, ELF AC791N): imagen 579 232 B de un slot de 584 306,
+**5 074 B libres** — banda ideal, no excepcional.

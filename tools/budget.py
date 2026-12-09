@@ -28,6 +28,8 @@ FM-1: these are the bytes the linker and the compiler produced.
 """
 import json
 import re
+
+import memmap                     # (3.3.40) the one place the memory map and its floors are stated
 import subprocess
 import sys
 from pathlib import Path
@@ -37,10 +39,11 @@ ELF = ROOT / "build" / "felucca.elf"
 SYMS = ROOT / "build" / "felucca.syms"
 APP_AREA = 0x93000 - 0x4000          # docs/RELEASE_POLICY.md: the 572 KiB the image must fit in
 RESERVE = {                          # the floors this phase sets for expansion, in bytes
-    # (FASE 3/7) THE XIP POLICY, in one place per tool: 2 560 B free is the floor a package may never ship under,
-    # 3 072 B is the recommended reserve, 4 096 B the ideal (docs/RELEASE_POLICY.md). The floor is what `ok` tests;
-    # the other two are printed so a release can say which band it is in.
-    "xip": 2560,                     # free room in the app area: the publication floor, never lowered
+    # (FASE 3/7, floor relaxed by the owner 2026-12-09) THE XIP POLICY, read from tools/memmap.py so four tools
+    # cannot disagree again: 2 304 B is the EXCEPTIONAL absolute floor (a package under 3 072 B ships only as an
+    # exceptional release, and says so); 3 072 B is the recommended reserve, 4 096 B the ideal, 8 192 B the target.
+    # The floor is what `ok` tests; the other three are printed so a release names its band instead of hiding it.
+    "xip": memmap.XIP_FLOOR,         # free room in the app slot: the exceptional floor (owner 2026-12-09)
     "reach": 8192,                   # app.ld: RAM code's call reach past the code's end
     "ram": 4096,                     # .data+.bss free
     "lowbuf": 1024,                  # the streaming window

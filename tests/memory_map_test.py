@@ -65,11 +65,15 @@ def sections(tool):
 
 
 def py_const(name):
-    text = MAKE.read_text()
-    m = re.search(rf"^{name}\s*=\s*(0x[0-9a-fA-F]+|\d+)", text, re.M)
-    if not m:
-        raise SystemExit(f"{MAKE}: no {name}")
-    return int(m.group(1), 0)
+    """a limit, from tools/memmap.py: the one place it is stated.
+
+    (2026-12-09) This used to scrape the text of tools/fm1pkg_make.py. When APP_SLOT became
+    `memmap.APP_SLOT` the regex stopped matching and the FELUCCA_FLASH=0 job failed with
+    "tools/fm1pkg_make.py: no APP_SLOT" -- the number had one source, the reader had another.
+    """
+    sys.path.insert(0, str(ROOT / "tools"))
+    import memmap
+    return {"APP_SLOT": memmap.APP_SLOT, "FLASH_SIZE": memmap.APP_AREA_HI}[name]
 
 
 def main():

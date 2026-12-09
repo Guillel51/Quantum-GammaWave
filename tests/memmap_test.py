@@ -24,9 +24,12 @@ import fm1pkg_make     # noqa: E402
 import resource_map    # noqa: E402
 
 bad = []
+CHECKS = 0
 
 
 def ck(name, ok, detail=""):
+    global CHECKS
+    CHECKS += 1
     print("%-58s %s %s" % (name, "ok" if ok else "FAIL", detail))
     if not ok:
         bad.append(name)
@@ -82,8 +85,18 @@ def main():
     # The policy document quotes these numbers; it must not quote others.
     pol = (ROOT / "docs" / "RELEASE_POLICY.md").read_text(encoding="utf-8")
     ck("release policy states 584 306", "584 306" in pol)
-    ck("release policy states the floors", "2 560" in pol or "2560" in pol)
-    print("memmap: %d checks, %d failed" % (27, len(bad)))
+    ck("release policy states the 2 304 exceptional floor", "2 304" in pol)
+    ck("release policy states the recommended 3 072", "3 072" in pol)
+    ck("the policy bands are ordered", memmap.XIP_FLOOR < memmap.XIP_RECOMMENDED
+       < memmap.XIP_IDEAL < memmap.XIP_TARGET,
+       "%d < %d < %d < %d" % (memmap.XIP_FLOOR, memmap.XIP_RECOMMENDED, memmap.XIP_IDEAL, memmap.XIP_TARGET))
+    ck("budget.py reads the floor from memmap", "memmap.XIP_FLOOR" in
+       (ROOT / "tools" / "budget.py").read_text(encoding="utf-8"))
+    ck("tests/xip_gate.py reads the floor from memmap", "memmap.XIP_FLOOR" in
+       (ROOT / "tests" / "xip_gate.py").read_text(encoding="utf-8"))
+    ck("tests/resources_test.py reads the floor from memmap", "memmap.XIP_FLOOR" in
+       (ROOT / "tests" / "resources_test.py").read_text(encoding="utf-8"))
+    print("memmap: %d checks, %d failed" % (CHECKS, len(bad)))
     return 1 if bad else 0
 
 
