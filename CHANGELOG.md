@@ -1,3 +1,59 @@
+## v3.3.40 — temas más oscuros, el arranque sin pop y la tipografía con volumen
+
+Tres etapas que estaban sin publicar desde v3.3.39, con lo que se midió en cada una.
+
+**Temas.** `DARK_BG`/`DARK_SURF` bajan de 26/20 a **24/6** en `tools/gen_ui_palettes.py`: el fondo y la
+superficie se separan de la tinta y las tarjetas dejan de flotar. Entra **ECLIPSE** (índice 26) y se retiran
+SAKURA y PLASMA (los nombres viejos siguen leyéndose por `RETIRED`, así que ningún preset se rompe). Quedan 22
+paletas vivas y 0 fallos de contraste en el generador.
+
+**El arranque.** El logo del splash lleva letras con volumen (`gw_logo_3d`) y el salto analógico del arranque
+está corregido en la lógica: `audio_init()` ya no pone `boot_armed = 1`, que anulaba el hold de `main.c` y
+arrancaba el convertidor a ganancia plena. Sin demoras ni mutes nuevos. **No está medido en un altavoz**: en el
+host el arranque es silencioso, en el panel real falta la prueba.
+
+**La tipografía 3D, en todas las pantallas.** El relieve vive en un solo punto de paso (`cv_text_flags` en
+`gfx.c`), así que no hay cientos de llamadas que cambiar:
+
+- **sombra** (la misma palabra un paso abajo y a la derecha, 22 % hacia su propio color) en las caras M (15 px)
+  y L (28 px): valores, nombres de motor y títulos;
+- **cresta** (una fila de luz encima, 45 % hacia el color de texto de la paleta) sólo en la cara L;
+- la cara S (12 px) queda **plana**: es la mitad de la jerarquía que retrocede, y es lo que deja el coste bajo;
+- el nombre de página del pie gana una regla encendida de su propio ancho, y la tarjeta cuyo knob gira enciende
+  su filo superior mientras el valor se mueve.
+
+Coste medido en el host (`--cost`, mejor de 30 cuadros, x86): HOME **818 a 821 µs (+0,4 %)**, OVERVIEW
+**642 a 710 µs (+10,5 %)**, MIXER **678 a 687 µs (+1,3 %)**. El primer intento, con sombra y cresta en toda cara
+de 15 px o más, costaba +22 % y +32 %: por eso la cresta es sólo de los títulos.
+
+**El relieve es una sola copia.** `cv_text_flags` se inlineaba en cada sitio que dibuja texto, y las dos pasadas
+viajaban dentro de cada uno. Ahora son una función fuera de línea y una llamada: el sitio que no dibuja una cara
+M no lleva nada, y MIXER pasó de +13 % a +1,3 %.
+
+**ARP.** La página tenía filas que repetían lo que ya dicen las tarjetas y el teclado se comía el espacio: se
+retiraron los medidores GATE/SWING/PROB y la palabra ORDER, las filas IN/OUT bajaron, y los chips y el teclado
+quedaron separados. El teclado sigue visible y operativo.
+
+**Un dibujo duplicado, encontrado por el lint.** La página BARS dibujaba su etiqueta y su registro dos veces en
+la misma función (resto de una edición): el lint lo leía como solape en las 24 paletas y cada cuadro pintaba dos
+palabras dos veces. Ahora se dibujan una vez.
+
+**El lint que mentía en Windows.** Las escenas que apilan dibujos a propósito (el barrido de alineación) mandan
+sus hallazgos al dispositivo nulo, y en Windows `fopen("/dev/null")` devuelve NULL: los 108 hallazgos que el
+código quería descartar se imprimían como defectos. Con el sumidero correcto (`NUL`) el barrido da **0 hallazgos
+reales**: 4,4 millones de medidas, 0 textos a 1 px o más de su sitio.
+
+**El presupuesto que cobraba a quien no debía.** `tools/budget.py` decidía el dueño de cada función con
+`any(k in f for k in keys)`, y `"fx.c"` está dentro de `"gfx.c"`: los 9 956 B de `gfx.c` —el archivo que dibuja
+todo el texto— se cobraban a la ventana `fx + slicer`, que fallaba su tope por 124 B **sin haber cambiado una
+línea**. Ahora el nombre de un archivo se compara entero y sólo una familia (`eng_`, `ui`, `midi_`) es prefijo,
+y una definición se reconoce porque su línea empieza por el tipo.
+
+**Para la próxima versión.** `tools/release_next.py` sube `FELUCCA_VERSION`, escribe esta entrada desde un
+archivo de notas y empuja `main`; `release_package.yml` construye el paquete con la toolchain pi32v2 en CI,
+sincroniza el sitio, el instalador y el emulador, y `tag-and-publish.yml` etiqueta y publica. El plan completo
+está en `docs/PUBLICACION_2026-12-09.md`.
+
 ## v3.3.39 — el mapa de memoria con una sola verdad, y el build que vuelve a entrar
 
 Esta entrega junta los 117 commits que quedaron sin publicar desde v3.3.38 (las páginas FX y DELAY, la
