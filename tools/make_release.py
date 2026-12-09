@@ -255,6 +255,19 @@ def sync(root):
     # the archive last: it is built from `site/emulator/`, which is only final now
     write_emu_zip(root, v)
 
+    # (2026-12-09) THE README CARRIES THE VERSION TOO, AND NOTHING WROTE IT. `coherence_check.py` has refused a
+    # README that does not name the tree's version since v3.3.x -- it drifted twice -- but the only thing that
+    # could fix it was a person, so `release_package.yml` built a package and then failed the coherence step on
+    # the first line of the README. It is written here, before the sums, because README.md is one of the files
+    # the root SHA256SUMS describes.
+    rd = os.path.join(root, "README.md")
+    if os.path.exists(rd):
+        text = open(rd, encoding="utf-8").read()
+        new, n = re.subn(r"`v\d+\.\d+\.\d+`", "`%s`" % v, text, count=1)
+        if n and new != text:
+            with open(rd, "w", encoding="utf-8", newline="\n") as f:
+                f.write(new)          # the file's own bytes, one version token changed and nothing else
+
     # 3. both sums files, regenerated from the directories they describe (never appended to)
     write_text(os.path.join(rel, "SHA256SUMS"), sums_lines(rel, release_names(root)))
     write_text(os.path.join(root, "SHA256SUMS"),
