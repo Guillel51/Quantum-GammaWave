@@ -2692,32 +2692,14 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
  * 2 CHAR's held staircase, 3 CHARACTER's shelf, 4 CHARACTER's tracked cutoff. `a` carries the kind's own
  * numbers, in its own order; the pixels are the same ones, the arithmetic its own self. */
 #define PG_SPAN (224 - (PANEL_X0 + 6))              /* the three pages' panel: 208 columns, a constant divisor */
-static __attribute__((noinline)) void pg_walk(int32_t x0, uint16_t col, int32_t kind, const int32_t *a)
+/* (ETAPA 1 2026-12-09) ONE WALKER, ONE PICTURE. This dispatch fed five drawings; TONE and CHAR have their own bodies
+ * now and the fourth and fifth kinds went with the keyboard, so only the shelf is left (ANALOG > CHARACTER's TONE).
+ * The other four branches and their arithmetic are gone: they were drawing nothing. */
+static __attribute__((noinline)) void pg_walk(int32_t x0, uint16_t col, const int32_t *a)
 {
-    int32_t x, py = 0, y = 0, st = 0, ph = 0;
+    int32_t x, py = 0, y = 0;
     for (x = 0; x <= PG_SPAN; x++) {
-        if (kind == 0) {                                /* TONE: BEND's fold, MASK's word, VIB, MOTN's drift */
-            int32_t p = (x * 65535) / PG_SPAN;
-            /* unsigned: 65535 << 15 is 2^31 and does not fit an int32 */
-            int32_t f = p < a[0] ? (int32_t)(((uint32_t)p << 15) / (uint32_t)a[0]) :
-                       32768 + (int32_t)(((uint32_t)(p - a[0]) << 15) / (uint32_t)(65535 - a[0]));
-            int32_t q = ((f - 32768) * a[1]) / 8;             /* MASK */
-            int32_t w = ((osc_sine((uint32_t)x << 13) >> 8) * a[2]) >> 12;   /* VIB */
-            y = a[3] - (q + w * 24) * 26 / 32768 + (a[4] >> 4);              /* MOTN */
-        } else if (kind == 1) {                         /* CHAR: a sine snapped to the levels BITS+ leaves */
-            int32_t n = (osc_sine((uint32_t)x << 13) * a[0]) / 32768;
-            y = a[1] - (n * 32768 / a[0]) * 24 / 32768;
-        } else if (kind == 2) {                         /* CHAR: the sample held for RATE+, one step each, on a
-                                                          * counter instead of a division per column */
-            y = a[1] - (st < 3 ? st : 5 - st) * 8;
-            if (++ph >= a[0] * 4)
-                ph = 0, st = st < 5 ? st + 1 : 0;
-        } else if (kind == 3) {                         /* CHARACTER: the one-pole shelf's tilt */
-            y = a[2] - (((x * a[0]) / PG_SPAN) * 26) / 127;
-        } else {                                        /* CHARACTER: the cutoff KTR+ tracks per note */
-            int32_t d = clamp(((x * 120) / PG_SPAN - 60) * a[0] / 60, -34, 34);
-            y = a[1] - 4 - d * 30 / 34;
-        }
+        y = a[2] - (((x * a[0]) / PG_SPAN) * 26) / 127;
         if (x)
             cv_line_t(x0 + x - 1, py, x0 + x, y, col, 2);
         py = y;
@@ -2782,7 +2764,7 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
     int32_t x0 = PANEL_X0 + 6, x1 = 224, mid = 48, fl = 86, i, py = mid;
     int32_t xk = 32768 - bend * 250;                    /* lofi_bend_set: the fold's knee */
     int32_t lv = 8 - mask / 18;                         /* MASK: the word, coarser as it goes */
-    int32_t a[5], tw = 65535 - xk, amp = 24 + vib * 10 / 127;
+    int32_t tw = 65535 - xk, amp = 24 + vib * 10 / 127;
     char b[32];
     uint32_t inc = 0xFFFFFFFFu / 216u, ph = 0;
 
@@ -2833,7 +2815,6 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
         ph += inc;
     }
     cv_rect(x0 + (xk * (x1 - x0)) / 65535 - 1, mid - 2, 3, 4, T_ACCENT);   /* BEND's knee, on the wave */
-    (void)a;
 }
 
 /* (3.3.40) LOFI > CHAR: BITS+ and RATE+. eng_lofi.c takes the word down (8 -> 1 bit) and divides the sample rate
@@ -2846,7 +2827,6 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
      * ladder needs at least one rung (1 >> -4 and a division by q = 0 are what the first render of this page did) */
     int32_t bits = 8 - ba * 12 / 127, hold = 1 + ra * 8 / 127;
     int32_t x0 = PANEL_X0 + 6, mid = 46, fl = 88, k;
-    int32_t a[2];
     if (bits < 1)
         bits = 1;
     char b[24];
@@ -2884,7 +2864,6 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
             }
         }
     }
-    (void)a;
 }
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
@@ -3061,7 +3040,7 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     pg_ground(18, 66, c, 70);
     pg_grid(46, 34, c);
     a[0] = tone; a[1] = 0; a[2] = 46;
-    pg_walk(x0, ux_mix(T_BG, c, 120), 3, a);
+    pg_walk(x0, ux_mix(T_BG, c, 120), a);
     cv_rect(x0 - 6, 82, 232, 1, ux_mix(T_BG, T_TEXT, 36));     /* the floor the tracking stands on */
     /* (ETAPA 1 2026-12-09) THE KEYBOARD IS GONE. It was 18 whites, their 18 blacks and two rules -- 38 fills a frame --
      * to say one thing: the note climbs. The same thing is the tracking itself, drawn as ten towers whose tops follow
