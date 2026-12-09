@@ -494,7 +494,11 @@ static __attribute__((noinline)) void draw_menu(void)
     int32_t pos0 = mt.pos;
     if (ui.menu == 1)
         mt_follow();
-    sig = ui.menu * 7u + ui.menu_sel * 131u + settings.palette * 1009u + settings.lowcut * 7919u + settings_hold * 3511u +
+    /* (v3.3.40) THE THEME ITSELF IS IN THE SIGNATURE, not only the palette's number: stepping COLOR and stepping back
+     * left `settings.palette` where it was while the tokens (ux) had been through palette_set twice, and the page
+     * then matched its own old signature and kept the frame it had -- the stray rule across the middle of the
+     * settings screen after a skin change. ux.gen moves on every palette_set, whatever the number says. */
+    sig = ux.gen * 104729u + ui.menu * 7u + ui.menu_sel * 131u + settings.palette * 1009u + settings.lowcut * 7919u + settings_hold * 3511u +
           settings_leds * 6151u + ui_prefs * 4099u + ui_style * 257u + song.rec * 65537u + song.sel * 13u +
           ui_rec_prefs * 92821u + ui_scr * 131071u +          /* (#157: SCREEN OFF's value redraws its row) */
           midi_out_mode * 524287u + ui_load * 8191u + ui_sel_home * 127u +   /* (1.1.1-GW: MIDI OUT, LOAD, SELECT ON HOME

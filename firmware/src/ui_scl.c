@@ -738,7 +738,10 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
     str_cpy(l + str_len(l), N_SCALELONG[sc], sizeof l - str_len(l));
     scl_head(l, t->p[P_QUANT] ? "QUANT" : "FREE", t->p[P_QUANT] ? T_ACCENT : T_DIM);
 
-    scl_plate(6, 16, 228, 66);                           /* (FASE 2/6) the ladder and its rows, on a card */
+    /* (v3.3.40) 68, not 66: the card stopped two rows above the keybed (y0 84) and the STEPS row's own
+     * descender fell on the page instead of on the card, which read as a dark box that ends too high. The
+     * card now sits on the keybed's own top edge, its shade row included. */
+    scl_plate(6, 16, 228, 68);                           /* (FASE 2/6) the ladder and its rows, on a card */
     /* --- the ladder --- */
     for (i = 0; i < (uint32_t)SCL_CELLS; i++) {
         uint32_t deg = i, pc = (root + i) % 12u;

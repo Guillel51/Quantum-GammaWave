@@ -1693,6 +1693,19 @@ static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s
     cv_text_on(xr - w, y, f, s, fg, bg);
     return xr - w;
 }
+/* (v3.3.40) A NUMBER WHERE TWO CALLS USED TO BE. `fmt_int(b, v); cv_text_r(x, y, f, b, c, bg);` is one text, and the
+ * buffer's only job is to hold it across those two statements: eleven sites spent a setup and two calls on it. The
+ * prefix is the label some of them printed before the value ("LOOP ", "x", "OF "), so the buffer and its str_cpy go
+ * with it. Eight arguments against ten and one call against two pays the helper's own bytes in the fourth site. */
+static void cv_num_r(int32_t xr, int32_t y, const aafont_t *f, int32_t v, const char *pre, uint16_t fg, uint16_t bg)
+{
+    char b[20];
+    uint32_t n = 0;
+    while (pre && *pre && n < 16u)
+        b[n++] = *pre++;
+    fmt_int(b + n, v);
+    cv_text_r(xr, y, f, b, fg, bg);
+}
 /* (centred: cv_text_in, by the ink; by the advance a text sat up to 1.5 px off) */
 
 /* centring by ink: the ink of s in f drawn at (0, 0) across (b[0] .. b[2], past it; b[2] <= b[0]: none); up and down

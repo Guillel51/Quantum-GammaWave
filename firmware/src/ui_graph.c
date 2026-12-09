@@ -1006,9 +1006,8 @@ static __attribute__((noinline)) void graph_comp(const track_t *t, uint16_t c)
         }
         cv_text(PANEL_X0 + 2, 80, &AF_S, "A SILENCING ONE (TRIG, FILL) WINS", T_DIM);
         if (song.playing) {
-            str_cpy(b, "LOOP ", sizeof b);
-            fmt_int(b + 5, (int32_t)t->loops + 1);
-            cv_text_r(228, 40, &AF_S, b, t->loops & 1u ? T_THEME : T_ACCENT, T_SURF);
+            cv_num_r(228, 40, &AF_S, (int32_t)t->loops + 1, "LOOP ",
+                     t->loops & 1u ? T_THEME : T_ACCENT, T_SURF);
         }
         return;
     }
@@ -1017,9 +1016,7 @@ static __attribute__((noinline)) void graph_comp(const track_t *t, uint16_t c)
     str_cpy(b + str_len(b), v ? COMP_NAMES[v] : "NO COMPONENT  K2: TYPE", sizeof b - 8u);
     cv_text(PANEL_X0 + 2, 36, &AF_S, b, v ? T_MID : T_DIM);
     if (cl) {                                           /* (0.6.47) the lane's own length (SHIFT > C.LEN) */
-        char lb[12] = {'C', '.', 'L', 'E', 'N', ' ', 0};
-        fmt_int(lb + 6, (int32_t)cl);
-        cv_text_r(228, 36, &AF_S, lb, T_ACCENT, T_SURF);
+        cv_num_r(228, 36, &AF_S, (int32_t)cl, "C.LEN ", T_ACCENT, T_SURF);
     }
     if (v >= COMP_ARPN && v <= COMP_ARPS) {             /* the ladder: one cycle (up to 16 notes), as it plays */
         step_t sh = *cs;
@@ -1532,11 +1529,8 @@ static __attribute__((noinline)) void graph_roll(const track_t *t, uint16_t c)
         }
     }
     if (song.g[G_STRN]) {                             /* (0.6.45) ALL TR (SCL 2): the notes sound moved, shown */
-        char b[16];
-        str_cpy(b, "ALL TR ", sizeof b);
-        b[7] = song.g[G_STRN] < 0 ? '-' : '+'; b[8] = 0;
-        fmt_int(b + 8, song.g[G_STRN] < 0 ? -song.g[G_STRN] : song.g[G_STRN]);
-        cv_text_r(PANEL_X0 + PANEL_W, 0, &AF_S, b, T_ACCENT, T_SURF);
+        cv_num_r(PANEL_X0 + PANEL_W, 0, &AF_S, song.g[G_STRN] < 0 ? -song.g[G_STRN] : song.g[G_STRN],
+                 song.g[G_STRN] < 0 ? "ALL TR -" : "ALL TR +", T_ACCENT, T_SURF);
     }
 }
 /* SEQ > STEP on a DRUM track: the grid, 8 lanes x the 16 steps of the page shown. Lanes by their two-letter
@@ -2863,8 +2857,8 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
             int32_t yy = 68 + k * 10;
             cv_text(PANEL_X0 + 2, yy, &AF_S, NM[k], T_DIM);
             cv_gauge(PANEL_X0 + 40, yy + 3, 110, 3, v[k], 127, T_RAISE, c);
-            fmt_int(b, pct127(v[k]));                /* percent, as the page's columns read */
-            cv_text_r(228, yy, &AF_S, b, v[k] ? T_TEXT : T_DIM, T_SURF);
+            cv_num_r(228, yy, &AF_S, pct127(v[k]), 0, v[k] ? T_TEXT : T_DIM, T_SURF);   /* percent, as the page's
+                                                                                       * columns read */
         }
     }
     if (w2 > 0) {                                       /* W2 alternates with WAVE: mark it on the ramp */
@@ -3098,12 +3092,9 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
     int32_t x0 = PANEL_X0 + 4, mid = 40, amp = 16, i, k, half = 108;   /* two cycles of the master */
     int32_t sub = 127 - clamp(t->p[P_LN1], 0, 127), pm = 0;   /* P_LN1 is a percentage read backwards */
     uint32_t minc = 65536u / 108u, sinc;               /* master phase, 16 bits a cycle */
-    char b[12];
     if (r16 < 16) r16 = 16;
     sinc = (uint32_t)r16 * 65536u / (16u * 108u);
-    str_cpy(b, "x", sizeof b);
-    fmt_int(b + 1, r16 / 16);
-    cv_text_r(228, 3, &AF_S, b, sy ? T_ACCENT : T_DIM, T_SURF);
+    cv_num_r(228, 3, &AF_S, r16 / 16, "x", sy ? T_ACCENT : T_DIM, T_SURF);
     /* (this phase) THE SYNCHRONISATION HAS ITS REFERENCES. The page drew two saws and a reset rule and nothing that
      * said what they were synchronised TO: now the master's cycle carries a phase grid (a tick every quarter of the
      * cycle, four across the width) with a lit marker at the reset, so the moment osc 2 is restarted is a line the
@@ -3141,8 +3132,7 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
         }
         pm = y;
     }
-    fmt_int(b, pct127(sub));
-    cv_text_r(232, 66, &AF_S, b, sub ? T_TEXT : T_DIM, T_SURF);
+    cv_num_r(232, 66, &AF_S, pct127(sub), 0, sub ? T_TEXT : T_DIM, T_SURF);
 }
 
 /* (ETAPA 7/10) ANALOG'S OWN PAGE: BUILT, MEASURED, AND OUT OF THE IMAGE. It was written and rendered (two
@@ -3293,8 +3283,8 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     }
     (void)prev;
     cv_text(14, 5, &AF_S, "SPECTRUM", T_MID);
-    fmt_int(b, pr * 100 / (127 * (AD_NP - 1)));       /* (ETAPA 8) the walked place, not the knob's */
-    cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
+    /* (ETAPA 8) the walked place, not the knob's */
+    cv_num_r(228, 5, &AF_S, pr * 100 / (127 * (AD_NP - 1)), 0, T_THEME, T_SURF);
     str_cpy(b, "TILT ", sizeof b);
     fmt_int(b + 5, tilt);
     cv_text(14, 107, &AF_S, b, tilt ? T_TEXT : T_DIM);
@@ -3375,8 +3365,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         cv_text(dx - 2, dy - 12, &AF_S, "DRIVE", T_MID);
         cv_gauge(dx, dy + dh + 6, dw, 4, sub, 127, T_RAISE, c);
         cv_text(dx - 2, dy + dh + 12, &AF_S, "SUB", T_MID);
-        fmt_int(b, pct127(sub));
-        cv_text_r(228, dy + dh + 12, &AF_S, b, sub ? T_TEXT : T_DIM, T_SURF);
+        cv_num_r(228, dy + dh + 12, &AF_S, pct127(sub), 0, sub ? T_TEXT : T_DIM, T_SURF);
     }
     cv_text(14, 5, &AF_S, "SPECTRUM x FILTER", T_MID);
     cv_text_r(228, 104, &AF_S, "AT C4", T_DIM, T_SURF);   /* the note the filter is read at */
@@ -3445,8 +3434,7 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
             fmt_int(b, k + 1);
         }
         cv_text(14, 80, &AF_S, ru ? "RULE" : "RULE OFF", ru ? T_TEXT : T_DIM);
-        fmt_int(b, pct127(ru));
-        cv_text_r(228, 80, &AF_S, b, ru ? T_THEME : T_DIM, T_SURF);
+        cv_num_r(228, 80, &AF_S, pct127(ru), 0, ru ? T_THEME : T_DIM, T_SURF);
     }
     /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7) */
     cv_text(14, 96, &AF_S, "DRAW", T_MID);
@@ -3649,8 +3637,8 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
             y = dy + dh / 2 - clamp(out, -256, 256) * (dh / 2) / 256;
             cv_rect(dx + i, y, 1, 1, dg ? c : ux_mix(c, T_SURF, 50));
         }
-        fmt_int(b, pct127(clamp((int32_t)t->p[P_E6], 0, 127)));
-        cv_text_r(dx + dw + 2, 5, &AF_S, b, t->p[P_E6] ? T_TEXT : T_DIM, T_SURF);
+        cv_num_r(dx + dw + 2, 5, &AF_S, pct127(clamp((int32_t)t->p[P_E6], 0, 127)), 0,
+                 t->p[P_E6] ? T_TEXT : T_DIM, T_SURF);
     }
     /* the two rotors, at their own phases: they turn while the page is up, as the speakers do */
     /* (FASE 2) THE TWO ROTORS OVERLAPPED THEIR OWN LABELS AND TURNED ON THEIR OWN. Each disc was 13 px wide centred
@@ -3693,8 +3681,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
     }
     cv_text(14, 5, &AF_S, "LEAK", T_MID);
-    fmt_int(b, pct127(leak));
-    cv_text_r(228, 5, &AF_S, b, leak ? T_THEME : T_DIM, T_SURF);
+    cv_num_r(228, 5, &AF_S, pct127(leak), 0, leak ? T_THEME : T_DIM, T_SURF);
     /* ROTOR+: 1x .. 4x the rotors' speed (eng_wheel.c drw_rotor's ra term). (FASE 2) it was a 16-point ring at
      * (40, 88) with its label at 80 -- and 80 is the row the drawbar footage numbers are printed on, so "ROTOR+ 3x"
      * was written straight across "16 5.3 8 4 2.7 2 1.6 1.3 1". It is a row of four pips on the strip under P.DCY's
@@ -5093,9 +5080,7 @@ static __attribute__((noinline)) void graph_slots (const track_t *gt, uint16_t g
     str_cpy(b, "PROJECT ", sizeof b);
     fmt_int(b + 8, (int32_t)song_cur + 1);
     cv_text_on(14, LIST_Y(0) + CAP_IN(S, 16), &AF_S, b, T_ACCENT, T_SURF);
-    str_cpy(b, "OF ", sizeof b);
-    fmt_int(b + 3, (int32_t)NSONG);
-    cv_text_r(226, LIST_Y(0) + CAP_IN(S, 16), &AF_S, b, T_DIM, T_SURF);
+    cv_num_r(226, LIST_Y(0) + CAP_IN(S, 16), &AF_S, (int32_t)NSONG, "OF ", T_DIM, T_SURF);
     for (i = 0; i < 4u; i++) {
         int32_t y = LIST_Y(i + 1u);
         int sel = (int32_t)i + 1 == song.g[G_SLOT], used = graph_project_used(i), now = live.cur == (int8_t)i;
@@ -5766,8 +5751,7 @@ static __attribute__((noinline)) void graph_song (const track_t *gt, uint16_t gc
             }
             if (song_idx.scene[song_cur][i].on)          /* the row has a scene: a dot */
                 cv_rrect(150, y + 5, 6, 6, 3, sel ? T_INK : T_ACCENT, bg);
-            fmt_int(b, (int32_t)bars);
-            cv_text_r(182, y + 1, &AF_S, b, sel ? T_INK : saved ? T_TEXT : T_DIM, bg);
+            cv_num_r(182, y + 1, &AF_S, (int32_t)bars, 0, sel ? T_INK : saved ? T_TEXT : T_DIM, bg);
         }
     }
     for (i = 0; i < chain_config.count; i++) {          /* the song strip: the bars in all, played so far */
