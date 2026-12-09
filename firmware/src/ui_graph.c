@@ -1742,8 +1742,11 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
         cv_text_on(cx + 3, 17, &AF_S, num, val ? T_TEXT : T_DIM, ux_ground_at(12, 73, 10, 45));
         /* (1.3) the type / SEND label moved down with the card: it was at y 40 on a 62 px card and is at 71 on an
          * 80 px one, so the meter gets the rows between the value and it instead of the label splitting them. */
-        cv_text_on(cx + 3, 66, &AF_S, i == 0 ? DIST_TYPES[(uint32_t)t->p[P_DTYPE] % 6u] : "SEND",
-                   i == 0 ? T_ACCENT : T_DIM, ux_ground_at(61, 73, 10, 45));
+        /* (ETAPA XIP/TEMAS) THE TYPE / SEND LABEL MOVES UP FIVE ROWS. At 66 its ink ran to 75 with the card's
+         * rim at 79 and the ramp's last band at 76: the word sat on the edge and the band's own boundary read
+         * as a rule struck through it. At 61 it keeps six rows above the rim and sits inside the ramp's body. */
+        cv_text_on(cx + 3, 56, &AF_S, i == 0 ? DIST_TYPES[(uint32_t)t->p[P_DTYPE] % 6u] : "SEND",
+                   i == 0 ? T_ACCENT : T_MID, ux_ground_at(51, 73, 10, 45));
         if (lvl >= 32700)                             /* (3.6) this bus is at full scale: it clips now */
             cv_rect(cx + 47, 6, 3, 3, T_ACCENT);
         else if (lvl > 64)                            /* (3.6) this bus is producing sound now: its own

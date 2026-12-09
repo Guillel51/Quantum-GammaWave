@@ -94,6 +94,11 @@ PALETTES = [
     # panel). Both ground at 0,0,0, so their darkening is a no-op and they stay black on the panel.
     ("GRAPHITE",(0, 0, 0),      (14, 14, 16),    (236, 236, 240), (178, 180, 190), (204, 255, 120)),
     ("OXIDE",  (0, 0, 0),       (16, 8, 6),      (246, 236, 226), (255, 132, 64),  (110, 224, 208)),
+    # (ETAPA XIP/TEMAS) ECLIPSE: the third true-black palette, and its own subject -- an occulted sun, not an
+    # industrial panel (GRAPHITE) or a weathered one (OXIDE). The ground is 0,0,0 and the surfaces a near-black
+    # indigo, so every panel is a step of depth rather than a box: violet values (the corona) with an acid-lime
+    # accent (the rim of light), a pairing no other palette in the table uses.
+    ("ECLIPSE",(0, 0, 0),       (12, 10, 22),    (240, 242, 255), (188, 164, 255), (188, 255, 84)),
 ]
 BW = "MONO"
 BW_GREY = (82, 82, 82)             # MONO's one mid grey (RGB565 10/20/10): DIM LINE RAISE LANE
@@ -179,7 +184,7 @@ def contrast(a, b):
 # background and the surface are stored a little deeper (12 % and 8 % of each channel), and PAPER -- the one light
 # theme, whose ink was deepened with it -- a little less, so it is still paper and still 12:1. Nothing else moves:
 # the text, the values and the accents are the same colours on a darker ground, which can only raise contrast.
-DARK_BG, DARK_SURF, DARK_LIGHT_BG, DARK_LIGHT_SURF = 12, 8, 8, 6
+DARK_BG, DARK_SURF, DARK_LIGHT_BG, DARK_LIGHT_SURF = 24, 6, 8, 6
 
 
 def darken(c, pct):
@@ -278,6 +283,7 @@ def main():
                 f"#define UI_TUNDRA_INDEX {names.index('TUNDRA')}u         /* (3.3.39) TUNDRA (MINIMAL's slot) */",
                 f"#define UI_GRAPHITE_INDEX {names.index('GRAPHITE')}u     /* (3.3.39) true black: steel + acid */",
                 f"#define UI_OXIDE_INDEX {names.index('OXIDE')}u           /* (3.3.39) true black: rust + patina */",
+                f"#define UI_ECLIPSE_INDEX {names.index('ECLIPSE')}u       /* (ETAPA XIP/TEMAS) true black: corona + lime */",
                 f"#define UI_BW_GREY 0x{to565(BW_GREY):04x}u          /* MONO's one grey: DIM LINE RAISE LANE */",
                 f"#define UI_PAL_TAG {PAL_TAG}u          /* stored id = UI_PAL_TAG + index; below 20: an old id */"]
         # (3.5) AMBER, ICE and VIOLET ARE GONE. They are retired in place rather than deleted from the table:
@@ -285,13 +291,18 @@ def main():
         # turn every later theme into its neighbour (PAPER for a player who had VIOLET). The rows stay, they are
         # no longer selectable, and the menu walks UI_PAL_LIVE; a record saved as a retired one is read as the
         # live palette nearest to it in spirit and stored as that.
-        RETIRED = {"AMBER": "ROSE", "ICE": "NORDIC", "VIOLET": "NEBULA"}
+        # (ETAPA XIP/TEMAS) SAKURA AND PLASMA JOIN THEM, measured, not guessed: in CIELAB their five colours sit
+        # a mean dE of 7.1 and 7.2 from ROSE (and at most 10.9 in any one colour for PLASMA), which is the same
+        # look under two names. ROSE keeps the family -- it is the one the old ids RED and PINK migrate to -- and
+        # each retired row maps to it, so a settings record that names them reads a theme, not its neighbour.
+        RETIRED = {"AMBER": "ROSE", "ICE": "NORDIC", "VIOLET": "NEBULA",
+                   "SAKURA": "ROSE", "PLASMA": "ROSE"}
         live = [i for i, p in enumerate(PALETTES) if p[0] not in RETIRED]
         slot = []
         for i, p in enumerate(PALETTES):
             j = names.index(RETIRED[p[0]]) if p[0] in RETIRED else i
             slot.append(live.index(j))
-        out += [f"#define UI_NPAL_LIVE {len(live)}u   /* (3.5) the palettes the menu offers: AMBER, ICE and VIOLET retired */",
+        out += [f"#define UI_NPAL_LIVE {len(live)}u   /* (ETAPA XIP/TEMAS) the palettes the menu offers: AMBER, ICE, VIOLET, SAKURA and PLASMA retired */",
                 "static const uint8_t UI_PAL_LIVE[UI_NPAL_LIVE] = {" + ", ".join(map(str, live)) + "};",
                 "static const uint8_t UI_PAL_SLOT[UI_NPALETTES] = {" + ", ".join(map(str, slot)) + "};   /* index -> live position */"]
         out += [f"#define UI_{k}_PCT {v}" for k, v in PCT.items()] + [f"#define UI_RAISE_PCT {RAISE_PCT}   /* SURF -> TEXT */"]

@@ -30,8 +30,9 @@ static const ui_pal_t UI_PALETTES[] = {
     {"IONBLOOM", 0x0822, 0x2044, 0xff7f, 0xfab4, 0xb7ef},
     {"GRAPHITE", 0x0000, 0x0862, 0xef7e, 0xb5b7, 0xcfef},
     {"OXIDE", 0x0000, 0x1040, 0xf77c, 0xfc28, 0x6f1a},
+    {"ECLIPSE", 0x0000, 0x0842, 0xf79f, 0xbd3f, 0xbfea},
 };
-#define UI_NPALETTES 26u
+#define UI_NPALETTES 27u
 #define UI_GREY_INDEX 0u
 #define UI_BW_INDEX 9u          /* MONO: black and white (src/gfx.c palette_set) */
 #define UI_JIANT_INDEX 10u          /* THERMAL: thermal camera */
@@ -51,11 +52,12 @@ static const ui_pal_t UI_PALETTES[] = {
 #define UI_TUNDRA_INDEX 20u         /* (3.3.39) TUNDRA (MINIMAL's slot) */
 #define UI_GRAPHITE_INDEX 24u     /* (3.3.39) true black: steel + acid */
 #define UI_OXIDE_INDEX 25u           /* (3.3.39) true black: rust + patina */
+#define UI_ECLIPSE_INDEX 26u       /* (ETAPA XIP/TEMAS) true black: corona + lime */
 #define UI_BW_GREY 0x528au          /* MONO's one grey: DIM LINE RAISE LANE */
 #define UI_PAL_TAG 64u          /* stored id = UI_PAL_TAG + index; below 20: an old id */
-#define UI_NPAL_LIVE 23u   /* (3.5) the palettes the menu offers: AMBER, ICE and VIOLET retired */
-static const uint8_t UI_PAL_LIVE[UI_NPAL_LIVE] = {0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25};
-static const uint8_t UI_PAL_SLOT[UI_NPALETTES] = {0, 1, 2, 13, 14, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22};   /* index -> live position */
+#define UI_NPAL_LIVE 22u   /* (ETAPA XIP/TEMAS) the palettes the menu offers: AMBER, ICE, VIOLET, SAKURA and PLASMA retired */
+static const uint8_t UI_PAL_LIVE[UI_NPAL_LIVE] = {0, 1, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26};
+static const uint8_t UI_PAL_SLOT[UI_NPALETTES] = {0, 1, 2, 12, 13, 2, 3, 4, 5, 6, 7, 8, 2, 9, 10, 11, 12, 13, 2, 14, 15, 16, 17, 18, 19, 20, 21};   /* index -> live position */
 #define UI_MID_PCT 70
 #define UI_DIM_PCT 42
 #define UI_LINE_PCT 18
