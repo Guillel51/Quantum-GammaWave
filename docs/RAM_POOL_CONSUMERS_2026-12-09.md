@@ -89,3 +89,36 @@ cumplió**. El árbol sigue en `87b05258`, con CI AC791N verde. El único corte 
 primera vista: con MUTATE orbitando se puede guardar o cargar un proyecto, y ese camino usa `proj_wire`. Para
 llevarlo adelante hace falta mover el escenario de serialización a `mut_anchor` solo cuando MUTATE está
 apagado, o dar a MUTATE un ancla más pequeña; las dos son decisiones de diseño que se miden en `target.yml`.
+
+## El corte de `mut_anchor`, medido: no existe (2026-12-09)
+
+El punto 1 era el unico corte vivo. Se intentaron las dos formas y las dos se cierran con numeros.
+
+**Forma A: compartir `mut_anchor` con el escenario de serializacion.** `proj_wire_u` no es solo el staging
+de `st_save`/`st_load`: `editor_backup.c` lo usa como `ED_BK_RAW` y su copia en tiempo de ejecucion vive ahi
+(`proj_wire_gen` la invalida cuando una escritura reusa la RAM). MUTATE necesita su ancla **mientras esta
+encendido**, y es exactamente cuando el usuario puede guardar, cargar o hacer un backup. Compartir los dos
+obliga a que uno de los dos se pierda: el ancla (ORBIT pierde la musica de referencia y se vuelve DRIFT) o el
+backup (su copia deja de ser valida). No es un cambio de tamano, es un cambio de comportamiento.
+
+**Forma B: darle a MUTATE un ancla propia mas chica.** Se midio lo que MUTATE lee de verdad del ancla:
+`mut_sound()` usa `a->p[]` y `mut_pattern()` usa `a->step[]`, mas `engine` para decidir si orbita. Ese
+subconjunto crudo, por pista, mide:
+
+| pieza | B |
+| --- | ---: |
+| `p[P_COUNT]` (P_COUNT 127) | 254 |
+| `step[NSTEP]` (NSTEP 64, `sizeof(step_t)` 17) | 1 088 |
+| `engine` + relleno de alineacion | 2 |
+| **una pista** | **1 344** |
+| **cinco pistas (NTRK 5)** | **6 720** |
+
+**6 720 B crudos contra los 3 840 B empacados de hoy**: guardar el subconjunto sin empacar lo hace *mas
+grande*, no mas chico. Empacarlo pide un buffer de tamano de peor caso, y `proj_pack()` puede llegar al
+tamano del original cuando los datos no comprimen; reservar menos que 3 840 B seria reservar un desborde
+posible en un proyecto denso (64 pasos por pista, las cinco pistas llenas).
+
+**Conclusion medida: ningun corte de `mut_anchor` sube el POOL sin quitar una funcion.** El POOL queda en
+**311 200 B usados de 320 512, 9 312 B libres** (suelo 8 192), igual que antes de esta etapa. Lo que si se
+midio y se puede afirmar: el ancla no es un residuo de 3 840 B redondos por descuido, es el tamano de un
+proyecto empacado, y el subconjunto que MUTATE usa seria un 75 % mas grande si se guardara tal cual.
