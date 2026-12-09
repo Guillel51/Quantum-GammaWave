@@ -225,8 +225,7 @@ static __attribute__((noinline)) void gw_oct_panel(int32_t x, int32_t y, int32_t
                 cv_pset(x + w - 1 - i, y + h - 1 - j, s == r ? brd : fill);
             }
         }
-    cv_rect(x + r, y, w - 2 * r, 1, brd);
-    cv_rect(x + r, y + h - 1, w - 2 * r, 1, brd);
+    cv_bevel(x + r, y, w - 2 * r, h, brd, brd);
     cv_rect(x, y + r, 1, h - 2 * r, brd);
     cv_rect(x + w - 1, y + r, 1, h - 2 * r, brd);
     if (bracket) {

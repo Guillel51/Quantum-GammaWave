@@ -436,8 +436,8 @@ static void menu_row(uint32_t k, uint32_t row)
     const char *v = row < MI_VALUES ? menu_vname(row, menu_get(row)) : "";
     if (sel) {
         cv_rrect(MR_X, y, MR_W, h, 6, T_THEME, T_SURF);
-        cv_rect(MR_X + 6, y, MR_W - 12, 1, ux_mix(T_THEME, T_TEXT, 34));     /* (1.7) the row is a bevel too */
-        cv_rect(MR_X + 6, y + h - 1, MR_W - 12, 1, ux_mix(T_THEME, T_BG, 34));
+        /* (1.7) the row is a bevel too: a lit top and a foot in its shadow */
+        cv_bevel(MR_X + 6, y, MR_W - 12, h, ux_mix(T_THEME, T_TEXT, 34), ux_mix(T_THEME, T_BG, 34));
     }
     else if (k && row - 1u != ui.menu_sel)             /* a rule from the row above (none beside the selected one) */
         cv_rect(MR_X + 6, y - 1, MR_W - 12, 1, ux.style ? T_RULE : T_LINE);

@@ -908,8 +908,7 @@ static uint16_t lc_box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t fill
             uint16_t ol = ux_mix(T_SURF, T_THEME, 48), in = ux_mix(T_SURF, T_THEME, 9);
             int32_t k;
             cv_rrect(x, y, w, h, 4, in, T_SURF);         /* (one box: the lint's cell) and its outline in lines */
-            cv_rect(x + 3, y, w - 6, 1, ol);
-            cv_rect(x + 3, y + h - 1, w - 6, 1, ol);
+            cv_bevel(x + 3, y, w - 6, h, ol, ol);
             cv_rect(x, y + 3, 1, h - 6, ol);
             cv_rect(x + w - 1, y + 3, 1, h - 6, ol);
             for (k = 0; k < 3; k++) {
@@ -1110,8 +1109,7 @@ static void fx_key(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16
         cv_rect(x, y, w, 2, ux_mix(fill, T_INK, 40));    /* and the foot catches the light it lost above */
         cv_rect(x, y + h - 1, w, 1, ux_mix(fill, T_TEXT, 38));
     } else if (st != FXK_OFF) {                          /* raised: a lit top and a foot in its shadow */
-        cv_rect(x, y, w, 1, ux_mix(hi, T_TEXT, 48));
-        cv_rect(x, y + h - 1, w, 1, ux_mix(lo, T_INK, 58));
+        cv_bevel(x, y, w, h, ux_mix(hi, T_TEXT, 48), ux_mix(lo, T_INK, 58));
     } else {                                             /* recessed: the lip above it shades its first row */
         cv_rect(x, y, w, 1, ux_mix(lo, T_BG, 62));
     }

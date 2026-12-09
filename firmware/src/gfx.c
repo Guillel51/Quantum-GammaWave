@@ -1705,6 +1705,14 @@ static void cv_text_next(int32_t x, int32_t y, const aafont_t *f, const char *la
     cv_text(x, y, f, lab, lc);
     cv_text(x + text_w(f, lab), y, f, val, vc);
 }
+/* (v3.3.41) THE TWO RULES THAT CLOSE A BOX: `cv_rect(x, y, w, 1, top); cv_rect(x, y + h - 1, w, 1, bottom);` --
+ * the light under the top edge and the shade over the bottom one, which the cards, the key caps, the FX keys and
+ * the menu's selected row all draw by hand. Five sites, one arithmetic (y + h - 1) written five times. */
+static void cv_bevel(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t top, uint16_t bot)
+{
+    cv_rect(x, y, w, 1, top);
+    cv_rect(x, y + h - 1, w, 1, bot);
+}
 /* right-aligned: the advance ends at xr */
 static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
 {

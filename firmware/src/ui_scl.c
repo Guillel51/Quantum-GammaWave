@@ -259,8 +259,8 @@ static void scl_plate(int32_t x, int32_t y, int32_t w, int32_t h)
      * cell would make the lint ask each of them to fit inside a card that only delimits the body */
     uint16_t side = ux_mix(T_SURF, T_BG, 34);                           /* both sides: one mix, not two */
     cv_rect(x, y, w, h, T_SURF);
-    cv_rect(x + 1, y, w - 2, 1, ux_mix(T_SURF, T_TEXT, 22));            /* the light under the top edge */
-    cv_rect(x + 1, y + h - 1, w - 2, 1, ux_mix(T_SURF, T_BG, 92));      /* the shade over the bottom one */
+    /* the light under the top edge and the shade over the bottom one, in one call */
+    cv_bevel(x + 1, y, w - 2, h, ux_mix(T_SURF, T_TEXT, 22), ux_mix(T_SURF, T_BG, 92));
     cv_rect(x, y + 1, 1, h - 2, side);
     cv_rect(x + w - 1, y + 1, 1, h - 2, side);
 }
