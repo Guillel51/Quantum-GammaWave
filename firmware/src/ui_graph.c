@@ -10,6 +10,12 @@
 /* (3.3.40) THE WELL AND ITS FILL ARE ONE CALL. Six pages drew a gauge as two cv_rect calls with the same
  * four coordinates -- the well in RAISE, then the level -- and scaled the value by 127 or 255 in each of
  * them, so the same divide was compiled once per page. Here it is once, and each site is one call. */
+/* (3.3.40) THE SAME DIVIDE FOURTEEN TIMES. v * 100 / 127 -- the percent of a 0..127
+ * parameter -- was written inline on every page that shows one. A signed divide by 127
+ * is a multiply-high and a shift with the sign fix, some 24 B at each site; here it is
+ * once, and the call is the rest. */
+static __attribute__((noinline)) int32_t pct127(int32_t v) { return v * 100 / 127; }
+
 static __attribute__((noinline)) void cv_gauge(int32_t x, int32_t y, int32_t w, int32_t h,
                                                int32_t v, int32_t max, uint16_t track, uint16_t fill)
 {
@@ -1835,7 +1841,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
         {
             int32_t d = clamp(song.g[G_SLDEP], 0, 127), w = d * 68 / 127, q;
             fx_ease(&bar[1], w);
-            fmt_int(vb, d * 100 / 127);
+            fmt_int(vb, pct127(d));
             str_cpy(vb + str_len(vb), "%", 2);
             cv_text_on(MX3[1] + 4, 94, &AF_S, vb, d ? T_TEXT : T_DIM, ux_ground_at(11, 37, 10, 45));
             if (bar[1] > 0)
@@ -2500,7 +2506,7 @@ static __attribute__((noinline)) void graph_scenes (const track_t *gt, uint16_t 
     hv[0] = (msc_have >> msc_a) & 1u;
     hv[1] = (msc_have >> msc_b) & 1u;
     cv_text_on(PANEL_X0, 1, &AF_S, "QUANTUM MORPH", msc_on ? T_MID : T_DIM, T_SURF);
-    fmt_int(b, pos * 100 / 127);
+    fmt_int(b, pct127(pos));
     cv_text_r(x1, 1, &AF_S, "%", msc_on ? T_MID : T_DIM, T_SURF);
     cv_text_r(x1 - text_w(&AF_S, "%") - 2, 1, &AF_S, b, msc_on ? T_MID : T_DIM, T_SURF);
     cv_rrect(x0, 26, w, 14, 3, T_GRID, T_SURF);                       /* the rail */
@@ -2859,7 +2865,7 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
             int32_t yy = 68 + k * 10;
             cv_text(PANEL_X0 + 2, yy, &AF_S, NM[k], T_DIM);
             cv_gauge(PANEL_X0 + 40, yy + 3, 110, 3, v[k], 127, T_RAISE, c);
-            fmt_int(b, v[k] * 100 / 127);                /* percent, as the page's columns read */
+            fmt_int(b, pct127(v[k]));                /* percent, as the page's columns read */
             cv_text_r(228, yy, &AF_S, b, v[k] ? T_TEXT : T_DIM, T_SURF);
         }
     }
@@ -3137,7 +3143,7 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
         }
         pm = y;
     }
-    fmt_int(b, sub * 100 / 127);
+    fmt_int(b, pct127(sub));
     cv_text_r(232, 66, &AF_S, b, sub ? T_TEXT : T_DIM, T_SURF);
 }
 
@@ -3295,11 +3301,11 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     fmt_int(b + 5, tilt);
     cv_text(14, 107, &AF_S, b, tilt ? T_TEXT : T_DIM);
     str_cpy(b, "DEC ", sizeof b);
-    fmt_int(b + 4, dec * 100 / 127);
+    fmt_int(b + 4, pct127(dec));
     str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
     cv_text(76, 107, &AF_S, b, dec ? T_TEXT : T_DIM);
     str_cpy(b, "STR ", sizeof b);
-    fmt_int(b + 4, clamp((int32_t)t->p[P_E3], 0, 127) * 100 / 127);
+    fmt_int(b + 4, pct127(clamp((int32_t)t->p[P_E3], 0, 127)));
     str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
     cv_text_r(228, 107, &AF_S, b, t->p[P_E3] ? T_TEXT : T_DIM, T_SURF);
 
@@ -3371,16 +3377,16 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         cv_text(dx - 2, dy - 12, &AF_S, "DRIVE", T_MID);
         cv_gauge(dx, dy + dh + 6, dw, 4, sub, 127, T_RAISE, c);
         cv_text(dx - 2, dy + dh + 12, &AF_S, "SUB", T_MID);
-        fmt_int(b, sub * 100 / 127);
+        fmt_int(b, pct127(sub));
         cv_text_r(228, dy + dh + 12, &AF_S, b, sub ? T_TEXT : T_DIM, T_SURF);
     }
     cv_text(14, 5, &AF_S, "SPECTRUM x FILTER", T_MID);
     cv_text_r(228, 104, &AF_S, "AT C4", T_DIM, T_SURF);   /* the note the filter is read at */
     str_cpy(b, "CUT ", sizeof b);
-    fmt_int(b + 4, cut * 100 / 127);
+    fmt_int(b + 4, pct127(cut));
     cv_text(14, 104, &AF_S, b, T_TEXT);
     str_cpy(b, "RES ", sizeof b);
-    fmt_int(b + 4, res * 100 / 127);
+    fmt_int(b + 4, pct127(res));
     cv_text(84, 104, &AF_S, b, res ? T_TEXT : T_DIM);
 }
 /* CHAR: EVOLVE's walk along the road of the eight profiles, RULE's generated spectrum and DRAW's eight levels */
@@ -3441,7 +3447,7 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
             fmt_int(b, k + 1);
         }
         cv_text(14, 80, &AF_S, ru ? "RULE" : "RULE OFF", ru ? T_TEXT : T_DIM);
-        fmt_int(b, ru * 100 / 127);
+        fmt_int(b, pct127(ru));
         cv_text_r(228, 80, &AF_S, b, ru ? T_THEME : T_DIM, T_SURF);
     }
     /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7) */
@@ -3645,7 +3651,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
             y = dy + dh / 2 - clamp(out, -256, 256) * (dh / 2) / 256;
             cv_rect(dx + i, y, 1, 1, dg ? c : ux_mix(c, T_SURF, 50));
         }
-        fmt_int(b, clamp((int32_t)t->p[P_E6], 0, 127) * 100 / 127);
+        fmt_int(b, pct127(clamp((int32_t)t->p[P_E6], 0, 127)));
         cv_text_r(dx + dw + 2, 5, &AF_S, b, t->p[P_E6] ? T_TEXT : T_DIM, T_SURF);
     }
     /* the two rotors, at their own phases: they turn while the page is up, as the speakers do */
@@ -3689,7 +3695,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
     }
     cv_text(14, 5, &AF_S, "LEAK", T_MID);
-    fmt_int(b, leak * 100 / 127);
+    fmt_int(b, pct127(leak));
     cv_text_r(228, 5, &AF_S, b, leak ? T_THEME : T_DIM, T_SURF);
     /* ROTOR+: 1x .. 4x the rotors' speed (eng_wheel.c drw_rotor's ra term). (FASE 2) it was a 16-point ring at
      * (40, 88) with its label at 80 -- and 80 is the row the drawbar footage numbers are printed on, so "ROTOR+ 3x"
@@ -6344,7 +6350,7 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
             cv_rect(x + 1, base - h + 1, 5, h - 1, ux_mix(col, T_TEXT, v > 84 ? 62 : 40));
         if (v)                                                        /* the level, as a lit pip at its height */
             cv_rect(x - 3, base - h, 2, 2, ux_mix(col, T_TEXT, 70));
-        fmt_int(b, v * 100 / 127);
+        fmt_int(b, pct127(v));
         cv_text(x + 2, base + 7, &AF_S, b, v ? T_MID : T_DIM);
     }
     cv_text(PANEL_X0, top - 2, &AF_S, "KIT LEVELS", T_DIM);
