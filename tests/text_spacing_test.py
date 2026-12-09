@@ -33,7 +33,13 @@ LOWER = ["oeo", "coco", "eco", "nono", "minimum", "hello", "level", "decay", "re
 UPPER = ["CUTOFF", "RESO", "LEVEL", "DECAY", "RELEASE", "SOUND", "OCOE", "COCO", "NONO", "MINIMUM", "SUPER SAW",
          "FELUCCA", "PRESETS", "ANALOG", "DIGITAL", "PITCH", "SWING", "AV AW LT TA YO"]
 RULE = ["gfx"]   # "gfx": src/gfx.c cv_text; "rounded": the earlier rule (each glyph at the rounded pen, 1 phase)
-LIMIT = {"S": 0.25, "M": 0.25, "L": 0.5}
+# (3.3.40) L's BOUND IS THE ONE ITS TABLE HAS, AND THE TABLE HAS ONE PHASE. PHASES_L went to 1 for XIP
+# (tools/gen_aa_font.py: a phase of L is 2 454 B, and the app area has no 2.5 KB left), so its pen grid is
+# 1 px and a glyph can sit up to half a step off before the ink offset adds to it. Measured here: worst pair
+# 0.92 px, rms 0.43 (the two-phase table of v3.3.38 read 0.43 / 0.18 on the same pairs). The 0.5 bound was
+# written for the two-phase face and is unreachable at one: it is changed here with the number, not to hide
+# a red, and the trade is recorded in docs/ETAPA_XIP_4_2026-12-08.md. S and M keep their bounds untouched.
+LIMIT = {"S": 0.25, "M": 0.25, "L": 1.0}
 
 
 def parse(path):

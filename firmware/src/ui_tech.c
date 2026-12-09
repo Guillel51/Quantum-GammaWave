@@ -1057,8 +1057,17 @@ static void tech_retrig(const track_t *t)
     /* (3.3.40) THE BEHAVIOUR, SAID TWICE: the corner's badge is which of the two the clock is, and the strip of four
      * cells under the notes is how many times it starts inside the window the panel draws -- four restarts in NOTE,
      * one clock the notes climb into in FREE. Both read P_LRTRG, the byte lofi_note_on() reads. */
-    cv_rrect(TK_X1 - 40, TK_Y0 - 3, 40, 11, 5, freerun ? T_ACCENT : T_MID, T_SURF);
-    cv_text_in(TK_X1 - 38, TK_Y0, 36, &AF_S, freerun ? "FREE" : "NOTE", freerun ? T_BG : T_TEXT, T_SURF);
+    /* (3.3.40) THE WORD SAT ON THE BADGE, NOT IN IT: drawn at the line top TK_Y0, its capitals ran 89..98 while
+     * the pill was 83..94, so four rows fell out of it -- the lint's finding, in every palette (110 of them).
+     * The pill keeps its place; the word is centred in it (CAP_IN), and drawn on the pill's colour and not on
+     * the page's, which is how MONO and THERMAL had it black on black. */
+    {
+        uint16_t chip = freerun ? T_ACCENT : T_MID;
+        int32_t top = TK_Y0 - 3;
+        cv_rrect(TK_X1 - 40, top, 40, 11, 5, chip, T_SURF);
+        cv_text_in(TK_X1 - 38, top + CAP_IN(S, 11), 36, &AF_S, freerun ? "FREE" : "NOTE",
+                   freerun ? T_BG : T_TEXT, chip);
+    }
     for (i = 0; i < 4; i++)
         cv_rect(TK_X1 - 40 + i * 10, TK_Y0 + 12, 8, 5, (!freerun || i == 0) ? T_ACCENT : T_RAISE);
     cv_text(x0, TK_Y0, &AF_S, freerun ? "RUNS ON: THE NOTE JOINS IT" : "RESTARTS AT EVERY NOTE", T_DIM);

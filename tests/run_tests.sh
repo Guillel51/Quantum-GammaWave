@@ -233,7 +233,19 @@ run "release gate: a 3.x tag needs an explicit repository approval" python3 test
 run "the Firmware Hub card: every published rule holds, sounds declared, dropping it fails" python3 tests/fmhub_card_test.py
 # The release set is one package described by six files; a release used to be assembled by hand and the sums
 # drifted from 1.3.5 to 1.3.8. This is the same check tag-and-publish runs before it creates a tag.
-run "release set: package, both SHA256SUMS, the site's versions.json and the installer's meta describe one package" python3 tools/make_release.py --check
+# (3.3.40) THE SET IS CHECKED WHERE THERE IS ONE, AS docs/RELEASE_POLICY.md SAYS: "tests/run_tests.sh runs
+# the check in warning mode: the suite does not go red for work in progress, but it says it every time".
+# A tree whose FELUCCA_VERSION has no package (v3.3.39 while main publishes v3.3.38) made --check answer only
+# "release/felucca-v3.3.39.fwsc is missing", and that turned the warning into a red. The check that owns that
+# state is tests/release_due.py, which names how many commits wait for a release. With a package on disk the
+# full six-file check runs, and so do coherence.yml, release_package.yml and tag-and-publish.yml: the gate on
+# publishing never depended on this line.
+_v=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c | head -1)
+if [ -f "release/felucca-$_v.fwsc" ]; then
+    run "release set: package, both SHA256SUMS, the site's versions.json and the installer's meta describe one package" python3 tools/make_release.py --check
+else
+    run "release set: this tree carries $_v and has no package yet: the release is due, not broken" python3 tests/release_due.py
+fi
 # The matrix is the record and the index is generated from it: a row that goes back to PENDING, or a fixed
 # row nobody re-read, fails here instead of being discovered by whoever reads the gate next.
 run "evidence index: docs/EVIDENCE.md is exactly what docs/VALIDATION_MATRIX.md says" python3 tools/evidence_index.py --check
@@ -364,17 +376,25 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/text_ref_test" tests/text_ref_test.c -lm
     run "text: pens, kerning and pixels equal the reference renderer" "$OUT/text_ref_test"
     if python3 -c "import PIL" 2>/dev/null; then
-        run "text spacing: glyph gaps against the font's own (16x supersampled), S M <= 0.25 px, L <= 0.5 px" \
+        run "text spacing: glyph gaps against the font's own (16x supersampled), S M <= 0.25 px, L <= 1.0 px (one phase in the XIP budget)" \
             python3 tests/text_spacing_test.py build/gen/ui_fonts.h
     fi
     $CC -O1 -w -Ibuild/gen -o "$OUT/settings_test" tests/settings_test.c
     run "settings: PER1..PER4 migration, palette ids and preference preservation" "$OUT/settings_test"
-    $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test" tests/ui_test.c -lm
-    run "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, GREY gray, MONO neutral" "$OUT/ui_test"
+    # (3.3.40) THROUGH posix_test: ui_test runs the firmware in forked children (scr_session_fork, the two cores
+    # of the second test) and calls pipe/fork/waitpid unguarded, so on a host without <sys/wait.h> it used to stop
+    # the run at "call to undeclared function 'pipe'" -- six compile errors and no UI checks at all. The helper
+    # reports it as blocked there, which is what a requirement this host cannot meet is, and builds it where the
+    # headers exist with the same sources.
+    posix_test ui_test ui_test.c "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, GREY gray, MONO neutral"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/planets_test" tests/planets_test.c -lm
     run "HOME worlds: a tap reaches each of the five bodies, and only there" "$OUT/planets_test"
-    run "UI: DICE ALL on its own, 50 throws in a row in one process (no state left by the test before)" \
-        env UI_ONLY=dice_all UI_REPEAT_DICE=50 "$OUT/ui_test"
+    if [ "$POSIX_HDRS" = 1 ]; then   # (3.3.40) the same binary as the line above: blocked where it is
+        run "UI: DICE ALL on its own, 50 throws in a row in one process (no state left by the test before)" \
+            env UI_ONLY=dice_all UI_REPEAT_DICE=50 "$OUT/ui_test"
+    else
+        echo "== blocked: UI_ONLY=dice_all needs the ui_test binary, which needs <sys/wait.h> (POSIX)"
+    fi
     FV=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)   # (the splash, ABOUT: the real version)
     # (FASE 6 2026-12-05) THE SWEEP NEEDS A REAL STACK ON WINDOWS. Windows hands the main thread 1 MiB and Linux
     # hands it 8 MiB, so this binary died with 139 before writing a single line: it is the tool's own stack (the
@@ -496,8 +516,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/viz_worlds" tests/viz_worlds_test.c -lm
     run "VISUALIZER's two deep worlds: the giant reads tracks 1-3 and the rock 4-6 -- a loud half moves its own world only, and both carry a surface" \
         "$OUT/viz_worlds"
-    $CC -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_fm4" tests/ui_test.c -lm
-    run "UI built with FELUCCA_FM4=1 (DIGITAL, kept in the tree): its OP pages, EDIT cycle, algorithm charts" "$OUT/ui_test_fm4"
+    posix_test ui_test_fm4 ui_test.c "UI built with FELUCCA_FM4=1 (DIGITAL, kept in the tree): its OP pages, EDIT cycle, algorithm charts" -DFELUCCA_FM4=1
     $CC -O1 -w -DFELUCCA_FM4=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render_fm4" tests/ui_render.c -lm
     mkdir -p build/ui_fm4/ppm build/ui_fm4_slot
     run "UI renders with FELUCCA_FM4=1: DIGITAL's screens (EDIT, OP ENV, the 8 algorithm charts), lint, GREY gray, MONO neutral" \

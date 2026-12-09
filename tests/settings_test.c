@@ -55,7 +55,14 @@ int main(void)
     {   /* every old id maps to a palette; tagged ids round trip; anything else is GREY */
         persist_t q = original;
         for (uint32_t i = 0; i < 20u; i++) assert(palette_from_stored(i) < NPALETTES);
-        assert(palette_from_stored(13) == 6u && palette_from_stored(11) == 7u && palette_from_stored(19) == 7u);
+        /* (3.3.40) BY NAME, NOT BY INDEX. The ids are the old firmware's, and the palette a retired id
+         * migrates into keeps its NAME while its index moves when a palette is added in front of it: LIGHT ->
+         * PAPER was 6 and HI-CON / L-HICON -> NIGHT was 7, and NIGHT sits at 8 in this palette line. The
+         * numbers made this test fail on a table that is right by construction (tools/gen_ui_palettes.py
+         * derives UI_PALETTE_MIGRATE from the names, not the other way round). */
+        assert(!strcmp(UI_PALETTES[palette_from_stored(13)].name, "PAPER"));
+        assert(!strcmp(UI_PALETTES[palette_from_stored(11)].name, "NIGHT"));
+        assert(!strcmp(UI_PALETTES[palette_from_stored(19)].name, "NIGHT"));
         /* (3.5) a retired palette (AMBER, ICE, VIOLET: not in UI_PAL_LIVE) is not a round trip any more,
          * it is a migration: the id is stored as the live palette it became, so the next read is stable */
         for (uint32_t k = 0; k < UI_NPAL_LIVE; k++) {

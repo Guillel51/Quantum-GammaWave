@@ -161,6 +161,12 @@ static int diag;
 int main(void)
 {
     diag = getenv("QG_TEXT_DIAG") != NULL;
+    /* (3.3.40) THE FACE'S BITMAPS ARE PACKED UNTIL THE BOOT EXPANSION (FASE 7: lz4_tab.c, gfx.c's cv_alpha_hc
+     * asks for them on its first glyph). The reference path below reads f->data directly, so before this call it
+     * found the packed blob and drew nothing: the very first case of the sweep, GREY / S / "CUTOFF", came out
+     * empty here while the renderer drew it -- the 215 pixels this test failed on, and the test's fault, not
+     * the renderer's. Measured: expanded first, the sweep is 0 pixels and 0 end pens (this change). */
+    lz4_tables_need();
     const aafont_t *F[3] = {&AF_S, &AF_M, &AF_L};
     uint32_t n = 0, bad_px = 0, bad_pen = 0;
     for (uint32_t p = 0; p < NPALETTES; p++) {
