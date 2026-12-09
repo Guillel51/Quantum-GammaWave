@@ -55,12 +55,12 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # region by 742 B where the tree fits with 4 818 B free: the constant-size copies and zeroings that -Oz leaves as calls
 # were inlined back, and one overlapping copy became a memmove the tree did not even have (the undefined reference was
 # the first symptom, run 48163382456). Reverted with the number; the flag is a size lever, not a leftover.
-# (3.3.40, cierre de XIP) THE INLINE THRESHOLD, MEASURED AT LAST, and it is a size lever of kilobytes:
-# at 10 the same tree overflows the XIP region by 3 130 B (run 48211994338), i.e. inlining the UI's small
-# accessors costs about 3 KB. So the inliner is the price here, not the saving, and the floor of the curve is
-# the other end: 0 inlines only what carries alwaysinline. Measured below in the commit that says the number;
-# the value stays at whichever of 0 and 1 leaves more code free.
-CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=0", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+# (3.3.40, cierre de XIP) THE INLINE THRESHOLD, MEASURED AT LAST. It sat at 1 with no measurement behind it.
+# Both ends are now known on the AC791N build: at 10 the same tree overflows the XIP region by 3 130 B
+# (run 48211994338), and at 0 the build is byte-for-byte the same as at 1 -- image 579 360 B, XIP code
+# 471 024 B, reach 8 028 B (run 48212473946). So nothing was being inlined at 1, the inliner is the price
+# and not the saving, and 1 is the measured optimum of that curve: keep it, and do not raise it.
+CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
