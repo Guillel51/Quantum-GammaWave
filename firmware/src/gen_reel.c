@@ -463,7 +463,7 @@ static void map_row(uint32_t y, uint32_t i0)
         if (c == GK_PARENT && !now_from) ink = T_DIM;
         cv_rrect(x + 1, 14, 28, 32, 4, lit ? T_TEXT : f, T_BG);
         if (drop && !lit) cv_rrect(x + 4, 17, 22, 26, 3, T_BG, col);
-        cv_text(x + 1 + (28 - text_w(&AF_M, key_letter(c))) / 2, 22, &AF_M, key_letter(c), ink);
+        cv_text_cw(x + 1, 28, 22, &AF_M, key_letter(c), ink);
         if (key_locked(c)) cv_rect(x + 13, 40, 4, 3, lit ? T_INK : T_INK);
     }
     for (j = 0; j < 8u; j++) {
@@ -475,7 +475,7 @@ static void map_row(uint32_t y, uint32_t i0)
         col = key_col(c);
         if (x > 221) x = 221;
         cv_rrect(x, 0, 19, 18, 3, key_lit(k) ? T_TEXT : col ? col : (c == GK_PARENT && !now_from ? T_SURF : T_MID), T_BG);
-        if (key_letter(c)[0]) cv_text(x + (19 - text_w(&AF_S, key_letter(c))) / 2, 2, &AF_S, key_letter(c), T_INK);
+        if (key_letter(c)[0]) cv_text_cw(x, 19, 2, &AF_S, key_letter(c), T_INK);
         if (key_locked(c)) cv_rect(x + 8, 14, 3, 2, T_INK);
     }
     cv_blit(0, y);
@@ -565,10 +565,10 @@ static void draw_launch(void)
         cv_begin(28, 48, T_BG);
         cv_rrect(0, 0, 28, 48, 4, dn && has ? T_TEXT : play ? T_THEME : (int)i == cue ? T_TEXT : has ? T_RAISE : T_SURF, T_BG);
         if ((int)i == cue && !dn) cv_rrect(2, 2, 24, 44, 3, T_RAISE, T_TEXT);
-        cv_text((28 - text_w(&AF_S, KEY_NAME[k])) / 2, 4, &AF_S, KEY_NAME[k], (play || dn) && has ? T_INK : T_MID);
+        cv_text_cw(0, 28, 4, &AF_S, KEY_NAME[k], (play || dn) && has ? T_INK : T_MID);
         if (has) {
             fmt_int(nb, i + 1u);
-            cv_text((28 - text_w(&AF_M, nb)) / 2, 22, &AF_M, nb, play || dn ? T_INK : T_TEXT);
+            cv_text_cw(0, 28, 22, &AF_M, nb, play || dn ? T_INK : T_TEXT);
         }
         cv_blit(x + 1u, y);
     }
@@ -657,7 +657,7 @@ static void draw_reel(void)
                 str_cpy(b, "TAKE ", sizeof b);
                 fmt_int(b + 5, reel_play + 1u);
                 cv_rrect(216 - text_w(&AF_S, b) - 8, 5, text_w(&AF_S, b) + 8, 15, 4, T_TEXT, T_RAISE);
-                cv_text(216 - text_w(&AF_S, b) - 4, 6, &AF_S, b, T_INK);
+                cv_text_r(212, 6, &AF_S, b, T_INK, cv_bg);     /* right edge 4 px inside the pill at 170..216 */
             }
         } else if (reel_cur == reel_play) {             /* (the take NOW is) */
             cv_rrect(176, 5, 40, 15, 4, T_TEXT, T_RAISE);
@@ -1340,21 +1340,21 @@ static void draw_set(void)
         fmt_int(b, set_cur + 1u);
         str_cpy(b + str_len(b), " OF ", 5);
         fmt_int(b + str_len(b), set_n);
-        cv_text((240 - text_w(&AF_S, b)) / 2, 4, &AF_S, b, T_MID);
+        cv_text_cw(0, 240, 4, &AF_S, b, T_MID);
         b[0] = '#';
         reel_hex(b + 1, set_e[set_cur].id);
         str_cpy(b + 5, "  ", 3);
         str_cpy(b + 7, tk < 0 ? "DELETED" : reel[tk].name, sizeof b - 7u);
-        cv_text((240 - text_w(&AF_M, b)) / 2, 22, &AF_M, b, tk < 0 ? T_DIM : T_TEXT);
+        cv_text_cw(0, 240, 22, &AF_M, b, tk < 0 ? T_DIM : T_TEXT);
         n = set_e[set_cur].bars;
         b[0] = (char)('0' + n / 10u); b[1] = (char)('0' + n % 10u);
         str_cpy(b + 2, n == 1u ? " BAR" : " BARS", sizeof b - 2u);
-        cv_text((240 - text_w(&AF_M, b[0] == '0' ? b + 1 : b)) / 2, 46, &AF_M, b[0] == '0' ? b + 1 : b, T_THEME);
+        cv_text_cw(0, 240, 46, &AF_M, b[0] == '0' ? b + 1 : b, T_THEME);
     }
     else {
-        cv_text((240 - text_w(&AF_S, "NO SET YET")) / 2, 20, &AF_S, "NO SET YET", T_MID);
-        cv_text((240 - text_w(&AF_S, "PLAYING: REC RECORDS THE TAKES")) / 2, 36, &AF_S, "PLAYING: REC RECORDS THE TAKES", T_DIM);
-        cv_text((240 - text_w(&AF_S, "OR OCT+ ADDS THE TAKE PLAYING")) / 2, 52, &AF_S, "OR OCT+ ADDS THE TAKE PLAYING", T_DIM);
+        cv_text_cw(0, 240, 20, &AF_S, "NO SET YET", T_MID);
+        cv_text_cw(0, 240, 36, &AF_S, "PLAYING: REC RECORDS THE TAKES", T_DIM);
+        cv_text_cw(0, 240, 52, &AF_S, "OR OCT+ ADDS THE TAKE PLAYING", T_DIM);
     }
     cv_blit(0, 100);
     draw_text_box(0, 180, 240, &AF_S, "K1 ENTRY  K2 TAKE  K3 BARS", T_TEXT, 1);

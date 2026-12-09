@@ -1686,6 +1686,15 @@ static int32_t cv_text(int32_t x, int32_t y, const aafont_t *f, const char *s, u
 {
     return cv_text_flags(x, y, f, s, fg, cv_bg, 0);
 }
+/* (v3.3.41) A TEXT CENTRED IN ITS OWN BOX. `cv_text((w - text_w(f, s)) / 2, y, f, s, c)` appeared eleven times
+ * in the REEL screens, and it measured the text twice -- once to place it and once inside cv_text -- with the
+ * same string passed twice, sometimes as an expression (b[0] == '0' ? b + 1 : b) that was then evaluated twice
+ * as well. One width, one call. The box may start at any x0: `x0 + (w - tw) / 2`, which is the same arithmetic
+ * the sites wrote out. */
+static void cv_text_cw(int32_t x0, int32_t w, int32_t y, const aafont_t *f, const char *s, uint16_t fg)
+{
+    cv_text(x0 + (w - text_w(f, s)) / 2, y, f, s, fg);
+}
 /* right-aligned: the advance ends at xr */
 static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
 {
