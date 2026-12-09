@@ -38,3 +38,9 @@ bloqueo de IRQ. **No verificado:** el pop analógico en hardware; requiere medir
 
 ## 6. Pendiente
 Medición física del pop; dispatch de `target.yml` para XIP/RAM/POOL/LOWBUF/REACH del binario real.
+
+## 7. Recursos medidos (target.yml, run 48303946064, success)
+- XIP: code 470 396 → **470 852 B** (+456, teclado ARP + gw_logo_3d), constants 105 212 → 105 220 (+8).
+- Imagen 578 756 B de 584 306: **5 550 B libres** (antes 5 328).
+- RAM .data+.bss 93 512 B: **4 792 B libres**, sin cambio.
+Suite host completa en verde (incluye audio_test, scl_test y el render de las pantallas).
