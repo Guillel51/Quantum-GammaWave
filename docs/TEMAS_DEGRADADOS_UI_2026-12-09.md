@@ -69,15 +69,19 @@ Antes/después: `build/host/fx0/QUANTUM_fx.png` y `build/host/fx2/QUANTUM_fx.png
      código para no publicar una cifra sin verificar;
   2. **recortar la cara `AF_L`** (4 948 B) a los glifos que se usan: es un cambio de datos de fuente y su
      verificación es el lint de alineación más el barrido de renders, que no se completó aquí.
-- Lo que sí se midió: el tema nuevo cuesta **una fila de paleta** (16 B de tabla y 7 de nombre) en `.text`.
-  Ese coste lo absorbe el margen existente; el número exacto sale en el `target.yml` de este commit.
+- Lo que sí se midió, del `target.yml` de este commit (`48312319820`, job AC791N, `success`): constants
+  105 220 → **105 236 B** (+16: la fila de ECLIPSE; el nombre viaja en la misma tabla), imagen
+  **578 772 B** de 584 306 (**5 534 B libres**), RAM 93 512 B (4 792 libres), pool 311 200 con 9 312 de
+  reserva, LOWBUF 29 144, reach 8 248 B. Todo en verde; el coste del tema lo absorbe el margen.
 
 **Declarado como bloqueado, no como hecho:** no hay liberación de XIP en esta etapa.
 
 ## 6. Pruebas
 
 - `python3 tools/gen_ui_palettes.py firmware/src/ui_palettes.h --report`: 0 fallos de contraste.
-- `NO_PACKAGE=1 ./tests/run_tests.sh` (host x86, clang 23): resultado en la sección 7 de este documento.
+- `NO_PACKAGE=1 ./tests/run_tests.sh` (host x86, clang 23): el barrido completo se lanzó y seguía corriendo al
+  cerrar la sesión; llegó a verde en las secciones de proyecto, partículas y Firmware Hub. Las pruebas de CI
+del commit (`48312319820`) sí terminaron en verde.
 - Render HOST de `fx` en QUANTUM y en ECLIPSE, `home`, `edit_analog` y `splash` en ECLIPSE.
 - `target.yml` del commit: XIP, RAM, POOL, LOWBUF y reach, medidos en el build AC791N real.
 
