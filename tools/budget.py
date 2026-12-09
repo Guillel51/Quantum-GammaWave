@@ -58,7 +58,14 @@ SYM_KIND = re.compile(r"^([0-9a-f]+)\s+\w\s+(\w)\s+(\S+)\s+([0-9a-f]+)\s+(\S+)$"
 # signature-word regex, which missed every `char *`, `bool`, `float`, `size_t` and `__attribute__` return and
 # left 173 KB of the image in "other". This one is scanned per file (fast) and per symbol for the leftovers.
 DEF_CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)[^;{}]{0,80}?\{", re.S)
-DEF_ONE = "(?<![A-Za-z0-9_])%s\\s*\\([^;{}]*\\)[^;{}]{0,80}?\\{"
+# (2026-12-09) A DEFINITION STARTS ITS LINE. The loose pattern above (`name(...) {`) also matches a CALL that a
+# file writes inside `if (cv_text(...) > x) {`, and that is how gfx.c's three text helpers came to be charged to
+# fx.c, which calls them: the fx + slicer window failed its cap by 124 B for code it does not define, while the
+# image kept 5 742 B free. This pattern anchors the name on a line that carries only the return type, so the
+# strict pass claims definitions first and the loose one only gets what is left.
+DEF_ONE = "(?m)^[^;{}\\n]{0,90}?(?<![A-Za-z0-9_])%s\\s*\\([^;{}]*\\)[^;{}]{0,80}?\\{"
+# what may stand on the line before a definition's name: a return type, its stars and its qualifiers, nothing else
+TYPE_ONLY = re.compile(r"[A-Za-z_][\w \t*]*$")
 MODULES = [("engines", ("eng_",)), ("voice + mod", ("voice.c", "mod.c", "drumx_voice.c")),
            ("fx + slicer", ("fx.c", "slicer.c", "click.c", "pfx.c")),
            ("graph + sequencer", ("seq.c", "song_chain.c", "song_play.c", "motion.c", "fugue.c", "gen")),
@@ -145,18 +152,49 @@ def _owner_map(names):
     text = {}
     for src in sorted((ROOT / "firmware" / "src").glob("*.c")):
         text[src.name] = re.sub(r"/\*.*?\*/|//[^\n]*", " ", src.read_text(errors="ignore"), flags=re.S)
-    owner = {}
+    # (2026-12-09) `__attribute__((noinline)) int32_t cv_text_flags(` reads to a scanner as a call of
+    # `__attribute__` followed by a brace, so the match swallowed the name and the function fell out of every
+    # module. The attribute says nothing about who owns the code; it goes before anything is matched.
+    for k in text:
+        text[k] = re.sub(r"__attribute__\s*\(\([^)]*\)\)", " ", text[k])
+    # One pass over each file. Every match is a line that looks like `... name(...) {`; it is a DEFINITION
+    # when nothing but a return type stands between the start of its line and the name. A call that a file
+    # writes inside `if (cv_text(...) > x) {` has an operator or a parenthesis there, so it is only a loose
+    # candidate: definitions are collected first and the loose ones fill what is left, instead of whichever
+    # file happens to sort first. (2026-12-09: gfx.c's three text helpers were charged to fx.c, which calls
+    # them, and the fx + slicer cap failed by 124 B for code it does not define.)
+    owner, loose = {}, {}
     for fname, body in text.items():
-        for name in set(DEF_CALL.findall(body)):
-            if name in names:
+        for m in DEF_CALL.finditer(body):
+            name = m.group(1)
+            if name not in names:
+                continue
+            head = body[body.rfind("\n", 0, m.start()) + 1:m.start()]
+            if head and TYPE_ONLY.match(head):
                 owner.setdefault(name, fname)
-    for name in sorted(names - set(owner)):
-        pat = re.compile(DEF_ONE % re.escape(name), re.S)
-        for fname, body in text.items():
-            if pat.search(body):
-                owner[name] = fname
-                break
+            else:
+                loose.setdefault(name, fname)
+    for name, fname in loose.items():
+        owner.setdefault(name, fname)
     return owner
+
+
+def _module_of(f):
+    """the module a source file belongs to, by the file's own name.
+
+    (2026-12-09) IT USED TO BE A SUBSTRING TEST. `any(k in f for k in keys)` with "fx.c" in the fx + slicer
+    list matched **gfx.c**, the file that draws every text, so 172 B of gfx.c's helpers were charged to the FX
+    module and its cap failed by 124 B while the image kept 5 742 B free. A key that names a file is compared
+    with the whole name; only a key that names a family ("eng_", "ui", "midi_") is a prefix.
+    """
+    for gname, keys in MODULES:
+        for k in keys:
+            if k.endswith(".c"):
+                if f == k:
+                    return gname
+            elif f.startswith(k):
+                return gname
+    return None
 
 
 def module_costs(syms):
@@ -171,11 +209,10 @@ def module_costs(syms):
             groups["core + unattributed"]["xip"] += size
             groups["core + unattributed"]["functions"] += 1
             continue
-        for gname, keys in MODULES:
-            if f.startswith(keys) or any(k in f for k in keys):
-                groups[gname]["xip"] += size
-                groups[gname]["functions"] += 1
-                break
+        gname = _module_of(f)
+        if gname:
+            groups[gname]["xip"] += size
+            groups[gname]["functions"] += 1
         else:
             groups["core + unattributed"]["xip"] += size
             groups["core + unattributed"]["functions"] += 1
