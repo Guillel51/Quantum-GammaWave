@@ -46,13 +46,24 @@ const char *pn_name(unsigned int off)
     if (++pn_next == PN_RING)
         pn_next = 0;
     for (i = 0; i + 1u < (unsigned int)PN_SLOT && off + i < (unsigned int)PN_CODES; i++) {
-        unsigned int bit = (off + i) * 6u, r = bit & 7u;
+        unsigned int bit = (off + i) * 5u, r = bit & 7u;
         const uint8_t *p = PN_PACK + (bit >> 3);
-        /* six bits, MSB first, from bit offset r of this byte: either all inside it (r <= 2) or split with the next */
-        unsigned int code = r <= 2u ? ((unsigned int)*p >> (2u - r)) & 63u
-                                    : (((unsigned int)*p & ((1u << (8u - r)) - 1u)) << (r - 2u))
-                                          | ((unsigned int)p[1] >> (10u - r));
-        d[i] = PN_ALPHA[code];                     /* PN_ALPHA[0] is the NUL: a code of 0 ends the name */
+        /* five bits, MSB first, from bit offset r of this byte: either all inside it (r <= 3) or split with the next */
+        unsigned int code = r <= 3u ? ((unsigned int)*p >> (3u - r)) & 31u
+                                    : (((unsigned int)*p & ((1u << (8u - r)) - 1u)) << (r - 3u))
+                                          | ((unsigned int)p[1] >> (11u - r));
+        if (code == 31u) {                         /* (v3.3.40) the escape: a byte the 31 codes do not hold, by
+                                                    * the position it has in the text (PN_EXC, 5 rows) */
+            unsigned int k;
+            for (k = 0; k < (unsigned int)PN_NEXC && PN_EXC_POS[k] != off + i; k++)
+                ;
+            if (k == (unsigned int)PN_NEXC)
+                d[i] = 0;
+            else
+                d[i] = PN_EXC_CH[k];
+        } else {
+            d[i] = PN_ALPHA[code];                 /* PN_ALPHA[0] is the NUL: a code of 0 ends the name */
+        }
         if (!d[i])
             return d;
     }
