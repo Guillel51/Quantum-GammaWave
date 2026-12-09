@@ -160,24 +160,27 @@ _Static_assert(sizeof rev_comb / 2u >= SP_LEN && sizeof rev_u.sp / 4u >= 4u * (S
  * itself instead of clipping, so DRIVE adds partials all the way up, where the other four saturate. Then the
  * two-pole low-pass, TONE (P_DTONE) moving it darker / brighter, and the make-up. DRIVE 0: out of the chain */
 enum { DT_SOFT, DT_TAPE, DT_HEARTH, DT_FLUX, DT_FOLD, DT_CRUSH };   /* (FASE 5) CRUSH appended: the store's value stays */
+/* (XIP 2026-12-09) DRIVE applied to one sample, in 64 bits and saturated to the shape's own input range -- what a wider
+ * machine would have done. The sample and its difference both need it (HEARTH's sparks); they were the same eight lines. */
+static int32_t dist_apply(int32_t x, int32_t g)
+{
+    int64_t v = ((int64_t)(x >> 2) * g) >> 10;
+    return (int32_t)(v < -131072 ? -131072 : v > 131072 ? 131072 : v);
+}
 static __attribute__((noinline)) int32_t dist_shape(track_t *t, uint32_t type, int32_t x, int32_t g, int32_t d)
 {
     /* (FASE 2) THE PRODUCT DOES NOT WRAP. `(x >> 2) * g` was an int32 multiply: with a hot part x can pass
      * 2^27 and g reaches the drive's top, the product overflowed (UBSan, tests/stress_live_test.c: -521826787 *
      * 8898) and the shape was computed from a wrapped number -- a click, not a distortion. The product is taken
      * in 64 bits and saturated to the shape's own input range, which is what a wider machine would have done. */
-    int64_t vv = ((int64_t)(x >> 2) * g) >> 10;
-    int32_t v = (int32_t)(vv < -131072 ? -131072 : vv > 131072 ? 131072 : vv), a;
+    int32_t v = dist_apply(x, g), a;
     switch (type) {
     case DT_HEARTH: {                                    /* GammaWave Hearth: tube Heat + HF Sparks + sub Weight */
         int32_t h = softclip(v + 4800) - softclip(4800);
         int32_t dx = x - t->dist_hold;
         int32_t sp, wt;
         t->dist_hold = x;
-        {   /* the same 64-bit product as above: dx is x minus the last x, and x can be hot */
-            int64_t spv = ((int64_t)(dx >> 2) * g) >> 10;
-            sp = softclip((int32_t)(spv < -131072 ? -131072 : spv > 131072 ? 131072 : spv)) >> 2;
-        }
+        sp = softclip(dist_apply(dx, g)) >> 2;         /* dx is x minus the last x, and x can be hot */
         a = x < 0 ? -x : x;
         t->dist_dc += (a - t->dist_dc) >> 7;
         wt = (x >= 0 ? t->dist_dc : -t->dist_dc) >> 3;
@@ -450,6 +453,15 @@ static void qg_biquad_commit(qg_biquad_t *eq, int64_t b0, int64_t b1, int64_t b2
     eq->active = 1;
 }
 
+/* (XIP 2026-12-09) 1/(2Q) in Q24 for a Q index of 0..127 (Q 0.5..8 in 32 steps a shift, held in a Q14 scale). The
+ * peak and the notch had this arithmetic written out twice; it is one call now, the same numbers. */
+static int32_t qg_inv_2q(uint32_t q_idx)
+{
+    uint32_t q_shift = q_idx >> 5, q_frac = q_idx & 31;
+    int32_t base = 16384 >> q_shift;
+    int32_t nxt = 16384 >> (q_shift + 1);
+    return base - (int32_t)(((base - nxt) * q_frac) >> 5);
+}
 static void qg_biquad_set_peak(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_db, int32_t q_idx)
 {
     freq_idx = clamp(freq_idx, 0, 127);
@@ -463,11 +475,7 @@ static void qg_biquad_set_peak(qg_biquad_t *eq, int32_t freq_idx, int32_t gain_d
     int32_t sn = fx_eq_sin_q26(angle);
     int32_t cs = fx_eq_cos_q26(angle);
 
-    uint32_t q_shift = (uint32_t)q_idx >> 5;
-    uint32_t q_frac = (uint32_t)q_idx & 31;
-    int32_t base = 16384 >> q_shift;
-    int32_t nxt = 16384 >> (q_shift + 1);
-    int32_t inv_2q = base - (int32_t)(((base - nxt) * q_frac) >> 5);
+    int32_t inv_2q = qg_inv_2q((uint32_t)q_idx);
     int32_t alpha = (int32_t)(((int64_t)sn * inv_2q) >> 14);  /* Q24 */
 
     int32_t a_q24 = fx_eq_gain_q24(gain_db);
@@ -537,11 +545,7 @@ static void qg_biquad_set_notch(qg_biquad_t *eq, int32_t freq_idx, int32_t q_idx
     int32_t sn = fx_eq_sin_q26(angle);
     int32_t cs = fx_eq_cos_q26(angle);
 
-    uint32_t q_shift = (uint32_t)q_idx >> 5;
-    uint32_t q_frac = (uint32_t)q_idx & 31;
-    int32_t base = 16384 >> q_shift;
-    int32_t nxt = 16384 >> (q_shift + 1);
-    int32_t inv_2q = base - (int32_t)(((base - nxt) * q_frac) >> 5);
+    int32_t inv_2q = qg_inv_2q((uint32_t)q_idx);
     int32_t alpha = (int32_t)(((int64_t)sn * inv_2q) >> 14);  /* Q24 */
 
     int32_t b0_un = BQ_U;
@@ -1893,6 +1897,13 @@ static inline int32_t cho_flanger(const int16_t *buf, uint32_t w, uint32_t ph, i
  * LFO, their notches ~200 Hz .. ~3 kHz at DEPTH 100 %, a little feedback; out x + the chain (the notches inside the bus,
  * the same x2 as the ensemble), *sd stage 2 - stage 4 (the sides moving apart). No line, no taps: lighter than it */
 static int32_t fx_ph_g, fx_ph_d;                      /* wet gain and depth, both ramped per sample */
+/* (XIP 2026-12-09) the phaser from its first sample: the all-pass states and the last output go. A bypass, a model
+ * change and a preset change reset it; the three wrote the same two statements. */
+static void fx_ph_clear(void)
+{
+    memset(fx.ph_s, 0, sizeof fx.ph_s);
+    fx.ph_y = 0;
+}
 static inline int32_t cho_phaser(int32_t x, uint32_t ph, int32_t depth, int32_t *sd)
 {
     /* Six first-order all-passes, H = (a + z^-1) / (1 + a z^-1), swept together; DEPTH sets the sweep
@@ -1913,8 +1924,7 @@ static inline int32_t cho_phaser(int32_t x, uint32_t ph, int32_t depth, int32_t 
     else if (fx_ph_g > tgt)
         fx_ph_g = fx_ph_g - tgt < step ? tgt : fx_ph_g - step;
     if (!fx_ph_g) {                                     /* truly bypassed: no stale tail */
-        memset(fx.ph_s, 0, sizeof fx.ph_s);
-        fx.ph_y = 0;
+        fx_ph_clear();
         *sd = 0;
         return x;
     }
@@ -2210,8 +2220,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         fx.cd_cur += dcd; fx.cw_cur += dcw; fx.dm_cur += ddm;
         if (!cho && (fx_ph_g || fx_ph_d)) {           /* leaving the phaser: fade in from dry next time */
             fx_ph_g = fx_ph_d = 0;
-            memset(fx.ph_s, 0, sizeof fx.ph_s);
-            fx.ph_y = 0;
+            fx_ph_clear();
         }
         if (flg != (int32_t)fx.flg_on) {               /* the mode changed: the comb starts from silence */
             fx.flg_fb = 0;
