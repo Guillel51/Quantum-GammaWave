@@ -87,8 +87,27 @@ que no repetir.
 - **El `app_area_head` son 288 B** (`0x02000000..0x02000120`) y no forman parte del BIN: el límite de
 `585 728 B` (área `0x04000..0x93000`) es el que cuenta, y el BIN empieza justo donde el head termina.
 
+### Una sola verdad (3.3.40, 2026-12-09)
+
+Los cinco números del mapa no significan lo mismo y hasta hoy dos archivos los usaban como si sí:
+
+| Número | Bytes | Qué es |
+|---|---:|---|
+| área física `0x04000..0x93000` | **585 728** | la ventana de la aplicación; `ld` y `budget.py` cuentan esta |
+| `APP_SLOT` `0x8EA72` | **584 306** | lo que escribe el empaquetador: área − head 288 − `cfg_tool` 383 − cfg reservado 751 |
+| región escrita | **585 696** | head + slot + `cfg_tool` + cfg real (719): termina 32 B antes de la VM |
+| app.bin del firmware de fábrica V1.5 | **583 612** | lectura del archivo del vendedor; sirve para reconocer un equipo de stock |
+| paquete `.fwsc` | ~**610 9xx** | el contenedor, con cabeceras y bloques auxiliares |
+
+`tools/resource_map.py` leía `STOCK_APP_SIZE` de `web/fm1pkg.js` —el app.bin del **vendedor**— y lo imprimía
+como «an app slot of 583 612 B»: cada cifra de XIP libre que publicaba estaba **694 B corta** y su suelo de
+2 048 B se comprobaba contra el presupuesto equivocado (el suelo de publicación es 2 560 B). Ahora el slot
+sale de `tools/memmap.py`, que es el único lugar donde está escrito, y `tests/memmap_test.py` (27
+comprobaciones, en la suite host) falla si `app.ld`, el empaquetador, `budget.py`, `resource_map.py`, los
+suelos o el pin del vendedor se separan de él.
+
 **Conclusión medida: la estructura no tiene bytes que recuperar** (0 B de 256 exigidos), y el número
-verdadero de XIP libre es `585 728 − 581 424 = 4 304 B` (2 882 B dentro del `APP_SLOT` de 584 306 B).
+verdadero de XIP libre es `584 306 − imagen` dentro del slot (y `585 728 − imagen` en el área).
 Lo que falta para el build verde no es layout: es `reach`, 120 B de código RAM→XIP. Para que nadie
 vuelva a auditar esto a mano, `tests/image_layout_test.py` sostiene la identidad en el job AC791N:
 si una regla de `app.ld`, el orden de linkeo o el paso ELF → BIN empieza a gastar imagen en otra cosa,

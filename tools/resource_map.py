@@ -4,8 +4,9 @@
 """(ETAPA 1) THE FM-1'S RESOURCES, READ FROM THE BUILD ITSELF, WITH A CEILING EACH.
 
 Every number here comes out of `build/felucca.elf` -- the sections the linker made, the symbols it placed --
-plus one constant read from the tree instead of copied (`STOCK_APP_SIZE` in web/fm1pkg.js, which is the app
-area a stock FM-1 updater accepts). Nothing is estimated and nothing is remembered from a report:
+plus the app slot from `tools/memmap.py`, the one place that limit is stated (3.3.40; this file used to read
+`STOCK_APP_SIZE` from web/fm1pkg.js, which is the VENDOR's V1.5 app.bin size and not our limit, and every
+XIP figure it printed was 694 B short). Nothing is estimated and nothing is remembered from a report:
 
   RAM      .data + .bss against the 96 KiB budget of AGENTS.md §8, and the free tail after `_bss_end`.
   pool     the same for .pool: what it holds (`_pool_start` to the last object in it) and what is left
@@ -29,9 +30,11 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import memmap                   # (3.3.40) the one source of the flash map
 
-BSS_BUDGET = 96 * 1024          # AGENTS.md §8: the linker budget for .data + .bss
-POOL_SPARE_MIN = 8 * 1024       # AGENTS.md §8: headroom in POOL_END - pool_top stays >= 8 KiB
+BSS_BUDGET = memmap.BSS_BUDGET  # AGENTS.md §8: the linker budget for .data + .bss
+POOL_SPARE_MIN = memmap.POOL_SPARE_MIN   # AGENTS.md §8: headroom in POOL_END - pool_top stays >= 8 KiB
 LOWBUF_MAX = 32 * 1024          # the .lowbuf the linker declares
 
 # (ETAPA 2) the per-region safety floors. Every window the linker script declares gets one, because they run
@@ -39,10 +42,13 @@ LOWBUF_MAX = 32 * 1024          # the .lowbuf the linker declares
 # 583 612 (0.62 %), .noinit -- which nothing watched before -- had 336 B of 15 696, .lowbuf 2 204 B of 32 KiB and
 # .data+.bss 4 694 B of 96 KiB. A floor below these is a change that ate a margin, not a build that broke.
 FLOORS = {
-    "XIP": 2 * 1024,            # the app slot: free space, in bytes
-    "RAM": 4 * 1024,            # .data + .bss against 96 KiB
-    "POOL": 8 * 1024,           # the pool's spare (AGENTS.md §8)
-    "LOWBUF": 1024,             # .lowbuf against its 32 KiB window
+    # (3.3.40) one value per floor, from tools/memmap.py: this dict said 2 048 for XIP while budget.py set the
+    # publication floor at 2 560, so the looser number was the one this script checked. tests/memmap_test.py
+    # now fails if they drift apart again.
+    "XIP": memmap.XIP_FLOOR,    # the app slot: free space, in bytes
+    "RAM": memmap.RAM_FLOOR,    # .data + .bss against 96 KiB
+    "POOL": memmap.POOL_SPARE_MIN,   # the pool's spare (AGENTS.md §8)
+    "LOWBUF": memmap.LOWBUF_FLOOR,   # .lowbuf against its 32 KiB window
     # (FASE 1/8 2026-12-01) 0, not 64: proj_slot[4] is 15 360 B of the 15 696 B window BY DESIGN and the crash
     # report took the last 124 B that the 2.5.0 audit measured free, so the erosion this floor was meant to catch
     # has already happened and the window is exactly full. The hard guard is the linker's ASSERT in app.ld (a
@@ -85,10 +91,16 @@ def tool(name):
 
 
 def app_slot():
-    """the app area a stock unit's updater accepts: one number, read from the file that pins it"""
-    src = open(os.path.join(ROOT, "web", "fm1pkg.js"), encoding="utf-8").read()
-    m = re.search(r"STOCK_APP_SIZE\s*=\s*0x([0-9A-Fa-f]+)", src)
-    return int(m.group(1), 16) if m else None
+    """the app.bin slot this firmware has: APP_SLOT from tools/memmap.py, the one place it is stated.
+
+    (3.3.40) This used to read `STOCK_APP_SIZE` out of web/fm1pkg.js and call it "the app area a
+    stock unit's updater accepts". That constant is 0x8E7BC = 583 612 B, which is the app.bin
+    size of the VENDOR's V1.5 file measured by this repository's parser, not a limit of ours:
+    the slot our packer writes is 0x8EA72 = 584 306 B. Every "free space" this script printed
+    for XIP was 694 B short of the truth, and its floor was checked against the wrong budget.
+    """
+    import memmap
+    return memmap.APP_SLOT
 
 
 def elf_sections(path):

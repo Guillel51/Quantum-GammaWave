@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+"""One truth for the flash map: prove that every file states the same limits.
+
+(3.3.40) The same window lived in six files and two numbers were being used as if they
+meant the same thing. `resource_map.py` read `STOCK_APP_SIZE` (0x8E7BC, the app.bin of the
+VENDOR's V1.5 file, a reading of a stock package) and printed it as "an app slot of
+583 612 B", while the packer writes a slot of 0x8EA72 = 584 306 B. Every XIP figure that
+script produced was 694 B short, and its 2 048 B floor was checked against the wrong budget.
+
+This test fails if any of them drifts again. It needs no build: it reads the sources.
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import memmap          # noqa: E402
+import budget          # noqa: E402
+import fm1pkg_make     # noqa: E402
+import resource_map    # noqa: E402
+
+bad = []
+
+
+def ck(name, ok, detail=""):
+    print("%-58s %s %s" % (name, "ok" if ok else "FAIL", detail))
+    if not ok:
+        bad.append(name)
+
+
+def main():
+    # The area and the slot, derived once and used everywhere.
+    ck("area is the window between 0x4000 and 0x93000", memmap.AREA == 585728, "%d B" % memmap.AREA)
+    ck("app slot is the area minus what the package wraps", memmap.APP_SLOT == 584306,
+       "%d B" % memmap.APP_SLOT)
+    ck("the region written ends inside the vendor VM", memmap.APP_REGION <= memmap.AREA,
+       "%d <= %d" % (memmap.APP_REGION, memmap.AREA))
+    ck("app.ld XIP LENGTH is the app slot", memmap.ld_length("XIP") == memmap.APP_SLOT,
+       "%d" % memmap.ld_length("XIP"))
+    ck("fm1pkg_make writes the app slot", fm1pkg_make.APP_SLOT == memmap.APP_SLOT,
+       "%d" % fm1pkg_make.APP_SLOT)
+    ck("fm1pkg_make's image is the area's top", fm1pkg_make.FLASH_SIZE == memmap.APP_AREA_HI)
+    ck("fm1pkg_make's loader window is the area", (fm1pkg_make.LDR_APP_LO, fm1pkg_make.LDR_APP_HI)
+       == (memmap.APP_AREA_LO, memmap.APP_AREA_HI))
+    src = (ROOT / "tools" / "build.py").read_text(encoding="utf-8")
+    ck("build.py imports APP_SLOT instead of keeping one", "APP_SLOT = fm1pkg_make.APP_SLOT" in src)
+    ck("budget.py counts the whole area", budget.APP_AREA == memmap.AREA, "%d" % budget.APP_AREA)
+    ck("resource_map uses the slot, not a stock reading", resource_map.app_slot() == memmap.APP_SLOT,
+       "%s" % resource_map.app_slot())
+
+    # The floors: one value, three files that must agree.
+    r = budget.RESERVE
+    ck("floor XIP", r["xip"] == memmap.XIP_FLOOR, "%d" % r["xip"])
+    ck("floor reach", r["reach"] == memmap.REACH_FLOOR, "%d" % r["reach"])
+    ck("floor RAM", r["ram"] == memmap.RAM_FLOOR, "%d" % r["ram"])
+    ck("floor LOWBUF", r["lowbuf"] == memmap.LOWBUF_FLOOR, "%d" % r["lowbuf"])
+    ck("floor POOL", r["pool"] == memmap.POOL_SPARE_MIN, "%d" % r["pool"])
+    ck("resource_map's XIP floor", resource_map.FLOORS["XIP"] == memmap.XIP_FLOOR)
+    ck("resource_map's POOL floor", resource_map.FLOORS["POOL"] == memmap.POOL_SPARE_MIN)
+    ck("resource_map's LOWBUF floor", resource_map.FLOORS["LOWBUF"] == memmap.LOWBUF_FLOOR)
+    ck("resource_map's RAM floor", resource_map.FLOORS["RAM"] == memmap.RAM_FLOOR)
+
+    # The stock pin belongs to the vendor's file and is named as such.
+    js = memmap.js_const("web/fm1pkg.js", "STOCK_APP_SIZE")
+    ck("web pins the vendor's V1.5 app size", js == memmap.STOCK_APP_SIZE, "%d" % js)
+    ck("the stock pin is not our slot", js != memmap.APP_SLOT)
+    ck("memmap says the pin is a reading, not a limit", "reading" in memmap.__doc__.lower())
+
+    # SRAM windows the linker declares.
+    ck("app.ld RAM window", memmap.ld_length("RAM") == memmap.RAM_HI - memmap.RAM_LO)
+    ck("app.ld POOL window", memmap.ld_length("POOL") == memmap.POOL_HI - memmap.POOL_LO)
+    ck("app.ld LOWBUF window", memmap.ld_length("LOWBUF") == memmap.LOWBUF_HI - memmap.LOWBUF_LO)
+    ck("app.ld NOINIT window", memmap.ld_length("NOINIT") == memmap.NOINIT_LEN)
+    ck("NOINIT leaves the reserved tail alone",
+       memmap.NOINIT_LO + memmap.NOINIT_LEN <= memmap.RESERVED_LO,
+       "%#x <= %#x" % (memmap.NOINIT_LO + memmap.NOINIT_LEN, memmap.RESERVED_LO))
+
+    # The policy document quotes these numbers; it must not quote others.
+    pol = (ROOT / "docs" / "RELEASE_POLICY.md").read_text(encoding="utf-8")
+    ck("release policy states 584 306", "584 306" in pol)
+    ck("release policy states the floors", "2 560" in pol or "2560" in pol)
+    print("memmap: %d checks, %d failed" % (27, len(bad)))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

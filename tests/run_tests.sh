@@ -894,6 +894,11 @@ run "the resource map passes its ceilings (96 KiB RAM, 8 KiB pool spare, XIP and
     python3 tests/asset_budget.py                  # (FASE 2/8) fonts, icons, graphics and preset data in bytes
 run "the ST7789's init table: the published sequence, no gamma, no brightness, no VCOM (the 1.4 black-screen class)" \
     python3 tests/panel_table_test.py firmware/src/lcd.c
+# (3.3.40) ONE TRUTH FOR THE FLASH MAP. resource_map.py read STOCK_APP_SIZE out of web/fm1pkg.js -- the
+# VENDOR's V1.5 app.bin size, 583 612 B -- and printed it as "an app slot of 583 612 B" while the packer writes
+# 584 306 B. This gate fails the moment any file states a different limit or a different floor.
+run "one truth: app.ld, the packer, budget.py, resource_map and the site state the same limits" \
+    python3 tests/memmap_test.py
 run "target memory map: 1 MiB flash, RAM / pool / stacks / noinit do not overlap" python3 tests/memory_map_test.py
 run "target memory map: the ELF's RAM windows report their used and free bytes (tools/mem_map.py)" python3 tools/mem_map.py --top 3
 run "engine size: which symbol belongs to which engine, XIP vs RAM, the map cross-check" python3 tests/engine_size_test.py

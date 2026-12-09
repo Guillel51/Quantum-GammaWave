@@ -27,7 +27,9 @@ import os
 import struct
 from pathlib import Path
 
-APP_SLOT = 0x8ea72       # (FASE 8/9) the whole app area: 0x8F000 B (0x4000..0x93000) minus the
+import memmap             # (3.3.40) the one place the flash map is stated; tests/memmap_test.py
+#                          proves that app.ld, this file, build.py, resource_map.py and the site agree
+APP_SLOT = memmap.APP_SLOT   # 0x8EA72, 584 306 B: the whole app area (0x8F000 B = 0x4000..0x93000) minus the
 #                           app_area_head (0x120), cfg_tool.bin (383) and the cfg block (751 B of eq table).
 #                           The vendor VM still starts at 0x93000: nothing outside the area moved. Formerly
 #                          not the size of the current build. The image (FLASH_SIZE) and every partition
@@ -37,9 +39,9 @@ APP_SLOT = 0x8ea72       # (FASE 8/9) the whole app area: 0x8F000 B (0x4000..0x9
 #                          (An earlier comment here said 0x8ED2B; that was wrong, it measured against 0x8F000 as
 #                          if the area began at 0. The area is inside the window by 32 B, not by 1 302 B, and
 #                          APP_SLOT cannot grow by even 33 B without the region crossing LDR_APP_HI.)
-FLASH_SIZE = 0x93000     # flash.bin image size; the physical part is 1 MiB (0x100000)
+FLASH_SIZE = memmap.APP_AREA_HI   # flash.bin image size; the physical part is 1 MiB (0x100000)
 KEY = 0x980F
-LDR_APP_LO, LDR_APP_HI = 0x4000, 0x93000   # the update loader's write window (ldr_core.c)
+LDR_APP_LO, LDR_APP_HI = memmap.APP_AREA_LO, memmap.APP_AREA_HI   # the update loader's window (ldr_core.c)
 # flash header: JieLi SDK defaults (burner_size 544, VID "0.01", flash_size 0xFF000,
 # fs_ver 0x10, PID "AC791N_STORY"), plain, without its CRC
 FLASH_HDR = bytes.fromhex("20022f104cc900f00f001010a4ff4e5d0b41e0cd781dc856417fb367cf9f")
