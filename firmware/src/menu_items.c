@@ -218,12 +218,12 @@ static void menu_ann_row(char *out, uint32_t n, uint32_t row)
     if (row >= MI_COUNT)
         return;
     str_cpy(out, MTAB_NAME[MI_TAB[row]], n);
-    str_cpy(out + str_len(out), " ", n - str_len(out));
-    str_cpy(out + str_len(out), MI_NAME[row], n - str_len(out));
+    str_cat(out, n, " ");
+    str_cat(out, n, MI_NAME[row]);
     v = menu_vname(row, menu_get(row));
     if (v && *v) {
-        str_cpy(out + str_len(out), " ", n - str_len(out));
-        str_cpy(out + str_len(out), v, n - str_len(out));
+        str_cat(out, n, " ");
+        str_cat(out, n, v);
     }
 }
 

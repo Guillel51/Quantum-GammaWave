@@ -1376,8 +1376,8 @@ static void rec_clear_auto(uint32_t b)
             pfx_lane[i] = 0;
         }
     str_cpy(msg, n ? "" : "NO ", sizeof msg);
-    str_cpy(msg + str_len(msg), name, sizeof msg - str_len(msg));
-    str_cpy(msg + str_len(msg), n ? " AUTOMATION CLEARED" : " AUTOMATION", sizeof msg - str_len(msg));
+    str_cat(msg, sizeof msg, name);
+    str_cat(msg, sizeof msg, n ? " AUTOMATION CLEARED" : " AUTOMATION");
     ui_message(msg);
     ui.force = 1;
 }
@@ -2639,7 +2639,7 @@ static void ui_input_frame(void)
                 msg_buf[0] = 'T'; msg_buf[1] = (char)('1' + song.sel); msg_buf[2] = ' ';
                 msg_buf[3] = 'V'; msg_buf[4] = 'O'; msg_buf[5] = 'L'; msg_buf[6] = ' ';
                 fmt_int(msg_buf + 7, nv * 100 / 127);
-                str_cpy(msg_buf + str_len(msg_buf), "%", sizeof msg_buf - str_len(msg_buf));
+                str_cat(msg_buf, sizeof msg_buf, "%");
                 ui_message(msg_buf);
                 ui.force = 1;
                 break;
@@ -2668,7 +2668,7 @@ static void ui_input_frame(void)
                 song.master_q12 = (uint16_t)mg;
                 str_cpy(msg_buf, "MASTER ", sizeof msg_buf);
                 fmt_int(msg_buf + str_len(msg_buf), mg * 100 / MASTER_FULL);
-                str_cpy(msg_buf + str_len(msg_buf), "%", sizeof msg_buf - str_len(msg_buf));
+                str_cat(msg_buf, sizeof msg_buf, "%");
                 ui_message(msg_buf);
                 ui.force = 1;
                 break;

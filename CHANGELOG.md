@@ -22,6 +22,20 @@ host el arranque es silencioso, en el panel real falta la prueba.
 - el nombre de página del pie gana una regla encendida de su propio ancho, y la tarjeta cuyo knob gira enciende
   su filo superior mientras el valor se mueve.
 
+**ETAPA 1 XIP: armar un texto, una sola vez.** Cada cadena que crece por partes se escribia a mano
+`str_cpy(b + str_len(b), s, sz - str_len(b))`: una longitud, una suma y una resta en cada lugar, **96 veces**
+repartidas en 14 archivos. Ahora hay `str_cat(b, sz, s)` en `libc.c` y los 96 lugares son una llamada. La copia
+con tope y el NUL final no cambian, y `scl_cat()` de `ui_scl.c` se retira porque era el mismo cuerpo con otro
+nombre (sus 10 llamadas pasan tambien a `str_cat`). Verificado en host: el barrido completo escribe sus 7 505
+cuadros **identicos** a `tests/ui_pixels.txt`, 0 hallazgos de lint y 0 desalineaciones en 4 446 526 medidas.
+
+**Lo que se midio y no dio nada (queda como registro).** El linker de pi32v2 rechaza `--icf=all`, asi que se
+conto lo que un ICF podria recuperar en el ELF de AC791N: **48 B** en cinco cuerpos de funcion identicos, **0 B**
+de constantes identicas y **0** secuencias de 16 B compartidas entre funciones. Los pool de literales ocupaban
+20 667 B, con solo 442 B repetidos. La mitad de las funciones ya cae en direccion par, asi que alinear funciones
+a 1 B no ahorra nada. `-mllvm -enable-machine-outliner` (el ICF del compilador) **no existe en el clang de
+pi32v2**: el job de pruebas host murio en `build: pi32v2/bin/clang failed` y se revirtio con ese numero.
+
 **ADDTV: el simbolo que el link ya habia soltado.** `ad_gains()` seguia definida en `eng_additive.c` y ya nadie la
 llamaba desde que la pagina usa `ad_motion()`: el link de AC791N la descartaba, asi que `engine_size` contaba 12
 simbolos para ADDTV contra los 13 que declaraba la fuente. Se quita la definicion (0 B recuperados: el linker ya

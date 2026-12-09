@@ -678,10 +678,10 @@ static void eq_hz_txt(char *b, int32_t hz, int32_t n)
     }
     fmt_int(t, hz / 1000);
     str_cpy(b, t, (uint32_t)n);
-    str_cpy(b + str_len(b), ".", (uint32_t)n - str_len(b));
+    str_cat(b, (uint32_t)n, ".");
     fmt_int(t, (hz % 1000) / 100);
-    str_cpy(b + str_len(b), t, (uint32_t)n - str_len(b));
-    str_cpy(b + str_len(b), "k", (uint32_t)n - str_len(b));
+    str_cat(b, (uint32_t)n, t);
+    str_cat(b, (uint32_t)n, "k");
 }
 /* Q24.8 dB -> "+9.6 dB" */
 static void eq_db_txt(char *b, int32_t q8, int32_t n)
@@ -691,11 +691,11 @@ static void eq_db_txt(char *b, int32_t q8, int32_t n)
     b[0] = 0;
     str_cpy(b, q8 < 0 ? "-" : "+", (uint32_t)n);
     fmt_int(t, a / 256);
-    str_cpy(b + str_len(b), t, (uint32_t)n - str_len(b));
-    str_cpy(b + str_len(b), ".", (uint32_t)n - str_len(b));
+    str_cat(b, (uint32_t)n, t);
+    str_cat(b, (uint32_t)n, ".");
     fmt_int(t, (a % 256) * 10 / 256);
-    str_cpy(b + str_len(b), t, (uint32_t)n - str_len(b));
-    str_cpy(b + str_len(b), " dB", (uint32_t)n - str_len(b));
+    str_cat(b, (uint32_t)n, t);
+    str_cat(b, (uint32_t)n, " dB");
 }
 static void tech_master_eq(void)
 {
@@ -834,7 +834,7 @@ static void tech_master_eq(void)
         /* its reading, in a chip at the plot's top right: "30 Hz +9.6 dB" */
         b[0] = 0;
         eq_hz_txt(b, mark_hz, (int32_t)sizeof b);
-        str_cpy(b + str_len(b), " Hz ", (uint32_t)sizeof b - str_len(b));
+        str_cat(b, (uint32_t)sizeof b, " Hz ");
         eq_db_txt(b + str_len(b), mark_db, (int32_t)sizeof b - str_len(b));
         {
             int32_t tw = (int32_t)str_len(b) * 7 + 6;

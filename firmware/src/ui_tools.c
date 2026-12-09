@@ -401,7 +401,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
             tl_lane_rnd(t, len, l, 0);
             msg = " RANDOM";
         }
-        str_cpy(b + str_len(b), msg, sizeof b - str_len(b));
+        str_cat(b, sizeof b, msg);
         msg = b;
         break;
     }

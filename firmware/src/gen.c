@@ -2402,7 +2402,7 @@ static void draw_gen_page(void)
         } else {
             str_cpy(t, "LAST: ", sizeof t);
         }
-        str_cpy(t + str_len(t), gp.last, sizeof t - str_len(t));
+        str_cat(t, sizeof t, gp.last);
         draw_text_box(0, 172, 240, &AF_S, t, T_MID, 1);
     }
     draw_text_box(0, 196, 240, &AF_S, "OCT+ MAKE  SAVE KEEP  ALGO SOUNDS", T_TEXT, 1);

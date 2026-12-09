@@ -170,12 +170,12 @@ static void scl_chord_name(const scl_rec_t *r, char *b, uint32_t sz)
         return;
     }
     str_cpy(b, N_NOTE[r->root], sz);
-    str_cpy(b + str_len(b), N_SCKIND[r->kind], sz - str_len(b));
+    str_cat(b, sz, N_SCKIND[r->kind]);
     if (r->amb > 1u)
-        str_cpy(b + str_len(b), "?", sz - str_len(b));
+        str_cat(b, sz, "?");
     else if (r->inv && r->bass >= 0) {
-        str_cpy(b + str_len(b), "/", sz - str_len(b));
-        str_cpy(b + str_len(b), N_NOTE[r->bass], sz - str_len(b));
+        str_cat(b, sz, "/");
+        str_cat(b, sz, N_NOTE[r->bass]);
     }
 }
 /* the notes of the selection, low to high inside one octave, as the pages spell them */
@@ -273,14 +273,6 @@ static void scl_field(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t
 {
     cv_text_on(x, y + CAP_IN(S, 16), &AF_S, s, fg, bg);
 }
-/* append s to b, which stays NUL-terminated, never past its buffer: every row below builds its string a piece at a
- * time, and `str_cpy(b + str_len(b), ...)` at each piece is the same three instructions written six times */
-static void scl_cat(char *b, uint32_t sz, const char *s)
-{
-    uint32_t n = str_len(b);
-    if (n + 1u < sz)
-        str_cpy(b + n, s, sz - n);
-}
 /* the right column of the LIVE rows: the chord's root and bass, whether it is the root position or an inversion (and
  * which), and how many true names the set has when it is ambiguous -- "C E ROOT", "C E INV 1", "G B D AMB 2" */
 static void scl_meta(const scl_rec_t *r, char *b, uint32_t sz)
@@ -288,23 +280,23 @@ static void scl_meta(const scl_rec_t *r, char *b, uint32_t sz)
     char q[3];
     b[0] = 0;
     if (r->root >= 0) {
-        scl_cat(b, sz, N_NOTE[r->root]);
-        scl_cat(b, sz, " ");
+        str_cat(b, sz, N_NOTE[r->root]);
+        str_cat(b, sz, " ");
     }
     if (r->bass >= 0) {
-        scl_cat(b, sz, N_NOTE[r->bass]);
-        scl_cat(b, sz, " ");
+        str_cat(b, sz, N_NOTE[r->bass]);
+        str_cat(b, sz, " ");
     }
     if (r->inv) {
         fmt_int(q, (int32_t)r->inv);
-        scl_cat(b, sz, "INV ");
-        scl_cat(b, sz, q);
+        str_cat(b, sz, "INV ");
+        str_cat(b, sz, q);
     } else
-        scl_cat(b, sz, "ROOT");
+        str_cat(b, sz, "ROOT");
     if (r->amb > 1u) {
         fmt_int(q, (int32_t)r->amb);
-        scl_cat(b, sz, " AMB");
-        scl_cat(b, sz, q);
+        str_cat(b, sz, " AMB");
+        str_cat(b, sz, q);
     }
 }
 /* one row of these pages: a tag, the value that follows it, and the row's end. The tag's box, the cap-height offset
@@ -398,9 +390,9 @@ static void scl_spell(const uint8_t *nt, uint32_t n, char *b, uint32_t sz)
             str_cpy(b + str_len(b), "  ", 2);
         if (str_len(b) + 10u > sz)
             break;
-        str_cpy(b + str_len(b), N_ITVN[iv], sz - str_len(b));
+        str_cat(b, sz, N_ITVN[iv]);
         str_cpy(b + str_len(b), " ", 2);
-        str_cpy(b + str_len(b), N_NOTE[nt[i] % 12u], sz - str_len(b));
+        str_cat(b, sz, N_NOTE[nt[i] % 12u]);
     }
 }
 /* the tones of a chord as text: "C E G" */
@@ -413,7 +405,7 @@ static void scl_notes(const uint8_t *nt, uint32_t n, char *b, uint32_t sz)
             str_cpy(b + str_len(b), " ", 2);
         if (str_len(b) + 4u > sz)
             break;
-        str_cpy(b + str_len(b), N_NOTE[nt[i] % 12u], sz - str_len(b));
+        str_cat(b, sz, N_NOTE[nt[i] % 12u]);
     }
 }
 /* (3.6) THE KEYBOARD IS A KEYBOARD. It was twelve square cells with a note name in each, one cell drawn
@@ -735,7 +727,7 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
     scl_chord_name(&rec, nm, sizeof nm);
     str_cpy(l, N_NOTE[root], sizeof l);
     str_cpy(l + str_len(l), " ", 2);
-    str_cpy(l + str_len(l), N_SCALELONG[sc], sizeof l - str_len(l));
+    str_cat(l, sizeof l, N_SCALELONG[sc]);
     scl_head(l, t->p[P_QUANT] ? "QUANT" : "FREE", t->p[P_QUANT] ? T_ACCENT : T_DIM);
 
     /* (v3.3.40) 68, not 66: the card stopped two rows above the keybed (y0 84) and the STEPS row's own
@@ -836,9 +828,9 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
                         str_cpy(row + str_len(row), " ", 2);
                     if (d >= 0) {
                         fmt_int(dg, d + 1);
-                        str_cpy(row + str_len(row), dg, sizeof row - str_len(row));
+                        str_cat(row, sizeof row, dg);
                     } else
-                        str_cpy(row + str_len(row), "-", sizeof row - str_len(row));
+                        str_cat(row, sizeof row, "-");
                 }
             } else {                                   /* nothing held: the key's own semitone steps */
                 uint32_t k;
@@ -847,7 +839,7 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
                     if (k)
                         str_cpy(row + str_len(row), " ", 2);
                     fmt_int(sb, (int32_t)off[k]);
-                    str_cpy(row + str_len(row), sb, sizeof row - str_len(row));
+                    str_cat(row, sizeof row, sb);
                 }
             }
             scl_row(12, 68, tn ? "DEG" : "STEPS", T_DIM, 48, row, tn ? T_THEME : T_MID,
@@ -869,7 +861,7 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
                         iv += 12;
                     if (k)
                         str_cpy(row + str_len(row), " ", 2);
-                    str_cpy(row + str_len(row), N_ITVN[iv], sizeof row - str_len(row));
+                    str_cat(row, sizeof row, N_ITVN[iv]);
                 }
                 scl_row(xiv, 68, "IVL", T_DIM, xiv + 32, row, T_ACCENT, 228);
             } else {                                   /* a set of one or two notes: how many are sounding */
@@ -930,7 +922,7 @@ static __attribute__((noinline)) void graph_scl_tune (const track_t *t, uint16_t
     /* the header: which temperament, and whether it still is the one it was picked from */
     str_cpy(l, N_TUNE[slot], sizeof l);
     if (tune_dirty) {
-        str_cpy(l + str_len(l), " *", sizeof l - str_len(l));
+        str_cat(l, sizeof l, " *");
     }
     scl_head(l, tune_dirty ? "EDITED" : slot < TUNE_FACT ? "FACTORY" : "STORED",
              tune_dirty ? T_ACCENT : T_DIM);
@@ -1007,7 +999,7 @@ static __attribute__((noinline)) void graph_scl_tune (const track_t *t, uint16_t
                       (int32_t)((t->p[P_ROOT] % 12 + 12) % 12), &rec);
         scl_chord_name(&rec, pb, sizeof pb);
         str_cpy(l, "PLAY ", sizeof l);
-        str_cpy(l + str_len(l), pb, sizeof l - str_len(l));
+        str_cat(l, sizeof l, pb);
         scl_field(ax, 84, l, T_ACCENT, T_SURF);
     } else {
         scl_field(ax, 84, slot < TUNE_FACT ? "TAP HUB: EQUAL" : "KEPT IN THIS SLOT", T_DIM, T_SURF);
@@ -1037,7 +1029,7 @@ static __attribute__((noinline)) void graph_scl_chord(const track_t *t, uint16_t
     scl_recognise(sel, bass, root, &rec);
     str_cpy(l, N_NOTE[root], sizeof l);
     str_cpy(l + str_len(l), " ", 2);
-    str_cpy(l + str_len(l), N_SCALELONG[(uint32_t)clamp(t->p[P_SCALE], 0, 17)], sizeof l - str_len(l));
+    str_cat(l, sizeof l, N_SCALELONG[(uint32_t)clamp(t->p[P_SCALE], 0, 17)]);
     /* (FASE 8) THE HEADER ANSWERS "IS THIS CHORD IN THE KEY, AND WHAT IS IT DOING THERE". That pair lived on a
      * row of its own at y 42, which left the interval figure two pixels of band and forced it to be a flat line.
      * The header has the room ("C MAJOR" is 58 px of 240), so the two facts moved up there together: "4/4 IN
@@ -1055,11 +1047,11 @@ static __attribute__((noinline)) void graph_scl_chord(const track_t *t, uint16_t
         if (tn) {
             char t2[4];
             fmt_int(hr, (int32_t)(tn - oob));
-            str_cpy(hr + str_len(hr), "/", sizeof hr - str_len(hr));
+            str_cat(hr, sizeof hr, "/");
             fmt_int(t2, (int32_t)tn);
-            str_cpy(hr + str_len(hr), t2, sizeof hr - str_len(hr));
-            str_cpy(hr + str_len(hr), " IN ", sizeof hr - str_len(hr));
-            str_cpy(hr + str_len(hr), d >= 0 ? fn : "KEY", sizeof hr - str_len(hr));
+            str_cat(hr, sizeof hr, t2);
+            str_cat(hr, sizeof hr, " IN ");
+            str_cat(hr, sizeof hr, d >= 0 ? fn : "KEY");
             scl_head(l, hr, oob ? T_MID : T_THEME);
         } else
             scl_head(l, mode ? "CHORD" : "FREE", mode ? T_DIM : T_DIM);
@@ -1073,7 +1065,7 @@ static __attribute__((noinline)) void graph_scl_chord(const track_t *t, uint16_t
         uint8_t kc[KB_CH];
         uint32_t kn = chord_from(t, (uint32_t)(60 + root), mode, vc, kc, 0, 0);
         str_cpy(b, N_NOTE[root], sizeof b);
-        str_cpy(b + str_len(b), scl_quality(kc, kn, 0), sizeof b - str_len(b));
+        str_cat(b, sizeof b, scl_quality(kc, kn, 0));
     } else
         str_cpy(b, "-", sizeof b);
     /* (FASE 8) THE BODY, ONE FACT PER LINE: the name (AF_L), what it is in the key (ROOT / INV x / AMBIG, and the
@@ -1095,13 +1087,13 @@ static __attribute__((noinline)) void graph_scl_chord(const track_t *t, uint16_t
             uint8_t kc[KB_CH];
             uint32_t kn = chord_from(t, (uint32_t)(60 + root), mode, vc, kc, 0, 0);
             if (tag[0])
-                str_cpy(tag + str_len(tag), " / ", sizeof tag - str_len(tag));
-            str_cpy(tag + str_len(tag), "KEY ", sizeof tag - str_len(tag));
-            str_cpy(tag + str_len(tag), N_CHRDN[mode], sizeof tag - str_len(tag));
+                str_cat(tag, sizeof tag, " / ");
+            str_cat(tag, sizeof tag, "KEY ");
+            str_cat(tag, sizeof tag, N_CHRDN[mode]);
             str_cpy(tag + str_len(tag), " ", 2);
-            str_cpy(tag + str_len(tag), scl_quality(kc, kn, 0), sizeof tag - str_len(tag));
+            str_cat(tag, sizeof tag, scl_quality(kc, kn, 0));
         } else if (tn)
-            str_cpy(tag + str_len(tag), "  NOTE ONLY", sizeof tag - str_len(tag));
+            str_cat(tag, sizeof tag, "  NOTE ONLY");
         if (tag[0])
             scl_field(tn ? x : 12 + text_w(&AF_L, b) + 9, 20, tag, tn ? (rec.amb > 1u ? T_MID : T_THEME) : T_DIM, T_SURF);
     }

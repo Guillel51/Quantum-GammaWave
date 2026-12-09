@@ -1738,7 +1738,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
         /* (3.1) the four sends are MIDI 0..127 inside (presets, automation, the DSP's own maths keep
          * that range) and 0..100 % on screen: the conversion happens here, once, for the label. */
         fmt_int(num, (val * 100 + 63) / 127);
-        str_cpy(num + str_len(num), "%", sizeof num - str_len(num));
+        str_cat(num, sizeof num, "%");
         /* (FASE 5e) the value's line ends at cx + 33 with three digits ("100 %" is 27 px from cx + 3), so the
          * fader's slot at cx + 35 keeps its gap, and its ink clears the meter's top row. */
         cv_text_on(cx + 3, 17, &AF_S, num, val ? T_TEXT : T_DIM, ux_ground_at(12, 73, 10, 45));
@@ -1994,7 +1994,7 @@ static int arp_chord_name(const track_t *t, char *nm, uint32_t sz, uint32_t *roo
                     d++;
                 }
             str_cpy(nm, N_NOTE[r], sz);
-            str_cpy(nm + str_len(nm), ARP_SUF[k], sz - str_len(nm));
+            str_cat(nm, sz, ARP_SUF[k]);
             *root = r, *inv = d;
             return 1;
         }
@@ -2089,12 +2089,12 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
 
     /* header: the mode and whether the keys are being held or latched */
     str_cpy(b, "ARP  ", sizeof b);
-    str_cpy(b + str_len(b), N_AMODE[m], sizeof b - str_len(b));
+    str_cat(b, sizeof b, N_AMODE[m]);
     if (t->p[P_AHOLD])
         str_cpy(q, "LATCH", sizeof q);
     else {
         fmt_int(q, (int32_t)nh);
-        str_cpy(q + str_len(q), nh == 1u ? " KEY" : " KEYS", sizeof q - str_len(q));
+        str_cat(q, sizeof q, nh == 1u ? " KEY" : " KEYS");
     }
     scl_head(b, q, t->p[P_AHOLD] ? T_ACCENT : nh ? T_MID : T_DIM);
     cv_rect(12, 17, 216, 1, T_LINE);
@@ -2109,8 +2109,8 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
         named = (uint32_t)arp_chord_name(t, cn, (uint32_t)sizeof cn, &root, &inv, &bass);
         arp_note_str(bs, bass);
         if (named && inv) {                              /* a slash chord names its bass: C/E */
-            str_cpy(cn + str_len(cn), "/", sizeof cn - str_len(cn));
-            str_cpy(cn + str_len(cn), N_NOTE[(uint32_t)bass % 12u], sizeof cn - str_len(cn));
+            str_cat(cn, sizeof cn, "/");
+            str_cat(cn, sizeof cn, N_NOTE[(uint32_t)bass % 12u]);
         }
         cv_text(10, 30, &AF_M, named ? cn : nh ? "?" : "--", named ? T_TEXT : T_DIM);
         cv_text_next(10, 50, &AF_S, "ROOT ", T_MID, named ? N_NOTE[root] : "--", named ? T_TEXT : T_DIM);
@@ -2119,7 +2119,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
                      named ? T_TEXT : T_DIM);
         if (nh) {
             fmt_int(b2, (int32_t)cnt);
-            str_cpy(b2 + str_len(b2), cnt > 1u ? " NOTES" : " NOTE", sizeof b2 - str_len(b2));
+            str_cat(b2, sizeof b2, cnt > 1u ? " NOTES" : " NOTE");
         } else {
             str_cpy(b2, "NO KEYS", sizeof b2);
         }
@@ -2136,7 +2136,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
         for (k = 0; k < 3u; k++)
             if (t->arp_ch[k]) {
                 if (nv[0])
-                    str_cpy(nv + str_len(nv), " ", sizeof nv - str_len(nv));
+                    str_cat(nv, sizeof nv, " ");
                 arp_note_str(nv + str_len(nv), (int32_t)t->arp_ch[k]);
             }
         cv_text_next(122, 50, &AF_S, "VOICES ", T_MID, nv[0] ? nv : "--", nv[0] ? T_TEXT : T_DIM);
@@ -2203,7 +2203,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
      * time says so instead of inventing a place */
     if (len && cur < len) {
         fmt_int(q, (int32_t)cur + 1);
-        str_cpy(q + str_len(q), "/", sizeof q - str_len(q));
+        str_cat(q, sizeof q, "/");
         fmt_int(q + str_len(q), (int32_t)len);
     } else {
         str_cpy(q, !len ? (m == AM_TRNS ? "TRNS" : m ? "NO KEYS" : "OFF") : m == AM_CHORD ? "ALL" : "RND", sizeof q);
@@ -2734,9 +2734,9 @@ static __attribute__((noinline)) void pg_ground(int32_t y, int32_t h, uint16_t c
 static void cat_amt(char *b, uint32_t n, const char *nm, int32_t v)
 {
     char t[8];
-    str_cpy(b + str_len(b), nm, n - str_len(b));
+    str_cat(b, n, nm);
     fmt_int(t, v);
-    str_cpy(b + str_len(b), t, n - str_len(b));
+    str_cat(b, n, t);
 }
 
 /* (ETAPA 1 2026-12-09) THE SIX ENGINE PAGES THAT PRINT A HEADER NOW SHARE ONE. The title sat at y=3 and the amount
@@ -2783,7 +2783,7 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
         for (k = 0; k < 4; k++) {
             cat_amt(b, sizeof b, NM[k], v[k]);
             if (k < 3)
-                str_cpy(b + str_len(b), "  ", sizeof b - str_len(b));
+                str_cat(b, sizeof b, "  ");
         }
     }
     pg_head("TONE", b, T_THEME);
@@ -2822,9 +2822,9 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 
     b[0] = 0;
     fmt_int(b, bits);                                    /* the word and the rate, one string */
-    str_cpy(b + str_len(b), " bits  ", sizeof b - str_len(b));
+    str_cat(b, sizeof b, " bits  ");
     fmt_int(b + str_len(b), hold);
-    str_cpy(b + str_len(b), " x", sizeof b - str_len(b));
+    str_cat(b, sizeof b, " x");
     pg_head("CHAR", b, T_ACCENT);
 
     /* (ETAPA 1 2026-12-09) ONE PLATE, TWO FACES OF THE SAME PROCESSING. The word BITS+ leaves was a ladder that was
@@ -2923,7 +2923,7 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
     cv_text(PANEL_X0 + 2, 3, &AF_S, "WTABLE", T_TEXT);
     str_cpy(b, "F", sizeof b);
     fmt_int(b + str_len(b), cur + 1);
-    str_cpy(b + str_len(b), fx ? "/8 MORPH >" : "/8", sizeof b - str_len(b));
+    str_cat(b, sizeof b, fx ? "/8 MORPH >" : "/8");
     cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
     for (i = 0; i <= 96; i++) {                                   /* the cycle, from the table itself */
         /* one full cycle: the phase is Q32 (0x100000000 a cycle), so the step is 2^32 / 96 -- 0x1000000 would
@@ -3010,7 +3010,7 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     char b[24];
 
     fmt_int(b, ktr);                                     /* KTR+ and TONE, one string */
-    str_cpy(b + str_len(b), "  TONE ", sizeof b - str_len(b));
+    str_cat(b, sizeof b, "  TONE ");
     fmt_int(b + str_len(b), tone);
     pg_head("KTR+", b, T_MID);
 
@@ -3277,7 +3277,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         int32_t x = x0 + k * 1024 * span / 3166;
         cv_rect(x, base - 3, 1, 4, T_GRID);
         fmt_int(b, 1 << k);
-        str_cpy(b + str_len(b), "x", sizeof b - str_len(b));
+        str_cat(b, sizeof b, "x");
         cv_text(x - 6, base + 4, &AF_S, b, T_DIM);
     }
     /* the spectrum after 0.8 s of DECAY, behind: what the ear hears once the strike has passed */
@@ -3319,11 +3319,11 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     cv_text(14, 107, &AF_S, b, tilt ? T_TEXT : T_DIM);
     str_cpy(b, "DEC ", sizeof b);
     fmt_int(b + 4, pct127(dec));
-    str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
+    str_cat(b, sizeof b, "%");
     cv_text(76, 107, &AF_S, b, dec ? T_TEXT : T_DIM);
     str_cpy(b, "STR ", sizeof b);
     fmt_int(b + 4, pct127(clamp((int32_t)t->p[P_E3], 0, 127)));
-    str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
+    str_cat(b, sizeof b, "%");
     cv_text_r(228, 107, &AF_S, b, t->p[P_E3] ? T_TEXT : T_DIM, T_SURF);
 
 }
@@ -3602,7 +3602,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             cv_rect(a, base + 20, wd, 1, hot && ui.hot_col == (uint32_t)i ? T_ACCENT : T_MID);
             str_cpy(b, GN[i], sizeof b);
             if (gc) {
-                str_cpy(b + str_len(b), gc > 0 ? "+" : "-", sizeof b - str_len(b));
+                str_cat(b, sizeof b, gc > 0 ? "+" : "-");
                 fmt_int(b + str_len(b), gc < 0 ? -gc : gc);
             }
             tw = text_w(&AF_S, b);                      /* centred in the group: no two amounts touch */
@@ -3653,7 +3653,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
         }
     }
     fmt_int(b, tau * 726 / 1000);                       /* ms (a block is 0.726 ms) */
-    str_cpy(b + str_len(b), "ms", sizeof b - str_len(b));
+    str_cat(b, sizeof b, "ms");
     cv_text(66, base + 5, &AF_S, "P.DCY", T_MID);
     cv_text(120, base + 5, &AF_S, b, perc ? T_TEXT : T_DIM);
     /* CLICK: the contact's burst, its level the block's own (drw_perc's clk) */
@@ -3741,7 +3741,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         int32_t ra = xamt(t->p, 1), i, lv = 1 + ra * 3 / 127;
         cv_text(14, 108, &AF_S, "ROTOR+", T_MID);
         fmt_int(b, lv);
-        str_cpy(b + str_len(b), "x", sizeof b - str_len(b));
+        str_cat(b, sizeof b, "x");
         cv_text(60, 108, &AF_S, b, ra ? T_TEXT : T_DIM);
         for (i = 0; i < 4; i++) {
             int32_t px = 88 + i * 10;
@@ -3762,7 +3762,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         wd = clamp((ms - 100) * 142 / 500, 0, 142);
         cv_text(86, 80, &AF_S, "P.DCY", T_MID);
         fmt_int(b, ms);
-        str_cpy(b + str_len(b), "ms", sizeof b - str_len(b));
+        str_cat(b, sizeof b, "ms");
         cv_text_r(228, 80, &AF_S, b, T_TEXT, T_SURF);
         cv_rect(86, 94, 142, 8, T_RAISE);
         cv_rect(86, 94, wd, 8, c);
@@ -4745,7 +4745,7 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
             const char *cat = PCAT_NAME[pcat_of(e, k) < PCAT_N ? pcat_of(e, k) : 0u];
             str_cpy(b, ENGINES[e]->name, sizeof b);
             str_cpy(b + str_len(b), " ", 2);
-            str_cpy(b + str_len(b), cat, sizeof b - str_len(b));
+            str_cat(b, sizeof b, cat);
             cv_text(x0 + 9, y0 + 4, &AF_S, b, T_TEXT);         /* "ANALOG KEYS" */
             lvx = x0 + w - 9 - text_w(&AF_S, bq) - 8 - 26;      /* the bar sits left of the place, clear of both */
             cv_gauge(lvx, y0 + 11, 26, 3, lv, 127, T_RAISE, T_ACCENT);   /* its measured level, as the browser's bar */
@@ -5080,7 +5080,7 @@ static __attribute__((noinline)) void graph_events (const track_t *gt, uint16_t 
             cv_text_on(54, y + CAP_IN(S, 16), &AF_S, b, sel ? T_INK : T_MID, bg);
             param_format(d, MOTION_VAL(e), b, &unit);
             if (unit && unit[0] && str_len(b) + str_len(unit) < sizeof b)
-                str_cpy(b + str_len(b), unit, sizeof b - str_len(b));
+                str_cat(b, sizeof b, unit);
             ev_name(t, id, nm);
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
             cv_free_text(80, y + CAP_IN(S, 16), &AF_S, nm, sel ? T_INK : T_TEXT, bg, 226 - text_w(&AF_S, b) - 8 - 80);
@@ -5899,7 +5899,7 @@ static __attribute__((noinline)) void graph_master(void)
             cv_text_on(bx, 86, &AF_S, i ? "R" : "L", T_MID, T_SURF);
         }
         fmt_int(b, (wd * 100 + 63) / 127);
-        str_cpy(b + str_len(b), "%", sizeof b - str_len(b));
+        str_cat(b, sizeof b, "%");
         cv_text_on(198, 24, &AF_M, b, T_TEXT, T_SURF);
         cv_text_on(198, 42, &AF_S, wd == 0 ? "MONO" : wd < 96 ? "MID" : "WIDE", wd == 0 ? T_DIM : T_ACCENT, T_SURF);
         /* (FASE 2) M-WIDE'S BADGE, in the corner the readout and the two channel bars leave free: the field opening

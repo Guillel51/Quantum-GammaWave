@@ -490,16 +490,16 @@ static void key_say(uint32_t k, char *a, char *b)
     b[0] = 0;
     if (c >= SL_DRUMS && c <= SL_TEX) {
         str_cpy(a + str_len(a), SL_SAY[c - SL_DRUMS], 40);
-        str_cpy(a + str_len(a), o ? ": BORROWED FROM TAKE " : ": NEW NOTES WHEN LET GO", 40 - str_len(a));
+        str_cat(a, 40, o ? ": BORROWED FROM TAKE " : ": NEW NOTES WHEN LET GO");
         if (o) fmt_int(a + str_len(a), reel_cur + 1u);
         str_cpy(b, key_locked(c) ? "LOCKED  HOLD HALF A SECOND: UNLOCK" : "HOLD HALF A SECOND: LOCK IT", 40);
     } else if (c >= 0x10u && c < 0x10u + RL_N) {
         str_cpy(a + str_len(a), GK_SAY[c - 0x10u], 40);
-        str_cpy(a + str_len(a), o ? ": BORROWED" : ": A NEW ONE", 40 - str_len(a));
+        str_cat(a, 40, o ? ": BORROWED" : ": A NEW ONE");
         str_cpy(b, key_locked(c) ? "LOCKED  HOLD HALF A SECOND: UNLOCK" : "THE NOTES STAY  HOLD: LOCK IT", 40);
     } else if (c >= GK_DROP && c < GK_DROP + SL_PARTS) {
         str_cpy(a + str_len(a), SL_SAY[c - GK_DROP], 40);
-        str_cpy(a + str_len(a), " OUT WHILE HELD", 40 - str_len(a));
+        str_cat(a, 40, " OUT WHILE HELD");
         str_cpy(b, "LET GO: BACK IN", 40);
     } else {
         static const char *const W[9][2] = {
@@ -509,7 +509,7 @@ static void key_say(uint32_t k, char *a, char *b)
             {"ARRANGEMENT UP", "THE SONG'S SECTIONS REORDERED"}, {"JAM ON / OFF", "HOLD: EVERY 4 8 16 32 BARS"},
             {"THE SHARE CODE", "LET GO OF OCT+ TO READ IT"}};
         uint32_t i = c >= GK_SOUNDS && c <= GK_CODE ? c - GK_SOUNDS : 0u;
-        str_cpy(a + str_len(a), W[i][0], 40 - str_len(a));
+        str_cat(a, 40, W[i][0]);
         str_cpy(b, W[i][1], 40);
         if (c == GK_PARENT) {
             int t = reel_find(now_from);
@@ -590,7 +590,7 @@ static void draw_launch(void)
         str_cpy(a + str_len(a), "  #", 4);
         reel_hex(a + str_len(a), t->id);
         str_cpy(a + str_len(a), "  ", 3);
-        str_cpy(a + str_len(a), t->name, sizeof a - str_len(a));
+        str_cat(a, sizeof a, t->name);
         draw_text_box(0, 160, 240, &AF_M, a, T_TEXT, 1);
         fmt_int(b, (uint32_t)t->bpm);
         str_cpy(b + str_len(b), " BPM  ", 7);
@@ -626,9 +626,9 @@ static void draw_reel(void)
         str_cpy(t + str_len(t), " OF ", 5);
         fmt_int(t + str_len(t), reel_n);
     }
-    if (gen_take_bar && gen_take_ms) str_cpy(t + str_len(t), "  NEXT BAR", sizeof t - str_len(t));
-    else if (set_rec) str_cpy(t + str_len(t), "  REC SET", sizeof t - str_len(t));
-    else if (jam.on) str_cpy(t + str_len(t), "  JAM", sizeof t - str_len(t));
+    if (gen_take_bar && gen_take_ms) str_cat(t, sizeof t, "  NEXT BAR");
+    else if (set_rec) str_cat(t, sizeof t, "  REC SET");
+    else if (jam.on) str_cat(t, sizeof t, "  JAM");
     draw_text_box(0, 30, 240, &AF_M, t, T_THEME, 1);
     if (isnow && !now_ok) {
         if (!reel_empty_drawn) scr_clean(0, 50, 240, 148);   /* (once: the card gone; not every redraw) */
@@ -688,7 +688,7 @@ static void draw_reel(void)
             }
             if (b[0] && (isnow ? now_dirty() && pi >= 0 : 1) && k->how && k->how < GH_N) {
                 str_cpy(b + str_len(b), ": ", 3);
-                str_cpy(b + str_len(b), GH_NAME[k->how], sizeof b - str_len(b));
+                str_cat(b, sizeof b, GH_NAME[k->how]);
             }
             w = text_w(&AF_S, b);
             if (b[0] && 26 + w0 + 8 + w > 214 && !isnow) {   /* (no room: the short way, "<0A3B DRUMS") */
@@ -782,7 +782,7 @@ static void draw_reel(void)
     else if (now_dirty() && now_ok) {
         str_cpy(t, "SAVE: TAKE ", sizeof t);
         fmt_int(t + str_len(t), reel_n + 1u);
-        str_cpy(t + str_len(t), "  HOLD OCT+: KEYS", sizeof t - str_len(t));
+        str_cat(t, sizeof t, "  HOLD OCT+: KEYS");
         draw_text_box(0, 216, 240, &AF_S, t, T_DIM, 1);
     } else draw_text_box(0, 216, 240, &AF_S, "HOLD OCT+: SHAPE  HOLD OCT-: TAKES", T_DIM, 1);
 }
@@ -824,7 +824,7 @@ static void gl_go(uint32_t how, const char *what, const char *say)
     gen_take_ms = (fm1_ms - 460u) | 1u;                 /* (no rest: the next bar; stopped, now) */
     gl.used = 1;
     str_cpy(b, what, sizeof b);
-    str_cpy(b + str_len(b), say, sizeof b - str_len(b));
+    str_cat(b, sizeof b, say);
     gen_pop(song.playing || chain_busy() ? "ON THE NEXT BAR" : "NOW", b);
 }
 static uint8_t gl_nob;                                  /* (JAM: never a borrow) */

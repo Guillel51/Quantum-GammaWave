@@ -309,7 +309,7 @@ static void layer_tap(uint32_t l)
         (void)page_tap(LAYERS[l].btn);
     if (!((layer_seen >> l) & 1u) && ui.msg_t == m && !name_on() && !ui.confirm && !ui.menu) {
         ui_say("HOLD [", KC[LY_KC[l]].label);
-        str_cpy(ui.msg + str_len(ui.msg), "] QUICK", sizeof ui.msg - str_len(ui.msg));
+        str_cat(ui.msg, sizeof ui.msg, "] QUICK");
         ui.msg_t = 90;                                  /* ~1.5 s */
     }
 }
@@ -471,7 +471,7 @@ static void song_key(uint32_t p)
             char b[24] = "CHAIN";
             for (k = 0; k < lys.nqc && k < 8u; k++) {
                 char c[3] = {' ', (char)('A' + lys.qc[k]), 0};
-                str_cpy(b + str_len(b), c, sizeof b - str_len(b));
+                str_cat(b, sizeof b, c);
             }
             ui_message(b);
         }
@@ -1294,7 +1294,7 @@ static void layer_seq(void)
         str_cpy(nm, TL_NAME[p], sizeof nm);
         if (p >= TL_LCLR) {                             /* the lane's: "CLR BD" */
             str_cpy(nm + str_len(nm), " ", 2);
-            str_cpy(nm + str_len(nm), drum_lane_txt(TSEL, ui.lane, 1), sizeof nm - str_len(nm));
+            str_cat(nm, sizeof nm, drum_lane_txt(TSEL, ui.lane, 1));
         }
         lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, TL_ICON[p], 0, nm, st, 0);
     }
@@ -1328,11 +1328,11 @@ static uint32_t macro_routes(uint32_t m, char *b, uint32_t n)
                 char e[16] = {'T', (char)('1' + i), ' ', 0};
                 uint32_t l0 = str_len(b);
                 str_cpy(e + 3, mod_dst_name(&trk[i], p[1]), sizeof e - 3);
-                str_cpy(e + str_len(e), p[2] > 0 ? "+" : "", sizeof e - str_len(e));
+                str_cat(e, sizeof e, p[2] > 0 ? "+" : "");
                 fmt_int(e + str_len(e), p[2] * 100 / 64);
                 if (l0)
                     str_cpy(b + l0, " ", n - l0);
-                str_cpy(b + str_len(b), e, n - str_len(b));
+                str_cat(b, n, e);
                 if (text_w(&AF_S, b) > LMC_TW) {
                     b[l0] = 0;
                     str_cpy(b + l0, " +", n - l0);
@@ -1452,14 +1452,14 @@ static void layer_song(void)
         str_cpy(b, "CHAIN", sizeof b);
         for (s = 0; s < lys.nqc; s++) {
             char c[3] = {' ', (char)('A' + lys.qc[s]), 0};
-            str_cpy(b + str_len(b), c, sizeof b - str_len(b));
+            str_cat(b, sizeof b, c);
         }
     } else if (chain.running) {
         str_cpy(b, chain.loop ? "QUICK CHAIN " : "SONG ROW ", sizeof b);
         fmt_int(b + str_len(b), (int32_t)chain.row + 1);
-        str_cpy(b + str_len(b), " - ", sizeof b - str_len(b));
+        str_cat(b, sizeof b, " - ");
         fmt_int(b + str_len(b), chain.remaining);
-        str_cpy(b + str_len(b), " BARS", sizeof b - str_len(b));
+        str_cat(b, sizeof b, " BARS");
     } else if (live.cur >= 0) {
         str_cpy(b, "SECTION A", sizeof b);
         b[8] = (char)('A' + live.cur);

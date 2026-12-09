@@ -55,6 +55,16 @@ static void str_cpy(char *d, const char *s, unsigned max)
     d[i] = 0;
 }
 
+/* (ETAPA 1) APPENDING A PIECE, ONCE. Every string built a piece at a time wrote
+ * str_cpy(b + str_len(b), s, sz - str_len(b)) by hand: a length, an add and a subtract at each site, 96 of them
+ * in the tree. One call does the same thing with the same clamp, so the callers keep making their string and the
+ * code that walks it stays in one body. */
+static void str_cat(char *d, unsigned sz, const char *s)
+{
+    unsigned i = str_len(d);
+    str_cpy(d + i, s, sz > i ? sz - i : 0u);
+}
+
 /* decimal with an optional fixed point: fmt_fix(buf, -63, 1) -> "-6.3" */
 static void fmt_fix(char *b, int32_t v, int decimals)
 {

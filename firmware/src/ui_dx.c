@@ -48,10 +48,10 @@ static void dx_mode_name(char *b, uint32_t m)        /* "FM BP+" (b: 8 bytes) */
 {
     static const char *const W[4] = {"SIN", "FM", "MTL", "BEL"}, *const F[3] = {"LP", "BP", "HP"};
     str_cpy(b, W[m & 3u], 8);
-    str_cpy(b + str_len(b), " ", 8 - str_len(b));
-    str_cpy(b + str_len(b), F[((m >> 2) & 3u) % 3u], 8 - str_len(b));
+    str_cat(b, 8, " ");
+    str_cat(b, 8, F[((m >> 2) & 3u) % 3u]);
     if ((m >> 4) & 1u)
-        str_cpy(b + str_len(b), "+", 8 - str_len(b));
+        str_cat(b, 8, "+");
 }
 
 /* (JIANT 0.6.54) the pages, the whole kit first, then a sound: KIT (EDIT 1), KIT 2 (EDIT 2), KIT 3 (TONE's BP and FEEDBK,

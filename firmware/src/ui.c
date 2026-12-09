@@ -1210,7 +1210,7 @@ static void pat_load_ui(track_t *t, uint32_t n)
     pat_load(t, n);
     str_cpy(b, tag, sizeof b);
     str_cpy(b + str_len(b), " ", 2);
-    str_cpy(b + str_len(b), nm, sizeof b - str_len(b));
+    str_cat(b, sizeof b, nm);
     ui_say("LOADED ", b);
 }
 
@@ -1418,8 +1418,8 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     {   /* (FASE 3, #105) the sound that was loaded, in words: "ANALOG BRASS" */
         char nb[40];
         str_cpy(nb, e->name, sizeof nb);
-        str_cpy(nb + str_len(nb), " ", sizeof nb - str_len(nb));
-        str_cpy(nb + str_len(nb), PRN_OFS(e, pi), sizeof nb - str_len(nb));
+        str_cat(nb, sizeof nb, " ");
+        str_cat(nb, sizeof nb, PRN_OFS(e, pi));
         ann_say(nb, 0, ANN_NOW);
     }
 #endif
