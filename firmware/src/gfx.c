@@ -1658,11 +1658,15 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
  * truest and no glyph is a whole step from its true place (tools/aa_raster.py, text_spacing_test.py).
  * A glyph with one phase (its phases share one bitmap: figures and .) sits at the rounded pen, as when it
  * is drawn alone at text_w of what precedes it (ui_draw.c roll_text). */
-static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
-                             uint32_t flags)
+static uint8_t cv_quiet;                   /* the depth passes: their box is the face's, the lint reads it once */
+/* (FASE 2 TIPOGRAFÍA) THE FACE, WITHOUT ITS DEPTH. Every text in the firmware ends up in cv_text_flags, so the
+ * volume is added once there instead of at a thousand call sites: this function is the old body (the face at the
+ * pen it was given), and cv_text_flags paints the crest and the shadow around it. */
+static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
+                            uint32_t flags)
 {
     int32_t b[4], pen = text_run(x, y, f, s, ramp(fg, bg, 0), b);
-    if (GFX_HOOKS && b[2] > b[0]) {
+    if (GFX_HOOKS && !cv_quiet && b[2] > b[0]) {
         int32_t y0 = b[1], y1 = b[3];
         if (b[0] < 0 || b[2] > (int32_t)cv_w || y0 + cv_oy < cv_cy0 || y1 + cv_oy > cv_cy1)
             flags |= 2u;                             /* cut by the canvas */
@@ -1676,6 +1680,26 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
     }
     (void)flags;
     return x + ((pen + 8) >> 4);
+}
+/* (FASE 2 TIPOGRAFÍA) THE QUANTUM 3D FACE. One helper, three passes of the same glyphs, no new atlas and no new
+ * table: the crest (the strokes one row up, mixed 45 % towards the palette's text colour), the shadow (one step
+ * down and right, mixed 22 % towards the face, so it is depth and never a dark halo), and the face itself at the
+ * pen the caller asked for. The two extra passes are quiet: their ink box is the face's, so the alignment lint
+ * reads every text once (GFX_HOOK_TEXT counts a word, not its relief).
+ * The crest is for the M and L faces -- the titles and the engine names -- because a 12 px word is nine rows of
+ * ink and one row of light above it turns into a smear; the S face keeps the shadow alone, which is what makes a
+ * label sit on a gradient instead of floating over it. A face drawn twice is the cost: measured, see
+ * docs/TIPOGRAFIA_3D_2026-12-09.md. */
+static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
+                             uint32_t flags)
+{
+    uint8_t q = cv_quiet;
+    cv_quiet = 1;
+    cv_text_face(x + 1, y + 1, f, s, ux_mix(fg, bg, 78), bg, 0);
+    if (f->h >= 15)
+        cv_text_face(x, y - 1, f, s, ux_mix(fg, ux.text, 45), bg, 0);
+    cv_quiet = q;
+    return cv_text_face(x, y, f, s, fg, bg, flags);
 }
 static int32_t cv_text_on(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
 {

@@ -528,6 +528,11 @@ static void card_edge(int32_t w, int32_t h, int hot)
     cv_rect(0, acc ? 4 : 3, 1, acc ? h - 8 : h - 6, ec);
     cv_rect(3, h - 1, w - 6, 1, T_BG);
     cv_rect(w - 1, 3, 1, h - 6, T_BG);
+    /* (FASE 2 TIPOGRAFÍA) THE KNOB'S OWN ANSWER. A turned knob lights its label, its value and its gauge
+     * (T_ACCENT); the card now also takes a lit crest under its top edge while that lasts, so the response is
+     * relief and not only colour -- a state a grey or sunlit panel can still show. One row, only while hot. */
+    if (hot)
+        cv_rect(4, 1, w - 8, 1, ux_mix(T_ACCENT, T_TEXT, 50));
 }
 static __attribute__((noinline)) void draw_column_tall(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc, int32_t ratio,
                              uint32_t icon, int hot, int mot, int32_t kid)
@@ -1086,7 +1091,12 @@ static __attribute__((noinline)) void draw_foot(void)
                            "footer icons on the names' line");
             cv_icon_bands(tx, 19 + AF_S_CAP_Y, 0, AF_S_CAP_H, 12, pi, T_THEME, T_BG);
         }
-        cv_text_r(r, 19, &AF_S, ti, T_TEXT, T_BG);      /* (0.6.12: the page's name lit, not dim: where you are) */
+        /* (FASE 2 TIPOGRAFÍA) THE PAGE'S NAME IS THE FOOTER'S TITLE. It keeps the 12 px face of the engine and
+         * the sound beside it -- a taller face would re-do every width this row measures -- so its rank comes
+         * from the light: the 3D face gives it its crest, and a lit rule under its own width says "this is the
+         * page" without moving a glyph. */
+        tx = cv_text_r(r, 19, &AF_S, ti, T_TEXT, T_BG);
+        cv_rect(tx, 30, text_w(&AF_S, ti), 1, ux_mix(T_BG, T_THEME, 80));
     }
     cv_blit(0, Y_FOOT);
 }
