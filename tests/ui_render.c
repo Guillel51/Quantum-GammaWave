@@ -417,6 +417,19 @@ static void fm6_hook(uint32_t kind, uint32_t a, uint32_t b)
     fmp_n++;
 }
 
+/* (2026-12-09) THE SINK THAT WAS NOT A SINK ON WINDOWS. Every scene that draws a lot of frames on purpose
+ * -- align_sweeps piles its draws up -- sends its findings to /dev/null, because a pile of draws is not a layout.
+ * On Windows fopen("/dev/null") returns NULL, so `if (nul) rep = nul` did nothing and 108 findings the code
+ * meant to discard were printed as if they were defects: they were the sweep's own overlays, one on top of the
+ * next. The null device has a different name on each system, and this is the one place that knows it. */
+static FILE *null_out(void)
+{
+#ifdef _WIN32
+    return fopen("NUL", "w");
+#else
+    return fopen("/dev/null", "w");
+#endif
+}
 static void finding(const char *what, const rbox_t *b, const rbox_t *o)
 {
     static char seen[600][64];
@@ -1985,7 +1998,7 @@ static void roll_cost(void)
 static void align_sweeps(void)
 {
     uint32_t st, i, k, nf = nfind;
-    FILE *r0 = rep, *nul = fopen("/dev/null", "w");
+    FILE *r0 = rep, *nul = null_out();
     int32_t v;
     if (nul) rep = nul;                              /* (not lint scenes: their draws pile up) */
     for (st = ST_FLAT; st <= ST_LINE; st++) {
@@ -2227,7 +2240,7 @@ static int idle_main(void)
 {
     uint32_t s, k, w, tot = 0, worst[8] = {0}, wn[8] = {0};
     reg_t all = rrect("frame", 0, 0, 240, 240);
-    rep = al_rep = audf = fopen("/dev/null", "w");
+    rep = al_rep = audf = null_out();
     if (!rep)
         return 1;
     printf("idle: what an untouched frame costs -- px the panel writes and px that change (forced frame, then 3 idle draws)\n");
@@ -2328,7 +2341,7 @@ static int regions_main(void)
     reg_t panel, pop, db, hdr, cards, foot, c3, c4;
 
     /* the lint's own files (a finding goes to `rep`): this mode reports on stdout and keeps none of them */
-    rep = al_rep = audf = fopen("/dev/null", "w");
+    rep = al_rep = audf = null_out();
     if (!rep)
         return 1;
     printf("regions: what each defect costs, before / after (blit_px = the pixels the panel was made to write)\n");
@@ -2493,7 +2506,7 @@ static int headers_main(void)
                                                           {"HOME 5/5 PERFORM", S_HOME_PERF}};
     reg_t hdr = rrect("la cabecera (0..H_HEAD)", 0, 0, 240, H_HEAD);
     uint32_t k, st, an, bad = 0;
-    rep = al_rep = audf = fopen("/dev/null", "w");
+    rep = al_rep = audf = null_out();
     if (!rep)
         return 1;
     printf("headers: HOME 2..5 x STYLE x ANIM, un paso del reloj: px escritos y cambiados en la cabecera\n");
@@ -2859,7 +2872,7 @@ static int announce_main(void)
     uint8_t f[5] = {0x7D, 0x53, 0x52, 1, 1};
     uint32_t n0, bad = 0;
     char want[48];
-    rep = al_rep = audf = fopen("/dev/null", "w");
+    rep = al_rep = audf = null_out();
     if (!rep)
         return 1;
     printf("announce: lo que el instrumento diria, por el camino real (ann_ui -> announce.c)\n");
@@ -2993,7 +3006,7 @@ static int viz_main(void)
 {
     static uint16_t prev[240 * 240];
     uint32_t f, y, x, bad = 0;
-    rep = al_rep = audf = fopen("/dev/null", "w");
+    rep = al_rep = audf = null_out();
     if (!rep)
         return 1;
     printf("viz: la cabecera y el cap del visualizador (filas 0..25) entre cuadros seguidos\n");
@@ -3052,7 +3065,7 @@ static int bands_main(void)
     static uint16_t got[240 * 240];
     reg_t all = rrect("frame", 0, 0, 240, 240);
     uint32_t k, bad = 0;
-    rep = al_rep = audf = fopen("/dev/null", "w");
+    rep = al_rep = audf = null_out();
     if (!rep)
         return 1;
     printf("bands: one step of the ambient layer / a meter, px the panel writes vs px that change (tope %u)\n",
@@ -3113,7 +3126,7 @@ static int env_main(void)
     /* the canvas holds the palette's RGB565 with its bytes swapped (cv_rect stores swap16(c)), so a token has to
      * be compared in the same order the pixels are stored in */
 #define SW(c) ((uint16_t)(((uint16_t)(c) >> 8) | ((uint16_t)(c) << 8)))
-    rep = al_rep = audf = fopen("/dev/null", "w");
+    rep = al_rep = audf = null_out();
     printf("env: el punto de la envolvente sobre la curva dibujada (ENV 1 y ENV 2 x 4 ADSR x 3 etapas)\n");
     for (n = 0; n < 2u; n++)
         for (k = 0; k < 3u; k++)
@@ -3248,7 +3261,7 @@ static int home_main(void)
     static uint16_t got[240 * 240];
     static uint16_t hist[4096];
     uint32_t k, bad = 0;
-    rep = al_rep = audf = fopen("/dev/null", "w");
+    rep = al_rep = audf = null_out();
     printf("home: un toque recorre las cinco pantallas; filas viejas, tinta de cabecera y tarjetas, y lo que cuesta\n");
     for (k = 0; k < (uint32_t)HV_COUNT; k++) {
         uint32_t x, y, stale = 0, inkh = 0, inkc = 0, step, still, i, mx, mode_h = 0, mode_c = 0;
