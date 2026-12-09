@@ -528,11 +528,11 @@ static void card_edge(int32_t w, int32_t h, int hot)
     cv_rect(0, acc ? 4 : 3, 1, acc ? h - 8 : h - 6, ec);
     cv_rect(3, h - 1, w - 6, 1, T_BG);
     cv_rect(w - 1, 3, 1, h - 6, T_BG);
-    /* (FASE 2 TIPOGRAFÍA) THE KNOB'S OWN ANSWER. A turned knob lights its label, its value and its gauge
-     * (T_ACCENT); the card now also takes a lit crest under its top edge while that lasts, so the response is
-     * relief and not only colour -- a state a grey or sunlit panel can still show. One row, only while hot. */
-    if (hot)
-        cv_rect(4, 1, w - 8, 1, ux_mix(T_ACCENT, T_TEXT, 50));
+    /* (FASE 2 TIPOGRAFÍA) THE KNOB'S ANSWER IS THE ONE ABOVE, NOT A SECOND ONE. A lit crest was tried here and
+     * taken out with the measurement: a turned knob already lights the card's own edge (T_ACCENT) and its label,
+     * value and gauge, and the extra row made the badge jump 68 px between consecutive frames -- 'fxicons: the
+     * badge breathes, none of eight frames strobes it' failed at 68 against a limit of 0. One accent per state is
+     * the relief; two was a strobe. */
 }
 static __attribute__((noinline)) void draw_column_tall(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc, int32_t ratio,
                              uint32_t icon, int hot, int mot, int32_t kid)
