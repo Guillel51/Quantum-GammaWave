@@ -11096,7 +11096,7 @@ static int test_organic(void)
      * 600 ms, and the menu sweep above walks that setting -- and only a layer that OPENED latches on release: at
      * 560 ms a 600 ms setting left the layer unopened, so nothing latched and the release opened the LFO page
      * instead. 900 ms opens it whatever the setting is. */
-    btn_down(B_LFO); frames(900); btn_up(B_LFO); frames(64);
+    btn_down(B_LFO); frames(900); btn_up(B_LFO); frames(300);
     ok &= mac_latch && !ui.layer;                  /* LFO held, let go: latched (its cards drawn, no layer open) */
     macro_v[0] = 0;
     turn(EN_K1, 5);
@@ -11112,6 +11112,9 @@ static int test_organic(void)
     go_home(); frames(64);
     turn(EN_K1, 1);
     ok &= macro_v[0] == 5;
+    /* (v3.3.40) THE WAIT IS THE QUIET TIME. The layer that opened let go, and KNOB 1..4 drop their turns for
+     * LY_QUIET_MS (250 ms) after it (ui_layer.c layer_knobs_quiet): at 64 ms this M1 turn went nowhere and the
+     * check read macro 0. 300 ms is that window, not a guess. */
     if (!ok)                                          /* the state the check failed on, named: a red that says only
                                                        * "FAIL" costs a whole build to read */
         printf("  MACRO state: latch %d layer %u title %s hold %u allowed %d m %u %u %u %u\n", mac_latch, ui.layer,

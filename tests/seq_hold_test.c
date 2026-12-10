@@ -49,6 +49,11 @@ static void seq_reset(track_t *t, uint32_t slen)
     t->seq_pos = 0x7FFFFFFF;
     t->seq_off = 0;
     t->rh_n = t->rh_ties = 0;
+    /* (v3.3.40) THE HOLD QUEUE IS PART OF THE STATE A CASE STARTS FROM. rdq[].on counts the presses of a recorded
+     * group still down, and the earlier cases press notes they never release: three of them were still counted
+     * when F's single note-off arrived, so rec_release read "the group is not closed" and the case failed on
+     * state the case before it left. The firmware clears it on STOP (seq.c); a case starts as if stopped. */
+    memset(rdq, 0, sizeof rdq);
     t->step[0] = (step_t){ .note = { 60, 0, 0, 0 }, .n = 1, .time = ST_NOTE, .vel = 100 };
 }
 

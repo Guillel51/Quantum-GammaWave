@@ -73,10 +73,20 @@ def main():
     if _syms.exists():
         _elf = {s.name for s in E.parse_syms(_syms.read_text(errors="replace"))}
         _lost = sorted(add["ADDTV"] - _elf)
+        # (v3.3.40) A STATIC HELPER THE COMPILER INLINED LEAVES NO SYMBOL, AND THAT IS NOT A LOST SYMBOL. ad_shape()
+        # is called once, by ad_motion(), and -Oz inlines it: the link has no ad_shape, and the source has no
+        # second caller to keep it out of line. The check is about the engine's interface surviving the link, so a
+        # helper the file declares `static` is reported as inlined rather than as missing -- a non-static symbol
+        # that disappears is still a failure, because nothing should be able to inline it away without a copy.
+        _inl = [s for s in _lost if re.search(r"\bstatic\b[^;{]*\b%s\s*\(" % re.escape(s), _addsrc)]
+        _lost = [s for s in _lost if s not in _inl]
+        if _inl:
+            print("ADDTV: %d static helper(s) inlined by the compiler, no symbol of their own: %s"
+                  % (len(_inl), ", ".join(_inl)))
         if _lost:
             print("ADDTV: the source declares %d symbols, the AC791N ELF is missing %s"
                   % (len(add["ADDTV"]), ", ".join(_lost)))
-        check("every ADDTV symbol the source declares is in the AC791N ELF", not _lost)
+        check("every ADDTV symbol the source declares is in the AC791N ELF (or inlined, if static)", not _lost)
     else:
         print("%-78s %s" % ("every ADDTV symbol the source declares is in the AC791N ELF",
                             "skip (no build/felucca.syms)"))
