@@ -1,3 +1,15 @@
+## v3.3.42 — más aire en el guardado de proyectos
+
+Lo que cambia cuando usás el FM-1.
+
+**El mismo proyecto, con la mitad de código.** Los bloques opcionales del proyecto (`D` `S`, `D` `L`, `D` `X`)
+tenían su propia copia del mismo par de pasos: saltarse el bloque si está en cero y copiarlo entero si no. Ahora
+hay una sola copia para escribir y otra para leer. El archivo no cambia: mismo par, mismo orden, mismos bytes, y
+un proyecto viejo sigue abriendo igual.
+
+**Margen recuperado.** El módulo `storage + ota` estaba exactamente en su tope: 19 600 de 19 600 B. Con este
+cambio queda en 19 498 B, es decir **102 B libres**, medidos en el ELF de CI. Ningún otro módulo cambió.
+
 ## v3.3.41 — el reporte de fallo dice qué versión lo dibujó
 
 Lo que cambia cuando usás el FM-1.
