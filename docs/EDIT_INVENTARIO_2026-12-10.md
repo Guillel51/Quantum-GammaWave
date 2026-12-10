@@ -38,13 +38,24 @@ motor. Un gráfico por motor (**diez**) es lo que falta, y tiene que leer `t->p[
 
 ## 2. La regla de entrada, medida
 
-El build de AC791N sigue en rojo por dos caps de módulo, no por REACH:
+**Histórico (build anterior a esta fase).** El build de AC791N seguía en rojo por dos caps de módulo, no por REACH:
 
 | Ventana | Valor | Límite | Falta |
 |---|---:|---:|---:|
 | `ui (the rest)` | 133 330 B | 132 800 B | **530 B** |
 | `usb + midi` | 4 246 B | 4 204 B | **42 B** |
 | REACH | 8 448 B | 8 192 B | ok (+256 B) |
+
+**Actual (build de AC791N de `58b8f5fe`, `target.yml`).** `ui` cerró su hueco y sobra margen; el único módulo en
+rojo es `usb + midi`:
+
+| Ventana | Valor | Límite | Margen |
+|---|---:|---:|---:|
+| `ui (the rest)` | 131 986 B | 132 800 B | +814 B, ok |
+| `usb + midi` | 4 224 B | 4 204 B | **−20 B, FAIL** |
+| REACH | 9 776 B | 8 192 B | ok |
+
+Los detalles de la fase y la clase de cada medición están en `docs/MEDICION_2026-12-10_POPUP_PARTICULAS_BASELINE.md`.
 
 Con el build parado en el gate, el barrido de píxeles no corre, y sin barrido no hay antes/después por motor ni
 capturas reales. Cualquier gráfico nuevo sería código sin verificar y además subiría el XIP de un árbol que ya
