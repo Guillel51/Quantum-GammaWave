@@ -56,7 +56,7 @@ static void fm6_bank_changed(void)
  * sent replaces it; INIT SYSTEM leaves the sent one (its sector is its own) */
 #ifndef QG_PRESET_SOURCE
 #include "lz4_tables.h"                             /* (FASE 5e) LZ4_FM6_LEN: 0 when the image has no bank */
-uint8_t *lz4_arena_get(uint32_t which);         /* (FASE 6/P1) lz4_tab.c: blob 1, the bank, shares the arena */
+extern uint8_t FM6_ROMBANK_B[];                 /* (FASE 6/P1) own array: this module is at its XIP cap */
 #if LZ4_FM6_LEN                                     /* (FASE 5e) FELUCCA_FLASH=0 compiles no bank at all */
 _Static_assert(LZ4_FM6_LEN == FM6_ROMBANK_N * FM6_PACKED, "the packed bank is the whole table");
 #endif
@@ -72,7 +72,7 @@ static int fvb_rom_read(uint32_t k, uint8_t *pk)
 #ifdef QG_PRESET_SOURCE                              /* the packing pass reads the table itself */
     memcpy(pk, FM6_ROMBANK[k], FM6_PACKED);
 #else
-    memcpy(pk, lz4_arena_get(1u) + k * FM6_PACKED, FM6_PACKED);  /* (FASE 6/P1) the arena expands it on first read */
+    memcpy(pk, FM6_ROMBANK_B + k * FM6_PACKED, FM6_PACKED);   /* (FASE 5c) unpacked at boot (lz4_tab.c) */
 #endif
     return 0;
 }

@@ -80,12 +80,16 @@ const char *pn_name(unsigned int off)
  * El precio es una expansion LZ4 cuando cambia el blob que se esta leyendo, nunca por cuadro ni por muestra; y el
  * riesgo es una lectura que guarde el puntero y lo use despues de otra expansion, por eso cada lector pide el suyo
  * justo antes de leer. */
-#define LZ4_ARENA_LEN ((LZ4_FM6_LEN > LZ4_FM6F_LEN) ? ((LZ4_FM6_LEN > LZ4_DM_LEN) ? LZ4_FM6_LEN : LZ4_DM_LEN) \
-                                                     : ((LZ4_FM6F_LEN > LZ4_DM_LEN) ? LZ4_FM6F_LEN : LZ4_DM_LEN))
+/* (2026-12-10, segunda vuelta) EL BANCO DE VOCES NO ENTRA EN EL ARENA: fm6_vbank.c vive en storage + ota, que
+ * estaba exacto en su cap (19 600 / 19 600), y el acceso por funcion le costaba 10 B alli. El banco vuelve a su
+ * arreglo propio expandido en el arranque y el arena se queda con los dos que si caben: parches de fabrica (1 024)
+ * y grillas de bateria (928) en 1 024 B. Ganancia medida: .data+.bss 928 B, cero XIP en los modulos en el limite. */
+#define LZ4_ARENA_LEN (LZ4_FM6F_LEN > LZ4_DM_LEN ? LZ4_FM6F_LEN : LZ4_DM_LEN)
 static uint8_t lz4_arena[LZ4_ARENA_LEN ? LZ4_ARENA_LEN : 1];
 static uint8_t lz4_arena_has;                    /* 0 none, 1 rom bank, 2 factory, 3 drum grids */
-_Static_assert(LZ4_ARENA_LEN >= LZ4_FM6_LEN && LZ4_ARENA_LEN >= LZ4_FM6F_LEN && LZ4_ARENA_LEN >= LZ4_DM_LEN,
-               "the arena holds the largest of the three blobs whole");
+_Static_assert(LZ4_ARENA_LEN >= LZ4_FM6F_LEN && LZ4_ARENA_LEN >= LZ4_DM_LEN,
+               "the arena holds the largest of its two blobs whole");
+uint8_t FM6_ROMBANK_B[LZ4_FM6_LEN ? LZ4_FM6_LEN : 1];   /* its own array: storage + ota has no bytes to spend */
 /* (FASE 7) the 26 px face's bitmaps and FM6's factory patches: 1 264 B less XIP, 5 972 B of .bss in all with the
  * two above (ui_fonts.h and felucca_fm6.h point at these when the pass that packs them is not the one compiling) */
 /* (FASE 8/9) was in .bss: RAMTEXT keeps 9 008 B of .ramdata besides the RAM code and only 1 772 B were left
@@ -184,15 +188,14 @@ void lz4_tables_need(void);
 /* LA TABLA ES UN ARREGLO, NO UN switch: el codigo de cada caso se pagaba dos veces en XIP (el gate de modulo lo
  * vio: core + unattributed -38 y storage + ota -10) por 1 948 B de RAM. Con la tabla y UN solo cuerpo, los tres
  * lectores son la misma funcion con un indice. */
-static const uint16_t LZ4_ARENA_OFF[3] = {
-    0,
+static const uint16_t LZ4_ARENA_OFF[2] = {
     (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN),
     (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN + LZ4_AI12_CLEN + LZ4_AI16_CLEN
                + LZ4_KC_CLEN + LZ4_DS_CLEN),
 };
-static const uint16_t LZ4_ARENA_CLEN[3] = { LZ4_FM6_CLEN, LZ4_FM6F_CLEN, LZ4_DM_CLEN };
+static const uint16_t LZ4_ARENA_CLEN[2] = { LZ4_FM6F_CLEN, LZ4_DM_CLEN };
 
-uint8_t *lz4_arena_get(uint32_t which)                 /* 1: FM6 ROM bank, 2: factory patches, 3: drum grids */
+uint8_t *lz4_arena_get(uint32_t which)                 /* 1: factory patches, 2: drum grids */
 {
     if (lz4_arena_has != which) {
         lz4_tables_need();
@@ -221,8 +224,10 @@ void lz4_tables_init(void)
         return;
     lz4_tab_done = 1;
     /* (v2.40.0) the names are not here: they stay packed in XIP and pn_name() reads them on demand */
-    /* (FASE 6/P1) FM6_ROMBANK, FM6_FACTORY and DM_PAT are NOT expanded here any more: they share lz4_arena and each one
-     * expands the first time it is read (lz4_rom_bank / lz4_factory / lz4_dm). */
+    if (LZ4_FM6_CLEN)
+        lz4_expand(FM6_ROMBANK_B, LZ4_TAB_BLOB, LZ4_FM6_CLEN);
+    /* (FASE 6/P1) FM6_FACTORY and DM_PAT are NOT expanded here: they share lz4_arena and each one expands the first
+     * time it is read (lz4_arena_get). */
     if (LZ4_AFL_CLEN)
         lz4_expand(AF_L_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN, LZ4_AFL_CLEN);
     if (LZ4_AFM_CLEN)
