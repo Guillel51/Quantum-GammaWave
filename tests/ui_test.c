@@ -38,6 +38,9 @@
 #endif
 #include <stddef.h>
 #include <stdint.h>
+#if defined(_WIN32) && !defined(UI_TEST_FORK)
+#define UI_NO_FORK 1       /* no fork/pipe/waitpid in llvm-mingw's UCRT: two sessions say so */
+#endif
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -6408,6 +6411,7 @@ static uint64_t scr_session(uint32_t setting, uint32_t *flags)
     stop_transport();
     return h;
 }
+#ifndef UI_NO_FORK
 static uint64_t scr_session_fork(uint32_t setting, uint32_t *flags)   /* from the same state each time */
 {
     int fd[2];
@@ -6430,6 +6434,7 @@ static uint64_t scr_session_fork(uint32_t setting, uint32_t *flags)   /* from th
     *flags = (uint32_t)r[1];
     return r[0];
 }
+#endif
 static int test_screen_off(void)
 {
     int bad = 0, ok;
@@ -6585,12 +6590,16 @@ static int test_screen_off(void)
     press(B_HOME); ok &= ui.menu == 0;
     bad += check("SCREEN OFF: the MENU row steps NEVER .. 60 MIN (OCT-/+, any knob), stops at the ends", ok);
 
+#ifndef UI_NO_FORK
     {
         uint32_t f0 = 0, f1 = 0;
         uint64_t a = scr_session_fork(0u, &f0), b = scr_session_fork(1u, &f1);
         bad += check("SCREEN OFF: the sound bit for bit as with NEVER while dark (sequencer playing)",
                      a && a == b && (f0 & 6u) == 6u && (f1 & 6u) == 6u && !(f0 & 1u) && (f1 & 1u));
     }
+#else
+    printf("  (blocked: this host has no fork/pipe: SCREEN OFF, the sound session)\n");
+#endif
     ui_power_on();
     return bad;
 }
@@ -10123,6 +10132,7 @@ static int test_click_menu(void)
         }
         song.g[G_RTYPE] = rt0; song.g[G_DPIT] = dp0; mix_block(o, CTL); mix_block(o, CTL);
     }
+#ifndef UI_NO_FORK
     {   /* (0.6.71) the second core: some synth parts on it (here run at once, as core 1: mc_host), each core with its
          * own buffers; the sound bit for bit the one core's. A diced song, six tracks, FM6 and ANALOG among them, the
          * matrix and a filter on, played for ~3 s in two children from the same state, one on one core, one on two */
@@ -10183,6 +10193,9 @@ static int test_click_menu(void)
         load_put(ld0 <= 2u ? 2u - ld0 : 2u);
         bad += check("DUAL CORE: parts on the second core (the DRUM ones together, there too), the sound bit for bit one core's", ok);
     }
+#else
+    printf("  (blocked: this host has no fork/pipe: DUAL CORE, one core's sound against two)\n");
+#endif
     {   /* (FASE 2) THE SECOND CORE IS GIVEN UP. fm1_mc_wait's failure path (on the unit: a job that does not come back,
          * a misread mailbox, a fault of core 1) had no host coverage: the stub always answered. Here the next job
          * "does not come back" (mc_host_lost, core.h), so mix_block takes its lost branch -- mc_lost, the block's bus
@@ -11087,7 +11100,11 @@ static int test_organic(void)
     go_home(); frames(400);
     cut = TSEL->p[ENGINES[TSEL->eng_req]->knob[0]];
     turn(EN_K1, 2);
-    ok = !mac_latch && TSEL->p[ENGINES[TSEL->eng_req]->knob[0]] != cut;   /* HOME: the sound's four */
+    /* (v3.3.40) THE PRECONDITION IS A CHECK OF ITS OWN. It seeded the `ok` the six MACRO terms then `&=`'d
+     * into, so one false value here made the whole line red with nothing saying which term it was -- and a
+     * seed is not a term. Named, it fails alone. */
+    bad += check("MACRO: on HOME the sound's KNOB 1 turns and nothing is latched yet",
+                 !mac_latch && TSEL->p[ENGINES[TSEL->eng_req]->knob[0]] != cut);
     cut = TSEL->p[ENGINES[TSEL->eng_req]->knob[0]];
     /* (FASE 8) the MACROS page is another page with four knobs, and the sweeps above turn every page's: the macros
      * start from 0 here, as the test's own M1 does, instead of from whatever a sweep left in them */
@@ -11096,31 +11113,32 @@ static int test_organic(void)
      * 600 ms, and the menu sweep above walks that setting -- and only a layer that OPENED latches on release: at
      * 560 ms a 600 ms setting left the layer unopened, so nothing latched and the release opened the LFO page
      * instead. 900 ms opens it whatever the setting is. */
+    /* (v3.3.40) SIX CHECKS, NOT ONE. This was a single `ok` with six terms and, when it went red, the line said
+     * nothing about which term held: the state had to be printed and read from a whole build. Each term is its own
+     * check now, named after what it asks, so a red points at the term. */
     btn_down(B_LFO); frames(900);
     btn_up(B_LFO); frames(300);
-    ok &= mac_latch && !ui.layer;                  /* LFO held, let go: latched (its cards drawn, no layer open) */
+    bad += check("MACRO: LFO held, let go: latched, no layer open (its cards on the knobs)", mac_latch && !ui.layer);
     macro_v[0] = 0;
     turn(EN_K1, 5);
-    ok &= macro_v[0] == 5 && TSEL->p[ENGINES[TSEL->eng_req]->knob[0]] == cut;   /* (M1, not the sound's KNOB 1) */
+    bad += check("MACRO: M1 on the cards writes macro 0, not the sound's KNOB 1",
+                 macro_v[0] == 5 && TSEL->p[ENGINES[TSEL->eng_req]->knob[0]] == cut);
     go_page(GR_ADSR); frames(64);
     turn(EN_K2, 1);
-    ok &= mac_latch && macro_v[1] == 1;            /* on another page too */
+    bad += check("MACRO: latched on another page too (M2 reached from ADSR)", mac_latch && macro_v[1] == 1);
     press(B_LFO); frames(400);
     /* (3.3.39) ONE CLICK, NOT TWO. This press used to drop the latch and do nothing else, so the section only came
      * back on a second press -- the owner's report: holding LFO left the UI on the cards and a quick LFO was needed to
      * recover. The release is a page tap now. */
-    ok &= !mac_latch && str_eq(cur_page()->title, "LFO");
+    bad += check("MACRO: LFO again drops the latch", !mac_latch);
+    bad += check("MACRO: and leaves its page up, in one click", str_eq(cur_page()->title, "LFO"));
     go_home(); frames(64);
     turn(EN_K1, 1);
-    ok &= macro_v[0] == 5;
     /* (v3.3.40) THE WAIT IS THE QUIET TIME. The layer that opened let go, and KNOB 1..4 drop their turns for
      * LY_QUIET_MS (250 ms) after it (ui_layer.c layer_knobs_quiet): at 64 ms this M1 turn went nowhere and the
      * check read macro 0. 300 ms is that window, not a guess. */
-    if (!ok)                                          /* the state the check failed on, named: a red that says only
-                                                       * "FAIL" costs a whole build to read */
-        printf("  MACRO state: latch %d layer %u title %s hold %u allowed %d m %u %u %u %u\n", mac_latch, ui.layer,
-               cur_page()->title, settings_hold, layer_allowed(), macro_v[0], macro_v[1], macro_v[2], macro_v[3]);
-    bad += check("MACRO: LFO held, let go: latched (M1..M4 on the knobs, any page); LFO again: off AND its page, one click", ok);
+    bad += check("MACRO: back on HOME, KNOB 1 is M1 again and keeps its 5", macro_v[0] == 5);
+    ok = 1;                                           /* the named checks above carry the verdict now */
     ui_power_on();
     for (k = 0; k < NTRK; k++)
         for (j = 0; j < 12u; j++)
@@ -12294,19 +12312,25 @@ static int test_hold_nav(void)
     uint32_t i;
     for (i = 0; i < 6u; i++) {
         char what[112];
-        int ok;
         const char *lbl = name[i];
         ui_power_on();
         go_title("ARP"); frames(80);
         btn_down(held[i]); frames(800); btn_up(held[i]); frames(160);
-        ok = !ui.ly && !ui.layer && !mac_latch && !ui.menu && !ui.confirm;   /* nothing left holding the screen */
+        /* (v3.3.40) FOUR CHECKS, AND THE LATCH IS LFO'S. This was one `ok` that asked `!mac_latch` of every
+         * button, so LFO -- whose hold latches its cards by design, the MACRO layer, and whose release keeps
+         * them -- could never pass, and the line did not say which term it was. Each term is named now, and
+         * the latch is expected exactly where the feature puts it. */
+        snprintf(what, sizeof what, "HOLD %s: let go leaves no layer, menu or dialog holding the screen", lbl);
+        bad += check(what, !ui.ly && !ui.layer && !ui.menu && !ui.confirm);
+        snprintf(what, sizeof what, "HOLD %s: the latch left after the release is LFO's and nobody else's", lbl);
+        bad += check(what, mac_latch == (held[i] == B_LFO));
         press(B_LFO);                                                       /* one tap: LFO's own screen */
-        ok &= !mac_latch && !ui.menu && !ui.confirm && str_eq(cur_page()->title, "LFO");
+        snprintf(what, sizeof what, "HOLD %s: one tap of LFO lands its page and drops the latch", lbl);
+        bad += check(what, !mac_latch && !ui.menu && !ui.confirm && str_eq(cur_page()->title, "LFO"));
         press(B_GLO);                                                       /* and another section, still one tap */
-        ok &= !mac_latch && !ui.menu && !ui.confirm &&
-              (cur_page()->fam != FAM_ARP);                                 /* GLO left the ARP section */
-        snprintf(what, sizeof what, "HOLD %s: let go, the screen is the page's again and one tap navigates (LFO, GLO)", lbl);
-        bad += check(what, ok);
+        snprintf(what, sizeof what, "HOLD %s: and one tap of GLO leaves the ARP section", lbl);
+        bad += check(what, !mac_latch && !ui.menu && !ui.confirm &&
+                           (cur_page()->fam != FAM_ARP));                 /* GLO left the ARP section */
     }
     return bad;
 }
