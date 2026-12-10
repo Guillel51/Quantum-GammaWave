@@ -169,10 +169,13 @@ static __attribute__((noinline)) void phase_harm(int32_t *out, uint32_t n, int32
         out[i] = softclip((out[i] * (4096 + hara * 24)) >> 12);
 }
 
-/* nza is constant at each call site (0 on the normal path, xamt on the NOISE one), so the compiler
- * removes the NOISE branch and its per-sample state from the normal loop. */
-static __attribute__((always_inline)) void phase_render_impl(track_t *t, voice_t *v, int32_t *out, uint32_t n,
-                                                            const vmod_t *m, int32_t nza)
+/* (ETAPA 5) ONE COPY OF THE LOOP. nza used to be a constant at each call site (0 on the normal path, xamt on the
+ * NOISE one) with the body at always_inline, so the same PHASE loop existed twice in the image: 890 B of XIP for
+ * one test per sample, which is not what the DSP spends its time on. As a real function the loop is carried once
+ * and nza comes in a register; the output is the same sample for sample (the NOISE branch, the clamp and the
+ * noise state are still there, just tested at run time). */
+static __attribute__((noinline)) void phase_render_impl(track_t *t, voice_t *v, int32_t *out, uint32_t n,
+                                                        const vmod_t *m, int32_t nza)
 {
     const int16_t *p = t->p;
     uint32_t w1 = (uint32_t)p[P_E0] & 15u, w2 = (uint32_t)p[P_E1], i;   /* (ETAPA 4) 15u: wave 8 (SYNC) is here */
@@ -275,24 +278,10 @@ static __attribute__((always_inline)) void phase_render_impl(track_t *t, voice_t
     v->s[7] = dcy;
 }
 
-/* (FASE 2) CHARACTER NOISE has its own path: the normal phase loop then has no branch, no noise
- * state and no clamp per sample (the old cost), while this path keeps the same work it had. */
-static __attribute__((noinline)) void phase_render_noise(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    int32_t hara = xamt(t->p, 0);
-    phase_render_impl(t, v, out, n, m, xamt(t->p, 1));
-    if (hara)
-        phase_harm(out, n, hara);
-}
-
 static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     int32_t hara = xamt(t->p, 0);
-    if (xamt(t->p, 1)) {
-        phase_render_noise(t, v, out, n, m);
-        return;
-    }
-    phase_render_impl(t, v, out, n, m, 0);
+    phase_render_impl(t, v, out, n, m, xamt(t->p, 1));
     if (hara)
         phase_harm(out, n, hara);
 }
