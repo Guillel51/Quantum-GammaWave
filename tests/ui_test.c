@@ -11092,7 +11092,11 @@ static int test_organic(void)
     /* (FASE 8) the MACROS page is another page with four knobs, and the sweeps above turn every page's: the macros
      * start from 0 here, as the test's own M1 does, instead of from whatever a sweep left in them */
     macro_v[0] = macro_v[1] = macro_v[2] = macro_v[3] = 0;
-    btn_down(B_LFO); frames(560); btn_up(B_LFO); frames(64);
+    /* (ETAPA 1) A HOLD ABOVE EVERY HOLD TIME. The MACRO layer opens at HOLD_MS[settings_hold] -- 300, 400, 500 or
+     * 600 ms, and the menu sweep above walks that setting -- and only a layer that OPENED latches on release: at
+     * 560 ms a 600 ms setting left the layer unopened, so nothing latched and the release opened the LFO page
+     * instead. 900 ms opens it whatever the setting is. */
+    btn_down(B_LFO); frames(900); btn_up(B_LFO); frames(64);
     ok &= mac_latch && !ui.layer;                  /* LFO held, let go: latched (its cards drawn, no layer open) */
     macro_v[0] = 0;
     turn(EN_K1, 5);
@@ -11108,6 +11112,10 @@ static int test_organic(void)
     go_home(); frames(64);
     turn(EN_K1, 1);
     ok &= macro_v[0] == 5;
+    if (!ok)                                          /* the state the check failed on, named: a red that says only
+                                                       * "FAIL" costs a whole build to read */
+        printf("  MACRO state: latch %d layer %u title %s hold %u allowed %d m %u %u %u %u\n", mac_latch, ui.layer,
+               cur_page()->title, settings_hold, layer_allowed(), macro_v[0], macro_v[1], macro_v[2], macro_v[3]);
     bad += check("MACRO: LFO held, let go: latched (M1..M4 on the knobs, any page); LFO again: off AND its page, one click", ok);
     ui_power_on();
     for (k = 0; k < NTRK; k++)
@@ -12321,6 +12329,12 @@ int main(void)
             bad += test_hold_nav();
             if (bad) printf("ui: hold_nav: %d FAILED\n", bad);
             else printf("ui: hold_nav: all passed\n");
+            return bad ? 1 : 0;
+        }
+        if (only && !strcmp(only, "organic")) {      /* (ETAPA 1) the MACRO section on its own, like the two above */
+            bad += test_organic();
+            if (bad) printf("ui: organic: %d FAILED\n", bad);
+            else printf("ui: organic: all passed\n");
             return bad ? 1 : 0;
         }
         if (only && !strcmp(only, "dice_all")) {

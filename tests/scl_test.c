@@ -319,8 +319,12 @@ static void ruler_tests(void)
     ti = trk_index(TSEL) % NTRK;
     scl_sel_clear(ti);
     draw(S_SCL_CHORD);
+    /* (ETAPA 1) THE ROW THE CHIPS OWN. This read ay - 1 - hh + 7 = 61, a row the chip (54..66) shares with the hint
+     * an EMPTY hand draws -- "TAP THE KEYS OR A PROG STEP" occupies 52..61 -- so the baseline carried glyph ink that a
+     * picked chord paints over, and four letters read as four chips on semitones the chord has not. +11 is the chip's
+     * own lower band, below the hint whatever the hand holds. */
     for (iv = 0; iv < 12; iv++)
-        before[iv] = host_screen[((int32_t)graph_y() + ay - 1 - hh + 7) * 240 + scl_ruler_x(iv)];
+        before[iv] = host_screen[((int32_t)graph_y() + ay - 1 - hh + 11) * 240 + scl_ruler_x(iv)];
     scl_toggle(ti, 0);
     scl_toggle(ti, 4);
     scl_toggle(ti, 7);
@@ -328,7 +332,7 @@ static void ruler_tests(void)
     draw(S_SCL_CHORD);
     for (iv = 0; iv < 12; iv++) {
         int want = iv == 0 || iv == 4 || iv == 7 || iv == 11;
-        uint16_t now = host_screen[((int32_t)graph_y() + ay - 1 - hh + 7) * 240 + scl_ruler_x(iv)];
+        uint16_t now = host_screen[((int32_t)graph_y() + ay - 1 - hh + 11) * 240 + scl_ruler_x(iv)];
         if (want && now == before[iv])
             wrong++;                                     /* a chord tone with no chip on its semitone */
         if (!want && now != before[iv])
