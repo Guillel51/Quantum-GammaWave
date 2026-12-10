@@ -402,18 +402,26 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             ed_str(ENGINES[i]->name, 8);
         ed_b(NTRK);                                       /* v3 */
         ed_b(CHAIN_ROWS);                                  /* v6 */
-        ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());             /* tagged preferences v1: commands 34..38 */
-        ed_b(0x4d); ed_b(1); ed_b(MOTION_MAX); ed_b(1); /* motion + chance v1 */
-        ed_b(0x42); ed_b(1); ed_b(3); /* bounded full-backup read + restore */
-        ed_b(0x46); ed_b(1); ed_b(FM6_NFACTORY); ed_b(0);   /* FM6 patches: cmds 68..71 (no bank since 1.0.3) */
-        ed_b(0x53); ed_b(1); ed_b(3);   /* live sync: bit 0 WATCH while on keeps the shadow, bit 1 no RELOAD echo */
-        ed_b(0x50); ed_b(1); ed_b(3);   /* FM6 patches v2: bit 0 no bank (SLOT F1..F8, 8 OWN), bit 1 user preset
-                                         * patches (FM6 target 3, backup id 9) */
-        ed_b(0x4E); ed_b(1); ed_b(ED_MENU_N);   /* MENU settings: cmds 72, 73; the items MENU_DESC offers */
-        ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
-        ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
-        ed_b(0x56); ed_b(1); ed_b(FM6_NBANK);   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank: cmds 74..77, SLOT 9..40 */
-        ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
+        /* (ETAPA 5) THE CAPABILITY LIST IS A TABLE, NOT 32 CALL SITES. Every `ed_b` here is a constant into r0 and
+         * a call (8 B or more on pi32v2); the tags and their versions never change at run time, so they live in one
+         * const table and one loop writes the same bytes in the same order. */
+        ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());           /* tagged preferences v1: commands 34..38 */
+        {
+            static const uint16_t CAP_B[] = {
+                0x4d, 1, MOTION_MAX, 1,       /* motion + chance v1 */
+                0x42, 1, 3,                   /* bounded full-backup read + restore */
+                0x46, 1, FM6_NFACTORY, 0,     /* FM6 patches: cmds 68..71 (no bank since 1.0.3) */
+                0x53, 1, 3,                   /* live sync: bit 0 WATCH keeps the shadow, bit 1 no RELOAD echo */
+                0x50, 1, 3,                   /* FM6 patches v2: no bank (SLOT F1..F8, 8 OWN), user patches */
+                0x4E, 1, ED_MENU_N,           /* MENU settings: cmds 72, 73; the items MENU_DESC offers */
+                0x52, 1, 4,                   /* RATCH: a step's ratchet (1..4 hits) after its chance */
+                0x4C, 1, 1,                   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
+                0x56, 1, FM6_NBANK,           /* FM6's voice bank: cmds 74..77, SLOT 9..40 */
+                0x4A, 1, 1,                   /* 'J': this is JIANT (the web installer writes over it) */
+            };
+            for (i = 0; i < sizeof CAP_B / sizeof CAP_B[0]; i++)
+                ed_b(CAP_B[i]);
+        }
         break;
     case ED_GET:
     case ED_SET:
