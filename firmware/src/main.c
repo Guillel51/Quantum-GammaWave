@@ -139,7 +139,13 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
     char *d;
     uint32_t y = 6u, u, us, s, ss;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
-    draw_text_line(0, 4, 240, &AF_M, page ? "BRANCH TRACE" : "GAMMAWAVE CRASH", UI_CRASH_INK, UI_CRASH_BG, 1);
+    /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
+     * any ELF: the addresses fell between instructions of the one CI built, so the firmware on the unit was not that
+     * one, and there was no way to tell from the photo which one it was. FELUCCA_VERSION is already in the image (the
+     * splash prints it), so naming it here costs one ap() and no new string: the title of page 1 now carries it, and
+     * `crash` on the console prints the same title. */
+    d = ap(b, "CRASH " FELUCCA_VERSION);
+    draw_text_line(0, 4, 240, &AF_M, page ? "BRANCH TRACE" : b, UI_CRASH_INK, UI_CRASH_BG, 1);
     y = 28u;
     if (!page) {
         d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));

@@ -693,6 +693,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_report" tests/crash_report_test.c -lm
     run "CRASH REPORT: the cause's priority, the vector and reset names, the six words, the log ring, the stack scan" \
         "$OUT/crash_report"
+    # (FASE 7 2026-12-10) THE REPORT MUST SAY WHICH BUILD DREW IT: a photo of page 2 could not be resolved against
+    # any ELF because nothing on it named the firmware. The title now carries FELUCCA_VERSION; this holds it.
+    run "CRASH TITLE: the report's first page names the build (FELUCCA_VERSION), not a fixed title" \
+        python3 tests/crash_title_test.py
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
         -o "$OUT/churn" tests/churn_test.c -lm
     UBSAN_OPTIONS=halt_on_error=1 run "CHURN: engine + preset + voice mode + FX model + MIDI churn under held notes, ASan/UBSan strict, structure and samples checked" \

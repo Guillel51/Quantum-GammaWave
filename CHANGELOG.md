@@ -1,3 +1,15 @@
+## v3.3.41 — el reporte de fallo dice qué versión lo dibujó
+
+Lo que cambia cuando usás el FM-1.
+
+**La pantalla roja se identifica.** El título de la primera página pasó de `GAMMAWAVE CRASH` a
+`CRASH v3.3.41`: la versión ya viajaba en el binario (el arranque la imprime), así que nombrarla en el reporte
+no agrega texto. Hacía falta: el fallo del 2026-12-10 no se pudo resolver contra ningún ELF porque no había forma
+de saber, desde la foto, qué firmware estaba instalado.
+
+**Los tests de pantalla siguen iguales.** El barrido de píxeles compila con una versión fija desde v3.3.40, así
+que subir la versión ya no mueve un solo frame.
+
 ## v3.3.40 — temas más oscuros, arranque sin golpe y letras con volumen
 
 Lo que cambia cuando usás el FM-1.
