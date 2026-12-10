@@ -3121,17 +3121,23 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
     int32_t x0 = PANEL_X0 + 4, mid = 40, amp = 16, i, k, half = 108;   /* two cycles of the master */
     int32_t sub = 127 - clamp(t->p[P_LN1], 0, 127), pm = 0;   /* P_LN1 is a percentage read backwards */
     uint32_t minc = 65536u / 108u, sinc;               /* master phase, 16 bits a cycle */
-    if (r16 < 16) r16 = 16;
+    uint16_t shad = ux_mix(T_BG, c, 28), mstr = ux_mix(T_SURF, c, 45);   /* the trace's two inks, mixed once */
+    uint16_t body = ux_mix(T_BG, c, 15);               /* SUB's body, once (it used to be mixed a column) */
+    /* (no clamp on r16: (16 + 0) * (16 + 0) >> 4 is 16, so the `if (r16 < 16)` that stood here could not fire) */
     sinc = (uint32_t)r16 * 65536u / (16u * 108u);
     cv_num_r(228, 3, &AF_S, r16 / 16, "x", sy ? T_ACCENT : T_DIM, T_SURF);
     /* (this phase) THE SYNCHRONISATION HAS ITS REFERENCES. The page drew two saws and a reset rule and nothing that
-     * said what they were synchronised TO: now the master's cycle carries a phase grid (a tick every quarter of the
-     * cycle, four across the width) with a lit marker at the reset, so the moment osc 2 is restarted is a line the
-     * eye can follow, and the slave trace has the shadow its own depth casts. The SUB below keeps its sine and adds
-     * the level as a lit body under it, so the knob that sets it moves a quantity and not only a number. */
+     * said what they were synchronised TO: now the master's cycle carries a phase grid (four ticks a cycle) with a lit
+     * marker at the reset, so the moment osc 2 is restarted is a line the eye can follow, and the slave trace has the
+     * shadow its own depth casts. The SUB below keeps its sine and adds the level as a lit body under it, so the knob
+     * that sets it moves a quantity and not only a number. */
     cv_rect(x0, mid, half * 2, 1, T_RAISE);
-    for (k = 0; k < 8; k++)                            /* the phase grid: eight eighths of the master's cycle */
+    for (k = 0; k < 8; k++) {                          /* the phase grid: the tick an octave in (k 4) is the reset
+                                                        * rule's, drawn below over it, so it is not drawn twice */
+        if (k == 4)
+            continue;
         cv_rect(x0 + k * (half * 2 / 8), mid - amp, 1, amp * 2 + 1, T_GRID);
+    }
     for (k = 0; k < 2; k++) {                          /* osc 1's saw, and osc 2's reset with each cycle */
         int32_t xs = x0 + k * half, py = mid, py2 = mid;
         uint32_t mp = 0, sp = 0;
@@ -3139,8 +3145,8 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
             int32_t ym = mid - (32768 - (int32_t)(mp & 0xFFFFu)) * amp / 32768;
             int32_t ys = mid - (32768 - (int32_t)(sp & 0xFFFFu)) * amp / 32768;
             if (i) {
-                cv_line_t(xs + i - 1, py2 + 3, xs + i, ys + 3, ux_mix(T_BG, c, 28), 3);   /* the slave's shadow */
-                cv_line_t(xs + i - 1, py, xs + i, ym, ux_mix(T_SURF, c, 45), 1);
+                cv_line_t(xs + i - 1, py2 + 3, xs + i, ys + 3, shad, 3);   /* the slave's shadow */
+                cv_line_t(xs + i - 1, py, xs + i, ym, mstr, 1);
                 cv_line_t(xs + i - 1, py2, xs + i, ys, c, 2);
             }
             py = ym;
@@ -3156,7 +3162,8 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
     for (i = 0; i <= half * 2; i++) {
         int32_t y = 88 - osc_sine((uint32_t)i * sinc) * (sub * 14 / 127) / 32768;
         if (i) {
-            cv_rect(x0 + i, y + 1, 1, 96 - y, ux_mix(T_BG, c, 15));   /* its body: the level as volume */
+            if (y < 96)                                     /* a body with a height; at the floor there is none */
+                cv_rect(x0 + i, y + 1, 1, 96 - y, body);    /* its body: the level as volume */
             cv_line_t(x0 + i - 1, pm, x0 + i, y, sub ? c : T_RAISE, sub ? 2 : 1);
         }
         pm = y;
