@@ -800,9 +800,11 @@ static __attribute__((noinline)) void sysex_byte(uint8_t b)
     if (usb.sx_len < sizeof usb.sysex)
         usb.sysex[usb.sx_len++] = b;
     if (b == 0xF7) {
-        uint32_t i, ok = usb.sx_len == 6u;
-        for (i = 0; ok && i < 6u; i++)
-            ok = usb.sysex[i] == UBOOT_KEY[i];
+        /* (v3.3.40) THE SIX BYTES ARE ONE CALL. The loop walked the frame and the table byte by byte, which the
+         * target compiler turns into a counted loop of compares -- the largest single block in this file for a
+         * six-byte equality. memcmp is already linked (libc, 24 B) and is used elsewhere in the tree: same six
+         * bytes compared, same answer, without the loop. */
+        uint32_t ok = usb.sx_len == 6u && !memcmp(usb.sysex, UBOOT_KEY, 6u);
         if (ok)
             usb.uboot_req = 1;
 #if FELUCCA_ANNOUNCE
