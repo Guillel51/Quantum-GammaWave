@@ -166,16 +166,12 @@ static void layer_arm(uint32_t pressed, uint32_t now)
     uint32_t l;
     if (ui.ly)
         return;
-    if (!pressed)                                   /* (v3.3.40) A FRAME WITH NOTHING PRESSED ARMS NOTHING. This is
-                                                     * called every frame, and the two lines that close the MACRO
-                                                     * latch ask whether THIS frame's press is LFO's: on the frame
-                                                     * after the release there is no press at all, so `!(pressed &
-                                                     * LFO)` was true and the latch set by layer_let_go() died one
-                                                     * frame after it was made. The cards never stayed, M1..M4 went
-                                                     * to the page, and the owner's "one click, not two" could not
-                                                     * work: the click that should close them opened nothing. */
-        return;
-    if (mac_latch && !(pressed & ly_bit(LAYER_MACRO))) {   /* (3.3.39) any other press: the MACRO cards go and the
+    /* (v3.3.40) A FRAME WITH NOTHING PRESSED ARMS NOTHING. This is called every frame, and the checks below ask
+     * whether THIS frame's press is LFO's: on the frame after the release there is no press at all, so
+     * `!(pressed & LFO)` was true and the latch that layer_let_go() had just set died one frame after it was
+     * made. The cards never stayed, M1..M4 went to the page, and "one click, not two" could not work: the click
+     * that should close them opened nothing. `pressed &&` in each check is the whole fix, with no new branch. */
+    if (pressed && mac_latch && !(pressed & ly_bit(LAYER_MACRO))) {   /* (3.3.39) any other press: the MACRO cards go and the
                                                           * button's own page tap does the rest (see below) */
         mac_latch = 0;
         ui.force = 1;
@@ -194,7 +190,7 @@ static void layer_arm(uint32_t pressed, uint32_t now)
      * screen, and only a quick LFO press -- which turned the latch off and did nothing else -- brought it back.
      * Now a press of any button drops the latch, and LFO's own press drops it and stays a plain page tap, so the
      * section opens on the release of that same click (one click, not two) and the page is drawn again at once. */
-    if (mac_latch && (pressed & ly_bit(LAYER_MACRO))) {
+    if (pressed && mac_latch && (pressed & ly_bit(LAYER_MACRO))) {
         mac_latch = 0;
         ui.force = 1;
         return;                                         /* no arm: the release is the page tap, not a swallow */
