@@ -52,7 +52,11 @@ static void seq_reset(track_t *t, uint32_t slen)
     /* (v3.3.40) THE HOLD QUEUE IS PART OF THE STATE A CASE STARTS FROM. rdq[].on counts the presses of a recorded
      * group still down, and the earlier cases press notes they never release: three of them were still counted
      * when F's single note-off arrived, so rec_release read "the group is not closed" and the case failed on
-     * state the case before it left. The firmware clears it on STOP (seq.c); a case starts as if stopped. */
+     * state the case before it left. seq_stop() does not clear the count today (a key held over STOP sends no
+     * note-off), and clearing it there was measured at +2 288 B of .text: the store shifts the code and the
+     * linker's branch relaxation extends branches across the whole image (XIP code 469 680 -> 471 968 B, RAM
+     * code reach 9 420 -> 7 132 B). A case starts as if stopped; the firmware-side clear is a follow-up with
+     * that cost written next to it. */
     memset(rdq, 0, sizeof rdq);
     t->step[0] = (step_t){ .note = { 60, 0, 0, 0 }, .n = 1, .time = ST_NOTE, .vel = 100 };
 }
