@@ -103,7 +103,7 @@ def main():
     lines.append("};")
     lines.append("")
     out_path = Path(__file__).resolve().parent.parent / "firmware" / "src" / "ui_signature.h"
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    out_path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print(f"Wrote {out_path} ({len(strokes)} strokes, {sig_n} points)")
 
 if __name__ == "__main__":

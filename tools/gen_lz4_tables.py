@@ -156,7 +156,7 @@ def pack_names(raw, dest):
     lines.append(f"static const char PN_EXC_CH[PN_NEXC ? PN_NEXC : 1] = {{")
     lines.append("    " + " ".join(f"{b}," for _, b in exc) if exc else "    0,")
     lines.append("};")
-    (dest / "preset_names.h").write_text("\n".join(lines) + "\n")
+    (dest / "preset_names.h").write_text("\n".join(lines) + "\n", newline="\n")
     return len(raw), len(packed), longest
 
 
@@ -214,7 +214,7 @@ def main(argv):
     for i in range(0, len(flat), 16):
         lines.append("    " + " ".join(f"0x{b:02X}," for b in flat[i:i + 16]))
     lines.append("};")
-    (dest / "lz4_tables.h").write_text("\n".join(lines) + "\n")
+    (dest / "lz4_tables.h").write_text("\n".join(lines) + "\n", newline="\n")
     print("gen_lz4_tables: " + ", ".join(f"{s} {z}->{c}" for s, z, c in meta)
           + f" ({sum(z - c for _, z, c in meta)} B of XIP before the decoder)")
 

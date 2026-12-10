@@ -4636,7 +4636,9 @@ static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t 
         return;
     }
     {   /* (v1.11) the pop-up's five rows are the pop-up's: painted by its band, not here (see graph_preset_pop) */
-        int32_t pop = ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1700u;
+        int32_t pop = ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u;   /* the HUD's own
+                                                        * window; at 1 700 the rows stayed skipped after the card
+                                                        * had gone (ui_render --regions, case A) */
     for (row = -3; row <= 3; row++) {
         int32_t y = LIST_Y(row + 3), x1 = 212;
         if (pop && row >= -2 && row <= 2) continue;

@@ -174,8 +174,26 @@ check("static const uint8_t PL_POKE[NPL] = {PK_SPIN, PK_SWELL, PK_RIPPLE, PK_SLI
       "each body is bound to its own reaction (PL_POKE)")
 check("ui.frame - pl_poke_t[i]" in body(being, "pl_age"),
       "a reaction is a function of the frame it was touched, not an accumulator")
-check("gw_ring_clip" in being and "sys_line" in body(being, "gw_ring_clip"),
+# (v3.3.41) THE SHAPE MOVED, THE PROPERTY DID NOT. gw_ring_clip was a function with its own copy of the 24-segment
+# ring; the two copies became one gw_ring whose only difference is the line primitive, and gw_ring_clip is now the
+# macro that passes the bay's clipped one. The old probe asked for a body named gw_ring_clip and could only fail.
+# What must hold is that the ring goes through the clip: the macro names sys_line, gw_ring calls the primitive it is
+# given, and that primitive drops any point outside the bay instead of painting it over the panel's border.
+ring_macro = re.search(r"#define\s+gw_ring_clip\([^)]*\)\s*gw_ring\([^)]*sys_line\)", being)
+ring_body = body(being, "gw_ring")
+sysline = body(being, "sys_line")
+check(ring_macro is not None and "line(px, py" in ring_body and "line(mx, my" in ring_body,
       "the touch's rings are clipped by the bay, not painted over the panel")
+check(all(s in sysline for s in ("x0 < sys_x0", "x0 > sys_x1", "y0 < sys_y0", "y0 > sys_y1",
+                                 "x1 < sys_x0", "y1 > sys_y1")),
+      "the bay's line drops a point outside the square on either end (a clamped line would join the wrong place)")
+pset = body(being, "sys_pset")
+srect = body(being, "sys_rect")
+check(all(s in pset for s in ("x >= sys_x0", "x <= sys_x1", "y >= sys_y0", "y <= sys_y1")) and
+      all(s in srect for s in ("sys_x0", "sys_y0", "sys_x1 + 1", "sys_y1 + 1")),
+      "the bay's point and box take the same clip, so no particle writes outside the 91 x 55 px square")
+check("sys_x0 = (int16_t)(x0 + 1)" in being and "sys_y1 = " in being,
+      "the clip's square is the bay the frame was drawn in, not a constant of the body")
 deep = body(being, "gw_viz_deep")
 vizbody = body(graph, "graph_home_viz")
 check("gw_viz_deep(ui_viz_q)" in vizbody, "the visualizer draws the deep field")

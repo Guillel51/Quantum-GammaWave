@@ -235,7 +235,7 @@ def main(path):
     for name, v in BANK:
         L += [f"    {{/* {name} */", c_rows(pack(v)) + "},"]
     L += ["};"]
-    Path(path).write_text("\n".join(L) + "\n")
+    Path(path).write_text("\n".join(L) + "\n", newline="\n")
     print(f"fm6 patches: {len(PATCHES)}, bank {len(BANK)} -> {path}")
 
 

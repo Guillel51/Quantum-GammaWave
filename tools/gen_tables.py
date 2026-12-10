@@ -182,7 +182,7 @@ def main(path):
     L += arr("TANH_Q15", "int16_t", [int(32767 * math.tanh(i / 256 * 2)) for i in range(257)])
     L += fm6_tables()
     L += wt_tables()
-    Path(path).write_text("\n".join(L) + "\n")
+    Path(path).write_text("\n".join(L) + "\n", newline="\n")
 
 
 # FM6 (src/fm6_core.c, a C port of msfa, Apache-2.0): the tables msfa built with double math at start-up,

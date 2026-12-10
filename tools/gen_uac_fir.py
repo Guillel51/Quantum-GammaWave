@@ -66,7 +66,7 @@ def main():
     for p in range(L // 2):
         lines.append("    {" + ", ".join(str(int(v)) for v in tab[p]) + "},")
     lines.append("};")
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n", newline="\n")
     print(f"wrote {out}: {L // 2} x {N} taps, {L // 2 * N * (2 if QB <= 15 else 4)} B")
 
 

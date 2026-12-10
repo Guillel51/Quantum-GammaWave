@@ -156,7 +156,7 @@ def main():
         lines += [f"#define KNOB_{name}_R {r}",
                   ar.c_array(f"KNOB_{name}_COV", "uint8_t", list(pc), fmt="0x{:02x}"),
                   ar.c_array(f"KNOB_{name}_ANG", "uint8_t", ang), ""]
-    out.write_text("\n".join(lines))
+    out.write_text("\n".join(lines), newline="\n")
     table = len(rows) * 8
     print(f"keycaps: {len(rows)} pills, data {len(data)} B (Huffman, runs 0/5; {len(hc)} B of code) + table "
           f"{table} B; knob arcs {knob_bytes} B = {len(data) + len(hc) + table + knob_bytes} B -> {out}")

@@ -354,7 +354,7 @@ def main():
         print(f"face {f[0]}: {c['font']} {c['px']}px h{c['h']} base{c['asc']}  {c['glyphs']} glyphs x {c['phases']}  "
               f"data {c['data']} B + table {c['glyph_table']} B + kern {c['kern']} B ({c['pairs']} pairs) "
               f"= {c['total']} B   digit adv {c['adv_digit']:.2f}px")
-    Path(a.out).write_text("\n".join(out))
+    Path(a.out).write_text("\n".join(out), newline="\n")
     print(f"fonts total {total} B  -> {a.out}")
 
 
