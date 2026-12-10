@@ -1562,6 +1562,16 @@ static void seq_stop(void)
     for (i = 0; i < NTRK; i++) {
         seq_release(&trk[i]);
         trk[i].rh_n = 0;                           /* a recorded note held over the stop: as far as it got */
+        rdq[i].on = 0;                             /* (v3.3.40) THE HOLD QUEUE CLOSES WITH THE TRANSPORT. rdq[].on
+                                                    * counts the presses of a recorded group that are still down,
+                                                    * and rec_release only restores a tie or writes the held length
+                                                    * when the count reaches zero: a key held over STOP sends no
+                                                    * note-off, so the count stayed up and the next recording's
+                                                    * early release was ignored (SEQ HOLD, case F -- and the real
+                                                    * path is this one). NTRK == NPART (core.h), so this costs a
+                                                    * store in the loop that already walks every track: the extra
+                                                    * loop of 1e167607's variant cost +2 288 B of .text through
+                                                    * branch relaxation and failed the RAM reach gate. */
         trk[i].rat_left = 0;
         trk[i].arp_from = 0;
         trk[i].pulse_from = trk[i].jump_to = trk[i].rev = 0;

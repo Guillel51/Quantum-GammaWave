@@ -182,6 +182,42 @@ int main(void)
               t->step[0].time == ST_TIE && t->step[1].time != ST_TIE && t->step[12].time == ST_NOTE);
     }
 
+    /* ---- H. STOP with the key still down: the press count is the transport's, not the recording's ----
+     * The case above starts from seq_reset(), which clears rdq[] so the cases stay independent. That is the
+     * test's own state, not the firmware's: what this case proves is seq_stop() -- the path a STOP takes. A MIDI
+     * key held over the stop sends no note-off, rdq[].on stayed up, and the NEXT recording's early release saw
+     * "the group is not closed" and left step 1 as a TIE. No manual reset between the two halves here. */
+    {
+        uint32_t k;
+        int clear = 1;
+        seq_reset(t, 16u);
+        memset(t->step, 0, sizeof t->step);
+        song.playing = 1u;
+        t->seq_idx = 12u;
+        t->seq_pos = 0u;
+        midi_note_event(0u, 67u, 100u);                 /* note-on, never released */
+        for (k = 0u; k < 3u; k++)                       /* 13, 14, 15 */
+            seq_tick(t, div_samples(2u));
+        seq_stop();                                    /* the transport stops with the key down */
+        for (k = 0u; k < NPART; k++)
+            clear &= rdq[k].on == 0u;
+        check("H: STOP clears the pending presses (rdq[].on), so no group starts closed", clear);
+        memset(t->step, 0, sizeof t->step);             /* the next take, on the same stopped sequencer */
+        song.playing = 1u;
+        t->seq_idx = 12u;
+        t->seq_pos = 0u;
+        midi_note_event(0u, 64u, 100u);                 /* a new note, recorded from step 12 */
+        for (k = 0u; k < 5u; k++)                       /* 13, 14, 15, 0, 1 */
+            seq_tick(t, div_samples(2u));
+        midi_note_event(0u, 64u, 0u);                   /* note-off early in step 1: the group closes */
+        song.playing = 0u;
+        ties(t, 16u, &n_tie, &n_other);
+        check("H: after the stop, the next recording's early release still restores step 1",
+              n_tie == 4u && t->step[13].time == ST_TIE && t->step[14].time == ST_TIE &&
+              t->step[15].time == ST_TIE && t->step[0].time == ST_TIE && t->step[1].time != ST_TIE &&
+              t->step[12].time == ST_NOTE && t->step[12].note[0] == 64u);
+    }
+
     /* ---- G. persistence: the crossing note is what the project stores and what loads back ---- */
     {
         project_t a, c;
