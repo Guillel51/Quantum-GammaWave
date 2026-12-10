@@ -118,8 +118,36 @@ Desglose de la resta: `AF_S_DATA_B` 8 920 + `KC_DATA_B` 1 982 + `AI16_DATA_B` 1 
 mide en µs en el lugar del cambio de página, nunca por muestra ni por cuadro. Alto riesgo de parpadeo si el mapa
 de caras de una página está mal: por eso la prueba es el barrido completo de 7 505 frames, idéntico.
 
-**Decisión.** No aplicado. Es la propuesta de mayor margen de todo el informe, pero toca el decodificador de
-glifos y necesita su ronda de medición en `target.yml` y el barrido idéntico. Va primero en la próxima sesión.
+**Decisión original.** No aplicado en esa sesión. Abajo está lo que pasó cuando se intentó.
+
+## P1, medido en `target.yml`: se revirtió, con los números
+
+La forma posible de P1 resultó ser otra: liberar una cara no devuelve bytes, porque el arreglo sigue reservado. Para
+que la ventana baje, dos o más blobs tienen que **compartir memoria**. Se probaron cuatro variantes sobre los tres
+blobs que se leen copiando un registro (FM6_ROMBANK 1 408, FM6_FACTORY 1 024, DM_PAT 928), cada una con su build
+AC791N real.
+
+| intento | qué cambió | `.data+.bss` | POOL | XIP libre | módulos |
+|---|---|---:|---:|---:|---|
+| 1 | los 3 blobs en un arena de 1 408 B, `switch` por blob | 94 092 → **92 144** (−1 948) | 311 200 | 6 938 → 6 826 (−112) | `core` −38 FAIL, `storage + ota` −10 FAIL |
+| 2 | igual, pero con tabla de offsets y un solo cuerpo | **92 144** (−1 948) | 311 200 | −76 | `core` +18 ok, `storage + ota` −10 FAIL |
+| 3 | el banco de voces vuelve a su arreglo; arena de 1 024 B para los otros dos | **93 168** (−924) | 311 200 | −104 | `core` −8 FAIL, `storage + ota` −6 FAIL |
+| 4 | igual, con el test inline y una expansión fría | **93 168** (−924) | 311 200 | −104 | `core` −18 FAIL, `storage + ota` −6 FAIL |
+
+**Lo que sí se midió:** el arena baja `.data+.bss` entre **924 y 1 948 B** y no toca el POOL, el XIP del paquete, el
+REACH ni el LOWBUF. La caída es real y reproducible.
+
+**Por qué se revirtió igual.** Los dos módulos que toca el cambio están en su cap exacto antes de empezar:
+`core + unattributed` venía con **+8 B** y `storage + ota` con **0 B**. El acceso al arena cuesta entre 76 y 112 B de
+XIP repartidos ahí (la lectura de un arreglo pasa a ser una llamada que devuelve el puntero), así que cualquier
+variante deja uno o dos caps en rojo. Un cap rojo bloquea el release, y recuperar 924 B de RAM a costa de bloquear
+el release es el mismo problema que esta fase vino a cerrar. Se revirtió en `16ce945c`, con el árbol en el estado
+anterior y todas las ventanas como estaban.
+
+**Lo que queda para reintentarlo bien:** primero hay que liberar unos 150 B de XIP en `core + unattributed` y en
+`storage + ota` (el gate de margen ya avisa que están en el límite), y recién después mover estos blobs. La otra
+forma, sin código nuevo en esos módulos, es expandir en el punto de dibujo con un puntero fijo por página; pide el
+mapa de caras por página que describe P1 y no se intentó.
 
 ## P2 — `persist_saved` (612 B): de copia a huella
 
