@@ -793,6 +793,33 @@ static uint32_t proj_packed_size(const project_t *q)
     }
     return n;
 }
+/* (FASE 8 2026-12-10) LOS BLOQUES OPCIONALES DE DOS LETRAS, CON UNA SOLA COPIA. El proyecto escribe su cola
+ * como pares ('D','S'), ('D','L'), ('D','X'): cada uno se salta cuando todos sus bytes son cero y se copia entero
+ * cuando alguno no lo es. Eran tres bloques de escritura y tres de lectura, iguales byte a byte salvo el par y la
+ * dirección, y `storage + ota` estaba en su cap. Estas dos funciones hacen el trabajo, y el formato no cambia: mismo
+ * par, mismo orden, mismos bytes, solo que ahora hay una copia del código en vez de tres. */
+static uint32_t proj_opt_put(uint8_t *b, uint32_t pos, char t0, char t1, const void *src, uint32_t n)
+{
+    const uint8_t *s = (const uint8_t *)src;
+    uint32_t i;
+    for (i = 0; i < n && !s[i]; i++)
+        ;
+    if (i == n)
+        return pos;                                /* all zero: the block is not written (as before) */
+    b[pos++] = (uint8_t)t0;
+    b[pos++] = (uint8_t)t1;
+    memcpy(b + pos, src, n);
+    return pos + n;
+}
+
+static uint32_t proj_opt_get(const uint8_t *b, uint32_t pos, uint32_t room, char t0, char t1, void *dst, uint32_t n)
+{
+    if (pos + 2u + n > room || b[pos] != (uint8_t)t0 || b[pos + 1u] != (uint8_t)t1)
+        return pos;                                /* absent (an older project): the field keeps its zero */
+    memcpy(dst, b + pos + 2u, n);
+    return pos + 2u + n;
+}
+
 static int proj_pack(project_store_t *out, const project_t *q)
 {
     uint8_t *b = out->raw; uint32_t pos = 68u, t, i; uint32_t magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum, mlen;
@@ -859,20 +886,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
     b[pos++] = 'S'; b[pos++] = 'L';                     /* (0.6.3) the SLICER's globals (biased bytes) */
     for (i = 0; i < G_SL_N; i++)
         b[pos++] = (uint8_t)(clamp(q->g[G_SLMODE + i], -64, 127) + 64);
-    for (i = 0; i < sizeof q->dx_snd && !q->dx_snd[i]; i++)
-        ;
-    if (i < sizeof q->dx_snd) {                         /* (0.6.48) the kit's SENDs, when one is set */
-        b[pos++] = 'D'; b[pos++] = 'S';
-        memcpy(b + pos, q->dx_snd, sizeof q->dx_snd);
-        pos += sizeof q->dx_snd;
-    }
-    for (i = 0; i < sizeof q->dx_lay && !q->dx_lay[i]; i++)
-        ;
-    if (i < sizeof q->dx_lay) {                         /* (0.6.49) the kit's LAYERs and FEEDBKs */
-        b[pos++] = 'D'; b[pos++] = 'L';
-        memcpy(b + pos, q->dx_lay, sizeof q->dx_lay);
-        pos += sizeof q->dx_lay;
-    }
+    pos = proj_opt_put(b, pos, 'D', 'S', q->dx_snd, sizeof q->dx_snd);   /* (0.6.48) the kit's SENDs */
+    pos = proj_opt_put(b, pos, 'D', 'L', q->dx_lay, sizeof q->dx_lay);   /* (0.6.49) its LAYERs and FEEDBKs */
     if (proj_fg_used(q)) {                              /* (0.6.52) FUGUE's heads */
         b[pos++] = 'F'; b[pos++] = 'G';
         memcpy(b + pos, q->fugue, sizeof q->fugue);
@@ -890,14 +905,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                      * two values, so a project from before 4.0 loads as it did */
         b[pos++] = (uint8_t)clamp(q->g[G_DPING], 0, 1);
     }
-    for (i = 0; i < sizeof q->dx_mdl && !q->dx_mdl[i]; i++)
-        ;
-    if (i < sizeof q->dx_mdl) {                         /* (1.0-GW) the kit's MODELs and CLIPs, when one is set (last:
-                                                         * a firmware before it reads the rest as it did) */
-        b[pos++] = 'D'; b[pos++] = 'X';
-        memcpy(b + pos, q->dx_mdl, sizeof q->dx_mdl);
-        pos += sizeof q->dx_mdl;
-    }
+    /* (1.0-GW) the kit's MODELs and CLIPs, when one is set (last: a firmware before it reads the rest as it did) */
+    pos = proj_opt_put(b, pos, 'D', 'X', q->dx_mdl, sizeof q->dx_mdl);
     {
         uint32_t any = 0;                               /* (FASE 8) the matrix's slots 5..8, when one is set */
         for (t = 0; t < NTRK; t++)
@@ -1133,14 +1142,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     }
     memset(q->dx_snd, 0, sizeof q->dx_snd);
     memset(q->dx_lay, 0, sizeof q->dx_lay);
-    if (pos + 2u + sizeof q->dx_snd <= room && b[pos] == 'D' && b[pos + 1u] == 'S') {   /* (0.6.48) the kit's SENDs */
-        memcpy(q->dx_snd, b + pos + 2u, sizeof q->dx_snd);
-        pos += 2u + sizeof q->dx_snd;
-    }
-    if (pos + 2u + sizeof q->dx_lay <= room && b[pos] == 'D' && b[pos + 1u] == 'L') {   /* (0.6.49) its LAYERs */
-        memcpy(q->dx_lay, b + pos + 2u, sizeof q->dx_lay);
-        pos += 2u + sizeof q->dx_lay;
-    }
+    pos = proj_opt_get(b, pos, room, 'D', 'S', q->dx_snd, sizeof q->dx_snd);   /* (0.6.48) the kit's SENDs */
+    pos = proj_opt_get(b, pos, room, 'D', 'L', q->dx_lay, sizeof q->dx_lay);   /* (0.6.49) its LAYERs */
     memset(q->fugue, 0, sizeof q->fugue);
     if (pos + 2u + sizeof q->fugue <= room && b[pos] == 'F' && b[pos + 1u] == 'G') {   /* (0.6.52) FUGUE's heads */
         uint32_t k;
