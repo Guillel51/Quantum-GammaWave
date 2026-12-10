@@ -20,6 +20,10 @@ afirmación de hardware, y cada número medido del ELF real de CI.
 `firmware/src/main.c` dibujaba el título fijo `GAMMAWAVE CRASH`. Ahora compone `CRASH ` + `FELUCCA_VERSION`, la
 misma cadena que el arranque ya imprime, así que no entra texto nuevo al binario: entra una llamada a `ap()`.
 
+**Costo medido:** XIP 577 368 → **577 380 B**, es decir **+12 B** (artefacto `ac791n-4a82f6d4`), declarado en
+`tests/margin_baseline.json` con `--allow-growth XIP=12`. Ningún módulo se pasó de su cap y el gate por módulo dio
+`ok`. RAM, POOL, LOWBUF y NOINIT no se movieron.
+
 - Misma línea, misma fuente (`AF_M`), mismo color y misma duración de página. Un fallo nunca se dibuja como
   operación normal.
 - Regresión: `tests/crash_title_test.py` (lee la fuente, corre en cualquier host) está wireado en
