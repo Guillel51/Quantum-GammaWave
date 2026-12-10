@@ -412,7 +412,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     # cuyo dibujo no habia cambiado: la re-base pedia un dispatch a mano antes de poder publicar. Este binario compila
     # con un token fijo, del mismo largo que una version real para no mover el layout: el baseline solo cambia cuando
     # cambia el dibujo. ui_test.c y las herramientas de captura siguen con la version de verdad.
-    FV_SWEEP="v9.9.99"
+    FV_SWEEP=$(python3 -c "import sys; sys.path.insert(0, 'tests'); import ui_pixels; print(ui_pixels.SWEEP_VERSION)")
     $CC -O1 -w $UISTACK "-DFELUCCA_VERSION=\"$FV_SWEEP\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render" tests/ui_render.c -lm
     rm -rf build/ui_new/ppm           # (FASE 5) from empty: a frame left by an older run cannot stand in for one the
     mkdir -p build/ui_new/ppm build/ui_slot   # sweep failed to write, so the pixel gate below sees exactly this run's

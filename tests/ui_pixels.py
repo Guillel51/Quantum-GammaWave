@@ -27,6 +27,12 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
+# (2026-12-10) THE SWEEP'S VERSION IS NOT THE TREE'S. tests/run_tests.sh compiles ui_render with this token instead
+# of FELUCCA_VERSION, so a bump no longer rewrites the about and splash frames and the baseline does not need a
+# re-record before every release. It keeps the shape and the length of a real version so the layout does not move.
+SWEEP_VERSION = "v9.9.99"
+
+
 def tree_version():
     """the version the firmware carries, from the one place that defines it (felucca.c FELUCCA_VERSION)."""
     src = (HERE.parent / "firmware" / "src" / "felucca.c").read_text(errors="ignore")
@@ -89,7 +95,7 @@ def main():
         # the version, so every bump moves them: v3.3.6 bumped and the baseline stayed at v3.3.5, and the host
         # suite failed listing 63 frames whose pixels nobody had touched. The stamp names the version instead, and
         # the comparison below refuses a baseline recorded for another one.
-        ver = tree_version()
+        ver = SWEEP_VERSION
         LIST.write_text("# %s\n" % (ver or "unknown")
                         + "".join("%s %s\n" % (n, now[n]) for n in sorted(now)), newline="\n")
         print("ui pixels: %d frames recorded in %s" % (len(now), LIST.name))
@@ -101,11 +107,11 @@ def main():
     changed = sorted(n for n in now if n in old and old[n] != now[n])
     gone = sorted(n for n in old if n not in now)
     new = sorted(n for n in now if n not in old)
-    ver = tree_version()
+    ver = SWEEP_VERSION
     if ver and stamp and stamp != ver:
-        print("ui pixels: the baseline was recorded with %s and the tree carries %s -- the about and splash "
-              "frames print the version, so they move with every bump; run 'ui_pixels.py --update' in the same "
-              "commit as the bump" % (stamp, ver))
+        print("ui pixels: the baseline was recorded with %s and the sweep compiles %s -- the about and splash "
+              "frames print the version, so they move with the sweep's token; run 'ui_pixels.py --update' in the "
+              "same commit as the change to it" % (stamp, ver))
         return 1
     if not (changed or gone or new):
         print("ui pixels: %d frames identical to the baseline" % len(now))
