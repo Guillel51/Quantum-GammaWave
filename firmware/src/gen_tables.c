@@ -151,8 +151,8 @@ static const uint8_t DM_PAT[116][8] = {
     {0x08, 0x08, 0x88, 0x08, 0x08, 0x08, 0x88, 0x88},
 };
 #else
-uint8_t *lz4_dm(void);                 /* (FASE 6/P1) lz4_tab.c: the grids share the arena with two other blobs */
-#define DM_PAT ((const uint8_t (*)[8])lz4_dm())
+uint8_t *lz4_arena_get(uint32_t which); /* (FASE 6/P1) lz4_tab.c: blob 3, the grids, shares the arena */
+#define DM_PAT ((const uint8_t (*)[8])lz4_arena_get(3u))
 #endif
 
 static const uint8_t DRUM_MAP[][8] = {

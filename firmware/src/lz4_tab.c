@@ -181,32 +181,27 @@ void lz4_boot_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
  * que la proxima expansion puede pisar. */
 void lz4_tables_need(void);
 
-static const uint8_t *lz4_arena_of(uint8_t which)
+/* LA TABLA ES UN ARREGLO, NO UN switch: el codigo de cada caso se pagaba dos veces en XIP (el gate de modulo lo
+ * vio: core + unattributed -38 y storage + ota -10) por 1 948 B de RAM. Con la tabla y UN solo cuerpo, los tres
+ * lectores son la misma funcion con un indice. */
+static const uint16_t LZ4_ARENA_OFF[3] = {
+    0,
+    (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN),
+    (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN + LZ4_AI12_CLEN + LZ4_AI16_CLEN
+               + LZ4_KC_CLEN + LZ4_DS_CLEN),
+};
+static const uint16_t LZ4_ARENA_CLEN[3] = { LZ4_FM6_CLEN, LZ4_FM6F_CLEN, LZ4_DM_CLEN };
+
+uint8_t *lz4_arena_get(uint32_t which)                 /* 1: FM6 ROM bank, 2: factory patches, 3: drum grids */
 {
-    if (lz4_arena_has == which)
-        return lz4_arena;
-    lz4_tables_need();
-    switch (which) {
-    case 1:
-        if (LZ4_FM6_CLEN)
-            lz4_expand(lz4_arena, LZ4_TAB_BLOB, LZ4_FM6_CLEN);
-        break;
-    case 2:
-        if (LZ4_FM6F_CLEN)
-            lz4_expand(lz4_arena, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN, LZ4_FM6F_CLEN);
-        break;
-    default:
-        if (LZ4_DM_CLEN)
-            lz4_expand(lz4_arena, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
-                       + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN, LZ4_DM_CLEN);
-        break;
+    if (lz4_arena_has != which) {
+        lz4_tables_need();
+        if (LZ4_ARENA_CLEN[which - 1u])
+            lz4_expand(lz4_arena, LZ4_TAB_BLOB + LZ4_ARENA_OFF[which - 1u], LZ4_ARENA_CLEN[which - 1u]);
+        lz4_arena_has = (uint8_t)which;
     }
-    lz4_arena_has = which;
     return lz4_arena;
 }
-uint8_t *lz4_rom_bank(void) { return (uint8_t *)lz4_arena_of(1); }   /* 1 408 B, one packed bank per read */
-uint8_t *lz4_factory(void) { return (uint8_t *)lz4_arena_of(2); }    /* 1 024 B, factory patches */
-uint8_t *lz4_dm(void) { return (uint8_t *)lz4_arena_of(3); }          /* 928 B, the drum grids */
 
 /* (FASE 7) THE FACE'S BITMAPS ARE .bss NOW, so anything that decodes a glyph needs them up. voices_boot() brings
  * them, but a harness that draws text without going through it (tests/text_ref_test, ui_nav_test, theme_test,
