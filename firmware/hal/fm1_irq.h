@@ -159,8 +159,6 @@ void fm1_fault_c(uint32_t *f)
     fm1_crash.uptime_ms = *(volatile uint32_t *)0x10804u / 24000u;   /* TIMER4 since boot */
     for (i = 0; i < 4u; i++)
         fm1_crash.etm[i] = FM1_ETM_PC(i);
-    for (i = 0; i < 8u; i++)
-        fm1_fault_r[i] = f[i];                     /* (FASE 6) the faulting context's r0..r7, for the screen */
     fm1_crash.early = fm1_crash.uptime_ms < 3000u ? early + 1u : 0u;
     fm1_crash.core = fm1_cnum();                       /* (FASE 3/9) the exception's own core */
     fm1_crash.stage = fm1_dbg_stage();                 /* where the main loop was, as a WDT reset leaves it */

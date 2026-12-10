@@ -52,18 +52,30 @@ El rótulo `CFG` de la captura no es del árbol actual: la línea imprime `PSR .
 `bce2848d` (antes de v2.30.0) y nunca existió sin la `I`. Se toma como lectura de la foto (la `I` pegada al borde)
 y no como diferencia de versión.
 
-## 3. Lo que se instrumentó en esta fase
+## 3. La instrumentación: medida y retirada
 
-`.noinit` está **exactamente** en su límite (15 696 B = `proj_slot` 15 360 + diagnósticos 336), así que el registro
-`fm1_crash_t` no puede crecer: los campos nuevos habrían roto una ventana sin margen. Se agregó, en `.bss` (que
-tiene 4 224 B libres), `fm1_fault_r[8]` con r0..r7 del marco de la excepción, y la página 1 del reporte ahora
-muestra:
+Se agregó `fm1_fault_r[8]` en `.bss` (32 B, de los 4 224 libres) con r0..r7 del marco de la excepción, y la página 1
+del reporte pasó a mostrar `STACK OUT OF BOUNDS` cuando la marca de agua de la pila supera su tamaño, más una línea
+con `R0 .. R3`. `.noinit` no creció: está exactamente en 15 696 B (15 360 de `proj_slot` + 336 de diagnósticos).
 
-- `STACK OUT OF BOUNDS` cuando la marca de agua de la pila supera su propio tamaño (la firma de un desborde).
-- `R0 .. R3` del contexto que falló, en hexadecimal.
+**Se retiró, y el motivo está medido.** El build AC791N del commit `d5ca2018` (run `target.yml` 48585260794) falló el
+gate por módulo:
 
-No se eliminó ninguna línea existente, no se cambió el mecanismo de detección y el reporte sigue terminando en
-reset. Coste: 32 B de `.bss` y el código de dos líneas en `main.c`.
+```
+    core + unattributed      60540 /  60400 B    -140  FAIL
+```
+
+El código de las dos líneas cuesta **148 B de XIP** en el módulo `core + unattributed`, que venía con **8 B** de
+margen. La ventana de código no puede pagar esa instrumentación sin recuperar bytes en ese mismo módulo, y no se
+mueve un cap ni se traslada un costo entre módulos para taparlo. Los tres archivos volvieron al estado de
+`d5ca2018^`: el reporte sigue como estaba, con la captura de `.bss` fuera.
+
+**Cómo entra en la próxima ronda, sin crecer:** reemplazar la línea `EVT n` de la página 2 (un contador que ya se
+puede leer en `BOOT` de la página 1) por la línea de registros, que reusa su misma llamada de dibujo. Esa versión
+se estima en **+40 B** en vez de +148 y entra con el margen que quede; se mide en `target.yml` antes de decir
+nada más. La captura en `.bss` (`fm1_fault_r`) es gratis en espacio y vuelve con ella.
+
+Lo que sí queda de esta fase es la investigación de §2 y el desglose de RAM de `docs/RAM_SYMBOLS_2026-12-10.md`.
 
 ## 4. Lo que falta, y por qué se dice
 
