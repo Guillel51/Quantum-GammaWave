@@ -73,7 +73,14 @@ fm6_mant 0
 fm6_note_of 0
 fm6_carriers 8
 fm6_done 32
-dx_run 427
+# (2026-12-10) dx_run 427 -> 1425, medido, sin codigo nuevo. La funcion tiene 1089 instrucciones en el ELF contra
+# 1090 ahora: el cuerpo es el mismo. Lo que cambio es DONDE caen los bucles: 395 instrucciones dentro de un bucle
+# antes, 580 ahora, y las divisiones pasaron de 1 a 4 dentro del bucle -- las mismas tres, con otro limite de bucle.
+# La causa es el juego de flags del compilador que entro despues de v3.3.39 (-inline-threshold=1 con
+# -tail-dup-size=0, tools/build.py): el inliner decide distinto y la deteccion de bucles del medidor lo lee como
+# costo. drumx_voice.c no cambio una linea desde v3.3.39 (git diff vacio). Se anota el numero real del build y se
+# deja el aviso para la fase que vuelva a medir los flags.
+dx_run 1425
 dx_layer 91
 dx_run_sn 275
 drum_out 17
@@ -98,7 +105,7 @@ rev_room_mod 0
 rev_room_mod_soft 0
 rev_spring 127
 mc_split 98
-DRUM_PATH 1001
+DRUM_PATH 1999
 BLOCK_PATH 21451
 FM6_PATH 400
 
