@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 main = (ROOT / "firmware/src/main.c").read_text()
 hal = (ROOT / "firmware/hal/fm1_audio.h").read_text()
+audio = (ROOT / "firmware/src/audio.c").read_text()
 bad = []
 
 
@@ -52,6 +53,32 @@ if -1 not in (eng, unmute) and unmute < eng:
     bad.append("fm1_audio_init unmutes before the engine runs: the pop the 1.0.2 note fixed is back")
 if -1 not in (wait, unmute) and wait > unmute:
     bad.append("fm1_audio_init unmutes before the settle wait")
+
+# (FASE 4) The three guarantees the pop work rests on, none of them covered by an order alone. The codec's
+# DAC gets a settle window between the engine start and the unmute, and the wait has a floor: shortening it to
+# a handful of milliseconds is exactly the change that brings the step back, and it still passes an order test.
+SETTLE_MS = 20
+m = re.search(r"fm1_delay_ms\((\d+)\);\s*/\*[^*]*DAC[^*]*\*/\s*fm1__pc_out\(6, 1\);", hal)
+if wait >= 0 and not m:
+    bad.append("fm1_audio_init: no readable `fm1_delay_ms(N); /* ... */ fm1__pc_out(6, 1);` pair before the unmute")
+elif m and int(m.group(1)) < SETTLE_MS:
+    bad.append(f"fm1_audio_init settles {m.group(1)} ms, under the {SETTLE_MS} ms the codec's DAC needs: "
+               "the pop comes back and an order check would not see it")
+
+# audio_init must not re-arm the fade: it ran 25 ms of blocks and spent the ramp behind the still-muted amp.
+init_body = audio[audio.find("void audio_init("):]
+init_body = init_body[:init_body.find("\n}")]
+# Setting boot_gain to 0 is fine (the ramp's position, not its permission); arming it is what spent the ramp.
+if re.search(r"boot_armed\s*=\s*1", init_body):
+    bad.append("audio_init re-arms the fade: 25 ms of its own blocks spend the ramp behind the muted amp")
+
+# The very first thing the bring-up does is mute the output stage; anything earlier would click.
+first_mute = hal.find("fm1__pc_out(6, 0);")
+first_on = hal.find("fm1__pc_out(0, 1);")
+if first_mute < 0:
+    bad.append("fm1_audio_init never mutes the output stage first")
+elif first_on >= 0 and first_mute > first_on:
+    bad.append("fm1_audio_init turns the codec on before muting the output stage")
 
 for label, i in (("hold", hold), ("init", init), ("arm", arm), ("engine", eng), ("settle", wait), ("unmute", unmute)):
     print(f"boot order: {label:8s} {'missing' if i < 0 else 'ok'}")
