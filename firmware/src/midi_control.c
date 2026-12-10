@@ -45,18 +45,20 @@ static uint32_t midi_targets(uint32_t ch)
 
 static void midi_expression(track_t *t, const midi_channel_t *c)
 {
-    int32_t range = ((int32_t)c->semis * 100 + c->cents) * 256 / 100;
-    if (drum_track(t))
+    int32_t range;
+    if (drum_track(t))                                 /* (v3.3.41) a drum has no bend: nothing to compute */
         return;
+    range = ((int32_t)c->semis * 100 + c->cents) * 256 / 100;
     midi_bend_target[trk_index(t)] = (int32_t)c->bend * range / (c->bend < 0 ? 8192 : 8191);
 }
 
 static void midi_expression_channel(uint32_t ch)
 {
     uint32_t i, mask = midi_targets(ch);
+    const midi_channel_t *c = midi_channel(ch);        /* (v3.3.41) fetched once, not once a part */
     for (i = 0; i < NPART; i++)
         if (mask & (1u << i))
-            midi_expression(&trk[i], midi_channel(ch));
+            midi_expression(&trk[i], c);
 }
 
 /* a MIDI note of track t sounds note */
@@ -209,7 +211,8 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
 #define MIDI_LEARN_MAX 8u
 static uint8_t midi_learn_arm;
 #define MIDI_MAP midi_learn_map                      /* (core.h) cc + 1 (0 = empty), then the parameter id */
-static void midi_map_keep(void) { midi_map_req = 1u; }   /* project.c: the settings write, transport stopped */
+#define midi_map_keep() (midi_map_req = 1u)   /* (v3.3.41) project.c: the settings write, transport stopped; a macro,
+                                               * because it is one store and project.c does not need a copy of it */
 static uint32_t midi_find(uint32_t cc)
 {
     uint32_t i;

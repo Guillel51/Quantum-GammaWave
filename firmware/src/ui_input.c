@@ -2198,18 +2198,13 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
     enc_drop();
 }
 
-static void ui_input_frame(void)
+/* (v3.3.41) THE HOUSEKEEPING OF THE FRAME, ON ITS OWN. Four blocks that run once a frame and touch nothing the buttons
+ * do -- the reverb slots' two faces, the retired-engine conversion, the DIGITAL conversion and FX LATCH -- sat at the top
+ * of ui_input_frame, which the compiler compiles as one 31 KB body: separating them gives the frame's own registers back
+ * to the buttons. The order, the statics and the side effects are the frame's, unchanged. */
+static void ui_housekeep(void)
 {
-    uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
-    if (pfx_bank_force) {                            /* A#4 long: redraw the FX map at once */
-        pfx_bank_force = 0;
-        ui.force = 1;
-    }
-    uint32_t home, rec, seq, save;
-    uint32_t oct;
-    uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
-    int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
-    fm6_poll();                                         /* FM6: PTCH turned -> its patch */
+    uint32_t k;
     {   /* (JIANT 0.6.5) RESO's PITCH and FOLW live in PRE's and DAMP's slots: into RESO a ROOM's values become theirs
          * (DAMP past FOLW's T6: OFF; PRE past 14: 14), out of it the reverb's own defaults back */
         static uint8_t rt0 = 0xFFu;
@@ -2244,10 +2239,12 @@ static void ui_input_frame(void)
         latch_was = latch_now;
         perf_latch_on = latch_now;                      /* (MENU > FX LATCH; a settings load sets it too) */
     }
-    fx_usb_fixed = (ui_prefs & PREF_USB_FIXED) != 0u;   /* (MENU > USB LEVEL: fx.c, audio.c) */
-    mo_lvl = (uint8_t)(midi_out_mode & 3u);             /* (0.6.72) MENU > MIDI OUT (seq.c) */
-    midi_pc_poll();                                     /* (0.6.72) PROGRAM CHANGE in: the sounds it asked for */
-    rp_apply();                                        /* (MENU > CLICK, CLICK LEVEL, COUNT-IN: click.c, seq.c) */
+}
+
+/* (v3.3.41) THE TWO TRACK-COUNT NOTICES, ALSO ON THEIR OWN (the frame's header and its buttons do not read them). */
+static void ui_housekeep_tracks(void)
+{
+    uint32_t k;
     {   /* (0.6.55) TRACKS 6 -> 4 (MENU or GLO > SYSTEM) on T5 / T6: T4 selected (ALGORITHM stops there) */
         static uint8_t live0 = NTRK;
         if (trk_live < live0 && song.sel >= trk_live)
@@ -2259,7 +2256,7 @@ static void ui_input_frame(void)
          * people did not know why (at most every 4 s) */
         static uint8_t sel0 = 0xFFu, play0;
         static uint32_t said_ms;
-        uint32_t k, said = song.sel != sel0 && song.sel >= trk_live;
+        uint32_t said = song.sel != sel0 && song.sel >= trk_live;
         int quiet = !said_ms || fm1_ms - said_ms > 4000u;
         if (song.playing && !play0 && song.g[G_STRN]) {   /* (0.6.45) PLAY with every sequence moved: say so (it
                                                          * looked like a bug: notes lower than the roll shows) */
@@ -2282,6 +2279,26 @@ static void ui_input_frame(void)
         sel0 = song.sel;
         play0 = song.playing;
     }
+}
+
+static void ui_input_frame(void)
+{
+    uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
+    if (pfx_bank_force) {                            /* A#4 long: redraw the FX map at once */
+        pfx_bank_force = 0;
+        ui.force = 1;
+    }
+    uint32_t home, rec, seq, save;
+    uint32_t oct;
+    uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
+    int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
+    fm6_poll();                                         /* FM6: PTCH turned -> its patch */
+    ui_housekeep();
+    fx_usb_fixed = (ui_prefs & PREF_USB_FIXED) != 0u;   /* (MENU > USB LEVEL: fx.c, audio.c) */
+    mo_lvl = (uint8_t)(midi_out_mode & 3u);             /* (0.6.72) MENU > MIDI OUT (seq.c) */
+    midi_pc_poll();                                     /* (0.6.72) PROGRAM CHANGE in: the sounds it asked for */
+    rp_apply();                                        /* (MENU > CLICK, CLICK LEVEL, COUNT-IN: click.c, seq.c) */
+    ui_housekeep_tracks();
     if (!ui.menu)
         usb_serial_apply();                             /* (MENU > USB SERIAL: when the menu has closed) */
     if (scr_input(pressed, notes))                      /* MENU > SCREEN OFF: dark, or the wake gesture: swallowed */
