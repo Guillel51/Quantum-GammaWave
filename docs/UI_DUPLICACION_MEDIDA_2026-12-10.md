@@ -46,3 +46,11 @@ es una decisión visual.
 
 `usb + midi` es la ventana más barata de cerrar: `midi_event` (1 000 B) y sus vecinas suman 4 246 B y el cap está
 42 B por encima. `ui` es la cara: exige trabajo de dibujo, no de estructura.
+
+## 4. La vía del descriptor, acotada (2026-12-10)
+
+`draw_columns` llama a `draw_column` en **96 sitios** con siete argumentos cada uno. De ellos, solo **21** pasan
+únicamente los valores por defecto (`unit` vacío, sin galga, `ICON_AUTO`), y de esos 21 solo 9 usan `VAL(c)`.
+Un envoltorio `draw_col(c, label, val, vc)` ahorra tres preparaciones de argumento por sitio: **unos 200 B**,
+no los 530 que hacen falta. La idea quedó medida y descartada como solución única; sirve como suma pequeña el día
+que otra reduce el resto.
