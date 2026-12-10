@@ -162,6 +162,24 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         d = ap(b, "STK "); d = api(d, (int32_t)s); d = ap(d, "/"); d = api(d, (int32_t)ss);
         d = ap(d, "  USED "); api(d, (int32_t)(ss ? (s * 100u) / ss : 0u)); ap(d, "%");
         draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        if (ss && s > ss) {   /* (FASE 6) the run's high-water mark is past the stack's own size: the fault that
+                               * brought the unit here is a stack overflow, and the frame's sp below the base is
+                               * how it is told apart from an ordinary bad read */
+            draw_text_line(0, y, 240, &AF_S, "STACK OUT OF BOUNDS", UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        }
+        {   /* (FASE 6) r0..r3 OF THE FAULTING CONTEXT. A bad pointer is carried in r0/r1 and its base in r4, and the
+             * page had no register at all: this is the one line that turns "INVALID BUS" into an address. Read from
+             * fm1_fault_r (hal/fm1_crash.h), which the handler fills from its own frame. */
+            uint32_t k;
+            b[0] = 0, d = b;
+            for (k = 0; k < 4u; k++) {
+                d = ap(d, "R"); *d++ = (char)('0' + k); *d++ = ' ';
+                d = apx(d, fm1_fault_r[k]);
+                *d++ = ' ';
+            }
+            *(d - 1) = 0;
+            draw_text_line(0, 208, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+        }
         d = ap(b, "BOOT "); d = api(d, (int32_t)c->count); d = ap(d, "  UP "); d = api(d, (int32_t)c->uptime_ms / 1000);
         d = ap(d, "s  EARLY "); api(d, (int32_t)c->early);
         draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;

@@ -32,6 +32,14 @@ fm1_crash_t fm1_crash __attribute__((section(".noinit")));
 fm1_crash_t fm1_crash_log[FM1_CRASH_LOG] __attribute__((section(".noinit")));   /* the last ones, by `count` */
 uint32_t fm1_crash_log_ord __attribute__((section(".noinit")));
 
+/* (FASE 6) THE REGISTERS THE FAULT ITSELF CARRIED, kept apart from the record on purpose. .noinit is exactly
+ * at its 15 696 B (proj_slot 15 360 + these diagnostics), so growing fm1_crash_t by eight words would break a
+ * window with no margin at all -- the same reason FM1_CRASH_LOG sits at one record. These words are read by the
+ * red screen while the fault is being reported (firmware/src/main.c) and by nothing after the reboot, so they
+ * live in .bss, which has room. On a bad pointer the address is usually in r0/r1 and the base in r4, which is
+ * what a fault that reads off the end of a table leaves behind. */
+uint32_t fm1_fault_r[8];                     /* r0..r7 of the interrupted context */
+
 /* (FASE 3/9) ONE ENTRY PER CRASH OR HANG, so the red screen is not the only evidence: after a reboot the
  * console's `crash` still prints the last four (vec, pc, cause, the stage of the main loop, the stack). */
 static void fm1_crash_log_add(const fm1_crash_t *c)

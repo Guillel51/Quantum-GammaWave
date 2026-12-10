@@ -32,8 +32,17 @@ devuelve la página de LFO, sin necesidad de un segundo toque.
 
 **El ajuste de COLOR del menú aplica el tema al instante.** El color que ves es el que queda guardado.
 
+**El borde de las tarjetas se une al fondo, sin el escalón.** El degradado de cada tarjeta llegaba a su color más
+fuerte en la última fila y justo debajo estaba el fondo del tema: en los temas negros eso se veía como un salto.
+Ahora el último tramo del degradado se disuelve en el fondo. Medido en píxeles: el pie de la tarjeta pasa de
+RGB(106, 56, 49) a RGB(32, 16, 16) sobre negro en THERMAL. No lo vi en el panel físico.
+
+**La pantalla de error dice más.** Además de la causa, la traza y la pila, ahora muestra si la pila se salió de su
+tamaño y los cuatro primeros registros del instante del fallo, que es donde aparece la dirección que rompió algo.
+El registro del fallo no ocupa ni un byte más de RAM sin inicializar: hay una ventana que está justo en su límite.
+
 Los detalles técnicos y las medidas de este release, con sus números, están en
-`docs/NOTAS_TECNICAS_v3.3.40.md`.
+`docs/NOTAS_TECNICAS_v3.3.40.md` y en `docs/FASE6_ESTABILIDAD_2026-12-10.md`.
 
 ## v3.3.39 — el mapa de memoria con una sola verdad, y el build que vuelve a entrar
 
