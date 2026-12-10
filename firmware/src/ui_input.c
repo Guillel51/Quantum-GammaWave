@@ -2194,6 +2194,8 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
             }
         }
     }
+    ui.pg_down = 0;                   /* the dialog's frame ends as it did inside ui_input_frame */
+    enc_drop();
 }
 
 static void ui_input_frame(void)
