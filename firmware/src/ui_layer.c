@@ -166,6 +166,15 @@ static void layer_arm(uint32_t pressed, uint32_t now)
     uint32_t l;
     if (ui.ly)
         return;
+    if (!pressed)                                   /* (v3.3.40) A FRAME WITH NOTHING PRESSED ARMS NOTHING. This is
+                                                     * called every frame, and the two lines that close the MACRO
+                                                     * latch ask whether THIS frame's press is LFO's: on the frame
+                                                     * after the release there is no press at all, so `!(pressed &
+                                                     * LFO)` was true and the latch set by layer_let_go() died one
+                                                     * frame after it was made. The cards never stayed, M1..M4 went
+                                                     * to the page, and the owner's "one click, not two" could not
+                                                     * work: the click that should close them opened nothing. */
+        return;
     if (mac_latch && !(pressed & ly_bit(LAYER_MACRO))) {   /* (3.3.39) any other press: the MACRO cards go and the
                                                           * button's own page tap does the rest (see below) */
         mac_latch = 0;

@@ -11096,7 +11096,8 @@ static int test_organic(void)
      * 600 ms, and the menu sweep above walks that setting -- and only a layer that OPENED latches on release: at
      * 560 ms a 600 ms setting left the layer unopened, so nothing latched and the release opened the LFO page
      * instead. 900 ms opens it whatever the setting is. */
-    btn_down(B_LFO); frames(900); btn_up(B_LFO); frames(300);
+    btn_down(B_LFO); frames(900);
+    btn_up(B_LFO); frames(300);
     ok &= mac_latch && !ui.layer;                  /* LFO held, let go: latched (its cards drawn, no layer open) */
     macro_v[0] = 0;
     turn(EN_K1, 5);
