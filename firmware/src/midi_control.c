@@ -297,27 +297,22 @@ static void midi_control(uint32_t ch, uint32_t cc, uint32_t value)
     case 1:
         c->wheel = (uint8_t)value;
         break;
-    /* (v3.3.40) ONE PANIC, TWO CCs. 120 (All Sound Off, ignores the pedal) and 123 (All Notes Off, honours
-     * it) walked the same three loops with the same mask, twice: the switch carried two copies of the target
-     * walk and the track walk. One case now, with the one difference -- whether the pedal's notes are released
-     * through the normal note-off or killed on the spot -- taken by cc. Same order, same calls, same counts. */
-    case 120: case 123:
+    case 120:                                      /* All Sound Off: ignores the pedal */
         mask = midi_targets(ch);
-        if (cc == 123u)
-            for (i = 0; i < 128u; i++)
-                if (mn_get(ch, i))
-                    midi_note_event(ch, i, 0);
         for (i = 0; i < NTRK; i++)
-            if (mask & (1u << i)) {
-                if (cc == 120u) {
-                    midi_silence_track(i);
-                    continue;
-                }
-                if (!midi_track_held(i)) {
-                    trk_all_off(&trk[i]);
-                    trk[i].nheld = trk[i].arp_phys = trk[i].rh_n = 0;
-                    arp_forget(&trk[i]);
-                }
+            if (mask & (1u << i))
+                midi_silence_track(i);
+        break;
+    case 123:                                      /* All Notes Off: normal releases, honours pedal */
+        mask = midi_targets(ch);
+        for (i = 0; i < 128u; i++)
+            if (mn_get(ch, i))
+                midi_note_event(ch, i, 0);
+        for (i = 0; i < NTRK; i++)
+            if ((mask & (1u << i)) && !midi_track_held(i)) {
+                trk_all_off(&trk[i]);
+                trk[i].nheld = trk[i].arp_phys = trk[i].rh_n = 0;
+                arp_forget(&trk[i]);
             }
         break;
     case 121:                                      /* Reset All Controllers, keep bend sensitivity */
