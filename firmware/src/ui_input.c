@@ -2011,6 +2011,191 @@ static void ui_input(void)
     scale_link();                                       /* (JIANT 0.4) one scale for every melodic track (after the
                                                          * frame's edits) */
 }
+/* the dialog's keys: OCT- cancels, OCT+ does it, nothing else reacts. It was the longest branch inside
+ * ui_input_frame and it always ended in a return; on its own the dialog has its own registers (v3.3.40,
+ * an experiment on the pressure the single 31 KB function carried). */
+static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint32_t oct, uint32_t lkeys)
+{
+    uint32_t k;
+    int32_t s;
+
+    if (ui.confirm == CF_DICE_ALL)                  /* (TAKES v2) the reel's question first: OCT+ yes, OCT- no */
+        oct = gen_oct(oct);
+    if (oct & 2u) {
+        uint32_t kind = ui.confirm;
+        ui.confirm = 0;
+        ui.force = 1;
+        if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_DICE_ALL &&
+            !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && kind != CF_CLEAR_PROJ && !chain_busy())
+            undo_mark();                            /* (0.6.21) the music before a clear, INIT, RECALL, pattern */
+        if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
+            name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
+        } else if (kind == CF_OVR_USER) {
+            name_open(NK_USER_SAVE, ui.confirm_trk);
+        } else if (kind == CF_ERASE_USER) {
+            up_ui(1u, ui.confirm_trk);
+        } else if (dice_kind(kind)) {               /* (0.6.65) OK: the diced part stays */
+            ui_message(dk.msg);
+        } else if (kind == CF_DICE_ALL) {           /* (0.6.21) HOME + SELECT; (0.6.91) GEN: the piece from the
+                                                     * screen's settings, the screen stays (OCT+ again: another) */
+            if (!chain_busy()) { gen_press(); ui.confirm = CF_DICE_ALL; }
+        } else if (kind == CF_LOAD_PAT) {
+            pat_load_ui(&trk[ui.confirm_trk % NTRK], pat_pick());
+        } else if (kind == CF_CLEAR_MOTION) {
+            track_t *t = &trk[ui.confirm_trk % NTRK];
+            if (!chain_busy()) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
+        } else if (kind == CF_DEL_ROW) {
+            uint32_t r = ui.confirm_trk;
+            if (!chain_busy() && r < chain_config.count) {
+                for (; r + 1u < chain_config.count; r++) {
+                    chain_config.row[r] = chain_config.row[r + 1u];
+                    song_idx.scene[song_cur][r] = song_idx.scene[song_cur][r + 1u];   /* (its scene with it) */
+                }
+                memset(&song_idx.scene[song_cur][r], 0, sizeof(scene_t));
+                song_idx_touch();
+                chain_config.count--;
+                if (ui.song_row > chain_config.count) ui.song_row = chain_config.count;
+                ui_message("ROW DELETED");
+            }
+        } else if (kind == CF_CLEAR_PROJ) {         /* (1.2.1-GW, issue #22) SAVE > TOOLS 7 */
+            if (!chain_busy()) {
+                project_clear();
+                ui.song_row = 0;
+                ui_message("PROJECT CLEARED");
+            }
+        } else if (kind == CF_CLEAR_SONG) {
+            if (!chain_busy()) {
+                chain_defaults(&chain_config);
+                memset(song_idx.scene[song_cur], 0, sizeof song_idx.scene[song_cur]);
+                song_idx_touch();
+                ui.song_row = 0;
+                ui_message("SONG CLEARED");
+            }
+        } else if (kind == CF_CPU_TEST) {           /* (0.6.83) SAVE > TOOLS 6: the heaviest song (UNDO: back) */
+            if (!chain_busy()) {
+                cpu_test_song();
+                ui_message("CPU TEST: PRESS PLAY");
+            }
+        } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS 5: everything as at power-on */
+            if (!chain_busy()) {
+                undo_mark();
+                if (song.playing) transport_req = 2;
+                system_init();
+                ui_message("NEW PROJECT");
+            }
+        } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
+            if (!chain_busy()) {
+                uint32_t k;
+                for (k = 0; k < NTRK; k++) {
+                    load_begin(&trk[k], LOAD_PAT);
+                    track_defaults_steps(&trk[k]);
+                    motion_clear(&trk[k]);
+                    load_end(&trk[k]);
+                    latch_drop_req |= (uint8_t)(1u << k);   /* (the held / latched notes: events_block) */
+                }
+                memset(pfx_lane, 0, sizeof pfx_lane);
+                ui_message("ALL CLEARED");
+            }
+        } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
+            if (!chain_busy()) {
+                init_sound_of(TSEL, TSEL->eng_req);
+                if (drum_track(TSEL)) {
+                    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
+                    memset(dx_mot, 0, sizeof dx_mot);   /* (0.5.1: X-MOD off) */
+                    memset(dx_snd, 0, sizeof dx_snd);   /* (0.6.48: no SEND) */
+                    memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);   /* (0.6.49: the factory LAYERs) */
+                    memset(dx_mdl, 0, sizeof dx_mdl);   /* (1.0-GW: every sound CLASSIC) */
+                }
+                ui_message("SOUND INIT");
+            }
+        } else if (kind == CF_RECALL_SOUND) {       /* the section's stored sound (ui_layer.c EDIT) */
+            if (!chain_busy()) {
+                int sl = project_recall_slot();
+                if (sl < 0 || project_recall_sound((uint32_t)sl, song.sel)) ui_message("NOTHING SAVED");
+                else ui_message("SOUND RECALLED");
+            }
+        } else {
+            track_t *t = &trk[ui.confirm_trk % NTRK];
+            load_begin(t, LOAD_PAT);
+            track_defaults_steps(t);
+            load_end(t);
+            latch_drop_req |= (uint8_t)(1u << (t - trk));   /* and the latched chord (events_block) */
+            if (kind == CF_CLEAR_TRK) {
+                char b[12] = "1 CLEARED";
+                b[0] = (char)('1' + ui.confirm_trk);
+                ui_say("TRACK ", b);
+            } else {
+                {   /* (0.6.28) which track: the others play on (SEQ + REC clears them all) */
+                    char cb[16] = "T1 CLEARED";
+                    cb[1] = (char)('1' + ui.confirm_trk % NTRK);
+                    ui_say(cb, "");
+                    str_cpy(ui.msg2, "SEQ+REC: ALL TRACKS", sizeof ui.msg2);
+                }
+            }
+        }
+    } else if (oct & 1u) {
+        if (dice_kind(ui.confirm))                  /* (0.6.65) CANCEL: the part before the dice */
+            ui_message(dk_back(ui.confirm, ui.confirm_trk) ? "CAN'T UNDO" :
+                       ui.confirm == CF_DICE_SEQ ? "SEQ BACK" : ui.confirm == CF_DICE_LFO ? "LFO BACK" :
+                       ui.confirm == CF_DICE_FX ? "FX BACK" : "SOUND BACK");
+        ui.confirm = 0;
+        ui.force = 1;
+    } else if (dice_kind(ui.confirm) && panel_enc(EN_SELECT)) {   /* (0.6.65) SELECT again: another dice
+                                                     * (once a turn burst) */
+        part_dice(ui.confirm);
+    } else if (ui.confirm == CF_DICE_ALL) {         /* (0.6.91) GEN: KNOB 1..4 its settings; (1.0-GW) PRESETS its
+                                                     * pages, SELECT the genre, ALGORITHM the seed (a take while
+                                                     * playing); (0.6.97) PLAY runs and stops the transport */
+        for (k = 0; k < 4u; k++)
+            if ((s = panel_enc(EN_K1 + k)) != 0) gen_knob(k, s);
+        if ((s = panel_enc(EN_SELECT)) != 0) gen_select(s);
+        if ((s = panel_enc(EN_PRESET)) != 0) gen_reel_turn(s);   /* (1.0-GW) the TAKES reel */
+        if ((s = panel_enc(EN_ALGO)) != 0) gen_algo(s);
+        gen_layer(lkeys);                           /* (TAKES v2) OCT+ held on the reel: the keys */
+        gen_take_poll();
+        {   /* (TAKES v2) EDIT on the reel: delete the take (held: the takes not kept), a question first; on the SET
+             * page, the entry (held: nothing) */
+            static uint32_t ed_t0;
+            uint32_t e = btn_hold(&ed_t0, B_EDIT, now, 1);
+            if (gp.view == 2u) { if (e == BT_TAP) set_delete(); }
+            else if (gp.view && (e == BT_TAP || e == BT_HOLD)) gen_reel_edit(e == BT_HOLD);
+        }
+        if (gl.down_oct && (pressed & ~((1u << panel.btn[B_OCTUP]) | (1u << panel.btn[B_OCTDN]))))
+            gl.used = 1;                            /* (TAKES v2) a button with OCT+ down: no load when it is let go */
+        {   /* (TAKES v2) REC: a SET recorded while playing (its own tap: in a dialog the REC layer is dead); (NOW)
+             * SAVE on the settings and the reel: NOW kept as a take, with OCT+ held: a take's code typed (NAME) */
+            static uint32_t rc_t0, sv_t0;
+            uint32_t sv;
+            if (btn_hold(&rc_t0, B_REC, now, 0) == BT_TAP && gp.view != 2u) gen_reel_rec();
+            sv = btn_hold(&sv_t0, B_SAVE, now, 0);
+            if (sv == BT_TAP && gp.view != 2u) {
+                if (gl.down_oct) gen_code_enter();
+                else now_save();
+            } else if (gl.down_oct && ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u) && gp.view != 2u) {
+                gl.used = 1;                        /* (SAVE down with OCT+: its tap comes after OCT+ is let go) */
+            }
+        }
+        if (home == BT_TAP) {                       /* (0.7.0) HOME: done, from any GEN page (OCT-: back) */
+            ui.confirm = 0;
+            ui.force = 1;
+            go_home();
+        }
+        if (((pressed >> panel.btn[B_PLAY]) & 1u) && gp.view == 2u) {
+            set_toggle();                           /* (TAKES v2) the SET page: PLAY runs the SET */
+        } else if ((pressed >> panel.btn[B_PLAY]) & 1u) {
+            if (song.playing || chain_busy() || seq_counting()) transport_req = 2;
+            else {
+                if (gp.view == 1u && !reel_on_now && reel_cur < reel_n && reel_cur != reel_play && gen_reel_load()) {
+                    gp.sig = gen_sig();             /* (NOW) PLAY on a take's card: that take, then playing */
+                    gen_take_ms = 0;
+                }
+                if (live.mode) chain_play_ui();
+                else transport_req = 1;
+            }
+        }
+    }
+}
+
 static void ui_input_frame(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
@@ -2305,183 +2490,7 @@ static void ui_input_frame(void)
     if (save == BT_TAP && !ui.confirm)                  /* SAVE let go (not its layer's: that tap is layer_tap's) */
         open_family(FAM_SAVE);
     if (ui.confirm) {                                   /* OCT- cancels, OCT+ does it; nothing else reacts */
-        if (ui.confirm == CF_DICE_ALL)                  /* (TAKES v2) the reel's question first: OCT+ yes, OCT- no */
-            oct = gen_oct(oct);
-        if (oct & 2u) {
-            uint32_t kind = ui.confirm;
-            ui.confirm = 0;
-            ui.force = 1;
-            if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_DICE_ALL &&
-                !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && kind != CF_CLEAR_PROJ && !chain_busy())
-                undo_mark();                            /* (0.6.21) the music before a clear, INIT, RECALL, pattern */
-            if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
-                name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
-            } else if (kind == CF_OVR_USER) {
-                name_open(NK_USER_SAVE, ui.confirm_trk);
-            } else if (kind == CF_ERASE_USER) {
-                up_ui(1u, ui.confirm_trk);
-            } else if (dice_kind(kind)) {               /* (0.6.65) OK: the diced part stays */
-                ui_message(dk.msg);
-            } else if (kind == CF_DICE_ALL) {           /* (0.6.21) HOME + SELECT; (0.6.91) GEN: the piece from the
-                                                         * screen's settings, the screen stays (OCT+ again: another) */
-                if (!chain_busy()) { gen_press(); ui.confirm = CF_DICE_ALL; }
-            } else if (kind == CF_LOAD_PAT) {
-                pat_load_ui(&trk[ui.confirm_trk % NTRK], pat_pick());
-            } else if (kind == CF_CLEAR_MOTION) {
-                track_t *t = &trk[ui.confirm_trk % NTRK];
-                if (!chain_busy()) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
-            } else if (kind == CF_DEL_ROW) {
-                uint32_t r = ui.confirm_trk;
-                if (!chain_busy() && r < chain_config.count) {
-                    for (; r + 1u < chain_config.count; r++) {
-                        chain_config.row[r] = chain_config.row[r + 1u];
-                        song_idx.scene[song_cur][r] = song_idx.scene[song_cur][r + 1u];   /* (its scene with it) */
-                    }
-                    memset(&song_idx.scene[song_cur][r], 0, sizeof(scene_t));
-                    song_idx_touch();
-                    chain_config.count--;
-                    if (ui.song_row > chain_config.count) ui.song_row = chain_config.count;
-                    ui_message("ROW DELETED");
-                }
-            } else if (kind == CF_CLEAR_PROJ) {         /* (1.2.1-GW, issue #22) SAVE > TOOLS 7 */
-                if (!chain_busy()) {
-                    project_clear();
-                    ui.song_row = 0;
-                    ui_message("PROJECT CLEARED");
-                }
-            } else if (kind == CF_CLEAR_SONG) {
-                if (!chain_busy()) {
-                    chain_defaults(&chain_config);
-                    memset(song_idx.scene[song_cur], 0, sizeof song_idx.scene[song_cur]);
-                    song_idx_touch();
-                    ui.song_row = 0;
-                    ui_message("SONG CLEARED");
-                }
-            } else if (kind == CF_CPU_TEST) {           /* (0.6.83) SAVE > TOOLS 6: the heaviest song (UNDO: back) */
-                if (!chain_busy()) {
-                    cpu_test_song();
-                    ui_message("CPU TEST: PRESS PLAY");
-                }
-            } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS 5: everything as at power-on */
-                if (!chain_busy()) {
-                    undo_mark();
-                    if (song.playing) transport_req = 2;
-                    system_init();
-                    ui_message("NEW PROJECT");
-                }
-            } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
-                if (!chain_busy()) {
-                    uint32_t k;
-                    for (k = 0; k < NTRK; k++) {
-                        load_begin(&trk[k], LOAD_PAT);
-                        track_defaults_steps(&trk[k]);
-                        motion_clear(&trk[k]);
-                        load_end(&trk[k]);
-                        latch_drop_req |= (uint8_t)(1u << k);   /* (the held / latched notes: events_block) */
-                    }
-                    memset(pfx_lane, 0, sizeof pfx_lane);
-                    ui_message("ALL CLEARED");
-                }
-            } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
-                if (!chain_busy()) {
-                    init_sound_of(TSEL, TSEL->eng_req);
-                    if (drum_track(TSEL)) {
-                        memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-                        memset(dx_mot, 0, sizeof dx_mot);   /* (0.5.1: X-MOD off) */
-                        memset(dx_snd, 0, sizeof dx_snd);   /* (0.6.48: no SEND) */
-                        memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);   /* (0.6.49: the factory LAYERs) */
-                        memset(dx_mdl, 0, sizeof dx_mdl);   /* (1.0-GW: every sound CLASSIC) */
-                    }
-                    ui_message("SOUND INIT");
-                }
-            } else if (kind == CF_RECALL_SOUND) {       /* the section's stored sound (ui_layer.c EDIT) */
-                if (!chain_busy()) {
-                    int sl = project_recall_slot();
-                    if (sl < 0 || project_recall_sound((uint32_t)sl, song.sel)) ui_message("NOTHING SAVED");
-                    else ui_message("SOUND RECALLED");
-                }
-            } else {
-                track_t *t = &trk[ui.confirm_trk % NTRK];
-                load_begin(t, LOAD_PAT);
-                track_defaults_steps(t);
-                load_end(t);
-                latch_drop_req |= (uint8_t)(1u << (t - trk));   /* and the latched chord (events_block) */
-                if (kind == CF_CLEAR_TRK) {
-                    char b[12] = "1 CLEARED";
-                    b[0] = (char)('1' + ui.confirm_trk);
-                    ui_say("TRACK ", b);
-                } else {
-                    {   /* (0.6.28) which track: the others play on (SEQ + REC clears them all) */
-                        char cb[16] = "T1 CLEARED";
-                        cb[1] = (char)('1' + ui.confirm_trk % NTRK);
-                        ui_say(cb, "");
-                        str_cpy(ui.msg2, "SEQ+REC: ALL TRACKS", sizeof ui.msg2);
-                    }
-                }
-            }
-        } else if (oct & 1u) {
-            if (dice_kind(ui.confirm))                  /* (0.6.65) CANCEL: the part before the dice */
-                ui_message(dk_back(ui.confirm, ui.confirm_trk) ? "CAN'T UNDO" :
-                           ui.confirm == CF_DICE_SEQ ? "SEQ BACK" : ui.confirm == CF_DICE_LFO ? "LFO BACK" :
-                           ui.confirm == CF_DICE_FX ? "FX BACK" : "SOUND BACK");
-            ui.confirm = 0;
-            ui.force = 1;
-        } else if (dice_kind(ui.confirm) && panel_enc(EN_SELECT)) {   /* (0.6.65) SELECT again: another dice
-                                                         * (once a turn burst) */
-            part_dice(ui.confirm);
-        } else if (ui.confirm == CF_DICE_ALL) {         /* (0.6.91) GEN: KNOB 1..4 its settings; (1.0-GW) PRESETS its
-                                                         * pages, SELECT the genre, ALGORITHM the seed (a take while
-                                                         * playing); (0.6.97) PLAY runs and stops the transport */
-            for (k = 0; k < 4u; k++)
-                if ((s = panel_enc(EN_K1 + k)) != 0) gen_knob(k, s);
-            if ((s = panel_enc(EN_SELECT)) != 0) gen_select(s);
-            if ((s = panel_enc(EN_PRESET)) != 0) gen_reel_turn(s);   /* (1.0-GW) the TAKES reel */
-            if ((s = panel_enc(EN_ALGO)) != 0) gen_algo(s);
-            gen_layer(lkeys);                           /* (TAKES v2) OCT+ held on the reel: the keys */
-            gen_take_poll();
-            {   /* (TAKES v2) EDIT on the reel: delete the take (held: the takes not kept), a question first; on the SET
-                 * page, the entry (held: nothing) */
-                static uint32_t ed_t0;
-                uint32_t e = btn_hold(&ed_t0, B_EDIT, now, 1);
-                if (gp.view == 2u) { if (e == BT_TAP) set_delete(); }
-                else if (gp.view && (e == BT_TAP || e == BT_HOLD)) gen_reel_edit(e == BT_HOLD);
-            }
-            if (gl.down_oct && (pressed & ~((1u << panel.btn[B_OCTUP]) | (1u << panel.btn[B_OCTDN]))))
-                gl.used = 1;                            /* (TAKES v2) a button with OCT+ down: no load when it is let go */
-            {   /* (TAKES v2) REC: a SET recorded while playing (its own tap: in a dialog the REC layer is dead); (NOW)
-                 * SAVE on the settings and the reel: NOW kept as a take, with OCT+ held: a take's code typed (NAME) */
-                static uint32_t rc_t0, sv_t0;
-                uint32_t sv;
-                if (btn_hold(&rc_t0, B_REC, now, 0) == BT_TAP && gp.view != 2u) gen_reel_rec();
-                sv = btn_hold(&sv_t0, B_SAVE, now, 0);
-                if (sv == BT_TAP && gp.view != 2u) {
-                    if (gl.down_oct) gen_code_enter();
-                    else now_save();
-                } else if (gl.down_oct && ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u) && gp.view != 2u) {
-                    gl.used = 1;                        /* (SAVE down with OCT+: its tap comes after OCT+ is let go) */
-                }
-            }
-            if (home == BT_TAP) {                       /* (0.7.0) HOME: done, from any GEN page (OCT-: back) */
-                ui.confirm = 0;
-                ui.force = 1;
-                go_home();
-            }
-            if (((pressed >> panel.btn[B_PLAY]) & 1u) && gp.view == 2u) {
-                set_toggle();                           /* (TAKES v2) the SET page: PLAY runs the SET */
-            } else if ((pressed >> panel.btn[B_PLAY]) & 1u) {
-                if (song.playing || chain_busy() || seq_counting()) transport_req = 2;
-                else {
-                    if (gp.view == 1u && !reel_on_now && reel_cur < reel_n && reel_cur != reel_play && gen_reel_load()) {
-                        gp.sig = gen_sig();             /* (NOW) PLAY on a take's card: that take, then playing */
-                        gen_take_ms = 0;
-                    }
-                    if (live.mode) chain_play_ui();
-                    else transport_req = 1;
-                }
-            }
-        }
-        ui.pg_down = 0;
-        enc_drop();
+        ui_confirm_keys(pressed, now, home, oct, lkeys);
         return;
     }
     if (lytap)                                          /* a layer's button acts on release (held: the layer) */
