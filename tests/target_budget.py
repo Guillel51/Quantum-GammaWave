@@ -38,7 +38,8 @@ FUNCS = ["mix_block",
          "events_block",                   # (1.8) the sequencer's block (seq.c): its own function now, so the
          # step scan / MOTION / FUGUE / RATCHET / arp are measured here and not folded into mix_block. It is
          # checked together with the block: BLOCK_PATH below
-         "analog_render", "digital_render", "digital_render_legacy", "digital_render_custom", "phase_render", "phase_render_noise", "phase_harm", "lofi_render", "formant_render",
+         "analog_render", "digital_render", "digital_render_legacy", "digital_render_custom", "phase_render", "phase_render_impl", "phase_harm",   # (v3.3.40) phase_render is the wrapper that picks the
+         # amount; phase_render_impl is the loop itself (the NOISE copy was folded into it, so the name it had is gone), "lofi_render", "formant_render",
          "wheel_render", "wheel_block", "analog_ext", "analog_morph", "analog_dirty", "lofi_byte_render",   # (JIANT 0.4: SYNC RING SAW3,
          # BYTE; 1.0-GW: TUBE FOLD)
          "drum_render", "noise_render", "fm6_render", "fm6_op_run", "fm6_op_fb",
