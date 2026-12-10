@@ -804,7 +804,8 @@ static __attribute__((noinline)) void sysex_byte(uint8_t b)
          * target compiler turns into a counted loop of compares -- the largest single block in this file for a
          * six-byte equality. memcmp is already linked (libc, 24 B) and is used elsewhere in the tree: same six
          * bytes compared, same answer, without the loop. */
-        uint32_t ok = usb.sx_len == 6u && !memcmp(usb.sysex, UBOOT_KEY, 6u);
+        uint32_t six = usb.sx_len == 6u;                /* read once: both six-byte frames below ask the same */
+        uint32_t ok = six && !memcmp(usb.sysex, UBOOT_KEY, 6u);
         if (ok)
             usb.uboot_req = 1;
 #if FELUCCA_ANNOUNCE
@@ -816,7 +817,7 @@ static __attribute__((noinline)) void sysex_byte(uint8_t b)
         }
 #endif
 #if FELUCCA_OTA
-        else if (usb.sx_len == 6u && usb.sysex[1] == 0x22 && usb.sysex[2] == 0x24 && usb.sysex[3] == 0x35 &&
+        else if (six && usb.sysex[1] == 0x22 && usb.sysex[2] == 0x24 && usb.sysex[3] == 0x35 &&
                  usb.sysex[4] == 0x7F)
             usb.ota_req = 1;
         else if (sx_collect && sx_pos) {

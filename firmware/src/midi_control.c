@@ -267,13 +267,14 @@ static void __attribute__((noinline)) midi_cc_map(track_t *t, uint32_t cc, uint3
         return;                                      /* a byte that names nothing on this engine: never applied */
     if (id == 0xFFFFu)
         id = midi_std(cc);
+    if (id == 0xFFFFu)
+        return;                                      /* (v3.3.40) the standard map has no parameter for this CC:
+                                                      * one branch here, not a nested one inside the engine's */
     if (id >= G_MAC1 && id <= G_MAC4) {              /* (1.9.2) a learned macro: M1..M4, 0..127 as its page turns it */
         macro_set(id - G_MAC1, (int32_t)value);
         return;
     }
     if (id >= MCC_CUT) {
-        if (id == 0xFFFFu)
-            return;
         e = MIDI_CC_ENG[eng_idx(t->eng_req)] >> (id == MCC_CUT ? 4 : 0) & 15u;
         if (!e)
             return;
