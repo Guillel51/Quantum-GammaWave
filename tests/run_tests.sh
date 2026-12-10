@@ -407,7 +407,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     # 0 lint findings, 4 192 036 alignment measurements with 0 off by 1 px.
     UISTACK=""
     case $(uname -s) in MINGW* | MSYS* | CYGWIN*) UISTACK="-Wl,--stack,67108864" ;; esac
-    $CC -O1 -w $UISTACK "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render" tests/ui_render.c -lm
+    # (FASE 6 2026-12-10) EL BARRIDO DIBUJA UNA VERSION QUE NO SE MUEVE. Los frames llevaban FELUCCA_VERSION, asi que
+    # cada subida de version reescribia los que muestran la version y el gate de pixeles se ponia rojo en un release
+    # cuyo dibujo no habia cambiado: la re-base pedia un dispatch a mano antes de poder publicar. Este binario compila
+    # con un token fijo, del mismo largo que una version real para no mover el layout: el baseline solo cambia cuando
+    # cambia el dibujo. ui_test.c y las herramientas de captura siguen con la version de verdad.
+    FV_SWEEP="v9.9.99"
+    $CC -O1 -w $UISTACK "-DFELUCCA_VERSION=\"$FV_SWEEP\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render" tests/ui_render.c -lm
     rm -rf build/ui_new/ppm           # (FASE 5) from empty: a frame left by an older run cannot stand in for one the
     mkdir -p build/ui_new/ppm build/ui_slot   # sweep failed to write, so the pixel gate below sees exactly this run's
     # (v1.5.14) the faces lost nine Latin-1 extras and the '~' no string draws: 2 480 B of the app slot. This is
