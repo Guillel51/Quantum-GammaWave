@@ -13,6 +13,7 @@ this test on the host, before anyone waits for a toolchain.
 """
 import io
 import contextlib
+import re
 import sys
 import tempfile
 from pathlib import Path

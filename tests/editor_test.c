@@ -867,33 +867,84 @@ static int menu_protocol(void)
     reset();
     ui.force = 0;
     /* (3.5) COLOR is the live list's slot: slot 2 is ROSE, and the setting keeps the palette's own index */
-    ok = menu_set(0, 2) == 3 && host_wire[6] == 0 && ed_rv(host_wire + 7) == 2 && settings.palette == UI_PAL_LIVE[2] &&
-         T_BG == UI_PALETTES[UI_PAL_LIVE[2]].bg && ui.force;
-    ok &= menu_set(1, 1) == 3 && ui_style == ST_LINE;
-    ok &= menu_set(2, 1) == 3 && (ui_prefs & PREF_LARGE);
-    ok &= menu_set(3, 1) == 3 && (ui_prefs & PREF_ANIM_OFF);
-    ok &= menu_set(4, 0) == 3 && settings_leds == LEDS_OFF && menu_set(4, 1) == 3 && settings_leds == LEDS_DIM_LO;
-    ok &= menu_set(5, 3) == 3 && settings_hold == 3u;
-    ok &= menu_set(6, 1) == 3 && (ui_prefs & PREF_ACCEL_OFF);
-    ok &= menu_set(7, 1) == 3 && (ui_prefs & PREF_LATCH);
-    ok &= menu_set(8, 1) == 3 && (ui_prefs & PREF_BPM_LOCK);
-    ok &= menu_set(9, 2) == 3 && settings.lowcut == 2u && fx_lowcut == 2u;
-    ok &= menu_set(10, 1) == 3 && (ui_prefs & PREF_USB_FIXED) && fx_usb_fixed;
-    ok &= menu_set(12, 1) == 3 && click_mode == CLICK_REC && menu_set(12, 2) == 3 && click_mode == CLICK_ON;
-    ok &= menu_set(13, 0) == 3 && click_lvl == 0u;
-    ok &= menu_set(14, 2) == 3 && cin_bars == 2u;
-    ok &= menu_set(15, 1) == 3 && (ui_prefs & PREF_RESTORE_ON);
-    ok &= menu_set(16, 1) == 3 && (ui_rec_prefs & 0x40u) && click_mode == CLICK_ON && cin_bars == 2u;   /* (its own bit) */
-    ok &= menu_set(17, 0) == 3 && scr_get() == 0u && menu_set(17, 9) == 3 && scr_get() == 4u &&   /* (clamped) */
-          menu_set(17, 2) == 3 && scr_get() == 2u && ui_scr == 1u;
+    /* (v3.3.40) ONE CLAUSE, ONE NAME. These were thirty conditions on one flag, so a red said only "read back"
+     * and the setting that disagreed could not be seen without a build; MSET prints the clause that failed and
+     * what the device answered. `ok` is still the verdict, and every clause still has to hold. */
+#define MSET(what, cond) do { int _b = (cond); if (!_b) printf("  MENU_SET clause FAILED: %s\n", what); ok &= _b; } while (0)
+    ok = 1;
+    {
+        uint32_t n = menu_set(0, 2);
+        /* (v3.3.40) THE BACKGROUND THE PALETTE DRAWS IS NOT ITS RAW bg. palette_set() (gfx.c) takes a dark
+         * palette's darkest zones a step deeper (UI_DEEP_BG_PCT, 26 % since 3.3.40 and 13 % before it) and
+         * writes that into ux.bg, which is what T_BG reads. The check compared T_BG with the table's own bg and
+         * called the theme wrong whenever the rule applied: the setting was right, the expectation was the
+         * pre-3.3.40 one. It asks for the colour palette_set makes now -- same rule, in the test. */
+        uint16_t want_bg = UI_PALETTES[UI_PAL_LIVE[2]].bg;
+        if (ux_luma(want_bg) <= 128u)
+            want_bg = ux_shade(want_bg, UI_DEEP_BG_PCT);
+        if (!(n == 3 && host_wire[6] == 0 && ed_rv(host_wire + 7) == 2 && settings.palette == UI_PAL_LIVE[2] &&
+              T_BG == want_bg && ui.force))
+            printf("  COLOR detail: len %u rc %u value %d palette %d live %d T_BG %08x wanted %08x force %u\n",
+                   (unsigned)n, (unsigned)host_wire[6], (int)ed_rv(host_wire + 7), (int)settings.palette,
+                   (int)UI_PAL_LIVE[2], (unsigned)T_BG, (unsigned)want_bg, (unsigned)ui.force);
+        ok = 1;
+        MSET("COLOR: reply rc/id/value and the live palette applied (T_BG, ui.force)",
+             n == 3 && host_wire[6] == 0 && ed_rv(host_wire + 7) == 2 && settings.palette == UI_PAL_LIVE[2] &&
+             T_BG == want_bg && ui.force);
+    }
+    MSET("STYLE", menu_set(1, 1) == 3 && ui_style == ST_LINE);
+    MSET("LARGE", menu_set(2, 1) == 3 && (ui_prefs & PREF_LARGE));
+    MSET("ANIM", menu_set(3, 1) == 3 && (ui_prefs & PREF_ANIM_OFF));
+    MSET("LEDS: OFF then DIM LO", menu_set(4, 0) == 3 && settings_leds == LEDS_OFF && menu_set(4, 1) == 3 &&
+         settings_leds == LEDS_DIM_LO);
+    MSET("HOLD", menu_set(5, 3) == 3 && settings_hold == 3u);
+    MSET("KNOB ACCEL", menu_set(6, 1) == 3 && (ui_prefs & PREF_ACCEL_OFF));
+    MSET("FX LATCH", menu_set(7, 1) == 3 && (ui_prefs & PREF_LATCH));
+    MSET("BPM LOCK", menu_set(8, 1) == 3 && (ui_prefs & PREF_BPM_LOCK));
+    MSET("SPEAKER EQ: settings.lowcut and fx_lowcut", menu_set(9, 2) == 3 && settings.lowcut == 2u && fx_lowcut == 2u);
+    MSET("USB LEVEL: the pref and fx_usb_fixed", menu_set(10, 1) == 3 && (ui_prefs & PREF_USB_FIXED) && fx_usb_fixed);
+    MSET("CLICK: REC then ON", menu_set(12, 1) == 3 && click_mode == CLICK_REC && menu_set(12, 2) == 3 &&
+         click_mode == CLICK_ON);
+    MSET("CLICK LEVEL", menu_set(13, 0) == 3 && click_lvl == 0u);
+    MSET("COUNT-IN", menu_set(14, 2) == 3 && cin_bars == 2u);
+    MSET("RESTORE LAST", menu_set(15, 1) == 3 && (ui_prefs & PREF_RESTORE_ON));
+    MSET("SCALE LEDS: its own bit, CLICK and COUNT-IN kept", menu_set(16, 1) == 3 && (ui_rec_prefs & 0x40u) &&
+         click_mode == CLICK_ON && cin_bars == 2u);
+    MSET("SCREEN OFF: 0, 9 clamped to 4, 2 and ui_scr", menu_set(17, 0) == 3 && scr_get() == 0u && menu_set(17, 9) == 3 &&
+         scr_get() == 4u && menu_set(17, 2) == 3 && scr_get() == 2u && ui_scr == 1u);
     /* (FASE 1) TRACKS is 4 ECO / 5 BAL now: no choice writes the six-track bit older firmware reads (2 clamps to 5) */
-    ok &= menu_set(18, 0) == 3 && !(ui_rec_prefs & 0x80u) && menu_set(18, 2) == 3 && !(ui_rec_prefs & 0x80u);
-    ok &= menu_set(18, 1) == 3 && !(ui_rec_prefs & 0x80u);
-    ok &= menu_set(19, 0) == 3 && ui_load == 2u && sys_load == LOAD_ECO;   /* LOAD ECO (0.6.30) */
+    MSET("TRACKS: 0 and 2 never write the six-track bit", menu_set(18, 0) == 3 && !(ui_rec_prefs & 0x80u) &&
+         menu_set(18, 2) == 3 && !(ui_rec_prefs & 0x80u));
+    MSET("TRACKS: 1 keeps the bit clear", menu_set(18, 1) == 3 && !(ui_rec_prefs & 0x80u));
+    MSET("LOAD: ui_load and sys_load ECO", menu_set(19, 0) == 3 && ui_load == 2u && sys_load == LOAD_ECO);
     for (i = 0; i < 20u; i++) {                         /* MENU_DESC reads them back */
         static const int32_t SET[20] = {2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 0};
         menu_desc(i, &it);
-        ok &= it.value == SET[i];
+        if (it.value != SET[i]) {
+            printf("  MENU_SET clause FAILED: MENU_DESC id %u (%s) reads %d, the set wrote %d\n", (unsigned)i,
+                   it.name, (int)it.value, (int)SET[i]);
+            ok = 0;
+        }
+    }
+#undef MSET
+    if (!ok) {                                         /* (v3.3.40) ONE LINE PER SETTING WHEN IT FAILS. The chain
+                                                        * above is thirty conditions on one flag: a red said only
+                                                        * "read back" and cost a build to read. This prints what
+                                                        * MENU_DESC answers for every id and where the firmware
+                                                        * really kept the value, so the failure names itself. */
+        printf("  MENU_SET read back (id: desc, wanted):\n");
+        for (i = 0; i < 20u; i++) {
+            static const int32_t SET[20] = {2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 0};
+            menu_desc(i, &it);
+            printf("    %2u %-10s desc %3d wanted %3d %s\n", (unsigned)i, it.name, (int)it.value, (int)SET[i],
+                   it.value == SET[i] ? "" : "<-- MISMATCH");
+        }
+        printf("  internals: palette %d style %d prefs %04x leds %u hold %u lowcut %d usbfixed %d click %d/%u "
+               "cin %u load %u/%d scr %u recprefs %02x\n",
+               (int)settings.palette, (int)ui_style, (unsigned)ui_prefs, (unsigned)settings_leds,
+               (unsigned)settings_hold, (int)settings.lowcut, (int)fx_usb_fixed, (int)click_mode,
+               (unsigned)click_lvl, (unsigned)cin_bars, (unsigned)ui_load, (int)sys_load, (unsigned)ui_scr,
+               (unsigned)ui_rec_prefs);
     }
     bad += check("MENU_SET: every setting applied as the menu does (palette, EQ, USB LEVEL, CLICK, COUNT-IN at once, RESTORE LAST, SCALE LEDS, SCREEN OFF), read back", ok);
     ok = menu_set(3, 0) == 3 && !(ui_prefs & PREF_ANIM_OFF) && (ui_prefs & PREF_LARGE) && menu_set(10, 0) == 3 &&
