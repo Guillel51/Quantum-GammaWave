@@ -448,16 +448,13 @@ static __attribute__((noinline)) void gw_ring(int32_t cx, int32_t cy, int32_t rx
 }
 /* the ring gw_orbit_ring paints (24 segments from cx + rx, clockwise, every other one when dotted), from the
  * table: identical geometry, no interpolation */
-static __attribute__((noinline)) void gw_ring_tab(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t col, int dotted)
-{
-    gw_ring(cx, cy, rx, ry, col, dotted, cv_line);
-}
+/* (ETAPA 5) THE TWO WRAPPERS ARE NAMES, NOT CODE. Each was a noinline body that only picked the line function
+ * and called gw_ring: 28 B each, and 4 more B at every call. As macros the call goes straight to gw_ring with the
+ * same arguments, so the picture is the same and the image carries no pass-through at all. */
+#define gw_ring_tab(cx, cy, rx, ry, col, dotted) gw_ring(cx, cy, rx, ry, col, dotted, cv_line)
 /* the same ring, clipped by HOME's bay: the note's answer and the touch's rings are drawn with it, so an echo
  * that leaves the 91 x 55 px square is dropped rather than painted over the panel's border */
-static __attribute__((noinline)) void gw_ring_clip(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t col, int dotted)
-{
-    gw_ring(cx, cy, rx, ry, col, dotted, sys_line);
-}
+#define gw_ring_clip(cx, cy, rx, ry, col, dotted) gw_ring(cx, cy, rx, ry, col, dotted, sys_line)
 
 /* A shaded planet: the dark side, the lit crescent turned toward the star, a terminator pixel
  * row between them, an atmosphere ring, a specular and two surface bands. Row spans come from a
