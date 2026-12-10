@@ -1366,18 +1366,35 @@ static uint16_t ramp_at(int32_t k, int32_t h, uint16_t from, uint16_t to)
 {
     if (h > 1 && h <= PLATE_CACHE) {
         if (ramp_cache.h != h || ramp_cache.from != from || ramp_cache.to != to) {
-            int32_t i;
+            int32_t i, tail = h >= 8 ? h / 5 : 0;              /* the foot: the last fifth of the ramp */
             for (i = 0; i < h; i++) {
                 int32_t t = (i + 1) * 100 / (h - 1);
-                ramp_cache.g[i] = ux_mix(from, to, t * t / 100);   /* (FASE 4) dark-heavy, as the ground */
+                int32_t v = t * t / 100;                           /* (FASE 4) dark-heavy, as the ground */
+                ramp_cache.g[i] = ux_mix(from, to, v);
+                /* (v3.3.41) THE FOOT MEETS THE PAGE, SO THE SEAM GOES. The ramp used to arrive at `to` at full
+                 * strength on its last row and the frame's own ground (T_BG) sat right under it: a card whose
+                 * to is the accent mixed most of the way to the background still ends 20 % accent, and on the
+                 * dark themes -- where T_BG is black -- that last row is a lit edge against black. The owner
+                 * read it as a jump from the gradient to the dark ground. The last fifth of the ramp now eases
+                 * into T_BG (up to 70 % of the way at the last row), so the gradient still runs its whole
+                 * height and lands on the page's own colour instead of stopping short of it. */
+                if (tail > 1 && i >= h - tail) {
+                    int32_t f = (i - (h - tail)) * 100 / (tail - 1);
+                    ramp_cache.g[i] = ux_mix(ramp_cache.g[i], T_BG, f * 70 / 100);
+                }
             }
             ramp_cache.h = h, ramp_cache.from = from, ramp_cache.to = to;
         }
         return ramp_cache.g[k];
     }
-    {
+    {   /* taller than the cache: the same curve, row by row, and the same foot (v3.3.41), so a ramp looks the
+         * same whether it is cached or not -- the two paths used to differ only here */
         int32_t t = (k + 1) * 100 / (h > 1 ? h - 1 : 1);
-        return ux_mix(from, to, t * t / 100);
+        int32_t tail = h >= 8 ? h / 5 : 0;
+        uint16_t c = ux_mix(from, to, t * t / 100);
+        if (tail > 1 && k >= h - tail)
+            c = ux_mix(c, T_BG, (k - (h - tail)) * 100 / (tail - 1) * 70 / 100);
+        return c;
     }
 }
 static void ux_ground_ramp(int32_t x, int32_t y, int32_t w, int32_t h, int32_t n, uint16_t from, uint16_t to, int32_t pct)
