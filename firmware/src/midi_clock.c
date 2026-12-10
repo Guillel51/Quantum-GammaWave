@@ -30,6 +30,13 @@ static __attribute__((noinline)) void midi_clock_transport(uint32_t status, uint
     }
 }
 
+/* (v3.3.40) A STEP PHASE, RESCALED AND ROUNDED. The pulse wrote this expression three times -- once for the
+ * track's step, once for its offset, once for the metronome -- and each copy carried its own 64-bit multiply. */
+static uint32_t midi_rescale(uint32_t v, uint32_t ratio)
+{
+    return (uint32_t)(((uint64_t)v * ratio + 2048u) >> 12);
+}
+
 static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
 {
     uint32_t q;
@@ -50,12 +57,12 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
                  * changes tempo. The next pulse then lands on its new boundary. */
                 for (i = 0; i < NTRK; i++) {
                     if (trk[i].seq_pos < (uint32_t)FS * 2u)
-                        trk[i].seq_pos = (uint32_t)(((uint64_t)trk[i].seq_pos * ratio + 2048u) >> 12);
+                        trk[i].seq_pos = midi_rescale(trk[i].seq_pos, ratio);
                     if (trk[i].seq_off)
-                        trk[i].seq_off = (uint32_t)(((uint64_t)trk[i].seq_off * ratio + 2048u) >> 12);
+                        trk[i].seq_off = midi_rescale(trk[i].seq_off, ratio);
                 }
                 if (clk_pos < (uint32_t)FS * 2u)   /* (the metronome's beat as the steps) */
-                    clk_pos = (uint32_t)(((uint64_t)clk_pos * ratio + 2048u) >> 12);
+                    clk_pos = midi_rescale(clk_pos, ratio);
             }
             midi_beat_samples = new_beat;
             song.g[G_BPM] = (int16_t)clamp((int32_t)((15000u + dt / 2u) / dt), 40, 240);

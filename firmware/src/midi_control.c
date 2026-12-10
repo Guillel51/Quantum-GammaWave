@@ -328,8 +328,13 @@ static void midi_control(uint32_t ch, uint32_t cc, uint32_t value)
         else
             midi_pedal_up(ch);
         break;
-    case 101: c->rpn_msb = (uint8_t)value; break;
-    case 100: c->rpn_lsb = (uint8_t)value; break;
+    case 101: case 100:                            /* (v3.3.40) RPN address: one case, one store, the CC picks
+                                                    * the byte. Two cases carried the same store twice. */
+        if (cc == 101u)
+            c->rpn_msb = (uint8_t)value;
+        else
+            c->rpn_lsb = (uint8_t)value;
+        break;
     case 99: case 98:                              /* NRPN selection cancels RPN data entry */
         c->rpn_msb = c->rpn_lsb = 127;
         break;
@@ -348,13 +353,10 @@ static void midi_control(uint32_t ch, uint32_t cc, uint32_t value)
                                                     * of the selected track, so every channel moves it */
         msc_midi_pos((int32_t)value);
         break;
-    case 79:                                       /* .. and an end taken from this channel's track */
+    case 79: case 80:                              /* (v3.3.40) .. and an end taken from this channel's track:
+                                                    * A or B is the CC's own difference, one call */
         if (value >= 64u)
-            msc_midi_store(0, midi_track(ch));
-        break;
-    case 80:
-        if (value >= 64u)
-            msc_midi_store(1, midi_track(ch));
+            msc_midi_store(cc - 79u, midi_track(ch));
         break;
     case 118:                                      /* (1.7) MIDI Learn: forget every binding (117 puts it back) */
         midi_learn_reset();
