@@ -56,7 +56,7 @@ static void fm6_bank_changed(void)
  * sent replaces it; INIT SYSTEM leaves the sent one (its sector is its own) */
 #ifndef QG_PRESET_SOURCE
 #include "lz4_tables.h"                             /* (FASE 5e) LZ4_FM6_LEN: 0 when the image has no bank */
-extern uint8_t FM6_ROMBANK_B[];                 /* (FASE 6/P1) own array: this module is at its XIP cap */
+extern uint8_t FM6_ROMBANK_B[];
 #if LZ4_FM6_LEN                                     /* (FASE 5e) FELUCCA_FLASH=0 compiles no bank at all */
 _Static_assert(LZ4_FM6_LEN == FM6_ROMBANK_N * FM6_PACKED, "the packed bank is the whole table");
 #endif

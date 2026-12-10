@@ -151,8 +151,8 @@ static const uint8_t DM_PAT[116][8] = {
     {0x08, 0x08, 0x88, 0x08, 0x08, 0x08, 0x88, 0x88},
 };
 #else
-#include "lz4_arena.h"                   /* (FASE 6/P1) blob 2, the grids, shares the arena with FM6_FACTORY */
-#define DM_PAT ((const uint8_t (*)[8])lz4_arena_get(2u))
+extern uint8_t DM_PAT_B[];             /* (v3.3.24) lz4_tab.c rebuilds it in .bss at boot */
+#define DM_PAT ((const uint8_t (*)[8])DM_PAT_B)
 #endif
 
 static const uint8_t DRUM_MAP[][8] = {
