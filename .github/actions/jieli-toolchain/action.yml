@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# THE COMPILER AND THE SDK, IN ONE PLACE.
+#
+# measure.yml and every job of target.yml fetch the same two things the same way: the pi32v2 toolchain
+# through tools/get_toolchain.sh, pinned by the repository variable JIELI_TOOLCHAIN_SHA256, and the
+# fw-AC79_AIoT_SDK branch. They used to carry their own copy of these steps, so a change to the SDK
+# branch or to a cache key on one side left the other building from something older, in silence, which
+# is the false pass the pinned caches exist to prevent.
+#
+# The pin stays in the workflow (`toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}`), so what a job
+# fetched is still readable in its own file; only the mechanics live here.
+name: JieLi toolchain and AC79 SDK
+description: The pinned pi32v2 compiler and the pinned AC79 SDK, cached the one way every job uses.
+
+inputs:
+  sdk-branch:
+    description: the fw-AC79_AIoT_SDK branch this build expects
+    required: false
+    default: AC79NN_SDK_V1.2.1_2023-12-13
+  toolchain-sha256:
+    description: JIELI_TOOLCHAIN_SHA256; empty means no toolchain cache (the installer still runs)
+    required: false
+    default: ""
+  cache-sdk:
+    description: '"true" keeps the SDK in actions/cache and clones it only on a miss'
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # Cached by the pinned archive hash only: an unpinned cache could hand a job a compiler nobody
+    # chose, which is exactly the false pass these workflows exist to prevent.
+    - name: toolchain cache (keyed by the pinned archive hash)
+      if: inputs.toolchain-sha256 != ''
+      uses: actions/cache@v4
+      with:
+        # the compiler is restored to the same place JIELI_TOOLCHAIN names; `path: .jieli` put it
+        # inside the checkout, where it counted as an uncommitted directory and failed the record
+        path: ${{ github.workspace }}/../jieli
+        key: jieli-${{ inputs.toolchain-sha256 }}
+    - name: JieLi toolchain
+      shell: bash
+      env:
+        JIELI_TOOLCHAIN_SHA256: ${{ inputs.toolchain-sha256 }}
+      run: tools/get_toolchain.sh "${{ github.workspace }}/../jieli"
+
+    # The SDK is a big pinned branch: the measurement job caches it, the full build does not, and both
+    # read the same branch name from the input above.
+    - name: AC79 SDK cache (pinned branch)
+      id: sdk
+      if: inputs.cache-sdk == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ github.workspace }}/../AC79_SDK
+        key: ac79-sdk-${{ inputs.sdk-branch }}
+    - name: AC79 SDK (pinned branch)
+      if: inputs.cache-sdk != 'true' || steps.sdk.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        # gitee drops connections from CI runners now and then: retry with backoff before giving up,
+        # and say which branch was expected when it does fail
+        retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
+        retry git clone --depth 1 --branch ${{ inputs.sdk-branch }} \
+            https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK" \
+          || { echo "::error::could not clone the AC79 SDK branch ${{ inputs.sdk-branch }} from gitee"; exit 1; }
+        ls -l "$AC79_SDK/cpu/wl82/tools/uboot.boot"
