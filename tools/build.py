@@ -60,7 +60,10 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # (run 48211994338), and at 0 the build is byte-for-byte the same as at 1 -- image 579 360 B, XIP code
 # 471 024 B, reach 8 028 B (run 48212473946). So nothing was being inlined at 1, the inliner is the price
 # and not the saving, and 1 is the measured optimum of that curve: keep it, and do not raise it.
-CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+# Tail duplication is the one codegen lever not measured yet: it copies the tail of a block into each
+# predecessor, which costs XIP and buys a branch. -Oz keeps it at its default, so it is off here; the
+# AC791N job prints the code size so the effect shows in the reach gate, not in a guess.
+CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
