@@ -1375,8 +1375,9 @@ static uint32_t tk_pack(const take_t *t, uint8_t *out)  /* a take, packed into o
     const gset_t *g = &t->set;
 #define TP(x) (b[n++] = (uint8_t)(x))
     TP(g->seed); TP(g->seed >> 8);
-    TP(g->genre); TP(g->energy); TP(g->form); TP(g->complex); TP(g->swing); TP(g->human); TP(g->tempo); TP(g->key);
-    TP(g->scale); TP(g->length); TP(g->space); TP(g->fills); TP(g->wet); TP(g->grit); TP(g->nlive);
+    /* (ETAPA 5) THE FIFTEEN SETTING BYTES ARE ONE RUN. They are consecutive in gset_t, so the packer writes them
+     * with one loop instead of fifteen `b[n++] = ...` in a row; the bytes and their order do not change. */
+    { const uint8_t *s8 = &g->genre; for (i = 0; i < 15u; i++) TP(s8[i]); }
     for (i = 0; i < GP_N; i++) TP(g->amt[i]);
     for (i = 0; i < SL_N; i++) f |= g->var[i] ? 1u : 0u;
     for (i = 0; i < RL_N; i++) f |= g->svar[i] ? 2u : 0u;
@@ -1444,8 +1445,7 @@ static int reel_unpack(const uint8_t *b, uint32_t len)
 #define TG(x) do { if (n >= len) goto bad; (x) = b[n++]; } while (0)
         memset(t, 0, sizeof *t);
         { uint8_t lo, hi; TG(lo); TG(hi); g->seed = (uint16_t)(lo | hi << 8); }
-        TG(g->genre); TG(g->energy); TG(g->form); TG(g->complex); TG(g->swing); TG(g->human); TG(g->tempo); TG(g->key);
-        TG(g->scale); TG(g->length); TG(g->space); TG(g->fills); TG(g->wet); TG(g->grit); TG(g->nlive);
+        { uint8_t *s8 = &g->genre; for (i = 0; i < 15u; i++) TG(s8[i]); }   /* (ETAPA 5) one run, as tk_pack writes it */
         for (i = 0; i < GP_N; i++) TG(g->amt[i]);
         TG(f);
         if (f & 1u) for (i = 0; i < SL_N; i++) TG(g->var[i]);
