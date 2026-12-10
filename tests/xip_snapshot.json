@@ -1,6 +1,6 @@
 {
  "sections": {
-  ".bss": 92616,
+  ".bss": 93180,
   ".c1_stacks": 7168,
   ".c1_text": 148,
   ".data": 852,
@@ -268,6 +268,10 @@
   ".Lui_input_frame.b": {
    "kind": "OBJECT",
    "size": 12
+  },
+  ".bss": {
+   "kind": "OBJECT",
+   "size": 0
   },
   "ABOUT_QR": {
    "kind": "OBJECT",
@@ -2256,6 +2260,14 @@
   "W_NOTE": {
    "kind": "OBJECT",
    "size": 16
+  },
+  "_bss_end": {
+   "kind": "OBJECT",
+   "size": 0
+  },
+  "_bss_start": {
+   "kind": "OBJECT",
+   "size": 0
   },
   "ab_snd": {
    "kind": "OBJECT",
@@ -10151,7 +10163,7 @@
   },
   "rc": {
    "kind": "OBJECT",
-   "size": 1020
+   "size": 1568
   },
   "rdq": {
    "kind": "OBJECT",
@@ -11208,6 +11220,10 @@
   "steal_scan_part": {
    "kind": "FUNC",
    "size": 210
+  },
+  "steal_turn": {
+   "kind": "OBJECT",
+   "size": 4
   },
   "step_accents": {
    "kind": "FUNC",
@@ -12279,7 +12295,7 @@
   },
   "ux": {
    "kind": "OBJECT",
-   "size": 48
+   "size": 60
   },
   "ux_gray": {
    "kind": "FUNC",
@@ -12626,6 +12642,7 @@
   "accepted_below_ideal": "The XIP window runs below the ideal 4096 B band: the app area is 572 KiB. This snapshot is the v3.3.38 ELF, whose DELAY/FX work added 352 B of drawing and recovered 320 B of it by structural work (ribs at the bead positions instead of a second perspective loop, palette roles instead of three mixes per bead, no second pass for PUNCH's unity dots); net +32 B, free 2614 B, above the 2560 B publication floor.",
   "free": 2614,
   "ideal": 4096,
+  "rebase": "(v3.3.40) .bss 92 616 -> 93 180 B (+564), declared and read from this commit's ELF symbol table: rc +548 B (the text ramp cache went from 26 to 40 slots, 1e167607), ux +12 B (the heat ramp moved out of heat_col()'s statics into ux.heat, gfx.c palette_set), steal_turn +4 B (new, the layer's stolen-turn flag). No XIP number moved; the .bss section header agrees with the sum of its symbols.",
   "under_ideal": 1482
  }
 }

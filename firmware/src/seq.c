@@ -1572,7 +1572,8 @@ static void seq_stop(void)
      * held length when it reaches zero. A key held over STOP sends no note-off, so the count stayed up (three
      * presses from the cases before it, in tests/seq_hold_test.c) and the next recording's early release was
      * ignored -- SEQ HOLD's F case. The stop is where every press is up by definition. */
-    memset(rdq, 0, sizeof rdq);
+    for (i = 0; i < NPART; i++)
+        rdq[i].on = 0;                             /* nothing is down: the count is what closes a group */
     fg_reset();                                    /* (0.6.52) FUGUE's heads silent */
     mo_flush();                                    /* (0.6.72) MIDI OUT ALL: nothing left hanging */
     chain_stop();
