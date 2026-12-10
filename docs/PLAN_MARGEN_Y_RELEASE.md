@@ -92,6 +92,18 @@ Orden probado, de más barato a más caro:
 7. Verificar después: el tag existe, el Release tiene sus cuatro archivos y `SHA256SUMS`, y
    `python3 tools/coherence_check.py` da verde nombrando esa versión.
 
+## 4 bis. Estado al publicar v3.3.40 (2026-12-10)
+
+- `v3.3.40` publicada: tag sobre `dad19b7e`, Release con `felucca-v3.3.40.fwsc` (SHA-256 verificado contra
+  `SHA256SUMS`), `build-manifest-v3.3.40.json`, `qg1-emulator-v3.3.40.zip` y `SHA256SUMS`; `coherence_check.py`
+  verde sobre esa versión.
+- Los dos rojos que frenaron la cadena eran líneas base, no código: `DRUM_PATH` (el juego de flags del compilador
+  desde `v3.3.39` mueve los límites de bucle; `dx_run` tiene el mismo cuerpo, 1 090 instrucciones contra 1 089) y
+  `.bss` +12 B en el snapshot de XIP. Ambas se re-sacaron del ELF real `ac791n-ba645343` y quedaron anotadas en
+  `tests/target_budget.txt`.
+- Deuda anotada: la ronda de medición de flags (`-inline-threshold`, `-tail-dup-size`) para bajar `DRUM_PATH` de
+  verdad, y ~150 B de XIP en `core + unattributed` y `storage + ota` antes de reintentar P1.
+
 ## 5. Lo que no se hace nunca
 
 - Subir un cap de `tests/module_budget.json`, bajar un piso de `tools/memmap.py` o cambiar una reserva para
