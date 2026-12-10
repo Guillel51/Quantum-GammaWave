@@ -125,6 +125,10 @@ static struct {
     uint16_t mid, dim, line, sel, tint, ink, rec, raise, key, lane, grid;
     uint16_t key_w, key_b;       /* (3.0) the keyboard's two greys: a light key and a dark one, both
                                   * derived from this palette so every theme keeps its own warmth */
+    uint16_t heat[7];            /* (ETAPA 1) the heat ramp, built where the tokens are: heat_col() asked for a
+                                  * colour 1 260 times a frame and rebuilt these seven stops -- six ux_mix over
+                                  * tokens that do not move inside a palette -- every time, 7 560 of the
+                                  * visualizer's 9 872 blends a frame. Built once per palette now. */
     uint8_t light, mono;
     uint8_t bw;                  /* (3.0) MONO is the palette being DRAWN (for the graphics that must keep to black,
                                   * white and its one grey, which used to test settings.palette instead) */
@@ -292,6 +296,15 @@ static void palette_set(uint32_t i)
         ux.dim = ux.line = ux.raise = ux.lane = ux.key_b = UI_BW_GREY;   /* the one grey: inactive, tracks, wells */
         ux.tint = ux.grid = p->bg;
     }
+    /* (ETAPA 1) the heat ramp, after every token it reads has its final value (the MONO block above sets five of
+     * them by hand). Six mixes here, once per palette, instead of 7 560 a frame in heat_col(). */
+    ux.heat[0] = ux_mix(ux.bg, ux.surf, 60);
+    ux.heat[1] = ux_mix(ux.bg, ux.theme, 70);
+    ux.heat[2] = ux_mix(ux.theme, ux.accent, 45);
+    ux.heat[3] = ux_mix(ux.theme, ux.accent, 85);
+    ux.heat[4] = ux_mix(ux.accent, ux.text, 35);
+    ux.heat[5] = ux_mix(ux.accent, ux.text, 72);
+    ux.heat[6] = ux.text;
     ux.gen++;                                    /* the text ramps change with the coverage curve */
     /* (FASE 4 de esta ronda) NOTHING THE PANEL SHOWS IS KNOWN ANY MORE. Every token above just changed, so the
      * row and band tables gfx keeps -- "this row is the one the panel already has" -- describe pixels that no

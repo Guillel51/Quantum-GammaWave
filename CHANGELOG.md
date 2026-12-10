@@ -32,6 +32,30 @@ cuadros **identicos** a `tests/ui_pixels.txt`, 0 hallazgos de lint y 0 desalinea
 sin cambio, imagenes 551 616 -> **550 528 B**. RAM (.data+.bss) 88 104 B y POOL 9 984 B libres no se movieron:
 el ahorro queda en XIP y no se traslado a otra region.
 
+**La rampa de calor, armada donde nacen sus colores.** `heat_col()` de `ui_graph.c` arma sus siete paradas con seis
+`ux_mix` sobre cinco colores de la paleta que no cambian dentro de un cuadro, y el visualizador de HOME le pide un
+color **1 260 veces por cuadro**: 7 560 de las 9 872 mezclas del cuadro se iban en volver a armar los mismos siete
+colores. Una cache con clave de cinco colores bajaba eso a 2 312 mezclas pero costaba unos 2 KB de XIP y el guard
+de alcance del build AC791N la rechazo. La rampa ahora nace en `palette_set` (`gfx.c`, `ux.heat`), donde los cinco
+colores reciben su valor final, y `heat_col()` solo la lee: seis mezclas por cambio de paleta, ningun byte de XIP
+de mas y el gasto de mezclas del cuadro en el tope. Los 7 505 cuadros del barrido host y sus 32 cuadros de splash
+se revisaron uno por uno (abajo, el splash cambia a proposito).
+
+**El splash: degradado en la palabra y letras con cuerpo.** `QUANTUM` toma su tono letra por letra, del color de
+tema de la paleta al blanco de texto (10 % a 64 %), asi la palabra se lee como un solo objeto iluminado de
+izquierda a derecha; un primer corte uso la rampa de calor completa y su barrido amarillo-verde-cian hacia las
+letras mas dificiles de leer, no mas faciles. La extrusión de `gw_logo_3d` pasa de dos pasos a tres, con un tono
+propio por paso y dos filas de pie en sombra, y la cresta de arriba sube de 26 % a 30 %, asi el bloque tiene cara
+iluminada y costado en vez de parecer una letra impresa con sombra. Solo se dibuja mientras el splash esta arriba.
+Confirmado con el render: de los 7 505 cuadros, cambian **32** y todos son `*_splash` (27 paletas + las cinco
+variantes LARGE/LINE/MONO); el resto queda identico. 0 hallazgos de lint y 0 desalineaciones en 4 446 526 medidas.
+
+**Dos checks de la suite que estaban en rojo, y no eran del firmware.** El de SCL leia la fila 61 del ruler, que
+el chip comparte con el aviso de mano vacia, asi que veia los glifos del aviso como si fueran la escala: ahora
+muestrea la fila 65 (`tests/scl_test.c`) y el aviso queda donde estaba, sin mover un pixel. El de MACRO pulsaba
+560 ms con `settings_hold` en 600 ms, que la barrida de MENU habia dejado asi: una capa que no llega a abrirse no
+queda latcheada al soltar, y el check ahora sostiene 900 ms.
+
 **Lo que se midio y no dio nada (queda como registro).** El linker de pi32v2 rechaza `--icf=all`, asi que se
 conto lo que un ICF podria recuperar en el ELF de AC791N: **48 B** en cinco cuerpos de funcion identicos, **0 B**
 de constantes identicas y **0** secuencias de 16 B compartidas entre funciones. Los pool de literales ocupaban

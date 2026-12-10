@@ -4188,35 +4188,12 @@ static uint16_t heat_col(int32_t v)
      * the camera's own ramp: it is the one skin whose palette is a measurement, and a thermal page whose heat came
      * from five chrome tokens read as black on black. A new theme gets a full ramp here for 0 B. */
     static const uint16_t H[7] = {0x069Fu, 0x59FFu, 0xB19Cu, 0xF146u, 0xFBC0u, 0xFEA0u, 0xFFFFu};
-    /* (ETAPA 1) THE RAMP IS THE PALETTE'S, SO IT IS BUILT WHEN THE PALETTE CHANGES. The seven stops below are six
-     * ux_mix calls over five tokens that do not move inside a frame, and this function was being asked for a colour
-     * 1 260 times a frame: 7 560 of the visualizer's 9 872 blends a frame went into rebuilding the same six colours.
-     * A key of the five tokens decides whether the cache still holds; a palette change moves one of them, so the
-     * ramp follows the palette exactly as before. */
-    static uint16_t own[7];
-    static uint16_t kseed[5];
-    static uint8_t kpal;
-    static uint8_t khave;
-    const uint16_t *R = settings.palette == UI_JIANT_INDEX ? H : 0;
-    uint16_t now[5];
+    /* (ETAPA 1) THE RAMP IS THE PALETTE'S OWN: it is built in palette_set (gfx.c, ux.heat) where the five tokens it
+     * reads get their value, once per palette. It used to be built HERE, six ux_mix calls on every call, and this
+     * function is asked for a colour 1 260 times a frame: 7 560 of the visualizer's 9 872 blends a frame went into
+     * rebuilding the same seven colours. THERMAL keeps its own table. */
+    const uint16_t *R = settings.palette == UI_JIANT_INDEX ? H : ux.heat;
     int32_t k;
-    if (!R) {
-        now[0] = T_BG; now[1] = T_SURF; now[2] = T_THEME; now[3] = T_ACCENT; now[4] = T_TEXT;
-        if (!khave || kpal != settings.palette || now[0] != kseed[0] || now[1] != kseed[1] ||
-            now[2] != kseed[2] || now[3] != kseed[3] || now[4] != kseed[4]) {
-            own[0] = ux_mix(T_BG, T_SURF, 60);
-            own[1] = ux_mix(T_BG, T_THEME, 70);
-            own[2] = ux_mix(T_THEME, T_ACCENT, 45);
-            own[3] = ux_mix(T_THEME, T_ACCENT, 85);
-            own[4] = ux_mix(T_ACCENT, T_TEXT, 35);
-            own[5] = ux_mix(T_ACCENT, T_TEXT, 72);
-            own[6] = T_TEXT;
-            kseed[0] = now[0]; kseed[1] = now[1]; kseed[2] = now[2]; kseed[3] = now[3]; kseed[4] = now[4];
-            kpal = settings.palette;
-            khave = 1;
-        }
-        R = own;
-    }
     v = clamp(v, 0, 256);
     if (!ux.chamfer)
         return v < 128 ? ux_mix(T_SURF, T_ACCENT, v * 100 / 128) : ux_mix(T_ACCENT, T_TEXT, (v - 128) * 100 / 128);
