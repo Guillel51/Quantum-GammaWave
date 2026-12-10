@@ -227,8 +227,8 @@ def main(path):
     for name, v in PATCHES:
         L += [f"    {{/* {name} */", c_rows(pack(v)) + "},"]
     L += ["};", "#else",
-          "extern uint8_t FM6_FACTORY_B[];             /* (FASE 7) lz4_tab.c rebuilds it in .bss at boot */",
-          f"#define FM6_FACTORY ((const uint8_t (*)[128])FM6_FACTORY_B)",
+          "uint8_t *lz4_factory(void);                 /* (FASE 6/P1) lz4_tab.c: the factory patches share the arena */",
+          f"#define FM6_FACTORY ((const uint8_t (*)[128])lz4_factory())",
           "#endif"]
     L += [f"#define FM6_ROMBANK_N {len(BANK)}",    # (1.2-GW) GW-1 KEYS: B1.. until a bank is sent (fm6_vbank.c)
           f"static const uint8_t FM6_ROMBANK[{len(BANK)}][128] = {{"]

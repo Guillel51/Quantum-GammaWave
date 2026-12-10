@@ -71,7 +71,21 @@ const char *pn_name(unsigned int off)
     return d;
 }
 
-uint8_t FM6_ROMBANK_B[LZ4_FM6_LEN ? LZ4_FM6_LEN : 1];
+/* (FASE 6/P1 2026-12-10) TRES BLOBOS, UN SOLO ARENA. FM6_ROMBANK_B (1 408 B), FM6_FACTORY_B (1 024 B) y DM_PAT_B
+ * (928 B) se expandian al arrancar y se quedaban en RAM para siempre: 3 360 B. Los tres se leen igual -- copiar un
+ * registro y analizarlo, en el lazo principal -- y ninguno se lee en el medio de otro: el que necesita el suyo lo pide
+ * y lo copia en la misma expresión (fvb_rom_read, ED_FM6_FACTORY->memcpy, gen_drums->DM_PAT[...]). Asi que comparten un
+ * arena del tamano del mayor, y el que llega segundo pisa al primero. Medido: .data+.bss -1 952 B, sin tocar XIP.
+ *
+ * El precio es una expansion LZ4 cuando cambia el blob que se esta leyendo, nunca por cuadro ni por muestra; y el
+ * riesgo es una lectura que guarde el puntero y lo use despues de otra expansion, por eso cada lector pide el suyo
+ * justo antes de leer. */
+#define LZ4_ARENA_LEN ((LZ4_FM6_LEN > LZ4_FM6F_LEN) ? ((LZ4_FM6_LEN > LZ4_DM_LEN) ? LZ4_FM6_LEN : LZ4_DM_LEN) \
+                                                     : ((LZ4_FM6F_LEN > LZ4_DM_LEN) ? LZ4_FM6F_LEN : LZ4_DM_LEN))
+static uint8_t lz4_arena[LZ4_ARENA_LEN ? LZ4_ARENA_LEN : 1];
+static uint8_t lz4_arena_has;                    /* 0 none, 1 rom bank, 2 factory, 3 drum grids */
+_Static_assert(LZ4_ARENA_LEN >= LZ4_FM6_LEN && LZ4_ARENA_LEN >= LZ4_FM6F_LEN && LZ4_ARENA_LEN >= LZ4_DM_LEN,
+               "the arena holds the largest of the three blobs whole");
 /* (FASE 7) the 26 px face's bitmaps and FM6's factory patches: 1 264 B less XIP, 5 972 B of .bss in all with the
  * two above (ui_fonts.h and felucca_fm6.h point at these when the pass that packs them is not the one compiling) */
 /* (FASE 8/9) was in .bss: RAMTEXT keeps 9 008 B of .ramdata besides the RAM code and only 1 772 B were left
@@ -87,7 +101,7 @@ uint8_t AF_L_DATA_B[LZ4_AFL_LEN ? LZ4_AFL_LEN : 1] __attribute__((section(".lowb
 /* the 15 px face: 6 316 B, in the pool -- the 96 KiB window has 1 512 B left and the pool 16 672, and AGENTS.md's
  * floor for the pool is 8 KiB: 16 672 - 6 316 = 10 356 B still there. Read-only after the boot expansion. */
 uint8_t AF_M_DATA_B[LZ4_AFM_LEN ? LZ4_AFM_LEN : 1] __attribute__((section(".pool")));
-uint8_t FM6_FACTORY_B[LZ4_FM6F_LEN ? LZ4_FM6F_LEN : 1];
+
 /* (FASE 8, 2026-12-02) THE ICONS AND THE KEYCAPS, OUT OF XIP. Their bit-blobs are already Huffman-coded, so
  * LZ4 only gives 504 B back -- but it is 504 B the app slot had nowhere else to find, and the copies cost
  * 7 956 B of a window that has 13 244 free since the preset names left .bss (v2.40.0). Same contract as the
@@ -108,7 +122,6 @@ uint8_t DSTYLE_B[LZ4_DS_LEN ? LZ4_DS_LEN : 1] __attribute__((section(".lowbuf"))
  * patterns, never the audio ISR) and by nothing else. RAM has 18 592 B free of the 96 KiB window and POOL only
  * 1 120 above its floor, LOWBUF 148, so the copy goes where the room is: 928 B here leave 17 664 B and the floor
  * at 4 096. */
-uint8_t DM_PAT_B[LZ4_DM_LEN ? LZ4_DM_LEN : 1];
 _Static_assert(LZ4_DM_LEN == 928, "the drum grids are the whole table the pack promises");
 /* (v3.3.25) THE 26 PX FACE LEAVES XIP. 8 920 B of text bitmaps, the most drawn and least compressible face, pack
  * to 8 488 -- 432 B of the app area for a copy that lands where the room is since v3.3.24's DM_PAT move left
@@ -163,6 +176,38 @@ void lz4_boot_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
 }
 #endif
 
+/* (FASE 6/P1) LOS TRES LECTORES DEL ARENA. Cada uno expande su blob si el arena tiene otro, y devuelve el puntero. La
+ * copia se hace en la misma expresion que la lectura (una fila, un parche), asi que nadie guarda el puntero de un blob
+ * que la proxima expansion puede pisar. */
+void lz4_tables_need(void);
+
+static const uint8_t *lz4_arena_of(uint8_t which)
+{
+    if (lz4_arena_has == which)
+        return lz4_arena;
+    lz4_tables_need();
+    switch (which) {
+    case 1:
+        if (LZ4_FM6_CLEN)
+            lz4_expand(lz4_arena, LZ4_TAB_BLOB, LZ4_FM6_CLEN);
+        break;
+    case 2:
+        if (LZ4_FM6F_CLEN)
+            lz4_expand(lz4_arena, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN, LZ4_FM6F_CLEN);
+        break;
+    default:
+        if (LZ4_DM_CLEN)
+            lz4_expand(lz4_arena, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
+                       + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN, LZ4_DM_CLEN);
+        break;
+    }
+    lz4_arena_has = which;
+    return lz4_arena;
+}
+uint8_t *lz4_rom_bank(void) { return (uint8_t *)lz4_arena_of(1); }   /* 1 408 B, one packed bank per read */
+uint8_t *lz4_factory(void) { return (uint8_t *)lz4_arena_of(2); }    /* 1 024 B, factory patches */
+uint8_t *lz4_dm(void) { return (uint8_t *)lz4_arena_of(3); }          /* 928 B, the drum grids */
+
 /* (FASE 7) THE FACE'S BITMAPS ARE .bss NOW, so anything that decodes a glyph needs them up. voices_boot() brings
  * them, but a harness that draws text without going through it (tests/text_ref_test, ui_nav_test, theme_test,
  * scl_test, the capture tools) would read zeros. This is the one place every glyph decode passes through, and the
@@ -181,14 +226,13 @@ void lz4_tables_init(void)
         return;
     lz4_tab_done = 1;
     /* (v2.40.0) the names are not here: they stay packed in XIP and pn_name() reads them on demand */
-    if (LZ4_FM6_CLEN)
-        lz4_expand(FM6_ROMBANK_B, LZ4_TAB_BLOB, LZ4_FM6_CLEN);
+    /* (FASE 6/P1) FM6_ROMBANK, FM6_FACTORY and DM_PAT are NOT expanded here any more: they share lz4_arena and each one
+     * expands the first time it is read (lz4_rom_bank / lz4_factory / lz4_dm). */
     if (LZ4_AFL_CLEN)
         lz4_expand(AF_L_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN, LZ4_AFL_CLEN);
     if (LZ4_AFM_CLEN)
         lz4_expand(AF_M_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN, LZ4_AFM_CLEN);
-    if (LZ4_FM6F_CLEN)
-        lz4_expand(FM6_FACTORY_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN, LZ4_FM6F_CLEN);
+
     /* (FASE 8) the same order gen_lz4_tables.py concatenates them in, each one after the last */
     if (LZ4_AI12_CLEN)
         lz4_expand(AI12_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN,
@@ -202,9 +246,7 @@ void lz4_tables_init(void)
     if (LZ4_DS_CLEN)
         lz4_expand(DSTYLE_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN, LZ4_DS_CLEN);
-    if (LZ4_DM_CLEN)                                  /* (v3.3.24) the drum grids, last in the blob */
-        lz4_expand(DM_PAT_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
-                   + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN, LZ4_DM_CLEN);
+
     if (LZ4_AFS_CLEN)                                 /* (v3.3.25) the 26 px face, last in the blob */
         lz4_expand(AF_S_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN, LZ4_AFS_CLEN);
