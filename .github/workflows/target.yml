@@ -127,6 +127,26 @@ jobs:
         if: always()
         run: python3 tools/budget.py --gate
 
+      # (2026-12-10) EL AVISO ANTERIOR AL BLOQUEO. Las dos etapas de arriba dicen si una ventana se PASÓ; cuando
+      # se pasa, el release ya está trabado y hay que recuperar bytes con el árbol rojo. Este paso compara el
+      # margen de este ELF contra `tests/margin_baseline.json` y contra el piso de cada región (que sigue viviendo
+      # sólo en tools/memmap.py, leído a través de resource_map): falla si este commit consume margen sin decirlo
+      # con --allow-growth, avisa cuando una ventana queda a menos de 1 024 B de su piso, e informa un trasvase de
+      # costo entre ventanas. El baseline se escribe a mano con --write desde un ELF que ya pasó todo.
+      - name: el margen de cada ventana, antes de llegar al límite
+        if: always()
+        run: |
+          set -eu
+          python3 tools/resource_map.py --json build/resources.json
+          python3 tools/margin_gate.py --resources build/resources.json
+      - name: el resumen de recursos de este ELF, como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resources-${{ github.sha }}
+          path: build/resources.json
+          if-no-files-found: warn
+
       # (3.3.39, tercera etapa de XIP) LA IMAGEN ES SUS CUATRO SECCIONES, DE CORRIDO. Medido en fff3a5b9:
       # 576 632 + 3 792 + 148 + 852 = 581 424 B, exactamente el BIN; cero padding entre funciones. Si una
       # regla de app.ld, el orden de linkeo o el paso ELF -> BIN empieza a gastar imagen en otra cosa, se ve
