@@ -861,6 +861,13 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
     cv_oy = 0;
     cv_blit((uint32_t)CARD_X(c), Y_LABEL + (strip ? ROLL_Y : 0));
 }
+/* the plain card: no unit, no gauge, the parameter's icon, so a page that draws nothing special sets up three
+ * arguments fewer at each of its cards; value colour VAL(c) unless it says otherwise */
+static void draw_col(uint32_t c, const char *label, const char *val, uint16_t vc)
+{
+    draw_column(c, label, val, "", vc, -1, ICON_AUTO);
+}
+
 
 /* an action's column (act_cols): picked, the OCT+ keycap (accent while it would do something); else "--" */
 static __attribute__((noinline)) void draw_act_column(uint32_t c, const char *label, uint16_t vc, uint32_t icon)   /* icon: ICON_AUTO = by label */
@@ -1130,16 +1137,16 @@ static __attribute__((noinline, cold)) void dc_events(void)
         id = ui.ev_id;
         v = id < P_COUNT ? motion_base_value(t, id) : 0;
     }
-    draw_column(0, "ROW", val, "", VAL(0u), -1, ICON_AUTO);
+    draw_col(0, "ROW", val, VAL(0u));
     fmt_int(val, (int32_t)step + 1);
-    draw_column(1, "STEP", val, "", r < n || step < (uint32_t)t->p[P_SLEN] ? VAL(1u) : T_DIM, -1, ICON_AUTO);
+    draw_col(1, "STEP", val, r < n || step < (uint32_t)t->p[P_SLEN] ? VAL(1u) : T_DIM);
     if (id >= P_COUNT || !ev_id_ok(t, id)) {
-        draw_column(2, "PARAM", "--", "", T_DIM, -1, ICON_AUTO);
-        draw_column(3, "VALUE", "--", "", T_DIM, -1, ICON_AUTO);
+        draw_col(2, "PARAM", "--", T_DIM);
+        draw_col(3, "VALUE", "--", T_DIM);
         return;
     }
     ev_name(t, id, nm);
-    draw_column(2, "PARAM", nm, "", VAL(2u), -1, ICON_AUTO);
+    draw_col(2, "PARAM", nm, VAL(2u));
     d = track_desc(t, id);
     param_format(d, v, val, &unit);
     draw_column(3, r == n ? "VALUE" : (motion.event[idx[r]].param & MOTION_LOCK) ? "LOCK" : "AUTO", val, unit,
@@ -1198,7 +1205,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(1, "SECT", val, "", used ? VAL(1u) : T_DIM, -1, ICON_X_PATTERN);
         if (used) fmt_int(val, chain_config.row[row].bars);
         else str_cpy(val, "--", sizeof val);
-        draw_column(2, "BARS", val, "", used ? VAL(2u) : T_DIM, -1, ICON_AUTO);
+        draw_col(2, "BARS", val, used ? VAL(2u) : T_DIM);
         draw_column(3, "SCENE", used && song_idx.scene[song_cur][row].on ? "ON" : "--", "",
                     used && song_idx.scene[song_cur][row].on ? VAL(3u) : T_DIM, -1, ICON_MIX);   /* (JIANT) */
         return;
@@ -1215,7 +1222,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(2, "NUDGE", "< >", "", VAL(2u), -1, ICON_ORDER);
         fmt_int(val, (int32_t)len);
         if (ui.act == 1u || ui.act == 2u) { str_cpy(val + str_len(val), ">", 2); fmt_int(val + str_len(val), (int32_t)shp_len()); }
-        draw_column(3, "LEN", val, "", VAL(3u), -1, ICON_AUTO);
+        draw_col(3, "LEN", val, VAL(3u));
         return;
     }
     if (cur_page()->graph == GR_FUGUE) {               /* (0.6.52) HEAD RATE DIR INTERVAL */
@@ -1236,7 +1243,7 @@ static __attribute__((noinline)) void draw_columns(void)
         static const char *const ORD[4] = {"UP", "DOWN", "UP-DN", "RND"};
         static const char *const DIVN[CT_NDIV] = {"STEP", "1/2", "1/3", "1/4", "1/6", "1/8"};
         fmt_int(val, (int32_t)ui.cursor + 1);
-        draw_column(0, "STEP", val, "", VAL(0u), -1, ICON_AUTO);
+        draw_col(0, "STEP", val, VAL(0u));
         if (comp_slot() == 2u) {                       /* (0.6.82) WHEN: each component's loops, the step's LEN */
             static const char *const WN[4] = {"ALWAYS", "1:2", "2:2", "SKIP"};
             uint32_t k;
@@ -1303,7 +1310,7 @@ static __attribute__((noinline)) void draw_columns(void)
         const step_t *cs = &TSEL->step[ui.cursor];
         int rplays = cs->time == ST_NOTE && (cs->n || cs->hit);   /* RATCH does nothing on a REST, a TIE, empty: DIM */
         fmt_int(val, (int32_t)ui.cursor + 1);
-        draw_column(0, "STEP", val, "", VAL(0u), -1, ICON_AUTO);
+        draw_col(0, "STEP", val, VAL(0u));
         fmt_int(val, (int32_t)step_chance(&TSEL->step[ui.cursor]));
         draw_column(1, "CHANCE", val, "%", VAL(1u), -1, ICON_PROB);   /* the die */
         val[0] = 'x';                                  /* x1 .. x4 */
@@ -1344,7 +1351,7 @@ static __attribute__((noinline)) void draw_columns(void)
         param_format(&TP[P_REV], t->p[P_REV], val, &unit);
         card_mot_of(&TSEL->p[P_REV]);
         draw_column(2, "REV", val, unit, VAL(2u), RATIO(&TP[P_REV], t->p[P_REV]), ICON_AUTO);
-        draw_column(3, "MUTE", t->p[P_MUTE] ? "ON" : "OFF", "", t->p[P_MUTE] ? T_ACCENT : VAL(3u), -1, ICON_AUTO);
+        draw_col(3, "MUTE", t->p[P_MUTE] ? "ON" : "OFF", t->p[P_MUTE] ? T_ACCENT : VAL(3u));
         return;
     }
     if (cur_page()->graph == GR_BROWSE) {
@@ -1370,8 +1377,8 @@ static __attribute__((noinline)) void draw_columns(void)
         pat_label(k, tag, nm);
         draw_column(0, "PAT", tag, "", VAL(0u), (int32_t)k * 1000 / (int32_t)(n > 1u ? n - 1u : 1u), ICON_X_PATTERN);
         draw_act_column(1, "LOAD", T_THEME, ICON_AUTO);
-        draw_column(2, "", "", "", T_THEME, -1, ICON_AUTO);
-        draw_column(3, "", "", "", T_THEME, -1, ICON_AUTO);
+        draw_col(2, "", "", T_THEME);
+        draw_col(3, "", "", T_THEME);
         return;
     }
     if (cur_page()->graph == GR_SLOTS) {                 /* (0.6.12) PROJECT, SECT A-D, then LOAD and SAVE */
@@ -1459,7 +1466,7 @@ static __attribute__((noinline)) void draw_columns(void)
             int16_t v;
             int on;
             if (id == 0xFFu) {
-                draw_column(c, "", "", "", T_THEME, -1, ICON_AUTO);
+                draw_col(c, "", "", T_THEME);
                 continue;
             }
             d = track_desc(TSEL, id);
@@ -1479,9 +1486,9 @@ static __attribute__((noinline)) void draw_columns(void)
         str_cpy(sl, "/", 8);
         fmt_int(sl + 1, TSEL->p[P_SLEN]);
         draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
-        draw_column(1, "LANE", drum_lane_txt(TSEL, ui.lane, 0), "", VAL(1u), -1, ICON_AUTO);
-        draw_column(2, "HIT", on ? "ON" : "--", "", on ? VAL(2u) : T_DIM, -1, ICON_AUTO);
-        draw_column(3, "ACC", ac ? "ON" : "--", "", ac ? VAL(3u) : T_DIM, -1, ICON_AUTO);
+        draw_col(1, "LANE", drum_lane_txt(TSEL, ui.lane, 0), VAL(1u));
+        draw_col(2, "HIT", on ? "ON" : "--", on ? VAL(2u) : T_DIM);
+        draw_col(3, "ACC", ac ? "ON" : "--", ac ? VAL(3u) : T_DIM);
         return;
     }
     if (cur_page()->scope == SC_STEP && cur_page()->id[0] == 8u) {   /* (0.6.88) SEQ > TIMING: STEP OFFSET REC Q HOLD */
@@ -1495,7 +1502,7 @@ static __attribute__((noinline)) void draw_columns(void)
         fmt_int(rq, (q * 100 + 63) / 127);
         if (!du) str_cpy(ho, on ? "GATE" : "--", sizeof ho);      /* (FASE 4) the recorded length */
         else { fmt_int(ho, (int32_t)du); str_cpy(ho + str_len(ho), "/16", 4); }
-        draw_column(0, "STEP", sn, "", VAL(0u), -1, ICON_AUTO);
+        draw_col(0, "STEP", sn, VAL(0u));
         draw_column(1, "OFFSET", mo, "", on && m ? VAL(1u) : T_DIM, on ? (m + 8) * 1000 / 15 : -1, ICON_ORDER);
         draw_column(2, "REC Q", rq, "%", q < 127 ? VAL(2u) : T_DIM, q * 1000 / 127, ICON_X_PATTERN);
         draw_column(3, "HOLD", ho, "", on && du ? VAL(3u) : T_DIM, (int32_t)du * 1000 / 16, ICON_ORDER);
@@ -1512,8 +1519,8 @@ static __attribute__((noinline)) void draw_columns(void)
         if (on) note_name(pn, st->note[f ? f - 1u : 0u]); else str_cpy(pn, "--", 8);
         fmt_int(sn, (int32_t)ui.cursor + 1);
         fmt_int(ln, (int32_t)l);
-        draw_column(0, "FOCUS", fo, "", on ? VAL(0u) : T_DIM, -1, ICON_AUTO);
-        draw_column(1, "PITCH", pn, "", on ? VAL(1u) : T_DIM, -1, ICON_AUTO);
+        draw_col(0, "FOCUS", fo, on ? VAL(0u) : T_DIM);
+        draw_col(1, "PITCH", pn, on ? VAL(1u) : T_DIM);
         draw_column(2, "MOVE", sn, "<>", on ? VAL(2u) : T_DIM, -1, ICON_AUTO);
         full = on && l >= len;                         /* (FASE 2) the chain reaches the pattern's LEN: the note
                                                         * fills the loop. The column says so instead of leaving the
@@ -1552,9 +1559,8 @@ static __attribute__((noinline)) void draw_columns(void)
             fmt_int(sl + 1, TSEL->p[P_SLEN]);
             draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
             draw_column(1, "NOTE", val, u, step_on(st) ? VAL(1u) : T_DIM, -1, ICON_AUTO);
-            draw_column(2, "TIME", TIME_N[st->time % 3u], "", VAL(2u), -1, ICON_AUTO);
-            draw_column(3, "FLAG", FLAG_N[(st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u)], "",
-                        VAL(3u), -1, ICON_AUTO);
+            draw_col(2, "TIME", TIME_N[st->time % 3u], VAL(2u));
+            draw_col(3, "FLAG", FLAG_N[(st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u)], VAL(3u));
         }
         return;
     }
