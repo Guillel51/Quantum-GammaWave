@@ -227,8 +227,8 @@ def main(path):
     for name, v in PATCHES:
         L += [f"    {{/* {name} */", c_rows(pack(v)) + "},"]
     L += ["};", "#else",
-          "uint8_t *lz4_arena_get(uint32_t which);       /* (FASE 6/P1) lz4_tab.c: blob 2, the factory patches */",
-          f"#define FM6_FACTORY ((const uint8_t (*)[128])lz4_arena_get(2u))",
+          "#include \"lz4_arena.h\"                     /* (FASE 6/P1) blob 1, the factory patches */",
+          f"#define FM6_FACTORY ((const uint8_t (*)[128])lz4_arena_get(1u))",
           "#endif"]
     L += [f"#define FM6_ROMBANK_N {len(BANK)}",    # (1.2-GW) GW-1 KEYS: B1.. until a bank is sent (fm6_vbank.c)
           f"static const uint8_t FM6_ROMBANK[{len(BANK)}][128] = {{"]

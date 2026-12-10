@@ -85,8 +85,9 @@ const char *pn_name(unsigned int off)
  * arreglo propio expandido en el arranque y el arena se queda con los dos que si caben: parches de fabrica (1 024)
  * y grillas de bateria (928) en 1 024 B. Ganancia medida: .data+.bss 928 B, cero XIP en los modulos en el limite. */
 #define LZ4_ARENA_LEN (LZ4_FM6F_LEN > LZ4_DM_LEN ? LZ4_FM6F_LEN : LZ4_DM_LEN)
-static uint8_t lz4_arena[LZ4_ARENA_LEN ? LZ4_ARENA_LEN : 1];
-static uint8_t lz4_arena_has;                    /* 0 none, 1 rom bank, 2 factory, 3 drum grids */
+#include "lz4_arena.h"                           /* (FASE 6/P1) the arena, its flag and the inline test */
+uint8_t lz4_arena[LZ4_ARENA_LEN];
+uint8_t lz4_arena_has;
 _Static_assert(LZ4_ARENA_LEN >= LZ4_FM6F_LEN && LZ4_ARENA_LEN >= LZ4_DM_LEN,
                "the arena holds the largest of its two blobs whole");
 uint8_t FM6_ROMBANK_B[LZ4_FM6_LEN ? LZ4_FM6_LEN : 1];   /* its own array: storage + ota has no bytes to spend */
@@ -186,8 +187,8 @@ void lz4_boot_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
 void lz4_tables_need(void);
 
 /* LA TABLA ES UN ARREGLO, NO UN switch: el codigo de cada caso se pagaba dos veces en XIP (el gate de modulo lo
- * vio: core + unattributed -38 y storage + ota -10) por 1 948 B de RAM. Con la tabla y UN solo cuerpo, los tres
- * lectores son la misma funcion con un indice. */
+ * vio: core + unattributed -38 y storage + ota -10) por 1 948 B de RAM. El test que dice si el blob esta se quedo
+ * inline (lz4_arena.h) y el cuerpo de la expansion es esta funcion, la unica con codigo propio. */
 static const uint16_t LZ4_ARENA_OFF[2] = {
     (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN),
     (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN + LZ4_AI12_CLEN + LZ4_AI16_CLEN
@@ -195,15 +196,12 @@ static const uint16_t LZ4_ARENA_OFF[2] = {
 };
 static const uint16_t LZ4_ARENA_CLEN[2] = { LZ4_FM6F_CLEN, LZ4_DM_CLEN };
 
-uint8_t *lz4_arena_get(uint32_t which)                 /* 1: factory patches, 2: drum grids */
+void lz4_arena_fill(uint32_t which)                    /* 1: factory patches, 2: drum grids */
 {
-    if (lz4_arena_has != which) {
-        lz4_tables_need();
-        if (LZ4_ARENA_CLEN[which - 1u])
-            lz4_expand(lz4_arena, LZ4_TAB_BLOB + LZ4_ARENA_OFF[which - 1u], LZ4_ARENA_CLEN[which - 1u]);
-        lz4_arena_has = (uint8_t)which;
-    }
-    return lz4_arena;
+    lz4_tables_need();
+    if (LZ4_ARENA_CLEN[which - 1u])
+        lz4_expand(lz4_arena, LZ4_TAB_BLOB + LZ4_ARENA_OFF[which - 1u], LZ4_ARENA_CLEN[which - 1u]);
+    lz4_arena_has = (uint8_t)which;
 }
 
 /* (FASE 7) THE FACE'S BITMAPS ARE .bss NOW, so anything that decodes a glyph needs them up. voices_boot() brings
