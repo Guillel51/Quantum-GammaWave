@@ -897,6 +897,11 @@ if [ -f build/curx/felucca.elf ]; then
 else
     echo "drum bars: skipped, no pre-packing ELF at build/curx/felucca.elf (an AC791N build before df4d735e)"
 fi
+# (FASE 8 2026-12-10) THE DETECTOR ITSELF: a plain `goto` back to a shared tail is a join, not a loop. `-tail-dup-size=0`
+# makes the compiler emit exactly that shape, and the old detector charged the whole function x4 for it. The shapes are
+# synthetic, so this runs before the real one and says which of the four failed.
+run "TARGET COST: a shared tail is not a loop, a real loop costs, growth still shows (synthetic listings)" \
+    python3 tests/target_budget_test.py
 run "regression: target cost of the render loops (pi32v2 disassembly)" python3 tests/target_budget.py \
     build/felucca.dis tests/target_budget.txt
 # (v2.42.11) THE LABEL WAS THE WRONG TEST'S. This gate has been printing the ST7789's name while running the resource

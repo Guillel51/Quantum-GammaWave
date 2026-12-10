@@ -46,10 +46,10 @@
 # already dropped it (nothing called it), so the image's bytes did not change when the source did.
 mix_block 116
 t5_ms_account 5
-t5_key_scan 1021
+t5_key_scan 226
 drw_bars 33
 trk_preset_changed 59
-events_block 21124
+events_block 7981
 analog_render 117
 phase_render 0
 phase_render_impl 127
@@ -80,7 +80,7 @@ fm6_done 32
 # -tail-dup-size=0, tools/build.py): el inliner decide distinto y la deteccion de bucles del medidor lo lee como
 # costo. drumx_voice.c no cambio una linea desde v3.3.39 (git diff vacio). Se anota el numero real del build y se
 # deja el aviso para la fase que vuelva a medir los flags.
-dx_run 1425
+dx_run 427
 dx_layer 91
 dx_run_sn 275
 drum_out 17
@@ -105,8 +105,8 @@ rev_room_mod 0
 rev_room_mod_soft 0
 rev_spring 127
 mc_split 98
-DRUM_PATH 1999
-BLOCK_PATH 21451
+DRUM_PATH 1001
+BLOCK_PATH 8305
 FM6_PATH 400
 
 # (mini 3/7, 2026-12-03) THE 10 kHz TICK, SPLIT SO THE NUMBER MEANS ONE JOB. fm1_timer5_irq measured 1 295 against a

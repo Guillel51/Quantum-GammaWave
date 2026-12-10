@@ -119,16 +119,47 @@ def functions(path):
     return out
 
 
+def _has_exit(insns, lo, hi):
+    """Does [lo, hi] hold a conditional branch that lands outside it? (the `break` of a `for (;;)`)"""
+    for a, t in insns:
+        if lo <= a <= hi and t.startswith("if"):
+            m = TARGET.search(t)
+            if m and not (lo <= int(m.group(1), 16) <= hi):
+                return True
+    return False
+
+
 def cost(insns):
     """loops: one span per loop head (the farthest backward branch to it); an instruction inside d
     spans weighs NEST ** (d - 1) (an inner loop runs several times per pass of the outer one)"""
     lo = insns[0][0]
-    heads = {}
+    # (FASE 8 2026-12-10) A BACKWARD BRANCH IS A LOOP ONLY IF IT CAN GO BACK AND FORTH. `-tail-dup-size=0` (the
+    # flag tools/build.py has used since v3.3.39 to keep the image inside its slot) stops the inliner from copying a
+    # function's common tail into every path: the paths end in a plain `goto` back to the single copy, which often
+    # sits at the START of the block. A plain `goto` back looks exactly like a loop from the outside, and the span it
+    # closes covers the rest of the function, so every instruction in it was charged x4 per nesting level. Measured
+    # on dx_run (ac791n-d94f2840): the function has the same 1 089-1 090 instructions and the same 6 calls as before
+    # the flag, and twelve loops that match the old image one for one, plus one `goto` back to 0x02066144 whose span
+    # is 460 instructions -- DRUM_PATH read 1 425 instead of 427 and the path 1 999 instead of 1 001 for no work at
+    # all. The branch that closes a loop here is always `if (cc) goto ...` (17 085 of them in the image, every real
+    # loop among them), so an unconditional backward branch is a control-flow join until proven otherwise.
+    #
+    # It is not simply dropped, because a `for (;;)` whose only exit is a `break` compiles to a plain goto back
+    # with a conditional jump out of the body. That case keeps its span: a backward `goto` counts as a loop when the
+    # span it closes holds a conditional branch that leaves it (the break) -- and only when it does.
+    back = []
     for a, t in insns:
         m = TARGET.search(t)
         if m and lo <= int(m.group(1), 16) < a:
-            h = int(m.group(1), 16)
-            heads[h] = max(heads.get(h, a), a)
+            back.append((int(m.group(1), 16), a, t))
+    span = {}
+    for h, a, _t in back:
+        span[h] = max(span.get(h, a), a)
+    heads = {}
+    for h, a, t in back:
+        if not t.startswith("if") and not _has_exit(insns, h, span[h]):
+            continue                                # a tail the paths jump back to: a join, not a loop
+        heads[h] = max(heads.get(h, a), a)
     # (FASE 4/8) WHAT THE LOOP RUNS, NOT WHAT IT SPANS. A span was "every instruction between the head
     # and the branch back", so straight-line code the compiler placed inside the range and the entry
     # reaches by a jump from before the head was counted as a per-iteration instruction. That is how

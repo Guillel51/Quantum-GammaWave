@@ -114,3 +114,44 @@ módulos y pide su propia ronda; queda anotada como el trabajo de la próxima.
 **P1 está bloqueado** por los puntos 3 y 4. El siguiente paso concreto es el de más rendimiento por byte: atribuir
 las 118 funciones sin dueño de `core + unattributed` (17 226 B) para saber dónde gastar, y corregir la detección de
 lazos del medidor para que DRUM_PATH vuelva a medir trabajo y no disposición de bloques.
+## 3 bis. La corrección del medidor (2026-12-10, después de la fase)
+
+La §3 dejó el diagnóstico y el trabajo pendiente. Esto es el trabajo: `tests/target_budget.py` ya no cuenta una rama
+hacia atrás incondicional como un lazo.
+
+**La regla.** Un lazo se cierra con `if (cc) goto ...` (los 17 085 saltos condicionales del imagen llevan esa forma).
+Un `goto` a secas hacia atrás es una unión de control: con `-tail-dup-size=0` el compilador deja la cola común en un
+solo lugar y cada camino termina saltando **de vuelta** a ella. El detector tomaba ese salto como cabeza de lazo y su
+tramo abarcaba el resto de la función, con lo que todo lo de adentro pesaba ×4 por nivel de anidamiento.
+
+**La excepción, para no esconder un caso real.** Un `for (;;)` cuyo único escape es un `break` compila a un `goto`
+incondicional hacia atrás con un salto condicional **fuera** del cuerpo. Esos siguen contando: un `goto` hacia atrás
+es lazo cuando su tramo contiene una rama condicional que sale de él, y solo entonces.
+
+**Medido en el ELF `ac791n-d94f2840`:**
+
+| línea | antes | después |
+|---|---:|---:|
+| `dx_run` | 1 425 | **427** |
+| `DRUM_PATH` | 1 999 | **1 001** |
+| `t5_key_scan` | 1 021 | **226** |
+| `events_block` | 21 404 | **7 981** |
+| `BLOCK_PATH` | 21 451 | **8 305** |
+
+`dx_run` vuelve exactamente al valor de antes de los flags (427). El cuerpo no cambió: 1 090 instrucciones y 6
+llamadas, las mismas.
+
+**Ningún otro módulo cambió, y está comprobado.** Se calcularon las dos versiones del detector sobre las dos
+imágenes (`build/felucca.dis` de antes de los flags y `build/t5e/felucca.dis` del HEAD) y solo cambiaron esas tres
+funciones: las demás tienen exactamente el mismo coste con la regla vieja y la nueva. Las tres que cambian tienen la
+misma forma: un `goto` incondicional hacia atrás con un tramo de 364, 460 y más de mil instrucciones dentro de una
+función que retorna normalmente (si fuera un lazo, no retornaría).
+
+**La línea base se volvió a tomar, no se dejó floja.** Con la métrica corregida los números bajan, y un presupuesto
+viejo habría dejado pasar un crecimiento de hasta 4× sin avisar. `tests/target_budget.txt` lleva los cinco valores
+nuevos (`dx_run`, `DRUM_PATH`, `t5_key_scan`, `events_block`, `BLOCK_PATH`), y nada más: el resto del archivo no se
+tocó.
+
+**Prueba nueva.** `tests/target_budget_test.py` (wireado como `TARGET COST` en `tests/run_tests.sh`) corre cuatro
+listados sintéticos: cola compartida (no cuenta), lazo real (cuenta), `for (;;)` con `break` (cuenta) y un lazo al
+que se le agrega una instrucción (el coste sube). Ese último es el que demuestra que la puerta sigue mordiendo.
