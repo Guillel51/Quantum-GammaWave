@@ -34,6 +34,7 @@ jobs:
       # (FASE 5e) the same path target.yml uses: tools/get_toolchain.sh installs DEST/toolchain, and ./build.sh
       # (which packs the factory tables the host tests compile) reads the compiler from here
       JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/../AC79_SDK          # the shared action writes the pinned blobs here
     steps:
       - uses: actions/checkout@v4
 
@@ -54,27 +55,15 @@ jobs:
 
       # (FASE 5e) the host tests compile the firmware's packed tables, and the packing pass reads them out of the
       # target compiler's object: the toolchain is fetched here, cached by the reviewed archive hash like target.yml
-      - name: toolchain cache (keyed by the pinned archive hash)
-        if: vars.JIELI_TOOLCHAIN_SHA256 != ''
-        uses: actions/cache@v4
+      # (FASE 1, 2026-12-10) ONE ACTION FOR THE INPUTS, THE SAME ONE THE OTHER FOUR WORKFLOWS USE. This job
+      # carried its own copy of the toolchain cache, the installer and the SDK fetch; the SDK is content-pinned
+      # now (build.SDK_SHA256 through tools/get_ac791n.py), the cache key is the hash of the files that hold the
+      # pins, and `--check` runs before anything is compiled.
+      - uses: ./.github/actions/jieli-toolchain
         with:
-          path: ${{ github.workspace }}/../jieli
-          key: jieli-${{ vars.JIELI_TOOLCHAIN_SHA256 }}
-      - name: JieLi toolchain
-        env:
-          JIELI_TOOLCHAIN_SHA256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
-        run: tools/get_toolchain.sh "${{ github.workspace }}/../jieli"
-      - name: AC79 SDK (pinned AC79NN_SDK_V1.2.1, verified by sha256)
-        run: |
-          # (2026-12-04) This step cloned gitee without `--branch` and only when uboot.boot was absent, so
-          # a fresh runner packed the tables with the SDK's DEFAULT branch: the image ended at 0x9324f,
-          # past the update loader's window 0x4000-0x93000, and this job went red on main for a reason
-          # that had nothing to do with the host tests. tools/get_ac791n.py fetches the three blobs of the
-          # pinned tag and verifies each against build.SDK_SHA256 before writing it; --check then proves
-          # the bytes on disk are the pinned ones, whatever a cache or a previous clone left there.
-          retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
-          retry python3 tools/get_ac791n.py --sdk "$HOME/fw-AC79_AIoT_SDK" --toolchain "${{ github.workspace }}/../jieli"
-          python3 tools/get_ac791n.py --check --sdk "$HOME/fw-AC79_AIoT_SDK" --toolchain "${{ github.workspace }}/../jieli"
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+          sdk-dir: ${{ github.workspace }}/../AC79_SDK
+          cache-sdk: "true"
       # (2026-12-06) THE EMULATOR GROUP RUNS HERE, IT IS NOT A SKIP. The suite's own table says it: "a skipped
       # group is a gap in the evidence, not a green result". This job never installed Emscripten, so
       # `browser emulator` came out NOT RUN on every push and the suite could never be green -- and the

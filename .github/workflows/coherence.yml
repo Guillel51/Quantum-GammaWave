@@ -31,16 +31,34 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # (FASE 1, 2026-12-10) THE TREE FIRST, THE RELEASE SET WHEN THERE IS ONE. `--release-set auto` (the
+      # default) runs every release-set check when `release/felucca-<version>.fwsc` is committed, and says so
+      # plainly when it is not -- the package is produced by `release package` after the bump, so requiring it
+      # here made every code commit that touched FELUCCA_VERSION a red that meant nothing. A package that is
+      # there and disagrees with the tree still fails, in any mode.
       - name: the tree agrees with itself
-        run: python3 tools/coherence_check.py
+        run: python3 tools/coherence_check.py --release-set auto
       # These two lived in `pages.yml`, which also deployed the committed `site/` -- the second publisher of
       # Pages, racing `emulator.yml` in its own concurrency group. The deployment is gone (one publisher: the
       # workflow that builds the site); the checks stay, here, in the job that already pins Python and checks
       # out the full history. `make_release --check` is the same release-set agreement the pre-flight runs
       # before a tag exists.
-      - name: the committed site is the release set's
-        run: python3 tools/make_release.py --check
+      - name: the committed site is the release set's (only when the package exists)
+        run: |
+          set -euo pipefail
+          V=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c | head -1)
+          if [ -s "release/felucca-${V}.fwsc" ]; then
+            python3 tools/make_release.py --check
+          else
+            echo "::notice::no package for ${V} in this commit: the release set is produced by 'release package', and the pre-flight before the tag checks it with --release-set require"
+          fi
       - name: the portal, its links and its images
         run: |
+          set -euo pipefail
           test -s site/index.html || { echo "::error::site/index.html is empty: Pages would serve a blank page"; exit 1; }
-          python3 web/test_site.py site
+          V=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c | head -1)
+          if [ -s "release/felucca-${V}.fwsc" ]; then
+            python3 web/test_site.py site
+          else
+            echo "::notice::the portal is checked against the release set when the package for ${V} is committed"
+          fi

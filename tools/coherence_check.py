@@ -310,6 +310,18 @@ def check_sums(root, problems):
 def main():
     ap = argparse.ArgumentParser(description="fail when the tree contradicts itself")
     ap.add_argument("--root", default=".")
+    # (FASE 1, 2026-12-10) THE RELEASE SET IS CHECKED WHERE IT EXISTS, NOT BEFORE.
+    # This tool ran on every push and required `release/felucca-<version>.fwsc`, so a commit that had just
+    # bumped FELUCCA_VERSION could only be red: the package for that version is produced by `release package`
+    # AFTERwards, and it was a false red that taught people to ignore the check. The two halves are separated
+    # now. The tree-side checks (merge markers, the changelog entry, a version that exists) always run; the
+    # release-set checks (package, its manifest, the build record, the emulator, the site, SHA256SUMS) run
+    #   --release-set auto     when the package for the tree's version is committed  (the default, CI on push)
+    #   --release-set require  always: the pre-flight before a tag calls this, and a missing package FAILS there
+    #   --release-set skip     never (nothing is published from that run either)
+    # A package that exists and does not agree with the tree still fails in every mode: this flag decides
+    # whether the set is EXPECTED, never whether a set that is there may lie.
+    ap.add_argument("--release-set", choices=("auto", "require", "skip"), default="auto")
     args = ap.parse_args()
     root = os.path.abspath(args.root)
     problems = []
@@ -322,14 +334,21 @@ def main():
         problems.append("firmware/src/felucca.c defines no FELUCCA_VERSION")
     else:
         check_changelog(root, version, problems)
-        pkg, digest = check_package(root, version, problems)
-        record = check_build_record(root, version, problems)
-        check_emulator(root, version, record, problems)
-        check_site(root, version, digest, problems)
-        check_portal(root, version, problems)
-        check_site_pages(root, version, problems)
         check_readme(root, version, problems)
-        check_sums(root, problems)
+        have = os.path.exists(os.path.join(root, "release", f"felucca-{version}.fwsc"))
+        full = args.release_set == "require" or (args.release_set == "auto" and have)
+        if full:
+            pkg, digest = check_package(root, version, problems)
+            record = check_build_record(root, version, problems)
+            check_emulator(root, version, record, problems)
+            check_site(root, version, digest, problems)
+            check_portal(root, version, problems)
+            check_site_pages(root, version, problems)
+            check_sums(root, problems)
+        else:
+            print(f"coherence: no release/felucca-{version}.fwsc in this tree, so the release-set checks are "
+                  f"not run here: they run in `release package` once the package exists, and in the pre-flight "
+                  f"before the tag with --release-set require")
 
     if problems:
         print(f"coherence: FAILED ({len(problems)} problem(s), {scanned} files scanned)")

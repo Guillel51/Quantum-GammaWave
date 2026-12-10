@@ -78,26 +78,15 @@ jobs:
             echo "skip=0" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: toolchain cache (keyed by the pinned archive hash)
-        if: steps.done.outputs.skip == '0' && vars.JIELI_TOOLCHAIN_SHA256 != ''
-        uses: actions/cache@v4
+      # (FASE 1, 2026-12-10) THE SAME ACTION AS THE TARGET BUILD. This job cloned the SDK by branch name, which
+      # is not an identity: the same name serves different bytes and the cache key could not tell. The SDK is
+      # the three pinned blobs now, the cache key is the hash of the files that carry the pins, and `--check`
+      # runs before the build.
+      - uses: ./.github/actions/jieli-toolchain
+        if: steps.done.outputs.skip == '0'
         with:
-          path: ${{ github.workspace }}/../jieli
-          key: jieli-${{ vars.JIELI_TOOLCHAIN_SHA256 }}
-      - name: JieLi toolchain
-        if: steps.done.outputs.skip == '0'
-        env:
-          JIELI_TOOLCHAIN_SHA256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
-        run: tools/get_toolchain.sh "${{ github.workspace }}/../jieli"
-
-      - name: AC79 SDK (pinned branch)
-        if: steps.done.outputs.skip == '0'
-        run: |
-          retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
-          retry git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
-              https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK" \
-            || { echo "::error::could not clone the AC79 SDK branch AC79NN_SDK_V1.2.1_2023-12-13 from gitee"; exit 1; }
-          ls -l "$AC79_SDK/cpu/wl82/tools/uboot.boot"
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+          cache-sdk: "false"
 
       - name: the build inputs this job fetched
         if: steps.done.outputs.skip == '0'
@@ -143,7 +132,7 @@ jobs:
           set -euo pipefail
           python3 tools/make_release.py --sync
           python3 tools/make_release.py --check
-          python3 tools/coherence_check.py
+          python3 tools/coherence_check.py --release-set require
           python3 web/test_site.py site
 
       - name: the release set agrees with the commit it came from
@@ -195,7 +184,7 @@ jobs:
             -H "Authorization: Bearer ${{ github.token }}" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ github.repository }}/actions/workflows/tag-and-publish.yml/dispatches" \
-            -d '{"ref":"main"}')
+            -d "{\"ref\":\"main\",\"inputs\":{\"expected-commit\":\"$(git rev-parse HEAD)\"}}")
           case "$code" in
             204) echo "tag and publish dispatched for main" ;;
             *) cat /tmp/dispatch.json; echo "::error::dispatch failed with HTTP $code"; exit 1 ;;

@@ -1,67 +1,128 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# THE COMPILER AND THE SDK, IN ONE PLACE.
+# THE COMPILER AND THE SDK, IN ONE PLACE -- AND THE ONLY PLACE.
 #
-# measure.yml and every job of target.yml fetch the same two things the same way: the pi32v2 toolchain
-# through tools/get_toolchain.sh, pinned by the repository variable JIELI_TOOLCHAIN_SHA256, and the
-# fw-AC79_AIoT_SDK branch. They used to carry their own copy of these steps, so a change to the SDK
-# branch or to a cache key on one side left the other building from something older, in silence, which
-# is the false pass the pinned caches exist to prevent.
+# Every workflow that compiles the firmware (target.yml, measure.yml, c-cpp.yml, release_package.yml and
+# emulator.yml) fetches the same two things the same way: the pi32v2 toolchain through tools/get_toolchain.sh,
+# pinned by the repository variable JIELI_TOOLCHAIN_SHA256, and the three AC79 SDK blobs that tools/build.py
+# links against, pinned by build.SDK_SHA256 and fetched by tools/get_ac791n.py. Each workflow used to carry its
+# own copy of those steps, so a change on one side left the other building from something older, in silence.
 #
-# The pin stays in the workflow (`toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}`), so what a job
-# fetched is still readable in its own file; only the mechanics live here.
+# (FASE 1, 2026-12-10) THE BRANCH WAS NOT AN IDENTITY. The SDK was cloned from a branch name -- large, slow,
+# and mutable: the same name serves different bytes tomorrow, and the cache key was the name, so a restored
+# cache could never notice. Both halves are content-addressed now:
+#   - the SDK is the three blobs of the pinned tag, verified against build.SDK_SHA256 before they are written,
+#     and the cache key is the SHA-256 of the files that hold those pins (tools/build.py, tools/get_ac791n.py);
+#   - the toolchain keeps its pinned archive hash (JIELI_TOOLCHAIN_SHA256) in its cache key, and the pin lives
+#     in the calling workflow so what a job fetched is readable in its own file.
+# Nothing is accepted on trust: `tools/get_ac791n.py --check` runs BEFORE the build in every job, and a
+# restored cache that does not match the pins fails here, not three steps later inside the linker.
 name: JieLi toolchain and AC79 SDK
-description: The pinned pi32v2 compiler and the pinned AC79 SDK, cached the one way every job uses.
+description: The pinned pi32v2 compiler and the content-pinned AC79 SDK files, cached the one way every job uses.
 
 inputs:
-  sdk-branch:
-    description: the fw-AC79_AIoT_SDK branch this build expects
-    required: false
-    default: AC79NN_SDK_V1.2.1_2023-12-13
   toolchain-sha256:
-    description: JIELI_TOOLCHAIN_SHA256; empty means no toolchain cache (the installer still runs)
+    description: JIELI_TOOLCHAIN_SHA256; empty means no toolchain cache (the installer still runs, the pin still checks)
+    required: false
+    default: ""
+  toolchain-dir:
+    description: where DEST/toolchain/pi32v2 goes (JIELI_TOOLCHAIN names DEST/toolchain)
+    required: false
+    default: ""
+  sdk-dir:
+    description: where the AC79 SDK tree goes (AC79_SDK names it)
     required: false
     default: ""
   cache-sdk:
-    description: '"true" keeps the SDK in actions/cache and clones it only on a miss'
+    description: '"true" keeps the SDK blobs in actions/cache'
     required: false
     default: "false"
+
+outputs:
+  toolchain-dir:
+    description: the directory the toolchain was installed in
+    value: ${{ steps.dirs.outputs.toolchain }}
+  sdk-dir:
+    description: the directory the SDK blobs were written to
+    value: ${{ steps.dirs.outputs.sdk }}
 
 runs:
   using: composite
   steps:
-    # Cached by the pinned archive hash only: an unpinned cache could hand a job a compiler nobody
-    # chose, which is exactly the false pass these workflows exist to prevent.
+    # The two destinations, resolved once: a job that names neither gets the same place target.yml and
+    # measure.yml have always used (outside the checkout, so it is never committed and never counted).
+    - name: where the inputs go
+      id: dirs
+      shell: bash
+      env:
+        IN_TOOLCHAIN: ${{ inputs.toolchain-dir }}
+        IN_SDK: ${{ inputs.sdk-dir }}
+      run: |
+        set -euo pipefail
+        tc="${IN_TOOLCHAIN:-${{ github.workspace }}/../jieli}"
+        sdk="${IN_SDK:-${{ github.workspace }}/../AC79_SDK}"
+        echo "toolchain=$tc" >> "$GITHUB_OUTPUT"
+        echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+        echo "toolchain: $tc"
+        echo "sdk: $sdk"
+
+    # Cached by the pinned archive hash only: an unpinned cache could hand a job a compiler nobody chose.
     - name: toolchain cache (keyed by the pinned archive hash)
       if: inputs.toolchain-sha256 != ''
       uses: actions/cache@v4
       with:
-        # the compiler is restored to the same place JIELI_TOOLCHAIN names; `path: .jieli` put it
-        # inside the checkout, where it counted as an uncommitted directory and failed the record
-        path: ${{ github.workspace }}/../jieli
+        path: ${{ steps.dirs.outputs.toolchain }}
         key: jieli-${{ inputs.toolchain-sha256 }}
     - name: JieLi toolchain
       shell: bash
       env:
         JIELI_TOOLCHAIN_SHA256: ${{ inputs.toolchain-sha256 }}
-      run: tools/get_toolchain.sh "${{ github.workspace }}/../jieli"
+        TC: ${{ steps.dirs.outputs.toolchain }}
+      run: |
+        set -euo pipefail
+        tools/get_toolchain.sh "$TC"
+        "$TC/toolchain/pi32v2/bin/clang" --version | head -3
+        cat "$TC/toolchain.stamp" 2>/dev/null || echo "::warning::no toolchain stamp (not from tools/get_toolchain.sh)"
 
-    # The SDK is a big pinned branch: the measurement job caches it, the full build does not, and both
-    # read the same branch name from the input above.
-    - name: AC79 SDK cache (pinned branch)
+    # THE SDK IS CONTENT-PINNED, NOT BRANCH-PINNED. The key hashes the files that carry the pins, so any edit
+    # to a pinned blob (or to the fetcher) changes the key and the cache cannot serve the old bytes. The three
+    # blobs are ~15 KiB instead of a 1.1 GB clone, and every one of them is verified against build.SDK_SHA256
+    # by tools/get_ac791n.py before it is written.
+    - name: AC79 SDK cache (keyed by the pinned content)
       id: sdk
       if: inputs.cache-sdk == 'true'
       uses: actions/cache@v4
       with:
-        path: ${{ github.workspace }}/../AC79_SDK
-        key: ac79-sdk-${{ inputs.sdk-branch }}
-    - name: AC79 SDK (pinned branch)
-      if: inputs.cache-sdk != 'true' || steps.sdk.outputs.cache-hit != 'true'
+        path: ${{ steps.dirs.outputs.sdk }}/cpu/wl82/tools
+        key: ac79-sdk-${{ hashFiles('tools/build.py', 'tools/get_ac791n.py', 'tools/toolchain.sha256') }}
+    - name: AC79 SDK (pinned blobs, sha256 verified)
       shell: bash
+      env:
+        TC: ${{ steps.dirs.outputs.toolchain }}
+        SDK: ${{ steps.dirs.outputs.sdk }}
       run: |
-        # gitee drops connections from CI runners now and then: retry with backoff before giving up,
-        # and say which branch was expected when it does fail
-        retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
-        retry git clone --depth 1 --branch ${{ inputs.sdk-branch }} \
-            https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK" \
-          || { echo "::error::could not clone the AC79 SDK branch ${{ inputs.sdk-branch }} from gitee"; exit 1; }
-        ls -l "$AC79_SDK/cpu/wl82/tools/uboot.boot"
+        set -euo pipefail
+        retry() { for d in 0 5 15 30 60; do sleep "$d"; "$@" && return 0; done; return 1; }
+        retry python3 tools/get_ac791n.py --sdk "$SDK" --toolchain "$TC" \
+          || { echo "::error::could not fetch the pinned AC79 SDK blobs from gitee"; exit 1; }
+
+    # THE GATE THE WHOLE ACTION EXISTS FOR: the bytes on disk are the pinned ones, whatever a cache, a clone or
+    # an earlier job left there. It runs before the caller compiles anything.
+    - name: the build inputs this job fetched (--check)
+      shell: bash
+      env:
+        TC: ${{ steps.dirs.outputs.toolchain }}
+        SDK: ${{ steps.dirs.outputs.sdk }}
+        PIN: ${{ inputs.toolchain-sha256 }}
+      run: |
+        set -euo pipefail
+        python3 tools/get_ac791n.py --check --sdk "$SDK" --toolchain "$TC"
+        if [ -n "$PIN" ]; then
+          stamp=$(sed -n 's/.*sha256[ =:]*\([0-9a-f]\{64\}\).*/\1/p' "$TC/toolchain.stamp" 2>/dev/null | tail -1)
+          if [ -n "$stamp" ] && [ "$stamp" != "$PIN" ]; then
+            echo "::error::the toolchain on disk is $stamp, the pin says $PIN"
+            exit 1
+          fi
+          echo "toolchain pin: ${PIN:0:16}... (cached by it, checked here)"
+        else
+          echo "::notice::JIELI_TOOLCHAIN_SHA256 is empty: the toolchain was not pinned by a cache key; the archive is still verified by tools/get_toolchain.sh against tools/toolchain.sha256"
+        fi

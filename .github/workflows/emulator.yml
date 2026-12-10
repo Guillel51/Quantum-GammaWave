@@ -44,47 +44,22 @@ jobs:
       # and three files of their AC79 SDK (a partial clone: only those blobs). If any of it fails the emulator still
       # goes up. (QG-1 stage 3) On every pull request too: the DSP budget and the .fwsc reader need the target
       # compiler, and a PR is exactly where a render loop or the package reader can regress.
+      # (FASE 1, 2026-12-10) THE SHARED ACTION, WITH THIS JOB'S DIRECTORIES. It used to hold its own cache of
+      # `~/.jieli` and `~/fw-AC79_AIoT_SDK/cpu/wl82/tools` under a key that named nothing: the SDK is
+      # content-pinned now and the key is the hash of the files that carry the pins. The toolchain keeps its
+      # pinned archive hash. `--check` runs inside the action, before anything is compiled.
       - name: JieLi toolchain and SDK files (cached)
-        uses: actions/cache@v4
+        uses: ./.github/actions/jieli-toolchain
         with:
-          path: |
-            ~/.jieli
-            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
-          # (2026-12-04) v2: v1 held the tools of an UNPINNED clone (the SDK's default branch), and a
-          # restored cache is never rewritten by `git clone`. That uboot.boot is not the one this tree
-          # was tested with, and the package it produced overran the loader's window. The key is new so
-          # the old content cannot be restored again; the content is hash-verified below regardless.
-          key: jieli-ac79-v2-pinned
-      - name: JieLi toolchain and SDK files
-        id: tc
-        continue-on-error: true
-        env:
-          # (QG-1 stage 3) the reviewed SHA-256 of the toolchain archive (Settings > Variables). Empty: the
-          # download still runs and prints the hash it got, so the value can be reviewed and set
-          JIELI_TOOLCHAIN_SHA256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
-        run: |
-          # gitee resets connections from the runners now and then: retries with backoff; the cache above keeps them
-          retry() { for d in 0 5 15 30 60; do sleep $d; "$@" && return 0; done; return 1; }
-          # (2.16) ALWAYS through the script: it is idempotent (a stamped install from the pinned archive
-          # is a no-op) and it refuses a DEST that is not stamped with the current pin. `[ -e ... ] ||`
-          # meant a cached ~/.jieli from an earlier archive was used forever, with the pin never checked.
-          retry sh tools/get_toolchain.sh "$HOME/.jieli"
-          # the identity the build actually used, in the log: a link failure is not debuggable without it
-          "$HOME/.jieli/toolchain/pi32v2/bin/clang" --version | head -3
-          cat "$HOME/.jieli/toolchain.stamp" 2>/dev/null || echo "::warning::no toolchain stamp (not from tools/get_toolchain.sh)"
-          # (2026-12-04) THE SDK IS PINNED BY SHA-256, NOT BY A BRANCH NAME. The old clone here used the
-          # repository's default branch; its uboot.boot is not the AC79NN_SDK_V1.2.1_2023-12-13 one, so the
-          # package overran the update loader's window and this job failed on every push (and on main).
-          # get_ac791n.py fetches exactly the three blobs of that tag, verifies each against build.SDK_SHA256
-          # and writes nothing that does not match, which is the same pin target.yml gets from the manifest.
-          retry python3 tools/get_ac791n.py --sdk "$HOME/fw-AC79_AIoT_SDK" --toolchain "$HOME/.jieli"
-          T=$HOME/fw-AC79_AIoT_SDK/cpu/wl82/tools
-          test -s "$T/uboot.boot" && test -s "$T/cfg_tool.bin" && test -s "$T/cfg/eq_cfg_hw.bin"
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+          toolchain-dir: /home/runner/.jieli
+          sdk-dir: /home/runner/fw-AC79_AIoT_SDK
+          cache-sdk: "true"
       # (2026-12-04) Fail here, with the file and the two hashes named, instead of letting ./build.sh die
       # later with "past the update loader's window": that message describes the symptom of a foreign SDK.
       # get_ac791n.py --check writes nothing and returns 1 when a pinned blob is absent or different.
       - name: the SDK is the pinned AC79NN_SDK_V1.2.1 (sha256, not a branch name)
-        run: python3 tools/get_ac791n.py --check --sdk "$HOME/fw-AC79_AIoT_SDK" --toolchain "$HOME/.jieli"
+        run: python3 tools/get_ac791n.py --check --sdk /home/runner/fw-AC79_AIoT_SDK --toolchain /home/runner/.jieli
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: 6.0.11                # (the version the emulator is tested with)

@@ -1,170 +1,145 @@
-"""(2026-12-09) the host suite gate: no package without green tests, and no cycle between the workflows.
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+"""THE HOST-SUITE GATE, TESTED ON THE CASES THAT MATTER: THE ONES WHERE IT MUST SAY NO.
 
-The gate is two decisions and one read of the record:
-  - wait: which run of this commit counts as the evidence (tests/host_suite_gate_test.py: pick_run);
-  - verify: the record names a run, the API still says that run passed for that SHA, the package's build
-    manifest names the same commit, and the release commit adds nothing but the release set
-    (guard_violations).
-A cancelled run (concurrency on host-${{ github.ref }} cancels the older run of the same branch) is neither
-evidence nor a failure: the tree was never finished being tested. Treating it as green would ship untested
-code; treating it as red would fail a push that a newer one replaced.
+`tools/host_suite_gate.py` is the authority that lets a package be published: it waits for the host suite of the
+exact commit, records the run that passed, and only then does `tag and publish` open. A gate nobody tests is a
+gate that opens on a bug, so every negative case named in the phase is exercised here, one per test:
+
+  run absent, run cancelled, run red, a run of another SHA, a manifest built from another commit, and a diff
+  that touches source after the suite passed.
+
+No network: the API read and the git call are replaced. What is checked is the DECISION, not GitHub.
 """
-import importlib.util
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("hsg", ROOT / "tools/host_suite_gate.py")
-hsg = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(hsg)
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import host_suite_gate as g                                    # noqa: E402
 
 fails = []
 
 
-def ok(cond, what):
-    (None if cond else fails.append(what))
-
-
-def run(i, sha, status="completed", conclusion="success", name="host tests"):
-    return {"id": i, "head_sha": sha, "status": status, "conclusion": conclusion, "name": name,
-            "html_url": "https://example/run/%d" % i, "head_branch": "main", "event": "push"}
+def check(name, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + name + (("  -- " + detail) if (detail and not ok) else ""))
+    if not ok:
+        fails.append(name)
 
 
 SHA = "a" * 40
 OTHER = "b" * 40
 
-# --- which run counts -----------------------------------------------------------------------------
-st, r = hsg.pick_run([], SHA)
-ok(st == "missing" and r is None, "no run at all is 'missing'")
-st, r = hsg.pick_run([run(1, SHA)], SHA)
-ok(st == "green" and r["id"] == 1, "one completed success is 'green'")
-st, r = hsg.pick_run([run(1, SHA, "in_progress", None)], SHA)
-ok(st == "running", "a run still going is 'running'")
-st, r = hsg.pick_run([run(1, SHA, "completed", "failure")], SHA)
-ok(st == "red" and r["id"] == 1, "a completed failure is 'red'")
-st, r = hsg.pick_run([run(1, SHA, "completed", "cancelled")], SHA)
-ok(st == "missing", "a cancelled run is not evidence and not a failure")
-st, r = hsg.pick_run([run(1, SHA, "completed", "failure"), run(2, SHA)], SHA)
-ok(st == "green" and r["id"] == 2, "a green run beside a red one of the same commit counts: the newer run")
-st, r = hsg.pick_run([run(1, OTHER)], SHA)
-ok(st == "missing", "a run of another commit is not this commit's evidence")
-st, r = hsg.pick_run([run(7, SHA), run(9, SHA)], SHA)
-ok(st == "green" and r["id"] == 9, "the newest green run is the one recorded")
 
-# --- what a release commit may carry --------------------------------------------------------------
-ok(hsg.guard_violations([]) == [], "an identical tree has nothing to guard")
-ok(hsg.guard_violations(["release/felucca-v3.3.40.fwsc", "release/host-suite.json",
-                         "release/build-manifest-v3.3.40.json", "release/SHA256SUMS",
-                         "site/firmware/versions.json", "CHANGELOG.md", "docs/X.md", "SHA256SUMS"]) == [],
-   "the release set's own paths pass")
-bad = hsg.guard_violations(["firmware/src/gfx.c"])
-ok(bad == ["firmware/src/gfx.c"], "a source change is refused: the suite never saw it")
-ok(hsg.guard_violations(["tools/host_suite_gate.py", ".github/workflows/tag-and-publish.yml"]) != [],
-   "a tool or a workflow change under the package is refused too")
-ok(hsg.guard_violations(["release-older/x"]) == ["release-older/x"], "a prefix is a path, not a string prefix")
-
-# --- the record ----------------------------------------------------------------------------------
-rec = hsg.record_from(run(11, SHA), SHA)
-ok(rec["schema"] == "qg1-host-suite-1", "the record carries its schema")
-ok(rec["commit"] == SHA and rec["run_id"] == 11 and rec["conclusion"] == "success",
-   "the record names the commit, the run and the conclusion")
-json.dumps(rec)  # it is written as JSON
-
-# --- verify, with the API and git replaced by fixtures ---------------------------------------------
-def install(fake_run, diff_paths, head=SHA):
-    hsg.repo_slug = lambda explicit=None: "owner/name"
-    hsg.run_by_id = lambda rid, slug: fake_run
-
-    def fake_git(*args, **kw):
-        if args[:2] == ("rev-parse", "HEAD"):
-            return head
-        if args[:2] == ("diff", "--name-only"):
-            return "\n".join(diff_paths)
-        return ""
-
-    hsg.git = fake_git
+def run(sha=SHA, status="completed", conclusion="success", rid=1, name=None):
+    return {"id": rid, "head_sha": sha, "status": status, "conclusion": conclusion,
+            "name": name or g.WORKFLOW_NAME, "path": ".github/workflows/" + g.WORKFLOW}
 
 
-def write(tmp, record, manifest=None):
-    p = Path(tmp) / "release"
-    p.mkdir(parents=True, exist_ok=True)
-    (p / "host-suite.json").write_text(json.dumps(record), encoding="utf-8")
-    m = None
-    if manifest is not None:
-        m = Path(tmp) / "release" / "build-manifest-v3.3.40.json"
-        m.write_text(json.dumps(manifest), encoding="utf-8")
-    return p / "host-suite.json", m
+# ---------------------------------------------------------------- pick_run (the wait) ---
+check("wait: no run at all is 'missing', never green", g.pick_run([], SHA)[0] == "missing")
+check("wait: a cancelled run is not evidence and not a failure",
+      g.pick_run([run(conclusion="cancelled")], SHA)[0] == "missing")
+check("wait: a running run keeps waiting", g.pick_run([run(status="in_progress", conclusion=None)], SHA)[0] == "running")
+check("wait: green wins over an older red of the same commit",
+      g.pick_run([run(conclusion="failure", rid=1), run(conclusion="success", rid=2)], SHA)[0] == "green")
+check("wait: a red run is red", g.pick_run([run(conclusion="failure")], SHA)[0] == "red")
+check("wait: a run of another SHA is not this commit's", g.pick_run([run(sha=OTHER)], SHA)[0] == "missing")
+check("wait: the green run recorded is the newest green",
+      g.pick_run([run(conclusion="success", rid=5), run(conclusion="success", rid=9)], SHA)[1]["id"] == 9)
 
+# ------------------------------------------------------------- guard_violations (the diff) ---
+check("diff: the release set and the site are allowed",
+      g.guard_violations(["release/felucca-v3.3.40.fwsc", "site/index.html", "CHANGELOG.md", "docs/x.md"]) == [])
+bad = g.guard_violations(["firmware/src/ui_draw.c"])
+check("diff: a source file after the tests is a violation", bad == ["firmware/src/ui_draw.c"], str(bad))
+bad = g.guard_violations(["release/a.fwsc", "tools/build.py"])
+check("diff: a tool is a source change too", bad == ["tools/build.py"], str(bad))
 
+# ------------------------------------------------------------------- cmd_verify (the open) ---
 class A:
-    def __init__(self, record, manifest):
-        self.repo = None
-        self.record = str(record)
-        self.manifest = str(manifest) if manifest else None
-        self.guard_diff = True
+    def __init__(self, record, manifest=None, guard_diff=True, repo="x/y"):
+        self.record, self.manifest, self.guard_diff, self.repo = record, manifest, guard_diff, repo
 
 
-def verify(tmp, fake_run, record, diff_paths, manifest=None, head=SHA):
-    p, m = write(tmp, record, manifest)
-    install(fake_run, diff_paths, head)
-    return hsg.cmd_verify(A(p, m))
+def verify(tmp, rec=None, api_run=None, api_error=None, changed=None, manifest=None, head=SHA):
+    """Run cmd_verify with the API and git replaced; returns (exit code, printed text)."""
+    rec_path = os.path.join(tmp, "host-suite.json")
+    if rec is not None:
+        Path(rec_path).write_text(json.dumps(rec), encoding="utf-8")
+    elif os.path.exists(rec_path):
+        os.remove(rec_path)
+    man_path = None
+    if manifest is not None:
+        man_path = os.path.join(tmp, "man.json")
+        Path(man_path).write_text(json.dumps(manifest), encoding="utf-8")
+    old_get, old_git, old_say = g.run_by_id, g.git, g.say
+    out = []
+    g.run_by_id = lambda rid, slug: (_ for _ in ()).throw(api_error) if api_error else api_run
+    g.git = lambda *a, **k: head if a[0] == "rev-parse" else ("\n".join(changed or []))
+    g.say = lambda m: out.append(m)
+    old_stdout, sys.stdout = sys.stdout, open(os.devnull, "w")
+    try:
+        rc = g.cmd_verify(A(rec_path, man_path))
+    finally:
+        sys.stdout.close()
+        sys.stdout = old_stdout
+        g.run_by_id, g.git, g.say = old_get, old_git, old_say
+    return rc, "\n".join(out)
 
 
-with tempfile.TemporaryDirectory() as t1:
-    p, _ = write(t1, rec)
-    install(run(11, SHA), [])
-    ok(hsg.cmd_verify(A(p, None)) == 0, "a green record for HEAD opens the gate")
+REC = {"schema": g.SCHEMA, "commit": SHA, "run_id": 7, "workflow": g.WORKFLOW}
 
-with tempfile.TemporaryDirectory() as t2:
-    p, _ = write(t2, rec)
-    install(run(11, SHA, "completed", "failure"), [])
-    ok(hsg.cmd_verify(A(p, None)) == 1, "a record whose run is now red is refused (the API is asked again)")
+with tempfile.TemporaryDirectory() as tmp:
+    rc, out = verify(tmp, rec=None, api_run=run())
+    check("verify: no record, no evidence", rc == 1 and "missing" in out, out)
 
-with tempfile.TemporaryDirectory() as t3:
-    p, _ = write(t3, rec)
-    install(run(11, OTHER), [])
-    ok(hsg.cmd_verify(A(p, None)) == 1, "a run of another SHA behind the record is refused")
+    rc, out = verify(tmp, rec={"schema": "other", "commit": SHA}, api_run=run())
+    check("verify: a record of another schema is refused", rc == 1, out)
 
-with tempfile.TemporaryDirectory() as t4:
-    p, _ = write(t4, rec)
-    install(run(11, SHA), ["firmware/src/gfx.c"], head=OTHER)
-    ok(hsg.cmd_verify(A(p, None)) == 1, "a release commit that changed sources is refused")
+    rc, out = verify(tmp, rec={"schema": g.SCHEMA, "commit": ""}, api_run=run())
+    check("verify: a record naming no commit is refused", rc == 1, out)
 
-with tempfile.TemporaryDirectory() as t5:
-    p, _ = write(t5, rec)
-    install(run(11, SHA), ["release/felucca-v3.3.40.fwsc", "CHANGELOG.md"], head=OTHER)
-    ok(hsg.cmd_verify(A(p, None)) == 0, "a release commit of the release set alone opens it")
+    rc, out = verify(tmp, rec=REC, api_error=g.urllib.error.URLError("down"))
+    check("verify: a run the API cannot re-read is not evidence", rc == 1 and "cannot read run" in out, out)
 
-with tempfile.TemporaryDirectory() as t6:
-    p, m = write(t6, rec, {"commit": OTHER, "version": "v3.3.40"})
-    install(run(11, SHA), [])
-    ok(hsg.cmd_verify(A(p, m)) == 1, "a package built from another commit is refused")
+    rc, out = verify(tmp, rec=REC, api_run=run(status="in_progress", conclusion=None))
+    check("verify: a run that is not completed is refused", rc == 1, out)
 
-with tempfile.TemporaryDirectory() as t7:
-    p, m = write(t7, rec, {"commit": SHA, "version": "v3.3.40"})
-    install(run(11, SHA), [])
-    ok(hsg.cmd_verify(A(p, m)) == 0, "a package of the green commit opens it")
+    rc, out = verify(tmp, rec=REC, api_run=run(conclusion="failure"))
+    check("verify: a red run is refused", rc == 1, out)
 
-with tempfile.TemporaryDirectory() as t8:
-    p, _ = write(t8, {"schema": "something-else", "commit": SHA, "run_id": 11})
-    install(run(11, SHA), [])
-    ok(hsg.cmd_verify(A(p, None)) == 1, "a file with another schema is not evidence")
+    rc, out = verify(tmp, rec=REC, api_run=run(conclusion="cancelled"))
+    check("verify: a cancelled run is refused", rc == 1, out)
 
-with tempfile.TemporaryDirectory() as t9:
-    install(run(11, SHA), [])
-    ok(hsg.cmd_verify(A(Path(t9) / "release" / "host-suite.json", None)) == 1, "a missing record blocks")
+    rc, out = verify(tmp, rec=REC, api_run=run(sha=OTHER))
+    check("verify: a run of another SHA is refused", rc == 1 and "tested" in out, out)
 
-# --- the chain the workflows follow ---------------------------------------------------------------
-chain = "\n".join(hsg.chain_lines())
-ok("host tests" in chain and "release/host-suite.json" in chain and "tag and publish" in chain,
-   "the printed chain names the evidence, the record and the consumer")
-ok("GITHUB_TOKEN" in chain and "no workflow" in chain,
-   "the chain says why the tag job reads the record instead of waiting: no cycle")
+    rc, out = verify(tmp, rec=REC, api_run=run(name="some other workflow", ) |
+                    {"path": ".github/workflows/other.yml"})
+    check("verify: a run of another workflow is refused", rc == 1, out)
 
-if fails:
-    for f in fails:
-        print("FAIL  host suite gate: " + f)
-    sys.exit(1)
-print("ok    host suite gate: %d decisions, the record's four checks, the diff guard and the chain" % 12)
+    rc, out = verify(tmp, rec=REC, api_run=run(), manifest={"commit": OTHER})
+    check("verify: a manifest of another commit is refused", rc == 1 and "built from" in out, out)
+
+    rc, out = verify(tmp, rec=REC, api_run=run(), manifest={"commit": SHA})
+    check("verify: the manifest of the same commit passes", rc == 0, out)
+
+    rc, out = verify(tmp, rec=REC, api_run=run(), head=OTHER, changed=["firmware/src/ui.c"])
+    check("verify: a source change after the suite is refused", rc == 1 and "never saw" in out, out)
+
+    rc, out = verify(tmp, rec=REC, api_run=run(), head=OTHER,
+                     changed=["release/felucca-v3.3.40.fwsc", "site/index.html", "CHANGELOG.md"])
+    check("verify: the release set alone opens the gate", rc == 0 and "gate is open" in out, out)
+
+    rc, out = verify(tmp, rec=REC, api_run=run(), head=SHA)
+    check("verify: HEAD equal to the green commit is open", rc == 0, out)
+
+print()
+print("host_suite_gate: %d check(s), %d failed" % (0, len(fails)) if not fails else
+      "host_suite_gate: %d failed check(s): %s" % (len(fails), ", ".join(fails)))
+sys.exit(1 if fails else 0)

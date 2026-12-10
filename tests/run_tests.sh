@@ -229,6 +229,9 @@ else
 fi
 
 run "release gate: a 3.x tag needs an explicit repository approval" python3 tests/release_gate_test.py
+# (FASE 1, 2026-12-10) the gate that decides whether a package may be published: absent, cancelled, red, another
+# SHA, another workflow, a manifest of another commit and a source change after the suite all have to say no.
+run "host suite gate: no run, cancelled, red, another SHA, another workflow, another manifest or a source change after the tests never open the gate" python3 tests/host_suite_gate_test.py
 # (4.0.0) the hub card: every published rule, and the sounds line that keeps the listing from stopping
 run "the Firmware Hub card: every published rule holds, sounds declared, dropping it fails" python3 tests/fmhub_card_test.py
 # The release set is one package described by six files; a release used to be assembled by hand and the sums
