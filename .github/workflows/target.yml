@@ -148,8 +148,14 @@ jobs:
           # them in `fx + slicer` where the helper lives and 12 in the UI's share. The sound is bit-identical
           # (tests/mwide_hoist_test.c, hash c71f874d before and after), so the trade is CPU for 64 B of margin and
           # it is written here on purpose, not hidden.
+          # (v3.4.3 2026-12-11) 516 B DE RAM POR 96 B DE XIP. `hc_tab` pasa de tres ranuras a dos (-516 B de
+          # .bss, la ventana apretada: 4 212 -> 4 728 libres) y el EQ del master mueve tres textos y el chip
+          # (+96 B de código repartidos en `graph (the pages)` 6 y `ui (the rest)` 34, el resto en helpers).
+          # Medido con una sonda en el barrido de host: 3..10 -> 4..17 reconstrucciones de Huffman por frame,
+          # menos de 0,2 % del presupuesto. El intercambio es RAM por código y va dicho aquí, no escondido.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=64 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=12"
+            --allow-growth XIP=96 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=34" \
+            --allow-growth "graph (the pages)=6"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
