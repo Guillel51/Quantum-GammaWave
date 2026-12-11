@@ -143,7 +143,13 @@ jobs:
           # could sit 100 B above its floor and pass. The two JSONs are read together now, and the per-module XIP
           # is compared against tests/margin_baseline.json the same way the windows are.
           python3 tools/budget.py --json > build/budget.json
-          python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json
+          # (FASE 3/6 2026-12-11) THE ONE CHANGE THAT SPENDS MARGIN, DECLARED WITH ITS NUMBER. master_out
+          # stopped reading the M-WIDTH terms per sample (mw_prep, once a block): 64 B less free in XIP, 54 of
+          # them in `fx + slicer` where the helper lives and 12 in the UI's share. The sound is bit-identical
+          # (tests/mwide_hoist_test.c, hash c71f874d before and after), so the trade is CPU for 64 B of margin and
+          # it is written here on purpose, not hidden.
+          python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
+            --allow-growth XIP=64 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=12"
       - name: el resumen de recursos de este ELF, como artefacto
         if: always()
         uses: actions/upload-artifact@v4
