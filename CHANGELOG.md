@@ -1,3 +1,18 @@
+## v3.3.44 — C.LEN es un número, no una tabla
+
+Lo que cambia cuando usás el FM-1.
+
+**Nada visible.** La lista de C.LEN sigue diciendo OFF y 1..64, en el mismo orden y con los mismos valores.
+
+**XIP liberada.** La lista de C.LEN eran 65 punteros —264 B— a 64 cadenas que deletrean su propio número. Ahora
+`param_format` imprime el valor cuando un `F_ENUM` no tiene lista, así que la tabla y sus cadenas salen de la
+imagen. `.text` pasa de 574 744 a 574 420 B: **324 B menos**, medidos en el ELF AC791N de CI. Ninguna otra
+región cambia.
+
+**Dos intentos medidos y descartados, en el mismo commit.** Un cuerpo de Hz compartido entre LFO y CHORUS:
+`param_format` 726 → 728 B (+2). Los slots CHARACTER de un motor en un solo cuerpo: 342 → 336 B (−6), sin
+efecto real. Los dos se revirtieron; no quedan en el árbol.
+
 ## v3.3.43 — la respuesta vacía, una vez
 
 Lo que cambia cuando usás el FM-1.
