@@ -1,3 +1,13 @@
+## v3.4.0 — FASE 3, corte 1: profundidad real en las tarjetas de HOME, EDIT y FX.
+
+FASE 3, corte 1: profundidad real en las tarjetas de HOME, EDIT y FX.
+
+**Las tarjetas tienen cara.** El borde de cada tarjeta de mando era una linea clara arriba y a la izquierda y una oscura abajo: sobre el panel se leia plana, como una calcomania. Ahora la cara tiene dos filas (un labio claro y la siguiente mas tenue), el pie lleva una fila de sombra dentro de la propia tarjeta y la cara derecha baja un paso respecto de la superficie. La tarjeta se levanta del panel como las teclas del instrumento.
+
+**No cuesta nada.** Cinco rects por tarjeta, sin buffer nuevo, sin estado nuevo y sin trabajo por pixel: entra por card_edge, por donde pasan las 173 pantallas, asi que HOME, EDIT y FX ganan lo mismo a la vez. Los temas LINE siguen planos: ahi no hay tarjeta a la que dar espesor.
+
+**Version 3.4.0.** Abre la linea 3.4.x que el propietario autorizo; 3.5.x queda cerrada hasta que la pida.
+
 ## v3.3.45 — el contador de presets cuenta la biblioteca
 
 Lo que cambia cuando usás el FM-1.
