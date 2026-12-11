@@ -168,6 +168,26 @@ jobs:
           version. tag and publish reads it on this push."
           git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:main
 
+      # THE PUSH ABOVE STARTS NO WORKFLOW, so the two that check the pushed tree are dispatched by name, as
+      # `tag and publish` already is. Without this, `pages` and `coherence` ran only when a person pushed a
+      # follow-up: v3.4.1 was published while the live site still answered the previous version, and the two
+      # workflows had to be dispatched by hand (2026-12-11). A 204 is the API's "queued"; anything else stops.
+      - name: pages and coherence, for the commit just pushed
+        if: steps.done.outputs.skip == '0'
+        run: |
+          set -euo pipefail
+          for wf in pages.yml coherence.yml; do
+            code=$(curl -s -o /tmp/dispatch-$wf.json -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer ${{ github.token }}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/$wf/dispatches" \
+              -d '{"ref":"main"}')
+            case "$code" in
+              204) echo "$wf dispatched for main" ;;
+              *) cat /tmp/dispatch-$wf.json; echo "::error::dispatch of $wf failed with HTTP $code"; exit 1 ;;
+            esac
+          done
+
       # A commit pushed with GITHUB_TOKEN DOES NOT TRIGGER WORKFLOWS: that anti-recursion rule is why the
       # release set landed (e3e5223c, v3.3.1) and `tag and publish` never ran for it, leaving the package
       # committed and the tag missing. The dispatch is explicit, and it also covers the run where the
