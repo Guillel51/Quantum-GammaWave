@@ -62,9 +62,17 @@ def holes(objs):
         gap = nxt - (addr + size)
         if not 0 < gap < 4096:
             continue
+        # Un hueco de 1 KB o mas nunca es padding de alineacion: medido en dos imagenes, el padding real es de 4 a
+        # 12 B. Un hueco asi es espacio libre de una ventana, y la ventana no siempre deja su marcador
+        # `_low_end`/`_bss_end` junto al hueco: en el build de CI el libre de LOWBUF quedaba entre dos simbolos
+        # comunes y el gate lo contaba como padding (3 911 B en vez de 258).
+        if gap >= 1024:
+            continue
         if name in MARKERS or objs[i + 1][2] in MARKERS:
             continue
-        if name.startswith("_") or name.startswith("__"):
+        # un nombre que empieza con `_` es un marcador del linker; `.L_MergedGlobals.*` a la derecha SI es un
+        # objeto real (55 B de padding medido vivian antes de esos simbolos).
+        if name.startswith("_"):
             continue
         out.append({"gap": gap, "after": name, "before": objs[i + 1][2]})
     out.sort(key=lambda h: -h["gap"])
