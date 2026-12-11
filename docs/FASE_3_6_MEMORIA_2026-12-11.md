@@ -143,3 +143,30 @@ de aire. Los 516 B de `hc_tab` la dejan en **4 728 B libres, 632 B sobre el suel
 `margin_gate.py` avisa (1 024 B) queda **392 B corta**. Para cerrarla hacen falta 908 B, y no hay otro candidato
 seguro medido: `gen_keep` no se comprime, `WT_GEN`/`fm6_exp2_tab` ya están recortados, y los candidatos de 774 B
 de `WT_GEN` y de unión de búferes están descartados con su medición.
+
+## Anexo 2 (2026-12-11, v3.4.5): la unión de instantáneas de proyecto — la prueba no se sostiene
+
+**El candidato, con sus números reales del ELF de CI (`ac791n-4c3fc056`).** `undo_st` son **7 680 B**
+(`2 × project_store_t`, `project.c:1777`), no 15 360. `song_keep` (3 840, `song_main.c:5`) y `mut_anchor`
+(3 840, `project.c:1827`) están en **`.pool`**, no en `.bss`: los tres ya se movieron ahí en la fase 3.4, y
+`resource_map.py` los cuenta en la ventana POOL (311 200 de 320 512, 9 312 libres). Una unión liberaría **POOL**, no RAM: no
+toca los 4 728 B de `.data+.bss` ni la reserva de 392 B que falta.
+
+**Por qué no son excluyentes (código, no nombres).** `undo_st[0]` vive desde el último `undo_mark()`
+(`project.c:1970`) hasta el siguiente; nada lo invalida al dar PLAY ni al encender MUTATE. `mut_anchor` vive
+desde `mut_keep()` (`project.c:1839`, llamado por `mutate_poll` al arrancar PLAY, `ui_input.c:2572` con OCT+ en
+MUTATE, y `gen.c:1810` en cada pieza nueva) hasta el tope siguiente, que lo lee con `proj_import`. La secuencia
+alcanzable: PLAY con MUTATE encendido (ancla fijada), y en ese mismo PLAY el usuario recupera una escena de FX
+con OCT- (`ui_input.c:2353`, sin guarda de transporte) → `undo_mark()` escribe `undo_st[0]` mientras
+`mut_anchor` sigue siendo el ancla. Las dos imágenes hay que tenerlas, y compartir bytes destruye el ancla que
+`mutate_poll` importará en el próximo compás.
+
+`song_keep` falla igual: se escribe en `chain_prepare` (`song_main.c:126`) y se lee al terminar la canción
+(`song_main.c:426`), mientras un `undo_st[0]` tomado antes de PLAY sigue válido (el UNDO es válido durante la
+reproducción: `undo_do` vuelve a arrancar el transporte, `project.c:2000`) y `undo_sound` lee la misma imagen
+desde el cancelar del dado (`ui_input.c:1633`).
+
+**Decisión: no se aplica.** La prueba de no-solapamiento —la que sí valió para `qg_scratch`/`st_buf`, donde el
+driver de flash y el proyecto no se tocan a la vez— no se sostiene aquí: hay dos pares de imágenes vivas en el
+mismo instante. Cualquier unión pediría primero invalidar el UNDO al dar PLAY o apagar MUTATE, que es quitar
+función, y además movería el ahorro a POOL, no a la ventana que está corta.

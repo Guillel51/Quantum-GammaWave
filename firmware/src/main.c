@@ -133,6 +133,16 @@ static void crash_hold(uint32_t ms)
     while ((uint32_t)(fm1_ticks() - t0) < ms * 1000u * FM1_TICKS_PER_US)
         ;
 }
+/* (v3.4.5) ONE WAY TO DRAW A PAGE-1/PAGE-2 LINE, so the report pays for the call and not for seven arguments at
+ * every line: fourteen sites printed the same box (0, y, 240, AF_S, the ink and the background) and each one
+ * carried its own materialisation of those constants in `core + unattributed`, the module with the least room.
+ * noinline on purpose: this is the crash page, drawn twice before a reset, so a call costs nothing and the
+ * shared body is what buys the bytes (measured in the target build, not on the host). */
+static void crl(char *b, uint32_t y) __attribute__((noinline));
+static void crl(char *b, uint32_t y)
+{
+    crl(b, y);
+}
 static void crash_page(const fm1_crash_t *c, uint32_t page)
 {
     char b[64];
@@ -149,54 +159,54 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
     y = 28u;
     if (!page) {
         d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "VEC "); *d++ = "0123456789ABCDEF"[(c->vec >> 4) & 15u];
         *d++ = "0123456789ABCDEF"[c->vec & 15u]; *d++ = ' '; d = ap(d, cr_vec_name(c->vec));
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "CORE "); d = api(d, (int32_t)cr_core(c)); d = ap(d, "  STAGE "); d = api(d, (int32_t)c->stage);
         d = ap(d, "  PAGE "); api(d, (int32_t)c->page);
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "PC   "); apx(d, c->pc);
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "RETS "); apx(d, c->rets);
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); apx(d, c->dbg);
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "SP   "); apx(d, c->sp);
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         fm1_stk_report(&u, &us, &s, &ss);
         d = ap(b, "STK "); d = api(d, (int32_t)s); d = ap(d, "/"); d = api(d, (int32_t)ss);
         d = ap(d, "  USED "); api(d, (int32_t)(ss ? (s * 100u) / ss : 0u)); ap(d, "%");
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "BOOT "); d = api(d, (int32_t)c->count); d = ap(d, "  UP "); d = api(d, (int32_t)c->uptime_ms / 1000);
         d = ap(d, "s  EARLY "); api(d, (int32_t)c->early);
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "RESET "); ap(d, cr_reset_name(c->reset));
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         if (c->nested) {
             d = ap(b, "REPORT FAULTED "); api(d, (int32_t)c->nested);
-            draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+            crl(b, y);
         }
     } else {
         for (u = 0; u < 4u; u++) {
             d = ap(b, "ETM"); *d++ = (char)('0' + u); *d++ = ' '; apx(d, c->etm[u]);
-            draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+            crl(b, y); y += 18u;
         }
         y += 6u;
         d = ap(b, "PC/RETS "); d = apx(d, c->pc); d = ap(d, "/"); apx(d, c->rets);
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         d = ap(b, "PAGE/HOME "); d = api(d, (int32_t)c->page); d = ap(d, "/"); ap(d, c->home ? "TOP" : "SUB");
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0); y += 18u;
+        crl(b, y); y += 18u;
         b[0] = 0;
         d = ap(b, "PSR "); d = apx(d, c->psr); d = ap(d, " ICFG "); apx(d, c->icfg);
-        draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+        crl(b, y);
         {   /* (FASE ADICIONAL 3) WHAT WAS ASKED JUST BEFORE. The report calls the red screen random; the last four
              * things the instrument was told to do (preset, engine, FX model, voice, screen, transport) are what turns
              * a random fault into a reproducible one. felucca_dbg.evt is the ring audio.c writes, decoded by
              * crash_info.h so the console prints the same three letters. */
             uint32_t n = dbg_evt_n, i;
             d = ap(b, "EVT "); apx(d, n);
-            draw_text_line(0, 160, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+            crl(b, 160u);
             b[0] = 0;
             d = b;
             for (i = 0; i < 4u; i++) {
@@ -206,7 +216,7 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
                     *d++ = ' ';
                 *d = 0;
             }
-            draw_text_line(0, 178, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+            crl(b, 178u);
         }
         draw_text_line(0, 200, 240, &AF_S, "NOT A NORMAL SCREEN", UI_CRASH_INK, UI_CRASH_BG, 1);
         draw_text_line(0, 218, 240, &AF_S, "REBOOTING", UI_CRASH_INK, UI_CRASH_BG, 1);

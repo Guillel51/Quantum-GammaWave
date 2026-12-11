@@ -1,3 +1,26 @@
+## v3.4.5 — La pagina de crash dibuja sus lineas con una sola funcion: 366 B de XIP en `core + unattributed`.
+
+**Por que.** El modulo mas ajustado del arbol tenia 32 B de aire y la linea de `R0..R7` de la pagina 2 pide unos 40.
+Las catorce lineas de las dos paginas llamaban a `draw_text_line` con los mismos siete argumentos (0, 240, la
+fuente, el ink y el fondo), y cada llamada volvia a materializar esas constantes. Ahora hay una sola `crl(b, y)`
+con `noinline`: es la pagina de crash, se dibuja dos veces antes de reiniciar y su CPU no vale nada, pero el
+cuerpo compartido es lo que compra los bytes.
+
+**Medido en el ELF de CI** (`ac791n-5a3c0cfb`, `target build` verde): `core + unattributed` **60 368 -> 60 002 B**,
+es decir **366 B** recuperados; el margen del modulo pasa de +32 a **+398 B**. XIP de la app 579 176 B (6 552
+libres). `.data+.bss` 93 576 B (4 728 libres), POOL 311 200, LOWBUF 29 144 y NOINIT 15 696: ninguna otra ventana se
+movio. Los caps de modulo y el gate de margen dan `ok`; la pagina se dibuja igual, linea por linea, con los mismos
+argumentos.
+
+**Fase 3.6, el candidato mas grande: no se aplica, y esta medido por que.** `undo_st` son 7 680 B (no 15 360):
+`2 x project_store_t`. `song_keep` y `mut_anchor` (3 840 cada uno) estan en `.pool`, no en `.bss`, asi que una
+union liberaria POOL y no la ventana RAM que esta corta. Y la prueba de no-solapamiento no se sostiene: `undo_st[0]`
+vive desde el ultimo `undo_mark()` hasta el siguiente sin que PLAY ni MUTATE lo invaliden, y con MUTATE encendido
+durante la reproduccion se puede recuperar una escena de FX (`ui_input.c:2353`), que marca el UNDO mientras el
+ancla de mutacion sigue viva (`mutate_poll` la importa en el compas siguiente). `song_keep` falla igual: se escribe
+al dar PLAY y el UNDO tomado antes sigue valido, porque `undo_do` vuelve a arrancar el transporte. Detalle en
+`docs/FASE_3_6_MEMORIA_2026-12-11.md` (Anexo 2).
+
 ## v3.4.4 — MASTER BIQUAD EQ sin superposiciones, y 516 B de .bss menos.
 
 **La pantalla del EQ.** El título empezaba en x 16 y la esquina redondeada del cuadro le cortaba la M; las
