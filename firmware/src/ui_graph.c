@@ -6135,17 +6135,6 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, uint16_t
      * stand on, at one line's cost. */
     cv_line_t(x0, cy + 35, vx, cy + 2, ux_mix(T_BG, c, 18), 1);
     cv_rect(x0 + 2, cy, vx - x0 - 2, 1, ux_mix(T_BG, c, 22));       /* the centre: the dry signal's line */
-    /* (ETAPA 2 2026-12-11) THE ROOM HAS THICKNESS AND A FLOOR. Two rails closing on a point said "perspective"
-     * but the space between them was empty paint: no floor under the train and no wall behind it, so the beads
-     * sat on the panel and the depth was the beads' own size. Three strokes, no table and no per-frame maths --
-     * an outer pair of rails one shade dimmer (the corridor's far edge, seen through it) and a floor line that
-     * falls away from the near frame to the vanishing point. The vanishing point itself gets a two-pixel gap, so
-     * the room ends where the repeats end instead of running off the panel. All of it is geometry from the same
-     * x0/vx/TIME the beads use: nothing here moves, so a silent page stays the same pixels (--dlyanim). */
-    cv_line_t(x0, top - 3, vx, cy - 5, ux_mix(T_BG, T_MID, 26), 1);   /* the far wall's upper edge */
-    cv_line_t(x0, bot + 3, vx, cy + 5, ux_mix(T_BG, T_MID, 26), 1);   /* .. and its floor edge */
-    cv_line_t(x0, cy + 39, vx, cy + 7, ux_mix(T_BG, c, 14), 1);       /* the floor, under the train */
-    cv_rect(vx - 1, cy - 2, 3, 5, ux_mix(T_BG, c, 34));              /* the room's end: the point the repeats reach */
 }
 /* a bead of the train: its glow, its body and one lit row -- three rects, the panel's own light language */
 static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)

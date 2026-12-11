@@ -341,3 +341,19 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$fail"
+
+      # (ETAPA 2 2026-12-11) THE SITE DOES NOT FOLLOW A RELEASE COMMIT BY ITSELF. `release package` pushes the
+      # release commit with GITHUB_TOKEN, and such a push starts no workflow -- so `pages`, which deploys the
+      # committed site/, never ran for it: v3.3.43, .44 and .45 were published while the public site answered
+      # 3.3.41 (`firmware/versions.json` and the emulator page). `workflow_dispatch` is the one event a
+      # GITHUB_TOKEN call CAN start, the same reason release.yml is dispatched above. One dispatch after the
+      # release, and the site moves with it instead of waiting for the next human push.
+      - name: publish the site the release commit carries
+        if: always()
+        run: |
+          set -eu
+          if gh api -X POST "repos/$REPO/actions/workflows/pages.yml/dispatches" -f ref=main >/dev/null 2>&1; then
+            echo "pages: dispatched on main"
+          else
+            echo "pages: the dispatch was refused; the next push that touches site/ still publishes it"
+          fi
