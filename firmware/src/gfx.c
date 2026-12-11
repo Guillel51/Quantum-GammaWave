@@ -1476,7 +1476,12 @@ static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t
  * its repeat count ((count - 1) << 4 | value: runs of zeros and 15s). Codes of up to 8 bits come from a
  * 256-entry table made once per font in RAM (symbol | length << 8; 0 = a longer code: bit by bit). The
  * stream is read in order, so rows outside the clip are decoded and dropped; a run spans rows */
-#define HC_FONTS 3                       /* the codes: the faces M and L (gen_aa_font.py HUFF), the icons (AI_HC) */
+/* (MINI FASE FX 2026-12-11 bis) TWO SLOTS, 516 B BACK. The search covers every slot but the last, and the last is
+ * the one rebuilt when the face changes, so this was 2 sticky + 1 scratch and is now 1 + 1. Measured on the host
+ * sweep before taking it: rebuilds per frame go from 3..10 to 4..17 (worst: SONG 4 -> 14, MENU 10 -> 17), and one
+ * rebuild is ~600 integer ops, so the frame pays under 0.2 % of its own budget. The 516 B are .bss, the window
+ * that is 116 B above its reserve; the third slot only ever held the face used least. */
+#define HC_FONTS 2                       /* the codes: the faces M and L (gen_aa_font.py HUFF), the icons (AI_HC) */
 /* (FASE 6, 2.42.10) BACK IN .bss. The glyph LUTs sat in the RAMTEXT tail when the main RAM was full; they are 1 548 B
  * and .bss has room now (84.7 of 96 KiB), while the tail was 280 B short of the FX badges and the call window needed
  * its 1 KiB. Plain .bss is the same RAM, zeroed at boot and built before the first glyph, as before. */

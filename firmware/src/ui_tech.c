@@ -711,7 +711,9 @@ static void tech_master_eq(void)
 
     gw_oct_panel(8, y0 - 2, 224, 104, 4, T_BG, T_LINE, mode > 0, T_ACCENT);
     cv_rect(12, y0 + 2, 216, 14, T_RAISE);
-    cv_text_on(16, y0 + 4, &AF_S, "MASTER BIQUAD EQ", T_THEME, T_RAISE);
+    /* (MINI FASE FX 2026-12-11 bis) THE TITLE CLEARS THE PANEL'S CORNER. At x 16 the M sat on the 4 px arc of the
+     * box and was cut by it; at 20 it starts inside the strip's own 4 px margin, like the mode on the right. */
+    cv_text_on(20, y0 + 4, &AF_S, "MASTER BIQUAD EQ", T_THEME, T_RAISE);
     cv_text_on(140, y0 + 4, &AF_S, MODES[mode], mode ? T_ACCENT : T_DIM, T_RAISE);
 
     /* (3.4) EDIT > FILTER's bay is the reference and this is its language: a named logarithmic grid, a dB scale in
@@ -737,8 +739,10 @@ static void tech_master_eq(void)
                 cv_text_on(gx - 7, y0 + 87, &AF_S, GN[i], T_DIM, T_BG);
         }
         cv_rect(gx0, gtop, 1, gbot - gtop, T_GRID);
-        cv_text_on(10, y0 + 87, &AF_S, "20", T_LINE, T_BG);
-        cv_text_r(230, y0 + 87, &AF_S, "20k", T_LINE, T_BG);
+        /* (bis) the two end labels move one row right of the box's own edge: at 10 the "2" was cut by the 1 px
+         * border of the panel, and at 230 the "k" sat on the other one */
+        cv_text_on(12, y0 + 87, &AF_S, "20", T_LINE, T_BG);
+        cv_text_r(228, y0 + 87, &AF_S, "20k", T_LINE, T_BG);
         /* the gain scale, in the gutter: the plot runs +-24 dB, so +12 and -12 sit halfway to each end */
         cv_text_r(gx0 - 3, mid_y - 28, &AF_S, "+12", T_DIM, T_BG);
         cv_text_r(gx0 - 3, mid_y - 6, &AF_S, "0", T_DIM, T_BG);
@@ -849,7 +853,10 @@ static void tech_master_eq(void)
              * row above the graph's top edge, on the header band where the title and the mode sit: the owner's
              * "las letras deben permanecer dentro del cuadro de la gráfica". At gtop + 1 it is inside the box on
              * both sides and still clear of the curve, which never reaches the top row of a cut. */
-            int32_t chip_y = mark_y < mid_y ? gbot - 11 : gtop + 1;
+            /* (bis) AND IT CLEARS THE SCALE BELOW. At gbot - 11 the bottom chip covered the "20k" label's row
+             * and the tops of the energy bars; at gbot - 26 it has two rows of air over the bars and sits three
+             * rows above the axis labels. */
+            int32_t chip_y = mark_y < mid_y ? gbot - 26 : gtop + 1;
             cv_rect(gx0 + gw - tw, chip_y, tw, 11, T_RAISE);
             cv_text_on(gx0 + gw - tw + 3, chip_y + 1, &AF_S, b, mode > 0 ? T_TEXT : T_DIM, T_RAISE);
         }

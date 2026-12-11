@@ -216,7 +216,7 @@ pool (9 248 B). Los símbolos más grandes, medidos con `nm` sobre el build AC79
 | `upf` | 3 728 | índice del banco de FM6, persistente | no: se guarda en flash |
 | `gen_keep` | 2 176 | UNDO de GEN (2 × 64 pasos), sobrevive entre frames | no: es estado |
 | `ua_ring` | 2 048 | anillo de audio USB (512 frames, 10,7 ms) | **no**: 512 es el mínimo. `usb.c` lo exige con `_Static_assert(UA_HI + HALF_FRAMES + UA_MAXF < UA_N)` = 128 + 128 + 46 = 302 marcos, y el índice va con máscara, así que tiene que ser potencia de dos: 256 no cumple |
-| `hc_tab` | 1 548 | 3 LUT de Huffman (una por fuente) | no se comparten: cada fuente tiene su código |
+| `hc_tab` | 1 548 → **1 032** (v3.4.3) | 3 LUT de Huffman (una por fuente) | **sí, a dos ranuras**: la última es la que se reconstruye; medido en el barrido de host, 3..10 → 4..17 reconstrucciones por frame, < 0,2 % del presupuesto. No se comparten: cada fuente tiene su código |
 
 **La unión de búferes que se propuso en la revisión no es válida**: `gen_keep`, `upf` y `st_buf` tienen vidas
 que se solapan (UNDO de GEN, índice en flash y cuerpo de objeto devuelto por `editor_backup`). Lo que sí es

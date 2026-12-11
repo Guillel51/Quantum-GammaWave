@@ -1,3 +1,18 @@
+## v3.4.3 — MASTER BIQUAD EQ sin superposiciones, y 516 B de .bss menos.
+
+**La pantalla del EQ.** El título empezaba en x 16 y la esquina redondeada del cuadro le cortaba la M; las
+etiquetas de los extremos ("20" y "20k") tocaban el borde de 1 px del panel; y el chip con la lectura ("20 Hz
++11.8 dB") se dibujaba sobre la etiqueta "20k" y sobre las barras de energía. Ahora el título arranca en 20, las
+dos etiquetas se corren una fila adentro y el chip sube a la fila 66 del cuadro: queda sobre el cuerpo, con aire
+arriba de las barras y tres filas arriba de la escala.
+
+**Dos ranuras de Huffman, no tres.** `hc_tab` guardaba una tabla de decodificación por fuente en tres ranuras
+(1 548 B). La tercera sólo servía a la fuente que se usaba menos: se midió el barrido de host y pasa de 3..10 a
+4..17 reconstrucciones por frame, menos de 0,2 % del presupuesto. Se devuelven 516 B de `.bss`.
+
+**El margen, dicho.** La ventana RAM queda en 4 728 B libres, 632 B sobre su suelo. La reserva preventiva de
+1 024 B sigue 392 B corta; no hay otro candidato seguro medido.
+
 ## v3.4.2 — el subrayado del nombre de la pagina deja de tocar las letras.
 
 FASE 3/6 bis: el subrayado del nombre de la pagina deja de tocar las letras.

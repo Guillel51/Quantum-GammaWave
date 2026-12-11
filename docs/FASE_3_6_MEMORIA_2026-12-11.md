@@ -123,3 +123,23 @@ diferencias. Queda un candidato exacto de **774 B** (3 filas duplicadas) y uno d
 `tests/target_budget.txt` tiene `fm1_alnk0_irq` en 127/127: no hay holgura declarada. Además el índice tendría
 que fijarse en el generador, que hoy no evalúa la normalización: sería una segunda implementación de la misma
 aritmética. Queda como candidato con su prueba: mapa de filas, hash del render idéntico y `target_build` verde.
+
+## hc_tab a dos ranuras y gen_keep: lo que se midió (v3.4.3)
+
+**`hc_tab`: 1 548 → 1 032 B, −516 B de `.bss`.** `hc_lut` busca el código en todas las ranuras menos la última, y
+esa última es la que se reconstruye, así que tres ranuras eran "2 fijas + 1 de trabajo". Con dos, la sonda de
+host (una marca por reconstrucción, compilada aparte) cuenta sobre el barrido: por frame, 3..10 → 4..17
+reconstrucciones (peor caso SONG 4 → 14, MENU 10 → 17). Una reconstrucción son ~600 operaciones enteras: el peor
+frame paga ~6 000, menos de 0,2 % de su presupuesto. El XIP no cambia: es el tamaño de un array en `.bss`.
+
+**`gen_keep` (2 176 B): no se puede empaquetar donde está.** Es estado vivo (UNDO de GEN), no una tabla. El
+firmware sólo tiene descompresor LZ4 (`lz4_boot_expand`); no hay compresor en el objetivo, así que no puede
+guardarse comprimido al hacer `gen_go`. Cambiar `step_t` de 17 a 15 B sí libera 256 B ahí, pero ya está medido
+(1.3.1.1): ~4,4 KB de XIP y `region XIP overflowed by 3776 bytes`. Leerlo al UNDO pide además un búfer de 2 176 B
+para restaurar, que es el que se quería ahorrar.
+
+**El número exacto contra el suelo.** Con v3.4.2 la ventana RAM tenía 4 212 B libres y su suelo es 4 096: 116 B
+de aire. Los 516 B de `hc_tab` la dejan en **4 728 B libres, 632 B sobre el suelo**. La reserva preventiva que
+`margin_gate.py` avisa (1 024 B) queda **392 B corta**. Para cerrarla hacen falta 908 B, y no hay otro candidato
+seguro medido: `gen_keep` no se comprime, `WT_GEN`/`fm6_exp2_tab` ya están recortados, y los candidatos de 774 B
+de `WT_GEN` y de unión de búferes están descartados con su medición.
