@@ -947,6 +947,12 @@ run "BUDGET: XIP, RAMTEXT/reach, .data+.bss, LOWBUF, POOL and NOINIT each keep t
     # medidos (3.3.45: 262 B, 3.4.0: 258 B): que difieran demuestra que mide la imagen y no una constante.
     run "memory: the anonymous padding in .bss/.pool is measured on two real images" \
         python3 tests/ram_holes_test.py
+    # (FASE 5 2026-12-11) UN MOTOR NUEVO PIDE UN PARAMETRO, Y NO HAY. P_COUNT vive en el campo de 7 bits de un
+    # registro de movimiento; el arbol lo impone al compilar y al cargar un proyecto. Este test verifica esa
+    # imposicion y fija las dos listas que la UI y la matriz nombran (17 fuentes, 35 destinos) y la del TIPO de
+    # filtro (8 valores), que es la unica via por la que un filtro nuevo entra sin gastar un id.
+    run "synthesis: the 7-bit parameter budget and its two lists are enforced" \
+        python3 tests/param_budget_test.py
     # (FASE 3/6 2026-12-11) EL ANCHO DEL MASTER LEE SUS TERMINOS UNA VEZ POR BLOQUE. master_out leia
     # song.g[G_MWIDTH], lo clampeaba, lo multiplicaba por 512 y buscaba la compensacion en MW_COMP en CADA
     # muestra; mw_prep() lo hace una vez. El test renderiza seis partes con el ancho barrido por todo su rango
