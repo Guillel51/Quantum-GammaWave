@@ -4351,10 +4351,16 @@ static uint32_t graph_signature(void)
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
         return h ^ 0x5A17u;
     if (pg->graph == GR_NONE || pg->graph == GR_ARP || pg->graph == GR_MOTION) h ^= ui.frame / 2u;
+    if (drift_on())
+        h ^= ui.frame * 1299709u;                    /* (v3.4.6) THE GRANULES MOVE ON EVERY PAGE THAT DRAWS THEM.
+                                                      * The term lived inside the FX branch, so DLY (and every other
+                                                      * page but FX) drew its dust once and left it frozen until a
+                                                      * knob moved -- the owner's "las particulas solo se mueven al
+                                                      * mover los knobs". drift_on() is the same guard that decides
+                                                      * whether graph_drift() draws at all, so a page without dust
+                                                      * still repaints only when something happened. */
     if (pg->graph == GR_FX) {                        /* real bus peaks; the ambient granules move every frame */
         h ^= (uint32_t)(t->peak < 0 ? -t->peak : t->peak) * 2654435761u ^ (uint32_t)bg_energy() * 40503u;
-        if (drift_on())                                /* (1.8.6) was ui.frame / 16: the FX granules ran at ~3.75 fps */
-            h ^= ui.frame * 1299709u;
         for (i = 0; i < 6u; i++)
             h = (h ^ (uint32_t)fx_vu[i]) * 16777619u;
     }
@@ -6118,7 +6124,10 @@ static __attribute__((noinline)) void graph_glide(const track_t *t, uint16_t c)
  */
 static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, uint16_t c)
 {
-    int32_t top = cy - 34, bot = cy + 34;
+    /* (v3.4.6) THE ROOM FILLS ITS PANEL. 34 px of half height left the upper and lower thirds of the graph empty
+     * and the train read as a thin line across it; 44 keeps the same perspective curve with the beads standing in
+     * the room they belong to, and the caption row below still clears it. */
+    int32_t top = cy - 44, bot = cy + 44;
     cv_line_t(x0, top, vx, cy - 3, ux_mix(T_BG, T_MID, 52), 1);     /* the two rails, closing on the point */
     cv_line_t(x0, bot, vx, cy + 3, ux_mix(T_BG, T_MID, 52), 1);
     cv_line_t(x0, top, x0, bot, T_LINE, 1);                          /* the near frame */
@@ -6133,7 +6142,7 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, uint16_t
      * the train and read as a stray dash floating under the beads: an edge that ends in mid air is not a floor.
      * Drawn from the near frame to the vanishing point it belongs to the room and gives the beads something to
      * stand on, at one line's cost. */
-    cv_line_t(x0, cy + 35, vx, cy + 2, ux_mix(T_BG, c, 18), 1);
+    cv_line_t(x0, cy + 45, vx, cy + 2, ux_mix(T_BG, c, 18), 1);
     cv_rect(x0 + 2, cy, vx - x0 - 2, 1, ux_mix(T_BG, c, 22));       /* the centre: the dry signal's line */
 }
 /* a bead of the train: its glow, its body and one lit row -- three rects, the panel's own light language */
@@ -6207,8 +6216,8 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
             dx = wid * (reach / (n + 2)) / 127;
         else if (wid > 0)
             dx = wid * (reach / (n + 3)) / 254;
-        if (hb > 30)
-            hb = 30;                                    /* (FASE 1 FX) inside the room: a bead never leaves the rails */
+        if (hb > 40)
+            hb = 40;                                    /* (FASE 1 FX) inside the room: a bead never leaves the rails */
         hb &= ~1;                                       /* (v3.3.23) an even height: the measured peak's last bit
                                                          * moved the bead's top row up and down every frame (the
                                                          * page's own shimmer). Two-pixel steps read as the level it
@@ -6224,7 +6233,7 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
             int32_t denp = (k + 1) * n, tp = denp ? ((k - 1) * (n + 2)) * 1000 / denp : 0;
             cv_line_t(x0 + reach * tp / 1000, cy, x, cy, ux_mix(T_BG, col, 18), 1);
         }
-        {   int32_t rh = 34 - 31 * f / 1000;                 /* its rib: the window it stands in */
+        {   int32_t rh = 42 - 39 * f / 1000;                 /* its rib: the window it stands in */
             cv_rect(x, cy - rh, 1, rh * 2, ux_mix(T_BG, T_MID, 16 + k * 3));
         }
         if (k == 0 && (wid > 0 || second)) {            /* the hit strikes both lanes; it is not two beads */
@@ -6254,6 +6263,29 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         int32_t xh = x0 + reach * (t0 + (t1 - t0) * fr / 256) / 1000;
         cv_rect(xh, cy - 34, 1, 68, ux_mix(T_BG, c, 40));
         cv_rect(xh - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 60));
+    }
+    /* (v3.4.6) WHAT THE PICTURE MEANS, IN THE BUS'S OWN UNITS. The cards say TIME 1/8 and FEEDBK 60 %: one is a
+     * division of the clock, the other a number, and neither says whether the bus follows the tempo or how long
+     * the tail is. This row sits on the floor under the train: the state (SYNC when TIME is a division, FREE when
+     * it is a time), the division or time as the card names it, the repeats FEEDBK leaves, and the lane WIDE
+     * opened. Every figure is song.g -- the same ones fx.c runs -- so the caption and the beads cannot disagree. */
+    {
+        char rb[26];
+        int32_t g = clamp((int32_t)song.g[G_DTIME], 0, (int32_t)GP[G_DTIME].max);
+        int32_t yb = graph_ht - 12;
+        cv_rect(x0, graph_ht - 15, vx - x0, 1, ux_mix(T_BG, T_MID, 20));
+        str_cpy(rb, g < DT_FREE ? "SYNC " : "FREE ", sizeof rb);
+        str_cat(rb, sizeof rb, N_DTIME[g]);
+        cv_text(x0, yb, &AF_S, rb, g < DT_FREE ? T_ACCENT : T_MID);
+        if (n == 1)
+            str_cpy(rb, "1 REPEAT", sizeof rb);
+        else {
+            fmt_int(rb, (int32_t)n);
+            str_cat(rb, sizeof rb, " REPEATS");
+        }
+        if (wid > 0)
+            str_cat(rb, sizeof rb, second ? "  WIDE" : "  L/R");   /* the lanes the picture is showing */
+        cv_text_r(vx, yb, &AF_S, rb, T_MID, T_BG);
     }
     /* (3.3.4) the badge, in the corner the train leaves free, lit by the repeat the bus is on */
     /* (v3.3.23) THE BADGE'S HEAT WALKS WITH THE WINDOW, NOT BY STEPS. `gen * 18` jumped the whole plate 18 levels on

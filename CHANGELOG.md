@@ -1,3 +1,21 @@
+## v3.4.6 — FX, etapa 2: el polvo de fondo vuelve a moverse en todas las paginas y DELAY dice lo que dibuja.
+
+**El fallo que el propietario reporto.** Las particulas de fondo solo se movian al girar un knob, y no solo en DELAY.
+`graph_signature()` metia el fotograma en la firma dentro de la rama de GR_FX, asi que cualquier otra pagina con
+polvo (DLY, DLY 2, DLY 3, BUSES, y las de EDIT) lo dibujaba una vez y lo dejaba quieto hasta que un parametro
+cambiara. El termino se movio fuera de la rama y ahora usa el mismo guardia que decide si `graph_drift()` dibuja
+(`drift_on()`): una pagina sin polvo sigue repintando solo cuando algo cambia.
+
+**DELAY: la sala y su lectura.** La sala de perspectiva pasa de 34 a 44 px de medio alto y llena la tarjeta (antes
+dejaba los tercios de arriba y abajo vacios y el tren leia como una raya). Debajo, sobre el piso, una fila escrita:
+`SYNC` o `FREE` (TIME es una division del reloj o un tiempo suelto, con el valor tal como lo nombra la tarjeta),
+cuantas repeticiones deja FEEDBK, y `L/R` o `WIDE` cuando las dos vias estan abiertas. Todo sale de `song.g`, lo
+mismo que corre `fx.c`. Antes/despues en `docs/etapa2_fx/dly_before.png` y `dly_after.png`.
+
+**Lo que NO esta hecho, y por eso la etapa no se declara terminada.** La renovacion completa de REVERB, CHORUS,
+M-WIDE y MASTER, y el repaso de DIST, AUTO PAN, SLICER y BUSES, siguen pendientes: esta entrega toca DELAY y el
+fallo del polvo. El inventario y lo que falta estan en `docs/ETAPA2_FX_2026-12-11.md`.
+
 ## v3.4.5 — La pagina de crash dibuja sus lineas con una sola funcion: 366 B de XIP en `core + unattributed`.
 
 **Por que.** El modulo mas ajustado del arbol tenia 32 B de aire y la linea de `R0..R7` de la pagina 2 pide unos 40.
