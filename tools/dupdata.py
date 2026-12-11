@@ -20,25 +20,25 @@ import subprocess
 import sys
 import hashlib
 
-OBJDUMP = "llvm-objdump"
-READELF = "llvm-readelf"
+OBJDUMP = ("llvm-objdump", "objdump")
+READELF = ("llvm-readelf", "readelf")
 
 
-def tool(name):
-    # The pinned pi32v2 toolchain keeps its LLVM binutils beside clang; a host without them on PATH
-    # (the CI runner) still has them there, and the gate must measure, not skip.
+def tool(names):
+    # The pinned pi32v2 toolchain keeps its binutils in common/bin (`objdump`, the one tools/build.py
+    # writes felucca.dis with) and the host has them on PATH or with LLVM's name; a gate that cannot
+    # find them fails instead of measuring, so every one of those places is tried.
     tc = os.environ.get("JIELI_TOOLCHAIN", "")
-    for path in (name, f"{name}.exe",
-                 os.path.join(tc, "bin", "pi32v2-linux-" + name),
-                 os.path.join(tc, "common", "bin", name)):
-        if not path:
-            continue
-        try:
-            subprocess.run([path, "--version"], capture_output=True, check=True)
-            return path
-        except (OSError, subprocess.CalledProcessError):
-            pass
-    sys.exit(f"dupdata: {name} is not on PATH and not under JIELI_TOOLCHAIN")
+    dirs = ("", os.path.join(tc, "common", "bin"), os.path.join(tc, "pi32v2", "bin"), os.path.join(tc, "bin"))
+    for d in dirs:
+        for name in names:
+            path = os.path.join(d, name) if d else name
+            try:
+                subprocess.run([path, "--version"], capture_output=True, check=True)
+                return path
+            except (OSError, subprocess.CalledProcessError):
+                pass
+    sys.exit(f"dupdata: {names[0]} is not on PATH and not under JIELI_TOOLCHAIN")
 
 
 def ro_sections(elf):
