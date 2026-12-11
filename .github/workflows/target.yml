@@ -150,6 +150,12 @@ jobs:
           # it is written here on purpose, not hidden.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=64 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=12"
+          # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
+          # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
+          # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
+          # huecos de 4 a 12 B. El gate suma los huecos entre símbolos de .bss/.pool, descarta el libre de ventana y
+          # compara con tests/ram_holes_baseline.json.
+          python3 tools/ram_holes.py --elf build/felucca.elf --json build/ram_holes.json
       - name: el resumen de recursos de este ELF, como artefacto
         if: always()
         uses: actions/upload-artifact@v4

@@ -942,6 +942,11 @@ run "BUDGET: XIP, RAMTEXT/reach, .data+.bss, LOWBUF, POOL and NOINIT each keep t
     # su piso, bajo su reserva, o un modulo sobre su cap fallan. Sin readelf en el host, se reporta bloqueado.
     run "memory: the margin gate sees a real spend, a floor, a reserve and a module cap (two real AC791N images)" \
         python3 tests/margin_gate_test.py
+    # (FASE 2 2026-12-11) EL PADDING ANÓNIMO DEL .bss SE MIDE Y SE COMPARA. Los huecos entre símbolos no son de
+    # nadie: ningún inventario los suma. El test corre el gate con dos imágenes AC791N reales y exige los números
+    # medidos (3.3.45: 262 B, 3.4.0: 258 B): que difieran demuestra que mide la imagen y no una constante.
+    run "memory: the anonymous padding in .bss/.pool is measured on two real images" \
+        python3 tests/ram_holes_test.py
     # (FASE 3/6 2026-12-11) EL ANCHO DEL MASTER LEE SUS TERMINOS UNA VEZ POR BLOQUE. master_out leia
     # song.g[G_MWIDTH], lo clampeaba, lo multiplicaba por 512 y buscaba la compensacion en MW_COMP en CADA
     # muestra; mw_prep() lo hace una vez. El test renderiza seis partes con el ancho barrido por todo su rango
