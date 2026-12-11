@@ -1000,13 +1000,12 @@ static const uint16_t MW_COMP[64] = {
     21808, 21667, 21528, 21390, 21254, 21119, 20986, 20855,
 };
 
-/* the M-WIDE terms of one block (master_out): computed once, not per sample */
+/* the M-WIDE terms of one block (master_out): computed once, not per sample. A caller that does not go
+ * through mix_block (tests/fx_probe) calls mw_prep() itself, as the block does */
 static int32_t mw_on, mw_k = 32768, mw_w = 32768;
-static int16_t mw_src = 64;                       /* the value mw_on / mw_w / mw_k were built from */
 static void mw_prep(void)
 {
     int16_t mwidth = song.g[G_MWIDTH];
-    mw_src = mwidth;
     mw_on = mwidth != 64;
     if (mw_on) {
         uint32_t wi = (uint32_t)clamp(mwidth, 0, 127);
@@ -1018,11 +1017,6 @@ static void mw_prep(void)
 static inline void master_out(int32_t *l, int32_t *r)
 {
     int32_t al, ar, a;
-    /* (FASE 3/6 2026-12-11) THE ONCE-A-BLOCK CACHE NAMES ITS SOURCE. mix_block() calls mw_prep() before the
-     * sample loop, but master_out() is also a unit the host tests call on their own: with the terms cached and
-     * nobody preparing them, a width of 0 or 127 came out as 64. One load and a compare keep the hoist and
-     * make the function right for every caller. */
-    if (song.g[G_MWIDTH] != mw_src) mw_prep();
     *l = dc_block(*l, &dc_l, &dce_l);
     *r = dc_block(*r, &dc_r, &dce_r);
     if (fx_lowcut) {                  /* two one-pole high-passes, error feedback as dc_block (the */

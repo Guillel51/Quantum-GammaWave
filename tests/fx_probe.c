@@ -283,6 +283,8 @@ static double probe_width(int mwidth, double *lvl, int mono)
     int i;
     uint32_t s1 = 12345u, s2 = 99991u;
     song.g[G_MWIDTH] = (int16_t)mwidth;
+    mw_prep();                       /* (FASE 3/6) what mix_block() does before its sample loop: this probe
+                                      * calls master_out() on its own, so it prepares the block's terms */
     dc_l = dc_r = 0;
     dce_l = dce_r = 0;
     lim_env = 0;
