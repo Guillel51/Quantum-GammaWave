@@ -1,3 +1,16 @@
+## v3.4.2 — el subrayado del nombre de la pagina deja de tocar las letras.
+
+FASE 3/6 bis: el subrayado del nombre de la pagina deja de tocar las letras.
+
+**El reporte del propietario.** En HOME, abajo a la derecha, el nombre de la pagina ("HOME 1/5") lleva una linea
+que lo subraya; en el panel de 240 x 240 esa linea tocaba los glifos. Estaba en la fila 31 del pie y la cara de
+12 px llega hasta la 31.
+
+**Dos filas mas abajo, y nada mas.** La linea pasa a la fila 33: quedan dos filas de separacion y sigue dentro del
+pie (filas 0..33, H_FOOT 34). No se toca la tipografia, ni el color, ni el ancho de la linea, ni el texto.
+
+**Version 3.4.2.** Cambia lo que se ve en el panel, asi que es una entrega de firmware (AGENTS.md 10).
+
 ## v3.4.1 — FASE 3/6: el ancho del master lee sus terminos una vez por bloque.
 
 FASE 3/6: el ancho del master lee sus terminos una vez por bloque.
