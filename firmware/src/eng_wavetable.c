@@ -81,14 +81,18 @@ static inline int32_t wt_raw(uint32_t f, uint32_t lim, uint32_t i)
  * the cost is paid once at boot, ~+0.17 ms on host, and it gives 1 024 B back to a .bss that had 924 B free */
 static void wt_gen_init(void)
 {
-    uint32_t l, f, i;
+    uint32_t l, f, i, nrow = 0;
     if (wt_ready)
         return;
     for (l = 0; l < WT_LEVELS; l++) {
         uint32_t lim = l == 0u ? 64u : l == 1u ? 16u : 5u;
         for (f = 0; f < WT_FRAMES; f++) {
             int32_t pk = 0;
-            int16_t *dst = WT_HALF(l) + f * WT_PTS_H;
+            /* ONE ROW PER DIFFERENT HALF CYCLE. Three of the 24 frames are the same bytes (the first frame
+             * carries no harmonic past the last level's limit, in any level), so the row is built in the next
+             * free slot and then compared with the ones already there: an equal row is not kept a second time
+             * and the frame points at the first. 774 B of .bss back; the samples are the same integers. */
+            int16_t *dst = WT_GEN + (nrow < WT_ROWS ? nrow : WT_ROWS - 1u) * WT_PTS_H;
             for (i = 0; i < WT_PTS_H; i++) {           /* |w[WT_POINTS - i]| = |w[i]|: the half cycle holds
                                                         * the peak of the whole one */
                 int32_t v = wt_raw(f, lim, i);
@@ -99,6 +103,17 @@ static void wt_gen_init(void)
             for (i = 0; i < WT_PTS_H; i++)                 /* every frame normalised to the same peak: a morph
                                                             * keeps its level, as the stored ones did */
                 dst[i] = (int16_t)(((int64_t)wt_raw(f, lim, i) * 32000 + pk / 2) / pk);
+            {
+                uint32_t r, hit = nrow;
+                for (r = 0; r < nrow && r < WT_ROWS; r++)
+                    if (!memcmp(WT_GEN + r * WT_PTS_H, dst, sizeof(int16_t) * WT_PTS_H)) {
+                        hit = r;
+                        break;
+                    }
+                WT_ROW[l * WT_FRAMES + f] = (uint8_t)hit;
+                if (hit == nrow && nrow < WT_ROWS)
+                    nrow++;
+            }
         }
     }
     wt_ready = 1;
@@ -109,7 +124,8 @@ static void wt_gen_init(void)
  * one index calculation for both frames of a morph. */
 static inline int32_t wt_pts(uint32_t l, uint32_t f0, uint32_t f1, uint32_t ph, int32_t *b1)
 {
-    const int16_t *h0 = WT_HALF(l) + f0 * WT_PTS_H, *h1 = WT_HALF(l) + f1 * WT_PTS_H;
+    const uint8_t *row = WT_ROW + l * WT_FRAMES;   /* the shared rows this frame's level reads */
+    const int16_t *h0 = WT_GEN + row[f0] * WT_PTS_H, *h1 = WT_GEN + row[f1] * WT_PTS_H;
     uint32_t i = ph >> 24, x = (ph >> 16) & 255u;
     if (i & 0x80u) {                           /* the second half */
         uint32_t n = WT_POINTS - i;            /* 1..128 */

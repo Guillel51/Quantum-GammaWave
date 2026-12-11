@@ -1,4 +1,4 @@
-## v3.4.3 — MASTER BIQUAD EQ sin superposiciones, y 516 B de .bss menos.
+## v3.4.4 — MASTER BIQUAD EQ sin superposiciones, y 1 266 B de .bss menos.
 
 **La pantalla del EQ.** El título empezaba en x 16 y la esquina redondeada del cuadro le cortaba la M; las
 etiquetas de los extremos ("20" y "20k") tocaban el borde de 1 px del panel; y el chip con la lectura ("20 Hz
@@ -10,8 +10,15 @@ arriba de las barras y tres filas arriba de la escala.
 (1 548 B). La tercera sólo servía a la fuente que se usaba menos: se midió el barrido de host y pasa de 3..10 a
 4..17 reconstrucciones por frame, menos de 0,2 % del presupuesto. Se devuelven 516 B de `.bss`.
 
-**El margen, dicho.** La ventana RAM queda en 4 728 B libres, 632 B sobre su suelo. La reserva preventiva de
-1 024 B sigue 392 B corta; no hay otro candidato seguro medido.
+**Las filas de la wavetable se comparten.** `WT_GEN` guarda 24 medias ondas, pero tres pares son los mismos
+bytes: la primera trama no lleva armonicos por encima del limite del nivel 2, asi que L0 F0, L1 F0 y L2 F0 son
+identicas, y L0 F6 = L1 F6. El arranque arma la fila en el hueco libre y la compara con las que ya estan: si es
+igual, la trama apunta a la primera y no se guarda otra vez. Pasan de 24 a 21 filas (774 B), menos los 24 B del
+mapa: **750 B**. El render es identico bit a bit (`tests/wt_equiv_test.c`, hash 105387DD antes y despues) y
+`tests/wt_rows_test.c` prueba la razon: 21 filas distintas, ninguna repetida, todas las tramas adentro.
+
+**El margen, dicho.** La ventana RAM queda en **5 478 B libres**, 1 382 B sobre su suelo. La reserva preventiva
+de 1 024 B queda cubierta con 358 B de aire; el presupuesto del ISR se mide en el build de destino.
 
 ## v3.4.2 — el subrayado del nombre de la pagina deja de tocar las letras.
 

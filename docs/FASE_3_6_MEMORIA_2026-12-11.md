@@ -124,7 +124,7 @@ diferencias. Queda un candidato exacto de **774 B** (3 filas duplicadas) y uno d
 que fijarse en el generador, que hoy no evalúa la normalización: sería una segunda implementación de la misma
 aritmética. Queda como candidato con su prueba: mapa de filas, hash del render idéntico y `target_build` verde.
 
-## hc_tab a dos ranuras y gen_keep: lo que se midió (v3.4.3)
+## hc_tab a dos ranuras y gen_keep: lo que se midió (v3.4.4)
 
 **`hc_tab`: 1 548 → 1 032 B, −516 B de `.bss`.** `hc_lut` busca el código en todas las ranuras menos la última, y
 esa última es la que se reconstruye, así que tres ranuras eran "2 fijas + 1 de trabajo". Con dos, la sonda de
