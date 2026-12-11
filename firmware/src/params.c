@@ -523,21 +523,22 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         }
         break;
     }
-    case F_LFOHZ: {
-        uint32_t h = LFO_HZ_X100[v & 127];
-        if (v < 0) {                                    /* (0.6.51) the LFO in time */
-            str_cpy(val, N_LSYNC[(uint32_t)(-v - 1) % 14u], 6);
-            break;
+    /* (ETAPA 1 XIP 2026-12-11) ONE Hz BODY FOR TWO FORMATS. F_LFOHZ and F_CHHZ printed the very same two
+     * lines -- a hundredths value under 1000 as two decimals, above it as tenths -- and differed only in the
+     * table they read and in the LFO's negative values (the tempo's divisions). The tail is shared now: the
+     * second copy of the two calls and of the unit store is gone, and both formats print what they printed. */
+    case F_LFOHZ:
+    case F_CHHZ: {
+        uint32_t h;
+        if (d->fmt == F_CHHZ)                          /* (this phase) CHORUS's RATE, capped at 6.00 Hz */
+            h = CH_HZ_X100[v < 0 ? 0 : v > 127 ? 127 : v];
+        else {
+            if (v < 0) {                                /* (0.6.51) the LFO in time */
+                str_cpy(val, N_LSYNC[(uint32_t)(-v - 1) % 14u], 6);
+                break;
+            }
+            h = LFO_HZ_X100[v & 127];
         }
-        if (h < 1000u)
-            fmt_fix(val, (int32_t)h, 2);
-        else
-            fmt_fix(val, (int32_t)(h / 10u), 1);
-        *unit = "Hz";
-        break;
-    }
-    case F_CHHZ: {                                  /* (this phase) the CHORUS's RATE, capped at 6.00 Hz */
-        uint32_t h = CH_HZ_X100[v < 0 ? 0 : v > 127 ? 127 : v];
         if (h < 1000u)
             fmt_fix(val, (int32_t)h, 2);
         else
