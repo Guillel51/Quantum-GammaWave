@@ -700,7 +700,12 @@ static void eq_db_txt(char *b, int32_t q8, int32_t n)
 static void tech_master_eq(void)
 {
     int32_t mode = clamp(song.g[G_EQMODE], 0, 4);
-    int32_t y0 = TK_Y0, gx0 = 32, gw = 192, gtop = y0 + 20, gbot = y0 + 84, i;
+    /* (MINI FASE FX 2026-12-11) THE dB SCALE HAS ITS OWN GUTTER. The plot opened at x 32 and the three labels
+     * were drawn at x 8..14, over the panel's border and the plot's first column: "+12" lost its sign against the
+     * rim and "-12" sat on the grid. The plot starts at 40 and the labels are right-aligned at 37, which is a
+     * gutter inside the box, clear of the border and of the grid. The plot is 8 px narrower; every column, mark
+     * and label is placed through EQ_X, so nothing else moves. */
+    int32_t y0 = TK_Y0, gx0 = 40, gw = 184, gtop = y0 + 20, gbot = y0 + 84, i;
     int32_t mid_y = y0 + 53, px = gx0, py = mid_y;
     static const char *const MODES[] = {"BYPASS", "PEAK/BELL", "NOTCH", "LOW SHELF", "HIGH SHELF"};
 
@@ -735,9 +740,9 @@ static void tech_master_eq(void)
         cv_text_on(10, y0 + 87, &AF_S, "20", T_LINE, T_BG);
         cv_text_r(230, y0 + 87, &AF_S, "20k", T_LINE, T_BG);
         /* the gain scale, in the gutter: the plot runs +-24 dB, so +12 and -12 sit halfway to each end */
-        cv_text_on(10, mid_y - 30, &AF_S, "+12", T_DIM, T_BG);
-        cv_text_on(14, mid_y - 6, &AF_S, "0", T_DIM, T_BG);
-        cv_text_on(8, mid_y + 18, &AF_S, "-12", T_DIM, T_BG);
+        cv_text_r(gx0 - 3, mid_y - 28, &AF_S, "+12", T_DIM, T_BG);
+        cv_text_r(gx0 - 3, mid_y - 6, &AF_S, "0", T_DIM, T_BG);
+        cv_text_r(gx0 - 3, mid_y + 16, &AF_S, "-12", T_DIM, T_BG);
         /* (7.3) THE FLOOR UNDER THE CURVE: the console's four-band ramp (ui_fxb.c fxb_grad) between the response and
          * the plot's floor, so a boost has a body and a cut reads as a depth. Drawn before the energy bars and the
          * curve, so both keep their contrast; two columns a step, mixed once per band. */
@@ -840,7 +845,11 @@ static void tech_master_eq(void)
             int32_t tw = (int32_t)str_len(b) * 7 + 6;
             /* the chip goes to the side of the plot the band is not on, so it never sits on the curve or on the
              * shelf's plateau: a lift reads at the bottom, a cut at the top */
-            int32_t chip_y = mark_y < mid_y ? gbot - 11 : gtop - 1;
+            /* (MINI FASE FX 2026-12-11) THE CHIP STAYS INSIDE THE PLOT. On a cut it was drawn at gtop - 1, one
+             * row above the graph's top edge, on the header band where the title and the mode sit: the owner's
+             * "las letras deben permanecer dentro del cuadro de la gráfica". At gtop + 1 it is inside the box on
+             * both sides and still clear of the curve, which never reaches the top row of a cut. */
+            int32_t chip_y = mark_y < mid_y ? gbot - 11 : gtop + 1;
             cv_rect(gx0 + gw - tw, chip_y, tw, 11, T_RAISE);
             cv_text_on(gx0 + gw - tw + 3, chip_y + 1, &AF_S, b, mode > 0 ? T_TEXT : T_DIM, T_RAISE);
         }

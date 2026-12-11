@@ -1527,11 +1527,22 @@ static uint32_t preset_all_at(uint32_t n, uint32_t *k)
 /* (FASE 2) the browser's category: SELECT on the PRESETS page steps it (0 = ALL, then PCAT_NAME), PRESETS walks
  * the sounds inside it. Session state, like the favourites filter: it is not saved in a project */
 static uint32_t pcat;
+static uint32_t preset_pos(uint32_t *total);
+static void preset_go(uint32_t n);
 static void preset_cat_turn(int32_t d)
 {
+    uint32_t total, cur;
     pcat = (uint32_t)(((int32_t)pcat + (d > 0 ? 1 : -1) + (int32_t)PCAT_N) % (int32_t)PCAT_N);
     ui_say("CATEGORY ", PCAT_NAME[pcat]);
     ui.force = 1;
+    /* (MINI FASE FX 2026-12-11) THE CARD NO LONGER FALLS TO "--". The owner's "al mover con select desaparece el
+     * preset seleccionado y queda el cuadro del knob 1 en '--'". preset_pos answers the list's length when the
+     * loaded sound is not in the new category, and the card draws that as "--". The list is not empty, so the
+     * first sound of the category is loaded: the card, the sound and the list stay in step, and the count the
+     * card shows is the count of what PRESETS will walk. */
+    cur = preset_pos(&total);
+    if (total && cur >= total)
+        preset_go(0);
 }
 /* the browser's filters, composed: the favourites (KNOB 4) and the category (SELECT). A user preset has no
  * factory category -- the rules read a factory name -- so it is listed under ALL */

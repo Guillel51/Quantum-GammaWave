@@ -1103,7 +1103,10 @@ static __attribute__((noinline)) void draw_foot(void)
          * from the light: the 3D face gives it its crest, and a lit rule under its own width says "this is the
          * page" without moving a glyph. */
         tx = cv_text_r(r, 19, &AF_S, ti, T_TEXT, T_BG);
-        cv_rect(tx, 30, text_w(&AF_S, ti), 1, ux_mix(T_BG, T_THEME, 80));
+        /* (MINI FASE FX 2026-12-11) ONE ROW LOWER. At 30 the rule sat on the title's own ink -- the owner's
+         * "hay una linea abajo de esa informacion, pero se superpone". At 31 it clears the glyphs and still
+         * sits inside the footer. */
+        cv_rect(tx, 31, text_w(&AF_S, ti), 1, ux_mix(T_BG, T_THEME, 80));
     }
     cv_blit(0, Y_FOOT);
 }

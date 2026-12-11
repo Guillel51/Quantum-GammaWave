@@ -756,7 +756,10 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
      * gráfica". At 20 px on row graph_ht-27 the plate's top third sat on the sweeps' lower crests whenever DEPTH
      * lifted the traces; 16 px on the last free rows (foot at graph_ht-4, the panel's own 3 px margin) leaves the
      * traces alone at every DEPTH. */
-    fx_emblem(PANEL_X0 + PANEL_W - 20, graph_ht - 20, 16, 20 + (int32_t)type,
+    /* (MINI FASE FX 2026-12-11) TWO ROWS LOWER: the owner's "bajar un poco más el mini icono" of CHORUS. The
+     * plate keeps its 16 px and its right margin; its foot now sits 2 px above the panel's rim, which is the
+     * same 2 px the other FX badges keep. */
+    fx_emblem(PANEL_X0 + PANEL_W - 20, graph_ht - 18, 16, 20 + (int32_t)type,
               (int32_t)clamp(46 + (int32_t)fx_vu[3] * 209 / 255, 0, 255));
 }
 /* (this phase) DETUNE, ON THE SAME PAGE, AS A DIFFERENT MOVEMENT. The part's voices sit k * DETUNE * 56 / 889 cents
@@ -1930,7 +1933,10 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
     /* (FASE 7) INSIDE THE PANEL. At y = 96 with a 22 px plate the badge ran to row 118 and the panel's foot is at
      * 112: the last two rows were painted over the border and the glyph read as cut. A 20 px plate at 91 ends on
      * 110, one row clear of the panel's foot, under the bus chips. */
-    fx_emblem(228 - 20 - 2, 91, 20, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));
+    /* (MINI FASE FX 2026-12-11) A LITTLE SMALLER AND A LITTLE HIGHER: the owner's "reducir apenas y desplazarlo
+     * ligeramente hacia arriba" of the SLICER badge, on every page that draws it. 20 -> 18 px, two rows up; the
+     * right margin and the drawing are the same. */
+    fx_emblem(228 - 18 - 2, 89, 18, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));
     for (i = 0; i < NTRK + 1u; i++) {                   /* T1..T6, FX: in or not */
         int32_t x = 8 + 32 * (int32_t)i, on = song.g[G_SLT1 + i] != 0;
         uint16_t fill = on ? (mode == SL_OFF ? T_MID : c) : T_RAISE, ink = on ? T_INK : T_DIM;
@@ -6259,15 +6265,20 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
      * pixels that moved on a still page (tests/ui_render.c --dlyanim measured them at [211,85]-[221,95]).
      * The heat is the repeat the bus is on; with nothing sounding there is no repeat, and the badge is lit by
      * its own geometry at rest. */
+    /* (MINI FASE FX 2026-12-11) THE BADGE BREATHES AT REST. The owner's "los mini iconos no tienen animación":
+     * with the bus silent the plate was handed heat 0 and phase 0, so it was a still picture. It now gets a slow
+     * breath -- heat 10..17 and a phase that walks once every 64 frames -- which is the same tunnel drawing the
+     * live one uses, at a tenth of its speed and a fifth of its light. No new state: both numbers come from
+     * fm1_ms, which the page already reads. */
     fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
                  live && song.g[G_DMIX] > 0
                      ? clamp(90 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 18u >> 8), 0, 255)
-                     : 0,
+                     : 10 + (int32_t)((fm1_ms >> 7) & 7u),
                  /* (v3.3.40) the phase is the repeat's own: 4 fraction steps are one notch of the 64 the emblem
                   * reads, so the eight-frame walk of the delay page moves the light instead of recolouring it */
-                 live && song.g[G_DMIX] > 0   /* a silent bus: the badge's geometry at rest, no idle motion */
+                 live && song.g[G_DMIX] > 0
                      ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
-                     : 0);
+                     : (int32_t)((fm1_ms >> 6) & 63));   /* at rest: the same walk, four times slower */
 }
 
 /* (FASE 1 FX, 2026-12-06) DLY 3: THE SAME BUS FROM ABOVE. This page carries the MODEL (ANALOG / DIGITAL,
@@ -6338,12 +6349,14 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
                 cv_frame(bx + i, cy - q / 2, q, q, ux_mix(T_BG, heat_col(heat), 80));
         }
     }
+    /* (MINI FASE FX 2026-12-11) DLY 3's badge breathes at rest too, with the same two numbers as DLY's: the
+     * tunnel is the model's, the light is the bus's, and with nothing sounding the light is a slow idle. */
     fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,
-                 (live || fx_vu[4] > 0) ? (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767 : 0,
-                 (live || fx_vu[4] > 0)       /* (MINI FASE FX) same: a
-                  * silent bus, a still badge */
+                 (live || fx_vu[4] > 0) ? (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767
+                                        : 10 + (int32_t)((fm1_ms >> 7) & 7u),
+                 (live || fx_vu[4] > 0)
                      ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
-                     : 0);
+                     : (int32_t)((fm1_ms >> 6) & 63));
 }
 
 /* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the
