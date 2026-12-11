@@ -311,6 +311,26 @@ static const param_desc_t *ch_desc(const engine_t *e, uint32_t k)
 {
     return e->ch && k < e->ch_n ? &e->ch[k] : 0;
 }
+/* (ETAPA 1 XIP 2026-12-11) THE CHARACTER SLOTS, ASKED ONCE. track_desc and param_desc_of each carried the same
+ * two questions -- "is this X1/X2 and does the engine have it" and "is this MORPH and is this engine one of the
+ * three that have a third slot" -- with the same ch_desc call and the same three-engine test. One body answers
+ * both, so the second copy of the compares and the calls is gone. The answers do not change: 0 means "not a
+ * CHARACTER id for this engine", which is what the callers already tested for. */
+static const param_desc_t *eng_char_slot(const engine_t *e, uint32_t id)
+{
+    const param_desc_t *d;
+    if (id == P_X0 || id == P_X1) {
+        d = ch_desc(e, id == P_X0 ? 0u : 1u);
+        if (d)
+            return d;
+    }
+    if (id == P_MORPH && !(e == &ENG_ANALOG || e == &ENG_PHASE || e == &ENG_LOFI)) {
+        d = ch_desc(e, 2u);
+        if (d)
+            return d;
+    }
+    return 0;
+}
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)]; /* (FASE 8 2026-12-10) read once: eight branches asked the
@@ -319,15 +339,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
     }
-    if (id == P_X0 || id == P_X1) {                   /* (FASE 2) CHARACTER 1 / 2 */
-        const param_desc_t *d = ch_desc(e, id == P_X0 ? 0u : 1u);
-        if (d)
-            return d;
-    }
-    if (id == P_MORPH && !(e == &ENG_ANALOG ||
-                            e == &ENG_PHASE ||
-                            e == &ENG_LOFI)) {
-        const param_desc_t *d = ch_desc(e, 2u);   /* CHARACTER 3 */
+    {
+        const param_desc_t *d = eng_char_slot(e, id);   /* (FASE 2) CHARACTER 1 / 2 / 3 */
         if (d)
             return d;
     }
@@ -367,13 +380,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     const engine_t *en = ENGINES[e < NENGINES ? e : 0u];
-    if (id == P_X0 || id == P_X1) {
-        const param_desc_t *d = ch_desc(en, id == P_X0 ? 0u : 1u);
-        if (d)
-            return d;
-    }
-    if (id == P_MORPH && !(en == &ENG_ANALOG || en == &ENG_PHASE || en == &ENG_LOFI)) {
-        const param_desc_t *d = ch_desc(en, 2u);
+    {
+        const param_desc_t *d = eng_char_slot(en, id);   /* the same slots track_desc answers */
         if (d)
             return d;
     }
