@@ -1,3 +1,16 @@
+## v3.3.43 — la respuesta vacía, una vez
+
+Lo que cambia cuando usás el FM-1.
+
+**Nada visible.** Ningún texto, ningún rango, ningún valor guardado cambia. Las mismas pantallas dicen lo mismo
+y los mismos proyectos abren igual.
+
+**Margen recuperado en `core + unattributed`.** `page_desc` escribía el mismo par de instrucciones —el puntero
+en cero y el retorno cero— en seis ramas distintas, y `track_desc` pedía la tabla de motores diez veces para
+el mismo motor. Ahora la respuesta vacía está una sola vez y el motor se lee una sola vez. `page_desc` pasa de
+1 218 a 1 156 B y `track_desc` de 272 a 246 B: el módulo queda en 60 294 de 60 400 B, con **106 B libres**
+donde había 18. Medido en el ELF del build AC791N de CI; ningún otro módulo se movió.
+
 ## v3.3.42 — más aire en el guardado de proyectos
 
 Lo que cambia cuando usás el FM-1.
