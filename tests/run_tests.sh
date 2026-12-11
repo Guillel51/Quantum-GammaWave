@@ -942,6 +942,13 @@ run "BUDGET: XIP, RAMTEXT/reach, .data+.bss, LOWBUF, POOL and NOINIT each keep t
     # su piso, bajo su reserva, o un modulo sobre su cap fallan. Sin readelf en el host, se reporta bloqueado.
     run "memory: the margin gate sees a real spend, a floor, a reserve and a module cap (two real AC791N images)" \
         python3 tests/margin_gate_test.py
+    # (FASE 3/6 2026-12-11) EL ANCHO DEL MASTER LEE SUS TERMINOS UNA VEZ POR BLOQUE. master_out leia
+    # song.g[G_MWIDTH], lo clampeaba, lo multiplicaba por 512 y buscaba la compensacion en MW_COMP en CADA
+    # muestra; mw_prep() lo hace una vez. El test renderiza seis partes con el ancho barrido por todo su rango
+    # y exige el hash exacto del arbol anterior: si una muestra se movio, falla con los dos numeros.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/mwide_hoist_test" tests/mwide_hoist_test.c -lm
+    run "MASTER WIDTH: the terms are read once a block, and the samples are bit-identical to the per-sample tree" \
+        "$OUT/mwide_hoist_test"
     # (ETAPA 2 2026-12-11) XIP IS SPENT ONCE PER TABLE. The linker merges identical strings, not two `static const`
     # bodies, so a table a second module compiles for itself costs flash twice and no gate notices. Measured on
     # v3.3.45: 0 B duplicated at 64 B, 192 B at 32 B (incidental instruction sequences, not data). The gate holds

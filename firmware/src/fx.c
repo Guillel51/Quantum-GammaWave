@@ -986,20 +986,6 @@ int32_t fx_master_g(void) { return lev_cur; }
 int32_t fx_lim_env(void) { return lim_env; }
 #define FX_LIM_T LIM_T
 
-static inline void master_out(int32_t *l, int32_t *r)
-{
-    int32_t al, ar, a;
-    *l = dc_block(*l, &dc_l, &dce_l);
-    *r = dc_block(*r, &dc_r, &dce_r);
-    if (fx_lowcut) {                  /* two one-pole high-passes, error feedback as dc_block (the */
-        uint32_t sh = fx_lowcut == 2u ? 5u : 6u;       /* rounded step stopped at |x - lc| < 32: an offset) */
-        int32_t b = fx_lowcut == 2u ? spk_bass((*l + *r) >> 1) : 0;
-        *l = lowcut1(*l, &lc_l1, &lce[0], sh);
-        *l = lowcut1(*l, &lc_l2, &lce[1], sh) + b;
-        *r = lowcut1(*r, &lc_r1, &lce[2], sh);
-        *r = lowcut1(*r, &lc_r2, &lce[3], sh) + b;
-    }
-
 /* (5.0) M-WIDE's power compensation, width 64..127: 32768*sqrt(2/(1+g^2)) in Q15 with g = w/64
  * (unity at 64 and below, 0.637 at 127: the widened pair keeps the power of the un-widened one).
  * A table because the square root has no place in the sample path -- it is read once a block. */
@@ -1014,16 +1000,46 @@ static const uint16_t MW_COMP[64] = {
     21808, 21667, 21528, 21390, 21254, 21119, 20986, 20855,
 };
 
+/* the M-WIDE terms of one block (master_out): computed once, not per sample */
+static int32_t mw_on, mw_k = 32768, mw_w = 32768;
+static void mw_prep(void)
+{
+    int16_t mwidth = song.g[G_MWIDTH];
+    mw_on = mwidth != 64;
+    if (mw_on) {
+        uint32_t wi = (uint32_t)clamp(mwidth, 0, 127);
+        mw_w = (int32_t)wi * 512;
+        mw_k = wi > 64u ? MW_COMP[wi - 64u] : 32768;
+    }
+}
+
+static inline void master_out(int32_t *l, int32_t *r)
+{
+    int32_t al, ar, a;
+    *l = dc_block(*l, &dc_l, &dce_l);
+    *r = dc_block(*r, &dc_r, &dce_r);
+    if (fx_lowcut) {                  /* two one-pole high-passes, error feedback as dc_block (the */
+        uint32_t sh = fx_lowcut == 2u ? 5u : 6u;       /* rounded step stopped at |x - lc| < 32: an offset) */
+        int32_t b = fx_lowcut == 2u ? spk_bass((*l + *r) >> 1) : 0;
+        *l = lowcut1(*l, &lc_l1, &lce[0], sh);
+        *l = lowcut1(*l, &lc_l2, &lce[1], sh) + b;
+        *r = lowcut1(*r, &lc_r1, &lce[2], sh);
+        *r = lowcut1(*r, &lc_r2, &lce[3], sh) + b;
+    }
+
     /* (QG-1 v1.4) Master Mid/Side stereo width balance (G_MWIDTH: 0..127, def 64 = 100% bypass).
      * 64 is strictly neutral with zero CPU overhead. 0 = pure mono sum (M, M). 127 = wide stereo.
      * Retains G_WIDTH intact for Delay and Chorus buses. */
-    int16_t mwidth = song.g[G_MWIDTH];
-    if (mwidth != 64) {
-        uint32_t wi = (uint32_t)clamp(mwidth, 0, 127);
+    /* (FASE 3/6 2026-12-11) THE WIDTH'S TERMS ARE THE BLOCK'S, NOT THE SAMPLE'S. This read `song.g[G_MWIDTH]`,
+     * clamped it, multiplied by 512 and looked the compensation up in MW_COMP on EVERY sample of both channels:
+     * four loads, a clamp and a multiply per sample, for three values that cannot change inside a block (the UI
+     * writes song.g between blocks, like mg above). mw_prep() computes them once per block; the arithmetic and
+     * the order are the ones this loop always used, so the output is bit-identical (tests/golden.txt). */
+    if (mw_on) {
         int32_t mid = (*l + *r) >> 1;
         int32_t side = (*l - *r) >> 1;
-        int32_t w = (int32_t)wi * 512;                      /* 0..65024, Q15: 32768 at 64 */
-        int32_t k = wi > 64u ? MW_COMP[wi - 64u] : 32768;   /* (5.0) wider, same power: no +3.8 dB into
+        int32_t w = mw_w;                                   /* 0..65024, Q15: 32768 at 64 */
+        int32_t k = mw_k;                                   /* (5.0) wider, same power: no +3.8 dB into
                                                              * the limiter when the knob is turned up */
         mid = (mid * k) >> 15;
         side = (side * w) >> 15;
@@ -2646,6 +2662,7 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
         mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
     }
     perf_block(mix_l, mix_r, n);
+    mw_prep();                                        /* (FASE 3/6) the width's terms: once a block */
     for (i = 0; i < n; i++) {
         int32_t l = mix_l[i], r = mix_r[i];
         master_out(&l, &r);
@@ -3138,6 +3155,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
         perf_master(out, n);
         return;
     }
+    mw_prep();                                        /* (FASE 3/6) the width's terms: once a block, as in perf_master */
     for (i = 0; i < n; i++) {
         int32_t l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
         int32_t r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
