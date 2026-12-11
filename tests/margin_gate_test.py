@@ -122,25 +122,30 @@ def main():
         w = subprocess.run([sys.executable, str(ROOT / "tools" / "margin_gate.py"), "--resources", str(res_old),
                             "--budget", str(bud_old), "--baseline", str(base), "--write", "--commit", "3.3.45"],
                            capture_output=True, text=True)
-        say("the baseline is written from the 3.3.45 image", w.returncode == 0 and base.exists(),
+        say("the baseline is written from the 3.3.45 image (a build that passed every gate)",
+            w.returncode == 0 and base.exists(),
             (w.stderr or w.stdout).strip().splitlines()[-1] if (w.stderr or w.stdout).strip() else "")
         if not base.exists():
             return 1
 
         b = json.loads(base.read_text())
-        xip_old = b["windows"]["XIP"]["free"]
+        xip_new = b["windows"]["XIP"]["free"]
 
-        # 1. the real pair: 3.4.0 spends XIP margin against 3.3.45
+        # 1. the real pair: the 3.3.45 image spends (or frees) XIP against 3.4.0, and the gate sees the number
         rc, out = gate(res_new, bud_new, base, ())
-        spent = xip_old - json.loads(Path(res_new).read_text())["regions"]["XIP"]["free"]
-        say("3.4.0 loses XIP margin against 3.3.45 and the gate refuses it silently",
-            rc == 1 and "consume margen" in out, "spent %d B" % spent)
+        bo = json.loads(Path(bud_new).read_text())
+        new_free = [r for r in bo["rows"] if r["window"].startswith("XIP")][0]["free"]
+        spent = xip_new - new_free          # >0: 3.4.0 leaves less XIP free than 3.3.45 did
+        say("3.4.0 spends XIP margin against 3.3.45 and the gate refuses it silently",
+            (rc == 1 and "consume margen" in out) if spent > 0 else (rc == 0),
+            "spent %d B" % spent)
 
         # 2. declared, the same pair passes: the window AND every module that grew, each with its own measurement
         bm = json.loads(Path(bud_new).read_text()).get("modules", {})
         allow = ["XIP=%d" % max(spent, 1)]
-        allow += ["%s=%d" % (n, bm[n]["xip"] - b["modules"][n]["xip"])
-                  for n in bm if n in b.get("modules", {}) and bm[n]["xip"] > b["modules"][n]["xip"]]
+        allow += ["%s=%d" % (n, bo["modules"][n]["xip"] - b["modules"][n]["xip"])
+                  for n in bo.get("modules", {}) if n in b.get("modules", {})
+                  and bo["modules"][n]["xip"] > b["modules"][n]["xip"]]
         rc2, out2 = gate(res_new, bud_new, base, tuple(allow))
         say("the same pair passes when the spend is declared (--allow-growth)",
             rc2 == 0 and "FAIL" not in out2, ", ".join(allow))

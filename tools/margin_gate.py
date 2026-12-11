@@ -108,10 +108,15 @@ def main(argv=None):
     now = windows(res)
     bud = load(a.budget) if a.budget else {}
     rows = budget_rows(bud) if bud else {}
-    for name, row in rows.items():                 # the reserve lives in budget.py: it is the same window
+    for name, row in rows.items():
+        # (FASE 4 2026-12-11) ONE NUMBER PER WINDOW. The two tools measure the same region and did not agree: the
+        # map's XIP free was 7082 while budget.py's was 6248 for the same image, because each subtracts its own
+        # idea of where the image ends. The gate reported the map's number and compared it with a baseline that
+        # had been written the same way, so a build could move 148 B and look like nothing. budget.py is the one
+        # that also states the reserve and the module caps, so its free/used win and the map keeps only the floor.
         if name in now:
-            now[name]["reserve"] = row["reserve"]
-            now[name]["ok"] = row["ok"]
+            now[name].update({"free": row["free"], "used": row["used"], "window": row["window"],
+                              "reserve": row["reserve"], "ok": row["ok"]})
         else:
             now[name] = row
     if not now:
