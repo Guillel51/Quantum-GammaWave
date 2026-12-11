@@ -25,13 +25,20 @@ READELF = "llvm-readelf"
 
 
 def tool(name):
-    for path in (f"{name}", f"{name}.exe"):
+    # The pinned pi32v2 toolchain keeps its LLVM binutils beside clang; a host without them on PATH
+    # (the CI runner) still has them there, and the gate must measure, not skip.
+    tc = os.environ.get("JIELI_TOOLCHAIN", "")
+    for path in (name, f"{name}.exe",
+                 os.path.join(tc, "bin", "pi32v2-linux-" + name),
+                 os.path.join(tc, "common", "bin", name)):
+        if not path:
+            continue
         try:
             subprocess.run([path, "--version"], capture_output=True, check=True)
             return path
         except (OSError, subprocess.CalledProcessError):
             pass
-    sys.exit(f"dupdata: {name} is not on PATH (the CI toolchain has it)")
+    sys.exit(f"dupdata: {name} is not on PATH and not under JIELI_TOOLCHAIN")
 
 
 def ro_sections(elf):
