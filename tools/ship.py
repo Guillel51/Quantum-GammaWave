@@ -80,7 +80,71 @@ def changelog(new, note):
 
 
 def rebase_pixels():
-    """Rebuild the sweep and rebase the golden baseline if -- and only if -- the pixels moved."""
+    """Rebase the golden pixel baseline from the CI runner when a token is around, else locally.
+
+    THE BASELINE IS HOST-SPECIFIC. tests/ui_pixels.txt is hashes of frames drawn on ubuntu-24.04 by the suite's
+    own clang; the same source on llvm-mingw/Windows draws 518 of 7 505 frames one shade apart (the sweep's text
+    blending), so a local `--update` writes a file that CI then fails on -- exactly the red that kept v3.3.44 and
+    v3.3.45 unshipped. The authoritative re-base is the `host tests` dispatch, which uploads `ui-pixels`.
+    """
+    import json
+    import os
+    import urllib.request
+
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    repo = os.environ.get("QG_REPO", "Guillel51/Quantum-GammaWave")
+    if token:
+        api = f"https://api.github.com/repos/{repo}"
+
+        def call(path, data=None, accept="application/vnd.github+json", raw=False):
+            req = urllib.request.Request(api + path, method="POST" if data is not None else "GET")
+            req.add_header("Authorization", f"Bearer {token}")
+            req.add_header("Accept", accept)
+            body = None
+            if data is not None:
+                body = json.dumps(data).encode()
+                req.add_header("Content-Type", "application/json")
+            with urllib.request.urlopen(req, body) as r:
+                return r.read() if raw else json.loads(r.read() or b"{}")
+
+        before = set()
+        for r in call("/actions/workflows/c-cpp.yml/runs?per_page=5")["workflow_runs"]:
+            before.add(r["id"])
+        call("/actions/workflows/c-cpp.yml/dispatches", {"ref": "main", "inputs": {"pixels": "keep"}})
+        print("ship: dispatched the host tests to re-base the baseline on the runner (it draws every frame)")
+        import time
+        run = None
+        for _ in range(180):                      # up to 30 minutes: the suite runs the whole host set
+            time.sleep(10)
+            for r in call("/actions/workflows/c-cpp.yml/runs?per_page=5")["workflow_runs"]:
+                if r["id"] not in before:
+                    run = r
+                    break
+            if run and run["status"] == "completed":
+                break
+        if not run or run.get("conclusion") != "success":
+            raise SystemExit("ship: the re-base dispatch did not finish green; the list is untouched")
+        arts = call(f"/actions/runs/{run['id']}/artifacts")["artifacts"]
+        art = next((a for a in arts if a["name"] == "ui-pixels"), None)
+        if not art:
+            raise SystemExit("ship: the run uploaded no ui-pixels artifact")
+        import io
+        import zipfile
+        z = zipfile.ZipFile(io.BytesIO(call(art["archive_download_url"].split("repos/" + repo)[-1], raw=True,
+                                            accept="application/vnd.github+json")))
+        new = z.read("tests/ui_pixels.txt")
+        if new == PIXELS.read_bytes():
+            print("ship: the golden pixels did not move")
+            return False
+        PIXELS.write_bytes(new)
+        print("ship: tests/ui_pixels.txt taken from the runner")
+        return True
+    print("ship: no GH_TOKEN/GITHUB_TOKEN: re-basing on THIS host, which CI may disagree with")
+    return _rebase_pixels_local()
+
+
+def _rebase_pixels_local():
+    """Rebuild the sweep here and rebase the baseline if -- and only if -- the pixels moved."""
     import os
     cc = os.environ.get("CC", "clang")
     sweep = ROOT / "build" / "ui_new" / "ppm"

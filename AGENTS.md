@@ -208,6 +208,12 @@ one commit, push to `main`, `tools/ci_loop.py --logs --verify-artifacts` for tha
 `coherence_check.py` and `site_check.py` against the live site. It refuses a dirty tree and a branch that is not
 `main` (two writers, or a release that is not the release).
 
+**The pixel baseline is the runner's, not this host's.** `tests/ui_pixels.txt` holds hashes of frames drawn on
+`ubuntu-24.04` by the suite's own clang; the same source on llvm-mingw/Windows draws 518 of 7 505 frames one
+shade apart (the sweep's text blending). A local `ui_pixels.py --update` therefore writes a file CI fails on, so
+with `GH_TOKEN` set `ship.py` dispatches the `host tests` workflow, waits for it, and takes `tests/ui_pixels.txt`
+from its `ui-pixels` artifact. Without a token it re-bases here and says in the output that CI may disagree.
+
 Why it exists: v3.3.44 and v3.3.45 were bumped, documented and pushed with a green local tree, and neither was
 published. The red step was `host tests` -- `UI pixels: ... not byte-identical` -- a gate only CI ran, and the
 release package is gated on it. A release that fails after the push costs a whole cycle; the baseline rebase is a
