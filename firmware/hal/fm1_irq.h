@@ -151,8 +151,6 @@ void fm1_fault_c(uint32_t *f)
     fm1_crash.vec = (f[19] - (uint32_t)(uintptr_t)fm1_fatal_stubs) / 6u - 1u;
     fm1_crash.pc = f[16];
     fm1_crash.rets = f[25];
-    fm1_fault_r[0] = f[0];                          /* (FASE 6) r0 and r1: the call's arguments */
-    fm1_fault_r[1] = f[1];
     fm1_crash.emu = FM1_EMU_MSG;
     fm1_crash.dbg = FM1_DBG_MSG;
     fm1_crash.sp = f[24];
