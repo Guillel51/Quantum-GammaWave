@@ -85,3 +85,41 @@ descartada. No se aplica ningún cambio, no se mueve ningún umbral y no se publ
 | Unión de instantáneas de proyecto: `undo_st` (15 360, `.pool`) contra `song_keep` / `mut_anchor` (3 840 + 3 840, `.bss`) | hasta 7 680 | RAM | alto: UNDO y anclas de mutación a la vez | demostrar que no son vivas a la vez (como se hizo con `qg_scratch`/`st_buf`) y que no cruza regiones |
 | `WT_GEN` 6 192 + `fm6_exp2_tab` 4 100: tablas construidas al arranque | 0–2 000 | `.bss` | medio: audio en ISR | medir si hay pasos redundantes (p. ej. simetría) y probar bit a bit contra el render dorado |
 | Huecos de padding de RAM | 246 | `.bss`/`.data` | bajo | reordenar sin cambiar accesos; medir con `ram_holes.py` |
+
+## Anexo (2026-12-11): WT_GEN y fm6_exp2_tab, medidos
+
+Sonda en el host que llama al código real del firmware (`build.py` genera las tablas, `lz4_tables_need()`,
+`sine_init()`, `fm6_exp2_init()`, `wt_gen_init()`), 3096 y 1025 valores leídos después del arranque. Clase:
+HOST, la misma aritmética entera que el objetivo.
+
+### fm6_exp2_tab — 4 100 B (1 025 × uint32)
+
+| comprobación | medida |
+|---|---|
+| valores repetidos con el anterior | 0 |
+| primero / último | 0 / 1 073 741 824 |
+| paso mínimo / máximo | 727 064 / 1 453 143 (**21 bits**) |
+| simetría | ninguna (2^x no es simétrica en [0,1)) |
+
+Ya se explota su única redundancia real: en XIP vive `FM6_EXP2_D2` (tres bits por punto, 1 662 B menos) y la
+copia en RAM existe para que la ruta caliente lea RAM y no XIP. Con pasos de 21 bits no hay empaquetado a 16
+que sea exacto, y la búsqueda es aleatoria (`tab[k]`, `tab[k+1]`), así que una suma de prefijos no sirve.
+**No hay bytes que sacar sin cambiar la interpolación.**
+
+### WT_GEN — 6 192 B (24 filas × 129 × int16)
+
+| comprobación | medida |
+|---|---|
+| muestras | 3 096; 48 son cero (los dos extremos de cada fila, w[0] = w[128] = 0) |
+| simetría de media onda | 15 de 24 filas son simétricas respecto del índice 64; 9 no (las de tipo seno) |
+| filas idénticas | 3 iguales (L0 F0 = L1 F0 = L2 F0) y 2 iguales (L0 F6 = L1 F6): **21 únicas** |
+| paso máximo entre muestras | 23 926 → no cabe en 8 bits |
+
+Lo grande ya está tomado: media onda por fila (12 288 → 6 192), `WT_COEF` fuera de `.bss` y `SINE` en
+diferencias. Queda un candidato exacto de **774 B** (3 filas duplicadas) y uno de 48 B (los extremos).
+
+**Decisión: no se aplican.** Los 48 B piden un salto por muestra para ahorrar 48 B. Los 774 B piden que
+`wt_pts()` resuelva la fila por un índice (una lectura más por muestra en el motor WAVETABLE), y
+`tests/target_budget.txt` tiene `fm1_alnk0_irq` en 127/127: no hay holgura declarada. Además el índice tendría
+que fijarse en el generador, que hoy no evalúa la normalización: sería una segunda implementación de la misma
+aritmética. Queda como candidato con su prueba: mapa de filas, hash del render idéntico y `target_build` verde.
