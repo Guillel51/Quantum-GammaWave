@@ -189,3 +189,23 @@ diagnóstico de crash (`crash_page`, `fm1_main`), ni el medidor de `tests/target
 El resto de los módulos no se movió. `tools/budget.py --gate` pasa con 0 módulos sobre su tope.
 
 **Clase de la medición:** build AC791N estático (CI), no hardware.
+
+## §4 ter — 2026-12-10, por qué `.text.ota_wire_send` (196 B) no se puede tirar
+
+Una lectura anterior dijo que esa sección no tenía quien la llamara y que `--gc-sections` la dejaba pasar. Es
+falso, y la causa es una sola palabra: **cola de llamada**. El compilador convierte `return f(...)` en un salto,
+no en una llamada, y un salto no dice `call`.
+
+En el ELF de CI (`build/x9/felucca.elf`), `ota_wire_send` (0x201e6be, 0xc4 B) recibe **tres** referencias:
+
+- `ota_send_msg` termina en `goto -17764 <ota_wire_send>` (0x2022c1e), después de restaurar la pila;
+- `ota_send_big` termina igual (0x2022d2c);
+- un salto interno de su propio cuerpo.
+
+Es el cuerpo compartido de las dos colas: 196 B una vez, en lugar de 196 B en cada llamador. Por eso
+`--gc-sections` hace bien en conservarla, y por eso forzar el inline midió **+390 B** en `storage + ota`: el
+cuerpo se copió en los dos sitios y el salto compartido desapareció.
+
+**Comprobación de que no hay código muerto en la imagen:** un barrido de todas las funciones del ELF busca
+referencias entrantes de `call` y de `goto`; **ninguna** función queda sin referencia. `--gc-sections` no tiene
+nada que tirar. Los 4 180 B de `usb + midi` son código vivo.
