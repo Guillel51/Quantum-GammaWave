@@ -1,0 +1,87 @@
+# Fase 3.6 — De dónde sale margen (2026-12-11)
+
+Estado que se mide aquí es el que se publicó como **v3.4.1**. No hay cambio de firmware en este documento: es la
+medición que decide si hay una optimización segura o no la hay (§4 y §11 de AGENTS.md).
+
+## Qué se midió y sobre qué
+
+| dato | valor |
+|---|---|
+| commit del árbol | `67c23c2c8d9e258be52302fd9ba777c58c02112e` (v3.4.1, identidad `FM-1_965`) |
+| run de CI | `48810787463` (`target build`) |
+| artefacto | `ac791n-67c23c2c…` (ELF, `.dis`, `.map`, `.fwsc`, `loader/`) y `resources-67c23c2c…` (`resources.json`, `budget.json`) |
+| `felucca.elf` sha256 | `bfb1037c…` |
+| `felucca.fwsc` sha256 | `a82c010db8e1ee6f39f4817b260724a43ff633cf5c2561f7febd962889ceb205` (el paquete publicado) |
+
+Clase de la medición: **build AC791N real**, no una lectura de la unidad.
+
+## Antes (este ELF)
+
+```
+XIP      577288 of 584306 B  ( 7018 free, floor 2304)
+RAM       94092 of  98304 B  ( 4212 free, floor 4096)
+POOL     311200 of 327680 B  ( 9312 free, floor 8192)
+LOWBUF    29144 of  32768 B  ( 3624 free, floor 1024)
+RAMTEXT    3940 of   5988 B  ( 2048 free, floor -)
+NOINIT    15696 of  15696 B  (    0 free, floor -)
+```
+
+`margin_gate.py` con las tres `--allow-growth` que CI ya declara: **0 fallos, 2 ventanas justas** (RAM a 116 B de
+su reserva de 1 024 y NOINIT a 0). Ese aviso es el motivo de esta fase: la RAM es la ventana apretada, no el XIP.
+
+## Los tres candidatos, medidos por símbolo
+
+`llvm-readelf -sW` + `llvm-nm -S` sobre el ELF del artefacto:
+
+| símbolo | bytes | dónde | qué es | ¿se puede liberar? |
+|---|---|---|---|---|
+| `hc_tab` | 1 548 | `.bss` | 3 LUTs Huffman de 8 bits (caras M, L y los iconos), una por fuente | **No.** `HC_FONTS 3` y las tres fuentes se usan; `hc_lut` reconstruye el último hueco cuando cambia la fuente. Un caché de "último hueco" ya se midió y se rechazó (+16 B de XIP por un `cmp`, docs/BUILD_AC791N.md 8.2). Bajar a 1 ranura cambiaría el coste por glifo de cada cambio de cara. |
+| `dx_core` | 1 320 | `.bss` | estado del kit DX por núcleo, `dx_core[MC_CPU() & 1]` | **No.** Hay dos núcleos de audio y cada uno puede correr el motor DX; quitar una ranura haría que un núcleo escriba el estado del otro. |
+| `gen_keep` | 2 176 | `.bss` | copia de los `step` de las dos pistas del generador para UNDO | **No.** Es estado vivo entre `gen_go` y el UNDO del generador; no se recomputa. |
+| **total** | **5 044** | | | **0 B liberables sin cambiar comportamiento** |
+
+Los 3,3 kB del pedido no existen en estos tres símbolos: juntos son 5 044 B y ninguno es prescindible. Inventario
+completo de `.bss` para que el próximo intento no vuelva a empezar: **102 símbolos ≥ 256 B, 97 650 B**; los mayores
+son `trk` 10 040, `AF_S_DATA_B` 8 920 (SDK), `WT_GEN` 6 192, `eng_arena` 6 080, `fm6_exp2_tab` 4 100, `upf` 3 728,
+`gen_keep` 2 176, `SINE` 2 050.
+
+## TP y GP: medidos, y no viables
+
+`build/measure_tpgp.py` sobre este ELF, con `tools/lz4blk.py` (`compress_opt`):
+
+| tabla | crudo | LZ4 | ahorro |
+|---|---|---|---|
+| `TP` | 1 524 B | 600 B | 924 B |
+| `GP` | 900 B | 470 B | 430 B |
+| total | 2 424 B | 1 070 B | **1 354 B de XIP** |
+
+No son 2 113 B: esa cifra es de v2.42 y el conjunto cambió.
+
+**Por qué no se aplica.** `TP` y `GP` son `const param_desc_t` en `.text` (XIP) y el código las usa **por
+dirección**: `d == &TP[P_LWAVE]`, `d >= &GP[G_SLMODE] && d <= &GP[G_SLDEP]`, `return &TP[id]`. Una copia
+descomprimida en otro sitio rompe esas comparaciones. Descomprimir en RAM además pide 1 070 B en la ventana que
+está a 116 B de su reserva: se cambiaría 1 354 B de XIP por 1 070 B de RAM, que es trasladar el problema, no
+resolverlo. Con acceso directo comprimido cada lectura pagaría una decodificación en rutas de UI y de audio.
+
+## Búsqueda nueva (sin repetir técnicas descartadas)
+
+| prueba | resultado | lectura |
+|---|---|---|
+| `tools/dupdata.py` ventanas de 64 B | 0 B | ya estaba en el árbol |
+| `tools/dupdata.py` ventanas de 32 B | 224 B en pares de 32 B, en `.text` | sólo se cobra con fusión de datos enlazados (`--icf`/merge), técnica ya excluida; 224 B no pagos |
+| `tools/ram_holes.py` | 66 huecos, **246 B** (baseline 287) | el padding de RAM ya está por debajo de su baseline; reordenar estructuras daría < 246 B y toca cabeceras de estado |
+| gate de margen contra `margin_baseline.json` | 0 fallos con las `--allow-growth` declaradas | no hay consumo nuevo sin declarar |
+
+## Conclusión
+
+En este commit **no hay un ahorro adicional seguro**: los candidatos son estado vivo, la compresión de `TP`/`GP`
+rompe la identidad de dirección y cuesta RAM, y la deduplicación que queda (224 B) depende de una técnica ya
+descartada. No se aplica ningún cambio, no se mueve ningún umbral y no se publica versión nueva.
+
+## Candidatos para la próxima fase (con su prueba pendiente)
+
+| candidato | bytes en juego | región | riesgo | prueba necesaria antes de tocar |
+|---|---|---|---|---|
+| Unión de instantáneas de proyecto: `undo_st` (15 360, `.pool`) contra `song_keep` / `mut_anchor` (3 840 + 3 840, `.bss`) | hasta 7 680 | RAM | alto: UNDO y anclas de mutación a la vez | demostrar que no son vivas a la vez (como se hizo con `qg_scratch`/`st_buf`) y que no cruza regiones |
+| `WT_GEN` 6 192 + `fm6_exp2_tab` 4 100: tablas construidas al arranque | 0–2 000 | `.bss` | medio: audio en ISR | medir si hay pasos redundantes (p. ej. simetría) y probar bit a bit contra el render dorado |
+| Huecos de padding de RAM | 246 | `.bss`/`.data` | bajo | reordenar sin cambiar accesos; medir con `ram_holes.py` |
