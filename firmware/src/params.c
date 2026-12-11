@@ -313,30 +313,31 @@ static const param_desc_t *ch_desc(const engine_t *e, uint32_t k)
 }
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
+    const engine_t *e = ENGINES[eng_idx(t->eng_req)]; /* (FASE 8 2026-12-10) read once: eight branches asked the
+                                     * table for the same engine, and each call is an index, a scale and a load */
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
-        const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
     }
     if (id == P_X0 || id == P_X1) {                   /* (FASE 2) CHARACTER 1 / 2 */
-        const param_desc_t *d = ch_desc(ENGINES[eng_idx(t->eng_req)], id == P_X0 ? 0u : 1u);
+        const param_desc_t *d = ch_desc(e, id == P_X0 ? 0u : 1u);
         if (d)
             return d;
     }
-    if (id == P_MORPH && !(ENGINES[eng_idx(t->eng_req)] == &ENG_ANALOG ||
-                            ENGINES[eng_idx(t->eng_req)] == &ENG_PHASE ||
-                            ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)) {
-        const param_desc_t *d = ch_desc(ENGINES[eng_idx(t->eng_req)], 2u);   /* CHARACTER 3 */
+    if (id == P_MORPH && !(e == &ENG_ANALOG ||
+                            e == &ENG_PHASE ||
+                            e == &ENG_LOFI)) {
+        const param_desc_t *d = ch_desc(e, 2u);   /* CHARACTER 3 */
         if (d)
             return d;
     }
-    if (id == P_LRTRG && ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)   /* (0.6.12) LOFI's RTRG in DIGITAL's slot */
+    if (id == P_LRTRG && e == &ENG_LOFI)   /* (0.6.12) LOFI's RTRG in DIGITAL's slot */
         return &LOFI_RTRG;
-    if (id == P_LRTRG && ENGINES[eng_idx(t->eng_req)] == &ENG_WAVETABLE)   /* (FASE 3) WTABLE's phase mode */
+    if (id == P_LRTRG && e == &ENG_WAVETABLE)   /* (FASE 3) WTABLE's phase mode */
         return &WTMODE_DESC;
-    if (id >= P_LN0 && id <= P_LN7 && ENGINES[eng_idx(t->eng_req)] == &ENG_ADDITIVE)   /* (FASE 3) DRAW */
+    if (id >= P_LN0 && id <= P_LN7 && e == &ENG_ADDITIVE)   /* (FASE 3) DRAW */
         return &AD_DRAW[id - P_LN0];
-    if (id >= P_LN0 && id <= P_LN1 && ENGINES[eng_idx(t->eng_req)] == &ENG_ANALOG)   /* (FASE 5b) SYNC / SUB */
+    if (id >= P_LN0 && id <= P_LN1 && e == &ENG_ANALOG)   /* (FASE 5b) SYNC / SUB */
         return id == P_LN0 ? &AN_SYNC : &AN_SUB;
     if (id == P_TCHAN && !(FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL))   /* (0.6.37) SHIFT's CHANCE */
         return &TRK_CHANCE;
@@ -942,8 +943,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         if (slot == 2u) {
             const param_desc_t *d = ch_desc(e, 2u);
             if (!d) {
-                *valp = 0;
-                return 0;
+                goto none;
             }
             *valp = &TSEL->p[P_XCH];
             return d;
@@ -951,8 +951,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         {
             const param_desc_t *d = slot < 2u ? ch_desc(e, slot) : 0;
             if (!d) {
-                *valp = 0;
-                return 0;
+                goto none;
             }
             *valp = &TSEL->p[P_XID[slot]];
             return d;
@@ -1025,8 +1024,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
                                      * under us (an edit on MOD), and a turn here is applied on the next call */
         int32_t cur = mod_ecrv_get(TSEL);
         if (slot) {
-            *valp = 0;
-            return 0;
+            goto none;
         }
         if (!ecrv_ui_ok || cur != (int32_t)ecrv_ui_l) {
             ecrv_ui = ecrv_ui_l = (int16_t)cur;
@@ -1039,8 +1037,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (pg->graph == GR_WTPHASE) {                     /* (FASE 3) WAVETABLE > PHASE: the mode */
         if (slot) {
-            *valp = 0;
-            return 0;
+            goto none;
         }
         *valp = &TSEL->p[P_LRTRG];
         return &WTMODE_DESC;
@@ -1051,8 +1048,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return &AD_DRAW[k];
     }
     if (id == 0xFFu) {
-        *valp = 0;
-        return 0;
+        goto none;
     }
     if (id == G_TRKS) {                               /* (0.6.18) not a song global: the device's setting */
         *valp = &trks_ui;
@@ -1063,8 +1059,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return &LOAD_DESC;
     }
     if (pg->scope == SC_STEP || pg->scope == SC_TRK) {
-        *valp = 0;
-        return 0;
+        goto none;
     }
     if (pg->scope == SC_GLOBAL) {
         if (pg->graph == GR_SLPIT && id == G_SLP0)    /* the pitch of the step shown */
@@ -1092,6 +1087,11 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (id == P_APRATE && TSEL->p[P_APSYNC])         /* (0.6.9) AUTO PAN on the tempo: a division */
         return &AP_BEAT;
     return track_desc(TSEL, id);
+none:                                              /* (FASE 8 2026-12-10) the empty answer, once: six branches
+                                     * wrote the same store and the same 0, and each copy cost its own
+                                     * two instructions at its own return site */
+    *valp = 0;
+    return 0;
 }
 
 /* (FASE 1/10) THE FACTORY PRESETS' NAMES, ONCE. Every preset_t carried a four-byte pointer to its name; with
