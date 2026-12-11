@@ -17,7 +17,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools" / "ram_holes.py"
 DATA = ROOT / "tests" / "data"
-CASES = {"3.3.45": 262, "3.4.0": 258}
+# The absolute number is HOST-DEPENDENT: the same ELF gives 262 B with llvm-mingw's nm on Windows and 303 B with
+# the runner's nm on Linux (a 41 B hole appears in one listing and not the other), so the baseline that gates a build
+# is the CI one and this test fixes what must not move: the DIFFERENCE between the two images (4 B) and a band wide
+# enough to hold the padding of a real image and narrow enough to catch a jump.
+DELTA = 4
+BAND = (200, 400)
+CASES = {"3.3.45": None, "3.4.0": None}
 
 
 def elf_bytes(name):
@@ -41,14 +47,19 @@ def main():
                 bad += 1
                 continue
             got = json.loads(js.read_text())["bytes"]
-            if got != want:
-                print(f"FAIL  {name}: padding {got} B, esperado {want} B")
+            CASES[name] = got
+            if not BAND[0] <= got <= BAND[1]:
+                print(f"FAIL  {name}: padding {got} B fuera de la banda {BAND}")
                 bad += 1
                 continue
             print(f"ok    {name}: {got} B de padding")
-    if CASES["3.3.45"] == CASES["3.4.0"]:
-        print("FAIL  las dos imagenes dan el mismo numero: el instrumento puede estar devolviendo una constante")
-        bad += 1
+    if CASES["3.3.45"] is not None and CASES["3.4.0"] is not None:
+        d = CASES["3.3.45"] - CASES["3.4.0"]
+        if d != DELTA:
+            print(f"FAIL  la diferencia entre 3.3.45 y 3.4.0 es {d} B, medida {DELTA} B")
+            bad += 1
+        else:
+            print(f"ok    la diferencia entre las dos imagenes es {d} B: el instrumento mide la imagen, no una constante")
     print(f"{'FAIL' if bad else 'ok'}: ram_holes_test {len(CASES) - bad}/{len(CASES)}")
     return 1 if bad else 0
 
