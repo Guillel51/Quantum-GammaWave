@@ -350,8 +350,14 @@ jobs:
       # release, and the site moves with it instead of waiting for the next human push.
       - name: publish the site the release commit carries
         if: always()
+        env:
+          # (ETAPA 2 2026-12-11) THIS STEP FAILED ON ITS FIRST RUN: `REPO` was a variable of the step above and
+          # not of the job, and `set -u` turned the empty string into a red job after the release was already
+          # published. The value is declared here, and the dispatch is best-effort: the release is out either
+          # way, and a refused dispatch must not paint the release red.
+          REPO: ${{ github.repository }}
         run: |
-          set -eu
+          set -u
           if gh api -X POST "repos/$REPO/actions/workflows/pages.yml/dispatches" -f ref=main >/dev/null 2>&1; then
             echo "pages: dispatched on main"
           else

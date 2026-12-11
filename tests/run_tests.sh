@@ -934,6 +934,11 @@ run "engine size of this build: XIP and .data+.bss per engine (skips without bui
 # modules, and the host CPU baseline -- one table, from one build. --gate fails when a reserve is gone.
 run "BUDGET: XIP, RAMTEXT/reach, .data+.bss, LOWBUF, POOL and NOINIT each keep their expansion reserve" \
     python3 tools/budget.py --gate
+    # (ETAPA 2 2026-12-11) XIP IS SPENT ONCE PER TABLE. The linker merges identical strings, not two `static const`
+    # bodies, so a table a second module compiles for itself costs flash twice and no gate notices. Measured on
+    # v3.3.45: 0 B duplicated at 64 B, 192 B at 32 B (incidental instruction sequences, not data). The gate holds
+    # the 64 B case at zero from here on, so the next copied table is reported instead of paid for twice.
+    run "XIP: no constant table of 64 B or more is carried twice in the image" python3 tools/dupdata.py --gate
 # (ETAPA 6/10) THE FORMULA PROTOTYPE, kept out of the production image on purpose: its gates still run, because a
 # prototype that clips, drifts between runs or reports a size it does not have would be a bad basis for a decision.
 run "FORMULA prototype: five integer-formula algorithms, bounded, deterministic, and 264 B of pi32v2 render" \
