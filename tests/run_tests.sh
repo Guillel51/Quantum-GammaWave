@@ -474,6 +474,14 @@ if [ -f build/gen/felucca_tables.h ]; then
     # palette or a 1 px offset that still parses as aligned. `ui_pixels.py --update` only when it was meant.
     run "UI pixels: every frame the sweep draws is byte-identical to tests/ui_pixels.txt (a moved pixel fails)" \
         python3 tests/ui_pixels.py build/ui_new/ppm
+    # (ETAPA 2 2026-12-11) THE BASELINE'S OWN PAPERS. The list is 7 505 hashes drawn on ubuntu-24.04 by the
+    # suite's clang: it does not name the commit, the run or the renderer, and a local --update could accept a
+    # regression as "the new truth". ui_baseline.py keeps the sidecar honest and refuses a mass move; the test
+    # proves the refusal, so the next broken palette is reported instead of re-baselined.
+    run "UI baseline: the list names its commit, run and renderer, and a mass move is refused" \
+        python3 tools/ui_baseline.py verify
+    run "UI baseline: verify, compare and the mass-change guard behave (the guard cannot be walked around)" \
+        python3 tests/ui_baseline_test.py
     # (FASE 7) the perf log's host side: the CSV the console prints, read back from a capture made by hand. What it
     # cannot prove is what the unit does -- that is the unit's -- but it pins the shape of the line and the grouping.
     # (mini 3/7) THE PERF LOG DRAWS ITS THREE PICTURES WITH PILLOW. The suite ran it with the system `python3`, which

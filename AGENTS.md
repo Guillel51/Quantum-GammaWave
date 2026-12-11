@@ -208,6 +208,14 @@ one commit, push to `main`, `tools/ci_loop.py --logs --verify-artifacts` for tha
 `coherence_check.py` and `site_check.py` against the live site. It refuses a dirty tree and a branch that is not
 `main` (two writers, or a release that is not the release).
 
+**The pixel baseline has papers, and they are checked.** `tests/ui_pixels.meta.json` names the commit, the run,
+the runner and the sweep the frames were drawn at; `tools/ui_baseline.py verify` fails when the list and its
+sidecar disagree, and `tests/ui_baseline_test.py` proves the guards (a lost frame, a renamed frame, a mass move,
+a list from another renderer). `ui_pixels.py --update` is no longer a release step: on a drawing change the
+first push is red on `UI pixels` only, `ship.py` takes the runner's list (`ui_baseline.py fetch`: dispatch, wait,
+verify the run is `main`'s commit, compare, stamp) and pushes it as one more commit, and the chain runs again.
+That cycle is the design.
+
 **The pixel baseline is the runner's, not this host's.** `tests/ui_pixels.txt` holds hashes of frames drawn on
 `ubuntu-24.04` by the suite's own clang; the same source on llvm-mingw/Windows draws 518 of 7 505 frames one
 shade apart (the sweep's text blending). A local `ui_pixels.py --update` therefore writes a file CI fails on, so
