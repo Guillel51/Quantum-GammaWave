@@ -213,7 +213,9 @@ def fetch(token, repo, minutes):
     if not art:
         raise SystemExit(f"ui_baseline: run {run['id']} ({run.get('conclusion')}) uploaded no ui-pixels artifact")
     z = zipfile.ZipFile(io.BytesIO(gh(art["archive_download_url"].split(f"repos/{repo}")[-1], token, repo, raw=True)))
-    return run, z.read("tests/ui_pixels.txt")
+    # the upload step flattens the path: the archive holds `ui_pixels.txt`, not `tests/ui_pixels.txt`
+    name = "ui_pixels.txt" if "ui_pixels.txt" in z.namelist() else "tests/ui_pixels.txt"
+    return run, z.read(name)
 
 
 def main():
