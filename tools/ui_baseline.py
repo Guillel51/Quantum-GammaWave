@@ -37,6 +37,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -159,6 +160,11 @@ def stamp(list_path, run, commit, note=None, runner="ubuntu-24.04"):
 
 # --- the runner's copy, which is the only authoritative one -----------------------------------------------
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def gh(path, token, repo, data=None, raw=False):
     req = urllib.request.Request(f"https://api.github.com/repos/{repo}{path}",
                                  method="POST" if data is not None else "GET")
@@ -168,8 +174,20 @@ def gh(path, token, repo, data=None, raw=False):
     if data is not None:
         body = json.dumps(data).encode()
         req.add_header("Content-Type", "application/json")
+    if raw:
+        # an artifact is a 302 to a pre-signed URL that rejects our Authorization header (401), so the
+        # redirect is read here and followed without it -- the same thing tools/ci_loop.py does.
+        try:
+            with urllib.request.build_opener(_NoRedirect).open(req) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in (301, 302, 303, 307, 308):
+                raise
+            location = e.headers.get("Location")
+        with urllib.request.urlopen(location) as r:
+            return r.read()
     with urllib.request.urlopen(req, body) as r:
-        return r.read() if raw else json.loads(r.read() or b"{}")
+        return json.loads(r.read() or b"{}")
 
 
 def fetch(token, repo, minutes):
