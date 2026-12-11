@@ -93,6 +93,16 @@ static uint32_t boot_gain;                             /* 0 .. 32768, Q15: the f
  *      for up to 20 ms, seven 2.9 ms halves): the engine may lose halves there, but it loses them on zeros,
  *      which is silence, not a click.
  * The ramp still ends ~27 ms after arming, during the splash: nothing is added to the boot's length. */
+/* (FASE 4 2026-12-11) THE AMPLIFIER'S OWN TRANSIENT IS NOT THE DAC'S FADE. Every earlier pass ended at the
+ * unmute: the stage opens on exact zeros and the 27 ms ramp starts. But what a listener hears at power-on is not
+ * only the DAC's start: it is the stage's own bias settling -- a charge pump coming up, an input offset that walks
+ * to its operating point -- and that transient lasts longer than the 25 ms the DAC was given. A ramp over it does
+ * not hide it, because the step is in the hardware, not in the samples. So the window after the stage opens is its
+ * own: BOOT_SETTLE samples (2048, ~46 ms) of EXACT digital zero with the stage unmuted, and only then the ramp.
+ * The splash covers it (seconds), so nothing is added to the boot and no key press waits for it. A caller that is
+ * not the boot (every host test, the emulator) keeps the old behaviour: audio_fade_in starts the ramp now. */
+#define BOOT_SETTLE 2048u
+static uint32_t boot_settle;                            /* samples of exact zero after the stage opens, before the ramp */
 static volatile uint8_t boot_armed = 1;                /* 0: silence; 1: the ramp above runs (armed by default: see
                                                         * audio_fade_in / audio_boot_hold below) */
 /* (1.4.12) THE DEFAULT IS ARMED, and main.c is what holds the output for the boot: audio_init() leaves the ramp
@@ -101,14 +111,19 @@ static volatile uint8_t boot_armed = 1;                /* 0: silence; 1: the ram
  * whole host suite rendered -180 dB of exact silence after FASE 3 gated the master on this flag. main.c calls
  * audio_boot_hold() right after audio_init() and audio_fade_in() once the interrupts-off stages are done, which
  * is the behaviour the fade was added for. */
-void audio_fade_in(void) { boot_gain = 0; boot_armed = 1; }
+void audio_fade_in(void) { boot_gain = 0; boot_settle = 0; boot_armed = 1; }
+void audio_fade_in_settled(void) { boot_gain = 0; boot_settle = BOOT_SETTLE; boot_armed = 1; }   /* main.c: the boot */
 void audio_boot_hold(void) { boot_gain = 0; boot_armed = 0; }
 void fx_boot_gain(int32_t g, int32_t g1);               /* fx.c: the fade, folded into the block's master gain */
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
     int32_t bg = boot_armed ? (int32_t)boot_gain : 0, bg1 = bg;   /* (FASE 4/9) the fade across the block too */
-    if (boot_armed && boot_gain < 32768u) {
+    int settling = boot_armed && boot_settle != 0u;   /* (FASE 4) the stage's own window: zeros, no ramp yet */
+    if (settling) {
+        bg = bg1 = 0;
+        boot_settle = boot_settle > n ? boot_settle - n : 0u;
+    } else if (boot_armed && boot_gain < 32768u) {
         uint32_t nx = boot_gain + n * (32768u / BOOT_FADE);
         bg1 = (int32_t)(nx > 32768u ? 32768u : nx);
     }
@@ -119,7 +134,7 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
                                                          * fx_rev_service is main context (fx.c) */
     mix_block(out, n);
     fx_in_isr = 0;
-    if (boot_armed && boot_gain < 32768u) {
+    if (boot_armed && !settling && boot_gain < 32768u) {
         boot_gain += (uint32_t)n * (32768u / BOOT_FADE);
         if (boot_gain > 32768u) boot_gain = 32768u;
     }

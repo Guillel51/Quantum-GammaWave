@@ -408,7 +408,12 @@ static void fm1_main(void)
     /* (FASE 3) THE OUTPUT OPENS HERE, ON ZEROS. Everything above ran with the DAC silent: the unmute inside
      * fm1_audio_init happened on zeros, and the second core's start (interrupts off) dropped its halves on
      * zeros too. From this line the master ramps 0 -> full in ~27 ms, which lands inside the splash's hold. */
-    audio_fade_in();
+    /* (FASE 4 2026-12-11) AND THE STAGE GETS ITS OWN WINDOW. audio_fade_in_settled holds the digits at exact
+     * zero for BOOT_SETTLE samples (~46 ms) with the output stage ALREADY open, then runs the same 27 ms ramp: a
+     * codec or an amplifier whose bias is still walking to its operating point thumps on its own, and a ramp over
+     * the signal cannot hide a step that is in the hardware. The splash lasts seconds, so this costs no boot time
+     * and no key press waits for it -- the first note after the boot finds the stage open and the gain at unity. */
+    audio_fade_in_settled();
     /* (v2.9.7) THE BOOT RUNS UNDER THE PICTURE, one stage a frame. The splash already painted itself as
      * the earlier stages finished, but the three that reach the flash -- the autosave's read, the TAKES
      * reel and the session's dice -- all ran before the animation took a single step, so the picture sat

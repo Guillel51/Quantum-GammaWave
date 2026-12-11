@@ -768,6 +768,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     posix_test tone_cache_test tone_cache_test.c "TONE cache: a hit is a first build's bytes, a knob turn reaches the DSP, TONE 0 is out of the chain"
     posix_test boot_fade_test boot_fade_test.c "BOOT FADE: gain 0 is exact silence, the ramp never goes back, 32768 is the unfaded render"
     posix_test boot_silence_test boot_silence_test.c "BOOT SILENCE (FASE 4): held output is exact zeros with a note sounding, the fade's gain is smooth and reaches unity in BOOT_FADE, no DC"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/boot_settle_test" tests/boot_settle_test.c -lm
+    run "BOOT SETTLE (FASE 4): the stage opens on exact zeros for BOOT_SETTLE samples, the ramp then starts small and reaches unity, no DC, and a plain audio_fade_in still ramps at once" "$OUT/boot_settle_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_fase5_test" tests/poly_fase5_test.c -lm
     run "POLY 5/7: 12 at once, 13 requested, long chords, six parts, repeats, held, pedal, legato, fast runs -- and no stuck note after all notes off" "$OUT/poly_fase5_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/steal_strategy_test" tests/steal_strategy_test.c -lm

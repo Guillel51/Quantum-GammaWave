@@ -36,7 +36,14 @@ def at(text, needle, what):
 
 hold = at(main, "audio_boot_hold();", "the boot's hold in main.c")
 init = at(main, "audio_init();", "audio_init() in main.c")
-arm = at(main, "audio_fade_in();", "audio_fade_in() in main.c")
+# (FASE 4 2026-12-11) the boot arms with audio_fade_in_settled(): the stage opens on exact zeros and the ramp
+# starts BOOT_SETTLE samples later. The older plain call is still the one every other caller uses, and main.c must
+# not use it (that would spend the ramp on the stage's own transient).
+arm = main.find("audio_fade_in_settled();")
+if arm < 0:
+    bad.append("missing: main.c arms the boot with audio_fade_in_settled()")
+if "audio_fade_in();" in main:
+    bad.append("main.c still calls audio_fade_in(): the boot would ramp before the stage has settled")
 if -1 not in (hold, init) and hold > init:
     bad.append("main.c arms the engine before holding the output: the fade is spent behind the mute")
 if -1 not in (init, arm) and arm < init:

@@ -34,6 +34,29 @@ que el motor todavía no había llenado: un escalón al altavoz, el pop.
 salida se desmutea recién cuando el DAC lleva 25 ms corriendo en silencio. El orden es el mismo que ya usaba el
 encendido del reloj y del panel: primero el silencio, después la señal.
 
+## 2 bis. La ventana de la etapa (FASE 4, 2026-12-11)
+
+**Lo que faltaba.** Las dos correcciones anteriores terminaban en el desmuteo: la etapa de salida se abría sobre
+ceros exactos y la rampa de 27 ms empezaba enseguida. Eso cubre el arranque del DAC, no el de la **etapa**: una bomba
+de carga y un offset de entrada tardan más que los 25 ms del DAC en llegar a su punto de trabajo, y una rampa sobre
+la señal no puede tapar un escalón que está en el hardware.
+
+**Lo que se hizo.** `audio_fade_in_settled()` (main.c) mantiene los dígitos en **cero exacto durante `BOOT_SETTLE`
+= 2 048 muestras (~46 ms) con la etapa ya abierta**, y recién después corre la misma rampa de 1 200 muestras. El
+splash dura segundos: no agrega tiempo de arranque y ninguna pulsación espera, porque la etapa queda abierta y la
+ganancia en unidad antes de que el instrumento acepte notas.
+
+`audio_fade_in()` sigue existiendo y sigue siendo lo que usan el emulador y todas las pruebas de host: la ventana
+es del arranque del aparato, no una espera que pague todo el que renderiza.
+
+**Qué está medido y qué no.** `tests/boot_settle_test.c` (clase **HOST**, el TU del emulador) comprueba con una nota
+sonando que: retenido el buffer es cero bit a bit; con la etapa abierta sigue siendo cero bit a bit durante las
+2 048 muestras; la rampa arranca chica y llega al nivel estable; no hay continua; y que un `audio_fade_in()` normal
+sigue rampeando desde el primer bloque. `tests/boot_order_test.py` exige que main.c use la llamada con ventana y no
+la simple. **El pop acústico sigue sin medirse**: no hay DAC, amplificador, altavoz ni fuente conectados a este
+proceso, y no se escribe en ninguna unidad. Que el bus esté en silencio y en el orden correcto no prueba que el
+altavoz lo esté en una habitación.
+
 **Qué está medido y qué no.** El cambio es de orden y de tiempo en el bring-up del códec: compila en el build
 AC791N (imagen 583 540 B, XIP 418 740 B) y los 293 renders dorados siguen idénticos, pero **el pop no se puede
 escuchar ni medir acá**: no hay unidad conectada y no se escribe en ninguna. Lo que queda verificado es la
