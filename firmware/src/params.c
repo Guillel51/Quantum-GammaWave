@@ -286,12 +286,11 @@ static const param_desc_t AN_SYNC = {"SYNC", F_PCTINV, 0, 127, 127, 0};
 static const param_desc_t AN_SUB = {"SUB", F_PCTINV, 0, 127, 127, 0};
 static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
 static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0};   /* (0.6.45) P_MORPH */
-static const char *const N_CLEN[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
-                                     "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29",
-                                     "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43",
-                                     "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57",
-                                     "58", "59", "60", "61", "62", "63", "64", 0};
-static const param_desc_t CLEN_DESC = {"C.LEN", F_ENUM, 0, 64, 0, N_CLEN};   /* (0.6.47) P_CLEN */
+/* (ETAPA 1 XIP 2026-12-11) C.LEN IS A NUMBER, SO IT IS NOT A TABLE. The list was 65 pointers -- 260 B -- to
+ * 64 strings that spell their own index: "OFF" then "1".."64". The only reader of a name list is
+ * param_format, which now prints the value itself when an F_ENUM has no list; the bytes of the table and of
+ * its strings leave the image and the card reads the same words it read. */
+static const param_desc_t CLEN_DESC = {"C.LEN", F_ENUM, 0, 64, 0, 0};   /* (0.6.47) P_CLEN */
 static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
 static const char *const N_MUTBARS[] = {"OFF", "1", "2", "4", "8", "16", "32"};
 static const char *const N_MUTMODE[] = {"ORBIT", "DRIFT"};
@@ -311,26 +310,6 @@ static const param_desc_t *ch_desc(const engine_t *e, uint32_t k)
 {
     return e->ch && k < e->ch_n ? &e->ch[k] : 0;
 }
-/* (ETAPA 1 XIP 2026-12-11) THE CHARACTER SLOTS, ASKED ONCE. track_desc and param_desc_of each carried the same
- * two questions -- "is this X1/X2 and does the engine have it" and "is this MORPH and is this engine one of the
- * three that have a third slot" -- with the same ch_desc call and the same three-engine test. One body answers
- * both, so the second copy of the compares and the calls is gone. The answers do not change: 0 means "not a
- * CHARACTER id for this engine", which is what the callers already tested for. */
-static const param_desc_t *eng_char_slot(const engine_t *e, uint32_t id)
-{
-    const param_desc_t *d;
-    if (id == P_X0 || id == P_X1) {
-        d = ch_desc(e, id == P_X0 ? 0u : 1u);
-        if (d)
-            return d;
-    }
-    if (id == P_MORPH && !(e == &ENG_ANALOG || e == &ENG_PHASE || e == &ENG_LOFI)) {
-        d = ch_desc(e, 2u);
-        if (d)
-            return d;
-    }
-    return 0;
-}
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)]; /* (FASE 8 2026-12-10) read once: eight branches asked the
@@ -339,8 +318,15 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
     }
-    {
-        const param_desc_t *d = eng_char_slot(e, id);   /* (FASE 2) CHARACTER 1 / 2 / 3 */
+    if (id == P_X0 || id == P_X1) {                   /* (FASE 2) CHARACTER 1 / 2 */
+        const param_desc_t *d = ch_desc(e, id == P_X0 ? 0u : 1u);
+        if (d)
+            return d;
+    }
+    if (id == P_MORPH && !(e == &ENG_ANALOG ||
+                            e == &ENG_PHASE ||
+                            e == &ENG_LOFI)) {
+        const param_desc_t *d = ch_desc(e, 2u);   /* CHARACTER 3 */
         if (d)
             return d;
     }
@@ -380,8 +366,13 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     const engine_t *en = ENGINES[e < NENGINES ? e : 0u];
-    {
-        const param_desc_t *d = eng_char_slot(en, id);   /* the same slots track_desc answers */
+    if (id == P_X0 || id == P_X1) {
+        const param_desc_t *d = ch_desc(en, id == P_X0 ? 0u : 1u);
+        if (d)
+            return d;
+    }
+    if (id == P_MORPH && !(en == &ENG_ANALOG || en == &ENG_PHASE || en == &ENG_LOFI)) {
+        const param_desc_t *d = ch_desc(en, 2u);
         if (d)
             return d;
     }
@@ -531,22 +522,21 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         }
         break;
     }
-    /* (ETAPA 1 XIP 2026-12-11) ONE Hz BODY FOR TWO FORMATS. F_LFOHZ and F_CHHZ printed the very same two
-     * lines -- a hundredths value under 1000 as two decimals, above it as tenths -- and differed only in the
-     * table they read and in the LFO's negative values (the tempo's divisions). The tail is shared now: the
-     * second copy of the two calls and of the unit store is gone, and both formats print what they printed. */
-    case F_LFOHZ:
-    case F_CHHZ: {
-        uint32_t h;
-        if (d->fmt == F_CHHZ)                          /* (this phase) CHORUS's RATE, capped at 6.00 Hz */
-            h = CH_HZ_X100[v < 0 ? 0 : v > 127 ? 127 : v];
-        else {
-            if (v < 0) {                                /* (0.6.51) the LFO in time */
-                str_cpy(val, N_LSYNC[(uint32_t)(-v - 1) % 14u], 6);
-                break;
-            }
-            h = LFO_HZ_X100[v & 127];
+    case F_LFOHZ: {
+        uint32_t h = LFO_HZ_X100[v & 127];
+        if (v < 0) {                                    /* (0.6.51) the LFO in time */
+            str_cpy(val, N_LSYNC[(uint32_t)(-v - 1) % 14u], 6);
+            break;
         }
+        if (h < 1000u)
+            fmt_fix(val, (int32_t)h, 2);
+        else
+            fmt_fix(val, (int32_t)(h / 10u), 1);
+        *unit = "Hz";
+        break;
+    }
+    case F_CHHZ: {                                  /* (this phase) the CHORUS's RATE, capped at 6.00 Hz */
+        uint32_t h = CH_HZ_X100[v < 0 ? 0 : v > 127 ? 127 : v];
         if (h < 1000u)
             fmt_fix(val, (int32_t)h, 2);
         else
@@ -589,6 +579,13 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
          * drew the fragment as if it were the name. Every caller's buffer is 12 bytes (the smallest that reaches
          * this branch is 10, on a numeric-only site), so the name is kept whole up to eight characters and the
          * card's own fit (the small face, then an ellipsis) decides the rest. */
+        if (!d->names) {                              /* (ETAPA 1 XIP) no list: the value, OFF at 0 (C.LEN) */
+            if (v <= 0)
+                str_cpy(val, "OFF", 6);
+            else
+                fmt_int(val, v);
+            break;
+        }
         str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 9);
         break;   /* no F_ENUM descriptor ever carried a unit: the three that did are F_STCLK / F_CENTK */
     case F_BPM:
