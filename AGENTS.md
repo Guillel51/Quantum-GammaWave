@@ -199,6 +199,23 @@ That must not happen again:
   it with room for the next feature. See `docs/RELEASE_POLICY.md` for the measured map and for what is left.
 - `python3 tests/release_due.py` reports unshipped commits; `--strict` fails on them (the release job).
 
+### The one command (2026-12-11): `python3 tools/ship.py --note "what changed"`
+
+Every firmware change ships through `tools/ship.py`, and nothing else. It does the six steps below in one run,
+and it stops at the first failure: version up one patch, README and CHANGELOG, the golden pixel baseline rebased
+**only if the pixels moved** (the sweep compiles with the fixed `SWEEP_VERSION`, so a bump does not move a frame),
+one commit, push to `main`, `tools/ci_loop.py --logs --verify-artifacts` for that commit's own runs, then
+`coherence_check.py` and `site_check.py` against the live site. It refuses a dirty tree and a branch that is not
+`main` (two writers, or a release that is not the release).
+
+Why it exists: v3.3.44 and v3.3.45 were bumped, documented and pushed with a green local tree, and neither was
+published. The red step was `host tests` -- `UI pixels: ... not byte-identical` -- a gate only CI ran, and the
+release package is gated on it. A release that fails after the push costs a whole cycle; the baseline rebase is a
+step of the release, not a repair after it.
+
+`--no-bump` for a change that does not touch the firmware (a workflow, a test, a document: §10's correction of
+2026-12-04 still holds). `--dry-run` prints the plan.
+
 ### The rule the owner set on 2026-12-02, permanent
 
 **Every firmware modification ends in a release, and that release is what the emulator, the installer and the
