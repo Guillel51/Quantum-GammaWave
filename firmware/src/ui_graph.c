@@ -6265,15 +6265,15 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
      * pixels that moved on a still page (tests/ui_render.c --dlyanim measured them at [211,85]-[221,95]).
      * The heat is the repeat the bus is on; with nothing sounding there is no repeat, and the badge is lit by
      * its own geometry at rest. */
-    /* (MINI FASE FX 2026-12-11) THE BADGE BREATHES AT REST. The owner's "los mini iconos no tienen animación":
-     * with the bus silent the plate was handed heat 0 and phase 0, so it was a still picture. It now gets a slow
-     * breath -- heat 10..17 and a phase that walks once every 64 frames -- which is the same tunnel drawing the
-     * live one uses, at a tenth of its speed and a fifth of its light. No new state: both numbers come from
-     * fm1_ms, which the page already reads. */
+    /* (MINI FASE FX 2026-12-11) THE BADGE MOVES WITH THE REPEAT, NOT WITH THE CLOCK. The owner's "los mini iconos
+     * no tienen animación" is answered by the drawing already here: the tunnel's frames take their heat from
+     * fx_dly_gen and fx_dly_frac, so a repeat in flight walks the light down the train. A silent bus stays still
+     * on purpose: that is the 2026-12-07 rule ("a silent bus does not breathe"), tests/ui_render.c --fxicons pins
+     * it, and an idle breath measured 3 588 changed pixels over five frames -- the strobe that rule removed. */
     fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
                  live && song.g[G_DMIX] > 0
                      ? clamp(90 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 18u >> 8), 0, 255)
-                     : 10 + (int32_t)((fm1_ms >> 7) & 7u),
+                     : 0,
                  /* (v3.3.40) the phase is the repeat's own: 4 fraction steps are one notch of the 64 the emblem
                   * reads, so the eight-frame walk of the delay page moves the light instead of recolouring it */
                  live && song.g[G_DMIX] > 0
@@ -6349,11 +6349,9 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
                 cv_frame(bx + i, cy - q / 2, q, q, ux_mix(T_BG, heat_col(heat), 80));
         }
     }
-    /* (MINI FASE FX 2026-12-11) DLY 3's badge breathes at rest too, with the same two numbers as DLY's: the
-     * tunnel is the model's, the light is the bus's, and with nothing sounding the light is a slow idle. */
     fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,
                  (live || fx_vu[4] > 0) ? (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767
-                                        : 10 + (int32_t)((fm1_ms >> 7) & 7u),
+                                        : 0,
                  (live || fx_vu[4] > 0)
                      ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
                      : (int32_t)((fm1_ms >> 6) & 63));
