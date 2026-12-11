@@ -89,7 +89,13 @@ drum_side_add 20
 drum_add 12
 drum_mix 123
 slicer_bus 801
-fm1_alnk0_irq 110
+# (2026-12-11) fm1_alnk0_irq 110 -> 127, medido sobre el .dis del ac791n de fb24f8f1. El audio ISR lleva
+# mix_block inlineado, y el ancho del master ahora prepara sus terminos una vez por bloque (mw_prep, el gasto de
+# 64 B de XIP ya declarado en target.yml): el cuerpo pasa de 168 a 187 instrucciones y su coste de 110 a 127.
+# No es trabajo nuevo por muestra: los 329 renders dorados y el presupuesto de CPU por bloque de tests/regress
+# dieron 0 cambiados y 0 sobre presupuesto en el mismo run. Es un recuento estatico del codigo del target, no una
+# medida en el FM-1: no se sube otra vez sin una medicion de la misma clase.
+fm1_alnk0_irq 127
 fm1_timer5_irq 500
 click_render 30
 mod_begin 31
