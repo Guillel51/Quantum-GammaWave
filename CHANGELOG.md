@@ -1,3 +1,13 @@
+## v3.3.45 — el contador de presets cuenta la biblioteca
+
+Lo que cambia cuando usás el FM-1.
+
+**El cuadro No. de Save/Presets dice 1..309 y el límite no se mueve.** Contaba la lista filtrada: con una categoría
+(SELECT) o el filtro de favoritos, el total bajaba al tamaño de esa vista (1/19 en DRUM) y nunca decía los 309
+sonidos que tiene la máquina. Ahora cuenta la lista completa, la misma que recorre PRESETS: 309 de fábrica más los
+presets de usuario usados. La lista que se ve debajo sigue filtrándose; lo que se ve y cuántos existen son dos
+preguntas distintas.
+
 ## v3.3.44 — C.LEN es un número, no una tabla
 
 Lo que cambia cuando usás el FM-1.

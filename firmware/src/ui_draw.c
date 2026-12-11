@@ -1358,7 +1358,14 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (cur_page()->graph == GR_BROWSE) {
-        uint32_t total, cur = preset_pos(&total);
+        /* (2026-12-11) THE COUNT IS THE LIBRARY'S, NOT THE VIEW'S. The card read preset_pos(), the filtered list:
+         * a category (SELECT) or the favourites filter shrank "No." to that list's length, so the total moved as the
+         * category was turned (1 / 309 became 1 / 19 on DRUM) and the card never said the 309 sounds the machine
+         * holds. preset_all_pos() is the whole browsing list -- every shown engine's presets in ENGINE_ORDER, then
+         * the used user presets -- and it does not look at either filter: the number runs 1 .. 309 and the limit
+         * stays there whatever SELECT says. The list under it (preset_visible) keeps the filter: what is shown and
+         * the count of what exists are two different questions. */
+        uint32_t total, cur = preset_all_pos(&total);
         char u[8];
         if (cur < total) fmt_int(val, (int32_t)cur + 1);
         else str_cpy(val, total ? "--" : "NONE", 8);   /* (0.6.25: an empty list said "--/0") */
