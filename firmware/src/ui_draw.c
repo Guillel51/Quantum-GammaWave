@@ -521,12 +521,24 @@ static uint16_t value_col(uint16_t vc, int32_t ratio)
  * lived exactly one frame and read as a flash. Same function now, strip and full, so the two frames agree. */
 static void card_edge(int32_t w, int32_t h, int hot)
 {
-    uint16_t hi = ux_mix(T_SURF, T_TEXT, 16);
+    /* (FASE 3 2026-12-11) THE FACE HAS THICKNESS. One lit line on the top and the left read as a sticker: the card
+     * sat flat on the panel. Four more rects give every knob card on all 173 screens a top face two rows deep (a
+     * bright lip, then a dimmer one), a foot row in shadow inside the card's own bottom, and a right face one step
+     * down from the surface. No buffer, no per-pixel path, no new state: five rects per card, and the card lifts off
+     * the panel the way the instrument's own keys do. LINE themes keep the plain edge (no card to give thickness to). */
+    uint16_t hi = ux_mix(T_SURF, T_TEXT, 22);
+    uint16_t lo = ux_mix(T_SURF, T_TEXT, 9);
+    uint16_t sh = ux_mix(T_SURF, T_BG, 55);
     int acc = hot && ux.chamfer && !ux.style;
     uint16_t ec = acc ? T_ACCENT : hi;
-    cv_rect(acc ? 4 : 3, 0, acc ? w - 8 : w - 6, 1, ec);
-    cv_rect(0, acc ? 4 : 3, 1, acc ? h - 8 : h - 6, ec);
+    int32_t x0 = acc ? 4 : 3, ww = acc ? w - 8 : w - 6, hh = acc ? h - 8 : h - 6;
+    cv_rect(x0, 0, ww, 1, ec);
+    if (!acc)
+        cv_rect(3, 1, w - 6, 1, lo);
+    cv_rect(0, acc ? 4 : 3, 1, hh, ec);
+    cv_rect(x0, h - 2, ww, 1, sh);
     cv_rect(3, h - 1, w - 6, 1, T_BG);
+    cv_rect(w - 2, 3, 1, h - 6, lo);
     cv_rect(w - 1, 3, 1, h - 6, T_BG);
     /* (FASE 2 TIPOGRAFÍA) THE KNOB'S ANSWER IS THE ONE ABOVE, NOT A SECOND ONE. A lit crest was tried here and
      * taken out with the measurement: a turned knob already lights the card's own edge (T_ACCENT) and its label,
