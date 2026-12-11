@@ -1,3 +1,13 @@
+## v3.4.1 — FASE 3/6: el ancho del master lee sus terminos una vez por bloque.
+
+FASE 3/6: el ancho del master lee sus terminos una vez por bloque.
+
+**Un multiply, un clamp y una tabla por muestra que eran de un bloque.** master_out leia song.g[G_MWIDTH] en cada muestra de los dos canales, lo clampeaba a 0..127, lo multiplicaba por 512 y buscaba la compensacion de potencia en MW_COMP. Tres valores que no pueden cambiar dentro de un bloque: la UI escribe song.g entre bloques, igual que el mg de la capa de FX. mw_prep() los calcula una vez y los dos caminos del master lo llaman.
+
+**El sonido no cambia, y esta medido.** tests/mwide_hoist_test.c renderiza seis partes con seis presets, notas simultaneas, envios y distorsion, y barre G_MWIDTH por 64, 0, 127 y todos los valores, con cambios a mitad de bloque. Hash del arbol anterior: c71f874d. Con el cambio: c71f874d. Identico bit a bit; el test queda como regression con el hash fijo.
+
+**Menu del dia siguiente.** El perfil de destino (tests/target_budget.py) sigue siendo la unica medida de coste por funcion; esta pasada entra por el gate de margen como cualquier otra.
+
 ## v3.4.0 — FASE 3, corte 1: profundidad real en las tarjetas de HOME, EDIT y FX.
 
 FASE 3, corte 1: profundidad real en las tarjetas de HOME, EDIT y FX.
