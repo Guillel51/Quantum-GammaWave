@@ -28,6 +28,12 @@ typedef struct {
 /* Not static: .noinit holds whatever the last run (or power-on) left, and a
  * file-local object would let the compiler assume its zero initial value and
  * fold the magic check away. */
+/* (FASE 6 2026-12-11) THE TWO REGISTERS OF THE FRAME, OUTSIDE THE RECORD. The crash page used to spend a row on
+ * the event counter; r0 and r1 are what the faulting call was made with. They live in .bss and not in the record
+ * so .noinit does not grow by one word per copy, and they are plain globals because .noinit's leftovers must not
+ * decide what this run recorded. */
+uint32_t fm1_fault_r[2];
+
 fm1_crash_t fm1_crash __attribute__((section(".noinit")));
 fm1_crash_t fm1_crash_log[FM1_CRASH_LOG] __attribute__((section(".noinit")));   /* the last ones, by `count` */
 uint32_t fm1_crash_log_ord __attribute__((section(".noinit")));

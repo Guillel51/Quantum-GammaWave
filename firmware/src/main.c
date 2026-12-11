@@ -190,12 +190,12 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         b[0] = 0;
         d = ap(b, "PSR "); d = apx(d, c->psr); d = ap(d, " ICFG "); apx(d, c->icfg);
         draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
-        {   /* (FASE ADICIONAL 3) WHAT WAS ASKED JUST BEFORE. The report calls the red screen random; the last four
-             * things the instrument was told to do (preset, engine, FX model, voice, screen, transport) are what turns
-             * a random fault into a reproducible one. felucca_dbg.evt is the ring audio.c writes, decoded by
-             * crash_info.h so the console prints the same three letters. */
-            uint32_t n = dbg_evt_n, i;
-            d = ap(b, "EVT "); apx(d, n);
+        {   /* (FASE 6 2026-12-11) THE TWO REGISTERS THE CALL HAD. The page used to spend the row at y=160 on
+             * `EVT n`, a counter that page 1 already prints as BOOT, and the four codes below it are still the
+             * last events. r0 and r1 are the arguments the faulting call was made with, captured in fm1_fault_c
+             * from the frame fm1_vec.S pushes, so the row answers "what did it call with" instead of repeating a
+             * count. No new field in the record: two words of .bss, so .noinit does not move. */
+            d = ap(b, "R0 "); d = apx(d, fm1_fault_r[0]); d = ap(d, " R1 "); apx(d, fm1_fault_r[1]);
             draw_text_line(0, 160, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
             b[0] = 0;
             d = b;
