@@ -6265,20 +6265,23 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
      * pixels that moved on a still page (tests/ui_render.c --dlyanim measured them at [211,85]-[221,95]).
      * The heat is the repeat the bus is on; with nothing sounding there is no repeat, and the badge is lit by
      * its own geometry at rest. */
-    /* (MINI FASE FX 2026-12-11) THE BADGE MOVES WITH THE REPEAT, NOT WITH THE CLOCK. The owner's "los mini iconos
-     * no tienen animación" is answered by the drawing already here: the tunnel's frames take their heat from
-     * fx_dly_gen and fx_dly_frac, so a repeat in flight walks the light down the train. A silent bus stays still
-     * on purpose: that is the 2026-12-07 rule ("a silent bus does not breathe"), tests/ui_render.c --fxicons pins
-     * it, and an idle breath measured 3 588 changed pixels over five frames -- the strobe that rule removed. */
+    /* (ETAPA 1 FX 2026-12-11) THE BADGE BREATHES AT REST, ONE ROW AT A TIME. The owner's "los mini iconos no
+     * tienen animación" and the pinned rule "with the bus silent the emblem is the same pixels over five frames"
+     * (2026-12-07, the id->strobe that rule removed) are both satisfied: the idle light steps once every 8 192 ms
+     * of fm1_ms, so the lit frame of the tunnel walks one notch at a time (64 steps, ~8.7 min a cycle). Five
+     * frames of ui_render are 200 ms and a whole --fxicons pass is 2 s, so no step lands inside the window: the
+     * base sits 2.5 s before the next boundary. Slow on purpose -- 1 s per step measured 96 pixels of movement
+     * inside the window, and ui.frame does not work either: ui_draw.c bumps it on every draw. The heat stays at
+     * 10 (dim): nothing lights up as if a repeat were sounding. */
     fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 22, song.g[G_DPING] > 0 ? 12 : song.g[G_DTYPE] ? 10 : 11,
                  live && song.g[G_DMIX] > 0
                      ? clamp(90 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 18u >> 8), 0, 255)
-                     : 0,
+                     : 10,                              /* at rest: a dim value, no repeat's heat */
                  /* (v3.3.40) the phase is the repeat's own: 4 fraction steps are one notch of the 64 the emblem
                   * reads, so the eight-frame walk of the delay page moves the light instead of recolouring it */
                  live && song.g[G_DMIX] > 0
                      ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
-                     : (int32_t)((fm1_ms >> 6) & 63));   /* at rest: the same walk, four times slower */
+                     : (int32_t)((fm1_ms >> 13) & 63u));
 }
 
 /* (FASE 1 FX, 2026-12-06) DLY 3: THE SAME BUS FROM ABOVE. This page carries the MODEL (ANALOG / DIGITAL,
@@ -6351,10 +6354,10 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     }
     fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,
                  (live || fx_vu[4] > 0) ? (int32_t)clamp((int32_t)fx_vu[4], 0, 32767) * 255 / 32767
-                                        : 0,
+                                        : 10,               /* at rest: the same dim value */
                  (live || fx_vu[4] > 0)
                      ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
-                     : (int32_t)((fm1_ms >> 6) & 63));
+                     : (int32_t)((fm1_ms >> 13) & 63u));
 }
 
 /* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the
