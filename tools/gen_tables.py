@@ -96,12 +96,10 @@ def wt_tables():
     L += ["#define WT_FRAMES 8", "#define WT_POINTS 256", "#define WT_LEVELS 3",
           "#define WT_COEF_H 64",
           "#define WT_PTS_H 129    /* points 0..128 of a frame: the cycle's first half, the second is -it */",
-          "#define WT_ROWS 21u   /* the 24 frames hold 21 different rows: L0F0 = L1F0 = L2F0, L0F6 = L1F6 */",
-          "static int16_t WT_GEN[WT_ROWS * WT_PTS_H];   /* .bss: the half cycles, one row each, shared */",
-          "static uint8_t WT_ROW[3 * WT_FRAMES];        /* .bss: the row each frame reads, filled at boot */",
+          "static int16_t WT_GEN[3 * WT_FRAMES * WT_PTS_H];   /* .bss: levels 0, 1 and 2, half a cycle each */",
           "/* level 0: 64 harmonics, level 1: 16, level 2: 5 (all generated) */",
-          "#define WT_HALF(l) (WT_GEN + WT_ROW[(l) * WT_FRAMES] * WT_PTS_H)",
-          "#define WT_GET(l, f, i) WT_GEN[WT_ROW[(l) * WT_FRAMES + (f)] * WT_PTS_H + (i)]", ""]
+          "#define WT_HALF(l) (WT_GEN + (l) * WT_FRAMES * WT_PTS_H)",
+          "#define WT_GET(l, f, i) WT_HALF(l)[(f) * WT_PTS_H + (i)]", ""]
     return L
 
 

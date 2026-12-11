@@ -748,9 +748,6 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fm6_exp2_test" tests/fm6_exp2_test.c -lm
     run "FM6: the 1025 exp2 points are stored as a second difference and decode to the generator's integers exactly (2054 B of XIP instead of 4100)" \
         "$OUT/fm6_exp2_test"
-    $CC -O2 -w -include tests/host_clock.h -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/wt_rows_test" tests/wt_rows_test.c -lm
-    run "WTABLE: 21 shared rows for the 24 frames, every frame inside them and no row kept twice (774 B of .bss)" \
-        "$OUT/wt_rows_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/sine_table_test" tests/sine_table_test.c -lm
     run "SINE: the 1025 points are stored as int8 second differences and decode to the generator's integers exactly (1025 B of XIP instead of 2050)" \
         "$OUT/sine_table_test"
