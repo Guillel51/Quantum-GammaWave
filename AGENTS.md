@@ -150,6 +150,13 @@ guessed.
   the inter-core mailbox synchronised and non-blocking.
 - **Memory**: the linker budget is 96 KiB for `.data+.bss`; headroom in `POOL_END - pool_top` stays
   ≥ 8 KiB. No `malloc` in realtime audio paths.
+- **Margen preventivo**: `tools/memmap.py` y `tools/budget.py` dicen si una ventana se pasó. `tools/margin_gate.py`
+  avisa antes: lee `resource_map.py --json` (suelo de cada región) y `budget.py --json` (reserva de cada ventana y
+  tope de cada módulo), los compara con `tests/margin_baseline.json` y falla si una ventana pierde margen sin
+  `--allow-growth`, si baja de su piso o de su reserva, o si un módulo crece sin declararlo o pasa su cap. Corre en
+  `target.yml` sobre el ELF recién enlazado; `tests/margin_gate_test.py` lo prueba contra **dos imágenes AC791N
+  reales** (`tests/data/ac791n-3.3.45.elf.gz` y `ac791n-3.4.0.elf.gz`): el par real muestra el gasto de 140 B de XIP
+  de 3.4.0 y que el gate lo ve. El baseline se escribe sólo con `--write`, desde un ELF que ya pasó todo.
 - **Render budget**: 32 samples at 44.1 kHz ≈ 725 µs per block, checked by `tests/target_budget.py`.
 - **Fixed point**: prefer Q12/Q15/Q31 over floating point where it fits; avoid divisions in hot paths.
 - **Panel**: the ST7789 init table (`LCD_SEQ`, `firmware/src/lcd.c`) carries the full published 240x240 sequence

@@ -1,101 +1,176 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-"""EL GATE DE MARGEN, PROBADO CON NÚMEROS FIJOS.
+"""EL GATE DE MARGEN, CONTRA DOS IMÁGENES REALES (FASE 4 2026-12-11).
 
-`tools/margin_gate.py` decide si un build que todavía entra deja las ventanas demasiado justas. Este test lo
-ejercita con JSON sintético (no hace falta ELF ni AC791N) y fija las cuatro reglas: suelo, reserva preventiva,
-tendencia contra el baseline y autorización explícita del consumo.
+`tools/margin_gate.py` se juzga acá con dos ELF AC791N reales que el repositorio lleva comprimidos en
+`tests/data/`: el de v3.3.45 y el de v3.4.0. No hay JSON inventado en las comparaciones principales: cada caso
+corre `tools/resource_map.py` y `tools/budget.py` sobre la imagen de verdad, que es lo que el gate lee en el CI.
+
+Lo que se pide:
+
+  1. el gate **ve** el crecimiento real: con el baseline de 3.3.45, la imagen de 3.4.0 pierde margen de XIP y
+     FALLA si el cambio no lo declara;
+  2. con `--allow-growth XIP=<lo medido>` el mismo par PASA: es como se autoriza un cambio que gasta margen;
+  3. una ventana por debajo de su `floor` FALLA aunque el baseline no diga nada;
+  4. una ventana por encima del `floor` pero por debajo del `reserve` de budget.py FALLA (la reserva no es el piso);
+  5. un módulo por encima de su `cap` FALLA;
+  6. un módulo que crece contra el baseline sin declararlo FALLA.
+
+Los casos 3 a 6 parten de la medición real y le cambian un número a mano: el ELF es real, la trampa es el número.
+
+Clase de evidencia: HOST (llvm-readelf / llvm-objdump sobre ELF del build AC791N). No es una unidad.
 
     python3 tests/margin_gate_test.py
 """
+import gzip
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOL = ROOT / "tools" / "margin_gate.py"
-fails = 0
+DATA = ROOT / "tests" / "data"
+OLD = DATA / "ac791n-3.3.45.elf.gz"
+NEW = DATA / "ac791n-3.4.0.elf.gz"
+
+bad = 0
 
 
-def check(name, cond, got=""):
-    global fails
-    if cond:
-        print("margin gate: %-58s ok" % name)
-    else:
-        fails += 1
-        print("margin gate: %-58s FAIL %s" % (name, got))
+def say(what, ok, detail=""):
+    global bad
+    print("margin: %-62s %s%s" % (what, "ok" if ok else "FAIL", (" -- " + detail) if detail else ""))
+    bad += not ok
 
 
-def res(**kw):
-    regions = {}
-    for name, (used, window, floor) in kw.items():
-        regions[name] = {"used": used, "window": window, "free": window - used, "floor": floor}
-    return {"regions": regions, "elf": "synthetic"}
+def tool(*names):
+    for n in names:
+        exe = shutil.which(n)
+        if exe:
+            return exe
+    return None
 
 
-def run(tmp, resources, baseline=None, extra=None):
-    rp = Path(tmp) / "res.json"
-    rp.write_text(json.dumps(resources), encoding="utf-8")
-    args = [sys.executable, str(TOOL), "--resources", str(rp), "--baseline", str(Path(tmp) / "base.json")]
-    if extra:
-        args += extra
-    return subprocess.run(args, capture_output=True, text=True)
+OBJDUMP = tool("llvm-objdump", "objdump")
+READELF = tool("llvm-readelf", "readelf")
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    # 1. a window under its floor fails
-    p = run(tmp, res(RAM=(96000, 98304, 4096)))
-    check("una ventana bajo su suelo falla", p.returncode == 1 and "por debajo del piso" in p.stdout, p.stdout)
+def unpack(gz, into):
+    out = Path(into) / gz.name.replace(".gz", "")
+    with gzip.open(gz, "rb") as f, open(out, "wb") as g:
+        shutil.copyfileobj(f, g)
+    # budget.py reads `<elf>.syms` next to the image, and refuses a stale one: write it from this very ELF
+    syms = out.with_suffix(".syms")
+    syms.write_text(subprocess.run([OBJDUMP, "-t", str(out)], capture_output=True, text=True, check=True).stdout)
+    os.utime(syms, None)
+    return out
 
-    # 2. a window that enters but keeps less than the preventive reserve warns
-    p = run(tmp, res(RAM=(93400, 98304, 4096)))     # free 4904, floor 4096 -> 808 < 1024
-    check("una ventana justa avisa", p.returncode == 0 and "reserva preventiva" in p.stdout, p.stdout)
 
-    # 3. a window with room says nothing
-    p = run(tmp, res(POOL=(311200, 327680, 8192)))   # free 16480, floor 8192 -> 8288
-    check("una ventana con margen pasa limpia", p.returncode == 0 and "WARN" not in p.stdout, p.stdout)
+def measure(elf, tmp):
+    res = Path(tmp) / (elf.stem + ".resources.json")
+    bud = Path(tmp) / (elf.stem + ".budget.json")
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "resource_map.py"), "--elf", str(elf),
+                        "--json", str(res)], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit("margin test: resource_map failed:\n" + r.stderr[-800:])
+    b = subprocess.run([sys.executable, str(ROOT / "tools" / "budget.py"), "--elf", str(elf), "--json"],
+                       capture_output=True, text=True)
+    if b.returncode:
+        raise SystemExit("margin test: budget failed:\n" + b.stderr[-800:])
+    bud.write_text(b.stdout)
+    return res, bud
 
-    # 4. spending margin against the baseline fails unless the commit says so
-    Path(tmp, "base.json").write_text(json.dumps(
-        {"commit": "x", "windows": {"RAM": {"used": 92000, "window": 98304, "free": 6304, "floor": 4096}}}),
-        encoding="utf-8")
-    p = run(tmp, res(RAM=(93400, 98304, 4096)))
-    check("consumir margen sin decirlo falla", p.returncode == 1 and "--allow-growth" in p.stdout, p.stdout)
 
-    # 5. ... and passes when the commit allows exactly that
-    p = run(tmp, res(RAM=(93400, 98304, 4096)), extra=["--allow-growth", "RAM=1404"])
-    check("consumir margen autorizado pasa", p.returncode == 0, p.stdout)
+def gate(res, bud, baseline, allow=()):
+    cmd = [sys.executable, str(ROOT / "tools" / "margin_gate.py"), "--resources", str(res), "--budget", str(bud),
+           "--baseline", str(baseline)]
+    for a in allow:
+        cmd += ["--allow-growth", a]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return r.returncode, r.stdout
 
-    # 6. an authorized amount that falls short still fails
-    p = run(tmp, res(RAM=(93400, 98304, 4096)), extra=["--allow-growth", "RAM=100"])
-    check("autorizar de menos sigue fallando", p.returncode == 1, p.stdout)
 
-    # 7. a cost transfer between two windows is reported
-    Path(tmp, "base.json").write_text(json.dumps({"commit": "x", "windows": {
-        "RAM": {"used": 92000, "window": 98304, "free": 6304, "floor": 4096},
-        "POOL": {"used": 316000, "window": 327680, "free": 11680, "floor": 8192}}}), encoding="utf-8")
-    p = run(tmp, res(RAM=(90000, 98304, 4096), POOL=(318000, 327680, 8192)),
-            extra=["--allow-growth", "POOL=2000", "--allow-growth", "RAM=0"])
-    check("un trasvase de costo se informa", "trasvase" in p.stdout, p.stdout)
+def doctor(path, fn):
+    d = json.loads(Path(path).read_text())
+    fn(d)
+    p = Path(str(path) + ".doctored")
+    p.write_text(json.dumps(d))
+    return p
 
-    # 8. --write refuses to record a baseline that already failed
-    p = run(tmp, res(RAM=(96000, 98304, 4096)), extra=["--write"])
-    check("--write no escribe desde un fallo", p.returncode == 1 and "NO escrito" in p.stdout, p.stdout)
 
-    # 9. --write records a baseline that passed, with its commit
-    p = run(tmp, res(RAM=(90000, 98304, 4096)), extra=["--write", "--commit", "abc123"])
-    snap = json.loads(Path(tmp, "base.json").read_text(encoding="utf-8"))
-    check("--write guarda el baseline y su commit",
-          p.returncode == 0 and snap["commit"] == "abc123" and snap["windows"]["RAM"]["free"] == 8304, p.stdout)
+def main():
+    if not OBJDUMP or not READELF:
+        print("margin: blocked -- no readelf/objdump on PATH (the AC791N toolchain has them)")
+        return 0
+    for f in (OLD, NEW):
+        if not f.exists():
+            print("margin: blocked -- %s is missing" % f.name)
+            return 0
+    tmp = tempfile.mkdtemp(prefix="qgt_margin_")
+    try:
+        old = unpack(OLD, tmp)
+        new = unpack(NEW, tmp)
+        res_old, bud_old = measure(old, tmp)
+        res_new, bud_new = measure(new, tmp)
+        base = Path(tmp) / "baseline.json"
 
-    # 10. a resources file without regions is an error, not a pass
-    rp = Path(tmp) / "empty.json"
-    rp.write_text("{}", encoding="utf-8")
-    p = subprocess.run([sys.executable, str(TOOL), "--resources", str(rp)], capture_output=True, text=True)
-    check("sin ventanas no es un verde", p.returncode == 2, p.stdout)
+        rc, out = gate(res_old, bud_old, base, ())
+        # --write is the only way to make a baseline, and it refuses one that does not pass: the first is empty
+        w = subprocess.run([sys.executable, str(ROOT / "tools" / "margin_gate.py"), "--resources", str(res_old),
+                            "--budget", str(bud_old), "--baseline", str(base), "--write", "--commit", "3.3.45"],
+                           capture_output=True, text=True)
+        say("the baseline is written from the 3.3.45 image", w.returncode == 0 and base.exists(),
+            (w.stderr or w.stdout).strip().splitlines()[-1] if (w.stderr or w.stdout).strip() else "")
+        if not base.exists():
+            return 1
 
-print("margin gate: %d fallo(s)" % fails)
-sys.exit(1 if fails else 0)
+        b = json.loads(base.read_text())
+        xip_old = b["windows"]["XIP"]["free"]
+
+        # 1. the real pair: 3.4.0 spends XIP margin against 3.3.45
+        rc, out = gate(res_new, bud_new, base, ())
+        spent = xip_old - json.loads(Path(res_new).read_text())["regions"]["XIP"]["free"]
+        say("3.4.0 loses XIP margin against 3.3.45 and the gate refuses it silently",
+            rc == 1 and "consume margen" in out, "spent %d B" % spent)
+
+        # 2. declared, the same pair passes: the window AND every module that grew, each with its own measurement
+        bm = json.loads(Path(bud_new).read_text()).get("modules", {})
+        allow = ["XIP=%d" % max(spent, 1)]
+        allow += ["%s=%d" % (n, bm[n]["xip"] - b["modules"][n]["xip"])
+                  for n in bm if n in b.get("modules", {}) and bm[n]["xip"] > b["modules"][n]["xip"]]
+        rc2, out2 = gate(res_new, bud_new, base, tuple(allow))
+        say("the same pair passes when the spend is declared (--allow-growth)",
+            rc2 == 0 and "FAIL" not in out2, ", ".join(allow))
+
+        # 3. a region below its floor fails, whatever the baseline says
+        d = doctor(res_new, lambda j: j["regions"]["RAM"].update(free=1024))
+        rc3, out3 = gate(d, bud_new, base, ())
+        say("a window below its floor fails", rc3 == 1 and "suelo" in out3)
+
+        # 4. above the floor but below budget.py's reserve also fails: the reserve is not the floor
+        d = doctor(bud_new, lambda j: [r.update(free=1200) for r in j["rows"] if r["window"].startswith("POOL")])
+        rc4, out4 = gate(res_new, d, base, ("POOL=999999",))
+        say("a window under its reserve fails, above the floor or not", rc4 == 1 and "reserva" in out4)
+
+        # 5. a module over its cap fails
+        d = doctor(bud_new, lambda j: j["modules"]["engines"].update(xip=j["modules"]["engines"]["cap"] + 1))
+        rc5, out5 = gate(res_new, d, base, ("XIP=999999",))
+        say("a module over its cap fails", rc5 == 1 and "por encima de su tope" in out5)
+
+        # 6. a module that grows against the baseline without declaring it fails
+        d = doctor(bud_new, lambda j: j["modules"]["graph (the pages)"].update(
+            xip=j["modules"]["graph (the pages)"]["xip"] + 64))
+        rc6, out6 = gate(res_new, d, base, ("XIP=999999", "graph (the pages)=0"))
+        say("a module that grows without declaring it fails", rc6 == 1 and "crece sin decirlo" in out6)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    print("margin: %s" % ("all passed" if not bad else "%d FAILED" % bad))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

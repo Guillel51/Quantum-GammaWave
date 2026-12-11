@@ -277,7 +277,17 @@ def table():
 
 
 def main(argv=None):
+    global ELF, SYMS
     argv = sys.argv[1:] if argv is None else argv
+    # (FASE 4 2026-12-11) `--elf PATH`: measure a given build, not only the tree's last one. The margin gate reads
+    # two real images (a shipped one and the candidate), and before this the path was a module constant, so the
+    # second image could not be measured at all without copying it over build/felucca.elf.
+    if "--elf" in argv:
+        i = argv.index("--elf")
+        if i + 1 >= len(argv):
+            raise SystemExit("budget: --elf wants a path")
+        ELF = Path(argv[i + 1]).resolve()
+        SYMS = ELF.with_suffix(".syms")
     if not ELF.exists():
         raise SystemExit("budget: no build/felucca.elf (build first)")
     b = table()

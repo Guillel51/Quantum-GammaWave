@@ -138,13 +138,20 @@ jobs:
         run: |
           set -eu
           python3 tools/resource_map.py --json build/resources.json
-          python3 tools/margin_gate.py --resources build/resources.json
+          # (FASE 4 2026-12-11) AND THE RESERVE THAT ONLY budget.py STATES. The gate read the map alone, so it
+          # judged each window against its floor and never against the `reserve` budget.py declares -- a window
+          # could sit 100 B above its floor and pass. The two JSONs are read together now, and the per-module XIP
+          # is compared against tests/margin_baseline.json the same way the windows are.
+          python3 tools/budget.py --json > build/budget.json
+          python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json
       - name: el resumen de recursos de este ELF, como artefacto
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: resources-${{ github.sha }}
-          path: build/resources.json
+          path: |
+            build/resources.json
+            build/budget.json
           if-no-files-found: warn
 
       # (3.3.39, tercera etapa de XIP) LA IMAGEN ES SUS CUATRO SECCIONES, DE CORRIDO. Medido en fff3a5b9:

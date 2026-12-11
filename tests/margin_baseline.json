@@ -1,42 +1,89 @@
 {
- "commit": "4a82f6d4",
+ "commit": "4dcd3925",
+ "modules": {
+  "core + unattributed": {
+   "cap": 60400,
+   "xip": 60368
+  },
+  "engines": {
+   "cap": 28300,
+   "xip": 27408
+  },
+  "fx + slicer": {
+   "cap": 26500,
+   "xip": 26368
+  },
+  "graph (the pages)": {
+   "cap": 117000,
+   "xip": 116116
+  },
+  "graph + sequencer": {
+   "cap": 67200,
+   "xip": 66676
+  },
+  "libc": {
+   "cap": 334,
+   "xip": 330
+  },
+  "storage + ota": {
+   "cap": 19600,
+   "xip": 19498
+  },
+  "ui (the rest)": {
+   "cap": 132800,
+   "xip": 132664
+  },
+  "usb + midi": {
+   "cap": 4204,
+   "xip": 4180
+  },
+  "voice + mod": {
+   "cap": 15400,
+   "xip": 15230
+  }
+ },
  "windows": {
   "LOWBUF": {
    "floor": 1024,
    "free": 3624,
+   "reserve": 1024,
    "used": 29144,
    "window": 32768
   },
   "NOINIT": {
    "floor": 0,
    "free": 0,
+   "reserve": 0,
    "used": 15696,
    "window": 15696
   },
   "POOL": {
    "floor": 8192,
    "free": 9312,
+   "reserve": 8192,
    "used": 318368,
    "window": 327680
   },
   "RAM": {
    "floor": 4096,
    "free": 4212,
+   "reserve": null,
    "used": 94092,
    "window": 98304
   },
   "RAMTEXT": {
    "floor": null,
    "free": 2048,
+   "reserve": null,
    "used": 3940,
    "window": 5988
   },
   "XIP": {
    "floor": 2304,
-   "free": 6862,
-   "used": 577444,
+   "free": 7082,
+   "reserve": 2304,
+   "used": 577224,
    "window": 584306
   }
- },
- "note": "2026-12-11 pulido FX: XIP libre 6 926 -> 6 862 (-64 B). La canaleta de la escala de dB del MASTER BIQUAD EQ, el chip dentro del grafico, el mini icono de SLICER a 18 px y la linea del pie 1 px mas abajo. Medido en el ELF AC791N de CI (run 48688443746); ninguna otra ventana ni modulo cambio."
+ }
 }

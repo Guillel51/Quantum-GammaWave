@@ -936,6 +936,12 @@ run "engine size of this build: XIP and .data+.bss per engine (skips without bui
 # modules, and the host CPU baseline -- one table, from one build. --gate fails when a reserve is gone.
 run "BUDGET: XIP, RAMTEXT/reach, .data+.bss, LOWBUF, POOL and NOINIT each keep their expansion reserve" \
     python3 tools/budget.py --gate
+    # (FASE 4 2026-12-11) EL GATE DE MARGEN SE PRUEBA CONTRA DOS IMAGENES REALES. Las dos viven comprimidas en
+    # tests/data/ (v3.3.45 y v3.4.0) y el test corre resource_map y budget sobre ellas: el par real demuestra que
+    # 3.4.0 gasta 140 B de margen de XIP y que el gate lo ve, que con --allow-growth pasa, y que una ventana bajo
+    # su piso, bajo su reserva, o un modulo sobre su cap fallan. Sin readelf en el host, se reporta bloqueado.
+    run "memory: the margin gate sees a real spend, a floor, a reserve and a module cap (two real AC791N images)" \
+        python3 tests/margin_gate_test.py
     # (ETAPA 2 2026-12-11) XIP IS SPENT ONCE PER TABLE. The linker merges identical strings, not two `static const`
     # bodies, so a table a second module compiles for itself costs flash twice and no gate notices. Measured on
     # v3.3.45: 0 B duplicated at 64 B, 192 B at 32 B (incidental instruction sequences, not data). The gate holds
