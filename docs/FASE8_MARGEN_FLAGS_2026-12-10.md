@@ -155,3 +155,37 @@ tocó.
 **Prueba nueva.** `tests/target_budget_test.py` (wireado como `TARGET COST` en `tests/run_tests.sh`) corre cuatro
 listados sintéticos: cola compartida (no cuenta), lazo real (cuenta), `for (;;)` con `break` (cuenta) y un lazo al
 que se le agrega una instrucción (el coste sube). Ese último es el que demuestra que la puerta sigue mordiendo.
+
+## §4 bis — 2026-12-10, el primer candidato de `core + unattributed` medido
+
+Mapa: `docs/ATTR_CORE_2026-12-10.md`. Primer candidato, `params.c` (2 866 B); su función mayor,
+`page_desc` (1 218 B).
+
+**Qué se cambió, y por qué es invisible.** Dos casos del mismo tipo: trabajo repetido que no depende de nada
+que el usuario haya tocado.
+
+1. `page_desc` respondía "esta ranura no tiene parámetro" con el mismo par —`*valp = 0; return 0;`— en seis
+   ramas. Cada copia paga su almacenamiento y su propia salida. Ahora las seis saltan a una etiqueta `none:`
+   al final de la función, que hace exactamente lo mismo una vez.
+2. `track_desc` pedía `ENGINES[eng_idx(t->eng_req)]` diez veces seguidas. Es la misma tabla, el mismo índice
+   y el mismo motor las diez veces. Ahora se lee una vez, en una local, al entrar. `t->eng_req` no se
+   modifica en la función, así que el valor es el mismo en cada rama.
+
+Ningún texto, rango, valor por defecto, id de página, id de parámetro ni byte guardado cambia. No se tocó el
+diagnóstico de crash (`crash_page`, `fm1_main`), ni el medidor de `tests/target_budget.py`, ni una reserva.
+
+**Medición (ELF AC791N de CI, run `48676662457`, rama `opt/params-core`):**
+
+| ventana | antes | después | margen |
+|---|---:|---:|---:|
+| `core + unattributed` | 60 382 | **60 294** | +18 → **+106** |
+| `params.c` | 2 866 | **2 778** | −88 |
+| `page_desc` | 1 218 | **1 156** | −62 |
+| `track_desc` | 272 | **246** | −26 |
+| `storage + ota` | 19 498 | 19 498 | +102 |
+| `usb + midi` | 4 180 | 4 180 | +24 |
+| `libc` | 330 | 330 | +4 |
+
+El resto de los módulos no se movió. `tools/budget.py --gate` pasa con 0 módulos sobre su tope.
+
+**Clase de la medición:** build AC791N estático (CI), no hardware.
