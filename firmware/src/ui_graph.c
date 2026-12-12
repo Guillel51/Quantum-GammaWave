@@ -6238,7 +6238,7 @@ static __attribute__((noinline)) void graph_reverb_tail(const track_t *t, uint16
         cv_rect(x0 - 5, cy - hb / 2, 2, hb, ux_mix(T_BG, T_TEXT, 78));
         cv_line_t(x0 - 3, cy, x0 + reach * pre / 560, cy, ux_mix(T_BG, T_TEXT, 26), 1);   /* PRE: the air */
     }
-    n = 3 + size * 5 / 127;                                  /* SIZE: how many rings the tail still has */
+    n = 4 + size * 6 / 127;                                  /* SIZE: how many rings the tail still has */
     for (k = 1; k <= n; k++) {
         int32_t tn = (k * 1000) / (n + 1);                    /* 0 near .. 1000 at the point */
         int32_t x = x0 + reach * (pre * 300 / 127 + tn * (1000 - pre * 300 / 127) / 1000) / 1000;
@@ -6246,7 +6246,7 @@ static __attribute__((noinline)) void graph_reverb_tail(const track_t *t, uint16
         int32_t rx = (3 + wide * 9 / 127) * f / 1000;         /* WIDE: the ring's two sides apart */
         int32_t ry = (10 + 26 * f / 1000) * (60 + wide * 40 / 127) / 100;
         int32_t wob = mod ? (int32_t)(((int64_t)sine_i(ph + (uint32_t)k * 0x08000000u) * mod) >> 15) * f / 1400 : 0;
-        int32_t lv = 40 + (1000 - tn) * 45 / 1000 - damp * tn * 35 / 127000;   /* DAMP: the far end fades */
+        int32_t lv = 52 + (1000 - tn) * 40 / 1000 - damp * tn * 34 / 127000;   /* DAMP: the far end fades */
         uint16_t col = ux_mix(T_BG, ux_mix(c, T_TEXT, 20 + filt * 30 / 127), lv > 8 ? lv : 8);
         int32_t cxx = x + wob;
         if (spring) {                                        /* SPRING: the same tail, as one coil */
