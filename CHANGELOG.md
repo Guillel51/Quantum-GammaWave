@@ -1,3 +1,7 @@
+## v3.4.9 — fx: el control comun de DELAY, CHORUS, M-WIDE y MASTER (volumen, degradado e indicador de posicion)
+
+fx: el control comun de DELAY, CHORUS, M-WIDE y MASTER (volumen, degradado e indicador de posicion)
+
 ## v3.4.8 — home: la fila activa de MIXER es una placa elevada (fase 3 visual, primer corte)
 
 home: la fila activa de MIXER es una placa elevada (fase 3 visual, primer corte)
