@@ -64,6 +64,28 @@ Medido en el ELF de CI (clase AC791N, `target build` del run 48949151820 y su pr
 
 Nada de esto es una lectura de una FM-1: es el enlazador de CI sobre el codigo de este commit.
 
+## Etapa 2 de FX: REVERB, CHORUS, M-WIDE y el repaso del resto (v3.4.10)
+
+**REVERB y REVERB 2** no tenían dibujo: caían en la placa genérica de cuatro marcos. Ahora comparten la sala que ya
+dibuja el delay (`dly_room`) y la cola dentro de ella, leída de los valores que corre el DSP: SIZE (alcance y número
+de anillos), PRE (el aire antes del primer anillo), DAMP (cuánto se apaga el extremo lejano), FILT (color de la
+cola), MOD y RATE (deriva lateral, quieta con MOD en 0), WIDE (separación de los dos lados de cada anillo) y TYPE
+(SPRING dibuja la cola como resorte). Reusa `dly_bead`, así que el módulo no paga una segunda biblioteca de dibujo.
+
+**CHORUS y M-WIDE** ya tenían dibujo propio y se conservan: CHORUS dibuja los tres taps con sus cabezas y el piso
+graduado; M-WIDE dibuja el campo M/S con el punto de ancho y las barras L/R. Lo que cambió en las cuatro es el
+control común de la tarjeta (degradado y medidor de nueve celdas con tapa), de la v3.4.9.
+
+**DIST y BUSES** tenían una tarjeta `--`: DIST lleva LEVEL en la cuarta y BUSES lleva el STEREO del chorus en la
+primera. **SLICER** y **AUTO PAN** ya tenían sus cuatro valores.
+
+Capturas antes/después (renderer host, AMBER) en `docs/fase3_visual/`: `reverb_reso_{before,after}.png`,
+`reverb2_{before,after}.png`, `dist_{before,after}.png`, más `chorus`, `msside`, `slicer` y `fx` (BUSES) en las dos
+versiones. Las de CHORUS, M-WIDE, SLICER y BUSES salen idénticas antes y después: no se tocaron sus dibujos.
+
+Evidencia de este corte: barrido de `tests/ui_render.c` (230 pantallas × 27 paletas), 0 avisos de lint y 0
+desalineaciones en 4 446 607 medidas de alineación. Es renderer host, no una lectura de una FM-1.
+
 ## Pendiente para los proximos cortes (en orden)
 
 1. HOME 1/5 y 2/5: jerarquia del titulo, pista, motor, preset y BPM; el sistema orbital con mas volumen.
