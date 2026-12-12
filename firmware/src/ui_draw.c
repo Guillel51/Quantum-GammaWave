@@ -462,9 +462,7 @@ static void ground_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 static __attribute__((noinline)) void draw_frame(void)
 {
     uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h();   /* (MENU > LARGE: tall cards, a strip) */
-    ground_rows(0, H_HEAD, 240, Y_LABEL - H_HEAD);               /* the gaps the strips leave, in the body's own
-                                                                  * ramp: same rows, same pixels as the flat fills
-                                                                  * they replace, and one gradient over the body */
+    lcd_fill(0, H_HEAD, 240, Y_LABEL - H_HEAD, T_BG);            /* the gap under the header is not body */
     ground_rows(0, Y_LABEL + ch, 240, gy - Y_LABEL - ch);
     ground_rows(0, gy + gh, 240, Y_FOOT - gy - gh);
     ground_rows(0, Y_LABEL, (uint32_t)CARD_X(0), ch);
