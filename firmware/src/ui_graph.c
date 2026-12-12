@@ -1217,11 +1217,12 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
     int32_t px = 0, py = 0, pos, f;
     const char *n0 = "", *n1 = "";
     char b[24];
-    /* (v3.4.7) ZEROED, BECAUSE ONLY THE PHASE BRANCH SETS THEM. The state copied into morph_st below carries
-     * both for every engine and morph_y only reads them for ENG_PHASE, but the copy itself was reading a
-     * local nobody had written: the compiler's warning was right, and the fix is the initialiser, not a
-     * suppression. */
-    pd_t pa = {0}, pb = {0};
+    /* (v3.4.7) ONLY PHASE HAS THEM. pa/pb are written in the PHASE branch above and morph_y reads them for
+     * ENG_PHASE only, but the state was copying both for every engine: the copy read a local nobody had
+     * written (the compiler was right). Zeroing them cost 24 B of XIP in `graph (the pages)`, so the copy
+     * itself is gated instead: a struct that is never written is never read, and no bytes are spent on a
+     * value no engine uses. */
+    pd_t pa, pb;
     an_dirt_t dt = {0, 0, 0, 0, 0};
     int dirt = 0, pmw = 0;
     uint32_t sp = 0;                                  /* (this phase) PWM..SAW3, and its label */
@@ -1272,7 +1273,7 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
         st.pos = pos; st.f = f; st.a0 = a0; st.a1 = a1; st.e = e;
         st.sp = sp;
         st.dirt = dirt; st.pmw = pmw; st.dt = dt;
-        st.pa = pa; st.pb = pb;
+        if (ENGINES[e] == &ENG_PHASE) { st.pa = pa; st.pb = pb; }   /* (v3.4.7) the only engine that reads them */
         /* the state of each pass, kept for tests/morph_depth.c: it reads the geometry the panel just drew from,
          * instead of working the maths out a second time and drifting from it */
         /* (v2.3.4) THE DEPTH IS THERE AT EVERY VALUE, AND IT FOLLOWS THE KNOB. The stack used to be the two ENDS of

@@ -8,8 +8,9 @@ uno con el mismo aviso. Se corrigieron las dos macros y ningun inicializador cam
 
 **`pa`/`pb` en `ui_graph.c`.** `graph_morph` declara las dos formas de PHASE y solo las escribe en esa rama, pero el
 estado que guarda en `morph_last[]` las copia para todos los motores: la copia leia una variable local que nadie
-habia escrito. Ahora arrancan en cero, con el comentario que explica por que el aviso era correcto. `clang -Wall
--Wextra -fsyntax-only firmware/src/ui_graph.c`: **0 avisos**. No se desactivo ningun diagnostico.
+habia escrito. Ponerlas en cero costaba 24 B de XIP (`graph (the pages)` +298 en el build `ac791n-f6bfced3`), asi
+que se condiciona la copia al motor que las lee. `clang -Wall -Wextra -fsyntax-only firmware/src/ui_graph.c`:
+**0 avisos**. No se desactivo ningun diagnostico.
 
 **Margen por modulo.** Se midio el ELF de CI `ac791n-c7fa0ed0` con `tools/attr_core.py`: `core + unattributed`
 60 002 de 60 400 (**+398**), tras los 366 B de la 3.4.5. Los modulos que quedan con poco aire y su cifra estan en
