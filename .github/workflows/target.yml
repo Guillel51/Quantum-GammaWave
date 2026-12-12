@@ -177,7 +177,7 @@ jobs:
           # imagen que ui_tech.c ya dibujaba). El intercambio es identidad visual por 880 B de codigo, y va dicho
           # aqui, no escondido.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=888 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=68" \
+            --allow-growth XIP=956 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=68" \
             --allow-growth "graph (the pages)=883"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por

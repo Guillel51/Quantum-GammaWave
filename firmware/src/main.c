@@ -162,7 +162,7 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
          * record for it with vec = 0xFFFFFFFF and no PC; the page said "NO CAUSE BITS", which reads like a
          * fault the debug unit could not name. It says HANG now, and the fields it cannot have say N/A. */
         if (c->vec == 0xFFFFFFFFu) {
-            d = ap(b, "CAUSE HANG (WATCHDOG)");
+            d = ap(b, "CAUSE HANG (WDT)");
         } else {
             d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
         }
@@ -187,7 +187,7 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         d = ap(d, "  USED "); api(d, (int32_t)(ss ? (s * 100u) / ss : 0u)); ap(d, "%");
         crl(b, y); y += 18u;
         d = ap(b, "BOOT "); d = api(d, (int32_t)c->count); d = ap(d, "  UP "); d = api(d, (int32_t)c->uptime_ms / 1000);
-        d = ap(d, "s  EARLY "); api(d, (int32_t)c->early);
+        d = ap(d, "s E"); api(d, (int32_t)c->early);
         crl(b, y); y += 18u;
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
@@ -228,8 +228,7 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
             }
             crl(b, 178u);
         }
-        draw_text_line(0, 200, 240, &AF_S, "NOT A NORMAL SCREEN", UI_CRASH_INK, UI_CRASH_BG, 1);
-        draw_text_line(0, 218, 240, &AF_S, "REBOOTING", UI_CRASH_INK, UI_CRASH_BG, 1);
+
     }
 }
 
@@ -389,11 +388,9 @@ static void fm1_main(void)
      * the log the block above just wrote (slot 0) says where: stage, page, home, frames drawn. A reset that
      * follows a fault is SOFT, and so is the one an update asks for, so SOFT is not evidence of anything: the
      * fault's own two pages are its report, and this screen does not repeat an old one at every power-on. */
-    if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].magic == FM1_CRASH_MAGIC &&
-        fm1_crash_log[0].vec == 0xFFFFFFFFu) {
+    if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
         crash_page(&fm1_crash_log[0], 0u);
-        crash_hold(6000u);
-        lcd_fill(0, 0, 240, 240, T_BG);      /* the splash and the UI draw over a clean panel */
+        crash_hold(5000u);
     }
     splash_step();
     felucca_init();

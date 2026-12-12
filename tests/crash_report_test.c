@@ -156,7 +156,7 @@ int main(void)
      * makes a photo of the red screen comparable to a log; neither may invent a value. */
     eq_s("a fault in XIP names XIP", cr_pc_region(0x02001234u), "XIP");
     eq_s("a fault in the RAM code names RAM", cr_pc_region(0x01C12345u), "RAM");
-    eq_s("a PC outside both windows says OTHER", cr_pc_region(0x08000000u), "OTHER");
+    eq_s("a PC outside both windows says ?", cr_pc_region(0x08000000u), "?");
     eq_s("no PC says N/A, never a zero address", cr_pc_region(0u), "N/A");
     {
         fm1_crash_t a = rec(1u, 0x02001234u, 0u, 0u), b2 = a;

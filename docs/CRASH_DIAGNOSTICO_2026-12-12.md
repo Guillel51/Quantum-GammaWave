@@ -36,9 +36,9 @@ la misma excepción y un reinicio encadenado.
    reporte viejo en cada encendido.
 2. **Id del incidente**: `ID 12345678`, sacado del número de arranque, del PC y del tiempo en marcha. Dos fotos con
    el mismo id son el mismo incidente.
-3. **Región del PC**: `XIP` (0x02000000-0x020FFFFF), `RAM` (0x01C00000-0x01C7FFFF), `OTHER`, y `N/A` cuando el
-   registro no trae PC. No se inventa una función: sin el ELF que corresponde, la región es lo que se puede probar.
-4. **Un cuelgue no es un fallo sin causa**: `CAUSE HANG (WATCHDOG)` en vez de `NO CAUSE BITS`.
+3. **Región del PC**: `XIP` (0x02000000-0x020FFFFF), `RAM` (0x01C00000-0x01C7FFFF), `?` fuera de ambas, y `N/A`
+   cuando el registro no trae PC. No se inventa una función: sin el ELF que corresponde, la región es lo que se puede probar.
+4. **Un cuelgue no es un fallo sin causa**: `CAUSE HANG (WDT)` en vez de `NO CAUSE BITS`.
 5. **Lo que falta se dice**: `SP N/A` cuando el registro no tiene pila.
 
 Lo que el reporte sigue mostrando, y ya existía: causa (`STACK LIMIT`, `BAD WRITE`, `PC OUT OF RANGE`, `INVALID BUS

@@ -121,7 +121,7 @@ static const char *cr_pc_region(uint32_t pc)
 {
     if (fm1_addr_in_xip(pc)) return "XIP";
     if (fm1_addr_in_ram(pc)) return "RAM";
-    if (pc >= 0x100u) return "OTHER";
+    if (pc >= 0x100u) return "?";
     return "N/A";                    /* 0: the record carries no PC (a hang, or a record from an older build) */
 }
 

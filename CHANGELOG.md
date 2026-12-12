@@ -7,7 +7,7 @@ el arranque que sigue a un fallo o a un cuelgue del watchdog (dos páginas, cinc
 depender del puerto serie, y no se muestra tras un encendido normal ni tras un reset por pulsación larga.
 
 crash: el reporte gana lo que faltaba para cotejarlo con un registro: `ID` único del incidente (arranque, PC y
-tiempo en marcha), la región del PC (`XIP`, `RAM`, `OTHER`), `CAUSE HANG (WATCHDOG)` para un cuelgue en vez de
+tiempo en marcha), la región del PC (`XIP`, `RAM`, `OTHER`), `CAUSE HANG (WDT)` para un cuelgue en vez de
 "NO CAUSE BITS", y `SP N/A` cuando el registro no tiene pila que mostrar. Nada inventado: lo que no se capturó
 se dice.
 
