@@ -112,6 +112,26 @@ static const char *cr_evt_short(uint32_t c)
     }
 }
 
+/* (v3.4.13) WHERE THE PC WAS, IN THE ONLY TERMS THIS FIRMWARE CAN PROVE: the XIP window the code runs from
+ * (0x02000000..0x020FFFFF), the RAM code's window (0x01C00000..0x01C7FFFF), and anything else, said as it is.
+ * A region name is not a symbol: without the matching ELF it does not say which function, and the report does
+ * not pretend it does. */
+static const char *cr_pc_region(uint32_t pc)
+{
+    if (pc >= 0x02000000u && pc < 0x02100000u) return "XIP";
+    if (pc >= 0x01C00000u && pc < 0x01C80000u) return "RAM";
+    if (pc >= 0x100u) return "OTHER";
+    return "N/A";                    /* 0: the record carries no PC (a hang, or a record from an older build) */
+}
+
+/* (v3.4.13) ONE NUMBER PER INCIDENT, so a photo of the red screen can be matched to a photo of the boot
+ * screen and to a console log: the boot count, the PC it died at and the uptime that led there. Two runs that
+ * fault at the same place for the same time after the same boot are the same incident by construction. */
+static uint32_t cr_incident(const fm1_crash_t *c)
+{
+    return (c->count << 24) ^ ((c->pc >> 2) * 2654435761u) ^ (c->uptime_ms & 0xFFFFu);
+}
+
 /* the words worth printing in hex, in the order the red screen and the console print them */
 static const char *cr_field_name(uint32_t i)
 {

@@ -152,10 +152,32 @@ int main(void)
     eq_u("and its pc follows its record", fm1_crash_log[1].pc, 0x1004u);
 #endif
 
+    /* (v3.4.13) THE TWO THINGS THE REPORT GAINED: where the PC was, and one id per incident. Both are what
+     * makes a photo of the red screen comparable to a log; neither may invent a value. */
+    eq_s("a fault in XIP names XIP", cr_pc_region(0x02001234u), "XIP");
+    eq_s("a fault in the RAM code names RAM", cr_pc_region(0x01C12345u), "RAM");
+    eq_s("a PC outside both windows says OTHER", cr_pc_region(0x08000000u), "OTHER");
+    eq_s("no PC says N/A, never a zero address", cr_pc_region(0u), "N/A");
+    {
+        fm1_crash_t a = rec(1u, 0x02001234u, 0u, 0u), b2 = a;
+        eq_u("the same record has one id", cr_incident(&a), cr_incident(&b2));
+        b2.pc = 0x02001238u;                          /* four bytes on: a different fault site */
+        if (cr_incident(&a) == cr_incident(&b2)) {
+            printf("FAIL %-34s two PCs share one id\n", "the id follows the PC");
+            fails++;
+        }
+        b2 = a;
+        b2.uptime_ms = a.uptime_ms + 1u;
+        if (cr_incident(&a) == cr_incident(&b2)) {
+            printf("FAIL %-34s two runtimes share one id\n", "the id follows the uptime");
+            fails++;
+        }
+    }
+
     if (fails) {
         printf("crash_report: %d FAIL\n", fails);
         return 1;
     }
-    printf("crash_report: ok (decoding, priority, names, log ring, stack scan)\n");
+    printf("crash_report: ok (decoding, priority, names, log ring, stack scan, region, incident id)\n");
     return 0;
 }

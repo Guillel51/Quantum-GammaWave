@@ -158,7 +158,14 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
     draw_text_line(0, 4, 240, &AF_M, page ? "BRANCH TRACE" : b, UI_CRASH_INK, UI_CRASH_BG, 1);
     y = 28u;
     if (!page) {
-        d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
+        /* (v3.4.13) A WATCHDOG RESET IS A HANG, NOT A FAULT WITH NOTHING FLAGGED. The boot log writes one
+         * record for it with vec = 0xFFFFFFFF and no PC; the page said "NO CAUSE BITS", which reads like a
+         * fault the debug unit could not name. It says HANG now, and the fields it cannot have say N/A. */
+        if (c->vec == 0xFFFFFFFFu) {
+            d = ap(b, "CAUSE HANG (WATCHDOG)");
+        } else {
+            d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
+        }
         crl(b, y); y += 18u;
         d = ap(b, "VEC "); *d++ = "0123456789ABCDEF"[(c->vec >> 4) & 15u];
         *d++ = "0123456789ABCDEF"[c->vec & 15u]; *d++ = ' '; d = ap(d, cr_vec_name(c->vec));
@@ -166,13 +173,14 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         d = ap(b, "CORE "); d = api(d, (int32_t)cr_core(c)); d = ap(d, "  STAGE "); d = api(d, (int32_t)c->stage);
         d = ap(d, "  PAGE "); api(d, (int32_t)c->page);
         crl(b, y); y += 18u;
-        d = ap(b, "PC   "); apx(d, c->pc);
+        d = ap(b, "PC   "); d = apx(d, c->pc); d = ap(d, " "); ap(d, cr_pc_region(c->pc));
         crl(b, y); y += 18u;
         d = ap(b, "RETS "); apx(d, c->rets);
         crl(b, y); y += 18u;
         d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); apx(d, c->dbg);
         crl(b, y); y += 18u;
-        d = ap(b, "SP   "); apx(d, c->sp);
+        d = ap(b, "SP   ");
+        if (c->sp) apx(d, c->sp); else ap(d, "N/A");
         crl(b, y); y += 18u;
         fm1_stk_report(&u, &us, &s, &ss);
         d = ap(b, "STK "); d = api(d, (int32_t)s); d = ap(d, "/"); d = api(d, (int32_t)ss);
@@ -180,6 +188,8 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         crl(b, y); y += 18u;
         d = ap(b, "BOOT "); d = api(d, (int32_t)c->count); d = ap(d, "  UP "); d = api(d, (int32_t)c->uptime_ms / 1000);
         d = ap(d, "s  EARLY "); api(d, (int32_t)c->early);
+        crl(b, y); y += 18u;
+        d = ap(b, "ID   "); apx(d, cr_incident(c));
         crl(b, y); y += 18u;
         d = ap(b, "RESET "); ap(d, cr_reset_name(c->reset));
         crl(b, y); y += 18u;
@@ -368,6 +378,32 @@ static void fm1_main(void)
     fm1_input_init();
     fm1_adc_init();
     panel_init();
+    /* (v3.4.13) THE REPORT IS NOT LOST WHEN THE UNIT REBOOTS. The crash page was the only place the record was
+     * ever shown, and it lives for seven seconds before the reset that ends it: a photo taken late, or a fault
+     * that reset again while the page was up, left the owner with screens that said nothing. The record stays in
+     * .noinit across the reset, so the boot that FOLLOWS a fault or a watchdog hang shows it again -- same two
+     * pages, same incident id -- before anything else touches the panel. Not shown after a plain power-on or a
+     * long-press reset: those did not follow a fault, and a record from days ago is not news. Two consecutive
+     * faults before the UI is up (c->early) skip it, so a boot loop cannot spend nine seconds a round on it. */
+    if (fm1_boot.p3_rst & CR_RST_WDT) {
+        /* ONLY THE HANG IS UNAMBIGUOUS. A watchdog reset means the last run stopped without taking a vector,
+         * and the log the block above just wrote says where (stage, page, home, frames drawn). A reset that
+         * follows a fault is SOFT, and so is the one an update asks for, so SOFT is not evidence of anything:
+         * the fault's own pages -- seven seconds, now that they draw again -- are its report, and this boot
+         * screen does not repeat an old one after every power cycle or update. */
+        uint32_t k;
+        for (k = 0; k < FM1_CRASH_LOG; k++) {
+            const fm1_crash_t *h = &fm1_crash_log[k];
+            if (h->magic != FM1_CRASH_MAGIC || h->vec != 0xFFFFFFFFu)
+                continue;
+            crash_page(h, 0u);
+            crash_hold(5000u);
+            crash_page(h, 1u);
+            crash_hold(4000u);
+            lcd_fill(0, 0, 240, 240, T_BG);   /* the splash and the UI draw over a clean panel */
+            break;
+        }
+    }
     splash_step();
     felucca_init();
     master_boot();

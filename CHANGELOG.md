@@ -1,3 +1,19 @@
+## v3.4.13 — el diagnóstico de crash se ve en la unidad, y sobrevive al reinicio
+
+crash: la página del reporte no podía dibujarse desde v3.4.5 (`crl()` sólo se llamaba a sí misma), así que en la
+unidad las pantallas de error salían sin datos. Además, el reporte vivía siete segundos y se iba con el reset:
+un fallo que reiniciaba otra vez no dejaba nada que leer. Ahora el registro de `.noinit` se vuelve a mostrar en
+el arranque que sigue a un fallo o a un cuelgue del watchdog (dos páginas, cinco y cuatro segundos), sin
+depender del puerto serie, y no se muestra tras un encendido normal ni tras un reset por pulsación larga.
+
+crash: el reporte gana lo que faltaba para cotejarlo con un registro: `ID` único del incidente (arranque, PC y
+tiempo en marcha), la región del PC (`XIP`, `RAM`, `OTHER`), `CAUSE HANG (WATCHDOG)` para un cuelgue en vez de
+"NO CAUSE BITS", y `SP N/A` cuando el registro no tiene pila que mostrar. Nada inventado: lo que no se capturó
+se dice.
+
+tests: `crash_report_test.c` comprueba la región, que el id siga al PC y al tiempo en marcha, y que un registro
+sin PC diga N/A. `no_self_call_test.py` sigue cubriendo el caso `crl`.
+
 ## v3.4.12 — la pantalla de crash vuelve a dibujarse, y HOME 1/5 deja de tapar su gráfica
 
 crash: `crl()` se llamaba a sí misma desde v3.4.5 (`crl(b, y);`), así que la página de crash nunca podía
