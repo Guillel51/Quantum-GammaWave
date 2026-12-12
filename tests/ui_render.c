@@ -2327,6 +2327,28 @@ static int shot_main(int argc, char **argv)
     state();
     setup((uint32_t)s);
     pal(p);
+    /* (FASE 3 VISUAL) OPTIONAL GLOBALS AFTER THE SCREEN: NAME=VALUE pairs, so a shot can show a page at its
+     * minimum and at its maximum, and MASTER=nn raises the pot's 1.5 s disc for the picture. */
+    for (k = 5; k < argc; k++) {
+        char *eq = strchr(argv[k], '=');
+        int32_t v;
+        if (!eq)
+            continue;
+        *eq = 0;
+        v = atoi(eq + 1);
+        if (!strcmp(argv[k], "SIZE")) song.g[G_RSIZE] = (int16_t)v;
+        else if (!strcmp(argv[k], "DAMP")) song.g[G_RDAMP] = (int16_t)v;
+        else if (!strcmp(argv[k], "PRE")) song.g[G_RPRE] = (int16_t)v;
+        else if (!strcmp(argv[k], "MOD")) song.g[G_RMOD] = (int16_t)v;
+        else if (!strcmp(argv[k], "RATE")) song.g[G_RRATE] = (int16_t)v;
+        else if (!strcmp(argv[k], "FILT")) song.g[G_RFILT] = (int16_t)v;
+        else if (!strcmp(argv[k], "WIDE")) song.g[G_RWIDE] = (int16_t)v;
+        else if (!strcmp(argv[k], "TYPE")) song.g[G_RTYPE] = (int16_t)v;
+        else if (!strcmp(argv[k], "MASTER")) {
+            ui.master_pop_v = (uint16_t)(clamp(v, 0, 100) * MASTER_FULL / 100);
+            ui.master_pop_ms = fm1_ms ? fm1_ms : 1u;
+        }
+    }
     draw(s);
     snprintf(nm, sizeof nm, "%s_%s.ppm", argv[3], argv[4]);
     snprintf(out, sizeof out, "%s/%s", argv[2], nm);

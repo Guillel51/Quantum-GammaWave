@@ -256,6 +256,8 @@ static struct {
                                   * walks the ones the track records; a stale one falls back to the first) */
     uint8_t uboot;               /* main.c: seconds left before UPDATE MODE (OCT- + OCT+ held), 0 = none */
     uint32_t preset_pop_ms;      /* non-blocking 1.5s popup timer for PRESET knob browser */
+    uint32_t master_pop_ms;      /* (FASE 3 VISUAL v3.4.10) the 1.5 s disc the MASTER pot raises when it moves */
+    uint16_t master_pop_v;       /* the level it says: song.master_q12 when the pot moved */
     uint8_t home_viz;            /* 1 = full-screen integrated music visualizer on HOME -> HOME */
     uint8_t home_view;           /* (5.0) which of HOME's five screens: HV_HOME, HV_VIZ, HV_OVERVIEW, HV_MIX, HV_PERF. The
                                   * visualizer keeps home_viz, so everything that asks "is the visualizer up?"

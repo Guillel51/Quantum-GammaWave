@@ -6195,6 +6195,131 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
 }
+/* (FASE 3 VISUAL v3.4.10) THE REVERB'S TAIL, IN PERSPECTIVE. REVERB and REVERB 2 had no picture: the page fell
+ * through to the generic plate (four concentric frames) and said nothing about the bus under its four knobs. Both
+ * now draw the same room and the same tail, read from the values the DSP runs, so the two pages cannot disagree:
+ *
+ *   SIZE  how far the tail reaches into the room (the ring count and their spacing),
+ *   PRE   the air before the first ring: the dry hit leaves, and the tail starts that far in,
+ *   DAMP  how fast the rings dim (the far ones darker as the damping rises),
+ *   FILT  the colour the whole tail takes (the same token the bus uses, darkened with tone),
+ *   MOD   the sideways drift of every ring, with RATE as its speed: the tail breathes, it does not snap,
+ *   WIDE  how far apart the two sides of each ring stand: the width the bus sends,
+ *   TYPE  ROOM draws rings; SPRING draws the same tail as a coil, one stroke through the ring tops.
+ *
+ * Nothing is random and nothing moves on its own unless MOD is above zero: every position is a function of the
+ * stored value and of the bus's own phase, so a still instrument draws a still room. */
+static __attribute__((noinline)) void graph_reverb_tail(const track_t *t, uint16_t c)
+{
+    uint32_t ph;
+    int32_t size, pre, damp, filt, mod, rate, wide, spring, k, n;
+    int32_t cy, x0, vx, reach, y0, hh;
+    (void)t;
+    size  = clamp((int32_t)song.g[G_RSIZE], 0, 127);
+    pre   = clamp((int32_t)song.g[G_RPRE], 0, 127);
+    damp  = clamp((int32_t)song.g[G_RDAMP], 0, 127);
+    filt  = clamp((int32_t)song.g[G_RFILT], 0, 127);
+    mod   = clamp((int32_t)song.g[G_RMOD], 0, 127);
+    rate  = clamp((int32_t)song.g[G_RRATE], 0, 127);
+    wide  = clamp((int32_t)song.g[G_RWIDE], 0, 127);
+    spring = song.g[G_RTYPE] == 1;                          /* SPRING: the coil; the other models ring */
+    cy = graph_ht / 2;
+    x0 = PANEL_X0 + 10;
+    vx = PANEL_X0 + PANEL_W - 12;
+    reach = (vx - x0) * (45 + size * 55 / 127) / 100;       /* SIZE: how far the room goes */
+    y0 = cy - 30;
+    hh = 60;
+    ph = (uint32_t)ui.frame * (2048u + (uint32_t)rate * 96u);   /* RATE walks the drift; MOD is its depth */
+    cv_line_t(x0, y0, x0 + reach, cy - 5, ux_mix(T_BG, T_RAISE, 70), 1);      /* the room, in perspective */
+    cv_line_t(x0, y0 + hh, x0 + reach, cy + 5, ux_mix(T_BG, T_RAISE, 70), 1);
+    cv_line_t(x0 + reach, cy - 5, x0 + reach, cy + 5, ux_mix(T_BG, T_DIM, 60), 1);
+    {   /* the dry hit: the note the bus is fed, before the room answers */
+        int32_t hb = 10;
+        cv_rect(x0 - 5, cy - hb / 2, 2, hb, ux_mix(T_BG, T_TEXT, 78));
+        cv_line_t(x0 - 3, cy, x0 + reach * pre / 560, cy, ux_mix(T_BG, T_TEXT, 26), 1);   /* PRE: the air */
+    }
+    n = 3 + size * 5 / 127;                                  /* SIZE: how many rings the tail still has */
+    for (k = 1; k <= n; k++) {
+        int32_t tn = (k * 1000) / (n + 1);                    /* 0 near .. 1000 at the point */
+        int32_t x = x0 + reach * (pre * 300 / 127 + tn * (1000 - pre * 300 / 127) / 1000) / 1000;
+        int32_t f = 1000 - tn * 860 / 1000;                   /* perspective: 1000 near, 140 at the point */
+        int32_t rx = (3 + wide * 9 / 127) * f / 1000;         /* WIDE: the ring's two sides apart */
+        int32_t ry = (10 + 26 * f / 1000) * (60 + wide * 40 / 127) / 100;
+        int32_t wob = mod ? (int32_t)(((int64_t)sine_i(ph + (uint32_t)k * 0x08000000u) * mod) >> 15) * f / 1400 : 0;
+        int32_t lv = 40 + (1000 - tn) * 45 / 1000 - damp * tn * 35 / 127000;   /* DAMP: the far end fades */
+        uint16_t col = ux_mix(T_BG, ux_mix(c, T_TEXT, 20 + filt * 30 / 127), lv > 8 ? lv : 8);
+        int32_t cxx = x + wob;
+        if (spring) {                                        /* SPRING: the same tail, as one coil */
+            int32_t yy = cy + (k & 1 ? ry : -ry) * 2 / 3;
+            cv_line_t(cxx, cy, cxx, yy, col, 1);
+            cv_rect(cxx, yy, 2, 2, ux_mix(col, T_TEXT, 40));
+        } else {
+            cv_rect(cxx, cy - ry, 2, ry * 2, col);           /* the ring, seen edge on */
+            cv_rect(cxx + rx, cy - ry * 5 / 8, 1, ry * 5 / 4, ux_mix(col, T_BG, 40));
+            cv_rect(cxx - rx, cy - ry * 5 / 8, 1, ry * 5 / 4, ux_mix(col, T_BG, 40));
+        }
+        {   /* DIFFUSION: the grains the tail scatters, a fixed pattern per ring, warmer as it spreads */
+            uint32_t hsh = (uint32_t)k * 2654435761u + 0x9E3779B9u;
+            int32_t i;
+            for (i = 0; i < 3; i++) {
+                int32_t jx = (int32_t)((hsh >> (i * 5 + 3)) & 15u) - 8;
+                int32_t jy = (int32_t)((hsh >> (i * 7 + 11)) & 31u) - 16;
+                int32_t dx = jx * (6 + wide * 6 / 127) / 8, dy = jy * ry / 20;
+                if (dy < 0)
+                    dy = -dy;
+                cv_rect(cxx + dx, cy - (dy > ry ? ry : dy), 1, 1, ux_mix(T_BG, col, 30 + (i * 18)));
+            }
+        }
+        if (k > 1) {                                         /* the way it came, from the ring before */
+            int32_t tp = ((k - 1) * 1000) / (n + 1);
+            int32_t xp = x0 + reach * (pre * 300 / 127 + tp * (1000 - pre * 300 / 127) / 1000) / 1000;
+            cv_line_t(xp, cy, cxx, cy, ux_mix(T_BG, col, 18), 1);
+        }
+    }
+    cv_rect(PANEL_X0, graph_ht - 2, PANEL_W, 1, ux_mix(T_BG, T_RAISE, 40));   /* the floor */
+}
+
+/* (FASE 3 VISUAL v3.4.10) THE MASTER POT'S DISC. The analog knob was the one control on the instrument with no
+ * answer on the glass: the cards, the menu and every page say what they hold, and turning it changed the level
+ * silently. For 1.5 s after it moves, a small disc (62 x 62 at the panel's lower right, inside the graph's rows)
+ * says the level: a 280 degree ring lit to the reading, the figure in the middle, and the same gradient law the FX
+ * control uses, so it belongs to the rest of the identity. It is a veil, not a box: the plate is the panel's own
+ * tone blended toward the glass with cv_rect_a, the ring is the theme, and nothing outside 62 x 62 is touched. */
+/* (FASE 3 VISUAL) THE DISC'S 280 DEGREES, 57 POINTS OF (dx, dy) AT RADIUS 19: from 130 deg round the top to
+ * 50 deg, the gap at the bottom where the figure sits. A table, not a sine call per point: the arc is 114 bytes
+ * and five hundred bytes of arithmetic the panel does not pay for. */
+static const int8_t MASTER_ARC[114] = {
+    -11,-13, -12,-12, -13,-11, -14,-10, -15,-8, -15,-7, -16,-6, -16,-4, -17,-3,
+    -17,-1, -17,0, -17,1, -17,3, -16,4, -16,6, -15,7, -15,9, -14,10,
+    -13,11, -12,12, -11,13, -10,14, -9,15, -7,15, -6,16, -4,16, -3,17,
+    -1,17, 0,17, 1,17, 3,17, 4,16, 6,16, 7,15, 9,15, 10,14,
+    11,13, 12,12, 13,11, 14,10, 15,9, 15,7, 16,6, 16,4, 17,3,
+    17,1, 17,0, 17,-1, 17,-3, 16,-4, 16,-6, 15,-7, 15,-8, 14,-10,
+    13,-11, 12,-12, 11,-13,
+};
+static __attribute__((noinline)) void graph_master_disc(void)
+{
+    int32_t v = clamp((int32_t)ui.master_pop_v, 0, MASTER_FULL);
+    int32_t pct = v * 1000 / MASTER_FULL, i, seg;
+    int32_t box = 52, x0 = 186, y0 = 142, cx = 26, cy = 26;
+    char b[8];
+    seg = pct * 57 / 1000;
+    cv_begin((uint32_t)box, (uint32_t)box, ux_mix(T_BG, T_SURF, 62));
+    cv_rect_a(0, 0, box, box, T_THEME, 6);                 /* the veil: a breath of the palette, not a card */
+    cv_rect(4, 1, box - 8, 1, ux_mix(T_SURF, T_TEXT, 26));
+    for (i = 0; i <= 56; i++) {
+        uint16_t col = i <= seg ? (i > 47 ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 40);
+        cv_rect(cx + MASTER_ARC[i * 2], cy + MASTER_ARC[i * 2 + 1], 2, 2, col);
+        if (i >= seg && i <= seg + 2)                      /* the knob's own position: one bright tick */
+            cv_rect(cx + MASTER_ARC[i * 2] - 1, cy + MASTER_ARC[i * 2 + 1] - 1, 3, 3, T_TEXT);
+    }
+    fmt_int(b, (pct + 5) / 10);                            /* the figure alone, in the middle of the ring: the label
+                                                            * would sit on the arc's own ends, and the pot that
+                                                            * raised it says the rest */
+    cv_text_cw(0, box, 20, &AF_S, b, T_TEXT);
+    cv_blit(x0, y0);
+}
+
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -6692,6 +6817,11 @@ static __attribute__((noinline)) void draw_graph(void)
             graph_colony(t, dx_ui_lane);
             break;
         default:
+            if (str_eq(pg->title, "REVERB") || str_eq(pg->title, "REVERB 2")) {
+                cv_oy = 0;
+                graph_reverb_tail(t, c);   /* (FASE 3 VISUAL) the bus's tail and its diffusion, in perspective */
+                break;
+            }
             if (str_eq(pg->title, "MASTER") || str_eq(pg->title, "STEREO M/S")) {
                 graph_master();
                 break;

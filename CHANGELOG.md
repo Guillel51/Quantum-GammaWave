@@ -1,3 +1,7 @@
+## v3.4.10 — el disco del MASTER y las dos paginas de REVERB con su cola (fase 3 visual)
+
+fx: al mover el knob de volumen MASTER aparece un disco de 52 px con un anillo de 280 grados y el nivel, 1,5 s; REVERB y REVERB 2 dibujan la cola y la difusion en perspectiva con SIZE, DAMP, PRE, MOD, RATE, FILT y WIDE
+
 ## v3.4.9 — fx: el control comun de DELAY, CHORUS, M-WIDE y MASTER (volumen, degradado e indicador de posicion)
 
 fx: el control comun de DELAY, CHORUS, M-WIDE y MASTER (volumen, degradado e indicador de posicion)

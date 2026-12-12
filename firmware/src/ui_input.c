@@ -2694,6 +2694,8 @@ static void ui_input_frame(void)
             case 3: { /* MASTER VOLUME */
                 int32_t mg = clamp((int32_t)song.master_q12 + s * 16, 0, MASTER_FULL);
                 song.master_q12 = (uint16_t)mg;
+                ui.master_pop_ms = fm1_ms ? fm1_ms : 1u;   /* (FASE 3 VISUAL) the same 1.5 s disc the pot raises */
+                ui.master_pop_v = (uint16_t)mg;
                 str_cpy(msg_buf, "MASTER ", sizeof msg_buf);
                 fmt_int(msg_buf + str_len(msg_buf), mg * 100 / MASTER_FULL);
                 str_cat(msg_buf, sizeof msg_buf, "%");
