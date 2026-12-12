@@ -9,14 +9,10 @@ static void master_poll(void)
 {
     int32_t a = fm1_adc_read(FM1_ADC_MASTER);
     if (a >= 0) {
-        /* (FASE 3 VISUAL v3.4.10) THE POT RAISES A DISC FOR 1.5 s WHEN IT IS TURNED. Only a real move sets the
-         * stamp: the smoothed value is compared with the raw reading, so the glide after a jump, the noise of the
-         * converter and the frame where nothing happened do not keep the overlay up. It costs one compare per
-         * frame and nothing else: the disc is drawn by ui_graph only while its window is open. */
-        if ((a * 16 - master_knob) > 96 || (master_knob - a * 16) > 96) {
-            ui.master_pop_ms = fm1_ms ? fm1_ms : 1u;
-            ui.master_pop_v = (uint16_t)master_of_pot((uint32_t)a);
-        }
+        /* (FASE 3 VISUAL v3.4.10) THE DISC IS RAISED IN ui_draw, NOT HERE. This file compiles on its own in the
+         * audio tests (they include audio.c and then master.c, with no ui.c in between), so it cannot name `ui`;
+         * what it does here is what it always did, write the level to song.master_q12, and ui_draw raises the 1.5 s
+         * disc on the frame that sees a different value. */
         master_knob += (a * 16 - master_knob) / 8;
         song.master_q12 = master_of_pot((uint32_t)(master_knob / 16));
     }
