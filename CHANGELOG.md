@@ -23,6 +23,18 @@ en `T_BG` como ya hacía. `graph_ground_ramp()` empieza en la primera fila del l
 planas bajo el bisel). Se comprueba en `ui_test` (`test_ground_one_ramp`: cada fila de los dos tramos que rellena
 el marco lleva la rampa de esa fila, y el tramo de arriba y el de abajo no son el mismo color).
 
+barra: el icono de batería tiene cuatro estados y una sola forma de dibujarlos. `batt_state()` responde BAJA,
+NORMAL, COMPLETA o CARGANDO (un host USB), y `batt_level()` sigue siendo la pregunta del nivel, con sus tres
+umbrales 531 / 561 / 591 intactos. Cada estado es una forma distinta, no sólo un color, porque GREY y MONO no
+tienen color para diferenciarlos: baja es el marco en el acento y ninguna celda; normal son una o dos celdas de la
+rampa térmica; completa son las tres celdas y la punta rellena con el extremo caliente de la rampa; cargando es el
+relámpago en el oro de la rampa dentro del marco en el acento. En GREY y MONO las celdas se piden en la mitad alta
+de la rampa neutra, donde se leen sobre negro. El estado entra en la firma de la barra, así que un cambio de estado
+redibuja el encabezado una vez. Lo dibuja una sola función, `draw_battery()`, que usan todas las pantallas con la
+barra de estado. Probado en host y en el barrido de render: 230 pantallas x 27 paletas, 0 lint, 0 desalineaciones,
+0 tintes sobre su propio color y 0 píxeles de GREY/MONO fuera del gris; los cuatro estados vistos en AMBER,
+THERMAL y MONO.
+
 tema: la escala de calor vuelve a ser la de una cámara térmica en todas las pieles: violeta profundo, violeta,
 rojo, naranja, oro y blanco. `heat_col()` sale de los cinco tokens de la paleta y usa una sola tabla para todas,
 con una excepción: GREY y MONO bajan a una línea neutra del fondo al texto, sin tinte. En una piel clara la punta

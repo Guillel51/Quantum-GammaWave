@@ -24,13 +24,23 @@ static int32_t batt_level(void)                         /* thresholds 531 / 561 
 {
     return song.batt_raw >= 591 ? 3 : song.batt_raw >= 561 ? 2 : song.batt_raw >= 531 ? 1 : 0;
 }
-/* A USB host powers us; there is no separate charger status line.
- * 4 means external power (a steady bolt inside the battery), otherwise its level. */
-static int32_t batt_shown(void)
+/* (v3.4.14) THE BATTERY'S FOUR STATES, AND ONE ICON FOR ALL OF THEM. It used to answer 0..3 for the level and 4
+ * for external power, so "charging" was a value the drawing had to special-case and "full" was just the third
+ * cell lit: a unit on a USB host and a unit with a charged cell differed only by a bolt, and a unit at three
+ * cells looked like one at two cells plus a gap. The states are named now, the level stays its own question
+ * (batt_level, the three ADC thresholds 531 / 561 / 591 untouched), and the drawing below gives each one a
+ * different shape so that they are still four icons in GREY and MONO, where colour says nothing. */
+#define BATT_LOW 0                                    /* empty: the frame is the warning */
+#define BATT_NORMAL 1                                  /* one or two cells, from the ramp's cold end */
+#define BATT_FULL 2                                    /* three cells and the tip filled with the ramp's hot end */
+#define BATT_CHG 3                                     /* a USB host: the frame is the accent, the bolt is drawn */
+static int32_t batt_state(void)
 {
+    int32_t lvl;
     if (usb.config && !usb.suspended)
-        return 4;
-    return batt_level();
+        return BATT_CHG;
+    lvl = batt_level();
+    return lvl == 0 ? BATT_LOW : lvl == 3 ? BATT_FULL : BATT_NORMAL;
 }
 
 /* REC: filled, the selected track armed; outlined, another track armed */
@@ -64,55 +74,42 @@ static __attribute__((noinline)) void draw_load(int32_t x)
 }
 static __attribute__((noinline)) void draw_battery(int32_t bx)
 {
-    int32_t lvl = batt_shown(), y = (H_HEAD - 13) / 2, k;
-    uint16_t ink = lvl == 1 ? T_ACCENT : lvl == 0 ? T_MID : T_THEME;
-    int32_t lit = lvl >= 4 ? 3 : (lvl * 3 + 1) / 3;     /* 0, 1 (1/3), 2 (2/3), 3: three cells, not four bars */
-    /* (2.0) DRAWN, NOT A GLYPH. The 16 px Fukiai battery was a smudge at arm's length: the level could not be
-     * told from the outline, and an empty one read as a dot. This is the header's own cell (x 214..235, rows
-     * 3..13, centred on H_HEAD / 2 like every other element of the bar) with an 18 x 11 body, a 2 px tip and
-     * three cells as wide as the body allows -- the same states the glyphs had: empty (MID outline), one cell
-     * ACCENT, THEME above, and USB power keeps its bolt inside the body. */
-    /* (v1.12.18) ONE ROW TALLER AND TWO WIDER: 20 x 13 in the 16 px bar instead of 18 x 11. At arm's length the
-     * 11 px one read as a smudge -- the cells were 4 x 6 and the level could not be counted while playing (the
-     * report says the icon is too small). 13 rows is what the bar holds with a row of air above and below, and
-     * the cells grow with it (5 x 7, 6 px apart): the same three states, readable from the front panel. */
+    int32_t st = batt_state(), y = (H_HEAD - 13) / 2, k;
+    /* BAJA and CARGANDO wear the accent: the strip's way of saying that something is not as it should be (the
+     * REC mark does the same). NORMAL and COMPLETA keep the theme's ink, so a healthy cell reads as part of the
+     * bar and only the cells say how much is in it. */
+    uint16_t ink = st == BATT_LOW || st == BATT_CHG ? T_ACCENT : T_THEME;
+    int32_t lit = st == BATT_CHG ? 0 : st == BATT_FULL ? 3 : st == BATT_LOW ? 0 : batt_level();
+    /* (2.0) DRAWN, NOT A GLYPH; (v3.4.14) FOUR SHAPES. The body is 20 x 13 with the corner pixels cut (the cards'
+     * chamfer, one pixel instead of six) and a 2 px tip, centred on H_HEAD / 2 like every other element of the bar.
+     * Inside it, each state has its own mark:
+     *   BAJA      no cell lit: an empty frame in the accent
+     *   NORMAL    one or two cells, the ramp asked for at 50 and 70
+     *   COMPLETA  three cells, and the tip itself filled with the ramp's hot end -- a full cell reads as full
+     *             even in MONO, where the three cells are white on black and only the tip can carry the news
+     *   CARGANDO  the bolt, three 4 x 3 runs stepping two pixels left and two rows down (the head wide at the
+     *             top right, the foot at the bottom left), in the ramp's gold: the diagonal is what the eye reads
+     * The bolt is a shape and not a punched notch: the cells are simply not drawn under it, so nothing is cut. */
     cv_rect(bx, y, 20, 13, ink);                        /* the body's outline, 1 px */
-    /* (FASE 2/3 bis, 2026-11-30) THE CORNERS ARE CUT. A 20 x 13 rectangle beside a 2 px tip read as a
-     * box with a handle; four corner pixels of BG turn it into a body (the same trick the cards' chamfer
-     * uses, one pixel instead of six). */
     cv_rect(bx, y, 1, 1, T_BG);
     cv_rect(bx + 19, y, 1, 1, T_BG);
     cv_rect(bx, y + 12, 1, 1, T_BG);
     cv_rect(bx + 19, y + 12, 1, 1, T_BG);
     cv_rect(bx + 1, y + 1, 18, 11, T_BG);               /* its inside, so the outline reads as a frame */
-    if (lvl == 4) {                                     /* (v1.8.3) USB power: THE BOLT IS DRAWN, NOT CUT.
-                                                         * It used to be three notches of BG punched out of the
-                                                         * three level cells, and the notches left the cells as
-                                                         * a lump with bites in it ("un icono raro que no es
-                                                         * legible"). The cells are not drawn at all under it:
-                                                         * the body keeps its frame and the bolt is three runs
-                                                         * of ink, 5 x 9, big enough to read at arm's length. */
-        /* (v2.3.12) A BOLT, NOT A CROSS. Three runs that met corner to corner read as a lump with a bar across
-         * it (the report again: the battery icon still reads odd while the unit is charging). The head is wide and to
-         * the right, the neck is one cell of overlap, and the foot drops wide to the left: the diagonal is what
-         * the eye reads, and every run is at least 3 px so it survives the panel's own dithering. */
-        /* (2026-12-06) A BOLT, CENTRED AND IN THREE STEPS. The head, the neck and the foot were three runs of
-         * different widths (5 x 4, 3 x 2, 5 x 5) that overlapped on the diagonal, so at arm's length the shape
-         * read as a lump with a notch on one side. It is three 4 x 3 runs now, each one stepping two pixels left
-         * and two rows down, centred in the 18 x 11 body (x 5..12 of it, rows 2..9): the diagonal is the same, and
-         * the three runs are the same width and the same height, which is what the eye needs to read a bolt. */
-        cv_rect(bx + 10, y + 1, 4, 3, ink);             /* upper arm, rows 1..3 */
-        cv_rect(bx + 8, y + 3, 4, 3, ink);              /* the kink, rows 3..5 */
-        cv_rect(bx + 6, y + 6, 4, 4, ink);              /* lower arm, rows 6..9 */
+    if (st == BATT_CHG) {
+        uint16_t b = heat_col(170);
+        cv_rect(bx + 10, y + 1, 4, 3, b);               /* upper arm, rows 1..3 */
+        cv_rect(bx + 8, y + 3, 4, 3, b);                /* the kink, rows 3..5 */
+        cv_rect(bx + 6, y + 6, 4, 4, b);                /* lower arm, rows 6..9 */
     } else {
-        /* (FASE 2/3 bis) THE CELLS WARM UP. Three cells in one flat colour read as "some bars on" and the
-         * level -- the whole point of the icon -- had to be counted. From two cells up each one takes a step
-         * of the Quantum heat ramp, so the eye reads the level as a shape, not as a number; one cell down
-         * (the low state) keeps ACCENT, which is the warning and must stay one thing. */
+        /* (a neutral ramp runs from the page to the ink, so its cold end is nearly the page: on GREY and MONO the
+         * cells are asked for in its upper half, where they read, and the count of cells says the level either
+         * way -- the ramp is the same one, only this call's place on it differs) */
+        int32_t h0 = ux.mono || ux.bw ? 150 : 50, dh = ux.mono || ux.bw ? 40 : 20;
         for (k = 0; k < lit; k++)
-            cv_rect(bx + 2 + k * 6, y + 3, 5, 7, lvl >= 2 ? heat_col(50 + (int32_t)k * 20) : ink);
+            cv_rect(bx + 2 + k * 6, y + 3, 5, 7, heat_col(h0 + (int32_t)k * dh));
     }
-    cv_rect(bx + 20, y + 4, 2, 5, ink);                 /* the tip */
+    cv_rect(bx + 20, y + 4, 2, 5, st == BATT_FULL ? heat_col(230) : ink);   /* the tip */
 }
 
 /* ---------------------------------------------------- rolling digits --- */
@@ -342,7 +339,7 @@ static __attribute__((noinline)) void draw_head(void)
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : ui.layer * 7919u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)seq_counting() * 7u + (ui_prefs & PREF_BPM_LOCK) * 4099u +
-                   (uint32_t)batt_shown() * 7777u + (chain.running ? (chain.row + 1u) * 104729u : 0u);
+                   (uint32_t)batt_state() * 7777u + (chain.running ? (chain.row + 1u) * 104729u : 0u);
     /* (F4, #106) THE LOAD IS NOT IN THIS STAMP. song.cpu_q8 is an average that jitters around a value, and each
      * step of its five cells re-blitted the whole 240 x 16 header -- a band of the screen rewritten while
      * nothing on it had changed, which is the flicker the report names at the top of HOME's screens. The five

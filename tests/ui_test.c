@@ -2518,17 +2518,41 @@ static int test_information(void)
     uint32_t signature = ui.head_sig;
     for (x = 0; x < 4; x++) { fm1_ms += 600; draw_head(); }
     bad += check("USB power shows a steady bolt inside the battery without animation",
-                 batt_shown() == 4 && ui.head_sig == signature && !memcmp(battery, host_screen, sizeof battery) &&
-                 host_screen[6 * 240 + 217] != 0 && host_screen[9 * 240 + 225] != 0);
+                 batt_state() == BATT_CHG && ui.head_sig == signature && !memcmp(battery, host_screen, sizeof battery) &&
+                 host_screen[1 * 240 + 217] != 0 && host_screen[4 * 240 + 225] != 0);
     usb.suspended = 1;
     draw_head();
     bad += check("USB suspension restores the battery outline and measured level",
-                 batt_shown() == 0 && ui.head_sig != signature && host_screen[6 * 240 + 217] != 0);
+                 batt_state() == BATT_LOW && ui.head_sig != signature && host_screen[1 * 240 + 217] != 0);
     usb.config = 0; usb.suspended = 0;
-    song.batt_raw = 531; int levels = batt_shown() == 1;
-    song.batt_raw = 561; levels &= batt_shown() == 2;
-    song.batt_raw = 591; levels &= batt_shown() == 3;
+    song.batt_raw = 531; int levels = batt_state() == BATT_NORMAL && batt_level() == 1;
+    song.batt_raw = 561; levels &= batt_state() == BATT_NORMAL && batt_level() == 2;
+    song.batt_raw = 591; levels &= batt_state() == BATT_FULL && batt_level() == 3;
     bad += check("battery operation retains all three ADC level thresholds", levels);
+    {   /* (v3.4.14) FOUR STATES, FOUR ICONS. One function draws the indicator for every page that has the status
+         * strip (draw_head), and each state is a different shape -- not only a different colour, because GREY and
+         * MONO have no colour to tell them apart. This compares the drawn cell pixel by pixel: low, normal,
+         * full and charging must be four different pictures. */
+        static const int32_t braw[4] = {500, 540, 600, 500};
+        static const int busb[4] = {0, 0, 0, 1};
+        uint16_t img[4][26 * 16];
+        uint32_t s2, i2, j2, uniq = 1;
+        for (s2 = 0; s2 < 4u; s2++) {
+            usb.config = busb[s2]; usb.suspended = 0; song.batt_raw = braw[s2];
+            ui.force = 1; draw_head(); ui.force = 0;
+            for (i2 = 0; i2 < 16u; i2++)
+                for (j2 = 0; j2 < 26u; j2++)
+                    img[s2][i2 * 26u + j2] = host_screen[i2 * 240u + HEAD_BAT_X - 4u + j2];
+        }
+        for (i2 = 0; i2 < 4u; i2++) {
+            int same = 0;
+            for (j2 = 0; j2 < i2; j2++)
+                same |= !memcmp(img[i2], img[j2], sizeof img[0]);
+            uniq &= !same;
+        }
+        usb.config = 0; usb.suspended = 0; song.batt_raw = 600;
+        bad += check("the battery draws four different icons: low, normal, full and charging", uniq);
+    }
     return bad;
 }
 
