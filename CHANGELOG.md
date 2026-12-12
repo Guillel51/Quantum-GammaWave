@@ -1,3 +1,20 @@
+## v3.4.7 — Los dos avisos del compilador que quedaban: inicializadores de mas y `pa`/`pb` sin escribir.
+
+**`PD` y `PE` inicializaban un elemento de mas.** `param_desc_t` tiene seis campos desde que el puntero de unidad
+salio de la estructura (F_STCLK y F_CENTK lo reemplazaron), pero las dos macros de `params.c` seguian armando
+siete valores, `{l, f, mn, mx, df, 0, 0}`. Eran 127 descriptores de `TP`, 75 de `GP` y los de cada motor, uno por
+uno con el mismo aviso. Se corrigieron las dos macros y ningun inicializador cambio. El resultado se comprueba con
+`clang -Wall -Wextra -fsyntax-only firmware/src/params.c`: **0 avisos**.
+
+**`pa`/`pb` en `ui_graph.c`.** `graph_morph` declara las dos formas de PHASE y solo las escribe en esa rama, pero el
+estado que guarda en `morph_last[]` las copia para todos los motores: la copia leia una variable local que nadie
+habia escrito. Ahora arrancan en cero, con el comentario que explica por que el aviso era correcto. `clang -Wall
+-Wextra -fsyntax-only firmware/src/ui_graph.c`: **0 avisos**. No se desactivo ningun diagnostico.
+
+**Margen por modulo.** Se midio el ELF de CI `ac791n-c7fa0ed0` con `tools/attr_core.py`: `core + unattributed`
+60 002 de 60 400 (**+398**), tras los 366 B de la 3.4.5. Los modulos que quedan con poco aire y su cifra estan en
+`docs/ETAPA1_XIP_2026-12-11.md`, con lo que se probo. Los caps, pisos y reservas no se tocaron.
+
 ## v3.4.6 — FX, etapa 2: el polvo de fondo vuelve a moverse en todas las paginas y DELAY dice lo que dibuja.
 
 **El fallo que el propietario reporto.** Las particulas de fondo solo se movian al girar un knob, y no solo en DELAY.

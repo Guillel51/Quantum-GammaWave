@@ -1217,7 +1217,11 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
     int32_t px = 0, py = 0, pos, f;
     const char *n0 = "", *n1 = "";
     char b[24];
-    pd_t pa, pb;
+    /* (v3.4.7) ZEROED, BECAUSE ONLY THE PHASE BRANCH SETS THEM. The state copied into morph_st below carries
+     * both for every engine and morph_y only reads them for ENG_PHASE, but the copy itself was reading a
+     * local nobody had written: the compiler's warning was right, and the fix is the initialiser, not a
+     * suppression. */
+    pd_t pa = {0}, pb = {0};
     an_dirt_t dt = {0, 0, 0, 0, 0};
     int dirt = 0, pmw = 0;
     uint32_t sp = 0;                                  /* (this phase) PWM..SAW3, and its label */

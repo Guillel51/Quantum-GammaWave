@@ -91,8 +91,12 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
                                              "DRUM", "NOISE", "FM6", "-", "WTABLE", "ADDTV"};   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired;
                                                                                        * QG-1 3.0: 14 WAVETABLE) */
 
-#define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}
-#define PE(l, n, df) {l, F_ENUM, 0, (int16_t)(sizeof(n) / sizeof(n[0]) - 1), df, n, 0}
+/* (v3.4.7) SIX FIELDS, AS MANY AS param_desc_t HAS. The unit pointer left the descriptor (core.h: F_STCLK and
+ * F_CENTK carry the two units now), and these macros kept a seventh 0 at the end: every descriptor in the
+ * tree -- 127 TP, 75 GP, the engines' own -- initialised one element too many, which the compiler reports on
+ * each one. The two macros are the whole fix; no initializer below changes. */
+#define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
+#define PE(l, n, df) {l, F_ENUM, 0, (int16_t)(sizeof(n) / sizeof(n[0]) - 1), df, n}
 
 static const param_desc_t TP[P_COUNT] = {
     [P_LEVEL] = PD("LEVEL", F_DB, 0, 127, 104),
