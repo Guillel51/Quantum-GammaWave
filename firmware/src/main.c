@@ -127,6 +127,16 @@ static char *apx(char *d, uint32_t v)
     return d;
 }
 static char *api(char *d, int32_t v) { char t[12]; fmt_int(t, v); return ap(d, t); }
+/* (v3.4.13) ONE WRITER FOR A LABEL AND ITS VALUE. Every row of the report is a label and one number, in hex or in
+ * decimal, and each row spelled the two calls out: `d = ap(b, "LABEL "); d = apx(d, v);`. The bytes are the same
+ * figure written once. Nothing about the lines changes: same labels, same digits, same rows. */
+#define CR_HEX 0u
+#define CR_DEC 1u
+static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
+{
+    d = ap(d, label);
+    return kind == CR_DEC ? api(d, (int32_t)v) : apx(d, v);
+}
 static void crash_hold(uint32_t ms)
 {
     uint32_t t0 = fm1_ticks();
@@ -165,52 +175,52 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         d = ap(b, "VEC "); *d++ = "0123456789ABCDEF"[(c->vec >> 4) & 15u];
         *d++ = "0123456789ABCDEF"[c->vec & 15u]; *d++ = ' '; d = ap(d, cr_vec_name(c->vec));
         crl(b, y); y += 18u;
-        d = ap(b, "CORE "); d = api(d, (int32_t)cr_core(c)); d = ap(d, "  STAGE "); d = api(d, (int32_t)c->stage);
-        d = ap(d, "  PAGE "); api(d, (int32_t)c->page);
+        d = af(b, "CORE ", cr_core(c), CR_DEC); d = af(d, "  STAGE ", c->stage, CR_DEC);
+        d = af(d, "  PAGE ", c->page, CR_DEC);
         crl(b, y); y += 18u;
-        d = ap(b, "PC   "); d = apx(d, c->pc); d = ap(d, " "); ap(d, cr_pc_region(c->pc));
+        d = af(b, "PC   ", c->pc, CR_HEX); d = ap(d, " "); ap(d, cr_pc_region(c->pc));
         crl(b, y); y += 18u;
-        d = ap(b, "RETS "); apx(d, c->rets);
+        af(b, "RETS ", c->rets, CR_HEX);
         crl(b, y); y += 18u;
-        d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); apx(d, c->dbg);
+        d = af(b, "EMU ", c->emu, CR_HEX); af(d, " DBG ", c->dbg, CR_HEX);
         crl(b, y); y += 18u;
-        d = ap(b, "SP   ");
-        if (c->sp) apx(d, c->sp); else ap(d, "-");
+        if (c->sp) af(b, "SP   ", c->sp, CR_HEX);
+        else { d = ap(b, "SP   "); ap(d, "-"); }
         crl(b, y); y += 18u;
         fm1_stk_report(&u, &us, &s, &ss);
-        d = ap(b, "STK "); d = api(d, (int32_t)s); d = ap(d, "/"); d = api(d, (int32_t)ss);
-        d = ap(d, "  USED "); api(d, (int32_t)(ss ? (s * 100u) / ss : 0u)); ap(d, "%");
+        d = af(b, "STK ", s, CR_DEC); d = ap(d, "/"); d = af(d, "", ss, CR_DEC);
+        d = af(d, "  USED ", ss ? (s * 100u) / ss : 0u, CR_DEC); ap(d, "%");
         crl(b, y); y += 18u;
-        d = ap(b, "BOOT "); d = api(d, (int32_t)c->count); d = ap(d, "  UP "); d = api(d, (int32_t)c->uptime_ms / 1000);
+        d = af(b, "BOOT ", c->count, CR_DEC); d = af(d, "  UP ", c->uptime_ms / 1000, CR_DEC);
         d = ap(d, "s E"); api(d, (int32_t)c->early);
         crl(b, y); y += 18u;
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
-        d = ap(b, "ID"); d = apx(d, cr_incident(c)); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
+        d = af(b, "ID", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
         crl(b, y); y += 18u;
         if (c->nested) {
-            d = ap(b, "REPORT FAULTED "); api(d, (int32_t)c->nested);
+            af(b, "REPORT FAULTED ", c->nested, CR_DEC);
             crl(b, y);
         }
     } else {
         for (u = 0; u < 4u; u++) {
-            d = ap(b, "ETM"); *d++ = (char)('0' + u); *d++ = ' '; apx(d, c->etm[u]);
+            d = ap(b, "ETM"); *d++ = (char)('0' + u); af(d, " ", c->etm[u], CR_HEX);
             crl(b, y); y += 18u;
         }
         y += 6u;
-        d = ap(b, "PC/RETS "); d = apx(d, c->pc); d = ap(d, "/"); apx(d, c->rets);
+        d = af(b, "PC/RETS ", c->pc, CR_HEX); af(d, "/", c->rets, CR_HEX);
         crl(b, y); y += 18u;
-        d = ap(b, "PAGE/HOME "); d = api(d, (int32_t)c->page); d = ap(d, "/"); ap(d, c->home ? "TOP" : "SUB");
+        d = af(b, "PAGE/HOME ", c->page, CR_DEC); d = ap(d, "/"); ap(d, c->home ? "TOP" : "SUB");
         crl(b, y); y += 18u;
         b[0] = 0;
-        d = ap(b, "PSR "); d = apx(d, c->psr); d = ap(d, " ICFG "); apx(d, c->icfg);
+        d = af(b, "PSR ", c->psr, CR_HEX); af(d, " ICFG ", c->icfg, CR_HEX);
         crl(b, y);
         {   /* (FASE ADICIONAL 3) WHAT WAS ASKED JUST BEFORE. The report calls the red screen random; the last four
              * things the instrument was told to do (preset, engine, FX model, voice, screen, transport) are what turns
              * a random fault into a reproducible one. felucca_dbg.evt is the ring audio.c writes, decoded by
              * crash_info.h so the console prints the same three letters. */
             uint32_t n = dbg_evt_n, i;
-            d = ap(b, "EVT "); apx(d, n);
+            af(b, "EVT ", n, CR_HEX);
             crl(b, 160u);
             b[0] = 0;
             d = b;
