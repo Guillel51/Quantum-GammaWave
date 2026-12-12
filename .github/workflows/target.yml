@@ -168,6 +168,9 @@ jobs:
           # al modulo de las paginas, y (v3.4.10) la fila de identidad de HOME 1/5 y 2/5. Medido en el ELF del run
           # 48979447774: la ventana de la app queda en 580 008 de 585 728 B (**5 720 libres**, 528 menos que la
           # referencia de 6 248, y por eso la autorizacion es 888) y la imagen en 577 900 B con 6 406 libres;
+          # (v3.4.11) la fila de identidad de HOME 1/5 alinea el motor a la derecha de su campo (x+100) en vez de
+          # ponerlo en una x fija: 116 116 -> 116 998 B, **2 B por debajo** de su cap de 117 000, y el +882 se
+          # declara aqui con 883 porque el gate pide el numero que se come, no el que queda.
           # `graph (the pages)` 116 116 -> 116 996 B, **4 B por debajo** de su cap de 117 000; `ui (the rest)`
           # 132 624 con 34 de crecimiento, y RAMTEXT con 8 828 B de alcance sobre los 8 192 que pide. El arbol
           # recupero 158 B de XIP al quitar el disco de 1,5 s del pot MASTER, que vivia en este mismo modulo. El corte que sobraba se borro: una cola de reverb escrita dos veces (58 lineas para la misma
@@ -175,7 +178,7 @@ jobs:
           # aqui, no escondido.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=888 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=68" \
-            --allow-growth "graph (the pages)=880"
+            --allow-growth "graph (the pages)=883"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
