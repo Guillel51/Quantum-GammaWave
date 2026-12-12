@@ -1,6 +1,6 @@
 ## v3.4.10 — el disco del MASTER y la etapa 2 de FX (fase 3 visual)
 
-fx: al mover el knob de volumen MASTER aparece un disco de 52 px con un anillo de 280 grados y el nivel, 1,5 s; DIST y BUSES dejan de tener una tarjeta `--` (LEVEL y el STEREO del chorus). La cola de REVERB y REVERB 2 ya estaba dibujada en `ui_tech.c` y se conserva: la copia que escribi en este corte se borro al ver que era la misma imagen. Y `tools/attr_core.py` lee los headers de `firmware/src` antes que los `.c`, asi que los 38 B de `drum_from_perc` y los 18 B de `trk_index` se atribuyen a `core.h` y no a `upreset.c` ni a `midi_control.c`
+home: HOME 1/5 y 2/5 dicen quien es la pantalla (el preset en AF_M y debajo TRK, motor y BPM en AF_S); fx: al mover el knob de volumen MASTER aparece un disco de 52 px con un anillo de 280 grados y el nivel, 1,5 s; DIST y BUSES dejan de tener una tarjeta `--` (LEVEL y el STEREO del chorus). La cola de REVERB y REVERB 2 ya estaba dibujada en `ui_tech.c` y se conserva: la copia que escribi en este corte se borro al ver que era la misma imagen. Y `tools/attr_core.py` lee los headers de `firmware/src` antes que los `.c`, asi que los 38 B de `drum_from_perc` y los 18 B de `trk_index` se atribuyen a `core.h` y no a `upreset.c` ni a `midi_control.c`
 
 ## v3.4.9 — fx: el control comun de DELAY, CHORUS, M-WIDE y MASTER (volumen, degradado e indicador de posicion)
 

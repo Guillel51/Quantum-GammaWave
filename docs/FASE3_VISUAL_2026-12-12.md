@@ -88,9 +88,24 @@ pantallas de FX en las dos versiones (`chorus`, `msside`, `slicer`, `fx`, `rever
 Evidencia de este corte: barrido de `tests/ui_render.c` (230 pantallas × 27 paletas), 0 avisos de lint y 0
 desalineaciones. Es renderer host, no una lectura de una FM-1.
 
+## HOME 1/5 y 2/5: quien es la pantalla (v3.4.10)
+
+El titulo, la pista, el motor, el preset y el BPM estaban repartidos en tres lugares: el digito de la pista y el
+numero del preset en la cabecera, el motor y el nombre del preset en el pie, el BPM arriba al centro. Ninguna
+pantalla decia a que sonido pertenece.
+
+Una sola fila lo dice, en orden de rango: el nombre del preset en `AF_M` (15 px) y en la tinta del tema, y debajo,
+en `AF_S` (12 px) y en el tono tenue, `TRK n  MOTOR  BPM`. La dibuja `home_id()` en `ui_being.c`, una vez para las
+dos pantallas: HOME 2/5 la lleva en la cabecera del visualizador, donde antes estaba el texto fijo "QG-1 QUANTUM
+SCOPE"; HOME 1/5 la lleva sobre un chip opaco de 160 x 32 en la parte alta del Upper Bay, encima de la cascada,
+porque la bahia se pinta despues y taparia el texto si fuera antes.
+
+Capturas: `docs/fase3_visual/home15_{before,after}.png` y `home25_{before,after}.png` (renderer host, AMBER).
+Barrido: 230 pantallas x 27 paletas, 0 avisos de lint, 0 desalineaciones en 4 497 540 medidas.
+
 ## Pendiente para los proximos cortes (en orden)
 
-1. HOME 1/5 y 2/5: jerarquia del titulo, pista, motor, preset y BPM; el sistema orbital con mas volumen.
+1. HOME 1/5 y 2/5: la fila de identidad esta hecha (v3.4.10); queda dar mas volumen al sistema orbital.
 2. HOME 3/5 (OVERVIEW) y 5/5 (PERFORMANCE): el mismo lenguaje de placa para la fila activa y los indicadores.
 3. EDIT: cabecera con el color y el glifo del motor, distinta por motor, sobre el esqueleto comun.
 4. FX: la placa de la tarjeta con el filo del bloque y el valor grande; quitar las etiquetas `--`.

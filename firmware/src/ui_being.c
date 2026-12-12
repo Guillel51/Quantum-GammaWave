@@ -2600,6 +2600,34 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
  * 5. SCREEN 1 (HOME): SPECTROGRAM FILTER BAY + BLAZING SUN/MOON + HEARTH & 5 TRACKS
  *    (Matches planned_1_home.png & latest GammaWave screenshot)
  * ============================================================================ */
+/* (FASE 3 VISUAL v3.4.11) HOME 1/5 AND 2/5 SAY WHO THEY ARE. Track, engine, preset and BPM were spread over
+ * three places: the track digit and the preset number in the header, the engine and the preset's name in the
+ * footer, the BPM at the top centre. Nothing said which sound the screen belongs to, so this one row does, in
+ * rank order: the preset's name in the medium face and the palette's own ink (the title), and under it, in the
+ * small face and the dim tone, the track, the engine and the BPM (the details). HOME 2/5 has the room for the
+ * row; HOME 1/5 carries it on a chip over the upper bay's dark top, with the chip's tone as the text's own
+ * background so the anti-aliasing lands on what it sits on. */
+static void sound_name(const track_t *t, char *b);      /* ui_draw.c's, included after this file */
+static void home_id(int32_t x, int32_t y, int32_t chip)
+{
+    const track_t *t = TSEL;
+    char a[20], b[30];
+    uint16_t bg = chip ? ux_mix(T_SURF, T_BG, 62) : T_SURF;
+    sound_name(t, a);
+    if (!a[0])
+        str_cpy(a, "NO SOUND", sizeof a);
+    str_cpy(b, "TRK ", sizeof b);
+    fmt_int(b + 4, (int32_t)song.sel + 1);
+    str_cat(b, sizeof b, " ");
+    str_cat(b, sizeof b, ENGINES[t->eng_req % NENGINES]->name);
+    str_cat(b, sizeof b, " ");
+    fmt_int(b + str_len(b), (int32_t)song.g[G_BPM]);
+    str_cat(b, sizeof b, " BPM");
+    if (chip)
+        cv_rrect(x - 5, y - 3, 160, 32, 3, bg, T_LINE);
+    cv_text(x, y, &AF_M, a, T_THEME);
+    cv_text(x, y + 17, &AF_S, b, T_DIM);
+}
 static __attribute__((noinline)) void graph_ecosys(void)
 {
     static int32_t en[NTRK];
@@ -2696,6 +2724,9 @@ static __attribute__((noinline)) void graph_ecosys(void)
                 sel ? T_RAISE : T_BG, T_BG);
         gw_hbar(x + 2, y + 14, w - 4, 4, 3, muted ? 0 : en[c], 72);   /* (v1.9) no floor: silence reads as silence */
     }
+    home_id(14, 5, 1);                                /* (v3.4.11) HOME 1/5: who this screen belongs to, on the
+                                                       * upper bay's dark top and over it, so nothing it says is
+                                                       * erased by the waterfall drawn below */
 }
 
 /* ============================================================================

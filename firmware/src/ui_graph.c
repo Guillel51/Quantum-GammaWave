@@ -5610,9 +5610,7 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
 
         /* A single quiet frame: header, a scope field, then the spectrum floor. */
         if (!pass) {
-            cv_text(14, 30, &AF_S, "QG-1 QUANTUM SCOPE", T_THEME);
-            cv_text_r(226, 30, &AF_S, ENGINES[TSEL->eng_req % NENGINES]->name, T_TEXT, T_SURF);
-            cv_rect(14, 43, 212, 1, T_LINE);
+            home_id(14, 28, 0);                        /* (v3.4.11) the preset's name, then track, engine, BPM */
             for (i = 0; i < trk_live && i < 6u; i++) {   /* (1.7) seven blocks a track, the 16-bit meter */
                 int32_t vx = 16 + (int32_t)i * 35, k;
                 int32_t nb = trk[i].peak > 0 ? clamp(trk[i].peak * 7 / 32767, 0, 7) : 0;
