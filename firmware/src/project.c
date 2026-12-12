@@ -2037,7 +2037,10 @@ static void project_load(uint32_t slot)
  * deterministic. Cost: 12 B of .bss instead of 612, and the hash is computed only when the main loop asks
  * (settings_poll, once per pending save; ed_menu_save and ed_ui_save, when the editor applies a value). */
 static uint32_t persist_sig, persist_pal, persist_sig_fav;
-static uint32_t persist_hash(const void *b, uint32_t n)
+/* (v3.4.8) noinline, as crl() in the crash page: this is the whole firmware in ONE translation unit, so a loop the
+ * inliner copies into every caller costs its bytes four times over and perturbs the codegen of files that do not
+ * touch the settings at all (the v3.4.8 build grew 596 B of XIP across seven modules that way). One body, called. */
+static uint32_t __attribute__((noinline)) persist_hash(const void *b, uint32_t n)
 {
     const uint8_t *q = (const uint8_t *)b;
     uint32_t h = 2166136261u, i;
@@ -2047,7 +2050,7 @@ static uint32_t persist_hash(const void *b, uint32_t n)
 }
 static uint32_t persist_sig_of(const persist_t *p)
 {
-    return persist_hash(p, (uint32_t)sizeof *p);
+    return persist_hash(p, (uint32_t)sizeof *p);   /* one call, never expanded here */
 }
 static void persist_remember(const persist_t *p)
 {
