@@ -6214,14 +6214,13 @@ static __attribute__((noinline)) void graph_master_disc(void)
     int32_t box = 52, x0 = 186, y0 = 142, cx = 26, cy = 26;
     char b[8];
     seg = pct * 57 / 1000;
-    cv_begin((uint32_t)box, (uint32_t)box, ux_mix(T_BG, T_SURF, 62));
-    cv_rect_a(0, 0, box, box, T_THEME, 6);                 /* the veil: a breath of the palette, not a card */
-    cv_rect(4, 1, box - 8, 1, ux_mix(T_SURF, T_TEXT, 26));
+    cv_begin((uint32_t)box, (uint32_t)box, ux_mix(ux_mix(T_BG, T_SURF, 62), T_THEME, 8));   /* the chip's face
+                                                            * carries the veil and the palette's breath; the ring
+                                                            * and the figure are what the eye reads */
     for (i = 0; i <= 56; i++) {
-        uint16_t col = i <= seg ? (i > 47 ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 40);
-        cv_rect(cx + MASTER_ARC[i * 2], cy + MASTER_ARC[i * 2 + 1], 2, 2, col);
-        if (i >= seg && i <= seg + 2)                      /* the knob's own position: one bright tick */
-            cv_rect(cx + MASTER_ARC[i * 2] - 1, cy + MASTER_ARC[i * 2 + 1] - 1, 3, 3, T_TEXT);
+        int32_t on = i <= seg;
+        cv_rect(cx + MASTER_ARC[i * 2], cy + MASTER_ARC[i * 2 + 1], 2, 2,
+                on ? (i > 47 ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 40));
     }
     fmt_int(b, (pct + 5) / 10);                            /* the figure alone, in the middle of the ring: the label
                                                             * would sit on the arc's own ends, and the pot that
