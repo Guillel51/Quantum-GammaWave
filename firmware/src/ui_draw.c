@@ -643,6 +643,12 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
     uint32_t kind = large_kind();                       /* MENU > LARGE: tall (draw_column_tall), or the label in M */
     uint8_t sig;
     uint16_t lc = hot ? T_ACCENT : T_MID;
+    if (fx_ctl_page()) {                                /* (FASE 3 VISUAL) DELAY, CHORUS, M-WIDE and MASTER: the
+                                                         * shared control with volume, gradient and a position cap,
+                                                         * drawn in `graph (the pages)` */
+        fx_ctl_card(c, label, val, unit, vc, ratio);
+        return;
+    }
     int32_t x, lx = 5, uw, room = COL_W - 8;
     const aafont_t *vf = &AF_M;
     uint32_t n, kn, iph = 0;

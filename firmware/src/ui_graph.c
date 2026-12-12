@@ -636,6 +636,60 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
  * ensemble's sine, the phaser's three notches, the flanger's tight comb. Two darker copies behind, lifted and mixed
  * towards the ground, give the depth the rest of the instrument's pages have; nothing is random and no layer moves
  * on its own: every value read here is the one the DSP runs. */
+/* (FASE 3 VISUAL) EL CONTROL COMUN DE LAS PAGINAS FX: volumen, degradado e indicador de posicion.
+ * Las cuatro tarjetas de DELAY, CHORUS, M-WIDE y MASTER son la superficie que la mano toca, y leian como
+ * etiquetas planas: la placa de siempre, una barra de 3 px y nada que dijera donde esta el knob. Esta
+ * tarjeta se dibuja aqui, una vez, y la visten las cuatro paginas: cuerpo con cara superior iluminada y
+ * pie en sombra (volumen), tres bandas tramadas que se calientan hacia el valor (degradado) y un medidor
+ * de nueve celdas con la tapa en la posicion exacta. No se mide nada nuevo: `ratio` es el mismo
+ * (valor - min) * 1000 / (max - min) que ya alimentaba la barra, asi que una pagina en silencio dibuja un
+ * cuadro quieto. Vive en `graph (the pages)`, que es el modulo de estas paginas. */
+static int fx_ctl_page(void)
+{
+    const page_t *pg = cur_page();
+    if (pg->graph == GR_DLY || pg->graph == GR_CHORUS)
+        return 1;
+    if (pg->graph != GR_NONE)
+        return 0;
+    return pg->id[0] == G_MWIDTH || pg->id[0] == G_CLIP;   /* M-WIDE ("STEREO M/S") and MASTER */
+}
+static __attribute__((noinline)) void fx_ctl_card(uint32_t c, const char *label, const char *val,
+                                                  const char *unit, uint16_t vc, int32_t ratio)
+{
+    int hot = c == ui.hot_col && ui.hot_t;
+    uint16_t lc = hot ? T_ACCENT : T_MID, gr = ux_mix(T_SURF, T_BG, 60);
+    int32_t i, x0 = 5, w = CARD_W - 10, lit = ratio > 0 ? ratio * 9 / 1000 : 0;
+    cv_begin(CARD_W, CARD_H, T_BG);
+    cv_rrect(0, 0, CARD_W, CARD_H, 4, T_SURF, T_BG);
+    cv_rect(3, 0, CARD_W - 6, 1, hot ? T_ACCENT : ux_mix(T_SURF, T_TEXT, 26));   /* the lit lip */
+    cv_rect(3, 1, CARD_W - 6, 1, ux_mix(T_SURF, T_TEXT, 10));
+    cv_rect(3, CARD_H - 2, CARD_W - 6, 1, ux_mix(T_SURF, T_BG, 55));             /* the foot: volume */
+    cv_rect(3, CARD_H - 1, CARD_W - 6, 1, T_BG);
+    if (ink_w(&AF_S, label) <= CARD_W - 6)
+        cv_text_in(0, 4, CARD_W, &AF_S, label, lc, T_SURF);
+    else
+        cv_text_fit(2, 4, &AF_S, label, lc, T_SURF, CARD_W - 4);
+    if (ink_w(&AF_M, val) > CARD_W - 6)
+        cv_text_fit(2, 13, &AF_M, val, vc, T_SURF, CARD_W - 4);
+    else
+        cv_text_in(0, 13, CARD_W, &AF_M, val, vc, T_SURF);
+    if (unit[0])
+        cv_text_in(0, 25, CARD_W, &AF_S, unit, T_MID, T_SURF);
+    for (i = 0; i < 3; i++)                             /* the gradient, cold above, theme at the foot */
+        cv_rect(x0, 34 + i * 2, w, 2, ux_mix(T_SURF, T_THEME, 12 + i * 14 + (hot ? 10 : 0)));
+    cv_rect(x0, 42, w, 1, gr);                          /* the groove the cells sit in */
+    for (i = 0; i < 9; i++) {
+        int32_t sx = x0 + i * (w + 1) / 9, ex = x0 + (i + 1) * (w + 1) / 9 - 1;
+        cv_rect(sx, 45, ex - sx > 1 ? ex - sx : 1, 4, i < lit ? (hot ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 35));
+    }
+    if (ratio >= 0) {                                   /* the cap: where the knob is, over the cells */
+        int32_t px = x0 + (ratio * (w - 3)) / 1000;
+        cv_rect(px, 43, 3, 8, T_TEXT);
+        cv_rect(px, 43, 1, 8, T_BG);
+    }
+    cv_rect(x0, 50, w, 1, gr);
+    cv_blit((uint32_t)CARD_X(c), Y_LABEL);
+}
 static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
 {
     /* (FASE FX 2026-11-27) THREE TAPS THAT ARE SEEN TO MOVE, AND EVERY KNOB IN THE PICTURE.
