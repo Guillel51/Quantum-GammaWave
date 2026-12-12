@@ -332,7 +332,7 @@ static void uboot_from_loop(const char *label, uint32_t wait_ms)
 }
 
 static uint32_t spl_t0_us;
-static void splash_step(void)
+static __attribute__((noinline)) void splash_step(void)
 {
     if (ui_splash != 2u)
         splash_write((fm1_micros() - spl_t0_us) / 1000u);
@@ -621,10 +621,18 @@ static __attribute__((noinline)) void zero_range(uint32_t *a, uint32_t *b)
     while (a < b)
         *a++ = 0;
 }
+/* (v3.4.13) AND ONE COPY LOOP, NOT FOUR. .data, the RAM code and the two RAM-resident blocks below (the second
+ * core's loop and core 0's hot audio) were copied by the same four lines written out four times. Same reason for
+ * noinline: it runs once, at boot, before the first frame, and the copies are what this removes. */
+static __attribute__((noinline)) void copy_ram(const uint32_t *load, uint32_t *dst, const uint32_t *end)
+{
+    while (dst < end)
+        *dst++ = *load++;
+}
 
 void fm1_cstart(void)
 {
-    uint32_t *s, *d, p3, src, wdt;
+    uint32_t p3, src, wdt;
     fm1_time_init();
     fm1_reset_reason();
     p3 = fm1_boot.p3_rst;
@@ -663,17 +671,13 @@ void fm1_cstart(void)
         lz4_boot_expand((uint8_t *)_data_start, BOOT_LZ4 + 16 + BOOT_LZ4_RT_CLEN, BOOT_LZ4_DATA_CLEN);
     }
 #else
-    for (s = _data_load, d = _data_start; d < _data_end; s++, d++)
-        *d = *s;
-    for (s = _rt_load, d = _rt_start; d < _rt_end; s++, d++)
-        *d = *s;                                /* flash driver code that must run from RAM */
+    copy_ram(_data_load, _data_start, _data_end);
+    copy_ram(_rt_load, _rt_start, _rt_end);       /* flash driver code that must run from RAM */
 #endif
 #if FELUCCA_DUAL_CORE
-    for (s = _c1t_load, d = _c1t_start; d < _c1t_end; s++, d++)
-        *d = *s;                                /* (0.6.71) the second core's waiting loop (hal/fm1_multicore.h) */
+    copy_ram(_c1t_load, _c1t_start, _c1t_end);    /* (0.6.71) the second core's waiting loop (hal/fm1_multicore.h) */
 #endif
-    for (s = _hot_load, d = _hot_start; d < _hot_end; s++, d++)
-        *d = *s;                                /* (0.6.78) core 0's hottest audio code (core.h HOTRAM) */
+    copy_ram(_hot_load, _hot_start, _hot_end);    /* (0.6.78) core 0's hottest audio code (core.h HOTRAM) */
     fm1_mailbox_clear();
     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
     fm1_boot.p3_rst = (uint8_t)p3;
