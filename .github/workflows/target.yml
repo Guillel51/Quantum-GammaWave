@@ -165,11 +165,13 @@ jobs:
           # una pagina en silencio sigue dibujando). Vive en `graph (the pages)`, el modulo de esas cuatro paginas, asi
           # que ui solo paga la llamada. Medido en el ELF del run 48947356535: XIP 577 520 -> 577 792 B con el primer
           # corte (que copiaba la tarjeta entera y puso graph 212 B por encima de su tope); este corte mueve el cuerpo
-          # al modulo de las paginas y el numero final va en docs/FASE3_VISUAL_2026-12-12.md. El intercambio es
-          # identidad visual por codigo, y va dicho aqui, no escondido.
+          # al modulo de las paginas. Medido en el ELF del run 48949151820: XIP 577 520 -> 577 776 B (6 530 libres) y
+          # `graph (the pages)` 116 116 -> 116 764 B, 236 por debajo de su cap de 117 000; `ui (the rest)` queda en
+          # 132 624, bajo su cap de 132 800. El intercambio es identidad visual por 256 B de codigo, y va dicho aqui,
+          # no escondido.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=420 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=34" \
-            --allow-growth "graph (the pages)=430"
+            --allow-growth "graph (the pages)=648"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
