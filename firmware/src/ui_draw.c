@@ -853,22 +853,12 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
         }
         if (!strip && ratio >= 0) {
             int32_t gw = COL_W - 10, fx = ratio * gw / 1000, fillw = fx < 3 ? 3 : fx;
-            if (fx_ctl_page()) {            /* (FASE 3 VISUAL) THE SHARED FX CONTROL, on DELAY, CHORUS, M-WIDE and MASTER:
-                                             * the plate and the value are the card's own; this is the gradient (three bands,
-                                             * cold above, the theme at the reading) and the position indicator (nine cells
-                                             * and the cap where the knob is) on the same ratio as ever, so a silent page
-                                             * still draws a still frame. */
-                int32_t gi, lit = ratio * 9 / 1000;
-                for (gi = 0; gi < 3; gi++)
-                    cv_rect(5, 38 + gi * 3, gw, 3, ux_mix(T_SURF, T_THEME, 30 + gi * 22 + (hot ? 12 : 0)));
-                for (gi = 0; gi < 9; gi++) {
-                    int32_t sx = 5 + gi * (gw + 1) / 9, ex = 5 + (gi + 1) * (gw + 1) / 9 - 1;
-                    cv_rect(sx, 47, ex - sx > 1 ? ex - sx : 1, 4,
-                            gi < lit ? (hot ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 55));
-                }
-                cv_rect(5 + (ratio * (gw - 3)) / 1000, 45, 3, 8, T_TEXT);
-                cv_rect(5 + (ratio * (gw - 3)) / 1000, 45, 1, 8, T_BG);
-            } else {
+            if (fx_ctl_page())                          /* (FASE 3 VISUAL) THE SHARED FX CONTROL, on DELAY, CHORUS, M-WIDE
+                                                         * and MASTER: the plate, the label and the value are the card's
+                                                         * own; this adds the gradient and the position indicator, drawn
+                                                         * in `graph (the pages)` */
+                fx_ctl_meter(gw, ratio, hot);
+            else {
             uint16_t trk = gauge_track();                       /* (LINE: no card to cut it from) */
             cv_rrect(5, 48, gw, 3, 1, trk, T_SURF);
             cv_rrect(5, 48, fillw, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(ratio), trk);

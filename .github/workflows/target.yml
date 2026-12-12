@@ -159,8 +159,16 @@ jobs:
           # el padding y el inliner del archivo se mueven, y `graph (the pages)` acaba 156 B mas arriba. Medido en el
           # ELF del run 48936570348: XIP 577 360 -> 577 520 B, 6 786 libres del area de la app. El intercambio es
           # identidad visual por 160 B de codigo, y va dicho aqui, no escondido.
+          # (FASE 3 VISUAL v3.4.9 2026-12-12) 420 B DE XIP PARA EL CONTROL COMUN DE LAS PAGINAS FX. DELAY, CHORUS,
+          # M-WIDE y MASTER dejan la barra de 3 px de sus tarjetas por el control que comparten: tres bandas de
+          # degradado y nueve celdas con la tapa en la posicion del knob, sobre el mismo `ratio` (nada nuevo que medir,
+          # una pagina en silencio sigue dibujando). Vive en `graph (the pages)`, el modulo de esas cuatro paginas, asi
+          # que ui solo paga la llamada. Medido en el ELF del run 48947356535: XIP 577 520 -> 577 792 B con el primer
+          # corte (que copiaba la tarjeta entera y puso graph 212 B por encima de su tope); este corte mueve el cuerpo
+          # al modulo de las paginas y el numero final va en docs/FASE3_VISUAL_2026-12-12.md. El intercambio es
+          # identidad visual por codigo, y va dicho aqui, no escondido.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=148 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=34" \
+            --allow-growth XIP=420 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=34" \
             --allow-growth "graph (the pages)=430"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por

@@ -650,6 +650,24 @@ static int fx_ctl_page(void)
         return 0;
     return pg->id[0] == G_MWIDTH || pg->id[0] == G_CLIP;   /* M-WIDE ("STEREO M/S") and MASTER */
 }
+/* (FASE 3 VISUAL) EL INDICADOR DEL CONTROL COMUN DE FX. Tres bandas de degradado (frias arriba, el tema en la
+ * lectura) y nueve celdas con la tapa donde esta el knob, sobre el mismo `ratio` que la barra de 3 px que
+ * dibujaban estas cuatro paginas: no mide nada nuevo y una pagina en silencio dibuja un cuadro quieto. Vive
+ * aqui, en `graph (the pages)`, porque es el modulo de DELAY, CHORUS, M-WIDE y MASTER; `draw_column` solo
+ * paga la llamada, para no empujar `ui (the rest)` contra su tope. */
+static __attribute__((noinline)) void fx_ctl_meter(int32_t gw, int32_t ratio, int hot)
+{
+    int32_t gi, lit = ratio * 9 / 1000;
+    for (gi = 0; gi < 3; gi++)
+        cv_rect(5, 38 + gi * 3, gw, 3, ux_mix(T_SURF, T_THEME, 30 + gi * 22 + (hot ? 12 : 0)));
+    for (gi = 0; gi < 9; gi++) {
+        int32_t sx = 5 + gi * (gw + 1) / 9, ex = 5 + (gi + 1) * (gw + 1) / 9 - 1;
+        cv_rect(sx, 47, ex - sx > 1 ? ex - sx : 1, 4,
+                gi < lit ? (hot ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 55));
+    }
+    cv_rect(5 + (ratio * (gw - 3)) / 1000, 45, 3, 8, T_TEXT);
+    cv_rect(5 + (ratio * (gw - 3)) / 1000, 45, 1, 8, T_BG);
+}
 static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
 {
     /* (FASE FX 2026-11-27) THREE TAPS THAT ARE SEEN TO MOVE, AND EVERY KNOB IN THE PICTURE.
