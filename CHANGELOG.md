@@ -23,6 +23,16 @@ en `T_BG` como ya hacía. `graph_ground_ramp()` empieza en la primera fila del l
 planas bajo el bisel). Se comprueba en `ui_test` (`test_ground_one_ramp`: cada fila de los dos tramos que rellena
 el marco lleva la rampa de esa fila, y el tramo de arriba y el de abajo no son el mismo color).
 
+tema: la escala de calor vuelve a ser la de una cámara térmica en todas las pieles: violeta profundo, violeta,
+rojo, naranja, oro y blanco. `heat_col()` sale de los cinco tokens de la paleta y usa una sola tabla para todas,
+con una excepción: GREY y MONO bajan a una línea neutra del fondo al texto, sin tinte. En una piel clara la punta
+caliente se mezcla hacia la tinta de la página, porque blanco sobre papel no se ve. La rampa llega a la cascada de
+la bahía (las 28 bandas, su cresta y sus brasas, por `bg_col()`), a la cara redonda del knob, a la barra del gauge
+de cada tarjeta (`gauge_col()`, antes T_THEME plano en toda piel que no fuera chamfer) y a la cara y el aro del
+dial de HOME, que ahora preguntan por la posición del dial en vez de dos topes fijos. Barrido: 230 pantallas x 27
+paletas, 0 avisos de lint, 0 desalineaciones, 0 tintes sobre su propio color y 0 píxeles de GREY/MONO fuera del
+gris. Visto en AMBER, THERMAL y MONO, en HOME 1/5 y ARP 1/2.
+
 memoria: `core + unattributed` quedaba a 8 B de su cap (60 392 / 60 400 B) por el reporte de crash. Se
 recuperaron **102 B reales** dentro del módulo, sin mover el cap y sin cambiar nada de lo que se dibuja:
 las dos salidas al bootloader desde el bucle (OCT-/OCT+ y el SysEx del host) son una sola

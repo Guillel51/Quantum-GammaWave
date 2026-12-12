@@ -2236,9 +2236,13 @@ static __attribute__((noinline)) void gw_mini_bakelite_knob(int32_t cx, int32_t 
     int32_t ri = r > 5 ? r - 3 : (r > 2 ? r - 2 : 1);      /* the face, inside the rim band */
     int mono = ux.mono || ux.bw;
     uint16_t out = mono ? T_BG : ux_mix(T_BG, T_TEXT, 14);              /* the outline: separates it from the bay */
-    uint16_t rim_hi = mono ? T_DIM : ux_mix(ux_mix(T_BG, bg_col(128), 55), arc_col, 30);
+    /* (v3.4.13) THE FACE HEATS WITH THE DIAL. The rim and the face took two fixed stops of the ramp (128 and 88)
+     * and a knob at its top looked exactly like the same knob at its bottom; the ramp is asked for where the dial
+     * stands now, so the whole face travels violet -> red -> gold as the value does. */
+    int32_t hval = 40 + clamp(val256, 0, 256) * 200 / 256;
+    uint16_t rim_hi = mono ? T_DIM : ux_mix(ux_mix(T_BG, bg_col(hval), 55), arc_col, 30);
     uint16_t rim_lo = mono ? T_BG : ux_mix(T_BG, rim_hi, 62);
-    uint16_t face_hi = mono ? T_TEXT : ux_mix(T_BG, bg_col(88), 26);
+    uint16_t face_hi = mono ? T_TEXT : ux_mix(T_BG, bg_col(hval / 2 + 20), 26);
     uint16_t face_lo = mono ? T_DIM : ux_mix(T_BG, T_LINE, 22);
     for (dy = -r; dy <= r; dy++) {
         int32_t yy = cy + dy, chord = r * r - dy * dy, xo, xi = -1, t2, frac;

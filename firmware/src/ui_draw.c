@@ -509,9 +509,13 @@ static uint16_t gauge_track(void)
 {
     return ux.style ? T_LINE : ux_mix(T_SURF, T_LINE, 70);
 }
+/* (v3.4.13) THE GAUGE IS THE KNOB'S FACE, AND IT CARRIES THE HEAT IN EVERY PALETTE. It was T_THEME for every
+ * theme that is not chamfered: a flat colour that said nothing about how far the knob had travelled. The ramp is
+ * the same one the graphs use, so the bar, the arc and the needle read as one instrument; on GREY and MONO the
+ * ramp is neutral (gfx.c palette_set) and the bar stays a grey line there. */
 static uint16_t gauge_col(int32_t ratio)
 {
-    return ux.chamfer ? heat_col(clamp(ratio, 0, 1000) * 256 / 1000) : T_THEME;
+    return heat_col(clamp(ratio, 0, 1000) * 256 / 1000);
 }
 /* a card's value colour: GAMMA / WRAITH / JIANT its heat (lifted a fifth toward the text, so the cold end reads on the card); else vc */
 static uint16_t value_col(uint16_t vc, int32_t ratio)
@@ -768,7 +772,7 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
             uint32_t th = (uint32_t)((-384 + r_cl * 768 / 1000) * 64);
             int32_t px1 = kcx + ((kr - 4) * bg_sin(th) >> 15), py1 = kcy - ((kr - 4) * bg_sin(th + 0x4000u) >> 15);
             uint16_t kc_arc = hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(r_cl);
-            uint16_t body = ux.mono ? T_BG : ux_mix(T_SURF, T_RAISE, 62);
+            uint16_t body = ux.mono ? T_BG : ux_mix(ux_mix(T_SURF, T_RAISE, 62), heat_col(r_cl * 256 / 1000), 24);
             gw_disc(kcx, kcy, kr, body);                /* the body, under the ring: no gap, no square corners */
             knob(kx, ky, kr, KNOB_SMALL_COV, KNOB_SMALL_ANG, r_cl, 0, 1000, kc_arc);
             cv_line_t(kcx, kcy, px1, py1, hot ? T_ACCENT : T_TEXT, 2);

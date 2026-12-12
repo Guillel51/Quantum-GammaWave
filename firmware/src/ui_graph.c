@@ -4231,24 +4231,16 @@ static void page_title(char *ti)
  * - JIANT: cyan (cold) .. blue .. violet .. red .. orange .. yellow .. white */
 static uint16_t heat_col(int32_t v)
 {
-    /* (3.3.39) ONE RAMP: THE PALETTE'S OWN. Thirteen hand-tuned seven-point tables and the chain of compares that
-     * picked one cost 182 B of constants and ~150 B of code, and every theme that is not THERMAL now derives its
-     * ramp from its own five tokens -- cold at 0, its theme then its accent in the middle, its text at 256 -- which
-     * is the law GREY, NIGHT and MONO already ran on, and it reads as that theme's physics either way. THERMAL keeps
-     * the camera's own ramp: it is the one skin whose palette is a measurement, and a thermal page whose heat came
-     * from five chrome tokens read as black on black. A new theme gets a full ramp here for 0 B. */
-    static const uint16_t H[7] = {0x069Fu, 0x59FFu, 0xB19Cu, 0xF146u, 0xFBC0u, 0xFEA0u, 0xFFFFu};
-    /* (ETAPA 1) THE RAMP IS THE PALETTE'S OWN: it is built in palette_set (gfx.c, ux.heat) where the five tokens it
-     * reads get their value, once per palette. It used to be built HERE, six ux_mix calls on every call, and this
-     * function is asked for a colour 1 260 times a frame: 7 560 of the visualizer's 9 872 blends a frame went into
-     * rebuilding the same seven colours. THERMAL keeps its own table. */
-    const uint16_t *R = settings.palette == UI_JIANT_INDEX ? H : ux.heat;
+    /* (v3.4.13) ONE RAMP, THE CAMERA'S, IN EVERY PALETTE: violet, red, orange, gold, white. It used to be two
+     * ramps -- the palette's own tokens for thirteen themes and a table for THERMAL -- which meant the same graph
+     * read amber in AMBER and thermal in THERMAL, and a theme whose accent was plain had a heat with no range at
+     * all. The stops are built once per palette in palette_set (gfx.c, ux.heat): GREY and MONO get one neutral
+     * line there, a light page gets the ramp mixed toward its ink, and this function is just the interpolation.
+     * It is asked for a colour 1 260 times a frame, so nothing moves here that can be done once. */
     int32_t k;
     v = clamp(v, 0, 256);
-    if (!ux.chamfer)
-        return v < 128 ? ux_mix(T_SURF, T_ACCENT, v * 100 / 128) : ux_mix(T_ACCENT, T_TEXT, (v - 128) * 100 / 128);
     k = v * 6 / 257;
-    return ux_mix(R[k], R[k + 1], (v * 6 - k * 256) * 100 / 256);
+    return ux_mix(ux.heat[k], ux.heat[k + 1], (v * 6 - k * 256) * 100 / 256);
 }
 
 /* DRUM (DRUM-X): the eight sounds as columns, each as high and as hot as its hit now (a muted one crossed); the MORPH

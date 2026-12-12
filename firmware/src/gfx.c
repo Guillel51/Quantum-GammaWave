@@ -259,6 +259,7 @@ static void palette_set(uint32_t i)
 {
     const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
     uint16_t bg = p->bg, surf = p->surf, theme = p->theme, accent = p->accent;
+    uint32_t k;
     i %= NPALETTES;
     ux.mono = i == UI_GREY_INDEX;
     ux.bw = i == UI_BW_INDEX;
@@ -296,15 +297,21 @@ static void palette_set(uint32_t i)
         ux.dim = ux.line = ux.raise = ux.lane = ux.key_b = UI_BW_GREY;   /* the one grey: inactive, tracks, wells */
         ux.tint = ux.grid = p->bg;
     }
-    /* (ETAPA 1) the heat ramp, after every token it reads has its final value (the MONO block above sets five of
-     * them by hand). Six mixes here, once per palette, instead of 7 560 a frame in heat_col(). */
-    ux.heat[0] = ux_mix(ux.bg, ux.surf, 60);
-    ux.heat[1] = ux_mix(ux.bg, ux.theme, 70);
-    ux.heat[2] = ux_mix(ux.theme, ux.accent, 45);
-    ux.heat[3] = ux_mix(ux.theme, ux.accent, 85);
-    ux.heat[4] = ux_mix(ux.accent, ux.text, 35);
-    ux.heat[5] = ux_mix(ux.accent, ux.text, 72);
-    ux.heat[6] = ux.text;
+    /* (v3.4.13) THE CAMERA'S RAMP, IN EVERY SKIN. The heat used to be the palette's own five tokens mixed into a
+     * ramp, so AMBER's graph came out amber and THERMAL's came out of the camera: one instrument drawn in two
+     * different inks. The heat IS a measurement -- deep violet at the cold end, then violet, red, orange, gold and
+     * white -- so it is the same in every skin; a new theme gets the full ramp for 0 B. GREY and MONO keep their
+     * own rule instead: one neutral line from the ground to the text, no hue at all, which is what the pixel gate
+     * checks on both screens (tests/ui_test.c). On a light page the hot end would be white on paper and vanish, so
+     * there the ramp is mixed toward the page's own ink as it heats up: still one ramp, legible on light. */
+    if (ux.mono || ux.bw) {
+        for (k = 0; k < 7u; k++)
+            ux.heat[k] = ux_mix(ux.surf, ux.text, (int32_t)(k * 100u / 6u));
+    } else {
+        static const uint16_t HT[7] = {0x4010u, 0x8010u, 0xD000u, 0xF300u, 0xFE60u, 0xFFC0u, 0xFFFFu};
+        for (k = 0; k < 7u; k++)
+            ux.heat[k] = ux.light ? ux_mix(HT[k], ux.text, (int32_t)(k * 12u)) : HT[k];
+    }
     ux.gen++;                                    /* the text ramps change with the coverage curve */
     /* (FASE 4 de esta ronda) NOTHING THE PANEL SHOWS IS KNOWN ANY MORE. Every token above just changed, so the
      * row and band tables gfx keeps -- "this row is the one the panel already has" -- describe pixels that no
