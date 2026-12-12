@@ -107,6 +107,21 @@ momento en el mismo modulo. El pot sigue diciendo su nivel en la tarjeta MASTER 
 Capturas: `docs/fase3_visual/home15_{before,after}.png` y `home25_{before,after}.png` (renderer host, AMBER).
 Barrido: 230 pantallas x 27 paletas, 0 avisos de lint, 0 desalineaciones en 4 497 540 medidas.
 
+### Medidas del ELF de CI (AC791N, static)
+
+Antes: ELF del run 48972630495 (commit 67cbdd5f). Despues: ELF del run 48979447774 (commit 3383cc5f), leido con
+`tools/budget.py` sobre el binario del artefacto `ac791n-`.
+
+| modulo | antes | despues | cap |
+|---|---|---|---|
+| `graph (the pages)` | 116 986 | 116 996 (+10) | 117 000 (queda 4) |
+| `ui (the rest)` | 132 732 | 132 698 (−34) | 132 800 (queda 102) |
+| `core + unattributed` | 60 032 | 59 902 (−130) | 60 400 |
+| XIP libre de la ventana de la app | 6 122 | 6 406 (+284) | suelo 2 304 |
+
+La fila de identidad cuesta 10 B netos en su modulo: la paga el disco del MASTER (que se fue) y el `cv_num_r` que
+evita armar la cadena. `target build` verde en el run 48979447774; RAMTEXT con 8 828 B de alcance sobre 8 192.
+
 ## Pendiente para los proximos cortes (en orden)
 
 1. HOME 1/5 y 2/5: la fila de identidad esta hecha (v3.4.10); queda dar mas volumen al sistema orbital.
