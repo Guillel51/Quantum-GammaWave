@@ -91,14 +91,18 @@ desalineaciones. Es renderer host, no una lectura de una FM-1.
 ## HOME 1/5 y 2/5: quien es la pantalla (v3.4.10)
 
 El titulo, la pista, el motor, el preset y el BPM estaban repartidos en tres lugares: el digito de la pista y el
-numero del preset en la cabecera, el motor y el nombre del preset en el pie, el BPM arriba al centro. Ninguna
-pantalla decia a que sonido pertenece.
+numero del preset en la cabecera, el motor y el nombre del preset en el pie, el BPM arriba al centro. Ninguna de
+las dos pantallas decia a que sonido pertenece.
 
-Una sola fila lo dice, en orden de rango: el nombre del preset en `AF_M` (15 px) y en la tinta del tema, y debajo,
-en `AF_S` (12 px) y en el tono tenue, `TRK n  MOTOR  BPM`. La dibuja `home_id()` en `ui_being.c`, una vez para las
-dos pantallas: HOME 2/5 la lleva en la cabecera del visualizador, donde antes estaba el texto fijo "QG-1 QUANTUM
-SCOPE"; HOME 1/5 la lleva sobre un chip opaco de 160 x 32 en la parte alta del Upper Bay, encima de la cascada,
-porque la bahia se pinta despues y taparia el texto si fuera antes.
+Una fila lo dice, en orden de rango: el nombre del preset en `AF_M` (15 px) y en la tinta del tema, y debajo, en
+`AF_S` (12 px), `TRK n`, el motor y `BPM n`. La dibuja `home_id()` en `ui_being.c`, una vez para las dos: HOME 2/5
+la lleva en la cabecera del visualizador, donde antes estaba el texto fijo "QG-1 QUANTUM SCOPE"; HOME 1/5 la lleva
+sobre un chip opaco de 160 x 32 en la parte alta del Upper Bay, encima de la cascada, porque la bahia se pinta
+despues y taparia el texto si fuera antes.
+
+**Que se fue para pagarla.** Con `graph (the pages)` en 116 986 de 117 000 B la fila no entraba, y el cap no se
+mueve: se borro el disco del pot MASTER de v3.4.10 (anillo de 280 grados y cifra, 1,5 s), una superposicion de un
+momento en el mismo modulo. El pot sigue diciendo su nivel en la tarjeta MASTER y en el pie.
 
 Capturas: `docs/fase3_visual/home15_{before,after}.png` y `home25_{before,after}.png` (renderer host, AMBER).
 Barrido: 230 pantallas x 27 paletas, 0 avisos de lint, 0 desalineaciones en 4 497 540 medidas.

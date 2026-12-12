@@ -2436,23 +2436,6 @@ static void ui_draw_page(uint32_t counting)
             ui.preset_pop_ms = 0;
             graph_invalidate();
         }
-        /* (FASE 3 VISUAL v3.4.10) THE MASTER POT'S DISC, 1.5 s, over the page it interrupts. It is 62 x 62 in the
-         * panel's lower right, so the cards, the header and the footer stay in sight, and it paints itself only
-         * while its window is open: a frame without it costs one compare. When it ends the panel is painted
-         * again in this same frame, so the disc leaves no ring behind on a page whose signature did not move. */
-        if (master_drawn_q12 == 0xFFFFu)                     /* the first frame: the boot level is not a move */
-            master_drawn_q12 = song.master_q12;
-        else if (song.master_q12 != master_drawn_q12) {      /* the pot wrote a new level: raise the disc */
-            master_drawn_q12 = song.master_q12;
-            ui.master_pop_ms = fm1_ms ? fm1_ms : 1u;
-            ui.master_pop_v = song.master_q12;
-        }
-        if (ui.master_pop_ms && (uint32_t)(fm1_ms - ui.master_pop_ms) < 1500u) {
-            graph_master_disc();
-        } else if (ui.master_pop_ms) {
-            ui.master_pop_ms = 0;
-            graph_invalidate();
-        }
     }
     if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {     /* the second message (ui_notices) */
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);

@@ -2611,22 +2611,15 @@ static void sound_name(const track_t *t, char *b);      /* ui_draw.c's, included
 static void home_id(int32_t x, int32_t y, int32_t chip)
 {
     const track_t *t = TSEL;
-    char a[20], b[30];
-    uint16_t bg = chip ? ux_mix(T_SURF, T_BG, 62) : T_SURF;
+    char a[20];
+    uint16_t bg = chip ? ux_mix(T_SURF, T_BG, 62) : T_SURF;   /* what the anti-aliasing lands on */
     sound_name(t, a);
-    if (!a[0])
-        str_cpy(a, "NO SOUND", sizeof a);
-    str_cpy(b, "TRK ", sizeof b);
-    fmt_int(b + 4, (int32_t)song.sel + 1);
-    str_cat(b, sizeof b, " ");
-    str_cat(b, sizeof b, ENGINES[t->eng_req % NENGINES]->name);
-    str_cat(b, sizeof b, " ");
-    fmt_int(b + str_len(b), (int32_t)song.g[G_BPM]);
-    str_cat(b, sizeof b, " BPM");
     if (chip)
         cv_rrect(x - 5, y - 3, 160, 32, 3, bg, T_LINE);
-    cv_text(x, y, &AF_M, a, T_THEME);
-    cv_text(x, y + 17, &AF_S, b, T_DIM);
+    cv_text(x, y, &AF_M, a, T_THEME);                    /* the title: the preset's name */
+    cv_num_r(x + 30, y + 17, &AF_S, (int32_t)song.sel + 1, "TRK ", T_DIM, bg);
+    cv_text(x + 58, y + 17, &AF_S, ENGINES[t->eng_req % NENGINES]->name, T_DIM);
+    cv_num_r(x + 152, y + 17, &AF_S, (int32_t)song.g[G_BPM], "BPM ", T_TEXT, bg);
 }
 static __attribute__((noinline)) void graph_ecosys(void)
 {

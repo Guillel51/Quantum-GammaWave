@@ -2344,10 +2344,6 @@ static int shot_main(int argc, char **argv)
         else if (!strcmp(argv[k], "FILT")) song.g[G_RFILT] = (int16_t)v;
         else if (!strcmp(argv[k], "WIDE")) song.g[G_RWIDE] = (int16_t)v;
         else if (!strcmp(argv[k], "TYPE")) song.g[G_RTYPE] = (int16_t)v;
-        else if (!strcmp(argv[k], "MASTER")) {
-            ui.master_pop_v = (uint16_t)(clamp(v, 0, 100) * MASTER_FULL / 100);
-            ui.master_pop_ms = fm1_ms ? fm1_ms : 1u;
-        }
     }
     draw(s);
     snprintf(nm, sizeof nm, "%s_%s.ppm", argv[3], argv[4]);

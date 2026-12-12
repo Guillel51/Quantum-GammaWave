@@ -6193,40 +6193,6 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
 }
-/* (FASE 3 VISUAL) THE DISC'S 280 DEGREES, 57 POINTS OF (dx, dy) AT RADIUS 19: from 130 deg round the top to
- * 50 deg, the gap at the bottom where the figure sits. A table, not a sine call per point: the arc is 114 bytes
- * and five hundred bytes of arithmetic the panel does not pay for. */
-static const int8_t MASTER_ARC[114] = {
-    -11,-13, -12,-12, -13,-11, -14,-10, -15,-8, -15,-7, -16,-6, -16,-4, -17,-3,
-    -17,-1, -17,0, -17,1, -17,3, -16,4, -16,6, -15,7, -15,9, -14,10,
-    -13,11, -12,12, -11,13, -10,14, -9,15, -7,15, -6,16, -4,16, -3,17,
-    -1,17, 0,17, 1,17, 3,17, 4,16, 6,16, 7,15, 9,15, 10,14,
-    11,13, 12,12, 13,11, 14,10, 15,9, 15,7, 16,6, 16,4, 17,3,
-    17,1, 17,0, 17,-1, 17,-3, 16,-4, 16,-6, 15,-7, 15,-8, 14,-10,
-    13,-11, 12,-12, 11,-13,
-};
-static __attribute__((noinline)) void graph_master_disc(void)
-{
-    int32_t v = clamp((int32_t)ui.master_pop_v, 0, MASTER_FULL);
-    int32_t pct = v * 1000 / MASTER_FULL, i, seg;
-    int32_t box = 52, x0 = 186, y0 = 142, cx = 26, cy = 26;
-    char b[8];
-    seg = pct * 57 / 1000;
-    cv_begin((uint32_t)box, (uint32_t)box, ux_mix(ux_mix(T_BG, T_SURF, 62), T_THEME, 8));   /* the chip's face
-                                                            * carries the veil and the palette's breath; the ring
-                                                            * and the figure are what the eye reads */
-    for (i = 0; i <= 56; i++) {
-        int32_t on = i <= seg;
-        cv_rect(cx + MASTER_ARC[i * 2], cy + MASTER_ARC[i * 2 + 1], 2, 2,
-                on ? (i > 47 ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 40));
-    }
-    fmt_int(b, (pct + 5) / 10);                            /* the figure alone, in the middle of the ring: the label
-                                                            * would sit on the arc's own ends, and the pot that
-                                                            * raised it says the rest */
-    cv_text_cw(0, box, 20, &AF_S, b, T_TEXT);
-    cv_blit(x0, y0);
-}
-
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
