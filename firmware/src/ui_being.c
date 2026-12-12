@@ -2618,11 +2618,11 @@ static void home_id(int32_t x, int32_t y, int32_t chip)
         cv_rect(x - 5, y - 3, 160, 32, bg);           /* square: the bay's rim is already 5 px away */
     cv_text(x, y, &AF_M, a, T_THEME);                    /* the title: the preset's name */
     cv_num_r(x + 30, y + 17, &AF_S, (int32_t)song.sel + 1, "TRK ", T_DIM, bg);
-    /* (v3.4.10) THE ENGINE GETS THE ROOM BETWEEN THE TRACK AND THE BPM, AND NOT MORE. It sat at a fixed x + 58,
+    /* (v3.4.11) THE ENGINE GETS THE ROOM BETWEEN THE TRACK AND THE BPM, AND NOT MORE. It sat at a fixed x + 58,
      * so a name longer than six glyphs (DIGITAL) ran into the BPM, which is right-aligned at x + 152. The field now
-     * starts at the track's own right edge and is clipped to 64 px: the widest name the store has is seven glyphs
-     * (~55 px), so nothing is cut today, and a longer one ends in an ellipsis before the BPM instead of crossing it. */
-    cv_text_fit(x + 36, y + 17, &AF_S, ENGINES[t->eng_req % NENGINES]->name, T_DIM, bg, 64);
+     * ends at a fixed edge (x + 100) and grows towards the track: the widest name the store has is seven glyphs
+     * (~55 px), so nothing is cut today, and a longer one grows towards the track, never towards the BPM. */
+    cv_text_r(x + 100, y + 17, &AF_S, ENGINES[t->eng_req % NENGINES]->name, T_DIM, bg);
     cv_num_r(x + 152, y + 17, &AF_S, (int32_t)song.g[G_BPM], "BPM ", T_TEXT, bg);
 }
 static __attribute__((noinline)) void graph_ecosys(void)
