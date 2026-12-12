@@ -141,7 +141,7 @@ static void crash_hold(uint32_t ms)
 static void crl(char *b, uint32_t y) __attribute__((noinline));
 static void crl(char *b, uint32_t y)
 {
-    crl(b, y);
+    draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
 }
 static void crash_page(const fm1_crash_t *c, uint32_t page)
 {

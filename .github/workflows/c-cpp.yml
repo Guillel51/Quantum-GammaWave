@@ -123,6 +123,14 @@ jobs:
           path: tests/ui_pixels.txt
           if-no-files-found: error
 
+      # (v3.4.12) A FUNCTION THAT ONLY CALLS ITSELF. v3.4.5 shipped `crl(b, y) { crl(b, y); }` as the crash
+      # report's line drawer: the compiler accepted it, nothing drew the crash page, and on the unit a fault
+      # would have re-entered it until the stack ran out -- a crash screen that can never appear, which reads
+      # as a plain reset. The test is source analysis: a body that is one call to its own name with its own
+      # parameters, in order. It fails on that commit's main.c and passes on this one.
+      - name: a function that only calls itself
+        run: python3 tests/no_self_call_test.py
+
       # The external-reader verifier: a simulated chip with a clean pair and every way a dump lies.
       - name: external SPI dump verifier
         run: python3 tests/spi_dump_test.py

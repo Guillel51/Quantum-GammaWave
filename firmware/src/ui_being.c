@@ -2721,9 +2721,12 @@ static __attribute__((noinline)) void graph_ecosys(void)
                 sel ? T_RAISE : T_BG, T_BG);
         gw_hbar(x + 2, y + 14, w - 4, 4, 3, muted ? 0 : en[c], 72);   /* (v1.9) no floor: silence reads as silence */
     }
-    home_id(14, 5, 1);                                /* (v3.4.11) HOME 1/5: who this screen belongs to, on the
-                                                       * upper bay's dark top and over it, so nothing it says is
-                                                       * erased by the waterfall drawn below */
+    /* (v3.4.12) NO IDENTITY CHIP ON HOME 1/5. The chip the last version put at (14, 5) landed inside the forge
+     * bay's own rect (8, 2, 224, 61): its 160 x 32 plate covered the top of the waterfall and the mod curve, and
+     * the graph was drawn straight through "BPM 124". Nothing it said was new here -- the header already carries
+     * the track digit (1) and the tempo (124), and the footer carries the engine and the preset's name -- so on
+     * this screen it was a second copy sitting on the picture. The row stays on HOME 2/5, which has its own band
+     * for it (graph_home_viz) and no graph under it. */
 }
 
 /* ============================================================================

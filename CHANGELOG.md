@@ -1,3 +1,15 @@
+## v3.4.12 — la pantalla de crash vuelve a dibujarse, y HOME 1/5 deja de tapar su gráfica
+
+crash: `crl()` se llamaba a sí misma desde v3.4.5 (`crl(b, y);`), así que la página de crash nunca podía
+dibujarse: en la unidad, cualquier fallo volvía a entrar hasta agotar la pila y el resultado se veía como un
+reseteo normal, sin motivo en pantalla. Ahora dibuja la línea, y `tests/no_self_call_test.py` falla si vuelve a
+aparecer una función cuyo cuerpo es sólo una llamada a sí misma (probado contra el main.c de v3.4.11: falla).
+
+home: el chip de identidad de HOME 1/5 estaba en (14, 5), dentro del rect de la bahía (8, 2, 224, 61): tapaba
+la parte alta de la cascada y su curva, y la gráfica se dibujaba a través de "BPM 124". Se quita de esa
+pantalla: la cabecera ya lleva la pista y el tempo, y el pie el motor y el preset. La fila sigue en HOME 2/5,
+que tiene su propia banda y ninguna gráfica debajo.
+
 ## v3.4.11 — HOME 1/5: el motor ya no se cruza con el BPM
 
 home: en la fila de identidad de HOME 1/5, el nombre del motor estaba en una x fija y un nombre largo (DIGITAL, siete
