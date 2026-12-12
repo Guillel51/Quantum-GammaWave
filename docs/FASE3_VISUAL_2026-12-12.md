@@ -35,6 +35,35 @@ hueco de 17 filas (y-2 .. y+10), asi que no mueve ni tapa nada.
 Medido en host: la fila de T1 en AMBER; las otras cuatro quedan igual. El cambio no toca el DSP ni el dibujo de
 ningun otro estado.
 
+## El control comun de las paginas FX (v3.4.9)
+
+DELAY, CHORUS, M-WIDE y MASTER compartian la tarjeta de `draw_column` (placa, etiqueta, valor grande) y una barra
+de 3 px para el valor: la barra no decia donde estaba el knob ni cuanto recorrido le quedaba, y las cuatro paginas
+se leian como cuatro listas de numeros. Ahora las cuatro visten el mismo control: el degradado (tres bandas que se
+calientan hacia la lectura, frias arriba) y el indicador de posicion (nueve celdas encendidas hasta el valor y la
+tapa blanca justo donde esta el knob). La placa, la etiqueta y el valor son los de siempre; lo que agrega la
+pagina es el indicador.
+
+No mide nada nuevo. El control usa el mismo `ratio` que ya calculaba la barra, `(valor - min) * 1000 / (max -
+min)`: una pagina en silencio dibuja un cuadro quieto, y ninguna de las cuatro cambia lo que el motor lee o
+escribe. La pregunta de que paginas lo visten y su cuerpo viven en `firmware/src/ui_graph.c`, asi que el coste
+cae en `graph (the pages)`, el modulo de esas cuatro paginas; `draw_column` solo paga la llamada.
+
+El primer corte copiaba ademas la tarjeta entera en `ui_graph.c` y costo 666 B: `graph (the pages)` acabo en
+117 212 B, 212 por encima de su cap de 117 000. Ese corte no se publico. El segundo se quedo con lo que falta
+sobre la tarjeta que ya existe.
+
+Medido en el ELF de CI (clase AC791N, `target build` del run 48949151820 y su predecesor):
+
+| | antes (v3.4.8) | despues (v3.4.9) |
+|---|---|---|
+| `graph (the pages)` | 116 546 B | **116 764 B** (+218, 236 bajo el cap de 117 000) |
+| `ui (the rest)` | 132 590 B | 132 624 B (+34, bajo el cap de 132 800) |
+| XIP imagen | 577 520 B | **577 776 B** (6 530 libres) |
+| RAM `.data + .bss` | 852 + 92 680 B | igual |
+
+Nada de esto es una lectura de una FM-1: es el enlazador de CI sobre el codigo de este commit.
+
 ## Pendiente para los proximos cortes (en orden)
 
 1. HOME 1/5 y 2/5: jerarquia del titulo, pista, motor, preset y BPM; el sistema orbital con mas volumen.
