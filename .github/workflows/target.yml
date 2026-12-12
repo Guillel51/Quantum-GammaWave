@@ -166,7 +166,8 @@ jobs:
           # que ui solo paga la llamada. Medido en el ELF del run 48947356535: XIP 577 520 -> 577 792 B con el primer
           # corte (que copiaba la tarjeta entera y puso graph 212 B por encima de su tope); este corte mueve el cuerpo
           # al modulo de las paginas, y (v3.4.10) el disco de 1,5 s del pot MASTER. Medido en el ELF del run
-          # 48965677971: XIP 577 520 -> 578 260 B (6 046 libres) y `graph (the pages)` 116 116 -> 116 986 B, **14 B
+          # 48965677971: XIP libre 6 248 -> 5 360 B (888 de los 870 del codigo y su alineacion) y `graph (the pages)`
+          # 116 116 -> 116 986 B, **14 B
           # por debajo** de su cap de 117 000; `ui (the rest)` 132 658, bajo su cap de 132 800, y RAMTEXT con 8 596 B
           # de alcance sobre los 8 192 que pide. El corte que sobraba se borro: una cola de reverb escrita dos veces
           # (58 lineas para la misma imagen que ui_tech.c ya dibujaba). El intercambio es identidad visual por 870 B
