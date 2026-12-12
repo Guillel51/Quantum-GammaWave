@@ -6195,59 +6195,6 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
 }
-/* (FASE 3 VISUAL v3.4.10) THE REVERB'S TAIL, IN PERSPECTIVE. REVERB and REVERB 2 fell through to the generic
- * plate and said nothing about the bus under their four knobs. Both draw the room the delay already draws
- * (dly_room: two rails closing on a point and a floor) and the tail inside it, read from the values the DSP runs:
- *
- *   SIZE  how far the tail reaches and how many rings it still has,
- *   PRE   the air before the first ring: the dry hit leaves and the tail starts that far in,
- *   DAMP  how fast the far rings go dim,
- *   FILT  the colour the tail takes (the same token the bus uses, warmed with tone),
- *   MOD   the sideways drift of every ring, RATE its speed: the tail breathes, it does not snap,
- *   WIDE  how far apart the two sides of each ring stand,
- *   TYPE  SPRING draws the tail as a coil; the other models draw rings.
- *
- * One room call and one bead per ring: it costs what the delay's picture costs, and the module that owns these
- * pages does not pay for a second drawing library. Nothing is random and nothing moves with MOD at zero. */
-static __attribute__((noinline)) void graph_reverb_tail(const track_t *t, uint16_t c)
-{
-    int32_t size, pre, damp, filt, mod, rate, wide, spring, k, n;
-    int32_t cy = graph_ht / 2, x0 = PANEL_X0 + 10, vx = PANEL_X0 + PANEL_W - 12, reach;
-    uint32_t ph;
-    (void)t;
-    size = clamp((int32_t)song.g[G_RSIZE], 0, 127);
-    pre = clamp((int32_t)song.g[G_RPRE], 0, 127);
-    damp = clamp((int32_t)song.g[G_RDAMP], 0, 127);
-    filt = clamp((int32_t)song.g[G_RFILT], 0, 127);
-    mod = clamp((int32_t)song.g[G_RMOD], 0, 127);
-    rate = clamp((int32_t)song.g[G_RRATE], 0, 127);
-    wide = clamp((int32_t)song.g[G_RWIDE], 0, 127);
-    spring = song.g[G_RTYPE] == 1;
-    reach = (vx - x0) * (50 + size * 50 / 127) / 100;
-    ph = (uint32_t)ui.frame * (2048u + (uint32_t)rate * 96u);
-    dly_room(cy, x0, vx, reach, c);
-    cv_rect(x0 - 5, cy - 5, 2, 10, ux_mix(T_BG, T_TEXT, 78));      /* the dry hit the bus is fed */
-    cv_line_t(x0 - 3, cy, x0 + reach * pre / 560, cy, ux_mix(T_BG, T_TEXT, 26), 1);   /* PRE: the air */
-    n = 3 + size * 5 / 127;
-    for (k = 1; k <= n; k++) {
-        int32_t tn = k * 1000 / (n + 1), f = 1000 - tn * 860 / 1000;
-        int32_t x = x0 + reach * (pre * 300 / 127 + tn * (1000 - pre * 300 / 127) / 1000) / 1000;
-        int32_t spr = (wide + 1) * 26 * f / 1000;                  /* WIDE: the ring's two sides apart */
-        int32_t wob = mod ? (int32_t)(((int64_t)sine_i(ph + (uint32_t)k * 0x08000000u) * mod) >> 15) : 0;
-        int32_t lv = 46 + (1000 - tn) * 40 / 1000 - damp * tn * 34 / 127000;
-        uint16_t col = ux_mix(T_BG, ux_mix(c, T_TEXT, 24 + filt * 30 / 127), lv > 10 ? lv : 10);
-        x += wob * f / 1400;
-        if (spring) {                                              /* SPRING: one coil, the ring's bead at its turn */
-            cv_line_t(x, cy, x, cy + (k & 1 ? spr : -spr) * 3 / 2, col, 1);
-            cv_rect(x, cy + (k & 1 ? spr : -spr) * 3 / 2, 2, 2, ux_mix(col, T_TEXT, 40));
-        } else {
-            dly_bead(x, cy - spr / 3, 1 + f / 420, col, 0);        /* the ring, seen edge on */
-            dly_bead(x, cy + spr / 3, 1 + f / 420, ux_mix(col, T_BG, 40), 0);
-            cv_rect(x, cy - spr / 3, 1, spr * 2 / 3 + 1, ux_mix(T_BG, col, 30));   /* the grain between them */
-        }
-    }
-}
-
 /* (FASE 3 VISUAL) THE DISC'S 280 DEGREES, 57 POINTS OF (dx, dy) AT RADIUS 19: from 130 deg round the top to
  * 50 deg, the gap at the bottom where the figure sits. A table, not a sine call per point: the arc is 114 bytes
  * and five hundred bytes of arithmetic the panel does not pay for. */
@@ -6780,11 +6727,6 @@ static __attribute__((noinline)) void draw_graph(void)
             graph_colony(t, dx_ui_lane);
             break;
         default:
-            if (str_eq(pg->title, "REVERB") || str_eq(pg->title, "REVERB 2")) {
-                cv_oy = 0;
-                graph_reverb_tail(t, c);   /* (FASE 3 VISUAL) the bus's tail and its diffusion, in perspective */
-                break;
-            }
             if (str_eq(pg->title, "MASTER") || str_eq(pg->title, "STEREO M/S")) {
                 graph_master();
                 break;

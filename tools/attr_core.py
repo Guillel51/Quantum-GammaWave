@@ -34,7 +34,13 @@ sys.path.insert(0, str(ROOT / "tools"))
 import budget  # noqa: E402  (the tool's own symbol reader and module map)
 import memmap  # noqa: E402
 
-SRC = sorted((ROOT / "firmware" / "src").glob("*.c")) + sorted((ROOT / "firmware" / "hal").glob("*.h"))
+# (v3.4.10) THE HEADERS COME FIRST, AND `src/*.h` IS ONE OF THEM. The list held only `src/*.c` and `hal/*.h`, so a
+# `static` helper defined in `src/core.h` had no definition to find and the loose scan matched its first CALL site
+# instead -- `if (!drum_from_perc(...)) {` in upreset.c reads as a definition -- and the report blamed two source
+# files for 56 B they do not define (`drum_from_perc` 38 B, `trk_index` 18 B). A header is where a static helper
+# lives; scanning it before the units that include it is what makes the answer true.
+SRC = (sorted((ROOT / "firmware" / "src").glob("*.h")) + sorted((ROOT / "firmware" / "src").glob("*.c")) +
+       sorted((ROOT / "firmware" / "hal").glob("*.h")))
 
 
 def definitions(sources, names):
