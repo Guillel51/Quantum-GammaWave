@@ -1,3 +1,7 @@
+## v3.4.8 — home: la fila activa de MIXER es una placa elevada (fase 3 visual, primer corte)
+
+home: la fila activa de MIXER es una placa elevada (fase 3 visual, primer corte)
+
 ## v3.4.7 — Los dos avisos del compilador que quedaban: inicializadores de mas y `pa`/`pb` sin escribir.
 
 **`PD` y `PE` inicializaban un elemento de mas.** `param_desc_t` tiene seis campos desde que el puntero de unidad
