@@ -2615,7 +2615,7 @@ static void home_id(int32_t x, int32_t y, int32_t chip)
     uint16_t bg = chip ? ux_mix(T_SURF, T_BG, 62) : T_SURF;   /* what the anti-aliasing lands on */
     sound_name(t, a);
     if (chip)
-        cv_rrect(x - 5, y - 3, 160, 32, 3, bg, T_LINE);
+        cv_rect(x - 5, y - 3, 160, 32, bg);           /* square: the bay's rim is already 5 px away */
     cv_text(x, y, &AF_M, a, T_THEME);                    /* the title: the preset's name */
     cv_num_r(x + 30, y + 17, &AF_S, (int32_t)song.sel + 1, "TRK ", T_DIM, bg);
     cv_text(x + 58, y + 17, &AF_S, ENGINES[t->eng_req % NENGINES]->name, T_DIM);
