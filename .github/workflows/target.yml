@@ -168,6 +168,9 @@ jobs:
           # al modulo de las paginas, y (v3.4.10) la fila de identidad de HOME 1/5 y 2/5. Medido en el ELF del run
           # 48979447774: la ventana de la app queda en 580 008 de 585 728 B (**5 720 libres**, 528 menos que la
           # referencia de 6 248, y por eso la autorizacion es 888) y la imagen en 577 900 B con 6 406 libres;
+          # (v3.4.13) core + unattributed queda en 60 392 de 60 400 B: entra, con 8 B de aire, y el +24 sobre el
+          # baseline (60 368) es lo que cuesta el reporte de crash que ahora se puede leer (CR_K_HANG, region del
+          # PC, id del incidente, cuerpo de crl() en vez de la recursion). Se declara aqui, no se mueve el cap.
           # (v3.4.11) la fila de identidad de HOME 1/5 alinea el motor a la derecha de su campo (x+100) en vez de
           # ponerlo en una x fija: 116 116 -> 116 998 B, **2 B por debajo** de su cap de 117 000, y el +882 se
           # declara aqui con 883 porque el gate pide el numero que se come, no el que queda.
@@ -178,7 +181,7 @@ jobs:
           # aqui, no escondido.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=956 --allow-growth "fx + slicer=54" --allow-growth "ui (the rest)=68" \
-            --allow-growth "graph (the pages)=883"
+            --allow-growth "graph (the pages)=883"             --allow-growth "core + unattributed=24"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
