@@ -750,9 +750,11 @@ static const page_t PAGES[] = {
     {"SCENES", FAM_LFO, SC_TRACK, GR_SCENES, {G_MSCP, G_MSCA, G_MSCB, G_MSCG}},   /* (FASE 6) four scenes of this
                                        * track's sound and the position between A and B (morph.c) */
     {"FX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_CHOR, P_DLY, P_REV}},
-    {"BUSES", FAM_FX, SC_GLOBAL, GR_FX_BUSES, {0xFF, G_DMIX, G_RSIZE, G_CDEPTH}},   /* (6.1) the routing console:
+    {"BUSES", FAM_FX, SC_GLOBAL, GR_FX_BUSES, {G_CSTER, G_DMIX, G_RSIZE, G_CDEPTH}},   /* (FASE 3 VISUAL) the empty
+                                     * plate was KNOB 1 of the console: the chorus stereo belongs to the same buses */   /* (6.1) the routing console:
                                      * KNOB 1 the link, 2..4 its parameters (page_desc) */
-    {"DIST", FAM_FX, SC_TRACK, GR_NONE, {P_DIST, P_DTYPE, P_DTONE, 0xFF}},   /* JIANT: the drive's type and tone */
+    {"DIST", FAM_FX, SC_TRACK, GR_NONE, {P_DIST, P_DTYPE, P_DTONE, P_LEVEL}},   /* (FASE 3 VISUAL) the fourth card
+                                     * was a "--": the level that drive feeds */   /* JIANT: the drive's type and tone */
     {"AUTO PAN", FAM_FX, SC_TRACK, GR_NONE, {P_APDEP, P_APRATE, P_APSYNC, P_APWAVE}},   /* (JIANT 0.6.9) the track's pan swung */
     {"DLY", FAM_FX, SC_GLOBAL, GR_DLY, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},      /* (FASE 7) GR_DLY: the echo train
                                      * its own four knobs make. GR_NONE fell through to the generic plate -- four
