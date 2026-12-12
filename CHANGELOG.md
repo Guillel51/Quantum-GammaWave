@@ -1,3 +1,9 @@
+## v3.4.11 — HOME 1/5: el motor ya no se cruza con el BPM
+
+home: en la fila de identidad de HOME 1/5, el nombre del motor estaba en una x fija y un nombre largo (DIGITAL, siete
+letras) se cruzaba con el BPM. Ahora el motor empieza en el borde derecho de TRK y se recorta a 64 px, y el BPM se
+queda alineado a la derecha: con los dieciseis motores del store no se corta ninguno y ninguno se cruza.
+
 ## v3.4.10 — HOME 1/5 y 2/5 con su identidad y la etapa 2 de FX (fase 3 visual)
 
 home: HOME 1/5 y 2/5 dicen quien es la pantalla (el preset en AF_M y debajo TRK, motor y BPM en AF_S); DIST y BUSES dejan de tener una tarjeta `--` (LEVEL y el STEREO del chorus). La cola de REVERB y REVERB 2 ya estaba dibujada en `ui_tech.c` y se conserva: la copia que escribi en este corte se borro al ver que era la misma imagen. Y `tools/attr_core.py` lee los headers de `firmware/src` antes que los `.c`, asi que los 38 B de `drum_from_perc` y los 18 B de `trk_index` se atribuyen a `core.h` y no a `upreset.c` ni a `midi_control.c`

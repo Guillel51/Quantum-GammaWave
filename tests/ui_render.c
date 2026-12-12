@@ -2344,6 +2344,7 @@ static int shot_main(int argc, char **argv)
         else if (!strcmp(argv[k], "FILT")) song.g[G_RFILT] = (int16_t)v;
         else if (!strcmp(argv[k], "WIDE")) song.g[G_RWIDE] = (int16_t)v;
         else if (!strcmp(argv[k], "TYPE")) song.g[G_RTYPE] = (int16_t)v;
+        else if (!strcmp(argv[k], "ENG")) TSEL->eng_req = (uint8_t)v;   /* the engine the identity row names */
     }
     draw(s);
     snprintf(nm, sizeof nm, "%s_%s.ppm", argv[3], argv[4]);
