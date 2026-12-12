@@ -159,6 +159,11 @@ int main(void)
     eq_s("a PC outside both windows says ?", cr_pc_region(0x08000000u), "?");
     eq_s("no PC says N/A, never a zero address", cr_pc_region(0u), "N/A");
     {
+        fm1_crash_t hang = rec(1u, 0u, 0u, 0u);
+        hang.vec = 0xFFFFFFFFu;                      /* what the boot log writes for a watchdog reset */
+        eq_s("a watchdog record is a hang, not 'no cause bits'", cr_kind_name(cr_kind(&hang)), "HANG (WDT)");
+    }
+    {
         fm1_crash_t a = rec(1u, 0x02001234u, 0u, 0u), b2 = a;
         eq_u("the same record has one id", cr_incident(&a), cr_incident(&b2));
         b2.pc = 0x02001238u;                          /* four bytes on: a different fault site */

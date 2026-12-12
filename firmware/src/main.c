@@ -158,14 +158,9 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
     draw_text_line(0, 4, 240, &AF_M, page ? "BRANCH TRACE" : b, UI_CRASH_INK, UI_CRASH_BG, 1);
     y = 28u;
     if (!page) {
-        /* (v3.4.13) A WATCHDOG RESET IS A HANG, NOT A FAULT WITH NOTHING FLAGGED. The boot log writes one
-         * record for it with vec = 0xFFFFFFFF and no PC; the page said "NO CAUSE BITS", which reads like a
-         * fault the debug unit could not name. It says HANG now, and the fields it cannot have say N/A. */
-        if (c->vec == 0xFFFFFFFFu) {
-            d = ap(b, "CAUSE HANG (WDT)");
-        } else {
-            d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
-        }
+        /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page
+         * has one line here and the console says the same word. */
+        d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
         crl(b, y); y += 18u;
         d = ap(b, "VEC "); *d++ = "0123456789ABCDEF"[(c->vec >> 4) & 15u];
         *d++ = "0123456789ABCDEF"[c->vec & 15u]; *d++ = ' '; d = ap(d, cr_vec_name(c->vec));
@@ -180,7 +175,7 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); apx(d, c->dbg);
         crl(b, y); y += 18u;
         d = ap(b, "SP   ");
-        if (c->sp) apx(d, c->sp); else ap(d, "N/A");
+        if (c->sp) apx(d, c->sp); else ap(d, "-");
         crl(b, y); y += 18u;
         fm1_stk_report(&u, &us, &s, &ss);
         d = ap(b, "STK "); d = api(d, (int32_t)s); d = ap(d, "/"); d = api(d, (int32_t)ss);
@@ -191,7 +186,7 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         crl(b, y); y += 18u;
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
-        d = ap(b, "ID "); d = apx(d, cr_incident(c)); d = ap(d, " RST "); ap(d, cr_reset_name(c->reset));
+        d = ap(b, "ID"); d = apx(d, cr_incident(c)); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
         crl(b, y); y += 18u;
         if (c->nested) {
             d = ap(b, "REPORT FAULTED "); api(d, (int32_t)c->nested);
