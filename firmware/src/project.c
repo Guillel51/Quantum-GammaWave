@@ -2048,11 +2048,11 @@ static uint32_t __attribute__((noinline)) persist_hash(const void *b, uint32_t n
         h = (h ^ q[i]) * 16777619u;
     return h;
 }
-static uint32_t persist_sig_of(const persist_t *p)
+static uint32_t __attribute__((noinline)) persist_sig_of(const persist_t *p)
 {
     return persist_hash(p, (uint32_t)sizeof *p);   /* one call, never expanded here */
 }
-static void persist_remember(const persist_t *p)
+static void __attribute__((noinline)) persist_remember(const persist_t *p)
 {
     persist_sig = persist_sig_of(p);
     persist_pal = p->palette;                  /* the stored code itself: ed_ui_save compares it through
@@ -2061,7 +2061,7 @@ static void persist_remember(const persist_t *p)
 }
 /* the record the last write left, rebuilt on the caller's stack: what settings_poll, ed_menu_save and ed_ui_save
  * compare against. Zeroed first (see above), then exported, exactly as a save would write it. */
-static void persist_now(persist_t *p)
+static void __attribute__((noinline)) persist_now(persist_t *p)
 {
     memset(p, 0, sizeof *p);
     settings_export(p);
