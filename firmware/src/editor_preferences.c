@@ -50,17 +50,13 @@ static uint32_t ed_ui_save(void)
 #if FELUCCA_FLASH
     if (!flash_ok || persist_pending == 2u) return 3;
     if (persist_pending == 1u) return 4;
-    {   /* (v3.4.8) the same record a save would write, hashed by group: no 612 B copy in .bss */
-        persist_t p;
-        persist_now(&p);
-        if (palette_from_stored(persist_pal) != settings.palette) return 3;
+    if (palette_from_stored(persist_saved.palette) != settings.palette) return 3;
 #ifdef FELUCCA_MONITOR
-        if (p.monitor != settings.monitor) return 3;
+    if (persist_saved.monitor != settings.monitor) return 3;
 #endif
 #ifdef FELUCCA_FAVORITES
-        if (persist_hash(&p.favorites, (uint32_t)sizeof p.favorites) != persist_sig_fav) return 3;
+    if (memcmp(&persist_saved.favorites, &favorites, sizeof favorites)) return 3;
 #endif
-    }
     return 0;
 #else
     return 3;

@@ -100,16 +100,7 @@ static uint32_t ed_bk_capture(void)
     if (!proj_pack((project_store_t *)ED_BK_RAW, &proj_scratch)) return 2;
     ed_bk_gen = ++proj_wire_gen;
 #if FELUCCA_FLASH
-    {   /* (v3.4.8) THE SAVED RECORD COMES FROM FLASH. The 612 B .bss copy that used to seed this is gone, and this
-         * is the rare path (a backup asked for by hand), so the record is read back: the fields absent from this
-         * build still survive, and no import runs here -- importing would apply the old settings over the ones
-         * the player has now, which a capture must never do. */
-        persist_t p;
-        if (st_load(OBJ_SETTINGS, &p, (int)sizeof p) > 0)
-            ed_bk_settings = p;
-        else
-            memset(&ed_bk_settings, 0, sizeof ed_bk_settings);
-    }
+    ed_bk_settings = persist_saved;                 /* fields absent from this build survive */
 #else
     memset(&ed_bk_settings, 0, sizeof ed_bk_settings);
 #endif
@@ -217,7 +208,7 @@ static uint32_t ed_bk_commit(void)
         settings_import(&ed_bk_settings, sizeof ed_bk_settings);
         panel_init(); settings_init(); palette_set(settings.palette);
 #if FELUCCA_FLASH
-        persist_remember(&ed_bk_settings); persist_pending = 0;
+        persist_saved = ed_bk_settings; persist_pending = 0;
 #endif
     } else {
         uint32_t b = ed_bk_id - 6u;

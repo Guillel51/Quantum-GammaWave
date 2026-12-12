@@ -36,9 +36,9 @@ static uint32_t ed_menu_save(void)
     if (!flash_ok || persist_pending == 2u) return 3;
     if (persist_pending == 1u) return 4;
     {
-        persist_t p;
-        persist_now(&p);                           /* (v3.4.8) the record as a save would write it, on the stack */
-        return persist_sig_of(&p) != persist_sig ? 3u : 0u;
+        persist_t p = persist_saved;
+        settings_export(&p);
+        return memcmp(&p, &persist_saved, sizeof p) ? 3u : 0u;
     }
 #else
     return 3;

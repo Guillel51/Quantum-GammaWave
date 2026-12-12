@@ -2028,44 +2028,7 @@ static void project_load(uint32_t slot)
 #include "../hal/fm1_flash_id.h"
 #include "settings_persist.c"
 #if FELUCCA_FLASH
-/* (v3.4.8) THE SAVED SETTINGS ARE A FINGERPRINT, NOT A COPY. `persist_saved` was a 612 B copy of the whole
- * record in `.bss`, kept only to answer "did this change since the last write?", and every reader can rebuild the
- * record anyway: `settings_export()` writes the live values into a stack copy, which is the same bytes that would
- * go to flash. What is kept now is the FNV-1a of those bytes (three of them: the record, the palette and the
- * favourites, because ed_ui_save answers for each of those three separately). The copy is never seeded from a
- * stale record: it starts zeroed, so the padding the compiler leaves in the struct is always 0 and the hash is
- * deterministic. Cost: 12 B of .bss instead of 612, and the hash is computed only when the main loop asks
- * (settings_poll, once per pending save; ed_menu_save and ed_ui_save, when the editor applies a value). */
-static uint32_t persist_sig, persist_pal, persist_sig_fav;
-/* (v3.4.8) noinline, as crl() in the crash page: this is the whole firmware in ONE translation unit, so a loop the
- * inliner copies into every caller costs its bytes four times over and perturbs the codegen of files that do not
- * touch the settings at all (the v3.4.8 build grew 596 B of XIP across seven modules that way). One body, called. */
-static uint32_t __attribute__((noinline)) persist_hash(const void *b, uint32_t n)
-{
-    const uint8_t *q = (const uint8_t *)b;
-    uint32_t h = 2166136261u, i;
-    for (i = 0; i < n; i++)
-        h = (h ^ q[i]) * 16777619u;
-    return h;
-}
-static uint32_t __attribute__((noinline)) persist_sig_of(const persist_t *p)
-{
-    return persist_hash(p, (uint32_t)sizeof *p);   /* one call, never expanded here */
-}
-static void __attribute__((noinline)) persist_remember(const persist_t *p)
-{
-    persist_sig = persist_sig_of(p);
-    persist_pal = p->palette;                  /* the stored code itself: ed_ui_save compares it through
-                                                * palette_from_stored(), as it always did */
-    persist_sig_fav = persist_hash(&p->favorites, (uint32_t)sizeof p->favorites);
-}
-/* the record the last write left, rebuilt on the caller's stack: what settings_poll, ed_menu_save and ed_ui_save
- * compare against. Zeroed first (see above), then exported, exactly as a save would write it. */
-static void __attribute__((noinline)) persist_now(persist_t *p)
-{
-    memset(p, 0, sizeof *p);
-    settings_export(p);
-}
+static persist_t persist_saved;
 static uint8_t persist_pending;                 /* 1 requested, 2 waiting after a flash error */
 static uint32_t persist_retry_ms;
 #endif
@@ -2120,7 +2083,7 @@ static void persist_boot(void)                    /* before settings_init / pane
     {
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (settings_import(&p, n)) {
-            persist_remember(&p);
+            persist_saved = p;
             settings_jiant_once(&p);               /* (0.6.81: the saved copy without the mark: saved again later) */
         }
     }
@@ -2150,13 +2113,14 @@ static void settings_poll(void)
     if (!persist_pending || !flash_ok || transport_busy() ||
         (persist_pending == 2u && (uint32_t)(fm1_ms - persist_retry_ms) < 1000u))
         return;
-    persist_now(&p);
-    if (persist_sig_of(&p) == persist_sig) {
+    p = persist_saved;
+    settings_export(&p);
+    if (!memcmp(&p, &persist_saved, sizeof p)) {
         persist_pending = 0;
         return;                                    /* unchanged: no erase cycle */
     }
     if (st_save(OBJ_SETTINGS, &p, sizeof p) == 0) {
-        persist_remember(&p);
+        persist_saved = p;
         persist_pending = 0;
     } else {
         persist_pending = 2;
