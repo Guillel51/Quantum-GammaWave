@@ -14,6 +14,7 @@
 #pragma once
 #include <stdint.h>
 #include "../hal/fm1_crash.h"        /* the record's type only: no register access, so the host tests can build it */
+#include "../hal/fm1_xip.h"         /* (v3.4.13) the two windows the crash report names a PC against */
 
 /* the reset's cause, from P3_RST (hal/fm1_sys.h fm1_boot.p3_rst) */
 enum { CR_RST_POWER = 1u << 0, CR_RST_VDDIO = 1u << 1, CR_RST_WDT = 1u << 2, CR_RST_VCM = 1u << 3,
@@ -118,8 +119,8 @@ static const char *cr_evt_short(uint32_t c)
  * not pretend it does. */
 static const char *cr_pc_region(uint32_t pc)
 {
-    if (pc >= 0x02000000u && pc < 0x02100000u) return "XIP";
-    if (pc >= 0x01C00000u && pc < 0x01C80000u) return "RAM";
+    if (fm1_addr_in_xip(pc)) return "XIP";
+    if (fm1_addr_in_ram(pc)) return "RAM";
     if (pc >= 0x100u) return "OTHER";
     return "N/A";                    /* 0: the record carries no PC (a hang, or a record from an older build) */
 }

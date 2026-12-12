@@ -189,9 +189,9 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
         d = ap(b, "BOOT "); d = api(d, (int32_t)c->count); d = ap(d, "  UP "); d = api(d, (int32_t)c->uptime_ms / 1000);
         d = ap(d, "s  EARLY "); api(d, (int32_t)c->early);
         crl(b, y); y += 18u;
-        d = ap(b, "ID   "); apx(d, cr_incident(c));
-        crl(b, y); y += 18u;
-        d = ap(b, "RESET "); ap(d, cr_reset_name(c->reset));
+        /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
+         * and the two facts belong together -- this run, ended by this reset. */
+        d = ap(b, "ID "); d = apx(d, cr_incident(c)); d = ap(d, " RST "); ap(d, cr_reset_name(c->reset));
         crl(b, y); y += 18u;
         if (c->nested) {
             d = ap(b, "REPORT FAULTED "); api(d, (int32_t)c->nested);
@@ -385,24 +385,15 @@ static void fm1_main(void)
      * pages, same incident id -- before anything else touches the panel. Not shown after a plain power-on or a
      * long-press reset: those did not follow a fault, and a record from days ago is not news. Two consecutive
      * faults before the UI is up (c->early) skip it, so a boot loop cannot spend nine seconds a round on it. */
-    if (fm1_boot.p3_rst & CR_RST_WDT) {
-        /* ONLY THE HANG IS UNAMBIGUOUS. A watchdog reset means the last run stopped without taking a vector,
-         * and the log the block above just wrote says where (stage, page, home, frames drawn). A reset that
-         * follows a fault is SOFT, and so is the one an update asks for, so SOFT is not evidence of anything:
-         * the fault's own pages -- seven seconds, now that they draw again -- are its report, and this boot
-         * screen does not repeat an old one after every power cycle or update. */
-        uint32_t k;
-        for (k = 0; k < FM1_CRASH_LOG; k++) {
-            const fm1_crash_t *h = &fm1_crash_log[k];
-            if (h->magic != FM1_CRASH_MAGIC || h->vec != 0xFFFFFFFFu)
-                continue;
-            crash_page(h, 0u);
-            crash_hold(5000u);
-            crash_page(h, 1u);
-            crash_hold(4000u);
-            lcd_fill(0, 0, 240, 240, T_BG);   /* the splash and the UI draw over a clean panel */
-            break;
-        }
+    /* ONLY THE HANG IS UNAMBIGUOUS. A watchdog reset means the last run stopped without taking a vector, and
+     * the log the block above just wrote (slot 0) says where: stage, page, home, frames drawn. A reset that
+     * follows a fault is SOFT, and so is the one an update asks for, so SOFT is not evidence of anything: the
+     * fault's own two pages are its report, and this screen does not repeat an old one at every power-on. */
+    if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].magic == FM1_CRASH_MAGIC &&
+        fm1_crash_log[0].vec == 0xFFFFFFFFu) {
+        crash_page(&fm1_crash_log[0], 0u);
+        crash_hold(6000u);
+        lcd_fill(0, 0, 240, 240, T_BG);      /* the splash and the UI draw over a clean panel */
     }
     splash_step();
     felucca_init();
