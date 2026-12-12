@@ -312,6 +312,25 @@ static void boot_leds(void)
  * That dead second or two before the animation moved is what the report was about; the timer itself was
  * never the problem. The stages below now paint the splash as they finish, and the deadline is measured
  * from the first pixel, so the same seconds are not then spent again in the timed loop. */
+/* (v3.4.13) ONE WAY INTO UBOOT FROM THE MAIN LOOP. The two paths that leave the loop for the bootloader (OCT- and
+ * OCT+ held five seconds, and the host's own SysEx) painted the same box in the same place, detached the same USB
+ * and waited the same 30 ms before the reset; they were written out twice, in the module with the least room
+ * (`core + unattributed`). Nothing drawn changes: the same label in the same box, the same delays. Only the 20 ms
+ * the host's command waits for its own frame stays a parameter, as it was. */
+static void uboot_from_loop(const char *label, uint32_t wait_ms)
+{
+    fm1_audio_stop();
+    scr_wake_now();
+    lcd_fill(0, 0, 240, 240, T_BG);
+    draw_text_box(0, 110, 240, &AF_M, label, T_THEME, 1);
+    if (wait_ms)
+        fm1_delay_ms(wait_ms);
+    usb_detach();
+    fm1_delay_ms(30);
+    bootguard.pending = 0;                        /* an intentional reset: not a failed boot */
+    fm1_enter_uboot();
+}
+
 static uint32_t spl_t0_us;
 static void splash_step(void)
 {
@@ -533,14 +552,7 @@ static void fm1_main(void)
                     ui.force = 1;
                 }
             } else if (fm1_ms - t0 > 5000u) {
-                fm1_audio_stop();
-                scr_wake_now();
-                lcd_fill(0, 0, 240, 240, T_BG);
-                draw_text_box(0, 110, 240, &AF_M, "UBOOT", T_THEME, 1);
-                usb_detach();
-                fm1_delay_ms(30);
-                bootguard.pending = 0;                  /* intentional reset: not a failed boot */
-                fm1_enter_uboot();
+                uboot_from_loop("UBOOT", 0u);
             }
         }
 #if FELUCCA_OTA
@@ -557,15 +569,7 @@ static void fm1_main(void)
         }
 #endif
         if (usb.uboot_req) {                            /* SysEx F0 22 24 35 7D F7 from the host */
-            fm1_audio_stop();
-            scr_wake_now();
-            lcd_fill(0, 0, 240, 240, T_BG);
-            draw_text_box(0, 110, 240, &AF_M, "UBOOT (USB)", T_THEME, 1);
-            fm1_delay_ms(20);
-            usb_detach();
-            fm1_delay_ms(30);
-            bootguard.pending = 0;
-            fm1_enter_uboot();
+            uboot_from_loop("UBOOT (USB)", 20u);
         }
 #if FELUCCA_CDC
         cdc_task();
@@ -609,6 +613,15 @@ static void fm1_main(void)
     }
 }
 
+/* (v3.4.13) ONE CLEARING LOOP, NOT FOUR. .bss, the pool, the low buffers and the cold RAMTEXT tail were walked by
+ * the same four lines written out four times in the boot. noinline on purpose: a copy per call site is exactly what
+ * this removes, and this runs once, before the first frame, where a call costs nothing. */
+static __attribute__((noinline)) void zero_range(uint32_t *a, uint32_t *b)
+{
+    while (a < b)
+        *a++ = 0;
+}
+
 void fm1_cstart(void)
 {
     uint32_t *s, *d, p3, src, wdt;
@@ -634,16 +647,12 @@ void fm1_cstart(void)
         fm1_enter_uboot();
     }
     fm1_irq_init();
-    for (d = _bss_start; d < _bss_end; d++)
-        *d = 0;
-    for (d = _pool_start; d < _pool_end; d++)
-        *d = 0;
-    for (d = _low_start; d < _low_end; d++)
-        *d = 0;
+    zero_range(_bss_start, _bss_end);
+    zero_range(_pool_start, _pool_end);
+    zero_range(_low_start, _low_end);
     /* (2.5.0) the cold buffers in the RAMTEXT tail: SRAM comes up undefined, so they are cleared here like .bss.
      * 8 976 B, once, on the same path that already clears 312 KiB of pool and 31 KiB of lowbuf. */
-    for (d = _rd_start; d < _rd_end; d++)
-        *d = 0;
+    zero_range(_rd_start, _rd_end);
 #ifdef FELUCCA_BOOT_LZ4                     /* (3.3.40) the boot block packed: tools/bootpack.py measures and writes it */
     {   /* BOOT_LZ4 is [rt_len][data_len][rt_clen][data_clen], four u32, then the two streams; each expands into
          * the RAM it belongs to. The lengths are what the block must come out as, the stream lengths are how the
