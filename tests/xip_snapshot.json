@@ -1,7 +1,7 @@
 {
  "sections": {
   ".boot_blob": 2536,
-  ".bss": 92680,
+  ".bss": 92684,
   ".c1_stacks": 7168,
   ".c1_text": 148,
   ".data": 852,
@@ -12,9 +12,9 @@
   ".ram_text": 3792,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 38552,
-  ".symtab": 55440,
-  ".text": 575092,
+  ".strtab": 38581,
+  ".symtab": 55472,
+  ".text": 575576,
   "NULL": 0
  },
  "symbols": {
@@ -1309,6 +1309,10 @@
   "MAC_LATCH_FOOT": {
    "kind": "OBJECT",
    "size": 24
+  },
+  "MASTER_ARC": {
+   "kind": "OBJECT",
+   "size": 114
   },
   "MENU_CREDITS": {
    "kind": "OBJECT",
@@ -5076,7 +5080,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 18196
+   "size": 18258
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -6658,6 +6662,10 @@
    "kind": "OBJECT",
    "size": 2
   },
+  "graph_master_disc": {
+   "kind": "FUNC",
+   "size": 220
+  },
   "graph_mod": {
    "kind": "FUNC",
    "size": 906
@@ -6952,7 +6960,7 @@
   },
   "gw_draw_forge_bay": {
    "kind": "FUNC",
-   "size": 1826
+   "size": 1828
   },
   "gw_draw_forge_bay.MIX5": {
    "kind": "OBJECT",
@@ -7896,7 +7904,7 @@
   },
   "master_poll": {
    "kind": "FUNC",
-   "size": 60
+   "size": 108
   },
   "mc_cur": {
    "kind": "OBJECT",
@@ -12052,7 +12060,7 @@
   },
   "ui": {
    "kind": "OBJECT",
-   "size": 508
+   "size": 512
   },
   "ui_confirm_keys": {
    "kind": "FUNC",
@@ -12120,7 +12128,7 @@
   },
   "ui_input_frame": {
    "kind": "FUNC",
-   "size": 20862
+   "size": 20896
   },
   "ui_input_frame.fx_oct_prev": {
    "kind": "OBJECT",
