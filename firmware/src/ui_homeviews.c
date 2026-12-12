@@ -309,12 +309,23 @@ static void hv_mix(const track_t *t, uint16_t c)
         uint16_t lc = k == song.sel ? c : T_THEME;
         int32_t lvl = q2->vu > 0 ? (int32_t)((uint32_t)q2->vu * 100u / 32767u) : 0;
         int32_t pk = q2->peak > 0 ? (int32_t)((uint32_t)q2->peak * 100u / 32767u) : 0;
+        /* (FASE 3) THE ROW THE ENCODERS ARE TURNING IS A RAISED PLATE, not just an orange "T1". A lit top face, a
+         * shadowed foot and a three-pixel rail on the left, all with plain rects: the render lint reads a rounded
+         * rect as a cell and would call the numbers sitting on it a spill, which is why the first plate attempt was
+         * taken out. It is drawn before the row's own text, inside the 17-row slot (y-2 .. y+10), so nothing moves. */
+        if (k == song.sel) {
+            cv_rect(12, y - 2, 208, 14, ux_mix(T_RAISE, c, 12));
+            cv_rect(12, y - 2, 208, 1, ux_mix(c, T_TEXT, 30));
+            cv_rect(12, y + 11, 208, 1, ux_mix(T_BG, T_LINE, 65));
+            cv_rect(12, y - 2, 3, 14, c);
+            cv_rect(12, y - 2, 1, 14, ux_mix(c, T_TEXT, 55));
+        }
         str_cpy(b, "T", sizeof b);                      /* one string, so no "T" sits on its own digit */
         fmt_int(b + 1, (int32_t)k + 1);
         cv_text(16, y, &AF_S, b, lc);
         /* the engine it is running: three letters of its own name */
         str_cpy(b, e->name, 4);
-        cv_text(34, y, &AF_S, b, T_DIM);
+        cv_text(34, y, &AF_S, b, k == song.sel ? T_TEXT : T_DIM);
         /* (2026-11-29) the level: nine cells, hot ones lit in the accent, and the block's peak as a tick ON the meter, at
          * the level it reached (trk[].peak, the same number OVERVIEW's cap draws), in the accent when it
          * touched the top. The tick used to sit at one fixed x past the meter (127), so the screen could say
@@ -343,7 +354,7 @@ static void hv_mix(const track_t *t, uint16_t c)
         if (k + 1u < NTRK)
             cv_rect(16, y + 15, 208, 1, ux_mix(T_SURF, T_LINE, 40));
         if (k == song.sel)
-            cv_rect(12, y - 1, 2, 13, c);
+            cv_rect(12, y - 2, 1, 14, ux_mix(c, T_TEXT, 55));   /* the plate's own lit rail (FASE 3) */
     }
     /* the mix itself: its own two peaks, with a scale, as a desk's last look */
     /* (v1.8.3) THE METERS STOP WHERE THE NUMBERS BEGIN. Each bar ran 132 px from x 82 to 214 while its

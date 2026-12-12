@@ -1,0 +1,52 @@
+# Fase 3 — identidad visual: primer corte (2026-12-12)
+
+## Referencias estudiadas (principios, no recursos)
+
+- **JIANT FM / JIANT BYTE** (Juan Jiant, sobre Felucca): esqueleto estable por pagina (cabecera, pestanas, tarjetas
+  de parametros, un dibujo central, pie con seccion/pagina), nombre grande en las paginas sin grafico propio,
+  el pie se expande con el nombre completo y el valor mientras se gira un knob, identidad por motor y por pista
+  (color persistente + motivo), y graficos de efecto que dibujan el comportamiento real (tren de ecos, cola de
+  reverb, traza de chorus, celdas de calor para el nivel). Profundidad en el **dato**, no en el cromo.
+  Fuentes: <https://juanjiant-bit.github.io/JIANT/docs/guide/manual.html>,
+  <https://juanjiant-bit.github.io/JIANT/docs/guide/manual-byte.html>, <https://juanjiant-bit.github.io/JIANT-BYTE/>
+- **Guru-600** (Marc Massé, sobre Felucca): valor grande y legible "desde el otro lado de la sala", un grafico
+  animado por pagina ligado a lo que se edita, editor de escritorio con pestanas. El "anillo de barras" no se
+  pudo verificar en fuente primaria, asi que no se toma como hecho.
+  Fuente: <https://github.com/MarcGoudy/guru-600>
+- Nada de assets, codigo ni graficos de esos proyectos: solo los principios, aplicados al lenguaje Quantum.
+
+## Lo que ya existia (y se conserva)
+
+El firmware ya traia la mayor parte de ese lenguaje desde fases anteriores: `gw_bevel`, `cv_shadow`,
+`ux_ground_rows`, `ux_ground_ramp`, `cv_bevel`, medidores segmentados con punta y ranura (`hv_seg`, `fxb_col`),
+tren de ecos que sigue el repeat que suena (`fx_dly_gen`), cola de reverb alimentada por el retorno medido,
+latch con histeresis para que un bus no parpadee (`fxb_on_hys`), y el barrido de 7 505 frames con lint de
+alineacion. Esta fase no los rehace: los usa.
+
+## Este corte
+
+**HOME > MIXER (4/5): la fila seleccionada es una placa elevada.** Antes la seleccion era un "T1" en color y una
+barra de 2 px. Ahora la fila lleva una cara superior iluminada, un pie en sombra y un raíl de 3 px con su filo
+claro, y el nombre del motor pasa a color de texto. Todo con rectangulos planos (`cv_rect`): el lint de alineacion
+trata un rectangulo redondeado como celda y marcaría el texto que se apoya en el como desbordamiento, que es por
+lo que el primer intento de placa se habia quitado. La placa se dibuja antes que el texto de la fila y vive en el
+hueco de 17 filas (y-2 .. y+10), asi que no mueve ni tapa nada.
+
+Medido en host: la fila de T1 en AMBER; las otras cuatro quedan igual. El cambio no toca el DSP ni el dibujo de
+ningun otro estado.
+
+## Pendiente para los proximos cortes (en orden)
+
+1. HOME 1/5 y 2/5: jerarquia del titulo, pista, motor, preset y BPM; el sistema orbital con mas volumen.
+2. HOME 3/5 (OVERVIEW) y 5/5 (PERFORMANCE): el mismo lenguaje de placa para la fila activa y los indicadores.
+3. EDIT: cabecera con el color y el glifo del motor, distinta por motor, sobre el esqueleto comun.
+4. FX: la placa de la tarjeta con el filo del bloque y el valor grande; quitar las etiquetas `--`.
+5. Capturas por pantalla y por paleta en `docs/`, y la galeria del sitio.
+
+Cada corte: `ui_render --shot` antes/despues, barrido completo (241 pantallas x 27 paletas) con lint, y el ELF
+de CI para XIP/RAM/POOL/LOWBUF/CPU.
+
+## Clase de la evidencia
+
+Imagenes: renderer host (`build/ui_render.exe --shot`), no una unidad fisica. Presupuesto: el `target build`
+de CI de este mismo commit. Nada aqui es una lectura de una FM-1.
