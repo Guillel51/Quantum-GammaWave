@@ -1,3 +1,7 @@
+## v3.4.8 — memoria: los ajustes guardados son una huella de 12 B en lugar de una copia de 612 B en .bss (etapa 3)
+
+memoria: los ajustes guardados son una huella de 12 B en lugar de una copia de 612 B en .bss (etapa 3)
+
 ## v3.4.7 — Los dos avisos del compilador que quedaban: inicializadores de mas y `pa`/`pb` sin escribir.
 
 **`PD` y `PE` inicializaban un elemento de mas.** `param_desc_t` tiene seis campos desde que el puntero de unidad
