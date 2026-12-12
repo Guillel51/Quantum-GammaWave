@@ -449,16 +449,33 @@ static __attribute__((noinline)) void draw_rules(uint32_t y, uint32_t h)
         lcd_rule((uint32_t)(CARD_X(i) + CARD_W), y, 1, h);
 }
 /* full redraw: the strips (header, cards, panel, footer) cover the rest; only the BG between them is filled */
+/* (v3.4.13) THE BODY'S GROUND AROUND THE STRIPS: the same rows of the same ramp the panel's canvas continues
+ * (gfx.c ground_col), so the gaps draw_frame() fills are the gradient and not a flat colour that cuts it. One fill
+ * per run of equal colour, so the SPI pays for the rows, not for the function. */
+static void ground_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+    uint32_t y0 = y, y1 = y + h;
+    while (y0 < y1) {
+        uint16_t c = ground_col((int32_t)(y0 - Y_LABEL), Y_FOOT - Y_LABEL);
+        uint32_t k = y0 + 1u;
+        while (k < y1 && ground_col((int32_t)(k - Y_LABEL), Y_FOOT - Y_LABEL) == c)
+            k++;
+        lcd_fill(x, y0, w, k - y0, c);
+        y0 = k;
+    }
+}
 static __attribute__((noinline)) void draw_frame(void)
 {
     uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h();   /* (MENU > LARGE: tall cards, a strip) */
-    lcd_fill(0, H_HEAD, 240, Y_LABEL - H_HEAD, T_BG);
-    lcd_fill(0, Y_LABEL + ch, 240, gy - Y_LABEL - ch, T_BG);
-    lcd_fill(0, gy + gh, 240, Y_FOOT - gy - gh, T_BG);
-    lcd_fill(0, Y_LABEL, (uint32_t)CARD_X(0), ch, T_BG);
+    ground_rows(0, H_HEAD, 240, Y_LABEL - H_HEAD);               /* the gaps the strips leave, in the body's own
+                                                                  * ramp: same rows, same pixels as the flat fills
+                                                                  * they replace, and one gradient over the body */
+    ground_rows(0, Y_LABEL + ch, 240, gy - Y_LABEL - ch);
+    ground_rows(0, gy + gh, 240, Y_FOOT - gy - gh);
+    ground_rows(0, Y_LABEL, (uint32_t)CARD_X(0), ch);
     for (i = 0; i < 4u; i++)                            /* right of each card */
-        lcd_fill((uint32_t)(CARD_X(i) + CARD_W), Y_LABEL, i < 3u ? (uint32_t)(CARD_X(i + 1u) - CARD_X(i) - CARD_W) :
-                 240u - (uint32_t)(CARD_X(i) + CARD_W), ch, T_BG);
+        ground_rows((uint32_t)(CARD_X(i) + CARD_W), Y_LABEL, i < 3u ?
+                    (uint32_t)(CARD_X(i + 1u) - CARD_X(i) - CARD_W) : 240u - (uint32_t)(CARD_X(i) + CARD_W), ch);
     if (ux.style && !ui.home_viz && !(ui.home && ui.home_view >= HV_OVERVIEW))   /* LINE: the dividers in the
                                                          * gaps. None while the full-screen visualizer is up, nor on
                                                          * HOME's OVERVIEW and SYSTEM (3.0): the card row a rule

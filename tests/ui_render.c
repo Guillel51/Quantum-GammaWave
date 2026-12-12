@@ -4119,6 +4119,11 @@ int main(int argc, char **argv)
         printf("selftest skin_clear: %s\n", n ? "FAIL" : "ok");
         return n ? 1 : 0;
     }
+    if (argc > 2 && !strcmp(argv[1], "--selftest") && !strcmp(argv[2], "ground_ramp")) {
+        int n = test_ground_one_ramp();
+        printf("selftest ground_ramp: %s\n", n ? "FAIL" : "ok");
+        return n ? 1 : 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "--fxicons"))
         return fxicons_main();
     if (argc > 1 && !strcmp(argv[1], "--editpages"))

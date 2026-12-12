@@ -7,12 +7,21 @@ el arranque que sigue a un fallo o a un cuelgue del watchdog (dos páginas, cinc
 depender del puerto serie, y no se muestra tras un encendido normal ni tras un reset por pulsación larga.
 
 crash: el reporte gana lo que faltaba para cotejarlo con un registro: `ID` único del incidente (arranque, PC y
-tiempo en marcha), la región del PC (`XIP`, `RAM`, `OTHER`), `CAUSE HANG (WDT)` para un cuelgue en vez de
-"NO CAUSE BITS", y `SP N/A` cuando el registro no tiene pila que mostrar. Nada inventado: lo que no se capturó
+tiempo en marcha), la región del PC (`XIP`, `RAM`, `?` fuera de las dos ventanas), `CAUSE HANG (WDT)` para un cuelgue en vez
+de "NO CAUSE BITS", y `-` cuando el registro no tiene pila que mostrar. Nada inventado: lo que no se capturó
 se dice.
 
 tests: `crash_report_test.c` comprueba la región, que el id siga al PC y al tiempo en marcha, y que un registro
 sin PC diga N/A. `no_self_call_test.py` sigue cubriendo el caso `crl`.
+
+pantalla: el degradado del cuerpo ya no se corta. El panel dibujaba su rampa dentro de su lienzo (filas 78..199)
+y el relleno de `draw_frame()` dejaba planos los tramos de arriba y de abajo: el degradado terminaba donde
+terminaba el lienzo y el panel quedaba como un cuadro más chico que el área bajo él. Ahora el color de una fila
+es el color de esa fila del cuerpo (`gfx.c ground_col`), y tanto `graph_ground_ramp()` como los rellenos de
+`draw_frame()` lo piden del mismo sitio (`graph_heat()` deja su sombra de bisel encima, sin cambiar la rampa): una sola rampa de `Y_LABEL` a `Y_FOOT`, y el pie aterriza
+en `T_BG` como ya hacía. `graph_ground_ramp()` empieza en la primera fila del lienzo (antes dejaba trece filas
+planas bajo el bisel). Se comprueba en `ui_test` (`test_ground_one_ramp`: cada fila de los dos tramos que rellena
+el marco lleva la rampa de esa fila, y el tramo de arriba y el de abajo no son el mismo color).
 
 pantalla: el parpadeo celeste al cambiar de tema. Las pantallas 3/5, 4/5 y 5/5 dibujan su cuerpo de 240x176 en
 tres ventanas de panel (el lienzo sólo tiene 240x124) y cada una sale por SPI en cuanto se dibuja: al cambiar de

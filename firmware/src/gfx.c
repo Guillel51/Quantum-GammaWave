@@ -1425,6 +1425,23 @@ static void ux_ground_ramp(int32_t x, int32_t y, int32_t w, int32_t h, int32_t n
     }
     gw_dither(x, y + y0, w, h - y0, from, g, pct);
 }
+/* (v3.4.13) THE BODY'S GROUND, AS A FUNCTION OF THE ROW. A page paints its ground in pieces -- the gaps that
+ * draw_frame() fills between the strips and then the panel's own canvas -- and each piece started the ramp over
+ * again at its own top: the gradient broke at every seam, and the panel ended as a lit box standing inside a flat
+ * body. The colour of a row is now the colour OF THE BODY at that row, so the piece that paints it does not
+ * change it. `row` counts from the top of the body and `total` is the body's height; ramp_at's own foot eases the
+ * last fifth back to T_BG, so the ramp lands on the page's colour at the foot instead of stopping above it. */
+static uint16_t ground_col(int32_t row, int32_t total)
+{
+    uint16_t from = T_SURF, to = ux_mix(T_SURF, ux_mix(T_ACCENT, T_TEXT, 12), ux_luma(T_SURF) > 150 ? 8 : 22);
+    if (T_BG == 0x0000u && !ux.bw && !ux.mono) {     /* (3.3.40) on black the two ends would both be black */
+        from = ux_mix(from, T_THEME, 16);
+        to = ux_mix(to, ux_mix(T_THEME, T_ACCENT, 45), 30);
+    }
+    if (row < 0) row = 0;
+    if (row >= total) row = total - 1;
+    return ramp_at(row, total, from, to);
+}
 /* a segmented meter, bottom up: `seg` px blocks with a 1 px gap, the ones under the level
  * lit. The empty blocks are drawn too -- a 16-bit meter always shows its scale. */
 static void gw_seg_v(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lvl, int32_t seg,

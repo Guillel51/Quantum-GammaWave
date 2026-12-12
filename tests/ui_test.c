@@ -2618,6 +2618,58 @@ static int test_skin_clear(void)
     frame();
     return bad;
 }
+/* (v3.4.13) ONE RAMP OVER THE BODY. The strips draw_frame() fills between the cards, the panel and the footer used
+ * to be a flat colour, so the panel's gradient stopped where its canvas stopped: a dark seam above it and, under it, a
+ * box smaller than the body it sat in. Those fills are the body's ramp now (gfx.c ground_col), the same rows the
+ * panel's canvas paints, so one gradient runs from Y_LABEL to Y_FOOT. This isolates the fill: draw_frame() alone, on
+ * a clean panel, and every row it writes must be the ramp's colour FOR THAT ROW -- not T_BG, and not the colour its
+ * own band started at. */
+static uint16_t host_at(uint32_t x, uint32_t y)
+{
+    uint16_t v = host_screen[y * 240u + x];
+    return (uint16_t)((v >> 8) | (v << 8));           /* lcd_fill stores the two bytes swapped */
+}
+static int test_ground_one_ramp(void)
+{
+    int bad = 0, y, off = 0, shown = 0;
+    uint16_t top, bot;
+    uint32_t p0 = settings.palette, ch = card_h(), gy = graph_y(), gh = graph_h();
+    uint16_t prev = 0xFFFFu;
+    settings.palette = UI_JIANT_INDEX;                /* THERMAL: a black ground, the palette the owner reported */
+    palette_set(UI_JIANT_INDEX);
+    ui_power_on();
+    ui.force = 1;
+    draw_frame();
+    for (y = (int)(Y_LABEL + ch); y < (int)Y_FOOT; y++) {       /* the two gaps draw_frame() fills: the strip under
+                                                                 * the cards and the one under the panel. The panel's
+                                                                 * own rows are its canvas, drawn by the page. */
+        uint16_t a;
+        if (y >= (int)gy && y < (int)(gy + gh))
+            continue;
+        a = host_at(238u, (uint32_t)y);
+        uint16_t b = ground_col(y - (int)Y_LABEL, (int32_t)Y_FOOT - (int32_t)Y_LABEL);
+        if (a != b) {
+            off++;
+            if (shown < 3) {
+                extern int printf(const char *, ...);
+                printf("row %d: is %04x, the ramp says %04x\n", y, a, b), shown++;
+            }
+        }
+        if (y == (int)(Y_LABEL + ch))
+            top = a;
+        bot = a;
+        prev = a;
+    }
+    (void)prev;
+    bad += check("the frame's own fills carry the ramp of each row, not a flat colour", off == 0);
+    bad += check("the strip under the cards and the one under the panel are not the same colour",
+                 top != bot);
+    settings.palette = p0;
+    palette_set(p0);
+    ui.force = 1;
+    frame();
+    return bad;
+}
 static int test_mono_screens(void)
 {
     int bad = 0, ok;
@@ -12448,6 +12500,7 @@ int main(void)
     bad += test_product_ux();
     bad += test_mono_screens();
     bad += test_skin_clear();
+    bad += test_ground_one_ramp();
     bad += test_roll();
     bad += test_soak_cards();
     bad += test_panel();

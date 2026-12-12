@@ -4988,15 +4988,16 @@ static __attribute__((noinline)) void graph_ground_ramp(void)
     int32_t span = graph_h() - 4;
     /* (7.4) from under the bezel's shade to the panel's own floor: one ramp a page, ten bands, and the accent
      * arrives at the bottom edge instead of stopping a quarter of the panel short and starting again below. */
-    int32_t y0 = 2 + span * 10 / 100, y1 = graph_h();   /* (this phase) FULL BLEED. To the last row of the body and
+    int32_t y0 = 0, y1 = graph_h();                     /* (v3.4.13) FROM THE CANVAS'S FIRST ROW: the bezel's
+                                                         * 10 % inset left thirteen rows of T_BG under it, and with
+                                                         * the frame's gaps now on the ramp those rows were the one
+                                                         * flat band left. FULL BLEED: to the last row of the body and
                                                             * from x = 0 to 240: with the panel's 3 px inset and
                                                             * its 2 px foot the ramp stopped inside the card, and
                                                             * the owner read the strip the bezel left at the sides
                                                             * and at the bottom as background showing through. The
                                                             * ground now covers the 240 x 240 canvas under the
                                                             * chrome; the frame's ink still reads on top of it. */
-    uint16_t warm = ux_mix(T_ACCENT, T_TEXT, 12);
-    int32_t top = ux_luma(T_SURF) > 150 ? 8 : 22;                /* a light page takes a lighter hand */
     if (y1 - y0 < 12)
         return;
     /* (3.3.40) OXIDE'S FOOT HANDS THE PATINA BACK. On rust, the ground ramp ends on the accent at the panel's last
@@ -5018,7 +5019,22 @@ static __attribute__((noinline)) void graph_ground_ramp(void)
         }
         return;
     }
-    ux_ground_ramp(0, y0, 240, y1 - y0, 10, T_SURF, ux_mix(T_SURF, warm, top), 100);
+    /* (v3.4.13) THE RAMP DOES NOT START OVER HERE. It used to run from the panel's top to its own last row, so
+     * the gradient stopped where the canvas stopped and the strips draw_frame() fills above and below it stayed
+     * flat: a dark seam at the top of the panel and, under it, a box smaller than the body it sat in. Each row now
+     * takes the colour of that row of the body (gfx.c ground_col), the same one the frame's own fills use, so the
+     * two halves are one gradient and the last rows of the canvas hand over to the ramp's foot. */
+    {
+        int32_t k, yb = y0;
+        uint16_t last = ground_col(graph_y() + y0 - Y_LABEL, Y_FOOT - Y_LABEL);
+        for (k = y0; k <= y1; k++) {
+            uint16_t c = ground_col(graph_y() + k - Y_LABEL, Y_FOOT - Y_LABEL);
+            if (k == y1 || c != last) {
+                cv_rect(0, yb, 240, k - yb, last);   /* the rows this colour held, in one fill */
+                last = c, yb = k;
+            }
+        }
+    }
 }
 
 static __attribute__((noinline)) void graph_user (const track_t *gt, uint16_t gc) {
