@@ -14,6 +14,15 @@ se dice.
 tests: `crash_report_test.c` comprueba la región, que el id siga al PC y al tiempo en marcha, y que un registro
 sin PC diga N/A. `no_self_call_test.py` sigue cubriendo el caso `crl`.
 
+pantalla: el parpadeo celeste al cambiar de tema. Las pantallas 3/5, 4/5 y 5/5 dibujan su cuerpo de 240x176 en
+tres ventanas de panel (el lienzo sólo tiene 240x124) y cada una sale por SPI en cuanto se dibuja: al cambiar de
+piel se repintaban las tres, y entre la primera y la última el panel enseñaba media pantalla con la paleta nueva
+y media con la anterior -- viniendo de una piel clara hacia Thermal, una banda celeste que cruza la pantalla. En
+cada cambio de piel el cuerpo se rellena ahora en el fondo nuevo antes de las tres ventanas: los estados
+intermedios son el fondo nuevo, no la paleta vieja. Cuesta una escritura por cambio de piel, no cambia ningún
+dibujo y no apaga ninguna animación. Se comprueba en `ui_test` (`test_skin_clear`: el relleno es la primera
+escritura del fotograma y cubre el cuerpo entero; un fotograma sin cambio de piel no lo paga).
+
 ## v3.4.12 — la pantalla de crash vuelve a dibujarse, y HOME 1/5 deja de tapar su gráfica
 
 crash: `crl()` se llamaba a sí misma desde v3.4.5 (`crl(b, y);`), así que la página de crash nunca podía

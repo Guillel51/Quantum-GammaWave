@@ -2283,7 +2283,17 @@ static void ui_draw(void)
             ui.force = 1;
             ui.head_sig = ui.foot_sig = ui.graph_sig = ~0u;
             ui.menu_sig = 0;
-            gfx_forget();
+            /* (v3.4.13) THE BODY IS CLEARED IN THE NEW BACKGROUND BEFORE ANY BAND REPAINTS IT. HOME's three
+             * views draw their 240 x 176 body in three panel windows -- a 6-row cap and two 88-row passes,
+             * because the canvas holds 240 x 124 -- and each one goes out on SPI as soon as it is drawn. On a
+             * skin change all three are repainted, so between the first write and the last the panel showed a
+             * new-palette strip beside an old-palette one: coming from a pale skin (ICE, STEEL) to THERMAL's
+             * black, that is a celeste band that crosses the screen -- the flicker the owner reported. One fill
+             * of the whole body in the new T_BG first makes every intermediate state the new background instead
+             * of the previous palette, and the bands then paint on top of it. It costs one write per skin change
+             * (never per frame), it changes no drawing, and it turns no animation off. */
+            lcd_fill(0, Y_LABEL, 240, Y_FOOT - Y_LABEL, T_BG);
+            gfx_forget();                    /* the fill covered rows the row table still vouched for */
         }
     }
     ann_ui();                                       /* (FASE 3, #105) the screen reader: silent unless one listens */

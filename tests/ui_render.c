@@ -4109,6 +4109,16 @@ int main(int argc, char **argv)
         return headers_main();
     if (argc > 1 && !strcmp(argv[1], "--announce"))
         return announce_main();
+    /* (v3.4.13) ONE OF ui_test's CHECKS, ON ITS OWN. ui_test.c is the suite the Linux runner executes; this
+     * binary includes the same file, so a check the host cannot run through tests/run_tests.sh -- the POSIX
+     * parts report themselves blocked on Windows -- can still be executed here:
+     *     ./build/ui_render.exe --selftest skin_clear
+     * Class: host x86, the same harness and the same stubbed panel. */
+    if (argc > 2 && !strcmp(argv[1], "--selftest") && !strcmp(argv[2], "skin_clear")) {
+        int n = test_skin_clear();
+        printf("selftest skin_clear: %s\n", n ? "FAIL" : "ok");
+        return n ? 1 : 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "--fxicons"))
         return fxicons_main();
     if (argc > 1 && !strcmp(argv[1], "--editpages"))

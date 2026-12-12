@@ -68,3 +68,29 @@ No ejecutadas:
 - **fallo provocado en el equipo**: no hay forma segura de provocarlo aquí; el diagnóstico se valida leyendo el
   código y las funciones puras.
 - **build AC791N**: no hay toolchain pi32v2 en este host; el tamaño lo da `target build`.
+
+## 6. El parpadeo celeste (v3.4.13, mismo commit)
+
+No es un problema del dibujo: es el orden en que el panel recibe el fotograma. Las pantallas 3/5, 4/5 y 5/5
+pintan su cuerpo de 240x176 en tres ventanas (6 filas de tapa y dos pasadas de 88), porque el lienzo de `gfx.c`
+tiene 240x124 y 176 filas no caben en uno. Cada ventana se envía por SPI al terminar de dibujarse.
+
+Al cambiar de piel, `ui_draw()` marca todas las bandas como viejas y las tres se repintan; entre el primer envío y
+el último el panel muestra media pantalla con la paleta nueva y media con la anterior. Si se viene de una piel
+clara (ICE, STEEL) hacia Thermal, que tiene el fondo negro, esa mitad es una banda celeste: primero en una zona y
+después en la otra.
+
+Corrección: en el mismo bloque que detecta el cambio de piel, el cuerpo entero (x 0, ancho 240, filas
+`Y_LABEL`..`Y_FOOT`) se rellena en el `T_BG` nuevo antes de que ninguna banda se repinte, y después
+`gfx_forget()` invalida la tabla de filas que el relleno acaba de pisar. Una escritura por cambio de piel, nunca
+por fotograma; ningún dibujo cambia y ninguna animación se apaga.
+
+Qué se comprobó y qué no:
+
+- host x86: `./build/ui_render.exe --selftest skin_clear` pasa. Comprueba el orden que recibe el panel: el primer
+  relleno del fotograma es el cuerpo entero en el fondo nuevo, y un fotograma sin cambio de piel no lo paga. La
+  misma comprobación queda en `ui_test` (`test_skin_clear`), que corre en el runner de Linux.
+- host x86: el barrido de 230 pantallas x 27 paletas sigue igual (el relleno se pinta encima en el mismo
+  fotograma, así que no cambia ningún píxel final).
+- **la transición en la unidad no está vista**: la duración del destello depende del SPI del FM-1 y el host no lo
+  modela. Lo que está probado es que ya no queda ninguna ventana con la paleta anterior.

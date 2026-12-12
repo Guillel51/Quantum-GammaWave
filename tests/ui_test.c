@@ -109,9 +109,16 @@ static void host_flash_end(void)
     host_flash += n;
     host_flash_frames += n != 0u;
 }
+/* (v3.4.13) THE FIRST FILL A FRAME ASKS FOR. A skin change repaints HOME's 240 x 176 body in three panel
+ * windows, and each one reaches the panel as soon as it is drawn: unless the body is cleared in the new
+ * background first, the panel shows the old palette between them. This records the first fill of a frame so
+ * the test can assert the order the panel receives, which is the only thing that can be asserted on a host. */
+static uint32_t host_ff_n, host_ff_x, host_ff_y, host_ff_w, host_ff_h, host_ff_c;
+static void host_ff_reset(void) { host_ff_n = 0u; }
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t i, j;
+    if (!host_ff_n) { host_ff_n = 1u; host_ff_x = x; host_ff_y = y; host_ff_w = w; host_ff_h = h; host_ff_c = c; }
 #ifdef UI_FILL_TRACE
     { extern int printf(const char *, ...); printf("FILL %u,%u %ux%u\n", (unsigned)x, (unsigned)y, (unsigned)w, (unsigned)h); }
 #endif
@@ -2579,6 +2586,37 @@ static int mono_screens(uint32_t pal, int (*chk)(void), uint32_t *n)
         ui.force = 1; ui_draw(); ok &= chk();
     }
     return ok;
+}
+/* (v3.4.13) A SKIN CHANGE CLEARS THE BODY BEFORE IT REPAINTS IT. The sequence is what the panel sees: the body
+ * fill in the new background must be the frame's first write, and it must be the whole body (x 0, w 240, rows
+ * Y_LABEL..Y_FOOT). A frame with no skin change must not pay for that fill. Nothing about the drawing is
+ * checked here -- the screens are compared frame by frame elsewhere -- only that the transition has one
+ * background instead of two palettes. */
+static int test_skin_clear(void)
+{
+    int bad = 0;
+    uint32_t p0, p1;
+    ui_power_on();
+    go_home();
+    ui.force = 1;
+    frame();                                         /* settled, one frame drawn */
+    p0 = settings.palette;
+    p1 = p0 == UI_JIANT_INDEX ? UI_GREY_INDEX : UI_JIANT_INDEX;
+    settings.palette = p1;
+    palette_set(p1);                                 /* the way MENU > COLOR does it: no ui.force */
+    host_ff_reset();
+    frame();
+    bad += check("a skin change fills the whole body in the new background first",
+                 host_ff_n && host_ff_x == 0u && host_ff_y == Y_LABEL && host_ff_w == 240u &&
+                 host_ff_h == Y_FOOT - Y_LABEL && host_ff_c == ux.bg);
+    host_ff_reset();
+    frame();                                         /* nothing changed: no body fill */
+    bad += check("a frame with no skin change does not clear the body", host_ff_n == 0u);
+    settings.palette = p0;
+    palette_set(p0);
+    ui.force = 1;
+    frame();
+    return bad;
 }
 static int test_mono_screens(void)
 {
@@ -12409,6 +12447,7 @@ int main(void)
     bad += test_chain();
     bad += test_product_ux();
     bad += test_mono_screens();
+    bad += test_skin_clear();
     bad += test_roll();
     bad += test_soak_cards();
     bad += test_panel();
