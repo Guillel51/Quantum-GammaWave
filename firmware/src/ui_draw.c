@@ -454,15 +454,10 @@ static __attribute__((noinline)) void draw_rules(uint32_t y, uint32_t h)
  * per run of equal colour, so the SPI pays for the rows, not for the function. */
 static void ground_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 {
-    uint32_t y0 = y, y1 = y + h;
-    while (y0 < y1) {
-        uint16_t c = ground_col((int32_t)(y0 - Y_LABEL), Y_FOOT - Y_LABEL);
-        uint32_t k = y0 + 1u;
-        while (k < y1 && ground_col((int32_t)(k - Y_LABEL), Y_FOOT - Y_LABEL) == c)
-            k++;
-        lcd_fill(x, y0, w, k - y0, c);
-        y0 = k;
-    }
+    uint32_t k;
+    for (k = 0; k < h; k++)                          /* a row at a time: one colour each, from the one place */
+        lcd_fill(x, y + k, w, 1u, ground_col((int32_t)(y + k) - (int32_t)Y_LABEL,
+                                             (int32_t)Y_FOOT - (int32_t)Y_LABEL));
 }
 static __attribute__((noinline)) void draw_frame(void)
 {
@@ -473,9 +468,10 @@ static __attribute__((noinline)) void draw_frame(void)
     ground_rows(0, Y_LABEL + ch, 240, gy - Y_LABEL - ch);
     ground_rows(0, gy + gh, 240, Y_FOOT - gy - gh);
     ground_rows(0, Y_LABEL, (uint32_t)CARD_X(0), ch);
-    for (i = 0; i < 4u; i++)                            /* right of each card */
-        ground_rows((uint32_t)(CARD_X(i) + CARD_W), Y_LABEL, i < 3u ?
-                    (uint32_t)(CARD_X(i + 1u) - CARD_X(i) - CARD_W) : 240u - (uint32_t)(CARD_X(i) + CARD_W), ch);
+    for (i = 0; i < 4u; i++) {                          /* right of each card */
+        uint32_t gx = (uint32_t)(CARD_X(i) + CARD_W);
+        ground_rows(gx, Y_LABEL, (i < 3u ? (uint32_t)CARD_X(i + 1u) : 240u) - gx, ch);
+    }
     if (ux.style && !ui.home_viz && !(ui.home && ui.home_view >= HV_OVERVIEW))   /* LINE: the dividers in the
                                                          * gaps. None while the full-screen visualizer is up, nor on
                                                          * HOME's OVERVIEW and SYSTEM (3.0): the card row a rule
