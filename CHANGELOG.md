@@ -23,6 +23,17 @@ en `T_BG` como ya hacía. `graph_ground_ramp()` empieza en la primera fila del l
 planas bajo el bisel). Se comprueba en `ui_test` (`test_ground_one_ramp`: cada fila de los dos tramos que rellena
 el marco lleva la rampa de esa fila, y el tramo de arriba y el de abajo no son el mismo color).
 
+memoria: `core + unattributed` quedaba a 8 B de su cap (60 392 / 60 400 B) por el reporte de crash. Se
+recuperaron **102 B reales** dentro del módulo, sin mover el cap y sin cambiar nada de lo que se dibuja:
+las dos salidas al bootloader desde el bucle (OCT-/OCT+ y el SysEx del host) son una sola
+`uboot_from_loop()`; las cuatro puestas a cero del arranque, un `zero_range()`; las cuatro copias a RAM,
+un `copy_ram()`; `splash_step()` tenía cuatro copias; y cada fila del reporte armaba su línea con dos
+llamadas escritas a mano, ahora `af(etiqueta, valor, hexadecimal o decimal)`. Medido con el ELF del run
+del commit `f76776c9` (AC791N, estático): 60 392 → **60 290 B**, 110 B libres; el XIP baja 580 268 →
+580 236 B (5 492 libres) y `ui (the rest)` declara en `target.yml` los +174 B de la rampa del cuerpo, que
+son de la entrada anterior. Los dos enteros y las cuatro copias ya los había fusionado el enlazador: ahí no
+había nada que ganar, y así se reportó.
+
 pantalla: el parpadeo celeste al cambiar de tema. Las pantallas 3/5, 4/5 y 5/5 dibujan su cuerpo de 240x176 en
 tres ventanas de panel (el lienzo sólo tiene 240x124) y cada una sale por SPI en cuanto se dibuja: al cambiar de
 piel se repintaban las tres, y entre la primera y la última el panel enseñaba media pantalla con la paleta nueva
