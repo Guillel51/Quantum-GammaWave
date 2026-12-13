@@ -1274,7 +1274,7 @@ static void act_do(void)
         confirm_open(CF_CLEAR_SEQ, song.sel);
         break;
     default:                                              /* G_INITSND */
-        set_engine_of(TSEL, TSEL->eng_req);                        /* engine defaults + its first preset (the steps stay) */
+        set_engine(TSEL->eng_req);                        /* engine defaults + its first preset (the steps stay) */
         ui_message("SOUND INIT");
         ui.force = 1;
         break;

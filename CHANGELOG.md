@@ -1,13 +1,15 @@
-## v3.4.17 — dos despachos de página iguales en uno, y dos envoltorios de menos
+## v3.4.17 — un despacho de página para dos motores
 
 graph: ADDITIVE y WHEEL elegían su página con el mismo cuerpo -- CHARACTER, TONE y la tercera -- y sus dos
 ramas llamaban a tres funciones distintas con los mismos argumentos. `xip_audit` los medía como el mismo
 flujo de instrucciones (62 B cada uno). Queda un solo `graph_page3()` que recibe las tres páginas, y el
-despacho le pasa las de cada motor. Ni un píxel cambia: el sweep dibuja lo mismo y el lint no encuentra nada.
+despacho le pasa las de cada motor: `graph (the pages)` pasa de 116 610 a 116 564 B en el ELF del build de
+CI de este commit. Ni un píxel cambia: el sweep dibuja lo mismo y el lint no encuentra nada.
 
-ui: `apply_preset()` y `set_engine()` eran dos envoltorios de una línea sobre `apply_preset_to(TSEL, …)` y
-`set_engine_of(TSEL, …)`. Los ocho sitios de llamada nombran ahora la función de verdad, y los dos
-envoltorios no existen. `tests/ui_test.c` pasa por la misma puerta.
+ui: se intentó lo mismo con `apply_preset()` y `set_engine()`, dos envoltorios de una línea sobre
+`apply_preset_to(TSEL, …)` y `set_engine_of(TSEL, …)`. Nombrar la función en los ocho sitios de llamada
+**costó** 32 B: `ui (the rest)` pasó de 132 800 a 132 832 en el ELF de CI, porque el compilador ya emitía
+los dos envoltorios como un salto compartido. Se midió, se descartó y los dos quedan como estaban.
 
 ## v3.4.16 — el reporte de fallo en una página, para que `core + unattributed` respire
 

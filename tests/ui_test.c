@@ -530,7 +530,7 @@ static int test_sound_loads(void)
     trk[1].p[P_SLCR] = SL_STUT;
     before = trk[1];
     track_select(1);
-    set_engine_of(TSEL, trk[1].eng_req);          /* TOOLS INIT */
+    set_engine(trk[1].eng_req);                   /* TOOLS INIT */
     bad += check("TOOLS INIT: the sound only (steps and SLICER kept)",
                  !memcmp(trk[1].step, before.step, sizeof before.step) && trk[1].p[P_SLCR] == SL_STUT);
     track_select(0);
