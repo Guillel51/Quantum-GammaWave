@@ -657,21 +657,16 @@ static int fx_ctl_page(void)
  * paga la llamada, para no empujar `ui (the rest)` contra su tope. */
 static __attribute__((noinline)) void fx_ctl_meter(int32_t gw, int32_t ratio, int hot)
 {
-    /* (2026-12-13) FOUR CALLS OUT, THE SAME PICTURE. The nine cells were placed with two multiplications and two
-     * divisions each; the next cell's left edge is the last cell's right edge plus one, so the loop walks an edge
-     * and the module keeps the bytes (graph (the pages) sat 14 B from its cap). The transparent cell, the cap's
-     * colour pair and the three gradient bands are computed once, not once per iteration. Pixels are identical. */
-    int32_t gi, sx = 5, ex, lit = ratio * 9 / 1000, cx = 5 + ratio * (gw - 3) / 1000;
-    uint16_t off = ux_mix(T_SURF, T_BG, 55);
+    int32_t gi, lit = ratio * 9 / 1000;
     for (gi = 0; gi < 3; gi++)
         cv_rect(5, 38 + gi * 3, gw, 3, ux_mix(T_SURF, T_THEME, 30 + gi * 22 + (hot ? 12 : 0)));
     for (gi = 0; gi < 9; gi++) {
-        ex = 5 + (gi + 1) * (gw + 1) / 9 - 1;
-        cv_rect(sx, 47, ex - sx > 1 ? ex - sx : 1, 4, gi < lit ? (hot ? T_ACCENT : T_THEME) : off);
-        sx = ex + 1;
+        int32_t sx = 5 + gi * (gw + 1) / 9, ex = 5 + (gi + 1) * (gw + 1) / 9 - 1;
+        cv_rect(sx, 47, ex - sx > 1 ? ex - sx : 1, 4,
+                gi < lit ? (hot ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 55));
     }
-    cv_rect(cx, 45, 3, 8, T_TEXT);
-    cv_rect(cx, 45, 1, 8, T_BG);
+    cv_rect(5 + (ratio * (gw - 3)) / 1000, 45, 3, 8, T_TEXT);
+    cv_rect(5 + (ratio * (gw - 3)) / 1000, 45, 1, 8, T_BG);
 }
 static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
 {

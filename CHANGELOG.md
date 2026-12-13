@@ -1,12 +1,3 @@
-## v3.4.16 — el control común de FX cuesta menos, y el módulo de las paginas respira
-
-fx: el indicador del control común de FX (el degradado y las nueve celdas con tapa que comparten DELAY, CHORUS,
-M-WIDE y MASTER) recorría las celdas con dos multiplicaciones y dos divisiones cada una. La celda siguiente
-empieza donde termina la anterior más un píxel, así que el bucle camina un borde: el mismo dibujo, la misma
-posición de cada celda y de la tapa, con menos código en `graph (the pages)`, que estaba a 14 B de su tope. El
-color de la celda apagada y la x de la tapa se calculan una vez, no una vez por vuelta. La medición del módulo
-sale del ELF que enlaza `target.yml`, no de este host.
-
 ## v3.4.15 — HOME 3/5 y 5/5 con la placa de la fila activa, y la escala de calor de la cámara
 
 home: OVERVIEW y PERFORMANCE dibujan la fila activa como la dibujaba el MIXER: una placa elevada con el borde de
