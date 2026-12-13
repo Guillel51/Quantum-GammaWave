@@ -1,3 +1,17 @@
+## v3.4.17 — la batería en la barra del menú
+
+menu: la batería llega a la barra de MENU, ABOUT y HYPERSPACE VIZ, que no la tenían: quien se quedaba en el menú
+no tenía forma de saber que la unidad estaba por apagarse. Va en el hueco que la barra ya tenía y no mueve nada de
+lo que estaba. En MENU cae entre la tinta del título (termina en 65) y la marca de REC (x 93): ocupa 68..89, con
+3 px de aire a cada lado, y el grupo de vuelta atrás (HOME CLOSE y los puntos de las pestañas) no se toca. ABOUT
+y HYPERSPACE VIZ no tenían hueco: en ABOUT el título era `ABOUT / CREDITS` y su tinta llegaba a 165, con la tecla
+de vuelta empezando en 152. El título queda en `ABOUT` -- así se llama la fila que abre, y la página ya titula
+CREDITS su propia banda -- y la celda entra en 140, con la tecla de vuelta intacta y su palabra `BACK`. Si el REC
+está encendido, la tecla pierde la palabra (como ya lo hacía) y la celda pasa a 152, a la izquierda de la marca.
+HYPERSPACE VIZ conserva su título largo y su tecla pierde la palabra `BACK`, como ya la perdía con el REC
+encendido. CALIBRATION y COUNTIN usan la misma barra y también la llevan. El sweep de UI guarda las pantallas en
+`tests/ui_pixels.txt` y las 902 que cambian son las del encabezado del menú, una por paleta.
+
 ## v3.4.16 — el reporte de fallo en una página, para que `core + unattributed` respire
 
 crash: el reporte rojo tenía dos páginas. La segunda (BRANCH TRACE) dibujaba las cuatro ventanas ETM, PC/RETS,
@@ -30,16 +44,6 @@ NORMAL, COMPLETA o CARGANDO (un host USB), y `batt_level()` sigue siendo el nive
 con que diferenciarlos: baja es el marco en el acento sin celdas; normal, una o dos celdas de la rampa; completa,
 las tres y la punta rellena con el extremo caliente; cargando, el relámpago en el oro de la rampa dentro del marco
 en el acento. Lo dibuja una sola función, `draw_battery()`, y el estado entra en la firma de la barra.
-
-menu: la batería llega a la barra de MENU, ABOUT y HYPERSPACE VIZ, que no la tenían: quien se quedaba en el menú
-no tenía forma de saber que la unidad estaba por apagarse. Va en el hueco que la barra ya tenía y no mueve nada de
-lo que estaba. En MENU cae entre la tinta del título (termina en 65) y la marca de REC (x 93): ocupa 68..89, con
-3 px de aire a cada lado, y el grupo de vuelta atrás (HOME CLOSE y los puntos de las pestañas) no se toca. ABOUT
-y HYPERSPACE VIZ no tenían hueco: en ABOUT el título era `ABOUT / CREDITS` y su tinta llegaba a 165, con la tecla
-de vuelta empezando en 152. El título queda en `ABOUT` -- así se llama la fila que abre, y la página ya titula
-CREDITS su propia banda -- y la celda entra en 140, con la tecla de vuelta intacta y su palabra `BACK`. Si el REC
-está encendido, la tecla pierde la palabra (como ya lo hacía) y la celda pasa a 152, a la izquierda de la marca. HYPERSPACE VIZ conserva su título largo y su tecla pierde la palabra `BACK`, como ya la perdía con
-el REC encendido. CALIBRATION y COUNTIN usan la misma barra y también la llevan.
 
 crash: el reporte se ve en la unidad y sobrevive al reinicio, y el gradiente del cuerpo ya no se corta en ninguna
 pantalla (las dos entradas de abajo lo detallan).
