@@ -16,6 +16,13 @@ banderas de omisión ya estaban apagadas y ningún agregado constante de este á
 bytes iguales. Se quedan escritas porque el binario lo declare, y consta el número para que nadie las
 vuelva a probar como si fueran un ahorro.
 
+tablas de salto: también medido, y también descartado. La imagen lleva 118 tablas `.GJTIL`/`.GJTIS` que
+suman **127 838 B de 577 532** (veintiuna pasan de 2 KiB, mediana 458 B). Se probó
+`-jump-table-density=40` con `-min-jump-table-entries=64` para que los `switch` dispersos y los chicos se
+resuelvan con ramas: el ELF de CI de `0ea5f020` **creció** — `ui (the rest)` 132 800 → 132 876 (+76 B),
+`graph (the pages)` 116 564 → 116 654 (+90) y `core + unattributed` 59 928 → 60 086 (+158). O sea que esas
+tablas son la forma compacta de esos `switch` y la cadena de ramas cuesta más. Revertido en `d960c409`.
+
 ## v3.4.17 — un despacho de página para dos motores
 
 graph: ADDITIVE y WHEEL elegían su página con el mismo cuerpo -- CHARACTER, TONE y la tercera -- y sus dos
