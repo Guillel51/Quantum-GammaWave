@@ -1,15 +1,3 @@
-## v3.4.19 — las tablas de salto, que son el 22 % de la imagen
-
-build: contadas sobre el ELF de v3.4.18, hay 118 tablas `.GJTIL`/`.GJTIS` en la imagen y suman
-**127 838 B de 577 532** (80 246 B de mitades de 16 bits y 47 592 B de bytes). Veintiuna pasan de 2 KiB,
-la mediana es 458 B. Son la respuesta del compilador a un `switch`: en un rango denso la tabla es lo más
-compacto, pero en un rango disperso se paga una densidad que este código no tiene.
-
-`-jump-table-density=40` sube la porción del rango que tiene que estar tomada antes de armar una tabla, y
-`-min-jump-table-entries=64` deja los `switch` chicos como ramas. Las dos cambian un salto por bytes, y
-caen en el despacho de la UI, nunca en la devolución de audio. La medición sale del ELF de CI de este
-commit: el número queda acá cuando vuelve.
-
 ## v3.4.18 — tres banderas de tamaño que el árbol nunca fijó
 
 build: el ELF de AC791N lleva 703 objetos constantes dentro de `.text` (84 206 B) y 1 518 funciones.
