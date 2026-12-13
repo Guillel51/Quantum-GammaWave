@@ -34,6 +34,11 @@ HOME, la rueda SELECT: su switch de seis casos tenía una tabla real de 24 B en 
 cuerpos de VOL y PAN, que armaban el mismo mensaje letra por letra. Ahora comparten un cuerpo con el nombre, el
 rango y el porcentaje elegidos por modo. Medido en el ELF de CI: `ui (the rest)` 132 736 → 132 696 B, 40 B menos.
 
+Las galgas de la tarjeta grande y de la chica eran los mismos dos `cv_rrect` en dos filas: ahora son una función
+`card_gauge(y, gw, fillw, col)`. Y con ese margen vuelve la celda al encabezado del MENU, en 68 (después del
+título, lejos de REC). Medido en el ELF de CI: `ui (the rest)` **132 764 / 132 800 B** (+36), galgas idénticas y
+la celda sólo en la página MENU. El cap no se movió.
+
 ## v3.4.24 — las tres banderas que medían 0 B, fuera de CFLAGS; y el bloque del arpegio legible
 
 build: `-fmerge-all-constants`, `-fomit-frame-pointer` y `-fno-stack-protector` salen de `CFLAGS`. v3.4.18
