@@ -302,6 +302,8 @@ static const char *const MENU_TITLE[4] = {"MENU", "MENU", "ABOUT", "HYPERSPACE V
  * before the dots) */
 static void menu_head(void)
 {
+    int32_t x, bx;                                    /* (v3.4.17) the way back's left end, the cell's left end:
+                                                       * one call each, out of the two paths below */
     cv_begin(240, H_HEAD, T_BG);
     GFX_HOOK_ALIGN(0, HEAD_MY + AF_M_CAP_Y, 0, HEAD_MY + AF_M_CAP_Y + AF_M_CAP_H, AL_V, "header icon on its title's line");
     cv_icon_mid(8, H_HEAD / 2, 16, ui.menu >= 2 ? ICON_X_INFO : ICON_X_COG, T_THEME, T_BG);   /* (as draw_head's) */
@@ -310,20 +312,20 @@ static void menu_head(void)
     if (ui.menu >= 2) {                               /* the way back at the right, the REC mark before it (then */
         const char *w = ui.menu == 3 || song.rec ? 0 : "BACK";   /* the keycap goes without its word: the viz's
                                                         * title runs to 150, and REC wants the room for itself) */
-        int32_t x = 232 - kh_w(KC_OCTDN, w);
+        x = 232 - kh_w(KC_OCTDN, w);
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_OCTDN, w, 1, T_BG);
-        draw_rec_mark(x - 20, T_BG);
-        draw_battery(x - (song.rec ? 49 : 29));       /* left of the REC mark (20 px of it plus a gap), or of
-                                                       * the way back when the mark is not there */
+        bx = x - (song.rec ? 49 : 29);                /* left of the REC mark (20 px of it plus a gap), or of the
+                                                       * way back when the mark is not there */
     } else {
-        int32_t x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
+        x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_HOME, "CLOSE", 1, T_BG);
-        draw_rec_mark(x - 20, T_BG);
-        draw_battery(68);                             /* the hole the title leaves before the REC mark */
+        bx = 68;                                      /* the hole the title leaves before the REC mark */
         menu_dots();
     }
+    draw_rec_mark(x - 20, T_BG);
+    draw_battery(bx);
     cv_rect(8, H_HEAD - 1, 224, 1, T_LINE);           /* (1.7) the header's rule */
     cv_blit(0, Y_HEAD);
 }
