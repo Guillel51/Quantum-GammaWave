@@ -1,3 +1,30 @@
+## v3.4.23 — las pantallas 3/5, 4/5 y 5/5 de HOME, y los sesenta renglones que nadie pintaba
+
+home 3/5 OVERVIEW: la barra del máster y su porcentaje caían sobre el renglón de STATE y sobre la primera pista
+(estaban en 84 y 82). Se van de esta pantalla: MIXER ya dibuja los mismos dos números en su banda, y el renglón que
+ocupaban es el que las cinco pistas necesitaban. El bloque de arriba pasa a 12 px entre renglones (ENGINE 44, SOUND
+56, TEMPO 68, STATE 78) y las pistas arrancan en 92, una cada 10, con la placa de la fila activa dentro de su propio
+renglón de 11 en vez de 13.
+
+home 4/5 MIXER: la placa de la fila que giran los encoders medía 13 y su pie caía sobre la última fila de las letras;
+ahora mide 14 y empieza un renglón más arriba. Se van las hairline entre filas: estaban en y+11, que es la última fila
+de los glifos de arriba, y cortaban por el pie cada nombre de motor y cada "0V". La regla de pán, la píldora de MUTE y
+el fader se corren 8 px a la izquierda para que no se pisen, y la banda del máster empieza en 107 con sus tres
+renglones dentro del cuerpo.
+
+home 5/5 PERFORMANCE: TRANSPOSE se dibujaba en 210 y su valor se metía debajo de la tira de iconos, que empieza en 190;
+la etiqueta pasa a 112 y el valor a 186. SCALE pasa a 118 y su valor a 164. El bloque del arpegio medía 42 y su pie
+caía sobre los nombres de las cuatro perillas; ahora mide 40, sus cuatro renglones van uno cada 10 y las perillas
+quedan en 132, dentro de los 143 del cuerpo. También se van sus hairline, por la misma razón que en el desk.
+
+las sesenta filas que nadie pintaba: el cuerpo de estas tres pantallas mide 124 renglones (el máximo del compositor),
+o sea que la placa termina en 143 y el pie empieza en 204. Entre 144 y 203 no dibujaba nada nadie, y en la unidad
+quedaba ahí el visualizador de la pantalla 2, quieto y sin contestar ninguna tecla. Una ventana más, con el fondo de
+la página, va encima de esos renglones.
+
+Medido en el ELF de CI de este commit; los renders de PAPER y GREY salen del host (`build/ab/home/`). El gate de
+píxeles del runner es el que manda y se rebasa con la lista de `host tests`, no con la de esta máquina.
+
 ## v3.4.21 — el marco de la batería sin las cuatro llamadas, y la celda del menú medida
 
 ui: el marco de la batería se dibujaba pintando los 20 x 13 del cuerpo y borrando después sus cuatro esquinas.
