@@ -26,7 +26,8 @@ que leen el mismo `ratio`. El emblema de CHORUS baja una fila, como se pidió.
 menú: la batería NO entra. Medido en el ELF de CI del commit anterior: con la celda fija en MENU (68), ABOUT (140)
 y VIZ (172), `ui (the rest)` daba 133 220 B contra un cap de 132 800. El cap no se sube, así que la celda queda
 fuera del menú; el título de ABOUT pierde "/ CREDITS" (la página ya lo dice) y `draw_rec_mark` deja de ser
-noinline. La línea `ui (the rest)` de este commit está medida en su ELF de CI.
+noinline. Medido en el ELF de CI, `ui (the rest)`: 133 220 B en el commit con la batería y el glifo dibujado;
+132 736 / 132 800 B en este (64 B libres), o sea 484 B menos. El cap no se movió.
 
 ## v3.4.24 — las tres banderas que medían 0 B, fuera de CFLAGS; y el bloque del arpegio legible
 
