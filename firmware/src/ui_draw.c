@@ -72,14 +72,14 @@ static __attribute__((noinline)) void draw_load(int32_t x)
         cv_rect(x, (H_HEAD - 14) / 2 + (4 - (int32_t)k) * 3, 3, 2, c);
     }
 }
-static __attribute__((noinline)) void draw_battery(int32_t bx)
+static void draw_battery(int32_t bx)
 {
     int32_t st = batt_state(), y = (H_HEAD - 13) / 2, k;
     /* BAJA and CARGANDO wear the accent: the strip's way of saying that something is not as it should be (the
      * REC mark does the same). NORMAL and COMPLETA keep the theme's ink, so a healthy cell reads as part of the
      * bar and only the cells say how much is in it. */
     uint16_t ink = st == BATT_LOW || st == BATT_CHG ? T_ACCENT : T_THEME;
-    int32_t lit = st == BATT_CHG ? 0 : st == BATT_FULL ? 3 : batt_level();   /* BAJA is level 0: no cell lit */
+    int32_t lit = st == BATT_CHG ? 0 : st == BATT_FULL ? 3 : st == BATT_LOW ? 0 : batt_level();
     /* (2.0) DRAWN, NOT A GLYPH; (v3.4.14) FOUR SHAPES. The body is 20 x 13 with the corner pixels cut (the cards'
      * chamfer, one pixel instead of six) and a 2 px tip, centred on H_HEAD / 2 like every other element of the bar.
      * Inside it, each state has its own mark:
@@ -90,14 +90,12 @@ static __attribute__((noinline)) void draw_battery(int32_t bx)
      *   CARGANDO  the bolt, three 4 x 3 runs stepping two pixels left and two rows down (the head wide at the
      *             top right, the foot at the bottom left), in the ramp's gold: the diagonal is what the eye reads
      * The bolt is a shape and not a punched notch: the cells are simply not drawn under it, so nothing is cut. */
-    /* the cell first, then the frame's four bars: the corners stay cut (the cards' chamfer, one pixel instead of
-     * six) and the inside is already the page, in five calls instead of six -- the same pixels as the outline with
-     * its four corners punched out and its inside painted over. */
-    cv_rect(bx, y, 20, 13, T_BG);                       /* the cell, cleared */
-    cv_rect(bx + 1, y, 18, 1, ink);                     /* top */
-    cv_rect(bx + 1, y + 12, 18, 1, ink);                /* bottom */
-    cv_rect(bx, y + 1, 1, 11, ink);                     /* left */
-    cv_rect(bx + 19, y + 1, 1, 11, ink);                /* right */
+    cv_rect(bx, y, 20, 13, ink);                        /* the body's outline, 1 px */
+    cv_rect(bx, y, 1, 1, T_BG);
+    cv_rect(bx + 19, y, 1, 1, T_BG);
+    cv_rect(bx, y + 12, 1, 1, T_BG);
+    cv_rect(bx + 19, y + 12, 1, 1, T_BG);
+    cv_rect(bx + 1, y + 1, 18, 11, T_BG);               /* its inside, so the outline reads as a frame */
     if (st == BATT_CHG) {
         uint16_t b = heat_col(170);
         cv_rect(bx + 10, y + 1, 4, 3, b);               /* upper arm, rows 1..3 */
@@ -107,9 +105,8 @@ static __attribute__((noinline)) void draw_battery(int32_t bx)
         /* (a neutral ramp runs from the page to the ink, so its cold end is nearly the page: on GREY and MONO the
          * cells are asked for in its upper half, where they read, and the count of cells says the level either
          * way -- the ramp is the same one, only this call's place on it differs) */
-        int32_t h0 = ux.mono || ux.bw ? 150 : 50, dh = ux.mono || ux.bw ? 40 : 20;
         for (k = 0; k < lit; k++)
-            cv_rect(bx + 2 + k * 6, y + 3, 5, 7, heat_col(h0 + (int32_t)k * dh));
+            cv_rect(bx + 2 + k * 6, y + 3, 5, 7, heat_col(50 + (int32_t)k * 20));
     }
     cv_rect(bx + 20, y + 4, 2, 5, st == BATT_FULL ? heat_col(230) : ink);   /* the tip */
 }
@@ -771,7 +768,7 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
             uint32_t th = (uint32_t)((-384 + r_cl * 768 / 1000) * 64);
             int32_t px1 = kcx + ((kr - 4) * bg_sin(th) >> 15), py1 = kcy - ((kr - 4) * bg_sin(th + 0x4000u) >> 15);
             uint16_t kc_arc = hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(r_cl);
-            uint16_t body = ux.mono ? T_BG : ux_mix(ux_mix(T_SURF, T_RAISE, 62), heat_col(r_cl * 256 / 1000), 24);
+            uint16_t body = ux.mono ? T_BG : ux_mix(T_SURF, T_RAISE, 62);
             gw_disc(kcx, kcy, kr, body);                /* the body, under the ring: no gap, no square corners */
             knob(kx, ky, kr, KNOB_SMALL_COV, KNOB_SMALL_ANG, r_cl, 0, 1000, kc_arc);
             cv_line_t(kcx, kcy, px1, py1, hot ? T_ACCENT : T_TEXT, 2);

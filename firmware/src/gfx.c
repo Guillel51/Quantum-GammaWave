@@ -304,15 +304,13 @@ static void palette_set(uint32_t i)
      * own rule instead: one neutral line from the ground to the text, no hue at all, which is what the pixel gate
      * checks on both screens (tests/ui_test.c). On a light page the hot end would be white on paper and vanish, so
      * there the ramp is mixed toward the page's own ink as it heats up: still one ramp, legible on light. */
-    {
+    if (ux.mono || ux.bw) {
+        for (k = 0; k < 7u; k++)
+            ux.heat[k] = ux_mix(ux.surf, ux.text, (int32_t)(k * 100u / 6u));
+    } else {
         static const uint16_t HT[7] = {0x4010u, 0x8010u, 0xD000u, 0xF300u, 0xFE60u, 0xFFC0u, 0xFFFFu};
-        if (!ux.mono && !ux.bw && !ux.light) {
-            memcpy(ux.heat, HT, sizeof HT);       /* (the common case: the seven stops as they are, copied) */
-        } else {
-            for (k = 0; k < 7u; k++)
-                ux.heat[k] = ux.mono || ux.bw ? ux_mix(ux.surf, ux.text, (int32_t)(k * 100u / 6u))
-                            : ux_mix(HT[k], ux.text, (int32_t)(k * 12u));
-        }
+        for (k = 0; k < 7u; k++)
+            ux.heat[k] = ux.light ? ux_mix(HT[k], ux.text, (int32_t)(k * 12u)) : HT[k];
     }
     ux.gen++;                                    /* the text ramps change with the coverage curve */
     /* (FASE 4 de esta ronda) NOTHING THE PANEL SHOWS IS KNOWN ANY MORE. Every token above just changed, so the
