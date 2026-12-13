@@ -297,11 +297,6 @@ static void hk_icon(int32_t x, int32_t y, uint32_t size, uint32_t id)
     const uint8_t *c;
     uint8_t cell[24 * 24];
     if (!al_n || (k = icon_cell(&size, id)) < 0) return;
-    if (id == ICON_DIST && size == 12u) {            /* (v3.4.25) a drawn glyph (icons.c cv_dist_mini), not the
-                                                      * font's cell: its ink is 10 x 7 at (0, 1) of the 12 px box */
-        al_item(x + 1, y + 1, x + 11, y + 8, 1, "icon");
-        return;
-    }
     c = size == 24u ? AI24_DATA + AI24_OFF[k] : size == 16u ? AI16_DATA + AI16_OFF[k] : AI12_DATA + AI12_OFF[k];
     icon_unpack(c, cell, size * size);
     for (i = 0; i < size * size; i++)

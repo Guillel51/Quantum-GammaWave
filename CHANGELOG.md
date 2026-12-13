@@ -15,14 +15,18 @@ degradado fila por fila y las etiquetas y los valores van en la tinta de texto, 
 home 2/5 VISUALS: los siete bloques de nivel de cada pista caían sobre la línea de identidad (tinta 48..56). Pasan
 a 59..61, entre esa tinta y la regla del osciloscopio.
 
-FX: el icono de 12 px de DIST era una curva fina que se leía como un garabato. Es un glifo propio ahora: una onda
-recortada (subida, cresta plana iluminada, bajada) de 10 x 9, con la chispa en el pie.
+FX: el glifo dibujado a mano de DIST (una onda de 10 x 7 con la chispa en el pie) costaba 344 B en
+`ui (the rest)` — 276 del glifo y 68 de los dos hooks — y con él el módulo no entraba. Se fue: DIST vuelve al
+glifo de recorte del atlas (`function_signal_clip`), que dibuja la misma chispa por el camino de siempre.
 
-menú: la batería entra en la barra de MENU (68), ABOUT (140) y HYPERSPACE VIZ (172), en una posición fija por
-página: no se mueve con REC, que era la variante sin medir de la rama `feat/menu-battery`. Para pagarla, el nivel
-y el estado de la celda se leen una vez, el acento de BAJA / CARGANDO es un solo test de rango, `draw_rec_mark`
-deja de ser noinline y el título de ABOUT pierde "/ CREDITS" (la página ya lo dice). Medido en el ELF de CI de este
-commit.
+FX: CHORUS, MASTER, M-WIDE y MASTER EQ 2/2 tenían tres bandas de color bajo el valor de cada perilla (filas 38,
+41 y 44, sólo en esas cuatro pantallas). Eran `fx_ctl_meter`; ya no se dibujan. Quedan las nueve celdas y la tapa,
+que leen el mismo `ratio`. El emblema de CHORUS baja una fila, como se pidió.
+
+menú: la batería NO entra. Medido en el ELF de CI del commit anterior: con la celda fija en MENU (68), ABOUT (140)
+y VIZ (172), `ui (the rest)` daba 133 220 B contra un cap de 132 800. El cap no se sube, así que la celda queda
+fuera del menú; el título de ABOUT pierde "/ CREDITS" (la página ya lo dice) y `draw_rec_mark` deja de ser
+noinline. La línea `ui (the rest)` de este commit está medida en su ELF de CI.
 
 ## v3.4.24 — las tres banderas que medían 0 B, fuera de CFLAGS; y el bloque del arpegio legible
 

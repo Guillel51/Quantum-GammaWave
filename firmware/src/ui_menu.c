@@ -289,16 +289,13 @@ static __attribute__((noinline)) void draw_secret_viz(void)
 }
 
 static void menu_dots(void);
-/* (v3.4.25) THE BATTERY IS IN THIS HEADER TOO. The cell goes in the hole each bar already has, at one fixed place
- * per page, so it never moves when REC is armed or when the way back loses its word:
- *   MENU       68   after the title's ink (ends at 65) and before the REC mark (x 93)
- *   ABOUT     140   after the short title ("ABOUT", ink to 80) and before BACK / REC (x 168 at the left)
- *   VIZ       172   after HYPERSPACE VIZ (ink to 150) and before REC (x 200)
- * This is the variant the branch left unmeasured: the cell no longer shares the branch's `x - (song.rec ? 49 : 29)`
- * expression, so the REC bit is read once for the mark and never for the cell. */
+/* (v3.4.25) THE MENU'S HEADER CARRIES NO BATTERY. The cell was drawn here at a fixed place per page (68 in
+ * MENU, 140 in ABOUT, 172 in VIZ, so REC never moved it), and measured on the CI ELF of this commit it does not
+ * fit: `ui (the rest)` came out 133 220 B against a 132 800 B cap with it and the rest of the change. The cap is
+ * not raised for it; the cell stays out until the module makes room. */
 static void menu_head(void)
 {
-    int32_t x, bx = ui.menu == 2 ? 140 : ui.menu == 3 ? 172 : 68;
+    int32_t x;
     cv_begin(240, H_HEAD, T_BG);
     GFX_HOOK_ALIGN(0, HEAD_MY + AF_M_CAP_Y, 0, HEAD_MY + AF_M_CAP_Y + AF_M_CAP_H, AL_V, "header icon on its title's line");
     cv_icon_mid(8, H_HEAD / 2, 16, ui.menu >= 2 ? ICON_X_INFO : ICON_X_COG, T_THEME, T_BG);   /* (as draw_head's) */
@@ -317,7 +314,6 @@ static void menu_head(void)
         menu_dots();
     }
     draw_rec_mark(x - 20, T_BG);
-    draw_battery(bx);
     cv_rect(8, H_HEAD - 1, 224, 1, T_LINE);           /* (1.7) the header's rule */
     cv_blit(0, Y_HEAD);
 }

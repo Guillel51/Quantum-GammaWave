@@ -176,7 +176,6 @@ static uint32_t icon_spark(int32_t pk)
  * which is the same glyph in two different paints on one screen. The bands are the glyph's own rows of its 12, 16 or
  * 24 px cell -- cv_alpha_hc decodes from the start of the stream, so a shorter h IS the top -- so they cost no table,
  * no second decode of the ink and, above all, no pixel outside the cell: nothing moves, nothing is re-centred. */
-static int32_t cv_dist_mini(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t fg, uint16_t bg, uint32_t ph, int32_t lvl);
 static int32_t cv_icon_bands(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t size, uint32_t id, uint16_t fg,
                              uint16_t bg)
 {
@@ -186,8 +185,6 @@ static int32_t cv_icon_bands(int32_t x, int32_t y, int32_t w, int32_t h, uint32_
     uint16_t hot = ux_mix(T_ACCENT, T_THEME, 45);            /* the icons' fringe, as it always was */
     if (id - ICON_TRK < NTRK)                       /* a track's number on its cushion: cv_trk's drawing */
         return cv_icon_in(x, y, w, h, size, id, fg, bg);
-    if (id == ICON_DIST)                            /* (v3.4.25) the drawn glyph, wherever the card is tall */
-        return cv_dist_mini(x, y, w, h, fg, bg, 0, 0);
     if ((k = icon_cell(&zs, id)) < 0)
         return 0;
     sz = (int32_t)zs;
@@ -204,41 +201,10 @@ static int32_t cv_icon_bands(int32_t x, int32_t y, int32_t w, int32_t h, uint32_
     GFX_HOOK_TEXT(x, y + cv_oy, x + (int32_t)sz, y + cv_oy + (int32_t)sz, "icon", 4u);
     return (int32_t)sz;
 }
-/* (v3.4.25) DIST'S OWN MINI GLYPH. The font's 12 px cell is a thin curve that reads as a stray squiggle in the
- * card (the owner reported it more than once). This is a clipped wave drawn with rects: quiet, rise, a flat lit
- * crest, fall, quiet -- 10 x 9 px, the same cell and the same ink, and the spark still walks on its foot. */
-static int32_t cv_dist_mini(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t fg, uint16_t bg, uint32_t ph, int32_t lvl)
-{
-    uint16_t lit = ux_mix(fg, T_TEXT, 45);
-    if (w)                                              /* the ink is 10 x 7: centred on its own, not on a cell */
-        x += HALF_UP(w - 10) - 1;
-    if (h)
-        y += HALF_UP(h - 7) - 1;
-    cv_rect(x + 1, y + 6, 2, 2, fg);                    /* the quiet, before the drive */
-    cv_rect(x + 3, y + 4, 1, 2, fg);
-    cv_rect(x + 4, y + 2, 1, 2, fg);
-    cv_rect(x + 5, y + 1, 3, 1, lit);                   /* the crest, clipped flat: the distortion */
-    cv_rect(x + 5, y + 2, 3, 1, fg);
-    cv_rect(x + 8, y + 2, 1, 3, fg);
-    cv_rect(x + 9, y + 5, 1, 2, fg);
-    cv_rect(x + 10, y + 7, 1, 1, fg);
-    if (ph) {                                           /* the spark on the foot, as cv_icon_card's */
-        uint16_t hot = T_ACCENT == T_MID ? fg : heat_col(80 + fx_meter_curve(lvl) * 3 / 5);
-        cv_rect(x + (int32_t)ph, y + 7, 2, 1, ux_mix(fg, hot, 80));
-    }
-    (void)bg;
-    /* (v3.4.25) the ink box, not the 12 px cell: the alignment lint measures the icon against the label's
-     * capitals (9 px), and a 12 px box there reads as 1.5 px off its line. */
-    GFX_HOOK_ICON(x, y, 12, ICON_DIST);                /* its ink: 1..10 across, 1..7 down */
-    GFX_HOOK_TEXT(x, y + 1 + cv_oy, x + 12, y + 8 + cv_oy, "icon", 4u);
-    return 12;
-}
 /* the same, with the spark on its foot; fg on bg, spark step ph (0: none) as bright as lvl; returns its width */
 static int32_t cv_icon_card(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t size, uint32_t id, uint16_t fg,
                             uint16_t bg, uint32_t ph, int32_t lvl)
 {
-    if (id == ICON_DIST && size >= 12u)
-        return cv_dist_mini(x, y, w, h, fg, bg, ph, lvl);
     int32_t b[4], sz = (int32_t)size;
     uint32_t zs = size;
     if (id - ICON_TRK < NTRK)                       /* a track's number on its cushion: cv_trk's drawing */

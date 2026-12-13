@@ -658,8 +658,9 @@ static int fx_ctl_page(void)
 static __attribute__((noinline)) void fx_ctl_meter(int32_t gw, int32_t ratio, int hot)
 {
     int32_t gi, lit = ratio * 9 / 1000;
-    for (gi = 0; gi < 3; gi++)
-        cv_rect(5, 38 + gi * 3, gw, 3, ux_mix(T_SURF, T_THEME, 30 + gi * 22 + (hot ? 12 : 0)));
+    /* (v3.4.25) THE THREE COLOUR BANDS ARE GONE. They were three rows of a tinted ramp under the value (38, 41,
+     * 44), read as stray coloured lines inside the card, and only the four pages that use this control had them:
+     * CHORUS, MASTER, M-WIDE and MASTER EQ 2/2. The nine cells and the cap already read the same ratio. */
     for (gi = 0; gi < 9; gi++) {
         int32_t sx = 5 + gi * (gw + 1) / 9, ex = 5 + (gi + 1) * (gw + 1) / 9 - 1;
         cv_rect(sx, 47, ex - sx > 1 ? ex - sx : 1, 4,
@@ -791,7 +792,8 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
     /* (MINI FASE FX 2026-12-11) TWO ROWS LOWER: the owner's "bajar un poco más el mini icono" of CHORUS. The
      * plate keeps its 16 px and its right margin; its foot now sits 2 px above the panel's rim, which is the
      * same 2 px the other FX badges keep. */
-    fx_emblem(PANEL_X0 + PANEL_W - 20, graph_ht - 18, 16, 20 + (int32_t)type,
+    fx_emblem(PANEL_X0 + PANEL_W - 20, graph_ht - 17, 16, 20 + (int32_t)type,   /* (v3.4.25) one row lower: the
+                                                                                 * mini icon of CHORUS, as asked */
               (int32_t)clamp(46 + (int32_t)fx_vu[3] * 209 / 255, 0, 255));
 }
 /* (this phase) DETUNE, ON THE SAME PAGE, AS A DIFFERENT MOVEMENT. The part's voices sit k * DETUNE * 56 / 889 cents
