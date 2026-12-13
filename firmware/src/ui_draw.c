@@ -521,6 +521,14 @@ static uint16_t gauge_track(void)
 {
     return ux.style ? T_LINE : ux_mix(T_SURF, T_LINE, 70);
 }
+/* (v3.4.25) THE 3 PX GAUGE, ONCE. The large card and the small one drew the same two rounded rects at their own
+ * row; this is the pair, with the row, the widths and the fill's colour as arguments. */
+static void card_gauge(int32_t y, int32_t gw, int32_t fillw, uint16_t col)
+{
+    uint16_t trk = gauge_track();
+    cv_rrect(5, y, gw, 3, 1, trk, T_SURF);
+    cv_rrect(5, y, fillw, 3, 1, col, trk);
+}
 /* (v3.4.13) THE GAUGE IS THE KNOB'S FACE, AND IT CARRIES THE HEAT IN EVERY PALETTE. It was T_THEME for every
  * theme that is not chamfered: a flat colour that said nothing about how far the knob had travelled. The ramp is
  * the same one the graphs use, so the bar, the arc and the needle read as one instrument; on GREY and MONO the
@@ -639,9 +647,7 @@ static __attribute__((noinline)) void draw_column_tall(uint32_t c, const char *l
     }
     if (ratio >= 0) {
         int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
-        uint16_t trk = gauge_track();              /* a groove of the card's own colour, never the page's black */
-        cv_rrect(5, LG_GY, gw, 3, 1, trk, T_SURF);
-        cv_rrect(5, LG_GY, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(ratio), trk);
+        card_gauge(LG_GY, gw, fx < 3 ? 3 : fx, hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(ratio));
     }
     cv_blit((uint32_t)CARD_X(c), Y_LABEL);
 }
@@ -882,9 +888,7 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
                                                          * in `graph (the pages)` */
                 fx_ctl_meter(gw, ratio, hot);
             else {
-            uint16_t trk = gauge_track();                       /* (LINE: no card to cut it from) */
-            cv_rrect(5, 48, gw, 3, 1, trk, T_SURF);
-            cv_rrect(5, 48, fillw, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(ratio), trk);
+            card_gauge(48, gw, fillw, hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(ratio));
             if (ux.chamfer && !ux.style) {
                 int32_t s;
                 for (s = 6; s < gw; s += 6)

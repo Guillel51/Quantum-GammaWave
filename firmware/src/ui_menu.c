@@ -289,10 +289,9 @@ static __attribute__((noinline)) void draw_secret_viz(void)
 }
 
 static void menu_dots(void);
-/* (v3.4.25) THE MENU'S HEADER CARRIES NO BATTERY. The cell was drawn here at a fixed place per page (68 in
- * MENU, 140 in ABOUT, 172 in VIZ, so REC never moved it), and measured on the CI ELF of this commit it does not
- * fit: `ui (the rest)` came out 133 220 B against a 132 800 B cap with it and the rest of the change. The cap is
- * not raised for it; the cell stays out until the module makes room. */
+/* (v3.4.25) THE MENU'S HEADER CARRIES THE CELL. A fixed place on the MENU page (68, after the title), as it was
+ * before it was taken out to fit the cap; the gauge is one function now and the wheel of HOME shares one body, so
+ * the module has the room. ABOUT and VIZ keep their titles and the way back without it. */
 static void menu_head(void)
 {
     int32_t x;
@@ -314,6 +313,8 @@ static void menu_head(void)
         menu_dots();
     }
     draw_rec_mark(x - 20, T_BG);
+    if (ui.menu == 1)
+        draw_battery(68);                            /* (v3.4.25) after "MENU", clear of REC */
     cv_rect(8, H_HEAD - 1, 224, 1, T_LINE);           /* (1.7) the header's rule */
     cv_blit(0, Y_HEAD);
 }
