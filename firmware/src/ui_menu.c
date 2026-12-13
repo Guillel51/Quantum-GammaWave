@@ -297,6 +297,7 @@ static void menu_dots(void);
  *   ABOUT   the title was "ABOUT / CREDITS", ink to 165, and the way back starts at 152: no hole at all. The title
  *           is now "ABOUT" -- the row it opens is called that, and the page's own band says CREDITS -- so the
  *           cell sits at 123 without touching either. */
+static const char *const MENU_TITLE[4] = {"MENU", "MENU", "ABOUT", "HYPERSPACE VIZ"};
 /* the menu's header (0..24): its icon and title, the REC mark, the battery, the way back (the tabs: HOME CLOSE
  * before the dots) */
 static void menu_head(void)
@@ -305,29 +306,24 @@ static void menu_head(void)
     GFX_HOOK_ALIGN(0, HEAD_MY + AF_M_CAP_Y, 0, HEAD_MY + AF_M_CAP_Y + AF_M_CAP_H, AL_V, "header icon on its title's line");
     cv_icon_mid(8, H_HEAD / 2, 16, ui.menu >= 2 ? ICON_X_INFO : ICON_X_COG, T_THEME, T_BG);   /* (as draw_head's) */
     GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
-    /* (v3.4.21) one compare per title, no table: the twelve bytes of the four pointers cost more than the
-     * two compares this leaves, and `ui` pays for every one of them at its cap. */
-    cv_text(30, HEAD_MY, &AF_M, ui.menu == 3 ? "HYPERSPACE VIZ" : ui.menu == 2 ? "ABOUT" : "MENU", T_TEXT);
-    int32_t x, bx;                                    /* the way back's left edge, and the cell's (v3.4.21: the
-                                                       * mark and the battery are drawn once, after the branch,
-                                                       * instead of in both of them -- two call sites less) */
-    if (ui.menu >= 2) {                               /* (the keycap goes without its word: the viz's title runs to
-                                                       * 150, and REC wants the room for itself) */
-        const char *w = ui.menu == 3 || song.rec ? 0 : "BACK";
-        x = 232 - kh_w(KC_OCTDN, w);
+    cv_text(30, HEAD_MY, &AF_M, MENU_TITLE[ui.menu & 3], T_TEXT);
+    if (ui.menu >= 2) {                               /* the way back at the right, the REC mark before it (then */
+        const char *w = ui.menu == 3 || song.rec ? 0 : "BACK";   /* the keycap goes without its word: the viz's
+                                                        * title runs to 150, and REC wants the room for itself) */
+        int32_t x = 232 - kh_w(KC_OCTDN, w);
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_OCTDN, w, 1, T_BG);
-        /* left of the REC mark (20 px of it plus a gap), or of the way back when the mark is not there */
-        bx = x - (song.rec ? 49 : 29);
+        draw_rec_mark(x - 20, T_BG);
+        draw_battery(x - (song.rec ? 49 : 29));       /* left of the REC mark (20 px of it plus a gap), or of
+                                                       * the way back when the mark is not there */
     } else {
-        x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
+        int32_t x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_HOME, "CLOSE", 1, T_BG);
+        draw_rec_mark(x - 20, T_BG);
+        draw_battery(68);                             /* the hole the title leaves before the REC mark */
         menu_dots();
-        bx = 68;                                      /* the hole the title leaves before the REC mark */
     }
-    draw_rec_mark(x - 20, T_BG);
-    draw_battery(bx);
     cv_rect(8, H_HEAD - 1, 224, 1, T_LINE);           /* (1.7) the header's rule */
     cv_blit(0, Y_HEAD);
 }
