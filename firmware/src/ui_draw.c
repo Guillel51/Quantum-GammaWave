@@ -79,7 +79,7 @@ static __attribute__((noinline)) void draw_battery(int32_t bx)
      * REC mark does the same). NORMAL and COMPLETA keep the theme's ink, so a healthy cell reads as part of the
      * bar and only the cells say how much is in it. */
     uint16_t ink = st == BATT_LOW || st == BATT_CHG ? T_ACCENT : T_THEME;
-    int32_t lit = st == BATT_CHG ? 0 : st == BATT_FULL ? 3 : st == BATT_LOW ? 0 : batt_level();
+    int32_t lit = st == BATT_CHG ? 0 : st == BATT_FULL ? 3 : batt_level();   /* BAJA is level 0: no cell lit */
     /* (2.0) DRAWN, NOT A GLYPH; (v3.4.14) FOUR SHAPES. The body is 20 x 13 with the corner pixels cut (the cards'
      * chamfer, one pixel instead of six) and a 2 px tip, centred on H_HEAD / 2 like every other element of the bar.
      * Inside it, each state has its own mark:
@@ -90,12 +90,14 @@ static __attribute__((noinline)) void draw_battery(int32_t bx)
      *   CARGANDO  the bolt, three 4 x 3 runs stepping two pixels left and two rows down (the head wide at the
      *             top right, the foot at the bottom left), in the ramp's gold: the diagonal is what the eye reads
      * The bolt is a shape and not a punched notch: the cells are simply not drawn under it, so nothing is cut. */
-    cv_rect(bx, y, 20, 13, ink);                        /* the body's outline, 1 px */
-    cv_rect(bx, y, 1, 1, T_BG);
-    cv_rect(bx + 19, y, 1, 1, T_BG);
-    cv_rect(bx, y + 12, 1, 1, T_BG);
-    cv_rect(bx + 19, y + 12, 1, 1, T_BG);
-    cv_rect(bx + 1, y + 1, 18, 11, T_BG);               /* its inside, so the outline reads as a frame */
+    /* the cell first, then the frame's four bars: the corners stay cut (the cards' chamfer, one pixel instead of
+     * six) and the inside is already the page, in five calls instead of six -- the same pixels as the outline with
+     * its four corners punched out and its inside painted over. */
+    cv_rect(bx, y, 20, 13, T_BG);                       /* the cell, cleared */
+    cv_rect(bx + 1, y, 18, 1, ink);                     /* top */
+    cv_rect(bx + 1, y + 12, 18, 1, ink);                /* bottom */
+    cv_rect(bx, y + 1, 1, 11, ink);                     /* left */
+    cv_rect(bx + 19, y + 1, 1, 11, ink);                /* right */
     if (st == BATT_CHG) {
         uint16_t b = heat_col(170);
         cv_rect(bx + 10, y + 1, 4, 3, b);               /* upper arm, rows 1..3 */
