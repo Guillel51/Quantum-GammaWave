@@ -6356,7 +6356,15 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
                   * reads, so the eight-frame walk of the delay page moves the light instead of recolouring it */
                  live && song.g[G_DMIX] > 0
                      ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
-                     : (int32_t)((fm1_ms >> 13) & 63u));
+                     /* (2026-12-13) A SILENT BUS DOES NOT BREATHE, AGAIN. 85130e01 gave the idle emblem one step
+                      * every 8 192 ms of fm1_ms -- "para que los mini iconos tengan animacion" -- and that broke
+                      * the promise this file states two screens up: with the bus silent the emblem is the same
+                      * pixels over five frames. The step lands inside a 200 ms window whenever the clock crosses
+                      * a multiple of 8 192 ms, which is a property of when the run starts, not of the page: it
+                      * went red for DELAY 1/3 and 2/3 in every palette (ui_render --fxicons) and no palette could
+                      * be trusted to miss it. At rest the phase is now constant; the running emblem is untouched
+                      * -- it still walks with the repeat (fx_dly_gen/fx_dly_frac) and the frame clock. */
+                     : 0);
 }
 
 /* (FASE 1 FX, 2026-12-06) DLY 3: THE SAME BUS FROM ABOVE. This page carries the MODEL (ANALOG / DIGITAL,
@@ -6432,7 +6440,7 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
                                         : 10,               /* at rest: the same dim value */
                  (live || fx_vu[4] > 0)
                      ? ((int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) >> 2) + (int32_t)(fm1_ms >> 4)) & 63
-                     : (int32_t)((fm1_ms >> 13) & 63u));
+                     : 0);                                  /* (2026-12-13) the same: silent, still */
 }
 
 /* (FASE 3/3, 2026-12-03) THE DISPATCH THAT HAD ONE SHAPE IS A TABLE. Fourteen of the switch's cases did the
