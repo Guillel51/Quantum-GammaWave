@@ -234,11 +234,17 @@ static void hv_overview(const track_t *t, uint16_t c)
             int32_t used = 0;
             b[0] = 'T';
             fmt_int(b + 1, (int32_t)k + 1);
-            /* (v3.4.15) THE ROW THE ENCODERS ARE TURNING IS A PLATE HERE TOO: MIXER's, one row shorter (10 px at
-             * this screen's pitch), so T1..T5 read as five rows of one instrument and the selected one is a plate
-             * and not only an orange letter. Drawn before the row's own ink, inside its 10-row slot. */
-            if (k == song.sel)
-                hv_plate(12, y - 1, 216, 10, c);
+            /* (v3.4.15) THE ROW THE ENCODERS ARE TURNING, MARKED WITH THE PLATE'S EDGES. The face of MIXER's plate
+             * cannot go here: the row is 64 cells with 1 px gaps of RAISE, and a raised face under them fills
+             * exactly those gaps, so the pattern disappears into the plate. The row keeps its own cells and takes
+             * the rest of the language -- a lit top edge, a foot in shadow and the two-tone rail on the left --
+             * drawn inside its 12-row slot (y-2 .. y+9) and before the row's own ink. */
+            if (k == song.sel) {
+                cv_rect(12, y - 2, 216, 1, ux_mix(c, T_TEXT, 30));
+                cv_rect(12, y + 9, 216, 1, ux_mix(T_BG, T_LINE, 65));
+                cv_rect(12, y - 2, 3, 12, c);
+                cv_rect(12, y - 2, 1, 12, ux_mix(c, T_TEXT, 55));
+            }
             cv_text(14, y, &AF_S, b, k == song.sel ? c : T_MID);
             for (i = 0; i < NSTEP; i++) {
                 int32_t on = q->step[i].n || q->step[i].hit;
@@ -493,7 +499,7 @@ static void hv_perf(const track_t *t, uint16_t c)
      * (P_ARATE, P_AOCT, P_AGATE, P_ASWING), so the block they act on is marked the way MIXER marks its selected
      * row: a raised face with a lit top and a rail. The four bars inside take hv_seg's groove, so the indicators
      * and the row come from the same language. */
-    hv_plate(12, 106, 216, 62, c);
+    hv_plate(12, 108, 216, 56, c);
     {   static const char *const L[4] = {"RATE", "OCT", "GATE", "SWING"};
         uint32_t id[4];
         id[0] = P_ARATE; id[1] = P_AOCT; id[2] = P_AGATE; id[3] = P_ASWING;
