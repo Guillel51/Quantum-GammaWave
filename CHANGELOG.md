@@ -1,33 +1,21 @@
-## v3.4.21 — la batería en la barra del menú, y el marco que ya no se pinta para borrarlo
+## v3.4.21 — el marco de la batería sin las cuatro llamadas, y la celda del menú medida
 
-menu: la batería llega a la barra de MENU, ABOUT y HYPERSPACE VIZ, que no la tenían: quien se quedaba en el menú no
-tenía forma de saber que la unidad estaba por apagarse. Va en el hueco que la barra ya tenía y no mueve nada de lo
-que estaba. En MENU cae entre la tinta del título (termina en 65) y la marca de REC (x 93): ocupa 68..89, con 3 px
-de aire a cada lado, y el grupo de vuelta atrás (HOME CLOSE y los puntos de las pestañas) no se toca. ABOUT y
-HYPERSPACE VIZ no tenían hueco: en ABOUT el título era `ABOUT / CREDITS` y su tinta llegaba a 165, con la tecla de
-vuelta empezando en 152. El título queda en `ABOUT` -- así se llama la fila que abre, y la página ya titula CREDITS
-su propia banda -- y la celda entra en 140, con la tecla de vuelta intacta y su palabra `BACK`. Si el REC está
-encendido, la tecla pierde la palabra (como ya lo hacía) y la celda pasa a 152, a la izquierda de la marca.
-HYPERSPACE VIZ conserva su título largo y su tecla pierde `BACK`, como ya la perdía con el REC encendido.
-CALIBRATION y COUNTIN usan la misma barra y también la llevan. La lista de hashes de los píxeles es la del runner:
-el sweep de esta máquina dibuja 518 de 7 505 frames un tono distinto, así que la baseline sale del workflow
-`host tests` y no de acá.
+ui: el marco de la batería se dibujaba pintando los 20 x 13 del cuerpo y borrando después sus cuatro esquinas.
+Las esquinas no hay que borrarlas: basta con no pintarlas, porque el fondo de la barra ya está ahí, así que el
+marco se dibuja borde por borde y el bisel no cuesta una sola llamada. Son cuatro `cv_rect` menos por cada vez
+que la celda se dibuja (la barra la dibuja en todas las páginas que la llevan) y el nivel se decide con dos
+comparaciones donde había tres. Los píxeles son los mismos: los seis frames de PAPER del encabezado salen byte
+por byte iguales.
 
-ui: el marco de la batería se dibujaba pintando los 20 x 13 del cuerpo y borrando después sus cuatro esquinas. Las
-esquinas no hay que borrarlas: basta con no pintarlas, porque el fondo de la barra ya está ahí. Son cuatro llamadas
-menos por cada vez que la celda se dibuja, y el nivel se decidía con tres comparaciones donde alcanzan dos.
-`ui (the rest)` estaba exacto en su tope de 132 800 B antes de este cambio; el número de este commit sale del ELF
-de CI y es el que decide si la celda entra.
+la celda en el menú, medida y todavía sin lugar. La rama `feat/menu-battery` pone la batería en la barra de MENU
+(68), ABOUT (140) y HYPERSPACE VIZ (172), en el hueco que cada barra ya tenía, y con el marco viejo costaba
+**46 B** sobre un módulo exacto en su tope: el ELF de CI dejó `ui (the rest)` en 132 846 de 132 800 B. Con el
+marco nuevo bajó a 132 816: los 30 B que se recuperan no alcanzan. Se probó también, con número, si el resto
+venía del compilador: el umbral de inline en 3 mide 0 B, en 6 desborda XIP por 1 038 B, y `-jump-table-density`
+con `-min-jump-table-entries` costaba +76 B. Un intento más de mover la marca de REC y la celda a un solo punto
+de dibujo y de cambiar la tabla del título por dos comparaciones subió el módulo a 132 834 y se revirtió. La
+celda no entra hasta que haya 16 B más, y eso es lo siguiente que se busca.
 
-<<<<<<< HEAD
-El primer ELF de CI de la celda midió `ui (the rest)` en 132 816 B: +16 sobre el tope, o sea que el marco
-recuperó 30 B de los 46 que costaba. El resto sale del encabezado: la marca de REC y la celda se dibujaban
-en las dos ramas de `menu_head` y ahora se dibujan una vez después de la bifurcación (dos llamadas menos), y
-el título deja de pasar por una tabla de cuatro punteros, que costaba más que las dos comparaciones que
-quedan. Los seis frames de PAPER del encabezado salen byte por byte iguales con y sin este cambio.
-
-=======
->>>>>>> parent of 03dc1f0c (menu: la marca de REC y la celda se dibujan una vez, y el titulo sin tabla)
 ## v3.4.18 — tres banderas de tamaño que el árbol nunca fijó
 
 build: el ELF de AC791N lleva 703 objetos constantes dentro de `.text` (84 206 B) y 1 518 funciones.

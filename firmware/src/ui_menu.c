@@ -289,39 +289,25 @@ static __attribute__((noinline)) void draw_secret_viz(void)
 }
 
 static void menu_dots(void);
-/* (3.4.16) THE BATTERY IS IN THIS HEADER TOO. The three pages this header serves (MENU, ABOUT, HYPERSPACE VIZ)
- * said nothing about the cell while HOME, PRESETS and the rest carried it all along, so a player who stayed in the
- * menu could not tell when the device was about to go. It goes where the bar has a hole, and nothing of the bar
- * moves to make it fit:
- *   MENU    between the title's ink (ends at 65) and the REC mark (x 93): 66..90, 3 px to spare each side
- *   ABOUT   the title was "ABOUT / CREDITS", ink to 165, and the way back starts at 152: no hole at all. The title
- *           is now "ABOUT" -- the row it opens is called that, and the page's own band says CREDITS -- so the
- *           cell sits at 123 without touching either. */
-static const char *const MENU_TITLE[4] = {"MENU", "MENU", "ABOUT", "HYPERSPACE VIZ"};
-/* the menu's header (0..24): its icon and title, the REC mark, the battery, the way back (the tabs: HOME CLOSE
- * before the dots) */
+/* the menu's header (0..24): its icon and title, the REC mark, the way back (the tabs: HOME CLOSE before the dots) */
 static void menu_head(void)
 {
     cv_begin(240, H_HEAD, T_BG);
     GFX_HOOK_ALIGN(0, HEAD_MY + AF_M_CAP_Y, 0, HEAD_MY + AF_M_CAP_Y + AF_M_CAP_H, AL_V, "header icon on its title's line");
     cv_icon_mid(8, H_HEAD / 2, 16, ui.menu >= 2 ? ICON_X_INFO : ICON_X_COG, T_THEME, T_BG);   /* (as draw_head's) */
     GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
-    cv_text(30, HEAD_MY, &AF_M, MENU_TITLE[ui.menu & 3], T_TEXT);
+    cv_text(30, HEAD_MY, &AF_M, ui.menu == 3 ? "HYPERSPACE VIZ" : ui.menu == 2 ? "ABOUT / CREDITS" : "MENU", T_TEXT);
     if (ui.menu >= 2) {                               /* the way back at the right, the REC mark before it (then */
-        const char *w = ui.menu == 3 || song.rec ? 0 : "BACK";   /* the keycap goes without its word: the viz's
-                                                        * title runs to 150, and REC wants the room for itself) */
+        const char *w = song.rec ? 0 : "BACK";        /* the keycap goes without its word: no room for both) */
         int32_t x = 232 - kh_w(KC_OCTDN, w);
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_OCTDN, w, 1, T_BG);
         draw_rec_mark(x - 20, T_BG);
-        draw_battery(x - (song.rec ? 49 : 29));       /* left of the REC mark (20 px of it plus a gap), or of
-                                                       * the way back when the mark is not there */
     } else {
         int32_t x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_HOME, "CLOSE", 1, T_BG);
         draw_rec_mark(x - 20, T_BG);
-        draw_battery(68);                             /* the hole the title leaves before the REC mark */
         menu_dots();
     }
     cv_rect(8, H_HEAD - 1, 224, 1, T_LINE);           /* (1.7) the header's rule */
