@@ -11,7 +11,8 @@ vuelta intacta y su palabra `BACK`. Si el REC está encendido, la tecla pierde l
 la celda pasa a 152, a la izquierda de la marca. HYPERSPACE VIZ conserva su título largo y su tecla pierde
 `BACK`, como ya la perdía con el REC encendido. CALIBRATION y COUNTIN usan la misma barra y también la llevan.
 
-build: `-inline-threshold` pasa de 1 a 3. El árbol llevaba 1 con dos extremos medidos: en 10 la imagen se pasa
+build: `-inline-threshold` pasa de 1 a 6 (en 3 midió 0 B: `ui (the rest)` quedó en 132 846, exactamente el
+costo de la celda, así que el tramo todavía no ayuda). El árbol llevaba 1 con dos extremos medidos: en 10 la imagen se pasa
 de la región por 3 130 B y en 0 sale idéntica a 1. El tramo 2..9 no se había medido nunca, y ahí el inliner
 puede meter los ayudantes de una línea (`card_h`, `graph_y`, `graph_h`, `large_kind`) en sus llamadores y
 borrar la preparación de argumentos de cada sitio. La medición sale del ELF de CI de este commit.
