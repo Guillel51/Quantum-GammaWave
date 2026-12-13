@@ -3524,17 +3524,21 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
             cv_rect(x2, 96, lv * 14 / 127, 10, lv == 127 ? ux_mix(c, T_SURF, 45) : c);
     }
 }
-static __attribute__((noinline)) void graph_additive(const track_t *t, uint16_t c)
+/* (2026-12-13) ONE COPY FOR THE TWO PAGES THAT PICK THEIR SUB-PAGE THE SAME WAY. ADDITIVE and WHEEL chose between
+ * three drawings by the page's first knob and the compiler emitted the same instruction stream twice (the audit's
+ * duplicate list, 62 B each). One function and the three drawings of each, passed by the two sites in draw_graph:
+ * same three calls, same order, same cv_oy. */
+typedef void (*graph_fn)(const track_t *, uint16_t);
+static __attribute__((noinline)) void graph_page3(const track_t *t, uint16_t c, graph_fn x0, graph_fn e4, graph_fn part)
 {
     const page_t *pg = cur_page();
     cv_oy = 0;                                       /* (FASE 5/9) the panel's own rows: no being's lift */
-
     if (pg->id[0] == P_X0)
-        ag_page_char(t, c);
+        x0(t, c);
     else if (pg->id[0] == P_E4)
-        ag_page_tone(t, c);
+        e4(t, c);
     else
-        ag_page_partial(t, c);
+        part(t, c);
 }
 /* WHEEL: the registration's own waveform -- the nine bars' sines at their footages, one cycle across the width,
  * from the gains the block just made (drw_t[].g, LEAK included). It is the sound's shape, not a decorative scope:
@@ -3823,18 +3827,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         cv_rect(228, 104, 1, 3, T_MID);                     /* 0.6 s */
     }
 }
-static __attribute__((noinline)) void graph_wheel(const track_t *t, uint16_t c)
-{
-    const page_t *pg = cur_page();
-    cv_oy = 0;                                       /* (FASE 5/9) as ADDITIVE's: the towers reach the floor */
-
-    if (pg->id[0] == P_X0)
-        wh_page_char(t, c);
-    else if (pg->id[0] == P_E4)
-        wh_page_tone(t, c);
-    else
-        wh_page_bars(t, c);
-}
+/* WHEEL's three, through the same chooser (see graph_page3). */
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
 static void fm_dot(int32_t x, int32_t y, uint16_t c) { cv_rect(x - 1, y - 1, 3, 3, c); }
@@ -6201,6 +6194,61 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
 }
+/* (2026-12-13) THE MASTER POT'S DISC IS BACK, AND IT LIVES HERE. v3.4.10 raised it for 1.5 s when the pot moved;
+ * 9755eb86 deleted it to pay for HOME's identity row, and the level was left only in MASTER's card and the footer.
+ * It comes back with no byte spent in `ui (the rest)`, which sits exactly on its cap: the whole thing (the level
+ * it follows, the 1.5 s window and the drawing) is in this module now, raised from the tail of draw_graph(). The
+ * page that draws a graph is the page it overlays, so the set of screens that show it is the set that showed it
+ * before.
+ *
+ * It follows song.master_q12, the number both the pot (master.c) and KNOB 4 write, so one comparison catches both
+ * and no caller has to remember to raise it. */
+/* the disc's 280 degrees, 57 points of (dx, dy) at radius 19: from 130 deg round the top to 50 deg, the gap at
+ * the bottom where the figure sits. A table, not a sine call per point: the arc is 114 bytes and five hundred
+ * bytes of arithmetic the panel does not pay for. */
+static const int8_t MASTER_ARC[114] = {
+    -11,-13, -12,-12, -13,-11, -14,-10, -15,-8, -15,-7, -16,-6, -16,-4, -17,-3,
+    -17,-1, -17,0, -17,1, -17,3, -16,4, -16,6, -15,7, -15,9, -14,10,
+    -13,11, -12,12, -11,13, -10,14, -9,15, -7,15, -6,16, -4,16, -3,17,
+    -1,17, 0,17, 1,17, 3,17, 4,16, 6,16, 7,15, 9,15, 10,14,
+    11,13, 12,12, 13,11, 14,10, 15,9, 15,7, 16,6, 16,4, 17,3,
+    17,1, 17,0, 17,-1, 17,-3, 16,-4, 16,-6, 15,-7, 15,-8, 14,-10,
+    13,-11, 12,-12, 11,-13,
+};
+static __attribute__((noinline)) void graph_master_disc(int32_t v)
+{
+    int32_t i, pct = v * 1000 / MASTER_FULL, seg = pct * 57 / 1000;
+    uint16_t off = ux_mix(T_SURF, T_BG, 40), face = ux_mix(ux_mix(T_BG, T_SURF, 62), T_THEME, 8);
+    char b[8];
+    cv_begin(52u, 52u, face);             /* the chip's face carries the veil and the palette's breath */
+    for (i = 0; i <= 56; i++)
+        cv_rect(26 + MASTER_ARC[i * 2], 26 + MASTER_ARC[i * 2 + 1], 2, 2,
+                i <= seg ? (i > 47 ? T_ACCENT : T_THEME) : off);
+    fmt_int(b, (pct + 5) / 10);           /* the figure alone in the middle: the pot says the rest */
+    cv_text_cw(0, 52, 20, &AF_S, b, T_TEXT);
+    cv_blit(186, 142);
+}
+/* the level the last frame saw (0xFFFF: no frame yet) and the moment the window opened (0: no disc) */
+static uint16_t mp_shown = 0xFFFFu;
+static uint32_t mp_ms;
+static void graph_master_pop(void)
+{
+    uint16_t v = (uint16_t)clamp((int32_t)song.master_q12, 0, MASTER_FULL);
+    if (mp_shown == 0xFFFFu)               /* the first frame: the boot level is not a move */
+        mp_shown = v;
+    else if (v != mp_shown) {              /* the pot, or KNOB 4, wrote a new level: raise it */
+        mp_shown = v;
+        mp_ms = fm1_ms ? fm1_ms : 1u;
+    }
+    if (!mp_ms)
+        return;
+    if ((uint32_t)(fm1_ms - mp_ms) < 1500u)
+        graph_master_disc(v);
+    else {
+        mp_ms = 0;                         /* its window closed: the page is painted again, no ring left */
+        graph_invalidate();
+    }
+}
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -6710,14 +6758,16 @@ static __attribute__((noinline)) void draw_graph(void)
                 graph_master();
                 break;
             }
-            if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL) graph_wheel(t, c);
+            if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL)
+                graph_page3(t, c, wh_page_char, wh_page_tone, wh_page_bars);
             else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_NOISE) { cv_oy = 0; graph_noise(t, c); }   /* (FASE 6/7) */
             else if (pg->scope == SC_TRACK && pg->id[0] == P_LN0 && pg->graph == GR_NONE &&
                      ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
                 cv_oy = 0;
                 graph_sync(t, c);                    /* (FASE 6/7 bis) ANALOG > SYNC */
             }
-            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_ADDITIVE) graph_additive(t, c);
+            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_ADDITIVE)
+                graph_page3(t, c, ag_page_char, ag_page_tone, ag_page_partial);
             else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_LOFI) {
                 cv_oy = 0;
                 if (pg->id[0] == P_E4)
@@ -6774,4 +6824,6 @@ gr_done:;
     if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u)
         graph_preset_pop_in_panel();                /* (v1.7.20) into the panel: one send per row */
     cv_blit(0, graph_y());
+    graph_master_pop();                            /* (2026-12-13) after this band's own blit: the disc writes
+                                                    * straight to the panel and must not be painted over */
 }
