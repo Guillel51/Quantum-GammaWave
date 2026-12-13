@@ -1,4 +1,4 @@
-## v3.4.16 — el disco del MASTER vuelve, el reporte de fallo queda en una página
+## v3.4.16 — el reporte de fallo en una página, para que `core + unattributed` respire
 
 crash: el reporte rojo tenía dos páginas. La segunda (BRANCH TRACE) dibujaba las cuatro ventanas ETM, PC/RETS,
 PAGE/HOME, PSR/ICFG y los últimos cuatro breadcrumbs. Se fue. `core + unattributed` es el módulo con menos aire
@@ -7,14 +7,6 @@ PAGE/HOME, PSR/ICFG y los últimos cuatro breadcrumbs. Se fue. `core + unattribu
 el anillo de eventos con los mismos nombres de `crash_info.h` (`con_crash`), y `tests/crash_trace_test.c` sigue
 comprobando ese anillo y el decodificador en el host. Lo que la unidad deja de mostrar es la segunda foto, no el
 dato. El margen del módulo se mide en el ELF que enlaza `target.yml`, no en este host.
-
-master: el disco de 1,5 s del pot MASTER vuelve como en v3.4.10 (el anillo de 280°, la cifra en el centro, la
-esquina inferior derecha) y no gasta un byte en `ui (the rest)`, que está justo en su tope. Todo el disco vive en
-`graph (the pages)` ahora: sigue `song.master_q12` —el número que escriben el pot y KNOB 4, así que una comparación
-cubre los dos—, guarda su ventana de 1,5 s y se dibuja desde el final de `draw_graph()`, después del envío de su
-banda, sobre el mismo conjunto de pantallas que lo mostraba antes. Para pagarlo se junta el cuerpo duplicado que el
-audit marcaba en `graph_wheel` y `graph_additive`: una sola función que recibe las tres láminas, mismo orden, mismo
-`cv_oy`. La medición del módulo sale del ELF de CI.
 
 ## v3.4.15 — HOME 3/5 y 5/5 con la placa de la fila activa, y la escala de calor de la cámara
 

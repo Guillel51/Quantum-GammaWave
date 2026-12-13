@@ -2342,6 +2342,7 @@ static void ui_draw(void)
     ui.sel_only = 0;                                    /* (v1.5.5) the flag is about this redraw only */
     scr_shown();
 }
+static uint16_t master_drawn_q12 = 0xFFFFu;   /* (v3.4.10) the level the last drawn frame saw */
 static void ui_draw_page(uint32_t counting)
 {
     static uint8_t menu_was;                           /* (closing the menu: the page under it was not drawn) */
