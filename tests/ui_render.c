@@ -4085,6 +4085,45 @@ static int cost_main(void)
     return 0;
 }
 
+/* (v3.4.16) A FEW FRAMES WHILE A LAYOUT IS BEING SET: PALS SCENES [OUTDIR]. The sweep draws 7 505 of them and takes
+ * half an hour; a layout iteration needs three screens in three palettes, which is this. Class: host x86, the same
+ * harness, the same stubs. */
+static int only_main(const char *out, const char *pals, const char *scenes)
+{
+    char pb[200], sb[200], *a, *b, *c, *d;
+    uint32_t p, s;
+    str_cpy(pb, pals, sizeof pb);
+    for (a = pb; a && *a; a = b) {
+        b = strchr(a, ',');
+        if (b)
+            *b++ = 0;
+        for (p = 0; p < NPALETTES && strcmp(UI_PALETTES[p].name, a); p++) ;
+        if (p >= NPALETTES) {
+            fprintf(stderr, "only: no palette '%s'\n", a);
+            continue;
+        }
+        str_cpy(sb, scenes, sizeof sb);
+        for (c = sb; c && *c; c = d) {
+            d = strchr(c, ',');
+            if (d)
+                *d++ = 0;
+            for (s = 0; s < S_COUNT && strcmp(S_NAME[s], c); s++) ;
+            if (s >= S_COUNT) {
+                fprintf(stderr, "only: no screen '%s'\n", c);
+                continue;
+            }
+            setup((int)s);
+            pal(p);
+            draw((int)s);
+            lint();
+            mono_check();
+            if (out)
+                write_ppm(out, UI_PALETTES[p].name, S_NAME[s]);
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
@@ -4124,6 +4163,8 @@ int main(int argc, char **argv)
         printf("selftest ground_ramp: %s\n", n ? "FAIL" : "ok");
         return n ? 1 : 0;
     }
+    if (argc > 3 && !strcmp(argv[1], "--only"))
+        return only_main(argc > 4 ? argv[4] : "build/ui_only", argv[2], argv[3]);
     if (argc > 1 && !strcmp(argv[1], "--fxicons"))
         return fxicons_main();
     if (argc > 1 && !strcmp(argv[1], "--editpages"))
