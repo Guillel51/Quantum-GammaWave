@@ -315,7 +315,7 @@ int main(void)
     qgt_gap("the red screen itself, its vector and the PC that raised it");
     qgt_gap("the watchdog (a hang) and the reset cause the record carries");
     qgt_gap("the stack depth (stk) and the SP of the faulting frame");
-    qgt_gap("the ETM trace page and the interrupt that was running");
+    qgt_gap("the ETM windows: the reset stopped showing them on 2026-12-13 and `crash` does not print them either");
     qgt_gap("whether the unit faults at all with these transitions, and at which clock and voltage");
 
     (void)trs;

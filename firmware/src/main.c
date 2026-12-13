@@ -143,21 +143,27 @@ static void crash_hold(uint32_t ms)
     while ((uint32_t)(fm1_ticks() - t0) < ms * 1000u * FM1_TICKS_PER_US)
         ;
 }
-/* (v3.4.5) ONE WAY TO DRAW A PAGE-1/PAGE-2 LINE, so the report pays for the call and not for seven arguments at
- * every line: fourteen sites printed the same box (0, y, 240, AF_S, the ink and the background) and each one
- * carried its own materialisation of those constants in `core + unattributed`, the module with the least room.
- * noinline on purpose: this is the crash page, drawn twice before a reset, so a call costs nothing and the
- * shared body is what buys the bytes (measured in the target build, not on the host). */
+/* (v3.4.5) ONE WAY TO DRAW A REPORT LINE, so the report pays for the call and not for seven arguments at every
+ * line: every row printed the same box (0, y, 240, AF_S, the ink and the background) and each one carried its own
+ * materialisation of those constants in `core + unattributed`, the module with the least room.
+ * noinline on purpose: this is the crash page, drawn before a reset, so a call costs nothing and the shared body
+ * is what buys the bytes (measured in the target build, not on the host). */
 static void crl(char *b, uint32_t y) __attribute__((noinline));
 static void crl(char *b, uint32_t y)
 {
     draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
 }
-static void crash_page(const fm1_crash_t *c, uint32_t page)
+/* (2026-12-13) ONE PAGE, NOT TWO. The second page (BRANCH TRACE: the four ETM windows, PC/RETS, PAGE/HOME,
+ * PSR/ICFG and the last four breadcrumbs) is gone. `core + unattributed` keeps 80 B of its cap and this is the
+ * most expensive screen in the module; the reset already prints nothing else, and the same post-mortem survives
+ * where it is read: `crash` on the console prints the cause, the vector, the stack and the evt ring from
+ * crash_info.h (console.c, con_crash), and tests/crash_trace_test.c checks that ring on the host. What the unit
+ * loses is the second photo, not the data. */
+static void crash_page(const fm1_crash_t *c)
 {
     char b[64];
     char *d;
-    uint32_t y = 6u, u, us, s, ss;
+    uint32_t y = 6u, u, us, s, ss;                    /* u: fm1_stk_report's unused first output */
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
     /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
      * any ELF: the addresses fell between instructions of the one CI built, so the firmware on the unit was not that
@@ -165,9 +171,9 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
      * splash prints it), so naming it here costs one ap() and no new string: the title of page 1 now carries it, and
      * `crash` on the console prints the same title. */
     d = ap(b, "CRASH " FELUCCA_VERSION);
-    draw_text_line(0, 4, 240, &AF_M, page ? "BRANCH TRACE" : b, UI_CRASH_INK, UI_CRASH_BG, 1);
+    draw_text_line(0, 4, 240, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 1);
     y = 28u;
-    if (!page) {
+    {
         /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page
          * has one line here and the console says the same word. */
         d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
@@ -202,38 +208,6 @@ static void crash_page(const fm1_crash_t *c, uint32_t page)
             af(b, "REPORT FAULTED ", c->nested, CR_DEC);
             crl(b, y);
         }
-    } else {
-        for (u = 0; u < 4u; u++) {
-            d = ap(b, "ETM"); *d++ = (char)('0' + u); af(d, " ", c->etm[u], CR_HEX);
-            crl(b, y); y += 18u;
-        }
-        y += 6u;
-        d = af(b, "PC/RETS ", c->pc, CR_HEX); af(d, "/", c->rets, CR_HEX);
-        crl(b, y); y += 18u;
-        d = af(b, "PAGE/HOME ", c->page, CR_DEC); d = ap(d, "/"); ap(d, c->home ? "TOP" : "SUB");
-        crl(b, y); y += 18u;
-        b[0] = 0;
-        d = af(b, "PSR ", c->psr, CR_HEX); af(d, " ICFG ", c->icfg, CR_HEX);
-        crl(b, y);
-        {   /* (FASE ADICIONAL 3) WHAT WAS ASKED JUST BEFORE. The report calls the red screen random; the last four
-             * things the instrument was told to do (preset, engine, FX model, voice, screen, transport) are what turns
-             * a random fault into a reproducible one. felucca_dbg.evt is the ring audio.c writes, decoded by
-             * crash_info.h so the console prints the same three letters. */
-            uint32_t n = dbg_evt_n, i;
-            af(b, "EVT ", n, CR_HEX);
-            crl(b, 160u);
-            b[0] = 0;
-            d = b;
-            for (i = 0; i < 4u; i++) {
-                uint32_t q = n >= 4u ? n - 4u + i : i;
-                d = ap(d, cr_evt_short(dbg_evt_ring[q & 7u]));
-                if (i < 3u)
-                    *d++ = ' ';
-                *d = 0;
-            }
-            crl(b, 178u);
-        }
-
     }
 }
 
@@ -246,10 +220,8 @@ static void fm1_fault(const fm1_crash_t *c)
 #endif
     fm1_audio_stop();
     scr_wake_now();                                   /* (MENU > SCREEN OFF: the panel on first) */
-    crash_page(c, 0u);
-    crash_hold(3500u);
-    crash_page(c, 1u);
-    crash_hold(3500u);
+    crash_page(c);
+    crash_hold(3500u);                                  /* (2026-12-13) one page: 3.5 s, then reboot */
     fm1_reboot();
 }
 
@@ -413,7 +385,7 @@ static void fm1_main(void)
      * follows a fault is SOFT, and so is the one an update asks for, so SOFT is not evidence of anything: the
      * fault's own two pages are its report, and this screen does not repeat an old one at every power-on. */
     if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
-        crash_page(&fm1_crash_log[0], 0u);
+        crash_page(&fm1_crash_log[0]);
         crash_hold(5000u);
     }
     splash_step();

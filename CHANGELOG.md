@@ -1,3 +1,13 @@
+## v3.4.16 — el reporte de fallo en una página, para que `core + unattributed` respire
+
+crash: el reporte rojo tenía dos páginas. La segunda (BRANCH TRACE) dibujaba las cuatro ventanas ETM, PC/RETS,
+PAGE/HOME, PSR/ICFG y los últimos cuatro breadcrumbs. Se fue. `core + unattributed` es el módulo con menos aire
+(80 B bajo su cap) y esa pantalla era su función más cara; el reset queda en una sola página y una sola espera de
+3,5 s antes de reiniciar. El post-mortem no se pierde: `crash` en la consola imprime la causa, el vector, la pila y
+el anillo de eventos con los mismos nombres de `crash_info.h` (`con_crash`), y `tests/crash_trace_test.c` sigue
+comprobando ese anillo y el decodificador en el host. Lo que la unidad deja de mostrar es la segunda foto, no el
+dato. El margen del módulo se mide en el ELF que enlaza `target.yml`, no en este host.
+
 ## v3.4.15 — HOME 3/5 y 5/5 con la placa de la fila activa, y la escala de calor de la cámara
 
 home: OVERVIEW y PERFORMANCE dibujan la fila activa como la dibujaba el MIXER: una placa elevada con el borde de
