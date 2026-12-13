@@ -71,7 +71,13 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # (v3.4.18) AND THE TWO FLAGS THAT SHOULD BE NO-OPS, PUT IN EXPLICIT SO THE BINARY SAYS SO. The
 # pi32v2 clang does not document its defaults for these: if a stack canary or a frame pointer is on by
 # default, every function carries it, and both are pure size here (no debugger attaches to this image).
-CFLAGS = ["-Oz", "-fmerge-all-constants", "-fomit-frame-pointer", "-fno-stack-protector", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+# (v3.4.19) THE JUMP TABLES ARE 22 % OF THE IMAGE. Counted on the v3.4.18 ELF: 118 `.GJTIL`/`.GJTIS`
+# tables, 127 838 B of a 577 532 B image -- 80 246 B of 16-bit halves and 47 592 B of bytes, with 21
+# tables over 2 KiB and a median of 458 B. They are the compiler's answer to `switch`, and the ones on
+# sparse ranges are paid for a density no code here has. `-jump-table-density` raises the share of the
+# range that must be taken before a table is built, and `-min-jump-table-entries` keeps the small switches
+# as branches. Both trade a branch for bytes, in UI dispatch (never in the audio callback).
+CFLAGS = ["-Oz", "-fmerge-all-constants", "-fomit-frame-pointer", "-fno-stack-protector", "-mllvm", "-jump-table-density=40", "-mllvm", "-min-jump-table-entries=64", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
