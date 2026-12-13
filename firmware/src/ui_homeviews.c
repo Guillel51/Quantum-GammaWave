@@ -506,7 +506,8 @@ static void hv_perf(const track_t *t, uint16_t c)
         id[0] = P_ARATE; id[1] = P_AOCT; id[2] = P_AGATE; id[3] = P_ASWING;
         for (i = 0; i < 4u; i++) {
             int32_t y = 90 + (int32_t)i * 10;
-            cv_text(16, y, &AF_S, L[i], T_DIM);
+            cv_text(16, y, &AF_S, L[i], T_MID);   /* (v3.4.24) T_MID, not T_DIM: on the raised plate the dim weight
+                                                    * read as a smudge, and the four labels are the knobs' names */
             hv_seg(72, y + 1, 128, 6, t->p[id[i]], 127, 14, c, T_RAISE);
             /* (v3.4.23) NO HAIRLINE BETWEEN THESE FOUR ROWS EITHER: row y+9 is inside the glyphs above (AF_S's ink
              * runs y+3..y+11), so the line cut every label in half -- the "RATE"/"OCT" jumble on the unit. */

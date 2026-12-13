@@ -1,3 +1,20 @@
+## v3.4.24 — las tres banderas que medían 0 B, fuera de CFLAGS; y el bloque del arpegio legible
+
+build: `-fmerge-all-constants`, `-fomit-frame-pointer` y `-fno-stack-protector` salen de `CFLAGS`. v3.4.18
+las puso por si acaso y el ELF de ese commit midió las tres en **0 B**: la imagen quedó en 577 532 B con
+6 774 libres y ningún módulo se movió. Una bandera que no cambia un byte es ruido en la lista: queda sólo
+lo que tiene número detrás (`-Oz`, `-inline-threshold=1`, `-tail-dup-size=0` y las de secciones y
+unwinding, todas medidas). El comentario sobre `CFLAGS` guarda el 0 B para que nadie las reponga como
+ahorro. El binario de este commit es el mismo que el de v3.4.23.
+
+home 5/5 PERFORMANCE: las cuatro etiquetas del bloque del arpegio (RATE, OCT, GATE, SWING) iban en el
+peso tenue sobre la placa levantada, y en la unidad se leían como una mancha. Pasan al peso medio, el
+mismo de los nombres de las cuatro perillas de abajo. Es un valor de tinta: no mueve una llamada ni un
+byte de código.
+
+la baseline de píxeles se rebasa con la lista de `host tests` del runner, que es la única que vale: el
+host de escritorio dibuja 518 de 7 505 cuadros con otro tono.
+
 ## v3.4.23 — las pantallas 3/5, 4/5 y 5/5 de HOME, y los sesenta renglones que nadie pintaba
 
 home 3/5 OVERVIEW: la barra del máster y su porcentaje caían sobre el renglón de STATE y sobre la primera pista
