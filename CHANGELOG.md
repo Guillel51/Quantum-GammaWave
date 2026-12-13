@@ -1,3 +1,24 @@
+## v3.4.21 — la batería en la barra del menú, y el marco que ya no se pinta para borrarlo
+
+menu: la batería llega a la barra de MENU, ABOUT y HYPERSPACE VIZ, que no la tenían: quien se quedaba en el menú no
+tenía forma de saber que la unidad estaba por apagarse. Va en el hueco que la barra ya tenía y no mueve nada de lo
+que estaba. En MENU cae entre la tinta del título (termina en 65) y la marca de REC (x 93): ocupa 68..89, con 3 px
+de aire a cada lado, y el grupo de vuelta atrás (HOME CLOSE y los puntos de las pestañas) no se toca. ABOUT y
+HYPERSPACE VIZ no tenían hueco: en ABOUT el título era `ABOUT / CREDITS` y su tinta llegaba a 165, con la tecla de
+vuelta empezando en 152. El título queda en `ABOUT` -- así se llama la fila que abre, y la página ya titula CREDITS
+su propia banda -- y la celda entra en 140, con la tecla de vuelta intacta y su palabra `BACK`. Si el REC está
+encendido, la tecla pierde la palabra (como ya lo hacía) y la celda pasa a 152, a la izquierda de la marca.
+HYPERSPACE VIZ conserva su título largo y su tecla pierde `BACK`, como ya la perdía con el REC encendido.
+CALIBRATION y COUNTIN usan la misma barra y también la llevan. La lista de hashes de los píxeles es la del runner:
+el sweep de esta máquina dibuja 518 de 7 505 frames un tono distinto, así que la baseline sale del workflow
+`host tests` y no de acá.
+
+ui: el marco de la batería se dibujaba pintando los 20 x 13 del cuerpo y borrando después sus cuatro esquinas. Las
+esquinas no hay que borrarlas: basta con no pintarlas, porque el fondo de la barra ya está ahí. Son cuatro llamadas
+menos por cada vez que la celda se dibuja, y el nivel se decidía con tres comparaciones donde alcanzan dos.
+`ui (the rest)` estaba exacto en su tope de 132 800 B antes de este cambio; el número de este commit sale del ELF
+de CI y es el que decide si la celda entra.
+
 ## v3.4.18 — tres banderas de tamaño que el árbol nunca fijó
 
 build: el ELF de AC791N lleva 703 objetos constantes dentro de `.text` (84 206 B) y 1 518 funciones.
