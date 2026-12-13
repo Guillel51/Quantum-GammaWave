@@ -5612,12 +5612,16 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
 
         /* A single quiet frame: header, a scope field, then the spectrum floor. */
         if (!pass) {
-            home_id(14, 28, 0);                        /* (v3.4.11) the preset's name, then track, engine, BPM */
+            home_id(14, 28, 0, vsf);                   /* (v3.4.11) the preset's name, then track, engine, BPM
+                                                        * (v3.4.25) on the panel's own tone, not on T_SURF */
             for (i = 0; i < trk_live && i < 6u; i++) {   /* (1.7) seven blocks a track, the 16-bit meter */
                 int32_t vx = 16 + (int32_t)i * 35, k;
                 int32_t nb = trk[i].peak > 0 ? clamp(trk[i].peak * 7 / 32767, 0, 7) : 0;
+                /* (v3.4.25) THE METERS CLEAR THE IDENTITY ROW. They sat on row 49, inside home_id's detail line
+                 * (ink 48..56): the seven blocks crossed "TRK 1 ANALOG BPM 124". They now sit between that ink
+                 * and the scope's top rule (63). */
                 for (k = 0; k < 7; k++)
-                    cv_rect(vx + k * 3, 49, 2, 3, k < nb ? (i == song.sel ? T_ACCENT : T_THEME) : T_RAISE);
+                    cv_rect(vx + k * 3, 59, 2, 3, k < nb ? (i == song.sel ? T_ACCENT : T_THEME) : T_RAISE);
             }
         }
 

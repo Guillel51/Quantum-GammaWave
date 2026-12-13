@@ -22,9 +22,10 @@
  * gfx.c) -- so one cv_begin / cv_blit paints them, instead of the 6-row cap and the two 88-row passes that the
  * 182-row panel needed. No row of information left: the field pitches are set out per screen below (OVERVIEW's step
  * rows at 8 px, MIXER's desk at 13, PERFORMANCE's arpeggio at 10, its four knobs on one row). */
-#define HV_BODY_H 124
+#define HV_BODY_H 184
 #define HV_BODY_Y0 20
-#define HV_BODY_Y1 (HV_BODY_Y0 + HV_BODY_H)     /* 144: the panel's foot, and nothing is drawn below it */
+#define HV_BODY_Y1 (HV_BODY_Y0 + HV_BODY_H)     /* 204: the panel's foot sits on the footer, no free band below */
+#define HV_PASS0_H 124                          /* the compositor's whole canvas (CV_MAX) */
 /* HV_HOME .. HV_COUNT live in ui.c, above the field that holds one (ui_homeviews.c is included after it) */
 
 /* append to a line that is being built (libc.c has str_cpy, not a cat) */
@@ -51,9 +52,21 @@ static void hv_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t v, int32_
  * the same thing, so it is one function and the three screens cannot drift apart. Plain rects and not a rounded
  * plate, for the reason hv_mix already records: the render lint reads a rounded rect as a cell and calls the numbers
  * sitting on it a spill. */
+/* (v3.4.25) the plate's face, at row r of h: the same ramp hv_plate paints, so a text on the plate anti-aliases
+ * against the tone it really sits on (the flat face left the labels on a colour of their own) */
+static uint16_t hv_plate_at(int32_t r, int32_t h, uint16_t c)
+{
+    if (r < 0) r = 0;
+    if (r >= h) r = h - 1;
+    return ux_mix(T_RAISE, c, 6 + r * 14 / (h > 1 ? h : 1));
+}
 static void hv_plate(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
-    cv_rect(x, y, w, h, ux_mix(T_RAISE, c, 12));            /* the plate's face, a step above the ground */
+    int32_t i;
+    /* (v3.4.25) A GRADIENT FACE, NOT A FLAT SLAB: one row at a time from the raised tone towards the row's colour,
+     * so the plate reads as a lit surface and its ink keeps a background that matches the letters. */
+    for (i = 0; i < h; i++)
+        cv_rect(x, y + i, w, 1, hv_plate_at(i, h, c));
     cv_rect(x, y, w, 1, ux_mix(c, T_TEXT, 30));             /* the lit top edge */
     cv_rect(x, y + h - 1, w, 1, ux_mix(T_BG, T_LINE, 65));  /* the foot in its own shadow */
     cv_rect(x, y, 3, h, c);                                 /* the rail: which row this is */
@@ -77,8 +90,9 @@ static void hv_grad(void)
      * across the 182 rows the old panel had. Spread over the 124 the body has now, the same endpoints bottom out
      * far brighter than the screen the owner knows; the ends are scaled by 124/182 so the foot keeps the tone it
      * had and the change is the height, not the colour. */
-    ux_ground_rows(6, HV_BODY_Y0, 228, HV_BODY_Y1 - 1 - HV_BODY_Y0, 22, 22 + (55 - 22) * 124 / 182,
-                   2, 2 + (24 - 2) * 124 / 182, top, bot, 100);
+    /* (v3.4.25) the body is 184 rows, the height the ramp's own endpoints were measured on (182): the tone of the
+     * foot is the one the owner knows, and the extra 60 rows are the panel, not a band of another colour. */
+    ux_ground_rows(6, HV_BODY_Y0, 228, HV_BODY_Y1 - 1 - HV_BODY_Y0, 22, 55, 2, 24, top, bot, 100);
 }
 
 /* (4.1) which of HOME's screens is on, as icons: three cells in the title's right corner (the three pages drawn here) -- where a caption used to
@@ -195,7 +209,7 @@ static void hv_overview(const track_t *t, uint16_t c)
         cv_text_r(226, 44, &AF_S, q, T_MID, T_SURF);
     }
 
-    cv_text(14, 56, &AF_S, "SOUND", T_DIM);
+    cv_text(14, 58, &AF_S, "SOUND", T_DIM);
     if (pn[0] && pc_side(t) == 1u) {                   /* (FASE 4/9) PRESET COMPARE: the preset side is sounding */
         uint32_t n = str_len(pn);
         if (n < sizeof pn - 2u) { pn[n] = ' '; pn[n + 1] = 'A'; pn[n + 2] = 0; }
@@ -203,27 +217,27 @@ static void hv_overview(const track_t *t, uint16_t c)
         uint32_t n = str_len(pn);
         if (n < sizeof pn - 1u) { pn[n] = '*'; pn[n + 1] = 0; }
     }
-    cv_text(62, 56, &AF_S, pn[0] ? pn : "--", c);
+    cv_text(62, 58, &AF_S, pn[0] ? pn : "--", c);
 
-    cv_text(14, 68, &AF_S, "TEMPO", T_DIM);
+    cv_text(14, 72, &AF_S, "TEMPO", T_DIM);
     {   char q[24];
         fmt_int(q, (int32_t)song.g[G_BPM]);
         hv_cat(q, " BPM", sizeof q);
-        cv_text(62, 68, &AF_S, q, T_TEXT);
+        cv_text(62, 72, &AF_S, q, T_TEXT);
         str_cpy(q, "SWING ", sizeof q);
         fmt_int(q + 6, (int32_t)song.g[G_SWING]);
         hv_cat(q, "%", sizeof q);
-        cv_text(130, 68, &AF_S, q, T_DIM);
+        cv_text(130, 72, &AF_S, q, T_DIM);
     }
 
-    cv_text(14, 78, &AF_S, "STATE", T_DIM);
+    cv_text(14, 84, &AF_S, "STATE", T_DIM);
     {   char q[24];
         uint32_t rec = (uint32_t)((song.rec >> song.sel) & 1u);
         str_cpy(q, song.playing ? "PLAY" : "STOP", sizeof q);
         if (rec)
             hv_cat(q, " REC", sizeof q);
-        cv_text(62, 78, &AF_S, q, song.playing ? c : T_MID);
-        cv_text(130, 78, &AF_S, song.g[G_CLOCK] ? "CLOCK EXT" : "CLOCK INT", T_DIM);
+        cv_text(62, 84, &AF_S, q, song.playing ? c : T_MID);
+        cv_text(130, 84, &AF_S, song.g[G_CLOCK] ? "CLOCK EXT" : "CLOCK INT", T_DIM);
     }
 
     /* (v3.4.23) THE MASTER BAR LEAVES THIS SCREEN. It sat at row 84 with its percentage at 82: both fell on the
@@ -234,7 +248,7 @@ static void hv_overview(const track_t *t, uint16_t c)
     {   uint32_t k, i;
         for (k = 0; k < NTRK; k++) {
             const track_t *q = &trk[k];
-            int32_t y = 92 + (int32_t)k * 10;
+            int32_t y = 100 + (int32_t)k * 22;
             int32_t used = 0;
             b[0] = 'T';
             fmt_int(b + 1, (int32_t)k + 1);
@@ -316,10 +330,9 @@ static void hv_seg(int32_t x, int32_t y, int32_t w, int32_t h, int32_t v, int32_
         cv_rect(sx, y, ex - sx > 1 ? ex - sx : 1, h,
                 i < lit ? (i + 2 >= lit && lit > 2 ? tip : on) : off);
     }
-    /* (2.36.0) THE CELLS SIT IN A GROOVE. One row of a darker tone under the meter and one of a lighter one over its
-     * top edge: two pixels per meter, and every desk row stops reading as a flat sticker on the gradient. Measured
-     * at 26 B of XIP for the whole screen family (the tip and the groove together). */
-    cv_rect(x, y + h, w, 1, ux_mix(off, T_BG, 55));
+    /* (v3.4.25) ONE GROOVE, OVER THE METER. The lower one (y + h) sat on row y + 7, which is inside AF_S's ink
+     * band (y + 3 .. y + 11): every desk label and every count had a line through its foot. The lit top edge is
+     * kept; the dark one is the row the meter's own cells already give. */
     cv_rect(x, y - 1, w, 1, ux_mix(off, T_SURF, 45));
 }
 static void hv_mix(const track_t *t, uint16_t c)
@@ -337,7 +350,7 @@ static void hv_mix(const track_t *t, uint16_t c)
     for (k = 0; k < NTRK; k++) {
         const track_t *q2 = &trk[k];
         const engine_t *e = ENGINES[q2->eng_req % NENGINES];
-        int32_t y = 45 + (int32_t)k * 12;
+        int32_t y = 45 + (int32_t)k * 22;
         int32_t pan = q2->p[P_PAN];
         uint16_t lc = k == song.sel ? c : T_THEME;
         int32_t lvl = q2->vu > 0 ? (int32_t)((uint32_t)q2->vu * 100u / 32767u) : 0;
@@ -391,10 +404,10 @@ static void hv_mix(const track_t *t, uint16_t c)
     /* (2.36.0) the master band gets a rule of its own: the desk's five parts above, the mix below, and the two read
      * as one column when nothing separates them. A plate was tried first and taken out -- it covered the LEVEL row
      * and the render lint calls a rounded rect a cell, so text sitting on it spills by definition. */
-    cv_rect(14, 107, 212, 1, ux_mix(T_SURF, T_LINE, 40));
-    cv_text(16, 110, &AF_S, "MASTER", T_THEME);
+    cv_rect(14, 149, 212, 1, ux_mix(T_SURF, T_LINE, 40));
+    cv_text(16, 151, &AF_S, "MASTER", T_THEME);
     for (k = 0; k < 2u; k++) {
-        int32_t y = 122 + (int32_t)k * 10, v = fx_vu[6u + k] > 0 ? (int32_t)((uint32_t)fx_vu[6u + k] * 100u / 32767u) : 0;
+        int32_t y = 168 + (int32_t)k * 12, v = fx_vu[6u + k] > 0 ? (int32_t)((uint32_t)fx_vu[6u + k] * 100u / 32767u) : 0;
         cv_text(72, y, &AF_S, k ? "R" : "L", T_DIM);
         hv_seg(82, y + 1, 112, 7, v, 100, 16, k ? T_THEME : c, T_RAISE);
         fmt_int(b, v);
@@ -402,10 +415,10 @@ static void hv_mix(const track_t *t, uint16_t c)
         cv_text_r(226, y, &AF_S, b, T_MID, T_SURF);
     }
     {   int32_t mv = (int32_t)(song.master_q12 >> 4);
-        hv_seg(82, 111, 112, 6, mv, 100, 16, c, T_RAISE);
+        hv_seg(82, 156, 112, 6, mv, 100, 16, c, T_RAISE);
         fmt_int(b, mv);
         hv_cat(b, "%", sizeof b);
-        cv_text_r(226, 110, &AF_S, b, T_MID, T_SURF);
+        cv_text_r(226, 155, &AF_S, b, T_MID, T_SURF);
     }
 }
 
@@ -500,19 +513,20 @@ static void hv_perf(const track_t *t, uint16_t c)
      * (P_ARATE, P_AOCT, P_AGATE, P_ASWING), so the block they act on is marked the way MIXER marks its selected
      * row: a raised face with a lit top and a rail. The four bars inside take hv_seg's groove, so the indicators
      * and the row come from the same language. */
-    hv_plate(12, 90, 216, 40, c);
+    hv_plate(12, 90, 216, 68, c);
     {   static const char *const L[4] = {"RATE", "OCT", "GATE", "SWING"};
         uint32_t id[4];
         id[0] = P_ARATE; id[1] = P_AOCT; id[2] = P_AGATE; id[3] = P_ASWING;
         for (i = 0; i < 4u; i++) {
-            int32_t y = 90 + (int32_t)i * 10;
-            cv_text(16, y, &AF_S, L[i], T_MID);   /* (v3.4.24) T_MID, not T_DIM: on the raised plate the dim weight
-                                                    * read as a smudge, and the four labels are the knobs' names */
+            int32_t y = 90 + (int32_t)i * 17, face = hv_plate_at(y + 6 - 90, 68, c);
+            /* (v3.4.25) THE INK AND THE PLATE ARE ONE PICTURE. T_MID on the plate's light face read as a smudge;
+             * the labels and the values take the text ink and the AA lands on the row of the gradient they sit on. */
+            cv_text_on(16, y, &AF_S, L[i], T_TEXT, face);
             hv_seg(72, y + 1, 128, 6, t->p[id[i]], 127, 14, c, T_RAISE);
             /* (v3.4.23) NO HAIRLINE BETWEEN THESE FOUR ROWS EITHER: row y+9 is inside the glyphs above (AF_S's ink
              * runs y+3..y+11), so the line cut every label in half -- the "RATE"/"OCT" jumble on the unit. */
             fmt_int(b, (int32_t)t->p[id[i]]);
-            cv_text_r(226, y, &AF_S, b, T_MID, T_SURF);
+            cv_text_r(226, y, &AF_S, b, T_TEXT, face);
         }
     }
     /* the four knobs HOME shows: their names, so the hand knows what it will turn */
@@ -525,7 +539,7 @@ static void hv_perf(const track_t *t, uint16_t c)
         int32_t x = 16 + (int32_t)i * 54;
         char n[10];
         const char *lab = (d && d->label) ? d->label : p_short(id, n);   /* a descriptor may carry no label */
-        cv_text(x, 132, &AF_S, lab, i == 0 ? c : T_MID);
+        cv_text(x, 188, &AF_S, lab, i == 0 ? c : T_MID);
         if (d) {
             if (d->fmt == F_ENUM && d->names && t->p[id] >= 0)
                 str_cpy(n, d->names[t->p[id]], sizeof n);
@@ -535,7 +549,7 @@ static void hv_perf(const track_t *t, uint16_t c)
             }
         } else
             fmt_int(n, (int32_t)t->p[id]);
-        cv_text_r(x + 50, 132, &AF_S, n, T_TEXT, T_SURF);
+        cv_text_r(x + 50, 188, &AF_S, n, T_TEXT, T_SURF);
     }
 }
 
@@ -571,24 +585,22 @@ static __attribute__((noinline)) void graph_home_view(uint16_t c)
      * body the compositor can hold whole. CV_MAX is 240 x 124 (gfx.c), so the body is exactly that: rows 20..143, one
      * begin, one blit. Every field and every row of the three screens is still drawn; the pitches are the ones set
      * out at the top of this file. Below 144 the page keeps its own ground. */
-    cv_begin(240, HV_BODY_H, T_BG);
-    cv_oy = -Y_LABEL;
-    cv_bg = T_SURF;
-    cv_rrect(4, Y_LABEL, 232, HV_BODY_H, 6, T_SURF, T_BG);
-    /* the cap painted its own ground before; with one pass the panel and the body are the same window, so the
-     * gradient starts at the panel's top row and ends at its foot */
-    hv_grad();
-    if (ui.home_view == HV_OVERVIEW)
-        hv_overview(TSEL, c);
-    else if (ui.home_view == HV_MIX)
-        hv_mix(TSEL, c);
-    else
-        hv_perf(TSEL, c);
-    cv_blit(0, Y_LABEL);
-    /* (v3.4.23) THE ROWS THE BODY DOES NOT COVER. The compositor's canvas is 124 rows, so the panel ends at 143 and
-     * the footer starts at 204: those sixty rows were painted by nothing, and on the unit they kept whatever the
-     * screen before had left there -- page 2's visualizer, still on the glass and answering no key. One window of
-     * the page's own ground goes over them. */
-    cv_begin(240, Y_FOOT - (Y_LABEL + HV_BODY_H), T_BG);
-    cv_blit(0, Y_LABEL + HV_BODY_H);
+    /* (v3.4.25) THE BODY REACHES THE FOOTER. It used to be one 124-row window (the compositor's canvas), so the
+     * panel ended at 143 and rows 144..203 were a plain band of page ground -- a screen that looked cut in half.
+     * The panel now runs 20..203 in two windows: the first is the full canvas, the second the 60 rows under it. */
+    for (uint32_t pass = 0; pass < 2u; pass++) {
+        int32_t top = HV_BODY_Y0 + (pass ? HV_PASS0_H : 0);
+        cv_begin(240, pass ? HV_BODY_H - HV_PASS0_H : HV_PASS0_H, T_BG);
+        cv_oy = -top;
+        cv_bg = T_SURF;
+        cv_rrect(4, HV_BODY_Y0, 232, HV_BODY_H, 6, T_SURF, T_BG);
+        if (ui.home_view == HV_OVERVIEW)
+            hv_overview(TSEL, c);
+        else if (ui.home_view == HV_MIX)
+            hv_mix(TSEL, c);
+        else
+            hv_perf(TSEL, c);
+        cv_blit(0, top);
+    }
+    cv_oy = 0;
 }

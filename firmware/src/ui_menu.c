@@ -289,27 +289,35 @@ static __attribute__((noinline)) void draw_secret_viz(void)
 }
 
 static void menu_dots(void);
-/* the menu's header (0..24): its icon and title, the REC mark, the way back (the tabs: HOME CLOSE before the dots) */
+/* (v3.4.25) THE BATTERY IS IN THIS HEADER TOO. The cell goes in the hole each bar already has, at one fixed place
+ * per page, so it never moves when REC is armed or when the way back loses its word:
+ *   MENU       68   after the title's ink (ends at 65) and before the REC mark (x 93)
+ *   ABOUT     140   after the short title ("ABOUT", ink to 80) and before BACK / REC (x 168 at the left)
+ *   VIZ       172   after HYPERSPACE VIZ (ink to 150) and before REC (x 200)
+ * This is the variant the branch left unmeasured: the cell no longer shares the branch's `x - (song.rec ? 49 : 29)`
+ * expression, so the REC bit is read once for the mark and never for the cell. */
 static void menu_head(void)
 {
+    int32_t x, bx = ui.menu == 2 ? 140 : ui.menu == 3 ? 172 : 68;
     cv_begin(240, H_HEAD, T_BG);
     GFX_HOOK_ALIGN(0, HEAD_MY + AF_M_CAP_Y, 0, HEAD_MY + AF_M_CAP_Y + AF_M_CAP_H, AL_V, "header icon on its title's line");
     cv_icon_mid(8, H_HEAD / 2, 16, ui.menu >= 2 ? ICON_X_INFO : ICON_X_COG, T_THEME, T_BG);   /* (as draw_head's) */
     GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
-    cv_text(30, HEAD_MY, &AF_M, ui.menu == 3 ? "HYPERSPACE VIZ" : ui.menu == 2 ? "ABOUT / CREDITS" : "MENU", T_TEXT);
+    cv_text(30, HEAD_MY, &AF_M, ui.menu == 3 ? "HYPERSPACE VIZ" : ui.menu == 2 ? "ABOUT" : "MENU", T_TEXT);
     if (ui.menu >= 2) {                               /* the way back at the right, the REC mark before it (then */
-        const char *w = song.rec ? 0 : "BACK";        /* the keycap goes without its word: no room for both) */
-        int32_t x = 232 - kh_w(KC_OCTDN, w);
+        const char *w = ui.menu == 3 || song.rec ? 0 : "BACK";   /* the keycap goes without its word: the viz's
+                                                        * title runs to 150, and REC wants the room for itself) */
+        x = 232 - kh_w(KC_OCTDN, w);
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_OCTDN, w, 1, T_BG);
-        draw_rec_mark(x - 20, T_BG);
     } else {
-        int32_t x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
+        x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_HOME, "CLOSE", 1, T_BG);
-        draw_rec_mark(x - 20, T_BG);
         menu_dots();
     }
+    draw_rec_mark(x - 20, T_BG);
+    draw_battery(bx);
     cv_rect(8, H_HEAD - 1, 224, 1, T_LINE);           /* (1.7) the header's rule */
     cv_blit(0, Y_HEAD);
 }

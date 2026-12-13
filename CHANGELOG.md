@@ -1,3 +1,29 @@
+## v3.4.25 — las pantallas 3/5 a 5/5 de HOME llegan al pie, y la celda de la batería entra en el menú
+
+home 3/5 a 5/5: el cuerpo medía 124 renglones (el máximo del compositor) y la placa terminaba en 143: entre 144 y
+203 quedaba una banda lisa que partía la pantalla. Ahora el cuerpo mide 184 y se dibuja en dos ventanas (124 + 60),
+así que la placa llega al pie (203) y los campos se reparten: OVERVIEW arranca las pistas en 100 cada 22, MIXER
+reparte sus cinco renglones en 45..133 con la banda del máster desde 149, y PERFORMANCE lleva el bloque del arpegio
+a 68 px con las cuatro perillas en 188.
+
+home 4/5 MIXER: la ranura de abajo de cada medidor caía en y+7, dentro de la banda de tinta de AF_S (y+3..y+11):
+cada nombre de motor y cada cuenta tenían una línea sobre el pie. Queda la ranura de arriba.
+
+home 5/5 PERFORMANCE: la placa del arpegio era un plano liso con las etiquetas en el peso tenue. Su cara es un
+degradado fila por fila y las etiquetas y los valores van en la tinta de texto, sobre el tono de la fila que pisan.
+
+home 2/5 VISUALS: los siete bloques de nivel de cada pista caían sobre la línea de identidad (tinta 48..56). Pasan
+a 59..61, entre esa tinta y la regla del osciloscopio.
+
+FX: el icono de 12 px de DIST era una curva fina que se leía como un garabato. Es un glifo propio ahora: una onda
+recortada (subida, cresta plana iluminada, bajada) de 10 x 9, con la chispa en el pie.
+
+menú: la batería entra en la barra de MENU (68), ABOUT (140) y HYPERSPACE VIZ (172), en una posición fija por
+página: no se mueve con REC, que era la variante sin medir de la rama `feat/menu-battery`. Para pagarla, el nivel
+y el estado de la celda se leen una vez, el acento de BAJA / CARGANDO es un solo test de rango, `draw_rec_mark`
+deja de ser noinline y el título de ABOUT pierde "/ CREDITS" (la página ya lo dice). Medido en el ELF de CI de este
+commit.
+
 ## v3.4.24 — las tres banderas que medían 0 B, fuera de CFLAGS; y el bloque del arpegio legible
 
 build: `-fmerge-all-constants`, `-fomit-frame-pointer` y `-fno-stack-protector` salen de `CFLAGS`. v3.4.18

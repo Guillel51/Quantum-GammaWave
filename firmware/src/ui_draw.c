@@ -44,7 +44,7 @@ static int32_t batt_state(void)
 }
 
 /* REC: filled, the selected track armed; outlined, another track armed */
-static __attribute__((noinline)) void draw_rec_mark(int32_t x, uint16_t bg)
+static void draw_rec_mark(int32_t x, uint16_t bg)   /* (v3.4.25) no noinline: two callers, one branch */
 {
     if (song.rec)
         cv_icon_mid(x, H_HEAD / 2, 16, (song.rec >> song.sel) & 1u ? ICON_X_REC : ICON_X_REC_O, T_REC, bg);
@@ -74,12 +74,14 @@ static __attribute__((noinline)) void draw_load(int32_t x)
 }
 static void draw_battery(int32_t bx)
 {
-    int32_t st = batt_state(), y = (H_HEAD - 13) / 2, k;
+    int32_t lvl = batt_level(), st = usb.config && !usb.suspended ? BATT_CHG :
+                  lvl == 0 ? BATT_LOW : lvl == 3 ? BATT_FULL : BATT_NORMAL;   /* (v3.4.25) one level read */
+    int32_t y = (H_HEAD - 13) / 2, k;
     /* BAJA and CARGANDO wear the accent: the strip's way of saying that something is not as it should be (the
      * REC mark does the same). NORMAL and COMPLETA keep the theme's ink, so a healthy cell reads as part of the
-     * bar and only the cells say how much is in it. */
-    uint16_t ink = st == BATT_LOW || st == BATT_CHG ? T_ACCENT : T_THEME;
-    int32_t lit = st == BATT_NORMAL ? batt_level() : st == BATT_FULL ? 3 : 0;
+     * bar and only the cells say how much is in it. (v3.4.25) the two ends are one range test. */
+    uint16_t ink = (uint32_t)(st - BATT_NORMAL) < 2u ? T_THEME : T_ACCENT;
+    int32_t lit = st == BATT_NORMAL ? lvl : st == BATT_FULL ? 3 : 0;
     /* (2.0) DRAWN, NOT A GLYPH; (v3.4.14) FOUR SHAPES. The body is 20 x 13 with the corner pixels cut (the cards'
      * chamfer, one pixel instead of six) and a 2 px tip, centred on H_HEAD / 2 like every other element of the bar.
      * Inside it, each state has its own mark:

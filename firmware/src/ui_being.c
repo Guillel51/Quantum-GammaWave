@@ -2612,11 +2612,14 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
  * row; HOME 1/5 carries it on a chip over the upper bay's dark top, with the chip's tone as the text's own
  * background so the anti-aliasing lands on what it sits on. */
 static void sound_name(const track_t *t, char *b);      /* ui_draw.c's, included after this file */
-static void home_id(int32_t x, int32_t y, int32_t chip)
+static void home_id(int32_t x, int32_t y, int32_t chip, uint16_t under)
 {
     const track_t *t = TSEL;
     char a[20];
-    uint16_t bg = chip ? ux_mix(T_SURF, T_BG, 62) : T_SURF;   /* what the anti-aliasing lands on */
+    /* (v3.4.25) THE TEXT'S BACKGROUND IS THE PLATE IT SITS ON. The visualizer's panel is one tone under T_SURF, and
+     * the glyph cells were painted with T_SURF: the grid of squares behind the words that the owner read as a
+     * colour that did not match the letters. `under` is the panel's own tone. */
+    uint16_t bg = chip ? ux_mix(T_SURF, T_BG, 62) : under;   /* what the anti-aliasing lands on */
     sound_name(t, a);
     if (chip)
         cv_rect(x - 5, y - 3, 160, 32, bg);           /* square: the bay's rim is already 5 px away */
