@@ -19,9 +19,9 @@ menos por cada vez que la celda se dibuja, y el nivel se decidía con tres compa
 `ui (the rest)` estaba exacto en su tope de 132 800 B antes de este cambio; el número de este commit sale del ELF
 de CI y es el que decide si la celda entra.
 
-El primer ELF de CI de la celda midió  en 132 816 B: +16 sobre el tope, o sea que el marco
+El primer ELF de CI de la celda midió `ui (the rest)` en 132 816 B: +16 sobre el tope, o sea que el marco
 recuperó 30 B de los 46 que costaba. El resto sale del encabezado: la marca de REC y la celda se dibujaban
-en las dos ramas de  y ahora se dibujan una vez después de la bifurcación (dos llamadas menos), y
+en las dos ramas de `menu_head` y ahora se dibujan una vez después de la bifurcación (dos llamadas menos), y
 el título deja de pasar por una tabla de cuatro punteros, que costaba más que las dos comparaciones que
 quedan. Los seis frames de PAPER del encabezado salen byte por byte iguales con y sin este cambio.
 
