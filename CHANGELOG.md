@@ -1,3 +1,14 @@
+## v3.4.17 — dos despachos de página iguales en uno, y dos envoltorios de menos
+
+graph: ADDITIVE y WHEEL elegían su página con el mismo cuerpo -- CHARACTER, TONE y la tercera -- y sus dos
+ramas llamaban a tres funciones distintas con los mismos argumentos. `xip_audit` los medía como el mismo
+flujo de instrucciones (62 B cada uno). Queda un solo `graph_page3()` que recibe las tres páginas, y el
+despacho le pasa las de cada motor. Ni un píxel cambia: el sweep dibuja lo mismo y el lint no encuentra nada.
+
+ui: `apply_preset()` y `set_engine()` eran dos envoltorios de una línea sobre `apply_preset_to(TSEL, …)` y
+`set_engine_of(TSEL, …)`. Los ocho sitios de llamada nombran ahora la función de verdad, y los dos
+envoltorios no existen. `tests/ui_test.c` pasa por la misma puerta.
+
 ## v3.4.16 — el reporte de fallo en una página, para que `core + unattributed` respire
 
 crash: el reporte rojo tenía dos páginas. La segunda (BRANCH TRACE) dibujaba las cuatro ventanas ETM, PC/RETS,

@@ -3524,17 +3524,23 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
             cv_rect(x2, 96, lv * 14 / 127, 10, lv == 127 ? ux_mix(c, T_SURF, 45) : c);
     }
 }
-static __attribute__((noinline)) void graph_additive(const track_t *t, uint16_t c)
+/* (v3.4.17) ONE PAGE DISPATCH FOR TWO ENGINES. ADDITIVE and WHEEL choose their page the same way -- CHARACTER,
+ * TONE, else the third -- and their two bodies were the same 62 B of instructions with three other callees
+ * (xip_audit: "graph_wheel (62 B), graph_additive (62 B)"). One body, the three pages as arguments: the only
+ * thing that changes between them is which three functions the dispatch ends up calling. */
+typedef void (*graph_page_fn)(const track_t *t, uint16_t c);
+static __attribute__((noinline)) void graph_page3(const track_t *t, uint16_t c, graph_page_fn a, graph_page_fn b,
+                                                  graph_page_fn d)
 {
     const page_t *pg = cur_page();
     cv_oy = 0;                                       /* (FASE 5/9) the panel's own rows: no being's lift */
 
     if (pg->id[0] == P_X0)
-        ag_page_char(t, c);
+        a(t, c);
     else if (pg->id[0] == P_E4)
-        ag_page_tone(t, c);
+        b(t, c);
     else
-        ag_page_partial(t, c);
+        d(t, c);
 }
 /* WHEEL: the registration's own waveform -- the nine bars' sines at their footages, one cycle across the width,
  * from the gains the block just made (drw_t[].g, LEAK included). It is the sound's shape, not a decorative scope:
@@ -3822,18 +3828,6 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         cv_rect(86 + 142 * 100 / 500, 104, 1, 3, T_MID);    /* 0.25 s */
         cv_rect(228, 104, 1, 3, T_MID);                     /* 0.6 s */
     }
-}
-static __attribute__((noinline)) void graph_wheel(const track_t *t, uint16_t c)
-{
-    const page_t *pg = cur_page();
-    cv_oy = 0;                                       /* (FASE 5/9) as ADDITIVE's: the towers reach the floor */
-
-    if (pg->id[0] == P_X0)
-        wh_page_char(t, c);
-    else if (pg->id[0] == P_E4)
-        wh_page_tone(t, c);
-    else
-        wh_page_bars(t, c);
 }
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
@@ -6710,14 +6704,16 @@ static __attribute__((noinline)) void draw_graph(void)
                 graph_master();
                 break;
             }
-            if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL) graph_wheel(t, c);
+            if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL)
+                graph_page3(t, c, wh_page_char, wh_page_tone, wh_page_bars);
             else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_NOISE) { cv_oy = 0; graph_noise(t, c); }   /* (FASE 6/7) */
             else if (pg->scope == SC_TRACK && pg->id[0] == P_LN0 && pg->graph == GR_NONE &&
                      ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
                 cv_oy = 0;
                 graph_sync(t, c);                    /* (FASE 6/7 bis) ANALOG > SYNC */
             }
-            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_ADDITIVE) graph_additive(t, c);
+            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_ADDITIVE)
+                graph_page3(t, c, ag_page_char, ag_page_tone, ag_page_partial);
             else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_LOFI) {
                 cv_oy = 0;
                 if (pg->id[0] == P_E4)

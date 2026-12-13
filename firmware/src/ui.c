@@ -1452,8 +1452,6 @@ static void set_engine_of(track_t *t, uint32_t ei)
     load_end(t);
 }
 
-static void apply_preset(uint32_t pi) { apply_preset_to(TSEL, pi); }
-static void set_engine(uint32_t ei) { set_engine_of(TSEL, ei); }
 /* (0.6.46) INIT SOUND, NEW PROJECT, (0.6.49) the power-on: the engine's own defaults (its EDIT values as the engine
  * declares them, not its first preset's colour; the envelope, VOICE and the filter envelope as a new track has them),
  * dry (no DIST CHOR DLY REV send: the effects are the player's to add), on FM6 the init voice */
@@ -1486,7 +1484,7 @@ static void track_defaults(track_t *t)
 /* switch engine (its defaults + first preset) and say so */
 static void select_engine(uint32_t e)
 {
-    set_engine(e);
+    set_engine_of(TSEL, e);
     ui_say("ENGINE ", ENGINES[TSEL->eng_req]->name);
     ui.force = 1;                                      /* (v1.11) the cards' labels are the engine's: those, whole */
 }
@@ -1636,7 +1634,7 @@ static void preset_go(uint32_t n)                    /* load list index n into t
     } else {
         if (e != TSEL->eng_req)
             select_engine(e);
-        apply_preset(k);
+        apply_preset_to(TSEL, k);
     }
     preset_hinted();
 }
@@ -1666,8 +1664,8 @@ static void midi_pc_poll(void)
                     up_load(k);
                 } else {
                     if (e != TSEL->eng_req)
-                        set_engine(e);
-                    apply_preset(k);
+                        set_engine_of(TSEL, e);
+                    apply_preset_to(TSEL, k);
                 }
                 ui.force = 1;
             }

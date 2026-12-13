@@ -432,7 +432,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
                                                            * DIGITAL's first preset, as FM6) */
                 ed_load_t b;
                 ed_load_before(&b);
-                set_engine((uint32_t)clamp(ed_rv(a + 2), 0, NENGINES - 1));
+                set_engine_of(TSEL, (uint32_t)clamp(ed_rv(a + 2), 0, NENGINES - 1));
                 ed_load_after(&b);
             } else if (d->max > d->min) {
                 *vp = (int16_t)enum_orig(d, clamp(ed_rv(a + 2), d->min, d->max));
@@ -497,8 +497,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
 #endif
         {
             if (a[0] != TSEL->eng_req)
-                set_engine(a[0]);
-            apply_preset(eng_preset_nth(ENGINES[a[0]], a[1]));   /* (FASE 2) a list index, as ED_NAMES sent */
+                set_engine_of(TSEL, a[0]);
+            apply_preset_to(TSEL, eng_preset_nth(ENGINES[a[0]], a[1]));   /* (FASE 2) a list index, as ED_NAMES sent */
         }
         ed_load_after(&b);
         ui.force = 1;
