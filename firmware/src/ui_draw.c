@@ -467,10 +467,14 @@ static __attribute__((noinline)) void draw_frame(void)
      * that is a flash of the whole row (tests/ui_flicker_test.c: 12 675 px written twice at every detent on the
      * preset browser, 240 x 56). The cards are opaque plates and cover their own rectangle; only the margin and
      * the gaps around them take the ground, which is what the ramp was added for. */
-    ground_rows(0, Y_LABEL, (uint32_t)CARD_X(0), ch);              /* the left margin */
-    for (i = 0; i < 4u; i++)                                       /* and the gap right of each card */
-        ground_rows((uint32_t)(CARD_X(i) + CARD_W), Y_LABEL, i < 3u ?
-                    (uint32_t)(CARD_X(i + 1) - CARD_X(i) - CARD_W) : 240u - (uint32_t)(CARD_X(i) + CARD_W), ch);
+    {   /* (2026-12-13) five fills, not one 240-wide: the left margin, the three gaps and the right margin.
+         * A table, not arithmetic: the modules' caps are counted in bytes and this must cost no more than the
+         * single fill it replaces (the ui module was 6 B over its cap with the closed form). */
+        static const uint8_t gx[5] = {0, CARD_X(0) + CARD_W, CARD_X(1) + CARD_W, CARD_X(2) + CARD_W, CARD_X(3) + CARD_W};
+        static const uint8_t gw[5] = {CARD_X(0), 2, 2, 2, 3};
+        for (i = 0; i < 5u; i++)
+            ground_rows(gx[i], Y_LABEL, gw[i], ch);
+    }
     if (ux.style && !ui.home_viz && !(ui.home && ui.home_view >= HV_OVERVIEW))   /* LINE: the dividers in the
                                                          * gaps. None while the full-screen visualizer is up, nor on
                                                          * HOME's OVERVIEW and SYSTEM (3.0): the card row a rule
