@@ -33,6 +33,24 @@ static void hv_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t v, int32_
     int32_t f = (max > 0 && v > 0) ? (v * w) / max : 0;
     cv_rect(x, y, w, h, bg);
     cv_rect(x, y, f > w ? w : f, h, fg);
+    /* (v3.4.15) THE INDICATOR SITS IN A GROOVE, the same two rows hv_seg gives the desk's meters: one shadowed
+     * under the bar and one lit over its top, so a bar on the ground reads as an instrument and not as a line. */
+    cv_rect(x, y + h, w, 1, ux_mix(bg, T_BG, 55));
+    cv_rect(x, y - 1, w, 1, ux_mix(bg, T_SURF, 45));
+}
+
+/* (FASE 3 visual, v3.4.15) THE PLATE, IN ONE PLACE. MIXER drew the plate of the row the encoders are turning
+ * inline: a body, a lit top face, a shadowed foot and a two-part rail on the left. OVERVIEW and PERFORMANCE now draw
+ * the same thing, so it is one function and the three screens cannot drift apart. Plain rects and not a rounded
+ * plate, for the reason hv_mix already records: the render lint reads a rounded rect as a cell and calls the numbers
+ * sitting on it a spill. */
+static void hv_plate(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    cv_rect(x, y, w, h, ux_mix(T_RAISE, c, 12));            /* the plate's face, a step above the ground */
+    cv_rect(x, y, w, 1, ux_mix(c, T_TEXT, 30));             /* the lit top edge */
+    cv_rect(x, y + h - 1, w, 1, ux_mix(T_BG, T_LINE, 65));  /* the foot in its own shadow */
+    cv_rect(x, y, 3, h, c);                                 /* the rail: which row this is */
+    cv_rect(x, y, 1, h, ux_mix(c, T_TEXT, 55));             /* the rail's lit side */
 }
 
 /* (FASE 2) the ambience (defined below, after the views that now start with it) */
@@ -216,6 +234,11 @@ static void hv_overview(const track_t *t, uint16_t c)
             int32_t used = 0;
             b[0] = 'T';
             fmt_int(b + 1, (int32_t)k + 1);
+            /* (v3.4.15) THE ROW THE ENCODERS ARE TURNING IS A PLATE HERE TOO: MIXER's, one row shorter (10 px at
+             * this screen's pitch), so T1..T5 read as five rows of one instrument and the selected one is a plate
+             * and not only an orange letter. Drawn before the row's own ink, inside its 10-row slot. */
+            if (k == song.sel)
+                hv_plate(12, y - 1, 216, 10, c);
             cv_text(14, y, &AF_S, b, k == song.sel ? c : T_MID);
             for (i = 0; i < NSTEP; i++) {
                 int32_t on = q->step[i].n || q->step[i].hit;
@@ -313,13 +336,8 @@ static void hv_mix(const track_t *t, uint16_t c)
          * shadowed foot and a three-pixel rail on the left, all with plain rects: the render lint reads a rounded
          * rect as a cell and would call the numbers sitting on it a spill, which is why the first plate attempt was
          * taken out. It is drawn before the row's own text, inside the 17-row slot (y-2 .. y+10), so nothing moves. */
-        if (k == song.sel) {
-            cv_rect(12, y - 2, 208, 14, ux_mix(T_RAISE, c, 12));
-            cv_rect(12, y - 2, 208, 1, ux_mix(c, T_TEXT, 30));
-            cv_rect(12, y + 11, 208, 1, ux_mix(T_BG, T_LINE, 65));
-            cv_rect(12, y - 2, 3, 14, c);
-            cv_rect(12, y - 2, 1, 14, ux_mix(c, T_TEXT, 55));
-        }
+        if (k == song.sel)
+            hv_plate(12, y - 2, 208, 14, c);
         str_cpy(b, "T", sizeof b);                      /* one string, so no "T" sits on its own digit */
         fmt_int(b + 1, (int32_t)k + 1);
         cv_text(16, y, &AF_S, b, lc);
@@ -353,8 +371,6 @@ static void hv_mix(const track_t *t, uint16_t c)
          * nothing between them read as one block, and the selection was only a colour change on "T1". */
         if (k + 1u < NTRK)
             cv_rect(16, y + 15, 208, 1, ux_mix(T_SURF, T_LINE, 40));
-        if (k == song.sel)
-            cv_rect(12, y - 2, 1, 14, ux_mix(c, T_TEXT, 55));   /* the plate's own lit rail (FASE 3) */
     }
     /* the mix itself: its own two peaks, with a scale, as a desk's last look */
     /* (v1.8.3) THE METERS STOP WHERE THE NUMBERS BEGIN. Each bar ran 132 px from x 82 to 214 while its
@@ -473,6 +489,11 @@ static void hv_perf(const track_t *t, uint16_t c)
     cv_text(14, 96, &AF_S, "ARPEGGIO", T_THEME);
     cv_text_r(226, 96, &AF_S, N_AMODE[clamp(t->p[P_AMODE], 0, (int32_t)(sizeof N_AMODE / sizeof N_AMODE[0]) - 1)],
               T_MID, T_SURF);
+    /* (v3.4.15) THE FOUR ROWS THE KNOBS TURN ARE ONE PLATE. HOME's four encoders turn exactly these four values
+     * (P_ARATE, P_AOCT, P_AGATE, P_ASWING), so the block they act on is marked the way MIXER marks its selected
+     * row: a raised face with a lit top and a rail. The four bars inside take hv_seg's groove, so the indicators
+     * and the row come from the same language. */
+    hv_plate(12, 106, 216, 62, c);
     {   static const char *const L[4] = {"RATE", "OCT", "GATE", "SWING"};
         uint32_t id[4];
         id[0] = P_ARATE; id[1] = P_AOCT; id[2] = P_AGATE; id[3] = P_ASWING;

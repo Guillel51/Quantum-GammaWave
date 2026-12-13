@@ -1,3 +1,33 @@
+## v3.4.15 — HOME 3/5 y 5/5 con la placa de la fila activa, y la escala de calor de la cámara
+
+home: OVERVIEW y PERFORMANCE dibujan la fila activa como la dibujaba el MIXER: una placa elevada con el borde de
+arriba iluminado, el pie en sombra y un riel de dos tonos a la izquierda. La placa es ahora una sola función,
+`hv_plate()`, que usan las tres pantallas, así que no pueden separarse; en OVERVIEW marca la fila del track
+seleccionado en el bloque STEPS, y en PERFORMANCE marca las cuatro filas del ARP, que son exactamente los cuatro
+valores que giran los encoders de HOME. Los indicadores entran en la misma lengua: las barras de `hv_bar` llevan
+el surco de dos filas que ya tenían los medidores del MIXER, una en sombra debajo y una iluminada arriba.
+
+tema: la escala de calor vuelve a ser la de una cámara térmica en todas las pieles: violeta profundo, violeta,
+rojo, naranja, oro y blanco. `heat_col()` sale de los cinco tokens de la paleta y usa una sola tabla para todas,
+con una excepción: GREY y MONO bajan a una línea neutra del fondo al texto, sin tinte. En una piel clara la punta
+caliente se mezcla hacia la tinta de la página, porque blanco sobre papel no se ve. La rampa llega a la cascada de
+la bahía, a la cara redonda del knob, a la barra del gauge de cada tarjeta y a la cara y el aro del dial de HOME,
+que preguntan por la posición del dial en vez de dos topes fijos.
+
+barra: el icono de batería tiene cuatro estados y una sola forma de dibujarlos. `batt_state()` responde BAJA,
+NORMAL, COMPLETA o CARGANDO (un host USB), y `batt_level()` sigue siendo el nivel, con sus tres umbrales
+531 / 561 / 591 intactos. Cada estado es una forma distinta y no sólo un color, porque GREY y MONO no tienen color
+con que diferenciarlos: baja es el marco en el acento sin celdas; normal, una o dos celdas de la rampa; completa,
+las tres y la punta rellena con el extremo caliente; cargando, el relámpago en el oro de la rampa dentro del marco
+en el acento. Lo dibuja una sola función, `draw_battery()`, y el estado entra en la firma de la barra.
+
+crash: el reporte se ve en la unidad y sobrevive al reinicio, y el gradiente del cuerpo ya no se corta en ninguna
+pantalla (las dos entradas de abajo lo detallan).
+
+presupuesto: `ui (the rest)` queda en 132 762 B sobre su cap de 132 800, medido en el ELF del build de CI de este
+commit. Se recuperaron 98 B sin tocar el cap ni un píxel: el knob redondo conserva su placa, la cuenta de celdas de
+la batería usa una sola llamada a la rampa y `draw_battery` deja de ser `noinline` con un solo llamador.
+
 ## v3.4.13 — el diagnóstico de crash se ve en la unidad, y sobrevive al reinicio
 
 crash: la página del reporte no podía dibujarse desde v3.4.5 (`crl()` sólo se llamaba a sí misma), así que en la
