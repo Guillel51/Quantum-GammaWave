@@ -1,3 +1,15 @@
+## v3.4.18 — tres banderas de tamaño que el árbol nunca fijó
+
+build: el ELF de AC791N lleva 703 objetos constantes dentro de `.text` (84 206 B) y 1 518 funciones.
+`-Oz` ya une los literales de texto iguales, pero deja separados los agregados de igual contenido:
+`xip_audit` nombra un par de tablas con los mismos 64 B y nombres distintos. `-fmerge-all-constants`
+deja que el front end entregue una sola copia de cada constante de bytes iguales; son de sólo lectura y
+ninguna se compara por dirección, así que no puede mover un valor.
+
+Se fijan además `-fomit-frame-pointer` y `-fno-stack-protector`. El clang de pi32v2 no publica sus
+valores por omisión para estas dos: si están puestas, cada función las paga en bytes, y en esta imagen
+no hay depurador que las use. Si ya estaban apagadas, el binario sale igual y se ve en la medición.
+
 ## v3.4.17 — un despacho de página para dos motores
 
 graph: ADDITIVE y WHEEL elegían su página con el mismo cuerpo -- CHARACTER, TONE y la tercera -- y sus dos
