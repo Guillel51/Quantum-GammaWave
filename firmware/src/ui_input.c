@@ -2654,44 +2654,34 @@ static void ui_input_frame(void)
         } else {
             uint32_t mode = ui_sel_home < 5u ? ui_sel_home : 0u;
             char msg_buf[24];
-            switch (mode) {
-            case 0: /* BPM / TEMPO */
-                song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
-                ui.bpm_t = 40;
-                break;
-            case 1: { /* TRACK VOLUME */
-                track_t *t = TSEL;
-                uint32_t cur = trk_level(song.sel);
-                int32_t nv = clamp((int32_t)cur + s, 0, 127);
-                t->p[P_LEVEL] = (int16_t)nv;
+            /* (v3.4.25) ONE BODY FOR THE TWO TRACK MODES. VOL and PAN built the same "T1 xxx" message twice,
+             * letter by letter. The switch they lived in is a six-entry jump table in the ELF (24 B); the two
+             * bodies were the cost, so this is one path with the name, the range and the percentage chosen
+             * per mode. BPM and MASTER keep their own step, and OFF draws nothing. */
+            if (mode == 1u || mode == 2u) {
+                int32_t v = mode == 1u ? (int32_t)trk_level(song.sel) : (int32_t)TSEL->p[P_PAN];
+                int32_t nv = clamp(v + s, mode == 1u ? 0 : -64, mode == 1u ? 127 : 63);
+                if (mode == 1u)
+                    TSEL->p[P_LEVEL] = (int16_t)nv;
+                else
+                    TSEL->p[P_PAN] = (int16_t)nv;
                 msg_buf[0] = 'T'; msg_buf[1] = (char)('1' + song.sel); msg_buf[2] = ' ';
-                msg_buf[3] = 'V'; msg_buf[4] = 'O'; msg_buf[5] = 'L'; msg_buf[6] = ' ';
-                fmt_int(msg_buf + 7, nv * 100 / 127);
+                str_cpy(msg_buf + 3, mode == 1u ? "VOL " : "PAN ", sizeof msg_buf - 3);
+                if (mode == 1u) {
+                    fmt_int(msg_buf + 7, nv * 100 / 127);
+                } else if (nv == 0) {
+                    msg_buf[7] = 'C'; msg_buf[8] = 0;
+                } else {
+                    msg_buf[7] = nv < 0 ? 'L' : 'R';
+                    fmt_int(msg_buf + 8, (nv < 0 ? -nv : nv) * 100 / (nv < 0 ? 64 : 63));
+                }
                 str_cat(msg_buf, sizeof msg_buf, "%");
                 ui_message(msg_buf);
                 ui.force = 1;
-                break;
-            }
-            case 2: { /* TRACK PAN */
-                track_t *t = TSEL;
-                int32_t np = clamp((int32_t)t->p[P_PAN] + s, -64, 63);
-                t->p[P_PAN] = (int16_t)np;
-                msg_buf[0] = 'T'; msg_buf[1] = (char)('1' + song.sel); msg_buf[2] = ' ';
-                msg_buf[3] = 'P'; msg_buf[4] = 'A'; msg_buf[5] = 'N'; msg_buf[6] = ' ';
-                if (np == 0) {
-                    str_cpy(msg_buf + 7, "C", sizeof msg_buf - 7);
-                } else if (np < 0) {
-                    msg_buf[7] = 'L';
-                    fmt_int(msg_buf + 8, -np * 100 / 64);
-                } else {
-                    msg_buf[7] = 'R';
-                    fmt_int(msg_buf + 8, np * 100 / 63);
-                }
-                ui_message(msg_buf);
-                ui.force = 1;
-                break;
-            }
-            case 3: { /* MASTER VOLUME */
+            } else if (mode == 0u) {                   /* BPM / TEMPO */
+                song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
+                ui.bpm_t = 40;
+            } else if (mode == 3u) {                   /* MASTER VOLUME */
                 int32_t mg = clamp((int32_t)song.master_q12 + s * 16, 0, MASTER_FULL);
                 song.master_q12 = (uint16_t)mg;
                 str_cpy(msg_buf, "MASTER ", sizeof msg_buf);
@@ -2699,11 +2689,6 @@ static void ui_input_frame(void)
                 str_cat(msg_buf, sizeof msg_buf, "%");
                 ui_message(msg_buf);
                 ui.force = 1;
-                break;
-            }
-            case 4: /* OFF */
-            default:
-                break;
             }
         }
     }
