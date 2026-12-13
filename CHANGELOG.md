@@ -10,6 +10,12 @@ Se fijan además `-fomit-frame-pointer` y `-fno-stack-protector`. El clang de pi
 valores por omisión para estas dos: si están puestas, cada función las paga en bytes, y en esta imagen
 no hay depurador que las use. Si ya estaban apagadas, el binario sale igual y se ve en la medición.
 
+presupuesto: medido en el ELF de CI de este commit, las tres dan **0 B**: la imagen queda en 577 532 B
+con 6 774 B libres, exactamente el tamaño de v3.4.17, y ningún módulo se mueve. Es decir que las dos
+banderas de omisión ya estaban apagadas y ningún agregado constante de este árbol tiene un gemelo de
+bytes iguales. Se quedan escritas porque el binario lo declare, y consta el número para que nadie las
+vuelva a probar como si fueran un ahorro.
+
 ## v3.4.17 — un despacho de página para dos motores
 
 graph: ADDITIVE y WHEEL elegían su página con el mismo cuerpo -- CHARACTER, TONE y la tercera -- y sus dos
