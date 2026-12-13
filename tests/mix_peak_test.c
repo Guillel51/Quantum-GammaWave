@@ -20,9 +20,17 @@
 #include "ui_test.c"
 
 #define MP_X0 56                      /* the band under test: the meter (62..125) and the old dot (127..128) */
-#define MP_Y0 94                      /* T4's row (44 + 3 * 17) and the six rows its meter and tick occupy */
+#define MP_ROW_Y 84                   /* (2026-12-13) T4's row: hv_mix's y = 45 + k * 13, k = 3. The body went to
+                                       * 124 rows, so the rows are 13 high now and not 17. The test reads the
+                                       * view's own geometry, not a copy of the numbers it had in v3.4.1. */
+#define MP_TICK_Y0 (MP_ROW_Y + 2)     /* the tick: cv_rect(62 + pk * 61 / 100, y + 2, 2, 4) */
+#define MP_TICK_Y1 (MP_ROW_Y + 5)
+#define MP_Y0 (MP_ROW_Y + 1)          /* the band: the meter's own six rows, hv_seg(62, y + 1, 62, 6, ...). It used to
+                                       * start two rows above the tick; with the row at 13 px that upper margin reaches a
+                                       * highlight row (y - 1) that the peak also touches, and this test does not judge
+                                       * it: it measures the tick on the meter. */
 #define MP_W  76
-#define MP_H  10
+#define MP_H  6
 
 static void mp_snap(uint16_t *dst)
 {
@@ -80,18 +88,18 @@ static int test_mix_peak_tick(void)
     mp_row(half, 16384);                           /* 50 %: x = 62 + 50 * 61 / 100 = 92 */
     ok &= mp_diff(none, half, &x0, &x1, &y0, &y1, &n);
     ok &= x0 + MP_X0 == 92 && x1 + MP_X0 == 93;    /* the tick is where the level reached */
-    ok &= y0 + MP_Y0 == 97 && y1 + MP_Y0 == 100;    /* 2 x 4 px, on the meter's own rows */
+    ok &= y0 + MP_Y0 == MP_TICK_Y0 && y1 + MP_Y0 == MP_TICK_Y1;    /* 2 x 4 px, on the meter's own rows */
     ok &= n == 8u;                                 /* and nothing else moved */
     mp_row(high, 28835);                           /* 88 %: x = 62 + 88 * 61 / 100 = 115 */
     ok &= mp_diff(none, high, &x0, &x1, &y0, &y1, &n);
     ok &= x0 + MP_X0 == 115 && x1 + MP_X0 == 116;  /* the same number, further along: x carries the value */
-    ok &= y0 + MP_Y0 == 97 && y1 + MP_Y0 == 100;
+    ok &= y0 + MP_Y0 == MP_TICK_Y0 && y1 + MP_Y0 == MP_TICK_Y1;
     ok &= n == 8u;
     /* the fixed dot the desk used to draw past the meter (x 127..128) is gone: neither peak leaves a pixel
      * there, and the band it occupied is the panel's own background in both */
     {   int32_t i;
-        ok &= half[(97 - MP_Y0) * MP_W + (127 - MP_X0)] == none[(97 - MP_Y0) * MP_W + (127 - MP_X0)];
-        ok &= high[(97 - MP_Y0) * MP_W + (127 - MP_X0)] == none[(97 - MP_Y0) * MP_W + (127 - MP_X0)];
+        ok &= half[(MP_TICK_Y0 - MP_Y0) * MP_W + (127 - MP_X0)] == none[(MP_TICK_Y0 - MP_Y0) * MP_W + (127 - MP_X0)];
+        ok &= high[(MP_TICK_Y0 - MP_Y0) * MP_W + (127 - MP_X0)] == none[(MP_TICK_Y0 - MP_Y0) * MP_W + (127 - MP_X0)];
         for (i = 0; i < MP_H; i++)
             ok &= half[i * MP_W + (128 - MP_X0)] == none[i * MP_W + (128 - MP_X0)];
     }
