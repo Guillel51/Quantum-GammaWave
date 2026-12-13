@@ -44,7 +44,7 @@ static int32_t batt_state(void)
 }
 
 /* REC: filled, the selected track armed; outlined, another track armed */
-static __attribute__((noinline)) void draw_rec_mark(int32_t x, uint16_t bg)
+static void draw_rec_mark(int32_t x, uint16_t bg)   /* (v3.4.21) no noinline: two callers, and the body is one branch */
 {
     if (song.rec)
         cv_icon_mid(x, H_HEAD / 2, 16, (song.rec >> song.sel) & 1u ? ICON_X_REC : ICON_X_REC_O, T_REC, bg);
@@ -78,7 +78,9 @@ static void draw_battery(int32_t bx)
     /* BAJA and CARGANDO wear the accent: the strip's way of saying that something is not as it should be (the
      * REC mark does the same). NORMAL and COMPLETA keep the theme's ink, so a healthy cell reads as part of the
      * bar and only the cells say how much is in it. */
-    uint16_t ink = st == BATT_LOW || st == BATT_CHG ? T_ACCENT : T_THEME;
+    /* (v3.4.21) BAJA and CARGANDO are the two ends of the four named states, so the accent is one test on
+     * the middle two (NORMAL, FULL keep the theme's ink) instead of two comparisons. */
+    uint16_t ink = (uint32_t)(st - BATT_NORMAL) < 2u ? T_THEME : T_ACCENT;
     int32_t lit = st == BATT_NORMAL ? batt_level() : st == BATT_FULL ? 3 : 0;
     /* (2.0) DRAWN, NOT A GLYPH; (v3.4.14) FOUR SHAPES. The body is 20 x 13 with the corner pixels cut (the cards'
      * chamfer, one pixel instead of six) and a 2 px tip, centred on H_HEAD / 2 like every other element of the bar.

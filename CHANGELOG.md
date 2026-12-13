@@ -1,3 +1,21 @@
+## v3.4.22 — la celda en la barra del menú, con el módulo en su tope otra vez
+
+menu: la batería llega a la barra de MENU, ABOUT y HYPERSPACE VIZ, que no la tenían: quien se quedaba en el menú no
+tenía forma de saber que la unidad estaba por apagarse. Va en el hueco que la barra ya tenía y no mueve nada de lo
+que estaba: en MENU ocupa 68..89, entre la tinta del título (65) y la marca de REC (93), con el grupo de vuelta
+atrás (HOME CLOSE y los puntos de las pestañas) intacto; en ABOUT el título queda en `ABOUT` -- así se llama la
+fila que abre, y la página ya titula CREDITS su banda -- y la celda entra en 140; con REC encendido pasa a 152, a
+la izquierda de la marca, y la tecla pierde su `BACK` como ya lo hacía; HYPERSPACE VIZ conserva su título largo, su
+tecla pierde `BACK` como ya la perdía, y la celda entra en 172. CALIBRATION y COUNTIN comparten la barra y la llevan.
+
+ui, para que entrara: el módulo estaba exacto en 132 800 B y la celda costaba 46. El marco de la batería ya no pinta
+los 20 x 13 del cuerpo para borrar después sus cuatro esquinas: las esquinas sólo tienen que no pintarse, porque el
+fondo de la barra ya está ahí (v3.4.21, −40 B, píxeles idénticos). Este commit suma tres cosas más, todas con el
+mismo dibujo: el acento de BAJA y CARGANDO se decide con una comparación sobre los dos estados del medio en vez de
+dos, el título del menú sale de dos comparaciones en vez de una tabla de cuatro punteros, y la marca de REC deja de
+ser `noinline` con dos llamadores (cada llamada costaba su preparación de argumentos). El número del módulo sale del
+ELF de CI de este commit.
+
 ## v3.4.21 — el marco de la batería sin las cuatro llamadas, y la celda del menú medida
 
 ui: el marco de la batería se dibujaba pintando los 20 x 13 del cuerpo y borrando después sus cuatro esquinas.
