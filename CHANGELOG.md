@@ -27,7 +27,12 @@ menú: la batería NO entra. Medido en el ELF de CI del commit anterior: con la 
 y VIZ (172), `ui (the rest)` daba 133 220 B contra un cap de 132 800. El cap no se sube, así que la celda queda
 fuera del menú; el título de ABOUT pierde "/ CREDITS" (la página ya lo dice) y `draw_rec_mark` deja de ser
 noinline. Medido en el ELF de CI, `ui (the rest)`: 133 220 B en el commit con la batería y el glifo dibujado;
-132 736 / 132 800 B en este (64 B libres), o sea 484 B menos. El cap no se movió.
+132 736 / 132 800 B sin ellos (484 B menos), y 132 696 B con la rueda de HOME de abajo (104 B libres). El cap
+no se movió.
+
+HOME, la rueda SELECT: su switch de seis casos tenía una tabla real de 24 B en el ELF, y lo caro eran los dos
+cuerpos de VOL y PAN, que armaban el mismo mensaje letra por letra. Ahora comparten un cuerpo con el nombre, el
+rango y el porcentaje elegidos por modo. Medido en el ELF de CI: `ui (the rest)` 132 736 → 132 696 B, 40 B menos.
 
 ## v3.4.24 — las tres banderas que medían 0 B, fuera de CFLAGS; y el bloque del arpegio legible
 
