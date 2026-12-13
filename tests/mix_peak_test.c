@@ -20,9 +20,10 @@
 #include "ui_test.c"
 
 #define MP_X0 56                      /* the band under test: the meter (62..125) and the old dot (127..128) */
-#define MP_ROW_Y 84                   /* (2026-12-13) T4's row: hv_mix's y = 45 + k * 13, k = 3. The body went to
-                                       * 124 rows, so the rows are 13 high now and not 17. The test reads the
-                                       * view's own geometry, not a copy of the numbers it had in v3.4.1. */
+#define MP_ROW_Y 81                   /* (v3.4.24) T4's row: hv_mix's y = 45 + k * 12, k = 3. v3.4.23 took the
+                                       * hairline between rows out and the pitch went from 13 to 12; the test still
+                                       * read 84 (45 + 3 * 13) and measured the gap between two rows. The number
+                                       * here is the view's own pitch, not a copy of another release's. */
 #define MP_TICK_Y0 (MP_ROW_Y + 2)     /* the tick: cv_rect(62 + pk * 61 / 100, y + 2, 2, 4) */
 #define MP_TICK_Y1 (MP_ROW_Y + 5)
 #define MP_Y0 (MP_ROW_Y + 1)          /* the band: the meter's own six rows, hv_seg(62, y + 1, 62, 6, ...). It used to

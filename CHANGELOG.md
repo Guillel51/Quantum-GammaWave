@@ -13,7 +13,18 @@ mismo de los nombres de las cuatro perillas de abajo. Es un valor de tinta: no m
 byte de código.
 
 la baseline de píxeles se rebasa con la lista de `host tests` del runner, que es la única que vale: el
-host de escritorio dibuja 518 de 7 505 cuadros con otro tono.
+host de escritorio dibuja 518 de 7 505 cuadros con otro tono. Son 96 cuadros los que se mueven (1,3 %,
+ninguno perdido): los tres de HOME 3/5 y 5/5 por el cambio de tinta y el resto por los dígitos de la
+versión que ABOUT y SPLASH imprimen.
+
+tests: dos pruebas seguían mirando la pantalla de v3.4.1 y fallaban desde el layout de v3.4.23. La del
+tick del MIXER leía la fila de T4 en 84 (45 + 3 x 13) y ahora el renglón mide 12, así que medía el hueco
+entre dos filas: pasa a 81 (45 + 3 x 12). La del gate de margen escribe su baseline desde la imagen de
+v3.3.45, y `budget.py` atribuye cada función al archivo que la define hoy: una definición mudada desde
+entonces cae en `core + unattributed`, que mide 60 524 B contra el cap de hoy de 60 400, con el ELF
+intacto. El cap de hoy no puede juzgar la imagen de otro release —es la misma deriva que el test ya
+neutralizaba para la imagen de v3.4.0—, así que se neutraliza igual, con su nota y su número, y el gate
+sigue probando lo suyo.
 
 ## v3.4.23 — las pantallas 3/5, 4/5 y 5/5 de HOME, y los sesenta renglones que nadie pintaba
 

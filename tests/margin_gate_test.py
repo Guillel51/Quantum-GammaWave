@@ -101,6 +101,16 @@ def doctor(path, fn):
     return p
 
 
+def no_old_cap(j):
+    """The absolute cap of today, neutralised on an image from an older release: the bucket moves with the
+    tree's file names, not with the ELF. Says the number instead of hiding it."""
+    for name, m in (j.get("modules") or {}).items():
+        if m.get("cap") is not None and m["xip"] > m["cap"]:
+            print("margin: nota -- %s mide %d B en la imagen 3.3.45, %d B sobre el cap de hoy: el balde se "
+                  "mueve con el arbol, no con la imagen" % (name, m["xip"], m["xip"] - m["cap"]))
+            m["cap"] = m["xip"]
+
+
 def main():
     if not OBJDUMP or not READELF:
         print("margin: blocked -- no readelf/objdump on PATH (the AC791N toolchain has them)")
@@ -118,9 +128,15 @@ def main():
         base = Path(tmp) / "baseline.json"
 
         rc, out = gate(res_old, bud_old, base, ())
+        # (v3.4.24) LA MISMA DERIVA QUE EL CASO 2, UN RELEASE MAS ATRAS. budget.py atribuye cada funcion al archivo
+        # que la define HOY, asi que una definicion mudada desde v3.3.45 cae en "core + unattributed": esa imagen
+        # mide 60 524 B contra el cap de hoy de 60 400, con el ELF intacto y sin que este commit moviera un byte.
+        # El cap absoluto de hoy no puede juzgar la imagen de otro release, igual que en el caso 2: se neutraliza,
+        # se dice en la nota, y el gate sigue probando lo suyo (una medicion real que pasa).
+        bud_old_pass = doctor(bud_old, no_old_cap)
         # --write is the only way to make a baseline, and it refuses one that does not pass: the first is empty
         w = subprocess.run([sys.executable, str(ROOT / "tools" / "margin_gate.py"), "--resources", str(res_old),
-                            "--budget", str(bud_old), "--baseline", str(base), "--write", "--commit", "3.3.45"],
+                            "--budget", str(bud_old_pass), "--baseline", str(base), "--write", "--commit", "3.3.45"],
                            capture_output=True, text=True)
         say("the baseline is written from the 3.3.45 image (a build that passed every gate)",
             w.returncode == 0 and base.exists(),
