@@ -457,11 +457,20 @@ static void ground_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 }
 static __attribute__((noinline)) void draw_frame(void)
 {
-    uint32_t ch = card_h(), gy = graph_y(), gh = graph_h();      /* (MENU > LARGE: tall cards, a strip) */
+    uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h();   /* (MENU > LARGE: tall cards, a strip) */
     lcd_fill(0, H_HEAD, 240, Y_LABEL - H_HEAD, T_BG);            /* the gap under the header is not body */
     ground_rows(0, Y_LABEL + ch, 240, gy - Y_LABEL - ch);
     ground_rows(0, gy + gh, 240, Y_FOOT - gy - gh);
-    ground_rows(0, Y_LABEL, 240, ch);                   /* the card row, under the cards and their gaps */
+    /* (2026-12-13) THE CARD ROW'S GAPS, NOT THE CARDS. v3.4.13 made this one 240-wide fill of the whole card
+     * band -- the left margin and the four gaps were three fills before -- and draw_frame() runs on every forced
+     * frame: the four cards were painted, erased to the ground and painted again in the same frame. On the panel
+     * that is a flash of the whole row (tests/ui_flicker_test.c: 12 675 px written twice at every detent on the
+     * preset browser, 240 x 56). The cards are opaque plates and cover their own rectangle; only the margin and
+     * the gaps around them take the ground, which is what the ramp was added for. */
+    ground_rows(0, Y_LABEL, (uint32_t)CARD_X(0), ch);              /* the left margin */
+    for (i = 0; i < 4u; i++)                                       /* and the gap right of each card */
+        ground_rows((uint32_t)(CARD_X(i) + CARD_W), Y_LABEL, i < 3u ?
+                    (uint32_t)(CARD_X(i + 1) - CARD_X(i) - CARD_W) : 240u - (uint32_t)(CARD_X(i) + CARD_W), ch);
     if (ux.style && !ui.home_viz && !(ui.home && ui.home_view >= HV_OVERVIEW))   /* LINE: the dividers in the
                                                          * gaps. None while the full-screen visualizer is up, nor on
                                                          * HOME's OVERVIEW and SYSTEM (3.0): the card row a rule
