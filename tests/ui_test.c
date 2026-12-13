@@ -10738,6 +10738,12 @@ static int test_bpm_lock(void)
  * M); the footer stays; a knob turned redraws its own card only; saved with the settings, older settings OFF
  * (idempotent) */
 static uint16_t lg_px(int32_t x, int32_t y) { return swap16(host_screen[y * 240 + x]); }
+/* (v3.4.13) A GAP BETWEEN THE STRIPS IS NOT A FLAT T_BG ANY MORE. draw_frame() fills those rows with the body's own
+ * ramp (ui_draw.c ground_rows over gfx.c ground_col), so the pixel of a gap is ground_col(row) and the panel's canvas
+ * continues the same row's colour. These checks read the ramp the page really paints at that row: an exact colour,
+ * not a token that stopped being drawn there. (The three of them went red on v3.4.13 and stayed red: the case the
+ * checks name -- "a card where the gap was", "a gap in the panel" -- is still the case, the colour is the body's.) */
+static uint16_t lg_ground(int32_t y) { return ground_col(y - Y_LABEL, Y_FOOT - Y_LABEL); }
 static int lg_value_rows(uint32_t c)                    /* rows of card c's value band holding the value's colour */
 {
     int32_t x, y, n = 0;
@@ -10780,8 +10786,9 @@ static int test_large(void)
     /* (1.0) a card's surface is a ramp one colour per row (gfx.c cv_plate_ground), so "a card here" is "not the
      * gap's background", not one token: the flat T_SURF test read the plate's own shading as a missing card. */
     ok &= lg_px(CARD_X(0) + 2, Y_SEP_END + 1) != T_BG &&
-          off[(Y_SEP_END + 1) * 240 + CARD_X(0) + 2] == swap16(T_BG);     /* a card where the gap was */
-    ok &= lg_px(30, LG_Y_GRAPH - 2) == T_BG && off[(LG_Y_GRAPH - 2) * 240 + 30] != swap16(T_BG);     /* a gap in the panel */
+          off[(Y_SEP_END + 1) * 240 + CARD_X(0) + 2] == swap16(lg_ground(Y_SEP_END + 1));   /* a card where the gap was (the gap is the body ramp) */
+    ok &= lg_px(30, LG_Y_GRAPH - 2) == lg_ground(LG_Y_GRAPH - 2) &&                       /* a gap in the panel */
+          off[(LG_Y_GRAPH - 2) * 240 + 30] == swap16(lg_ground(LG_Y_GRAPH - 2));          /* .. with the panel where the gap is: the same row of the same ramp (v3.4.13) */
     ok &= lg_px(30, LG_Y_GRAPH + 1) != T_BG;         /* (FASE 3) the panel starts here; its first row is the
                                                       * lit edge of the bezel, not the flat surface */
     for (c = 0; c < 4u; c++)                                      /* each column's K pill, over its knob */
@@ -10822,7 +10829,7 @@ static int test_large(void)
     btn_down(B_GLO); frames(800);
     ok &= ui.layer && large_kind() == LK_LABEL && card_h() == CARD_H;
     btn_up(B_GLO); frame(); frame();
-    ok &= !ui.layer && large_kind() == LK_TALL && lg_px(30, LG_Y_GRAPH - 2) == T_BG;
+    ok &= !ui.layer && large_kind() == LK_TALL && lg_px(30, LG_Y_GRAPH - 2) == lg_ground(LG_Y_GRAPH - 2);
     bad += check("#15 LARGE: PRESETS and the roll keep the layout (labels in M), the layers too; MIXER tall, its tracks in the strip", ok);
 
     {   /* saved with the settings; settings from before it: OFF (and so again: idempotent) */
@@ -10838,7 +10845,7 @@ static int test_large(void)
         q = p;
         ok &= settings_import(&q, (int)sizeof q) == 1 && !(ui_prefs & ~PREF_ACCEL_OFF);
         ui.force = 1; frame();
-        ok &= large_kind() == LK_OFF && lg_px(30, Y_SEP_END + 1) == T_BG;
+        ok &= large_kind() == LK_OFF && lg_px(30, Y_SEP_END + 1) == lg_ground(Y_SEP_END + 1);
         bad += check("#15 LARGE saved with the settings; settings from before it: OFF (idempotent)", ok);
     }
     ui_prefs = 0;
