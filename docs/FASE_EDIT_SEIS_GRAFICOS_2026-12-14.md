@@ -173,3 +173,25 @@ nombre, y la tarjeta del intento anterior queda de respaldo para un motor cuya r
 Coste: **+22 B**. Margen del módulo: **128 B** de 117 000. Píxeles (HOST): de los 149 frames de EDIT cambia sólo
 RETRIG (`EDIT_3_4`); las otras cinco páginas no se mueven. Se miró la imagen: `RESTARTS AT EVERY NOTE`, las cuatro
 rampas y la insignia NOTE.
+## 10. Quinto y sexto intento: el anillo (0 B) y la tarjeta que sobraba (-336 B)
+
+**Anillo, cero.** `gw_ring` y `gw_ring_semi` comparten el recorrido de 24 pasos sobre `GW_RING` y el punto medio;
+solo cambia que trozo sale y con que funcion de linea. Se unificaron en `gw_ring_x(..., dotted, back, line)` con
+`back = -1` para la corona entera y macros para los tres nombres. Pixeles: 149 frames de EDIT y once pantallas de
+HOST (home, home_idle, presets, mixer, song, edit_analog, edit_digital, drum, motion, page_flash_home, dly) byte a
+byte identicos. **Medido: 116 872 -> 116 872, cero** (run 49350926816). Quitar un recorrido no paga anadir la prueba
+de la mitad. Revertido en `16f270d8`.
+
+**La tarjeta, en cambio, sobraba.** La pagina RETRIG la tiene un solo motor (LOFI, el frame `EDIT_3_4` del barrido) y
+su dibujo es `tech_retrig()`. La tarjeta de una ranura era respaldo de una pagina que ese motor no tiene, asi que se
+borro: la pagina queda como una llamada al dibujo real.
+
+| | `graph (the pages)` | imagen |
+|---|---:|---:|
+| antes | 116 872 | 577 196 |
+| despues | **116 536** | **576 860** |
+
+Coste: **-336 B** (run 49353208067, verde, `ca10f9cd`). **Margen del modulo: 464 B** de 117 000; el primer numero de
+la fase 2 (150-400 B por grafico) que vuelve a estar cubierto.
+
+Pixeles (HOST): los 149 frames de EDIT no cambian; la tarjeta no se veia en ningun frame.
