@@ -134,3 +134,42 @@ Coste: **+354 B**. Margen del módulo: **150 B** de 117 000.
 Píxeles (HOST): 149 frames; cambian sólo 7, todos de esas dos páginas (`EDIT_3_4` RETRIG y `EDIT_{0,4,6,8,9,13}_8`
 SYNC). Las otras cuatro páginas siguen idénticas. Las dos se miraron como imagen: SYNC muestra las dos sierras, el
 reset y el `x1`; RETRIG muestra `T.CLK` / `NOTE` y la barra al tope.
+
+## 9. Fase 2: inventario de páginas `GR_NONE` (2026-12-14)
+
+**Resultado del inventario: ninguna página de EDIT queda en `GR_NONE`.** Las trece páginas `GR_NONE` del instrumento
+están en ENV, LFO, FX y GLO, y once de ellas ya tienen dibujo propio. La lista, con quién dibuja hoy:
+
+| página | familia | quién dibuja hoy | primitiva a reutilizar | coste |
+|---|---|---|---|---|
+| ENV DEST | ENV | `tech_dest(t,0)` (ui_tech.c) | la misma | 0 B |
+| LFO DEST | LFO | `tech_dest(t,1)` | la misma | 0 B |
+| MSEQ 2 | LFO | `graph_mseq` | la misma | 0 B |
+| DIST | FX | `tech_dist` | la misma | 0 B |
+| AUTO PAN | FX | `tech_autopan` | la misma | 0 B |
+| REVERB | FX | `tech_rev` | la misma | 0 B |
+| REVERB 2 | FX | `tech_rev2` | la misma | 0 B |
+| MASTER | FX | `graph_master` (el despacho por título) | la misma | 0 B |
+| MASTER EQ | FX | `tech_master_eq` | la misma | 0 B |
+| STEREO M/S | FX | `graph_master` | la misma | 0 B |
+| GLOBAL | GLO | `tech_global` | la misma | 0 B |
+| SYSTEM | GLO | la traza viva genérica (`graph_scope`) | `GR_BARS` | 0 B, **descartado** |
+| SCL 2 | GLO | la traza viva genérica | la tarjeta de una ranura (`GR_RTRG`) | ~0 B, **no tomado** |
+
+SYSTEM se probó: con las barras quedan cuatro rayas diminutas — TRACKS, LOAD y ROUTE son modos, no magnitudes — y
+la traza viva lee mejor. Revertido sin commit. SCL 2 no tiene toma en el barrido de píxeles, así que no se pudo
+mirar; queda anotado, no tomado.
+
+**Lo que sí gastó bytes en esta fase** (`9dc81da3`, run 49346336604): la página RETRIG usa el dibujo que ya existía
+para ese reloj, `tech_retrig()` de ui_tech.c (cuatro rampas que reinician en cada nota, la palabra RESTARTS AT EVERY
+NOTE y su insignia). Estaba en el árbol e inalcanzable desde que la página pasó a las tarjetas; ahora se llama por su
+nombre, y la tarjeta del intento anterior queda de respaldo para un motor cuya ranura no sea ese reloj.
+
+| | `graph (the pages)` | imagen |
+|---|---:|---:|
+| antes | 116 850 | 577 196 |
+| después | **116 872** | **577 196** |
+
+Coste: **+22 B**. Margen del módulo: **128 B** de 117 000. Píxeles (HOST): de los 149 frames de EDIT cambia sólo
+RETRIG (`EDIT_3_4`); las otras cinco páginas no se mueven. Se miró la imagen: `RESTARTS AT EVERY NOTE`, las cuatro
+rampas y la insignia NOTE.
