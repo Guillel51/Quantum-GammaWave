@@ -335,6 +335,11 @@ static void hv_seg(int32_t x, int32_t y, int32_t w, int32_t h, int32_t v, int32_
      * kept; the dark one is the row the meter's own cells already give. */
     cv_rect(x, y - 1, w, 1, ux_mix(off, T_SURF, 45));
 }
+/* (v3.4.25) THE DESK'S ROWS, AS NUMBERS THE TESTS CAN READ. They were literals inside the loop, and
+ * tests/mix_peak_test.c kept a copy of the pitch (12) from an older release: the row it measured was no longer
+ * the row T4 is drawn on, so the tick read empty and the check failed. One definition, used by both. */
+#define HV_MIX_ROW_Y0 45
+#define HV_MIX_ROW_PITCH 22
 static void hv_mix(const track_t *t, uint16_t c)
 {
     char b[28], q[16];
@@ -350,7 +355,7 @@ static void hv_mix(const track_t *t, uint16_t c)
     for (k = 0; k < NTRK; k++) {
         const track_t *q2 = &trk[k];
         const engine_t *e = ENGINES[q2->eng_req % NENGINES];
-        int32_t y = 45 + (int32_t)k * 22;
+        int32_t y = HV_MIX_ROW_Y0 + (int32_t)k * HV_MIX_ROW_PITCH;
         int32_t pan = q2->p[P_PAN];
         uint16_t lc = k == song.sel ? c : T_THEME;
         int32_t lvl = q2->vu > 0 ? (int32_t)((uint32_t)q2->vu * 100u / 32767u) : 0;

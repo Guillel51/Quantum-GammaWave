@@ -39,6 +39,11 @@ Las galgas de la tarjeta grande y de la chica eran los mismos dos `cv_rrect` en 
 título, lejos de REC). Medido en el ELF de CI: `ui (the rest)` **132 764 / 132 800 B** (+36), galgas idénticas y
 la celda sólo en la página MENU. El cap no se movió.
 
+Prueba `HOME > MIXER`, que llevaba dos releases en rojo: copiaba el paso de las filas del escritorio (12), que
+es 22 desde que los medidores se corrieron de la fila de identidad, así que medía el hueco entre dos filas. El
+paso y la fila de arranque son ahora dos números de `ui_homeviews.c` que la prueba lee, y mide la marca de
+pico en la fila de T4.
+
 ## v3.4.24 — las tres banderas que medían 0 B, fuera de CFLAGS; y el bloque del arpegio legible
 
 build: `-fmerge-all-constants`, `-fomit-frame-pointer` y `-fno-stack-protector` salen de `CFLAGS`. v3.4.18
