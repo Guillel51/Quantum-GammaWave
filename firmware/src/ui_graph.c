@@ -6545,35 +6545,15 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
  * own four slots: each block stands on its slot's descriptor ratio (0..1000), so a signed DETUNE, an enum WAVE and
  * a 0..127 LEVEL read on the same floor, with no table per engine and no page that knows the others. It reuses the
  * LEVELS page's floor and its lv_block -- the same three faces -- so the two families read as one family. */
-/* (FASE 2/3, 2026-12-14) RETRIG PAGE: THE SLOT ITSELF, LARGE. This page has one slot and its meaning is the engine's
- * (DIGITAL's latch, LOFI's clock, WAVETABLE's phase), so a picture of a waveform here would be a lie. The drawing is
- * the page's own card at the panel's size: the descriptor's label, the value param_format() gives that card, and a
- * bar whose length is the value's place in its own range. Nothing is computed from a value the page does not hold. */
+/* (FASE 2/3, 2026-12-14) THE RETRIG PAGE IS LOFI'S CLOCK. Its one slot is the formula's clock (NOTE / T.CLK), and
+ * ui_tech.c already draws that behaviour: four ramps that restart at every note, the sentence that says it and the
+ * badge that names the mode. The page passed to the cards made that drawing unreachable; this is the call that
+ * brings it back, with no second picture of the same knob. */
 extern void tech_retrig(const track_t *t);   /* ui_tech.c: LOFI's retrigger ramp */
-static __attribute__((noinline)) void graph_retrig(const track_t *t, uint16_t c)
+static void graph_retrig(const track_t *t, uint16_t c)
 {
-    int16_t *vp = 0;
-    const param_desc_t *d = page_desc(cur_page(), 0, &vp);
-    char val[12];
-    const char *unit = "";
-    int32_t r, base = graph_ht * 62 / 100, w;
-    if (ENGINES[t->eng_req % NENGINES] == &ENG_LOFI) {   /* LOFI's slot is its clock: ui_tech.c draws that ramp */
-        tech_retrig(t);
-        return;
-    }
-    if (!d || !vp || !d->label)
-        return;
-    param_format(d, *vp, val, &unit);
-    r = d->max > d->min ? (clamp((int32_t)*vp, d->min, d->max) - d->min) * 1000 / (d->max - d->min) : 1000;
-    w = r * PANEL_W / 1000;
-    panel_rule(base + 1, T_RAISE);
-    cv_text(PANEL_X0, graph_ht * 16 / 100, &AF_S, d->label, T_DIM);
-    cv_text(PANEL_X0 + 6, graph_ht * 16 / 100 + 14, &AF_M, val, T_TEXT);
-    if (unit[0])
-        cv_text(PANEL_X0 + 94, graph_ht * 16 / 100 + 20, &AF_S, unit, T_MID);
-    cv_rect(PANEL_X0 + 6, base - 4, PANEL_W - 12, 6, T_RAISE);
-    if (w > 6)
-        cv_rect(PANEL_X0 + 6, base - 4, w - 6, 6, c ? heat_col(60 + r * 80 / 1000) : T_THEME);
+    (void)c;
+    tech_retrig(t);
 }
 
 static __attribute__((noinline)) void graph_card_bars(const track_t *t, uint16_t c)
