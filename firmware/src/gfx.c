@@ -1027,6 +1027,15 @@ static void cv_plate_cut_ground(int32_t x, int32_t y, int32_t w, int32_t h, int3
     if (w0 > 0)
         cv_rect(x + (w - w0) / 2, y + 2 + y0, w0, h - 4 - y0, g);
 }
+/* (v3.4.27) THE FOUR CORNERS OF A CELL, ONCE. The chamfered plate and the rounded one painted the same four
+ * mirrored pixels for every corner pixel; this is the four, with that pixel's colour. */
+static void cv_corner4(int32_t x, int32_t y, int32_t w, int32_t h, int32_t i, int32_t j, uint16_t px)
+{
+    cv_pset(x + i, y + j, px);
+    cv_pset(x + w - 1 - i, y + j, px);
+    cv_pset(x + i, y + h - 1 - j, px);
+    cv_pset(x + w - 1 - i, y + h - 1 - j, px);
+}
 static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
 {
     int32_t i, j, cut = ux.chamfer && r > 0;      /* (GAMMA / WRAITH: 45-degree chamfered octagonal modules) */
@@ -1066,10 +1075,7 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
             for (i = 0; i < r; i++) {
                 int32_t s = i + j;
                 uint16_t px = s < r - 1 ? under : s == r - 1 ? ux_mix(under, brd, 70) : (mod_box && s == r ? brd : c);
-                cv_pset(x + i, y + j, px);
-                cv_pset(x + w - 1 - i, y + j, px);
-                cv_pset(x + i, y + h - 1 - j, px);
-                cv_pset(x + w - 1 - i, y + h - 1 - j, px);
+                cv_corner4(x, y, w, h, i, j, px);
             }
         if (mod_box) {
             int32_t blen = w > 100 ? 14 : 9;
@@ -1102,10 +1108,7 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
         for (i = 0; i < r; i++) {
             uint32_t a = rr_cov(r, i, j);
             uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u / 16u));
-            cv_pset(x + i, y + j, px);
-            cv_pset(x + w - 1 - i, y + j, px);
-            cv_pset(x + i, y + h - 1 - j, px);
-            cv_pset(x + w - 1 - i, y + h - 1 - j, px);
+            cv_corner4(x, y, w, h, i, j, px);
         }
 }
 
