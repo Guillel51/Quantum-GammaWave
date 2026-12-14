@@ -6548,20 +6548,6 @@ static __attribute__((noinline)) void graph_card_bars(const track_t *t, uint16_t
     cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);
     cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));
     (void)t;
-    if (fop_page(pg->graph)) {                        /* FM6: the four bytes come from fop_card(), the cards' own drawer */
-        for (k = 0; k < 4 && fop_ok(); k++) {
-            const char *lb = "", *u = "";
-            char val[12];
-            uint32_t ic;
-            int32_t r = -1;
-            fop_card((uint32_t)k, &lb, val, &u, &r, &ic);
-            r = clamp(r, 0, 1000);
-            lv_block(PANEL_X0 + 14 + k * 52, base, 26, r * span / 1000, heat_col(60 + r * 70 / 1000));
-            cv_text(PANEL_X0 + 12 + k * 52, base + 7, &AF_S, lb, T_DIM);
-        }
-        cv_text(PANEL_X0, graph_ht * 14 / 100 - 2, &AF_S, pg->title, T_DIM);
-        return;
-    }
     for (k = 0; k < 4; k++) {
         int16_t *vp = 0;
         const param_desc_t *d = page_desc(pg, (uint32_t)k, &vp);   /* the same slot the card above shows */
