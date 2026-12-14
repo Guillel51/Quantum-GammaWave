@@ -57,3 +57,23 @@ commitee. Ese paso está lanzado; si no termina en esta sesión, queda nombrado 
 
 La imagen de EDIT 1 está mirada a mano en ANALOG, PHASE y FM6; las otras cinco páginas se verificaron por el
 barrido (sus frames cambian y ningún otro frame del barrido cambia).
+
+## 5. Recortes en `graph (the pages)` para la fase 2 (2026-12-14)
+
+Cada intento se midió en el ELF de CI y sólo se quedó el que dio ahorro neto.
+
+| Intento | Commit | `graph (the pages)` | Δ |
+|---|---|---:|---:|
+| entrada | `1f6f5156` | 116 624 | — |
+| `panel_rule()` para las 8 líneas de piso de 220 px + `graph_diag`/`graph_browse` con la pista que ya recibían en `gt` + `graph_signature` con `TSEL` leído una vez | `b8679574` | **116 528** | **−96** |
+| dos reglas más, `engine_sound_row` y `graph_home_view` con la pista leída una vez | `d9e8f729` | 116 550 | +22 |
+| (revertido) | `6c444ec0` | **116 528** | 0 |
+
+Margen del módulo con lo que quedó: **472 B** de 117 000. Imagen: 576 860 B.
+
+`panel_rule()` es la misma clase de arreglo que el archivo ya tenía: `pct127()` y `cv_gauge()` existen porque el
+mismo cálculo estaba escrito en cada página. Ocho sitios pedían `cv_rect(PANEL_X0, y, PANEL_W, 1, T_RAISE)` con
+cinco argumentos para una línea de 220 px.
+
+El segundo intento se descartó con su número: los tres cambios juntos suman +22 B, no un ahorro. Un recorte que
+empeora el balance no se queda aunque el código se lea mejor.
