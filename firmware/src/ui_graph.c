@@ -6545,6 +6545,33 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
  * own four slots: each block stands on its slot's descriptor ratio (0..1000), so a signed DETUNE, an enum WAVE and
  * a 0..127 LEVEL read on the same floor, with no table per engine and no page that knows the others. It reuses the
  * LEVELS page's floor and its lv_block -- the same three faces -- so the two families read as one family. */
+/* (FASE 2/3, 2026-12-14) RETRIG PAGE: THE SLOT ITSELF, LARGE. This page has one slot and its meaning is the engine's
+ * (DIGITAL's latch, LOFI's clock, WAVETABLE's phase), so a picture of a waveform here would be a lie. The drawing is
+ * the page's own card at the panel's size: the descriptor's label, the value param_format() gives that card, and a
+ * bar whose length is the value's place in its own range. Nothing is computed from a value the page does not hold. */
+static __attribute__((noinline)) void graph_retrig(const track_t *t, uint16_t c)
+{
+    int16_t *vp = 0;
+    const param_desc_t *d = page_desc(cur_page(), 0, &vp);
+    char val[12];
+    const char *unit = "";
+    int32_t r, base = graph_ht * 62 / 100, w;
+    (void)t;
+    if (!d || !vp || !d->label)
+        return;
+    param_format(d, *vp, val, &unit);
+    r = d->max > d->min ? (clamp((int32_t)*vp, d->min, d->max) - d->min) * 1000 / (d->max - d->min) : 1000;
+    w = r * PANEL_W / 1000;
+    panel_rule(base + 1, T_RAISE);
+    cv_text(PANEL_X0, graph_ht * 16 / 100, &AF_S, d->label, T_DIM);
+    cv_text(PANEL_X0 + 6, graph_ht * 16 / 100 + 14, &AF_M, val, T_TEXT);
+    if (unit[0])
+        cv_text(PANEL_X0 + 94, graph_ht * 16 / 100 + 20, &AF_S, unit, T_MID);
+    cv_rect(PANEL_X0 + 6, base - 4, PANEL_W - 12, 6, T_RAISE);
+    if (w > 6)
+        cv_rect(PANEL_X0 + 6, base - 4, w - 6, 6, c ? heat_col(60 + r * 80 / 1000) : T_THEME);
+}
+
 static __attribute__((noinline)) void graph_card_bars(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -6630,13 +6657,29 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
     }
 }
 
+
+
+/* (FASE 2/3, 2026-12-14) THE SYNC PAGE HAS ITS OWN PICTURE AGAIN. graph_sync() reads osc 2's reset (P_LN0), the
+ * octave-down sub (P_LN1) and the ratio that P_E1 sets -- ANALOG's DETUNE. The page is shared with engines whose
+ * two slots mean other things, and for them the bars are the honest drawing, so the picture stays ANALOG's and the
+ * rest keep the cards they have today. */
+static __attribute__((noinline)) void graph_sync_page(const track_t *t, uint16_t c)
+{
+    if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
+        cv_oy = 0;                                   /* the sync picture is laid out on the panel's own rows */
+        graph_sync(t, c);
+    } else {
+        graph_card_bars(t, c);                       /* the cards keep the panel's own lift, as GR_BARS did */
+    }
+}
+
 typedef void (*gr_draw_t)(const track_t *t, uint16_t c);
 static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_ADSR, 1, graph_adsr}, {GR_LFO, 1, graph_lfo}, {GR_TILT, 1, graph_tilt},
     {GR_FILTER, 1, graph_filter}, {GR_STEPS, 1, graph_steps}, {GR_COMP, 1, graph_comp},
     {GR_MSEQ, 1, graph_mseq},
     {GR_MOD, 0, graph_mod}, {GR_CHORUS, 0, graph_chorus}, {GR_ECHO, 0, graph_echo},
-    {GR_DLY, 0, graph_dly_train}, {GR_LEVELS, 1, graph_levels}, {GR_BARS, 1, graph_card_bars},
+{GR_DLY, 0, graph_dly_train}, {GR_LEVELS, 1, graph_levels}, {GR_BARS, 1, graph_card_bars}, {GR_RTRG, 1, graph_retrig}, {GR_SYNCW, 1, graph_sync_page},
     {GR_GLIDE, 0, graph_glide}, {GR_ARP, 0, graph_arp}, {GR_FX, 0, graph_fx},
 
     {GR_MUTATE, 1, graph_mutate}, {GR_MORPH, 1, graph_morph}, {GR_FUGUE, 1, graph_fugue},
