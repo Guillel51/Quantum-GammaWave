@@ -44,6 +44,9 @@ contraria —liberar RAM— no se puede pagar con XIP mientras la ventana esté 
    - `lcd_rule` pinta con `lcd_fill` y `cv_rule` con `cv_rect` (con `cv_oy`): dos primitivas distintas.
    - `set_engine` y `apply_preset` envuelven funciones distintas (`set_engine_of`, `apply_preset_to`).
    - `tl_take` es un `memcpy` y `steps_sig` un `fnv`; solo comparten una ventana de 18 B.
+   - (2026-12-14) El audit ya no los lista: `xip_audit.py` borraba el destino de cada `call`/`goto` al normalizar el
+     cuerpo, y eso convertía en "idéntico" cualquier envoltorio que sólo cambia de primitiva. Ahora conserva el
+     nombre del destino y el ELF de CI del run 49215356856 marca **0 B** de funciones duplicadas.
    - Único par realmente unificable: `gw_ring_tab` / `gw_ring_clip` (**28 B**), que solo cambian la función
      de línea (`cv_line` / `sys_line`). Se deja anotado; no mueve el gate.
 
