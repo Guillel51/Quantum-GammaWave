@@ -9,10 +9,10 @@ static void master_poll(void)
 {
     int32_t a = fm1_adc_read(FM1_ADC_MASTER);
     if (a >= 0) {
-        /* (FASE 3 VISUAL v3.4.10) THE DISC IS RAISED IN ui_draw, NOT HERE. This file compiles on its own in the
+        /* (FASE 3 VISUAL v3.4.10) THE DISC IS RAISED IN THE PAGE, NOT HERE. This file compiles on its own in the
          * audio tests (they include audio.c and then master.c, with no ui.c in between), so it cannot name `ui`;
-         * what it does here is what it always did, write the level to song.master_q12, and ui_draw raises the 1.5 s
-         * disc on the frame that sees a different value. */
+         * what it does here is what it always did, write the level to song.master_q12, and ui_graph raises the
+         * 1.5 s disc on the frame that sees a different value. */
         master_knob += (a * 16 - master_knob) / 8;
         song.master_q12 = master_of_pot((uint32_t)(master_knob / 16));
     }
