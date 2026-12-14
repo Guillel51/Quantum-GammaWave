@@ -1914,27 +1914,35 @@ static int text_fit(char *d, uint32_t n, const char *s, const aafont_t *f, int32
 }
 /* text in maxw px, ellipsised when it is longer: a label or a value should always fit (the host
  * layout lint reports a cut one), free text (cv_free_text: a preset name, a message) may be cut */
-/* (FASE 2/3, 2026-12-14) ONE FIT, THREE CALLERS. cv_text_fit, cv_text_fit_bold and cv_free_text were three bodies
- * of eight lines doing the same thing -- text_fit() into a 48-byte buffer, then cv_text_flags() -- and differing
- * only in the flags word they passed and whether they set cv_bold around the call. One body, three macros: the
- * free-text pair adds 8 to the flags (as it always did) and the bold one sets the weight for that call only. */
-static int32_t cv_text_fit_x(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
-                             int32_t maxw, uint16_t free8, int bold)
+static int32_t cv_text_fit(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
+                           int32_t maxw)
 {
     char b[48];
-    int cut = text_fit(b, sizeof b, s, f, maxw), e;
-    cv_bold = bold;
-    e = cv_text_flags(x, y, f, b, fg, bg, free8 | (cut ? 1u : 0u));
-    cv_bold = 0;
-    return e;
+    int cut = text_fit(b, sizeof b, s, f, maxw);
+    return cv_text_flags(x, y, f, b, fg, bg, cut ? 1u : 0u);
 }
 /* (1.2.6) THE SAME FACE, BOLDER. The four knob cards' labels were the thinnest ink on their own card -- 12 px of a
  * light face beside a value in the 15 px one -- and the owner asked for them heavier. A second weight in flash was
- * not the way: the face's bitmaps are the bulk of the font in XIP. The same glyphs are drawn with the coverage
- * CURVE_BOLD gives: the ink box the lint reads is the plain one, the letters just read heavier. */
-#define cv_text_fit(x, y, f, s, fg, bg, maxw) cv_text_fit_x(x, y, f, s, fg, bg, maxw, 0u, 0)
-#define cv_text_fit_bold(x, y, f, s, fg, bg, maxw) cv_text_fit_x(x, y, f, s, fg, bg, maxw, 0u, 1)
-#define cv_free_text(x, y, f, s, fg, bg, maxw) cv_text_fit_x(x, y, f, s, fg, bg, maxw, 8u, 0)
+ * not the way: the face's bitmaps are the bulk of the font in XIP and the image was closing with 1 276 B of margin.
+ * The same fit and the same glyphs are drawn, with the coverage CURVE_BOLD gives: the ink box the layout lint reads
+ * is the plain one (same masks, same advance), the letters just read heavier, and nothing about the card moves. */
+static int32_t cv_text_fit_bold(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
+                                int32_t maxw)
+{
+    char b[48];
+    int cut = text_fit(b, sizeof b, s, f, maxw), e;
+    cv_bold = 1;
+    e = cv_text_flags(x, y, f, b, fg, bg, cut ? 1u : 0u);
+    cv_bold = 0;
+    return e;
+}
+static int32_t cv_free_text(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
+                            int32_t maxw)
+{
+    char b[48];
+    int cut = text_fit(b, sizeof b, s, f, maxw);
+    return cv_text_flags(x, y, f, b, fg, bg, cut ? 9u : 8u);
+}
 
 /* ---------------------------------------------------------- keycaps --- */
 /* a pre-rendered pill (tools/gen_aa_keycaps.py): nibble 0 outside, 1..4 the edge over `under`, 5 the fill,
