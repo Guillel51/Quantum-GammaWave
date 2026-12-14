@@ -182,7 +182,7 @@ static void draw_rules(uint32_t y, uint32_t h);       /* (ui_draw.c) */
 static uint8_t sync_reload;                  /* engine / preset / project / user preset loaded: editor RELOAD push */
 
 #define ACC T_THEME                /* values, curves */
-#define VAL(c) ((c) == ui.hot_col && ui.hot_t ? T_ACCENT : T_THEME)   /* the knob just turned: accent */
+#define VAL(c) val_col(c)          /* the knob just turned: accent (one copy, below the state it reads) */
 #define RATIO(d, v) ((d)->max > (d)->min ? ((int32_t)(v) - (d)->min) * 1000 / ((d)->max - (d)->min) : -1)
 /* layout: header 0..16, four cards 20..76 (57 px wide, 56 tall, at x 3 + 59 c),
  * the panel 78..200 (a SURF area; the graphs live in it), footer 204..240; BG between them.
@@ -286,6 +286,14 @@ static struct {
     } roll[5];
     int16_t roll_bpm;            /* the BPM last drawn */
 } ui;
+
+/* (2026-12-14) ONE COPY OF THE CARD'S COLOUR, NOT ONE PER CARD. VAL was a macro, so its five instructions -- the two
+ * loads, the compare and the select -- were inlined at every card of every screen (115 sites, 93 of them in the EDIT
+ * cards of ui_draw.c and ui_layer.c). The knob just turned: accent, else the theme. Same two colours, one call. */
+static uint16_t val_col(uint32_t c)
+{
+    return c == ui.hot_col && ui.hot_t ? T_ACCENT : T_THEME;
+}
 
 enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PAT,
        CF_DEL_ROW, CF_CLEAR_SONG, CF_INIT_SOUND, CF_CLEAR_MOTION, CF_ERASE_USER,

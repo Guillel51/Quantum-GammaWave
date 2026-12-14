@@ -49,6 +49,14 @@ static uint16_t step_heat(const step_t *st, int acc, uint16_t c)
         return acc ? T_ACCENT : c;
     return heat_col(acc ? 236 : 40 + v * 160 / 127);
 }
+/* (2026-12-14) ONE PLACE CLAMPS A UI VALUE TO 0..127. `clamp()` is the out-of-line copy in dsp.c (the UI is included
+ * after felucca.c's `#undef clamp`), so every page that reads one of its four knobs set three arguments and made a
+ * call for a two-compare range check: 44 of those sites are EDIT's pages. This is the same bound, one argument, and
+ * the same number a page read before. */
+static int32_t p127(int32_t v)
+{
+    return v < 0 ? 0 : v > 127 ? 127 : v;
+}
 #include "ui_being.c"                                /* (JIANT 0.5) the beings: the engine pages' creatures */
 
 /* Matches voice.c: attack is linear, decay and release are exponential
@@ -835,7 +843,7 @@ static __attribute__((noinline)) void graph_tilt(const track_t *t, uint16_t c)
      * than the last. It used to put the two ENDS of the knob's travel behind (and skipped the near one at the ends),
      * which left a single line at either extreme and layers that did not move with the knob. */
     {
-        int32_t k, det = clamp((int32_t)t->p[P_DETUNE], 0, 127);
+        int32_t k, det = p127(t->p[P_DETUNE]);
         for (k = 3; k >= 1; k--)
             tilt_pass(c, amt, 1000 - k * 80, -k * 5, 1, k);
         if (det) {                                    /* (this phase) DETUNE: how wide the unison sits */
@@ -1158,7 +1166,7 @@ static __attribute__((noinline)) void graph_mutate (const track_t *gt, uint16_t 
 static __attribute__((noinline)) void graph_dximg(const track_t *t)
 {
     static const char *const AB[DV_NLANE] = {"BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"};
-    int32_t img = clamp(t->p[P_DXIMG], 0, 127), k = img ? dx_img_k(t) : 0, cx = PANEL_X0 + PANEL_W / 2;
+    int32_t img = p127(t->p[P_DXIMG]), k = img ? dx_img_k(t) : 0, cx = PANEL_X0 + PANEL_W / 2;
     uint32_t l;
     cv_rect(cx, 0, 1, 96, T_RAISE);
     for (l = 0; l < DV_NLANE; l++) {
@@ -1204,7 +1212,7 @@ static int32_t morph_y(const track_t *t, const morph_st *st, uint32_t i)
          * "MORPH is here", drawn before the depth stack and returning without it. Each shape is now the one
          * analog_ext() makes, from the page's own MORPH (the modulation the DSP adds on top of it -- SHAPE, mo_cur --
          * is not invented here), and it goes through the same four layers as every other engine's MORPH. */
-        uint32_t mr = (uint32_t)clamp((int32_t)t->p[P_MORPH], 0, 127);
+        uint32_t mr = (uint32_t)p127(t->p[P_MORPH]);
         if (st->sp == 1u) {                          /* PWM: the pulse, 50 % .. 99 % wide (an_pw's law) */
             int32_t q = clamp((int32_t)mr * 512, -16384, 65000);
             uint32_t w = 0x80000000u + (uint32_t)(q << 15);
@@ -1733,7 +1741,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
     ux_ground_rows(5, 3, 230, 77, 22, 62, 10, 45, 3, 81, 100);
     for (i = 0; i < 4u; i++) {
         int32_t cx = 6 + (int32_t)i * 57;
-        int32_t val = clamp(t->p[P_DIST + i], 0, 127);
+        int32_t val = p127(t->p[P_DIST + i]);
         /* (1.3.1) THE METER STARTS UNDER THE NAME, with air between them: "CHORUS" and "REVERB" are six
          * glyphs of AF_S and their line runs to cx + 39, right over the meter's column (cx + 35), so the bar
          * used to cut through the last two letters. The name is one row higher (ink 8 .. 16, its line ends on
@@ -2108,7 +2116,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     uint32_t i, j, o, m = (uint32_t)clamp(t->p[P_AMODE], 0, 15), oct = (uint32_t)clamp(t->p[P_AOCT], 1, 4);
     uint32_t len = 0, list[64], cnt, cur, start = 0, nh = t->nheld;
     int32_t gate = clamp(t->p[P_AGATE], 1, 127), swing = clamp(t->p[P_ASWING], 0, 100);
-    int32_t prob = clamp(t->p[P_APROB], 0, 127), base, lo = 128, hi = -1, bass = 0;
+    int32_t prob = p127(t->p[P_APROB]), base, lo = 128, hi = -1, bass = 0;
     char b[24], q[10], b2[12];
 
     for (i = 0; i < nh; i++) {
@@ -2699,7 +2707,7 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     int32_t chip = clamp(t->p[P_E0], 0, 4), wv = clamp(t->p[P_E1], 0, 6);
-    int32_t duty = clamp(t->p[P_E2], 0, 127), crush = clamp(t->p[P_E3], 0, 127);
+    int32_t duty = p127(t->p[P_E2]), crush = p127(t->p[P_E3]);
     int32_t fr = clamp(t->p[P_LRTRG], 0, 1), i;
 
     gw_oct_panel(8, 2, 224, 68, 4, T_BG, T_LINE, 1, c);
@@ -2811,8 +2819,8 @@ static void pg_tower(int32_t x, int32_t base, int32_t w, int32_t h, uint16_t col
 
 static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t c)
 {
-    int32_t motn = clamp(t->p[P_E4], 0, 127), vib = clamp(t->p[P_E5], 0, 127);
-    int32_t bend = clamp(t->p[P_E6], 0, 127), mask = clamp(t->p[P_E7], 0, 127);
+    int32_t motn = p127(t->p[P_E4]), vib = p127(t->p[P_E5]);
+    int32_t bend = p127(t->p[P_E6]), mask = p127(t->p[P_E7]);
     int32_t x0 = PANEL_X0 + 6, x1 = 224, mid = 48, fl = 86, i, py = mid;
     int32_t xk = 32768 - bend * 250;                    /* lofi_bend_set: the fold's knee */
     int32_t lv = 8 - mask / 18;                         /* MASK: the word, coarser as it goes */
@@ -2903,9 +2911,9 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
 {
     int32_t w = (int32_t)(t->p[P_E0] & 7), w2 = clamp(t->p[P_E1], 0, 8);
-    int32_t dcw = clamp(t->p[P_E2], 0, 127), env = clamp(t->p[P_E3], 0, 127);
-    int32_t dtn = clamp(t->p[P_E4], 0, 127), line = t->p[P_E5] & 1;
-    int32_t sub = clamp(t->p[P_E6], 0, 127), fb = clamp(t->p[P_E7], 0, 127);
+    int32_t dcw = p127(t->p[P_E2]), env = p127(t->p[P_E3]);
+    int32_t dtn = p127(t->p[P_E4]), line = t->p[P_E5] & 1;
+    int32_t sub = p127(t->p[P_E6]), fb = p127(t->p[P_E7]);
     int32_t x0 = PANEL_X0 + 2, x1 = 228, y0 = 26, y1 = 66;
     int32_t knee = x0 + (x1 - x0) * (96 + dcw) / 224;   /* DCW 0: the knee mid, 127: at the right */
     char b[40], h[40];
@@ -2977,7 +2985,7 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
  * CUT/RES in the corner, read from the track. Nothing is random and no layer moves on its own. */
 static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
 {
-    int32_t morph = clamp(t->p[P_E0], 0, 127);
+    int32_t morph = p127(t->p[P_E0]);
     int32_t x0 = PANEL_X0 + 4, x1 = 228, mid = 25, amp = 9, i, px = x0, py = mid, f;
     int32_t q = morph * 7, cur = q / 127, fx = q % 127, bw = (x1 - x0) / 8;
     char b[24];
@@ -3010,8 +3018,8 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
  * its own page and this one does not control it. */
 static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 {
-    int32_t w = clamp(t->p[P_E0], 0, 10), det = clamp(t->p[P_E1], 0, 127);
-    int32_t mix = clamp(t->p[P_E2], 0, 127), noi = clamp(t->p[P_E3], 0, 127);
+    int32_t w = clamp(t->p[P_E0], 0, 10), det = p127(t->p[P_E1]);
+    int32_t mix = p127(t->p[P_E2]), noi = p127(t->p[P_E3]);
     int32_t x0 = PANEL_X0 + 6, mid = 50, amp = 12 + 14 * mix / 127, i, py = mid, py2 = mid;
     uint32_t inc = 0xFFFFFFFFu / 216u;
     uint32_t inc2 = inc + ((inc >> 6) * (uint32_t)det) / 27u;   /* DETUNE is cents: inc * det / 1731 */
@@ -3095,8 +3103,8 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
  * vowel table through formant_show(), so the picture cannot drift from the sound. */
 static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
 {
-    int32_t v0 = clamp(t->p[P_E0], 0, 127) << 8, v1 = clamp(t->p[P_E1], 0, 127) << 8;
-    int32_t mix = clamp(t->p[P_E7], 0, 127), q = clamp(t->p[P_E6], 0, 127), br = clamp(t->p[P_E5], 0, 127);
+    int32_t v0 = p127(t->p[P_E0]) << 8, v1 = p127(t->p[P_E1]) << 8;
+    int32_t mix = p127(t->p[P_E7]), q = p127(t->p[P_E6]), br = p127(t->p[P_E5]);
     int32_t f[3], b[3], i, x0 = PANEL_X0 + 6, w = 216, base = 118, px[3], py[3];
     formant_show(v0 + ((v1 - v0) * mix) / 127, f, b);
     /* (FASE 2) THE THREE RESONATORS HAD NO BODY: three flat columns on nothing. They stand on the panel's floor now
@@ -3110,7 +3118,7 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
         uint16_t col = i == 0 ? T_ACCENT : heat_col(90u + (uint32_t)i * 45u);
         x = x0 + ((hz - 90) * w) / 4910;          /* VOWEL_F is 342..3000 Hz: no clamp needed */
         bwid = 4 + (bw * (160 - q) * w) / 384000;  /* Q narrows the band (eng_formant.c's bws) */
-        hh = (16 + (88 * (127 - br)) / 127) * (24 + clamp(t->p[P_E4], 0, 127)) / 151;   /* BUZZ: the source's own level */
+        hh = (16 + (88 * (127 - br)) / 127) * (24 + p127(t->p[P_E4])) / 151;   /* BUZZ: the source's own level */
         cv_rect(x - bwid / 2 - 2, base - hh - 1, bwid + 4, 1, ux_mix(col, T_BG, 60));  /* its halo */
         cv_rect(x - bwid / 2, base - hh, bwid, hh, col);                              /* the body */
         cv_rect(x - bwid / 2 + 1, base - hh - 2, bwid, 2, ux_mix(col, T_TEXT, 62));   /* the lit top */
@@ -3132,8 +3140,8 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
  * unrolled loop, which is what fits the call-reach budget. */
 static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
 {
-    int32_t mode = t->p[P_E0] & 7, dens = clamp(t->p[P_E5], 0, 127), cut = clamp(t->p[P_E2], 0, 127);
-    int32_t colr = clamp(t->p[P_E1], 0, 127), res = clamp(t->p[P_E3], 0, 127);
+    int32_t mode = t->p[P_E0] & 7, dens = p127(t->p[P_E5]), cut = p127(t->p[P_E2]);
+    int32_t colr = p127(t->p[P_E1]), res = p127(t->p[P_E3]);
     int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7;
     uint32_t h = 0x9E3779B9u * (uint32_t)(mode + 1) ^ (uint32_t)dens * 0x85EBCA6Bu;
     /* (FASE 2) THE THREE BANDS WERE FLAT RECTANGLES ON THREE RULES. Each row is a surface now: a band of ground
@@ -3178,10 +3186,10 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
  * now (docs/FASE2_3_EDIT_AUDIT_2026-12-14.md). */
 static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
 {
-    int32_t sy = 127 - clamp(t->p[P_LN0], 0, 127), det = clamp(t->p[P_E1], 0, 127);
+    int32_t sy = 127 - p127(t->p[P_LN0]), det = p127(t->p[P_E1]);
     int32_t r16 = ((16 + det) * (16 + sy)) >> 4;        /* the engine's ratio, x16 */
     int32_t x0 = PANEL_X0 + 4, mid = 40, amp = 16, i, k, half = 108;   /* two cycles of the master */
-    int32_t sub = 127 - clamp(t->p[P_LN1], 0, 127), pm = 0;   /* P_LN1 is a percentage read backwards */
+    int32_t sub = 127 - p127(t->p[P_LN1]), pm = 0;   /* P_LN1 is a percentage read backwards */
     uint32_t minc = 65536u / 108u, sinc;               /* master phase, 16 bits a cycle */
     uint16_t shad = ux_mix(T_BG, c, 28), mstr = ux_mix(T_SURF, c, 45);   /* the trace's two inks, mixed once */
     uint16_t body = ux_mix(T_BG, c, 15);               /* SUB's body, once (it used to be mixed a column) */
@@ -3316,7 +3324,7 @@ static void ag_slot(int32_t x, int32_t y, int32_t w, int32_t h)
  * stretched ratio x 1024, the peak for the scale and that walked place, 0..889, in ad_shape's own units */
 static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq, int32_t *pr)
 {
-    int32_t k, mx = 1, str = clamp((int32_t)t->p[P_E3], 0, 127);
+    int32_t k, mx = 1, str = p127(t->p[P_E3]);
     *pr = ad_motion(t, g);
     for (k = 0; k < 8; k++) {
         uint32_t r = (uint32_t)(k + 1) * 1024u +
@@ -3334,7 +3342,7 @@ static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq, int32_t *pr)
 static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t c)
 {
     int32_t k, x0 = 18, span = 202, base = 92, g[8], rq[8], pos[8], mx, prev = 0, pr;
-    int32_t tilt = clamp((int32_t)t->p[P_E1], 0, 127) - 64, dec = clamp((int32_t)t->p[P_E2], 0, 127);
+    int32_t tilt = p127(t->p[P_E1]) - 64, dec = p127(t->p[P_E2]);
     int hot = ui.hot_t && cur_page()->id[0] == P_E0;
     char b[24];
     mx = ag_spec(t, g, rq, &pr);
@@ -3391,7 +3399,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     str_cat(b, sizeof b, "%");
     cv_text(76, 107, &AF_S, b, dec ? T_TEXT : T_DIM);
     str_cpy(b, "STR ", sizeof b);
-    fmt_int(b + 4, pct127(clamp((int32_t)t->p[P_E3], 0, 127)));
+    fmt_int(b + 4, pct127(p127(t->p[P_E3])));
     str_cat(b, sizeof b, "%");
     cv_text_r(228, 107, &AF_S, b, t->p[P_E3] ? T_TEXT : T_DIM, T_SURF);
 
@@ -3400,9 +3408,9 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
  * engine runs over them -- with DRIVE's transfer curve and SUB in the corner. */
 static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
 {
-    int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], mx, cut = clamp((int32_t)t->p[P_E4], 0, 127);
-    int32_t res = clamp((int32_t)t->p[P_E5], 0, 127), drv = clamp((int32_t)t->p[P_E6], 0, 127);
-    int32_t sub = clamp((int32_t)t->p[P_E7], 0, 127), uc = 40 + cut * 920 / 127, x, px = 0, py = 0, pr;
+    int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], mx, cut = p127(t->p[P_E4]);
+    int32_t res = p127(t->p[P_E5]), drv = p127(t->p[P_E6]);
+    int32_t sub = p127(t->p[P_E7]), uc = 40 + cut * 920 / 127, x, px = 0, py = 0, pr;
     int hot = ui.hot_t && cur_page()->id[0] == P_E4;
     char b[24];
     mx = ag_spec(t, g, rq, &pr);
@@ -3537,7 +3545,7 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7) */
     cv_text(14, 96, &AF_S, "DRAW", T_MID);
     for (k = 0; k < 8; k++) {
-        int32_t x2 = 62 + (int32_t)k * 20, lv = clamp((int32_t)t->p[P_LN0 + (int16_t)k], 0, 127);
+        int32_t x2 = 62 + (int32_t)k * 20, lv = p127(t->p[P_LN0 + (int16_t)k]);
         cv_rect(x2, 96, 14, 10, ux_mix(T_SURF, T_BG, 30));
         if (lv)
             cv_rect(x2, 96, lv * 14 / 127, 10, lv == 127 ? ux_mix(c, T_SURF, 45) : c);
@@ -3751,7 +3759,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
             y = dy + dh / 2 - clamp(out, -256, 256) * (dh / 2) / 256;
             cv_rect(dx + i, y, 1, 1, dg ? c : ux_mix(c, T_SURF, 50));
         }
-        cv_num_r(dx + dw + 2, 5, &AF_S, pct127(clamp((int32_t)t->p[P_E6], 0, 127)), 0,
+        cv_num_r(dx + dw + 2, 5, &AF_S, pct127(p127(t->p[P_E6])), 0,
                  t->p[P_E6] ? T_TEXT : T_DIM, T_SURF);
     }
     /* the two rotors, at their own phases: they turn while the page is up, as the speakers do */
@@ -5457,7 +5465,7 @@ static __attribute__((noinline)) void draw_tracks(void)
             mute = 2u;
         uint32_t hot = sel && ui.hot_t ? ui.hot_col + 1u : 0u;   /* the knob just turned (hot_col + 1): 1 LEVEL, 2 PAN,
                                                                 * 3 REV, 4 MUTE (its badge) */
-        int32_t pk = t->vu, m, pan = clamp(t->p[P_PAN], -64, 63), rv = clamp(t->p[P_REV], 0, 127);
+        int32_t pk = t->vu, m, pan = clamp(t->p[P_PAN], -64, 63), rv = p127(t->p[P_REV]);
         uint16_t vc = mute ? T_DIM : T_THEME;
         char b[16];
         trk_short_name(c, b);
@@ -6530,8 +6538,8 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
  * ceiling, which is what the four knobs on this page do. */
 static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_t c)
 {
-    int32_t cut = clamp(t->p[P_E4], 0, 127), res = clamp(t->p[P_E5], 0, 127);
-    int32_t drv = clamp(t->p[P_E6], 0, 127), itv = t->p[P_E7];      /* the descriptor bounds it to -24..24 */
+    int32_t cut = p127(t->p[P_E4]), res = p127(t->p[P_E5]);
+    int32_t drv = p127(t->p[P_E6]), itv = t->p[P_E7];      /* the descriptor bounds it to -24..24 */
     int32_t x0 = PANEL_X0 + 6, mid = 52, amp = 26, i, py = mid, lp = 0, prev = 0;
     int32_t k = 32 + cut * 960 / 127;             /* the one-pole: 32 (dark) .. 992 of 1024 (open) */
     int32_t lim = 32767 - drv * 210;              /* DRIVE: the ceiling comes down and the top flattens */
