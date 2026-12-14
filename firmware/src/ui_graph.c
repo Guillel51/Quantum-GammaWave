@@ -26,6 +26,10 @@ static __attribute__((noinline)) void cv_gauge(int32_t x, int32_t y, int32_t w, 
 #define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
 #define PANEL_W 220
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
+/* (FASE 2/3, 2026-12-14) THE PANEL'S OWN RULES. Ten graphs draw one 220 px line across the body -- a floor, a
+ * centre, a 0 dB mark -- and each site set the same five arguments for a different y. One call, two arguments,
+ * the way pct127() and cv_gauge() above already do it. */
+static __attribute__((noinline)) void panel_rule(int32_t y, uint16_t col) { cv_rect(PANEL_X0, y, PANEL_W, 1, col); }
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
 /* (v2.42.11) ui_tech.c is compiled into this file (see the include at the end), and its FX badges live there; the
@@ -352,7 +356,7 @@ static __attribute__((noinline)) void graph_adsr(const track_t *t, uint16_t c)
         qz_set(&q, x0, top, x3 + r - x0, bot - top, QZ_LAYERS, heat_y((bot + top) / 2, top, bot, c), T_BG);
         qz_curve(&q, env_lvl, &ec);
     }
-    cv_rect(PANEL_X0, bot + 2, PANEL_W, 1, T_RAISE);
+    panel_rule(bot + 2, T_RAISE);
     (void)px;
     (void)py;
     /* (v2.0.1) THE LOUDEST VOICE IS FOUND ONCE: the playhead and the stage's accent both need it, and the page used
@@ -595,7 +599,7 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         f_lo = lo - (hi - lo) / 12;
         f_hi = hi + (hi - lo) / 12;
     }
-    cv_rect(PANEL_X0, graph_ht * 82 / 100, PANEL_W, 1, T_RAISE);
+    panel_rule(graph_ht * 82 / 100, T_RAISE);
     if (type == 4) {                                    /* (v2.11.1) the vowel's three formants as bodies behind the
                                                          * curve: a soft column, a bright core and a base shadow, so
                                                          * the page reads as a voice and not as a line. They are the
@@ -716,7 +720,7 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
      * detrás de la gráfica". The page already stands on the console's gradient (draw_graph's own plate), so the
      * sweep does not need a second, darker floor: the centre line and the graded foot of the front trace are what
      * give it a ground, exactly as the other FX pages do. */
-    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);                     /* the centre, the dry signal */
+    panel_rule(cy, T_RAISE);                     /* the centre, the dry signal */
     for (k = 2; k >= 0; k--) {                                      /* two copies behind, THEN the taps */
         int32_t lift = k * (graph_ht / 16 + 1);
         uint16_t col = k ? ux_mix(T_BG, heat_y(cy, cy - a, cy + a, c), 46 - k * 12)
@@ -834,7 +838,7 @@ static __attribute__((noinline)) void graph_tilt(const track_t *t, uint16_t c)
 {
     int32_t cy = graph_ht / 2, a = 38 * graph_ht / 100, amt = t->p[P_HARM];
     int32_t xp = PANEL_X0 + PANEL_W / 2;
-    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);       /* 0 dB */
+    panel_rule(cy, T_RAISE);       /* 0 dB */
     cv_rect(xp, cy - a - 4, 1, 2 * a + 8, T_MID);     /* the pivot: ~880 Hz, where the bend sits */
     /* (FASE 5) the two ends of TILT's travel behind, the setting it is on in front: the page says how far the
      * knob has gone, not only where it is. At the ends themselves the same curve is already in front, so the
@@ -877,7 +881,7 @@ static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
     int32_t coef = 32767 / (1 + sl * sl / 8);
     if (coef < 4096) coef = 4096;
     int32_t now = cy - mulq15(t->lfo_val, t->lfo_fade) * a / 32768;   /* (the engine's value: smoothed, flipped) */
-    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
+    panel_rule(cy, T_RAISE);
     for (g = 3; g >= 0; g--) {                       /* (v2.3.4) four layers: the wave and three behind it */
         /* (v2.3.3) the echo goes DARK, not cool, and stands further back: a layer one step behind is the same wave
          * earlier in its cycle, lifted a sixteenth of the panel and mixed further towards the page's ground, so the
@@ -1309,7 +1313,7 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
     }
     if (!sp)
         f = pos & 255;
-    cv_rect(PANEL_X0, 46, PANEL_W, 1, T_RAISE);
+    panel_rule(46, T_RAISE);
     {
         morph_st st;
         st.pos = pos; st.f = f; st.a0 = a0; st.a1 = a1; st.e = e;
@@ -2424,7 +2428,7 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
             rowb_str(&r, " DEN ");
             rowb_int(&r, (int32_t)denied);
         }
-        {   /* (FASE 3/8) THE POOL ITSELF, beyond the budget row: the slots holding a voice (VDEAD, the inert one,
+        {   /* (FASE 3/8) THE POOL IgtF, beyond the budget row: the slots holding a voice (VDEAD, the inert one,
              * never counts) against the slots there are. A pool at its top steals on the next note, whatever the
              * cap says, and this is the figure that says so. */
             uint32_t u = 0, ps;
@@ -2467,8 +2471,8 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
 
     /* Row 6: the sequencer's real position (seq.c seq_src: the step the selected part plays now) */
     cv_text(16, 78, &AF_S, "SEQ", T_MID);
-    slen = (uint32_t)clamp(TSEL->p[P_SLEN], 1, NSTEP);
-    step = seq_src(TSEL, TSEL->seq_idx);
+    slen = (uint32_t)clamp(gt->p[P_SLEN], 1, NSTEP);
+    step = seq_src(gt, gt->seq_idx);
     {
         rowb_t r;
         rowb_init(&r, b, sizeof b);
@@ -4089,7 +4093,7 @@ static __attribute__((noinline)) void graph_fm6env(const track_t *t, uint16_t c)
     y[5] = y[0];
     for (k = 1; k < 4; k++)                          /* (1.7) the level guides, a quarter of the scale each */
         cv_rect(PANEL_X0, top + k * (bot - top) / 4, PANEL_W, 1, T_GRID);
-    cv_rect(PANEL_X0, bot + 2, PANEL_W, 1, T_RAISE);
+    panel_rule(bot + 2, T_RAISE);
     cv_rect(x[4], top, 1, bot - top + 1, T_RAISE);   /* the key let go */
     {
         int32_t sl;
@@ -4397,7 +4401,7 @@ static uint32_t graph_signature(void)
         }
         return h ^ (ui.frame / 2u) ^ gw_planet_sig() ^ knobs * 2654435761u;
     }
-    h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u + ui.page * 1291u;
+    h ^= (uint32_t)pg->graph * 131u + t->eng_req + song.sel * 7777u + ui.page * 1291u;
     h ^= ux.gen * 40503u;                            /* (this round) a palette / STYLE change repaints the page */
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
         return h ^ 0x5A17u;
@@ -4440,14 +4444,14 @@ static uint32_t graph_signature(void)
     if (pg->scope == SC_ENGINE) {                   /* (FASE 5/9) the two additive engines: EVOLVE walks and the
                                                      * rotors turn while the page is up, and neither is a track
                                                      * parameter -- the phases are the DSP's, so they are hashed */
-        uint32_t en = TSEL->eng_req % NENGINES;
+        uint32_t en = t->eng_req % NENGINES;
         if (en == ENGI_ADDITIVE)
-            h ^= (uint32_t)(ad_t[(uint32_t)(TSEL - trk) % NPART].eph >> 14) * 2654435761u;
+            h ^= (uint32_t)(ad_t[(uint32_t)(t - trk) % NPART].eph >> 14) * 2654435761u;
         /* (FASE 2) WHEEL's pages no longer draw any live phase: page 1's bars are the registration's own gains and
          * page 2's rotors are still, so hashing drw_t[].rph here only forced a full redraw every frame -- the
          * flicker the owner reported. Its knobs are already in the t->p[] loop above. */
     }
-    h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
+    h ^= (uint32_t)t->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + t->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
          ui.ppick * 1299709u;
     if (pg->graph == GR_MSEQ)                        /* (JIANT) the step picked, the one playing, the level now */
         h ^= (ms_ui_step + 1u) * 40503u + (song.playing ? ui.frame * 2654435761u : 0u);
@@ -4736,8 +4740,8 @@ static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t 
                                                      * number at 186 and the star at 214 clear of it) */
         }
         list_row(y, sel, tag, T_DIM, nm, T_TEXT, x1);
-        if (e != NENGINES && snd_edited(TSEL) && e == (uint32_t)(TSEL->eng_req % NENGINES) &&
-            k == (uint32_t)(TSEL->preset % ENGINES[e]->npresets))
+        if (e != NENGINES && snd_edited(gt) && e == (uint32_t)(gt->eng_req % NENGINES) &&
+            k == (uint32_t)(gt->preset % ENGINES[e]->npresets))
             cv_rect(230, y + 6, 4, 4, sel ? T_INK : T_ACCENT);   /* (1.2.6) this one is SOUND EDITED */
         if (hint >= 0) {
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
@@ -5782,7 +5786,7 @@ static __attribute__((noinline)) void graph_scope(uint16_t c)
             trig = i;
             break;
         }
-    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
+    panel_rule(cy, T_RAISE);
     for (x = 0; x < PANEL_W; x++) {
         int32_t y = cy - scope_snap[trig + (uint32_t)x] * a / peak;    /* auto-scaled */
         if (x)                                                   /* GAMMA / WRAITH / JIANT: each stroke as hot as it is loud */
