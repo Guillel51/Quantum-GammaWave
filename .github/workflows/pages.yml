@@ -56,9 +56,24 @@ jobs:
         id: rel
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
-          import json, re, pathlib
+          import json, re, pathlib, sys
           v = re.search(r'^#define FELUCCA_VERSION "([^"]+)"',
                         pathlib.Path("firmware/src/felucca.c").read_text(), re.M).group(1)
+          # (2026-12-14) A PUSH IS NOT ALWAYS A RELEASE TO PUBLISH. A version bump, or a change to this file,
+          # carries the new version in felucca.c and the release/ of the PREVIOUS one: the package for the new
+          # version is built later and arrives on the "release: the package and the site" commit that release.yml
+          # pushes. On those pushes this step failed with a FileNotFoundError and the run went red -- it did on
+          # 47ec29bb and on 5eee72d4, and that red is what kept ship.py from ever closing a release. With no
+          # manifest for this version there is nothing to publish, which is not a failure: publish=no, and every
+          # step below that writes the site is skipped. The release commit touches release/** and site/**, so the
+          # publisher still runs the moment there IS something to publish.
+          missing = [p for p in (f"release/build-manifest-{v}.json", f"release/felucca-{v}.fwsc.manifest.json")
+                     if not pathlib.Path(p).exists()]
+          if missing:
+              print("publish=no")
+              print(f"::notice::no release for {v} in the tree yet ({', '.join(missing)}): nothing to publish on this push")
+              sys.exit(0)
+          print("publish=yes")
           build = json.loads(pathlib.Path(f"release/build-manifest-{v}.json").read_text())
           pkg = json.loads(pathlib.Path(f"release/felucca-{v}.fwsc.manifest.json").read_text())
           emu = json.loads(pathlib.Path("release/emu/manifest.json").read_text())
@@ -69,6 +84,7 @@ jobs:
           EOF
           sed -n 's/^/release: /p' "$GITHUB_OUTPUT"
       - name: "Pages is enabled (Settings > Pages > Source: GitHub Actions)"
+        if: steps.rel.outputs.publish == 'yes'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -89,6 +105,7 @@ jobs:
             echo "::warning::could not read the Pages settings (HTTP $code); deploy-pages reports whether the site can be written"
           fi
       - name: drop a previous attempt's github-pages artefact (a re-run would leave two)
+        if: steps.rel.outputs.publish == 'yes'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -105,15 +122,17 @@ jobs:
           done
           echo "github-pages artefacts now: $(gh api "repos/$REPO/actions/runs/$RUN/artifacts"                   --jq '[.artifacts[] | select(.name == "github-pages")] | length' 2>/dev/null || echo '?')"
       - uses: actions/upload-pages-artifact@v3
+        if: steps.rel.outputs.publish == 'yes'
         with:
           path: site
       - id: deployment
         uses: actions/deploy-pages@v4
+        if: steps.rel.outputs.publish == 'yes'
       # Pages answers "Deployment failed, try again later." from deployment_failed, a terminal status the action
       # stops polling on: the artifact is fine. A second attempt is what GitHub's own issue tracker recommends.
       - name: Deploy to GitHub Pages (second attempt, Pages' deployment_failed is transient)
         id: retry1
-        if: failure() && steps.deployment.outcome == 'failure'
+        if: failure() && steps.deployment.outcome == 'failure' && steps.rel.outputs.publish == 'yes'
         uses: actions/deploy-pages@v4
         with:
           timeout: 600000
@@ -127,7 +146,7 @@ jobs:
       # -- exactly the silent drift this workflow exists to prevent. One more attempt, after a pause, is the same
       # remedy applied once more; it costs a minute and never publishes anything the checks above did not pass.
       - name: Deploy to GitHub Pages (third attempt)
-        if: failure() && steps.retry1.outcome == 'failure'
+        if: failure() && steps.retry1.outcome == 'failure' && steps.rel.outputs.publish == 'yes'
         uses: actions/deploy-pages@v4
         with:
           timeout: 600000
@@ -135,6 +154,7 @@ jobs:
       # up until it switches. This reads the published origin and holds versions.json, the package, the emulator
       # page, its wasm and the installer to the release in the tree, retrying while the switch happens.
       - name: the published origin serves this release (labels, hashes and wasm)
+        if: steps.rel.outputs.publish == 'yes'
         env:
           REL: ${{ steps.rel.outputs.commit }}
           SHA: ${{ steps.rel.outputs.sha256 }}
