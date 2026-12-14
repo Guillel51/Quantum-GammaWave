@@ -1132,7 +1132,7 @@ static __attribute__((noinline)) void draw_foot(void)
                                "footer icons on the names' line");
             x += cv_icon_bands(x, 19 + AF_S_CAP_Y, 0, AF_S_CAP_H, 12, ei, T_MID, T_BG) + 5;
         }
-        x = cv_text_fit(x, 19, &AF_S, ename, T_THEME, T_BG, 80);
+        x = title_3d(x, 19, &AF_S, ename, T_THEME, T_BG, 80);   /* (FASE 1/2) the engine's name, in relief */
         cv_free_text(x + 10, 19, &AF_S, pn, T_TEXT, T_BG, tx - 12 - (x + 10));
         if (pi != ICON_NONE) {
             GFX_HOOK_ALIGN(0, 19 + AF_S_CAP_Y, 0, 19 + AF_S_CAP_Y + AF_S_CAP_H, AL_V,
@@ -1143,7 +1143,7 @@ static __attribute__((noinline)) void draw_foot(void)
          * the sound beside it -- a taller face would re-do every width this row measures -- so its rank comes
          * from the light: the 3D face gives it its crest, and a lit rule under its own width says "this is the
          * page" without moving a glyph. */
-        tx = cv_text_r(r, 19, &AF_S, ti, T_TEXT, T_BG);
+        tx = title_3d(r - text_w(&AF_S, ti), 19, &AF_S, ti, T_TEXT, T_BG, 0);   /* (FASE 1/2) the page's name */
         /* (MINI FASE FX 2026-12-11) ONE ROW LOWER. At 30 the rule sat on the title's own ink -- the owner's
          * "hay una linea abajo de esa informacion, pero se superpone". At 31 it still touched the glyphs on the
          * 240 x 240 panel; at 33 the gap is two rows of the footer's own grid, and the rule stays inside it

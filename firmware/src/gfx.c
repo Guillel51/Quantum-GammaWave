@@ -1914,6 +1914,26 @@ static int text_fit(char *d, uint32_t n, const char *s, const aafont_t *f, int32
 }
 /* text in maxw px, ellipsised when it is longer: a label or a value should always fit (the host
  * layout lint reports a cut one), free text (cv_free_text: a preset name, a message) may be cut */
+/* (FASE 1/2, 2026-12-14) A TITLE IN RELIEF, IN THE 12 px FACE TOO. cv_text_depth gives the relief to the M and L
+ * faces and leaves the S words flat on purpose: most of them are labels and the frame cannot pay a shadow on every
+ * 12 px run (+22 % on HOME, +32 % on MIXER, measured). A page's own name and the engine's name in the footer are the
+ * two S words that say where you are, and they get the same two passes the tall faces use: the shadow one pixel to
+ * the right and down, mixed 78 % toward the background, and the crest one row above the ink, mixed toward the text's
+ * bright end. Three faces drawn, one call site each, so the cost is the two titles of a frame and not the page.
+ * `maxw` cuts with the ellipsis when it is positive, as cv_text_fit does; 0 draws the string whole. */
+static __attribute__((noinline)) int32_t title_3d(int32_t x, int32_t y, const aafont_t *f, const char *s,
+                                                  uint16_t fg, uint16_t bg, int32_t maxw)
+{
+    char b[32];
+    if (maxw > 0)
+        text_fit(b, sizeof b, s, f, maxw);
+    else
+        str_cpy(b, s, sizeof b);
+    cv_text_face(x + 1, y + 1, f, b, ux_mix(fg, bg, 78), bg, 0, 1);       /* the shadow */
+    cv_text_face(x, y - 1, f, b, ux_mix(fg, ux.text, 45), bg, 0, 1);      /* the lit top row */
+    return cv_text_face(x, y, f, b, fg, bg, 0, 0);
+}
+
 static int32_t cv_text_fit(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
                            int32_t maxw)
 {

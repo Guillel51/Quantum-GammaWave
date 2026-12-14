@@ -6581,7 +6581,7 @@ static __attribute__((noinline)) void graph_card_bars(const track_t *t, uint16_t
         lv_block(PANEL_X0 + 14 + k * 52, base, 26, r * span / 1000, heat_col(60 + r * 70 / 1000));
         cv_text(PANEL_X0 + 12 + k * 52, base + 7, &AF_S, d->label, T_DIM);
     }
-    cv_text(PANEL_X0, graph_ht * 14 / 100 - 2, &AF_S, pg->title, T_DIM);
+    title_3d(PANEL_X0, graph_ht * 14 / 100 - 2, &AF_S, pg->title, T_DIM, cv_bg, 0);   /* (FASE 1/2) the page's own name, in relief */
 }
 
 static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_t c)
