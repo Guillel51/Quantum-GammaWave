@@ -941,15 +941,6 @@ static void ota_frame_done(void)
 }
 #endif
 
-/* (v3.4.27) ONE PACKING, TWICE. The SysEx queue and the note queue write the same four bytes of a MIDI packet
- * into the endpoint buffer, byte by byte; this is the four stores, once. */
-static void ep1_put(uint32_t n, uint32_t pkt)
-{
-    ep1tx[n] = (uint8_t)pkt;
-    ep1tx[n + 1] = (uint8_t)(pkt >> 8);
-    ep1tx[n + 2] = (uint8_t)(pkt >> 16);
-    ep1tx[n + 3] = (uint8_t)(pkt >> 24);
-}
 static void ep1_tx(void)
 {
     uint32_t csr, n = 0;
@@ -963,7 +954,10 @@ static void ep1_tx(void)
         sie_wr(S_TXCSR1, csr & ~0x80u);
     while (so_r != so_w && n < 64u) {                   /* SysEx first, never split by notes (OTA and the reader) */
         uint32_t pkt = sx_out_q[so_r % SXQ];
-        ep1_put(n, pkt);
+        ep1tx[n] = (uint8_t)pkt;
+        ep1tx[n + 1] = (uint8_t)(pkt >> 8);
+        ep1tx[n + 2] = (uint8_t)(pkt >> 16);
+        ep1tx[n + 3] = (uint8_t)(pkt >> 24);
         n += 4u;
         so_r++;
     }
@@ -971,7 +965,10 @@ static void ep1_tx(void)
         uint32_t pkt;
         RING_PUBLISH();                                 /* the audio ISR (producer) can preempt us: */
         pkt = midi_out_q[mo_r % MQ];                    /* slot read strictly between the index checks */
-        ep1_put(n, pkt);
+        ep1tx[n] = (uint8_t)pkt;
+        ep1tx[n + 1] = (uint8_t)(pkt >> 8);
+        ep1tx[n + 2] = (uint8_t)(pkt >> 16);
+        ep1tx[n + 3] = (uint8_t)(pkt >> 24);
         n += 4u;
         RING_PUBLISH();
         mo_r++;
