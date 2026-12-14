@@ -6223,26 +6223,28 @@ static const int8_t MASTER_ARC[114] = {
 #define MASTER_DISC_S 52
 static void graph_master_disc(int32_t v)
 {
-    int32_t i, pct = v * 1000 / MASTER_FULL, seg = pct * 57 / 1000;
-    uint16_t off = ux_mix(T_SURF, T_BG, 40);
-    char b[8];
-    /* the platter: a plate with its four corners cut by 2 px, as the page's other plates are (two rects, no
-     * rounded call: adding a cv_rrect site here made every inlined copy of it in the tree 8 B wider) */
+    int32_t i, pct = v * 1000 / MASTER_FULL, seg = pct * 57 / 1000, n = pct >= 100 ? 3 : pct >= 10 ? 2 : 1;
+    char b[4];
+    (void)v;
+    /* the platter: a plate with its four corners cut by 2 px, as the page's other plates are */
     cv_rect(MASTER_DISC_X + 2, MASTER_DISC_Y, MASTER_DISC_S - 4, MASTER_DISC_S, T_SURF);
     cv_rect(MASTER_DISC_X, MASTER_DISC_Y + 2, MASTER_DISC_S, MASTER_DISC_S - 4, T_SURF);
-    cv_rect(MASTER_DISC_X + 2, MASTER_DISC_Y, MASTER_DISC_S - 4, 1, off);           /* its lit top edge */
+    cv_rect(MASTER_DISC_X + 2, MASTER_DISC_Y, MASTER_DISC_S - 4, 1, T_LINE);   /* its lit top edge */
     for (i = 0; i <= 56; i++)
         cv_rect(MASTER_DISC_X + 26 + MASTER_ARC[i * 2] - 1, MASTER_DISC_Y + 26 + MASTER_ARC[i * 2 + 1] - 1, 2, 2,
-                i <= seg ? (i > 47 ? T_ACCENT : T_THEME) : off);
-    fmt_int(b, (pct + 5) / 10);                      /* the figure alone in the middle: the pot says the rest */
-    cv_text(MASTER_DISC_X + 26 - text_w(&AF_S, b) / 2, MASTER_DISC_Y + 17, &AF_S, b, T_TEXT);
+                i <= seg ? (i > 47 ? T_ACCENT : T_THEME) : T_LINE);
+    b[0] = (char)('0' + pct / 100);                  /* the figure, written by hand: 1 to 3 digits */
+    b[1] = (char)('0' + pct / 10 % 10);
+    b[2] = (char)('0' + pct % 10);
+    b[3] = 0;
+    cv_text(MASTER_DISC_X + 38 - n * 4, MASTER_DISC_Y + 17, &AF_S, b + 3 - n, T_TEXT);
 }
 /* the level the last frame saw (0xFFFF: no frame yet) and the moment the window opened (0: no disc) */
 static uint16_t mp_shown = 0xFFFFu;
 static uint32_t mp_ms;
 static void graph_master_pop(void)
 {
-    uint16_t v = (uint16_t)clamp((int32_t)song.master_q12, 0, MASTER_FULL);
+    uint16_t v = song.master_q12 > MASTER_FULL ? MASTER_FULL : (uint16_t)song.master_q12;
     if (mp_shown == 0xFFFFu)                          /* the first frame: the boot level is not a move */
         mp_shown = v;
     else if (v != mp_shown) {                         /* the pot, or KNOB 4, wrote a new level: raise it */
