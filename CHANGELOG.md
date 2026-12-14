@@ -1,3 +1,11 @@
+## v3.4.27 — la pista con keycap se lee una sola vez
+
+`cv_free_hint` (`gfx.c`) y `head_hint_w` (`ui_draw.c`) abrían la misma pista —el tag al principio del texto o
+después de su primera palabra, y esa palabra copiada a un buffer de 8— con ocho líneas cada una. Es
+`hint_tag()`. Medido en el ELF de CI (target.yml): `ui (the rest)` **132 642 → 132 606 / 132 800 B**, 36 B
+menos; `core + unattributed` 59 934 → 59 886, 48 B menos. `graph (the pages)` 116 284 y `usb + midi` 4 180
+no se movieron, y ningún cap ni piso cambió.
+
 ## v3.4.26 — la celda de la batería en las tres páginas del menú, y la tarjeta STEP una sola vez
 
 `ui (the rest)`: la tarjeta STEP del cursor se dibujaba dos veces, letra por letra —en la grilla de DRUM y en la
