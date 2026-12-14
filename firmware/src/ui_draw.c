@@ -1199,6 +1199,16 @@ static __attribute__((noinline, cold)) void dc_events(void)
     draw_column(3, r == n ? "VALUE" : (motion.event[idx[r]].param & MOTION_LOCK) ? "LOCK" : "AUTO", val, unit,
                 r < n ? VAL(3u) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
 }
+/* (v3.4.27) THE STEP CARD, ONCE. The grid and the STEP page draw the same first card (the cursor over the
+ * pattern's length), letter for letter: two copies of five calls were two copies of code in `ui (the rest)`. */
+static void draw_step_card(void)
+{
+    char sn[8], sl[8];
+    fmt_int(sn, (int32_t)ui.cursor + 1);
+    str_cpy(sl, "/", 8);
+    fmt_int(sl + 1, TSEL->p[P_SLEN]);
+    draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
+}
 static __attribute__((noinline)) void draw_columns(void)
 {
     uint32_t c;
@@ -1535,11 +1545,7 @@ static __attribute__((noinline)) void draw_columns(void)
     if (cur_page()->scope == SC_STEP && drum_track(TSEL)) {   /* the grid: STEP LANE HIT ACC */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         uint32_t b = 1u << ui.lane, on = (step_lanes(st) & b) != 0u, ac = (step_accents(st) & b) != 0u;
-        char sn[8], sl[8];
-        fmt_int(sn, (int32_t)ui.cursor + 1);
-        str_cpy(sl, "/", 8);
-        fmt_int(sl + 1, TSEL->p[P_SLEN]);
-        draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
+        draw_step_card();
         draw_col(1, "LANE", drum_lane_txt(TSEL, ui.lane, 0), VAL(1u));
         draw_col(2, "HIT", on ? "ON" : "--", on ? VAL(2u) : T_DIM);
         draw_col(3, "ACC", ac ? "ON" : "--", ac ? VAL(3u) : T_DIM);
@@ -1607,11 +1613,7 @@ static __attribute__((noinline)) void draw_columns(void)
         }
         {
             static const char *const FLAG_N[4] = {"-", "ACC", "SLD", "A+S"};
-            char sn[8], sl[8];
-            fmt_int(sn, (int32_t)ui.cursor + 1);
-            str_cpy(sl, "/", 8);
-            fmt_int(sl + 1, TSEL->p[P_SLEN]);
-            draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
+            draw_step_card();
             draw_column(1, "NOTE", val, u, step_on(st) ? VAL(1u) : T_DIM, -1, ICON_AUTO);
             draw_col(2, "TIME", TIME_N[st->time % 3u], VAL(2u));
             draw_col(3, "FLAG", FLAG_N[(st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u)], VAL(3u));

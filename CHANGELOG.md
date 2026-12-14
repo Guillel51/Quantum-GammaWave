@@ -1,4 +1,8 @@
-## v3.4.26 — la celda de la batería en las tres páginas del menú, y el cuerpo de la celda en dos llamadas
+## v3.4.26 — la celda de la batería en las tres páginas del menú, y la tarjeta STEP una sola vez
+
+`ui (the rest)`: la tarjeta STEP del cursor se dibujaba dos veces, letra por letra —en la grilla de DRUM y en la
+página STEP— con los mismos cinco llamados. Es ahora `draw_step_card()`. El ahorro está medido en el ELF de CI
+(target.yml), no en este host: lo dice la línea del margen de ese run.
 
 menú: la celda aparece en MENU, ABOUT y HYPERSPACE VIZ. En MENU va en 68, después del título y antes de la marca
 de REC; en ABOUT y en VIZ va a la izquierda de la vuelta atrás. La barra no se mueve.
