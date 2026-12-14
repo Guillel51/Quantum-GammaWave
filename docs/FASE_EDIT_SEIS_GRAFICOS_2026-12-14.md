@@ -272,3 +272,14 @@ Sólo en `FAM_EDIT` (`head_eng`), y el motor entra en el sello de la cabecera, n
 
 Píxeles (HOST, `ui_render --editpages`, 149 frames): el recorte x 44..59, y 2..13 cambia en las cuatro pantallas
 miradas (ANALOG, PHASE, LOFI, FM6) y ningún otro punto del frame cambia. Clase de evidencia: HOST x86.
+
+Medido en el ELF de CI (`target build` del commit `8f4ffc6a`, run 49401840131, verde):
+
+| | antes (v3.4.30) | después (`8f4ffc6a`) | Δ |
+|---|---:|---:|---:|
+| `ui (the rest)` | 130 276 | **130 472** | **+196** |
+| `graph (the pages)` | 116 578 | 116 578 | 0 |
+| imagen (XIP) | 577 092 | 577 300 | +208 |
+
+Coste: **+196 B en `ui (the rest)`**, el módulo de la cabecera; `graph` no se mueve. Margen de `ui`: **2 328 B**
+de 132 800.
