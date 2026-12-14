@@ -107,3 +107,30 @@ Run 49331546998, verde. 149 frames de EDIT byte a byte idénticos (HOST). **Marg
 El siguiente par por similitud es `gw_ring` / `gw_ring_semi` (0,60): comparten el recorrido y el punto medio, pero
 sus condicionales internos son distintos (punteado vs mitad delantera/trasera) y no hay barrido que cubra HOME para
 probar los píxeles aquí; se deja anotado, no tomado.
+
+## 8. RETRIG y SYNC: las dos páginas que quedaban vacías (`050fc4fa`)
+
+El reparto de los seis gráficos dejó RETRIG con una barra y SYNC con dos, y el panel se leía vacío. Las otras cuatro
+(EDIT 1, EDIT 2, CHARACTER, OP LEVEL) no se tocan.
+
+- **SYNC**: el dibujo propio ya existía (`graph_sync`, dos sierras con el reset de osc 2, la rejilla de fase, el sub
+  y el ratio `x16`), pero la página pasó a `GR_BARS` y lo deixó inalcanzable. Vuelve por `GR_SYNCW`, con una guarda:
+  sólo se dibuja en ANALOG, el único motor cuyas dos slots son SYNC y SUB (el dibujo lee `P_E1`, DETUNE). En los
+  demás motores la página conserva las tarjetas que tiene hoy. Geo: `graph_sync_page`.
+- **RETRIG**: su única slot es un modo (`T.CLK`, `PHASE`, latch), no una forma de onda, así que un dibujo de señal
+  sería inventar. `graph_retrig` pinta la tarjeta de esa slot en grande: la etiqueta del descriptor, el valor que da
+  `param_format()` y una barra con su posición en el rango `min..max` del propio descriptor. Nada calculado de un
+  dato que la página no tenga.
+
+Medido en el ELF de CI (run 49340561363, verde):
+
+| | `graph (the pages)` | imagen |
+|---|---:|---:|
+| antes | 116 496 | 576 828 |
+| después | **116 850** | **577 196** |
+
+Coste: **+354 B**. Margen del módulo: **150 B** de 117 000.
+
+Píxeles (HOST): 149 frames; cambian sólo 7, todos de esas dos páginas (`EDIT_3_4` RETRIG y `EDIT_{0,4,6,8,9,13}_8`
+SYNC). Las otras cuatro páginas siguen idénticas. Las dos se miraron como imagen: SYNC muestra las dos sierras, el
+reset y el `x1`; RETRIG muestra `T.CLK` / `NOTE` y la barra al tope.
