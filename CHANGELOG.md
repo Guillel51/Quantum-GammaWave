@@ -1,3 +1,7 @@
+## v3.4.30 — title_3d: the engine and the page name in relief in the footer, the page's own name in the panel
+
+title_3d: the engine and the page name in relief in the footer, the page's own name in the panel
+
 ## v3.4.29 — EDIT de PHASE y WHEEL completos, y el XIP de las dos fases previas: la onda que la doblada de fase produce, las etiquetas de WHEEL TONE fuera de los dibujos, el buscador de bloques repetidos y el mapa medido de las regiones
 
 EDIT de PHASE y WHEEL completos, y el XIP de las dos fases previas: la onda que la doblada de fase produce, las etiquetas de WHEEL TONE fuera de los dibujos, el buscador de bloques repetidos y el mapa medido de las regiones
