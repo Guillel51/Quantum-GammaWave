@@ -1,8 +1,10 @@
 ## v3.4.26 — la celda de la batería en las tres páginas del menú, y la tarjeta STEP una sola vez
 
 `ui (the rest)`: la tarjeta STEP del cursor se dibujaba dos veces, letra por letra —en la grilla de DRUM y en la
-página STEP— con los mismos cinco llamados. Es ahora `draw_step_card()`. El ahorro está medido en el ELF de CI
-(target.yml), no en este host: lo dice la línea del margen de ese run.
+página STEP— con los mismos cinco llamados. Es ahora `draw_step_card()`. Medido en el ELF de CI (target.yml):
+`ui (the rest)` **132 748 → 132 642 / 132 800 B**, 106 B menos y 158 libres. `graph (the pages)` 116 284 / 117 000
+y `usb + midi` 4 180 / 4 204 no se movieron. Ese margen es el que queda para los agregados de UI en Edit y la
+tipografía.
 
 menú: la celda aparece en MENU, ABOUT y HYPERSPACE VIZ. En MENU va en 68, después del título y antes de la marca
 de REC; en ABOUT y en VIZ va a la izquierda de la vuelta atrás. La barra no se mueve.
