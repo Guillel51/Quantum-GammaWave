@@ -1,3 +1,7 @@
+## v3.4.31 — the engine's mark in EDIT's header: its own glyph, in a colour from the palette's ramp
+
+the engine's mark in EDIT's header: its own glyph, in a colour from the palette's ramp
+
 ## v3.4.30 — title_3d: the engine and the page name in relief in the footer, the page's own name in the panel
 
 title_3d: the engine and the page name in relief in the footer, the page's own name in the panel
