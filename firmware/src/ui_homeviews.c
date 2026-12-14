@@ -29,7 +29,9 @@
 /* HV_HOME .. HV_COUNT live in ui.c, above the field that holds one (ui_homeviews.c is included after it) */
 
 /* append to a line that is being built (libc.c has str_cpy, not a cat) */
-static void hv_cat(char *b, const char *s, uint32_t sz)
+/* (FASE 2/3, 2026-12-14) ONE COPY OF THE JOIN. Thirteen sites append a name to a line, and a body of four lines
+ * inlined thirteen times costs more than one copy and thirteen calls; the same reason pct127() is a function. */
+static __attribute__((noinline)) void hv_cat(char *b, const char *s, uint32_t sz)
 {
     uint32_t n = str_len(b);
     if (n < sz)
