@@ -1,0 +1,46 @@
+# Las seis páginas de EDIT sin gráfico (2026-12-14)
+
+Clase de evidencia: coste y ventanas, ELF de CI (`target build`, run 49301086658, artefacto `resources-<sha>`);
+píxeles, HOST x86 (`ui_render --editpages`, 149 frames). Nada se probó en la FM-1 física.
+
+## 1. El plan: una familia para las seis
+
+Las seis eran `GR_NONE`: el panel se dibujaba y quedaba vacío. Ninguna necesitaba un dibujante propio, porque
+todas son la misma pregunta: *cuatro ranuras de la página, cada una con su descriptor*. La familia nueva es
+`graph_card_bars` (`GR_BARS`), registrada en `GR_TAB` como las otras treinta y cinco.
+
+| Página | Ranuras (`id[]`) | Primitivas que reutiliza | Coste |
+|---|---|---|---|
+| EDIT 1 | `P_E0..P_E3` (los cuatro del motor) | piso de `graph_levels` + `lv_block` + `track_desc` + `heat_col` | — |
+| EDIT 2 | `P_E4..P_E7` | ídem | — |
+| CHARACTER | `P_X0`, `P_X1`, `P_XCH`, vacío | ídem (el `0xFF` no dibuja) | — |
+| RETRIG | `P_LRTRG`, vacío ×3 | ídem (un bloque) | — |
+| SYNC | `P_LN0`, `P_LN1`, vacío ×2 | ídem (dos bloques) | — |
+| OP LEVEL | `P_FM1_LEVEL..P_FM4_LEVEL` | ídem (cuatro bloques) | — |
+
+La altura de cada bloque es la razón del descriptor (0..1000), no el valor crudo: así un `DETUNE` con signo, un
+`WAVE` de enum y un `LEVEL` 0..127 se leen en la misma escala, sin una tabla por motor y sin que la página sepa
+de las otras cinco. El nombre bajo el bloque sale de `track_desc()` y el título del grafo de `page->title`.
+
+## 2. Lo medido
+
+| | antes (`d2836982`) | después (`9c512e9e`) | Δ |
+|---|---:|---:|---:|
+| `graph (the pages)` | 116 240 | **116 526** | **+286** |
+| imagen (XIP) | 576 564 | 576 860 | +296 |
+| `ui (the rest)` | 130 094 | 130 094 | 0 |
+| RAM `.data+.bss` | 93 576 | 93 576 | 0 |
+| POOL / LOWBUF / NOINIT / RAMTEXT | 318 368 / 29 144 / 15 696 / 3 940 | ídem | 0 |
+
+**286 B por las seis páginas**, unos 48 B cada una, contra 150–400 B por página si cada una fuera su propia
+familia (900–2 400 B). Margen del módulo: tope 117 000, quedan **474 B**.
+
+Los seis gráficos se dibujan: 54 frames de esas páginas cambiaron (una por página y motor que la tiene) y **ningún
+otro frame del barrido cambió**: el diff de los logs del render sólo muestra el número de grafo de esas seis
+páginas pasando de `0` (`GR_NONE`) a `49` (`GR_BARS`).
+
+## 3. Pendiente de la cadena de entrega
+
+`tests/ui_pixels.txt` es la lista del runner (`ubuntu-24.04`). Cambiar 54 frames la deja vieja en esos frames, así
+que `host tests` sale rojo en `UI pixels` hasta que `tools/ui_baseline.py fetch` traiga la lista del run y la
+commitee. Ese paso está lanzado; si no termina en esta sesión, queda nombrado aquí como lo único que falta.
