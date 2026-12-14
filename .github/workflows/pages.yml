@@ -71,7 +71,9 @@ jobs:
                      if not pathlib.Path(p).exists()]
           if missing:
               print("publish=no")
-              print(f"::notice::no release for {v} in the tree yet ({', '.join(missing)}): nothing to publish on this push")
+              # to stderr: stdout is $GITHUB_OUTPUT here, and a notice is not a key ("Invalid format" otherwise)
+              print(f"::notice::no release for {v} in the tree yet ({', '.join(missing)}): nothing to publish on this push",
+                    file=sys.stderr)
               sys.exit(0)
           print("publish=yes")
           build = json.loads(pathlib.Path(f"release/build-manifest-{v}.json").read_text())
