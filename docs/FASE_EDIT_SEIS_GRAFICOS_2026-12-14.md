@@ -26,14 +26,15 @@ de las otras cinco. El nombre bajo el bloque sale de `track_desc()` y el título
 
 | | antes (`d2836982`) | después (`9c512e9e`) | Δ |
 |---|---:|---:|---:|
-| `graph (the pages)` | 116 240 | **116 526** | **+286** |
-| imagen (XIP) | 576 564 | 576 860 | +296 |
+| `graph (the pages)` | 116 240 | **116 540** | **+300** |
+| imagen (XIP) | 576 564 | 576 876 | +312 |
 | `ui (the rest)` | 130 094 | 130 094 | 0 |
 | RAM `.data+.bss` | 93 576 | 93 576 | 0 |
 | POOL / LOWBUF / NOINIT / RAMTEXT | 318 368 / 29 144 / 15 696 / 3 940 | ídem | 0 |
 
-**286 B por las seis páginas**, unos 48 B cada una, contra 150–400 B por página si cada una fuera su propia
-familia (900–2 400 B). Margen del módulo: tope 117 000, quedan **474 B**.
+**300 B por las seis páginas**, 50 B cada una, contra 150–400 B por página si cada una fuera su propia
+familia (900–2 400 B). Margen del módulo: tope 117 000, quedan **460 B**. El valor de cada ranura sale de `page_desc()`, la
+misma ranura que dibuja su tarjeta (en las páginas de motor el dato no vive en `t->p[id]`).
 
 Los seis gráficos se dibujan: 54 frames de esas páginas cambiaron (una por página y motor que la tiene) y **ningún
 otro frame del barrido cambió**: el diff de los logs del render sólo muestra el número de grafo de esas seis
