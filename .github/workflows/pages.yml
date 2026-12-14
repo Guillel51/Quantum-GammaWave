@@ -20,7 +20,13 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "release/**", "firmware/src/felucca.c", "tools/coherence_check.py", "tools/site_check.py",
+    # (2026-12-14) NOT ON `firmware/src/felucca.c` ALONE. A version bump commit carries the new version and the
+    # release/ directory of the OLD one, because the package for the new version is built later and lands on the
+    # "release: the package and the site" commit. On that push this workflow has nothing publishable and its
+    # "the release this site belongs to" step failed every time -- the red that kept `ship.py` from closing, on
+    # `47ec29bb` and on `5eee72d4`. The release commit touches `release/**` and `site/**`, which is in the list
+    # below, so the publisher still runs when there IS something to publish, and one publisher stays the rule.
+    paths: ["site/**", "release/**", "tools/coherence_check.py", "tools/site_check.py",
             "web/test_site.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
