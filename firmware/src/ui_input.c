@@ -2023,11 +2023,10 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
         oct = gen_oct(oct);
     if (oct & 2u) {
         uint32_t kind = ui.confirm;
-        int busy = chain_busy();                 /* one read: no branch below changes the chain before it tests */
         ui.confirm = 0;
         ui.force = 1;
         if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_DICE_ALL &&
-            !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && kind != CF_CLEAR_PROJ && !busy)
+            !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && kind != CF_CLEAR_PROJ && !chain_busy())
             undo_mark();                            /* (0.6.21) the music before a clear, INIT, RECALL, pattern */
         if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
             name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
@@ -2039,15 +2038,15 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
             ui_message(dk.msg);
         } else if (kind == CF_DICE_ALL) {           /* (0.6.21) HOME + SELECT; (0.6.91) GEN: the piece from the
                                                      * screen's settings, the screen stays (OCT+ again: another) */
-            if (!busy) { gen_press(); ui.confirm = CF_DICE_ALL; }
+            if (!chain_busy()) { gen_press(); ui.confirm = CF_DICE_ALL; }
         } else if (kind == CF_LOAD_PAT) {
             pat_load_ui(&trk[ui.confirm_trk % NTRK], pat_pick());
         } else if (kind == CF_CLEAR_MOTION) {
             track_t *t = &trk[ui.confirm_trk % NTRK];
-            if (!busy) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
+            if (!chain_busy()) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
         } else if (kind == CF_DEL_ROW) {
             uint32_t r = ui.confirm_trk;
-            if (!busy && r < chain_config.count) {
+            if (!chain_busy() && r < chain_config.count) {
                 for (; r + 1u < chain_config.count; r++) {
                     chain_config.row[r] = chain_config.row[r + 1u];
                     song_idx.scene[song_cur][r] = song_idx.scene[song_cur][r + 1u];   /* (its scene with it) */
@@ -2059,13 +2058,13 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
                 ui_message("ROW DELETED");
             }
         } else if (kind == CF_CLEAR_PROJ) {         /* (1.2.1-GW, issue #22) SAVE > TOOLS 7 */
-            if (!busy) {
+            if (!chain_busy()) {
                 project_clear();
                 ui.song_row = 0;
                 ui_message("PROJECT CLEARED");
             }
         } else if (kind == CF_CLEAR_SONG) {
-            if (!busy) {
+            if (!chain_busy()) {
                 chain_defaults(&chain_config);
                 memset(song_idx.scene[song_cur], 0, sizeof song_idx.scene[song_cur]);
                 song_idx_touch();
@@ -2073,19 +2072,19 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
                 ui_message("SONG CLEARED");
             }
         } else if (kind == CF_CPU_TEST) {           /* (0.6.83) SAVE > TOOLS 6: the heaviest song (UNDO: back) */
-            if (!busy) {
+            if (!chain_busy()) {
                 cpu_test_song();
                 ui_message("CPU TEST: PRESS PLAY");
             }
         } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS 5: everything as at power-on */
-            if (!busy) {
+            if (!chain_busy()) {
                 undo_mark();
                 if (song.playing) transport_req = 2;
                 system_init();
                 ui_message("NEW PROJECT");
             }
         } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
-            if (!busy) {
+            if (!chain_busy()) {
                 uint32_t k;
                 for (k = 0; k < NTRK; k++) {
                     load_begin(&trk[k], LOAD_PAT);
@@ -2098,7 +2097,7 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
                 ui_message("ALL CLEARED");
             }
         } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
-            if (!busy) {
+            if (!chain_busy()) {
                 init_sound_of(TSEL, TSEL->eng_req);
                 if (drum_track(TSEL)) {
                     memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
@@ -2110,7 +2109,7 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
                 ui_message("SOUND INIT");
             }
         } else if (kind == CF_RECALL_SOUND) {       /* the section's stored sound (ui_layer.c EDIT) */
-            if (!busy) {
+            if (!chain_busy()) {
                 int sl = project_recall_slot();
                 if (sl < 0 || project_recall_sound((uint32_t)sl, song.sel)) ui_message("NOTHING SAVED");
                 else ui_message("SOUND RECALLED");
