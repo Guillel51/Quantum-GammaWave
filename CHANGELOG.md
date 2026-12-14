@@ -1,10 +1,3 @@
-## v3.4.26 — la celda de la batería en las tres páginas del menú, y el disco de 1,5 s del MASTER
-
-MASTER: vuelve el disco de 1,5 s que v3.4.10 levantaba cuando se movía el pot. Lo dibuja `graph` con
-`cv_rrect`, `cv_rect` y `cv_text` sobre la lámina del panel que `draw_graph()` ya envía, así que no abre ni
-manda una lámina propia. Sigue `song.master_q12`, el número que escriben el pot y KNOB 4. El anillo son 57
-puntos de la tabla de 114 B, el arco se llena hasta el nivel y la cifra va centrada en la cara.
-
 ## v3.4.26 — la celda de la batería en las tres páginas del menú, y el cuerpo de la celda en dos llamadas
 
 menú: la celda aparece en MENU, ABOUT y HYPERSPACE VIZ. En MENU va en 68, después del título y antes de la marca
