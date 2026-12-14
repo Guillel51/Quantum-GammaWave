@@ -218,3 +218,39 @@ sacarla sería cambiar una prueba, no ahorrar).
 Estado final: **`ui (the rest)` 130 068 / 132 800 → 2 732 B libres**, sin cambio; `graph (the pages)` 116 536 / 117 000
 → 464 B libres. Los dos módulos de la fase 2 tienen margen; el de `ui` nunca estuvo en riesgo y estos dos intentos
 muestran que su margen no se compra con fusiones.
+## 12. La mejora más valiosa de las páginas de EDIT: devolverles el dibujo del motor (`4bee5a7b`)
+
+Al revisar las seis páginas que recibieron gráfico apareció un problema que valía más que cualquier retoque: **la
+tabla `GR_TAB` se lee antes que las ramas por motor**, y EDIT 1, EDIT 2, CHARACTER y OP LEVEL estaban fijas a
+`GR_BARS`. Por eso un motor que ya tenía su dibujo pintaba cuatro barras genéricas en su lugar. Comprobado en HOST,
+con la imagen delante:
+
+- ANALOG > OSC (EDIT 1): cuatro barras donde estaba el par de osciladores.
+- VOICE > TONE (EDIT 2): cuatro barras donde estaban sus torres de formantes.
+- FM6 > CHARACTER: cuatro barras donde está el gráfico del algoritmo.
+
+**El cambio.** Las cuatro páginas vuelven a `GR_NONE`; la rama del motor contesta cuando puede y, si una página de
+EDIT llega al final sin dibujo, pinta las tarjetas en vez de caer a la traza genérica (`pg->fam == FAM_EDIT`). La fila
+de `GR_BARS` en la tabla se fue con el último uso.
+
+Medido en el ELF de CI (run 49371947438, verde):
+
+| | `graph (the pages)` | margen |
+|---|---:|---:|
+| antes | 116 536 | 464 B |
+| después | **116 566** | **434 B** |
+
+Coste: **+30 B**. `ui (the rest)` no se movió (130 068; 2 732 B libres).
+
+Píxeles (HOST, 149 frames): cambian **50**, todos de EDIT 1 / EDIT 2 / CHARACTER / OP LEVEL. Mirados como imagen:
+ANALOG OSC vuelve a la sierra con su cuerpo, VOICE TONE a las torres, FM6 CHARACTER al algoritmo. RETRIG sigue con
+`tech_retrig` y SYNC con `graph_sync` en ANALOG.
+
+**Lo que queda pendiente de esta revisión**, anotado y no hecho:
+
+1. **Dos barras para un valor con signo.** Las tarjetas muestran la magnitud, así que DETUNE -20 y +20 dibujan lo
+   mismo. Probé un bloque que cuelga bajo la regla del cero; el barrido no tiene ningún frame con valor negativo y mi
+   prueba con DETUNE -20 no cambió el dibujo, así que no lo puedo afirmar: no se commitea. Hace falta una toma con un
+   valor negativo en el arnés antes de tocarlo.
+2. **FM6 > CHARACTER dibuja el algoritmo**, que no habla de TONE/FOLD. Es el comportamiento viejo y ahora vuelve a
+   verse; arreglarlo pide una rama por página en ese motor.
