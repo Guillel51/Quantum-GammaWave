@@ -6549,6 +6549,7 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
  * (DIGITAL's latch, LOFI's clock, WAVETABLE's phase), so a picture of a waveform here would be a lie. The drawing is
  * the page's own card at the panel's size: the descriptor's label, the value param_format() gives that card, and a
  * bar whose length is the value's place in its own range. Nothing is computed from a value the page does not hold. */
+extern void tech_retrig(const track_t *t);   /* ui_tech.c: LOFI's retrigger ramp */
 static __attribute__((noinline)) void graph_retrig(const track_t *t, uint16_t c)
 {
     int16_t *vp = 0;
@@ -6556,7 +6557,10 @@ static __attribute__((noinline)) void graph_retrig(const track_t *t, uint16_t c)
     char val[12];
     const char *unit = "";
     int32_t r, base = graph_ht * 62 / 100, w;
-    (void)t;
+    if (ENGINES[t->eng_req % NENGINES] == &ENG_LOFI) {   /* LOFI's slot is its clock: ui_tech.c draws that ramp */
+        tech_retrig(t);
+        return;
+    }
     if (!d || !vp || !d->label)
         return;
     param_format(d, *vp, val, &unit);

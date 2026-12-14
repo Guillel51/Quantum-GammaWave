@@ -1061,7 +1061,7 @@ static void tech_autopan(const track_t *t)
  * FREE: the track's clock carries the formula on and the notes join it where it stands -- the ramp never goes
  * back, and each tick sits on the point of it that note starts from. That is what the DSP does (eng_lofi.c
  * lofi_note_on: t = fm1_ms * 8 in FREE, 0 in NOTE), so the drawing is a reading of it, not an illustration. */
-static void tech_retrig(const track_t *t)
+void tech_retrig(const track_t *t)
 {
     int32_t x0 = TK_X0 + 10, w = PANEL_W - 20, base = TK_Y1 - 12, top = TK_Y0 + 10;
     int32_t freerun = t->p[P_LRTRG] != 0, i, py = base, seg = w / 4;
