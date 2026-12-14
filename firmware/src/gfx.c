@@ -2069,15 +2069,26 @@ static int32_t kc_tag(const char *s, uint32_t *len)
     }
     return -1;
 }
+/* (v3.4.26) A HINT'S TWO WORDS, ONCE. "HOLD [GLO] QUICK": the keycap may start the text or follow its first
+ * word, and cv_free_hint (this file) and head_hint_w (ui_draw.c) read that the same way, eight lines each. This is
+ * the read: the tag, or -1, and *i the length of the word before it (0 when the tag starts the text). */
+static int32_t hint_tag(const char *s, uint32_t *i, uint32_t *n)
+{
+    int32_t id = kc_tag(s, n);
+    *i = 0;
+    while (id < 0 && *i < 7u && s[*i] && s[*i] != ' ')
+        (*i)++;
+    if (id < 0 && *i && s[*i] == ' ' && (id = kc_tag(s + *i + 1u, n)) < 0)
+        *i = 0;
+    return id;
+}
 /* free text (S) that may start with a keycap, "[SAVE] HOLD TO UNDO", or have one after its first word,
  * "HOLD [GLO] QUICK": the word, the keycap, then the rest, cut to maxw */
 static int32_t cv_free_hint(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg, int32_t maxw)
 {
     uint32_t n, i;
-    int32_t id = kc_tag(s, &n), x0 = x;
-    for (i = 0; id < 0 && i < 7u && s[i] && s[i] != ' '; i++)
-        ;
-    if (id < 0 && i && s[i] == ' ' && (id = kc_tag(s + i + 1u, &n)) >= 0) {
+    int32_t id = hint_tag(s, &i, &n), x0 = x;
+    if (id >= 0 && i) {
         char w[8] = {0};
         uint32_t j;
         for (j = 0; j < i; j++)
@@ -2087,7 +2098,7 @@ static int32_t cv_free_hint(int32_t x, int32_t y, const char *s, uint16_t fg, ui
         s += i + 1u;
     }
     if (id >= 0 && kc_w((uint32_t)id) + KH_GAP < maxw - (x - x0)) {
-        x = cv_keycap(x, y + 1, (uint32_t)id, T_KEY, T_INK, bg) + KH_GAP;
+        x = cv_keycap(x, y + 1, (uint32_t)id, T_KEY, T_INK, bg) + KH_GAP;   /* the tag found above, or the text's own */
         s += n;
         while (*s == ' ')
             s++;

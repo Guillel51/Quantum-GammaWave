@@ -271,11 +271,9 @@ static void head_metro(int32_t x0, int32_t beat)
 static int32_t head_hint_w(const char *s, int32_t maxw)
 {
     uint32_t n, i;
-    int32_t id = kc_tag(s, &n), w = 0;
+    int32_t id = hint_tag(s, &i, &n), w = 0;      /* (v3.4.26) the read cv_free_hint also makes */
     char b[48];
-    for (i = 0; id < 0 && i < 7u && s[i] && s[i] != ' '; i++)
-        ;
-    if (id < 0 && i && s[i] == ' ' && (id = kc_tag(s + i + 1u, &n)) >= 0) {
+    if (id >= 0 && i) {
         char wd[8] = {0};
         uint32_t j;
         for (j = 0; j < i; j++)
