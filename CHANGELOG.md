@@ -1,3 +1,13 @@
+## v3.4.26 — la celda de la batería en las tres páginas del menú, y el cuerpo de la celda en dos llamadas
+
+menú: la celda aparece en MENU, ABOUT y HYPERSPACE VIZ. En MENU va en 68, después del título y antes de la marca
+de REC; en ABOUT y en VIZ va a la izquierda de la vuelta atrás. La barra no se mueve.
+
+`draw_battery`: el marco se dibujaba borde por borde, cinco `cv_rect`, para dejar sin pintar las cuatro esquinas.
+Ahora son dos: el cuerpo de 20 x 13 y su interior de 18 x 11. Los únicos píxeles que cambian son esas cuatro
+esquinas, que llevan la tinta en vez del fondo de la barra (un bisel de 1 px). Medido en el ELF de CI:
+`draw_battery` baja de 286 B a **268 B o menos**, y `ui (the rest)` entra con la celda en las tres páginas.
+
 ## v3.4.25 — las pantallas 3/5 a 5/5 de HOME llegan al pie, y la celda de la batería entra en el menú
 
 home 3/5 a 5/5: el cuerpo medía 124 renglones (el máximo del compositor) y la placa terminaba en 143: entre 144 y

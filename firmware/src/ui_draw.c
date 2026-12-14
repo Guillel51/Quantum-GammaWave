@@ -90,15 +90,12 @@ static void draw_battery(int32_t bx)
      *   CARGANDO  the bolt, three 4 x 3 runs stepping two pixels left and two rows down (the head wide at the
      *             top right, the foot at the bottom left), in the ramp's gold: the diagonal is what the eye reads
      * The bolt is a shape and not a punched notch: the cells are simply not drawn under it, so nothing is cut. */
-    /* (v3.4.21) THE FOUR EDGES, NOT THE BODY AND FOUR CUTS. The outline used to paint the whole 20 x 13 block and
-     * then clear its four corner pixels; the corners only need to NOT be painted, and the bar's own background is
-     * already there, so the frame is drawn edge by edge and the chamfer costs nothing at all -- one rect call less
-     * in a function `ui` pays for three times. */
-    cv_rect(bx + 1, y, 18, 1, ink);                     /* top, corners left to the bar */
-    cv_rect(bx + 1, y + 12, 18, 1, ink);                /* bottom */
-    cv_rect(bx, y + 1, 1, 11, ink);                     /* left */
-    cv_rect(bx + 19, y + 1, 1, 11, ink);                /* right */
-    cv_rect(bx + 1, y + 1, 18, 11, T_BG);               /* its inside, so the edges read as a frame */
+    /* (v3.4.26) THE BODY AND ITS INSIDE, TWO CALLS. The frame was drawn edge by edge, five calls, to leave the four
+     * corner pixels unpainted. A filled 20 x 13 body and its 18 x 11 inside give the same frame in two, and the
+     * only pixels that differ are those four corners, which now carry the ink instead of the bar's background --
+     * a 1 px bezel. In `ui (the rest)` three call setups are the cheaper side of that trade. */
+    cv_rect(bx, y, 20, 13, ink);                        /* the body, its corners included */
+    cv_rect(bx + 1, y + 1, 18, 11, T_BG);               /* its inside, so the body reads as a frame */
     if (st == BATT_CHG) {
         uint16_t b = heat_col(170);
         cv_rect(bx + 10, y + 1, 4, 3, b);               /* upper arm, rows 1..3 */

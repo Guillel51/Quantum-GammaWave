@@ -289,12 +289,15 @@ static __attribute__((noinline)) void draw_secret_viz(void)
 }
 
 static void menu_dots(void);
-/* (v3.4.25) THE MENU'S HEADER CARRIES THE CELL. A fixed place on the MENU page (68, after the title), as it was
- * before it was taken out to fit the cap; the gauge is one function now and the wheel of HOME shares one body, so
- * the module has the room. ABOUT and VIZ keep their titles and the way back without it. */
+/* (v3.4.16) THE BATTERY IS IN THIS HEADER TOO. The three pages this header serves (MENU, ABOUT, HYPERSPACE VIZ)
+ * said nothing about the cell while HOME, PRESETS and the rest carried it all along, so a player who stayed in the
+ * menu could not tell when the device was about to go. It goes where the bar has a hole, and nothing of the bar
+ * moves to make it fit: 68 after MENU's title, and left of the way back on ABOUT and VIZ. (v3.4.26) the battery
+ * body draws in two calls now, so this fits under the cap. */
 static void menu_head(void)
 {
-    int32_t x;
+    int32_t x, bx;                                    /* (v3.4.26) the way back's left end, the cell's left end:
+                                                       * one call each, out of the two paths below */
     cv_begin(240, H_HEAD, T_BG);
     GFX_HOOK_ALIGN(0, HEAD_MY + AF_M_CAP_Y, 0, HEAD_MY + AF_M_CAP_Y + AF_M_CAP_H, AL_V, "header icon on its title's line");
     cv_icon_mid(8, H_HEAD / 2, 16, ui.menu >= 2 ? ICON_X_INFO : ICON_X_COG, T_THEME, T_BG);   /* (as draw_head's) */
@@ -306,15 +309,17 @@ static void menu_head(void)
         x = 232 - kh_w(KC_OCTDN, w);
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_OCTDN, w, 1, T_BG);
+        bx = x - (song.rec ? 49 : 29);                /* left of the REC mark (20 px of it plus a gap), or of the
+                                                       * way back when the mark is not there */
     } else {
         x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_HOME, "CLOSE", 1, T_BG);
+        bx = 68;                                      /* the hole the title leaves before the REC mark */
         menu_dots();
     }
     draw_rec_mark(x - 20, T_BG);
-    if (ui.menu == 1)
-        draw_battery(68);                            /* (v3.4.25) after "MENU", clear of REC */
+    draw_battery(bx);
     cv_rect(8, H_HEAD - 1, 224, 1, T_LINE);           /* (1.7) the header's rule */
     cv_blit(0, Y_HEAD);
 }
