@@ -630,7 +630,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_COMP, GR_MUTATE, GR_MORPH, GR_DXIMG, GR_FUGUE, GR_SHAPE, GR_DIAG,
        GR_SCL_SCALE, GR_SCL_CHORD, GR_SCL_TUNE, GR_FX_BUSES, GR_SEQTOOLS, GR_MACROS, GR_TILT,          /* (FASE EXTRA) MODMAP removed: nine screens in FAM_LFO */
        GR_SCENES, GR_FILTER, GR_DRAW, GR_WTPHASE, GR_CHORUS, GR_GLIDE, GR_ECHO,
-       GR_DLY, GR_LEVELS};                                    /* (FASE 7) appended like every one before it: no stored number moves */   /* (FASE 1/10) GR_GLIDE: the portamento in
+       GR_DLY, GR_LEVELS, GR_BARS};                                    /* (FASE 7) appended like every one before it: no stored number moves */   /* (FASE 1/10) GR_GLIDE: the portamento in
                                      * perspective on VOICE and VOICE 2, appended like the ones before it */   /* (v1.8.5) the MORPH rail, appended as GR_TILT was: no stored number moves */   /* (v1.12.7)
                                      * GR_TILT: the response TILT draws on its own page, appended so every stored /
                                      * internal number above keeps its meaning */   /* (FASE 8) MACROS: M1..M4 */   /* (6.1) SCL's three pages and FX>
@@ -791,11 +791,11 @@ static const page_t PAGES[] = {
                                      * (6.1) its voices and its strum on one page */
     {"TUNE", FAM_SCL, SC_TRACK, GR_SCL_TUNE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (FASE 7) the twelve cents of the
                                      * instrument: PROFILE, NOTE, CENTS and REF are page_desc's (tune.c) */
-    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
-    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
-    {"CHARACTER", FAM_EDIT, SC_ENGINE, GR_NONE, {P_X0, P_X1, P_XCH, 0xFF}},   /* (FASE 2) the engine's own, two or
+    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_BARS, {P_E0, P_E1, P_E2, P_E3}},
+    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_BARS, {P_E4, P_E5, P_E6, P_E7}},
+    {"CHARACTER", FAM_EDIT, SC_ENGINE, GR_BARS, {P_X0, P_X1, P_XCH, 0xFF}},   /* (FASE 2) the engine's own, two or
                                      * three slots; the third only on the engines without a native MORPH */
-    {"RETRIG", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRTRG, 0xFF, 0xFF, 0xFF}},
+    {"RETRIG", FAM_EDIT, SC_TRACK, GR_BARS, {P_LRTRG, 0xFF, 0xFF, 0xFF}},
     {"MORPH", FAM_EDIT, SC_TRACK, GR_MORPH, {P_MORPH, P_E0, P_HARM, P_DETUNE}},   /* (0.6.45) ANALOG PHASE LOFI: the wave
                                      * morphs. (3.0) The page had three dead knobs and three blank cards under the graph: the
                                      * wave being morphed (E0), the spectral TILT and the voices' DETUNE are the three
@@ -830,7 +830,7 @@ static const page_t PAGES[] = {
                                      * partial levels, in the slots DRUM's LEVELS uses: per track, per project, eight
                                      * bytes, 127 = the profile untouched. KNOBS 1..4 are harmonics 1..4 */
     {"DRAW 2", FAM_EDIT, SC_TRACK, GR_DRAW, {P_LN4, P_LN5, P_LN6, P_LN7}},
-    {"SYNC", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, 0xFF, 0xFF}},   /* (FASE 5b) ANALOG: hard sync of osc 2
+    {"SYNC", FAM_EDIT, SC_TRACK, GR_BARS, {P_LN0, P_LN1, 0xFF, 0xFF}},   /* (FASE 5b) ANALOG: hard sync of osc 2
                                      * and the octave-down sub, in DRUM's LEVELS slots as DRAW is. 0 / 0 is the
                                      * engine exactly as it was, so the page's knobs are inert until they move */   /* .. and 5..8 */
     {"PHASE", FAM_EDIT, SC_TRACK, GR_WTPHASE, {P_LRTRG, 0xFF, 0xFF, 0xFF}},   /* (FASE 3) WAVETABLE's phase
@@ -841,7 +841,7 @@ static const page_t PAGES[] = {
     {"OP2 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL}},
     {"OP3 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL}},
     {"OP4 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL}},
-    {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
+    {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_BARS, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
     {"VOICE", FAM_EDIT, SC_TRACK, GR_GLIDE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},   /* (FASE 1/10) GR_GLIDE: the
                                      * portamento drawn as the road the voice walks into depth (ui_graph.c) */
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_GLIDE, {P_MSTART, P_NRATE, P_DXIMG, P_ALLOC}},   /* (3.5) the note's start scatter and
