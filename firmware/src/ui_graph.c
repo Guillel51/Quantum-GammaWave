@@ -6226,7 +6226,11 @@ static void graph_master_disc(int32_t v)
     int32_t i, pct = v * 1000 / MASTER_FULL, seg = pct * 57 / 1000;
     uint16_t off = ux_mix(T_SURF, T_BG, 40);
     char b[8];
-    cv_rrect(MASTER_DISC_X, MASTER_DISC_Y, MASTER_DISC_S, MASTER_DISC_S, 9, T_SURF, T_BG);  /* the platter */
+    /* the platter: a plate with its four corners cut by 2 px, as the page's other plates are (two rects, no
+     * rounded call: adding a cv_rrect site here made every inlined copy of it in the tree 8 B wider) */
+    cv_rect(MASTER_DISC_X + 2, MASTER_DISC_Y, MASTER_DISC_S - 4, MASTER_DISC_S, T_SURF);
+    cv_rect(MASTER_DISC_X, MASTER_DISC_Y + 2, MASTER_DISC_S, MASTER_DISC_S - 4, T_SURF);
+    cv_rect(MASTER_DISC_X + 2, MASTER_DISC_Y, MASTER_DISC_S - 4, 1, off);           /* its lit top edge */
     for (i = 0; i <= 56; i++)
         cv_rect(MASTER_DISC_X + 26 + MASTER_ARC[i * 2] - 1, MASTER_DISC_Y + 26 + MASTER_ARC[i * 2 + 1] - 1, 2, 2,
                 i <= seg ? (i > 47 ? T_ACCENT : T_THEME) : off);
