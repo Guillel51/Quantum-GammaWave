@@ -87,3 +87,23 @@ Estado del módulo tras los tres intentos: **116 528 B de 117 000, 472 B de marg
 (−96), dos con cero o peor (+22 y 0). Los candidatos de esta clase están agotados: los helpers que quedan con más
 llamadas (`bg_col` 145, `sys_pset` 104, `bg_sin` 69, `heat_col` 81) están en el camino por píxel de las escenas de
 HOME, y sacarlos a una llamada es un cambio de velocidad de dibujo que aquí no se puede medir (no hay unidad).
+
+## 7. Cuarto intento: una barra térmica, dos ejes (`37ed124b`)
+
+Técnica nueva: buscar funciones casi iguales (similitud de cuerpos) en vez de repetir `panel_rule` o el `TSEL`.
+La más cercana del módulo era un par al 0,94: `gw_plasma_bar` (vertical, los medidores del kit) y `gw_hbar`
+(horizontal, las filas de las bahías). Mismo conteo encendido, misma rampa `bg_col(heat0 .. 244)`, misma separación
+de un píxel entre segmentos; sólo el eje y el orden de argumentos del `cv_rect`.
+
+Una copia con una bandera `vert` y cinco llamadores con 1 o 0:
+
+| | `graph (the pages)` | imagen |
+|---|---:|---:|
+| antes | 116 528 | 576 860 |
+| después | **116 496** | **576 828** |
+
+Run 49331546998, verde. 149 frames de EDIT byte a byte idénticos (HOST). **Margen del módulo: 504 B.**
+
+El siguiente par por similitud es `gw_ring` / `gw_ring_semi` (0,60): comparten el recorrido y el punto medio, pero
+sus condicionales internos son distintos (punteado vs mitad delantera/trasera) y no hay barrido que cubra HOME para
+probar los píxeles aquí; se deja anotado, no tomado.
