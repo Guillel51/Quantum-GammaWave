@@ -581,7 +581,6 @@ static void hv_perf(const track_t *t, uint16_t c)
 /* the screen HOME is showing (HV_OVERVIEW, HV_MIX, HV_SYSTEM): one 240 x 176 body in two 88-row passes */
 static __attribute__((noinline)) void graph_home_view(uint16_t c)
 {
-    const track_t *t = TSEL;                        /* the selected track, once: two passes, one index */
     uint32_t sig = hv_view_sig();
     if (!ui.force && sig == hv_sig_was)
         return;                                     /* (1.4) nothing on this screen would differ: no blits at all */
@@ -601,11 +600,11 @@ static __attribute__((noinline)) void graph_home_view(uint16_t c)
         cv_bg = T_SURF;
         cv_rrect(4, HV_BODY_Y0, 232, HV_BODY_H, 6, T_SURF, T_BG);
         if (ui.home_view == HV_OVERVIEW)
-            hv_overview(t, c);
+            hv_overview(TSEL, c);
         else if (ui.home_view == HV_MIX)
-            hv_mix(t, c);
+            hv_mix(TSEL, c);
         else
-            hv_perf(t, c);
+            hv_perf(TSEL, c);
         cv_blit(0, top);
     }
     cv_oy = 0;
