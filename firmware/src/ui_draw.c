@@ -330,12 +330,13 @@ static void head_group(void)
  * ANALOG, the bits for LOFI, the circle for PHASE, the patch for FM6), painted in a colour taken from the palette's
  * own heat ramp, so GREY and MONO keep it neutral instead of bringing a colour of its own. Its cell is x 44..59: the
  * header's measured ink is the track cushion at 4..19, the load cells at 37..39, the play state at 76, the metronome
- * at 90..101 and the BPM at 106..133, so this is the one gap a four-digit BPM does not reach. */
+ * at 90..101 and the BPM at 106..133, so this is the one gap a four-digit BPM does not reach. The cell is 12 px:
+ * the 16 px face of these four glyphs has a 17 px ink box and a 16 px header would cut it by a pixel (the lint). */
 #define HEAD_ENG_X 44
 static void head_engine(void)
 {
     uint32_t e = TSEL->eng_req % NENGINES;
-    cv_icon_mid(HEAD_ENG_X, H_HEAD / 2, 16, engine_icon(ENGINES[e]->name),
+    cv_icon_mid(HEAD_ENG_X + 2, H_HEAD / 2, 12, engine_icon(ENGINES[e]->name),
                 heat_col(70 + (int32_t)(e % 8u) * 22), T_BG);
 }
 static __attribute__((noinline)) void draw_head(void)
