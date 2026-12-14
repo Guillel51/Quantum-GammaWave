@@ -1210,6 +1210,7 @@ static void draw_step_card(void)
 static __attribute__((noinline)) void draw_columns(void)
 {
     const page_t *pg = cur_page();     /* the page the cards are for: read once, the draw never moves it */
+    const track_t *t = TSEL;           /* the selected track, once: a draw cannot move song.sel */
     uint32_t c;
     char val[12];
     const char *unit;
@@ -1268,7 +1269,7 @@ static __attribute__((noinline)) void draw_columns(void)
     }
     if (pg->graph == GR_SHAPE) {               /* (0.6.85) STRETCH REPEAT NUDGE, the LEN after */
         int32_t k = shp_k();
-        uint32_t len = (uint32_t)clamp(TSEL->p[P_SLEN], 1, NSTEP);
+        uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
         val[0] = k > 0 ? 'x' : '/';
         fmt_int(val + 1, k > 0 ? k : -k);
         draw_column(0, "STRETCH", val, "", ui.act == 1u ? VAL(0u) : T_DIM, (int32_t)shp_i * 1000 / 13, ICON_X_REPEAT);
@@ -1294,7 +1295,7 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->graph == GR_COMP) {                /* (0.6.39) STEP TYPE and the TYPE's two values */
-        const step_t *cs = &TSEL->step[ui.cursor];
+        const step_t *cs = &t->step[ui.cursor];
         uint32_t v = comp_view(), ca = comp_arg(cs), ct = comp_type(cs);
         static const char *const ORD[4] = {"UP", "DOWN", "UP-DN", "RND"};
         static const char *const DIVN[CT_NDIV] = {"STEP", "1/2", "1/3", "1/4", "1/6", "1/8"};
@@ -1363,14 +1364,14 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->graph == GR_CHANCE) {              /* STEP CHANCE RATCH: the cursor step's, of all of it */
-        const step_t *cs = &TSEL->step[ui.cursor];
+        const step_t *cs = &t->step[ui.cursor];
         int rplays = cs->time == ST_NOTE && (cs->n || cs->hit);   /* RATCH does nothing on a REST, a TIE, empty: DIM */
         fmt_int(val, (int32_t)ui.cursor + 1);
         draw_col(0, "STEP", val, VAL(0u));
-        fmt_int(val, (int32_t)step_chance(&TSEL->step[ui.cursor]));
+        fmt_int(val, (int32_t)step_chance(&t->step[ui.cursor]));
         draw_column(1, "CHANCE", val, "%", VAL(1u), -1, ICON_PROB);   /* the die */
         val[0] = 'x';                                  /* x1 .. x4 */
-        val[1] = (char)('0' + step_ratchet(&TSEL->step[ui.cursor]));
+        val[1] = (char)('0' + step_ratchet(&t->step[ui.cursor]));
         val[2] = 0;
         draw_column(2, "RATCH", val, "", rplays ? VAL(2u) : T_DIM, -1, ICON_X_REPEAT);
         draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
@@ -1381,10 +1382,10 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->graph == GR_MOTION) {
-        draw_column(0, "PLAY", motion_enabled(TSEL) ? "ON" : "OFF", "", VAL(0u), -1, motion_icon());
-        fmt_int(val, (int32_t)(motion_count(TSEL) - motion_lock_count(TSEL)));
+        draw_column(0, "PLAY", motion_enabled(t) ? "ON" : "OFF", "", VAL(0u), -1, motion_icon());
+        fmt_int(val, (int32_t)(motion_count(t) - motion_lock_count(t)));
         draw_column(1, "EVENT", val, "", T_MID, -1, ICON_NONE);
-        fmt_int(val, (int32_t)motion_lock_count(TSEL));   /* parameter locks (SEQ > STEP: a step held, a knob) */
+        fmt_int(val, (int32_t)motion_lock_count(t));   /* parameter locks (SEQ > STEP: a step held, a knob) */
         draw_column(2, "LOCK", val, "", T_MID, -1, ICON_NONE);
         draw_act_column(3, "CLEAR", T_MID, ICON_X_MOTION_DEL);
         return;
@@ -1396,16 +1397,15 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->scope == SC_TRK) {                 /* LEVEL PAN REV MUTE of the selected track */
-        const track_t *t = TSEL;
         uint32_t lvl = trk_level(song.sel);
         param_format(&TP[P_LEVEL], (int32_t)lvl, val, &unit);   /* (0: OFF) */
-        card_mot_of(&TSEL->p[P_LEVEL]);
+        card_mot_of(&t->p[P_LEVEL]);
         draw_column(0, "LEVEL", val, unit, lvl && !t->p[P_MUTE] ? VAL(0u) : T_DIM, (int32_t)lvl * 1000 / 127, ICON_AUTO);
         param_format(&TP[P_PAN], t->p[P_PAN], val, &unit);
-        card_mot_of(&TSEL->p[P_PAN]);
+        card_mot_of(&t->p[P_PAN]);
         draw_column(1, "PAN", val, unit, VAL(1u), RATIO(&TP[P_PAN], t->p[P_PAN]), param_icon(&TP[P_PAN], t->p[P_PAN]));
         param_format(&TP[P_REV], t->p[P_REV], val, &unit);
-        card_mot_of(&TSEL->p[P_REV]);
+        card_mot_of(&t->p[P_REV]);
         draw_column(2, "REV", val, unit, VAL(2u), RATIO(&TP[P_REV], t->p[P_REV]), ICON_AUTO);
         draw_col(3, "MUTE", t->p[P_MUTE] ? "ON" : "OFF", t->p[P_MUTE] ? T_ACCENT : VAL(3u));
         return;
@@ -1426,7 +1426,7 @@ static __attribute__((noinline)) void draw_columns(void)
         fmt_int(u + 1, (int32_t)total);
         if (!total) u[0] = 0;
         draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
-        draw_column(1, "ENG", ENGINES[TSEL->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[TSEL->eng_req]->name));
+        draw_column(1, "ENG", ENGINES[t->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[t->eng_req]->name));
         draw_column(2, "FAV", preset_favorite() ? "ON" : "OFF", "", VAL(2u), -1, ICON_X_STAR);
         /* (FASE 2) LIST says both filters: the category as the value (ALL when there is none) and FAV as the
          * unit while KNOB 4's favourites filter is on. KNOB 4 keeps toggling it, SELECT walks the categories */
@@ -1478,7 +1478,6 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->graph == GR_MSEQ) {                  /* (JIANT) STEP, its LVL, LEN, SLEW */
-        const track_t *t = TSEL;
         uint32_t id = P_MS0 + (ms_ui_step & 15u);
         fmt_int(val, (int32_t)ms_ui_step + 1);
         draw_column(0, "STEP", val, "/16", ms_ui_step < (uint32_t)t->p[P_MSLEN] ? VAL(0u) : T_DIM,
@@ -1507,7 +1506,6 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->graph == GR_MOD) {                   /* SLOT, then that slot's SRC DST AMT */
-        const track_t *t = TSEL;
         uint32_t id = P_M1SRC + 3u * mod_ui_slot;
         int32_t s = t->p[id], d = t->p[id + 1u], a = t->p[id + 2u];
         fmt_int(val, (int32_t)mod_ui_slot + 1);
@@ -1532,27 +1530,27 @@ static __attribute__((noinline)) void draw_columns(void)
                 draw_col(c, "", "", T_THEME);
                 continue;
             }
-            d = track_desc(TSEL, id);
-            on = motion_lock_get(TSEL, st, id, &v);
+            d = track_desc(t, id);
+            on = motion_lock_get(t, st, id, &v);
             if (!on)
-                v = motion_base_value(TSEL, id);      /* not locked: the sound's own, DIM */
+                v = motion_base_value(t, id);      /* not locked: the sound's own, DIM */
             param_format(d, v, val, &unit);
             draw_column(c, d->label, val, unit, on ? VAL(c) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
         }
         return;
     }
-    if (pg->scope == SC_STEP && drum_track(TSEL)) {   /* the grid: STEP LANE HIT ACC */
-        const step_t *st = &seq_steps(TSEL)[ui.cursor];
+    if (pg->scope == SC_STEP && drum_track(t)) {   /* the grid: STEP LANE HIT ACC */
+        const step_t *st = &seq_steps(t)[ui.cursor];
         uint32_t b = 1u << ui.lane, on = (step_lanes(st) & b) != 0u, ac = (step_accents(st) & b) != 0u;
         draw_step_card();
-        draw_col(1, "LANE", drum_lane_txt(TSEL, ui.lane, 0), VAL(1u));
+        draw_col(1, "LANE", drum_lane_txt(t, ui.lane, 0), VAL(1u));
         draw_col(2, "HIT", on ? "ON" : "--", on ? VAL(2u) : T_DIM);
         draw_col(3, "ACC", ac ? "ON" : "--", ac ? VAL(3u) : T_DIM);
         return;
     }
     if (pg->scope == SC_STEP && pg->id[0] == 8u) {   /* (0.6.88) SEQ > TIMING: STEP OFFSET REC Q HOLD */
-        const step_t *st = &seq_steps(TSEL)[ui.cursor];
-        int32_t m = ST_MICRO(st), on = st->time == ST_NOTE && (st->n || st->hit), q = TSEL->p[P_HRQ];
+        const step_t *st = &seq_steps(t)[ui.cursor];
+        int32_t m = ST_MICRO(st), on = st->time == ST_NOTE && (st->n || st->hit), q = t->p[P_HRQ];
         uint32_t du = step_dur(st);
         char sn[8], mo[10], rq[8], ho[8];
         fmt_int(sn, (int32_t)ui.cursor + 1);
@@ -1568,11 +1566,11 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->scope == SC_STEP && pg->id[0] == 4u) {   /* (0.6.81) SEQ > NOTE: FOCUS PITCH MOVE LEN */
-        const step_t *st = &seq_steps(TSEL)[ui.cursor];
+        const step_t *st = &seq_steps(t)[ui.cursor];
         uint32_t on = st->time == ST_NOTE && st->n, f = on && ui.pr_focus <= st->n ? ui.pr_focus : 0u, l = 1, len, full;
         char fo[8], pn[8], sn[8], ln[8];
-        len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
-        while (on && l < len && seq_steps(TSEL)[(ui.cursor + l) % len].time == ST_TIE) l++;
+        len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
+        while (on && l < len && seq_steps(t)[(ui.cursor + l) % len].time == ST_TIE) l++;
         if (!f) str_cpy(fo, on && st->n > 1u ? "CHORD" : "ALL", 8);
         else { str_cpy(fo, "NOTE ", 8); fmt_int(fo + 5, (int32_t)f); }
         if (on) note_name(pn, st->note[f ? f - 1u : 0u]); else str_cpy(pn, "--", 8);
@@ -1590,7 +1588,7 @@ static __attribute__((noinline)) void draw_columns(void)
     }
     if (pg->scope == SC_STEP) {
         static const char *const TIME_N[3] = {"NOTE", "TIE", "REST"};
-        const step_t *st = &seq_steps(TSEL)[ui.cursor];
+        const step_t *st = &seq_steps(t)[ui.cursor];
         char u[8];
         uint32_t cnt = st->n, first = st->note[0], l;
         for (l = NLANE; l-- > 0;)                         /* (lane hits count as their notes) */
