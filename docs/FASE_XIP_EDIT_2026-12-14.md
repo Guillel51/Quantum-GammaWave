@@ -54,3 +54,21 @@ Imagen 579 220 → **576 900 B** (−2 320); XIP libre 6 508 → **8 828 B**. Es
 - El árbol no tiene funciones ni tablas duplicables: `xip_audit` sobre el ELF de `3ce8f11e` da **0 B** en funciones
   duplicadas y una sola ventana de constantes de 64 B (`N_FM6_PATCH` / `N_BYTE`); `xip_blocks` no encuentra
   bloques repetidos fuera de los stubs de fallo; no hay funciones ni constantes globales sin referencia.
+
+## 6. Margen para la fase 2: `draw_columns` lee una vez (v3.4.29, 2026-12-14)
+
+`draw_columns` (11 164 B, el tercer dibujante del árbol por tamaño) probaba la página 38 veces y nombraba la pista
+27 veces, y cada uso volvía a llamar a `cur_page()` (`page_over ? page_over : &PAGES[ui.page]`) o a
+`TSEL` (`&trk[song.sel]`, con el índice de un arreglo de 2 008 B por pista). Un dibujo no navega: ni `ui.page`,
+ni `page_over`, ni `song.sel` cambian entre la entrada y la salida de la función. Los dos punteros se leen al entrar.
+
+| | ui (the rest) | imagen |
+|---|---:|---:|
+| baseline `1cb0dc2e` | 130 438 | 576 900 |
+| `b03d9ce6`: la página una vez (38 sitios) | 130 240 (**−198**) | 576 702 |
+| `419979db`: la pista una vez (27 sitios) | **130 094** (**−344** en total) | **576 564** (−336) |
+
+Medido en el ELF de CI: run 49291457679 (`b03d9ce6`) y 49293889531 (`419979db`), `budget.json` del artefacto
+`resources-<sha>`, clase AC791N. Los gates del build quedaron verdes, incluido el margen por módulo: el tope de
+`ui (the rest)` es 132 800, así que pasan de **2 362 B a 2 706 B** de margen. Píxeles: 149 frames de EDIT
+byte a byte idénticos al baseline (HOST x86, `ui_render --editpages`).
