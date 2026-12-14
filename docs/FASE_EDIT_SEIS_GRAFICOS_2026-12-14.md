@@ -26,14 +26,14 @@ de las otras cinco. El nombre bajo el bloque sale de `track_desc()` y el título
 
 | | antes (`d2836982`) | después (`9c512e9e`) | Δ |
 |---|---:|---:|---:|
-| `graph (the pages)` | 116 240 | **116 540** | **+300** |
-| imagen (XIP) | 576 564 | 576 876 | +312 |
+| `graph (the pages)` | 116 240 | **116 624** | **+384** |
+| imagen (XIP) | 576 564 | 576 956 | +392 |
 | `ui (the rest)` | 130 094 | 130 094 | 0 |
 | RAM `.data+.bss` | 93 576 | 93 576 | 0 |
 | POOL / LOWBUF / NOINIT / RAMTEXT | 318 368 / 29 144 / 15 696 / 3 940 | ídem | 0 |
 
-**300 B por las seis páginas**, 50 B cada una, contra 150–400 B por página si cada una fuera su propia
-familia (900–2 400 B). Margen del módulo: tope 117 000, quedan **460 B**. El valor de cada ranura sale de `page_desc()`, la
+**384 B por las seis páginas**, 64 B cada una, contra 150–400 B por página si cada una fuera su propia
+familia (900–2 400 B). Margen del módulo: tope 117 000, quedan **376 B**. El valor de cada ranura sale de `page_desc()`, la
 misma ranura que dibuja su tarjeta (en las páginas de motor el dato no vive en `t->p[id]`).
 
 Los seis gráficos se dibujan: 54 frames de esas páginas cambiaron (una por página y motor que la tiene) y **ningún
@@ -45,3 +45,15 @@ páginas pasando de `0` (`GR_NONE`) a `49` (`GR_BARS`).
 `tests/ui_pixels.txt` es la lista del runner (`ubuntu-24.04`). Cambiar 54 frames la deja vieja en esos frames, así
 que `host tests` sale rojo en `UI pixels` hasta que `tools/ui_baseline.py fetch` traiga la lista del run y la
 commitee. Ese paso está lanzado; si no termina en esta sesión, queda nombrado aquí como lo único que falta.
+
+## 4. Las tres correcciones que la propia imagen pidió
+
+- **La ranura vacía dibuja su huella y su `--`** (CHARACTER, RETRIG, SYNC): antes dejaba un hueco mudo y la fila
+  se leía como un dibujo a medio hacer. Es el mismo `--` que su tarjeta muestra.
+- **Los parámetros con signo se miden por su magnitud.** FM6's FB es -7..7, MOD -64..63, RATIO -16..16: con la
+  razón `(v-min)/(max-min)` un 0 caía a media barra y la página decía "FB 0" con una torre de 40 px. Ahora 0 es 0.
+- **Una rama propia para FM6 (`fop_card`) se midió y se descartó**: 740 B, y dejaba `graph (the pages)` 280 B
+  sobre su tope (run 49311156525, el único rojo de la serie). La regla del signo ya deja el FM6 correcto.
+
+La imagen de EDIT 1 está mirada a mano en ANALOG, PHASE y FM6; las otras cinco páginas se verificaron por el
+barrido (sus frames cambian y ningún otro frame del barrido cambia).
