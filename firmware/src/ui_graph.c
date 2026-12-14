@@ -6201,48 +6201,6 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
 }
-/* (v3.4.26) THE MASTER POT'S 1.5 s DISC, ON THE RINGS THIS PAGE ALREADY DRAWS. No table of points and no loop of
- * its own: the platter is one cv_rrect (the pages' plate) and the progress arc is knob_arc, the 270-degree ring
- * KNOB 1..3 draw, with its value arc from the ring's start to the pot's level. It paints into the panel canvas
- * draw_graph() is about to send, so it opens no strip and sends none. It follows song.master_q12, the number both
- * the pot (master.c) and KNOB 4 write. */
-#define MASTER_DISC_X 184                            /* the bottom-right corner of the panel (3..237) */
-#define MASTER_DISC_Y 72
-static void graph_master_disc(int32_t v)
-{
-    int32_t pct = v * 1000 / MASTER_FULL, n = pct >= 100 ? 3 : pct >= 10 ? 2 : 1;
-    int32_t cx = MASTER_DISC_X + 26, cy = MASTER_DISC_Y + 26, r = KNOB_BIG_R;
-    char b[4];
-    cv_rrect(cx - r - 3, cy - r - 3, 2 * (r + 3) + 1, 2 * (r + 3) + 1, r + 3, T_SURF, T_BG);   /* the platter */
-    knob_arc(cx - r, cy - r, r, KNOB_BIG_COV, KNOB_BIG_ANG, -KA_END, -KA_END + pct * 2 * KA_END / 1000,
-             T_LINE, pct == 100 ? T_ACCENT : T_THEME, T_SURF);
-    b[0] = (char)('0' + pct / 100);                  /* the figure, written by hand: 1 to 3 digits */
-    b[1] = (char)('0' + pct / 10 % 10);
-    b[2] = (char)('0' + pct % 10);
-    b[3] = 0;
-    cv_text(cx - n * 4, cy - 9, &AF_S, b + 3 - n, T_TEXT);
-}
-/* the level the last frame saw (0xFFFF: no frame yet) and the moment the window opened (0: no disc) */
-static uint16_t mp_shown = 0xFFFFu;
-static uint32_t mp_ms;
-static void graph_master_pop(void)
-{
-    uint16_t v = song.master_q12 > MASTER_FULL ? MASTER_FULL : (uint16_t)song.master_q12;
-    if (mp_shown == 0xFFFFu)                          /* the first frame: the boot level is not a move */
-        mp_shown = v;
-    else if (v != mp_shown) {                         /* the pot, or KNOB 4, wrote a new level: raise it */
-        mp_shown = v;
-        mp_ms = fm1_ms ? fm1_ms : 1u;
-    }
-    if (!mp_ms)
-        return;
-    if ((uint32_t)(fm1_ms - mp_ms) < 1500u)
-        graph_master_disc(v);
-    else {
-        mp_ms = 0;                                    /* its window closed: the page is painted again */
-        graph_invalidate();
-    }
-}
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -6817,6 +6775,5 @@ gr_done:;
     cv_oy = 0;
     if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u)
         graph_preset_pop_in_panel();                /* (v1.7.20) into the panel: one send per row */
-    graph_master_pop();                             /* (v3.4.26) into this same canvas, before its send */
     cv_blit(0, graph_y());
 }
