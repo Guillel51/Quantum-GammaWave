@@ -84,8 +84,15 @@ def disassembly(path):
             continue
         m = INSN.match(line)
         if m and cur is not None:
-            t = re.sub(r"0x[0-9a-f]+|\b\d+ <[^>]*>|<[^>]*>|#-?\d+", "#", m.group(3).strip())
-            funcs[cur].append(t)
+            t = m.group(3).strip()
+            # (2026-12-14) THE CALLEE IS PART OF THE BODY. The addresses and the immediates go, the name of what a
+            # call or a tail jump reaches does not: `rng_range` and `grr` are the same five instructions around a
+            # different generator (`rng` and `gr`), and `tl_take` / `steps_sig` end in `memcpy` and in `fnv`. With
+            # the target erased the report called all three pairs duplicates; a merge of any of them changes the
+            # random stream or the bytes. Six pairs became three and 136 B of "recoverable" XIP became 32.
+            tgt = re.search(r"\b(?:call|goto)\b[^<]*<\s*([^ :>]+)", t)
+            t = re.sub(r"0x[0-9a-f]+|\b\d+ <[^>]*>|<[^>]*>|#-?\d+", "#", t)
+            funcs[cur].append(t + (" ->" + tgt.group(1) if tgt else ""))
     return funcs
 
 
