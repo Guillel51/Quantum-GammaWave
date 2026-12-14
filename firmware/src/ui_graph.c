@@ -6663,7 +6663,7 @@ static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_FILTER, 1, graph_filter}, {GR_STEPS, 1, graph_steps}, {GR_COMP, 1, graph_comp},
     {GR_MSEQ, 1, graph_mseq},
     {GR_MOD, 0, graph_mod}, {GR_CHORUS, 0, graph_chorus}, {GR_ECHO, 0, graph_echo},
-{GR_DLY, 0, graph_dly_train}, {GR_LEVELS, 1, graph_levels}, {GR_BARS, 1, graph_card_bars}, {GR_RTRG, 1, graph_retrig}, {GR_SYNCW, 1, graph_sync_page},
+{GR_DLY, 0, graph_dly_train}, {GR_LEVELS, 1, graph_levels}, {GR_RTRG, 1, graph_retrig}, {GR_SYNCW, 1, graph_sync_page},
     {GR_GLIDE, 0, graph_glide}, {GR_ARP, 0, graph_arp}, {GR_FX, 0, graph_fx},
 
     {GR_MUTATE, 1, graph_mutate}, {GR_MORPH, 1, graph_morph}, {GR_FUGUE, 1, graph_fugue},
@@ -6855,8 +6855,20 @@ static __attribute__((noinline)) void draw_graph(void)
             }
             else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
                 cv_oy = 0;
-                if (!graph_tech(t, pg))
-                    graph_scope(c);
+                if (!graph_tech(t, pg)) {
+                    /* (FASE 2/3, 2026-12-14) THE CARDS ARE THE FLOOR OF EDIT, NOT ITS FIRST ANSWER. EDIT 1, EDIT 2,
+                     * CHARACTER and OP LEVEL were pinned to GR_BARS, and the table is read before the engine branches
+                     * below it, so an engine that HAS its own picture -- ANALOG's oscillator pair, PHASE's, LOFI's,
+                     * WAVETABLE's, FM6's, DRUM's -- drew four generic bars instead of it (HOST: the ANALOG OSC page
+                     * showed the bars with the saw, the filter and the character page all unreachable). The pages are
+                     * GR_NONE again, so the engine branch answers when it can, and an EDIT page that gets here with
+                     * nothing draws the cards instead of falling to the bare scope. */
+                    if (pg->fam == FAM_EDIT) {
+                        cv_oy = GOY;
+                        graph_card_bars(t, c);
+                    } else
+                        graph_scope(c);
+                }
             }
             break;
         }

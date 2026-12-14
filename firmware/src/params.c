@@ -791,9 +791,9 @@ static const page_t PAGES[] = {
                                      * (6.1) its voices and its strum on one page */
     {"TUNE", FAM_SCL, SC_TRACK, GR_SCL_TUNE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (FASE 7) the twelve cents of the
                                      * instrument: PROFILE, NOTE, CENTS and REF are page_desc's (tune.c) */
-    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_BARS, {P_E0, P_E1, P_E2, P_E3}},
-    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_BARS, {P_E4, P_E5, P_E6, P_E7}},
-    {"CHARACTER", FAM_EDIT, SC_ENGINE, GR_BARS, {P_X0, P_X1, P_XCH, 0xFF}},   /* (FASE 2) the engine's own, two or
+    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
+    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
+    {"CHARACTER", FAM_EDIT, SC_ENGINE, GR_NONE, {P_X0, P_X1, P_XCH, 0xFF}},   /* (FASE 2) the engine's own, two or
                                      * three slots; the third only on the engines without a native MORPH */
     {"RETRIG", FAM_EDIT, SC_TRACK, GR_RTRG, {P_LRTRG, 0xFF, 0xFF, 0xFF}},
     {"MORPH", FAM_EDIT, SC_TRACK, GR_MORPH, {P_MORPH, P_E0, P_HARM, P_DETUNE}},   /* (0.6.45) ANALOG PHASE LOFI: the wave
@@ -841,7 +841,7 @@ static const page_t PAGES[] = {
     {"OP2 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL}},
     {"OP3 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL}},
     {"OP4 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL}},
-    {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_BARS, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
+    {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
     {"VOICE", FAM_EDIT, SC_TRACK, GR_GLIDE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},   /* (FASE 1/10) GR_GLIDE: the
                                      * portamento drawn as the road the voice walks into depth (ui_graph.c) */
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_GLIDE, {P_MSTART, P_NRATE, P_DXIMG, P_ALLOC}},   /* (3.5) the note's start scatter and
