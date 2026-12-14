@@ -77,3 +77,13 @@ cinco argumentos para una línea de 220 px.
 
 El segundo intento se descartó con su número: los tres cambios juntos suman +22 B, no un ahorro. Un recorte que
 empeora el balance no se queda aunque el código se lea mejor.
+
+## 6. Tercer intento (2026-12-14): `hv_cat` out-of-line, 0 B
+
+`hv_cat()` (HOME's join, cuatro líneas) se llamaba desde trece sitios. Marcarla `noinline` dio **116 528 → 116 528**:
+cero (run 49327663944). El compilador ya emitía una sola copia. Revertido en `11112fa6`.
+
+Estado del módulo tras los tres intentos: **116 528 B de 117 000, 472 B de margen**. Tres intentos, uno con ahorro
+(−96), dos con cero o peor (+22 y 0). Los candidatos de esta clase están agotados: los helpers que quedan con más
+llamadas (`bg_col` 145, `sys_pset` 104, `bg_sin` 69, `heat_col` 81) están en el camino por píxel de las escenas de
+HOME, y sacarlos a una llamada es un cambio de velocidad de dibujo que aquí no se puede medir (no hay unidad).
