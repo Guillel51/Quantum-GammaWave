@@ -1,3 +1,7 @@
+## v3.4.29 — EDIT de PHASE y WHEEL completos, y el XIP de las dos fases previas: la onda que la doblada de fase produce, las etiquetas de WHEEL TONE fuera de los dibujos, el buscador de bloques repetidos y el mapa medido de las regiones
+
+EDIT de PHASE y WHEEL completos, y el XIP de las dos fases previas: la onda que la doblada de fase produce, las etiquetas de WHEEL TONE fuera de los dibujos, el buscador de bloques repetidos y el mapa medido de las regiones
+
 ## v3.4.28 — PHASE dibuja la onda que su inclinación produce, y WHEEL TONE deja de pisar sus dibujos
 
 El EDIT de PHASE enseñaba la rampa de fase doblada en la rodilla de DCW y nada de lo que esa doblada le hace a
