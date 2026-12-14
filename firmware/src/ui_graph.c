@@ -3157,8 +3157,9 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
  * cycle of osc 1 (eng_analog.c analog_ext), its ratio (16 + DETUNE) * (16 + SYNC) >> 4, up to 8.9x; SUB is an
  * octave-down sine at its own level. The page draws exactly that: the master saw, the slave saw resetting where
  * the master's cycle begins (a lit rule at every reset). SYNC 0 is osc 2 free, which is why the slave then runs at
- * DETUNE's ratio and the resets are not drawn. SUB (the page's second knob) is NOT drawn: its sine cost another
- * 120 B and the reserve had none, so the knob moves the sound and the picture does not claim to show it. */
+ * DETUNE's ratio and the resets are not drawn. SUB (the page's second knob) is the sine band under the traces,
+ * its level the height of its body: this comment said it was not drawn, and it is -- the figure and the knob agree
+ * now (docs/FASE2_3_EDIT_AUDIT_2026-12-14.md). */
 static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
 {
     int32_t sy = 127 - clamp(t->p[P_LN0], 0, 127), det = clamp(t->p[P_E1], 0, 127);
