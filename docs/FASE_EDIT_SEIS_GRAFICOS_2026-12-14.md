@@ -195,3 +195,26 @@ Coste: **-336 B** (run 49353208067, verde, `ca10f9cd`). **Margen del modulo: 464
 la fase 2 (150-400 B por grafico) que vuelve a estar cubierto.
 
 Pixeles (HOST): los 149 frames de EDIT no cambian; la tarjeta no se veia en ningun frame.
+## 11. `ui (the rest)`: dos intentos, ninguno ahorró
+
+Margen de partida: **130 068 B de 132 800, 2 732 B libres**. Técnica: buscar funciones casi iguales por similitud
+de cuerpos en los archivos del módulo (`ui*`, `editor*`, `gfx.c`, `icons.c`, `lcd.c`, `announce.c`, `favorites.c`,
+`menu_items.c`), y tablas de datos idénticas.
+
+| intento | cambio | run | `ui (the rest)` | quedó |
+|---|---|---:|---:|---|
+| 1 | `cv_text_fit`, `cv_text_fit_bold` y `cv_free_text` en un cuerpo con la palabra de flags y el peso; tres macros | 49358079042 | 130 068 → **130 126** (+58) | no |
+| 2 | `grid_leds` y `grid_beats` en `grid_mask(beats)`; dos macros | 49361817430 | 130 068 → **130 378** (+310) | no |
+
+Los dos cuestan bytes. La causa es la misma en los dos casos: estas funciones ya son pequeñas y el compilador comparte
+lo que comparten (el prólogo, la llamada a `cv_text_flags`); lo que añade el cuerpo único —dos argumentos más en cada
+llamada, una bandera que hay que probar dentro del recorrido, registros vivos— pesa más que la segunda copia. En el
+primer intento el gate de margen se puso rojo (un módulo no crece sin `--allow-growth`), que es lo que debe hacer.
+
+Barridos sin resultado: tablas de inicialización idénticas en el módulo (0 grupos), y funciones exportadas sin
+llamadas desde el firmware (sólo `ui_tap`, que vive para `tests/capture_home_pokes.c` y `particle_bounds_test.py`;
+sacarla sería cambiar una prueba, no ahorrar).
+
+Estado final: **`ui (the rest)` 130 068 / 132 800 → 2 732 B libres**, sin cambio; `graph (the pages)` 116 536 / 117 000
+→ 464 B libres. Los dos módulos de la fase 2 tienen margen; el de `ui` nunca estuvo en riesgo y estos dos intentos
+muestran que su margen no se compra con fusiones.
