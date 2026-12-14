@@ -6,7 +6,8 @@ de REC; en ABOUT y en VIZ va a la izquierda de la vuelta atrás. La barra no se 
 `draw_battery`: el marco se dibujaba borde por borde, cinco `cv_rect`, para dejar sin pintar las cuatro esquinas.
 Ahora son dos: el cuerpo de 20 x 13 y su interior de 18 x 11. Los únicos píxeles que cambian son esas cuatro
 esquinas, que llevan la tinta en vez del fondo de la barra (un bisel de 1 px). Medido en el ELF de CI:
-`draw_battery` baja de 286 B a **268 B o menos**, y `ui (the rest)` entra con la celda en las tres páginas.
+`draw_battery` baja de **286 B a 240 B**, y `ui (the rest)` entra con la celda en las tres páginas:
+**132 748 / 132 800 B** (+52), con `graph (the pages)` en 116 284 / 117 000.
 
 ## v3.4.25 — las pantallas 3/5 a 5/5 de HOME llegan al pie, y la celda de la batería entra en el menú
 
