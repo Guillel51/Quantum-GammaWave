@@ -254,3 +254,21 @@ ANALOG OSC vuelve a la sierra con su cuerpo, VOICE TONE a las torres, FM6 CHARAC
    valor negativo en el arnés antes de tocarlo.
 2. **FM6 > CHARACTER dibuja el algoritmo**, que no habla de TONE/FOLD. Es el comportamiento viejo y ahora vuelve a
    verse; arreglarlo pide una rama por página en ese motor.
+
+## 13. La marca del motor en la cabecera de EDIT (2026-12-14)
+
+La cabecera (240 x 16) no decía qué motor estaba en pantalla: el nombre vive en el pie, abajo, y en una página de
+EDIT el dibujo tampoco dice de qué motor habla. Se añade una marca por motor: **el glifo que la UI ya tenía para
+ese motor** (`icons.c engine_icon`: la sierra de ANALOG, los bits de LOFI, el círculo de PHASE, el parche de FM6) y
+un **color que sale de la propia rampa térmica** (`heat_col(70 + (motor % 8) * 22)`), no de una tabla de colores
+nueva: en GREY y MONO la rampa es neutra y la marca sigue leyéndose como el resto del instrumento.
+
+Dónde: la celda **x 44..59**, medida sobre los frames, no elegida a ojo. La tinta de la cabecera es la almohadilla
+de pista en 4..19, las celdas de carga en 37..39, el estado de reproducción en 76, el metrónomo en 90..101 y el BPM
+en 106..133. El primer intento puso la marca en 112..127 y **tapaba el BPM** en la imagen; se vio en HOST y se
+movió. Un mensaje empieza en 142 o más, así que la marca y el aviso no se tocan nunca.
+
+Sólo en `FAM_EDIT` (`head_eng`), y el motor entra en el sello de la cabecera, no sólo en el dibujo.
+
+Píxeles (HOST, `ui_render --editpages`, 149 frames): el recorte x 44..59, y 2..13 cambia en las cuatro pantallas
+miradas (ANALOG, PHASE, LOFI, FM6) y ningún otro punto del frame cambia. Clase de evidencia: HOST x86.
