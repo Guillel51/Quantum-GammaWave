@@ -171,33 +171,19 @@ static uint32_t oct_leds(void)
 /* the key LEDs on the grid, bit k = key k: the white keys show where the selected lane hits on the page
  * shown (its accents while ACC is held), the step playing inverted (a light walks over them); the black keys
  * the lane selected, ACC while held, the page keys while there is more than one page */
-/* (v3.4.26) THE GRID'S TWO MAPS OPEN THE SAME WAY, ONCE. Both asked the same four questions before their loop --
- * the pattern's length, the lane's bit, ACC and the playing step -- and the playhead line was written twice. One
- * struct and one function; the two loops stay their own, a flag inside a shared loop cost 290 B (run 49214779316). */
-typedef struct { uint32_t len, b, acc, ph; } grid_t;
-static void grid_ctx(grid_t *g)
-{
-    const track_t *t = TSEL;
-    g->len = (uint32_t)t->p[P_SLEN];
-    g->b = 1u << ui.lane;
-    g->acc = (uint32_t)black_held(GK_ACC);
-    g->ph = song.playing && seq_src(t, t->seq_idx) < g->len && seq_src(t, t->seq_idx) / 16u == ui.bank
-                ? seq_src(t, t->seq_idx) % 16u : 0xFFu;
-}
 static uint32_t grid_leds(void)
 {
     const track_t *t = TSEL;
-    grid_t g;
-    uint32_t k, m = 0;
-    grid_ctx(&g);
+    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], b = 1u << ui.lane, acc = (uint32_t)black_held(GK_ACC);
+    uint32_t ph = song.playing && seq_src(t, t->seq_idx) < len && seq_src(t, t->seq_idx) / 16u == ui.bank ? seq_src(t, t->seq_idx) % 16u : 0xFFu;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k), on;
         if (!key_black(k)) {
             uint32_t i = ui.bank * 16u + p;
-            on = i < g.len && ((g.acc ? step_accents(&seq_steps(t)[i]) : step_lanes(&seq_steps(t)[i])) & g.b) != 0u;
-            on ^= (uint32_t)(p == g.ph);
+            on = i < len && ((acc ? step_accents(&seq_steps(t)[i]) : step_lanes(&seq_steps(t)[i])) & b) != 0u;
+            on ^= (uint32_t)(p == ph);
         } else {
-            on = p < NLANE ? p == ui.lane : p == GK_ACC ? g.acc : g.len > 16u;
+            on = p < NLANE ? p == ui.lane : p == GK_ACC ? acc : len > 16u;
         }
         m |= on << k;
     }
@@ -212,14 +198,13 @@ static uint32_t grid_leds(void)
 static uint32_t grid_beats(void)
 {
     const track_t *t = TSEL;
-    grid_t g;
-    uint32_t k, m = 0;
-    grid_ctx(&g);
+    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], b = 1u << ui.lane, acc = (uint32_t)black_held(GK_ACC);
+    uint32_t ph = song.playing && seq_src(t, t->seq_idx) < len && seq_src(t, t->seq_idx) / 16u == ui.bank ? seq_src(t, t->seq_idx) % 16u : 0xFFu;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k), i = ui.bank * 16u + p;
-        if (key_black(k) || p % 4u || i >= g.len || p == g.ph)
+        if (key_black(k) || p % 4u || i >= len || p == ph)
             continue;
-        m |= (uint32_t)(((g.acc ? step_accents(&seq_steps(t)[i]) : step_lanes(&seq_steps(t)[i])) & g.b) == 0u) << k;
+        m |= (uint32_t)(((acc ? step_accents(&seq_steps(t)[i]) : step_lanes(&seq_steps(t)[i])) & b) == 0u) << k;
     }
     return m;
 }
