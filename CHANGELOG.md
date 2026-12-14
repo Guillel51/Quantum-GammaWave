@@ -1,3 +1,19 @@
+## v3.4.28 — PHASE dibuja la onda que su inclinación produce, y WHEEL TONE deja de pisar sus dibujos
+
+El EDIT de PHASE enseñaba la rampa de fase doblada en la rodilla de DCW y nada de lo que esa doblada le hace a
+la portadora. Ahora la misma caja lleva las dos cosas: la rampa y, encima, dos ciclos de la onda que la misma ley
+(`phase_ramp_lvl`) produce, de modo que DCW se ve reformar una onda y no sólo mover un marcador. El primer
+intento usó las filas 124..176 y el blit lo cortó: el área del panel bajo la rampa no es superficie de dibujo.
+El encabezado repetía `DCW` con otro redondeo que el del encoder (23 frente a 24 %): el número queda sólo en el
+encoder.
+
+En WHEEL TONE la etiqueta `ROTOR` estaba en (174, 26), dentro del marco de DRIVE; pasa a (186, 20). La etiqueta
+`CLICK` estaba en la fila 79 y su ráfaga en 89..105, sin nada en medio: ahora está junto a sus barras. El valor
+de PERC deja de estar descolgado a la derecha de su etiqueta.
+
+Sin cambio de tamaño en `.bss` ni en los topes; los números de XIP de esta release salen del ELF de CI
+(`target.yml`) y están en `docs/FASE3_3_EDIT_2026-12-14.md`.
+
 ## v3.4.27 — la pista con keycap se lee una sola vez
 
 `cv_free_hint` (`gfx.c`) y `head_hint_w` (`ui_draw.c`) abrían la misma pista —el tag al principio del texto o

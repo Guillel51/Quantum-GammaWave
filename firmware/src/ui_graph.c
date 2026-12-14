@@ -2914,8 +2914,8 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     h[0] = 0;
     cat_amt(h, sizeof h, "WAVE ", w);
     cat_amt(h, sizeof h, line ? "  RING  W2 " : "  MIX  W2 ", w2);
-    cat_amt(h, sizeof h, "  DT ", dtn);
-    cat_amt(h, sizeof h, "  DCW ", dcw);
+    cat_amt(h, sizeof h, "  DT ", dtn);                  /* (FASE 3/3) DCW is not repeated here: the knob above
+                                                          * carries it, and two roundings of one value disagreed */
     cv_text_r(228, 3, &AF_S, h, T_MID, T_SURF);
 
     cv_rect(x0, y1, x1 - x0, 1, T_RAISE);                /* the axes */
@@ -2948,6 +2948,22 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
         fmt_int(b, w2);
         cv_text(PANEL_X0 + 24, 112, &AF_S, b, T_TEXT);
         cv_text(PANEL_X0 + 40, 112, &AF_S, line == 1 ? "RING" : line == 2 ? "PM" : "MIX", T_DIM);
+    }
+    {   /* (FASE 3/3) THE WAVE THE BEND MAKES. The ramp says where the phase is put; this is what a sine does with
+         * it: two cycles through the page's own knee (phase_ramp_lvl, the same law the ramp is drawn with), drawn in
+         * the ramp's own box because the panel below it is not graph area -- the first attempt used rows 124..176 and
+         * the blit cut it. WAVE, W2, DT and FB are not in it: they change the carrier and the mix, not the phase. */
+        int32_t xx, pw = x1 - x0, ym = (y0 + y1) / 2, am = (y1 - y0) / 2 - 2, pv = ym;
+        uint16_t crest = ux_mix(c, T_TEXT, 58);
+        phase_rq_t r2;
+        r2.knee = clamp((96 + dcw) * 1000 / 224, 1, 999);
+        for (xx = 0; xx <= pw; xx++) {
+            int32_t u = (xx * 2000 / pw) % 1000;                /* two cycles across the width */
+            int32_t y = ym - osc_sine((uint32_t)phase_ramp_lvl(&r2, 0, u) * 4294967u) * am / 32768;
+            if (xx)
+                cv_line_t(x0 + xx - 1, pv, x0 + xx, y, crest, 1);   /* the shape DCW makes of the carrier */
+            pv = y;
+        }
     }
 }
 
@@ -3689,7 +3705,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     (void)pk;
     pg_head("TONE", N_DRW_ROTR[(uint32_t)t->p[P_E7] % 3u], rot ? T_THEME : T_DIM);
     cv_text(14, 22, &AF_S, "PERC", T_MID);
-    cv_text_r(112, 22, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM, T_SURF);
+    cv_text(48, 22, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM);
     cv_rect(14, base + 1, 98, 1, T_RAISE);
     /* (FASE 6 2026-12-02) THE TAIL, SHADED. The decay was a column per pixel in one flat mix, so the curve the
      * DSP actually makes (e^-t/tau, WH_EXP8) had no edge to read: the eye saw a gradient, not an envelope. The top
@@ -3715,12 +3731,13 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     str_cat(b, sizeof b, "ms");
     cv_text(66, base + 5, &AF_S, "P.DCY", T_MID);
     cv_text(120, base + 5, &AF_S, b, perc ? T_TEXT : T_DIM);
-    /* CLICK: the contact's burst, its level the block's own (drw_perc's clk) */
-    cv_text(14, 79, &AF_S, "CLICK", T_MID);
+    /* CLICK: the contact's burst, its level the block's own (drw_perc's clk). (FASE 3/3) the label sat at row 79
+     * with its burst at 89..105 and nothing between: it labels the bars beside them now. */
     for (k = 0; k < 9; k++) {
         int32_t h = clk * 16 / 22860 * (9 - k) / 9;
         cv_rect(14 + k * 5, 105 - h, 3, h, h ? c : T_RAISE);
     }
+    cv_text(62, 98, &AF_S, "CLICK", T_MID);
     /* DRIVE: y = 6/(2+g) tanh(g x/2), the curve the voice runs (eng_wheel.c wheel_render) */
     {
         int32_t dx = 132, dy = 22, dw = 44, dh = 30, i;
@@ -3751,7 +3768,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     {
         uint32_t spd = rot == 2 ? 3u : rot == 1 ? 1u : 0u;    /* OFF / SLOW / FAST */
         int32_t ph = spd ? (int32_t)((uint32_t)(fm1_ms * spd * 90u) & 0xFFFFFFu) : 0x20000000;
-        cv_text(174, 26, &AF_S, "ROTOR", T_MID);
+        cv_text(186, 20, &AF_S, "ROTOR", T_MID);         /* (FASE 3/3) it sat at 174, on DRIVE's frame */
         wh_rotor(200, 62, 22, (uint32_t)ph, c, rot != 0, rot == 2 ? 8 : 4);
         cv_text(148, 88, &AF_S, "SLOW", rot == 1 ? T_ACCENT : T_DIM);
         cv_text(192, 88, &AF_S, "FAST", rot == 2 ? T_ACCENT : T_DIM);
