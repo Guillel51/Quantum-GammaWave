@@ -4923,8 +4923,9 @@ static __attribute__((noinline)) void graph_preset_pop(void)
  * the engine's sounds) or "U07", the name, the star of a favourite */
 static void engine_sound_row(int32_t y)
 {
-    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-    uint32_t total, cur = eng_list_pos(&total), u = user_of(TSEL);
+    const track_t *t = TSEL;
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    uint32_t total, cur = eng_list_pos(&total), u = user_of(t);
     char tag[6], nm[13];
     int fav = preset_favorite();
     if (u < UP_SLOTS) {
@@ -4934,7 +4935,7 @@ static void engine_sound_row(int32_t y)
         tag[0] = (char)('0' + (cur + 1u) / 10u % 10u);
         tag[1] = (char)('0' + (cur + 1u) % 10u);
         tag[2] = 0;
-        str_cpy(nm, e->npresets ? PRN_OFS(e, TSEL->preset % e->npresets) : "", sizeof nm);
+        str_cpy(nm, e->npresets ? PRN_OFS(e, t->preset % e->npresets) : "", sizeof nm);
     }
     list_row(y, 1, tag, T_DIM, nm, T_TEXT, fav ? 212 : 232);
     if (fav) {
@@ -6506,7 +6507,7 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
      * 18 px under the caption (its own row plus a gap), the value has a column of its own on the floor under each
      * block, and the body is two tones -- its face and a lit quarter next to the light -- so a level reads as a
      * volume with a side and a top, not as a flat rectangle. */
-    cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);                 /* the floor */
+    panel_rule(base + 1, T_RAISE);                                   /* the floor */
     cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));     /* and its far edge, so it has depth */
     for (k = 0; k < 4; k++) {
         int32_t v = clamp((int32_t)t->p[pg->id[k]], 0, 127), x = PANEL_X0 + 14 + k * 52;
@@ -6549,7 +6550,7 @@ static __attribute__((noinline)) void graph_card_bars(const track_t *t, uint16_t
 {
     const page_t *pg = cur_page();
     int32_t k, base = graph_ht * 74 / 100, span = graph_ht * 60 / 100;
-    cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);
+    panel_rule(base + 1, T_RAISE);
     cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));
     (void)t;
     for (k = 0; k < 4; k++) {
