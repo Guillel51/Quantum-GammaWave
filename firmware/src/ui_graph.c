@@ -1826,7 +1826,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
              * the peak, so a quiet part sat in the bottom few pixels: see fx_meter_curve (core.h). */
             int32_t target = fx_meter_curve_soft(lvl);
             uint16_t heat0 = i == 0 ? 60u : (uint16_t)(96u + (uint32_t)i * 24u);
-            gw_plasma_bar(mx + 2, my, 9, mh, 8, fx_meter_step(&fxm_vu[i], &fxm_hold[i], &fxm_hold_t[i], target, 255), heat0);
+            gw_segbar(mx + 2, my, 9, mh, 8, fx_meter_step(&fxm_vu[i], &fxm_hold[i], &fxm_hold_t[i], target, 255), heat0, 1);
         }
         /* (FASE 4) and the fader's own setting beside the meter, in the 5 px the value's line leaves free
          * between cx + 29 (where "100 %" ends) and mx - 1: the two bars now answer both questions at a
@@ -5528,10 +5528,10 @@ static __attribute__((noinline)) void draw_tracks(void)
             cv_text_in(KB_X, KB_Y + CAP_IN(S, 2 * KNOB_BIG_R), 2 * KNOB_BIG_R, &AF_S, v, hot == 1u ? T_ACCENT : lvl ? vc : T_DIM, T_SURF);
             /* (2.2) THE SAME INSTRUMENT AS HOME. This meter drew a solid 4 px bar while HOME drew eight
              * lit segments on the heat ramp, so the two meters of one device read as two instruments --
-             * that is the audit's finding, and the reason this is one call now: gw_plasma_bar is the bar
+             * that is the audit's finding, and the reason this is one call now: gw_segbar is the bar
              * HOME draws, at the same 0..256 scale and on the same heat walk. */
             cv_rrect(45, TS_MY, 4, TS_MH, 2, T_RAISE, T_SURF);
-            gw_plasma_bar(45, TS_MY, 4, TS_MH, 8, (int32_t)ts.meter[c] * 256 / (TS_MH - 2), 60);
+            gw_segbar(45, TS_MY, 4, TS_MH, 8, (int32_t)ts.meter[c] * 256 / (TS_MH - 2), 60, 1);
         }
         {   /* PAN (from the centre) and the REV send: captions, knobs, values */
             char v[8];

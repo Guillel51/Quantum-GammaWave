@@ -286,24 +286,20 @@ static __attribute__((noinline)) void gw_orbit_ring(int32_t cx, int32_t cy, int3
 }
 
 /* Segmented vertical plasma meter bar */
-static __attribute__((noinline)) void gw_plasma_bar(int32_t x, int32_t y0, int32_t w, int32_t h, int32_t segs, int32_t val256, int32_t heat0)
+/* (FASE 2/3, 2026-12-14) ONE BAR, TWO AXES. The thermal bar was written twice -- vertical (gw_plasma_bar, the
+ * kit's meters) and horizontal (gw_hbar, the bays' rows) -- with the same lit count, the same heat ramp from
+ * heat0 to 244 and the same one-pixel gap between segments; only the axis and the rect's argument order changed.
+ * One body and a flag: the second copy was ~200 B of the same arithmetic. vert = 1 grows upward from y + h. */
+static __attribute__((noinline)) void gw_segbar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t segs,
+                                                int32_t val256, int32_t heat0, int vert)
 {
-    int32_t k, lit = (val256 * segs + 128) >> 8, step = h / segs, sh = step > 2 ? step - 1 : 1;
+    int32_t k, lit = (val256 * segs + 128) >> 8, step = (vert ? h : w) / segs, s = step > 2 ? step - 1 : 1;
     for (k = 0; k < segs; k++) {
-        int32_t sy = y0 + h - (k + 1) * step;
         uint16_t c = k < lit ? bg_col(heat0 + k * (244 - heat0) / (segs > 1 ? segs - 1 : 1)) : T_RAISE;
-        cv_rect(x, sy, w, sh, c);
-    }
-}
-
-/* Segmented horizontal thermal bar */
-static __attribute__((noinline)) void gw_hbar(int32_t x0, int32_t y, int32_t w, int32_t h, int32_t segs, int32_t val256, int32_t heat0)
-{
-    int32_t k, lit = (val256 * segs + 128) >> 8, step = w / segs, sw = step > 2 ? step - 1 : 1;
-    for (k = 0; k < segs; k++) {
-        int32_t sx = x0 + k * step;
-        uint16_t c = k < lit ? bg_col(heat0 + k * (244 - heat0) / (segs > 1 ? segs - 1 : 1)) : T_RAISE;
-        cv_rect(sx, y, sw, h, c);
+        if (vert)
+            cv_rect(x, y + h - (k + 1) * step, w, s, c);
+        else
+            cv_rect(x + k * step, y, s, h, c);
     }
 }
 
@@ -2539,8 +2535,8 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
         int32_t gl = clamp((int32_t)fx_vu[6] * 256 / 9000, 0, 256);
         int32_t gr = clamp((int32_t)fx_vu[7] * 256 / 9000, 0, 256);
         cv_rect(mx - 3, gy0, 1, gh, T_LINE);
-        gw_plasma_bar(mx + 1, gy0 + 2, 7, mh, 8, gl, 60);
-        gw_plasma_bar(mx + 10, gy0 + 2, 7, mh, 8, gr, 96);
+        gw_segbar(mx + 1, gy0 + 2, 7, mh, 8, gl, 60, 1);
+        gw_segbar(mx + 10, gy0 + 2, 7, mh, 8, gr, 96, 1);
         cv_rect(mx + 3, gy0 + 3 + mh, 3, 1, T_DIM);        /* L and R, a dot under each bar */
         cv_rect(mx + 12, gy0 + 3 + mh, 3, 1, T_DIM);
     }
@@ -2588,7 +2584,7 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
     cv_rect(126, 41, 102, 1, T_LINE);
     for (c = 0; c < 4u; c++) {
         int32_t by = 45 + (int32_t)c * 9;
-        gw_hbar(128, by, 98, 6, 11, clamp(k[c], 0, 256), 72 + (int32_t)c * 36);
+        gw_segbar(128, by, 98, 6, 11, clamp(k[c], 0, 256), 72 + (int32_t)c * 36, 0);
     }
 
     /* 3. Lower Bay: WRAITH 6-Band Character Ribbon / 5-Band Vowel Ribbon.
@@ -2726,7 +2722,7 @@ static __attribute__((noinline)) void graph_ecosys(void)
             en[c] = v > en[c] ? v : en[c] + (v - en[c]) / 4;
         cv_pill(x, y, w, h, 2, &AF_S, num, 1, sel ? T_ACCENT : muted ? T_DIM : T_TEXT,
                 sel ? T_RAISE : T_BG, T_BG);
-        gw_hbar(x + 2, y + 14, w - 4, 4, 3, muted ? 0 : en[c], 72);   /* (v1.9) no floor: silence reads as silence */
+        gw_segbar(x + 2, y + 14, w - 4, 4, 3, muted ? 0 : en[c], 72, 0);   /* (v1.9) no floor: silence reads as silence */
     }
     /* (v3.4.12) NO IDENTITY CHIP ON HOME 1/5. The chip the last version put at (14, 5) landed inside the forge
      * bay's own rect (8, 2, 224, 61): its 160 x 32 plate covered the top of the waterfall and the mod curve, and
@@ -2786,7 +2782,7 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
     gw_oct_panel(8, 2, 224, 16, 2, T_BG, T_LINE, 0, T_THEME);
     cv_text(14, 4, &AF_S, "A", morph < 64 ? T_THEME : T_DIM);
     cv_text_r(226, 4, &AF_S, "B", morph >= 64 ? T_THEME : T_DIM, T_BG);
-    gw_hbar(30, 7, 180, 6, 18, morph * 2, 48);
+    gw_segbar(30, 7, 180, 6, 18, morph * 2, 48, 0);
     cv_rect(mx - 1, 4, 3, 12, T_ACCENT);
 
     /* 2. 8 Chamfered Octagonal Drum Forge Pads (4x2 Grid) */
@@ -2804,6 +2800,6 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
         if (!muted && e > 8)
             cv_rect(px + pw - 9, py + 5, 4, 4, bg_col(180 + (e >> 2)));
         gw_drum_wave(l, px + 6, py + 23, pw - 12, muted ? T_DIM : e > 8 ? bg_col(160 + e / 3) : T_THEME);
-        gw_hbar(px + 5, py + ph - 8, pw - 10, 5, 6, muted ? 0 : (e > 256 ? 256 : e), 72);
+        gw_segbar(px + 5, py + ph - 8, pw - 10, 5, 6, muted ? 0 : (e > 256 ? 256 : e), 72, 0);
     }
 }
