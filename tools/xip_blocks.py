@@ -49,7 +49,10 @@ def main(path):
     rows = []
     for body, where in seen.items():
         names = {w[0] for w in where}
-        if len(names) < 2:
+        # a window inside ONE function counts too: two switch arms of ui_input_frame that do the same five steps
+        # are as recoverable as two functions that do, and the cross-function scan cannot see them.
+        far = len(where) > 1 and max(w[1] for w in where) - min(w[1] for w in where) >= 4 * WIN
+        if len(names) < 2 and not far:
             continue
         rows.append((4 * WIN * (len(where) - 1), sorted(names), body.split("\n")[0]))
     rows.sort(reverse=True)
