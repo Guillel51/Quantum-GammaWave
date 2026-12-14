@@ -6547,14 +6547,14 @@ static __attribute__((noinline)) void graph_card_bars(const track_t *t, uint16_t
     int32_t k, base = graph_ht * 74 / 100, span = graph_ht * 60 / 100;
     cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);
     cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));
+    (void)t;
     for (k = 0; k < 4; k++) {
-        uint32_t id = pg->id[k];
-        const param_desc_t *d;
+        int16_t *vp = 0;
+        const param_desc_t *d = page_desc(pg, (uint32_t)k, &vp);   /* the same slot the card above shows */
         int32_t v, r;
-        if (id == 0xFFu)                              /* a page with two or three knobs: its empty slot draws nothing */
+        if (!d || !vp || !d->label || d->label[0] == '-')          /* an empty slot (or a virtual one) draws nothing */
             continue;
-        d = track_desc(t, id);
-        v = clamp((int32_t)t->p[id], d->min, d->max);
+        v = clamp((int32_t)*vp, d->min, d->max);
         r = d->max > d->min ? (v - d->min) * 1000 / (d->max - d->min) : 0;
         lv_block(PANEL_X0 + 14 + k * 52, base, 26, r * span / 1000, heat_col(60 + r * 70 / 1000));
         cv_text(PANEL_X0 + 12 + k * 52, base + 7, &AF_S, d->label, T_DIM);
