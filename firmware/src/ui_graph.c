@@ -6201,6 +6201,59 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
     cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
 }
+/* (v3.4.26) THE MASTER POT'S 1.5 s DISC, PAINTED INTO THIS BAND. v3.4.10 raised it; 9755eb86 deleted it for HOME's
+ * identity row. c3bb0893 brought it back with its own strip (cv_begin, cv_blit) and a centred text helper, and the
+ * measurement said no: `ui (the rest)` +194 B and `usb + midi` +12 B, because those calls are inlined in the files
+ * that define them, not in this one. This version uses only what these pages already call -- cv_rrect, cv_rect and
+ * cv_text -- and paints into the panel canvas draw_graph() is about to send, so it opens no strip and sends none.
+ * It follows song.master_q12, the number both the pot (master.c) and KNOB 4 write. */
+/* the disc's arc: 57 points of (dx, dy) at radius 19, from 130 deg round the top to 50 deg, the gap at the foot
+ * where the figure sits. A table, not a sine per point. */
+static const int8_t MASTER_ARC[114] = {
+    -11,-13, -12,-12, -13,-11, -14,-10, -15,-8, -15,-7, -16,-6, -16,-4, -17,-3,
+    -17,-1, -17,0, -17,1, -17,3, -16,4, -16,6, -15,7, -15,9, -14,10,
+    -13,11, -12,12, -11,13, -10,14, -9,15, -7,15, -6,16, -4,16, -3,17,
+    -1,17, 0,17, 1,17, 3,17, 4,16, 6,16, 7,15, 9,15, 10,14,
+    11,13, 12,12, 13,11, 14,10, 15,9, 15,7, 16,6, 16,4, 17,3,
+    17,1, 17,0, 17,-1, 17,-3, 16,-4, 16,-6, 15,-7, 15,-8, 14,-10,
+    13,-11, 12,-12, 11,-13,
+};
+#define MASTER_DISC_X 184                            /* the bottom-right corner of the panel (3..237), as before */
+#define MASTER_DISC_Y 72
+#define MASTER_DISC_S 52
+static void graph_master_disc(int32_t v)
+{
+    int32_t i, pct = v * 1000 / MASTER_FULL, seg = pct * 57 / 1000;
+    uint16_t off = ux_mix(T_SURF, T_BG, 40);
+    char b[8];
+    cv_rrect(MASTER_DISC_X, MASTER_DISC_Y, MASTER_DISC_S, MASTER_DISC_S, 9, T_SURF, T_BG);  /* the platter */
+    for (i = 0; i <= 56; i++)
+        cv_rect(MASTER_DISC_X + 26 + MASTER_ARC[i * 2] - 1, MASTER_DISC_Y + 26 + MASTER_ARC[i * 2 + 1] - 1, 2, 2,
+                i <= seg ? (i > 47 ? T_ACCENT : T_THEME) : off);
+    fmt_int(b, (pct + 5) / 10);                      /* the figure alone in the middle: the pot says the rest */
+    cv_text(MASTER_DISC_X + 26 - text_w(&AF_S, b) / 2, MASTER_DISC_Y + 17, &AF_S, b, T_TEXT);
+}
+/* the level the last frame saw (0xFFFF: no frame yet) and the moment the window opened (0: no disc) */
+static uint16_t mp_shown = 0xFFFFu;
+static uint32_t mp_ms;
+static void graph_master_pop(void)
+{
+    uint16_t v = (uint16_t)clamp((int32_t)song.master_q12, 0, MASTER_FULL);
+    if (mp_shown == 0xFFFFu)                          /* the first frame: the boot level is not a move */
+        mp_shown = v;
+    else if (v != mp_shown) {                         /* the pot, or KNOB 4, wrote a new level: raise it */
+        mp_shown = v;
+        mp_ms = fm1_ms ? fm1_ms : 1u;
+    }
+    if (!mp_ms)
+        return;
+    if ((uint32_t)(fm1_ms - mp_ms) < 1500u)
+        graph_master_disc(v);
+    else {
+        mp_ms = 0;                                    /* its window closed: the page is painted again */
+        graph_invalidate();
+    }
+}
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -6775,5 +6828,6 @@ gr_done:;
     cv_oy = 0;
     if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u)
         graph_preset_pop_in_panel();                /* (v1.7.20) into the panel: one send per row */
+    graph_master_pop();                             /* (v3.4.26) into this same canvas, before its send */
     cv_blit(0, graph_y());
 }
