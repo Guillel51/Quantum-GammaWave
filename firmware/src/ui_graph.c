@@ -2771,7 +2771,7 @@ static void cat_amt(char *b, uint32_t n, const char *nm, int32_t v)
  * string shared the row, both under the plate's 5 px top arc: the caps of the first letters and the last figure were
  * cut by the corner, and on TONE the four amounts ran into it. Here the title sits at y=6, the values right-align at
  * y=6 with a 4 px gap the arc never reaches, and a rule at 15 separates the head from the drawing. */
-static void pg_head(const char *ttl, const char *val, uint16_t vc)
+static __attribute__((noinline)) void pg_head(const char *ttl, const char *val, uint16_t vc)
 {
     cv_text(PANEL_X0 + 3, 3, &AF_S, ttl, T_THEME);
     cv_rect(PANEL_X0 + 2, 17, 228, 1, ux_mix(T_SURF, T_BG, 70));
