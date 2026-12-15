@@ -2828,7 +2828,8 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
     uint32_t msk = (uint32_t)mask >> 1;                   /* lofi_mask: the word MASK flips */
     int32_t xk = 32768 - bend * 250;                      /* lofi_bend_set: the knee */
     uint32_t k0 = (32768u << 16) / (uint32_t)xk, k1 = (32767u << 16) / (uint32_t)(65535 - xk);
-    uint32_t ph = 0, inc = 0xFFFFFFFFu / 26u;
+    uint32_t ph = 0, inc = 0xFFFFFFFFu / 208u;
+    uint16_t body = ux_mix(T_BG, c, 44), dim = ux_mix(T_BG, T_TEXT, 22);
     int32_t x, k;
     char b[32];
 
@@ -2846,34 +2847,23 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
     pg_head("TONE", b, T_THEME);
     pg_ground(19, 80, c, 78);
 
-    /* the fold: lofi_bend's phase transfer, a body under its crest and its knee on top */
-    for (x = 16; x <= 224; x += 4) {
+    /* the TONE path: lofi_bend folds the phase, VIB wobbles it, MASK XORs the byte; a body under the crest */
+    for (x = 16; x <= 224; x += 4, ph += inc) {
         int32_t p = (x - 16) * 65535 / 208;
         int32_t f = p < xk ? (int32_t)(((uint32_t)p * k0) >> 16)
                            : 32768 + (int32_t)(((uint32_t)(p - xk) * k1) >> 16);
-        int32_t y = 56 - ((f * 32) >> 16);
-        cv_rect(x, y + 1, 4, 57 - y, ux_mix(T_BG, c, 46));   /* the fold's body */
-        cv_rect(x, y, 4, 1, c);                              /* its crest */
+        uint32_t fp = ((uint32_t)f << 16) + (uint32_t)((osc_sine(ph * 5u) >> 8) * vib) * 64u;
+        int32_t v = (osc_sine(fp) >> 8) ^ (int32_t)msk;
+        int32_t y = 94 - (((v + 128) * 52) >> 8) - (motn >> 5);
+        cv_rect(x, y, 4, 95 - y, body);                     /* the body */
+        cv_rect(x, y, 4, 1, c);                             /* its crest */
     }
-    cv_rect(10, 58, 228, 1, ux_mix(T_BG, T_TEXT, 40));       /* the fold's floor */
-    cv_rect(16 + xk * 208 / 65535, 23, 1, 35, T_ACCENT);     /* BEND's knee, on the fold */
+    cv_rect(10, 96, 228, 1, ux_mix(T_BG, T_TEXT, 40));       /* the floor the wave stands on */
 
     /* the MASK word: the six bits it flips, lit where the mask has them */
-    cv_text(14, 62, &AF_S, "MASK", T_DIM);
+    cv_text(14, 99, &AF_S, "MASK", T_DIM);
     for (k = 0; k < 6; k++)
-        cv_rect(58 + k * 10, 64, 8, 6, (msk >> (5 - k)) & 1u ? T_ACCENT : ux_mix(T_BG, T_TEXT, 22));
-    /* the byte wave after the XOR, body under the crest; MOTN lifts it, VIB wobbles it */
-    cv_rect(12, 86, 224, 1, ux_mix(T_BG, T_TEXT, 26));
-    for (x = 16; x <= 224; x += 4) {
-        int32_t v = (osc_sine(ph) >> 8) ^ (int32_t)msk;
-        int32_t y = 86 - (v * 11) / 128 + (motn - 64) / 16
-                    + (((osc_sine(ph * 5u) >> 8) * vib) >> 11);
-        int32_t top = y < 86 ? y : 86;
-        cv_rect(x, top, 4, (y < 86 ? 86 - y : y - 86) + 1, ux_mix(T_BG, c, 42));
-        cv_rect(x, y, 4, 1, c);
-        ph += inc;
-    }
-    cv_rect(10, 101, 228, 1, ux_mix(T_BG, T_TEXT, 40));      /* the wave's floor */
+        cv_rect(58 + k * 10, 102, 8, 6, (msk >> (5 - k)) & 1u ? T_ACCENT : dim);
 }
 
 /* (3.3.40) LOFI > CHAR: BITS+ and RATE+. eng_lofi.c takes the word down (8 -> 1 bit) and divides the sample rate
@@ -2883,6 +2873,7 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 {
     int32_t ba = xamt(t->p, 0), ra = xamt(t->p, 1);     /* BITS+ / RATE+, 127 = neutral */
     int32_t bits = clamp(8 - ba * 12 / 127, 1, 8), hold = 1 + ra * 8 / 127;
+    uint16_t body = ux_mix(T_BG, c, 46), dim = ux_mix(T_BG, T_TEXT, 20);
     int32_t k;
     char b[24];
 
@@ -2894,27 +2885,19 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
     pg_head("CHAR", b, T_ACCENT);
     pg_ground(19, 82, c, 74);
 
-    /* the word BITS+ leaves: eight rungs, the levels that are left lit and solid */
-    for (k = 0; k < 8; k++) {
-        int32_t y = 96 - k * 7;
-        if (k < bits) {
-            cv_rect(16, y, 44, 3, ux_mix(T_BG, c, 70 + k * 30 / bits));
-            cv_rect(16, y, 43, 1, ux_mix(c, T_TEXT, 34));
-        } else {
-            cv_rect(16, y + 1, 44, 1, ux_mix(T_BG, T_TEXT, 20));
-        }
-    }
-    {   /* the held sample: one flat run per step, each as wide as RATE+ holds it, a body under its crest */
+    /* BITS+: eight rungs, the levels that are left solid and lit */
+    for (k = 0; k < 8; k++)
+        cv_rect(16, 93 - k * 7 + (k >= bits), 44, k < bits ? 3 : 1, k < bits ? c : dim);
+    {   /* RATE+: one flat run per held sample, each as wide as RATE+ holds it, a body under its crest */
         int32_t st, x = 78, w = 5 + hold * 3;
         for (st = 0; st < 6 && x < 226; st++) {
-            int32_t y = 96 - 12 - (st < 3 ? st : 5 - st) * 12;
-            int32_t ww = x + w > 226 ? 226 - x : w;
-            cv_rect(x + 1, y + 1, ww > 1 ? ww - 1 : 1, 96 - y - 1, ux_mix(T_BG, c, 46));
+            int32_t y = 84 - (st < 3 ? st : 5 - st) * 12, ww = x + w > 226 ? 226 - x : w;
+            cv_rect(x, y + 1, ww, 95 - y, body);
             cv_rect(x, y, ww, 1, c);
             x += w;
         }
     }
-    cv_rect(10, 100, 228, 1, ux_mix(T_BG, T_TEXT, 40));     /* their floor */
+    cv_rect(10, 96, 228, 1, ux_mix(T_BG, T_TEXT, 40));      /* the floor */
 }
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
