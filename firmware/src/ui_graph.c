@@ -2806,8 +2806,7 @@ static void pg_tower(int32_t x, int32_t base, int32_t w, int32_t h, uint16_t col
         h = 1;
     cv_rect(x, base - h, w, h, col);                                     /* the body */
     cv_rect(x, base - h, w - 1, 1, ux_mix(col, T_TEXT, 58));             /* the lit top face */
-    if (w > 4)
-        cv_rect(x + w - 2, base - h + 1, 2, h - 1, ux_mix(col, T_BG, 58));   /* the side in shadow */
+    cv_rect(x + w - 2, base - h + 1, 2, h - 1, ux_mix(col, T_BG, 58));   /* the side in shadow */
 }
 
 static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t c)
@@ -3008,8 +3007,7 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
     /* (FASE RECURSOS, 2026-12-15) OSC 1/2: the two oscillators over the panel's floor. The body is the wave's own
      * volume either side of its centre line (the area between the crest and the mid axis), so MIX widens it and
      * WAVE draws its shape; DETUNE walks osc 2 away from it and NOISE adds its grains over the surface. */
-    pg_head("OSC", 0, T_THEME);
-    ux_ground_ramp(x0 - 6, 18, 232, 74, 8, T_SURF, ux_mix(c, T_BG, 80), 100);
+    pg_ground(18, 74, c, 80);
     cv_rect(x0 - 6, 92, 232, 1, ux_mix(T_BG, T_TEXT, 42));                    /* the floor the ribbons stand on */
     cv_rect(x0 - 6, mid, 232, 1, ux_mix(T_BG, T_TEXT, 22));                   /* the axis the wave turns on */
     for (i = 0; i <= 216; i++) {
@@ -3025,7 +3023,8 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
         y = mid - a * amp / 32768;
         y2 = mid - ((int32_t)(ph2 >> 16) - 32768) * amp / 32768;
         if (i) {
-            cv_rect(x0 + i, y < mid ? y : mid, 1, y < mid ? mid - y : y - mid, ux_mix(T_BG, c, 34));  /* the body */
+            int32_t b0 = y < mid ? y : mid, b1 = y < mid ? mid : y;
+            cv_rect(x0 + i, b0, 1, b1 - b0, ux_mix(T_BG, c, 34));          /* the body, either side of the axis */
             cv_line_t(x0 + i - 1, py2 - 5, x0 + i, y2 - 5, ux_mix(T_SURF, c, 44), 2);     /* osc 2, above and back */
             cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);                                  /* the lit edge */
         }
@@ -3057,12 +3056,7 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     int32_t ktr = xamt(t->p, 0), tone = xamt(t->p, 1);     /* 127 = 0 %: the amounts analog_character() reads */
     int32_t x0 = PANEL_X0 + 6, x, i;
     uint16_t body = ux_mix(T_BG, c, 28);
-    char b[24];
 
-    b[0] = 0;
-    cat_amt(b, sizeof b, "KTR ", ktr);
-    cat_amt(b, sizeof b, "  TONE ", tone);
-    pg_head("CHAR", b, T_THEME);
     pg_ground(19, 96, c, 70);
 
     /* (FASE RECURSOS, 2026-12-15) TWO SURFACES, ONE BODY. The row of ten towers read as a keyboard; the tracking is
@@ -3546,11 +3540,8 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     {
         int32_t row = ru ? (int32_t)ad_rule_row((uint32_t)t->p[P_E0] * 8u + part) : 0;
         for (k = 0; k < 8; k++) {
-            int32_t px = 14 + (int32_t)k * 27, h1 = 0, h2;
-            int32_t a = ru ? ad_rule_amp((uint32_t)row, k) : 0;
-            int32_t hb = g[k] * 22 / mx;
-            h1 = a * 22 / 127;
-            h2 = hb;
+            int32_t px = 14 + (int32_t)k * 27, h2 = g[k] * 22 / mx;
+            int32_t h1 = ru ? ad_rule_amp((uint32_t)row, k) * 22 / 127 : 0;
             cv_rect(px, 50, 22, 26, ux_mix(T_SURF, T_BG, 28));
             cv_rect(px, 74, 22, 1, T_RAISE);
             if (h2) {
@@ -3559,7 +3550,6 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
             }
             if (h1)
                 cv_rect(px + 12, 74 - h1, 8, h1, ru > xamt(t->p, 1) / 2 ? T_ACCENT : c);
-            fmt_int(b, k + 1);
         }
         cv_text(14, 80, &AF_S, ru ? "RULE" : "RULE OFF", ru ? T_TEXT : T_DIM);
         cv_num_r(228, 80, &AF_S, pct127(ru), 0, ru ? T_THEME : T_DIM, T_SURF);
@@ -3615,7 +3605,7 @@ static void wh_wave(int32_t x0, int32_t y0, int32_t w, int32_t h, const int32_t 
             acc += (int32_t)(((int64_t)g[k] * sine_i(ph + (uint32_t)(((uint64_t)a * RQ[k]) >> 10))) >> 15);
         y = cy - acc * (h / 2) / sum;
         if (x) {
-            cv_line(prev > y ? x0 + x - 1 : x0 + x - 1, prev, x0 + x, y, ux_mix(c, T_SURF, 55));   /* the echo */
+            cv_line(x0 + x - 1, prev, x0 + x, y, ux_mix(c, T_SURF, 55));                   /* the echo */
             cv_line(x0 + x - 1, prev + 1, x0 + x, y + 1, ux_mix(c, T_SURF, 70));
             cv_line(x0 + x - 1, prev, x0 + x, y, c);
         }
@@ -6622,7 +6612,6 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
     int32_t fl = mid + amp + 3;                   /* the floor the body under the curve is filled down to */
     uint32_t inc = 0xFFFFFFFFu / 216u;
     uint32_t ph = 0;
-    pg_head("FILTER", 0, T_THEME);
     for (i = 0; i <= 216; i++) {
         int32_t u = (int32_t)(ph >> 16) - 32768;
         int32_t y, yp;
@@ -6632,11 +6621,16 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
         y = clamp(y, -lim, lim);
         yp = mid - y * amp / 32767;
         if (i) {
-            if (yp < fl)                          /* (this phase) THE CURVE IS A BODY, NOT A STROKE: the area under
+            if (yp < fl) {                        /* (this phase) THE CURVE IS A BODY, NOT A STROKE: the area under
                                                    * it is filled in the page's own ink, so the filter reads as a
                                                    * surface with a ridge on top and the top of the response is a
-                                                   * place, not a line. One fill a column, no extra pass. */
-                cv_rect(x0 + i, yp + 1, 1, fl - yp, ux_mix(T_BG, c, 30));
+                                                   * place, not a line. (FASE RECURSOS) two bands give the surface
+                                                   * its depth: a lit edge under the ridge and the body below. */
+                int32_t yb = yp + 7;
+                cv_rect(x0 + i, yp + 1, 1, yb < fl ? 6 : fl - yp, ux_mix(T_BG, c, 44));
+                if (yb < fl)
+                    cv_rect(x0 + i, yb, 1, fl - yb, ux_mix(T_BG, c, 22));
+            }
             cv_line_t(x0 + i - 1, py, x0 + i, yp, c, 2);
             cv_line_t(x0 + i - 1, py - 1, x0 + i, yp - 1, ux_mix(c, T_TEXT, 55), 1);   /* the lit ridge */
         }
