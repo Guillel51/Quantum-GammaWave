@@ -3193,16 +3193,15 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
     int32_t a = chr ? xamt(t->p, 0) : p127(t->p[P_E5]);      /* MOVE DENSE / CHAR BAND */
     int32_t amt = chr ? xamt(t->p, 1) : p127(t->p[P_E6]);    /* MOVE DRIFT / CHAR EVOL */
     int32_t b = chr ? xamt(t->p, 2) : p127(t->p[P_E7]);      /* MOVE CRUSH / CHAR HPF */
-    int32_t x0 = PANEL_X0 + 8, fl = 102, i, x, py = 0, hold = 1 + b / 8;
+    int32_t x0 = PANEL_X0 + 8, fl = 102, i, x, hold = 1 + b / 8;
     uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu, ph = 0;
-    uint32_t inc = 0xFFFFFFFFu / 122u;
+    uint32_t inc = 0xFFFFFFFFu / 60u;
     char s[24];
 
     s[0] = 0;
     cat_amt(s, sizeof s, chr ? "B " : "H ", chr ? a : hold);
     pg_head(chr ? "CHAR" : "MOVE", s, c);
-    pg_ground(18, 84, c, 76);
-    cv_rect(x0 - 2, fl + 1, 210, 1, ux_mix(T_BG, T_TEXT, 34));
+    cv_rect(x0 - 6, fl + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));
     if (!chr) {                                            /* MOVE: one block per held sample, CRUSH's clock */
         for (x = x0; x < 220;) {
             int32_t w = 15 * hold, hh;
@@ -3211,7 +3210,6 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
             if (x + w > 220)
                 w = 220 - x;
             cv_rect(x, fl - hh, w, hh, c);
-            cv_rect(x, fl - hh, w - 1, 2, ux_mix(c, T_TEXT, 46));
             x += w + 2;
         }
     } else {                                               /* CHAR: flat source, BAND falls off, HPF cuts the low end */
@@ -3220,16 +3218,14 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
             int32_t d = i > 7 ? i - 7 : 7 - i, hh = 40;
             if (d > hw)
                 hh = 40 * hw / d;
-            if (i < cut)
-                hh = hh * i / cut;
+            if (i <= cut)
+                hh = hh * i / (cut + 1);
             cv_rect(x0 + i * 15, fl - hh, 10, hh, heat_y(fl - hh, 60, 102, c));
         }
     }
-    for (i = 0; i <= 120; i++) {                           /* DRIFT / EVOL: the span the level wanders in */
-        int32_t yy = fl - 44 - (((osc_sine(ph) >> 8) * amt) >> 12) * 24 / 32;
-        if (i)
-            cv_line_t(x0 - 2 + (i - 1) * 2, py, x0 - 2 + i * 2, yy, ux_mix(T_TEXT, c, 40 + amt), 1);
-        py = yy;
+    for (i = 0; i < 24; i++) {                             /* DRIFT / EVOL: the span the level wanders in */
+        cv_rect(x0 + i * 9, fl - 40 - (((osc_sine(ph) >> 8) * amt) >> 12) * 24 / 32, 8, 2,
+                ux_mix(T_TEXT, c, 40 + amt));
         ph += inc;
     }
 }
