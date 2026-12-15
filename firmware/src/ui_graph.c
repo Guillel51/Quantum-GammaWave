@@ -3384,9 +3384,10 @@ static void ag_rail(const int32_t *x, const int32_t *ph, const int32_t *in, int3
 {
     int32_t k;
     for (k = 0; k < 8; k++) {
-        cv_rect(x[k], y, 11, 4, in[k] ? ux_mix(T_SURF, c, 40) : ux_mix(T_SURF, T_BG, 60));
-        if (in[k])
-            cv_rect(x[k] + ph[k] * 9 / 256, y, 2, 4, c);
+        if (!in[k])
+            continue;
+        cv_rect(x[k], y, 11, 4, ux_mix(T_SURF, c, 40));
+        cv_rect(x[k] + ph[k] * 9 / 256, y, 2, 4, c);
     }
 }
 /* PARTIAL: the sum's eight partials as 3-D towers on the frequency axis (log: STRETCH pulls them apart where they
@@ -3421,15 +3422,11 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         str_cat(b, sizeof b, "x");
         cv_text(x - 6, base + 4, &AF_S, b, T_DIM);
     }
-    /* each partial: the ghost after 0.8 s of DECAY behind, and the 3-D tower the voice plays now */
+    /* each partial: the 3-D tower, its height the level the voice plays now (the decay left scales it) */
     for (k = 0; k < 8; k++) {
-        int32_t h = g[k] * 52 / mx, d = dec * (k + 1) * 1103 / 32768, h2;
-        if (d > 32)
-            d = 32;
-        h = h < 3 && g[k] ? 3 : h;
-        h2 = h * AG_DEC[d] >> 15;
-        if (h2)
-            cv_rect(pos[k], base - h2, 11, h2, ux_mix(c, T_SURF, 62));
+        int32_t h = g[k] * 52 / mx;
+        if (h)
+            h = h < 3 ? 3 : h;
         if (live >= 0)
             h = h * (dk[k] + 4) / 131;
         if (in[k] && h)
@@ -3477,16 +3474,14 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
      * flt_mag() the engine runs, column by column: no new geometry, only the volume of what was already drawn. */
     {
         uint16_t body = ux_mix(T_SURF, hot ? T_ACCENT : c, 26);
-        uint16_t body2 = ux_mix(T_SURF, hot ? T_ACCENT : c, 14);
         uint16_t crest = ux_mix(hot ? T_ACCENT : c, T_TEXT, 55);
         for (x = 0; x < w; x++) {
             int32_t m = flt_mag(0, x * 1000 / (w - 1), uc, res, drv), y = base - m * 44 / 1180;
-            (void)body; (void)body2;
             /* THE SURFACE IS A RIBBON UNDER THE CREST, NOT A SLAB. Filling the whole pass band turned the plot
              * into one olive block and buried the eight partials drawn in it: the response is read from its edge,
              * so the volume under it is five rows deep, each mixed further into the panel, and the plot stays
              * transparent below so the spectrum keeps its own contrast. */
-            cv_rect(x0 + x, y + 1, 1, 2, ux_mix(body, body2, 90));
+            cv_rect(x0 + x, y + 1, 1, 2, body);
             cv_rect(x0 + x, y + 3, 1, 2, ux_mix(T_SURF, c, 8));
             if (x)
                 cv_line_t(x0 + x - 1, py, x0 + x, y, crest, 2);
