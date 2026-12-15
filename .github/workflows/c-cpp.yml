@@ -147,3 +147,34 @@ jobs:
         run: |
           python3 tools/gen_fm6_patches.py --syx /tmp/gw1-keys.syx
           cmp /tmp/gw1-keys.syx web/banks/gw1-keys.syx
+
+  pixels_fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Python packages (font / icon / table generation)
+        run: pip install -r tools/requirements.txt
+      - name: generated headers (fonts, icons, palettes, shapes, tables, FM6 patches)
+        run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - name: sweep and baseline
+        run: |
+          set -eu
+          FV_SWEEP=$(python3 -c "import sys; sys.path.insert(0, 'tests'); import ui_pixels; print(ui_pixels.SWEEP_VERSION)")
+          cc -O1 -Wall -Wno-unused-function -include tests/host_clock.h "-DFELUCCA_VERSION=\"$FV_SWEEP\"" -Ibuild/gen -Ifirmware/src -Itests -o build/ui_render tests/ui_render.c -lm
+          rm -rf build/ui_new/ppm
+          mkdir -p build/ui_new/ppm build/ui_slot
+          build/ui_render build/ui_new build/ui_slot > build/ui_sweep.log 2>&1 || { tail -40 build/ui_sweep.log; exit 1; }
+          tail -5 build/ui_sweep.log
+          python3 tests/ui_pixels.py build/ui_new/ppm --check-set
+          python3 tests/ui_pixels.py build/ui_new/ppm --update
+          git diff --stat tests/ui_pixels.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-pixels-fast
+          path: tests/ui_pixels.txt
+          if-no-files-found: error
