@@ -1,3 +1,13 @@
+## v3.4.40 — temas oscuros: degradado de altura completa, superficies con tono (THERMAL), bisel 3D en cabeceras e iconos de motor, marcas min/max en knobs, NOISE MOVE TRK y margen de modulos
+
+temas oscuros: degradado de altura completa, superficies con tono (THERMAL), bisel 3D en cabeceras e iconos de motor, marcas min/max en knobs, NOISE MOVE TRK y margen de modulos
+
+Temas oscuros: en palette_set (gfx.c) THERMAL levanta T_SURF con ux_mix(T_BG, ux_mix(theme, accent, 45), 22) cuando surf==0 y no es MONO; con T_SURF distinto de T_BG las tarjetas de knobs y las cajas SCL dejan de ser cuadros negros y el chamfer de cv_rrect pinta su rampa. ux_ground_rows y ux_ground_at pasan a rampa lineal sin curva cuadratica ni amortiguacion: el degradado de HOME (OVERVIEW, MIX, PERFORMANCE) y de todas las paginas con suelo comun llega a la parte superior. Revisados con capturas HOST x86 QUANTUM, GRAPHITE, OXIDE, ECLIPSE, NIGHT, GREY y MONO.
+
+Visual: pg_head dibuja linea de luz y titulo con title_3d (graph_fm6_char usa pg_head); cv_icon_eng (deco.c) pinta placa biselada bajo el glifo en el pie y en la cabecera; ux_gauge_marks marca minimo y maximo en card_gauge; knob_arc y gw_mini_bakelite_knob marcan los extremos de su arco; graph_noise_tail (MOVE) dibuja el riel de TRK con su muesca, cerrando el pendiente de NOISE MOVE.
+
+Recursos medidos en el ELF AC791N de CI (run 49667477376, commit 97d4061e): icon_bus_pk usa mascara de medidores en un lazo (mismo pico), palette_set usa mascara de chamfer y un solo modulo, helpers compartidos en deco.c con noinline y un cuerpo para dos llamadores. graph (the pages) 116 986 -> 116 968 / 117 000 (32 libres, -18 B vs v3.4.39); ui (the rest) 132 762 -> 132 710 / 132 800 (90 libres, -52 B vs v3.4.39); core + unattributed 60 272 / 60 400 (128 libres); RAM .data+.bss 89 644 / 98 304 (8 660 libres); XIP gate libre 5 100 con --allow-growth XIP=1180 declarado (crecimiento medido 1 148; imagen 578 520 / 584 306, 5 786 libres); POOL 311 200/320 512 (9 312 libres), LOWBUF 31 128/32 768 (1 640), RAMTEXT 3 940/5 988 con reach 8 200 (>= 8 192), NOINIT 15 696. Caps de modulo sin mover. Snapshot XIP actualizado del ELF de CI. Detalle en docs/FASE4_16_VISUAL_TEMAS_RECURSOS_2026-12-15.md. Pixels: baseline del runner ubuntu-24.04 via ship.py. No se ejecuto hardware fisico ni se escribio la FM-1.
+
 ## v3.4.39 — recursos: arena LZ4 compartida (RAM .data+.bss -1952 B), graph bajo cap sin cambiar dibujo y cierre de motores KIT 3 / X-MOD / NOISE SRC
 
 recursos: arena LZ4 compartida (RAM .data+.bss -1952 B), graph bajo cap sin cambiar dibujo y cierre de motores KIT 3 / X-MOD / NOISE SRC
