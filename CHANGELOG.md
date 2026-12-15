@@ -1,3 +1,7 @@
+## v3.4.32 — RAM: KC_DATA_B moves from .bss to LOWBUF (1 982 B freed in the 96 KiB window)
+
+RAM: KC_DATA_B moves from .bss to LOWBUF (1 982 B freed in the 96 KiB window)
+
 ## v3.4.31 — the engine's mark in EDIT's header: its own glyph, in a colour from the palette's ramp
 
 the engine's mark in EDIT's header: its own glyph, in a colour from the palette's ramp
