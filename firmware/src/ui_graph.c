@@ -3099,8 +3099,6 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
     uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu;
 
     pg_head(chr ? "CHAR" : "MOVE", "", c);
-    if (!chr)                                              /* TRK: the note cut, as a bar in the head */
-        gw_segbar(54, 6, 172, 6, 16, (int32_t)t->p[P_E4] * 2, 96, 0);
     if (!chr) {                                            /* MOVE: one block per held sample, CRUSH's clock */
         for (x = x0; x < 220;) {
             int32_t w = 15 * (1 + b / 8), hh;
