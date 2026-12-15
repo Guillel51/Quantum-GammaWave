@@ -1,3 +1,15 @@
+## v3.4.39 — recursos: arena LZ4 compartida (RAM .data+.bss -1952 B), graph bajo cap sin cambiar dibujo y cierre de motores KIT 3 / X-MOD / NOISE SRC
+
+recursos: arena LZ4 compartida (RAM .data+.bss -1952 B), graph bajo cap sin cambiar dibujo y cierre de motores KIT 3 / X-MOD / NOISE SRC
+
+Arena LZ4 compartida: LZ4_FM6_BLOB (1408 B), LZ4_FM6F_BLOB (1024 B) y LZ4_DM_BLOB (928 B) usan una arena de 1408 B + 1 byte de tag con lz4_arena_get() noinline (lz4_tab.c). Libera 1 952 B de .data+.bss medidos en el ELF de CI (RAM .data+.bss 91 596 -> 89 644 / 98 304, 8 660 libres; +4 448 contra baseline). Costo declarado en target.yml: engines=172, graph + sequencer=16, storage + ota=10; XIP allowance sigue en 980.
+
+Recortes sin cambio de pixeles: pg_head noinline, gw_span_at comparte el paso de span de los tres mundos de ui_being.c, gw_ring_semi usa el cuerpo de gw_ring con half=1+back. graph (the pages) 117 068 -> 116 986 / 117 000 (+14); ui (the rest) 132 762 / 132 800 (+38); caps sin mover.
+
+Motores: DRUM-X KIT 3 dibuja BP/FEEDBK en la cinta superior (DX_KIT3, DX_TONE_BP/FB); X-MOD dibuja la curva del LFO con tabla XL[5][8] (RATE/DEPTH/SHAPE/RAND); NOISE SRC usa tabla NSRC[5][14] (MODE elige fuente, DENSE escala altura). NOISE MOVE TRK queda sin marca visual (TRK en la tarjeta) por cap de graph: documentado en docs/FASE4_15_RECURSOS_2026-12-15.md.
+
+Medicion AC791N ELF CI run 49630381469 (commit b0c5d394): XIP 580 364 / 585 728 (5 364 libres, -884 autorizado 980), POOL 311 200/320 512, LOWBUF 31 128/32 768, RAMTEXT 3 940/5 988, NOINIT 15 696/15 696; margin gate 0 fallos. Snapshot XIP actualizado del ELF de CI y baseline de pixeles del runner ubuntu-24.04 (run 49617591115).
+
 ## v3.4.38 — auditoría EDIT del resto de motores (LOFI, NOISE, ADDITIVE): DRAW y DRAW 2 ligados al DSP, sin barras genéricas
 
 Auditoría página por página de LOFI, NOISE y ADDITIVE y de las páginas compartidas contra su DSP real (tabla en docs/FASE4_14_EDIT_AUDIT_RESTO_2026-12-15.md). ADDITIVE DRAW 6/9 y DRAW 2 7/9 caían en `graph_card_bars` (cuatro barras genéricas): ahora `ag_page_draw` dibuja las cuatro torres de nivel (`P_LN0..P_LN7`) con etiqueta H1..H4 / H5..H8 y valor, y una marca accent con el parcial que el perfil/TILT/DECAY/EVOLVE/RULE deja en la suma (`ag_spec`, ley del DSP); torre gris si el perfil lo deja mudo. Se retiró `graph_card_bars` (sin uso en páginas EDIT activas; 149 cuadros `--editpages` idénticos en HOST x86) y el respaldo EDIT queda en `graph_scope`, liberando bytes de `graph (the pages)`. LOFI CHIP/TONE/CHAR/RETRIG, NOISE SRC/MOVE/CHAR y las páginas compartidas ya respondían a su DSP; límites documentados: NOISE SRC estiliza MODE, MOVE no dibuja TRK, DRUM-X KIT 3/X-MOD no dibujan BP/FEEDBK/RATE/DEPTH/SHAPE/RAND. Target build CI run 49584521162 (commit 7b82413e): graph (the pages) 116 750/117 000 (+250), ui (the rest) 132 746/132 800 (+54), XIP 579 860/585 728, RAM 91 596/98 304, POOL 311 200/320 512, LOWBUF 31 128/32 768, RAMTEXT 3 940/5 988, NOINIT 15 696/15 696; margin gate 0 fallos, caps sin mover; snapshot XIP actualizado del ELF de CI; baseline de píxeles del runner ubuntu-24.04.
