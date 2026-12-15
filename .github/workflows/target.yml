@@ -193,10 +193,14 @@ jobs:
           # y los cuatro estados de la bateria, medidos en el ELF de este mismo run. El piso de XIP sigue intacto y
           # ningun cap de modulo se movio: en ese run ui (the rest) quedo en 132 762 / 132 800 y graph (the pages) en
           # 116 940 / 117 000.
+          # (2026-12-14) LOWBUF 1 984, DECLARADO: KC_DATA_B (los glifos de teclas, 1 982 B) pasa de .bss a .lowbuf.
+          # Es un trasvase a proposito y el gate lo llama asi: en el ELF del run 49434301927 RAM libre 4 212 -> 6 708
+          # (+2 496; 2 612 B sobre su piso de 4 096) y LOWBUF libre 3 624 -> 1 640 (616 B sobre su piso de 1 024).
+          # La ventana critica de las proximas fases es RAM, no LOWBUF; por eso el gasto se firma.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=980 --allow-growth "fx + slicer=54" \
             --allow-growth "graph (the pages)=883" --allow-growth "core + unattributed=24" \
-            --allow-growth "ui (the rest)=210"
+            --allow-growth "ui (the rest)=210" --allow-growth LOWBUF=1984
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
