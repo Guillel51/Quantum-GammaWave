@@ -423,7 +423,7 @@ typedef void (*ring_line_t)(int32_t, int32_t, int32_t, int32_t, uint16_t);
  * pasted back into both callers, and the line primitive is its only difference: the pixels are the same ones the
  * two copies drew (the golden renders and the pixel sweep compare them). */
 static __attribute__((noinline)) void gw_ring(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t col,
-                                              int dotted, ring_line_t line)
+                                              int dotted, int half, ring_line_t line)
 {
     uint32_t k;
     int32_t px = cx + rx, py = cy;
@@ -433,10 +433,12 @@ static __attribute__((noinline)) void gw_ring(int32_t cx, int32_t cy, int32_t rx
          * pixel, so the ring reads as a curve, not as a polygon of dashes. The midpoint is the chord's,
          * not the arc's -- half a pixel off at most, and no second table. */
         int32_t mx = (px + x) / 2, my = (py + y) / 2;
-        if (!dotted || (k & 1u))
-            line(px, py, mx, my, col);
-        if (!dotted || !(k & 1u))
-            line(mx, my, x, y, col);
+        if (!half || ((my < cy) ? 1 : 0) == half - 1) {
+            if (!dotted || (k & 1u))
+                line(px, py, mx, my, col);
+            if (!dotted || !(k & 1u))
+                line(mx, my, x, y, col);
+        }
         px = x;
         py = y;
     }
@@ -446,10 +448,10 @@ static __attribute__((noinline)) void gw_ring(int32_t cx, int32_t cy, int32_t rx
 /* (ETAPA 5) THE TWO WRAPPERS ARE NAMES, NOT CODE. Each was a noinline body that only picked the line function
  * and called gw_ring: 28 B each, and 4 more B at every call. As macros the call goes straight to gw_ring with the
  * same arguments, so the picture is the same and the image carries no pass-through at all. */
-#define gw_ring_tab(cx, cy, rx, ry, col, dotted) gw_ring(cx, cy, rx, ry, col, dotted, cv_line)
+#define gw_ring_tab(cx, cy, rx, ry, col, dotted) gw_ring(cx, cy, rx, ry, col, dotted, 0, cv_line)
 /* the same ring, clipped by HOME's bay: the note's answer and the touch's rings are drawn with it, so an echo
  * that leaves the 91 x 55 px square is dropped rather than painted over the panel's border */
-#define gw_ring_clip(cx, cy, rx, ry, col, dotted) gw_ring(cx, cy, rx, ry, col, dotted, sys_line)
+#define gw_ring_clip(cx, cy, rx, ry, col, dotted) gw_ring(cx, cy, rx, ry, col, dotted, 0, sys_line)
 
 /* A shaded planet: the dark side, the lit crescent turned toward the star, a terminator pixel
  * row between them, an atmosphere ring, a specular and two surface bands. Row spans come from a
@@ -839,22 +841,9 @@ static void sys_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
         return;
     cv_line(x0, y0, x1, y1, c);
 }
-/* half an orbit: the far half (behind the star) or the near one, from the same 24-entry table */
-static __attribute__((noinline)) void gw_ring_semi(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t col, int back)
-{
-    uint32_t k;
-    int32_t px = cx + rx, py = cy;
-    for (k = 0; k < 24u; k++) {
-        int32_t x = cx + (rx * GW_RING[k][0] >> 15), y = cy + (ry * GW_RING[k][1] >> 15);
-        int32_t mx = (px + x) / 2, my = (py + y) / 2;
-        if (((my < cy) ? 1 : 0) == back) {
-            sys_line(px, py, mx, my, col);
-            sys_line(mx, my, x, y, col);
-        }
-        px = x;
-        py = y;
-    }
-}
+/* half an orbit: the far half (behind the star) or the near one, from the same 24-entry table. It is the
+ * same loop as gw_ring with half=1+back (FASE RECURSOS 2026-12-15): one body, no copy. */
+#define gw_ring_semi(cx, cy, rx, ry, col, back) gw_ring(cx, cy, rx, ry, col, 0, 1 + (back), sys_line)
 
 /* the bay's sky: a fixed star field with its own twinkle phases, two faint nebula bands, and the system over
  * them. Every position is precomputed: the per-frame cost is one sine per star (slowed to a quarter of the
