@@ -202,7 +202,7 @@ jobs:
           # El modulo engines queda en 27 568 / 28 300 B (732 libres) y graph (the pages) no lleva esos bytes.
           # Medido en el ELF del run del commit 32669685 (target build). Ningun cap se movio.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=980 --allow-growth "fx + slicer=54" \
+            --allow-growth XIP=1180 --allow-growth "fx + slicer=54" \
             --allow-growth "graph (the pages)=883" --allow-growth "core + unattributed=24" \
             --allow-growth "ui (the rest)=210" --allow-growth LOWBUF=1984 \
             --allow-growth "engines=172" --allow-growth "graph + sequencer=16" --allow-growth "storage + ota=10"

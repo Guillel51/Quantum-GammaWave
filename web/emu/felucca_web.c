@@ -175,6 +175,7 @@ static void lcd_init(uint16_t bg) { (void)bg; }   /* (QG-1 v1.5) main.c passes t
 #include "../../firmware/src/ui.c"
 #include "../../firmware/src/menu_items.c"
 #include "../../firmware/src/icons.c"
+#include "../../firmware/src/deco.c"
 #include "../../firmware/src/ui_scl.c"          /* (6.1) SCL: three pages (ui_graph.c calls them) */
 #include "../../firmware/src/ui_fxb.c"          /* (6.1) FX > BUSES: the routing console */
 #include "../../firmware/src/ui_seqtools.c"     /* (6.2) SEQ > TOOLS */

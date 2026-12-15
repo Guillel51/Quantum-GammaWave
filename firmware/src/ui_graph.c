@@ -2767,18 +2767,6 @@ static void cat_amt(char *b, uint32_t n, const char *nm, int32_t v)
     str_cat(b, n, t);
 }
 
-/* (ETAPA 1 2026-12-09) THE SIX ENGINE PAGES THAT PRINT A HEADER NOW SHARE ONE. The title sat at y=3 and the amount
- * string shared the row, both under the plate's 5 px top arc: the caps of the first letters and the last figure were
- * cut by the corner, and on TONE the four amounts ran into it. Here the title sits at y=6, the values right-align at
- * y=6 with a 4 px gap the arc never reaches, and a rule at 15 separates the head from the drawing. */
-static __attribute__((noinline)) void pg_head(const char *ttl, const char *val, uint16_t vc)
-{
-    cv_text(PANEL_X0 + 3, 3, &AF_S, ttl, T_THEME);
-    cv_rect(PANEL_X0 + 2, 17, 228, 1, ux_mix(T_SURF, T_BG, 70));
-    if (val && *val)
-        cv_text_r(226, 3, &AF_S, val, vc, T_SURF);
-}
-
 /* (ETAPA 1 2026-12-09) A 3D TOWER: the body in its colour, the top face lit, the right side in shadow and the shadow it
  * casts on the plate's floor. ANALOG's tracking ramp, LOFI's rung ladder and WHEEL's drawbars are the same object with
  * their own numbers, so it is drawn once. */
@@ -3100,6 +3088,11 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
 
     pg_head(chr ? "CHAR" : "MOVE", "", c);
     if (!chr) {                                            /* MOVE: one block per held sample, CRUSH's clock */
+        /* (FASE 5 visual 2026-12-15) TRK (P_E4) had no mark: the note-tracking gate is a rail with its notch
+         * where the knob sits, so all four MOVE knobs answer the picture. */
+        int32_t trk = p127(t->p[P_E4]);
+        cv_rect(x0, 53, 204, 1, ux_mix(T_SURF, T_BG, 70));
+        cv_rect(x0 + trk * 200 / 127, 51, 4, 5, c);
         for (x = x0; x < 220;) {
             int32_t w = 15 * (1 + b / 8), hh;
             h = h * 1664525u + 1013904223u;
@@ -3880,8 +3873,7 @@ static void graph_fm6_char(const track_t *t, uint16_t c)
 {
     fm6ch_t a = {0, xamt(t->p, 0), xamt(t->p, 1)}, g = {0, 0, 0};
     int32_t x0 = PANEL_X0 + 2, w = 216;
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "CHAR", T_TEXT);
-    cv_text_r(228, 3, &AF_S, "TONE / FOLD", T_MID, T_SURF);
+    pg_head("CHAR", "TONE / FOLD", T_MID);
     cv_rect(x0, 60, w, 1, ux_mix(T_BG, T_TEXT, 24));
     gw_plot(fm6_ch_samp, &a, fm6_ch_samp, &g, x0, w - 1, 60, 32, 60, c, ux_mix(T_SURF, c, 42),
             ux_mix(T_SURF, T_TEXT, 45));
@@ -5243,6 +5235,10 @@ static void knob_arc(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const 
                 cv_px[(uint32_t)py * cv_w + (uint32_t)px] = (s >= lo && s <= hi ? rv : rt)[a];
             }
         }
+    /* (FASE 5 visual 2026-12-15) MIN and MAX marks at the two ends of the 270-degree ring (7:30 and 4:30). */
+    i = y + r * 17 / 10;                            /* inside the box, two rows above its foot */
+    cv_rect(x + r * 3 / 10, i, 2, 2, T_MID);
+    cv_rect(x + r * 17 / 10 - 1, i, 2, 2, T_MID);
 }
 /* value v of lo..hi as an arc: from the start, or (bipolar, lo < 0) from 12 o'clock with a 1 px nub at 0 */
 static void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t v, int32_t lo,

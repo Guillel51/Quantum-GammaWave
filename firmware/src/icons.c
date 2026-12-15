@@ -128,31 +128,17 @@ static int32_t icon_bus_pk(void)
     if (!pg || ui.home)
         return -1;
     if (pg->graph == GR_FX_BUSES) {                  /* (2.39.1) THE CONSOLE'S CARDS ANSWER THE LINK THEY EDIT.
-                                                      * Its four cards (VIEW / TIME / FEEDBK / MIX) edit one link
-                                                      * of the chain, so the spark follows THAT link's bus and
-                                                      * not a page-wide one: the pairs are the ones ui_fxb.c
-                                                      * reads for its own meters (send then return, fx_vu's
-                                                      * order in fx.c). A link with no return (TRACK, SLI)
-                                                      * answers its send. */
-        int32_t s = fxb_sel(), snd, ret = 0;
-        switch (s) {
-        case 0:                                      /* TRACK: the three sends the console edits */
-            snd = fx_vu[0] > fx_vu[1] ? (int32_t)fx_vu[0] : (int32_t)fx_vu[1];
-            if (fx_vu[2] > snd) snd = fx_vu[2];
-            break;
-        case 1:                                      /* BUSES: all three, sends and returns */
-            snd = fx_vu[0] > fx_vu[1] ? (int32_t)fx_vu[0] : (int32_t)fx_vu[1];
-            if (fx_vu[2] > snd) snd = fx_vu[2];
-            ret = fx_vu[3] > fx_vu[4] ? (int32_t)fx_vu[3] : (int32_t)fx_vu[4];
-            if (fx_vu[5] > ret) ret = fx_vu[5];
-            break;
-        case 2: snd = fx_vu[1]; ret = fx_vu[4]; break;      /* DLY: its send, its wet return */
-        case 3: snd = fx_vu[2]; ret = fx_vu[5]; break;      /* REV */
-        case 4: snd = fx_vu[0]; ret = fx_vu[3]; break;      /* CHO */
-        case 5: snd = fx_vu[0]; break;                      /* SLI: it rides the delay's send */
-        default: snd = fx_vu[6]; ret = fx_vu[7]; break;     /* PUNCH, MASTER: the drum bus and the out */
-        }
-        return snd > ret ? snd : ret;
+                                                      * One mask of meters per link (TRACK 0-2, BUSES all,
+                                                      * DLY 1/4, REV 2/5, CHO 0/3, SLI 0, PUNCH/MASTER 6/7),
+                                                      * one pass: the same answer as the seven-arm switch
+                                                      * with less code in the tightest module. */
+        static const uint8_t M[8] = {7, 0x3F, 0x12, 0x24, 9, 1, 0xC0, 0xC0};
+        uint32_t s = (uint32_t)fxb_sel(), i;      /* fxb_step keeps it in 0..7 (ui_fxb.h: N_FXBT) */
+        int32_t v = -1;
+        for (i = 0; i < 8u; i++)
+            if ((M[s] & (1u << i)) && (int32_t)fx_vu[i] > v)
+                v = (int32_t)fx_vu[i];
+        return v;
     }
     if (pg->scope != SC_GLOBAL)
         return pg->id[0] == P_DIST ? (int32_t)fx_vu[0] : -1;          /* the track's drive */

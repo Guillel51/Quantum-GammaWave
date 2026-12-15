@@ -257,14 +257,15 @@ static uint16_t ux_sat(uint16_t c, int32_t pct)
 void gfx_forget(void);                           /* (gfx.c, below: a palette change forgets the panel) */
 static void palette_set(uint32_t i)
 {
-    const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
-    uint16_t bg = p->bg, surf = p->surf, theme = p->theme, accent = p->accent;
+    ui_pal_t const *p;
+    uint16_t bg, surf, theme, accent;
     uint32_t k;
     i %= NPALETTES;
+    p = &UI_PALETTES[i];
+    bg = p->bg; surf = p->surf; theme = p->theme; accent = p->accent;
     ux.mono = i == UI_GREY_INDEX;
     ux.bw = i == UI_BW_INDEX;
-    ux.chamfer = i == UI_JIANT_INDEX || i == UI_GAMMA_INDEX || i == UI_QUANTUM_INDEX ||
-                 i == UI_SOLARIS_INDEX || i == UI_CYBER_INDEX || i == UI_NORDIC_INDEX;
+    ux.chamfer = ((0x0001EC00u >> i) & 1u) != 0u; /* JIANT, GAMMA, QUANTUM, SOLARIS, CYBER, NORDIC */
     if (ux_luma(bg) <= 128u) {                     /* a dark palette: the darkest zones a step deeper */
         bg = ux_shade(bg, UI_DEEP_BG_PCT);
         surf = ux_shade(surf, UI_DEEP_SURF_PCT);
@@ -275,6 +276,12 @@ static void palette_set(uint32_t i)
     }
     ux.bg = bg; ux.surf = ux.style ? bg : ux_shade(surf, 10); ux.text = p->text;
     ux.theme = theme; ux.accent = accent;
+    /* (FASE 5 visual 2026-12-15) A BLACK SURFACE IS STILL A SURFACE. When both tokens are zero the panel ramp and
+     * the card gradients mix black with black and vanish (the black boxes of THERMAL on SCL and the knob cards).
+     * The surface takes a breath of the palette's own theme/accent so every primitive that builds on T_SURF has a
+     * tone to rise from; MONO and GREY stay set, never blended. */
+    if (ux.surf == 0u && !ux.bw)                   /* only THERMAL now: MONO (ux.bw) stays set */
+        ux.surf = ux_mix(ux.bg, ux_mix(theme, accent, 45), 22);
     ux.mid = ux_mix(bg, p->text, UI_MID_PCT);
     ux.dim = ux_mix(bg, p->text, UI_DIM_PCT);
     ux.line = ux_mix(bg, p->text, UI_LINE_PCT);
@@ -1285,7 +1292,9 @@ static void ux_ground_rows(int32_t x, int32_t y, int32_t w, int32_t h,
              * instead of as colour; and the accent's band is cut to three quarters for the same reason: the ground
              * should sit under the page, not tie with it. Both changes are here, in the one primitive, so every
              * page that owns a ground moves together. */
-            int32_t q = k * k / 100, aa = (a0 + (a1 - a0) * q / 100) * 4 / 5, bb = (b0 + (b1 - b0) * q / 100) / 2;
+            /* (FASE 5 visual 2026-12-15) FULL HEIGHT: the squared curve (and the damped ends) kept the first half of
+             * every dark screen at the background tone; the ground now runs the whole body from its top row. */
+            int32_t aa = a0 + (a1 - a0) * k / 100, bb = (b0 + (b1 - b0) * k / 100) / 2;
             na = ux_mix(T_BG, T_SURF, aa);
             nb = ux_mix(T_BG, T_ACCENT, bb);
         }
@@ -1315,8 +1324,7 @@ static uint16_t ux_ground_at(int32_t j, int32_t h, int32_t b0, int32_t b1)
         if (j > h - 1) j = h - 1;
         k = j * 100 / (h - 1);
     }
-    k = k * k / 100;                                     /* (FASE 4) the same dark-heavy curve as the rows */
-    return ux_mix(T_BG, T_ACCENT, (b0 + (b1 - b0) * k / 100) / 2);
+    return ux_mix(T_BG, T_ACCENT, (b0 + (b1 - b0) * k / 100) / 2);   /* the same linear ramp as the rows */
 }
 /* (FASE 3) THE ROOM BEHIND THE PAGE. One component for every screen: a rank of blocks receding along the bottom
  * of a band -- two rows, the far one at 22 % of the panel's lift and the near one at 46 %, each with a lit top

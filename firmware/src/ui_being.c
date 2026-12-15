@@ -2239,6 +2239,12 @@ static __attribute__((noinline)) void gw_mini_bakelite_knob(int32_t cx, int32_t 
             cv_rect(cx + xi + 1, yy, xo - xi - 1, 1, ux_mix(rimc, T_TEXT, 18));
         }
     }
+    /* (FASE 5 visual 2026-12-15) MIN and MAX marks at the two ends of the dial's sweep. */
+    {
+        int32_t e = r * 7 / 10;
+        cv_rect(cx - e - 1, cy + e, 1, 2, T_MID);
+        cv_rect(cx + e + 1, cy + e, 1, 2, T_MID);
+    }
     /* the value: a continuous arc on the rim, from the bottom left, 270 degrees, drawn only up to the value.
      * Two passes -- the rim's inner row and one outside it -- so it reads as a stroke and not as dots. */
     /* (FASE 4) THE PROGRESS POINTS WHERE THE DIAL POINTS. It was two pixels of arc on the rim, swept from

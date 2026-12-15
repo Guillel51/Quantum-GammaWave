@@ -148,6 +148,7 @@
 #include "ui_fxb.c"            /* (6.1) FX > BUSES: the routing console */
 #include "ui_seqtools.c"       /* (6.2) SEQ > TOOLS: DUP HALF ROT REV CLEAR, with undo */
 #include "ui_homeviews.c"      /* (3.0) HOME's OVERVIEW and SYSTEM (ui_draw.c and ui_graph.c call them) */
+#include "deco.c"             /* (FASE 5 visual) engine icon bevel, page header and gauge marks, shared */
 #include "ui_graph.c"
 #include "ui_draw.c"
 #include "ui_menu.c"

@@ -336,7 +336,8 @@ static void head_group(void)
 static void head_engine(void)
 {
     uint32_t e = TSEL->eng_req % NENGINES;
-    cv_icon_mid(HEAD_ENG_X + 2, H_HEAD / 2, 12, engine_icon(ENGINES[e]->name),
+    GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V | AL_PASS, "header icon on its middle");
+    cv_icon_eng(HEAD_ENG_X + 2, 0, 0, H_HEAD, 12, engine_icon(ENGINES[e]->name),
                 heat_col(70 + (int32_t)(e % 8u) * 22), T_BG);
 }
 static __attribute__((noinline)) void draw_head(void)
@@ -542,6 +543,7 @@ static void card_gauge(int32_t y, int32_t gw, int32_t fillw, uint16_t col)
     uint16_t trk = gauge_track();
     cv_rrect(5, y, gw, 3, 1, trk, T_SURF);
     cv_rrect(5, y, fillw, 3, 1, col, trk);
+    ux_gauge_marks(y, gw);                         /* (FASE 5 visual) MIN and MAX marks on the knob's gauge */
 }
 /* (v3.4.13) THE GAUGE IS THE KNOB'S FACE, AND IT CARRIES THE HEAT IN EVERY PALETTE. It was T_THEME for every
  * theme that is not chamfered: a flat colour that said nothing about how far the knob had travelled. The ramp is
@@ -1149,7 +1151,7 @@ static __attribute__((noinline)) void draw_foot(void)
             if (ei != ICON_NONE)
                 GFX_HOOK_ALIGN(0, 19 + AF_S_CAP_Y, 0, 19 + AF_S_CAP_Y + AF_S_CAP_H, AL_V,
                                "footer icons on the names' line");
-            x += cv_icon_bands(x, 19 + AF_S_CAP_Y, 0, AF_S_CAP_H, 12, ei, T_MID, T_BG) + 5;
+            x += cv_icon_eng(x, 19 + AF_S_CAP_Y, 0, AF_S_CAP_H, 12, ei, T_MID, T_BG) + 5;
         }
         x = title_3d(x, 19, &AF_S, ename, T_THEME, T_BG, 80);   /* (FASE 1/2) the engine's name, in relief */
         cv_free_text(x + 10, 19, &AF_S, pn, T_TEXT, T_BG, tx - 12 - (x + 10));

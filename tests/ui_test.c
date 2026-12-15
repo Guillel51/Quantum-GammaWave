@@ -221,6 +221,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
 #include "../firmware/src/ui.c"
 #include "../firmware/src/menu_items.c"
 #include "../firmware/src/icons.c"
+#include "../firmware/src/deco.c"
 #include "../firmware/src/ui_scl.c"
 #include "../firmware/src/ui_fxb.c"
 #include "../firmware/src/ui_seqtools.c"
