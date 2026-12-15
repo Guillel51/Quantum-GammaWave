@@ -2784,6 +2784,7 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
         int32_t amp = rt ? dp * 5 / 127 : 0, x, py = 9;
         cv_text(14, 4, &AF_S, "LFO", T_MID);
         cv_rect(38, 9 - rb * 4 / 127, 184, 1 + rb * 8 / 127, ux_mix(T_BG, T_MID, 34));
+#pragma clang loop unroll(disable)
         for (x = 0; x <= 184; x += 4) {
             int32_t y = 9 - XL[sh][((x >> 2) * (1 + (rt & 3)) / 6) & 7] * amp / 7;
             if (x)
