@@ -24,8 +24,6 @@ static __attribute__((noinline)) void cv_gauge(int32_t x, int32_t y, int32_t w, 
     if (v > 0)
         cv_rect(x, y, v > max ? w : v * w / max, h, fill);
 }
-#define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
-#define PANEL_W 220
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
 /* (FASE 2/3, 2026-12-14) THE PANEL'S OWN RULES. Ten graphs draw one 220 px line across the body -- a floor, a
  * centre, a 0 dB mark -- and each site set the same five arguments for a different y. One call, two arguments,
@@ -53,14 +51,6 @@ static uint16_t step_heat(const step_t *st, int acc, uint16_t c)
     if (!ux.chamfer)
         return acc ? T_ACCENT : c;
     return heat_col(acc ? 236 : 40 + v * 160 / 127);
-}
-/* (2026-12-14) ONE PLACE CLAMPS A UI VALUE TO 0..127. `clamp()` is the out-of-line copy in dsp.c (the UI is included
- * after felucca.c's `#undef clamp`), so every page that reads one of its four knobs set three arguments and made a
- * call for a two-compare range check: 44 of those sites are EDIT's pages. This is the same bound, one argument, and
- * the same number a page read before. */
-static int32_t p127(int32_t v)
-{
-    return v < 0 ? 0 : v > 127 ? 127 : v;
 }
 #include "ui_being.c"                                /* (JIANT 0.5) the beings: the engine pages' creatures */
 
@@ -2962,42 +2952,6 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     }
 }
 
-/* (ETAPA 7/10) WAVETABLE'S OWN PAGE. Its three pages fell on graph_being -- the creature every engine without a
- * drawing shared -- so TABLE, TONE and CHAR showed the same generic picture. WTABLE is a table walked by MORPH:
- * the page now draws THAT, from the table itself. The curve is wt_preview (eng_wavetable.c): the two frames MORPH
- * falls between, interpolated with the renderer's own law, from WT_GEN after wt_gen_init, so the cycle on the glass
- * is the cycle the voice plays and cannot be a drawing of something else. Under it, the eight frames as a strip with
- * the cursor where MORPH sits and the fraction between the two it mixes; the band limit the note picks (L1/L2/L3) and
- * CUT/RES in the corner, read from the track. Nothing is random and no layer moves on its own. */
-static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
-{
-    int32_t morph = p127(t->p[P_E0]);
-    int32_t x0 = PANEL_X0 + 4, x1 = 228, mid = 25, amp = 9, i, px = x0, py = mid, f;
-    int32_t q = morph * 7, cur = q / 127, fx = q % 127, bw = (x1 - x0) / 8;
-    char b[24];
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "WTABLE", T_TEXT);
-    str_cpy(b, "F", sizeof b);
-    fmt_int(b + str_len(b), cur + 1);
-    str_cat(b, sizeof b, fx ? "/8 MORPH >" : "/8");
-    cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
-    for (i = 0; i <= 96; i++) {                                   /* the cycle, from the table itself */
-        /* one full cycle: the phase is Q32 (0x100000000 a cycle), so the step is 2^32 / 96 -- 0x1000000 would
-         * be a 256th of it, which drew the first 1.4 degrees as a straight line */
-        int32_t v = wt_preview(morph, 0, (uint32_t)i * 44739243u) * amp / 32000;
-        int32_t yy = mid - (v < -amp ? -amp : v > amp ? amp : v);
-        if (i)
-            cv_line_t(px, py, x0 + (x1 - x0 - 1) * i / 96, yy, c, 2);
-        px = x0 + (x1 - x0 - 1) * i / 96;
-        py = yy;
-    }
-    /* the eight frames as one strip: the one MORPH sits on lit, the one it mixes towards outlined, no text -- the
-     * row above is the page's own cells and a number here would land in it (tests/ui_render.c's lint said so) */
-    for (f = 0; f < 8; f++) {
-        int32_t bx = x0 + f * bw;
-        cv_rrect(bx + 1, 37, bw - 3, 5, 2, f == cur ? c : T_SURF, f == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
-    }
-}
-
 /* (FASE 8) ANALOG'S EDIT PAGES. EDIT 1, EDIT 2 and CHARACTER were the last ANALOG screens on the generic being.
  * One cycle of the wave WAVE names (SAW / SQR / TRI / SIN, the shapes the panel offers) and osc 2 at DETUNE's
  * cents behind it, so the two knobs the page puts first are the two things it shows. No filter here: FILTER has
@@ -3081,42 +3035,6 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
         }
         cv_rect(x0 - 6, flr, 232, 1, ux_mix(T_BG, T_TEXT, 36));       /* the floor each surface stands on */
     }
-}
-
-/* (FASE 8) VOICE (FORMANT). Its three pages fell on the generic being. The engine is three formant resonators
- * fed by a buzz, so the page draws exactly the three the DSP tunes: VOWEL -> VOWL2 over the TALK morph, at the
- * bandwidth their Q asks for, taller as BREATH gives way to voicing. The values come from eng_formant.c's own
- * vowel table through formant_show(), so the picture cannot drift from the sound. */
-static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
-{
-    int32_t v0 = p127(t->p[P_E0]) << 8, v1 = p127(t->p[P_E1]) << 8;
-    int32_t mix = p127(t->p[P_E7]), q = p127(t->p[P_E6]), br = p127(t->p[P_E5]);
-    int32_t f[3], b[3], i, x0 = PANEL_X0 + 6, w = 216, base = 118, px[3], py[3];
-    formant_show(v0 + ((v1 - v0) * mix) / 127, f, b);
-    /* (FASE 2) THE THREE RESONATORS HAD NO BODY: three flat columns on nothing. They stand on the panel's floor now
-     * (one ramp a page), each one a tower with a lit top face, a side in shadow and a soft halo behind it -- the
-     * singer's three peaks as volumes, not as bars -- and the Q's narrowing is the width you see. Nothing is
-     * invented: hz, bw and hh are formant_show's and BUZZ's own numbers. */
-    ux_ground_ramp(x0 - 6, 20, 232, 94, 7, T_SURF, ux_mix(c, T_BG, 84), 100);
-    cv_rect(x0 - 6, base + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));       /* the floor the columns stand on */
-    for (i = 0; i < 3; i++) {
-        int32_t hz = f[i] >> 4, bw = b[i] >> 4, x, bwid, hh;
-        uint16_t col = i == 0 ? T_ACCENT : heat_col(90u + (uint32_t)i * 45u);
-        x = x0 + ((hz - 90) * w) / 4910;          /* VOWEL_F is 342..3000 Hz: no clamp needed */
-        bwid = 4 + (bw * (160 - q) * w) / 384000;  /* Q narrows the band (eng_formant.c's bws) */
-        hh = (16 + (88 * (127 - br)) / 127) * (24 + p127(t->p[P_E4])) / 151;   /* BUZZ: the source's own level */
-        cv_rect(x - bwid / 2 - 2, base - hh - 1, bwid + 4, 1, ux_mix(col, T_BG, 60));  /* its halo */
-        cv_rect(x - bwid / 2, base - hh, bwid, hh, col);                              /* the body */
-        cv_rect(x - bwid / 2 + 1, base - hh - 2, bwid, 2, ux_mix(col, T_TEXT, 62));   /* the lit top */
-        if (bwid > 5)
-            cv_rect(x + bwid / 2 - 2, base - hh - 2, 2, hh + 2, ux_mix(col, T_BG, 55));  /* the shaded side */
-        px[i] = x;
-        py[i] = base - hh - 2;                        /* the peak's own height, for the response below */
-    }
-    for (i = 0; i < 2; i++)                           /* the formant envelope: the voice's outline through its peaks */
-        cv_line_t(px[i], py[i], px[i + 1], py[i + 1], ux_mix(T_TEXT, c, 40), 1);
-    cv_rect(x0, base + 1, 200, 1, ux_mix(T_BG, c, 16));    /* the axis the three sit on (the labels below it
-                                                            * are the page's own: y 122 is past the panel) */
 }
 
 /* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
@@ -3913,8 +3831,39 @@ static uint32_t fm6_alg_of(const track_t *t)
  * numerals, modulators RAISE with THEME ones; an operator at output level 0: a DIM numeral (a carrier on RAISE).
  * Routes THEME, the feedback loop MID (DIM at feedback 0), the output bus MID. The knob just turned in ACCENT:
  * ALG and PTCH the label, FB the loop, MLVL the routes, MRAT MEG VMOD the modulators, DTUN the carriers. */
+/* (FASE 3/3) FM6 > CHAR: the test sine through the engine's own CHARACTER chain (eng_fm6.c fm6_render):
+ * TONE is a one-pole high shelf (xamt 0) and FOLD a soft-clipped wavefolder (xamt 1), both after the voice
+ * amplitude and neutral at 0. The ghost is the untouched sine; the bright line is TONE and FOLD applied.
+ * The rolling state is local to the paint: this is a transfer picture, not audio. */
+typedef struct { int32_t lp, ta, fa; } fm6ch_t;
+static int32_t fm6_ch_samp(const void *cc, int32_t i)
+{
+    fm6ch_t *q = (fm6ch_t *)cc;
+    int32_t y = sine_i((uint32_t)i * 39768236u), o = y;
+    if (q->ta) {
+        q->lp += (y - q->lp) >> 6;
+        o = soft_knee(y + (((y - q->lp) * q->ta) >> 8), 30000);
+    }
+    if (q->fa)
+        o = softclip((o * (4096 + q->fa * 24)) >> 12);
+    return o;
+}
+static void graph_fm6_char(const track_t *t, uint16_t c)
+{
+    fm6ch_t a = {0, xamt(t->p, 0), xamt(t->p, 1)}, g = {0, 0, 0};
+    int32_t x0 = PANEL_X0 + 2, w = 216;
+    cv_text(PANEL_X0 + 2, 3, &AF_S, "CHAR", T_TEXT);
+    cv_text_r(228, 3, &AF_S, "TONE / FOLD", T_MID, T_SURF);
+    cv_rect(x0, 60, w, 1, ux_mix(T_BG, T_TEXT, 24));
+    gw_plot(fm6_ch_samp, &a, fm6_ch_samp, &g, x0, w - 1, 60, 32, 60, c, ux_mix(T_SURF, c, 42),
+            ux_mix(T_SURF, T_TEXT, 45));
+}
 static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, uint32_t sel)   /* sel < 6: the operator picked (ui_fm6op.c) */
 {
+    if (sel >= 6u && cur_page()->id[0] == P_X0) {
+        graph_fm6_char(t, c);
+        return;
+    }
     uint32_t alg = fm6_alg_of(t), k, j, car = fm6_car_ops(alg), top = 0, hi = 0, fbop = fm6_fb_op(alg), hotset = 0;
     uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
     const uint8_t *pt = fm6_patch[(t - trk) % NTRK];
@@ -3992,6 +3941,11 @@ static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, ui
         FM6_CHART_HOOK(FMH_BOX, k, 0);
         cv_shadow(x[k] - 10, y[k], 21, FM_BH, 2, fill);
         gw_bevel(x[k] - 10, y[k], 21, FM_BH, fill, ux_mix(fill, T_TEXT, 40), ux_mix(fill, T_BG, 42));
+        {   /* (FASE 3/3) the operator's output level (patch FP_OL, 0..99): a 2 px bar inside its left rim */
+            int32_t lv = pt[(5u - k) * FP_OP + FP_OL], h = lv * 12 / 99;
+            cv_rect(x[k] - 8, y[k] + FM_BH - 3 - (h > 0 ? h : 1), 2, h > 0 ? h : 1,
+                    fill_c || k == sel ? T_INK : on ? T_TEXT : T_DIM);
+        }
         GFX_HOOK_ALIGN(x[k] - 10, y[k], x[k] + 11, y[k] + FM_BH, AL_HV, "FM6 operator number in its box");
         cv_text_in(x[k] - 10, y[k] + CAP_IN(S, FM_BH), 21, &AF_S, n, fill_c || k == sel ? T_INK : on ? f : T_DIM, fill);
     }

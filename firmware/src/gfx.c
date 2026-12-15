@@ -2130,6 +2130,36 @@ static int32_t cv_free_hint(int32_t x, int32_t y, const char *s, uint16_t fg, ui
 }
 
 /* one-shot: a line of text in a box of colour bg, blitted (align: 0 left, 1 centre, 2 right) */
+/* (FASE 3/3) ONE 3-D WAVE SURFACE FOR THE EDIT PAGES. f gives the sample (-32768..32767) for each
+ * column i (0..w); g, when given, draws the ghost curve behind it (WAVE2, the second vowel, POSMOD...).
+ * The body fills between the sample and bot; the crest is a 2 px line. Callbacks read the page's own
+ * parameters: no state is kept and nothing moves on its own. */
+typedef int32_t (*gw_samp_fn)(const void *ctx, int32_t i);
+static __attribute__((noinline)) void gw_plot(gw_samp_fn f, const void *ctx, gw_samp_fn g, const void *gctx,
+    int32_t x0, int32_t w, int32_t zero, int32_t amp, int32_t bot, uint16_t ink, uint16_t body, uint16_t gcl)
+{
+    int32_t i, px = x0, py = zero, gx = 0, gy = 0;
+    for (i = 0; i <= w; i++) {
+        int32_t x = x0 + i, v = f(ctx, i), y;
+        if (v < -32768) v = -32768;
+        else if (v > 32767) v = 32767;
+        y = zero - v * amp / 32768;
+        if (i) {
+            int32_t a = y < bot ? y : bot, b = y < bot ? bot : y;
+            if (b - a > 1) cv_rect(x, a + 1, 1, b - a - 1, body);
+            cv_line_t(px, py, x, y, ink, 2);
+        }
+        if (g) {
+            int32_t gv = g(gctx, i), yy;
+            if (gv < -32768) gv = -32768;
+            else if (gv > 32767) gv = 32767;
+            yy = zero - gv * amp / 32768;
+            if (i) cv_line_t(gx, gy, x, yy, gcl, 1);
+            gx = x; gy = yy;
+        }
+        px = x; py = y;
+    }
+}
 static void draw_text_line(uint32_t x, uint32_t y, uint32_t w, const aafont_t *f, const char *s,
                            uint16_t c, uint16_t bg, int align)
 {
