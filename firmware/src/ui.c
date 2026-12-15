@@ -2049,6 +2049,8 @@ static int32_t p127(int32_t v)
 {
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
+#define PANEL_X0 10
+#define PANEL_W 220
 /* (FASE 3/3) WAVETABLE'S THREE PAGES. TABLE is the table itself: wt_preview() at MORPH with the frame strip.
  * TONE is what CUT, RES, HARM and DRIVE do to it: the two-pole low-pass response (the engine's own SVF
  * setting), the resonant bump of RES, HARM's tilt shelf and DRIVE's soft clipping as the brighter ghost
@@ -2203,6 +2205,3 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
     }
 }
 
-
-#define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
-#define PANEL_W 220
