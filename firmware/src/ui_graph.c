@@ -3493,6 +3493,32 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
         }
     }
 }
+/* (FASE 3/3, 2026-12-15) ADDITIVE > DRAW and DRAW 2: the four harmonic levels the page edits, as the DSP
+ * multiplies them in (P_LN0..P_LN7), with the partial the profile/TILT/DECAY leaves in the sum marked on each
+ * bar. They fell on graph_card_bars(): four generic level bars with no spectrum behind them. */
+static __attribute__((noinline)) void ag_page_draw(const track_t *t, uint16_t c)
+{
+    const page_t *pg = cur_page();
+    int32_t g[8], rq[8], pr, mx = ag_spec(t, g, rq, &pr), sec = pg->id[0] == P_LN4, j;
+    char lb[3] = "H1";
+    (void)pr;
+    (void)rq;
+    pg_head(pg->title, sec ? "H5-H8" : "H1-H4", c);
+    cv_rect(14, 17, 216, 1, T_RAISE);
+    for (j = 0; j < 4; j++) {
+        int32_t k = j + (sec ? 4 : 0), x = 20 + j * 52, lv = p127(t->p[P_LN0 + k]);
+        int32_t h = lv * 58 / 127, hp = g[k] * 58 / mx;
+        ag_slot(x, 24, 32, 60);
+        if (h)
+            ag_col(x, 84 - h, 32, h, g[k] ? c : T_MID, T_TEXT);
+        if (hp)                                    /* the partial the profile plays now, on the same scale */
+            cv_rect(x, 84 - hp, 32, 1, g[k] ? T_ACCENT : T_DIM);
+        lb[1] = (char)('1' + k);
+        cv_text(x, 88, &AF_S, lb, lv ? T_TEXT : T_DIM);
+        cv_num_r(x + 32, 99, &AF_S, pct127(lv), 0, lv ? T_TEXT : T_DIM, T_SURF);
+    }
+}
+
 /* (v3.4.17) ONE PAGE DISPATCH FOR TWO ENGINES. ADDITIVE and WHEEL choose their page the same way -- CHARACTER,
  * TONE, else the third -- and their two bodies were the same 62 B of instructions with three other callees
  * (xip_audit: "graph_wheel (62 B), graph_additive (62 B)"). One body, the three pages as arguments: the only
@@ -6473,34 +6499,6 @@ static void graph_retrig(const track_t *t, uint16_t c)
     tech_retrig(t);
 }
 
-static __attribute__((noinline)) void graph_card_bars(const track_t *t, uint16_t c)
-{
-    const page_t *pg = cur_page();
-    int32_t k, base = graph_ht * 74 / 100, span = graph_ht * 60 / 100;
-    cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);
-    cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));
-    (void)t;
-    for (k = 0; k < 4; k++) {
-        int16_t *vp = 0;
-        const param_desc_t *d = page_desc(pg, (uint32_t)k, &vp);   /* the same slot the card above shows */
-        int32_t v, r;
-        if (!d || !vp || !d->label || d->label[0] == '-') {        /* an empty slot: its footprint only, the cards' own "--" */
-            cv_rect(PANEL_X0 + 14 + k * 52, base - 1, 26, 2, ux_mix(T_BG, T_MID, 26));
-            cv_text(PANEL_X0 + 12 + k * 52, base + 7, &AF_S, "--", T_DIM);
-            continue;
-        }
-        v = clamp((int32_t)*vp, d->min, d->max);
-        if (d->min < 0) {                             /* a signed byte (FM6's FB -7..7, MOD -64..63): its magnitude, so 0 is 0 */
-            int32_t m = -d->min > d->max ? -d->min : d->max;
-            r = m > 0 ? (v < 0 ? -v : v) * 1000 / m : 0;
-        } else
-            r = d->max > d->min ? (v - d->min) * 1000 / (d->max - d->min) : 0;
-        lv_block(PANEL_X0 + 14 + k * 52, base, 26, r * span / 1000, heat_col(60 + r * 70 / 1000));
-        cv_text(PANEL_X0 + 12 + k * 52, base + 7, &AF_S, d->label, T_DIM);
-    }
-    title_3d(PANEL_X0, graph_ht * 14 / 100 - 2, &AF_S, pg->title, T_DIM, cv_bg, 0);   /* (FASE 1/2) the page's own name, in relief */
-}
-
 static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_t c)
 {
     int32_t cut = p127(t->p[P_E4]), res = p127(t->p[P_E5]);
@@ -6575,7 +6573,7 @@ static __attribute__((noinline)) void graph_sync_page(const track_t *t, uint16_t
         cv_oy = 0;                                   /* the sync picture is laid out on the panel's own rows */
         graph_sync(t, c);
     } else {
-        graph_card_bars(t, c);                       /* the cards keep the panel's own lift, as GR_BARS did */
+        graph_scope(c);
     }
 }
 
@@ -6585,7 +6583,8 @@ static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_FILTER, 1, graph_filter}, {GR_STEPS, 1, graph_steps}, {GR_COMP, 1, graph_comp},
     {GR_MSEQ, 1, graph_mseq},
     {GR_MOD, 0, graph_mod}, {GR_CHORUS, 0, graph_chorus}, {GR_ECHO, 0, graph_echo},
-{GR_DLY, 0, graph_dly_train}, {GR_LEVELS, 1, graph_levels}, {GR_RTRG, 1, graph_retrig}, {GR_SYNCW, 1, graph_sync_page},
+    {GR_DLY, 0, graph_dly_train}, {GR_LEVELS, 1, graph_levels}, {GR_RTRG, 1, graph_retrig}, {GR_SYNCW, 1, graph_sync_page},
+    {GR_DRAW, 0, ag_page_draw},
     {GR_GLIDE, 0, graph_glide}, {GR_ARP, 0, graph_arp}, {GR_FX, 0, graph_fx},
 
     {GR_MUTATE, 1, graph_mutate}, {GR_MORPH, 1, graph_morph}, {GR_FUGUE, 1, graph_fugue},
@@ -6784,18 +6783,9 @@ static __attribute__((noinline)) void draw_graph(void)
             else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
                 cv_oy = 0;
                 if (!graph_tech(t, pg)) {
-                    /* (FASE 2/3, 2026-12-14) THE CARDS ARE THE FLOOR OF EDIT, NOT ITS FIRST ANSWER. EDIT 1, EDIT 2,
-                     * CHARACTER and OP LEVEL were pinned to GR_BARS, and the table is read before the engine branches
-                     * below it, so an engine that HAS its own picture -- ANALOG's oscillator pair, PHASE's, LOFI's,
-                     * WAVETABLE's, FM6's, DRUM's -- drew four generic bars instead of it (HOST: the ANALOG OSC page
-                     * showed the bars with the saw, the filter and the character page all unreachable). The pages are
-                     * GR_NONE again, so the engine branch answers when it can, and an EDIT page that gets here with
-                     * nothing draws the cards instead of falling to the bare scope. */
-                    if (pg->fam == FAM_EDIT) {
-                        cv_oy = GOY;
-                        graph_card_bars(t, c);
-                    } else
-                        graph_scope(c);
+                    /* Every active EDIT page now has its own picture (DRAW and DRAW 2 included, 2026-12-15); the
+                     * scope is the safety floor for a page that reaches here with nothing. */
+                    graph_scope(c);
                 }
             }
             break;
