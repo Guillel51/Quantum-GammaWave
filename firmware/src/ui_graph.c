@@ -2833,17 +2833,11 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
     int32_t x, k;
     char b[32];
 
-    {   /* the four amounts, in four letters: the cards above already name the knobs */
-        static const char *const NM[4] = {"M ", "V ", "B ", "K "};
-        int32_t v[4];
-        v[0] = motn; v[1] = vib; v[2] = bend; v[3] = mask;
-        b[0] = 0;
-        for (k = 0; k < 4; k++) {
-            cat_amt(b, sizeof b, NM[k], v[k]);
-            if (k < 3)
-                str_cat(b, sizeof b, " ");
-        }
-    }
+    b[0] = 0;                                        /* the four amounts, in four letters */
+    cat_amt(b, sizeof b, "M ", motn);
+    cat_amt(b, sizeof b, " V ", vib);
+    cat_amt(b, sizeof b, " B ", bend);
+    cat_amt(b, sizeof b, " K ", mask);
     pg_head("TONE", b, T_THEME);
     pg_ground(19, 80, c, 78);
 
@@ -3415,11 +3409,14 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
             pg_tower(pos[k], base, 11, h, hot ? T_ACCENT : c);
     }
     /* the phase rail under the towers: one lit cell per partial in the sum, the marker at its phase 0..255 */
+    {
+    uint16_t rail = ux_mix(T_SURF, c, 40);
     for (k = 0; k < 8; k++)
         if (in[k]) {
-            cv_rect(pos[k], 100, 11, 4, ux_mix(T_SURF, c, 40));
+            cv_rect(pos[k], 100, 11, 4, rail);
             cv_rect(pos[k] + ph[k] * 9 / 256, 100, 2, 4, c);
         }
+    }
     str_cpy(b, "TILT ", sizeof b);
     fmt_int(b + 5, tilt);
     cv_text(14, 109, &AF_S, b, tilt ? T_TEXT : T_DIM);
@@ -3444,6 +3441,8 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
     live = ad_live(t, ph, dk);
     mx = ag_spec(t, g, rq, &pr);
     (void)pr;
+    {
+    uint16_t on = ux_mix(c, T_SURF, 35), off = ux_mix(T_SURF, T_BG, 20);
     for (k = 0; k < 8; k++) {                        /* the partial on the cutoff's axis, a 3-D tower */
         int32_t u = AG_C4 + ag_lg2r(rq[k]) * AG_OCT / 1024, h = g[k] * 44 / mx;
         int32_t xc = x0 + clamp(u, 0, 1000) * (w - 1) / 1000;
@@ -3451,7 +3450,8 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         if (live >= 0)
             h = h * (dk[k] + 4) / 131;
         if (h)                                       /* (FASE 4/9) lit when the partial is in the sum, dim when not */
-            pg_tower(xc - 3, base, 6, h, in[k] ? ux_mix(c, T_SURF, 35) : ux_mix(T_SURF, T_BG, 20));
+            pg_tower(xc - 3, base, 6, h, in[k] ? on : off);
+    }
     }
     /* (FASE 6 2026-12-02) THE RESPONSE IS A SURFACE, NOT A LINE. A 2 px stroke said where the filter cuts and
      * nothing about what it does to the sound between the partials; the area under it is the pass band, so it is
@@ -3461,6 +3461,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
     {
         uint16_t body = ux_mix(T_SURF, hot ? T_ACCENT : c, 26);
         uint16_t crest = ux_mix(hot ? T_ACCENT : c, T_TEXT, 55);
+        uint16_t deep = ux_mix(T_SURF, c, 8);
         for (x = 0; x < w; x++) {
             int32_t m = flt_mag(0, x * 1000 / (w - 1), uc, res, drv), y = base - m * 44 / 1180;
             /* THE SURFACE IS A RIBBON UNDER THE CREST, NOT A SLAB. Filling the whole pass band turned the plot
@@ -3468,7 +3469,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
              * so the volume under it is five rows deep, each mixed further into the panel, and the plot stays
              * transparent below so the spectrum keeps its own contrast. */
             cv_rect(x0 + x, y + 1, 1, 2, body);
-            cv_rect(x0 + x, y + 3, 1, 2, ux_mix(T_SURF, c, 8));
+            cv_rect(x0 + x, y + 3, 1, 2, deep);
             if (x)
                 cv_line_t(x0 + x - 1, py, x0 + x, y, crest, 2);
             else
@@ -3492,11 +3493,14 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         int32_t dx = 194, dy = 26, dw = 34, dh = 30, i;
         cv_rect(dx - 2, dy - 2, dw + 4, dh + 4, ux_mix(T_SURF, T_BG, 30));
         cv_rect(dx, dy + dh / 2, dw, 1, T_GRID);
+        {
+        uint16_t dc = drv ? c : ux_mix(c, T_SURF, 50);
         for (i = 1; i < dw; i++) {
             int32_t in = (i * 2 - dw) * 32767 / dw;
             int32_t out = drv ? softclip((int32_t)(((int64_t)in * (32768 + drv * 512)) >> 15)) : in;
             int32_t y = dy + dh / 2 - out * (dh / 2) / 32768;
-            cv_rect(dx + i, y, 1, 1, drv ? c : ux_mix(c, T_SURF, 50));
+            cv_rect(dx + i, y, 1, 1, dc);
+        }
         }
         cv_text(dx - 2, dy - 12, &AF_S, "DRIVE", T_MID);
         cv_gauge(dx, dy + dh + 6, dw, 4, sub, 127, T_RAISE, c);
@@ -3523,9 +3527,12 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     int32_t mx = ag_spec(t, g, rq, &prw);
     char b[24];
     /* the road: the eight profiles AD_PROF holds, each its eight harmonics as a cell of the road */
+    {
+    uint16_t cellbg = ux_mix(T_SURF, T_BG, 34), foot = ux_mix(T_SURF, c, 26);
     for (k = 0; k < 8; k++) {
         int32_t px = 12 + (int32_t)k * 27, j;
-        cv_rect(px - 2, 18, 25, 26, ux_mix(T_SURF, T_BG, 34));
+        uint16_t bh = ux_mix(T_SURF, T_TEXT, 30 + (int32_t)k * 4), cap = ux_mix(bh, T_TEXT, 65);
+        cv_rect(px - 2, 18, 25, 26, cellbg);
         /* (FASE 6b 2026-12-02) EACH PROFILE IS A TILE WITH A LIT EDGE. Eight 2 px columns per cell read as a
          * texture: at 240x240 the eye could not tell which harmonic was which nor where the cell ended. Every
          * column keeps its own tone by height and gains a one-row lit cap, and the cell gets a foot on the road,
@@ -3533,12 +3540,12 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
         for (j = 0; j < 8; j++) {
             int32_t h = AD_PROF[k][j] * 20 / 127;
             if (h) {
-                uint16_t bh = ux_mix(T_SURF, T_TEXT, 30 + (int32_t)k * 4);
                 cv_rect(px + j * 3, 42 - h, 2, h, bh);
-                cv_rect(px + j * 3, 42 - h, 2, 1, ux_mix(bh, T_TEXT, 65));
+                cv_rect(px + j * 3, 42 - h, 2, 1, cap);
             }
         }
-        cv_rect(px - 2, 43, 25, 1, ux_mix(T_SURF, c, 26));
+        cv_rect(px - 2, 43, 25, 1, foot);
+    }
     }
     /* (ETAPA 8) the cursor: the place ad_motion just walked -- the engine's own, not a second copy of the
      * walk -- over the road of eight cells, 0..889 in 12 + k * 27 px */
@@ -3560,20 +3567,22 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     /* RULE: the generated profile against what the engine plays (the blend's two ends) */
     {
         int32_t row = ru ? (int32_t)ad_rule_row((uint32_t)t->p[P_E0] * 8u + part) : 0;
+        uint16_t rb = ux_mix(T_SURF, T_BG, 28), pb = ux_mix(c, T_SURF, 40), pc = ux_mix(c, T_TEXT, 45);
+        int32_t hi = ru > xamt(t->p, 1) / 2;
         for (k = 0; k < 8; k++) {
             int32_t px = 14 + (int32_t)k * 27, h1 = 0, h2;
             int32_t a = ru ? ad_rule_amp((uint32_t)row, k) : 0;
             int32_t hb = g[k] * 22 / mx;
             h1 = a * 22 / 127;
             h2 = hb;
-            cv_rect(px, 50, 22, 26, ux_mix(T_SURF, T_BG, 28));
+            cv_rect(px, 50, 22, 26, rb);
             cv_rect(px, 74, 22, 1, T_RAISE);
             if (h2) {
-                cv_rect(px + 2, 74 - h2, 8, h2, ux_mix(c, T_SURF, 40));
-                cv_rect(px + 2, 74 - h2, 8, 1, ux_mix(c, T_TEXT, 45));   /* (FASE 6b) the played profile's crest */
+                cv_rect(px + 2, 74 - h2, 8, h2, pb);
+                cv_rect(px + 2, 74 - h2, 8, 1, pc);   /* (FASE 6b) the played profile's crest */
             }
             if (h1)
-                cv_rect(px + 12, 74 - h1, 8, h1, ru > xamt(t->p, 1) / 2 ? T_ACCENT : c);
+                cv_rect(px + 12, 74 - h1, 8, h1, hi ? T_ACCENT : c);
             fmt_int(b, k + 1);
         }
         cv_text(14, 80, &AF_S, ru ? "RULE" : "RULE OFF", ru ? T_TEXT : T_DIM);
@@ -3582,16 +3591,21 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7), as 3-D towers; the partial
      * in the sum is lit, the one the profile leaves silent stays dim */
     cv_text(14, 96, &AF_S, "DRAW", T_MID);
+    {
+    uint16_t dbg = ux_mix(T_SURF, T_BG, 30), dimc = ux_mix(c, T_SURF, 60);
+    uint16_t lt = ux_mix(c, T_TEXT, 58), ls = ux_mix(c, T_BG, 58);
+    uint16_t dt = ux_mix(dimc, T_TEXT, 58), ds = ux_mix(dimc, T_BG, 58);
     for (k = 0; k < 8; k++) {
         int32_t x2 = 62 + (int32_t)k * 20, lv = p127(t->p[P_LN0 + (int16_t)k]);
-        cv_rect(x2, 96, 14, 11, ux_mix(T_SURF, T_BG, 30));
+        cv_rect(x2, 96, 14, 11, dbg);
         if (lv) {                                    /* lit top face and shaded side, as the partials' towers */
             int32_t h = 1 + (lv >= 127 ? 9 : lv * 8 / 127);
-            uint16_t col = g[k] ? c : ux_mix(c, T_SURF, 60);
+            uint16_t col = g[k] ? c : dimc;
             cv_rect(x2 + 1, 106 - h, 11, h, col);
-            cv_rect(x2 + 1, 106 - h, 11, 1, ux_mix(col, T_TEXT, 58));
-            cv_rect(x2 + 12, 106 - h, 1, h - 1, ux_mix(col, T_BG, 58));
+            cv_rect(x2 + 1, 106 - h, 11, 1, g[k] ? lt : dt);
+            cv_rect(x2 + 12, 106 - h, 1, h - 1, g[k] ? ls : ds);
         }
+    }
     }
 }
 /* (v3.4.17) ONE PAGE DISPATCH FOR TWO ENGINES. ADDITIVE and WHEEL choose their page the same way -- CHARACTER,
