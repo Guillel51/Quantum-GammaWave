@@ -3181,6 +3181,78 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
         cv_rect(x0 + k * 15 + 3, 98 - 24 - res * 10 / 127 - 2, 4, 2, ux_mix(T_ACCENT, T_TEXT, 60));
 }
 
+/* (FASE 2/3, 2026-12-15) NOISE > MOVE AND CHAR CARRIED SRC'S PICTURE. graph_noise() reads E0..E5 (MODE, COLOR,
+ * FREQ, PEAK, DENSE) only, so MOVE's TRK/DRIFT/CRUSH and the character page's BAND/EVOL/HPF changed nothing on
+ * the glass: three pages, one drawing. Each now draws its own knobs from the numbers eng_noise.c plays:
+ *   MOVE: the held sample in time -- CRUSH holds it 1..16 samples (a taller block means slower), DENSE sets how
+ *         many of them are impulses, and DRIFT is the level's own wander, a slow line over the blocks;
+ *   CHAR: the source's spectrum after the character stage -- BAND narrows it to a band around the middle, HPF
+ *         takes the low end out, EVOL is the wander DRIFT gains, drawn as the span the tops wave in. */
+static __attribute__((noinline)) void graph_noise_move(const track_t *t, uint16_t c)
+{
+    int32_t dens = p127(t->p[P_E5]), drift = p127(t->p[P_E6]), crush = p127(t->p[P_E7]);
+    int32_t x0 = PANEL_X0 + 8, fl = 102, i, x, py = 0, hold = 1 + crush / 8;
+    uint32_t h = 0x9E3779B9u * (uint32_t)(crush + 3) ^ (uint32_t)dens * 0x85EBCA6Bu, ph = 0;
+    uint32_t inc = 0xFFFFFFFFu / 122u;
+    char b[24];
+
+    fmt_int(b, hold);
+    str_cat(b, sizeof b, " x");
+    pg_head("MOVE", b, c);
+    pg_ground(18, 84, c, 76);
+    cv_rect(x0 - 2, fl + 1, 210, 1, ux_mix(T_BG, T_TEXT, 34));
+    for (i = 0, x = x0; x < 220; i++) {                   /* one block per held sample: CRUSH's clock */
+        int32_t w = 15 * hold, hh;
+        h = h * 1664525u + 1013904223u;
+        hh = 5 + (int32_t)((h >> 24) & 15u) * (dens + 6) / 38;
+        if (x + w > 220)
+            w = 220 - x;
+        cv_rect(x, fl - hh, w, hh, c);                                   /* the face */
+        cv_rect(x, fl - hh, w - 1, 2, ux_mix(c, T_TEXT, 46));            /* its lit top */
+        if (w > 4)
+            cv_rect(x + w - 2, fl - hh + 2, 2, hh - 2, ux_mix(c, T_BG, 60));   /* the side in shadow */
+        x += w + 2;
+    }
+    for (i = 0; i <= 120; i++) {                           /* DRIFT: the level's slow wander over them */
+        int32_t yy = fl - 40 - (((osc_sine(ph) >> 8) * drift) >> 12) * 26 / 32;
+        if (i)
+            cv_line_t(x0 - 2 + (i - 1) * 2, py, x0 - 2 + i * 2, yy, ux_mix(T_TEXT, c, 50), 1);
+        py = yy;
+        ph += inc;
+    }
+}
+static __attribute__((noinline)) void graph_noise_chr(const track_t *t, uint16_t c)
+{
+    int32_t band = xamt(t->p, 0), evol = xamt(t->p, 1), hpf = xamt(t->p, 2);
+    int32_t x0 = PANEL_X0 + 8, fl = 102, i, hw = 7 - band * 6 / 127, cut = hpf * 6 / 127, py = 0;
+    uint32_t ph = 0, inc = 0xFFFFFFFFu / 122u;
+    char b[32];
+
+    b[0] = 0;
+    cat_amt(b, sizeof b, "B ", band);
+    str_cat(b, sizeof b, "  ");
+    cat_amt(b, sizeof b, "H ", hpf);
+    pg_head("CHAR", b, c);
+    pg_ground(18, 84, c, 76);
+    cv_rect(x0 - 2, fl + 1, 210, 1, ux_mix(T_BG, T_TEXT, 34));
+    for (i = 0; i < 14; i++) {                             /* flat white source, then BAND and HPF on it */
+        int32_t d = i > 7 ? i - 7 : 7 - i, hh = 40;
+        if (d > hw)
+            hh = 40 * hw / d;                              /* BAND: outside the band it falls away */
+        if (i < cut)
+            hh = hh * i / cut;                             /* HPF: the low end taken out */
+        cv_rect(x0 + i * 15, fl - hh, 10, hh, i < cut ? ux_mix(T_BG, c, 46) : heat_y(fl - hh, 60, 102, c));
+        cv_rect(x0 + i * 15 + 2, fl - hh - 2, 10, 2, ux_mix(c, T_TEXT, i < cut ? 22 : 44));
+    }
+    for (i = 0; i <= 120; i++) {                           /* EVOL: the span the tops wander in */
+        int32_t yy = fl - 56 - (((osc_sine(ph) >> 8) * evol) >> 12) * 20 / 32;
+        if (i)
+            cv_line_t(x0 - 2 + (i - 1) * 2, py, x0 - 2 + i * 2, yy, ux_mix(T_TEXT, c, 30 + evol), 1);
+        py = yy;
+        ph += inc;
+    }
+}
+
 /* (FASE 6/7) ANALOG > SYNC, THE ONE PAGE OF THE ENGINE WITH NO PICTURE. SYNC is osc 2's saw restarted by every
  * cycle of osc 1 (eng_analog.c analog_ext), its ratio (16 + DETUNE) * (16 + SYNC) >> 4, up to 8.9x; SUB is an
  * octave-down sine at its own level. The page draws exactly that: the master saw, the slave saw resetting where
@@ -6802,7 +6874,15 @@ static __attribute__((noinline)) void draw_graph(void)
             }
             if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL)
                 graph_page3(t, c, wh_page_char, wh_page_tone, wh_page_bars);
-            else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_NOISE) { cv_oy = 0; graph_noise(t, c); }   /* (FASE 6/7) */
+            else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_NOISE) {   /* (FASE 2/3) one page, one picture */
+                cv_oy = 0;
+                if (pg->id[0] == P_E4)
+                    graph_noise_move(t, c);          /* MOVE: TRK DENSE DRIFT CRUSH */
+                else if (pg->id[0] == P_X0)
+                    graph_noise_chr(t, c);           /* CHAR: BAND EVOL HPF */
+                else
+                    graph_noise(t, c);               /* SRC: MODE COLOR FREQ PEAK */
+            }
             else if (pg->scope == SC_TRACK && pg->id[0] == P_LN0 && pg->graph == GR_NONE &&
                      ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
                 cv_oy = 0;
