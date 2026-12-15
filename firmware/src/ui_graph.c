@@ -3208,12 +3208,9 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
         }
     } else {                                               /* CHAR: flat source, BAND falls off, HPF cuts the low end */
         int32_t hw = 7 - a * 6 / 127, cut = b * 6 / 127;
-        for (i = 0; i < 14; i++) {
-            int32_t d = i > 7 ? i - 7 : 7 - i, hh = 40;
-            if (d > hw)
-                hh = 40 * hw / d;
-            if (i <= cut)
-                hh = hh * i / (cut + 1);
+        for (i = cut; i < 14; i++) {                       /* HPF: the bars below cut are simply not there */
+            int32_t d = i > 7 ? i - 7 : 7 - i;
+            int32_t hh = d > hw ? 40 * hw / d : 40;        /* BAND: outside the band the bars fall away */
             cv_rect(x0 + i * 15, fl - hh, 10, hh, heat_y(fl - hh, 60, 102, c));
         }
     }
