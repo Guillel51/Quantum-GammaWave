@@ -3194,7 +3194,7 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
     int32_t amt = chr ? xamt(t->p, 1) : p127(t->p[P_E6]);    /* MOVE DRIFT / CHAR EVOL */
     int32_t b = chr ? xamt(t->p, 2) : p127(t->p[P_E7]);      /* MOVE CRUSH / CHAR HPF */
     int32_t x0 = PANEL_X0 + 8, fl = 102, i, x;
-    uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu, ph = 0;
+    uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu;
 
     pg_head(chr ? "CHAR" : "MOVE", "", c);
     if (!chr) {                                            /* MOVE: one block per held sample, CRUSH's clock */
@@ -3213,11 +3213,8 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
             cv_rect(x0 + i * 15, fl - hh, 10, hh, heat_y(fl - hh, 60, 102, c));
         }
     }
-    for (i = 0; i < 24; i++) {                             /* DRIFT / EVOL: the span the level wanders in */
-        cv_rect(x0 + i * 9, fl - 40 - (((osc_sine(ph) >> 8) * amt) >> 12) * 24 / 32, 8, 2,
-                ux_mix(T_TEXT, c, 70));
-        ph += 0xFFFFFFFFu / 60u;
-    }
+    for (i = 0; i < 24; i++)                               /* DRIFT / EVOL: the wobble, as deep as its amount */
+        cv_rect(x0 + i * 9, fl - 40 + (((i * 7) & 15) - 8) * amt / 24, 8, 2, ux_mix(T_TEXT, c, 70));
 }
 
 /* (FASE 6/7) ANALOG > SYNC, THE ONE PAGE OF THE ENGINE WITH NO PICTURE. SYNC is osc 2's saw restarted by every
