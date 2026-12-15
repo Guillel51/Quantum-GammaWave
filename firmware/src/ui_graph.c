@@ -24,8 +24,6 @@ static __attribute__((noinline)) void cv_gauge(int32_t x, int32_t y, int32_t w, 
     if (v > 0)
         cv_rect(x, y, v > max ? w : v * w / max, h, fill);
 }
-#define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
-#define PANEL_W 220
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
 /* (FASE 2/3, 2026-12-14) THE PANEL'S OWN RULES. Ten graphs draw one 220 px line across the body -- a floor, a
  * centre, a 0 dB mark -- and each site set the same five arguments for a different y. One call, two arguments,

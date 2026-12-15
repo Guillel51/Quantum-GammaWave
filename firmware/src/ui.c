@@ -2203,3 +2203,6 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
     }
 }
 
+
+#define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
+#define PANEL_W 220
