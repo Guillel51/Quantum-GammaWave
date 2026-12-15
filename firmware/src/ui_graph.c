@@ -3098,17 +3098,10 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
     int32_t x0 = PANEL_X0 + 8, fl = 102, i, x;
     uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu;
 
-    {   char lb[8] = "TRK ";
-        if (!chr) {                                   /* TRK 0..100 without inlining fmt_int */
-            int32_t v = pct127(p127(t->p[P_E4])), n = 4;
-            if (v > 99)
-                lb[n++] = '1', v -= 100;
-            if (v > 9 || n > 4)
-                lb[n++] = (char)('0' + v / 10);
-            lb[n++] = (char)('0' + v % 10);
-            lb[n] = 0;
-        }
-        pg_head(chr ? "CHAR" : "MOVE", chr ? "" : lb, c);
+    pg_head(chr ? "CHAR" : "MOVE", "", c);
+    if (!chr) {                                            /* TRK: the note cut, as a bar in the head */
+        cv_text(54, 3, &AF_S, "TRK", T_MID);
+        gw_segbar(84, 6, 142, 6, 16, (int32_t)t->p[P_E4] * 2, 96, 0);
     }
     if (!chr) {                                            /* MOVE: one block per held sample, CRUSH's clock */
         for (x = x0; x < 220;) {
@@ -6807,6 +6800,10 @@ gr_done:;
     }
     cv_oy = 0;
     if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u)
+        graph_preset_pop_in_panel();                /* (v1.7.20) into the panel: one send per row */
+    cv_blit(0, graph_y());
+}
+ if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u)
         graph_preset_pop_in_panel();                /* (v1.7.20) into the panel: one send per row */
     cv_blit(0, graph_y());
 }

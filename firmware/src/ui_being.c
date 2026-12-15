@@ -2782,7 +2782,6 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
             {-7, -5, -3, -1, 1, 3, 5, 7}, {7, 5, 3, 1, -1, -3, -5, -7}, {5, 5, 5, 5, -4, -4, -4, -4}};
         int32_t rt = dx_mot[XM_RATE], dp = dx_mot[XM_DPTH], sh = dx_mot[XM_SHPE], rb = dx_mot[XM_RAND];
         int32_t amp = rt ? dp * 5 / 127 : 0, x, py = 9;
-        cv_text(14, 4, &AF_S, "LFO", T_MID);
         cv_rect(38, 9 - rb * 4 / 127, 184, 1 + rb * 8 / 127, ux_mix(T_BG, T_MID, 34));
 #pragma clang loop unroll(disable)
         for (x = 0; x <= 184; x += 4) {
