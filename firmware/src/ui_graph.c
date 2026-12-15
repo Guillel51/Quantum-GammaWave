@@ -54,14 +54,6 @@ static uint16_t step_heat(const step_t *st, int acc, uint16_t c)
         return acc ? T_ACCENT : c;
     return heat_col(acc ? 236 : 40 + v * 160 / 127);
 }
-/* (2026-12-14) ONE PLACE CLAMPS A UI VALUE TO 0..127. `clamp()` is the out-of-line copy in dsp.c (the UI is included
- * after felucca.c's `#undef clamp`), so every page that reads one of its four knobs set three arguments and made a
- * call for a two-compare range check: 44 of those sites are EDIT's pages. This is the same bound, one argument, and
- * the same number a page read before. */
-static int32_t p127(int32_t v)
-{
-    return v < 0 ? 0 : v > 127 ? 127 : v;
-}
 #include "ui_being.c"                                /* (JIANT 0.5) the beings: the engine pages' creatures */
 
 /* Matches voice.c: attack is linear, decay and release are exponential
@@ -2962,100 +2954,6 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     }
 }
 
-/* (FASE 3/3) WAVETABLE'S THREE PAGES. TABLE is the table itself: wt_preview() at MORPH with the frame strip.
- * TONE is what CUT, RES, HARM and DRIVE do to it: the two-pole low-pass response (the engine's own SVF
- * setting), the resonant bump of RES, HARM's tilt shelf and DRIVE's soft clipping as the brighter ghost
- * against the filter alone. CHAR is the cycle under WARP's phase transform (mode from P_LRTRG, as the DSP
- * does), POSMOD's walk (the ghost at the walked position) and FOLD's wavefolder. No state is kept. */
-typedef struct { int32_t morph, fold, warp, mode; } wchr_t;
-typedef struct { int32_t cut, res, tilt, drv; } wtone_t;
-static int32_t wt_chr_samp(const void *cc, int32_t i)
-{
-    const wchr_t *q = cc;
-    uint32_t ph = (uint32_t)i * 39768236u, wp = ph;
-    int32_t v;
-    if (q->warp) {
-        if (q->mode == 1u)
-            wp = ph + (uint32_t)((sine_i(ph) + (sine_i(ph * 2u) >> 1)) * (q->warp * 172));
-        else if (q->mode == 2u) {
-            uint32_t h = (ph + 0x04000000u) & 0xF8000000u;
-            wp = ph + (uint32_t)(((int32_t)(h - ph) * q->warp) >> 7);
-        } else if (q->mode == 3u) {
-            int32_t a = wt_preview(q->morph, 0, ph), b = wt_preview(q->morph, 0, ph * 2u);
-            v = a + (((b - a) * q->warp) >> 7);
-            return q->fold ? softclip((v * (4096 + q->fold * 24)) >> 12) : v;
-        } else
-            wp = ph + (uint32_t)(sine_i(ph) * (q->warp * 258));
-    }
-    v = wt_preview(q->morph, 0, wp);
-    return q->fold ? softclip((v * (4096 + q->fold * 24)) >> 12) : v;
-}
-static int32_t wt_tone_samp(const void *cc, int32_t i)
-{
-    const wtone_t *q = cc;
-    int32_t c = q->cut, d = i - c, ad = d < 0 ? -d : d, c2 = c * c;
-    int32_t v = (2 * c2 * 32767) / (2 * c2 + i * i);
-    int32_t pk = (q->res * 18000 / 127) * (c / 3 + 1) / (c / 3 + 1 + ad);
-    v = v * v / 32767 + pk + q->tilt * i * 2;
-    if (q->drv)
-        v = softclip((v * (96 + q->drv / 2) / 96) << 13) >> 13;
-    return clamp(v, 0, 32767);
-}
-static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
-{
-    int32_t mode = cur_page()->id[0] == P_X0 ? 2 : cur_page()->id[0] == P_E4 ? 1 : 0;
-    int32_t x0 = PANEL_X0 + 4, x1 = 228, i, py = 0;
-    char b[24];
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "WTABLE", T_TEXT);
-    b[0] = 0;
-    if (!mode) {
-        int32_t morph = p127(t->p[P_E0]), q = morph * 7, cur = q / 127, fx = q % 127;
-        int32_t bw = (x1 - x0) / 8;
-        str_cpy(b, "F", sizeof b);
-        fmt_int(b + str_len(b), cur + 1);
-        str_cat(b, sizeof b, fx ? "/8 MORPH >" : "/8");
-        cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
-        for (i = 0; i <= 96; i++) {
-            int32_t v = wt_preview(morph, 0, (uint32_t)i * 44739243u) * 9 / 32000;
-            int32_t yy = 25 - clamp(v, -9, 9);
-            if (i)
-                cv_line_t(x0 + (x1 - x0 - 1) * (i - 1) / 96, py, x0 + (x1 - x0 - 1) * i / 96, yy, c, 2);
-            py = yy;
-        }
-        for (i = 0; i < 8; i++)
-            cv_rrect(x0 + i * bw + 1, 37, bw - 3, 5, 2, i == cur ? c : T_SURF,
-                     i == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
-        return;
-    }
-    str_cpy(b, mode == 1 ? "TONE" : "CHAR", sizeof b);
-    cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
-    if (mode == 1) {
-        wtone_t a, g;
-        int32_t cut = 22 + p127(t->p[P_E4]) * 176 / 127;
-        a.cut = g.cut = cut;
-        a.res = g.res = p127(t->p[P_E5]);
-        a.tilt = p127(t->p[P_E7]) - 64;
-        a.drv = p127(t->p[P_E6]);
-        g.tilt = g.drv = 0;
-        cv_rect(x0, 78, x1 - x0, 1, ux_mix(T_BG, T_TEXT, 24));
-        cv_rect(x0 + cut, 18, 1, 80, ux_mix(T_SURF, T_ACCENT, 50));
-        gw_plot(wt_tone_samp, &a, wt_tone_samp, &g, x0, x1 - x0 - 1, 78, 56, 78, c, ux_mix(T_BG, c, 46),
-                ux_mix(T_SURF, T_TEXT, 60));
-    } else {
-        wchr_t a, g;
-        int32_t morph = p127(t->p[P_E0]);
-        a.morph = morph;
-        a.fold = t->p[P_MORPH];
-        a.warp = xamt(t->p, 0);
-        a.mode = (int32_t)clamp(t->p[P_LRTRG], 0, 3);
-        g = a;
-        g.morph = clamp(morph + xamt(t->p, 1) * 48 / 127, 0, 127);
-        cv_rect(x0, 60, x1 - x0, 1, ux_mix(T_BG, T_TEXT, 24));
-        gw_plot(wt_chr_samp, &a, wt_chr_samp, &g, x0, x1 - x0 - 1, 60, 34, 60, c, ux_mix(T_BG, c, 40),
-                ux_mix(T_SURF, T_ACCENT, 55));
-    }
-}
-
 /* (FASE 8) ANALOG'S EDIT PAGES. EDIT 1, EDIT 2 and CHARACTER were the last ANALOG screens on the generic being.
  * One cycle of the wave WAVE names (SAW / SQR / TRI / SIN, the shapes the panel offers) and osc 2 at DETUNE's
  * cents behind it, so the two knobs the page puts first are the two things it shows. No filter here: FILTER has
@@ -3138,66 +3036,6 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
             py = y;
         }
         cv_rect(x0 - 6, flr, 232, 1, ux_mix(T_BG, T_TEXT, 36));       /* the floor each surface stands on */
-    }
-}
-
-/* (FASE 3/3) VOICE (FORMANT): the four resonators the DSP tunes (F1, F2, F3, F4), as a spectrum
- * the voice actually filters: sum of four resonance peaks whose centre and width are formant_show()
- * (eng_formant.c) with SHIFT, F3+, NASAL, Q, BUZZ, BREATH, TALK, RAND and ARTIC applied with the
- * engine's own laws. VOWEL is the solid surface, VOWEL2 the ghost that TALK brings in; RAND walks it
- * towards the note's random vowel; ARTIC and BREATH scatter the consonant/aspiration grains. */
-typedef struct { int32_t f[4], w[4], amp; } vctx_t;
-static int32_t voice_env(const void *ctx, int32_t i)
-{
-    const vctx_t *v = ctx;
-    int32_t hz = 20 + i * 30, s = 0, k;
-    for (k = 0; k < 4; k++) {
-        int32_t d = hz - v->f[k], w = v->w[k];
-        if (d < 0)
-            d = -d;
-        s += v->amp * w / (w + d);
-    }
-    return s > 32767 ? 32767 : s;
-}
-static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
-{
-    int32_t buzz = p127(t->p[P_E4]), breath = p127(t->p[P_E5]), q = p127(t->p[P_E6]);
-    int32_t talk = p127(t->p[P_E2]), shift = clamp(t->p[P_E3], -12, 12);
-    int32_t f3a = xamt(t->p, 0), art = xamt(t->p, 1), nas = p127(t->p[P_MORPH]);
-    int32_t ra = p127(t->p[P_E7]), i, k, ratio, amp, x0 = PANEL_X0 + 6, w = 216, base = 112;
-    vctx_t v[2];
-    int32_t fa[3], ba[3], fb[3], bb[3], pos1;
-    uint32_t h;
-
-    formant_show((int32_t)t->p[P_E0] << 8, fa, ba);
-    /* RAND: the second voice moves towards this track's random vowel (deterministic here, no time) */
-    h = (uint32_t)(t - trk) * 2654435761u + (uint32_t)ra * 2246822519u;
-    pos1 = (int32_t)t->p[P_E1] + (((int32_t)((h >> 24) % 5u) * 127 / 4 - (int32_t)t->p[P_E1]) * ra) / 127;
-    formant_show(pos1 << 8, fb, bb);
-    ratio = shift >= 0 ? 256 + shift * 21 : 25600 / (256 - shift * 21);
-    amp = (2500 + 12000 * (127 - breath) / 127 + 6000 * buzz / 127) * (64 + q) / 128;
-    for (k = 0; k < 4; k++) {
-        for (i = 0; i < 2; i++) {
-            int32_t f = i ? (k < 3 ? fb[k] >> 4 : 3300) : (k < 3 ? fa[k] >> 4 : 3300);
-            int32_t bw = i ? (k < 3 ? bb[k] >> 4 : 250) : (k < 3 ? ba[k] >> 4 : 250);
-            if (k == 2)
-                f = f * (256 + f3a * 256 / 127) >> 8;
-            if (k == 1)
-                f = f * (256 + nas * 128 / 127) >> 8;
-            f = clamp(f * ratio >> 8, 60, 6500);
-            bw = clamp(bw * (160 - q) / 96, 20, 1500);
-            v[i].f[k] = f;
-            v[i].w[k] = bw / 4 + 2;
-        }
-        v[0].amp = v[1].amp = amp;
-    }
-    ux_ground_ramp(x0 - 6, 20, 232, 94, 7, T_SURF, ux_mix(c, T_BG, 84), 100);
-    cv_rect(x0 - 6, base + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));
-    gw_plot(voice_env, &v[0], voice_env, &v[1], x0, w, base, 128, base, c,
-            ux_mix(T_SURF, c, 55), ux_mix(T_SURF, T_ACCENT, 28 + talk / 2));
-    for (i = 0; i < (breath + art) / 8; i++) {       /* the breath and the consonant's grains */
-        h = h * 1664525u + 1013904223u;
-        cv_rect(x0 + (int32_t)((h >> 20) % 208u), 28 + (int32_t)((h >> 9) & 63u), 1, 1, ux_mix(T_SURF, T_TEXT, 60));
     }
 }
 
