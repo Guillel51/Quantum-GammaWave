@@ -1145,6 +1145,15 @@ static __attribute__((noinline)) void gw_star(int32_t cx, int32_t cy, int32_t r,
  * background so they read behind the system rather than in it. Their terminator is their own phase,
  * not the star's -- a distant world is lit by a sun that is not on this screen. Called before the
  * orbits, so a path passes in front of them and the bay gains a front and a back. */
+static __attribute__((noinline)) int32_t gw_span_at(int32_t span, int32_t dy, int32_t r)
+{
+    while (span > 0 && span * span + dy * dy > r * r)
+        span--;
+    while (span < r && (span + 1) * (span + 1) + dy * dy <= r * r)
+        span++;
+    return span;
+}
+
 static __attribute__((noinline)) void gw_far_world(int32_t cx, int32_t cy, int32_t r, uint32_t tm, int32_t rate, int32_t heat, int ring)
 {
     int32_t dy, span = 0;
@@ -1154,10 +1163,7 @@ static __attribute__((noinline)) void gw_far_world(int32_t cx, int32_t cy, int32
         gw_ring_clip(cx, cy, r + 2, (r + 2) / 3, ux_mix(T_BG, bg_col(heat + 20), 60), 0);
     for (dy = -r; dy <= r; dy++) {
         int32_t q;
-        while (span > 0 && span * span + dy * dy > r * r)
-            span--;
-        while (span < r && (span + 1) * (span + 1) + dy * dy <= r * r)
-            span++;
+        span = gw_span_at(span, dy, r);
         q = -span + (2 * span * ph) / 32768;               /* its own terminator */
         if (r <= 2) {                                  /* too small to carry a phase: a mote, one tone */
             sys_rect(cx - span, cy + dy, 2 * span + 1, 1, lit);
@@ -1688,13 +1694,7 @@ static __attribute__((noinline)) void gw_deep_body(int32_t cx, int32_t cy, int32
     /* (v2.42.31) one pass from the top to the bottom: the upper half grows the row's half-width, the lower half
      * shrinks it, and the row, its belts and its craters are drawn once. Two mirrored loops held the same body twice. */
     for (dy = -r; dy <= r; dy++) {
-        if (dy <= 0) {
-            while (span < r && (span + 1) * (span + 1) + dy * dy <= r * r)
-                span++;
-        } else {
-            while (span > 0 && span * span + dy * dy > r * r)
-                span--;
-        }
+        span = gw_span_at(span, dy, r);
         gw_deep_row(cx, cy + dy, span, ph, lit, shade, edge);
         if (span > 2 && kind == 1 && (dy == -(r / 3) || dy == r / 3))
             cv_rect(cx - span + 1, cy + dy, 2 * span - 1, 1, shade);
@@ -1848,10 +1848,7 @@ static __attribute__((noinline)) void gw_viz_world(uint16_t page, int32_t cx, in
         gw_ring_tab(cx, cy, r + 3, (r + 3) / 3, edge, 0);
     for (dy = -r; dy <= r; dy++) {
         int32_t q;
-        while (span > 0 && span * span + dy * dy > r * r)
-            span--;
-        while (span < r && (span + 1) * (span + 1) + dy * dy <= r * r)
-            span++;
+        span = gw_span_at(span, dy, r);
         if (!span)
             continue;
         span_any = 1;
