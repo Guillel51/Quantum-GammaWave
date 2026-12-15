@@ -6803,7 +6803,3 @@ gr_done:;
         graph_preset_pop_in_panel();                /* (v1.7.20) into the panel: one send per row */
     cv_blit(0, graph_y());
 }
- if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u)
-        graph_preset_pop_in_panel();                /* (v1.7.20) into the panel: one send per row */
-    cv_blit(0, graph_y());
-}
