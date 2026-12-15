@@ -3397,6 +3397,9 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         cv_text(x - 6, base + 4, &AF_S, b, T_DIM);
     }
     /* each partial: the 3-D tower, its height the level the voice plays now (the decay left scales it) */
+    /* each partial and the phase rail under it: one lit cell per partial in the sum, the marker at its phase 0..255.
+     * (FASE RECURSOS, 2026-12-15) the rail rides the tower's own loop: the tower stands at base 82 and the rail at
+     * 100, so the order of the fills inside one k cannot change a pixel. */
     for (k = 0; k < 8; k++) {
         int32_t h = g[k] * 52 / mx;
         if (h)
@@ -3405,13 +3408,11 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
             h = h * (dk[k] + 4) / 131;
         if (in[k] && h)
             pg_tower(pos[k], base, 11, h, hot ? T_ACCENT : c);
-    }
-    /* the phase rail under the towers: one lit cell per partial in the sum, the marker at its phase 0..255 */
-    for (k = 0; k < 8; k++)
         if (in[k]) {
             cv_rect(pos[k], 100, 11, 4, ux_mix(T_SURF, c, 40));
             cv_rect(pos[k] + ph[k] * 9 / 256, 100, 2, 4, c);
         }
+    }
     str_cpy(b, "TILT ", sizeof b);
     fmt_int(b + 5, tilt);
     cv_text(14, 109, &AF_S, b, tilt ? T_TEXT : T_DIM);
@@ -3686,7 +3687,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
     cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
     for (k = 0; k < 9; k++) {
-        int32_t x = x0 + k * pitch, lv = drw_level(t->p, (uint32_t)k);
+        int32_t x = x0 + k * pitch, lv = g[k] >> 12;
         int32_t h = wh_hgt(g[k], 42), ing = k < 2 ? hot && ui.hot_col == 0u : k < 4 ? hot && ui.hot_col == 1u
                                                 : hot && ui.hot_col == 2u;
         uint16_t col = ing ? T_ACCENT : c;
@@ -6654,7 +6655,7 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
     cv_rect(x0, fl + 1, 217, 1, T_RAISE);
     if (res > 2) {                                  /* the corner: a lit wall on the floor, taller and brighter with
                                                      * RES, at the frequency CUT puts it */
-        int32_t xc = x0 + clamp(32 + cut * 960 / 127, 0, 1024) * 216 / 1024, hh = 4 + res * 26 / 127;
+        int32_t xc = x0 + clamp(k, 0, 1024) * 216 / 1024, hh = 4 + res * 26 / 127;
         cv_rect(xc, fl - hh, 5, hh, ux_mix(T_BG, T_ACCENT, 40 + res * 45 / 127));
         cv_rect(xc, fl - hh, 5, 1, ux_mix(T_ACCENT, T_TEXT, 45));
     }
