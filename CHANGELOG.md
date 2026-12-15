@@ -1,6 +1,8 @@
-## v3.4.34 — ADDTV 1/9-3/9: parciales en 3D, fase y decaimiento vivos, activos en la suma; cada encoder cambia el dibujo (ui_render --addtv); graph (the pages) 116 988/117 000 y engines 160 B declarados
+## v3.4.34 — ADDTV 1/9-3/9 y LOFI TONE 2/8 + CHAR 3/8 renovados; cada encoder de ADDTV cambia el dibujo; graph (the pages) 116 992/117 000
 
-ADDTV 1/9-3/9: parciales en 3D, fase y decaimiento vivos, activos en la suma; cada encoder cambia el dibujo (ui_render --addtv); graph (the pages) 116 988/117 000 y engines 160 B declarados
+ADDTV 1/9-3/9: parciales en 3D, fase y decaimiento vivos, activos en la suma; cada encoder cambia el dibujo (ui_render --addtv); engines 160 B declarados.
+
+LOFI 2/8 TONE y 3/8 CHAR: la onda de TONE (pliegue de lofi_bend, wobble de VIB, drift de MOTN y XOR de MASK) y la escalera de CHAR (ocho peldaños de BITS+, pasos de RATE+) tienen cuerpo propio; la palabra de MASK se dibuja como sus seis bits; pg_head sube el título y los valores y baja la regla para no tapar letras. 1/8 CHIP se revisó sin cambios. HOST x86: 0 avisos de lint; target build de CI: graph (the pages) 116 992 / 117 000 (8 libres).
 
 ## v3.4.33 — NOISE MOVE y CHAR con dibujo propio en EDIT; xip_snapshot y baseline de pixeles al dia; auditoria de recursos XIP/RAM
 
