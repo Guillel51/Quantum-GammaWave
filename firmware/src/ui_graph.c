@@ -15,7 +15,7 @@
  * is a multiply-high and a shift with the sign fix, some 24 B at each site; here it is
  * once, and the call is the rest. */
 static __attribute__((noinline)) int32_t pct127(int32_t v) { return v * 100 / 127; }
-static int32_t pct_r(int32_t v) { return (clamp(v, 0, 127) * 100 + 63) / 127; }
+static __attribute__((noinline)) int32_t pct_r(int32_t v) { return (clamp(v, 0, 127) * 100 + 63) / 127; }
 
 static __attribute__((noinline)) void cv_gauge(int32_t x, int32_t y, int32_t w, int32_t h,
                                                int32_t v, int32_t max, uint16_t track, uint16_t fill)
@@ -134,7 +134,7 @@ static uint16_t qz_ink(const qz_t *q, int32_t k)
  * layers they stand behind the front one, and each of them spans a fraction of the panel (`sy`): that fraction is the
  * depth it sits at, so the ink fades in the same order the layers recede -- the near one still reads, the far one is
  * a shade above the page's ground. */
-static uint16_t qz_back_ink(uint16_t ink, int32_t sy)
+static __attribute__((noinline)) uint16_t qz_back_ink(uint16_t ink, int32_t sy)
 {
     int32_t pct = 46 + (sy - 700) * 40 / 300;       /* sy 760 -> 54 %, 880 -> 70 %, 1000 -> 86 % */
     return ux_mix(T_BG, ink, pct < 18 ? 18 : (pct > 94 ? 94 : pct));
@@ -1455,7 +1455,7 @@ static void pr_follow(const track_t *t)
 }
 static int32_t pr_row_y(int32_t n) { return PR_Y0 + ((int32_t)proll.lo + PR_ROWS - 1 - n) * PR_RH; }
 /* a bar w px wide in `hits` equal parts, 1 px apart (a RATCH step; 1: the bar) */
-static void pr_split(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t hits)
+static __attribute__((noinline)) void pr_split(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t hits)
 {
     int32_t k, pw = (w - (int32_t)hits + 1) / (int32_t)hits;
     if (hits < 2u) {
@@ -1467,7 +1467,7 @@ static void pr_split(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uin
 }
 /* the bars of step s in column x (in its RATCH parts, hits; a TIE's carried bars: 1): a 1 px edge mark for a note
  * out of view; first: row y of the step's first note */
-static void pr_bars(const step_t *st, int32_t x, int32_t w, uint16_t c, int acc_all, int32_t *first, uint32_t hits)
+static __attribute__((noinline)) void pr_bars(const step_t *st, int32_t x, int32_t w, uint16_t c, int acc_all, int32_t *first, uint32_t hits)
 {
     uint32_t j;
     int32_t ybot = PR_Y0 + PR_ROWS * PR_RH;
