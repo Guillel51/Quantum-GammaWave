@@ -3377,24 +3377,10 @@ static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq, int32_t *pr)
 }
 #define AG_C4 345                        /* C4 on the filter's axis: 0..1000 over CUT 0..127 (30 Hz .. 16 kHz) */
 #define AG_OCT 110                       /* one octave on that axis */
-/* (FASE 4/9) THE LIVE RAIL UNDER THE PARTIALS: one cell per partial, lined up with its tower. A partial that is
- * in the sum carries a lit cell with a marker at its phase (0..255); one the sum does not carry keeps only the
- * dim floor of its cell. x[k] is the tower's left edge, in[k] 1 when the partial is in the sum, ph[k] its phase. */
-static void ag_rail(const int32_t *x, const int32_t *ph, const int32_t *in, int32_t y, uint16_t c)
-{
-    int32_t k;
-    for (k = 0; k < 8; k++) {
-        if (!in[k])
-            continue;
-        cv_rect(x[k], y, 11, 4, ux_mix(T_SURF, c, 40));
-        cv_rect(x[k] + ph[k] * 9 / 256, y, 2, 4, c);
-    }
-}
 /* PARTIAL: the sum's eight partials as 3-D towers on the frequency axis (log: STRETCH pulls them apart where they
- * really sit), each with the ghost of its level after 0.8 s of DECAY behind and, while a key sounds it, the height
- * the voice plays now. The rail under them puts each partial's phase in its place: lit for the partials the sum
- * carries, dim for the ones it does not (the header counts them). x is FREQUENCY so a bell's eighth partial is
- * seen to leave the octave it belongs to. */
+ * really sit), their height the level the voice plays now (the decay left lowers them while a key sounds); the
+ * rail under them puts each partial's phase in its place, lit for the partials the sum carries (the header counts
+ * them). x is FREQUENCY so a bell's eighth partial is seen to leave the octave it belongs to. */
 static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t c)
 {
     int32_t k, x0 = 18, span = 172, base = 82, g[8], rq[8], pos[8], ph[8], dk[8], in[8], mx, pr, act = 0, live;
@@ -3432,8 +3418,12 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         if (in[k] && h)
             pg_tower(pos[k], base, 11, h, hot ? T_ACCENT : c);
     }
-    ag_rail(pos, ph, in, 100, c);
-    cv_text_r(228, 99, &AF_S, "PHASE", T_DIM, T_SURF);
+    /* the phase rail under the towers: one lit cell per partial in the sum, the marker at its phase 0..255 */
+    for (k = 0; k < 8; k++)
+        if (in[k]) {
+            cv_rect(pos[k], 100, 11, 4, ux_mix(T_SURF, c, 40));
+            cv_rect(pos[k] + ph[k] * 9 / 256, 100, 2, 4, c);
+        }
     str_cpy(b, "TILT ", sizeof b);
     fmt_int(b + 5, tilt);
     cv_text(14, 109, &AF_S, b, tilt ? T_TEXT : T_DIM);
