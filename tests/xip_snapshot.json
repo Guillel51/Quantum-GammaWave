@@ -1,7 +1,7 @@
 {
  "sections": {
   ".boot_blob": 2536,
-  ".bss": 90700,
+  ".bss": 88748,
   ".c1_stacks": 7168,
   ".c1_text": 148,
   ".data": 852,
@@ -12,9 +12,9 @@
   ".ram_text": 3792,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 38790,
-  ".symtab": 55824,
-  ".text": 575068,
+  ".strtab": 38853,
+  ".symtab": 55888,
+  ".text": 575572,
   "NULL": 0
  },
  "symbols": {
@@ -634,10 +634,6 @@
    "kind": "OBJECT",
    "size": 86
   },
-  "DM_PAT_B": {
-   "kind": "OBJECT",
-   "size": 928
-  },
   "DRUM_GM": {
    "kind": "OBJECT",
    "size": 94
@@ -886,10 +882,6 @@
    "kind": "OBJECT",
    "size": 33
   },
-  "FM6_FACTORY_B": {
-   "kind": "OBJECT",
-   "size": 1024
-  },
   "FM6_FINE": {
    "kind": "OBJECT",
    "size": 400
@@ -921,10 +913,6 @@
   "FM6_PRESETS": {
    "kind": "OBJECT",
    "size": 74
-  },
-  "FM6_ROMBANK_B": {
-   "kind": "OBJECT",
-   "size": 1408
   },
   "FM6_STATICS": {
    "kind": "OBJECT",
@@ -1273,6 +1261,14 @@
   "LY_SEQ": {
    "kind": "OBJECT",
    "size": 12
+  },
+  "LZ4_ARENA_CLEN": {
+   "kind": "OBJECT",
+   "size": 6
+  },
+  "LZ4_ARENA_OFF": {
+   "kind": "OBJECT",
+   "size": 6
   },
   "LZ4_TAB_BLOB": {
    "kind": "OBJECT",
@@ -4340,7 +4336,7 @@
   },
   "ed_handle": {
    "kind": "FUNC",
-   "size": 9394
+   "size": 9410
   },
   "ed_handle.CAP_B": {
    "kind": "OBJECT",
@@ -5288,7 +5284,7 @@
   },
   "fm6_adopt": {
    "kind": "FUNC",
-   "size": 164
+   "size": 170
   },
   "fm6_bank_read": {
    "kind": "OBJECT",
@@ -5360,7 +5356,7 @@
   },
   "fm6_load_slot": {
    "kind": "FUNC",
-   "size": 128
+   "size": 134
   },
   "fm6_mant": {
    "kind": "FUNC",
@@ -5588,7 +5584,7 @@
   },
   "fvb_rom_read": {
    "kind": "FUNC",
-   "size": 34
+   "size": 38
   },
   "fvb_stage": {
    "kind": "FUNC",
@@ -5984,7 +5980,7 @@
   },
   "gen_drums": {
    "kind": "FUNC",
-   "size": 2908
+   "size": 2928
   },
   "gen_drums.OFF": {
    "kind": "OBJECT",
@@ -6460,7 +6456,11 @@
   },
   "graph_colony": {
    "kind": "FUNC",
-   "size": 646
+   "size": 986
+  },
+  "graph_colony.XL": {
+   "kind": "OBJECT",
+   "size": 40
   },
   "graph_comp": {
    "kind": "FUNC",
@@ -6708,7 +6708,11 @@
   },
   "graph_noise": {
    "kind": "FUNC",
-   "size": 556
+   "size": 534
+  },
+  "graph_noise.NSRC": {
+   "kind": "OBJECT",
+   "size": 70
   },
   "graph_noise_tail": {
    "kind": "FUNC",
@@ -6968,7 +6972,7 @@
   },
   "gw_body_react": {
    "kind": "FUNC",
-   "size": 1470
+   "size": 1490
   },
   "gw_body_sel": {
    "kind": "FUNC",
@@ -6976,7 +6980,7 @@
   },
   "gw_deep_body": {
    "kind": "FUNC",
-   "size": 120
+   "size": 80
   },
   "gw_deep_row": {
    "kind": "FUNC",
@@ -7004,7 +7008,7 @@
   },
   "gw_draw_system": {
    "kind": "FUNC",
-   "size": 3478
+   "size": 3538
   },
   "gw_draw_system.DY": {
    "kind": "OBJECT",
@@ -7092,7 +7096,7 @@
   },
   "gw_far_world": {
    "kind": "FUNC",
-   "size": 156
+   "size": 120
   },
   "gw_filter_resp_y": {
    "kind": "FUNC",
@@ -7160,11 +7164,7 @@
   },
   "gw_ring": {
    "kind": "FUNC",
-   "size": 156
-  },
-  "gw_ring_semi": {
-   "kind": "FUNC",
-   "size": 122
+   "size": 210
   },
   "gw_segbar": {
    "kind": "FUNC",
@@ -7174,13 +7174,17 @@
    "kind": "FUNC",
    "size": 26
   },
+  "gw_span_at": {
+   "kind": "FUNC",
+   "size": 50
+  },
   "gw_sphere": {
    "kind": "FUNC",
-   "size": 2050
+   "size": 2054
   },
   "gw_star": {
    "kind": "FUNC",
-   "size": 732
+   "size": 736
   },
   "gw_trk_cut": {
    "kind": "FUNC",
@@ -7188,7 +7192,7 @@
   },
   "gw_viz_deep": {
    "kind": "FUNC",
-   "size": 800
+   "size": 816
   },
   "gw_viz_milky": {
    "kind": "FUNC",
@@ -7220,7 +7224,7 @@
   },
   "gw_viz_world": {
    "kind": "FUNC",
-   "size": 1384
+   "size": 1380
   },
   "gw_wraith_glyph": {
    "kind": "FUNC",
@@ -7870,6 +7874,18 @@
    "kind": "OBJECT",
    "size": 48
   },
+  "lz4_arena": {
+   "kind": "OBJECT",
+   "size": 1408
+  },
+  "lz4_arena_get": {
+   "kind": "FUNC",
+   "size": 66
+  },
+  "lz4_arena_has": {
+   "kind": "OBJECT",
+   "size": 1
+  },
   "lz4_boot_expand": {
    "kind": "FUNC",
    "size": 4
@@ -7884,7 +7900,7 @@
   },
   "lz4_tables_init": {
    "kind": "FUNC",
-   "size": 214
+   "size": 158
   },
   "lz4_tables_need": {
    "kind": "FUNC",
@@ -12312,7 +12328,7 @@
   },
   "up_load": {
    "kind": "FUNC",
-   "size": 424
+   "size": 430
   },
   "up_migrate": {
    "kind": "FUNC",
