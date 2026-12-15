@@ -219,10 +219,9 @@ static __attribute__((noinline)) void gw_oct_panel(int32_t x, int32_t y, int32_t
         for (i = 0; i < r; i++) {
             int32_t s = i + j;
             if (s >= r) {
-                cv_pset(x + i, y + j, s == r ? brd : fill);
-                cv_pset(x + w - 1 - i, y + j, s == r ? brd : fill);
-                cv_pset(x + i, y + h - 1 - j, s == r ? brd : fill);
-                cv_pset(x + w - 1 - i, y + h - 1 - j, s == r ? brd : fill);
+                int32_t q;
+                for (q = 0; q < 4; q++)
+                    cv_pset(x + (q & 1 ? w - 1 - i : i), y + (q & 2 ? h - 1 - j : j), s == r ? brd : fill);
             }
         }
     cv_bevel(x + r, y, w - 2 * r, h, brd, brd);
@@ -1111,10 +1110,9 @@ static __attribute__((noinline)) void gw_star(int32_t cx, int32_t cy, int32_t r,
         int32_t sp = 3 + en / 60 + big / 100, s;
         for (s = 1; s <= sp; s++) {
             uint16_t sc = ux_mix(T_BG, bg_col(246), 170 - s * 24);
-            sys_pset(cx + r + 1 + s, cy, sc);
-            sys_pset(cx - r - 1 - s, cy, sc);
-            sys_pset(cx, cy + r + 1 + s, sc);
-            sys_pset(cx, cy - r - 1 - s, sc);
+            int32_t q, d = r + 1 + s;
+            for (q = 0; q < 4; q++)
+                sys_pset(cx + (q == 0 ? d : q == 1 ? -d : 0), cy + (q == 2 ? d : q == 3 ? -d : 0), sc);
         }
     }
     /* (7.4) THE STAR ANSWERS THE WAY A WORLD DOES. The touch's ring -- gw_body_sel's expanding ellipse -- leaves the

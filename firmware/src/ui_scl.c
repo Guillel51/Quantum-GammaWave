@@ -334,10 +334,11 @@ static void scl_pkey(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t face, 
     }
     cv_rect(x, y + 2, 2, h - 4, face);
     cv_rect(x + w - 2, y + 2, 2, h - 4, face);
-    cv_pset(x + 1, y + 1, brd);
-    cv_pset(x + w - 2, y + 1, brd);
-    cv_pset(x + 1, y + h - 2, brd);
-    cv_pset(x + w - 2, y + h - 2, brd);
+    {
+        int32_t q;
+        for (q = 0; q < 4; q++)
+            cv_pset(x + (q & 1 ? w - 2 : 1), y + (q & 2 ? h - 2 : 1), brd);
+    }
     cv_rect(x + 2, y, w - 4, 1, ux_mix(brd, face, 60));
     cv_rect(x + 1, y + h - 1, w - 2, 1, brd);
     cv_rect(x, y + 2, 1, h - 4, brd);

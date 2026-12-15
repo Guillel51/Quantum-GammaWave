@@ -3377,17 +3377,41 @@ static int32_t ag_spec(const track_t *t, int32_t *g, int32_t *rq, int32_t *pr)
 }
 #define AG_C4 345                        /* C4 on the filter's axis: 0..1000 over CUT 0..127 (30 Hz .. 16 kHz) */
 #define AG_OCT 110                       /* one octave on that axis */
-/* PARTIAL: the spectrum, and the three shapes that move it. x is FREQUENCY (log): STRETCH pulls the partials
- * apart where they really sit, so a bell's eighth partial is seen to leave the octave it belongs to. */
+/* (FASE 4/9) THE LIVE RAIL UNDER THE PARTIALS: one cell per partial, lined up with its tower. A partial that is
+ * in the sum carries a lit cell with a marker at its phase (0..255); one the sum does not carry keeps only the
+ * dim floor of its cell. x[k] is the tower's left edge, in[k] 1 when the partial is in the sum, ph[k] its phase. */
+static void ag_rail(const int32_t *x, const int32_t *ph, const int32_t *in, int32_t y, uint16_t c)
+{
+    int32_t k;
+    for (k = 0; k < 8; k++) {
+        cv_rect(x[k], y, 11, 4, in[k] ? ux_mix(T_SURF, c, 40) : ux_mix(T_SURF, T_BG, 60));
+        if (in[k])
+            cv_rect(x[k] + ph[k] * 9 / 256, y, 2, 4, c);
+    }
+}
+/* PARTIAL: the sum's eight partials as 3-D towers on the frequency axis (log: STRETCH pulls them apart where they
+ * really sit), each with the ghost of its level after 0.8 s of DECAY behind and, while a key sounds it, the height
+ * the voice plays now. The rail under them puts each partial's phase in its place: lit for the partials the sum
+ * carries, dim for the ones it does not (the header counts them). x is FREQUENCY so a bell's eighth partial is
+ * seen to leave the octave it belongs to. */
 static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t c)
 {
-    int32_t k, x0 = 18, span = 202, base = 92, g[8], rq[8], pos[8], mx, prev = 0, pr;
+    int32_t k, x0 = 18, span = 172, base = 82, g[8], rq[8], pos[8], ph[8], dk[8], in[8], mx, pr, act = 0, live;
     int32_t tilt = p127(t->p[P_E1]) - 64, dec = p127(t->p[P_E2]);
     int hot = ui.hot_t && cur_page()->id[0] == P_E0;
     char b[24];
+    live = ad_live(t, ph, dk);
     mx = ag_spec(t, g, rq, &pr);
-    for (k = 0; k < 8; k++)
-        pos[k] = x0 + ag_lg2r(rq[k]) * span / 3166;
+    (void)pr;
+    for (k = 0; k < 8; k++) {
+        pos[k] = x0 + ag_lg2r(rq[k]) * span / 3166 - 5;
+        in[k] = g[k] > 0 && (live < 0 || dk[k] > 0);
+        act += in[k];
+    }
+    str_cpy(b, "SUM ", sizeof b);
+    fmt_int(b + 4, act);
+    str_cat(b, sizeof b, "/8");
+    pg_head("SPECTRUM", b, act ? T_THEME : T_DIM);
     /* the ruler: the octaves the partials would sit on if the spectrum were harmonic */
     cv_rect(x0 - 8, base + 1, span + 12, 1, T_RAISE);
     for (k = 1; k <= 3; k++) {
@@ -3397,69 +3421,63 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         str_cat(b, sizeof b, "x");
         cv_text(x - 6, base + 4, &AF_S, b, T_DIM);
     }
-    /* the spectrum after 0.8 s of DECAY, behind: what the ear hears once the strike has passed */
+    /* TILT: partial k is scaled by (1 + TILT * k / 32); the guide is that law across the eight of them */
+    if (tilt) {
+        int32_t q0 = clamp(1024 + tilt * 16, 96, 8192), q1 = clamp(1024 + tilt * 128, 96, 8192);
+        int32_t y0 = base - 8 - (q0 < 1024 ? q0 : 1024) * 46 / 1024;
+        int32_t y1 = base - 8 - (q1 < 1024 ? q1 : 1024) * 46 / 1024;
+        cv_line(PANEL_X0 + 2, y0, PANEL_X0 + PANEL_W - 2, y1, ux_mix(T_ACCENT, T_SURF, 45));
+    }
+    /* each partial: the empty slot, the ghost after 0.8 s of DECAY, and the 3-D tower the voice plays now */
     for (k = 0; k < 8; k++) {
-        int32_t h = g[k] * 60 / mx, d = dec * (k + 1) * 1103 / 32768, h2;
+        int32_t h = g[k] * 52 / mx, d = dec * (k + 1) * 1103 / 32768, h2;
         if (d > 32)
             d = 32;
         h = h < 3 && g[k] ? 3 : h;
         h2 = h * AG_DEC[d] >> 15;
-        ag_slot(pos[k] - 6, base - 60, 13, 60);
+        ag_slot(pos[k] - 1, base - 52, 13, 52);
         if (h2)
-            cv_rect(pos[k] - 5, base - h2, 11, h2, ux_mix(c, T_SURF, 62));
+            cv_rect(pos[k], base - h2, 11, h2, ux_mix(c, T_SURF, 62));
+        if (live >= 0)
+            h = h * (dk[k] + 4) / 131;
+        if (in[k] && h)
+            pg_tower(pos[k], base, 11, h, hot ? T_ACCENT : c);
     }
-    /* TILT: partial k is scaled by (1 + TILT * k / 32); the guide is that law across the eight of them */
-    {
-        int32_t q0 = clamp(1024 + tilt * 16, 96, 8192), q1 = clamp(1024 + tilt * 128, 96, 8192);
-        int32_t y0 = base - 8 - (q0 < 1024 ? q0 : 1024) * 46 / 1024;
-        int32_t y1 = base - 8 - (q1 < 1024 ? q1 : 1024) * 46 / 1024;
-        if (tilt)
-            cv_line(PANEL_X0 + 2, y0, PANEL_X0 + PANEL_W - 2, y1, ux_mix(T_ACCENT, T_SURF, 45));
-    }
-    /* the bars, their live gain (the envelope's head, which the decay moves per voice) and their tops joined */
-    for (k = 0; k < 8; k++) {
-        int32_t h = g[k] * 60 / mx;
-        if (g[k])
-            h = h < 3 ? 3 : h;
-        if (h)
-            ag_col(pos[k] - 5, base - h, 11, h, hot ? T_ACCENT : c, ux_mix(hot ? T_ACCENT : c, T_TEXT, 48));
-        if (k && h)
-            cv_line_t(pos[k - 1] - 5, base - (g[k - 1] * 60 / mx), pos[k] - 5, base - h, T_THEME, 1);
-        prev = h;
-    }
-    (void)prev;
-    cv_text(14, 5, &AF_S, "SPECTRUM", T_MID);
-    /* (ETAPA 8) the walked place, not the knob's */
-    cv_num_r(228, 5, &AF_S, pr * 100 / (127 * (AD_NP - 1)), 0, T_THEME, T_SURF);
+    ag_rail(pos, ph, in, 100, c);
+    cv_text_r(228, 99, &AF_S, "PHASE", T_DIM, T_SURF);
     str_cpy(b, "TILT ", sizeof b);
     fmt_int(b + 5, tilt);
-    cv_text(14, 107, &AF_S, b, tilt ? T_TEXT : T_DIM);
+    cv_text(14, 109, &AF_S, b, tilt ? T_TEXT : T_DIM);
     str_cpy(b, "DEC ", sizeof b);
     fmt_int(b + 4, pct127(dec));
     str_cat(b, sizeof b, "%");
-    cv_text(76, 107, &AF_S, b, dec ? T_TEXT : T_DIM);
+    cv_text(76, 109, &AF_S, b, dec ? T_TEXT : T_DIM);
     str_cpy(b, "STR ", sizeof b);
     fmt_int(b + 4, pct127(p127(t->p[P_E3])));
     str_cat(b, sizeof b, "%");
-    cv_text_r(228, 107, &AF_S, b, t->p[P_E3] ? T_TEXT : T_DIM, T_SURF);
-
+    cv_text_r(228, 109, &AF_S, b, t->p[P_E3] ? T_TEXT : T_DIM, T_SURF);
 }
 /* TONE: the same eight partials on the FILTER's axis -- where each one sits at C4, and the 2-pole low-pass the
  * engine runs over them -- with DRIVE's transfer curve and SUB in the corner. */
 static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
 {
-    int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], mx, cut = p127(t->p[P_E4]);
+    int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], ph[8], dk[8], in[8], xs[8], mx, cut = p127(t->p[P_E4]), live;
     int32_t res = p127(t->p[P_E5]), drv = p127(t->p[P_E6]);
     int32_t sub = p127(t->p[P_E7]), uc = 40 + cut * 920 / 127, x, px = 0, py = 0, pr;
     int hot = ui.hot_t && cur_page()->id[0] == P_E4;
     char b[24];
+    live = ad_live(t, ph, dk);
     mx = ag_spec(t, g, rq, &pr);
     (void)pr;
-    for (k = 0; k < 8; k++) {                        /* the partial, where it lands on the cutoff's axis */
+    for (k = 0; k < 8; k++) {                        /* the partial on the cutoff's axis, a 3-D tower */
         int32_t u = AG_C4 + ag_lg2r(rq[k]) * AG_OCT / 1024, h = g[k] * 44 / mx;
         int32_t xc = x0 + clamp(u, 0, 1000) * (w - 1) / 1000;
-        if (h)
-            ag_col(xc - 3, base - h, 6, h, ux_mix(c, T_SURF, 45), ux_mix(c, T_SURF, 20));
+        in[k] = g[k] > 0 && (live < 0 || dk[k] > 0);
+        xs[k] = xc - 5;
+        if (live >= 0)
+            h = h * (dk[k] + 4) / 131;
+        if (in[k] && h)
+            pg_tower(xc - 3, base, 6, h, ux_mix(c, T_SURF, 35));
     }
     /* (FASE 6 2026-12-02) THE RESPONSE IS A SURFACE, NOT A LINE. A 2 px stroke said where the filter cuts and
      * nothing about what it does to the sound between the partials; the area under it is the pass band, so it is
@@ -3497,6 +3515,8 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
             for (x = xb; x < x0 + w; x += 2)
                 cv_rect(x, base - 44, 1, 43, T_GRID);
     }
+    ag_rail(xs, ph, in, 92, c);                      /* (FASE 4/9) the partials' phase, lit for those in the sum */
+    cv_text_r(228, 92, &AF_S, "PHASE", T_DIM, T_SURF);
     /* DRIVE: the curve the engine runs over the sum (softclip), and SUB's level under it */
     {
         int32_t dx = 194, dy = 26, dw = 34, dh = 30, i;
@@ -3526,7 +3546,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
 {
     uint32_t k, part = (uint32_t)(t - trk) % NPART;
-    int32_t ru = xamt(t->p, 1);
+    int32_t ru = xamt(t->p, 1), ev = xamt(t->p, 0);
     int32_t g[8], rq[8], cx, prw;
     /* (3.3.41) ag_spec() RETURNS THE PEAK it just walked: mx is its result, not a second search over g[].
      * This function threw it away and recomputed the same maximum in its own eight-step loop. */
@@ -3560,6 +3580,13 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     fmt_int(b, prw * 100 / (127 * (AD_NP - 1)));
     cv_text(14, 5, &AF_S, "EVOLVE ROAD", T_MID);
     cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
+    /* (FASE 4/9) EVOLVE's reach: the place SPECTR names, +- the walk's own amplitude (sine_i x ev / 2^14), drawn
+     * under the road so the knob has a size on the page even while the walk's phase is still */
+    if (ev) {
+        int32_t p0 = p127(t->p[P_E0]) * (AD_NP - 1), rch = ev * 2;
+        int32_t lo = p0 - rch < 0 ? 0 : p0 - rch, hi = p0 + rch > 127 * (AD_NP - 1) ? 127 * (AD_NP - 1) : p0 + rch;
+        cv_rect(22 + lo * 27 / 127, 45, (hi - lo) * 27 / 127 + 1, 3, ux_mix(T_SURF, c, 45));
+    }
     /* RULE: the generated profile against what the engine plays (the blend's two ends) */
     {
         int32_t row = ru ? (int32_t)ad_rule_row((uint32_t)t->p[P_E0] * 8u + part) : 0;
@@ -3582,13 +3609,14 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
         cv_text(14, 80, &AF_S, ru ? "RULE" : "RULE OFF", ru ? T_TEXT : T_DIM);
         cv_num_r(228, 80, &AF_S, pct127(ru), 0, ru ? T_THEME : T_DIM, T_SURF);
     }
-    /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7) */
+    /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7), as 3-D towers; the partial
+     * in the sum is lit, the one the profile leaves silent stays dim */
     cv_text(14, 96, &AF_S, "DRAW", T_MID);
     for (k = 0; k < 8; k++) {
         int32_t x2 = 62 + (int32_t)k * 20, lv = p127(t->p[P_LN0 + (int16_t)k]);
-        cv_rect(x2, 96, 14, 10, ux_mix(T_SURF, T_BG, 30));
+        ag_slot(x2 - 1, 96, 16, 12);
         if (lv)
-            cv_rect(x2, 96, lv * 14 / 127, 10, lv == 127 ? ux_mix(c, T_SURF, 45) : c);
+            pg_tower(x2, 107, 14, lv >= 127 ? 10 : lv * 10 / 127, g[k] ? c : ux_mix(c, T_SURF, 60));
     }
 }
 /* (v3.4.17) ONE PAGE DISPATCH FOR TWO ENGINES. ADDITIVE and WHEEL choose their page the same way -- CHARACTER,
@@ -3847,10 +3875,12 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
              * noise beside it; with a lit cap they read as what they are -- the neighbours' own energy arriving
              * here -- and the tower's own gradient stays the brightest thing in the row. */
             uint16_t lc = ux_mix(c, T_SURF, 55);
-            cv_rect(x - 7, base - lobe, 2, lobe, lc);
-            cv_rect(x + 11, base - lobe, 2, lobe, lc);
-            cv_rect(x - 7, base - lobe, 2, 1, ux_mix(lc, T_TEXT, 55));
-            cv_rect(x + 11, base - lobe, 2, 1, ux_mix(lc, T_TEXT, 55));
+            int32_t e;
+            for (e = 0; e < 2; e++) {
+                int32_t lx = x + (e ? 11 : -7);
+                cv_rect(lx, base - lobe, 2, lobe, lc);
+                cv_rect(lx, base - lobe, 2, 1, ux_mix(lc, T_TEXT, 55));
+            }
         }
         cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
     }
@@ -4481,8 +4511,10 @@ static uint32_t graph_signature(void)
                                                      * rotors turn while the page is up, and neither is a track
                                                      * parameter -- the phases are the DSP's, so they are hashed */
         uint32_t en = t->eng_req % NENGINES;
-        if (en == ENGI_ADDITIVE)
+        if (en == ENGI_ADDITIVE) {
             h ^= (uint32_t)(ad_t[(uint32_t)(t - trk) % NPART].eph >> 14) * 2654435761u;
+            h ^= ad_live_sig(t) * 1299709u;          /* (FASE 4/9) the voice's phases and decay, while it sounds */
+        }
         /* (FASE 2) WHEEL's pages no longer draw any live phase: page 1's bars are the registration's own gains and
          * page 2's rotors are still, so hashing drw_t[].rph here only forced a full redraw every frame -- the
          * flicker the owner reported. Its knobs are already in the t->p[] loop above. */

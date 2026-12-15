@@ -3432,6 +3432,122 @@ static int editsquare_main(void)
     printf("editsquare: %u FILTER pages, %u with a white slab\n", pages, bad);
     return bad ? 1 : 0;
 }
+/* (FASE 4/9) ADDTV's three EDIT pages answer every encoder, and the live voice's phase and decay reach the page.
+ * Walks EDIT 1..3 of ADDITIVE: for each knob its page owns, every value is drawn and the panel hashed; the knob
+ * passes when the frame changes. DRAW's eight levels are tried on CHAR the same way. Then a voice is put sounding
+ * with phases and decay-left set by hand: PARTIAL and TONE must change when they change. Host x86: the target ELF
+ * is measured by target build. */
+static uint32_t addtv_hash(void)
+{
+    uint32_t x, y, h = 2166136261u;
+    int32_t y0 = (int32_t)graph_y(), y1 = y0 + (int32_t)graph_h();
+    for (y = (uint32_t)y0; y < (uint32_t)y1; y++)
+        for (x = PANEL_X0; x < PANEL_X0 + PANEL_W; x++)
+            h = (h ^ host_screen[y * 240u + x]) * 16777619u;
+    return h;
+}
+static uint32_t addtv_frame(void)
+{
+    ui.force = 1;
+    ui.hot_t = 0;
+    draw(-1);
+    return addtv_hash();
+}
+static int addtv_main(void)
+{
+    static const char *const PG[3] = {"PARTIAL", "TONE", "CHAR"};
+    uint32_t bad = 0;
+    int k;
+    state();
+    pal(UI_QUANTUM_INDEX);
+    for (k = 0; k < 3; k++) {
+        int c;
+        if (ed_goto(ENGI_ADDITIVE, k) < 0) {
+            printf("addtv: page %d missing\n", k + 1);
+            bad++;
+            continue;
+        }
+        for (c = 0; c < 4; c++) {
+            int16_t *vp = 0;
+            const param_desc_t *d = page_desc(cur_page(), c, &vp);
+            uint32_t h0, h1, diff = 0, n = 0;
+            int32_t v;
+            int16_t v0;
+            if (!d || !d->label || d->label[0] == '-')
+                continue;
+            v0 = *vp;
+            *vp = 0;
+            h0 = addtv_frame();
+            for (v = d->min; v <= d->max; v++) {
+                *vp = (int16_t)v;
+                h1 = addtv_frame();
+                n++;
+                if (h1 != h0)
+                    diff++;
+            }
+            *vp = v0;
+            printf("addtv: %s/%s: %u of %u values change the panel  %s\n", PG[k], d->label, diff, n, diff ? "ok" : "FAIL");
+            if (!diff)
+                bad++;
+        }
+    }
+    if (ed_goto(ENGI_ADDITIVE, 2) >= 0) {
+        int j;
+        for (j = 0; j < 8; j++) {
+            int16_t *vp = &TSEL->p[P_LN0 + j], v0 = *vp;
+            uint32_t h0, h1, diff = 0;
+            int32_t v;
+            *vp = 0;
+            h0 = addtv_frame();
+            for (v = 1; v <= 127; v++) {
+                *vp = (int16_t)v;
+                h1 = addtv_frame();
+                if (h1 != h0)
+                    diff++;
+            }
+            *vp = v0;
+            printf("addtv: CHAR/DRAW%d: %u of 127 values change the panel  %s\n", j + 1, diff, diff ? "ok" : "FAIL");
+            if (!diff)
+                bad++;
+        }
+    }
+    {   /* the live voice: phases and decay left reach PARTIAL and TONE */
+        int32_t ph[8], dk[8];
+        voice_t *v = &vpool[0];
+        uint32_t h0, h1;
+        TSEL->vidx[0] = 0;
+        for (k = 1; k < NVOICE; k++)
+            TSEL->vidx[k] = VDEAD;
+        v->active = 1;
+        v->note = 60;
+        add_note_on(TSEL, v);
+        for (k = 0; k < 8; k++) {
+            ad_slot(0)->ph[k] = (uint32_t)k << 29;
+            ad_slot(0)->dk[k] = 65535;
+        }
+        if (ad_live(TSEL, ph, dk) < 0 || ph[1] != 32 || dk[0] != 127) {
+            printf("addtv: ad_live reads the voice  FAIL\n");
+            bad++;
+        } else
+            printf("addtv: ad_live reads the voice: ph[1] %d, dk[0] %d  ok\n", (int)ph[1], (int)dk[0]);
+        for (k = 0; k < 2; k++) {
+            ed_goto(ENGI_ADDITIVE, k);
+            h0 = addtv_frame();
+            ad_slot(0)->ph[2] = 0x20000000u;
+            ad_slot(0)->dk[0] = 0;
+            h1 = addtv_frame();
+            printf("addtv: %s answers a phase and a decay change  %s\n", PG[k], h1 == h0 ? "FAIL" : "ok");
+            if (h1 == h0)
+                bad++;
+            ad_slot(0)->ph[2] = 0;
+            ad_slot(0)->dk[0] = 65535;
+        }
+        v->active = 0;
+        TSEL->vidx[0] = VDEAD;
+    }
+    printf("addtv: %s\n", bad ? "FAIL" : "ok");
+    return bad ? 1 : 0;
+}
 static int editpages_main(int argc, char **argv)
 {
     const char *dir = argc > 2 ? argv[2] : NULL;
@@ -4172,6 +4288,8 @@ int main(int argc, char **argv)
         return editpages_main(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--editsquare"))
         return editsquare_main();
+    if (argc > 1 && !strcmp(argv[1], "--addtv"))
+        return addtv_main();
     if (argc > 1 && !strcmp(argv[1], "--cost"))
         return cost_main();
     if (argc > 1 && !strcmp(argv[1], "--planets"))

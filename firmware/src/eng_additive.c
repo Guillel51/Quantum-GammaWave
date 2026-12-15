@@ -168,6 +168,36 @@ int32_t ad_motion(const track_t *t, int32_t *g)
     ad_shape(p, part, pr, g);
     return pr;
 }
+/* (FASE 4/9) LIVE STATE FOR THE PAGE: the partial phases and the decay left of the first sounding voice of the
+ * part -- the two numbers add_render runs. ph[k] is the phase of one cycle in 0..255; dk[k] the decay left in
+ * 0..127 (127: the strike, the profile as SPECTR has it). Returns the voice's note, or -1 with the part silent. */
+int32_t ad_live(const track_t *t, int32_t *ph, int32_t *dk)
+{
+    uint32_t i, k;
+    for (i = 0; i < NVOICE; i++) {
+        const ad_vc_t *V;
+        if (t->vidx[i] == VDEAD || !V(t, i).active)
+            continue;
+        V = ad_slot(t->vidx[i]);
+        for (k = 0; k < AD_NP; k++) {
+            ph[k] = (int32_t)(V->ph[k] >> 24);
+            dk[k] = (int32_t)(V->dk[k] >> 9);
+        }
+        return V(t, i).note;
+    }
+    return -1;
+}
+/* its redraw signature: the phases at three bits and the decay left at four, 0 when the part is silent */
+uint32_t ad_live_sig(const track_t *t)
+{
+    int32_t ph[AD_NP], dk[AD_NP];
+    uint32_t k, h = 0;
+    if (ad_live(t, ph, dk) < 0)
+        return 0;
+    for (k = 0; k < AD_NP; k++)
+        h = (h ^ ((uint32_t)(ph[k] >> 5) | (uint32_t)(dk[k] >> 4) << 8)) * 16777619u;
+    return h;
+}
 
 static void add_note_on(track_t *t, voice_t *v)
 {
