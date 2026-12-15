@@ -197,10 +197,15 @@ jobs:
           # Es un trasvase a proposito y el gate lo llama asi: en el ELF del run 49434301927 RAM libre 4 212 -> 6 708
           # (+2 496; 2 612 B sobre su piso de 4 096) y LOWBUF libre 3 624 -> 1 640 (616 B sobre su piso de 1 024).
           # La ventana critica de las proximas fases es RAM, no LOWBUF; por eso el gasto se firma.
+          # (2026-12-15) ENGINES 160, DECLARADO: ad_live() y ad_live_sig() (eng_additive.c) leen la fase y el
+          # decaimiento restante de la voz que suena para las paginas ADDTV 1-3/9 y entran en graph_signature.
+          # El modulo engines queda en 27 568 / 28 300 B (732 libres) y graph (the pages) no lleva esos bytes.
+          # Medido en el ELF del run del commit 32669685 (target build). Ningun cap se movio.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=980 --allow-growth "fx + slicer=54" \
             --allow-growth "graph (the pages)=883" --allow-growth "core + unattributed=24" \
-            --allow-growth "ui (the rest)=210" --allow-growth LOWBUF=1984
+            --allow-growth "ui (the rest)=210" --allow-growth LOWBUF=1984 \
+            --allow-growth "engines=160"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66

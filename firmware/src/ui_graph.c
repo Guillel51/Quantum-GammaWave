@@ -3421,21 +3421,13 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         str_cat(b, sizeof b, "x");
         cv_text(x - 6, base + 4, &AF_S, b, T_DIM);
     }
-    /* TILT: partial k is scaled by (1 + TILT * k / 32); the guide is that law across the eight of them */
-    if (tilt) {
-        int32_t q0 = clamp(1024 + tilt * 16, 96, 8192), q1 = clamp(1024 + tilt * 128, 96, 8192);
-        int32_t y0 = base - 8 - (q0 < 1024 ? q0 : 1024) * 46 / 1024;
-        int32_t y1 = base - 8 - (q1 < 1024 ? q1 : 1024) * 46 / 1024;
-        cv_line(PANEL_X0 + 2, y0, PANEL_X0 + PANEL_W - 2, y1, ux_mix(T_ACCENT, T_SURF, 45));
-    }
-    /* each partial: the empty slot, the ghost after 0.8 s of DECAY, and the 3-D tower the voice plays now */
+    /* each partial: the ghost after 0.8 s of DECAY behind, and the 3-D tower the voice plays now */
     for (k = 0; k < 8; k++) {
         int32_t h = g[k] * 52 / mx, d = dec * (k + 1) * 1103 / 32768, h2;
         if (d > 32)
             d = 32;
         h = h < 3 && g[k] ? 3 : h;
         h2 = h * AG_DEC[d] >> 15;
-        ag_slot(pos[k] - 1, base - 52, 13, 52);
         if (h2)
             cv_rect(pos[k], base - h2, 11, h2, ux_mix(c, T_SURF, 62));
         if (live >= 0)
@@ -3461,7 +3453,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
  * engine runs over them -- with DRIVE's transfer curve and SUB in the corner. */
 static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
 {
-    int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], ph[8], dk[8], in[8], xs[8], mx, cut = p127(t->p[P_E4]), live;
+    int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], ph[8], dk[8], in[8], mx, cut = p127(t->p[P_E4]), live;
     int32_t res = p127(t->p[P_E5]), drv = p127(t->p[P_E6]);
     int32_t sub = p127(t->p[P_E7]), uc = 40 + cut * 920 / 127, x, px = 0, py = 0, pr;
     int hot = ui.hot_t && cur_page()->id[0] == P_E4;
@@ -3473,11 +3465,10 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         int32_t u = AG_C4 + ag_lg2r(rq[k]) * AG_OCT / 1024, h = g[k] * 44 / mx;
         int32_t xc = x0 + clamp(u, 0, 1000) * (w - 1) / 1000;
         in[k] = g[k] > 0 && (live < 0 || dk[k] > 0);
-        xs[k] = xc - 5;
         if (live >= 0)
             h = h * (dk[k] + 4) / 131;
-        if (in[k] && h)
-            pg_tower(xc - 3, base, 6, h, ux_mix(c, T_SURF, 35));
+        if (h)                                       /* (FASE 4/9) lit when the partial is in the sum, dim when not */
+            pg_tower(xc - 3, base, 6, h, in[k] ? ux_mix(c, T_SURF, 35) : ux_mix(T_SURF, T_BG, 20));
     }
     /* (FASE 6 2026-12-02) THE RESPONSE IS A SURFACE, NOT A LINE. A 2 px stroke said where the filter cuts and
      * nothing about what it does to the sound between the partials; the area under it is the pass band, so it is
@@ -3515,8 +3506,6 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
             for (x = xb; x < x0 + w; x += 2)
                 cv_rect(x, base - 44, 1, 43, T_GRID);
     }
-    ag_rail(xs, ph, in, 92, c);                      /* (FASE 4/9) the partials' phase, lit for those in the sum */
-    cv_text_r(228, 92, &AF_S, "PHASE", T_DIM, T_SURF);
     /* DRIVE: the curve the engine runs over the sum (softclip), and SUB's level under it */
     {
         int32_t dx = 194, dy = 26, dw = 34, dh = 30, i;
@@ -3584,7 +3573,7 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
      * under the road so the knob has a size on the page even while the walk's phase is still */
     if (ev) {
         int32_t p0 = p127(t->p[P_E0]) * (AD_NP - 1), rch = ev * 2;
-        int32_t lo = p0 - rch < 0 ? 0 : p0 - rch, hi = p0 + rch > 127 * (AD_NP - 1) ? 127 * (AD_NP - 1) : p0 + rch;
+        int32_t lo = clamp(p0 - rch, 0, 127 * (AD_NP - 1)), hi = clamp(p0 + rch, 0, 127 * (AD_NP - 1));
         cv_rect(22 + lo * 27 / 127, 45, (hi - lo) * 27 / 127 + 1, 3, ux_mix(T_SURF, c, 45));
     }
     /* RULE: the generated profile against what the engine plays (the blend's two ends) */
@@ -3614,9 +3603,14 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     cv_text(14, 96, &AF_S, "DRAW", T_MID);
     for (k = 0; k < 8; k++) {
         int32_t x2 = 62 + (int32_t)k * 20, lv = p127(t->p[P_LN0 + (int16_t)k]);
-        ag_slot(x2 - 1, 96, 16, 12);
-        if (lv)
-            pg_tower(x2, 107, 14, lv >= 127 ? 10 : lv * 10 / 127, g[k] ? c : ux_mix(c, T_SURF, 60));
+        cv_rect(x2, 96, 14, 11, ux_mix(T_SURF, T_BG, 30));
+        if (lv) {                                    /* lit top face and shaded side, as the partials' towers */
+            int32_t h = 1 + (lv >= 127 ? 9 : lv * 8 / 127);
+            uint16_t col = g[k] ? c : ux_mix(c, T_SURF, 60);
+            cv_rect(x2 + 1, 106 - h, 11, h, col);
+            cv_rect(x2 + 1, 106 - h, 11, 1, ux_mix(col, T_TEXT, 58));
+            cv_rect(x2 + 12, 106 - h, 1, h - 1, ux_mix(col, T_BG, 58));
+        }
     }
 }
 /* (v3.4.17) ONE PAGE DISPATCH FOR TWO ENGINES. ADDITIVE and WHEEL choose their page the same way -- CHARACTER,
