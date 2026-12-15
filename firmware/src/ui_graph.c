@@ -2769,17 +2769,6 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
 /* (ETAPA 1 2026-12-09) ONE WALKER, ONE PICTURE. This dispatch fed five drawings; TONE and CHAR have their own bodies
  * now and the fourth and fifth kinds went with the keyboard, so only the shelf is left (ANALOG > CHARACTER's TONE).
  * The other four branches and their arithmetic are gone: they were drawing nothing. */
-static __attribute__((noinline)) void pg_walk(int32_t x0, uint16_t col, const int32_t *a)
-{
-    int32_t x, py = 0, y = 0;
-    for (x = 0; x <= PG_SPAN; x++) {
-        y = a[2] - (((x * a[0]) / PG_SPAN) * 26) / 127;
-        if (x)
-            cv_line_t(x0 + x - 1, py, x0 + x, y, col, 2);
-        py = y;
-    }
-}
-
 /* (3.3.40) the three pages stand on the same floor: one band ramp over the panel, mixed towards the page's ink */
 static __attribute__((noinline)) void pg_ground(int32_t y, int32_t h, uint16_t c, int32_t to_bg)
 {
@@ -3066,7 +3055,7 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_t c)
 {
     int32_t ktr = xamt(t->p, 0), tone = xamt(t->p, 1);     /* 127 = 0 %: the amounts analog_character() reads */
-    int32_t x0 = PANEL_X0 + 6, x, i, a[3];
+    int32_t x0 = PANEL_X0 + 6, x, i;
     uint16_t body = ux_mix(T_BG, c, 28);
     char b[24];
 
@@ -3079,15 +3068,17 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     /* (FASE RECURSOS, 2026-12-15) TWO SURFACES, ONE BODY. The row of ten towers read as a keyboard; the tracking is
      * the ramp analog_dispatch() opens (KTR 0 flat, 127 26 px taller at the top note) and the shelf above it is the
      * one-pole tilt analog_character() adds. Both are filled from their crest to their own floor in the page's ink,
-     * the same surface the filter page draws, one loop over the two. */
+     * the same surface the filter page draws, one loop over the two; the crest is the same line the towers sat on. */
     for (i = 0; i < 2; i++) {
-        int32_t flr = i ? 112 : 82;
-        a[0] = i ? ktr : tone; a[1] = 0; a[2] = i ? 110 : 46;
-        for (x = 0; x < PG_SPAN; x++) {
-            int32_t y = a[2] - (((x * a[0]) / PG_SPAN) * 26) / 127;
+        int32_t flr = i ? 112 : 82, amt = i ? ktr : tone, top = i ? 110 : 46, py = 0;
+        uint16_t crest = i ? c : ux_mix(T_BG, c, 120);
+        for (x = 0; x <= PG_SPAN; x++) {
+            int32_t y = top - (((x * amt) / PG_SPAN) * 26) / 127;
+            if (x)
+                cv_line_t(x0 + x - 1, py, x0 + x, y, crest, 2);
             cv_rect(x0 + x, y + 2, 1, flr - y - 2, body);
+            py = y;
         }
-        pg_walk(x0, i ? c : ux_mix(T_BG, c, 120), a);
         cv_rect(x0 - 6, flr, 232, 1, ux_mix(T_BG, T_TEXT, 36));       /* the floor each surface stands on */
     }
 }
@@ -3413,7 +3404,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
             pg_tower(pos[k], base, 11, h, hot ? T_ACCENT : c);
         if (in[k]) {
             cv_rect(pos[k], 100, 11, 4, ux_mix(T_SURF, c, 40));
-            cv_rect(pos[k] + ph[k] * 9 / 256, 100, 2, 4, c);
+            cv_rect(pos[k] + (live >= 0 ? ph[k] : 0) * 9 / 256, 100, 2, 4, c);   /* silent: the marker at phase 0 */
         }
     }
     str_cpy(b, "TILT ", sizeof b);
@@ -3434,7 +3425,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
 {
     int32_t k, x0 = 14, w = 172, base = 86, g[8], rq[8], ph[8], dk[8], in[8], mx, cut = p127(t->p[P_E4]), live;
     int32_t res = p127(t->p[P_E5]), drv = p127(t->p[P_E6]);
-    int32_t sub = p127(t->p[P_E7]), uc = 40 + cut * 920 / 127, x, px = 0, py = 0, pr;
+    int32_t sub = p127(t->p[P_E7]), uc = 40 + cut * 920 / 127, x, py = 0, pr;
     int hot = ui.hot_t && cur_page()->id[0] == P_E4;
     char b[24];
     live = ad_live(t, ph, dk);
@@ -3469,11 +3460,9 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
                 cv_line_t(x0 + x - 1, py, x0 + x, y, crest, 2);
             else
                 cv_rect(x0 + x, y, 1, 2, crest);
-            px = x0 + x;
             py = y;
         }
     }
-    (void)px;
     cv_rect(x0, base + 1, w, 1, T_RAISE);
     {   /* CUT is a place on this axis, and so is the band limit ADDITIVE fades its partials into (4.5 kHz) */
         int32_t xc = x0 + clamp(uc, 0, 1000) * (w - 1) / 1000, xb = x0 + (AG_C4 + AG_OCT * 2) * (w - 1) / 1000;
@@ -6634,7 +6623,6 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
     uint32_t inc = 0xFFFFFFFFu / 216u;
     uint32_t ph = 0;
     pg_head("FILTER", 0, T_THEME);
-    cv_rect(x0 + k * 216 / 1024, 22, 1, fl - 22, ux_mix(T_BG, c, 20));   /* where CUT puts the corner, under the body */
     for (i = 0; i <= 216; i++) {
         int32_t u = (int32_t)(ph >> 16) - 32768;
         int32_t y, yp;
