@@ -3013,16 +3013,16 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
     int32_t w = clamp(t->p[P_E0], 0, 10), det = p127(t->p[P_E1]);
     int32_t mix = p127(t->p[P_E2]), noi = p127(t->p[P_E3]);
     int32_t x0 = PANEL_X0 + 6, mid = 50, amp = 12 + 14 * mix / 127, i, py = mid, py2 = mid;
-    uint32_t inc = 0xFFFFFFFFu / 216u;
+    uint32_t inc = 0xFFFFFFFFu / 108u;                     /* two cycles: the shape is read as a wave, not a ramp */
     uint32_t inc2 = inc + ((inc >> 6) * (uint32_t)det) / 27u;   /* DETUNE is cents: inc * det / 1731 */
     uint32_t ph = 0, ph2 = 0;
-    /* (this phase) THE WAVE HAD NO GROUND. The ribbon now stands on the panel's own floor (one band ramp a frame,
-     * the same ux_ground_ramp the home screens use), so the trace reads as a surface receding, not as a stroke on a
-     * void: a horizon line, a lit edge, the shadow its own thickness casts, and osc 2 one step behind. Every knob
-     * of the page moves something here: WAVE the shape, DETUNE how far osc 2 walks and how far apart they drift,
-     * MIX the amplitude the two are summed at, NOISE the grains the source adds on top. */
+    /* (FASE RECURSOS, 2026-12-15) OSC 1/2: the two oscillators over the panel's floor. The body is the wave's own
+     * volume either side of its centre line (the area between the crest and the mid axis), so MIX widens it and
+     * WAVE draws its shape; DETUNE walks osc 2 away from it and NOISE adds its grains over the surface. */
+    pg_head("OSC", 0, T_THEME);
     ux_ground_ramp(x0 - 6, 18, 232, 74, 8, T_SURF, ux_mix(c, T_BG, 80), 100);
     cv_rect(x0 - 6, 92, 232, 1, ux_mix(T_BG, T_TEXT, 42));                    /* the floor the ribbons stand on */
+    cv_rect(x0 - 6, mid, 232, 1, ux_mix(T_BG, T_TEXT, 22));                   /* the axis the wave turns on */
     for (i = 0; i <= 216; i++) {
         int32_t u = (int32_t)(ph >> 16) - 32768, a, y, y2;
         if (w == 1)
@@ -3036,7 +3036,7 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
         y = mid - a * amp / 32768;
         y2 = mid - ((int32_t)(ph2 >> 16) - 32768) * amp / 32768;
         if (i) {
-            cv_rect(x0 + i, y, 1, 92 - y, ux_mix(T_BG, c, 24));                          /* the body under it */
+            cv_rect(x0 + i, y < mid ? y : mid, 1, y < mid ? mid - y : y - mid, ux_mix(T_BG, c, 34));  /* the body */
             cv_line_t(x0 + i - 1, py2 - 5, x0 + i, y2 - 5, ux_mix(T_SURF, c, 44), 2);     /* osc 2, above and back */
             cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);                                  /* the lit edge */
         }
@@ -3066,27 +3066,30 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_t c)
 {
     int32_t ktr = xamt(t->p, 0), tone = xamt(t->p, 1);     /* 127 = 0 %: the amounts analog_character() reads */
-    int32_t x0 = PANEL_X0 + 6, i;
-    int32_t a[3];
+    int32_t x0 = PANEL_X0 + 6, x, i, a[3];
+    uint16_t body = ux_mix(T_BG, c, 28);
     char b[24];
 
-    fmt_int(b, ktr);                                     /* KTR+ and TONE, one string */
-    str_cat(b, sizeof b, "  TONE ");
-    fmt_int(b + str_len(b), tone);
-    pg_head("KTR+", b, T_MID);
+    b[0] = 0;
+    cat_amt(b, sizeof b, "KTR ", ktr);
+    cat_amt(b, sizeof b, "  TONE ", tone);
+    pg_head("CHAR", b, T_THEME);
+    pg_ground(19, 96, c, 70);
 
-    /* TONE: the one-pole high shelf after the filter. The low end pinned (analog_character leaves it alone) and the
-     * top tilted by the amount, so the line is the page's own figure and not a bar. */
-    pg_ground(18, 66, c, 70);
-    a[0] = tone; a[1] = 0; a[2] = 46;
-    pg_walk(x0, ux_mix(T_BG, c, 120), a);
-    cv_rect(x0 - 6, 82, 232, 1, ux_mix(T_BG, T_TEXT, 36));     /* the floor the tracking stands on */
-    /* (ETAPA 1 2026-12-09) THE KEYBOARD IS GONE. It was 18 whites, their 18 blacks and two rules -- 38 fills a frame --
-     * to say one thing: the note climbs. The same thing is the tracking itself, drawn as ten towers whose tops follow
-     * the ramp KTR+ opens: KTR 0 leaves them level (the fixed tracking), 127 makes the far end 30 px taller. Three
-     * fills a tower, the keyboard's own pixels back, and the space it took is now the picture the page was missing. */
-    for (i = 0; i < 10; i++)
-        pg_tower(x0 + i * 22, 82, 17, 5 + (i + 1) * ktr / 50, ux_mix(T_BG, c, 96 + ktr / 4));
+    /* (FASE RECURSOS, 2026-12-15) TWO SURFACES, ONE BODY. The row of ten towers read as a keyboard; the tracking is
+     * the ramp analog_dispatch() opens (KTR 0 flat, 127 26 px taller at the top note) and the shelf above it is the
+     * one-pole tilt analog_character() adds. Both are filled from their crest to their own floor in the page's ink,
+     * the same surface the filter page draws, one loop over the two. */
+    for (i = 0; i < 2; i++) {
+        int32_t flr = i ? 112 : 82;
+        a[0] = i ? ktr : tone; a[1] = 0; a[2] = i ? 110 : 46;
+        for (x = 0; x < PG_SPAN; x++) {
+            int32_t y = a[2] - (((x * a[0]) / PG_SPAN) * 26) / 127;
+            cv_rect(x0 + x, y + 2, 1, flr - y - 2, body);
+        }
+        pg_walk(x0, i ? c : ux_mix(T_BG, c, 120), a);
+        cv_rect(x0 - 6, flr, 232, 1, ux_mix(T_BG, T_TEXT, 36));       /* the floor each surface stands on */
+    }
 }
 
 /* (FASE 8) VOICE (FORMANT). Its three pages fell on the generic being. The engine is three formant resonators
@@ -6630,6 +6633,8 @@ static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_
     int32_t fl = mid + amp + 3;                   /* the floor the body under the curve is filled down to */
     uint32_t inc = 0xFFFFFFFFu / 216u;
     uint32_t ph = 0;
+    pg_head("FILTER", 0, T_THEME);
+    cv_rect(x0 + k * 216 / 1024, 22, 1, fl - 22, ux_mix(T_BG, c, 20));   /* where CUT puts the corner, under the body */
     for (i = 0; i <= 216; i++) {
         int32_t u = (int32_t)(ph >> 16) - 32768;
         int32_t y, yp;
