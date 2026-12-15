@@ -47,7 +47,17 @@ presets, proyectos, audio ni formatos.
 - **Primitiva compartida** `gw_plot` en `gfx.c` (módulo `ui (the rest)`): dibuja cuerpo + cresta + fantasma
   y evita repetir el bucle en cada página. El margen del módulo se declara/ajusta si el gate lo pide.
 
-## Estado de gates
+## Estado de gates (medido en CI)
 
-Ver el run target del PR y el CHANGELOG; el número final de bytes, lint y baseline de píxeles se anota
-cuando el CI lo mide (este documento no declara cifras no medidas).
+Run target 49568638390 (commit `dabd0fff`, rama `edit-audit`, PR 112): `ok -- every window keeps its
+expansion reserve and every module its XIP cap`.
+
+- `graph (the pages)` 116 796 / 117 000 B (+204 libres) — el código de VOICE y WTABLE pasó a `ui.c`
+  (módulo `ui (the rest)`) y `gw_plot` a `gfx.c`; `graph` creció +4 B netos sobre v3.4.36.
+- `ui (the rest)` 132 784 / 132 800 B (+16 libres), crecimiento +194 dentro del `--allow-growth 210`
+  ya declarado. Ningún cap se movió y no hizo falta cambiar `target.yml`.
+- XIP 579 924 / 585 728, RAM .data+.bss 91 596 / 98 304, POOL 311 200 / 320 512, LOWBUF 31 128 /
+  32 768, RAMTEXT 3 940 / 10 416, NOINIT 15 696 / 15 696; snapshot XIP actualizado con ese ELF.
+- Host x86: renders `--editpages` de VOICE, WTABLE, FM6 y DRUM-X revisados a ojo; el barrido
+  completo (lint por pantalla/paleta) y el baseline de píxeles quedan a cargo del run host de CI y se
+  anotan en el CHANGELOG al publicar.
