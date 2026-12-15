@@ -1,3 +1,7 @@
+## v3.4.33 — NOISE MOVE y CHAR con dibujo propio en EDIT; xip_snapshot y baseline de pixeles al dia; auditoria de recursos XIP/RAM
+
+NOISE MOVE y CHAR con dibujo propio en EDIT; xip_snapshot y baseline de pixeles al dia; auditoria de recursos XIP/RAM
+
 ## v3.4.32 — RAM: KC_DATA_B moves from .bss to LOWBUF (1 982 B freed in the 96 KiB window)
 
 RAM: KC_DATA_B moves from .bss to LOWBUF (1 982 B freed in the 96 KiB window)
