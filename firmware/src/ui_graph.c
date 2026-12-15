@@ -2802,10 +2802,10 @@ static void cat_amt(char *b, uint32_t n, const char *nm, int32_t v)
  * y=6 with a 4 px gap the arc never reaches, and a rule at 15 separates the head from the drawing. */
 static void pg_head(const char *ttl, const char *val, uint16_t vc)
 {
-    cv_text(PANEL_X0 + 3, 6, &AF_S, ttl, T_MID);
-    cv_rect(PANEL_X0 + 2, 15, 228, 1, ux_mix(T_SURF, T_BG, 70));
+    cv_text(PANEL_X0 + 3, 3, &AF_S, ttl, T_THEME);
+    cv_rect(PANEL_X0 + 2, 17, 228, 1, ux_mix(T_SURF, T_BG, 70));
     if (val && *val)
-        cv_text_r(226, 6, &AF_S, val, vc, T_SURF);
+        cv_text_r(226, 3, &AF_S, val, vc, T_SURF);
 }
 
 /* (ETAPA 1 2026-12-09) A 3D TOWER: the body in its colour, the top face lit, the right side in shadow and the shadow it
@@ -2824,43 +2824,56 @@ static void pg_tower(int32_t x, int32_t base, int32_t w, int32_t h, uint16_t col
 static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t c)
 {
     int32_t motn = p127(t->p[P_E4]), vib = p127(t->p[P_E5]);
-    int32_t bend = p127(t->p[P_E6]), mask = p127(t->p[P_E7]);
-    int32_t x0 = PANEL_X0 + 6, x1 = 224, mid = 48, fl = 86, i, py = mid;
-    int32_t xk = 32768 - bend * 250;                    /* lofi_bend_set: the fold's knee */
-    int32_t lv = 8 - mask / 18;                         /* MASK: the word, coarser as it goes */
-    int32_t tw = 65535 - xk;
+    int32_t bend = p127(t->p[P_E6]), mask = clamp(t->p[P_E7], 0, 127);
+    uint32_t msk = (uint32_t)mask >> 1;                   /* lofi_mask: the word MASK flips */
+    int32_t xk = 32768 - bend * 250;                      /* lofi_bend_set: the knee */
+    uint32_t k0 = (32768u << 16) / (uint32_t)xk, k1 = (32767u << 16) / (uint32_t)(65535 - xk);
+    uint32_t ph = 0, inc = 0xFFFFFFFFu / 26u;
+    int32_t x, k;
     char b[32];
-    uint32_t inc = 0xFFFFFFFFu / 216u, ph = 0;
 
     {   /* the four amounts, in four letters: the cards above already name the knobs */
         static const char *const NM[4] = {"M ", "V ", "B ", "K "};
-        int32_t v[4], k;
+        int32_t v[4];
         v[0] = motn; v[1] = vib; v[2] = bend; v[3] = mask;
         b[0] = 0;
         for (k = 0; k < 4; k++) {
             cat_amt(b, sizeof b, NM[k], v[k]);
             if (k < 3)
-                str_cat(b, sizeof b, "  ");
+                str_cat(b, sizeof b, " ");
         }
     }
     pg_head("TONE", b, T_THEME);
+    pg_ground(19, 80, c, 78);
 
-    /* the path's surface: the folded wave as a body on a floored plate */
-    pg_ground(18, 76, c, 78);
-    cv_rect(x0 - 6, fl + 1, 232, 1, ux_mix(T_BG, T_TEXT, 40));           /* the foot the wave stands on */
-    for (i = 0; i <= 216; i++) {                        /* the path itself: fold, word, wobble and drift */
-        int32_t p = (i * 65535) / 216;
-        int32_t f = p < xk ? (int32_t)(((uint32_t)p << 15) / (uint32_t)(xk ? xk : 1)) :
-                   32768 + (int32_t)(((uint32_t)(p - xk) << 15) / (uint32_t)(tw ? tw : 1));
-        int32_t q = ((f - 32768) * lv) / 8;
-        int32_t w = ((osc_sine(ph) >> 8) * vib) >> 12;
-        int32_t y = mid - (q + w * 24) * 26 / 32768 + (motn >> 4);
-        if (i)
-            cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);
-        py = y;
+    /* the fold: lofi_bend's phase transfer, a body under its crest and its knee on top */
+    for (x = 16; x <= 224; x += 4) {
+        int32_t p = (x - 16) * 65535 / 208;
+        int32_t f = p < xk ? (int32_t)(((uint32_t)p * k0) >> 16)
+                           : 32768 + (int32_t)(((uint32_t)(p - xk) * k1) >> 16);
+        int32_t y = 56 - ((f * 32) >> 16);
+        cv_rect(x, y + 1, 4, 57 - y, ux_mix(T_BG, c, 46));   /* the fold's body */
+        cv_rect(x, y, 4, 1, c);                              /* its crest */
+    }
+    cv_rect(10, 58, 228, 1, ux_mix(T_BG, T_TEXT, 40));       /* the fold's floor */
+    cv_rect(16 + xk * 208 / 65535, 23, 1, 35, T_ACCENT);     /* BEND's knee, on the fold */
+
+    /* the MASK word: the six bits it flips, lit where the mask has them */
+    cv_text(14, 62, &AF_S, "MASK", T_DIM);
+    for (k = 0; k < 6; k++)
+        cv_rect(58 + k * 10, 64, 8, 6, (msk >> (5 - k)) & 1u ? T_ACCENT : ux_mix(T_BG, T_TEXT, 22));
+    /* the byte wave after the XOR, body under the crest; MOTN lifts it, VIB wobbles it */
+    cv_rect(12, 86, 224, 1, ux_mix(T_BG, T_TEXT, 26));
+    for (x = 16; x <= 224; x += 4) {
+        int32_t v = (osc_sine(ph) >> 8) ^ (int32_t)msk;
+        int32_t y = 86 - (v * 11) / 128 + (motn - 64) / 16
+                    + (((osc_sine(ph * 5u) >> 8) * vib) >> 11);
+        int32_t top = y < 86 ? y : 86;
+        cv_rect(x, top, 4, (y < 86 ? 86 - y : y - 86) + 1, ux_mix(T_BG, c, 42));
+        cv_rect(x, y, 4, 1, c);
         ph += inc;
     }
-    cv_rect(x0 + (xk * (x1 - x0)) / 65535 - 1, mid - 2, 3, 4, T_ACCENT);   /* BEND's knee, on the wave */
+    cv_rect(10, 101, 228, 1, ux_mix(T_BG, T_TEXT, 40));      /* the wave's floor */
 }
 
 /* (3.3.40) LOFI > CHAR: BITS+ and RATE+. eng_lofi.c takes the word down (8 -> 1 bit) and divides the sample rate
@@ -2869,12 +2882,8 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
 static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t c)
 {
     int32_t ba = xamt(t->p, 0), ra = xamt(t->p, 1);     /* BITS+ / RATE+, 127 = neutral */
-    /* (3.3.40) the same clamp eng_lofi.c does: BITS+ at its top takes the word to 1 bit, never below, and the
-     * ladder needs at least one rung (1 >> -4 and a division by q = 0 are what the first render of this page did) */
-    int32_t bits = 8 - ba * 12 / 127, hold = 1 + ra * 8 / 127;
-    int32_t x0 = PANEL_X0 + 6, mid = 46, fl = 88, k;
-    if (bits < 1)
-        bits = 1;
+    int32_t bits = clamp(8 - ba * 12 / 127, 1, 8), hold = 1 + ra * 8 / 127;
+    int32_t k;
     char b[24];
 
     b[0] = 0;
@@ -2883,25 +2892,29 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
     fmt_int(b + str_len(b), hold);
     str_cat(b, sizeof b, " x");
     pg_head("CHAR", b, T_ACCENT);
+    pg_ground(19, 82, c, 74);
 
-    /* (ETAPA 1 2026-12-09) ONE PLATE, TWO FACES OF THE SAME PROCESSING. The word BITS+ leaves was a ladder that was
-     * never drawn (the sine's rungs were) and the held sample sat in a second, empty panel under it. The rungs are a
-     * lit ladder on the left now -- one lit rung per level that is left, so the knob shows as height -- and the held
-     * sample is the body on the right, standing on the same floor: a staircase with volume, not a stroke. */
-    pg_ground(18, 78, c, 74);
-    cv_rect(x0 - 6, fl + 1, 232, 1, ux_mix(T_BG, T_TEXT, 40));
-    for (k = 0; k < bits; k++)
-        cv_rect(PANEL_X0 + 8, fl - 3 - k * 46 / (bits > 0 ? bits : 1), 46, 2,
-                ux_mix(T_BG, c, 80 + k * 40 / (bits > 0 ? bits : 1)));
-    {   /* the held sample: one flat run per step, each as wide as RATE+ holds it -- six fills, not a scan line */
-        int32_t st, x = x0 + 64, w = 5 + hold * 3;
+    /* the word BITS+ leaves: eight rungs, the levels that are left lit and solid */
+    for (k = 0; k < 8; k++) {
+        int32_t y = 96 - k * 7;
+        if (k < bits) {
+            cv_rect(16, y, 44, 3, ux_mix(T_BG, c, 70 + k * 30 / bits));
+            cv_rect(16, y, 43, 1, ux_mix(c, T_TEXT, 34));
+        } else {
+            cv_rect(16, y + 1, 44, 1, ux_mix(T_BG, T_TEXT, 20));
+        }
+    }
+    {   /* the held sample: one flat run per step, each as wide as RATE+ holds it, a body under its crest */
+        int32_t st, x = 78, w = 5 + hold * 3;
         for (st = 0; st < 6 && x < 226; st++) {
-            int32_t y = mid + 22 - (st < 3 ? st : 5 - st) * 11, ww = x + w > 226 ? 226 - x : w;
+            int32_t y = 96 - 12 - (st < 3 ? st : 5 - st) * 12;
+            int32_t ww = x + w > 226 ? 226 - x : w;
+            cv_rect(x + 1, y + 1, ww > 1 ? ww - 1 : 1, 96 - y - 1, ux_mix(T_BG, c, 46));
             cv_rect(x, y, ww, 1, c);
-            cv_rect(x, y + 1, ww, fl - y, ux_mix(T_BG, c, 24));
             x += w;
         }
     }
+    cv_rect(10, 100, 228, 1, ux_mix(T_BG, T_TEXT, 40));     /* their floor */
 }
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
