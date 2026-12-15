@@ -2778,20 +2778,18 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
         cv_text(112, 4, &AF_S, "FB", T_MID);
         gw_segbar(132, 5, 64, 8, 8, (int32_t)fb * 16, 96, 0);
     } else if (pg->graph == GR_DXSND && pg->title[0] == 'X') {
+        static const int8_t XL[5][8] = {{0, 5, 7, 5, 0, -5, -7, -5}, {0, 4, 7, 4, 0, -4, -7, -4},
+            {-7, -5, -3, -1, 1, 3, 5, 7}, {7, 5, 3, 1, -1, -3, -5, -7}, {5, 5, 5, 5, -4, -4, -4, -4}};
         int32_t rt = dx_mot[XM_RATE], dp = dx_mot[XM_DPTH], sh = dx_mot[XM_SHPE], rb = dx_mot[XM_RAND];
         int32_t amp = rt ? dp * 5 / 127 : 0, x, py = 9;
         cv_text(14, 4, &AF_S, "LFO", T_MID);
         cv_rect(38, 9 - rb * 4 / 127, 184, 1 + rb * 8 / 127, ux_mix(T_BG, T_MID, 34));
-        for (x = 0; x < 184; x++) {
-            int32_t m = ((x * (1 + (rt & 3)) * 40) / 184) % 40, w, y;
-            w = sh == 1 ? (m < 20 ? m : 39 - m) * 2 - 39
-              : sh == 2 ? m * 2 - 39
-              : sh == 3 ? 39 - m * 2
-              : sh == 4 ? (((m / 10) * 13 + 3) % 5 - 2) * 9
-              : bg_sin((uint32_t)m * 1638u) * 39 >> 15;
-            y = 9 - w * amp / 39;
+        for (x = 0; x <= 184; x += 4) {
+            int32_t y = 9 - XL[sh][((x >> 2) * (1 + (rt & 3)) / 6) & 7] * amp / 7;
             if (x)
-                cv_line_t(38 + x - 1, py, 38 + x, y, T_THEME, 1);
+                cv_line_t(38 + x - 4, py, 38 + x, y, T_THEME, 1);
+            else
+                cv_rect(38, y, 1, 1, T_THEME);
             py = y;
         }
     } else {

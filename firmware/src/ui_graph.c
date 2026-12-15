@@ -3047,27 +3047,19 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
     int32_t mode = t->p[P_E0] & 7, dens = p127(t->p[P_E5]), cut = p127(t->p[P_E2]);
     int32_t colr = p127(t->p[P_E1]), res = p127(t->p[P_E3]);
     int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7;
-    uint32_t h = 0x9E3779B9u * (uint32_t)(mode + 1) ^ (uint32_t)dens * 0x85EBCA6Bu;
-    /* (FASE 2) THE THREE BANDS WERE FLAT RECTANGLES ON THREE RULES. Each row is a surface now: a band of ground
-     * behind it (one ramp a page, ux_ground_ramp), the bar with a lit top face two pixels above and to the right
-     * and a side face away from the light -- the same three faces the cards and the LEVELS page use -- and the
-     * SVF's row carries the response as a filled skirt under its bars, so the knee FREQ puts and the bump PEAK
-     * adds are a shape and not a step. Every number is still the one eng_noise.c plays. */
+    /* (FASE RECURSOS 2026-12-15) MODE dibuja su fuente con una tabla chica (ANLG/DST/LFSR/META/RING) y
+     * DENSE escala la altura en toda la fila; antes el hash gastaba codigo y solo movia el patron. */
+    static const uint8_t NSRC[5][14] = {
+        {1, 6, 2, 5, 0, 7, 3, 6, 1, 5, 7, 2, 4, 3},
+        {0, 0, 5, 0, 0, 0, 7, 0, 0, 4, 0, 0, 0, 6},
+        {7, 2, 7, 2, 7, 2, 7, 2, 7, 2, 7, 2, 7, 2},
+        {6, 0, 0, 6, 2, 2, 6, 0, 0, 5, 2, 2, 6, 0},
+        {2, 7, 3, 7, 1, 7, 4, 7, 2, 7, 5, 7, 1, 7},
+    };
+    int32_t span = 3 + dens * 28 / 127;
     ux_ground_ramp(x0 - 4, 14, 208, 88, 6, T_SURF, ux_mix(c, T_BG, 84), 100);
-    for (i = 0; i < 14; i++) {                           /* the source: DENSE's impulses, a hash of the settings */
-        int32_t hh, bx = x0 + i * 15;
-        h = h * 1664525u + 1013904223u;
-        hh = 3 + (int32_t)((h >> 24) & 7u) * (dens + 2) / 9;
-        /* (FASE RECURSOS 2026-12-15) MODE es la fuente, no solo una semilla: DUST deja huecos, LFSR son
-         * dos niveles de registro, META repite su secuencia corta y RING late en parejas. */
-        if (mode == 1 && !((h >> 24) & 2u))
-            hh = 3;
-        else if (mode == 2)
-            hh = ((h >> 24) & 1u) ? 4 + dens * 8 / 127 : 3;
-        else if (mode == 3)
-            hh = i % 5 == 0 ? 4 + dens * 12 / 127 : i % 5 == 2 ? 3 + dens * 5 / 127 : 4;
-        else if (mode == 4)
-            hh = 4 + (int32_t)((h >> 24) & 3u) * (dens + 2) / 5;
+    for (i = 0; i < 14; i++) {                           /* the source: MODE shape scaled by DENSE */
+        int32_t hh = 1 + (int32_t)NSRC[mode][i] * span / 7, bx = x0 + i * 15;
         cv_rect(bx, 42 - hh, 10, hh, c);                                     /* the face */
         cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, dens > 84 ? 66 : 46));   /* its top face */
     }

@@ -186,7 +186,7 @@ static const uint16_t LZ4_ARENA_OFF[3] = {
                + LZ4_KC_CLEN + LZ4_DS_CLEN),
 };
 static const uint16_t LZ4_ARENA_CLEN[3] = { LZ4_FM6_CLEN, LZ4_FM6F_CLEN, LZ4_DM_CLEN };
-uint8_t *lz4_arena_get(uint32_t which)                 /* 1: FM6 ROM bank, 2: factory patches, 3: drum grids */
+__attribute__((noinline)) uint8_t *lz4_arena_get(uint32_t which)  /* 1: FM6 ROM bank, 2: factory, 3: drum grids */
 {
     if (lz4_arena_has != which) {
         lz4_tables_need();
