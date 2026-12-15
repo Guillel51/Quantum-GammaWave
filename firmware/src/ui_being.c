@@ -1389,11 +1389,10 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
         for (j = 0; j < 36; j++) {
             int32_t mx = sys_x0 + MW_X[j], my = sys_y0 + MW_Y[j];
             if (MW_T[j] == 3) {                      /* the bulge: a wider, warmer core with its lanes */
-                sys_pset(mx, my - 1, mhalo);
-                sys_pset(mx, my + 1, mmid);
-                sys_pset(mx, my - 2, mdust);
-                sys_pset(mx, my + 2, mhalo);
-                sys_pset(mx, my + 3, mdust);
+                static const int8_t DY[5] = {-1, 1, -2, 2, 3};
+                int32_t q;
+                for (q = 0; q < 5; q++)              /* (FASE RECURSOS) the five lanes, as one loop */
+                    sys_pset(mx, my + DY[q], q == 1 ? mmid : (q == 0 || q == 3) ? mhalo : mdust);
             } else if (MW_T[j] == 2) {               /* the arms: a core with a halo either side */
                 sys_pset(mx, my - 1, mhalo);
                 sys_pset(mx, my + 1, mhalo);
@@ -1476,28 +1475,13 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
         }
         uint16_t core = ux_mix(T_BG, bg_col(150 + ST[i][3] / 3 + tw), 46 + tw);
         uint16_t halo = ux_mix(T_BG, core, 55);
-        switch (ST[i][2]) {
-        case 1:
-            sys_pset(x, y, core);
-            break;
-        case 2:
-            sys_pset(x, y, core);
-            sys_pset(x - 1, y, halo);
-            sys_pset(x + 1, y, halo);
-            sys_pset(x, y - 1, halo);
-            sys_pset(x, y + 1, halo);
-            break;
-        default:
-            sys_pset(x, y, ux_mix(core, T_TEXT, 60));
-            sys_pset(x - 1, y, core);
-            sys_pset(x + 1, y, core);
-            sys_pset(x, y - 1, core);
-            sys_pset(x, y + 1, core);
-            sys_pset(x - 2, y, halo);
-            sys_pset(x + 2, y, halo);
-            sys_pset(x, y - 2, halo);
-            sys_pset(x, y + 2, halo);
-            break;
+        {   /* (FASE RECURSOS, 2026-12-15) the three shapes as rings: the centre, then a cross of 1 or 2 radii */
+            int32_t r, k, m = ST[i][2] == 1 ? 0 : ST[i][2] == 2 ? 1 : 2;
+            sys_pset(x, y, m == 2 ? ux_mix(core, T_TEXT, 60) : core);
+            for (r = 1; r <= m; r++)
+                for (k = 0; k < 4; k++)
+                    sys_pset(x + (k < 2 ? (k ? -r : r) : 0), y + (k < 2 ? 0 : (k == 2 ? r : -r)),
+                             r == 1 && m == 2 ? core : halo);
         }
     }
     /* (4.0) TWO WORLDS THAT STAY. The bay's depth was dust and paths; these turn where they are, on their
@@ -1782,11 +1766,11 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
         uint16_t core = bg_tone_mix(page, bg_col(170 + g * 3 + wv * 2), 30 + near * 20 / 104 + g / 3 + wv);
         uint16_t halo = bg_tone_mix(page, bg_col(110 + g * 2 + wv), 22 + near * 14 / 104 + g / 4 + wv / 2);
         uint16_t outer = bg_tone_mix(page, bg_col(60 + g), 16 + near * 10 / 104);
-        cv_pset(x, y, core);
-        cv_pset(x + 1, y, core);
-        cv_pset(x, y + 1, halo);
-        cv_pset(x + 1, y + 1, halo);
-        cv_pset(x, y - 1, halo);
+        {   static const int8_t P[5][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0, -1}};
+            int32_t q;
+            for (q = 0; q < 5; q++)                  /* (FASE RECURSOS) the five dots, as one loop */
+                cv_pset(x + P[q][0], y + P[q][1], q < 2 ? core : halo);
+        }
         if (t >= 4) {
             cv_pset(x, y + 2, outer);
             cv_pset(x + 1, y + 2, outer);
@@ -2088,19 +2072,18 @@ static __attribute__((noinline)) void gw_wraith_glyph(int32_t idx, int32_t cx, i
             cv_pset(cx + i, cy + 3 + w, col);
         }
         break;
-    case 4: /* BELL: diamond resonator */
-        cv_line(cx, cy - 4, cx + 5, cy, col);
-        cv_line(cx + 5, cy, cx, cy + 4, col);
-        cv_line(cx, cy + 4, cx - 5, cy, col);
-        cv_line(cx - 5, cy, cx, cy - 4, col);
+    case 4: {                                            /* BELL: diamond resonator */
+        static const int8_t Q[][2] = {{0, -4}, {5, 0}, {0, 4}, {-5, 0}, {0, -4}};
+        for (i = 0; i < 4; i++)
+            cv_line(cx + Q[i][0], cy + Q[i][1], cx + Q[i + 1][0], cy + Q[i + 1][1], col);
         break;
-    default: /* SCREAM: jagged high-gain spikes */
-        cv_line(cx - 7, cy + 2, cx - 4, cy - 4, col);
-        cv_line(cx - 4, cy - 4, cx - 1, cy + 3, col);
-        cv_line(cx - 1, cy + 3, cx + 2, cy - 4, col);
-        cv_line(cx + 2, cy - 4, cx + 5, cy + 3, col);
-        cv_line(cx + 5, cy + 3, cx + 7, cy - 2, col);
+    }
+    default: {                                           /* SCREAM: jagged high-gain spikes */
+        static const int8_t Q[][2] = {{-7, 2}, {-4, -4}, {-1, 3}, {2, -4}, {5, 3}, {7, -2}};
+        for (i = 0; i < 5; i++)
+            cv_line(cx + Q[i][0], cy + Q[i][1], cx + Q[i + 1][0], cy + Q[i + 1][1], col);
         break;
+    }
     }
 }
 
