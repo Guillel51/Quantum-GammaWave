@@ -3098,12 +3098,17 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
     int32_t x0 = PANEL_X0 + 8, fl = 102, i, x;
     uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu;
 
-    {   char lb[12] = "";
-        if (!chr) {
-            str_cpy(lb, "TRK ", sizeof lb);
-            fmt_int(lb + 4, pct127(p127(t->p[P_E4])));
+    {   char lb[8] = "TRK ";
+        if (!chr) {                                   /* TRK 0..100 without inlining fmt_int */
+            int32_t v = pct127(p127(t->p[P_E4])), n = 4;
+            if (v > 99)
+                lb[n++] = '1', v -= 100;
+            if (v > 9 || n > 4)
+                lb[n++] = (char)('0' + v / 10);
+            lb[n++] = (char)('0' + v % 10);
+            lb[n] = 0;
         }
-        pg_head(chr ? "CHAR" : "MOVE", lb, c);
+        pg_head(chr ? "CHAR" : "MOVE", chr ? "" : lb, c);
     }
     if (!chr) {                                            /* MOVE: one block per held sample, CRUSH's clock */
         for (x = x0; x < 220;) {
