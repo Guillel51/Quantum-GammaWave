@@ -2962,39 +2962,97 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     }
 }
 
-/* (ETAPA 7/10) WAVETABLE'S OWN PAGE. Its three pages fell on graph_being -- the creature every engine without a
- * drawing shared -- so TABLE, TONE and CHAR showed the same generic picture. WTABLE is a table walked by MORPH:
- * the page now draws THAT, from the table itself. The curve is wt_preview (eng_wavetable.c): the two frames MORPH
- * falls between, interpolated with the renderer's own law, from WT_GEN after wt_gen_init, so the cycle on the glass
- * is the cycle the voice plays and cannot be a drawing of something else. Under it, the eight frames as a strip with
- * the cursor where MORPH sits and the fraction between the two it mixes; the band limit the note picks (L1/L2/L3) and
- * CUT/RES in the corner, read from the track. Nothing is random and no layer moves on its own. */
+/* (FASE 3/3) WAVETABLE'S THREE PAGES. TABLE is the table itself: wt_preview() at MORPH with the frame strip.
+ * TONE is what CUT, RES, HARM and DRIVE do to it: the two-pole low-pass response (the engine's own SVF
+ * setting), the resonant bump of RES, HARM's tilt shelf and DRIVE's soft clipping as the brighter ghost
+ * against the filter alone. CHAR is the cycle under WARP's phase transform (mode from P_LRTRG, as the DSP
+ * does), POSMOD's walk (the ghost at the walked position) and FOLD's wavefolder. No state is kept. */
+typedef struct { int32_t morph, fold, warp, mode; } wchr_t;
+typedef struct { int32_t cut, res, tilt, drv; } wtone_t;
+static int32_t wt_chr_samp(const void *cc, int32_t i)
+{
+    const wchr_t *q = cc;
+    uint32_t ph = (uint32_t)i * 39768236u, wp = ph;
+    int32_t v;
+    if (q->warp) {
+        if (q->mode == 1u)
+            wp = ph + (uint32_t)((sine_i(ph) + (sine_i(ph * 2u) >> 1)) * (q->warp * 172));
+        else if (q->mode == 2u) {
+            uint32_t h = (ph + 0x04000000u) & 0xF8000000u;
+            wp = ph + (uint32_t)(((int32_t)(h - ph) * q->warp) >> 7);
+        } else if (q->mode == 3u) {
+            int32_t a = wt_preview(q->morph, 0, ph), b = wt_preview(q->morph, 0, ph * 2u);
+            v = a + (((b - a) * q->warp) >> 7);
+            return q->fold ? softclip((v * (4096 + q->fold * 24)) >> 12) : v;
+        } else
+            wp = ph + (uint32_t)(sine_i(ph) * (q->warp * 258));
+    }
+    v = wt_preview(q->morph, 0, wp);
+    return q->fold ? softclip((v * (4096 + q->fold * 24)) >> 12) : v;
+}
+static int32_t wt_tone_samp(const void *cc, int32_t i)
+{
+    const wtone_t *q = cc;
+    int32_t c = q->cut, d = i - c, ad = d < 0 ? -d : d, c2 = c * c;
+    int32_t v = (2 * c2 * 32767) / (2 * c2 + i * i);
+    int32_t pk = (q->res * 18000 / 127) * (c / 3 + 1) / (c / 3 + 1 + ad);
+    v = v * v / 32767 + pk + q->tilt * i * 2;
+    if (q->drv)
+        v = softclip((v * (96 + q->drv / 2) / 96) << 13) >> 13;
+    return clamp(v, 0, 32767);
+}
 static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
 {
-    int32_t morph = p127(t->p[P_E0]);
-    int32_t x0 = PANEL_X0 + 4, x1 = 228, mid = 25, amp = 9, i, px = x0, py = mid, f;
-    int32_t q = morph * 7, cur = q / 127, fx = q % 127, bw = (x1 - x0) / 8;
+    int32_t mode = cur_page()->id[0] == P_X0 ? 2 : cur_page()->id[0] == P_E4 ? 1 : 0;
+    int32_t x0 = PANEL_X0 + 4, x1 = 228, i, py = 0;
     char b[24];
     cv_text(PANEL_X0 + 2, 3, &AF_S, "WTABLE", T_TEXT);
-    str_cpy(b, "F", sizeof b);
-    fmt_int(b + str_len(b), cur + 1);
-    str_cat(b, sizeof b, fx ? "/8 MORPH >" : "/8");
-    cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
-    for (i = 0; i <= 96; i++) {                                   /* the cycle, from the table itself */
-        /* one full cycle: the phase is Q32 (0x100000000 a cycle), so the step is 2^32 / 96 -- 0x1000000 would
-         * be a 256th of it, which drew the first 1.4 degrees as a straight line */
-        int32_t v = wt_preview(morph, 0, (uint32_t)i * 44739243u) * amp / 32000;
-        int32_t yy = mid - (v < -amp ? -amp : v > amp ? amp : v);
-        if (i)
-            cv_line_t(px, py, x0 + (x1 - x0 - 1) * i / 96, yy, c, 2);
-        px = x0 + (x1 - x0 - 1) * i / 96;
-        py = yy;
+    b[0] = 0;
+    if (!mode) {
+        int32_t morph = p127(t->p[P_E0]), q = morph * 7, cur = q / 127, fx = q % 127;
+        int32_t bw = (x1 - x0) / 8;
+        str_cpy(b, "F", sizeof b);
+        fmt_int(b + str_len(b), cur + 1);
+        str_cat(b, sizeof b, fx ? "/8 MORPH >" : "/8");
+        cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
+        for (i = 0; i <= 96; i++) {
+            int32_t v = wt_preview(morph, 0, (uint32_t)i * 44739243u) * 9 / 32000;
+            int32_t yy = 25 - clamp(v, -9, 9);
+            if (i)
+                cv_line_t(x0 + (x1 - x0 - 1) * (i - 1) / 96, py, x0 + (x1 - x0 - 1) * i / 96, yy, c, 2);
+            py = yy;
+        }
+        for (i = 0; i < 8; i++)
+            cv_rrect(x0 + i * bw + 1, 37, bw - 3, 5, 2, i == cur ? c : T_SURF,
+                     i == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
+        return;
     }
-    /* the eight frames as one strip: the one MORPH sits on lit, the one it mixes towards outlined, no text -- the
-     * row above is the page's own cells and a number here would land in it (tests/ui_render.c's lint said so) */
-    for (f = 0; f < 8; f++) {
-        int32_t bx = x0 + f * bw;
-        cv_rrect(bx + 1, 37, bw - 3, 5, 2, f == cur ? c : T_SURF, f == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
+    str_cpy(b, mode == 1 ? "TONE" : "CHAR", sizeof b);
+    cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
+    if (mode == 1) {
+        wtone_t a, g;
+        int32_t cut = 22 + p127(t->p[P_E4]) * 176 / 127;
+        a.cut = g.cut = cut;
+        a.res = g.res = p127(t->p[P_E5]);
+        a.tilt = p127(t->p[P_E7]) - 64;
+        a.drv = p127(t->p[P_E6]);
+        g.tilt = g.drv = 0;
+        cv_rect(x0, 78, x1 - x0, 1, ux_mix(T_BG, T_TEXT, 24));
+        cv_rect(x0 + cut, 18, 1, 80, ux_mix(T_SURF, T_ACCENT, 50));
+        gw_plot(wt_tone_samp, &a, wt_tone_samp, &g, x0, x1 - x0 - 1, 78, 56, 78, c, ux_mix(T_BG, c, 46),
+                ux_mix(T_SURF, T_TEXT, 60));
+    } else {
+        wchr_t a, g;
+        int32_t morph = p127(t->p[P_E0]);
+        a.morph = morph;
+        a.fold = t->p[P_MORPH];
+        a.warp = xamt(t->p, 0);
+        a.mode = (int32_t)clamp(t->p[P_LRTRG], 0, 3);
+        g = a;
+        g.morph = clamp(morph + xamt(t->p, 1) * 48 / 127, 0, 127);
+        cv_rect(x0, 60, x1 - x0, 1, ux_mix(T_BG, T_TEXT, 24));
+        gw_plot(wt_chr_samp, &a, wt_chr_samp, &g, x0, x1 - x0 - 1, 60, 34, 60, c, ux_mix(T_BG, c, 40),
+                ux_mix(T_SURF, T_ACCENT, 55));
     }
 }
 
@@ -3083,40 +3141,64 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     }
 }
 
-/* (FASE 8) VOICE (FORMANT). Its three pages fell on the generic being. The engine is three formant resonators
- * fed by a buzz, so the page draws exactly the three the DSP tunes: VOWEL -> VOWL2 over the TALK morph, at the
- * bandwidth their Q asks for, taller as BREATH gives way to voicing. The values come from eng_formant.c's own
- * vowel table through formant_show(), so the picture cannot drift from the sound. */
+/* (FASE 3/3) VOICE (FORMANT): the four resonators the DSP tunes (F1, F2, F3, F4), as a spectrum
+ * the voice actually filters: sum of four resonance peaks whose centre and width are formant_show()
+ * (eng_formant.c) with SHIFT, F3+, NASAL, Q, BUZZ, BREATH, TALK, RAND and ARTIC applied with the
+ * engine's own laws. VOWEL is the solid surface, VOWEL2 the ghost that TALK brings in; RAND walks it
+ * towards the note's random vowel; ARTIC and BREATH scatter the consonant/aspiration grains. */
+typedef struct { int32_t f[4], w[4], amp; } vctx_t;
+static int32_t voice_env(const void *ctx, int32_t i)
+{
+    const vctx_t *v = ctx;
+    int32_t hz = 20 + i * 30, s = 0, k;
+    for (k = 0; k < 4; k++) {
+        int32_t d = hz - v->f[k], w = v->w[k];
+        if (d < 0)
+            d = -d;
+        s += v->amp * w / (w + d);
+    }
+    return s > 32767 ? 32767 : s;
+}
 static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
 {
-    int32_t v0 = p127(t->p[P_E0]) << 8, v1 = p127(t->p[P_E1]) << 8;
-    int32_t mix = p127(t->p[P_E7]), q = p127(t->p[P_E6]), br = p127(t->p[P_E5]);
-    int32_t f[3], b[3], i, x0 = PANEL_X0 + 6, w = 216, base = 118, px[3], py[3];
-    formant_show(v0 + ((v1 - v0) * mix) / 127, f, b);
-    /* (FASE 2) THE THREE RESONATORS HAD NO BODY: three flat columns on nothing. They stand on the panel's floor now
-     * (one ramp a page), each one a tower with a lit top face, a side in shadow and a soft halo behind it -- the
-     * singer's three peaks as volumes, not as bars -- and the Q's narrowing is the width you see. Nothing is
-     * invented: hz, bw and hh are formant_show's and BUZZ's own numbers. */
-    ux_ground_ramp(x0 - 6, 20, 232, 94, 7, T_SURF, ux_mix(c, T_BG, 84), 100);
-    cv_rect(x0 - 6, base + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));       /* the floor the columns stand on */
-    for (i = 0; i < 3; i++) {
-        int32_t hz = f[i] >> 4, bw = b[i] >> 4, x, bwid, hh;
-        uint16_t col = i == 0 ? T_ACCENT : heat_col(90u + (uint32_t)i * 45u);
-        x = x0 + ((hz - 90) * w) / 4910;          /* VOWEL_F is 342..3000 Hz: no clamp needed */
-        bwid = 4 + (bw * (160 - q) * w) / 384000;  /* Q narrows the band (eng_formant.c's bws) */
-        hh = (16 + (88 * (127 - br)) / 127) * (24 + p127(t->p[P_E4])) / 151;   /* BUZZ: the source's own level */
-        cv_rect(x - bwid / 2 - 2, base - hh - 1, bwid + 4, 1, ux_mix(col, T_BG, 60));  /* its halo */
-        cv_rect(x - bwid / 2, base - hh, bwid, hh, col);                              /* the body */
-        cv_rect(x - bwid / 2 + 1, base - hh - 2, bwid, 2, ux_mix(col, T_TEXT, 62));   /* the lit top */
-        if (bwid > 5)
-            cv_rect(x + bwid / 2 - 2, base - hh - 2, 2, hh + 2, ux_mix(col, T_BG, 55));  /* the shaded side */
-        px[i] = x;
-        py[i] = base - hh - 2;                        /* the peak's own height, for the response below */
+    int32_t buzz = p127(t->p[P_E4]), breath = p127(t->p[P_E5]), q = p127(t->p[P_E6]);
+    int32_t talk = p127(t->p[P_E2]), shift = clamp(t->p[P_E3], -12, 12);
+    int32_t f3a = xamt(t->p, 0), art = xamt(t->p, 1), nas = p127(t->p[P_MORPH]);
+    int32_t ra = p127(t->p[P_E7]), i, k, ratio, amp, x0 = PANEL_X0 + 6, w = 216, base = 112;
+    vctx_t v[2];
+    int32_t fa[3], ba[3], fb[3], bb[3], pos1;
+    uint32_t h;
+
+    formant_show((int32_t)t->p[P_E0] << 8, fa, ba);
+    /* RAND: the second voice moves towards this track's random vowel (deterministic here, no time) */
+    h = (uint32_t)(t - trk) * 2654435761u + (uint32_t)ra * 2246822519u;
+    pos1 = (int32_t)t->p[P_E1] + (((int32_t)((h >> 24) % 5u) * 127 / 4 - (int32_t)t->p[P_E1]) * ra) / 127;
+    formant_show(pos1 << 8, fb, bb);
+    ratio = shift >= 0 ? 256 + shift * 21 : 25600 / (256 - shift * 21);
+    amp = (2500 + 12000 * (127 - breath) / 127 + 6000 * buzz / 127) * (64 + q) / 128;
+    for (k = 0; k < 4; k++) {
+        for (i = 0; i < 2; i++) {
+            int32_t f = i ? (k < 3 ? fb[k] >> 4 : 3300) : (k < 3 ? fa[k] >> 4 : 3300);
+            int32_t bw = i ? (k < 3 ? bb[k] >> 4 : 250) : (k < 3 ? ba[k] >> 4 : 250);
+            if (k == 2)
+                f = f * (256 + f3a * 256 / 127) >> 8;
+            if (k == 1)
+                f = f * (256 + nas * 128 / 127) >> 8;
+            f = clamp(f * ratio >> 8, 60, 6500);
+            bw = clamp(bw * (160 - q) / 96, 20, 1500);
+            v[i].f[k] = f;
+            v[i].w[k] = bw / 4 + 2;
+        }
+        v[0].amp = v[1].amp = amp;
     }
-    for (i = 0; i < 2; i++)                           /* the formant envelope: the voice's outline through its peaks */
-        cv_line_t(px[i], py[i], px[i + 1], py[i + 1], ux_mix(T_TEXT, c, 40), 1);
-    cv_rect(x0, base + 1, 200, 1, ux_mix(T_BG, c, 16));    /* the axis the three sit on (the labels below it
-                                                            * are the page's own: y 122 is past the panel) */
+    ux_ground_ramp(x0 - 6, 20, 232, 94, 7, T_SURF, ux_mix(c, T_BG, 84), 100);
+    cv_rect(x0 - 6, base + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));
+    gw_plot(voice_env, &v[0], voice_env, &v[1], x0, w, base, 128, base, c,
+            ux_mix(T_SURF, c, 55), ux_mix(T_SURF, T_ACCENT, 28 + talk / 2));
+    for (i = 0; i < (breath + art) / 8; i++) {       /* the breath and the consonant's grains */
+        h = h * 1664525u + 1013904223u;
+        cv_rect(x0 + (int32_t)((h >> 20) % 208u), 28 + (int32_t)((h >> 9) & 63u), 1, 1, ux_mix(T_SURF, T_TEXT, 60));
+    }
 }
 
 /* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
@@ -3913,8 +3995,39 @@ static uint32_t fm6_alg_of(const track_t *t)
  * numerals, modulators RAISE with THEME ones; an operator at output level 0: a DIM numeral (a carrier on RAISE).
  * Routes THEME, the feedback loop MID (DIM at feedback 0), the output bus MID. The knob just turned in ACCENT:
  * ALG and PTCH the label, FB the loop, MLVL the routes, MRAT MEG VMOD the modulators, DTUN the carriers. */
+/* (FASE 3/3) FM6 > CHAR: the test sine through the engine's own CHARACTER chain (eng_fm6.c fm6_render):
+ * TONE is a one-pole high shelf (xamt 0) and FOLD a soft-clipped wavefolder (xamt 1), both after the voice
+ * amplitude and neutral at 0. The ghost is the untouched sine; the bright line is TONE and FOLD applied.
+ * The rolling state is local to the paint: this is a transfer picture, not audio. */
+typedef struct { int32_t lp, ta, fa; } fm6ch_t;
+static int32_t fm6_ch_samp(const void *cc, int32_t i)
+{
+    fm6ch_t *q = (fm6ch_t *)cc;
+    int32_t y = sine_i((uint32_t)i * 39768236u), o = y;
+    if (q->ta) {
+        q->lp += (y - q->lp) >> 6;
+        o = soft_knee(y + (((y - q->lp) * q->ta) >> 8), 30000);
+    }
+    if (q->fa)
+        o = softclip((o * (4096 + q->fa * 24)) >> 12);
+    return o;
+}
+static void graph_fm6_char(const track_t *t, uint16_t c)
+{
+    fm6ch_t a = {0, xamt(t->p, 0), xamt(t->p, 1)}, g = {0, 0, 0};
+    int32_t x0 = PANEL_X0 + 2, w = 216;
+    cv_text(PANEL_X0 + 2, 3, &AF_S, "CHAR", T_TEXT);
+    cv_text_r(228, 3, &AF_S, "TONE / FOLD", T_MID, T_SURF);
+    cv_rect(x0, 60, w, 1, ux_mix(T_BG, T_TEXT, 24));
+    gw_plot(fm6_ch_samp, &a, fm6_ch_samp, &g, x0, w - 1, 60, 32, 60, c, ux_mix(T_SURF, c, 42),
+            ux_mix(T_SURF, T_TEXT, 45));
+}
 static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, uint32_t sel)   /* sel < 6: the operator picked (ui_fm6op.c) */
 {
+    if (sel >= 6u && cur_page()->id[0] == P_X0) {
+        graph_fm6_char(t, c);
+        return;
+    }
     uint32_t alg = fm6_alg_of(t), k, j, car = fm6_car_ops(alg), top = 0, hi = 0, fbop = fm6_fb_op(alg), hotset = 0;
     uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
     const uint8_t *pt = fm6_patch[(t - trk) % NTRK];
@@ -3992,6 +4105,11 @@ static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, ui
         FM6_CHART_HOOK(FMH_BOX, k, 0);
         cv_shadow(x[k] - 10, y[k], 21, FM_BH, 2, fill);
         gw_bevel(x[k] - 10, y[k], 21, FM_BH, fill, ux_mix(fill, T_TEXT, 40), ux_mix(fill, T_BG, 42));
+        {   /* (FASE 3/3) the operator's output level (patch FP_OL, 0..99): a 2 px bar inside its left rim */
+            int32_t lv = pt[(5u - k) * FP_OP + FP_OL], h = lv * 12 / 99;
+            cv_rect(x[k] - 8, y[k] + FM_BH - 3 - (h > 0 ? h : 1), 2, h > 0 ? h : 1,
+                    fill_c || k == sel ? T_INK : on ? T_TEXT : T_DIM);
+        }
         GFX_HOOK_ALIGN(x[k] - 10, y[k], x[k] + 11, y[k] + FM_BH, AL_HV, "FM6 operator number in its box");
         cv_text_in(x[k] - 10, y[k] + CAP_IN(S, FM_BH), 21, &AF_S, n, fill_c || k == sel ? T_INK : on ? f : T_DIM, fill);
     }

@@ -2716,40 +2716,48 @@ static __attribute__((noinline)) void graph_ecosys(void)
 /* ============================================================================
  * 6. DRUM-X: 8 CHAMFERED OCTAGONAL DRUM FORGE PADS + TRANSIENT WAVEFORMS
  * ============================================================================ */
-static __attribute__((noinline)) void gw_drum_wave(uint32_t lane, int32_t x0, int32_t cy, int32_t w, uint16_t col)
+static int32_t dmix(uint32_t lane, int32_t i, int32_t mo)
 {
-    int32_t i, py = cy;
+    const dx_lane_t *L = &dx_kit[lane & 7u];
+    return ((int32_t)L->a[i] * (127 - mo) + (int32_t)L->b[i] * mo) / 127;
+}
+/* (FASE 3/3) DRUM-X pad wave, from the lane's real sound (dx_kit: PITCH, DECAY, NOISE, COLOR, mode & 3)
+ * blended A->B by MORPH, plus the track's kit macros: TUNE P_E1, TONE P_E2 (high shelf), DECAY P_E3,
+ * NOISE P_E4, FM ENV P_E5, FOLD P_E6 and DRIVE P_E7. */
+static __attribute__((noinline)) void gw_drum_wave(const track_t *t, uint32_t lane,
+    int32_t x0, int32_t cy, int32_t w, uint16_t col)
+{
+    const dx_lane_t *L = &dx_kit[lane & 7u];
+    int32_t mo = clamp(t->p[P_E0] + dx_mot_v, 0, 127);
+    int32_t pi = dmix(lane, 0, mo) + (t->p[P_E1] - 64) * 2, de = dmix(lane, 2, mo) + t->p[P_E3] / 2;
+    int32_t no = dmix(lane, 3, mo) + t->p[P_E4], co = dmix(lane, 4, mo), fm = t->p[P_E5];
+    int32_t fold = t->p[P_E6], drv = t->p[P_E7], tone = t->p[P_E2] - 64, prev = 0, i;
+    int32_t wave = (L->mode & 3) ^ (int32_t)(lane & 3u);
+    uint32_t inc = (uint32_t)(90u + lane * 47u) * 1900000u + (uint32_t)(pi + 64) * 2000000u;
     for (i = 0; i < w; i++) {
-        int32_t env = (w - i) * 10 / w, y = cy;
-        switch (lane & 7u) {
-        case 0: /* BD: Pitch-drop sine sub */
-            y = cy - (bg_sin((uint32_t)(i * (24 - i / 2) * 520)) * env >> 15);
-            break;
-        case 1: /* SD: Snappy transient + noise tail */
-            y = cy - ((((int32_t)((uint32_t)(i * 2654435761u) >> 24) - 128) * env) >> 7);
-            break;
-        case 2: /* CP: Multi-burst flam spikes */
-            env = (i < 4 || (i >= 6 && i < 10) || i >= 12) ? (w - i / 2) * 9 / w : 2;
-            y = cy - (((i & 1) ? env : -env));
-            break;
-        case 3: /* CH: Crisp short metallic comb */
-            y = cy - ((i < w / 2) ? ((i & 1) ? env : -env) : 0);
-            break;
-        case 4: /* OH: Open sustained metallic shimmer */
-            y = cy - ((i & 1) ? env * 3 / 4 : -env * 3 / 4);
-            break;
-        case 5: /* TM: Resonant tom sine */
-            y = cy - (bg_sin((uint32_t)(i * 6800)) * env >> 15);
-            break;
-        case 6: /* RS: Sharp rimshot impulse */
-            y = cy - (i < 5 ? ((i & 1) ? 9 : -9) : 0);
-            break;
-        default: /* CB: Dual-square cowbell */
-            y = cy - (((i % 5 < 2) ? 1 : -1) * env * 2 / 3);
-            break;
-        }
-        if (i) cv_line_a(x0 + i - 1, py, x0 + i, y, col, CV_A_WAVE, 1);   /* (1.3.5) a drawn wave, not a frame */
-        py = y;
+        int32_t env = (w - i) * (22 + de / 2) / w, s;
+        uint32_t ph = (uint32_t)i * inc;
+        if (env > 127) env = 127;
+        if (lane == 2 && !(i < 4 || (i >= 7 && i < 10) || i >= 13))
+            env /= 8;
+        if (wave == 0)
+            s = bg_sin(ph);
+        else if (wave == 1) {
+            int32_t md = bg_sin(ph * 3u) * (co * 24 + 2400 + fm * 34) >> 15;
+            s = bg_sin(ph + (uint32_t)(md * 180000));
+        } else if (wave == 2)
+            s = ((bg_sin(ph) > 0 ? 22000 : -22000) + (bg_sin(ph * 3u) >> 2));
+        else
+            s = (bg_sin(ph) + (bg_sin(ph * 5u) >> 1));
+        s += (int32_t)(((uint32_t)(i * 2654435761u + lane * 337u) >> 24) - 128) * no * 24 / 127;
+        s += (s - prev) * tone / 96;
+        prev = s;
+        if (fold)
+            s = softclip((s * (4096 + fold * 24)) >> 12);
+        if (drv || (L->mode & 0x80u))
+            s = softclip(s * (drv ? 127 + drv * 2 : 3) / 127);
+        s = clamp((s * env) >> 18, -9, 9);
+        cv_line_a(x0 + i, cy - s, x0 + i, cy - s + 1, col, CV_A_WAVE, 2);
     }
 }
 
@@ -2780,7 +2788,7 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
                    is_sel ? T_ACCENT : muted ? T_DIM : T_TEXT, fill);
         if (!muted && e > 8)
             cv_rect(px + pw - 9, py + 5, 4, 4, bg_col(180 + (e >> 2)));
-        gw_drum_wave(l, px + 6, py + 23, pw - 12, muted ? T_DIM : e > 8 ? bg_col(160 + e / 3) : T_THEME);
+        gw_drum_wave(t, l, px + 6, py + 23, pw - 12, muted ? T_DIM : e > 8 ? bg_col(160 + e / 3) : T_THEME);
         gw_segbar(px + 5, py + ph - 8, pw - 10, 5, 6, muted ? 0 : (e > 256 ? 256 : e), 72, 0);
     }
 }
