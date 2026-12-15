@@ -151,6 +151,9 @@ jobs:
   pixels_fast:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/../AC79_SDK
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -160,6 +163,13 @@ jobs:
         run: pip install -r tools/requirements.txt
       - name: generated headers (fonts, icons, palettes, shapes, tables, FM6 patches)
         run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - uses: ./.github/actions/jieli-toolchain
+        with:
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+          sdk-dir: ${{ github.workspace }}/../AC79_SDK
+          cache-sdk: "true"
+      - name: packed tables
+        run: ./build.sh
       - name: sweep and baseline
         run: |
           set -eu
