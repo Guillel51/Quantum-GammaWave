@@ -3058,6 +3058,16 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
         int32_t hh, bx = x0 + i * 15;
         h = h * 1664525u + 1013904223u;
         hh = 3 + (int32_t)((h >> 24) & 7u) * (dens + 2) / 9;
+        /* (FASE RECURSOS 2026-12-15) MODE es la fuente, no solo una semilla: DUST deja huecos, LFSR son
+         * dos niveles de registro, META repite su secuencia corta y RING late en parejas. */
+        if (mode == 1 && !((h >> 24) & 2u))
+            hh = 3;
+        else if (mode == 2)
+            hh = ((h >> 24) & 1u) ? 4 + dens * 8 / 127 : 3;
+        else if (mode == 3)
+            hh = i % 5 == 0 ? 4 + dens * 12 / 127 : i % 5 == 2 ? 3 + dens * 5 / 127 : 4;
+        else if (mode == 4)
+            hh = 4 + (int32_t)((h >> 24) & 3u) * (dens + 2) / 5;
         cv_rect(bx, 42 - hh, 10, hh, c);                                     /* the face */
         cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, dens > 84 ? 66 : 46));   /* its top face */
     }
@@ -3096,7 +3106,13 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
     int32_t x0 = PANEL_X0 + 8, fl = 102, i, x;
     uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu;
 
-    pg_head(chr ? "CHAR" : "MOVE", "", c);
+    {   char lb[12] = "";
+        if (!chr) {
+            str_cpy(lb, "TRK ", sizeof lb);
+            fmt_int(lb + 4, pct127(p127(t->p[P_E4])));
+        }
+        pg_head(chr ? "CHAR" : "MOVE", lb, c);
+    }
     if (!chr) {                                            /* MOVE: one block per held sample, CRUSH's clock */
         for (x = x0; x < 220;) {
             int32_t w = 15 * (1 + b / 8), hh;

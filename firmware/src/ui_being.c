@@ -2764,15 +2764,42 @@ static __attribute__((noinline)) void gw_drum_wave(const track_t *t, uint32_t la
 static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel)
 {
     const drum_lane_t *K = drum_kit_of(t);
+    const page_t *pg = cur_page();
     int32_t morph = clamp(t->p[P_E0] + dx_mot_v, 0, 127), mx = 30 + morph * 180 / 127;
     uint32_t l;
 
-    /* 1. Top X-MOD Morph Ribbon (A <-> B) */
+    /* 1. Top strip: KIT 3 draws its two global tone nibbles (BP / FEEDBK); X-MOD draws the LFO shape
+     * (RATE cycles, DEPTH amplitude, SHAPE, RAND band); the rest keep the Morph ribbon. */
     gw_oct_panel(8, 2, 224, 16, 2, T_BG, T_LINE, 0, T_THEME);
-    cv_text(14, 4, &AF_S, "A", morph < 64 ? T_THEME : T_DIM);
-    cv_text_r(226, 4, &AF_S, "B", morph >= 64 ? T_THEME : T_DIM, T_BG);
-    gw_segbar(30, 7, 180, 6, 18, morph * 2, 48, 0);
-    cv_rect(mx - 1, 4, 3, 12, T_ACCENT);
+    if (DX_KIT3(pg)) {
+        uint32_t bp = DX_TONE_BP(dx_tone), fb = DX_TONE_FB(dx_tone);
+        cv_text(14, 4, &AF_S, "BP", T_MID);
+        gw_segbar(34, 5, 64, 8, 8, (int32_t)bp * 16, 96, 0);
+        cv_text(112, 4, &AF_S, "FB", T_MID);
+        gw_segbar(132, 5, 64, 8, 8, (int32_t)fb * 16, 96, 0);
+    } else if (pg->graph == GR_DXSND && pg->title[0] == 'X') {
+        int32_t rt = dx_mot[XM_RATE], dp = dx_mot[XM_DPTH], sh = dx_mot[XM_SHPE], rb = dx_mot[XM_RAND];
+        int32_t amp = rt ? dp * 5 / 127 : 0, x, py = 9;
+        cv_text(14, 4, &AF_S, "LFO", T_MID);
+        cv_rect(38, 9 - rb * 4 / 127, 184, 1 + rb * 8 / 127, ux_mix(T_BG, T_MID, 34));
+        for (x = 0; x < 184; x++) {
+            int32_t m = ((x * (1 + (rt & 3)) * 40) / 184) % 40, w, y;
+            w = sh == 1 ? (m < 20 ? m : 39 - m) * 2 - 39
+              : sh == 2 ? m * 2 - 39
+              : sh == 3 ? 39 - m * 2
+              : sh == 4 ? (((m / 10) * 13 + 3) % 5 - 2) * 9
+              : bg_sin((uint32_t)m * 1638u) * 39 >> 15;
+            y = 9 - w * amp / 39;
+            if (x)
+                cv_line_t(38 + x - 1, py, 38 + x, y, T_THEME, 1);
+            py = y;
+        }
+    } else {
+        cv_text(14, 4, &AF_S, "A", morph < 64 ? T_THEME : T_DIM);
+        cv_text_r(226, 4, &AF_S, "B", morph >= 64 ? T_THEME : T_DIM, T_BG);
+        gw_segbar(30, 7, 180, 6, 18, morph * 2, 48, 0);
+        cv_rect(mx - 1, 4, 3, 12, T_ACCENT);
+    }
 
     /* 2. 8 Chamfered Octagonal Drum Forge Pads (4x2 Grid) */
     for (l = 0; l < 8u; l++) {
