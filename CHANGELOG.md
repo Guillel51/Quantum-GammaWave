@@ -1,3 +1,13 @@
+## v3.4.35 — ANALOG 1/10, 2/10 y 3/10 renovados: cuerpo nuevo en las tres, sin la fila de 10 torres de CHARACTER; graph (the pages) 116 994/117 000 (6 libres) medido en el ELF de CI
+
+ANALOG 1/10, 2/10 y 3/10 renovados: cuerpo nuevo en las tres, sin la fila de 10 torres de CHARACTER; graph (the pages) 116 994/117 000 (6 libres) medido en el ELF de CI
+
+ANALOG EDIT 1 (1/10): la onda sonora llena su cuerpo a ambos lados del eje central y dibuja dos ciclos; DETUNE aleja osc 2, MIX abre la amplitud, NOISE reparte los granos. 2/10 FLT: el cuerpo bajo la curva es una superficie en dos bandas (borde encendido y cuerpo); el techo de DRIVE y el riel de INT no cambian. 3/10 CHARACTER: la fila de diez torres que se leia como teclado se va; el shelf de TONE y la rampa de seguimiento de KTR+ son dos superficies continuas con cresta y piso propio, una vuelta por superficie. 1/10 y 2/10 no llevan cabecera nueva; los valores siguen en las cuatro tarjetas de arriba.
+
+Bytes: antes de dibujar se liberaron 42 B en graph (the pages) (116 992 -> 116 950/117 000, +50 libres; run target 49510428918, commit 1c291564): FILT reusa k para la esquina, ADDITIVE dibuja torre y riel de fase en una vuelta, WHEEL BARS lee el nivel del arreglo; luego pg_walk desaparece (el trazo de CHARACTER dibuja cuerpo y cresta en la misma vuelta), se van cabeceras nuevas y micro recortes (pg_tower, wh_wave, ADDITIVE). Final medido en target build run 49516480184, commit 8d6ba74: graph (the pages) 116 994/117 000 (+6 ok), engines 27 568/28 300, XIP 577 856/585 728, RAM .data+.bss 91 596/98 304, POOL 311 200/320 512, LOWBUF 31 128/32 768, NOINIT 15 696/15 696, RAMTEXT 3 940/10 416. Ningun cap movido.
+
+Pendientes resueltos: UBSan strict (ui_graph.c:3416, ph[k] sin inicializar cuando calla: marcador de fase en 0); tests/xip_snapshot.json actualizado con el ELF de CI (xip_gate local: .text +0 B, ok). Baseline de pixeles del runner para v3.4.35 pendiente de adopcion (ship/ui_baseline). HOST x86: renders edit_analog, edit_analog2, edit_char vistos; recortes sin cambio de pixeles byte a byte en add_partial, edit_wheel, wheel_tone, wheel_char, edit_analog2.
+
 ## v3.4.34 — ADDTV 1/9-3/9 y LOFI TONE 2/8 + CHAR 3/8 renovados; cada encoder de ADDTV cambia el dibujo; graph (the pages) 116 992/117 000
 
 ADDTV 1/9-3/9: parciales en 3D, fase y decaimiento vivos, activos en la suma; cada encoder cambia el dibujo (ui_render --addtv); engines 160 B declarados.
