@@ -2832,7 +2832,7 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
         int32_t p = (x - 16) * 65535 / 208;
         int32_t f = p < xk ? (int32_t)(((uint32_t)p * k0) >> 16)
                            : 32768 + (int32_t)(((uint32_t)(p - xk) * k1) >> 16);
-        uint32_t fp = (uint32_t)(f + ((((x & 63) - 32) * vib) << 2)) << 16;
+        uint32_t fp = ((uint32_t)f + (((uint32_t)((x & 63) - 32) * (uint32_t)vib) << 2)) << 16;
         int32_t v = (osc_sine(fp) >> 8) ^ (int32_t)msk;
         int32_t y = 94 - (((v + 128) * 52) >> 8) - (motn >> 5);
         cv_rect(x, y, 4, 95 - y, body);                     /* the body */
