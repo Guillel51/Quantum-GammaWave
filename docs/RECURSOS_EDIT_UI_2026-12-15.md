@@ -32,43 +32,56 @@ con el de 2 284 B de `ui (the rest)`. Esos dos módulos son los que hay que agra
 | Funciones duplicadas (`xip_audit`) | 0 B (mismo flujo de instrucciones) | nada que fusionar |
 | Bloques repetidos (`xip_blocks`, ventana 15 y 8) | 0 B con ventana 15; los de 8 son prólogos y llamadas a `ux_mix`, no código copiable | nada que recuperar |
 | Datos duplicados (`dupdata --min 32`) | 256 B de ventanas de 32 B en `.text`, la mayor `N_FM6_PATCH` ↔ `N_BYTE` 64 B (punteros a las mismas cadenas "B1".."B16"; las tablas no son iguales) | no se toca: 64 B y toca `engines` |
-| **Tablas de punteros a cadenas (`ptr_tables`)** | **6 384 B de punteros** en 40 tablas ≥ 70 % punteros; con índice de 16 bits darían **≈ 3 192 B** de constantes | **se elige como próxima fase** (ver §3) |
+| Tablas de punteros a cadenas (`ptr_tables`) | 6 384 B de punteros en 40 tablas ≥ 70 % punteros; el cálculo de `ptr_tables` no cuenta que las cadenas ya viven fusionadas en `.rodata`: medido tabla por tabla (181 tablas `const char *const`), el neto `2N − texto` es **≤ 0 en todas** (la mejor da 0 B) | **descartado**: pasar a índice 16 bits sumaría texto |
+| Bucles sobre tablas en `ui_being.c` | **−124 B** en `graph (the pages)` (ver §2b) | **aplicado** |
 | Constantes grandes | `LZ4_TAB_BLOB` 27 014, `PRESET_BLOB` 7 245 (ya empaquetados), `GENRE` 2 548, `RECIPE` 1 276, `BASS_ARCH` 768, `PATTERNS` 612, `UI_PALETTES` 432 | no se tocan sin medir el decodificador y sin poder probar el DSP |
 | LUTs del DSP (`TANH_Q15`, `TIME_MS_X10`, `LFO_INC`, `ENV_LIN`, `CH_INC`, `SINE_D2`, `PITCH_OCT`) | 384–768 B cada una | fuera: cambiar su ancho cambia el audio |
 | Flags del compilador/enlazador | ya medidos y descartados en `docs/XIP_EXPERIMENTOS_2026-12-14.md`: `-flto`, `-O2`, `-fmerge-all-constants`, `-fomit-frame-pointer`, `-fno-stack-protector`, `--icf=all`, `--sort-section=alignment`, `-enable-merge-functions`, `-inline-threshold` 0 y 10 | no se repiten |
 | `FELUCCA_SIZE=1` (minsize por función) | medido antes: cuesta +1 180 B frente a `-Oz` directo | fuera |
 
-## 3. Lo que se implementó en este turno
+## 2b. Lo implementado: bucles sobre tablas en `ui_being.c` (pixel-idéntico)
 
-Nada de código de tamaño: el único cambio de recurso aplicado es el rebase del snapshot que dejó
-verde el gate `XIP audit` (`tests/xip_snapshot.json`, commit `a2ebf048`), pendiente heredado de la
-Fase 1/3 (`.lowbuf` 29 144 → 31 128 por `KC_DATA_B`; `target.yml` ya lo autorizaba con LOWBUF=1984).
+Cuatro tramos de llamadas rectas pasan a un bucle con tabla `const`: las tres formas de estrella
+(1/5/9 `sys_pset`), la cruz de 5/9 `sys_pset` del cuerpo, las cinco vías del bulge de `MW_T==3`, y el
+rombo y el SCREAM (4/5 `cv_line`). Verificado en HOST: `X.exe` antes y después dibuja **33 capturas
+idénticas byte a byte** (`home`, `home_idle`, `home_tracks4`, `song_home`, `reverb_spring/reso/cloud`,
+`menu_viz`, `system`, `monitor`, `splash` × QUANTUM, SOLARIS, MONO).
 
-No se movió ningún tope de módulo ni ningún piso: el margen global existe, pero los topes por módulo
-se respetan.
+Medido en el ELF AC791N (run `49466039630`, commit `6cad2e72`, `target build` verde):
 
-## 4. La próxima fase (medida antes de tocar código)
+| | antes (`a96b82db`) | después (`6cad2e72`) |
+|---|---:|---:|
+| `graph (the pages)` | 116 984 / 117 000 (16 libres) | **116 860 / 117 000 (140 libres)** |
+| imagen XIP | 577 748 | **577 656** |
+| XIP libre (app area) | 7 980 | **8 072** |
+| RAM, POOL, LOWBUF, NOINIT | — | sin cambio |
 
-**Tablas `static const char *const N_X[]` a índice de 16 bits.** `param_desc_t.names` se lee sólo en
-11 sitios (`params.c` 5, `editor.c` 1, `icons.c` 1, `ui_graph.c` 2, `ui_homeviews.c` 1,
-`ui_layer.c` 1) y se compara por dirección en 4 (`params.c` 400/406/433/434, `icons.c` 360). El plan:
+**XIP liberado: 124 B reales, 140 B libres en el módulo que dibuja EDIT.** No se movió ningún tope ni piso.
 
-1. Añadir a `core.h` un tipo `namelist_t { const char *pool; const uint16_t *off; }` y una función
-   `nlist_get(nl, i)`.
-2. Convertir primero las tablas más grandes de `params.c` y de los motores (`N_DTIME` 232 B,
-   `N_MDST` 140, `N_FLOAT` 132, `N_FM6_ALG` 132, `N_DCY` 128, `N_BYTE` 128, `N_FLOAT`/`N_MDST`/...):
-   cada una pasa a un blob de texto (= concatenación de sus cadenas, que el linker ya fusiona) más un
-   `uint16_t off[]`, con un generador que compruebe el viaje de ida y vuelta contra la tabla vieja.
-3. Medir en ELF: se esperan ≈ 380 B por las seis primeras; el techo del esquema completo es
-   **≈ 3 192 B**. Los punteros que quedan en tablas usadas fuera de `param_desc_t` (`N_DIV` en `fx.c`,
-   `N_SLDIV` en `slicer.c`, `TP[P_SCALE].names[i]` en `ui_layer.c`) se convierten con el mismo
-   `nlist_get`.
-4. Condición de aceptación: `host tests` (nombres de parámetros idénticos en todos los menús),
-   `target build` verde y píxeles HOST idénticos a los de `a96b82db` (el cambio es invisible).
+## 3. Lo que se implementó además en el turno
+
+- `tests/xip_snapshot.json` rebasado (commit `a2ebf048`): pendiente de la Fase 1/3, `.lowbuf` 29 144 →
+  31 128 por `KC_DATA_B`; `host tests` fallaba en `XIP audit`.
+- Baseline de píxeles del runner adoptado (commit `3df641e9`): 92 frames de 7 537 cambiaron (1,2 %).
+- Release v3.4.33: commit `70bc2cc3` (bump) y `6cad2e72` (recursos), cadena de CI verde en target build,
+  emulator y coherence; `host tests` verde en `70bc2cc3`. Publicación: ver §5.
+
+## 4. La próxima fase
+
+El techo por módulo sigue siendo el muro: `graph (the pages)` tiene **140 B** y `ui (the rest)` 2 284 B,
+cuando la imagen tiene 8 072 B libres (ideal 4 096). Lo medido hoy dice que no hay una bolsa grande escondida
+en duplicados, punteros ni banderas. Las dos vías que quedan, en orden de rendimiento medido:
+
+1. **Más bucles sobre tablas en el módulo `graph`** (los `cv_rect`/`cv_line` en fila de `ui_graph.c`,
+   `ui_tech.c`, `ui_homeviews.c`, `ui_dx.c` y `ui_fm6op.c`): cada tramo mide 10–40 B; es trabajo de fuente
+   con verificación de píxeles, como el de hoy.
+2. **Rebase declarado del tope de `graph (the pages)`** en `tests/module_budget.json` (el archivo lo permite
+   con razón y medición en el mismo commit) usando el margen de la imagen: p. ej. 117 000 → 118 500 deja
+   la imagen en ~7 500 B libres, por encima de la banda ideal de 4 096. Requiere decisión explícita del dueño.
 
 ## 5. Lo que queda bloqueado o pendiente
 
-- Bytes liberados en este turno: **0 B de XIP/RAM**; gate `XIP audit` arreglado (pendiente heredado).
-- Baseline de píxeles: pendiente de adoptar el artefacto `ui-pixels` del `host tests` despachado
-  (run `49454859402`, commit `a2ebf048`).
-- Release: `tools/ship.py` después del baseline.
+- `host tests` de `6cad2e72`: en curso al cerrar el informe; `release package` de ese commit espera a ese job.
+  La release v3.4.33 se publica desde la cadena de CI cuando ese job y el paquete terminan.
+- Bytes liberados en el turno: **124 B de XIP** (`graph (the pages)`), 0 de RAM (no hizo falta).
+- `N_BYTE`/`N_FM6_PATCH`: 64 B de punteros iguales (no son la misma tabla); no se toca.
