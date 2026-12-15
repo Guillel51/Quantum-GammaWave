@@ -3196,19 +3196,13 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
     int32_t x0 = PANEL_X0 + 8, fl = 102, i, x, hold = 1 + b / 8;
     uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu, ph = 0;
     uint32_t inc = 0xFFFFFFFFu / 60u;
-    char s[24];
 
-    s[0] = 0;
-    cat_amt(s, sizeof s, chr ? "B " : "H ", chr ? a : hold);
-    pg_head(chr ? "CHAR" : "MOVE", s, c);
-    cv_rect(x0 - 6, fl + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));
+    pg_head(chr ? "CHAR" : "MOVE", "", c);
     if (!chr) {                                            /* MOVE: one block per held sample, CRUSH's clock */
         for (x = x0; x < 220;) {
             int32_t w = 15 * hold, hh;
             h = h * 1664525u + 1013904223u;
             hh = 5 + (int32_t)((h >> 24) & 15u) * (a + 6) / 38;
-            if (x + w > 220)
-                w = 220 - x;
             cv_rect(x, fl - hh, w, hh, c);
             x += w + 2;
         }
