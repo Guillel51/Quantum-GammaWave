@@ -12,9 +12,9 @@
   ".ram_text": 3792,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 38853,
-  ".symtab": 55888,
-  ".text": 575572,
+  ".strtab": 38862,
+  ".symtab": 55904,
+  ".text": 575836,
   "NULL": 0
  },
  "symbols": {
@@ -2776,7 +2776,7 @@
   },
   "card_gauge": {
    "kind": "FUNC",
-   "size": 92
+   "size": 98
   },
   "card_h": {
    "kind": "FUNC",
@@ -3270,13 +3270,17 @@
    "kind": "FUNC",
    "size": 242
   },
+  "cv_icon_eng": {
+   "kind": "FUNC",
+   "size": 160
+  },
   "cv_icon_in": {
    "kind": "FUNC",
    "size": 78
   },
   "cv_icon_mid": {
    "kind": "FUNC",
-   "size": 32
+   "size": 30
   },
   "cv_icon_on": {
    "kind": "FUNC",
@@ -3672,7 +3676,7 @@
   },
   "draw_column": {
    "kind": "FUNC",
-   "size": 2896
+   "size": 2924
   },
   "draw_column_tall": {
    "kind": "FUNC",
@@ -3732,7 +3736,7 @@
   },
   "draw_foot": {
    "kind": "FUNC",
-   "size": 2160
+   "size": 2188
   },
   "draw_frame": {
    "kind": "FUNC",
@@ -3776,7 +3780,7 @@
   },
   "draw_head": {
    "kind": "FUNC",
-   "size": 1982
+   "size": 1962
   },
   "draw_head.load_drawn": {
    "kind": "OBJECT",
@@ -3812,7 +3816,7 @@
   },
   "draw_menu": {
    "kind": "FUNC",
-   "size": 2532
+   "size": 2528
   },
   "draw_menu.KEYS": {
    "kind": "OBJECT",
@@ -3820,7 +3824,7 @@
   },
   "draw_rec_mark": {
    "kind": "FUNC",
-   "size": 66
+   "size": 60
   },
   "draw_reel.SH": {
    "kind": "OBJECT",
@@ -6524,7 +6528,7 @@
   },
   "graph_fm6": {
    "kind": "FUNC",
-   "size": 2354
+   "size": 2324
   },
   "graph_fm6env": {
    "kind": "FUNC",
@@ -6716,7 +6720,7 @@
   },
   "graph_noise_tail": {
    "kind": "FUNC",
-   "size": 378
+   "size": 446
   },
   "graph_page3": {
    "kind": "FUNC",
@@ -7124,7 +7128,7 @@
   },
   "gw_mini_bakelite_knob": {
    "kind": "FUNC",
-   "size": 852
+   "size": 892
   },
   "gw_moon": {
    "kind": "FUNC",
@@ -7248,7 +7252,7 @@
   },
   "head_metro": {
    "kind": "FUNC",
-   "size": 62
+   "size": 58
   },
   "heat_col": {
    "kind": "FUNC",
@@ -7328,7 +7332,11 @@
   },
   "icon_bus_pk": {
    "kind": "FUNC",
-   "size": 212
+   "size": 130
+  },
+  "icon_bus_pk.M": {
+   "kind": "OBJECT",
+   "size": 8
   },
   "icon_cell": {
    "kind": "FUNC",
@@ -9268,7 +9276,7 @@
   },
   "palette_set": {
    "kind": "FUNC",
-   "size": 532
+   "size": 550
   },
   "palette_set.HT": {
    "kind": "OBJECT",
@@ -9308,7 +9316,7 @@
   },
   "panel_setup": {
    "kind": "FUNC",
-   "size": 572
+   "size": 568
   },
   "panic_req": {
    "kind": "OBJECT",
@@ -9764,7 +9772,7 @@
   },
   "pg_head": {
    "kind": "FUNC",
-   "size": 96
+   "size": 104
   },
   "pg_tower": {
    "kind": "FUNC",
@@ -11700,7 +11708,7 @@
   },
   "title_3d": {
    "kind": "FUNC",
-   "size": 140
+   "size": 148
   },
   "tk": {
    "kind": "FUNC",
@@ -12478,13 +12486,17 @@
    "kind": "OBJECT",
    "size": 60
   },
+  "ux_gauge_marks": {
+   "kind": "FUNC",
+   "size": 54
+  },
   "ux_gray": {
    "kind": "FUNC",
    "size": 12
   },
   "ux_ground_at": {
    "kind": "FUNC",
-   "size": 66
+   "size": 62
   },
   "ux_ground_ramp": {
    "kind": "FUNC",
@@ -12492,7 +12504,7 @@
   },
   "ux_ground_rows": {
    "kind": "FUNC",
-   "size": 274
+   "size": 260
   },
   "ux_luma": {
    "kind": "FUNC",
