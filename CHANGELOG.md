@@ -1,3 +1,7 @@
+## v3.4.34 — ADDTV 1/9-3/9: parciales en 3D, fase y decaimiento vivos, activos en la suma; cada encoder cambia el dibujo (ui_render --addtv); graph (the pages) 116 988/117 000 y engines 160 B declarados
+
+ADDTV 1/9-3/9: parciales en 3D, fase y decaimiento vivos, activos en la suma; cada encoder cambia el dibujo (ui_render --addtv); graph (the pages) 116 988/117 000 y engines 160 B declarados
+
 ## v3.4.33 — NOISE MOVE y CHAR con dibujo propio en EDIT; xip_snapshot y baseline de pixeles al dia; auditoria de recursos XIP/RAM
 
 NOISE MOVE y CHAR con dibujo propio en EDIT; xip_snapshot y baseline de pixeles al dia; auditoria de recursos XIP/RAM
