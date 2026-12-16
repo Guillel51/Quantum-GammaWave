@@ -87,7 +87,7 @@ static void an_dirt_set(an_dirt_t *d, int32_t mx)        /* mx: Q8, 0 .. 127 << 
     d->b = a * 60;                                      /* .. biased (up to ~0.23): its asymmetry */
     d->cb = softclip(d->b);
     for (k = 0; k < 16; k++)                            /* (its DC over a cycle, taken off: no thump at the gate) */
-        sum += softclip(((sine_at(k * 64) * d->g) >> 12) + d->b) - d->cb;
+        sum += softclip(((SINE[k * 64] * d->g) >> 12) + d->b) - d->cb;
     d->dc = sum >> 4;
     d->kf = 5215 + a * 287;                             /* FOLD: sin(g sin x), g 1 .. 8 rad (the phase scale / 4) */
 }
@@ -352,7 +352,7 @@ static void analog_sub(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     ph = (uint32_t)v->s[3];
     for (i = 0; i < n; i++) {
         ph += inc;
-        out[i] += (sine_at(ph >> 22) * q) >> 15;
+        out[i] += (SINE[ph >> 22] * q) >> 15;
     }
     v->s[3] = (int32_t)ph;
 }

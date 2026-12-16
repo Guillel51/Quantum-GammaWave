@@ -55,22 +55,17 @@ static inline int32_t clamp_sym(int32_t v, int32_t k)
 /* (ETAPA 2) the sine, rebuilt here instead of stored: the app slot keeps SINE_D2, the 1 025 points' second
  * differences in three bits each (384 B, was 2 050 B of the one resource this firmware runs out of first), and this turns
  * them back into the exact same integers with adds. It lives in .bss and every caller below reads it as before,
- * so a lookup is a RAM read instead of an XIP one. Same arrangement as WT_GEN and FM6's exp2 curve.
- * (FASE 2/7) A QUARTER, NOT THE WHOLE CYCLE: the table is exactly symmetric (sin(pi - x) = sin x and the two
- * lower halves are its negation, verified point by point against the generated curve), so only indices 0..256
- * are kept -- 514 B instead of 2 050 B of .bss -- and sine_at() mirrors the other three quarters. Same integers
- * at every index, so every engine and the golden renders keep their samples. */
-#define SINE_Q_N 257u
-int16_t SINE_Q[SINE_Q_N];
+ * so a lookup is a RAM read instead of an XIP one. Same arrangement as WT_GEN and FM6's exp2 curve. */
+int16_t SINE[SINE_N];
 void sine_init(void)
 {
     int32_t i, v = SINE_V0, d = SINE_D1;
     uint32_t acc = 0, bits = 0;
     const uint8_t *p = SINE_D2;
-    SINE_Q[0] = (int16_t)v;
-    for (i = 1; i < (int32_t)SINE_Q_N; i++) {
+    SINE[0] = (int16_t)v;
+    for (i = 1; i < (int32_t)SINE_N; i++) {
         v += d;
-        SINE_Q[i] = (int16_t)v;
+        SINE[i] = (int16_t)v;
         if (i <= (int32_t)SINE_D2_N) {              /* (FASE 2/5) three bits a change, +3 (tools/gen_tables.py): */
             while (bits < 3u) {                     /* the same integers as the byte table, 639 B less XIP */
                 acc = acc << 8 | *p++;
@@ -81,24 +76,11 @@ void sine_init(void)
         }
     }
 }
-/* index i (masked to a cycle) of the full 1 024-point sine, from the quarter kept in RAM */
-static inline __attribute__((always_inline)) int32_t sine_at(uint32_t i)
-{
-    uint32_t q;
-    i &= 1023u;
-    q = i & 255u;
-    switch (i >> 8) {
-    case 0: return SINE_Q[q];
-    case 1: return SINE_Q[256u - q];
-    case 2: return -SINE_Q[q];
-    default: return -SINE_Q[256u - q];
-    }
-}
 /* sine, linearly interpolated between the 1024 table points (plain lookup: THD -55 dB) */
 static inline __attribute__((always_inline)) int32_t sine_i(uint32_t ph)
 {
     uint32_t i = ph >> 22;
-    int32_t a = sine_at(i), b = sine_at(i + 1u);
+    int32_t a = SINE[i], b = SINE[(i + 1u) & 1023u];
     return a + (((b - a) * (int32_t)((ph >> 7) & 0x7FFFu)) >> 15);
 }
 static inline int32_t osc_sine(uint32_t ph) { return sine_i(ph); }
