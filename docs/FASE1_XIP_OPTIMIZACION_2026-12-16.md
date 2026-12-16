@@ -74,9 +74,13 @@ RAM, POOL, LOWBUF y NOINIT no cambiaron: `89644 / 98304 B`, `311200 B` (9312 de 
 
 ## 5. Pruebas y gates
 
-- `target build` del commit `97d7b0f1` (run `49698311111`): **verde**, con `budget.py --gate` y
-  `margin_gate` en verde; el REACH pasó de fallar a 8 796 B.
-- `host tests` y `release package` del mismo commit: se verifican en la cadena de publicación de
+- `target build` del commit `9363129d` (run `49704778125`): **verde**, con `budget.py --gate` y
+  `margin_gate` en verde; el REACH pasó de fallar a 8 796 B. El commit `9363129d` solo corrige la
+  capacidad de 12 B que `page_title()` ya usaba y no mueve ninguna de las cifras de arriba (medidas también
+  en su ELF).
+- `host tests` del commit `97d7b0f1` falló en una comprobación de UI (`'DLY 2/3'`), causada por pasar
+  `sizeof ti` (4 B, `ti` es un puntero) al helper nuevo. Corregido en `9363129d` con la capacidad real de 12 B.
+- `host tests` y `release package` del commit final: se verifican en la cadena de publicación de
   `v3.4.41`; este documento se actualiza con el resultado y el run cuando termina la cadena.
 - No se ejecutó hardware físico ni se escribió la FM-1.
 - No hay toolchain AC791N local (`AC79 MISSING`, `jieli MISSING`): la única medición de firmware es CI.
