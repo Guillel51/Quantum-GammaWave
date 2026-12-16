@@ -295,10 +295,11 @@ static void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl
 }
 static void tk_axes(int32_t x0, int32_t y0, int32_t x1, int32_t y1)   /* a plot's frame: corner ticks, the axes */
 {
+    int32_t k;
     cv_rect(x0, y1, x1 - x0, 1, T_RAISE);
     cv_rect(x0, y0, 1, y1 - y0, T_RAISE);
-    cv_rect(x1 - 4, y0, 5, 1, T_RAISE);
-    cv_rect(x1, y0, 1, 5, T_RAISE);
+    for (k = 0; k < 2; k++)
+        cv_rect(k ? x1 : x1 - 4, y0, k ? 1 : 5, k ? 5 : 1, T_RAISE);
 }
 static void tk_dot(int32_t x, int32_t y) { cv_rrect(x - 3, y - 3, 7, 7, 3, T_TEXT, T_SURF); }
 
