@@ -146,6 +146,31 @@ int32_t wt_preview(int32_t morph, int32_t level, uint32_t ph)
     return wt_pts((uint32_t)clamp(level, 0, 2), f0, f1, ph, &b1);
 }
 
+/* (FASE 5/7) WTABLE's CHARACTER preview: the cycle under WARP's phase transform, POSMOD's walk and
+ * FOLD's wavefolder. It lives beside wt_preview() so the page and the engine share the same laws. */
+typedef struct { int32_t morph, fold, warp, mode; } wchr_t;
+static int32_t wt_chr_samp(const void *cc, int32_t i)
+{
+    const wchr_t *q = cc;
+    uint32_t ph = (uint32_t)i * 39768236u, wp = ph;
+    int32_t v;
+    if (q->warp) {
+        if (q->mode == 1u)
+            wp = ph + (uint32_t)((sine_i(ph) + (sine_i(ph * 2u) >> 1)) * (q->warp * 172));
+        else if (q->mode == 2u) {
+            uint32_t h = (ph + 0x04000000u) & 0xF8000000u;
+            wp = ph + (uint32_t)(((int32_t)(h - ph) * q->warp) >> 7);
+        } else if (q->mode == 3u) {
+            int32_t a = wt_preview(q->morph, 0, ph), b = wt_preview(q->morph, 0, ph * 2u);
+            v = a + (((b - a) * q->warp) >> 7);
+            return q->fold ? softclip((v * (4096 + q->fold * 24)) >> 12) : v;
+        } else
+            wp = ph + (uint32_t)(sine_i(ph) * (q->warp * 258));
+    }
+    v = wt_preview(q->morph, 0, wp);
+    return q->fold ? softclip((v * (4096 + q->fold * 24)) >> 12) : v;
+}
+
 static void wt_note_on(track_t *t, voice_t *v)
 {
     (void)t;

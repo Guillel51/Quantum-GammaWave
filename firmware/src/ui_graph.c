@@ -2892,29 +2892,14 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     uint32_t dcw16 = ((uint32_t)dcw * 65535u / 16383u) * 56000u >> 16;
     pd_t b1, b2;
     uint16_t body = ux_mix(T_SURF, c, 42);
-    char b[48];
     /* (FASE 6/7) THE WAVE WAS A FIXED FOLDED TRIANGLE. W, W2 and DCW changed the header and not one pixel of
      * the shape. The page now asks the engine's own pd_setup()/pd_wave() for the wave it plays, with DCW's own
-     * bend; W2 is the second cycle in the accent colour. */
+     * bend; W2 is the second cycle. The knobs' values are already in the cards above, so the title does not
+     * repeat them. */
     pd_setup(&b1, (uint32_t)w, dcw16);
     pd_setup(&b2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcw16);
-    b[0] = 0;
-    if (mode == 2) {
-        cat_amt(b, sizeof b, "HARM ", pct_r(ha));
-        cat_amt(b, sizeof b, "  NOISE ", pct_r(no));
-    } else if (mode == 1) {
-        str_cpy(b, LN[line], sizeof b);
-        cat_amt(b, sizeof b, "  DT ", dtn);
-        cat_amt(b, sizeof b, "  SUB ", pct_r(sub));
-        cat_amt(b, sizeof b, "  FB ", pct_r(fb));
-    } else {
-        cat_amt(b, sizeof b, "W ", w);
-        cat_amt(b, sizeof b, "  W2 ", w2);
-        cat_amt(b, sizeof b, "  DCW ", pct_r(dcw));
-        cat_amt(b, sizeof b, "  ENV ", pct_r(env));
-    }
-    pg_head(mode == 2 ? "CHAR" : mode == 1 ? "LINE" : "PHASE", b, T_THEME);
-    (void)mode;
+    pg_head(mode == 2 ? "CHAR" : mode == 1 ? "LINE" : "PHASE", "", T_THEME);
+    (void)env; (void)dtn; (void)sub; (void)fb; (void)line;
     {
         uint16_t crest = ux_mix(c, T_TEXT, 55);
         cv_rect(x0, mid, pw, 1, ux_mix(T_BG, T_TEXT, 24));
@@ -3645,22 +3630,6 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             (void)pdec;
         }
     }
-    {   /* the three groups the offsets move: one label each, centred under its bars, with its amount */
-        int32_t i;
-        static const char *const GN[3] = {"SUB", "BODY", "TOP"};
-        for (i = 0; i < 3; i++) {
-            int32_t a = i == 0 ? x0 - 4 : i == 1 ? x0 + 2 * pitch - 4 : x0 + 4 * pitch - 4;
-            int32_t wd = i == 2 ? 5 * pitch - 2 : 2 * pitch - 2;
-            int32_t gc = t->p[P_E1 + i], tw;
-            str_cpy(b, GN[i], sizeof b);
-            if (gc) {
-                str_cat(b, sizeof b, gc > 0 ? "+" : "-");
-                fmt_int(b + str_len(b), gc < 0 ? -gc : gc);
-            }
-            tw = text_w(&AF_S, b);
-            cv_text(a + (wd - tw) / 2, base + 21, &AF_S, b, gc ? T_TEXT : T_DIM);
-        }
-    }
     wh_wave(14, 110, 208, 7, g, 0u, ux_mix(c, T_TEXT, 30));
 }
 /* TONE: PERC's envelope on a fixed 0.6 s axis, P.DCY, CLICK's burst, DRIVE's transfer curve and the
@@ -3676,9 +3645,8 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     tau = pdec ? (int32_t)(65536u / (65536u - pdec)) : 206;   /* blocks a tau (206 = 0.15 s) */
     taup = tau * 112 / 826;
     h0 = plev * 32 / 32768;
-    pg_head("TONE", N_DRW_ROTR[(uint32_t)t->p[P_E7] % 3u], rot ? T_THEME : T_DIM);
-    cv_text(14, 22, &AF_S, "PERC", T_MID);
-    cv_text(48, 22, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM);
+    pg_head("TONE", "", T_THEME);
+    cv_text(14, 22, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM);
     cv_rect(12, base + 1, 100, 1, T_RAISE);
     if (clkv) {                                     /* CLICK: the contact burst before the decay starts */
         int32_t h = 2 + clkv * 14 / 32768;
@@ -3699,7 +3667,6 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     }
     fmt_int(b, tau * 726 / 1000);
     str_cat(b, sizeof b, "ms");
-    cv_text(14, 66, &AF_S, "P.DCY", T_MID);
     cv_text_r(112, 66, &AF_S, b, perc ? T_TEXT : T_DIM, T_SURF);
     {   /* DRIVE: y = 6/(2+g) tanh(g x/2), the curve the voice runs (eng_wheel.c wheel_render) */
         int32_t dx = 122, dy = 38, dw = 52, dh = 28, i;

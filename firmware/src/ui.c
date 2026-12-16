@@ -2070,29 +2070,7 @@ static int32_t p127(int32_t v)
  * setting), the resonant bump of RES, HARM's tilt shelf and DRIVE's soft clipping as the brighter ghost
  * against the filter alone. CHAR is the cycle under WARP's phase transform (mode from P_LRTRG, as the DSP
  * does), POSMOD's walk (the ghost at the walked position) and FOLD's wavefolder. No state is kept. */
-typedef struct { int32_t morph, fold, warp, mode; } wchr_t;
 typedef struct { int32_t cut, res, tilt, drv; } wtone_t;
-static int32_t wt_chr_samp(const void *cc, int32_t i)
-{
-    const wchr_t *q = cc;
-    uint32_t ph = (uint32_t)i * 39768236u, wp = ph;
-    int32_t v;
-    if (q->warp) {
-        if (q->mode == 1u)
-            wp = ph + (uint32_t)((sine_i(ph) + (sine_i(ph * 2u) >> 1)) * (q->warp * 172));
-        else if (q->mode == 2u) {
-            uint32_t h = (ph + 0x04000000u) & 0xF8000000u;
-            wp = ph + (uint32_t)(((int32_t)(h - ph) * q->warp) >> 7);
-        } else if (q->mode == 3u) {
-            int32_t a = wt_preview(q->morph, 0, ph), b = wt_preview(q->morph, 0, ph * 2u);
-            v = a + (((b - a) * q->warp) >> 7);
-            return q->fold ? softclip((v * (4096 + q->fold * 24)) >> 12) : v;
-        } else
-            wp = ph + (uint32_t)(sine_i(ph) * (q->warp * 258));
-    }
-    v = wt_preview(q->morph, 0, wp);
-    return q->fold ? softclip((v * (4096 + q->fold * 24)) >> 12) : v;
-}
 static int32_t wt_tone_samp(const void *cc, int32_t i)
 {
     const wtone_t *q = cc;
@@ -2180,7 +2158,7 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
     int32_t buzz = p127(t->p[P_E4]), breath = p127(t->p[P_E5]), q = p127(t->p[P_E6]);
     int32_t talk = p127(t->p[P_E2]), shift = clamp(t->p[P_E3], -12, 12);
     int32_t f3a = xamt(t->p, 0), art = xamt(t->p, 1), nas = p127(t->p[P_MORPH]);
-    int32_t ra = p127(t->p[P_E7]), i, k, ratio, amp, x0 = PANEL_X0 + 6, w = 216, base = 112;
+    int32_t ra = p127(t->p[P_E7]), i, k, ratio, amp, x0 = PANEL_X0 + 6, w = 150, base = 112;
     vctx_t v[2];
     int32_t fa[3], ba[3], fb[3], bb[3], pos1;
     uint32_t h;
@@ -2211,6 +2189,34 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
     cv_rect(x0 - 6, base + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));
     gw_plot(voice_env, &v[0], voice_env, &v[1], x0, w, base, 128, base, c,
             ux_mix(T_SURF, c, 55), ux_mix(T_SURF, T_ACCENT, 28 + talk / 2));
+    {   /* (FASE 6/7) THE VOWEL PLANE: F2 across, F1 up. formant_show() places the five vowels the knob walks;
+         * the solid point is VOWEL, the accent point VOWEL2, and the dots between them are the transition TALK
+         * mixes. SHIFT and NASAL move the live points with the engine's own factors. */
+        int32_t mx = 176, my = 26, mw = 52, mh = 76, i2;
+        cv_text(mx, my - 10, &AF_S, "VOWEL", T_MID);
+        cv_rect(mx, my, mw, 1, T_GRID);
+        cv_rect(mx, my, 1, mh, T_GRID);
+        for (i2 = 0; i2 < 5; i2++) {
+            int32_t qa[3], qb[3], px, py;
+            formant_show(i2 * 32 << 8, qa, qb);
+            px = mx + clamp((qa[1] / 16 - 600) * mw / 2000, 0, mw);
+            py = my + mh - clamp((qa[0] / 16 - 200) * mh / 800, 0, mh);
+            cv_rect(px, py, 2, 2, T_MID);
+        }
+        {
+            int32_t p1x = mx + clamp((v[0].f[1] - 600) * mw / 2000, 0, mw);
+            int32_t p1y = my + mh - clamp((v[0].f[0] - 200) * mh / 800, 0, mh);
+            int32_t p2x = mx + clamp((v[1].f[1] - 600) * mw / 2000, 0, mw);
+            int32_t p2y = my + mh - clamp((v[1].f[0] - 200) * mh / 800, 0, mh);
+            cv_line_t(p1x, p1y, p2x, p2y, ux_mix(T_SURF, T_ACCENT, 34 + talk / 3), 1);
+            for (i2 = 1; i2 < 4; i2++)
+                cv_rect(p1x + (p2x - p1x) * i2 / 4, p1y + (p2y - p1y) * i2 / 4, 1, 1, ux_mix(c, T_ACCENT, i2 * 32));
+            cv_rect(p2x - 1, p2y - 1, 4, 4, T_ACCENT);
+            cv_rect(p2x, p2y, 2, 2, T_TEXT);
+            cv_rect(p1x - 1, p1y - 1, 4, 4, c);
+            cv_rect(p1x, p1y, 2, 2, ux_mix(c, T_TEXT, 75));
+        }
+    }
     for (i = 0; i < (breath + art) / 8; i++) {       /* the breath and the consonant's grains */
         h = h * 1664525u + 1013904223u;
         cv_rect(x0 + (int32_t)((h >> 20) % 208u), 28 + (int32_t)((h >> 9) & 63u), 1, 1, ux_mix(T_SURF, T_TEXT, 60));
