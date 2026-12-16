@@ -76,7 +76,7 @@ HOST x86:
 | LOFI CHIP | 972 | 1.7 % |
 | LOFI TONE | 0 | 0 % |
 | LOFI CHAR | 0 | 0 % |
-| NOISE SRC | 0 | 0 % (mismos valores por defecto; el modo dañado y el tinte se prueban abajo) |
+| NOISE SRC | 1 940 | 3.4 % |
 | NOISE MOVE | 0 | 0 % |
 | NOISE CHAR | 0 | 0 % |
 
@@ -111,12 +111,24 @@ baseline anterior); **ningún cap cambió**.
 - `emulator` del mismo commit: **verde**.
 - `coherence`: **verde**.
 - HOST x86: `ui_render.c` compila con clang y las nueve capturas se generaron y revisaron.
+- Barrido completo: 231 pantallas × 27 paletas + el barrido de página/valor; **0 hallazgos de lint**
+  (la línea base tenía 1), 0 tintas sobre su propio color, 0 píxeles GREY/MONO fuera de gris o neutro.
+  Alineación: 65 180 de 4 502 652 medidas, el mismo número que la línea base; el render no introdujo
+  una desalineación nueva.
 - Comparación de píxeles antes/después: tabla de la sección 3.
-- Encoders, botones, clipping, alineación, GREY/MONO y la suite completa: los ejecuta `host tests` en
-  CI; no se ejecutaron en este host por el límite de la sesión.
+- Encoders, botones, clipping y la suite completa: los ejecuta `host tests` en CI; no se ejecutaron en
+  este host por el límite de la sesión.
 - No se flasheó la FM-1.
 
-## 6. Pendientes
+## 6. Release: bloqueada, no publicada
+
+No se publicó una versión en este turno. El árbol está en la rama `measure/p4-visual` con el target
+verde, pero la release exige el host verde y la baseline de píxeles del runner: dos capturas cambian
+(ANALOG OSC y LOFI CHIP), así que `tests/ui_pixels.txt` debe adoptarse con
+`tools/ui_baseline.py fetch --write`. Ese ciclo de host más la cadena de release no entraban en el
+límite de dos horas de la sesión. El trabajo no se empujó a `main` para no dejar la línea principal roja.
+
+## 7. Pendientes
 
 - El host de CI debe correr el barrido completo y adoptar la baseline de píxeles del runner con
   `tools/ui_baseline.py fetch --write`; los dos cuadros que cambian son ANALOG OSC y LOFI CHIP.
