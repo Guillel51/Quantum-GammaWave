@@ -2877,40 +2877,41 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
  * their footages under them */
-/* PHASE's wave: the engine's own pd_wave, for the three pages; gw_plot adds body, crest and the ENV ghost */
-typedef struct {
+/* PHASE's wave: the engine's own pd_wave, for the three pages; gw_plot adds body, crest and the ENV ghost.
+ * The UI is single-threaded, so the sample context lives here and graph_phase only fills it. */
+static struct {
     pd_t b1, b2, g;
     int32_t mode, w2, dtn, line, fb, ha, no, p1;
     uint32_t dcw16;
-} ph_ctx_t;
+} phq;
 static int32_t ph_samp(const void *vc, int32_t i)
 {
-    ph_ctx_t *q = (ph_ctx_t *)vc;
     uint32_t u = (uint32_t)i * 131072u / 216u, ph = u & 0xFFFFu;
     int32_t s;
-    if (q->mode == 1) {
-        int32_t s2 = pd_wave(&q->b2, ph + (uint32_t)q->dtn * 220u), s1;
-        uint32_t pp = ph + (uint32_t)((((q->fb * 240 / 127) * q->p1) >> 15));
-        if (q->line == 2)
-            pp += (uint32_t)((s2 * (int32_t)q->dcw16 * 3) >> 17);
-        s1 = pd_wave(&q->b1, pp & 0xFFFFu);
-        q->p1 = s1;
-        s = q->line == 0 ? (s1 + s2) / 2 : q->line == 1 ? mulq15(s1, s2) : s1;
-    } else if (q->mode == 2) {
-        int32_t s0 = pd_wave(&q->b1, ph);
+    (void)vc;
+    if (phq.mode == 1) {
+        int32_t s2 = pd_wave(&phq.b2, ph + (uint32_t)phq.dtn * 220u), s1;
+        uint32_t pp = ph + (uint32_t)((((phq.fb * 240 / 127) * phq.p1) >> 15));
+        if (phq.line == 2)
+            pp += (uint32_t)((s2 * (int32_t)phq.dcw16 * 3) >> 17);
+        s1 = pd_wave(&phq.b1, pp & 0xFFFFu);
+        phq.p1 = s1;
+        s = phq.line == 0 ? (s1 + s2) / 2 : phq.line == 1 ? mulq15(s1, s2) : s1;
+    } else if (phq.mode == 2) {
+        int32_t s0 = pd_wave(&phq.b1, ph);
         uint32_t hs = 0x9E3779B9u * (uint32_t)(i * 2654435761u + 1u);
-        s = q->ha ? clamp(s0 + mulq15(s0, s0) * q->ha / 360, -32767, 32767) : s0;
-        if (q->no)
-            s = clamp(s + ((int32_t)((hs >> 24) & 255u) - 128) * q->no * 90 / 127, -32767, 32767);
+        s = phq.ha ? clamp(s0 + mulq15(s0, s0) * phq.ha / 360, -32767, 32767) : s0;
+        if (phq.no)
+            s = clamp(s + ((int32_t)((hs >> 24) & 255u) - 128) * phq.no * 90 / 127, -32767, 32767);
     } else {
-        s = pd_wave((u >> 16) ? &q->b2 : &q->b1, ph);
+        s = pd_wave((u >> 16) ? &phq.b2 : &phq.b1, ph);
     }
     return s;
 }
 static int32_t ph_gsamp(const void *vc, int32_t i)
 {
-    const ph_ctx_t *q = (const ph_ctx_t *)vc;
-    return pd_wave(&q->g, ((uint32_t)i * 131072u / 216u) & 0xFFFFu);
+    (void)vc;
+    return pd_wave(&phq.g, ((uint32_t)i * 131072u / 216u) & 0xFFFFu);
 }
 /* (FASE 3/3) PHASE's three pages: PHS (the phase fold and the wave it makes), LINE (the second line
  * mixed, ringed or in phase modulation with line 1, plus SUB and FB) and CHAR (HARM's harmonic content
@@ -2926,39 +2927,30 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     int32_t ha = xamt(t->p, 0), no = xamt(t->p, 1);
     int32_t x, mid = mode == 1 ? 60 : 52, amp = mode == 1 ? 21 : 27, ghost = mode == 0 && env > 0;
     uint32_t dcw16 = ((uint32_t)dcw * 65535u / 16383u) * 56000u >> 16;
-    ph_ctx_t q;
-    memset(&q, 0, sizeof q);
-    q.mode = mode; q.w2 = w2; q.dtn = dtn; q.line = line; q.fb = fb; q.ha = ha; q.no = no; q.dcw16 = dcw16;
+    phq.mode = mode; phq.w2 = w2; phq.dtn = dtn; phq.line = line; phq.fb = fb; phq.ha = ha; phq.no = no;
+    phq.dcw16 = dcw16; phq.p1 = 0;
     /* (FASE 6/7) THE WAVE WAS A FIXED FOLDED TRIANGLE. W, W2 and DCW changed the header and not one pixel of
      * the shape. The page now asks the engine's own pd_setup()/pd_wave() for the wave it plays, with DCW's own
      * bend; W2 is the second cycle. ENV opens the same bend behind it as a dim ghost curve. */
-    pd_setup(&q.b1, (uint32_t)w, dcw16);
-    pd_setup(&q.b2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcw16);
+    pd_setup(&phq.b1, (uint32_t)w, dcw16);
+    pd_setup(&phq.b2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcw16);
     if (ghost) {
         int32_t de = dcw + env > 127 ? 127 : dcw + env;
-        pd_setup(&q.g, (uint32_t)w, ((uint32_t)de * 65535u / 16383u) * 56000u >> 16);
+        pd_setup(&phq.g, (uint32_t)w, ((uint32_t)de * 65535u / 16383u) * 56000u >> 16);
     }
     pg_head(mode == 2 ? "CHAR" : mode == 1 ? "LINE" : "PHASE", "", T_THEME);
-    for (x = 0; mode == 1 && x < 3; x++)
-        cv_pill(30 + x * 62, 21, 56, 12, 3, &AF_S, LN[x], CAP_IN(S, 12), line == x ? T_INK : T_MID,
-                line == x ? c : T_RAISE, line == x ? c : T_SURF);
+    if (mode == 1)
+        for (x = 0; x < 3; x++)
+            cv_pill(30 + x * 62, 21, 56, 12, 3, &AF_S, LN[x], CAP_IN(S, 12), line == x ? T_INK : T_MID,
+                    line == x ? c : T_RAISE, line == x ? c : T_SURF);
     cv_rect(12, mid, 216, 1, ux_mix(T_BG, T_TEXT, 24));
     cv_rect(12, mid + amp + 2, 216, 1, T_RAISE);
-    gw_plot(ph_samp, &q, ghost ? ph_gsamp : 0, &q, 12, 216, mid, amp, mid,
+    gw_plot(ph_samp, 0, ghost ? ph_gsamp : 0, 0, 12, 216, mid, amp, mid,
             ux_mix(c, T_TEXT, 55), ux_mix(T_SURF, c, 42), ux_mix(T_SURF, c, 55));
-    for (x = 0; x < 4; x++) {
-        int32_t vv, mm = 127;
-        if (mode == 0) {
-            vv = x == 0 ? w : x == 1 ? w2 : x == 2 ? dcw : env;
-            mm = x < 2 ? 9 + x : 127;
-        } else if (mode == 1) {
-            if (x > 2) break;
-            vv = x == 0 ? dtn : x == 1 ? sub : fb;
-        } else {
-            if (x > 1) break;
-            vv = x ? no : ha;
-        }
-        cv_gauge(14 + x * 52, 96, 40, 10, vv, mm, T_RAISE, c);
+    for (x = 0; x < 4 - mode; x++) {
+        int32_t vv = mode == 0 ? (x == 0 ? w : x == 1 ? w2 : x == 2 ? dcw : env)
+                  : mode == 1 ? (x == 0 ? dtn : x == 1 ? sub : fb) : (x ? no : ha);
+        cv_gauge(14 + x * 52, 96, 40, 10, vv, mode == 0 && x < 2 ? 9 + x : 127, T_RAISE, c);
     }
 }
 
