@@ -2168,6 +2168,7 @@ static __attribute__((noinline)) void gw_plot(gw_samp_fn f, const void *ctx, gw_
         px = x; py = y;
     }
 }
+static int32_t sine_i(uint32_t ph);
 /* (FASE 5/7) ADDTV's sum: the eight partials added over one fundamental cycle. Each one carries its harmonic
  * number, STRETCH's ratio, its live phase and its decay left, so the curve is what the eight controls make.
  * It lives here with the other shared plot primitives, so the page only calls it. */
