@@ -4166,8 +4166,10 @@ static void page_title(char *ti)
         }
     str_cpy(ti, pt ? pt : grid_on() ? "GRID" : pg->title, 12);
     if (n > 1) {
-        str_add_int(ti, 12, " ", (int32_t)k);
-        str_add_int(ti, 12, "/", (int32_t)n);
+        str_cpy(ti + str_len(ti), " ", 4);
+        fmt_int(ti + str_len(ti), (int32_t)k);
+        str_cpy(ti + str_len(ti), "/", 4);
+        fmt_int(ti + str_len(ti), (int32_t)n);
     }
     if (pg->graph == GR_ROLL && !drum_track(t)) {  /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);
