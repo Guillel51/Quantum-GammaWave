@@ -1,3 +1,7 @@
+## v3.4.43 — FASE 4-6: ANALOG/LOFI/NOISE, WTABLE/ADDTV, PHASE/WHEEL y cierre visual de los ocho motores
+
+FASE 4-6: ANALOG/LOFI/NOISE, WTABLE/ADDTV, PHASE/WHEEL y cierre visual de los ocho motores
+
 ## v3.4.42 — Fase 2/7 y Fase 3/7: UNDO de una sola imagen, reel de GEN con menos XIP y cache de rampas de texto de 48
 
 Fase 2/7: el UNDO usa una sola imagen de proyecto. El staging es `proj_wire` y se copia a `undo_st`; el POOL recupera 3 840 B sin cambiar el comportamiento del UNDO ni del REDO.
