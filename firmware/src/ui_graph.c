@@ -2878,17 +2878,6 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 /* (FASE 3/3) PHASE's three pages: PHS (the phase fold and the wave it makes), LINE (the second line
  * mixed, ringed or in phase modulation with line 1, plus SUB and FB) and CHAR (HARM's harmonic content
  * and NOISE's breath). Every figure comes from P_E0..P_E7 and the character slots the DSP reads. */
-static __attribute__((noinline)) int32_t ph_lvl(int32_t kn, int32_t u)
-{
-    return u < kn ? (kn ? u * 1000 / kn : 1000) : (kn < 1000 ? (1000 - u) * 1000 / (1000 - kn) : 0);
-}
-static __attribute__((noinline)) int32_t ph_sin(int32_t kn, int32_t u)
-{
-    u %= 1000;
-    if (u < 0)
-        u += 1000;
-    return osc_sine((uint32_t)ph_lvl(kn, u) * 4294967u);
-}
 static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
 {
     static const char *const LN[3] = {"MIX", "RING", "PM"};
@@ -2898,11 +2887,17 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     int32_t dtn = p127(t->p[P_E4]), line = t->p[P_E5] & 1;
     int32_t sub = p127(t->p[P_E6]), fb = p127(t->p[P_E7]);
     int32_t ha = xamt(t->p, 0), no = xamt(t->p, 1);
-    int32_t x0 = 12, pw = 216, top = 32, yb = 64;
-    int32_t knee = clamp((96 + dcw) * 1000 / 224, 1, 999);
+    int32_t x0 = 12, pw = 216, mid = 78, amp = 34;
     int32_t x, y, p1 = 0, pv = 0;
+    uint32_t dcw16 = ((uint32_t)dcw * 65535u / 16383u) * 56000u >> 16;
+    pd_t b1, b2;
     uint16_t body = ux_mix(T_SURF, c, 42), acc = ux_mix(T_SURF, T_ACCENT, 55);
     char b[48];
+    /* (FASE 6/7) THE WAVE WAS A FIXED FOLDED TRIANGLE. W, W2 and DCW changed the header and not one pixel of
+     * the shape. The page now asks the engine's own pd_setup()/pd_wave() for the wave it plays, with DCW's own
+     * bend; W2 is the second cycle in the accent colour. */
+    pd_setup(&b1, (uint32_t)w, dcw16);
+    pd_setup(&b2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcw16);
     b[0] = 0;
     if (mode == 2) {
         cat_amt(b, sizeof b, "HARM ", pct_r(ha));
@@ -2919,38 +2914,31 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
         cat_amt(b, sizeof b, "  ENV ", pct_r(env));
     }
     pg_head(mode == 2 ? "CHAR" : mode == 1 ? "LINE" : "PHASE", b, T_THEME);
-    if (!mode) {
-        for (x = 0; x <= pw; x++) {
-            int32_t yy = yb - ph_lvl(knee, x * 1000 / pw) * (yb - top) / 1000;
-            if (x)
-                cv_rect(x0 + x, yy + 1, 1, yb - yy - 1, body);
-            cv_rect(x0 + x, yy, 1, 1, ux_mix(c, T_TEXT, 55));
-        }
-        cv_rect(x0 + knee * pw / 1000, top - 2, 1, yb - top + 2, ux_mix(T_SURF, T_ACCENT, 60));
-        cv_rect(x0 + knee * pw / 1000 - 2, top - 5, 5, 3, T_ACCENT);
-        cv_rect(x0, yb + 1, pw, 1, T_RAISE);
-    }
+    (void)mode;
     {
-        int32_t mid = mode ? 56 : 98, amp = mode ? 22 : 14;
-        uint16_t crest = mode ? c : ux_mix(c, T_TEXT, 55);
+        uint16_t crest = ux_mix(c, T_TEXT, 55);
         cv_rect(x0, mid, pw, 1, ux_mix(T_BG, T_TEXT, 24));
+        cv_rect(x0, mid + amp + 2, pw, 1, T_RAISE);
         for (x = 0; x <= pw; x++) {
-            int32_t u = x * 2000 / pw, s, cc = crest;
+            uint32_t u = (uint32_t)x * 131072u / (uint32_t)pw, ph = u & 0xFFFFu;
+            int32_t s, cc = crest;
             if (mode == 1) {
-                int32_t s2 = ph_sin(knee, x * (2000 + dtn * 4) / pw), s1;
-                int32_t ub = u + (line == 2 ? s2 * dcw * 220 / 127 / 32768 : 0) + fb * 240 / 127 * p1 / 32768;
-                s1 = ph_sin(knee, ub);
+                int32_t s2 = pd_wave(&b2, ph + (uint32_t)dtn * 220u), s1;
+                uint32_t pp = ph + (uint32_t)((((fb * 240 / 127) * p1) >> 15));
+                if (line == 2)
+                    pp += (uint32_t)((s2 * (int32_t)dcw16 * 3) >> 17);
+                s1 = pd_wave(&b1, pp & 0xFFFFu);
                 p1 = s1;
                 s = line == 0 ? (s1 + s2) / 2 : line == 1 ? mulq15(s1, s2) : s1;
             } else if (mode == 2) {
-                int32_t s0 = ph_sin(knee, u);
+                int32_t s0 = pd_wave(&b1, ph);
                 uint32_t hs = 0x9E3779B9u * (uint32_t)(x * 2654435761u + 1u);
                 s = ha ? clamp(s0 + mulq15(s0, s0) * ha / 360, -32767, 32767) : s0;
                 if (no)
                     s = clamp(s + ((int32_t)((hs >> 24) & 255u) - 128) * no * 90 / 127, -32767, 32767);
             } else {
-                s = ph_sin(knee, u);
-                if (w2 && x * 2 / pw)
+                s = pd_wave((u >> 16) ? &b2 : &b1, ph);
+                if (w2 && (u >> 16))
                     cc = acc;
             }
             y = mid - s * amp / 32768;
@@ -3634,7 +3622,6 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     uint32_t pdec;
     char b[24];
     drw_perc(t->p, &pk, &plev, &pdec, &clk);
-    (void)plev; (void)pdec; (void)clk;
     for (k = 0; k < 9; k++)
         g[k] = drw_level(t->p, (uint32_t)k) * 4096;
     cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
@@ -3652,9 +3639,18 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
         fmt_int(b, lv);
         cv_text(x - 3, 18, &AF_S, b, lv ? T_TEXT : T_DIM);
         cv_text(x - 3, base + 5, &AF_S, WH_FT[k], T_MID);
-        if (pk == k) {                                                             /* the strike: a diamond over its bar */
-            cv_rrect(x + 2, 29, 7, 4, 2, T_ACCENT, T_SURF);
-            cv_rect(x + 5, 25, 1, 4, T_ACCENT);
+        if (pk == k) {                                                             /* the strike: a diamond over its bar,
+                                                                                    * its height the level PERC plays */
+            int32_t hit = 18 + plev * 12 / 32768, tail = pdec ? 1 + (int32_t)(pdec >> 14) : 0;
+            cv_rrect(x + 2, 32 - hit, 7, 4, 2, T_ACCENT, T_SURF);
+            cv_rect(x + 5, 28 - hit, 1, 4, T_ACCENT);
+            while (tail-- > 0)
+                cv_rect(x + 10 + tail * 2, 33, 1, 1, ux_mix(T_ACCENT, T_SURF, 55));
+            if (clk) {                                                             /* CLICK's contact burst */
+                cv_rect(x + 1, 24, 2, 1, T_TEXT);
+                cv_rect(x + 7, 23, 1, 1, T_ACCENT);
+                cv_rect(x + 10, 25, 1, 1, T_ACCENT);
+            }
         }
     }
     {   /* the three groups the offsets move: one label each, centred under its bars, with its amount */
@@ -3684,7 +3680,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     uint32_t pdec;
     char b[24];
     drw_perc(t->p, &pk, &plev, &pdec, &clkv);
-    (void)pk; (void)clkv;
+    (void)pk;
     tau = pdec ? (int32_t)(65536u / (65536u - pdec)) : 206;   /* blocks a tau (206 = 0.15 s) */
     taup = tau * 112 / 826;
     h0 = plev * 32 / 32768;
@@ -3692,6 +3688,11 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     cv_text(14, 22, &AF_S, "PERC", T_MID);
     cv_text(48, 22, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM);
     cv_rect(12, base + 1, 100, 1, T_RAISE);
+    if (clkv) {                                     /* CLICK: the contact burst before the decay starts */
+        int32_t h = 2 + clkv * 14 / 32768;
+        cv_rect(9, base - h, 1, h, T_ACCENT);
+        cv_rect(10, base - h / 2, 1, h / 2, ux_mix(T_ACCENT, T_SURF, 55));
+    }
     {   /* decay surface: e^(-t/tau) in two bands and a crest */
         uint16_t crest = ux_mix(c, T_TEXT, 40);
         for (x = 12; x < 112; x++) {
