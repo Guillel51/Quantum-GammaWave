@@ -44,7 +44,11 @@ MEMORY
      * 0x01C76800 unmoved: the legible floors of OP ENV and LFO CURVE added 12 B of XIP, and the DSTYLE pack moved
      * 1 218 B out of .text into the LZ4 blob, which grew the code a little and left the call window at 8 092.
      * The RAM code itself is 3 940 B of what is left here. */
-    RAMTEXT (rwx): ORIGIN = 0x01C7509C, LENGTH = 0x1764   /* (3.3.40, final) up another 48 B, the last of the window:
+    RAMTEXT (rwx): ORIGIN = 0x01C7529C, LENGTH = 0x1564   /* (FASE 5/7) up 512 B, length down the same, guard
+                                                           * 0x01C76800 unmoved: the VOICE/WTABLE/ADDTV drawings
+                                                           * left the call reach at 7 292 B of the 8 192 required;
+                                                           * the RAM window still keeps 1 536 B over its 3 940 B.
+                                                           * (3.3.40, final) up another 48 B, the last of the window:
                                                            * cv_pill and cv_row took the XIP code down from 471 120 to
                                                            * 470 896 B and the reach from 7 932 to 8 156 of the 8 192
                                                            * the loader needs, so 36 B were still missing and the RAM

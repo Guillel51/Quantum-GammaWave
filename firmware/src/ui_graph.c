@@ -3432,7 +3432,6 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         cv_num_r(228, dy + dh + 12, &AF_S, pct127(sub), 0, sub ? T_TEXT : T_DIM, T_SURF);
     }
     cv_text(14, 5, &AF_S, "SPECTRUM x FILTER", T_MID);
-    cv_text_r(228, 104, &AF_S, "AT C4", T_DIM, T_SURF);   /* the note the filter is read at */
     str_kv(b, sizeof b, "CUT ", pct127(cut));
     cv_text(14, 104, &AF_S, b, T_TEXT);
     str_kv(b, sizeof b, "RES ", pct127(res));
