@@ -1132,7 +1132,7 @@ static const uint8_t CURVE_BOLD[16] = {0, 62, 96, 126, 152, 175, 195, 212, 227, 
  * remember them: 20 slots are 760 B of the 11 KiB of RAM the linker leaves free, and no byte of XIP (the
  * modulo is a constant). Output is untouched by construction -- a cache hit returns the very array a rebuild
  * would have written, which is what the golden renders check. */
-#define NRAMP 40u
+#define NRAMP 48u                                         /* (v3.4.41) FX pinta 41 pares: 40 los tiraba y reconstruia cada frame */
 /* (2.39.0) 20 WAS TOO SMALL ONCE THE GLYPH WAS PAINTED. The three bands of an icon (icons.c cv_icon_bands) ask
  * for three ramps per (ink, ground) pair -- the lit top, the body and the foot -- where the flat pass asked for
  * one, and PRESETS and MIXER went from 17 to 22 pairs: the sweep found the cache thrashing (2 findings, 22
