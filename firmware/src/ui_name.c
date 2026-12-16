@@ -28,12 +28,8 @@ static void gen_code_back(void);
 #define NM_REP_MS 450u                                 /* a held arrow / DELETE repeats after this, */
 #define NM_RATE_MS 90u                                 /* .. every this */
 enum { NB_LEFT, NB_SPACE, NB_RIGHT, NB_DEL, NB_MODE, NB_NONE };
-/* QG_STR_POOL: NM_ABC is in build/gen/str_pool.h (tools/gen_str_pool.py) */
-#ifndef QG_STR_POOL
 static const char *const NM_ABC[16] = {"AB", "CD", "EF", "GH", "IJK", "LM", "NO", "PQ", "RS", "TU", "VW", "XYZ",
                                        "123", "456", "789", "0-."};
-#endif
-
 static const char NM_NUM[17] = "1234567890-._/#+";
 static const char NM_SET[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/#+";   /* KNOB 2 */
 static struct {
@@ -65,7 +61,7 @@ static const char *nm_group(uint32_t p)                /* white key place p's ch
 {
     static char one[2];
     if (!nm.num)
-        return QG_STR_GET(NM_ABC_OFF, p & 15u);
+        return NM_ABC[p & 15u];
     one[0] = NM_NUM[p & 15u];
     return one;
 }

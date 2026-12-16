@@ -16,11 +16,7 @@
 
 #include "tune.c"               /* (FASE 7) SCL > TUNE's model, when this file is compiled on its own */
 
-/* QG_STR_POOL: N_ITVN is in build/gen/str_pool.h (tools/gen_str_pool.py) */
-#ifndef QG_STR_POOL
 static const char *const N_ITVN[] = {"P1", "m2", "M2", "m3", "M3", "P4", "TT", "P5", "m6", "M6", "m7", "M7"};
-#endif
-
 static const char *const N_CHRDN[] = {"OFF", "TRIAD", "7TH", "ADD9", "SUS2", "SUS4", "MAJ", "MIN", "7", "MAJ7",
                                       "MIN7", "POWER"};
 /* the twelve positions of the circle, 30 degrees apart from the tonic at the top (Q8: 256 = 1) */
@@ -395,7 +391,7 @@ static void scl_spell(const uint8_t *nt, uint32_t n, char *b, uint32_t sz)
             str_cpy(b + str_len(b), "  ", 2);
         if (str_len(b) + 10u > sz)
             break;
-        str_cat(b, sz, QG_STR_GET(N_ITVN_OFF, iv));
+        str_cat(b, sz, N_ITVN[iv]);
         str_cpy(b + str_len(b), " ", 2);
         str_cat(b, sz, N_NOTE[nt[i] % 12u]);
     }
@@ -866,7 +862,7 @@ static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t
                         iv += 12;
                     if (k)
                         str_cpy(row + str_len(row), " ", 2);
-                    str_cat(row, sizeof row, QG_STR_GET(N_ITVN_OFF, iv));
+                    str_cat(row, sizeof row, N_ITVN[iv]);
                 }
                 scl_row(xiv, 68, "IVL", T_DIM, xiv + 32, row, T_ACCENT, 228);
             } else {                                   /* a set of one or two notes: how many are sounding */
@@ -1166,7 +1162,7 @@ static __attribute__((noinline)) void graph_scl_chord(const track_t *t, uint16_t
             cv_rrect(x - 8, ay - 1 - hh, 16, hh, 3, face, T_SURF);     /* the chip sits ON the axis */
             cv_rect(x, ay - 2, 1, 5, bass ? T_TEXT : T_LINE);          /* the tone's tick, the bass bright */
             cv_text_in(x - 8, ay - 1 - hh, 16, &AF_S, N_NOTE[tones[i] % 12u], ink, face);
-            cv_text_in(x - 8, ay + 2, 16, &AF_S, QG_STR_GET(N_ITVN_OFF, iv), lk, T_SURF);   /* its name over the root */
+            cv_text_in(x - 8, ay + 2, 16, &AF_S, N_ITVN[iv], lk, T_SURF);   /* its name over the root */
         }
         for (i = 0; i + 1 < nt2; i++) {                /* the figure's body first: the ridge filled down to the
                                                         * chips, so the chord has an area -- C E G B is a rising

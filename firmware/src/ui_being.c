@@ -2083,11 +2083,7 @@ static int32_t gw_trk_res(const track_t *t)
 static __attribute__((noinline)) void gw_draw_wraith_ribbon(const track_t *t, int32_t x0, int32_t y0, int32_t w, int32_t h)
 {
     static const char *const CHAR_N[6] = {"FLU", "WHI", "VOX", "CHR", "BEL", "SCR"};
-/* QG_STR_POOL: VOW_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
-#ifndef QG_STR_POOL
     static const char *const VOW_N[5]  = {"OO", "OH", "AH", "EH", "EE"};
-#endif
-
     static const uint8_t CHAR_HEAT[6]  = {36, 68, 128, 96, 176, 232};
     uint32_t eng = t->eng_req % NENGINES;
     int is_voice = str_eq(ENGINES[eng]->name, "VOICE");
@@ -2121,7 +2117,7 @@ static __attribute__((noinline)) void gw_draw_wraith_ribbon(const track_t *t, in
             gw_wraith_glyph(i, bx + cw / 2, y0 + 7, sel ? hc : T_DIM);
             cv_text_in(bx, y0 + h - 13, cw, &AF_S, CHAR_N[i], sel ? T_TEXT : T_MID, bg);
         } else {
-            cv_text_in(bx, y0 + CAP_IN(S, h), cw, &AF_S, QG_STR_GET(VOW_N_OFF, i), sel ? T_TEXT : T_MID, bg);
+            cv_text_in(bx, y0 + CAP_IN(S, h), cw, &AF_S, VOW_N[i], sel ? T_TEXT : T_MID, bg);
         }
     }
     /* Continuous WRAITH Ribbon Playhead Needle */

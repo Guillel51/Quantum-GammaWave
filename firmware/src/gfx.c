@@ -16,8 +16,6 @@
  * (3.0) off is 14 bits, not 13: a face above 8 KiB of bitmaps did not fit the record and the generator refused the
  * header (S at 8 phases asked for 8 223). The word was 31 bits, so the extra bit is the spare: still 4 B a phase and
  * the same masks and shifts, one wider immediate -- the faces below 8 KiB produce byte-identical records. */
-#include "str_pool.h"
-
 typedef struct { uint32_t w; } aag_t;
 #define AG_OFF(g) ((uint32_t)((g)->w & 0x3FFFu))
 #define AG_BX(g) ((int32_t)(((g)->w >> 14) & 7u) - 1)

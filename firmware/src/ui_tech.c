@@ -707,18 +707,14 @@ static void tech_master_eq(void)
      * and label is placed through EQ_X, so nothing else moves. */
     int32_t y0 = TK_Y0, gx0 = 40, gw = 184, gtop = y0 + 20, gbot = y0 + 84, i;
     int32_t mid_y = y0 + 53, px = gx0, py = mid_y;
-/* QG_STR_POOL: QG_MODES is in build/gen/str_pool.h (tools/gen_str_pool.py) */
-#ifndef QG_STR_POOL
-    static const char *const QG_MODES[] = {"BYPASS", "PEAK/BELL", "NOTCH", "LOW SHELF", "HIGH SHELF"};
-#endif
-
+    static const char *const MODES[] = {"BYPASS", "PEAK/BELL", "NOTCH", "LOW SHELF", "HIGH SHELF"};
 
     gw_oct_panel(8, y0 - 2, 224, 104, 4, T_BG, T_LINE, mode > 0, T_ACCENT);
     cv_rect(12, y0 + 2, 216, 14, T_RAISE);
     /* (MINI FASE FX 2026-12-11 bis) THE TITLE CLEARS THE PANEL'S CORNER. At x 16 the M sat on the 4 px arc of the
      * box and was cut by it; at 20 it starts inside the strip's own 4 px margin, like the mode on the right. */
     cv_text_on(20, y0 + 4, &AF_S, "MASTER BIQUAD EQ", T_THEME, T_RAISE);
-    cv_text_on(140, y0 + 4, &AF_S, QG_STR_GET(QG_MODES_OFF, mode), mode ? T_ACCENT : T_DIM, T_RAISE);
+    cv_text_on(140, y0 + 4, &AF_S, MODES[mode], mode ? T_ACCENT : T_DIM, T_RAISE);
 
     /* (3.4) EDIT > FILTER's bay is the reference and this is its language: a named logarithmic grid, a dB scale in
      * a gutter the curve never crosses, the band's own energy behind it as a backdrop, the area between the curve
@@ -736,15 +732,11 @@ static void tech_master_eq(void)
         #define EQ_X(hz) (gx0 + (clamp(eq_hz_x(hz), 14, 226) - 14) * gw / 212)
         for (i = 0; i < 3; i++) {
             static const int32_t GL[3] = {100, 1000, 10000};
-/* QG_STR_POOL: QG_GN is in build/gen/str_pool.h (tools/gen_str_pool.py) */
-#ifndef QG_STR_POOL
-            static const char *const QG_GN[3] = {"100", "1k", "10k"};
-#endif
-
+            static const char *const GN[3] = {"100", "1k", "10k"};
             int32_t gx = EQ_X(GL[i]);
             cv_rect(gx, gtop, 1, gbot - gtop, T_GRID);
             if (i < 2)                                 /* (10k's line has no room for a name before 20k's) */
-                cv_text_on(gx - 7, y0 + 87, &AF_S, QG_STR_GET(QG_GN_OFF, i), T_DIM, T_BG);
+                cv_text_on(gx - 7, y0 + 87, &AF_S, GN[i], T_DIM, T_BG);
         }
         cv_rect(gx0, gtop, 1, gbot - gtop, T_GRID);
         /* (bis) the two end labels move one row right of the box's own edge: at 10 the "2" was cut by the 1 px

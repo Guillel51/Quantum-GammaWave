@@ -1925,14 +1925,10 @@ static int gw_oct_combo(uint32_t b)
     track_t *t = TSEL;
     switch (b) {
     case B_ARP: {                                       /* [OCT-] + [ARP]: Cycle 6 GammaWave Hearth & Solar Eclipse Macros */
-/* QG_STR_POOL: MN is in build/gen/str_pool.h (tools/gen_str_pool.py) */
-#ifndef QG_STR_POOL
         static const char *const MN[6] = {
             "1/6 HEARTH GRAVITY", "2/6 SINGULARITY", "3/6 PHOTOSPHERE",
             "4/6 WRAITH SCREAM", "5/6 FORMANT VOWEL", "6/6 SOLAR ECLIPSE!"
         };
-#endif
-
         static const uint8_t MD[6][4] = {
             {2, 78, 22, 64}, {1, 96, 46, 88}, {0, 92, 72, 76},
             {3, 84, 98, 108}, {2, 72, 56, 92}, {1, 110, 118, 112}
@@ -1955,7 +1951,7 @@ static int gw_oct_combo(uint32_t b)
         t->p[P_FRES] = MD[m][3];
         t->p[P_FTYPE] = m == 4u ? 4 : m >= 3u ? 5 : 0;  /* VOWEL, SCREAM, else back to LP */
         if (m == 5u) { song.g[G_DUCK] = 96; song.g[G_PUNCH] = 90; }
-        ui_message(QG_STR_GET(MN_OFF, m));
+        ui_message(MN[m]);
         ui.force = 1;
         return 1;
     }
