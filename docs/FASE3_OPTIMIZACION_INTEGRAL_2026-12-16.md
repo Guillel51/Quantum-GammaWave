@@ -51,12 +51,16 @@ pantalla. Son diez sitios; no cambia ninguna tecla, ningún texto ni el formato.
 **Ahorro medido: 176 B de código XIP.** El módulo `ui (the rest)` baja de 132 390 a 132 372 B
 (-18 B); el resto del ahorro queda en los módulos que comparten la unidad de compilación.
 
+También se corrigió el pendiente heredado que el host encontró en FX: la cache de rampas de texto tenía
+40 ranuras y la pantalla FX usa 41 pares, así que reconstruía 41 rampas por frame. `NRAMP` pasa a 48
+(+312 B de `.bss`). No es un ahorro de esta fase: es el coste de volver verde el gate de UI, y se declara
+en la tabla con su signo.
+
 ## 4. Resultado medido (AC791N)
 
-Antes: `main` de la Fase 2 con la corrección de `page_title`, ELF `7f3d7451`, run `49720997504`.
-Después: el mismo árbol más el cambio de `gen_reel.c`, ELF `7f3d7451` de la rama
-`measure/p3-integral`, run `49720997504` (target verde, emulador verde). Los números «antes» son los
-del run `49719363107` del mismo árbol sin el cambio.
+Antes: `main` de la Fase 2 con la corrección de `page_title`, ELF `7f3d7451`, run `49719363107`.
+Después: el mismo árbol más el cambio de `gen_reel.c` y la corrección del cache de rampas, ELF
+`d937b0f1` de la rama `measure/p3-integral`, run `49729005259` (target verde, emulador verde).
 
 | Ventana / dato | Antes | Después | Diferencia |
 |---|---:|---:|---:|
@@ -65,7 +69,7 @@ del run `49719363107` del mismo árbol sin el cambio.
 | Constantes XIP | 104 920 B | 104 920 B | 0 B |
 | XIP, ventana de app (`584 306`) | 577 956 / libre 6 350 | **577 780 / libre 6 526** | **+176 B** |
 | XIP de `budget.py` (`585 728`) | 580 064 / libre 5 664 | **579 888 / libre 5 840** | **+176 B** |
-| RAM `.data+.bss` | 89 644 / 98 304 | 89 644 / 98 304 | 0 B |
+| RAM `.data+.bss` | 89 644 / 98 304 | **89 956 / 98 304** | **+312 B** |
 | POOL | 314 528 / 327 680 (libre 13 152) | 314 528 / 327 680 (libre 13 152) | 0 B |
 | LOWBUF | 31 124 / 32 768 (libre 1 644) | 31 124 / 32 768 (libre 1 644) | 0 B |
 | RAMTEXT | 3 940 / 5 988 (libre 2 048) | 3 940 / 5 988 (libre 2 048) | 0 B |
@@ -74,12 +78,14 @@ del run `49719363107` del mismo árbol sin el cambio.
 | `ui (the rest)` | 132 390 / 132 800 | **132 372 / 132 800** | −18 B |
 | `graph (the pages)` | 116 724 / 117 000 | 116 724 / 117 000 | 0 B |
 
-El REACH mejora con el código recuperado; queda 732 B por encima de su reserva de 8 192 B.
+El REACH mejora con el código recuperado; queda 732 B por encima de su reserva de 8 192 B. La RAM sube
+312 B por la corrección del cache de rampas, no por el cambio del reel: su margen baja de 8 660 a
+8 348 B libres, todavía 4 252 B sobre el piso de 4 096 B.
 
 ## 5. Comparación acumulada de las tres fases
 
 Línea base: `3e004f88`, ELF del run `49689945458`. Final: `measure/p3-integral`, ELF del run
-`49720997504`. Todas las filas son [AC791N].
+`49729005259`. Todas las filas son [AC791N].
 
 | Dato | `3e004f88` | Final | Acumulado |
 |---|---:|---:|---:|
@@ -88,7 +94,7 @@ Línea base: `3e004f88`, ELF del run `49689945458`. Final: `measure/p3-integral`
 | Constantes XIP | 104 920 B | 104 920 B | 0 B |
 | XIP ventana de app, libre | 5 790 B | **6 526 B** | **+736 B** |
 | XIP `budget.py`, libre | 5 104 B | **5 840 B** | **+736 B** |
-| RAM `.data+.bss` | 89 644 B | 89 644 B | 0 B |
+| RAM `.data+.bss` | 89 644 B | **89 956 B** | **+312 B** |
 | POOL usado | 318 368 B | **314 528 B** | **−3 840 B** |
 | POOL libre sobre el piso | 9 312 B | **13 152 B** | **+3 840 B** |
 | LOWBUF | 31 124 B | 31 124 B | 0 B |
@@ -114,7 +120,7 @@ No se movió ningún piso, reserva ni cap. El margen **por encima del piso** es:
 | Ventana | Libre | Piso | Usable sobre el piso |
 |---|---:|---:|---:|
 | XIP (ventana de app) | 6 526 B | 2 304 B | **4 222 B** |
-| RAM `.data+.bss` | 8 660 B | 4 096 B | **4 564 B** |
+| RAM `.data+.bss` | 8 348 B | 4 096 B | **4 252 B** |
 | POOL | 13 152 B | 8 192 B | **4 960 B** |
 | LOWBUF | 1 644 B | 1 024 B | **620 B** |
 | RAMTEXT | 2 048 B | — | **2 048 B** |
@@ -136,7 +142,7 @@ El límite real para EDIT no es el XIP global sino los caps por módulo, que no 
 | `usb + midi` | 4 180 B | 4 204 B | 24 B |
 | `libc` | 330 B | 334 B | 4 B |
 
-Conclusión para EDIT: hay 4 222 B de XIP por encima del piso y 4 564 B de RAM, pero **solo 428 B en
+Conclusión para EDIT: hay 4 222 B de XIP por encima del piso y 4 252 B de RAM, pero **solo 428 B en
 `ui (the rest)` y 276 B en `graph (the pages)`**. Cualquier renovación gráfica que agregue código a esos
 dos módulos necesita recuperar espacio dentro de ellos o una reasignación de caps aprobada con medición;
 no se puede gastar el margen global sin resolver ese límite. Los gráficos dinámicos y las
