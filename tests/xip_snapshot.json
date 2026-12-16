@@ -1,20 +1,20 @@
 {
  "sections": {
   ".boot_blob": 2536,
-  ".bss": 88748,
+  ".bss": 89060,
   ".c1_stacks": 7168,
   ".c1_text": 148,
   ".data": 852,
   ".hot_text": 0,
-  ".lowbuf": 31128,
+  ".lowbuf": 31124,
   ".noinit": 15696,
   ".pool": 311200,
   ".ram_text": 3792,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 38862,
-  ".symtab": 55904,
-  ".text": 575836,
+  ".strtab": 38881,
+  ".symtab": 55936,
+  ".text": 575272,
   "NULL": 0
  },
  "symbols": {
@@ -368,7 +368,7 @@
   },
   "AI12_DATA_B": {
    "kind": "OBJECT",
-   "size": 4024
+   "size": 4019
   },
   "AI12_IDX": {
    "kind": "OBJECT",
@@ -1272,7 +1272,7 @@
   },
   "LZ4_TAB_BLOB": {
    "kind": "OBJECT",
-   "size": 27014
+   "size": 27010
   },
   "MAC1_DESC": {
    "kind": "OBJECT",
@@ -2348,11 +2348,11 @@
   },
   "ag_page_partial": {
    "kind": "FUNC",
-   "size": 768
+   "size": 740
   },
   "ag_page_tone": {
    "kind": "FUNC",
-   "size": 1090
+   "size": 1072
   },
   "ag_spec": {
    "kind": "FUNC",
@@ -2504,7 +2504,7 @@
   },
   "arp_note_str": {
    "kind": "FUNC",
-   "size": 58
+   "size": 42
   },
   "arp_off": {
    "kind": "FUNC",
@@ -3468,7 +3468,7 @@
   },
   "dc_events": {
    "kind": "FUNC",
-   "size": 500
+   "size": 480
   },
   "dc_l": {
    "kind": "OBJECT",
@@ -3684,7 +3684,7 @@
   },
   "draw_columns": {
    "kind": "FUNC",
-   "size": 10820
+   "size": 10872
   },
   "draw_columns.DIVN": {
    "kind": "OBJECT",
@@ -3736,7 +3736,7 @@
   },
   "draw_foot": {
    "kind": "FUNC",
-   "size": 2188
+   "size": 2150
   },
   "draw_frame": {
    "kind": "FUNC",
@@ -3780,7 +3780,7 @@
   },
   "draw_head": {
    "kind": "FUNC",
-   "size": 1962
+   "size": 1938
   },
   "draw_head.load_drawn": {
    "kind": "OBJECT",
@@ -3808,7 +3808,7 @@
   },
   "draw_layer": {
    "kind": "FUNC",
-   "size": 8016
+   "size": 8006
   },
   "draw_load": {
    "kind": "FUNC",
@@ -3856,7 +3856,7 @@
   },
   "draw_step_card": {
    "kind": "FUNC",
-   "size": 110
+   "size": 104
   },
   "draw_text_box": {
    "kind": "FUNC",
@@ -4564,7 +4564,7 @@
   },
   "ent_message": {
    "kind": "FUNC",
-   "size": 248
+   "size": 218
   },
   "enum_order": {
    "kind": "FUNC",
@@ -6488,7 +6488,7 @@
   },
   "graph_dly_train": {
    "kind": "FUNC",
-   "size": 1980
+   "size": 1990
   },
   "graph_drift": {
    "kind": "FUNC",
@@ -6532,7 +6532,7 @@
   },
   "graph_fm6env": {
    "kind": "FUNC",
-   "size": 664
+   "size": 628
   },
   "graph_fm6env.STG": {
    "kind": "OBJECT",
@@ -6616,7 +6616,7 @@
   },
   "graph_home_view": {
    "kind": "FUNC",
-   "size": 3972
+   "size": 3940
   },
   "graph_home_viz": {
    "kind": "FUNC",
@@ -6752,7 +6752,7 @@
   },
   "graph_pop_plate": {
    "kind": "FUNC",
-   "size": 908
+   "size": 888
   },
   "graph_pop_sent": {
    "kind": "OBJECT",
@@ -6820,7 +6820,7 @@
   },
   "graph_seq_tools": {
    "kind": "FUNC",
-   "size": 630
+   "size": 596
   },
   "graph_slicer": {
    "kind": "FUNC",
@@ -6828,7 +6828,7 @@
   },
   "graph_slots": {
    "kind": "FUNC",
-   "size": 606
+   "size": 598
   },
   "graph_slpitch": {
    "kind": "FUNC",
@@ -6836,7 +6836,7 @@
   },
   "graph_song": {
    "kind": "FUNC",
-   "size": 1632
+   "size": 1590
   },
   "graph_steps": {
    "kind": "FUNC",
@@ -6864,7 +6864,7 @@
   },
   "graph_tools": {
    "kind": "FUNC",
-   "size": 240
+   "size": 226
   },
   "graph_tools.ON": {
    "kind": "OBJECT",
@@ -6884,7 +6884,7 @@
   },
   "graph_wtable": {
    "kind": "FUNC",
-   "size": 784
+   "size": 774
   },
   "graph_y": {
    "kind": "FUNC",
@@ -7908,7 +7908,7 @@
   },
   "lz4_tables_init": {
    "kind": "FUNC",
-   "size": 158
+   "size": 160
   },
   "lz4_tables_need": {
    "kind": "FUNC",
@@ -8072,7 +8072,7 @@
   },
   "menu_put": {
    "kind": "FUNC",
-   "size": 480
+   "size": 406
   },
   "menu_scroll_max": {
    "kind": "FUNC",
@@ -8096,7 +8096,7 @@
   },
   "menu_vname": {
    "kind": "FUNC",
-   "size": 448
+   "size": 268
   },
   "meter_px": {
    "kind": "FUNC",
@@ -8908,7 +8908,7 @@
   },
   "note_name": {
    "kind": "FUNC",
-   "size": 48
+   "size": 30
   },
   "now_dirty": {
    "kind": "FUNC",
@@ -10324,7 +10324,7 @@
   },
   "rc": {
    "kind": "OBJECT",
-   "size": 1568
+   "size": 1880
   },
   "rdq": {
    "kind": "OBJECT",
@@ -11466,6 +11466,10 @@
    "kind": "FUNC",
    "size": 18
   },
+  "str_add_int": {
+   "kind": "FUNC",
+   "size": 46
+  },
   "str_cat": {
    "kind": "FUNC",
    "size": 28
@@ -11481,6 +11485,10 @@
   "str_hash": {
    "kind": "FUNC",
    "size": 18
+  },
+  "str_kv": {
+   "kind": "FUNC",
+   "size": 30
   },
   "str_len": {
    "kind": "FUNC",
@@ -12236,7 +12244,7 @@
   },
   "ui_input_frame": {
    "kind": "FUNC",
-   "size": 20822
+   "size": 20784
   },
   "ui_input_frame.fx_oct_prev": {
    "kind": "OBJECT",
@@ -12752,7 +12760,7 @@
   },
   "wh_page_char": {
    "kind": "FUNC",
-   "size": 724
+   "size": 718
   },
   "wh_page_tone": {
    "kind": "FUNC",
@@ -12846,5 +12854,11 @@
    "kind": "FUNC",
    "size": 12
   }
+ },
+ "xip": {
+  "accepted_below_ideal": "v3.4.41: ELF AC791N del run 49728903576, XIP 6526 B libres sobre el piso de 2304",
+  "free": 6230,
+  "ideal": 4096,
+  "under_ideal": 0
  }
 }
