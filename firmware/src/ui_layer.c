@@ -1460,8 +1460,7 @@ static void layer_song(void)
             str_cat(b, sizeof b, c);
         }
     } else if (chain.running) {
-        str_cpy(b, chain.loop ? "QUICK CHAIN " : "SONG ROW ", sizeof b);
-        fmt_int(b + str_len(b), (int32_t)chain.row + 1);
+        str_kv(b, sizeof b, chain.loop ? "QUICK CHAIN " : "SONG ROW ", (int32_t)chain.row + 1);
         str_cat(b, sizeof b, " - ");
         fmt_int(b + str_len(b), chain.remaining);
         str_cat(b, sizeof b, " BARS");

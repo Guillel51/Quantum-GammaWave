@@ -224,8 +224,7 @@ static void hv_overview(const track_t *t, uint16_t c)
         fmt_int(q, (int32_t)song.g[G_BPM]);
         hv_cat(q, " BPM", sizeof q);
         cv_text(62, 72, &AF_S, q, T_TEXT);
-        str_cpy(q, "SWING ", sizeof q);
-        fmt_int(q + 6, (int32_t)song.g[G_SWING]);
+        str_kv(q, sizeof q, "SWING ", (int32_t)song.g[G_SWING]);
         hv_cat(q, "%", sizeof q);
         cv_text(130, 72, &AF_S, q, T_DIM);
     }
@@ -366,8 +365,7 @@ static void hv_mix(const track_t *t, uint16_t c)
          * taken out. It is drawn before the row's own text, inside the 17-row slot (y-2 .. y+10), so nothing moves. */
         if (k == song.sel)
             hv_plate(12, y - 3, 208, 14, c);
-        str_cpy(b, "T", sizeof b);                      /* one string, so no "T" sits on its own digit */
-        fmt_int(b + 1, (int32_t)k + 1);
+        str_kv(b, sizeof b, "T", (int32_t)k + 1);      /* one string, so no "T" sits on its own digit */
         cv_text(16, y, &AF_S, b, lc);
         /* the engine it is running: three letters of its own name */
         str_cpy(b, e->name, 4);

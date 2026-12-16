@@ -2684,8 +2684,7 @@ static void ui_input_frame(void)
             } else if (mode == 3u) {                   /* MASTER VOLUME */
                 int32_t mg = clamp((int32_t)song.master_q12 + s * 16, 0, MASTER_FULL);
                 song.master_q12 = (uint16_t)mg;
-                str_cpy(msg_buf, "MASTER ", sizeof msg_buf);
-                fmt_int(msg_buf + str_len(msg_buf), mg * 100 / MASTER_FULL);
+                str_kv(msg_buf, sizeof msg_buf, "MASTER ", mg * 100 / MASTER_FULL);
                 str_cat(msg_buf, sizeof msg_buf, "%");
                 ui_message(msg_buf);
                 ui.force = 1;

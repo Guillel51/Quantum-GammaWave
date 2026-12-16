@@ -19,23 +19,19 @@ static __attribute__((noinline)) void graph_seq_tools(const track_t *t, uint16_t
         uint32_t op = (uint32_t)clamp(sq_op, 0, SQOP_COUNT - 1), a = (uint32_t)clamp(sq_amt, 1, 8);
         const char *hint;
         if (op == SQOP_EUCLID) {
-            str_cpy(b, "HITS ", sizeof b);
-            fmt_int(b + 5, (int32_t)(a * 2u > NSTEP ? NSTEP : a * 2u));
+            str_kv(b, sizeof b, "HITS ", (int32_t)(a * 2u > NSTEP ? NSTEP : a * 2u));
             hint = "EVEN ONSETS, ITS NOTES IN ORDER";
         } else if (op == SQOP_MIRROR) {
             str_cpy(b, "IN KEY", sizeof b);
             hint = "ITS LINE INVERTED AROUND THE TONIC";
         } else if (op == SQOP_THIN) {
-            str_cpy(b, "1 OF ", sizeof b);
-            fmt_int(b + 5, (int32_t)a);
+            str_kv(b, sizeof b, "1 OF ", (int32_t)a);
             hint = "FEWER ONSETS, THE SAME SHAPE";
         } else if (op == SQOP_CRESC) {
-            str_cpy(b, "RISE ", sizeof b);
-            fmt_int(b + 5, (int32_t)(a * 12));
+            str_kv(b, sizeof b, "RISE ", (int32_t)(a * 12));
             hint = "A CRESCENDO ACROSS THE LENGTH";
         } else {
-            str_cpy(b, "x", sizeof b);
-            fmt_int(b + 1, (int32_t)a);
+            str_kv(b, sizeof b, "x", (int32_t)a);
             hint = "NOTES KEPT: TIMING GATE CHANCE";
         }
         cv_text_r(228, 3, &AF_M, b, T_MID, T_SURF);
@@ -59,8 +55,7 @@ static __attribute__((noinline)) void graph_seq_tools(const track_t *t, uint16_t
     }
     /* the two operations the page applies, and what they will touch */
     cv_text_on(12, 70, &AF_S, "UNDO MARKED BEFORE EACH TURN", T_DIM, T_SURF);
-    str_cpy(b, "LEN ", sizeof b);
-    fmt_int(b + 4, (int32_t)len);
+    str_kv(b, sizeof b, "LEN ", (int32_t)len);
     cv_text_on(12, 82, &AF_S, b, T_MID, T_SURF);
     cv_text_on(12, 98, &AF_S, "KNOB 1 OP  2 TIMES  3 APPLY  4 UNDO", T_DIM, T_SURF);
 }

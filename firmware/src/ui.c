@@ -10,6 +10,21 @@
  * pages that used to live here are where their controls are -- EDIT, MOD, SYSTEM and FX > BUSES -- so nothing
  * a player could do is gone, and the walk is short enough to reach any of the five in two taps. */
 enum { HV_HOME, HV_VIZ, HV_OVERVIEW, HV_MIX, HV_PERF, HV_COUNT };   /* (5.0) five: MAIN, VISUALS, OVERVIEW, MIX, PERFORM */
+/* (v3.4.41) ONE BODY FOR "LABEL " + NUMBER. The UI built the same pair (str_cpy then fmt_int, often
+ * with a third str_len and a matching offset) at 40 sites; each call sequence cost its argument setup
+ * and its return. The two helpers keep the exact bytes and the exact clamp, and the callers pass one
+ * cap and the value. str_kv starts the buffer; str_add_int appends to its current end. */
+static void str_kv(char *b, unsigned cap, const char *pre, int32_t v)
+{
+    str_cpy(b, pre, cap);
+    fmt_int(b + str_len(b), v);
+}
+static void str_add_int(char *b, unsigned cap, const char *pre, int32_t v)
+{
+    unsigned o = str_len(b);
+    str_cpy(b + o, pre, cap > o ? cap - o : 0u);
+    fmt_int(b + str_len(b), v);
+}
 static int project_save(uint32_t slot);
 static void panel_setup(void);
 static void project_load(uint32_t slot);
@@ -793,8 +808,7 @@ static void cursor_fix(void)                           /* LEN got shorter: onto 
 
 static void note_name(char *b, uint32_t n)
 {
-    str_cpy(b, N_NOTE[n % 12u], 4);
-    fmt_int(b + str_len(b), (int32_t)(n / 12u) - 1);
+    str_kv(b, 4, N_NOTE[n % 12u], (int32_t)(n / 12u) - 1);
 }
 
 /* (0.6.24) FX's pages in sections: TRACK (FX, DIST, AUTOPAN), SLICER (SLICER, SL BUS, SL BUS 2, SL PITCH), DELAY (DLY,
@@ -2100,8 +2114,7 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
     if (!mode) {
         int32_t morph = p127(t->p[P_E0]), q = morph * 7, cur = q / 127, fx = q % 127;
         int32_t bw = (x1 - x0) / 8;
-        str_cpy(b, "F", sizeof b);
-        fmt_int(b + str_len(b), cur + 1);
+        str_kv(b, sizeof b, "F", cur + 1);
         str_cat(b, sizeof b, fx ? "/8 MORPH >" : "/8");
         cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
         for (i = 0; i <= 96; i++) {

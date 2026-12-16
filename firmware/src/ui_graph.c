@@ -2057,8 +2057,7 @@ static void arp_note_str(char *b, int32_t note)
     b[0] = 0;
     if (note <= 0)
         return;
-    str_cpy(b, N_NOTE[(uint32_t)note % 12u], 8);
-    fmt_int(b + str_len(b), note / 12 - 1);
+    str_kv(b, 8, N_NOTE[(uint32_t)note % 12u], note / 12 - 1);
 }
 /* the note the NEXT step will pick, when the mode lets it be known before it happens: -1 when it cannot (RND
  * rolls its coin on the step itself, CHORD sounds the whole list at once, TRANS follows the keys) */
@@ -3292,8 +3291,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         in[k] = g[k] > 0 && (live < 0 || dk[k] > 0);
         act += in[k];
     }
-    str_cpy(b, "SUM ", sizeof b);
-    fmt_int(b + 4, act);
+    str_kv(b, sizeof b, "SUM ", act);
     str_cat(b, sizeof b, "/8");
     pg_head("SPECTRUM", b, act ? T_THEME : T_DIM);
     /* the ruler: the octaves the partials would sit on if the spectrum were harmonic */
@@ -3322,15 +3320,12 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
             cv_rect(pos[k] + (live >= 0 ? ph[k] : 0) * 9 / 256, 100, 2, 4, c);   /* silent: the marker at phase 0 */
         }
     }
-    str_cpy(b, "TILT ", sizeof b);
-    fmt_int(b + 5, tilt);
+    str_kv(b, sizeof b, "TILT ", tilt);
     cv_text(14, 109, &AF_S, b, tilt ? T_TEXT : T_DIM);
-    str_cpy(b, "DEC ", sizeof b);
-    fmt_int(b + 4, pct127(dec));
+    str_kv(b, sizeof b, "DEC ", pct127(dec));
     str_cat(b, sizeof b, "%");
     cv_text(76, 109, &AF_S, b, dec ? T_TEXT : T_DIM);
-    str_cpy(b, "STR ", sizeof b);
-    fmt_int(b + 4, pct127(p127(t->p[P_E3])));
+    str_kv(b, sizeof b, "STR ", pct127(p127(t->p[P_E3])));
     str_cat(b, sizeof b, "%");
     cv_text_r(228, 109, &AF_S, b, t->p[P_E3] ? T_TEXT : T_DIM, T_SURF);
 }
@@ -3405,11 +3400,9 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
     }
     cv_text(14, 5, &AF_S, "SPECTRUM x FILTER", T_MID);
     cv_text_r(228, 104, &AF_S, "AT C4", T_DIM, T_SURF);   /* the note the filter is read at */
-    str_cpy(b, "CUT ", sizeof b);
-    fmt_int(b + 4, pct127(cut));
+    str_kv(b, sizeof b, "CUT ", pct127(cut));
     cv_text(14, 104, &AF_S, b, T_TEXT);
-    str_cpy(b, "RES ", sizeof b);
-    fmt_int(b + 4, pct127(res));
+    str_kv(b, sizeof b, "RES ", pct127(res));
     cv_text(84, 104, &AF_S, b, res ? T_TEXT : T_DIM);
 }
 /* CHAR: EVOLVE's walk along the road of the eight profiles, RULE's generated spectrum and DRAW's eight levels */
@@ -3722,8 +3715,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     ms = tau * 726 / 1000;
     for (k = 0; k < 9; k++)
         g[k] = drw_level(t->p, (uint32_t)k) * 4096;
-    str_cpy(b, "LEAK ", sizeof b);
-    fmt_int(b + 5, pct_r(leak));
+    str_kv(b, sizeof b, "LEAK ", pct_r(leak));
     str_cat(b, sizeof b, "%");
     pg_head("CHAR", b, T_THEME);
     for (k = 0; k < 9; k++) {
@@ -4045,10 +4037,8 @@ static __attribute__((noinline)) void graph_fm6env(const track_t *t, uint16_t c)
 #undef FEGW
     cv_text(10, 4 - GOY, &AF_S, b, T_MID);
     str_cpy(b, STG[sg], sizeof b);
-    str_cpy(b + str_len(b), "  R ", 5);
-    fmt_int(b + str_len(b), op[FP_R1 + sg]);
-    str_cpy(b + str_len(b), "  L ", 5);
-    fmt_int(b + str_len(b), op[FP_L1 + sg]);
+    str_add_int(b, sizeof b, "  R ", op[FP_R1 + sg]);
+    str_add_int(b, sizeof b, "  L ", op[FP_L1 + sg]);
     cv_text_r(228, 4 - GOY, &AF_S, b, T_TEXT, T_SURF);
 }
 
@@ -4176,10 +4166,8 @@ static void page_title(char *ti)
         }
     str_cpy(ti, pt ? pt : grid_on() ? "GRID" : pg->title, 12);
     if (n > 1) {
-        str_cpy(ti + str_len(ti), " ", 4);
-        fmt_int(ti + str_len(ti), (int32_t)k);
-        str_cpy(ti + str_len(ti), "/", 4);
-        fmt_int(ti + str_len(ti), (int32_t)n);
+        str_add_int(ti, sizeof ti, " ", (int32_t)k);
+        str_add_int(ti, sizeof ti, "/", (int32_t)n);
     }
     if (pg->graph == GR_ROLL && !drum_track(t)) {  /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);
@@ -4743,8 +4731,7 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
         e = preset_at(index, &k);
         GFX_HOOK_ALIGN(0, y0 + 5, 0, y0 + 18, AL_V, "preset card head text centred up/down");
         fmt_int(bq, (int32_t)index + 1);                        /* "06/291": where the sound sits */
-        str_cpy(bq + str_len(bq), "/", 2);
-        fmt_int(bq + str_len(bq), (int32_t)total);
+        str_add_int(bq, sizeof bq, "/", (int32_t)total);
         if (e == NENGINES) {
             cv_text(x0 + 9, y0 + 4, &AF_S, "USER", T_MID);
             cv_text(x0 + 40, y0 + 4, &AF_S, "SOUND", T_TEXT);
@@ -5136,8 +5123,7 @@ static __attribute__((noinline)) void graph_tools (const track_t *gt, uint16_t g
         b[0] = (char)('1' + c); b[1] = 0;               /* (0.6.25: a list, KNOB 1 / PRESETS: was a knob each) */
         list_row(y, sel, b, T_MID, WHAT[c], T_TEXT, 150);
         if (c == 2u) {                                   /* (the row SONG has picked) */
-            str_cpy(b, "ROW ", sizeof b);
-            fmt_int(b + 4, (int32_t)ui.song_row + 1);
+            str_kv(b, sizeof b, "ROW ", (int32_t)ui.song_row + 1);
             cv_text_r(226, y + CAP_IN(S, 16), &AF_S, b, sel ? T_INK : T_DIM, bg);
         } else {
             cv_text_r(226, y + CAP_IN(S, 16), &AF_S, ON[c], sel ? T_INK : T_DIM, bg);
@@ -5152,8 +5138,7 @@ static __attribute__((noinline)) void graph_slots (const track_t *gt, uint16_t g
     char b[40];
     for (r = 0; r < chain_config.count && r < CHAIN_ROWS; r++)
         bars[chain_config.row[r].slot & 3u] += chain_config.row[r].bars;
-    str_cpy(b, "PROJECT ", sizeof b);
-    fmt_int(b + 8, (int32_t)song_cur + 1);
+    str_kv(b, sizeof b, "PROJECT ", (int32_t)song_cur + 1);
     cv_text_on(14, LIST_Y(0) + CAP_IN(S, 16), &AF_S, b, T_ACCENT, T_SURF);
     cv_num_r(226, LIST_Y(0) + CAP_IN(S, 16), &AF_S, (int32_t)NSONG, "OF ", T_DIM, T_SURF);
     for (i = 0; i < 4u; i++) {

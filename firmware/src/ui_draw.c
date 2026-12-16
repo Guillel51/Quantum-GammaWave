@@ -315,8 +315,7 @@ static void head_group(void)
         x = HEAD_GRP_R - (16 + 4 + text_w(&AF_M, b));
         x += cv_icon_mid(x, H_HEAD / 2, 16, ICON_X_SONG, T_MID, T_BG);   /* SONG: the disc */
     } else {
-        str_cpy(b, song.octave > 0 ? "+" : "", sizeof b);
-        fmt_int(b + str_len(b), song.octave);
+        str_kv(b, sizeof b, song.octave > 0 ? "+" : "", song.octave);
         x = HEAD_GRP_R - (text_w(&AF_S, "OCT") + 4 + text_w(&AF_M, b));
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
         x = cv_text(x, HEAD_SY, &AF_S, "OCT", T_MID);
@@ -1006,8 +1005,7 @@ static __attribute__((noinline)) void draw_foot(void)
     }
     if (glob) {                                        /* (0.6.25) a page of the song / the instrument: the project and
                                                         * its name, not the track's engine and sound */
-        str_cpy(pj, "PROJECT ", sizeof pj);
-        fmt_int(pj + 8, (int32_t)song_cur + 1);
+        str_kv(pj, sizeof pj, "PROJECT ", (int32_t)song_cur + 1);
         ename = pj;
         project_cur_name(pn);
         if (!pn[0]) str_cpy(pn, "NO NAME", 16);
@@ -1017,8 +1015,7 @@ static __attribute__((noinline)) void draw_foot(void)
                                                         * place in the instrument with no page indicator at all. It
                                                         * counts them like every other family ("DLY 2/2"), so where a
                                                         * tap will land is always visible. */
-        str_cpy(ti, "HOME ", sizeof ti);
-        fmt_int(ti + 5, (int32_t)ui.home_view + 1);
+        str_kv(ti, sizeof ti, "HOME ", (int32_t)ui.home_view + 1);
         str_cat(ti, sizeof ti, "/");
         fmt_int(ti + str_len(ti), (int32_t)HV_COUNT);    /* (5.0) counted, not written: five screens */
     }
@@ -1066,10 +1063,8 @@ static __attribute__((noinline)) void draw_foot(void)
     } else if (grid_on()) {                           /* row 1: the page, and what the keys do */
         char b[16];
         uint32_t len = (uint32_t)t->p[P_SLEN];
-        str_cpy(b, "PAGE ", sizeof b);
-        fmt_int(b + 5, (int32_t)ui.bank + 1);
-        str_cpy(b + str_len(b), "/", 4);
-        fmt_int(b + str_len(b), (int32_t)((len + 15u) / 16u));
+        str_kv(b, sizeof b, "PAGE ", (int32_t)ui.bank + 1);
+        str_add_int(b, sizeof b, "/", (int32_t)((len + 15u) / 16u));
         cv_text(8, 2, &AF_S, b, T_THEME);
         if (black_held(GK_ACC))
             cv_text_r(232, 2, &AF_S, "ACCENT", T_ACCENT, T_BG);
@@ -1191,8 +1186,7 @@ static __attribute__((noinline, cold)) void dc_events(void)
     if (r < n) {
         const motion_event_t *e = &motion.event[idx[r]];
         fmt_int(val, (int32_t)r + 1);
-        str_cpy(val + str_len(val), "/", 4);
-        fmt_int(val + str_len(val), (int32_t)n);
+        str_add_int(val, sizeof val, "/", (int32_t)n);
         step = MOTION_STEP(e);
         id = MOTION_ID(e);
         v = MOTION_VAL(e);
@@ -1224,8 +1218,7 @@ static void draw_step_card(void)
 {
     char sn[8], sl[8];
     fmt_int(sn, (int32_t)ui.cursor + 1);
-    str_cpy(sl, "/", 8);
-    fmt_int(sl + 1, TSEL->p[P_SLEN]);
+    str_kv(sl, 8, "/", TSEL->p[P_SLEN]);
     draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
 }
 static __attribute__((noinline)) void draw_columns(void)
@@ -1443,8 +1436,7 @@ static __attribute__((noinline)) void draw_columns(void)
         char u[8];
         if (cur < total) fmt_int(val, (int32_t)cur + 1);
         else str_cpy(val, total ? "--" : "NONE", 8);   /* (0.6.25: an empty list said "--/0") */
-        str_cpy(u, "/", 8);
-        fmt_int(u + 1, (int32_t)total);
+        str_kv(u, 8, "/", (int32_t)total);
         if (!total) u[0] = 0;
         draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
         draw_column(1, "ENG", ENGINES[t->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[t->eng_req]->name));
@@ -1622,8 +1614,7 @@ static __attribute__((noinline)) void draw_columns(void)
             note_name(val, first);
             u[0] = 0;
             if (cnt > 1) {
-                str_cpy(u, "+", 8);
-                fmt_int(u + 1, (int32_t)cnt - 1);
+                str_kv(u, 8, "+", (int32_t)cnt - 1);
             }
         } else {
             str_cpy(val, "--", 12);
