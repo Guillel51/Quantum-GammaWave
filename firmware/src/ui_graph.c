@@ -3348,9 +3348,9 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
      * waveform the eight controls make. The axis is one fundamental cycle; a stretched partial is not periodic in
      * it, which is what makes the sum move. */
     {
-        int32_t sx = 196, sy = 56;
+        int32_t sx = 196, sy = 52;
         cv_text(sx - 2, 10, &AF_S, "SUM", T_MID);
-        gw_sum_wave(g, ph, dk, sx, 32, sy, 14, p127(t->p[P_E3]), mx, live, c);
+        gw_sum_wave(g, ph, dk, sx, 32, sy, 26, p127(t->p[P_E3]), mx, live, c);
         cv_rect(sx - 1, sy, 34, 1, ux_mix(T_SURF, T_TEXT, 24));
     }
     str_kv(b, sizeof b, "TILT ", tilt);

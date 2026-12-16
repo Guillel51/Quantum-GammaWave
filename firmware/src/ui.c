@@ -2133,7 +2133,6 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
         for (i = 0; i < 8; i++)
             cv_rrect(x0 + i * bw + 1, 94, bw - 3, 6, 2, i == cur ? c : T_SURF,
                      i == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
-        cv_text(x0, 91, &AF_S, "FRAMES", T_MID);
         return;
     }
     str_cpy(b, mode == 1 ? "TONE" : "CHAR", sizeof b);
