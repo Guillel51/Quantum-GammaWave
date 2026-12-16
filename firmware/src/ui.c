@@ -2193,7 +2193,6 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
          * the solid point is VOWEL, the accent point VOWEL2, and the dots between them are the transition TALK
          * mixes. SHIFT and NASAL move the live points with the engine's own factors. */
         int32_t mx = 176, my = 26, mw = 52, mh = 76, i2;
-        cv_text(mx, my - 10, &AF_S, "VOWEL", T_MID);
         cv_rect(mx, my, mw, 1, T_GRID);
         cv_rect(mx, my, 1, mh, T_GRID);
         for (i2 = 0; i2 < 5; i2++) {
@@ -2209,8 +2208,7 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
             int32_t p2x = mx + clamp((v[1].f[1] - 600) * mw / 2000, 0, mw);
             int32_t p2y = my + mh - clamp((v[1].f[0] - 200) * mh / 800, 0, mh);
             cv_line_t(p1x, p1y, p2x, p2y, ux_mix(T_SURF, T_ACCENT, 34 + talk / 3), 1);
-            for (i2 = 1; i2 < 4; i2++)
-                cv_rect(p1x + (p2x - p1x) * i2 / 4, p1y + (p2y - p1y) * i2 / 4, 1, 1, ux_mix(c, T_ACCENT, i2 * 32));
+            cv_rect(p1x + (p2x - p1x) / 2, p1y + (p2y - p1y) / 2, 1, 1, ux_mix(c, T_ACCENT, 64));
             cv_rect(p2x - 1, p2y - 1, 4, 4, T_ACCENT);
             cv_rect(p2x, p2y, 2, 2, T_TEXT);
             cv_rect(p1x - 1, p1y - 1, 4, 4, c);
