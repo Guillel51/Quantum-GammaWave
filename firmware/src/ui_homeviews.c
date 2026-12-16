@@ -60,6 +60,14 @@ static uint16_t hv_plate_at(int32_t r, int32_t h, uint16_t c)
     if (r >= h) r = h - 1;
     return ux_mix(T_RAISE, c, 6 + r * 14 / (h > 1 ? h : 1));
 }
+/* the plate's four edges: lit top, shadowed foot and the two-part rail on the left */
+static __attribute__((noinline)) void hv_edges(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    cv_rect(x, y, w, 1, ux_mix(c, T_TEXT, 30));
+    cv_rect(x, y + h - 1, w, 1, ux_mix(T_BG, T_LINE, 65));
+    cv_rect(x, y, 3, h, c);
+    cv_rect(x, y, 1, h, ux_mix(c, T_TEXT, 55));
+}
 static void hv_plate(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
     int32_t i;
@@ -67,10 +75,7 @@ static void hv_plate(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
      * so the plate reads as a lit surface and its ink keeps a background that matches the letters. */
     for (i = 0; i < h; i++)
         cv_rect(x, y + i, w, 1, hv_plate_at(i, h, c));
-    cv_rect(x, y, w, 1, ux_mix(c, T_TEXT, 30));             /* the lit top edge */
-    cv_rect(x, y + h - 1, w, 1, ux_mix(T_BG, T_LINE, 65));  /* the foot in its own shadow */
-    cv_rect(x, y, 3, h, c);                                 /* the rail: which row this is */
-    cv_rect(x, y, 1, h, ux_mix(c, T_TEXT, 55));             /* the rail's lit side */
+    hv_edges(x, y, w, h, c);
 }
 
 /* (FASE 2) the ambience (defined below, after the views that now start with it) */
@@ -256,12 +261,8 @@ static void hv_overview(const track_t *t, uint16_t c)
              * exactly those gaps, so the pattern disappears into the plate. The row keeps its own cells and takes
              * the rest of the language -- a lit top edge, a foot in shadow and the two-tone rail on the left --
              * drawn inside its 12-row slot (y-2 .. y+9) and before the row's own ink. */
-            if (k == song.sel) {
-                cv_rect(12, y - 2, 216, 1, ux_mix(c, T_TEXT, 30));
-                cv_rect(12, y + 8, 216, 1, ux_mix(T_BG, T_LINE, 65));
-                cv_rect(12, y - 2, 3, 11, c);
-                cv_rect(12, y - 2, 1, 11, ux_mix(c, T_TEXT, 55));
-            }
+            if (k == song.sel)
+                hv_edges(12, y - 2, 216, 11, c);
             for (i = 0; i < NSTEP; i++) {
                 int32_t on = q->step[i].n || q->step[i].hit;
                 if (on)

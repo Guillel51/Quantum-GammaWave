@@ -2877,29 +2877,13 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
  * their footages under them */
-/* PHASE's lower bars: one labelled gauge a value, the same track/level pair as the cards above */
-static __attribute__((noinline)) void ph_bars(const char *const *nm, const int32_t *v, const int32_t *mx,
-                                               int32_t n, uint16_t c)
-{
-    int32_t i;
-    char b[12];
-    for (i = 0; i < n; i++) {
-        int32_t x = 14 + (i & 1) * 114, y = (n == 2 ? 96 : 88) + (i >> 1) * 17;
-        cv_text(x, y, &AF_S, nm[i], T_MID);
-        fmt_int(b, v[i]);
-        cv_text_r(x + 100, y, &AF_S, b, T_TEXT, T_SURF);
-        cv_gauge(x, y + 11, 100, 3, v[i], mx[i], T_RAISE, c);
-    }
-}
 /* (FASE 3/3) PHASE's three pages: PHS (the phase fold and the wave it makes), LINE (the second line
  * mixed, ringed or in phase modulation with line 1, plus SUB and FB) and CHAR (HARM's harmonic content
  * and NOISE's breath). Every figure comes from P_E0..P_E7 and the character slots the DSP reads. */
 static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
 {
     static const char *const LN[3] = {"MIX", "RING", "PM"};
-    static const char *const P4[4] = {"WAVE", "W2", "DCW", "ENV"};
-    static const char *const L3[3] = {"DT", "SUB", "FB"};
-    static const char *const C2[2] = {"HARM", "NOISE"};
+    static const char *const NM[3][4] = {{"WAVE", "W2", "DCW", "ENV"}, {"DT", "SUB", "FB", ""}, {"HARM", "NOISE", "", ""}};
     int32_t mode = cur_page()->id[0] == P_X0 ? 2 : cur_page()->id[0] == P_E4 ? 1 : 0;
     int32_t w = (int32_t)(t->p[P_E0] & 7), w2 = clamp(t->p[P_E1], 0, 8);
     int32_t dcw = p127(t->p[P_E2]), env = p127(t->p[P_E3]);
@@ -2965,20 +2949,15 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
             pv2 = y2;
         }
     }
-    {
-        const char *const *nm;
-        int32_t v[4], mx[4], n;
-        if (mode == 0) {
-            nm = P4; v[0] = w; v[1] = w2; v[2] = dcw; v[3] = env;
-            mx[0] = 9; mx[1] = 10; mx[2] = 127; mx[3] = 127; n = 4;
-        } else if (mode == 1) {
-            nm = L3; v[0] = dtn; v[1] = sub; v[2] = fb;
-            mx[0] = 127; mx[1] = 127; mx[2] = 127; n = 3;
-        } else {
-            nm = C2; v[0] = ha; v[1] = no;
-            mx[0] = 127; mx[1] = 127; n = 2;
-        }
-        ph_bars(nm, v, mx, n, c);
+    for (x = 0; x < 4; x++) {
+        int32_t vv = mode == 0 ? (x == 0 ? w : x == 1 ? w2 : x == 2 ? dcw : env)
+                            : mode == 1 ? (x == 0 ? dtn : x == 1 ? sub : x == 2 ? fb : 0)
+                                        : (x == 0 ? ha : x == 1 ? no : 0);
+        int32_t gx = 14 + (x & 1) * 114, gy = (mode == 2 ? 96 : 88) + (x >> 1) * 17;
+        if (!NM[mode][x][0])
+            break;
+        cv_text(gx, gy, &AF_S, NM[mode][x], T_MID);
+        cv_gauge(gx, gy + 11, 100, 3, vv, mode == 0 && x < 2 ? 9 + x : 127, T_RAISE, c);
     }
 }
 
@@ -3636,7 +3615,7 @@ static void wh_rotor(int32_t cx, int32_t cy, int32_t r, uint32_t ph, uint16_t c,
 static const char *const WH_FT[9] = {"16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1"};
 /* a bar meter's scale: the height a gain of v Q15 takes in `full` pixels, through the square root of its
  * amplitude (so the nine quiet bars of FULL still read; the engine's sums are linear, a meter's are not) */
-static int32_t wh_hgt(int32_t v, int32_t full)
+static __attribute__((noinline)) int32_t wh_hgt(int32_t v, int32_t full)
 {
     int32_t r = 0, b = 1 << 13, t;
     if (v <= 0)
@@ -3793,10 +3772,8 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     {   /* P.DCY: how long the percussion rings, the tail on a 0.1..0.6 s axis (drw_perc's pdec) */
         int32_t wd = clamp((ms - 100) * 212 / 500, 0, 212);
         cv_gauge(14, 88, 212, 6, wd, 212, T_RAISE, c);
-        if (wd)
-            cv_rect(14, 88, wd, 1, ux_mix(c, T_TEXT, 55));
         cv_rect(14, 97, 212, 1, ux_mix(T_SURF, T_BG, 40));
-        cv_rect(14 + 212 * 100 / 500, 97, 1, 3, T_MID);
+        cv_rect(56, 97, 1, 3, T_MID);
         cv_rect(226, 97, 1, 3, T_MID);
     }
     ra = xamt(t->p, 1);
@@ -3818,7 +3795,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
 #define FM_BH 17
 static void fm_dot(int32_t x, int32_t y, uint16_t c) { cv_rect(x - 1, y - 1, 3, 3, c); }
 /* a Manhattan route, 1 px: down from (x0, y0) to the jog row jy, across to x1, down to y1 */
-static void fm_route(int32_t x0, int32_t y0, int32_t x1, int32_t jy, int32_t y1, uint16_t c)
+static __attribute__((noinline)) void fm_route(int32_t x0, int32_t y0, int32_t x1, int32_t jy, int32_t y1, uint16_t c)
 {
     cv_rect(x0, y0, 1, jy - y0, c);
     cv_rect(x0 < x1 ? x0 : x1, jy, (x0 < x1 ? x1 - x0 : x0 - x1) + 1, 1, c);
@@ -3828,20 +3805,21 @@ static void fm_route(int32_t x0, int32_t y0, int32_t x1, int32_t jy, int32_t y1,
  * riser sit in the box's free column -- past the 2 px shadow it projects, which ends at x + 12 -- so the loop leaves
  * a clean edge instead of being drawn over the box's own pixels. `side`: +1 the right (default), -1 the left, for an
  * operator with a box in this row to its right (24 px pitch: the gap on the left is the one left free). */
-static void fm_loop(int32_t x, int32_t y, uint16_t c, int32_t side)
+static __attribute__((noinline)) void fm_loop(int32_t x, int32_t y, uint16_t c, int32_t side)
 {
     int32_t e = x + side * 13;
-    cv_rect(e, y + 5, 1, 1, c);
-    cv_rect(e, y - 4, 1, 9, c);
+    cv_rect(e, y - 4, 1, 10, c);
     cv_rect(side > 0 ? x : e, y - 4, 14, 1, c);
     cv_rect(x, y - 4, 1, 4, c);
     cv_line(x - 2, y - 3, x - 1, y - 2, c); cv_line(x + 2, y - 3, x + 1, y - 2, c);
 }
 /* the output bus under the carriers (the leftmost at cl, the rightmost at cr) at y bus, an arrow out on the right */
-static void fm_bus(int32_t cl, int32_t cr, int32_t bus)
+static __attribute__((noinline)) void fm_bus(int32_t cl, int32_t cr, int32_t bus)
 {
+    int32_t k;
     cv_rect(cl, bus, cr + 24 - cl, 1, T_MID);
-    cv_line(cr + 20, bus - 3, cr + 23, bus, T_MID); cv_line(cr + 20, bus + 3, cr + 23, bus, T_MID);
+    for (k = 0; k < 2; k++)
+        cv_line(cr + 20, bus + (k ? 3 : -3), cr + 23, bus, T_MID);
 }
 
 #ifndef FM6_CHART_HOOK
@@ -5289,7 +5267,7 @@ static void knob_arc(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const 
     cv_rect(x + r * 17 / 10 - 1, i, 2, 2, T_MID);
 }
 /* value v of lo..hi as an arc: from the start, or (bipolar, lo < 0) from 12 o'clock with a 1 px nub at 0 */
-static void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t v, int32_t lo,
+static __attribute__((noinline)) void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t v, int32_t lo,
                  int32_t hi, uint16_t vc)
 {
     int32_t a0, a1;
@@ -5661,8 +5639,8 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
         cv_rect(12, cy, 144, 1, T_LINE);
         for (i = 0; i < 4u; i++)
             cv_rect(12 + (int32_t)i * 48, 64, 1, 66, T_GRID);
-        cv_rect(12, 64, 144, 1, T_GRID);
-        cv_rect(12, 130, 144, 1, T_GRID);
+        for (i = 0; i < 2u; i++)
+            cv_rect(12, i ? 130 : 64, 144, 1, T_GRID);
         for (i = 0; i < 18u; i++)                        /* (1.7) the field's scale, every 8 px */
             cv_rect(12 + (int32_t)i * 8, 126, 1, 4, T_GRID);
         {
