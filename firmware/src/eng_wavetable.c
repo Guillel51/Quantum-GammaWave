@@ -72,7 +72,7 @@ static inline int32_t wt_raw(uint32_t f, uint32_t lim, uint32_t i)
     int64_t x = 0;
     uint32_t k;
     for (k = 1; k <= lim; k++)
-        x += (int64_t)wt_coef((k - 1u) * WT_FRAMES + f) * SINE[((k * i) & (WT_POINTS - 1u)) * 4u];
+        x += (int64_t)wt_coef((k - 1u) * WT_FRAMES + f) * sine_at(((k * i) & (WT_POINTS - 1u)) * 4u);
     return (int32_t)(x >> 30);
 }
 
@@ -235,7 +235,7 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
         }
         ph0 += inc;
         if (sub) {
-            s += (SINE[ph2 >> 22] * sub) >> 15;
+            s += (sine_at(ph2 >> 22) * sub) >> 15;
             ph2 += inc >> 1;
         }
         lp += (s - lp) >> 6;                              /* the tilt's split, ~1 kHz */

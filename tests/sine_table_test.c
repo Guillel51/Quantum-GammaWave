@@ -90,9 +90,25 @@ int main(void)
                 wrap = 0;
         check("the curve is odd around its half point (tab[i] == -tab[1024 - i])", wrap);
     }
+    {
+        /* (FASE 2/7) what dsp.c keeps: 257 points and sine_at()'s four-quarter mirror must give tab[]. */
+        int same = 1;
+        for (i = 0; i < 1025; i++) {
+            int32_t got, q = (int32_t)(i & 255);
+            switch ((i & 1023) >> 8) {
+            case 0: got = tab[q]; break;
+            case 1: got = tab[256 - q]; break;
+            case 2: got = -tab[q]; break;
+            default: got = -tab[256 - q]; break;
+            }
+            if (got != tab[i])
+                same = 0;
+        }
+        check("the 257-point quarter and its mirror rebuild all 1025 points (514 B instead of 2050)", same);
+    }
 
     printf("sine table: %u points, %u B of XIP instead of 2050 (saved %u), decoded at boot\n",
            SINE_N, (unsigned)sizeof SINE_D2, (unsigned)(2050u - sizeof SINE_D2));
-    printf(fails ? "SINE TABLE TEST FAILED (%d)\n" : "sine table: 6 checks, 0 FAILED\n", fails ? fails : 6);
+    printf(fails ? "SINE TABLE TEST FAILED (%d)\n" : "sine table: 7 checks, 0 FAILED\n", fails ? fails : 7);
     return fails ? 1 : 0;
 }

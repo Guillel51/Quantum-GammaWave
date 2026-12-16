@@ -264,7 +264,7 @@ static __attribute__((noinline)) void add_render(track_t *t, voice_t *v, int32_t
         if (g0 == g1) {
             for (i = 0; i < n; i++) {
                 ph += inc;
-                acc[i] += (SINE[ph >> 22] * g1) >> 15;
+                acc[i] += (sine_at(ph >> 22) * g1) >> 15;
             }
         } else {                                      /* a gain ramp over the block: no step at its edge */
             int32_t gq = g0 * 32, dg = g1 - g0;   /* (FASE 3/9) a negative g0 shifted left is UB in C; * 32 is
@@ -272,7 +272,7 @@ static __attribute__((noinline)) void add_render(track_t *t, voice_t *v, int32_t
             for (i = 0; i < n; i++) {
                 ph += inc;
                 gq += dg;
-                acc[i] += (SINE[ph >> 22] * (gq >> 5)) >> 15;
+                acc[i] += (sine_at(ph >> 22) * (gq >> 5)) >> 15;
             }
         }
         V->ph[k] = ph;
@@ -281,7 +281,7 @@ static __attribute__((noinline)) void add_render(track_t *t, voice_t *v, int32_t
         uint32_t inc = m->inc >> 1;
         for (i = 0; i < n; i++) {
             sph += inc;
-            acc[i] += (SINE[sph >> 22] * sub) >> 15;
+            acc[i] += (sine_at(sph >> 22) * sub) >> 15;
         }
     }
     V->sub = sph;
