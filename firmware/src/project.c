@@ -1773,8 +1773,13 @@ static int project_restore_runtime(const project_t *input)
  * RAMTEXT was 24 KiB). The pool has 24 356 B free over 328 KiB, keeps the other project images (mut_anchor,
  * song_keep, proj_wire) and is main-loop only, which is what these two are: the tightest window gets 7 680 B of
  * margin and the one with room pays for it. .pool is not zeroed at boot, and neither was .ramdata until main.c
- * cleared it -- undo_ok gates every read, so nothing reads an image that was never written. */
-static project_store_t undo_st[2] __attribute__((section(".pool")));
+ * cleared it -- undo_ok gates every read, so nothing reads an image that was never written.
+ * (FASE 2/7) ONE IMAGE, NOT TWO: the forward image does not need storage of its own. undo_do captures the music
+ * as it is into proj_wire -- the same main-loop staging a section store or a backup capture uses, and it is not
+ * being read while undo runs -- restores undo_st[0], and only then copies that image back into undo_st[0]. A
+ * backup GET that had proj_wire in flight is invalidated by proj_wire_gen, exactly as a project save does. The
+ * pool gives back 3 840 B; the undo, its second UNDO forward, undo_sound and the transport behave as before. */
+static project_store_t undo_st __attribute__((section(".pool")));
 /* (JIANT 0.6.40) INIT SYSTEM (SAVE > TOOLS 5, its dialog; UNDO brings the music back) and the power-on (main.c, with
  * RESTORE LAST OFF): the six tracks their engine (TRK_DEF's) at its defaults and first sound, as INIT SOUND does; no
  * steps, automation or locks; the mix, the global effects, the tempo and the SLICER at their defaults; the song empty,
@@ -1970,7 +1975,7 @@ static void mutate_poll(void)
 static void undo_mark(void)
 {
     project_capture(&proj_scratch);
-    undo_ok = (uint8_t)(proj_pack(&undo_st[0], &proj_scratch) ? 1u : 0u);
+    undo_ok = (uint8_t)(proj_pack(&undo_st, &proj_scratch) ? 1u : 0u);
 }
 static int undo_do(void)                                /* 0: done */
 {
@@ -1979,8 +1984,9 @@ static int undo_do(void)                                /* 0: done */
     if (!undo_ok)
         return 1;
     project_capture(&proj_scratch);
-    if (!proj_pack(&undo_st[1], &proj_scratch) || !proj_import(&proj_scratch, &undo_st[0], sizeof undo_st[0]))
+    if (!proj_pack(&proj_wire, &proj_scratch) || !proj_import(&proj_scratch, &undo_st, sizeof undo_st))
         return 1;
+    proj_wire_gen++;                                    /* a backup GET holding proj_wire is no longer valid */
     str_cpy(name, proj_name, sizeof name);
     {
         int rc;
@@ -1992,7 +1998,7 @@ static int undo_do(void)                                /* 0: done */
     }
     proj_cur = cur;                                     /* (the project's slot and name stay) */
     str_cpy(proj_name, name, sizeof proj_name);
-    undo_st[0] = undo_st[1];                            /* (UNDO again: what it replaced) */
+    undo_st = proj_wire;                                /* (UNDO again: what it replaced) */
     if (play)
         transport_req = 1;                              /* (the restore stopped it: it plays on) */
     return 0;
@@ -2002,7 +2008,7 @@ static int undo_do(void)                                /* 0: done */
  * before the dice; only that track's sound, so the transport and the rest play on. 0 done */
 static int undo_sound(uint32_t k)
 {
-    if (!undo_ok || !proj_import(&proj_scratch, &undo_st[0], sizeof undo_st[0]))
+    if (!undo_ok || !proj_import(&proj_scratch, &undo_st, sizeof undo_st))
         return 1;
     sound_put(&proj_scratch, k);
     return 0;
