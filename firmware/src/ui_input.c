@@ -1207,8 +1207,8 @@ static void act_do(void)
         undo_mark();
         n = c == 0u ? tl_stretch(t, shp_k()) : tl_repeat(t, shp_r < 7u ? shp_r + 2u : 0u);
         if (!n) { ui_message(c == 1u ? "LEN 64: NO ROOM" : "NOTHING TO DO"); return; }
-        str_cpy(m, "LEN ", sizeof m); fmt_int(m + 4, (int32_t)was); str_cpy(m + str_len(m), " > ", 4);
-        fmt_int(m + str_len(m), (int32_t)n);
+        str_kv(m, sizeof m, "LEN ", (int32_t)was);
+        str_add_int(m, sizeof m, " > ", (int32_t)n);
         if (c == 0u && shp_k() > 0 && was * (uint32_t)shp_k() > NSTEP) str_cpy(m + str_len(m), " CUT", 5);
         ui_message(m);
         return;
@@ -1394,10 +1394,11 @@ static void ent_message(void)
     char a[24], b[24];
     if (ui.ent_arp) {
         str_cpy(a, "ARP ", sizeof a); str_cpy(a + str_len(a), ENT_ORD[ui.ent_ord & 3u], 8);
-        str_cpy(b, ENT_RES[(ui.ent_res - 1u) & 3u], 8); str_cpy(b + str_len(b), " x", 4);
-        fmt_int(b + str_len(b), ui.ent_oct); str_cpy(b + str_len(b), " OCT", 6);
+        str_cpy(b, ENT_RES[(ui.ent_res - 1u) & 3u], 8);
+        str_add_int(b, sizeof b, " x", ui.ent_oct);
+        str_cat(b, sizeof b, " OCT");
     } else {
-        str_cpy(a, "LEN ", sizeof a); fmt_int(a + str_len(a), ui.ent_len);
+        str_kv(a, sizeof a, "LEN ", ui.ent_len);
         str_cpy(a + str_len(a), ui.ent_len > 1u ? " STEPS" : " STEP", 8);
         str_cpy(b, "ARP: ARPEGGIATE", sizeof b);
     }

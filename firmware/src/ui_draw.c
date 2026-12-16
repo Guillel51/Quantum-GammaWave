@@ -1292,7 +1292,7 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(1, "REPEAT", val, "", ui.act == 2u ? VAL(1u) : T_DIM, (int32_t)shp_r * 1000 / 7, ICON_X_PATTERN);
         draw_column(2, "NUDGE", "< >", "", VAL(2u), -1, ICON_ORDER);
         fmt_int(val, (int32_t)len);
-        if (ui.act == 1u || ui.act == 2u) { str_cpy(val + str_len(val), ">", 2); fmt_int(val + str_len(val), (int32_t)shp_len()); }
+        if (ui.act == 1u || ui.act == 2u) str_add_int(val, sizeof val, ">", (int32_t)shp_len());
         draw_col(3, "LEN", val, VAL(3u));
         return;
     }
@@ -1585,7 +1585,7 @@ static __attribute__((noinline)) void draw_columns(void)
         len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
         while (on && l < len && seq_steps(t)[(ui.cursor + l) % len].time == ST_TIE) l++;
         if (!f) str_cpy(fo, on && st->n > 1u ? "CHORD" : "ALL", 8);
-        else { str_cpy(fo, "NOTE ", 8); fmt_int(fo + 5, (int32_t)f); }
+        else str_kv(fo, 8, "NOTE ", (int32_t)f);
         if (on) note_name(pn, st->note[f ? f - 1u : 0u]); else str_cpy(pn, "--", 8);
         fmt_int(sn, (int32_t)ui.cursor + 1);
         fmt_int(ln, (int32_t)l);

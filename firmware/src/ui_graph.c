@@ -5788,15 +5788,14 @@ static __attribute__((noinline)) void graph_song (const track_t *gt, uint16_t gc
             else str_cpy(b, "STOP", sizeof b);
             cv_text_on(60, y + 1, &AF_S, b, sel ? T_INK : T_TEXT, bg);
             if (e >= 2u && e != SONG_FOREVER && chain.running) {   /* (the time through) */
-                fmt_int(b, chain.pass + 1); str_cpy(b + str_len(b), "/", 2); fmt_int(b + str_len(b), (int32_t)e);
+                fmt_int(b, chain.pass + 1); str_add_int(b, sizeof b, "/", (int32_t)e);
                 cv_text_on(110, y + 1, &AF_S, b, dim, bg);
             }
             break;
         }
         if (i == chain_config.count) {                   /* + ADD: the rows used of all */
             cv_text_on(28, y + 1, &AF_S, "+ ADD", sel ? T_INK : T_MID, bg);
-            fmt_int(b, (int32_t)chain_config.count); str_cpy(b + str_len(b), "/", 2);
-            fmt_int(b + str_len(b), (int32_t)CHAIN_ROWS);
+            fmt_int(b, (int32_t)chain_config.count); str_add_int(b, sizeof b, "/", (int32_t)CHAIN_ROWS);
             cv_text_on(110, y + 1, &AF_S, b, dim, bg);
             continue;
         }
