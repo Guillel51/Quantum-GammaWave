@@ -234,22 +234,20 @@ def fitted_font(font_path, out_dir, names):
     return str(p), fixed
 
 
-# (v3.4.41) DIST'S OWN MINI GLYPH, BACK FROM THE HISTORY. v3.4.25 replaced the hand-drawn clipped wave
-# (cv_dist_mini, removed in 9a4a045f to pay the `ui` cap) with the font's thin function_signal_clip cell, which
-# reads as a stray squiggle in a 12 px card. The shape is restored here, in the generated cell, so it costs no
-# XIP: the same 12 x 12 cell, the same decoder, the same ink box. The rows are the original rects (quiet, rise,
-# flat lit crest, fall, quiet), centred exactly where cv_dist_mini put them.
+# (FASE 7/7) DIST'S OWN MINI GLYPH. The old squiggle read as a stray line and the rounded box read as a
+# limiter, not distortion. The cell is now a clipped square wave: two flat-topped pulses with steep edges,
+# the shape a signal takes when the clipper squares it. Same 12 x 12 cell, same decoder, same ink box.
 DIST_12 = (
     "............",
     "............",
-    "............",
-    ".....###....",
-    "....#####...",
-    "....#...#...",
-    "...#....#...",
-    "...#.....#..",
-    ".##......#..",
-    "..........#.",
+    "..####..###.",
+    "..#..#..#..#",
+    "..#..#..#..#",
+    "..#..#..#..#",
+    "..#..#..#..#",
+    "..#..#..#..#",
+    "..#..#..#..#",
+    "..####..###.",
     "............",
     "............",
 )

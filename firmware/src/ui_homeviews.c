@@ -192,7 +192,7 @@ static void hv_overview(const track_t *t, uint16_t c)
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 6u, 0);
 
     /* pass 0: what is loaded and what it is doing */
-    hv_strip(29, c);                                   /* (4.1) which screen this is, as an icon */
+    hv_strip(28, c);                                   /* (4.1) which screen this is, as an icon; (FASE 7/7) one row up, clear of the first row's plate */
     cv_text(14, 28, &AF_S, "OVERVIEW", T_THEME);       /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */      /* (3.5) the screen's own name, in the row the knob
                                                         * strip used to take (K1..K4 showed values nothing
@@ -251,6 +251,16 @@ static void hv_overview(const track_t *t, uint16_t c)
             int32_t used = 0;
             b[0] = 'T';
             fmt_int(b + 1, (int32_t)k + 1);
+            if (!q->step[0].n && !q->step[0].hit) {
+                uint32_t j;
+                for (j = 0, used = 0; j < NSTEP && !used; j++)
+                    used = (q->step[j].n || q->step[j].hit) != 0;
+                used = !used ? 1 : 0;
+            } else {
+                used = 0;
+            }
+            if (used)
+                hv_cat(b, " -", sizeof b);
             /* (v3.4.15) THE ROW THE ENCODERS ARE TURNING, MARKED WITH THE PLATE'S EDGES. The face of MIXER's plate
              * cannot go here: the row is 64 cells with 1 px gaps of RAISE, and a raised face under them fills
              * exactly those gaps, so the pattern disappears into the plate. The row keeps its own cells and takes
@@ -265,17 +275,13 @@ static void hv_overview(const track_t *t, uint16_t c)
             cv_text(14, y - 3, &AF_S, b, k == song.sel ? c : T_MID);
             for (i = 0; i < NSTEP; i++) {
                 int32_t on = q->step[i].n || q->step[i].hit;
-                if (on)
-                    used = 1;
-                cv_rect(32 + (int32_t)i * 3, y + 1, 2, 5, on ? (k == song.sel ? c : T_THEME) : T_RAISE);
+                cv_rect(36 + (int32_t)i * 3, y + 1, 2, 5, on ? (k == song.sel ? c : T_THEME) : T_RAISE);
             }
             /* the level it is making now, along the row: the block's peak (trk[].vu, what fx.c publishes) as the
              * bar and the block's own peak (trk[].peak) as its cap -- the two numbers the mixer's meters show */
-            hv_bar(32, y + 7, 192, 1, q->vu, 32767, k == song.sel ? c : T_THEME, T_RAISE);
+            hv_bar(36, y + 7, 192, 1, q->vu, 32767, k == song.sel ? c : T_THEME, T_RAISE);
             if (q->peak > 0)
-                cv_rect(32 + (q->peak >> 8) * 191 / 128, y + 7, 1, 1, c);
-            if (!used)
-                cv_text(32, y - 1, &AF_S, "-", T_DIM);
+                cv_rect(36 + (q->peak >> 8) * 191 / 128, y + 7, 1, 1, c);
         }
     }
 }
@@ -346,7 +352,7 @@ static void hv_mix(const track_t *t, uint16_t c)
     (void)t;
     hv_grad();
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 1u, 1);
-    hv_strip(29, c);
+    hv_strip(28, c);
     cv_text(14, 28, &AF_S, "MIXER", T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */         /* (3.5) its own title, where the knob strip was */
     cv_rect(14, 41, 212, 1, T_LINE);
@@ -454,7 +460,7 @@ static void hv_perf(const track_t *t, uint16_t c)
     uint32_t i;
     hv_grad();
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 2u, 0);          /* (FASE 1/10) no floor: the knobs own rows 164..192 */
-    hv_strip(29, c);
+    hv_strip(28, c);
     cv_text(14, 28, &AF_S, "PERFORMANCE", T_THEME);    /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */   /* (3.5) its own title, where the knob strip was */
     {   /* (FASE 1 2026-12-05) THE DIAGNOSTIC ON THE TITLE'S OWN ROW: voices in use of the shared pool, the peak
@@ -542,7 +548,7 @@ static void hv_perf(const track_t *t, uint16_t c)
         int32_t x = 16 + (int32_t)i * 54;
         char n[10];
         const char *lab = (d && d->label) ? d->label : p_short(id, n);   /* a descriptor may carry no label */
-        cv_text(x, 188, &AF_S, lab, i == 0 ? c : T_MID);
+        cv_text(x, 175, &AF_S, lab, i == 0 ? c : T_MID);   /* (FASE 7/7) label and value on separate rows: a long label and a 3-digit value shared one row and overlapped */
         if (d) {
             if (d->fmt == F_ENUM && d->names && t->p[id] >= 0)
                 str_cpy(n, d->names[t->p[id]], sizeof n);
@@ -552,7 +558,7 @@ static void hv_perf(const track_t *t, uint16_t c)
             }
         } else
             fmt_int(n, (int32_t)t->p[id]);
-        cv_text_r(x + 50, 188, &AF_S, n, T_TEXT, T_SURF);
+        cv_text_r(x + 50, 187, &AF_S, n, T_TEXT, T_SURF);
     }
 }
 

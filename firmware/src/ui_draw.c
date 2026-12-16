@@ -750,7 +750,10 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
         unit = "";
     }
     sig = (uint8_t)str_hash(str_hash(song.sel + TSEL->eng_req * 4u + ux.gen * 64u, label), unit);
-    snap = ui.force || sig != ui.roll[c].sig;           /* what the value is of: label, unit, track, engine, palette */
+    /* (FASE 7/7) THE PRESET POSITION NEVER ROLLS. The rolling digit left the card's value strip empty for the
+     * frames between the old and the new number, which read as the No. indicator disappearing and coming back
+     * on every preset change. A place in the list is a label, not a counter that turns; it repaints whole. */
+    snap = ui.force || sig != ui.roll[c].sig || str_eq(label, "No.");
     if (kind == LK_TALL)
         ui.roll[c].from[0] = 0;                         /* (a tall card: no rolling digits) */
     strip = !snap && str_eq(key, ui.col[c]);
