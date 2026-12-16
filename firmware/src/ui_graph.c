@@ -2891,7 +2891,7 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     int32_t x, y, p1 = 0, pv = 0;
     uint32_t dcw16 = ((uint32_t)dcw * 65535u / 16383u) * 56000u >> 16;
     pd_t b1, b2;
-    uint16_t body = ux_mix(T_SURF, c, 42), acc = ux_mix(T_SURF, T_ACCENT, 55);
+    uint16_t body = ux_mix(T_SURF, c, 42);
     char b[48];
     /* (FASE 6/7) THE WAVE WAS A FIXED FOLDED TRIANGLE. W, W2 and DCW changed the header and not one pixel of
      * the shape. The page now asks the engine's own pd_setup()/pd_wave() for the wave it plays, with DCW's own
@@ -2938,8 +2938,6 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
                     s = clamp(s + ((int32_t)((hs >> 24) & 255u) - 128) * no * 90 / 127, -32767, 32767);
             } else {
                 s = pd_wave((u >> 16) ? &b2 : &b1, ph);
-                if (w2 && (u >> 16))
-                    cc = acc;
             }
             y = mid - s * amp / 32768;
             if (x) {
@@ -3337,9 +3335,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
      * it, which is what makes the sum move. */
     {
         int32_t sx = 196, sy = 52;
-        cv_text(sx - 2, 10, &AF_S, "SUM", T_MID);
         gw_sum_wave(g, ph, dk, sx, 32, sy, 26, p127(t->p[P_E3]), mx, live, c);
-        cv_rect(sx - 1, sy, 34, 1, ux_mix(T_SURF, T_TEXT, 24));
     }
     str_kv(b, sizeof b, "TILT ", tilt);
     cv_text(14, 109, &AF_S, b, tilt ? T_TEXT : T_DIM);
@@ -3641,16 +3637,12 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
         cv_text(x - 3, base + 5, &AF_S, WH_FT[k], T_MID);
         if (pk == k) {                                                             /* the strike: a diamond over its bar,
                                                                                     * its height the level PERC plays */
-            int32_t hit = 18 + plev * 12 / 32768, tail = pdec ? 1 + (int32_t)(pdec >> 14) : 0;
+            int32_t hit = 18 + plev * 12 / 32768;
             cv_rrect(x + 2, 32 - hit, 7, 4, 2, T_ACCENT, T_SURF);
             cv_rect(x + 5, 28 - hit, 1, 4, T_ACCENT);
-            while (tail-- > 0)
-                cv_rect(x + 10 + tail * 2, 33, 1, 1, ux_mix(T_ACCENT, T_SURF, 55));
-            if (clk) {                                                             /* CLICK's contact burst */
+            if (clk)                                                               /* CLICK's contact burst */
                 cv_rect(x + 1, 24, 2, 1, T_TEXT);
-                cv_rect(x + 7, 23, 1, 1, T_ACCENT);
-                cv_rect(x + 10, 25, 1, 1, T_ACCENT);
-            }
+            (void)pdec;
         }
     }
     {   /* the three groups the offsets move: one label each, centred under its bars, with its amount */

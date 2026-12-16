@@ -2182,8 +2182,7 @@ static __attribute__((noinline)) void gw_sum_wave(const int32_t *g, const int32_
         for (k = 0; k < 8; k++) {
             uint32_t h = (uint32_t)(k + 1);
             uint32_t rq = h * 1024u + (h * h - 1u) * (uint32_t)stretch * 48u / 127u;
-            uint32_t qp = (uint32_t)(((uint64_t)base * rq) >> 10) +
-                          (uint32_t)(live >= 0 ? ph[k] : 0) * 0x01000000u;
+            uint32_t qp = (base >> 10) * rq + (uint32_t)(live >= 0 ? ph[k] : 0) * 0x01000000u;
             int32_t a = g[k] * (live >= 0 ? dk[k] + 4 : 131) / 131;
             v += a * sine_i(qp) / 32768;
         }
