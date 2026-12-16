@@ -1,0 +1,77 @@
+# FASE 6/7 — PHASE, WHEEL y cierre visual de los ocho motores (2026-12-16)
+
+Clase de evidencia: gráficos y capturas en **HOST x86**; memoria en **AC791N** (CI); emulador en CI.
+No se tocó la FM-1 física.
+
+## PHASE
+
+`graph_phase` dibujaba siempre un triángulo plegado. `WAVE` (W) y `WAVE2` cambiaban la cabecera y no un
+píxel de la forma. Ahora llama a `pd_setup()` y `pd_wave()` del motor, las mismas funciones del DSP:
+
+- **PHS:** dos ciclos de la onda real con la curvatura de `DCW`. `WAVE2` alterna el segundo ciclo.
+- **LINE:** la onda de `WAVE` con `DETUNE`, `FB` y `PM`/`RING`/`MIX` según `LINE`; `SUB` se suma como en
+  el motor. La aproximación declarada es que `DETUNE` se aplica como desfase fijo por píxel, no como
+  incremento acumulado.
+- **CHAR:** `HARM` dobla la onda sobre sí misma y `NOISE` añade el jitter determinista, igual que el
+  shaper del motor.
+- Cuerpo, cresta y eje central; sin textos encima del dibujo. `ph_lvl`/`ph_sin` (el triángulo viejo) se
+  borraron.
+
+## WHEEL
+
+- **BARS:** el diamante de percusión ahora sube con el nivel que `drw_perc()` devuelve. Si `CLICK` está
+  activo, el contacto se marca sobre la barra. La cola de `P.DCY` se quitó para no invadir las barras.
+- **TONE:** la curva de decaimiento conserva su eje y ahora dibuja el pulso de `CLICK` al principio.
+  DRIVE, P.DCY, rotor SLOW/FAST y ROTOR+ siguen ligados al motor.
+- **CHAR:** LEAK, P.DCY y ROTOR+ sin cambios; ya respondían.
+
+## Cierre de los ocho motores
+
+Capturas reales de las 24 páginas en `docs/FASE6_7_CAPTURAS/` (QUANTUM y GREY), más la hoja de contacto
+`QUANTUM_sheet.png`:
+
+| Motor | Páginas | Estado |
+|---|---|---|
+| ANALOG | OSC, FLT, CHAR | responde a WAVE, MIX, DETUNE, CUT/RES/DRIVE, KTR+/TONE |
+| PHASE | PHS, LINE, CHAR | renovado: onda real de `pd_wave`, W2, DCW, FB y shaper |
+| WHEEL | BARS, TONE, CHAR | renovado: nivel de percusión y click; rotor y drawbars reales |
+| VOICE | VOWL, TONE, CHAR | cuatro resonadores, VOWEL2 y TALK; mapa F1/F2 **pendiente** |
+| LOFI | CHIP, TONE, CHAR | banda de onda real, DUTY, bits y reloj |
+| NOISE | SRC, MOVE, CHAR | fuente, densidad, color y deriva |
+| WTABLE | TABLE, TONE, CHAR | superficie 3D con frame vecino, filtro y WARP/FOLD |
+| ADDTV | PARTIAL, TONE, CHAR | ocho torres, fase, decaimiento y suma de parciales |
+
+No se rediseñaron DRUM ni FM6. No se cambiaron presets, proyectos, audio ni formatos.
+
+## Medición [AC791N]
+
+Target build verde, run `49782021437`, commit `11e27bc4`; emulador verde en el mismo commit.
+
+| Módulo | Medido | Cap | Libre |
+|---|---:|---:|---:|
+| `graph (the pages)` | 116 808 B | 117 000 B | 192 B |
+| `ui (the rest)` | 132 644 B | 132 800 B | 156 B |
+| `engines` | 27 940 B | 28 300 B | 360 B |
+| Imagen | 578 488 B | — | +132 B contra Fase 4 |
+| RAM `.data+.bss` | 89 956 / 98 304 B | — | 8 348 B |
+| POOL | 307 360 / 320 512 B | — | 13 152 B |
+| LOWBUF | 31 124 / 32 768 B | — | 1 644 B |
+| RAMTEXT | 3 940 / 10 416 B | piso 8 192 B de alcance | 0 fallos |
+
+`margin gate`: 0 fallos. No se movió ningún cap ni piso. Para recuperar 168 B de alcance se quitó el
+rótulo de la suma de ADDTV (`SUM n/8` sigue en la cabecera), se simplificó el producto de fase de 64 a
+32 bits y se recortó la cola de percusión.
+
+## Pruebas
+
+- Target build y emulador del commit: verdes.
+- `coherence`: verde.
+- `--addtv` HOST: encoders y estado vivo de las tres páginas, verde.
+- Capturas de 24 páginas en QUANTUM y GREY. Revisadas a ojo: sin textos tapados ni páginas vacías.
+- El barrido completo, encoders/botones, navegación, WASM local y clipping no se ejecutaron en este host;
+  el host de CI los corre en la release.
+
+## Pendientes
+
+- Mapa F1/F2 de VOICE: falta hueco en `ui (the rest)`.
+- Release conjunta de Fase 4, 5 y 6 con baseline de píxeles del runner.

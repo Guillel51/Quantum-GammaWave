@@ -1,7 +1,8 @@
 # FASE 5/7 — VOICE, WTABLE y ADDTV (2026-12-16)
 
 Clase de evidencia: gráficos y capturas en **HOST x86**; cifras de memoria en **AC791N** (CI). No se
-flasheó la FM-1. La release **no se publicó**: el target de esta fase todavía no cierra sus márgenes.
+flasheó la FM-1. La fase cierra sus márgenes después del trabajo de Fase 6: target verde en el commit
+`11e27bc4`, run `49782021437`.
 
 ## Auditoría
 
@@ -56,10 +57,13 @@ El run **falló** por dos márgenes, no por los caps:
   El emulador de CI falló por el mismo defecto de alcance del build.
 - `coherence` del commit intermedio: verde.
 
+## Cierre
+
+La Fase 6 recuperó el alcance y XIP con la onda real de PHASE y recortes medidos. Target y emulador
+verdes en el commit `11e27bc4`, run `49782021437`; `app.ld` quedó en su origen original y ningún piso
+se movió.
+
 ## Pendientes
 
-1. Liberar ~400 B de XIP para que el alcance vuelva a 8 192 B y XIP vuelva a su reserva, sin mover
-   RAMTEXT.
-2. Volver a medir el target con `app.ld` original.
-3. Terminar el mapa F1/F2 de VOICE cuando exista ese hueco.
-4. Publicar la release conjunta de Fase 4 y Fase 5; ninguna de las dos está publicada.
+1. Terminar el mapa F1/F2 de VOICE cuando exista hueco en `ui (the rest)`.
+2. Publicar la release conjunta de Fase 4, 5 y 6 con la baseline de píxeles del runner.
