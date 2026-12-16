@@ -1037,17 +1037,13 @@ static __attribute__((noinline)) void graph_comp(const track_t *t, uint16_t c)
         else if (song.playing && i == seq_src(t, t->seq_idx)) cv_rect(x, y0 + bh + 8, 9, 2, T_TEXT);
     }
     if (comp_slot() == 2u) {                            /* (0.6.82) WHEN: the two, the loop now */
-/* QG_STR_POOL: QG_WN_GR is in build/gen/str_pool.h (tools/gen_str_pool.py) */
-#ifndef QG_STR_POOL
-        static const char *const QG_WN_GR[4] = {"ALWAYS", "ON 1:2", "ON 2:2", "SKIPPED"};
-#endif
-
+        static const char *const WN[4] = {"ALWAYS", "ON 1:2", "ON 2:2", "SKIPPED"};
         uint32_t k;
         for (k = 0; k < 2u; k++) {
             uint32_t c = k ? cs->comp2 : cs->comp;
             str_cpy(b, k ? "B " : "A ", sizeof b);
             str_cpy(b + 2, c ? COMP_NAMES[COMP_ARPN + c - CP_ARPN] : "-", 12);
-            if (c) { str_cpy(b + str_len(b), "  ", 3); str_cpy(b + str_len(b), QG_STR_GET(QG_WN_GR_OFF, CW_OF(cs, k)), 9); }
+            if (c) { str_cpy(b + str_len(b), "  ", 3); str_cpy(b + str_len(b), WN[CW_OF(cs, k)], 9); }
             cv_text(PANEL_X0 + 2, 40 + (int32_t)k * 16, &AF_S, b, c ? T_MID : T_DIM);
         }
         cv_text(PANEL_X0 + 2, 80, &AF_S, "A SILENCING ONE (TRIG, FILL) WINS", T_DIM);
@@ -2018,11 +2014,7 @@ static const char *const ARP_SUF[] = {"", "m", "dim", "aug", "sus2", "sus4", "7"
 static const uint16_t ARP_TMP[] = {0x091, 0x089, 0x049, 0x111, 0x085, 0x0A1, 0x491, 0x891, 0x489, 0x249, 0x449, 0x291, 0x289};
 #define ARP_NTMP 13u
 /* the words the page prints for the bass's degree and for the three values */
-/* QG_STR_POOL: ARP_INV is in build/gen/str_pool.h (tools/gen_str_pool.py) */
-#ifndef QG_STR_POOL
 static const char *const ARP_INV[] = {"ROOT", "1st", "2nd", "3rd"};
-#endif
-
 static const char *const ARP_METER[] = {"GATE ", "SWING ", "PROB "};
 /* the chord of the held notes: 1 when it has a name, with its root pitch class and the inversion the bass makes
  * (0 root position, 1 first inversion, ...). `bass` is the lowest note held, in MIDI. */
@@ -2180,7 +2172,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
         cv_text(10, 30, &AF_M, named ? cn : nh ? "?" : "--", named ? T_TEXT : T_DIM);
         cv_text_next(10, 50, &AF_S, "ROOT ", T_MID, named ? N_NOTE[root] : "--", named ? T_TEXT : T_DIM);
         cv_text_next(58, 50, &AF_S, "BASS ", T_MID, nh ? bs : "--", nh ? T_TEXT : T_DIM);
-        cv_text_next(10, 62, &AF_S, "INV ", T_MID, named ? QG_STR_GET(ARP_INV_OFF, inv > 3u ? 3u : inv) : "--",
+        cv_text_next(10, 62, &AF_S, "INV ", T_MID, named ? ARP_INV[inv > 3u ? 3u : inv] : "--",
                      named ? T_TEXT : T_DIM);
         if (nh) {
             fmt_int(b2, (int32_t)cnt);

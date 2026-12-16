@@ -2082,7 +2082,11 @@ static int32_t gw_trk_res(const track_t *t)
 
 static __attribute__((noinline)) void gw_draw_wraith_ribbon(const track_t *t, int32_t x0, int32_t y0, int32_t w, int32_t h)
 {
+/* QG_STR_POOL: CHAR_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
     static const char *const CHAR_N[6] = {"FLU", "WHI", "VOX", "CHR", "BEL", "SCR"};
+#endif
+
 /* QG_STR_POOL: VOW_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
 #ifndef QG_STR_POOL
     static const char *const VOW_N[5]  = {"OO", "OH", "AH", "EH", "EE"};
@@ -2119,7 +2123,7 @@ static __attribute__((noinline)) void gw_draw_wraith_ribbon(const track_t *t, in
             cv_rect(bx, y0 + 1, 1, h - 2, T_LINE);
         if (!is_vowel) {
             gw_wraith_glyph(i, bx + cw / 2, y0 + 7, sel ? hc : T_DIM);
-            cv_text_in(bx, y0 + h - 13, cw, &AF_S, CHAR_N[i], sel ? T_TEXT : T_MID, bg);
+            cv_text_in(bx, y0 + h - 13, cw, &AF_S, QG_STR_GET(CHAR_N_OFF, i), sel ? T_TEXT : T_MID, bg);
         } else {
             cv_text_in(bx, y0 + CAP_IN(S, h), cw, &AF_S, QG_STR_GET(VOW_N_OFF, i), sel ? T_TEXT : T_MID, bg);
         }
