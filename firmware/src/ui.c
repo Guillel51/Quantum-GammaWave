@@ -2113,20 +2113,27 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
     b[0] = 0;
     if (!mode) {
         int32_t morph = p127(t->p[P_E0]), q = morph * 7, cur = q / 127, fx = q % 127;
-        int32_t bw = (x1 - x0) / 8;
+        int32_t bw = (x1 - x0) / 8, nx = cur + 1 < 8 ? cur + 1 : cur;
         str_kv(b, sizeof b, "F", cur + 1);
-        str_cat(b, sizeof b, fx ? "/8 MORPH >" : "/8");
+        str_cat(b, sizeof b, "/8");
+        if (fx) {
+            str_cat(b, sizeof b, "+");
+            str_add_int(b, sizeof b, "", nx + 1);
+            str_cat(b, sizeof b, " ");
+            str_add_int(b, sizeof b, "", fx * 100 / 256);
+            str_cat(b, sizeof b, "%");
+        }
         cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
-        for (i = 0; i <= 96; i++) {
-            int32_t v = wt_preview(morph, 0, (uint32_t)i * 44739243u) * 9 / 32000;
-            int32_t yy = 25 - clamp(v, -9, 9);
-            if (i)
-                cv_line_t(x0 + (x1 - x0 - 1) * (i - 1) / 96, py, x0 + (x1 - x0 - 1) * i / 96, yy, c, 2);
-            py = yy;
+        {
+            wchr_t a = { morph, 0, 0, 0 }, g = { nx * 127 / 7, 0, 0, 0 };
+            if (nx == cur) g.morph = morph;
+            gw_plot(wt_chr_samp, &a, wt_chr_samp, &g, x0, x1 - x0 - 1, 58, 30, 58, c,
+                    ux_mix(T_BG, c, 46), ux_mix(T_SURF, T_ACCENT, 48));
         }
         for (i = 0; i < 8; i++)
-            cv_rrect(x0 + i * bw + 1, 37, bw - 3, 5, 2, i == cur ? c : T_SURF,
+            cv_rrect(x0 + i * bw + 1, 94, bw - 3, 6, 2, i == cur ? c : T_SURF,
                      i == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
+        cv_text(x0, 91, &AF_S, "FRAMES", T_MID);
         return;
     }
     str_cpy(b, mode == 1 ? "TONE" : "CHAR", sizeof b);
@@ -2181,9 +2188,9 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
     int32_t buzz = p127(t->p[P_E4]), breath = p127(t->p[P_E5]), q = p127(t->p[P_E6]);
     int32_t talk = p127(t->p[P_E2]), shift = clamp(t->p[P_E3], -12, 12);
     int32_t f3a = xamt(t->p, 0), art = xamt(t->p, 1), nas = p127(t->p[P_MORPH]);
-    int32_t ra = p127(t->p[P_E7]), i, k, ratio, amp, x0 = PANEL_X0 + 6, w = 216, base = 112;
+    int32_t ra = p127(t->p[P_E7]), i, k, ratio, amp, x0 = PANEL_X0 + 6, w = 146, base = 112;
     vctx_t v[2];
-    int32_t fa[3], ba[3], fb[3], bb[3], pos1;
+    int32_t fa[3], ba[3], fb[3], bb[3], pos1, mx = 176, my = 26, mw = 52, mh = 76;
     uint32_t h;
 
     formant_show((int32_t)t->p[P_E0] << 8, fa, ba);
@@ -2212,6 +2219,38 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
     cv_rect(x0 - 6, base + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));
     gw_plot(voice_env, &v[0], voice_env, &v[1], x0, w, base, 128, base, c,
             ux_mix(T_SURF, c, 55), ux_mix(T_SURF, T_ACCENT, 28 + talk / 2));
+    /* (FASE 5/7) THE VOWEL PLANE: F2 across, F1 up. formant_show() places the five vowels the knob walks; the
+     * solid point is VOWEL, the accent point VOWEL2, and the three dots between them are the transition TALK
+     * mixes. SHIFT and NASAL move the live points with the engine's own factors. */
+    ux_ground_ramp(mx - 5, my - 5, mw + 10, mh + 10, 4, T_SURF, ux_mix(c, T_BG, 84), 90);
+    cv_text(mx - 8, my - 14, &AF_S, "VOWEL MAP", T_MID);
+    for (i = 0; i <= 2; i++) {                          /* the plane's grid: F2 600..2600, F1 200..1000 */
+        int32_t gx = mx + i * mw / 2, gy = my + i * mh / 2;
+        if (i) cv_rect(gx, my, 1, mh, ux_mix(T_SURF, T_TEXT, 16));
+        if (i) cv_rect(mx, gy, mw, 1, ux_mix(T_SURF, T_TEXT, 16));
+    }
+    for (i = 0; i <= 4; i++) {
+        int32_t qa[3], qb[3], px, py;
+        formant_show(i * 32 << 8, qa, qb);
+        px = mx + clamp((qa[1] / 16 - 600) * mw / 2000, 0, mw);
+        py = my + mh - clamp((qa[0] / 16 - 200) * mh / 800, 0, mh);
+        cv_rect(px, py, 2, 2, i == 0 ? c : ux_mix(T_SURF, T_TEXT, 70));
+    }
+    {
+        int32_t p1x = mx + clamp((v[0].f[1] - 600) * mw / 2000, 0, mw);
+        int32_t p1y = my + mh - clamp((v[0].f[0] - 200) * mh / 800, 0, mh);
+        int32_t p2x = mx + clamp((v[1].f[1] - 600) * mw / 2000, 0, mw);
+        int32_t p2y = my + mh - clamp((v[1].f[0] - 200) * mh / 800, 0, mh);
+        cv_line_t(p1x, p1y, p2x, p2y, ux_mix(T_SURF, T_ACCENT, 34 + talk / 3), 1);
+        for (i = 1; i < 4; i++) {
+            int32_t qx = p1x + (p2x - p1x) * i / 4, qy = p1y + (p2y - p1y) * i / 4;
+            cv_rect(qx, qy, 1, 1, ux_mix(c, T_ACCENT, i * 32));
+        }
+        cv_rect(p2x - 1, p2y - 1, 4, 4, T_ACCENT);
+        cv_rect(p2x, p2y, 2, 2, T_TEXT);
+        cv_rect(p1x - 1, p1y - 1, 4, 4, c);
+        cv_rect(p1x, p1y, 2, 2, ux_mix(c, T_TEXT, 75));
+    }
     for (i = 0; i < (breath + art) / 8; i++) {       /* the breath and the consonant's grains */
         h = h * 1664525u + 1013904223u;
         cv_rect(x0 + (int32_t)((h >> 20) % 208u), 28 + (int32_t)((h >> 9) & 63u), 1, 1, ux_mix(T_SURF, T_TEXT, 60));

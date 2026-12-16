@@ -3343,6 +3343,16 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
             cv_rect(pos[k] + (live >= 0 ? ph[k] : 0) * 9 / 256, 100, 2, 4, c);   /* silent: the marker at phase 0 */
         }
     }
+    /* (FASE 5/7) THE SUM: the same eight partials added, one cycle of the fundamental, at the right of the towers.
+     * Each partial uses its harmonic number, STRETCH's ratio and its live phase and decay, so the curve is the
+     * waveform the eight controls make. The axis is one fundamental cycle; a stretched partial is not periodic in
+     * it, which is what makes the sum move. */
+    {
+        int32_t sx = 196, sy = 56;
+        cv_text(sx - 2, 10, &AF_S, "SUM", T_MID);
+        gw_sum_wave(g, ph, dk, sx, 32, sy, 14, p127(t->p[P_E3]), mx, live, c);
+        cv_rect(sx - 1, sy, 34, 1, ux_mix(T_SURF, T_TEXT, 24));
+    }
     str_kv(b, sizeof b, "TILT ", tilt);
     cv_text(14, 109, &AF_S, b, tilt ? T_TEXT : T_DIM);
     str_kv(b, sizeof b, "DEC ", pct127(dec));

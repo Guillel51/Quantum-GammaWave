@@ -2168,6 +2168,31 @@ static __attribute__((noinline)) void gw_plot(gw_samp_fn f, const void *ctx, gw_
         px = x; py = y;
     }
 }
+/* (FASE 5/7) ADDTV's sum: the eight partials added over one fundamental cycle. Each one carries its harmonic
+ * number, STRETCH's ratio, its live phase and its decay left, so the curve is what the eight controls make.
+ * It lives here with the other shared plot primitives, so the page only calls it. */
+static __attribute__((noinline)) void gw_sum_wave(const int32_t *g, const int32_t *ph, const int32_t *dk,
+    int32_t x0, int32_t w, int32_t zero, int32_t amp, int32_t stretch, int32_t mx, int32_t live, uint16_t ink)
+{
+    int32_t i, k, py = zero;
+    for (i = 0; i <= w; i++) {
+        int32_t v = 0, y;
+        uint32_t base = (uint32_t)i * (0x100000000u / 32u);
+        for (k = 0; k < 8; k++) {
+            uint32_t h = (uint32_t)(k + 1);
+            uint32_t rq = h * 1024u + (h * h - 1u) * (uint32_t)stretch * 48u / 127u;
+            uint32_t qp = (uint32_t)(((uint64_t)base * rq) >> 10) +
+                          (uint32_t)(live >= 0 ? ph[k] : 0) * 0x01000000u;
+            int32_t a = g[k] * (live >= 0 ? dk[k] + 4 : 131) / 131;
+            v += a * sine_i(qp) / 32768;
+        }
+        v = v * amp / (mx ? mx : 1);
+        y = zero - (v < -amp ? -amp : v > amp ? amp : v);
+        if (i)
+            cv_line_t(x0 + i - 1, py, x0 + i, y, ink, 2);
+        py = y;
+    }
+}
 static void draw_text_line(uint32_t x, uint32_t y, uint32_t w, const aafont_t *f, const char *s,
                            uint16_t c, uint16_t bg, int align)
 {
