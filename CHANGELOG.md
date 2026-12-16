@@ -1,3 +1,7 @@
+## v3.4.44 — docs: estado y pendientes de la release v3.4.43 publicados en main
+
+docs: estado y pendientes de la release v3.4.43 publicados en main
+
 ## v3.4.43 — FASE 4-7: ANALOG/LOFI/NOISE, WTABLE/ADDTV, PHASE/WHEEL y mapa F1/F2 de VOICE
 
 Fase 4: páginas de ANALOG, LOFI y NOISE con las leyes del motor, sin recursos duplicados.
