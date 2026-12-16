@@ -2704,7 +2704,29 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
     if (e->edit[1].names && e->edit[1].names[wv])
         cv_text_r(228, 4, &AF_S, e->edit[1].names[wv], T_MID, T_BG);
     cv_rect(12, 20, 216, 1, T_LINE);
-    cv_rect(12, 33, 216, 1, T_GRID);
+    {   /* (FASE 4/7) WAVE WAS A WORD AND NOT A SHAPE. The band under the header is now the wave at the chip's
+         * own DUTY: lofi_mto() is the engine's sample, with the WRAM table DUTY selects. BYTE and FLOAT are
+         * formulas, not one cycle; their band is the formula's beat envelope instead of a pulse that would name
+         * the wrong source. One column every 8 px keeps the band cheap and still readable at 240 px. */
+        uint32_t phw = 0, dw = 0x20000000u * (1u + (uint32_t)t->p[P_E2] / 32u);
+        const uint8_t *wr = WRAM[((uint32_t)t->p[P_E2] >> 3) & 15u];
+        uint16_t wc = ux_mix(T_BG, c, 70);
+        cv_rect(12, 26, 216, 1, ux_mix(T_BG, T_TEXT, 22));
+        for (i = 0; i < 27; i++) {
+            int32_t sw,
+                    yy;
+            if (wv < 5) {
+                sw = lofi_mto((uint32_t)wv, phw, dw, wr, 0, 1u);
+                yy = 25 - sw * 5 / 32768;
+            } else {
+                uint32_t hh = (uint32_t)(wv * 2654435761u + (uint32_t)i * 40503u + (uint32_t)t->p[P_E3] * 97u);
+                yy = 24 - (int32_t)(hh & 7u);
+            }
+            cv_rect(12 + i * 8, yy, 7, 2, wc);
+            phw += 0xFFFFFFFFu / 13u;
+        }
+        cv_rect(12, 32, 216, 1, T_GRID);
+    }
     gw_live_trace(14, 212, 33, 12, 148);             /* the master trace: the sound this track is making */
     cv_rect(12, 47, 216, 1, T_LINE);
 
@@ -2947,40 +2969,41 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
  * its own page and this one does not control it. */
 static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 {
-    int32_t w = clamp(t->p[P_E0], 0, 10), det = p127(t->p[P_E1]);
-    int32_t mix = p127(t->p[P_E2]), noi = p127(t->p[P_E3]);
+    const int16_t *p = t->p;
+    int32_t w = clamp(p[P_E0], 0, 10), det = p127(p[P_E1]);
+    int32_t mix = p127(p[P_E2]), noi = p127(p[P_E3]);
     int32_t x0 = PANEL_X0 + 6, mid = 50, amp = 12 + 14 * mix / 127, i, py = mid, py2 = mid;
     uint32_t inc = 0xFFFFFFFFu / 108u;                     /* two cycles: the shape is read as a wave, not a ramp */
-    uint32_t inc2 = inc + ((inc >> 6) * (uint32_t)det) / 27u;   /* DETUNE is cents: inc * det / 1731 */
     uint32_t ph = 0, ph2 = 0;
-    /* (FASE RECURSOS, 2026-12-15) OSC 1/2: the two oscillators over the panel's floor. The body is the wave's own
-     * volume either side of its centre line (the area between the crest and the mid axis), so MIX widens it and
-     * WAVE draws its shape; DETUNE walks osc 2 away from it and NOISE adds its grains over the surface. */
+    uint16_t body = ux_mix(T_BG, c, 34), back = ux_mix(T_SURF, c, 44);
+    extern int32_t an_ui_wave(int32_t w, uint32_t ph, uint32_t *ph2, uint32_t inc, int32_t det, int32_t morph);
+    /* (FASE 4/7) THE PAGE HAD ONE SHAPE FOR ELEVEN WAVES. SAW, SQR, TRI and SIN were drawn and the other seven --
+     * PWM, SYNC, RING, SAW3, TUBE, FOLD and PM -- all fell to a saw: WAVE changed its name and not the picture. Each
+     * mode is now the law analog_ext()/analog_dirty() plays, from this page's DETUNE and MIX: the two oscillators, the
+     * reset rule of SYNC (a lit rule at every cycle of osc 1), RING's product, SAW3's three saws, the dirty sine and
+     * PM's bent phase. MIX is the front trace's blend and osc 2 stays behind it; the body is the trace's own volume,
+     * so depth and the sound read from the same numbers. */
     pg_ground(18, 74, c, 80);
     cv_rect(x0 - 6, 92, 232, 1, ux_mix(T_BG, T_TEXT, 42));                    /* the floor the ribbons stand on */
     cv_rect(x0 - 6, mid, 232, 1, ux_mix(T_BG, T_TEXT, 22));                   /* the axis the wave turns on */
     for (i = 0; i <= 216; i++) {
-        int32_t u = (int32_t)(ph >> 16) - 32768, a, y, y2;
-        if (w == 1)
-            a = (u >= 0) ? 32767 : -32768;                       /* SQR: the loop's 50 % pulse */
-        else if (w == 2)
-            a = osc_tri(ph);                                     /* TRI */
-        else if (w == 3)
-            a = osc_sine(ph);                                    /* SIN */
-        else
-            a = u;                                               /* SAW (and the special waves' base) */
+        int32_t a, b, y, y2, rst = w == 5 && ph + inc < ph;
+        int32_t v = an_ui_wave(w, ph, &ph2, inc, det, p[P_MORPH]);
+        a = (int16_t)((uint32_t)v >> 16);
+        b = (int16_t)v;
         y = mid - a * amp / 32768;
-        y2 = mid - ((int32_t)(ph2 >> 16) - 32768) * amp / 32768;
+        y2 = mid - b * amp / 32768;
         if (i) {
             int32_t b0 = y < mid ? y : mid, b1 = y < mid ? mid : y;
-            cv_rect(x0 + i, b0, 1, b1 - b0, ux_mix(T_BG, c, 34));          /* the body, either side of the axis */
-            cv_line_t(x0 + i - 1, py2 - 5, x0 + i, y2 - 5, ux_mix(T_SURF, c, 44), 2);     /* osc 2, above and back */
-            cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);                                  /* the lit edge */
+            cv_rect(x0 + i, b0, 1, b1 - b0, body);                            /* the trace's volume */
+            cv_line_t(x0 + i - 1, py2 - 5, x0 + i, y2 - 5, back, 2);         /* osc 2, above and back */
+            cv_line_t(x0 + i - 1, py, x0 + i, y, c, 2);                      /* the selected wave */
+            if (rst)
+                cv_rect(x0 + i, mid - amp - 6, 1, amp * 2 + 12, T_ACCENT);   /* SYNC: the reset rule */
         }
         py = y;
         py2 = y2;
         ph += inc;
-        ph2 += inc2;
     }
     {   /* NOISE: the source's grains over the surface, a still hash of the settings so the page never shimmers */
         uint32_t h = 0x9E3779B9u * (uint32_t)(noi + 1) ^ (uint32_t)w * 0x85EBCA6Bu;
@@ -3033,7 +3056,7 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
  * unrolled loop, which is what fits the call-reach budget. */
 static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
 {
-    int32_t mode = t->p[P_E0] & 7, dens = p127(t->p[P_E5]), cut = p127(t->p[P_E2]);
+    int32_t mode = clamp(t->p[P_E0], 0, 4), dens = p127(t->p[P_E5]), cut = p127(t->p[P_E2]);
     int32_t colr = p127(t->p[P_E1]), res = p127(t->p[P_E3]);
     int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7;
     /* (FASE RECURSOS 2026-12-15) MODE dibuja su fuente con una tabla chica (ANLG/DST/LFSR/META/RING) y
@@ -3049,7 +3072,7 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
     ux_ground_ramp(x0 - 4, 14, 208, 88, 6, T_SURF, ux_mix(c, T_BG, 84), 100);
     for (i = 0; i < 14; i++) {                           /* the source: MODE shape scaled by DENSE */
         int32_t hh = 1 + (int32_t)NSRC[mode][i] * span / 7, bx = x0 + i * 15;
-        cv_rect(bx, 42 - hh, 10, hh, c);                                     /* the face */
+        cv_rect(bx, 42 - hh, 10, hh, heat_y(42 - hh, 20, 42, c));             /* the face, lit by its height */
         cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, dens > 84 ? 66 : 46));   /* its top face */
     }
     cv_rect(x0 - 2, 46, 208, 1, T_RAISE);

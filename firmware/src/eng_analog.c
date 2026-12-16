@@ -109,6 +109,38 @@ static inline int32_t an_morph(int32_t pos, uint32_t ph, uint32_t inc)
     return f ? a + (((an_osc(((uint32_t)pos >> 8) + 1u, ph, inc) - a) * f) >> 8) : a;
 }
 
+/* (FASE 4/7) ONE SAMPLE OF THE PAGE'S WAVE, BOTH OSCILLATORS. It is the same selection analog_ext() and
+ * analog_dirty() run -- PWM, SYNC, RING, SAW3, TUBE, FOLD and PM included -- so the panel cannot draw a law
+ * the voice does not play. The two signed 16-bit samples travel packed in one word; the UI only draws them.
+ * It lives here, beside the laws it uses, instead of being a second copy in the graph. */
+__attribute__((noinline)) int32_t an_ui_wave(int32_t w, uint32_t ph, uint32_t *ph2, uint32_t inc, int32_t det,
+                                             int32_t morph)
+{
+    uint32_t p2 = *ph2, inc2 = (w == 5 || w == 6) ? (inc >> 4) * (16u + (uint32_t)det)
+                                                   : inc + ((inc >> 6) * (uint32_t)det) / 27u;
+    uint32_t pw = 0x80000000u + ((uint32_t)clamp((morph - 64) * 256, -16384, 65000) << 15);
+    uint32_t pmk = 16384u + (uint32_t)morph * 200u;
+    int32_t a = an_osc((uint32_t)w, ph, inc), b = an_osc((uint32_t)w, p2, inc2);
+    if (w == 4) {
+        a = osc_pulse(ph, inc, pw); b = osc_pulse(p2, inc2, pw);
+    } else if (w == 5) {
+        a = osc_saw(ph, inc); b = osc_saw(p2, inc2);
+    } else if (w == 6) {
+        a = osc_saw(ph, inc); b = mulq15(a, osc_sine(p2));
+    } else if (w == 7) {
+        a = osc_saw(ph, inc);
+        b = (osc_saw(p2, inc2) + osc_saw(p2 + 0x40000000u, inc2)) >> 1;
+    } else if (w == 8 || w == 9) {
+        an_dirt_t dt;
+        an_dirt_set(&dt, morph << 8);
+        a = an_dirt((uint32_t)w, ph, &dt); b = an_dirt((uint32_t)w, p2, &dt);
+    } else if (w == 10) {
+        b = osc_saw(p2, inc2); a = osc_sine(ph + (uint32_t)b * pmk);
+    }
+    *ph2 = w == 5 && ph + inc < ph ? 0u : p2 + inc2;   /* SYNC: osc 2 restarts with osc 1 */
+    return (int32_t)(((uint32_t)(uint16_t)a << 16) | (uint16_t)b);
+}
+
 /* (0.6.45) MORPH: the plain WAVEs blended toward the next (an_mpos), osc 2 as analog_render's, the same noise, drive
  * and filter as analog_ext (a loop of its own: the others' as they were) */
 static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
