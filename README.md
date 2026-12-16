@@ -45,8 +45,8 @@ It is one ecosystem built around that firmware:
 | **[USB installer](https://guillel51.github.io/Quantum-GammaWave/webapp/installer/)** | checks the package's SHA-256 and size, and the flash chip, before it enables INSTALL |
 | **[Portal](https://guillel51.github.io/Quantum-GammaWave/)** | current screens, download, documentation, preview channel |
 
-The identity is part of the instrument: a 240 × 240 panel drawn entirely by the firmware, twenty-one live
-palettes (24 defined in the table, AMBER, ICE and VIOLET retired; each a set of named roles, not a
+The identity is part of the instrument: a 240 × 240 panel drawn entirely by the firmware, twenty-two live
+palettes (27 rows in the table, aliases included; AMBER, ICE and VIOLET retired; each a set of named roles, not a
 colour filter), a starfield
 and orbital HOME that answers the tracks,
 and one type and one grid across every page. None of it is a bitmap pasted from a design tool — the pixels are
