@@ -249,8 +249,7 @@ static void now_save(void)
     if (!now_ok) { gen_pop("NOTHING TO SAVE", "OCT+ MAKES A PIECE"); return; }
     reel_play = now_take();
     if (reel_play < reel_n) {
-        str_cpy(b, "TAKE ", sizeof b);
-        fmt_int(b + 5, reel_play + 1u);
+        str_kv(b, sizeof b, "TAKE ", (int32_t)reel_play + 1);
         gen_pop("ALREADY SAVED", b);
         return;
     }
@@ -265,8 +264,7 @@ static void now_save(void)
     now_from = t->id;
     now_t.parent = now_from;
     now_t.how = GH_NONE;
-    str_cpy(b, "TAKE ", sizeof b);
-    fmt_int(b + 5, reel_n);
+    str_kv(b, sizeof b, "TAKE ", (int32_t)reel_n);
     str_cpy(b + str_len(b), "  #", 4);
     reel_hex(b + str_len(b), t->id);
     gen_pop("SAVED", b);
@@ -537,8 +535,7 @@ static void draw_keys_map(void)
     else if (down < 27u) key_say(down, a, b);
     else if (gp.view == 1u && !reel_on_now && reel_cur < reel_n && reel_cur != reel_play) {
         str_cpy(a, "PART AND SOUND KEYS BORROW", sizeof a);
-        str_cpy(b, "FROM TAKE ", sizeof b);
-        fmt_int(b + str_len(b), reel_cur + 1u);
+        str_kv(b, sizeof b, "FROM TAKE ", (int32_t)reel_cur + 1);
     } else {
         str_cpy(a, "WHITE: NEW NOTES  BLACK: NEW SOUND", sizeof a);
         str_cpy(b, "FRAMED: DROP WHILE HELD  HOLD: LOCK", sizeof b);
@@ -621,10 +618,8 @@ static void draw_reel(void)
     if (isnow) {
         str_cpy(t, "NOW", sizeof t);
     } else {                                            /* (its number: OCT- + its white key plays it) */
-        str_cpy(t, "TAKE ", sizeof t);
-        fmt_int(t + 5, reel_cur + 1u);
-        str_cpy(t + str_len(t), " OF ", 5);
-        fmt_int(t + str_len(t), reel_n);
+        str_kv(t, sizeof t, "TAKE ", (int32_t)reel_cur + 1);
+        str_add_int(t, sizeof t, " OF ", (int32_t)reel_n);
     }
     if (gen_take_bar && gen_take_ms) str_cat(t, sizeof t, "  NEXT BAR");
     else if (set_rec) str_cat(t, sizeof t, "  REC SET");
@@ -654,8 +649,7 @@ static void draw_reel(void)
         if (isnow) {                                    /* (NOW: a take as saved, or edited) */
             if (now_dirty()) { cv_rrect(166, 5, 50, 15, 4, T_THEME, T_RAISE); cv_text(170, 6, &AF_S, "EDITED", T_INK); }
             else {
-                str_cpy(b, "TAKE ", sizeof b);
-                fmt_int(b + 5, reel_play + 1u);
+                str_kv(b, sizeof b, "TAKE ", (int32_t)reel_play + 1);
                 cv_rrect(216 - text_w(&AF_S, b) - 8, 5, text_w(&AF_S, b) + 8, 15, 4, T_TEXT, T_RAISE);
                 cv_text_r(212, 6, &AF_S, b, T_INK, cv_bg);     /* right edge 4 px inside the pill at 170..216 */
             }
@@ -758,12 +752,10 @@ static void draw_reel(void)
     if (reel_ask) {                                     /* (v2) the question, in the footer */
         char q[32];
         if (reel_ask == 1u) {
-            str_cpy(q, "DELETE TAKE ", sizeof q);
-            fmt_int(q + str_len(q), reel_cur + 1u);
+            str_kv(q, sizeof q, "DELETE TAKE ", (int32_t)reel_cur + 1);
             str_cpy(q + str_len(q), "?", 2);
         } else {
-            str_cpy(q, "DELETE ALL ", sizeof q);
-            fmt_int(q + str_len(q), reel_n);
+            str_kv(q, sizeof q, "DELETE ALL ", (int32_t)reel_n);
             str_cpy(q + str_len(q), " TAKES?", 8);
         }
         draw_text_box(0, 200, 240, &AF_S, q, T_THEME, 1);
@@ -780,8 +772,7 @@ static void draw_reel(void)
     draw_text_box(0, 200, 240, &AF_S, "K1 TEMPO  K2 KEY  K3 ENERGY  K4 SECTION", T_TEXT, 1);
     if (!isnow) draw_text_box(0, 216, 240, &AF_S, "OCT+ PLAY IT  EDIT DELETE  OCT- BACK", T_DIM, 1);
     else if (now_dirty() && now_ok) {
-        str_cpy(t, "SAVE: TAKE ", sizeof t);
-        fmt_int(t + str_len(t), reel_n + 1u);
+        str_kv(t, sizeof t, "SAVE: TAKE ", (int32_t)reel_n + 1);
         str_cat(t, sizeof t, "  HOLD OCT+: KEYS");
         draw_text_box(0, 216, 240, &AF_S, t, T_DIM, 1);
     } else draw_text_box(0, 216, 240, &AF_S, "HOLD OCT+: SHAPE  HOLD OCT-: TAKES", T_DIM, 1);
@@ -1135,8 +1126,7 @@ static void now_step(int dir)
     gen_take_arm(GH_NONE);
     gen_take_ms = (fm1_ms - 460u) | 1u;                 /* (no rest: the next bar; stopped, now) */
     fmt_int(b, now_hi + 1u);
-    str_cpy(b + str_len(b), " OF ", 5);
-    fmt_int(b + str_len(b), now_hn);
+    str_add_int(b, sizeof b, " OF ", (int32_t)now_hn);
     gen_pop(dir < 0 ? (song.playing || chain_busy() ? "UNDO ON THE NEXT BAR" : "UNDO") :
                       (song.playing || chain_busy() ? "REDO ON THE NEXT BAR" : "REDO"), b);
 }
@@ -1150,8 +1140,7 @@ static void now_orig(void)
     gset_put(&reel[i].set);
     gen_take_arm(GH_NONE);
     gen_take_ms = (fm1_ms - 460u) | 1u;
-    str_cpy(b, "TAKE ", sizeof b);
-    fmt_int(b + 5, (uint32_t)i + 1u);
+    str_kv(b, sizeof b, "TAKE ", (int32_t)i + 1);
     gen_pop(song.playing || chain_busy() ? "BACK ON THE NEXT BAR" : "BACK TO", b);
 }
 
@@ -1338,8 +1327,7 @@ static void draw_set(void)
         int tk = set_take(set_cur);
         uint32_t n;
         fmt_int(b, set_cur + 1u);
-        str_cpy(b + str_len(b), " OF ", 5);
-        fmt_int(b + str_len(b), set_n);
+        str_add_int(b, sizeof b, " OF ", (int32_t)set_n);
         cv_text_cw(0, 240, 4, &AF_S, b, T_MID);
         b[0] = '#';
         reel_hex(b + 1, set_e[set_cur].id);
