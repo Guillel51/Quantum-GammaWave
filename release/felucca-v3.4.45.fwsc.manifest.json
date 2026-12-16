@@ -1,0 +1,88 @@
+{
+ "format": "qg1-release-1",
+ "product": "FM-1",
+ "version": "3.4.45",
+ "min_firmware": "1.0.0",
+ "sha256": "a6de4eb795ed590768de0f73da1a299a9921d3abd40b6795923de91d0c98b4c4",
+ "size": 610871,
+ "created": "2026-12-16T19:23:33Z",
+ "keyid": "",
+ "build_sha256": "31b421f0cdee6f1224049b35619c24f4629bcddb9bd7cce6a06dd8b6218ac1a6",
+ "images": {
+  "felucca-3.4.45.fwsc": "a6de4eb795ed590768de0f73da1a299a9921d3abd40b6795923de91d0c98b4c4",
+  "felucca.bin": "2d39fcb7f95c86b557e54c25b4aed84184447ecb87937f04134e8d9b27634608",
+  "loader/ota.bin": "9ca43039a91fcbbbdc049c66426d84e162048d7bac0dea29a9938d81ec953ebb"
+ },
+ "build": {
+  "artifacts": {
+   "felucca-3.4.45.fwsc": {
+    "bytes": 610871,
+    "sha256": "a6de4eb795ed590768de0f73da1a299a9921d3abd40b6795923de91d0c98b4c4"
+   },
+   "felucca.bin": {
+    "bytes": 578364,
+    "sha256": "2d39fcb7f95c86b557e54c25b4aed84184447ecb87937f04134e8d9b27634608"
+   },
+   "loader/ota.bin": {
+    "bytes": 7715,
+    "sha256": "9ca43039a91fcbbbdc049c66426d84e162048d7bac0dea29a9938d81ec953ebb"
+   }
+  },
+  "checks": {
+   "checks": "ok",
+   "identity": "FM-1_965",
+   "notes": [
+    ".ram_text: 0 insns, no calls",
+    "image 578364 B; RAM .data+.bss 90556 B of 98304; pool 307360 B, spare 13152 B; LOWBUF 30548 B of 32768",
+    "XIP code 470824 B, constants 104856 B",
+    "RAM code 3940 B of 5988; calls reach 8276 B past the code's end",
+    "register access: hal/ only (src/, loader/ clean)"
+   ]
+  },
+  "commit": "4e8a44b1d206bf3da9ca7f0e3ff63298ee7a2828",
+  "config": {
+   "FELUCCA_CDC": "default",
+   "FELUCCA_CDC_DEFAULT": "default",
+   "FELUCCA_FLASH": "default",
+   "FELUCCA_FM4": "default",
+   "FELUCCA_HOTRAM": "default",
+   "FELUCCA_ICONS": "default",
+   "FELUCCA_OTA": "default",
+   "FELUCCA_OTA_DRYRUN": "default",
+   "FELUCCA_OTA_RAMONLY": "default",
+   "FELUCCA_SIZE": "default",
+   "FELUCCA_SLICE": "default",
+   "FELUCCA_UAC": "default",
+   "FELUCCA_UAC_48K": "default",
+   "FELUCCA_UAC_TONE": "default",
+   "FELUCCA_UART": "default",
+   "FELUCCA_USB_LAYOUT": "default"
+  },
+  "dirty": [],
+  "emulator": {
+   "commit": "4e8a44b1d206",
+   "version": "v3.4.45",
+   "wasm_bytes": 1448613,
+   "wasm_sha256": "23191d7079eb9842b48f78ce9c7d1d30214e13894392932e551bff405ea95611"
+  },
+  "identity": "FM-1_965",
+  "package": "felucca-3.4.45.fwsc",
+  "schema": "qg1-build-1",
+  "sdk": {
+   "commit": "unknown",
+   "files": {
+    "cfg/eq_cfg_hw.bin": "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d",
+    "cfg_tool.bin": "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b",
+    "uboot.boot": "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4"
+   },
+   "path": "/home/runner/work/Quantum-GammaWave/Quantum-GammaWave/../AC79_SDK"
+  },
+  "toolchain": {
+   "clang_sha256": "c45189ee624de0430deb0db02e6dce171fb5538e7fe323e3964dc8ac6236240f",
+   "name": "jieli-linux-toolchains-20260730.1",
+   "path": "/home/runner/work/Quantum-GammaWave/Quantum-GammaWave/../jieli/toolchain",
+   "version": "clang version 4.0.1 () ()"
+  },
+  "version": "v3.4.45"
+ }
+}
