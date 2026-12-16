@@ -41,6 +41,7 @@ Estado: **no validado / bloqueado por falta de unidad física**.
 - `ui_f7b --fxicons`: verde; los iconos FX mantienen su posición y no se mueven solos.
 - `ui_f7b --regions`: verde; pop-up y MIXER sin píxeles fuera de su caja.
 - Capturas antes/después: `docs/FASE7_7_CAPTURAS/` (HOME 2..5, FX y PRESETS en QUANTUM y GREY).
+- Presupuesto LOWBUF: el glifo DIST nuevo agrega 25 B a `AI12_DATA_B` y llevaba LOWBUF 20 B sobre la suba firmada. `ed_out` (600 B, `editor.c`) vuelve a `.bss`: RAM queda en 7 748 B libres sobre su piso de 4 096 B y LOWBUF recupera 600 B. No se movió ningún piso, reserva ni cap.
 - No se ejecutó en este host el sweep completo, WASM ni el emulador local: CI los corre en la release.
 
 ## Estado de la release

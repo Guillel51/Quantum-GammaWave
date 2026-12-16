@@ -251,16 +251,6 @@ static void hv_overview(const track_t *t, uint16_t c)
             int32_t used = 0;
             b[0] = 'T';
             fmt_int(b + 1, (int32_t)k + 1);
-            if (!q->step[0].n && !q->step[0].hit) {
-                uint32_t j;
-                for (j = 0, used = 0; j < NSTEP && !used; j++)
-                    used = (q->step[j].n || q->step[j].hit) != 0;
-                used = !used ? 1 : 0;
-            } else {
-                used = 0;
-            }
-            if (used)
-                hv_cat(b, " -", sizeof b);
             /* (v3.4.15) THE ROW THE ENCODERS ARE TURNING, MARKED WITH THE PLATE'S EDGES. The face of MIXER's plate
              * cannot go here: the row is 64 cells with 1 px gaps of RAISE, and a raised face under them fills
              * exactly those gaps, so the pattern disappears into the plate. The row keeps its own cells and takes
@@ -272,9 +262,10 @@ static void hv_overview(const track_t *t, uint16_t c)
                 cv_rect(12, y - 2, 3, 11, c);
                 cv_rect(12, y - 2, 1, 11, ux_mix(c, T_TEXT, 55));
             }
-            cv_text(14, y - 3, &AF_S, b, k == song.sel ? c : T_MID);
             for (i = 0; i < NSTEP; i++) {
                 int32_t on = q->step[i].n || q->step[i].hit;
+                if (on)
+                    used = 1;
                 cv_rect(36 + (int32_t)i * 3, y + 1, 2, 5, on ? (k == song.sel ? c : T_THEME) : T_RAISE);
             }
             /* the level it is making now, along the row: the block's peak (trk[].vu, what fx.c publishes) as the
@@ -282,6 +273,9 @@ static void hv_overview(const track_t *t, uint16_t c)
             hv_bar(36, y + 7, 192, 1, q->vu, 32767, k == song.sel ? c : T_THEME, T_RAISE);
             if (q->peak > 0)
                 cv_rect(36 + (q->peak >> 8) * 191 / 128, y + 7, 1, 1, c);
+            if (used)
+                hv_cat(b, " -", sizeof b);
+            cv_text(14, y - 3, &AF_S, b, k == song.sel ? c : T_MID);
         }
     }
 }
