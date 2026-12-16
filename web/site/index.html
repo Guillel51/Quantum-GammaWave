@@ -309,6 +309,37 @@
       .access { grid-template-columns: 1fr; }
       .access > a:nth-child(n) { grid-column: auto; grid-row: auto; }
     }
+
+    /* (FASE 8) ENGINE ATLAS + RELEASE NOTES: the ten engines as a compact, scannable grid with
+       their own waveform glyph, and the current release's real changes. No external assets. */
+    .engine-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .engine { position: relative; overflow: hidden; padding: 18px 16px 16px; border: 1px solid var(--line);
+      border-radius: 14px; background: linear-gradient(160deg, rgba(9, 20, 42, .94), rgba(2, 6, 15, .96));
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .engine:hover { transform: translateY(-3px); border-color: rgba(58, 223, 255, .55);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, .45), 0 0 0 1px rgba(58, 223, 255, .08) inset; }
+    .engine::after { content: ""; position: absolute; inset: auto -30% -55% auto; width: 150px; height: 150px;
+      border-radius: 50%; background: radial-gradient(circle, rgba(139, 92, 255, .16), transparent 68%); pointer-events: none; }
+    .engine .wave { width: 100%; height: 34px; margin-bottom: 12px; color: var(--heat); opacity: .9; }
+    .engine .code { display: block; color: var(--faint); font: 700 9px/1 var(--mono); letter-spacing: .14em; }
+    .engine h3 { margin: 8px 0 6px; font: 800 17px/1.05 var(--display); letter-spacing: .01em; }
+    .engine p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+    .engine .tag { display: inline-block; margin-top: 12px; padding: 3px 7px; border: 1px solid var(--line2);
+      border-radius: 99px; color: var(--gold); font: 700 8.5px/1.4 var(--mono); letter-spacing: .07em; }
+    .engine:nth-child(2) .wave, .engine:nth-child(7) .wave { color: var(--gold); }
+    .engine:nth-child(4) .wave, .engine:nth-child(9) .wave { color: var(--ember); }
+    .engine:nth-child(5) .wave, .engine:nth-child(10) .wave { color: var(--green); }
+    .news-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .news { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(8, 14, 29, .72); }
+    .news b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 6px; }
+    .news span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+    .news .k { display: inline-block; margin-bottom: 10px; color: var(--heat); font: 700 9px/1 var(--mono); letter-spacing: .12em; }
+    .shot, .card, .resource { transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .shot:hover, .card:hover, .resource:hover { transform: translateY(-2px); border-color: rgba(58, 223, 255, .42);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, .35); }
+    @media (max-width: 1100px) { .engine-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 900px) { .news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .engine-grid, .news-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -322,6 +353,7 @@
     <nav class="nav" aria-label="Main">
       <a href="#accesos">Access</a>
       <a href="#sistema">System</a>
+      <a href="#motores">Engines</a>
       <a href="#capturas">Screenshots</a>
       <a href="#instalacion">Installation</a>
       <a href="#versiones">Versions</a>
@@ -488,6 +520,57 @@
     </div>
   </section>
 
+  <section id="motores" class="reveal">
+    <div class="wrap">
+      <div class="section-head">
+        <div><div class="rule"></div><div class="eyebrow">Engine atlas</div><h2 style="margin-top:14px">Ten engines,<br>one instrument.</h2></div>
+        <p>Every engine is edited on the 240 × 240 panel and from Web Studio. They share the twelve-voice pool, the filters, the modulation matrix and the effects; what changes is how the sound is built.</p>
+      </div>
+      <div class="engine-grid">
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17c8-18 16 18 24 0s16 18 24 0 16 18 24 0 16 18 24 0 12 12 20 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="code">01 / ANALOG</span><h3>ANALOG</h3><p>Virtual analog: two oscillators, sub, noise, ring, filter and drift.</p><span class="tag">2 OSC · SUB · RING</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17h8V6h10v22h10V9h10v16h10V4h10v26h10V11h10v12h10V7h10v20h10" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="code">02 / FM6</span><h3>FM6</h3><p>Six-operator FM with 32 routings and feedback.</p><span class="tag">6 OPS · 32 ALGORITHMS</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17c10-16 14 16 24 0s14-16 24 0 14 16 24 0 14-16 24 0 14 16 22 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="code">03 / PHASE</span><h3>PHASE</h3><p>Phase-distortion, CZ-style, with two lines.</p><span class="tag">2 LINES · PD</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17h10v-9h10v18h10v-14h10v10h10v-16h10v22h10v-8h10v12h10v-18h10" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="code">04 / WHEEL</span><h3>WHEEL</h3><p>Tonewheel organ: nine drawbars, percussion, click, drive and rotary.</p><span class="tag">9 DRAWBARS</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17c6-12 12-12 18 0s12 12 18 0 12-12 18 0 12 12 18 0 12-12 18 0 12 12 18 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="code">05 / VOICE</span><h3>VOICE</h3><p>Formant and vowel synthesis with moving resonances.</p><span class="tag">FORMANT · VOWEL</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17h6v-8h6v16h6v-12h6v8h6v-14h6v20h6v-10h6v14h6v-6h6v12h6v-16h6v10h6v-8h6v6h6v-4h6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="code">06 / LOFI</span><h3>LOFI</h3><p>Reduced-rate and reduced-depth digital, retrigger and clock.</p><span class="tag">RATE · DEPTH</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17l8-10 8 20 8-16 8 12 8-18 8 22 8-14 8 10 8-16 8 18 8-8 8 6 8-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="code">07 / DRUM-X</span><h3>DRUM-X</h3><p>Drum synthesis: twelve kit lanes with per-hit tune and decay.</p><span class="tag">12 LANES</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17l4-11 3 18 5-14 4 16 6-20 5 22 4-12 6 9 5-17 6 20 5-10 6 7 5-13 6 16 5-8 6 5 5-9 6 11 5-6 6 3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span class="code">08 / NOISE</span><h3>NOISE</h3><p>Noise-based percussion and textures.</p><span class="tag">PERC · TEXTURE</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17c10-14 20 14 30 0s20-14 30 0 20 14 30 0 16-10 26 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 25h116" stroke="currentColor" opacity=".3"/></svg>
+          <span class="code">09 / WTABLE</span><h3>WTABLE</h3><p>Wavetable: eight frames morphed by hand, LFO or envelope.</p><span class="tag">8 FRAMES</span>
+        </article>
+        <article class="engine">
+          <svg class="wave" viewBox="0 0 120 34" aria-hidden="true"><path d="M2 17h8v-6h8v12h8v-16h8v20h8v-14h8v18h8v-10h8v14h8v-8h8v12h8v-16h8v10h8v-6h8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="code">10 / ADDTV</span><h3>ADDTV</h3><p>Additive: eight partials, each with its own phase and decay.</p><span class="tag">8 PARTIALS</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section id="capturas" class="reveal">
     <div class="wrap">
       <div class="section-head">
@@ -503,6 +586,8 @@
         <figure class="shot big"><img loading="lazy" decoding="async" src="assets/fw-routing.png" alt="FX &gt; BUSES: the chain, send and return of every bus, and the master out to OUT."><figcaption><b>FX &gt; BUSES</b><span>SENDS · RETURNS · MASTER</span></figcaption></figure>
         <figure class="shot"><img loading="lazy" decoding="async" src="assets/fw-matrix.png" alt="MOD: the modulation matrix and the LFO's destinations."><figcaption><b>MOD</b><span>MATRIX · LFO DESTINATIONS</span></figcaption></figure>
         <figure class="shot"><img loading="lazy" decoding="async" src="assets/fw-browser.png" alt="The firmware's preset browser: category, favourites and the factory list with its name and number."><figcaption><b>PRESET BROWSER</b><span>CATEGORY · FAVOURITES · LIST</span></figcaption></figure>
+        <figure class="shot"><img loading="lazy" decoding="async" src="assets/fw-scl-scale.png" alt="The firmware's SCL page: keyboard, chromatic circle and the notes of the scale."><figcaption><b>SCL</b><span>SCALE · CIRCLE · NOTES</span></figcaption></figure>
+        <figure class="shot"><img loading="lazy" decoding="async" src="assets/fw-scl-chord.png" alt="The firmware's SCL CHORD page: chord name, intervals and voices."><figcaption><b>SCL &gt; CHORD</b><span>NAME · INTERVALS · VOICES</span></figcaption></figure>
       </div>
     </div>
   </section>
@@ -563,6 +648,21 @@
           <tr><td>Recovery after brick</td><td><span class="pill no">NOT VERIFIED</span></td><td>Requires bootloader/partition support that this project does not modify.</td></tr>
         </tbody>
       </table>
+    </div>
+  </section>
+
+  <section id="novedades" class="reveal">
+    <div class="wrap">
+      <div class="section-head">
+        <div><div class="rule"></div><div class="eyebrow">Latest release</div><h2 style="margin-top:14px">What changed<br>in this build.</h2></div>
+        <p>These are the real changes in the current firmware line, checked by the host suite and the AC791N build. The full history is in the changelog.</p>
+      </div>
+      <div class="news-grid">
+        <article class="news"><span class="k">FX / DIST</span><b>A readable distortion glyph</b><span>The DIST mini icon is now a clipped square wave with flat crests and steep edges, so it reads as saturation instead of a stray line.</span></article>
+        <article class="news"><span class="k">HOME 3–5</span><b>No more overlaps</b><span>OVERVIEW moves the empty-track dash into the label, MIXER lifts the screen strip clear of the T1 plate, and PERFORMANCE separates label and value rows.</span></article>
+        <article class="news"><span class="k">PRESETS</span><b>The number stays visible</b><span>The No. card no longer rolls its digits, so the preset position never disappears between frames while you browse.</span></article>
+        <article class="news"><span class="k">PANEL</span><b>Brightness: still open</b><span>PA2 is the active-low backlight GPIO and no PWM path is demonstrated. No brightness value was invented; physical validation on an FM-1 remains pending.</span></article>
+      </div>
     </div>
   </section>
 

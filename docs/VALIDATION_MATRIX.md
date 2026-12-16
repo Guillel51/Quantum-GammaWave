@@ -1,4 +1,4 @@
-# VALIDATION MATRIX — what was actually run (v1.11.1, 2026-11-24)
+# VALIDATION MATRIX — what was actually run (v3.4.45, 2026-12-16)
 
 Honesty first: this file records checks that were **executed**, on the named class of machine, against
 the named tree. Anything not listed here was not run. Labels: `[HOST]` executed natively, `[TARGET]`
@@ -6,11 +6,22 @@ executed against a real AC791N build, `[EMU]`/`[WASM]` executed against/in the E
 `[STATIC]` inspected without execution, `[PUBLIC]` read back from the public URLs, `[HW]` needs a
 physical FM-1.
 
-**The current release is v1.11.1** (identity `FM-1_965`), the FASE 9 patch on the 1.11 line. Its evidence,
-its class and its pending physical checks are in `docs/FASE9_CIERRE_2026-11-24.md` and §26 below.
-Sections above §26 are the audit trail of earlier trees — versions, hashes, file names and figures that
-described the tree at the time; where an earlier section disagrees with the last one, the last one is
-later and wins.
+**The current release is v3.4.45** (identity `FM-1_965`, 2026-12-16). The phase evidence and the
+pending physical checks are in `docs/FASE7_7_UI_GLOBAL_2026-12-16.md`, `docs/FASE6_7_PHASE_WHEEL_CIERRE_2026-12-16.md`,
+`docs/FASE5_7_VOICE_WTABLE_ADDTV_2026-12-16.md` and `docs/FASE4_7_ANALOG_LOFI_NOISE_2026-12-16.md`.
+The sections below are the audit trail of earlier trees: versions, hashes, file names and figures that
+described the tree at the time. Where an earlier section disagrees with this header, this header is later
+and wins. The only physical items still open are the backlight/PA2 measurement and the per-unit flash
+and recovery checks; no PWM or brightness value has been invented.
+
+**Newest evidence (2026-12-16, v3.4.45).** `[HOST]` Fase 7/7 checks `--home`, `--fxicons`, `--regions`
+and the runner pixel baseline `tests/ui_pixels.txt` (7 537 frames, run 49849122765, ubuntu-24.04); the
+full host suite runs on every push and must stay green. `[TARGET]` AC791N build run 49846713103: image
+578 364 B, RAM `.data+.bss` 90 556/98 304 B (7 748 free), LOWBUF 30 548/32 768 B (2 220 free), pool
+307 360 B (13 152 spare), XIP code 470 824 B, constants 104 856 B; all module caps pass. `[PUBLIC]`
+the published site, emulator, installer and release are checked by `tools/coherence_check.py` and
+`tools/site_check.py`. `[HW]` the FM-1 physical unit was not touched; brightness and raw flash/recovery
+remain unverified on hardware.
 
 Environment for §26: Linux x86-64, gcc 13 (`cc`), Python 3 (Pillow/fontTools/numpy), Node 20,
 **JieLi pi32v2 toolchain `jieli-linux-toolchains-20260730.1`**, **AC79 SDK
