@@ -6238,10 +6238,8 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
                                                          * moved the bead's top row up and down every frame (the
                                                          * page's own shimmer). Two-pixel steps read as the level it
                                                          * is; one-pixel ones read as noise. */
-        /* (v3.4.41) THE BEADS STOP ABOVE THE LEGEND. The caption row (SYNC/FREE + time + repeats)
-         * sits on the panel's foot below the room; with the old limit (graph_ht - 6) a lower-lane
-         * bead reached row 94 and its plate overlapped the caption text. The legend now lives in
-         * the extra rows below the 100 px graph, and the beads keep 20 px of clearance. */
+        /* (v3.4.41) THE BEADS STOP ABOVE THE LEGEND. A lower-lane bead reached row 94 and its plate
+         * overlapped the SYNC/FREE caption at row 88; the 20 px clearance keeps it below the text. */
         yl = clamp(cy - hb - (second ? pit * f / 220 : 0) + wob + jit, 4, graph_ht - 20);   /* the left lane */
         yr = clamp(cy + hb + (second ? pit * f / 220 : 0) - wob + jit, 4, graph_ht - 20);   /* the right lane */
         s = 3 + f / 200;                                /* perspective: the near beads read bigger */
@@ -6292,7 +6290,7 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
     {
         char rb[26];
         int32_t g = clamp((int32_t)song.g[G_DTIME], 0, (int32_t)GP[G_DTIME].max);
-        int32_t yb = graph_ht >= 100 ? graph_ht + 8 : graph_ht - 12;   /* (v3.4.41) legend below the room, not on its floor */
+        int32_t yb = graph_ht - 12;
         cv_rect(x0, graph_ht - 15, vx - x0, 1, ux_mix(T_BG, T_MID, 20));
         str_cpy(rb, g < DT_FREE ? "SYNC " : "FREE ", sizeof rb);
         str_cat(rb, sizeof rb, N_DTIME[g]);

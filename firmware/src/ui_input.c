@@ -478,7 +478,7 @@ static void ui_leds(void)
 /* ---------------------------------------------------------- input --- */
 /* MIXER page: KNOB 1 LEVEL, 2 PAN, 3 REV send, 4 MUTE of the selected track (right = ON, left = OFF: the
  * track itself is ALGORITHM's, on every page). Pattern length stays on SEQ. */
-static void tracks_edit(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void tracks_edit(uint32_t slot, int32_t steps)
 {
     track_t *t = TSEL;
     int16_t *vp;
@@ -824,7 +824,7 @@ static void timing_edit(uint32_t slot, int32_t steps)
         step_set_dur(st, (uint32_t)d);
     }
 }
-static void step_edit(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void step_edit(uint32_t slot, int32_t steps)
 {
     step_t *st = &TSEL->step[ui.cursor];
     uint32_t i;
@@ -873,7 +873,7 @@ static void step_edit(uint32_t slot, int32_t steps)
  * step's own fields; a component is one at a time: turning to OFF, CHANCE or RATCH takes it away. (0.6.82) COMP 2: the
  * step's second component the same way (no CHANCE or RATCH there); RATCH and ECHO: KNOB 4 their DIV. WHEN: KNOB 2 / 3
  * the loops each component plays on (ALWAYS, 1:2, 2:2, SKIP), KNOB 4 the step's LEN */
-static void comp_knob(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void comp_knob(uint32_t slot, int32_t steps)
 {
     step_t *st = &TSEL->step[ui.cursor];
     uint32_t v = comp_view(), k = comp_slot();
@@ -933,7 +933,7 @@ static void tl_take(const track_t *t);
 static void tl_shift(track_t *t, uint32_t len, uint32_t d);
 static uint32_t tl_stretch(track_t *t, int32_t k);
 static uint32_t tl_repeat(track_t *t, uint32_t k);
-static void shape_knob(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void shape_knob(uint32_t slot, int32_t steps)
 {
     int32_t d = steps > 0 ? 1 : -1;
     if (slot == 0u) { shp_i = (uint8_t)clamp((int32_t)shp_i + d, 0, 13); ui.act = 1; }
