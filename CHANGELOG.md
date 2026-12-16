@@ -1,6 +1,11 @@
-## v3.4.43 — FASE 4-6: ANALOG/LOFI/NOISE, WTABLE/ADDTV, PHASE/WHEEL y cierre visual de los ocho motores
+## v3.4.43 — FASE 4-7: ANALOG/LOFI/NOISE, WTABLE/ADDTV, PHASE/WHEEL y mapa F1/F2 de VOICE
 
-FASE 4-6: ANALOG/LOFI/NOISE, WTABLE/ADDTV, PHASE/WHEEL y cierre visual de los ocho motores
+Fase 4: páginas de ANALOG, LOFI y NOISE con las leyes del motor, sin recursos duplicados.
+Fase 5: WTABLE y ADDTV con páginas propias, tono y carácter; la suma de ADDTV no se recortó.
+Fase 6: PHASE, WHEEL y cierre visual de los ocho motores; el alcance de RAMTEXT y la reserva de XIP pasan.
+Fase 7: mapa F1/F2 de VOICE con anclas de `formant_show()`, VOWEL/VOWEL2 y transición según TALK; reutiliza `cv_rect`, `cv_line_t` y `ux_mix`. `wt_chr_samp` pasa a `eng_wavetable.c` junto a `wt_preview`; se quitan rótulos duplicados por las tarjetas.
+
+Medido en el ELF AC791N del run 49803452439, commit 22c0756f: imagen 578 364 B; XIP libre 5 256 B; `graph` 116 292 / 117 000 B (708 libres); `ui` 132 780 / 132 800 B (20 libres); `engines` 28 248 / 28 300 B (52 libres, `engines=840` declarado en `target.yml`); RAM `.data+.bss` 89 956 / 98 304 B; POOL 307 360 / 320 512 B; LOWBUF 31 124 / 32 768 B; RAMTEXT 3 940 / 5 988 B con alcance 8 280 B sobre piso 8 192 B. `margin gate` sin fallos. Snapshot XIP y baseline de UI del runner actualizados. No se escribió la FM-1 física.
 
 ## v3.4.42 — Fase 2/7 y Fase 3/7: UNDO de una sola imagen, reel de GEN con menos XIP y cache de rampas de texto de 48
 
