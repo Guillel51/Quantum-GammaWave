@@ -44,6 +44,15 @@ Estado: **no validado / bloqueado por falta de unidad física**.
 - Presupuesto LOWBUF: el glifo DIST nuevo agrega 25 B a `AI12_DATA_B` y llevaba LOWBUF 20 B sobre la suba firmada. `ed_out` (600 B, `editor.c`) vuelve a `.bss`: RAM queda en 7 748 B libres sobre su piso de 4 096 B y LOWBUF recupera 600 B. No se movió ningún piso, reserva ni cap.
 - No se ejecutó en este host el sweep completo, WASM ni el emulador local: CI los corre en la release.
 
+## Medición AC791N (run target build 49846713103, commit 2d27a339)
+
+- `image 578364 B`; `.data+.bss` 90 556 B de 98 304 (7 748 libres; piso 4 096).
+- Pool 307 360 B, 13 152 libres. LOWBUF 30 548 B de 32 768 (2 220 libres; piso 1 024; +576 contra la
+  referencia v3.4.44 y dentro de la suba firmada de 1 984 B).
+- XIP code 470 824 B, constants 104 856 B. Módulos dentro de sus caps: `graph (the pages)` 116 282 / 117 000
+  (718 libres), `ui (the rest)` 132 794 / 132 800 (6 libres), `core + unattributed` 60 274 / 60 400 (126 libres).
+- El audit XIP pasa sin bajar ningún piso, reserva ni cap; `.text` no crece contra la foto.
+
 ## Estado de la release
 
 La release se publica con el flujo normal del repositorio (`v3.4.45`, desde `v3.4.44`). No se tocó la FM-1
