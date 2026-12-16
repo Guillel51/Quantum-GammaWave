@@ -1,3 +1,11 @@
+## v3.4.42 — Fase 2/7 y Fase 3/7: UNDO de una sola imagen, reel de GEN con menos XIP y cache de rampas de texto de 48
+
+Fase 2/7: el UNDO usa una sola imagen de proyecto. El staging es `proj_wire` y se copia a `undo_st`; el POOL recupera 3 840 B sin cambiar el comportamiento del UNDO ni del REDO.
+
+Fase 3/7: el reel de GEN usa `str_kv`/`str_add_int` en diez etiquetas con numero; el codigo XIP baja 176 B. La cache de rampas de texto pasa de 40 a 48 ranuras porque FX usa 41 pares: cuesta 312 B de `.bss` y el lint de FX vuelve a cero.
+
+Medido en el ELF AC791N: imagen 577 780 B, XIP libre 6 526 B, POOL 314 528 B con 13 152 B libres, REACH 8 924 B. Snapshot XIP y baseline de UI del runner actualizados.
+
 ## v3.4.41 — fx: icono DIST original, ajustes CHORUS/SLICER, leyenda DELAY bajo el grafico y baseline confiable desde CI; ship.py detecta UI pixels y valida versiones
 
 fx: icono DIST original, ajustes CHORUS/SLICER, leyenda DELAY bajo el grafico y baseline confiable desde CI; ship.py detecta UI pixels y valida versiones

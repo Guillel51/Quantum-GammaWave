@@ -83,8 +83,8 @@ ese crecimiento medido con `--allow-growth "storage + ota=22"`, sin cambiar su c
 
 ## 6. Pendientes
 
-- Publicar la release de la Fase 1 (`v3.4.41`) antes de integrar esta fase, según la regla de una entrega
-  por cambio de firmware.
-- Al integrar esta fase, subir la versión y publicar su propia release.
+- La Fase 1 se publicó como `v3.4.41` desde `22e87765`.
+- Esta fase se integra en `main` y se publica junto con la Fase 3 como `v3.4.42`, con una sola entrega
+  de firmware para las dos mediciones.
 - El siguiente candidato de RAM (`AF_S_DATA_B` 8 920 B, `WT_GEN` 6 192 B, `fm6_exp2_tab` 4 100 B) no se
   tocó: cada uno cambia el camino de audio o necesita una tabla en XIP que hoy no tiene sitio medido.

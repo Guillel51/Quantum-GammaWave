@@ -14,8 +14,12 @@ Pendientes heredados y su estado en esta fase:
 - La baseline de UI se tomó del runner con `tools/ui_baseline.py fetch --write` para `ae31590f`
   (run `49716715426`): 7 537 frames, 388 cambiadas, 0 perdidas, 0 nuevas. El texto que la Fase 1
   corrigió (`MASTER EQ 1/2`) queda registrado.
-- La release `v3.4.41` sigue pendiente del host verde de `main`; este documento no la declara publicada.
-- La Fase 2 (UNDO de una sola imagen) se integra en esta rama y se medirá en su propia entrega.
+- Tras la corrección de la cache de rampas, la baseline se volvió a tomar del runner para `8c0a681e`
+  (run `49733580281`): 7 537 frames, 2 cambiadas, 0 perdidas, 0 nuevas. Los dos frames son
+  `QUANTUM_EDIT_12_6` y `QUANTUM_EDIT_3_5`; el resto no cambia.
+- La release `v3.4.41` se publicó el 2026-12-16 desde `22e87765`, con el host de `5e06c3a9` verde.
+- La Fase 2 (UNDO de una sola imagen) se integra en esta rama. Esta entrega publica la Fase 2 y la
+  Fase 3 juntas como `v3.4.42`.
 
 ## 2. Investigación nueva
 
@@ -160,8 +164,7 @@ representaciones 3D deberán entrar preferentemente en buffers existentes (`qg_s
 
 ## 8. Pendientes
 
-- Publicar `v3.4.41` (Fase 1) cuando el host de `main` esté verde.
-- Integrar la Fase 2 con su propia release y borrar `measure/p2-ram`.
-- Integrar esta Fase 3 con su propia release y borrar `measure/p3-integral`.
+- Publicar `v3.4.42` con la Fase 2 y la Fase 3 integradas, y borrar `measure/p2-ram` y
+  `measure/p3-integral` después del host verde.
 - El margen de `ui`/`graph` es el próximo trabajo real de EDIT; no se empieza ninguna renovación de EDIT
   hasta que exista una medición de esa reasignación.
