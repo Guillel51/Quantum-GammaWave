@@ -303,7 +303,7 @@ static __attribute__((noinline)) void gw_segbar(int32_t x, int32_t y, int32_t w,
 }
 
 /* the page's knob c as 0..256 (none: -1) and its label */
-static __attribute__((noinline)) int32_t bg_knob(uint32_t c, const char **lab)
+static int32_t bg_knob(uint32_t c, const char **lab)
 {
     int16_t *vp;
     /* HOME's four mini-knobs are the four HOME encoders, not the last page's columns. Using page_desc()

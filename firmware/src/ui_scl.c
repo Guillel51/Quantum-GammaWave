@@ -478,7 +478,7 @@ static scl_rect_t scl_bed_rect(int32_t graph)
 
 
 /* the CHORD page's interval ruler: the axis the twelve semitones sit on, and the x of a semitone's chip */
-static __attribute__((noinline)) void scl_ruler_geo(int32_t *ax0, int32_t *ax1, int32_t *ay, int32_t *hh)
+static void scl_ruler_geo(int32_t *ax0, int32_t *ax1, int32_t *ay, int32_t *hh)
 {
     *ax0 = 14;
     *ax1 = 226;
@@ -593,7 +593,7 @@ static void scl_keys(const track_t *t, int32_t x0, int32_t y0, int32_t w, int32_
  * inversion is read from is the lowest key of the set -- which is what a player means when they call G7/B an
  * inversion of G7. Toggling keeps the bass honest: remove the bass and the lowest remaining note takes over,
  * add one below it and it is the new bass. */
-static __attribute__((noinline)) void scl_toggle(uint32_t ti, uint32_t pc)
+static void scl_toggle(uint32_t ti, uint32_t pc)
 {
     uint16_t *m = &scl_selm[ti % NTRK];
     pc %= 12u;
@@ -699,7 +699,7 @@ static int32_t scl_degree(uint8_t note, uint32_t root, const uint8_t *off, uint3
  * with a table bolted on. Twelve cells in a row can -- 18 px each, a name and its degree, every note the same
  * distance from its neighbour -- and the chord the hand picks becomes a lit run of cells, with its name, its
  * degrees and its intervals under it. Same hit test: a tap lands on a cell, from the same geometry. */
-static __attribute__((noinline)) void scl_cell_geo(uint32_t i, int32_t *x, int32_t *y, int32_t *w, int32_t *h)
+static void scl_cell_geo(uint32_t i, int32_t *x, int32_t *y, int32_t *w, int32_t *h)
 {
     *x = SCL_CELL_X + (int32_t)(i % SCL_CELLS) * SCL_CELL_W;
     *y = SCL_CELL_Y;

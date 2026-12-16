@@ -303,7 +303,7 @@ static void tk_axes(int32_t x0, int32_t y0, int32_t x1, int32_t y1)   /* a plot'
 static void tk_dot(int32_t x, int32_t y) { cv_rrect(x - 3, y - 3, 7, 7, 3, T_TEXT, T_SURF); }
 
 /* DIST: in -> out of dist_shape's maths (the input's full scale +-131072 as the track's mix sees it) */
-static __attribute__((noinline)) int32_t tk_dist_y(uint32_t type, int32_t x, int32_t g, int32_t d)
+static int32_t tk_dist_y(uint32_t type, int32_t x, int32_t g, int32_t d)
 {
     int32_t v = ((x >> 2) * g) >> 10;
     switch (type) {

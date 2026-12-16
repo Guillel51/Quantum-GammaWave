@@ -2883,7 +2883,6 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
 {
     static const char *const LN[3] = {"MIX", "RING", "PM"};
-    static const char *const NM[3][4] = {{"WAVE", "W2", "DCW", "ENV"}, {"DT", "SUB", "FB", ""}, {"HARM", "NOISE", "", ""}};
     int32_t mode = cur_page()->id[0] == P_X0 ? 2 : cur_page()->id[0] == P_E4 ? 1 : 0;
     int32_t w = (int32_t)(t->p[P_E0] & 7), w2 = clamp(t->p[P_E1], 0, 8);
     int32_t dcw = p127(t->p[P_E2]), env = p127(t->p[P_E3]);
@@ -2896,21 +2895,19 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     int32_t ghost = mode == 0 && env > 0;
     uint32_t dcw16 = ((uint32_t)dcw * 65535u / 16383u) * 56000u >> 16;
     uint32_t dcwe16 = ((uint32_t)de * 65535u / 16383u) * 56000u >> 16;
-    pd_t b1, b2, g1, g2;
+    pd_t b1, b2, g1;
     uint16_t body = ux_mix(T_SURF, c, 42);
     /* (FASE 6/7) THE WAVE WAS A FIXED FOLDED TRIANGLE. W, W2 and DCW changed the header and not one pixel of
      * the shape. The page now asks the engine's own pd_setup()/pd_wave() for the wave it plays, with DCW's own
      * bend; W2 is the second cycle. ENV opens the same bend behind it as a dim ghost curve. */
     pd_setup(&b1, (uint32_t)w, dcw16);
     pd_setup(&b2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcw16);
-    if (ghost) {
+    if (ghost)
         pd_setup(&g1, (uint32_t)w, dcwe16);
-        pd_setup(&g2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcwe16);
-    }
     pg_head(mode == 2 ? "CHAR" : mode == 1 ? "LINE" : "PHASE", "", T_THEME);
     for (x = 0; mode == 1 && x < 3; x++)
         cv_pill(30 + x * 62, 21, 56, 12, 3, &AF_S, LN[x], CAP_IN(S, 12), line == x ? T_INK : T_MID,
-                line == x ? c : T_RAISE, line == x ? ux_mix(c, T_TEXT, 55) : T_SURF);
+                line == x ? c : T_RAISE, line == x ? c : T_SURF);
     {
         uint16_t crest = ux_mix(c, T_TEXT, 55), gh = ux_mix(T_SURF, c, 55);
         cv_rect(x0, mid, pw, 1, ux_mix(T_BG, T_TEXT, 24));
@@ -2938,7 +2935,7 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
             y = mid - s * amp / 32768;
             y2 = y;
             if (ghost)
-                y2 = mid - pd_wave((u >> 16) ? &g2 : &g1, ph) * amp / 32768;
+                y2 = mid - pd_wave(&g1, ph) * amp / 32768;
             if (x) {
                 cv_rect(x0 + x, y < mid ? y + 1 : mid + 1, 1, y < mid ? mid - y - 1 : y - mid - 1, body);
                 if (ghost)
@@ -2950,14 +2947,18 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
         }
     }
     for (x = 0; x < 4; x++) {
-        int32_t vv = mode == 0 ? (x == 0 ? w : x == 1 ? w2 : x == 2 ? dcw : env)
-                            : mode == 1 ? (x == 0 ? dtn : x == 1 ? sub : x == 2 ? fb : 0)
-                                        : (x == 0 ? ha : x == 1 ? no : 0);
-        int32_t gx = 14 + (x & 1) * 114, gy = (mode == 2 ? 96 : 88) + (x >> 1) * 17;
-        if (!NM[mode][x][0])
-            break;
-        cv_text(gx, gy, &AF_S, NM[mode][x], T_MID);
-        cv_gauge(gx, gy + 11, 100, 3, vv, mode == 0 && x < 2 ? 9 + x : 127, T_RAISE, c);
+        int32_t vv, mm = 127;
+        if (mode == 0) {
+            vv = x == 0 ? w : x == 1 ? w2 : x == 2 ? dcw : env;
+            mm = x < 2 ? 9 + x : 127;
+        } else if (mode == 1) {
+            if (x > 2) break;
+            vv = x == 0 ? dtn : x == 1 ? sub : fb;
+        } else {
+            if (x > 1) break;
+            vv = x ? no : ha;
+        }
+        cv_gauge(14 + x * 52, 96, 40, 10, vv, mm, T_RAISE, c);
     }
 }
 
@@ -3615,7 +3616,7 @@ static void wh_rotor(int32_t cx, int32_t cy, int32_t r, uint32_t ph, uint16_t c,
 static const char *const WH_FT[9] = {"16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1"};
 /* a bar meter's scale: the height a gain of v Q15 takes in `full` pixels, through the square root of its
  * amplitude (so the nine quiet bars of FULL still read; the engine's sums are linear, a meter's are not) */
-static __attribute__((noinline)) int32_t wh_hgt(int32_t v, int32_t full)
+static int32_t wh_hgt(int32_t v, int32_t full)
 {
     int32_t r = 0, b = 1 << 13, t;
     if (v <= 0)
@@ -3773,8 +3774,8 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         int32_t wd = clamp((ms - 100) * 212 / 500, 0, 212);
         cv_gauge(14, 88, 212, 6, wd, 212, T_RAISE, c);
         cv_rect(14, 97, 212, 1, ux_mix(T_SURF, T_BG, 40));
-        cv_rect(56, 97, 1, 3, T_MID);
-        cv_rect(226, 97, 1, 3, T_MID);
+        for (i = 0; i < 2; i++)
+            cv_rect(i ? 226 : 56, 97, 1, 3, T_MID);
     }
     ra = xamt(t->p, 1);
     lv = 1 + ra * 3 / 127;
@@ -5267,7 +5268,7 @@ static void knob_arc(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const 
     cv_rect(x + r * 17 / 10 - 1, i, 2, 2, T_MID);
 }
 /* value v of lo..hi as an arc: from the start, or (bipolar, lo < 0) from 12 o'clock with a 1 px nub at 0 */
-static __attribute__((noinline)) void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t v, int32_t lo,
+static void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t v, int32_t lo,
                  int32_t hi, uint16_t vc)
 {
     int32_t a0, a1;
