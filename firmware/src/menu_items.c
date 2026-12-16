@@ -183,24 +183,27 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     const menu_flag_t *f = menu_flag(row);
     if (f)
         return f->name[v & 1u];
+    /* (v3.4.41) v IS ALREADY IN RANGE: menu_get(), menu_put() and the editor's own loop clamp it to
+     * menu_n(row). The old `v % N` on every row was a second guard that cost a multiply-shift per case
+     * in XIP; the direct index gives the same name and returns the row's table to a single load. */
     switch (row) {
-    case MI_COLOR: return UI_PALETTES[UI_PAL_LIVE[v % UI_NPAL_LIVE]].name;
+    case MI_COLOR: return UI_PALETTES[UI_PAL_LIVE[v]].name;
     case MI_STYLE: return STYLE_N[v & 1u];
-    case MI_LOWCUT: return SPK_EQ[v % 3u];
+    case MI_LOWCUT: return SPK_EQ[v];
     case MI_HOLD: return HOLD_N[v & 3u];
-    case MI_CLICK: return CLICK_N[v % 3u];
-    case MI_CLKLVL: return CLKLVL_N[v % 3u];
-    case MI_COUNTIN: return COUNTIN_N[v % 3u];
-    case MI_LOAD: return N_LOAD[v % 3u];
+    case MI_CLICK: return CLICK_N[v];
+    case MI_CLKLVL: return CLKLVL_N[v];
+    case MI_COUNTIN: return COUNTIN_N[v];
+    case MI_LOAD: return N_LOAD[v];
     case MI_MIDIOUT: return MIDIOUT_N[v & 3u];
-    case MI_SELHOME: return SELHOME_N[v % 5u];
-    case MI_CPU: return CPU_N[v % 3u];
-    case MI_VIZQ: return VIZQ_N[v % 3u];
-    case MI_SPLASH: return SPLASH_N[v % 3u];
-    case MI_TRACKS: return TRACKS_N[v % 2u];
-    case MI_VOICES: return VOICES_N[v % 3u];
-    case MI_SCROFF: return SCROFF_N[v % NELEM(SCROFF_N)];
-    case MI_LEDS: return LEDS_NAME[LEDS_MENU[v % LEDS_COUNT]];
+    case MI_SELHOME: return SELHOME_N[v];
+    case MI_CPU: return CPU_N[v];
+    case MI_VIZQ: return VIZQ_N[v];
+    case MI_SPLASH: return SPLASH_N[v];
+    case MI_TRACKS: return TRACKS_N[v];
+    case MI_VOICES: return VOICES_N[v];
+    case MI_SCROFF: return SCROFF_N[v];
+    case MI_LEDS: return LEDS_NAME[LEDS_MENU[v]];
     }
     return "";
 }
@@ -249,7 +252,7 @@ static void menu_put(uint32_t row, uint32_t v)
     switch (row) {
     case MI_COLOR: {                               /* (3.5) the menu steps the live list; the setting keeps the
                                                     * palette's own index, so a stored id never moves */
-        uint32_t pi = UI_PAL_LIVE[v % UI_NPAL_LIVE];
+        uint32_t pi = UI_PAL_LIVE[v];
         settings.palette = pi;
         palette_set(pi);                               /* (the menu signature redraws) */
         ui.force = 1;
@@ -261,16 +264,16 @@ static void menu_put(uint32_t row, uint32_t v)
     case MI_SCROFF: scr_put(v); break;                 /* (read every frame: ui.c scr_frame) */
     case MI_LEDS: settings_leds = LEDS_MENU[v]; break;
     case MI_CLICK: case MI_CLKLVL: case MI_COUNTIN: rp_put(row - MI_CLICK, v); break;   /* (at once: click.c, seq.c) */
-    case MI_LOAD: load_put(v % 3u); break;
-    case MI_SELHOME: ui_sel_home = (uint8_t)(v % 5u); break;   /* (ui_input reads it at SELECT) */
+    case MI_LOAD: load_put(v); break;
+    case MI_SELHOME: ui_sel_home = (uint8_t)v; break;   /* (ui_input reads it at SELECT) */
     case MI_CPU:
-        ui_cpu_mode = (uint8_t)(v % 3u);
+        ui_cpu_mode = (uint8_t)v;
         cpu_mode_apply(ui_cpu_mode);                   /* (FASE 3) at once: fx.c cpu_mode_apply/cpu_mode_step */
         break;
-    case MI_VIZQ: ui_viz_q = (uint8_t)(v % 3u); ui.force = 1; break;  /* (the visualizer redraws at once) */
-    case MI_SPLASH: ui_splash = (uint8_t)(v % 3u); break;
-    case MI_TRACKS: trks_put(v % 2u); break;
-    case MI_VOICES: voices_put(v % 3u); break;
+    case MI_VIZQ: ui_viz_q = (uint8_t)v; ui.force = 1; break;  /* (the visualizer redraws at once) */
+    case MI_SPLASH: ui_splash = (uint8_t)v; break;
+    case MI_TRACKS: trks_put(v); break;
+    case MI_VOICES: voices_put(v); break;
 
     case MI_MIDIOUT: midi_out_mode = (uint8_t)(v & 3u); break;   /* (seq.c reads it every frame: ui_input) */         /* (at once: voice.c sys_load) */
     }
