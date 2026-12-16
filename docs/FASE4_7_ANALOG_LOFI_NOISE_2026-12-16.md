@@ -130,8 +130,9 @@ límite de dos horas de la sesión. El trabajo no se empujó a `main` para no de
 
 ## 7. Pendientes
 
-- El host de CI debe correr el barrido completo y adoptar la baseline de píxeles del runner con
-  `tools/ui_baseline.py fetch --write`; los dos cuadros que cambian son ANALOG OSC y LOFI CHIP.
-- Publicar la release de esta fase con la versión siguiente; no se publicó en este turno.
+Cerrado en v3.4.43: la baseline de píxeles del runner se adoptó y la release conjunta de Fases 4 a 7 se
+publicó el 2026-12-16 (`docs/RELEASE_v3.4.43_2026-12-16.md`).
+
+- Sin validación en la FM-1 física; la unidad no se tocó.
 - El resto de las nueve páginas no necesita una reconstrucción: ya representan sus knobs. Cualquier
   cambio futuro debe empezar por una brecha medida como las dos de esta fase.

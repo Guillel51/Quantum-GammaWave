@@ -73,8 +73,10 @@ rótulo de la suma de ADDTV (`SUM n/8` sigue en la cabecera), se simplificó el 
 
 ## Pendientes
 
-- Mapa F1/F2 de VOICE: falta hueco en `ui (the rest)`.
-- Release conjunta de Fase 4, 5 y 6 con baseline de píxeles del runner.
+Cerrados en v3.4.43: el mapa F1/F2 de VOICE se terminó en Fase 7 y la release conjunta de Fases 4 a 7 se
+publicó el 2026-12-16; baseline del runner y verificación en `docs/RELEASE_v3.4.43_2026-12-16.md`.
+
+Queda sin validación en la FM-1 física; la unidad no se tocó.
 
 ## Cierre mapa F1/F2 de VOICE (Fase 7)
 

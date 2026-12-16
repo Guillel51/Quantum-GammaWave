@@ -65,5 +65,7 @@ se movió.
 
 ## Pendientes
 
-1. Terminar el mapa F1/F2 de VOICE cuando exista hueco en `ui (the rest)`.
-2. Publicar la release conjunta de Fase 4, 5 y 6 con la baseline de píxeles del runner.
+Cerrados en v3.4.43: el mapa F1/F2 se terminó en Fase 7 con hueco liberado en `ui (the rest)` y la release
+conjunta se publicó el 2026-12-16 (`docs/RELEASE_v3.4.43_2026-12-16.md`).
+
+Queda sin validación en la FM-1 física; la unidad no se tocó.
