@@ -1514,10 +1514,14 @@ static void layer_cards(uint32_t l)
         draw_column(3, "REC", live.srec == 2u ? "ON" : live.srec ? "ARM" : "OFF", "", live.srec ? VAL(3u) : T_DIM, -1,
                     ICON_X_REC);
     } else if (l == LAYER_MACRO) {                      /* M1..M4, 0..100 % */
-        static const char *const M[4] = {"M1", "M2", "M3", "M4"};
+/* QG_STR_POOL: QG_M is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+        static const char *const QG_M[4] = {"M1", "M2", "M3", "M4"};
+#endif
+
         for (c = 0; c < 4u; c++) {
             fmt_int(val, macro_v[c] * 100 / 127);
-            draw_column(c, M[c], val, "%", macro_routes(c, 0, 0) ? VAL(c) : T_DIM, macro_v[c] * 1000 / 127, ICON_MIX);
+            draw_column(c, QG_STR_GET(QG_M_OFF, c), val, "%", macro_routes(c, 0, 0) ? VAL(c) : T_DIM, macro_v[c] * 1000 / 127, ICON_MIX);
         }
     } else if (l == LAYER_REC) {                        /* (3.3.39) CLICK, the take's AUTOMATION and the pattern's
                                                          * LEN as real cards (the row had three empty ones).

@@ -2173,8 +2173,8 @@ static int test_display_preferences(void)
     bad += check("the expanded menu retains all three SPEAKER modes (OCT+ / OCT- step them, stopping at the ends)",
                  k && settings.lowcut == 0 && !fx_lowcut && ui.menu == 1);
     {   /* #42: SPEAKER EQ FLAT (the old OFF, stored 0) LOWCUT BASS+; KNOB 1 steps them, the audio follows at once */
-        int ok = str_eq(MI_NAME[MI_LOWCUT], "SPEAKER EQ") && str_eq(SPK_EQ[0], "FLAT") && str_eq(SPK_EQ[1], "LOWCUT") &&
-                 str_eq(SPK_EQ[2], "BASS+");
+        int ok = str_eq(QG_STR_GET(MI_NAME_OFF, MI_LOWCUT), "SPEAKER EQ") && str_eq(QG_STR_GET(SPK_EQ_OFF, 0), "FLAT") && str_eq(QG_STR_GET(SPK_EQ_OFF, 1), "LOWCUT") &&
+                 str_eq(QG_STR_GET(SPK_EQ_OFF, 2), "BASS+");
         turn(EN_K1, 1); ok &= settings.lowcut == 1u && fx_lowcut == 1u;
         turn(EN_K1, 1); ok &= settings.lowcut == 2u && fx_lowcut == 2u;
         turn(EN_K1, 1); ok &= settings.lowcut == 2u;                  /* (KNOB 1 stops at the ends) */
@@ -2265,7 +2265,7 @@ static int test_menu_tabs(void)
     }
     ui_prefs = 0;
     bad += check("MENU tabs: DISPLAY CONTROL AUDIO SYSTEM GEN (6 6 6 6 5 rows), 1..6 each in a run, fit the page; tab gaps constant (S, LARGE)",
-                 ok && MTAB_COUNT == 5u && str_eq(MTAB_NAME[0], "DISPLAY") && mtab_rows(MTAB_DISPLAY) == 6u &&
+                 ok && MTAB_COUNT == 5u && str_eq(QG_STR_GET(MTAB_NAME_OFF, 0), "DISPLAY") && mtab_rows(MTAB_DISPLAY) == 6u &&
                  mtab_rows(MTAB_CONTROL) == 6u && mtab_rows(MTAB_AUDIO) == 6u && mtab_rows(MTAB_SYSTEM) == 6u &&
                  mtab_rows(MTAB_GEN) == 5u);   /* (0.6.58: INIT SYSTEM; 0.6.72: MIDI OUT in CONTROL; 1.1.1-GW: GEN;
                                                     * QG-1 v1.5: CPU MODE, VIS QUALITY, SPLASH join it; FASE 3:
@@ -6557,7 +6557,7 @@ static int test_screen_off(void)
     int16_t *vp, v0;
 
     ui_power_on();
-    ok = ui_scr == 0u && scr_get() == 0u && SCR_MIN[scr_get()] == 0u && str_eq(MI_NAME[MI_SCROFF], "SCREEN OFF") &&
+    ok = ui_scr == 0u && scr_get() == 0u && SCR_MIN[scr_get()] == 0u && str_eq(QG_STR_GET(MI_NAME_OFF, MI_SCROFF), "SCREEN OFF") &&
          MI_TAB[MI_SCROFF] == MTAB_DISPLAY && menu_n(MI_SCROFF) == 5u && str_eq(menu_vname(MI_SCROFF, 0), "NEVER") &&
          str_eq(menu_vname(MI_SCROFF, 1), "5 MIN") && str_eq(menu_vname(MI_SCROFF, 2), "15 MIN") &&
          str_eq(menu_vname(MI_SCROFF, 3), "30 MIN") && str_eq(menu_vname(MI_SCROFF, 4), "60 MIN") &&
@@ -6750,7 +6750,7 @@ static int test_scale_leds(void)
     t->p[P_ROOT] = 0;
     settings_leds = LEDS_DIM;
     ui_leds();
-    ok = !menu_get(MI_SCLLED) && str_eq(MI_NAME[MI_SCLLED], "SCALE LEDS") && MI_TAB[MI_SCLLED] == MTAB_CONTROL &&
+    ok = !menu_get(MI_SCLLED) && str_eq(QG_STR_GET(MI_NAME_OFF, MI_SCLLED), "SCALE LEDS") && MI_TAB[MI_SCLLED] == MTAB_CONTROL &&
          !scale_leds(&root) && lit_keys(fm1_led_dim) == ALL && !lit_keys(fm1_led_mid);
     bad += check("#127 SCALE LEDS OFF (the default): every key glows as before", ok);
     menu_put(MI_SCLLED, menu_step(MI_SCLLED, 1));
@@ -9786,7 +9786,7 @@ static int test_usb_level(void)
     int bad = 0, ok;
     ui_power_on();
     frame();
-    ok = !fx_usb_fixed && str_eq(MI_NAME[MI_USB], "USB LEVEL") && str_eq(menu_flag(MI_USB)->name[0], "MASTER");
+    ok = !fx_usb_fixed && str_eq(QG_STR_GET(MI_NAME_OFF, MI_USB), "USB LEVEL") && str_eq(menu_flag(MI_USB)->name[0], "MASTER");
     hold(B_HOME);
     ui.menu_sel = MI_USB;
     ui.force = 1; ui_draw();
@@ -10093,7 +10093,7 @@ static int test_click_menu(void)
     ui_power_on();
     frame();
     ok = !ui_rec_prefs && click_mode == CLICK_OFF && click_lvl == 1u && !cin_bars &&
-         str_eq(MI_NAME[MI_CLICK], "CLICK") && str_eq(MI_NAME[MI_CLKLVL], "CLICK LEVEL") && str_eq(MI_NAME[MI_COUNTIN], "COUNT-IN") &&
+         str_eq(QG_STR_GET(MI_NAME_OFF, MI_CLICK), "CLICK") && str_eq(QG_STR_GET(MI_NAME_OFF, MI_CLKLVL), "CLICK LEVEL") && str_eq(QG_STR_GET(MI_NAME_OFF, MI_COUNTIN), "COUNT-IN") &&
          MI_TAB[MI_CLICK] == MTAB_AUDIO && MI_TAB[MI_CLKLVL] == MTAB_AUDIO && MI_TAB[MI_COUNTIN] == MTAB_AUDIO &&
          menu_get(MI_CLICK) == 0u && menu_get(MI_CLKLVL) == 1u && menu_get(MI_COUNTIN) == 0u;
     for (i = 0; i < 3u; i++)
@@ -10523,7 +10523,7 @@ static int test_usb_serial(void)
     ui_power_on();
     usb.up = 0;                                          /* (no SIE here: usb_cdc_switch only flips the descriptors) */
     frame();
-    ok = usb_cdc_on && dev_class() == 0xEF && !(ui_prefs & PREF_SERIAL_OFF) && str_eq(MI_NAME[MI_SERIAL], "USB SERIAL") &&
+    ok = usb_cdc_on && dev_class() == 0xEF && !(ui_prefs & PREF_SERIAL_OFF) && str_eq(QG_STR_GET(MI_NAME_OFF, MI_SERIAL), "USB SERIAL") &&
          str_eq(menu_flag(MI_SERIAL)->name[0], "ON") && str_eq(menu_flag(MI_SERIAL)->name[1], "OFF");
     ok &= dev_is(DEV_DESC);
     bad += check("#67 MENU > USB SERIAL: ON by default, the console presented (misc / IAD, as before)", ok);
@@ -10605,7 +10605,7 @@ static int test_bpm_lock(void)
     ui.force = 1; ui_draw();
     b0 = song.g[G_BPM];
     turn(EN_SELECT, 3);
-    ok = str_eq(MI_NAME[MI_BPMLOCK], "BPM LOCK") && ui.menu == 1u && song.g[G_BPM] == b0;   /* (the menu: no tempo) */
+    ok = str_eq(QG_STR_GET(MI_NAME_OFF, MI_BPMLOCK), "BPM LOCK") && ui.menu == 1u && song.g[G_BPM] == b0;   /* (the menu: no tempo) */
     turn(EN_K1, 1); ok &= (ui_prefs & PREF_BPM_LOCK) != 0u;          /* right: ON */
     turn(EN_K1, -1); ok &= !(ui_prefs & PREF_BPM_LOCK);              /* left: OFF */
     press(B_OCTUP); ok &= (ui_prefs & PREF_BPM_LOCK) && ui.menu;      /* OCT+: ON */
@@ -10763,7 +10763,7 @@ static int test_large(void)
     song.playing = 0;
     frame();
     ok = !(ui_prefs & PREF_LARGE) && large_kind() == LK_OFF && card_h() == CARD_H && graph_y() == Y_GRAPH;
-    ok &= MI_LARGE == MI_STYLE + 1u && str_eq(MI_NAME[MI_LARGE], "LARGE") && menu_flag(MI_LARGE) &&
+    ok &= MI_LARGE == MI_STYLE + 1u && str_eq(QG_STR_GET(MI_NAME_OFF, MI_LARGE), "LARGE") && menu_flag(MI_LARGE) &&
           str_eq(menu_flag(MI_LARGE)->name[0], "OFF") && str_eq(menu_flag(MI_LARGE)->name[1], "ON");
     ui.force = 1; frame();
     memcpy(off, host_screen, sizeof off);
@@ -10881,7 +10881,7 @@ static int test_menu_prefs(void)
     bad += check("MENU: ALGORITHM and PRESETS reach every row, each tab a page of its own", ok);
     /* ANIM */
     ui.menu_sel = MI_ANIM;
-    ok = str_eq(MI_NAME[MI_ANIM], "ANIM") && !(ui_prefs & PREF_ANIM_OFF);
+    ok = str_eq(QG_STR_GET(MI_NAME_OFF, MI_ANIM), "ANIM") && !(ui_prefs & PREF_ANIM_OFF);
     turn(EN_K1, 1); ok &= !(ui_prefs & PREF_ANIM_OFF);            /* right: ON (stays: the default) */
     turn(EN_K1, -1); ok &= (ui_prefs & PREF_ANIM_OFF) != 0;       /* left: OFF */
     turn(EN_K1, 1); ok &= !(ui_prefs & PREF_ANIM_OFF);            /* right: ON (the switch's knob right) */
@@ -10944,7 +10944,7 @@ static int test_style(void)
     ui.force = 1; frame();
     ok &= host_screen[rule] == swap16(T_BG);
     hold(B_HOME); ui.menu_sel = MI_STYLE;
-    ok &= ui.menu == 1u && str_eq(MI_NAME[MI_STYLE], "STYLE");
+    ok &= ui.menu == 1u && str_eq(QG_STR_GET(MI_NAME_OFF, MI_STYLE), "STYLE");
     turn(EN_K1, 1); ok &= ui_style == ST_LINE && ux.style == ST_LINE && ux.surf == ux.bg;
     turn(EN_K1, 1); ok &= ui_style == ST_LINE;
     turn(EN_K1, -1); ok &= ui_style == ST_FLAT;

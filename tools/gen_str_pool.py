@@ -31,11 +31,11 @@ OUT = ROOT / "build/gen/str_pool.h"
 # (pointers saved minus any text duplicated outside the selected tables) and a reader
 # that can use the out-of-line accessor without touching the module caps.
 TABLES = [
-    # graph (the pages): high data-side gain, one to three readers each
-    "SAY", "N_ITVN", "WH_FT", "QG_ON", "VOW_N", "CHAR_N", "QG_WHAT_P",
-    "QG_MODES", "QG_GN", "QG_WHAT_A",
-    # ui (the rest): the single-reader tables that keep ui's code cap intact
-    "NM_ABC", "MN", "SCROFF_N", "OCTN",
+    "NM_ABC", "SAY", "MI_NAME", "MN", "N_ITVN", "SCROFF_N", "HOLD_N",
+    "OCTN", "QG_WHAT_P", "SECRET_VIZ_NAMES", "VOW_N", "WH_FT", "TRACKS_N",
+    "QG_MODES", "MTAB_NAME", "ARP_INV", "SELHOME_N", "FLAG_N", "QG_WHAT_A",
+    "QG_M", "QG_GN", "QG_HZ", "VOICES_N", "SPK_EQ", "STYLE_N", "TIME_N",
+    "QG_WN_GR", "QG_WN_DR", "QG_TIMES", "QG_ON",
 ]
 
 DEF = re.compile(r'(?m)^[ \t]*static const char \*const (\w+)\s*(?:\[[^\]]*\])?[ \t]*=[ \t]*\{(.*?)\};', re.S)

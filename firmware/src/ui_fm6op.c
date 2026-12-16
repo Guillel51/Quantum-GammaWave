@@ -152,8 +152,12 @@ static int fop_card(uint32_t slot, const char **label, char *val, const char **u
         *label = op[FP_MODE] ? "FIXED" : "RATIO";
         *icon = ICON_RATIO;
         if (op[FP_MODE]) {
-            static const char *const HZ[4] = {"1", "10", "100", "1000"};
-            str_cpy(val, HZ[v & 3u], 12);
+/* QG_STR_POOL: QG_HZ is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+            static const char *const QG_HZ[4] = {"1", "10", "100", "1000"};
+#endif
+
+            str_cpy(val, QG_STR_GET(QG_HZ_OFF, v & 3u), 12);
             *unit = "HZ";
         } else if (!v) {
             str_cpy(val, "0.50", 12);
