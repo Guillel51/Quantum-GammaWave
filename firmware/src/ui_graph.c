@@ -1037,13 +1037,17 @@ static __attribute__((noinline)) void graph_comp(const track_t *t, uint16_t c)
         else if (song.playing && i == seq_src(t, t->seq_idx)) cv_rect(x, y0 + bh + 8, 9, 2, T_TEXT);
     }
     if (comp_slot() == 2u) {                            /* (0.6.82) WHEN: the two, the loop now */
-        static const char *const WN[4] = {"ALWAYS", "ON 1:2", "ON 2:2", "SKIPPED"};
+/* QG_STR_POOL: QG_WN_GR is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+        static const char *const QG_WN_GR[4] = {"ALWAYS", "ON 1:2", "ON 2:2", "SKIPPED"};
+#endif
+
         uint32_t k;
         for (k = 0; k < 2u; k++) {
             uint32_t c = k ? cs->comp2 : cs->comp;
             str_cpy(b, k ? "B " : "A ", sizeof b);
             str_cpy(b + 2, c ? COMP_NAMES[COMP_ARPN + c - CP_ARPN] : "-", 12);
-            if (c) { str_cpy(b + str_len(b), "  ", 3); str_cpy(b + str_len(b), WN[CW_OF(cs, k)], 9); }
+            if (c) { str_cpy(b + str_len(b), "  ", 3); str_cpy(b + str_len(b), QG_STR_GET(QG_WN_GR_OFF, CW_OF(cs, k)), 9); }
             cv_text(PANEL_X0 + 2, 40 + (int32_t)k * 16, &AF_S, b, c ? T_MID : T_DIM);
         }
         cv_text(PANEL_X0 + 2, 80, &AF_S, "A SILENCING ONE (TRIG, FILL) WINS", T_DIM);
@@ -1097,12 +1101,16 @@ static __attribute__((noinline)) void graph_comp(const track_t *t, uint16_t c)
             cv_rrect(x, 60, w, w, 3, on ? heat_col(90) : T_RAISE, i == cur ? T_ACCENT : T_SURF);
         }
     } else if (v > COMP_TRIG) {                         /* (0.6.42) what it does, in a line, and its picture */
+/* QG_STR_POOL: SAY is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
         static const char *const SAY[COMP_N - COMP_RAND] = {
             "THE NOTE AT RANDOM IN THE SCALE", "AN OCTAVE UP OR DOWN", "THE REST OF THE LOOP MOVED",
             "THE NOTE GLIDES OVER THE STEP", "REPEATS, EACH SOFTER", "AGAIN ON THE EMPTY STEPS AFTER",
             "THEN TO ANOTHER STEP", "THEN BACK TO STEP 1", "ONLY WHILE [FX] IS HELD", "CUTS WHAT THE TRACK SOUNDS"};
+#endif
+
         int32_t a = (int32_t)comp_arg(cs), cx = PANEL_X0 + PANEL_W / 2;
-        cv_text(PANEL_X0 + 2, 50, &AF_S, SAY[v - COMP_RAND], T_DIM);
+        cv_text(PANEL_X0 + 2, 50, &AF_S, QG_STR_GET(SAY_OFF, v - COMP_RAND), T_DIM);
         if (v == COMP_RAND || v == COMP_TONAL || v == COMP_OCT) {   /* the span it moves in, the note in the middle */
             int32_t r = v == COMP_RAND ? a * 4 : v == COMP_TONAL ? (a - 7) * 4 : (a % 6u == 1u || a % 6u == 3u ? -24 : 24);
             int32_t lo = v == COMP_RAND ? -r : r < 0 ? r : 0, hi = v == COMP_RAND ? r : r > 0 ? r : 0;
@@ -1290,9 +1298,13 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
                                                          * the other waves have. It used to draw a straight ramp
                                                          * and return, which is why these four were the only MORPH
                                                          * screens with no depth and no shape of their own. */
-            static const char *const WHAT[4] = {"PWM  WIDTH", "SYNC  RATIO", "RING  RATIO", "SAW3  SPREAD"};
+/* QG_STR_POOL: QG_WHAT_P is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+            static const char *const QG_WHAT_P[4] = {"PWM  WIDTH", "SYNC  RATIO", "RING  RATIO", "SAW3  SPREAD"};
+#endif
+
             sp = (uint32_t)(p[P_E0] - 4) + 1u;
-            spn = WHAT[(p[P_E0] - 4) & 3];
+            spn = QG_STR_GET(QG_WHAT_P_OFF, (p[P_E0] - 4) & 3);
             pos = 0;
             f = (int32_t)p[P_MORPH] * 255 / 127;    /* the bar's marker sits where the knob is */
             n0 = n1 = "";
@@ -2006,7 +2018,11 @@ static const char *const ARP_SUF[] = {"", "m", "dim", "aug", "sus2", "sus4", "7"
 static const uint16_t ARP_TMP[] = {0x091, 0x089, 0x049, 0x111, 0x085, 0x0A1, 0x491, 0x891, 0x489, 0x249, 0x449, 0x291, 0x289};
 #define ARP_NTMP 13u
 /* the words the page prints for the bass's degree and for the three values */
+/* QG_STR_POOL: ARP_INV is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const ARP_INV[] = {"ROOT", "1st", "2nd", "3rd"};
+#endif
+
 static const char *const ARP_METER[] = {"GATE ", "SWING ", "PROB "};
 /* the chord of the held notes: 1 when it has a name, with its root pitch class and the inversion the bass makes
  * (0 root position, 1 first inversion, ...). `bass` is the lowest note held, in MIDI. */
@@ -2164,7 +2180,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
         cv_text(10, 30, &AF_M, named ? cn : nh ? "?" : "--", named ? T_TEXT : T_DIM);
         cv_text_next(10, 50, &AF_S, "ROOT ", T_MID, named ? N_NOTE[root] : "--", named ? T_TEXT : T_DIM);
         cv_text_next(58, 50, &AF_S, "BASS ", T_MID, nh ? bs : "--", nh ? T_TEXT : T_DIM);
-        cv_text_next(10, 62, &AF_S, "INV ", T_MID, named ? ARP_INV[inv > 3u ? 3u : inv] : "--",
+        cv_text_next(10, 62, &AF_S, "INV ", T_MID, named ? QG_STR_GET(ARP_INV_OFF, inv > 3u ? 3u : inv) : "--",
                      named ? T_TEXT : T_DIM);
         if (nh) {
             fmt_int(b2, (int32_t)cnt);
@@ -3573,7 +3589,11 @@ static void wh_rotor(int32_t cx, int32_t cy, int32_t r, uint32_t ph, uint16_t c,
     }
     cv_rect(cx - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 30));
 }
+/* QG_STR_POOL: WH_FT is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const WH_FT[9] = {"16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1"};
+#endif
+
 /* a bar meter's scale: the height a gain of v Q15 takes in `full` pixels, through the square root of its
  * amplitude (so the nine quiet bars of FULL still read; the engine's sums are linear, a meter's are not) */
 static int32_t wh_hgt(int32_t v, int32_t full)
@@ -3619,7 +3639,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             ag_col(x - 2, base - h, 11, h, col, ux_mix(col, T_TEXT, 45));          /* body, side lights and top face */
         fmt_int(b, lv);
         cv_text(x - 3, 18, &AF_S, b, lv ? T_TEXT : T_DIM);
-        cv_text(x - 3, base + 5, &AF_S, WH_FT[k], T_MID);
+        cv_text(x - 3, base + 5, &AF_S, QG_STR_GET(WH_FT_OFF, k), T_MID);
         if (pk == k) {                                                             /* the strike: a diamond over its bar,
                                                                                     * its height the level PERC plays */
             int32_t hit = 18 + plev * 12 / 32768;
@@ -3726,7 +3746,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
                 cv_rect(lx, base - lobe, 2, 1, lcl);
             }
         }
-        cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
+        cv_text(x - 3, base + 4, &AF_S, QG_STR_GET(WH_FT_OFF, k), T_MID);
     }
     cv_text(14, 76, &AF_S, "P.DCY", T_MID);
     fmt_int(b, ms);
@@ -5103,10 +5123,18 @@ static __attribute__((noinline)) void graph_events (const track_t *gt, uint16_t 
 /* (0.6.12) SAVE > TOOLS: a list of what it can do (on what: the track, the song's row), the one picked (KNOB 1 or
  * PRESETS, 0.6.25: was a knob each) filled; OCT+ does it (a dialog first) */
 static __attribute__((noinline)) void graph_tools (const track_t *gt, uint16_t gc) {
-    static const char *const WHAT[7] = {"CLEAR SEQ", "INIT SOUND", "DELETE ROW", "CLEAR SONG", "NEW PROJECT", "CPU TEST",
+/* QG_STR_POOL: QG_WHAT_A is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+    static const char *const QG_WHAT_A[7] = {"CLEAR SEQ", "INIT SOUND", "DELETE ROW", "CLEAR SONG", "NEW PROJECT", "CPU TEST",
                                         "CLEAR PROJ"};
-    static const char *const ON[7] = {"STEPS + AUTO", "ENGINE DEFAULT", "", "ALL ROWS", "EVERYTHING", "HEAVY SONG",
+#endif
+
+/* QG_STR_POOL: QG_ON is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+    static const char *const QG_ON[7] = {"STEPS + AUTO", "ENGINE DEFAULT", "", "ALL ROWS", "EVERYTHING", "HEAVY SONG",
                                       "SECTIONS A-D"};
+#endif
+
     uint32_t c;
     char b[24];
     for (c = 0; c < 7u; c++) {                          /* (1.2.1-GW, issue #22: 7, CLEAR PROJECT; the list fills the
@@ -5115,12 +5143,12 @@ static __attribute__((noinline)) void graph_tools (const track_t *gt, uint16_t g
         int sel = ui.act == c + 1u;
         uint16_t bg = sel ? T_THEME : T_SURF;
         b[0] = (char)('1' + c); b[1] = 0;               /* (0.6.25: a list, KNOB 1 / PRESETS: was a knob each) */
-        list_row(y, sel, b, T_MID, WHAT[c], T_TEXT, 150);
+        list_row(y, sel, b, T_MID, QG_STR_GET(QG_WHAT_A_OFF, c), T_TEXT, 150);
         if (c == 2u) {                                   /* (the row SONG has picked) */
             str_kv(b, sizeof b, "ROW ", (int32_t)ui.song_row + 1);
             cv_text_r(226, y + CAP_IN(S, 16), &AF_S, b, sel ? T_INK : T_DIM, bg);
         } else {
-            cv_text_r(226, y + CAP_IN(S, 16), &AF_S, ON[c], sel ? T_INK : T_DIM, bg);
+            cv_text_r(226, y + CAP_IN(S, 16), &AF_S, QG_STR_GET(QG_ON_OFF, c), sel ? T_INK : T_DIM, bg);
         }
     }
 }

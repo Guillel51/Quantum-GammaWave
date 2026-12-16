@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+"""UI label tables as one string pool and a 16-bit offset each.
+
+The selected `static const char *const` tables in the UI sources cost 4 B of XIP a pointer
+on top of the text itself. This reads those literal tables out of the sources, joins their
+strings into one pool (identical text stored once) and writes `build/gen/str_pool.h`:
+
+    static const char QG_STR_POOL_DATA[] = "...";
+    static const uint16_t NAME_OFF[] = {...};
+    #define QG_STR_GET(t, i) qg_str_get((t), (uint32_t)(i))
+
+The source keeps the literal list under `#ifndef QG_STR_POOL` as the generator's source of
+truth (the header defines QG_STR_POOL and the compiled tree uses the offsets). Readers use
+QG_STR_GET(NAME_OFF, i); qg_str_get() is out of line so the read is one call instead of the
+inlined base+offset arithmetic that made the earlier parameter-name pool grow the image.
+Every table is round-tripped offset by offset before the header is written: a mismatch is
+a bug, not a warning.
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "firmware/src"
+OUT = ROOT / "build/gen/str_pool.h"
+
+# (2026-12-16) Selected from the UI sources: each of these had a positive data side
+# (pointers saved minus any text duplicated outside the selected tables) and a reader
+# that can use the out-of-line accessor without touching the module caps.
+TABLES = [
+    "NM_ABC", "SAY", "MI_NAME", "MN", "N_ITVN", "SCROFF_N", "HOLD_N",
+    "OCTN", "QG_WHAT_P", "SECRET_VIZ_NAMES", "VOW_N", "WH_FT", "TRACKS_N",
+    "QG_MODES", "MTAB_NAME", "ARP_INV", "SELHOME_N", "FLAG_N", "QG_WHAT_A",
+    "QG_M", "QG_GN", "QG_HZ", "VOICES_N", "SPK_EQ", "STYLE_N", "TIME_N",
+    "QG_WN_GR", "QG_WN_DR", "QG_TIMES", "QG_ON",
+]
+
+DEF = re.compile(r'(?m)^[ \t]*static const char \*const (\w+)\s*(?:\[[^\]]*\])?[ \t]*=[ \t]*\{(.*?)\};', re.S)
+LIT = re.compile(r'"(?:[^"\\]|\\.)*"')
+
+
+def unesc(raw):
+    return bytes(raw[1:-1], "latin-1").decode("unicode_escape")
+
+
+def split_items(body):
+    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    items, cur, in_str, esc = [], [], False, False
+    for ch in body:
+        if in_str:
+            cur.append(ch)
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+            cur.append(ch)
+        elif ch == ",":
+            items.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    if cur:
+        items.append("".join(cur).strip())
+    return [x for x in items if x]
+
+
+def esc(b):
+    r = []
+    for c in b:
+        if 32 <= c < 127 and c not in (34, 92):
+            r.append(chr(c))
+        else:
+            r.append("\\%03o" % c)
+    return "".join(r)
+
+
+def parse():
+    found = {}
+    missing = set(TABLES)
+    for f in sorted(SRC.glob("*.c")):
+        text = f.read_text(encoding="utf-8")
+        for m in DEF.finditer(text):
+            name = m.group(1)
+            if name not in TABLES:
+                continue
+            items = split_items(m.group(2))
+            texts = []
+            for it in items:
+                if it == "0":
+                    raise SystemExit(f"gen_str_pool: {name} has a 0 terminator, not supported")
+                lits = LIT.findall(it)
+                if len(lits) != 1 or lits[0] != it:
+                    raise SystemExit(f"gen_str_pool: {name} has a non-literal item: {it!r}")
+                texts.append(unesc(lits[0]))
+            if not texts:
+                raise SystemExit(f"gen_str_pool: {name} is empty")
+            if name in found:
+                raise SystemExit(f"gen_str_pool: {name} is defined twice")
+            found[name] = (f, texts, m.start(), m.end())
+            missing.discard(name)
+    if missing:
+        raise SystemExit("gen_str_pool: missing tables: " + ", ".join(sorted(missing)))
+    return found
+
+
+def build(found):
+    seen, pool, offs = {}, bytearray(), {}
+    for name in TABLES:
+        rows = []
+        for s in found[name][1]:
+            if s not in seen:
+                seen[s] = len(pool)
+                pool += s.encode("latin-1") + b"\0"
+            rows.append(seen[s])
+        offs[name] = rows
+    if len(pool) > 0xFFFE:
+        raise SystemExit(f"gen_str_pool: pool is {len(pool)} B, offsets need 16 bits")
+    # round trip before anything is written
+    for name in TABLES:
+        back = [pool[o:pool.index(b"\0", o)].decode("latin-1") for o in offs[name]]
+        if back != found[name][1]:
+            raise SystemExit(f"gen_str_pool: {name} does not round-trip")
+    return seen, pool, offs
+
+
+def header(pool, offs):
+    lines = [
+        "/* generated by tools/gen_str_pool.py: UI label tables as one string pool and a 16-bit",
+        " * offset each. Do not edit: the literal lists in the sources are the generator's source. */",
+        "#ifndef QG_STR_POOL_H",
+        "#define QG_STR_POOL_H",
+        "#include <stdint.h>",
+        "",
+        "#define QG_STR_POOL 1",
+        'static const char QG_STR_POOL_DATA[%d] = "%s";' % (len(pool), esc(pool)),
+        "",
+        "__attribute__((noinline))",
+        "static const char *qg_str_get(const uint16_t *t, uint32_t i)",
+        "{",
+        "    return QG_STR_POOL_DATA + t[i];",
+        "}",
+        "#define QG_STR_GET(t, i) qg_str_get((t), (uint32_t)(i))",
+        "",
+    ]
+    for name in TABLES:
+        rows = offs[name]
+        lines.append("static const uint16_t %s_OFF[%d] = {" % (name, len(rows)))
+        for i in range(0, len(rows), 12):
+            lines.append("    " + " ".join("%du," % v for v in rows[i:i + 12]))
+        lines.append("};")
+        lines.append("")
+    lines.append("#endif")
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--report", action="store_true")
+    a = ap.parse_args()
+    found = parse()
+    seen, pool, offs = build(found)
+    names = sum(len(found[n][1]) for n in TABLES)
+    # data-side estimate: pointers + text before vs offsets + pool + text duplicated elsewhere
+    src_all = "\n".join(f.read_text(encoding="utf-8", errors="ignore") for f in SRC.glob("*.[ch]"))
+    all_lits = {}
+    for m in LIT.finditer(src_all):
+        all_lits[m.group(0)] = all_lits.get(m.group(0), 0) + 1
+    inside = {}
+    for n in TABLES:
+        for s in found[n][1]:
+            raw = '"' + s.replace('"', '\\"') + '"'
+            inside[raw] = inside.get(raw, 0) + 1
+    cost = 0
+    for s in seen:
+        raw = '"' + s.replace('"', '\\"') + '"'
+        if all_lits.get(raw, 0) > inside.get(raw, 0):
+            cost += len(s) + 1
+    before = sum(4 * len(found[n][1]) for n in TABLES) + sum(len(s) + 1 for s in seen)
+    after = len(pool) + 2 * names + sum(len(s) + 1 for s in seen if all_lits.get('"' + s.replace('"', '\\"') + '"', 0) > inside.get('"' + s.replace('"', '\\"') + '"', 0))
+    if a.report:
+        print("gen_str_pool: %d tables, %d names (%d distinct), pool %d B" % (len(TABLES), names, len(seen), len(pool)))
+        print("gen_str_pool: pointers + text %d B, offsets + pool + shared text %d B, data %+d B"
+              % (before, after, after - before))
+        return 0
+    generated = header(pool, offs)
+    if a.check:
+        if not OUT.exists() or OUT.read_text(encoding="utf-8") != generated:
+            print("gen_str_pool: build/gen/str_pool.h is stale, run tools/gen_str_pool.py")
+            return 1
+        print("gen_str_pool: header current (%d tables, %d names, %d B pool)" % (len(TABLES), names, len(pool)))
+        return 0
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(generated, encoding="utf-8", newline="\n")
+    print("gen_str_pool: wrote %s; %d tables, %d names, pool %d B, data %+d B"
+          % (OUT.relative_to(ROOT), len(TABLES), names, len(pool), after - before))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

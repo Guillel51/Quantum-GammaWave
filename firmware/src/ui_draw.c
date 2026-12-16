@@ -1319,11 +1319,15 @@ static __attribute__((noinline)) void draw_columns(void)
         fmt_int(val, (int32_t)ui.cursor + 1);
         draw_col(0, "STEP", val, VAL(0u));
         if (comp_slot() == 2u) {                       /* (0.6.82) WHEN: each component's loops, the step's LEN */
-            static const char *const WN[4] = {"ALWAYS", "1:2", "2:2", "SKIP"};
+/* QG_STR_POOL: QG_WN_DR is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+            static const char *const QG_WN_DR[4] = {"ALWAYS", "1:2", "2:2", "SKIP"};
+#endif
+
             uint32_t k;
             for (k = 0; k < 2u; k++) {
                 uint32_t c = k ? cs->comp2 : cs->comp, w = CW_OF(cs, k);
-                draw_column(1u + k, k ? "B" : "A", c ? WN[w] : "-", "", c && w ? VAL(1u + k) : T_DIM, -1, ICON_PROB);
+                draw_column(1u + k, k ? "B" : "A", c ? QG_STR_GET(QG_WN_DR_OFF, w) : "-", "", c && w ? VAL(1u + k) : T_DIM, -1, ICON_PROB);
             }
             if (CT_LEN(cs)) { fmt_int(val, (int32_t)CT_LEN(cs)); str_cpy(val + str_len(val), "/16", 4); }
             else str_cpy(val, "GATE", sizeof val);
@@ -1344,13 +1348,17 @@ static __attribute__((noinline)) void draw_columns(void)
             else { val[0] = (char)('0' + c[0]); val[1] = ':'; val[2] = (char)('0' + c[1]); val[3] = 0; }
             draw_column(2, "COND", val, "", VAL(2u), -1, ICON_PROB);
         } else if (v > COMP_TRIG) {                    /* (0.6.42) the others' one value */
+/* QG_STR_POOL: OCTN is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
             static const char *const OCTN[6] = {"+1", "-1", "+1/2", "-1/2", "ALT", "RND"};
+#endif
+
             int32_t a = (int32_t)ca;
             const char *lb = "", *un = "";
             val[0] = 0;
             switch (v) {
             case COMP_RAND: lb = "RANGE"; fmt_int(val, a); un = "DEG"; break;
-            case COMP_OCT: lb = "MODE"; str_cpy(val, OCTN[a % 6], sizeof val); un = "OCT"; break;
+            case COMP_OCT: lb = "MODE"; str_cpy(val, QG_STR_GET(OCTN_OFF, a % 6), sizeof val); un = "OCT"; break;
             case COMP_TONAL: lb = "SHIFT"; a -= 7; val[0] = a < 0 ? '-' : '+'; fmt_int(val + 1, a < 0 ? -a : a); un = "DEG"; break;
             case COMP_BEND: lb = "BEND"; a -= 12; val[0] = a < 0 ? '-' : '+'; fmt_int(val + 1, a < 0 ? -a : a); un = "ST"; break;
             case COMP_ECHO: lb = "REPEAT"; val[0] = 'x'; fmt_int(val + 1, 2 + a % 7); break;
@@ -1372,8 +1380,12 @@ static __attribute__((noinline)) void draw_columns(void)
             str_cpy(un + str_len(un), v == COMP_ARPS ? " DEG" : " OCT", 5);
             draw_column(3, "RATE", val, un, VAL(3u), -1, ICON_X_REPEAT);
         } else if (v == COMP_JUMP || v == COMP_REV) {  /* (0.6.62) how often it turns the track */
-            static const char *const TIMES[4] = {"ALWAYS", "x1", "x2", "1:2"};
-            draw_column(3, "TIMES", TIMES[CP_TIMES(ct, ca)], "", CP_TIMES(ct, ca) ? VAL(3u) : T_DIM, -1, ICON_X_REPEAT);
+/* QG_STR_POOL: QG_TIMES is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+            static const char *const QG_TIMES[4] = {"ALWAYS", "x1", "x2", "1:2"};
+#endif
+
+            draw_column(3, "TIMES", QG_STR_GET(QG_TIMES_OFF, CP_TIMES(ct, ca)), "", CP_TIMES(ct, ca) ? VAL(3u) : T_DIM, -1, ICON_X_REPEAT);
         } else if (v == COMP_RATCH || v == COMP_ECHO) {   /* (0.6.82) the parts' spacing */
             draw_column(3, "DIV", DIVN[CT_DIV(cs) % CT_NDIV], "", CT_DIV(cs) ? VAL(3u) : T_DIM, -1, ICON_RATE);
         } else
@@ -1603,7 +1615,11 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->scope == SC_STEP) {
+/* QG_STR_POOL: TIME_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
         static const char *const TIME_N[3] = {"NOTE", "TIE", "REST"};
+#endif
+
         const step_t *st = &seq_steps(t)[ui.cursor];
         char u[8];
         uint32_t cnt = st->n, first = st->note[0], l;
@@ -1624,11 +1640,15 @@ static __attribute__((noinline)) void draw_columns(void)
             u[0] = 0;
         }
         {
+/* QG_STR_POOL: FLAG_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
             static const char *const FLAG_N[4] = {"-", "ACC", "SLD", "A+S"};
+#endif
+
             draw_step_card();
             draw_column(1, "NOTE", val, u, step_on(st) ? VAL(1u) : T_DIM, -1, ICON_AUTO);
-            draw_col(2, "TIME", TIME_N[st->time % 3u], VAL(2u));
-            draw_col(3, "FLAG", FLAG_N[(st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u)], VAL(3u));
+            draw_col(2, "TIME", QG_STR_GET(TIME_N_OFF, st->time % 3u), VAL(2u));
+            draw_col(3, "FLAG", QG_STR_GET(FLAG_N_OFF, (st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u)), VAL(3u));
         }
         return;
     }

@@ -14,19 +14,27 @@ enum { MI_COLOR, MI_STYLE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_HOLD, MI_AC
                                                                                              * AUDIO; 1.2: RESTORE LAST in SYSTEM, SCALE LEDS
                                                                                              * in CONTROL) */
 #define MI_VALUES MI_PANEL
+/* QG_STR_POOL: MI_NAME is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "STYLE", "LARGE", "ANIM", "LEDS", "SCREEN OFF", "HOLD", "KNOB ACCEL", "FX LATCH", "BPM LOCK",
                                               "SCALE LEDS", "MIDI OUT",
                                               "SPEAKER EQ", "USB LEVEL", "CLICK", "CLICK LEVEL", "COUNT-IN", "TRACKS",
                                               "KNOB SELECT", "CPU MODE", "VIS QUALITY", "SPLASH", "VOICES",
                                               "USB SERIAL",
                                               "RESTORE LAST", "LOAD", "CALIBRATION", "INIT SYSTEM", "ABOUT"};
+#endif
+
 /* 1.0.5: the MENU's tabs (ui_menu.c: ALGORITHM steps between them, PRESETS among one tab's rows; the editor gets a
  * row's tab after its MENU_DESC reply). A tab's rows follow each other in MI order (tests/ui_test.c checks it); at
  * most MTAB_ROWS each (the page does not scroll: ui_menu.c fits them). A new row joins a tab here, a new tab is
  * appended (its index is what the editor is told) */
 enum { MTAB_DISPLAY, MTAB_CONTROL, MTAB_AUDIO, MTAB_SYSTEM, MTAB_GEN, MTAB_COUNT };   /* (QG-1: EXTRA, the leftovers of the other four) */
 #define MTAB_ROWS 6u
+/* QG_STR_POOL: MTAB_NAME is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const MTAB_NAME[MTAB_COUNT] = {"DISPLAY", "CONTROL", "AUDIO", "SYSTEM", "EXTRA"};
+#endif
+
 static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY,   /* COLOR STYLE LARGE ANIM LEDS */
     MTAB_DISPLAY,                                                           /* SCREEN OFF (1.1.5) */
@@ -61,7 +69,11 @@ static uint32_t mtab_rows(uint32_t t)                  /* .. and how many it has
 }
 /* STYLE (ui_style, gfx.c ST_*): FLAT the filled cards; LINE black areas divided by 1 px rules (#50, #57: the 0.9 look)
  * (1.0.2: PIXEL retired, a saved PIXEL reads as LINE) */
+/* QG_STR_POOL: STYLE_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const STYLE_N[2] = {"FLAT", "LINE"};
+#endif
+
 /* the two-valued rows: a bit of ui_prefs (PREF_REC: of ui_rec_prefs, ui.c PREF_SCALE_LEDS) and its names (bit clear =
  * the default, bit set). A step up (a knob right,
  * OCT+) = ON on the ON / OFF rows (the switch's knob to the right; ANIM, USB SERIAL: their bit clears), else the
@@ -88,19 +100,35 @@ static const menu_flag_t MENU_FLAGS[] = {
  * (#42: "OFF" read as the speaker off). FLAT is the old OFF (0, stored as before). The built-in speaker cannot be
  * turned off from the firmware (no amp enable or mute line is known); the EQ reaches
  * the headphone / line out and USB audio too (one DAC, uac_tap reads the master) */
+/* QG_STR_POOL: SPK_EQ is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const SPK_EQ[3] = {"FLAT", "LOWCUT", "BASS+"};
-static const char *const HOLD_N[4] = {"0.3 s", "0.4 s", "0.5 s", "0.6 s"};   /* (the editor's names; the menu draws its own) */
+#endif
+
+/* QG_STR_POOL: HOLD_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+static const char *const HOLD_N[4] = {"0.3 s", "0.4 s", "0.5 s", "0.6 s"};
+#endif
+   /* (the editor's names; the menu draws its own) */
 /* 1.1 (Discussion #131): the metronome (click.c) and the count-in (seq.c); ui.c ui_rec_prefs holds them */
 static const char *const CLICK_N[3] = {"OFF", "REC", "ON"};          /* REC: while a track is armed and playing */
 static const char *const CLKLVL_N[3] = {"LOW", "MID", "HIGH"};
 static const char *const COUNTIN_N[3] = {"OFF", "1 BAR", "2 BARS"};
 /* 1.1.5: SCREEN OFF (ui.c scr_*: the screen dark after this long without panel input; NEVER the default since 1.1.5.1) */
+/* QG_STR_POOL: SCROFF_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const SCROFF_N[5] = {"NEVER", "5 MIN", "15 MIN", "30 MIN", "60 MIN"};
+#endif
+
 /* (JIANT 0.6.72) MIDI OUT over USB (ui.c midi_out_mode, seq.c MO_*): the keys; and the clock + START / STOP; and every
  * note the FM-1 plays; nothing */
 static const char *const MIDIOUT_N[4] = {"KEYS", "CLOCK", "ALL", "OFF"};
 /* (QG-1) KNOB SELECT MODE on HOME: BPM, TRACK VOL, TRACK PAN, MASTER VOL, or OFF */
+/* QG_STR_POOL: SELHOME_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const SELHOME_N[5] = {"BPM", "TRACK VOL", "TRACK PAN", "MASTER VOL", "OFF"};
+#endif
+
 /* (QG-1 v1.5) MENU > EXTRA's three. None duplicates an existing row: nothing else in the menu starts a core (REC held
  * at power-on is a boot key, not a setting), changes what the visualizer spends, or skips the splash -- ANIM only
  * stops motion inside what is already drawn, it never shortens or removes the splash itself. All three read 0 in an
@@ -108,8 +136,16 @@ static const char *const SELHOME_N[5] = {"BPM", "TRACK VOL", "TRACK PAN", "MASTE
 static const char *const CPU_N[3] = {"AUTO", "DUAL CORE", "SAFE SINGLE"};
 static const char *const VIZQ_N[3] = {"HIGH", "BALANCED", "LOW"};
 static const char *const SPLASH_N[3] = {"FULL", "SHORT", "OFF"};
-static const char *const TRACKS_N[2] = {"4 ECO", "5 BAL"};   /* (3.4) MENU > TRACKS: trk_live 4 / 5 (FASE 1: five is the ceiling) */
-static const char *const VOICES_N[3] = {"8", "10", "12"};   /* (FASE 3) MENU > AUDIO > VOICES: the shared budget */
+/* QG_STR_POOL: TRACKS_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+static const char *const TRACKS_N[2] = {"4 ECO", "5 BAL"};
+#endif
+   /* (3.4) MENU > TRACKS: trk_live 4 / 5 (FASE 1: five is the ceiling) */
+/* QG_STR_POOL: VOICES_N is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
+static const char *const VOICES_N[3] = {"8", "10", "12"};
+#endif
+   /* (FASE 3) MENU > AUDIO > VOICES: the shared budget */
 /* (v2.24.0) MENU > EXTRA > PANEL Y IS GONE, with its byte and its two values. The panel is the top slice -- frame
  * memory rows 0..239 -- which is what every build before 1.4.11 assumed, what the published ST7789 table drives and
  * what `off` in the console now reports instead of setting. Nothing in the UI can move it any more (the row, its
@@ -148,7 +184,7 @@ static uint32_t menu_n(uint32_t row)
 {
     return row == MI_COLOR ? UI_NPAL_LIVE : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD ||
            row == MI_CPU || row == MI_VIZQ || row == MI_SPLASH || row == MI_VOICES ? 3u : row == MI_TRACKS ? 2u :
-           row == MI_HOLD || row == MI_MIDIOUT ? 4u : row == MI_SELHOME ? 5u : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
+           row == MI_HOLD || row == MI_MIDIOUT ? 4u : row == MI_SELHOME ? 5u : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N_OFF) : 2u;
 }
 static uint32_t menu_get(uint32_t row)
 {
@@ -188,21 +224,21 @@ static const char *menu_vname(uint32_t row, uint32_t v)
      * in XIP; the direct index gives the same name and returns the row's table to a single load. */
     switch (row) {
     case MI_COLOR: return UI_PALETTES[UI_PAL_LIVE[v]].name;
-    case MI_STYLE: return STYLE_N[v & 1u];
-    case MI_LOWCUT: return SPK_EQ[v];
-    case MI_HOLD: return HOLD_N[v & 3u];
+    case MI_STYLE: return QG_STR_GET(STYLE_N_OFF, v & 1u);
+    case MI_LOWCUT: return QG_STR_GET(SPK_EQ_OFF, v);
+    case MI_HOLD: return QG_STR_GET(HOLD_N_OFF, v & 3u);
     case MI_CLICK: return CLICK_N[v];
     case MI_CLKLVL: return CLKLVL_N[v];
     case MI_COUNTIN: return COUNTIN_N[v];
     case MI_LOAD: return N_LOAD[v];
     case MI_MIDIOUT: return MIDIOUT_N[v & 3u];
-    case MI_SELHOME: return SELHOME_N[v];
+    case MI_SELHOME: return QG_STR_GET(SELHOME_N_OFF, v);
     case MI_CPU: return CPU_N[v];
     case MI_VIZQ: return VIZQ_N[v];
     case MI_SPLASH: return SPLASH_N[v];
-    case MI_TRACKS: return TRACKS_N[v];
-    case MI_VOICES: return VOICES_N[v];
-    case MI_SCROFF: return SCROFF_N[v];
+    case MI_TRACKS: return QG_STR_GET(TRACKS_N_OFF, v);
+    case MI_VOICES: return QG_STR_GET(VOICES_N_OFF, v);
+    case MI_SCROFF: return QG_STR_GET(SCROFF_N_OFF, v);
     case MI_LEDS: return LEDS_NAME[LEDS_MENU[v]];
     }
     return "";
@@ -220,9 +256,9 @@ static void menu_ann_row(char *out, uint32_t n, uint32_t row)
     out[0] = 0;
     if (row >= MI_COUNT)
         return;
-    str_cpy(out, MTAB_NAME[MI_TAB[row]], n);
+    str_cpy(out, QG_STR_GET(MTAB_NAME_OFF, MI_TAB[row]), n);
     str_cat(out, n, " ");
-    str_cat(out, n, MI_NAME[row]);
+    str_cat(out, n, QG_STR_GET(MI_NAME_OFF, row));
     v = menu_vname(row, menu_get(row));
     if (v && *v) {
         str_cat(out, n, " ");

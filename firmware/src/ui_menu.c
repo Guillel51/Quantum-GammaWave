@@ -211,9 +211,13 @@ static int32_t menu_scroll_max(void)
 }
 
 static uint8_t secret_viz_mode;
+/* QG_STR_POOL: SECRET_VIZ_NAMES is in build/gen/str_pool.h (tools/gen_str_pool.py) */
+#ifndef QG_STR_POOL
 static const char *const SECRET_VIZ_NAMES[4] = {
     "1/4 SUPERNOVA", "2/4 WRAITH 3D", "3/4 WARP TUNNEL", "4/4 MATRIX FFT"
 };
+#endif
+
 static __attribute__((noinline)) void draw_secret_viz(void)
 {
     int mono = ux.mono || settings.palette == UI_BW_INDEX;
@@ -386,7 +390,7 @@ static void mt_layout(int32_t *a, int32_t *x, int32_t *w)
         int32_t d = mt.pos - (int32_t)k * MT_ONE;
         a[k] = MT_ONE - (d < 0 ? -d : d);
         if (a[k] < 0) a[k] = 0;
-        w[k] = MT_IW + (MT_NX - MT_IW + text_w(mt_font(), MTAB_NAME[k]) + 10) * a[k] / MT_ONE;
+        w[k] = MT_IW + (MT_NX - MT_IW + text_w(mt_font(), QG_STR_GET(MTAB_NAME_OFF, k)) + 10) * a[k] / MT_ONE;
         tot += w[k];
     }
     cum = MT_X0 + HALF_UP(MT_X1 - MT_X0 - tot - (int32_t)(MTAB_COUNT - 1u) * MT_GAP);   /* (the bar centred) */
@@ -410,7 +414,7 @@ static void menu_tabs(void)                            /* (in screen rows: cv_oy
         cv_icon_in(x[k], MT_Y, MT_IW, MT_H, 16, MTAB_ICON[k], on ? T_INK : T_MID, bg);
         if (a[k] == MT_ONE) {                          /* (settled: its name) */
             GFX_HOOK_ALIGN(0, MT_Y, 0, MT_Y + MT_H, AL_V, "menu tab name centred up/down");
-            cv_text_on(x[k] + MT_NX, MT_Y + (menu_large() ? CAP_IN(M, MT_H) : CAP_IN(S, MT_H)), mt_font(), MTAB_NAME[k],
+            cv_text_on(x[k] + MT_NX, MT_Y + (menu_large() ? CAP_IN(M, MT_H) : CAP_IN(S, MT_H)), mt_font(), QG_STR_GET(MTAB_NAME_OFF, k),
                        T_INK, T_ACCENT);
         }
     }
@@ -452,7 +456,7 @@ static void menu_row(uint32_t k, uint32_t row)
     else if (k && row - 1u != ui.menu_sel)             /* a rule from the row above (none beside the selected one) */
         cv_rect(MR_X + 6, y - 1, MR_W - 12, 1, ux.style ? T_RULE : T_LINE);
     GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
-    cv_text_on(MR_LX, ny, large ? &AF_M : &AF_S, MI_NAME[row], fg, bg);
+    cv_text_on(MR_LX, ny, large ? &AF_M : &AF_S, QG_STR_GET(MI_NAME_OFF, row), fg, bg);
     if (row >= MI_VALUES) {                            /* CALIBRATION, ABOUT: OCT+ opens them */
         GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row chevron centred up/down");
         cv_icon_in(MR_VR - 12, y, 0, h, 12, ICON_X_RIGHT, sel ? T_INK : T_MID, bg);
@@ -542,7 +546,7 @@ static __attribute__((noinline)) void draw_menu(void)
         }
         cv_begin(240, 240 - (DOC_Y + MENU_DOC_H), T_BG);
         cv_key_hint(8, 4, KC_OCTUP, "MODE", 1, T_BG);
-        cv_text_r(232, 3, &AF_S, SECRET_VIZ_NAMES[secret_viz_mode & 3u], T_THEME, T_BG);
+        cv_text_r(232, 3, &AF_S, QG_STR_GET(SECRET_VIZ_NAMES_OFF, secret_viz_mode & 3u), T_THEME, T_BG);
         cv_blit(0, DOC_Y + MENU_DOC_H);
         return;
     }
