@@ -2215,12 +2215,10 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             /* what the synth is sounding THIS step: the note and the three voices are framed on their chips */
             if (note == (uint32_t)t->arp_note || note == (uint32_t)t->arp_ch[0] ||
                 note == (uint32_t)t->arp_ch[1] || note == (uint32_t)t->arp_ch[2]) {
-                {
-                    int32_t k;
-                    for (k = 0; k < 4; k++) {
-                        int32_t v = k & 1;
-                        cv_rect(x + (k == 3 ? 23 : 0), 74 + (k == 1 ? 12 : 0), v ? 1 : 24, v ? 13 : 1, T_TEXT);
-                    }
+                int32_t k;
+                for (k = 0; k < 4; k++) {
+                    int32_t v = k & 1;
+                    cv_rect(x + (k == 3 ? 23 : 0), 74 + (k == 1 ? 12 : 0), v ? 1 : 24, v ? 13 : 1, T_TEXT);
                 }
             }
             cv_text_in(x, 74 + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
@@ -2879,33 +2877,58 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 
 /* WHEEL: the nine drawbars as rounded bars over RAISE slots (the bars of the knob just turned: the accent),
  * their footages under them */
+/* PHASE's lower bars: one labelled gauge a value, the same track/level pair as the cards above */
+static __attribute__((noinline)) void ph_bars(const char *const *nm, const int32_t *v, const int32_t *mx,
+                                               int32_t n, uint16_t c)
+{
+    int32_t i;
+    char b[12];
+    for (i = 0; i < n; i++) {
+        int32_t x = 14 + (i & 1) * 114, y = (n == 2 ? 96 : 88) + (i >> 1) * 17;
+        cv_text(x, y, &AF_S, nm[i], T_MID);
+        fmt_int(b, v[i]);
+        cv_text_r(x + 100, y, &AF_S, b, T_TEXT, T_SURF);
+        cv_gauge(x, y + 11, 100, 3, v[i], mx[i], T_RAISE, c);
+    }
+}
 /* (FASE 3/3) PHASE's three pages: PHS (the phase fold and the wave it makes), LINE (the second line
  * mixed, ringed or in phase modulation with line 1, plus SUB and FB) and CHAR (HARM's harmonic content
  * and NOISE's breath). Every figure comes from P_E0..P_E7 and the character slots the DSP reads. */
 static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
 {
     static const char *const LN[3] = {"MIX", "RING", "PM"};
+    static const char *const P4[4] = {"WAVE", "W2", "DCW", "ENV"};
+    static const char *const L3[3] = {"DT", "SUB", "FB"};
+    static const char *const C2[2] = {"HARM", "NOISE"};
     int32_t mode = cur_page()->id[0] == P_X0 ? 2 : cur_page()->id[0] == P_E4 ? 1 : 0;
     int32_t w = (int32_t)(t->p[P_E0] & 7), w2 = clamp(t->p[P_E1], 0, 8);
     int32_t dcw = p127(t->p[P_E2]), env = p127(t->p[P_E3]);
-    int32_t dtn = p127(t->p[P_E4]), line = t->p[P_E5] & 1;
+    int32_t dtn = p127(t->p[P_E4]), line = clamp(t->p[P_E5], 0, 2);
     int32_t sub = p127(t->p[P_E6]), fb = p127(t->p[P_E7]);
     int32_t ha = xamt(t->p, 0), no = xamt(t->p, 1);
-    int32_t x0 = 12, pw = 216, mid = 78, amp = 34;
-    int32_t x, y, p1 = 0, pv = 0;
+    int32_t x0 = 12, pw = 216, mid = mode == 1 ? 60 : 52, amp = mode == 1 ? 21 : 27;
+    int32_t x, y, p1 = 0, pv = 0, pv2 = 0, y2;
+    int32_t de = dcw + env > 127 ? 127 : dcw + env;
+    int32_t ghost = mode == 0 && env > 0;
     uint32_t dcw16 = ((uint32_t)dcw * 65535u / 16383u) * 56000u >> 16;
-    pd_t b1, b2;
+    uint32_t dcwe16 = ((uint32_t)de * 65535u / 16383u) * 56000u >> 16;
+    pd_t b1, b2, g1, g2;
     uint16_t body = ux_mix(T_SURF, c, 42);
     /* (FASE 6/7) THE WAVE WAS A FIXED FOLDED TRIANGLE. W, W2 and DCW changed the header and not one pixel of
      * the shape. The page now asks the engine's own pd_setup()/pd_wave() for the wave it plays, with DCW's own
-     * bend; W2 is the second cycle. The knobs' values are already in the cards above, so the title does not
-     * repeat them. */
+     * bend; W2 is the second cycle. ENV opens the same bend behind it as a dim ghost curve. */
     pd_setup(&b1, (uint32_t)w, dcw16);
     pd_setup(&b2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcw16);
+    if (ghost) {
+        pd_setup(&g1, (uint32_t)w, dcwe16);
+        pd_setup(&g2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcwe16);
+    }
     pg_head(mode == 2 ? "CHAR" : mode == 1 ? "LINE" : "PHASE", "", T_THEME);
-    (void)env; (void)dtn; (void)sub; (void)fb; (void)line;
+    for (x = 0; mode == 1 && x < 3; x++)
+        cv_pill(30 + x * 62, 21, 56, 12, 3, &AF_S, LN[x], CAP_IN(S, 12), line == x ? T_INK : T_MID,
+                line == x ? c : T_RAISE, line == x ? ux_mix(c, T_TEXT, 55) : T_SURF);
     {
-        uint16_t crest = ux_mix(c, T_TEXT, 55);
+        uint16_t crest = ux_mix(c, T_TEXT, 55), gh = ux_mix(T_SURF, c, 55);
         cv_rect(x0, mid, pw, 1, ux_mix(T_BG, T_TEXT, 24));
         cv_rect(x0, mid + amp + 2, pw, 1, T_RAISE);
         for (x = 0; x <= pw; x++) {
@@ -2929,12 +2952,33 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
                 s = pd_wave((u >> 16) ? &b2 : &b1, ph);
             }
             y = mid - s * amp / 32768;
+            y2 = y;
+            if (ghost)
+                y2 = mid - pd_wave((u >> 16) ? &g2 : &g1, ph) * amp / 32768;
             if (x) {
                 cv_rect(x0 + x, y < mid ? y + 1 : mid + 1, 1, y < mid ? mid - y - 1 : y - mid - 1, body);
+                if (ghost)
+                    cv_line_t(x0 + x - 1, pv2, x0 + x, y2, gh, 2);
                 cv_line_t(x0 + x - 1, pv, x0 + x, y, cc, 2);
             }
             pv = y;
+            pv2 = y2;
         }
+    }
+    {
+        const char *const *nm;
+        int32_t v[4], mx[4], n;
+        if (mode == 0) {
+            nm = P4; v[0] = w; v[1] = w2; v[2] = dcw; v[3] = env;
+            mx[0] = 9; mx[1] = 10; mx[2] = 127; mx[3] = 127; n = 4;
+        } else if (mode == 1) {
+            nm = L3; v[0] = dtn; v[1] = sub; v[2] = fb;
+            mx[0] = 127; mx[1] = 127; mx[2] = 127; n = 3;
+        } else {
+            nm = C2; v[0] = ha; v[1] = no;
+            mx[0] = 127; mx[1] = 127; n = 2;
+        }
+        ph_bars(nm, v, mx, n, c);
     }
 }
 
@@ -3746,6 +3790,15 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     fmt_int(b, ms);
     str_cat(b, sizeof b, "ms");
     cv_text_r(228, 76, &AF_S, b, T_TEXT, T_SURF);
+    {   /* P.DCY: how long the percussion rings, the tail on a 0.1..0.6 s axis (drw_perc's pdec) */
+        int32_t wd = clamp((ms - 100) * 212 / 500, 0, 212);
+        cv_gauge(14, 88, 212, 6, wd, 212, T_RAISE, c);
+        if (wd)
+            cv_rect(14, 88, wd, 1, ux_mix(c, T_TEXT, 55));
+        cv_rect(14, 97, 212, 1, ux_mix(T_SURF, T_BG, 40));
+        cv_rect(14 + 212 * 100 / 500, 97, 1, 3, T_MID);
+        cv_rect(226, 97, 1, 3, T_MID);
+    }
     ra = xamt(t->p, 1);
     lv = 1 + ra * 3 / 127;
     cv_text(14, 106, &AF_S, "ROTOR+", T_MID);
