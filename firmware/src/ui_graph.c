@@ -1919,6 +1919,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t c) {
     uint32_t i, pat = sl_pattern(), mode = (uint32_t)song.g[G_SLMODE], cur = sl.idx;
     int32_t open = 52 - song.g[G_SLDEP] * 52 / 127;     /* px a closed GATE step keeps */
+    int32_t k;
     uint16_t col = mode == SL_OFF ? T_DIM : c;
     if (ux.chamfer && !ux.style) {
         /* QUANTUM GAMMAWAVE // QG-1: 4-Track Analog Audio Waveform Tape Deck (y = 4..69) */
@@ -1926,8 +1927,8 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
         gw_oct_panel(8, 4, 224, 65, 4, T_BG, T_LINE, 1, T_THEME);
         /* Top Yellow Tape Loop Bracket */
         cv_rect(52, 6, 136, 2, bg_col(228));
-        cv_rect(52, 6, 2, 5, bg_col(228));
-        cv_rect(186, 6, 2, 5, bg_col(228));
+        for (k = 0; k < 2; k++)
+            cv_rect(k ? 186 : 52, 6, 2, 5, bg_col(228));
         /* 4 Continuous Scrolling Analog Audio Waveform Lanes (T1 DUB, T2 PLAY, T3 PLAY, T4 PLAY) */
         for (lane = 0; lane < 4; lane++) {
             int32_t cy = 17 + lane * 14, on = song.g[G_SLT1 + lane] != 0;
@@ -1949,8 +1950,8 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
         }
         /* Vertical White-Hot Analog Tape Head */
         cv_rect(head_x, 6, 2, 61, T_TEXT);
-        cv_rect(head_x - 2, 5, 6, 3, T_THEME);
-        cv_rect(head_x - 2, 65, 6, 3, T_THEME);
+        for (k = 0; k < 2; k++)
+            cv_rect(head_x - 2, k ? 65 : 5, 6, 3, T_THEME);
     } else {
         for (i = 0; i < 16u; i++) {
             int32_t x = bar_x(i), y;
@@ -2214,10 +2215,13 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             /* what the synth is sounding THIS step: the note and the three voices are framed on their chips */
             if (note == (uint32_t)t->arp_note || note == (uint32_t)t->arp_ch[0] ||
                 note == (uint32_t)t->arp_ch[1] || note == (uint32_t)t->arp_ch[2]) {
-                cv_rect(x, 74, 24, 1, T_TEXT);
-                cv_rect(x, 86, 24, 1, T_TEXT);
-                cv_rect(x, 74, 1, 13, T_TEXT);
-                cv_rect(x + 23, 74, 1, 13, T_TEXT);
+                {
+                    int32_t k;
+                    for (k = 0; k < 4; k++) {
+                        int32_t v = k & 1;
+                        cv_rect(x + (k == 3 ? 23 : 0), 74 + (k == 1 ? 12 : 0), v ? 1 : 24, v ? 13 : 1, T_TEXT);
+                    }
+                }
             }
             cv_text_in(x, 74 + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
             /* the clock under the chip: the slot fills as its time runs and the tick is where GATE closes the
@@ -3554,6 +3558,18 @@ static void wh_wave(int32_t x0, int32_t y0, int32_t w, int32_t h, const int32_t 
     }
     cv_rect(x0, cy, w, 1, T_GRID);
 }
+/* P.DCY's decay time in blocks (206 = 0.15 s): one law for TONE and CHAR */
+static __attribute__((noinline)) int32_t wh_tau(uint32_t pdec)
+{
+    return pdec ? (int32_t)(65536u / (65536u - pdec)) : 206;
+}
+/* the nine drawbar gains, in Q15, for the pages that draw the registration */
+static __attribute__((noinline)) void wh_levels(const track_t *t, int32_t *g)
+{
+    int32_t k;
+    for (k = 0; k < 9; k++)
+        g[k] = drw_level(t->p, (uint32_t)k) * 4096;
+}
 /* one rotor as it turns: a rim, six spokes and a lit blade, at the phase the DSP has for it (drw_t.rph) */
 static void wh_rotor(int32_t cx, int32_t cy, int32_t r, uint32_t ph, uint16_t c, int on, int32_t sp)
 {
@@ -3603,8 +3619,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     uint32_t pdec;
     char b[24];
     drw_perc(t->p, &pk, &plev, &pdec, &clk);
-    for (k = 0; k < 9; k++)
-        g[k] = drw_level(t->p, (uint32_t)k) * 4096;
+    wh_levels(t, g);
     cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
     cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
     for (k = 0; k < 9; k++) {
@@ -3642,7 +3657,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     char b[24];
     drw_perc(t->p, &pk, &plev, &pdec, &clkv);
     (void)pk;
-    tau = pdec ? (int32_t)(65536u / (65536u - pdec)) : 206;   /* blocks a tau (206 = 0.15 s) */
+    tau = wh_tau(pdec);
     taup = tau * 112 / 826;
     h0 = plev * 32 / 32768;
     pg_head("TONE", "", T_THEME);
@@ -3703,10 +3718,9 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     char b[24];
     drw_perc(t->p, &pk, &plev, &pdec, &clk);
     (void)pk; (void)plev; (void)clk;
-    tau = pdec ? (int32_t)(65536u / (65536u - pdec)) : 206;
+    tau = wh_tau(pdec);
     ms = tau * 726 / 1000;
-    for (k = 0; k < 9; k++)
-        g[k] = drw_level(t->p, (uint32_t)k) * 4096;
+    wh_levels(t, g);
     str_kv(b, sizeof b, "LEAK ", pct_r(leak));
     str_cat(b, sizeof b, "%");
     pg_head("CHAR", b, T_THEME);
@@ -5628,10 +5642,10 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
         cv_rect_a(164, 64, 64, 67, T_BG, VIZ_VEIL);
         {
             uint16_t fr = ux_mix(T_BG, T_GRID, 62);
-            cv_rect(164, 64, 64, 1, fr);
-            cv_rect(164, 130, 64, 1, fr);
-            cv_rect(164, 64, 1, 67, fr);
-            cv_rect(227, 64, 1, 67, fr);
+            for (i = 0; i < 2u; i++) {
+                cv_rect(164, i ? 130 : 64, 64, 1, fr);
+                cv_rect(i ? 227 : 164, 64, 1, 67, fr);
+            }
             for (i = 1; i < 4u; i++) {                   /* the same three divisions the scope has */
                 cv_rect(164 + (int32_t)i * 16, 65, 1, 65, T_GRID);
                 cv_rect(165, 64 + (int32_t)i * 22, 62, 1, T_GRID);
