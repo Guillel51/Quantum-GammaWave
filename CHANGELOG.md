@@ -1,3 +1,7 @@
+## v3.4.41 — fx: icono DIST original, ajustes CHORUS/SLICER, leyenda DELAY bajo el grafico y baseline confiable desde CI; ship.py detecta UI pixels y valida versiones
+
+fx: icono DIST original, ajustes CHORUS/SLICER, leyenda DELAY bajo el grafico y baseline confiable desde CI; ship.py detecta UI pixels y valida versiones
+
 ## v3.4.40 — temas oscuros: degradado de altura completa, superficies con tono (THERMAL), bisel 3D en cabeceras e iconos de motor, marcas min/max en knobs, NOISE MOVE TRK y margen de modulos
 
 temas oscuros: degradado de altura completa, superficies con tono (THERMAL), bisel 3D en cabeceras e iconos de motor, marcas min/max en knobs, NOISE MOVE TRK y margen de modulos
