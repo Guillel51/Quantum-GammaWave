@@ -75,3 +75,33 @@ rótulo de la suma de ADDTV (`SUM n/8` sigue en la cabecera), se simplificó el 
 
 - Mapa F1/F2 de VOICE: falta hueco en `ui (the rest)`.
 - Release conjunta de Fase 4, 5 y 6 con baseline de píxeles del runner.
+
+## Cierre mapa F1/F2 de VOICE (Fase 7)
+
+Mapa de vocales en `graph_voice`: `formant_show()` ubica las cinco anclas, el punto sólido es VOWEL, el
+punto de acento VOWEL2 y la línea con su punto medio es la transición que mezcla TALK; SHIFT y NASAL
+mueven los puntos vivos con los factores del motor. Reutiliza `formant_show`, `cv_rect`, `cv_line_t` y
+`ux_mix`; el espectro se angostó a 150 px para dejar el plano a la derecha.
+
+Para el espacio se movió `wt_chr_samp` y su `wchr_t` a `eng_wavetable.c` (junto a `wt_preview`, misma ley
+para página y motor) y se quitaron rótulos duplicados por las tarjetas: los grupos SUB/BODY/TOP bajo las
+barras de WHEEL y los valores del título de PHASE/LINE/CHAR y de TONE. No se tocaron las páginas de
+WTABLE, ni `gw_sum_wave`, ni caps/pisos.
+
+Medición del target verde, run `49803452439`, commit `22c0756f`:
+
+| Módulo | Antes | Ahora | Cap | Libre |
+|---|---:|---:|---:|---:|
+| `graph (the pages)` | 116 808 B | 116 292 B | 117 000 B | 708 B |
+| `ui (the rest)` | 132 644 B | 132 780 B | 132 800 B | 20 B |
+| `engines` | 27 940 B | 28 248 B | 28 300 B | 52 B |
+| Imagen | 578 488 B | 578 364 B | — | -124 B |
+| XIP libre | 5 132 B | 5 256 B | — | +124 B |
+| Alcance RAMTEXT | 8 208 B | 8 280 B | piso 8 192 B | +88 B |
+| RAM `.data+.bss` | 89 956 / 98 304 B | igual | — | 8 348 B |
+| RAMTEXT código | 3 940 / 5 988 B | igual | piso 8 192 B | 2 048 B |
+
+Se liberaron 516 B en `graph` y el mapa ocupó 444 B en `ui`; el neto es -124 B de imagen y +124 B XIP
+libre. `engines` declara el crecimiento medido `engines=840` en `target.yml`; el cap sigue en 28 300 B.
+`--allow-growth` de módulos y el margen gate: 0 fallos. Se actualizó `tests/xip_snapshot.json` con el ELF
+del run verde.

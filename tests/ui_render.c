@@ -1354,7 +1354,7 @@ static void setup(int s)
     case S_ADD_CH: eng(15); TSEL->p[P_X0] = 40; TSEL->p[P_X1] = 52; go_title("CHARACTER"); break;
     case S_WHE_P2: eng(7); TSEL->p[P_E4] = 2; TSEL->p[P_E7] = 2; go_title("EDIT 2"); break;
     case S_WHE_CH: eng(7); TSEL->p[P_X0] = 96; TSEL->p[P_X1] = 40; TSEL->p[P_MORPH] = 30; go_title("CHARACTER"); break;
-    case S_EDIT_SAMPLE: eng(5); go_title("EDIT 1"); break;   /* (JIANT: SAMPLE retired; VOICE in its place) */
+    case S_EDIT_SAMPLE: eng(5); TSEL->p[P_E1] = 64; TSEL->p[P_E2] = 64; go_title("EDIT 1"); break;   /* (JIANT: SAMPLE retired; VOICE in its place; (FASE 6/7) VOWEL2 and TALK apart so the map shows the transition) */
     case S_EDIT_GRAIN: eng(11); TSEL->p[P_E5] = 88; TSEL->p[P_E2] = 96; TSEL->p[P_E1] = 96; TSEL->p[P_E3] = 80; go_title("EDIT 2"); break;   /* (GRAIN retired:
                                    * NOISE's second page; (FASE 6/7) DENSE 88 and FREQ 96 so the sweep draws the
                                    * impulses and the shelf the new graph reads, not an empty floor */
