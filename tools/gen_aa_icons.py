@@ -234,6 +234,39 @@ def fitted_font(font_path, out_dir, names):
     return str(p), fixed
 
 
+# (v3.4.41) DIST'S OWN MINI GLYPH, BACK FROM THE HISTORY. v3.4.25 replaced the hand-drawn clipped wave
+# (cv_dist_mini, removed in 9a4a045f to pay the `ui` cap) with the font's thin function_signal_clip cell, which
+# reads as a stray squiggle in a 12 px card. The shape is restored here, in the generated cell, so it costs no
+# XIP: the same 12 x 12 cell, the same decoder, the same ink box. The rows are the original rects (quiet, rise,
+# flat lit crest, fall, quiet), centred exactly where cv_dist_mini put them.
+DIST_12 = (
+    "............",
+    "............",
+    "............",
+    ".....###....",
+    "....#####...",
+    "....#...#...",
+    "...#....#...",
+    "...#.....#..",
+    ".##......#..",
+    "..........#.",
+    "............",
+    "............",
+)
+
+
+def dist_cell(s):
+    """the restored DIST glyph as (nibbles, packed bytes) for an s x s cell; only 12 px has the drawing."""
+    if s != 12:
+        return None
+    v = [15 if DIST_12[y][x] == "#" else 0 for y in range(s) for x in range(s)]
+    b = bytearray((s * s + 1) // 2)
+    for i, a in enumerate(v):
+        if a:
+            b[i >> 1] |= a << (0 if i & 1 else 4)
+    return v, bytes(b)
+
+
 def ink_box(b, s):
     """(x0, y0, x1, y1) of the nonzero nibbles of an s x s cell (2 px a byte, high nibble first), x1 y1 past them"""
     xs, ys = [], []
@@ -294,7 +327,11 @@ def main():
         for n in subset:
             b, ink = ar.raster_icon(font if glyph_of[n] in mended else a.font, s, cps[glyph_of[n]], a.gamma)
             assert ink, f"{n} is empty at {s}px"
-            cells[s].append((n, [v for i in range(s * s) for v in (b[i >> 1] >> (0 if i & 1 else 4) & 15,)], b))
+            if n == "dist" and (own := dist_cell(s)):
+                v, b = own
+            else:
+                v = [v for i in range(s * s) for v in (b[i >> 1] >> (0 if i & 1 else 4) & 15,)]
+            cells[s].append((n, v, b))
     # one Huffman code for every cell of every size (one decoding table in RAM: gfx.c hc_lut)
     hc, packed = huff_pack([v for s in sizes for _, v, _ in cells[s]])
     packed = iter(packed)

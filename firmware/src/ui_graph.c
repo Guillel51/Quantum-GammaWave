@@ -793,10 +793,10 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
      * lifted the traces; 16 px on the last free rows (foot at graph_ht-4, the panel's own 3 px margin) leaves the
      * traces alone at every DEPTH. */
     /* (MINI FASE FX 2026-12-11) TWO ROWS LOWER: the owner's "bajar un poco más el mini icono" of CHORUS. The
-     * plate keeps its 16 px and its right margin; its foot now sits 2 px above the panel's rim, which is the
-     * same 2 px the other FX badges keep. */
-    fx_emblem(PANEL_X0 + PANEL_W - 20, graph_ht - 17, 16, 20 + (int32_t)type,   /* (v3.4.25) one row lower: the
-                                                                                 * mini icon of CHORUS, as asked */
+     * plate keeps its 16 px and its right margin; v3.4.41 lowers it one more row, so its foot sits 1 px above
+     * the panel's rim and still clears the sweeps at every DEPTH. */
+    fx_emblem(PANEL_X0 + PANEL_W - 20, graph_ht - 16, 16, 20 + (int32_t)type,   /* (v3.4.41) one row lower again:
+                                                                                 * the mini icon of CHORUS, as asked */
               (int32_t)clamp(46 + (int32_t)fx_vu[3] * 209 / 255, 0, 255));
 }
 /* (this phase) DETUNE, ON THE SAME PAGE, AS A DIFFERENT MOVEMENT. The part's voices sit k * DETUNE * 56 / 889 cents
@@ -1976,9 +1976,11 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
      * 112: the last two rows were painted over the border and the glyph read as cut. A 20 px plate at 91 ends on
      * 110, one row clear of the panel's foot, under the bus chips. */
     /* (MINI FASE FX 2026-12-11) A LITTLE SMALLER AND A LITTLE HIGHER: the owner's "reducir apenas y desplazarlo
-     * ligeramente hacia arriba" of the SLICER badge, on every page that draws it. 20 -> 18 px, two rows up; the
-     * right margin and the drawing are the same. */
-    fx_emblem(228 - 18 - 2, 89, 18, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));
+     * ligeramente hacia arriba" of the SLICER badge, on every page that draws it. 20 -> 18 px, two rows up;
+     * v3.4.41 takes it to 17 px and one row higher again, keeping the right margin and the drawing. */
+    fx_emblem(228 - 17 - 2, 88, 17, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));   /* (v3.4.41) a
+                                                                                                  * little smaller and
+                                                                                                  * a little higher */
     for (i = 0; i < NTRK + 1u; i++) {                   /* T1..T6, FX: in or not */
         int32_t x = 8 + 32 * (int32_t)i, on = song.g[G_SLT1 + i] != 0;
         uint16_t fill = on ? (mode == SL_OFF ? T_MID : c) : T_RAISE, ink = on ? T_INK : T_DIM;
@@ -6236,8 +6238,12 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
                                                          * moved the bead's top row up and down every frame (the
                                                          * page's own shimmer). Two-pixel steps read as the level it
                                                          * is; one-pixel ones read as noise. */
-        yl = clamp(cy - hb - (second ? pit * f / 220 : 0) + wob + jit, 4, graph_ht - 6);   /* the left lane */
-        yr = clamp(cy + hb + (second ? pit * f / 220 : 0) - wob + jit, 4, graph_ht - 6);   /* the right lane */
+        /* (v3.4.41) THE BEADS STOP ABOVE THE LEGEND. The caption row (SYNC/FREE + time + repeats)
+         * sits on the panel's foot below the room; with the old limit (graph_ht - 6) a lower-lane
+         * bead reached row 94 and its plate overlapped the caption text. The legend now lives in
+         * the extra rows below the 100 px graph, and the beads keep 20 px of clearance. */
+        yl = clamp(cy - hb - (second ? pit * f / 220 : 0) + wob + jit, 4, graph_ht - 20);   /* the left lane */
+        yr = clamp(cy + hb + (second ? pit * f / 220 : 0) - wob + jit, 4, graph_ht - 20);   /* the right lane */
         s = 3 + f / 200;                                /* perspective: the near beads read bigger */
         /* (MINI FASE FX 2026-12-07) NO LAMP POST. There was a 3 px tick under every bead, always at the centre:
          * it read as a post on the midline and not as the repeat's depth. The rib drawn below IS the bead's own
@@ -6286,7 +6292,7 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
     {
         char rb[26];
         int32_t g = clamp((int32_t)song.g[G_DTIME], 0, (int32_t)GP[G_DTIME].max);
-        int32_t yb = graph_ht - 12;
+        int32_t yb = graph_ht >= 100 ? graph_ht + 8 : graph_ht - 12;   /* (v3.4.41) legend below the room, not on its floor */
         cv_rect(x0, graph_ht - 15, vx - x0, 1, ux_mix(T_BG, T_MID, 20));
         str_cpy(rb, g < DT_FREE ? "SYNC " : "FREE ", sizeof rb);
         str_cat(rb, sizeof rb, N_DTIME[g]);

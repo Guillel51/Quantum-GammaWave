@@ -64,7 +64,8 @@ def bump(v):
 def used_versions(new):
     """A version that already has a tag or a release is spent: never reuse it."""
     tags = sh(["git", "tag", "--list", new]).stdout.strip()
-    return bool(tags)
+    remote = sh(["git", "ls-remote", "--tags", "origin", f"refs/tags/{new}"], check=False).stdout.strip()
+    return bool(tags or remote)
 
 
 def set_version(old, new):
@@ -78,9 +79,13 @@ def set_version(old, new):
 
 
 def stale_references(new):
-    """Anything still naming the previous version in the places a release reads."""
+    """Anything still naming the previous version in the places a release reads.
+
+    CHANGELOG.md is history and must keep the old headings; README.md and felucca.c are the live tree and
+    must name only the version being shipped.
+    """
     out = sh(["git", "grep", "-n", "-I", old_version_global(new), "--",
-              "README.md", "firmware/src/felucca.c", "CHANGELOG.md"], check=False).stdout.strip()
+              "README.md", "firmware/src/felucca.c"], check=False).stdout.strip()
     return out
 
 
@@ -171,7 +176,7 @@ def main():
         set_version(old, new)
     changelog(new, a.note)
     if stale := stale_references(new):
-        print("ship: references to the previous version that a release still reads:\n" + stale)
+        raise SystemExit("ship: the tree still names the previous version; fix these before publishing:\n" + stale)
 
     files = ["CHANGELOG.md"] + ([] if a.no_bump else ["firmware/src/felucca.c", "README.md"])
     commit(f"{new}: {a.note.splitlines()[0]}\n\n{a.note.strip()}", files)
@@ -182,8 +187,10 @@ def main():
         return
 
     green, out = wait_ci()
-    if not green and "UI pixels" in out:
-        print("ship: the only red is UI pixels -- the runner has not drawn this commit yet; adopting its baseline")
+    # (v3.4.41) ci_loop keeps the summary line (not the per-frame noise); accept the old spelling too.
+    if not green and ("UI pixels" in out or "ui pixels:" in out.lower()):
+        print("ship: the only red is UI pixels -- the runner has not drawn this commit yet; adopting its baseline"
+              + ("" if a.accept_mass else " (pass --accept-mass when the change really moves most frames)"))
         if adopt_baseline(a.accept_mass):
             commit(f"pixels: the baseline the runner draws for {new}\n\nThe drawing moved: this list is what "
                    f"'host tests' produced on ubuntu-24.04 for this commit, stamped with its run and renderer.",

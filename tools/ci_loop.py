@@ -115,7 +115,14 @@ def interesting(text, limit=12):
         if ("error:" in low or "fail:" in low or "##[error]" in low or "traceback" in low
                 or "assertionerror" in low or "not ok" in low):
             line = ln.split(" ", 2)[-1] if ln[:1].isdigit() else ln
-            out.append(line.rstrip()[:220])
+            line = line.rstrip()[:220]
+            # (v3.4.41) the UI baseline prints one line per moved frame, then the summary; a tail of 12
+            # ``ui pixels: NAME changed`` lines hid the summary and ship.py could not tell a pixel re-base
+            # from a real host failure. Keep the summary and drop the per-frame noise.
+            if "ui pixels:" in line.lower() and "changed," not in line.lower():
+                continue
+            if line not in out:
+                out.append(line)
     return out[-limit:]
 
 
