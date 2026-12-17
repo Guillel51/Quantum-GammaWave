@@ -13,6 +13,29 @@
  * held length as TIE steps (rec_note, rec_hold, rec_release). With the ARP on, the notes the arp
  * plays are recorded, not the keys held (what plays back is what was heard). A key or MIDI note plays a
  * chord when the track's CHRD is on (chord.c): its notes go through the same input as so many keys. */
+static uint32_t step_dur(const step_t *s)
+{
+    return ((uint32_t)s->flags >> SF_DUR_SH) & 7u | (s->flags & SF_DUR_HI ? 8u : 0u);
+}
+static void step_set_dur(step_t *s, uint32_t d)
+{
+    s->flags = (uint8_t)((s->flags & ~SF_DUR) | ((d & 7u) << SF_DUR_SH) | (d & 8u ? SF_DUR_HI : 0u));
+}
+static __attribute__((noinline)) int32_t st_micro(const step_t *s)
+{
+    return ((int32_t)(int8_t)(s->cwhen & 0xF0u) >> 3) + (int32_t)(s->ctime >> 7);
+}
+static __attribute__((noinline)) void st_micro_set(step_t *s, int32_t m)
+{
+    uint32_t u = (uint32_t)m;
+    s->cwhen = (uint8_t)((s->cwhen & 15u) | (((u >> 1) & 15u) << 4));
+    s->ctime = (uint8_t)((s->ctime & 127u) | ((u & 1u) << 7));
+}
+#define ST_MICRO(s) st_micro(s)
+#define ST_MICRO_SET(s, m) st_micro_set((s), (m))
+static uint32_t step_chance(const step_t *s) { return !s->probability ? 100u : s->probability <= 100u ? s->probability : 0u; }
+static void step_set_chance(step_t *s, uint32_t chance) { s->probability = (uint8_t)(chance >= 100u ? 0u : chance ? chance : 101u); }
+
 static const uint16_t SCALE_MASK[] = {
     0xFFF,                                   /* CHR */
     (1 << 0) | (1 << 2) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 11),   /* MAJ */

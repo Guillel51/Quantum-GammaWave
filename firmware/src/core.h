@@ -834,14 +834,6 @@ typedef struct {                 /* acid-style step: up to 4 notes (POLY), time,
 #define SF_DUR_SH 5                      /* bits 5..7: the low three */
 #define SF_DUR_HI 0x04u                  /* bit 2: the high one */
 #define SF_DUR (0xE0u | SF_DUR_HI)
-static uint32_t step_dur(const step_t *s)
-{
-    return ((uint32_t)s->flags >> SF_DUR_SH) & 7u | (s->flags & SF_DUR_HI ? 8u : 0u);
-}
-static void step_set_dur(step_t *s, uint32_t d)
-{
-    s->flags = (uint8_t)((s->flags & ~SF_DUR) | ((d & 7u) << SF_DUR_SH) | (d & 8u ? SF_DUR_HI : 0u));
-}
 #define ST_DUR(s) step_dur(s)
 #define ST_DUR_SET(s, d) step_set_dur((s), (d))
 /* (0.6.82) WHEN a component plays: ALWAYS, on odd loops (1:2), on even loops (2:2), SKIP (kept, not played) */
@@ -856,18 +848,6 @@ enum { EV_ALWAYS, EV_1_2, EV_2_2, EV_SKIP, EV_1_3, EV_2_3, EV_3_3, EV_1_4, EV_2_
  * other field used. An old project (bit 7 = 0) reads as 2 * old value, so its timing is unchanged: old +4/16 is
  * +8/32, old -8/16 is -16/32. New recordings keep the extra half-step of resolution. seq.c: late by a queue,
  * early by ending the step before it that much sooner. */
-static __attribute__((noinline)) int32_t st_micro(const step_t *s)
-{
-    return ((int32_t)(int8_t)(s->cwhen & 0xF0u) >> 3) + (int32_t)(s->ctime >> 7);
-}
-static __attribute__((noinline)) void st_micro_set(step_t *s, int32_t m)
-{
-    uint32_t u = (uint32_t)m;
-    s->cwhen = (uint8_t)((s->cwhen & 15u) | (((u >> 1) & 15u) << 4));
-    s->ctime = (uint8_t)((s->ctime & 127u) | ((u & 1u) << 7));
-}
-#define ST_MICRO(s) st_micro(s)
-#define ST_MICRO_SET(s, m) st_micro_set((s), (m))
 #define CT_DIV(s) ((uint32_t)(s)->ctime & 7u)
 #define CT_LEN(s) (((uint32_t)(s)->ctime >> 3) & 15u)
 #define CT_NDIV 6u
@@ -917,8 +897,6 @@ typedef struct {                 /* a step as formats 1..4 (projects to FUN4) st
 } step8_t;
 
 /* Probability keeps zero-initialized and legacy patterns at 100%. */
-static uint32_t step_chance(const step_t *s) { return !s->probability ? 100u : s->probability <= 100u ? s->probability : 0u; }
-static void step_set_chance(step_t *s, uint32_t chance) { s->probability = (uint8_t)(chance >= 100u ? 0u : chance ? chance : 101u); }
 /* RATCH: a NOTE step plays its notes and hits this many times (1..4), in equal parts of the step; every older
  * pattern holds 0 there, x1 */
 static uint32_t step_ratchet(const step_t *s) { return ((s->flags & SF_RATCH) >> SF_RATCH_SH) + 1u; }
