@@ -149,6 +149,7 @@ static struct {
     uint8_t rx_pend;             /* EP1 OUT packet seen, not yet taken (the MIDI ring was too full) */
     volatile uint8_t uboot_req;
     volatile uint8_t ota_req;    /* F0 22 24 35 7F F7: M-UPGRADE upgrade command (FELUCCA_OTA) */
+    volatile uint8_t subms6;     /* (ETAPA 2) fractional ms, 6 bits, in the struct's tail padding */
 } usb;
 
 #if FELUCCA_OTA
@@ -174,7 +175,6 @@ static uint32_t midi_in_q[MQ], midi_out_q[MQ];
 static uint32_t midi_in_ms[MQ];
 static uint8_t midi_in_source[MQ];                    /* (ETAPA 2) low 2 bits: 1 USB, 2 TRS; high 6: fractional ms, 0..63 */
 static volatile uint32_t fm1_ms;                    /* also declared by core.h; parser-only host tests */
-static volatile uint16_t fm1_subms;                 /* (ETAPA 2) fractional ms, 0..255 (main.c t5_ms_account) */
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
 static volatile uint8_t midi_in_overflow;               /* audio ISR discards a broken stream and releases notes */
 
@@ -214,7 +214,7 @@ static int midi_enqueue(uint32_t pkt, uint32_t source)
     }
     midi_in_q[at] = pkt;
     midi_in_ms[at] = fm1_ms;
-    midi_in_source[at] = (uint8_t)((source & 3u) | ((fm1_subms >> 2) << 2));
+    midi_in_source[at] = (uint8_t)((source & 3u) | (usb.subms6 << 2));
     RING_PUBLISH();
     mi_w++;
     return 1;

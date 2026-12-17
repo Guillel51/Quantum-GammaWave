@@ -856,7 +856,7 @@ enum { EV_ALWAYS, EV_1_2, EV_2_2, EV_SKIP, EV_1_3, EV_2_3, EV_3_3, EV_1_4, EV_2_
  * other field used. An old project (bit 7 = 0) reads as 2 * old value, so its timing is unchanged: old +4/16 is
  * +8/32, old -8/16 is -16/32. New recordings keep the extra half-step of resolution. seq.c: late by a queue,
  * early by ending the step before it that much sooner. */
-#define ST_MICRO(s) (((int32_t)(int8_t)(s)->cwhen >> 4) * 2 + (int32_t)(((s)->ctime >> 7) & 1u))
+#define ST_MICRO(s) (((int32_t)(int8_t)((s)->cwhen & 0xF0u) >> 3) + (int32_t)((s)->ctime >> 7))
 #define ST_MICRO_SET(s, m) do { \
     uint32_t _m = (uint32_t)(m); \
     (s)->cwhen = (uint8_t)(((s)->cwhen & 15u) | (((_m >> 1) & 15u) << 4)); \
@@ -1234,7 +1234,6 @@ void gfx_forget(void);
 void formant_show(int32_t pos, int32_t *f, int32_t *b);
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */
 static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIMER5 ISR in main.c) */
-static volatile uint16_t fm1_subms;  /* (ETAPA 2) the fractional millisecond, 0..255 (TIMER5 ISR in main.c) */
 /* boot-loop guard (main.c): two boots in a row that die in the first 30 s -> UBOOT */
 #define BOOTGUARD_MAGIC 0x42475244u
 struct { uint32_t magic, failed, pending; } bootguard __attribute__((section(".noinit")));

@@ -38,9 +38,9 @@ static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
         acc -= 1000u * FM1_TICKS_PER_US;
         fm1_ms++;
     }
-    {   /* acc is 0..23999 ticks: 256/24000 ~= 175/16384 */
-        uint32_t v = (acc * 175u) >> 14;
-        fm1_subms = v > 255u ? 255u : (uint16_t)v;
+    {   /* acc is 0..23999 ticks: 64/24000 ~= 175/65536 */
+        uint32_t v = (acc * 175u) >> 16;
+        usb.subms6 = v > 63u ? 63u : (uint8_t)v;
     }
 }
 /* one row of the switch matrix and one LED line per tick (fm1_input_tick, hal/) */

@@ -179,8 +179,10 @@ static volatile struct {
     int8_t enc_sub[FM1_NENC];    /* net transitions since the last rest state */
     int16_t enc_steps[FM1_NENC]; /* + = clockwise */
     int8_t enc_dir[FM1_NENC];    /* the last click's direction, and its frame */
-    uint32_t enc_dfr[FM1_NENC];
-    uint32_t frames;
+    uint16_t enc_dfr[FM1_NENC];  /* (ETAPA 2) 16 bits: the detent window is 20 frames; wraps harmlessly */
+    uint16_t frames;             /* (ETAPA 2) 16 bits, same wrap; keeps the struct at its old size */
+    uint16_t input_age;          /* (ETAPA 2) samples since the event arrived */
+    uint16_t _pad[7];            /* keeps fm1_in at 304 B so the BSS layout and offsets do not move */
 } fm1_in;
 static uint8_t fm1_led[FM1_NCOL];
 static uint8_t fm1_led_dim[FM1_NCOL];
@@ -381,7 +383,7 @@ static void fm1__frame(void)
             fm1_in_stat.enc_moves[e]++;
         } else {                                   /* two states in one sample: a fast turn, the way it */
             int32_t d = *sub > 0 ? 1 : *sub < 0 ? -1 : /* was going (on the detent: a click of the last */
-                        (uint32_t)(fm1_in.frames - fm1_in.enc_dfr[e]) <= FM1_ENC_GO ? fm1_in.enc_dir[e] : 0;
+                        (uint16_t)(fm1_in.frames - fm1_in.enc_dfr[e]) <= FM1_ENC_GO ? fm1_in.enc_dir[e] : 0;
             fm1_in_stat.enc_lost[e]++;             /* FM1_ENC_GO frames, else nothing) */
             *sub = (int8_t)(*sub + 2 * d);
         }

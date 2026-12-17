@@ -840,7 +840,6 @@ static int st_add_note(step_t *s, uint32_t note)
  * edge in fm1_in.note_t0 (TIMER4 ticks); MIDI keeps the fractional millisecond in midi_in_source (6 bits).
  * rec_note/rec_release subtract it from seq_pos, so the recorded place is the arrival, not the block that
  * happened to process it. Zero for sequencer/arp notes and for host tests without a clock. */
-static uint32_t input_age;
 #ifdef FM1_INPUT_NOW
 static __attribute__((noinline)) uint32_t key_age(uint32_t t0)
 {
@@ -852,7 +851,7 @@ static __attribute__((noinline)) uint32_t key_age(uint32_t t0)
 #endif
 static __attribute__((noinline)) uint32_t midi_age(uint32_t ms, uint32_t frac)
 {
-    uint32_t d = (fm1_ms * 64u + (fm1_subms >> 2)) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
+    uint32_t d = (fm1_ms * 64u + usb.subms6) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
     if (d > 100u * 64u)
         return 0u;
     return d * 441u / 640u;                         /* 1/64 ms -> 44.1 kHz samples */
@@ -866,7 +865,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
     int32_t mic = 0;
     step_t *s;
     if (t->seq_pos < 0x7FFFFFFFu)
-        gp -= (int32_t)input_age;
+        gp -= (int32_t)fm1_in.input_age;
     uint32_t next = t->seq_pos < 0x7FFFFFFFu && gp > (int32_t)(sl / 2u);
     if (next)
         idx = (idx + 1u) % len;
@@ -981,7 +980,7 @@ static void rec_release(track_t *t, uint32_t note)
     uint32_t i, k = 0;
     int32_t gp = (int32_t)t->seq_pos - (int32_t)t->ext;
     if (t->seq_pos < 0x7FFFFFFFu)
-        gp -= (int32_t)input_age;
+        gp -= (int32_t)fm1_in.input_age;
     for (i = 0; i < t->rh_n; i++)
         if (t->rh_note[i] != note)
             t->rh_note[k++] = t->rh_note[i];
@@ -1231,7 +1230,7 @@ static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch, k;
     uint32_t lay, fx;
-    input_age = 0;
+    fm1_in.input_age = 0;
     keys_strum(CTL);                              /* (0.6.81) the chords' strums */
     ch = cur ^ kb_prev;                           /* keys also sound while entering steps */
     if (!ch)
@@ -1270,11 +1269,11 @@ static void keyboard_block(void)
             if (kb_note[k] == KB_SILENT)
                 continue;
 #ifdef FM1_INPUT_NOW
-            input_age = key_age(fm1_in.note_t0[k]);
+            fm1_in.input_age = (uint16_t)key_age(fm1_in.note_t0[k]);
 #endif
             key_on(k, &trk[kb_trk[k]]);
             fm1_in.note_t0[k] = 0;
-            input_age = 0;
+            fm1_in.input_age = 0;
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
 #endif
@@ -1287,11 +1286,11 @@ static void keyboard_block(void)
             if (kb_note[k] == KB_SILENT)
                 continue;
 #ifdef FM1_INPUT_NOW
-            input_age = key_age(fm1_in.note_t0[k]);
+            fm1_in.input_age = (uint16_t)key_age(fm1_in.note_t0[k]);
 #endif
             key_off(k, &trk[kb_trk[k] % NTRK]);
             fm1_in.note_t0[k] = 0;
-            input_age = 0;
+            fm1_in.input_age = 0;
         }
     }
     kb_prev = cur;
@@ -2267,7 +2266,7 @@ static __attribute__((noinline)) void trk_preset_changed(track_t *t, uint32_t i,
 static __attribute__((noinline)) void events_block(uint32_t n)
 {
     uint32_t i, pr, fo, seq_n = n;
-    input_age = 0;
+    fm1_in.input_age = 0;
     voice_defer_flush();                            /* (FASE 1) the notes the key scan kept while core 1 was working */
     uint32_t clock_mode = (uint32_t)song.g[G_CLOCK];
     if (midi_clock.mode != clock_mode) {
@@ -2363,9 +2362,9 @@ static __attribute__((noinline)) void events_block(uint32_t n)
                     midi_clock_transport(status, ms);
             }
         } else {
-            input_age = midi_age(ms, frac);
+            fm1_in.input_age = (uint16_t)midi_age(ms, frac);
             midi_event(st, ch, d1, d2);
-            input_age = 0;
+            fm1_in.input_age = 0;
         }
     }
     if (clock_mode) {
