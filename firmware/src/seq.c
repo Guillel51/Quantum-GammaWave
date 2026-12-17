@@ -846,15 +846,16 @@ static __attribute__((noinline)) uint32_t key_age(uint32_t t0)
     uint32_t d;
     if (!t0 || (d = fm1_ticks() - t0) > 100u * 1000u * FM1_TICKS_PER_US)
         return 0u;
-    return d * 147u / 80000u;                       /* 24 MHz ticks -> 44.1 kHz samples (100 ms max) */
+    return (d * 963u) >> 19;                        /* 24 MHz ticks -> 44.1 kHz samples (100 ms max) */
 }
 #endif
+#define IN_AGE (*(uint16_t *)(void *)&fm1_in.input_age)
 static __attribute__((noinline)) uint32_t midi_age(uint32_t ms, uint32_t frac)
 {
     uint32_t d = (fm1_ms * 64u + fm1_in.subms6) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
     if (d > 100u * 64u)
         return 0u;
-    return d * 441u / 640u;                         /* 1/64 ms -> 44.1 kHz samples */
+    return (d * 1411u) >> 11;                       /* 1/64 ms -> 44.1 kHz samples */
 }
 
 static void rec_note(track_t *t, uint32_t note, uint32_t vel)
@@ -864,13 +865,14 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
     int32_t gp = (int32_t)t->seq_pos - (int32_t)t->ext;   /* (0.6.88: from the step's place; an early one began before) */
     int32_t mic = 0;
     step_t *s;
-    if (t->seq_pos < 0x7FFFFFFFu)
-        gp -= (int32_t)fm1_in.input_age;
-    uint32_t next = t->seq_pos < 0x7FFFFFFFu && gp > (int32_t)(sl / 2u);
+    uint32_t live = t->seq_pos < 0x7FFFFFFFu;
+    if (live)
+        gp -= (int32_t)IN_AGE;
+    uint32_t next = live && gp > (int32_t)(sl / 2u);
     if (next)
         idx = (idx + 1u) % len;
     s = &t->step[seq_src(t, idx)];
-    if (t->seq_pos < 0x7FFFFFFFu && t->p[P_HRQ] < 127) {   /* (0.6.88) REC Q under 100 %: where it was played, kept */
+    if (live && t->p[P_HRQ] < 127) {   /* (0.6.88) REC Q under 100 %: where it was played, kept */
         int32_t off = next ? gp - (int32_t)sl : gp, l = (int32_t)(next ? step_samples(t, period, idx) : sl);
         mic = (off * 32 + (off < 0 ? -l / 2 : l / 2)) / (l ? l : 1);   /* (thirty-seconds of the step, rounded) */
         mic = clamp(mic * (127 - clamp(t->p[P_HRQ], 0, 127)) / 127, -16, 15);
@@ -980,7 +982,7 @@ static void rec_release(track_t *t, uint32_t note)
     uint32_t i, k = 0;
     int32_t gp = (int32_t)t->seq_pos - (int32_t)t->ext;
     if (t->seq_pos < 0x7FFFFFFFu)
-        gp -= (int32_t)fm1_in.input_age;
+        gp -= (int32_t)IN_AGE;
     for (i = 0; i < t->rh_n; i++)
         if (t->rh_note[i] != note)
             t->rh_note[k++] = t->rh_note[i];
@@ -1230,7 +1232,7 @@ static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch, k;
     uint32_t lay, fx;
-    fm1_in.input_age = 0;
+    IN_AGE = 0;
     keys_strum(CTL);                              /* (0.6.81) the chords' strums */
     ch = cur ^ kb_prev;                           /* keys also sound while entering steps */
     if (!ch)
@@ -1247,6 +1249,9 @@ static void keyboard_block(void)
     for (k = 0; k < 27u; k++) {
         if (!((ch >> k) & 1u))
             continue;
+#ifdef FM1_INPUT_NOW
+        IN_AGE = (uint16_t)key_age(fm1_in.note_t0[k]);
+#endif
         if ((cur >> k) & 1u) {                    /* the selected track; the key-up goes to the same one */
             kb_trk[k] = song.sel;
             if (kb_asleep) {                      /* (SCREEN OFF: the wake press is swallowed) */
@@ -1268,12 +1273,9 @@ static void keyboard_block(void)
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
             if (kb_note[k] == KB_SILENT)
                 continue;
-#ifdef FM1_INPUT_NOW
-            fm1_in.input_age = (uint16_t)key_age(fm1_in.note_t0[k]);
-#endif
             key_on(k, &trk[kb_trk[k]]);
             fm1_in.note_t0[k] = 0;
-            fm1_in.input_age = 0;
+            IN_AGE = 0;
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
 #endif
@@ -1285,14 +1287,12 @@ static void keyboard_block(void)
             }
             if (kb_note[k] == KB_SILENT)
                 continue;
-#ifdef FM1_INPUT_NOW
-            fm1_in.input_age = (uint16_t)key_age(fm1_in.note_t0[k]);
-#endif
             key_off(k, &trk[kb_trk[k] % NTRK]);
             fm1_in.note_t0[k] = 0;
-            fm1_in.input_age = 0;
+            IN_AGE = 0;
         }
     }
+    IN_AGE = 0;
     kb_prev = cur;
 }
 
@@ -2266,7 +2266,7 @@ static __attribute__((noinline)) void trk_preset_changed(track_t *t, uint32_t i,
 static __attribute__((noinline)) void events_block(uint32_t n)
 {
     uint32_t i, pr, fo, seq_n = n;
-    fm1_in.input_age = 0;
+    IN_AGE = 0;
     voice_defer_flush();                            /* (FASE 1) the notes the key scan kept while core 1 was working */
     uint32_t clock_mode = (uint32_t)song.g[G_CLOCK];
     if (midi_clock.mode != clock_mode) {
@@ -2362,9 +2362,9 @@ static __attribute__((noinline)) void events_block(uint32_t n)
                     midi_clock_transport(status, ms);
             }
         } else {
-            fm1_in.input_age = (uint16_t)midi_age(ms, frac);
+            IN_AGE = (uint16_t)midi_age(ms, frac);
             midi_event(st, ch, d1, d2);
-            fm1_in.input_age = 0;
+            IN_AGE = 0;
         }
     }
     if (clock_mode) {

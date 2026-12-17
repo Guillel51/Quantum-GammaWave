@@ -297,7 +297,7 @@ static void fm1__key(uint32_t id, uint32_t closed)
     }
     if (!on && note && *c == 0u)
         fm1_in.note_t0[id - 14u] = FM1_INPUT_NOW();
-    if (on && note && *c == 0u && !fm1_in.note_t0[id - 14u])
+    if (on && note && *c == 0u)
         fm1_in.note_t0[id - 14u] = FM1_INPUT_NOW();
     if (++*c < (on ? FM1_DEB_RELEASE : FM1_DEB_PRESS))
         return;

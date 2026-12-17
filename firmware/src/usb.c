@@ -213,7 +213,11 @@ static int midi_enqueue(uint32_t pkt, uint32_t source)
     }
     midi_in_q[at] = pkt;
     midi_in_ms[at] = fm1_ms;
+#ifdef FELUCCA_LOADER
+    midi_in_source[at] = (uint8_t)(source & 3u);
+#else
     midi_in_source[at] = (uint8_t)((source & 3u) | (fm1_in.subms6 << 2));
+#endif
     RING_PUBLISH();
     mi_w++;
     return 1;

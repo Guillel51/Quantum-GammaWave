@@ -856,12 +856,18 @@ enum { EV_ALWAYS, EV_1_2, EV_2_2, EV_SKIP, EV_1_3, EV_2_3, EV_3_3, EV_1_4, EV_2_
  * other field used. An old project (bit 7 = 0) reads as 2 * old value, so its timing is unchanged: old +4/16 is
  * +8/32, old -8/16 is -16/32. New recordings keep the extra half-step of resolution. seq.c: late by a queue,
  * early by ending the step before it that much sooner. */
-#define ST_MICRO(s) (((int32_t)(int8_t)((s)->cwhen & 0xF0u) >> 3) + (int32_t)((s)->ctime >> 7))
-#define ST_MICRO_SET(s, m) do { \
-    uint32_t _m = (uint32_t)(m); \
-    (s)->cwhen = (uint8_t)(((s)->cwhen & 15u) | (((_m >> 1) & 15u) << 4)); \
-    (s)->ctime = (uint8_t)(((s)->ctime & 127u) | ((_m & 1u) << 7)); \
-} while (0)
+static __attribute__((noinline)) int32_t st_micro(const step_t *s)
+{
+    return ((int32_t)(int8_t)(s->cwhen & 0xF0u) >> 3) + (int32_t)(s->ctime >> 7);
+}
+static __attribute__((noinline)) void st_micro_set(step_t *s, int32_t m)
+{
+    uint32_t u = (uint32_t)m;
+    s->cwhen = (uint8_t)((s->cwhen & 15u) | (((u >> 1) & 15u) << 4));
+    s->ctime = (uint8_t)((s->ctime & 127u) | ((u & 1u) << 7));
+}
+#define ST_MICRO(s) st_micro(s)
+#define ST_MICRO_SET(s, m) st_micro_set((s), (m))
 #define CT_DIV(s) ((uint32_t)(s)->ctime & 7u)
 #define CT_LEN(s) (((uint32_t)(s)->ctime >> 3) & 15u)
 #define CT_NDIV 6u
