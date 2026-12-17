@@ -1,3 +1,7 @@
+## v3.4.48 — FASE 4/10: optimizacion transversal de CPU y arquitectura grafica compartida; auditoria de 10 motores, curvas de filtro/envolvente y tintas sin recalculo, separacion audio/UI, mediciones AC791N y baselines
+
+FASE 4/10: optimizacion transversal de CPU y arquitectura grafica compartida; auditoria de 10 motores, curvas de filtro/envolvente y tintas sin recalculo, separacion audio/UI, mediciones AC791N y baselines
+
 ## v3.4.47 — FASE 3/10: optimiza iconos, fuentes y PNG sin perder calidad; audita pantallas, paletas y bateria
 
 FASE 3/10: optimiza iconos, fuentes y PNG sin perder calidad; audita pantallas, paletas y bateria
