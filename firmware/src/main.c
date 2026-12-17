@@ -164,7 +164,7 @@ static void crash_page(const fm1_crash_t *c)
 {
     char b[64];
     char *d;
-    uint32_t y = 6u, u, us, s, ss;                    /* u: fm1_stk_report's unused first output */
+    uint32_t y = 6u;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
     /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
      * any ELF: the addresses fell between instructions of the one CI built, so the firmware on the unit was not that
@@ -189,17 +189,8 @@ static void crash_page(const fm1_crash_t *c)
         crl(b, y); y += 18u;
         af(b, "RETS ", c->rets, CR_HEX);
         crl(b, y); y += 18u;
-        d = af(b, "EMU ", c->emu, CR_HEX); af(d, " DBG ", c->dbg, CR_HEX);
-        crl(b, y); y += 18u;
         if (c->sp) af(b, "SP   ", c->sp, CR_HEX);
         else { d = ap(b, "SP   "); ap(d, "-"); }
-        crl(b, y); y += 18u;
-        fm1_stk_report(&u, &us, &s, &ss);
-        d = af(b, "STK ", s, CR_DEC); d = ap(d, "/"); d = af(d, "", ss, CR_DEC);
-        d = af(d, "  USED ", ss ? (s * 100u) / ss : 0u, CR_DEC); ap(d, "%");
-        crl(b, y); y += 18u;
-        d = af(b, "BOOT ", c->count, CR_DEC); d = af(d, "  UP ", c->uptime_ms / 1000, CR_DEC);
-        d = ap(d, "s E"); api(d, (int32_t)c->early);
         crl(b, y); y += 18u;
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
