@@ -535,8 +535,8 @@ static void e0_chunk(void)
     fm1_usb_ep0_send(ep0buf, n);
     usb.e0_src += n;
     usb.e0_left = (uint16_t)(usb.e0_left - n);
-    last = usb.e0_left == 0 && !(n == 64u && usb.e0_zlp);
-    if (usb.e0_left == 0 && n == 64u)
+    last = usb.e0_left == 0 && n != 64u;
+    if (n == 64u && usb.e0_left == 0)
         usb.e0_zlp = 0;
     sie_wr(S_INDEX, 0);
     sie_wr(S_CSR0, last ? 0x0A : 0x02);

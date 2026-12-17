@@ -1844,27 +1844,6 @@ static uint16_t spl_wash(uint32_t prog, int32_t ys)
         return T_BG;
     return ux_mix(T_BG, heat_col(10 + i * 26 / 62), 6 + f);
 }
-/* a nebula: an ellipse of dithered cloud whose density falls off to the sky at its rim, each row
- * mixed ON that row's wash. A rectangular dither (the first cut) leaves four straight edges. */
-static void spl_cloud(uint32_t prog, int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t heat,
-                      int32_t a, int32_t pct, int32_t seed)
-{
-    static const uint8_t BAY[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
-    int32_t x, y, nx, ny, q, k;
-    for (y = cy - ry; y <= cy + ry; y++) {
-        uint16_t bg = spl_wash(prog, y), c = ux_mix(bg, heat, a);
-        ny = (y - cy) * 256 / ry;
-        for (x = cx - rx; x <= cx + rx; x++) {
-            nx = (x - cx) * 256 / rx;
-            q = nx * nx + ny * ny;
-            if (q >= 65536)
-                continue;
-            k = (int32_t)BAY[((y + seed) & 3) * 4 + ((x + seed) & 3)];
-            if (k * 100 / 16 < pct * (65536 - q) / 65536)
-                cv_pset(x, y, c);
-        }
-    }
-}
 static uint32_t spl_ms = SPL_WRITE;                  /* (FASE 5) the last ms the art was written at, so a whole
                                                      * draw (draw_splash) and the boot's own frame agree */
 static void splash_sig(uint32_t prog, uint32_t ms)
@@ -1904,11 +1883,6 @@ static void splash_sig(uint32_t prog, uint32_t ms)
     /* (progress bars removed, nebula effects continue below) */
     /* 2. NEBULAE: three soft elliptical clouds, wider and brighter as the sky comes up, each row
      * mixed on its own wash so they never show an edge */
-    if (!mono) {
-        spl_cloud(prog, 52, 26, 46, 13, heat_col(60), 22 + (int32_t)prog / 22, 34, 3);
-        spl_cloud(prog, 150, 18, 52, 11, heat_col(180), 20 + (int32_t)prog / 26, 30, 9);
-        spl_cloud(prog, 118, 74, 74, 15, heat_col(20), 18 + (int32_t)prog / 30, 26, 6);
-    }
     /* 3. FORTY STARS, three depths: the near ones bigger and brighter, each layer drifting at its own
      * speed; one in five wears a cross of light. */
     for (i = 0; i < 40; i++) {
@@ -1923,35 +1897,6 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         cv_pset(sx, sy, sc);
         if (sz > 1)
             cv_pset(sx + 1, sy, ux_mix(T_BG, sc, 70));
-        if ((h & 7u) == 1u) {                          /* the cross */
-            cv_pset(sx - 1, sy, ux_mix(T_BG, sc, 60));
-            cv_pset(sx + 1, sy, ux_mix(T_BG, sc, 60));
-            cv_pset(sx, sy - 1, ux_mix(T_BG, sc, 60));
-            cv_pset(sx, sy + 1, ux_mix(T_BG, sc, 60));
-        }
-    }
-    /* (FASE 5) THE ART'S DUST: twelve motes drifting across the field at three speeds, so the sky has
-     * something between the stars that the eye can follow. A pure function of drv: no pool, no state. */
-    for (i = 0; i < 12; i++) {
-        uint32_t h = spl_hash((uint32_t)i * 131u + 11u);
-        int32_t span = 228;
-        int32_t dx = 6 + (int32_t)(((h % (uint32_t)span) + drv * (1u + (h >> 9) % 3u) / 9u) % (uint32_t)span);
-        int32_t dy = 8 + (int32_t)((h >> 14) % 100u);
-        cv_pset(dx, dy, ux_mix(T_BG, mono ? T_DIM : bg_col(90 + (int32_t)((h >> 20) & 60)),
-                               40 + (int32_t)((h >> 26) & 30)));
-        if (h & 1u)
-            cv_pset(dx, dy + 1, ux_mix(T_BG, mono ? T_DIM : bg_col(70), 28));
-    }
-    {   /* (FASE 5) AND A SHOOTING STAR: one every 1900 ms of the art's clock, 700 ms of flight, its head
-         * brighter than its tail. It is the one mark on the screen that reads as time passing. */
-        uint32_t cc = live % 1900u;
-        if (prog >= 200u && cc < 700u) {
-            int32_t t = (int32_t)cc, k;
-            int32_t hx = 30 + t * 186 / 700, hy = 14 + t * 42 / 700;
-            for (k = 0; k < 10; k++)
-                cv_pset(hx - k * 2, hy - k / 2,
-                        ux_mix(T_BG, mono ? T_TEXT : bg_col(235), 210 - k * 21));
-        }
     }
     /* 4. THE NAME, in the QG block letters: QUANTUM large, GAMMAWAVE under it a size down, both rising
      * into place letter by letter. This is the splash's typography: 3 px strokes on a 240 px panel. */
@@ -1988,15 +1933,6 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         if (prog < 256u)
             cv_rect(60 + w - 1, 55, 2, 3, mono ? T_TEXT : T_ACCENT);
     }
-    {   /* the pulse: a bright bar sweeping the rail, once the name is whole */
-        int32_t ph = (int32_t)prog - 210;
-        if (ph > 0) {
-            int32_t px = 60 + (ph * 120 / 46);
-            if (px < 180)
-                for (i = 0; i < 5; i++)
-                    cv_rect(px - i * 2, 56, 1, 1, ux_mix(card, mono ? T_TEXT : bg_col(230), 200 - i * 34));
-        }
-    }
     /* 6. THE PLANET: HOME's own world, opening. A shaded disc with a ring and two moons, it grows from
      * 3 px to 18 as the boot completes -- the protagonist of the screen, the same body HOME draws --
      * and its ring turns. Behind it, the light of the star it will be. */
@@ -2016,14 +1952,6 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         gw_disc(px - pr / 3, py - pr / 3, pr / 2, bg_col(170 + (int32_t)prog / 6));
         // Terminator line
         cv_rect(px - pr / 2, py + pr / 3, pr, 1, bg_col(90));
-        // Subtle surface details - small pits/craters
-        for (k = 0; k < 6; k++) {
-            int32_t cx = px + (pr / 4 * bg_sin((uint32_t)(k * 10000 + drv * 37) & 0xFFFF) >> 15);
-            int32_t cy = py + (pr / 4 * bg_sin((uint32_t)(k * 13000 + drv * 23) & 0xFFFF) >> 15);
-            cv_pset(cx - 1, cy, bg_col(80));
-            cv_pset(cx, cy, bg_col(90));
-            cv_pset(cx + 1, cy, bg_col(80));
-        }
     }
     // Ring: thicker, with gaps and variation
     for (k = 0; k < 32; k++) {
@@ -2035,34 +1963,10 @@ static void splash_sig(uint32_t prog, uint32_t ms)
             cv_pset(qx, qy, mono ? T_TEXT : ux_mix(card, bg_col(210), 180));
     }
     // Two moons with independent orbits and enhanced paths
-    for (k = 0; k < 2; k++) {
-        int32_t a2 = (int32_t)(drv * (uint32_t)(15 + k * 8) + k * 30000) & 0xFFFF;
-        int32_t km = pr + 25 + k * 10;
-        int32_t mx = px + (km * bg_sin((uint32_t)a2 + 0x4000u) >> 15);
-        int32_t my = py + (km * 40 / 100 * bg_sin((uint32_t)a2) >> 15);
-        // Moon with terminator
-        gw_disc(mx, my, 1 + k, mono ? T_TEXT : (k ? T_THEME : T_ACCENT));
-        // Moon trail
-        cv_line(px, py, mx, my, bg_col(60));
-    }
 }
     /* 7. THE HAND-OVER: the last SPL_FADE ms before HOME. The sky closes in, the rings of the world
      * open out, and the picture contracts toward the bay HOME draws the system in (x 52, y 92) so the
      * panel takes over from the same place. */
-    if (tail) {
-        int32_t f = (int32_t)(tail * 256u / SPL_FADE);
-        if (f < 0) f = 0;
-        if (f > 256) f = 256;
-        int32_t rx = 14 + f * 90 / 256, ry = (14 + f * 90 / 256) * 2 / 3;
-        for (i = 0; i < 3; i++)
-            gw_orbit_ring(52, 84, rx + i * 12, ry + i * 8, ux_mix(card, mono ? T_TEXT : bg_col(160 + i * 30),
-                                                                  60 + f / 4 + i * 20), 1);
-        if (f > 60) {                                  /* the last frame: the star where HOME puts it */
-            int32_t k = (f - 60) * 8 / 196;
-            gw_disc(120 - (120 - 52) * (f - 60) / 196, 92 - 8 * (f - 60) / 196, 12 + k,
-                    mono ? T_TEXT : bg_col(240));
-        }
-    }
     /* 8. THE READOUT: what is starting and how far it has got, in the smallest ink the panel has and
      * clear of the art (the two lines under the band carry the version and the project). */
     // splash readout removed;
@@ -2079,14 +1983,6 @@ static void splash_sig(uint32_t prog, uint32_t ms)
     }
     if (prog < 256u)
         gw_disc(13 + (int32_t)(prog * 196u / 256u), 116, 2, mono ? T_TEXT : T_ACCENT);
-    else {   /* (FASE 5) the rail's light keeps running once the panel has finished writing */
-        int32_t rp = (int32_t)(live % 780u);
-        if (rp < 320) {
-            int32_t rx = 60 + rp * 120 / 320;
-            for (i = 0; i < 6; i++)
-                cv_rect(rx - i * 2, 56, 1, 1, ux_mix(card, mono ? T_TEXT : bg_col(230), 200 - i * 30));
-        }
-    }
     cv_blit(0, SPL_SY);
 }
 static __attribute__((noinline)) void draw_splash(void)

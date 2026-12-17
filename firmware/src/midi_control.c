@@ -422,19 +422,24 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
     }
     if (ch >= NPART && !song.g[G_ROUTE])
         return;
-    if (st == 0x90u || st == 0x80u) {
+    switch (st) {
+    case 0x90u: case 0x80u:
         midi_note_event(ch, d1, st == 0x90u ? d2 : 0);
-    } else if (st == 0xE0u) {
+        break;
+    case 0xE0u:
         midi_channel(ch)->bend = (int16_t)((int32_t)(d1 | (d2 << 7)) - 8192);
         midi_expression_channel(ch);
-    } else if (st == 0xB0u || st == 0xD0u) {            /* (v3.3.41) one call for the two controllers: channel
-                                                        * pressure reaches the same modifiers B0 does, and
-                                                        * only B0 also has a CC to apply */
+        break;
+    case 0xB0u: case 0xD0u:                        /* (v3.3.41) channel pressure reaches the same modifiers */
         mod_midi(midi_track(ch), st, d1, d2);
         if (st == 0xB0u)
             midi_control(ch, d1, d2);
-    } else if (st == 0xA0u)                            /* (QG-1 1.6) polyphonic aftertouch: per key, external MIDI */
+        break;
+    case 0xA0u:                                    /* (QG-1 1.6) polyphonic aftertouch */
         mod_pat(midi_track(ch), d1, d2);
-    else if (st == 0xC0u)                          /* (0.6.72) PROGRAM CHANGE: the UI loads it (ui.c midi_pc_poll) */
+        break;
+    case 0xC0u:                                    /* (0.6.72) PROGRAM CHANGE: the UI loads it */
         midi_pc_req[trk_index(midi_track(ch)) % NTRK] = (uint8_t)(d1 + 1u);
+        break;
+    }
 }
