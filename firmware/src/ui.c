@@ -2215,10 +2215,9 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
             cv_rect(p1x, p1y, 2, 2, ux_mix(c, T_TEXT, 75));
         }
     }
-    { uint16_t grain = ux_mix(T_SURF, T_TEXT, 60);
     for (i = 0; i < (breath + art) / 8; i++) {       /* the breath and the consonant's grains */
         h = h * 1664525u + 1013904223u;
-        cv_rect(x0 + (int32_t)((h >> 20) % 208u), 28 + (int32_t)((h >> 9) & 63u), 1, 1, grain);
-    } }
+        cv_rect(x0 + (int32_t)((h >> 20) % 208u), 28 + (int32_t)((h >> 9) & 63u), 1, 1, ux_mix(T_SURF, T_TEXT, 60));
+    }
 }
 

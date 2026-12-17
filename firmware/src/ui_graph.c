@@ -952,10 +952,9 @@ static __attribute__((noinline)) void graph_chance(const track_t *t, uint16_t c)
         h = ch * hmax / 100;
         cv_rect(x, yb - hmax, w, hmax, T_SURF);                 /* the well the bar fills */
         if (h) {
-            uint16_t barcol = ch >= 100 ? T_THEME : heat_col((uint32_t)ch * 2u);
-            cv_rrect(x, yb - h, w, h, h > 6 ? 2 : 0, barcol, T_SURF);
+            cv_rrect(x, yb - h, w, h, h > 6 ? 2 : 0, ch >= 100 ? T_THEME : heat_col((uint32_t)ch * 2u), T_SURF);
             if (h > 3)
-                cv_rect(x + 1, yb - h + 1, w - 2, 1, ux_mix(barcol, T_TEXT, 40));
+                cv_rect(x + 1, yb - h + 1, w - 2, 1, ux_mix(ch >= 100 ? T_THEME : heat_col((uint32_t)ch * 2u), T_TEXT, 40));
         }
         if (st->time == ST_TIE)                                 /* a tie still offers no die roll */
             cv_rect(x, yb - 1, w, 1, T_MID);
@@ -2255,8 +2254,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
      * time says so instead of inventing a place */
     if (len && cur < len) {
         fmt_int(q, (int32_t)cur + 1);
-        str_cat(q, sizeof q, "/");
-        fmt_int(q + str_len(q), (int32_t)len);
+        str_add_int(q, sizeof q, "/", (int32_t)len);
     } else {
         str_cpy(q, !len ? (m == AM_TRNS ? "TRNS" : m ? "NO KEYS" : "OFF") : m == AM_CHORD ? "ALL" : "RND", sizeof q);
     }
@@ -2855,8 +2853,7 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 
     b[0] = 0;
     fmt_int(b, bits);                                    /* the word and the rate, one string */
-    str_cat(b, sizeof b, " bits  ");
-    fmt_int(b + str_len(b), hold);
+    str_add_int(b, sizeof b, " bits  ", hold);
     str_cat(b, sizeof b, " x");
     pg_head("CHAR", b, T_ACCENT);
     pg_ground(19, 82, c, 74);
@@ -3327,7 +3324,6 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     /* each partial and the phase rail under it: one lit cell per partial in the sum, the marker at its phase 0..255.
      * (FASE RECURSOS, 2026-12-15) the rail rides the tower's own loop: the tower stands at base 82 and the rail at
      * 100, so the order of the fills inside one k cannot change a pixel. */
-    { uint16_t tcol = hot ? T_ACCENT : c;
     for (k = 0; k < 8; k++) {
         int32_t h = g[k] * 52 / mx;
         if (h)
@@ -3335,8 +3331,8 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
         if (live >= 0)
             h = h * (dk[k] + 4) / 131;
         if (in[k] && h)
-            pg_tower(pos[k], base, 11, h, tcol);
-    } }
+            pg_tower(pos[k], base, 11, h, hot ? T_ACCENT : c);
+    }
     /* (FASE 5/7) THE SUM: the same eight partials added, one cycle of the fundamental, at the right of the towers.
      * Each partial uses its harmonic number, STRETCH's ratio and its live phase and decay, so the curve is the
      * waveform the eight controls make. The axis is one fundamental cycle; a stretched partial is not periodic in
@@ -3441,11 +3437,9 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     int32_t mx = ag_spec(t, g, rq, &prw);
     char b[24];
     /* the road: the eight profiles AD_PROF holds, each its eight harmonics as a cell of the road */
-    { uint16_t cell = ux_mix(T_SURF, T_BG, 34), foot = ux_mix(T_SURF, c, 26);
     for (k = 0; k < 8; k++) {
         int32_t px = 12 + (int32_t)k * 27, j;
-        uint16_t bh = ux_mix(T_SURF, T_TEXT, 30 + (int32_t)k * 4), cap = ux_mix(bh, T_TEXT, 65);
-        cv_rect(px - 2, 18, 25, 26, cell);
+        cv_rect(px - 2, 18, 25, 26, ux_mix(T_SURF, T_BG, 34));
         /* (FASE 6b 2026-12-02) EACH PROFILE IS A TILE WITH A LIT EDGE. Eight 2 px columns per cell read as a
          * texture: at 240x240 the eye could not tell which harmonic was which nor where the cell ended. Every
          * column keeps its own tone by height and gains a one-row lit cap, and the cell gets a foot on the road,
@@ -3453,12 +3447,13 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
         for (j = 0; j < 8; j++) {
             int32_t h = AD_PROF[k][j] * 20 / 127;
             if (h) {
+                uint16_t bh = ux_mix(T_SURF, T_TEXT, 30 + (int32_t)k * 4);
                 cv_rect(px + j * 3, 42 - h, 2, h, bh);
-                cv_rect(px + j * 3, 42 - h, 2, 1, cap);
+                cv_rect(px + j * 3, 42 - h, 2, 1, ux_mix(bh, T_TEXT, 65));
             }
         }
-        cv_rect(px - 2, 43, 25, 1, foot);
-    } }
+        cv_rect(px - 2, 43, 25, 1, ux_mix(T_SURF, c, 26));
+    }
     /* (ETAPA 8) the cursor: the place ad_motion just walked -- the engine's own, not a second copy of the
      * walk -- over the road of eight cells, 0..889 in 12 + k * 27 px */
     cx = 12 + prw * 27 / 127 + 10;
@@ -3649,7 +3644,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     wh_levels(t, g);
     cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
     cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
-    { uint16_t well = ux_mix(T_SURF, T_BG, 26), topc = ux_mix(c, T_TEXT, 45), topa = ux_mix(T_ACCENT, T_TEXT, 45);
+    { uint16_t well = ux_mix(T_SURF, T_BG, 26);
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, lv = g[k] >> 12;
         int32_t h = wh_hgt(g[k], 38), ing = k < 2 ? hot && ui.hot_col == 0u : k < 4 ? hot && ui.hot_col == 1u
@@ -3659,7 +3654,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             h = h < 3 ? 3 : h;
         cv_rrect(x - 4, base - 43, 15, 44, 2, well, T_SURF);   /* the well */
         if (h)
-            ag_col(x - 2, base - h, 11, h, col, col == T_ACCENT ? topa : topc);   /* body, side lights and top face */
+            ag_col(x - 2, base - h, 11, h, col, ux_mix(col, T_TEXT, 45));          /* body, side lights and top face */
         fmt_int(b, lv);
         cv_text(x - 3, 18, &AF_S, b, lv ? T_TEXT : T_DIM);
         cv_text(x - 3, base + 5, &AF_S, WH_FT[k], T_MID);
@@ -3789,15 +3784,14 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     fmt_int(b, lv);
     str_cat(b, sizeof b, "x");
     cv_text(62, 106, &AF_S, b, ra ? T_TEXT : T_DIM);
-    { uint16_t well = ux_mix(T_SURF, T_BG, 26), body = ux_mix(c, T_TEXT, 55);
     for (i = 0; i < 4; i++) {
         int32_t px = 92 + i * 12;
-        cv_rrect(px - 1, 105, 11, 10, 2, well, T_SURF);
+        cv_rrect(px - 1, 105, 11, 10, 2, ux_mix(T_SURF, T_BG, 26), T_SURF);
         if (i < lv)
-            ag_col(px, 107, 9, 6, c, body);
+            ag_col(px, 107, 9, 6, c, ux_mix(c, T_TEXT, 55));
         else
             cv_rect(px, 107, 9, 6, T_RAISE);
-    } }
+    }
 }
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
@@ -4211,10 +4205,8 @@ static void page_title(char *ti)
         }
     str_cpy(ti, pt ? pt : grid_on() ? "GRID" : pg->title, 12);
     if (n > 1) {
-        str_cpy(ti + str_len(ti), " ", 4);
-        fmt_int(ti + str_len(ti), (int32_t)k);
-        str_cpy(ti + str_len(ti), "/", 4);
-        fmt_int(ti + str_len(ti), (int32_t)n);
+        str_add_int(ti, sizeof ti, " ", (int32_t)k);
+        str_add_int(ti, sizeof ti, "/", (int32_t)n);
     }
     if (pg->graph == GR_ROLL && !drum_track(t)) {  /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);

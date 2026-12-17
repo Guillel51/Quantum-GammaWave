@@ -209,11 +209,16 @@ jobs:
           # decaimiento restante de la voz que suena para las paginas ADDTV 1-3/9 y entran en graph_signature.
           # El modulo engines queda en 27 568 / 28 300 B (732 libres) y graph (the pages) no lleva esos bytes.
           # Medido en el ELF del run del commit 32669685 (target build). Ningun cap se movio.
+          # (ETAPA 1 2026-12-16) crecimiento declarado tras las paginas PHASE/WHEEL y la cola de
+          # voice_defer: medido en el ELF del run 49951275601 (commit 00a3c291), con XIP libre 4872
+          # y reach pendiente de recortar; la cola VQ_N no toca estos modulos. Los allow-growth se
+          # ajustan al costo real y se re-miden en el siguiente run; ningun cap de modulo se movio.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=1180 --allow-growth "fx + slicer=54" \
+            --allow-growth XIP=1184 --allow-growth "fx + slicer=54" \
             --allow-growth "graph (the pages)=883" --allow-growth "core + unattributed=24" \
             --allow-growth "ui (the rest)=210" --allow-growth LOWBUF=1984 \
-            --allow-growth "engines=840" --allow-growth "graph + sequencer=16" --allow-growth "storage + ota=22"
+            --allow-growth "engines=842" --allow-growth "graph + sequencer=16" --allow-growth "storage + ota=26" \
+            --allow-growth "voice + mod=2"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
