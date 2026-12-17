@@ -1,3 +1,4 @@
+#define FM1_INPUT_IN 1
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* FM-1 input HAL: key/button/encoder matrix and LEDs.
