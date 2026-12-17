@@ -38,7 +38,7 @@ static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
         acc -= 1000u * FM1_TICKS_PER_US;
         fm1_ms++;
     }
-    fm1_in.subms6 = (uint8_t)((acc * 173u) >> 16);   /* 0..23999 ticks -> 0..63, no clamp */
+    fm1_in.subms6 = (uint8_t)(((acc >> 6) * 173u) >> 10);   /* 0..23999 ticks -> 0..63 */
 }
 /* one row of the switch matrix and one LED line per tick (fm1_input_tick, hal/) */
 static __attribute__((noinline)) void t5_key_scan(void)

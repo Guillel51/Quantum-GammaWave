@@ -841,7 +841,7 @@ static int st_add_note(step_t *s, uint32_t note)
  * rec_note/rec_release subtract it from seq_pos, so the recorded place is the arrival, not the block that
  * happened to process it. Zero for sequencer/arp notes and for host tests without a clock. */
 #ifdef FM1_INPUT_NOW
-static __attribute__((noinline)) uint32_t key_age(uint32_t t0)
+static __attribute__((always_inline)) inline uint32_t key_age(uint32_t t0)
 {
     uint32_t d;
     if (!t0 || (d = fm1_ticks() - t0) > 100u * 1000u * FM1_TICKS_PER_US)
@@ -850,7 +850,7 @@ static __attribute__((noinline)) uint32_t key_age(uint32_t t0)
 }
 #endif
 #define IN_AGE (*(uint16_t *)(void *)&fm1_in.input_age)
-static __attribute__((noinline)) uint32_t midi_age(uint32_t ms, uint32_t frac)
+static __attribute__((always_inline)) inline uint32_t midi_age(uint32_t ms, uint32_t frac)
 {
     uint32_t d = (fm1_ms * 64u + fm1_in.subms6) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
     if (d > 100u * 64u)
@@ -1232,7 +1232,6 @@ static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch, k;
     uint32_t lay, fx;
-    IN_AGE = 0;
     keys_strum(CTL);                              /* (0.6.81) the chords' strums */
     ch = cur ^ kb_prev;                           /* keys also sound while entering steps */
     if (!ch)
@@ -1275,7 +1274,6 @@ static void keyboard_block(void)
                 continue;
             key_on(k, &trk[kb_trk[k]]);
             fm1_in.note_t0[k] = 0;
-            IN_AGE = 0;
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
 #endif
@@ -1289,7 +1287,6 @@ static void keyboard_block(void)
                 continue;
             key_off(k, &trk[kb_trk[k] % NTRK]);
             fm1_in.note_t0[k] = 0;
-            IN_AGE = 0;
         }
     }
     IN_AGE = 0;
@@ -2364,9 +2361,9 @@ static __attribute__((noinline)) void events_block(uint32_t n)
         } else {
             IN_AGE = (uint16_t)midi_age(ms, frac);
             midi_event(st, ch, d1, d2);
-            IN_AGE = 0;
         }
     }
+    IN_AGE = 0;
     if (clock_mode) {
         seq_n = 0;
         if (song.playing) {

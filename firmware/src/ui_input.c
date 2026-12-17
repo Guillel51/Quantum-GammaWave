@@ -589,7 +589,7 @@ static void grid_keys(uint32_t pressed)
             continue;
         if (!key_black(k)) {
             uint32_t i = ui.bank * 16u + p;
-            if (chain_busy()) { ui_message("STOP TO EDIT"); continue; }
+            if (busy_stop()) continue;
             if (i >= len)
                 continue;                               /* past LEN: no step there */
             {   /* a hit (an accent) there goes when the key is let go, unless it was held for a lock (lock_keys) */
@@ -880,7 +880,7 @@ static void comp_knob(uint32_t slot, int32_t steps)
     int32_t d = clamp(steps, -4, 4), e = steps > 0 ? 1 : -1;
     uint8_t *cp = k == 1u ? &st->comp2 : &st->comp, *ap = k == 1u ? &st->carg2 : &st->carg;
     if (slot == 0u) { cursor_set(ui.cursor + steps); return; }
-    if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+    if (busy_stop()) return;
     if (k == 2u) {
         if (slot <= 2u) {
             uint32_t sh = (slot - 1u) * 2u, w = (uint32_t)clamp((int32_t)CW_OF(st, slot - 1u) + e, 0, 3);
@@ -940,7 +940,7 @@ static void shape_knob(uint32_t slot, int32_t steps)
     else if (slot == 1u) { shp_r = (uint8_t)clamp((int32_t)shp_r + d, 0, 7); ui.act = 2; }
     else if (slot == 2u) {
         track_t *t = TSEL;
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (busy_stop()) return;
         tl_take(t);
         tl_shift(t, tl_len(t), d > 0 ? 1u : tl_len(t) - 1u);
         ui_message(d > 0 ? "NUDGED RIGHT" : "NUDGED LEFT");
@@ -972,7 +972,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (pg->graph == GR_CHANCE) {
         if (slot == 0u) cursor_set(ui.cursor + steps);
         else if (slot == 1u || slot == 2u) {
-            if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+            if (busy_stop()) return;
             step_t *st = &TSEL->step[ui.cursor];
             if (slot == 1u)
                 step_set_chance(st, (uint32_t)clamp((int32_t)step_chance(st) + steps, 0, 100));
@@ -997,7 +997,7 @@ static void edit_param(uint32_t slot, int32_t steps)
                                                       * page's action. The grid and the view answer while it plays: a
                                                       * take is set up in the middle of one */
         if (slot == 0u) {
-            if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+            if (busy_stop()) return;
             motion_set_enabled(TSEL, steps > 0);
         } else if (slot == 1u) {                     /* the grid a record spans (the page says which) */
             int32_t r = (int32_t)motion_res(trk_index(TSEL)) + (steps > 0 ? 1 : -1);
@@ -1020,7 +1020,7 @@ static void edit_param(uint32_t slot, int32_t steps)
             ui.song_row = (uint8_t)clamp((int32_t)ui.song_row + steps, 0, (int32_t)end);
             return;
         }
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (busy_stop()) return;
         if (ui.song_row >= end) {                       /* END: KNOB 2 STOP / x2 .. x8 / LOOP (the song's times) */
             if (slot == 1u) {
                 SONG_END(&chain_config) = (uint8_t)song_end_step(SONG_END(&chain_config), steps > 0 ? 1 : -1);
@@ -1190,7 +1190,7 @@ static void act_do(void)
     if (!c--)
         return;
     if (cur_page()->graph == GR_MOTION) {
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (busy_stop()) return;
         confirm_open(CF_CLEAR_MOTION, song.sel);
         return;
     }
@@ -1202,7 +1202,7 @@ static void act_do(void)
         track_t *t = TSEL;
         uint32_t n, was = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
         char m[24];
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (busy_stop()) return;
         if (c == 1u && was >= NSTEP) { ui_message("LEN 64: NO ROOM"); return; }
         undo_mark();
         n = c == 0u ? tl_stretch(t, shp_k()) : tl_repeat(t, shp_r < 7u ? shp_r + 2u : 0u);
@@ -1214,7 +1214,7 @@ static void act_do(void)
         return;
     }
     if (cur_page()->graph == GR_TOOLS) {
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (busy_stop()) return;
         if (!act_ready()) {                               /* nothing there to clear or delete */
             ui_message(c == 2u ? "NOTHING TO DELETE" : "NOTHING TO CLEAR");
             return;
@@ -1229,7 +1229,7 @@ static void act_do(void)
         return;
     }
     if (cur_page()->graph == GR_PATS) {
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (busy_stop()) return;
         if (pat_needs_confirm(TSEL))                      /* the user's steps: the dialog */
             confirm_open(CF_LOAD_PAT, song.sel);
         else {                                            /* empty, or a pattern loaded and untouched */
@@ -1270,7 +1270,7 @@ static void act_do(void)
             name_open(NK_PROJ_SAVE, k);
         break;
     case G_CLRSEQ:
-        if (chain_busy()) { ui_message("STOP TO EDIT"); break; }
+        if (busy_stop()) break;
         confirm_open(CF_CLEAR_SEQ, song.sel);
         break;
     default:                                              /* G_INITSND */
@@ -1790,7 +1790,7 @@ static int page_tap(uint32_t b)
     }
     if (b == B_EDIT && song.seq_mode && !ui.home && cur_page()->graph == GR_ROLL) {   /* STEP: EDIT clears the step */
         uint64_t held = lock_held();
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return 1; }
+        if (busy_stop()) return 1;
         if (held) {                                     /* a step held: its locks (the step stays) */
             lock_clear(held);
             return 1;
@@ -2024,10 +2024,11 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
         oct = gen_oct(oct);
     if (oct & 2u) {
         uint32_t kind = ui.confirm;
+        int idle = idle;
         ui.confirm = 0;
         ui.force = 1;
         if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_DICE_ALL &&
-            !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && kind != CF_CLEAR_PROJ && !chain_busy())
+            !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && kind != CF_CLEAR_PROJ && idle)
             undo_mark();                            /* (0.6.21) the music before a clear, INIT, RECALL, pattern */
         if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
             name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
@@ -2039,15 +2040,15 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
             ui_message(dk.msg);
         } else if (kind == CF_DICE_ALL) {           /* (0.6.21) HOME + SELECT; (0.6.91) GEN: the piece from the
                                                      * screen's settings, the screen stays (OCT+ again: another) */
-            if (!chain_busy()) { gen_press(); ui.confirm = CF_DICE_ALL; }
+            if (idle) { gen_press(); ui.confirm = CF_DICE_ALL; }
         } else if (kind == CF_LOAD_PAT) {
             pat_load_ui(&trk[ui.confirm_trk % NTRK], pat_pick());
         } else if (kind == CF_CLEAR_MOTION) {
             track_t *t = &trk[ui.confirm_trk % NTRK];
-            if (!chain_busy()) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
+            if (idle) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
         } else if (kind == CF_DEL_ROW) {
             uint32_t r = ui.confirm_trk;
-            if (!chain_busy() && r < chain_config.count) {
+            if (idle && r < chain_config.count) {
                 for (; r + 1u < chain_config.count; r++) {
                     chain_config.row[r] = chain_config.row[r + 1u];
                     song_idx.scene[song_cur][r] = song_idx.scene[song_cur][r + 1u];   /* (its scene with it) */
@@ -2059,13 +2060,13 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
                 ui_message("ROW DELETED");
             }
         } else if (kind == CF_CLEAR_PROJ) {         /* (1.2.1-GW, issue #22) SAVE > TOOLS 7 */
-            if (!chain_busy()) {
+            if (idle) {
                 project_clear();
                 ui.song_row = 0;
                 ui_message("PROJECT CLEARED");
             }
         } else if (kind == CF_CLEAR_SONG) {
-            if (!chain_busy()) {
+            if (idle) {
                 chain_defaults(&chain_config);
                 memset(song_idx.scene[song_cur], 0, sizeof song_idx.scene[song_cur]);
                 song_idx_touch();
@@ -2073,19 +2074,19 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
                 ui_message("SONG CLEARED");
             }
         } else if (kind == CF_CPU_TEST) {           /* (0.6.83) SAVE > TOOLS 6: the heaviest song (UNDO: back) */
-            if (!chain_busy()) {
+            if (idle) {
                 cpu_test_song();
                 ui_message("CPU TEST: PRESS PLAY");
             }
         } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS 5: everything as at power-on */
-            if (!chain_busy()) {
+            if (idle) {
                 undo_mark();
                 if (song.playing) transport_req = 2;
                 system_init();
                 ui_message("NEW PROJECT");
             }
         } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
-            if (!chain_busy()) {
+            if (idle) {
                 uint32_t k;
                 for (k = 0; k < NTRK; k++) {
                     load_begin(&trk[k], LOAD_PAT);
@@ -2098,7 +2099,7 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
                 ui_message("ALL CLEARED");
             }
         } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
-            if (!chain_busy()) {
+            if (idle) {
                 init_sound_of(TSEL, TSEL->eng_req);
                 if (drum_track(TSEL)) {
                     memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
@@ -2110,7 +2111,7 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
                 ui_message("SOUND INIT");
             }
         } else if (kind == CF_RECALL_SOUND) {       /* the section's stored sound (ui_layer.c EDIT) */
-            if (!chain_busy()) {
+            if (idle) {
                 int sl = project_recall_slot();
                 if (sl < 0 || project_recall_sound((uint32_t)sl, song.sel)) ui_message("NOTHING SAVED");
                 else ui_message("SOUND RECALLED");

@@ -599,6 +599,13 @@ static void fb_turn(int32_t was, int32_t now, uint32_t col, int32_t steps)
 #define MSG_NOFILE "\x01"                      /* the no-file icon (ICON_X_NOFILE) */
 
 static int chain_busy(void) { return chain.running || chain.armed; }
+static __attribute__((noinline)) int busy_stop(void)
+{
+    if (!chain_busy())
+        return 0;
+    ui_message("STOP TO EDIT");
+    return 1;
+}
 /* (0.6.22) ARRANGE: the rows 0..count-1, + ADD (while there is room), then the song's END row */
 static uint32_t song_end_row(void) { return chain_config.count < CHAIN_ROWS ? chain_config.count + 1u : CHAIN_ROWS; }
 /* Main loop only, with interrupts enabled. PLAY may be consumed between reads;
