@@ -116,9 +116,7 @@ static void name_rename(void)
     uint32_t k = user ? ui.uslot : (uint32_t)song.g[G_SLOT] - 1u;
     if (!(user ? up_used(k) : project_used(k)))
         ui_message("EMPTY SLOT");
-    else if (transport_busy())
-        ui_message("STOP TO SAVE");
-    else
+    else if (!busy_save())
         name_open(user ? NK_USER_RENAME : NK_PROJ_RENAME, k);
 }
 
@@ -228,10 +226,8 @@ static void name_ok(void)
         ui.force = 1;
         return;
     }
-    if (transport_busy()) {
-        ui_message("STOP TO SAVE");
+    if (busy_save())
         return;
-    }
     switch (nm.kind) {
     case NK_USER_SAVE:
         up_ui_named(2, nm.slot, b);

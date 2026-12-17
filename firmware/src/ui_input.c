@@ -662,10 +662,8 @@ static void lock_turn(uint32_t k, int32_t s, uint64_t held)
     track_t *t = TSEL;
     uint32_t id = lock_id(k), i;
     const param_desc_t *d;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (busy_stop())
         return;
-    }
     if (id == 0xFFu)
         return;                                         /* (an empty card: nothing to lock) */
     ui.plk_rm &= ~held;                                 /* (held for a lock: its hit stays) */
@@ -1054,10 +1052,8 @@ static void edit_param(uint32_t slot, int32_t steps)
                                                                 (int32_t)CHAIN_BARS);
         return;
     }
-    if (chain_busy() && (pg->scope == SC_STEP || pg->graph == GR_STEPS ||
-        0)) {
-        ui_message("STOP TO EDIT"); return;
-    }
+    if ((pg->scope == SC_STEP || pg->graph == GR_STEPS) && busy_stop())
+        return;
     if (pg->scope == SC_STEP) {
         step_edit(slot, steps);
         return;
@@ -1245,12 +1241,12 @@ static void act_do(void)
             confirm_open(CF_ERASE_USER, ui.uslot);        /* ERASE: the dialog first */
         else if (c != 3u)
             up_ui(c - 1u, ui.uslot);
-        else if (transport_busy())
-            ui_message("STOP TO SAVE");
-        else if (up_used(ui.uslot))
-            confirm_open(CF_OVR_USER, ui.uslot);
-        else
-            name_open(NK_USER_SAVE, ui.uslot);
+        else if (!busy_save()) {
+            if (up_used(ui.uslot))
+                confirm_open(CF_OVR_USER, ui.uslot);
+            else
+                name_open(NK_USER_SAVE, ui.uslot);
+        }
         return;
     }
     id = cur_page()->id[c & 3u];
@@ -1262,12 +1258,12 @@ static void act_do(void)
         project_load(k);
         break;
     case G_SAVE:                                          /* the NAME screen writes it */
-        if (transport_busy())
-            ui_message("STOP TO SAVE");
-        else if (project_used(k))
-            confirm_open(CF_OVR_PROJ, k);
-        else
-            name_open(NK_PROJ_SAVE, k);
+        if (!busy_save()) {
+            if (project_used(k))
+                confirm_open(CF_OVR_PROJ, k);
+            else
+                name_open(NK_PROJ_SAVE, k);
+        }
         break;
     case G_CLRSEQ:
         if (busy_stop()) break;
@@ -1349,10 +1345,8 @@ static void rec_clear_auto(uint32_t b)
     char msg[28];
     const char *name = b == B_FX ? "FX" : b == B_EDIT ? "EDIT" : b == B_ENV ? "ENV" : b == B_LFO ? "LFO" :
                        b == B_SCL ? "SCL" : b == B_ARP ? "ARP" : "MIX";
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (busy_stop())
         return;
-    }
     memset(m, 0, sizeof m);
     if (b == B_GLO) {
         m[P_LEVEL / 32u] |= 1u << (P_LEVEL % 32u);
@@ -1689,10 +1683,8 @@ static void part_dice(uint32_t kind)
     last_ms = fm1_ms | 1u;
     if (again && ui.confirm == kind)
         return;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (busy_stop())
         return;
-    }
     if (ui.confirm != kind) {
         undo_mark();
         dk_keep(kind);
@@ -1934,10 +1926,8 @@ static int gw_oct_combo(uint32_t b)
             {3, 84, 98, 108}, {2, 72, 56, 92}, {1, 110, 118, 112}
         };
         uint32_t m;
-        if (chain_busy()) {
-            ui_message("STOP TO EDIT");
+        if (busy_stop())
             return 1;
-        }
         undo_mark();                                    /* ([OCT-] + [GLO] takes the macro back) */
         m = gw_macro_idx++ % 6u;
         t->p[P_DTYPE] = MD[m][0];
@@ -1990,15 +1980,15 @@ static int gw_oct_combo(uint32_t b)
     case B_PLAY:
     case B_REC:                                         /* [OCT-] + [PLAY] or [REC]: the GEN page, 49 genres */
         if (b == B_REC) ui.rec_t0 |= 2u;
-        if (chain_busy()) ui_message("STOP TO EDIT");
-        else { confirm_open(CF_DICE_ALL, song.sel); gen_open(); }
+        if (!busy_stop()) { confirm_open(CF_DICE_ALL, song.sel); gen_open(); }
         return 1;
     case B_SEQ:  ui.seq_t0 |= 2u; part_dice(CF_DICE_SEQ); return 1;   /* [OCT-] + [SEQ]:  Dice Track Sequence */
     case B_EDIT: part_dice(CF_DICE_SOUND); return 1;    /* [OCT-] + [EDIT]: Dice Track Sound */
     case B_FX:   part_dice(CF_DICE_FX);    return 1;    /* [OCT-] + [FX]:   Dice Track FX */
     case B_LFO:  part_dice(CF_DICE_LFO);   return 1;    /* [OCT-] + [LFO]:  Dice Track LFO */
     case B_GLO:                                         /* [OCT-] + [GLO]: UNDO (again: REDO), as GLO + G4 */
-        ui_message(chain_busy() ? "STOP TO EDIT" : undo_do() ? "NOTHING TO UNDO" : "UNDONE (AGAIN: REDO)");
+        if (!busy_stop())
+            ui_message(undo_do() ? "NOTHING TO UNDO" : "UNDONE (AGAIN: REDO)");
         ui.force = 1;
         return 1;
     default: return 0;
@@ -2024,7 +2014,7 @@ static void ui_confirm_keys(uint32_t pressed, uint32_t now, uint32_t home, uint3
         oct = gen_oct(oct);
     if (oct & 2u) {
         uint32_t kind = ui.confirm;
-        int idle = idle;
+        int idle = !chain_busy();
         ui.confirm = 0;
         ui.force = 1;
         if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_DICE_ALL &&
@@ -2349,9 +2339,7 @@ static void ui_input_frame(void)
             } else if (fx_dn & (1u << panel.btn[B_OCTDN])) {
                 if (!fx_scn_used(song.sel, 0u)) {
                     ui_message("FX SCENE EMPTY");
-                } else if (chain_busy()) {
-                    ui_message("STOP TO EDIT");
-                } else {
+                } else if (!busy_stop()) {
                     undo_mark();
                     fx_scn_recall(TSEL, song.sel, 0u);
                     ui_message("FX SCENE");
@@ -2387,8 +2375,7 @@ static void ui_input_frame(void)
             if (f == FAM_COUNT) {                       /* HOME held: the whole piece (the dialog first) */
                 ui.home_t0 |= 2u;
                 if (!pj_sel_ms || fm1_ms - pj_sel_ms > 400u) {
-                    if (chain_busy()) ui_message("STOP TO EDIT");
-                    else { confirm_open(CF_DICE_ALL, song.sel); gen_open(); }
+                    if (!busy_stop()) { confirm_open(CF_DICE_ALL, song.sel); gen_open(); }
                 }
             } else if (k) {
                 part_dice(k);
@@ -2541,9 +2528,7 @@ static void ui_input_frame(void)
                 ui.seq_t0 |= 2u;                        /* (SEQ: neither its tap nor its hold now) */
                 if (ui.ly)
                     ui.ly_t0 |= 2u | 4u;                 /* (LY_OPEN LY_COMBO: the armed layer, no tap when let go) */
-                if (chain_busy())
-                    ui_message("STOP TO EDIT");
-                else
+                if (!busy_stop())
                     confirm_open(CF_CLEAR_ALL, song.sel);
             }
             break;

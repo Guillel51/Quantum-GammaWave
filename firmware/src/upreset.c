@@ -321,10 +321,8 @@ static int up_put(uint32_t k, const up_rec_t *r)
 #endif
     if (k >= UP_SLOTS)
         return 1;
-    if (transport_busy()) {                            /* no flash erase while playing (project_save) */
-        ui_message("STOP TO SAVE");
+    if (busy_save())                                   /* no flash erase while playing (project_save) */
         return 2;
-    }
     bk = &up_bank[k / UP_PER_BANK];
 #if FELUCCA_FLASH
     old = *up_rec(k);

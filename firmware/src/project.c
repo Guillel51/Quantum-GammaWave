@@ -1511,10 +1511,9 @@ static void project_capture(project_t *p)
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
-    if (transport_busy()) {                            /* a flash erase silences the audio and stalls the */
-        ui_message("STOP TO SAVE");                     /* sequencer (storage_hw.c): only while stopped */
+    if (busy_save())                                    /* a flash erase silences the audio and stalls the
+                                                         * sequencer (storage_hw.c): only while stopped */
         return 1;
-    }
     project_capture(p);
     if (name) {
         memset(p->name, 0, sizeof p->name);
@@ -1564,10 +1563,8 @@ static int project_name(uint32_t slot, char *b)
 static int project_rename(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
-    if (transport_busy()) {
-        ui_message("STOP TO SAVE");
+    if (busy_save())
         return 1;
-    }
     if (!proj_import(p, &proj_slot[slot & 3u], sizeof(project_store_t))) {
         ui_message("EMPTY SLOT");
         return 1;

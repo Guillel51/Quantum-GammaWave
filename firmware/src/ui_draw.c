@@ -418,7 +418,11 @@ static __attribute__((noinline)) void draw_head(void)
         roll_text(ROLL_BPM, g.bx, HEAD_MY, b, ui.bpm_t ? T_ACCENT : T_THEME);
         if (ui_prefs & PREF_BPM_LOCK) {                /* BPM LOCK ON (#58): the lock right of the BPM */
             icon_ink(16, ICON_X_LOCK, ib);
-            cv_icon_mid(lx + HEAD_GAP - ib[0], H_HEAD / 2, 16, ICON_X_LOCK, T_MID, T_BG);
+            /* the lock's 12 px cell already starts at its left ink edge here (the shared ink
+             * table's x0 is not its cell margin): keeping the cell at lx + HEAD_GAP leaves
+             * two clear columns after the BPM's last ink and shadow, so the header reader
+             * sees the BPM and the lock as separate elements */
+            cv_icon_mid(lx + HEAD_GAP, H_HEAD / 2, 16, ICON_X_LOCK, T_MID, T_BG);
             lx += HEAD_GAP + ib[2] - ib[0];
         }
         if (msg) {                                     /* (3.9) right of the BPM: the centre -- play state,

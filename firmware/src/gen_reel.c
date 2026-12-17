@@ -674,7 +674,7 @@ static void draw_reel(void)
             int pi = reel_find(k->parent);
             b[0] = 0;
             if (isnow && now_dirty()) {
-                if (pi >= 0) { str_cpy(b, "FROM TAKE ", sizeof b); fmt_int(b + 10, (uint32_t)pi + 1u); }
+                if (pi >= 0) str_kv(b, sizeof b, "FROM TAKE ", (int32_t)pi + 1);
                 else str_cpy(b, "A NEW PIECE", sizeof b);
             } else if (!isnow && k->parent) {
                 str_cpy(b, "FROM ", sizeof b);

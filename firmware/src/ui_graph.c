@@ -4203,10 +4203,12 @@ static void page_title(char *ti)
             if (i == ui.page)
                 k = n;
         }
-    str_cpy(ti, pt ? pt : grid_on() ? "GRID" : pg->title, 12);
+    /* the callers pass `char ti[20]`; `sizeof ti` inside this function is the pointer's size (4 on the AC791N,
+     * 8 on the host), so "MASTER EQ" + " 1/2" lost its separator and slash and read "MASTER EQ12" */
+    str_cpy(ti, pt ? pt : grid_on() ? "GRID" : pg->title, 20u);
     if (n > 1) {
-        str_add_int(ti, sizeof ti, " ", (int32_t)k);
-        str_add_int(ti, sizeof ti, "/", (int32_t)n);
+        str_add_int(ti, 20u, " ", (int32_t)k);
+        str_add_int(ti, 20u, "/", (int32_t)n);
     }
     if (pg->graph == GR_ROLL && !drum_track(t)) {  /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);

@@ -788,21 +788,17 @@ static void tech_master_eq(void)
              * steps whose strength follows the row's own place in the plot, so the body brightens towards the
              * 0 dB line the way the console's grounds brighten towards their floor (HOME's views, hv_grad). The
              * colours stay the ones that say what the shape does -- theme for a lift, accent for a cut. */
-            if (db > 0 && y < mid_y) {
-                int32_t k3, span3 = mid_y - y;
-                for (k3 = 0; k3 < 3; k3++) {
-                    int32_t a3 = y + span3 * k3 / 3, b3 = y + span3 * (k3 + 1) / 3;
-                    int32_t fr = (b3 - gtop) * 100 / (gbot - gtop);
-                    if (b3 > a3)
-                        cv_rect(gx0 + i, a3, 1, b3 - a3, ux_mix(T_BG, T_THEME, 18 + fr * 27 / 100));
-                }
-            } else if (db < 0 && y > mid_y) {
-                int32_t k3, span3 = y - mid_y;
-                for (k3 = 0; k3 < 3; k3++) {
-                    int32_t a3 = mid_y + span3 * k3 / 3, b3 = mid_y + span3 * (k3 + 1) / 3;
-                    int32_t fr = (b3 - gtop) * 100 / (gbot - gtop);
-                    if (b3 > a3)
-                        cv_rect(gx0 + i, a3, 1, b3 - a3, ux_mix(T_BG, T_ACCENT, 18 + fr * 27 / 100));
+            {
+                int up = db > 0 && y < mid_y, dn = db < 0 && y > mid_y;
+                if (up || dn) {
+                    int32_t k3, span3 = up ? mid_y - y : y - mid_y, ya = up ? y : mid_y;
+                    uint16_t col = up ? T_THEME : T_ACCENT;
+                    for (k3 = 0; k3 < 3; k3++) {
+                        int32_t a3 = ya + span3 * k3 / 3, b3 = ya + span3 * (k3 + 1) / 3;
+                        int32_t fr = (b3 - gtop) * 100 / (gbot - gtop);
+                        if (b3 > a3)
+                            cv_rect(gx0 + i, a3, 1, b3 - a3, ux_mix(T_BG, col, 18 + fr * 27 / 100));
+                    }
                 }
             }
             if (i) {

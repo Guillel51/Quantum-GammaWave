@@ -160,10 +160,8 @@ static int section_jump(uint32_t s)
     char b[8] = "A";
     s &= 3u;
     b[0] = (char)('A' + s);
-    if (chain.running && !chain.loop) {
-        ui_message("STOP THE SONG FIRST");
+    if (busy_song())
         return 1;
-    }
     if (!project_used(s)) {
         ui_say(b, " IS EMPTY");
         return 1;
@@ -217,10 +215,8 @@ static void section_recall(void)
 static void quick_chain(const uint8_t *s, uint32_t n)
 {
     uint32_t i;
-    if (chain.running && !chain.loop) {
-        ui_message("STOP THE SONG FIRST");
+    if (busy_song())
         return;
-    }
     for (i = 0; i < n; i++)
         if (!project_used(s[i])) {
             char b[8] = "A";
@@ -256,10 +252,8 @@ static void quick_chain(const uint8_t *s, uint32_t n)
 /* SONG REC on / off */
 static void song_rec_toggle(void)
 {
-    if (chain.running && !chain.loop) {
-        ui_message("STOP THE SONG FIRST");
+    if (busy_song())
         return;
-    }
     fm1_irq_off();
     if (live.srec)
         srec_stop();

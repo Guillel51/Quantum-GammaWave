@@ -618,6 +618,20 @@ static int transport_busy(void)
     fm1_irq_on();
     return busy;
 }
+static __attribute__((noinline)) int busy_save(void)
+{
+    if (!transport_busy())
+        return 0;
+    ui_message("STOP TO SAVE");
+    return 1;
+}
+static __attribute__((noinline)) int busy_song(void)
+{
+    if (!(chain.running && !chain.loop))
+        return 0;
+    ui_message("STOP THE SONG FIRST");
+    return 1;
+}
 static void chain_play_ui(void)
 {
     uint32_t rc = chain_prepare();

@@ -354,10 +354,8 @@ static void tools_key(uint32_t p)
     char n[4];
     if (!tl_cell(TSEL, p))
         return;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (busy_stop())
         return;
-    }
     if (!(m = tl_do(TSEL, p, ui.lane)))
         return;
     if (p == TL_COOK && lys.cook < 99u) {               /* "COOKED 3": the third since the layer opened */
@@ -375,10 +373,8 @@ static void tools_key(uint32_t p)
 static void rec_clear(void)
 {
     track_t *t = TSEL;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (busy_stop())
         return;
-    }
     if (seq_is_empty(t) && !motion_count(t)) {
         ui_message("NOTHING TO CLEAR");
         return;
@@ -403,10 +399,8 @@ static void rec_clear(void)
 static void rec_clear_motion(void)
 {
     track_t *t = TSEL;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (busy_stop())
         return;
-    }
     if (!motion_count(t)) {
         ui_message("NOTHING RECORDED");
         return;
@@ -609,9 +603,9 @@ static void layer_key(uint32_t l, uint32_t k)
             mut_freeze = (uint8_t)!mut_freeze;
             ui_message(mut_freeze ? "MUTATE FROZEN" : "MUTATE FREE");
         } else if (p == GLO_UNDO) {
-            if (chain_busy())
-                ui_message("STOP TO EDIT");
-            else if (undo_do())
+            if (busy_stop())
+                return;
+            if (undo_do())
                 ui_message("NOTHING TO UNDO");
             else
                 ui_message("UNDONE (AGAIN: REDO)");
@@ -619,9 +613,7 @@ static void layer_key(uint32_t l, uint32_t k)
     } else if (l == LAYER_SCL) {
         TSEL->p[P_ROOT] = (int16_t)((k + 5u) % 12u);    /* the key's note name (F3 = F) */
     } else if (l == LAYER_MACRO && !key_black(k) && p < 2u) {   /* (JIANT 0.4) F3 DICE, G3 CLEAR */
-        if (chain_busy()) {
-            ui_message("STOP TO EDIT");
-        } else {
+        if (!busy_stop()) {
             macro_dice(p ? 2u : 1u);
             ui_message(p ? "MACROS CLEARED" : "MACROS DICED");
         }
@@ -631,9 +623,9 @@ static void layer_key(uint32_t l, uint32_t k)
         if (pc_compare(TSEL))                        /* (FASE 4/9) the preset against the edit, one key each way */
             ui_message("NOTHING TO COMPARE");        /* (or nothing edited yet) */
     } else if (l == LAYER_EDIT && !key_black(k) && p <= LY_RECALL) {
-        if (chain_busy())
-            ui_message("STOP TO EDIT");
-        else if (p == LY_RECALL && !edit_recallable())
+        if (busy_stop())
+            return;
+        if (p == LY_RECALL && !edit_recallable())
             ui_message("NOTHING SAVED");
         else
             confirm_open(p == LY_INIT ? CF_INIT_SOUND : CF_RECALL_SOUND, song.sel);   /* (the dialog closes the layer) */

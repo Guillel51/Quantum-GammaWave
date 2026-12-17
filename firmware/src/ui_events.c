@@ -103,10 +103,7 @@ static int ev_act_ready(void)
 
 static int ev_busy(void)
 {
-    if (!chain_busy())
-        return 0;
-    ui_message("STOP TO EDIT");
-    return 1;
+    return busy_stop();
 }
 
 /* KNOB slot turned s on AUTO LIST */
