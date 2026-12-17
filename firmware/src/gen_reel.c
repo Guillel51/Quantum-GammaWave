@@ -693,8 +693,7 @@ static void draw_reel(void)
             }
             if (b[0] && 26 + w0 + 8 + w <= 214) cv_text(214 - w, 23, &AF_S, b, isnow || pi >= 0 ? T_MID : T_DIM);
         }
-        b[0] = (char)('0' + k->set.seed / 1000u % 10u); b[1] = (char)('0' + k->set.seed / 100u % 10u);
-        b[2] = (char)('0' + k->set.seed / 10u % 10u); b[3] = (char)('0' + k->set.seed % 10u);
+        gen_seed4(b, k->set.seed);
         b[4] = ' '; b[5] = ' ';
         x = 6;
         if (k->bpm >= 100) b[x++] = (char)('0' + k->bpm / 100 % 10);
@@ -821,38 +820,41 @@ static void gl_go(uint32_t how, const char *what, const char *say)
 static uint8_t gl_nob;                                  /* (JAM: never a borrow) */
 static void now_step(int dir);
 static void now_orig(void);
+/* a part's notes or a role's sound remade: borrowed from the take under the cursor (o), or its own stream */
+static void gl_rework(const take_t *o, uint32_t what, int snd, uint32_t idx, const char *say)
+{
+    uint32_t sd, v;
+    if (o) {
+        v = gl_of(o, what, snd ? o->set.svar[idx] : o->set.var[idx], &sd);
+        if (sd == gp.seed && !gpinned(what)) {
+            if (snd) gp.svar[idx] = (uint8_t)v;
+            else gp.var[idx] = (uint8_t)v;
+        } else gl_pin(what, sd, v);
+        gl_go(GH_BORROW, "BORROWED ", say);
+        return;
+    }
+    gl_unpin(what);
+    if (snd) gp.svar[idx]++;
+    else gp.var[idx]++;
+    gl_go(snd ? GH_KIT + idx : GH_DRUMS + idx, "NEW ", say);
+}
 static void gl_act(uint32_t c)
 {
     const take_t *o = gp.view == 1u && !reel_on_now && !gl_nob && reel_cur < reel_n && reel_cur != reel_play ? &reel[reel_cur] : 0;
-    uint32_t sd, v;
+    uint32_t v;
     if (c >= SL_DRUMS && c <= SL_TEX) {                 /* a part's notes */
-        if (o) {                                        /* (borrowed from the take under the cursor) */
-            v = gl_of(o, 1u + c, o->set.var[c], &sd);
-            if (sd == gp.seed && !gpinned(1u + c)) gp.var[c] = (uint8_t)v;
-            else gl_pin(1u + c, sd, v);
-            gl_go(GH_BORROW, "BORROWED ", SL_SAY[c - SL_DRUMS]);
-        } else if (gl.focus) {                          /* (a section's own: phase 3) */
+        if (o)                                          /* (borrowed from the take under the cursor) */
+            gl_rework(o, 1u + c, 0, c, SL_SAY[c - SL_DRUMS]);
+        else if (gl.focus) {                            /* (a section's own: phase 3) */
             gp.secvar[(gl.focus - 1u) % 3u][c - SL_DRUMS]++;
             gl_go(GH_SECTION, "NEW SECTION ", SL_SAY[c - SL_DRUMS]);
-        } else {
-            gl_unpin(1u + c);
-            gp.var[c]++;
-            gl_go(GH_DRUMS + c - SL_DRUMS, "NEW ", SL_SAY[c - SL_DRUMS]);
-        }
+        } else
+            gl_rework(0, 1u + c, 0, c, SL_SAY[c - SL_DRUMS]);
         return;
     }
     if (c >= 0x10u && c < 0x10u + RL_N) {               /* a role's sound */
         uint32_t r = c - 0x10u;
-        if (o) {
-            v = gl_of(o, 16u + r, o->set.svar[r], &sd);
-            if (sd == gp.seed && !gpinned(16u + r)) gp.svar[r] = (uint8_t)v;
-            else gl_pin(16u + r, sd, v);
-            gl_go(GH_BORROW, "BORROWED ", GK_SAY[r]);
-        } else {
-            gl_unpin(16u + r);
-            gp.svar[r]++;
-            gl_go(GH_KIT + r, "NEW ", GK_SAY[r]);
-        }
+        gl_rework(o, 16u + r, 1, r, GK_SAY[r]);
         return;
     }
     switch (c) {
@@ -878,18 +880,13 @@ static void gl_act(uint32_t c)
         ui.force = 1;
         break;
     case GK_JAM: {
-        char b[4] = {0};
+        char v[16] = "EVERY ";
         jam.on = (uint8_t)!jam.on;
         jam.n = 0;
         gl.used = 1;
-        str_cpy(b, "", sizeof b);
-        {
-            char v[16] = "EVERY ";
-            fmt_int(v + 6, jam.bars);
-            str_cpy(v + str_len(v), " BARS", 6);
-            gen_pop(jam.on ? "JAM ON  (D#5 HELD: BARS)" : "JAM", jam.on ? v : "OFF");
-        }
-        (void)b;
+        fmt_int(v + 6, jam.bars);
+        str_cpy(v + str_len(v), " BARS", 6);
+        gen_pop(jam.on ? "JAM ON  (D#5 HELD: BARS)" : "JAM", jam.on ? v : "OFF");
         break;
     }
     case GK_PARENT:                                     /* (NOW) ORIG: back to the take NOW came from */

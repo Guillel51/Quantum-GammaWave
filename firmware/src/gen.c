@@ -1709,23 +1709,25 @@ static void gen_make(void)
                 t->p[P_SLEN] = (int16_t)len;            /* (TAKES v2) its length before its part: a part reading its own
                                                          * track (dstarts, dsounding) read the last piece's length, so a
                                                          * piece depended on what played before it */
-                if (gs.trap && gs.act[r] && (r != RL_TEX || k == gs.trk_of[RL_TEX])) {
-                    switch (r) {
-                    case RL_DRUM: trap_drums(t, len, 0); break;
-                    case RL_BASS: trap_808(t, len, 0); break;
-                    case RL_PAD: trap_pads(t, len); break;
-                    case RL_ARP: trap_counter(t, len); break;
-                    case RL_LEAD: trap_lead(t, len, 0); break;
-                    default: trap_hats2(t, 0); break;
-                    }
-                } else if (gs.act[r] && (r != RL_TEX || k == gs.trk_of[RL_TEX])) {
-                    switch (r) {
-                    case RL_DRUM: gen_drums(t, len); break;
-                    case RL_BASS: gen_bass(t, len); break;
-                    case RL_PAD: gen_pads(t, len); break;
-                    case RL_ARP: gen_arp(t, len); break;
-                    case RL_LEAD: gen_lead(t, len); break;
-                    default: gen_texture(t, len); break;
+                if (gs.act[r] && (r != RL_TEX || k == gs.trk_of[RL_TEX])) {
+                    if (gs.trap) {
+                        switch (r) {
+                        case RL_DRUM: trap_drums(t, len, 0); break;
+                        case RL_BASS: trap_808(t, len, 0); break;
+                        case RL_PAD: trap_pads(t, len); break;
+                        case RL_ARP: trap_counter(t, len); break;
+                        case RL_LEAD: trap_lead(t, len, 0); break;
+                        default: trap_hats2(t, 0); break;
+                        }
+                    } else {
+                        switch (r) {
+                        case RL_DRUM: gen_drums(t, len); break;
+                        case RL_BASS: gen_bass(t, len); break;
+                        case RL_PAD: gen_pads(t, len); break;
+                        case RL_ARP: gen_arp(t, len); break;
+                        case RL_LEAD: gen_lead(t, len); break;
+                        default: gen_texture(t, len); break;
+                        }
                     }
                 }
                 t->p[P_SLEN] = (int16_t)len;
@@ -1785,11 +1787,12 @@ static void gen_make(void)
     song.g[G_DPIT] = 0; song.g[G_DSPRY] = 0;
     song.g[G_RTYPE] = g->rtype;
     song.g[G_RSIZE] = (int16_t)clamp(grr(40, 80) + (int32_t)wet / 2, 0, 127);
-    song.g[G_RRATE] = (int16_t)grr(10, 60);
-    song.g[G_RWIDE] = (int16_t)grr(40, 100);
-    song.g[G_RDAMP] = (int16_t)grr(55, 100);
-    song.g[G_RFILT] = (int16_t)grr(-40, -8);
-    song.g[G_RMOD] = (int16_t)grr(0, 60);
+    {
+        static const struct { uint8_t g; int8_t lo, hi; } RG[5] = {
+            {G_RRATE, 10, 60}, {G_RWIDE, 40, 100}, {G_RDAMP, 55, 100}, {G_RFILT, -40, -8}, {G_RMOD, 0, 60}
+        };
+        for (k = 0; k < 5u; k++) song.g[RG[k].g] = (int16_t)grr(RG[k].lo, RG[k].hi);
+    }
     song.g[G_RPRE] = (int16_t)(g->rtype == 3 ? grr(0, 4) : g->rtype == 2 || g->rtype == 4 ? grr(-12, 0) : grr(0, 30));
     song.g[G_CRATE] = (int16_t)grr(10, 60);
     song.g[G_CDEPTH] = (int16_t)grr(20, 80);
@@ -1828,6 +1831,13 @@ static void now_made(void);                             /* (gen_reel.c) the piec
 static uint16_t now_from;                               /* (gen_reel.c) the take NOW came from */
 static int gen_reel_load(void);
 static void reel_tempo(int set);
+static void gen_seed4(char *b, uint16_t seed)
+{
+    b[0] = (char)('0' + seed / 1000u % 10u);
+    b[1] = (char)('0' + seed / 100u % 10u);
+    b[2] = (char)('0' + seed / 10u % 10u);
+    b[3] = (char)('0' + seed % 10u);
+}
 /* the piece made from the settings (UNDO brings back what was there); the message */
 static void gen_go(void)
 {
@@ -1838,8 +1848,9 @@ static void gen_go(void)
     gen_make();
     str_cpy(gp.last, gs.g->name, sizeof gp.last);
     k = str_len(gp.last);
-    b[0] = ' '; b[1] = (char)('0' + gp.seed / 1000u % 10u); b[2] = (char)('0' + gp.seed / 100u % 10u);
-    b[3] = (char)('0' + gp.seed / 10u % 10u); b[4] = (char)('0' + gp.seed % 10u); b[5] = 0;
+    b[0] = ' ';
+    gen_seed4(b + 1, gp.seed);
+    b[5] = 0;
     str_cpy(gp.last + k, b, sizeof gp.last - k);
     ui_say("GEN: ", gp.last);
     str_cpy(ui.msg2, live.mode ? "PARTS: PLAY THE SONG" : "UNDO: GLO + G4", sizeof ui.msg2);
@@ -2237,7 +2248,7 @@ static void gen_value(uint32_t p, uint32_t k, char *b)
     b[0] = 0;
     if (p == 0u) {
         if (k == 0u) { str_cpy(b, gp.genre ? GENRE[(gp.genre - 1u) % NGENRE].name : "RANDOM", 16); return; }
-        if (k == 1u) { b[0] = (char)('0' + gp.seed / 1000u % 10u); b[1] = (char)('0' + gp.seed / 100u % 10u); b[2] = (char)('0' + gp.seed / 10u % 10u); b[3] = (char)('0' + gp.seed % 10u); b[4] = 0; return; }
+        if (k == 1u) { gen_seed4(b, gp.seed); b[4] = 0; return; }
         if (k == 3u) { str_cpy(b, GEN_FORM[gp.form % 3u], 16); return; }
         v = gp.energy;
     } else if (p == 1u) v = gp.amt[k];
