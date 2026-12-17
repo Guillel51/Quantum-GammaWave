@@ -836,7 +836,7 @@ static void gl_rework(const take_t *o, uint32_t what, int snd, uint32_t idx, con
     gl_unpin(what);
     if (snd) gp.svar[idx]++;
     else gp.var[idx]++;
-    gl_go(snd ? GH_KIT + idx : GH_DRUMS + idx, "NEW ", say);
+    gl_go(snd ? GH_KIT + idx : GH_DRUMS + idx - SL_DRUMS, "NEW ", say);
 }
 static void gl_act(uint32_t c)
 {

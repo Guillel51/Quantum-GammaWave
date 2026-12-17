@@ -1380,7 +1380,10 @@ static void gen_parts(void)
         section_store(k);
         if (live.cur != (int8_t)k) { n = k; break; }
         dice_secs |= (uint8_t)(1u << k);
-        if (own && section_load(0)) { n = k + 1u; break; }   /* (its own parts not carried into the next) */
+        if (own) {                                          /* (its own parts not carried into the next) */
+            if (section_load(0)) { n = k + 1u; break; }
+            if (dr < NTRK) memcpy(tl_src, trk[dr].step, sizeof trk[dr].step);   /* section_load's parse shared main_scratch */
+        }
     }
     gsec = 0;
     section_load(0);                                    /* (the whole piece back, as A holds it) */
