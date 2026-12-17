@@ -1895,20 +1895,27 @@ static void gen_fresh_recipe(void)
 static void gen_new_seed_locked(void)
 {
     struct { uint16_t seed; uint8_t what, var; } keep[GP_PINS];
-    uint32_t n = 0, sl, r, sd;
-    for (sl = SL_DRUMS; sl <= SL_TEX && n < GP_PINS; sl++)
-        if ((gp.lock >> sl) & 1u) {
-            keep[n].var = (uint8_t)gseed_of(1u + sl, gp.var[sl], &sd);
-            keep[n].seed = (uint16_t)sd; keep[n].what = (uint8_t)(1u + sl); n++;
-        }
-    for (r = 0; r < RL_N && n < GP_PINS; r++)
-        if ((gp.lock >> (8u + r)) & 1u) {
-            keep[n].var = (uint8_t)gseed_of(16u + r, gp.svar[r], &sd);
-            keep[n].seed = (uint16_t)sd; keep[n].what = (uint8_t)(16u + r); n++;
-        }
+    uint32_t n = 0, bit, sd;
+    for (bit = 0; bit < 32u && n < GP_PINS; bit++) {
+        uint32_t what, var;
+        if (!((gp.lock >> bit) & 1u))
+            continue;
+        if (bit >= SL_DRUMS && bit <= SL_TEX) {
+            what = 1u + bit;
+            var = gp.var[bit];
+        } else if (bit >= 8u && bit < 8u + RL_N) {
+            what = 16u + (bit - 8u);
+            var = gp.svar[bit - 8u];
+        } else
+            continue;
+        keep[n].var = (uint8_t)gseed_of(what, var, &sd);
+        keep[n].seed = (uint16_t)sd;
+        keep[n].what = (uint8_t)what;
+        n++;
+    }
     gen_new_seed();
     gen_fresh_recipe();
-    for (r = 0; r < n; r++) { gp.pin[r].seed = keep[r].seed; gp.pin[r].what = keep[r].what; gp.pin[r].var = keep[r].var; }
+    for (bit = 0; bit < n; bit++) { gp.pin[bit].seed = keep[bit].seed; gp.pin[bit].what = keep[bit].what; gp.pin[bit].var = keep[bit].var; }
 }
 /* OCT+ on the GEN screen: the piece; the same settings again: a new seed first */
 static void gen_press(void)
