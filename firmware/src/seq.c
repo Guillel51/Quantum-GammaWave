@@ -851,7 +851,7 @@ static __attribute__((noinline)) uint32_t key_age(uint32_t t0)
 #endif
 static __attribute__((noinline)) uint32_t midi_age(uint32_t ms, uint32_t frac)
 {
-    uint32_t d = (fm1_ms * 64u + usb.subms6) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
+    uint32_t d = (fm1_ms * 64u + fm1_in.subms6) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
     if (d > 100u * 64u)
         return 0u;
     return d * 441u / 640u;                         /* 1/64 ms -> 44.1 kHz samples */

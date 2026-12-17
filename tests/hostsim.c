@@ -29,7 +29,7 @@
 #undef memset
 #undef memcpy
 #undef memcmp
-static struct { volatile uint32_t notes, buttons; uint32_t note_t0[27]; uint16_t input_age; } fm1_in;
+static struct { volatile uint32_t notes, buttons; uint32_t note_t0[27]; uint16_t input_age; uint8_t subms6; } fm1_in;
 #include "../firmware/src/core.h"
 #include "../firmware/src/preset_level.c"      /* (2.1) the level each factory preset loads with */
 #include "../firmware/src/engines.c"

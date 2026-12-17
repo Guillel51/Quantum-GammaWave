@@ -182,7 +182,8 @@ static volatile struct {
     uint16_t enc_dfr[FM1_NENC];  /* (ETAPA 2) 16 bits: the detent window is 20 frames; wraps harmlessly */
     uint16_t frames;             /* (ETAPA 2) 16 bits, same wrap; keeps the struct at its old size */
     uint16_t input_age;          /* (ETAPA 2) samples since the event arrived */
-    uint16_t _pad[7];            /* keeps fm1_in at 304 B so the BSS layout and offsets do not move */
+    uint8_t subms6;              /* (ETAPA 2) fractional ms, 0..63 (TIMER5 ISR in main.c) */
+    uint8_t _pad[13];            /* keeps fm1_in at 304 B so the BSS layout and offsets do not move */
 } fm1_in;
 static uint8_t fm1_led[FM1_NCOL];
 static uint8_t fm1_led_dim[FM1_NCOL];

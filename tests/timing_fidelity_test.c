@@ -68,7 +68,7 @@ static void setup(void)
     mi_r = mi_w = 0;
     host_ticks = 0;
     fm1_ms = 1000;
-    usb.subms6 = 0;
+    fm1_in.subms6 = 0;
     fm1_in.input_age = 0;
     seq_start();
 }
@@ -77,7 +77,7 @@ static void setup(void)
 static void block(void)
 {
     fm1_ms = 1000u + host_ticks / 1000u;
-    usb.subms6 = (uint8_t)((host_ticks % 1000u) * 64u / 1000u);
+    fm1_in.subms6 = (uint8_t)((host_ticks % 1000u) * 64u / 1000u);
     events_block(CTL);
     host_ticks += block_us();
 }
@@ -114,7 +114,7 @@ static void midi_push(uint32_t st, uint32_t d1, uint32_t d2, uint32_t age_sample
 {
     uint32_t at = mi_w % MQ, us = age_us_for(age_samples);
     uint32_t age_ms = us / 1000u, age_frac = (us % 1000u) * 64u / 1000u;
-    uint32_t ev_ms = fm1_ms, ev_frac = usb.subms6;
+    uint32_t ev_ms = fm1_ms, ev_frac = fm1_in.subms6;
     int32_t df = (int32_t)ev_frac - (int32_t)age_frac;
     if (df < 0) {
         ev_ms--;
