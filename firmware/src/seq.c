@@ -872,10 +872,17 @@ static __attribute__((always_inline)) inline uint32_t key_age(uint32_t t0)
     return (d * 963u) >> 19;                        /* 24 MHz ticks -> 44.1 kHz samples (100 ms max) */
 }
 #endif
+#ifdef FM1_INPUT_IN
 #define IN_AGE (*(uint16_t *)(void *)&fm1_in.input_age)
+#define FM1_SUBMS6 fm1_in.subms6
+#else
+static uint16_t seq_in_age;
+#define IN_AGE seq_in_age
+#define FM1_SUBMS6 0u
+#endif
 static __attribute__((always_inline)) inline uint32_t midi_age(uint32_t ms, uint32_t frac)
 {
-    uint32_t d = (fm1_ms * 64u + fm1_in.subms6) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
+    uint32_t d = (fm1_ms * 64u + FM1_SUBMS6) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
     if (d > 100u * 64u)
         return 0u;
     return (d * 1411u) >> 11;                       /* 1/64 ms -> 44.1 kHz samples */
@@ -1296,7 +1303,9 @@ static void keyboard_block(void)
             if (kb_note[k] == KB_SILENT)
                 continue;
             key_on(k, &trk[kb_trk[k]]);
+#ifdef FM1_INPUT_IN
             fm1_in.note_t0[k] = 0;
+#endif
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
 #endif
@@ -1309,7 +1318,9 @@ static void keyboard_block(void)
             if (kb_note[k] == KB_SILENT)
                 continue;
             key_off(k, &trk[kb_trk[k] % NTRK]);
+#ifdef FM1_INPUT_IN
             fm1_in.note_t0[k] = 0;
+#endif
         }
     }
     IN_AGE = 0;
