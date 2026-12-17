@@ -1,3 +1,7 @@
+## v3.4.47 — FASE 3/10: optimiza iconos, fuentes y PNG sin perder calidad; audita pantallas, paletas y bateria
+
+FASE 3/10: optimiza iconos, fuentes y PNG sin perder calidad; audita pantallas, paletas y bateria
+
 ## v3.4.46 — FASE 2/10: recupera 3264 B de RAM con un scratch unico del lazo principal y prepara la UI
 
 FASE 2/10: recupera 3264 B de RAM con un scratch unico del lazo principal y prepara la UI
