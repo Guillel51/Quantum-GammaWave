@@ -6,16 +6,16 @@ preset o efectos.
 
 ## 1. Auditoría de memoria (antes: `468df102`, run `50006331652`)
 
-| Región / dato | Antes | Después (`1a757a57`, run `50012813726`) | Diferencia |
+| Región / dato | Antes | Después (`a39fa0d0`, run `50023347856`) | Diferencia |
 |---|---:|---:|---:|
 | `.data` | 852 B | 852 B | 0 |
 | `.bss` | 89 868 B | 87 692 B | **−2 176 B** |
 | `.data + .bss` (con padding de alineación) | 90 764 / 98 304 B | 88 588 / 98 304 B | **−2 176 B** |
 | POOL usado / libre sobre el piso | 307 360 / 13 152 B | 306 272 / 14 240 B | **−1 088 B** |
 | LOWBUF | 30 548 / 32 768 B (libre 2 220) | 30 548 / 32 768 B (libre 2 220) | 0 |
-| RAMTEXT (+ reach) | 3 940 B, reach 8 412 | 3 940 B, reach **8 456** | +44 B reach |
+| RAMTEXT (+ reach) | 3 940 B, reach 8 412 | 3 940 B, reach 8 392 | −20 B reach |
 | NOINIT | 15 696 / 15 696 B | 15 696 / 15 696 B | 0 |
-| XIP usado / libre | 580 340 / 5 388 B | 580 308 / **5 420 B** | **+32 B libre** |
+| XIP usado / libre | 580 340 / 5 388 B | 580 372 / 5 356 B | −32 B libre |
 | Stacks (usuario / excepción / núcleo 2) | 14 080 / 7 936 / 7 168 B | 14 080 / 7 936 / 7 168 B | 0 |
 | Heap dinámico | 0 (sin `malloc`/`calloc`/`realloc`/`free`) | 0 | 0 |
 
@@ -62,8 +62,10 @@ lazo principal en `main_scratch[1368]` (`ui.c`, `.pool`, alineado a 4):
    el lazo termina como antes.
 
 **Ganancia real:** −2 176 B de `.bss` y −1 088 B de POOL (un total de **3 264 B de RAM estática/dinámica**), sin mover
-bytes de una región a otra como única medida y sin aumentar stacks, LOWBUF ni NOINIT. Además el código bajó 32 B
-(`graph + sequencer` 66 506 → 66 460 B) y el reach subió 44 B.
+bytes de una región a otra como única medida y sin aumentar stacks, LOWBUF ni NOINIT. El código final creció 20 B
+frente a `468df102` (470 708 vs 470 688; `graph + sequencer` 66 524, +18 B) por la corrección heredada de
+`gl_rework()` y el refresco de `tl_src`; XIP libre queda en 5 356 B y reach en 8 392 B, ambos con margen sobre sus
+pisos (2 304 y 8 192 B). La RAM recuperada no paga costo en stacks, LOWBUF ni NOINIT.
 
 ## 3. Preparación de la nueva UI (sin buffers persistentes nuevos)
 
@@ -87,10 +89,10 @@ construirlo sin agregar cachés persistentes:
 
 ## 4. Pruebas
 
-- **[AC791N]** `target build` run `50012813726`: **success**; `tools/budget.py` sobre el ELF descargado confirma todas
-  las ventanas `ok` con los números de la tabla (`reach 8 456`, XIP libre 5 420, `.data+.bss` libre 9 716, POOL libre
+- **[AC791N]** `target build` run `50023347856`: **success**; `tools/budget.py` sobre el ELF descargado confirma todas
+  las ventanas `ok` con los números de la tabla (`reach 8 392`, XIP libre 5 356, `.data+.bss` libre 9 716, POOL libre
   14 240, LOWBUF libre 2 220, NOINIT completo, stacks sin cambios).
-- **[AC791N]** `emulator` run `50012813650`: **success**.
+- **[AC791N]** `emulator` run `50023347792`: **success**.
 - **[HOST]** `persistence_test`: **passed** (incluye guardado diferido, reintentos y rollback de fallos).
 - **[HOST]** `project_test`: **passed** (formatos FUN1..FUN7, incluye parseo legacy con el scratch compartido).
 - **[HOST]** `ui_test`: 374 comprobaciones `ok`, 0 `FAIL` en el tramo local ejecutado; la suite completa y
@@ -104,8 +106,9 @@ construirlo sin agregar cachés persistentes:
   `GH_DRUMS + idx` en vez de `GH_DRUMS + idx - SL_DRUMS` para las notas de una parte; corregido y verificado con
   `test_gen_layer`, `test_gen_conflicts`, `test_gen_song_takes`, `test_gen_v2` (0 fallos) y `UI_ONLY=dice_all`.
   El resto del job quedó verde (persistencia, proyectos, 311 presets, regresión, etc.).
-- **Pendiente de publicación:** `UI pixels` compara contra la baseline del runner del commit `2d27a339`; los 251
-  frames movidos (ARP/PHASE/WHEEL, entre otros) corresponden a commits gráficos posteriores a esa baseline, no a
-  este cambio. La baseline sólo puede adoptarse del artefacto de `host tests` en `ubuntu-24.04` (no se reescribió
-  desde Windows). Hasta adoptarla y conseguir el job verde, no se ejecutó `ship.py`.
+- **[HOST]** `host tests` dispatch run `50023574931` sobre `a39fa0d0`: sólo falló `UI pixels` (251 frames
+  movidos, 3.3 %); las tres pruebas GEN ya pasaron y el resto del job quedó verde. La baseline se adoptó del
+  artefacto `ui-pixels` de ese run (`ubuntu-24.04`, 7 537 frames, `ui_baseline.py verify` ok) y se commiteó en
+  `tests/ui_pixels.txt` + `tests/ui_pixels.meta.json`. Esos 251 frames corresponden a commits gráficos posteriores
+  a la baseline anterior (`2d27a339`), no a este cambio de memoria.
 - No se declaró validación en FM-1 física ni se modificaron presupuestos o baseline de píxeles desde local.
