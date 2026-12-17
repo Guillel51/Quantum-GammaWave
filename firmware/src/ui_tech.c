@@ -924,12 +924,13 @@ static void tech_dest(const track_t *t, int lfo)
             cv_rect(px, by - 1, 1, bh + 2, T_MID);
             cv_rrect(px - 2, by + bh / 2 - src * (bh / 2) / 32767 - 2, 5, 5, 2, T_TEXT, T_BG);
         } else {
-            static env_ctx_t ec;                     /* 100 B of .bss, filled every draw: no allocation */
-            int32_t at = 4 + t->p[P_ATK] * 50 / 127, de = 6 + t->p[P_DEC] * 50 / 127;
-            int32_t re = 6 + t->p[P_REL] * 60 / 127, su = t->p[P_SUS] * 1000 / 127;
+            static env_ctx_t ec;                     /* 20 B of .bss, filled every draw: no allocation */
             int32_t ly;
-            for (k = 0; k < 3; k++)
-                ec.a[k] = at, ec.d[k] = de, ec.r[k] = re, ec.s[k] = su, ec.t[k] = 44;
+            ec.a = 4 + t->p[P_ATK] * 50 / 127;
+            ec.d = 6 + t->p[P_DEC] * 50 / 127;
+            ec.r = 6 + t->p[P_REL] * 60 / 127;
+            ec.s = t->p[P_SUS] * 1000 / 127;
+            ec.t = 44;
             qz_curve(&q, env_lvl, &ec);
             ly = by + bh - (src > 0 ? src * bh / 32767 : 0);   /* the level the voices have now */
             cv_rect(bx, ly, bw, 1, ux_mix(T_SURF, T_TEXT, 40));

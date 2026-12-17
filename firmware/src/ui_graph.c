@@ -173,6 +173,13 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
         gl1 = ux_mix(T_BG, gl0, 38);
         gl2 = ux_mix(T_BG, gl0, 76);
     }
+    /* (FASE 4/10) THE STACK IS ONE CURVE IN EVERY LAYER. Every page that calls qz_curve -- ADSR, LOFI's T.CLK,
+     * ENV/LFO DEST -- gives all its layers the same shape (the layers differ only in size, lift and ink; env_lvl,
+     * lofi_ramp_lvl and dest_cycle all ignore k). Sampling the level function once here instead of once per layer
+     * removes 405 env_lvl calls from a six-layer ADSR and 162..243 from the three-layer pages, with the same qz_v
+     * values and the same pixels. */
+    for (i = 0; i < QZ_N; i++)
+        qz_v[i] = (int16_t)clamp(fn(ctx, 0, i * 1000 / (QZ_N - 1)), 0, 1000);
     for (k = q->n - 1; k >= 0; k--) {                /* back to front, so the near layer is never covered */
         int32_t sw = q->w * 1000 / (1000 + k * q->sx);
         int32_t sh = q->h * 1000 / (1000 + k * q->sy);
@@ -185,10 +192,6 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
          * truncates it. The columns move by up to a pixel, the depth layers' flat parts stop meeting their release
          * and the stack reads as broken -- the pixel gate caught it on 42 frames. A divide saved per sample is not
          * worth a curve that no longer joins. */
-        for (i = 0; i < QZ_N; i++) {                /* the samples the pages read as numbers (qz_v) */
-            int32_t v = fn(ctx, k, i * 1000 / (QZ_N - 1));
-            qz_v[i] = (int16_t)clamp(v, 0, 1000);
-        }
         /* (FASE FX 2026-11-27) ONE SAMPLE A COLUMN, AND THE SEGMENTS JOINED. QZ_N samples over a ~210 px
          * panel is a sample every 2.2 px, and a 2 px stroke between two of them leaves holes wherever the
          * curve is steeper than it is wide -- which is exactly an ADSR's attack at ATK 0..20, drawn as a
@@ -278,12 +281,15 @@ static int32_t env_fall(int32_t t1000)              /* 0..1000 across a stage ->
     return ENV_E[f] + (ENV_E[f + 1] - ENV_E[f]) * r / 1000;
 }
 
-/* one ADSR per layer, in the page's own pixels and % (built in graph_adsr, read by env_lvl) */
-typedef struct { int32_t a[QZ_LAYERS], d[QZ_LAYERS], r[QZ_LAYERS], t[QZ_LAYERS], s[QZ_LAYERS]; } env_ctx_t;
+/* one ADSR, in the page's own pixels and % (built in graph_adsr / tech_dest, read by env_lvl). All layers of a
+ * stack carry this same shape since FASE 4/10, so the context is five scalars, not five QZ_LAYERS arrays: 20 B of
+ * .bss instead of 100 B in each of the two callers. */
+typedef struct { int32_t a, d, r, t, s; } env_ctx_t;
 static __attribute__((noinline)) int32_t env_lvl(void *ctx, int32_t k, int32_t u)
 {
     const env_ctx_t *e = (const env_ctx_t *)ctx;
-    int32_t a = e->a[k], d = e->d[k], t = e->t[k], r = e->r[k], sus = e->s[k];
+    int32_t a = e->a, d = e->d, t = e->t, r = e->r, sus = e->s;
+    (void)k;
     int32_t tot = a + d + t + r, x = u * tot / 1000;
     if (tot <= 0)
         return 0;
@@ -334,16 +340,13 @@ static __attribute__((noinline)) void graph_adsr(const track_t *t, uint16_t c)
          * values now: the knob moves the whole stack together, and what separates the layers is distance (shear,
          * lift, size and the darker ink qz_ink gives each one), not data. The front layer is still exactly the ADSR
          * the DSP is playing. */
-        static env_ctx_t ec;                        /* 100 B of .bss, filled every draw: no allocation */
-        int32_t k;
+        static env_ctx_t ec;                        /* 20 B of .bss, filled every draw: no allocation */
         qz_t q;
-        for (k = 0; k < QZ_LAYERS; k++) {
-            ec.a[k] = a;
-            ec.d[k] = d;
-            ec.r[k] = r;
-            ec.s[k] = sus;
-            ec.t[k] = x3 - x1 - d > 0 ? x3 - x1 - d : 1;    /* the flat part, the same width in every layer */
-        }
+        ec.a = a;
+        ec.d = d;
+        ec.r = r;
+        ec.s = sus;
+        ec.t = x3 - x1 - d > 0 ? x3 - x1 - d : 1;        /* the flat part, the same width in every layer */
         qz_set(&q, x0, top, x3 + r - x0, bot - top, QZ_LAYERS, heat_y((bot + top) / 2, top, bot, c), T_BG);
         qz_curve(&q, env_lvl, &ec);
     }
@@ -513,13 +516,17 @@ static int32_t flt_mag(int32_t type, int32_t u, int32_t uc, int32_t q, int32_t d
  * filter page was given this graph to fix. Each type is now scaled to its own span (lo..hi, the pass's own curve,
  * with a twelfth of margin either side) and the floor line is that span's bottom, not an absolute 0 dB the sketch
  * never claimed to have. The four depth passes share one span, so the copies stay copies. */
-static void filter_pass(int32_t type, int32_t uc, int32_t q, int32_t dr, int32_t sy, int32_t dy, int32_t th,
-                        int back, int32_t lo, int32_t hi)
+/* (FASE 4/10) THE RESPONSE IS MEASURED ONCE A FRAME. graph_filter used to call flt_mag() once per column to find
+ * the span and then three more times per column for the depth passes (the front pass is the fourth): 880 calls,
+ * each with a divide, for one curve that does not change between passes. flt_curve keeps the curve of the page
+ * being drawn, in flt_mag's own 0..1180 range; filter_pass reads it with the same arithmetic, so every pixel is
+ * the same and the work is a quarter of what it was. It is UI scratch, written and read on the main loop only. */
+static int16_t flt_curve[PANEL_W];                 /* (FASE 4/10) one response a frame, shared by its passes */
+static void filter_pass(int32_t sy, int32_t dy, int back, int32_t lo, int32_t hi)
 {
-    int32_t x, r, cy = graph_ht * 42 / 100 + dy, top = graph_ht * 12 / 100, bot = graph_ht * 82 / 100;
+    int32_t x, r, top = graph_ht * 12 / 100, bot = graph_ht * 82 / 100;
     int32_t span = hi > lo ? hi - lo : 1;
     static uint8_t row_y[PANEL_W];                   /* (v3.3.25) the curve, one row per column */
-    (void)cy;
     /* (2026-12-06) A WALL, NOT A TRACE. Four strokes a pixel thick, lifted and dimmed behind the front one, read
      * as four oscilloscope traces -- the owner's report on this page. The response is drawn as the surface the
      * filter really is: the area under the curve, filled with the panel's heat ramp so the height IS the gain and
@@ -534,8 +541,7 @@ static void filter_pass(int32_t type, int32_t uc, int32_t q, int32_t dr, int32_t
      * and costs fewer rects than the columns did: one span per run of columns per row. */
 #define FLT_HEAT(r) heat_col(24 + (bot - (r)) * 212 / (bot - top))
     for (x = 0; x < PANEL_W; x++) {
-        int32_t u = x * 1000 / (PANEL_W - 1);
-        int32_t g = flt_mag(type, u, uc, q, dr) * sy / 1000;
+        int32_t g = flt_curve[x] * sy / 1000;
         row_y[x] = (uint8_t)clamp(bot - (g - lo) * (bot - top) / span, top, bot);
     }
     for (r = top; r < bot; r++) {
@@ -557,7 +563,6 @@ static void filter_pass(int32_t type, int32_t uc, int32_t q, int32_t dr, int32_t
         for (x = 0; x < PANEL_W; x++)
             cv_rect(PANEL_X0 + x, (int32_t)row_y[x] - 1, 1, 2, ux_mix((uint16_t)FLT_HEAT(row_y[x]), T_TEXT, 70));
 #undef FLT_HEAT
-    (void)th;
 }
 static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
 {
@@ -574,6 +579,7 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         int32_t x0, lo = 2000, hi = -2000;
         for (x0 = 0; x0 < PANEL_W; x0++) {
             int32_t v = flt_mag(type, x0 * 1000 / (PANEL_W - 1), uc, q, dr);
+            flt_curve[x0] = (int16_t)v;
             if (v < lo) lo = v;
             if (v > hi) hi = v;
         }
@@ -611,8 +617,8 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         }
     }
     for (k = 2; k >= 1; k--)
-        filter_pass(type, uc, q, dr, 1000 - k * 90, -k * 5, 1, k, f_lo, f_hi);
-    filter_pass(type, uc, q, dr, 1000, 0, 2, 0, f_lo, f_hi);
+        filter_pass(1000 - k * 90, -k * 5, k, f_lo, f_hi);
+    filter_pass(1000, 0, 0, f_lo, f_hi);
     /* (2026-12-06) THE LEDGE IS DRIVE'S. The wall stands on a plate whose thickness is the part's own DRIVE, so the
      * knob that pushes the filter into saturation is the one that raises the surface off the floor -- it is the
      * third thing the page draws, after the slope (CUT, the whole curve) and the corner (RES, the peak at the
@@ -731,6 +737,10 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
          * give it the same footing the ENV's front curve has: the wave lifts off the floor and the two copies
          * behind it sit in the distance. Three one-row fills a column on the front trace only. */
         uint16_t gl1 = ux_mix(T_BG, col, 30), gl2 = ux_mix(T_BG, col, 14), gl3 = ux_mix(T_BG, col, 6);
+        /* (FASE 4/10) THE TAPS' INKS AND THE RIGHT LANE'S ARE MIXED ONCE A FRAME, NOT ONCE A COLUMN: the old
+         * expressions ran 440 and 220 ux_mix() calls on a page that draws every frame (CHORUS is live by nature). */
+        uint16_t tcol[3] = {col, ux_mix(T_BG, col, 62), ux_mix(T_BG, col, 38)};
+        uint16_t rcol = ux_mix(T_SURF, col, 55);
 
         for (t3 = 0; t3 < 3; t3++)                                  /* the three taps, a third apart */
             pyt[t3] = 0;
@@ -744,8 +754,7 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
                     w = w * 3 / 4 + osc_sine(px * 5u) / 5;
                 y = cy - w * a / 32768;
                 if (x)
-                    cv_line_t(PANEL_X0 + x - 1, pyt[t3], PANEL_X0 + x, y,
-                              t3 ? ux_mix(T_BG, col, t3 == 1 ? 62 : 38) : col, t3 ? 1 : 2);
+                    cv_line_t(PANEL_X0 + x - 1, pyt[t3], PANEL_X0 + x, y, tcol[t3], t3 ? 1 : 2);
                 if (!t3) {                                      /* the floor under the near tap */
                     cv_rect(PANEL_X0 + x, y + 2, 1, 1, gl1);
                     cv_rect(PANEL_X0 + x, y + 3, 1, 1, gl2);
@@ -758,7 +767,7 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
             for (x = 0; x < PANEL_W; x++) {
                 int32_t y = cy - osc_sine(ph + (uint32_t)x * step + (uint32_t)side) * a / 32768;
                 if (x)
-                    cv_line_t(PANEL_X0 + x - 1, pyr, PANEL_X0 + x, y, ux_mix(T_SURF, col, 55), 1);
+                    cv_line_t(PANEL_X0 + x - 1, pyr, PANEL_X0 + x, y, rcol, 1);
                 pyr = y;
             }
         }
@@ -887,6 +896,8 @@ static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
         int32_t lift = g * (sh ? graph_ht / 40 + 1 : graph_ht / 16 + 2), sm;
         uint16_t gi = g ? ux_mix(T_BG, heat_y(cy, cy - a, cy + a, c), 56 - (g - 1) * 14)
                         : heat_y(cy, cy - a, cy + a, c);
+        uint16_t gp = g ? gi : ux_mix(T_SURF, gi, 45);   /* (FASE 4/10) the played part's ink, mixed once a layer,
+                                                          * not once per column (it was 110 ux_mix calls a frame) */
         py = cy - lift;
         sm = 0;
         for (x = 0; x < PANEL_W; x++) {              /* (lfo_wave only reads the track) */
@@ -903,8 +914,7 @@ static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
             {
             int32_t y = cy - lift - sm * a / 32768;
             if (x)
-                cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y,
-                          g ? gi : (x < xp ? ux_mix(T_SURF, gi, 45) : gi), g ? 1 : 2);
+                cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, x < xp ? gp : gi, g ? 1 : 2);
             py = y;
             }
         }
