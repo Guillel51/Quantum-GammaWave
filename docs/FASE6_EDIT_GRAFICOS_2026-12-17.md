@@ -39,7 +39,16 @@ No se modificó audio, DSP, polifonía (12 voces), pistas (6), motores (10), pre
   `ui (the rest)` +870 B antes de escalar a AC791N; el presupuesto final lo mide el ELF de CI.
 - Capturas anteriores/después en `assets/screenshots`, `assets/ui-art/art`, `web/site/assets/fw-*.png`
   y `docs/FASE5_IDENTIDAD_VISUAL_3D_2026-12-17.md`.
-- **[AC791N]/[WASM]/instalador/sitio**: la versión `v3.4.49` entra por push a `main`; el pipeline de CI
+- **[AC791N]** ELF del run 50181376525 (commit `1709fb7a`): imagen 577 928 B (-108 vs v3.4.48), XIP
+  código 470 480 B, constantes 104 748 B, libre XIP 5 684 B (+108 vs 5 576), reach 8 620 B (+108 vs
+  8 512), RAM `.data+.bss` 88 240 B (-160 vs 88 400). Módulos: `ui (the rest)` 131 872 / 132 800 B
+  (+928 libres), `graph (the pages)` 116 716 / 117 000 B (+284 libres), `core + unattributed`
+  60 380 / 60 400 B (+20), `engines` 28 250 / 28 300 B (+50), `voice + mod` 15 270 / 15 400 B (+130,
+  `voice + mod=40` declarado por el corrimiento de LTO y basado en medición), `usb + midi`
+  4 168 / 4 204 B (+36). `ram_holes`: 311 B medido en CI, baseline actualizada en el mismo cambio.
+  Para lograrlo se compactaron splash, popup de presets y pantalla de crash, y rutas USB/MIDI; no se
+  quitaron voces, motores, pistas, parámetros ni features de FASE 5/6.
+- **[WASM]/instalador/sitio**: la versión `v3.4.49` entra por push a `main`; el pipeline de CI
   construye el paquete, el emulador y el sitio desde el mismo commit. En este host no hay toolchain
-  JieLi ni emsdk, por lo que esa parte queda reportada como bloqueada hasta el run de CI.
+  JieLi ni emsdk, por lo que esa parte queda a cargo de CI.
 - **No verificado (FM-1 física)**: pantalla, audio, batería y regresión en hardware.
