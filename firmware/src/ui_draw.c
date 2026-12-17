@@ -1571,12 +1571,12 @@ static __attribute__((noinline)) void draw_columns(void)
         char sn[8], mo[10], rq[8], ho[8];
         fmt_int(sn, (int32_t)ui.cursor + 1);
         if (!m) str_cpy(mo, on ? "GRID" : "--", sizeof mo);
-        else { mo[0] = m < 0 ? '-' : '+'; fmt_int(mo + 1, m < 0 ? -m : m); str_cpy(mo + str_len(mo), "/16", 4); }
+        else { mo[0] = m < 0 ? '-' : '+'; fmt_int(mo + 1, m < 0 ? -m : m); str_cpy(mo + str_len(mo), "/32", 4); }
         fmt_int(rq, (q * 100 + 63) / 127);
         if (!du) str_cpy(ho, on ? "GATE" : "--", sizeof ho);      /* (FASE 4) the recorded length */
         else { fmt_int(ho, (int32_t)du); str_cpy(ho + str_len(ho), "/16", 4); }
         draw_col(0, "STEP", sn, VAL(0u));
-        draw_column(1, "OFFSET", mo, "", on && m ? VAL(1u) : T_DIM, on ? (m + 8) * 1000 / 15 : -1, ICON_ORDER);
+        draw_column(1, "OFFSET", mo, "", on && m ? VAL(1u) : T_DIM, on ? (m + 16) * 1000 / 31 : -1, ICON_ORDER);
         draw_column(2, "REC Q", rq, "%", q < 127 ? VAL(2u) : T_DIM, q * 1000 / 127, ICON_X_PATTERN);
         draw_column(3, "HOLD", ho, "", on && du ? VAL(3u) : T_DIM, (int32_t)du * 1000 / 16, ICON_ORDER);
         return;

@@ -308,7 +308,7 @@ static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD
     {"CHORD", F_ENUM, 0, 11, 0, N_CHRD}, {"VOICING", F_ENUM, 0, 7, 0, N_CVOI}, {"STRUM", F_PCT, 0, 127, 0, 0}};
 static const param_desc_t HUM_DESC[3] = {                /* (0.6.87) SEQ > HUMAN: P_HVEL P_HTIM P_HGAT (127 = 0 %) */
     {"VEL", F_PCTINV, 0, 127, 127, 0}, {"TIME", F_PCTINV, 0, 127, 127, 0}, {"GATE", F_PCTINV, 0, 127, 127, 0}};
-static const param_desc_t RECQ_DESC = {"REC Q", F_PCT, 0, 127, 127, 0};   /* (0.6.88) P_HRQ: 100 % on the grid */
+static const param_desc_t RECQ_DESC = {"REC Q", F_PCT, 0, 127, 0, 0};   /* (ETAPA 2) P_HRQ: 0 % by default, the played timing is kept; 100 % snaps to the grid */
 /* (FASE 2) a CHARACTER slot's descriptor for an engine (0: the engine does not have that slot) */
 static const param_desc_t *ch_desc(const engine_t *e, uint32_t k)
 {

@@ -373,8 +373,8 @@ enum {                          /* per-track parameters */
 #define P_HVEL P_FM1_SUS
 #define P_HTIM P_FM1_LEVEL
 #define P_HGAT P_FM2_SUS
-#define P_HRQ P_FM2_LEVEL              /* (0.6.88) SEQ > TIMING's REC Q: how much live recording snaps to the grid, 127 (every
-                                         * project before it) 100 %: on it; less: the notes keep that much of where they were */
+#define P_HRQ P_FM2_LEVEL              /* (ETAPA 2) SEQ > TIMING's REC Q: how much live recording snaps to the grid, 0 by
+                                         * default (the played timing is kept); 127: 100 % on it; less: that much kept */
 #define P_ELOOP P_ED_FX                /* (JIANT 0.4) ENV LOOP: OFF / ON (voice.c env_tick) */
 /* (FASE 2) The engine CHARACTER bank. P_COUNT is at 125 of the 127 ids the motion records (7 bits) and the
  * stores can name, so the bank does not add parameters: it reuses the four values of the retired DIGITAL engine's
@@ -851,11 +851,17 @@ enum { EV_ALWAYS, EV_1_2, EV_2_2, EV_SKIP, EV_1_3, EV_2_3, EV_3_3, EV_1_4, EV_2_
        EV_NOT1, EV_N };
 #define ST_EVERY(s) ((uint32_t)(s)->cwhen & 15u)
 #define ST_EVERY_SET(s, e) ((s)->cwhen = (uint8_t)(((s)->cwhen & 0xF0u) | ((uint32_t)(e) & 15u)))
-/* (0.6.88) TIMING: the step's own place off the grid, -8 .. +7 sixteenths of a step (0 on it), in cwhen's bits 4-7
- * (stored with it, project.c); recorded off the grid (REC Q) or set on SEQ > TIMING. seq.c: late by a queue, early by
- * ending the step before it that much sooner */
-#define ST_MICRO(s) ((int32_t)(int8_t)(s)->cwhen >> 4)
-#define ST_MICRO_SET(s, m) ((s)->cwhen = (uint8_t)(((s)->cwhen & 15u) | (((uint32_t)(m) & 15u) << 4)))
+/* (ETAPA 2) TIMING: the step's own place off the grid, -16 .. +15 thirty-seconds of a step (0 on it). The high
+ * four bits live in cwhen's bits 4-7 (as the old 4-bit value did) and the low bit in ctime's bit 7, which no
+ * other field used. An old project (bit 7 = 0) reads as 2 * old value, so its timing is unchanged: old +4/16 is
+ * +8/32, old -8/16 is -16/32. New recordings keep the extra half-step of resolution. seq.c: late by a queue,
+ * early by ending the step before it that much sooner. */
+#define ST_MICRO(s) (((int32_t)(int8_t)(s)->cwhen >> 4) * 2 + (int32_t)(((s)->ctime >> 7) & 1u))
+#define ST_MICRO_SET(s, m) do { \
+    uint32_t _m = (uint32_t)(m); \
+    (s)->cwhen = (uint8_t)(((s)->cwhen & 15u) | (((_m >> 1) & 15u) << 4)); \
+    (s)->ctime = (uint8_t)(((s)->ctime & 127u) | ((_m & 1u) << 7)); \
+} while (0)
 #define CT_DIV(s) ((uint32_t)(s)->ctime & 7u)
 #define CT_LEN(s) (((uint32_t)(s)->ctime >> 3) & 15u)
 #define CT_NDIV 6u
@@ -1228,6 +1234,7 @@ void gfx_forget(void);
 void formant_show(int32_t pos, int32_t *f, int32_t *b);
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */
 static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIMER5 ISR in main.c) */
+static volatile uint16_t fm1_subms;  /* (ETAPA 2) the fractional millisecond, 0..255 (TIMER5 ISR in main.c) */
 /* boot-loop guard (main.c): two boots in a row that die in the first 30 s -> UBOOT */
 #define BOOTGUARD_MAGIC 0x42475244u
 struct { uint32_t magic, failed, pending; } bootguard __attribute__((section(".noinit")));

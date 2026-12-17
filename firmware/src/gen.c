@@ -515,7 +515,7 @@ static void gen_drums(track_t *t, uint32_t len)
         if (s->time != ST_NOTE) continue;
         gs.kick[i] = (uint8_t)(s->hit & 1u);
         gs.snare[i] = (uint8_t)((s->hit >> 1) & 1u);
-        if (g->sd_micro && gs.human && (s->hit & 2u) && !(s->hit & 1u)) ST_MICRO_SET(s, g->sd_micro);
+        if (g->sd_micro && gs.human && (s->hit & 2u) && !(s->hit & 1u)) ST_MICRO_SET(s, g->sd_micro * 2);
         if (s->acc & ~s->hit) s->acc &= s->hit;
     }
 }

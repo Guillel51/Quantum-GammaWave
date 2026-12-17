@@ -301,7 +301,7 @@ a la derecha); apretá OCT+ para ejecutarla.
 | STEP (melódica: piano roll) | STEP | NOTE | TIME (NOTE / TIE / REST) | FLAG (– / ACC / SLD / A+S) |
 | STEP (DRUM: grilla) | STEP | LANE | HIT | ACC |
 | NOTE | FOCUS | PITCH | MOVE | LEN |
-| TIMING | STEP | OFFSET (−8/16 … +7/16) | REC Q | HOLD (GATE / 1/16 … 15/16) |
+| TIMING | STEP | OFFSET (−16/32 … +15/32) | REC Q | HOLD (GATE / 1/16 … 15/16) |
 | STRETCH | STRETCH (/8 … /2, x2 … x8) | REPEAT (x2 … x8, TO 64) | NUDGE (ya) | LEN (antes > después) |
 | COMP | STEP | TYPE | (su valor) | (su valor; RATCH / ECHO: DIV) |
 | COMP 2 | STEP | TYPE (el segundo componente) | (su valor) | (su valor; ECHO: DIV) |
@@ -664,8 +664,8 @@ automatización de la pista; PLAY OFF en SEQ > AUTOMATION la conserva pero deja 
   - **KNOB 3 NUDGE**: toda la secuencia un paso a la derecha / izquierda en el momento, dando la vuelta dentro de LEN
     (como TOOLS A3 / B3).
 - **TIMING** (0.6.88, justo después de NOTE): el lugar propio de cada paso fuera de la grilla. KNOB 1 el paso, KNOB 2 su
-  **OFFSET** en dieciseisavos de paso, de −8/16 (medio paso antes) a +7/16 (después); **EDIT** lo devuelve a la
-  grilla. KNOB 3 **REC Q**, la cuantización de la grabación de la pista: en 100 % (por defecto) la grabación en vivo
+  **OFFSET** en treintaidosavos de paso, de −16/32 (medio paso antes) a +15/32 (después); **EDIT** lo devuelve a la
+  grilla. KNOB 3 **REC Q**, la cuantización de la grabación de la pista: en 0 % (por defecto) se conserva el timing tocado; en 100 % la grabación en vivo
   se ajusta a la grilla; más abajo, el paso guarda esa parte de dónde lo tocaste (0 %: todo), antes o después. Los
   pasos adelantados suenan realmente antes: el paso anterior termina antes y la grilla se mantiene. El piano roll
   dibuja las notas donde suenan. Un acorde comparte el offset de su paso; mover, estirar o repetir pasos lo conserva;

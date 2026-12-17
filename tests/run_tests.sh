@@ -599,6 +599,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "SEQ HOLD: a held note ties across the loop boundary (step 14 of 16 through 15, 0, 1, 2, 3), a twenty-step hold on a 32-step pattern is nineteen ties (the cap is the pattern's LEN, not sixteen), a hold that covers the whole pattern stops where it started and leaves its own step's note, and playback does not re-trigger it at step 0" "$OUT/seq_hold_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/seq_overdub_test" tests/seq_overdub_test.c -lm
     run "SEQ OVERDUB: the same pitch pressed twice in one step is one slot, two pitches are a chord, and a full step replaces its last slot (the shared st_add_note keeps the overdub rules)" "$OUT/seq_overdub_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/timing_fidelity_test" tests/timing_fidelity_test.c -lm
+    run "TIMING FIDELITY: key/MIDI arrival timestamps, 1/32-step microtiming (old 1/16 values read at the same time), chords and fast passages without loss/duplicate/reorder, playback at step + micro within a block, and project round trip" "$OUT/timing_fidelity_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/stress_live_test" tests/stress_live_test.c -lm
     run "STRESS LIVE: an engine and a preset changed under the player every third block, DIST type/tone, chorus, delay and reverb every fifth, MIDI-shaped notes every seventh, the transport toggling, five parts and the twelve-voice pool for four thousand blocks -- the pool never exceeds NVOICE, no sample leaves the 24-bit field, fx_bad never trips, no key is left gated, and the release decays" "$OUT/stress_live_test"
     # (v1.5.23, FASE 2) the situations the earlier poly tests do not reach: a twelve-note chord through a sound load

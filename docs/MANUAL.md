@@ -298,7 +298,7 @@ repeat sounding right now is marked, and the fall of the bars is FEEDBK's own.
 | STEP (melodic: piano roll) | STEP | NOTE | TIME (NOTE / TIE / REST) | FLAG (– / ACC / SLD / A+S) |
 | STEP (DRUM: grid) | STEP | LANE | HIT | ACC |
 | NOTE | FOCUS | PITCH | MOVE | LEN |
-| TIMING | STEP | OFFSET (−8/16 … +7/16) | REC Q | HOLD (GATE / 1/16 … 15/16) |
+| TIMING | STEP | OFFSET (−16/32 … +15/32) | REC Q | HOLD (GATE / 1/16 … 15/16) |
 | STRETCH | STRETCH (/8 … /2, x2 … x8) | REPEAT (x2 … x8, TO 64) | NUDGE (now) | LEN (before > after) |
 | COMP | STEP | TYPE | (its value) | (its value; RATCH / ECHO: DIV) |
 | COMP 2 | STEP | TYPE (the second component) | (its value) | (its value; ECHO: DIV) |
@@ -643,8 +643,8 @@ clears all of the track's automation; SEQ > AUTOMATION's PLAY OFF keeps it but s
     fit), automation and locks too. Four notes become a 64-step bed to record more notes over (live REC overdubs).
   - **KNOB 3 NUDGE**: the whole sequence one step right / left at once, round inside LEN (as TOOLS A3 / B3).
 - **TIMING** (0.6.88, right after NOTE): each step's own place off the grid. KNOB 1 the step, KNOB 2 its **OFFSET** in
-  sixteenths of a step, from −8/16 (half a step early) to +7/16 (late); **EDIT** puts it back on the grid. KNOB 3
-  **REC Q**, the track's recording quantize: 100 % (the default) live recording snaps to the grid; lower, the step keeps
+  thirty-seconds of a step, from −16/32 (half a step early) to +15/32 (late); **EDIT** puts it back on the grid. KNOB 3
+  **REC Q**, the track's recording quantize: 0 % (the default) keeps the played timing; higher, the step snaps toward the grid (100 % on it); lower, the step keeps
   that much of where you played it (0 %: all of it), early or late. Early steps really sound early: the step before
   ends that much sooner and the grid is kept. The piano roll draws the notes where they play. A chord shares its
   step's offset; moving, stretching or repeating steps keeps it; saved with the project. KNOB 4 **HOLD** shows and

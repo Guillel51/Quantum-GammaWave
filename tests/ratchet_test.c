@@ -868,7 +868,7 @@ static int timing(void)
         track_defaults_steps(t);
         t->p[P_SLEN] = 4; t->p[P_SGATE] = 32; t->p[P_SSWING] = 0; song.g[G_SWING] = 0;
         for (b = 0; b < 4u; b++) t->step[b] = (step_t){ .note = {(uint8_t)(60 + b)}, .n = 1, .time = ST_NOTE, .flags = 0, .vel = 100 };
-        if (!k) { ST_MICRO_SET(&t->step[1], 4); ST_MICRO_SET(&t->step[3], -4); }
+        if (!k) { ST_MICRO_SET(&t->step[1], 8); ST_MICRO_SET(&t->step[3], -8); }
         seq_start();
         len = step_len(t, 0);
         n = 0;
@@ -915,10 +915,10 @@ static int timing(void)
             if (pass)
                 ok = t->step[1].note[0] == 64 && ST_MICRO(&t->step[1]) == 0 && t->step[3].note[0] == 67 && ST_MICRO(&t->step[3]) == 0;
             else {
-                printf("  timing: recorded %d/16 (step 2, %u) and %d/16 (step 4, %u)\n", ST_MICRO(&t->step[1]), t->step[1].note[0],
+                printf("  timing: recorded %d/32 (step 2, %u) and %d/32 (step 4, %u)\n", ST_MICRO(&t->step[1]), t->step[1].note[0],
                        ST_MICRO(&t->step[3]), t->step[3].note[0]);
-                ok = t->step[1].note[0] == 64 && ST_MICRO(&t->step[1]) >= 4 && ST_MICRO(&t->step[1]) <= 6 &&
-                     t->step[3].note[0] == 67 && ST_MICRO(&t->step[3]) >= -4 && ST_MICRO(&t->step[3]) <= -2;
+                ok = t->step[1].note[0] == 64 && ST_MICRO(&t->step[1]) >= 8 && ST_MICRO(&t->step[1]) <= 12 &&
+                     t->step[3].note[0] == 67 && ST_MICRO(&t->step[3]) >= -8 && ST_MICRO(&t->step[3]) <= -4;
             }
             bad += check(pass ? "  REC Q 100 %: recorded on the grid" : "  REC Q 0 %: recorded where played (+5/16 late, -3/16 early)", ok);
         }

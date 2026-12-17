@@ -836,21 +836,58 @@ static int st_add_note(step_t *s, uint32_t note)
     return 1;
 }
 
+/* (ETAPA 2) HOW LONG BEFORE THIS BLOCK THE EVENT REALLY ARRIVED, in samples. The key scan records the first
+ * closed/open scan in fm1_in.note_t0/note_r0 (TIMER4 ticks); MIDI keeps the fractional millisecond in
+ * midi_in_frac. rec_note/rec_release subtract it from seq_pos, so the recorded place is the arrival, not the
+ * block that happened to process it. Zero for sequencer/arp notes and for host tests without a clock. */
+static uint32_t input_age;
+static uint32_t age_from_us(uint32_t us)
+{
+    return us > 100000u ? 0u : us * FS / 1000000u;
+}
+#ifdef FM1_INPUT_NOW
+static __attribute__((noinline)) uint32_t key_age(uint32_t t0)
+{
+    uint32_t now = fm1_ticks(), d;
+    if (!t0 || (d = now - t0) > 100u * 1000u * FM1_TICKS_PER_US)
+        return 0u;
+    return age_from_us(d / FM1_TICKS_PER_US);
+}
+#endif
+static __attribute__((noinline)) uint32_t midi_age(uint32_t ms, uint32_t frac)
+{
+    uint32_t now = fm1_ms, nf = fm1_subms, dms;
+    int32_t df;
+    if (ms > now || now - ms > 100u)
+        return 0u;
+    dms = now - ms;
+    df = (int32_t)nf - (int32_t)frac;
+    if (df < 0) {
+        if (!dms)
+            return 0u;
+        dms--;
+        df += 256;
+    }
+    return age_from_us(dms * 1000u + (uint32_t)df * 1000u / 256u);
+}
+
 static void rec_note(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, idx = t->seq_idx % len, k;
     uint32_t period = div_samples((uint32_t)t->p[P_SDIV]), sl = step_samples(t, period, t->seq_idx);
     int32_t gp = (int32_t)t->seq_pos - (int32_t)t->ext;   /* (0.6.88: from the step's place; an early one began before) */
-    uint32_t next = t->seq_pos < 0x7FFFFFFFu && gp > (int32_t)(sl / 2u);
     int32_t mic = 0;
     step_t *s;
+    if (t->seq_pos < 0x7FFFFFFFu)
+        gp -= (int32_t)input_age;
+    uint32_t next = t->seq_pos < 0x7FFFFFFFu && gp > (int32_t)(sl / 2u);
     if (next)
         idx = (idx + 1u) % len;
     s = &t->step[seq_src(t, idx)];
     if (t->seq_pos < 0x7FFFFFFFu && t->p[P_HRQ] < 127) {   /* (0.6.88) REC Q under 100 %: where it was played, kept */
         int32_t off = next ? gp - (int32_t)sl : gp, l = (int32_t)(next ? step_samples(t, period, idx) : sl);
-        mic = (off * 16 + (off < 0 ? -l / 2 : l / 2)) / (l ? l : 1);   /* (sixteenths of the step, rounded) */
-        mic = clamp(mic * (127 - clamp(t->p[P_HRQ], 0, 127)) / 127, -8, 7);
+        mic = (off * 32 + (off < 0 ? -l / 2 : l / 2)) / (l ? l : 1);   /* (thirty-seconds of the step, rounded) */
+        mic = clamp(mic * (127 - clamp(t->p[P_HRQ], 0, 127)) / 127, -16, 15);
     }
     if (drum_track(t)) {                            /* DRUM: into the grid, no holds (hits) */
         uint32_t l = drum_lane(note);
@@ -955,6 +992,9 @@ static void rec_hold(track_t *t, uint32_t idx, uint32_t len)
 static void rec_release(track_t *t, uint32_t note)
 {
     uint32_t i, k = 0;
+    int32_t gp = (int32_t)t->seq_pos - (int32_t)t->ext;
+    if (t->seq_pos < 0x7FFFFFFFu)
+        gp -= (int32_t)input_age;
     for (i = 0; i < t->rh_n; i++)
         if (t->rh_note[i] != note)
             t->rh_note[k++] = t->rh_note[i];
@@ -974,7 +1014,7 @@ static void rec_release(track_t *t, uint32_t note)
      * chord of tests/hostsim.c ended NOTE / REST / TIE instead of NOTE / TIE / TIE. rdq[].on counts the presses
      * still down (a key pressed twice keeps its slot), so it is what says the group has closed. */
     if (!rdq[trk_index(t)].on && t->rh_ties && seq_src(t, t->seq_idx) == t->rh_last &&
-        t->seq_pos < step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) / 2u)
+        gp < (int32_t)(step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) / 2u))
         t->step[t->rh_last] = t->rh_bak;            /* released early in it: not held into this step */
     if (!rdq[trk_index(t)].on && rdq[trk_index(t)].slen) {
         /* (FASE 3 de esta ronda) THE LENGTH IT WAS HELD, measured from the group's first key. A note that ends in
@@ -985,7 +1025,7 @@ static void rec_release(track_t *t, uint32_t note)
          * release came a step later with no TIE behind it keeps the TIE model, exactly as before. The last key up
          * writes it, so a chord keeps its LONGEST note (the others are the price of one gate a step). */
         uint32_t q = trk_index(t), len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
-        int32_t gp = (int32_t)t->seq_pos - (int32_t)t->ext, d = 0;
+        int32_t d = 0;
         uint32_t sti = 0xFFFFu;
         if (t->rh_ties && seq_src(t, t->seq_idx) == t->rh_last && rdq[q].idx != (uint8_t)(t->seq_idx % len))
             sti = t->rh_last, d = gp;               /* it crossed: the tail is this step's part */
@@ -1204,6 +1244,7 @@ static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch, k;
     uint32_t lay, fx;
+    input_age = 0;
     keys_strum(CTL);                              /* (0.6.81) the chords' strums */
     ch = cur ^ kb_prev;                           /* keys also sound while entering steps */
     if (!ch)
@@ -1241,7 +1282,11 @@ static void keyboard_block(void)
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
             if (kb_note[k] == KB_SILENT)
                 continue;
+#ifdef FM1_INPUT_NOW
+            input_age = key_age(fm1_in.note_t0[k]);
+#endif
             key_on(k, &trk[kb_trk[k]]);
+            input_age = 0;
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
 #endif
@@ -1253,7 +1298,11 @@ static void keyboard_block(void)
             }
             if (kb_note[k] == KB_SILENT)
                 continue;
+#ifdef FM1_INPUT_NOW
+            input_age = key_age(fm1_in.note_r0[k]);
+#endif
             key_off(k, &trk[kb_trk[k] % NTRK]);
+            input_age = 0;
         }
     }
     kb_prev = cur;
@@ -1399,7 +1448,7 @@ static uint32_t seq_early(const track_t *t, uint32_t period, uint32_t len)
     if (s->time != ST_NOTE || (!s->n && !s->hit))       /* (nothing to play there: never early) */
         return 0;
     m = ST_MICRO(s);
-    return m < 0 ? (uint32_t)-m * step_samples(t, period, ni) / 16u : 0u;
+    return m < 0 ? (uint32_t)-m * step_samples(t, period, ni) / 32u : 0u;
 }
 static const step_t *comp_lane(track_t *t, const step_t *s)
 {
@@ -1909,7 +1958,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             hdel = d < cap ? d : cap;
         }
         if (t->mic > 0 && hits == 1u && !bend && !slide_in && !(skip & SEQ_REP))   /* (0.6.88) TIMING late: on top */
-            hdel += (uint32_t)t->mic * step_samples(t, period, t->seq_idx) / 16u;
+            hdel += (uint32_t)t->mic * step_samples(t, period, t->seq_idx) / 32u;
     }
     sk0 = sk;                                       /* (the notes the step sounds, strummed or not: seq_notes) */
     if (!kit && !arp && m > 1u && t->p[P_CSTR] > 0 && t->p[P_VOICE] == V_POLY) {   /* (0.6.84) STRUM: the chord in
@@ -2229,6 +2278,7 @@ static __attribute__((noinline)) void trk_preset_changed(track_t *t, uint32_t i,
 static __attribute__((noinline)) void events_block(uint32_t n)
 {
     uint32_t i, pr, fo, seq_n = n;
+    input_age = 0;
     voice_defer_flush();                            /* (FASE 1) the notes the key scan kept while core 1 was working */
     uint32_t clock_mode = (uint32_t)song.g[G_CLOCK];
     if (midi_clock.mode != clock_mode) {
@@ -2314,7 +2364,7 @@ static __attribute__((noinline)) void events_block(uint32_t n)
         uint32_t at = mi_r % MQ, pkt = midi_in_q[at], status = (pkt >> 8) & 0xFFu;
         uint32_t st = status & 0xF0u, ch = status & 0x0Fu;
         uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
-        uint32_t source = midi_in_source[at] ? midi_in_source[at] : 1u, ms = midi_in_ms[at];
+        uint32_t source = midi_in_source[at] ? midi_in_source[at] : 1u, ms = midi_in_ms[at], frac = midi_in_frac[at];
         mi_r++;
         if (status >= 0xF8u) {
             if (clock_mode == source) {
@@ -2323,8 +2373,11 @@ static __attribute__((noinline)) void events_block(uint32_t n)
                 else
                     midi_clock_transport(status, ms);
             }
-        } else
+        } else {
+            input_age = midi_age(ms, frac);
             midi_event(st, ch, d1, d2);
+            input_age = 0;
+        }
     }
     if (clock_mode) {
         seq_n = 0;

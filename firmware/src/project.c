@@ -833,7 +833,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
         for (i = 0; i < NSTEP; i++) {
             const step_t *s = &q->t[t].step[i];
             if (s->n > 4u || s->time > ST_REST || (s->flags & ~(3u | SF_RATCH | SF_DUR)) || s->probability > 101u ||
-                s->comp >= CP_N || s->comp2 >= CP_N || CT_DIV(s) >= CT_NDIV || s->ctime > 127u) return 0;
+                s->comp >= CP_N || s->comp2 >= CP_N || CT_DIV(s) >= CT_NDIV) return 0;
             /* (FASE 2) SF_DUR IS A FLAG OF THE STEP, NOT DIRT. The first mask here left it out while the second
              * allowed it, so the first one won: a step with a recorded length made proj_pack refuse the whole
              * project ("SAVE FORMAT ERROR"), which is why the length a player recorded never reached a project. */
@@ -1115,7 +1115,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             if (x & 32u) {                              /* (0.6.82) the second component, WHEN, DIV and LEN */
                 if (pos + 4u > room || (s->comp2 = b[pos++]) >= CP_N) return 0;
                 s->carg2 = b[pos++]; s->cwhen = b[pos++]; s->ctime = b[pos++];
-                if (CT_DIV(s) >= CT_NDIV || s->ctime > 127u) return 0;
+                if (CT_DIV(s) >= CT_NDIV) return 0;
             }
 
             if (x & 64u) {                              /* (FASE 4) the recorded length, if the step carries one */
