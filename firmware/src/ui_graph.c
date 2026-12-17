@@ -520,9 +520,9 @@ static int32_t flt_mag(int32_t type, int32_t u, int32_t uc, int32_t q, int32_t d
  * the span and then three more times per column for the depth passes (the front pass is the fourth): 880 calls,
  * each with a divide, for one curve that does not change between passes. flt_curve keeps the curve of the page
  * being drawn, in flt_mag's own 0..1180 range; filter_pass reads it with the same arithmetic, so every pixel is
- * the same and the work is a quarter of what it was. It is UI scratch, written and read on the main loop only. */
-static int16_t flt_curve[PANEL_W];                 /* (FASE 4/10) one response a frame, shared by its passes */
-static void filter_pass(int32_t sy, int32_t dy, int back, int32_t lo, int32_t hi)
+ * the same and the work is a quarter of what it was. It lives on graph_filter's stack (440 B, UI main loop, never
+ * the audio ISR) so the cache costs no .bss and leaves the RAM window with more margin than before. */
+static void filter_pass(const int16_t *flt_curve, int32_t sy, int32_t dy, int back, int32_t lo, int32_t hi)
 {
     int32_t x, r, top = graph_ht * 12 / 100, bot = graph_ht * 82 / 100;
     int32_t span = hi > lo ? hi - lo : 1;
@@ -575,6 +575,7 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
      * at every CUT. The curve's own span gets a floor below (filter_pass's own window). */
     int32_t uc = 40 + clamp(cut, 0, 127) * 820 / 127;   /* 4 % .. 86 % of the sweep */
     int32_t q = clamp(res, 0, 127), dr = clamp((int32_t)t->p[pg->id[3]], 0, 127), f_lo, f_hi;
+    int16_t flt_curve[PANEL_W];
     {   /* (FASE 4) the span the curve is read on: its own, over the sweep */
         int32_t x0, lo = 2000, hi = -2000;
         for (x0 = 0; x0 < PANEL_W; x0++) {
@@ -617,8 +618,8 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         }
     }
     for (k = 2; k >= 1; k--)
-        filter_pass(1000 - k * 90, -k * 5, k, f_lo, f_hi);
-    filter_pass(1000, 0, 0, f_lo, f_hi);
+        filter_pass(flt_curve, 1000 - k * 90, -k * 5, k, f_lo, f_hi);
+    filter_pass(flt_curve, 1000, 0, 0, f_lo, f_hi);
     /* (2026-12-06) THE LEDGE IS DRIVE'S. The wall stands on a plate whose thickness is the part's own DRIVE, so the
      * knob that pushes the filter into saturation is the one that raises the surface off the floor -- it is the
      * third thing the page draws, after the slope (CUT, the whole curve) and the corner (RES, the peak at the
