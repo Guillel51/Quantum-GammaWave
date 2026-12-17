@@ -190,9 +190,9 @@ static __attribute__((noinline)) void phase_render_impl(track_t *t, voice_t *v, 
                                                                  * compiler makes the loop slower with it) */
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
     int32_t tg0 = v->s[0], tg1 = v->s[1];                    /* WAVE / WAVE2 toggles */
-    int32_t fb = v->s[4], f1 = v->s[2], f2 = v->s[3];        /* (JIANT 0.4) FB and its two samples; (0.6.81) FB
-                                                              * ramped across the block to the knob's (Q8: a step of the
-                                                              * knob jumped the phase: a click, louder the higher it was) */
+    /* the shared voice state can carry another engine's scale after a preset switch: keep the feedback
+     * and its two samples inside the range this loop's arithmetic assumes (normal voices are already there) */
+    int32_t fb = clamp(v->s[4], 0, 127 << 8), f1 = clamp(v->s[2], -32767, 32767), f2 = clamp(v->s[3], -32767, 32767);
     int32_t dfb = ((p[P_E7] << 8) - fb) / (int32_t)(n ? n : 1u);
     int32_t nst = v->s[5];                               /* noise32() takes a signed state: same bits */
     int32_t dcx = v->s[6], dcy = v->s[7];                /* (FASE 5) the DC blocker's two samples */

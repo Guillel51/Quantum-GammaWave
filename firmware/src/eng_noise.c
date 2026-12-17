@@ -231,10 +231,10 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             b2 = mulq15_wide(b2, 18678) + ((w * 17247) >> 14);
             pk = (b0 + b1 + b2 + ((w * 6055) >> 15)) >> 2;
             if (colr <= (64 << 8)) {
-                x = w + mulq15(pk - w, cf);
+                x = w + mulq15_wide(pk - w, cf);
             } else {
-                br = ((br * 32580) >> 15) + ((w * 3480) >> 15);
-                x = pk + mulq15(br - pk, cf);
+                br = mulq15_wide(br, 32580) + ((w * 3480) >> 15);
+                x = pk + mulq15_wide(br - pk, cf);
             }
         }
         if (banda) {                                  /* (FASE 2) BAND: a second, narrower band inside the source */
@@ -244,7 +244,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
                 int32_t hpv = x - bp1;
                 bp2 += ((hpv - bp2) * co2) >> 12;
             }
-            x += mulq15(bp2 * 2 - x, banda * 258);
+            x += mulq15_wide(bp2 * 2 - x, banda * 258);
         }
         /* the SVF (dsp.c tsvf_lp, with the band-pass), rounded: at low cutoffs the floor of the shifts
          * walked the integrators off zero (DC) */
@@ -253,7 +253,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         v2 = ic2 + ((a2 * ic1 + a3 * v3 + 4096) >> 13);
         ic1 = clamp(2 * v1 - ic1, -150000, 150000);
         ic2 = clamp(2 * v2 - ic2, -150000, 150000);
-        v1 = (v1 * bpg * 3) >> 13;
+        v1 = mulq15_wide(v1 * 4, bpg * 3);
         y = v2 + (((v1 - v2) * (mix >> 3)) >> 12);
         y = soft_knee(((y >> 4) * gq) >> 8, 24000);
         if (mode == NZ_META || mode == NZ_RING) {     /* (v2.26.0) RING joins it: the modulator's own offset and
@@ -278,7 +278,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         }
         if (hpa) {                                    /* (FASE 2) HPF: the SVF's low end taken back out */
             hslp += (y - hslp) >> 4;
-            y -= mulq15(hslp, hpa * 258);
+            y -= mulq15_wide(hslp, hpa * 258);
         }
         out[i] += voice_amp(y, m, i);
     }

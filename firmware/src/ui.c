@@ -2141,12 +2141,6 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
  * engine's own laws. VOWEL is the solid surface, VOWEL2 the ghost that TALK brings in; RAND walks it
  * towards the note's random vowel; ARTIC and BREATH scatter the consonant/aspiration grains. */
 typedef struct { int32_t f[4], w[4], amp; } vctx_t;
-/* the vowel plane's point for one pair of formants: F2 across, F1 up (same mapping for dots and live points) */
-static void vow_xy(const int32_t *f, int32_t *px, int32_t *py)
-{
-    *px = 176 + clamp((f[1] / 16 - 600) * 52 / 2000, 0, 52);
-    *py = 26 + 76 - clamp((f[0] / 16 - 200) * 76 / 800, 0, 76);
-}
 static int32_t voice_env(const void *ctx, int32_t i)
 {
     const vctx_t *v = ctx;
@@ -2204,13 +2198,15 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
         for (i2 = 0; i2 < 5; i2++) {
             int32_t qa[3], qb[3], px, py;
             formant_show(i2 * 32 << 8, qa, qb);
-            vow_xy(qa, &px, &py);
+            px = mx + clamp((qa[1] / 16 - 600) * mw / 2000, 0, mw);
+            py = my + mh - clamp((qa[0] / 16 - 200) * mh / 800, 0, mh);
             cv_rect(px, py, 2, 2, T_MID);
         }
         {
-            int32_t p1x, p1y, p2x, p2y;
-            vow_xy(v[0].f, &p1x, &p1y);
-            vow_xy(v[1].f, &p2x, &p2y);
+            int32_t p1x = mx + clamp((v[0].f[1] - 600) * mw / 2000, 0, mw);
+            int32_t p1y = my + mh - clamp((v[0].f[0] - 200) * mh / 800, 0, mh);
+            int32_t p2x = mx + clamp((v[1].f[1] - 600) * mw / 2000, 0, mw);
+            int32_t p2y = my + mh - clamp((v[1].f[0] - 200) * mh / 800, 0, mh);
             cv_line_t(p1x, p1y, p2x, p2y, ux_mix(T_SURF, T_ACCENT, 34 + talk / 3), 1);
             cv_rect(p1x + (p2x - p1x) / 2, p1y + (p2y - p1y) / 2, 1, 1, ux_mix(c, T_ACCENT, 64));
             cv_rect(p2x - 1, p2y - 1, 4, 4, T_ACCENT);
@@ -2219,9 +2215,10 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
             cv_rect(p1x, p1y, 2, 2, ux_mix(c, T_TEXT, 75));
         }
     }
+    { uint16_t grain = ux_mix(T_SURF, T_TEXT, 60);
     for (i = 0; i < (breath + art) / 8; i++) {       /* the breath and the consonant's grains */
         h = h * 1664525u + 1013904223u;
-        cv_rect(x0 + (int32_t)((h >> 20) % 208u), 28 + (int32_t)((h >> 9) & 63u), 1, 1, ux_mix(T_SURF, T_TEXT, 60));
-    }
+        cv_rect(x0 + (int32_t)((h >> 20) % 208u), 28 + (int32_t)((h >> 9) & 63u), 1, 1, grain);
+    } }
 }
 
