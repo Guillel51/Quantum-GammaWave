@@ -29,16 +29,19 @@ static int32_t batt_level(void)                         /* thresholds 531 / 561 
  * cell lit: a unit on a USB host and a unit with a charged cell differed only by a bolt, and a unit at three
  * cells looked like one at two cells plus a gap. The states are named now, the level stays its own question
  * (batt_level, the three ADC thresholds 531 / 561 / 591 untouched), and the drawing below gives each one a
- * different shape so that they are still four icons in GREY and MONO, where colour says nothing. */
+ * different shape so that they are still four icons in GREY and MONO, where colour says nothing.
+ * (FASE 3) BATT_USB, NOT "CHARGING": the firmware only knows that a USB host is configured and not suspended
+ * (usb.config && !usb.suspended). There is no charge-current or charge-status signal in the hardware data this
+ * tree reads, so the bolt means "USB host connected" and does not claim that the cell is charging. */
 #define BATT_LOW 0                                    /* empty: the frame is the warning */
 #define BATT_NORMAL 1                                  /* one or two cells, from the ramp's cold end */
 #define BATT_FULL 2                                    /* three cells and the tip filled with the ramp's hot end */
-#define BATT_CHG 3                                     /* a USB host: the frame is the accent, the bolt is drawn */
+#define BATT_USB 3                                     /* a USB host: the frame is the accent, the bolt is drawn */
 static int32_t batt_state(void)
 {
     int32_t lvl;
     if (usb.config && !usb.suspended)
-        return BATT_CHG;
+        return BATT_USB;
     lvl = batt_level();
     return lvl == 0 ? BATT_LOW : lvl == 3 ? BATT_FULL : BATT_NORMAL;
 }
@@ -78,7 +81,7 @@ static void draw_battery(int32_t bx)
     /* BAJA and CARGANDO wear the accent: the strip's way of saying that something is not as it should be (the
      * REC mark does the same). NORMAL and COMPLETA keep the theme's ink, so a healthy cell reads as part of the
      * bar and only the cells say how much is in it. */
-    uint16_t ink = st == BATT_LOW || st == BATT_CHG ? T_ACCENT : T_THEME;
+    uint16_t ink = st == BATT_LOW || st == BATT_USB ? T_ACCENT : T_THEME;
     int32_t lit = st == BATT_NORMAL ? batt_level() : st == BATT_FULL ? 3 : 0;
     /* (2.0) DRAWN, NOT A GLYPH; (v3.4.14) FOUR SHAPES. The body is 20 x 13 with the corner pixels cut (the cards'
      * chamfer, one pixel instead of six) and a 2 px tip, centred on H_HEAD / 2 like every other element of the bar.
@@ -87,7 +90,7 @@ static void draw_battery(int32_t bx)
      *   NORMAL    one or two cells, the ramp asked for at 50 and 70
      *   COMPLETA  three cells, and the tip itself filled with the ramp's hot end -- a full cell reads as full
      *             even in MONO, where the three cells are white on black and only the tip can carry the news
-     *   CARGANDO  the bolt, three 4 x 3 runs stepping two pixels left and two rows down (the head wide at the
+     *   USB       the bolt, three 4 x 3 runs stepping two pixels left and two rows down (the head wide at the
      *             top right, the foot at the bottom left), in the ramp's gold: the diagonal is what the eye reads
      * The bolt is a shape and not a punched notch: the cells are simply not drawn under it, so nothing is cut. */
     /* (v3.4.26) THE BODY AND ITS INSIDE, TWO CALLS. The frame was drawn edge by edge, five calls, to leave the four
@@ -96,7 +99,7 @@ static void draw_battery(int32_t bx)
      * a 1 px bezel. In `ui (the rest)` three call setups are the cheaper side of that trade. */
     cv_rect(bx, y, 20, 13, ink);                        /* the body, its corners included */
     cv_rect(bx + 1, y + 1, 18, 11, T_BG);               /* its inside, so the body reads as a frame */
-    if (st == BATT_CHG) {
+    if (st == BATT_USB) {
         uint16_t b = heat_col(170);
         cv_rect(bx + 10, y + 1, 4, 3, b);               /* upper arm, rows 1..3 */
         cv_rect(bx + 8, y + 3, 4, 3, b);                /* the kink, rows 3..5 */

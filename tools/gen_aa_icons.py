@@ -318,10 +318,13 @@ def main():
     out += [f"    {a.prefix}{n.upper()}," for n in names]
     out += [f"    {a.prefix}COUNT", "};", ""]
     cells = {}
+    name_cell = {}
     for s in sizes:
         subset = ([n for n in names if (n in legacy and n not in NOT_DRAWN) or n in SMALL_EXTRA] if s == min(sizes) else
                   [n for n in names if n in HUGE_DEFAULT] if s == 24 else [n for n in names if n in big])
         cells[s] = []
+        cell_of = {}                               # (FASE 3) identical cells share one entry; IDX maps every name
+        name_cell[s] = {}
         for n in subset:
             b, ink = ar.raster_icon(font if glyph_of[n] in mended else a.font, s, cps[glyph_of[n]], a.gamma)
             assert ink, f"{n} is empty at {s}px"
@@ -329,7 +332,10 @@ def main():
                 v, b = own
             else:
                 v = [v for i in range(s * s) for v in (b[i >> 1] >> (0 if i & 1 else 4) & 15,)]
-            cells[s].append((n, v, b))
+            if b not in cell_of:
+                cell_of[b] = len(cells[s])
+                cells[s].append((n, v, b))
+            name_cell[s][n] = cell_of[b]
     # one Huffman code for every cell of every size (one decoding table in RAM: gfx.c hc_lut)
     hc, packed = huff_pack([v for s in sizes for _, v, _ in cells[s]])
     packed = iter(packed)
@@ -341,10 +347,11 @@ def main():
         for n, v, b in cells[s]:
             p = next(packed)
             assert huff_unpack(hc, p, s * s) == v
-            idx[names.index(n)] = len(offs)
             offs.append(len(data))
             data += p
             inks.append(ink_box(b, s))
+        for n, ci in name_cell[s].items():
+            idx[names.index(n)] = ci
         data += bytes(2)                               # gfx.c cv_alpha_hc reads up to 2 bytes ahead
         assert len(data) < 65536
         out.append(f"#define AI{s}_N {len(offs)}")

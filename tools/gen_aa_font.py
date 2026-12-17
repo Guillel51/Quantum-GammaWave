@@ -222,6 +222,7 @@ def emit(face, tracking, gamma, kern_min):
         r["glyphs"] = {ch: (a, [(bx, by - rise if bw else by, bw, bh, b) for bx, by, bw, bh, b in ph])
                        for ch, (a, ph) in r["glyphs"].items()}
     data, table, lines, xf, gi = bytearray(), [], [], [], []
+    seen_bmp = {}                                 # (FASE 3) identical bitmaps share one stream entry
     psh0 = phases.bit_length() - 1
     for ch in chars:
         adv16, ph = r["glyphs"][ch]
@@ -231,8 +232,13 @@ def emit(face, tracking, gamma, kern_min):
             keep = ph if (ch in deep or len(ph) <= 1) else ph[0::2]   # 1/4, 1/2, 3/4, the bitmaps it always had
         gi.append(len(table))                     # (3.0) the glyph's first entry (AF_<N>_GI)
         for bx, by, bw, bh, b in keep:
-            table.append((len(data), adv16, bx, by, bw, bh))
-            data += b
+            key = (bw, bh, b)
+            off = seen_bmp.get(key)
+            if off is None:
+                off = len(data)
+                seen_bmp[key] = off
+                data += b
+            table.append((off, adv16, bx, by, bw, bh))
         xf.append(psh0 if nph == phases else len(keep).bit_length() - 1)   # (3.0) its phases (AF_<N>_X)
     raw, hc = bytes(data), []
     if name in HUFF[0]:

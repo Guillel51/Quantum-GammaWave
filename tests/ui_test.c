@@ -2519,7 +2519,7 @@ static int test_information(void)
     uint32_t signature = ui.head_sig;
     for (x = 0; x < 4; x++) { fm1_ms += 600; draw_head(); }
     bad += check("USB power shows a steady bolt inside the battery without animation",
-                 batt_state() == BATT_CHG && ui.head_sig == signature && !memcmp(battery, host_screen, sizeof battery) &&
+                 batt_state() == BATT_USB && ui.head_sig == signature && !memcmp(battery, host_screen, sizeof battery) &&
                  host_screen[1 * 240 + 217] != 0 && host_screen[4 * 240 + 225] != 0);
     usb.suspended = 1;
     draw_head();
@@ -2552,7 +2552,7 @@ static int test_information(void)
             uniq &= !same;
         }
         usb.config = 0; usb.suspended = 0; song.batt_raw = 600;
-        bad += check("the battery draws four different icons: low, normal, full and charging", uniq);
+        bad += check("the battery draws four different icons: low, normal, full and USB host", uniq);
     }
     return bad;
 }
