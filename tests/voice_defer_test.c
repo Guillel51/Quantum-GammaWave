@@ -45,6 +45,7 @@ static void fresh(void)
     fm1_in.notes = 0;
     trk[0].engine = trk[0].eng_req = ENGI_ANALOG;
     trk[0].p[P_VOICE] = V_POLY;
+    trk[0].p[P_CHRD] = 0;
     host_mc_busy = 0;
     vq_n = 0;
     vq_replay = 0;
@@ -66,17 +67,18 @@ int main(void)
     voice_defer_flush();
     check(".. and ends the note at the next block", gated(&trk[0]) == 0u && vq_n == 0u);
 
-    /* the keybed's path: twelve keys. (F4, #107) the eight the queue holds are replayed at the block start
-     * and the four over it start where they were pressed -- the chord is twelve voices, not eight */
+    /* (ETAPA 1) the keybed's path: every key of one scan while core 1 renders waits in the queue, so the
+     * pool is not written from the nested interrupt */
     fresh();
     host_mc_busy = 1;
-    for (i = 0; i < 12u; i++)
+    for (i = 0; i < 27u; i++)
         fm1_in.notes |= 1u << i;
     keyboard_block();
-    check("a twelve-key chord while core 1 renders keeps the queue's eight", vq_n == VQ_N);
-    check(".. and the four over the queue already sound (none is dropped)", gated(&trk[0]) == 4u);
+    check("a twenty-seven-key scan while core 1 renders waits, none is applied to the pool",
+          vq_n == 27u && gated(&trk[0]) == 0u);
     voice_defer_flush();
-    check(".. and the twelve all sound", gated(&trk[0]) == 12u);
+    check(".. and at the next block start the pool has its twelve voices (the rest steal, none is dropped)",
+          gated(&trk[0]) == NVOICE && voices_busy() <= NVOICE);
 
     /* a burst bigger than the queue: what does not fit starts at once; a note-off is never dropped */
     fresh();

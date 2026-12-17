@@ -3300,11 +3300,16 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     live = ad_live(t, ph, dk);
     mx = ag_spec(t, g, rq, &pr);
     (void)pr;
+    { uint16_t rail = ux_mix(T_SURF, c, 40);
     for (k = 0; k < 8; k++) {
         pos[k] = x0 + ag_lg2r(rq[k]) * span / 3166 - 5;
         in[k] = g[k] > 0 && (live < 0 || dk[k] > 0);
         act += in[k];
-    }
+        if (in[k]) {
+            cv_rect(pos[k], 100, 11, 4, rail);
+            cv_rect(pos[k] + (live >= 0 ? ph[k] : 0) * 9 / 256, 100, 2, 4, c);   /* silent: the marker at phase 0 */
+        }
+    } }
     str_kv(b, sizeof b, "SUM ", act);
     str_cat(b, sizeof b, "/8");
     pg_head("SPECTRUM", b, act ? T_THEME : T_DIM);
@@ -3329,10 +3334,6 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
             h = h * (dk[k] + 4) / 131;
         if (in[k] && h)
             pg_tower(pos[k], base, 11, h, hot ? T_ACCENT : c);
-        if (in[k]) {
-            cv_rect(pos[k], 100, 11, 4, ux_mix(T_SURF, c, 40));
-            cv_rect(pos[k] + (live >= 0 ? ph[k] : 0) * 9 / 256, 100, 2, 4, c);   /* silent: the marker at phase 0 */
-        }
     }
     /* (FASE 5/7) THE SUM: the same eight partials added, one cycle of the fundamental, at the right of the towers.
      * Each partial uses its harmonic number, STRETCH's ratio and its live phase and decay, so the curve is the
@@ -3363,6 +3364,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
     live = ad_live(t, ph, dk);
     mx = ag_spec(t, g, rq, &pr);
     (void)pr;
+    { uint16_t lit = ux_mix(c, T_SURF, 35), dim = ux_mix(T_SURF, T_BG, 20);
     for (k = 0; k < 8; k++) {                        /* the partial on the cutoff's axis, a 3-D tower */
         int32_t u = AG_C4 + ag_lg2r(rq[k]) * AG_OCT / 1024, h = g[k] * 44 / mx;
         int32_t xc = x0 + clamp(u, 0, 1000) * (w - 1) / 1000;
@@ -3370,8 +3372,8 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         if (live >= 0)
             h = h * (dk[k] + 4) / 131;
         if (h)                                       /* (FASE 4/9) lit when the partial is in the sum, dim when not */
-            pg_tower(xc - 3, base, 6, h, in[k] ? ux_mix(c, T_SURF, 35) : ux_mix(T_SURF, T_BG, 20));
-    }
+            pg_tower(xc - 3, base, 6, h, in[k] ? lit : dim);
+    } }
     /* (FASE 6 2026-12-02) THE RESPONSE IS A SURFACE, NOT A LINE. A 2 px stroke said where the filter cuts and
      * nothing about what it does to the sound between the partials; the area under it is the pass band, so it is
      * filled now -- three bands, each mixed further into the panel, the same graded relief qz_curve gives the ENV
@@ -3379,7 +3381,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
      * flt_mag() the engine runs, column by column: no new geometry, only the volume of what was already drawn. */
     {
         uint16_t body = ux_mix(T_SURF, hot ? T_ACCENT : c, 26);
-        uint16_t crest = ux_mix(hot ? T_ACCENT : c, T_TEXT, 55);
+        uint16_t body2 = ux_mix(T_SURF, c, 8), crest = ux_mix(hot ? T_ACCENT : c, T_TEXT, 55);
         for (x = 0; x < w; x++) {
             int32_t m = flt_mag(0, x * 1000 / (w - 1), uc, res, drv), y = base - m * 44 / 1180;
             /* THE SURFACE IS A RIBBON UNDER THE CREST, NOT A SLAB. Filling the whole pass band turned the plot
@@ -3387,7 +3389,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
              * so the volume under it is five rows deep, each mixed further into the panel, and the plot stays
              * transparent below so the spectrum keeps its own contrast. */
             cv_rect(x0 + x, y + 1, 1, 2, body);
-            cv_rect(x0 + x, y + 3, 1, 2, ux_mix(T_SURF, c, 8));
+            cv_rect(x0 + x, y + 3, 1, 2, body2);
             if (x)
                 cv_line_t(x0 + x - 1, py, x0 + x, y, crest, 2);
             else
@@ -3474,17 +3476,19 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     /* RULE: the generated profile against what the engine plays (the blend's two ends) */
     {
         int32_t row = ru ? (int32_t)ad_rule_row((uint32_t)t->p[P_E0] * 8u + part) : 0;
+        uint16_t bg = ux_mix(T_SURF, T_BG, 28), body = ux_mix(c, T_SURF, 40), crest = ux_mix(c, T_TEXT, 45);
+        int32_t rule = xamt(t->p, 1) / 2;
         for (k = 0; k < 8; k++) {
             int32_t px = 14 + (int32_t)k * 27, h2 = g[k] * 22 / mx;
             int32_t h1 = ru ? ad_rule_amp((uint32_t)row, k) * 22 / 127 : 0;
-            cv_rect(px, 50, 22, 26, ux_mix(T_SURF, T_BG, 28));
+            cv_rect(px, 50, 22, 26, bg);
             cv_rect(px, 74, 22, 1, T_RAISE);
             if (h2) {
-                cv_rect(px + 2, 74 - h2, 8, h2, ux_mix(c, T_SURF, 40));
-                cv_rect(px + 2, 74 - h2, 8, 1, ux_mix(c, T_TEXT, 45));   /* (FASE 6b) the played profile's crest */
+                cv_rect(px + 2, 74 - h2, 8, h2, body);
+                cv_rect(px + 2, 74 - h2, 8, 1, crest);   /* (FASE 6b) the played profile's crest */
             }
             if (h1)
-                cv_rect(px + 12, 74 - h1, 8, h1, ru > xamt(t->p, 1) / 2 ? T_ACCENT : c);
+                cv_rect(px + 12, 74 - h1, 8, h1, ru > rule ? T_ACCENT : c);
         }
         cv_text(14, 80, &AF_S, ru ? "RULE" : "RULE OFF", ru ? T_TEXT : T_DIM);
         cv_num_r(228, 80, &AF_S, pct127(ru), 0, ru ? T_THEME : T_DIM, T_SURF);
@@ -3492,17 +3496,18 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7), as 3-D towers; the partial
      * in the sum is lit, the one the profile leaves silent stays dim */
     cv_text(14, 96, &AF_S, "DRAW", T_MID);
+    { uint16_t dbg = ux_mix(T_SURF, T_BG, 30), dim = ux_mix(c, T_SURF, 60);
     for (k = 0; k < 8; k++) {
         int32_t x2 = 62 + (int32_t)k * 20, lv = p127(t->p[P_LN0 + (int16_t)k]);
-        cv_rect(x2, 96, 14, 11, ux_mix(T_SURF, T_BG, 30));
+        cv_rect(x2, 96, 14, 11, dbg);
         if (lv) {                                    /* lit top face and shaded side, as the partials' towers */
             int32_t h = 1 + (lv >= 127 ? 9 : lv * 8 / 127);
-            uint16_t col = g[k] ? c : ux_mix(c, T_SURF, 60);
+            uint16_t col = g[k] ? c : dim;
             cv_rect(x2 + 1, 106 - h, 11, h, col);
             cv_rect(x2 + 1, 106 - h, 11, 1, ux_mix(col, T_TEXT, 58));
             cv_rect(x2 + 12, 106 - h, 1, h - 1, ux_mix(col, T_BG, 58));
         }
-    }
+    } }
 }
 /* (FASE 3/3, 2026-12-15) ADDITIVE > DRAW and DRAW 2: the four harmonic levels the page edits, as the DSP
  * multiplies them in (P_LN0..P_LN7), with the partial the profile/TILT/DECAY leaves in the sum marked on each
@@ -3551,28 +3556,29 @@ static __attribute__((noinline)) void graph_page3(const track_t *t, uint16_t c, 
 /* WHEEL: the registration's own waveform -- the nine bars' sines at their footages, one cycle across the width,
  * from the gains the block just made (drw_t[].g, LEAK included). It is the sound's shape, not a decorative scope:
  * the 16' contributes one lobe, the 1' eight of them, and a registration with only the sub bar is one slow wave. */
-static void wh_wave(int32_t x0, int32_t y0, int32_t w, int32_t h, const int32_t *g, uint32_t ph, uint16_t c)
+static void wh_wave(const int32_t *g, uint16_t c)
 {
     static const uint16_t RQ[9] = {512, 1536, 1024, 2048, 3072, 4096, 5120, 6144, 8192};   /* drw_ratio x 1024 */
-    int32_t x, k, sum = 0, prev = y0 + h / 2, cy = y0 + h / 2;
+    int32_t x, k, sum = 0, prev = 113, cy = 113;
+    uint16_t e1 = ux_mix(c, T_SURF, 55), e2 = ux_mix(c, T_SURF, 70);
     for (k = 0; k < 9; k++)
         sum += g[k];
     if (sum <= 0)
         sum = 1;
-    for (x = 0; x < w; x++) {
-        uint32_t a = (uint32_t)((uint64_t)x * 0xFFFFFFFFull / (uint32_t)w);
+    for (x = 0; x < 208; x++) {
+        uint32_t a = (uint32_t)((uint64_t)x * 0xFFFFFFFFull / 208u);
         int32_t acc = 0, y;
         for (k = 0; k < 9; k++)
-            acc += (int32_t)(((int64_t)g[k] * sine_i(ph + (uint32_t)(((uint64_t)a * RQ[k]) >> 10))) >> 15);
-        y = cy - acc * (h / 2) / sum;
+            acc += (int32_t)(((int64_t)g[k] * sine_i((uint32_t)(((uint64_t)a * RQ[k]) >> 10))) >> 15);
+        y = cy - acc * 3 / sum;
         if (x) {
-            cv_line(x0 + x - 1, prev, x0 + x, y, ux_mix(c, T_SURF, 55));                   /* the echo */
-            cv_line(x0 + x - 1, prev + 1, x0 + x, y + 1, ux_mix(c, T_SURF, 70));
-            cv_line(x0 + x - 1, prev, x0 + x, y, c);
+            cv_line(14 + x - 1, prev, 14 + x, y, e1);                   /* the echo */
+            cv_line(14 + x - 1, prev + 1, 14 + x, y + 1, e2);
+            cv_line(14 + x - 1, prev, 14 + x, y, c);
         }
         prev = y;
     }
-    cv_rect(x0, cy, w, 1, T_GRID);
+    cv_rect(14, cy, 208, 1, T_GRID);
 }
 /* P.DCY's decay time in blocks (206 = 0.15 s): one law for TONE and CHAR */
 static __attribute__((noinline)) int32_t wh_tau(uint32_t pdec)
@@ -3590,20 +3596,22 @@ static __attribute__((noinline)) void wh_levels(const track_t *t, int32_t *g)
 static void wh_rotor(int32_t cx, int32_t cy, int32_t r, uint32_t ph, uint16_t c, int on, int32_t sp)
 {
     int32_t i;
+    uint16_t rim = on ? ux_mix(c, T_SURF, 55) : T_RAISE;
+    uint16_t sp0 = ux_mix(c, T_TEXT, 40), spn = ux_mix(c, T_SURF, 45), hub = ux_mix(c, T_TEXT, 30);
     for (i = 0; i < 12; i++)                            /* the rim: twelve points, a quarter of a turn each 3 */
         cv_rect(cx + (int32_t)((int64_t)r * sine_i(ph + (uint32_t)i * 0x10000000u) >> 15),
                 cy + (int32_t)((int64_t)r * sine_i(ph + 0x40000000u + (uint32_t)i * 0x10000000u) >> 15), 1, 1,
-                on ? ux_mix(c, T_SURF, 55) : T_RAISE);
+                rim);
     for (i = 0; i < sp; i++) {                          /* (FASE 2) as many spokes as the rotor's speed: the fast
                                                          * one reads denser than the slow one at a glance */
         uint32_t a = ph + (uint32_t)i * (0xFFFFFFFFu / (uint32_t)sp);
         int32_t ex = cx + (int32_t)((int64_t)r * sine_i(a + 0x40000000u) >> 15);
         int32_t ey = cy + (int32_t)((int64_t)r * sine_i(a) >> 15);
-        cv_line(cx, cy, ex, ey, i == 0 ? ux_mix(c, T_TEXT, 40) : ux_mix(c, T_SURF, 45));
+        cv_line(cx, cy, ex, ey, i == 0 ? sp0 : spn);
         if (i == 0)
             cv_rect(ex - 1, ey - 1, 3, 3, on ? T_TEXT : T_RAISE);
     }
-    cv_rect(cx - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 30));
+    cv_rect(cx - 1, cy - 1, 3, 3, hub);
 }
 static const char *const WH_FT[9] = {"16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1"};
 /* a bar meter's scale: the height a gain of v Q15 takes in `full` pixels, through the square root of its
@@ -3638,6 +3646,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     wh_levels(t, g);
     cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
     cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
+    { uint16_t well = ux_mix(T_SURF, T_BG, 26);
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, lv = g[k] >> 12;
         int32_t h = wh_hgt(g[k], 38), ing = k < 2 ? hot && ui.hot_col == 0u : k < 4 ? hot && ui.hot_col == 1u
@@ -3645,7 +3654,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
         uint16_t col = ing ? T_ACCENT : c;
         if (lv)
             h = h < 3 ? 3 : h;
-        cv_rrect(x - 4, base - 43, 15, 44, 2, ux_mix(T_SURF, T_BG, 26), T_SURF);   /* the well */
+        cv_rrect(x - 4, base - 43, 15, 44, 2, well, T_SURF);   /* the well */
         if (h)
             ag_col(x - 2, base - h, 11, h, col, ux_mix(col, T_TEXT, 45));          /* body, side lights and top face */
         fmt_int(b, lv);
@@ -3660,8 +3669,8 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
                 cv_rect(x + 1, 24, 2, 1, T_TEXT);
             (void)pdec;
         }
-    }
-    wh_wave(14, 110, 208, 7, g, 0u, ux_mix(c, T_TEXT, 30));
+    } }
+    wh_wave(g, ux_mix(c, T_TEXT, 30));
 }
 /* TONE: PERC's envelope on a fixed 0.6 s axis, P.DCY, CLICK's burst, DRIVE's transfer curve and the
  * rotor turning at the speed ROTOR names (OFF, SLOW, FAST), with the three positions marked under it. */
@@ -3685,14 +3694,14 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
         cv_rect(10, base - h / 2, 1, h / 2, ux_mix(T_ACCENT, T_SURF, 55));
     }
     {   /* decay surface: e^(-t/tau) in two bands and a crest */
-        uint16_t crest = ux_mix(c, T_TEXT, 40);
+        uint16_t crest = ux_mix(c, T_TEXT, 40), surf = ux_mix(c, T_SURF, 38);
         for (x = 12; x < 112; x++) {
             int32_t d = (x - 12) * 826 / 112, e = taup > 0 ? d * 8 / taup : 31, y;
             if (e > 31)
                 e = 31;
             y = base - h0 * WH_EXP8[e] / 32768;
             if (base - y > 1)
-                cv_rect(x, y + 1, 1, base - y - 1, ux_mix(c, T_SURF, 38));
+                cv_rect(x, y + 1, 1, base - y - 1, surf);
             cv_rect(x, y, 1, 1, x == 12 ? T_TEXT : crest);
         }
     }
@@ -3705,12 +3714,13 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
         cv_rect(dx - 3, dy - 3, dw + 6, dh + 6, ux_mix(T_SURF, T_BG, 30));
         cv_rect(dx - 3, dy - 3, dw + 6, 1, T_SURF);
         cv_rect(dx, dy + dh / 2, dw, 1, T_GRID);
+        { uint16_t dcol = dg ? c : ux_mix(c, T_SURF, 50);
         for (i = 1; i < dw; i++) {
             int32_t in = (i * 2 - dw) * 256 / dw, y;
             int32_t out = dg ? 6 * 256 * in / (2 * 256 + dg) : in;
             y = dy + dh / 2 - clamp(out, -256, 256) * (dh / 2) / 256;
-            cv_rect(dx + i, y, 1, 1, dg ? c : ux_mix(c, T_SURF, 50));
-        }
+            cv_rect(dx + i, y, 1, 1, dcol);
+        } }
     }
     {   /* the rotor: one dial at the DSP speed, its two named speeds and the three-position track */
         uint32_t spd = rot == 2 ? 3u : rot == 1 ? 1u : 0u;
@@ -3740,16 +3750,17 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     str_kv(b, sizeof b, "LEAK ", pct_r(leak));
     str_cat(b, sizeof b, "%");
     pg_head("CHAR", b, T_THEME);
+    { uint16_t well = ux_mix(T_SURF, T_BG, 20), body = ux_mix(c, T_TEXT, 45);
+      uint16_t lc = ux_mix(c, T_SURF, 55), lcl = ux_mix(lc, T_TEXT, 55);
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, h = wh_hgt(g[k], 28);
         int32_t prev = g[(k + 8) % 9], next = g[(k + 1) % 9];
         int32_t lobe = leak ? wh_hgt((prev + next) * leak / 420, 28) : 0;
         cv_rect(x - 4, base + 1, 15, 1, T_RAISE);
-        cv_rect(x - 4, base - 28, 15, 29, ux_mix(T_SURF, T_BG, 20));
+        cv_rect(x - 4, base - 28, 15, 29, well);
         if (h)
-            ag_col(x - 3, base - h, 13, h, c, ux_mix(c, T_TEXT, 45));
+            ag_col(x - 3, base - h, 13, h, c, body);
         if (lobe) {                                     /* the crosstalk: what the neighbours put in this bar */
-            uint16_t lc = ux_mix(c, T_SURF, 55), lcl = ux_mix(lc, T_TEXT, 55);
             for (e = 0; e < 2; e++) {
                 int32_t lx = x + (e ? 11 : -7);
                 cv_rect(lx, base - lobe, 2, lobe, lc);
@@ -3757,7 +3768,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
             }
         }
         cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
-    }
+    } }
     cv_text(14, 76, &AF_S, "P.DCY", T_MID);
     fmt_int(b, ms);
     str_cat(b, sizeof b, "ms");

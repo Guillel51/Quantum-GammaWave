@@ -1282,8 +1282,10 @@ static int pfx_note(track_t *t, uint32_t note, uint32_t vel);   /* pfx.c (in fx.
  * mailbox; when it is, the note is kept here and replayed at the next block start (voice_defer_flush, called
  * from events_block before the block hands out any work), when core 1 is idle. A full queue drops the note
  * (a note-off is never dropped: it is applied at once, because a stuck note is worse than a race of one
- * block on an event the player already ended). */
-#define VQ_N 8u
+ * block on an event the player already ended). (ETAPA 1) THE QUEUE HOLDS THE WHOLE KEYBED. Its scan is 27
+ * keys, and with an 8-entry queue a chord over it wrote the pool from a nested interrupt while core 1 was
+ * reading the same windows. 32 entries cover every key transition of one scan; the struct is four bytes. */
+#define VQ_N 32u
 static struct { uint8_t t, off, note, vel; } vq[VQ_N];
 static uint8_t vq_n, vq_replay;
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel);

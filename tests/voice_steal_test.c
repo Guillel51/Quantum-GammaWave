@@ -280,11 +280,11 @@ static void test_mono_legato(void)
         trk[0].p[P_GLIDE] = 0;
         trk_note_on(&trk[0], 40, 100);
         for (i = 0; i < 12u; i++)
-            trk_note_on(&trk[1 + i % 5u], 60u + i, 100);
+            trk_note_on(&trk[1 + i % (NPART - 1u)], 60u + i, 100);
         blocks(1);
         for (i = 0; i < 20u; i++) {
-            trk_note_on(&trk[1 + i % 5u], 50u + (i * 3u) % 30u, 100);
-            trk_note_off(&trk[1 + i % 5u], 50u + ((i + 10u) * 3u) % 30u);
+            trk_note_on(&trk[1 + i % (NPART - 1u)], 50u + (i * 3u) % 30u, 100);
+            trk_note_off(&trk[1 + i % (NPART - 1u)], 50u + ((i + 10u) * 3u) % 30u);
             blocks(1);
             ok &= gated_part(&trk[0]) == 1u && held_part(&trk[0], 40);
             ok &= V(&trk[0], 0).pitch16 == (int32_t)40 * 16;   /* the lead keeps its pitch, not just a gate */
@@ -331,7 +331,7 @@ static void test_sustain(void)
     blocks(2);
     check("H: with the pedal down a released key still holds its voice", held_part(&trk[t], 55));
     for (i = 0; i < 12u; i++)
-        trk_note_on(&trk[1 + i % 5u], 64u + i, 100);  /* fill the pool */
+        trk_note_on(&trk[1 + i % (NPART - 1u)], 64u + i, 100);  /* fill the pool */
     blocks(1);
     {
         uint32_t ok = held_part(&trk[t], 55);
@@ -377,7 +377,7 @@ static void test_midi_arp(void)
     trk_note_on(&trk[0], 55, 100);
     for (i = 0; i < 24u; i++) {
         if (busy_all() < NVOICE)
-            trk_note_on(&trk[1 + i % 5u], 60u + i, 90);
+            trk_note_on(&trk[1 + i % (NPART - 1u)], 60u + i, 90);
         blocks(4);
         if (busy_all() > NVOICE) hang = 1;
     }
