@@ -1,3 +1,7 @@
+## v3.4.49 — FASE 5+6/10: identidad visual 3D, gráficos EDIT por parámetro, recursos de UI recuperados y pruebas HOST de FASE 6
+
+FASE 5+6/10: se restaura la identidad visual 3D (relieve de texto con curva dura y segundo escalón L, knobs con pozo/cuerpo/cara, bisel de header y batería con barra LOW, animación REC y barrido de cambio de motor, `ground_col` más oscuro) y se completa FASE 6 con `graph_filter` compartido (eje de frecuencia, marcador de corte, riel INT, formantes y DRIVE con transición CUT/RES), curvas KTR+/TONE y NOISE en ANALOG, barras M.STRT/GLIDE en TILT, `graph_levels` por descriptor con `F_PCTINV`, y `graph_glide` con VOICE/VOICE 2, GLMODE y curva GLIDE en 0. La caché de rampas pasa a 43 slots con `CURVE_HARD` en la clave: libera ~200 B de RAM frente a FASE 4. `tests/ui_render --fase6`: 106 ok, 0 FAIL [HOST]. Release, paquete, instalador, emulador y sitio quedan a cargo del pipeline de CI sobre v3.4.49; la validación AC791N/WASM y la FM-1 física no se pudieron medir en este host.
+
 ## v3.4.48 — FASE 4/10: optimizacion transversal de CPU y arquitectura grafica compartida; auditoria de 10 motores, curvas de filtro/envolvente y tintas sin recalculo, separacion audio/UI, mediciones AC791N y baselines
 
 FASE 4/10: optimizacion transversal de CPU y arquitectura grafica compartida; auditoria de 10 motores, curvas de filtro/envolvente y tintas sin recalculo, separacion audio/UI, mediciones AC791N y baselines

@@ -47,10 +47,21 @@ static int32_t batt_state(void)
 }
 
 /* REC: filled, the selected track armed; outlined, another track armed */
+/* REC: filled, the selected track armed; outlined, another track armed. (FASE 5) Arming flashes the mark in
+ * the accent for ten frames: the state change is visible at the moment it happens, without a timer. */
+static uint32_t rec_anim_age = 99u;
+static uint32_t anim_age(uint32_t *was, uint32_t *t0, uint32_t now)
+{
+    if (*was == 0xFFFFFFFFu) { *was = now; *t0 = ui.frame - 10u; }
+    else if (now != *was) { *was = now; *t0 = ui.frame; }
+    return ui.frame - *t0;
+}
 static void draw_rec_mark(int32_t x, uint16_t bg)   /* (v3.4.25) no noinline: two callers, one branch */
 {
-    if (song.rec)
-        cv_icon_mid(x, H_HEAD / 2, 16, (song.rec >> song.sel) & 1u ? ICON_X_REC : ICON_X_REC_O, T_REC, bg);
+    if (song.rec) {
+        uint16_t c = rec_anim_age < 10u && (rec_anim_age & 2u) ? T_ACCENT : T_REC;
+        cv_icon_mid(x, H_HEAD / 2, 16, (song.rec >> song.sel) & 1u ? ICON_X_REC : ICON_X_REC_O, c, bg);
+    }
 }
 
 /* (v1.12.2) batt_icon() LIVES HERE NO MORE. It mapped the level to the Fukiai battery glyph; the drawn battery
@@ -99,11 +110,16 @@ static void draw_battery(int32_t bx)
      * a 1 px bezel. In `ui (the rest)` three call setups are the cheaper side of that trade. */
     cv_rect(bx, y, 20, 13, ink);                        /* the body, its corners included */
     cv_rect(bx + 1, y + 1, 18, 11, T_BG);               /* its inside, so the body reads as a frame */
+    /* (FASE 5) THE CELL IS AN OBJECT: a lit top edge and a shaded foot on the frame. The four states keep
+     * their shapes (empty, cells, full tip, bolt); LOW adds a bar that reads in GREY and MONO too. */
+    cv_bevel(bx + 1, y, 18, 13, ux_mix(ink, T_TEXT, 42), ux_mix(ink, T_BG, 55));
     if (st == BATT_USB) {
         uint16_t b = heat_col(170);
         cv_rect(bx + 10, y + 1, 4, 3, b);               /* upper arm, rows 1..3 */
         cv_rect(bx + 8, y + 3, 4, 3, b);                /* the kink, rows 3..5 */
         cv_rect(bx + 6, y + 6, 4, 4, b);                /* lower arm, rows 6..9 */
+    } else if (st == BATT_LOW) {
+        cv_rect(bx + 9, y + 3, 2, 8, T_ACCENT);         /* empty frame and a warning bar */
     } else {
         /* (a neutral ramp runs from the page to the ink, so its cold end is nearly the page: on GREY and MONO the
          * cells are asked for in its upper half, where they read, and the count of cells says the level either
@@ -351,12 +367,15 @@ static __attribute__((noinline)) void draw_head(void)
     head_geo_t g;
     int32_t beat = -1;                                 /* the metronome stands still (its swing removed in 1.1.5) */
     uint32_t rec = (song.rec >> song.sel) & 1u ? 2u : song.rec != 0u;   /* 2 the selected track armed, 1 another */
+    static uint32_t rec_bits_was = 0xFFFFFFFFu, rec_t0;
+    rec_anim_age = anim_age(&rec_bits_was, &rec_t0, song.rec);
     int head_eng = !ui.home && cur_page()->fam == FAM_EDIT;   /* the engine's mark, on the pages that draw it */
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : ui.layer * 7919u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)seq_counting() * 7u + (ui_prefs & PREF_BPM_LOCK) * 4099u +
                    (uint32_t)batt_state() * 7777u + (chain.running ? (chain.row + 1u) * 104729u : 0u) +
-                   (head_eng ? (uint32_t)(TSEL->eng_req % NENGINES) * 61u : 0u);
+                   (head_eng ? (uint32_t)(TSEL->eng_req % NENGINES) * 61u : 0u) +
+                   (rec_anim_age < 10u ? (rec_anim_age + 1u) * 2000003u : 0u);
     /* (F4, #106) THE LOAD IS NOT IN THIS STAMP. song.cpu_q8 is an average that jitters around a value, and each
      * step of its five cells re-blitted the whole 240 x 16 header -- a band of the screen rewritten while
      * nothing on it had changed, which is the flicker the report names at the top of HOME's screens. The five
@@ -404,6 +423,7 @@ static __attribute__((noinline)) void draw_head(void)
     metro_x = -1;
     load_drawn = (uint8_t)head_load();                 /* (F4, #106) the whole band is about to be painted */
     cv_begin(240, H_HEAD, T_BG);
+    cv_bevel(0, 0, 240, H_HEAD, ux_mix(T_BG, T_THEME, 24), ux_mix(T_BG, T_SURF, 72));   /* (FASE 5) lit lip, shaded foot */
     cv_icon_mid(HEAD_TRK_X, H_HEAD / 2, 16, trk_icon(song.sel, 1), T_ACCENT, T_BG);
     draw_rec_mark(HEAD_REC_X, T_BG);
     if (centre) {
@@ -816,7 +836,10 @@ static __attribute__((noinline)) void draw_column(uint32_t c, const char *label,
             int32_t px1 = kcx + ((kr - 4) * bg_sin(th) >> 15), py1 = kcy - ((kr - 4) * bg_sin(th + 0x4000u) >> 15);
             uint16_t kc_arc = hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(r_cl);
             uint16_t body = ux.mono ? T_BG : ux_mix(T_SURF, T_RAISE, 62);
+            gw_disc(kcx, kcy + 1, kr + 1, ux_mix(T_SURF, T_BG, 62));   /* the well's shadow, under the dial */
             gw_disc(kcx, kcy, kr, body);                /* the body, under the ring: no gap, no square corners */
+            if (!ux.mono)                               /* the face: a soft top-left light */
+                gw_disc(kcx - 1, kcy - 1, kr - 3, ux_mix(body, T_TEXT, 12));
             knob(kx, ky, kr, KNOB_SMALL_COV, KNOB_SMALL_ANG, r_cl, 0, 1000, kc_arc);
             cv_line_t(kcx, kcy, px1, py1, hot ? T_ACCENT : T_TEXT, 2);
             gw_disc(kcx, kcy, 2, ux.mono ? T_TEXT : T_MID);
@@ -998,6 +1021,8 @@ static __attribute__((noinline)) void draw_foot(void)
 {
     char s[48], pn[16], ti[20];
     const track_t *t = TSEL;
+    static uint32_t eng_was = 0xFFFFFFFFu, eng_t0;
+    uint32_t eng_age = anim_age(&eng_was, &eng_t0, t->eng_req % NENGINES);
     uint32_t sig, fb = foot_bank(t);
     const page_t *pg = cur_page();
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
@@ -1049,6 +1074,8 @@ static __attribute__((noinline)) void draw_foot(void)
     }
     if (grid_on())
         sig += 0x51EDu + (uint32_t)black_held(GK_ACC) * 977u;
+    if (eng_age < 10u)
+        sig += (eng_age + 1u) * 2000003u;              /* (FASE 5) engine-change sweep */
     if (!ui.force && sig == ui.foot_sig)
         return;
     ui.foot_sig = sig;
@@ -1159,6 +1186,8 @@ static __attribute__((noinline)) void draw_foot(void)
             x += cv_icon_eng(x, 19 + AF_S_CAP_Y, 0, AF_S_CAP_H, 12, ei, T_MID, T_BG) + 5;
         }
         x = title_3d(x, 19, &AF_S, ename, T_THEME, T_BG, 80);   /* (FASE 1/2) the engine's name, in relief */
+        if (eng_age < 10u)                             /* (FASE 5) the engine change sweeps a lit rule */
+            cv_rect(8, 31, (int32_t)(80u * (10u - eng_age) / 10u), 1, T_ACCENT);
         cv_free_text(x + 10, 19, &AF_S, pn, T_TEXT, T_BG, tx - 12 - (x + 10));
         if (pi != ICON_NONE) {
             GFX_HOOK_ALIGN(0, 19 + AF_S_CAP_Y, 0, 19 + AF_S_CAP_Y + AF_S_CAP_H, AL_V,

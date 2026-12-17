@@ -68,6 +68,8 @@ static void tk_plate(int32_t x, int32_t y, int32_t s)
  * heat, and one pair of frames landed on the same colour, so tests/ui_render.c --fxicons reported "the badge
  * changes 0..68 px". The delay badge is now handed the phase of the repeat it is drawing (fx_dly_gen/fx_dly_frac),
  * which is the quantity the plate is about; every other caller keeps the frame counter through fx_emblem(). */
+static uint16_t emb_heat(int32_t v) { return heat_col(clamp(v, 40, 245)); }
+static uint16_t emb_mix(int32_t v, int32_t pct) { return ux_mix(T_BG, emb_heat(v), pct); }
 static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl,
                                                   int32_t ph)
 {
@@ -77,25 +79,25 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
     case 1:                                                      /* SPRING: the coil, the pulse on it */
         for (k = 2; k < s - 3; k += 2) {
             int32_t w = ((bg_sin((uint32_t)k * 6000u) * 4) >> 15);
-            cv_pset(x + k, y + 8 + w, ux_mix(T_BG, heat_col(clamp(120 + hot / 2, 60, 240)), 85));
-            cv_pset(x + k, y + s - 9 - w, ux_mix(T_BG, heat_col(clamp(110 + hot / 2, 60, 240)), 85));
+            cv_pset(x + k, y + 8 + w, emb_mix(120 + hot / 2, 85));
+            cv_pset(x + k, y + s - 9 - w, emb_mix(110 + hot / 2, 85));
         }
         i = 3 + (ph * (s - 9)) / 64;
-        cv_rrect(x + i - 1, y + 6, 3, s - 12, 1, heat_col(clamp(200 + hot / 2, 140, 250)), T_BG);
+        cv_rrect(x + i - 1, y + 6, 3, s - 12, 1, emb_heat(200 + hot / 2), T_BG);
         break;
     case 2:                                                      /* SHIMMER: the lifts, sparks above */
         for (i = 0; i < 3; i++) {
             int32_t yy = y + s - 7 - i * 6, ww = 6 + i * 2 + hot / 40;
-            cv_line_t(x + c - ww, yy, x + c, yy - 4, heat_col(clamp(120 + i * 34 + hot / 3, 40, 245)), 2);
-            cv_line_t(x + c, yy - 4, x + c + ww, yy, heat_col(clamp(90 + i * 34 + hot / 3, 30, 240)), 2);
+            cv_line_t(x + c - ww, yy, x + c, yy - 4, emb_heat(120 + i * 34 + hot / 3), 2);
+            cv_line_t(x + c, yy - 4, x + c + ww, yy, emb_heat(90 + i * 34 + hot / 3), 2);
         }
         break;
     case 3:                                                      /* RESO: strings, resolution running */
         for (i = 0; i < 3; i++) {
             int32_t xx = x + 6 + i * 7, dy = 4 + (int32_t)(((uint32_t)ph + (uint32_t)i * 21u) % (uint32_t)(s - 10));
             cv_rect(xx, y + 4, 1, s - 8, ux_mix(T_BG, T_MID, 70));
-            cv_rect(xx + 1, y + 5, 3 + i, 1, heat_col(clamp(140 + hot / 3, 40, 240)));
-            cv_rrect(xx - 1, y + dy, 4, 3, 1, heat_col(clamp(190 + hot / 2, 120, 250)), T_BG);
+            cv_rect(xx + 1, y + 5, 3 + i, 1, emb_heat(140 + hot / 3));
+            cv_rrect(xx - 1, y + dy, 4, 3, 1, emb_heat(190 + hot / 2), T_BG);
         }
         break;
     case 4:                                                      /* CLOUD: blobs breathing round a core */
@@ -104,10 +106,9 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
                 uint32_t h = (uint32_t)(i * 8 + k) * 2654435761u, ang = ((h >> 12) + (uint32_t)ph * 700u) & 0xFFFFu;
                 int32_t rr = 5 + i * 3 + hot / 60 + (int32_t)((h >> 20) % 2u);
                 int32_t px = x + c + ((bg_sin(ang) * rr) >> 15), py = y + c + ((bg_sin(ang + 16384u) * rr) >> 15);
-                cv_rect(px, py, i ? 1 : 2, i ? 1 : 2,
-                        ux_mix(T_BG, heat_col(clamp(140 + i * 30 + hot / 2, 60, 245)), 80 + i * 10));
+                cv_rect(px, py, i ? 1 : 2, i ? 1 : 2, emb_mix(140 + i * 30 + hot / 2, 80 + i * 10));
             }
-        cv_rrect(x + c - 2, y + c - 2, 5, 5, 2, heat_col(clamp(190 + hot / 2, 120, 250)), T_BG);
+        cv_rrect(x + c - 2, y + c - 2, 5, 5, 2, emb_heat(190 + hot / 2), T_BG);
         break;
     /* (FASE 7) THE TWO TUNNELS DO NOT WALK. Both took their size or their row from `ph & 3`, a sawtooth that
      * repeated every four frames: DIGITAL's frames shrank and grew by 3 px and ANALOG's three rings stepped up
@@ -165,7 +166,7 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
         static const int8_t cyc[8] = {0, 71, 100, 71, 0, -71, -100, -71};
         int32_t x1 = x + s - 4, yc = y + s / 2, u = ((int32_t)ph / 6 + hot / 20) & 7;
         for (i = 0; i < 3; i++) {
-            uint16_t ink = ux_mix(T_BG, heat_col(clamp(120 + i * 35 + hot / 3, 50, 245)), 70);
+            uint16_t ink = emb_mix(120 + i * 35 + hot / 3, 70);
             int32_t px = x + 4, py = yc, xx;
             for (xx = x + 4; xx <= x1; xx++) {
                 int32_t v = cyc[(u + i * 2 + (xx - x) / 2) & 7], yy = yc - v * (s / 5) / 100;
@@ -184,7 +185,7 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
         for (i = 0; i < n; i++) {
             int32_t tx = x + 4 + i * (s - 8) / n;
             int32_t hh = s / 3 - (i & 1) * (kind == 21 ? 0 : 3);      /* the comb's teeth alternate in height */
-            cv_rect(tx, y + s / 2 - hh, 1, hh * 2, ux_mix(T_BG, heat_col(clamp(120 + i * 22 + hot / 3, 40, 245)), 80));
+            cv_rect(tx, y + s / 2 - hh, 1, hh * 2, emb_mix(120 + i * 22 + hot / 3, 80));
         }
         break;
     }
@@ -192,8 +193,8 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
         /* (v2.42.11) THREE STROKES, NOT A SAMPLED LOOP: the same fold, a third of the code. */
         cv_rect(x + 4, y + s / 2, s - 8, 1, T_RAISE);
         cv_rect(x + s / 2, y + 4, 1, s - 8, T_RAISE);
-        cv_line(x + 4, y + s - 6, x + s / 2, y + s / 2, heat_col(clamp(140 + hot / 3, 60, 245)));
-        cv_line(x + s / 2, y + s / 2, x + s - 4, y + 6, heat_col(clamp(140 + hot / 3, 60, 245)));
+        cv_line(x + 4, y + s - 6, x + s / 2, y + s / 2, emb_heat(140 + hot / 3));
+        cv_line(x + s / 2, y + s / 2, x + s - 4, y + 6, emb_heat(140 + hot / 3));
         break;
     case 12: {                                                   /* PING-PONG: two lanes, the echo crossing */
         /* (v3.3.23) TWO BEADS, ONE PER LANE, MOVING OPPOSITE WAYS. One bead sliding along the top lane and jumping
@@ -212,8 +213,8 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
          * the loop's code come back to the app area, which is what the XIP floor needed; the geometry it left is
          * the model: two lanes, one echo in one lane at a time. */
         (void)k;
-        cv_rrect(x + 5 + d, y + 6, 4, 5, 2, heat_col(clamp(200 + hot / 2, 140, 250)), T_BG);        /* top lane */
-        cv_rrect(x + 5 + dr, y + s - 10, 4, 5, 2, heat_col(clamp(120 + hot / 3, 90, 220)), T_BG);   /* bottom lane */
+        cv_rrect(x + 5 + d, y + 6, 4, 5, 2, emb_heat(200 + hot / 2), T_BG);        /* top lane */
+        cv_rrect(x + 5 + dr, y + s - 10, 4, 5, 2, emb_heat(120 + hot / 3), T_BG);   /* bottom lane */
         break;
     }
     case 0:                                                      /* ROOM: the room, and its ripples */
@@ -224,7 +225,7 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
         cv_frame(x + (s - (s - 14)) / 2, y + (s - (s - 14)) / 2, s - 14, s - 14, ux_mix(T_BG, T_THEME, 80));
         i = 3 + (ph & 31) / 4 + hot / 60;
         cv_frame(x + c - i, y + c - i, i * 2, i * 2, ux_mix(T_BG, bg_col(200), 70));
-        cv_rrect(x + c - 2, y + c - 2, 4, 4, 2, heat_col(clamp(160 + hot / 2, 100, 250)), T_BG);
+        cv_rrect(x + c - 2, y + c - 2, 4, 4, 2, emb_heat(160 + hot / 2), T_BG);
         break;
     /* (FASE 9) THE REST OF THE FX SECTION GETS ITS BADGE TOO. AUTOPAN, SLICER and MASTER said what their knobs do
      * and not which thing is running, the same gap DIST, CHORUS and the two buses had before. Same plate, same
@@ -237,7 +238,7 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
         int32_t px = ox + ((bg_sin(a) * rr) >> 15), py = oy + ((bg_sin(a + 16384u) * rr) >> 15);
         cv_rect(ox - rr - 2, oy, 1, 1, T_DIM);                   /* L */
         cv_rect(ox + rr + 1, oy, 1, 1, T_DIM);                   /* R */
-        cv_rrect(px - 2, py - 2, 5, 5, 2, heat_col(clamp(150 + hot / 3, 60, 245)), T_BG);
+        cv_rrect(px - 2, py - 2, 5, 5, 2, emb_heat(150 + hot / 3), T_BG);
         cv_rect(ox - 1, oy - 1, 2, 2, ux_mix(T_BG, T_MID, 70));
         break;
     }

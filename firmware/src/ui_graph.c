@@ -31,6 +31,7 @@ static __attribute__((noinline)) void cv_gauge(int32_t x, int32_t y, int32_t w, 
 static __attribute__((noinline)) void panel_rule(int32_t y, uint16_t col) { cv_rect(PANEL_X0, y, PANEL_W, 1, col); }
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
+static uint8_t flt_moving;
 /* (v2.42.11) ui_tech.c is compiled into this file (see the include at the end), and its FX badges live there; the
  * chorus sweep draws its own badge now, so the declaration has to come before the use. */
 static void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl);
@@ -567,14 +568,23 @@ static void filter_pass(const int16_t *flt_curve, int32_t sy, int32_t dy, int ba
 static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
-    int32_t type = (int32_t)t->p[pg->id[0]], cut = (int32_t)t->p[pg->id[1]], res = (int32_t)t->p[pg->id[2]], k;
-    /* (3.3.40) THE SWEEP KEEPS THE TAIL THE PEAK NEEDS. The cutoff used to walk to 96 % of the axis, and every type
-     * draws its resonance as a bump +-150 units wide around it: at CUT's top the peak's right flank fell off the panel
-     * and what was drawn was a half-spike against the edge -- the "deformed at the extreme" report. It now stops at
-     * 86 %, which leaves ~140 units (31 px) of tail, more than the bump's half width, so the whole corner is on screen
-     * at every CUT. The curve's own span gets a floor below (filter_pass's own window). */
-    int32_t uc = 40 + clamp(cut, 0, 127) * 820 / 127;   /* 4 % .. 86 % of the sweep */
-    int32_t q = clamp(res, 0, 127), dr = clamp((int32_t)t->p[pg->id[3]], 0, 127), f_lo, f_hi;
+    int32_t an_edit2 = pg->id[0] == P_E4;                /* ANALOG EDIT 2: CUT RES DRIVE INT */
+    int32_t type = clamp((int32_t)t->p[P_FTYPE], 0, 7);
+    int32_t cut = clamp((int32_t)t->p[an_edit2 ? P_E4 : pg->id[1]], 0, 127);
+    int32_t res = clamp((int32_t)t->p[an_edit2 ? P_E5 : pg->id[2]], 0, 127);
+    int32_t dr = clamp((int32_t)t->p[an_edit2 ? P_E6 : pg->id[3]], 0, 127), k;
+    /* (FASE 6) CUT and RES ease toward the knob so a move is seen as a transition, not a jump. Type and DRIVE snap:
+     * a type is a shape, not an amount, and DRIVE is a ledge. */
+    static int16_t a_cut = -1, a_res;
+    if (a_cut < 0 || ui.force) { a_cut = (int16_t)cut; a_res = (int16_t)res; }
+    a_cut = (int16_t)(a_cut + clamp(cut - a_cut, -3, 3));
+    a_res = (int16_t)(a_res + clamp(res - a_res, -3, 3));
+    flt_moving = (uint8_t)(a_cut != cut || a_res != res);
+    cut = a_cut; res = a_res;
+    int32_t bot = graph_ht * 82 / 100, top = graph_ht * 12 / 100;
+    /* (3.3.40) THE SWEEP KEEPS THE TAIL THE PEAK NEEDS. */
+    int32_t uc = 40 + cut * 820 / 127, xc = PANEL_X0 + clamp(uc * (PANEL_W - 1) / 1000, 0, PANEL_W - 1);
+    int32_t q = res, f_lo, f_hi;
     int16_t flt_curve[PANEL_W];
     {   /* (FASE 4) the span the curve is read on: its own, over the sweep */
         int32_t x0, lo = 2000, hi = -2000;
@@ -584,33 +594,19 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
             if (v < lo) lo = v;
             if (v > hi) hi = v;
         }
-        /* (3.3.40) A FLOOR ON THE WINDOW, so a nearly flat response is not blown up to the panel's full height. On a
-         * low pass whose corner sits at the top of the axis the whole curve lived in a 7-unit band (993..1000), so
-         * the twelfth-of-a-span margin rounded to 0 and the flat part was pinned to the panel's top row with the last
-         * 9 px falling to the floor as a cliff. 120 units is a tenth of flt_mag's 1 180 ceiling: below it the window
-         * stops shrinking and the curve keeps the shape its numbers have. */
-        if (hi - lo < 120) {
-            int32_t mid = (hi + lo) / 2, half = 60;
-            lo = mid - half;
-            hi = mid + half;
-        }
+        if (hi - lo < 120) { int32_t m = (hi + lo) / 2; lo = m - 60; hi = m + 60; }
         f_lo = lo - (hi - lo) / 12;
         f_hi = hi + (hi - lo) / 12;
     }
-    panel_rule(graph_ht * 82 / 100, T_RAISE);
-    if (type == 4) {                                    /* (v2.11.1) the vowel's three formants as bodies behind the
-                                                         * curve: a soft column, a bright core and a base shadow, so
-                                                         * the page reads as a voice and not as a line. They are the
-                                                         * same peaks flt_mag draws, so they move with CUT and RES. */
-        int32_t base = 140 + uc * 230 / 1000, q7 = clamp(q, 0, 127), bot = graph_ht * 82 / 100;
-        int32_t kk;
-        for (kk = 0; kk < 3; kk++) {
-            int32_t f = kk == 0 ? base : kk == 1 ? base * 17 / 10 : base * 25 / 10;
-            int32_t a = kk == 0 ? 360 : kk == 1 ? 260 : 170;
-            int32_t amp = a + q7 * a / 300;
-            int32_t x = PANEL_X0 + clamp(f * (PANEL_W - 1) / 1000, 0, PANEL_W - 1);
-            int32_t h = clamp(amp * (bot - graph_ht * 12 / 100) / 1180, 2, bot - graph_ht * 12 / 100);
-            uint16_t core = heat_y(bot - h, graph_ht * 12 / 100, bot, T_ACCENT);
+    panel_rule(bot, T_RAISE);
+    if (type == 4) {
+        static const uint8_t ff[3] = {10, 17, 25};
+        static const uint16_t fm[3] = {360, 260, 170};
+        int32_t base = (140 + uc * 230 / 1000) * (PANEL_W - 1) / 1000;
+        for (k = 0; k < 3; k++) {
+            int32_t x = PANEL_X0 + clamp(base * ff[k] / 10, 0, PANEL_W - 1);
+            int32_t a = fm[k], h = clamp((a + q * a / 300) * (bot - top) / 1180, 2, bot - top);
+            uint16_t core = heat_y(bot - h, top, bot, T_ACCENT);
             cv_rect(x - 6, bot - h / 2, 13, h / 2, qz_back_ink(core, 620));
             cv_rect(x - 3, bot - h, 7, h, qz_back_ink(core, 880));
             cv_rect(x - 1, bot - h, 3, h, core);
@@ -620,23 +616,31 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
     for (k = 2; k >= 1; k--)
         filter_pass(flt_curve, 1000 - k * 90, -k * 5, k, f_lo, f_hi);
     filter_pass(flt_curve, 1000, 0, 0, f_lo, f_hi);
-    /* (2026-12-06) THE LEDGE IS DRIVE'S. The wall stands on a plate whose thickness is the part's own DRIVE, so the
-     * knob that pushes the filter into saturation is the one that raises the surface off the floor -- it is the
-     * third thing the page draws, after the slope (CUT, the whole curve) and the corner (RES, the peak at the
-     * cutoff), and it is the one the old four-stroke version had nowhere to put. */
+    {   /* (FASE 6) frequency axis and cutoff indicator: 100 Hz / 1 kHz / 10 kHz on the EQ grid, plus the corner. */
+        static const uint8_t fx[3] = {2, 6, 9};
+        static const char *const fl[3] = {"100", "1K", "10K"};
+        cv_rect(xc, top, 1, bot - top, ux_mix(T_BG, c, 30));
+        cv_rect(xc - 2, top > 4 ? top - 4 : 0, 5, 3, c);
+        for (k = 0; k < 3; k++) {
+            int32_t tx = PANEL_X0 + PANEL_W * fx[k] / 10;
+            cv_rect(tx, bot + 1, 1, 3, T_MID);
+            cv_text_on(tx - 6, bot + 3, &AF_S, fl[k], T_DIM, T_SURF);
+        }
+    }
+    if (an_edit2) {
+        int32_t tx = PANEL_X0 + PANEL_W / 2 + (int32_t)t->p[P_E7] * (PANEL_W / 2 - 6) / 24;
+        cv_rect(PANEL_X0 + 4, 5, PANEL_W - 8, 1, T_RAISE);
+        cv_rect(tx - 1, 0, 3, 10, c);
+    }
     {
-        int32_t bot = graph_ht * 82 / 100, led = 2 + dr * 7 / 127;
+        int32_t led = 2 + dr * 7 / 127;
         cv_rect(PANEL_X0, bot - led, PANEL_W, led, ux_mix(T_BG, T_ACCENT, 30 + dr * 70 / 127));
-        cv_rect(PANEL_X0, bot - led, PANEL_W, 1, ux_mix(T_BG, T_TEXT, dr ? 70 : 34));   /* its top face */
-        /* the corner RES makes sharp: a lit seam where the cutoff is, as tall as the resonance, so a high Q reads
-         * as an edge and not as a slightly higher curve. */
+        cv_rect(PANEL_X0, bot - led, PANEL_W, 1, ux_mix(T_BG, T_TEXT, dr ? 70 : 34));
         if (q > 8) {
-            int32_t xc = PANEL_X0 + clamp(uc * (PANEL_W - 1) / 1000, 0, PANEL_W - 1);
             int32_t hh = 3 + q * 22 / 127;
             cv_rect(xc - 1, bot - led - hh, 3, hh, ux_mix(T_BG, T_ACCENT, 40 + q * 60 / 127));
         }
     }
-    (void)c;
 }
 /* (this phase) THE CHORUS BUS, DRAWN FROM ITS FOUR KNOBS. The page had no graph (GR_NONE), so RATE, DEPTH,
  * STEREO and TYPE were numbers with nothing to look at. The bus is three taps of one delay line swept by an LFO a
@@ -818,7 +822,7 @@ static void tilt_spread(uint16_t c, int32_t amt, int32_t dx)
 {
     int32_t x, cy = graph_ht / 2, a = 38 * graph_ht / 100, band = PANEL_W / 6;
     int32_t k = 64 + (clamp(amt, -64, 63) * 3) / 4;
-    int32_t right = cy - ((k - 64) * a) / 64;
+    int32_t right = cy - ((k - 64) * a) / 64, dy = dx / 4;
     for (x = 0; x < PANEL_W; x++) {
         int32_t s = x - dx, d = s - PANEL_W / 2, y;
         if (s < 0 || s >= PANEL_W)
@@ -829,6 +833,7 @@ static void tilt_spread(uint16_t c, int32_t amt, int32_t dx)
             y = right;
         else
             y = cy + ((right - cy) * (d + band)) / (2 * band);
+        y += dy;                                      /* DETUNE also opens the voices apart vertically */
         cv_rect(PANEL_X0 + x, y, 1, 1, qz_back_ink(heat_y(y, cy - a, cy + a, c), 820));   /* dimmer than the front, still a reading */
     }
     /* (FASE 2) THE CHO BADGE MOVED OUT OF HERE. It was drawn in this helper, which only runs while DETUNE is not 0,
@@ -857,6 +862,11 @@ static __attribute__((noinline)) void graph_tilt(const track_t *t, uint16_t c)
             tilt_spread(c, amt, off);
         }
         tilt_pass(c, amt, 1000, 0, 1, 0);
+    }
+    {   /* FASE 6: M.STRT and GLIDE are the page's other two knobs, so their bars show both values. */
+        int32_t by = graph_ht - 4, ms = t->p[P_MSTART], gl = t->p[P_GLIDE];
+        cv_rect(PANEL_X0, by, 2 + ms * 98 / 127, 3, T_MID);
+        cv_rect(PANEL_X0 + 110, by, 2 + gl * 98 / 127, 3, T_ACCENT);
     }
 }
 
@@ -3005,15 +3015,19 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
         py2 = y2;
         ph += inc;
     }
-    {   /* NOISE: the source's grains over the surface, a still hash of the settings so the page never shimmers */
-        uint32_t h = 0x9E3779B9u * (uint32_t)(noi + 1) ^ (uint32_t)w * 0x85EBCA6Bu;
-        for (i = 0; i < 26; i++) {
-            int32_t gx, gy;
-            h = h * 1664525u + 1013904223u;
-            gx = x0 + (int32_t)((h >> 20) & 0xFFu) % 216;
-            gy = 24 + (int32_t)((h >> 9) & 31u) * 60 / 31;
-            if ((int32_t)((h >> 4) & 127u) < noi)
-                cv_rect(gx, gy, 1, 1, ux_mix(T_BG, T_TEXT, 60));
+    if (noi) {                                          /* (FASE 6) NOISE is added to the oscillator in eng_analog.c:
+                                                         * draw that high-frequency component around the axis, its
+                                                         * width and brightness following the knob. */
+        uint32_t nh = 0x9E3779B9u * (uint32_t)(noi + 3) ^ (uint32_t)w * 16777619u;
+        int32_t pny = mid, namp = 1 + noi * 20 / 127;
+        uint16_t nc = ux_mix(T_BG, T_ACCENT, 35 + noi * 45 / 127);
+        for (i = 0; i <= 216; i++) {
+            int32_t ny;
+            nh = nh * 1664525u + 1013904223u;
+            ny = mid - ((int32_t)(nh >> 24) - 128) * namp / 128;
+            if (i)
+                cv_line_t(x0 + i - 1, pny, x0 + i, ny, nc, 1);
+            pny = ny;
         }
     }
 }
@@ -3026,27 +3040,28 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_t c)
 {
     int32_t ktr = xamt(t->p, 0), tone = xamt(t->p, 1);     /* 127 = 0 %: the amounts analog_character() reads */
-    int32_t x0 = PANEL_X0 + 6, x, i;
-    uint16_t body = ux_mix(T_BG, c, 28);
-
-    pg_ground(19, 96, c, 70);
-
-    /* (FASE RECURSOS, 2026-12-15) TWO SURFACES, ONE BODY. The row of ten towers read as a keyboard; the tracking is
-     * the ramp analog_dispatch() opens (KTR 0 flat, 127 26 px taller at the top note) and the shelf above it is the
-     * one-pole tilt analog_character() adds. Both are filled from their crest to their own floor in the page's ink,
-     * the same surface the filter page draws, one loop over the two; the crest is the same line the towers sat on. */
-    for (i = 0; i < 2; i++) {
-        int32_t flr = i ? 112 : 82, amt = i ? ktr : tone, top = i ? 110 : 46, py = 0;
-        uint16_t crest = i ? c : ux_mix(T_BG, c, 120);
-        for (x = 0; x <= PG_SPAN; x++) {
-            int32_t y = top - (((x * amt) / PG_SPAN) * 26) / 127;
-            if (x)
-                cv_line_t(x0 + x - 1, py, x0 + x, y, crest, 2);
-            cv_rect(x0 + x, y + 2, 1, flr - y - 2, body);
+    int32_t type = clamp((int32_t)t->p[P_FTYPE], 0, 7);
+    int32_t cut = clamp((int32_t)t->p[P_E4], 0, 127), res = clamp((int32_t)t->p[P_E5], 0, 127);
+    int32_t drv = clamp((int32_t)t->p[P_E6], 0, 127), x0 = PANEL_X0 + 18, w = PANEL_W - 36;
+    int32_t top = graph_ht * 14 / 100, bot = graph_ht * 80 / 100, k, x;
+    /* (FASE 6) KTR+ and TONE on the actual filter response. Five keyboard slices (-2..+2 octaves) show KTR moving
+     * the cutoff with pitch; TONE is the one-pole high shelf analog_character() adds, so the right side rises
+     * smoothly with the knob. The slices are filled and offset in perspective: shape, depth and interpolation, not
+     * just height. */
+    for (k = 0; k < 3; k++) {
+        int32_t d = (k - 1) * 12, shift = d * ktr * 151 / 4096;
+        int32_t uc = 40 + clamp(cut + shift, 0, 127) * 820 / 127;
+        int32_t dx = (k - 1) * 6, dy = (k - 1) * 4, py = bot;
+        uint16_t ink = k == 1 ? c : ux_mix(T_SURF, c, 62);
+        for (x = 0; x <= w; x++) {
+            int32_t u = x * 1000 / w, g = flt_mag(type, u, uc, res, drv);
+            g = clamp(g * (256 + tone * u / 1000) / 256, 0, 1180);
+            int32_t y = clamp(bot - g * (bot - top) / 1180 + dy, top + dy, bot + dy);
+            if (x) cv_line_t(x0 + x - 1 + dx, py, x0 + x + dx, y, ink, k == 1 ? 2 : 1);
             py = y;
         }
-        cv_rect(x0 - 6, flr, 232, 1, ux_mix(T_BG, T_TEXT, 36));       /* the floor each surface stands on */
     }
+    cv_rect(x0 - 6, bot + 9, w + 12, 1, ux_mix(T_BG, T_TEXT, 34));
 }
 
 /* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
@@ -4332,6 +4347,13 @@ static void page_flash_draw(void)
     cv_bg = T_BG;
     cv_text(8, (H_FOOT - (int32_t)AF_M.h) / 2, &AF_M, nm, dim ? T_MID : T_TEXT);
     cv_text_r(232, (H_FOOT - (int32_t)AF_S.h) / 2, &AF_S, sub, dim ? T_DIM : T_ACCENT, T_BG);
+    /* (FASE 5) THE PAGE CHANGE SWEEPS A LIT RULE under the name: it grows from the left as the name arrives
+     * and dims with it. One rect, a function of the elapsed time, no timer and no extra state. */
+    {
+        int32_t rw = (int32_t)(e * 224u / PF_MS);
+        if (rw > 0)
+            cv_rect(8, H_FOOT - 3, rw, 1, dim ? ux_mix(T_BG, T_ACCENT, 45) : ux_mix(T_BG, T_ACCENT, 88));
+    }
     cv_blit(0, Y_FOOT);
 }
 
@@ -4391,6 +4413,8 @@ static uint32_t graph_signature(void)
                                                       * mover los knobs". drift_on() is the same guard that decides
                                                       * whether graph_drift() draws at all, so a page without dust
                                                       * still repaints only when something happened. */
+    if (pg->graph == GR_FILTER && flt_moving)
+        h ^= ui.frame * 2654435761u;                 /* (FASE 6) smooth transitions while the response settles */
     if (pg->graph == GR_FX) {                        /* real bus peaks; the ambient granules move every frame */
         h ^= (uint32_t)(t->peak < 0 ? -t->peak : t->peak) * 2654435761u ^ (uint32_t)bg_energy() * 40503u;
         for (i = 0; i < 6u; i++)
@@ -4776,6 +4800,13 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
     cv_rect(x0 + 6, y0 + h - 20, w - 12, 19, ux_mix(T_SURF, T_BG, 26));
     cv_rect(x0 + 6, y0 + 2, w - 12, 1, ux_mix(T_SURF, T_TEXT, 24));
     cv_rect(x0 + 6, y0 + h - 2, w - 12, 1, ux_mix(T_SURF, T_BG, 46));
+    /* (FASE 5) the preset change sweeps a lit rail across the card's head for 220 ms. */
+    if (ui.preset_pop_ms) {
+        uint32_t age = fm1_ms - ui.preset_pop_ms;
+        int32_t bw = age < 220u ? (int32_t)(age * (uint32_t)(w - 16) / 220u) : w - 16;
+        if (bw > 0)
+            cv_rect(x0 + 8, y0 + 2, bw, 1, T_ACCENT);
+    }
     {   /* the head: what the picked sound is, and how loud. Its own canvas tone keeps it inside the plate. */
         uint32_t total2, index = cur;
         int32_t lvx = 0;
@@ -4863,6 +4894,11 @@ static uint32_t graph_pop_sig(void)
     h = (h ^ (uint32_t)e * 2246822519u ^ (uint32_t)k * 668265263u) * 16777619u;
     h = (h ^ (uint32_t)favorite_has(e, k) * 131u ^ (uint32_t)ui.uslot * 1299709u ^ up_gen * 65537u) * 16777619u;
     h ^= (uint32_t)ux.style << 8 | (uint32_t)ux.chamfer << 9 | (uint32_t)(cur_page()->graph == GR_BROWSE) << 10;
+    if (ui.preset_pop_ms) {                        /* (FASE 5) the head rail's sweep: six steps, then still */
+        uint32_t age = fm1_ms - ui.preset_pop_ms;
+        if (age < 220u)
+            h ^= (age / 30u + 1u) * 2654435761u;
+    }
     return h ^ 0x9E3779B9u;
 }
 static uint32_t graph_pop_sent;                    /* graph_pop_sig() of the card last put on the glass */
@@ -6113,36 +6149,62 @@ static __attribute__((noinline)) void graph_master(void)
 static __attribute__((noinline)) void graph_glide(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
-    int32_t glide = pg->id[1] == P_GLIDE;              /* VOICE {VOICE,GLIDE,GLMODE,PRIO} / VOICE 2 {M.STRT,N.RATE,IMAGE,ALLOC} */
-    int32_t gl = clamp((int32_t)t->p[glide ? pg->id[1] : pg->id[0]], 0, 127);   /* the time to reach the note / the scatter */
-    int32_t md = clamp((int32_t)t->p[glide ? pg->id[2] : pg->id[1]], 0, 127);   /* GLMODE RATE/TIME, N.RATE */
-    int32_t vx = PANEL_X0 + PANEL_W / 2, vy = graph_ht * 14 / 100, nr = graph_ht * 86 / 100;
-    int32_t n = 8, d, off = PANEL_W * 30 / 100;
-    int32_t dc = (glide ? gl : 127 - md) * n / 127;    /* the rung it locks on */
-    if (t->p[glide ? pg->id[3] : pg->id[3]] & 1)       /* PRIO LOW|HIGH / ALLOC REUSE: the other side of the road */
-        off = -off;
-    cv_line_a(PANEL_X0 + 5, nr, vx - 2, vy, ux_mix(T_BG, T_MID, 62), 620, 1);     /* the two rails */
-    cv_line_a(PANEL_X0 + PANEL_W - 6, nr, vx + 2, vy, ux_mix(T_BG, T_MID, 62), 620, 1);
-    for (d = 0; d <= n; d++) {                          /* the rungs: the plate's own gradient, ground far, accent near */
-        int32_t y = vy + (nr - vy) * 3 / (3 + d), w = (PANEL_W - 26) * 3 / (3 + d);
-        cv_rect(vx - w / 2, y, w, 1, ux_mix(T_SURF, c, 88 - d * 8));
-    }
-    {   int32_t px = 0, py = 0, last = dc < n ? dc : n;   /* only the rungs it has walked: at GLIDE 0 the voice is
-                                                          * already there and there is no line to draw */
-        for (d = 0; d <= last; d++) {                   /* the travel: near lane to the target, eased as RATE says */
-            int32_t y = vy + (nr - vy) * 3 / (3 + d), u, x;
-            u = dc > 0 ? (d >= dc ? 1000 : d * 1000 / dc) : 1000;
-            if (!glide || md == 0)
-                u = 1000 - (1000 - u) * (1000 - u) / 1000;
-            x = vx + (off * (1000 - u)) / 1000;
-            if (d)
-                cv_line_t(px, py, x, y, ux_mix(T_SURF, c, 96 - d * 10), 2 - (d / 5));
-            px = x;
-            py = y;
+    int32_t glide = pg->id[1] == P_GLIDE;              /* VOICE {VOICE,GLIDE,GLMODE,PRIO} / VOICE 2 {M.STRT,N.RATE,VEL,ALLOC} */
+    int32_t vx = PANEL_X0 + PANEL_W / 2, vy = graph_ht * 14 / 100, nr = graph_ht * 84 / 100;
+    if (glide) {                                        /* VOICE: mode, glide, rate/time and priority on the road */
+        int32_t mode = clamp((int32_t)t->p[P_VOICE], 0, 3), gl = clamp((int32_t)t->p[P_GLIDE], 0, 127);
+        int32_t md = clamp((int32_t)t->p[P_GLMODE], 0, 1), pr = clamp((int32_t)t->p[P_PRIO], 0, 2);
+        int32_t nv = mode == 3 ? 5 : mode ? 1 : 3, dc = gl * 6 / 127, off = (pr - 1) * 66, v, k;
+        for (k = 0; k <= 6; k++) {
+            int32_t w = (PANEL_W - 26) * 3 / (3 + k);
+            cv_rect(vx - w / 2, vy + (nr - vy) * 3 / (3 + k), w, 1, ux_mix(T_SURF, c, 88 - k * 10));
         }
+        cv_line_t(vx - 16, 4, vx + (md ? 16 : -4), 10, T_MID, 1);      /* TIME straight, RATE ease */
+        if (!md) cv_line_t(vx - 4, 10, vx + 16, 7, T_MID, 1);
+        for (v = 0; v < nv; v++) {
+            int32_t sp = nv > 1 ? (v - (nv - 1) / 2) * (mode == 3 ? 5 : 7) : 0, px = 0, py = 0;
+            cv_rect(vx + off + sp - 1, nr - 1, 3, 2, v == nv / 2 ? c : T_MID);
+            for (k = 0; k <= dc; k++) {
+                int32_t u = dc && k < dc ? k * 1000 / dc : 1000;
+                if (!md) u = 1000 - (1000 - u) * (1000 - u) / 1000;
+                int32_t x = vx + (off + sp) * (1000 - u) / 1000, y = vy + (nr - vy) * 3 / (3 + k);
+                if (k) cv_line_t(px, py, x, y, v == nv / 2 ? c : T_MID, 2);
+                px = x; py = y;
+            }
+        }
+        cv_rect(vx - 1, vy, 3, 2, T_TEXT);
+        cv_rect(vx + off - 1, nr - 1, 3, 2, T_MID);
+        return;
     }
-    cv_rrect(vx - 2, vy - 1, 5, 3, 1, T_TEXT, T_SURF); /* the pitch played, at the vanishing point */
-    cv_rect(vx + off - 1, nr - 1, 3, 2, ux_mix(T_SURF, T_MID, 80));   /* where the voice sets off */
+    {   /* VOICE 2: four different phenomena, four dedicated readings. */
+        int32_t ms = clamp((int32_t)t->p[P_MSTART], 0, 127), nrate = clamp((int32_t)t->p[P_NRATE], 0, 5);
+        int32_t vel = clamp((int32_t)t->p[P_DXIMG], 0, 127), al = clamp((int32_t)t->p[P_ALLOC], 0, 1);
+        int32_t x0 = PANEL_X0 + 8, x1 = x0 + 108, x;
+        for (x = 0; x < 4; x++) cv_rect(x0 + (x & 1) * 108, 4 + (x >> 1) * 42, 96, 1, T_RAISE);
+        {
+            int32_t py = 42;
+            for (x = 0; x <= 48; x++) {                /* ENV VEL: amplitude against velocity */
+                int32_t q = x * 682, yy = 42 - (vel ? 32767 - ((32767 - q) * (127 - vel)) / 127 : q) * 34 / 32767;
+                if (x) cv_line_t(x0 + x * 2 - 2, py, x0 + x * 2, yy, c, 2);
+                py = yy;
+            }
+        }
+        for (x = 0; x < 4; x++)                        /* M.STRT: note-start delays scattered by the knob */
+            cv_rect(x1 + ((x * 53 + 11) % 97) * ms * 96 / 12700, 10 + x * 7, 3, 3, ms ? c : T_DIM);
+        cv_rect(x0, 84, 96, 1, T_RAISE);
+        {
+            int32_t seg = nrate == 5 ? 24 : 2 << nrate, py = 78;
+            for (x = 0; x < 24; x++) {                  /* N.RATE: each random step held longer as it falls */
+                uint32_t h = 0x9E3779B9u * (uint32_t)(x * seg / 24 + 1);
+                int32_t yy = 66 + (int32_t)((h >> 24) & 15u);
+                if (x) cv_line_t(x0 + x * 4 - 4, py, x0 + x * 4, yy, c, 2);
+                py = yy;
+            }
+        }
+        cv_rect(x1, 82, 96, 1, T_RAISE);
+        for (x = 0; x < 4; x++)                         /* ALLOC: ROT walks the slots, REUSE holds one */
+            cv_rect(x1 + x * 24, 64, 18, 12, (!al || !x) ? (al ? T_ACCENT : c) : T_RAISE);
+    }
 }
 
 /* (FASE 1/3) ECHO FIELD: THE DELAY'S THIRD PAGE, DRAWN FROM THE REPEATS ITS OWN KNOBS MAKE.
@@ -6484,20 +6546,25 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
     int32_t k, base = graph_ht * 74 / 100, top = graph_ht * 14 / 100, span = base - top;
-    /* (this phase) THE BARS USED TO RUN INTO THEIR OWN TITLE. The tallest block reached `top` exactly, which is the
-     * row the caption sits on, so at LEVEL 127 the words and the tower were the same pixels. The blocks now stop
-     * 18 px under the caption (its own row plus a gap), the value has a column of its own on the floor under each
-     * block, and the body is two tones -- its face and a lit quarter next to the light -- so a level reads as a
-     * volume with a side and a top, not as a flat rectangle. */
+    /* (FASE 6) Every knob is read through its own descriptor: F_PCTINV (ANALOG's SYNC/SUB) grows with the knob in
+     * the picture while the stored byte still falls, the same direction the card and the DSP use. Guides, per-lane
+     * labels and the value under each block give the page a readable hierarchy without touching the sound. */
+    for (k = 1; k <= 4; k++)
+        cv_rect(PANEL_X0, base - k * span / 4, PANEL_W, 1, k == 2 ? T_RAISE : T_GRID);
     cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);                 /* the floor */
     cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));     /* and its far edge, so it has depth */
     for (k = 0; k < 4; k++) {
-        int32_t v = clamp((int32_t)t->p[pg->id[k]], 0, 127), x = PANEL_X0 + 14 + k * 52;
-        int32_t h = v * (span - 18) / 127, i;
-        uint16_t col = v ? heat_col(60 + v * 70 / 127) : ux_mix(T_BG, T_MID, 30);
+        int16_t *vp = 0;
+        const param_desc_t *d = page_desc(pg, (uint32_t)k, &vp);
+        int32_t raw = vp ? (int32_t)*vp : (int32_t)t->p[pg->id[k]];
+        int32_t v = d && d->fmt == F_PCTINV ? d->max + d->min - raw : raw;
+        int32_t x = PANEL_X0 + 14 + k * 52, h;
+        uint16_t col;
         char b[4];
-        for (i = 0; i < 3; i++)                                       /* the lane it stands on, receding */
-            cv_rect(x - 4, base + 6 + i * 3, 40, 1, ux_mix(T_BG, c, 8 + i * 3));
+        v = clamp(v, 0, 127);
+        h = v * (span - 18) / 127;
+        col = v ? heat_col(60 + v * 70 / 127) : ux_mix(T_BG, T_MID, 30);
+        cv_rect(x - 4, base + 5, 38, 1, ux_mix(T_BG, c, 10));         /* the lane it stands on */
         lv_block(x, base, 26, h, col);
         if (h > 4)                                                    /* the lit quarter: the light comes from the left */
             cv_rect(x + 1, base - h + 1, 5, h - 1, ux_mix(col, T_TEXT, v > 84 ? 62 : 40));
@@ -6505,9 +6572,9 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
             cv_rect(x - 3, base - h, 2, 2, ux_mix(col, T_TEXT, 70));
         fmt_int(b, pct127(v));
         cv_text(x + 2, base + 7, &AF_S, b, v ? T_MID : T_DIM);
+        if (d && d->label && d->label[0] != '-')
+            cv_text(x + 2, base + 18, &AF_S, d->label, T_DIM);
     }
-    cv_text(PANEL_X0, top - 2, &AF_S, "KIT LEVELS", T_DIM);
-    cv_text_r(PANEL_X0 + PANEL_W, top - 2, &AF_S, pg->id[0] == P_LN0 ? "S1-4" : "S5-8", T_DIM, T_SURF);
 }
 
 /* (FASE 2/2, 2026-12-06) ANALOG > FLT HAD NO PICTURE OF ITS OWN. The dispatcher answered EDIT 1 (WAVE, DETUNE,
@@ -6538,70 +6605,6 @@ static void graph_retrig(const track_t *t, uint16_t c)
     (void)c;
     tech_retrig(t);
 }
-
-static __attribute__((noinline)) void graph_analog_flt(const track_t *t, uint16_t c)
-{
-    int32_t cut = p127(t->p[P_E4]), res = p127(t->p[P_E5]);
-    int32_t drv = p127(t->p[P_E6]), itv = t->p[P_E7];      /* the descriptor bounds it to -24..24 */
-    int32_t x0 = PANEL_X0 + 6, mid = 52, amp = 26, i, py = mid, lp = 0, prev = 0;
-    int32_t k = 32 + cut * 960 / 127;             /* the one-pole: 32 (dark) .. 992 of 1024 (open) */
-    int32_t lim = 32767 - drv * 210;              /* DRIVE: the ceiling comes down and the top flattens */
-    int32_t fl = mid + amp + 3;                   /* the floor the body under the curve is filled down to */
-    uint32_t inc = 0xFFFFFFFFu / 216u;
-    uint32_t ph = 0;
-    for (i = 0; i <= 216; i++) {
-        int32_t u = (int32_t)(ph >> 16) - 32768;
-        int32_t y, yp;
-        prev = lp;
-        lp += ((u - lp) * k) >> 10;               /* the engine's one-pole */
-        y = lp + ((lp - prev) * res * 7) / 127;   /* .. and its resonance, back through the loop */
-        y = clamp(y, -lim, lim);
-        yp = mid - y * amp / 32767;
-        if (i) {
-            if (yp < fl) {                        /* (this phase) THE CURVE IS A BODY, NOT A STROKE: the area under
-                                                   * it is filled in the page's own ink, so the filter reads as a
-                                                   * surface with a ridge on top and the top of the response is a
-                                                   * place, not a line. (FASE RECURSOS) two bands give the surface
-                                                   * its depth: a lit edge under the ridge and the body below. */
-                int32_t yb = yp + 7;
-                cv_rect(x0 + i, yp + 1, 1, yb < fl ? 6 : fl - yp, ux_mix(T_BG, c, 44));
-                if (yb < fl)
-                    cv_rect(x0 + i, yb, 1, fl - yb, ux_mix(T_BG, c, 22));
-            }
-            cv_line_t(x0 + i - 1, py, x0 + i, yp, c, 2);
-            cv_line_t(x0 + i - 1, py - 1, x0 + i, yp - 1, ux_mix(c, T_TEXT, 55), 1);   /* the lit ridge */
-        }
-        py = yp;
-        ph += inc;
-    }
-    /* the corner: RES lifts it, CUT puts it where the knob says. DRIVE's ceiling is drawn as the rail the curve
-     * is clamped against, so the knob that flattens the top is visible as the line the top sits on. */
-    cv_rect(x0, fl + 1, 217, 1, T_RAISE);
-    if (res > 2) {                                  /* the corner: a lit wall on the floor, taller and brighter with
-                                                     * RES, at the frequency CUT puts it */
-        int32_t xc = x0 + clamp(k, 0, 1024) * 216 / 1024, hh = 4 + res * 26 / 127;
-        cv_rect(xc, fl - hh, 5, hh, ux_mix(T_BG, T_ACCENT, 40 + res * 45 / 127));
-        cv_rect(xc, fl - hh, 5, 1, ux_mix(T_ACCENT, T_TEXT, 45));
-    }
-    if (drv > 2)                                    /* DRIVE's ceiling: a short rail at the right, where the top
-                                                     * flattens, so the knob that squashes it has an edge to show */
-        cv_rect(x0 + 162, mid - amp * lim / 32767, 54, 1, ux_mix(T_BG, T_ACCENT, 26 + drv * 54 / 127));
-    /* (v3.3.33) INT IS OSC 2'S INTERVAL AND THIS PAGE HAD NOTHING FOR IT TO MOVE. The knob is in semitones
-     * (eng_analog.c: P_E7, -24..24) and the graph draws CUT, RES and DRIVE only, so turning INT changed the
-     * card's number and not one pixel of the panel. A second trace -- osc 2 through the same filter -- is the
-     * per-pixel work this page cannot pay for, so INT gets a ruler instead: one rule along the panel's foot at
-     * osc 2's 0, and the accent tick where INT puts it, two lines and no pixel of the curve touched. */
-    {
-        int32_t ay = 90, tx = x0 + 108 + itv * 9 / 2, k2;          /* INT: osc 2's interval, -24..24 semitones */
-        cv_rect(x0, ay, 217, 1, ux_mix(T_BG, T_TEXT, 34));         /* the ruler */
-        for (k2 = 0; k2 <= 4; k2++)                                /* -24, -12, 0, +12, +24 */
-            cv_rect(x0 + k2 * 54, ay - 2, 1, 5, ux_mix(T_BG, T_TEXT, 40));
-        cv_rect(tx - 1, ay - 5, 3, 11, c);                         /* INT's marker */
-        cv_rect(tx - 1, ay - 6, 3, 1, ux_mix(c, T_TEXT, 55));
-    }
-}
-
-
 
 /* (FASE 2/3, 2026-12-14) THE SYNC PAGE HAS ITS OWN PICTURE AGAIN. graph_sync() reads osc 2's reset (P_LN0), the
  * octave-down sub (P_LN1) and the ratio that P_E1 sets -- ANALOG's DETUNE. The page is shared with engines whose
@@ -6811,9 +6814,10 @@ static __attribute__((noinline)) void draw_graph(void)
                  * showing a drawing that named neither. Each page now gets the one that reads its own knobs. */
                 cv_oy = 0;
                 if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
-                    if (pg->id[0] == P_E4)
-                        graph_analog_flt(t, c);      /* (FASE 2/2) CUT RES DRIVE INT: the filter at work */
-                    else if (pg->id[0] == P_X0)
+                    if (pg->id[0] == P_E4) {
+                        cv_oy = GOY;                 /* (FASE 6) EDIT 2 uses the shared EQ response */
+                        graph_filter(t, c);
+                    } else if (pg->id[0] == P_X0)
                         graph_analog_chr(t, c);      /* (3.3.40) CHARACTER: KTR+ and TONE, its own two */
                     else
                         graph_analog(t, c);          /* EDIT 1: the oscillator pair */

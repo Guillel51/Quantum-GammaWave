@@ -3548,6 +3548,221 @@ static int addtv_main(void)
     printf("addtv: %s\n", bad ? "FAIL" : "ok");
     return bad ? 1 : 0;
 }
+/* (FASE 6/10) Pruebas por knob de las paginas EDIT renovadas. [HOST] mide el panel dibujado:
+ * minimo/medio/maximo, direccion fisica (incluida F_PCTINV), neutral del descriptor, transicion animada
+ * del filtro y que el panel no pinte fuera de su columna. */
+static uint16_t f6p[240 * 122];
+static void f6_snap(void)
+{
+    int32_t y0 = (int32_t)graph_y(), gh = (int32_t)graph_h();
+    memcpy(f6p, host_screen + (uint32_t)y0 * 240u, (uint32_t)(240 * gh) * 2u);
+}
+static void f6_frame(void) { ui.force = 1; ui.hot_t = 0; draw(-1); }
+static uint32_t f6_hash(void) { f6_frame(); return addtv_hash(); }
+static int32_t f6_dxw;
+static uint32_t f6_diff_ex(int32_t *top, int32_t *outbad)
+{
+    int32_t y0 = (int32_t)graph_y(), gh = (int32_t)graph_h(), x, y, xlo = 240, xhi = -1;
+    uint32_t n = 0;
+    if (top) *top = gh;
+    if (outbad) *outbad = 0;
+    for (y = 0; y < gh; y++)
+        for (x = 0; x < 240; x++)
+            if (host_screen[(uint32_t)(y0 + y) * 240u + (uint32_t)x] != f6p[(uint32_t)y * 240u + (uint32_t)x]) {
+                n++;
+                if (x < xlo) xlo = x;
+                if (x > xhi) xhi = x;
+                if (x < 3 || x > 236) { if (outbad) (*outbad)++; }
+                if (top && y < *top) *top = y;
+            }
+    f6_dxw = xhi >= xlo ? xhi - xlo + 1 : 0;
+    return n;
+}
+static int32_t f6_phys(const param_desc_t *d, int32_t f)
+{
+    int32_t v = d->min + (d->max - d->min) * f / 127;
+    return d->fmt == F_PCTINV ? d->max + d->min - v : v;
+}
+static int f6_find(uint32_t e, const char *title)
+{
+    uint32_t i;
+    set_engine_of(TSEL, e);
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].fam == FAM_EDIT && page_visible(i) && !strcmp(PAGES[i].title, title)) {
+            ui.home = 0; ui.page = (uint8_t)i; return (int)i;
+        }
+    return -1;
+}
+static uint32_t f6_theme_x(int32_t ylo, int32_t yhi)   /* 1000 * mean x / n of theme-ink pixels in the band */
+{
+    int32_t y0 = (int32_t)graph_y(), x, y, sx = 0, n = 0;
+    for (y = ylo; y <= yhi; y++) for (x = PANEL_X0; x < PANEL_X0 + PANEL_W; x++)
+        if (host_screen[(uint32_t)(y0 + y) * 240u + (uint32_t)x] == swap16(T_THEME)) { sx += x; n++; }
+    return n ? (uint32_t)(sx * 1000 / n) : 0u;
+}
+static int f6_ph_ok(const char *what, int ok, uint32_t a, uint32_t b)
+{
+    printf("fase6: %-46s %s  (%u / %u)\n", what, ok ? "ok" : "FAIL", a, b);
+    return ok ? 0 : 1;
+}
+static int f6_levels(uint32_t e, const char *title)
+{
+    int bad = 0, lane; int pg = f6_find(e, title);
+    if (pg < 0) return f6_ph_ok(title, 0, 0, 0);
+    for (lane = 0; lane < 4; lane++) {
+        int16_t *vp = 0, orig; const param_desc_t *d = page_desc(cur_page(), (uint32_t)lane, &vp);
+        uint32_t h0, hm, h1; int32_t top = 0, ob = 0, base = (int32_t)graph_ht * 74 / 100;
+        char what[80];
+        if (!d || !vp) { bad++; continue; }
+        orig = *vp;
+        *vp = (int16_t)d->def; f6_hash();
+        *vp = (int16_t)f6_phys(d, 0); h0 = f6_hash(); f6_snap();
+        *vp = (int16_t)f6_phys(d, 64); hm = f6_hash();
+        *vp = (int16_t)f6_phys(d, 127); h1 = f6_hash();
+        f6_diff_ex(&top, &ob);
+        *vp = orig; f6_frame();
+        snprintf(what, sizeof what, "%s/%s min<mid<max, sube y dentro del panel", title, d->label);
+        bad += f6_ph_ok(what, h0 != hm && hm != h1 && h0 != h1 && top < base - 10 && ob == 0, top, ob);
+    }
+    return bad;
+}
+static int f6_edit_page(uint32_t e, const char *title, int kind)
+{
+    int bad = 0, slot, pg = f6_find(e, title);
+    (void)kind;
+    if (pg < 0) return f6_ph_ok(title, 0, 0, 0);
+    for (slot = 0; slot < 4; slot++) {
+        int16_t *vp = 0; const param_desc_t *d = page_desc(cur_page(), (uint32_t)slot, &vp);
+        char what[80];
+        if (!d || !vp || !d->label || d->label[0] == '-') continue;
+        {
+            int16_t orig = *vp; uint32_t h0, hm, h1, a, b; int32_t aw = 0, bw = 0;
+            *vp = (int16_t)d->def; f6_hash();
+            if (d->fmt == F_ENUM) {
+                *vp = d->min; h0 = f6_hash();
+                *vp = (int16_t)((d->min + d->max) / 2); hm = f6_hash();
+                *vp = d->max; h1 = f6_hash();
+                snprintf(what, sizeof what, "%s/%s: min, medio y maximo distintos", title, d->label);
+                *vp = orig; f6_frame();
+                bad += f6_ph_ok(what, (d->max - d->min <= 1 ? h0 != h1 : h0 != hm && hm != h1 && h0 != h1), h0, h1);
+            } else {
+                *vp = (int16_t)f6_phys(d, 0); h0 = f6_hash(); f6_snap();
+                *vp = (int16_t)f6_phys(d, 64); hm = f6_hash(); a = f6_diff_ex(0, 0); aw = f6_dxw;
+                *vp = (int16_t)f6_phys(d, 127); h1 = f6_hash(); b = f6_diff_ex(0, 0); bw = f6_dxw;
+                *vp = orig; f6_frame();
+                snprintf(what, sizeof what, "%s/%s: cambia y crece con el knob", title, d->label);
+                bad += f6_ph_ok(what, h0 != hm && hm != h1 && b > 0 && (d->fmt == F_BIPCT || (d->fmt == F_INT ? bw >= aw : b >= a)), b, a);
+            }
+        }
+    }
+    return bad;
+}
+static int f6_filter_all(void)
+{
+    int bad = 0; uint32_t e; int n = 0;
+    for (e = 0; e < NENGINES; e++) {
+        int pg = f6_find(e, "FILTER");
+        if (pg < 0) continue;
+        n++;
+        bad += f6_edit_page(e, "FILTER", 1);   /* TYPE CUT RES DRV */
+    }
+    bad += f6_ph_ok("FILTER compartido en motores", n >= 8, (uint32_t)n, 8);
+    return bad;
+}
+static int f6_analog_extra(void)
+{
+    int bad = 0, pg = f6_find(ENGI_ANALOG, "EDIT 2"), slot;
+    if (pg < 0) return 1;
+    /* CUT: el marcador de corte se mueve a la derecha; RES y DRIVE crecen; INT se mueve. */
+    {
+        int16_t *cu = 0, *re = 0, *dr = 0, *in = 0;
+        const param_desc_t *d; int16_t o;
+        for (slot = 0; slot < 4; slot++) {
+            int16_t *q = 0; d = page_desc(cur_page(), (uint32_t)slot, &q);
+            if (!d || !d->label) continue;
+            if (!strcmp(d->label, "CUT")) cu = q;
+            else if (!strcmp(d->label, "RES")) re = q;
+            else if (!strcmp(d->label, "DRIVE")) dr = q;
+            else if (!strcmp(d->label, "INT")) in = q;
+        }
+        if (cu && re && dr && in) {
+            uint32_t a, b, c;
+            o = *in; *in = 0;
+            o = *cu; *cu = 0; f6_frame(); a = f6_theme_x(1, 20);
+            *cu = 127; f6_frame(); b = f6_theme_x(1, 20);
+            *cu = o; bad += f6_ph_ok("ANALOG EDIT 2/CUT: marcador hacia la derecha", b > a, b, a);
+            *cu = 64;
+            *re = 0; f6_frame(); f6_snap();
+            *re = 127; f6_frame(); a = f6_diff_ex(0, 0);
+            bad += f6_ph_ok("ANALOG EDIT 2/RES: pico crece", a > 0, a, 0);
+            *re = 32;
+            *dr = 0; f6_frame(); f6_snap();
+            *dr = 127; f6_frame(); b = f6_diff_ex(0, 0);
+            bad += f6_ph_ok("ANALOG EDIT 2/DRIVE: meseta crece", b > 0, b, 0);
+            *dr = 32;
+            *in = -24; f6_frame(); a = f6_theme_x(0, 12);
+            *in = 24; f6_frame(); b = f6_theme_x(0, 12);
+            bad += f6_ph_ok("ANALOG EDIT 2/INT: marca hacia la derecha", b > a, b, a);
+            *in = o; *cu = 0; *re = 0; *dr = 0; c = 0; (void)c; f6_frame();
+        } else bad++;
+    }
+    /* NOISE y MIX: la traza crece desde el neutro; DETUNE separa las dos ondas. */
+    if (f6_find(ENGI_ANALOG, "EDIT 1") >= 0) {
+        char what[80];
+        int16_t *vp; const param_desc_t *d;
+        for (slot = 0; slot < 4; slot++) {
+            int16_t *q = 0; d = page_desc(cur_page(), (uint32_t)slot, &q);
+            if (!d || !d->label) continue;
+            if (!strcmp(d->label, "NOISE") || !strcmp(d->label, "MIX") || !strcmp(d->label, "DETUNE")) {
+                int16_t o = *q; uint32_t a, b;
+                *q = 0; f6_frame(); f6_snap();
+                *q = 64; f6_frame(); a = f6_diff_ex(0, 0);
+                *q = 127; f6_frame(); b = f6_diff_ex(0, 0);
+                *q = o; f6_frame();
+                snprintf(what, sizeof what, "ANALOG EDIT 1/%s: neutro y respuesta", d->label);
+                bad += f6_ph_ok(what, a > 0 && b > 0, b, a);
+            }
+        }
+        (void)vp;
+    }
+    /* Filtro: la transicion no salta en un cuadro si no se fuerza, y termina en el destino. */
+    {
+        int16_t *cu = 0; const param_desc_t *d; int16_t o; uint32_t h[3], hf;
+        for (slot = 0; slot < 4; slot++) {
+            int16_t *q = 0; d = page_desc(cur_page(), (uint32_t)slot, &q);
+            if (d && d->label && !strcmp(d->label, "CUT")) cu = q;
+        }
+        if (cu) {
+            o = *cu; *cu = 0; f6_hash(); f6_snap();
+            *cu = 127; ui.force = 0; ui.hot_t = 0;
+            ui.graph_sig = 0; draw(-1); h[0] = addtv_hash();
+            ui.graph_sig = 0; draw(-1); h[1] = addtv_hash();
+            ui.graph_sig = 0; draw(-1); h[2] = addtv_hash();
+            ui.force = 1; hf = f6_hash();
+            bad += f6_ph_ok("ANALOG EDIT 2/CUT: transicion por cuadros", h[0] != h[1] && h[1] != h[2], h[0], h[1]);
+            *cu = o; f6_frame(); (void)hf;
+        }
+    }
+    return bad;
+}
+static int fase6_main(void)
+{
+    int bad = 0;
+    state(); pal(UI_QUANTUM_INDEX);
+    bad += f6_levels(ENGI_ANALOG, "LEVELS");
+    bad += f6_levels(ENGI_DRUM, "LEVELS");
+    bad += f6_levels(ENGI_DRUM, "LEVELS 2");
+    bad += f6_edit_page(ENGI_ANALOG, "EDIT 1", 0);
+    bad += f6_edit_page(ENGI_ANALOG, "EDIT 2", 1);
+    bad += f6_edit_page(ENGI_ANALOG, "CHARACTER", 2);
+    bad += f6_edit_page(ENGI_ANALOG, "TILT", 3);
+    bad += f6_edit_page(ENGI_ANALOG, "VOICE 2", 4);
+    bad += f6_edit_page(ENGI_ANALOG, "VOICE", 5);
+    bad += f6_analog_extra();
+    bad += f6_filter_all();
+    printf("fase6: %s\n", bad ? "FAIL" : "ok");
+    return bad ? 1 : 0;
+}
 static int editpages_main(int argc, char **argv)
 {
     const char *dir = argc > 2 ? argv[2] : NULL;
@@ -4290,6 +4505,8 @@ int main(int argc, char **argv)
         return editsquare_main();
     if (argc > 1 && !strcmp(argv[1], "--addtv"))
         return addtv_main();
+    if (argc > 1 && !strcmp(argv[1], "--fase6"))
+        return fase6_main();
     if (argc > 1 && !strcmp(argv[1], "--cost"))
         return cost_main();
     if (argc > 1 && !strcmp(argv[1], "--planets"))

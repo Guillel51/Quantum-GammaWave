@@ -975,7 +975,7 @@ static void cv_plate_ground(int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
          * result is one quiet surface with a lit edge -- a gradient, not a wash -- and it is the same primitive
          * for all 191 screens. cv_plate_rows and cv_plate_cut_ground carry the same numbers: a strip repainted
          * alone has to leave the surface the full pass leaves. */
-        uint16_t hi = ux_mix(c, T_TEXT, 9), lo = ux_mix(c, T_BG, 82), g = plate_ramp_at(0, n, hi, lo);   /* (FASE 1/6) */
+        uint16_t hi = ux_mix(c, T_TEXT, 12), lo = ux_mix(c, T_BG, 86), g = plate_ramp_at(0, n, hi, lo);   /* (FASE 5) deeper plate */
         int32_t r0 = 0, bh = (h - 2) / n;
         for (k = 1; k < n; k++) {
             uint16_t gn = plate_ramp_at(k, n, hi, lo);
@@ -997,7 +997,7 @@ static void cv_plate_rows(int32_t x, int32_t y0, int32_t y1, int32_t w, int32_t 
 {
     c = plate_base(c);
     int32_t n = h >= 24 ? (h - 1) / 2 : (h > 6 ? 4 : 1), bh, k, a, b;
-    uint16_t hi = ux_mix(c, T_TEXT, 9), lo = ux_mix(c, T_BG, 82);   /* (FASE 1/6) the numbers of cv_plate_ground */
+    uint16_t hi = ux_mix(c, T_TEXT, 12), lo = ux_mix(c, T_BG, 86);   /* (FASE 5) the numbers of cv_plate_ground */
     if (w < 3 || h < 3 || n < 1)
         return;
     bh = (h - 2) / n;
@@ -1018,7 +1018,7 @@ static void cv_plate_cut_ground(int32_t x, int32_t y, int32_t w, int32_t h, int3
 {
     c = plate_base(c);
     int32_t j, n = h > 7 ? (h - 4 + 1) / 2 : 1, y0 = 0, w0 = -1;
-    uint16_t hi = ux_mix(c, T_TEXT, 11), lo = ux_mix(c, T_BG, 82), g = 0;   /* (FASE 1/6) as cv_plate_ground */
+    uint16_t hi = ux_mix(c, T_TEXT, 13), lo = ux_mix(c, T_BG, 86), g = 0;   /* (FASE 5) as cv_plate_ground */
     for (j = 0; j <= h - 4; j++) {
         int32_t dy = j + 2, db = h - 3 - j;                  /* rows to the plate's top and to its foot */
         int32_t d = dy < db ? dy : db, in = d < r ? r - d : 0;
@@ -1125,6 +1125,11 @@ static const uint8_t CURVE_LIGHT[16] = {0, 12, 27, 42, 58, 75, 91, 109, 126, 144
  * changes is how solid the strokes are: an edge that was a quarter covered is three quarters now, so the stems gain
  * the column that a second weight in flash would have paid for in XIP. The 15 nibble a stem already is stays 255. */
 static const uint8_t CURVE_BOLD[16] = {0, 62, 96, 126, 152, 175, 195, 212, 227, 240, 250, 255, 255, 255, 255, 255};
+/* (FASE 5) THE RELIEF PASSES ARE CUT, NOT BLURRED. The old 3D face drew the shadow and crest with the same
+ * antialiased ramp as the face, so the three soft copies overlapped into a halo around every glyph. The depth
+ * passes take this hard curve instead: coverage below a third is dropped and the rest is solid ink, so the
+ * shadow and the lit top edge are one crisp pixel wide and the face stays the only antialiased pass. */
+static const uint8_t CURVE_HARD[16] = {0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
 /* (1.5.28) SIX WAS TOO SMALL FOR A SCREEN. The sweep counts what a frame rebuilds, and a page with four knob
  * cards, a value, a unit, a label and an accent asks for 10 to 17 distinct (ink, ground, heat, curve) pairs:
  * with six slots the one a glyph needed next had already been evicted, so the same ramps were built again and
@@ -1132,7 +1137,7 @@ static const uint8_t CURVE_BOLD[16] = {0, 62, 96, 126, 152, 175, 195, 212, 227, 
  * remember them: 20 slots are 760 B of the 11 KiB of RAM the linker leaves free, and no byte of XIP (the
  * modulo is a constant). Output is untouched by construction -- a cache hit returns the very array a rebuild
  * would have written, which is what the golden renders check. */
-#define NRAMP 48u                                         /* (v3.4.41) FX pinta 41 pares: 40 los tiraba y reconstruia cada frame */
+#define NRAMP 43u                                         /* (FASE 5/6) 43 slots: FX asks 41 normal + its transient depth passes */
 /* (2.39.0) 20 WAS TOO SMALL ONCE THE GLYPH WAS PAINTED. The three bands of an icon (icons.c cv_icon_bands) ask
  * for three ramps per (ink, ground) pair -- the lit top, the body and the foot -- where the flat pass asked for
  * one, and PRESETS and MIXER went from 17 to 22 pairs: the sweep found the cache thrashing (2 findings, 22
@@ -1148,6 +1153,7 @@ static struct {
     uint8_t next, n, bold[NRAMP];                 /* (1.2.6) which curve built it: see CURVE_BOLD */
 } rc;
 static uint8_t cv_bold;                          /* (1.2.6) the next text is the bold pass */
+static uint8_t cv_hard;                          /* (FASE 5) the next text is a depth pass: crisp, no halo */
 
 /* (Solar Heat) ramp(fg, bg, 0) is the plain ink ramp text and graphs use. ramp(fg, bg, hot) is the icons':
  * the levels that are nearly transparent carry an ink pulled towards `hot` -- the palette's heat -- and the
@@ -1156,13 +1162,13 @@ static uint8_t cv_bold;                          /* (1.2.6) the next text is the
 static const uint16_t *ramp(uint16_t fg, uint16_t bg, uint16_t hot)
 {
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
-    const uint8_t *cv = cv_bold ? CURVE_BOLD : ux.light ? CURVE_LIGHT : CURVE_DARK;
+    const uint8_t *cv = cv_hard ? CURVE_HARD : cv_bold ? CURVE_BOLD : ux.light ? CURVE_LIGHT : CURVE_DARK;
     /* (v3.3.40) THE CURVE IS PART OF THE KEY. The lookup compared (fg, bg, hot, bold) and the ramp is built from
      * CURVE_BOLD, CURVE_LIGHT or CURVE_DARK: a page that flips ux.light between two texts of the same pair could
      * be handed the other curve's ramp, and which one it got depended on whether the slot was still in the cache
      * -- the EDIT page's 12/8 frame painted one glyph differently with 26 slots and with 40. The key carries the
      * curve now, so a ramp is only ever reused by the curve that built it. */
-    const uint8_t ckey = (uint8_t)(cv_bold | (ux.light ? 2u : 0u));
+    const uint8_t ckey = (uint8_t)(cv_bold | (ux.light ? 2u : 0u) | (cv_hard ? 4u : 0u));
     uint32_t i, a, k;
     uint16_t *v;
     if (fg == bg)                                /* MONO: DIM on a RAISE well (one grey): black, recessed */
@@ -1448,7 +1454,7 @@ static void ux_ground_ramp(int32_t x, int32_t y, int32_t w, int32_t h, int32_t n
  * last fifth back to T_BG, so the ramp lands on the page's colour at the foot instead of stopping above it. */
 static uint16_t ground_col(int32_t row, int32_t total)
 {
-    uint16_t from = T_SURF, to = ux_mix(T_SURF, ux_mix(T_ACCENT, T_TEXT, 12), ux_luma(T_SURF) > 150 ? 8 : 22);
+    uint16_t from = ux_mix(T_SURF, T_BG, 30), to = ux_mix(T_SURF, ux_mix(T_ACCENT, T_TEXT, 18), ux_luma(T_SURF) > 150 ? 10 : 30);
     if (T_BG == 0x0000u && !ux.bw && !ux.mono) {     /* (3.3.40) on black the two ends would both be black */
         from = ux_mix(from, T_THEME, 16);
         to = ux_mix(to, ux_mix(T_THEME, T_ACCENT, 45), 30);
@@ -1776,9 +1782,12 @@ static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char 
 static __attribute__((noinline)) void cv_text_depth(int32_t x, int32_t y, const aafont_t *f, const char *s,
                                                     uint16_t fg, uint16_t bg)
 {
-    cv_text_face(x + 1, y + 1, f, s, ux_mix(fg, bg, 78), bg, 0, 1);
-    if (f->h >= 26)
-        cv_text_face(x, y - 1, f, s, ux_mix(fg, ux.text, 45), bg, 0, 1);
+    cv_hard = 1;
+    cv_text_face(x + 1, y + 1, f, s, ux_mix(fg, bg, 72), bg, 0, 1);
+    if (f->h >= 26)                                  /* the L face gets a second, darker extrusion step */
+        cv_text_face(x + 1, y + 2, f, s, ux_mix(fg, bg, 86), bg, 0, 1);
+    cv_text_face(x, y - 1, f, s, ux_mix(fg, ux.text, 55), bg, 0, 1);
+    cv_hard = 0;
 }
 /* (measured) .. AND THE WRAPPER IS ONE COPY TOO. Inlined, each call site carried the branch and the call, and the
  * fx + slicer window -- which files fx.c, slicer.c and pfx.c own -- went 172 B over the size it had before this
@@ -1937,8 +1946,10 @@ static __attribute__((noinline)) int32_t title_3d(int32_t x, int32_t y, const aa
         text_fit(b, sizeof b, s, f, maxw);
     else
         str_cpy(b, s, sizeof b);
-    cv_text_face(x + 1, y + 1, f, b, ux_mix(fg, bg, 78), bg, 0, 1);       /* the shadow */
-    cv_text_face(x, y - 1, f, b, ux_mix(fg, ux.text, 45), bg, 0, 1);      /* the lit top row */
+    cv_hard = 1;
+    cv_text_face(x + 1, y + 1, f, b, ux_mix(fg, bg, 72), bg, 0, 1);       /* the shadow, one crisp pixel */
+    cv_text_face(x, y - 1, f, b, ux_mix(fg, ux.text, 55), bg, 0, 1);      /* the lit top row */
+    cv_hard = 0;
     return cv_text_face(x, y, f, b, fg, bg, 0, 0);
 }
 

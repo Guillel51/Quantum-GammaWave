@@ -180,9 +180,9 @@ static int32_t cv_icon_bands(int32_t x, int32_t y, int32_t w, int32_t h, uint32_
     if (h)
         y += HALF_UP(h - (b[3] - b[1])) - b[1];
     d = sz == 24u ? AI24_DATA + AI24_OFF[k] : sz == 16u ? AI16_DATA + AI16_OFF[k] : AI12_DATA + AI12_OFF[k];
-    cv_alpha_hc(x, y, sz, sz, d, AI_HC, ramp(ux_mix(fg, bg, 22), bg, hot));                /* its foot, a shade deep */
+    cv_alpha_hc(x, y, sz, sz, d, AI_HC, ramp(ux_mix(fg, bg, 30), bg, hot));                /* its foot, a shade deep */
     cv_alpha_hc(x, y, sz, sz * 3u / 5u, d, AI_HC, ramp(fg, bg, hot));                     /* the body */
-    cv_alpha_hc(x, y, sz, sz * 2u / 5u, d, AI_HC, ramp(ux_mix(fg, T_TEXT, 35), bg, hot));  /* and its lit top */
+    cv_alpha_hc(x, y, sz, sz * 2u / 5u, d, AI_HC, ramp(ux_mix(fg, T_TEXT, 52), bg, hot));  /* and its lit top */
     GFX_HOOK_ICON(x, y, sz, id);
     GFX_HOOK_TEXT(x, y + cv_oy, x + (int32_t)sz, y + cv_oy + (int32_t)sz, "icon", 4u);
     return (int32_t)sz;

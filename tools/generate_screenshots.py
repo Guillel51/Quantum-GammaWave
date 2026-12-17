@@ -5,6 +5,8 @@ Generate real firmware UI screenshots and composite assets for Quantum GammaWave
 import os
 import re
 import subprocess
+import sys
+import tempfile
 from PIL import Image
 
 
@@ -299,16 +301,22 @@ int main(int argc, char **argv) {
     return 0;
 }
 """
-    with open("/tmp/gen_screens.c", "w") as f:
+    tmp = tempfile.gettempdir()
+    gen_c = os.path.join(tmp, "gen_screens.c")
+    gen_exe = os.path.join(tmp, "gen_screens.exe" if sys.platform == "win32" else "gen_screens")
+    with open(gen_c, "w") as f:
         f.write(src + "\n" + custom_main)
 
     os.makedirs("assets/screenshots/ppm", exist_ok=True)
     version = firmware_version()
     print(f"screens: FELUCCA_VERSION {version}")
-    subprocess.run(["gcc", "-O1", "-w", f'-DFELUCCA_VERSION="{version}"',
-                    "-Ibuild/gen", "-Ifirmware/src", "-Itests",
-                    "-o", "/tmp/gen_screens", "/tmp/gen_screens.c", "-lm"], check=True)
-    subprocess.run(["/tmp/gen_screens"], check=True)
+    cc = os.environ.get("CC", "gcc")
+    cmd = [cc, "-O1", "-w", f'-DFELUCCA_VERSION="{version}"',
+           "-Ibuild/gen", "-Ifirmware/src", "-Itests", "-o", gen_exe, gen_c, "-lm"]
+    if sys.platform == "win32":
+        cmd.insert(2, "-Wl,--stack,67108864")
+    subprocess.run(cmd, check=True)
+    subprocess.run([gen_exe], check=True)
 
     # Convert all PPM to PNG, as small as the pixels allow. A palette PNG is only used when the render really has
     # 256 colours or fewer AND decoding it back is byte-identical to the source, so "smaller without losing quality"
