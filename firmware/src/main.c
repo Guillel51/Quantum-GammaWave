@@ -196,10 +196,6 @@ static void crash_page(const fm1_crash_t *c)
          * and the two facts belong together -- this run, ended by this reset. */
         d = af(b, "ID", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
         crl(b, y); y += 18u;
-        if (c->nested) {
-            af(b, "REPORT FAULTED ", c->nested, CR_DEC);
-            crl(b, y);
-        }
     }
 }
 
