@@ -14,9 +14,7 @@
 enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_RANDOM, TL_COOK, TL_BEAT, TL_CAUTO, TL_LCLR, TL_LREV, TL_LFILL, TL_LRND,
        TL_N };
 
-/* the steps as they were just before an action (tl_take): what REVERSE and SHIFT read; in the pool (RAM's .bss is
- * tight) */
-static step_t tl_src[NSTEP] __attribute__((section(".pool")));
+/* the steps as they were just before an action (tl_take): what REVERSE and SHIFT read; main_scratch in ui.c */
 
 static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP); }
 static uint32_t tl_rnd(uint32_t n) { return n ? rng() % n : 0u; }
@@ -26,7 +24,7 @@ static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> 
 static int tl_cell(const track_t *t, uint32_t p) { return p < TL_N && (p < TL_BEAT || p == TL_CAUTO || drum_track(t)); }
 
 /* the steps of t as they are now, before an action */
-static void tl_take(const track_t *t) { memcpy(tl_src, t->step, sizeof tl_src); }
+static void tl_take(const track_t *t) { memcpy(tl_src, t->step, sizeof t->step); }
 
 /* steps 1..len of t that are not empty (a REST); after the action the ones emptied lose their locks */
 static uint64_t tl_used(const track_t *t, uint32_t len)

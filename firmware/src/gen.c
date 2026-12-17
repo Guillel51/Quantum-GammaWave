@@ -1113,13 +1113,9 @@ static void gen_mix(track_t *t, uint32_t r)
 }
 
 /* ---------------------------------------------------------------------------------------- the form: parts --- */
-/* (1.4.5) main-loop scratch: the two tracks the generator is about to rewrite, kept so its undo can put them back. It
- * went to .bss because LOWBUF had no room for it (with the flash driver's buffer moved there the window kept 2 204 B,
- * and one that ends 28 B from its limit is a trap for the next buffer). (2.5.0) it is in the RAMTEXT tail instead:
- * idle SRAM nobody else was using, never touched by the audio ISR, so the 96 KiB RAM window gets its 2 176 B back. */
-static step_t gen_keep[2][NSTEP];   /* (FASE 6/7 bis) .bss, not the RAMTEXT tail: main.c zeroes .ramdata at boot
-                                     * (the for over _rd_start.._rd_end), so this buffer never needed the window; its
-                                     * 2 176 B go back to RAMTEXT, which rises another 2 144 B for the pending pages */
+/* (FASE 2/10) the section drum backup lives in main_scratch (tl_src): GEN and the SEQ tools run in the main loop, one
+ * at a time. The pad steps are not changed by any section (only its automation is cleared), so no second backup.
+ * This removes the old gen_keep[2][NSTEP] (2 176 B of .bss) and the separate tl_src / proj_drop_trk pool buffers. */
 static void section_store(uint32_t s);                  /* (song_main.c) */
 static int section_load(uint32_t s);
 static uint32_t section_bars(uint32_t s);
@@ -1278,8 +1274,7 @@ static void gen_parts(void)
     section_store(0);                                   /* A: the whole piece */
     if (live.cur != 0) return;
     dice_secs |= 1u;
-    if (dr < NTRK) memcpy(gen_keep[0], trk[dr].step, sizeof gen_keep[0]);
-    if (pd < NTRK) memcpy(gen_keep[1], trk[pd].step, sizeof gen_keep[1]);
+    if (dr < NTRK) memcpy(tl_src, trk[dr].step, sizeof trk[dr].step);
     n = form == FM_CLUB ? 4u : form == FM_ARC ? 4u : 3u;
     for (k = 1; k < n; k++) {
         int own;
@@ -1287,8 +1282,8 @@ static void gen_parts(void)
         gsec_done = 0;
         /* back to the whole piece, then this section's cut */
         for (i = 0; i < NTRK; i++) trk[i].p[P_MUTE] = 0;
-        if (dr < NTRK) { load_begin(&trk[dr], LOAD_PAT); memcpy(trk[dr].step, gen_keep[0], sizeof gen_keep[0]); motion_clear(&trk[dr]); load_end(&trk[dr]); }
-        if (pd < NTRK) { load_begin(&trk[pd], LOAD_PAT); memcpy(trk[pd].step, gen_keep[1], sizeof gen_keep[1]); motion_clear(&trk[pd]); load_end(&trk[pd]); }
+        if (dr < NTRK) { load_begin(&trk[dr], LOAD_PAT); memcpy(trk[dr].step, tl_src, sizeof trk[dr].step); motion_clear(&trk[dr]); load_end(&trk[dr]); }
+        if (pd < NTRK) { load_begin(&trk[pd], LOAD_PAT); motion_clear(&trk[pd]); load_end(&trk[pd]); }
         if (dr < NTRK && gs.act[RL_DRUM] && k != 2u) { /* (0.6.97) each section its own fill (the BUILD's below: a
                                                          * roll); the phrase's last bar differs section to section */
             track_t *t = &trk[dr];
@@ -1301,7 +1296,7 @@ static void gen_parts(void)
             gen_fills(t, dlen(t));                      /* (1.0-GW) FILLS: the screen's, when set */
             load_end(t);
             gsec_done |= 1u << RL_DRUM;
-            memcpy(gen_keep[0], trk[dr].step, sizeof gen_keep[0]);
+            memcpy(tl_src, trk[dr].step, sizeof trk[dr].step);
         }
         if (form == FM_CLUB) {
             if (k == 1u) {                              /* B INTRO: the drums and the bass */
