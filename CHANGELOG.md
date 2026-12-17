@@ -1,3 +1,7 @@
+## v3.4.46 — FASE 2/10: recupera 3264 B de RAM con un scratch unico del lazo principal y prepara la UI
+
+FASE 2/10: recupera 3264 B de RAM con un scratch unico del lazo principal y prepara la UI
+
 ## v3.4.45 — Fase 7/7: DIST legible, HOME sin solapes, indicador de preset estable y revisión de brillo
 
 Fase 7/7 de UI global: el icono DIST pasa a una onda cuadrada recortada; OVERVIEW, MIXER y PERFORMANCE eliminan los solapes de guion/pasos, tira indicadora/placa y etiqueta/valor en filas extremas; el número de PRESETS ya no rueda y queda visible durante el cambio. El brillo físico queda sin validar y documentado como bloqueado: PA2 es GPIO y no hay PWM demostrado ni medición en la FM-1.
