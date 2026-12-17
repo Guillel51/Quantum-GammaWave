@@ -28,7 +28,8 @@ static void str_add_int(char *b, unsigned cap, const char *pre, int32_t v)
 /* (FASE 2/10) ONE TRANSIENT MAIN-LOOP SCRATCH. GEN's section drum pattern, the SEQ tools' copy of the steps and the
  * parse of a legacy six-track record all run in the main loop, one at a time, and never read each other's data:
  * they share this buffer instead of gen_keep[2] (.bss) plus separate tl_src and proj_drop_trk (pool). */
-static uint8_t main_scratch[1368] __attribute__((section(".pool")));
+#define MAIN_SCRATCH_DEFINED 1
+static uint8_t main_scratch[1368] __attribute__((section(".pool"), aligned(4)));
 #define tl_src ((step_t *)(void *)main_scratch)
 static int project_save(uint32_t slot);
 static void panel_setup(void);

@@ -1024,9 +1024,14 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
 #endif
 /* a FUNC store (3840 bytes) -> q; 0 = not one (its hash, a value out of range, a length past its room) */
 /* (FASE 1/2/10) where a six-track record's T6 is parsed: main_scratch (ui.c), shared with the SEQ tools and GEN's
- * section backup because each runs in the main loop, one at a time; a legacy record loads without a sixth part. */
+ * section backup because each runs in the main loop, one at a time; a legacy record loads without a sixth part.
+ * A host test that includes project.c alone (no ui.c) gets its own small scratch, as before. */
+#ifdef MAIN_SCRATCH_DEFINED
 _Static_assert(sizeof(proj_trk_t) <= sizeof main_scratch, "main_scratch holds the legacy T6 parse");
 #define proj_drop_trk (*(proj_trk_t *)(void *)main_scratch)
+#else
+static proj_trk_t proj_drop_trk __attribute__((section(".pool")));
+#endif
 static uint8_t proj_drop_fm6[FM6_PACKED];
 static int proj_unpack_c(project_t *q, const uint8_t *b)
 {
