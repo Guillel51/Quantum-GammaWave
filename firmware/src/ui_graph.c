@@ -4766,9 +4766,6 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
     char b[24];
     if (!total)
         return;
-    cur = preset_pos(&total);
-    if (!total)
-        return;
     cv_bg = T_SURF;
     /* (v1.8.7) A CARD, NOT FIVE BARE NAMES. The transient said the preset's name and nothing else: not what the
      * sound is, not how loud it comes out, not where it sits in the library -- the three things a player weighing
@@ -4807,38 +4804,27 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
         if (bw > 0)
             cv_rect(x0 + 8, y0 + 2, bw, 1, T_ACCENT);
     }
-    {   /* the head: what the picked sound is, and how loud. Its own canvas tone keeps it inside the plate. */
-        uint32_t total2, index = cur;
-        int32_t lvx = 0;
+    {   /* the head: what the picked sound is and where it sits in the list. */
+        uint32_t index = cur;
         char bq[24];
         e = preset_at(index, &k);
-        GFX_HOOK_ALIGN(0, y0 + 5, 0, y0 + 18, AL_V, "preset card head text centred up/down");
-        fmt_int(bq, (int32_t)index + 1);                        /* "06/291": where the sound sits */
+        fmt_int(bq, (int32_t)index + 1);
         str_add_int(bq, sizeof bq, "/", (int32_t)total);
         if (e == NENGINES) {
-            cv_text(x0 + 9, y0 + 4, &AF_S, "USER", T_MID);
-            cv_text(x0 + 40, y0 + 4, &AF_S, "SOUND", T_TEXT);
+            cv_text(x0 + 9, y0 + 4, &AF_S, "USER SOUND", T_TEXT);
         } else {
-            int32_t lv = (int32_t)preset_level_of(e, k);
-            const char *cat = PCAT_NAME[pcat_of(e, k) < PCAT_N ? pcat_of(e, k) : 0u];
             str_cpy(b, ENGINES[e]->name, sizeof b);
             str_cpy(b + str_len(b), " ", 2);
-            str_cat(b, sizeof b, cat);
-            cv_text(x0 + 9, y0 + 4, &AF_S, b, T_TEXT);         /* "ANALOG KEYS" */
-            lvx = x0 + w - 9 - text_w(&AF_S, bq) - 8 - 26;      /* the bar sits left of the place, clear of both */
-            cv_gauge(lvx, y0 + 11, 26, 3, lv, 127, T_RAISE, T_ACCENT);   /* its measured level, as the browser's bar */
+            str_cat(b, sizeof b, PCAT_NAME[pcat_of(e, k) < PCAT_N ? pcat_of(e, k) : 0u]);
+            cv_text(x0 + 9, y0 + 4, &AF_S, b, T_TEXT);
         }
-        total2 = total;
-        (void)total2;
-        GFX_HOOK_ALIGN(0, y0 + 5, 0, y0 + 18, AL_V, "preset card head text centred up/down");
         cv_text_r(x0 + w - 9, y0 + 4, &AF_S, bq, T_TEXT, T_SURF);
     }
     for (r = -2; r <= 2; r++) {
         int32_t ry = y0 + 19 + (r + 2) * 13;
-        int32_t x1 = x0 + w - 9;
         char tag[6], nm[16];
         uint32_t index = preset_visible(cur, total, (uint32_t)(r + 3));
-        int sel = index == cur, fav;
+        int sel = index == cur;
         if (index >= total)
             continue;
         e = preset_at(index, &k);
@@ -4849,25 +4835,10 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
             str_cpy(tag, eng_abbr(ENGINES[e]->name), sizeof tag);
             str_cpy(nm, PRN_OFS(ENGINES[e], k), sizeof nm);
         }
-        fav = favorite_has(e, k);
-        if (fav)
-            x1 -= 14;
-        if (sel) {
+        if (sel)
             cv_rrect(x0 + 4, ry, w - 8, 13, 3, T_THEME, T_SURF);
-            GFX_HOOK_ALIGN(0, ry, 0, ry + 13, AL_V, "preset card row text centred up/down");
-            cv_text_on(x0 + 9, ry - 1, &AF_S, tag, T_INK, T_THEME);
-            GFX_HOOK_ALIGN(0, ry, 0, ry + 13, AL_V, "preset card row text centred up/down");
-            cv_free_text(x0 + 40, ry - 1, &AF_S, nm, T_INK, T_THEME, x1 - (x0 + 40));
-        } else {
-            GFX_HOOK_ALIGN(0, ry, 0, ry + 13, AL_V, "preset card row text centred up/down");
-            cv_text(x0 + 9, ry - 1, &AF_S, tag, T_MID);
-            GFX_HOOK_ALIGN(0, ry, 0, ry + 13, AL_V, "preset card row text centred up/down");
-            cv_free_text(x0 + 40, ry - 1, &AF_S, nm, T_TEXT, T_SURF, x1 - (x0 + 40));
-        }
-        if (fav) {
-            GFX_HOOK_ALIGN(0, ry, 0, ry + 13, AL_V, "preset card row text centred up/down");
-            cv_icon_bands(x1 - 1, ry - 1, 0, 16, 12, ICON_X_STAR, sel ? T_INK : T_ACCENT, sel ? T_THEME : T_SURF);
-        }
+        cv_text_on(x0 + 9, ry - 1, &AF_S, tag, sel ? T_INK : T_MID, sel ? T_THEME : T_SURF);
+        cv_free_text(x0 + 40, ry - 1, &AF_S, nm, sel ? T_INK : T_TEXT, sel ? T_THEME : T_SURF, x0 + w - 9 - (x0 + 40));
     }
 }
 /* (v1.7.20) THE PLATE RIDES THE PANEL, OR IT IS A SEND OF ITS OWN. It used to blit the 240 x 86 band AFTER

@@ -528,10 +528,9 @@ no_cdc:;
 
 static void e0_chunk(void)
 {
-    uint32_t n = usb.e0_left > 64u ? 64u : usb.e0_left, i;
+    uint32_t n = usb.e0_left > 64u ? 64u : usb.e0_left;
     int last;
-    for (i = 0; i < n; i++)
-        ep0buf[i] = usb.e0_src[i];
+    __builtin_memcpy(ep0buf, usb.e0_src, n);
     fm1_usb_ep0_send(ep0buf, n);
     usb.e0_src += n;
     usb.e0_left = (uint16_t)(usb.e0_left - n);
@@ -1373,12 +1372,7 @@ static void usb_retry(uint32_t now_ms)
     usb_start();
 }
 
-static void usb_detach(void)
-{
-    usb.detached = 1;
-    usb.up = 0;
-    fm1_usb_off();
-}
+#define usb_detach() do { usb.detached = 1; usb.up = 0; fm1_usb_off(); } while (0)
 
 #if FELUCCA_CDC
 /* Present the device with or without the serial console (main loop; at boot before usb_start, or later
