@@ -171,8 +171,8 @@ static volatile struct {
     uint8_t raw_prev[FM1_NCOL];  /* (FASE 1) the raw byte fm1__keys debounced last: its fast path */
     uint8_t pend[FM1_NCOL];      /* (FASE 1) bit r: row r of that column has a debounce in flight (cnt != 0) */
     uint8_t cnt[FM1_NKEY];       /* frames in a row against the debounced state */
-    uint32_t note_t0[27];        /* TIMER4 tick of the first scan that saw note key n closed */
-    uint32_t note_r0[27];        /* (ETAPA 2) TIMER4 tick of the first scan that saw note key n open */
+    uint32_t note_t0[27];        /* (ETAPA 2) TIMER4 tick of the pending edge: first closed scan (press), or first open scan
+                                  * (release) once the press was taken; keyboard_block clears it after using it */
     uint8_t enc_prev[FM1_NENC], enc_last[FM1_NENC];
     uint8_t enc_rest[FM1_NENC];  /* the detent state (0..3) */
     uint16_t enc_still[FM1_NENC]; /* frames since the last state change */
@@ -294,8 +294,8 @@ static void fm1__key(uint32_t id, uint32_t closed)
     }
     if (!on && note && *c == 0u)
         fm1_in.note_t0[id - 14u] = FM1_INPUT_NOW();
-    if (on && note && *c == 0u)
-        fm1_in.note_r0[id - 14u] = FM1_INPUT_NOW();
+    if (on && note && *c == 0u && !fm1_in.note_t0[id - 14u])
+        fm1_in.note_t0[id - 14u] = FM1_INPUT_NOW();
     if (++*c < (on ? FM1_DEB_RELEASE : FM1_DEB_PRESS))
         return;
     *c = 0;

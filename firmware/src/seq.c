@@ -836,39 +836,26 @@ static int st_add_note(step_t *s, uint32_t note)
     return 1;
 }
 
-/* (ETAPA 2) HOW LONG BEFORE THIS BLOCK THE EVENT REALLY ARRIVED, in samples. The key scan records the first
- * closed/open scan in fm1_in.note_t0/note_r0 (TIMER4 ticks); MIDI keeps the fractional millisecond in
- * midi_in_frac. rec_note/rec_release subtract it from seq_pos, so the recorded place is the arrival, not the
- * block that happened to process it. Zero for sequencer/arp notes and for host tests without a clock. */
+/* (ETAPA 2) HOW LONG BEFORE THIS BLOCK THE EVENT REALLY ARRIVED, in samples. The key scan records the pending
+ * edge in fm1_in.note_t0 (TIMER4 ticks); MIDI keeps the fractional millisecond in midi_in_source (6 bits).
+ * rec_note/rec_release subtract it from seq_pos, so the recorded place is the arrival, not the block that
+ * happened to process it. Zero for sequencer/arp notes and for host tests without a clock. */
 static uint32_t input_age;
-static uint32_t age_from_us(uint32_t us)
-{
-    return us > 100000u ? 0u : us * FS / 1000000u;
-}
 #ifdef FM1_INPUT_NOW
 static __attribute__((noinline)) uint32_t key_age(uint32_t t0)
 {
-    uint32_t now = fm1_ticks(), d;
-    if (!t0 || (d = now - t0) > 100u * 1000u * FM1_TICKS_PER_US)
+    uint32_t d;
+    if (!t0 || (d = fm1_ticks() - t0) > 100u * 1000u * FM1_TICKS_PER_US)
         return 0u;
-    return age_from_us(d / FM1_TICKS_PER_US);
+    return d * 147u / 80000u;                       /* 24 MHz ticks -> 44.1 kHz samples (100 ms max) */
 }
 #endif
 static __attribute__((noinline)) uint32_t midi_age(uint32_t ms, uint32_t frac)
 {
-    uint32_t now = fm1_ms, nf = fm1_subms, dms;
-    int32_t df;
-    if (ms > now || now - ms > 100u)
+    uint32_t d = (fm1_ms * 64u + (fm1_subms >> 2)) - (ms * 64u + frac);  /* 1/64 ms, wrap-safe under 100 ms */
+    if (d > 100u * 64u)
         return 0u;
-    dms = now - ms;
-    df = (int32_t)nf - (int32_t)frac;
-    if (df < 0) {
-        if (!dms)
-            return 0u;
-        dms--;
-        df += 256;
-    }
-    return age_from_us(dms * 1000u + (uint32_t)df * 1000u / 256u);
+    return d * 441u / 640u;                         /* 1/64 ms -> 44.1 kHz samples */
 }
 
 static void rec_note(track_t *t, uint32_t note, uint32_t vel)
@@ -1286,6 +1273,7 @@ static void keyboard_block(void)
             input_age = key_age(fm1_in.note_t0[k]);
 #endif
             key_on(k, &trk[kb_trk[k]]);
+            fm1_in.note_t0[k] = 0;
             input_age = 0;
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
@@ -1299,9 +1287,10 @@ static void keyboard_block(void)
             if (kb_note[k] == KB_SILENT)
                 continue;
 #ifdef FM1_INPUT_NOW
-            input_age = key_age(fm1_in.note_r0[k]);
+            input_age = key_age(fm1_in.note_t0[k]);
 #endif
             key_off(k, &trk[kb_trk[k] % NTRK]);
+            fm1_in.note_t0[k] = 0;
             input_age = 0;
         }
     }
@@ -2364,7 +2353,7 @@ static __attribute__((noinline)) void events_block(uint32_t n)
         uint32_t at = mi_r % MQ, pkt = midi_in_q[at], status = (pkt >> 8) & 0xFFu;
         uint32_t st = status & 0xF0u, ch = status & 0x0Fu;
         uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
-        uint32_t source = midi_in_source[at] ? midi_in_source[at] : 1u, ms = midi_in_ms[at], frac = midi_in_frac[at];
+        uint32_t sf = midi_in_source[at], source = (sf & 3u) ? (sf & 3u) : 1u, ms = midi_in_ms[at], frac = sf >> 2;
         mi_r++;
         if (status >= 0xF8u) {
             if (clock_mode == source) {

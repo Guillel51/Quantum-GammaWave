@@ -65,7 +65,6 @@ static void setup(void)
     kb_prev = 0;
     fm1_in.notes = fm1_in.buttons = 0;
     memset(fm1_in.note_t0, 0, sizeof fm1_in.note_t0);
-    memset(fm1_in.note_r0, 0, sizeof fm1_in.note_r0);
     mi_r = mi_w = 0;
     host_ticks = 0;
     fm1_ms = 1000;
@@ -106,7 +105,7 @@ static void key_press(uint32_t k, uint32_t age_samples)
 static void key_release(uint32_t k, uint32_t age_samples)
 {
     uint32_t us = age_us_for(age_samples);
-    fm1_in.note_r0[k] = host_ticks - us;
+    fm1_in.note_t0[k] = host_ticks - us;
     fm1_in.notes &= ~(1u << k);
     block();
 }
@@ -114,18 +113,17 @@ static void key_release(uint32_t k, uint32_t age_samples)
 static void midi_push(uint32_t st, uint32_t d1, uint32_t d2, uint32_t age_samples)
 {
     uint32_t at = mi_w % MQ, us = age_us_for(age_samples);
-    uint32_t age_ms = us / 1000u, age_frac = (us % 1000u) * 256u / 1000u;
-    uint32_t ev_ms = fm1_ms, ev_frac = fm1_subms;
+    uint32_t age_ms = us / 1000u, age_frac = (us % 1000u) * 64u / 1000u;
+    uint32_t ev_ms = fm1_ms, ev_frac = fm1_subms >> 2;
     int32_t df = (int32_t)ev_frac - (int32_t)age_frac;
     if (df < 0) {
         ev_ms--;
-        df += 256;
+        df += 64;
     }
     ev_ms -= age_ms;
     midi_in_q[at] = (st >> 4) | st << 8 | d1 << 16 | d2 << 24;
     midi_in_ms[at] = ev_ms;
-    midi_in_frac[at] = (uint8_t)df;
-    midi_in_source[at] = 1u;
+    midi_in_source[at] = (uint8_t)(1u | ((uint32_t)df << 2));
     mi_w++;
 }
 

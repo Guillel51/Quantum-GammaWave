@@ -172,8 +172,7 @@ static volatile uint8_t sx_busy;
 #define MQ 64u
 static uint32_t midi_in_q[MQ], midi_out_q[MQ];
 static uint32_t midi_in_ms[MQ];
-static uint8_t midi_in_frac[MQ];                     /* (ETAPA 2) fractional ms, 0..255 */
-static uint8_t midi_in_source[MQ];                    /* 1 USB, 2 TRS */
+static uint8_t midi_in_source[MQ];                    /* (ETAPA 2) low 2 bits: 1 USB, 2 TRS; high 6: fractional ms, 0..63 */
 static volatile uint32_t fm1_ms;                    /* also declared by core.h; parser-only host tests */
 static volatile uint16_t fm1_subms;                 /* (ETAPA 2) fractional ms, 0..255 (main.c t5_ms_account) */
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
@@ -215,8 +214,7 @@ static int midi_enqueue(uint32_t pkt, uint32_t source)
     }
     midi_in_q[at] = pkt;
     midi_in_ms[at] = fm1_ms;
-    midi_in_frac[at] = (uint8_t)fm1_subms;
-    midi_in_source[at] = (uint8_t)source;
+    midi_in_source[at] = (uint8_t)((source & 3u) | ((fm1_subms >> 2) << 2));
     RING_PUBLISH();
     mi_w++;
     return 1;
