@@ -3719,6 +3719,11 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     }
     wh_wave(g, ux_mix(c, T_TEXT, 30));
 }
+static __attribute__((noinline)) void wh_ms_txt(char *b, int32_t ms)
+{
+    fmt_int(b, ms);
+    str_cat(b, 24, "ms");
+}
 /* TONE: PERC's envelope on a fixed 0.6 s axis, P.DCY, CLICK's burst, DRIVE's transfer curve and the
  * rotor turning at the speed ROTOR names (OFF, SLOW, FAST), with the three positions marked under it. */
 static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
@@ -3752,8 +3757,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
             cv_rect(x, y, 1, 1, x == 12 ? T_TEXT : crest);
         }
     }
-    fmt_int(b, tau * 726 / 1000);
-    str_cat(b, sizeof b, "ms");
+    wh_ms_txt(b, tau * 726 / 1000);
     cv_text_r(112, 66, &AF_S, b, perc ? T_TEXT : T_DIM, T_SURF);
     {   /* DRIVE: y = 6/(2+g) tanh(g x/2), the curve the voice runs (eng_wheel.c wheel_render) */
         int32_t dx = 122, dy = 38, dw = 52, dh = 28, i;
@@ -3816,8 +3820,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         cv_text(x - 3, base + 4, &AF_S, WH_FT[k], T_MID);
     } }
     cv_text(14, 76, &AF_S, "P.DCY", T_MID);
-    fmt_int(b, ms);
-    str_cat(b, sizeof b, "ms");
+    wh_ms_txt(b, ms);
     cv_text_r(228, 76, &AF_S, b, T_TEXT, T_SURF);
     {   /* P.DCY: how long the percussion rings, the tail on a 0.1..0.6 s axis (drw_perc's pdec) */
         int32_t wd = clamp((ms - 100) * 212 / 500, 0, 212);
@@ -6641,7 +6644,6 @@ static __attribute__((noinline)) void draw_graph(void)
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
     const uint32_t eng = t->eng_req % NENGINES;
-    const engine_t *en = ENGINES[eng];
     uint16_t c = ACC;
     uint32_t sig;
     if (!ui.home && pg->graph == GR_TRK) {
