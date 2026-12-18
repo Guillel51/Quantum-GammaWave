@@ -1,18 +1,18 @@
 [
  {
-  "version": "3.4.54",
-  "file": "felucca-3.4.54.fwsc",
-  "sha256": "8adb2ae51c196946894d950c381935b6aa08af79d3955b7b878e074d4984fb7b",
+  "version": "3.4.55",
+  "file": "felucca-3.4.55.fwsc",
+  "sha256": "0263ec7c6098d6f90ccbea38399ebdb17ce2e0286d3ca9e35a6f1f02c6f4ec40",
   "size": 610871,
   "build": {
    "artifacts": {
-    "felucca-3.4.54.fwsc": {
+    "felucca-3.4.55.fwsc": {
      "bytes": 610871,
-     "sha256": "8adb2ae51c196946894d950c381935b6aa08af79d3955b7b878e074d4984fb7b"
+     "sha256": "0263ec7c6098d6f90ccbea38399ebdb17ce2e0286d3ca9e35a6f1f02c6f4ec40"
     },
     "felucca.bin": {
-     "bytes": 580208,
-     "sha256": "e24431dc1ed5051e5017c7cc7370c52747c03692a93c37c50375c46a69e071c7"
+     "bytes": 580256,
+     "sha256": "c48efce62a214a3a77d85b5da6896a1dbbebfe2fb07b00a2acee4aa6665fc014"
     },
     "loader/ota.bin": {
      "bytes": 7715,
@@ -24,13 +24,13 @@
     "identity": "FM-1_965",
     "notes": [
      ".ram_text: 0 insns, no calls",
-     "image 580208 B; RAM .data+.bss 89376 B of 98304; pool 310604 B, spare 9888 B; LOWBUF 26840 B of 32768",
-     "XIP code 469796 B, constants 107712 B",
-     "RAM code 3940 B of 5988; calls reach 9304 B past the code's end",
+     "image 580256 B; RAM .data+.bss 89376 B of 98304; pool 310604 B, spare 9888 B; LOWBUF 26840 B of 32768",
+     "XIP code 469840 B, constants 107716 B",
+     "RAM code 3940 B of 5988; calls reach 9260 B past the code's end",
      "register access: hal/ only (src/, loader/ clean)"
     ]
    },
-   "commit": "e9b20b5097d2fb3fa7c8c26d20726111556f7ae2",
+   "commit": "71f8d6bc53a726d98c0e38a83266ea4c8c61c3b5",
    "config": {
     "FELUCCA_CDC": "default",
     "FELUCCA_CDC_DEFAULT": "default",
@@ -51,13 +51,13 @@
    },
    "dirty": [],
    "emulator": {
-    "commit": "e9b20b5097d2",
-    "version": "v3.4.54",
-    "wasm_bytes": 1459712,
-    "wasm_sha256": "2171ef51d79e9ceece7eda9d86d1917afe772b37e6d007277a33101034e423c0"
+    "commit": "71f8d6bc53a7",
+    "version": "v3.4.55",
+    "wasm_bytes": 1459684,
+    "wasm_sha256": "1cce59337ba62015897e47406923798ecda22a99c146e23ea2570588ba2baad6"
    },
    "identity": "FM-1_965",
-   "package": "felucca-3.4.54.fwsc",
+   "package": "felucca-3.4.55.fwsc",
    "schema": "qg1-build-1",
    "sdk": {
     "commit": "unknown",
@@ -74,11 +74,11 @@
     "path": "/home/runner/work/Quantum-GammaWave/Quantum-GammaWave/../jieli/toolchain",
     "version": "clang version 4.0.1 () ()"
    },
-   "version": "v3.4.54"
+   "version": "v3.4.55"
   },
   "emulator": {
-   "built": "2026-12-18T17:24:45Z",
-   "commit": "e9b20b5097d2",
+   "built": "2026-12-18T19:14:00Z",
+   "commit": "71f8d6bc53a7",
    "config": {
     "EMU_CFLAGS": "",
     "EMU_OPT": "-O2",
@@ -88,10 +88,18 @@
    "emcc": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)",
    "identity": "FM-1_965",
    "schema": "qg1-emu-1",
-   "version": "v3.4.54",
-   "wasm_bytes": 1459712,
-   "wasm_sha256": "2171ef51d79e9ceece7eda9d86d1917afe772b37e6d007277a33101034e423c0"
+   "version": "v3.4.55",
+   "wasm_bytes": 1459684,
+   "wasm_sha256": "1cce59337ba62015897e47406923798ecda22a99c146e23ea2570588ba2baad6"
   },
+  "manifest": "felucca-3.4.55.fwsc.manifest.json"
+ },
+ {
+  "version": "3.4.54",
+  "file": "felucca-3.4.54.fwsc",
+  "sha256": "8adb2ae51c196946894d950c381935b6aa08af79d3955b7b878e074d4984fb7b",
+  "size": 610871,
+  "build": null,
   "manifest": "felucca-3.4.54.fwsc.manifest.json"
  },
  {
@@ -125,13 +133,5 @@
   "size": 610871,
   "build": null,
   "manifest": "felucca-3.4.47.fwsc.manifest.json"
- },
- {
-  "version": "3.4.46",
-  "file": "felucca-3.4.46.fwsc",
-  "sha256": "93939c76329abcbb2c45c04593277d0790e4a985d281cbd3491700f3e99430f7",
-  "size": 610871,
-  "build": null,
-  "manifest": "felucca-3.4.46.fwsc.manifest.json"
  }
 ]
