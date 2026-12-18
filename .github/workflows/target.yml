@@ -225,6 +225,11 @@ jobs:
           # queda en imagen 582 888 / 585 728 B (2 840 libres, piso 2 304), reach 8 696, RAM
           # .data+.bss 89 388 / 98 304 (8 916 libres), LOWBUF 26 840 / 32 768 (5 928 libres) y
           # POOL 310 604 / 320 512 (9 908 libres). Ningun cap ni piso se movio.
+          # (v3.4.53 2026-12-18) XIP libre 5 384 B (imagen 580 344 / 585 728) y app XIP 6 078 libres;
+          # ui (the rest) 131 860 / 132 800 (el splash restaurado cuesta +1 408 vs v3.4.52) y
+          # graph (the pages) 114 558 / 117 000 (+100 por la linea extra de POLYPHONY), ambos por
+          # debajo del baseline; engines sigue en 28 260 (+852 declarado). Cero caps/pisos movidos.
+          # Medido en el ELF AC791N del run 50295998470 (commit b4d4f6c9); margin_gate 0 fallos.
           # (RECORTE GRAPH 2026-12-18) helpers de tinta compartidos y cuerpo de planetas comun
           # bajan graph (the pages) de 116 896 a 114 458 B y XIP libre a 6 936 B (imagen 578 792)
           # con los 7 537 pixeles identicos; el mismo LTO mueve engines de 28 250 a 28 260 B
