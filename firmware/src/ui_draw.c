@@ -19,6 +19,7 @@ static void name_draw(void);
 /* --------------------------------------------------------- drawing --- */
 #define COL_W CARD_W                                  /* a card: 57 x 44 at x 3 + 59 c, y 28 */
 #define COL_H CARD_H
+#define HEAD_CY ((H_HEAD + 1) / 2)                 /* the strip's centre row; H_HEAD 17 -> 9 */
 
 static int32_t batt_level(void)                         /* thresholds 531 / 561 / 591 on ADC ch3 */
 {
@@ -60,7 +61,7 @@ static void draw_rec_mark(int32_t x, uint16_t bg)   /* (v3.4.25) no noinline: tw
 {
     if (song.rec) {
         uint16_t c = rec_anim_age < 10u && (rec_anim_age & 2u) ? T_ACCENT : T_REC;
-        cv_icon_mid(x, H_HEAD / 2, 16, (song.rec >> song.sel) & 1u ? ICON_X_REC : ICON_X_REC_O, c, bg);
+        cv_icon_mid(x, HEAD_CY, 16, (song.rec >> song.sel) & 1u ? ICON_X_REC : ICON_X_REC_O, c, bg);
     }
 }
 
@@ -83,7 +84,7 @@ static __attribute__((noinline)) void draw_load(int32_t x)
         uint16_t c = k < n ? heat_col(30 + (int32_t)k * 50) : T_RAISE;
         /* (1.0) the five cells are 14 rows and sit centred in the bar: hung off its foot they lost their top
          * cells as soon as the header shrank to 16 (ui_test: every element's ink centred on the bar's middle) */
-        cv_rect(x, (H_HEAD - 14) / 2 + (4 - (int32_t)k) * 3, 3, 2, c);
+        cv_rect(x, HEAD_CY - 7 + (4 - (int32_t)k) * 3, 3, 2, c);
     }
 }
 static void draw_battery(int32_t bx)
@@ -95,14 +96,14 @@ static void draw_battery(int32_t bx)
     uint16_t ink = st == BATT_LOW || st == BATT_USB ? T_ACCENT : T_THEME;
     int32_t lit = st == BATT_NORMAL ? batt_level() : st == BATT_FULL ? 3 : 0;
     /* (2.0) DRAWN, NOT A GLYPH; (v3.4.14) FOUR SHAPES. The body is 20 x 13 with the corner pixels cut (the cards'
-     * chamfer, one pixel instead of six) and a 2 px tip, centred on H_HEAD / 2 like every other element of the bar.
+     * chamfer, one pixel instead of six) and a 2 px tip, centred on HEAD_CY like every other element of the bar.
      * Inside it, each state has its own mark:
      *   BAJA      no cell lit: an empty frame in the accent
      *   NORMAL    one or two cells, the ramp asked for at 50 and 70
      *   COMPLETA  three cells, and the tip itself filled with the ramp's hot end -- a full cell reads as full
      *             even in MONO, where the three cells are white on black and only the tip can carry the news
-     *   USB       the bolt, three 4 x 3 runs stepping two pixels left and two rows down (the head wide at the
-     *             top right, the foot at the bottom left), in the ramp's gold: the diagonal is what the eye reads
+     *   USB       the bolt: a 9-row zigzag from the top right to the bottom left, 3 px wide with the kink
+     *             reaching right, in the ramp's gold: the diagonal and the zigzag are what the eye reads
      * The bolt is a shape and not a punched notch: the cells are simply not drawn under it, so nothing is cut. */
     /* (v3.4.26) THE BODY AND ITS INSIDE, TWO CALLS. The frame was drawn edge by edge, five calls, to leave the four
      * corner pixels unpainted. A filled 20 x 13 body and its 18 x 11 inside give the same frame in two, and the
@@ -114,10 +115,17 @@ static void draw_battery(int32_t bx)
      * their shapes (empty, cells, full tip, bolt); LOW adds a bar that reads in GREY and MONO too. */
     cv_bevel(bx + 1, y, 18, 13, ux_mix(ink, T_TEXT, 42), ux_mix(ink, T_BG, 55));
     if (st == BATT_USB) {
-        uint16_t b = heat_col(170);
-        cv_rect(bx + 10, y + 1, 4, 3, b);               /* upper arm, rows 1..3 */
-        cv_rect(bx + 8, y + 3, 4, 3, b);                /* the kink, rows 3..5 */
-        cv_rect(bx + 6, y + 6, 4, 4, b);                /* lower arm, rows 6..9 */
+        uint16_t b = heat_col(170);                     /* a real zigzag bolt, one run per row: it reads as a
+                                                         * lightning mark, not as three square blocks */
+        cv_rect(bx + 11, y + 2, 3, 1, b);
+        cv_rect(bx + 10, y + 3, 3, 1, b);
+        cv_rect(bx + 9,  y + 4, 3, 1, b);
+        cv_rect(bx + 8,  y + 5, 6, 1, b);               /* the kink reaches right */
+        cv_rect(bx + 9,  y + 6, 4, 1, b);
+        cv_rect(bx + 8,  y + 7, 3, 1, b);
+        cv_rect(bx + 7,  y + 8, 3, 1, b);
+        cv_rect(bx + 6,  y + 9, 3, 1, b);
+        cv_rect(bx + 6,  y + 10, 2, 1, b);              /* the lower point */
     } else if (st == BATT_LOW) {
         cv_rect(bx + 9, y + 3, 2, 8, T_ACCENT);         /* empty frame and a warning bar */
     } else {
@@ -235,7 +243,7 @@ static int32_t roll_text(uint32_t k, int32_t x, int32_t y, const char *s, uint16
  * (3.9) A MESSAGE NO LONGER MOVES THE BAR. It used to replace the centre (play state, metronome, BPM) and the
  * octave, so every preset load -- and any note that raised a hint -- shifted the whole top row for a second or
  * two while the player watched it: the header is a fixed instrument panel now. The centre is always drawn where
- * it is, and a message or a layer's label goes to its right, over the right slot (up to 236), ellipsised. Every element's ink centred on row 12 (H_HEAD / 2; ui_test.c
+ * it is, and a message or a layer's label goes to its right, over the right slot (up to 236), ellipsised. Every element's ink centred on the strip's middle (HEAD_CY; ui_test.c
  * test_head_centres): icons by cv_icon_mid, text by its capitals' band (CAP_IN; the odd row left over above it, as
  * everywhere): M (BPM, the song row, the octave: capitals rows 6..16) from y 2, S (a message, OCT: rows 7..15) from y 4 */
 #define HEAD_SY CAP_IN(S, H_HEAD)
@@ -283,7 +291,7 @@ static void head_metro(int32_t x0, int32_t beat)
     if (icon_cell(&sz, ICON_TEMPO) >= 0)
         c = (int32_t)sz;
     cv_flip = (uint8_t)(beat > 0 && (beat & 1));
-    cv_icon_mid(x0 - (cv_flip ? c - ib[2] : ib[0]), H_HEAD / 2, 16, ICON_TEMPO, beat == 0 ? T_ACCENT : T_MID, T_BG);
+    cv_icon_mid(x0 - (cv_flip ? c - ib[2] : ib[0]), HEAD_CY, 16, ICON_TEMPO, beat == 0 ? T_ACCENT : T_MID, T_BG);
     cv_flip = 0;
 }
 /* the width cv_free_hint(x, .., s, .., maxw) draws (its word, keycap and the ellipsised rest) */
@@ -321,7 +329,7 @@ static int32_t head_msg(int32_t x, int32_t maxw)     /* (3.9) the right end of i
     if (x < 0)
         x = 120 - HALF_UP(iw + head_hint_w(m + icon, maxw - lw - iw) + lw);
     if (icon)
-        x += cv_icon_mid(x, H_HEAD / 2, 16, ICON_X_NOFILE, T_ACCENT, T_BG) + KH_GAP;
+        x += cv_icon_mid(x, HEAD_CY, 16, ICON_X_NOFILE, T_ACCENT, T_BG) + KH_GAP;
     return cv_free_hint(x, HEAD_SY, m + icon, T_TEXT, T_BG, maxw - lw - iw);   /* (may start with a keycap) */
 }
 /* the octave, or the song row while a song plays, its right end at HEAD_GRP_R */
@@ -332,7 +340,7 @@ static void head_group(void)
     if (chain.running) {
         fmt_int(b, (int32_t)chain.row + 1);
         x = HEAD_GRP_R - (16 + 4 + text_w(&AF_M, b));
-        x += cv_icon_mid(x, H_HEAD / 2, 16, ICON_X_SONG, T_MID, T_BG);   /* SONG: the disc */
+        x += cv_icon_mid(x, HEAD_CY, 16, ICON_X_SONG, T_MID, T_BG);   /* SONG: the disc */
     } else {
         str_kv(b, sizeof b, song.octave > 0 ? "+" : "", song.octave);
         x = HEAD_GRP_R - (text_w(&AF_S, "OCT") + 4 + text_w(&AF_M, b));
@@ -405,11 +413,11 @@ static __attribute__((noinline)) void draw_head(void)
         }
         if ((uint8_t)head_load() != load_drawn) {      /* (F4, #106) the load's five cells, nothing else */
             load_drawn = (uint8_t)head_load();
-            cv_begin(3, 14, T_BG);                     /* exactly the cells: rows 1..14, x 37..39 */
-            cv_oy = -1;
+            cv_begin(3, 14, T_BG);                     /* exactly the cells: rows 2..15, x 37..39 */
+            cv_oy = -2;
             draw_load(0);
             cv_oy = 0;
-            cv_blit(HEAD_LOAD_X, Y_HEAD + 1);
+            cv_blit(HEAD_LOAD_X, Y_HEAD + 2);
         }
         if (metro_x >= 0 && beat != metro_beat) {      /* a beat: the metronome's cell only (either way round) */
             int32_t cx = g.mx0 - (g.sx0 - g.mx1);
@@ -425,14 +433,14 @@ static __attribute__((noinline)) void draw_head(void)
     load_drawn = (uint8_t)head_load();                 /* (F4, #106) the whole band is about to be painted */
     cv_begin(240, H_HEAD, T_BG);
     cv_bevel(0, 0, 240, H_HEAD, ux_mix(T_BG, T_THEME, 24), ux_mix(T_BG, T_SURF, 72));   /* (FASE 5) lit lip, shaded foot */
-    cv_icon_mid(HEAD_TRK_X, H_HEAD / 2, 16, trk_icon(song.sel, 1), T_ACCENT, T_BG);
+    cv_icon_mid(HEAD_TRK_X, HEAD_CY, 16, trk_icon(song.sel, 1), T_ACCENT, T_BG);
     draw_rec_mark(HEAD_REC_X, T_BG);
     if (centre) {
         int32_t ib[4], lx = g.bx + g.b[2];             /* lx: the right end of the BPM (and its lock) */
         uint32_t id = song.playing ? (chain.running ? ICON_X_SONG : ICON_X_PLAY) : seq_counting() ? ICON_X_PLAY : ICON_X_STOP;
         icon_ink(16, id, ib);                          /* the play state: the song's disc, play (counting in: the
                                                         * accent's, about to play), stop */
-        cv_icon_mid(g.mx0 - HEAD_PLAY_GAP - ib[2], H_HEAD / 2, 16, id,
+        cv_icon_mid(g.mx0 - HEAD_PLAY_GAP - ib[2], HEAD_CY, 16, id,
                     song.playing ? T_THEME : seq_counting() ? T_ACCENT : T_MID, T_BG);
         head_metro(g.mx0, beat);
         metro_x = (int16_t)g.mx0;
@@ -446,7 +454,7 @@ static __attribute__((noinline)) void draw_head(void)
              * table's x0 is not its cell margin): keeping the cell at lx + HEAD_GAP leaves
              * two clear columns after the BPM's last ink and shadow, so the header reader
              * sees the BPM and the lock as separate elements */
-            cv_icon_mid(lx + HEAD_GAP, H_HEAD / 2, 16, ICON_X_LOCK, T_MID, T_BG);
+            cv_icon_mid(lx + HEAD_GAP, HEAD_CY, 16, ICON_X_LOCK, T_MID, T_BG);
             lx += HEAD_GAP + ib[2] - ib[0];
         }
         if (msg) {                                     /* (3.9) right of the BPM: the centre -- play state,
@@ -1845,6 +1853,27 @@ static uint16_t spl_wash(uint32_t prog, int32_t ys)
         return T_BG;
     return ux_mix(T_BG, heat_col(10 + i * 26 / 62), 6 + f);
 }
+/* a nebula: an ellipse of dithered cloud whose density falls off to the sky at its rim, each row
+ * mixed ON that row's wash. A rectangular dither (the first cut) leaves four straight edges. */
+static void spl_cloud(uint32_t prog, int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t heat,
+                      int32_t a, int32_t pct, int32_t seed)
+{
+    static const uint8_t BAY[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+    int32_t x, y, nx, ny, q, k;
+    for (y = cy - ry; y <= cy + ry; y++) {
+        uint16_t bg = spl_wash(prog, y), c = ux_mix(bg, heat, a);
+        ny = (y - cy) * 256 / ry;
+        for (x = cx - rx; x <= cx + rx; x++) {
+            nx = (x - cx) * 256 / rx;
+            q = nx * nx + ny * ny;
+            if (q >= 65536)
+                continue;
+            k = (int32_t)BAY[((y + seed) & 3) * 4 + ((x + seed) & 3)];
+            if (k * 100 / 16 < pct * (65536 - q) / 65536)
+                cv_pset(x, y, c);
+        }
+    }
+}
 static uint32_t spl_ms = SPL_WRITE;                  /* (FASE 5) the last ms the art was written at, so a whole
                                                      * draw (draw_splash) and the boot's own frame agree */
 static void splash_sig(uint32_t prog, uint32_t ms)
@@ -1884,6 +1913,11 @@ static void splash_sig(uint32_t prog, uint32_t ms)
     /* (progress bars removed, nebula effects continue below) */
     /* 2. NEBULAE: three soft elliptical clouds, wider and brighter as the sky comes up, each row
      * mixed on its own wash so they never show an edge */
+    if (!mono) {
+        spl_cloud(prog, 52, 26, 46, 13, heat_col(60), 22 + (int32_t)prog / 22, 34, 3);
+        spl_cloud(prog, 150, 18, 52, 11, heat_col(180), 20 + (int32_t)prog / 26, 30, 9);
+        spl_cloud(prog, 118, 74, 74, 15, heat_col(20), 18 + (int32_t)prog / 30, 26, 6);
+    }
     /* 3. FORTY STARS, three depths: the near ones bigger and brighter, each layer drifting at its own
      * speed; one in five wears a cross of light. */
     for (i = 0; i < 40; i++) {
@@ -1898,6 +1932,35 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         cv_pset(sx, sy, sc);
         if (sz > 1)
             cv_pset(sx + 1, sy, ux_mix(T_BG, sc, 70));
+        if ((h & 7u) == 1u) {                          /* the cross */
+            cv_pset(sx - 1, sy, ux_mix(T_BG, sc, 60));
+            cv_pset(sx + 1, sy, ux_mix(T_BG, sc, 60));
+            cv_pset(sx, sy - 1, ux_mix(T_BG, sc, 60));
+            cv_pset(sx, sy + 1, ux_mix(T_BG, sc, 60));
+        }
+    }
+    /* (FASE 5) THE ART'S DUST: twelve motes drifting across the field at three speeds, so the sky has
+     * something between the stars that the eye can follow. A pure function of drv: no pool, no state. */
+    for (i = 0; i < 12; i++) {
+        uint32_t h = spl_hash((uint32_t)i * 131u + 11u);
+        int32_t span = 228;
+        int32_t dx = 6 + (int32_t)(((h % (uint32_t)span) + drv * (1u + (h >> 9) % 3u) / 9u) % (uint32_t)span);
+        int32_t dy = 8 + (int32_t)((h >> 14) % 100u);
+        cv_pset(dx, dy, ux_mix(T_BG, mono ? T_DIM : bg_col(90 + (int32_t)((h >> 20) & 60)),
+                               40 + (int32_t)((h >> 26) & 30)));
+        if (h & 1u)
+            cv_pset(dx, dy + 1, ux_mix(T_BG, mono ? T_DIM : bg_col(70), 28));
+    }
+    {   /* (FASE 5) AND A SHOOTING STAR: one every 1900 ms of the art's clock, 700 ms of flight, its head
+         * brighter than its tail. It is the one mark on the screen that reads as time passing. */
+        uint32_t cc = live % 1900u;
+        if (prog >= 200u && cc < 700u) {
+            int32_t t = (int32_t)cc, k;
+            int32_t hx = 30 + t * 186 / 700, hy = 14 + t * 42 / 700;
+            for (k = 0; k < 10; k++)
+                cv_pset(hx - k * 2, hy - k / 2,
+                        ux_mix(T_BG, mono ? T_TEXT : bg_col(235), 210 - k * 21));
+        }
     }
     /* 4. THE NAME, in the QG block letters: QUANTUM large, GAMMAWAVE under it a size down, both rising
      * into place letter by letter. This is the splash's typography: 3 px strokes on a 240 px panel. */
@@ -1934,6 +1997,15 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         if (prog < 256u)
             cv_rect(60 + w - 1, 55, 2, 3, mono ? T_TEXT : T_ACCENT);
     }
+    {   /* the pulse: a bright bar sweeping the rail, once the name is whole */
+        int32_t ph = (int32_t)prog - 210;
+        if (ph > 0) {
+            int32_t px = 60 + (ph * 120 / 46);
+            if (px < 180)
+                for (i = 0; i < 5; i++)
+                    cv_rect(px - i * 2, 56, 1, 1, ux_mix(card, mono ? T_TEXT : bg_col(230), 200 - i * 34));
+        }
+    }
     /* 6. THE PLANET: HOME's own world, opening. A shaded disc with a ring and two moons, it grows from
      * 3 px to 18 as the boot completes -- the protagonist of the screen, the same body HOME draws --
      * and its ring turns. Behind it, the light of the star it will be. */
@@ -1953,6 +2025,14 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         gw_disc(px - pr / 3, py - pr / 3, pr / 2, bg_col(170 + (int32_t)prog / 6));
         // Terminator line
         cv_rect(px - pr / 2, py + pr / 3, pr, 1, bg_col(90));
+        // Subtle surface details - small pits/craters
+        for (k = 0; k < 6; k++) {
+            int32_t cx = px + (pr / 4 * bg_sin((uint32_t)(k * 10000 + drv * 37) & 0xFFFF) >> 15);
+            int32_t cy = py + (pr / 4 * bg_sin((uint32_t)(k * 13000 + drv * 23) & 0xFFFF) >> 15);
+            cv_pset(cx - 1, cy, bg_col(80));
+            cv_pset(cx, cy, bg_col(90));
+            cv_pset(cx + 1, cy, bg_col(80));
+        }
     }
     // Ring: thicker, with gaps and variation
     for (k = 0; k < 32; k++) {
@@ -1964,10 +2044,34 @@ static void splash_sig(uint32_t prog, uint32_t ms)
             cv_pset(qx, qy, mono ? T_TEXT : ux_mix(card, bg_col(210), 180));
     }
     // Two moons with independent orbits and enhanced paths
+    for (k = 0; k < 2; k++) {
+        int32_t a2 = (int32_t)(drv * (uint32_t)(15 + k * 8) + k * 30000) & 0xFFFF;
+        int32_t km = pr + 25 + k * 10;
+        int32_t mx = px + (km * bg_sin((uint32_t)a2 + 0x4000u) >> 15);
+        int32_t my = py + (km * 40 / 100 * bg_sin((uint32_t)a2) >> 15);
+        // Moon with terminator
+        gw_disc(mx, my, 1 + k, mono ? T_TEXT : (k ? T_THEME : T_ACCENT));
+        // Moon trail
+        cv_line(px, py, mx, my, bg_col(60));
+    }
 }
     /* 7. THE HAND-OVER: the last SPL_FADE ms before HOME. The sky closes in, the rings of the world
      * open out, and the picture contracts toward the bay HOME draws the system in (x 52, y 92) so the
      * panel takes over from the same place. */
+    if (tail) {
+        int32_t f = (int32_t)(tail * 256u / SPL_FADE);
+        if (f < 0) f = 0;
+        if (f > 256) f = 256;
+        int32_t rx = 14 + f * 90 / 256, ry = (14 + f * 90 / 256) * 2 / 3;
+        for (i = 0; i < 3; i++)
+            gw_orbit_ring(52, 84, rx + i * 12, ry + i * 8, ux_mix(card, mono ? T_TEXT : bg_col(160 + i * 30),
+                                                                  60 + f / 4 + i * 20), 1);
+        if (f > 60) {                                  /* the last frame: the star where HOME puts it */
+            int32_t k = (f - 60) * 8 / 196;
+            gw_disc(120 - (120 - 52) * (f - 60) / 196, 92 - 8 * (f - 60) / 196, 12 + k,
+                    mono ? T_TEXT : bg_col(240));
+        }
+    }
     /* 8. THE READOUT: what is starting and how far it has got, in the smallest ink the panel has and
      * clear of the art (the two lines under the band carry the version and the project). */
     // splash readout removed;
@@ -1984,6 +2088,14 @@ static void splash_sig(uint32_t prog, uint32_t ms)
     }
     if (prog < 256u)
         gw_disc(13 + (int32_t)(prog * 196u / 256u), 116, 2, mono ? T_TEXT : T_ACCENT);
+    else {   /* (FASE 5) the rail's light keeps running once the panel has finished writing */
+        int32_t rp = (int32_t)(live % 780u);
+        if (rp < 320) {
+            int32_t rx = 60 + rp * 120 / 320;
+            for (i = 0; i < 6; i++)
+                cv_rect(rx - i * 2, 56, 1, 1, ux_mix(card, mono ? T_TEXT : bg_col(230), 200 - i * 30));
+        }
+    }
     cv_blit(0, SPL_SY);
 }
 static __attribute__((noinline)) void draw_splash(void)

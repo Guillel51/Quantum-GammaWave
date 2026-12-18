@@ -918,7 +918,7 @@ static __attribute__((noinline)) void graph_scl_tune (const track_t *t, uint16_t
             bass = (int32_t)t->held[k];
     }
 
-    scl_plate(8, 16, 224, 94);                           /* (FASE 2/6) the card, under the header and clear of its
+    scl_plate(8, 16, 224, 100);                           /* (FASE 2/6) the card, under the header and clear of its
                                                           * feet, with its edges lit and shaded */
     /* the header: which temperament, and whether it still is the one it was picked from */
     str_cpy(l, N_TUNE[slot], sizeof l);

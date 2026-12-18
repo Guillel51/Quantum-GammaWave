@@ -703,8 +703,8 @@ static void tech_master_eq(void)
     cv_rect(12, y0 + 2, 216, 14, T_RAISE);
     /* (MINI FASE FX 2026-12-11 bis) THE TITLE CLEARS THE PANEL'S CORNER. At x 16 the M sat on the 4 px arc of the
      * box and was cut by it; at 20 it starts inside the strip's own 4 px margin, like the mode on the right. */
-    cv_text_on(20, y0 + 4, &AF_S, "MASTER BIQUAD EQ", T_THEME, T_RAISE);
-    cv_text_on(140, y0 + 4, &AF_S, MODES[mode], mode ? T_ACCENT : T_DIM, T_RAISE);
+    cv_text_on(20, y0 + 2 + CAP_IN(S, 14), &AF_S, "MASTER BIQUAD EQ", T_THEME, T_RAISE);
+    cv_text_on(140, y0 + 2 + CAP_IN(S, 14), &AF_S, MODES[mode], mode ? T_ACCENT : T_DIM, T_RAISE);
 
     /* (3.4) EDIT > FILTER's bay is the reference and this is its language: a named logarithmic grid, a dB scale in
      * a gutter the curve never crosses, the band's own energy behind it as a backdrop, the area between the curve
@@ -844,7 +844,7 @@ static void tech_master_eq(void)
              * rows above the axis labels. */
             int32_t chip_y = mark_y < mid_y ? gbot - 26 : gtop + 1;
             cv_rect(gx0 + gw - tw, chip_y, tw, 11, T_RAISE);
-            cv_text_on(gx0 + gw - tw + 3, chip_y + 1, &AF_S, b, mode > 0 ? T_TEXT : T_DIM, T_RAISE);
+            cv_text_on(gx0 + gw - tw + 3, chip_y + CAP_IN(S, 11), &AF_S, b, mode > 0 ? T_TEXT : T_DIM, T_RAISE);
         }
         #undef EQ_X
     }

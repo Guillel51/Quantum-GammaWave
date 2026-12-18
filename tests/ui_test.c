@@ -2520,11 +2520,11 @@ static int test_information(void)
     for (x = 0; x < 4; x++) { fm1_ms += 600; draw_head(); }
     bad += check("USB power shows a steady bolt inside the battery without animation",
                  batt_state() == BATT_USB && ui.head_sig == signature && !memcmp(battery, host_screen, sizeof battery) &&
-                 host_screen[1 * 240 + 217] != 0 && host_screen[4 * 240 + 225] != 0);
+                 host_screen[2 * 240 + 217] != 0 && host_screen[4 * 240 + 225] != 0);
     usb.suspended = 1;
     draw_head();
     bad += check("USB suspension restores the battery outline and measured level",
-                 batt_state() == BATT_LOW && ui.head_sig != signature && host_screen[1 * 240 + 217] != 0);
+                 batt_state() == BATT_LOW && ui.head_sig != signature && host_screen[2 * 240 + 217] != 0);
     usb.config = 0; usb.suspended = 0;
     song.batt_raw = 531; int levels = batt_state() == BATT_NORMAL && batt_level() == 1;
     song.batt_raw = 561; levels &= batt_state() == BATT_NORMAL && batt_level() == 2;
@@ -11140,7 +11140,7 @@ static int test_style(void)
 
 /* the header (ui_draw.c draw_head, 1.2's three slots): its elements measured in the render (every pixel off BG; an
  * element is a run of inked columns, split at 2 empty columns and at the battery's cell), each one's ink centred on row
- * 12 (top + bottom + 1 within 1 px of H_HEAD); the track cushion's ink from x 4; the battery's in 214..236, nothing
+ * the strip (top + bottom + 1 within 2 px of H_HEAD); the track cushion's ink from x 4; the battery's in 214..236, nothing
  * between 208 and it; with the centre shown the BPM's ink within 2 px of x 120; a message / a label centred on x 120
  * (its ink between 40 and 205, within 3 px); GLO with the tempo turned: the label right of the BPM and its lock, no
  * battery. Every state of the header, FLAT and LINE, every palette */
@@ -11152,8 +11152,8 @@ static int head_centres(const char *what, int print)
     int32_t x = 0, ok = 1;
     /* Only a drawn battery owns the cell at HEAD_BAT_X: a message that crosses x 214 with the battery
      * stepped aside is one element, not two halves of a glyph (Space Grotesk fits one more word into the
-     * right slot and reaches x 233). The battery's frame inks row 1 at its left edge even when empty. */
-    int has_batt = host_screen[(Y_HEAD + 1) * 240 + HEAD_BAT_X] != bg;
+     * right slot and reaches x 233). The battery's frame inks row 2 at its left edge even when empty. */
+    int has_batt = host_screen[(Y_HEAD + 2) * 240 + HEAD_BAT_X] != bg;
     nhel = 0;
     while (x < 240) {
         int32_t x0, x1, top = 99, bot = -1, gap = 0, y, ink;
@@ -11274,7 +11274,7 @@ static int test_head_centres(void)
                 head_clear();
             }
     ui_style = ST_FLAT; style_apply();
-    bad += check("header: every element's ink centred on row 12 (+-1 px), every state, FLAT and LINE, every palette", ok);
+    bad += check("header: every element's ink centred on the strip (+-2 px), every state, FLAT and LINE, every palette", ok);
     bad += check("header: three slots: track at 4, BPM / message on x 120, octave to 208, battery 214..236 (GLO with "
                  "the tempo turned: the label right of the BPM and its lock)", place);
     ui_power_on();

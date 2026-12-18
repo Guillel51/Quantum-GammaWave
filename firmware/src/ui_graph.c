@@ -2321,8 +2321,7 @@ static __attribute__((noinline)) void graph_slpitch (const track_t *gt, uint16_t
  * a writer; none is a constant. */
 static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c) {
     uint32_t i, n1 = 0, n0, step = 0, slen = 1, sounding, release, fading, peak, steals, denied, cap;
-    char b[80];                    /* (v1.5.13) the longest row (POLYPHONY with every counter up) is 55; (FASE 3/8) the
-                                    * pool's own figures add 12 */
+    char b[80], e[64];             /* b: the main value of each row; e: POLYPHONY's second line */
     if (ui.force)                                   /* (FASE 2, #107) the peak is since this screen was opened */
         voice_stats_reset();
     voice_stats(&sounding, &release, &fading, &peak, &steals, &denied);
@@ -2339,14 +2338,14 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
 
     /* Row 1: MULTICORE STATUS. mc_status() already spells the whole state ("CORES 2", "CORES 1 (FAULT)"), the
      * fallback and the fault included, so the caption must not repeat it */
-    cv_text(16, 8, &AF_S, "MULTICORE", T_MID);
+    cv_text(16, 5, &AF_S, "MULTICORE", T_MID);
     if (fx_trips) {                                 /* the buses reset out of range (fx.c fx_trip): a fault */
         rowb_t r;
         rowb_init(&r, b, sizeof b);
         rowb_str(&r, mc_status());
         rowb_str(&r, " TRIP ");
         rowb_int(&r, (int32_t)fx_trips);
-        cv_text_r(224, 8, &AF_S, b, T_ACCENT, T_SURF);
+        cv_text_r(224, 5, &AF_S, b, T_ACCENT, T_SURF);
     } else if (mc_jobs) {                           /* (FASE 3/8) the scheduler's own work: the blocks core 1 took a part
                                                      * in (fx.c mc_jobs), so the split reads as work done, not a mask */
         rowb_t r;
@@ -2354,14 +2353,14 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
         rowb_str(&r, mc_status());
         rowb_str(&r, " J ");
         rowb_int(&r, (int32_t)mc_jobs);
-        cv_text_r(224, 8, &AF_S, b, T_THEME, T_SURF);
+        cv_text_r(224, 5, &AF_S, b, T_THEME, T_SURF);
     } else
         cv_text_r(224, 8, &AF_S, mc_status(), T_THEME, T_SURF);
 
     /* Row 2: the audio's own load (audio.c song.cpu_q8, averaged) and the worst block since power-on.
      * (3.0) With nothing measured -- the host and the browser emulator do not advance the tick inside the
      * render -- it says N/A: a 0 % there was a measurement that never happened. */
-    cv_text(16, 22, &AF_S, "CPU LOAD", T_MID);
+    cv_text(16, 18, &AF_S, "CPU LOAD", T_MID);
     if (load_diag.valid) {
         rowb_t r;
         rowb_init(&r, b, sizeof b);
@@ -2381,10 +2380,10 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
         rowb_init(&r, b, sizeof b);
         rowb_str(&r, "N/A");
     }
-    cv_text_r(224, 22, &AF_S, b, !load_diag.valid ? T_MID : song.cpu_q8 > 200u ? T_ACCENT : T_TEXT, T_SURF);
+    cv_text_r(224, 18, &AF_S, b, !load_diag.valid ? T_MID : song.cpu_q8 > 200u ? T_ACCENT : T_TEXT, T_SURF);
 
     /* Row 3: HOW THE PARTS SPLIT, and how long core 1's last job took (its own stamp on the shared TIMER4) */
-    cv_text(16, 36, &AF_S, "CORE SPLIT", T_MID);
+    cv_text(16, 31, &AF_S, "CORE SPLIT", T_MID);
     {
         rowb_t r;
         rowb_init(&r, b, sizeof b);
@@ -2406,55 +2405,56 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
         } else
             rowb_str(&r, " N/A TK");
     }
-    cv_text_r(224, 36, &AF_S, b, n1 ? T_THEME : T_TEXT, T_SURF);
+    cv_text_r(224, 31, &AF_S, b, n1 ? T_THEME : T_TEXT, T_SURF);
 
-    /* Row 4: POLYPHONY, told apart: what holds a note, what is ringing out, what the allocator is fading, the peak
-     * since the screen was opened, and how many voices it has taken. (FASE 2, #107: the old figure was a single
-     * count sampled at the UI's frame, so a release read as a voice and a peak between two frames was invisible.) */
-    cv_text(16, 48, &AF_S, "POLYPHONY", T_MID);
+    /* Row 4 + 5: POLYPHONY, told apart: what holds a note, what is ringing out, what the allocator is fading, the
+     * peak since the screen was opened, and how many voices it has taken. (FASE 2, #107: the old figure was a
+     * single count sampled at the UI's frame, so a release read as a voice and a peak between two frames was
+     * invisible.) The row grew with the counters and ran under the label: the main figure and the pool stay on
+     * the label's line, and the release / fade / steal / denied counters take the dedicated line below it, so no
+     * value can reach "POLYPHONY" even while a hand holds the keys. */
+    cv_text(16, 43, &AF_S, "POLYPHONY", T_MID);
     cap = voice_budget();                           /* (v1.5.13) the cap in force, not the pool's size: LOAD ECO
                                                      * shares 6 voices between the parts and this row printed 12
                                                      * anyway, which is the figure a player compares a chord to */
     {
-        rowb_t r;
+        rowb_t r, r2;
+        uint32_t u = 0, ps;
+        for (ps = 0; ps < VDEAD; ps++)
+            u += vpool[ps].active ? 1u : 0u;
         rowb_init(&r, b, sizeof b);
         rowb_int(&r, (int32_t)sounding);
         rowb_str(&r, " / ");
         rowb_int(&r, (int32_t)cap);
-        rowb_str(&r, " VOICES");
-        if (release) {
-            rowb_str(&r, " REL ");
-            rowb_int(&r, (int32_t)release);
-        }
-        if (fading) {
-            rowb_str(&r, " FADE ");
-            rowb_int(&r, (int32_t)fading);
-        }
+        rowb_str(&r, "V POOL ");
+        rowb_int(&r, (int32_t)u);
+        rowb_str(&r, "/");
+        rowb_int(&r, (int32_t)VDEAD);
         if (peak) {
             rowb_str(&r, " PK ");
             rowb_int(&r, (int32_t)peak);
         }
+        rowb_init(&r2, e, sizeof e);
+        if (release) {
+            rowb_str(&r2, "REL ");
+            rowb_int(&r2, (int32_t)release);
+        }
+        if (fading) {
+            rowb_str(&r2, (r2.n ? " FADE " : "FADE "));
+            rowb_int(&r2, (int32_t)fading);
+        }
         if (steals) {
-            rowb_str(&r, " STL ");
-            rowb_int(&r, (int32_t)steals);
+            rowb_str(&r2, (r2.n ? " STL " : "STL "));
+            rowb_int(&r2, (int32_t)steals);
         }
         if (denied) {                               /* a note that found no voice at all: never a silent steal */
-            rowb_str(&r, " DEN ");
-            rowb_int(&r, (int32_t)denied);
-        }
-        {   /* (FASE 3/8) THE POOL IgtF, beyond the budget row: the slots holding a voice (VDEAD, the inert one,
-             * never counts) against the slots there are. A pool at its top steals on the next note, whatever the
-             * cap says, and this is the figure that says so. */
-            uint32_t u = 0, ps;
-            for (ps = 0; ps < VDEAD; ps++)
-                u += vpool[ps].active ? 1u : 0u;
-            rowb_str(&r, " POOL ");
-            rowb_int(&r, (int32_t)u);
-            rowb_str(&r, "/");
-            rowb_int(&r, (int32_t)VDEAD);
+            rowb_str(&r2, (r2.n ? " DEN " : "DEN "));
+            rowb_int(&r2, (int32_t)denied);
         }
     }
-    cv_text_r(224, 48, &AF_S, b, sounding + 1u >= cap ? T_ACCENT : T_TEXT, T_SURF);
+    cv_text_r(224, 43, &AF_S, b, sounding + 1u >= cap ? T_ACCENT : T_TEXT, T_SURF);
+    if (e[0])
+        cv_text_on(16, 55, &AF_S, e, T_TEXT, T_SURF);
 
     /* Row 5: ACTIVE TRACKS T1..T6 VOICE BLOCKS (a muted track reads dim, a sounding one accent). (v1.5.23) The block
      * was one colour for "any voice", so a part holding a chord and a part whose chord had already been let go read
@@ -2476,11 +2476,11 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
                 else
                     tr++;
             }
-        cv_text(tx, 64, &AF_S, tb, live ? T_DIM : T_LINE);
-        cv_rrect(tx + 16, 64, 14, 10, 2,
+        cv_text(tx, 68, &AF_S, tb, live ? T_DIM : T_LINE);
+        cv_rrect(tx + 16, 68, 14, 10, 2,
                  tg ? T_ACCENT : tr ? T_THEME : live && !trk[i].p[P_MUTE] ? T_RAISE : T_LINE, T_SURF);
         if (tr)
-            cv_rect(tx + 16, 75, (int32_t)(tr > 14u ? 14u : tr), 1, T_MID);
+            cv_rect(tx + 16, 79, (int32_t)(tr > 14u ? 14u : tr), 1, T_MID);
     }
 
     /* Row 6: the sequencer's real position (seq.c seq_src: the step the selected part plays now) */
