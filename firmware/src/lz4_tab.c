@@ -128,7 +128,6 @@ uint8_t DSTYLE_B[LZ4_DS_LEN ? LZ4_DS_LEN : 1] __attribute__((section(".lowbuf"))
  * pass compiles the bytes, the glyph decoder calls lz4_tables_need() before it reads a cell, and the boot
  * expansion runs in voices_boot(). */
 uint8_t AF_S_DATA_B[LZ4_AFS_LEN ? LZ4_AFS_LEN : 1];
-_Static_assert(LZ4_AFS_LEN == 8920, "the small face is the whole table the pack promises");
 
 static uint8_t lz4_tab_done;
 

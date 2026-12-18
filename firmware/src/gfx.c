@@ -3,7 +3,7 @@
 /* Small-canvas renderer (no full framebuffer). Draw text/lines into
  * an off-screen strip, then blit it in one DMA transfer. Pixels are stored
  * byte-swapped (the panel takes RGB565 big-endian).
- * Text and icons are 4-bit alpha bitmaps made at build time (tools/gen_aa_font.py: Inter Tight;
+ * Text and icons are 4-bit alpha bitmaps made at build time (tools/gen_aa_font.py: Space Grotesk, flat without any relief;
  * tools/gen_aa_icons.py: Fukiai). A glyph is trimmed to its ink box, advances are in 1/16 px, and
  * each glyph is rasterised at 1 << psh horizontal phases (S M 4, L 2: drawn at a pen of +0, +1/4 .. px);
  * cv_text takes the phase that puts it within a phase step of its true place. Blending uses a 16-entry
@@ -1125,11 +1125,6 @@ static const uint8_t CURVE_LIGHT[16] = {0, 12, 27, 42, 58, 75, 91, 109, 126, 144
  * changes is how solid the strokes are: an edge that was a quarter covered is three quarters now, so the stems gain
  * the column that a second weight in flash would have paid for in XIP. The 15 nibble a stem already is stays 255. */
 static const uint8_t CURVE_BOLD[16] = {0, 62, 96, 126, 152, 175, 195, 212, 227, 240, 250, 255, 255, 255, 255, 255};
-/* (FASE 5) THE RELIEF PASSES ARE CUT, NOT BLURRED. The old 3D face drew the shadow and crest with the same
- * antialiased ramp as the face, so the three soft copies overlapped into a halo around every glyph. The depth
- * passes take this hard curve instead: coverage below a third is dropped and the rest is solid ink, so the
- * shadow and the lit top edge are one crisp pixel wide and the face stays the only antialiased pass. */
-static const uint8_t CURVE_HARD[16] = {0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
 /* (1.5.28) SIX WAS TOO SMALL FOR A SCREEN. The sweep counts what a frame rebuilds, and a page with four knob
  * cards, a value, a unit, a label and an accent asks for 10 to 17 distinct (ink, ground, heat, curve) pairs:
  * with six slots the one a glyph needed next had already been evicted, so the same ramps were built again and
@@ -1137,7 +1132,7 @@ static const uint8_t CURVE_HARD[16] = {0, 0, 0, 0, 255, 255, 255, 255, 255, 255,
  * remember them: 20 slots are 760 B of the 11 KiB of RAM the linker leaves free, and no byte of XIP (the
  * modulo is a constant). Output is untouched by construction -- a cache hit returns the very array a rebuild
  * would have written, which is what the golden renders check. */
-#define NRAMP 43u                                         /* (FASE 5/6) 43 slots: FX asks 41 normal + its transient depth passes */
+#define NRAMP 43u                                         /* (FASE 5/6) 43 slots */
 /* (2.39.0) 20 WAS TOO SMALL ONCE THE GLYPH WAS PAINTED. The three bands of an icon (icons.c cv_icon_bands) ask
  * for three ramps per (ink, ground) pair -- the lit top, the body and the foot -- where the flat pass asked for
  * one, and PRESETS and MIXER went from 17 to 22 pairs: the sweep found the cache thrashing (2 findings, 22
@@ -1153,7 +1148,6 @@ static struct {
     uint8_t next, n, bold[NRAMP];                 /* (1.2.6) which curve built it: see CURVE_BOLD */
 } rc;
 static uint8_t cv_bold;                          /* (1.2.6) the next text is the bold pass */
-static uint8_t cv_hard;                          /* (FASE 5) the next text is a depth pass: crisp, no halo */
 
 /* (Solar Heat) ramp(fg, bg, 0) is the plain ink ramp text and graphs use. ramp(fg, bg, hot) is the icons':
  * the levels that are nearly transparent carry an ink pulled towards `hot` -- the palette's heat -- and the
@@ -1162,13 +1156,13 @@ static uint8_t cv_hard;                          /* (FASE 5) the next text is a 
 static const uint16_t *ramp(uint16_t fg, uint16_t bg, uint16_t hot)
 {
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
-    const uint8_t *cv = cv_hard ? CURVE_HARD : cv_bold ? CURVE_BOLD : ux.light ? CURVE_LIGHT : CURVE_DARK;
+    const uint8_t *cv = cv_bold ? CURVE_BOLD : ux.light ? CURVE_LIGHT : CURVE_DARK;
     /* (v3.3.40) THE CURVE IS PART OF THE KEY. The lookup compared (fg, bg, hot, bold) and the ramp is built from
      * CURVE_BOLD, CURVE_LIGHT or CURVE_DARK: a page that flips ux.light between two texts of the same pair could
      * be handed the other curve's ramp, and which one it got depended on whether the slot was still in the cache
      * -- the EDIT page's 12/8 frame painted one glyph differently with 26 slots and with 40. The key carries the
      * curve now, so a ramp is only ever reused by the curve that built it. */
-    const uint8_t ckey = (uint8_t)(cv_bold | (ux.light ? 2u : 0u) | (cv_hard ? 4u : 0u));
+    const uint8_t ckey = (uint8_t)(cv_bold | (ux.light ? 2u : 0u));
     uint32_t i, a, k;
     uint16_t *v;
     if (fg == bg)                                /* MONO: DIM on a RAISE well (one grey): black, recessed */
@@ -1747,19 +1741,7 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
 static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
                             uint32_t flags, int silent)
 {
-    uint16_t hard[16];
-    const uint16_t *rv;
-    int32_t b[4], pen;
-    if (cv_hard) {                                  /* (FASE 5/7) the hard depth curve is two colours: no cache slot */
-        uint16_t lo = swap16(bg), hi = swap16(fg);
-        uint32_t i;
-        for (i = 0; i < 4u; i++) hard[i] = lo;
-        for (; i < 16u; i++) hard[i] = hi;
-        rv = hard;
-    } else {
-        rv = ramp(fg, bg, 0);
-    }
-    pen = text_run(x, y, f, s, rv, b);
+    int32_t b[4], pen = text_run(x, y, f, s, ramp(fg, bg, 0), b);
     if (GFX_HOOKS && !silent && b[2] > b[0]) {
         int32_t y0 = b[1], y1 = b[3];
         if (b[0] < 0 || b[2] > (int32_t)cv_w || y0 + cv_oy < cv_cy0 || y1 + cv_oy > cv_cy1)
@@ -1775,40 +1757,12 @@ static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char 
     (void)flags;
     return x + ((pen + 8) >> 4);
 }
-/* (FASE 2 TIPOGRAFÍA) THE QUANTUM 3D FACE. One helper, three passes of the same glyphs, no new atlas and no new
- * table: the crest (the strokes one row up, mixed 45 % towards the palette's text colour), the shadow (one step
- * down and right, mixed 22 % towards the face, so it is depth and never a dark halo), and the face itself at the
- * pen the caller asked for. The two extra passes are quiet: their ink box is the face's, so the alignment lint
- * reads every text once (GFX_HOOK_TEXT counts a word, not its relief).
- * The crest is for the M and L faces -- the titles and the engine names -- because a 12 px word is nine rows of
- * ink and one row of light above it turns into a smear; the S face keeps the shadow alone, which is what makes a
- * label sit on a gradient instead of floating over it. A face drawn twice is the cost: measured, see
- * docs/TIPOGRAFIA_3D_2026-12-09.md. */
-/* (measured) THE RELIEF IS ONE COPY AND TWO RULES. cv_text_flags is inlined at every call site, so glyph runs
- * written inside it were copied into every page that draws an M word: the AC791N build's fx + slicer window went
- * 88 B over its own cap with the drawing unchanged. The passes are a function, so a carrying site holds a call.
- * The shadow is for the M and L faces (values, names, titles); the crest, the row of light, for the L face only,
- * because a 12-15 px word is nine to eleven rows of ink and one row of light over it smears. The S labels stay
- * flat: that is the half of the hierarchy that recedes, and it keeps the frame cost down (HOST --cost: the first
- * build with a shadow on every 12 px word cost +22 % on HOME and +32 % on MIXER). */
-static __attribute__((noinline)) void cv_text_depth(int32_t x, int32_t y, const aafont_t *f, const char *s,
-                                                    uint16_t fg, uint16_t bg)
-{
-    cv_hard = 1;
-    cv_text_face(x + 1, y + 1, f, s, ux_mix(fg, bg, 72), bg, 0, 1);
-    if (f->h >= 26)                                  /* the L face gets a second, darker extrusion step */
-        cv_text_face(x + 1, y + 2, f, s, ux_mix(fg, bg, 86), bg, 0, 1);
-    cv_text_face(x, y - 1, f, s, ux_mix(fg, ux.text, 55), bg, 0, 1);
-    cv_hard = 0;
-}
 /* (measured) .. AND THE WRAPPER IS ONE COPY TOO. Inlined, each call site carried the branch and the call, and the
  * fx + slicer window -- which files fx.c, slicer.c and pfx.c own -- went 172 B over the size it had before this
  * phase with not one line of those files changed. A site now pays one call, and every module keeps its room. */
 static __attribute__((noinline)) int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s,
                                                        uint16_t fg, uint16_t bg, uint32_t flags)
 {
-    if (f->h >= 15)
-        cv_text_depth(x, y, f, s, fg, bg);
     return cv_text_face(x, y, f, s, fg, bg, flags, 0);
 }
 static int32_t cv_text_on(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
@@ -1943,25 +1897,13 @@ static int text_fit(char *d, uint32_t n, const char *s, const aafont_t *f, int32
 }
 /* text in maxw px, ellipsised when it is longer: a label or a value should always fit (the host
  * layout lint reports a cut one), free text (cv_free_text: a preset name, a message) may be cut */
-/* (FASE 1/2, 2026-12-14) A TITLE IN RELIEF, IN THE 12 px FACE TOO. cv_text_depth gives the relief to the M and L
- * faces and leaves the S words flat on purpose: most of them are labels and the frame cannot pay a shadow on every
- * 12 px run (+22 % on HOME, +32 % on MIXER, measured). A page's own name and the engine's name in the footer are the
- * two S words that say where you are, and they get the same two passes the tall faces use: the shadow one pixel to
- * the right and down, mixed 78 % toward the background, and the crest one row above the ink, mixed toward the text's
- * bright end. Three faces drawn, one call site each, so the cost is the two titles of a frame and not the page.
- * `maxw` cuts with the ellipsis when it is positive, as cv_text_fit does; 0 draws the string whole. */
+/* (v3.4.51) Page and footer titles in the small face, flat: the old relief passes made 12 px words
+ * unreadable. `maxw` cuts with the ellipsis when it is positive; 0 draws the string whole. */
 static __attribute__((noinline)) int32_t title_3d(int32_t x, int32_t y, const aafont_t *f, const char *s,
                                                   uint16_t fg, uint16_t bg, int32_t maxw)
 {
     char b[32];
-    if (maxw > 0)
-        text_fit(b, sizeof b, s, f, maxw);
-    else
-        str_cpy(b, s, sizeof b);
-    cv_hard = 1;
-    cv_text_face(x + 1, y + 1, f, b, ux_mix(fg, bg, 72), bg, 0, 1);       /* the shadow, one crisp pixel */
-    cv_text_face(x, y - 1, f, b, ux_mix(fg, ux.text, 55), bg, 0, 1);      /* the lit top row */
-    cv_hard = 0;
+    text_fit(b, sizeof b, s, f, maxw > 0 ? maxw : 240);
     return cv_text_face(x, y, f, b, fg, bg, 0, 0);
 }
 

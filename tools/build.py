@@ -133,7 +133,7 @@ def generate():
     # quarter pixel or more leaves 592 of them and pays for the AC791N image's last kilobyte: the glyph bitmaps
     # are untouched (only the two tables and the face's pair count change) and tests/text_spacing_test.py stays
     # inside its 0.25 px rule at 0.239 px worst (--kern-min 5 fails it at 'xe' +0.38 px).
-    cmds = [[tools / "gen_aa_font.py", GEN / "ui_fonts.h", "--preset", "jiant-lab", "--kern-min", "4"],   # (gen_aa_font.UI_PRESET),
+    cmds = [[tools / "gen_aa_font.py", GEN / "ui_fonts.h", "--preset", "space-grotesk", "--kern-min", "4"],   # (gen_aa_font.UI_PRESET),
             [tools / "gen_aa_icons.py", GEN / "ui_icons.h"],
             [tools / "gen_aa_keycaps.py", GEN / "ui_keycaps.h"],
             [tools / "gen_ui_palettes.py", GEN / "ui_palettes.h"],

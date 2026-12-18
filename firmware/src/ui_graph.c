@@ -1878,7 +1878,7 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
             cv_rrect(MX3[m], 82, 76, 39, 5, T_SURF, T_BG);
             ux_ground_rows(MX3[m] + 2, 83, 72, 37, 22, 62, 10, 45, 83, 119, 100);   /* (1.2.6) the bottom row too */
             cv_icon_on(MX3[m] + 4, 83, 12, IC[m], T_MID, ux_ground_at(0, 37, 10, 45));
-            cv_text_on(MX3[m] + 19, 83, &AF_S, NM[m], T_DIM, ux_ground_at(0, 37, 10, 45));
+            cv_text_on(MX3[m] + 19, 81, &AF_S, NM[m], T_DIM, ux_ground_at(0, 37, 10, 45));
             cv_rect(MX3[m] + 4, 108, 68, 9, T_BG);        /* the bar's track, under the value */
         }
         /* EQ: its mode (N_EQMODE) and where the gain sits, from the centre out */
@@ -2232,27 +2232,27 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             int32_t x = 10 + (int32_t)i * 25;
             char n[6];
             arp_note_str(n, (int32_t)note);
-            cv_rrect(x, 74, 24, 13, 2, on ? T_ACCENT : T_RAISE, T_SURF);
+            cv_rrect(x, 76, 24, 13, 2, on ? T_ACCENT : T_RAISE, T_SURF);
             /* what the synth is sounding THIS step: the note and the three voices are framed on their chips */
             if (note == (uint32_t)t->arp_note || note == (uint32_t)t->arp_ch[0] ||
                 note == (uint32_t)t->arp_ch[1] || note == (uint32_t)t->arp_ch[2]) {
                 int32_t k;
                 for (k = 0; k < 4; k++) {
                     int32_t v = k & 1;
-                    cv_rect(x + (k == 3 ? 23 : 0), 74 + (k == 1 ? 12 : 0), v ? 1 : 24, v ? 13 : 1, T_TEXT);
+                    cv_rect(x + (k == 3 ? 23 : 0), 76 + (k == 1 ? 12 : 0), v ? 1 : 24, v ? 13 : 1, T_TEXT);
                 }
             }
-            cv_text_in(x, 74 + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
+            cv_text_in(x, 76 + CAP_IN(S, 13), 24, &AF_S, n, on ? T_INK : T_MID, on ? T_ACCENT : T_RAISE);
             /* the clock under the chip: the slot fills as its time runs and the tick is where GATE closes the
              * note. arp_pos and arp_off are the sequencer's own counters, so swing is in them already */
-            cv_rect(x, 87, 24, 2, T_RAISE);
+            cv_rect(x, 89, 24, 2, T_RAISE);
             if (on) {
                 if (gw > 0)
-                    cv_rect(x, 87, gw, 2, T_ACCENT);
+                    cv_rect(x, 89, gw, 2, T_ACCENT);
                 if (t->arp_off) {
                     g = (pos + (int32_t)t->arp_off) * 24 / per;
                     if (g < 24)
-                        cv_rect(x + g, 87, 1, 4, T_TEXT);
+                        cv_rect(x + g, 89, 1, 4, T_TEXT);
                 }
             }
         }
@@ -2268,8 +2268,8 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             kmask |= 1u << (list[i] % 12u);
         if (t->arp_note)
             ksel = 1u << ((uint32_t)t->arp_note % 12u);
-        cv_rect(10, 90, 220, 1, ux_mix(T_BG, T_TEXT, 26));      /* the bed's own foot */
-        scl_keys(t, 12, 93, 216, 19, kmask, kroot, ksel, 1);
+        cv_rect(10, 92, 220, 1, ux_mix(T_BG, T_TEXT, 26));      /* the bed's own foot */
+        scl_keys(t, 12, 95, 216, 19, kmask, kroot, ksel, 1);
     }
     /* the counter: the playhead's place out of the list's length; a mode whose pick cannot be known ahead of
      * time says so instead of inventing a place */
@@ -2411,7 +2411,7 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
     /* Row 4: POLYPHONY, told apart: what holds a note, what is ringing out, what the allocator is fading, the peak
      * since the screen was opened, and how many voices it has taken. (FASE 2, #107: the old figure was a single
      * count sampled at the UI's frame, so a release read as a voice and a peak between two frames was invisible.) */
-    cv_text(16, 50, &AF_S, "POLYPHONY", T_MID);
+    cv_text(16, 48, &AF_S, "POLYPHONY", T_MID);
     cap = voice_budget();                           /* (v1.5.13) the cap in force, not the pool's size: LOAD ECO
                                                      * shares 6 voices between the parts and this row printed 12
                                                      * anyway, which is the figure a player compares a chord to */
@@ -2454,7 +2454,7 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
             rowb_int(&r, (int32_t)VDEAD);
         }
     }
-    cv_text_r(224, 50, &AF_S, b, sounding + 1u >= cap ? T_ACCENT : T_TEXT, T_SURF);
+    cv_text_r(224, 48, &AF_S, b, sounding + 1u >= cap ? T_ACCENT : T_TEXT, T_SURF);
 
     /* Row 5: ACTIVE TRACKS T1..T6 VOICE BLOCKS (a muted track reads dim, a sounding one accent). (v1.5.23) The block
      * was one colour for "any voice", so a part holding a chord and a part whose chord had already been let go read
@@ -2502,7 +2502,7 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
 
     /* Row 7: the three FX returns (fx.c fx_vu[3..5], the buses' measured peaks) and the blocks that missed
      * their deadline with the voices shed for them. A bus that has never returned anything is a dash, not a 0. */
-    cv_text(16, 92, &AF_S, "FX RET", T_MID);
+    cv_text(16, 90, &AF_S, "FX RET", T_MID);
     {
         rowb_t r;
         rowb_init(&r, b, sizeof b);
@@ -2519,7 +2519,7 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
         rowb_str(&r, "/");
         rowb_int(&r, (int32_t)load_diag.shed);
     }
-    cv_text_r(224, 92, &AF_S, b, load_diag.late || load_diag.shed ? T_ACCENT : T_TEXT, T_SURF);
+    cv_text_r(224, 90, &AF_S, b, load_diag.late || load_diag.shed ? T_ACCENT : T_TEXT, T_SURF);
 }
 
 /* (FASE 8) MACROS page: the project's four macros (mod.c macro_v) -- the matrix's sources M1..M4 -- as a value
@@ -2563,7 +2563,7 @@ static __attribute__((noinline)) void graph_macros (const track_t *gt, uint16_t 
             if (cx + w > 232)
                 break;
             cv_rrect(cx, y + 7, w, 13, 3, hot ? T_RAISE : T_KEY, T_SURF);
-            cv_text_on(cx + 4, y + 8, &AF_S, r[k], T_INK, hot ? T_RAISE : T_KEY);
+            cv_text_on(cx + 4, y + 7, &AF_S, r[k], T_INK, hot ? T_RAISE : T_KEY);
         }
     }
 }
@@ -6389,7 +6389,7 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
     {
         char rb[26];
         int32_t g = clamp((int32_t)song.g[G_DTIME], 0, (int32_t)GP[G_DTIME].max);
-        int32_t yb = graph_ht >= 100 ? graph_ht + 8 : graph_ht - 12;   /* (v3.4.41) legend below the room, not on its floor */
+        int32_t yb = graph_ht >= 100 ? graph_ht + 6 : graph_ht - 12;   /* (v3.4.41) legend below the room, not on its floor */
         cv_rect(x0, graph_ht - 15, vx - x0, 1, ux_mix(T_BG, T_MID, 20));
         str_cpy(rb, g < DT_FREE ? "SYNC " : "FREE ", sizeof rb);
         str_cat(rb, sizeof rb, N_DTIME[g]);
@@ -6780,6 +6780,7 @@ static __attribute__((noinline)) void draw_graph(void)
                             graph_lofi(t, c);            /* CHIP: the chip panel and T.CLK */
                         break;
                     case ENGI_FM6:
+                        cv_oy = GOY;
                         graph_fm6(t, c, 6u);             /* EDIT 1 and 2 */
                         break;
                     case ENGI_DRUM:

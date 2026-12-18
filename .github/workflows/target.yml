@@ -220,11 +220,9 @@ jobs:
           # (run 50091366260, target build); el siguiente commit de cierre afina el numero si el LTO
           # lo mueve.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=1184 --allow-growth "fx + slicer=54" \
-            --allow-growth "graph (the pages)=883" --allow-growth "core + unattributed=24" \
-            --allow-growth "ui (the rest)=210" --allow-growth LOWBUF=1984 \
-            --allow-growth "engines=842" --allow-growth "graph + sequencer=16" --allow-growth "storage + ota=26" \
-            --allow-growth "voice + mod=40" --allow-growth "usb + midi=22"
+            --allow-growth XIP=876 --allow-growth "fx + slicer=16" \
+            --allow-growth "graph (the pages)=764" --allow-growth "core + unattributed=12" \
+            --allow-growth "engines=842" --allow-growth "voice + mod=40"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66

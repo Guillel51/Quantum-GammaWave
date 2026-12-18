@@ -964,7 +964,7 @@ static void lcell(int32_t x, int32_t y, int32_t h, const char *note, uint32_t ic
         }
         /* The 18 px PUNCH-IN pads use direct drawing: cv_text_r's measured width was not reliable in the
          * WebAssembly build (the labels vanished there while the same code was correct on the host). */
-        cv_text_on(note ? x + 22 : x + 10, y + 3, &AF_S, name, ink, fill);
+        cv_text_on(note ? x + 22 : x + (lc_w - text_w(&AF_S, name)) / 2, y + 3, &AF_S, name, ink, fill);
     } else {
         /* (QG-1 stage 3) a hook declares the box for the item drawn next: one declared for an icon that is not
          * there was paired with whatever came after (a cell 23 px below), a false finding */
@@ -1020,10 +1020,10 @@ static const char *const FX_BLACK[5] = {"VIB", "TGT", "GATE", "RTRG", "DIVE"};
 #define FX_BLACK_LABEL_H FX_BLACK_H
 static void fx_vtext(int32_t x, int32_t w, int32_t y, int32_t h, const char *s, uint16_t ink, uint16_t fill)
 {
-    int32_t n = (int32_t)str_len(s), top = y + (h - n * 10) / 2;
+    int32_t n = (int32_t)str_len(s), top = y + (h - n * 12) / 2;
     uint32_t i;
     for (i = 0; i < (uint32_t)n; i++) {
-        int32_t ly = top + (int32_t)i * 10;
+        int32_t ly = top + (int32_t)i * 12;
         char c[2] = {s[i], 0};
         cv_text_on(x + (w - text_w(&AF_S, c)) / 2, ly, &AF_S, c, ink, fill);
     }

@@ -79,9 +79,10 @@ the font files themselves are not part of a package.
 
 | File(s) | Author | Licence | Text in the tree | Used by |
 |---|---|---|---|---|
-| `assets/fonts/ChakraPetch-{Bold,Medium,SemiBold}.ttf` | The Chakra Petch Project Authors | SIL OFL 1.1 | `LICENSES/OFL-ChakraPetch.txt`, `assets/fonts/OFL-ChakraPetch.txt` | the UI's labels (rasterised) |
-| `assets/fonts/IBMPlexMono-SemiBold.ttf` | IBM Corp. | SIL OFL 1.1 | `LICENSES/OFL-IBMPlexMono.txt` | the UI's values (rasterised) |
-| `assets/fonts/Michroma-Regular.ttf` | The Michroma Project Authors | SIL OFL 1.1 | `LICENSES/OFL-Michroma.txt` | big titles (rasterised) |
+| `assets/fonts/SpaceGrotesk[wght].ttf` | The Space Grotesk Project Authors | SIL OFL 1.1 | `LICENSES/OFL-SpaceGrotesk.txt`, `assets/fonts/OFL-SpaceGrotesk.txt` | the UI's labels, values and titles (rasterised, preset `space-grotesk`) |
+| `assets/fonts/ChakraPetch-{Bold,Medium,SemiBold}.ttf` | The Chakra Petch Project Authors | SIL OFL 1.1 | `LICENSES/OFL-ChakraPetch.txt`, `assets/fonts/OFL-ChakraPetch.txt` | earlier UI preset and landing/banner art |
+| `assets/fonts/IBMPlexMono-SemiBold.ttf` | IBM Corp. | SIL OFL 1.1 | `LICENSES/OFL-IBMPlexMono.txt` | earlier UI preset and landing/banner art |
+| `assets/fonts/Michroma-Regular.ttf` | The Michroma Project Authors | SIL OFL 1.1 | `LICENSES/OFL-Michroma.txt` | earlier UI preset and artwork |
 | `assets/fonts/InterTight[wght].ttf` | The Inter Project Authors | SIL OFL 1.1 | `LICENSES/OFL-InterTight.txt`, `assets/fonts/OFL.txt` | the `inter-tight` preset (rasterised) |
 | `web/emu/fonts/DotGothic16-subset.woff` | The DotGothic16 Project Authors | SIL OFL 1.1 | `LICENSES/OFL-DotGothic16.txt`, `web/emu/fonts/OFL.txt` | the browser emulator's knob labels (served with its page) |
 | `web/fukiai.ttf` | Leo Kuroshita / Hügelton Instruments | MIT | `LICENSES/MIT-Fukiai.txt`, `web/FUKIAI-LICENSE.txt` | the firmware's icons (`tools/gen_aa_icons.py`) and the web editor's |
