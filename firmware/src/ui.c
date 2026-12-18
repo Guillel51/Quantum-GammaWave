@@ -2130,7 +2130,6 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
     int32_t mode = cur_page()->id[0] == P_X0 ? 2 : cur_page()->id[0] == P_E4 ? 1 : 0;
     int32_t x0 = PANEL_X0 + 4, x1 = 228, i, k;
     char b[24];
-    cv_text(PANEL_X0 + 2, 3, &AF_S, "WTABLE", T_TEXT);
     b[0] = 0;
     if (!mode) {
         int32_t morph = p127(t->p[P_E0]), q = morph * 7, cur = q / 127, fx = q % 127;
@@ -2159,9 +2158,7 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
         cv_rect(x0 + q * (x1 - x0) / 889, 91, 2, 10, T_ACCENT);
         for (i = 0; i < 8; i++)
             cv_rect(x0 + i * bw + 1, 94, bw - 3, 6, i == cur ? c : i == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
-        cv_text(14, 104, &AF_S, det ? "MORPH DET" : "MORPH", det ? T_TEXT : T_MID);
         cv_text(110, 104, &AF_S, uni ? "UNI 2V" : "UNI 1V", uni ? T_THEME : T_DIM);
-        cv_text(180, 104, &AF_S, sub ? "SUB" : "-", sub ? T_TEXT : T_DIM);
         return;
     }
     cv_text_r(228, 3, &AF_S, mode == 1 ? "TONE" : "CHAR", T_MID, T_SURF);
@@ -2191,9 +2188,6 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
             int32_t px = (int32_t)((fm1_ms / 3u) % 1000u) * (w - 1) / 1000;
             cv_rect(x0 + px - 1, base - wt_tone_samp(&a, px) * raw / 32767 - 1, 3, 3, T_ACCENT);
         }
-        cv_text(14, 88, &AF_S, "CUT  RES", T_TEXT);
-        cv_text(118, 88, &AF_S, "HARM", harm != 64 ? T_TEXT : T_DIM);
-        cv_text(14, 102, &AF_S, "DRIVE", drv ? T_TEXT : T_DIM);
     } else {
         static const char *const WTM[4] = {"SINE", "KNEE", "HOLD", "X2"};
         wchr_t a;
@@ -2223,9 +2217,7 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
         cv_rect(x0, 60, x1 - x0, 1, ux_mix(T_BG, T_TEXT, 24));
         gw_plot(wt_chr_samp, &a, wt_chrq_samp, &gp, x0, xw, 60, 34, 60, c, ux_mix(T_BG, c, 40),
                 ux_mix(T_SURF, T_ACCENT, 55));
-        cv_text(14, 104, &AF_S, "WARP", warp ? T_TEXT : T_DIM);
         cv_text(82, 104, &AF_S, "POSMOD", pos ? T_THEME : T_DIM);
-        cv_text(172, 104, &AF_S, "FOLD", fold ? T_TEXT : T_DIM);
     }
 }
 
