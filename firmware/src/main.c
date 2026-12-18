@@ -115,96 +115,13 @@ uint32_t fm1_top_stack_used(void)
     return s;
 }
 
-/* (FASE 3/9) THE RED SCREEN, IN TWO PAGES AND IN WORDS.
- *
- * It printed five bare words (vec, pc, emu, dbg, rets) and rebooted after 4 s. Nobody could tell a stack
- * overflow from an invalid read without the AC791N's bit tables, the branch trace the record already
- * carried was never shown, and nothing said which core, where the main loop was or how much stack the run
- * had used. Now page 1 names the cause and prints the facts, page 2 the trace, and both stay 3.5 s. The
- * colours, the title and the fact that it ends in a reset do not change: a fault is never drawn as normal
- * operation. The same decoding feeds the console (`crash`) and tests/crash_report_test.c (crash_info.h). */
-static char *ap(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
-static char *apx(char *d, uint32_t v)
-{
-    uint32_t i;
-    for (i = 0; i < 8u; i++)
-        *d++ = "0123456789ABCDEF"[(v >> (28u - 4u * i)) & 15u];
-    *d = 0;
-    return d;
-}
-static char *api(char *d, int32_t v) { char t[12]; fmt_int(t, v); return ap(d, t); }
-/* (v3.4.13) ONE WRITER FOR A LABEL AND ITS VALUE. Every row of the report is a label and one number, in hex or in
- * decimal, and each row spelled the two calls out: `d = ap(b, "LABEL "); d = apx(d, v);`. The bytes are the same
- * figure written once. Nothing about the lines changes: same labels, same digits, same rows. */
-#define CR_HEX 0u
-#define CR_DEC 1u
-static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
-{
-    d = ap(d, label);
-    return kind == CR_DEC ? api(d, (int32_t)v) : apx(d, v);
-}
+/* (FASE 3/9, FASE 10) THE RED SCREEN LIVES IN ui_dxb_crash.c (pages budget); this file keeps its hold and reset. */
 static void crash_hold(uint32_t ms)
 {
     uint32_t t0 = fm1_ticks();
     while ((uint32_t)(fm1_ticks() - t0) < ms * 1000u * FM1_TICKS_PER_US)
         ;
 }
-/* (v3.4.5) ONE WAY TO DRAW A REPORT LINE, so the report pays for the call and not for seven arguments at every
- * line: every row printed the same box (0, y, 240, AF_S, the ink and the background) and each one carried its own
- * materialisation of those constants in `core + unattributed`, the module with the least room.
- * noinline on purpose: this is the crash page, drawn before a reset, so a call costs nothing and the shared body
- * is what buys the bytes (measured in the target build, not on the host). */
-static void crl(char *b, uint32_t y) __attribute__((noinline));
-static void crl(char *b, uint32_t y)
-{
-    draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
-}
-/* (2026-12-13) ONE PAGE, NOT TWO. The second page (BRANCH TRACE: the four ETM windows, PC/RETS, PAGE/HOME,
- * PSR/ICFG and the last four breadcrumbs) is gone. `core + unattributed` keeps 80 B of its cap and this is the
- * most expensive screen in the module; the reset already prints nothing else, and the same post-mortem survives
- * where it is read: `crash` on the console prints the cause, the vector, the stack and the evt ring from
- * crash_info.h (console.c, con_crash), and tests/crash_trace_test.c checks that ring on the host. What the unit
- * loses is the second photo, not the data. */
-static void crash_page(const fm1_crash_t *c)
-{
-    char b[64];
-    char *d;
-    uint32_t y = 6u;
-    lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
-    /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
-     * any ELF: the addresses fell between instructions of the one CI built, so the firmware on the unit was not that
-     * one, and there was no way to tell from the photo which one it was. FELUCCA_VERSION is already in the image (the
-     * splash prints it), so naming it here costs one ap() and no new string: the title of page 1 now carries it, and
-     * `crash` on the console prints the same title. */
-    d = ap(b, "CRASH " FELUCCA_VERSION);
-    draw_text_line(0, 4, 240, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 1);
-    y = 28u;
-    {
-        /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page
-         * has one line here and the console says the same word. */
-        d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
-        crl(b, y); y += 18u;
-        d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
-        crl(b, y); y += 18u;
-        d = af(b, "CORE ", cr_core(c), CR_DEC); d = af(d, "  STAGE ", c->stage, CR_DEC);
-        d = af(d, "  PAGE ", c->page, CR_DEC);
-        crl(b, y); y += 18u;
-        d = af(b, "PC   ", c->pc, CR_HEX); d = ap(d, " "); ap(d, cr_pc_region(c->pc));
-        crl(b, y); y += 18u;
-        af(b, "RETS ", c->rets, CR_HEX);
-        crl(b, y); y += 18u;
-        af(b, "SP   ", c->sp, CR_HEX);
-        crl(b, y); y += 18u;
-        /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
-         * and the two facts belong together -- this run, ended by this reset. */
-        d = af(b, "ID", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
-        crl(b, y); y += 18u;
-        d = af(b, "STK ", c->stk_used, CR_DEC); d = af(d, " ENG ", cr_ic_eng(c->icfg), CR_DEC);
-        d = af(d, " AUD ", cr_ic_lost(c->icfg), CR_DEC);
-        crl(b, y); y += 18u;
-    }
-}
-
 static void fm1_fault(const fm1_crash_t *c)
 {
 #if FELUCCA_DUAL_CORE

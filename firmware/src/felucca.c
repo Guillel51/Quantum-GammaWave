@@ -173,4 +173,5 @@
 #include "console.c"
 #endif
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
+#include "ui_dxb_crash.c"     /* (FASE 10) red screen writers/page: charged to the pages budget */
 #include "main.c"

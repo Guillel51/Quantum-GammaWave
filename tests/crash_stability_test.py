@@ -26,6 +26,7 @@ def main():
     irq = read("firmware/hal/fm1_irq.h")
     stack = read("firmware/hal/fm1_stack.h")
     main_c = read("firmware/src/main.c")
+    crash_c = read("firmware/src/ui_dxb_crash.c")
     info = read("firmware/src/crash_info.h")
     crash_h = read("firmware/hal/fm1_crash.h")
 
@@ -68,10 +69,10 @@ def main():
         bad += 1
 
     # The report stays one page with a bounded set of crl rows and no self-call.
-    if re.search(r"static void crl\([^)]*\)\s*\{\s*crl\(", main_c, re.S):
+    if re.search(r"static void crl\([^)]*\)\s*\{\s*crl\(", crash_c, re.S):
         print("crash stability: crl recurses")
         bad += 1
-    body = re.search(r"static void crash_page\(.*?\n\}", main_c, re.S)
+    body = re.search(r"static void crash_page\(.*?\n\}", crash_c, re.S)
     rows = len(re.findall(r"crl\(b, y\)", body.group(0))) if body else 0
     if rows < 7 or rows > 12:
         print("crash stability: crash_page row count %d outside 7..12" % rows)
