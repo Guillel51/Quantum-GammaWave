@@ -1,3 +1,7 @@
+## v3.4.53 — v3.4.53: recursos criticos con margen, splash restaurado, header 17 px (elementos 1 px abajo), bateria cargando en zigzag, GLO/MONITOR sin solapes, SCL TUNE 6 px mas abajo, MASTER EQ dentro de sus cuadros y release/instalador/emulador actualizados
+
+v3.4.53: recursos criticos con margen, splash restaurado, header 17 px (elementos 1 px abajo), bateria cargando en zigzag, GLO/MONITOR sin solapes, SCL TUNE 6 px mas abajo, MASTER EQ dentro de sus cuadros y release/instalador/emulador actualizados
+
 ## v3.4.52 — recorte de 2 438 B en graph (the pages) sin cambiar píxeles: helpers de tinta compartidos (bg_mix, bg_tint, surf_tint y tint_text/tint_bg/tint_surf/tint_acc) y cuerpo de planetas común gw_sys_body en ui_being.c, ui_tech.c y ui_graph.c.
 
 recorte de 2 438 B en graph (the pages) sin cambiar píxeles: helpers de tinta compartidos (bg_mix, bg_tint, surf_tint y tint_text/tint_bg/tint_surf/tint_acc) y cuerpo de planetas común gw_sys_body en ui_being.c, ui_tech.c y ui_graph.c.
