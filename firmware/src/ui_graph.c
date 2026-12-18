@@ -3674,6 +3674,10 @@ static const uint16_t WH_EXP8[32] = {
 /* BARS: the nine drawbars. Each its well, its body with gradient and lit top, its 0..8 digit, its footage,
  * the group the three offsets act on and the percussive strike over the bar it hits; the registration's
  * waveform under them. */
+static __attribute__((noinline)) uint32_t wh_adv(int32_t rot)
+{
+    return fm1_ms * (rot == 2 ? 28700000u : 3436000u);
+}
 static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
 {
     int32_t k, base = 78, x0 = 16, pitch = 24, g[9], hot = ui.hot_t && cur_page()->id[0] == P_E0;
@@ -3709,7 +3713,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
         }
     } }
     if (rot) {
-        int32_t px = 14 + (int32_t)((fm1_ms * (rot == 2 ? 28700000u : 3436000u)) >> 24) * 212 / 256;
+        int32_t px = 14 + (int32_t)(wh_adv(rot) >> 24) * 212 / 256;
         cv_rect(px, 35, 1, 44, ux_mix(T_BG, T_ACCENT, 60));
     }
     wh_wave(g, ux_mix(c, T_TEXT, 30));
@@ -3765,7 +3769,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
         } }
     }
     {   /* the rotor: one dial at the DSP speed, its two named speeds and the three-position track */
-        uint32_t ph = rot ? fm1_ms * (rot == 2 ? 28700000u : 3436000u) : 0x20000000u;
+        uint32_t ph = rot ? wh_adv(rot) : 0x20000000u;
         cv_text_in(180, 20, 50, &AF_S, "ROTOR", T_MID, T_SURF);
         wh_rotor(205, 50, 18, ph, c, rot != 0, rot == 2 ? 8 : rot == 1 ? 4 : 0);
         cv_text(168, 74, &AF_S, "SLOW", rot == 1 ? T_ACCENT : T_DIM);
@@ -3836,7 +3840,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
             cv_rect(px, 107, 9, 6, T_RAISE);
     }
     if (rot)
-        wh_rotor(205, 108, 9, fm1_ms * (rot == 2 ? 28700000u : 3436000u), c, 1, rot == 2 ? 8 : 4);
+        wh_rotor(205, 108, 9, wh_adv(rot), c, 1, rot == 2 ? 8 : 4);
 }
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
@@ -6754,73 +6758,77 @@ static __attribute__((noinline)) void draw_graph(void)
                 graph_master();
                 break;
             }
-            if (pg->scope == SC_ENGINE && en == &ENG_WHEEL)
-                graph_page3(t, c, wh_page_char, wh_page_tone, wh_page_bars);
-            else if (pg->scope == SC_ENGINE && en == &ENG_NOISE) {   /* (FASE 2/3) one page, one picture */
-                cv_oy = 0;
-                if (pg->id[0] == P_E4 || pg->id[0] == P_X0)
-                    graph_noise_tail(t, c, pg->id[0] == P_X0);   /* MOVE: TRK DENSE DRIFT CRUSH, CHAR: BAND EVOL HPF */
-                else
-                    graph_noise(t, c);                           /* SRC: MODE COLOR FREQ PEAK */
-            }
-            else if (pg->scope == SC_TRACK && pg->id[0] == P_LN0 && pg->graph == GR_NONE &&
-                     en == &ENG_ANALOG) {
-                cv_oy = 0;
-                graph_sync(t, c);                    /* (FASE 6/7 bis) ANALOG > SYNC */
-            }
-            else if (pg->scope == SC_ENGINE && eng == ENGI_ADDITIVE)
-                graph_page3(t, c, ag_page_char, ag_page_tone, ag_page_partial);
-            else if (pg->scope == SC_ENGINE && eng == ENGI_LOFI) {
-                cv_oy = 0;
-                if (pg->id[0] == P_E4)
-                    graph_lofi_tone(t, c);               /* (3.3.40) TONE: MOTN VIB BEND MASK, its own four */
-                else if (pg->id[0] == P_X0)
-                    graph_lofi_chr(t, c);                /* (3.3.40) CHAR: BITS+ and RATE+ */
-                else
-                    graph_lofi(t, c);                    /* CHIP: the chip panel and T.CLK */
-            }
-            else if (pg->scope == SC_ENGINE && eng == ENGI_FM6) graph_fm6(t, c, 6u);   /* EDIT 1 and 2 */
-            else if (pg->scope == SC_ENGINE && eng == ENGI_DRUM) {
-                cv_oy = 0;
-                graph_colony(t, -1);
-            }
-            else if (pg->scope == SC_ENGINE && eng == ENGI_WAVETABLE) {
-                cv_oy = 0;
-                graph_wtable(t, c);                  /* (ETAPA 7/10) the table, not the creature */
-            }
-            else if (pg->scope == SC_ENGINE && en == &ENG_PHASE) {
-                cv_oy = 0;
-                graph_phase(t, c);                   /* (3.6) PHASE's EDIT 1 and EDIT 2 */
-            }
+            cv_oy = 0;
+            if (pg->scope == SC_ENGINE) {
+                switch (eng) {
+                    case ENGI_WHEEL:
+                        graph_page3(t, c, wh_page_char, wh_page_tone, wh_page_bars);
+                        break;
+                    case ENGI_NOISE:                        /* (FASE 2/3) one page, one picture */
+                        if (pg->id[0] == P_E4 || pg->id[0] == P_X0)
+                            graph_noise_tail(t, c, pg->id[0] == P_X0);   /* MOVE: TRK DENSE DRIFT CRUSH, CHAR: BAND EVOL HPF */
+                        else
+                            graph_noise(t, c);                           /* SRC: MODE COLOR FREQ PEAK */
+                        break;
+                    case ENGI_ADDITIVE:
+                        graph_page3(t, c, ag_page_char, ag_page_tone, ag_page_partial);
+                        break;
+                    case ENGI_LOFI:
+                        if (pg->id[0] == P_E4)
+                            graph_lofi_tone(t, c);       /* (3.3.40) TONE: MOTN VIB BEND MASK, its own four */
+                        else if (pg->id[0] == P_X0)
+                            graph_lofi_chr(t, c);        /* (3.3.40) CHAR: BITS+ and RATE+ */
+                        else
+                            graph_lofi(t, c);            /* CHIP: the chip panel and T.CLK */
+                        break;
+                    case ENGI_FM6:
+                        graph_fm6(t, c, 6u);             /* EDIT 1 and 2 */
+                        break;
+                    case ENGI_DRUM:
+                        graph_colony(t, -1);
+                        break;
+                    case ENGI_WAVETABLE:
+                        graph_wtable(t, c);              /* (ETAPA 7/10) the table, not the creature */
+                        break;
+                    case ENGI_PHASE:
+                        graph_phase(t, c);               /* (3.6) PHASE's EDIT 1 and EDIT 2 */
+                        break;
+                    case ENGI_ANALOG:
+                    case ENGI_FORMANT:
+                        /* (FASE 2/2) THE WHOLE EDIT LAYER OF THESE TWO ENGINES, NOT ONLY ITS FIRST PAGE. The
+                         * condition used to be `pg->id[0] == P_E0`: EDIT 2 (ANALOG's CUT/RES/DRIVE/INT, VOICE's
+                         * BUZZ/BREATH/Q/MIX) and CHARACTER matched nothing and fell to the generic scope, two of
+                         * the six pages these engines have showing a drawing that named neither. */
+                        if (eng == ENGI_ANALOG) {
+                            if (pg->id[0] == P_E4) {
+                                cv_oy = GOY;         /* (FASE 6) EDIT 2 uses the shared EQ response */
+                                graph_filter(t, c);
+                            } else if (pg->id[0] == P_X0)
+                                graph_analog_chr(t, c);      /* (3.3.40) CHARACTER: KTR+ and TONE, its own two */
+                            else
+                                graph_analog(t, c);          /* EDIT 1: the oscillator pair */
+                        } else
+                            graph_voice(t, c);               /* (FASE 8) VOICE: VOWL, TONE (BUZZ included) and CHAR */
+                        break;
 #if FELUCCA_FM4
-            else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && eng == ENGI_DIGITAL)
-                graph_fm(t, c);                      /* (OP LEVEL too: the levels on the chart) */
+                    case ENGI_DIGITAL:
+                        graph_fm(t, c);                  /* (OP LEVEL too: the levels on the chart) */
+                        break;
 #endif
-            else if (pg->scope == SC_ENGINE &&
-                     (en == &ENG_ANALOG || en == &ENG_FORMANT)) {
-                /* (FASE 2/2) THE WHOLE EDIT LAYER OF THESE TWO ENGINES, NOT ONLY ITS FIRST PAGE. The condition used
-                 * to be `pg->id[0] == P_E0`: EDIT 2 (ANALOG's CUT/RES/DRIVE/INT, VOICE's BUZZ/BREATH/Q/MIX) and
-                 * CHARACTER matched nothing and fell to the generic scope, two of the six pages these engines have
-                 * showing a drawing that named neither. Each page now gets the one that reads its own knobs. */
-                cv_oy = 0;
-                if (en == &ENG_ANALOG) {
-                    if (pg->id[0] == P_E4) {
-                        cv_oy = GOY;                 /* (FASE 6) EDIT 2 uses the shared EQ response */
-                        graph_filter(t, c);
-                    } else if (pg->id[0] == P_X0)
-                        graph_analog_chr(t, c);      /* (3.3.40) CHARACTER: KTR+ and TONE, its own two */
-                    else
-                        graph_analog(t, c);          /* EDIT 1: the oscillator pair */
-                } else
-                    graph_voice(t, c);               /* (FASE 8) VOICE: VOWL, TONE (BUZZ included) and CHAR */
-            }
-            else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
-                cv_oy = 0;
-                if (!graph_tech(t, pg)) {
-                    /* Every active EDIT page now has its own picture (DRAW and DRAW 2 included, 2026-12-15); the
-                     * scope is the safety floor for a page that reaches here with nothing. */
-                    graph_scope(c);
+                    default:
+                        if (!graph_tech(t, pg))
+                            graph_scope(c);              /* the scope is the safety floor */
+                        break;
                 }
+            } else if (pg->scope == SC_TRACK && pg->id[0] == P_LN0 && pg->graph == GR_NONE && eng == ENGI_ANALOG) {
+                graph_sync(t, c);                        /* (FASE 6/7 bis) ANALOG > SYNC */
+#if FELUCCA_FM4
+            } else if (pg->id[0] == P_FM1_LEVEL && eng == ENGI_DIGITAL) {
+                graph_fm(t, c);                          /* (OP LEVEL too: the levels on the chart) */
+#endif
+            } else {
+                if (!graph_tech(t, pg))
+                    graph_scope(c);
             }
             break;
         }

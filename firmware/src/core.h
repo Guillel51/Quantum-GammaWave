@@ -533,6 +533,10 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_TRIO 6u             /* (JIANT 0.4) folded into ANALOG (analog_from_trio) */
 #define ENGI_WAVETABLE 14u       /* (QG-1 3.0) WAVETABLE (eng_wavetable.c): the morphing table */
 #define ENGI_ADDITIVE 15u        /* (QG-1 1.2.6) ADDITIVE (eng_additive.c): eight partials, per-partial decay */
+#define ENGI_PHASE 2u            /* PHASE (engines.c ENGINES[2]) */
+#define ENGI_FORMANT 5u          /* VOICE / FORMANT (ENGINES[5]) */
+#define ENGI_WHEEL 7u            /* WHEEL (ENGINES[7]) */
+#define ENGI_NOISE 11u           /* NOISE (ENGINES[11]) */
 /* (JIANT) the retired engines: PHYS, and the sample engines SAMPLE GRAIN SLICE (their 123 KB of samples and GRAIN's
  * 27 KB of RAM went to DRUM-X and the effects). Their numbers stay reserved (engines.c ENG_GONE), never offered; a sound
  * of theirs that arrives -- a project, a user preset, the editor -- plays as ANALOG's first preset (SAMPLE's old PERC
