@@ -18,6 +18,14 @@ static uint16_t bg_col(int32_t v)
      * tinted pixels into a gray page (54 of them, one at HOME's star). MONO keeps its black/white. */
     return ux.mono || ux.bw ? ux_gray(ux_luma(c) >> 3) : c;
 }
+static uint16_t bg_mix(int32_t v, int32_t pct) { return ux_mix(T_BG, bg_col(v), pct); }
+static uint16_t bg_tint(uint16_t col, int32_t pct) { return ux_mix(T_BG, col, pct); }
+static uint16_t surf_tint(uint16_t col, int32_t pct) { return ux_mix(T_SURF, col, pct); }
+static uint16_t tint_text(uint16_t col, int32_t pct) { return ux_mix(col, T_TEXT, pct); }
+static uint16_t tint_bg(uint16_t col, int32_t pct) { return ux_mix(col, T_BG, pct); }
+static uint16_t tint_surf(uint16_t col, int32_t pct) { return ux_mix(col, T_SURF, pct); }
+static uint16_t tint_acc(uint16_t col, int32_t pct) { return ux_mix(col, T_ACCENT, pct); }
+
 static int32_t bg_sin(uint32_t ang) { return sine_i(ang << 16); }   /* Q15 */
 /* (3.5) a tone one step deeper, in its own palette's terms: it can only move a channel down, so MENU > PALETTE
  * decides the colour and the visualizer only decides how far the field recedes. Neutral-safe (a gray stays a
@@ -168,9 +176,9 @@ static __attribute__((noinline)) void gw_note_particles(int32_t x0, int32_t y0, 
         ex = p->x + p->size > rgt + 1 ? rgt + 1 : p->x + p->size;
         ey = p->y + p->size > bot + 1 ? bot + 1 : p->y + p->size;
         if (ox >= x0 && ox <= rgt && oy >= top && oy <= bot && (ox != p->x || oy != p->y))
-            cv_line(ox, oy, p->x, p->y, ux_mix(T_BG, p->col, l / 2));
+            cv_line(ox, oy, p->x, p->y, bg_tint( p->col, l / 2));
         if (ex > p->x && ey > p->y)
-            cv_rect(p->x, p->y, ex - p->x, ey - p->y, ux_mix(T_BG, p->col, l));
+            cv_rect(p->x, p->y, ex - p->x, ey - p->y, bg_tint( p->col, l));
         if (adv)
             p->life--;
     }
@@ -256,7 +264,7 @@ static __attribute__((noinline)) void gw_disc(int32_t cx, int32_t cy, int32_t r,
                 cv_rect(cx - inner_span, y, 2 * inner_span + 1, 1, col);
 
             /* Soft antialiased edge pixels on perimeter */
-            uint16_t edge_col = ux.mono ? col : ux_mix(T_SURF, col, 55);
+            uint16_t edge_col = ux.mono ? col : surf_tint( col, 55);
             for (dx = (inner_span >= 0 ? inner_span + 1 : 0); dx <= span; dx++) {
                 if (dx == 0) {
                     cv_pset(cx, y, edge_col);
@@ -503,8 +511,8 @@ static __attribute__((noinline)) void gw_moon(int32_t px, int32_t py, int32_t pr
     int32_t mx = px + (bg_sin(ph + 0x4000u) * rx >> 15);
     int32_t my = py + (bg_sin(ph) * ry >> 15);
     int32_t sp = bg_sin(ph + 0x4000u) >> 15;
-    sys_pset(mx, my, ux_mix(T_BG, bg_col(heat + 50), 150));      /* its lit face */
-    sys_pset(mx + (sp > 0 ? 1 : -1), my, ux_mix(T_BG, bg_col(heat), 70));   /* and the one turning away */
+    sys_pset(mx, my, bg_mix(heat + 50,  150));      /* its lit face */
+    sys_pset(mx + (sp > 0 ? 1 : -1), my, bg_mix(heat,  70));   /* and the one turning away */
 }
 /* (7.4) EACH WORLD ITS OWN WEATHER. The bodies had a surface and a rotation; what they lacked was something that
  * happens ON them. Two effects a body now, each as far from the next world's as its surface is: the rocky one
@@ -515,8 +523,8 @@ static __attribute__((noinline)) void gw_moon(int32_t px, int32_t py, int32_t pr
 static __attribute__((noinline)) void gw_body_fx(int kind, int32_t x, int32_t y, int32_t r, int32_t heat, int32_t lx, uint32_t tm)
 {
     uint32_t ph = tm * 7u + (uint32_t)kind * 2600u;
-    uint16_t hi = ux_mix(T_BG, bg_col(heat + 90), 62);
-    uint16_t lo = ux_mix(T_BG, bg_col(heat + 30), 44);
+    uint16_t hi = bg_mix(heat + 90,  62);
+    uint16_t lo = bg_mix(heat + 30,  44);
     if (r < 3)
         return;
     switch (kind) {
@@ -524,8 +532,8 @@ static __attribute__((noinline)) void gw_body_fx(int kind, int32_t x, int32_t y,
         uint32_t a = ph % 1500u;
         int32_t s = (int32_t)(a / 18u);
         if (a < 90u) {
-            sys_pset(x + lx * (r - 1) - s, y - r + s, ux_mix(T_BG, bg_col(heat + 60), (90 - s * 14) / 2));
-            sys_pset(x + lx * (r - 1) - s - 1, y - r + s + 1, ux_mix(T_BG, bg_col(heat + 20), (60 - s * 8) / 2));
+            sys_pset(x + lx * (r - 1) - s, y - r + s, bg_mix(heat + 60,  (90 - s * 14) / 2));
+            sys_pset(x + lx * (r - 1) - s - 1, y - r + s + 1, bg_mix(heat + 20,  (60 - s * 8) / 2));
         }
         break;
     }
@@ -533,8 +541,8 @@ static __attribute__((noinline)) void gw_body_fx(int kind, int32_t x, int32_t y,
         uint32_t a = ph % 900u;
         if (a < 30u) {
             int32_t sx = x - r + 1 + (int32_t)((ph / 900u) % (uint32_t)(2 * r - 1));
-            sys_pset(sx, y - 1, ux_mix(T_BG, T_TEXT, 140));
-            sys_pset(sx + lx, y, ux_mix(T_BG, T_TEXT, 90));
+            sys_pset(sx, y - 1, bg_tint( T_TEXT, 140));
+            sys_pset(sx + lx, y, bg_tint( T_TEXT, 90));
         }
         break;
     }
@@ -558,9 +566,9 @@ static __attribute__((noinline)) void gw_body_fx(int kind, int32_t x, int32_t y,
         uint32_t a = (uint32_t)((bg_sin(ph * 2u) + 32768) >> 13);
         int32_t k;
         for (k = -1; k <= 1; k++)
-            sys_pset(x + k * 2, y - r - 1 - (k == 0), ux_mix(T_BG, bg_col(heat + 120), 30 + (int32_t)a / 6 - (k ? 9 : 0)));
+            sys_pset(x + k * 2, y - r - 1 - (k == 0), bg_mix(heat + 120,  30 + (int32_t)a / 6 - (k ? 9 : 0)));
         if ((ph % 1100u) < 300u)
-            sys_pset(x - lx * r, y - 1, ux_mix(T_BG, T_TEXT, 110));
+            sys_pset(x - lx * r, y - 1, bg_tint( T_TEXT, 110));
         break;
     }
     }
@@ -575,16 +583,16 @@ static __attribute__((noinline)) void gw_sphere(int32_t x, int32_t y, int32_t r,
      * (3.1) every row goes through sys_rect/sys_pset: the body, its atmosphere and its ring are clipped by
      * the bay itself, and the radii are small (2..5 px + effects) so the shading reads at 240 x 240. */
     uint16_t base = bg_col(heat - 70);                         /* the planet's own tone on the thermal ramp */
-    uint16_t litc = ux_mix(base, T_TEXT, 46);                 /* the sunlit surface */
-    uint16_t mid = ux_mix(T_BG, base, 66);                    /* the surface away from it: dark, not a hole */
-    uint16_t dark = ux_mix(T_BG, base, 26);                   /* its own shadow: the ring's, one pixel of it */
-    uint16_t term = ux_mix(litc, mid, 55), atmc = ux_mix(T_BG, bg_col(heat + 30), 38);
+    uint16_t litc = tint_text(base, 46);                 /* the sunlit surface */
+    uint16_t mid = bg_tint( base, 66);                    /* the surface away from it: dark, not a hole */
+    uint16_t dark = bg_tint( base, 26);                   /* its own shadow: the ring's, one pixel of it */
+    uint16_t term = ux_mix(litc, mid, 55), atmc = bg_mix(heat + 30,  38);
     /* (3.3) a note is a strike of light, not only a bigger body: the lit face and its limb brighten for the
      * first frames of pl_flash and fall back as it decays. Both tones are computed once, not per pixel. */
     lift = flash > 0 ? (flash >> 4) : 0;
     if (lift > 70) lift = 70;
-    edge = ux_mix(litc, T_TEXT, 55 + lift);
-    lit_top = ux_mix(litc, T_TEXT, 18 + lift);
+    edge = tint_text(litc, 55 + lift);
+    lit_top = tint_text(litc, 18 + lift);
     lit_low = ux_mix(litc, mid, 30 - (lift >> 1));
     /* (3.5) VOLUME. A body was lit by latitude alone -- a vertical gradient with a terminator -- which on a
      * 4..7 px disc reads as a flat coin. Its lit face is a 3 x 2 grid now: three latitude bands down the body
@@ -592,12 +600,12 @@ static __attribute__((noinline)) void gw_sphere(int32_t x, int32_t y, int32_t r,
      * tones computed once per body, never once per row: the extra volume costs six ux_mix and not a pixel. */
     for (bi = 0; bi < 3; bi++) {
         uint16_t lat = bi == 0 ? lit_top : bi == 2 ? lit_low : litc;
-        tone[bi][0] = ux_mix(lat, T_TEXT, 8 + (lift >> 2));    /* the half the light lands on */
+        tone[bi][0] = tint_text(lat, 8 + (lift >> 2));    /* the half the light lands on */
         tone[bi][1] = ux_mix(lat, mid, 34);                    /* the half falling away from it */
     }
     /* the limb that turns away keeps one pixel of its own: a silhouette, not a hole in the bay */
-    rim = ux_mix(mid, T_ACCENT, 30);
-    atm2 = ux_mix(T_BG, bg_col(heat + 46), 22);
+    rim = tint_acc(mid, 30);
+    atm2 = bg_mix(heat + 46,  22);
     if (r < 2) r = 2;
     if (r > 9) r = 9;                                           /* a touch can swell a body two pixels */
     /* (4.0) ONE PIXEL OF SPACE. Two paths cross, and two bodies that touch merged into a single
@@ -628,8 +636,8 @@ static __attribute__((noinline)) void gw_sphere(int32_t x, int32_t y, int32_t r,
                                                                    * two ringlets at different radii, and the touch opens the
                                                                    * plane from 2 to 4 px (sys_ring_lift) */
         int32_t rt = 2 + sys_ring_lift;
-        gw_ring_clip(x, y, r + 4, rt, ux_mix(T_BG, bg_col(heat + 40), 64 + (lift >> 1)), 0);
-        gw_ring_clip(x, y, r + 2, rt > 1 ? rt - 1 : 1, ux_mix(T_BG, bg_col(heat + 20), 88 + (lift >> 2)), 0);
+        gw_ring_clip(x, y, r + 4, rt, bg_mix(heat + 40,  64 + (lift >> 1)), 0);
+        gw_ring_clip(x, y, r + 2, rt > 1 ? rt - 1 : 1, bg_mix(heat + 20,  88 + (lift >> 2)), 0);
     }
     for (dy = -(r + 1); dy <= r + 1; dy++) {                   /* the atmosphere: the 1 px ring the body leaves */
         atm = gw_span(r + 1, dy);
@@ -708,30 +716,30 @@ static __attribute__((noinline)) void gw_sphere(int32_t x, int32_t y, int32_t r,
                 continue;
             sys_pset(x + fx, y + fy, ux_mix(litc, mid, 74 - (cp2 >> 12)));
             if (fx + 1 <= span2)
-                sys_pset(x + fx + 1, y + fy, ux_mix(litc, T_TEXT, 24 + (cp2 >> 12)));
+                sys_pset(x + fx + 1, y + fy, tint_text(litc, 24 + (cp2 >> 12)));
         }
     }
     if (kind == 0 && r >= 3) {                                 /* ROCKY: a mare, a lit ridge and two craters */
         int32_t rw = gw_span(r, 1);
-        sys_rect(x + (lx > 0 ? -rw + 1 : 1), y + 1, (2 * rw - 1) * 2 / 3, 1, ux_mix(mid, T_BG, 45));
-        sys_pset(x + lx * (r - 3), y - r + 2, ux_mix(litc, T_TEXT, 62));
-        sys_pset(x + lx, y - 1, ux_mix(mid, T_BG, 55));
-        sys_pset(x + lx + 1, y - 1, ux_mix(mid, T_BG, 30));
+        sys_rect(x + (lx > 0 ? -rw + 1 : 1), y + 1, (2 * rw - 1) * 2 / 3, 1, tint_bg(mid, 45));
+        sys_pset(x + lx * (r - 3), y - r + 2, tint_text(litc, 62));
+        sys_pset(x + lx, y - 1, tint_bg(mid, 55));
+        sys_pset(x + lx + 1, y - 1, tint_bg(mid, 30));
         if (r >= 4) {
-            sys_pset(x + (lx > 0 ? -1 : 2), y + 2, ux_mix(mid, T_BG, 55));
-            sys_pset(x + (lx > 0 ? -1 : 2), y + 3, ux_mix(mid, T_BG, 30));
+            sys_pset(x + (lx > 0 ? -1 : 2), y + 2, tint_bg(mid, 55));
+            sys_pset(x + (lx > 0 ? -1 : 2), y + 3, tint_bg(mid, 30));
         }
     } else if (kind == 1 && r >= 3) {                           /* GAS: three belts and one storm eye */
         int32_t bw = gw_span(r, 0);
         sys_rect(x - bw + 1, y - 2, 2 * bw - 1, 1, ux_mix(mid, litc, 52));
-        sys_rect(x - gw_span(r, 1) + 1, y, 2 * gw_span(r, 1) - 1, 1, ux_mix(mid, T_BG, 62));
+        sys_rect(x - gw_span(r, 1) + 1, y, 2 * gw_span(r, 1) - 1, 1, tint_bg(mid, 62));
         sys_rect(x - bw + 1, y + 2, 2 * bw - 1, 1, ux_mix(mid, litc, 30));
         if (r >= 4)
-            sys_pset(x + lx * (r - 3), y - 1, ux_mix(litc, T_TEXT, 58));
+            sys_pset(x + lx * (r - 3), y - 1, tint_text(litc, 58));
     } else if (kind == 2 && r >= 3) {                           /* OCEAN: a horizon, a glint and a shore */
         int32_t ow = gw_span(r, r / 2);
-        sys_rect(x - ow + 1, y + r / 2, 2 * ow - 1, 1, ux_mix(litc, T_TEXT, 30));
-        sys_pset(x - lx * (r / 2), y + r / 3, ux_mix(litc, T_TEXT, 74));
+        sys_rect(x - ow + 1, y + r / 2, 2 * ow - 1, 1, tint_text(litc, 30));
+        sys_pset(x - lx * (r / 2), y + r / 3, tint_text(litc, 74));
         sys_pset(x + lx * (r - 2), y + 1, ux_mix(mid, litc, 40));
     } else if (kind == 3 && r >= 3) {                           /* RINGED: the ring's shadow, both sides */
         int32_t sw2 = gw_span(r, 0);
@@ -741,15 +749,15 @@ static __attribute__((noinline)) void gw_sphere(int32_t x, int32_t y, int32_t r,
                                                                 * frost at the terminator -- a body that reads at once
                                                                 * as ice, so the fifth world is not another grey rock */
         int32_t fw = gw_span(r, 1);
-        sys_rect(x - fw + 1, y - r + 1, 2 * fw - 1, 1, ux_mix(litc, T_TEXT, 55));
-        sys_rect(x - fw + 1, y + r - 1, 2 * fw - 1, 1, ux_mix(litc, T_TEXT, 40));
-        sys_rect(x - gw_span(r, 0) + 2, y, 2 * gw_span(r, 0) - 3, 1, ux_mix(mid, T_BG, 55));
-        sys_pset(x - lx, y + r - 2, ux_mix(litc, T_TEXT, 80));
+        sys_rect(x - fw + 1, y - r + 1, 2 * fw - 1, 1, tint_text(litc, 55));
+        sys_rect(x - fw + 1, y + r - 1, 2 * fw - 1, 1, tint_text(litc, 40));
+        sys_rect(x - gw_span(r, 0) + 2, y, 2 * gw_span(r, 0) - 3, 1, tint_bg(mid, 55));
+        sys_pset(x - lx, y + r - 2, tint_text(litc, 80));
     }
     if (r >= 3) {                                              /* the specular, where the light lands */
         int32_t sx = x + lx * (r - 2) * 2 / 3, sy = y + ly * (r - 2) * 2 / 3;
-        sys_pset(sx, sy, ux_mix(bg_col(240), T_TEXT, 75));
-        sys_pset(sx - lx, sy - ly, ux_mix(litc, T_TEXT, 45));
+        sys_pset(sx, sy, tint_text(bg_col(240), 75));
+        sys_pset(sx - lx, sy - ly, tint_text(litc, 45));
         /* (3.5) one pixel of bounce under the highlight: the body has a near side, not only a lit side */
         sys_pset(sx - lx, sy + 1, ux_mix(litc, bg_col(200), 34));
     }
@@ -972,7 +980,7 @@ static __attribute__((noinline)) void gw_body_sel(int32_t bx, int32_t by, int32_
     for (a = 0; a < 65536; a += 2048) {                 /* every 11 degrees: a ring, not a disc */
         int32_t rx = (r + 3) * (bg_sin((uint32_t)a + 0x4000u) >> 15);
         int32_t ry = (r + 3) * (bg_sin((uint32_t)a) >> 15) * 2 / 3;
-        sys_pset(bx + rx, by + ry, ux_mix(T_BG, bg_col(heat + 90), 190 - (int32_t)age * 4));
+        sys_pset(bx + rx, by + ry, bg_mix(heat + 90,  190 - (int32_t)age * 4));
     }
 }
 
@@ -995,7 +1003,7 @@ static __attribute__((noinline)) void gw_body_react(int32_t pi, int32_t bx, int3
         return;
     {   /* the shared answer: a front leaving the limb, and three sparks thrown off it */
         int32_t r0 = br + 2 + (int32_t)pa / 2;
-        gw_ring_clip(bx, by, r0, r0 * 2 / 3, ux_mix(T_BG, bg_col(heat + 90), clamp(220 - (int32_t)pa * 5, 0, 220)), 0);
+        gw_ring_clip(bx, by, r0, r0 * 2 / 3, bg_mix(heat + 90,  clamp(220 - (int32_t)pa * 5, 0, 220)), 0);
         if (pa < 30u && !(pa & 2u)) {
             int32_t k, a0 = heat * 91 + (int32_t)pa * 700;
             for (k = 0; k < 3; k++) {
@@ -1004,7 +1012,7 @@ static __attribute__((noinline)) void gw_body_react(int32_t pi, int32_t bx, int3
                 int32_t sy = (bg_sin(a) * (br + 1) >> 15) * 2 / 3;
                 int32_t sp = 1 + (int32_t)pa / 6;
                 sys_pset(bx + sx + (sx >= 0 ? sp : -sp), by + sy + (sy >= 0 ? sp : -sp),
-                         ux_mix(T_BG, bg_col(heat + 120), clamp(190 - (int32_t)pa * 7, 0, 190)));
+                         bg_mix(heat + 120,  clamp(190 - (int32_t)pa * 7, 0, 190)));
             }
         }
     }
@@ -1013,15 +1021,15 @@ static __attribute__((noinline)) void gw_body_react(int32_t pi, int32_t bx, int3
                                                      * out along it, so a touch reads as water, not as a pulse */
         if (pa > 9u) {
             int32_t r2 = br + 2 + (int32_t)(pa - 9u) / 2;
-            gw_ring_clip(bx, by, r2, r2 * 2 / 3, ux_mix(T_BG, bg_col(heat + 30), 150 - (int32_t)pa * 3), 1);
+            gw_ring_clip(bx, by, r2, r2 * 2 / 3, bg_mix(heat + 30,  150 - (int32_t)pa * 3), 1);
         }
         sys_pset(bx + (int32_t)pa / 2, by - (int32_t)pa / 3,
-                 ux_mix(T_BG, bg_col(heat + 130), 200 - (int32_t)pa * 5));
+                 bg_mix(heat + 130,  200 - (int32_t)pa * 5));
         if (pa < 12u && !(pa & 1u))
             vz_np_add(bx, by, (pa & 2u) ? 1 : -1, -1, bg_col(heat + 100), 7, 1);
     } else if (PL_POKE[pi] == PK_FROST) {           /* FROZEN: a ring of frost, and a fan of flakes */
         int32_t r1 = br + 3 + (int32_t)pa / 3;
-        gw_ring_clip(bx, by, r1, r1 * 2 / 3, ux_mix(T_BG, bg_col(heat + 90), 170 - (int32_t)pa * 4), 1);
+        gw_ring_clip(bx, by, r1, r1 * 2 / 3, bg_mix(heat + 90,  170 - (int32_t)pa * 4), 1);
         if (pa < 14u && !(pa & 1u))                 /* two flakes a frame, from the bay's own pool */
             vz_np_add(bx + (int32_t)(pa & 3u) - 2, by - 1,
                       (int32_t)(pa & 3u) - 2, -2, bg_col(heat + 90), 8, 1);
@@ -1036,12 +1044,12 @@ static __attribute__((noinline)) void gw_body_react(int32_t pi, int32_t bx, int3
         for (k = 0; k < 9; k++) {
             int32_t a = (a0 + k * 1600) & 0xFFFF, sx = bg_sin(a), sy = bg_sin(a + 16384);
             int32_t px = sx * r >> 15, py = (sy * r >> 15) * 2 / 3;
-            sys_pset(bx + px, by + py, ux_mix(T_BG, bg_col(heat + 40), clamp(96 - k * 10 - (int32_t)pa * 2, 0, 96)));
+            sys_pset(bx + px, by + py, bg_mix(heat + 40,  clamp(96 - k * 10 - (int32_t)pa * 2, 0, 96)));
             if (k < 7) {
                 sys_pset(bx + px * (r + 2) / r, by + py * (r + 2) / r,
-                         ux_mix(T_BG, bg_col(heat + 90), clamp(92 - k * 10 - (int32_t)pa, 0, 92)));
+                         bg_mix(heat + 90,  clamp(92 - k * 10 - (int32_t)pa, 0, 92)));
                 sys_pset(bx + px * (r + 3) / r, by + py * (r + 3) / r,
-                         ux_mix(T_BG, bg_col(heat + 140), clamp(72 - k * 6 - (int32_t)pa, 0, 72)));
+                         bg_mix(heat + 140,  clamp(72 - k * 6 - (int32_t)pa, 0, 72)));
             }
         }
         if (pa < 16u && !(pa & 3u))
@@ -1052,19 +1060,19 @@ static __attribute__((noinline)) void gw_body_react(int32_t pi, int32_t bx, int3
          * frozen world; the giant now pushes a bright shell and a wider, dimmer one behind it, which is what
          * an inhale looks like from outside. */
         int32_t r1 = br + 4 + (int32_t)pa / 3;
-        gw_ring_clip(bx, by, r1, r1 * 2 / 3, ux_mix(T_BG, bg_col(heat + 40), clamp(96 - (int32_t)pa * 2, 0, 96)), 1);
-        gw_ring_clip(bx, by, r1 + 2, (r1 + 2) * 2 / 3, ux_mix(T_BG, bg_col(heat + 80), clamp(72 - (int32_t)pa * 2, 0, 72)), 0);
+        gw_ring_clip(bx, by, r1, r1 * 2 / 3, bg_mix(heat + 40,  clamp(96 - (int32_t)pa * 2, 0, 96)), 1);
+        gw_ring_clip(bx, by, r1 + 2, (r1 + 2) * 2 / 3, bg_mix(heat + 80,  clamp(72 - (int32_t)pa * 2, 0, 72)), 0);
         if (pa < 20u && !(pa & 1u)) {
-            sys_pset(bx - (int32_t)pa / 2, by - 1, ux_mix(T_BG, bg_col(heat + 90), 150 - (int32_t)pa * 6));
-            sys_pset(bx + (int32_t)pa / 2, by + 2, ux_mix(T_BG, bg_col(heat + 70), 120 - (int32_t)pa * 5));
+            sys_pset(bx - (int32_t)pa / 2, by - 1, bg_mix(heat + 90,  150 - (int32_t)pa * 6));
+            sys_pset(bx + (int32_t)pa / 2, by + 2, bg_mix(heat + 70,  120 - (int32_t)pa * 5));
         }
     } else if (PL_POKE[pi] == PK_SLING) {          /* RINGED: the wake of its push -- the arc widens as the
                                                      * body is drawn back, and embers leave the ring's edge */
         int32_t w = 2 + (int32_t)pa / 8;
-        sys_line(bx - w, by + br + 2, bx + w, by + br + 2, ux_mix(T_BG, bg_col(heat + 50), 150 - (int32_t)pa * 2));
+        sys_line(bx - w, by + br + 2, bx + w, by + br + 2, bg_mix(heat + 50,  150 - (int32_t)pa * 2));
         if (pa < 24u && !(pa & 2u)) {
-            sys_pset(bx + br + (int32_t)pa / 4, by + 1, ux_mix(T_BG, bg_col(heat + 60), 140 - (int32_t)pa * 5));
-            sys_pset(bx - br - (int32_t)pa / 4, by + 1, ux_mix(T_BG, bg_col(heat + 60), 140 - (int32_t)pa * 5));
+            sys_pset(bx + br + (int32_t)pa / 4, by + 1, bg_mix(heat + 60,  140 - (int32_t)pa * 5));
+            sys_pset(bx - br - (int32_t)pa / 4, by + 1, bg_mix(heat + 60,  140 - (int32_t)pa * 5));
         }
     }
 }
@@ -1079,18 +1087,18 @@ static __attribute__((noinline)) void gw_body_react(int32_t pi, int32_t bx, int3
 static __attribute__((noinline)) void gw_star(int32_t cx, int32_t cy, int32_t r, int32_t en, int32_t heat, int32_t big, uint32_t tm)
 {
     int32_t i, k;
-    uint16_t glow = ux_mix(T_BG, bg_col(70 + heat / 3), 30 + big / 14);
-    uint16_t corona = ux_mix(T_BG, bg_col(110 + heat / 4), 46 + en / 12);
-    gw_disc(cx, cy, r + 3, ux_mix(T_BG, glow, 46));    /* the outer breath: the star lights its own gap */
+    uint16_t glow = bg_mix(70 + heat / 3,  30 + big / 14);
+    uint16_t corona = bg_mix(110 + heat / 4,  46 + en / 12);
+    gw_disc(cx, cy, r + 3, bg_tint( glow, 46));    /* the outer breath: the star lights its own gap */
     gw_disc(cx, cy, r + 2, glow);
-    gw_disc(cx, cy, r + 1, ux_mix(T_BG, bg_col(70 + heat / 3), 54 + big / 11));
+    gw_disc(cx, cy, r + 1, bg_mix(70 + heat / 3,  54 + big / 11));
     /* the turning cross: eight rays, each its own length, one sine pair for all of them */
     for (i = 0; i < 8; i++) {
         uint32_t a = tm * 5u + (uint32_t)i * 8192u;                 /* ~13 s a turn */
         int32_t dx = bg_sin(a + 0x4000u) >> 15, dy = bg_sin(a) >> 15;
         int32_t len = 1 + (int32_t)((bg_sin(a * 3u + 1000u) + 32768) >> 15) + en / 90;
         for (k = 1; k <= len; k++)
-            sys_pset(cx + dx * (r + k), cy + dy * (r + k), ux_mix(T_BG, corona, 150 - k * 34));
+            sys_pset(cx + dx * (r + k), cy + dy * (r + k), bg_tint( corona, 150 - k * 34));
     }
     gw_disc(cx, cy, r, bg_col(170 + en / 5));
     gw_disc(cx, cy, r * 62 / 100, bg_col(228 + en / 9));
@@ -1098,7 +1106,7 @@ static __attribute__((noinline)) void gw_star(int32_t cx, int32_t cy, int32_t r,
     if (en > 40 || big > 48) {                          /* (7.4) a four-point sparkle while it sounds */
         int32_t sp = 3 + en / 60 + big / 100, s;
         for (s = 1; s <= sp; s++) {
-            uint16_t sc = ux_mix(T_BG, bg_col(246), 170 - s * 24);
+            uint16_t sc = bg_mix(246,  170 - s * 24);
             int32_t q, d = r + 1 + s;
             for (q = 0; q < 4; q++)
                 sys_pset(cx + (q == 0 ? d : q == 1 ? -d : 0), cy + (q == 2 ? d : q == 3 ? -d : 0), sc);
@@ -1112,7 +1120,7 @@ static __attribute__((noinline)) void gw_star(int32_t cx, int32_t cy, int32_t r,
         if (hp < 900u) {
             int32_t rr = r + 2 + (int32_t)(hp / 55u);
             gw_ring_clip(cx, cy, rr, rr * 2 / 3,
-                         ux_mix(T_BG, bg_col(120 + heat / 2), 130 - (int32_t)(hp / 8u)), 1);
+                         bg_mix(120 + heat / 2,  130 - (int32_t)(hp / 8u)), 1);
         }
     }
     if (!UI_NO_DRIFT && !(ui_prefs & PREF_ANIM_OFF)) {  /* its flares: a burst, then quiet for seconds */
@@ -1147,9 +1155,9 @@ static __attribute__((noinline)) void gw_far_world(int32_t cx, int32_t cy, int32
 {
     int32_t dy, span = 0;
     int32_t ph = (int32_t)((tm * (uint32_t)rate) & 0x7FFFu);
-    uint16_t lit = ux_mix(T_BG, bg_col(heat), 32), shade = ux_mix(T_BG, bg_col(heat - 26), 40);
+    uint16_t lit = bg_mix(heat,  32), shade = bg_mix(heat - 26,  40);
     if (ring)
-        gw_ring_clip(cx, cy, r + 2, (r + 2) / 3, ux_mix(T_BG, bg_col(heat + 20), 60), 0);
+        gw_ring_clip(cx, cy, r + 2, (r + 2) / 3, bg_mix(heat + 20,  60), 0);
     for (dy = -r; dy <= r; dy++) {
         int32_t q;
         span = gw_span_at(span, dy, r);
@@ -1162,7 +1170,7 @@ static __attribute__((noinline)) void gw_far_world(int32_t cx, int32_t cy, int32
             sys_rect(cx + q, cy + dy, span - q + 1, 1, lit);
         }
         if (span)
-            sys_pset(cx + span, cy + dy, ux_mix(T_BG, bg_col(heat + 10), 34));
+            sys_pset(cx + span, cy + dy, bg_mix(heat + 10,  34));
     }
 }
 
@@ -1182,24 +1190,24 @@ static __attribute__((noinline)) void gw_body_life(int32_t kind, int32_t bx, int
     case 0:                                             /* ROCKY: a puff off the limb, drifting up */
         if (ph < 26u) {
             int32_t k = (int32_t)ph / 6;
-            sys_pset(bx - r - 1 - k, by + 1 - k, ux_mix(T_BG, bg_col(heat + 60), 150 - k * 40));
-            sys_pset(bx - r - 1 - k, by + 2 - k, ux_mix(T_BG, bg_col(heat + 20), 90 - k * 20));
+            sys_pset(bx - r - 1 - k, by + 1 - k, bg_mix(heat + 60,  150 - k * 40));
+            sys_pset(bx - r - 1 - k, by + 2 - k, bg_mix(heat + 20,  90 - k * 20));
         }
         break;
     case 1:                                             /* GAS: the storm eye surfaces and sinks */
         if (ph < 130u) {
             int32_t w = (int32_t)(ph < 65u ? ph : 130u - ph);
             int32_t ey = by - 1 + (int32_t)(ph & 1u);
-            sys_pset(bx + r / 3, ey, ux_mix(bg_col(heat + 100), T_TEXT, 40 + w));
-            sys_pset(bx + r / 3 + 1, ey, ux_mix(bg_col(heat + 60), T_TEXT, 20 + w / 2));
+            sys_pset(bx + r / 3, ey, tint_text(bg_col(heat + 100), 40 + w));
+            sys_pset(bx + r / 3 + 1, ey, tint_text(bg_col(heat + 60), 20 + w / 2));
         }
         break;
     case 2:                                             /* OCEAN: a glint, three pixels, and gone */
         if (ph < 10u) {
             int32_t gx = bx - r / 2, gy = by + r / 3;
             sys_pset(gx, gy, ux_mix(T_TEXT, bg_col(230), 60 - (int32_t)ph * 5));
-            sys_pset(gx - 1, gy, ux_mix(bg_col(heat + 40), T_TEXT, 70));
-            sys_pset(gx + 1, gy, ux_mix(bg_col(heat + 40), T_TEXT, 70));
+            sys_pset(gx - 1, gy, tint_text(bg_col(heat + 40), 70));
+            sys_pset(gx + 1, gy, tint_text(bg_col(heat + 40), 70));
         }
         break;
     case 3:                                             /* RINGED: the ring shimmers where it turns */
@@ -1207,18 +1215,42 @@ static __attribute__((noinline)) void gw_body_life(int32_t kind, int32_t bx, int
             int32_t a = (int32_t)((tm * 3u + ph * 800u) & 0xFFFF);
             int32_t rx = (r + 4) * (bg_sin((uint32_t)a + 0x4000u) >> 15);
             int32_t ry = 3 * (bg_sin((uint32_t)a) >> 15);
-            sys_pset(bx + rx, by + ry, ux_mix(T_BG, bg_col(heat + 140), 120 + (int32_t)ph * 3));
+            sys_pset(bx + rx, by + ry, bg_mix(heat + 140,  120 + (int32_t)ph * 3));
         }
         break;
     default:                                            /* FROZEN: frost off the pole */
         if (ph < 14u) {
             int32_t k = (int32_t)ph / 4;
-            sys_pset(bx, by - r - 1 - k, ux_mix(T_BG, bg_col(heat + 70), 170 - k * 40));
-            sys_pset(bx - 1 - k, by - r, ux_mix(T_BG, bg_col(heat + 30), 110 - k * 25));
-            sys_pset(bx + 1 + k, by - r, ux_mix(T_BG, bg_col(heat + 30), 110 - k * 25));
+            sys_pset(bx, by - r - 1 - k, bg_mix(heat + 70,  170 - k * 40));
+            sys_pset(bx - 1 - k, by - r, bg_mix(heat + 30,  110 - k * 25));
+            sys_pset(bx + 1 + k, by - r, bg_mix(heat + 30,  110 - k * 25));
         }
         break;
     }
+}
+static const uint8_t SYS_ORR[5] = {5, 5, 6, 6, 5};
+static const uint8_t SYS_ORK[5] = {0, 1, 2, 3, 4};
+static __attribute__((noinline)) void gw_sys_body(int32_t pi, int32_t cx, int32_t cy, int32_t react_heat,
+                                                  uint32_t tm, const int32_t *ox, const int32_t *oy,
+                                                  const int32_t *orot, const int32_t *kh,
+                                                  const int32_t *pk_rad, const int32_t *pk_push)
+{
+    int32_t ex = pl_ex[pi], rr = SYS_ORR[pi] + ex / 96 + pk_rad[pi], side = ox[pi] < cx ? 1 : -1;
+    if (pl_sel_i == (uint32_t)pi)
+        gw_body_sel(ox[pi], oy[pi], rr, kh[pi]);
+    gw_body_react(pi, ox[pi], oy[pi], react_heat);
+    sys_ring_lift = SYS_ORK[pi] == 3 ? pk_push[pi] : 0;
+    gw_sphere(ox[pi], oy[pi], rr, kh[pi] + ex / 2 + pk_rad[pi] * 14,
+              side, oy[pi] < cy ? -1 : 1, SYS_ORK[pi],
+              (uint32_t)orot[pi], pl_flash[pi] + pk_rad[pi] * 80);
+    sys_ring_lift = 0;
+    gw_body_fx(SYS_ORK[pi], ox[pi], oy[pi], rr, kh[pi], side, tm);
+    gw_body_life(SYS_ORK[pi], ox[pi], oy[pi], rr, kh[pi], tm);
+    if (SYS_ORK[pi] == 1 || SYS_ORK[pi] == 4)
+        gw_moon(ox[pi], oy[pi], rr, tm, (uint32_t)pi * 37u + 11u, kh[pi]);
+    pl_sx[pi] = (int16_t)ox[pi];
+    pl_sy[pi] = (int16_t)oy[pi];
+    pl_sr[pi] = (uint8_t)rr;
 }
 static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int32_t r, int32_t en, int32_t heat)
 {
@@ -1242,9 +1274,8 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
      * near-misses: four of them began within a third of a turn, so the bodies bunched into one blob beside
      * the star for most of the first second. They still drift apart on their own rates. */
     static const uint16_t ORPHS[5] = {0x0000, 0x1999, 0x3333, 0x4CCC, 0x6666};
-    static const uint8_t ORR[5] = {5, 5, 6, 6, 5};             /* (3.5) each body's own size: the banded giant and
-                                                                * the ocean world are the largest, the frozen one a
-                                                                * small cold moon. 38 + 4 + 2 = 44 of the bay's 44 */
+    /* (3.5) each body's own size (SYS_ORR): the banded giant and the ocean world are the largest, the frozen
+     * one a small cold moon. 38 + 4 + 2 = 44 of the bay's 44 */
     static const uint8_t ORYS[5] = {70, 60, 52, 44, 36};       /* tilt: ry = 8 / 11 / 14 / 15 / 13 px */
     /* (3.1.4) WHERE EACH BODY LIVES, relative to the bay's centre. Two rings around it, three inside: the
      * closest pair of centres is 26 px, against 19 px needed for two 6 px bodies with their 3 px tap halo, so
@@ -1252,7 +1283,7 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
     static const int8_t SEAT_X[5] = {0, 34, 21, -20, -34};
     static const int8_t SEAT_Y[5] = {-19, -6, 17, 17, -6};
     static const int8_t SEAT_R = 2;
-    static const uint8_t ORK[5] = {0, 1, 2, 3, 4};             /* rocky, banded, ocean, ringed, frozen */
+    /* (rocky, banded, ocean, ringed, frozen: SYS_ORK) */
     /* (4.0) FIVE TONES, NOT FIVE SHADES OF AMBER. Every body took its colour from the same point of the
      * thermal ramp (heat + index * 18), so at 240 x 240 they read as five warm discs told apart only by
      * size. Each now sits on its own part of the ramp -- the rocky and the gas worlds warm, the ringed
@@ -1360,9 +1391,9 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
             else
                 gal_t = 0;
         }
-        uint16_t mcore = ux_mix(T_BG, T_TEXT, 16 + sh / 3);
-        uint16_t mhalo = ux_mix(T_BG, T_THEME, 9 + sh / 5);
-        uint16_t mdust = ux_mix(T_BG, T_LINE, 7);
+        uint16_t mcore = bg_tint( T_TEXT, 16 + sh / 3);
+        uint16_t mhalo = bg_tint( T_THEME, 9 + sh / 5);
+        uint16_t mdust = bg_tint( T_LINE, 7);
         uint16_t mmid = ux_mix(mhalo, mcore, 60);    /* (PHASE 1) the bulge's inner lane, mixed once a frame:
                                                       * it was mixed again for each of the three bulge columns */
         /* (FASE 4) THE BULGE HAS LIGHT, NOT ONLY LINES. Eleven rows of a soft ellipse behind the core: the
@@ -1374,7 +1405,7 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
             for (gy = -6; gy <= 6; gy++) {
                 int32_t ay = gy < 0 ? -gy : gy;
                 int32_t half = 13 - ay * 2;
-                uint16_t gc = ux_mix(T_BG, bg_col(130), 6 + (6 - ay) * 3);
+                uint16_t gc = bg_mix(130,  6 + (6 - ay) * 3);
                 for (gx = -half; gx <= half; gx++)
                     sys_pset(gcx + gx, gcy + gy, gc);
             }
@@ -1412,9 +1443,9 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
                 if (MW_T[j] >= 2) {
                     int32_t dj2 = j > 18 ? j - 18 : 18 - j;
                     int32_t sp3 = 2 + dj2 / 4, sgn = (j & 8) ? 1 : -1;
-                    sys_pset(mx, my + sgn * sp3, ux_mix(T_BG, T_THEME, 44));
+                    sys_pset(mx, my + sgn * sp3, bg_tint( T_THEME, 44));
                     if (sp3 < 8)
-                        sys_pset(mx, my + sgn * (sp3 + 1), ux_mix(T_BG, T_LINE, 26));
+                        sys_pset(mx, my + sgn * (sp3 + 1), bg_tint( T_LINE, 26));
                 }
                 if (gw2 >= 0) {
                     int32_t reach = gw2 * 3 - dj * 2;                /* the front, running outward */
@@ -1428,11 +1459,11 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
             if (j == 7 || j == 19 || j == 29) {
                 int32_t nx = mx, ny = my + ((j == 19) ? -4 : 3), r;
                 for (r = 0; r < 3; r++) {
-                    sys_pset(nx - 2 + r, ny, ux_mix(T_BG, T_THEME, 42 + r * 10));
-                    sys_pset(nx - 1 + r, ny - 1, ux_mix(T_BG, T_LINE, 30 + r * 7));
-                    sys_pset(nx - 1 + r, ny + 1, ux_mix(T_BG, T_THEME, 26 + r * 6));
+                    sys_pset(nx - 2 + r, ny, bg_tint( T_THEME, 42 + r * 10));
+                    sys_pset(nx - 1 + r, ny - 1, bg_tint( T_LINE, 30 + r * 7));
+                    sys_pset(nx - 1 + r, ny + 1, bg_tint( T_THEME, 26 + r * 6));
                 }
-                sys_pset(nx, ny - 2, ux_mix(T_BG, T_TEXT, 44));
+                sys_pset(nx, ny - 2, bg_tint( T_TEXT, 44));
             }
             if ((j & 3) == 1 && j > 4 && j < 32)     /* the dust lanes that cross the band */
                 sys_pset(mx, my - 1, mdust);
@@ -1453,9 +1484,9 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
             int32_t px = 6 + (bx + (int32_t)(twf * (uint32_t)sp / 30u)) % span;
             int32_t bi = clamp(px * 35 / span, 0, 35);
             int32_t to = 22 + (int32_t)((h >> 17) % 36u);
-            sys_pset(sys_x0 + px, sys_y0 + (int32_t)MW_Y[bi] + dy, ux_mix(T_BG, T_LINE, to));
+            sys_pset(sys_x0 + px, sys_y0 + (int32_t)MW_Y[bi] + dy, bg_tint( T_LINE, to));
             if (k & 1)
-                sys_pset(sys_x0 + px, sys_y0 + (int32_t)MW_Y[bi] + dy + 1, ux_mix(T_BG, T_THEME, to / 2));
+                sys_pset(sys_x0 + px, sys_y0 + (int32_t)MW_Y[bi] + dy + 1, bg_tint( T_THEME, to / 2));
         }
     }
     for (i = 0; i < 20; i++) {                         /* a slow twinkle, one sine a star, a quarter rate */
@@ -1466,11 +1497,11 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
             if (y - sys_y0 > (int32_t)MW_Y[bi] - 3 && y - sys_y0 < (int32_t)MW_Y[bi] + 4)
                 continue;
         }
-        uint16_t core = ux_mix(T_BG, bg_col(150 + ST[i][3] / 3 + tw), 46 + tw);
-        uint16_t halo = ux_mix(T_BG, core, 55);
+        uint16_t core = bg_mix(150 + ST[i][3] / 3 + tw,  46 + tw);
+        uint16_t halo = bg_tint( core, 55);
         {   /* (FASE RECURSOS, 2026-12-15) the three shapes as rings: the centre, then a cross of 1 or 2 radii */
             int32_t r, k, m = ST[i][2] == 1 ? 0 : ST[i][2] == 2 ? 1 : 2;
-            sys_pset(x, y, m == 2 ? ux_mix(core, T_TEXT, 60) : core);
+            sys_pset(x, y, m == 2 ? tint_text(core, 60) : core);
             for (r = 1; r <= m; r++)
                 for (k = 0; k < 4; k++)
                     sys_pset(x + (k < 2 ? (k ? -r : r) : 0), y + (k < 2 ? 0 : (k == 2 ? r : -r)),
@@ -1486,7 +1517,7 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
      * their angles lined up, and no phase offset can prevent it: with orbits this close the relative angle
      * of two neighbours sweeps every value in a few seconds. The bodies now hold five seats (below) and the
      * bay keeps a single faint path as its depth, wide enough to read as space and not as a wire frame. */
-    gw_ring_semi(cx, cy, 36, 20, ux_mix(T_BG, T_LINE, 32), 1);
+    gw_ring_semi(cx, cy, 36, 20, bg_tint( T_LINE, 32), 1);
     /* (3.1.4) FIVE SEATS, AND EACH BODY OWNS ITS TARGET. A body rode its own ellipse, so where it sat was
      * the clock's business: two of them could be 7 px apart and the tap that landed between went to whichever
      * was drawn last. The seats are fixed in the bay and far enough apart that the discs never meet (the
@@ -1504,7 +1535,7 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
                 uint32_t ta = (uint16_t)(ph - (uint32_t)(k * 3000));
                 sys_pset(cx + SEAT_X[i] + (bg_sin(ta + 0x4000u) * srad >> 15),
                          cy + SEAT_Y[i] + (bg_sin(ta) * srad >> 15),
-                         ux_mix(T_BG, bg_col(kheat[i] + 70), 120 - k * 30));
+                         bg_mix(kheat[i] + 70,  120 - k * 30));
             }
         }
         if (pk_push[i]) {                               /* (3.5) the slingshot: out from the star, back */
@@ -1530,7 +1561,7 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
         if (orb_y[pi] >= cy)
             continue;
         if (!UI_NO_DRIFT && pl_ex[pi] > 32) {          /* a short afterglow arc under the body, not a second orbit */
-            uint16_t gc = ux_mix(T_BG, bg_col(kheat[pi] + pl_ex[pi] / 3), 60);
+            uint16_t gc = bg_mix(kheat[pi] + pl_ex[pi] / 3,  60);
             sys_line(orb_x[pi] - 2, orb_y[pi] + 2, orb_x[pi] + 2, orb_y[pi] + 2, gc);
         }
         if (pk_ang[pi]) {                              /* (3.5) the surge leaves a comet trail on its own path */
@@ -1540,60 +1571,27 @@ static __attribute__((noinline)) void gw_draw_system(int32_t cx, int32_t cy, int
                 int32_t ta = aa - k * 1100;
                 sys_pset(cx + (ORX[pi] * bg_sin((uint32_t)ta + 0x4000u) >> 15),
                          cy + (orb_ry[pi] * bg_sin((uint32_t)ta) >> 15),
-                         ux_mix(T_BG, bg_col(kheat[pi] + 70), 120 - k * 30));
+                         bg_mix(kheat[pi] + 70,  120 - k * 30));
             }
         }
-        if (pl_sel_i == (uint32_t)pi)                /* (FASE 2) the selection ring, under the body */
-            gw_body_sel(orb_x[pi], orb_y[pi], ORR[pi] + pl_ex[pi] / 96 + pk_rad[pi], kheat[pi]);
-        gw_body_react(pi, orb_x[pi], orb_y[pi], kheat[pi]);
-        sys_ring_lift = ORK[pi] == 3 ? pk_push[pi] : 0; /* (3.5) the giant's plane follows its push */
-        gw_sphere(orb_x[pi], orb_y[pi], ORR[pi] + pl_ex[pi] / 96 + pk_rad[pi],
-                  kheat[pi] + pl_ex[pi] / 2 + pk_rad[pi] * 14,
-                  orb_x[pi] < cx ? 1 : -1, orb_y[pi] < cy ? -1 : 1, ORK[pi],
-                  (uint32_t)orb_rot[pi], pl_flash[pi] + pk_rad[pi] * 80);
-        sys_ring_lift = 0;
-        gw_body_fx(ORK[pi], orb_x[pi], orb_y[pi], ORR[pi] + pl_ex[pi] / 96 + pk_rad[pi], kheat[pi],
-                   orb_x[pi] < cx ? 1 : -1, tm);
-        gw_body_life(ORK[pi], orb_x[pi], orb_y[pi], ORR[pi] + pl_ex[pi] / 96 + pk_rad[pi], kheat[pi], tm);
-        if (ORK[pi] == 1 || ORK[pi] == 4)              /* (7.3) its own moon, at its own rate */
-            gw_moon(orb_x[pi], orb_y[pi], ORR[pi] + pl_ex[pi] / 96 + pk_rad[pi], tm,
-                    (uint32_t)pi * 37u + 11u, kheat[pi]);
-        pl_sx[pi] = (int16_t)orb_x[pi];                /* (3.5) where it was drawn: what a tap is measured against */
-        pl_sy[pi] = (int16_t)orb_y[pi];
-        pl_sr[pi] = (uint8_t)(ORR[pi] + pl_ex[pi] / 96 + pk_rad[pi]);
+        gw_sys_body(pi, cx, cy, kheat[pi], tm, orb_x, orb_y, orb_rot, kheat, pk_rad, pk_push);
         if (pl_ex[pi] > big) big = pl_ex[pi];
     }
     /* (4.0) the star: its core, its turning corona and its own flares (gw_star). The biggest planet's
      * note still lifts it a pixel, so the system answers as a whole. */
     gw_star(cx, cy, r, en, heat, big, tm);
     /* the near half of the one path, over the star */
-    gw_ring_semi(cx, cy, 36, 20, ux_mix(T_BG, T_LINE, 52), 0);
+    gw_ring_semi(cx, cy, 36, 20, bg_tint( T_LINE, 52), 0);
     for (i = 0; i < NPL; i++) {
         int32_t pi = order[i], ex = pl_ex[pi];
         if (orb_y[pi] < cy)
             continue;
-        if (pl_sel_i == (uint32_t)pi)
-            gw_body_sel(orb_x[pi], orb_y[pi], ORR[pi] + ex / 96 + pk_rad[pi], kheat[pi]);
-        gw_body_react(pi, orb_x[pi], orb_y[pi], heat + pi * 18);
-        sys_ring_lift = ORK[pi] == 3 ? pk_push[pi] : 0;
-        gw_sphere(orb_x[pi], orb_y[pi], ORR[pi] + ex / 96 + pk_rad[pi],
-                  kheat[pi] + ex / 2 + pk_rad[pi] * 14,
-                  orb_x[pi] < cx ? 1 : -1, orb_y[pi] < cy ? -1 : 1, ORK[pi],
-                  (uint32_t)orb_rot[pi], pl_flash[pi] + pk_rad[pi] * 80);
-        sys_ring_lift = 0;
-        gw_body_fx(ORK[pi], orb_x[pi], orb_y[pi], ORR[pi] + ex / 96 + pk_rad[pi], kheat[pi],
-                   orb_x[pi] < cx ? 1 : -1, tm);
-        gw_body_life(ORK[pi], orb_x[pi], orb_y[pi], ORR[pi] + ex / 96 + pk_rad[pi], kheat[pi], tm);
-        if (ORK[pi] == 1 || ORK[pi] == 4)
-            gw_moon(orb_x[pi], orb_y[pi], ORR[pi] + ex / 96 + pk_rad[pi], tm, (uint32_t)pi * 37u + 11u, kheat[pi]);
-        pl_sx[pi] = (int16_t)orb_x[pi];
-        pl_sy[pi] = (int16_t)orb_y[pi];
-        pl_sr[pi] = (uint8_t)(ORR[pi] + ex / 96 + pk_rad[pi]);
+        gw_sys_body(pi, cx, cy, heat + pi * 18, tm, orb_x, orb_y, orb_rot, kheat, pk_rad, pk_push);
         if (!UI_NO_DRIFT && ex > 40) {                 /* (3.2) the note's ring: the body answers at once,
                                                         * two pixels out, and fades with its own excitation */
-            int32_t rr = ORR[pi] + 2 + ex / 80;
+            int32_t rr = SYS_ORR[pi] + 2 + ex / 80;
             gw_ring_clip(orb_x[pi], orb_y[pi], rr, rr * 2 / 3,
-                         ux_mix(T_BG, bg_col(kheat[pi] + ex / 2), clamp(ex, 30, 200)), 1);
+                         bg_mix(kheat[pi] + ex / 2,  clamp(ex, 30, 200)), 1);
         }
         if (UI_NO_DRIFT || ex <= 40)
             continue;
@@ -2108,7 +2106,7 @@ static __attribute__((noinline)) void gw_draw_wraith_ribbon(const track_t *t, in
         int32_t bx = x0 + i * bw, cw = (i == nb - 1) ? (x0 + w - bx) : bw;
         int sel = (i == active_b);
         uint16_t hc = bg_col(is_vowel ? (140 + i * 24) : CHAR_HEAT[i]);
-        uint16_t bg = sel ? ux_mix(T_BG, hc, 35) : T_BG;
+        uint16_t bg = sel ? bg_tint( hc, 35) : T_BG;
         if (sel)
             cv_rect(bx + 1, y0 + 1, cw - 2, h - 2, bg);
         if (i > 0)
@@ -2198,15 +2196,15 @@ static __attribute__((noinline)) void gw_mini_bakelite_knob(int32_t cx, int32_t 
     int32_t v = clamp(val256, 0, 256), dy, k;
     int32_t ri = r > 5 ? r - 3 : (r > 2 ? r - 2 : 1);      /* the face, inside the rim band */
     int mono = ux.mono || ux.bw;
-    uint16_t out = mono ? T_BG : ux_mix(T_BG, T_TEXT, 14);              /* the outline: separates it from the bay */
+    uint16_t out = mono ? T_BG : bg_tint( T_TEXT, 14);              /* the outline: separates it from the bay */
     /* (v3.4.13) THE FACE HEATS WITH THE DIAL. The rim and the face took two fixed stops of the ramp (128 and 88)
      * and a knob at its top looked exactly like the same knob at its bottom; the ramp is asked for where the dial
      * stands now, so the whole face travels violet -> red -> gold as the value does. */
     int32_t hval = 40 + clamp(val256, 0, 256) * 200 / 256;
-    uint16_t rim_hi = mono ? T_DIM : ux_mix(ux_mix(T_BG, bg_col(hval), 55), arc_col, 30);
-    uint16_t rim_lo = mono ? T_BG : ux_mix(T_BG, rim_hi, 62);
-    uint16_t face_hi = mono ? T_TEXT : ux_mix(T_BG, bg_col(hval / 2 + 20), 26);
-    uint16_t face_lo = mono ? T_DIM : ux_mix(T_BG, T_LINE, 22);
+    uint16_t rim_hi = mono ? T_DIM : ux_mix(bg_mix(hval,  55), arc_col, 30);
+    uint16_t rim_lo = mono ? T_BG : bg_tint( rim_hi, 62);
+    uint16_t face_hi = mono ? T_TEXT : bg_mix(hval / 2 + 20,  26);
+    uint16_t face_lo = mono ? T_DIM : bg_tint( T_LINE, 22);
     for (dy = -r; dy <= r; dy++) {
         int32_t yy = cy + dy, chord = r * r - dy * dy, xo, xi = -1, t2, frac;
         uint16_t rimc, facec, e;
@@ -2230,13 +2228,13 @@ static __attribute__((noinline)) void gw_mini_bakelite_knob(int32_t cx, int32_t 
         }
         /* the row's two outer pixels carry the part of the circle that actually lands on them */
         frac = (chord - xo * xo) * 100 / (2 * xo + 1);
-        e = frac < 100 ? ux_mix(T_BG, out, frac < 12 ? 12 : frac) : out;
+        e = frac < 100 ? bg_tint( out, frac < 12 ? 12 : frac) : out;
         cv_pset(cx - xo, yy, e);
         cv_pset(cx + xo, yy, e);
         /* the rim's lit side: the upper third, a shade above its own row, so the dial has depth */
         if (dy <= -r / 3 && xi >= 0) {
-            cv_rect(cx - xo + 1, yy, xo - xi - 1, 1, ux_mix(rimc, T_TEXT, 18));
-            cv_rect(cx + xi + 1, yy, xo - xi - 1, 1, ux_mix(rimc, T_TEXT, 18));
+            cv_rect(cx - xo + 1, yy, xo - xi - 1, 1, tint_text(rimc, 18));
+            cv_rect(cx + xi + 1, yy, xo - xi - 1, 1, tint_text(rimc, 18));
         }
     }
     /* (FASE 5 visual 2026-12-15) MIN and MAX marks at the two ends of the dial's sweep. */
@@ -2350,9 +2348,9 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
      *    grid and never compete with the data. A third of the pixels of a solid line. */
     for (i = 1; i <= 3; i++)
         for (gy = gy0; gy < gy0 + gh; gy += 3)
-            cv_rect(gx0 + i * gw / 4, gy, 1, 1, ux_mix(T_SURF, T_GRID, 62));
-    cv_rect(gx0, y_zero, gw, 1, ux_mix(T_SURF, T_LINE, 72));
-    cv_rect(gx0, gy0 + gh * 3 / 4, gw, 1, ux_mix(T_SURF, T_GRID, 58));
+            cv_rect(gx0 + i * gw / 4, gy, 1, 1, surf_tint( T_GRID, 62));
+    cv_rect(gx0, y_zero, gw, 1, surf_tint( T_LINE, 72));
+    cv_rect(gx0, gy0 + gh * 3 / 4, gw, 1, surf_tint( T_GRID, 58));
 
     /* 1b. (3.5) THE BACKGROUND TRACE, UNDER THE DATA. It used to be drawn after the spectrogram, so its line
      *     and its two pixels of glow crossed the bands and the filter curve and read as a rendering fault: a
@@ -2371,7 +2369,7 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
     if (ui.home) {   /* (7.3) HOME only: EDIT > FILTER draws this same bay and a filter's graph keeps its own
                       * representation -- a washed floor there would sit under the shape the page is read for. */
         int32_t st = (int32_t)vz_step(), xf;
-        uint16_t f0 = ux_mix(T_BG, T_THEME, 8), f1 = ux_mix(T_BG, T_ACCENT, 15);   /* (FASE 4) half the ink: the
+        uint16_t f0 = bg_tint( T_THEME, 8), f1 = bg_tint( T_ACCENT, 15);   /* (FASE 4) half the ink: the
                                            * floor keeps its depth and stops reading as a band at rest */
         for (xf = 0; xf < gw; xf += st) {
             int32_t cy2 = clamp(gw_filter_resp_y(ftype, xf, gw, cut_x, res, y_zero, gh), gy0 + 2, gy0 + gh - 2);
@@ -2411,16 +2409,16 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
             for (k = 0; k < 5; k++) {
                 yy -= hh[k];
                 if (hh[k] > 0)
-                    cv_rect(bx, yy, bw, hh[k], ux_mix(T_BG, bg_col(ST5[k]), MIX5[k]));
+                    cv_rect(bx, yy, bw, hh[k], bg_mix(ST5[k],  MIX5[k]));
             }
             cv_rect(bx, top_y, bw, 1, bg_col(252));               /* the crest: the band's peak, defined */
             /* (FASE 2) THE TIP: a second row above the crest, half its weight, so a quiet band still shows a
              * defined top instead of a single floating pixel -- and, unlike a held peak, it is a function of
              * this frame's level alone: KNOB 1 back at its value is the same picture, which ui_test checks. */
             if (top_y - 1 > gy0 + 1)
-                cv_rect(bx, top_y - 1, bw, 1, ux_mix(T_BG, bg_col(220), 86));
+                cv_rect(bx, top_y - 1, bw, 1, bg_mix(220,  86));
             if (wf_lvl[i] > 168) {                                /* a loud band keeps an ember either side */
-                uint16_t ec = ux_mix(T_BG, bg_col(238), 42);
+                uint16_t ec = bg_mix(238,  42);
                 cv_rect(bx - 1, top_y + 1, 1, bh / 3, ec);
                 cv_rect(bx + bw, top_y + 1, 1, bh / 3, ec);
             }
@@ -2483,7 +2481,7 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
             ui.bay_wave = 0;                        /* spent: one wave per tap, never a stale one on return */
         else {
             int32_t amp = (int32_t)(30u - age) * gh / 150;
-            uint16_t wc = ux_mix(T_BG, T_THEME, 210 - (int32_t)age * 6);
+            uint16_t wc = bg_tint( T_THEME, 210 - (int32_t)age * 6);
             for (x = 0; x < gw; x += 2) {
                 int32_t wy = clamp(y_zero + (bg_sin((uint32_t)(x * 460 + (int32_t)age * 2600)) * amp >> 15),
                                    gy0 + 1, gy0 + gh - 2);
@@ -2493,7 +2491,7 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
                 int32_t sy = y_zero - (int32_t)age * (2 + x) / 3 - x * 3;
                 if (sy > gy0 + 1)
                     cv_rect(gx0 + cut_x - 1 + x * 3, sy, 1, 1,
-                            ux_mix(T_BG, bg_col(190 + x * 20), 220 - (int32_t)age * 6));
+                            bg_mix(190 + x * 20,  220 - (int32_t)age * 6));
             }
         }
     }
@@ -2588,7 +2586,7 @@ static void home_id(int32_t x, int32_t y, int32_t chip, uint16_t under)
     /* (v3.4.25) THE TEXT'S BACKGROUND IS THE PLATE IT SITS ON. The visualizer's panel is one tone under T_SURF, and
      * the glyph cells were painted with T_SURF: the grid of squares behind the words that the owner read as a
      * colour that did not match the letters. `under` is the panel's own tone. */
-    uint16_t bg = chip ? ux_mix(T_SURF, T_BG, 62) : under;   /* what the anti-aliasing lands on */
+    uint16_t bg = chip ? surf_tint( T_BG, 62) : under;   /* what the anti-aliasing lands on */
     sound_name(t, a);
     if (chip)
         cv_rect(x - 5, y - 3, 160, 32, bg);           /* square: the bay's rim is already 5 px away */
@@ -2637,10 +2635,10 @@ static __attribute__((noinline)) void graph_ecosys(void)
             int32_t ring = 4 + (int32_t)age;
             int32_t i, ang;
             if (ring < 36)
-                gw_orbit_ring(53, 92, ring, ring * 2 / 3, ux_mix(T_BG, T_THEME, 170 - (int32_t)age * 3), 1);
+                gw_orbit_ring(53, 92, ring, ring * 2 / 3, bg_tint( T_THEME, 170 - (int32_t)age * 3), 1);
             if (age > 14u && ring < 34)                    /* the echo: narrower, greener, a little later */
                 gw_orbit_ring(53, 92, (ring - 14) * 3 / 4 + 2, ((ring - 14) * 3 / 4 + 2) * 2 / 3,
-                              ux_mix(T_BG, bg_col(120), 120 - (int32_t)age), 1);
+                              bg_mix(120,  120 - (int32_t)age), 1);
             for (i = 0; i < 2; i++) {                      /* two sparks a frame, spiralling out of the orbits */
                 if ((age & 3u) == (uint32_t)i) {
                     uint32_t k = (age / 4u) & 3u;
@@ -2774,7 +2772,7 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
             {-7, -5, -3, -1, 1, 3, 5, 7}, {7, 5, 3, 1, -1, -3, -5, -7}, {5, 5, 5, 5, -4, -4, -4, -4}};
         int32_t rt = dx_mot[XM_RATE], dp = dx_mot[XM_DPTH], sh = dx_mot[XM_SHPE], rb = dx_mot[XM_RAND];
         int32_t amp = rt ? dp * 5 / 127 : 0, x, py = 9;
-        cv_rect(38, 9 - rb * 4 / 127, 184, 1 + rb * 8 / 127, ux_mix(T_BG, T_MID, 34));
+        cv_rect(38, 9 - rb * 4 / 127, 184, 1 + rb * 8 / 127, bg_tint( T_MID, 34));
 #pragma clang loop unroll(disable)
         for (x = 0; x <= 184; x += 4) {
             int32_t y = 9 - XL[sh][((x >> 2) * (1 + (rt & 3)) / 6) & 7] * amp / 7;

@@ -129,7 +129,7 @@ static uint16_t qz_ink(const qz_t *q, int32_t k)
     if (k <= 0 || q->n < 2)
         return q->front;
     pct = 58 - (k - 1) * 44 / (q->n - 1);           /* 58 % down to 14 % over however deep the stack is */
-    return ux_mix(T_BG, q->front, pct < 14 ? 14 : pct);
+    return bg_tint( q->front, pct < 14 ? 14 : pct);
 }
 /* (v2.3.3) A LAYER FURTHER BACK IS DRAWN DARKER, NOT MERELY THINNER. MORPH and TILT keep the pass state of the two
  * layers they stand behind the front one, and each of them spans a fraction of the panel (`sy`): that fraction is the
@@ -138,7 +138,7 @@ static uint16_t qz_ink(const qz_t *q, int32_t k)
 static __attribute__((noinline)) uint16_t qz_back_ink(uint16_t ink, int32_t sy)
 {
     int32_t pct = 46 + (sy - 700) * 40 / 300;       /* sy 760 -> 54 %, 880 -> 70 %, 1000 -> 86 % */
-    return ux_mix(T_BG, ink, pct < 18 ? 18 : (pct > 94 ? 94 : pct));
+    return bg_tint( ink, pct < 18 ? 18 : (pct > 94 ? 94 : pct));
 }
 static __attribute__((noinline)) void qz_set(qz_t *q, int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t n, uint16_t front, uint16_t back)
 {
@@ -157,7 +157,7 @@ static __attribute__((noinline)) void qz_set(qz_t *q, int32_t x0, int32_t y0, in
     q->sy = 95;
     q->front = front;
     q->back = back;
-    q->glow = ux_mix(T_BG, front, 24);
+    q->glow = bg_tint( front, 24);
 }
 static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void *ctx)
 {
@@ -171,8 +171,8 @@ static __attribute__((noinline)) void qz_curve(const qz_t *q, qz_lvl_t fn, void 
      * sample in the front layer only. */
     uint16_t gl0 = q->glow, gl1 = 0, gl2 = 0;
     if (gl0) {
-        gl1 = ux_mix(T_BG, gl0, 38);
-        gl2 = ux_mix(T_BG, gl0, 76);
+        gl1 = bg_tint( gl0, 38);
+        gl2 = bg_tint( gl0, 76);
     }
     /* (FASE 4/10) THE STACK IS ONE CURVE IN EVERY LAYER. Every page that calls qz_curve -- ADSR, LOFI's T.CLK,
      * ENV/LFO DEST -- gives all its layers the same shape (the layers differ only in size, lift and ink; env_lvl,
@@ -562,7 +562,7 @@ static void filter_pass(const int16_t *flt_curve, int32_t sy, int32_t dy, int ba
     }
     if (!back)                                       /* the front pass carries the lit ridge on top */
         for (x = 0; x < PANEL_W; x++)
-            cv_rect(PANEL_X0 + x, (int32_t)row_y[x] - 1, 1, 2, ux_mix((uint16_t)FLT_HEAT(row_y[x]), T_TEXT, 70));
+            cv_rect(PANEL_X0 + x, (int32_t)row_y[x] - 1, 1, 2, tint_text((uint16_t)FLT_HEAT(row_y[x]), 70));
 #undef FLT_HEAT
 }
 static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
@@ -619,7 +619,7 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
     {   /* (FASE 6) frequency axis and cutoff indicator: 100 Hz / 1 kHz / 10 kHz on the EQ grid, plus the corner. */
         static const uint8_t fx[3] = {2, 6, 9};
         static const char *const fl[3] = {"100", "1K", "10K"};
-        cv_rect(xc, top, 1, bot - top, ux_mix(T_BG, c, 30));
+        cv_rect(xc, top, 1, bot - top, bg_tint( c, 30));
         cv_rect(xc - 2, top > 4 ? top - 4 : 0, 5, 3, c);
         for (k = 0; k < 3; k++) {
             int32_t tx = PANEL_X0 + PANEL_W * fx[k] / 10;
@@ -634,11 +634,11 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
     }
     {
         int32_t led = 2 + dr * 7 / 127;
-        cv_rect(PANEL_X0, bot - led, PANEL_W, led, ux_mix(T_BG, T_ACCENT, 30 + dr * 70 / 127));
-        cv_rect(PANEL_X0, bot - led, PANEL_W, 1, ux_mix(T_BG, T_TEXT, dr ? 70 : 34));
+        cv_rect(PANEL_X0, bot - led, PANEL_W, led, bg_tint( T_ACCENT, 30 + dr * 70 / 127));
+        cv_rect(PANEL_X0, bot - led, PANEL_W, 1, bg_tint( T_TEXT, dr ? 70 : 34));
         if (q > 8) {
             int32_t hh = 3 + q * 22 / 127;
-            cv_rect(xc - 1, bot - led - hh, 3, hh, ux_mix(T_BG, T_ACCENT, 40 + q * 60 / 127));
+            cv_rect(xc - 1, bot - led - hh, 3, hh, bg_tint( T_ACCENT, 40 + q * 60 / 127));
         }
     }
 }
@@ -678,7 +678,7 @@ static __attribute__((noinline)) void fx_ctl_meter(int32_t gw, int32_t ratio, in
     for (gi = 0; gi < 9; gi++) {
         int32_t sx = 5 + gi * (gw + 1) / 9, ex = 5 + (gi + 1) * (gw + 1) / 9 - 1;
         cv_rect(sx, 47, ex - sx > 1 ? ex - sx : 1, 4,
-                gi < lit ? (hot ? T_ACCENT : T_THEME) : ux_mix(T_SURF, T_BG, 55));
+                gi < lit ? (hot ? T_ACCENT : T_THEME) : surf_tint( T_BG, 55));
     }
     cv_rect(5 + (ratio * (gw - 3)) / 1000, 45, 3, 8, T_TEXT);
     cv_rect(5 + (ratio * (gw - 3)) / 1000, 45, 1, 8, T_BG);
@@ -725,7 +725,7 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
     panel_rule(cy, T_RAISE);                     /* the centre, the dry signal */
     for (k = 2; k >= 0; k--) {                                      /* two copies behind, THEN the taps */
         int32_t lift = k * (graph_ht / 16 + 1);
-        uint16_t col = k ? ux_mix(T_BG, heat_y(cy, cy - a, cy + a, c), 46 - k * 12)
+        uint16_t col = k ? bg_tint( heat_y(cy, cy - a, cy + a, c), 46 - k * 12)
                          : heat_y(cy, cy - a, cy + a, c);
         if (k) {                                                    /* depth: one dim wave a copy */
             for (x = 0; x < PANEL_W; x++) {
@@ -741,11 +741,11 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
          * rows under it, each one further into the panel's ground (the mix pair is computed once, not per column),
          * give it the same footing the ENV's front curve has: the wave lifts off the floor and the two copies
          * behind it sit in the distance. Three one-row fills a column on the front trace only. */
-        uint16_t gl1 = ux_mix(T_BG, col, 30), gl2 = ux_mix(T_BG, col, 14), gl3 = ux_mix(T_BG, col, 6);
+        uint16_t gl1 = bg_tint( col, 30), gl2 = bg_tint( col, 14), gl3 = bg_tint( col, 6);
         /* (FASE 4/10) THE TAPS' INKS AND THE RIGHT LANE'S ARE MIXED ONCE A FRAME, NOT ONCE A COLUMN: the old
          * expressions ran 440 and 220 ux_mix() calls on a page that draws every frame (CHORUS is live by nature). */
-        uint16_t tcol[3] = {col, ux_mix(T_BG, col, 62), ux_mix(T_BG, col, 38)};
-        uint16_t rcol = ux_mix(T_SURF, col, 55);
+        uint16_t tcol[3] = {col, bg_tint( col, 62), bg_tint( col, 38)};
+        uint16_t rcol = surf_tint( col, 55);
 
         for (t3 = 0; t3 < 3; t3++)                                  /* the three taps, a third apart */
             pyt[t3] = 0;
@@ -788,9 +788,9 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
              * small rects, no gradient and no state. */
             {
                 uint16_t hc = t3 ? T_THEME : T_TEXT;
-                cv_rrect(PANEL_X0 + hx - 4, hy - 4, 9, 9, 4, ux_mix(T_BG, hc, 28), T_BG);
+                cv_rrect(PANEL_X0 + hx - 4, hy - 4, 9, 9, 4, bg_tint( hc, 28), T_BG);
                 cv_rrect(PANEL_X0 + hx - 2, hy - 2, 5, 5, 2, hc, T_BG);
-                cv_rect(PANEL_X0 + hx - 1, hy - 2, 3, 1, ux_mix(hc, T_ACCENT, 45));
+                cv_rect(PANEL_X0 + hx - 1, hy - 2, 3, 1, tint_acc(hc, 45));
             }
         }
     }
@@ -905,9 +905,9 @@ static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
         /* a staircase lifted a sixth of the panel per layer becomes four staircases in the same picture; the S&H echo
          * sits a couple of pixels above the front instead and lets the darker ink do the depth */
         int32_t lift = g * (sh ? graph_ht / 40 + 1 : graph_ht / 16 + 2), sm;
-        uint16_t gi = g ? ux_mix(T_BG, heat_y(cy, cy - a, cy + a, c), 56 - (g - 1) * 14)
+        uint16_t gi = g ? bg_tint( heat_y(cy, cy - a, cy + a, c), 56 - (g - 1) * 14)
                         : heat_y(cy, cy - a, cy + a, c);
-        uint16_t gp = g ? gi : ux_mix(T_SURF, gi, 45);   /* (FASE 4/10) the played part's ink, mixed once a layer,
+        uint16_t gp = g ? gi : surf_tint( gi, 45);   /* (FASE 4/10) the played part's ink, mixed once a layer,
                                                           * not once per column (it was 110 ux_mix calls a frame) */
         py = cy - lift;
         sm = 0;
@@ -975,7 +975,7 @@ static __attribute__((noinline)) void graph_chance(const track_t *t, uint16_t c)
         if (h) {
             cv_rrect(x, yb - h, w, h, h > 6 ? 2 : 0, ch >= 100 ? T_THEME : heat_col((uint32_t)ch * 2u), T_SURF);
             if (h > 3)
-                cv_rect(x + 1, yb - h + 1, w - 2, 1, ux_mix(ch >= 100 ? T_THEME : heat_col((uint32_t)ch * 2u), T_TEXT, 40));
+                cv_rect(x + 1, yb - h + 1, w - 2, 1, tint_text(ch >= 100 ? T_THEME : heat_col((uint32_t)ch * 2u), 40));
         }
         if (st->time == ST_TIE)                                 /* a tie still offers no die roll */
             cv_rect(x, yb - 1, w, 1, T_MID);
@@ -1171,7 +1171,7 @@ static __attribute__((noinline)) void graph_mutate (const track_t *gt, uint16_t 
         }
         if (on) cv_text_r(PANEL_X0 + PANEL_W, y + 1, &AF_S, t->p[P_MMODE] ? "DRIFT" : "ORBIT", T_DIM, T_SURF);
     }
-    cv_rect(PANEL_X0 + 22, 2, 4, 96, ux_mix(T_SURF, T_ACCENT, 25));   /* (the next bar's column) */
+    cv_rect(PANEL_X0 + 22, 2, 4, 96, surf_tint( T_ACCENT, 25));   /* (the next bar's column) */
     if (mut_freeze) cv_text(PANEL_X0 + 70, 98, &AF_S, "FROZEN  [OCT-]", T_ACCENT);
 }
 
@@ -1384,7 +1384,7 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
     /* (3.4) WHERE the morph is, not only what it sounds like: the bottom of the panel is the travel from A to
      * B and the marker is the position the knob is on, so the panel answers the question the page is about --
      * how far between the two waves this sound sits -- without another number to read. */
-    cv_gauge(PANEL_X0 + 1, 82, PANEL_W - 2, 5, f, 255, T_RAISE, ux_mix(T_RAISE, T_ACCENT, 120));
+    cv_gauge(PANEL_X0 + 1, 82, PANEL_W - 2, 5, f, 255, T_RAISE, tint_acc(T_RAISE, 120));
     cv_rect(PANEL_X0 + (PANEL_W - 3) * f / 255, 79, 2, 11, T_ACCENT);
 }
 
@@ -1699,7 +1699,7 @@ static void fx_fader_bar(int32_t x, int32_t y, int32_t h, int32_t pct)
     for (j = 0; j < rows; j += step) {
         int32_t n = j + step > rows ? rows - j : step;
         cv_rect(x, y + h - j - n, 2, n,
-                ux_mix(T_THEME, T_ACCENT, 15 + j * 85 / rows));   /* dark at the foot, the accent at the head */
+                tint_acc(T_THEME, 15 + j * 85 / rows));   /* dark at the foot, the accent at the head */
     }
 }
 
@@ -2268,7 +2268,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
             kmask |= 1u << (list[i] % 12u);
         if (t->arp_note)
             ksel = 1u << ((uint32_t)t->arp_note % 12u);
-        cv_rect(10, 92, 220, 1, ux_mix(T_BG, T_TEXT, 26));      /* the bed's own foot */
+        cv_rect(10, 92, 220, 1, bg_tint( T_TEXT, 26));      /* the bed's own foot */
         scl_keys(t, 12, 95, 216, 19, kmask, kroot, ksel, 1);
     }
     /* the counter: the playhead's place out of the list's length; a mode whose pick cannot be known ahead of
@@ -2732,8 +2732,8 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
          * the wrong source. One column every 8 px keeps the band cheap and still readable at 240 px. */
         uint32_t phw = 0, dw = 0x20000000u * (1u + (uint32_t)t->p[P_E2] / 32u);
         const uint8_t *wr = WRAM[((uint32_t)t->p[P_E2] >> 3) & 15u];
-        uint16_t wc = ux_mix(T_BG, c, 70);
-        cv_rect(12, 26, 216, 1, ux_mix(T_BG, T_TEXT, 22));
+        uint16_t wc = bg_tint( c, 70);
+        cv_rect(12, 26, 216, 1, bg_tint( T_TEXT, 22));
         for (i = 0; i < 27; i++) {
             int32_t sw,
                     yy;
@@ -2762,7 +2762,7 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
         int32_t bh = 2 + i * 2;
         cv_rect(150 + i * 9, 66 - bh, 7, bh, crush * 5 / 128 > i ? c : T_RAISE);
     }
-    cv_rect(150, 66, 43, 1, ux_mix(T_BG, c, 22));    /* their floor, so the steps stand on something */
+    cv_rect(150, 66, 43, 1, bg_tint( c, 22));    /* their floor, so the steps stand on something */
 
     gw_oct_panel(8, 74, 224, 44, 4, T_BG, T_LINE, fr, T_ACCENT);
     cv_text_on(14, 76, &AF_S, "T.CLK", T_THEME, T_BG);
@@ -2799,7 +2799,7 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
 /* (3.3.40) the three pages stand on the same floor: one band ramp over the panel, mixed towards the page's ink */
 static __attribute__((noinline)) void pg_ground(int32_t y, int32_t h, uint16_t c, int32_t to_bg)
 {
-    ux_ground_ramp(PANEL_X0, y, 232, h, 6, T_SURF, ux_mix(c, T_BG, to_bg), 100);
+    ux_ground_ramp(PANEL_X0, y, 232, h, 6, T_SURF, tint_bg(c, to_bg), 100);
 }
 
 /* (3.3.40) A PAGE'S HEADER FIGURES, one copy. TONE appended "NAME v" four times in a loop and PHASE four
@@ -2820,8 +2820,8 @@ static void pg_tower(int32_t x, int32_t base, int32_t w, int32_t h, uint16_t col
     if (h < 1)
         h = 1;
     cv_rect(x, base - h, w, h, col);                                     /* the body */
-    cv_rect(x, base - h, w - 1, 1, ux_mix(col, T_TEXT, 58));             /* the lit top face */
-    cv_rect(x + w - 2, base - h + 1, 2, h - 1, ux_mix(col, T_BG, 58));   /* the side in shadow */
+    cv_rect(x, base - h, w - 1, 1, tint_text(col, 58));             /* the lit top face */
+    cv_rect(x + w - 2, base - h + 1, 2, h - 1, tint_bg(col, 58));   /* the side in shadow */
 }
 
 static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t c)
@@ -2830,7 +2830,7 @@ static __attribute__((noinline)) void graph_lofi_tone(const track_t *t, uint16_t
     uint32_t msk = (uint32_t)mask >> 1;                   /* lofi_mask: the word MASK flips */
     int32_t xk = 32768 - bend * 250;                      /* lofi_bend_set: the knee */
     uint32_t k0 = (32768u << 16) / (uint32_t)xk, k1 = (32767u << 16) / (uint32_t)(65535 - xk);
-    uint16_t body = ux_mix(T_BG, c, 68), dim = ux_mix(T_BG, T_TEXT, 22);
+    uint16_t body = bg_tint( c, 68), dim = bg_tint( T_TEXT, 22);
     int32_t x, k;
     char b[32];
 
@@ -2868,7 +2868,7 @@ static __attribute__((noinline)) void graph_lofi_chr(const track_t *t, uint16_t 
 {
     int32_t ba = xamt(t->p, 0), ra = xamt(t->p, 1);     /* BITS+ / RATE+, 127 = neutral */
     int32_t bits = clamp(8 - ba * 12 / 127, 1, 8), hold = 1 + ra * 8 / 127;
-    uint16_t body = ux_mix(T_BG, c, 46), dim = ux_mix(T_BG, T_TEXT, 20);
+    uint16_t body = bg_tint( c, 46), dim = bg_tint( T_TEXT, 20);
     int32_t k;
     char b[24];
 
@@ -2971,12 +2971,12 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
         for (x = 0; x < 3; x++)
             cv_pill(30 + x * 62, 21, 56, 12, 3, &AF_S, LN[x], CAP_IN(S, 12), line == x ? T_INK : T_MID,
                     line == x ? c : T_RAISE, line == x ? c : T_SURF);
-    cv_rect(12, mid, 216, 1, ux_mix(T_BG, T_TEXT, 24));
+    cv_rect(12, mid, 216, 1, bg_tint( T_TEXT, 24));
     cv_rect(12, mid + amp + 2, 216, 1, T_RAISE);
     gw_plot(ph_samp, 0, ghost ? ph_gsamp : 0, 0, 12, 216, mid, amp, mid,
-            ux_mix(c, T_TEXT, 55), ux_mix(T_SURF, c, 42), ux_mix(c, T_TEXT, 72));
+            tint_text(c, 55), surf_tint( c, 42), tint_text(c, 72));
     cv_rect(12 + (int32_t)((fm1_ms * 48u) & 255u) * 216 / 256, mid - amp - 3, 1, amp * 2 + 6,
-            ux_mix(T_BG, T_ACCENT, 55));
+            bg_tint( T_ACCENT, 55));
     if (mode == 1 && line == 2) {
         cv_rect(12, mid - amp - 3, 216, 1, T_ACCENT);
         cv_rect(12, mid + amp + 3, 216, 1, T_ACCENT);
@@ -3000,7 +3000,7 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
     int32_t x0 = PANEL_X0 + 6, mid = 50, amp = 12 + 14 * mix / 127, i, py = mid, py2 = mid;
     uint32_t inc = 0xFFFFFFFFu / 108u;                     /* two cycles: the shape is read as a wave, not a ramp */
     uint32_t ph = 0, ph2 = 0;
-    uint16_t body = ux_mix(T_BG, c, 34), back = ux_mix(T_SURF, c, 44);
+    uint16_t body = bg_tint( c, 34), back = surf_tint( c, 44);
     extern int32_t an_ui_wave(int32_t w, uint32_t ph, uint32_t *ph2, uint32_t inc, int32_t det, int32_t morph);
     /* (FASE 4/7) THE PAGE HAD ONE SHAPE FOR ELEVEN WAVES. SAW, SQR, TRI and SIN were drawn and the other seven --
      * PWM, SYNC, RING, SAW3, TUBE, FOLD and PM -- all fell to a saw: WAVE changed its name and not the picture. Each
@@ -3009,8 +3009,8 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
      * PM's bent phase. MIX is the front trace's blend and osc 2 stays behind it; the body is the trace's own volume,
      * so depth and the sound read from the same numbers. */
     pg_ground(18, 74, c, 80);
-    cv_rect(x0 - 6, 92, 232, 1, ux_mix(T_BG, T_TEXT, 42));                    /* the floor the ribbons stand on */
-    cv_rect(x0 - 6, mid, 232, 1, ux_mix(T_BG, T_TEXT, 22));                   /* the axis the wave turns on */
+    cv_rect(x0 - 6, 92, 232, 1, bg_tint( T_TEXT, 42));                    /* the floor the ribbons stand on */
+    cv_rect(x0 - 6, mid, 232, 1, bg_tint( T_TEXT, 22));                   /* the axis the wave turns on */
     for (i = 0; i <= 216; i++) {
         int32_t a, b, y, y2, rst = w == 5 && ph + inc < ph;
         int32_t v = an_ui_wave(w, ph, &ph2, inc, det, p[P_MORPH]);
@@ -3035,7 +3035,7 @@ static __attribute__((noinline)) void graph_analog(const track_t *t, uint16_t c)
                                                          * width and brightness following the knob. */
         uint32_t nh = 0x9E3779B9u * (uint32_t)(noi + 3) ^ (uint32_t)w * 16777619u;
         int32_t pny = mid, namp = 1 + noi * 20 / 127;
-        uint16_t nc = ux_mix(T_BG, T_ACCENT, 35 + noi * 45 / 127);
+        uint16_t nc = bg_tint( T_ACCENT, 35 + noi * 45 / 127);
         for (i = 0; i <= 216; i++) {
             int32_t ny;
             nh = nh * 1664525u + 1013904223u;
@@ -3067,7 +3067,7 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
         int32_t d = (k - 1) * 12, shift = d * ktr * 151 / 4096;
         int32_t uc = 40 + clamp(cut + shift, 0, 127) * 820 / 127;
         int32_t dx = (k - 1) * 6, dy = (k - 1) * 4, py = bot;
-        uint16_t ink = k == 1 ? c : ux_mix(T_SURF, c, 62);
+        uint16_t ink = k == 1 ? c : surf_tint( c, 62);
         for (x = 0; x <= w; x++) {
             int32_t u = x * 1000 / w, g = flt_mag(type, u, uc, res, drv);
             g = clamp(g * (256 + tone * u / 1000) / 256, 0, 1180);
@@ -3076,7 +3076,7 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
             py = y;
         }
     }
-    cv_rect(x0 - 6, bot + 9, w + 12, 1, ux_mix(T_BG, T_TEXT, 34));
+    cv_rect(x0 - 6, bot + 9, w + 12, 1, bg_tint( T_TEXT, 34));
 }
 
 /* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
@@ -3098,30 +3098,30 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
         {6, 0, 0, 6, 2, 2, 6, 0, 0, 5, 2, 2, 6, 0, 6, 0},
         {2, 7, 3, 7, 1, 7, 4, 7, 2, 7, 5, 7, 1, 7, 2, 7},
     };
-    ux_ground_ramp(x0 - 4, 14, 208, 88, 6, T_SURF, ux_mix(c, T_BG, 84), 100);
+    ux_ground_ramp(x0 - 4, 14, 208, 88, 6, T_SURF, tint_bg(c, 84), 100);
     for (i = 0; i < 14; i++) {                           /* the source: MODE shape, moving in time */
         int32_t hh = 1 + (int32_t)NSRC[mode][(i + ph) & 15u] * 31 / 7, bx = x0 + i * 15;
         cv_rect(bx, 42 - hh, 10, hh, heat_y(42 - hh, 20, 42, c));             /* the face, lit by its height */
-        cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, 46));           /* its top face */
+        cv_rect(bx + 2, 42 - hh - 3, 10, 3, tint_text(c, 46));           /* its top face */
     }
     cv_rect(x0 - 2, 46, 208, 1, T_RAISE);
-    cv_rect(x0 - 2, 49, 208, 1, ux_mix(T_BG, c, 14));                        /* its far edge, for depth */
+    cv_rect(x0 - 2, 49, 208, 1, bg_tint( c, 14));                        /* its far edge, for depth */
     for (i = 0; i < 6; i++) {                            /* COLR: white flat, pink, brown */
         int32_t hh = 3 + (5 - i) * colr * 16 / (127 * 5), bx = x0 + i * 34;
         uint16_t col = heat_col(200u - (uint32_t)i * 24u);
         cv_rect(bx, 62 - hh, 30, hh, col);
-        cv_rect(bx + 2, 62 - hh - 3, 30, 3, ux_mix(col, T_TEXT, 40));
+        cv_rect(bx + 2, 62 - hh - 3, 30, 3, tint_text(col, 40));
     }
     for (i = 0; i < 14; i++) {                           /* the SVF: a knee at FREQ, PEAK's bump on it */
         int32_t hh = i <= k ? 24 : 3, bx = x0 + i * 15;
         if (i == k) hh += res * 10 / 127;
         cv_rect(bx, 98 - hh, 10, hh, i == k ? T_ACCENT : heat_y(98 - hh, 64, 98, c));
         if (i <= k)                                                  /* the skirt under the response, so the knee */
-            cv_rect(bx, 98, 10, 1, ux_mix(T_BG, c, 30));              /* meets the floor without a hard cut */
+            cv_rect(bx, 98, 10, 1, bg_tint( c, 30));              /* meets the floor without a hard cut */
     }
-    cv_rect(x0 - 2, 99, 208, 1, ux_mix(T_BG, T_TEXT, 36));
+    cv_rect(x0 - 2, 99, 208, 1, bg_tint( T_TEXT, 36));
     if (res > 6)                                          /* PEAK's own crown on the corner */
-        cv_rect(x0 + k * 15 + 3, 98 - 24 - res * 10 / 127 - 2, 4, 2, ux_mix(T_ACCENT, T_TEXT, 60));
+        cv_rect(x0 + k * 15 + 3, 98 - 24 - res * 10 / 127 - 2, 4, 2, tint_text(T_ACCENT, 60));
 }
 
 /* (FASE 2/3, 2026-12-15) NOISE > MOVE AND CHAR CARRIED SRC'S PICTURE. graph_noise() reads E0..E5 (MODE, COLOR,
@@ -3144,7 +3144,7 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
         /* (FASE 5 visual 2026-12-15) TRK (P_E4) had no mark: the note-tracking gate is a rail with its notch
          * where the knob sits, so all four MOVE knobs answer the picture. */
         int32_t trk = p127(t->p[P_E4]);
-        cv_rect(x0, 53, 204, 1, ux_mix(T_SURF, T_BG, 70));
+        cv_rect(x0, 53, 204, 1, surf_tint( T_BG, 70));
         cv_rect(x0 + trk * 200 / 127, 51, 4, 5, c);
         for (x = x0 - (int32_t)((fm1_ms >> 6) & 15u); x < 220;) {
             int32_t w = 15 * (1 + b / 8), hh;
@@ -3180,8 +3180,8 @@ static __attribute__((noinline)) void graph_sync(const track_t *t, uint16_t c)
     int32_t x0 = PANEL_X0 + 4, mid = 40, amp = 16, i, k, half = 108;   /* two cycles of the master */
     int32_t sub = 127 - p127(t->p[P_LN1]), pm = 0;   /* P_LN1 is a percentage read backwards */
     uint32_t minc = 65536u / 108u, sinc;               /* master phase, 16 bits a cycle */
-    uint16_t shad = ux_mix(T_BG, c, 28), mstr = ux_mix(T_SURF, c, 45);   /* the trace's two inks, mixed once */
-    uint16_t body = ux_mix(T_BG, c, 15);               /* SUB's body, once (it used to be mixed a column) */
+    uint16_t shad = bg_tint( c, 28), mstr = surf_tint( c, 45);   /* the trace's two inks, mixed once */
+    uint16_t body = bg_tint( c, 15);               /* SUB's body, once (it used to be mixed a column) */
     /* (no clamp on r16: (16 + 0) * (16 + 0) >> 4 is 16, so the `if (r16 < 16)` that stood here could not fire) */
     sinc = (uint32_t)r16 * 65536u / (16u * 108u);
     cv_num_r(228, 3, &AF_S, r16 / 16, "x", sy ? T_ACCENT : T_DIM, T_SURF);
@@ -3299,13 +3299,13 @@ static void ag_col(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint1
         cv_rect(x, a, w, b - a, ux_mix(c, lit, (n - 1 - k) * 30 / (n > 1 ? n - 1 : 1)));
     }
     cv_rect(x, y, 1, h, ux_mix(c, lit, 62));
-    cv_rect(x + w - 1, y + 1, 1, h - 1, ux_mix(c, T_BG, 45));
+    cv_rect(x + w - 1, y + 1, 1, h - 1, tint_bg(c, 45));
     cv_rect(x, y, w, 1, lit);
 }
 /* the empty slot a column stands in: its floor and its back, so a silent partial still reads as a position */
 static void ag_slot(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    cv_rect(x, y, w, h, ux_mix(T_SURF, T_BG, 26));
+    cv_rect(x, y, w, h, surf_tint( T_BG, 26));
     cv_rect(x, y + h - 1, w, 1, T_RAISE);
 }
 /* ADDITIVE's spectrum as the engine has it: partial k's gain (ad_motion, the block's own maths with EVOLVE's
@@ -3339,7 +3339,7 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
     live = ad_live(t, ph, dk);
     mx = ag_spec(t, g, rq, &pr);
     (void)pr;
-    { uint16_t rail = ux_mix(T_SURF, c, 40);
+    { uint16_t rail = surf_tint( c, 40);
     for (k = 0; k < 8; k++) {
         pos[k] = x0 + ag_lg2r(rq[k]) * span / 3166 - 5;
         in[k] = g[k] > 0 && (live < 0 || dk[k] > 0);
@@ -3403,7 +3403,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
     live = ad_live(t, ph, dk);
     mx = ag_spec(t, g, rq, &pr);
     (void)pr;
-    { uint16_t lit = ux_mix(c, T_SURF, 35), dim = ux_mix(T_SURF, T_BG, 20);
+    { uint16_t lit = tint_surf(c, 35), dim = surf_tint( T_BG, 20);
     for (k = 0; k < 8; k++) {                        /* the partial on the cutoff's axis, a 3-D tower */
         int32_t u = AG_C4 + ag_lg2r(rq[k]) * AG_OCT / 1024, h = g[k] * 44 / mx;
         int32_t xc = x0 + clamp(u, 0, 1000) * (w - 1) / 1000;
@@ -3419,8 +3419,8 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
      * -- with a lit crest on the curve itself and a shaded foot where it meets the axis. It is the same
      * flt_mag() the engine runs, column by column: no new geometry, only the volume of what was already drawn. */
     {
-        uint16_t body = ux_mix(T_SURF, hot ? T_ACCENT : c, 26);
-        uint16_t body2 = ux_mix(T_SURF, c, 8), crest = ux_mix(hot ? T_ACCENT : c, T_TEXT, 55);
+        uint16_t body = surf_tint( hot ? T_ACCENT : c, 26);
+        uint16_t body2 = surf_tint( c, 8), crest = tint_text(hot ? T_ACCENT : c, 55);
         for (x = 0; x < w; x++) {
             int32_t m = flt_mag(0, x * 1000 / (w - 1), uc, res, drv), y = base - m * 44 / 1180;
             /* THE SURFACE IS A RIBBON UNDER THE CREST, NOT A SLAB. Filling the whole pass band turned the plot
@@ -3448,13 +3448,13 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
     /* DRIVE: the curve the engine runs over the sum (softclip), and SUB's level under it */
     {
         int32_t dx = 194, dy = 26, dw = 34, dh = 30, i;
-        cv_rect(dx - 2, dy - 2, dw + 4, dh + 4, ux_mix(T_SURF, T_BG, 30));
+        cv_rect(dx - 2, dy - 2, dw + 4, dh + 4, surf_tint( T_BG, 30));
         cv_rect(dx, dy + dh / 2, dw, 1, T_GRID);
         for (i = 1; i < dw; i++) {
             int32_t in = (i * 2 - dw) * 32767 / dw;
             int32_t out = drv ? softclip((int32_t)(((int64_t)in * (32768 + drv * 512)) >> 15)) : in;
             int32_t y = dy + dh / 2 - out * (dh / 2) / 32768;
-            cv_rect(dx + i, y, 1, 1, drv ? c : ux_mix(c, T_SURF, 50));
+            cv_rect(dx + i, y, 1, 1, drv ? c : tint_surf(c, 50));
         }
         cv_text(dx - 2, dy - 12, &AF_S, "DRIVE", T_MID);
         cv_gauge(dx, dy + dh + 6, dw, 4, sub, 127, T_RAISE, c);
@@ -3480,7 +3480,7 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     /* the road: the eight profiles AD_PROF holds, each its eight harmonics as a cell of the road */
     for (k = 0; k < 8; k++) {
         int32_t px = 12 + (int32_t)k * 27, j;
-        cv_rect(px - 2, 18, 25, 26, ux_mix(T_SURF, T_BG, 34));
+        cv_rect(px - 2, 18, 25, 26, surf_tint( T_BG, 34));
         /* (FASE 6b 2026-12-02) EACH PROFILE IS A TILE WITH A LIT EDGE. Eight 2 px columns per cell read as a
          * texture: at 240x240 the eye could not tell which harmonic was which nor where the cell ended. Every
          * column keeps its own tone by height and gains a one-row lit cap, and the cell gets a foot on the road,
@@ -3488,20 +3488,20 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
         for (j = 0; j < 8; j++) {
             int32_t h = AD_PROF[k][j] * 20 / 127;
             if (h) {
-                uint16_t bh = ux_mix(T_SURF, T_TEXT, 30 + (int32_t)k * 4);
+                uint16_t bh = surf_tint( T_TEXT, 30 + (int32_t)k * 4);
                 cv_rect(px + j * 3, 42 - h, 2, h, bh);
-                cv_rect(px + j * 3, 42 - h, 2, 1, ux_mix(bh, T_TEXT, 65));
+                cv_rect(px + j * 3, 42 - h, 2, 1, tint_text(bh, 65));
             }
         }
-        cv_rect(px - 2, 43, 25, 1, ux_mix(T_SURF, c, 26));
+        cv_rect(px - 2, 43, 25, 1, surf_tint( c, 26));
     }
     /* (ETAPA 8) the cursor: the place ad_motion just walked -- the engine's own, not a second copy of the
      * walk -- over the road of eight cells, 0..889 in 12 + k * 27 px */
     cx = 12 + prw * 27 / 127 + 10;
     for (k = 0; k < 2; k++)
         cv_rect(cx - (k ? 3 : 1), k ? 12 : 14, k ? 6 : 2, k ? 2 : 34, T_ACCENT);
-    cv_rect(cx + 1, 15, 1, 33, ux_mix(T_SURF, T_ACCENT, 34));   /* (FASE 6b) the cursor's shaded side */
-    cv_rect(cx - 3, 12, 6, 1, ux_mix(T_ACCENT, T_TEXT, 60));
+    cv_rect(cx + 1, 15, 1, 33, surf_tint( T_ACCENT, 34));   /* (FASE 6b) the cursor's shaded side */
+    cv_rect(cx - 3, 12, 6, 1, tint_text(T_ACCENT, 60));
     fmt_int(b, prw * 100 / (127 * (AD_NP - 1)));
     cv_text(14, 5, &AF_S, "EVOLVE ROAD", T_MID);
     cv_text_r(228, 5, &AF_S, b, T_THEME, T_SURF);
@@ -3510,12 +3510,12 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     if (ev) {
         int32_t p0 = p127(t->p[P_E0]) * (AD_NP - 1), rch = ev * 2;
         int32_t lo = clamp(p0 - rch, 0, 127 * (AD_NP - 1)), hi = clamp(p0 + rch, 0, 127 * (AD_NP - 1));
-        cv_rect(22 + lo * 27 / 127, 45, (hi - lo) * 27 / 127 + 1, 3, ux_mix(T_SURF, c, 45));
+        cv_rect(22 + lo * 27 / 127, 45, (hi - lo) * 27 / 127 + 1, 3, surf_tint( c, 45));
     }
     /* RULE: the generated profile against what the engine plays (the blend's two ends) */
     {
         int32_t row = ru ? (int32_t)ad_rule_row((uint32_t)t->p[P_E0] * 8u + part) : 0;
-        uint16_t bg = ux_mix(T_SURF, T_BG, 28), body = ux_mix(c, T_SURF, 40), crest = ux_mix(c, T_TEXT, 45);
+        uint16_t bg = surf_tint( T_BG, 28), body = tint_surf(c, 40), crest = tint_text(c, 45);
         int32_t rule = xamt(t->p, 1) / 2;
         for (k = 0; k < 8; k++) {
             int32_t px = 14 + (int32_t)k * 27, h2 = g[k] * 22 / mx;
@@ -3535,7 +3535,7 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
     /* DRAW: the eight per-harmonic levels the engine multiplies in (P_LN0..P_LN7), as 3-D towers; the partial
      * in the sum is lit, the one the profile leaves silent stays dim */
     cv_text(14, 96, &AF_S, "DRAW", T_MID);
-    { uint16_t dbg = ux_mix(T_SURF, T_BG, 30), dim = ux_mix(c, T_SURF, 60);
+    { uint16_t dbg = surf_tint( T_BG, 30), dim = tint_surf(c, 60);
     for (k = 0; k < 8; k++) {
         int32_t x2 = 62 + (int32_t)k * 20, lv = p127(t->p[P_LN0 + (int16_t)k]);
         cv_rect(x2, 96, 14, 11, dbg);
@@ -3543,8 +3543,8 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
             int32_t h = 1 + (lv >= 127 ? 9 : lv * 8 / 127);
             uint16_t col = g[k] ? c : dim;
             cv_rect(x2 + 1, 106 - h, 11, h, col);
-            cv_rect(x2 + 1, 106 - h, 11, 1, ux_mix(col, T_TEXT, 58));
-            cv_rect(x2 + 12, 106 - h, 1, h - 1, ux_mix(col, T_BG, 58));
+            cv_rect(x2 + 1, 106 - h, 11, 1, tint_text(col, 58));
+            cv_rect(x2 + 12, 106 - h, 1, h - 1, tint_bg(col, 58));
         }
     } }
 }
@@ -3599,7 +3599,7 @@ static void wh_wave(const int32_t *g, uint16_t c)
 {
     static const uint16_t RQ[9] = {512, 1536, 1024, 2048, 3072, 4096, 5120, 6144, 8192};   /* drw_ratio x 1024 */
     int32_t x, k, sum = 0, prev = 113, cy = 113;
-    uint16_t e1 = ux_mix(c, T_SURF, 55), e2 = ux_mix(c, T_SURF, 70);
+    uint16_t e1 = tint_surf(c, 55), e2 = tint_surf(c, 70);
     for (k = 0; k < 9; k++)
         sum += g[k];
     if (sum <= 0)
@@ -3635,8 +3635,8 @@ static __attribute__((noinline)) void wh_levels(const track_t *t, int32_t *g)
 static void wh_rotor(int32_t cx, int32_t cy, int32_t r, uint32_t ph, uint16_t c, int on, int32_t sp)
 {
     int32_t i;
-    uint16_t rim = on ? ux_mix(c, T_SURF, 55) : T_RAISE;
-    uint16_t sp0 = ux_mix(c, T_TEXT, 40), spn = ux_mix(c, T_SURF, 45), hub = ux_mix(c, T_TEXT, 30);
+    uint16_t rim = on ? tint_surf(c, 55) : T_RAISE;
+    uint16_t sp0 = tint_text(c, 40), spn = tint_surf(c, 45), hub = tint_text(c, 30);
     for (i = 0; i < 12; i++)                            /* the rim: twelve points, a quarter of a turn each 3 */
         cv_rect(cx + (int32_t)((int64_t)r * sine_i(ph + (uint32_t)i * 0x10000000u) >> 15),
                 cy + (int32_t)((int64_t)r * sine_i(ph + 0x40000000u + (uint32_t)i * 0x10000000u) >> 15), 1, 1,
@@ -3689,7 +3689,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     wh_levels(t, g);
     cv_text(14, 5, &AF_S, "DRAWBARS", T_MID);
     cv_text_r(228, 5, &AF_S, N_DRW_REG[(uint32_t)t->p[P_E0] & 15u], T_THEME, T_SURF);
-    { uint16_t well = ux_mix(T_SURF, T_BG, 26);
+    { uint16_t well = surf_tint( T_BG, 26);
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, lv = g[k] >> 12;
         int32_t h = wh_hgt(g[k], 38), ing = k < 2 ? hot && ui.hot_col == 0u : k < 4 ? hot && ui.hot_col == 1u
@@ -3699,7 +3699,7 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             h = h < 3 ? 3 : h;
         cv_rrect(x - 4, base - 43, 15, 44, 2, well, T_SURF);   /* the well */
         if (h)
-            ag_col(x - 2, base - h, 11, h, col, ux_mix(col, T_TEXT, 45));          /* body, side lights and top face */
+            ag_col(x - 2, base - h, 11, h, col, tint_text(col, 45));          /* body, side lights and top face */
         fmt_int(b, lv);
         cv_text(x - 3, 18, &AF_S, b, lv ? T_TEXT : T_DIM);
         cv_text(x - 3, base + 5, &AF_S, WH_FT[k], T_MID);
@@ -3715,9 +3715,9 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
     } }
     if (rot) {
         int32_t px = 14 + (int32_t)(wh_adv(rot) >> 24) * 212 / 256;
-        cv_rect(px, 35, 1, 44, ux_mix(T_BG, T_ACCENT, 60));
+        cv_rect(px, 35, 1, 44, bg_tint( T_ACCENT, 60));
     }
-    wh_wave(g, ux_mix(c, T_TEXT, 30));
+    wh_wave(g, tint_text(c, 30));
 }
 static __attribute__((noinline)) void wh_ms_txt(char *b, int32_t ms)
 {
@@ -3743,10 +3743,10 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     if (clkv) {                                     /* CLICK: the contact burst before the decay starts */
         int32_t h = 2 + clkv * 14 / 32768;
         cv_rect(9, base - h, 1, h, T_ACCENT);
-        cv_rect(10, base - h / 2, 1, h / 2, ux_mix(T_ACCENT, T_SURF, 55));
+        cv_rect(10, base - h / 2, 1, h / 2, tint_surf(T_ACCENT, 55));
     }
     {   /* decay surface: e^(-t/tau) in two bands and a crest */
-        uint16_t crest = ux_mix(c, T_TEXT, 40), surf = ux_mix(c, T_SURF, 38);
+        uint16_t crest = tint_text(c, 40), surf = tint_surf(c, 38);
         for (x = 12; x < 112; x++) {
             int32_t d = (x - 12) * 826 / 112, e = taup > 0 ? d * 8 / taup : 31, y;
             if (e > 31)
@@ -3762,10 +3762,10 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     {   /* DRIVE: y = 6/(2+g) tanh(g x/2), the curve the voice runs (eng_wheel.c wheel_render) */
         int32_t dx = 122, dy = 38, dw = 52, dh = 28, i;
         int32_t dg = t->p[P_E6] ? 256 + t->p[P_E6] * 6 : 0;
-        cv_rect(dx - 3, dy - 3, dw + 6, dh + 6, ux_mix(T_SURF, T_BG, 30));
+        cv_rect(dx - 3, dy - 3, dw + 6, dh + 6, surf_tint( T_BG, 30));
         cv_rect(dx - 3, dy - 3, dw + 6, 1, T_SURF);
         cv_rect(dx, dy + dh / 2, dw, 1, T_GRID);
-        { uint16_t dcol = dg ? c : ux_mix(c, T_SURF, 50);
+        { uint16_t dcol = dg ? c : tint_surf(c, 50);
         for (i = 1; i < dw; i++) {
             int32_t in = (i * 2 - dw) * 256 / dw, y;
             int32_t out = dg ? 6 * 256 * in / (2 * 256 + dg) : in;
@@ -3800,8 +3800,8 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     str_kv(b, sizeof b, "LEAK ", pct_r(leak));
     str_cat(b, sizeof b, "%");
     pg_head("CHAR", b, T_THEME);
-    { uint16_t well = ux_mix(T_SURF, T_BG, 20), body = ux_mix(c, T_TEXT, 45);
-      uint16_t lc = ux_mix(c, T_SURF, 55), lcl = ux_mix(lc, T_TEXT, 55);
+    { uint16_t well = surf_tint( T_BG, 20), body = tint_text(c, 45);
+      uint16_t lc = tint_surf(c, 55), lcl = tint_text(lc, 55);
     for (k = 0; k < 9; k++) {
         int32_t x = x0 + k * pitch, h = wh_hgt(g[k], 28);
         int32_t prev = g[(k + 8) % 9], next = g[(k + 1) % 9];
@@ -3825,7 +3825,7 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     {   /* P.DCY: how long the percussion rings, the tail on a 0.1..0.6 s axis (drw_perc's pdec) */
         int32_t wd = clamp((ms - 100) * 212 / 500, 0, 212);
         cv_gauge(14, 88, 212, 6, wd, 212, T_RAISE, c);
-        cv_rect(14, 97, 212, 1, ux_mix(T_SURF, T_BG, 40));
+        cv_rect(14, 97, 212, 1, surf_tint( T_BG, 40));
         for (i = 0; i < 2; i++)
             cv_rect(i ? 226 : 56, 97, 1, 3, T_MID);
     }
@@ -3837,9 +3837,9 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
     cv_text(62, 106, &AF_S, b, ra ? T_TEXT : T_DIM);
     for (i = 0; i < 4; i++) {
         int32_t px = 92 + i * 12;
-        cv_rrect(px - 1, 105, 11, 10, 2, ux_mix(T_SURF, T_BG, 26), T_SURF);
+        cv_rrect(px - 1, 105, 11, 10, 2, surf_tint( T_BG, 26), T_SURF);
         if (i < lv)
-            ag_col(px, 107, 9, 6, c, ux_mix(c, T_TEXT, 55));
+            ag_col(px, 107, 9, 6, c, tint_text(c, 55));
         else
             cv_rect(px, 107, 9, 6, T_RAISE);
     }
@@ -3960,9 +3960,9 @@ static void graph_fm6_char(const track_t *t, uint16_t c)
     fm6ch_t a = {0, xamt(t->p, 0), xamt(t->p, 1)}, g = {0, 0, 0};
     int32_t x0 = PANEL_X0 + 2, w = 216;
     pg_head("CHAR", "TONE / FOLD", T_MID);
-    cv_rect(x0, 60, w, 1, ux_mix(T_BG, T_TEXT, 24));
-    gw_plot(fm6_ch_samp, &a, fm6_ch_samp, &g, x0, w - 1, 60, 32, 60, c, ux_mix(T_SURF, c, 42),
-            ux_mix(T_SURF, T_TEXT, 45));
+    cv_rect(x0, 60, w, 1, bg_tint( T_TEXT, 24));
+    gw_plot(fm6_ch_samp, &a, fm6_ch_samp, &g, x0, w - 1, 60, 32, 60, c, surf_tint( c, 42),
+            surf_tint( T_TEXT, 45));
 }
 static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, uint32_t sel)   /* sel < 6: the operator picked (ui_fm6op.c) */
 {
@@ -4046,7 +4046,7 @@ static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, ui
         char n[2] = {(char)('1' + k), 0};
         FM6_CHART_HOOK(FMH_BOX, k, 0);
         cv_shadow(x[k] - 10, y[k], 21, FM_BH, 2, fill);
-        gw_bevel(x[k] - 10, y[k], 21, FM_BH, fill, ux_mix(fill, T_TEXT, 40), ux_mix(fill, T_BG, 42));
+        gw_bevel(x[k] - 10, y[k], 21, FM_BH, fill, tint_text(fill, 40), tint_bg(fill, 42));
         {   /* (FASE 3/3) the operator's output level (patch FP_OL, 0..99): a 2 px bar inside its left rim */
             int32_t lv = pt[(5u - k) * FP_OP + FP_OL], h = lv * 12 / 99;
             cv_rect(x[k] - 8, y[k] + FM_BH - 3 - (h > 0 ? h : 1), 2, h > 0 ? h : 1,
@@ -4379,7 +4379,7 @@ static void page_flash_draw(void)
     {
         int32_t rw = (int32_t)(e * 224u / PF_MS);
         if (rw > 0)
-            cv_rect(8, H_FOOT - 3, rw, 1, dim ? ux_mix(T_BG, T_ACCENT, 45) : ux_mix(T_BG, T_ACCENT, 88));
+            cv_rect(8, H_FOOT - 3, rw, 1, dim ? bg_tint( T_ACCENT, 45) : bg_tint( T_ACCENT, 88));
     }
     cv_blit(0, Y_FOOT);
 }
@@ -4406,7 +4406,7 @@ static __attribute__((noinline)) void graph_drift(void)
         uint32_t h = k * 2654435761u + 0x9E37u;
         int32_t gx = 10 + (int32_t)((h >> 8) % 220u + ui.frame * (1u + (h >> 28)) / 8u) % 220;
         int32_t gy = 4 + (int32_t)(((h >> 16) % (gh - 8u)) + (uint32_t)(sine_i((ui.frame * 200u + h) << 16) >> 13)) % (int32_t)(gh - 8u);
-        cv_rect(gx, gy, 1 + (int32_t)(h >> 31), 1 + (int32_t)(h >> 31), ux_mix(T_SURF, T_THEME, 18 + (int32_t)(h >> 29) * 3));
+        cv_rect(gx, gy, 1 + (int32_t)(h >> 31), 1 + (int32_t)(h >> 31), surf_tint( T_THEME, 18 + (int32_t)(h >> 29) * 3));
     }
 }
 static uint32_t graph_signature(void)
@@ -4681,8 +4681,8 @@ static void list_row(int32_t y, int sel, const char *tag, uint16_t tc, const cha
      * below it keep the page's own rule (nothing else about the row changed: same text, same ink). */
     if (sel) {
         cv_rrect(6, y, 228, 16, 4, T_THEME, T_SURF);
-        cv_rect(12, y, 216, 1, ux_mix(T_THEME, T_TEXT, 34));
-        cv_rect(12, y + 15, 216, 1, ux_mix(T_THEME, T_BG, 34));
+        cv_rect(12, y, 216, 1, tint_text(T_THEME, 34));
+        cv_rect(12, y + 15, 216, 1, tint_bg(T_THEME, 34));
     }
     GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
     cv_text_on(14, y + CAP_IN(S, 16), &AF_S, tag, sel ? T_INK : tc, bg);
@@ -4808,7 +4808,7 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
     if (ux.chamfer && !ux.style) {
         gw_oct_panel(x0, y0, w, h, 6, T_SURF, T_ACCENT, 1, T_ACCENT);
     } else {
-        gw_bevel(x0, y0, w, h, T_SURF, ux_mix(T_SURF, T_TEXT, 12), ux_mix(T_SURF, T_BG, 58));
+        gw_bevel(x0, y0, w, h, T_SURF, surf_tint( T_TEXT, 12), surf_tint( T_BG, 58));
         cv_rect(x0 + 7, y0 + 1, w - 14, 2, T_ACCENT);          /* the rail: the card's own edge, as HOME's panels */
     }
     /* (FASE XIP/PRESETS, v3.3.18) THE CARD FLOATS, AND IT DOES IT INSIDE ITS OWN BOX. The transient is a plate
@@ -4822,9 +4822,9 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
      * All of it is flat rects and one translucent fill: no clock, no gradient loop, and the frame the card sends is
      * the same 86 rows it always sent. */
     cv_rect_a(x0 + 3, y0 + 3, w - 6, h - 6, T_THEME, 8);
-    cv_rect(x0 + 6, y0 + h - 20, w - 12, 19, ux_mix(T_SURF, T_BG, 26));
-    cv_rect(x0 + 6, y0 + 2, w - 12, 1, ux_mix(T_SURF, T_TEXT, 24));
-    cv_rect(x0 + 6, y0 + h - 2, w - 12, 1, ux_mix(T_SURF, T_BG, 46));
+    cv_rect(x0 + 6, y0 + h - 20, w - 12, 19, surf_tint( T_BG, 26));
+    cv_rect(x0 + 6, y0 + 2, w - 12, 1, surf_tint( T_TEXT, 24));
+    cv_rect(x0 + 6, y0 + h - 2, w - 12, 1, surf_tint( T_BG, 46));
     /* (FASE 5) the preset change sweeps a lit rail across the card's head for 220 ms. */
     if (ui.preset_pop_ms) {
         uint32_t age = fm1_ms - ui.preset_pop_ms;
@@ -4998,7 +4998,7 @@ static __attribute__((noinline)) void graph_heat(void)
         uint16_t shade = T_BG == 0x0000u ? T_THEME : T_BG;
         for (k = 0; k < 3; k++) {                  /* under the bezel: -18 .. -6 */
             int32_t a = y0 + k * span * 4 / 100, b = y0 + (k + 1) * span * 4 / 100;
-            cv_rect(7, a, 226, b - a, ux_mix(T_SURF, shade, 18 - k * 6));
+            cv_rect(7, a, 226, b - a, surf_tint( shade, 18 - k * 6));
         }
     }
     /* (7.4) ONE RAMP, NOT TWO. The foot glow that used to end here is gone: graph_ground_ramp() runs from under the
@@ -5037,7 +5037,7 @@ static __attribute__((noinline)) void graph_ground_ramp(void)
      * own tone at the bottom edge, so nothing ends at full strength against the black; the patina is a fifth of
      * the hand it had there. Every other palette takes the one call below, unchanged. */
     if (settings.palette == UI_OXIDE_INDEX) {
-        uint16_t base = ux_mix(T_SURF, T_THEME, 12), peak = ux_mix(base, ux_mix(T_ACCENT, T_TEXT, 20), 16);
+        uint16_t base = surf_tint( T_THEME, 12), peak = ux_mix(base, tint_text(T_ACCENT, 20), 16);
         int32_t h = y1 - y0, pk = h * 74 / 100, k, yb = y0;
         uint16_t last = base;
         for (k = 0; k <= h; k++) {
@@ -5427,7 +5427,7 @@ static void track_colj(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uin
     for (k = 0; k < 14; k++) {                       /* LEVEL: cold at the bottom, hot at the top */
         int32_t sy = 95 - k * 4;
         uint16_t sc = heat_col(20 + k * 220 / 13);
-        sc = mute ? (k < lv ? T_DIM : T_RAISE) : k < mt ? sc : k < lv ? ux_mix(T_SURF, sc, 42) : T_RAISE;
+        sc = mute ? (k < lv ? T_DIM : T_RAISE) : k < mt ? sc : k < lv ? surf_tint( sc, 42) : T_RAISE;
         cv_rect(4, sy, 12, 3, sc);
     }
     if (lvl) {
@@ -5599,7 +5599,7 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
      * can only move a tone down, so MONO stays black and PAPER stays legible. */
     /* page and plate, one step under the palette's own tones: bg_darken() only moves a tone down, so MONO stays
      * black and PAPER stays legible */
-    uint16_t vbg = ux_mix(bg_darken(T_BG, 14), T_BG, 62), vsf = bg_darken(T_SURF, 10);
+    uint16_t vbg = tint_bg(bg_darken(T_BG, 14), 62), vsf = bg_darken(T_SURF, 10);
     /* (1.4) the two wells are the plate's own tone (T_SURF), not black boxes: opaque, so the field and its worlds
      * stay out of the grid and the trace, but painted in what surrounds them, so they read as part of the page */
     int mono = ux.mono || settings.palette == UI_BW_INDEX;
@@ -5720,7 +5720,7 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
          * so the pair reads as one instrument with two probes. */
         cv_rect_a(164, 64, 64, 67, T_BG, VIZ_VEIL);
         {
-            uint16_t fr = ux_mix(T_BG, T_GRID, 62);
+            uint16_t fr = bg_tint( T_GRID, 62);
             for (i = 0; i < 2u; i++) {
                 cv_rect(164, i ? 130 : 64, 64, 1, fr);
                 cv_rect(i ? 227 : 164, 64, 1, 67, fr);
@@ -5981,15 +5981,15 @@ static __attribute__((noinline)) void graph_master(void)
             int32_t ww = half * (y1 - y0 - i) / (y1 - y0);
             if (ww < 1)
                 continue;
-            cv_rect(cx - ww, y0 + i, ww * 2 + 1, 1, ux_mix(T_BG, T_THEME, 10 + i * 8 / (y1 - y0)));
-            cv_rect(cx - ww, y0 + i, 1, 1, ux_mix(T_BG, T_ACCENT, 60 + i * 40 / (y1 - y0)));
-            cv_rect(cx + ww, y0 + i, 1, 1, ux_mix(T_BG, T_ACCENT, 60 + i * 40 / (y1 - y0)));
+            cv_rect(cx - ww, y0 + i, ww * 2 + 1, 1, bg_tint( T_THEME, 10 + i * 8 / (y1 - y0)));
+            cv_rect(cx - ww, y0 + i, 1, 1, bg_tint( T_ACCENT, 60 + i * 40 / (y1 - y0)));
+            cv_rect(cx + ww, y0 + i, 1, 1, bg_tint( T_ACCENT, 60 + i * 40 / (y1 - y0)));
         }
         cv_text_on(12, y0 + 2, &AF_S, "M", T_MID, ux_ground_at(6, y1 - y0, 10, 45));
         cv_text_on(146, (y0 + y1) / 2 - 12, &AF_S, "S", T_MID, ux_ground_at(30, y1 - y0, 10, 45));
         if (mid | sid) {                                           /* the sound now: side across, mid up */
             int32_t px = cx + clamp(sid * 66 / 16384, -66, 66), py = y1 - clamp(mid * (y1 - y0 - 6) / 16384, 0, y1 - y0 - 6);
-            cv_line_t(cx, y1, px, py, ux_mix(T_THEME, T_ACCENT, 60), 1);
+            cv_line_t(cx, y1, px, py, tint_acc(T_THEME, 60), 1);
             cv_rrect(px - 3, py - 3, 7, 7, 3, heat_col(clamp(120 + (mid < 0 ? -mid : mid) / 200, 60, 240)), T_BG);
         }
         for (i = 0; i < 2; i++) {                                  /* the two channels, as measured */
@@ -6156,7 +6156,7 @@ static __attribute__((noinline)) void graph_glide(const track_t *t, uint16_t c)
         int32_t nv = mode == 3 ? 5 : mode ? 1 : 3, dc = gl * 6 / 127, off = (pr - 1) * 66, v, k;
         for (k = 0; k <= 6; k++) {
             int32_t w = (PANEL_W - 26) * 3 / (3 + k);
-            cv_rect(vx - w / 2, vy + (nr - vy) * 3 / (3 + k), w, 1, ux_mix(T_SURF, c, 88 - k * 10));
+            cv_rect(vx - w / 2, vy + (nr - vy) * 3 / (3 + k), w, 1, surf_tint( c, 88 - k * 10));
         }
         cv_line_t(vx - 16, 4, vx + (md ? 16 : -4), 10, T_MID, 1);      /* TIME straight, RATE ease */
         if (!md) cv_line_t(vx - 4, 10, vx + 16, 7, T_MID, 1);
@@ -6241,8 +6241,8 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, uint16_t
      * and the train read as a thin line across it; 44 keeps the same perspective curve with the beads standing in
      * the room they belong to, and the caption row below still clears it. */
     int32_t top = cy - 44, bot = cy + 44;
-    cv_line_t(x0, top, vx, cy - 3, ux_mix(T_BG, T_MID, 52), 1);     /* the two rails, closing on the point */
-    cv_line_t(x0, bot, vx, cy + 3, ux_mix(T_BG, T_MID, 52), 1);
+    cv_line_t(x0, top, vx, cy - 3, bg_tint( T_MID, 52), 1);     /* the two rails, closing on the point */
+    cv_line_t(x0, bot, vx, cy + 3, bg_tint( T_MID, 52), 1);
     cv_line_t(x0, top, x0, bot, T_LINE, 1);                          /* the near frame */
     /* (FASE 1 FX) A RIB AT EVERY REPEAT'S OWN DEPTH. Nine evenly spaced ribs described a grid the beads did
      * not sit on; drawn from the same perspective curve the train uses, the rib IS the repeat's window, and
@@ -6255,8 +6255,8 @@ static void dly_room(int32_t cy, int32_t x0, int32_t vx, int32_t reach, uint16_t
      * the train and read as a stray dash floating under the beads: an edge that ends in mid air is not a floor.
      * Drawn from the near frame to the vanishing point it belongs to the room and gives the beads something to
      * stand on, at one line's cost. */
-    cv_line_t(x0, cy + 45, vx, cy + 2, ux_mix(T_BG, c, 18), 1);
-    cv_rect(x0 + 2, cy, vx - x0 - 2, 1, ux_mix(T_BG, c, 22));       /* the centre: the dry signal's line */
+    cv_line_t(x0, cy + 45, vx, cy + 2, bg_tint( c, 18), 1);
+    cv_rect(x0 + 2, cy, vx - x0 - 2, 1, bg_tint( c, 22));       /* the centre: the dry signal's line */
 }
 /* a bead of the train: its glow, its body and one lit row -- three rects, the panel's own light language */
 static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
@@ -6267,9 +6267,9 @@ static void dly_bead(int32_t x, int32_t y, int32_t s, uint16_t col, int32_t lit)
      * frame (tests/ui_render.c measures what MOVES, and this does not). */
     cv_rect(x - s, y + s + 1, s * 2 + 1, 1, T_RAISE);      /* the surface's own shadow role: no mix, no cost */
     if (lit)                                                         /* the sounding one: one halo, then the bead */
-        cv_rrect(x - s - 2, y - s - 2, (s + 2) * 2 + 1, (s + 2) * 2 + 1, s + 2, ux_mix(T_BG, col, 30), T_BG);
+        cv_rrect(x - s - 2, y - s - 2, (s + 2) * 2 + 1, (s + 2) * 2 + 1, s + 2, bg_tint( col, 30), T_BG);
     cv_rrect(x - s, y - s, s * 2 + 1, s * 2 + 1, s, col, T_BG);
-    cv_rect(x - s + 1, y - s, s * 2 - 1, 1, ux_mix(col, T_TEXT, 55));   /* the lit top edge */
+    cv_rect(x - s + 1, y - s, s * 2 - 1, 1, tint_text(col, 55));   /* the lit top edge */
 }
 static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t c)
 {
@@ -6305,10 +6305,10 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
             lv = clamp((int32_t)fx_dly_rep[k - 1], 0, 32767);
             if (lv <= 0)                                /* silent: the level FEEDBK promises, drawn dim */
                 lv = (36 - k * 24 / (n + 1)) * 900;
-            col = ux_mix(T_BG, ux_mix(c, T_ACCENT, tn), live ? 72 : 38);
+            col = bg_tint( tint_acc(c, tn), live ? 72 : 38);
         } else {
             lv = 6000 + mx * 26000 / 127;               /* MIX: the dry hit */
-            col = ux_mix(T_BG, T_TEXT, live ? 82 : 40);
+            col = bg_tint( T_TEXT, live ? 82 : 40);
         }
         hb = (9 + lv * 40 / 32767) * f / 1000;          /* the level, in depth: the repeat's measured peak */
         if (hb < 6)
@@ -6348,21 +6348,21 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
          * line would only double it. One rect saved per bead and per frame, and the page reads cleaner. */
         if (k) {                                        /* the way it travelled, from the one before */
             int32_t denp = (k + 1) * n, tp = denp ? ((k - 1) * (n + 2)) * 1000 / denp : 0;
-            cv_line_t(x0 + reach * tp / 1000, cy, x, cy, ux_mix(T_BG, col, 18), 1);
+            cv_line_t(x0 + reach * tp / 1000, cy, x, cy, bg_tint( col, 18), 1);
         }
         {   int32_t rh = 42 - 39 * f / 1000;                 /* its rib: the window it stands in */
-            cv_rect(x, cy - rh, 1, rh * 2, ux_mix(T_BG, T_MID, 16 + k * 3));
+            cv_rect(x, cy - rh, 1, rh * 2, bg_tint( T_MID, 16 + k * 3));
         }
         if (k == 0 && (wid > 0 || second)) {            /* the hit strikes both lanes; it is not two beads */
             cv_rect(x, yl, 2, 5, col);
             cv_rect(x + dx, yr, 2, 5, col);
-            cv_rect(x, yl + 2, dx > 0 ? dx : 2, 1, ux_mix(T_BG, col, 40));
+            cv_rect(x, yl + 2, dx > 0 ? dx : 2, 1, bg_tint( col, 40));
         } else if (wid > 0 || second) {                 /* the channels, when they are apart */
             dly_bead(x, yl, s, col, lit);
-            dly_bead(x + dx, yr, s, ux_mix(col, T_ACCENT, second ? 30 : 18), lit);
+            dly_bead(x + dx, yr, s, tint_acc(col, second ? 30 : 18), lit);
         } else if (k == 0) {                            /* MIX, mono: the hit strikes the centre line */
             cv_rect(x, cy - hb - 4, 2, 2 * hb + 9, col);
-            cv_rect(x - 1, cy - 1, 4, 3, ux_mix(col, T_TEXT, 55));
+            cv_rect(x - 1, cy - 1, 4, 3, tint_text(col, 55));
         } else
             dly_bead(x, cy - hb, s, col, lit);
     }
@@ -6378,8 +6378,8 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         int32_t t0 = (u * (n + 2)) * 1000 / ((u + 2) * n);
         int32_t t1 = ((u + 1) * (n + 2)) * 1000 / ((u + 3) * n);
         int32_t xh = x0 + reach * (t0 + (t1 - t0) * fr / 256) / 1000;
-        cv_rect(xh, cy - 34, 1, 68, ux_mix(T_BG, c, 40));
-        cv_rect(xh - 1, cy - 1, 3, 3, ux_mix(c, T_TEXT, 60));
+        cv_rect(xh, cy - 34, 1, 68, bg_tint( c, 40));
+        cv_rect(xh - 1, cy - 1, 3, 3, tint_text(c, 60));
     }
     /* (v3.4.6) WHAT THE PICTURE MEANS, IN THE BUS'S OWN UNITS. The cards say TIME 1/8 and FEEDBK 60 %: one is a
      * division of the clock, the other a number, and neither says whether the bus follows the tempo or how long
@@ -6390,7 +6390,7 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         char rb[26];
         int32_t g = clamp((int32_t)song.g[G_DTIME], 0, (int32_t)GP[G_DTIME].max);
         int32_t yb = graph_ht >= 100 ? graph_ht + 6 : graph_ht - 12;   /* (v3.4.41) legend below the room, not on its floor */
-        cv_rect(x0, graph_ht - 15, vx - x0, 1, ux_mix(T_BG, T_MID, 20));
+        cv_rect(x0, graph_ht - 15, vx - x0, 1, bg_tint( T_MID, 20));
         str_cpy(rb, g < DT_FREE ? "SYNC " : "FREE ", sizeof rb);
         str_cat(rb, sizeof rb, N_DTIME[g]);
         cv_text(x0, yb, &AF_S, rb, g < DT_FREE ? T_ACCENT : T_MID);
@@ -6458,9 +6458,9 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     int32_t x0 = PANEL_X0 + 10, x1 = PANEL_X0 + PANEL_W - 32, tm = clamp((int32_t)song.g[G_DTIME], 0, 127);
     int32_t reach = (x1 - x0) * (55 + tm * 45 / 127) / 100;
     (void)t;
-    cv_rect(x0, cy - half, reach + 2, 1, ux_mix(T_BG, T_MID, 58));       /* the two lanes */
-    cv_rect(x0, cy + half, reach + 2, 1, ux_mix(T_BG, T_MID, 58));
-    cv_rect(x0, cy - half, 1, half * 2, ux_mix(T_BG, T_MID, 26));        /* the dry hit's strike */
+    cv_rect(x0, cy - half, reach + 2, 1, bg_tint( T_MID, 58));       /* the two lanes */
+    cv_rect(x0, cy + half, reach + 2, 1, bg_tint( T_MID, 58));
+    cv_rect(x0, cy - half, 1, half * 2, bg_tint( T_MID, 26));        /* the dry hit's strike */
     /* (MINI FASE FX 2026-12-07) THE LANES SAY WHICH IS WHICH, and the crossings are drawn. The page had two
      * lines and beads landing on them: with PING-PONG on, half the repeats changed lane and nothing in the
      * picture said why. L and R name the lanes at the near frame, and a hairline joins each repeat to the one
@@ -6474,19 +6474,19 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
         int32_t side = ping && (k & 1) ? -1 : 1;                        /* PING-PONG: every other one crosses */
         int32_t jit = spry ? (int32_t)((((uint32_t)(k + 3) * 40503u >> 7) & 15u) - 8) * spry / 100 : 0;
         int32_t y = cy + side * half + jit, s = 3;
-        uint16_t col = k ? ux_mix(T_BG, ux_mix(c, T_ACCENT, 40), live ? 74 : 36)
-                         : ux_mix(T_BG, T_TEXT, live ? 80 : 40);
+        uint16_t col = k ? bg_tint( tint_acc(c, 40), live ? 74 : 36)
+                         : bg_tint( T_TEXT, live ? 80 : 40);
         if (k && lv <= 0)
             lv = (36 - k * 24 / (n + 1)) * 900;
         if (lv > 20000)
             s = 4;                                              /* the level this window measured, in size */
         else if (lv < 3000)
             s = 2;
-        col = lv > 4000 ? col : ux_mix(T_BG, col, 55);           /* a repeat that has died is drawn colder */
+        col = lv > 4000 ? col : bg_tint( col, 55);           /* a repeat that has died is drawn colder */
         if (jit)                                            /* SPRAY's offset, joined to its lane */
-            cv_rect(x, y + (jit < 0 ? jit : 0), 1, jit < 0 ? -jit : jit, ux_mix(T_BG, col, 22));
+            cv_rect(x, y + (jit < 0 ? jit : 0), 1, jit < 0 ? -jit : jit, bg_tint( col, 22));
         if (k)                                              /* the way the train travelled, bead to bead */
-            cv_line_t(px, py, x, y, ux_mix(T_BG, col, 20), 1);
+            cv_line_t(px, py, x, y, bg_tint( col, 20), 1);
         px = x;
         py = y;
         if (k)
@@ -6494,7 +6494,7 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
         else
             cv_rect(x, cy - half, 2, half * 2 + 1, col);        /* the dry hit, as the strike it is */
         if (!k)                                                          /* the dry hit marks both lanes */
-            cv_rect(x, cy - half, 1, half * 2, ux_mix(T_BG, col, 30));
+            cv_rect(x, cy - half, 1, half * 2, bg_tint( col, 30));
     }
     }
     {   /* the model's tunnel: four frames closing on the point, lit by the same repeat */
@@ -6504,9 +6504,9 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
             int32_t heat = clamp(120 + i * 26 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 12u >> 8),
                                  40, 240);              /* (v3.3.23) the same ramp as the badge above */
             if (warm)
-                cv_rrect(bx + i, cy - q / 2, q, q, q / 3, T_BG, ux_mix(T_BG, heat_col(heat), 80));
+                cv_rrect(bx + i, cy - q / 2, q, q, q / 3, T_BG, bg_tint( heat_col(heat), 80));
             else
-                cv_frame(bx + i, cy - q / 2, q, q, ux_mix(T_BG, heat_col(heat), 80));
+                cv_frame(bx + i, cy - q / 2, q, q, bg_tint( heat_col(heat), 80));
         }
     }
     fx_emblem_ph(PANEL_X0 + PANEL_W - 24, 2, 20, ping ? 12 : warm ? 11 : 10,
@@ -6538,8 +6538,8 @@ static void lv_block(int32_t x, int32_t base, int32_t w, int32_t h, uint16_t col
     if (h < 1)
         h = 1;
     cv_rect(x, base - h, w, h, col);                                  /* the face */
-    cv_rect(x + 2, base - h - 3, w, 3, ux_mix(col, T_TEXT, 48));      /* the top, two to the right: depth */
-    cv_rect(x + w, base - h - 3, 2, h + 3, ux_mix(col, T_BG, 42));    /* the side, away from the light */
+    cv_rect(x + 2, base - h - 3, w, 3, tint_text(col, 48));      /* the top, two to the right: depth */
+    cv_rect(x + w, base - h - 3, 2, h + 3, tint_bg(col, 42));    /* the side, away from the light */
 }
 static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
 {
@@ -6551,7 +6551,7 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
     for (k = 1; k <= 4; k++)
         cv_rect(PANEL_X0, base - k * span / 4, PANEL_W, 1, k == 2 ? T_RAISE : T_GRID);
     cv_rect(PANEL_X0, base + 1, PANEL_W, 1, T_RAISE);                 /* the floor */
-    cv_rect(PANEL_X0, base + 4, PANEL_W, 1, ux_mix(T_BG, c, 10));     /* and its far edge, so it has depth */
+    cv_rect(PANEL_X0, base + 4, PANEL_W, 1, bg_tint( c, 10));     /* and its far edge, so it has depth */
     for (k = 0; k < 4; k++) {
         int16_t *vp = 0;
         const param_desc_t *d = page_desc(pg, (uint32_t)k, &vp);
@@ -6562,13 +6562,13 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
         char b[4];
         v = clamp(v, 0, 127);
         h = v * (span - 18) / 127;
-        col = v ? heat_col(60 + v * 70 / 127) : ux_mix(T_BG, T_MID, 30);
-        cv_rect(x - 4, base + 5, 38, 1, ux_mix(T_BG, c, 10));         /* the lane it stands on */
+        col = v ? heat_col(60 + v * 70 / 127) : bg_tint( T_MID, 30);
+        cv_rect(x - 4, base + 5, 38, 1, bg_tint( c, 10));         /* the lane it stands on */
         lv_block(x, base, 26, h, col);
         if (h > 4)                                                    /* the lit quarter: the light comes from the left */
-            cv_rect(x + 1, base - h + 1, 5, h - 1, ux_mix(col, T_TEXT, v > 84 ? 62 : 40));
+            cv_rect(x + 1, base - h + 1, 5, h - 1, tint_text(col, v > 84 ? 62 : 40));
         if (v)                                                        /* the level, as a lit pip at its height */
-            cv_rect(x - 3, base - h, 2, 2, ux_mix(col, T_TEXT, 70));
+            cv_rect(x - 3, base - h, 2, 2, tint_text(col, 70));
         fmt_int(b, pct127(v));
         cv_text(x + 2, base + 7, &AF_S, b, v ? T_MID : T_DIM);
         if (d && d->label && d->label[0] != '-')

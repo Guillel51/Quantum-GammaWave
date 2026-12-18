@@ -69,7 +69,7 @@ static void tk_plate(int32_t x, int32_t y, int32_t s)
  * changes 0..68 px". The delay badge is now handed the phase of the repeat it is drawing (fx_dly_gen/fx_dly_frac),
  * which is the quantity the plate is about; every other caller keeps the frame counter through fx_emblem(). */
 static uint16_t emb_heat(int32_t v) { return heat_col(clamp(v, 40, 245)); }
-static uint16_t emb_mix(int32_t v, int32_t pct) { return ux_mix(T_BG, emb_heat(v), pct); }
+static uint16_t emb_mix(int32_t v, int32_t pct) { return bg_tint( emb_heat(v), pct); }
 static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl,
                                                   int32_t ph)
 {
@@ -95,7 +95,7 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
     case 3:                                                      /* RESO: strings, resolution running */
         for (i = 0; i < 3; i++) {
             int32_t xx = x + 6 + i * 7, dy = 4 + (int32_t)(((uint32_t)ph + (uint32_t)i * 21u) % (uint32_t)(s - 10));
-            cv_rect(xx, y + 4, 1, s - 8, ux_mix(T_BG, T_MID, 70));
+            cv_rect(xx, y + 4, 1, s - 8, bg_tint( T_MID, 70));
             cv_rect(xx + 1, y + 5, 3 + i, 1, emb_heat(140 + hot / 3));
             cv_rrect(xx - 1, y + dy, 4, 3, 1, emb_heat(190 + hot / 2), T_BG);
         }
@@ -140,7 +140,7 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
                 g = clamp(g + ramp * 4, 60, 250);
             cv_frame(x0, y0, q, q, heat_col(g));
             if (hot > 8)
-                cv_rect(x0 + 1, y0 + q - 2, q - 2, 1, ux_mix(T_BG, T_ACCENT, 18 + ramp * 6));   /* its foot, graded */
+                cv_rect(x0 + 1, y0 + q - 2, q - 2, 1, bg_tint( T_ACCENT, 18 + ramp * 6));   /* its foot, graded */
         }
         break;
     }
@@ -221,10 +221,10 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
         /* (FASE 6) THE ROOM IS A SQUARE. The two frames were s-12 wide and s-14 tall, started at y+5 and y+9: the
          * owner's "el cuadrado del mini icono no es un cuadrado perfecto". Both frames are square now and centred in
          * the plate -- one size, one centre, 2 px between them -- and the ripples still grow from the middle. */
-        cv_frame(x + (s - (s - 10)) / 2, y + (s - (s - 10)) / 2, s - 10, s - 10, ux_mix(T_BG, T_MID, 70));
-        cv_frame(x + (s - (s - 14)) / 2, y + (s - (s - 14)) / 2, s - 14, s - 14, ux_mix(T_BG, T_THEME, 80));
+        cv_frame(x + (s - (s - 10)) / 2, y + (s - (s - 10)) / 2, s - 10, s - 10, bg_tint( T_MID, 70));
+        cv_frame(x + (s - (s - 14)) / 2, y + (s - (s - 14)) / 2, s - 14, s - 14, bg_tint( T_THEME, 80));
         i = 3 + (ph & 31) / 4 + hot / 60;
-        cv_frame(x + c - i, y + c - i, i * 2, i * 2, ux_mix(T_BG, bg_col(200), 70));
+        cv_frame(x + c - i, y + c - i, i * 2, i * 2, bg_mix(200,  70));
         cv_rrect(x + c - 2, y + c - 2, 4, 4, 2, emb_heat(160 + hot / 2), T_BG);
         break;
     /* (FASE 9) THE REST OF THE FX SECTION GETS ITS BADGE TOO. AUTOPAN, SLICER and MASTER said what their knobs do
@@ -239,7 +239,7 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
         cv_rect(ox - rr - 2, oy, 1, 1, T_DIM);                   /* L */
         cv_rect(ox + rr + 1, oy, 1, 1, T_DIM);                   /* R */
         cv_rrect(px - 2, py - 2, 5, 5, 2, emb_heat(150 + hot / 3), T_BG);
-        cv_rect(ox - 1, oy - 1, 2, 2, ux_mix(T_BG, T_MID, 70));
+        cv_rect(ox - 1, oy - 1, 2, 2, bg_tint( T_MID, 70));
         break;
     }
     case 31: {                                                   /* SLICER: the steps of the gate */
@@ -254,8 +254,8 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
          * panel's contrast; the bars are the palette's mid now, the step the gate is on is the accent, and the
          * plate's floor is lit, so the badge reads at 240 x 240 like the other FX badges do. */
         for (j = 0; j < 8; j++)
-            cv_rect(x + 4 + j * 2, y + 6 + j, 1, s - 12 - j, j == k ? ux_mix(T_ACCENT, T_TEXT, 50) : T_MID);
-        cv_rect(x + 4, y + s - 5, s - 8, 1, ux_mix(T_BG, T_ACCENT, 45));
+            cv_rect(x + 4 + j * 2, y + 6 + j, 1, s - 12 - j, j == k ? tint_text(T_ACCENT, 50) : T_MID);
+        cv_rect(x + 4, y + s - 5, s - 8, 1, bg_tint( T_ACCENT, 45));
         break;
     }
     case 33: {                                                   /* M-WIDE: the stereo field, opening */
@@ -265,15 +265,15 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
          * width the knob is set to -- with the mid axis through it and L / R marked where the field reaches.
          * The geometry is symmetric about the plate's own centre, which is what the badge was missing. */
         int32_t d = 3 + hot / 40, yy, ww;                        /* 3..9: how far the field has opened */
-        cv_rect(x + c, y + 5, 1, s - 10, ux_mix(T_BG, T_MID, 45));          /* M: the mid axis */
+        cv_rect(x + c, y + 5, 1, s - 10, bg_tint( T_MID, 45));          /* M: the mid axis */
         for (yy = 5; yy <= s - 6; yy++) {
             int32_t q = (yy - 5) * (s - 5 - yy);
             ww = 1 + q * d * 4 / ((s - 5) * (s - 5));
-            cv_rect(x + c - ww, y + yy, ww * 2 + 1, 1, ux_mix(T_BG, T_ACCENT, 28 + hot / 5));
+            cv_rect(x + c - ww, y + yy, ww * 2 + 1, 1, bg_tint( T_ACCENT, 28 + hot / 5));
         }
-        cv_rect(x + c - d - 1, y + s - 5, d * 2 + 3, 1, ux_mix(T_BG, T_MID, 55));   /* the field's floor */
-        cv_rrect(x + 4, y + c - 1, 3, 3, 1, ux_mix(T_BG, T_TEXT, 60), T_BG);        /* L */
-        cv_rrect(x + s - 7, y + c - 1, 3, 3, 1, ux_mix(T_BG, T_TEXT, 60), T_BG);    /* R */
+        cv_rect(x + c - d - 1, y + s - 5, d * 2 + 3, 1, bg_tint( T_MID, 55));   /* the field's floor */
+        cv_rrect(x + 4, y + c - 1, 3, 3, 1, bg_tint( T_TEXT, 60), T_BG);        /* L */
+        cv_rrect(x + s - 7, y + c - 1, 3, 3, 1, bg_tint( T_TEXT, 60), T_BG);    /* R */
         break;
     }
     case 32: {                                                   /* MASTER: the fader pair and the ceiling */
@@ -442,15 +442,15 @@ static void tech_rev(void)
                 cv_rect(x + k * (6 + i), yy, 2, th, heat_col(clamp(220 - k * 30 - damp, 20, 236)));
             }
             cv_rect(x - 2, base - hh - 6, 1, hh + 6, T_MID);
-            cv_rect(x - 2, base - hh - 6, len, 1, ux_mix(T_BG, sc, 55));    /* the string itself */
+            cv_rect(x - 2, base - hh - 6, len, 1, bg_tint( sc, 55));    /* the string itself */
             for (k = 0; k < nd; k++) {                      /* the energy running out along it: the resolution */
                 int32_t ph = (fr * (2 + i) + k * (len / nd) + i * 7) % len;
                 int32_t y = base - hh - 6 + (ph * (hh + 6) / len);
-                uint16_t dc = ux_mix(T_BG, bg_col(clamp(150 + (int32_t)rev_act / 2 + ph * 90 / len, 40, 250)),
+                uint16_t dc = bg_mix(clamp(150 + (int32_t)rev_act / 2 + ph * 90 / len, 40, 250), 
                                      70 + (int32_t)rev_act / 4);
                 cv_rect(x - 2 + ph, y, 2, 1, dc);
                 if ((k & 1) == 0)
-                    cv_pset(x - 2 + ph - 1, y, ux_mix(T_BG, dc, 45));      /* a soft head on every other one */
+                    cv_pset(x - 2 + ph - 1, y, bg_tint( dc, 45));      /* a soft head on every other one */
             }
             if (rev_act > 10) {                             /* a note: each string answers with a travelling pulse */
                 int32_t pass;
@@ -459,12 +459,12 @@ static void tech_rev(void)
                     int32_t yy = base - hh - 6 + pulse * (hh + 6) / (len > 0 ? len : 1);
                     if (yy > TK_Y0 && yy < base - 2 && x - 2 + pulse > x0 && x - 2 + pulse < x0 + w)
                         cv_rrect(x - 3 + pulse, yy - 2, pass == 0 ? 5 : 3, pass == 0 ? 4 : 3, 2,
-                                 ux_mix(T_BG, bg_col(220 + (int32_t)rev_act / 6 + pass * 15),
+                                 bg_mix(220 + (int32_t)rev_act / 6 + pass * 15, 
                                         (pass == 0 ? 70 : 45) + (int32_t)rev_act / 4), T_SURF);
                 }
             }
             if (rev_act > 24)                               /* a strong note: a bright resonance flash on each string */
-                cv_rect(x - 1, base - hh - 8, 3, 2, ux_mix(T_BG, bg_col(245), 60 + (int32_t)rev_act / 5));
+                cv_rect(x - 1, base - hh - 8, 3, 2, bg_mix(245,  60 + (int32_t)rev_act / 5));
         }
         return;
     }
@@ -496,7 +496,7 @@ static void tech_rev(void)
         if (rev_act > 8) {                              /* the puff: the note's front leaving the cloud */
             int32_t pr = 4 + (rev_ph & 63), ph2 = 26 + (rev_ph & 31);
             gw_orbit_ring(x0 + w / 2, cy, pr + ph2, (pr + ph2) * 2 / 3,
-                          ux_mix(T_BG, bg_col(200), clamp(120 + (int32_t)rev_act / 2 - pr * 2, 20, 220)), 1);
+                          bg_mix(200,  clamp(120 + (int32_t)rev_act / 2 - pr * 2, 20, 220)), 1);
         }
         for (k = 0; k < (int32_t)CL_N; k++) {            /* the grains now: their place in their life, their pitch */
             int32_t gx, gy, up;
@@ -520,7 +520,7 @@ static void tech_rev(void)
             if (rr > 54)
                 continue;
             gw_orbit_ring(cxr, cyr, rr, rr * 2 / 3,
-                          ux_mix(T_BG, bg_col(150 + rev_act / 3), 40 + k * 22), 1);
+                          bg_mix(150 + rev_act / 3,  40 + k * 22), 1);
         }
     }
     cv_rect(x0, base - h, 3, h, T_TEXT);                /* the dry hit */
@@ -538,7 +538,7 @@ static void tech_rev(void)
             bh = bh * (600 + (bg_sin((uint32_t)(i * i * 9)) >> 6) * 400 / 512) / 1000;
         if (bh > 0) {
             cv_rect(x0 + 6 + gap + i, base - bh, 3, bh, heat_col(heat));
-            cv_rect(x0 + 6 + gap + i, base - bh, 3, 1, ux_mix(heat_col(heat), T_TEXT, 55));   /* the bar's head */
+            cv_rect(x0 + 6 + gap + i, base - bh, 3, 1, tint_text(heat_col(heat), 55));   /* the bar's head */
         }
         if (ty == 2 && mod && i % 4 == 0 && bh > 4) {   /* SHIMMER: sparks an octave (+ AIR) over the tail, denser
                                                          * and animated; a second layer lifts them further on a note */
@@ -562,9 +562,9 @@ static void tech_rev(void)
             int32_t wob = (int32_t)((bg_sin((uint32_t)(ui.frame * 150u + k * 90u)) >> 11) * (2 + (int32_t)rev_act / 40));
             int32_t ch = 4 + k * 3 + (int32_t)rev_act / 24 + wob;
             if (cx > x0 + w - 2) break;
-            cv_rect(cx - 1, base - ch / 2, 3, ch / 2, ux_mix(T_BG, bg_col(95 + k * 14), 14 + (int32_t)rev_act / 8));   /* ghost */
-            cv_rect(cx, base - ch, 1, ch, ux_mix(T_BG, bg_col(120 + k * 20), 35 + (int32_t)rev_act / 5));
-            cv_rect(cx + 2, base - (2 + k) - wob / 2, 1, 2 + k, ux_mix(T_BG, bg_col(150 + k * 12), 28 + (int32_t)rev_act / 6));
+            cv_rect(cx - 1, base - ch / 2, 3, ch / 2, bg_mix(95 + k * 14,  14 + (int32_t)rev_act / 8));   /* ghost */
+            cv_rect(cx, base - ch, 1, ch, bg_mix(120 + k * 20,  35 + (int32_t)rev_act / 5));
+            cv_rect(cx + 2, base - (2 + k) - wob / 2, 1, 2 + k, bg_mix(150 + k * 12,  28 + (int32_t)rev_act / 6));
         }
     }
     if (ty == 1) {                                               /* SPRING: a coil that wobbles while it sounds, and a
@@ -576,18 +576,18 @@ static void tech_rev(void)
             int32_t yy = base - 3 + (((i / 6) & 1) ? -amp : amp)
                        + (int32_t)((bg_sin((uint32_t)(ui.frame * 900u + i * 17u)) >> 13) * amp / 4);
             if (xx > x0 + w - 3) break;
-            cv_rect(xx, yy, 2, 2, ux_mix(T_BG, bg_col(150 + i * 2), 30 + (int32_t)rev_act / 6));
-            cv_rect(xx + 2, yy - (((i / 6) & 1) ? 2 : -2), 2, 2, ux_mix(T_BG, bg_col(175 + i * 2), 22 + (int32_t)rev_act / 8));
+            cv_rect(xx, yy, 2, 2, bg_mix(150 + i * 2,  30 + (int32_t)rev_act / 6));
+            cv_rect(xx + 2, yy - (((i / 6) & 1) ? 2 : -2), 2, 2, bg_mix(175 + i * 2,  22 + (int32_t)rev_act / 8));
         }
     }
     if (ty == 1 && rev_act > 3) {                      /* SPRING: one or two chirp markers travelling the tail */
         int32_t cp = x0 + 6 + gap + ((int32_t)rev_ph * len / 256) % (len > 1 ? len : 1);
         if (cp > x0 + 5 && cp < x0 + w - 2)
-            cv_rrect(cp - 2, base - 9, 5, 9, 2, ux_mix(T_BG, bg_col(210), 60 + (int32_t)rev_act / 4), T_SURF);
+            cv_rrect(cp - 2, base - 9, 5, 9, 2, bg_mix(210,  60 + (int32_t)rev_act / 4), T_SURF);
         if (rev_act > 18) {
             int32_t cp2 = x0 + 6 + gap + (((int32_t)rev_ph * 3 / 2) * len / 256) % (len > 1 ? len : 1);
             if (cp2 > x0 + 5 && cp2 < x0 + w - 2)
-                cv_rrect(cp2 - 1, base - 5, 3, 5, 1, ux_mix(T_BG, bg_col(235), 45 + (int32_t)rev_act / 5), T_SURF);
+                cv_rrect(cp2 - 1, base - 5, 3, 5, 1, bg_mix(235,  45 + (int32_t)rev_act / 5), T_SURF);
         }
     }
 }
@@ -612,8 +612,8 @@ static void tech_rev2(void)
          * tail is darker than the page's gradient, so the last bars read as loose dark rectangles sitting on the
          * symmetry line, on a page where nothing else is dark. Mixed towards T_BG, the same tail fades away. */
         fade = 42 + env * 58 / 1000;
-        cv_rect(x0 + i, mid - 2 - wide - bh - wob / 4, 3, bh, ux_mix(T_BG, heat_col(heat), fade));
-        cv_rect(x0 + i, mid + 2 + wide + wob / 4, 3, bh, ux_mix(T_BG, heat_col(heat - 12), fade));
+        cv_rect(x0 + i, mid - 2 - wide - bh - wob / 4, 3, bh, bg_tint( heat_col(heat), fade));
+        cv_rect(x0 + i, mid + 2 + wide + wob / 4, 3, bh, bg_tint( heat_col(heat - 12), fade));
     }
     /* (FASE 7) AND ITS BADGE, where REVERB puts its own: the model this page is running, lit by the return. */
     fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, (int32_t)song.g[G_RTYPE], rev_act);
@@ -765,7 +765,7 @@ static void tech_master_eq(void)
             if (s < 0)
                 s = -s;
             bh = clamp(s * 14 / 9000 + 2, 2, 14);
-            cv_rect(bx, gbot - bh, bw < 1 ? 1 : bw, bh, ux_mix(T_BG, bg_col(68), 42));
+            cv_rect(bx, gbot - bh, bw < 1 ? 1 : bw, bh, bg_mix(68,  42));
         }
         mark_x = EQ_X(mark_hz);
         mark_db = fx_master_eq_hz_db(mark_hz);
@@ -786,13 +786,13 @@ static void tech_master_eq(void)
                         int32_t a3 = ya + span3 * k3 / 3, b3 = ya + span3 * (k3 + 1) / 3;
                         int32_t fr = (b3 - gtop) * 100 / (gbot - gtop);
                         if (b3 > a3)
-                            cv_rect(gx0 + i, a3, 1, b3 - a3, ux_mix(T_BG, col, 18 + fr * 27 / 100));
+                            cv_rect(gx0 + i, a3, 1, b3 - a3, bg_tint( col, 18 + fr * 27 / 100));
                     }
                 }
             }
             if (i) {
                 int32_t pct = clamp(45 + (mid_y - y) * 4, 0, 100);
-                cv_line_t(px, py, gx0 + i, y, ux_mix(T_THEME, T_ACCENT, pct), 2);
+                cv_line_t(px, py, gx0 + i, y, tint_acc(T_THEME, pct), 2);
             }
             px = gx0 + i;
             py = y;
@@ -922,7 +922,7 @@ static void tech_dest(const track_t *t, int lfo)
             ec.t = 44;
             qz_curve(&q, env_lvl, &ec);
             ly = by + bh - (src > 0 ? src * bh / 32767 : 0);   /* the level the voices have now */
-            cv_rect(bx, ly, bw, 1, ux_mix(T_SURF, T_TEXT, 40));
+            cv_rect(bx, ly, bw, 1, surf_tint( T_TEXT, 40));
             cv_rect(bx + bw - 1, ly - 1, 2, 3, T_TEXT);
         }
     }
@@ -955,7 +955,7 @@ static void tech_dest(const track_t *t, int lfo)
             int32_t amt = clamp(tk_amt((uint32_t)c), -500, 500), px = amt * (rx1 - rx0) / 1000;
             int32_t live = clamp(amt * src / 32767, -500, 500), lx = live * (rx1 - rx0) / 1000;
             if (px)                                      /* the reach: what the knob allows */
-                cv_rect(px > 0 ? zx : zx + px, yc - 1, px > 0 ? px : -px, 3, ux_mix(T_SURF, T_THEME, 42));
+                cv_rect(px > 0 ? zx : zx + px, yc - 1, px > 0 ? px : -px, 3, surf_tint( T_THEME, 42));
             if (lx) {                                    /* and the part of it the source is using now */
                 cv_rect(lx > 0 ? zx : zx + lx, yc - 2, lx > 0 ? lx : -lx, 5, live > 0 ? T_ACCENT : T_MID);
                 cv_rect(zx + lx - 1, yc - 3, 2, 7, T_TEXT);    /* the pip: where the route stands */
@@ -1033,7 +1033,7 @@ static void tech_autopan(const track_t *t)
         int32_t y = clamp(cy - (tk_apwave(wv, (uint32_t)q, (uint32_t)(q >> 32)) * dep / 127) * a / 32768, TK_Y0, TK_Y1);
         if (x)
             cv_line_t(x0 + x - 1, py, x0 + x, y,
-                      x < xp ? ux_mix(T_SURF, heat_y(y, cy - a, cy + a, T_THEME), 45) : heat_y(y, cy - a, cy + a, T_THEME), 2);
+                      x < xp ? surf_tint( heat_y(y, cy - a, cy + a, T_THEME), 45) : heat_y(y, cy - a, cy + a, T_THEME), 2);
         py = y;
         if (x == xp)
             phy = y;
@@ -1072,7 +1072,7 @@ void tech_retrig(const track_t *t)
         int32_t px = freerun ? x0 + (int32_t)(u * (uint32_t)w / 2000u)
                              : x0 + (int32_t)((fm1_ms / 500u) & 3u) * seg + (int32_t)(u * (uint32_t)seg / 500u);
         int32_t py = base - (int32_t)(u * (uint32_t)(base - top) / (freerun ? 2000u : 500u));
-        cv_rect(px, top, 1, base - top + 1, ux_mix(T_BG, T_ACCENT, 55));
+        cv_rect(px, top, 1, base - top + 1, bg_tint( T_ACCENT, 55));
         cv_rrect(px - 2, py - 2, 5, 5, 2, T_ACCENT, T_BG);
     }
     /* (3.3.40) THE BEHAVIOUR, SAID TWICE: the corner's badge is which of the two the clock is, and the strip of four
