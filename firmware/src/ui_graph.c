@@ -2917,7 +2917,7 @@ static int32_t ph_samp(const void *vc, int32_t i)
         phq.p1 = s1;
         s = phq.line == 0 ? (s1 + s2) / 2 : phq.line == 1 ? mulq15(s1, s2) : s1;
         if (phq.w2)
-            s = clamp(s + mulq15(osc_sine((uint32_t)i * 65536u / 216u), phq.w2 * 200), -32767, 32767);
+            s = clamp(s + mulq15(osc_sine((u >> 1) & 0xFFFFu), phq.w2 * 200), -32767, 32767);
     } else if (phq.mode == 2) {
         int32_t s0 = pd_wave(&phq.b1, ph);
         uint32_t hs = 0x9E3779B9u * (uint32_t)(i * 2654435761u + 1u);
@@ -2933,8 +2933,7 @@ static int32_t ph_gsamp(const void *vc, int32_t i)
 {
     uint32_t ph = ((uint32_t)i * 131072u / 216u + fm1_ms * 48u) & 0xFFFFu;
     (void)vc;
-    if (phq.mode == 1)
-        ph = (ph + (uint32_t)phq.dtn * 220u) & 0xFFFFu;
+    ph = (ph + (uint32_t)phq.dtn * 220u) & 0xFFFFu;
     return pd_wave(&phq.g, ph);
 }
 /* (FASE 3/3) PHASE's three pages: PHS (the phase fold and the wave it makes), LINE (the second line
@@ -2975,12 +2974,6 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     cv_rect(12, mid + amp + 2, 216, 1, T_RAISE);
     gw_plot(ph_samp, 0, ghost ? ph_gsamp : 0, 0, 12, 216, mid, amp, mid,
             ux_mix(c, T_TEXT, 55), ux_mix(T_SURF, c, 42), ux_mix(c, T_TEXT, 72));
-    cv_rect(12 + (int32_t)((fm1_ms * 48u) & 255u) * 216 / 256, mid - amp - 3, 1, amp * 2 + 6,
-            ux_mix(T_BG, T_ACCENT, 55));
-    if (mode == 1 && line == 2) {
-        cv_rect(12, mid - amp - 3, 216, 1, T_ACCENT);
-        cv_rect(12, mid + amp + 3, 216, 1, T_ACCENT);
-    }
     for (x = 0; x < 4 - mode; x++) {
         int32_t vv = mode == 0 ? (x == 0 ? w : x == 1 ? w2 : x == 2 ? dcw : env)
                   : mode == 1 ? (x == 0 ? dtn : x == 1 ? sub : fb) : (x ? no : ha);
@@ -3088,19 +3081,19 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
 {
     int32_t mode = clamp(t->p[P_E0], 0, 4), cut = p127(t->p[P_E2]);
     int32_t colr = p127(t->p[P_E1]), res = p127(t->p[P_E3]);
-    int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7, ph = (int32_t)(fm1_ms / 90u);
+    int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7, ph = (int32_t)(fm1_ms >> 6);
     /* (FASE RECURSOS 2026-12-15) MODE dibuja su fuente con una tabla chica (ANLG/DST/LFSR/META/RING); DENSE
      * vive en MOVE y no cambia esta pagina. */
-    static const uint8_t NSRC[5][14] = {
-        {1, 6, 2, 5, 0, 7, 3, 6, 1, 5, 7, 2, 4, 3},
-        {0, 0, 5, 0, 0, 0, 7, 0, 0, 4, 0, 0, 0, 6},
-        {7, 2, 7, 2, 7, 2, 7, 2, 7, 2, 7, 2, 7, 2},
-        {6, 0, 0, 6, 2, 2, 6, 0, 0, 5, 2, 2, 6, 0},
-        {2, 7, 3, 7, 1, 7, 4, 7, 2, 7, 5, 7, 1, 7},
+    static const uint8_t NSRC[5][16] = {
+        {1, 6, 2, 5, 0, 7, 3, 6, 1, 5, 7, 2, 4, 3, 1, 6},
+        {0, 0, 5, 0, 0, 0, 7, 0, 0, 4, 0, 0, 0, 6, 0, 0},
+        {7, 2, 7, 2, 7, 2, 7, 2, 7, 2, 7, 2, 7, 2, 7, 2},
+        {6, 0, 0, 6, 2, 2, 6, 0, 0, 5, 2, 2, 6, 0, 6, 0},
+        {2, 7, 3, 7, 1, 7, 4, 7, 2, 7, 5, 7, 1, 7, 2, 7},
     };
     ux_ground_ramp(x0 - 4, 14, 208, 88, 6, T_SURF, ux_mix(c, T_BG, 84), 100);
     for (i = 0; i < 14; i++) {                           /* the source: MODE shape, moving in time */
-        int32_t hh = 1 + (int32_t)NSRC[mode][(i + ph) % 14] * 31 / 7, bx = x0 + i * 15;
+        int32_t hh = 1 + (int32_t)NSRC[mode][(i + ph) & 15u] * 31 / 7, bx = x0 + i * 15;
         cv_rect(bx, 42 - hh, 10, hh, heat_y(42 - hh, 20, 42, c));             /* the face, lit by its height */
         cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, 46));           /* its top face */
     }
@@ -3146,12 +3139,11 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
         int32_t trk = p127(t->p[P_E4]);
         cv_rect(x0, 53, 204, 1, ux_mix(T_SURF, T_BG, 70));
         cv_rect(x0 + trk * 200 / 127, 51, 4, 5, c);
-        for (x = x0 - (int32_t)((fm1_ms / 70u) % 17u); x < 220;) {
+        for (x = x0 - (int32_t)((fm1_ms >> 6) & 15u); x < 220;) {
             int32_t w = 15 * (1 + b / 8), hh;
             h = h * 1664525u + 1013904223u;
             hh = 5 + (int32_t)((h >> 24) & 15u) * (a + 6) / 38;
-            if (x >= x0)
-                cv_rect(x, fl - hh, w, hh, c);
+            cv_rect(x, fl - hh, w, hh, c);
             x += w + 2;
         }
     } else {                                               /* CHAR: flat source, BAND falls off, HPF cuts the low end */
@@ -3163,7 +3155,7 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
         }
     }
     for (i = 0; i < 24; i++)                               /* DRIFT / EVOL: the wobble, as deep as its amount */
-        cv_rect(x0 + i * 9, fl - 40 + (((i * 7 + (int32_t)(fm1_ms / 120u)) & 15) - 8) * amt / 24, 8, 2,
+        cv_rect(x0 + i * 9, fl - 40 + (((i * 7 + (int32_t)(fm1_ms >> 7)) & 15) - 8) * amt / 24, 8, 2,
                 ux_mix(T_TEXT, c, 70));
 }
 
@@ -3679,7 +3671,7 @@ static const uint16_t WH_EXP8[32] = {
 static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
 {
     int32_t k, base = 78, x0 = 16, pitch = 24, g[9], hot = ui.hot_t && cur_page()->id[0] == P_E0;
-    int32_t pk, plev, clk, rot = (int32_t)((uint32_t)t->p[P_E7] % 3u);
+    int32_t pk, plev, clk;
     uint32_t pdec;
     char b[24];
     drw_perc(t->p, &pk, &plev, &pdec, &clk);
@@ -3710,10 +3702,6 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             (void)pdec;
         }
     } }
-    if (rot) {
-        int32_t px = 14 + (int32_t)((fm1_ms * (rot == 2 ? 28700000u : 3436000u)) >> 24) * 212 / 256;
-        cv_rect(px, 35, 1, 44, ux_mix(T_BG, T_ACCENT, 60));
-    }
     wh_wave(g, ux_mix(c, T_TEXT, 30));
 }
 /* TONE: PERC's envelope on a fixed 0.6 s axis, P.DCY, CLICK's burst, DRIVE's transfer curve and the
@@ -3781,7 +3769,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
 {
     int32_t k, base = 58, x0 = 16, pitch = 24, leak = xamt(t->p, 0), g[9];
-    int32_t pk, plev, clk, tau, ms, ra, lv, i, rot = (int32_t)((uint32_t)t->p[P_E7] % 3u);
+    int32_t pk, plev, clk, tau, ms, ra, lv, i;
     int32_t e;
     uint32_t pdec;
     char b[24];
@@ -3837,8 +3825,6 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         else
             cv_rect(px, 107, 9, 6, T_RAISE);
     }
-    if (rot)
-        wh_rotor(205, 108, 9, fm1_ms * (rot == 2 ? 28700000u : 3436000u), c, 1, rot == 2 ? 8 : 4);
 }
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
@@ -6633,15 +6619,6 @@ static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_EVENTS, 0, graph_events}, {GR_TOOLS, 0, graph_tools},
 };
 
-/* (ETAPA 1 2026-12-09) WHEEL > TONE SHOWS TWO ROTORS TURNING. Like the chorus page it is live by nature: the angle is
- * a function of fm1_ms and the speed the knob selects, so the signature cannot carry it and a frame kept on a
- * signature match would freeze the mechanism for ever. One place names the page. */
-static int wh_live(const page_t *pg)
-{
-    return pg->scope == SC_ENGINE && ENGINES[TSEL->eng_req % NENGINES] == &ENG_WHEEL &&
-           pg->id[0] == P_E4 && TSEL->p[P_E7] % 3u != 0;
-}
-
 static __attribute__((noinline)) void draw_graph(void)
 {
     const page_t *pg = cur_page();
@@ -6658,7 +6635,7 @@ static __attribute__((noinline)) void draw_graph(void)
      * no knob moved a pixel of it -- the "the chorus does not move and nothing moves it" report. Its signature can
      * be whatever it is (a bus knob's own numbers are in song.g, the phase is not); the page is drawn every frame
      * it is up, exactly as an animated graph, and the DSP's own values are read fresh on each pass. */
-    if (!ui.force && sig == ui.graph_sig && pg->graph != GR_CHORUS && !wh_live(pg))
+    if (!ui.force && sig == ui.graph_sig && pg->graph != GR_CHORUS)
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
          * redrawing a curve) at most every 50 / 70 ms (~20 / 14 frames a second, FULL: as fast as it changes), so the

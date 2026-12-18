@@ -1079,11 +1079,10 @@ void tech_retrig(const track_t *t)
         cv_rrect(x - 2, (freerun ? y : base) - 2, 5, 5, 2, freerun ? T_TEXT : T_DIM, T_BG);
     }
     {   /* the playhead: four note windows in NOTE, one long clock in FREE */
-        uint32_t now = fm1_ms;
-        int32_t px = freerun ? x0 + (int32_t)((now % 2000u) * (uint32_t)w / 2000u)
-                             : x0 + (int32_t)((now / 500u) % 4u) * seg + (int32_t)((now % 500u) * (uint32_t)seg / 500u);
-        int32_t py = base - (freerun ? (px - x0) * 1000 / w : ((px - x0) % seg) * 1000 / seg) * (base - top) / 1000;
-        cv_rect(px, top, 1, base - top + 1, ux_mix(T_BG, T_ACCENT, 55));
+        uint32_t u = freerun ? fm1_ms % 2000u : fm1_ms % 500u;
+        int32_t px = freerun ? x0 + (int32_t)(u * (uint32_t)w / 2000u)
+                             : x0 + (int32_t)((fm1_ms / 500u) & 3u) * seg + (int32_t)(u * (uint32_t)seg / 500u);
+        int32_t py = base - (int32_t)(u * (uint32_t)(base - top) / (freerun ? 2000u : 500u));
         cv_rrect(px - 2, py - 2, 5, 5, 2, T_ACCENT, T_BG);
     }
     /* (3.3.40) THE BEHAVIOUR, SAID TWICE: the corner's badge is which of the two the clock is, and the strip of four
