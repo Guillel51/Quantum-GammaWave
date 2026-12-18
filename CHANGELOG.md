@@ -1,3 +1,7 @@
+## v3.4.55 — FASE 9–10: estabilidad del registro de fallo (fallo anidado, pila de usuario pintada, diagnóstico empaquetado), timing musical corregido según FM1_TICKS_PER_US, estrés de 10 motores y recorte/movimiento de la pantalla de fallo para recuperar margen de core y XIP.
+
+FASE 9–10: estabilidad del registro de fallo (fallo anidado, pila de usuario pintada, diagnóstico empaquetado), timing musical corregido según FM1_TICKS_PER_US, estrés de 10 motores y recorte/movimiento de la pantalla de fallo para recuperar margen de core y XIP.
+
 ## v3.4.54 — FASE 8/10: renueva WTABLE 1-3, ADDTV DRAW/DRAW 2 y DRUM-X KIT 3 / X-MOD; audita los 10 motores y publica matriz pagina/mando/parametro/grafico/prueba
 
 FASE 8/10: renueva WTABLE 1-3, ADDTV DRAW/DRAW 2 y DRUM-X KIT 3 / X-MOD; audita los 10 motores y publica matriz pagina/mando/parametro/grafico/prueba
