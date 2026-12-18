@@ -225,10 +225,15 @@ jobs:
           # queda en imagen 582 888 / 585 728 B (2 840 libres, piso 2 304), reach 8 696, RAM
           # .data+.bss 89 388 / 98 304 (8 916 libres), LOWBUF 26 840 / 32 768 (5 928 libres) y
           # POOL 310 604 / 320 512 (9 908 libres). Ningun cap ni piso se movio.
+          # (RECORTE GRAPH 2026-12-18) helpers de tinta compartidos y cuerpo de planetas comun
+          # bajan graph (the pages) de 116 896 a 114 458 B y XIP libre a 6 936 B (imagen 578 792)
+          # con los 7 537 pixeles identicos; el mismo LTO mueve engines de 28 250 a 28 260 B
+          # (28 260 / 28 300, +852 contra el baseline 27 408): se declara engines=852, sin
+          # mover ningun cap ni piso. Medido en el ELF AC791N del run 50275114384 (commit 91183e6a).
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3408 --allow-growth "fx + slicer=16" \
             --allow-growth "graph (the pages)=780" --allow-growth "core + unattributed=12" \
-            --allow-growth "engines=842" --allow-growth "voice + mod=40"
+            --allow-growth "engines=852" --allow-growth "voice + mod=40"
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
