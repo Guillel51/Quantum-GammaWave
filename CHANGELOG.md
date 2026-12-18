@@ -1,3 +1,9 @@
+## v3.4.54 — FASE 8/10: renueva WTABLE 1-3, ADDTV DRAW/DRAW 2 y DRUM-X KIT 3 / X-MOD; audita los 10 motores y publica matriz pagina/mando/parametro/grafico/prueba
+
+FASE 8/10: renueva WTABLE 1-3, ADDTV DRAW/DRAW 2 y DRUM-X KIT 3 / X-MOD; audita los 10 motores y publica matriz pagina/mando/parametro/grafico/prueba
+
+WTABLE 1-3: MORPH con onda actual/fantasma/segunda onda DETUNE, UNI y SUB en la lectura; TONE con respuesta de dos polos, RES, HARM y DRIVE con curva y pulsos animados; CHARACTER con WARP/POSMOD/FOLD, medidor y cursor POSMOD desde 1%, fantasma interpolado Q8 y modo SINE/KNEE/HOLD/X2. POSMOD pasa a Q8 en wt_pos/wt_preview y wt_render suma psm sin >>8, manteniendo la escala DSP y eliminando el umbral ~17%. ADDTV DRAW/DRAW 2 conserva las ocho torres 3D con cara superior/lateral, gradiente, tono armonico, riel de fase y perfil real; GR_DRAW incluye ad_live_sig y addtv_main prueba fase viva en ambas paginas. DRUM-X conserva sus 15 paginas: KIT 3 muestra BP/FEEDBK en tiras de 16 segmentos, X-MOD dibuja LFO con DEPTH minimo visible, banda RAND y cursor por RATE, y GR_DXIMG incluye dx_tone. Auditoria de los 10 motores y matriz completa en docs/FASE8_AUDITORIA_MOTORES_2026-12-18.md. HOST: --selftest fase8 ok, --selftest fase7 ok, --addtv ok (DRAW y DRAW 2 vivos), --editpages 149 frames 0 LINT. No se toca audio/DSP/presets/formatos fuera de la precision Q8 de WTABLE; FM-1 fisica no verificada. AC791N/WASM y pixel baseline se miden en CI.
+
 ## v3.4.53 — v3.4.53: recursos criticos con margen, splash restaurado, header 17 px (elementos 1 px abajo), bateria cargando en zigzag, GLO/MONITOR sin solapes, SCL TUNE 6 px mas abajo, MASTER EQ dentro de sus cuadros y release/instalador/emulador actualizados
 
 v3.4.53: recursos criticos con margen, splash restaurado, header 17 px (elementos 1 px abajo), bateria cargando en zigzag, GLO/MONITOR sin solapes, SCL TUNE 6 px mas abajo, MASTER EQ dentro de sus cuadros y release/instalador/emulador actualizados
