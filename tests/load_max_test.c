@@ -54,7 +54,9 @@ static int cmp_d(const void *a, const void *b)
     return x < y ? -1 : x > y ? 1 : 0;
 }
 
-static const uint8_t ENG[5] = {4, 12, 6, 5, 10};    /* ANALOG, FM6, PHASE, LOFI, NOISE */
+/* the ten selectable engines (engines.c: 0 ANALOG, 2 PHASE, 3 LOFI, 5 FORMANT/VOICE, 7 WHEEL, 10 DRUM, 11 NOISE,
+ * 12 FM6, 14 WAVETABLE, 15 ADDITIVE) */
+static const uint8_t ENG[10] = {0, 2, 3, 5, 7, 10, 11, 12, 14, 15};
 static const uint8_t SCALE[16] = {48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74};
 
 /* play the load: five parts, five engines, five held notes each (the pool's twelve decide who sounds),
@@ -83,6 +85,15 @@ static void run(const char *name, uint32_t mode)
     web_boot();
     web_keys(0);
     web_render(4096);                                   /* boot, engines at rest */
+    if (mode == 6u) {                                   /* the ten selectable engines must all be accepted */
+        uint32_t okeng = 0;
+        for (i = 0; i < 10u; i++)
+            okeng += web_test_engine(ENG[i]) ? 1u : 0u;
+        if (okeng != 10u) {
+            printf("    FAIL %s: only %u of the 10 engines were accepted\n", name, okeng);
+            fails++;
+        }
+    }
     load();
     if (mode == 4u)                                     /* twelve voices on one part: the pool's own limit and
                                                          * the stealing path, repeatedly */
@@ -114,6 +125,20 @@ static void run(const char *name, uint32_t mode)
         if (mode == 2u && (b % 64u) == 63u) {           /* a preset under the notes */
             web_test_engine(ENG[(b / 64u) % 5u]);
             web_midi(0xC0u | 1u, ENG[(b / 64u) % 5u], 0u);
+        }
+        if (mode == 6u && (b % 48u) == 47u) {           /* FASE 10: all ten engines rotate under 12 voices and FX */
+            uint32_t e = ENG[(b / 48u) % 10u];
+            web_test_engine(e);
+            web_midi(0xC0u | 1u, e, 0u);
+        }
+        if (mode == 6u && (b % 16u) == 15u) {           /* a moving cutoff and new notes on every part */
+            seed = seed * 1664525u + 1013904223u;
+            web_midi(0xB0u | (1u + (seed >> 8) % 5u), 74u, (seed >> 16) % 128u);
+            web_midi(0x90u | (1u + (seed >> 24) % 5u), 36u + (seed >> 12) % 60u, 90u);
+        }
+        if (mode == 6u && (b % 16u) == 7u) {
+            seed = seed * 1664525u + 1013904223u;
+            web_midi(0x80u | (1u + (seed >> 8) % 5u), 36u + (seed >> 16) % 60u, 0u);
         }
         if (mode == 3u && (b % 8u) == 7u) {             /* MIDI in, and notes that steal */
             seed = seed * 1664525u + 1013904223u;
@@ -152,6 +177,7 @@ int main(void)
     run("the same, MIDI in while it plays", 3u);
     run("twelve voices on one part (repeated stealing)", 4u);
     run("the sequencer's dense material, drums", 5u);
+    run("FASE 10: five parts, ten engines, 12 voices, FX, MIDI", 6u);
     printf("\n");
     if (fails) {
         printf("load max: %d FAILED\n", fails);

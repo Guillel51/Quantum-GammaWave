@@ -864,12 +864,19 @@ static int st_add_note(step_t *s, uint32_t note)
  * rec_note/rec_release subtract it from seq_pos, so the recorded place is the arrival, not the block that
  * happened to process it. Zero for sequencer/arp notes and for host tests without a clock. */
 #ifdef FM1_INPUT_NOW
+#ifndef FM1_TICKS_PER_US
+#define FM1_TICKS_PER_US 24u                    /* TIMER4: 24 MHz (hal/fm1_time.h); host tests may simulate 1 tick/us */
+#endif
 static __attribute__((always_inline)) inline uint32_t key_age(uint32_t t0)
 {
     uint32_t d;
     if (!t0 || (d = fm1_ticks() - t0) > 100u * 1000u * FM1_TICKS_PER_US)
         return 0u;
-    return (d * 963u) >> 19;                        /* 24 MHz ticks -> 44.1 kHz samples (100 ms max) */
+#if FM1_TICKS_PER_US == 24u
+    return (d * 963u) >> 19;                        /* target TIMER4 24 MHz -> 44.1 kHz samples, no divide */
+#else
+    return (d * 441u) / (FM1_TICKS_PER_US * 10000u);   /* host/simulated tick rate -> samples (d*441 fits u32) */
+#endif
 }
 #endif
 #ifdef FM1_INPUT_IN

@@ -99,7 +99,12 @@ uint32_t fm1_dbg_page(void) { return felucca_dbg.page; }
 uint32_t fm1_dbg_home(void) { return felucca_dbg.home; }
 uint32_t fm1_dbg_pack(void)                  /* (FASE 9) the extra diagnostics in the icfg slot */
 {
-    return cr_pack((uint32_t)(TSEL->eng_req % NENGINES), fm1_core1_fault.count, fm1_boot.wdt_con,
+#ifdef FM1_HAS_CORE1_FAULT
+    uint32_t c1 = fm1_core1_fault.count;
+#else
+    uint32_t c1 = 0u;                        /* web emulator: no core 1 fault vector linked */
+#endif
+    return cr_pack((uint32_t)(TSEL->eng_req % NENGINES), c1, fm1_boot.wdt_con,
                    audio_lost, load_diag.peak, felucca_dbg.in_audio);   /* cr_pack masks every field */
 }
 uint32_t fm1_top_stack_used(void)

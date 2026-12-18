@@ -151,6 +151,24 @@ static int test_key(void)
     return bad;
 }
 
+static int test_subblock(void)
+{
+    track_t *t = &trk[0];
+    uint32_t step = step_len(), arrival = step * 6u / 16u, target = arrival + 300u;
+    int ok;
+    setup();
+    block();
+    wait_pos(t, 1u, target);                         /* 300+ samples (6.8 ms, >8 blocks) after the arrival */
+    key_press(7u, t->seq_pos - arrival);             /* the key was seen 300+ samples before this block */
+    ok = t->step[1].n == 1u && near(ST_MICRO(&t->step[1]), 12, 0);
+    if (!ok)
+        printf("  key age: step1 n=%u micro=%d (want 12; arrived %u samples before the block)\n",
+               t->step[1].n, ST_MICRO(&t->step[1]), t->seq_pos - arrival);
+    check("A2: an arrival more than 8 blocks old records at its true 6/16 step (+12/32)", ok);
+    key_release(7u, 0u);                             /* let the key go: no state leaks into the next test */
+    return bad;
+}
+
 static int test_midi(void)
 {
     track_t *t = &trk[0];
@@ -280,6 +298,7 @@ int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     test_key();
+    test_subblock();
     test_midi();
     test_chord_and_fast();
     test_playback();

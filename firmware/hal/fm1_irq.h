@@ -103,6 +103,7 @@ static void fm1_irq_enable_all(void)
  * stops there, never drawing the crash screen or resetting the unit under core 0, which gives the job up when it does
  * not come back. (Melodee found both: keremimo/melodee#17) */
 static struct { volatile uint32_t count; uint32_t cpu, dbg, pc; } fm1_core1_fault;
+#define FM1_HAS_CORE1_FAULT 1
 static int fm1_core1_fault_c(const uint32_t *f)   /* 1: core 1's, core 0 resumes */
 {
 #if FELUCCA_DUAL_CORE
