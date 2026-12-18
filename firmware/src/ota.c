@@ -300,8 +300,7 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
 {
     /* (2.5.1) the update's staging areas: 2 KiB the main loop touches only while an update runs, out of
        RAM's window and into LOWBUF (the pool keeps its 8 KiB of headroom, which is a gate) */
-    static uint8_t hdr[OTA_UFW_HDR] __attribute__((section(".lowbuf"))), b[512] __attribute__((section(".lowbuf"))),
-                   mine[512] __attribute__((section(".lowbuf")));
+    static uint8_t hdr[OTA_UFW_HDR], b[512], mine[512];   /* (FASE 7 margen) .bss, main loop only: LOWBUF back to RAM */
     uint32_t i, n, ota_off, ota_len, fl_off, fl_len, c, len, own, official;
     int rc;
     /* 1. UFW header + entry list */

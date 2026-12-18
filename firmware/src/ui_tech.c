@@ -452,31 +452,19 @@ static void tech_rev(void)
                 if ((k & 1) == 0)
                     cv_pset(x - 2 + ph - 1, y, ux_mix(T_BG, dc, 45));      /* a soft head on every other one */
             }
-        }
-        if (rev_act > 10) {                             /* a note: each string answers with a travelling pulse;
-                                                         * the old orbit ring wrapped outside the panel and read as a glitch */
-            int32_t i2, pass;
-            for (pass = 0; pass < 2; pass++)
-            for (i2 = 0; i2 < 4; i2++) {
-                int32_t xx = x0 + 30 + i2 * 44 + (mod > 64 && i2 >= 2 ? 10 : 0);
-                int32_t hh2 = 30 + size * 55 / 127;
-                int32_t len2 = clamp(hh2 * 3 / 2, 20, w - (xx - x0) - 8);
-                int32_t pulse = ((rev_ph + pass * 80) * (3 + i2 + pass)) % (len2 > 0 ? len2 : 1);
-                int32_t yy = base - hh2 - 6 + pulse * (hh2 + 6) / (len2 > 0 ? len2 : 1);
-                if (yy > TK_Y0 && yy < base - 2 && xx - 2 + pulse > x0 && xx - 2 + pulse < x0 + w)
-                    cv_rrect(xx - 3 + pulse, yy - 2, pass == 0 ? 5 : 3, pass == 0 ? 4 : 3, 2,
-                             ux_mix(T_BG, bg_col(220 + (int32_t)rev_act / 6 + pass * 15),
-                                    (pass == 0 ? 70 : 45) + (int32_t)rev_act / 4), T_SURF);
+            if (rev_act > 10) {                             /* a note: each string answers with a travelling pulse */
+                int32_t pass;
+                for (pass = 0; pass < 2; pass++) {
+                    int32_t pulse = ((rev_ph + pass * 80) * (3 + i + pass)) % (len > 0 ? len : 1);
+                    int32_t yy = base - hh - 6 + pulse * (hh + 6) / (len > 0 ? len : 1);
+                    if (yy > TK_Y0 && yy < base - 2 && x - 2 + pulse > x0 && x - 2 + pulse < x0 + w)
+                        cv_rrect(x - 3 + pulse, yy - 2, pass == 0 ? 5 : 3, pass == 0 ? 4 : 3, 2,
+                                 ux_mix(T_BG, bg_col(220 + (int32_t)rev_act / 6 + pass * 15),
+                                        (pass == 0 ? 70 : 45) + (int32_t)rev_act / 4), T_SURF);
+                }
             }
-        }
-        if (rev_act > 24) {                             /* a strong note: a bright resonance flash on each string */
-            int32_t i3;
-            for (i3 = 0; i3 < 4; i3++) {
-                int32_t xx = x0 + 30 + i3 * 44 + (mod > 64 && i3 >= 2 ? 10 : 0);
-                int32_t hh2 = 30 + size * 55 / 127;
-                if (xx > x0 && xx < x0 + w)
-                    cv_rect(xx - 1, base - hh2 - 8, 3, 2, ux_mix(T_BG, bg_col(245), 60 + (int32_t)rev_act / 5));
-            }
+            if (rev_act > 24)                               /* a strong note: a bright resonance flash on each string */
+                cv_rect(x - 1, base - hh - 8, 3, 2, ux_mix(T_BG, bg_col(245), 60 + (int32_t)rev_act / 5));
         }
         return;
     }
@@ -1083,6 +1071,7 @@ void tech_retrig(const track_t *t)
         int32_t px = freerun ? x0 + (int32_t)(u * (uint32_t)w / 2000u)
                              : x0 + (int32_t)((fm1_ms / 500u) & 3u) * seg + (int32_t)(u * (uint32_t)seg / 500u);
         int32_t py = base - (int32_t)(u * (uint32_t)(base - top) / (freerun ? 2000u : 500u));
+        cv_rect(px, top, 1, base - top + 1, ux_mix(T_BG, T_ACCENT, 55));
         cv_rrect(px - 2, py - 2, 5, 5, 2, T_ACCENT, T_BG);
     }
     /* (3.3.40) THE BEHAVIOUR, SAID TWICE: the corner's badge is which of the two the clock is, and the strip of four

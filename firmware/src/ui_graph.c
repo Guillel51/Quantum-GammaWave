@@ -2974,6 +2974,12 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     cv_rect(12, mid + amp + 2, 216, 1, T_RAISE);
     gw_plot(ph_samp, 0, ghost ? ph_gsamp : 0, 0, 12, 216, mid, amp, mid,
             ux_mix(c, T_TEXT, 55), ux_mix(T_SURF, c, 42), ux_mix(c, T_TEXT, 72));
+    cv_rect(12 + (int32_t)((fm1_ms * 48u) & 255u) * 216 / 256, mid - amp - 3, 1, amp * 2 + 6,
+            ux_mix(T_BG, T_ACCENT, 55));
+    if (mode == 1 && line == 2) {
+        cv_rect(12, mid - amp - 3, 216, 1, T_ACCENT);
+        cv_rect(12, mid + amp + 3, 216, 1, T_ACCENT);
+    }
     for (x = 0; x < 4 - mode; x++) {
         int32_t vv = mode == 0 ? (x == 0 ? w : x == 1 ? w2 : x == 2 ? dcw : env)
                   : mode == 1 ? (x == 0 ? dtn : x == 1 ? sub : fb) : (x ? no : ha);
@@ -3671,7 +3677,7 @@ static const uint16_t WH_EXP8[32] = {
 static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
 {
     int32_t k, base = 78, x0 = 16, pitch = 24, g[9], hot = ui.hot_t && cur_page()->id[0] == P_E0;
-    int32_t pk, plev, clk;
+    int32_t pk, plev, clk, rot = (int32_t)((uint32_t)t->p[P_E7] % 3u);
     uint32_t pdec;
     char b[24];
     drw_perc(t->p, &pk, &plev, &pdec, &clk);
@@ -3702,6 +3708,10 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             (void)pdec;
         }
     } }
+    if (rot) {
+        int32_t px = 14 + (int32_t)((fm1_ms * (rot == 2 ? 28700000u : 3436000u)) >> 24) * 212 / 256;
+        cv_rect(px, 35, 1, 44, ux_mix(T_BG, T_ACCENT, 60));
+    }
     wh_wave(g, ux_mix(c, T_TEXT, 30));
 }
 /* TONE: PERC's envelope on a fixed 0.6 s axis, P.DCY, CLICK's burst, DRIVE's transfer curve and the
@@ -3769,7 +3779,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
 {
     int32_t k, base = 58, x0 = 16, pitch = 24, leak = xamt(t->p, 0), g[9];
-    int32_t pk, plev, clk, tau, ms, ra, lv, i;
+    int32_t pk, plev, clk, tau, ms, ra, lv, i, rot = (int32_t)((uint32_t)t->p[P_E7] % 3u);
     int32_t e;
     uint32_t pdec;
     char b[24];
@@ -3825,6 +3835,8 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         else
             cv_rect(px, 107, 9, 6, T_RAISE);
     }
+    if (rot)
+        wh_rotor(205, 108, 9, fm1_ms * (rot == 2 ? 28700000u : 3436000u), c, 1, rot == 2 ? 8 : 4);
 }
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
@@ -6619,10 +6631,17 @@ static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_EVENTS, 0, graph_events}, {GR_TOOLS, 0, graph_tools},
 };
 
+static int wh_live(const page_t *pg)
+{
+    return pg->scope == SC_ENGINE && ENGINES[TSEL->eng_req % NENGINES] == &ENG_WHEEL &&
+           pg->id[0] == P_E4 && (uint32_t)TSEL->p[P_E7] % 3u != 0;
+}
 static __attribute__((noinline)) void draw_graph(void)
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
+    const uint32_t eng = t->eng_req % NENGINES;
+    const engine_t *en = ENGINES[eng];
     uint16_t c = ACC;
     uint32_t sig;
     if (!ui.home && pg->graph == GR_TRK) {
@@ -6635,7 +6654,7 @@ static __attribute__((noinline)) void draw_graph(void)
      * no knob moved a pixel of it -- the "the chorus does not move and nothing moves it" report. Its signature can
      * be whatever it is (a bus knob's own numbers are in song.g, the phase is not); the page is drawn every frame
      * it is up, exactly as an animated graph, and the DSP's own values are read fresh on each pass. */
-    if (!ui.force && sig == ui.graph_sig && pg->graph != GR_CHORUS)
+    if (!ui.force && sig == ui.graph_sig && pg->graph != GR_CHORUS && !wh_live(pg))
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
          * redrawing a curve) at most every 50 / 70 ms (~20 / 14 frames a second, FULL: as fast as it changes), so the
@@ -6735,9 +6754,9 @@ static __attribute__((noinline)) void draw_graph(void)
                 graph_master();
                 break;
             }
-            if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_WHEEL)
+            if (pg->scope == SC_ENGINE && en == &ENG_WHEEL)
                 graph_page3(t, c, wh_page_char, wh_page_tone, wh_page_bars);
-            else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_NOISE) {   /* (FASE 2/3) one page, one picture */
+            else if (pg->scope == SC_ENGINE && en == &ENG_NOISE) {   /* (FASE 2/3) one page, one picture */
                 cv_oy = 0;
                 if (pg->id[0] == P_E4 || pg->id[0] == P_X0)
                     graph_noise_tail(t, c, pg->id[0] == P_X0);   /* MOVE: TRK DENSE DRIFT CRUSH, CHAR: BAND EVOL HPF */
@@ -6745,13 +6764,13 @@ static __attribute__((noinline)) void draw_graph(void)
                     graph_noise(t, c);                           /* SRC: MODE COLOR FREQ PEAK */
             }
             else if (pg->scope == SC_TRACK && pg->id[0] == P_LN0 && pg->graph == GR_NONE &&
-                     ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
+                     en == &ENG_ANALOG) {
                 cv_oy = 0;
                 graph_sync(t, c);                    /* (FASE 6/7 bis) ANALOG > SYNC */
             }
-            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_ADDITIVE)
+            else if (pg->scope == SC_ENGINE && eng == ENGI_ADDITIVE)
                 graph_page3(t, c, ag_page_char, ag_page_tone, ag_page_partial);
-            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_LOFI) {
+            else if (pg->scope == SC_ENGINE && eng == ENGI_LOFI) {
                 cv_oy = 0;
                 if (pg->id[0] == P_E4)
                     graph_lofi_tone(t, c);               /* (3.3.40) TONE: MOTN VIB BEND MASK, its own four */
@@ -6760,31 +6779,31 @@ static __attribute__((noinline)) void draw_graph(void)
                 else
                     graph_lofi(t, c);                    /* CHIP: the chip panel and T.CLK */
             }
-            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6) graph_fm6(t, c, 6u);   /* EDIT 1 and 2 */
-            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_DRUM) {
+            else if (pg->scope == SC_ENGINE && eng == ENGI_FM6) graph_fm6(t, c, 6u);   /* EDIT 1 and 2 */
+            else if (pg->scope == SC_ENGINE && eng == ENGI_DRUM) {
                 cv_oy = 0;
                 graph_colony(t, -1);
             }
-            else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_WAVETABLE) {
+            else if (pg->scope == SC_ENGINE && eng == ENGI_WAVETABLE) {
                 cv_oy = 0;
                 graph_wtable(t, c);                  /* (ETAPA 7/10) the table, not the creature */
             }
-            else if (pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_PHASE) {
+            else if (pg->scope == SC_ENGINE && en == &ENG_PHASE) {
                 cv_oy = 0;
                 graph_phase(t, c);                   /* (3.6) PHASE's EDIT 1 and EDIT 2 */
             }
 #if FELUCCA_FM4
-            else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && t->eng_req % NENGINES == ENGI_DIGITAL)
+            else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && eng == ENGI_DIGITAL)
                 graph_fm(t, c);                      /* (OP LEVEL too: the levels on the chart) */
 #endif
             else if (pg->scope == SC_ENGINE &&
-                     (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG || ENGINES[t->eng_req % NENGINES] == &ENG_FORMANT)) {
+                     (en == &ENG_ANALOG || en == &ENG_FORMANT)) {
                 /* (FASE 2/2) THE WHOLE EDIT LAYER OF THESE TWO ENGINES, NOT ONLY ITS FIRST PAGE. The condition used
                  * to be `pg->id[0] == P_E0`: EDIT 2 (ANALOG's CUT/RES/DRIVE/INT, VOICE's BUZZ/BREATH/Q/MIX) and
                  * CHARACTER matched nothing and fell to the generic scope, two of the six pages these engines have
                  * showing a drawing that named neither. Each page now gets the one that reads its own knobs. */
                 cv_oy = 0;
-                if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG) {
+                if (en == &ENG_ANALOG) {
                     if (pg->id[0] == P_E4) {
                         cv_oy = GOY;                 /* (FASE 6) EDIT 2 uses the shared EQ response */
                         graph_filter(t, c);
