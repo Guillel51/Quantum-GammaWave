@@ -3584,7 +3584,7 @@ static __attribute__((noinline)) void ag_page_draw(const track_t *t, uint16_t c)
         /* the phase rail: lit marker where this harmonic is now, dim at rest; only while the voice sounds */
         cv_rect(x + 2, 20, 30, 1, surf_tint(T_BG, 55));
         if (on)
-            cv_rect(x + 2 + ph[k] * 26 / 256, 19, 3, 3, T_ACCENT);
+            cv_rect(x + 2 + (live >= 0 ? ph[k] : 0) * 26 / 256, 19, 3, 3, T_ACCENT);
         else if (g[k] > 0)
             cv_rect(x + 2, 19, 3, 3, T_DIM);
         if (h) {
