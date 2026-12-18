@@ -20,16 +20,17 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def main():
     main_c = (ROOT / "firmware" / "src" / "main.c").read_text(errors="ignore")
+    crash_c = (ROOT / "firmware" / "src" / "ui_dxb_crash.c").read_text(errors="ignore")
     felucca_c = (ROOT / "firmware" / "src" / "felucca.c").read_text(errors="ignore")
     version = re.search(r'#define\s+FELUCCA_VERSION\s+"(v[0-9][^"]*)"', felucca_c)
     if not version:
         print("crash title: FELUCCA_VERSION not found in firmware/src/felucca.c")
         return 1
-    if '"CRASH " FELUCCA_VERSION' not in main_c:
-        print('crash title: main.c does not build the title as "CRASH " FELUCCA_VERSION')
+    if '"CRASH " FELUCCA_VERSION' not in main_c and '"CRASH " FELUCCA_VERSION' not in crash_c:
+        print('crash title: neither main.c nor ui_dxb_crash.c builds the title as "CRASH " FELUCCA_VERSION')
         return 1
-    if "GAMMAWAVE CRASH" in main_c:
-        print("crash title: main.c still carries the fixed GAMMAWAVE CRASH title")
+    if "GAMMAWAVE CRASH" in main_c or "GAMMAWAVE CRASH" in crash_c:
+        print("crash title: the fixed GAMMAWAVE CRASH title is still present")
         return 1
     print("crash title: the report's title carries %s" % version.group(1))
     return 0

@@ -280,6 +280,7 @@ static void cdc_task(void) {}
 #define usb_retry(ms) ((void)(ms))
 #define usb_detach() ((void)0)
 #include "../../firmware/src/master.c"
+#include "../../firmware/src/ui_dxb_crash.c"
 #include "../../firmware/src/main.c"
 #undef usb_poll
 #undef usb_start
