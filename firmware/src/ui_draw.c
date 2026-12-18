@@ -52,7 +52,7 @@ static int32_t batt_state(void)
 static uint32_t rec_anim_age = 99u;
 static uint32_t anim_age(uint32_t *was, uint32_t *t0, uint32_t now)
 {
-    if (*was == 0xFFFFFFFFu || ui.frame < *t0) { *was = now; *t0 = ui.frame - 10u; }   /* first draw or power-on: no sweep */
+    if (*was == 0xFFFFFFFFu || ui.frame < 2u || ui.frame < *t0) { *was = now; *t0 = ui.frame - 10u; }   /* first draw or power-on: no sweep */
     else if (now != *was) { *was = now; *t0 = ui.frame; }
     return ui.frame - *t0;
 }

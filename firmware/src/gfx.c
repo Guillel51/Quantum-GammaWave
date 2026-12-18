@@ -1747,7 +1747,19 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
 static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg,
                             uint32_t flags, int silent)
 {
-    int32_t b[4], pen = text_run(x, y, f, s, ramp(fg, bg, 0), b);
+    uint16_t hard[16];
+    const uint16_t *rv;
+    int32_t b[4], pen;
+    if (cv_hard) {                                  /* (FASE 5/7) the hard depth curve is two colours: no cache slot */
+        uint16_t lo = swap16(bg), hi = swap16(fg);
+        uint32_t i;
+        for (i = 0; i < 4u; i++) hard[i] = lo;
+        for (; i < 16u; i++) hard[i] = hi;
+        rv = hard;
+    } else {
+        rv = ramp(fg, bg, 0);
+    }
+    pen = text_run(x, y, f, s, rv, b);
     if (GFX_HOOKS && !silent && b[2] > b[0]) {
         int32_t y0 = b[1], y1 = b[3];
         if (b[0] < 0 || b[2] > (int32_t)cv_w || y0 + cv_oy < cv_cy0 || y1 + cv_oy > cv_cy1)

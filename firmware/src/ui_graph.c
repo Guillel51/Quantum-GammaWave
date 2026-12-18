@@ -4738,6 +4738,7 @@ static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t 
             int32_t bw = 16;
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row level bar centred up/down");
             cv_gauge(170, y + 6, bw, 3, lv, 127, sel ? T_INK : T_RAISE, sel ? T_INK : T_ACCENT);
+            GFX_HOOK_ITEM(170, y + 6, 170 + bw, y + 9);
             if (x1 > 164)
                 x1 = 164;                       /* (the bar's own column: the selected row keeps its pattern
                                                      * number at 186 and the star at 214 clear of it) */
