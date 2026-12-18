@@ -52,7 +52,9 @@ recursos si faltan, resolver el release y actualizar emulador, instalador e imá
 - El `margin_gate` del run midió el costo real de las tablas nuevas (XIP libre 2 840 contra baseline
   6 248: `--allow-growth XIP=3408`, y `graph (the pages)=780`); se declaran en `.github/workflows/target.yml`
   sin mover ningún cap ni piso. Las ventanas justas son XIP (536 B sobre el piso preventivo de 1 024) y
-  NOINIT (0 B, ya existente); el intercambio LOWBUF/POOL/RAM por XIP se informa como trasvase.
+  NOINIT (0 B, ya existente); el intercambio LOWBUF/POOL/RAM por XIP se informa como trasvase. El gate de
+  padding (`ram_holes`) midió en el ELF de CI 315 B en 72 huecos contra 311 B del baseline: se actualiza
+  `tests/ram_holes_baseline.json` con esa medición real (el `nm` local da 293 B en 71 huecos).
 - **WASM** (run 50239871957): el job de WASM compiló y coincidió con el render nativo.
 - **Imágenes:** `tools/generate_screenshots.py` regeneró `assets/screenshots` y `assets/ui-art/art`, y
   `tools/fw_shots.py` regeneró `web/site/assets` desde los renders HOST de este mismo código. Se

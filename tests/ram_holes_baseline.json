@@ -1,5 +1,5 @@
 {
- "bytes": 311,
+ "bytes": 315,
  "detail": [
   {
    "gap": 12,
@@ -202,7 +202,7 @@
    "before": "fx_dly_rep"
   }
  ],
- "holes": 71,
- "note": "(2026-12-17, FASE 4/10) 302 -> 306: el ELF de CI (run 50095931642, commit fc9e2bc0) mide 306 B en 71 huecos; el nm local de Windows da 262 B, asi que el detalle de abajo es local y el total que gatea es el de CI. RAM .data+.bss BAJA a 88 400 B (9 904 libres), el padding sube 4 B por recolocacion de alineaciones.",
- "provenance": "medido en el build de CI de fc9e2bc0 (AC791N real, run 50095931642): 71 huecos, 306 B. La imagen de host llvm-mingw da 262 B; la baseline vale desde la imagen de CI, igual que la de pixeles."
+ "holes": 72,
+ "note": "(2026-12-18, tipografia plana Space Grotesk) 311 -> 315: el ELF de CI (run 50241909304, commit 36144800) mide 315 B en 72 huecos; el nm local de Windows da 293 B en 71 huecos, asi que el detalle de abajo es local y el total que gatea es el de CI. RAM .data+.bss queda en 89 388 B (8 916 libres); el padding sube 4 B por recolocacion de alineaciones.",
+ "provenance": "medido en el build de CI de 36144800 (AC791N real, run 50241909304): 72 huecos, 315 B. La imagen de host llvm-mingw da 293 B en 71 huecos; la baseline vale desde la imagen de CI, igual que la de pixeles."
 }
