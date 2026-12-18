@@ -5323,14 +5323,35 @@ static int test_piano_roll(void)
 }
 
 /* bug fixes, second round (UI) */
+/* accent ink in the rect: the solid token and its antialiased text ramp on T_SURF. Space Grotesk's
+ * 12 px "4" peaks at coverage 14 (of 15), so a hot LEVEL value has accent pixels but none equals the
+ * solid token; the ramp gives the exact colours the renderer writes (gfx.c ramp). */
+#define AC_D 24,43,62,80,97,114,130,147,163,178,194,210,225,240
+#define AC_L 12,27,42,58,75,91,109,126,144,162,180,199,217,236
+static uint16_t accent_mix(uint16_t bg, uint16_t fg, uint8_t w)
+{
+    static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
+    uint32_t out = 0, k;
+    for (k = 0; k < 3u; k++) {
+        int32_t x = (bg >> SH[k]) & MK[k], y = (fg >> SH[k]) & MK[k];
+        out |= (uint32_t)(x + (((y - x) * w + 128) >> 8)) << SH[k];
+    }
+    return (uint16_t)out;
+}
 static uint32_t accent_in(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
+    static const uint8_t dark[14] = {AC_D}, light[14] = {AC_L};
+    const uint8_t *cv = ux.light ? light : dark;
+    uint16_t a = swap16(T_ACCENT);
     uint32_t n = 0;
-    int32_t x, y;
-    uint16_t a = (uint16_t)((T_ACCENT >> 8) | (T_ACCENT << 8));
+    int32_t x, y, j;
     for (y = y0; y < y1; y++)
-        for (x = x0; x < x1; x++)
-            n += host_screen[y * 240 + x] == a;
+        for (x = x0; x < x1; x++) {
+            uint16_t q = host_screen[y * 240 + x];
+            if (q == a) { n++; continue; }
+            for (j = 0; j < 14; j++)
+                if (q == swap16(accent_mix(T_SURF, T_ACCENT, cv[j]))) { n++; break; }
+        }
     return n;
 }
 static int test_bughunt_ui2(void)
@@ -11129,6 +11150,10 @@ static int head_centres(const char *what, int print)
 {
     uint16_t bg = swap16(T_BG);
     int32_t x = 0, ok = 1;
+    /* Only a drawn battery owns the cell at HEAD_BAT_X: a message that crosses x 214 with the battery
+     * stepped aside is one element, not two halves of a glyph (Space Grotesk fits one more word into the
+     * right slot and reaches x 233). The battery's frame inks row 1 at its left edge even when empty. */
+    int has_batt = host_screen[(Y_HEAD + 1) * 240 + HEAD_BAT_X] != bg;
     nhel = 0;
     while (x < 240) {
         int32_t x0, x1, top = 99, bot = -1, gap = 0, y, ink;
@@ -11139,7 +11164,7 @@ static int head_centres(const char *what, int print)
         if (x >= 240) break;
         x0 = x1 = x;
         for (; x < 240 && gap < 2; x++) {
-            if (x == HEAD_BAT_X && x != x0) break;     /* the battery's cell ends the element */
+            if (has_batt && x == HEAD_BAT_X && x != x0) break;   /* the battery's cell ends the element */
             for (y = 1, ink = 0; y < H_HEAD - 1; y++)
                 if (host_screen[(Y_HEAD + y) * 240 + x] != bg) {
                     ink = 1;
