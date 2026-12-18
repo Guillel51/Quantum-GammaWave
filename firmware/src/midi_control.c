@@ -14,7 +14,7 @@ typedef struct {
 } midi_channel_t;
 static midi_channel_t midi_ch[16];
 /* A nibble per note (JIANT: two to a byte, 1 KB): low bits track + 1, bit 3 key released, held by its channel's pedal */
-static uint8_t midi_sel_on[16][64];   /* (FASE 7 margen) .bss, main loop only: LOWBUF was the tight window */
+static uint8_t midi_sel_on[16][64] __attribute__((section(".pool")));   /* (FASE 7 margen) .pool: LOWBUF and .bss stay free */
 static uint32_t mn_get(uint32_t ch, uint32_t note) { return (midi_sel_on[ch & 15u][(note & 127u) >> 1] >> ((note & 1u) * 4u)) & 15u; }
 static void mn_set(uint32_t ch, uint32_t note, uint32_t v)
 {

@@ -2942,7 +2942,8 @@ static int32_t ph_gsamp(const void *vc, int32_t i)
 static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
 {
     static const char *const LN[3] = {"MIX", "RING", "PM"};
-    int32_t mode = cur_page()->id[0] == P_X0 ? 2 : cur_page()->id[0] == P_E4 ? 1 : 0;
+    uint8_t pid = cur_page()->id[0];
+    int32_t mode = pid == P_X0 ? 2 : pid == P_E4 ? 1 : 0;
     int32_t w = (int32_t)(t->p[P_E0] & 7), w2 = clamp(t->p[P_E1], 0, 8);
     int32_t dcw = p127(t->p[P_E2]), env = p127(t->p[P_E3]);
     int32_t dtn = p127(t->p[P_E4]), line = clamp(t->p[P_E5], 0, 2);
@@ -6688,8 +6689,8 @@ static __attribute__((noinline)) void draw_graph(void)
     if (drift_on())
         graph_drift();
     cv_oy = GOY;                                     /* graphs on a 100 px scale */
-    if (strip_kind() != SK_NONE) {                   /* MENU > LARGE: the strip */
-        uint32_t k = strip_kind();
+    uint32_t k = strip_kind();
+    if (k != SK_NONE) {                              /* MENU > LARGE: the strip */
         cv_oy = k == SK_ADSR || k == SK_LFO ? 3 : 0;
         graph_ht = LG_H_GRAPH - 6;
         if (k == SK_SCOPE) graph_scope(c);
