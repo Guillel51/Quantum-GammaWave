@@ -1,3 +1,9 @@
+## v3.4.52 — recorte de 2 438 B en graph (the pages) sin cambiar píxeles: helpers de tinta compartidos (bg_mix, bg_tint, surf_tint y tint_text/tint_bg/tint_surf/tint_acc) y cuerpo de planetas común gw_sys_body en ui_being.c, ui_tech.c y ui_graph.c.
+
+recorte de 2 438 B en graph (the pages) sin cambiar píxeles: helpers de tinta compartidos (bg_mix, bg_tint, surf_tint y tint_text/tint_bg/tint_surf/tint_acc) y cuerpo de planetas común gw_sys_body en ui_being.c, ui_tech.c y ui_graph.c.
+
+HOST: el barrido completo da 7 537 frames idénticos byte a byte al baseline build/ui_new/ppm (0 diferencias), 0 lint findings y 0 fallos de alineación en 4 492 525 mediciones de 71 lugares. AC791N (ELF real de CI run 50275114384, commit 91183e6a): imagen 578 792 B de 585 728 (6 936 libres, piso 2 304), código 466 320 B, graph (the pages) 114 458 / 117 000 B (2 542 libres; contra v3.4.48, 116 458 B y 542 libres, el módulo cede 2 438 B y supera aquel margen por 2 000 B), ui (the rest) 130 452 / 132 800; RAM .data+.bss 89 376 / 98 304 (8 928 libres), LOWBUF 26 840 / 32 768 (5 928 libres), POOL 310 604 / 320 512 (9 908 libres); engines 28 260 / 28 300 (+852 contra margin_baseline, declarado en target.yml sin mover caps ni pisos). WASM y FELUCCA_FLASH=0 verdes en el mismo run. No se tocan audio/DSP/voces/pistas/motores/presets/formatos; FM-1 física no verificada. El snapshot XIP se rebasa con el ELF AC791N de CI de esta versión.
+
 ## v3.4.51 — FASE 7/10 + tipografía plana Space Grotesk: renueva PHASE, LOFI RETRIG, WHEEL y NOISE; libera recursos y publica release
 
 FASE 7/10 + tipografía plana Space Grotesk: renueva PHASE, LOFI RETRIG, WHEEL y NOISE; libera recursos y publica release
