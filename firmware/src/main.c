@@ -104,20 +104,15 @@ uint32_t fm1_dbg_pack(void)                  /* (FASE 9) the extra diagnostics i
 #else
     uint32_t c1 = 0u;                        /* web emulator: no core 1 fault vector linked */
 #endif
-    return cr_pack((uint32_t)(TSEL->eng_req % NENGINES), c1, fm1_boot.wdt_con,
-                   audio_lost, load_diag.peak, felucca_dbg.in_audio);   /* cr_pack masks every field */
+    return ((uint32_t)(TSEL->eng_req % NENGINES) & 15u) | ((c1 & 15u) << 4) |
+           ((uint32_t)(fm1_boot.wdt_con & 255u) << 8) | ((audio_lost & 255u) << 16) |
+           (((uint32_t)load_diag.peak & 127u) << 24) | ((felucca_dbg.in_audio & 1u) << 31);
 }
 uint32_t fm1_top_stack_used(void)
 {
     uint32_t u, us, s, ss;
     fm1_stk_report(&u, &us, &s, &ss);
     return s;
-}
-uint32_t fm1_top_stack_size(void)
-{
-    uint32_t u, us, s, ss;
-    fm1_stk_report(&u, &us, &s, &ss);
-    return ss;
 }
 
 /* (FASE 3/9) THE RED SCREEN, IN TWO PAGES AND IN WORDS.
@@ -189,8 +184,7 @@ static void crash_page(const fm1_crash_t *c)
          * has one line here and the console says the same word. */
         d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
         crl(b, y); y += 18u;
-        d = ap(b, "VEC "); *d++ = "0123456789ABCDEF"[(c->vec >> 4) & 15u];
-        *d++ = "0123456789ABCDEF"[c->vec & 15u]; *d++ = ' '; d = ap(d, cr_vec_name(c->vec));
+        d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
         crl(b, y); y += 18u;
         d = af(b, "CORE ", cr_core(c), CR_DEC); d = af(d, "  STAGE ", c->stage, CR_DEC);
         d = af(d, "  PAGE ", c->page, CR_DEC);
@@ -199,8 +193,7 @@ static void crash_page(const fm1_crash_t *c)
         crl(b, y); y += 18u;
         af(b, "RETS ", c->rets, CR_HEX);
         crl(b, y); y += 18u;
-        if (c->sp) af(b, "SP   ", c->sp, CR_HEX);
-        else { d = ap(b, "SP   "); ap(d, "-"); }
+        af(b, "SP   ", c->sp, CR_HEX);
         crl(b, y); y += 18u;
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
@@ -370,7 +363,7 @@ static void fm1_main(void)
         h.reset = fm1_boot.p3_rst;
         h.uptime_ms = felucca_dbg.prev_frames;          /* frames the last run drew before it stopped */
         h.stk_used = fm1_top_stack_used();               /* (FASE 9) the hang's recorded stack high-water */
-        h.icfg = cr_pack(0u, 0u, fm1_boot.wdt_con, 0u, 0u, 0u);
+        h.icfg = (uint32_t)(fm1_boot.wdt_con & 255u) << 8;
         fm1_crash_log_add(&h);
     }
     fm1_input_init();

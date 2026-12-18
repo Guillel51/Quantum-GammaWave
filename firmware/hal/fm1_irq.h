@@ -54,7 +54,6 @@ uint32_t fm1_dbg_home(void);
 uint32_t fm1_dbg_pack(void);        /* (FASE 9) packed engine/core1/wdt/audio diagnostics */
 /* hal/fm1_stack.h: the run's stack high-water mark (painted at boot) */
 uint32_t fm1_top_stack_used(void);                           /* supervisor stack, bytes */
-uint32_t fm1_top_stack_size(void);
 extern uint32_t fm1_crash_reset_cause;                       /* main.c: P3_RST of the boot that started this run */
 
 extern const char fm1_fatal_stubs[];

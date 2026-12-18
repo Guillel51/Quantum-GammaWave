@@ -63,7 +63,7 @@ def main():
     if "h.stk_used = fm1_top_stack_used();" not in main_c:
         print("crash stability: watchdog record lacks stk_used")
         bad += 1
-    if "h.icfg = cr_pack(0u, 0u, fm1_boot.wdt_con" not in main_c:
+    if "h.icfg = (uint32_t)(fm1_boot.wdt_con & 255u) << 8;" not in main_c:
         print("crash stability: watchdog record lacks wdt diagnostics")
         bad += 1
 
