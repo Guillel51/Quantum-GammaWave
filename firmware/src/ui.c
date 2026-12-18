@@ -2098,67 +2098,205 @@ static int32_t p127(int32_t v)
  * against the filter alone. CHAR is the cycle under WARP's phase transform (mode from P_LRTRG, as the DSP
  * does), POSMOD's walk (the ghost at the walked position) and FOLD's wavefolder. No state is kept. */
 typedef struct { int32_t cut, res, tilt, drv; } wtone_t;
-static int32_t wt_tone_samp(const void *cc, int32_t i)
+static int32_t wt_tone_samp(const wtone_t *q, int32_t i)
 {
-    const wtone_t *q = cc;
     int32_t c = q->cut, d = i - c, ad = d < 0 ? -d : d, c2 = c * c;
-    int32_t v = (2 * c2 * 32767) / (2 * c2 + i * i);
-    int32_t pk = (q->res * 18000 / 127) * (c / 3 + 1) / (c / 3 + 1 + ad);
-    v = v * v / 32767 + pk + q->tilt * i * 2;
-    if (q->drv)
-        v = softclip((v * (96 + q->drv / 2) / 96) << 13) >> 13;
-    return clamp(v, 0, 32767);
+    int32_t v = 32767 * c2 / (c2 + i * i);                 /* 2-pole magnitude: 1 at DC, 1/2 at CUT */
+    v += (q->res * 14000 / 127) * (c / 4 + 2) / (c / 4 + 2 + ad);   /* RES's bump at CUT */
+    v += q->tilt * i * 80 / 127;                         /* HARM's high shelf */
+    v = clamp(v, 0, 32767);
+    if (q->drv)                                           /* DRIVE: the engine's own softclip with its gain */
+        v = softclip((v * (128 + q->drv * 2)) >> 7);
+    return v;
+}
+/* TABLE: the cycle at MORPH, the next frame as the interpolation ghost, UNI's detuned second voice (dim when UNI is
+ * off, lit when on) and SUB's half-rate sine; its live voice phases put the read head on the cycle. */
+typedef struct { int32_t morph, ofs, sub; } wttab_t;
+static int32_t wt_tab_samp(const void *cc, int32_t i)
+{
+    const wttab_t *q = cc;
+    uint32_t ph = (uint32_t)i * 39768236u + (uint32_t)q->ofs;
+    int32_t v = wt_preview(q->morph, 0, ph);
+    if (q->sub)
+        v += (sine_i(ph >> 1) * q->sub) >> 7;
+    return clamp(v, -32768, 32767);
+}
+/* CHAR: the fractional-morph ghost, interpolated between two whole frames so POSMOD moves from its first step. */
+typedef struct { wchr_t a, b; int32_t fx; } wchq_t;
+static int32_t wt_chrq_samp(const void *cc, int32_t i)
+{
+    const wchq_t *q = cc;
+    int32_t va = wt_chr_samp(&q->a, i), vb = wt_chr_samp(&q->b, i);
+    return va + (((vb - va) * q->fx) >> 8);
 }
 static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
 {
     int32_t mode = cur_page()->id[0] == P_X0 ? 2 : cur_page()->id[0] == P_E4 ? 1 : 0;
-    int32_t x0 = PANEL_X0 + 4, x1 = 228, i, py = 0;
+    int32_t x0 = PANEL_X0 + 4, x1 = 228, i, k;
     char b[24];
     cv_text(PANEL_X0 + 2, 3, &AF_S, "WTABLE", T_TEXT);
     b[0] = 0;
     if (!mode) {
         int32_t morph = p127(t->p[P_E0]), q = morph * 7, cur = q / 127, fx = q % 127;
         int32_t bw = (x1 - x0) / 8, nx = cur + 1 < 8 ? cur + 1 : cur;
+        int32_t det = p127(t->p[P_E1]), uni = p127(t->p[P_E2]) != 0, sub = p127(t->p[P_E3]);
+        wttab_t a = { morph, 0, sub }, g = { nx == cur ? morph : nx * 127 / 7, 0, sub };
         str_kv(b, sizeof b, "F", cur + 1);
         str_cat(b, sizeof b, fx ? "/8 >" : "/8");
         cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
-        {
-            wchr_t a = { morph, 0, 0, 0 }, g = { nx * 127 / 7, 0, 0, 0 };
-            if (nx == cur) g.morph = morph;
-            gw_plot(wt_chr_samp, &a, wt_chr_samp, &g, x0, x1 - x0 - 1, 58, 30, 58, c,
-                    ux_mix(T_BG, c, 46), ux_mix(T_SURF, T_ACCENT, 48));
+        gw_plot(wt_tab_samp, &a, wt_tab_samp, &g, x0, x1 - x0 - 1, 58, 30, 58, c,
+                ux_mix(T_BG, c, 46), ux_mix(T_SURF, T_ACCENT, 48));
+        {   /* DETUNE's second voice: shifted by the cents, dim when UNI is off */
+            wttab_t u = a;
+            uint16_t uc = uni ? T_ACCENT : ux_mix(T_BG, T_TEXT, 34);
+            int32_t px = x0, py = 58;
+            u.ofs = det * 0x00800000;
+            u.sub = 0;
+            for (k = 2; k <= x1 - x0 - 1; k += 2) {
+                int32_t y = 58 - wt_tab_samp(&u, k) * 30 / 32768;
+                cv_line_t(px, py, x0 + k, y, uc, 1);
+                px = x0 + k;
+                py = y;
+            }
         }
+        if (sub) {                                      /* SUB: the half-rate sine, its level scaled */
+            int32_t px = x0, py = 58;
+            for (k = 2; k <= x1 - x0 - 1; k += 2) {
+                uint32_t ph = (uint32_t)k * 39768236u;
+                int32_t y = 58 - ((sine_i(ph >> 1) * sub) >> 7) * 30 / 32768;
+                cv_line_t(px, py, x0 + k, y, ux_mix(T_SURF, T_TEXT, 80), 1);
+                px = x0 + k;
+                py = y;
+            }
+        }
+        for (k = 0; k < NVOICE; k++)                   /* the live read head, while a voice sounds */
+            if (V(t, k).active) {
+                cv_rect(x0 + (int32_t)(V(t, k).ph[0] >> 24) * (x1 - x0) / 256, 26, 1, 34,
+                        ux_mix(T_SURF, T_TEXT, 70));
+                break;
+            }
+        cv_rect(x0 + q * (x1 - x0) / 889, 91, 2, 10, T_ACCENT);
         for (i = 0; i < 8; i++)
             cv_rrect(x0 + i * bw + 1, 94, bw - 3, 6, 2, i == cur ? c : T_SURF,
                      i == cur + 1 && fx ? ux_mix(c, T_ACCENT, 60) : T_LINE);
+        str_kv(b, sizeof b, "M ", (morph * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(14, 104, &AF_S, b, T_MID);
+        str_kv(b, sizeof b, "DET ", (det * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(62, 104, &AF_S, b, det ? T_TEXT : T_DIM);
+        cv_text(118, 104, &AF_S, uni ? "UNI 2V" : "UNI 1V", uni ? T_THEME : T_DIM);
+        str_kv(b, sizeof b, "SUB ", (sub * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(180, 104, &AF_S, b, sub ? T_TEXT : T_DIM);
         return;
     }
     str_cpy(b, mode == 1 ? "TONE" : "CHAR", sizeof b);
     cv_text_r(228, 3, &AF_S, b, T_MID, T_SURF);
     if (mode == 1) {
         wtone_t a, g;
-        int32_t cut = 22 + p127(t->p[P_E4]) * 176 / 127;
+        int32_t cut = 10 + p127(t->p[P_E4]) * 174 / 127, res = p127(t->p[P_E5]);
+        int32_t tilt = p127(t->p[P_E7]) - 64, drv = p127(t->p[P_E6]);
+        int32_t w = 184, base = 76, top = 24, raw = 52, x, py = base, gy = base;
+        uint16_t body = ux_mix(T_BG, c, 46), body2 = ux_mix(T_SURF, c, 18), gcl = ux_mix(T_SURF, T_TEXT, 55);
         a.cut = g.cut = cut;
-        a.res = g.res = p127(t->p[P_E5]);
-        a.tilt = p127(t->p[P_E7]) - 64;
-        a.drv = p127(t->p[P_E6]);
+        a.res = g.res = res;
+        a.tilt = tilt;
+        a.drv = drv;
         g.tilt = g.drv = 0;
-        cv_rect(x0, 78, x1 - x0, 1, ux_mix(T_BG, T_TEXT, 24));
-        cv_rect(x0 + cut, 18, 1, 80, ux_mix(T_SURF, T_ACCENT, 50));
-        gw_plot(wt_tone_samp, &a, wt_tone_samp, &g, x0, x1 - x0 - 1, 78, 56, 78, c, ux_mix(T_BG, c, 46),
-                ux_mix(T_SURF, T_TEXT, 60));
+        for (k = 1; k < 4; k++) {
+            cv_rect(x0 + k * w / 4, top, 1, raw, T_GRID);
+            cv_rect(x0 + k * w / 4, base + 1, 1, 3, T_LINE);
+        }
+        for (k = 1; k < 4; k++)
+            cv_rect(x0, base - k * raw / 4, w, 1, T_GRID);
+        cv_rect(x0, base + 1, w, 1, T_RAISE);
+        for (x = 0; x < w; x++) {                       /* the response: a lit crest with a 4-row depth ribbon */
+            int32_t v = wt_tone_samp(&a, x), gv = wt_tone_samp(&g, x);
+            int32_t y = base - v * raw / 32767, yg = base - gv * raw / 32767;
+            if (x)
+                cv_line_t(x0 + x - 1, gy, x0 + x, yg, gcl, 1);
+            cv_rect(x0 + x, y + 1, 1, 2, body);
+            cv_rect(x0 + x, y + 3, 1, 2, body2);
+            if (x)
+                cv_line_t(x0 + x - 1, py, x0 + x, y, c, 2);
+            else
+                cv_rect(x0 + x, y, 1, 2, c);
+            py = y;
+            gy = yg;
+        }
+        cv_rect(x0 + cut, top, 1, base - top + 2, ux_mix(T_SURF, T_ACCENT, 55));
+        cv_rect(x0 + cut - 2, base - wt_tone_samp(&g, cut) * raw / 32767 - 2, 5, 5, T_ACCENT);
+        {   /* DRIVE's transfer curve: the engine's gain and softclip */
+            int32_t dx = 204, dy = 24, dw = 24, dh = 24;
+            cv_rect(dx - 1, dy - 1, dw + 2, dh + 2, ux_mix(T_SURF, T_BG, 30));
+            cv_rect(dx, dy + dh - 1, dw, 1, T_GRID);
+            cv_rect(dx, dy, 1, dh, T_GRID);
+            for (k = 0; k < dw; k++) {
+                int32_t in = k * 32767 / (dw - 1), out = softclip((in * (128 + drv * 2)) >> 7);
+                cv_rect(dx + k, dy + dh - 1 - out * (dh - 2) / 32767, 1, 1, drv ? c : gcl);
+            }
+            cv_text(dx, 14, &AF_S, "DRV", T_MID);
+        }
+        if (!ANIM_SNAP()) {                            /* an economical pulse riding the response */
+            int32_t px = (int32_t)((fm1_ms / 3u) % 1000u) * (w - 1) / 1000;
+            cv_rect(x0 + px - 1, base - wt_tone_samp(&a, px) * raw / 32767 - 1, 3, 3, T_ACCENT);
+        }
+        str_kv(b, sizeof b, "CUT ", (p127(t->p[P_E4]) * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(14, 88, &AF_S, b, T_TEXT);
+        str_kv(b, sizeof b, "RES ", (res * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(118, 88, &AF_S, b, res ? T_TEXT : T_DIM);
+        str_kv(b, sizeof b, "DRV ", (drv * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(14, 102, &AF_S, b, drv ? T_TEXT : T_DIM);
+        str_kv(b, sizeof b, "HARM ", (p127(t->p[P_E7]) * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(118, 102, &AF_S, b, tilt ? T_TEXT : T_DIM);
     } else {
-        wchr_t a, g;
-        int32_t morph = p127(t->p[P_E0]);
+        static const char *const WTM[4] = {"SINE", "KNEE", "HOLD", "X2"};
+        wchr_t a;
+        wchq_t gp;
+        int32_t morph = p127(t->p[P_E0]), fold = p127(t->p[P_MORPH]), warp = xamt(t->p, 0), pos = xamt(t->p, 1);
+        int32_t wmode = (int32_t)clamp(t->p[P_LRTRG], 0, 3);
+        int32_t walk = ANIM_SNAP() ? 0 : sine_i((uint32_t)fm1_ms * 5780000u + 0x40000000u);
+        int32_t mq = (morph << 8) + pos * walk / 512, m0, m1, fx;
+        int32_t xw = x1 - x0 - 1, gc = x0 + (x1 - x0) / 2;
+        mq = clamp(mq, 0, 127 << 8);
+        m0 = mq >> 8;
+        m1 = m0 < 127 ? m0 + 1 : m0;
+        fx = m0 < 127 ? (mq & 255) : 0;
         a.morph = morph;
-        a.fold = t->p[P_MORPH];
-        a.warp = xamt(t->p, 0);
-        a.mode = (int32_t)clamp(t->p[P_LRTRG], 0, 3);
-        g = a;
-        g.morph = clamp(morph + xamt(t->p, 1) * 48 / 127, 0, 127);
+        a.fold = fold;
+        a.warp = warp;
+        a.mode = wmode;
+        gp.a = a;
+        gp.b = a;
+        gp.a.morph = m0;
+        gp.b.morph = m1;
+        gp.fx = fx;
+        cv_text(62, 3, &AF_S, WTM[wmode], T_MID);
+        cv_rect(x0, 16, xw, 1, T_GRID);          /* POSMOD's depth and its walking cursor, from the first step */
+        if (pos) {
+            int32_t dp = pos * xw / 254;
+            if (dp < 1) dp = 1;
+            cv_rect(gc - dp, 15, dp * 2 + 1, 3, ux_mix(T_SURF, T_ACCENT, 45));
+            cv_rect(gc + walk * dp / 32768, 14, 2, 5, T_ACCENT);
+            cv_rect(gc, 14, 1, 5, T_TEXT);
+        }
         cv_rect(x0, 60, x1 - x0, 1, ux_mix(T_BG, T_TEXT, 24));
-        gw_plot(wt_chr_samp, &a, wt_chr_samp, &g, x0, x1 - x0 - 1, 60, 34, 60, c, ux_mix(T_BG, c, 40),
+        gw_plot(wt_chr_samp, &a, wt_chrq_samp, &gp, x0, xw, 60, 34, 60, c, ux_mix(T_BG, c, 40),
                 ux_mix(T_SURF, T_ACCENT, 55));
+        str_kv(b, sizeof b, "WRP ", (warp * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(14, 104, &AF_S, b, warp ? T_TEXT : T_DIM);
+        str_kv(b, sizeof b, "POS ", (pos * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(82, 104, &AF_S, b, pos ? T_THEME : T_DIM);
+        str_kv(b, sizeof b, "FLD ", (fold * 100 + 63) / 127);
+        str_cat(b, sizeof b, "%");
+        cv_text(154, 104, &AF_S, b, fold ? T_TEXT : T_DIM);
     }
 }
 

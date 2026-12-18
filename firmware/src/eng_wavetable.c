@@ -124,13 +124,14 @@ static inline int32_t wt_pts(uint32_t l, uint32_t f0, uint32_t f1, uint32_t ph, 
     }
 }
 
-/* the two frames MORPH falls between, and its fraction (Q8) */
+/* the two frames MORPH falls between, and its fraction (Q8); morph is Q8 (128 units per step),
+ * so POSMOD's small depths move the read point from the first step instead of truncating in wt_pos */
 static void wt_pos(int32_t morph, uint32_t *f0, uint32_t *f1, int32_t *fx)
 {
-    int32_t q = clamp(morph, 0, 127) * (WT_FRAMES - 1);     /* 0..889 */
-    *f0 = (uint32_t)(q / 127);
+    int32_t q = clamp(morph, 0, 127 << 8) * (WT_FRAMES - 1);   /* 0..227584 */
+    *f0 = (uint32_t)(q / (127 << 8));
     *f1 = *f0 + 1u < WT_FRAMES ? *f0 + 1u : *f0;
-    *fx = (q % 127) * 256 / 127;
+    *fx = (q % (127 << 8)) / 127;
 }
 
 /* (ETAPA 7/10) THE TABLE, FOR THE PAGE. MORPH's two frames, the fraction between them and the interpolation are
@@ -142,7 +143,7 @@ int32_t wt_preview(int32_t morph, int32_t level, uint32_t ph)
     uint32_t f0, f1;
     int32_t fx, b1;
     wt_gen_init();
-    wt_pos(morph, &f0, &f1, &fx);
+    wt_pos(clamp(morph, 0, 127) << 8, &f0, &f1, &fx);
     return wt_pts((uint32_t)clamp(level, 0, 2), f0, f1, ph, &b1);
 }
 
@@ -190,7 +191,7 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
     int32_t drv = p[P_E6], drive = 32768 + drv * 512, ic1 = v->s[0], ic2 = v->s[1], lp = v->s[2];
     int32_t dcx = v->s[3], dcy = v->s[4];
     int32_t wpa = xamt(p, 0), posa = xamt(p, 1), folda = p[P_MORPH];   /* (FASE 2) CHARACTER */
-    int32_t pph = v->s[5], psm = v->s[6], morph = p[P_E0];
+    int32_t pph = v->s[5], psm = v->s[6], morph = p[P_E0] << 8;
     /* (FASE 3) PHASE: which shape WARP's depth asks for. SINE (0) is the warp the engine has always had, bit for
      * bit; KNEE bends the read point asymmetrically, HOLD holds it for 32 steps of the cycle, X2 reads two
      * cycles and crossfades. The three read a coarser frame (16 harmonics) and fade out near the top of it. */
@@ -214,7 +215,7 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
     if (posa) {                                       /* (FASE 2) POSMOD: MORPH itself, walked by a slow sine */
         pph += 0x00400000;
         psm += (((sine_i((uint32_t)pph) * posa) >> 10) - psm) >> 3;
-        morph = clamp(morph + (psm >> 8), 0, 127);
+        morph += psm;                                 /* Q8: no >>8 step and no zero band at small POSMOD */
     }
     wt_pos(morph, &f0, &f1, &fx);
     tsvf_coef(&flt, cut, p[P_E5]);

@@ -2761,18 +2761,27 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
     /* 1. Top strip: KIT 3 draws its two global tone nibbles (BP / FEEDBK); X-MOD draws the LFO shape
      * (RATE cycles, DEPTH amplitude, SHAPE, RAND band); the rest keep the Morph ribbon. */
     gw_oct_panel(8, 2, 224, 16, 2, T_BG, T_LINE, 0, T_THEME);
-    if (DX_KIT3(pg)) {
+    if (DX_KIT3(pg)) {                               /* KIT 3: BP and FEEDBK nibbles, with their 0..15 value */
         uint32_t bp = DX_TONE_BP(dx_tone), fb = DX_TONE_FB(dx_tone);
+        char v[8];
         cv_text(14, 4, &AF_S, "BP", T_MID);
-        gw_segbar(34, 5, 64, 8, 8, (int32_t)bp * 16, 96, 0);
-        cv_text(112, 4, &AF_S, "FB", T_MID);
-        gw_segbar(132, 5, 64, 8, 8, (int32_t)fb * 16, 96, 0);
+        gw_segbar(34, 5, 54, 8, 16, (int32_t)bp * 16, 40, 0);
+        fmt_int(v, (int32_t)bp);
+        cv_text(92, 4, &AF_S, v, bp ? T_TEXT : T_DIM);
+        cv_text(114, 4, &AF_S, "FB", T_MID);
+        gw_segbar(134, 5, 54, 8, 16, (int32_t)fb * 16, 140, 0);
+        fmt_int(v, (int32_t)fb);
+        cv_text(192, 4, &AF_S, v, fb ? T_TEXT : T_DIM);
     } else if (pg->graph == GR_DXSND && pg->title[0] == 'X') {
-        static const int8_t XL[5][8] = {{0, 5, 7, 5, 0, -5, -7, -5}, {0, 4, 7, 4, 0, -4, -7, -4},
+        static const int8_t XL[5][8] = {{0, 5, 7, 5, 0, -5, -7, -5}, {0, 4, 7, 7, 0, -4, -7, -7},
             {-7, -5, -3, -1, 1, 3, 5, 7}, {7, 5, 3, 1, -1, -3, -5, -7}, {5, 5, 5, 5, -4, -4, -4, -4}};
         int32_t rt = dx_mot[XM_RATE], dp = dx_mot[XM_DPTH], sh = dx_mot[XM_SHPE], rb = dx_mot[XM_RAND];
-        int32_t amp = rt ? dp * 5 / 127 : 0, x, py = 9;
-        cv_rect(38, 9 - rb * 4 / 127, 184, 1 + rb * 8 / 127, bg_tint( T_MID, 34));
+        int32_t amp = rt && dp ? (dp * 5 + 63) / 127 : 0, x, py = 9;
+        int32_t rh = rb ? 2 + rb * 6 / 127 : 0;      /* RAND band: visible from its first step */
+        if (rt && dp && amp < 1)
+            amp = 1;                                 /* small DEPTH is visible from the first step */
+        if (rh)
+            cv_rect(38, 9 - rh / 2, 184, rh, bg_tint( T_MID, 34));
 #pragma clang loop unroll(disable)
         for (x = 0; x <= 184; x += 4) {
             int32_t y = 9 - XL[sh][((x >> 2) * (1 + (rt & 3)) / 6) & 7] * amp / 7;
@@ -2781,6 +2790,13 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
             else
                 cv_rect(38, y, 1, 1, T_THEME);
             py = y;
+        }
+        if (rt && dp) {                              /* the LFO's own cursor: speed from RATE, amplitude from DEPTH */
+            int32_t cx = 38 + (int32_t)(((fm1_ms * (uint32_t)(rt + 1)) / 16u) % 185u);
+            int32_t xq = (cx - 38) & ~3;
+            int32_t cy = 9 - XL[sh][((xq >> 2) * (1 + (rt & 3)) / 6) & 7] * amp / 7;
+            cv_rect(cx, 2, 1, 14, ux_mix(T_SURF, T_ACCENT, 38));
+            cv_rect(cx - 1, cy - 1, 3, 3, T_ACCENT);
         }
     } else {
         cv_text(14, 4, &AF_S, "A", morph < 64 ? T_THEME : T_DIM);

@@ -5611,6 +5611,88 @@ static int test_fase7(void)
     }
     return bad;
 }
+/* (FASE 8/10) WTABLE 1-3, ADDTV DRAW/DRAW 2 and DRUM-X KIT 3 / X-MOD: every knob reaches its own graph, the
+ * POSMOD depth is visible from its first step and only walks while on, and the DRUM kit/LFO pages answer. */
+static int f8_panel_diff(const uint16_t *old)
+{
+    return memcmp(old + (size_t)Y_GRAPH * 240u, host_screen + (size_t)Y_GRAPH * 240u, (size_t)H_GRAPH * 240u * 2u) != 0;
+}
+static int test_fase8(void)
+{
+    int bad = 0, n;
+    static uint16_t a[240 * 240];
+    track_t *t = TSEL;
+    ui_power_on();
+    {   /* WTABLE EDIT 1: MORPH, DETUNE, UNI, SUB */
+        static const char *const nm[3] = {"MORPH", "DETUNE", "SUB"};
+        int16_t *vp[3] = {&t->p[P_E0], &t->p[P_E1], &t->p[P_E3]};
+        int16_t lo[3] = {0, 0, 0}, mi[3] = {64, 64, 64}, hi[3] = {127, 127, 127};
+        set_engine_of(t, ENGI_WAVETABLE); t->p[P_E2] = 0; go_title("EDIT 1"); frames(2);
+        n = f7_page("WTABLE TABLE", 3, nm, vp, lo, mi, hi);
+        t->p[P_E0] = 64; t->p[P_E1] = 64; t->p[P_E3] = 64;
+        t->p[P_E2] = 0; f7_shot(); memcpy(a, host_screen, sizeof a);
+        t->p[P_E2] = 1; f7_shot();
+        if (memcmp(a, host_screen, sizeof a) == 0) {
+            printf("ui:   FASE 8 WTABLE 1: UNI 1V/2V does not change the panel\n");
+            n++;
+        }
+        bad += check("FASE 8 WTABLE 1: MORPH/DETUNE/UNI/SUB move the graph, UNI switches 1V/2V", n == 0);
+    }
+    {   /* WTABLE EDIT 2: CUT, RES, DRIVE, HARM */
+        static const char *const nm[4] = {"CUT", "RES", "DRIVE", "HARM"};
+        int16_t *vp[4] = {&t->p[P_E4], &t->p[P_E5], &t->p[P_E6], &t->p[P_E7]};
+        int16_t lo[4] = {0, 0, 0, 0}, mi[4] = {64, 64, 64, 64}, hi[4] = {127, 127, 127, 127};
+        set_engine_of(t, ENGI_WAVETABLE); go_title("EDIT 2"); frames(2);
+        n = f7_page("WTABLE TONE", 4, nm, vp, lo, mi, hi);
+        n += f7_anim("WTABLE TONE pulse", 1);
+        bad += check("FASE 8 WTABLE 2: CUT/RES/DRIVE/HARM move the graph, response pulse moves", n == 0);
+    }
+    {   /* WTABLE CHARACTER: WARP, POSMOD, FOLD */
+        static const char *const nm[3] = {"WARP", "POSMOD", "FOLD"};
+        int16_t *vp[3] = {&t->p[P_X0], &t->p[P_X1], &t->p[P_MORPH]};
+        int16_t lo[3] = {0, 0, 0}, mi[3] = {64, 64, 64}, hi[3] = {127, 127, 127};
+        set_engine_of(t, ENGI_WAVETABLE); t->p[P_LRTRG] = 0; go_title("CHARACTER"); frames(2);
+        n = f7_page("WTABLE CHAR", 3, nm, vp, lo, mi, hi);
+        t->p[P_X0] = 127; t->p[P_X1] = 127; t->p[P_MORPH] = 0; f7_shot(); memcpy(a, host_screen, sizeof a);
+        t->p[P_X1] = 126; f7_shot();
+        if (memcmp(a, host_screen, sizeof a) == 0) {
+            printf("ui:   FASE 8 WTABLE 3: POSMOD 1%% is invisible\n");
+            n++;
+        }
+        t->p[P_X1] = 64; n += f7_anim("WTABLE CHAR POSMOD on", 1);
+        t->p[P_X1] = 127; n += f7_anim("WTABLE CHAR POSMOD off", 0);
+        bad += check("FASE 8 WTABLE 3: WARP/POSMOD/FOLD move the graph; POSMOD visible from 1%%, walks only when on", n == 0);
+    }
+    {   /* ADDTV DRAW and DRAW 2: H1..H8 */
+        static const char *const nm1[4] = {"H1", "H2", "H3", "H4"}, *const nm2[4] = {"H5", "H6", "H7", "H8"};
+        int16_t *vp1[4] = {&t->p[P_LN0], &t->p[P_LN1], &t->p[P_LN2], &t->p[P_LN3]};
+        int16_t *vp2[4] = {&t->p[P_LN4], &t->p[P_LN5], &t->p[P_LN6], &t->p[P_LN7]};
+        int16_t lo[4] = {0, 0, 0, 0}, mi[4] = {64, 64, 64, 64}, hi[4] = {127, 127, 127, 127};
+        set_engine_of(t, ENGI_ADDITIVE); go_title("DRAW"); frames(2);
+        n = f7_page("ADDTV DRAW", 4, nm1, vp1, lo, mi, hi);
+        go_title("DRAW 2"); frames(2);
+        n += f7_page("ADDTV DRAW 2", 4, nm2, vp2, lo, mi, hi);
+        bad += check("FASE 8 ADDTV DRAW/DRAW 2: H1..H8 towers move with their levels", n == 0);
+    }
+    {   /* DRUM-X KIT 3 (BP/FEEDBK) and X-MOD (RATE/DEPTH/SHAPE/RAND) reach the panel */
+        static const char *const KN[6] = {"KIT3 BP", "KIT3 FEEDBK", "XMOD RATE", "XMOD DEPTH", "XMOD SHAPE", "XMOD RAND"};
+        int ok = 1, i;
+        set_engine_of(t, ENGI_DRUM); go_title("KIT 3"); frames(2); f7_shot(); memcpy(a, host_screen, sizeof a);
+        turn(EN_K1, 1); f7_shot(); if (!f8_panel_diff(a)) { printf("ui:   FASE 8 %s: no panel change\n", KN[0]); ok = 0; }
+        memcpy(a, host_screen, sizeof a);
+        turn(EN_K2, 1); f7_shot(); if (!f8_panel_diff(a)) { printf("ui:   FASE 8 %s: no panel change\n", KN[1]); ok = 0; }
+        go_title("X-MOD"); frames(2);
+        turn(EN_K1, 1); turn(EN_K2, 70); frames(2);
+        f7_shot(); memcpy(a, host_screen, sizeof a);
+        for (i = 0; i < 4; i++) {
+            turn(EN_K1 + (uint32_t)i, i == 1 ? 20 : 1); f7_shot();
+            if (!f8_panel_diff(a)) { printf("ui:   FASE 8 %s: no panel change (mot %d %d %d %d)\n", KN[2 + i], dx_mot[0], dx_mot[1], dx_mot[2], dx_mot[3]); ok = 0; }
+            memcpy(a, host_screen, sizeof a);
+        }
+        bad += check("FASE 8 DRUM-X KIT 3 / X-MOD: BP FEEDBK and RATE DEPTH SHAPE RAND move the panel", ok);
+    }
+    return bad;
+}
 #ifndef UI_TEST_NO_MAIN
 /* L is a sparse face (tools/gen_aa_font.py L_CHARS): every string drawn in it has all its glyphs */
 static int test_large_face(void)
@@ -12651,6 +12733,7 @@ int main(void)
     bad += test_qg15();
     bad += test_phase_graphs();
     bad += test_fase7();
+    bad += test_fase8();
     bad += test_home_knobs();
     bad += test_home_viz();
     bad += test_large_face();

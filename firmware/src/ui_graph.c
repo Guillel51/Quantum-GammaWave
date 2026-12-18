@@ -3371,8 +3371,10 @@ static __attribute__((noinline)) void ag_page_partial(const track_t *t, uint16_t
             h = h < 3 ? 3 : h;
         if (live >= 0)
             h = h * (dk[k] + 4) / 131;
-        if (in[k] && h)
+        if (in[k] && h) {
             pg_tower(pos[k], base, 11, h, hot ? T_ACCENT : c);
+            cv_rect(pos[k], base - h, 11, 1, bg_col(88 + k * 18));   /* its own harmonic hue on the head */
+        }
     }
     /* (FASE 5/7) THE SUM: the same eight partials added, one cycle of the fundamental, at the right of the towers.
      * Each partial uses its harmonic number, STRETCH's ratio and its live phase and decay, so the curve is the
@@ -3410,8 +3412,10 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
         in[k] = g[k] > 0 && (live < 0 || dk[k] > 0);
         if (live >= 0)
             h = h * (dk[k] + 4) / 131;
-        if (h)                                       /* (FASE 4/9) lit when the partial is in the sum, dim when not */
+        if (h) {                                     /* (FASE 4/9) lit when the partial is in the sum, dim when not */
             pg_tower(xc - 3, base, 6, h, in[k] ? lit : dim);
+            cv_rect(xc - 3, base - h, 6, 1, bg_col(88 + k * 18));
+        }
     } }
     /* (FASE 6 2026-12-02) THE RESPONSE IS A SURFACE, NOT A LINE. A 2 px stroke said where the filter cuts and
      * nothing about what it does to the sound between the partials; the area under it is the pass band, so it is
@@ -3554,23 +3558,62 @@ static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void ag_page_draw(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
-    int32_t g[8], rq[8], pr, mx = ag_spec(t, g, rq, &pr), sec = pg->id[0] == P_LN4, j;
-    char lb[3] = "H1";
+    int32_t g[8], rq[8], pr, mx = ag_spec(t, g, rq, &pr), sec = pg->id[0] == P_LN4, j, ph[8], dk[8];
+    int32_t live = ad_live(t, ph, dk), act = 0, base = 83;
+    char lb[3] = "H1", b[24];
     (void)pr;
     (void)rq;
-    pg_head(pg->title, sec ? "H5-H8" : "H1-H4", c);
+    for (j = 0; j < 4; j++) {
+        int32_t k = j + (sec ? 4 : 0);
+        if (g[k] > 0 && (live < 0 || dk[k] > 0))
+            act++;
+    }
+    str_cpy(b, sec ? "H5-H8 OUT " : "H1-H4 OUT ", sizeof b);
+    str_add_int(b, sizeof b, "", act);
+    str_cat(b, sizeof b, "/4");
+    pg_head(pg->title, b, act ? T_THEME : T_DIM);
     cv_rect(14, 17, 216, 1, T_RAISE);
     for (j = 0; j < 4; j++) {
-        int32_t k = j + (sec ? 4 : 0), x = 20 + j * 52, lv = p127(t->p[P_LN0 + k]);
-        int32_t h = lv * 58 / 127, hp = g[k] * 58 / mx;
-        ag_slot(x, 24, 32, 60);
-        if (h)
-            ag_col(x, 84 - h, 32, h, g[k] ? c : T_MID, T_TEXT);
-        if (hp)                                    /* the partial the profile plays now, on the same scale */
-            cv_rect(x, 84 - hp, 32, 1, g[k] ? T_ACCENT : T_DIM);
+        int32_t k = j + (sec ? 4 : 0), x = 18 + j * 54, lv = p127(t->p[P_LN0 + k]);
+        int32_t h = lv * 56 / 127, hp = g[k] * 56 / mx, tx = x + 1, ty = base - h, q;
+        int32_t on = g[k] > 0 && (live < 0 || dk[k] > 0), fw = 28;
+        uint16_t hue = bg_col(88 + (int32_t)k * 18);
+        uint16_t col = on ? c : T_MID, bcol = on ? ux_mix(c, hue, 30) : tint_bg(T_MID, 30), lit = tint_text(bcol, 62);
+        uint16_t dark = tint_bg(bcol, 62);
+        ag_slot(x, 18, 34, 68);
+        /* the phase rail: lit marker where this harmonic is now, dim at rest; only while the voice sounds */
+        cv_rect(x + 2, 20, 30, 1, surf_tint(T_BG, 55));
+        if (on)
+            cv_rect(x + 2 + ph[k] * 26 / 256, 19, 3, 3, T_ACCENT);
+        else if (g[k] > 0)
+            cv_rect(x + 2, 19, 3, 3, T_DIM);
+        if (h) {
+            cv_rect(tx + 3, base, fw + 3, 2, surf_tint(T_BG, 42));      /* the shadow on the slot's floor */
+            cv_rect(tx + fw, ty - 2, 3, h + 1, dark);                    /* right side in shade */
+            cv_rect(tx + fw + 2, ty - 1, 1, h, tint_bg(bcol, 76));
+            cv_rect(tx + 3, ty - 3, fw - 1, 1, tint_text(lit, 45));      /* the top face, lit from above-left */
+            cv_rect(tx + 2, ty - 2, fw, 1, lit);
+            cv_rect(tx + 1, ty - 1, fw, 1, tint_text(bcol, 72));
+            for (q = 0; q < 5; q++) {                                    /* the front in five graded bands */
+                int32_t a = ty + h * q / 5, e = ty + h * (q + 1) / 5;
+                uint16_t bc = ux_mix(bcol, T_TEXT, (4 - q) * 15 + 4);
+                if (e > a)
+                    cv_rect(tx, a, fw, e - a, bc);
+            }
+            cv_rect(tx, ty, 1, h, tint_text(lit, 70));                   /* left edge lit */
+            cv_rect(tx + fw - 1, ty + 1, 1, h - 1, dark);                /* front right edge in shade */
+            cv_rect(tx, ty, fw, 2, hue);                                 /* head cap: the harmonic's own hue */
+            cv_rect(tx, ty, fw, 1, tint_text(hue, 55));
+        }
+        if (hp) {                                                       /* the partial the profile plays now, same scale */
+            int32_t my = base - hp;
+            cv_rect(tx - 1, my, fw + 5, 1, on ? T_ACCENT : T_DIM);
+            cv_rect(tx - 1, my - 1, 1, 3, on ? T_ACCENT : T_DIM);
+            cv_rect(tx + fw + 3, my - 1, 1, 3, on ? T_ACCENT : T_DIM);
+        }
         lb[1] = (char)('1' + k);
-        cv_text(x, 88, &AF_S, lb, lv ? T_TEXT : T_DIM);
-        cv_num_r(x + 32, 99, &AF_S, pct127(lv), 0, lv ? T_TEXT : T_DIM, T_SURF);
+        cv_text(x + 1, 88, &AF_S, lb, lv ? T_TEXT : T_DIM);
+        cv_num_r(x + 33, 99, &AF_S, pct127(lv), 0, lv ? T_TEXT : T_DIM, T_SURF);
     }
 }
 
@@ -4477,6 +4520,16 @@ static uint32_t graph_signature(void)
             h ^= (uint32_t)(ad_t[(uint32_t)(t - trk) % NPART].eph >> 14) * 2654435761u;
             h ^= ad_live_sig(t) * 1299709u;          /* (FASE 4/9) the voice's phases and decay, while it sounds */
         }
+        if (en == ENGI_WAVETABLE) {                 /* (FASE 8/10) TABLE read head, TONE pulse, CHAR POSMOD walk */
+            if (pg->id[0] == P_E0) {
+                for (i = 0; i < NVOICE; i++)
+                    if (V(t, i).active) {
+                        h ^= (uint32_t)(V(t, i).ph[0] >> 16) * 2654435761u;
+                        break;
+                    }
+            } else if (!ANIM_SNAP() && (pg->id[0] == P_E4 || (pg->id[0] == P_X0 && xamt(t->p, 1))))
+                h ^= (ui.frame / 2u) * 1299709u;
+        }
         /* (FASE 2) WHEEL's pages no longer draw any live phase: page 1's bars are the registration's own gains and
          * page 2's rotors are still, so hashing drw_t[].rph here only forced a full redraw every frame -- the
          * flicker the owner reported. Its knobs are already in the t->p[] loop above. */
@@ -4580,8 +4633,10 @@ static uint32_t graph_signature(void)
         if (!ANIM_SNAP())
             h ^= (ui.frame / 2u) * 2654435761u;
     }
-    if (pg->graph == GR_DXIMG)                       /* (0.6.48) IMAGE and how wide it plays */
-        h = (h ^ ((uint32_t)t->p[P_DXIMG] << 16 | (uint32_t)dx_img_k(t))) * 16777619u;
+    if (pg->graph == GR_DXIMG)                       /* (0.6.48) IMAGE and how wide it plays; (FASE 8) KIT 3's BP/FB */
+        h = (h ^ ((uint32_t)t->p[P_DXIMG] << 16 | (uint32_t)dx_img_k(t)) ^ (uint32_t)dx_tone * 2654435761u) * 16777619u;
+    if (pg->graph == GR_DRAW)                        /* (FASE 8/10) ADDITIVE DRAW: the live phase/decay rails */
+        h ^= ad_live_sig(t) * 1299709u;
     if (pg->graph == GR_MORPH)                       /* (0.6.45) the wave, MORPH */
         h = (h ^ ((uint32_t)t->p[P_MORPH] << 16 | (uint32_t)t->p[P_E0] << 8 | (uint32_t)t->p[P_E1] |
                   (uint32_t)t->p[P_E2] << 24)) * 16777619u;

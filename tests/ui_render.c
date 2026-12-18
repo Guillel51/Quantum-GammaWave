@@ -3542,6 +3542,17 @@ static int addtv_main(void)
             ad_slot(0)->ph[2] = 0;
             ad_slot(0)->dk[0] = 65535;
         }
+        for (k = 5; k < 7; k++) {                  /* (FASE 8/10) DRAW and DRAW 2: live phase and decay rails */
+            if (ed_goto(ENGI_ADDITIVE, k) < 0)
+                continue;
+            h0 = addtv_frame();
+            ad_slot(0)->ph[2] = ad_slot(0)->ph[6] = 0x20000000u;
+            h1 = addtv_frame();
+            printf("addtv: %s answers a live phase change  %s\n", k == 5 ? "DRAW" : "DRAW 2", h1 == h0 ? "FAIL" : "ok");
+            if (h1 == h0)
+                bad++;
+            ad_slot(0)->ph[2] = ad_slot(0)->ph[6] = 0;
+        }
         v->active = 0;
         TSEL->vidx[0] = VDEAD;
     }
@@ -3762,6 +3773,38 @@ static int fase6_main(void)
     bad += f6_filter_all();
     printf("fase6: %s\n", bad ? "FAIL" : "ok");
     return bad ? 1 : 0;
+}
+/* (FASE 8/10) the page / knob / parameter matrix: one row per EDIT page, its graph id and every knob's descriptor
+ * (label, parameter id, range and default). Host x86; docs/FASE8_AUDITORIA_MOTORES_2026-12-18.md keeps the table. */
+static int matrix_main(void)
+{
+    uint32_t e, s;
+    int k;
+    state();
+    pal(UI_QUANTUM_INDEX);
+    printf("engine\tid\tpage\tgraph\tslots\n");
+    for (e = 0; e < NENGINES; e++) {
+        int n = ed_count(e);
+        if (!n)
+            continue;
+        for (k = 0; k < n; k++) {
+            int i = ed_goto(e, k);
+            if (i < 0)
+                continue;
+            printf("%s\t%u\t%s\t%d\t", ENGINES[e]->name, e, PAGES[i].title, (int)PAGES[i].graph);
+            for (s = 0; s < 4u; s++) {
+                int16_t *vp = 0;
+                const param_desc_t *d = page_desc(cur_page(), s, &vp);
+                if (!d || !d->label || d->label[0] == '-' || d->label[0] == 0)
+                    continue;
+                printf("%s%s(P%d %d..%d def%d)", s ? ", " : "", d->label, (int)cur_page()->id[s], d->min, d->max, d->def);
+            }
+            if (PAGES[i].id[0] == 0xFF)
+                printf("custom cards");
+            printf("\n");
+        }
+    }
+    return 0;
 }
 static int editpages_main(int argc, char **argv)
 {
@@ -4495,6 +4538,11 @@ int main(int argc, char **argv)
         printf("selftest fase7: %s\n", n ? "FAIL" : "ok");
         return n ? 1 : 0;
     }
+    if (argc > 2 && !strcmp(argv[1], "--selftest") && !strcmp(argv[2], "fase8")) {
+        int n = test_fase8();
+        printf("selftest fase8: %s\n", n ? "FAIL" : "ok");
+        return n ? 1 : 0;
+    }
     if (argc > 2 && !strcmp(argv[1], "--selftest") && !strcmp(argv[2], "ground_ramp")) {
         int n = test_ground_one_ramp();
         printf("selftest ground_ramp: %s\n", n ? "FAIL" : "ok");
@@ -4504,6 +4552,8 @@ int main(int argc, char **argv)
         return only_main(argc > 4 ? argv[4] : "build/ui_only", argv[2], argv[3]);
     if (argc > 1 && !strcmp(argv[1], "--fxicons"))
         return fxicons_main();
+    if (argc > 1 && !strcmp(argv[1], "--matrix"))
+        return matrix_main();
     if (argc > 1 && !strcmp(argv[1], "--editpages"))
         return editpages_main(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--editsquare"))
