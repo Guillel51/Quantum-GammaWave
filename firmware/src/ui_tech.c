@@ -1063,24 +1063,28 @@ static void tech_autopan(const track_t *t)
 void tech_retrig(const track_t *t)
 {
     int32_t x0 = TK_X0 + 10, w = PANEL_W - 20, base = TK_Y1 - 12, top = TK_Y0 + 10;
-    int32_t freerun = t->p[P_LRTRG] != 0, i, py = base, seg = w / 4;
+    int32_t freerun = t->p[P_LRTRG] != 0, i, seg = w / 4;
+    lofi_rq_t rq;
+    qz_t q;
 
     for (i = 0; i < 4; i++)                              /* the notes */
         cv_rect(x0 + i * seg, base + 3, 3, 6, T_ACCENT);
-    for (i = 0; i <= w; i++) {
-        int32_t ph = freerun ? i * 1000 / w : (i % seg) * 1000 / seg;
-        int32_t y = base - ph * (base - top) / 1000;
-        if (i && !(!freerun && i % seg == 0))
-            cv_line_t(x0 + i - 1, py, x0 + i, y, heat_y(y, base, top, T_THEME), 2);
-        else if (i)
-            cv_rect(x0 + i, y, 1, py - y + 1, T_RAISE);  /* (back to the top) */
-        py = y;
-    }
+    rq.fr = freerun;
+    qz_set(&q, x0, top, w, base - top, 4, T_ACCENT, T_BG);
+    qz_curve(&q, lofi_ramp_lvl, &rq);
     for (i = 1; i < 4; i++) {                            /* where the 2nd..4th notes start on that ramp */
         int32_t x = x0 + i * seg;
         int32_t ph = freerun ? i * 1000 / 4 : 0;
         int32_t y = base - ph * (base - top) / 1000;
         cv_rrect(x - 2, (freerun ? y : base) - 2, 5, 5, 2, freerun ? T_TEXT : T_DIM, T_BG);
+    }
+    {   /* the playhead: four note windows in NOTE, one long clock in FREE */
+        uint32_t now = fm1_ms;
+        int32_t px = freerun ? x0 + (int32_t)((now % 2000u) * (uint32_t)w / 2000u)
+                             : x0 + (int32_t)((now / 500u) % 4u) * seg + (int32_t)((now % 500u) * (uint32_t)seg / 500u);
+        int32_t py = base - (freerun ? (px - x0) * 1000 / w : ((px - x0) % seg) * 1000 / seg) * (base - top) / 1000;
+        cv_rect(px, top, 1, base - top + 1, ux_mix(T_BG, T_ACCENT, 55));
+        cv_rrect(px - 2, py - 2, 5, 5, 2, T_ACCENT, T_BG);
     }
     /* (3.3.40) THE BEHAVIOUR, SAID TWICE: the corner's badge is which of the two the clock is, and the strip of four
      * cells under the notes is how many times it starts inside the window the panel draws -- four restarts in NOTE,

@@ -5463,6 +5463,133 @@ static int test_bughunt_ui2(void)
     return bad;
 }
 
+static void f7_shot(void)
+{
+    fm1_ms = 5000u;
+    ui.frame = 100u;
+    ui.hot_t = 0;
+    ui.force = 1;
+    ui_draw();
+}
+static int f7_page(const char *page, int n, const char *const *nm, int16_t **vp,
+                   const int16_t *lo, const int16_t *mi, const int16_t *hi)
+{
+    static uint16_t a[240 * 240], b[240 * 240], c[240 * 240];
+    int bad = 0, i, j;
+    for (i = 0; i < n; i++) {
+        for (j = 0; j < n; j++)
+            *vp[j] = mi[j];
+        *vp[i] = lo[i]; f7_shot(); memcpy(a, host_screen, sizeof a);
+        for (j = 0; j < n; j++)
+            *vp[j] = mi[j];
+        f7_shot(); memcpy(b, host_screen, sizeof b);
+        for (j = 0; j < n; j++)
+            *vp[j] = mi[j];
+        *vp[i] = hi[i]; f7_shot(); memcpy(c, host_screen, sizeof c);
+        if (memcmp(a, b, sizeof a) == 0 || memcmp(b, c, sizeof b) == 0 || memcmp(a, c, sizeof a) == 0) {
+            printf("ui:   FASE 7 %s: %s min/mid/max not all different\n", page, nm[i]);
+            bad++;
+        }
+    }
+    return bad;
+}
+static int f7_anim(const char *page, int want)
+{
+    static uint16_t a[240 * 240];
+    f7_shot(); memcpy(a, host_screen, sizeof a);
+    fm1_ms = 5080u; ui.frame = 100u; ui.hot_t = 0; ui.force = 1; ui_draw();
+    if ((memcmp(a, host_screen, sizeof a) != 0) != want) {
+        printf("ui:   FASE 7 %s: animation %s\n", page, want ? "missing" : "present while off");
+        return 1;
+    }
+    return 0;
+}
+static int test_fase7(void)
+{
+    int bad = 0, n;
+    track_t *t = TSEL;
+    ui_power_on();
+    {   /* PHASE EDIT 1: WAVE, WAVE2, DCW, ENV */
+        static const char *const nm[4] = {"WAVE", "WAVE2", "DCW", "ENV"};
+        int16_t *vp[4] = {&t->p[P_E0], &t->p[P_E1], &t->p[P_E2], &t->p[P_E3]};
+        int16_t lo[4] = {0, 0, 0, 0}, mi[4] = {4, 2, 30, 64}, hi[4] = {9, 10, 127, 127};
+        set_engine_of(t, 2u); go_title("EDIT 1"); frames(2);
+        n = f7_page("PHASE 1", 4, nm, vp, lo, mi, hi);
+        n += f7_anim("PHASE 1 wave", 1);
+        bad += check("FASE 7 PHASE 1: WAVE WAVE2 DCW ENV min/mid/max move the graph, wave animates", n == 0);
+    }
+    {   /* PHASE EDIT 2: DETUNE, LINE, SUB, FB */
+        static const char *const nm[4] = {"DETUNE", "LINE", "SUB", "FB"};
+        int16_t *vp[4] = {&t->p[P_E4], &t->p[P_E5], &t->p[P_E6], &t->p[P_E7]};
+        int16_t lo[4] = {0, 0, 0, 0}, mi[4] = {64, 1, 64, 64}, hi[4] = {127, 2, 127, 127};
+        set_engine_of(t, 2u); go_title("EDIT 2"); frames(2);
+        n = f7_page("PHASE 2", 4, nm, vp, lo, mi, hi);
+        bad += check("FASE 7 PHASE 2: DETUNE LINE SUB FB min/mid/max move the graph", n == 0);
+    }
+    {   /* LOFI RETRIG: NOTE/FREE and proportional playhead */
+        static uint16_t a[240 * 240];
+        set_engine_of(t, 3u); t->p[P_E1] = RW_FLOAT; t->p[P_LRTRG] = 0;
+        go_title("RETRIG"); frames(2);
+        f7_shot(); memcpy(a, host_screen, sizeof a);
+        t->p[P_LRTRG] = 1; f7_shot();
+        n = memcmp(a, host_screen, sizeof a) == 0;
+        n += f7_anim("LOFI RETRIG NOTE", 1);
+        bad += check("FASE 7 LOFI RETRIG: NOTE/FREE differ and the playhead moves", n == 0);
+    }
+    {   /* WHEEL BARS */
+        static const char *const nm[4] = {"REG", "SUB", "BODY", "TOP"};
+        int16_t *vp[4] = {&t->p[P_E0], &t->p[P_E1], &t->p[P_E2], &t->p[P_E3]};
+        int16_t lo[4] = {0, -8, -8, -8}, mi[4] = {2, 0, 0, 0}, hi[4] = {15, 8, 8, 8};
+        set_engine_of(t, 7u); t->p[P_E7] = 0; go_title("EDIT 1"); frames(2);
+        n = f7_page("WHEEL BARS", 4, nm, vp, lo, mi, hi);
+        bad += check("FASE 7 WHEEL BARS: REG SUB BODY TOP min/mid/max move the graph", n == 0);
+    }
+    {   /* WHEEL TONE: rotor moves on, still when off */
+        static const char *const nm[4] = {"PERC", "CLICK", "DRIVE", "ROTOR"};
+        int16_t *vp[4] = {&t->p[P_E4], &t->p[P_E5], &t->p[P_E6], &t->p[P_E7]};
+        int16_t lo[4] = {0, 0, 0, 0}, mi[4] = {3, 64, 64, 1}, hi[4] = {6, 127, 127, 2};
+        set_engine_of(t, 7u); go_title("EDIT 2"); frames(2);
+        n = f7_page("WHEEL TONE", 4, nm, vp, lo, mi, hi);
+        t->p[P_E7] = 0; n += f7_anim("WHEEL TONE rotor off", 0);
+        t->p[P_E7] = 1; n += f7_anim("WHEEL TONE slow rotor", 1);
+        t->p[P_E7] = 2; n += f7_anim("WHEEL TONE fast rotor", 1);
+        bad += check("FASE 7 WHEEL TONE: PERC CLICK DRIVE ROTOR respond; rotor off is still, slow/fast move", n == 0);
+    }
+    {   /* WHEEL CHARACTER */
+        static const char *const nm[3] = {"LEAK", "ROTOR+", "P.DCY"};
+        int16_t *vp[3] = {&t->p[P_X0], &t->p[P_X1], &t->p[P_XCH]};
+        int16_t lo[3] = {0, 0, 0}, mi[3] = {64, 64, 64}, hi[3] = {127, 127, 127};
+        set_engine_of(t, 7u); go_title("CHARACTER"); frames(2);
+        n = f7_page("WHEEL CHAR", 3, nm, vp, lo, mi, hi);
+        bad += check("FASE 7 WHEEL CHAR: LEAK ROTOR+ P.DCY min/mid/max move the graph", n == 0);
+    }
+    {   /* NOISE SRC */
+        static const char *const nm[4] = {"MODE", "COLOR", "FREQ", "PEAK"};
+        int16_t *vp[4] = {&t->p[P_E0], &t->p[P_E1], &t->p[P_E2], &t->p[P_E3]};
+        int16_t lo[4] = {0, 0, 0, 0}, mi[4] = {2, 64, 64, 64}, hi[4] = {4, 127, 127, 127};
+        set_engine_of(t, 11u); go_title("EDIT 1"); frames(2);
+        n = f7_page("NOISE SRC", 4, nm, vp, lo, mi, hi);
+        n += f7_anim("NOISE SRC", 1);
+        bad += check("FASE 7 NOISE SRC: MODE COLOR FREQ PEAK min/mid/max move the graph, source animates", n == 0);
+    }
+    {   /* NOISE MOVE */
+        static const char *const nm[4] = {"TRK", "DENSE", "DRIFT", "CRUSH"};
+        int16_t *vp[4] = {&t->p[P_E4], &t->p[P_E5], &t->p[P_E6], &t->p[P_E7]};
+        int16_t lo[4] = {0, 0, 0, 0}, mi[4] = {64, 64, 64, 64}, hi[4] = {127, 127, 127, 127};
+        set_engine_of(t, 11u); go_title("EDIT 2"); frames(2);
+        n = f7_page("NOISE MOVE", 4, nm, vp, lo, mi, hi);
+        bad += check("FASE 7 NOISE MOVE: TRK DENSE DRIFT CRUSH min/mid/max move the graph", n == 0);
+    }
+    {   /* NOISE CHAR */
+        static const char *const nm[3] = {"BAND", "EVOL", "HPF"};
+        int16_t *vp[3] = {&t->p[P_X0], &t->p[P_X1], &t->p[P_XCH]};
+        int16_t lo[3] = {0, 0, 0}, mi[3] = {64, 64, 64}, hi[3] = {127, 127, 127};
+        set_engine_of(t, 11u); go_title("CHARACTER"); frames(2);
+        n = f7_page("NOISE CHAR", 3, nm, vp, lo, mi, hi);
+        bad += check("FASE 7 NOISE CHAR: BAND EVOL HPF min/mid/max move the graph", n == 0);
+    }
+    return bad;
+}
 #ifndef UI_TEST_NO_MAIN
 /* L is a sparse face (tools/gen_aa_font.py L_CHARS): every string drawn in it has all its glyphs */
 static int test_large_face(void)
@@ -12498,6 +12625,7 @@ int main(void)
     }
     bad += test_qg15();
     bad += test_phase_graphs();
+    bad += test_fase7();
     bad += test_home_knobs();
     bad += test_home_viz();
     bad += test_large_face();

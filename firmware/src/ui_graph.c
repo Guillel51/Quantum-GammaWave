@@ -2905,7 +2905,7 @@ static struct {
 } phq;
 static int32_t ph_samp(const void *vc, int32_t i)
 {
-    uint32_t u = (uint32_t)i * 131072u / 216u, ph = u & 0xFFFFu;
+    uint32_t u = (uint32_t)i * 131072u / 216u, ph = (u + fm1_ms * 48u) & 0xFFFFu;
     int32_t s;
     (void)vc;
     if (phq.mode == 1) {
@@ -2916,6 +2916,8 @@ static int32_t ph_samp(const void *vc, int32_t i)
         s1 = pd_wave(&phq.b1, pp & 0xFFFFu);
         phq.p1 = s1;
         s = phq.line == 0 ? (s1 + s2) / 2 : phq.line == 1 ? mulq15(s1, s2) : s1;
+        if (phq.w2)
+            s = clamp(s + mulq15(osc_sine((uint32_t)i * 65536u / 216u), phq.w2 * 200), -32767, 32767);
     } else if (phq.mode == 2) {
         int32_t s0 = pd_wave(&phq.b1, ph);
         uint32_t hs = 0x9E3779B9u * (uint32_t)(i * 2654435761u + 1u);
@@ -2929,8 +2931,11 @@ static int32_t ph_samp(const void *vc, int32_t i)
 }
 static int32_t ph_gsamp(const void *vc, int32_t i)
 {
+    uint32_t ph = ((uint32_t)i * 131072u / 216u + fm1_ms * 48u) & 0xFFFFu;
     (void)vc;
-    return pd_wave(&phq.g, ((uint32_t)i * 131072u / 216u) & 0xFFFFu);
+    if (phq.mode == 1)
+        ph = (ph + (uint32_t)phq.dtn * 220u) & 0xFFFFu;
+    return pd_wave(&phq.g, ph);
 }
 /* (FASE 3/3) PHASE's three pages: PHS (the phase fold and the wave it makes), LINE (the second line
  * mixed, ringed or in phase modulation with line 1, plus SUB and FB) and CHAR (HARM's harmonic content
@@ -2944,9 +2949,10 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     int32_t dtn = p127(t->p[P_E4]), line = clamp(t->p[P_E5], 0, 2);
     int32_t sub = p127(t->p[P_E6]), fb = p127(t->p[P_E7]);
     int32_t ha = xamt(t->p, 0), no = xamt(t->p, 1);
-    int32_t x, mid = mode == 1 ? 60 : 52, amp = mode == 1 ? 21 : 27, ghost = mode == 0 && env > 0;
+    int32_t x, mid = mode == 1 ? 62 : 52, amp = mode == 1 ? 26 : 32;
+    int32_t ghost = (mode == 0 && env > 0) || (mode == 1 && line == 0);
     uint32_t dcw16 = ((uint32_t)dcw * 65535u / 16383u) * 56000u >> 16;
-    phq.mode = mode; phq.w2 = w2; phq.dtn = dtn; phq.line = line; phq.fb = fb; phq.ha = ha; phq.no = no;
+    phq.mode = mode; phq.w2 = sub; phq.dtn = dtn; phq.line = line; phq.fb = fb; phq.ha = ha; phq.no = no;
     phq.dcw16 = dcw16; phq.p1 = 0;
     /* (FASE 6/7) THE WAVE WAS A FIXED FOLDED TRIANGLE. W, W2 and DCW changed the header and not one pixel of
      * the shape. The page now asks the engine's own pd_setup()/pd_wave() for the wave it plays, with DCW's own
@@ -2954,8 +2960,11 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     pd_setup(&phq.b1, (uint32_t)w, dcw16);
     pd_setup(&phq.b2, w2 ? (uint32_t)w2 - 1u : (uint32_t)w, dcw16);
     if (ghost) {
-        int32_t de = dcw + env > 127 ? 127 : dcw + env;
-        pd_setup(&phq.g, (uint32_t)w, ((uint32_t)de * 65535u / 16383u) * 56000u >> 16);
+        if (mode == 0) {
+            int32_t de = dcw + env > 127 ? 127 : dcw + env;
+            pd_setup(&phq.g, (uint32_t)w, ((uint32_t)de * 65535u / 16383u) * 56000u >> 16);
+        } else
+            phq.g = phq.b2;
     }
     pg_head(mode == 2 ? "CHAR" : mode == 1 ? "LINE" : "PHASE", "", T_THEME);
     if (mode == 1)
@@ -2965,7 +2974,13 @@ static __attribute__((noinline)) void graph_phase(const track_t *t, uint16_t c)
     cv_rect(12, mid, 216, 1, ux_mix(T_BG, T_TEXT, 24));
     cv_rect(12, mid + amp + 2, 216, 1, T_RAISE);
     gw_plot(ph_samp, 0, ghost ? ph_gsamp : 0, 0, 12, 216, mid, amp, mid,
-            ux_mix(c, T_TEXT, 55), ux_mix(T_SURF, c, 42), ux_mix(T_SURF, c, 55));
+            ux_mix(c, T_TEXT, 55), ux_mix(T_SURF, c, 42), ux_mix(c, T_TEXT, 72));
+    cv_rect(12 + (int32_t)((fm1_ms * 48u) & 255u) * 216 / 256, mid - amp - 3, 1, amp * 2 + 6,
+            ux_mix(T_BG, T_ACCENT, 55));
+    if (mode == 1 && line == 2) {
+        cv_rect(12, mid - amp - 3, 216, 1, T_ACCENT);
+        cv_rect(12, mid + amp + 3, 216, 1, T_ACCENT);
+    }
     for (x = 0; x < 4 - mode; x++) {
         int32_t vv = mode == 0 ? (x == 0 ? w : x == 1 ? w2 : x == 2 ? dcw : env)
                   : mode == 1 ? (x == 0 ? dtn : x == 1 ? sub : fb) : (x ? no : ha);
@@ -3066,16 +3081,16 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
 
 /* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
  * drawing shared -- so the engine whose sound IS its source had no picture. Bars from the numbers eng_noise.c
- * plays: the source at DENSE, COLR's tilt and the SVF's response at FREQ with PEAK's bump. The impulses are a
- * hash of the settings, so a still page is still. Twelve bars a row, runtime counts: no per-pixel divide and no
- * unrolled loop, which is what fits the call-reach budget. */
+ * plays: the source at MODE, COLR's tilt and the SVF's response at FREQ with PEAK's bump. The source bars move in
+ * time as a reading of the noise, not a literal waveform; MOVE carries DENSE. Twelve bars a row, runtime
+ * counts: no per-pixel divide and no unrolled loop, which is what fits the call-reach budget. */
 static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
 {
-    int32_t mode = clamp(t->p[P_E0], 0, 4), dens = p127(t->p[P_E5]), cut = p127(t->p[P_E2]);
+    int32_t mode = clamp(t->p[P_E0], 0, 4), cut = p127(t->p[P_E2]);
     int32_t colr = p127(t->p[P_E1]), res = p127(t->p[P_E3]);
-    int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7;
-    /* (FASE RECURSOS 2026-12-15) MODE dibuja su fuente con una tabla chica (ANLG/DST/LFSR/META/RING) y
-     * DENSE escala la altura en toda la fila; antes el hash gastaba codigo y solo movia el patron. */
+    int32_t x0 = PANEL_X0 + 8, i, k = cut * 14 >> 7, ph = (int32_t)(fm1_ms / 90u);
+    /* (FASE RECURSOS 2026-12-15) MODE dibuja su fuente con una tabla chica (ANLG/DST/LFSR/META/RING); DENSE
+     * vive en MOVE y no cambia esta pagina. */
     static const uint8_t NSRC[5][14] = {
         {1, 6, 2, 5, 0, 7, 3, 6, 1, 5, 7, 2, 4, 3},
         {0, 0, 5, 0, 0, 0, 7, 0, 0, 4, 0, 0, 0, 6},
@@ -3083,12 +3098,11 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
         {6, 0, 0, 6, 2, 2, 6, 0, 0, 5, 2, 2, 6, 0},
         {2, 7, 3, 7, 1, 7, 4, 7, 2, 7, 5, 7, 1, 7},
     };
-    int32_t span = 3 + dens * 28 / 127;
     ux_ground_ramp(x0 - 4, 14, 208, 88, 6, T_SURF, ux_mix(c, T_BG, 84), 100);
-    for (i = 0; i < 14; i++) {                           /* the source: MODE shape scaled by DENSE */
-        int32_t hh = 1 + (int32_t)NSRC[mode][i] * span / 7, bx = x0 + i * 15;
+    for (i = 0; i < 14; i++) {                           /* the source: MODE shape, moving in time */
+        int32_t hh = 1 + (int32_t)NSRC[mode][(i + ph) % 14] * 31 / 7, bx = x0 + i * 15;
         cv_rect(bx, 42 - hh, 10, hh, heat_y(42 - hh, 20, 42, c));             /* the face, lit by its height */
-        cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, dens > 84 ? 66 : 46));   /* its top face */
+        cv_rect(bx + 2, 42 - hh - 3, 10, 3, ux_mix(c, T_TEXT, 46));           /* its top face */
     }
     cv_rect(x0 - 2, 46, 208, 1, T_RAISE);
     cv_rect(x0 - 2, 49, 208, 1, ux_mix(T_BG, c, 14));                        /* its far edge, for depth */
@@ -3132,11 +3146,12 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
         int32_t trk = p127(t->p[P_E4]);
         cv_rect(x0, 53, 204, 1, ux_mix(T_SURF, T_BG, 70));
         cv_rect(x0 + trk * 200 / 127, 51, 4, 5, c);
-        for (x = x0; x < 220;) {
+        for (x = x0 - (int32_t)((fm1_ms / 70u) % 17u); x < 220;) {
             int32_t w = 15 * (1 + b / 8), hh;
             h = h * 1664525u + 1013904223u;
             hh = 5 + (int32_t)((h >> 24) & 15u) * (a + 6) / 38;
-            cv_rect(x, fl - hh, w, hh, c);
+            if (x >= x0)
+                cv_rect(x, fl - hh, w, hh, c);
             x += w + 2;
         }
     } else {                                               /* CHAR: flat source, BAND falls off, HPF cuts the low end */
@@ -3148,7 +3163,8 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
         }
     }
     for (i = 0; i < 24; i++)                               /* DRIFT / EVOL: the wobble, as deep as its amount */
-        cv_rect(x0 + i * 9, fl - 40 + (((i * 7) & 15) - 8) * amt / 24, 8, 2, ux_mix(T_TEXT, c, 70));
+        cv_rect(x0 + i * 9, fl - 40 + (((i * 7 + (int32_t)(fm1_ms / 120u)) & 15) - 8) * amt / 24, 8, 2,
+                ux_mix(T_TEXT, c, 70));
 }
 
 /* (FASE 6/7) ANALOG > SYNC, THE ONE PAGE OF THE ENGINE WITH NO PICTURE. SYNC is osc 2's saw restarted by every
@@ -3607,7 +3623,7 @@ static void wh_wave(const int32_t *g, uint16_t c)
 /* P.DCY's decay time in blocks (206 = 0.15 s): one law for TONE and CHAR */
 static __attribute__((noinline)) int32_t wh_tau(uint32_t pdec)
 {
-    return pdec ? (int32_t)(65536u / (65536u - pdec)) : 206;
+    return pdec ? (int32_t)(65536u / (65536u - (pdec > 65535u ? 65535u : pdec))) : 206;
 }
 /* the nine drawbar gains, in Q15, for the pages that draw the registration */
 static __attribute__((noinline)) void wh_levels(const track_t *t, int32_t *g)
@@ -3663,7 +3679,7 @@ static const uint16_t WH_EXP8[32] = {
 static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
 {
     int32_t k, base = 78, x0 = 16, pitch = 24, g[9], hot = ui.hot_t && cur_page()->id[0] == P_E0;
-    int32_t pk, plev, clk;
+    int32_t pk, plev, clk, rot = (int32_t)((uint32_t)t->p[P_E7] % 3u);
     uint32_t pdec;
     char b[24];
     drw_perc(t->p, &pk, &plev, &pdec, &clk);
@@ -3694,6 +3710,10 @@ static __attribute__((noinline)) void wh_page_bars(const track_t *t, uint16_t c)
             (void)pdec;
         }
     } }
+    if (rot) {
+        int32_t px = 14 + (int32_t)((fm1_ms * (rot == 2 ? 28700000u : 3436000u)) >> 24) * 212 / 256;
+        cv_rect(px, 35, 1, 44, ux_mix(T_BG, T_ACCENT, 60));
+    }
     wh_wave(g, ux_mix(c, T_TEXT, 30));
 }
 /* TONE: PERC's envelope on a fixed 0.6 s axis, P.DCY, CLICK's burst, DRIVE's transfer curve and the
@@ -3747,10 +3767,9 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
         } }
     }
     {   /* the rotor: one dial at the DSP speed, its two named speeds and the three-position track */
-        uint32_t spd = rot == 2 ? 3u : rot == 1 ? 1u : 0u;
-        int32_t ph = spd ? (int32_t)((uint32_t)(fm1_ms * spd * 90u) & 0xFFFFFFu) : 0x20000000;
+        uint32_t ph = rot ? fm1_ms * (rot == 2 ? 28700000u : 3436000u) : 0x20000000u;
         cv_text_in(180, 20, 50, &AF_S, "ROTOR", T_MID, T_SURF);
-        wh_rotor(205, 50, 18, (uint32_t)ph, c, rot != 0, rot == 2 ? 8 : rot == 1 ? 4 : 0);
+        wh_rotor(205, 50, 18, ph, c, rot != 0, rot == 2 ? 8 : rot == 1 ? 4 : 0);
         cv_text(168, 74, &AF_S, "SLOW", rot == 1 ? T_ACCENT : T_DIM);
         cv_text(201, 74, &AF_S, "FAST", rot == 2 ? T_ACCENT : T_DIM);
         if (rot)
@@ -3762,7 +3781,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
 static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
 {
     int32_t k, base = 58, x0 = 16, pitch = 24, leak = xamt(t->p, 0), g[9];
-    int32_t pk, plev, clk, tau, ms, ra, lv, i;
+    int32_t pk, plev, clk, tau, ms, ra, lv, i, rot = (int32_t)((uint32_t)t->p[P_E7] % 3u);
     int32_t e;
     uint32_t pdec;
     char b[24];
@@ -3818,6 +3837,8 @@ static __attribute__((noinline)) void wh_page_char(const track_t *t, uint16_t c)
         else
             cv_rect(px, 107, 9, 6, T_RAISE);
     }
+    if (rot)
+        wh_rotor(205, 108, 9, fm1_ms * (rot == 2 ? 28700000u : 3436000u), c, 1, rot == 2 ? 8 : 4);
 }
 /* The FM charts' parts: an operator box 21 x 17 (rows 23 px apart, columns 24), junction dots, Manhattan routes */
 #define FM_BH 17
@@ -6617,7 +6638,8 @@ static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
  * signature match would freeze the mechanism for ever. One place names the page. */
 static int wh_live(const page_t *pg)
 {
-    return pg->scope == SC_ENGINE && ENGINES[TSEL->eng_req % NENGINES] == &ENG_WHEEL && pg->id[0] == P_E4;
+    return pg->scope == SC_ENGINE && ENGINES[TSEL->eng_req % NENGINES] == &ENG_WHEEL &&
+           pg->id[0] == P_E4 && TSEL->p[P_E7] % 3u != 0;
 }
 
 static __attribute__((noinline)) void draw_graph(void)
