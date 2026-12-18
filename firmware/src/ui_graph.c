@@ -3732,7 +3732,7 @@ static __attribute__((noinline)) void wh_page_tone(const track_t *t, uint16_t c)
     taup = tau * 112 / 826;
     h0 = plev * 32 / 32768;
     pg_head("TONE", "", T_THEME);
-    cv_text(14, 22, &AF_S, N_DRW_PERC[(uint32_t)t->p[P_E4] % 7u], perc ? T_THEME : T_DIM);
+    cv_text(14, 22, &AF_S, N_DRW_PERC[perc], perc ? T_THEME : T_DIM);
     cv_rect(12, base + 1, 100, 1, T_RAISE);
     if (clkv) {                                     /* CLICK: the contact burst before the decay starts */
         int32_t h = 2 + clkv * 14 / 32768;
@@ -6635,11 +6635,6 @@ static const struct { int16_t gr; uint8_t oy; gr_draw_t fn; } GR_TAB[] = {
     {GR_EVENTS, 0, graph_events}, {GR_TOOLS, 0, graph_tools},
 };
 
-static int wh_live(const page_t *pg)
-{
-    return pg->scope == SC_ENGINE && ENGINES[TSEL->eng_req % NENGINES] == &ENG_WHEEL &&
-           pg->id[0] == P_E4 && (uint32_t)TSEL->p[P_E7] % 3u != 0;
-}
 static __attribute__((noinline)) void draw_graph(void)
 {
     const page_t *pg = cur_page();
@@ -6658,7 +6653,7 @@ static __attribute__((noinline)) void draw_graph(void)
      * no knob moved a pixel of it -- the "the chorus does not move and nothing moves it" report. Its signature can
      * be whatever it is (a bus knob's own numbers are in song.g, the phase is not); the page is drawn every frame
      * it is up, exactly as an animated graph, and the DSP's own values are read fresh on each pass. */
-    if (!ui.force && sig == ui.graph_sig && pg->graph != GR_CHORUS && !wh_live(pg))
+    if (!ui.force && sig == ui.graph_sig && pg->graph != GR_CHORUS)
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
          * redrawing a curve) at most every 50 / 70 ms (~20 / 14 frames a second, FULL: as fast as it changes), so the

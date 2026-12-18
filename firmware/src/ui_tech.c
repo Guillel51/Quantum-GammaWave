@@ -984,11 +984,12 @@ static void tech_global(void)
         now = bar ? (int32_t)((ms_clock % bar) / step16) : -1;
     }
     cv_rect(x0, base + 1, w, 1, T_RAISE);
+    { int32_t swn = sw * step / 200, sw2 = sw / 2;
     for (i = 0; i < 16; i++) {
-        int32_t x = x0 + i * step + ((i & 1) ? sw * step / 200 : 0), hh = i % 4 == 0 ? 46 : i % 2 == 0 ? 30 : 20;
-        uint16_t c = i == now ? T_TEXT : heat_col(hot - (i % 4 ? 30 : 0) + ((i & 1) ? sw / 2 : 0));
+        int32_t x = x0 + i * step + ((i & 1) ? swn : 0), hh = i % 4 == 0 ? 46 : i % 2 == 0 ? 30 : 20;
+        uint16_t c = i == now ? T_TEXT : heat_col(hot - (i % 4 ? 30 : 0) + ((i & 1) ? sw2 : 0));
         cv_rect(x + 2, base - hh, step - 5, hh, c);
-    }
+    } }
     for (k = 0; k < 3; k++) {                           /* CLK: the sources */
         int32_t x = x0 + k * 40, on = song.g[G_CLOCK] == k;
         cv_rrect(x, 74, 34, 6, 3, on ? heat_col(200) : T_RAISE, T_SURF);
@@ -1026,6 +1027,7 @@ static void tech_autopan(const track_t *t)
     cv_rect(x0, (TK_Y0 + TK_Y1) / 2, w, 1, T_RAISE);     /* the centre */
     cv_text(x0 + 4, TK_Y0, &AF_S, "L", T_DIM);
     cv_text(x0 + 4, TK_Y1 - 14, &AF_S, "R", T_DIM);
+    int32_t phy = 0;
     for (x = 0; x < w; x++) {
         uint64_t q = now + (uint64_t)(int64_t)(x - xp) * span;
         int32_t y = clamp(cy - (tk_apwave(wv, (uint32_t)q, (uint32_t)(q >> 32)) * dep / 127) * a / 32768, TK_Y0, TK_Y1);
@@ -1033,12 +1035,11 @@ static void tech_autopan(const track_t *t)
             cv_line_t(x0 + x - 1, py, x0 + x, y,
                       x < xp ? ux_mix(T_SURF, heat_y(y, cy - a, cy + a, T_THEME), 45) : heat_y(y, cy - a, cy + a, T_THEME), 2);
         py = y;
+        if (x == xp)
+            phy = y;
     }
     cv_rect(x0 + xp, TK_Y0, 1, TK_Y1 - TK_Y0, T_MID);    /* the playhead */
-    {
-        int32_t y = clamp(cy - (tk_apwave(wv, (uint32_t)now, (uint32_t)(now >> 32)) * dep / 127) * a / 32768, TK_Y0, TK_Y1);
-        cv_rrect(x0 + xp - 3, y - 3, 7, 7, 3, T_TEXT, T_SURF);
-    }
+    cv_rrect(x0 + xp - 3, phy - 3, 7, 7, 3, T_TEXT, T_SURF);
     fx_emblem(TK_X1 - TK_EMB - 2, TK_Y1 - TK_EMB - 1, TK_EMB, 30,
               (int32_t)clamp((int32_t)(t->vu >> 7), 0, 255));   /* (FASE 9) the model, lit by the part */
 }
