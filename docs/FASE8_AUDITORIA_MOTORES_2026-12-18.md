@@ -242,9 +242,13 @@ audio ni la FM-1 física).
 **Resultado final**: `ui_render --editaudit` → `editaudit: 89 paginas EDIT, 295 mandos en 10 motores, 0 sin respuesta`
 (EXIT 0, compilado con `-O1` y `-O0`); `--fase6`, `--selftest fase7`, `--selftest fase8` en verde; revisión
 visual de ANALOG MORPH, PHASE MORPH, NOISE CHAR y FM6 EDIT 1/2 en frames `--editpages` (marcas y barras
-dentro del panel, sin solapes). El barrido completo `ui_render` (lint, alineación, píxeles) se ejecuta en
-`host tests` de CI; la línea de base de píxeles se rebasa solo con los frames del runner para estos cambios
-de dibujo intencionales. No se verificó en la FM-1 física (no disponible; no se flasheó).
+dentro del panel, sin solapes). El barrido completo `ui_render` en host local dio 231 pantallas x 27 paletas,
+0 hallazgos de lint, 0 tintas sobre su color, 0 píxeles GREY/MONO fuera de eje y 0 de 4 492 525 mediciones de
+alineación fuera por 1 px; en CI el barrido dibuja 231 pantallas y la línea de base de píxeles se adoptó del
+runner (run 50380894135: 341 frames cambiados de 7537, 0 perdidos, 0 nuevos). Recursos del ELF AC791N de CI
+(commit c1f0e4ee): imagen 580 496 B, XIP libre 3 810 B, `graph (the pages)` 116 796/117 000 B (204 B libres),
+`core` 59 336/60 400 B, RAM 89 376/98 304 B; snapshot XIP actualizado y aceptado bajo el ideal (286 B) con
+motivo v3.4.56. No se verificó en la FM-1 física (no disponible; no se flasheó).
 
 ## 4. Estado de publicación
 

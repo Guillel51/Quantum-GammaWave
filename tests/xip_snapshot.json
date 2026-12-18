@@ -14,7 +14,7 @@
   ".shstrtab": 126,
   ".strtab": 39314,
   ".symtab": 56560,
-  ".text": 577556,
+  ".text": 577796,
   "NULL": 0
  },
  "symbols": {
@@ -6644,7 +6644,7 @@
   },
   "graph_fm6": {
    "kind": "FUNC",
-   "size": 2086
+   "size": 2214
   },
   "graph_fm6env": {
    "kind": "FUNC",
@@ -6808,7 +6808,7 @@
   },
   "graph_morph": {
    "kind": "FUNC",
-   "size": 808
+   "size": 924
   },
   "graph_morph.WHAT": {
    "kind": "OBJECT",
@@ -6836,7 +6836,7 @@
   },
   "graph_noise_tail": {
    "kind": "FUNC",
-   "size": 470
+   "size": 462
   },
   "graph_page3": {
    "kind": "FUNC",
@@ -13012,9 +13012,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "FASE 9/10: crash diagnostics (cause, vector, core/stage/page, PC, rets, SP, incident, stack/engine/audio) and the key_age tick-rate fix; XIP free 4050 B stays above the 3072 B target and 2304 B floor, 46 B under the 4096 B ideal.",
-  "free": 4050,
+  "accepted_below_ideal": "v3.4.56: auditor\u00eda EDIT a\u00f1ade 240 B de gr\u00e1ficos (MORPH TILT/DETUNE, NOISE CHAR HPF, FM6 EDIT 1/2 barras); XIP libre 3810 B sigue sobre objetivo 3072 y piso 2304, 286 B bajo el ideal 4096.",
+  "free": 3810,
   "ideal": 4096,
-  "under_ideal": 46
+  "under_ideal": 286
  }
 }
