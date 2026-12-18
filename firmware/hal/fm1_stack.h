@@ -30,6 +30,23 @@ static uint32_t fm1_stk_intact(const uint32_t *p, uint32_t words)
     return i;
 }
 
+/* (FASE 9/10) THE USER STACK IS PAINTED WHOLE. fm1_cstart runs in supervisor mode on the supervisor stack,
+ * so its `sp` never falls inside [_ustack_lo, _ustack_top]: the old bound check left the user stack unpainted
+ * and `stack`/the crash record reported it 100 % used from a random first word. Both stacks get a pure plan
+ * helper so the host test proves the range without touching hardware. */
+static uint32_t fm1_stk_paint_hi(uint32_t sp, uint32_t lo, uint32_t hi)
+{
+    if (sp > lo && sp <= hi && hi > lo + FM1_STK_MARGIN)
+        return sp > lo + FM1_STK_MARGIN ? sp - FM1_STK_MARGIN : lo;
+    return hi;
+}
+static void fm1_stk_plan(uint32_t sp, uint32_t ulo, uint32_t uhi, uint32_t slo, uint32_t shi,
+                         uint32_t *ub, uint32_t *sb)
+{
+    (void)sp;
+    *ub = uhi;                                       /* user stack: unused while the boot is in supervisor mode */
+    *sb = fm1_stk_paint_hi(sp, slo, shi);
+}
 /* The emulator (web/emu/felucca_web.c) has no linker script and no stacks of the unit's: it defines
  * FM1_STACK_NO_HW and gets the two functions below as no-ops, so the crash screen there prints zeros
  * instead of reading host memory that is not a stack. */
@@ -49,17 +66,13 @@ static void fm1_stk_fill(uint32_t lo, uint32_t hi)
         *(volatile uint32_t *)(uintptr_t)a = FM1_STK_PATTERN;
 }
 
-/* paint from the bottom of each stack up to `sp` (the caller's), keeping the margin under it */
 static void fm1_stk_paint(uint32_t sp)
 {
     uint32_t ulo = (uint32_t)(uintptr_t)_ustack_lo, uhi = (uint32_t)(uintptr_t)_ustack_top;
-    uint32_t slo = (uint32_t)(uintptr_t)_sstack_lo, shi = (uint32_t)(uintptr_t)_sstack_top;
-    if (sp > ulo && sp <= uhi)
-        uhi = sp > ulo + FM1_STK_MARGIN ? sp - FM1_STK_MARGIN : ulo;
-    if (sp > slo && sp <= shi)
-        shi = sp > slo + FM1_STK_MARGIN ? sp - FM1_STK_MARGIN : slo;
-    fm1_stk_fill(ulo, uhi);
-    fm1_stk_fill(slo, shi);
+    uint32_t slo = (uint32_t)(uintptr_t)_sstack_lo, shi = (uint32_t)(uintptr_t)_sstack_top, ub, sb;
+    fm1_stk_plan(sp, ulo, uhi, slo, shi, &ub, &sb);
+    fm1_stk_fill(ulo, ub);
+    fm1_stk_fill(slo, sb);
 }
 
 static void fm1_stk_bounds(uint32_t *ulo, uint32_t *uhi, uint32_t *slo, uint32_t *shi)

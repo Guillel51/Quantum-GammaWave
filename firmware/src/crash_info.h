@@ -138,6 +138,21 @@ static uint32_t cr_incident(const fm1_crash_t *c)
     return (c->count << 24) ^ ((c->pc >> 2) * 2654435761u) ^ (c->uptime_ms & 0xFFFFu);
 }
 
+/* (FASE 9/10) THE ONE-PAGE REPORT NO LONGER SHOWS RAW ICFG. The record keeps its 32-bit width (NOINIT is
+ * exact and cannot grow), so the icfg slot carries a packed diagnostic word: engine (4 bits), core-1 fault
+ * count (4), watchdog control (8), lost audio halves (8), audio load peak % (7) and in_audio (1). */
+static uint32_t cr_pack(uint32_t eng, uint32_t c1, uint32_t wdt, uint32_t lost, uint32_t peak, uint32_t in)
+{
+    return (eng & 15u) | ((c1 & 15u) << 4) | ((wdt & 255u) << 8) | ((lost & 255u) << 16) |
+           ((peak & 127u) << 24) | ((in & 1u) << 31);
+}
+static uint32_t cr_ic_eng(uint32_t p) { return p & 15u; }
+static uint32_t cr_ic_c1(uint32_t p) { return (p >> 4) & 15u; }
+static uint32_t cr_ic_wdt(uint32_t p) { return (p >> 8) & 255u; }
+static uint32_t cr_ic_lost(uint32_t p) { return (p >> 16) & 255u; }
+static uint32_t cr_ic_peak(uint32_t p) { return (p >> 24) & 127u; }
+static uint32_t cr_ic_in(uint32_t p) { return (p >> 31) & 1u; }
+
 /* the words worth printing in hex, in the order the red screen and the console print them */
 static const char *cr_field_name(uint32_t i)
 {

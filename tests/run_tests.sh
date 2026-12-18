@@ -703,6 +703,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_report" tests/crash_report_test.c -lm
     run "CRASH REPORT: the cause's priority, the vector and reset names, the six words, the log ring, the stack scan" \
         "$OUT/crash_report"
+    run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
+        python3 tests/crash_stability_test.py
     # (FASE 7 2026-12-10) THE REPORT MUST SAY WHICH BUILD DREW IT: a photo of page 2 could not be resolved against
     # any ELF because nothing on it named the firmware. The title now carries FELUCCA_VERSION; this holds it.
     run "CRASH TITLE: the report's first page names the build (FELUCCA_VERSION), not a fixed title" \

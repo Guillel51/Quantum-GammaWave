@@ -51,6 +51,7 @@ static inline void fm1_irq_on(void) { __asm__ volatile("csync\n\tsti" ::: "memor
 uint32_t fm1_dbg_stage(void);
 uint32_t fm1_dbg_page(void);
 uint32_t fm1_dbg_home(void);
+uint32_t fm1_dbg_pack(void);        /* (FASE 9) packed engine/core1/wdt/audio diagnostics */
 /* hal/fm1_stack.h: the run's stack high-water mark (painted at boot) */
 uint32_t fm1_top_stack_used(void);                           /* supervisor stack, bytes */
 uint32_t fm1_top_stack_size(void);
@@ -140,11 +141,13 @@ void fm1_fault_c(uint32_t *f)
     count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0;
     early = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.early : 0;
     fm1_irq_off();
-    if (in_fault++) {                         /* fault while reporting: reset at once, and say so on the
-                                               * next boot (a report that faults hides the first one) */
-        fm1_crash.magic = FM1_CRASH_MAGIC;
-        fm1_crash.nested = (fm1_crash.nested ? fm1_crash.nested : 1u) + 1u;
+    if (in_fault++) {                         /* fault while reporting: KEEP the first record (already
+                                               * written and logged), mark it nested, request the core reset
+                                               * and stop here: falling through overwrote the first fault. */
+        fm1_crash.nested = 1u;
         *(volatile uint32_t *)0x10000u |= 1u << 4;
+        for (;;)
+            ;
     }
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;
@@ -155,7 +158,7 @@ void fm1_fault_c(uint32_t *f)
     fm1_crash.dbg = FM1_DBG_MSG;
     fm1_crash.sp = f[24];
     fm1_crash.psr = f[20];
-    fm1_crash.icfg = f[21];
+    fm1_crash.icfg = fm1_dbg_pack();       /* (FASE 9) packed diag: engine, core1, wdt, audio */
     fm1_crash.uptime_ms = *(volatile uint32_t *)0x10804u / 24000u;   /* TIMER4 since boot */
     for (i = 0; i < 4u; i++)
         fm1_crash.etm[i] = FM1_ETM_PC(i);

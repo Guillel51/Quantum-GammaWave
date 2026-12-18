@@ -179,10 +179,44 @@ int main(void)
         }
     }
 
+    /* (FASE 9/10) repeated faults (1000 controlled resets of the log) keep the ordinal and newest record */
+    {
+        uint32_t base = fm1_crash_log_ord;
+        for (i = 0; i < 1000u; i++) {
+            c = rec(1u, 0u, 0u, 0u);
+            c.count = i;
+            c.pc = 0x2000u + i;
+            fm1_crash_log_add(&c);
+        }
+        eq_u("1000 records advance the ordinal", fm1_crash_log_ord - base, 1000u);
+        eq_u("1000 records leave the newest", fm1_crash_log[0].count, 999u);
+    }
+    /* (FASE 9/10) the packed diagnostics keep the record width (NOINIT is exact) and decode cleanly */
+    {
+        uint32_t p = cr_pack(14u, 3u, 0x5Au, 0xFEu, 97u, 1u);
+        eq_u("pack engine", cr_ic_eng(p), 14u);
+        eq_u("pack core1 faults", cr_ic_c1(p), 3u);
+        eq_u("pack watchdog", cr_ic_wdt(p), 0x5Au);
+        eq_u("pack lost halves", cr_ic_lost(p), 0xFEu);
+        eq_u("pack audio peak", cr_ic_peak(p), 97u);
+        eq_u("pack in audio", cr_ic_in(p), 1u);
+        eq_u("pack saturates engine", cr_ic_eng(cr_pack(0xFFu, 0xFFu, 0x1FFu, 0x1FFu, 0xFFu, 3u)), 15u);
+        eq_u("record width stays 92 bytes", (uint32_t)sizeof(fm1_crash_t), 92u);
+    }
+    /* (FASE 9/10) the stack paint covers the user stack whole (boot runs on the supervisor stack) */
+    {
+        uint32_t ub = 0, sb = 0;
+        fm1_stk_plan(0x01C7B000u, 0x01C76900u, 0x01C7A000u, 0x01C7A100u, 0x01C7C000u, &ub, &sb);
+        eq_u("user stack painted to its top", ub, 0x01C7A000u);
+        eq_u("supervisor stack keeps the 512 B margin", sb, 0x01C7B000u - 512u);
+        fm1_stk_plan(0x00000000u, 0x01C76900u, 0x01C7A000u, 0x01C7A100u, 0x01C7C000u, &ub, &sb);
+        eq_u("a sp outside sstack paints it whole", sb, 0x01C7C000u);
+    }
+
     if (fails) {
         printf("crash_report: %d FAIL\n", fails);
         return 1;
     }
-    printf("crash_report: ok (decoding, priority, names, log ring, stack scan, region, incident id)\n");
+    printf("crash_report: ok (decoding, priority, names, log ring, stack scan, region, incident id, diag pack, stack plan)\n");
     return 0;
 }

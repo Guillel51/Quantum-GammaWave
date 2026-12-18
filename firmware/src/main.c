@@ -97,6 +97,11 @@ uint32_t fm1_crash_reset_cause;
 uint32_t fm1_dbg_stage(void) { return felucca_dbg.stage; }
 uint32_t fm1_dbg_page(void) { return felucca_dbg.page; }
 uint32_t fm1_dbg_home(void) { return felucca_dbg.home; }
+uint32_t fm1_dbg_pack(void)                  /* (FASE 9) the extra diagnostics in the icfg slot */
+{
+    return cr_pack((uint32_t)(TSEL->eng_req % NENGINES), fm1_core1_fault.count, fm1_boot.wdt_con,
+                   audio_lost, load_diag.peak, felucca_dbg.in_audio);   /* cr_pack masks every field */
+}
 uint32_t fm1_top_stack_used(void)
 {
     uint32_t u, us, s, ss;
@@ -195,6 +200,9 @@ static void crash_page(const fm1_crash_t *c)
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
         d = af(b, "ID", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
+        crl(b, y); y += 18u;
+        d = af(b, "STK ", c->stk_used, CR_DEC); d = af(d, " ENG ", cr_ic_eng(c->icfg), CR_DEC);
+        d = af(d, " AUD ", cr_ic_lost(c->icfg), CR_DEC);
         crl(b, y); y += 18u;
     }
 }
@@ -356,6 +364,8 @@ static void fm1_main(void)
         h.home = felucca_dbg.prev_home;
         h.reset = fm1_boot.p3_rst;
         h.uptime_ms = felucca_dbg.prev_frames;          /* frames the last run drew before it stopped */
+        h.stk_used = fm1_top_stack_used();               /* (FASE 9) the hang's recorded stack high-water */
+        h.icfg = cr_pack(0u, 0u, fm1_boot.wdt_con, 0u, 0u, 0u);
         fm1_crash_log_add(&h);
     }
     fm1_input_init();
