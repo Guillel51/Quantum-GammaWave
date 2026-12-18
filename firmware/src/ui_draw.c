@@ -52,7 +52,7 @@ static int32_t batt_state(void)
 static uint32_t rec_anim_age = 99u;
 static uint32_t anim_age(uint32_t *was, uint32_t *t0, uint32_t now)
 {
-    if (*was == 0xFFFFFFFFu) { *was = now; *t0 = ui.frame - 10u; }
+    if (*was == 0xFFFFFFFFu || ui.frame < *t0) { *was = now; *t0 = ui.frame - 10u; }   /* first draw or power-on: no sweep */
     else if (now != *was) { *was = now; *t0 = ui.frame; }
     return ui.frame - *t0;
 }
@@ -399,6 +399,7 @@ static __attribute__((noinline)) void draw_head(void)
     if (!ui.force && sig == ui.head_sig) {
         if (ui.roll[ROLL_BPM].from[0] && centre) {     /* rolling: the BPM's strip only */
             cv_begin((uint32_t)(g.sx1 - g.sx0), H_HEAD, T_BG);
+            cv_bevel(0, 0, g.sx1 - g.sx0, H_HEAD, ux_mix(T_BG, T_THEME, 24), ux_mix(T_BG, T_SURF, 72));
             roll_text(ROLL_BPM, g.bx - g.sx0, HEAD_MY, b, ui.bpm_t ? T_ACCENT : T_THEME);
             cv_blit((uint32_t)g.sx0, Y_HEAD);
         }

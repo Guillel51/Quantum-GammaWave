@@ -11005,15 +11005,15 @@ static int head_centres(const char *what, int print)
     nhel = 0;
     while (x < 240) {
         int32_t x0, x1, top = 99, bot = -1, gap = 0, y, ink;
-        for (; x < 240; x++) {                        /* the next inked column */
-            for (y = 0, ink = 0; y < H_HEAD; y++) ink |= host_screen[(Y_HEAD + y) * 240 + x] != bg;
+        for (; x < 240; x++) {                        /* the next inked column (FASE 5 bevel rows 0 and H_HEAD-1 are the frame, not elements) */
+            for (y = 1, ink = 0; y < H_HEAD - 1; y++) ink |= host_screen[(Y_HEAD + y) * 240 + x] != bg;
             if (ink) break;
         }
         if (x >= 240) break;
         x0 = x1 = x;
         for (; x < 240 && gap < 2; x++) {
             if (x == HEAD_BAT_X && x != x0) break;     /* the battery's cell ends the element */
-            for (y = 0, ink = 0; y < H_HEAD; y++)
+            for (y = 1, ink = 0; y < H_HEAD - 1; y++)
                 if (host_screen[(Y_HEAD + y) * 240 + x] != bg) {
                     ink = 1;
                     if (y < top) top = y;
