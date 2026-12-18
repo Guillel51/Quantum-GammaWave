@@ -124,7 +124,7 @@ def call_ints(name, text):
     m = re.search(r"\b" + name + r"\s*\(\s*(-?\d+[^)]*)\)", text)   # (a call, not the prototype)
     return [int(v) for v in re.findall(r"-?\d+", m.group(1))] if m else []
 
-orx, orys, orr = nums("ORX", being), nums("ORYS", being), nums("ORR", being)
+orx, orys, orr = nums("ORX", being), nums("ORYS", being), nums("SYS_ORR", being)   # (3.5) radii table is SYS_ORR
 box = call_ints("sys_box", being)
 sysc = call_ints("gw_draw_system", being)
 # (3.2) the number of planets comes from the source (NPL: HOME drew three, it draws four), so a fifth
