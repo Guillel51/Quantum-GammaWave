@@ -470,6 +470,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "FX icons: the DELAY emblem and the cards hold their position, frame to frame, every palette" \
         "$OUT/ui_render" --fxicons
     if python3 -c "import PIL" 2>/dev/null; then python3 tests/ui_render.py build/ui_new build/ui_slot; fi
+    # (AUDITORIA EDIT 2026-12-18) cada mando con descriptor de las paginas EDIT de los diez motores activos
+    # debe mover el panel dibujado (hash aislado del grafico); una pagina o mando que no responde falla.
+    run "EDIT audit: every control on every EDIT page of the ten active engines moves the drawn panel" \
+        "$OUT/ui_render" --editaudit
     # (FASE 5) and the pixels themselves against the tracked baseline: the lint above cannot see a glyph table, a
     # palette or a 1 px offset that still parses as aligned. `ui_pixels.py --update` only when it was meant.
     run "UI pixels: every frame the sweep draws is byte-identical to tests/ui_pixels.txt (a moved pixel fails)" \

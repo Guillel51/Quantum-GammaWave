@@ -75,19 +75,19 @@ principal, nunca dentro de `fm1_alnk0_irq`; el test de carga de audio mide el IS
 solapes nuevos: la matriz de píxeles y el lint de UI se verifican en `host tests` (CI); en host local se ejecutó
 `ui_render --selftest fase8` y `--addtv` sin errores, no la revisión visual completa.
 
-## 4. Recursos críticos (medidos en ELF AC791N de CI, run 50348501129, commit e9b20b50)
+## 4. Recursos críticos (medidos en ELF AC791N de CI, commit 71f8d6bc, v3.4.55)
 
 | Recurso | Usado | Ventana / cap | Margen | Estado |
 |---|---:|---:|---:|---|
-| XIP imagen | 580 208 B | 584 306 B (app slot) | 4 098 B | sobre banda ideal 4 096, sobre piso 2 304 |
+| XIP imagen | 580 256 B | 584 306 B (app slot) | 4 050 B | 46 B bajo el ideal 4 096; sobre piso 2 304; aceptado en `tests/xip_snapshot.json` |
 | RAM `.data+.bss` | 89 376 B | 98 304 B | 8 928 B | sobre piso 8 192 |
 | POOL | 310 604 B | 320 512 B | 9 908 B | sobre piso 8 192 |
 | LOWBUF | 26 840 B | 32 768 B | 5 928 B | |
 | RAMTEXT (RAM code) | 3 940 B | 5 988 B | 2 048 B | en el piso |
 | NOINIT | 15 696 B | 15 696 B | 0 B | exacto; no crece (diagnóstico empaquetado en `icfg`) |
 | Módulo `ui (the rest)` | 132 706 B | 132 800 B | 94 B | FASE 8 declarada (+116 sobre baseline) |
-| Módulo `graph (the pages)` | 115 654 B | 117 000 B | 1 346 B | |
-| Módulo `core + unattributed` | 60 198 B | 60 400 B | 202 B | FASE 9 vigila este margen |
+| Módulo `graph (the pages)` | 116 560 B | 117 000 B | 440 B | página de fallo movida aquí |
+| Módulo `core + unattributed` | 59 336 B | 60 400 B | 1 064 B | margen recuperado en FASE 10 |
 | Módulo `engines` | 28 248 B | 28 300 B | 52 B | |
 | Módulo `voice + mod` | 15 266 B | — | — | +36 declarado |
 | WASM emulador | build `emulator` de CI | — | — | empaquetado y verificado en CI |
@@ -95,9 +95,11 @@ solapes nuevos: la matriz de píxeles y el lint de UI se verifican en `host test
 Stack: usuario 14 080 B / supervisor 7 936 B / guardas 256 B; núcleo 1: 6 144 B + 1 024 B de excepción
 (`firmware/app.ld`). No hay medición de pila real en unidad (bloqueo externo); `tests/stack_watermark.c` es host.
 
-**Vigilancia obligatoria al publicar v3.4.55**: FASE 9 añade código en `main.c` (core + unattributed, 202 B libres)
-y en `fm1_irq.h`/`fm1_stack.h` (XIP libre 4 098 B). Si el ELF de CI supera un cap o una reserva, se recorta
-código o cadenas antes de publicar; no se mueven caps, pisos ni reservas.
+**Vigilancia al publicar v3.4.55**: FASE 9 añadía código en `main.c` (core + unattributed, 202 B libres) y en
+`fm1_irq.h`/`fm1_stack.h` (XIP libre 4 098 B). Se liberó core moviendo la pantalla de fallo (`crash_page`,
+`ap/apx/api/af`, `crl`) a `ui_dxb_crash.c` (presupuesto de `graph (the pages)`), con lo que el ELF final de CI
+quedó en 59 336/60 400 B de core, 116 560/117 000 B de graph y 4 050 B de XIP libre. No se movieron caps, pisos
+ni reservas; el XIP se aceptó explícitamente bajo el ideal en `tests/xip_snapshot.json` por FASE 9/10.
 
 ## 5. Auditoría de funcionalidades contra la última referencia oficial (v3.4.54)
 
@@ -127,8 +129,8 @@ código o cadenas antes de publicar; no se mueven caps, pisos ni reservas.
 | `crash_report_test`, `crash_stability_test.py` | HOST x86 + static | ok tras FASE 9 |
 | `frame_bench` | HOST x86 | medido (tabla §3) |
 | `ui_render --selftest fase8`, `--addtv` | HOST x86 | ok |
-| `host tests` de CI (run de e9b20b50 y de v3.4.55) | CI ubuntu-24.04 | pendiente de cierre al publicar; se reporta el resultado real |
-| `target build`, `emulator` (WASM), `release package`, `coherence`, `site_check` | CI | se verifican en el cierre |
+| `host tests` de CI (run 50368610067) | CI ubuntu-24.04 | ok |
+| `target build` (50368610047), `emulator` (50368610008), `coherence` (50368610252), `release package` (50368610071), `ci-diag` (50369498229), `tag and publish` (50367209719) | CI | ok; release/tag v3.4.55 con 5 assets; sitio, emulador e instalador sirven v3.4.55 |
 
 No ejecutadas / bloqueadas: hardware físico FM-1 (latencia, jitter, pila real, JEDEC, escritura, recuperación),
 toolchain AC791N local (solo CI), `frame_bench` no demuestra fluidez del panel real, y no se reprodujo ningún
@@ -152,5 +154,6 @@ reinicio aleatorio.
 
 El cierre usa el flujo oficial (`tools/ship.py --note ...`) sobre `main` limpio: bump v3.4.55, CHANGELOG,
 README, push, CI completo, tag/release, emulador/WASM, Web Studio, instalador, sitio, manifiestos y SHA-256.
-Los resultados finales (commit, tag, URL, workflows y recursos de v3.4.55) se reportan en la entrega final de
-la sesión; si un gate falla, se corrige la causa y se repite la publicación, nunca se oculta.
+**Cierre real de v3.4.55**: publicada con `tools/ship.py` el 2026-12-18 (release `v3.4.55`, 5 assets, tag
+`v3.4.55`); `host tests`, `target build`, `emulator`, `coherence`, `release package` y `ci-diag` en verde;
+`site_check.py` sin fallos (portal, emulador e instalador sirven la versión). Recursos del ELF en §4.

@@ -3776,6 +3776,61 @@ static int fase6_main(void)
 }
 /* (FASE 8/10) the page / knob / parameter matrix: one row per EDIT page, its graph id and every knob's descriptor
  * (label, parameter id, range and default). Host x86; docs/FASE8_AUDITORIA_MOTORES_2026-12-18.md keeps the table. */
+/* (AUDITORIA EDIT 2026-12-18) Recorre las paginas EDIT de los diez motores activos y comprueba que cada
+ * mando con descriptor mueve el panel dibujado (addtv_hash aislado del grafico); una pagina o mando que no
+ * responde se reporta como FAIL. Host x86: mide pixeles, no audio ni hardware. */
+static int editaudit_main(void)
+{
+    static const uint32_t E[] = {0, 2, 3, 5, 7, 10, 11, 12, 14, 15};
+    uint32_t k, e;
+    int i, bad = 0, checks = 0, pages = 0;
+    state();
+    pal(UI_QUANTUM_INDEX);
+    for (k = 0; k < sizeof E / sizeof E[0]; k++) {
+        e = E[k];
+        set_engine_of(TSEL, e);
+        for (i = 0; i < (int)NPAGES; i++) {
+            int slot;
+            if (PAGES[i].fam != FAM_EDIT || !page_visible((uint32_t)i))
+                continue;
+            pages++;
+            ui.home = 0; ui.page = (uint8_t)i;
+            for (slot = 0; slot < 4; slot++) {
+                int16_t *vp = 0, orig;
+                const param_desc_t *d = page_desc(cur_page(), (uint32_t)slot, &vp);
+                uint32_t h0, hm, h1, hd;
+                if (!d || !vp || !d->label || d->label[0] == '-' || d->label[0] == 0)
+                    continue;
+                checks++;
+                orig = *vp;
+                if (d->fmt == F_ENUM) {
+                    *vp = (int16_t)d->min; h0 = f6_hash();
+                    *vp = (int16_t)((d->min + d->max) / 2); hm = f6_hash();
+                    *vp = (int16_t)d->max; h1 = f6_hash();
+                    if (h0 == h1 || (d->max - d->min > 1 && h0 == hm && hm == h1)) {
+                        printf("editaudit FAIL %s %s/%s: no mueve el panel (enum %u..%u)\n",
+                               ENGINES[e]->name, PAGES[i].title, d->label, (unsigned)d->min, (unsigned)d->max);
+                        bad++;
+                    }
+                } else {
+                    *vp = (int16_t)d->def; hd = f6_hash();
+                    *vp = (int16_t)f6_phys(d, 0); h0 = f6_hash();
+                    *vp = (int16_t)f6_phys(d, 64); hm = f6_hash();
+                    *vp = (int16_t)f6_phys(d, 127); h1 = f6_hash();
+                    if (h0 == h1 || (h0 == hd && h1 == hd)) {
+                        printf("editaudit FAIL %s %s/%s: no mueve el panel (0/64/127 y defecto iguales)\n",
+                               ENGINES[e]->name, PAGES[i].title, d->label);
+                        bad++;
+                    }
+                }
+                *vp = orig;
+                f6_frame();
+            }
+        }
+    }
+    printf("editaudit: %d paginas EDIT, %d mandos en 10 motores, %d sin respuesta\n", pages, checks, bad);
+    return bad ? 1 : 0;
+}
 static int matrix_main(void)
 {
     uint32_t e, s;
@@ -4554,6 +4609,8 @@ int main(int argc, char **argv)
         return fxicons_main();
     if (argc > 1 && !strcmp(argv[1], "--matrix"))
         return matrix_main();
+    if (argc > 1 && !strcmp(argv[1], "--editaudit"))
+        return editaudit_main();
     if (argc > 1 && !strcmp(argv[1], "--editpages"))
         return editpages_main(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--editsquare"))

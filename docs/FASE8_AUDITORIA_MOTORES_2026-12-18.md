@@ -50,14 +50,14 @@ Clasificación sin eliminar páginas ni parámetros:
 
 | Motor | Páginas EDIT | Gráfico | DSP / parámetros | Prueba | Resultado |
 |---|---|---|---|---|---|
-| ANALOG (0) | EDIT 1–2, CHARACTER, MORPH, FILTER, TILT, LEVELS, SYNC, VOICE, VOICE 2 | onda, MORPH 28, TILT 39, FILTER 41, LEVELS 48, SYNCW 51, VOICE 45 | WAVE, DETUNE, MIX, NOISE, CUT, RES, DRIVE, INT, KTR+, TONE | `--selftest fase6`, sweep | Correcto; sin cambios |
-| PHASE (2) | EDIT 1–2, CHARACTER, MORPH, TILT, FILTER, VOICE, VOICE 2 | onda, MORPH, TILT, FILTER, VOICE | WAVE, WAVE2, DCW, ENV, DETUNE, LINE, SUB, FB, HARM, NOISE | `--selftest fase7`, sweep | Correcto; sin cambios |
+| ANALOG (0) | EDIT 1–2, CHARACTER, MORPH, FILTER, TILT, LEVELS, SYNC, VOICE, VOICE 2 | onda, MORPH 28, TILT 39, FILTER 41, LEVELS 48, SYNCW 51, VOICE 45 | WAVE, DETUNE, MIX, NOISE, CUT, RES, DRIVE, INT, KTR+, TONE | `--selftest fase6`, sweep, `--editaudit` | MORPH dibuja TILT y DETUNE (v3.4.56) |
+| PHASE (2) | EDIT 1–2, CHARACTER, MORPH, TILT, FILTER, VOICE, VOICE 2 | onda, MORPH, TILT, FILTER, VOICE | WAVE, WAVE2, DCW, ENV, DETUNE, LINE, SUB, FB, HARM, NOISE | `--selftest fase7`, sweep, `--editaudit` | MORPH dibuja TILT y DETUNE (v3.4.56) |
 | LOFI (3) | EDIT 1–2, CHARACTER, RETRIG, TILT, FILTER, VOICE, VOICE 2 | onda, RTRG 50, TILT, FILTER, VOICE | CHIP, WAVE, ALGO, VAR, MOTION, GRIT, BEND, LOOP, BITS+, RATE+ | `--selftest fase7`, sweep | Correcto; sin cambios |
 | VOICE (5) | EDIT 1–2, CHARACTER, TILT, FILTER, VOICE, VOICE 2 | onda, TILT, FILTER, VOICE | VOWEL, VOWEL2, TALK, SHIFT, BUZZ, BREATH, Q, RAND, F3+, ARTIC, NASAL | sweep + control_map | Correcto; sin cambios |
 | WHEEL (7) | EDIT 1–2, CHARACTER, TILT, FILTER, VOICE, VOICE 2 | onda, TILT, FILTER, VOICE | REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTOR, LEAK, ROTOR+, P.DCY | `--selftest fase7`, sweep | Correcto; sin cambios |
 | DRUM-X (10) | 15 páginas (arriba) | DXSND/DXIMG, TILT, FILTER, LEVELS, VOICE | P_E0..P_E7, dx_tone, dx_mot, SOUND cards, P_LN0..7, P_74, voz | `--selftest fase8`, `--selftest fase7`, `--editpages`, sweep | KIT 3 y X-MOD mejorados; 15 páginas conservadas |
-| NOISE (11) | EDIT 1–2, CHARACTER, TILT, FILTER, VOICE, VOICE 2 | onda, TILT, FILTER, VOICE | MODE, COLOR, FREQ, PEAK, TRK, DENSE, DRIFT, CRUSH, BAND, EVOL, HPF | `--selftest fase7`, sweep | Correcto; sin cambios |
-| FM6 (12) | EDIT 1–2, CHARACTER, OPERATOR, OP ENV, OPERATOR 2, TILT, FILTER, VOICE, VOICE 2 | onda, FMOP 23, FMENV 25, FMOP2 24, TILT, FILTER, VOICE | ALG, FB, MOD, RATIO, MEG, VMOD, DETUNE, SLOT, TONE, FOLD; tarjetas de operador | sweep + control_map | Correcto; sin cambios (motor 1 retirado sigue reservado) |
+| NOISE (11) | EDIT 1–2, CHARACTER, TILT, FILTER, VOICE, VOICE 2 | onda, TILT, FILTER, VOICE | MODE, COLOR, FREQ, PEAK, TRK, DENSE, DRIFT, CRUSH, BAND, EVOL, HPF | `--selftest fase7`, sweep, `--editaudit` | CHARACTER/HPF lee P_XCH en el gráfico (v3.4.56) |
+| FM6 (12) | EDIT 1–2, CHARACTER, OPERATOR, OP ENV, OPERATOR 2, TILT, FILTER, VOICE, VOICE 2 | onda, FMOP 23, FMENV 25, FMOP2 24, TILT, FILTER, VOICE | ALG, FB, MOD, RATIO, MEG, VMOD, DETUNE, SLOT, TONE, FOLD; tarjetas de operador | sweep + control_map, `--editaudit` | EDIT 1/2: barra por tarjeta (v3.4.56); motor 1 retirado sigue reservado |
 | WTABLE (14) | EDIT 1–2, CHARACTER, TILT, FILTER, PHASE, VOICE, VOICE 2 | onda, MORPH, TILT, FILTER, WTPHASE 43, VOICE | MORPH, DETUNE, UNI, SUB, CUT, RES, DRIVE, HARM, WARP, POSMOD, FOLD | `--selftest fase8`, sweep | Renovadas 1–3 y precisión Q8 POSMOD |
 | ADDTV (15) | EDIT 1–2, CHARACTER, TILT, FILTER, DRAW, DRAW 2, VOICE, VOICE 2 | onda, DRAW 42, TILT, FILTER, VOICE | SPECTR, TILT, DECAY, STRETCH, CUT, RES, DRIVE, SUB, EVOLVE, RULE, H1..H8 | `--addtv`, `--selftest fase8`, sweep | DRAW/DRAW 2 mejorados; fase viva probada |
 
@@ -213,6 +213,38 @@ nombre del enum `GR_*`.
 | VOICE | VOICE (glide/asignación) | VOICE(P37 0..3 def0), GLIDE(P38 0..127 def0), MODE(P41 0..1 def0), PRIO(P42 0..2 def0) | `--addtv` (fase viva/decay); sweep |
 | VOICE 2 | VOICE (glide/asignación) | M.STRT(P115 0..127 def0), N.RATE(P116 0..5 def5), VEL(P74 0..127 def0), ALLOC(P43 0..1 def0) | `--addtv` (fase viva/decay); sweep |
 
+
+## 3. Auditoría conductual EDIT de los diez motores (v3.4.56, 2026-12-18)
+
+Prueba nueva `tests/ui_render.c --editaudit` (también en `tests/run_tests.sh`): recorre todas las páginas
+`FAM_EDIT` visibles de los diez motores activos (0, 2, 3, 5, 7, 10, 11, 12, 14, 15), incluidos los controles
+de páginas no rediseñadas, y para cada mando con descriptor mueve el valor a mínimo/medio/máximo (o al rango
+físico con `F_PCTINV`) comparando el hash de la región panel/gráfico aislado de las tarjetas. Un mando cuyos
+tres valores no cambian el panel se reporta como `FAIL`. Clase: `[HOST]` x86-64 (mide píxeles dibujados, no
+audio ni la FM-1 física).
+
+**Resultado inicial**: 89 páginas EDIT y 295 mandos auditados, **11 sin respuesta** en 4 motores/páginas:
+- ANALOG MORPH: TILT, DETUNE (2).
+- PHASE MORPH: TILT, DETUNE (2).
+- NOISE CHARACTER: HPF (1). El gráfico leía `xamt(t->p, 2)` (`P_X2`) mientras el slot 3 de CHARACTER
+  escribe `P_XCH` (`P_MORPH`), que es el que ya lee el DSP de NOISE; ahora el gráfico lee `P_XCH`.
+- FM6 EDIT 1: MOD, RATIO (2); EDIT 2: MEG, VMOD, DETUNE, SLOT (4). El mapa de algoritmo solo resaltaba
+  operadores mientras `ui.hot_t` estaba activo y no dibujaba el valor de esos mandos; ahora EDIT 1/2
+  dibujan una barra por tarjeta debajo del mapa (misma columna que su tarjeta). SLOT sigue recargando el
+  patch por `fm6_poll` en el bucle principal.
+
+**Correcciones de gráfico** (solo `firmware/src/ui_graph.c`; sin tocar DSP, parámetros, presets ni páginas):
+- `graph_morph`: dos rieles con marca para TILT (`P_HARM`, bipolar centrado) y DETUNE (`P_DETUNE`, 0..127)
+  debajo del recorrido de MORPH, visibles en ANALOG y PHASE.
+- `graph_noise_tail`: HPF de CHARACTER lee `P_XCH`.
+- `graph_fm6`: barras de valor por tarjeta en EDIT 1 (`P_E0..P_E3`) y EDIT 2 (`P_E4..P_E7`).
+
+**Resultado final**: `ui_render --editaudit` → `editaudit: 89 paginas EDIT, 295 mandos en 10 motores, 0 sin respuesta`
+(EXIT 0, compilado con `-O1` y `-O0`); `--fase6`, `--selftest fase7`, `--selftest fase8` en verde; revisión
+visual de ANALOG MORPH, PHASE MORPH, NOISE CHAR y FM6 EDIT 1/2 en frames `--editpages` (marcas y barras
+dentro del panel, sin solapes). El barrido completo `ui_render` (lint, alineación, píxeles) se ejecuta en
+`host tests` de CI; la línea de base de píxeles se rebasa solo con los frames del runner para estos cambios
+de dibujo intencionales. No se verificó en la FM-1 física (no disponible; no se flasheó).
 
 ## 4. Estado de publicación
 

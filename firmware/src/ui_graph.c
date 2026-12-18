@@ -1386,6 +1386,14 @@ static __attribute__((noinline)) void graph_morph (const track_t *t, uint16_t gc
      * how far between the two waves this sound sits -- without another number to read. */
     cv_gauge(PANEL_X0 + 1, 82, PANEL_W - 2, 5, f, 255, T_RAISE, tint_acc(T_RAISE, 120));
     cv_rect(PANEL_X0 + (PANEL_W - 3) * f / 255, 79, 2, 11, T_ACCENT);
+    /* (AUDITORIA EDIT 2026-12-18) TILT y DETUNE tambien mueven el panel: dos rieles con su marca. */
+    {
+        int32_t tilt = clamp(p[P_HARM], -64, 63), det = p127(p[P_DETUNE]);
+        cv_rect(PANEL_X0 + 1, 101, PANEL_W - 2, 1, T_RAISE);
+        cv_rect(PANEL_X0 + (PANEL_W - 4) / 2 + tilt * ((PANEL_W - 8) / 2) / 64, 99, 4, 5, T_ACCENT);
+        cv_rect(PANEL_X0 + 1, 107, PANEL_W - 2, 1, T_RAISE);
+        cv_rect(PANEL_X0 + det * (PANEL_W - 4) / 127, 105, 4, 5, T_MID);
+    }
 }
 
 /* STEP page (a melodic track): a piano roll of the cursor's 16-step page. PR_ROWS semitone rows of PR_RH px,
@@ -3135,7 +3143,7 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
 {
     int32_t a = chr ? xamt(t->p, 0) : p127(t->p[P_E5]);      /* MOVE DENSE / CHAR BAND */
     int32_t amt = chr ? xamt(t->p, 1) : p127(t->p[P_E6]);    /* MOVE DRIFT / CHAR EVOL */
-    int32_t b = chr ? xamt(t->p, 2) : p127(t->p[P_E7]);      /* MOVE CRUSH / CHAR HPF */
+    int32_t b = chr ? p127(t->p[P_XCH]) : p127(t->p[P_E7]);  /* MOVE CRUSH / CHAR HPF */
     int32_t x0 = PANEL_X0 + 8, fl = 102, i, x;
     uint32_t h = 0x9E3779B9u * (uint32_t)(b + 3) ^ (uint32_t)a * 0x85EBCA6Bu;
 
@@ -4111,6 +4119,21 @@ static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, ui
         for (nm[10] = 0; k && nm[k - 1] == ' '; k--)
             nm[k - 1] = 0;
         cv_text_r(228, 4 - GOY, &AF_S, nm, T_TEXT, T_SURF);
+    }
+    if (cur_page()->id[0] == P_E0 || cur_page()->id[0] == P_E4) {
+        /* (AUDITORIA EDIT 2026-12-18) las cuatro tarjetas de EDIT 1/2: una barra bajo cada una. */
+        for (k = 0; k < 4u; k++) {
+            int16_t *vp = 0;
+            const param_desc_t *d = page_desc(cur_page(), k, &vp);
+            int32_t v, w;
+            if (!d || !vp || d->max <= d->min)
+                continue;
+            v = clamp(*vp, d->min, d->max);
+            w = (v - d->min) * 42 / (d->max - d->min);
+            cv_rect(PANEL_X0 + (int32_t)k * 59, 106, 42, 2, T_RAISE);
+            if (w > 0)
+                cv_rect(PANEL_X0 + (int32_t)k * 59, 106, w, 2, T_ACCENT);
+        }
     }
     FM6_CHART_HOOK(FMH_END, alg, 0);
 }
