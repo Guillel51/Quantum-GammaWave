@@ -196,7 +196,7 @@ check("sys_x0 = (int16_t)(x0 + 1)" in being and "sys_y1 = " in being,
       "the clip's square is the bay the frame was drawn in, not a constant of the body")
 deep = body(being, "gw_viz_deep")
 vizbody = body(graph, "graph_home_viz")
-check("gw_viz_deep(ui_viz_q)" in vizbody, "the visualizer draws the deep field")
+check("gw_viz_deep(ui_viz_q, top_y)" in vizbody, "the visualizer draws the deep field, clipped to its band")
 check("gw_viz_deep" in vizbody and "gw_note_particles" not in vizbody,
       "the deep field is the visualizer's own drawing, with no spark pool over it")
 check("cv_text" not in deep and "cv_rrect" not in deep,
