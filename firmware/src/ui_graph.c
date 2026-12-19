@@ -5026,36 +5026,10 @@ static void engine_sound_row(int32_t y)
  * heat below, in every palette and in every style; GREY and MONO get a neutral bevel because both tokens are
  * neutral there, and MONO is skipped outright: a black-and-white page has no heat, and its contrast belongs
  * to the data. */
-static __attribute__((noinline)) void graph_heat(void)
-{
-    /* Two separate ramps, not one wash: the shade the bezel casts (the top tenth), the panel's own colour
-     * untouched through the middle, and the Solar Heat glow (the bottom quarter, six steps to 15 %). The first
-     * attempt tinted the whole area and every list turned sepia, which cost the dim rows their contrast; the
-     * second left hard bands where the glow began, which read as a stripe across the panel. Keeping the middle
-     * untouched is also the cheapest: nine fills, and the screens whose data sits in the middle keep the tone
-     * they were drawn on. */
-    int32_t k, h = graph_h(), y0 = 2, y1 = h - 2, span = y1 - y0;
-    if (ux.bw || span < 24)
-        return;
-    /* (3.3.40) the foot glow moved to graph_ground_ramp in 7.4 and two ux_mix() calls plus their stores stayed
-     * here being thrown away ((void)warm, (void)top): dead work on every page draw, and its code in the image. */
-    /* (3.3.40) the shade under the bezel on a black palette: T_SURF -> T_BG is 0 -> 0 there, so THERMAL and the two
-     * black themes opened on a flat black strip where every other palette shows the bezel's cast. The shade walks
-     * toward the THEME instead, which is the same three steps of the same law, just on a ground that has no room
-     * below it. */
-    {
-        uint16_t shade = T_BG == 0x0000u ? T_THEME : T_BG;
-        for (k = 0; k < 3; k++) {                  /* under the bezel: -18 .. -6 */
-            int32_t a = y0 + k * span * 4 / 100, b = y0 + (k + 1) * span * 4 / 100;
-            cv_rect(7, a, 226, b - a, surf_tint( shade, 18 - k * 6));
-        }
-    }
-    /* (7.4) ONE RAMP, NOT TWO. The foot glow that used to end here is gone: graph_ground_ramp() runs from under the
-     * bezel to the panel's own floor, so each page carries a single gradient -- the console's -- instead of a ramp
-     * that stopped short of another one below it. The ramp's own warm and top are graph_ground_ramp's. */
-}
-
-/* (3.7) THE SEQUENCER'S GROUND. graph_heat() already gives every page the bezel's shade at the top and the
+/* (v3.4.68) graph_heat() retired. It painted a second, darker shade over the top 12 % of graph_ground_ramp(),
+ * which already starts dark at row 0; it hid the theme's gradient and its code sat in the tightest module (graph,
+ * 114 B of margin). One ground per page now, and the module has room for the next change. */
+/* (3.7) THE SEQUENCER'S GROUND. The shared ramp gives every page the bezel's shade at the top and the
  * Solar Heat glow at its foot; what the panels lacked was the ramp between the two, the one HOME's views
  * (hv_grad) and FX > BUSES' blocks (fxb_grad) are drawn on. It is the shared primitive -- ux_ground_bands,
  * ten bands of the same law, solid rather than dithered -- clipped to the rows between the bezel and the
@@ -6735,7 +6709,9 @@ static __attribute__((noinline)) void draw_graph(void)
     cv_plate_flat = 1;                               /* (FASE 3) flat: this panel paints its own ground below */
     cv_rrect(3, 0, 234, graph_h(), 5, T_SURF, T_BG);   /* the panel (MENU > LARGE: the strip) */
     cv_plate_flat = 0;
-    graph_heat();                                    /* (5.1) the Solar Heat ground, as HOME draws it */
+    /* (v3.4.68) ONE GROUND, NOT TWO. graph_heat() drew a second shade over the top 12 % of the ramp; since
+     * v3.4.13 graph_ground_ramp() already starts at row 0 and darkens there, so the shade only hid the theme's
+     * gradient and cost graph XIP, whose margin was 114 B. The ramp is the page's ground now. */
     /* (FASE 6) THE RAMP, ON EVERY PAGE. graph_heat() gave each panel the bezel's shade at the top and the
      * Solar Heat glow at its foot and left the middle untouched, so only HOME's views and (3.7) the
      * sequencer had a gradient running the whole height: the rest read as a flat plate with two edges lit.

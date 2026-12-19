@@ -1450,7 +1450,12 @@ static void ux_ground_ramp(int32_t x, int32_t y, int32_t w, int32_t h, int32_t n
  * last fifth back to T_BG, so the ramp lands on the page's colour at the foot instead of stopping above it. */
 static uint16_t ground_col(int32_t row, int32_t total)
 {
-    uint16_t from = ux_mix(T_SURF, T_BG, 30), to = ux_mix(T_SURF, ux_mix(T_ACCENT, T_TEXT, 18), ux_luma(T_SURF) > 150 ? 10 : 30);
+    /* (v3.4.68) THE THEME LEADS THE FOOT. The shared ground mixed SURF toward ACCENT (and TEXT), so QUANTUM's
+     * body ended in a near-black plate and every page read flatter than its own palette. The foot now heads for
+     * the palette's signature colour, with ACCENT as a minority: gold under QUANTUM, oxide under OXIDE, the same
+     * law everywhere. The top starts two steps lighter, so the gradient shows from the first row instead of
+     * spending its top third at T_BG. Text sits on panels, not on this ground; contrast is unchanged. */
+    uint16_t from = ux_mix(T_SURF, T_BG, 22), to = ux_mix(T_SURF, ux_mix(T_THEME, T_ACCENT, 40), ux_luma(T_SURF) > 150 ? 14 : 36);
     if (T_BG == 0x0000u && !ux.bw && !ux.mono) {     /* (3.3.40) on black the two ends would both be black */
         from = ux_mix(from, T_THEME, 16);
         to = ux_mix(to, ux_mix(T_THEME, T_ACCENT, 45), 30);
