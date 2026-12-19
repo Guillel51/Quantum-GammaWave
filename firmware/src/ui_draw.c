@@ -418,7 +418,10 @@ static __attribute__((noinline)) void draw_head(void)
     metro_x = -1;
     load_drawn = (uint8_t)head_load();                 /* (F4, #106) the whole band is about to be painted */
     cv_begin(240, H_HEAD, T_BG);
-    cv_bevel(0, 0, 240, H_HEAD, ux_mix(T_BG, T_THEME, 24), ux_mix(T_BG, T_SURF, 72));   /* (FASE 5) lit lip, shaded foot */
+    /* (v3.4.66) NO LIT LIP ON ROW 0. The theme mix drew a one-pixel line across the very top of every screen; the
+     * owner read it as a gap above the page. The header now starts on its own background and keeps only the
+     * shaded foot, so the first row belongs to the page. */
+    cv_bevel(0, 0, 240, H_HEAD, T_BG, ux_mix(T_BG, T_SURF, 72));
     cv_icon_mid(HEAD_TRK_X, HEAD_CY, 16, trk_icon(song.sel, 1), T_ACCENT, T_BG);
     draw_rec_mark(HEAD_REC_X, T_BG);
     if (centre) {

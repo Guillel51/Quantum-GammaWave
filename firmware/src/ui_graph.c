@@ -3068,8 +3068,13 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
      * surface is filled down to 88 %, and three guide rules and an axis give the eye a floor: the same response,
      * read lower, with the four cards and the header untouched. */
     int32_t top = graph_ht * 30 / 100, bot = graph_ht * 84 / 100, base = graph_ht * 88 / 100, k, x;
-    uint16_t bed = ux_mix(T_BG, T_SURF, 46), bline = ux_mix(T_BG, T_TEXT, 30);
-    cv_rect(x0 - 12, top - 2, w + 24, base - top + 8, bed);
+    /* (v3.4.66) NO BLACK BED, AND THE PICTURE IN THE MIDDLE. The solid T_SURF/T_BG box read as a black rectangle
+     * pasted on the page in QUANTUM and NIGHT. The shared ground ramp now runs under the response, and the block is
+     * shifted by the rows that separate its centre from the panel's, so it sits in the middle of the graph area. */
+    int32_t oy = ((int32_t)graph_h() - (base - top)) / 2 - top;
+    uint16_t bline = ux_mix(T_BG, T_TEXT, 30);
+    top += oy, bot += oy, base += oy;
+    pg_ground(oy, graph_ht - 4, c, 52);                   /* the theme's tone, not a black floor */
     /* (FASE 6) KTR+ and TONE on the actual filter response. Three keyboard slices (-2..+2 octaves) show KTR moving
      * the cutoff with pitch; TONE is the one-pole high shelf analog_character() adds, so the right side rises
      * smoothly with the knob. The slices are offset in perspective and the front one is filled: surface, depth and
@@ -3079,7 +3084,7 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
         int32_t uc = 40 + clamp(cut + shift, 0, 127) * 820 / 127;
         int32_t dx = (k - 1) * 6, dy = (k - 1) * 4, py = bot;
         uint16_t ink = k == 1 ? c : surf_tint( c, 62);
-        uint16_t fill = ux_mix(bed, c, 16);
+        uint16_t fill = ux_mix(c, T_BG, 62);                  /* the trace's own tone at ~38 %, over the ground */
         for (x = 0; x <= w; x++) {
             int32_t u = x * 1000 / w, g = flt_mag(type, u, uc, res, drv);
             g = clamp(g * (256 + tone * u / 1000) / 256, 0, 1180);
