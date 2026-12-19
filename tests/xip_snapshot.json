@@ -12,9 +12,9 @@
   ".ram_text": 3792,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39289,
+  ".strtab": 39291,
   ".symtab": 56560,
-  ".text": 577704,
+  ".text": 577440,
   "NULL": 0
  },
  "symbols": {
@@ -378,23 +378,15 @@
    "kind": "OBJECT",
    "size": 216
   },
-  "AI12_OFF": {
-   "kind": "OBJECT",
-   "size": 216
-  },
   "AI16_DATA_B": {
    "kind": "OBJECT",
    "size": 1955
   },
-  "AI16_IDX": {
+  "AI16_IDS": {
    "kind": "OBJECT",
-   "size": 139
+   "size": 33
   },
   "AI16_INK": {
-   "kind": "OBJECT",
-   "size": 64
-  },
-  "AI16_OFF": {
    "kind": "OBJECT",
    "size": 64
   },
@@ -402,21 +394,25 @@
    "kind": "OBJECT",
    "size": 223
   },
-  "AI24_IDX": {
+  "AI24_IDS": {
    "kind": "OBJECT",
-   "size": 139
+   "size": 4
   },
   "AI24_INK": {
    "kind": "OBJECT",
    "size": 12
   },
-  "AI24_OFF": {
-   "kind": "OBJECT",
-   "size": 6
-  },
   "AI_HC": {
    "kind": "OBJECT",
    "size": 55
+  },
+  "AI_OFF_HI": {
+   "kind": "OBJECT",
+   "size": 72
+  },
+  "AI_OFF_LO": {
+   "kind": "OBJECT",
+   "size": 143
   },
   "ANALOG_CH": {
    "kind": "OBJECT",
@@ -3304,11 +3300,11 @@
   },
   "cv_icon_bands": {
    "kind": "FUNC",
-   "size": 348
+   "size": 326
   },
   "cv_icon_card": {
    "kind": "FUNC",
-   "size": 242
+   "size": 238
   },
   "cv_icon_eng": {
    "kind": "FUNC",
@@ -3324,7 +3320,7 @@
   },
   "cv_icon_on": {
    "kind": "FUNC",
-   "size": 328
+   "size": 308
   },
   "cv_ink": {
    "kind": "OBJECT",
@@ -3720,7 +3716,7 @@
   },
   "draw_column_tall": {
    "kind": "FUNC",
-   "size": 742
+   "size": 752
   },
   "draw_columns": {
    "kind": "FUNC",
@@ -3828,7 +3824,7 @@
   },
   "draw_head": {
    "kind": "FUNC",
-   "size": 2096
+   "size": 2100
   },
   "draw_head.load_drawn": {
    "kind": "OBJECT",
@@ -7464,7 +7460,7 @@
   },
   "icon_cell": {
    "kind": "FUNC",
-   "size": 70
+   "size": 82
   },
   "icon_for_label": {
    "kind": "FUNC",
@@ -7473,6 +7469,10 @@
   "icon_ink": {
    "kind": "FUNC",
    "size": 154
+  },
+  "icon_off": {
+   "kind": "FUNC",
+   "size": 58
   },
   "icon_spark": {
    "kind": "FUNC",
@@ -13012,9 +13012,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "FASE 2/9 (2026-12-19): .bss 88480 -> 87776 (-704 B) y .text 577880 -> 577704 (-176 B); XIP libre 3726 -> 3902 B y RAM libre 8928 -> 9632 B; imagen 580580 -> 580404 B. 194 B bajo el ideal 4096 se aceptan con la medicion del run 50469104028; caps, pisos y reservas sin mover.",
-  "free": 3902,
+  "accepted_below_ideal": null,
+  "free": 4166,
   "ideal": 4096,
-  "under_ideal": 194
+  "under_ideal": 0
  }
 }
