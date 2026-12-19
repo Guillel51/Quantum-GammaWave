@@ -53,11 +53,7 @@ TABLES = [("FM6_ROMBANK", "LZ4_FM6"),
           # window had then; v3.3.24's DM_PAT move left 17 664 B there, so the copy fits with 8 744 to spare over
           # the 4 096 floor, and the face gives 432 B of XIP back. Appended LAST so every blob before it keeps the
           # offset it already had in LZ4_TAB_BLOB.
-          ("AF_S_DATA", "LZ4_AFS"),
-          # (FASE 5/9) the generator's 49 genres: 2 548 B of pure numbers once the dead `name` pointer left the
-          # struct (the names move to GENRE_NAME[], 49 words of XIP). Expanded into .bss at boot; gen_make() only
-          # reads it from the main loop. Appended LAST so every blob before it keeps its offset in LZ4_TAB_BLOB.
-          ("GENRE", "LZ4_GENRE")]
+          ("AF_S_DATA", "LZ4_AFS")]
 
 
 def sections(obj):

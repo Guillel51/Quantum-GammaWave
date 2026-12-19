@@ -61,7 +61,6 @@ static void vdead_init(void)
 /* who owns a pool slot: 0 = nobody, p + 1 = part p's window (VDEAD is nobody's, always) */
 static uint8_t vown[VPOOLN];
 /* power-on: every part gets its own window of NVOICE slots (or VPOOLN / NPART when the pool is smaller) */
-void lz4_tables_init(void);                             /* lz4_tab.c: the packed tables, expanded once */
 void voices_boot(void)
 {
     uint32_t p, i, share;
