@@ -235,8 +235,14 @@ jobs:
           # con los 7 537 pixeles identicos; el mismo LTO mueve engines de 28 250 a 28 260 B
           # (28 260 / 28 300, +852 contra el baseline 27 408): se declara engines=852, sin
           # mover ningun cap ni piso. Medido en el ELF AC791N del run 50275114384 (commit 91183e6a).
+          # (v3.4.58 FX/SEQ/HOME) XIP 3916 DECLARADO: los dibujos compactos que responden a los
+          # mandos de FX/SEQ/HOME dejan 2 332 B libres contra el baseline 6 248 (gasto 3 916).
+          # Ya se recortaron 668 B respecto del primer intento (1 664 libres): el gate y los caps
+          # de modulo pasan (graph 116 690 / 117 000, core 60 192 / 60 400, ui 132 734 / 132 800),
+          # reach 8 248 B sobre 8 192 y ningun cap ni piso se movio. Medido en el ELF AC791N del
+          # run 50439021325 (commit eaf83fe7).
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=3408 --allow-growth "fx + slicer=16" \
+            --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
             --allow-growth "graph (the pages)=780" --allow-growth "core + unattributed=12" \
             --allow-growth "engines=852" --allow-growth "voice + mod=40" \
             --allow-growth "ui (the rest)=210"

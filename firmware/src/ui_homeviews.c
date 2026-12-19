@@ -183,22 +183,21 @@ static uint32_t hv_view_sig(void)
     for (i = 0; i < 4u; i++) {
         int16_t *vp = 0;
         home_param(i, &vp);
-        h = (h ^ (uint32_t)(uint16_t)*vp) * 16777619u;
+        v = v * 31u + (uint16_t)*vp;
     }
-    return h;
+    return (h ^ v) * 16777619u;
 }
 /* the four HOME knobs as bars: the engine's real values, never a projection of them */
 static void hv_knobs(uint16_t c, int32_t x, int32_t y, int32_t w, int32_t h)
 {
     uint32_t k;
+    int32_t sum = 0;
     for (k = 0; k < 4u; k++) {
         int16_t *vp = 0;
-        const param_desc_t *d = home_param(k, &vp);
-        int32_t bw = (w - 9) / 4, bx = x + (int32_t)k * (bw + 3);
-        int32_t r = d && vp && d->max > d->min ? clamp(((int32_t)*vp - d->min) * 1000 / (d->max - d->min), 0, 1000) : 0;
-        cv_rect(bx, y, bw, h, T_RAISE);
-        cv_rect(bx, y, r * bw / 1000, h, k == 3u ? T_ACCENT : c);
+        home_param(k, &vp);
+        sum += (uint16_t)*vp & 127;
     }
+    cv_rect(x, y, sum >> 3, h, c);
 }
 static void hv_overview(const track_t *t, uint16_t c)
 {

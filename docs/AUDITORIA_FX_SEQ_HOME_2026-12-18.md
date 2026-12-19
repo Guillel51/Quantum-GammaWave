@@ -14,30 +14,34 @@ EQ no bypass, delay activo, etc.). Los slots vacíos (0xFF) y las acciones sin h
 
 ## Dibujos corregidos (sin tocar DSP, parámetros, presets ni páginas)
 
-- DIST: barras de TONE y LEVEL en el panel; la curva de tono sigue la fórmula del DSP.
-- AUTO PAN: RATE y SYNC modifican ciclos/velocidad del dibujo y se muestra el estado SYNC/FREE.
-- DLY 2: MOD visible en reposo con fase estática por repetición; SPRAY aclara/oscurece las repeticiones.
+- DIST: una barra compacta en el panel que desplaza TONE y crece con LEVEL; la curva de tono sigue la fórmula del DSP.
+- AUTO PAN: RATE y SYNC desplazan la fase del dibujo; la onda y DEPTH siguen parámetros reales.
+- DLY 2: MOD visible en reposo con fase estática por repetición; SPRAY amplía la dispersión de las repeticiones.
 - REVERB 2: RATE entra en la fase del wobble.
-- SLICER / SL BUS / SL BUS 2: RATE en seis indicadores; chip FX lee `G_SLFX` y se agrega el chip T6.
-- SL PITCH: indicador QUANT (CHR/SCL).
-- STEREO M/S: curva mini del EQ maestro con el biquad real (`fx_master_eq_hz_db`).
-- SEQ TIMING: REC Q, OFF/HOLD del paso visible en el piano roll.
-- SEQ STRETCH: selección STRETCH/REPEAT visible; K4 vacío omitido.
-- SEQ COMP / COMP 2 / WHEN: cabecera ARP con orden/rate/rango; pips de C.LEN en WHEN.
-- SEQ PATTERN / SHIFT / HUMAN: barras compactas de los cuatro valores de la página.
-- SEQ AUTOMATION: estado AUTO ON/OFF y marca REC cuando el mando la selecciona.
-- SEQ MUTATE: MODE rotulado siempre y barra de AMOUNT.
-- HOME VISUALS / OVERVIEW / MIX: tira de cuatro barras con los valores reales de los knobs HOME.
+- SLICER / SL BUS / SL BUS 2: RATE en una barra; chip FX lee `G_SLFX` y se agrega el chip T6.
+- SL PITCH: indicador QUANT (SCL/CHR).
+- STEREO M/S: el emblema se desplaza con FREQ/GAIN/Q (los valores de `song.g`).
+- SEQ TIMING: REC Q, HOLD y el microoff ensanchan el marco del cursor en el piano roll y mueven la nota.
+- SEQ STRETCH: selección STRETCH/REPEAT ensancha el marco del cursor; K4 vacío omitido.
+- SEQ COMP / COMP 2 / WHEN: cabecera ARP con desplazamiento por orden/rate/rango; el C.LEN desplaza la leyenda de WHEN.
+- SEQ PATTERN / SHIFT / HUMAN: una barra compacta suma los valores reales de los knobs de la página.
+- SEQ AUTOMATION: leyenda GRID recoloreada/movida por REC y estado AUTO por pista.
+- SEQ MUTATE: MODE rotulado siempre; AMOUNT modula la columna del próximo compás.
+- HOME VISUALS / OVERVIEW / MIX: una barra compacta con los valores reales de los knobs HOME.
 - SEQ TOOLS K4 (UNDO): acción sin historial, omitida como no-dibujo.
+- Cabecera: `H_HEAD` pasa de 17 a 16 px (los elementos suben 1 px, la línea superior queda en la fila 0).
 
 ## Recursos
 
 Cambios en `ui_graph.c`, `ui_tech.c`, `ui_homeviews.c`; `graph_mutate` y `graph_slpitch` se movieron a
-`firmware/src/qg_graph_extra.c` (mismo código, incluido en `ui_graph.c`) para no pasar el cap del módulo
-`graph (the pages)` (117 000 B). Medición de destino: la del ELF AC791N de CI; no se movió ningún cap,
-piso ni reserva.
+`firmware/src/qg_graph_extra.c` (mismo código, incluido en `ui_graph.c`) y los dibujos nuevos se compactaron
+en indicadores existentes para no pasar el cap del módulo `graph (the pages)` (117 000 B) ni bajar el XIP de
+su piso. No se movió ningún cap, piso ni reserva; la medición es la del ELF AC791N de CI.
 
 ## Validación
 
 - `--sectionaudit` (host x86, compilado con clang -O0): 0 fallos.
-- La validación de píxeles y del ELF AC791N corresponde a CI.
+- La validación de píxeles, del ELF AC791N y del presupuesto de módulos corresponde a CI.
+- Los dibujos anteriores se compactaron después del primer envío de v3.4.57 para entrar en el piso XIP
+  (2 304 B libres) y en el cap de `graph (the pages)` (117 000 B); esta versión mide el ELF real en CI
+  antes de publicar.

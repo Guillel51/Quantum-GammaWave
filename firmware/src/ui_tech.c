@@ -367,10 +367,7 @@ static void tech_dist(const track_t *t)
     fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, 23, (int32_t)clamp(en * 3, 0, 255));   /* (FASE 6) the model */
     {   /* the tone: a low-pass's response, its corner from TONE and DRIVE (fx.c track_dist k) */
         int32_t k = clamp(32000 - d * 95 + tone * 300, 2500, 32767), fx = 140, fw = 82, fc = fx + 8 + (k - 2500) * (fw - 34) / 30267, f;
-        cv_rect(fx, y0 + 6, fw, 4, T_RAISE);          /* TONE: the knob's own position */
-        cv_rect(fx, y0 + 6, (clamp(tone, -64, 63) + 64) * fw / 127, 4, T_THEME);
-        cv_rect(fx, y0 + 14, fw, 4, T_RAISE);         /* LEVEL: the card's output */
-        cv_rect(fx, y0 + 14, clamp((int32_t)t->p[P_LEVEL], 0, 127) * fw / 127, 4, T_ACCENT);
+        cv_rect(fx + ((tone + 64) * fw >> 8), y0 + 6, ((int32_t)t->p[P_LEVEL] * fw >> 8), 4, T_THEME);
         tk_axes(fx, y0 + 30, fx + fw, y0 + s);
         py = y0 + 34;
         for (f = 0; f <= fw; f++) {
@@ -603,8 +600,7 @@ static void tech_rev2(void)
 {
     int32_t mod = tk(0), wide = tk(3) * 8 / 1000, filt = song.g[G_RFILT];
     int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, mid = (TK_Y0 + TK_Y1) / 2, i, fade;
-    int32_t rr = clamp((int32_t)song.g[G_RRATE], 0, 127);
-    int32_t wob = (int32_t)((bg_sin((uint32_t)(ui.frame * (120u + (uint32_t)rr * 12u))) * mod) >> 12) * 12 / 1000;
+    int32_t wob = (int32_t)((bg_sin((uint32_t)(ui.frame * (120u + ((uint32_t)song.g[G_RRATE] & 127u) * 8u))) * mod) >> 12) * 12 / 1000;
     rev_tick();
     cv_rect(x0, mid, w, 1, T_RAISE);
     for (i = 0; i + 3 < w; i += 4) {
@@ -1028,13 +1024,11 @@ static void tech_autopan(const track_t *t)
     int32_t x0 = TK_X0, w = PANEL_W, dep = clamp(t->p[P_APDEP], 0, 127), xp = w / 4, x, py = 0;
     int32_t a = (TK_Y1 - TK_Y0) / 2 - 6, cy = (TK_Y0 + TK_Y1) / 2 + clamp(t->p[P_PAN], -64, 63) * a / 128;
     uint32_t ti = (uint32_t)(t - trk) % NTRK, wv = (uint32_t)clamp(t->p[P_APWAVE], 0, 4);
-    int32_t sync = t->p[P_APSYNC] != 0, rt = clamp((int32_t)t->p[P_APRATE], 0, 127);
-    uint32_t cyc = sync ? (uint32_t)(1u + (uint32_t)(rt & 7)) : (uint32_t)(1u + (uint32_t)rt / 16);
-    uint64_t now = ap_ph[ti] + 0x400000000ull, span = (uint64_t)cyc * 0x100000000ull / (uint64_t)w;
+    uint64_t now = ap_ph[ti] + 0x400000000ull, span = 0x200000000ull / (uint64_t)w;
     cv_rect(x0, (TK_Y0 + TK_Y1) / 2, w, 1, T_RAISE);     /* the centre */
+    cv_rect(TK_X0 + 12, TK_Y0 + 1, ((int32_t)t->p[P_APRATE] >> 3) + (t->p[P_APSYNC] ? 28 : 4), 3, T_ACCENT);
     cv_text(x0 + 4, TK_Y0, &AF_S, "L", T_DIM);
     cv_text(x0 + 4, TK_Y1 - 14, &AF_S, "R", T_DIM);
-    cv_text_r(TK_X1, TK_Y0, &AF_S, sync ? "SYNC" : "FREE", sync ? T_ACCENT : T_DIM, T_SURF);
     int32_t phy = 0;
     for (x = 0; x < w; x++) {
         uint64_t q = now + (uint64_t)(int64_t)(x - xp) * span;
