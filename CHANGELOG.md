@@ -1,3 +1,7 @@
+## v3.4.60 — FASE 2/9 — RAM y memoria: .bss 88480 -> 87776 B (-704) y RAM libre 8928 -> 9632 B en AC791N; .text -176 B e imagen 580580 -> 580404 B (XIP libre 3726 -> 3902 B), huecos 315 -> 269 B. cv_rowv pasa a bitset (240 -> 30 B), lcd_fillbuf a 128 px (480 -> 256 B) y el chunk de backup usa main_scratch (256 -> 0 B). POOL y LOWBUF intactos; sin mover caps, pisos ni reservas. Intentos step_t bitfields y quitar proj_drop_fm6 medidos y revertidos por XIP (+1622/+166 B). HOST: ui_render --sectionaudit, backup_test y lcd_st7789_test con ASan/UBSan, project_test; target AC791N run 50469104028 success.
+
+FASE 2/9 — RAM y memoria: .bss 88480 -> 87776 B (-704) y RAM libre 8928 -> 9632 B en AC791N; .text -176 B e imagen 580580 -> 580404 B (XIP libre 3726 -> 3902 B), huecos 315 -> 269 B. cv_rowv pasa a bitset (240 -> 30 B), lcd_fillbuf a 128 px (480 -> 256 B) y el chunk de backup usa main_scratch (256 -> 0 B). POOL y LOWBUF intactos; sin mover caps, pisos ni reservas. Intentos step_t bitfields y quitar proj_drop_fm6 medidos y revertidos por XIP (+1622/+166 B). HOST: ui_render --sectionaudit, backup_test y lcd_st7789_test con ASan/UBSan, project_test; target AC791N run 50469104028 success.
+
 ## v3.4.59 — FASE 1/9: XIP -700 B y REACH +80 B en AC791N; tablas de iconos y arquetipos de bajo compactadas, curva EQ compartida
 
 FASE 1/9: XIP -700 B y REACH +80 B en AC791N; tablas de iconos y arquetipos de bajo compactadas, curva EQ compartida
