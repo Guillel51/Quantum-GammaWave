@@ -5709,7 +5709,7 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
             cv_rrect(4, 26, 232, 176, 6, vsf, vbg);
 
         /* (3.5) the deep field, before anything is measured: the bodies the scope sits in front of */
-        gw_viz_deep(ui_viz_q);
+        gw_viz_deep(ui_viz_q, top_y);
 
         /* A single quiet frame: header, a scope field, then the spectrum floor. */
         if (!pass) {

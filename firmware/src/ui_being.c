@@ -1704,8 +1704,10 @@ static __attribute__((noinline)) void gw_deep_body(int32_t cx, int32_t cy, int32
  * lane biting into the lit side, and twelve stars with their own twinkle. All from tables -- no trigonometry,
  * no allocation, one pset per element -- and every tone is mixed out of the page's own background, so the
  * measured data still leads. It sits before the bodies and the trace, so the scope is in front of it. */
-static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int32_t sway, int32_t wave_x, int32_t wave_age)
+static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int32_t sway, int32_t wave_x, int32_t wave_age,
+                         int32_t top)
 {
+    int32_t bot = top + 88;
     static const uint8_t SX[12] = {22, 47, 63, 79, 96, 108, 121, 139, 154, 171, 188, 206};
     static const uint8_t SY[12] = {149, 138, 130, 121, 110, 103, 96, 87, 78, 70, 63, 54};
     /* (FASE 2) A SECOND RING OF STARS, smaller and dimmer, behind the first: the sky had twelve dots at one
@@ -1720,6 +1722,8 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
         for (gy = -8; gy <= 8; gy++) {
             int32_t ay = gy < 0 ? -gy : gy;
             int32_t half = 26 - ay * 3;
+            if (gcy + gy < top || gcy + gy >= bot)
+                continue;
             /* (FASE 9) the row takes one colour: the mix and the ramp were per pixel and depend only on ay */
             cv_rect(112 - half, gcy + gy, 2 * half + 1, 1, bg_tone_mix(page, bg_col(110), 5 + (8 - ay) * 2));
         }
@@ -1732,6 +1736,8 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
     for (x = 5; x < 234; x += 2) {                    /* the band: two px wide, thicker at the bulge */
         int32_t y = 160 - (x * 118) / 236 + sway;
         int32_t d = x > 112 ? x - 112 : 112 - x;
+        if (y + 5 < top || y - 5 >= bot)                /* the column's pixels all outside this pass's band */
+            continue;
         int32_t t = 2 + (d < 104 ? 4 * (104 - d) / 104 : 0);
         /* (FASE 2) THE LOCALISED WAVE. Touching one of the two foreground worlds sends a front along the band
          * from that x: the core and the halo lift for a few pixels as it passes and nothing else on the sky
@@ -1783,6 +1789,8 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
             int32_t dy = (int32_t)((h >> 13) % 9u) - 4;
             int32_t px = 5 + (bx + (int32_t)((fm1_ms / 16u) * (uint32_t)sp / 30u)) % 229;
             int32_t py = 160 - (px * 118) / 236 + sway + dy;
+            if (py < top || py >= bot)
+                continue;
             int32_t d = px > 112 ? px - 112 : 112 - px;
             int32_t to = 20 + (int32_t)((h >> 19) % 30u) + (d < 90 ? (90 - d) / 6 : 0);
             cv_pset(px, py, bg_tone_mix(page, bg_col(120 + (int32_t)((h >> 7) % 60u)), to));
@@ -1792,6 +1800,8 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
     }
     for (j = 0; j < 18; j++) {                        /* (FASE 2) the far ring: dim, small, its own slow twinkle */
         int32_t tw = (int32_t)((bg_sin(fm1_ms + (uint32_t)j * 2311u + 9000u) + 32768) >> 15);   /* 0..1 */
+        if (FY[j] + sway / 2 < top || FY[j] + sway / 2 >= bot)
+            continue;
         cv_pset(FX[j], FY[j] + sway / 2, bg_tone_mix(page, bg_col(150 + tw * 70), 34 + tw * 14));
     }
     /* (FASE 2) THREE NEBULAE in the band's own shoulder: dithered light, no clock, so the sky has clouds as
@@ -1799,6 +1809,8 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
     for (j = 0; j < 3; j++) {
         static const uint8_t NX[3] = {58, 118, 186};
         int32_t nx = NX[j], ny = 160 - (nx * 118) / 236 + sway + (j == 1 ? -4 : 3), k;
+        if (ny + 1 < top || ny - 1 >= bot)
+            continue;
         for (k = 0; k < 3; k++) {
             cv_pset(nx - 2 + k, ny, bg_tone_mix(page, bg_col(170), 30 + k * 8));
             cv_pset(nx - 1 + k, ny - 1, bg_tone_mix(page, bg_col(120), 22 + k * 6));
@@ -1807,6 +1819,8 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
     }
     for (j = 0; j < 12; j++) {                        /* twelve stars, each with its own twinkle */
         int32_t tw = (int32_t)((bg_sin(fm1_ms * 2u + (uint32_t)j * 4369u) + 32768) >> 14);   /* 0..4 */
+        if (SY[j] + sway < top || SY[j] + sway >= bot)
+            continue;
         cv_pset(SX[j], SY[j] + sway, bg_tone_mix(page, bg_col(190 + tw * 16), 44 + tw * 6));
         if (tw >= 3)
             cv_pset(SX[j] + 1, SY[j] + sway, bg_tone_mix(page, bg_col(150), 30));
@@ -1947,11 +1961,12 @@ double vprof[6], vprof_n;
 #else
 #define VPROF_T(i, expr) expr
 #endif
-static __attribute__((noinline)) void gw_viz_deep(uint32_t q)
+static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
 {
 #ifdef VIZ_PROF
     vprof_n += 1.0;
 #endif
+    int32_t bot = top + 88;
     uint16_t page = cv_bg;
     int32_t sway = q >= 2u ? 0 : (int32_t)(bg_sin(fm1_ms * 2u) >> 14);      /* +-2 px, one 32 s tide */
     int32_t g = (int32_t)((bg_sin(fm1_ms * 3u) + 32768) >> 12);           /* 0..16: the field's own light */
@@ -1968,11 +1983,12 @@ static __attribute__((noinline)) void gw_viz_deep(uint32_t q)
                  a1 = vzb_t[1] && ui.frame - vzb_t[1] < 26u ? ui.frame - vzb_t[1] : 0u;
         if (vzb_t[0] && a0 && (!a1 || a0 <= a1)) { wx = vzb_x[0]; wa = (int32_t)a0; }
         else if (vzb_t[1] && a1) { wx = vzb_x[1]; wa = (int32_t)a1; }
-        VPROF_T(0, gw_viz_milky(page, g, sway, wx, wa));
+        VPROF_T(0, gw_viz_milky(page, g, sway, wx, wa, top));
     }
     /* the giant's limb in the page's top-left corner: most of it outside the screen, its ring crossing the part
      * we do see, so the frame reads as a window onto something larger than it is */
-    VPROF_T(1, gw_deep_body(-16 + sway / 2, 2, 34, 26000, lit, sh, ed, 0, 2));
+    if (2 + 34 >= top && 2 - 34 < bot)                 /* the limb is in this pass's band */
+        VPROF_T(1, gw_deep_body(-16 + sway / 2, 2, 34, 26000, lit, sh, ed, 0, 2));
     /* THE TWO WORLDS. A banded giant with a ring and a rocky moon: HOME's own bodies, larger and mixed
      * darker so they read behind the data. Their faces turn with the clock (a pure function of fm1_ms, never
      * an accumulator) and each answers a tap in its own degree. */
@@ -1988,22 +2004,24 @@ static __attribute__((noinline)) void gw_viz_deep(uint32_t q)
             } else if (e > en_hi)
                 en_hi = e;
         }
-        VPROF_T(2, gw_viz_world(page, ax, ay, 13, (int32_t)((fm1_ms * 7u) & 0x7FFFu), 1, 150, en_lo,
-                     vzb_t[0] && ui.frame - vzb_t[0] < 26u ? ui.frame - vzb_t[0] : 0u));
-        vzb_x[0] = (int16_t)ax;
-        vzb_y[0] = (int16_t)ay;
-        vzb_r[0] = 13;
+        if (ay + 13 + 8 >= top && ay - 13 - 8 < bot) {  /* the giant's halo included */
+            VPROF_T(2, gw_viz_world(page, ax, ay, 13, (int32_t)((fm1_ms * 7u) & 0x7FFFu), 1, 150, en_lo,
+                         vzb_t[0] && ui.frame - vzb_t[0] < 26u ? ui.frame - vzb_t[0] : 0u));
+            vzb_x[0] = (int16_t)ax;
+            vzb_y[0] = (int16_t)ay;
+            vzb_r[0] = 13;
+        }
         if (q == 0u) {
-            VPROF_T(3, gw_viz_world(page, bx, by, 10, (int32_t)((fm1_ms * 5u + 16000u) & 0x7FFFu), 0, 62, en_hi,
-                         vzb_t[1] && ui.frame - vzb_t[1] < 26u ? ui.frame - vzb_t[1] : 0u));
-            vzb_x[1] = (int16_t)bx;
-            vzb_y[1] = (int16_t)by;
-            vzb_r[1] = 10;
+            if (by + 10 + 8 >= top && by - 10 - 8 < bot) {
+                VPROF_T(3, gw_viz_world(page, bx, by, 10, (int32_t)((fm1_ms * 5u + 16000u) & 0x7FFFu), 0, 62, en_hi,
+                             vzb_t[1] && ui.frame - vzb_t[1] < 26u ? ui.frame - vzb_t[1] : 0u));
+                vzb_x[1] = (int16_t)bx;
+                vzb_y[1] = (int16_t)by;
+                vzb_r[1] = 10;
+            }
         } else {
             vzb_r[1] = 0;
         }
-        /* and a low arc in the strip under the panel: the field does not end at its border */
-        VPROF_T(4, gw_deep_body(200, 238, 18, 8000, bg_tone_mix(page, bg_col(120), 22), bg_tone_mix(page, bg_col(40), 34), ed, 0, 2));
     }
     {   /* the touch's answer, gentler than HOME's: one ring out of the limb and a mote or two */
         uint32_t i, age;
