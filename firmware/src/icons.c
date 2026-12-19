@@ -32,19 +32,38 @@ static int32_t cv_trk(int32_t x, int32_t y, uint32_t size, uint32_t k, uint16_t 
     return (int32_t)size;
 }
 
+/* (FASE 3/9) 16 and 24 px carry the sorted ids of their cells, not a 139-byte 0xFF-filled map: the cell is
+ * the id's position in the list. 12 px keeps its map (108 cells, 30 of them shared by several ids). */
+static int32_t icon_rank(const uint8_t *ids, uint32_t id)
+{
+    const uint8_t *p = ids;
+    while (*p != id && *p != 0xFFu)
+        p++;
+    return *p == 0xFFu ? -1 : (int32_t)(p - ids);
+}
 /* icon id's cell number at *size 12, 16 or 24 px (missing at 16 or 24: its 12 px cell, *size 12), -1: none */
 static int32_t icon_cell(uint32_t *size, uint32_t id)
 {
-    const uint8_t *idx = *size == 24u ? AI24_IDX : *size == 16u ? AI16_IDX : AI12_IDX;
+    int32_t k = -1;
     if (id >= ICON_COUNT)
         return -1;
-    if (idx[id] == 0xFFu) {
-        if (*size == 12u || AI12_IDX[id] == 0xFFu)
-            return -1;
-        *size = 12u;
-        idx = AI12_IDX;
-    }
-    return idx[id];
+    if (*size == 24u)
+        k = icon_rank(AI24_IDS, id);
+    else if (*size == 16u)
+        k = icon_rank(AI16_IDS, id);
+    if (k >= 0)
+        return k;
+    *size = 12u;
+    return AI12_IDX[id] == 0xFFu ? -1 : AI12_IDX[id];
+}
+/* (FASE 3/9) the cell's byte offset: every size keeps a low byte and the high nibble two to a byte, in one table */
+static uint32_t icon_off(uint32_t size, uint32_t k)
+{
+    if (size == 16u)
+        k += AI12_N;
+    else if (size == 24u)
+        k += AI12_N + AI16_N;
+    return AI_OFF_LO[k] | (uint32_t)((AI_OFF_HI[k >> 1] >> ((k & 1u) * 4u)) & 15u) << 8;
 }
 /* the ink box of icon id drawn at (0, 0) in a size px cell: b = x0 y0 x1 y1 (past the ink), from the generator's
  * table (tools/gen_aa_icons.py AI*_INK); a cushion: the cushion; nothing: the cell */
@@ -76,8 +95,8 @@ static int32_t cv_icon_on(int32_t x, int32_t y, uint32_t size, uint32_t id, uint
         return cv_trk(x, y, size, id - ICON_TRK, fg, bg);
     if ((k = icon_cell(&size, id)) < 0)
         return 0;
-    cv_alpha_hc(x, y, size, size, size == 24u ? AI24_DATA + AI24_OFF[k] : size == 16u ? AI16_DATA + AI16_OFF[k] :
-                AI12_DATA + AI12_OFF[k], AI_HC, ramp(fg, bg, ux_mix(T_ACCENT, T_THEME, 45)));  /* (the sun's fringe) */
+    cv_alpha_hc(x, y, size, size, (size == 24u ? AI24_DATA : size == 16u ? AI16_DATA : AI12_DATA) + icon_off(size, k),
+                AI_HC, ramp(fg, bg, ux_mix(T_ACCENT, T_THEME, 45)));  /* (the sun's fringe) */
     GFX_HOOK_ICON(x, y, size, id);
     GFX_HOOK_TEXT(x, y + cv_oy, x + (int32_t)size, y + cv_oy + (int32_t)size, "icon", 4u);
     return (int32_t)size;
@@ -179,7 +198,7 @@ static int32_t cv_icon_bands(int32_t x, int32_t y, int32_t w, int32_t h, uint32_
         x += HALF_UP(w - (b[2] - b[0])) - b[0];
     if (h)
         y += HALF_UP(h - (b[3] - b[1])) - b[1];
-    d = sz == 24u ? AI24_DATA + AI24_OFF[k] : sz == 16u ? AI16_DATA + AI16_OFF[k] : AI12_DATA + AI12_OFF[k];
+    d = (sz == 24u ? AI24_DATA : sz == 16u ? AI16_DATA : AI12_DATA) + icon_off((uint32_t)sz, (uint32_t)k);
     cv_alpha_hc(x, y, sz, sz, d, AI_HC, ramp(ux_mix(fg, bg, 30), bg, hot));                /* its foot, a shade deep */
     cv_alpha_hc(x, y, sz, sz * 3u / 5u, d, AI_HC, ramp(fg, bg, hot));                     /* the body */
     cv_alpha_hc(x, y, sz, sz * 2u / 5u, d, AI_HC, ramp(ux_mix(fg, T_TEXT, 52), bg, hot));  /* and its lit top */

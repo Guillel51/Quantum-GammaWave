@@ -297,7 +297,7 @@ static void hk_icon(int32_t x, int32_t y, uint32_t size, uint32_t id)
     const uint8_t *c;
     uint8_t cell[24 * 24];
     if (!al_n || (k = icon_cell(&size, id)) < 0) return;
-    c = size == 24u ? AI24_DATA + AI24_OFF[k] : size == 16u ? AI16_DATA + AI16_OFF[k] : AI12_DATA + AI12_OFF[k];
+    c = (size == 24u ? AI24_DATA : size == 16u ? AI16_DATA : AI12_DATA) + icon_off(size, (uint32_t)k);
     icon_unpack(c, cell, size * size);
     for (i = 0; i < size * size; i++)
         if (cell[i]) {
@@ -4355,7 +4355,7 @@ static int fxicons_main(void)
         for (a = 0; a < 7u; a++) {
             uint32_t sz = 12, k = (uint32_t)(icon_cell(&sz, G[a].id));
             if ((int32_t)k < 0 || sz != 12u) { printf("fxset: %s has no 12 px cell\n", G[a].name); bad_pair |= 1u; continue; }
-            icon_unpack(AI12_DATA + AI12_OFF[k], cell[a], 144);
+            icon_unpack(AI12_DATA + icon_off(12u, (uint32_t)k), cell[a], 144);
             for (ink = 0, b = 0; b < 144u; b++)
                 ink += cell[a][b] != 0;
             snprintf(what, sizeof what, "fxset: %s has a drawing of its own at 12 px (%u px of ink)", G[a].name, ink);

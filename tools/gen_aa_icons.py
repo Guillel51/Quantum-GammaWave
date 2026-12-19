@@ -18,6 +18,8 @@ Output: per size S in --sizes
   AI<S>_OFF     each cell's byte offset in AI<S>_DATA
   AI<S>_INK     each cell's ink box (the UI centres an icon by its ink: src/icons.c icon_ink)
   AI<S>_IDX[ICON_COUNT]  cell number of every icon at that size, 0xFF = not rasterised at that size
+                (12 px; the two large sizes only rasterise a few icons, so they carry AI<S>_IDS: the sorted
+                icon ids of their cells, and the cell is the id's position in that list)
   (12 px: all legacy icons + SMALL_EXTRA; 16 px: only the --big set; 24 px: HUGE_DEFAULT)
 --list prints every Fukiai glyph name and its codepoint (what is available).
 --report prints the mapping, the unmapped legacy names and the byte cost.
@@ -342,6 +344,7 @@ def main():
     out.append("/* the cells' Huffman code (gen_aa_font.py huff_pack; gfx.c cv_alpha_hc) */")
     out.append(ar.c_array("AI_HC", "uint8_t", hc, 24))
     cost = {}
+    all_offs = []
     for s in sizes:
         data, offs, idx, inks = bytearray(), [], [0xFF] * len(names), []
         for n, v, b in cells[s]:
@@ -369,20 +372,44 @@ def main():
             out.append("#endif")
         else:
             out.append(arr)
-        out.append(ar.c_array(f"AI{s}_OFF", "uint16_t", offs, 16))
-        out.append(ar.c_array(f"AI{s}_IDX", "uint8_t", idx, 24))
+        # (FASE 3/9) EVERY SIZE'S OFFSET IS 12 BITS (all under 4 KiB), ONE COMBINED TABLE: a low byte each and
+        # the high nibble two to a byte. 143 offsets: 359 B of uint16 -> 215 B. icons.c icon_off() adds the
+        # size's first cell and reads two arrays; no cross-byte extraction.
+        assert max(offs) < 4096, f"AI{s}_OFF no longer fits 12 bits"
+        all_offs.extend(offs)
+        off_b = 0
+        if s == min(sizes):
+            out.append(ar.c_array(f"AI{s}_IDX", "uint8_t", idx, 24))
+        else:
+            # (FASE 3/9) 16 and 24 px rasterise 32 and 3 icons of the 139: a full 0xFF-filled map was 139 B
+            # each. Their cells are in icon order, so a sorted list of the ids is the map: cell = position.
+            by_cell = [0] * len(offs)
+            for n, ci in name_cell[s].items():
+                by_cell[ci] = names.index(n)
+            assert sorted(by_cell) == by_cell, f"{s}px cells are not in icon order"
+            assert len(set(by_cell)) == len(by_cell), f"{s}px shares a cell between icons"
+            # 0xFF ends the list: icons.c icon_rank() needs no count in its loop.
+            out.append(ar.c_array(f"AI{s}_IDS", "uint8_t", by_cell + [0xFF], 24))
         if s <= 16:   # each cell's ink box (icons.c icon_ink: centring by ink): x0 y0 x1-1 y1-1, a nibble each
+            vals = [x0 | y0 << 4 | (x1 - 1) << 8 | (y1 - 1) << 12 for x0, y0, x1, y1 in inks]
             out.append(f"/* the cells' ink boxes: x0 | y0 << 4 | (x1 - 1) << 8 | (y1 - 1) << 12 */")
-            out.append(ar.c_array(f"AI{s}_INK", "uint16_t",
-                                  [x0 | y0 << 4 | (x1 - 1) << 8 | (y1 - 1) << 12 for x0, y0, x1, y1 in inks], 12))
-            ib = 2 * len(inks)
+            out.append(ar.c_array(f"AI{s}_INK", "uint16_t", vals, 12))
+            ib = 2 * len(vals)
         else:
             out.append(f"/* the cells' ink boxes: x0 | y0 << 8 | x1 << 16 | y1 << 24 */")
             out.append(ar.c_array(f"AI{s}_INK", "uint32_t",
                                   [x0 | y0 << 8 | x1 << 16 | y1 << 24 for x0, y0, x1, y1 in inks], 8))
             ib = 4 * len(inks)
         out.append("")
-        cost[s] = (len(offs), len(data) + 2 * len(offs) + len(idx) + ib)
+        map_b = len(idx) if s == min(sizes) else len(offs) + 1
+        cost[s] = (len(offs), len(data) + off_b + map_b + ib)
+    off_lo = [v & 255 for v in all_offs]
+    off_hi = [(all_offs[2 * n] >> 8) & 15 | (((all_offs[2 * n + 1] >> 8) & 15) << 4 if 2 * n + 1 < len(all_offs) else 0)
+              for n in range((len(all_offs) + 1) // 2)]
+    out.append(ar.c_array("AI_OFF_LO", "uint8_t", off_lo, 24))
+    out.append(ar.c_array("AI_OFF_HI", "uint8_t", off_hi, 24))
+    n0, b0 = cost[sizes[0]]
+    cost[sizes[0]] = (n0, b0 + len(off_lo) + len(off_hi))
     cost[0] = (0, len(hc))
     Path(a.out).write_text("\n".join(out), newline="\n")
     tot = sum(c[1] for c in cost.values())
