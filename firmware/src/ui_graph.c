@@ -1014,6 +1014,20 @@ static __attribute__((noinline)) void graph_steps(const track_t *t, uint16_t c)
         else if (song.playing && i == seq_src(t, t->seq_idx))
             cv_rect(x, y + bh + 2 - sm, 9, 2, T_TEXT);
     }
+    if (graph_ht >= 100) {                          /* the page's four values, one bar each */
+        const page_t *pg = cur_page();
+        for (i = 0; i < 4u; i++) {
+            int16_t *vp = 0;
+            const param_desc_t *d = page_desc(pg, i, &vp);
+            int32_t x = PANEL_X0 + 4 + (int32_t)i * 52, r = 0;
+            if (!d || !vp)
+                continue;
+            if (d->max > d->min)
+                r = clamp(((int32_t)*vp - d->min) * 1000 / (d->max - d->min), 0, 1000);
+            cv_rect(x, 95, 44, 3, T_RAISE);
+            cv_rect(x, 95, r * 44 / 1000, 3, T_ACCENT);
+        }
+    }
 }
 
 /* (0.6.39) SEQ > COMP: the cursor's 16 steps as on PATTERN, each with its mark under it (an ARP component: heat
@@ -1072,11 +1086,19 @@ static __attribute__((noinline)) void graph_comp(const track_t *t, uint16_t c)
             cv_num_r(228, 40, &AF_S, (int32_t)t->loops + 1, "LOOP ",
                      t->loops & 1u ? T_THEME : T_ACCENT, T_SURF);
         }
+        for (k = 0; k < 16u; k++)
+            cv_rect(PANEL_X0 + 4 + (int32_t)k * 13, 92, 11, 3, k < CT_LEN(cs) ? T_THEME : T_RAISE);
         return;
     }
     ct = comp_type(cs);
     str_cpy(b, v >= COMP_ARPN && v <= COMP_ARPS ? "ARP " : "", sizeof b);
     str_cpy(b + str_len(b), v ? COMP_NAMES[v] : "NO COMPONENT  K2: TYPE", sizeof b - 8u);
+    if (v >= COMP_ARPN && v <= COMP_ARPS && !drum_track(t)) {   /* its three stored fields, on the header */
+        uint8_t ca = comp_arg(cs);
+        str_add_int(b, sizeof b, " O", (int32_t)CP_ORD(ca));
+        str_add_int(b, sizeof b, " R", (int32_t)CP_RATE(ca));
+        str_add_int(b, sizeof b, " G", (int32_t)CP_RNG(ca));
+    }
     cv_text(PANEL_X0 + 2, 36, &AF_S, b, v ? T_MID : T_DIM);
     if (cl) {                                           /* (0.6.47) the lane's own length (SHIFT > C.LEN) */
         cv_num_r(228, 36, &AF_S, (int32_t)cl, "C.LEN ", T_ACCENT, T_SURF);
@@ -1150,29 +1172,6 @@ static __attribute__((noinline)) void graph_comp(const track_t *t, uint16_t c)
         w = (PANEL_W - 8) / (int32_t)r;
         for (i = 0; i < r; i++) cv_rrect(PANEL_X0 + 4 + (int32_t)i * w, 60, w - 6, 30, 3, heat_col(120 + i * 30u), T_SURF);
     }
-}
-
-/* (0.6.43) SEQ > MUTATE: a row a track, the next 32 bars: SOUND's changes an orange mark on top, PATTERN's a violet one
- * under it; the bar now ACCENT; the selected track's row lit; ORBIT / DRIFT at the right; FROZEN over it all */
-static __attribute__((noinline)) void graph_mutate (const track_t *gt, uint16_t gc) {
-    uint32_t k, b, now = song.playing ? bar_n : 0u;
-    for (k = 0; k < NTRK; k++) {
-        const track_t *t = &trk[k];
-        uint32_t s = MUT_BARS[(uint32_t)clamp(t->p[P_MSND], 0, 6)], q = MUT_BARS[(uint32_t)clamp(t->p[P_MPAT], 0, 6)];
-        int32_t y = 4 + (int32_t)k * 16, on = (s || q) && k < trk_live;
-        char nm[3] = {'T', (char)('1' + k), 0};
-        cv_text(PANEL_X0, y + 1, &AF_S, nm, k == song.sel ? T_THEME : on ? T_MID : T_DIM);
-        for (b = 0; b < 32u; b++) {
-            uint32_t bar = now + 1u + b;
-            int32_t x = PANEL_X0 + 22 + (int32_t)b * 5;
-            cv_rect(x, y + 6, 4, 1, T_RAISE);
-            if (on && s && bar % s == 0u) cv_rect(x, y + 1, 4, 4, mut_freeze ? T_DIM : heat_col(190));
-            if (on && q && bar % q == 0u) cv_rect(x, y + 8, 4, 4, mut_freeze ? T_DIM : heat_col(90));
-        }
-        if (on) cv_text_r(PANEL_X0 + PANEL_W, y + 1, &AF_S, t->p[P_MMODE] ? "DRIFT" : "ORBIT", T_DIM, T_SURF);
-    }
-    cv_rect(PANEL_X0 + 22, 2, 4, 96, surf_tint( T_ACCENT, 25));   /* (the next bar's column) */
-    if (mut_freeze) cv_text(PANEL_X0 + 70, 98, &AF_S, "FROZEN  [OCT-]", T_ACCENT);
 }
 
 /* (0.6.45) EDIT > MORPH: a cycle of the wave as it morphs (from WAVE towards the next ones), heat coloured by its
@@ -1604,6 +1603,21 @@ static __attribute__((noinline)) void graph_roll(const track_t *t, uint16_t c)
             }
         }
     }
+    {   const page_t *pg = cur_page();
+        if (pg->graph == GR_SHAPE) {
+            char sb[28];
+            str_kv(sb, sizeof sb, "STRETCH ", (int32_t)shp_i);
+            str_add_int(sb, sizeof sb, " REPEAT ", (int32_t)shp_r);
+            cv_text_r(PANEL_X0 + PANEL_W, 0, &AF_S, sb, T_ACCENT, T_SURF);
+        } else if (pg->graph == GR_ROLL && pg->id[0] == 8u) {
+            char sb[28];
+            const step_t *cs = &TSEL->step[ui.cursor];
+            str_kv(sb, sizeof sb, "REC Q ", (int32_t)TSEL->p[P_HRQ]);
+            str_add_int(sb, sizeof sb, " OFF ", ST_MICRO(cs));
+            str_add_int(sb, sizeof sb, " HOLD ", (int32_t)step_dur(cs));
+            cv_text_r(PANEL_X0 + PANEL_W, 0, &AF_S, sb, T_ACCENT, T_SURF);
+        }
+    }
     if (song.g[G_STRN]) {                             /* (0.6.45) ALL TR (SCL 2): the notes sound moved, shown */
         cv_num_r(PANEL_X0 + PANEL_W, 0, &AF_S, song.g[G_STRN] < 0 ? -song.g[G_STRN] : song.g[G_STRN],
                  song.g[G_STRN] < 0 ? "ALL TR -" : "ALL TR +", T_ACCENT, T_SURF);
@@ -2008,14 +2022,18 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
     /* (MINI FASE FX 2026-12-11) A LITTLE SMALLER AND A LITTLE HIGHER: the owner's "reducir apenas y desplazarlo
      * ligeramente hacia arriba" of the SLICER badge, on every page that draws it. 20 -> 18 px, two rows up;
      * v3.4.41 takes it to 17 px and one row higher again, keeping the right margin and the drawing. */
+    {   int32_t rt = clamp((int32_t)song.g[G_SLRATE], 0, 5), j;
+        for (j = 0; j < 6; j++)
+            cv_rect(12 + j * 10, 96, 8, 4, j <= rt ? T_ACCENT : T_RAISE);
+    }
     fx_emblem(228 - 17 - 2, 88, 17, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));   /* (v3.4.41) a
                                                                                                   * little smaller and
                                                                                                   * a little higher */
-    for (i = 0; i < NTRK + 1u; i++) {                   /* T1..T6, FX: in or not */
-        int32_t x = 8 + 32 * (int32_t)i, on = song.g[G_SLT1 + i] != 0;
+    for (i = 0; i < NTRK + 2u; i++) {                   /* T1..T6, FX: in or not */
+        int32_t x = 8 + 32 * (int32_t)i, on = song.g[i == NTRK + 1u ? G_SLFX : i == NTRK ? G_SLT6 : G_SLT1 + i] != 0;
         uint16_t fill = on ? (mode == SL_OFF ? T_MID : c) : T_RAISE, ink = on ? T_INK : T_DIM;
         char b[3] = {(char)('1' + i), 0, 0};
-        if (i == NTRK) { b[0] = 'F'; b[1] = 'X'; }
+        if (i == NTRK + 1u) { b[0] = 'F'; b[1] = 'X'; }
         GFX_HOOK_ALIGN(x, 74, x + 26, 90, AL_HV, "SLICER bus chip label centred");
         cv_pill(x, 74, 26, 16, 4, &AF_S, b, CAP_IN(S, 16), ink, fill, T_SURF);
     }
@@ -2301,26 +2319,7 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
     (void)gate;
 }
 
-/* SL PITCH (JIANT 0.6.3): the repeats' 16 pitch steps as bars from the middle (+-24 semitones), past LEN dim, the one
- * KNOB 2 edits underlined, the one playing (STUT running) lit */
-static __attribute__((noinline)) void graph_slpitch (const track_t *gt, uint16_t c) {
-    uint32_t i, len = (uint32_t)clamp(song.g[G_SLPLEN], 1, 16), now = song.g[G_SLMODE] == SL_STUT ? sl.idx % len : 0xFFu;
-    int32_t y0 = 46, hmax = 38;
-    cv_rect(10, y0, 220, 1, T_RAISE);
-    for (i = 0; i < 16u; i++) {
-        int32_t x = bar_x(i), v = song.g[G_SLP0 + i], h = v * hmax / 24;
-        uint16_t col = i >= len ? T_RAISE : i == now ? T_ACCENT : ux.chamfer ?
-                       heat_col(128 + v * 5) : c;
-        if (h > 0)
-            cv_rrect(x, y0 - h, 9, h, 2, col, T_SURF);
-        else if (h < 0)
-            cv_rrect(x, y0 + 1, 9, -h, 2, col, T_SURF);
-        else
-            cv_rect(x, y0 - 1, 9, 3, col);
-        if (i == sl_ui_step)
-            cv_rect(x, y0 + hmax + 6, 9, 2, T_TEXT);
-    }
-}
+#include "qg_graph_extra.c"
 /* (QG-1) GLO MONITOR: real system diagnostics, core load, active voices, DSP & buses.
  * Only displays authentic measurements; displays "N/A" if counter is zero or uninstrumented.
  * (QG-1 v1.5) seven rows now: how the parts split between the cores (mc_mask_last, from fx.c mc_split) and how long
@@ -5198,6 +5197,9 @@ static __attribute__((noinline)) void graph_motion (const track_t *gt, uint16_t 
         cv_text_in(0, y0 + 38, 240, &AF_S, "[K1] RECORDS A KNOB", T_MID, T_BG);
         return;
     }
+    cv_text(14, 2, &AF_S, motion_enabled(t) ? "AUTO ON" : "AUTO OFF", motion_enabled(t) ? T_ACCENT : T_DIM);
+    if (ui.act)
+        cv_text_r(226, 2, &AF_S, "REC", T_ACCENT, T_SURF);
     d = track_desc(t, id);
     str_cpy(nm, d->label, sizeof nm);
     cv_text_on(14, LIST_Y(0) + CAP_IN(S, 16), &AF_S, nm, T_ACCENT, T_BG);
@@ -5854,6 +5856,7 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
             cv_rrect(12, 184, 72, 15, 3, T_THEME, vsf);
             cv_text_on(16, 183, &AF_S, "[HOME] EXIT", T_INK, T_THEME);
             cv_text_r(228, 183, &AF_S, "SPECTRUM / WAVEFORM", T_TEXT, vsf);
+            hv_knobs(ACC, 94, 188, 68, 8);
         }
 
         cv_oy = 0;
@@ -6076,6 +6079,20 @@ static __attribute__((noinline)) void graph_master(void)
             if (lv > 0)
                 cv_rect(bx, 84 - lv, 10, lv, heat_col(clamp(80 + lv * 150 / 60, 60, 240)));
             cv_text_on(bx, 86, &AF_S, i ? "R" : "L", T_MID, T_SURF);
+        }
+        {   int32_t ex, epy = 0, eqm = clamp(song.g[G_EQMODE], 0, 4), eqf = eq_param_hz(), eqb;
+            int32_t ey0 = 92, eh = 16;
+            if (!eqm)
+                eqf = 0;
+            for (ex = 0; ex <= 150; ex++) {
+                int32_t db = fx_master_eq_hz_db(eq_hz_at(ex * 212 / 150));
+                int32_t y = clamp(ey0 + eh / 2 - db * eh / (24 * 256), ey0, ey0 + eh);
+                if (ex)
+                    cv_line_t(10 + ex - 1, epy, 10 + ex, y, eqm ? T_THEME : T_MID, 1);
+                epy = y;
+            }
+            eqb = clamp(song.g[G_EQFREQ], 0, 127);
+            cv_rect(10 + eqb * 150 / 127, ey0, 1, eh + 1, eqm ? T_ACCENT : T_RAISE);
         }
         fmt_int(b, (wd * 100 + 63) / 127);
         str_cat(b, sizeof b, "%");
@@ -6391,8 +6408,10 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
         hb = (9 + lv * 40 / 32767) * f / 1000;          /* the level, in depth: the repeat's measured peak */
         if (hb < 6)
             hb = 6;
-        if (spr)                                        /* SPRAY: each repeat taken from a random place */
+        if (spr) {                                      /* SPRAY: each repeat taken from a random place */
             jit = (int32_t)((((uint32_t)(k + 1) * 2654435761u >> 13) & 15u) - 8) * spr / 127;
+            col = bg_tint(col, clamp(38 + spr * 3 / 8, 12, 90));
+        }
         if (second && mod) {                            /* MOD: one cycle per repeat window, and the phase walks on
                                                          * from window to window instead of restarting: a window's
                                                          * fraction was the whole phase, so every wrap snapped the
@@ -6400,8 +6419,10 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
                                                          * "salta y vibra en DLY 2"). Window index * 65536 + the
                                                          * fraction is the same phase the DSP's own window counter
                                                          * walks, so the pair breathes across the boundary. */
-            uint32_t ph = (uint32_t)fx_dly_gen * 65536u + (uint32_t)fx_dly_frac * 256u;
-            wob = (int32_t)(((int64_t)bg_sin(ph) * mod) >> 15) * 2 / 127;
+            uint32_t ph = live && (fx_dly_gen || fx_dly_frac)
+                              ? (uint32_t)fx_dly_gen * 65536u + (uint32_t)fx_dly_frac * 256u
+                              : (uint32_t)(k + 1) * 0x4000u + 0x2000u;
+            wob = (int32_t)(((int64_t)bg_sin(ph) * mod) >> 15) * 12 / 127;
         }
         if (second)                                     /* WIDE: the right lane lands later */
             dx = wid * (reach / (n + 2)) / 127;

@@ -180,7 +180,25 @@ static uint32_t hv_view_sig(void)
         h = (h ^ (uint32_t)(q->engine * 4u + q->user)) * 16777619u;
     }
     h = (h ^ v) * 16777619u;
+    for (i = 0; i < 4u; i++) {
+        int16_t *vp = 0;
+        home_param(i, &vp);
+        h = (h ^ (uint32_t)(uint16_t)*vp) * 16777619u;
+    }
     return h;
+}
+/* the four HOME knobs as bars: the engine's real values, never a projection of them */
+static void hv_knobs(uint16_t c, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++) {
+        int16_t *vp = 0;
+        const param_desc_t *d = home_param(k, &vp);
+        int32_t bw = (w - 9) / 4, bx = x + (int32_t)k * (bw + 3);
+        int32_t r = d && vp && d->max > d->min ? clamp(((int32_t)*vp - d->min) * 1000 / (d->max - d->min), 0, 1000) : 0;
+        cv_rect(bx, y, bw, h, T_RAISE);
+        cv_rect(bx, y, r * bw / 1000, h, k == 3u ? T_ACCENT : c);
+    }
 }
 static void hv_overview(const track_t *t, uint16_t c)
 {
@@ -203,6 +221,7 @@ static void hv_overview(const track_t *t, uint16_t c)
                                                         * strip used to take (K1..K4 showed values nothing
                                                         * acted on: they are gone, not moved) */
     cv_rect(14, 41, 212, 1, T_LINE);                   /* (1.3.9) under the name's ink (31..39), not through it */
+    hv_knobs(c, 160, 30, 66, 8);
 
     cv_text(14, 44, &AF_S, "ENGINE", T_DIM);
     cv_text(62, 41, &AF_M, e->name, T_TEXT);
@@ -351,6 +370,7 @@ static void hv_mix(const track_t *t, uint16_t c)
     cv_text(14, 28, &AF_S, "MIXER", T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */         /* (3.5) its own title, where the knob strip was */
     cv_rect(14, 41, 212, 1, T_LINE);
+    hv_knobs(c, 160, 30, 66, 8);
     (void)q;
     for (k = 0; k < NTRK; k++) {
         const track_t *q2 = &trk[k];

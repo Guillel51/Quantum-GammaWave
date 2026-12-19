@@ -474,6 +474,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     # debe mover el panel dibujado (hash aislado del grafico); una pagina o mando que no responde falla.
     run "EDIT audit: every control on every EDIT page of the ten active engines moves the drawn panel" \
         "$OUT/ui_render" --editaudit
+    # (AUDITORIA FX/SEQ/HOME 2026-12-18) las paginas visibles FX y SEQ y las cinco pantallas HOME: cada mando
+    # con descriptor mueve el dibujo (hash del panel); las acciones sin historial y los slots vacios se omiten.
+    run "FX/SEQ/HOME audit: every control on the visible FX and SEQ pages and HOME screens moves the drawing" \
+        "$OUT/ui_render" --sectionaudit
     # (FASE 5) and the pixels themselves against the tracked baseline: the lint above cannot see a glyph table, a
     # palette or a 1 px offset that still parses as aligned. `ui_pixels.py --update` only when it was meant.
     run "UI pixels: every frame the sweep draws is byte-identical to tests/ui_pixels.txt (a moved pixel fails)" \

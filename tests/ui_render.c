@@ -3831,6 +3831,222 @@ static int editaudit_main(void)
     printf("editaudit: %d paginas EDIT, %d mandos en 10 motores, %d sin respuesta\n", pages, checks, bad);
     return bad ? 1 : 0;
 }
+/* (AUDITORIA FX/SEQ/HOME 2026-12-18) Recorre las paginas FX y SEQ visibles y las cinco pantallas HOME;
+ * mueve de verdad cada mando (el encoder por ui_input) y compara el panel dibujado.
+ * Un dibujo o mando que no responde al giro se reporta; es la matriz que el informe FX/SEQ/HOME guarda. */
+static uint32_t audit_region(int full)
+{
+    uint32_t x, y, h = 2166136261u;
+    int y0 = full ? 20 : (int)graph_y(), y1 = full ? 204 : y0 + (int)graph_h();
+    int x0 = full ? 0 : (int)PANEL_X0, x1 = full ? 240 : (int)(PANEL_X0 + PANEL_W);
+    for (y = (uint32_t)y0; y < (uint32_t)y1; y++)
+        for (x = (uint32_t)x0; x < (uint32_t)x1; x++)
+            h = (h ^ host_screen[y * 240u + x]) * 16777619u;
+    return h;
+}
+static void audit_setup(void)
+{
+    state();
+    pal(UI_QUANTUM_INDEX);
+    fm1_ms = 3600000u;
+    host_ticks = 3600000000u;
+    ui.frame = 10000000u;
+    song.playing = 0;
+}
+static void audit_turn(uint32_t k, int32_t s)
+{
+    host_enc[panel.enc[EN_K1 + k]] += s * panel.dir[EN_K1 + k];
+    ui_input();
+}
+static uint32_t audit_draw(int force)
+{
+    ui.frame = 9999999u;                         /* ui_draw increments: every audit frame is 10000000 */
+    ui.force = (uint8_t)force;
+    ui_draw();
+    return addtv_hash();
+}
+/* Engaged state: many pages are validly still at rest with default values (DEPTH 0, slicer OFF, EQ bypass,
+ * delay silent). Testing RATE/WAVE in that state measures the rest picture, not the knob. */
+static void audit_fixture(const page_t *pg)
+{
+    track_t *t = TSEL;
+    if (pg->graph == GR_FX_BUSES) {
+        if (fxb_sel() != 1) fxb_step(1 - fxb_sel());   /* start on BUSES */
+    } else if (pg->graph == GR_DLY) {
+        song.g[G_DTIME] = 4; song.g[G_DMIX] = 90; song.g[G_DFDBK] = 80;
+        song.g[G_DMOD] = 64;
+    } else if (pg->graph == GR_SLCR) {
+        song.g[G_SLMODE] = 1;                         /* GATE (not OFF) */
+        song.g[G_SLPAT] = 0x5A5A; song.g[G_SLDEP] = 64; song.g[G_SLRATE] = 64;
+    } else if (pg->graph == GR_SLPIT) {
+        uint32_t j;
+        song.g[G_SLMODE] = 2;                         /* STUT */
+        song.g[G_SLPLEN] = 8; song.g[G_SLPQ] = 1;
+        for (j = 0; j < 16u; j++) song.g[G_SLP0 + j] = (int16_t)((j % 3u) == 0u ? 12 : -12);
+    } else if (pg->graph == GR_NONE) {
+        if (str_eq(pg->title, "DIST")) {
+            t->p[P_DIST] = 64; t->p[P_DTYPE] = 1; t->p[P_DTONE] = 64; t->p[P_LEVEL] = 80;
+        } else if (str_eq(pg->title, "AUTO PAN")) {
+            t->p[P_APDEP] = 80; t->p[P_APRATE] = 64; t->p[P_APSYNC] = 1; t->p[P_APWAVE] = 1;
+        } else if (str_eq(pg->title, "REVERB")) {
+            song.g[G_RTYPE] = 1; song.g[G_RSIZE] = 90; song.g[G_RDAMP] = 64; song.g[G_RPRE] = 30;
+        } else if (str_eq(pg->title, "REVERB 2")) {
+            song.g[G_RMOD] = 80; song.g[G_RRATE] = 64; song.g[G_RFILT] = 64; song.g[G_RWIDE] = 64;
+        } else if (str_eq(pg->title, "MASTER")) {
+            song.g[G_CLIP] = 32; song.g[G_PUNCH] = 32; song.g[G_DUCK] = 32; song.g[G_DREL] = 64;
+        } else if (str_eq(pg->title, "MASTER EQ")) {
+            song.g[G_EQMODE] = 1; song.g[G_EQFREQ] = 64; song.g[G_EQGAIN] = 12; song.g[G_EQQ] = 40;
+        } else if (str_eq(pg->title, "STEREO M/S")) {
+            song.g[G_MWIDTH] = 80; song.g[G_EQMODE] = 1; song.g[G_EQFREQ] = 64;
+            song.g[G_EQGAIN] = 12; song.g[G_EQQ] = 40;
+        }
+    } else if (pg->graph == GR_MOTION) {
+        motion_set_event(TSEL, 2u, P_FCUT, 80);
+        motion_set_event(TSEL, 6u, P_FCUT, 40);
+        motion_set_event(TSEL, 3u, P_FRES, 80);
+        motion_set_event(TSEL, 7u, P_FRES, 30);
+        ui.mo_id = P_FCUT;
+    } else if (pg->graph == GR_EVENTS) {
+        motion_set_event(TSEL, 2u, P_FCUT, 80);
+        motion_set_event(TSEL, 6u, P_FCUT, 40);
+        ui.ev_row = 0;
+    } else if (pg->graph == GR_FUGUE) {
+        fg_set[song.sel][0] = (fg_set_t){7, 0, 2};
+        fg_set[song.sel][1] = (fg_set_t){3, 1, -3};
+        fg_ui = 1;
+    } else if (pg->graph == GR_COMP) {
+        step_t *st = &TSEL->step[6];
+        ui.cursor = 6;
+        st->comp = CP_ARPN; st->carg = CP_ARG(0, 2, 2); st->ctime = 0x08 | 1;
+        st->comp2 = CP_ARPN; st->carg2 = CP_ARG(1, 2, 2);
+        st->n = 3; st->note[0] = 60; st->note[1] = 64; st->note[2] = 67; st->time = ST_NOTE;
+        ui.comp_at = 0;
+    } else if (pg->graph == GR_SHAPE) {
+        shp_i = 8; shp_r = 1;
+    }
+}
+/* A slot with no parameter and no custom handler (0xFF on a plain page) is not a drawing: skip it. */
+static int audit_knob_exists(const page_t *pg, uint32_t k)
+{
+    int16_t *vp = 0;
+    if (pg->graph == GR_SHAPE && k == 3u)
+        return 0;                                    /* K4 is empty on STRETCH */
+    if (pg->graph == GR_SEQTOOLS && k == 3u)
+        return 0;                                    /* K4 UNDO is an action, not a drawing */
+    if (page_desc(pg, k, &vp))
+        return 1;
+    if (pg->scope == SC_STEP)
+        return 1;
+    if (pg->graph == GR_SHAPE && k == 3u)
+        return 0;                                    /* K4 is empty on STRETCH */
+    if (pg->graph == GR_SEQTOOLS && k == 3u)
+        return 0;                                    /* K4 UNDO is an action, not a drawing */
+    switch (pg->graph) {
+    case GR_COMP: case GR_SHAPE: case GR_FUGUE: case GR_MOTION: case GR_EVENTS:
+    case GR_SEQTOOLS: case GR_SONG: case GR_TOOLS: case GR_CHANCE: case GR_PATS:
+    case GR_MACROS: case GR_SLPIT: case GR_FX_BUSES:
+        return 1;
+    default:
+        return 0;
+    }
+}
+static int audit_page(const page_t *pg, uint32_t idx, int full, int *checks)
+{
+    uint32_t k;
+    int bad = 0;
+    for (k = 0; k < 4u; k++) {
+        int dirn;
+        uint32_t base = 0, got = 0;
+        int16_t *vp = 0;
+        const param_desc_t *d;
+        const char *lab;
+        if (!audit_knob_exists(&PAGES[idx], k))
+            continue;
+        d = page_desc(&PAGES[idx], k, &vp);
+        lab = d && d->label && d->label[0] ? d->label : "-";
+        (void)pg;
+        for (dirn = 0; dirn < 2; dirn++) {
+            audit_setup();
+            ui.home = 0; ui.page = (uint8_t)idx;
+            song.sel = 0;
+            my_steps(TSEL);
+            if (PAGES[idx].graph == GR_SONG) {
+                project_save(0); project_save(1);
+                chain_config.count = 3;
+                chain_config.row[0] = (chain_row_t){0, 2}; chain_config.row[1] = (chain_row_t){1, 4}; chain_config.row[2] = (chain_row_t){2, 1};
+                ui.song_row = 1; go_page(GR_SONG); chain_prepare(); events_block(32);
+            }
+            audit_fixture(&PAGES[idx]);
+            base = audit_draw(1);
+            audit_turn(k, dirn ? -17 : 17);
+            got = audit_draw(1);
+            if (got != base)
+                break;
+        }
+        (*checks)++;
+        if (got == base) {
+            printf("sectionaudit FAIL %s/%s/K%u (%s): el giro no cambia el panel\n",
+                   PAGES[idx].fam == FAM_FX ? "FX" : "SEQ", PAGES[idx].title, k + 1u, lab);
+            bad++;
+        }
+    }
+    (void)full;
+    return bad;
+}
+static int audit_home(int *checks)
+{
+    static const char *const NM[HV_COUNT] = {"MAIN", "VISUALS", "OVERVIEW", "MIX", "PERFORM"};
+    uint32_t v, k;
+    int bad = 0;
+    for (v = 0; v < HV_COUNT; v++) {
+        for (k = 0; k < 4u; k++) {
+            int dirn;
+            uint32_t base = 0, got = 0, h0, loops;
+            for (dirn = 0; dirn < 2; dirn++) {
+                audit_setup();
+                my_steps(TSEL);
+                ui.home = 1;
+                ui.home_viz = v == HV_VIZ;
+                ui.home_view = (uint8_t)v;
+                ui.frame = 9999999u; ui.force = 1; ui_draw();
+                h0 = audit_region(v != HV_HOME);
+                for (loops = 0; loops < 40u; loops++) {   /* asentar la cola de los medidores */
+                    ui.frame = 9999999u; ui.force = 1; ui_draw();
+                    base = audit_region(v != HV_HOME);
+                    if (base == h0) break;
+                    h0 = base;
+                }
+                audit_turn(k, dirn ? -17 : 17);
+                ui.home_pulse = 0;                        /* medir el dibujo, no el pulso del gesto */
+                ui.frame = 9999999u; ui.force = 1; ui_draw();
+                got = audit_region(v != HV_HOME);
+                if (got != base)
+                    break;
+            }
+            (*checks)++;
+            if (got == base) {
+                printf("sectionaudit FAIL HOME %s/K%u: el giro no cambia el dibujo\n", NM[v], k + 1u);
+                bad++;
+            }
+        }
+    }
+    return bad;
+}
+static int sectionaudit_main(void)
+{
+    uint32_t i;
+    int bad = 0, checks = 0, pages = 0;
+    for (i = 0; i < NPAGES; i++) {
+        if ((PAGES[i].fam != FAM_FX && PAGES[i].fam != FAM_SEQ) || !page_visible(i))
+            continue;
+        pages++;
+        bad += audit_page(&PAGES[i], i, 0, &checks);
+    }
+    bad += audit_home(&checks);
+    printf("sectionaudit: %d paginas FX/SEQ + %d pantallas HOME, %d mandos, %d sin respuesta\n",
+           pages, (int)HV_COUNT, checks, bad);
+    return bad ? 1 : 0;
+}
 static int matrix_main(void)
 {
     uint32_t e, s;
@@ -4611,6 +4827,8 @@ int main(int argc, char **argv)
         return matrix_main();
     if (argc > 1 && !strcmp(argv[1], "--editaudit"))
         return editaudit_main();
+    if (argc > 1 && !strcmp(argv[1], "--sectionaudit"))
+        return sectionaudit_main();
     if (argc > 1 && !strcmp(argv[1], "--editpages"))
         return editpages_main(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--editsquare"))
