@@ -191,6 +191,8 @@ static struct {
 } gs;
 static ggenre_t gmut;                                   /* (0.6.95) the genre as this throw plays it (its neighbours' parts) */
 static char gmut_name[20];
+/* the interned GENRE keeps a 16-bit name offset; a mutant is gmut and its name is built here */
+static const char *genre_display(const ggenre_t *g) { return g == &gmut ? gmut_name : genre_name(g); }
 
 static void gclear(step_t *s) { memset(s, 0, sizeof *s); s->time = ST_REST; }
 static int32_t gchord_deg(uint32_t step) { return gs.prog->deg[(step / gs.csteps) % gs.n]; }
@@ -974,10 +976,10 @@ static void gen_sound(track_t *t, uint32_t role, uint32_t ri)
         if (role != RL_BASS && (dname_has(pn, "BASS") || dname_has(pn, "GROWL") || dname_has(pn, "ACID"))) continue;
         if (na < sizeof any) any[na++] = (uint8_t)i;
     }
-    for (k = 0; k < 3u && r->w[k] && !nm; k++)         /* (0.6.93) the recipe's words in order: the first that fits */
+    for (k = 0; k < 3u && recipe_word(r, k) && !nm; k++)         /* (0.6.93) the recipe's words in order: the first that fits */
         for (i = 0; i < n; i++) {
             const char *pn = PRN_OFS(en, i);   /* (FASE 1/10) the name is an offset in PRESET_NAMES */
-            if (!gnever(pn) && dname_has(pn, r->w[k]) && nm < sizeof m) m[nm++] = (uint8_t)i;
+            if (!gnever(pn) && dname_has(pn, recipe_word(r, k)) && nm < sizeof m) m[nm++] = (uint8_t)i;
         }
     apply_preset_to(t, nm ? m[gr() % nm] : na ? any[gr() % na] : gr() % n);
     for (i = 0; i < 8u; i++) {                          /* (an eighth of each range: still that sound, a bit its own) */
@@ -1543,11 +1545,10 @@ static void gen_make(void)
         gmut.bpm_hi = (uint8_t)(((uint32_t)g->bpm_hi + b->bpm_hi) / 2u);
         if (gmut.bpm_hi < gmut.bpm_lo + 4u) gmut.bpm_hi = (uint8_t)(gmut.bpm_lo + 4u);
         gmut.swing = (uint8_t)(((uint32_t)g->swing + b->swing) / 2u);
-        for (k2 = 0; g->name[k2] && g->name[k2] != ' ' && k2 < 7u; k2++) gmut_name[n2++] = g->name[k2];   /* (the first words) */
+        for (k2 = 0; genre_name(g)[k2] && genre_name(g)[k2] != ' ' && k2 < 7u; k2++) gmut_name[n2++] = genre_name(g)[k2];   /* (the first words) */
         gmut_name[n2++] = '+';
-        for (k2 = 0; b->name[k2] && b->name[k2] != ' ' && k2 < 6u; k2++) gmut_name[n2++] = b->name[k2];
+        for (k2 = 0; genre_name(b)[k2] && genre_name(b)[k2] != ' ' && k2 < 6u; k2++) gmut_name[n2++] = genre_name(b)[k2];
         gmut_name[n2] = 0;
-        gmut.name = gmut_name;
         gs.mutant = 1;
     }
     {   /* the trap family: its own generator (gen_trap.c), its style from the genre's drums */
@@ -1846,7 +1847,7 @@ static void gen_go(void)
     if (!gen_keep_undo)
         undo_mark();
     gen_make();
-    str_cpy(gp.last, gs.g->name, sizeof gp.last);
+    str_cpy(gp.last, genre_display(gs.g), sizeof gp.last);
     k = str_len(gp.last);
     b[0] = ' ';
     gen_seed4(b + 1, gp.seed);
@@ -2247,7 +2248,7 @@ static void gen_value(uint32_t p, uint32_t k, char *b)
     uint32_t v;
     b[0] = 0;
     if (p == 0u) {
-        if (k == 0u) { str_cpy(b, gp.genre ? GENRE[(gp.genre - 1u) % NGENRE].name : "RANDOM", 16); return; }
+        if (k == 0u) { str_cpy(b, gp.genre ? genre_name(&GENRE[(gp.genre - 1u) % NGENRE]) : "RANDOM", 16); return; }
         if (k == 1u) { gen_seed4(b, gp.seed); b[4] = 0; return; }
         if (k == 3u) { str_cpy(b, GEN_FORM[gp.form % 3u], 16); return; }
         v = gp.energy;
