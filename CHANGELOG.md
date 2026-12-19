@@ -1,3 +1,7 @@
+## v3.4.67 — Icono de pagina global por familia (glifo, tamano y footer existentes), Master EQ 2/2 con M y S en la misma baseline y en tinta primaria, L/R legibles y UI_DIM_PCT 42 -> 52 para los grises de SAVE/PRESETS en todas las paletas. La fila 0 del encabezado recupera el labio del tema: el cambio a T_BG fallaba la prueba de roll del host.
+
+Icono de pagina global por familia (glifo, tamano y footer existentes), Master EQ 2/2 con M y S en la misma baseline y en tinta primaria, L/R legibles y UI_DIM_PCT 42 -> 52 para los grises de SAVE/PRESETS en todas las paletas. La fila 0 del encabezado recupera el labio del tema: el cambio a T_BG fallaba la prueba de roll del host.
+
 ## v3.4.66 — CHAR: fondo del tema y centro, sin línea superior
 
 CHAR: fondo del tema y centro, sin línea superior
