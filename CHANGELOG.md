@@ -1,3 +1,7 @@
+## v3.4.59 — FASE 1/9: XIP -700 B y REACH +80 B en AC791N; tablas de iconos y arquetipos de bajo compactadas, curva EQ compartida
+
+FASE 1/9: XIP -700 B y REACH +80 B en AC791N; tablas de iconos y arquetipos de bajo compactadas, curva EQ compartida
+
 ## v3.4.58 — FX/SEQ/HOME: 144 mandos con dibujo que responde a sus parametros reales (0 fallos en HOST), cabecera 1 px arriba y recursos recuperados: XIP libre 1664 -> 2332 B (sobre piso 2304) y reach 7628 -> 8248 B en el ELF AC791N, sin mover caps ni pisos
 
 FX/SEQ/HOME: 144 mandos con dibujo que responde a sus parametros reales (0 fallos en HOST), cabecera 1 px arriba y recursos recuperados: XIP libre 1664 -> 2332 B (sobre piso 2304) y reach 7628 -> 8248 B en el ELF AC791N, sin mover caps ni pisos
