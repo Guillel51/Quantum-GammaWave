@@ -1,3 +1,7 @@
+## v3.4.68 — Degradado compartido con el color de cada tema: ground_col lleva el pie hacia T_THEME y arranca más claro en todas las páginas. graph_heat se retira porque duplicaba la sombra sobre la misma rampa y gastaba graph, que tenía 114 B de margen. Sin cambios de audio.
+
+Degradado compartido con el color de cada tema: ground_col lleva el pie hacia T_THEME y arranca más claro en todas las páginas. graph_heat se retira porque duplicaba la sombra sobre la misma rampa y gastaba graph, que tenía 114 B de margen. Sin cambios de audio.
+
 ## v3.4.67 — Icono de pagina global por familia (glifo, tamano y footer existentes), Master EQ 2/2 con M y S en la misma baseline y en tinta primaria, L/R legibles y UI_DIM_PCT 42 -> 52 para los grises de SAVE/PRESETS en todas las paletas. La fila 0 del encabezado recupera el labio del tema: el cambio a T_BG fallaba la prueba de roll del host.
 
 Icono de pagina global por familia (glifo, tamano y footer existentes), Master EQ 2/2 con M y S en la misma baseline y en tinta primaria, L/R legibles y UI_DIM_PCT 42 -> 52 para los grises de SAVE/PRESETS en todas las paletas. La fila 0 del encabezado recupera el labio del tema: el cambio a T_BG fallaba la prueba de roll del host.
