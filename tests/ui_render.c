@@ -3937,10 +3937,6 @@ static int audit_knob_exists(const page_t *pg, uint32_t k)
         return 1;
     if (pg->scope == SC_STEP)
         return 1;
-    if (pg->graph == GR_SHAPE && k == 3u)
-        return 0;                                    /* K4 is empty on STRETCH */
-    if (pg->graph == GR_SEQTOOLS && k == 3u)
-        return 0;                                    /* K4 UNDO is an action, not a drawing */
     switch (pg->graph) {
     case GR_COMP: case GR_SHAPE: case GR_FUGUE: case GR_MOTION: case GR_EVENTS:
     case GR_SEQTOOLS: case GR_SONG: case GR_TOOLS: case GR_CHANCE: case GR_PATS:
