@@ -23,11 +23,7 @@ static __attribute__((noinline)) void graph_mutate (const track_t *gt, uint16_t 
         cv_text_r(PANEL_X0 + PANEL_W, y + 1, &AF_S, t->p[P_MMODE] ? "DRIFT" : "ORBIT",
                   k == song.sel ? T_ACCENT : T_DIM, T_SURF);
     }
-    cv_rect(PANEL_X0 + 22, 2, 4, 96, surf_tint( T_ACCENT, 25));   /* (the next bar's column) */
-    {   int32_t amt = clamp((int32_t)TSEL->p[P_MAMT], 0, 127);
-        cv_rect(PANEL_X0, 98, PANEL_W, 2, T_RAISE);
-        cv_rect(PANEL_X0, 98, amt * PANEL_W / 127, 2, T_ACCENT);
-    }
+    cv_rect(PANEL_X0 + 22, 2, 4, 96, surf_tint( T_ACCENT, 12 + (clamp((int32_t)TSEL->p[P_MAMT], 0, 127) >> 1)));   /* (the next bar's column) */
     if (mut_freeze) cv_text(PANEL_X0 + 70, 98, &AF_S, "FROZEN  [OCT-]", T_ACCENT);
 }
 
@@ -38,7 +34,7 @@ static __attribute__((noinline)) void graph_slpitch (const track_t *gt, uint16_t
     uint32_t i, len = (uint32_t)clamp(song.g[G_SLPLEN], 1, 16), now = song.g[G_SLMODE] == SL_STUT ? sl.idx % len : 0xFFu;
     int32_t y0 = 46, hmax = 38;
     cv_rect(10, y0, 220, 1, T_RAISE);
-    cv_text_r(228, 8, &AF_S, clamp((int32_t)song.g[G_SLPQ], 0, 1) ? "SCL" : "CHR", T_ACCENT, T_SURF);
+    cv_rect(218, 10, 10, 4, song.g[G_SLPQ] ? T_ACCENT : T_RAISE);
     for (i = 0; i < 16u; i++) {
         int32_t x = bar_x(i), v = song.g[G_SLP0 + i], h = v * hmax / 24;
         uint16_t col = i >= len ? T_RAISE : i == now ? T_ACCENT : ux.chamfer ?

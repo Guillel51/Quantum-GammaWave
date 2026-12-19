@@ -211,7 +211,7 @@ static uint8_t sync_reload;                  /* engine / preset / project / user
  * icons exactly in it, the footer keeps its two lines in 36, and the four cards -- the surface the hand
  * works on -- grew by six. */
 #define Y_HEAD 0
-#define H_HEAD 17                     /* (3.4.53) a status strip: 17 px, the top elements one row lower */
+#define H_HEAD 16                     /* (v3.4.58) a status strip: 16 px, the top elements one row up */
 #define Y_LABEL 20                    /* the cards */
 #define Y_SEP_END 76
 #define CARD_W 57
