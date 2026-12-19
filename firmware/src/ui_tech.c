@@ -688,6 +688,13 @@ static void eq_db_txt(char *b, int32_t q8, int32_t n)
     str_cat(b, (uint32_t)n, t);
     str_cat(b, (uint32_t)n, " dB");
 }
+/* the EQ response at plot column i as a y inside the plot: shared by the ground fill and the curve, so the
+ * biquad curve is computed with the same expression in both loops */
+static __attribute__((noinline)) int32_t eq_y_at(int32_t i, int32_t gw, int32_t mid_y, int32_t gtop, int32_t gbot)
+{
+    int32_t db = fx_master_eq_hz_db(eq_hz_at(i * 212 / gw));
+    return clamp(mid_y - db * 44 / (24 * 256), gtop, gbot);
+}
 static void tech_master_eq(void)
 {
     int32_t mode = clamp(song.g[G_EQMODE], 0, 4);
@@ -750,8 +757,7 @@ static void tech_master_eq(void)
              * the fill is the page's own gradient showing through. Solid rows: one fill per colour the palette has,
              * not one per pixel. */
             for (i = 0; i <= gw; i += 2) {
-                int32_t db2 = fx_master_eq_hz_db(eq_hz_at(i * 212 / gw));
-                int32_t y2 = clamp(mid_y - db2 * 44 / (24 * 256), gtop, gbot);
+                int32_t y2 = eq_y_at(i, gw, mid_y, gtop, gbot);
                 if (y2 + 1 >= gbot)
                     continue;
                 ux_ground_rows(gx0 + i, gtop, 2, gbot - gtop, 22, 62, 10, 45, y2 + 1, gbot, 100);
@@ -772,14 +778,13 @@ static void tech_master_eq(void)
         mark_db = fx_master_eq_hz_db(mark_hz);
         mark_y = clamp(mid_y - mark_db * 44 / (24 * 256), gtop, gbot);
         for (i = 0; i <= gw; i++) {
-            int32_t db = fx_master_eq_hz_db(eq_hz_at(i * 212 / gw));
-            int32_t y = clamp(mid_y - db * 44 / (24 * 256), gtop, gbot);
+            int32_t y = eq_y_at(i, gw, mid_y, gtop, gbot);
             /* (1.2.6) THE LIFT AND THE CUT ARE A GRADIENT, not one flat 40 % slab: each column is filled in three
              * steps whose strength follows the row's own place in the plot, so the body brightens towards the
              * 0 dB line the way the console's grounds brighten towards their floor (HOME's views, hv_grad). The
              * colours stay the ones that say what the shape does -- theme for a lift, accent for a cut. */
             {
-                int up = db > 0 && y < mid_y, dn = db < 0 && y > mid_y;
+                int up = y < mid_y, dn = y > mid_y;   /* clamped y keeps the sign of db on this plot */
                 if (up || dn) {
                     int32_t k3, span3 = up ? mid_y - y : y - mid_y, ya = up ? y : mid_y;
                     uint16_t col = up ? T_THEME : T_ACCENT;

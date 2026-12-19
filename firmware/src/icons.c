@@ -242,9 +242,10 @@ typedef struct {
  * told apart by descriptor in param_icon(). Unknown labels get ICON_GENERIC. */
 /* (FASE 2/6, 2026-12-06) THE LABEL TABLE WAS 1 088 B OF POINTERS. `icon_map_t` is {const char *, uint8_t}:
  * eight bytes an entry for a pointer into the pool and a glyph number, 136 entries. Here the labels are one
- * NUL-separated blob with a `uint16_t` of offsets beside a `uint8_t` of glyphs: 408 B of tables, and the text
- * was already in the pool once per label. The scan is the same linear pass, one add per compare; the strings
- * are one literal per label so an escape cannot run into the next character. */
+ * NUL-separated blob beside a `uint8_t` of glyphs; the text was already in the pool once per label. The strings
+ * are one literal per label so an escape cannot run into the next character.
+ * (FASE 1/9) THE 272 B OF `ICON_LABEL_OFF` ARE GONE: the labels are already NUL-separated, so the scan walks
+ * the blob byte by byte and needs no offset table. It runs only for a card's icon, never in the audio path. */
 static const char ICON_LABEL_BLOB[] =
     "LEVEL\0" "ATK\0" "DEC\0" "SUS\0" "REL\0" "FILTER\0"
     "PITCH\0" "SHAPE\0" "FX\0" "RATE\0" "WAVE\0" "PHASE\0"
@@ -269,22 +270,6 @@ static const char ICON_LABEL_BLOB[] =
     "TRK\0" "DRIFT\0" "MOD\0" "RATIO\0" "MEG\0" "VMOD\0"
     "NOTE\0" "STEP\0" "FLAG\0" "ACC\0" "LANE\0" "HIT\0"
     "SLD\0" "USB\0" "TRACK\0" "PAT\0";
-static const uint16_t ICON_LABEL_OFF[] = {
-    0, 6, 10, 14, 18, 22, 29, 35, 41, 44,
-    49, 54, 60, 65, 69, 74, 78, 83, 89, 94,
-    99, 105, 110, 116, 122, 128, 132, 136, 141, 148,
-    152, 156, 162, 168, 173, 179, 183, 188, 192, 198,
-    203, 208, 215, 221, 225, 230, 235, 240, 246, 251,
-    256, 263, 268, 272, 277, 283, 288, 294, 299, 304,
-    310, 314, 319, 324, 329, 333, 339, 344, 350, 353,
-    360, 366, 370, 374, 380, 384, 387, 390, 393, 397,
-    402, 405, 410, 415, 421, 425, 429, 434, 438, 443,
-    449, 453, 457, 462, 466, 471, 476, 482, 486, 491,
-    495, 500, 506, 512, 516, 522, 527, 532, 537, 542,
-    546, 551, 557, 564, 569, 575, 580, 587, 589, 594,
-    599, 603, 609, 613, 619, 623, 628, 633, 638, 643,
-    647, 652, 656, 660, 664, 670,
-};
 static const uint8_t ICON_GLYPH[] = {
     ICON_LEVEL, ICON_ATTACK, ICON_DECAY, ICON_SUSTAIN, ICON_RELEASE, ICON_CUTOFF, ICON_PITCH, ICON_SHAPE, ICON_MOD, ICON_RATE, ICON_WAVE, ICON_PHASE,
     ICON_FADE, ICON_LEVEL, ICON_ARP, ICON_OCTAVE, ICON_GATE, ICON_SWING, ICON_PROB, ICON_HOLD, ICON_ORDER, ICON_PITCH, ICON_SCALE, ICON_QUANTIZE,
@@ -300,20 +285,22 @@ static const uint8_t ICON_GLYPH[] = {
     ICON_SLIDE, ICON_MIDI, ICON_MIX, ICON_STEPS,
 };
 #define ICON_MAP_N 136u
-_Static_assert(sizeof(ICON_LABEL_OFF) / sizeof(ICON_LABEL_OFF[0]) == ICON_MAP_N,
-               "one label offset per glyph");
 _Static_assert(sizeof(ICON_GLYPH) / sizeof(ICON_GLYPH[0]) == ICON_MAP_N,
-               "one glyph per label offset");
+               "one glyph per label");
 
 
 static uint32_t icon_for_label(const char *l)
 {
+    const char *s = ICON_LABEL_BLOB;
     uint32_t i;
     if (!l || !l[0] || l[0] == '-')
         return ICON_NONE;
-    for (i = 0; i < ICON_MAP_N; i++)
-        if (str_eq(l, ICON_LABEL_BLOB + ICON_LABEL_OFF[i]))
+    for (i = 0; i < ICON_MAP_N; i++) {
+        if (str_eq(l, s))
             return ICON_GLYPH[i];
+        while (*s++)
+            ;
+    }
     return ICON_GENERIC;
 }
 
@@ -372,8 +359,7 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
  * along the glyph's foot for every seventh of it. */
 static int32_t fx_own_icon(uint32_t id)
 {
-    return id == ICON_X_PHASER || id == ICON_X_FLANGER || id == ICON_X_SHIMMER || id == ICON_X_AUTOPAN ||
-           id == ICON_X_SLICER || id == ICON_X_MWIDE || id == ICON_X_LATCH;
+    return (uint32_t)(id - ICON_X_PHASER) < ICON_X_LATCH - ICON_X_PHASER + 1u;   /* the seven are contiguous */
 }
 static uint32_t param_icon_spark(uint32_t id, int32_t ratio)
 {
@@ -446,12 +432,10 @@ static uint32_t page_icon(const page_t *pg)
 {
     switch (pg->graph) {
     case GR_TRK: return ICON_X_MIXER;         /* MIXER (GLO): vertical faders */
-    case GR_PATS: return ICON_X_PATTERN;      /* SEQ > PHRASES: the pattern loader */
+    case GR_PATS: case GR_FUGUE: return ICON_X_PATTERN;   /* SEQ > PHRASES / (0.6.52) FUGUE */
     case GR_SONG: return ICON_X_SONG;         /* SONG: the disc */
-    case GR_CHANCE: return ICON_PROB;         /* CHANCE: the die */
+    case GR_CHANCE: case GR_MUTATE: return ICON_PROB;     /* CHANCE: the die / (0.6.43) MUTATE */
     case GR_COMP: return ICON_ARP;            /* (0.6.39) COMP: the step components */
-    case GR_MUTATE: return ICON_PROB;         /* (0.6.43) MUTATE */
-    case GR_FUGUE: return ICON_X_PATTERN;     /* (0.6.52) FUGUE */
     case GR_SHAPE: return ICON_X_REPEAT;      /* (0.6.85) STRETCH */
     case GR_MORPH: return ICON_LFO_WAVE;
     case GR_DXIMG: return ICON_MIX;      /* (0.6.45) MORPH */

@@ -562,6 +562,7 @@ static int gen_808(track_t *t, uint32_t len)
 {
     const ggenre_t *g = gs.g;
     const barch_t *a = &BASS_ARCH[gs.ba];
+    const char *an = BASS_N_BLOB + a->n;
     int32_t lo = g->bass_lo, prev = -1;
     uint32_t i, alen = 16u * a->bars, kicks = 0, start = 0;
     uint32_t slide = g->drum == DM_UK_DRILL ? 55u : g->drum == DM_RAGE ? 20u : 32u;
@@ -572,7 +573,7 @@ static int gen_808(track_t *t, uint32_t len)
         step_t *s = &t->step[i];
         int32_t cd = gchord_deg(i), root = gbass_root(t, lo, cd), n[1], vel = 104;
         uint32_t fl = 0;
-        char c = a->n[i % alen];
+        char c = an[i % alen];
         if (!gs.kick[i] && (i % gs.csteps || prev < 0)) {
             if (prev >= 0) dstep_tie(s);
             continue;
@@ -601,6 +602,7 @@ static void gen_bass(track_t *t, uint32_t len)
 {
     const ggenre_t *g = gs.g;
     const barch_t *a = &BASS_ARCH[gs.ba];
+    const char *an = BASS_N_BLOB + a->n, *af = a->f ? BASS_F_BLOB + a->f : 0;
     int32_t lo = g->bass_lo, prev = -1;
     uint32_t i, alen = 16u * a->bars, held = 0;
     gseed(GS_BASS);
@@ -608,7 +610,7 @@ static void gen_bass(track_t *t, uint32_t len)
     if (g->kick_mode == KM_808 && gen_808(t, len)) return;
     for (i = 0; i < len; i++) {
         step_t *s = &t->step[i];
-        char c = a->n[i % alen], f = a->f ? a->f[i % alen] : '.';
+        char c = an[i % alen], f = af ? af[i % alen] : '.';
         int32_t cd = gchord_deg(i), nd = gchord_deg(i + gs.csteps - i % gs.csteps), root, n[1], vel = 96;
         uint32_t fl = 0;
         if (c == '.') { held = 0; continue; }

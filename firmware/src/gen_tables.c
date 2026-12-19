@@ -301,78 +301,100 @@ enum { BA_OFFBEAT, BA_OFFOCT, BA_BOUNCE, BA_DEEPWALK, BA_ROLL16, BA_OCTBNC, BA_D
        BA_ROCKERS, BA_DUB, BA_BOOMBAP, BA_TRAP, BA_DNB, BA_JUNGLE, BA_WOBBLE, BA_PEDAL, BA_FIFTHS, BA_NEOARP,
        BA_SUICIDE, BA_DARK8, BA_SEQ16, BA_ACID, BA_NITZER1, BA_NITZER2, BA_NITZER3, BA_RADIO, BA_HOOK2, BA_BLUEMON,
        BA_CEREMONY, BA_ATL808, BA_UKDRILL, BA_RAGE808, BA_N };
-typedef struct { const char *n, *f; uint8_t bars; } barch_t;
+/* (FASE 1/9) THE 64 ARCHETYPE STRINGS ARE ONE BLOB EACH: rows carry uint16 offsets from a leading NUL
+ * (offset 0 = none, as the old null pointer) instead of two 4-byte pointers; gen.c adds the offset to the blob. */
+static const char BASS_N_BLOB[] =
+    "\0""..R...R...R...R.\0""..8...R...8...R.\0""R.8.R.8.R.8.R.8A\0""R..R..5..7.8..5R\0"
+    "RRRRRRRRRRRRRRRR\0""R.8.R.8.R.8.R.85\0""R..R..5.7..8....R..R..5.6..5..3.\0""R.8RR.8RR.8RR8R8\0"
+    "R.8.R.8.R.8.R.8.\0""RR88RR88RR88RR88\0""R585R585R585R585\0"".RRR.RRR.RRR.RRR\0""R=R=R=R=R=R=R=R=\0"
+    "R..R..5...R..7.N\0""R.8...8.R.8...58\0""R.xR.5.67.x8.5A.\0""R..x3.R.x5.5..NR\0""R..R..R......R.x\0"
+    "Rx8xR.x8Rx7x8.xR\0""R...R.5.6..7.8..N...R.5.6.7.8..8\0""R===3===5===A===\0""R===2===5===6=A=\0"
+    "R=======5=====A.\0""R.3.5.6.7.6.5.3.R.3.5.6.7.6.5.A.\0""R=======L=======R===L===S===A===\0"
+    "R.3.5.6.8.6.5.3.\0""R......5====N====......5====N===\0""R=====L.R=====L.\0""R.R.R.R.R.R.R.Sx\0"
+    "R.R.5.5.R.R.5.A.\0""R..R.R........78\0""3=5=6=5=3=2=R=A=\0""8.8.9.8.7.8.5.5.\0""R.R.R.R.R.R.5.5.\0"
+    "R..R..7..R..5..8\0""R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.3.5.6.8.A.\0"
+    "..R.5..R..R.7.....R.5..R..8.5.3.\0""R.....8.R....5..\0""R.xR.5x.R.xR.5.x\0""R.R...5.R.R.7...\0"
+    "R=====....5R===.\0""R==...R=5=.....A\0""R=========R=====R=====5=7=====R=\0""R=====..R==...7=\0"
+    "R..R..R...R.R...\0""R=========R===5=\0"
+    "R===============================================================\0""R=======L=======\0"
+    "R==5==8===5===R=\0""R.R.5.R.R.R.7.5.\0""R.R.R.R.R.R.R.R.\0""R858R858R858R858\0""R.R8R.R8R.R3R8R8\0"
+    "RR8RRR8RRR8RRR3RRR8RRR8RRR8RR2R8\0""R.RR.R8.R.RR.R3.\0""R===============R=======5===7===\0"
+    "R.5.8.7.R.5.8.5.R.5.8.7.8.7.5.3.\0""R8R8R8R8R8R8R8R8R8R8R8R8R8R85858\0"
+    "R.R.R.3.5.5.5.3.R.R.R.3.5.5.7.8.\0""R=====..R===8=5=R=====..R=8=7=R=\0"
+    "R=========..8=5=R=======..8=9=8=\0""R==R==8.R==5==2=R==R==8.R==8=52=\0";
+static const char BASS_F_BLOB[] =
+    "\0""a...............\0""a.............s.\0""..a...a...a...a.\0""a...a...a...a...\0"
+    "..............s.\0""..g.......g.....\0""...g....g.....s.\0""a..............g\0""ag.ga.g.ag.g..g.\0"
+    "a.......a......g\0""..g...g...g....g\0""..........s.....\0""......................s.......s.\0"
+    "a.......a.......\0""a...a...a...a...a...a...a...a...\0""a.....a.a.....a.\0"
+    "a.......a.......a.......a.......\0""a...........s.s.a.........s.s...\0"
+    "a...........s.s.a.........s.s.s.\0""a.....s.a.....s.a.....s.a....ss.\0";
+typedef struct { uint16_t n, f; uint8_t bars; } barch_t;
 static const barch_t BASS_ARCH[BA_N] = {
-    [BA_OFFBEAT]  = {"..R...R...R...R.", 0, 1},
-    [BA_OFFOCT]   = {"..8...R...8...R.", 0, 1},
-    [BA_BOUNCE]   = {"R.8.R.8.R.8.R.8A", "a...............", 1},
-    [BA_DEEPWALK] = {"R..R..5..7.8..5R", "a.............s.", 1},
-    [BA_ROLL16]   = {"RRRRRRRRRRRRRRRR", "..a...a...a...a.", 1},
-    [BA_OCTBNC]   = {"R.8.R.8.R.8.R.85", 0, 1},
-    [BA_DETROIT]  = {"R..R..5.7..8....R..R..5.6..5..3.", 0, 2},
-    [BA_EBM]      = {"R.8RR.8RR.8RR8R8", "a...a...a...a...", 1},
-    [BA_ITALO]    = {"R.8.R.8.R.8.R.8.", 0, 1},
-    [BA_ITALO16]  = {"RR88RR88RR88RR88", 0, 1},
-    [BA_SYNTHW]   = {"R585R585R585R585", 0, 1},
-    [BA_PSY]      = {".RRR.RRR.RRR.RRR", 0, 1},
-    [BA_PUMP8]    = {"R=R=R=R=R=R=R=R=", 0, 1},
-    [BA_UKG]      = {"R..R..5...R..7.N", "..............s.", 1},
-    [BA_SPEEDG]   = {"R.8...8.R.8...58", "..............s.", 1},
-    [BA_JAMERSON] = {"R.xR.5.67.x8.5A.", "..g.......g.....", 1},
-    [BA_AROUND]   = {"R..x3.R.x5.5..NR", "...g....g.....s.", 1},
-    [BA_ONTHEONE] = {"R..R..R......R.x", "a..............g", 1},
-    [BA_SLAP]     = {"Rx8xR.x8Rx7x8.xR", "ag.ga.g.ag.g..g.", 1},
-    [BA_GOODTIME] = {"R...R.5.6..7.8..N...R.5.6.7.8..8", 0, 2},
-    [BA_WALK]     = {"R===3===5===A===", 0, 1},
-    [BA_WALK2]    = {"R===2===5===6=A=", 0, 1},
-    [BA_TWOFEEL]  = {"R=======5=====A.", 0, 1},
-    [BA_BOOGIE]   = {"R.3.5.6.7.6.5.3.R.3.5.6.7.6.5.A.", 0, 2},
-    [BA_COUNTRY]  = {"R=======L=======R===L===S===A===", 0, 2},
-    [BA_SKA]      = {"R.3.5.6.8.6.5.3.", 0, 1},
-    [BA_TUMBAO]   = {"R......5====N====......5====N===", 0, 2},
-    [BA_BOSSA]    = {"R=====L.R=====L.", 0, 1},
-    [BA_ROCK8]    = {"R.R.R.R.R.R.R.Sx", "a.......a......g", 1},
-    [BA_ROOT5]    = {"R.R.5.5.R.R.5.A.", 0, 1},
-    [BA_PUNK16]   = {"RRRRRRRRRRRRRRRR", "a...a...a...a...", 1},
-    [BA_DUST]     = {"R..R.R........78", 0, 1},
-    [BA_MCCART]   = {"3=5=6=5=3=2=R=A=", 0, 1},
-    [BA_HOOK]     = {"8.8.9.8.7.8.5.5.", 0, 1},
-    [BA_MOTORIK]  = {"R.R.R.R.R.R.5.5.", 0, 1},
-    [BA_ANGULAR]  = {"R..R..7..R..5..8", 0, 1},
-    [BA_INDIE]    = {"R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.3.5.6.8.A.", 0, 4},
-    [BA_ONEDROP]  = {"..R.5..R..R.7.....R.5..R..8.5.3.", 0, 2},
-    [BA_ONEDROP2] = {"R.....8.R....5..", 0, 1},
-    [BA_STEPPERS] = {"R.xR.5x.R.xR.5.x", "..g...g...g....g", 1},
-    [BA_ROCKERS]  = {"R.R...5.R.R.7...", 0, 1},
-    [BA_DUB]      = {"R=====....5R===.", "..........s.....", 1},
-    [BA_BOOMBAP]  = {"R==...R=5=.....A", 0, 1},
-    [BA_TRAP]     = {"R=========R=====R=====5=7=====R=", "......................s.......s.", 2},
-    [BA_DNB]      = {"R=====..R==...7=", "..............s.", 1},
-    [BA_JUNGLE]   = {"R..R..R...R.R...", 0, 1},
-    [BA_WOBBLE]   = {"R=========R===5=", "..............s.", 1},
-    [BA_PEDAL]    = {"R===============================================================", 0, 4},
-    [BA_FIFTHS]   = {"R=======L=======", 0, 1},
-    [BA_NEOARP]   = {"R==5==8===5===R=", 0, 1},
-    [BA_SUICIDE]  = {"R.R.5.R.R.R.7.5.", "a.......a.......", 1},
-    [BA_DARK8]    = {"R.R.R.R.R.R.R.R.", "a...a...a...a...", 1},
-    [BA_SEQ16]    = {"R858R858R858R858", 0, 1},
+    [BA_OFFBEAT]  = {1, 0, 1},
+    [BA_OFFOCT]   = {18, 0, 1},
+    [BA_BOUNCE]   = {35, 1, 1},
+    [BA_DEEPWALK] = {52, 18, 1},
+    [BA_ROLL16]   = {69, 35, 1},
+    [BA_OCTBNC]   = {86, 0, 1},
+    [BA_DETROIT]  = {103, 0, 2},
+    [BA_EBM]      = {136, 52, 1},
+    [BA_ITALO]    = {153, 0, 1},
+    [BA_ITALO16]  = {170, 0, 1},
+    [BA_SYNTHW]   = {187, 0, 1},
+    [BA_PSY]      = {204, 0, 1},
+    [BA_PUMP8]    = {221, 0, 1},
+    [BA_UKG]      = {238, 69, 1},
+    [BA_SPEEDG]   = {255, 69, 1},
+    [BA_JAMERSON] = {272, 86, 1},
+    [BA_AROUND]   = {289, 103, 1},
+    [BA_ONTHEONE] = {306, 120, 1},
+    [BA_SLAP]     = {323, 137, 1},
+    [BA_GOODTIME] = {340, 0, 2},
+    [BA_WALK]     = {373, 0, 1},
+    [BA_WALK2]    = {390, 0, 1},
+    [BA_TWOFEEL]  = {407, 0, 1},
+    [BA_BOOGIE]   = {424, 0, 2},
+    [BA_COUNTRY]  = {457, 0, 2},
+    [BA_SKA]      = {490, 0, 1},
+    [BA_TUMBAO]   = {507, 0, 2},
+    [BA_BOSSA]    = {540, 0, 1},
+    [BA_ROCK8]    = {557, 154, 1},
+    [BA_ROOT5]    = {574, 0, 1},
+    [BA_PUNK16]   = {69, 52, 1},
+    [BA_DUST]     = {591, 0, 1},
+    [BA_MCCART]   = {608, 0, 1},
+    [BA_HOOK]     = {625, 0, 1},
+    [BA_MOTORIK]  = {642, 0, 1},
+    [BA_ANGULAR]  = {659, 0, 1},
+    [BA_INDIE]    = {676, 0, 4},
+    [BA_ONEDROP]  = {741, 0, 2},
+    [BA_ONEDROP2] = {774, 0, 1},
+    [BA_STEPPERS] = {791, 171, 1},
+    [BA_ROCKERS]  = {808, 0, 1},
+    [BA_DUB]      = {825, 188, 1},
+    [BA_BOOMBAP]  = {842, 0, 1},
+    [BA_TRAP]     = {859, 205, 2},
+    [BA_DNB]      = {892, 69, 1},
+    [BA_JUNGLE]   = {909, 0, 1},
+    [BA_WOBBLE]   = {926, 69, 1},
+    [BA_PEDAL]    = {943, 0, 4},
+    [BA_FIFTHS]   = {1008, 0, 1},
+    [BA_NEOARP]   = {1025, 0, 1},
+    [BA_SUICIDE]  = {1042, 238, 1},
+    [BA_DARK8]    = {1059, 52, 1},
+    [BA_SEQ16]    = {1076, 0, 1},
     [BA_ACID]     = {0, 0, 1},                          /* (procedural: the 303's rules) */
-    /* (0.6.95) EBM after Nitzer Ebb: relentless sixteenths on the root, the octave and the minor third thrown in, a
-     * rest where the body hits, accents on the beat (Join in the Chant, Murderous, Let Your Body Learn) */
-    [BA_NITZER1]  = {"R.R8R.R8R.R3R8R8", "a...a...a...a...", 1},
-    [BA_NITZER2]  = {"RR8RRR8RRR8RRR3RRR8RRR8RRR8RR2R8", "a...a...a...a...a...a...a...a...", 2},
-    [BA_NITZER3]  = {"R.RR.R8.R.RR.R3.", "a.....a.a.....a.", 1},
-    /* (0.6.95) post rock after Radiohead: long roots, a walk up to the next chord at the phrase's end */
-    [BA_RADIO]    = {"R===============R=======5===7===", 0, 2},
-    /* (0.6.97) post punk after Peter Hook: the bass sings high on the neck, eighths over the root, fifth, octave and
-     * seventh (Transmission, Love Will Tear Us Apart), Blue Monday's sequenced sixteenth octaves, Ceremony's run */
-    [BA_HOOK2]    = {"R.5.8.7.R.5.8.5.R.5.8.7.8.7.5.3.", "a.......a.......a.......a.......", 2},
-    [BA_BLUEMON]  = {"R8R8R8R8R8R8R8R8R8R8R8R8R8R85858", "a...a...a...a...a...a...a...a...", 2},
-    [BA_CEREMONY] = {"R.R.R.3.5.5.5.3.R.R.R.3.5.5.7.8.", "a.......a.......a.......a.......", 2},
-    /* Trap & Drill 808 slide archetypes: Atlanta booming 808 with octave/5th slides, UK Drill high octave glides, Rage */
-    [BA_ATL808]   = {"R=====..R===8=5=R=====..R=8=7=R=", "a...........s.s.a.........s.s...", 2},
-    [BA_UKDRILL]  = {"R=========..8=5=R=======..8=9=8=", "a...........s.s.a.........s.s.s.", 2},
-    [BA_RAGE808]  = {"R==R==8.R==5==2=R==R==8.R==8=52=", "a.....s.a.....s.a.....s.a....ss.", 2},
+    [BA_NITZER1]  = {1093, 52, 1},
+    [BA_NITZER2]  = {1110, 255, 2},
+    [BA_NITZER3]  = {1143, 288, 1},
+    [BA_RADIO]    = {1160, 0, 2},
+    [BA_HOOK2]    = {1193, 305, 2},
+    [BA_BLUEMON]  = {1226, 255, 2},
+    [BA_CEREMONY] = {1259, 305, 2},
+    [BA_ATL808]   = {1292, 338, 2},
+    [BA_UKDRILL]  = {1325, 371, 2},
+    [BA_RAGE808]  = {1358, 404, 2},
 };
 enum { KM_DOUBLE, KM_ANSWER, KM_SUSTAIN, KM_INTERLOCK, KM_808 };   /* the bass against the kick (808: the bass IS the
                                                          * kick's rhythm, a long note a kick: trap, drill, rage) */
