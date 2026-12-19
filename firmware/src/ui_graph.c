@@ -637,9 +637,7 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         uint16_t pedge = ux_mix(plate, T_TEXT, 24);
         for (k = 0; k < 3; k++) {
             int32_t tx = PANEL_X0 + PANEL_W * fx[k] / 10;
-            int32_t lx = tx - 13;
-            cv_rrect(lx, bot + 2, 26, 15, 2, plate, pedge);
-            cv_text_on(tx - text_w(&AF_S, fl[k]) / 2, bot + 3, &AF_S, fl[k], pfg, plate);
+            cv_pill(tx - 13, bot + 2, 26, 15, 2, &AF_S, fl[k], CAP_IN(S, 15), pfg, plate, pedge);
         }
     }
     if (an_edit2) {
