@@ -1722,8 +1722,6 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
         for (gy = -8; gy <= 8; gy++) {
             int32_t ay = gy < 0 ? -gy : gy;
             int32_t half = 26 - ay * 3;
-            if (gcy + gy < top || gcy + gy >= bot)
-                continue;
             /* (FASE 9) the row takes one colour: the mix and the ramp were per pixel and depend only on ay */
             cv_rect(112 - half, gcy + gy, 2 * half + 1, 1, bg_tone_mix(page, bg_col(110), 5 + (8 - ay) * 2));
         }
@@ -1789,8 +1787,6 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
             int32_t dy = (int32_t)((h >> 13) % 9u) - 4;
             int32_t px = 5 + (bx + (int32_t)((fm1_ms / 16u) * (uint32_t)sp / 30u)) % 229;
             int32_t py = 160 - (px * 118) / 236 + sway + dy;
-            if (py < top || py >= bot)
-                continue;
             int32_t d = px > 112 ? px - 112 : 112 - px;
             int32_t to = 20 + (int32_t)((h >> 19) % 30u) + (d < 90 ? (90 - d) / 6 : 0);
             cv_pset(px, py, bg_tone_mix(page, bg_col(120 + (int32_t)((h >> 7) % 60u)), to));
@@ -1800,8 +1796,6 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
     }
     for (j = 0; j < 18; j++) {                        /* (FASE 2) the far ring: dim, small, its own slow twinkle */
         int32_t tw = (int32_t)((bg_sin(fm1_ms + (uint32_t)j * 2311u + 9000u) + 32768) >> 15);   /* 0..1 */
-        if (FY[j] + sway / 2 < top || FY[j] + sway / 2 >= bot)
-            continue;
         cv_pset(FX[j], FY[j] + sway / 2, bg_tone_mix(page, bg_col(150 + tw * 70), 34 + tw * 14));
     }
     /* (FASE 2) THREE NEBULAE in the band's own shoulder: dithered light, no clock, so the sky has clouds as
@@ -1809,8 +1803,6 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
     for (j = 0; j < 3; j++) {
         static const uint8_t NX[3] = {58, 118, 186};
         int32_t nx = NX[j], ny = 160 - (nx * 118) / 236 + sway + (j == 1 ? -4 : 3), k;
-        if (ny + 1 < top || ny - 1 >= bot)
-            continue;
         for (k = 0; k < 3; k++) {
             cv_pset(nx - 2 + k, ny, bg_tone_mix(page, bg_col(170), 30 + k * 8));
             cv_pset(nx - 1 + k, ny - 1, bg_tone_mix(page, bg_col(120), 22 + k * 6));
@@ -1819,8 +1811,6 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
     }
     for (j = 0; j < 12; j++) {                        /* twelve stars, each with its own twinkle */
         int32_t tw = (int32_t)((bg_sin(fm1_ms * 2u + (uint32_t)j * 4369u) + 32768) >> 14);   /* 0..4 */
-        if (SY[j] + sway < top || SY[j] + sway >= bot)
-            continue;
         cv_pset(SX[j], SY[j] + sway, bg_tone_mix(page, bg_col(190 + tw * 16), 44 + tw * 6));
         if (tw >= 3)
             cv_pset(SX[j] + 1, SY[j] + sway, bg_tone_mix(page, bg_col(150), 30));
