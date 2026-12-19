@@ -1,7 +1,7 @@
 {
  "sections": {
   ".boot_blob": 2552,
-  ".bss": 88480,
+  ".bss": 87776,
   ".c1_stacks": 7188,
   ".c1_text": 148,
   ".data": 876,
@@ -12,9 +12,9 @@
   ".ram_text": 3792,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39331,
-  ".symtab": 56592,
-  ".text": 577880,
+  ".strtab": 39289,
+  ".symtab": 56560,
+  ".text": 577704,
   "NULL": 0
  },
  "symbols": {
@@ -48,11 +48,11 @@
   },
   ".L_MergedGlobals.2249": {
    "kind": "OBJECT",
-   "size": 484
+   "size": 476
   },
   ".L_MergedGlobals.2250": {
    "kind": "OBJECT",
-   "size": 468
+   "size": 508
   },
   ".L_MergedGlobals.2251": {
    "kind": "OBJECT",
@@ -120,7 +120,7 @@
   },
   ".L_MergedGlobals.2267": {
    "kind": "OBJECT",
-   "size": 480
+   "size": 496
   },
   ".L_MergedGlobals.2268": {
    "kind": "OBJECT",
@@ -148,23 +148,23 @@
   },
   ".L_MergedGlobals.2274": {
    "kind": "OBJECT",
-   "size": 256
+   "size": 260
   },
   ".L_MergedGlobals.2275": {
    "kind": "OBJECT",
-   "size": 260
+   "size": 277
   },
   ".L_MergedGlobals.2276": {
    "kind": "OBJECT",
-   "size": 277
+   "size": 288
   },
   ".L_MergedGlobals.2277": {
    "kind": "OBJECT",
-   "size": 288
+   "size": 304
   },
   ".L_MergedGlobals.2278": {
    "kind": "OBJECT",
-   "size": 304
+   "size": 320
   },
   ".L_MergedGlobals.2279": {
    "kind": "OBJECT",
@@ -172,33 +172,25 @@
   },
   ".L_MergedGlobals.2280": {
    "kind": "OBJECT",
-   "size": 320
+   "size": 324
   },
   ".L_MergedGlobals.2281": {
    "kind": "OBJECT",
-   "size": 324
+   "size": 336
   },
   ".L_MergedGlobals.2282": {
    "kind": "OBJECT",
-   "size": 336
+   "size": 392
   },
   ".L_MergedGlobals.2283": {
    "kind": "OBJECT",
-   "size": 392
+   "size": 432
   },
   ".L_MergedGlobals.2284": {
    "kind": "OBJECT",
-   "size": 432
-  },
-  ".L_MergedGlobals.2285": {
-   "kind": "OBJECT",
    "size": 436
   },
-  ".L_MergedGlobals.2286": {
-   "kind": "OBJECT",
-   "size": 480
-  },
-  ".L_MergedGlobals.2287": {
+  ".L_MergedGlobals.2285": {
    "kind": "OBJECT",
    "size": 480
   },
@@ -3248,7 +3240,7 @@
   },
   "cv_blit": {
    "kind": "FUNC",
-   "size": 498
+   "size": 474
   },
   "cv_blit_run": {
    "kind": "FUNC",
@@ -3432,7 +3424,11 @@
   },
   "cv_rowv": {
    "kind": "OBJECT",
-   "size": 240
+   "size": 30
+  },
+  "cv_rowv_set": {
+   "kind": "FUNC",
+   "size": 36
   },
   "cv_rrect": {
    "kind": "FUNC",
@@ -3820,7 +3816,7 @@
   },
   "draw_graph": {
    "kind": "FUNC",
-   "size": 5488
+   "size": 5486
   },
   "draw_graph.gr_key": {
    "kind": "OBJECT",
@@ -4322,10 +4318,6 @@
    "kind": "FUNC",
    "size": 36
   },
-  "ed_bk_buf": {
-   "kind": "OBJECT",
-   "size": 256
-  },
   "ed_bk_crc": {
    "kind": "OBJECT",
    "size": 4
@@ -4600,7 +4592,7 @@
   },
   "eng_legacy_bit": {
    "kind": "FUNC",
-   "size": 102
+   "size": 106
   },
   "eng_live": {
    "kind": "FUNC",
@@ -4896,7 +4888,7 @@
   },
   "fm1__anim_frame": {
    "kind": "FUNC",
-   "size": 438
+   "size": 440
   },
   "fm1__br_acc": {
    "kind": "OBJECT",
@@ -5184,7 +5176,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 18346
+   "size": 18180
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -5648,7 +5640,7 @@
   },
   "fugue_tick": {
    "kind": "FUNC",
-   "size": 780
+   "size": 752
   },
   "fvb_boot": {
    "kind": "FUNC",
@@ -5864,7 +5856,7 @@
   },
   "fx_run": {
    "kind": "FUNC",
-   "size": 3504
+   "size": 3506
   },
   "fx_scn": {
    "kind": "OBJECT",
@@ -6328,7 +6320,7 @@
   },
   "gfx_forget": {
    "kind": "FUNC",
-   "size": 32
+   "size": 30
   },
   "gfx_panel_forget": {
    "kind": "FUNC",
@@ -7772,11 +7764,11 @@
   },
   "lcd_fill": {
    "kind": "FUNC",
-   "size": 198
+   "size": 208
   },
   "lcd_fillbuf": {
    "kind": "OBJECT",
-   "size": 480
+   "size": 256
   },
   "lcd_gen": {
    "kind": "OBJECT",
@@ -10124,7 +10116,7 @@
   },
   "presets_pack_init": {
    "kind": "FUNC",
-   "size": 168
+   "size": 172
   },
   "presets_ready": {
    "kind": "OBJECT",
@@ -13020,9 +13012,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "FASE 1/9 (2026-12-19): XIP libre 3726 B en resource_map (piso 2304, +1422) y 3032 B en budget (piso 2304); la imagen baja 700 B (.text 578580 -> 577880) y reach sube 8248 -> 8328 B. Sin mover caps ni pisos; 1070 B bajo el ideal 4096 se aceptan con la medicion del run 50460242389.",
-  "free": 3726,
+  "accepted_below_ideal": "FASE 2/9 (2026-12-19): .bss 88480 -> 87776 (-704 B) y .text 577880 -> 577704 (-176 B); XIP libre 3726 -> 3902 B y RAM libre 8928 -> 9632 B; imagen 580580 -> 580404 B. 194 B bajo el ideal 4096 se aceptan con la medicion del run 50469104028; caps, pisos y reservas sin mover.",
+  "free": 3902,
   "ideal": 4096,
-  "under_ideal": 370
+  "under_ideal": 194
  }
 }

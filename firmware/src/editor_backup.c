@@ -30,7 +30,18 @@ static uint32_t ed_bk_song_obj(uint32_t s, uint32_t k) { return s ? OBJ_SONG1 + 
  * had 1 208 B of margin once the 12 px icons left it (lz4_tab.c). The two sides swap: 256 B into RAM, 256 B out of
  * POOL. tools/part_cost.py --parts 6 --move AI12_DATA_B:ram>lowbuf --free lowbuf:3840 --move ed_bk_buf:pool>ram
  * is the measurement. */
-static uint8_t ed_bk_buf[256];                                     /* a PUT's chunk, unpacked */
+/* (FASE 2/9) A PUT's chunk is unpacked, copied into ED_BK_RAW and dropped inside ed_bk_write: it is never
+ * read after that call returns. main_scratch is the main loop's transient scratch and is not live inside
+ * ed_bk_write either (no GEN / SEQ tool / legacy parse runs in the middle of this function), so the chunk
+ * borrows its first 256 B instead of keeping a buffer of its own. A test that links editor.c without ui.c
+ * keeps the private buffer. */
+#define ED_BK_CHUNK 256u
+#ifdef MAIN_SCRATCH_DEFINED
+_Static_assert(sizeof main_scratch >= ED_BK_CHUNK, "the backup chunk fits main_scratch");
+#define ed_bk_buf main_scratch
+#else
+static uint8_t ed_bk_buf[ED_BK_CHUNK];
+#endif
 _Static_assert(sizeof proj_wire_u.raw >= sizeof(upf_t) && sizeof proj_wire_u.raw >= sizeof(fm6_bank_t), "backup staging");
 static persist_t ed_bk_settings __attribute__((section(".pool")));
 static uint8_t ed_bk_valid, ed_bk_put, ed_bk_id, ed_bk_gen;
@@ -256,7 +267,7 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
         uint32_t rc = ed_bk_commit(); ed_bk_put = 0; return rc;
     }
     if (n < 9u || a[6] > 15u || ed_bk_r32(a + 2) != ed_bk_pos) return 1;
-    uint32_t count = ed_unpack7(a + 7, n - 7u, ed_bk_buf, sizeof ed_bk_buf);
+    uint32_t count = ed_unpack7(a + 7, n - 7u, ed_bk_buf, ED_BK_CHUNK);
     if (!count || count > ed_bk_len - ed_bk_pos) return 1;
     if (ed_flash_stop()) return 3;
     memcpy(ED_BK_RAW + ed_bk_pos, ed_bk_buf, count); ed_bk_pos += count;

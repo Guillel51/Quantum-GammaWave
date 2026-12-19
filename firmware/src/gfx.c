@@ -491,15 +491,17 @@ static uint32_t cv_rowh[CV_ROW_MAX] __attribute__((section(".pool")));   /* (FAS
                                      * boot and outside both .bss and RAMTEXT: every read is gated by cv_rowv, so an
                                      * uninitialised value is never trusted. It gives .bss the 960 B gen_keep needs. */
 
-static uint8_t cv_rowv[CV_ROW_MAX];   /* (FASE 6/7) .bss, not the RAMTEXT tail: this cache is written before it is
-                                     * read (every reader checks the flag it sets), so it needs no preserved window; the
-                                     * 240 B go back to RAMTEXT, which moves its origin up by the same amount and buys
-                                     * the call reach the NOISE page's graph spends. */   /* .. and whether that hash still
-                                                     * describes the panel: a (FASE 8) these 240 B take the
-                                                     * window seat the 960 B row cache gives back */
-                                                     /* canvas that does not go through the table (the columns, */
-                                                     /* the header, anything narrower than 240 or shorter than */
-                                                     /* CV_SENT_MIN_H) writes rows it cannot vouch for */
+/* (FASE 2/9) one bit a row, not one byte: 30 B instead of 240 B in .bss. The table is only a
+ * "this row is vouched for" flag, written and read by the compositor in the main loop, never by an ISR. */
+#define CV_ROWV_BYTES ((CV_ROW_MAX + 7u) / 8u)
+static uint8_t cv_rowv[CV_ROWV_BYTES];
+static int cv_rowv_get(uint32_t r) { return (cv_rowv[r >> 3] >> (r & 7u)) & 1u; }
+static void cv_rowv_set(uint32_t r, uint32_t on)
+{
+    uint8_t *b = &cv_rowv[r >> 3];
+    uint32_t m = (uint8_t)(1u << (r & 7u));
+    *b = (uint8_t)(on ? (*b | m) : (*b & ~m));
+}
 static uint8_t cv_rowh_on;
 /* (FASE 4) WHAT THE FILLS TOUCHED, since the last blit: the rows and the rects. lcd.c calls gfx_fill_rows() on every
  * fill (a weak symbol: a test that links lcd.c alone still builds), and a panel that goes to sleep calls
@@ -574,7 +576,7 @@ __attribute__((noinline)) static void cv_fill_rows(void)
                 cv_win[i].hh = 0u;
 #endif
     for (r = cv_fl_lo; r < cv_fl_hi && r < CV_ROW_MAX; r++)
-        cv_rowv[r] = 0;
+        cv_rowv_set(r, 0u);
     cv_fl_n = 0;
     cv_fl_lo = 240u;
     cv_fl_hi = 0u;
@@ -589,7 +591,7 @@ void gfx_forget(void)
         cv_win[i].hh = 0u;
 #endif
     for (r = 0; r < CV_ROW_MAX; r++)
-        cv_rowv[r] = 0;
+        cv_rowv_set(r, 0u);
 }
 #if FELUCCA_WINCACHE
 /* (FASE 6) 1: the panel already shows exactly this canvas, do not send it. The hash is recorded for the window
@@ -639,7 +641,7 @@ __attribute__((noinline)) static void cv_blit(uint32_t x, uint32_t y)
                                                       * cv_fill_rows() has already forgotten the filled rows */
         if (!same) {                                      /* first band after power-on or a fill: all of it */
             for (r = 0; r < CV_ROW_MAX; r++)
-                cv_rowv[r] = 0;
+                cv_rowv_set(r, 0u);
             cv_rowh_on = 1;
         }
         GFX_HOOK_BLIT_BAND(x, y);
@@ -650,9 +652,9 @@ __attribute__((noinline)) static void cv_blit(uint32_t x, uint32_t y)
             if (yy >= CV_ROW_MAX)
                 break;
             hh = cv_row_hash(r);
-            ch = !same || !cv_rowv[yy] || cv_rowh[yy] != hh;
+            ch = !same || !cv_rowv_get(yy) || cv_rowh[yy] != hh;
             cv_rowh[yy] = hh;
-            cv_rowv[yy] = 1;
+            cv_rowv_set(yy, 1u);
             if (ch && !in_run) {
                 run0 = r;
                 in_run = 1;
@@ -686,7 +688,7 @@ __attribute__((noinline)) static void cv_blit(uint32_t x, uint32_t y)
         uint32_t r;
         for (r = 0; r < cv_h; r++)
             if (y + r < CV_ROW_MAX)
-                cv_rowv[y + r] = 0;
+                cv_rowv_set(y + r, 0u);
     }
     GFX_HOOK_BLIT(x, y, 0u);
     cv_blit_rows(x, y, 0u);

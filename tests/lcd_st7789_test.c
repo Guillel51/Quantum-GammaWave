@@ -134,12 +134,12 @@ static uint32_t rows_of_colour(uint16_t c)
 static void old_panel_clear(uint16_t c)
 {
     uint32_t i, n, sw = (uint16_t)((c >> 8) | (c << 8));
-    for (i = 0; i < 240u; i++)
+    for (i = 0; i < LCD_FILLBUF_N; i++)
         lcd_fillbuf[i] = (uint16_t)sw;
     lcd_sync();
     lcd_window(0, 0, 239, 239);
-    for (n = 240u * 240u; n; n -= 240u)
-        lcd_data(lcd_fillbuf, 240u * 2u);
+    for (n = 240u * 240u; n; n -= LCD_FILLBUF_N)
+        lcd_data(lcd_fillbuf, LCD_FILLBUF_N * 2u);
 }
 
 int main(void)

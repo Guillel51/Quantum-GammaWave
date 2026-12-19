@@ -91,7 +91,9 @@ uint32_t lcd_gen;
  * weak symbol so that a test linking lcd.c alone still builds -- hence no header, and no gfx code here. */
 extern void gfx_fill_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h) __attribute__((weak));
 extern void gfx_panel_forget(void) __attribute__((weak));
-static uint16_t lcd_fillbuf[240];
+#define LCD_FILLBUF_N 128u          /* (FASE 2/9) 256 B of .bss, not 480: the fills go in whole rows or in
+                                     * LCD_FILLBUF_N-pixel chunks; a shorter buffer is one more DMA, not a new pixel */
+static uint16_t lcd_fillbuf[LCD_FILLBUF_N];
 
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
@@ -107,6 +109,8 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
         gfx_fill_rows(x, y, w, h);
     lcd_sync();
     k = 240u / w * w;                       /* whole rows per transfer (narrow fills: one DMA) */
+    if (k > LCD_FILLBUF_N)
+        k = LCD_FILLBUF_N;                  /* (FASE 2/9) a full row goes in chunks of the smaller buffer */
     for (i = 0; i < k; i++)
         lcd_fillbuf[i] = (uint16_t)sw;
     lcd_window(x, y, x + w - 1u, y + h - 1u);
@@ -124,8 +128,8 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
         /* (v2.24.0) the panel is the top slice, so the rows it does not show are always 240..319: no offset to
          * choose between any more */
         lcd_window(0, 240u, 239u, 319u);
-        for (n = 80u * 240u; n; n -= 240u)             /* 240 at a time (lcd_fillbuf's size) */
-            lcd_data(lcd_fillbuf, 240u * 2u);
+        for (n = 80u * 240u; n; n -= LCD_FILLBUF_N)    /* LCD_FILLBUF_N at a time (lcd_fillbuf's size) */
+            lcd_data(lcd_fillbuf, LCD_FILLBUF_N * 2u);
     }
 }
 
@@ -147,12 +151,12 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 static void lcd_gdram_clear(uint16_t c)
 {
     uint32_t i, n, sw = (uint16_t)((c >> 8) | (c << 8));
-    for (i = 0; i < 240u; i++)
+    for (i = 0; i < LCD_FILLBUF_N; i++)
         lcd_fillbuf[i] = (uint16_t)sw;
     lcd_sync();
     lcd_window(0, 0, 239, 319);                    /* the whole 240x320, past lcd_fill's 240 clamp */
-    for (n = 240u * 320u; n; n -= 240u)            /* 76800 pixels, 240 at a time (lcd_fillbuf's size) */
-        lcd_data(lcd_fillbuf, 240u * 2u);
+    for (n = 240u * 320u; n; n -= LCD_FILLBUF_N)   /* 76800 pixels, LCD_FILLBUF_N at a time */
+        lcd_data(lcd_fillbuf, LCD_FILLBUF_N * 2u);
 }
 
 /* ST7789V init: reset, then the panel's own power, VCOM and gamma block, then 16-bit colour, scan direction and
