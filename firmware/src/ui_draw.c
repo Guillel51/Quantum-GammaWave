@@ -350,22 +350,9 @@ static void head_group(void)
     GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
     cv_text(x + 4, HEAD_MY, &AF_M, b, T_THEME);
 }
-/* (FASE 2/3, 2026-12-14) THE ENGINE'S MARK IN THE HEADER. An EDIT page draws the engine's own picture, but the
- * strip that names the engine is the footer, at the bottom: the top of the screen said nothing about which engine
- * was on. The mark is the glyph the rest of the UI already keeps for that engine (icons.c engine_icon: the saw for
- * ANALOG, the bits for LOFI, the circle for PHASE, the patch for FM6), painted in a colour taken from the palette's
- * own heat ramp, so GREY and MONO keep it neutral instead of bringing a colour of its own. Its cell is x 44..59: the
- * header's measured ink is the track cushion at 4..19, the load cells at 37..39, the play state at 76, the metronome
- * at 90..101 and the BPM at 106..133, so this is the one gap a four-digit BPM does not reach. The cell is 12 px:
- * the 16 px face of these four glyphs has a 17 px ink box and a 16 px header would cut it by a pixel (the lint). */
-#define HEAD_ENG_X 44
-static void head_engine(void)
-{
-    uint32_t e = TSEL->eng_req % NENGINES;
-    GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V | AL_PASS, "header icon on its middle");
-    cv_icon_eng(HEAD_ENG_X + 2, 0, 0, H_HEAD, 12, engine_icon(ENGINES[e]->name),
-                heat_col(70 + (int32_t)(e % 8u) * 22), T_BG);
-}
+/* (FASE 5/9) THE ENGINE'S HEADER MARK IS GONE. It sat at x 44..59, left of the play state: a second engine glyph
+ * five pixels from the footer's own mark and its name, so on EDIT it repeated what the bottom strip already says.
+ * The play/stop state, the metronome, the BPM and the load cells stay exactly where they were. */
 static __attribute__((noinline)) void draw_head(void)
 {
     static int16_t metro_x = -1;                       /* the metronome's ink as drawn (-1: hidden), its beat */
@@ -377,12 +364,11 @@ static __attribute__((noinline)) void draw_head(void)
     uint32_t rec = (song.rec >> song.sel) & 1u ? 2u : song.rec != 0u;   /* 2 the selected track armed, 1 another */
     static uint32_t rec_bits_was = 0xFFFFFFFFu, rec_t0;
     rec_anim_age = anim_age(&rec_bits_was, &rec_t0, song.rec);
-    int head_eng = !ui.home && cur_page()->fam == FAM_EDIT;   /* the engine's mark, on the pages that draw it */
+
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : ui.layer * 7919u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)seq_counting() * 7u + (ui_prefs & PREF_BPM_LOCK) * 4099u +
                    (uint32_t)batt_state() * 7777u + (chain.running ? (chain.row + 1u) * 104729u : 0u) +
-                   (head_eng ? (uint32_t)(TSEL->eng_req % NENGINES) * 61u : 0u) +
                    (rec_anim_age < 10u ? (rec_anim_age + 1u) * 2000003u : 0u);
     /* (F4, #106) THE LOAD IS NOT IN THIS STAMP. song.cpu_q8 is an average that jitters around a value, and each
      * step of its five cells re-blitted the whole 240 x 16 header -- a band of the screen rewritten while
@@ -469,8 +455,6 @@ static __attribute__((noinline)) void draw_head(void)
     }
     if (!msg && (chain.running || song.octave))
         head_group();
-    if (head_eng)
-        head_engine();
     draw_load(HEAD_LOAD_X);                            /* (3.9) its own cell, out of the message's way */
     if (!msg || mend < HEAD_BAT_X - 8)                 /* a message owns the right slot as far as its ink reaches;
                                                         * the centre -- play state, metronome, BPM -- never moves */
@@ -2540,11 +2524,7 @@ static void ui_draw_page(uint32_t counting)
     if (ui.hot_t)
         ui.hot_t--;
     felucca_dbg.stage = 6;
-    if (pf_on)                                          /* (0.6.61) the page's name for a moment; (0.6.64) over the
-                                                         * footer, which says the same: the header, the cards and
-                                                         * the graph stay in sight */
-        page_flash_draw();
-    if (!pf_on)                                         /* (its end: the footer back at once) */
-        draw_foot();
+    draw_foot();                                       /* (FASE 5/9) at once: its title and steps are the page's
+                                                        * own name, so no flash over them delays the screen */
     ui.force = 0;
 }

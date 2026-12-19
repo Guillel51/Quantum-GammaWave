@@ -847,18 +847,17 @@ static int fx_head(uint32_t i)
     return PAGES[i].fam == FAM_FX && (str_eq(t, "FX") || str_eq(t, "BUSES") || str_eq(t, "SLICER") || str_eq(t, "DLY") ||
                                       str_eq(t, "REVERB") || str_eq(t, "CHORUS") || str_eq(t, "MASTER") || str_eq(t, "MASTER EQ"));
 }
-/* (JIANT 0.6.51) a page (or the track) changed by hand: its name in the header (0.6.61), (0.6.64) the footer, for PF_MS, so the
- * pages need no memorising (ui_graph.c page_flash_draw); a page set by code (a test, a dialog's way back) shows none */
-#ifndef PF_MS                                        /* (tests/ui_test.c: 0, the cards always shown) */
-#define PF_MS 900u                                   /* (0.6.61: in the header, so it can stay a little longer) */
-#endif
+/* (FASE 5/9) THE PAGE FLASH NO LONGER HOLDS THE FOOTER BACK. It covered the steps and the page's own name for
+ * 900 ms, so a screen change looked like a loading bar: the footer is the page's name and the steps already. The
+ * calls stay (the host scenes and the track change reach them), but they only stamp the clock and nothing draws
+ * over the footer; the frame shows its title and steps on the very first pass. */
 static uint8_t fg_ui;                                /* (0.6.52) SEQ > FUGUE: the head edited (0..2: heads 2..4) */
 static uint32_t pf_ms;
-static uint8_t pf_on;
+static uint8_t pf_on;                                /* (host scenes still clear it; nothing draws from it) */
 static void page_flash(void)
 {
     pf_ms = fm1_ms;
-    pf_on = 1;
+    pf_on = 0;
 }
 static void open_family(uint32_t fam)
 {

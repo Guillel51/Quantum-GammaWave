@@ -546,7 +546,9 @@ static void filter_pass(const int16_t *flt_curve, int32_t sy, int32_t dy, int ba
         row_y[x] = (uint8_t)clamp(bot - (g - lo) * (bot - top) / span, top, bot);
     }
     for (r = top; r < bot; r++) {
-        uint16_t ink = (uint16_t)FLT_HEAT(r);
+        /* (FASE 5/9) THE WALL FADES INTO ITS FLOOR. Full heat at the crest, 66 % at the bottom, so the surface
+         * separates from the background instead of ending on a hard slab; the rear passes fade too. */
+        uint16_t ink = ux_mix(T_BG, (uint16_t)FLT_HEAT(r), 66 + 34 * (bot - r) / (bot - top));
         int32_t x0 = -1;
         if (back)
             ink = qz_back_ink(ink, sy);
@@ -561,8 +563,12 @@ static void filter_pass(const int16_t *flt_curve, int32_t sy, int32_t dy, int ba
         }
     }
     if (!back)                                       /* the front pass carries the lit ridge on top */
-        for (x = 0; x < PANEL_W; x++)
-            cv_rect(PANEL_X0 + x, (int32_t)row_y[x] - 1, 1, 2, tint_text((uint16_t)FLT_HEAT(row_y[x]), 70));
+        for (x = 0; x < PANEL_W; x++) {
+            uint16_t ridge = tint_text((uint16_t)FLT_HEAT(row_y[x]), 88);
+            cv_rect(PANEL_X0 + x, (int32_t)row_y[x] - 1, 1, 2, ridge);
+            if (row_y[x] + 1 < bot)                  /* its own shade: the crest has an edge, not a smear */
+                cv_rect(PANEL_X0 + x, (int32_t)row_y[x] + 1, 1, 1, ux_mix(T_BG, ridge, 62));
+        }
 #undef FLT_HEAT
 }
 static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
@@ -621,10 +627,20 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         static const char *const fl[3] = {"100", "1K", "10K"};
         cv_rect(xc, top, 1, bot - top, bg_tint( c, 30));
         cv_rect(xc - 2, top > 4 ? top - 4 : 0, 5, 3, c);
+        /* (FASE 5/9) THE AXIS READS ON EVERY THEME. The labels sat in T_DIM straight on the panel: on QUANTUM
+         * they vanished into the wall's glow and on GREY/MONO into the ground. Each now sits on a small plate
+         * mixed from that theme's own SURF and BG, and its ink is INK or TEXT, whichever that plate's luma needs:
+         * no fixed colour, no palette that can hide a number. */
+        uint16_t plate = ux_mix(T_BG, T_SURF, 72);
+        uint16_t pfg = T_TEXT;                       /* PAPER's INK is its light BG: TEXT is the token that
+                                                      * always sits against BG/SURF, light or dark */
+        uint16_t pedge = ux_mix(plate, T_TEXT, 24);
         for (k = 0; k < 3; k++) {
             int32_t tx = PANEL_X0 + PANEL_W * fx[k] / 10;
-            cv_rect(tx, bot + 1, 1, 3, T_MID);
-            cv_text_on(tx - 6, bot + 3, &AF_S, fl[k], T_DIM, T_SURF);
+            int32_t lx = tx - 13;
+            cv_rect(tx, bot + 1, 1, 2, pedge);
+            cv_rrect(lx, bot + 2, 26, 15, 2, plate, pedge);
+            cv_text_on(tx - text_w(&AF_S, fl[k]) / 2, bot + 3, &AF_S, fl[k], pfg, plate);
         }
     }
     if (an_edit2) {
@@ -632,10 +648,20 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         cv_rect(PANEL_X0 + 4, 5, PANEL_W - 8, 1, T_RAISE);
         cv_rect(tx - 1, 0, 3, 10, c);
     }
-    {
-        int32_t led = 2 + dr * 7 / 127;
-        cv_rect(PANEL_X0, bot - led, PANEL_W, led, bg_tint( T_ACCENT, 30 + dr * 70 / 127));
-        cv_rect(PANEL_X0, bot - led, PANEL_W, 1, bg_tint( T_TEXT, dr ? 70 : 34));
+    {   /* (FASE 5/9) DRIVE IS ITS OWN METER. A continuous 2..9 px rail was too close to RES's bump to read. Eight
+         * cells under the axis fill in DRIVE's own order, each with a lit top and a dark foot: the knob snaps, the
+         * count is exact, and CUT (vertical line) and RES (crown) keep their shapes. The old height rail stays
+         * behind the cells as the surface's floor. */
+        int32_t led = 3 + dr * 12 / 127, i, cw = (PANEL_W - 16) / 8;
+        int32_t on = dr * 8 / 127;
+        cv_rect(PANEL_X0, bot - led, PANEL_W, led, bg_tint( T_ACCENT, 22 + dr * 42 / 127));
+        for (i = 0; i < 8; i++) {
+            int32_t sx = PANEL_X0 + 8 + i * cw;
+            uint16_t cell = i < on ? T_ACCENT : T_RAISE;
+            cv_rect(sx, bot - 4, cw - 2, 4, cell);
+            if (i < on)
+                cv_rect(sx, bot - 4, cw - 2, 1, tint_text(cell, 70));
+        }
         if (q > 8) {
             int32_t hh = 3 + q * 22 / 127;
             cv_rect(xc - 1, bot - led - hh, 3, hh, bg_tint( T_ACCENT, 40 + q * 60 / 127));
@@ -3040,26 +3066,44 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     int32_t ktr = xamt(t->p, 0), tone = xamt(t->p, 1);     /* 127 = 0 %: the amounts analog_character() reads */
     int32_t type = clamp((int32_t)t->p[P_FTYPE], 0, 7);
     int32_t cut = clamp((int32_t)t->p[P_E4], 0, 127), res = clamp((int32_t)t->p[P_E5], 0, 127);
-    int32_t drv = clamp((int32_t)t->p[P_E6], 0, 127), x0 = PANEL_X0 + 18, w = PANEL_W - 36;
-    int32_t top = graph_ht * 14 / 100, bot = graph_ht * 80 / 100, k, x;
-    /* (FASE 6) KTR+ and TONE on the actual filter response. Five keyboard slices (-2..+2 octaves) show KTR moving
+    int32_t drv = clamp((int32_t)t->p[P_E6], 0, 127), x0 = PANEL_X0 + 16, w = PANEL_W - 32;
+    /* (FASE 5/9) THE PICTURE SITS ON ITS FLOOR. It started at 14 % and stopped at 80 % of a 100 px panel, with
+     * its curves in the upper third and a dead band under them. The bed now runs from 30 % to 84 %, the front
+     * surface is filled down to 88 %, and three guide rules and an axis give the eye a floor: the same response,
+     * read lower, with the four cards and the header untouched. */
+    int32_t top = graph_ht * 30 / 100, bot = graph_ht * 84 / 100, base = graph_ht * 88 / 100, k, x;
+    uint16_t bed = ux_mix(T_BG, T_SURF, 46), bline = ux_mix(T_BG, T_TEXT, 30);
+    cv_rect(x0 - 12, top - 2, w + 24, base - top + 8, bed);
+    for (k = 0; k < 4; k++)
+        cv_rect(x0 - 8, top + k * (base - top) / 3, w + 16, 1, k == 3 ? bline : ux_mix(bed, T_TEXT, 12));
+    /* (FASE 6) KTR+ and TONE on the actual filter response. Three keyboard slices (-2..+2 octaves) show KTR moving
      * the cutoff with pitch; TONE is the one-pole high shelf analog_character() adds, so the right side rises
-     * smoothly with the knob. The slices are filled and offset in perspective: shape, depth and interpolation, not
-     * just height. */
+     * smoothly with the knob. The slices are offset in perspective and the front one is filled: surface, depth and
+     * interpolation, not just height. */
     for (k = 0; k < 3; k++) {
         int32_t d = (k - 1) * 12, shift = d * ktr * 151 / 4096;
         int32_t uc = 40 + clamp(cut + shift, 0, 127) * 820 / 127;
         int32_t dx = (k - 1) * 6, dy = (k - 1) * 4, py = bot;
         uint16_t ink = k == 1 ? c : surf_tint( c, 62);
+        uint16_t fill = ux_mix(bed, c, 16);
         for (x = 0; x <= w; x++) {
             int32_t u = x * 1000 / w, g = flt_mag(type, u, uc, res, drv);
             g = clamp(g * (256 + tone * u / 1000) / 256, 0, 1180);
             int32_t y = clamp(bot - g * (bot - top) / 1180 + dy, top + dy, bot + dy);
+            if (k == 1) {
+                if (base - y > 1) {
+                    cv_rect(x0 + x, y + 1, 1, base - y - 1, fill);
+                    cv_rect(x0 + x, y + 1, 1, 2, ux_mix(fill, T_TEXT, 26));   /* the lit face under the ridge */
+                }
+            }
             if (x) cv_line_t(x0 + x - 1 + dx, py, x0 + x + dx, y, ink, k == 1 ? 2 : 1);
             py = y;
         }
     }
-    cv_rect(x0 - 6, bot + 9, w + 12, 1, bg_tint( T_TEXT, 34));
+    cv_rect(x0, base - 2, w + 1, 2, ux_mix(bed, T_BG, 46));            /* the surface's foot, in its shade */
+    cv_rect(x0 - 12, base, w + 24, 1, bline);           /* the floor, lit at its front edge */
+    cv_rect(x0 - 6, base + 2, w + 12, 1, bg_tint( T_TEXT, 22));
+    cv_rect(x0 - 8, top - 2, 1, base - top + 4, bg_tint( T_TEXT, 22));   /* the level axis */
 }
 
 /* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
@@ -4380,51 +4424,9 @@ static __attribute__((noinline)) void graph_fugue (const track_t *t, uint16_t gc
     }
 }
 
-/* (0.6.51) the page's name big (page_flash). (0.6.61) In the header, not over the cards or the graph (covering them
- * lost the sense of what a turn did): for PF_MS the header shows the page's name (M) and, smaller at the right, the
- * track and its engine; on HOME (a track picked there) the track's engine big and "HOME" small. Then the header comes
- * back (ui.force). (0.6.64) Over the footer instead, which says the same: the header (load, battery) stays */
-static void page_flash_draw(void)
-{
-    static uint32_t drawn;
-    uint32_t e = fm1_ms - pf_ms, ph, dim;
-    char nm[20], sub[20] = {'T', 0, 0};
-    const page_t *pg = cur_page();
-    const char *pt = pg->scope == SC_ENGINE ? ENGINES[TSEL->eng_req % NENGINES]->page_title[pg->id[0] == P_E0 ? 0u : pg->id[0] == P_X0 ? 2u : 1u] : 0;
-    const char *en = ENGINES[TSEL->eng_req % NENGINES]->name;
-    if (e >= PF_MS) {
-        pf_on = 0;
-        ui.foot_sig ^= 1u;                           /* (0.6.64) the footer, whole again: that alone redrawn */
-        return;
-    }
-    dim = e > PF_MS - 120u;
-    ph = (pf_ms << 1 | dim) + 1u;                     /* (a new flash or its dimming; else every 4th frame: cheap) */
-    if (!ui.force && ph == drawn && (ui.frame & 3u))
-        return;
-    drawn = ph;
-    sub[1] = (char)('1' + song.sel % NTRK);
-    sub[2] = ' ';
-    if (ui.home) {                                   /* HOME: the engine big, "T2 HOME" small */
-        str_cpy(nm, en, sizeof nm);
-        str_cpy(sub + 3, "HOME", sizeof sub - 3u);
-    } else {
-        str_cpy(nm, pt && pt[0] != '-' ? pt : pg->title, sizeof nm);
-        str_cpy(sub + 3, en, sizeof sub - 3u);
-    }
-    cv_begin(240, H_FOOT, T_BG);                     /* (0.6.64) at the bottom: the footer says the same */
-    cv_bg = T_BG;
-    cv_text(8, (H_FOOT - (int32_t)AF_M.h) / 2, &AF_M, nm, dim ? T_MID : T_TEXT);
-    cv_text_r(232, (H_FOOT - (int32_t)AF_S.h) / 2, &AF_S, sub, dim ? T_DIM : T_ACCENT, T_BG);
-    /* (FASE 5) THE PAGE CHANGE SWEEPS A LIT RULE under the name: it grows from the left as the name arrives
-     * and dims with it. One rect, a function of the elapsed time, no timer and no extra state. */
-    {
-        int32_t rw = (int32_t)(e * 224u / PF_MS);
-        if (rw > 0)
-            cv_rect(8, H_FOOT - 3, rw, 1, dim ? bg_tint( T_ACCENT, 45) : bg_tint( T_ACCENT, 88));
-    }
-    cv_blit(0, Y_FOOT);
-}
-
+/* (FASE 5/9) THE PAGE FLASH IS GONE. It covered the footer for 900 ms with the page's name and a growing lit
+ * rule: the footer already carries that name, the engine and the steps, so the bar only delayed them. ui.c keeps
+ * page_flash() as a no-op stamp for the host scenes; nothing draws over the footer. */
 /* (0.6.61) the panels' cytoplasm: a few granules drifting behind the graph, as HOME's, so the screen breathes. LOAD
  * FULL and ANIM ON only, not on HOME (its own), the lists and the dense grids (the roll, the steps); (0.6.64) no
  * redraw of their own: they move when the panel redraws anyway (a knob, the LFO, the envelope), so they cost nothing */
