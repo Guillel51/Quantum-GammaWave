@@ -12,9 +12,9 @@
   ".ram_text": 3792,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39314,
-  ".symtab": 56560,
-  ".text": 577796,
+  ".strtab": 39323,
+  ".symtab": 56576,
+  ".text": 578580,
   "NULL": 0
  },
  "symbols": {
@@ -3872,7 +3872,7 @@
   },
   "draw_menu": {
    "kind": "FUNC",
-   "size": 2494
+   "size": 2512
   },
   "draw_menu.KEYS": {
    "kind": "OBJECT",
@@ -6560,7 +6560,7 @@
   },
   "graph_comp": {
    "kind": "FUNC",
-   "size": 2224
+   "size": 2330
   },
   "graph_comp.SAY": {
    "kind": "OBJECT",
@@ -6580,7 +6580,7 @@
   },
   "graph_dly_train": {
    "kind": "FUNC",
-   "size": 1930
+   "size": 1940
   },
   "graph_drift": {
    "kind": "FUNC",
@@ -6732,11 +6732,11 @@
   },
   "graph_home_view": {
    "kind": "FUNC",
-   "size": 3796
+   "size": 3868
   },
   "graph_home_viz": {
    "kind": "FUNC",
-   "size": 1698
+   "size": 1708
   },
   "graph_home_viz.peak_decay": {
    "kind": "OBJECT",
@@ -6776,7 +6776,7 @@
   },
   "graph_master": {
    "kind": "FUNC",
-   "size": 2368
+   "size": 2382
   },
   "graph_master.MC_N": {
    "kind": "OBJECT",
@@ -6816,7 +6816,7 @@
   },
   "graph_motion": {
    "kind": "FUNC",
-   "size": 528
+   "size": 560
   },
   "graph_mseq": {
    "kind": "FUNC",
@@ -6824,7 +6824,7 @@
   },
   "graph_mutate": {
    "kind": "FUNC",
-   "size": 510
+   "size": 542
   },
   "graph_noise": {
    "kind": "FUNC",
@@ -6912,7 +6912,7 @@
   },
   "graph_roll": {
    "kind": "FUNC",
-   "size": 1292
+   "size": 1396
   },
   "graph_scenes": {
    "kind": "FUNC",
@@ -6940,7 +6940,7 @@
   },
   "graph_slicer": {
    "kind": "FUNC",
-   "size": 934
+   "size": 1042
   },
   "graph_slots": {
    "kind": "FUNC",
@@ -6948,7 +6948,7 @@
   },
   "graph_slpitch": {
    "kind": "FUNC",
-   "size": 272
+   "size": 304
   },
   "graph_song": {
    "kind": "FUNC",
@@ -6956,7 +6956,7 @@
   },
   "graph_steps": {
    "kind": "FUNC",
-   "size": 284
+   "size": 370
   },
   "graph_sync": {
    "kind": "FUNC",
@@ -6968,7 +6968,7 @@
   },
   "graph_tech": {
    "kind": "FUNC",
-   "size": 6796
+   "size": 6882
   },
   "graph_tilt": {
    "kind": "FUNC",
@@ -7421,6 +7421,10 @@
   "hv_grad": {
    "kind": "FUNC",
    "size": 64
+  },
+  "hv_knobs": {
+   "kind": "FUNC",
+   "size": 58
   },
   "hv_perf.L": {
    "kind": "OBJECT",
@@ -10696,7 +10700,7 @@
   },
   "roll_text": {
    "kind": "FUNC",
-   "size": 410
+   "size": 420
   },
   "rowb_int": {
    "kind": "FUNC",
@@ -13012,9 +13016,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.4.56: auditor\u00eda EDIT a\u00f1ade 240 B de gr\u00e1ficos (MORPH TILT/DETUNE, NOISE CHAR HPF, FM6 EDIT 1/2 barras); XIP libre 3810 B sigue sobre objetivo 3072 y piso 2304, 286 B bajo el ideal 4096.",
-  "free": 3810,
+  "accepted_below_ideal": "v3.4.58: dibujos compactos FX/SEQ/HOME que responden a sus mandos: resource_map XIP libre 3026 B (piso 2304, +722; budget free 2332 B, 28 B sobre piso); 1070 B bajo el ideal 4096. El primer envio v3.4.57 tenia 1664 B libres: se liberaron 668 B; caps y pisos sin mover.",
+  "free": 3026,
   "ideal": 4096,
-  "under_ideal": 286
+  "under_ideal": 1070
  }
 }
