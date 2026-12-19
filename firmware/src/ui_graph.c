@@ -638,7 +638,6 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         for (k = 0; k < 3; k++) {
             int32_t tx = PANEL_X0 + PANEL_W * fx[k] / 10;
             int32_t lx = tx - 13;
-            cv_rect(tx, bot + 1, 1, 2, pedge);
             cv_rrect(lx, bot + 2, 26, 15, 2, plate, pedge);
             cv_text_on(tx - text_w(&AF_S, fl[k]) / 2, bot + 3, &AF_S, fl[k], pfg, plate);
         }
@@ -652,9 +651,8 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
          * cells under the axis fill in DRIVE's own order, each with a lit top and a dark foot: the knob snaps, the
          * count is exact, and CUT (vertical line) and RES (crown) keep their shapes. The old height rail stays
          * behind the cells as the surface's floor. */
-        int32_t led = 3 + dr * 12 / 127, i, cw = (PANEL_W - 16) / 8;
+        int32_t i, cw = (PANEL_W - 16) / 8;
         int32_t on = dr * 8 / 127;
-        cv_rect(PANEL_X0, bot - led, PANEL_W, led, bg_tint( T_ACCENT, 22 + dr * 42 / 127));
         for (i = 0; i < 8; i++) {
             int32_t sx = PANEL_X0 + 8 + i * cw;
             uint16_t cell = i < on ? T_ACCENT : T_RAISE;
@@ -664,7 +662,7 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         }
         if (q > 8) {
             int32_t hh = 3 + q * 22 / 127;
-            cv_rect(xc - 1, bot - led - hh, 3, hh, bg_tint( T_ACCENT, 40 + q * 60 / 127));
+            cv_rect(xc - 1, bot - 4 - hh, 3, hh, bg_tint( T_ACCENT, 40 + q * 60 / 127));
         }
     }
 }
@@ -3074,8 +3072,6 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     int32_t top = graph_ht * 30 / 100, bot = graph_ht * 84 / 100, base = graph_ht * 88 / 100, k, x;
     uint16_t bed = ux_mix(T_BG, T_SURF, 46), bline = ux_mix(T_BG, T_TEXT, 30);
     cv_rect(x0 - 12, top - 2, w + 24, base - top + 8, bed);
-    for (k = 0; k < 4; k++)
-        cv_rect(x0 - 8, top + k * (base - top) / 3, w + 16, 1, k == 3 ? bline : ux_mix(bed, T_TEXT, 12));
     /* (FASE 6) KTR+ and TONE on the actual filter response. Three keyboard slices (-2..+2 octaves) show KTR moving
      * the cutoff with pitch; TONE is the one-pole high shelf analog_character() adds, so the right side rises
      * smoothly with the knob. The slices are offset in perspective and the front one is filled: surface, depth and
@@ -3090,17 +3086,12 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
             int32_t u = x * 1000 / w, g = flt_mag(type, u, uc, res, drv);
             g = clamp(g * (256 + tone * u / 1000) / 256, 0, 1180);
             int32_t y = clamp(bot - g * (bot - top) / 1180 + dy, top + dy, bot + dy);
-            if (k == 1) {
-                if (base - y > 1) {
-                    cv_rect(x0 + x, y + 1, 1, base - y - 1, fill);
-                    cv_rect(x0 + x, y + 1, 1, 2, ux_mix(fill, T_TEXT, 26));   /* the lit face under the ridge */
-                }
-            }
+            if (k == 1 && base - y > 1)
+                cv_rect(x0 + x, y + 1, 1, base - y - 1, fill);
             if (x) cv_line_t(x0 + x - 1 + dx, py, x0 + x + dx, y, ink, k == 1 ? 2 : 1);
             py = y;
         }
     }
-    cv_rect(x0, base - 2, w + 1, 2, ux_mix(bed, T_BG, 46));            /* the surface's foot, in its shade */
     cv_rect(x0 - 12, base, w + 24, 1, bline);           /* the floor, lit at its front edge */
     cv_rect(x0 - 6, base + 2, w + 12, 1, bg_tint( T_TEXT, 22));
     cv_rect(x0 - 8, top - 2, 1, base - top + 4, bg_tint( T_TEXT, 22));   /* the level axis */
