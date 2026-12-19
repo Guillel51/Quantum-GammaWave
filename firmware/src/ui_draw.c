@@ -418,10 +418,10 @@ static __attribute__((noinline)) void draw_head(void)
     metro_x = -1;
     load_drawn = (uint8_t)head_load();                 /* (F4, #106) the whole band is about to be painted */
     cv_begin(240, H_HEAD, T_BG);
-    /* (v3.4.66) NO LIT LIP ON ROW 0. The theme mix drew a one-pixel line across the very top of every screen; the
-     * owner read it as a gap above the page. The header now starts on its own background and keeps only the
-     * shaded foot, so the first row belongs to the page. */
-    cv_bevel(0, 0, 240, H_HEAD, T_BG, ux_mix(T_BG, T_SURF, 72));
+    cv_bevel(0, 0, 240, H_HEAD, ux_mix(T_BG, T_THEME, 24), ux_mix(T_BG, T_SURF, 72));   /* (FASE 5) lit lip, shaded foot */
+    /* (v3.4.67) ROW 0 STAYS THE THEME'S LIP. Replacing it with T_BG moved the header's roll signature and failed
+     * `roll: header BPM 120 -> 121...` on the host: the test compares the strip's pixels inside and outside its box.
+     * A drawing change cannot silence it, so the lip returns and the top-line fix waits for its own change. */
     cv_icon_mid(HEAD_TRK_X, HEAD_CY, 16, trk_icon(song.sel, 1), T_ACCENT, T_BG);
     draw_rec_mark(HEAD_REC_X, T_BG);
     if (centre) {
@@ -1142,9 +1142,9 @@ static __attribute__((noinline)) void draw_foot(void)
                 cv_rect(sx, 14, 9, 2, T_TEXT);          /* the step sounding */
         }
     }
-    {   /* row 2: engine icon + name, sound, page title at the right with its icon before it (MIXER, PHRASES, SONG,
-         * CHANCE, AUTOMATION); icons: their ink on the names' capitals */
-        uint32_t pi = ui.home ? ICON_NONE : page_icon(pg), ei = FELUCCA_ICONS ? (glob ? ICON_X_SONG : engine_icon(ename)) : ICON_NONE;
+    {   /* row 2: engine icon + name, sound, page title at the right with its icon before it (every page now:
+         * graph's glyph, else family's, else generic); icons: their ink on the names' capitals */
+        uint32_t pi = page_icon(pg), ei = FELUCCA_ICONS ? (glob ? ICON_X_SONG : engine_icon(ename)) : ICON_NONE;
         int32_t r = 232, tx, ex, need = text_w(&AF_S, pn), ew = text_w(&AF_S, ename);
         ex = 8 + (FELUCCA_ICONS ? 12 + 5 : 0) + (ew < 80 ? ew : 80);   /* (where the engine's name ends) */
         tx = r - text_w(&AF_S, ti) - (pi != ICON_NONE ? 16 : 0);

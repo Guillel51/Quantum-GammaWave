@@ -59,7 +59,7 @@ static const ui_pal_t UI_PALETTES[] = {
 static const uint8_t UI_PAL_LIVE[UI_NPAL_LIVE] = {0, 1, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26};
 static const uint8_t UI_PAL_SLOT[UI_NPALETTES] = {0, 1, 2, 12, 13, 2, 3, 4, 5, 6, 7, 8, 2, 9, 10, 11, 12, 13, 2, 14, 15, 16, 17, 18, 19, 20, 21};   /* index -> live position */
 #define UI_MID_PCT 70
-#define UI_DIM_PCT 42
+#define UI_DIM_PCT 52
 #define UI_LINE_PCT 18
 #define UI_SEL_PCT 80
 #define UI_TINT_PCT 12

@@ -6036,8 +6036,11 @@ static __attribute__((noinline)) void graph_master(void)
             cv_rect(cx - ww, y0 + i, 1, 1, bg_tint( T_ACCENT, 60 + i * 40 / (y1 - y0)));
             cv_rect(cx + ww, y0 + i, 1, 1, bg_tint( T_ACCENT, 60 + i * 40 / (y1 - y0)));
         }
-        cv_text_on(12, y0 + 2, &AF_S, "M", T_MID, ux_ground_at(6, y1 - y0, 10, 45));
-        cv_text_on(146, (y0 + y1) / 2 - 12, &AF_S, "S", T_MID, ux_ground_at(30, y1 - y0, 10, 45));
+        /* (FASE 6/9) M AND S ON ONE LINE, AT THE FIELD'S TOP CORNERS. S sat on the side axis' row and M on the
+         * plot's first row, so the pair read as two unrelated letters; both mark an axis and both sit on the
+         * same baseline now, in the primary ink so they clear the ground in every palette. */
+        cv_text_on(12, y0 + 2, &AF_S, "M", T_TEXT, ux_ground_at(6, y1 - y0, 10, 45));
+        cv_text_on(146, y0 + 2, &AF_S, "S", T_TEXT, ux_ground_at(30, y1 - y0, 10, 45));
         if (mid | sid) {                                           /* the sound now: side across, mid up */
             int32_t px = cx + clamp(sid * 66 / 16384, -66, 66), py = y1 - clamp(mid * (y1 - y0 - 6) / 16384, 0, y1 - y0 - 6);
             cv_line_t(cx, y1, px, py, tint_acc(T_THEME, 60), 1);
@@ -6048,12 +6051,12 @@ static __attribute__((noinline)) void graph_master(void)
             cv_rect(bx, 24, 10, 60, T_BG);
             if (lv > 0)
                 cv_rect(bx, 84 - lv, 10, lv, heat_col(clamp(80 + lv * 150 / 60, 60, 240)));
-            cv_text_on(bx, 86, &AF_S, i ? "R" : "L", T_MID, T_SURF);
+            cv_text_on(bx, 86, &AF_S, i ? "R" : "L", T_TEXT, T_SURF);   /* (FASE 6/9) readable in every theme */
         }
         fmt_int(b, (wd * 100 + 63) / 127);
         str_cat(b, sizeof b, "%");
         cv_text_on(198, 24, &AF_M, b, T_TEXT, T_SURF);
-        cv_text_on(198, 42, &AF_S, wd == 0 ? "MONO" : wd < 96 ? "MID" : "WIDE", wd == 0 ? T_DIM : T_ACCENT, T_SURF);
+        cv_text_on(198, 42, &AF_S, wd == 0 ? "MONO" : wd < 96 ? "MID" : "WIDE", wd == 0 ? T_MID : T_ACCENT, T_SURF);
         /* (FASE 2) M-WIDE'S BADGE, in the corner the readout and the two channel bars leave free: the field opening
          * from one point, lit by the width the knob is set to. The page had none (the owner's "agregar el mini icono
          * en ... M-Wide"). */

@@ -446,7 +446,7 @@ static uint32_t engine_icon(const char *name)
 /* MOTION: the knob and its trace; recording into it (REC armed on the selected track, playing): its REC form */
 static uint32_t motion_icon(void) { return rec_on(TSEL) ? ICON_X_MOTION_REC : ICON_X_MOTION; }
 
-/* the icon beside a page's title in the footer (the pages that have one of their own; else ICON_NONE) */
+/* the icon beside a page's title in the footer: its graph's own glyph, else its family's, else ICON_GENERIC */
 static uint32_t page_icon(const page_t *pg)
 {
     switch (pg->graph) {
@@ -460,7 +460,24 @@ static uint32_t page_icon(const page_t *pg)
     case GR_DXIMG: return ICON_MIX;      /* (0.6.45) MORPH */
     case GR_MOTION: return motion_icon();
     case GR_EVENTS: return ICON_X_MOTION;     /* AUTO LIST */
-    default: return ICON_NONE;
+    /* (FASE 6/9) THE FOOTER'S SMALL GLYPH IS EVERY PAGE'S. MORPH's wave was the only page icon the owner saw;
+     * every page now answers one from the glyphs that already exist, by its family, so there is no second
+     * drawing, no table and no state. The footer reserves the same 16 px it reserved for MORPH. */
+    default:
+        switch (pg->fam) {
+        case FAM_HOME: return ICON_X_HGRID;
+        case FAM_ENV: return ICON_ENV;
+        case FAM_LFO: return ICON_LFO_WAVE;
+        case FAM_FX: return ICON_X_BUS;
+        case FAM_SCL: return ICON_SCALE;
+        case FAM_EDIT: return ICON_SHAPE;
+        case FAM_GLO: return ICON_X_COG;
+        case FAM_SAVE: return ICON_SAVE;
+        case FAM_ARP: return ICON_ARP;
+        case FAM_SEQ: return ICON_STEPS;
+        case FAM_TRK: return ICON_X_MIXER;
+        default: return ICON_GENERIC;
+        }
     }
 }
 
