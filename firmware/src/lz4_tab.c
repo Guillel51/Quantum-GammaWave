@@ -26,6 +26,7 @@
  * RECIPE, ICON_MAP -- hold 21, 87 and 145 pointers between them and cannot be packed this way at all. */
 #if defined(QG_PRESET_SOURCE)
 void lz4_tables_need(void) { }          /* (FASE 7) the packing pass has the tables themselves: nothing to wait for */
+void lz4_tables_init(void) { }          /* voice.c's boot call compiles in this pass too; it never runs here */
 #endif
 
 #if !defined(QG_PRESET_SOURCE) && !defined(LZ4_TAB_C)   /* the packing pass has the tables themselves (build.py, two steps) */
@@ -128,6 +129,10 @@ uint8_t DSTYLE_B[LZ4_DS_LEN ? LZ4_DS_LEN : 1] __attribute__((section(".lowbuf"))
  * pass compiles the bytes, the glyph decoder calls lz4_tables_need() before it reads a cell, and the boot
  * expansion runs in voices_boot(). */
 uint8_t AF_S_DATA_B[LZ4_AFS_LEN ? LZ4_AFS_LEN : 1];
+/* (FASE 5/9) THE GENERATOR'S 49 GENRES. 2 548 B of constants in XIP, read only by gen_make() in the main loop.
+ * The dead `name` pointer left the struct (the names are a separate 49-word table), which is what makes the
+ * section relocation-free; the copy lands in .bss, where RAM keeps 9 632 B free and the floor is 4 096 B. */
+uint8_t GENRE_B[LZ4_GENRE_LEN ? LZ4_GENRE_LEN : 1];
 
 static uint8_t lz4_tab_done;
 
@@ -233,9 +238,13 @@ void lz4_tables_init(void)
     if (LZ4_DS_CLEN)
         lz4_expand(DSTYLE_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN, LZ4_DS_CLEN);
-    if (LZ4_AFS_CLEN)                                 /* (v3.3.25) the 26 px face, last in the blob */
+    if (LZ4_AFS_CLEN)                                 /* (v3.3.25) the 26 px face */
         lz4_expand(AF_S_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN, LZ4_AFS_CLEN);
+    if (LZ4_GENRE_CLEN)                               /* (FASE 5/9) the generator's genres, last in the blob */
+        lz4_expand(GENRE_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
+                   + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN + LZ4_AFS_CLEN,
+                   LZ4_GENRE_CLEN);
 }
 
 #endif

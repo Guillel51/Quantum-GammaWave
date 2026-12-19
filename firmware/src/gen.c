@@ -191,6 +191,12 @@ static struct {
 } gs;
 static ggenre_t gmut;                                   /* (0.6.95) the genre as this throw plays it (its neighbours' parts) */
 static char gmut_name[20];
+/* (FASE 5/9) the genre's name is a separate table now: the struct is relocation-free so LZ4 can pack it. A mutant
+ * is the copy in gmut and its name is built in gmut_name; every other pointer is an index into GENRE. */
+static const char *genre_name(const ggenre_t *g)
+{
+    return g == &gmut ? gmut_name : GENRE_NAME[g - GENRE];
+}
 
 static void gclear(step_t *s) { memset(s, 0, sizeof *s); s->time = ST_REST; }
 static int32_t gchord_deg(uint32_t step) { return gs.prog->deg[(step / gs.csteps) % gs.n]; }
@@ -1515,6 +1521,9 @@ static void gen_make(void)
     uint32_t k, dr = NTRK, nlive = trk_live < NTRK ? trk_live : NTRK, nmel, drums, next, pr, wet;
     uint32_t steps;
     gen_clean();                                        /* (TAKES v2) the same take: the same piece, whatever came before */
+#ifndef QG_PRESET_SOURCE
+    lz4_tables_need();                                  /* (FASE 5/9) GENRE lives packed in XIP until this call */
+#endif
     /* the choices from the seed: the genre (RANDOM), the root, the scale, the progression, the bass */
     gseed(GS_PICK);
     gs.gi = dice_force_style >= 0 ? (uint32_t)dice_force_style % NGENRE : gp.genre ? (gp.genre - 1u) % NGENRE : gr() % NGENRE;
@@ -1543,11 +1552,10 @@ static void gen_make(void)
         gmut.bpm_hi = (uint8_t)(((uint32_t)g->bpm_hi + b->bpm_hi) / 2u);
         if (gmut.bpm_hi < gmut.bpm_lo + 4u) gmut.bpm_hi = (uint8_t)(gmut.bpm_lo + 4u);
         gmut.swing = (uint8_t)(((uint32_t)g->swing + b->swing) / 2u);
-        for (k2 = 0; g->name[k2] && g->name[k2] != ' ' && k2 < 7u; k2++) gmut_name[n2++] = g->name[k2];   /* (the first words) */
+        for (k2 = 0; GENRE_NAME[gs.gi][k2] && GENRE_NAME[gs.gi][k2] != ' ' && k2 < 7u; k2++) gmut_name[n2++] = GENRE_NAME[gs.gi][k2];   /* (the first words) */
         gmut_name[n2++] = '+';
-        for (k2 = 0; b->name[k2] && b->name[k2] != ' ' && k2 < 6u; k2++) gmut_name[n2++] = b->name[k2];
+        for (k2 = 0; GENRE_NAME[b - GENRE][k2] && GENRE_NAME[b - GENRE][k2] != ' ' && k2 < 6u; k2++) gmut_name[n2++] = GENRE_NAME[b - GENRE][k2];
         gmut_name[n2] = 0;
-        gmut.name = gmut_name;
         gs.mutant = 1;
     }
     {   /* the trap family: its own generator (gen_trap.c), its style from the genre's drums */
@@ -1846,7 +1854,7 @@ static void gen_go(void)
     if (!gen_keep_undo)
         undo_mark();
     gen_make();
-    str_cpy(gp.last, gs.g->name, sizeof gp.last);
+    str_cpy(gp.last, genre_name(gs.g), sizeof gp.last);
     k = str_len(gp.last);
     b[0] = ' ';
     gen_seed4(b + 1, gp.seed);
@@ -2247,7 +2255,7 @@ static void gen_value(uint32_t p, uint32_t k, char *b)
     uint32_t v;
     b[0] = 0;
     if (p == 0u) {
-        if (k == 0u) { str_cpy(b, gp.genre ? GENRE[(gp.genre - 1u) % NGENRE].name : "RANDOM", 16); return; }
+        if (k == 0u) { str_cpy(b, gp.genre ? GENRE_NAME[(gp.genre - 1u) % NGENRE] : "RANDOM", 16); return; }
         if (k == 1u) { gen_seed4(b, gp.seed); b[4] = 0; return; }
         if (k == 3u) { str_cpy(b, GEN_FORM[gp.form % 3u], 16); return; }
         v = gp.energy;

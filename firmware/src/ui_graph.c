@@ -637,9 +637,8 @@ static __attribute__((noinline)) void graph_filter(const track_t *t, uint16_t c)
         uint16_t pedge = ux_mix(plate, T_TEXT, 24);
         for (k = 0; k < 3; k++) {
             int32_t tx = PANEL_X0 + PANEL_W * fx[k] / 10;
-            int32_t lx = tx - 13;
-            cv_rrect(lx, bot + 2, 26, 15, 2, plate, pedge);
-            cv_text_on(tx - text_w(&AF_S, fl[k]) / 2, bot + 3, &AF_S, fl[k], pfg, plate);
+            cv_rect(tx, bot + 1, 1, 2, pedge);
+            cv_pill(tx - 13, bot + 2, 26, 15, 2, &AF_S, fl[k], CAP_IN(S, 15), pfg, plate, pedge);
         }
     }
     if (an_edit2) {
@@ -3072,6 +3071,8 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     int32_t top = graph_ht * 30 / 100, bot = graph_ht * 84 / 100, base = graph_ht * 88 / 100, k, x;
     uint16_t bed = ux_mix(T_BG, T_SURF, 46), bline = ux_mix(T_BG, T_TEXT, 30);
     cv_rect(x0 - 12, top - 2, w + 24, base - top + 8, bed);
+    cv_rect(x0 - 8, top + (base - top) / 3, w + 16, 1, ux_mix(bed, T_TEXT, 12));
+    cv_rect(x0 - 8, top + 2 * (base - top) / 3, w + 16, 1, ux_mix(bed, T_TEXT, 12));
     /* (FASE 6) KTR+ and TONE on the actual filter response. Three keyboard slices (-2..+2 octaves) show KTR moving
      * the cutoff with pitch; TONE is the one-pole high shelf analog_character() adds, so the right side rises
      * smoothly with the knob. The slices are offset in perspective and the front one is filled: surface, depth and
@@ -3086,8 +3087,10 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
             int32_t u = x * 1000 / w, g = flt_mag(type, u, uc, res, drv);
             g = clamp(g * (256 + tone * u / 1000) / 256, 0, 1180);
             int32_t y = clamp(bot - g * (bot - top) / 1180 + dy, top + dy, bot + dy);
-            if (k == 1 && base - y > 1)
+            if (k == 1 && base - y > 1) {
                 cv_rect(x0 + x, y + 1, 1, base - y - 1, fill);
+                cv_rect(x0 + x, y + 1, 1, 2, ux_mix(fill, T_TEXT, 26));   /* the lit face under the ridge */
+            }
             if (x) cv_line_t(x0 + x - 1 + dx, py, x0 + x + dx, y, ink, k == 1 ? 2 : 1);
             py = y;
         }

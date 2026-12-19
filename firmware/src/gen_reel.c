@@ -195,7 +195,7 @@ static void take_fill(take_t *t)
     memset(t, 0, sizeof *t);
     gset_get(&t->set);
     t->gv = GEN_VERSION;
-    str_cpy(t->name, gs.g->name, sizeof t->name);
+    str_cpy(t->name, genre_name(gs.g), sizeof t->name);
     t->flav = (uint8_t)(gs.trap ? tk_tf + 1u : 0u);
     t->root = (uint8_t)(gs.root % 12);
     t->scl = (uint8_t)gs.scale;
