@@ -1,3 +1,7 @@
+## v3.4.57 — FX/SEQ/HOME: auditoria conductual (0 fallos), dibujos de FX/SEQ/HOME responden a sus mandos y --sectionaudit en run_tests.sh
+
+FX/SEQ/HOME: auditoria conductual (0 fallos), dibujos de FX/SEQ/HOME responden a sus mandos y --sectionaudit en run_tests.sh
+
 ## v3.4.56 — Auditoría EDIT de los diez motores: prueba conductual sobre 89 páginas y 295 mandos; corrige 11 gráficos sin respuesta (MORPH TILT/DETUNE, NOISE CHARACTER/HPF y FM6 EDIT 1/2) sin tocar DSP, parámetros, presets ni páginas; cierre documentado de v3.4.55.
 
 Auditoría EDIT de los diez motores: prueba conductual sobre 89 páginas y 295 mandos; corrige 11 gráficos sin respuesta (MORPH TILT/DETUNE, NOISE CHARACTER/HPF y FM6 EDIT 1/2) sin tocar DSP, parámetros, presets ni páginas; cierre documentado de v3.4.55.
