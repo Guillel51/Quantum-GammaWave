@@ -1,3 +1,7 @@
+## v3.4.66 — CHAR: fondo del tema y centro, sin línea superior
+
+CHAR: fondo del tema y centro, sin línea superior
+
 ## v3.4.65 — FASE 5/9: interna nombres de GENRE/RECIPE (+268 B XIP, +16 B RAM) y etiquetas FILTER con cv_pill; sin cambios de audio
 
 FASE 5/9: interna nombres de GENRE/RECIPE (+268 B XIP, +16 B RAM) y etiquetas FILTER con cv_pill; sin cambios de audio
