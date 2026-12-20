@@ -1487,7 +1487,11 @@ static __attribute__((noinline)) void draw_columns(void)
         str_kv(u, 8, "/", (int32_t)total);
         if (!total) u[0] = 0;
         draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
-        draw_column(1, "ENG", ENGINES[t->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[t->eng_req]->name));
+        /* (FASE 2, 2026-12-20) eng_idx, as every other reader of the table: a track whose eng_req came from a
+         * record the editors accept (a backup's own unpack writes the byte as it finds it) could hold up to 255,
+         * and ENGINES[255] is a pointer read past the table -- `->name` then reads an address nothing maps. */
+        draw_column(1, "ENG", ENGINES[eng_idx(t->eng_req)]->name, "", VAL(1u), -1,
+                    engine_icon(ENGINES[eng_idx(t->eng_req)]->name));
         draw_column(2, "FAV", preset_favorite() ? "ON" : "OFF", "", VAL(2u), -1, ICON_X_STAR);
         /* (FASE 2) LIST says both filters: the category as the value (ALL when there is none) and FAV as the
          * unit while KNOB 4's favourites filter is on. KNOB 4 keeps toggling it, SELECT walks the categories */

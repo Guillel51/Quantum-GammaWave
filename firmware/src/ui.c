@@ -1542,7 +1542,7 @@ static void track_defaults(track_t *t)
 static void select_engine(uint32_t e)
 {
     set_engine(e);
-    ui_say("ENGINE ", ENGINES[TSEL->eng_req]->name);
+    ui_say("ENGINE ", ENGINES[eng_idx(TSEL->eng_req)]->name);   /* (FASE 2, 2026-12-20) as the rest of the tree */
     ui.force = 1;                                      /* (v1.11) the cards' labels are the engine's: those, whole */
 }
 

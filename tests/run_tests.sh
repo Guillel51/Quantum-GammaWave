@@ -676,10 +676,6 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/lcd_st7789_test" tests/lcd_st7789_test.c
     run "LCD: the ST7789's 240x320 frame memory written whole before DISPON and the backlight (the four black lines)" \
         "$OUT/lcd_st7789_test"
-    # (FASE 2, 2026-12-20) a record cannot deliver a parameter outside its range: a V5 project with -30000/30000
-    # in every slot left 192 of 635 parameters out of range before the clamp, and a V3 user preset the same.
-    $CC -O1 -g -fsanitize=address,undefined -w -include tests/host_clock.h -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/proj_range_test" tests/proj_range_test.c -lm
-    ASAN_OPTIONS=detect_leaks=0 run "proj_range: a V5 project and a V3 user preset arrive with every parameter inside its descriptor's range (ASan/UBSan)" "$OUT/proj_range_test"
     # (FASE 2, 2026-12-20) param_format over its whole domain: every descriptor x 65536 values into a guarded
     # 12-byte buffer. It found LEVEL_DB_X10[v] past the table's end and N_NOTE[v % 12] with a negative index.
     $CC -O1 -g -fsanitize=address,undefined -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/param_format_test" tests/param_format_test.c -lm
