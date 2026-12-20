@@ -11018,8 +11018,13 @@ static int test_large(void)
      * gap's background", not one token: the flat T_SURF test read the plate's own shading as a missing card. */
     ok &= lg_px(CARD_X(0) + 2, Y_SEP_END + 1) != T_BG &&
           off[(Y_SEP_END + 1) * 240 + CARD_X(0) + 2] == swap16(lg_ground(Y_SEP_END + 1));   /* a card where the gap was (the gap is the body ramp) */
-    ok &= lg_px(30, LG_Y_GRAPH - 2) == lg_ground(LG_Y_GRAPH - 2) &&                       /* a gap in the panel */
-          off[(LG_Y_GRAPH - 2) * 240 + 30] == swap16(lg_ground(LG_Y_GRAPH - 2));          /* .. with the panel where the gap is: the same row of the same ramp (v3.4.13) */
+    ok &= lg_px(30, LG_Y_GRAPH - 2) == lg_ground(LG_Y_GRAPH - 2);                         /* a gap in the tall panel */
+    /* (v3.4.68) THE OFF FRAME'S ROW IS A GAP IN BOTH LAYOUTS. The check used LG_Y_GRAPH - 2 in `off` too, but in the
+     * normal layout that row is inside the graph panel: it equalled the ramp only while the panel's tone happened to
+     * match it, and the theme-led gradient exposed the assumption. Row Y_LABEL - 2 is under the header in both
+     * layouts, so it measures the property the check names: the body's ramp does not change with MENU > LARGE. */
+    ok &= lg_px(2, Y_LABEL + 4) == lg_ground(Y_LABEL + 4) &&
+          off[(Y_LABEL + 4) * 240 + 2] == swap16(lg_ground(Y_LABEL + 4));   /* the left margin: gap in both */
     ok &= lg_px(30, LG_Y_GRAPH + 1) != T_BG;         /* (FASE 3) the panel starts here; its first row is the
                                                       * lit edge of the bezel, not the flat surface */
     for (c = 0; c < 4u; c++)                                      /* each column's K pill, over its knob */
