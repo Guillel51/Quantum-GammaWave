@@ -172,18 +172,12 @@ static void up_bank_check(uint32_t b, int len)
 /* the record's values in today's P_* order (mapped by count, see above); def = the defaults */
 static void up_params(const up_rec_t *r, int16_t *out, const int16_t *def)
 {
-    uint32_t i;
     int16_t values[UP_PMAX * 2u];
-    for (i = 0; i < r->np && i < NELEM(values); i++) values[i] = up_value(r, i);
+    for (uint32_t i = 0; i < r->np && i < NELEM(values); i++) values[i] = up_value(r, i);
     params_by_count(out, values, r->np, def);
-    /* (FASE 2, 2026-12-20) AND THE SAME RULE THE PROJECT IMPORT GETS (project.c proj_params_clamp): a record's
-     * value is clamped to its own descriptor before anything reads it. A record of version 3 or earlier keeps its
-     * parameters in raw int16 fields, so a bank could hand LEVEL 1000 or an engine value -30000 to the rows that
-     * index a table with it directly. One loop here covers every path a user preset takes into a track. */
-    for (i = 0; i < P_COUNT; i++) {
-        const param_desc_t *d = param_desc_of(r->engine, i);
-        out[i] = (int16_t)clamp(out[i], d->min, d->max);
-    }
+    /* (FASE 2, 2026-12-20) THE RANGE IS NOT CHECKED HERE: up_values() below already clamps every value with
+     * param_fit() for the record's engine, and doing it twice pulled param_desc_of into this file's standalone
+     * test (tests/upreset_test.c links upreset.c alone) for a loop that was already there. */
 }
 
 static int up_name_ok(const uint8_t *s, uint32_t n)   /* 1..12 printable ASCII */

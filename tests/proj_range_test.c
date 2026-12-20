@@ -74,10 +74,10 @@ int main(void)
     }
     check_rec(&q, "V5 import");
 
-    /* the user preset path, the same rule (upreset.c up_params): a version-3 record keeps raw int16 values */
+    /* the user preset path, the same rule (upreset.c up_values): a version-3 record keeps raw int16 values */
     {
         up_rec_t r;
-        int16_t out[P_COUNT], def[P_COUNT];
+        int16_t out[P_COUNT];
         uint32_t i, bad = 0;
         memset(&r, 0, sizeof r);
         r.used = UP_USED;
@@ -87,9 +87,7 @@ int main(void)
         r.name[0] = 'X';
         for (i = 0; i < 69u; i++)
             r.p[i] = (int16_t)((i & 1u) ? 30000 : -30000);
-        for (i = 0; i < P_COUNT; i++)
-            def[i] = param_desc_of(0u, i)->def;
-        up_params(&r, out, def);
+        up_values(&r, out);                            /* the function a load actually calls */
         for (i = 0; i < P_COUNT; i++) {
             const param_desc_t *d = param_desc_of(0u, i);
             if (out[i] < d->min || out[i] > d->max) {
