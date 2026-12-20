@@ -1611,7 +1611,7 @@ static __attribute__((noinline)) void gw_embers(int32_t x0, int32_t y0, int32_t 
 {
     uint32_t i;
     int mono = ux.mono || ux.bw;
-    if (!w || !h || !n)
+    if (!w || !h || !n || !ui.deco)                 /* (FASE 1 2026-12-20) dust, and it yields: same reason */
         return;
     if (n > GW_EMBER_MAX)
         n = GW_EMBER_MAX;                           /* (3.5) the field's own ceiling, whatever a caller asks */
@@ -1953,6 +1953,12 @@ double vprof[6], vprof_n;
 #endif
 static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
 {
+    /* (FASE 1 2026-12-20) DECORATION YIELDS TO A LATE FRAME. main.c sets ui.deco = 0 when the last frame
+     * passed 20 ms, so this returns before it computes anything: the trace, the bars, the peaks, the meters
+     * and every label of the visualizer are still drawn. At rest ui.deco is 1 and nothing changes. The test
+     * lives here, not at the call site, because the `graph` module is 18 B over its cap with it there. */
+    if (!ui.deco)
+        return;
 #ifdef VIZ_PROF
     vprof_n += 1.0;
 #endif
@@ -2347,8 +2353,7 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
     /* 0. The bay's dust, first: behind the grid, the bars, both curves and the trace. It is the same
      *    gw_embers() HOME's system sits in, thinned by VISUALIZER QUALITY, and it never moves with the
      *    audio -- it is the room the graph is drawn in, not a measurement. */
-    if (ui.deco)                                   /* (FASE 1 2026-12-20) dust is decoration: it yields to a late frame */
-        gw_embers(x0 + 2, y0 + 2, w - 4, h - 4, ui_viz_q >= 2u ? 7u : ui_viz_q == 1u ? 10u : 16u, 0x2B00u, 70, T_BG);
+    gw_embers(x0 + 2, y0 + 2, w - 4, h - 4, ui_viz_q >= 2u ? 7u : ui_viz_q == 1u ? 10u : 16u, 0x2B00u, 70, T_BG);
 
     /* (7.1) the curve sits on the parameter, not a third of the way to it each frame: a timer must never
      * move the picture on its own, and a step from the knob is what the hand did, not a glitch. */
@@ -2632,8 +2637,7 @@ static __attribute__((noinline)) void graph_ecosys(void)
                                                              * mock-up had left -- 1 px above, 1 to the right
                                                              * (the hearth bay starts at 100), 2 below */
     sys_box(8, 65, 91, 55);                                 /* (3.1) the bay is the clip */
-    if (ui.deco)                                   /* (FASE 1 2026-12-20) same rule as the bay's dust above */
-        gw_embers(10, 66, 87, 52, ui_viz_q >= 2u ? 7u : ui_viz_q == 1u ? 11u : 18u, 0x1300u, 96, T_BG);
+    gw_embers(10, 66, 87, 52, ui_viz_q >= 2u ? 7u : ui_viz_q == 1u ? 11u : 18u, 0x1300u, 96, T_BG);
     gw_draw_system(53, 92, 4 + (tot_en >> 8), tot_en, 210);
     if (ui.home_pulse) {                                    /* a HOME tap or a knob turned on HOME */
         uint32_t age = ui.frame - ui.home_pulse;

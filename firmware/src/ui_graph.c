@@ -5684,13 +5684,12 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
             cv_rrect(4, 26, 232, 176, 6, vsf, vbg);
 
         /* (3.5) the deep field, before anything is measured: the bodies the scope sits in front of.
-         * (FASE 1 2026-12-20) IT IS DECORATION, SO IT YIELDS. When main.c sees the last frame run late
-         * (a heavy preset, two tracks, a page change at the same time) ui.deco is 0 for this frame and the
-         * field and the embers are not drawn: the trace, the bars, the peaks, the meters and every label
-         * still are, so the player keeps the instrument's answer while the panel spends less. At rest
-         * ui.deco is 1 and the frame is the one the goldens hold, pixel for pixel. */
-        if (ui.deco)
-            gw_viz_deep(ui_viz_q, top_y);
+         * (FASE 1 2026-12-20) IT IS DECORATION, SO IT YIELDS: the test lives in gw_viz_deep and gw_embers
+         * themselves (ui_being.c), so this page costs the same bytes it did and the whole `graph` module
+         * keeps its cap. When main.c sees a frame run late ui.deco is 0 and those two functions return at
+         * once; the trace, the bars, the peaks, the meters and every label are still drawn. At rest ui.deco
+         * is 1 and the frame is the one the goldens hold, pixel for pixel. */
+        gw_viz_deep(ui_viz_q, top_y);
 
         /* A single quiet frame: header, a scope field, then the spectrum floor. */
         if (!pass) {
@@ -5711,8 +5710,7 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
          * phase plot, the spectrum bars and every label (2.0: it used to be painted after the bars, so it
          * sat in front of the data). gw_embers() is ui_being.c's one implementation, shared with HOME's
          * own bay; 18 embers at HIGH, 12 at BALANCED, 6 at LOW, deterministic and allocation-free. */
-        if (ui.deco)
-            gw_embers(12, top_y, 216, 88, ui_viz_q >= 2u ? 10u : ui_viz_q == 1u ? 18u : 28u, 0u, 80, vsf);
+        gw_embers(12, top_y, 216, 88, ui_viz_q >= 2u ? 10u : ui_viz_q == 1u ? 18u : 28u, 0u, 80, vsf);
 
         /* Scope field: the live trace on the left, its X/Y phase trajectory on the right. */
         /* (1.1.1) THE SCOPE'S OWN FLOOR, NOW SEE-THROUGH (FASE EXTRA). The deep field -- the milky way's band,
