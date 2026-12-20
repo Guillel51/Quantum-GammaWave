@@ -652,21 +652,30 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 {
     uint32_t p, i, best = NVOICE, cat = 4, best_e = 0, best_bucket = 0xFFFFFFFFu, best_over = 2,
              best_fresh = 2, best_age = 0;
-    uint32_t cnt[NPART], share = vshare();
-    for (p = 0; p < NPART; p++) {
-        cnt[p] = 0;
-        for (i = 0; i < NVOICE; i++)
-            cnt[p] += V(&trk[p], i).active && V(&trk[p], i).stage != 4u;
-    }
+    uint32_t share = vshare();
+    /* (FASE 1 2026-12-20) ONE PASS PER PART, NOT THREE OVER THE WHOLE POOL. This used to count the busy voices
+     * of all five parts (60 slots), then call lowest_held() on each POLY part (12 more) and then walk every part
+     * again for the candidates. The count and the bass are only ever read for the part whose candidate is being
+     * weighed, so they are taken in the same pass that reads that part's slots: same values, same order of
+     * comparison, and a part skipped by `soft` is not counted at all (it had no candidate to weigh). */
     for (p = 0; p < NPART; p++) {
         track_t *t = &trk[p];
-        uint32_t mode = trk_vmode(t);
-        uint32_t low = mode == V_POLY ? lowest_held(t) : NVOICE;
+        uint32_t mode, low = NVOICE, cnt = 0, over;
         if (soft && t == self)
             continue;
+        mode = trk_vmode(t);
         for (i = 0; i < NVOICE; i++) {
             const voice_t *v = &V(t, i);
-            uint32_t c, e, bucket, fresh, over;
+            if (!v->active || v->stage == 4u)
+                continue;
+            cnt++;
+            if (mode == V_POLY && v->gate && (low == NVOICE || v->note < V(t, low).note))
+                low = i;                            /* lowest_held(), here */
+        }
+        over = cnt > share ? 0u : 1u;
+        for (i = 0; i < NVOICE; i++) {
+            const voice_t *v = &V(t, i);
+            uint32_t c, e, bucket, fresh;              /* over: the part's, from the count above (not a second one here) */
             if (!v->active || v->stage == 4u)
                 continue;                               /* a fading slot is already on its way out: never re-kill it */
             if (!v->gate)
@@ -680,7 +689,6 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
             e = v_energy(t, v);
             bucket = e >> 10;                           /* ~1/32 of full scale: audibility, not an exact rank */
             fresh = (uint32_t)v_fresh(v);
-            over = cnt[p] > share ? 0u : 1u;
             if (c < cat || (c == cat && (fresh < best_fresh || (fresh == best_fresh &&
                     (bucket < best_bucket || (bucket == best_bucket &&
                      (over < best_over || (over == best_over && (e < best_e ||
@@ -1481,11 +1489,19 @@ static void engine_block(track_t *t)
     uint32_t i, any = 0;
     if (!t->xf_on && t->eng_req == t->engine && !eng_kit(t->engine)) {   /* a list value changed while it sounds */
         const engine_t *e = ENGINES[t->engine % NENGINES];
-        for (i = 0; i < 8u; i++) {
-            const param_desc_t *d = e->desc ? e->desc(t, i) : 0;
-            if (t->p[P_E0 + i] != t->pe_old[i] && ((d ? d : &e->edit[i])->fmt == F_ENUM || (d ? d : &e->edit[i])->names))
-                break;
-        }
+        /* (FASE 1 2026-12-20) FIRST, THE CHEAP QUESTION: DID ANY OF THE EIGHT MOVE? The loop below asks the
+         * engine for a descriptor (an indirect call through e->desc) for each of the eight values, and did it
+         * on every block of every track -- 8 x 5 tracks x 1 378 blocks a second -- to find out that none of
+         * them had changed. The byte compare is exact, not a heuristic: the loop can only break on a value
+         * that differs from pe_old, so when all eight are equal there is nothing to find. */
+        if (memcmp(&t->p[P_E0], t->pe_old, 8u * sizeof t->pe_old[0]))
+            for (i = 0; i < 8u; i++) {
+                const param_desc_t *d = e->desc ? e->desc(t, i) : 0;
+                if (t->p[P_E0 + i] != t->pe_old[i] && ((d ? d : &e->edit[i])->fmt == F_ENUM || (d ? d : &e->edit[i])->names))
+                    break;
+            }
+        else
+            i = 8u;                                 /* nothing changed: no dip to start */
         for (any = 0; i < 8u && any < NVOICE; any++)
             if (V(t, any).active && V(t, any).env_out)
                 break;
