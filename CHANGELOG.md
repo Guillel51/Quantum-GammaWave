@@ -1,3 +1,7 @@
+## v3.5.1 — EDIT: el margen vuelve a caber y FREE deja de tapar el modo de Phase. VOICE 2 estrena las placas hundidas de ADDITIVE; NOISE MOVE acota el ancho de CRUSH y el alto de sus bloques, que antes dibujaban una torre de 120 px; los suelos de página cubren el panel completo; el pill genérico NOTE/FREE ya no se dibuja en WTABLE PHASE, donde cubría SINE/KNEE/HOLD/X2. Los cuerpos 3D de NOISE CHAR, las variantes de Phase y las partículas de ANALOG CHAR quedan documentados como bloqueados por los caps (graph +64 B, ui +0 B en host).
+
+EDIT: el margen vuelve a caber y FREE deja de tapar el modo de Phase. VOICE 2 estrena las placas hundidas de ADDITIVE; NOISE MOVE acota el ancho de CRUSH y el alto de sus bloques, que antes dibujaban una torre de 120 px; los suelos de página cubren el panel completo; el pill genérico NOTE/FREE ya no se dibuja en WTABLE PHASE, donde cubría SINE/KNEE/HOLD/X2. Los cuerpos 3D de NOISE CHAR, las variantes de Phase y las partículas de ANALOG CHAR quedan documentados como bloqueados por los caps (graph +64 B, ui +0 B en host).
+
 ## v3.5.0 — Línea 3.5: iconografía global, legibilidad y suelo con el color de cada tema
 
 Abre la línea 3.5 con el trabajo de acabado de la 3.4.x ya medido: icono de página global por familia (sin tablas
