@@ -257,6 +257,24 @@ static void proj_g_from_v2(int16_t *g, const int16_t *g2)
     proj_rtype_room(g);
 }
 
+/* (FASE 2, 2026-12-20) EVERY PARAMETER A RECORD BRINGS IS CLAMPED TO ITS OWN DESCRIPTOR'S RANGE. Format 7 and
+ * later store a parameter as one byte with a 64 offset (-64..127) and the formats before it store raw int16, and
+ * neither path checked the descriptor's [min, max]: a record could carry 127 in an engine value that ends at 31,
+ * or an old one -30000 anywhere. Dozens of reads index a table with exactly those values -- RATIO_Q8[p[P_E1]],
+ * WRAM[p[P_E2]], DRW_REG[p[P_E0]], N_TUNE[slot], LEVEL_DB_X10[lvl] -- so the read went past the table's end and
+ * the page or the engine read a neighbouring constant. Validating at the boundary costs one loop per load, and
+ * everything downstream keeps indexing with a value a knob can produce. */
+static void proj_params_clamp(project_t *q)
+{
+    uint32_t t, i;
+    for (t = 0; t < NTRK; t++) {
+        const uint8_t e = q->t[t].engine;
+        for (i = 0; i < P_COUNT; i++) {
+            const param_desc_t *d = param_desc_of(e, i);
+            q->t[t].p[i] = (int16_t)clamp(q->t[t].p[i], d->min, d->max);
+        }
+    }
+}
 /* np stored parameters, engine, preset and steps of an older track -> today's, mapped by count (see the top);
  * the steps without hits */
 static void proj_trk_from(proj_trk_t *d, const int16_t *p, uint32_t np, uint8_t engine, uint8_t preset, const step8_t *step)
@@ -685,12 +703,14 @@ static int proj_import_old(project_t *q, const void *b, int n)
             }
             proj_new_tracks(q, PROJ_LT);
             if (bytes == sizeof *v6) q->chain = v6->chain; else chain_defaults(&q->chain);
+            proj_params_clamp(q);                      /* (a V5's raw int16 fields: the whole range) */
             q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
             return 1;
         }
     }
     if (proj_from_v4(q, (const project_v4_t *)b, n) || proj_from_v3(q, (const project_v3_t *)b, n) ||
         proj_from_v2(q, (const project_v2_t *)b, n) || proj_from_v1(q, (const project_v1_t *)b, n)) {
+        proj_params_clamp(q);                  /* (formats 1..4 store raw int16 parameters) */
         proj_phys(q);                          /* (formats 1..3 had no PHYS track: only the byte) */
         proj_grid(q);                          /* (after it: a PHYS DRUM track is DRUM now) */
         return 1;
@@ -1344,6 +1364,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         char n[PROJ_NAME_LEN + 1u];
         memcpy(q->name, n, proj_name_get(n, b + name_off));
     }
+    proj_params_clamp(q);                              /* (before the sum: it hashes what is stored) */
     q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
     return 1;
 }
