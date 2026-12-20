@@ -18,6 +18,17 @@ on:
         type: choice
         options: [ keep, rebase, reset ]
         default: keep
+      # (2026-12-20) THE SAME HALF FOR tests/golden.txt. A change of the sound moves the golden renders, and the
+      # test says so ("if that is intended: GOLDEN_UPDATE=1 sh tests/run_tests.sh"). On a machine with no host
+      # compiler and no fork, that instruction cannot be followed -- regress.c needs <sys/wait.h> -- so the
+      # reference could only be re-based by a Linux checkout, which is exactly what this job is. `update`
+      # rewrites the file on the runner and uploads it as the `golden` artifact; the diff is what the commit
+      # then explains. It never runs on a push: a red sound is not blessed by a commit that does not name it.
+      golden:
+        description: "Golden renders (tests/golden.txt): keep (compare only), update (re-base this runner's hashes and upload them)"
+        type: choice
+        options: [ keep, update ]
+        default: keep
 
 concurrency:
   group: host-${{ github.ref }}
@@ -121,6 +132,21 @@ jobs:
         with:
           name: ui-pixels
           path: tests/ui_pixels.txt
+          if-no-files-found: error
+
+      # (2026-12-20) the golden renders, re-based where a fork exists: the suite above already built
+      # build/host/regress with this tree, so this is ~20 s and not a second run of the suite.
+      - name: golden renders, from this runner (dispatch only, golden=update)
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.golden == 'update' }}
+        run: |
+          set -eu
+          GOLDEN_UPDATE=1 ./build/host/regress tests/golden.txt tests/cpu_baseline.txt
+          git diff --stat tests/golden.txt
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.golden == 'update' }}
+        with:
+          name: golden
+          path: tests/golden.txt
           if-no-files-found: error
 
       # (v3.4.12) A FUNCTION THAT ONLY CALLS ITSELF. v3.4.5 shipped `crl(b, y) { crl(b, y); }` as the crash
