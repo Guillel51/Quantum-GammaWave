@@ -5695,7 +5695,10 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
         if (!pass) {
             home_id(14, 28, 0, vsf);                   /* (v3.4.11) the preset's name, then track, engine, BPM
                                                         * (v3.4.25) on the panel's own tone, not on T_SURF */
-            for (i = 0; i < trk_live && i < 6u; i++) {   /* (1.7) seven blocks a track, the 16-bit meter */
+            for (i = 0; i < trk_live && i < NTRK; i++) {   /* (1.7) seven blocks a track, the 16-bit meter.
+                                                            * (FASE 3 2026-12-20) NTRK, not the 6 the six-track
+                                                            * era left here: trk[] holds NTRK=5, and a bound of 6
+                                                            * would read past it the day trk_live allows six. */
                 int32_t vx = 16 + (int32_t)i * 35, k;
                 int32_t nb = trk[i].peak > 0 ? clamp(trk[i].peak * 7 / 32767, 0, 7) : 0;
                 /* (v3.4.25) THE METERS CLEAR THE IDENTITY ROW. They sat on row 49, inside home_id's detail line

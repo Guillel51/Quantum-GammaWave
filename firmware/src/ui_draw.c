@@ -1210,7 +1210,7 @@ static __attribute__((noinline)) void draw_foot(void)
         {
             int32_t lw = text_w(&AF_S, ti), k, seg = lw / 4;
             uint16_t c0 = ux_mix(T_BG, T_THEME, 42), c1 = T_THEME;
-            for (k = 0; k < 4; k++)
+            for (k = 0; lw > 0 && k < 4; k++)          /* a title with no ink draws no rule */
                 cv_rect(tx + k * seg, 33, k == 3 ? lw - 3 * seg : seg, 1, ux_mix(c0, c1, k * 100 / 3));
         }
     }
