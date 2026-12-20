@@ -1194,12 +1194,25 @@ static __attribute__((noinline)) void draw_foot(void)
          * the sound beside it -- a taller face would re-do every width this row measures -- so its rank comes
          * from the light: the 3D face gives it its crest, and a lit rule under its own width says "this is the
          * page" without moving a glyph. */
-        tx = title_3d(r - text_w(&AF_S, ti), 19, &AF_S, ti, T_TEXT, T_BG, 0);   /* (FASE 1/2) the page's name */
+        tx = r - text_w(&AF_S, ti);                    /* (FASE 1 2026-12-20) the title's LEFT edge: title_3d
+                                                         * returns its pen after the text, so the rule below must
+                                                         * not be anchored on its return value */
+        title_3d(tx, 19, &AF_S, ti, T_TEXT, T_BG, 0);  /* (FASE 1/2) the page's name */
         /* (MINI FASE FX 2026-12-11) ONE ROW LOWER. At 30 the rule sat on the title's own ink -- the owner's
          * "hay una linea abajo de esa informacion, pero se superpone". At 31 it still touched the glyphs on the
          * 240 x 240 panel; at 33 the gap is two rows of the footer's own grid, and the rule stays inside it
-         * (rows 0..33, H_FOOT 34). */
-        cv_rect(tx, 33, text_w(&AF_S, ti), 1, ux_mix(T_BG, T_THEME, 80));
+         * (rows 0..33, H_FOOT 34).
+         * (FASE 1 2026-12-20) THE RULE STARTED AT THE WRONG EDGE. title_3d() returns the pen AFTER the text, so
+         * `tx` was the title's right end: the rule began at x=232 and only its first 8 px were on screen -- the
+         * "almost completely cut" line the owner reported. It is anchored at the title's left edge now, keeps its
+         * right end on 232, and runs the palette's own ramp from the page tone to the theme across four
+         * segments (four ux_mix calls a frame, on one row: no per-pixel blend). */
+        {
+            int32_t lw = text_w(&AF_S, ti), k, seg = lw / 4;
+            uint16_t c0 = ux_mix(T_BG, T_THEME, 42), c1 = T_THEME;
+            for (k = 0; k < 4; k++)
+                cv_rect(tx + k * seg, 33, k == 3 ? lw - 3 * seg : seg, 1, ux_mix(c0, c1, k * 100 / 3));
+        }
     }
     cv_blit(0, Y_FOOT);
 }

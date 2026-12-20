@@ -258,6 +258,10 @@ static struct {
     uint16_t menu_scroll;        /* continuous ABOUT + CREDITS position, pixels */
     uint32_t menu_sig, home_t0;  /* HOME press time (btn_hold) */
     uint8_t force;               /* full redraw pending */
+    uint8_t deco;                /* (FASE 1 2026-12-20) 0: the loop is late, so the decorative layers
+                                  * (the visualizer's deep field and its embers) are skipped this frame and
+                                  * only the data is drawn. 1 at rest; main.c sets it from the last frame's
+                                  * duration. Nothing that carries information is skipped. */
     uint8_t sel_only;            /* (v1.5.5) that redraw is a track change: the bands repaint by their own
                                   * signatures and the frame is NOT cleared (ui_draw.c, ui_graph.c draw_tracks) */
     uint8_t msg_t;               /* transient message frames */

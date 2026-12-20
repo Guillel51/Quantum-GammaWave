@@ -2347,7 +2347,8 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
     /* 0. The bay's dust, first: behind the grid, the bars, both curves and the trace. It is the same
      *    gw_embers() HOME's system sits in, thinned by VISUALIZER QUALITY, and it never moves with the
      *    audio -- it is the room the graph is drawn in, not a measurement. */
-    gw_embers(x0 + 2, y0 + 2, w - 4, h - 4, ui_viz_q >= 2u ? 7u : ui_viz_q == 1u ? 10u : 16u, 0x2B00u, 70, T_BG);
+    if (ui.deco)                                   /* (FASE 1 2026-12-20) dust is decoration: it yields to a late frame */
+        gw_embers(x0 + 2, y0 + 2, w - 4, h - 4, ui_viz_q >= 2u ? 7u : ui_viz_q == 1u ? 10u : 16u, 0x2B00u, 70, T_BG);
 
     /* (7.1) the curve sits on the parameter, not a third of the way to it each frame: a timer must never
      * move the picture on its own, and a step from the knob is what the hand did, not a glitch. */
@@ -2631,7 +2632,8 @@ static __attribute__((noinline)) void graph_ecosys(void)
                                                              * mock-up had left -- 1 px above, 1 to the right
                                                              * (the hearth bay starts at 100), 2 below */
     sys_box(8, 65, 91, 55);                                 /* (3.1) the bay is the clip */
-    gw_embers(10, 66, 87, 52, ui_viz_q >= 2u ? 7u : ui_viz_q == 1u ? 11u : 18u, 0x1300u, 96, T_BG);
+    if (ui.deco)                                   /* (FASE 1 2026-12-20) same rule as the bay's dust above */
+        gw_embers(10, 66, 87, 52, ui_viz_q >= 2u ? 7u : ui_viz_q == 1u ? 11u : 18u, 0x1300u, 96, T_BG);
     gw_draw_system(53, 92, 4 + (tot_en >> 8), tot_en, 210);
     if (ui.home_pulse) {                                    /* a HOME tap or a knob turned on HOME */
         uint32_t age = ui.frame - ui.home_pulse;
