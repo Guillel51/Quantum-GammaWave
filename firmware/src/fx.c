@@ -42,6 +42,7 @@ static const uint16_t REV_AP[2] = {556, 441};
 #define REV_AP_N (556 + 441)
 #define SH_LEN 2048u
 #define CL_LEN 16384u                    /* half rate: ~0.74 s */
+#define RPRE_LEN 2048u                   /* (JIANT) the reverb's pre-delay line, at half rate (4 KB): up to 92 ms */
 /* (this round) ONE LINE FOR EVERY REVERB MODEL. The four reverb lines used to sit side by side, and they
  * were 48 734 B of the pool for a sound that runs one model at a time: ROOM, SPRING and RESO in rev_comb and
  * the allpasses, SHIMMER in shim_buf, CLOUD in cloud_buf. No model READS another's line, and fx_block already
@@ -58,6 +59,12 @@ static union {
         int16_t comb[REV_COMB_N];
         union { int16_t ap[REV_AP_N]; int32_t sp[REV_AP_N / 2]; } u;
         int16_t shim[SH_LEN];
+        /* (FASE margen) THE PRE-DELAY LINE LIVES HERE, not in a 4 KB array of its own. It runs only when the model is
+         * ROOM or SPRING (fx_block: `G_RTYPE <= 1`; SHIMMER, RESO and CLOUD map the same knob to AIR or PITCH), and
+         * those two models are exactly the ones that live inside this struct, which is 20 060 B of a union that
+         * CLOUD's single line already makes 32 768. So the line costs nothing: the pool was paying 4 KB for a
+         * buffer that the union's own half was leaving empty, with the same samples on the wire to the byte. */
+        int16_t pre[RPRE_LEN];
     } room;
     int16_t cloud[CL_LEN];
 } rv_buf __attribute__((section(".pool")));
@@ -65,8 +72,11 @@ static union {
 #define rev_u (rv_buf.room.u)
 #define rev_ap (rv_buf.room.u.ap)
 #define shim_buf (rv_buf.room.shim)
+#define rpre_buf (rv_buf.room.pre)
 #define cloud_buf (rv_buf.cloud)
 _Static_assert(CL_LEN >= REV_COMB_N && CL_LEN >= SH_LEN && CL_LEN >= REV_AP_N, "every reverb line fits the union");
+_Static_assert(REV_COMB_N + SH_LEN + RPRE_LEN + REV_AP_N <= CL_LEN,
+               "the models that own the room group and the pre-delay line (the only ones that use it) fit the union");
 /* (this round) THE CLEAR OF THAT UNION IS NOT THE BLOCK'S WORK. rev_clear() used to zero every byte of it inside
  * the block that switched models: 32 768 B, the whole line, in a block that has 725 us. It is a change-time cost
  * and the block is the one place it must not sit. Now the change block arms a request (rev_arm: the small state
@@ -83,8 +93,6 @@ static volatile uint8_t rv_ty;              /* the model the open request is for
  * harness that renders the block itself -- is main context and clears at the top of the block, so the device's
  * block never does it and the harnesses keep the output the firmware has. */
 volatile uint8_t fx_in_isr;
-#define RPRE_LEN 2048u                   /* (JIANT) the reverb's pre-delay line, at half rate (4 KB): up to 92 ms */
-static int16_t rpre_buf[RPRE_LEN] __attribute__((section(".pool")));
 static int32_t rpre_out[CTL];                     /* .. the block out of it (the reverb's input) */
 static struct {
     uint32_t dly_w, cho_w, cho_ph;

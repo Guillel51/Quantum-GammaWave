@@ -438,6 +438,17 @@ nuevo**. Se lee al empezar y se obedece sin volver a preguntar; el desarrollo la
 10. **Checkpoint antes del límite.** Si el límite de sesión impide terminar, se guardan checkpoints seguros
     —cambios commiteados, estado documentado, pruebas pendientes nombradas— y se continúa en otra sesión sin
     perder cambios ni omitir pruebas.
+11. **Duración mínima de la respuesta (regla del propietario, 2026-12-20).** El propietario lo pidió tres
+    veces en el mismo día: "necesito que te tomes tu tiempo", "dejá de responder rápido", "dejá una regla
+    permanente para que demore 3 veces más de lo que demora ahora, ya que está respondiendo en 30 minutos".
+    Un turno con trabajo real ocupa **1 h a 1 h 30 min** de trabajo efectivo, y se acerca a las 2 h cuando
+    queda fase por cerrar; se apunta a **3 veces** el turno corto de 30 min que el propietario rechazó.
+    Terminar antes no es una virtud: cerrar en 20–30 min deja pendientes que ya se podían cerrar en ese
+    turno. Por eso el mensaje final no se escribe porque "el resultado parezca suficiente": se agota la
+    fase —código, medición antes y después, pruebas que este host puede correr, release del mismo commit,
+    inventario y pendientes nombrados— y recién entonces se responde. Lo único que acorta un turno es el
+    límite de 2 h, y en ese caso se guarda el checkpoint del punto 10 con lo hecho, lo medido y lo que falta.
+    Ningún mensaje dice que una comprobación pasó si no se corrió; la velocidad no compra esa excepción.
 
 **Cómo se hace cumplir.** `tools/local_session.sh` abre cada sesión con el estado del árbol y las
 comprobaciones que este host puede correr; `tools/release_gate.py` deja pasar el parche de una línea ya
