@@ -411,9 +411,9 @@ static void fm1_main(void)
     kb_boot_hold = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */
-    ui.deco = 1;                               /* (FASE 1 2026-12-20) the decoration starts allowed; the loop
-                                                * turns it off when a frame runs late (below) and back on when
-                                                * the loop is on time again */
+    ui.late = 0;                               /* (FASE 1 2026-12-20) no frame has measured yet, so the
+                                                * decoration is drawn; the loop sets it when a frame runs late
+                                                * (below) and clears it when the loop is on time again */
 
     for (;;) {
         uint32_t m = fm1_ms;
@@ -490,15 +490,15 @@ static void fm1_main(void)
         ui_draw();
         /* (FASE 1 2026-12-20) HOW LONG THAT FRAME TOOK, and what it buys. The loop is paced at 15 ms (about
          * 60 frames a second); when audio, a preset load or a page change makes a frame pass 20 ms, the next
-         * one drops the decoration (the visualizer's deep field and its embers: `ui.deco`, ui_graph.c) and keeps
+         * one drops the decoration (the visualizer's deep field and its embers: `ui.late`, ui_being.c) and keeps
          * the trace, the bars, the meters and every label. It comes back on the first frame of 16 ms or less.
          * Input is never delayed: ui_input() still runs first and inside the wait below. */
         {
             uint32_t dt = fm1_ms - m;
             if (dt >= 20u)
-                ui.deco = 0;
+                ui.late = 1;
             else if (dt <= 16u)
-                ui.deco = 1;
+                ui.late = 0;
         }
         felucca_dbg.stage = 9;
         {   /* ~60 UI frames/s at most */

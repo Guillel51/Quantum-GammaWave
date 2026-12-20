@@ -258,10 +258,13 @@ static struct {
     uint16_t menu_scroll;        /* continuous ABOUT + CREDITS position, pixels */
     uint32_t menu_sig, home_t0;  /* HOME press time (btn_hold) */
     uint8_t force;               /* full redraw pending */
-    uint8_t deco;                /* (FASE 1 2026-12-20) 0: the loop is late, so the decorative layers
+    uint8_t late;                /* (FASE 1 2026-12-20) 1: the last frame ran late, so the decorative layers
                                   * (the visualizer's deep field and its embers) are skipped this frame and
-                                  * only the data is drawn. 1 at rest; main.c sets it from the last frame's
-                                  * duration. Nothing that carries information is skipped. */
+                                  * only the data is drawn. 0 at rest and 0 before anything measured a frame;
+                                  * main.c sets it from the last frame's duration. The default is "draw": a
+                                  * path that never measures (a harness, the first frame) gets the whole
+                                  * picture, never a silently empty one. Nothing that carries information is
+                                  * skipped. Was `deco`, whose default skipped the decoration. */
     uint8_t sel_only;            /* (v1.5.5) that redraw is a track change: the bands repaint by their own
                                   * signatures and the frame is NOT cleared (ui_draw.c, ui_graph.c draw_tracks) */
     uint8_t msg_t;               /* transient message frames */

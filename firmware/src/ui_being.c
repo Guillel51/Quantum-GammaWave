@@ -1611,7 +1611,7 @@ static __attribute__((noinline)) void gw_embers(int32_t x0, int32_t y0, int32_t 
 {
     uint32_t i;
     int mono = ux.mono || ux.bw;
-    if (!w || !h || !n || !ui.deco)                 /* (FASE 1 2026-12-20) dust, and it yields: same reason */
+    if (!w || !h || !n || ui.late)                  /* (FASE 1 2026-12-20) dust, and it yields: same reason */
         return;
     if (n > GW_EMBER_MAX)
         n = GW_EMBER_MAX;                           /* (3.5) the field's own ceiling, whatever a caller asks */
@@ -1953,11 +1953,12 @@ double vprof[6], vprof_n;
 #endif
 static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
 {
-    /* (FASE 1 2026-12-20) DECORATION YIELDS TO A LATE FRAME. main.c sets ui.deco = 0 when the last frame
+    /* (FASE 1 2026-12-20) DECORATION YIELDS TO A LATE FRAME. main.c sets ui.late = 1 when the last frame
      * passed 20 ms, so this returns before it computes anything: the trace, the bars, the peaks, the meters
-     * and every label of the visualizer are still drawn. At rest ui.deco is 1 and nothing changes. The test
-     * lives here, not at the call site, because the `graph` module is 18 B over its cap with it there. */
-    if (!ui.deco)
+     * and every label of the visualizer are still drawn. At rest ui.late is 0 and nothing changes. The test
+     * lives here, not at the call site, because the `graph` module is 18 B over its cap with it there.
+     * ui.late is 0 until something measures a frame, so a harness that never runs main.c draws the field. */
+    if (ui.late)
         return;
 #ifdef VIZ_PROF
     vprof_n += 1.0;
