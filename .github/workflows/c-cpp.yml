@@ -90,6 +90,11 @@ jobs:
         # without the private log.
         env:
           STRICT_EMU: "1"
+          # (2026-12-20) A `golden=update` DISPATCH MUST NOT GO RED ON THE VERY COMPARISON IT CAME TO RE-BASE. The
+          # rebase ran in the step below and uploaded tests/golden.txt, but the suite above still compared and
+          # exited 1, so the job was red with its artifact in hand (run 50662131850: 24 DRUM-X renders moved).
+          # GOLDEN_UPDATE reaches regress through run_tests.sh's environment: with it, same step, same run.
+          GOLDEN_UPDATE: ${{ (github.event_name == 'workflow_dispatch' && inputs.golden == 'update') && '1' || '0' }}
         run: |
           set +e
           NO_PACKAGE=1 sh tests/run_tests.sh 2>&1 | tee /tmp/suite.log
