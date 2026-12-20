@@ -463,7 +463,7 @@ int main(int argc, char **argv)
                 v.rng = (int32_t)(0x2545F491u * (h + 1u));
                 dx_trigger(&v);
                 for (k = 0; k < 40u; k++) {
-                    dx_run_sn(&dx_kit[DV_SNARE], &v, 0, 0, 0, 0, 0, dx_mdl[DV_SNARE], y, CTL);
+                    dx_run_sn(&dx_kit[DV_SNARE], &v, 0, 0, 0, 0, 0, dx_mdl[DV_SNARE], 100, y, CTL);
                     if (k && v.en > en) up[m]++;
                     en = v.en;
                 }
@@ -477,7 +477,7 @@ int main(int argc, char **argv)
             memset(&v, 0, sizeof v);
             dx_trigger(&v);
             for (k = 0; k < 30u; k++) {
-                dx_run_sn(&dx_kit[DV_SNARE], &v, 0, 0, 0, 0, 0, dx_mdl[DV_SNARE], y, CTL);
+                dx_run_sn(&dx_kit[DV_SNARE], &v, 0, 0, 0, 0, 0, dx_mdl[DV_SNARE], 100, y, CTL);
                 for (i = 0; i < CTL; i++) { s2 += (double)y[i] * y[i]; p = fabs((double)y[i]) > p ? fabs((double)y[i]) : p; cr++; }
             }
             crest[m] = p / sqrt(s2 / cr);

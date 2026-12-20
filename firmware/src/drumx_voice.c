@@ -155,7 +155,8 @@ static uint8_t dx_mdl[8];
  * (2.5 ms), the last held, then its tail. CLIP (dx_mdl): the sum x1 .. x8.5 into a cubic clipper at twice the rate (flat at full scale).
  * Envelopes per block (Q30), ramped inside it; the rest per sample. */
 static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
-                                                int32_t dofs, int32_t cofs, int32_t nofs, uint32_t mdl, int32_t *y, uint32_t n)
+                                                int32_t dofs, int32_t cofs, int32_t nofs, uint32_t mdl, int32_t vel,
+                                                int32_t *y, uint32_t n)
 {
     int32_t q[DXP_N];
     uint32_t i, snap = (L->mode >> 4) & 1u, hold;
@@ -170,6 +171,10 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
             y[i] = 0;
         return;
     }
+    if (vel < 0)                                         /* (FASE 4 2026-12-20) the beater follows the hand here too */
+        vel = 0;
+    if (vel > 127)
+        vel = 127;
     morph = clamp(morph, 0, 127);                        /* (the patch's values as CLASSIC takes them) */
     for (i = 0; i < DXP_N; i++)
         q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
@@ -188,7 +193,7 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
         v->ep = 32767;
         ph = ph2 = 0;
         ic1 = ic2 = b1 = b2 = t1 = t2 = dc = xo = chp = 0;
-        ck = 32767;
+        ck = 16384 + vel * 129;                          /* the beater: half at the softest stroke, full at 127 */
         if (!rng)
             rng = 0x2545F491;
         v->age = 0;
@@ -278,8 +283,8 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
     }
 }
 static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
-                                             int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
-                                             uint32_t n)
+                                             int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t vel,
+                                             int32_t *y, uint32_t n)
 {
     int32_t q[DXP_N], p16, depth, ea1, en1, ep1, og, ng, ga, dga, gn, dgn, kd, inc, dinc;
     uint32_t i, k, wave = L->mode & 3u, flt = (L->mode >> 2) & 3u, ta, tn, tp, kb, inc1;
@@ -306,6 +311,17 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
                                            : (uint32_t)clamp((int32_t)(ta / 6u), 1000, 40000);
     p16 = 384 + q[DXP_PITCH] * 12 + tune16;
     depth = q[DXP_PMOD] * 6;
+    /* (FASE 4 2026-12-20) A HARD HIT IS NOT A LOUD SOFT ONE. Velocity reached this engine as level only: the
+     * lane's hit started the same way at 40 and at 127, so a soft stroke was the loud stroke turned down, with
+     * the same beater and the same punch. Two things follow the hand now, and only these two, with no new
+     * sample of the hit: the pitch envelope's depth (a hard hit drops further into its fundamental, the punch
+     * a drummer hears) and the click (the beater's noise above ~2 kHz, half of it at the softest stroke). Both
+     * are a function of the note's own velocity, so a sequence renders the same way every time. */
+    if (vel < 0)
+        vel = 0;
+    if (vel > 127)
+        vel = 127;
+    depth = (depth * (64 + vel)) >> 7;                   /* x 0.5 .. x 1.5 of the patch's PMOD */
     if (v->trig) {                                       /* the hit: from the top */
         v->trig = 0;
         v->live = 1;
