@@ -1058,6 +1058,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         uint8_t *fp = t < NTRK ? q->fm6[t] : proj_drop_fm6;
         if (pos + 3u > room) return 0;
         tp->engine = (uint8_t)(e = b[pos++]); tp->preset = b[pos++];
+        /* (FASE 2, 2026-12-20) A BACKUP'S ENGINE ID IS CHECKED LIKE THE PROJECT IMPORT'S. This unpack (the editor's
+         * backup) took the byte as it found it, and it becomes a track's eng_req: a record naming an engine this
+         * firmware does not have is not a record it can restore. */
+        if (e >= NENGINES)
+            return 0;
         if (e >= NENGINES || b[pos] > 1u) return 0;
         if (b[pos++]) {
             if (pos + FM6_PACKED > room) return 0;
