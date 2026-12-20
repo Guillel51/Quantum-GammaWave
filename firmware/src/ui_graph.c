@@ -6212,13 +6212,12 @@ static __attribute__((noinline)) void graph_glide(const track_t *t, uint16_t c)
         int32_t ms = clamp((int32_t)t->p[P_MSTART], 0, 127), nrate = clamp((int32_t)t->p[P_NRATE], 0, 5);
         int32_t vel = clamp((int32_t)t->p[P_DXIMG], 0, 127), al = clamp((int32_t)t->p[P_ALLOC], 0, 1);
         int32_t x0 = PANEL_X0 + 8, x1 = x0 + 108, x;
-        /* (v3.5.1) FOUR WELLS, NOT FOUR EMPTY QUADRANTS. VOICE 2 is shared by every engine, so its four readings
-         * stand in ADDITIVE's own recessed plate (ag_slot, no new primitive). Cheap: four calls, no new state; the
-         * full 3-D bodies are held back because graph has only 218 B of margin at v3.5.0. */
-        ag_slot(x0 - 4, 1, 102, 36);
-        ag_slot(x1 - 4, 1, 102, 36);
-        ag_slot(x0 - 4, 51, 102, 37);
-        ag_slot(x1 - 4, 51, 102, 37);
+        /* (v3.5.2) THE PLATES ARE GONE, AND THE MARGIN IS THE REASON. Four ag_slot calls cost 86 B of the 132 B that
+         * graph had left; WTABLE's PHASE page needs its own picture, and that is the better use of those bytes. */
+
+
+
+
         {
             int32_t py = 42;
             for (x = 0; x <= 48; x++) {                /* ENV VEL: amplitude against velocity */

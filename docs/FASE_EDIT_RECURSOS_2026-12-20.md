@@ -26,6 +26,24 @@ El primer corte de esta fase añadía cuerpos 3D completos, etiquetas, rellenos 
 El primer corte no cabía: `graph (the pages)` tenía 218 B libres y `ui (the rest)` 168 B al cerrar v3.5.0.
 El corte final consume **+64 B** de `graph` y **0 B** de `ui` en host; el margen AC791N se mide en CI.
 
+## Regresión encontrada por el CI y corregida (v3.5.2)
+
+El primer `ship` de v3.5.1 quedó rojo en dos pasos, con causa real:
+
+- `EDIT audit`: WTABLE PHASE/MODE no movía el panel. La página `GR_WTPHASE` **no tenía entrada en la tabla de
+gráficos**; el único píxel que cambiaba era el pill `NOTE/FREE` de `tech_retrig`, el mismo que tapaba la palabra
+del modo. Al quitarlo quedó el fallo real: MODE solo cambia la forma con WARP > 0, así que la página no respondía.
+- `UI pixels`: baseline vieja, esperado en un cambio de dibujo.
+
+v3.5.2 dibuja la página con su propia ley (`tech_wtphase`): nueve puntos por modo (SINE, KNEE, HOLD, X2), eje de
+fase y el nombre del modo en la cabecera. Para pagarlo se retiraron las cuatro placas de VOICE 2 (86 B) y el
+marcador provisional. Auditoría EDIT: **89 páginas, 295 mandos, 0 sin respuesta** (host).
+
+## Medición AC791N de v3.5.1 (run 50575850360)
+
+- Imagen 579 408 B de 584 306 B (4 898 libres). `graph` 116 868 / 117 000 (132 libres),
+  `ui` 132 636 / 132 800 (164 libres). Ningún cap movido; los dos módulos pasaron el gate.
+
 ## Pendiente, con su causa
 
 - Los cuerpos 3D de NOISE MOVE/CHAR, las variantes KNEE/HOLD/X2 y las partículas de ANALOG CHAR **no entran**
