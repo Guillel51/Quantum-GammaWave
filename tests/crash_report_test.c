@@ -213,6 +213,25 @@ int main(void)
         eq_u("a sp outside sstack paints it whole", sb, 0x01C7C000u);
     }
 
+    {   /* (FASE 2, BUG 113) the branch trace the debug unit did not keep: the crash record had pc outside the
+         * image, rets inside graph_h and nothing else, so the four etm words now come from the interrupted stack
+         * when the unit's trace has no code address. The stack of that report, as far as the words it held:
+         * graph_h's return into draw_graph (0x0204108E is the call site, 0x02058DFE the frame above it), a
+         * non-code word, an ODD word (not an instruction boundary in pi32v2), the pc of the report -- outside
+         * the image -- and one more frame. */
+        static const uint32_t st[8] = {0x00000000u, 0x00000001u, 0x0204108Eu, 0x12345678u, 0x02058DFEu,
+                                       0x02000003u, 0x02858E04u, 0x02012344u};
+        uint32_t out[4] = {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu};
+        eq_u("trace from the stack: the three code words it holds, nearest frame first", cr_trace_scan(out, 4, st, 8), 3);
+        eq_u("trace: etm0 is graph_h's call site", out[0], 0x0204108Eu);
+        eq_u("trace: etm1 is the frame above it", out[1], 0x02058DFEu);
+        eq_u("trace: the odd word and the pc outside the image are skipped", out[2], 0x02012344u);
+        eq_u("trace: nothing invented when the stack runs out", out[3], 0xFFFFFFFFu);
+        eq_u("trace: an empty stack yields none", cr_trace_scan(out, 4, (const uint32_t[4]){0u, 0u, 0u, 0u}, 4), 0);
+        eq_u("trace: never past the caller's count", cr_trace_scan(out, 1, st, 8), 1);
+        eq_u("trace: a null stack is refused, not read", cr_trace_scan(out, 4, 0, 4), 0);
+    }
+
     if (fails) {
         printf("crash_report: %d FAIL\n", fails);
         return 1;

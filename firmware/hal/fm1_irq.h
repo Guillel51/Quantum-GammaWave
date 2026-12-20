@@ -128,6 +128,11 @@ static int fm1_core1_fault_c(const uint32_t *f)   /* 1: core 1's, core 0 resumes
 #endif
 }
 
+/* (FASE 2, BUG 113) src/crash_info.h: the same filter the report uses, and the scan that fills etm0..3 from the
+ * interrupted stack when the debug unit's branch trace is empty. Declared rather than included: the HAL does not
+ * pull src/ headers, and the host tests build crash_info.h on its own. */
+uint32_t cr_trace_scan(uint32_t *out, uint32_t n, const uint32_t *sp, uint32_t words);
+
 /* called from fm1_fatal_common (fm1_vec.S) with the saved frame:
  * f[0..15] r0..r15, f[16] reti, f[17] rete, f[18] retx, f[19] stub+6,
  * f[20] psr, f[21] icfg, f[22] usp, f[23] ssp, f[24] sp, f[25] interrupted rets.
@@ -162,6 +167,19 @@ void fm1_fault_c(uint32_t *f)
     fm1_crash.uptime_ms = *(volatile uint32_t *)0x10804u / 24000u;   /* TIMER4 since boot */
     for (i = 0; i < 4u; i++)
         fm1_crash.etm[i] = FM1_ETM_PC(i);
+    /* (FASE 2, BUG 113, 2026-12-20) THE TRACE WHEN THE UNIT KEEPS NONE. The four etm words come from the debug
+     * unit's branch trace; the record of the crash being chased had pc outside the image and rets inside graph_h,
+     * and nothing to say which frame came next, so the chain could not be rebuilt. The interrupted stack still
+     * holds the return address of every live frame: when the unit's trace is not a code address, the same four
+     * words are read from the user stack, nearest frame first, with not one byte of RAM and no state. The report
+     * already prints them (`etm0..3`), so the next crash names its own chain. */
+    if (!(fm1_crash.etm[0] >= 0x02000000u && fm1_crash.etm[0] < 0x02100000u)) {
+        extern char _ustack_lo[], _ustack_top[];   /* hal/fm1_stack.h, app.ld: the user stack's own bounds */
+        uint32_t a = f[22];                        /* the user stack pointer the fault interrupted */
+        uint32_t ulo = (uint32_t)(uintptr_t)_ustack_lo, uhi = (uint32_t)(uintptr_t)_ustack_top;
+        if (a >= ulo && a + 512u <= uhi)
+            cr_trace_scan(fm1_crash.etm, 4u, (const uint32_t *)(uintptr_t)a, 128u);
+    }
     fm1_crash.early = fm1_crash.uptime_ms < 3000u ? early + 1u : 0u;
     fm1_crash.core = fm1_cnum();                       /* (FASE 3/9) the exception's own core */
     fm1_crash.stage = fm1_dbg_stage();                 /* where the main loop was, as a WDT reset leaves it */
