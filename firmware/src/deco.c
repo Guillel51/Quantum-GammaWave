@@ -54,3 +54,33 @@ static __attribute__((noinline)) void ux_gauge_marks(int32_t y, int32_t gw)
     cv_rect(4, y - 1, 1, 5, T_MID);
     cv_rect(5 + gw, y - 1, 1, 5, T_MID);
 }
+
+/* (FASE 7, 2026-12-20) THE WAVETABLE PHASE FIGURE, MOVED HERE FROM ui_tech.c. It had one call site and the
+ * compiler copied it into graph_tech, so its bytes were charged to the graph window, which had 12 B of margin
+ * and a phase waiting for 200. This file carries no module of its own: the cost goes to `core + unattributed`,
+ * the window with room. noinline is what makes the move real -- without it the call site would carry a copy
+ * again. Same nine points, same two rules, same word: the pixel gate sees no change.
+ * (v3.5.2) WAVETABLE > PHASE HAD NO PICTURE OF ITS OWN. The page is GR_WTPHASE and no graph table entry draws it;
+ * until now the generic NOTE/FREE pill was the only thing that changed, and it also covered the mode word. This is
+ * the mode's own cycle: four laws, nine points each, on the page's floor. SINE keeps the engine's plain warp; KNEE
+ * bends early, HOLD steps, X2 reads two cycles. One text and nine lines: the page answers MODE and nothing is hidden. */
+static __attribute__((noinline)) void tech_wtphase(const track_t *t, uint16_t c)
+{
+    static const int8_t P[4][9] = {
+        {0, 21, 30, 21, 0, -21, -30, -21, 0},
+        {0, 9, 24, 30, 22, 2, -18, -30, -28},
+        {0, 0, 18, 18, -12, -12, 26, 26, 0},
+        {0, 30, 0, 30, 0, 30, 0, 30, 0},
+    };
+    static const char *const N[4] = {"SINE", "KNEE", "HOLD", "X2"};
+    int32_t m = clamp((int32_t)t->p[P_LRTRG], 0, 3), i, x0 = PANEL_X0 + 6, w = PANEL_W - 12, y0 = 60, px = 0, py = 0;
+    cv_text(84, 4, &AF_S, N[m], T_THEME);
+    cv_rect(x0, y0 + 2, w, 1, ux_mix(T_BG, T_TEXT, 28));
+    for (i = 0; i < 9; i++) {
+        int32_t x = x0 + i * w / 8, y = y0 - P[m][i];
+        if (i) cv_line_t(px, py, x, y, c, 2);
+        px = x;
+        py = y;
+    }
+    cv_rect(x0 - 2, y0 - 32, 1, 64, ux_mix(T_BG, T_TEXT, 18));   /* the phase axis, so the bend has a reference */
+}
