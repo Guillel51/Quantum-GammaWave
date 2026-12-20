@@ -72,7 +72,7 @@ jobs:
       # a package (and a host-suite record) built from another tree, and `tag and publish` then refused the
       # diff -- correctly, that record was not evidence for these sources (v3.5.3, 2026-12-20). Now the build
       # runs again and the record names the commit it was made for.
-      - name: the package for that version is already committed, from this commit (nothing to do)
+      - name: the package for that version is already committed, from this commit, or the version is tagged (nothing to do)
         id: done
         run: |
           set -euo pipefail
@@ -80,6 +80,11 @@ jobs:
           BUILT=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('commit',''))" "$P.manifest.json" 2>/dev/null || true)
           if [ -s "$P" ] && [ -s "$P.manifest.json" ] && [ "$BUILT" = "$GITHUB_SHA" ]; then
             echo "::notice::$P is already in the tree, built from $GITHUB_SHA: no build, no commit"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          elif [ -s "$P" ] && git ls-remote --tags origin "refs/tags/${{ steps.ver.outputs.version }}" | grep -q .; then
+            # The version is already tagged: its package is the published one and owes no rebuild. Without
+            # this, a document commit after a release started the whole build again for a shipped version.
+            echo "::notice::${{ steps.ver.outputs.version }} is already tagged and released: nothing to build"
             echo "skip=1" >> "$GITHUB_OUTPUT"
           else
             echo "$P: built from '${BUILT:-nothing}', this commit is $GITHUB_SHA -- building it here"
