@@ -290,18 +290,11 @@ static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t
 }
 
 /* the frame counter's phase, for the pages that have no other clock to hand */
-static void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl)
-{
-    fx_emblem_ph(x, y, s, kind, lvl, (int32_t)(ui.frame & 63u));
-}
-static void tk_axes(int32_t x0, int32_t y0, int32_t x1, int32_t y1)   /* a plot's frame: corner ticks, the axes */
-{
-    int32_t k;
-    cv_rect(x0, y1, x1 - x0, 1, T_RAISE);
-    cv_rect(x0, y0, 1, y1 - y0, T_RAISE);
-    for (k = 0; k < 2; k++)
-        cv_rect(k ? x1 : x1 - 4, y0, k ? 1 : 5, k ? 5 : 1, T_RAISE);
-}
+/* (FASE 7, 2026-12-20) both bodies moved to deco.c, the file with no module of its own: 126 B of the graph
+ * window for the phase that needs 200. deco.c is included before this file, so the definitions are visible
+ * here and to ui_graph.c; the calls and the pixels are the same. */
+static void fx_emblem(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl);
+static void tk_axes(int32_t x0, int32_t y0, int32_t x1, int32_t y1);
 static void tk_dot(int32_t x, int32_t y) { cv_rrect(x - 3, y - 3, 7, 7, 3, T_TEXT, T_SURF); }
 
 /* DIST: in -> out of dist_shape's maths (the input's full scale +-131072 as the track's mix sees it) */
