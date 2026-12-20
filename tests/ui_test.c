@@ -12696,6 +12696,89 @@ static int test_hold_nav(void)
     return bad;
 }
 
+/* (FASE 2, BUG 113, 2026-12-20) RESTORE, THEN DRAW. The crash of v3.4.64 had PAGE 68 (SAVE > PROJECT) in view and
+ * STAGE 5 (ui_draw.c's marker just before draw_graph) on the record: a project was loaded and the screen drew
+ * itself. Nothing here did that in that order -- the project scenarios saved, loaded and read the data back, and
+ * the SOAK drew random pages with random state, but no page was ever drawn right after a restore, which is the
+ * one path the report names. Three projects (power-on, DRUM with a chain, every engine id), each one saved,
+ * power cycled, loaded by hand and again through the record the boot restores from, and ALL 92 pages drawn after
+ * each; then one damaged record, which must be refused. A fault in a drawer that only a restored value reaches is
+ * a failure here, in the host class, and not on a unit. */
+static int draw_every_page(const char *tag)
+{
+    uint32_t p;
+    int bad = 0;
+    char what[128];
+    for (p = 0; p < NPAGES; p++) {
+        ui.ly = 0; ui.menu = 0; ui.confirm = 0;       /* the page itself, no layer or dialog in front */
+        ui.home = 0;
+        ui.page = (uint8_t)p;
+        page_entered();
+        frames(16);
+        snprintf(what, sizeof what, "%s: page %2u %-11s draws", tag, (unsigned)p, PAGES[p].title);
+        bad += check(what, cur_page() >= &PAGES[0] && cur_page() < &PAGES[NPAGES] && cur_page()->title[0] != 0);
+    }
+    return bad;
+}
+static int test_load_draw(void)
+{
+    static const char *const nm[3] = {"power-on", "DRUM + chain", "every engine"};
+    static project_store_t keep;
+    uint32_t kind, k;
+    int bad = 0;
+    char what[128];
+    for (kind = 0; kind < 3u; kind++) {
+        ui_power_on();
+        if (kind >= 1u) {
+            trk[0].eng_req = ENGI_DRUM;
+            trk[0].preset = 0;                        /* a real sound: PROJ_DEF_SOUND would restore the power-on one */
+            for (k = 0; k < NSTEP; k++) {
+                trk[0].step[k].time = (k % 3u) ? ST_REST : ST_NOTE;
+                trk[0].step[k].n = 1u;
+                trk[0].step[k].note[0] = 36u;
+                trk[0].step[k].vel = 100u;
+                trk[0].step[k].hit = 1u;
+            }
+            chain_config.count = 3u;
+            for (k = 0; k < 3u; k++) {                /* the song: three sections, 4..6 bars each */
+                chain_config.row[k].slot = (uint8_t)k;
+                chain_config.row[k].bars = (uint8_t)(4u + k);
+            }
+        }
+        if (kind >= 2u)                               /* every engine id on tracks 2..5 (track 1 stays DRUM) */
+            for (k = 0; k < NENGINES; k++) {
+                trk[1 + k % (NTRK - 1u)].eng_req = (uint8_t)k;
+                trk[1 + k % (NTRK - 1u)].preset = 0;
+            }
+        frames(16);
+        snprintf(what, sizeof what, "%s: the project saves", nm[kind]);
+        bad += check(what, project_save(1) == 0 && proj_slot[1].raw[0] != 0);
+        keep = proj_slot[1];
+        ui_power_on();                                /* a power cycle: nothing of it is left in RAM */
+        project_load(1);
+        /* NOTE: the host's flash stub answers ok but stores nothing (hostsim.c: the JEDEC id and flash_ok = 1),
+         * so project_load reads an empty slot there. What it must do here is not crash and leave the screen
+         * drawing; the record itself is asserted below, through the two calls project_load makes. */
+        snprintf(what, sizeof what, "%s: the manual load leaves the UI drawing", nm[kind]);
+        bad += check(what, cur_page() >= &PAGES[0]);
+        bad += draw_every_page(nm[kind]);
+        ui_power_on();
+        snprintf(what, sizeof what, "%s: the record the boot restores from is accepted", nm[kind]);
+        bad += check(what, proj_import(&proj_scratch, &keep, sizeof keep) && !project_restore_runtime(&proj_scratch) &&
+                           (kind == 0u || (trk[0].eng_req == ENGI_DRUM && trk[0].step[3].time == ST_NOTE)));
+        bad += draw_every_page(nm[kind]);
+    }
+    {                                                 /* a damaged record: refused, and the UI still draws */
+        project_store_t dmg = keep;
+        dmg.raw[600] ^= 0x40u;                        /* a byte inside the record: the hash no longer matches */
+        ui_power_on();
+        bad += check("a damaged record is refused and nothing is restored",
+                     !proj_import(&proj_scratch, &dmg, sizeof dmg));
+        bad += draw_every_page("after a refused record");
+    }
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -12726,6 +12809,12 @@ int main(void)
             else printf("ui: organic: all passed\n");
             return bad ? 1 : 0;
         }
+        if (only && !strcmp(only, "load_draw")) {    /* (FASE 2) the restore-then-draw path of BUG 113 */
+            bad += test_load_draw();
+            if (bad) printf("ui: load_draw: %d FAILED\n", bad);
+            else printf("ui: load_draw: all passed\n");
+            return bad ? 1 : 0;
+        }
         if (only && !strcmp(only, "dice_all")) {
             int n = rep ? atoi(rep) : 1, i;
             if (n < 1) n = 1;
@@ -12735,6 +12824,7 @@ int main(void)
             return bad ? 1 : 0;
         }
     }
+    bad += test_load_draw();
     bad += test_qg15();
     bad += test_phase_graphs();
     bad += test_fase7();

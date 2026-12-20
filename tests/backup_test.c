@@ -442,6 +442,21 @@ int main(void)
         b.nslot = 3;
         bad += check("a bank with the wrong slot count is refused", put_all(7, &b, sizeof b, st_crc32(&b, sizeof b)) == 2u);
     }
+    /* (FASE 2, 2026-12-20) THE PROJECT IN THE EDITOR, ID 0: a whole record and the answer to its commit. Id 0 is
+     * the one object no case here restored -- the ones above use ids 2..5, the songs, the settings and the
+     * preset banks -- and it is the one the editor's RESTORE writes. It answers 0 (done) and leaves the
+     * restored tracks in RAM; the block is last because a project restore invalidates the staging RAM the
+     * checks above read (proj_wire_gen). */
+    reset();
+    trk[1].eng_req = ENGI_DRUM;
+    trk[1].step[3] = (step_t){ .note = {64}, .n = 1, .time = ST_NOTE, .flags = 0, .vel = 96, .hit = 0, .acc = 0 };
+    project_capture(&proj_scratch);
+    proj_pack(&st, &proj_scratch);
+    bad += check("a whole project in the editor (id 0) restores, answers 0 and its tracks are in RAM",
+                 put_all(0, &st, sizeof st, st_crc32(&st, sizeof st)) == 0 && trk[1].eng_req == ENGI_DRUM &&
+                 trk[1].step[3].time == ST_NOTE && trk[1].step[3].note[0] == 64u);
+    bad += check("  a project of the wrong length is refused at begin (1)",
+                 put_begin(0, sizeof(project_store_t) - 4u, 0) == 1u);
     printf("backup test %s\n", bad ? "FAILED" : "passed");
     return bad != 0;
 }
