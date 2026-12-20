@@ -515,7 +515,19 @@ void fxb_step(int32_t d);     /* .. walked by KNOB 1 */
  * (user presets, projects of formats 1 and 2) */
 static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const int16_t *def)
 {
-    uint32_t i, nc = np - 8u;
+    uint32_t i, nc;
+    if (np < 8u) {           /* (FASE 2, 2026-12-20) A RECORD WITH FEWER THAN THE EIGHT ENGINE PARAMETERS HAS NO
+                              * P_E0 BLOCK. `nc = np - 8u` underflowed and the second loop below read
+                              * in[nc + i], i.e. in[0xFFFFFFF8 + i]: an unsigned wrap past the end of the caller's
+                              * array (up_params' stack `values`, project.c's `values`), which is a bus fault on a
+                              * unit and an out-of-bounds read under ASan on the host. Such a record carries no
+                              * engine parameters at all, so all of them take their default. The two loops of the
+                              * normal path together write exactly these P_COUNT slots. */
+        for (i = 0; i < P_COUNT; i++)
+            out[i] = def[i];
+        return;
+    }
+    nc = np - 8u;
     for (i = 0; i < P_E0; i++)
         out[i] = i < nc ? in[i] : def[i];
     for (i = 0; i < 8u; i++)

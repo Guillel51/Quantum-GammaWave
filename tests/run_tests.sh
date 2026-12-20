@@ -676,6 +676,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/lcd_st7789_test" tests/lcd_st7789_test.c
     run "LCD: the ST7789's 240x320 frame memory written whole before DISPON and the backlight (the four black lines)" \
         "$OUT/lcd_st7789_test"
+    # (FASE 2, 2026-12-20) params_by_count with every np a record can hold: below 8 the old nc underflowed and
+    # read in[nc + i] far outside the caller's array. ASan turns that into a named fault instead of a bus fault.
+    $CC -O1 -g -fsanitize=address,undefined -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/params_count_test" tests/params_count_test.c -lm
+    ASAN_OPTIONS=detect_leaks=0 run "params_by_count: np 0..7 takes the defaults and reads inside the array, 8/69/P_COUNT map by place (ASan)" "$OUT/params_count_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/backup_test" tests/backup_test.c -lm
     run "full backup: CRC before writes, stale runtime, USB reset / timeout, malformed objects, older projects" "$OUT/backup_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/editor_test" tests/editor_test.c -lm

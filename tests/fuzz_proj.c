@@ -22,6 +22,16 @@ int main(int argc, char **argv)
             if (rnd() & 1u) { uint32_t m = 0x46554E30u + 1u + rnd() % 8u; memcpy(st.raw, &m, 4); }   /* "FUN1".."FUN8" */
         } else {                                                    /* a valid store, mutated */
             for (j = 0; j < NTRK; j++) if (rnd() & 1u) trk_note_on(&trk[j], 48u + rnd() % 36u, 1u + rnd() % 127u);
+            /* (FASE 2, 2026-12-20) THE SWITCH ITSELF, which no record-only fuzz reached: every track takes another
+             * engine and another preset BEFORE the record is written, so what comes back is a project of other
+             * engines whose state the restore has to make consistent -- the one place a restored value could reach
+             * an array of another engine's size. The song's tempo and a sound from the user bank go in too. */
+            for (j = 0; j < NTRK; j++) {
+                trk[j].eng_req = (uint8_t)(rnd() % NENGINES);
+                apply_preset_to(&trk[j], rnd() % 8u);
+            }
+            if (rnd() & 1u) song.g[G_BPM] = (int16_t)(40u + rnd() % 200u);
+            if (rnd() % 4u == 0u) up_load(rnd() % UP_SLOTS);
             project_capture(&a);
             if (!proj_pack(&st, &a)) continue;
             k = 1u + rnd() % 48u;
@@ -40,6 +50,9 @@ int main(int argc, char **argv)
             project_restore_runtime(&c);
             for (j = 0; j < NTRK; j++) trk_note_on(&trk[j], 48u + rnd() % 36u, 100);
             for (j = 0; j < 12u; j++) mix_block(o, CTL);
+            for (j = 0; j < NTRK; j++)                 /* and an engine switch on the restored project, playing */
+                if (rnd() % 3u == 0u) trk[j].eng_req = (uint8_t)(rnd() % NENGINES);
+            for (j = 0; j < 24u; j++) mix_block(o, CTL);
         }
         if (rnd() % 64u == 0) reset();
     }
