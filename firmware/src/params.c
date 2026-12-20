@@ -563,7 +563,12 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         if (v <= 0) {
             str_cpy(val, "OFF", 6);
         } else {
-            fmt_fix(val, LEVEL_DB_X10[v], 1);
+            /* (FASE 2, 2026-12-20) THE TABLE HAS 128 ENTRIES AND v IS A STORED INT16. An older user preset's
+             * record keeps its values in int16 fields, and a restored one could hand this branch 130: the read
+             * then went past the table's end (UBSan: "index 128 out of bounds for type 'const int16_t[128]'",
+             * ASan: a global-buffer-overflow in LEVEL_DB_X10). LEVEL's own range is 0..127, so anything above takes
+             * the top entry, which is what a knob at its end shows. */
+            fmt_fix(val, LEVEL_DB_X10[v > 127 ? 127 : v], 1);
             *unit = "dB";
         }
         break;
@@ -597,7 +602,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "BPM";
         break;
     case F_NOTE:
-        str_cpy(val, N_NOTE[v % 12], 6);
+        /* (FASE 2, 2026-12-20) A NEGATIVE VALUE MUST NOT INDEX BACKWARDS. `v % 12` on a negative v stays negative
+         * in C (a stored -8 gave -8), so the read went *before* N_NOTE's twelve pointers: UBSan names it "index
+         * -8 out of bounds for type 'const char *const[12]'", ASan a global-buffer-overflow. The modulo is done on
+         * the unsigned value; the note a knob below zero shows is the one the same distance above it holds. */
+        str_cpy(val, N_NOTE[(uint32_t)v % 12u], 6);
         break;
     case F_ONOFF:
         str_cpy(val, N_ONOFF[v ? 1 : 0], 6);

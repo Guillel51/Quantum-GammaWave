@@ -676,6 +676,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/lcd_st7789_test" tests/lcd_st7789_test.c
     run "LCD: the ST7789's 240x320 frame memory written whole before DISPON and the backlight (the four black lines)" \
         "$OUT/lcd_st7789_test"
+    # (FASE 2, 2026-12-20) param_format over its whole domain: every descriptor x 65536 values into a guarded
+    # 12-byte buffer. It found LEVEL_DB_X10[v] past the table's end and N_NOTE[v % 12] with a negative index.
+    $CC -O1 -g -fsanitize=address,undefined -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/param_format_test" tests/param_format_test.c -lm
+    ASAN_OPTIONS=detect_leaks=0 run "param_format: every TP and GP descriptor over the int16 range writes at most 9 bytes and reads inside its tables (ASan/UBSan)" "$OUT/param_format_test"
     # (FASE 2, 2026-12-20) params_by_count with every np a record can hold: below 8 the old nc underflowed and
     # read in[nc + i] far outside the caller's array. ASan turns that into a named fault instead of a bus fault.
     $CC -O1 -g -fsanitize=address,undefined -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/params_count_test" tests/params_count_test.c -lm

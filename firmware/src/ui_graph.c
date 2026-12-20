@@ -5392,6 +5392,19 @@ static void trk_cut_name(const char *b, char *out, int32_t px)
  * the output meter under it (MID); a muted track DIM */
 #define TSS_GY 40                                    /* the LEVEL gauge, 3 px */
 #define TSS_MY 48                                    /* the meter, 3 px */
+/* (FASE 2, 2026-12-20) THE MIXER'S dB TEXT, ONE BODY. `LEVEL_DB_X10` has 128 entries (LEVEL's own 0..127) and both
+ * strips indexed it with the track's stored value, which a restored project or an older user preset can carry as
+ * any int16: a LEVEL of 130 read two bytes past the end of that table on the XIP. The index is clamped here, and
+ * the two copies of the arithmetic become one body (noinline, so every caller shares it). */
+static __attribute__((noinline)) void level_db_text(char *b, int32_t lvl)
+{
+    if (lvl) {
+        int32_t d = LEVEL_DB_X10[lvl > 127 ? 127 : lvl];
+        fmt_int(b, (d + (d < 0 ? -5 : 5)) / 10);
+    } else {
+        str_cpy(b, "OFF", 6);
+    }
+}
 static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t arm, uint32_t hot, uint32_t lvl,
                         const char *b)
 {
@@ -5459,12 +5472,7 @@ static void track_colj(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uin
         sc = mute ? (k < lv ? T_DIM : T_RAISE) : k < mt ? sc : k < lv ? surf_tint( sc, 42) : T_RAISE;
         cv_rect(4, sy, 12, 3, sc);
     }
-    if (lvl) {
-        int32_t d = LEVEL_DB_X10[lvl];
-        fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
-    } else {
-        str_cpy(v, "OFF", sizeof v);
-    }
+    level_db_text(v, (int32_t)lvl);
     cv_text_in(17, 44, T6_W - 18, &AF_S, v, lc, T_SURF);
     cv_text_in(17, 58, T6_W - 18, &AF_S, "dB", T_DIM, T_SURF);
     cv_rect(4, 104, pw, 3, T_RAISE);                 /* PAN, from the middle */
@@ -5560,13 +5568,10 @@ static __attribute__((noinline)) void draw_tracks(void)
         {   /* LEVEL: the knob, its dB inside (OFF at 0), and the meter of the output */
             char v[8];
             knob(KB_X, KB_Y, KNOB_BIG_R, KNOB_BIG_COV, KNOB_BIG_ANG, (int32_t)lvl, 0, 127, hot == 1u ? T_ACCENT : vc);
+            level_db_text(v, (int32_t)lvl);
             if (lvl) {
-                int32_t d = LEVEL_DB_X10[lvl];
-                fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
                 GFX_HOOK_ALIGN(KB_X, 0, KB_X + 2 * KNOB_BIG_R, 0, AL_H, "mixer level text centred across");
                 cv_text_in(KB_X, KB_Y + KNOB_BIG_R + 5, 2 * KNOB_BIG_R, &AF_S, "dB", T_DIM, T_SURF);
-            } else {
-                str_cpy(v, "OFF", sizeof v);
             }
             GFX_HOOK_ALIGN(KB_X, KB_Y, KB_X + 2 * KNOB_BIG_R, KB_Y + 2 * KNOB_BIG_R, AL_HV, "mixer level value in its knob");
             cv_text_in(KB_X, KB_Y + CAP_IN(S, 2 * KNOB_BIG_R), 2 * KNOB_BIG_R, &AF_S, v, hot == 1u ? T_ACCENT : lvl ? vc : T_DIM, T_SURF);
