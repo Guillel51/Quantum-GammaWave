@@ -52,6 +52,31 @@ la ventana.
   idénticas entre pares de funciones y 192 B en constantes; revisados uno por uno, son prólogos comunes
   o generadores distintos. No es un ahorro disponible.
 
+## 3bis. Segunda auditoría (2026-12-20, sobre el ELF de `b9e6a556`)
+
+Clase `[ELF]`: `target build` run `50660282072`, artefacto `ac791n-b9e6a556…`, leído aquí con
+`llvm-readelf -SW`, `llvm-objdump -t` y `tools/resource_map.py --check`.
+
+- **`resource_map.py --check`: verde.** Todas las ventanas sobre su piso. Los márgenes siguen los de la
+  tabla de §1.
+- **El objeto más grande de `.text` es `LZ4_TAB_BLOB` (29 479 B) y su ahorro es CERO.** Los diez bloques
+  son flujos Huffman: `tools/lz4_audit.py` los descomprime y los recodifica con los dos codificadores del
+  árbol y obtiene los mismos bytes (medido 2026-12-09 sobre v3.3.40: 27 014 B dentro, 27 014 B fuera).
+- **Funciones sin llamada: 61 candidatas, 48 858 B, todas falsas.** Se llaman por tabla de despacho
+  (`graph_fx_buses`, `graph_comp`, `graph_arp`, `fm6_render`, `formant_render`, `graph_song`…): buscan el
+  nombre en un `call` y no existe. No hay código muerto que quitar.
+- **Los buffers grandes de `.pool` están vivos y su sitio es deliberado.** `dly_buf` 131 072,
+  `cv_buf` 59 520, `sl_buf` 32 768, `rv_buf` 32 768, y las cuatro imágenes de proyecto de 3 840
+  (`undo_st`, `song_keep`, `proj_wire_u`, `mut_anchor`) que `project.c` documenta como puestas en POOL
+  porque RAMTEXT era la ventana apretada. Ninguna es un duplicado ocioso.
+- **NOINIT sigue exacto (15 696/15 696).** Su piso es 0 por diseño y el registro de seis pistas no entra
+  (docs/FASE4_SEIS_PISTAS_BLOQUEO_2026-12-20.md).
+
+**Resultado: con este árbol no hay un byte que liberar sin quitar un dibujo, un motor o un preset.** El
+recurso apretado de verdad son los caps (`ui` +28 B, `graph` +12 B, `engines` +46 B, `libc` +4 B) y el
+margen de POOL (1 716 B sobre su piso). Rebalancear caps es posible y barato, pero es mover un umbral:
+queda propuesto, no hecho.
+
 ## 4. Lo que este documento NO puede prometer
 
 - **NOINIT está exacto por diseño** (`tools/budget.py`: piso 0). Un registro de seis pistas no entra y
