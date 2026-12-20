@@ -1,3 +1,12 @@
+## v3.5.0 — Línea 3.5: iconografía global, legibilidad y suelo con el color de cada tema
+
+Abre la línea 3.5 con el trabajo de acabado de la 3.4.x ya medido: icono de página global por familia (sin tablas
+ni dibujos nuevos), Master EQ 2/2 con M y S en la misma baseline, L/R y M/S en tinta primaria, `UI_DIM_PCT` de 42 a
+52 para los grises de SAVE/PRESETS, y un solo suelo por página: `ground_col` lleva el pie hacia `T_THEME` con ACCENT
+de minoría y `graph_heat` se retira. Recursos: imagen AC791N 579 316 B (**-112 B**), `graph` 116 782 B de 117 000 B
+(**218 B** de margen, +104 B), RAM libre 9 668 B. Sin cambios de audio, voces, motores, FX, presets ni formato de
+proyecto.
+
 ## v3.4.68 — Degradado compartido con el color de cada tema: ground_col lleva el pie hacia T_THEME y arranca más claro en todas las páginas. graph_heat se retira porque duplicaba la sombra sobre la misma rampa y gastaba graph, que tenía 114 B de margen. Sin cambios de audio.
 
 Degradado compartido con el color de cada tema: ground_col lleva el pie hacia T_THEME y arranca más claro en todas las páginas. graph_heat se retira porque duplicaba la sombra sobre la misma rampa y gastaba graph, que tenía 114 B de margen. Sin cambios de audio.
