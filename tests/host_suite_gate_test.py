@@ -55,6 +55,9 @@ check("wait: the green run recorded is the newest green",
 # ------------------------------------------------------------- guard_violations (the diff) ---
 check("diff: the release set and the site are allowed",
       g.guard_violations(["release/felucca-v3.3.40.fwsc", "site/index.html", "CHANGELOG.md", "docs/x.md"]) == [])
+# make_release --sync rewrites the README's version token, so the package commit always carries README.md
+check("diff: the README version token of the release commit is allowed",
+      g.guard_violations(["README.md", "release/SHA256SUMS", "SHA256SUMS"]) == [])
 bad = g.guard_violations(["firmware/src/ui_draw.c"])
 check("diff: a source file after the tests is a violation", bad == ["firmware/src/ui_draw.c"], str(bad))
 bad = g.guard_violations(["release/a.fwsc", "tools/build.py"])

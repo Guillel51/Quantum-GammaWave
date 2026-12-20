@@ -67,14 +67,22 @@ jobs:
           echo "package=release/felucca-${V}.fwsc" >> "$GITHUB_OUTPUT"
           echo "version the tree carries: $V"
 
-      - name: the package for that version is already committed (nothing to do)
+      # A package already committed is only this commit's package when its manifest names this commit.
+      # The skip used to test the file's presence alone, so a tree whose sources moved after the build kept
+      # a package (and a host-suite record) built from another tree, and `tag and publish` then refused the
+      # diff -- correctly, that record was not evidence for these sources (v3.5.3, 2026-12-20). Now the build
+      # runs again and the record names the commit it was made for.
+      - name: the package for that version is already committed, from this commit (nothing to do)
         id: done
         run: |
           set -euo pipefail
-          if [ -s "${{ steps.ver.outputs.package }}" ] && [ -s "${{ steps.ver.outputs.package }}.manifest.json" ]; then
-            echo "::notice::${{ steps.ver.outputs.package }} is already in the tree: no build, no commit"
+          P="${{ steps.ver.outputs.package }}"
+          BUILT=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('commit',''))" "$P.manifest.json" 2>/dev/null || true)
+          if [ -s "$P" ] && [ -s "$P.manifest.json" ] && [ "$BUILT" = "$GITHUB_SHA" ]; then
+            echo "::notice::$P is already in the tree, built from $GITHUB_SHA: no build, no commit"
             echo "skip=1" >> "$GITHUB_OUTPUT"
           else
+            echo "$P: built from '${BUILT:-nothing}', this commit is $GITHUB_SHA -- building it here"
             echo "skip=0" >> "$GITHUB_OUTPUT"
           fi
 

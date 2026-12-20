@@ -45,7 +45,10 @@ JOB = "host"
 SCHEMA = "qg1-host-suite-1"
 # The paths the release set is made of (`make_release.py --sync` and the build write these, nothing else).
 # A commit that adds the package may not touch a source under any other one.
-RELEASE_PATHS = ("release/", "site/", "build/", "docs/", "CHANGELOG.md", "SHA256SUMS")
+# README.md is in the set because `make_release.py --sync` rewrites its version token, so the release
+# commit always carries it: on 2026-12-20 it was the one file outside this list and the gate refused the
+# tag of v3.5.3 that the package commit itself had produced.
+RELEASE_PATHS = ("release/", "site/", "build/", "docs/", "CHANGELOG.md", "README.md", "SHA256SUMS")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -76,7 +79,7 @@ def chain_lines():
         "                 b. head_sha of that run == the recorded commit",
         "                 c. the build manifest's commit == the recorded commit",
         "                 d. git diff recorded-commit..HEAD touches only",
-        "                    release/ site/ build/ docs/ CHANGELOG.md SHA256SUMS",
+        "                    release/ site/ build/ docs/ CHANGELOG.md README.md SHA256SUMS",
         "               ---> any of a-d fails = nothing is tagged, nothing is published",
         "        4. the package verifies (fm1_sign), coherence, make_release --check, web/test_site",
         "        5. tag, notes, attest, gh release create, asset check",
