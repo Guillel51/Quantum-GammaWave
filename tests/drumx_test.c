@@ -491,6 +491,49 @@ int main(int argc, char **argv)
               crest[0], crest[1]);
     }
 
+    /* (FASE 4 2026-12-20) VELOCITY: a hard hit is not a soft one turned up. dx_run's pitch envelope is
+     * x0.5..x1.5 of the patch's PMOD and dx_run_sn's click starts at half at velocity 0, full at 127.
+     * Both are measured here against the same patch, so a regression that drops `vel` again fails. */
+    {
+        dx_lane_t keepk = dx_kit[DV_KICK], keeps = dx_kit[DV_SNARE];
+        uint8_t kmd = dx_mdl[DV_KICK], smd = dx_mdl[DV_SNARE];
+        static const int32_t VEL[2] = {20, 127};
+        uint32_t m, i2;
+        int32_t zc[2], pk[2];
+        for (m = 0; m < 2u; m++) {
+            dx_voice_t v;
+            int32_t y[CTL];
+            uint32_t b;
+            for (b = 0; b < DXP_N; b++)                  /* one patch, two hands: only velocity moves it */
+                dx_kit[DV_KICK].a[b] = dx_kit[DV_KICK].b[b] = 0;
+            dx_kit[DV_KICK].a[DXP_PITCH] = dx_kit[DV_KICK].b[DXP_PITCH] = 100;
+            dx_kit[DV_KICK].a[DXP_PMOD] = dx_kit[DV_KICK].b[DXP_PMOD] = 127;   /* a punch worth hearing */
+            dx_kit[DV_KICK].mode = (uint8_t)DX_MODE(DXW_SINE, DXF_BP, 1);
+            memset(&v, 0, sizeof v);
+            v.rng = 0x2545F491;
+            dx_trigger(&v);
+            zc[m] = 0;
+            for (b = 0; b < 8u; b++) {                    /* ~11 ms: the punch's fall, not one block's edge */
+                dx_run(&dx_kit[DV_KICK], &v, 0, 0, 0, 0, 0, 0, 0, VEL[m], y, CTL);
+                for (i2 = 1; i2 < CTL; i2++)
+                    zc[m] += y[i2 - 1] < 0 && y[i2] >= 0;
+            }
+            dx_mdl[DV_SNARE] = (uint8_t)(DXX_SNARE | 0u << 2);
+            memset(&v, 0, sizeof v);
+            v.rng = 0x2545F491;
+            dx_trigger(&v);
+            dx_run_sn(&dx_kit[DV_SNARE], &v, 0, 0, 0, 0, 0, dx_mdl[DV_SNARE], VEL[m], y, CTL);
+            for (pk[m] = 0, i2 = 0; i2 < 4u; i2++)          /* the click's first samples, before the body */
+                pk[m] = abs(y[i2]) > pk[m] ? abs(y[i2]) : pk[m];
+        }
+        dx_kit[DV_KICK] = keepk; dx_kit[DV_SNARE] = keeps;
+        dx_mdl[DV_KICK] = kmd; dx_mdl[DV_SNARE] = smd;
+        check("VELOCITY 20 / 127: the punch drops further and the beater hits harder",
+              zc[1] >= zc[0] + zc[0] / 5 && pk[1] >= pk[0] + pk[0] / 10,
+              "kick's zero crossings in 11 ms %d -> %d; snare's click first samples %d -> %d",
+              zc[0], zc[1], pk[0], pk[1]);
+    }
+
     /* 5b */
     {
         uint32_t kit;

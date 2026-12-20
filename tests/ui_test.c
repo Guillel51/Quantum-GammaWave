@@ -971,7 +971,7 @@ static uint64_t dxlay_hash(uint32_t lane, uint8_t ly)
     dx_tone = 0;
     dx_trigger(&v);
     for (b = 0; b < 30u; b++) {
-        dx_run(&dx_kit[lane], &v, 64, 0, 0, 0, 0, 0, 0, y, CTL);
+        dx_run(&dx_kit[lane], &v, 64, 0, 0, 0, 0, 0, 0, 100, y, CTL);
         for (i = 0; i < CTL; i++) h = (h ^ (uint32_t)y[i]) * 1099511628211ull;
     }
     dx_lay[lane] = keep;
