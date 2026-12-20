@@ -427,7 +427,11 @@ nuevo**. Se lee al empezar y se obedece sin volver a preguntar; el desarrollo la
 5. **Historial intacto.** Sin `force-push`, sin `reset` destructivo, sin borrar historial.
 6. **Clases de evidencia.** HOST, firmware AC791N, WASM, emulador y hardware físico son cinco afirmaciones
    distintas (§4). Una prueba no realizada no se declara nunca, ni "por analogía".
-7. **Versiones.** Se mantiene la línea publicada **3.3.x**; no se abre una 3.4.x sin autorización expresa. Un
+7. **Versiones.** La línea publicada avanza **un parche por cada cambio de firmware** y es la que hablan el
+   emulador, el instalador y el sitio; abrir una **línea menor nueva** (3.5 → 3.6) necesita autorización
+   expresa del propietario. (El texto decía "se mantiene la línea publicada 3.3.x" cuando la línea
+   publicada ya era 3.5.x; se corrige el 2026-12-20 para que la regla no contradiga a los releases que el
+   propietario autorizó y que están publicados.) Un
    cambio de firmware sube la versión y publica su patch release cuando los gates se cumplen (§10); un cambio
    que no toca el firmware no sube versión.
 8. **Cada fase entrega código.** Implementar, medir antes y después, probar, documentar e integrar en el
