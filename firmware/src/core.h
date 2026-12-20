@@ -522,7 +522,9 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
                               * array (up_params' stack `values`, project.c's `values`), which is a bus fault on a
                               * unit and an out-of-bounds read under ASan on the host. Such a record carries no
                               * engine parameters at all, so all of them take their default. The two loops of the
-                              * normal path together write exactly these P_COUNT slots. */
+                              * normal path together write exactly these P_COUNT slots. Latent today, not the
+                              * explanation of a field crash: up_valid() requires np >= 8 and both project readers
+                              * check np 8..P_COUNT before they map. It is the guard that was missing. */
         for (i = 0; i < P_COUNT; i++)
             out[i] = def[i];
         return;
