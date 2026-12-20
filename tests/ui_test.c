@@ -12779,6 +12779,54 @@ static int test_load_draw(void)
     return bad;
 }
 
+/* (FASE 2, BUG 113) A RECORD THE WRITER ACCEPTS AND A DRAWER MUST SURVIVE. Every defence of the loader is a
+ * bounds check on a value; this builds records that PASS all of them -- capture, mutate a field to any value the
+ * field's type can hold, pack (the writer's own validation), import (the hash and the format), restore -- and then
+ * draws. A value the loader lets through but a drawer or an engine indexes with is a fault here under ASan/UBSan,
+ * in the host class. The record that crashed v3.4.64 is not in the repository, so this is the closest input to it
+ * that can be built: same format, same path, same page, values a corrupt or hand-edited record could hold. */
+static int test_load_fuzz(void)
+{
+    static project_store_t w;
+    uint32_t it, i, r = 0x113113u, packed = 0, restored = 0;
+    int bad = 0;
+    char what[128];
+    for (it = 0; it < 400u; it++) {
+        ui_power_on();
+        project_capture(&proj_scratch);
+        for (i = 0; i < 1u + (r = r * 1664525u + 1013904223u) % 6u; i++) {
+            uint32_t t, j;
+            r = r * 1664525u + 1013904223u;
+            t = (r >> 8) % NTRK;
+            j = (r >> 16) % P_COUNT;
+            switch ((r >> 4) % 7u) {
+            case 0: proj_scratch.t[t].p[j] = (int16_t)(r >> 4); break;
+            case 1: proj_scratch.t[t].engine = (uint8_t)(r >> 4); break;      /* a wild engine id */
+            case 2: proj_scratch.t[t].preset = (uint8_t)(r >> 4); break;
+            case 3: proj_scratch.t[t].step[j % NSTEP].time = (uint8_t)(r >> 4); break;
+            case 4: proj_scratch.t[t].step[j % NSTEP].note[0] = (uint8_t)(r >> 4); break;
+            case 5: proj_scratch.chain.row[j % CHAIN_ROWS].bars = (uint8_t)(r >> 4); break;
+            default: proj_scratch.g[j % G_COUNT] = (int16_t)(r >> 4); break;
+            }
+        }
+        if (!proj_pack(&w, &proj_scratch)) continue;                /* the writer refused it: not this test's input */
+        packed++;
+        if (!proj_import(&proj_scratch, &w, sizeof w)) continue;    /* the reader refused it: the same */
+        restored++;
+        (void)project_restore_runtime(&proj_scratch);
+        ui.ly = 0; ui.menu = 0; ui.confirm = 0;
+        ui.home = 0;
+        ui.page = (uint8_t)(it % NPAGES);
+        page_entered();
+        frames(16);
+        if (it % 80u == 0) bad += draw_every_page("mutated record");
+    }
+    snprintf(what, sizeof what, "a mutated record: %u of 400 packed, %u restored, every draw survived",
+             (unsigned)packed, (unsigned)restored);
+    bad += check(what, packed >= 100u && restored >= 100u);      /* 120 of 400 survive the writer's checks */
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -12809,6 +12857,12 @@ int main(void)
             else printf("ui: organic: all passed\n");
             return bad ? 1 : 0;
         }
+        if (only && !strcmp(only, "load_fuzz")) {    /* (FASE 2) valid records with wild values, restored and drawn */
+            bad += test_load_fuzz();
+            if (bad) printf("ui: load_fuzz: %d FAILED\n", bad);
+            else printf("ui: load_fuzz: all passed\n");
+            return bad ? 1 : 0;
+        }
         if (only && !strcmp(only, "load_draw")) {    /* (FASE 2) the restore-then-draw path of BUG 113 */
             bad += test_load_draw();
             if (bad) printf("ui: load_draw: %d FAILED\n", bad);
@@ -12825,6 +12879,7 @@ int main(void)
         }
     }
     bad += test_load_draw();
+    bad += test_load_fuzz();
     bad += test_qg15();
     bad += test_phase_graphs();
     bad += test_fase7();

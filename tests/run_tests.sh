@@ -390,6 +390,20 @@ if [ -f build/gen/felucca_tables.h ]; then
     # reports it as blocked there, which is what a requirement this host cannot meet is, and builds it where the
     # headers exist with the same sources.
     posix_test ui_test ui_test.c "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, GREY gray, MONO neutral"
+    # (FASE 2, BUG 113, 2026-12-20) THE RESTORE PATH UNDER THE SANITIZERS. UI_ONLY=load_draw draws all 92 pages after
+    # three projects come back through the path the boot restores from; UI_ONLY=load_fuzz mutates a field of 400
+    # records to any value its type can hold and keeps the ones the writer and the reader both accept, then restores
+    # and draws them. A value the loader lets through that a drawer or an engine indexes with is a fault here.
+    if [ "$POSIX_HDRS" = 1 ]; then
+        $CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -w -Ibuild/gen -Ifirmware/src -Itests \
+            -o "$OUT/ui_test_asan" tests/ui_test.c -lm
+        ASAN_OPTIONS=detect_leaks=0 run "FASE 2: all 92 pages drawn after each of three restores (ASan/UBSan)" \
+            env UI_ONLY=load_draw "$OUT/ui_test_asan"
+        ASAN_OPTIONS=detect_leaks=0 run "FASE 2: records with wild values that the writer accepts, restored and drawn (ASan/UBSan)" \
+            env UI_ONLY=load_fuzz "$OUT/ui_test_asan"
+    else
+        echo "== blocked: the UI restore/draw sanitizer sessions need <sys/wait.h> (POSIX)"
+    fi
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/planets_test" tests/planets_test.c -lm
     run "HOME worlds: a tap reaches each of the five bodies, and only there" "$OUT/planets_test"
     if [ "$POSIX_HDRS" = 1 ]; then   # (3.3.40) the same binary as the line above: blocked where it is
