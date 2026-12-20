@@ -160,12 +160,13 @@ static uint32_t cr_ic_in(uint32_t p) { return (p >> 31) & 1u; }
  * so when the unit's trace is not a code address the same four words are read from the user stack instead,
  * nearest frame first. `cr_trace_scan` is the whole of it: pure, no registers, no state, so the host can prove
  * it picks what it says it picks (tests/crash_report_test.c) and the HAL only hands it the pointer. */
-int cr_trace_addr(uint32_t v)                          /* not static: hal/fm1_irq.h calls cr_trace_scan */
+static int cr_trace_addr(uint32_t v)
 {
-    /* the XIP window the code runs from, 2-byte aligned (pi32v2 has 16-bit instructions). Every instruction of
-     * the image lives there except the 3 940 B of .ram_text, whose return addresses are simply not traced: a
-     * trace that names three of four frames beats none. */
-    return v >= 0x02000000u && v < 0x02100000u && !(v & 1u);
+    /* the XIP window the code runs from (hal/fm1_xip.h fm1_addr_in_xip: the boundaries stay in hal/), 2-byte
+     * aligned because pi32v2 has 16-bit instructions. Every instruction of the image lives there except the
+     * 3 940 B of .ram_text, whose return addresses are not traced: a trace that names three of four frames
+     * beats none. */
+    return fm1_addr_in_xip(v) && !(v & 1u);
 }
 /* up to n code addresses out of `words` words of stack, nearest first; returns how many */
 uint32_t cr_trace_scan(uint32_t *out, uint32_t n, const uint32_t *sp, uint32_t words)

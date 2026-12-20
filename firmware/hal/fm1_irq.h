@@ -16,6 +16,7 @@
 #pragma once
 #include <stdint.h>
 #include "fm1_cc.h"
+#include "fm1_xip.h"                   /* (FASE 2, BUG 113) fm1_addr_in_xip: the branch trace's filter */
 #define FM1_IRQ_TARGET 1
 
 #define FM1_VEC ((volatile uint32_t *)0x01C7FE00u)
@@ -173,7 +174,7 @@ void fm1_fault_c(uint32_t *f)
      * holds the return address of every live frame: when the unit's trace is not a code address, the same four
      * words are read from the user stack, nearest frame first, with not one byte of RAM and no state. The report
      * already prints them (`etm0..3`), so the next crash names its own chain. */
-    if (!(fm1_crash.etm[0] >= 0x02000000u && fm1_crash.etm[0] < 0x02100000u)) {
+    if (!fm1_addr_in_xip(fm1_crash.etm[0])) {
         extern char _ustack_lo[], _ustack_top[];   /* hal/fm1_stack.h, app.ld: the user stack's own bounds */
         uint32_t a = f[22];                        /* the user stack pointer the fault interrupted */
         uint32_t ulo = (uint32_t)(uintptr_t)_ustack_lo, uhi = (uint32_t)(uintptr_t)_ustack_top;
