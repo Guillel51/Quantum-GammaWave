@@ -1121,7 +1121,10 @@ static int graph_tech(const track_t *t, const page_t *pg)
             return 0;
         case P_DIST: tech_dist(t); return 1;
         case P_APDEP: tech_autopan(t); return 1;
-        case P_LRTRG: if (pg->id[1] != 0xFFu) return 0; tech_retrig(t); return 1;   /* (not DIGITAL's OP1 ENV) */
+        case P_LRTRG: if (pg->id[1] != 0xFFu || pg->graph == GR_WTPHASE) return 0;   /* (v3.5.1) WAVETABLE's PHASE
+                      * page names SINE/KNEE/HOLD/X2 itself: the generic NOTE/FREE pill landed on that word in the
+                      * top-right and covered it. LOFI's RETRIG keeps the pill. */
+            tech_retrig(t); return 1;
         case P_ED_FLT: tech_dest(t, 0); return 1;
         case P_LD_PIT: tech_dest(t, 1); return 1;
         case P_MSDIV: cv_oy = GOY; graph_mseq(t, T_THEME); return 1;   /* (MSEQ's, on the 100 px scale) */

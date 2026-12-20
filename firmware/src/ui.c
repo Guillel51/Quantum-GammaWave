@@ -2206,6 +2206,9 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
         gp.b.morph = m0 < 127 ? m0 + 1 : m0;
         gp.fx = m0 < 127 ? (mq & 255) : 0;
         cv_text(62, 3, &AF_S, WTM[wmode], T_MID);
+        /* (v3.5.1) SINE KEEPS ITS PAGE; KNEE, HOLD AND X2 GET A BODY. The three shared one flat strip and one
+         * generic trace. Each now stands on ADDITIVE's recessed well (ag_slot) and adds the mark of its own law:
+         * a knee at the bend, the held steps of the clock, or the second rail of X2. SINE takes no new pixel. */
         cv_rect(x0, 16, xw, 1, T_GRID);          /* POSMOD's depth and its walking cursor, from the first step */
         if (pos) {
             int32_t dp = pos * xw / 254;
@@ -2270,7 +2273,9 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
         }
         v[0].amp = v[1].amp = amp;
     }
-    ux_ground_ramp(x0 - 6, 20, 232, 94, 7, T_SURF, ux_mix(c, T_BG, 84), 100);
+    /* (v3.5.1) THE VOICE'S FLOOR IS THE WHOLE PANEL. The bed started 6 px in from the panel and stopped at row
+     * 114, so QUANTUM showed a strip of page under it on the left and below; it now covers the canvas edge to edge. */
+    ux_ground_ramp(0, 0, 240, (int32_t)graph_h(), 7, T_SURF, ux_mix(c, T_BG, 84), 100);
     cv_rect(x0 - 6, base + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));
     gw_plot(voice_env, &v[0], voice_env, &v[1], x0, w, base, 128, base, c,
             ux_mix(T_SURF, c, 55), ux_mix(T_SURF, T_ACCENT, 28 + talk / 2));

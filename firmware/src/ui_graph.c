@@ -2804,7 +2804,7 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
 /* (3.3.40) the three pages stand on the same floor: one band ramp over the panel, mixed towards the page's ink */
 static __attribute__((noinline)) void pg_ground(int32_t y, int32_t h, uint16_t c, int32_t to_bg)
 {
-    ux_ground_ramp(PANEL_X0, y, 232, h, 6, T_SURF, tint_bg(c, to_bg), 100);
+    ux_ground_ramp(0, y, 240, h, 6, T_SURF, tint_bg(c, to_bg), 100);   /* (v3.5.1) edge to edge: no page strip */
 }
 
 /* (3.3.40) A PAGE'S HEADER FIGURES, one copy. TONE appended "NAME v" four times in a loop and PHASE four
@@ -3098,6 +3098,7 @@ static __attribute__((noinline)) void graph_analog_chr(const track_t *t, uint16_
     cv_rect(x0 - 12, base, w + 24, 1, bline);           /* the floor, lit at its front edge */
     cv_rect(x0 - 6, base + 2, w + 12, 1, bg_tint( T_TEXT, 22));
     cv_rect(x0 - 8, top - 2, 1, base - top + 4, bg_tint( T_TEXT, 22));   /* the level axis */
+
 }
 
 /* (FASE 6/7) NOISE'S OWN PAGE. SRC, MOVE and CHAR fell on graph_being -- the creature every engine without a
@@ -3168,9 +3169,13 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
         cv_rect(x0, 53, 204, 1, surf_tint( T_BG, 70));
         cv_rect(x0 + trk * 200 / 127, 51, 4, 5, c);
         for (x = x0 - (int32_t)((fm1_ms >> 6) & 15u); x < 220;) {
-            int32_t w = 15 * (1 + b / 8), hh;
+            int32_t w = 5 + b * 9 / 127, hh;             /* (v3.5.1) CRUSH bends the block's WIDTH, not the
+                                                         * whole row: 15 * (1 + b / 8) made one 120 px tower. */
             h = h * 1664525u + 1013904223u;
-            hh = 5 + (int32_t)((h >> 24) & 15u) * (a + 6) / 38;
+            hh = 6 + (int32_t)((h >> 24) & 15u) * (a + 6) / 54;
+            if (hh > 30) hh = 30;
+            /* (v3.5.1) ONE ROW, NOT A WALL. CRUSH bends the block's width above; the flat body stays until the
+             * column's depth has bytes of its own (graph has 218 B of margin at v3.5.0). */
             cv_rect(x, fl - hh, w, hh, c);
             x += w + 2;
         }
@@ -6207,7 +6212,13 @@ static __attribute__((noinline)) void graph_glide(const track_t *t, uint16_t c)
         int32_t ms = clamp((int32_t)t->p[P_MSTART], 0, 127), nrate = clamp((int32_t)t->p[P_NRATE], 0, 5);
         int32_t vel = clamp((int32_t)t->p[P_DXIMG], 0, 127), al = clamp((int32_t)t->p[P_ALLOC], 0, 1);
         int32_t x0 = PANEL_X0 + 8, x1 = x0 + 108, x;
-        for (x = 0; x < 4; x++) cv_rect(x0 + (x & 1) * 108, 4 + (x >> 1) * 42, 96, 1, T_RAISE);
+        /* (v3.5.1) FOUR WELLS, NOT FOUR EMPTY QUADRANTS. VOICE 2 is shared by every engine, so its four readings
+         * stand in ADDITIVE's own recessed plate (ag_slot, no new primitive). Cheap: four calls, no new state; the
+         * full 3-D bodies are held back because graph has only 218 B of margin at v3.5.0. */
+        ag_slot(x0 - 4, 1, 102, 36);
+        ag_slot(x1 - 4, 1, 102, 36);
+        ag_slot(x0 - 4, 51, 102, 37);
+        ag_slot(x1 - 4, 51, 102, 37);
         {
             int32_t py = 42;
             for (x = 0; x <= 48; x++) {                /* ENV VEL: amplitude against velocity */
