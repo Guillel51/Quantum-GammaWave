@@ -26,7 +26,7 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               # (FASE 5) the rest of the screens and the generators: the same main-loop-only rule as the ones
               # above (an interrupt-reachable function still keeps -Os through isr_reach), so minsize applies
               # to code an encoder, a button or a redraw runs
-              "ui_being.c", "ui_dx.c", "ui_fm6op.c", "ui_fxb.c", "ui_homeviews.c", "ui_organic.c", "ui_scl.c",
+              "ui_being.c", "ui_dx.c", "ui_fm6op.c", "ui_fxb.c", "ui_homeviews.c", "ui_scl.c",
               "ui_seqtools.c", "ui_tech.c", "ui_tools.c", "gen.c", "gen_reel.c", "gen_trap.c", "song_dice.c",
               "announce.c", "preset_level.c", "fm6_vbank.c", "perform.c", "fugue.c", "song_play.c",
               "gen_reel_flash.c", "storage.c", "console.c"]

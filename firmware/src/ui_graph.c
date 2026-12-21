@@ -1013,38 +1013,6 @@ static __attribute__((noinline)) void graph_chance(const track_t *t, uint16_t c)
     }
 }
 
-static __attribute__((noinline)) void graph_steps(const track_t *t, uint16_t c)
-{
-    uint32_t i, len = (uint32_t)t->p[P_SLEN];
-    int32_t sm = graph_ht < 100;                     /* MENU > LARGE's strip: rows 14 px apart, bars 10 px */
-    int32_t bh = sm ? 10 : 14, pitch = sm ? 14 : 24, y0 = sm ? 2 : 4;
-    for (i = 0; i < NSTEP; i++) {
-        int32_t x = bar_x(i), y = y0 + (int32_t)(i / 16u) * pitch;
-        const step_t *st = &seq_steps(t)[i];
-        if (i >= len)
-            continue;
-        if (i % 16u == 0u && i + 16u <= len)
-            GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_CELLS | AL_N(16), "step bars' row centred");
-        if (step_on(st))
-            cv_rrect(x, y, 9, bh, 2, step_heat(st, st->flags & SF_ACCENT, c), T_SURF);
-        else if (st->time == ST_TIE)
-            cv_rrect(x, y + bh - 6, 9, 6, 1, T_MID, T_SURF);
-        else
-            cv_rrect(x, y + bh - 3, 9, 3, 1, T_RAISE, T_SURF);
-        if (i == ui.cursor)
-            cv_rect(x, y + bh + 2 - sm, 9, 2, T_ACCENT);
-        else if (song.playing && i == seq_src(t, t->seq_idx))
-            cv_rect(x, y + bh + 2 - sm, 9, 2, T_TEXT);
-    }
-    if (graph_ht >= 100) {                          /* the page's four values, one bar each */
-        const page_t *pg = cur_page();
-        int32_t sum = ((uint16_t)t->p[pg->id[0]] & 127) + ((uint16_t)t->p[pg->id[1]] & 127)
-                    + ((uint16_t)t->p[pg->id[2]] & 127)
-                    + (pg->id[3] < P_COUNT ? ((uint16_t)t->p[pg->id[3]] & 127) : 0);
-        cv_rect(PANEL_X0 + 4, 95, sum >> 3, 3, T_ACCENT);
-    }
-}
-
 /* (0.6.39) SEQ > COMP: the cursor's 16 steps as on PATTERN, each with its mark under it (an ARP component: heat
  * orange, TRIG: violet, a CHANCE under 100 %: MID, a RATCH: THEME); below, the cursor step's TYPE drawn: an ARP's
  * notes as a ladder in its ORDER (the one playing ACCENT), TRIG's loops as boxes (the ones it plays filled, the loop
@@ -6358,6 +6326,24 @@ static __attribute__((noinline)) void graph_dly_train(const track_t *t, uint16_t
     n = 2 + fb * 6 / 127;                               /* FEEDBK: how many repeats the tail still has */
     reach = (vx - x0 - 10) * (55 + tm * 45 / 127) / 100;   /* TIME: how far the train reaches */
     dly_room(cy, x0, vx, reach, c);
+    /* (FASE 8/9) THE CLOCK'S GRID, STANDING ON THE ROOM'S FLOOR. The legend under the room says "SYNC 1/8" and
+     * nothing in the picture said what 1/8 was: the beads are spaced by FEEDBK, not by the division, so the page
+     * showed a room with no clock in it. Ten ticks now stand on the floor edge the room already draws -- one per
+     * division of N_DTIME, shorter as they recede by the same perspective the train walks -- and the one TIME is
+     * on is lifted and lit. Past DT_FREE there is no division to light, so the row stays cold and the legend's own
+     * time is the answer. The index is song.g[G_DTIME], the same one the DSP turns into samples: nothing new is
+     * measured, ten rects a frame, and the grid does not move, so a silent page stands still. */
+    {
+        int32_t gsel = clamp((int32_t)song.g[G_DTIME], 0, 127), i2;
+        int32_t gy = cy + 47;                         /* the strip between the room's floor and the legend's rule */
+        for (i2 = 0; i2 < 10; i2++) {
+            int32_t gx = x0 + reach * (i2 * 2 + 1) / 21;                         /* ten chips, spaced over the reach */
+            int32_t ong = gsel == i2;
+            cv_rect(gx, gy, 5, ong ? 4 : 3, ong ? tint_text(c, 62) : bg_tint( T_MID, 34));
+            if (ong)                                  /* the lit chip: a cap over it, so TIME reads at a glance */
+                cv_rect(gx, gy + 4, 5, 1, tint_acc(c, 78));
+        }
+    }
     for (k = 0; k <= n; k++) {                          /* k = 0 is the dry hit */
         int32_t den = (k + 2) * n, tpos = den ? (k * (n + 2)) * 1000 / den : 1000;
         int32_t x = x0 + reach * tpos / 1000;
