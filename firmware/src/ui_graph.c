@@ -6772,8 +6772,7 @@ static __attribute__((noinline)) void draw_graph(void)
                 /* (v3.5.11) THE DISPATCH, AS ONE WORD FOR THE NEXT CRASH. The record said PAGE 68 and nothing
                  * about which drawing was running: this is the id the table matched, the height it was given
                  * and the strip mode, stored where the branch happens and read by fm1_fault_tail(). */
-                fm1_dbg_gx_set(((uint32_t)GR_TAB[k].gr & 0xFFu) | (((uint32_t)graph_ht & 0x1FFu) << 8)
-                               | (((uint32_t)large_kind() & 3u) << 17));
+                fm1_dbg_gx_set(cr_gx_pack((uint32_t)GR_TAB[k].gr, (uint32_t)graph_ht, (uint32_t)large_kind()));
                 GR_TAB[k].fn(t, c);
                 goto gr_done;
             }

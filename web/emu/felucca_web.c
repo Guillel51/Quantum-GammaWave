@@ -180,6 +180,7 @@ static void lcd_init(uint16_t bg) { (void)bg; }   /* (QG-1 v1.5) main.c passes t
 #include "../../firmware/src/ui_fxb.c"          /* (6.1) FX > BUSES: the routing console */
 #include "../../firmware/src/ui_seqtools.c"     /* (6.2) SEQ > TOOLS */
 #include "../../firmware/src/ui_homeviews.c"    /* (3.0) HOME's OVERVIEW and SYSTEM */
+#include "../../firmware/src/crash_info.h"   /* (v3.5.12) cr_gx_pack: the graph breadcrumb */
 #include "../../firmware/src/ui_graph.c"
 #include "../../firmware/src/seq_grid.c"        /* (v3.5.11) PATTERN's step grid, the sequencer's own file */
 #include "../../firmware/src/ui_draw.c"

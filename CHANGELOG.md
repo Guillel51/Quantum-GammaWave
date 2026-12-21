@@ -20,6 +20,14 @@ nombra y que el dibujo no tenia) no entraban en `graph (the pages)` con 32 B lib
 de la pagina PATTERN, es un dibujo del secuenciador: paso a `qg_graph_extra.c`, que cobra la serie del secuenciador y
 tenia 818 B libres. Ningun cap se movio.
 
+LA INSTRUMENTACION DEL CRASH TIENE PRUEBAS. La guarda que conserva el primer fallo dejo de ser un `static` dentro
+del handler: es `fm1_crash_take()`/`fm1_crash_release()` (`hal/fm1_crash.h`), portable, y `tests/crash_record_test.c`
+la ejecuta en el host: primer fallo escribe, segundo fallo responde anidado y el registro del primero queda intacto
+palabra por palabra. La misma prueba recorre la palabra del breadcrumb (`cr_gx_pack` -> registro -> `cr_gx_id/h/kind`)
+y comprueba los limites de indice: pagina fuera de la tabla, motor 12..15 (el campo tiene cuatro bits y hay doce
+motores) y grafico fuera del enum responden `CR_ID_UNKNOWN` en lugar de un numero que no nombra nada. La pantalla
+roja imprime `?` en esos tres casos.
+
 PENDIENTES DE HERRAMIENTA. `tools/size_fns.py` listaba `ui_organic.c`, un archivo que el barrido de codigo muerto
 habia borrado: con `FELUCCA_SIZE=1` el build se caia antes de compilar. `margin_gate` declara el costo real del
 trasvase (`RAMTEXT=312` y los 20 B que el LTO puso en `core + unattributed`), sin mover ningun cap ni piso.

@@ -738,6 +738,12 @@ if [ -f build/gen/felucca_tables.h ]; then
         "$OUT/crash_report"
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
+    # (v3.5.12) THE CRASH INSTRUMENTATION, RUN AND NOT ONLY READ: the first-fault guard, the graph breadcrumb's
+    # round trip (draw_graph writes it, the record carries it, the report reads it) and the page/graph/engine
+    # index checks. crash_stability reads the source; this one exercises the portable halves of the same policy.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_record" tests/crash_record_test.c -lm
+    run "CRASH RECORD: the first fault survives the second, the graph breadcrumb reaches the record, every index is checked" \
+        "$OUT/crash_record"
     # (FASE 7 2026-12-10) THE REPORT MUST SAY WHICH BUILD DREW IT: a photo of page 2 could not be resolved against
     # any ELF because nothing on it named the firmware. The title now carries FELUCCA_VERSION; this holds it.
     run "CRASH TITLE: the report's first page names the build (FELUCCA_VERSION), not a fixed title" \

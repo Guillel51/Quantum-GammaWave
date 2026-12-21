@@ -30,12 +30,23 @@ def main():
     info = read("firmware/src/crash_info.h")
     crash_h = read("firmware/hal/fm1_crash.h")
 
-    # Nested fault must not fall through to overwrite the first record.
-    m = re.search(r"if\s*\(in_fault\+\+\)\s*\{(.*?)\n    \}", irq, re.S)
+    # Nested fault must not fall through to overwrite the first record. (v3.5.12) the guard is
+    # fm1_crash_take(), portable, so tests/crash_record_test.c runs the policy; here the block is still checked
+    # to stay before the record and to stop with a reset.
+    m = re.search(r"if\s*\(fm1_crash_take\(\)\)\s*\{(.*?)\n    \}", irq, re.S)
     if not m:
-        print("crash stability: nested-fault block not found")
+        print("crash stability: nested-fault block not found (is the guard still fm1_crash_take()?)")
         return 1
     block = m.group(1)
+    if not re.search(r"fm1_crash_take\(void\)\s*\{\s*if \(fm1_crash_in_fault\)", crash_h):
+        print("crash stability: fm1_crash_take() no longer reads the flag first")
+        bad += 1
+    if "fm1_crash_release()" not in irq:
+        print("crash stability: the core-1 path does not release the guard")
+        bad += 1
+    if "static volatile uint32_t in_fault" in irq:
+        print("crash stability: the guard is a local again, so the host cannot run it")
+        bad += 1
     if "fm1_crash.magic" in block:
         print("crash stability: nested block still rewrites the record magic")
         bad += 1

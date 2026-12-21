@@ -232,6 +232,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
 #include "../firmware/src/ui_fxb.c"
 #include "../firmware/src/ui_seqtools.c"
 #include "../firmware/src/ui_homeviews.c"
+#include "../firmware/src/crash_info.h"     /* (v3.5.12) cr_gx_pack: the graph breadcrumb */
 #include "../firmware/src/ui_graph.c"
 #include "../firmware/src/seq_grid.c"      /* (v3.5.11) PATTERN's step grid: the sequencer's own file */
 #include "../firmware/src/ui_draw.c"

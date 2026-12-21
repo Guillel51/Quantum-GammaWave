@@ -69,7 +69,11 @@ static void crash_page(const fm1_crash_t *c)
         d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
         crl(b, y); y += 18u;
         d = af(b, "CORE ", cr_core(c), CR_DEC); d = af(d, "  STAGE ", c->stage, CR_DEC);
-        d = af(d, "  PAGE ", c->page, CR_DEC);
+        {   /* (v3.5.12) a page out of the table reads as ? and not as a number that names nothing */
+            uint32_t pv = cr_page_ok(c->page, (uint32_t)(sizeof PAGES / sizeof PAGES[0]));
+            d = ap(d, "  PAGE ");
+            if (pv == CR_ID_UNKNOWN) d = ap(d, "?"); else d = api(d, (int32_t)pv);
+        }
         crl(b, y); y += 18u;
         d = af(b, "PC   ", cr_pc_norm(c->pc), CR_HEX);   /* (v3.5.6) the flag bit reads as the address it came from */ d = ap(d, " "); ap(d, cr_pc_region(c->pc));
         crl(b, y); y += 18u;
@@ -81,15 +85,22 @@ static void crash_page(const fm1_crash_t *c)
          * and the two facts belong together -- this run, ended by this reset. */
         d = af(b, "ID", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
         crl(b, y); y += 18u;
-        d = af(b, "STK ", c->stk_used, CR_DEC); d = af(d, " ENG ", cr_ic_eng(c->icfg), CR_DEC);
+        d = af(b, "STK ", c->stk_used, CR_DEC);
+        {   uint32_t ev = cr_eng_ok(cr_ic_eng(c->icfg));
+            d = ap(d, " ENG ");
+            if (ev == CR_ID_UNKNOWN) d = ap(d, "?"); else d = api(d, (int32_t)ev);
+        }
         d = af(d, " AUD ", cr_ic_lost(c->icfg), CR_DEC);
         crl(b, y); y += 18u;
         /* (v3.5.11) WHICH DRAWING WAS RUNNING. PAGE alone could not answer it: the restored project's page was 68
          * and the fault landed inside the graph, with nothing to say which entry of the dispatch table had been
          * taken. GR is that entry, H the height it was handed (px) and L the strip mode; one word, written by
          * draw_graph where it branches (fm1_dbg_gx in audio.c). */
-        d = af(b, "GR   ", c->gx & 0xFFu, CR_DEC); d = af(d, " H ", (c->gx >> 8) & 0x1FFu, CR_DEC);
-        d = af(d, " L ", (c->gx >> 17) & 3u, CR_DEC);
+        d = ap(b, "GR   ");
+        {   uint32_t gid = cr_gx_id(c->gx);
+            if (gid == CR_ID_UNKNOWN) d = ap(d, "?"); else d = api(d, (int32_t)gid);
+        }
+        d = af(d, " H ", cr_gx_h(c->gx), CR_DEC); d = af(d, " L ", cr_gx_kind(c->gx), CR_DEC);
         crl(b, y); y += 18u;
     }
 }

@@ -102,15 +102,18 @@ def main():
     # 5. a second crash keeps the first record
     # (v3.5.11) the guard is read and plain-stored before the first call, not incremented after it: a fault
     # inside the core-1 helper used to find the flag clear and run it again
-    guard = body.find("if (in_fault)")
-    armed = body.find("in_fault = 1u")
+    # (v3.5.12) the guard is fm1_crash_take() (hal/fm1_crash.h): one call reads the flag and arms it in RAM, so
+    # the policy runs in tests/crash_record_test.c on the host, and a fault inside the core-1 helper finds it armed
+    guard = body.find("if (fm1_crash_take())")
     first_call = body.find("fm1_core1_fault_c(")
-    if guard < 0 or armed < 0:
-        fails.append("fm1_fault_c: the in_fault guard is gone")
+    if guard < 0:
+        fails.append("fm1_fault_c: the first-fault guard is gone")
     elif first_store >= 0 and guard > first_store:
-        fails.append("fm1_fault_c: the record is touched before the in_fault guard")
-    elif first_call >= 0 and not (guard < armed < first_call):
-        fails.append("fm1_fault_c: the guard is not armed before the first call out")
+        fails.append("fm1_fault_c: the record is touched before the guard")
+    elif first_call >= 0 and guard > first_call:
+        fails.append("fm1_fault_c: the guard runs after the first call out")
+    if "fm1_crash_release()" not in body:
+        fails.append("fm1_fault_c: the core-1 path does not release the guard")
 
     for f in fails:
         print("FAIL  " + f)

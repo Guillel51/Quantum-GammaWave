@@ -40,6 +40,22 @@ fm1_crash_t fm1_crash __attribute__((section(".noinit")));
 #define fm1_crash_log (&fm1_crash)
 uint32_t fm1_crash_log_ord __attribute__((section(".noinit")));
 
+/* (v3.5.12) THE GUARD THAT KEEPS THE FIRST FAULT, AS A VALUE AND NOT AS A LOCAL.
+ * It was a `static volatile` inside fm1_fault_c, so the policy -- first fault records, a fault while reporting
+ * keeps that record and stops -- could only be read in the source, never run. Here it is two stores, portable,
+ * and tests/crash_record_test.c drives it on the host: take() answers 0 for the first fault (the caller writes
+ * the record) and 1 for any fault taken before release() (the caller keeps the record and stops). It lives in
+ * .noinit like the record, so a reset that loses RAM does not leave a stale 1 behind. */
+uint32_t fm1_crash_in_fault __attribute__((section(".noinit")));
+static uint32_t fm1_crash_take(void)
+{
+    if (fm1_crash_in_fault)
+        return 1u;
+    fm1_crash_in_fault = 1u;
+    return 0u;
+}
+static void fm1_crash_release(void) { fm1_crash_in_fault = 0u; }
+
 /* (FASE 3/9) ONE ENTRY PER CRASH OR HANG, so the red screen is not the only evidence: after a reboot the
  * console's `crash` still prints the last four (vec, pc, cause, the stage of the main loop, the stack). */
 static void fm1_crash_log_add(const fm1_crash_t *c)

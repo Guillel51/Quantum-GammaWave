@@ -164,6 +164,25 @@ static uint32_t cr_pack(uint32_t eng, uint32_t c1, uint32_t wdt, uint32_t lost, 
            ((peak & 127u) << 24) | ((in & 1u) << 31);
 }
 static uint32_t cr_ic_eng(uint32_t p) { return p & 15u; }
+
+/* (v3.5.12) THE RECORD'S INDICES ARE CHECKED BEFORE THEY ARE PRINTED OR COMPARED. The packed engine field has four
+ * bits and the firmware has twelve engines, so 12..15 fit the field and mean nothing; a page number can outrun the
+ * table it indexes after a restore from another version; and the graph id in the breadcrumb word is a byte that a
+ * corrupt record can fill with anything. Each reader now answers CR_ID_UNKNOWN (0xFF) instead of inventing a name,
+ * and tests/crash_record_test.c proves the boundaries on the host. */
+#define CR_ID_UNKNOWN 0xFFu
+#define CR_ENG_N 12u                 /* ENGI_* 0..11 (core.h): the engines the DSP can run */
+#define CR_GX_MAX 63u                /* GR_* ids are 0..52 (params.c); 63 leaves room to add seven without a move */
+static uint32_t cr_page_ok(uint32_t page, uint32_t pages) { return page < pages ? page : CR_ID_UNKNOWN; }
+static uint32_t cr_eng_ok(uint32_t eng) { return eng < CR_ENG_N ? eng : CR_ID_UNKNOWN; }
+/* the graph breadcrumb (fm1_crash.gx): one word, written by draw_graph and read here */
+static uint32_t cr_gx_pack(uint32_t gr, uint32_t h, uint32_t lk)
+{
+    return (gr & 0xFFu) | ((h & 0x1FFu) << 8) | ((lk & 3u) << 17);
+}
+static uint32_t cr_gx_id(uint32_t gx) { uint32_t v = gx & 0xFFu; return v <= CR_GX_MAX ? v : CR_ID_UNKNOWN; }
+static uint32_t cr_gx_h(uint32_t gx) { return (gx >> 8) & 0x1FFu; }
+static uint32_t cr_gx_kind(uint32_t gx) { uint32_t v = (gx >> 17) & 3u; return v <= 2u ? v : 3u; }
 static uint32_t cr_ic_c1(uint32_t p) { return (p >> 4) & 15u; }
 static uint32_t cr_ic_wdt(uint32_t p) { return (p >> 8) & 255u; }
 static uint32_t cr_ic_lost(uint32_t p) { return (p >> 16) & 255u; }
