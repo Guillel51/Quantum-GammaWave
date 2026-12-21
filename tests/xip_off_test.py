@@ -83,8 +83,22 @@ def self_check():
     return True
 
 
+def nesting_contract():
+    """The mask around an SFC entry point must remember how many times it was taken. `irq_save` used to return 0
+    and `irq_restore` to always enable, so a nested save threw the outer mask away -- the failure this check
+    exists for. Proof is textual and exact: a depth counter, and a restore that re-enables only at zero."""
+    text = (SRC / "hal" / "fm1_flash.h").read_text(encoding="utf-8", errors="replace")
+    ok = "fl_irq_depth" in text and re.search(r"if\s*\(\s*!\s*f\s*\)\s*\n?\s*__asm__ volatile\(\"csync", text)
+    ok = bool(ok) and re.search(r"uint32_t d = fl_irq_depth\+\+;", text) is not None
+    if not ok:
+        print("FAIL  fm1_flash.h: irq_save/irq_restore do not count depth, so a nested save would unmask")
+    return ok
+
+
 def main():
     if not self_check():
+        return 1
+    if not nesting_contract():
         return 1
     bad = []
     seen = 0
@@ -111,8 +125,7 @@ def main():
                             body[first:first + 60].split("\n")[0].strip()))
     for path, fn, call in bad:
         print("FAIL  %s: %s() calls %s with interrupts on (XIP is off inside it)" % (path, fn, call))
-    print("xip_off: %d call(s) in %d place(s) cleared, %d unmasked" %
-          (seen, len(bad) + len([1]), len(bad)))
+    print("xip_off: %d call(s) cleared, %d unmasked; the mask counts its nesting" % (seen, len(bad)))
     if bad:
         print("xip_off: the SFC entry points clear SFC_CON; mask interrupts around them (ota_hw.c had one)")
         return 1

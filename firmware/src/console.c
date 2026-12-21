@@ -400,6 +400,12 @@ static void con_crash_one(const fm1_crash_t *c)
         con_puts(cr_vec_name(c->vec));
     }
     con_puts(" pc="); con_hex(c->pc, 8);
+    /* (v3.5.6) THE RAW WORD AND THE ADDRESS IT NAMES, SIDE BY SIDE. Both real captures read an XIP address with
+     * bit 23 set (crash_info.h cr_pc_norm): the red screen shows the address, so the console keeps the word
+     * exactly as the register held it and adds the address only when the two differ. */
+    if (cr_pc_flagged(c->pc)) {
+        con_puts(" ->"); con_hex(cr_pc_norm(c->pc), 8);
+    }
     con_puts(" stage="); con_dec((int32_t)c->stage);
     con_puts(" page="); con_dec((int32_t)c->page);
     con_puts(" stk="); con_dec((int32_t)c->stk_used);

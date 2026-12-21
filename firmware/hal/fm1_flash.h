@@ -239,8 +239,27 @@ static RAMFN int fl_read_ram(uint32_t off, uint8_t *dst, uint32_t n)   /* 0x0B f
  * SFCENC_CON (0x40300) b1 = plain window, SFCENC_UNENC_L (0x4030C) = FL_XIP(0x93000), SFCENC_UNENC_H (0x40308) =
  * 0x07FFFFFF, then fl_inval(0x93000, 0x100000 - 0x93000) before the window is readable. */
 
-static inline uint32_t irq_save(void) { __asm__ volatile("cli" ::: "memory"); return 0; }
-static inline void irq_restore(uint32_t f) { (void)f; __asm__ volatile("csync\n\tsti" ::: "memory"); }
+/* (v3.5.6) A SAVE THAT KNOWS HOW DEEP IT IS. `irq_save` always returned 0 and `irq_restore` always enabled
+ * interrupts, so a second save nested inside a first one threw the mask away when the inner one restored: any
+ * caller that already held interrupts off got them back on in the middle of its protected section. Nothing in
+ * the tree nests today (persist_boot is the only masked caller and it calls the SFC entry points directly), and
+ * that is exactly why the bug would have stayed hidden until the next person nested one. The depth counts it:
+ * only the outermost save clears the mask and only the outermost restore sets it. The counter lives in RAM and
+ * is never written while XIP is off -- the mask is taken before fl_enter and given back after fl_exit. */
+static uint8_t fl_irq_depth;
+static inline uint32_t irq_save(void)
+{
+    uint32_t d = fl_irq_depth++;
+    if (!d)
+        __asm__ volatile("cli" ::: "memory");
+    return d;
+}
+static inline void irq_restore(uint32_t f)
+{
+    fl_irq_depth = (uint8_t)f;
+    if (!f)
+        __asm__ volatile("csync\n\tsti" ::: "memory");
+}
 
 static int fl_erase4k(uint32_t off, uint32_t *took_us)
 {
