@@ -2300,16 +2300,17 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
          * vowels were 2 px dots in T_MID: on the panel the plane was almost invisible, so the page read as a
          * spectrum with an empty right half. The frame is now the text colour at 55 % on the two axes that
          * carry the reading (F2 across, F1 up) and 30 % on the two that close it, and the vowels are brighter. */
-        cv_rect(mx, my, mw, 1, ux_mix(T_BG, T_TEXT, 55));
-        cv_rect(mx, my, 1, mh, ux_mix(T_BG, T_TEXT, 55));
-        cv_rect(mx, my + mh, mw + 1, 1, ux_mix(T_BG, T_TEXT, 30));
-        cv_rect(mx + mw, my, 1, mh, ux_mix(T_BG, T_TEXT, 30));
+        /* (v3.5.7) THE FRAME IS ONE CALL IN THE THEME'S OWN INK. Four cv_rect() calls and three ux_mix() tints put
+         * the ui module 74 B over its XIP cap (132 874 / 132 800, target build of cecd77b9) and the image is the
+         * same with cv_frame() and T_LINE: the plane reads as a box because it is closed, not because two of its
+         * sides are a different colour. */
+        cv_frame(mx, my, mw + 1, mh + 1, T_LINE);
         for (i2 = 0; i2 < 5; i2++) {
             int32_t qa[3], qb[3], px, py;
             formant_show(i2 * 32 << 8, qa, qb);
             px = mx + clamp((qa[1] / 16 - 600) * mw / 2000, 0, mw);
             py = my + mh - clamp((qa[0] / 16 - 200) * mh / 800, 0, mh);
-            cv_rect(px, py, 2, 2, ux_mix(T_BG, T_TEXT, 62));
+            cv_rect(px, py, 2, 2, T_LINE);
         }
         {
             int32_t p1x = mx + clamp((v[0].f[1] - 600) * mw / 2000, 0, mw);
