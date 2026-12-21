@@ -1,6 +1,6 @@
 {
  "sections": {
-  ".boot_blob": 1968,
+  ".boot_blob": 2264,
   ".bss": 87760,
   ".c1_stacks": 7188,
   ".c1_text": 148,
@@ -9,12 +9,12 @@
   ".lowbuf": 26840,
   ".noinit": 15696,
   ".pool": 306508,
-  ".ram_text": 3336,
+  ".ram_text": 3468,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39388,
-  ".symtab": 56704,
-  ".text": 577740,
+  ".strtab": 39404,
+  ".symtab": 56720,
+  ".text": 577004,
   "NULL": 0
  },
  "symbols": {
@@ -4832,7 +4832,7 @@
   },
   "fl_erase4k_ram": {
    "kind": "FUNC",
-   "size": 960
+   "size": 1020
   },
   "fl_exit": {
    "kind": "FUNC",
@@ -4856,7 +4856,7 @@
   },
   "fl_jedec_ram": {
    "kind": "FUNC",
-   "size": 340
+   "size": 356
   },
   "fl_ok": {
    "kind": "FUNC",
@@ -4868,11 +4868,11 @@
   },
   "fl_prog_ram": {
    "kind": "FUNC",
-   "size": 1032
+   "size": 1064
   },
   "fl_read_ram": {
    "kind": "FUNC",
-   "size": 454
+   "size": 462
   },
   "fl_reset": {
    "kind": "FUNC",
@@ -4880,7 +4880,7 @@
   },
   "fl_status_ram": {
    "kind": "FUNC",
-   "size": 368
+   "size": 384
   },
   "fl_write": {
    "kind": "FUNC",
@@ -5076,11 +5076,11 @@
   },
   "fm1_cstart": {
    "kind": "FUNC",
-   "size": 538
+   "size": 550
   },
   "fm1_cstart.BOOT_LZ4": {
    "kind": "OBJECT",
-   "size": 1966
+   "size": 2261
   },
   "fm1_dbg_home": {
    "kind": "FUNC",
@@ -5116,7 +5116,7 @@
   },
   "fm1_fault_c": {
    "kind": "FUNC",
-   "size": 492
+   "size": 490
   },
   "fm1_fault_c.in_fault": {
    "kind": "OBJECT",
