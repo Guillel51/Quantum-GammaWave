@@ -49,7 +49,12 @@ MEMORY
      * .ram_text. The window gives that room back as reach, which is the budget the release was blocked on: the RAM
      * code's calls fell to 8 024 B of the 8 192 the loader needs. The floor build.py checks (2 048 B free) holds
      * because the move is what the removed copies pay for. */
-    RAMTEXT (rwx): ORIGIN = 0x01C75164, LENGTH = 0x169C   /* (3.3.40, final) up another 48 B, the last of the window:
+    RAMTEXT (rwx): ORIGIN = 0x01C75184, LENGTH = 0x167C   /* (v3.5.7) up 32 B and 32 B off the length, so the window
+                                                           * ends where it ended (0x01C76800) and `reach` gains the
+                                                           * 32 B: the target build of 9a224d4e measured 8 176 of
+                                                           * 8 192, 16 B short, with .ram_text at 3 484 of 5 788,
+                                                           * so the code is not what needs the room -- the start is. */
+                                                           /* (3.3.40, final) up another 48 B, the last of the window:
                                                            * cv_pill and cv_row took the XIP code down from 471 120 to
                                                            * 470 896 B and the reach from 7 932 to 8 156 of the 8 192
                                                            * the loader needs, so 36 B were still missing and the RAM
