@@ -101,3 +101,53 @@ no del código). La batería completa no terminó aquí.
    construye, atesta y publica.
 5. Causa raíz: la siguiente captura trae las cuatro palabras crudas de pila. Con eso se distingue retorno
    corrupto de dirección transformada. Sigue sin haber reproducción en host ni en emulador.
+
+## Cierre de la tarde (05:55Z): qué queda demostrado y qué no
+
+### Corregido en este tramo
+
+- **La máscara de IRQ no contaba su anidamiento** (`firmware/hal/fm1_flash.h`). `irq_save()` devolvía 0 siempre e
+  `irq_restore()` encendía siempre, así que un `irq_save` dentro de otro tiraba la máscara externa al restaurar el
+  interno. Hoy no hay anidamiento en el árbol (`persist_boot` es el único llamador enmascarado y entra directo a
+  las funciones del SFC), y por eso el defecto habría seguido oculto. Ahora cuenta profundidad: solo el save
+  externo apaga y solo el restore externo enciende. `tests/xip_off_test.py` lo vigila (contrato textual exacto).
+- **La consola imprime los dos PC** (`firmware/src/console.c`): la palabra cruda tal como la tenía el registro y,
+  cuando el bit 23 está puesto, la dirección que nombra. La pantalla roja sigue mostrando la dirección.
+
+### Auditoría XIP-off, completa
+
+Las siete llamadas `fl_*_ram` del árbol están enmascaradas; `tests/xip_off_test.py` recorre el árbol, se
+autocomprueba y ahora exige también el contrato de anidamiento. Núcleo 1: su bucle de espera vive en `.c1_text`
+(RAM) y nunca vuelve a XIP; un trabajo en vuelo no puede solaparse con una operación de flash porque la ISR espera
+el trabajo y, si se pierde, `fm1_mc_lost` deja al núcleo 1 detenido. Esto está verificado **por código**, no con la
+unidad delante.
+
+### Evidencia de la batería de host (esta máquina, `NO_PACKAGE=1`)
+
+- 1 218 comprobaciones `ok`, **un solo fallo**: `UI pixels` (6 993 cambiados, **0 perdidos, 0 nuevos**).
+- Los 32 `menu_viz` que faltaban en barridos anteriores eran un artefacto de correr dos barridos a la vez: el
+  barrido completo de la batería dio 7 537 fotogramas y los 6 993 cambios son el header, que llevan todas las
+  pantallas. `ui_pixels.py --update` con ese barrido deja `7537 frames identical`.
+- El fallo de `host tests` en CI es exactamente este, y no otro.
+
+### Por qué la lista de píxeles no se rebasó aquí
+
+`tests/ui_baseline_test.py` exige que los papers nombren al corredor de CI ("the sidecar names the runner that drew
+the frames"). Lo intenté con un `--runner` honesto y el propio test lo rechaza; aflojar esa regla sería tapar un
+rojo. La re-toma tiene que salir del corredor:
+
+    python3 tools/ui_baseline.py fetch --write --accept-mass     # necesita GH_TOKEN
+
+### Bloqueo de publicación
+
+Git Credential Manager ya no tiene credencial: `GIT_TERMINAL_PROMPT=0 git push` responde
+`could not read Username`. Por eso el commit local `aee379f4` (máscara + consola) **no está publicado**; `main`
+remoto sigue en `46463f92`, que tiene `target build`, `emulator` y `coherence` verdes.
+
+### Orden exacto para cerrar
+
+1. `git push` con credencial (2-3 intentos) para subir `aee379f4`.
+2. `ui_baseline.py fetch --write --accept-mass` y commit de la lista con el motivo.
+3. `host tests` verde.
+4. `python3 tools/coherence_check.py`; tag `v3.5.6`; push del tag; comprobar assets.
+5. Validación física (§6 del pedido): sin unidad no hay ningún resultado físico que declarar.
