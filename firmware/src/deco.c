@@ -55,10 +55,11 @@ static __attribute__((noinline)) void pg_head(const char *ttl, const char *val, 
  * lit end on the left, which is how a cut reads: the further from 0 dB, the brighter. */
 static __attribute__((noinline)) void ux_gradbar(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t rev)
 {
-    int32_t i, n = w > 1 ? w - 1 : 1;
-    uint16_t lo = ux_mix(c, T_BG, 62);
+    int32_t i, n, lo;
     if (w <= 0 || h <= 0)
         return;
+    n = w > 1 ? w - 1 : 1;
+    lo = ux_mix(c, T_BG, 62);
     for (i = 0; i < w; i += 4) {
         int32_t len = w - i < 4 ? w - i : 4;
         int32_t k = i * 255 / n;
@@ -99,19 +100,18 @@ static __attribute__((noinline)) void tech_wtphase(const track_t *t, uint16_t c)
      * on it, and each marks what makes it itself: KNEE the corner where it bends, HOLD a lit tread under every flat,
      * X2 the boundary where the second cycle begins. Same nine points and same two rules: the figure it had, with
      * depth, not a second drawing to pay for. */
-    if (m) {
-        int32_t sx = 0, sy = 0;
-        uint16_t dim = ux_mix(T_BG, c, 26);
-        for (i = 0; i < 9; i++) {
-            int32_t x = x0 + i * w / 8, y = y0 - P[m][i];
-            if (i) cv_line_t(sx, sy + 2, x, y + 2, dim, 1);
-            sx = x;
-            sy = y;
-        }
-    }
+    /* (v3.5.6) ONE WALK, NOT TWO. The shadow was a second nine-point loop that repeated the same x, y of the
+     * lit one: on the AC791N that is a whole second body for a picture that fits in one pass. The shadow of a
+     * segment is drawn before its line, as before, and the two never overlap (the shadow starts two rows under
+     * the point its line starts at), so the four frames of the page are byte for byte the same. */
+    uint16_t dim = ux_mix(T_BG, c, 26);
     for (i = 0; i < 9; i++) {
         int32_t x = x0 + i * w / 8, y = y0 - P[m][i];
-        if (i) cv_line_t(px, py, x, y, c, 2);
+        if (i) {
+            if (m)
+                cv_line_t(px, py + 2, x, y + 2, dim, 1);
+            cv_line_t(px, py, x, y, c, 2);
+        }
         px = x;
         py = y;
     }
