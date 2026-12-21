@@ -249,12 +249,12 @@ jobs:
           # in this run's AC791N ELF: graph 116 968 / 117 000 (32 free), ui 132 636 / 132 800 (164 free), image
           # 579 540 / 584 306 (4 766 free). The gate read +852 against its 116 116 baseline; that number is what
           # the module eats, so it is signed here with the measurement. No cap, floor or reserve moved.
+          # (v3.5.11) RAMTEXT=312: the fault handler, its vector stubs and fm1_fault_c live in .ram_text now, so the
+          # window that carries them is 312 B fuller and the XIP image 2 108 B freer -- the trade is the point of the
+          # change, not a cost that moved unseen. core + unattributed: the measurement of this run, no cap or floor
+          # moved. (The comments stay OUTSIDE the continuation: a '#' inside it eats the rest of the command.)
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
-            # (v3.5.11) RAMTEXT=312: the fault handler, its vector stubs and fm1_fault_c live in .ram_text now, so
-            # the window that carries them is 312 B fuller and the XIP image 2 108 B freer -- the trade is the
-            # point of the change, not a cost that moved unseen. core + unattributed=32 (12 signed plus 20 the LTO
-            # put there when the handler's catch-all shrank): declared with the measurement, no cap or floor moved.
             --allow-growth "graph (the pages)=872" --allow-growth "core + unattributed=32" \
             --allow-growth "engines=852" --allow-growth "voice + mod=40" \
             --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=312
