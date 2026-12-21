@@ -38,3 +38,25 @@ static __attribute__((noinline)) void graph_steps(const track_t *t, uint16_t c)
         cv_rect(PANEL_X0 + 4, 95, sum >> 3, 3, T_ACCENT);
     }
 }
+
+/* SL PITCH (JIANT 0.6.3): the repeats' 16 pitch steps as bars from the middle (+-24 semitones), past LEN dim, the one
+ * KNOB 2 edits underlined, the one playing (STUT running) lit */
+static __attribute__((noinline)) void graph_slpitch (const track_t *gt, uint16_t c) {
+    uint32_t i, len = (uint32_t)clamp(song.g[G_SLPLEN], 1, 16), now = song.g[G_SLMODE] == SL_STUT ? sl.idx % len : 0xFFu;
+    int32_t y0 = 46, hmax = 38;
+    cv_rect(10, y0, 220, 1, T_RAISE);
+    cv_rect(218, 10, 10, 4, song.g[G_SLPQ] ? T_ACCENT : T_RAISE);
+    for (i = 0; i < 16u; i++) {
+        int32_t x = bar_x(i), v = song.g[G_SLP0 + i], h = v * hmax / 24;
+        uint16_t col = i >= len ? T_RAISE : i == now ? T_ACCENT : ux.chamfer ?
+                       heat_col(128 + v * 5) : c;
+        if (h > 0)
+            cv_rrect(x, y0 - h, 9, h, 2, col, T_SURF);
+        else if (h < 0)
+            cv_rrect(x, y0 + 1, 9, -h, 2, col, T_SURF);
+        else
+            cv_rect(x, y0 - 1, 9, 3, col);
+        if (i == sl_ui_step)
+            cv_rect(x, y0 + hmax + 6, 9, 2, T_TEXT);
+    }
+}

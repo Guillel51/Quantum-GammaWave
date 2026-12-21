@@ -44,6 +44,10 @@ uint32_t fm1_crash_log_ord __attribute__((section(".noinit")));
  * console's `crash` still prints the last four (vec, pc, cause, the stage of the main loop, the stack). */
 static void fm1_crash_log_add(const fm1_crash_t *c)
 {
-    (void)c;                       /* (v3.5.11) the log is the record itself now: nothing to copy */
+    /* (v3.5.11) the log is the record itself now, so a caller that builds its own record (main.c's WDT/hang one)
+     * still has to land in it -- skipping the copy would lose that record. Copying the record onto itself would
+     * only spend the loop. */
+    if (c != &fm1_crash)
+        *(fm1_crash_t *)(void *)&fm1_crash = *c;
     fm1_crash_log_ord++;
 }
