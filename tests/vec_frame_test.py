@@ -52,6 +52,13 @@ def main():
         print("FAIL  fm1_irq.h: the frame layout comment is gone; fm1_fault_c's indices have no authority")
         return 1
 
+    # 0. (v3.5.8) the handler must run from RAM: an exception can land while fl_enter has SFC_CON at zero
+    for sec in (".ram_text.fm1vec", ".ram_text.fm1vec_common"):
+        if ".section %s" % sec not in asm:
+            fails.append("fm1_vec.S: %s is not in .ram_text; a fault inside the flash window cannot run it" % sec)
+    if not re.search(r"FM1_RAMFN\s+void\s+fm1_fault_c", irq):
+        fails.append("fm1_irq.h: fm1_fault_c is not FM1_RAMFN; it would run from the image the fault may be unable to fetch")
+
     # 1. the pushes add up to the frame
     if pushes(asm) != FRAME:
         fails.append("fm1_vec.S pushes %d words; the frame is %d" % (pushes(asm), FRAME))

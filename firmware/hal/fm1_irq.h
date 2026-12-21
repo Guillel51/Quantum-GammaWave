@@ -19,6 +19,12 @@
 #include "fm1_xip.h"                   /* (FASE 2, BUG 113) fm1_addr_in_xip: the branch trace's filter */
 #define FM1_IRQ_TARGET 1
 
+/* (v3.5.8) THE RECORD MUST BE WRITTEN EVEN WHEN THERE IS NO IMAGE TO FETCH FROM. fm1_fatal_stubs and
+ * fm1_fatal_common are in .ram_text (fm1_vec.S) because an exception can land while fl_enter has SFC_CON at zero.
+ * Their first C callee is this one, so it travels with them: from RAM it can write the magic, the count, the vector,
+ * the pc, the interrupted rets and the debug word before its first call out to the image (fm1_dbg_pack), and a
+ * fault there leaves that record in .noinit for the next boot instead of a silent watchdog reset. */
+#define FM1_RAMFN __attribute__((section(".ram_text"), noinline, used))
 #define FM1_VEC ((volatile uint32_t *)0x01C7FE00u)
 #define FM1_ICFG(n) (*(volatile uint32_t *)(0x1EEF100u + 4u * ((n) >> 3)))
 #define FM1_IPND(i) (*(volatile uint32_t *)(0x1EEF180u + 4u * (i)))
@@ -138,7 +144,7 @@ uint32_t cr_trace_scan(uint32_t *out, uint32_t n, const uint32_t *sp, uint32_t w
  * f[0..15] r0..r15, f[16] reti, f[17] rete, f[18] retx, f[19] stub+6,
  * f[20] psr, f[21] icfg, f[22] usp, f[23] ssp, f[24] sp, f[25] interrupted rets.
  * Returns only after a fault of the second core, to resume core 0 (0.6.71) */
-void fm1_fault_c(uint32_t *f)
+FM1_RAMFN void fm1_fault_c(uint32_t *f)
 {
     static volatile uint32_t in_fault;
     uint32_t i, count, early;

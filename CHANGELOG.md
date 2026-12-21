@@ -1,3 +1,11 @@
+## v3.5.8 — el informe de crash ya puede correr con XIP apagado, y eso devuelve 1 300 B a la ventana
+
+LA VENTANA QUE NO PODIA CONTAR. Los 128 stubs de vector, el camino comun y `fm1_fault_c` vivian en `.text`, o sea en la flash. La tabla de vectores esta en RAM (`0x01C7FE00`), pero el codigo al que apunta no. Una excepcion tomada dentro de una ventana del SFC (`fl_enter` deja `SFC_CON` a cero: bus error, pila que se agota, un fallo del nucleo 1 que sigue renderizando durante un autosave) saltaba a codigo que nadie servia; ese fetch volvia a fallar en el mismo vector y la unidad reiniciaba por watchdog **sin registro**. Ahora los stubs, el camino comun y `fm1_fault_c` estan en `.ram_text`: el registro se escribe (magic, count, vector, pc, rets, `sp`, `psr`, la palabra de debug) **antes** de la primera llamada a la imagen (`fm1_dbg_pack`), asi que un fallo despues deja lo esencial en `.noinit` y el proximo arranque lo informa. `tests/vec_frame_test.py` falla si alguien devuelve esas secciones a `.text`.
+
+Y DEVUELVE MARGEN: 768 B de stubs + ~52 del comun + 492 de `fm1_fault_c` salen de la ventana XIP y entran en `RAMTEXT`, que es RAM. El numero medido sale del `target build` de este commit; no se declara antes.
+
+LA MISMA PASADA, LO OTRO. `fl_spi_wait` ya no espera 4 s por byte (v3.5.7) y `SFC_CON` tiene dos duenios con test. Sin unidad fisica no hay nada que declarar de hardware: el registro nuevo se prueba en fuente, no en la unidad.
+
 ## v3.5.7 — un SPI muerto paga su espera una vez, no una vez por byte
 
 LA VENTANA XIP-OFF, OTRA VEZ, PERO SIN INTERRUPCIONES DE POR MEDIO. `fl_spi_wait` esperaba la bandera del SPI hasta 50 000 000 iteraciones: en un bus trabado son unos 4 s con `SFC_CON` a cero y las interrupciones apagadas, y `fl_tx` la llama por cada byte, asi que un programa de 256 bytes podia pasar minutos ahi. El watchdog (1 s en su ventana mas corta) reinicia la unidad en medio de un erase, y la pantalla de crash no puede salir: su codigo esta en XIP, que en ese momento esta apagado. Ahora el limite es 50 000 iteraciones (~6 ms, mil veces el byte a ~5 us) y `fl_io_err` corta el resto: el primer byte que vence falla la operacion y los siguientes vuelven al instante. Prueba: `tests/xip_off_test.py` fija el limite por debajo del watchdog y el corte por `fl_io_err`; `tests/vec_frame_test.py` fija el marco de excepcion.

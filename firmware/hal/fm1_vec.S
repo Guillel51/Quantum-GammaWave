@@ -1,8 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* 128 fatal-vector stubs, 6 bytes each: VEC[n] = fm1_fatal_stubs + 6*n.
- * The call leaves rets = stub + 6, so common code recovers n. */
-	.section .text.fm1vec,"ax",@progbits
+ * The call leaves rets = stub + 6, so common code recovers n.
+ *
+ * (v3.5.8) THE STUBS AND THE COMMON PATH RUN FROM RAM. They were .text: an exception taken inside an SFC window
+ * (fl_enter has SFC_CON at zero: a bus error, a stack that runs out, a fault of core 1 while it renders through an
+ * autosave) jumped to code nobody was serving, the fetch faulted on the same vector and the unit reset by watchdog
+ * with no record at all. From .ram_text the stub and the common code always run; hal/fm1_irq.h fm1_fault_c() is in
+ * the same section for the same reason, and it writes the record before its first call out to the image. */
+	.section .ram_text.fm1vec,"ax",@progbits
 	.globl fm1_fatal_stubs
 	.balign 2
 fm1_fatal_stubs:
@@ -11,7 +17,7 @@ fm1_fatal_stubs:
 	call fm1_fatal_common
 	.endr
 
-	.section .text.fm1vec_common,"ax",@progbits
+	.section .ram_text.fm1vec_common,"ax",@progbits
 	.globl fm1_fatal_common
 fm1_fatal_common:
 	trigger
