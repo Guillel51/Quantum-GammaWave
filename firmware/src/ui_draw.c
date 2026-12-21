@@ -418,13 +418,10 @@ static __attribute__((noinline)) void draw_head(void)
     metro_x = -1;
     load_drawn = (uint8_t)head_load();                 /* (F4, #106) the whole band is about to be painted */
     cv_begin(240, H_HEAD, T_BG);
-    /* (v3.5.6) NO LIP ON ROW 0. The header used to start with a lit line in the theme colour across all 240 px,
-     * and on the unit it read as a stray rule hanging at the very top of the screen -- the line the owner has
-     * reported more than once above the BPM, the REC mark and the track indicator. The strip's own background is
-     * the first row now, so the band starts where its content starts and the eye no longer counts a border that is
-     * not a border. Row 0 was kept in v3.4.67 because painting it T_BG moved the roll check's strip: that check
-     * wants the strip's most common colour, and a uniform background is what it wants, not what it loses. */
-    cv_bevel(0, 0, 240, H_HEAD, T_BG, ux_mix(T_BG, T_SURF, 72));   /* no lit lip, the shaded foot stays */
+    cv_bevel(0, 0, 240, H_HEAD, ux_mix(T_BG, T_THEME, 24), ux_mix(T_BG, T_SURF, 72));   /* (FASE 5) lit lip, shaded foot */
+    /* (v3.4.67) ROW 0 STAYS THE THEME'S LIP. Replacing it with T_BG moved the header's roll signature and failed
+     * `roll: header BPM 120 -> 121...` on the host: the test compares the strip's pixels inside and outside its box.
+     * A drawing change cannot silence it, so the lip returns and the top-line fix waits for its own change. */
     cv_icon_mid(HEAD_TRK_X, HEAD_CY, 16, trk_icon(song.sel, 1), T_ACCENT, T_BG);
     draw_rec_mark(HEAD_REC_X, T_BG);
     if (centre) {
