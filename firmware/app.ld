@@ -128,7 +128,14 @@ SECTIONS
      * (.ram_text and .data, 4 644 B together) travel here compressed, and the decoder writes them where they belong.
      * It sits after .text in XIP, so _ecode and the call reach from the RAM code do not move; it carries no code. */
     .boot_blob : { _bb_start = .; KEEP(*(.boot_blob)) . = ALIGN(4); _bb_end = .; } > XIP
-    .ram_text : { _rt_start = .; KEEP(*(.ram_text*)) . = ALIGN(4); _rt_end = .; } > RAMTEXT AT > XIP
+    /* (FASE CRITICA 2026-12-21) `.ram_fault` IS THE FIRST THING IN THE RAM CODE WINDOW. hal/fm1_vec.S's stubs and
+     * fm1_fault_c are in `.ram_text.fault*`, picked here before the wildcard, and bounded by _rf_start/_rf_end: the
+     * build's "RAM code makes no calls" rule (tools/build.py) is the rule this block cannot follow, because the
+     * handler has to reach the screen once the record is written. The symbols are what that rule reads to allow the
+     * calls inside this block and nowhere else. It is still copied by the same boot block: no new copy step. */
+    .ram_text : { _rt_start = .;
+                  _rf_start = .; KEEP(*(.ram_text.fault*)) . = ALIGN(4); _rf_end = .;
+                  KEEP(*(.ram_text*)) . = ALIGN(4); _rt_end = .; } > RAMTEXT AT > XIP
     _rt_load = LOADADDR(.ram_text);
     /* (JIANT 0.6.71) the second core's waiting loop (hal/fm1_multicore.h): in RAM, after the flash driver, inside the
      * guard's RAM code window (_rt_start .. _c1t_end); its own section, as it calls the jobs (the build's check that

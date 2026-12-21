@@ -258,6 +258,7 @@ run "evidence index: docs/EVIDENCE.md is exactly what docs/VALIDATION_MATRIX.md 
 run "factory presets: every x[] fits its six slots" python3 tests/preset_slots_test.py
 run "XIP off: every SFC entry point runs with interrupts masked" python3 tests/xip_off_test.py
 run "exception frame: the pushes, the reads and the return pop agree on one layout" python3 tests/vec_frame_test.py
+run "RAM fault block: stubs and the handler run from RAM and record before they call" python3 tests/ram_fault_test.py
 
 # (FASE 5/8) THE LEVELS, NOT ONLY AT C4 AND VELOCITY 100. tests/preset_levels was a measurement nobody ran in
 # this suite: one note, one velocity, one second and a half, and a sound could be silent at the bottom of the

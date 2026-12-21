@@ -6,7 +6,7 @@
  * vector 1 gets the stub that names it and the other 127 share one that reports without an index (`vec` = 0x7F,
  * printed as unknown). The window had 3 496 B free, 600 under the 4 096 ideal: this is the 756 B that takes it back.
  * The call leaves rets = stub + 6, so common code recovers the vector. */
-	.section .text.fm1vec,"ax",@progbits
+	.section .ram_text.fault_vec,"ax",@progbits
 	.globl fm1_fatal_stubs
 	.globl fm1_fatal_other
 	.balign 2
@@ -17,7 +17,7 @@ fm1_fatal_other:
 	[--sp] = {rets}
 	call fm1_fatal_common
 
-	.section .text.fm1vec_common,"ax",@progbits
+	.section .ram_text.fault_common,"ax",@progbits
 	.globl fm1_fatal_common
 fm1_fatal_common:
 	trigger

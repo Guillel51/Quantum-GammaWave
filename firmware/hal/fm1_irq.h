@@ -57,6 +57,14 @@ uint32_t fm1_dbg_pack(void);        /* (FASE 9) packed engine/core1/wdt/audio di
 uint32_t fm1_top_stack_used(void);                           /* supervisor stack, bytes */
 extern uint32_t fm1_crash_reset_cause;                       /* main.c: P3_RST of the boot that started this run */
 
+/* (FASE CRITICA 2026-12-21) `.ram_text.fault` IS THE BLOCK THAT MAY CALL. The stubs and fm1_fault_c live in it
+ * (fm1_vec.S, this file) so an exception taken with SFC_CON at zero can still be recorded: the vector table is in
+ * RAM and now so is everything it runs. The build's rule -- RAM code makes no calls, because it runs while the
+ * image cannot be fetched -- has exactly one exception, bounded by _rf_start/_rf_end in app.ld, and it is this
+ * block: the record is written first (magic, count, vector, pc, rets, sp, psr, the debug word, all with plain
+ * stores) and only then does it call out to fm1_dbg_pack() and the screen. A second fault during those calls lands
+ * back here, sees in_fault set and keeps the first record. */
+#define FM1_RAMFAULT __attribute__((section(".ram_text.fault"), noinline, used))
 extern const char fm1_fatal_stubs[];    /* (v3.5.8) vector 1: the CPU exception, the one the record is about */
 extern const char fm1_fatal_other[];    /* the other 127: attached ISRs overwrite their entry, so an index is not
                                          * there to be had; the record says 0x7F (unknown vector) */
@@ -140,7 +148,7 @@ uint32_t cr_trace_scan(uint32_t *out, uint32_t n, const uint32_t *sp, uint32_t w
  * f[0..15] r0..r15, f[16] reti, f[17] rete, f[18] retx, f[19] stub+6,
  * f[20] psr, f[21] icfg, f[22] usp, f[23] ssp, f[24] sp, f[25] interrupted rets.
  * Returns only after a fault of the second core, to resume core 0 (0.6.71) */
-void fm1_fault_c(uint32_t *f)
+FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
 {
     static volatile uint32_t in_fault;
     uint32_t i, count, early;

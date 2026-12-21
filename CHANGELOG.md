@@ -1,3 +1,22 @@
+## v3.5.10 — el handler de excepciones corre entero desde RAM (`ram_fault`)
+
+LA CADENA DE EXCEPCION YA NO DEPENDE DE XIP. La tabla de vectores estaba en RAM (`0x01C7FE00`) pero el codigo al que
+apuntaba vivia en `.text`: con `SFC_CON` a cero (`fl_enter`) una excepcion saltaba a una flash que nadie servia, el
+fetch volvia a fallar en el mismo vector y la unidad reiniciaba por watchdog **sin registro**. Ahora los stubs, el
+camino comun y `fm1_fault_c` viven en `.ram_text.fault_vec` / `.ram_text.fault_common` / `.ram_text.fault`
+(`FM1_RAMFAULT`), que `app.ld` toma **primero** dentro de `.ram_text` y acota con `_rf_start`/`_rf_end`. El bloque
+viaja en la misma copia de arranque que ya existia: no hay un segundo paso que se pueda olvidar.
+
+LA REGLA DE "RAM NO LLAMA" SE MANTIENE, CON UN LIMITE MEDIDO. `tools/build.py` rechaza llamadas en `.ram_text`
+porque ese codigo corre sin poder buscar en la imagen. El unico bloque exento es el que acotan los dos simbolos, y
+dentro de el la regla que importa se cumple por orden: `fm1_fault_c` escribe el registro con stores planos (magic,
+count, vector, pc, rets, sp, psr y la palabra de debug) **antes** de la primera llamada a `fm1_dbg_pack()`; un
+segundo fallo durante el informe encuentra `in_fault` puesto y conserva el primero.
+
+`tests/ram_fault_test.py` lo comprueba en el fuente y falla si alguien devuelve una pieza a `.text`, si el bloque
+deja de acotarse, si la regla del build deja de leer los simbolos, o si un campo se escribe despues de la primera
+llamada. La medicion del ELF (mapa, `.ram_text` y los topes por modulo) la hace el `target build` de este commit.
+
 ## v3.5.9 — 756 B de XIP de vuelta: dos stubs en vez de 128
 
 LA TABLA DE VECTORES ENTERA PAGABA 768 B POR UN NUMERO QUE NO SE USABA. Habia un stub de 6 B por cada uno de los 128 vectores para que el codigo comun dedjera cual salto desde `rets`. El unico vector del que este informe habla es el 1 (la excepcion de CPU) y todos los demas que pueden saltar fueron reemplazados por `fm1_irq_attach`. Ahora el vector 1 tiene su stub con indice y los otros 127 comparten uno que informa sin indice (`vec` = 0x7F, se imprime como desconocido). La ventana XIP estaba en 3 496 B libres, 600 bajo el ideal de 4 096: esto es lo que la devuelve. El numero final sale del `target build` de este commit; no se declara antes.

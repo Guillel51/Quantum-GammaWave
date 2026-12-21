@@ -436,11 +436,26 @@ def check(img, syms, dis, rt):
         errors.append(f"_start is not at {APP_XIP:#x}")
     if img[:4] != bytes.fromhex("04818000"):
         errors.append(f"image starts with {img[:4].hex()}, not the entry stub")
-    rt_calls = [ln for ln in rt.splitlines() if re.search(r"\bcall\b", ln)]
+    # (FASE CRITICA 2026-12-21) THE ONE BLOCK THAT MAY CALL: `.ram_text.fault*` (app.ld _rf_start/_rf_end), which
+    # holds the vector stubs and fm1_fault_c. Everything else in RAM still makes no calls -- it runs while the image
+    # cannot be fetched. Inside the block the rule is kept by the order of fm1_fault_c: the record is written with
+    # plain stores before its first call, and a second fault there keeps the first record (in_fault).
+    rf_lo = re.search(r"^([0-9a-f]+) .*\s_rf_start$", syms, re.M)
+    rf_hi = re.search(r"^([0-9a-f]+) .*\s_rf_end$", syms, re.M)
+    lo = int(rf_lo.group(1), 16) if rf_lo else 0
+    hi = int(rf_hi.group(1), 16) if rf_hi else 0
+
+    def in_fault(ln):
+        mm = LINE.match(ln)
+        return bool(lo and hi and mm and lo <= int(mm.group(1), 16) < hi)
+
+    rt_calls = [ln for ln in rt.splitlines() if re.search(r"\bcall\b", ln) and not in_fault(ln)]
     if rt_calls:                    # RAM code runs with the flash off: no calls into XIP
         errors.append(f".ram_text contains calls: {rt_calls[:3]}")
     else:
-        notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls")
+        fault_calls = len([ln for ln in rt.splitlines() if re.search(r"\bcall\b", ln)])
+        notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls "
+                     f"outside .ram_text.fault ({fault_calls} in it, after the record)")
     for ln in dis.splitlines():     # nothing may call or load an address in the chip ROM
         mm = LINE.match(ln)
         if not mm:
