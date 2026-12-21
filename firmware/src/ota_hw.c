@@ -24,7 +24,18 @@ static int ota_fread(uint32_t off, void *p, uint32_t n) { return st_read(off, p,
 /* 0x12/0x13: the NOR's own id and a raw read. fl_read_ram runs from .ram_text,
  * so it is safe while XIP is off; IRQs are off for one 256-byte read (~40 us at
  * 50 MHz SPI), well inside the 725 us render block. Read-only: no WEL, no erase. */
-static uint32_t ota_jedec(void) { return FL_FAR(fl_jedec_ram)(); }
+/* (v3.5.6) IRQs OFF, LIKE EVERY OTHER SFC ENTRY POINT. fl_jedec_ram runs with SFC_CON cleared -- no XIP at all --
+ * and this call had no irq_save: the 10 kHz TIMER5 tick fired inside that window (~40 us) and fetched its own
+ * first instruction from a flash the SFC was not serving. That fetch fails as "PC out of range" at the handler's
+ * entry, which is the shape of the two red screens this build is chasing (pc = isr_timer5+2). The window is one
+ * 256-byte read, so the render block loses nothing: it is the same mask st_read and st_erase already take. */
+static uint32_t ota_jedec(void)
+{
+    uint32_t f = irq_save();
+    uint32_t id = FL_FAR(fl_jedec_ram)();
+    irq_restore(f);
+    return id;
+}
 static int ota_rawread(uint32_t off, void *p, uint32_t n)
 {
     uint32_t f = irq_save();

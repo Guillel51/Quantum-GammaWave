@@ -178,8 +178,24 @@ void fm1_fault_c(uint32_t *f)
         extern char _ustack_lo[], _ustack_top[];   /* hal/fm1_stack.h, app.ld: the user stack's own bounds */
         uint32_t a = f[22];                        /* the user stack pointer the fault interrupted */
         uint32_t ulo = (uint32_t)(uintptr_t)_ustack_lo, uhi = (uint32_t)(uintptr_t)_ustack_top;
-        if (a >= ulo && a + 512u <= uhi)
+        if (a >= ulo && a + 512u <= uhi) {
             cr_trace_scan(fm1_crash.etm, 4u, (const uint32_t *)(uintptr_t)a, 128u);
+            /* (v3.5.6) WHEN THE SCAN FINDS NOTHING, KEEP WHAT IS THERE ANYWAY. The scan only keeps words that look
+             * like code addresses, so a frame whose return address was already corrupt before the fault left no
+             * trace at all -- the one case that has to be told apart from a good address the filter rejected. In
+             * that case the four words nearest the interrupted sp are copied as they are: the report prints them
+             * as hex, so the next capture says whether the stack held a plausible return address (a jump through a
+             * bad pointer) or had stopped looking like a stack at all (a write past a buffer). No new storage: the
+             * same four slots, and nothing here runs unless the debug unit's trace was empty too. */
+            if (!fm1_crash.etm[0]) {
+                uint32_t k, w = 0;
+                for (k = 0; k < 4u; k++) {
+                    if (a + 4u * (k + 1u) > uhi)
+                        break;
+                    fm1_crash.etm[w++] = ((const volatile uint32_t *)(uintptr_t)a)[k];
+                }
+            }
+        }
     }
     fm1_crash.early = fm1_crash.uptime_ms < 3000u ? early + 1u : 0u;
     fm1_crash.core = fm1_cnum();                       /* (FASE 3/9) the exception's own core */
