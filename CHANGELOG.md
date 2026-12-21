@@ -1,3 +1,22 @@
+## v3.5.11 — el registro en RAM, el informe en flash; la grilla del delay vuelve
+
+EL HANDLER GUARDA EL REGISTRO Y NADA MAS. `fm1_fault_c` escribia el registro y despues seguia dentro del mismo bloque
+de RAM: el diagnostic habitual, TIMER4, la traza, el barrido de pila, las palabras de etapa/pagina, el log y el
+informe. Todo eso necesita la flash, y en un fallo con el driver de flash caido esa llamada nunca vuelve -- no hace
+falta que vuelva: las nueve palabras del registro ya estan guardadas y `in_fault` las conserva. Lo que sigue vive
+ahora en `fm1_fault_tail()` (flash), una llamada despues de los stores. El bloque de RAM baja de ~490 B a ~120 B y la
+ventana `RAMTEXT` recupera el piso de 2 048 B de holgura que el build exige (`ram_fault_test.py` verifica el orden:
+registro, despues la primera llamada).
+
+LA GRILLA DEL DELAY VUELVE, Y LA PAGA PATT. Los diez chips bajo la sala de DELAY 1/3 (la division que la leyenda
+nombra y que el dibujo no tenia) no entraban en `graph (the pages)` con 32 B libres. `graph_steps`, la grilla de pasos
+de la pagina PATTERN, es un dibujo del secuenciador: paso a `qg_graph_extra.c`, que cobra la serie del secuenciador y
+tenia 818 B libres. Ningun cap se movio.
+
+PENDIENTES DE HERRAMIENTA. `tools/size_fns.py` listaba `ui_organic.c`, un archivo que el barrido de codigo muerto
+habia borrado: con `FELUCCA_SIZE=1` el build se caia antes de compilar. `margin_gate` declara el costo real del
+trasvase (`RAMTEXT=312` y los 20 B que el LTO puso en `core + unattributed`), sin mover ningun cap ni piso.
+
 ## v3.5.10 — el handler de excepciones corre entero desde RAM (`ram_fault`)
 
 LA CADENA DE EXCEPCION YA NO DEPENDE DE XIP. La tabla de vectores estaba en RAM (`0x01C7FE00`) pero el codigo al que

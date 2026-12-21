@@ -69,6 +69,7 @@ extern const char fm1_fatal_stubs[];    /* (v3.5.8) vector 1: the CPU exception,
 extern const char fm1_fatal_other[];    /* the other 127: attached ISRs overwrite their entry, so an index is not
                                          * there to be had; the record says 0x7F (unknown vector) */
 static void fm1_fault(const fm1_crash_t *c);   /* application: report, then reset */
+static void fm1_fault_tail(uint32_t *f);      /* (v3.5.11) the report's work, in flash, after the record is stored */
 
 static void fm1_irq_init(void)
 {
@@ -174,6 +175,20 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
     fm1_crash.dbg = FM1_DBG_MSG;
     fm1_crash.sp = f[24];
     fm1_crash.psr = f[20];
+    /* (v3.5.11) THE RECORD IS COMPLETE HERE, AND THE REST IS ONE CALL OUT. What follows needs the flash: the
+     * packed diagnostic, TIMER4's clock, the branch trace, the stack scan, the stage/page words, the log and the
+     * report. In a fault the flash driver took with it, that call never returns -- and it does not have to: the
+     * nine words above are the record, they are already stored, and the nested guard in `in_fault` keeps them.
+     * Keeping only these stores in RAM frees the RAM code window the 2 KiB headroom floor asks for. */
+    fm1_fault_tail(f);
+    for (;;)
+        ;
+}
+
+/* everything the report needs that is not the record itself: flash, called by fm1_fault_c after the stores */
+static void fm1_fault_tail(uint32_t *f)
+{
+    uint32_t i, early = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.early : 0u;
     fm1_crash.icfg = fm1_dbg_pack();       /* (FASE 9) packed diag: engine, core1, wdt, audio */
     fm1_crash.uptime_ms = *(volatile uint32_t *)0x10804u / 24000u;   /* TIMER4 since boot */
     for (i = 0; i < 4u; i++)
@@ -217,6 +232,4 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
     fm1_crash.reset = fm1_crash_reset_cause;           /* the P3_RST of the boot that started it */
     fm1_crash_log_add(&fm1_crash);
     fm1_fault(&fm1_crash);
-    for (;;)
-        ;
 }

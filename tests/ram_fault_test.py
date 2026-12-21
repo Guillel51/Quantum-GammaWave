@@ -12,7 +12,7 @@ The rule this test enforces, from the source only:
   2. app.ld picks that block FIRST inside .ram_text and bounds it with _rf_start/_rf_end, so the boot copy that
      already carries .ram_text carries it too (no second copy step to forget);
   3. tools/build.py allows calls only inside that block, and still fails the rest of the RAM code;
-  4. fm1_fault_c writes the record with plain stores before its first call out (fm1_dbg_pack), so a second fault
+  4. fm1_fault_c writes the record with plain stores before its first call out (fm1_fault_tail), so a second fault
      during the report keeps a usable record in .noinit;
   5. `in_fault` is tested before the record is touched, so a second crash cannot overwrite the first.
 
@@ -72,7 +72,7 @@ def main():
     # 4. the record is written before the first call out
     body = irq[irq.index("FM1_RAMFAULT void fm1_fault_c"):]
     body = body[:body.index("\n}\n")]
-    call = body.find("fm1_dbg_pack(")
+    call = body.find("fm1_fault_tail(")
     def write_at(name):                                      # the store, not the "==" read above it
         at = 0
         for l2 in body.splitlines(True):
@@ -92,7 +92,7 @@ def main():
             if at < 0:
                 fails.append("fm1_fault_c: %s is not written" % field)
             elif at > call:
-                fails.append("fm1_fault_c: %s is written after the first call out (fm1_dbg_pack)" % field)
+                fails.append("fm1_fault_c: %s is written after the first call out (fm1_fault_tail)" % field)
 
     # 5. a second crash keeps the first record
     guard = body.find("if (in_fault++)")
