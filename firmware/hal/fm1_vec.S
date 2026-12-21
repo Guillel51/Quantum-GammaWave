@@ -1,15 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* 128 fatal-vector stubs, 6 bytes each: VEC[n] = fm1_fatal_stubs + 6*n.
- * The call leaves rets = stub + 6, so common code recovers n. */
+/* (v3.5.8) TWO STUBS, NOT 128: 768 B OF XIP FOR A NUMBER NOBODY READ. Every one of the 128 entries had its own six
+ * bytes so the common code could recover which vector fired from rets. The only vector this record is about is 1 (the
+ * CPU exception), and every other one that can fire was attached by fm1_irq_attach, which overwrites its entry. So
+ * vector 1 gets the stub that names it and the other 127 share one that reports without an index (`vec` = 0x7F,
+ * printed as unknown). The window had 3 496 B free, 600 under the 4 096 ideal: this is the 756 B that takes it back.
+ * The call leaves rets = stub + 6, so common code recovers the vector. */
 	.section .text.fm1vec,"ax",@progbits
 	.globl fm1_fatal_stubs
+	.globl fm1_fatal_other
 	.balign 2
 fm1_fatal_stubs:
-	.rept 128
 	[--sp] = {rets}
 	call fm1_fatal_common
-	.endr
+fm1_fatal_other:
+	[--sp] = {rets}
+	call fm1_fatal_common
 
 	.section .text.fm1vec_common,"ax",@progbits
 	.globl fm1_fatal_common

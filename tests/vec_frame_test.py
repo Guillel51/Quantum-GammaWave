@@ -34,8 +34,9 @@ LAYOUT = {"reti": 16, "rete": 17, "retx": 18, "stub": 19, "psr": 20,
 
 
 def pushes(asm):
-    """Words pushed by every `[--sp] = {...}` in the handler; `r15-r0` counts 16."""
-    n = 0
+    """Words pushed by every `[--sp] = {...}` inside fm1_fatal_common; `r15-r0` counts 16."""
+    asm = asm[asm.index("fm1_fatal_common:"):]        # (v3.5.8) two stubs before it, each with its own save
+    n = 1                                            # the stub's own [--sp] = {rets}, part of the frame
     for braced in re.findall(r"\[--sp\]\s*=\s*\{([^}]*)\}", asm):
         for item in (x.strip() for x in braced.split(",")):
             rng = re.match(r"^r(\d+)-r(\d+)$", item)

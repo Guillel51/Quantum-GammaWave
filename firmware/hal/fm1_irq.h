@@ -57,7 +57,9 @@ uint32_t fm1_dbg_pack(void);        /* (FASE 9) packed engine/core1/wdt/audio di
 uint32_t fm1_top_stack_used(void);                           /* supervisor stack, bytes */
 extern uint32_t fm1_crash_reset_cause;                       /* main.c: P3_RST of the boot that started this run */
 
-extern const char fm1_fatal_stubs[];
+extern const char fm1_fatal_stubs[];    /* (v3.5.8) vector 1: the CPU exception, the one the record is about */
+extern const char fm1_fatal_other[];    /* the other 127: attached ISRs overwrite their entry, so an index is not
+                                         * there to be had; the record says 0x7F (unknown vector) */
 static void fm1_fault(const fm1_crash_t *c);   /* application: report, then reset */
 
 static void fm1_irq_init(void)
@@ -71,7 +73,7 @@ static void fm1_irq_init(void)
         FM1_DBG_WR_EN = 0xE7u;                              /* unlock */
     FM1_DBG_MSG_CLR = 0xFFFFFFFFu;
     for (i = 0; i < 128u; i++)
-        FM1_VEC[i] = (uint32_t)(uintptr_t)(fm1_fatal_stubs + 6u * i);
+        FM1_VEC[i] = (uint32_t)(uintptr_t)(i == 1u ? fm1_fatal_stubs : fm1_fatal_other);
     FM1_ICFG(1) = (FM1_ICFG(1) & ~0xF0u) | 0xF0u;           /* exception: enable, prio 7 */
     /* div0 trap off (cleared, in case a reset kept it from a build that armed it): this compiler treats a
      * divide as harmless and runs a loop-invariant one ahead of the test that guards it (#61: fm4_convert at boot, after PR #111 by spinkham),
@@ -157,7 +159,7 @@ void fm1_fault_c(uint32_t *f)
     }
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;
-    fm1_crash.vec = (f[19] - (uint32_t)(uintptr_t)fm1_fatal_stubs) / 6u - 1u;
+    fm1_crash.vec = f[19] == (uint32_t)(uintptr_t)fm1_fatal_stubs + 6u ? 1u : 0x7Fu;   /* (v3.5.8) two stubs */
     fm1_crash.pc = f[16];
     fm1_crash.rets = f[25];
     fm1_crash.emu = FM1_EMU_MSG;

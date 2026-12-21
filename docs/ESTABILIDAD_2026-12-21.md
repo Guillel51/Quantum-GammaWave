@@ -204,3 +204,10 @@ tiene que llamar a la pantalla del crash, que vive en la imagen. Con las dos con
 seccion propia (`.ram_fault`), copiada al arranque como `.ram_text` y excluida de la regla de "sin llamadas", con
 la garantia de que el registro se escribe **antes** de la primera llamada. Ese es el proximo trabajo; el arbol queda
 con la cadena en `.text` (como estaba), los tests nuevos y este limite escrito. No se declara resuelto.
+
+### Recursos, v3.5.9: la ventana XIP de vuelta arriba del ideal
+
+Medido en el `target build` de d364b2d0: XIP 582 232 de 585 728 (3 496 libres, 600 bajo el ideal), RAMTEXT 6 800
+libres, .data+.bss 9 648, LOWBUF 5 928, POOL 14 004, NOINIT 0, reach 8 216 de 8 192. La ventana que bloquea las
+proximas actualizaciones es XIP. Los 128 stubs (768 B) pasan a 2 (12 B): el vector 1 con indice, el resto con un
+stub compartido sin indice. Se esperan 756 B; se confirma con el ELF de este commit.

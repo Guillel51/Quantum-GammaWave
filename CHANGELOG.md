@@ -1,3 +1,9 @@
+## v3.5.9 — 756 B de XIP de vuelta: dos stubs en vez de 128
+
+LA TABLA DE VECTORES ENTERA PAGABA 768 B POR UN NUMERO QUE NO SE USABA. Habia un stub de 6 B por cada uno de los 128 vectores para que el codigo comun dedjera cual salto desde `rets`. El unico vector del que este informe habla es el 1 (la excepcion de CPU) y todos los demas que pueden saltar fueron reemplazados por `fm1_irq_attach`. Ahora el vector 1 tiene su stub con indice y los otros 127 comparten uno que informa sin indice (`vec` = 0x7F, se imprime como desconocido). La ventana XIP estaba en 3 496 B libres, 600 bajo el ideal de 4 096: esto es lo que la devuelve. El numero final sale del `target build` de este commit; no se declara antes.
+
+`tests/vec_frame_test.py` sigue midiendo el marco (26 palabras: la del stub mas las 25 del comun) y falla si alguien vuelve a una tabla con el conteo viejo.
+
 ## v3.5.8 — el marco de excepcion y el duenio de SFC_CON pasan a ser tests
 
 LO QUE FALTABA NO ERA EL ARREGLO, ERA LA COMPROBACION. `fm1_vec.S` empuja 26 palabras, `fm1_fault_c` las lee por indice y el retorno reubica `reti`/`rets`/`psr` en f[23..25] para el pop `{psr, rets, reti}`; nada comparaba esos tres archivos. `tests/vec_frame_test.py` lo hace, y falla si se mueve un store o el paso de 28 B: se probo moviendo los dos. `tests/xip_off_test.py` ahora recorre todo `firmware/` y falla si algo que no sea `fl_enter` o `fl_exit` escribe `SFC_CON`, y fija el limite de `fl_spi_wait` bajo el watchdog. Los dos corren en `host tests`.
