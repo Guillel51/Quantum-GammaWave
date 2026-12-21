@@ -257,6 +257,12 @@ run "evidence index: docs/EVIDENCE.md is exactly what docs/VALIDATION_MATRIX.md 
 # aftertouch its matrix never got, 1.5.19 to 1.12.11). The tables are read, so the count is a test.
 run "factory presets: every x[] fits its six slots" python3 tests/preset_slots_test.py
 run "XIP off: every SFC entry point runs with interrupts masked" python3 tests/xip_off_test.py
+# (v3.5.12) THE MASK, THE HALF AND THE MAILBOX. One counted mask for the whole tree (a nested save inside
+# fm1_irq_off used to re-enable what the outer section had masked), no return inside an IRQ-off section, the
+# flash window refusing a core-1 job in flight, the half acked before it is rendered, and the mailbox's cache
+# lines and csync fences kept.
+run "IRQ guard: one counted mask, no early exit, the XIP window refuses a busy core 1, the half acked first, the mailbox fenced" \
+    python3 tests/irq_guard_test.py
 run "exception frame: the pushes, the reads and the return pop agree on one layout" python3 tests/vec_frame_test.py
 run "RAM fault block: stubs and the handler run from RAM and record before they call" python3 tests/ram_fault_test.py
 

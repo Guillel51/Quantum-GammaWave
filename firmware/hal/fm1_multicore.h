@@ -24,6 +24,7 @@
  * waits for it before it returns, and core 0 turns the flash off only with interrupts off. Both cores share the
  * caches: csync orders what each publishes. */
 #pragma once
+#define FM1_MC_HDR 1         /* (v3.5.12) hal/fm1_flash.h knows the mailbox exists (fl_enter refuses while a job runs) */
 #include <stdint.h>
 #include "fm1_irq.h"
 #include "fm1_guard.h"

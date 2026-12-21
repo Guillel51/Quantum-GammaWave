@@ -16,12 +16,13 @@ static int16_t motion_base[NTRK][P_COUNT];   /* (2.5.0) cold: written when a pat
 static uint32_t motion_active[NTRK][(P_COUNT + 31u) / 32u];
 static uint32_t motion_locked[NTRK][(P_COUNT + 31u) / 32u];   /* the ids a lock holds now (put back at the next step) */
 static uint8_t motion_base_valid, motion_full;
+/* (v3.5.12) THE GUARD IS THE HAL'S, NOT THE REGISTER'S. This pair read `fm1_icfg()` and wrote it back, a third way
+ * to hold interrupts that did not count its nesting: a guard taken inside a `fm1_irq_off()` section was restored
+ * from the register and undid the outer mask. hal/fm1_irq.h owns the one counter now. */
 static uint32_t motion_guard(void)
 {
 #if defined(FM1_IRQ_TARGET)
-    uint32_t f = fm1_icfg();
-    fm1_irq_off();
-    return f;
+    return fm1_irq_save();
 #else
     return 0;
 #endif
@@ -29,7 +30,7 @@ static uint32_t motion_guard(void)
 static void motion_unguard(uint32_t f)
 {
 #if defined(FM1_IRQ_TARGET)
-    fm1_icfg_set(f);
+    fm1_irq_restore(f);
 #else
     (void)f;
 #endif

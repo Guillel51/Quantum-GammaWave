@@ -43,8 +43,40 @@ enum { FM1_IRQ_EXCEPTION = 1, FM1_IRQ_ALNK0 = 11, FM1_IRQ_SPI1 = 16, FM1_IRQ_UAR
 
 static inline uint32_t fm1_icfg(void) { uint32_t v; __asm__ volatile("%0 = icfg" : "=r"(v)); return v; }
 static inline void fm1_icfg_set(uint32_t v) { __asm__ volatile("icfg = %0" ::"r"(v) : "memory"); }
-static inline void fm1_irq_off(void) { __asm__ volatile("cli" ::: "memory"); }
-static inline void fm1_irq_on(void) { __asm__ volatile("csync\n\tsti" ::: "memory"); }
+/* (v3.5.12) ONE MASK, COUNTED, AND IT NESTS AGAINST ITSELF. There were three ways to hold interrupts off: this
+ * pair (`cli`/`sti`, uncounted), `irq_save`/`irq_restore` in hal/fm1_flash.h (a depth counter of its own) and
+ * motion/morph's `fm1_icfg_set(f)` (which puts the whole register back). Two of them nested inside a third and the
+ * inner one re-enabled what the outer one had masked: a flash read inside a project load's guard, or a save inside
+ * a `fm1_irq_off()` section, brought interrupts back in the middle of a half-published sound. One depth counter for
+ * all three now: only the outermost off runs `cli`, only the outermost on runs `sti`, and a mismatched `on` (boot's
+ * fm1_irq_enable_all calls it with nothing held) still enables. `fm1_irq_save`/`fm1_irq_restore` are the pair a
+ * caller that must put back what it found uses; hal/fm1_flash.h's irq_save/irq_restore are those two. */
+static uint8_t fm1_irq_depth;
+static inline void fm1_irq_off(void)
+{
+    if (!fm1_irq_depth)
+        __asm__ volatile("cli" ::: "memory");
+    fm1_irq_depth++;
+}
+static inline void fm1_irq_on(void)
+{
+    if (fm1_irq_depth)
+        fm1_irq_depth--;
+    if (!fm1_irq_depth)
+        __asm__ volatile("csync\n\tsti" ::: "memory");
+}
+static inline uint32_t fm1_irq_save(void)
+{
+    uint32_t d = fm1_irq_depth;
+    fm1_irq_off();
+    return d;
+}
+static inline void fm1_irq_restore(uint32_t d)
+{
+    fm1_irq_depth = (uint8_t)d;
+    if (!fm1_irq_depth)
+        __asm__ volatile("csync\n\tsti" ::: "memory");
+}
 
 #include "fm1_crash.h"       /* (FASE 3/9) the record, its log and their .noinit storage */
 /* main.c: the breadcrumbs (audio.c felucca_dbg.stage/page/home), read here so the record carries them

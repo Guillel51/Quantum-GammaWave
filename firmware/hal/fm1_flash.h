@@ -123,6 +123,17 @@ RAMFN int fl_enter(fl_saved_t *s)
 {
     uint32_t mode;
     fl_io_err = 0;
+    /* (v3.5.12) NOT WHILE CORE 1 IS MID-JOB. Its work (the parts it renders for the audio ISR) runs from the image,
+     * and from the next line on there is no image to fetch: a job in flight would take its fetch fault on the first
+     * instruction and the unit would lose the second core for the session (fm1_core1_fault -> held). The claim that
+     * this cannot happen rested on "core 1 only works for the audio ISR, and the ISR waits": true of the block path,
+     * not of a flash call made from a timer ISR nested inside that block, and not of a future caller. So the window
+     * refuses instead of trusting the caller: -6, XIP untouched, the operation fails and the caller retries later.
+     * The read is the mailbox's own (hal/fm1_multicore.h, RAM, inline): no call out of this RAM function. */
+#ifdef FM1_MC_HDR
+    if (fm1_mc_box.job != fm1_mc_box.done)
+        return -6;
+#endif
     if (fl_cache_idle_to(1000000u)) return -3;   /* cache never drained: do not touch the SFC */
     s->sfc_con = SFC_CON;
     s->spi_con = SPI0_CON;
@@ -247,27 +258,31 @@ static RAMFN int fl_read_ram(uint32_t off, uint8_t *dst, uint32_t n)   /* 0x0B f
  * SFCENC_CON (0x40300) b1 = plain window, SFCENC_UNENC_L (0x4030C) = FL_XIP(0x93000), SFCENC_UNENC_H (0x40308) =
  * 0x07FFFFFF, then fl_inval(0x93000, 0x100000 - 0x93000) before the window is readable. */
 
-/* (v3.5.6) A SAVE THAT KNOWS HOW DEEP IT IS. `irq_save` always returned 0 and `irq_restore` always enabled
- * interrupts, so a second save nested inside a first one threw the mask away when the inner one restored: any
- * caller that already held interrupts off got them back on in the middle of its protected section. Nothing in
- * the tree nests today (persist_boot is the only masked caller and it calls the SFC entry points directly), and
- * that is exactly why the bug would have stayed hidden until the next person nested one. The depth counts it:
- * only the outermost save clears the mask and only the outermost restore sets it. The counter lives in RAM and
- * is never written while XIP is off -- the mask is taken before fl_enter and given back after fl_exit. */
-static uint8_t fl_irq_depth;
+/* (v3.5.12) THE SAME COUNTER AS EVERY OTHER MASK. This pair used to keep `fl_irq_depth` of its own, which nested
+ * against itself but not against `fm1_irq_off()`: a storage read inside a project load's IRQ-off section restored
+ * its own depth 0 with `sti` and turned the audio interrupt back on in the middle of the load. hal/fm1_irq.h owns
+ * the counter now (fm1_irq_save/fm1_irq_restore) and these two are that pair, so every mechanism in the tree nests
+ * with every other one. The counter lives in RAM and the outermost `sti` runs after fl_exit: nothing here writes it
+ * with XIP off. */
+#ifdef FM1_IRQ_TARGET      /* the firmware's unity: hal/fm1_irq.h is in, and the counter is the tree's */
+static inline uint32_t irq_save(void) { return fm1_irq_save(); }
+static inline void irq_restore(uint32_t f) { fm1_irq_restore(f); }
+#else                      /* the update loader: no HAL, no second user of the mask, one save per operation */
+static uint8_t fl_loader_depth;
 static inline uint32_t irq_save(void)
 {
-    uint32_t d = fl_irq_depth++;
+    uint32_t d = fl_loader_depth++;
     if (!d)
         __asm__ volatile("cli" ::: "memory");
     return d;
 }
 static inline void irq_restore(uint32_t f)
 {
-    fl_irq_depth = (uint8_t)f;
+    fl_loader_depth = (uint8_t)f;
     if (!f)
         __asm__ volatile("csync\n\tsti" ::: "memory");
 }
+#endif
 
 static int fl_erase4k(uint32_t off, uint32_t *took_us)
 {

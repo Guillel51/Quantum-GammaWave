@@ -28,6 +28,20 @@ y comprueba los limites de indice: pagina fuera de la tabla, motor 12..15 (el ca
 motores) y grafico fuera del enum responden `CR_ID_UNKNOWN` en lugar de un numero que no nombra nada. La pantalla
 roja imprime `?` en esos tres casos.
 
+UNA SOLA MASCARA DE INTERRUPCIONES, Y AHORA CUENTA SU ANIDAMIENTO. Habia tres formas de apagarlas: `fm1_irq_off()`/
+`fm1_irq_on()` (cli/sti sueltos), `irq_save()`/`irq_restore()` de `hal/fm1_flash.h` (contador propio) y el par de
+motion/morph, que devolvia el registro `icfg` entero. Dos de ellas se anidaban dentro de la tercera y la interna
+volvia a encender lo que la externa habia apagado: una lectura de flash dentro de la seccion de una carga de project
+traia la ISR de audio de vuelta en medio de un sonido a medio publicar. Ahora hay un solo contador (`fm1_irq_depth`,
+RAM, en `hal/fm1_irq.h`), solo la capa mas externa ejecuta `cli`/`sti`, y `irq_save`/`irq_restore` son ese par. El
+loader, que compila el header del flash sin el HAL, conserva su rama propia. `tests/irq_guard_test.py` fija el
+contrato y ademas falla si aparece un `return`/`goto` dentro de una seccion IRQ-off en todo el arbol.
+
+LA VENTANA XIP RECHAZA A UN NUCLEO 1 OCUPADO. `fl_enter()` apaga SFC_CON; un trabajo del nucleo 1 en vuelo busca su
+instruccion en la imagen y falla en el fetch. El argumento de que "no puede pasar" era valido para el camino del
+bloque, no para una llamada de flash desde una ISR anidada dentro de el. Ahora la ventana lee el buzon (inline, RAM)
+antes de apagar XIP y devuelve -6 sin tocar SFC_CON.
+
 PENDIENTES DE HERRAMIENTA. `tools/size_fns.py` listaba `ui_organic.c`, un archivo que el barrido de codigo muerto
 habia borrado: con `FELUCCA_SIZE=1` el build se caia antes de compilar. `margin_gate` declara el costo real del
 trasvase (`RAMTEXT=312` y los 20 B que el LTO puso en `core + unattributed`), sin mover ningun cap ni piso.

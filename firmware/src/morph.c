@@ -29,12 +29,11 @@ static unsigned str_len(const char *s);      /* (libc.c, included after this) */
 static void str_cpy(char *d, const char *s, unsigned max);
 static void fmt_int(char *b, int32_t v);
 
+/* (v3.5.12) same as motion.c: the HAL's counted pair, not the icfg register (see hal/fm1_irq.h) */
 static uint32_t msc_guard(void)
 {
 #if defined(FM1_IRQ_TARGET)
-    uint32_t f = fm1_icfg();
-    fm1_irq_off();
-    return f;
+    return fm1_irq_save();
 #else
     return 0;
 #endif
@@ -42,7 +41,7 @@ static uint32_t msc_guard(void)
 static void msc_unguard(uint32_t f)
 {
 #if defined(FM1_IRQ_TARGET)
-    fm1_icfg_set(f);
+    fm1_irq_restore(f);
 #else
     (void)f;
 #endif

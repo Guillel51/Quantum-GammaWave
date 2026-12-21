@@ -230,3 +230,54 @@ paginas de `ui.c`/`ui_graph.c` necesita bytes libres en ese modulo primero. El c
 con un gate rojo, y vuelve en cuanto haya margen: lo primero es liberar ~150 B de `ui (the rest)`, y el candidato
 medido es la tabla de 128 stubs de vector que ya se redujo a 2 (736 B de XIP global, v3.5.9) mas la compilacion por
 tamano de las pantallas frias.
+
+## IRQ, TIMER5 y Nucleo 1 (v3.5.12): las tres mascaras, la ventana y el buzon
+
+Revisado el punto 5 del pedido sobre las correcciones de IRQ, TIMER5 y Nucleo 1. Clase de evidencia de todo esto:
+`[HOST]` (pruebas de fuente y runners x86) salvo donde se dice; no hubo unidad.
+
+### 1. Anidamiento de la mascara — defecto real, corregido
+
+Habia tres mecanismos: `fm1_irq_off()/fm1_irq_on()` (cli/sti sin contador), `irq_save()/irq_restore()` en
+`hal/fm1_flash.h` (contador privado `fl_irq_depth`) y `motion_guard`/`msc_guard`, que guardaban `icfg` y lo devolvian
+con `fm1_icfg_set(f)`. Un save dentro de una seccion `fm1_irq_off()` leia profundidad 0, armaba su propio 0 y al
+restaurar ejecutaba `sti`: la ISR de audio volvia en medio de una seccion protegida (carga de project, publicacion de
+un sonido). El par de motion/morph, al devolver el registro, hacia lo mismo.
+
+Corregido: un unico contador en `hal/fm1_irq.h`; `fm1_irq_off`/`fm1_irq_on` cuentan; `fm1_irq_save`/`fm1_irq_restore`
+son ese par; `irq_save`/`irq_restore` del flash delegan; motion y morph usan el par del HAL. El loader, que compila
+`fm1_flash.h` sin el HAL, tiene su rama propia (`fl_loader_depth`), documentada y permitida por el test.
+
+### 2. Retornos anticipados — ninguno encontrado
+
+Se recorrio todo `firmware/` emparejando cada `fm1_irq_off()` con su `fm1_irq_on()` por funcion y buscando
+`return`/`goto` entre ellos: cero casos. `tests/irq_guard_test.py` lo repite en cada corrida y se autocomprueba con
+una muestra que si tiene el defecto.
+
+### 3. Nucleo 1 durante flash con XIP apagado — hueco real, cerrado
+
+`fl_enter()` limpia `SFC_CON` y desde ahi no hay imagen. El comentario de `fm1_multicore.h` decia que no puede haber un
+trabajo en vuelo porque "el nucleo 1 solo trabaja para la ISR de audio, y la ISR espera": cierto para el camino del
+bloque, no para una llamada de flash hecha desde una ISR (TIMER5) anidada dentro de ese bloque, ni para un llamador
+futuro. Ahora `fl_enter` lee el buzon antes de apagar XIP y devuelve -6 sin tocar `SFC_CON`; la operacion falla y el
+llamador reintenta despues.
+
+### 4. `fm1_core1_stop`, `fm1_mc_hold`, DMA y buffers compartidos — contratos fijados
+
+- `fm1_mc_hold()` detiene el nucleo 1 y apaga `fm1_mc_on`; el estado perdido (`fm1_mc_lost` 1/2/3) es pegajoso.
+- El buzon conserva sus dos lineas de cache (`pad0`/`pad1`, `aligned(64)`) y sus vallas `csync` en cada publicacion y
+  consumo; el test cuenta las vallas de `fm1_c1_main` y de `fm1_mc_run` y falla si desaparece una.
+- La mitad de audio se reconoce **antes** de renderizarse (`fm1_audio_ack_half` antes de `audio_block`), la mitad
+  perdida se cuenta (`audio_lost`) y el DMA que avanzo durante el render se cuenta (`felucca_dbg.late`). El test fija
+  el orden, no solo la presencia.
+
+### 5. Pruebas agregadas
+
+`tests/irq_guard_test.py` (nuevo, en `run_tests.sh`): un solo contador, sin `fm1_icfg_set` fuera del HAL, sin salida
+anticipada de una seccion, la ventana rechazando al nucleo 1 ocupado, el ack de la mitad primero, el buzon con sus
+lineas y vallas. Autocomprobado con dos muestras defectuosas. `tests/xip_off_test.py` actualizado al contrato nuevo.
+
+Verificado en este host: `irq_guard_test.py` ok, `xip_off_test.py` ok (7 llamadas, 0 sin mascara), `ram_fault_test.py`
+0 discrepancias, `crash_stability_test.py` ok, `crash_record_test.c` ok, `motion_test` y `project_test` ok; `-fsyntax-only`
+de `firmware/src/felucca.c` (FELUCCA_FLASH=1), `firmware/loader/loader.c` y `web/emu/felucca_web.c` sin errores.
+Bloqueados aqui: `morph_test` (`sys/wait.h`) y `./build.sh --release` (toolchain pi32v2 es ELF de Linux).

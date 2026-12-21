@@ -84,14 +84,20 @@ def self_check():
 
 
 def nesting_contract():
-    """The mask around an SFC entry point must remember how many times it was taken. `irq_save` used to return 0
-    and `irq_restore` to always enable, so a nested save threw the outer mask away -- the failure this check
-    exists for. Proof is textual and exact: a depth counter, and a restore that re-enables only at zero."""
+    """The mask around an SFC entry point must remember how many times it was taken, and it must be the SAME mask
+    every other part of the tree takes. `irq_save` used to return 0 and `irq_restore` to always enable, so a nested
+    save threw the outer mask away; then fm1_flash.h kept a counter of its own, which nested against itself but not
+    against `fm1_irq_off()` -- a storage read inside a project load's section re-enabled the audio interrupt in the
+    middle of the load (v3.5.12). One counter, in hal/fm1_irq.h, and these two are that pair."""
     text = (SRC / "hal" / "fm1_flash.h").read_text(encoding="utf-8", errors="replace")
-    ok = "fl_irq_depth" in text and re.search(r"if\s*\(\s*!\s*f\s*\)\s*\n?\s*__asm__ volatile\(\"csync", text)
-    ok = bool(ok) and re.search(r"uint32_t d = fl_irq_depth\+\+;", text) is not None
+    irq = (SRC / "hal" / "fm1_irq.h").read_text(encoding="utf-8", errors="replace")
+    ok = re.search(r"static inline uint32_t irq_save\(void\)\s*\{\s*return fm1_irq_save\(\);\s*\}", text) is not None
+    ok = ok and re.search(r"static inline void irq_restore\(uint32_t f\)\s*\{\s*fm1_irq_restore\(f\);\s*\}", text) is not None
+    ok = bool(ok) and re.search(r"static uint8_t fl_irq_depth;", text) is None
+    ok = ok and "static uint8_t fm1_irq_depth;" in irq
+    ok = ok and re.search(r"if\s*\(!fm1_irq_depth\)\s*\n?\s*__asm__ volatile\(\"csync", irq) is not None
     if not ok:
-        print("FAIL  fm1_flash.h: irq_save/irq_restore do not count depth, so a nested save would unmask")
+        print("FAIL  fm1_irq.h / fm1_flash.h: the mask does not count depth in one place, so a nested save unmask")
     return ok
 
 
