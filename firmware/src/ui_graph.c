@@ -3153,6 +3153,19 @@ static __attribute__((noinline)) void graph_noise(const track_t *t, uint16_t c)
  *         many of them are impulses, and DRIFT is the level's own wander, a slow line over the blocks;
  *   CHAR: the source's spectrum after the character stage -- BAND narrows it to a band around the middle, HPF
  *         takes the low end out, EVOL is the wander DRIFT gains, drawn as the span the tops wave in. */
+/* (v3.5.7) A BAR HAS A BODY, A LIT LIP AND A SHADED EDGE. Noise's MOVE and CHAR pages drew their blocks as one
+ * flat rect, so a row of them read as a chart printed on the glass. Three faces cost two more cv_rect calls a bar
+ * and no table: the lip is the body mixed toward the text, the edge the body mixed toward the background, which is
+ * how a lit top and a side in shade are read without a gradient per pixel. It is the same trick the cards' gauge and
+ * the preset pop-up already use, so nothing new is invented for the pages that call it. */
+static __attribute__((noinline)) void bar3d(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    cv_rect(x, y, w, h, c);
+    if (h > 1)
+        cv_rect(x, y, w, 1, ux_mix(c, T_TEXT, 46));
+    if (w > 1 && h > 1)
+        cv_rect(x + w - 1, y + 1, 1, h - 1, ux_mix(c, T_BG, 52));
+}
 static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_t c, int32_t chr)
 {
     int32_t a = chr ? xamt(t->p, 0) : p127(t->p[P_E5]);      /* MOVE DENSE / CHAR BAND */
@@ -3176,7 +3189,7 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
             if (hh > 30) hh = 30;
             /* (v3.5.1) ONE ROW, NOT A WALL. CRUSH bends the block's width above; the flat body stays until the
              * column's depth has bytes of its own (graph has 218 B of margin at v3.5.0). */
-            cv_rect(x, fl - hh, w, hh, c);
+            bar3d(x, fl - hh, w, hh, c);          /* (v3.5.7) a held sample stands, it is not printed */
             x += w + 2;
         }
     } else {                                               /* CHAR: flat source, BAND falls off, HPF cuts the low end */
@@ -3184,7 +3197,7 @@ static __attribute__((noinline)) void graph_noise_tail(const track_t *t, uint16_
         for (i = cut; i < 14; i++) {                       /* HPF: the bars below cut are simply not there */
             int32_t d = i > 7 ? i - 7 : 7 - i;
             int32_t hh = d > hw ? 40 * hw / d : 40;        /* BAND: outside the band the bars fall away */
-            cv_rect(x0 + i * 15, fl - hh, 10, hh, heat_y(fl - hh, 60, 102, c));
+            bar3d(x0 + i * 15, fl - hh, 10, hh, heat_y(fl - hh, 60, 102, c));   /* (v3.5.7) the same body */
         }
     }
     for (i = 0; i < 24; i++)                               /* DRIFT / EVOL: the wobble, as deep as its amount */
