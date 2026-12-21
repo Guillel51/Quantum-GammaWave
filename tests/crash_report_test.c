@@ -158,6 +158,14 @@ int main(void)
     eq_s("a fault in the RAM code names RAM", cr_pc_region(0x01C12345u), "RAM");
     eq_s("a PC outside both windows says ?", cr_pc_region(0x08000000u), "?");
     eq_s("no PC says N/A, never a zero address", cr_pc_region(0u), "N/A");
+    /* (v3.5.6) THE TWO REAL CAPTURES: an XIP address with bit 23 set. Cleared, each lands on real code
+     * (draw_graph+0xd8 in v3.4.64, isr_timer5+2 in v3.5.5); kept, the screen said "?" for both. */
+    eq_u("a flagged PC reads back to its XIP address", cr_pc_norm(0x02872F24u), 0x02072F24u);
+    eq_u("the other capture, same flag", cr_pc_norm(0x02858E04u), 0x02058E04u);
+    eq_u("a plain XIP PC is left alone", cr_pc_norm(0x020015E0u), 0x020015E0u);
+    eq_u("a RAM PC is left alone", cr_pc_norm(0x01C12345u), 0x01C12345u);
+    eq_u("the flag is not invented for 0x08000000", cr_pc_norm(0x08000000u), 0x08000000u);
+    eq_s("a flagged PC names XIP, marked", cr_pc_region(0x02872F24u), "XIP*");
     {
         fm1_crash_t hang = rec(1u, 0u, 0u, 0u);
         hang.vec = 0xFFFFFFFFu;                      /* what the boot log writes for a watchdog reset */

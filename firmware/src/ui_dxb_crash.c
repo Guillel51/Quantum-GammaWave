@@ -71,7 +71,7 @@ static void crash_page(const fm1_crash_t *c)
         d = af(b, "CORE ", cr_core(c), CR_DEC); d = af(d, "  STAGE ", c->stage, CR_DEC);
         d = af(d, "  PAGE ", c->page, CR_DEC);
         crl(b, y); y += 18u;
-        d = af(b, "PC   ", c->pc, CR_HEX); d = ap(d, " "); ap(d, cr_pc_region(c->pc));
+        d = af(b, "PC   ", cr_pc_norm(c->pc), CR_HEX);   /* (v3.5.6) the flag bit reads as the address it came from */ d = ap(d, " "); ap(d, cr_pc_region(c->pc));
         crl(b, y); y += 18u;
         af(b, "RETS ", c->rets, CR_HEX);
         crl(b, y); y += 18u;

@@ -118,12 +118,29 @@ static const char *cr_evt_short(uint32_t c)
     }
 }
 
+/* (v3.5.6) THE PC THE CORE REALLY FETCHED. TWO REAL CAPTURES, TWO DIFFERENT VERSIONS (v3.4.64 bug #113 and v3.5.5),
+ * both read 0x02858E04 and 0x02872F24: an XIP address with bit 23 set, which no instruction of the image and no
+ * load in the tree ever writes. With that one bit cleared they land on real code (0x02058E04 = draw_graph+0xd8,
+ * 0x02072F24 = isr_timer5+2, resolved against the exact ELF of each release), so the value the report printed was
+ * the execution address with a flag in it, and the screen said "?" for a place it could have named. Reading it
+ * back is one mask: a record whose top half is the flag is still the XIP address underneath, and the region says
+ * so with a star instead of hiding it. The raw word stays in the record (cr_incident and the console print it), so
+ * nothing here loses evidence. */
+#define CR_PC_FLAG 0x00800000u
+static uint32_t cr_pc_norm(uint32_t pc)
+{
+    uint32_t v = pc & ~CR_PC_FLAG;
+    return (pc & CR_PC_FLAG) && fm1_addr_in_xip(v) ? v : pc;
+}
+static int cr_pc_flagged(uint32_t pc) { return cr_pc_norm(pc) != pc; }
+
 /* (v3.4.13) WHERE THE PC WAS, IN THE ONLY TERMS THIS FIRMWARE CAN PROVE: the XIP window the code runs from
  * (0x02000000..0x020FFFFF), the RAM code's window (0x01C00000..0x01C7FFFF), and anything else, said as it is.
  * A region name is not a symbol: without the matching ELF it does not say which function, and the report does
  * not pretend it does. */
 static const char *cr_pc_region(uint32_t pc)
 {
+    if (cr_pc_flagged(pc)) return "XIP*";   /* (v3.5.6) the flag bit was set: the address is the XIP one */
     if (fm1_addr_in_xip(pc)) return "XIP";
     if (fm1_addr_in_ram(pc)) return "RAM";
     if (pc >= 0x100u) return "?";
