@@ -480,12 +480,23 @@ def check(img, syms, dis, rt):
         if ms:
             addr_rt[ms.group(2)] = int(ms.group(1), 16)
 
-    def target_in_ram(ln):
+    def call_addr(ln):
+        """the target of a call as an address. This objdump writes `call -188 <fl_enter : 1c75148 >` for a
+        resolved symbol, so the address is read from the listing when it is there and from the symbols otherwise."""
         mc = call_re.search(ln)
         if not mc:
-            return False
-        tgt = mc.group(1).split("+")[0].strip()
-        a = int(tgt, 16) if re.match(r"^(0x)?[0-9a-fA-F]+$", tgt) else addr_rt.get(tgt)
+            return None
+        txt = mc.group(1)
+        ma = re.search(r":\s*([0-9a-fA-F]+)\s*$", txt)
+        if ma:
+            return int(ma.group(1), 16)
+        tgt = txt.split("+")[0].strip()
+        if re.match(r"^(0x)?[0-9a-fA-F]+$", tgt):
+            return int(tgt, 16)
+        return addr_rt.get(tgt)
+
+    def target_in_ram(ln):
+        a = call_addr(ln)
         return bool(a is not None and rt_lo and rt_hi and rt_lo <= a < rt_hi)
 
     rt_calls = [ln for ln in rt.splitlines()
@@ -498,25 +509,19 @@ def check(img, syms, dis, rt):
         # the two calls the design keeps, both after the record is stored: the core-1 check, which the guard in RAM
         # runs first, and the flash tail that finishes the report.
         allowed = {"fm1_core1_fault_c", "fm1_fault_tail"}
-        addr = {}
-        for ln in syms.splitlines():
-            ms = re.match(r"^([0-9a-f]+) .*\s(\S+)$", ln)
-            if ms:
-                addr[ms.group(2)] = int(ms.group(1), 16)
         bad = []
         fault_calls = 0
         for ln in rt.splitlines():
             if not re.search(r"\bcall\b", ln) or not in_fault(ln):
                 continue
             fault_calls += 1
-            mc = re.search(r"\bcall\s+-?\d+\s+<([^>]+)>", ln)
+            mc = call_re.search(ln)
             if not mc:              # a call the listing does not name: it cannot be proven to stay in the block
                 bad.append(ln)
                 continue
-            tgt = mc.group(1).split("+")[0].strip()
-            if tgt in allowed:
+            if mc.group(1).split("+")[0].split(":")[0].strip() in allowed:
                 continue
-            a = int(tgt, 16) if re.match(r"^(0x)?[0-9a-fA-F]+$", tgt) else addr.get(tgt)
+            a = call_addr(ln)
             if a is None or not (lo <= a < hi):
                 bad.append(ln)
         if bad:
