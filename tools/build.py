@@ -465,9 +465,33 @@ def check(img, syms, dis, rt):
     if not rt_insns:                # (v3.5.11) an empty listing is a broken gate, not a pass
         errors.append(".ram_text: the disassembly is empty, so the no-calls rule cannot run (the packed link's "
                       "section is NOLOAD: the listing has to come from the raw link, felucca_pass1.elf)")
-    rt_calls = [ln for ln in rt.splitlines() if re.search(r"\bcall\b", ln) and not in_fault(ln)]
+    # (v3.5.11) A CALL IS FINE WHEN BOTH ENDS ARE IN RAM. The rule said "no calls in .ram_text" and passed only
+    # because the listing was empty: the flash writer calls fl_enter and fl_exit, which are in the same section, and
+    # that is exactly what it must do. What is forbidden is a call that leaves the section -- into .text, which the
+    # fetch cannot reach with the flash off.
+    rs_lo = re.search(r"^([0-9a-f]+) .*\s_rt_start$", syms, re.M)
+    rs_hi = re.search(r"^([0-9a-f]+) .*\s_rt_end$", syms, re.M)
+    rt_lo = int(rs_lo.group(1), 16) if rs_lo else 0
+    rt_hi = int(rs_hi.group(1), 16) if rs_hi else 0
+    call_re = re.compile(r"\bcall\s+-?\d+\s+<([^>]+)>")
+    addr_rt = {}
+    for ln in syms.splitlines():
+        ms = re.match(r"^([0-9a-f]+) .*\s(\S+)$", ln)
+        if ms:
+            addr_rt[ms.group(2)] = int(ms.group(1), 16)
+
+    def target_in_ram(ln):
+        mc = call_re.search(ln)
+        if not mc:
+            return False
+        tgt = mc.group(1).split("+")[0].strip()
+        a = int(tgt, 16) if re.match(r"^(0x)?[0-9a-fA-F]+$", tgt) else addr_rt.get(tgt)
+        return bool(a is not None and rt_lo and rt_hi and rt_lo <= a < rt_hi)
+
+    rt_calls = [ln for ln in rt.splitlines()
+                if re.search(r"\bcall\b", ln) and not in_fault(ln) and not target_in_ram(ln)]
     if rt_calls:                    # RAM code runs with the flash off: no calls into XIP
-        errors.append(f".ram_text contains calls: {rt_calls[:3]}")
+        errors.append(f".ram_text calls out of RAM: {rt_calls[:3]}")
     elif rt_insns:
         # (v3.5.11) INSIDE THE BLOCK, EVERY CALL HAS TO BE NAMED. The block is exempt from the rule above, so a new
         # XIP dependency in the fault path -- a helper, a table reached through a call -- passed silently. These are

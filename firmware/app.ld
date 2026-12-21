@@ -49,7 +49,12 @@ MEMORY
      * .ram_text. The window gives that room back as reach, which is the budget the release was blocked on: the RAM
      * code's calls fell to 8 024 B of the 8 192 the loader needs. The floor build.py checks (2 048 B free) holds
      * because the move is what the removed copies pay for. */
-    RAMTEXT (rwx): ORIGIN = 0x01C75184, LENGTH = 0x167C   /* (v3.5.7) up 32 B and 32 B off the length, so the window
+    /* (v3.5.11) 256 B DOWN THE ORIGIN, 256 B UP THE LENGTH, THE GUARD BAND AT 0x01C76800 UNMOVED. The fault
+     * handler's record writer and its vector stubs live in .ram_text.fault (v3.5.10), and the 2 048 B headroom
+     * floor the build asks for came out 104 B short. Moving the start down takes those bytes from the pool, which
+     * keeps 13 728 B of its 8 192 B floor, and costs the call window 256 B of reach (8 960 -> 8 704, still above
+     * the 8 192 the loader needs). No floor and no guard band moved. */
+    RAMTEXT (rwx): ORIGIN = 0x01C75084, LENGTH = 0x177C   /* (v3.5.7) up 32 B and 32 B off the length, so the window
                                                            * ends where it ended (0x01C76800) and `reach` gains the
                                                            * 32 B: the target build of 9a224d4e measured 8 176 of
                                                            * 8 192, 16 B short, with .ram_text at 3 484 of 5 788,
