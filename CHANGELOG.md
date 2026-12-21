@@ -12,6 +12,12 @@ Ahora los nombres del banco los lee `graph_bank_refresh()`, llamado desde el buc
 el dibujo solo mira su cache (cuatro bits + cuatro nombres). `tests/render_flash_test.py` falla si cualquier funcion de
 dibujo vuelve a tocar el driver o el scratch.
 
+EL COSTO SE DECLARA CONTRA EL SNAPSHOT. `host tests` del primer intento quedo rojo en `xip_gate`: `.text` +208 B y
+`.ram_text` +216 B contra `tests/xip_snapshot.json` (la guarda del crash que 4494b944 metio inline en RAM y la cache
+del banco). `tools/xip_audit.py --save tests/xip_snapshot.json` con el ELF del `target build` de este commit deja el
+`.text` en 577 212 B y la seccion en 3 684 B; `xip_gate` dice: XIP 580 140 de 584 306, libre 4 166 B, suelo 2 304
+(+1 862) e ideal 4 096 (+70). Ningun cap se movio.
+
 LAS IMAGENES SON LAS DE ESTE CODIGO. `tools/generate_screenshots.py` regenero `assets/screenshots` (39 capturas) y
 `assets/ui-art/art` (20 laminas) desde el mismo `tests/ui_render.c` que corre el host, `tools/make_banner.py` el
 banner y las tres del portal, y `tools/fw_shots.py` las once laminas del portal desde los renders de este commit.
