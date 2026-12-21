@@ -95,11 +95,17 @@ def main():
                 fails.append("fm1_fault_c: %s is written after the first call out (fm1_fault_tail)" % field)
 
     # 5. a second crash keeps the first record
-    guard = body.find("if (in_fault++)")
-    if guard < 0:
+    # (v3.5.11) the guard is read and plain-stored before the first call, not incremented after it: a fault
+    # inside the core-1 helper used to find the flag clear and run it again
+    guard = body.find("if (in_fault)")
+    armed = body.find("in_fault = 1u")
+    first_call = body.find("fm1_core1_fault_c(")
+    if guard < 0 or armed < 0:
         fails.append("fm1_fault_c: the in_fault guard is gone")
     elif first_store >= 0 and guard > first_store:
         fails.append("fm1_fault_c: the record is touched before the in_fault guard")
+    elif first_call >= 0 and not (guard < armed < first_call):
+        fails.append("fm1_fault_c: the guard is not armed before the first call out")
 
     for f in fails:
         print("FAIL  " + f)

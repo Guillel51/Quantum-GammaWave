@@ -150,6 +150,7 @@
 #include "ui_homeviews.c"      /* (3.0) HOME's OVERVIEW and SYSTEM (ui_draw.c and ui_graph.c call them) */
 #include "deco.c"             /* (FASE 5 visual) engine icon bevel, page header and gauge marks, shared */
 #include "ui_graph.c"
+#include "seq_grid.c"          /* (v3.5.11) PATTERN's step grid: the sequencer's own bytes */
 #include "ui_draw.c"
 #include "ui_menu.c"
 #include "ui_input.c"

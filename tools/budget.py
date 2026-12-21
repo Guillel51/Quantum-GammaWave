@@ -68,7 +68,7 @@ DEF_ONE = "(?m)^[^;{}\\n]{0,90}?(?<![A-Za-z0-9_])%s\\s*\\([^;{}]*\\)[^;{}]{0,80}
 TYPE_ONLY = re.compile(r"[A-Za-z_][\w \t*]*$")
 MODULES = [("engines", ("eng_",)), ("voice + mod", ("voice.c", "mod.c", "drumx_voice.c")),
            ("fx + slicer", ("fx.c", "slicer.c", "click.c", "pfx.c")),
-           ("graph + sequencer", ("seq.c", "song_chain.c", "song_play.c", "motion.c", "fugue.c", "gen")),
+           ("graph + sequencer", ("seq.c", "seq_grid.c", "song_chain.c", "song_play.c", "motion.c", "fugue.c", "gen")),
            ("graph (the pages)", ("ui_graph.c", "ui_tech.c", "ui_being.c", "ui_homeviews.c", "ui_dxb", "ui_dx.c",
                                  "ui_fm6op.c", "ui_fxb.c", "ui_scl.c", "ui_seqtools.c")),
            ("ui (the rest)", ("ui", "editor", "icons.c", "gfx.c", "lcd.c", "announce.c", "favorites.c", "menu_items.c")),

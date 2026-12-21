@@ -352,7 +352,13 @@ def build_app():
                                ("common/bin/objcopy", "-O", "binary", "-j", ".hot_text", elf, OUT / "hottext.bin"),
                                ("common/bin/objdump", "-t", elf),
                                ("common/bin/objdump", "-d", elf),
-                               ("common/bin/objdump", "-d", "-j", ".ram_text", elf))
+                               # (v3.5.11) THE RAM CODE IS READ FROM THE RAW LINK. In the packed link .ram_text is
+                               # NOLOAD (its bytes travel inside .boot_blob), so objdump over felucca.elf prints an
+                               # empty listing and the "RAM makes no calls" rule below had nothing to read: it
+                               # reported "0 insns" and passed. Pass 1's ELF is the same source, same objects, with
+                               # the section carrying its bytes, so the rule measures the code crt0 copies.
+                               ("common/bin/objdump", "-d", "-j", ".ram_text",
+                                rt_elf))
     (OUT / "felucca.dis").write_text(dis)
     (OUT / "felucca.syms").write_text(syms)          # (1.2.6) for tools/engine_size.py: the sizes, without the toolchain
 
@@ -399,6 +405,9 @@ def bootpack(app, ref):
     the build.
     """
     elf = OUT / "felucca.elf"
+    rt_elf = (OUT / "felucca_pass1.elf") if os.environ.get("FELUCCA_BOOT_LZ4") == "1" else elf
+    if not rt_elf.exists():
+        rt_elf = elf
     # the reference has to be a COPY, not a path: pass 2 relinks felucca.elf, and a path that still points at it
     # would compare the packed image with itself (measured: the first attempt reported both sections DIFFERS while
     # the sizes matched exactly, which is what reading a NOLOAD section through its file offset looks like)
@@ -449,13 +458,45 @@ def check(img, syms, dis, rt):
         mm = LINE.match(ln)
         return bool(lo and hi and mm and lo <= int(mm.group(1), 16) < hi)
 
+    rt_insns = [ln for ln in rt.splitlines() if LINE.match(ln)]
+    if not rt_insns:                # (v3.5.11) an empty listing is a broken gate, not a pass
+        errors.append(".ram_text: the disassembly is empty, so the no-calls rule cannot run (the packed link's "
+                      "section is NOLOAD: the listing has to come from the raw link, felucca_pass1.elf)")
     rt_calls = [ln for ln in rt.splitlines() if re.search(r"\bcall\b", ln) and not in_fault(ln)]
     if rt_calls:                    # RAM code runs with the flash off: no calls into XIP
         errors.append(f".ram_text contains calls: {rt_calls[:3]}")
-    else:
-        fault_calls = len([ln for ln in rt.splitlines() if re.search(r"\bcall\b", ln)])
-        notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls "
-                     f"outside .ram_text.fault ({fault_calls} in it, after the record)")
+    elif rt_insns:
+        # (v3.5.11) INSIDE THE BLOCK, EVERY CALL HAS TO BE NAMED. The block is exempt from the rule above, so a new
+        # XIP dependency in the fault path -- a helper, a table reached through a call -- passed silently. These are
+        # the two calls the design keeps, both after the record is stored: the core-1 check, which the guard in RAM
+        # runs first, and the flash tail that finishes the report.
+        allowed = {"fm1_core1_fault_c", "fm1_fault_tail"}
+        addr = {}
+        for ln in syms.splitlines():
+            ms = re.match(r"^([0-9a-f]+) .*\s(\S+)$", ln)
+            if ms:
+                addr[ms.group(2)] = int(ms.group(1), 16)
+        bad = []
+        fault_calls = 0
+        for ln in rt.splitlines():
+            if not re.search(r"\bcall\b", ln) or not in_fault(ln):
+                continue
+            fault_calls += 1
+            mc = re.search(r"\bcall\s+-?\d+\s+<([^>]+)>", ln)
+            if not mc:              # a call the listing does not name: it cannot be proven to stay in the block
+                bad.append(ln)
+                continue
+            tgt = mc.group(1).split("+")[0].strip()
+            if tgt in allowed:
+                continue
+            a = int(tgt, 16) if re.match(r"^(0x)?[0-9a-fA-F]+$", tgt) else addr.get(tgt)
+            if a is None or not (lo <= a < hi):
+                bad.append(ln)
+        if bad:
+            errors.append(f".ram_text.fault calls out of the block: {bad[:3]}")
+        else:
+            notes.append(f".ram_text: {len(rt_insns)} insns from the raw link, no calls outside .ram_text.fault, "
+                         f"{fault_calls} in it and all of them named")
     for ln in dis.splitlines():     # nothing may call or load an address in the chip ROM
         mm = LINE.match(ln)
         if not mm:

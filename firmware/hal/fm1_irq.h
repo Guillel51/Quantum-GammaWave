@@ -152,13 +152,12 @@ uint32_t cr_trace_scan(uint32_t *out, uint32_t n, const uint32_t *sp, uint32_t w
 FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
 {
     static volatile uint32_t in_fault;
-    uint32_t i, count, early;
-    if (fm1_core1_fault_c(f))
-        return;
-    count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0;
-    early = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.early : 0;
-    fm1_irq_off();
-    if (in_fault++) {                         /* fault while reporting: KEEP the first record (already
+    uint32_t count;
+    /* (v3.5.11) THE GUARD IS THE FIRST THING THE VECTOR DOES, BEFORE ANY CALL. It used to sit after the core-1
+     * helper and after fm1_irq_off(): if that helper faulted (XIP off, and it is the one call out that runs
+     * before the record), the vector re-entered with the flag still clear and ran it again. Now the flag is
+     * set in RAM before the first call, so a fault inside it stops at the guard instead of looping. */
+    if (in_fault) {                           /* fault while reporting: KEEP the first record (already
                                                * written and logged), mark it nested, request the core reset
                                                * and stop here: falling through overwrote the first fault. */
         fm1_crash.nested = 1u;
@@ -166,6 +165,13 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
         for (;;)
             ;
     }
+    in_fault = 1u;
+    if (fm1_core1_fault_c(f)) {               /* the other core's fault: handled there, core 0 resumes */
+        in_fault = 0u;
+        return;
+    }
+    count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;
+    fm1_irq_off();
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;
     fm1_crash.vec = f[19] == (uint32_t)(uintptr_t)fm1_fatal_stubs + 6u ? 1u : 0x7Fu;   /* (v3.5.8) two stubs */
