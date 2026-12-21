@@ -42,6 +42,12 @@
 #define UI_NO_FORK 1       /* no fork/pipe/waitpid in llvm-mingw's UCRT: two sessions say so */
 #endif
 #define main hostsim_main
+/* (v3.5.11) THE GRAPH BREADCRUMB'S WRITER, FOR THE HOST. On the unit it is main.c's pair over felucca_dbg
+ * (audio.c), and this test links neither file; what the drawing path needs is the store, and the record reads it
+ * on the unit only. */
+static uint32_t host_dbg_gx;
+void fm1_dbg_gx_set(uint32_t v) { host_dbg_gx = v; }
+
 #include "hostsim.c"
 #undef main
 
@@ -227,6 +233,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
 #include "../firmware/src/ui_seqtools.c"
 #include "../firmware/src/ui_homeviews.c"
 #include "../firmware/src/ui_graph.c"
+#include "../firmware/src/seq_grid.c"      /* (v3.5.11) PATTERN's step grid: the sequencer's own file */
 #include "../firmware/src/ui_draw.c"
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
