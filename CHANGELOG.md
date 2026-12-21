@@ -1,3 +1,39 @@
+## v3.5.13 — la pagina PROJECT ya no lee el flash dentro del dibujo
+
+CASO A: LA PAGINA DEL PROYECTO YA NO LEE EL FLASH DENTRO DEL DIBUJO. El registro de la captura dice PAGE 68
+(PROJECT, graph SLOTS) y un PC en draw_graph. Esa pagina era la unica que llamaba a `project_name()` desde dentro del
+frame: `graph_signature()` -> `graph_project_used()` -> `project_name()` -> `proj_import()`, o sea una lectura del SPI
+NOR con XIP apagado en medio del render, y ademas escribia `proj_scratch` debajo de cualquier guardado en vuelo. Las
+cuatro lineas que comparten bit 23 en las dos capturas no las escribe ninguna instruccion del arbol: el bit lo pone el
+marco de excepcion, y la direccion de abajo es la real, dentro de draw_graph. Un fallo dentro de esa ventana se reporta
+en la direccion del llamador, que es exactamente la forma del caso A.
+
+Ahora los nombres del banco los lee `graph_bank_refresh()`, llamado desde el bucle principal antes de `ui_draw()`, y
+el dibujo solo mira su cache (cuatro bits + cuatro nombres). `tests/render_flash_test.py` falla si cualquier funcion de
+dibujo vuelve a tocar el driver o el scratch.
+
+LAS IMAGENES SON LAS DE ESTE CODIGO. `tools/generate_screenshots.py` regenero `assets/screenshots` (39 capturas) y
+`assets/ui-art/art` (20 laminas) desde el mismo `tests/ui_render.c` que corre el host, `tools/make_banner.py` el
+banner y las tres del portal, y `tools/fw_shots.py` las once laminas del portal desde los renders de este commit.
+`web/site/assets` y `site/assets` quedan byte a byte iguales entre si. Las carpetas `docs/` de capturas por fase no se
+tocan: son el registro de su fecha.
+
+## v3.5.12 — una sola mascara de interrupciones, y la ventana XIP rechaza a un nucleo 1 ocupado
+
+UNA SOLA MASCARA DE INTERRUPCIONES, Y AHORA CUENTA SU ANIDAMIENTO. Habia tres formas de apagarlas: `fm1_irq_off()`/
+`fm1_irq_on()` (cli/sti sueltos), `irq_save()`/`irq_restore()` de `hal/fm1_flash.h` (contador propio) y el par de
+motion/morph, que devolvia el registro `icfg` entero. Dos de ellas se anidaban dentro de la tercera y la interna
+volvia a encender lo que la externa habia apagado: una lectura de flash dentro de la seccion de una carga de project
+traia la ISR de audio de vuelta en medio de un sonido a medio publicar. Ahora hay un solo contador (`fm1_irq_depth`,
+RAM, en `hal/fm1_irq.h`), solo la capa mas externa ejecuta `cli`/`sti`, y `irq_save`/`irq_restore` son ese par. El
+loader, que compila el header del flash sin el HAL, conserva su rama propia. `tests/irq_guard_test.py` fija el
+contrato y ademas falla si aparece un `return`/`goto` dentro de una seccion IRQ-off en todo el arbol.
+
+LA VENTANA XIP RECHAZA A UN NUCLEO 1 OCUPADO. `fl_enter()` apaga SFC_CON; un trabajo del nucleo 1 en vuelo busca su
+instruccion en la imagen y falla en el fetch. El argumento de que "no puede pasar" era valido para el camino del
+bloque, no para una llamada de flash desde una ISR anidada dentro de el. Ahora la ventana lee el buzon (inline, RAM)
+antes de apagar XIP y devuelve -6 sin tocar SFC_CON.
+
 ## v3.5.11 — el registro en RAM, el informe en flash; la grilla del delay vuelve
 
 EL HANDLER GUARDA EL REGISTRO Y NADA MAS. `fm1_fault_c` escribia el registro y despues seguia dentro del mismo bloque
@@ -27,32 +63,6 @@ palabra por palabra. La misma prueba recorre la palabra del breadcrumb (`cr_gx_p
 y comprueba los limites de indice: pagina fuera de la tabla, motor 12..15 (el campo tiene cuatro bits y hay doce
 motores) y grafico fuera del enum responden `CR_ID_UNKNOWN` en lugar de un numero que no nombra nada. La pantalla
 roja imprime `?` en esos tres casos.
-
-UNA SOLA MASCARA DE INTERRUPCIONES, Y AHORA CUENTA SU ANIDAMIENTO. Habia tres formas de apagarlas: `fm1_irq_off()`/
-`fm1_irq_on()` (cli/sti sueltos), `irq_save()`/`irq_restore()` de `hal/fm1_flash.h` (contador propio) y el par de
-motion/morph, que devolvia el registro `icfg` entero. Dos de ellas se anidaban dentro de la tercera y la interna
-volvia a encender lo que la externa habia apagado: una lectura de flash dentro de la seccion de una carga de project
-traia la ISR de audio de vuelta en medio de un sonido a medio publicar. Ahora hay un solo contador (`fm1_irq_depth`,
-RAM, en `hal/fm1_irq.h`), solo la capa mas externa ejecuta `cli`/`sti`, y `irq_save`/`irq_restore` son ese par. El
-loader, que compila el header del flash sin el HAL, conserva su rama propia. `tests/irq_guard_test.py` fija el
-contrato y ademas falla si aparece un `return`/`goto` dentro de una seccion IRQ-off en todo el arbol.
-
-LA VENTANA XIP RECHAZA A UN NUCLEO 1 OCUPADO. `fl_enter()` apaga SFC_CON; un trabajo del nucleo 1 en vuelo busca su
-instruccion en la imagen y falla en el fetch. El argumento de que "no puede pasar" era valido para el camino del
-bloque, no para una llamada de flash desde una ISR anidada dentro de el. Ahora la ventana lee el buzon (inline, RAM)
-antes de apagar XIP y devuelve -6 sin tocar SFC_CON.
-
-CASO A: LA PAGINA DEL PROYECTO YA NO LEE EL FLASH DENTRO DEL DIBUJO. El registro de la captura dice PAGE 68
-(PROJECT, graph SLOTS) y un PC en draw_graph. Esa pagina era la unica que llamaba a `project_name()` desde dentro del
-frame: `graph_signature()` -> `graph_project_used()` -> `project_name()` -> `proj_import()`, o sea una lectura del SPI
-NOR con XIP apagado en medio del render, y ademas escribia `proj_scratch` debajo de cualquier guardado en vuelo. Las
-cuatro lineas que comparten bit 23 en las dos capturas no las escribe ninguna instruccion del arbol: el bit lo pone el
-marco de excepcion, y la direccion de abajo es la real, dentro de draw_graph. Un fallo dentro de esa ventana se reporta
-en la direccion del llamador, que es exactamente la forma del caso A.
-
-Ahora los nombres del banco los lee `graph_bank_refresh()`, llamado desde el bucle principal antes de `ui_draw()`, y
-el dibujo solo mira su cache (cuatro bits + cuatro nombres). `tests/render_flash_test.py` falla si cualquier funcion de
-dibujo vuelve a tocar el driver o el scratch.
 
 PENDIENTES DE HERRAMIENTA. `tools/size_fns.py` listaba `ui_organic.c`, un archivo que el barrido de codigo muerto
 habia borrado: con `FELUCCA_SIZE=1` el build se caia antes de compilar. `margin_gate` declara el costo real del
