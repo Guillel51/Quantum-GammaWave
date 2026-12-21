@@ -496,10 +496,7 @@ static uint32_t menu_split(uint32_t n)
     return (uint32_t)(s < 240 - 124 ? 240 - 124 : s);
 }
 static void confirm_open(uint32_t kind, uint32_t trk);   /* (0.6.58) INIT SYSTEM: ui_input.c */
-/* (v3.5.7) BUILT FOR SIZE, NOT FOR SPEED. The menu is drawn while it is up and nowhere else; it is not in the
- * audio block nor in a playing page's redraw, so the compiler may trade its code size for instructions here and
- * every EDIT addition that needs XIP finds a little more. The frame does not move: same calls, same order. */
-static __attribute__((noinline, minsize)) void draw_menu(void)
+static __attribute__((noinline)) void draw_menu(void)
 {
     static const khint_t KEYS[2][3] = {{{KC_ALGO, "TAB"}, {KC_PRESETS, "ROW"}, {KC_OCTPM, "VALUE"}},
                                        {{KC_ALGO, "TAB"}, {KC_PRESETS, "ROW"}, {KC_OCTUP, "OPEN"}}};
