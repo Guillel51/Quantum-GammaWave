@@ -79,7 +79,14 @@ runs:
         TC: ${{ steps.dirs.outputs.toolchain }}
       run: |
         set -euo pipefail
-        tools/get_toolchain.sh "$TC"
+        # (v3.5.6) A DOWNLOAD THAT FAILS ONCE MUST NOT FAIL THE BUILD. The SDK half of this action has retried in
+        # five backoffs since 2026-12-10; the toolchain half called the script once, so one dropped connection to
+        # the mirror turned a whole target run red -- and the red then read like a firmware defect. Same shape as
+        # the retry below: a verified toolchain already on disk costs nothing (the script returns it), so the
+        # extra attempts can only help. The pin is not relaxed: the --check step after this one still refuses
+        # bytes that do not match tools/toolchain.sha256.
+        retry_tc() { for d in 0 5 15 30; do sleep "$d"; tools/get_toolchain.sh "$TC" && return 0; done; return 1; }
+        retry_tc || { echo "::error::could not fetch the pi32v2 toolchain (4 attempts)"; exit 1; }
         "$TC/toolchain/pi32v2/bin/clang" --version | head -3
         cat "$TC/toolchain.stamp" 2>/dev/null || echo "::warning::no toolchain stamp (not from tools/get_toolchain.sh)"
 

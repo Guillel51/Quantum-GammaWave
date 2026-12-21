@@ -256,6 +256,7 @@ run "evidence index: docs/EVIDENCE.md is exactly what docs/VALIDATION_MATRIX.md 
 # A preset carries six more values; a seventh is dropped by the compiler in silence (AURORA DRIFT named an
 # aftertouch its matrix never got, 1.5.19 to 1.12.11). The tables are read, so the count is a test.
 run "factory presets: every x[] fits its six slots" python3 tests/preset_slots_test.py
+run "XIP off: every SFC entry point runs with interrupts masked" python3 tests/xip_off_test.py
 
 # (FASE 5/8) THE LEVELS, NOT ONLY AT C4 AND VELOCITY 100. tests/preset_levels was a measurement nobody ran in
 # this suite: one note, one velocity, one second and a half, and a sound could be silent at the bottom of the
