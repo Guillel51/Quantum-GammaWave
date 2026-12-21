@@ -57,7 +57,8 @@ def main():
         print("crash stability: fault record does not pack the diagnostics")
         bad += 1
 
-    # Record stays 92 bytes (NOINIT is exact); packed fields decode in crash_info.h.
+    # Record is 24 words / 96 B (NOINIT is exact; the graph breadcrumb added the last word); the packed
+    # fields decode in crash_info.h.
     if "uint32_t magic, count, vec, pc, rets, emu, dbg, sp, psr, icfg, uptime_ms;" not in crash_h:
         print("crash stability: crash record fields changed shape; check NOINIT")
         bad += 1

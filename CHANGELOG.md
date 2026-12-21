@@ -12,6 +12,10 @@ Ahora los nombres del banco los lee `graph_bank_refresh()`, llamado desde el buc
 el dibujo solo mira su cache (cuatro bits + cuatro nombres). `tests/render_flash_test.py` falla si cualquier funcion de
 dibujo vuelve a tocar el driver o el scratch.
 
+EL REGISTRO SON 24 PALABRAS, Y LA PRUEBA LO DICE. `crash_report_test.c` afirmaba 92 B y el registro mide 96 desde
+v3.5.11 (la palabra `gx` del breadcrumb): el host estaba rojo por un numero escrito a mano, no por el layout. Ahora
+comprueba las dos cosas que importan, 24 palabras y 96 B, y la nota de `crash_stability_test.py` dice lo mismo.
+
 EL COSTO SE DECLARA CONTRA EL SNAPSHOT. `host tests` del primer intento quedo rojo en `xip_gate`: `.text` +208 B y
 `.ram_text` +216 B contra `tests/xip_snapshot.json` (la guarda del crash que 4494b944 metio inline en RAM y la cache
 del banco). `tools/xip_audit.py --save tests/xip_snapshot.json` con el ELF del `target build` de este commit deja el
