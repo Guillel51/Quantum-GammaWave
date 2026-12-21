@@ -48,6 +48,24 @@ static __attribute__((noinline)) void pg_head(const char *ttl, const char *val, 
     cv_text_r(226, 3, &AF_S, val, vc, T_SURF);      /* every caller passes a string; an empty one draws nothing */
 }
 
+/* (v3.5.7) A BAR THAT MOVES GETS A GRADIENT, IN FOUR-PIXEL STEPS. Three pages drew a moving bar as one flat
+ * rect: DIST's TONE / LEVEL bar and MASTER EQ's boost and cut. Eleven ux_mix calls and no table: the bar is
+ * painted in 4 px slices from the dim end to the lit one, which is the cheapest gradient this panel has
+ * (drawing it a column at a time would be eighty rects for a difference nobody sees at 240 px). `rev` puts the
+ * lit end on the left, which is how a cut reads: the further from 0 dB, the brighter. */
+static __attribute__((noinline)) void ux_gradbar(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t rev)
+{
+    int32_t i, n = w > 1 ? w - 1 : 1;
+    uint16_t lo = ux_mix(c, T_BG, 62);
+    if (w <= 0 || h <= 0)
+        return;
+    for (i = 0; i < w; i += 4) {
+        int32_t len = w - i < 4 ? w - i : 4;
+        int32_t k = i * 255 / n;
+        cv_rect(x + i, y, len, h, ux_mix(lo, c, rev ? 255 - k : k));
+    }
+}
+
 /* (FASE 5 visual 2026-12-15) The MIN and MAX marks of a card's knob gauge: two 1 px ticks at its two ends. */
 static __attribute__((noinline)) void ux_gauge_marks(int32_t y, int32_t gw)
 {

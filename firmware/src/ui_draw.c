@@ -1880,7 +1880,8 @@ static void spl_cloud(uint32_t prog, int32_t cx, int32_t cy, int32_t rx, int32_t
 }
 static uint32_t spl_ms = SPL_WRITE;                  /* (FASE 5) the last ms the art was written at, so a whole
                                                      * draw (draw_splash) and the boot's own frame agree */
-static void splash_sig(uint32_t prog, uint32_t ms)
+/* (v3.5.7) the splash is drawn once at boot: built for size, like the menu (see ui_menu.c draw_menu). */
+static __attribute__((minsize)) void splash_sig(uint32_t prog, uint32_t ms)
 {
     int mono = ux.mono || settings.palette == UI_BW_INDEX;
     uint16_t card = mono ? T_BG : T_SURF, rule = mono ? T_TEXT : T_THEME;

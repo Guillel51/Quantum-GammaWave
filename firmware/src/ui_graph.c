@@ -1914,10 +1914,10 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
                 int32_t c = 34;                        /* the centre: 0 dB */
                 str_cpy(vb, N_EQMODE[em], sizeof vb);
                 cv_text_on(MX3[0] + 4, 94, &AF_S, vb, T_THEME, ux_ground_at(11, 37, 10, 45));
-                if (bar[0] >= c)
-                    cv_rect(MX3[0] + 4 + c, 110, bar[0] - c, 5, T_THEME);   /* boost: centre -> right */
-                else
-                    cv_rect(MX3[0] + 4 + bar[0], 110, c - bar[0], 5, T_THEME);   /* cut: left -> centre */
+                if (bar[0] >= c)                          /* boost: centre -> right, dim at the centre */
+                    ux_gradbar(MX3[0] + 4 + c, 110, bar[0] - c, 5, T_THEME, 0);
+                else                                      /* cut: left -> centre, lit at the far end */
+                    ux_gradbar(MX3[0] + 4 + bar[0], 110, c - bar[0], 5, T_THEME, 1);
                 cv_rect(MX3[0] + 4 + bar[0], 108, 4, 9, T_ACCENT);   /* where the gain sits */
             } else {
                 cv_text_on(MX3[0] + 4, 94, &AF_S, "BYP", T_DIM, ux_ground_at(11, 37, 10, 45));

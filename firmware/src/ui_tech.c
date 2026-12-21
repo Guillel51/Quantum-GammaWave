@@ -360,7 +360,13 @@ static void tech_dist(const track_t *t)
     fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, 23, (int32_t)clamp(en * 3, 0, 255));   /* (FASE 6) the model */
     {   /* the tone: a low-pass's response, its corner from TONE and DRIVE (fx.c track_dist k) */
         int32_t k = clamp(32000 - d * 95 + tone * 300, 2500, 32767), fx = 140, fw = 82, fc = fx + 8 + (k - 2500) * (fw - 34) / 30267, f;
-        cv_rect(fx + ((tone + 64) * fw >> 8), y0 + 6, ((int32_t)t->p[P_LEVEL] * fw >> 8), 4, T_THEME);
+        {   /* (v3.5.7) IT STOPS AT THE PANEL AND IT HAS A GRADIENT. With TONE at +100 % and LEVEL high the bar
+             * started at 222 and ran 82 px more, past the panel's edge; it is clamped to its own track now. */
+            int32_t bx = fx + ((tone + 64) * fw >> 8), bw = ((int32_t)t->p[P_LEVEL] * fw >> 8), bwid = fx + fw - bx;
+            if (bw > bwid)
+                bw = bwid > 0 ? bwid : 0;
+            ux_gradbar(bx, y0 + 6, bw, 4, T_THEME, 0);
+        }
         tk_axes(fx, y0 + 30, fx + fw, y0 + s);
         py = y0 + 34;
         for (f = 0; f <= fw; f++) {

@@ -2355,6 +2355,9 @@ static int shot_main(int argc, char **argv)
         else if (!strcmp(argv[k], "TYPE")) song.g[G_RTYPE] = (int16_t)v;
         else if (!strcmp(argv[k], "ENG")) TSEL->eng_req = (uint8_t)v;
         else if (!strcmp(argv[k], "PHASE")) TSEL->p[P_LRTRG] = (int16_t)v;   /* WAVETABLE's law: 0 SINE .. 3 X2 */
+        else if (!strcmp(argv[k], "TONE")) TSEL->p[P_DTONE] = (int16_t)v;     /* DIST's tone: -64 .. 63 */
+        else if (!strcmp(argv[k], "DRIVE")) TSEL->p[P_DIST] = (int16_t)v;     /* DIST's drive */
+        else if (!strcmp(argv[k], "LEVEL")) TSEL->p[P_LEVEL] = (int16_t)v;     /* the track's level */
     }
     ui.force = 1;                       /* (v3.5.7) the second pass must redraw: without this the UI answers
                                          * "nothing changed" and the frame kept the first draw's values */
