@@ -195,11 +195,12 @@ falla si aparece un tercer escritor, o si los dos dejan de escribir el registro.
 
 Sin unidad física: nada de esto se probó en hardware. Los tests nuevos son de fuente y corren en `host tests`.
 
-### Cierre del pendiente 1 (v3.5.8): la cadena del crash a `.ram_text`
+### Pendiente 1, intento y limite (v3.5.8): por que la cadena del crash no puede ir a `.ram_text`
 
-Los dos stubs (`fm1_fatal_stubs`, 128 × 6 B), `fm1_fatal_common` y `fm1_fault_c` pasan a `.ram_text`. Con XIP
-apagado el vector ya se puede atender: el registro se completa hasta `dbg` sin tocar la imagen y recién después
-llama a `fm1_dbg_pack`; si esa llamada vuelve a fallar, `in_fault` ya está puesto, el registro queda en `.noinit`
-y el próximo arranque lo informa en vez de un reinicio mudo. Lo que sigue en la imagen (`fm1_dbg_pack`,
-`cr_trace_scan`, la pantalla) no se movió: en esa ventana esos campos quedan sin llenar y se dice así.
-`tests/vec_frame_test.py` fija las dos secciones y el atributo de `fm1_fault_c`.
+Se movieron `fm1_fatal_stubs`, `fm1_fatal_common` y `fm1_fault_c` a `.ram_text` y el `target build` del commit lo
+rechazo: `tools/build.py` falla con `.ram_text contains calls` y el desensamblado de `fm1_fatal_common` empieza con
+`call fm1_fatal_common`. La regla no es burocracia: el codigo de RAM no puede depender de la imagen, y este camino
+tiene que llamar a la pantalla del crash, que vive en la imagen. Con las dos condiciones a la vez hace falta una
+seccion propia (`.ram_fault`), copiada al arranque como `.ram_text` y excluida de la regla de "sin llamadas", con
+la garantia de que el registro se escribe **antes** de la primera llamada. Ese es el proximo trabajo; el arbol queda
+con la cadena en `.text` (como estaba), los tests nuevos y este limite escrito. No se declara resuelto.
