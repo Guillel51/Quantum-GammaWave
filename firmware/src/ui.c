@@ -2284,20 +2284,32 @@ static __attribute__((noinline)) void graph_voice(const track_t *t, uint16_t c)
      * 114, so QUANTUM showed a strip of page under it on the left and below; it now covers the canvas edge to edge. */
     ux_ground_ramp(0, 0, 240, (int32_t)graph_h(), 7, T_SURF, ux_mix(c, T_BG, 84), 100);
     cv_rect(x0 - 6, base + 1, 232, 1, ux_mix(T_BG, T_TEXT, 34));
+    /* (v3.5.7) THE SPECTRUM STANDS OFF ITS FLOOR. A dim copy of the same curve, three rows up and two columns
+     * right, is drawn first: the peaks then read as a surface with thickness instead of a flat fill, the same
+     * relief the filter wall and the towers use. It is the same voice_env() the DSP's formants feed, so the back
+     * copy moves with SHIFT, Q, NASAL and F3+ exactly as the front one does. */
+    gw_plot(voice_env, &v[0], voice_env, &v[1], x0 + 2, w, base - 3, 128, base - 3, ux_mix(T_BG, c, 26),
+            ux_mix(T_BG, c, 12), 0);
     gw_plot(voice_env, &v[0], voice_env, &v[1], x0, w, base, 128, base, c,
             ux_mix(T_SURF, c, 55), ux_mix(T_SURF, T_ACCENT, 28 + talk / 2));
     {   /* (FASE 6/7) THE VOWEL PLANE: F2 across, F1 up. formant_show() places the five vowels the knob walks;
          * the solid point is VOWEL, the accent point VOWEL2, and the dots between them are the transition TALK
          * mixes. SHIFT and NASAL move the live points with the engine's own factors. */
         int32_t mx = 176, my = 26, mw = 52, mh = 76, i2;
-        cv_rect(mx, my, mw, 1, T_GRID);
-        cv_rect(mx, my, 1, mh, T_GRID);
+        /* (v3.5.7) THE PLANE IS A BOX, NOT TWO FAINT LINES. Its axes were T_GRID on a dark bed and the five
+         * vowels were 2 px dots in T_MID: on the panel the plane was almost invisible, so the page read as a
+         * spectrum with an empty right half. The frame is now the text colour at 55 % on the two axes that
+         * carry the reading (F2 across, F1 up) and 30 % on the two that close it, and the vowels are brighter. */
+        cv_rect(mx, my, mw, 1, ux_mix(T_BG, T_TEXT, 55));
+        cv_rect(mx, my, 1, mh, ux_mix(T_BG, T_TEXT, 55));
+        cv_rect(mx, my + mh, mw + 1, 1, ux_mix(T_BG, T_TEXT, 30));
+        cv_rect(mx + mw, my, 1, mh, ux_mix(T_BG, T_TEXT, 30));
         for (i2 = 0; i2 < 5; i2++) {
             int32_t qa[3], qb[3], px, py;
             formant_show(i2 * 32 << 8, qa, qb);
             px = mx + clamp((qa[1] / 16 - 600) * mw / 2000, 0, mw);
             py = my + mh - clamp((qa[0] / 16 - 200) * mh / 800, 0, mh);
-            cv_rect(px, py, 2, 2, T_MID);
+            cv_rect(px, py, 2, 2, ux_mix(T_BG, T_TEXT, 62));
         }
         {
             int32_t p1x = mx + clamp((v[0].f[1] - 600) * mw / 2000, 0, mw);
