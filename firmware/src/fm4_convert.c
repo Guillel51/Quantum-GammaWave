@@ -173,34 +173,26 @@ static uint32_t fm4_fall(int32_t t, int32_t drop)
         return drop == FM4_MUTE ? fm4_rate(t * 100 / 664) : 99u;
     return fm4_rate(t * 111 / drop);                   /* (exponential: most of the way at t / 2.3) */
 }
-/* the EG level (0..99) `ms` microsteps below level 99 (msfa: (scaleout(L) >> 1) << 6) */
-static uint32_t fm4_level(int32_t ms)
+/* THE LEVEL THAT IS NEAREST, ONCE. fm4_level (the EG, msfa's (scaleout(L) >> 1) << 6 below 4032) and
+ * fm4_outlevel (the output, scaleout(OL) << 5 below 4064) were the same hundred-step search written twice, and the
+ * disassembly carried both loops (176 B of the image shared by them). `eg` is the two differences: the shift that
+ * drops the low bit and the constant. noinline keeps one body in the image instead of one per caller. */
+static __attribute__((noinline)) uint32_t fm4_lvl(int32_t ms, int eg)
 {
     uint32_t l, best = 0;
     int32_t bd = 0x7FFFFFFF;
     if (ms <= FM4_MUTE)
         return 0;
     for (l = 0; l < 100u; l++) {
-        int32_t d = fm4_abs(((fm6_scaleout((int32_t)l) >> 1) << 6) - (4032 + ms));
+        int32_t s = fm6_scaleout((int32_t)l);
+        int32_t d = fm4_abs((eg ? ((s >> 1) << 6) : (s << 5)) - ((eg ? 4032 : 4064) + ms));
         if (d < bd)
             bd = d, best = l;
     }
     return best;
 }
-/* the output level (0..99) `ms` microsteps below level 99 (msfa: scaleout(OL) << 5) */
-static uint32_t fm4_outlevel(int32_t ms)
-{
-    uint32_t l, best = 0;
-    int32_t bd = 0x7FFFFFFF;
-    if (ms <= FM4_MUTE)
-        return 0;
-    for (l = 0; l < 100u; l++) {
-        int32_t d = fm4_abs((fm6_scaleout((int32_t)l) << 5) - (4064 + ms));
-        if (d < bd)
-            bd = d, best = l;
-    }
-    return best;
-}
+static uint32_t fm4_level(int32_t ms) { return fm4_lvl(ms, 1); }    /* the EG level (0..99) */
+static uint32_t fm4_outlevel(int32_t ms) { return fm4_lvl(ms, 0); } /* the output level (0..99) */
 
 /* the DIGITAL factory preset nearest to these EDIT values (ALG first) */
 static uint32_t fm4_nearest(const int16_t *e)

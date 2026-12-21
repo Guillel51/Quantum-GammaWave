@@ -54,14 +54,19 @@ static void motion_set_res(track_t *t, uint32_t r)
     motion_unguard(f);
 }
 /* track t has a record (of either kind) for parameter id */
-static int motion_has_id(const track_t *t, uint32_t id)
+/* (v3.5.6) ONE BODY FOR THE TWO LOOKUPS. motion_has and motion_has_id were the same walk with one term more in
+ * its test; the disassembly carried both loops whole (192 B of the image shared by the two). `unlocked` is that
+ * term, and noinline keeps the compiler from copying the body back into each caller. */
+static __attribute__((noinline)) int motion_walk(const track_t *t, uint32_t id, int unlocked)
 {
     uint32_t i, k = trk_index(t);
     for (i = 0; i < motion.count; i++)
-        if (MOTION_TRK(&motion.event[i]) == k && MOTION_ID(&motion.event[i]) == id)
+        if (MOTION_TRK(&motion.event[i]) == k && MOTION_ID(&motion.event[i]) == id &&
+            (!unlocked || !(motion.event[i].param & MOTION_LOCK)))
             return 1;
     return 0;
 }
+static int motion_has_id(const track_t *t, uint32_t id) { return motion_walk(t, id, 0); }
 static int motion_param(uint32_t id)
 {
     /* Sound only: transport, routing, voice allocation and discrete engine
@@ -86,14 +91,7 @@ static int motion_valid(const motion_store_t *m)
 }
 static int motion_enabled(const track_t *t) { return (motion.on >> trk_index(t)) & 1u; }
 /* (1.1.1-GW) track t has an automation event (not a lock) for parameter id */
-static int motion_has(const track_t *t, uint32_t id)
-{
-    uint32_t i, k = trk_index(t);
-    for (i = 0; i < motion.count; i++)
-        if (MOTION_TRK(&motion.event[i]) == k && MOTION_ID(&motion.event[i]) == id && !(motion.event[i].param & MOTION_LOCK))
-            return 1;
-    return 0;
-}
+static int motion_has(const track_t *t, uint32_t id) { return motion_walk(t, id, 1); }
 static uint32_t motion_count(const track_t *t)
 {
     uint32_t i, n = 0, k = trk_index(t);
