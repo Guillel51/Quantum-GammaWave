@@ -76,6 +76,21 @@ static __attribute__((noinline)) void tech_wtphase(const track_t *t, uint16_t c)
     int32_t m = clamp((int32_t)t->p[P_LRTRG], 0, 3), i, x0 = PANEL_X0 + 6, w = PANEL_W - 12, y0 = 60, px = 0, py = 0;
     cv_text(84, 4, &AF_S, N[m], T_THEME);
     cv_rect(x0, y0 + 2, w, 1, ux_mix(T_BG, T_TEXT, 28));
+    /* (v3.5.7) KNEE, HOLD AND X2 GET THEIR OWN RELIEF, AND SINE KEEPS THE FRAME IT HAD. The three that are not a
+     * sine cast the curve's own shadow two rows under it, so the trace stands on the floor instead of being printed
+     * on it, and each marks what makes it itself: KNEE the corner where it bends, HOLD a lit tread under every flat,
+     * X2 the boundary where the second cycle begins. Same nine points and same two rules: the figure it had, with
+     * depth, not a second drawing to pay for. */
+    if (m) {
+        int32_t sx = 0, sy = 0;
+        uint16_t dim = ux_mix(T_BG, c, 26);
+        for (i = 0; i < 9; i++) {
+            int32_t x = x0 + i * w / 8, y = y0 - P[m][i];
+            if (i) cv_line_t(sx, sy + 2, x, y + 2, dim, 1);
+            sx = x;
+            sy = y;
+        }
+    }
     for (i = 0; i < 9; i++) {
         int32_t x = x0 + i * w / 8, y = y0 - P[m][i];
         if (i) cv_line_t(px, py, x, y, c, 2);
@@ -83,6 +98,15 @@ static __attribute__((noinline)) void tech_wtphase(const track_t *t, uint16_t c)
         py = y;
     }
     cv_rect(x0 - 2, y0 - 32, 1, 64, ux_mix(T_BG, T_TEXT, 18));   /* the phase axis, so the bend has a reference */
+    if (m == 1)                                                  /* KNEE: the corner is the law */
+        cv_rrect(x0 + 3 * w / 8 - 2, y0 - P[1][3] - 2, 5, 5, 2, T_TEXT, T_SURF);
+    else if (m == 2)                                             /* HOLD: a tread under every flat, along the flat
+                                                                  * itself -- drawn a half-step too wide it read as a
+                                                                  * stray line floating past the step */
+        for (i = 0; i < 4; i++)
+            cv_rect(x0 + i * 2 * w / 8, y0 - P[2][i * 2] + 2, w / 4 + 1, 1, ux_mix(T_BG, c, 44));
+    else if (m == 3)                                             /* X2: the second cycle starts here */
+        cv_rect(x0 + w / 2, y0 - 32, 1, 64, ux_mix(T_TEXT, c, 50));
 }
 
 /* (FASE 7, 2026-12-20) THE FX BADGE AND THE PLOT FRAME, moved here from ui_tech.c with tech_wtphase above: both

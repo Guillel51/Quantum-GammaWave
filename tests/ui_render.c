@@ -1360,7 +1360,11 @@ static void setup(int s)
                                    * impulses and the shelf the new graph reads, not an empty floor */
     case S_EDIT_LOFI: eng(3); go_title("EDIT 1"); break;        /* (3.4) the chip panel, T.CLK NOTE */
     case S_EDIT_LOFI_FREE: eng(3); TSEL->p[P_LRTRG] = 1; go_title("EDIT 2"); break;   /* .. and FREE */
-    case S_EDIT_PHASE: eng(2); go_title("EDIT 1"); break;       /* (3.6) PHASE's own screen */
+    /* (v3.5.7) PHASE IS WAVETABLE'S, AND WAVETABLE IS ENGINE 14. This screen was written as eng(2), which is
+     * another engine's EDIT page 1: the frame named edit_phase was never the page it named, so the sweep could not
+     * see the phase law drawing (or its mode) at all. go_page(GR_WTPHASE) opens the page by its graphic instead of
+     * by a count that a page being added would move. */
+    case S_EDIT_PHASE: eng(14); go_page(GR_WTPHASE); break;
     /* (ETAPA 2) the four pages the sweep had no frame of: NOISE's MOVE and CHARACTER, PHASE's LINE and CHARACTER */
     case S_NOI_MOVE: eng(11); TSEL->p[P_E4] = 96; TSEL->p[P_E5] = 88; TSEL->p[P_E6] = 40; TSEL->p[P_E7] = 76;
                      go_title("EDIT 2"); break;
@@ -2329,7 +2333,11 @@ static int shot_main(int argc, char **argv)
     setup((uint32_t)s);
     pal(p);
     /* (FASE 3 VISUAL) OPTIONAL GLOBALS AFTER THE SCREEN: NAME=VALUE pairs, so a shot can show a page at its
-     * minimum and at its maximum, and MASTER=nn raises the pot's 1.5 s disc for the picture. */
+     * minimum and at its maximum, and MASTER=nn raises the pot's 1.5 s disc for the picture.
+     * (v3.5.7) THEY ARE APPLIED AFTER THE PAGE HAS DRAWN ONCE. That first draw is what loads the track's preset, and
+     * the load writes the same parameters this list sets: a list applied before it was erased, so `PHASE=1` still
+     * drew SINE and the two copies of the loop fought over the '='. One copy, after the load, and a forced redraw. */
+    draw(s);
     for (k = 5; k < argc; k++) {
         char *eq = strchr(argv[k], '=');
         int32_t v;
@@ -2345,9 +2353,13 @@ static int shot_main(int argc, char **argv)
         else if (!strcmp(argv[k], "FILT")) song.g[G_RFILT] = (int16_t)v;
         else if (!strcmp(argv[k], "WIDE")) song.g[G_RWIDE] = (int16_t)v;
         else if (!strcmp(argv[k], "TYPE")) song.g[G_RTYPE] = (int16_t)v;
-        else if (!strcmp(argv[k], "ENG")) TSEL->eng_req = (uint8_t)v;   /* the engine the identity row names */
+        else if (!strcmp(argv[k], "ENG")) TSEL->eng_req = (uint8_t)v;
+        else if (!strcmp(argv[k], "PHASE")) TSEL->p[P_LRTRG] = (int16_t)v;   /* WAVETABLE's law: 0 SINE .. 3 X2 */
     }
+    ui.force = 1;                       /* (v3.5.7) the second pass must redraw: without this the UI answers
+                                         * "nothing changed" and the frame kept the first draw's values */
     draw(s);
+    ui.force = 0;
     snprintf(nm, sizeof nm, "%s_%s.ppm", argv[3], argv[4]);
     snprintf(out, sizeof out, "%s/%s", argv[2], nm);
     png_write(out, 240, 240);
