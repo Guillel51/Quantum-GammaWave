@@ -66,8 +66,13 @@ def main():
         fails.append("tools/build.py: the no-call rule does not read _rf_start/_rf_end")
     if "not in_fault(ln)" not in py:
         fails.append("tools/build.py: the call filter no longer exempts the fault block by address")
-    if ".ram_text contains calls" not in py:
+    # (v3.5.11) the rule is "no call that LEAVES RAM", not "no call at all": the flash writer calls fl_enter and
+    # fl_exit, which are in the same section. And the listing has to come from the raw link, or the rule reads
+    # nothing at all (the packed section is NOLOAD).
+    if "calls out of RAM" not in py or "target_in_ram" not in py:
         fails.append("tools/build.py: the rest of the RAM code is no longer checked for calls")
+    if "felucca_pass1.elf" not in py or "the disassembly is empty" not in py:
+        fails.append("tools/build.py: the .ram_text listing can go empty again without failing")
 
     # 4. the record is written before the first call out
     body = irq[irq.index("FM1_RAMFAULT void fm1_fault_c"):]

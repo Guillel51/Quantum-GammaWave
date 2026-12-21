@@ -173,7 +173,10 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
         return;
     }
     count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;
-    fm1_irq_off();
+    /* (v3.5.11) THE INSTRUCTION, NOT THE HELPER. fm1_irq_off() is a static inline, and at -Oz the compiler emitted
+     * an out-of-line copy in .text (0x02000200); the call from the RAM block to XIP is the one dependency the
+     * block cannot survive with the flash off, and the build's rule now catches it. cli is one instruction. */
+    __asm__ volatile("cli" ::: "memory");
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;
     fm1_crash.vec = f[19] == (uint32_t)(uintptr_t)fm1_fatal_stubs + 6u ? 1u : 0x7Fu;   /* (v3.5.8) two stubs */
