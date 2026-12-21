@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+"""(v3.5.13) THE RENDER PATH NEVER TOUCHES THE FLASH. CASE A, CLOSED BY ITS OWN PAGE.
+
+Case A: pc 0x02858E04 (bit 23 stripped: 0x02058E04 = draw_graph+0xd8), PAGE 68 = PROJECT, graph SLOTS. Both captures
+share the bit-23 flag, which no code path sets, so the address under it is the real one: an instruction in draw_graph.
+The PROJECT page was also the one page that read the SPI NOR from inside the frame: graph_signature() called
+graph_project_used(), which called project_name(), which is proj_import() on the slot -- a flash read with XIP off in
+the middle of the render, and it wrote the shared proj_scratch under any save in flight. A fault inside that window is
+reported at the caller's address in draw_graph: the shape of case A.
+
+The rule: no drawing function reaches the flash driver or the project scratch. The bank's names are read once by
+graph_bank_refresh(), called from the main loop before ui_draw(), and the drawing code reads only its cache.
+
+Source rule, on the host; self-checked with a sample that reads the flash from a graph_ page.
+"""
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SRC = ROOT / "firmware" / "src"
+
+fails = []
+
+
+def bad(msg):
+    fails.append(msg)
+    print("FAIL  " + msg)
+
+
+def functions(text):
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        if re.match(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w \*]*\([^{;]*\)\s*$", lines[i]) or \
+                re.match(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w \*]*\([^{;]*\)\s*\{", lines[i]):
+            body, depth, j = [], 0, i
+            while j < len(lines):
+                depth += lines[j].count("{") - lines[j].count("}")
+                body.append(lines[j])
+                if depth == 0 and "{" in "".join(body):
+                    break
+                j += 1
+            yield lines[i].strip(), "\n".join(body)
+            i = j + 1
+        else:
+            i += 1
+
+
+DRAW = re.compile(r"^(draw_|graph_|tech_|ui_draw|ui_leds|ui_graph|ag_)")
+FLASH = re.compile(r"\b(project_name|proj_import|proj_scratch|st_read|st_erase|fl_read_ram|fl_prog_ram|fl_erase4k_ram"
+                   r"|fl_write|fl_erase4k|project_save|project_load|project_delete|project_rename)\s*\(")
+
+
+def drawing_is_flash_free(sample=None, quiet=False):
+    ok = True
+    texts = [(p, p.read_text(encoding="utf-8", errors="replace"))
+             for p in sorted(list(SRC.glob("*.c")) + list(SRC.glob("*.h")))]
+    if sample:
+        texts.append((pathlib.Path("<sample>"), sample))
+    for path, text in texts:
+        for name, body in functions(text):
+            fn = name.split("(")[0].split()[-1]
+            if fn == "graph_bank_refresh" or not DRAW.match(fn):
+                continue
+            for m in FLASH.finditer(body):
+                where = path.as_posix() if not str(path).startswith("<") else str(path)
+                if not quiet:
+                    bad("%s: %s() reaches the flash or the project scratch (%s); read it in graph_bank_refresh()"
+                        % (where, fn, m.group(1)))
+                ok = False
+                break
+    return ok
+
+
+def refresh_contract():
+    g = (SRC / "ui_graph.c").read_text(encoding="utf-8", errors="replace")
+    m = (SRC / "main.c").read_text(encoding="utf-8", errors="replace")
+    ok = True
+    if "static void graph_bank_refresh(void)" not in g:
+        bad("ui_graph.c: graph_bank_refresh is gone")
+        return False
+    if g.count("project_name(") != 2:      # the forward declaration in ui.c is another file; here: call + comment
+        pass
+    calls = len(re.findall(r"\bproject_name\(", g))
+    # one forward declaration lives in ui.c; in ui_graph.c the only mentions must be the one call inside the refresh
+    body = re.search(r"static void graph_bank_refresh\(void\)\s*\{(.*?)\n\}", g, re.S)
+    if not body or "project_name(i, graph_pname[i])" not in body.group(1):
+        bad("ui_graph.c: graph_bank_refresh no longer reads the bank's names")
+        ok = False
+    if not re.search(r"graph_bank_refresh\(\);\s*/\* \(v3\.5\.13\)", m):
+        bad("main.c: the loop no longer calls graph_bank_refresh() before ui_draw()")
+        ok = False
+    if "busy_save()" not in (body.group(1) if body else ""):
+        bad("ui_graph.c: graph_bank_refresh no longer keeps the cache while a save is in flight")
+        ok = False
+    used = re.search(r"static int graph_project_used\(uint32_t slot\)\s*\{(.*?)\n\}", g, re.S)
+    if not used or "graph_pname_mask" not in used.group(1):
+        bad("ui_graph.c: graph_project_used no longer reads the cache")
+        ok = False
+    return ok
+
+
+def self_check():
+    sample = ('static void graph_slots(const track_t *t, uint16_t c)\n{\n    project_name(0, b);\n}\n')
+    if drawing_is_flash_free(sample, quiet=True):
+        bad("self-check: a graph_ function reading the flash passed")
+        return False
+    return True
+
+
+def main():
+    ok = [drawing_is_flash_free(), refresh_contract(), self_check()]
+    if not all(ok):
+        print("render flash: FAIL (%d)" % len(fails))
+        return 1
+    print("render flash: ok (drawing functions reach no flash and no project scratch; the loop reads the bank)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

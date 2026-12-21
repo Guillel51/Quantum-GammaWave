@@ -281,3 +281,34 @@ Verificado en este host: `irq_guard_test.py` ok, `xip_off_test.py` ok (7 llamada
 0 discrepancias, `crash_stability_test.py` ok, `crash_record_test.c` ok, `motion_test` y `project_test` ok; `-fsyntax-only`
 de `firmware/src/felucca.c` (FELUCCA_FLASH=1), `firmware/loader/loader.c` y `web/emu/felucca_web.c` sin errores.
 Bloqueados aqui: `morph_test` (`sys/wait.h`) y `./build.sh --release` (toolchain pi32v2 es ELF de Linux).
+
+## Caso A, causa raiz (v3.5.13): la pagina PROJECT leia el flash dentro del dibujo
+
+Clase de evidencia: `[ELF]` y `[HOST]`. No hubo unidad.
+
+**El registro, leido entero.** `pc = 0x02858E04`, `rets = 0x0204108E`, `sp = 0x01C7BFFC`, `stk = 1 312`, `vec = 1`,
+`core = 0`, `PAGE 68`. Las dos capturas (A y B) traen el mismo bit 23 encendido y **ningun** camino del arbol lo
+escribe; dos punteros malos independientes no comparten el mismo bit, asi que el bit lo pone el marco de excepcion y
+la direccion de abajo es la real: `0x02058E04` = `draw_graph+0xd8`. PAGE 68 es PROJECT y su `graph` es `SLOTS`.
+
+**La causa.** `draw_graph()` llama a `graph_signature()`; para `GR_SLOTS` esa firma llama a `graph_project_used()`, que
+llamaba a `project_name()`, que es `proj_import(&proj_scratch, &proj_slot[slot], ...)`: una lectura del SPI NOR
+(ventana XIP-off, `irq_save` + `SFC_CON = 0`) **dentro del frame**, y una escritura del buffer compartido
+`proj_scratch`. Un fallo dentro de esa ventana se reporta en la direccion del llamador, dentro de `draw_graph`: la forma
+del caso A, en la pagina que la captura nombra. Es el mismo mecanismo que el caso B (`isr_timer5+2`), visto en el hilo
+principal.
+
+**La correccion.** `graph_bank_refresh()` en `ui_graph.c` hace las cuatro lecturas del banco una vez por redibujo o
+cada 500 ms, la llama el bucle principal antes de `ui_draw()`, y se salta mientras `busy_save()` (el banco se esta
+escribiendo). `graph_project_used()` y `graph_project_name()` leen solo la cache (mascara de cuatro bits + cuatro
+nombres), y el primer uso de una corrida la llena una vez si nadie lo hizo (un banco de pruebas que dibuja sin bucle).
+
+**La prueba.** `tests/render_flash_test.py` (en `run_tests.sh`): ninguna funcion de dibujo (`draw_*`, `graph_*`,
+`tech_*`, `ui_draw`) nombra `project_name`, `proj_import`, `proj_scratch`, `st_read`, `st_erase`, `fl_*_ram`,
+`project_save/load/delete/rename`; `graph_bank_refresh` contiene la unica lectura y respeta `busy_save()`; `main.c` la
+llama antes de `ui_draw()`. Se autocomprueba con una muestra que si lee el flash desde una `graph_`.
+
+**Lo que sigue abierto, y no se declara.** Sin unidad no hay captura nueva: el proximo registro de la pagina PROJECT
+debe traer `GR` (el breadcrumb) y la pantalla ya imprime `GR id H L`. Si un caso A repitiera con `GR` apuntando a
+`SLOTS` y el mismo PC, la ventana flash dentro del frame queda descartada por esta correccion y el siguiente candidato
+es corrupcion de pila (el `sp` de la captura, cuatro bytes bajo la cima, es el dato que hay que volver a leer).

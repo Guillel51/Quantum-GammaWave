@@ -263,6 +263,11 @@ run "XIP off: every SFC entry point runs with interrupts masked" python3 tests/x
 # lines and csync fences kept.
 run "IRQ guard: one counted mask, no early exit, the XIP window refuses a busy core 1, the half acked first, the mailbox fenced" \
     python3 tests/irq_guard_test.py
+# (v3.5.13) CASE A: THE RENDER PATH NEVER TOUCHES THE FLASH. PAGE 68 (PROJECT) read the project bank from inside
+# draw_graph -- a flash window in the frame, and proj_scratch under a save in flight. The names are read by the main
+# loop now; this fails if any drawing function reaches the driver or the scratch again.
+run "Render flash: no drawing function reaches the flash or the project scratch; the loop reads the bank"  \
+    python3 tests/render_flash_test.py
 run "exception frame: the pushes, the reads and the return pop agree on one layout" python3 tests/vec_frame_test.py
 run "RAM fault block: stubs and the handler run from RAM and record before they call" python3 tests/ram_fault_test.py
 

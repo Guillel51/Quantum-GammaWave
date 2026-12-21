@@ -42,6 +42,18 @@ instruccion en la imagen y falla en el fetch. El argumento de que "no puede pasa
 bloque, no para una llamada de flash desde una ISR anidada dentro de el. Ahora la ventana lee el buzon (inline, RAM)
 antes de apagar XIP y devuelve -6 sin tocar SFC_CON.
 
+CASO A: LA PAGINA DEL PROYECTO YA NO LEE EL FLASH DENTRO DEL DIBUJO. El registro de la captura dice PAGE 68
+(PROJECT, graph SLOTS) y un PC en draw_graph. Esa pagina era la unica que llamaba a `project_name()` desde dentro del
+frame: `graph_signature()` -> `graph_project_used()` -> `project_name()` -> `proj_import()`, o sea una lectura del SPI
+NOR con XIP apagado en medio del render, y ademas escribia `proj_scratch` debajo de cualquier guardado en vuelo. Las
+cuatro lineas que comparten bit 23 en las dos capturas no las escribe ninguna instruccion del arbol: el bit lo pone el
+marco de excepcion, y la direccion de abajo es la real, dentro de draw_graph. Un fallo dentro de esa ventana se reporta
+en la direccion del llamador, que es exactamente la forma del caso A.
+
+Ahora los nombres del banco los lee `graph_bank_refresh()`, llamado desde el bucle principal antes de `ui_draw()`, y
+el dibujo solo mira su cache (cuatro bits + cuatro nombres). `tests/render_flash_test.py` falla si cualquier funcion de
+dibujo vuelve a tocar el driver o el scratch.
+
 PENDIENTES DE HERRAMIENTA. `tools/size_fns.py` listaba `ui_organic.c`, un archivo que el barrido de codigo muerto
 habia borrado: con `FELUCCA_SIZE=1` el build se caia antes de compilar. `margin_gate` declara el costo real del
 trasvase (`RAMTEXT=312` y los 20 B que el LTO puso en `core + unattributed`), sin mover ningun cap ni piso.

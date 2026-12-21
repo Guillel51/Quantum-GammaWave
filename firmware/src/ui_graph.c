@@ -4265,17 +4265,41 @@ static __attribute__((noinline)) void graph_fm(const track_t *t, uint16_t c)
  * twice per second, rather than parsing four projects on every UI frame. */
 static char graph_pname[4][13];                       /* .. and the slots' names ("" none) */
 static uint32_t graph_pname_sig;
+static uint16_t graph_pname_mask;                     /* one bit a slot: it holds a project */
+static uint32_t graph_pname_ms;
+static uint8_t graph_pname_ready;
+/* (v3.5.13) THE BANK'S NAMES ARE READ IN THE LOOP, NOT INSIDE THE RENDER. graph_project_used() used to call
+ * project_name() from the middle of draw_graph: project_name() is proj_import() on the slot, i.e. a read of the SPI
+ * NOR through the driver, which turns XIP off and on again INSIDE the frame. That is the one place where the screen's
+ * own code could fault with the image gone -- and it is the page whose capture says PAGE 68 (PROJECT, graph SLOTS):
+ * a fault there is reported at the caller's address in draw_graph, which is what case A looks like. It also wrote
+ * proj_scratch under whatever a save in flight held there, which is the shared-buffer half of the same defect. The
+ * read moved out here: one caller, in the main loop's step before ui_draw(), never from a drawing function. */
+static void graph_bank_refresh(void)
+{
+    uint32_t i;
+    uint16_t mask = 0;
+    if (graph_pname_ready && !ui.force && fm1_ms - graph_pname_ms < 500u)
+        return;
+    if (busy_save())                                   /* the slots are being written: the cache is the truth */
+        return;
+    for (i = 0; i < 4u; i++) {
+        graph_pname[i][0] = 0;
+        mask |= (uint16_t)((project_name(i, graph_pname[i]) != 0) << i);
+    }
+    graph_pname_mask = mask;
+    graph_pname_sig = fnv(2166136261u, graph_pname, sizeof graph_pname);
+    graph_pname_ms = fm1_ms;
+    graph_pname_ready = 1;
+}
+/* the first use of a run fills the cache from the loop's own call (main.c) before the first frame; a caller that
+ * gets there first (a host harness that draws without the loop) reads it once here and never again, because after
+ * that the ready flag is set and the 500 ms loop refresh owns it. */
 static int graph_project_used(uint32_t slot)
 {
-    static uint32_t ms, frame;
-    static uint8_t mask, ready;
-    if (!ready || fm1_ms - ms >= 500u || (ui.force && frame != ui.frame)) {
-        uint32_t i; mask = 0;
-        for (i = 0; i < 4u; i++) mask |= (uint8_t)((project_name(i, graph_pname[i]) != 0) << i);
-        graph_pname_sig = fnv(2166136261u, graph_pname, sizeof graph_pname);
-        ready = 1; ms = fm1_ms; frame = ui.frame;
-    }
-    return (mask >> (slot & 3u)) & 1u;
+    if (!graph_pname_ready)
+        graph_bank_refresh();
+    return (graph_pname_mask >> (slot & 3u)) & 1u;
 }
 static const char *graph_project_name(uint32_t slot)  /* (after graph_project_used) */
 {

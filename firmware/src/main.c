@@ -488,6 +488,8 @@ static void fm1_main(void)
         song_poll();                                  /* the song: the next section staged, the music back after it */
         msc_tick();                                   /* (FASE 6) the morph between two scenes, walked */
         felucca_dbg.stage = 2;
+        graph_bank_refresh();                         /* (v3.5.13) the project bank's names, read here: the
+                                                       * drawing functions never touch the flash (case A) */
         ui_leds();
         ui_draw();
         /* (FASE 1 2026-12-20) HOW LONG THAT FRAME TOOK, and what it buys. The loop is paced at 15 ms (about
