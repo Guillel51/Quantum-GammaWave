@@ -2289,7 +2289,6 @@ static __attribute__((noinline)) void graph_arp(const track_t *t, uint16_t c)
 /* (v3.5.11) PATTERN's step grid: defined in seq_grid.c, charged to the sequencer series (firmware/src/felucca.c
  * includes it after this file), used by the dispatcher below. */
 static __attribute__((noinline)) void graph_steps(const track_t *t, uint16_t c);
-static __attribute__((noinline)) void graph_slpitch(const track_t *t, uint16_t c);
 /* (QG-1) GLO MONITOR: real system diagnostics, core load, active voices, DSP & buses.
  * Only displays authentic measurements; displays "N/A" if counter is zero or uninstrumented.
  * (QG-1 v1.5) seven rows now: how the parts split between the cores (mc_mask_last, from fx.c mc_split) and how long
