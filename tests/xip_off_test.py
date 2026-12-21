@@ -95,10 +95,64 @@ def nesting_contract():
     return ok
 
 
+def only_enter_touches_sfc():
+    """(v3.5.7) THE SWITCH HAS TWO OWNERS. fl_enter clears SFC_CON and fl_exit puts it back; a third writer anywhere
+    is a window nobody masks and nobody closes -- the shape of a silent reset, because the crash code itself is in
+    XIP and cannot run with XIP off. The rule: the only functions that write SFC_CON in the whole firmware are
+    those two. Reads (`s->sfc_con = SFC_CON`) are allowed."""
+    write = re.compile(r"\bSFC_CON\s*(?:\|=|&=|=(?!=))")
+    owners, bad = set(), []
+    for path in list((SRC / "src").rglob("*.c")) + list((SRC / "src").rglob("*.h")) + \
+                list((SRC / "hal").rglob("*.h")) + list((SRC / "hal").rglob("*.c")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not write.search(text):
+            continue
+        for name, body in functions(text):
+            if write.search(body):
+                owners.add(name)
+                if name not in ("fl_enter", "fl_exit"):
+                    bad.append((path.relative_to(ROOT).as_posix(), name))
+    for path, name in bad:
+        print("FAIL  %s: %s() writes SFC_CON; only fl_enter and fl_exit may turn XIP off and on" % (path, name))
+    if "fl_enter" not in owners or "fl_exit" not in owners:
+        print("FAIL  fm1_flash.h: fl_enter / fl_exit no longer write SFC_CON (the window moved, say where)")
+        bad.append(("hal/fm1_flash.h", "fl_enter/fl_exit"))
+    return not bad, sorted(owners)
+
+
+def spi_timeout_is_paid_once():
+    """(v3.5.7) A DEAD SPI MUST NOT PAY ITS TIMEOUT ON EVERY BYTE. fl_spi_wait ran up to 50 000 000 iterations; a
+    stuck bus is seconds with SFC_CON at zero and interrupts off, and fl_tx calls it for every byte of a page, so a
+    256-byte program spent minutes there and the watchdog reset the unit in the middle of a flash operation. The
+    bound is now ~6 ms and the set flag short-circuits the rest of the operation: this check pins both."""
+    text = (SRC / "hal" / "fm1_flash.h").read_text(encoding="utf-8", errors="replace")
+    m = re.search(r"RAMINL int fl_spi_wait\(void\)\s*\{(.*?)\n\}", text, re.S)
+    if not m:
+        print("FAIL  fm1_flash.h: fl_spi_wait is gone or its shape changed; the bound cannot be read")
+        return False
+    body = m.group(1)
+    fails = []
+    n = re.search(r"uint32_t n = (\d+)u;", body)
+    if not n or int(n.group(1)) > 100000:
+        fails.append("the iteration bound is %s; it must stay under the watchdog (100 000 at most)"
+                     % (n.group(1) if n else "gone"))
+    if "fl_io_err" not in body.split("while")[0]:
+        fails.append("a dead bus is not short-circuited: fl_io_err is not tested before the loop")
+    for f in fails:
+        print("FAIL  fm1_flash.h: fl_spi_wait: " + f)
+    return not fails
+
+
 def main():
     if not self_check():
         return 1
     if not nesting_contract():
+        return 1
+    ok_sfc, owners = only_enter_touches_sfc()
+    ok_spi = spi_timeout_is_paid_once()
+    print("xip_off: SFC_CON is written only by %s; fl_spi_wait fails once per operation"
+          % (" and ".join(owners) or "nobody"))
+    if not (ok_sfc and ok_spi):
         return 1
     bad = []
     seen = 0

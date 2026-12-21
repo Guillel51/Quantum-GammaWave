@@ -151,3 +151,46 @@ remoto sigue en `46463f92`, que tiene `target build`, `emulator` y `coherence` v
 3. `host tests` verde.
 4. `python3 tools/coherence_check.py`; tag `v3.5.6`; push del tag; comprobar assets.
 5. Validación física (§6 del pedido): sin unidad no hay ningún resultado físico que declarar.
+
+## 2026-12-21, segunda pasada: las otras fuentes de crash (v3.5.7)
+
+Fuera de la ruta XIP-off ya estaba cerrada (`ota_hw.c` sin `irq_save`, v3.5.6). Se revisaron las otras tres que
+quedaban: el retorno del marco de excepción, las esperas de `fm1_mc_wait` y cualquier otro apagado de XIP.
+
+### 1. `fm1_vec.S`: el retorno del marco de excepción — sin defecto, ahora con test
+
+La aritmética cierra: 26 palabras empujadas (16 registros + 9 + el `rets` del stub), `reti` en f[16], `psr` en
+f[20], el `rets` interrumpido en f[25]; el retorno lee esas tres, las escribe en f[23..25] en el orden inverso al
+pop `{psr, rets, reti}` y `sp` queda donde la excepción lo encontró (104 B de pop = 26 palabras). El test nuevo
+`tests/vec_frame_test.py` lo comprueba en el fuente y se verificó que **falla** cuando se mueve un store o el paso
+de 28 B. No se encontró ningún defecto que corregir aquí.
+
+Lo que sí queda abierto, y no se declara resuelto: **la cadena entera del crash vive en XIP** (`fm1_fatal_stubs` en
+`.text.fm1vec`, `fm1_fatal_common`, `fm1_fault_c` 492 B y sus llamadas). La tabla de vectores está en RAM
+(`FM1_VEC` = 0x01C7FE00), pero el código al que apunta no. Una excepción tomada dentro de una ventana XIP-off
+—bus error del SFC/SPI, desborde de pila, un fallo del segundo núcleo mientras corre durante un autosave— salta a
+código XIP con XIP apagado: el fetch falla en el mismo vector, y el bucle dura hasta que el watchdog reinicia la
+unidad **sin informe**. El arreglo es mover esa cadena a `.ram_text` (≈1 490 B: 768 de stubs, ~52 del común, 492 de
+`fm1_fault_c`, 108 + 50 + 10 de las funciones que usa antes de escribir el registro); la ventana tiene 2 452 B
+libres. No se hizo en este turno: toca el reparto de `RAMTEXT` (origen, alcance de llamadas, números de release) y
+necesita el ELF del corredor para medirlo. Es el próximo trabajo de esta serie.
+
+### 2. `fm1_mc_wait` y las esperas — un hallazgo corregido, uno medido y dejado
+
+- **Corregido:** `fl_spi_wait` esperaba hasta 50 000 000 iteraciones (≈4 s con XIP off e interrupciones apagadas) y
+  `fl_tx` la llama por byte, así que un bus trabado podía tener la unidad minutos dentro de un program y el watchdog
+  la reiniciaba en medio de la operación. Ahora son 50 000 iteraciones (~6 ms, mil veces el byte) y `fl_io_err`
+  corta el resto del byte a byte. `tests/xip_off_test.py` lo fija.
+- **Medido, sin cambio:** `fm1_mc_wait` espera hasta 8 ms dentro de la ISR de audio, con las interrupciones
+  apagadas: eso son ~11 bloques de 725 µs, o sea una garantía de underrun del DMA y, con un watchdog de 1 s, sin
+  riesgo de reinicio. El tope no se tocó: bajarlo sin unidad es adivinar, y subirlo empeora la pérdida de audio.
+  Un trabajo lento pierde el núcleo 1 para el resto de la sesión (`fm1_mc_lost` = 2, pegajoso); está documentado y
+  es la decisión vigente.
+
+### 3. XIP apagado fuera de `fl_enter` — ninguno, y ahora es un test
+
+Barrido de `firmware/`: `SFC_CON` se escribe solo en `fl_enter` (a cero) y `fl_exit` (lo repone). `ota_hw.c` y el
+loader no lo tocan; `ota_jedec` corre con la máscara puesta. `tests/xip_off_test.py` ahora recorre todo el árbol y
+falla si aparece un tercer escritor, o si los dos dejan de escribir el registro.
+
+Sin unidad física: nada de esto se probó en hardware. Los tests nuevos son de fuente y corren en `host tests`.

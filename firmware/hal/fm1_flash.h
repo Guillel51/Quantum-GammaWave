@@ -77,9 +77,17 @@ RAMINL void fl_cs(int high)
     if (high) PORTD_OUT |= 1u; else PORTD_OUT &= ~1u;
     fl_delay(10);
 }
+/* (v3.5.7) A DEAD SPI IS PAID ONCE, NOT ONCE PER BYTE. The bound was 50 000 000 iterations: on a stuck bus that is
+ * about 4 s at 24 MHz with SFC_CON at zero and interrupts off, and `fl_tx` calls this for every byte of a page, so a
+ * 256-byte program could spend 17 minutes there. The watchdog (1 s at its shortest) then resets the unit in the middle
+ * of an erase, and no crash screen can run: its code is in XIP, which is off. 50 000 iterations is about 6 ms, a
+ * thousand times the ~5 us a byte takes at the driver's clock, and far under the watchdog. `fl_io_err` short-circuits
+ * the rest: the first byte that times out fails the operation, and every byte after it returns at once. */
 RAMINL int fl_spi_wait(void)
 {
-    uint32_t n = 50000000u;
+    uint32_t n = 50000u;
+    if (fl_io_err)
+        return -1;
     fl_csync();
     while (!(SPI0_CON & 0x8000u))
         if (--n == 0) break;
