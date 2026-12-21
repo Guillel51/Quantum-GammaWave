@@ -47,14 +47,17 @@ uint32_t fm1_crash_log_ord __attribute__((section(".noinit")));
  * the record) and 1 for any fault taken before release() (the caller keeps the record and stops). It lives in
  * .noinit like the record, so a reset that loses RAM does not leave a stale 1 behind. */
 uint32_t fm1_crash_in_fault __attribute__((section(".noinit")));
-static uint32_t fm1_crash_take(void)
+/* always_inline AND NOT A PLAIN static: at -Oz the compiler emitted fm1_irq_off() -- also a one-line helper --
+ * out of line in .text, and the call from the RAM block into XIP is the one dependency that block cannot survive.
+ * The build's rule saw this one too (call <fm1_crash_take : 200017a>), so the two stores stay in the caller. */
+static inline __attribute__((always_inline)) uint32_t fm1_crash_take(void)
 {
     if (fm1_crash_in_fault)
         return 1u;
     fm1_crash_in_fault = 1u;
     return 0u;
 }
-static void fm1_crash_release(void) { fm1_crash_in_fault = 0u; }
+static inline __attribute__((always_inline)) void fm1_crash_release(void) { fm1_crash_in_fault = 0u; }
 
 /* (FASE 3/9) ONE ENTRY PER CRASH OR HANG, so the red screen is not the only evidence: after a reboot the
  * console's `crash` still prints the last four (vec, pc, cause, the stage of the main loop, the stack). */

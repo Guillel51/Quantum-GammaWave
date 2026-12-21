@@ -14,7 +14,9 @@ The rule this test enforces, from the source only:
   3. tools/build.py allows calls only inside that block, and still fails the rest of the RAM code;
   4. fm1_fault_c writes the record with plain stores before its first call out (fm1_fault_tail), so a second fault
      during the report keeps a usable record in .noinit;
-  5. `in_fault` is tested before the record is touched, so a second crash cannot overwrite the first.
+  5. the first-fault guard (fm1_crash_take/fm1_crash_release, hal/fm1_crash.h) is tested before the record is
+     touched, so a second crash cannot overwrite the first, and both helpers are always_inline so the RAM block
+     cannot call into XIP (the rule caught fm1_crash_take emitted out of line, as it caught fm1_irq_off before).
 
 It is a source rule. The ELF side is measured by ./build.sh (map, caps, the .ram_text disassembly the rule reads);
 this catches the regression where someone moves a piece back into .text and nothing else complains.
@@ -34,6 +36,7 @@ BUILD = ROOT / "tools" / "build.py"
 def main():
     asm = VEC.read_text(encoding="utf-8", errors="replace")
     irq = IRQ.read_text(encoding="utf-8", errors="replace")
+    crash_h = (HAL / "fm1_crash.h").read_text(encoding="utf-8", errors="replace")
     ld = LD.read_text(encoding="utf-8", errors="replace")
     py = BUILD.read_text(encoding="utf-8", errors="replace")
     fails = []
@@ -114,6 +117,12 @@ def main():
         fails.append("fm1_fault_c: the guard runs after the first call out")
     if "fm1_crash_release()" not in body:
         fails.append("fm1_fault_c: the core-1 path does not release the guard")
+    # (v3.5.12) the guard must be inlined: at -Oz the compiler emitted fm1_irq_off() -- a one-line helper -- out of
+    # line in .text, and the build's rule caught the RAM block calling XIP. Same hazard, same requirement.
+    for fn in ("fm1_crash_take", "fm1_crash_release"):
+        m2 = re.search(r"static inline __attribute__\(\(always_inline\)\) \w+ " + fn + r"\(", crash_h)
+        if not m2:
+            fails.append("fm1_crash.h: %s is not always_inline, so it can end up in XIP and be called from RAM" % fn)
 
     for f in fails:
         print("FAIL  " + f)
