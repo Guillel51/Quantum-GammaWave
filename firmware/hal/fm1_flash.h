@@ -105,7 +105,13 @@ RAMINL void fl_addr(uint32_t a) { fl_tx((uint8_t)(a >> 16)); fl_tx((uint8_t)(a >
 RAMINL uint8_t fl_rdsr(uint8_t cmd) { uint8_t v; fl_cs(0); fl_tx(cmd); v = fl_rx(); fl_cs(1); return v; }
 RAMINL void fl_wren(void) { fl_cs(0); fl_tx(0x06); fl_cs(1); }
 
-RAMINL int fl_enter(fl_saved_t *s)
+/* (v3.5.6) ONE COPY IN RAM, NOT FIVE. fl_enter and fl_exit were RAMINL, so each of the five entry points
+ * (jedec, status, read, erase, prog) carried its own always_inline copy of the cache drain, the SFC idle wait and
+ * the pin switch: about 450 B of .ram_text repeated at every call site. RAMFN gives the flash window one shared
+ * body -- the cost is a call in a path that waits on SPI either way, and the saving is .ram_text the window can
+ * give back as reach (`RAMTEXT` origin up, app.ld), which is the budget that has blocked this release. Both
+ * still run from RAM: the SFC is off inside them, so no byte of either may live in XIP. */
+RAMFN int fl_enter(fl_saved_t *s)
 {
     uint32_t mode;
     fl_io_err = 0;
@@ -124,7 +130,7 @@ RAMINL int fl_enter(fl_saved_t *s)
     fl_csync();
     return 0;
 }
-RAMINL void fl_exit(const fl_saved_t *s)
+RAMFN void fl_exit(const fl_saved_t *s)
 {
     SPI0_CON = s->spi_con;
     IOMAP_CON0 |= 0x20u;

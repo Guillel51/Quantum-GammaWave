@@ -44,7 +44,12 @@ MEMORY
      * 0x01C76800 unmoved: the legible floors of OP ENV and LFO CURVE added 12 B of XIP, and the DSTYLE pack moved
      * 1 218 B out of .text into the LZ4 blob, which grew the code a little and left the call window at 8 092.
      * The RAM code itself is 3 940 B of what is left here. */
-    RAMTEXT (rwx): ORIGIN = 0x01C7509C, LENGTH = 0x1764   /* (3.3.40, final) up another 48 B, the last of the window:
+    /* (v3.5.6) UP 200 B, LENGTH DOWN THE SAME, THE GUARD BAND AT 0x01C76800 UNMOVED: fl_enter and fl_exit stopped
+     * being inlined into each of the five SFC entry points (hal/fm1_flash.h), which takes a repeated copy out of
+     * .ram_text. The window gives that room back as reach, which is the budget the release was blocked on: the RAM
+     * code's calls fell to 8 024 B of the 8 192 the loader needs. The floor build.py checks (2 048 B free) holds
+     * because the move is what the removed copies pay for. */
+    RAMTEXT (rwx): ORIGIN = 0x01C75164, LENGTH = 0x169C   /* (3.3.40, final) up another 48 B, the last of the window:
                                                            * cv_pill and cv_row took the XIP code down from 471 120 to
                                                            * 470 896 B and the reach from 7 932 to 8 156 of the 8 192
                                                            * the loader needs, so 36 B were still missing and the RAM
