@@ -6769,6 +6769,11 @@ static __attribute__((noinline)) void draw_graph(void)
         for (k = 0; k < sizeof GR_TAB / sizeof GR_TAB[0]; k++)
             if (GR_TAB[k].gr == (int16_t)pg->graph) {
                 cv_oy = GR_TAB[k].oy ? GOY : 0;
+                /* (v3.5.11) THE DISPATCH, AS ONE WORD FOR THE NEXT CRASH. The record said PAGE 68 and nothing
+                 * about which drawing was running: this is the id the table matched, the height it was given
+                 * and the strip mode, stored where the branch happens and read by fm1_fault_tail(). */
+                fm1_dbg_gx_set(((uint32_t)GR_TAB[k].gr & 0xFFu) | (((uint32_t)graph_ht & 0x1FFu) << 8)
+                               | (((uint32_t)large_kind() & 3u) << 17));
                 GR_TAB[k].fn(t, c);
                 goto gr_done;
             }

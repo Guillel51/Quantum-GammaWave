@@ -332,6 +332,12 @@ def build_app():
         else:
             tc("cc", *cf, "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
     elf = OUT / "felucca.elf"
+    # (v3.5.11) THE RAM CODE IS READ FROM THE RAW LINK: in the packed link .ram_text is NOLOAD (its bytes travel
+    # inside .boot_blob), so objdump over felucca.elf prints an empty listing and the no-calls rule had nothing to
+    # read. Pass 1 links the same objects with the section carrying its bytes.
+    rt_elf = (OUT / "felucca_pass1.elf") if os.environ.get("FELUCCA_BOOT_LZ4") == "1" else elf
+    if not rt_elf.exists():
+        rt_elf = elf
     # (ETAPA 1 2026-12-07) --icf=all WAS TRIED HERE AND THE LINKER REFUSED IT: "unrecognized option '--icf=all'" from
     # jieli-linux-toolchains pi32v2/bin/ld. Identical code folding is not available with this toolchain, so the
     # duplicate work is done in the source (see qg_biquad_set_shelf) or not at all.
@@ -405,9 +411,6 @@ def bootpack(app, ref):
     the build.
     """
     elf = OUT / "felucca.elf"
-    rt_elf = (OUT / "felucca_pass1.elf") if os.environ.get("FELUCCA_BOOT_LZ4") == "1" else elf
-    if not rt_elf.exists():
-        rt_elf = elf
     # the reference has to be a COPY, not a path: pass 2 relinks felucca.elf, and a path that still points at it
     # would compare the packed image with itself (measured: the first attempt reported both sections DIFFERS while
     # the sizes matched exactly, which is what reading a NOLOAD section through its file offset looks like)

@@ -84,6 +84,13 @@ static void crash_page(const fm1_crash_t *c)
         d = af(b, "STK ", c->stk_used, CR_DEC); d = af(d, " ENG ", cr_ic_eng(c->icfg), CR_DEC);
         d = af(d, " AUD ", cr_ic_lost(c->icfg), CR_DEC);
         crl(b, y); y += 18u;
+        /* (v3.5.11) WHICH DRAWING WAS RUNNING. PAGE alone could not answer it: the restored project's page was 68
+         * and the fault landed inside the graph, with nothing to say which entry of the dispatch table had been
+         * taken. GR is that entry, H the height it was handed (px) and L the strip mode; one word, written by
+         * draw_graph where it branches (fm1_dbg_gx in audio.c). */
+        d = af(b, "GR   ", c->gx & 0xFFu, CR_DEC); d = af(d, " H ", (c->gx >> 8) & 0x1FFu, CR_DEC);
+        d = af(d, " L ", (c->gx >> 17) & 3u, CR_DEC);
+        crl(b, y); y += 18u;
     }
 }
 

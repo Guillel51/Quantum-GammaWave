@@ -19,6 +19,10 @@ typedef struct {
      * (the same breadcrumbs a WDT reset leaves), how much stack the run had used, whether the report
      * itself faulted, and the reset that started the run */
     uint32_t core, nested, stk_used, stage, page, home, reset;
+    /* (v3.5.11) THE GRAPH THE PAGE ASKED FOR, packed: bits 0-7 the graph id the dispatcher matched, 8-16 graph_ht,
+     * 17-18 large_kind, 19 page_over, 20 the restore pass. The page number alone could not say which drawing ran
+     * when a fault landed in draw_graph; this is one word, written where the dispatch happens. */
+    uint32_t gx;
 } fm1_crash_t;
 
 #define FM1_CRASH_LOG 1u                     /* how many records the console can still print (FASE 8/9: was 4;
@@ -29,14 +33,17 @@ typedef struct {
  * file-local object would let the compiler assume its zero initial value and
  * fold the magic check away. */
 fm1_crash_t fm1_crash __attribute__((section(".noinit")));
-fm1_crash_t fm1_crash_log[FM1_CRASH_LOG] __attribute__((section(".noinit")));   /* the last ones, by `count` */
+/* (v3.5.11) THE LOG WAS A COPY OF THE RECORD. With FM1_CRASH_LOG at 1 it held fm1_crash itself, once: 88 B of
+ * .noinit that the window cannot grow to hold, spent on a duplicate. The name stays an alias, so the console's
+ * loop and the WDT boot path read the same bytes and nothing else changes; the freed 88 B pay for the graph
+ * breadcrumb below. */
+#define fm1_crash_log (&fm1_crash)
 uint32_t fm1_crash_log_ord __attribute__((section(".noinit")));
 
 /* (FASE 3/9) ONE ENTRY PER CRASH OR HANG, so the red screen is not the only evidence: after a reboot the
  * console's `crash` still prints the last four (vec, pc, cause, the stage of the main loop, the stack). */
 static void fm1_crash_log_add(const fm1_crash_t *c)
 {
-    uint32_t i = c->count % (uint32_t)FM1_CRASH_LOG;
-    fm1_crash_log[i] = *c;
+    (void)c;                       /* (v3.5.11) the log is the record itself now: nothing to copy */
     fm1_crash_log_ord++;
 }

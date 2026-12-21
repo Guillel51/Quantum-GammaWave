@@ -8,6 +8,13 @@ ahora en `fm1_fault_tail()` (flash), una llamada despues de los stores. El bloqu
 ventana `RAMTEXT` recupera el piso de 2 048 B de holgura que el build exige (`ram_fault_test.py` verifica el orden:
 registro, despues la primera llamada).
 
+EL CRASH DICE QUE GRAFICO ESTABA DIBUJANDO. El registro decia PAGE 68 y nada mas: la pagina restaurada era 68 y el
+fallo cayo dentro del grafico, sin forma de saber que entrada de la tabla de despacho se habia tomado. `draw_graph`
+guarda ahora una palabra (`fm1_dbg_gx`, en `felucca_dbg`) en la rama misma: id del grafico, alto en px y modo de
+tira; `fm1_fault_tail` la copia al registro y la pantalla roja la imprime en una linea nueva, `GR <id> H <px> L <m>`.
+No ocupa `.noinit` nuevo: el log era una copia del propio registro (`FM1_CRASH_LOG 1`), 88 B duplicados que ahora son
+un alias.
+
 LA GRILLA DEL DELAY VUELVE, Y LA PAGA PATT. Los diez chips bajo la sala de DELAY 1/3 (la division que la leyenda
 nombra y que el dibujo no tenia) no entraban en `graph (the pages)` con 32 B libres. `graph_steps`, la grilla de pasos
 de la pagina PATTERN, es un dibujo del secuenciador: paso a `qg_graph_extra.c`, que cobra la serie del secuenciador y

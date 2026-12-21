@@ -52,6 +52,8 @@ static inline void fm1_irq_on(void) { __asm__ volatile("csync\n\tsti" ::: "memor
 uint32_t fm1_dbg_stage(void);
 uint32_t fm1_dbg_page(void);
 uint32_t fm1_dbg_home(void);
+uint32_t fm1_dbg_gx(void);          /* (v3.5.11) packed graph dispatch: id, graph_ht, large_kind, over, restore */
+void fm1_dbg_gx_set(uint32_t v);
 uint32_t fm1_dbg_pack(void);        /* (FASE 9) packed engine/core1/wdt/audio diagnostics */
 /* hal/fm1_stack.h: the run's stack high-water mark (painted at boot) */
 uint32_t fm1_top_stack_used(void);                           /* supervisor stack, bytes */
@@ -233,6 +235,7 @@ static void fm1_fault_tail(uint32_t *f)
     fm1_crash.stage = fm1_dbg_stage();                 /* where the main loop was, as a WDT reset leaves it */
     fm1_crash.page = fm1_dbg_page();
     fm1_crash.home = fm1_dbg_home();
+    fm1_crash.gx = fm1_dbg_gx();
     fm1_crash.stk_used = fm1_top_stack_used();         /* what the run had really used, from the boot paint */
     fm1_crash.nested = 0u;
     fm1_crash.reset = fm1_crash_reset_cause;           /* the P3_RST of the boot that started it */

@@ -97,6 +97,8 @@ uint32_t fm1_crash_reset_cause;
 uint32_t fm1_dbg_stage(void) { return felucca_dbg.stage; }
 uint32_t fm1_dbg_page(void) { return felucca_dbg.page; }
 uint32_t fm1_dbg_home(void) { return felucca_dbg.home; }
+uint32_t fm1_dbg_gx(void) { return felucca_dbg.gx; }
+void fm1_dbg_gx_set(uint32_t v) { felucca_dbg.gx = v; }
 uint32_t fm1_dbg_pack(void)                  /* (FASE 9) the extra diagnostics in the icfg slot */
 {
 #ifdef FM1_HAS_CORE1_FAULT
