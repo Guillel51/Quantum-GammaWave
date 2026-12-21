@@ -393,7 +393,8 @@ static __attribute__((noinline)) void draw_head(void)
     if (!ui.force && sig == ui.head_sig) {
         if (ui.roll[ROLL_BPM].from[0] && centre) {     /* rolling: the BPM's strip only */
             cv_begin((uint32_t)(g.sx1 - g.sx0), H_HEAD, T_BG);
-            cv_bevel(0, 0, g.sx1 - g.sx0, H_HEAD, ux_mix(T_BG, T_THEME, 24), ux_mix(T_BG, T_SURF, 72));
+            /* (v3.5.7) the band's top is the background here too, as in the painted-from-zero path below */
+            cv_rect(0, H_HEAD - 1, g.sx1 - g.sx0, 1, ux_mix(T_BG, T_SURF, 72));
             roll_text(ROLL_BPM, g.bx - g.sx0, HEAD_MY, b, ui.bpm_t ? T_ACCENT : T_THEME);
             cv_blit((uint32_t)g.sx0, Y_HEAD);
         }
@@ -409,6 +410,7 @@ static __attribute__((noinline)) void draw_head(void)
             int32_t cx = g.mx0 - (g.sx0 - g.mx1);
             metro_beat = (int8_t)beat;
             cv_begin((uint32_t)(g.sx0 - cx), H_HEAD, T_BG);
+            cv_rect(0, H_HEAD - 1, g.sx0 - cx, 1, ux_mix(T_BG, T_SURF, 72));
             head_metro(g.mx0 - cx, beat);
             cv_blit((uint32_t)cx, Y_HEAD);
         }
@@ -418,10 +420,14 @@ static __attribute__((noinline)) void draw_head(void)
     metro_x = -1;
     load_drawn = (uint8_t)head_load();                 /* (F4, #106) the whole band is about to be painted */
     cv_begin(240, H_HEAD, T_BG);
-    cv_bevel(0, 0, 240, H_HEAD, ux_mix(T_BG, T_THEME, 24), ux_mix(T_BG, T_SURF, 72));   /* (FASE 5) lit lip, shaded foot */
-    /* (v3.4.67) ROW 0 STAYS THE THEME'S LIP. Replacing it with T_BG moved the header's roll signature and failed
-     * `roll: header BPM 120 -> 121...` on the host: the test compares the strip's pixels inside and outside its box.
-     * A drawing change cannot silence it, so the lip returns and the top-line fix waits for its own change. */
+    /* (v3.5.7) NO LIP ON ROW 0, IN ANY PATH. Row 0 carried a 240 px line in the theme colour (rgb 0,60,65 on
+     * QUANTUM against a 0,4,8 background) and the owner reads it as a rule hanging above the BPM, the REC mark
+     * and the track number. The band's own background is its first row now; the shaded foot at row H_HEAD-1
+     * stays. v3.4.67 tried this and failed `roll: header BPM 120 -> 121...` because it changed only this path:
+     * the rolling strip and the metronome are repainted in their own cells, so those cells still carried the
+     * lip and the incremental frame disagreed with the static render at row 0. Every path paints the same
+     * rows now, which is the whole of the fix. */
+    cv_rect(0, H_HEAD - 1, 240, 1, ux_mix(T_BG, T_SURF, 72));   /* the shaded foot */
     cv_icon_mid(HEAD_TRK_X, HEAD_CY, 16, trk_icon(song.sel, 1), T_ACCENT, T_BG);
     draw_rec_mark(HEAD_REC_X, T_BG);
     if (centre) {
