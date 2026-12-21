@@ -211,3 +211,22 @@ Medido en el `target build` de d364b2d0: XIP 582 232 de 585 728 (3 496 libres, 6
 libres, .data+.bss 9 648, LOWBUF 5 928, POOL 14 004, NOINIT 0, reach 8 216 de 8 192. La ventana que bloquea las
 proximas actualizaciones es XIP. Los 128 stubs (768 B) pasan a 2 (12 B): el vector 1 con indice, el resto con un
 stub compartido sin indice. Se esperan 756 B; se confirma con el ELF de este commit.
+
+## FX, fase 8/9: la grilla del delay y el tope por modulo (v3.5.10, retirada)
+
+La pagina de DELAY (1/3 y 2/3) ya dibuja el cuarto en perspectiva, las perlas con el pico medido de cada repeticion
+(`fx_dly_rep[]`), la cabeza del playhead con `fx_dly_gen`/`fx_dly_frac` y la leyenda SYNC/FREE. Lo que no dibujaba
+era el reloj: los ecos se separan por FEEDBK, no por la division, asi que "SYNC 1/8" solo existia como texto. Se
+agregaron diez fichas bajo el piso del cuarto, una por division de `N_DTIME`, con la de `song.g[G_DTIME]` encendida.
+Verificado `[HOST]`: QUANTUM DLY 1/3, ficha de 1/8 encendida, sin solapamiento con el piso ni con la leyenda.
+
+NO SE PUDO PUBLICAR: el `target build` de 05fa25b9 la rechaza en dos gates.
+
+- per-module XIP caps: `ui (the rest)` estaba en 132 766 de 132 800 B (34 B libres) y el bloque nuevo pide ~150 B;
+- margin gate: la ventana XIP pierde el margen declarado en `tests/margin_baseline.json`.
+
+O sea: el presupuesto por modulo, no el dibujo, es lo que bloquea la fase FX. Cualquier mejora grafica de las
+paginas de `ui.c`/`ui_graph.c` necesita bytes libres en ese modulo primero. El cambio se retiro para no dejar `main`
+con un gate rojo, y vuelve en cuanto haya margen: lo primero es liberar ~150 B de `ui (the rest)`, y el candidato
+medido es la tabla de 128 stubs de vector que ya se redujo a 2 (736 B de XIP global, v3.5.9) mas la compilacion por
+tamano de las pantallas frias.

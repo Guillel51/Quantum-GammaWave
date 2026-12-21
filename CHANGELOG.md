@@ -1,15 +1,3 @@
-## v3.5.10 — el delay se lee contra el reloj: la grilla de divisiones bajo el cuarto
-
-LA PAGINA DECIA "SYNC 1/8" Y NO MOSTRABA QUE ERA 1/8. Los ecos estan separados por FEEDBK, no por la division, asi
-que el dibujo era un cuarto sin reloj: el unico lugar donde la division aparecia era la leyenda. Ahora DLY 1/3 y
-2/3 llevan diez fichas bajo el piso del cuarto, una por cada division de `N_DTIME` (1/4 .. 4BAR), y la que TIME usa
-esta encendida con una tapa de acento. Es el mismo indice que el DSP convierte en muestras (`song.g[G_DTIME]`): no
-se mide nada nuevo, son diez rects por cuadro y no se mueven, asi que una pagina en silencio sigue quieta. Pasado
-`DT_FREE` (tiempos libres) la fila queda apagada y la leyenda dice el tiempo.
-
-Verificado `[HOST]`: fotograma de QUANTUM DLY 1/3 con la ficha de 1/8 encendida y sin solapamiento con la leyenda ni
-con el piso del cuarto. La clase de estas pruebas es el render en la maquina, no la unidad.
-
 ## v3.5.9 — 756 B de XIP de vuelta: dos stubs en vez de 128
 
 LA TABLA DE VECTORES ENTERA PAGABA 768 B POR UN NUMERO QUE NO SE USABA. Habia un stub de 6 B por cada uno de los 128 vectores para que el codigo comun dedjera cual salto desde `rets`. El unico vector del que este informe habla es el 1 (la excepcion de CPU) y todos los demas que pueden saltar fueron reemplazados por `fm1_irq_attach`. Ahora el vector 1 tiene su stub con indice y los otros 127 comparten uno que informa sin indice (`vec` = 0x7F, se imprime como desconocido). La ventana XIP estaba en 3 496 B libres, 600 bajo el ideal de 4 096: esto es lo que la devuelve. El numero final sale del `target build` de este commit; no se declara antes.
