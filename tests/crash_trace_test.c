@@ -171,13 +171,16 @@ int main(void)
         qgt_ok("the trail survives the reset that clears .bss, and a stale .noinit is not read as one", ok, 3u);
     }
     {   /* the decoder, code by code: the same three letters the screen and `crash` print */
-        static const char *const WANT[13] = {"---", "BOT", "PST", "ENG", "FX", "SCR", "VOI", "MID", "PAT", "TRA",
-                                             "SAV", "DRM", "MEN"};
+        /* (2026-12-22) THE SIX CODES THE FIRMWARE WRITES, AND NOTHING ELSE. BOOT, MIDI, PATTERN, SAVE, DRUM and MENU
+         * are declared in the enum and pushed by no call site, so their names are gone from the decoder; a code the
+         * build does not know must read "---" and never a word that names nothing. */
+        static const char *const WANT[13] = {"---", "---", "PST", "ENG", "FX", "SCR", "VOI", "---", "---", "TRA",
+                                             "---", "---", "---"};
         uint32_t c2, ok = 1;
         for (c2 = 0; c2 <= 12u; c2++)
             ok &= strcmp(cr_evt_short(c2), WANT[c2]) == 0;
         ok &= strcmp(cr_evt_short(13u), "---") == 0 && strcmp(cr_evt_short(255u), "---") == 0;
-        qgt_ok("cr_evt_short names every code the ring can hold, and nothing else", ok, 12u);
+        qgt_ok("cr_evt_short names every code the ring can hold, and nothing else", ok, 6u);
     }
 
     /* ---------------- 2. THE STORM: every transition, four and five tracks making audio ---------------- */

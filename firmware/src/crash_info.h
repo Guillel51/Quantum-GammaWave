@@ -127,19 +127,19 @@ static const char *cr_stage_name(uint32_t stage)
  * four of them on one line of AF_S, and the console can print the same words. */
 static const char *cr_evt_short(uint32_t c)
 {
+    /* (2026-12-22) SIX CASES THAT NO WRITER COULD REACH ARE GONE. The ring only ever holds what dbg_evt() is called
+     * with, and the six names that remain are exactly those call sites: PRESET (ui.c), ENGINE (ui.c), FXTYPE (fx.c),
+     * SCREEN (core.h), VOICE (voice.c) and TRANSPORT (seq.c). BOOT, MIDI, PATTERN, SAVE, DRUM and MENU were declared
+     * in the enum and never written, so the branches were instructions the RAM code's reach paid for and no photo
+     * could ever show. A code this build does not know still prints "---": evidence is never invented and nothing is
+     * lost if a later build pushes one of them again. Strings live after _ecode; the branches did not. */
     switch (c) {
-    case 1u: return "BOT";
     case 2u: return "PST";
     case 3u: return "ENG";
     case 4u: return "FX";
     case 5u: return "SCR";
     case 6u: return "VOI";
-    case 7u: return "MID";
-    case 8u: return "PAT";
     case 9u: return "TRA";
-    case 10u: return "SAV";
-    case 11u: return "DRM";
-    case 12u: return "MEN";
     default: return "---";
     }
 }
@@ -200,14 +200,19 @@ static uint32_t cr_ic_eng(uint32_t p) { return p & 15u; }
 #define CR_ID_UNKNOWN 0xFFu
 #define CR_ENG_N 12u                 /* ENGI_* 0..11 (core.h): the engines the DSP can run */
 #define CR_GX_MAX 63u                /* GR_* ids are 0..52 (params.c); 63 leaves room to add seven without a move */
-static uint32_t cr_page_ok(uint32_t page, uint32_t pages) { return page < pages ? page : CR_ID_UNKNOWN; }
-static uint32_t cr_eng_ok(uint32_t eng) { return eng < CR_ENG_N ? eng : CR_ID_UNKNOWN; }
+/* (2026-12-22) ONE BOUNDS TEST, THREE READERS. A page, an engine and a graph id were checked by three functions with
+ * the same compare-and-select; the crash page then repeated the "?" branch at each print site. One predicate and one
+ * writer (ui_dxb_crash.c crid) say the same thing in fewer instructions, and a caller that grows a fourth index pays
+ * for a call and not for a fourth copy. */
+static uint32_t cr_ok(uint32_t v, uint32_t n) { return v < n ? v : CR_ID_UNKNOWN; }
+static uint32_t cr_page_ok(uint32_t page, uint32_t pages) { return cr_ok(page, pages); }
+static uint32_t cr_eng_ok(uint32_t eng) { return cr_ok(eng, CR_ENG_N); }
 /* the graph breadcrumb (fm1_crash.gx): one word, written by draw_graph and read here */
 static uint32_t cr_gx_pack(uint32_t gr, uint32_t h, uint32_t lk)
 {
     return (gr & 0xFFu) | ((h & 0x1FFu) << 8) | ((lk & 3u) << 17);
 }
-static uint32_t cr_gx_id(uint32_t gx) { uint32_t v = gx & 0xFFu; return v <= CR_GX_MAX ? v : CR_ID_UNKNOWN; }
+static uint32_t cr_gx_id(uint32_t gx) { return cr_ok(gx & 0xFFu, CR_GX_MAX + 1u); }
 static uint32_t cr_gx_h(uint32_t gx) { return (gx >> 8) & 0x1FFu; }
 static uint32_t cr_gx_kind(uint32_t gx) { uint32_t v = (gx >> 17) & 3u; return v <= 2u ? v : 3u; }
 static uint32_t cr_ic_c1(uint32_t p) { return (p >> 4) & 15u; }

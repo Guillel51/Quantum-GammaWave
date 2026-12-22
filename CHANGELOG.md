@@ -1,3 +1,20 @@
+## v3.5.34 — recorte real en el diagnostico de fallos, y la pantalla muestra las palabras crudas
+
+**Seis casos muertos fuera de `cr_evt_short`** (`firmware/src/crash_info.h`). El anillo de breadcrumbs solo guarda lo
+que `dbg_evt()` escribe, y los unicos escritores son PRESET, ENGINE, FXTYPE, SCREEN, VOICE y TRANSPORT. BOOT, MIDI,
+PATTERN, SAVE, DRUM y MENU estaban declarados en el enum y no los empuja nadie: eran ramas que el alcance del codigo
+RAM pagaba y que ninguna foto podia mostrar. Un codigo desconocido sigue leyendo `---`. Las cadenas viven despues de
+`_ecode`; lo que se fue son las ramas.
+
+**Un solo limite y un solo escritor.** `cr_page_ok`, `cr_eng_ok` y `cr_gx_id` hacian el mismo compare-and-select:
+ahora las tres llaman a `cr_ok(v, n)`. En la pagina, las tres copias del `if (v == CR_ID_UNKNOWN) "?" else numero`
+son una llamada a `crid()`.
+
+**La pantalla de fallo muestra `EMU` y `DBG`.** `CAUSE` es un nombre derivado, y el fallo abierto (#113) nombraba
+"PC OUT OF RANGE" sin que los bits del registro de debug estuvieran nunca en pantalla. Los dos estan en el registro,
+asi que la fila cuesta dos llamadas y ningun estado nuevo: once renglones, dentro del 7..12 que exige
+`crash_stability_test.py`. Verificado por captura de host: `build/ui_crash5/ppm/QUANTUM_crash.ppm`.
+
 ### v3.5.33 (cont.) — dos `run` de la suite llevaban `
 ` literal y no corrían el test
 

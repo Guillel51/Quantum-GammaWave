@@ -21,6 +21,10 @@ static char *apx(char *d, uint32_t v)
     return d;
 }
 static char *api(char *d, int32_t v) { char t[12]; fmt_int(t, v); return ap(d, t); }
+/* (2026-12-22) ONE WRITER FOR AN INDEX THAT MAY BE UNKNOWN. The page, the engine and the graph id each spelled out
+ * the same two branches (`if (v == CR_ID_UNKNOWN) "?" else the number`) three times in the most expensive screen of
+ * the module. One call says it once: a value the table does not hold prints "?" and never a name it might not be. */
+static char *crid(char *d, uint32_t v) { return v == CR_ID_UNKNOWN ? ap(d, "?") : api(d, (int32_t)v); }
 /* (v3.4.13) ONE WRITER FOR A LABEL AND ITS VALUE. Every row of the report is a label and one number, in hex or in
  * decimal, and each row spelled the two calls out: `d = ap(b, "LABEL "); d = apx(d, v);`. The bytes are the same
  * figure written once. Nothing about the lines changes: same labels, same digits, same rows. */
@@ -82,8 +86,7 @@ static void crash_page(const fm1_crash_t *c)
         d = af(b, "CORE ", cr_core(c), CR_DEC); d = ap(d, " "); ap(d, cr_stage_name(c->stage));
         {   /* (v3.5.12) a page out of the table reads as ? and not as a number that names nothing */
             uint32_t pv = cr_page_ok(c->page, (uint32_t)(sizeof PAGES / sizeof PAGES[0]));
-            d = ap(d, "  PAGE ");
-            if (pv == CR_ID_UNKNOWN) d = ap(d, "?"); else d = api(d, (int32_t)pv);
+            d = ap(d, "  PAGE "); d = crid(d, pv);
         }
         crl(b, y); y += 18u;
         /* (v3.5.18) A HANG SAYS WHO STOPPED. On a fault the line above names the step and this one is skipped: a
@@ -105,21 +108,22 @@ static void crash_page(const fm1_crash_t *c)
         d = af(b, "ID ", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
         crl(b, y); y += 18u;
         d = af(b, "STK ", c->stk_used, CR_DEC);
-        {   uint32_t ev = cr_eng_ok(cr_ic_eng(c->icfg));
-            d = ap(d, " ENG ");
-            if (ev == CR_ID_UNKNOWN) d = ap(d, "?"); else d = api(d, (int32_t)ev);
-        }
+        d = ap(d, " ENG "); d = crid(d, cr_eng_ok(cr_ic_eng(c->icfg)));
         d = af(d, " AUD ", cr_ic_lost(c->icfg), CR_DEC);
         crl(b, y); y += 18u;
         /* (v3.5.11) WHICH DRAWING WAS RUNNING. PAGE alone could not answer it: the restored project's page was 68
          * and the fault landed inside the graph, with nothing to say which entry of the dispatch table had been
          * taken. GR is that entry, H the height it was handed (px) and L the strip mode; one word, written by
          * draw_graph where it branches (fm1_dbg_gx in audio.c). */
-        d = ap(b, "GR   ");
-        {   uint32_t gid = cr_gx_id(c->gx);
-            if (gid == CR_ID_UNKNOWN) d = ap(d, "?"); else d = api(d, (int32_t)gid);
-        }
+        d = ap(b, "GR   "); d = crid(d, cr_gx_id(c->gx));
         d = af(d, " H ", cr_gx_h(c->gx), CR_DEC); d = af(d, " L ", cr_gx_kind(c->gx), CR_DEC);
+        crl(b, y); y += 18u;
+        /* (2026-12-22) THE TWO RAW WORDS THE CAUSE IS DERIVED FROM. `CAUSE` says what cr_kind() read out of the debug
+         * unit's words, and a derived name is exactly what the open fault (#113) could not check: the report named
+         * "PC OUT OF RANGE" while the record's own bits were never on screen. EMU and DBG are in the record already,
+         * so this row costs two calls and no new state, and the next photo can be decoded against fm1_irq.h by hand.
+         * It is the eleventh row of the page, inside the 7..12 the bounds test allows. */
+        d = af(b, "EMU ", c->emu, CR_HEX); d = af(d, " DBG ", c->dbg, CR_HEX);
         crl(b, y); y += 18u;
     }
     /* (FASE 1 2026-12-22) THE REST OF THE PACKED DIAGNOSTIC. Three of its six fields were written by fm1_dbg_pack() and
