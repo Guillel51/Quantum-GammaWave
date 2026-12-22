@@ -2514,9 +2514,11 @@ static void ui_draw_page(uint32_t counting)
                                                          * px that the bands then painted again (ui_render
                                                          * --regions, case C) */
         draw_frame();
-    felucca_dbg.stage = 3;
+    /* (v3.5.18) NO STAGE STORES HERE. main.c brackets this call as 5 DRAW, and its own numbers are 3 SONG and
+     * 4 FLASH: the 3/4/5/6 this function wrote meant head, body, graph, foot and made the record name the wrong
+     * step (6 had no name at all) -- a diagnostic that lies is worse than none. The fault tail copies the word,
+     * so 5 DRAW is what the red screen shows for a fault anywhere in this function. */
     draw_head();
-    felucca_dbg.stage = 4;
     if (ui.home_viz) {
         /* Full screen visualizer replaces cards and standard graph */
         cv_oy = 0;
@@ -2528,7 +2530,6 @@ static void ui_draw_page(uint32_t counting)
         graph_home_view(ACC);
     } else {
         draw_columns();
-        felucca_dbg.stage = 5;
         draw_graph();
         if (ui.preset_pop_ms && (uint32_t)(fm1_ms - ui.preset_pop_ms) < 1500u) {
             /* Transient 1.5s compact translucent HUD preset popup over current page. It rode the panel's canvas
@@ -2549,7 +2550,6 @@ static void ui_draw_page(uint32_t counting)
         ui.bpm_t--;
     if (ui.hot_t)
         ui.hot_t--;
-    felucca_dbg.stage = 6;
     draw_foot();                                       /* (FASE 5/9) at once: its title and steps are the page's
                                                         * own name, so no flash over them delays the screen */
     ui.force = 0;

@@ -438,6 +438,7 @@ static void fm1_main(void)
         uint32_t m = fm1_ms;
         /* (v3.5.18) THE LOOP'S HEARTBEAT. Two stores per frame, and after a watchdog reset they answer the one
          * question a hang leaves open: the loop stopped at this uptime, with this many audio halves rendered. */
+        felucca_dbg.loop_ms = m;
         felucca_dbg.loop_halves = felucca_dbg.halves;
         fx_rev_service();                      /* (this round) a reverb model change's clear: here, off the ISR */
         fm1_wdt_feed();
@@ -551,11 +552,7 @@ static void fm1_main(void)
              * the red screen never appears, because a hang writes no fault. One million spins is tens of
              * milliseconds: past it the frame is drawn anyway, the step is named STALL, and the instrument keeps
              * running instead of rebooting. */
-            while (fm1_ms - m < 15u) {
-                if ((++spins & 0xFFFFFu) == 0u && fm1_ms == wms) {
-                    felucca_dbg.stage = 10;           /* 10 STALL: the millisecond clock did not move */
-                    break;
-                }
+            while (fm1_ms - m < 15u && ++spins < 1000000u) {
                 /* (FASE 4/9) ONE SERVICE PER MILLISECOND, NOT PER SPIN. The wait below spins thousands of times
                  * between two frames; fx_rev_service() and ed_service() were called on every one of them. Both
                  * are polled work with no deadline under a millisecond, and the loop already wakes for input at
@@ -570,6 +567,8 @@ static void fm1_main(void)
 #endif
                 }
             }
+            if (fm1_ms - m < 15u)
+                felucca_dbg.stage = 10;               /* 10 STALL: the wait hit its ceiling, the clock did not move */
         }
     }
 }

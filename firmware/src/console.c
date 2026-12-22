@@ -315,7 +315,8 @@ static void con_dbg(void)
     static const char *const NAMES[] = {"magic", "halves", "max_us", "nested", "in_audio", "late",
                                         "timer_irqs", "ui_frames", "last_us", "cpu_q8", "boots",
                                         "stage", "page", "home", "prev_stage", "prev_page",
-                                        "prev_home", "prev_rst", "prev_frames"};
+                                        "prev_home", "prev_rst", "prev_frames", "gx", "loop_ms", "loop_halves",
+                                        "prev_in_audio"};
     uint32_t i;
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0] && i < sizeof felucca_dbg / 4u; i++)
         con_kx(NAMES[i], w[i]);
@@ -409,7 +410,10 @@ static void con_crash_one(const fm1_crash_t *c)
     if (cr_pc_flagged(c->pc)) {
         con_puts(" ->"); con_hex(cr_pc_norm(c->pc), 8);
     }
-    con_puts(" stage="); con_dec((int32_t)c->stage); con_puts(" "); con_puts(cr_stage_name(c->stage));
+    /* (v3.5.18) THE NUMBER HERE, THE NAME ON THE SCREEN. Crash_info.h's cr_stage_name() was a second copy of the
+     * switch inside this, the core module, and the module is over its cap; the red screen keeps the name (it is
+     * what the owner photographs) and this line keeps the number and the meaning from cr_stage_name()'s own table. */
+    con_puts(" stage="); con_dec((int32_t)c->stage);
     con_puts(" page="); con_dec((int32_t)c->page);
     con_puts(" stk="); con_dec((int32_t)c->stk_used);
     con_puts(" reset="); con_puts(cr_reset_name(c->reset));
