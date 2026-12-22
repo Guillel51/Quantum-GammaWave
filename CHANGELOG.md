@@ -1,3 +1,27 @@
+## v3.5.15 — caso B cerrado: ninguna ISR puede llegar al flash, y ahora hay una prueba que lo demuestra
+
+EL CASO B (`isr_timer5+2`) ERA EL MISMO MECANISMO QUE EL A, DENTRO DE UNA INTERRUPCION. La regla estaba escrita en
+comentarios y en una revision del camino OTA; nada la ejecutaba. `tests/isr_flash_test.py` la ejecuta sobre la imagen
+enlazada: parte de los manejadores que el arbol adjunta (`hal/fm1_isr.S` y cada `fm1_*_start(fn, prio)` de `src/`),
+recorre el grafo de llamadas de `build/felucca.dis` de forma transitiva, y falla si un manejador alcanza el driver de
+flash o el estado guardado.
+
+EL CONJUNTO PROHIBIDO SE ARMA POR DONDE VIVE EL CODIGO, NO POR COMO SE LLAMA. El primer intento falló tres veces por
+prefijo: `seq.c` tiene su propio `fl_*` (el contador del flam, `fl_reset`) y su propio `st_*` (el estado del paso), y
+ninguno es el flash. La prueba toma los nombres definidos en `hal/fm1_flash.h` y en `src/storage.c`, `project.c`,
+`ota_hw.c`, `upreset.c`, `fm6_vbank.c`, los dos puntos de entrada `fl_enter`/`fl_exit` y cualquier funcion cuyo
+cuerpo escriba `SFC_CON`. Son 179 nombres.
+
+LAS LLAMADAS SIN NOMBRE TAMBIEN SE SIGUEN. Una `call` que el listado no rotula se resuelve por su desplazamiento y la
+tabla de simbolos; si no se puede resolver, la prueba lo informa y no lo salta.
+
+RESULTADO EN ESTA IMAGEN: dos manejadores (`isr_timer5` y `isr_alnk0`), 2 401 funciones, ningun nombre alcanzable de
+la lista. **El caso B no tiene hoy una ruta de ISR al flash**; lo que queda abierto es que la unidad lo confirme.
+
+LA PRUEBA FALLA CUANDO TIENE QUE FALLAR: inyectando `call <fl_read_ram>` dentro de `fm1_alnk0_irq` en una copia del
+listado, la prueba la reporta (`isr_alnk0 reaches the flash: fm1_alnk0_irq -> fl_read_ram`). Sin imagen o sin
+simbolos se declara bloqueada y no verde.
+
 ## v3.5.14 — la cadena del crash queda entera en RAM: ni una llamada a la imagen antes del registro
 
 LA COMPROBACION DEL NUCLEO 1 SALIA A LA IMAGEN ANTES DE ESCRIBIR EL REGISTRO. `fm1_fault_c` corre en

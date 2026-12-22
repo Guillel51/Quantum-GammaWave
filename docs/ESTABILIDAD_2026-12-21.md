@@ -336,3 +336,19 @@ es que la clase de fallo "sin informe" por XIP apagado ya no puede ocurrir por e
    dentro de cada ISR. Tarea: recorrer las 128 entradas y probar que ninguna llama a `fl_*` ni a `st_*`.
 2. **`ui (the rest)` con 10 B**: los numeros y los caminos descartados estan en
    `docs/VENTANAS_CRITICAS_2026-12-21.md`. El siguiente paso medido es despacho por tabla en `ui_input_frame`.
+
+## Caso B (`isr_timer5+2`), v3.5.15: la regla ejecutada
+
+El caso B se documento como "mismo mecanismo que el A, en la ISR del temporizador" y quedo como tarea. Ahora hay una
+prueba que lo recorre: `tests/isr_flash_test.py` parte de los manejadores reales (`FM1_ISR isr_timer5, fm1_timer5_irq`
+y `FM1_ISR isr_alnk0, fm1_alnk0_irq` en `hal/fm1_isr.S`, mas lo que `src/` adjunte), camina el grafo de llamadas del
+desensamblado y compara contra una lista construida por ubicacion del codigo.
+
+Evidencia `[ELF]` (artefacto `ac791n-7d5f976f…`): 2 401 funciones en el listado, dos manejadores, 179 nombres
+prohibidos, cero alcanzables. Las llamadas sin rotulo se resuelven por desplazamiento; la de `fm1_timer5_irq` cae en
+`sie_rd`, fuera del conjunto.
+
+Lo que la prueba demuestra y lo que no: demuestra que en ESTA imagen no hay ruta de ISR al flash, al estado guardado
+ni a una escritura de `SFC_CON`. No demuestra nada sobre la unidad, ni cubre rutas que el enlazador haya duplicado por
+inlining de una funcion prohibida dentro de una permitida (el nombre no apareceria en el listado); esa es la unica
+ventana que queda, y se cierra enumerando las funciones prohibidas como simbolos no eliminables si alguna vez muerde.
