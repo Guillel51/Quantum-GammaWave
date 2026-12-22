@@ -5641,7 +5641,13 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
      * can only move a tone down, so MONO stays black and PAPER stays legible. */
     /* page and plate, one step under the palette's own tones: bg_darken() only moves a tone down, so MONO stays
      * black and PAPER stays legible */
-    uint16_t vbg = tint_bg(bg_darken(T_BG, 14), 62), vsf = bg_darken(T_SURF, 10);
+    /* (v3.5.18) A LIGHT PALETTE'S PAGE IS NOT A WHITE PAGE ANY MORE. PAPER and the other bright themes gave the
+     * visualizer a page tone barely under their paper and a plate barely under that, so the field, its stars and
+     * both worlds sat on white and the trace lost the contrast the dark themes have. The same two tones are pushed
+     * down further when the palette is light (ux.light, set from the background's luma in gfx.c): no new colour, no
+     * new call, and the dark themes keep exactly the numbers they had. */
+    uint16_t vbg = tint_bg(bg_darken(T_BG, ux.light ? 46 : 14), ux.light ? 84 : 62),
+             vsf = bg_darken(T_SURF, ux.light ? 38 : 10);
     /* (1.4) the two wells are the plate's own tone (T_SURF), not black boxes: opaque, so the field and its worlds
      * stay out of the grid and the trace, but painted in what surrounds them, so they read as part of the page */
     int mono = ux.mono || settings.palette == UI_BW_INDEX;

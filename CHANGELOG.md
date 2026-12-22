@@ -1,3 +1,14 @@
+## v3.5.18 (segunda parte) — el visualizador en temas claros deja de ser una pagina blanca
+
+PAPER y los temas claros le daban al visualizador una pagina apenas debajo de su papel y una placa apenas debajo de
+esa: el campo, sus estrellas y los dos mundos quedaban sobre blanco y la traza perdia el contraste que tienen los
+temas oscuros. Las mismas dos tonalidades se bajan mas cuando la paleta es clara (`ux.light`, que `gfx.c` pone
+según la luminancia del fondo): sin color nuevo y sin llamada nueva. Los temas oscuros conservan los numeros que
+tenian, y eso se ve en el barrido.
+
+MEDIDO `[HOST]`: 7 537 frames antes y despues, **28 se movieron, todos con la paleta clara (PAPER)**; ninguna otra
+paleta cambio.
+
 ## v3.5.18 — dos indices sin limite, que son crashes sin pantalla
 
 UN INDICE DE PAGINA NO SE COMPRUEBA EN NINGUN LADO HASTA HOY. `cur_page()` es `&PAGES[ui.page]` y `open_family()`
