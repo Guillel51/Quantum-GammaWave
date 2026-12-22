@@ -263,14 +263,29 @@ static uint32_t lfo_rand(track_t *t)
  * CUT (+-32 semitones; 64: the note: a resonance at the pitch), RES its feedback (up to ~0.99: long metallic rings);
  * the level kept about the dry's. One line a part (1024 samples: down to ~43 Hz) */
 #define COMB_LEN 512u
-static int16_t comb_buf[NTRK][COMB_LEN] __attribute__((section(".pool")));   /* (0.6: a part's comb, in the pool; five parts) */
-static uint16_t comb_w[NTRK];
+/* (FASE 3 seis pistas) LOS RINGS DEL COMB, PEREZOSOS Y DE UN POOL PROPIO. Eran NTRK lineas fijas en .pool: 1 024 B por
+ * pista aunque el COMB no se usara nunca, 6 144 B con seis pistas. Ahora hay COMB_RINGS lineas; una pista toma la suya
+ * cuando su TIPO pasa a COMB (comb_assign) y la deja cuando su TIPO se va y su cola ya sono. Sin ring libre, la pista
+ * que llega va seca (sin COMB) ese bloque y vuelve a pedir en el siguiente. El que asigna es core 0 al abrir el bloque
+ * y es el unico que escribe comb_has/comb_of_part: las dos rutas de render solo leen, y no hay cerrojo entre nucleos.
+ * Con tres pistas o menos en COMB a la vez el resultado es el mismo bit a bit que antes: cada una recibe su ring al
+ * entrar y se le limpia igual. */
+#define COMB_RINGS 3u
+static int16_t comb_ring[COMB_RINGS][COMB_LEN] __attribute__((section(".pool")));
+static int8_t comb_has[COMB_RINGS];              /* la parte que tiene cada ring + 1 (0: libre) */
+static int8_t comb_of_part[NTRK];                /* el ring de cada parte + 1 (0: ninguno) */
+static uint16_t comb_w[COMB_RINGS];
+static uint8_t comb_silent[COMB_RINGS];          /* su linea no sono desde que se tomo (se puede quitar) */
 static int16_t comb_p16[NTRK];
 static __attribute__((noinline)) void track_comb(track_t *t, int32_t *out, uint32_t n, int32_t cut, int32_t res)
 {
-    uint32_t ti = trk_index(t), i, per, age = 0, w = comb_w[ti];
+    uint32_t ti = trk_index(t), i, per, age = 0, w, nz = 0;
     int32_t p16 = comb_p16[ti], fb = 16000 + res * 130, g = 32768 - fb;
-    int16_t *b = comb_buf[ti];
+    int8_t q = comb_of_part[ti];
+    int16_t *b = q > 0 ? comb_ring[q - 1] : 0;
+    if (!b)
+        return;                                     /* (FASE 3) sin ring libre: este bloque va seco */
+    w = comb_w[q - 1];
     for (i = 0; i < t->vn; i++)                         /* the newest note sounding (FASE 2/9: the window, not NVOICE) */
         if (V(t, i).active && V(t, i).age >= age) {
             age = V(t, i).age;
@@ -285,12 +300,15 @@ static __attribute__((noinline)) void track_comb(track_t *t, int32_t *out, uint3
         int32_t a = b[(w - d) & (COMB_LEN - 1u)], c = b[(w - d - 1u) & (COMB_LEN - 1u)];
         int32_t x = (a + (((c - a) * (int32_t)(per & 255u)) >> 8)) << 1, y = out[i] + mulq15(x, fb);
         b[w & (COMB_LEN - 1u)] = (int16_t)clamp(y >> 1, -32768, 32767);
+        nz |= (uint32_t)(b[w & (COMB_LEN - 1u)] != 0);
         w++;
         y = clamp(y, -262000, 262000);                  /* (0.6.81: y * g overflowed with a loud part, ~96000 in: the
                                                          * sign flipped, a full-scale crackle; a quarter first) */
         out[i] = soft_knee((((y >> 2) * g) >> 15) * 8 + (out[i] >> 2), 24000);
     }
-    comb_w[ti] = (uint16_t)w;
+    comb_w[q - 1] = (uint16_t)w;
+    if (nz)
+        comb_silent[q - 1] = 0;
 }
 
 /* (JIANT 0.5) the FILTER of every engine but ANALOG (its own, per voice): the part's sum through a drive (DRV: x1 ..
@@ -340,6 +358,50 @@ static uint8_t tf_on[NTRK], tf_ft[NTRK];        /* the SVF in the chain the last
 static uint8_t tf_cmb[NTRK];                    /* (0.6.81) the COMB ran the last block (its line live) */
 static uint8_t tf_xb[NTRK], tf_fo[NTRK];        /* (0.6.81) a TYPE's crossfade: its blocks left, the TYPE from (TF_DRY:
                                                  * no filter) */
+/* (FASE 3) UN RING PARA LA PARTE ti, O -1 SI NO HAY NI UNO QUE QUITAR. Primero uno libre; si no, el de una parte que
+ * no tiene voces en su ventana y cuya linea quedo en silencio (no se oye nada al quitarselo). Una parte que suena no
+ * pierde nunca su ring. Lo llama solo comb_assign, en core 0. */
+static int comb_take(uint32_t ti)
+{
+    uint32_t r, e;
+    for (r = 0; r < COMB_RINGS && comb_has[r]; r++)
+        ;
+    if (r == COMB_RINGS) {
+        for (e = 0; e < NTRK; e++) {
+            int8_t q = comb_of_part[e];
+            if (e == ti || q <= 0 || trk[e].vn || !comb_silent[q - 1])
+                continue;
+            comb_has[q - 1] = 0;
+            comb_of_part[e] = 0;
+            r = (uint32_t)(q - 1);
+            break;
+        }
+        if (r == COMB_RINGS)
+            return -1;
+    }
+    comb_has[r] = (int8_t)(ti + 1u);
+    comb_of_part[ti] = (int8_t)(r + 1u);
+    memset(comb_ring[r], 0, sizeof comb_ring[r]);
+    comb_w[r] = 0;
+    comb_silent[r] = 1;
+    return (int)r;
+}
+/* (FASE 3) QUIEN QUIERE UN RING Y QUIEN LO DEJA, AL ABRIR EL BLOQUE (core 0). Lo quiere la parte cuyo TIPO va a COMB o
+ * cuya linea sigue viva (la cola); lo deja la que ya no es COMB y no tiene linea. */
+static void comb_assign(void)
+{
+    uint32_t i;
+    for (i = 0; i < NPART; i++) {
+        track_t *t = &trk[i];
+        if ((uint32_t)t->p[P_FTYPE] % 8u == FT_COMB || tf_cmb[i]) {
+            if (!comb_of_part[i])
+                comb_take(i);
+        } else if (comb_of_part[i]) {
+            comb_has[comb_of_part[i] - 1u] = 0;
+            comb_of_part[i] = 0;
+        }
+    }
+}
 #define TF_XB 8u                                /* (~5 ms: one block's fade between two filters was a tick) */
 #define TF_DRY 0xFFu
 /* the filter of TYPE ft on a part's block; fo (not TF_DRY, an SVF TYPE): from fo's output to ft's, w0 + (i + 1) dw
@@ -353,10 +415,8 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
     int32_t cut = p[P_FCUT] << 8, envq = 0, ic1 = tf_ic1[ti], ic2 = tf_ic2[ti], k;
     tsvf_t c;
     if (ft == FT_COMB) {
-        if (!tf_cmb[ti])                                /* (0.6.81) in: its line cleared (the last time's, stale) */
-            memset(comb_buf[ti], 0, sizeof comb_buf[ti]);
-        track_comb(t, out, n, ccut, cres);
-        tf_cmb[ti] = 1;
+        track_comb(t, out, n, ccut, cres);              /* (FASE 3) su linea se limpia al tomar el ring, no aqui */
+        tf_cmb[ti] = comb_of_part[ti] != 0;             /* la linea vive solo si tiene ring */
         return;
     }
     if (own)

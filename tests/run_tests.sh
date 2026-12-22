@@ -844,6 +844,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "LOAD MAX: five parts on five engines, every bus fed, preset changes, MIDI, twelve voices and the sequencer's dense material -- the WORST block of each, against the budget" "$OUT/load_max_test"
     posix_test pops_test pops_test.c "POPS (FASE 4): 19 moves measured sample by sample (preset, engine, FX type, models, poly, steal, bend, glide, mute) with a self-checked detector"
     posix_test dist_models_test dist_models_test.c "DIST: the five models (SOFT TAPE HEARTH FLUX FOLD) sound, stay in 16 bits, FOLD loudness-neutral and DC-free, TYPE out at DRIVE 0"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/comb_rings_test" tests/comb_rings_test.c -lm
+    run "COMB RINGS (FASE 3): one, two and three parts on the COMB are the fixed-line build's samples, and more parts than rings stay a signal" \n        "$OUT/comb_rings_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mc_six_test" tests/mc_six_test.c -lm
+    run "SIX PARTS (FASE 3): MC_PM has a bit a part and the sixth fits the job's word" "$OUT/mc_six_test"
+    $CC -O2 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mc_six6_test" tests/mc_six_test.c -lm
+    run "SIX PARTS (FASE 3) built -DNPART=6: the mask reaches the sixth part and nothing else claims its bits" \n        "$OUT/mc_six6_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/preset_swap" tests/preset_swap_test.c -lm

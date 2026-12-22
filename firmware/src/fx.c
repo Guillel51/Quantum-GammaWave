@@ -2763,8 +2763,9 @@ static uint8_t mc_mask_last;                             /* the parts core 1 had
 static uint32_t mc_jobs;                                 /* (0.6.72) blocks core 1 rendered parts in (console status) */
 static void mix_part_m(track_t *t, uint32_t n);         /* (below) */
 #define MC_FX 0x80u                                       /* (0.6.75) mc_job: the buses too */
-#define MC_PM 0x1Fu                                       /* (FASE 1) mc_job: one bit a part, five parts (was 0x3F) */
-_Static_assert(NPART <= 5, "MC_PM holds one bit per part");
+#define MC_PM ((1u << NPART) - 1u)                        /* (FASE 3) mc_job: one bit a part, six at most (was 0x1F
+                                                           * with NPART 5: the sixth part could not be addressed) */
+_Static_assert(NPART <= 6, "MC_PM holds one bit per part");
 static void fx_run(uint32_t n);                          /* (below) */
 static __attribute__((noinline)) void mc_job(uint32_t a)  /* core 1: the buses (MC_FX), the parts of mask a & MC_PM, a >> 8
                                                          * samples */
@@ -3077,6 +3078,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     master_begin();
     duck_block();
     perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */
+    comb_assign();                                      /* (FASE 3) los rings del COMB, en core 0 y antes de repartir */
     if (!mc_off && mc_live()) {                         /* (0.6.71) core 1 at its parts meanwhile; (0.6.75) and the buses */
         c1m = mc_split(mc_fx_tk + 4u * MC_VW);
         if (mc_run(mc_job, c1m | MC_FX | n << 8))
