@@ -106,10 +106,6 @@ static uint32_t cr_hang_audio_after(uint32_t loop_halves, uint32_t reset_halves)
 {
     return reset_halves - loop_halves;
 }
-static const char *cr_hang_who(uint32_t after)
-{
-    return after ? "AUDIO ALIVE" : "AUDIO STOPPED TOO";
-}
 
 /* (v3.5.18) WHICH STEP OF THE IDLE LOOP. main.c writes the code before each step; the numbers used to be 1, 2 and
  * 9 for a whole 15 ms frame, so a fault in the flash read of the bank refresh and one in ui_draw printed the same
