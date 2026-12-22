@@ -29,6 +29,11 @@ Una voz cuesta 200 B: 104 B de `vpool` y 96 B de `slot_arena`. Las 12 voces comp
 
 XIP no cambia con una pista: el gate del repo deja 4 226 B libres sobre el piso de publicación de 2 304 B.
 
+Dos convenciones que valen para todo el documento: **`used` del POOL es lo que ocupa la ventana** (`.pool` mas los
+7 188 B de `.c1_stacks`), y **la ventana de XIP es el slot del packer** (584 306 B) contra el `app.bin` de verdad,
+no el area del linker script (585 728 B) contra una suma de secciones. Las dos cosas se dicen igual en
+`tools/resource_map.py`, en `tools/budget.py` y en su JSON.
+
 El POOL incluye los 7 188 B de stacks de core 1 (`.c1_stacks`). Los stacks de core 0 son reservas fijas de `app.ld`:
 14 080 B de user y 7 936 B de exception.
 

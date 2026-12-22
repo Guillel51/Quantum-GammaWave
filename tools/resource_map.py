@@ -175,6 +175,15 @@ def main():
     pool_start = sym_addr("_pool_start")
     pool_end = sym_addr("_pool_end")
     pool_used = (pool_end - pool_start) if (pool_end is not None and pool_start is not None) else None
+    stacks = size(".c1_stacks")
+    # (FASE 3) UN SOLO NUMERO PARA LA VENTANA: LO QUE TIENE DENTRO. El texto decia `used 306 508` (la seccion .pool,
+    # de _pool_start a _pool_end) y el JSON decia 313 696 (lo que el linker puso dentro de la ventana, stacks
+    # incluidos): el mismo ELF, dos respuestas, y part_cost.py leia la del JSON y le restaba los 7 188 B de
+    # .c1_stacks a mano sin decirlo. Ahora `used` es lo que ocupa la ventana = .pool + .c1_stacks, `spare` = ventana -
+    # used, y `section` guarda la seccion sola para quien la necesite. spare y stacks van SIEMPRE en el JSON, con el
+    # valor o con null.
+    pool_win = None
+    pool_holds = (pool_used + stacks) if pool_used is not None else None
     # every window the linker script declares, read (not copied): the budgets of ETAPA 2 are these numbers
     regions = {}
     try:
@@ -193,7 +202,7 @@ def main():
                             if r["origin"] <= x["addr"] < r["origin"] + r["len"])
     except OSError:
         pass
-    spare = (pool_win - pool_used - size(".c1_stacks")) if (pool_win and pool_used is not None) else None
+    spare = (pool_win - pool_holds) if (pool_win and pool_holds is not None) else None
     # the two numbers the build script itself reports, from the artefacts it writes: the RAM region up to _bss_end
     # (alignment pad included) and the linked image, which is the app slot's real occupant -- not .text's size
     bss_end = sym_addr("_bss_end")
@@ -206,8 +215,11 @@ def main():
     for name, r in regions.items():
         r["free"] = r["len"] - r["used"]
         r["floor"] = FLOORS.get(name)
-    if "POOL" in regions and spare is not None:
-        regions["POOL"]["free"] = spare          # the pool's headroom is the section's spare, not the window's
+    if "POOL" in regions:
+        if pool_holds is not None:
+            regions["POOL"]["used"] = pool_holds   # the same number the text prints and the JSON carries
+        if spare is not None:
+            regions["POOL"]["free"] = spare       # the pool's headroom is what the window leaves, stacks counted
     subs = {}
     for sy in syms:
         if not sy["size"]:
@@ -229,8 +241,8 @@ def main():
         "class": "AC791N build (linker output) -- not a reading from an FM-1",
         "ram": {"data_bss": data_bss, "budget": BSS_BUDGET, "free_in_budget": BSS_BUDGET - data_bss,
                 "data": size(".data"), "bss": size(".bss")},
-        "pool": {"used": pool_used, "window": pool_win, "stacks": size(".c1_stacks"),
-                 "spare": spare, "floor": POOL_SPARE_MIN},
+        "pool": {"used": pool_holds, "section": pool_used, "stacks": stacks,
+                 "window": pool_win, "spare": spare, "floor": POOL_SPARE_MIN},
         "lowbuf": {"used": size(".lowbuf"), "max": LOWBUF_MAX},
         "flash": {"xip_text": xip, "image": image, "app_slot": slot,
                   "free": (slot - image) if (slot and image) else None},
@@ -247,12 +259,13 @@ def main():
           % (data_bss - size(".bss"), size(".bss"), data_bss, BSS_BUDGET, BSS_BUDGET - data_bss,
              100.0 * data_bss / BSS_BUDGET))
     if spare is not None:
-        print("  pool  used %7d B  spare %6d B  (floor %d)" % (report["pool"]["used"], spare, POOL_SPARE_MIN))
+        print("  pool  used %7d B  = .pool %6d + stacks %6d, spare %6d B  (floor %d)"
+              % (pool_holds, pool_used, stacks, spare, POOL_SPARE_MIN))
     print("  low   .lowbuf %6d of %6d B  (%5.1f %%)" % (size(".lowbuf"), LOWBUF_MAX,
                                                        100.0 * size(".lowbuf") / LOWBUF_MAX))
     print("  XIP   image %7s B  of an app slot of %s B  (%s free)"
           % (image if image else "?", slot, (slot - image) if (slot and image) else "?"))
-    print("  stacks .c1_stacks %d B" % size(".c1_stacks"))
+    print("  stacks .c1_stacks %d B (inside the POOL window, counted in its used)" % stacks)
     print("  windows (used of the linker script's own length, and what is left):")
     for k in ("XIP", "RAM", "POOL", "LOWBUF", "NOINIT", "RAMTEXT"):
         r = regions.get(k)

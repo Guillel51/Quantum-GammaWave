@@ -38,7 +38,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ELF = ROOT / "build" / "felucca.elf"
 SYMS = ROOT / "build" / "felucca.syms"
-APP_AREA = 0x93000 - 0x4000          # docs/RELEASE_POLICY.md: the 572 KiB the image must fit in
+# (FASE 3) LA VENTANA DE PUBLICACION ES EL SLOT DEL PACKER, NO EL AREA. `0x93000 - 0x4000` = 585 728 B es el area de
+# la app, pero sus primeros 1 422 B son la cabeza de arranque (APP_AREA_HEAD + CFG_TOOL_SIZE + CFG_RESERVED, en
+# tools/memmap.py) y la imagen no los ocupa: el packer escribe un app.bin de APP_SLOT = 584 306 B. Esta fila comparaba
+# una SUMA de secciones (.text + .data + .ram_text + .c1_text, 582 172 B) contra el area entera, contra el app.bin de
+# verdad (580 080 B) contra el slot (584 306 B): dos diferencias, 2 092 B de imagen y 1 422 B de ventana, y una "libre"
+# de 3 556 B donde el gate del repo mide 4 226 B. La referencia es el gate (`APP_SLOT - build/felucca.bin`), y esta fila
+# dice lo mismo; el piso no se toca.
+APP_AREA = memmap.APP_SLOT            # 584 306 B: lo que el packer escribe, no el area del linker script
 RESERVE = {                          # the floors this phase sets for expansion, in bytes
     # (FASE 3/7, floor relaxed by the owner 2026-12-09) THE XIP POLICY, read from tools/memmap.py so four tools
     # cannot disagree again: 2 304 B is the EXCEPTIONAL absolute floor (a package under 3 072 B ships only as an
@@ -245,7 +252,14 @@ def table():
     secs, syms = sections(ELF), symbols()
     code_end = sym_value("_ecode") or (0x02000120 + secs[".text"][1])
     text = secs[".text"][1]
-    image = text + secs[".data"][1] + secs[".ram_text"][1] + secs[".c1_text"][1]   # what the package carries
+    # what the package carries. For the tree's own build it is the packed app.bin next to the ELF (the figure the
+    # publication gate prints); for another image -- `--elf tests/data/ac791n-3.4.0.elf` -- there is no .bin and the
+    # sections' sum stands in, which is exact enough for the DELTA between two images (that is what the gate's own
+    # test measures: 3.4.0 spends 140 B of XIP against 3.3.45) and is never reported as a publication figure.
+    bin_path = ROOT / "build" / "felucca.bin"
+    own = ELF.resolve() == (ROOT / "build" / "felucca.elf").resolve()
+    image = bin_path.stat().st_size if (own and bin_path.exists()) else \
+        text + secs[".data"][1] + secs[".ram_text"][1] + secs[".c1_text"][1]
     rt_used = secs[".ram_text"][1] + secs[".c1_text"][1]
     ram = (sym_value("_bss_end") - sym_value("_data_start")) if sym_value("_data_start") else \
         secs[".data"][1] + secs[".bss"][1]
@@ -295,8 +309,8 @@ def main(argv=None):
         print(json.dumps(b, indent=1, sort_keys=True))
         return 0
     print(f"budget: {ELF.name} -- AC791N build (static), the CPU block is the host's")
-    print(f"  image {b['image']} B = code {b['code']} + constants {b['image'] - b['code'] - 4792} "
-          f"+ .data and the RAM code (4792)")
+    print(f"  image {b['image']} B (build/felucca.bin) = code {b['code']} + constants "
+          f"{b['image'] - b['code']} across .text, the RAM code's flash copy and the packed head")
     print("  window                 used   budget     free  reserve   state")
     bad = 0
     for r in b["rows"]:
