@@ -1767,7 +1767,7 @@ static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char 
 /* (measured) .. AND THE WRAPPER IS ONE COPY TOO. Inlined, each call site carried the branch and the call, and the
  * fx + slicer window -- which files fx.c, slicer.c and pfx.c own -- went 172 B over the size it had before this
  * phase with not one line of those files changed. A site now pays one call, and every module keeps its room. */
-static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s,
+static __attribute__((noinline)) int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s,
                                                        uint16_t fg, uint16_t bg, uint32_t flags)
 {
     return cv_text_face(x, y, f, s, fg, bg, flags, 0);
@@ -1906,7 +1906,7 @@ static int text_fit(char *d, uint32_t n, const char *s, const aafont_t *f, int32
  * layout lint reports a cut one), free text (cv_free_text: a preset name, a message) may be cut */
 /* (v3.4.51) Page and footer titles in the small face, flat: the old relief passes made 12 px words
  * unreadable. `maxw` cuts with the ellipsis when it is positive; 0 draws the string whole. */
-static int32_t title_3d(int32_t x, int32_t y, const aafont_t *f, const char *s,
+static __attribute__((noinline)) int32_t title_3d(int32_t x, int32_t y, const aafont_t *f, const char *s,
                                                   uint16_t fg, uint16_t bg, int32_t maxw)
 {
     char b[32];
@@ -2115,7 +2115,7 @@ static int32_t cv_free_hint(int32_t x, int32_t y, const char *s, uint16_t fg, ui
  * The body fills between the sample and bot; the crest is a 2 px line. Callbacks read the page's own
  * parameters: no state is kept and nothing moves on its own. */
 typedef int32_t (*gw_samp_fn)(const void *ctx, int32_t i);
-static void gw_plot(gw_samp_fn f, const void *ctx, gw_samp_fn g, const void *gctx,
+static __attribute__((noinline)) void gw_plot(gw_samp_fn f, const void *ctx, gw_samp_fn g, const void *gctx,
     int32_t x0, int32_t w, int32_t zero, int32_t amp, int32_t bot, uint16_t ink, uint16_t body, uint16_t gcl)
 {
     int32_t i, px = x0, py = zero, gx = 0, gy = 0;
@@ -2144,7 +2144,7 @@ static int32_t sine_i(uint32_t ph);
 /* (FASE 5/7) ADDTV's sum: the eight partials added over one fundamental cycle. Each one carries its harmonic
  * number, STRETCH's ratio, its live phase and its decay left, so the curve is what the eight controls make.
  * It lives here with the other shared plot primitives, so the page only calls it. */
-static void gw_sum_wave(const int32_t *g, const int32_t *ph, const int32_t *dk,
+static __attribute__((noinline)) void gw_sum_wave(const int32_t *g, const int32_t *ph, const int32_t *dk,
     int32_t x0, int32_t w, int32_t zero, int32_t amp, int32_t stretch, int32_t mx, int32_t live, uint16_t ink)
 {
     int32_t i, k, py = zero;
