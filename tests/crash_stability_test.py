@@ -85,7 +85,9 @@ def main():
         print("crash stability: crl recurses")
         bad += 1
     body = re.search(r"static void crash_page\(.*?\n\}", crash_c, re.S)
-    rows = len(re.findall(r"crl\(b, y\)", body.group(0))) if body else 0
+    # (2026-12-22) the row writer advances y itself, so the call reads `crl(b, &y)`. Both spellings count: the bound
+    # is about how many rows the page can carry, not about how the step is written.
+    rows = len(re.findall(r"crl\(b, &?y\)", body.group(0))) if body else 0
     if rows < 7 or rows > 12:
         print("crash stability: crash_page row count %d outside 7..12" % rows)
         bad += 1

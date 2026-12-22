@@ -1,3 +1,14 @@
+## v3.5.36 — tres escritores en vez de un `af()` con tipo, y la fila `EMU`/`DBG` entra en la pantalla
+
+`ui_dxb_crash.c` tenia un `af(..., tipo)` con CR_HEX / CR_DEC / CR_BYTE: veintiuna llamadas materializaban el tipo y la
+funcion ramificaba en cada una. Ahora son tres escritores pequenos (`afh` ocho digitos, `afd` decimal, `afb` dos
+digitos) y ninguna llamada carga un tipo. Ademas `crl()` avanza la fila (`crl(b, &y)`) en vez de que cada uno de los
+diez renglones lleve su `y += 18u;`.
+
+Con ese aire entra la fila **`EMU` y `DBG`**: las dos palabras crudas de las que `CAUSE` es un nombre derivado. Es lo
+que el fallo abierto (#113) no podia comprobar desde una foto, porque los bits del registro de debug nunca estuvieron
+en pantalla. Once renglones, sin solape, verificado por captura de host.
+
 ## v3.5.35 — NOINIT medido desde el ELF, y el primer campo muerto fuera del registro
 
 **Qué ocupa `.noinit`, medido en el ELF del corredor** (sección de `0x01C7C000` a `0x01C7FD0C`, 15 628 B):
