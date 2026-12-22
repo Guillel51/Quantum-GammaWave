@@ -90,10 +90,32 @@ def main():
         print("crash stability: crash_page row count %d outside 7..12" % rows)
         bad += 1
 
+    # (v3.5.18) NO PAGE INDEX REACHES PAGES[] UNBOUNDED. ui.page and ui.fam_last[] index a 92-entry table; a value
+    # left by an older build with more pages read past it, and that fault has no red screen: the address is in
+    # neither XIP nor the recorded stacks. Both reads must pass through page_ok().
+    ui_c = read("firmware/src/ui.c")
+    if "static uint32_t page_ok(uint32_t i) { return i < NPAGES ? i : 0u; }" not in ui_c:
+        print("crash stability: page_ok() is gone: a page index can reach PAGES[] unbounded")
+        bad += 1
+    if not re.search(r"static const page_t \*cur_page\(void\)\s*\{\s*return page_over \? page_over : &PAGES\[page_ok\(ui\.page\)\]",
+                     ui_c):
+        print("crash stability: cur_page() indexes PAGES[ui.page] without page_ok()")
+        bad += 1
+    if not re.search(r"uint32_t last = page_ok\(ui\.fam_last\[fam\]\);", ui_c):
+        print("crash stability: open_family() reads PAGES[ui.fam_last[fam]] without page_ok()")
+        bad += 1
+
+    # (v3.5.18) A STAGED SONG ROW IS BOUNDED TOO. Deleting the row that is staged a bar ahead shrinks the count under
+    # it; chain_apply() must clamp instead of reading chain.config.row[] past its end.
+    play_c = read("firmware/src/song_play.c")
+    if "sec_stage.row < chain.config.count ? sec_stage.row : 0u" not in play_c:
+        print("crash stability: chain_apply() indexes chain.config.row[] without bounding the staged row")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1
-    print("crash stability: ok (nested fault, diag pack, stack paint, wdt record, report bounds)")
+    print("crash stability: ok (nested fault, diag pack, stack paint, wdt record, report bounds, page bounds, song row)")
     return 0
 
 

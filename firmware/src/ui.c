@@ -456,7 +456,12 @@ static void scr_shown(void)                            /* after the frame: the r
 }
 
 static const page_t *page_over;   /* a quick layer's own four knobs (ui_layer.c), while it edits or draws them */
-static const page_t *cur_page(void) { return page_over ? page_over : &PAGES[ui.page]; }
+/* (v3.5.18) A PAGE INDEX IS NEVER TRUSTED. `ui.page` and `ui.fam_last[]` index a 92-entry table that no check
+ * guarded: a value left over from an older build with more pages -- or one written by something that is not the
+ * pager -- read past the table into whatever follows it. That is a fault with no red screen to explain it: the
+ * address is neither in XIP nor in the recorded stacks. Both reads go through this bound now. */
+static uint32_t page_ok(uint32_t i) { return i < NPAGES ? i : 0u; }
+static const page_t *cur_page(void) { return page_over ? page_over : &PAGES[page_ok(ui.page)]; }
 
 /* MENU > LARGE (#15, Discussion #80: what KNOB 1..4 do, in bigger type). Per page type:
  *   LK_TALL  HOME and the value pages (EDIT ENV LFO MOD FX SLICER SCL SHIFT ARP VOICE PATTERN STEP's knobs, MIXER,
@@ -900,8 +905,8 @@ static void open_family(uint32_t fam)
             if (PAGES[i].graph == GR_USER) break;
         ui.page = (uint8_t)i;                         /* SAVE enters the sound save screen directly */
     } else {
-        ui.page = ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam && page_visible(ui.fam_last[fam]) ? ui.fam_last[fam]
-                                                                          : (uint8_t)page_first(fam);
+        uint32_t last = page_ok(ui.fam_last[fam]);
+        ui.page = last && PAGES[last].fam == fam && page_visible(last) ? (uint8_t)last : (uint8_t)page_first(fam);
     }
     ui.fam_last[fam] = ui.page;
     ui.home = 0;

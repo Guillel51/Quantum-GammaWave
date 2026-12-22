@@ -69,10 +69,15 @@ static void scene_apply(uint32_t row)
 }
 static void chain_apply(void)                         /* a song row's section in */
 {
-    chain.row = sec_stage.row;
-    chain.remaining = chain.config.row[chain.row].bars;
+    /* (v3.5.18) THE STAGED ROW IS NOT TRUSTED EITHER. `sec_stage.row` is staged a bar ahead; deleting that row while
+     * the song plays shrinks `count` under it, and this read `chain.config.row[row].bars` past the end -- a bar count
+     * from whatever followed the table, so the bar never ended or ended at once. Row 0 is the same section the walk
+     * below falls back to. */
+    uint32_t row = sec_stage.row < chain.config.count ? sec_stage.row : 0u;
+    chain.row = row;
+    chain.remaining = chain.config.row[row].bars;
     sec_apply();
-    scene_apply(chain.row);
+    scene_apply(row);
 }
 
 /* SONG REC: a row for section s, its bars counted from 0 */

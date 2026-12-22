@@ -1,3 +1,24 @@
+## v3.5.18 — dos indices sin limite, que son crashes sin pantalla
+
+UN INDICE DE PAGINA NO SE COMPRUEBA EN NINGUN LADO HASTA HOY. `cur_page()` es `&PAGES[ui.page]` y `open_family()`
+lee `PAGES[ui.fam_last[fam]]`: una tabla de 92 entradas y dos lecturas directas. Un valor que quede de una version
+con mas paginas -- o uno que escriba algo que no es el paginador -- lee fuera de la tabla, y ese fallo no tiene
+pantalla roja que lo explique: la direccion no esta ni en XIP ni en las pilas guardadas. Las dos pasan por
+`page_ok()`, que devuelve 0 fuera de rango.
+
+LA FILA ESCENIFICADA DEL SONG TAMPOCO. `chain_apply()` leia `chain.config.row[sec_stage.row].bars` sin comparar
+contra `count`. Borrar la fila que esta escenificada un compas adelante achica `count` debajo de ella: la lectura cae
+fuera de la tabla y el compas dura lo que diga la memoria de al lado (nunca termina, o termina enseguida). Ahora la
+fila se acota a `count` y cae en la 0, que es la misma seccion a la que vuelve el recorrido de abajo.
+
+LAS DOS ESTAN FIJADAS POR UNA PRUEBA. `tests/crash_stability_test.py` ya no solo lee el registro del crash: exige
+`page_ok()`, exige que `cur_page()` y `open_family()` lo usen, y exige el limite de la fila del song. Quitar
+cualquiera de las tres la pone roja.
+
+NO HAY MAS CAUSAS CERRADAS EN ESTE RELEASE, Y NO DIGO QUE NO QUEDEN: esto busca lecturas fuera de tabla, que es la
+clase que produce un fallo sin rastro. Sigue abierto lo que pide la unidad: reproducir un crash en hardware y leer
+su registro.
+
 ## v3.5.17 — 92 B reales fuera de `ui (the rest)`, y los tres mensajes que se cortaban
 
 LAS CUATRO RUTINAS DE CAPA SON UN CUERPO, NO DOS. `ui_input_frame` llama a `layer_gesture`, `layer_tap`,
