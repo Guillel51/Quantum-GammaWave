@@ -1441,7 +1441,7 @@ static int test_save(void)
     bad += check("stopped, an empty slot: OCT+ opens NAME (no name yet: PROJECT A)", name_on() && nm.kind == NK_PROJ_SAVE &&
                  nm.len == 0u && str_eq(nm.ph, "PROJECT A") && !project_used(0));
     press(B_OCTUP);
-    bad += check("..OCT+ saves it unnamed, SAVE dropped", !name_on() && project_used(0) && msg_is("SAVED (NO FLASH)") &&
+    bad += check("..OCT+ saves it unnamed, SAVE dropped", !name_on() && project_used(0) && msg_is("SAVED (RAM)") &&
                  ui.act == 0u);
     turn(EN_K4, 1);
     press(B_OCTUP);
@@ -4163,7 +4163,7 @@ static int test_name(void)
     press(B_OCTUP);
     up_name(2, b);
     bad += check("  OCT+ stopped: saved as typed, the trailing space dropped (CB 2)", !name_on() && up_used(2) && str_eq(b, "CB 2") &&
-                 msg_is("SAVED (NO FLASH)"));
+                 msg_is("SAVED (RAM)"));
     /* SAVE held does nothing in NAME; the FX layer neither */
     ui.act = 4; press(B_OCTUP); press(B_OCTUP);   /* (U03 used: OVERWRITE?, YES) */
     bad += check("  overwrite: the dialog, then NAME", name_on() && nm.kind == NK_USER_SAVE);
@@ -4187,7 +4187,7 @@ static int test_name(void)
     press(B_OCTUP);
     up_name(2, b);
     bad += check("  OCT+: renamed (CB W), the sound stored there unchanged", !name_on() && str_eq(b, "CB W") &&
-                 up_value(up_rec(2), P_E0) != 33 && msg_is("RENAMED (NO FLASH)"));
+                 up_value(up_rec(2), P_E0) != 33 && msg_is("RENAMED (RAM)"));
     press(B_EDIT);
     for (i = 0; i < 12u; i++) nm_tap(nm_black_key(NB_DEL, 0));
     press(B_OCTUP);
@@ -4228,7 +4228,7 @@ static int test_name(void)
         char pn[16];
         project_name(1, pn);
         bad += check("  EDIT renames a project (PNPN); its music unchanged", str_eq(pn, "PNPN") && stored_param(1, 0, P_LEVEL) != 7 &&
-                     msg_is("RENAMED (NO FLASH)"));
+                     msg_is("RENAMED (RAM)"));
     }
     song.g[G_SLOT] = 4;
     press(B_EDIT);

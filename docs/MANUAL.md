@@ -1381,7 +1381,7 @@ most once a minute, never at power-off. Stop and wait a moment, or save into a s
 **It says STOP TO SAVE.** Saving into a section or a user preset writes flash, which pauses the audio for a moment, so
 it only happens stopped. Press PLAY to stop and try again (the NAME screen stays open; PLAY there only stops).
 
-**It says SAVED (NO FLASH).** The flash chip wasn't detected, so the save only went to RAM. It survives a reset, not a
+**It says SAVED (RAM).** The flash chip wasn't detected, so the save only went to RAM. It survives a reset, not a
 power-off. Restart the device; if it keeps saying it, see [16](#16-troubleshooting-and-faq).
 
 **It says SECTION 90% FULL / TOO FULL TO SAVE / SECTION FULL.** A section has a fixed size. Very busy music (six tracks
@@ -1581,7 +1581,7 @@ on (or MENU > SYSTEM > CALIBRATION) and teach each button and knob. A piano key 
 
 **USB audio input doesn't appear on macOS.** MENU > SYSTEM > USB SERIAL **OFF**.
 
-**SAVED (NO FLASH).** The flash chip wasn't detected; saves stay in RAM only. Power-cycle the device. If it persists,
+**SAVED (RAM).** The flash chip wasn't detected; saves stay in RAM only. Power-cycle the device. If it persists,
 back up what you can with the editor and reinstall.
 
 **The FM-1 stays black after an interrupted update.** Check whether the computer sees it as **WL80UBOOT** (a USB device

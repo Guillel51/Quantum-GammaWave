@@ -1463,7 +1463,7 @@ transporte parado, como máximo una vez por minuto, nunca al apagar. Pará y esp
 instante, así que solo se hace con el transporte parado. Apretá PLAY para parar y probá de nuevo (la pantalla NAME
 queda abierta; PLAY ahí solo para).
 
-**Dice SAVED (NO FLASH).** No se detectó el chip de flash, así que el guardado quedó solo en RAM. Sobrevive a un
+**Dice SAVED (RAM).** No se detectó el chip de flash, así que el guardado quedó solo en RAM. Sobrevive a un
 reset, no a un apagado. Reiniciá el equipo; si lo sigue diciendo, ver [16](#16-problemas-y-preguntas-frecuentes).
 
 **Dice SECTION 90% FULL / TOO FULL TO SAVE / SECTION FULL.** Una sección tiene un tamaño fijo. Una música muy cargada
@@ -1680,7 +1680,7 @@ encendés (o MENU > SYSTEM > CALIBRATION) y enseñale cada botón y perilla. Una
 
 **La entrada de audio USB no aparece en macOS.** MENU > SYSTEM > USB SERIAL **OFF**.
 
-**SAVED (NO FLASH).** No se detectó el chip de flash; lo guardado queda solo en RAM. Apagá y prendé el equipo. Si
+**SAVED (RAM).** No se detectó el chip de flash; lo guardado queda solo en RAM. Apagá y prendé el equipo. Si
 persiste, hacé un backup de lo que puedas con el editor y reinstalá.
 
 **El FM-1 queda en negro después de una actualización interrumpida.** Fijate si la computadora lo ve como
