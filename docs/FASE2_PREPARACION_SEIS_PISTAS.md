@@ -48,6 +48,27 @@ Tres caminos, con su coste y su riesgo:
 Ninguna es un cambio de cinco minutos y ninguna se puede validar sin medir el audio, así que quedan para la fase
 siguiente, que es exactamente lo que esta fase pide: preparar y abaratar, no encender.
 
+
+## La auditoría de seis pistas, ejecutada: dos límites ocultos que el compilador ya declaraba
+
+`core.h` acepta ahora `-DNPART=6`, así que la preparación se mide compilando, no leyendo. Con cinco pistas todo compila
+(`FIVE_OK`); con seis, **dos aserciones estáticas del árbol fallan y nombran el problema exacto**:
+
+```
+firmware/src/fx.c:2767       static assertion failed: 6 <= 5   ->  MC_PM holds one bit per part
+firmware/src/ui_graph.c:5464 static assertion failed: (3 + 47 * (6 - 1)) + 46 <= 240
+                                                                 ->  the mixer's columns fit the panel
+```
+
+1. **`MC_PM` tiene un bit por pista.** La máscara con la que core 0 le dice a core 1 qué pistas renderizar no puede
+   direccionar una sexta: se quedaría fuera del reparto entre núcleos sin que nada lo dijera. Ensanchar la máscara es
+   el cambio de concurrencia que pide la fase, y hay que hacerlo con el handshake (`fm1_mc_job_busy`) a la vista.
+2. **El MIXER no entra con seis columnas.** Con cinco son 3 + 47 x 5 + 46 = 284 px... sobre 240: el layout de cinco ya
+   está al límite y la sexta columna no cabe. Necesita un rediseño de la página (columnas más angostas o dos filas),
+   que es trabajo de UI con píxeles que revisar.
+
+Ninguno de los dos es memoria: son los riesgos arquitectónicos que la fase dice no esconder. Con ellos abiertos, la
+sexta pista no se enciende, y la aserción está ahí para que nadie la encienda por accidente.
 ## Núcleos: lo que se movió y lo que no
 
 La frontera sigue como está (core 0: pistas 1–3, buses, efectos y pantalla; core 1: pistas 4–5). **No la moví por

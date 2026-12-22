@@ -196,8 +196,15 @@ static inline uint32_t voice_user_budget(void)
 #ifndef FELUCCA_MC_BUSY
 #define FELUCCA_MC_BUSY() 0
 #endif
+/* (FASE 2 de la ronda de seis pistas) THE COUNT IS OVERRIDABLE, AND THAT IS HOW SIX ARE MEASURED. It was a bare
+ * `#define NPART 5`, so the only way to compile a six-track image was to edit this line and remember to put it back.
+ * A test build asks for `-DNPART=6`, the shipped firmware keeps five, and the difference is one command instead of an
+ * edit that can be pushed by accident. Every array that counts parts is sized from NTRK (= NPART), so nothing else
+ * changes. The ceiling stays five in production until the pool has margin: see docs/FASE2_PREPARACION_SEIS_PISTAS.md. */
+#ifndef NPART
 #define NPART 5                  /* synth parts: tracks 1..5 (FASE 1: was 6; four and five are the two that
                                   * play -- MENU > AUDIO > TRACKS -- and five is the ceiling) */
+#endif
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 /* (FASE 1) THE ACCIDENTAL THE FX LAYER'S FIVE EFFECT KEYS START AT. The track mutes take the first NTRK accidentals
  * and the effects used to follow them, so dropping the sixth mute would have moved G#4 VIBRATO and every key after it
