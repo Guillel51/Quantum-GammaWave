@@ -1,3 +1,14 @@
+## v3.5.22 — los rings del COMB sin robo, y el test que v3.5.21 dejo roto
+
+v3.5.21 no publico: `fx + slicer` quedo en 26 574 B sobre su tope de 26 500, `voice + mod` crecio 48 B sin declararlo y
+`tests/microstart_test.c` todavia ponia a cero `comb_buf`, que ya no existe. Las dos cosas estan arregladas: `comb_take` y
+`comb_assign` son `noinline` y viven en `voice.c`, que es su archivo, y el robo de un ring se fue: el que lo tiene lo
+conserva hasta que su TIPO se va, y la pista que llega sin ring va seca ese bloque. Menos politica, menos bytes, y una
+pista que suena no pierde nunca su linea. `microstart_test` limpia `comb_ring`.
+
+MEDIDO `[HOST]`: los samples del COMB con una, dos y tres pistas siguen iguales bit a bit al build de lineas fijas, y
+`microstart_test` pasa entero.
+
 ## v3.5.21 — los rings del COMB se toman y se dejan, y MC_PM llega a la sexta pista
 
 `comb_buf` eran `NTRK` lineas fijas en `.pool`: 1 024 B por pista aunque el COMB no se usara nunca, 5 120 B con cinco

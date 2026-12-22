@@ -275,11 +275,10 @@ static int16_t comb_ring[COMB_RINGS][COMB_LEN] __attribute__((section(".pool")))
 static int8_t comb_has[COMB_RINGS];              /* la parte que tiene cada ring + 1 (0: libre) */
 static int8_t comb_of_part[NTRK];                /* el ring de cada parte + 1 (0: ninguno) */
 static uint16_t comb_w[COMB_RINGS];
-static uint8_t comb_silent[COMB_RINGS];          /* su linea no sono desde que se tomo (se puede quitar) */
 static int16_t comb_p16[NTRK];
 static __attribute__((noinline)) void track_comb(track_t *t, int32_t *out, uint32_t n, int32_t cut, int32_t res)
 {
-    uint32_t ti = trk_index(t), i, per, age = 0, w, nz = 0;
+    uint32_t ti = trk_index(t), i, per, age = 0, w;
     int32_t p16 = comb_p16[ti], fb = 16000 + res * 130, g = 32768 - fb;
     int8_t q = comb_of_part[ti];
     int16_t *b = q > 0 ? comb_ring[q - 1] : 0;
@@ -300,15 +299,12 @@ static __attribute__((noinline)) void track_comb(track_t *t, int32_t *out, uint3
         int32_t a = b[(w - d) & (COMB_LEN - 1u)], c = b[(w - d - 1u) & (COMB_LEN - 1u)];
         int32_t x = (a + (((c - a) * (int32_t)(per & 255u)) >> 8)) << 1, y = out[i] + mulq15(x, fb);
         b[w & (COMB_LEN - 1u)] = (int16_t)clamp(y >> 1, -32768, 32767);
-        nz |= (uint32_t)(b[w & (COMB_LEN - 1u)] != 0);
         w++;
         y = clamp(y, -262000, 262000);                  /* (0.6.81: y * g overflowed with a loud part, ~96000 in: the
                                                          * sign flipped, a full-scale crackle; a quarter first) */
         out[i] = soft_knee((((y >> 2) * g) >> 15) * 8 + (out[i] >> 2), 24000);
     }
     comb_w[q - 1] = (uint16_t)w;
-    if (nz)
-        comb_silent[q - 1] = 0;
 }
 
 /* (JIANT 0.5) the FILTER of every engine but ANALOG (its own, per voice): the part's sum through a drive (DRV: x1 ..
@@ -358,37 +354,25 @@ static uint8_t tf_on[NTRK], tf_ft[NTRK];        /* the SVF in the chain the last
 static uint8_t tf_cmb[NTRK];                    /* (0.6.81) the COMB ran the last block (its line live) */
 static uint8_t tf_xb[NTRK], tf_fo[NTRK];        /* (0.6.81) a TYPE's crossfade: its blocks left, the TYPE from (TF_DRY:
                                                  * no filter) */
-/* (FASE 3) UN RING PARA LA PARTE ti, O -1 SI NO HAY NI UNO QUE QUITAR. Primero uno libre; si no, el de una parte que
- * no tiene voces en su ventana y cuya linea quedo en silencio (no se oye nada al quitarselo). Una parte que suena no
- * pierde nunca su ring. Lo llama solo comb_assign, en core 0. */
-static int comb_take(uint32_t ti)
+/* (FASE 3) UN RING PARA LA PARTE ti, O -1 SI NO HAY NINGUNO LIBRE. Sin robo: el que lo tiene lo conserva hasta que su
+ * TIPO se va (comb_assign lo suelta), asi que una pista que suena no pierde nunca su linea. La que llega y no encuentra
+ * ring va seca ese bloque y vuelve a pedir en el siguiente. Lo llama solo comb_assign, en core 0. */
+static __attribute__((noinline)) int comb_take(uint32_t ti)
 {
-    uint32_t r, e;
+    uint32_t r;
     for (r = 0; r < COMB_RINGS && comb_has[r]; r++)
         ;
-    if (r == COMB_RINGS) {
-        for (e = 0; e < NTRK; e++) {
-            int8_t q = comb_of_part[e];
-            if (e == ti || q <= 0 || trk[e].vn || !comb_silent[q - 1])
-                continue;
-            comb_has[q - 1] = 0;
-            comb_of_part[e] = 0;
-            r = (uint32_t)(q - 1);
-            break;
-        }
-        if (r == COMB_RINGS)
-            return -1;
-    }
+    if (r == COMB_RINGS)
+        return -1;
     comb_has[r] = (int8_t)(ti + 1u);
     comb_of_part[ti] = (int8_t)(r + 1u);
     memset(comb_ring[r], 0, sizeof comb_ring[r]);
     comb_w[r] = 0;
-    comb_silent[r] = 1;
     return (int)r;
 }
 /* (FASE 3) QUIEN QUIERE UN RING Y QUIEN LO DEJA, AL ABRIR EL BLOQUE (core 0). Lo quiere la parte cuyo TIPO va a COMB o
  * cuya linea sigue viva (la cola); lo deja la que ya no es COMB y no tiene linea. */
-static void comb_assign(void)
+static __attribute__((noinline)) void comb_assign(void)
 {
     uint32_t i;
     for (i = 0; i < NPART; i++) {

@@ -131,7 +131,7 @@ static void host_reset(void)
     memset(&song, 0, sizeof song);
     host_tracks_init();
     voices_boot();                                   /* (3.6) the pool: a window per part, no slot left from before */
-    memset(comb_buf, 0, sizeof comb_buf);
+    memset(comb_ring, 0, sizeof comb_ring);   /* (FASE 3) the COMB's lazy rings replaced comb_buf */
     memset(dly_buf, 0, sizeof dly_buf);
     memset(rev_comb, 0, sizeof rev_comb);
     memset(cho_buf, 0, sizeof cho_buf);
