@@ -169,7 +169,7 @@ static inline uint16_t ux_gray(uint32_t x5) { return (uint16_t)((x5 << 11) | (x5
  * the veil's table cannot flake on a busy host. Nothing at all when the macro is off, which is every shipped build. */
 uint32_t gfx_mix_n;
 #endif
-static __attribute__((noinline)) uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
+static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
 {
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
     uint32_t out = 0, k;
@@ -706,7 +706,7 @@ static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
     cv_px[i] = cv_ink >= 100 ? swap16(c) : swap16(ux_mix(swap16(cv_px[i]), c, cv_ink));
 }
 
-static __attribute__((noinline)) void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
     int32_t x1 = x + w, y1 = y + h + cv_oy, i;
     uint16_t sc = swap16(c);
@@ -1036,7 +1036,7 @@ static void cv_plate_cut_ground(int32_t x, int32_t y, int32_t w, int32_t h, int3
     if (w0 > 0)
         cv_rect(x + (w - w0) / 2, y + 2 + y0, w0, h - 4 - y0, g);
 }
-static __attribute__((noinline)) void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
+static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
 {
     int32_t i, j, cut = ux.chamfer && r > 0;      /* (GAMMA / WRAITH: 45-degree chamfered octagonal modules) */
     GFX_HOOK_CELL(x, y + cv_oy, x + w, y + h + cv_oy);   /* (the lint: what is drawn on it stays inside it) */
@@ -1767,7 +1767,7 @@ static int32_t cv_text_face(int32_t x, int32_t y, const aafont_t *f, const char 
 /* (measured) .. AND THE WRAPPER IS ONE COPY TOO. Inlined, each call site carried the branch and the call, and the
  * fx + slicer window -- which files fx.c, slicer.c and pfx.c own -- went 172 B over the size it had before this
  * phase with not one line of those files changed. A site now pays one call, and every module keeps its room. */
-static __attribute__((noinline)) int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s,
+static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char *s,
                                                        uint16_t fg, uint16_t bg, uint32_t flags)
 {
     return cv_text_face(x, y, f, s, fg, bg, flags, 0);
@@ -1906,7 +1906,7 @@ static int text_fit(char *d, uint32_t n, const char *s, const aafont_t *f, int32
  * layout lint reports a cut one), free text (cv_free_text: a preset name, a message) may be cut */
 /* (v3.4.51) Page and footer titles in the small face, flat: the old relief passes made 12 px words
  * unreadable. `maxw` cuts with the ellipsis when it is positive; 0 draws the string whole. */
-static __attribute__((noinline)) int32_t title_3d(int32_t x, int32_t y, const aafont_t *f, const char *s,
+static int32_t title_3d(int32_t x, int32_t y, const aafont_t *f, const char *s,
                                                   uint16_t fg, uint16_t bg, int32_t maxw)
 {
     char b[32];
@@ -2115,7 +2115,7 @@ static int32_t cv_free_hint(int32_t x, int32_t y, const char *s, uint16_t fg, ui
  * The body fills between the sample and bot; the crest is a 2 px line. Callbacks read the page's own
  * parameters: no state is kept and nothing moves on its own. */
 typedef int32_t (*gw_samp_fn)(const void *ctx, int32_t i);
-static __attribute__((noinline)) void gw_plot(gw_samp_fn f, const void *ctx, gw_samp_fn g, const void *gctx,
+static void gw_plot(gw_samp_fn f, const void *ctx, gw_samp_fn g, const void *gctx,
     int32_t x0, int32_t w, int32_t zero, int32_t amp, int32_t bot, uint16_t ink, uint16_t body, uint16_t gcl)
 {
     int32_t i, px = x0, py = zero, gx = 0, gy = 0;
@@ -2144,7 +2144,7 @@ static int32_t sine_i(uint32_t ph);
 /* (FASE 5/7) ADDTV's sum: the eight partials added over one fundamental cycle. Each one carries its harmonic
  * number, STRETCH's ratio, its live phase and its decay left, so the curve is what the eight controls make.
  * It lives here with the other shared plot primitives, so the page only calls it. */
-static __attribute__((noinline)) void gw_sum_wave(const int32_t *g, const int32_t *ph, const int32_t *dk,
+static void gw_sum_wave(const int32_t *g, const int32_t *ph, const int32_t *dk,
     int32_t x0, int32_t w, int32_t zero, int32_t amp, int32_t stretch, int32_t mx, int32_t live, uint16_t ink)
 {
     int32_t i, k, py = zero;

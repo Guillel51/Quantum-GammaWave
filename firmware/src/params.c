@@ -314,7 +314,7 @@ static const param_desc_t *ch_desc(const engine_t *e, uint32_t k)
 {
     return e->ch && k < e->ch_n ? &e->ch[k] : 0;
 }
-static __attribute__((noinline)) const param_desc_t *track_desc(const track_t *t, uint32_t id)
+static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)]; /* (FASE 8 2026-12-10) read once: eight branches asked the
                                      * table for the same engine, and each call is an index, a scale and a load */
@@ -477,7 +477,7 @@ int32_t param_semi_snap(int32_t v)
 }
 
 /* value string (<= 5 chars) and unit for a parameter value */
-static __attribute__((noinline)) void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
+static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
     *unit = "";
     fmt_named = d->fmt == F_ENUM;
@@ -946,7 +946,7 @@ static const param_desc_t VEL_DESC = {"VEL", F_PCTINV, 0, 127, 0, 0};
 static const param_desc_t ECRV_DESC = {"CURVE", F_BIPCT, -64, 63, 0, 0};
 static int16_t ecrv_ui, ecrv_ui_l;      /* the card's number, and the slot's last read: they differ only after a turn */
 static uint8_t ecrv_ui_ok;              /* the page has read the slot once since boot / the track changed */
-static __attribute__((noinline)) const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
+static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
     uint32_t id = pg->id[slot];
     if (IS_MSC_ID(id)) {                              /* (FASE 6) MORPH SCENES: the position, the pair, the actions */
