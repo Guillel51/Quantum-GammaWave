@@ -249,10 +249,10 @@ jobs:
           # in this run's AC791N ELF: graph 116 968 / 117 000 (32 free), ui 132 636 / 132 800 (164 free), image
           # 579 540 / 584 306 (4 766 free). The gate read +852 against its 116 116 baseline; that number is what
           # (v3.5.14) engines 852 -> 858: fm1_core1_stop is always_inline now (the fault block may not call the
-# image), so its two stores and the csync are repeated at the three call sites outside the HAL: +12 B, and the
-# RAMTEXT move of fm1_core1_fault_c is the same 110 B that XIP gives back. Measured on the target build of
-# 916c051b; no cap, floor or reserve moved.
-# the module eats, so it is signed here with the measurement. No cap, floor or reserve moved.
+          # image), so its two stores and the csync are repeated at the three call sites outside the HAL: +12 B, and the
+          # RAMTEXT move of fm1_core1_fault_c is the same 110 B that XIP gives back. Measured on the target build of
+          # 916c051b; no cap, floor or reserve moved.
+          # the module eats, so it is signed here with the measurement. No cap, floor or reserve moved.
           # (v3.5.11) RAMTEXT=312: the fault handler, its vector stubs and fm1_fault_c live in .ram_text now, so the
           # window that carries them is 312 B fuller and the XIP image 2 108 B freer -- the trade is the point of the
           # change, not a cost that moved unseen. core + unattributed: the measurement of this run, no cap or floor
