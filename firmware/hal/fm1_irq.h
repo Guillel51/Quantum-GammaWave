@@ -239,13 +239,14 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * still busy; the call below is a jump into that same image. It would not return, and nothing would ask for the
      * core reset -- the unit would wait for the watchdog with the record already written and nothing to draw it. The
      * store below is the same request the nested path makes, and SFC_CON is a plain load of an I/O register: RAM only. */
-    if (FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0) {
-        fm1_crash.nested = 2u;                 /* no report was drawn: the boot that follows shows this record */
-        *(volatile uint32_t *)0x10000u |= 1u << 4;
-        for (;;)
-            ;
-    }
-    fm1_fault_tail(f);
+    if (!(FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0))
+        fm1_fault_tail(f);
+    /* (v3.5.24) ONE WAY OUT, SHARED WITH THE CASE THAT CANNOT REPORT. If SFC_CON is zero (an SPI operation holds XIP
+     * off) or negative (the part is busy) the call above is a jump into the image that cannot be fetched, and it was
+     * taken: the record is written, nothing drew it and nothing asked for the reset, so the unit waited for the
+     * watchdog. The same two instructions the nested path uses are here, once: the reset request the RAM block can
+     * afford (the window's 2 048 B headroom floor is not moved for it; this form costs 12 B, the separate one 24). */
+    *(volatile uint32_t *)0x10000u |= 1u << 4;
     for (;;)
         ;
 }

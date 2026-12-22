@@ -198,7 +198,7 @@ def main():
     if g < 0 or (t >= 0 and g > t):
         print("crash stability: the fault record calls into XIP without asking the flash first")
         bad += 1
-    if "0x10000u |= 1u << 4" in ir.split("fm1_fault_tail(f);")[0][-800:]:
+    if "0x10000u |= 1u << 4" in ir.split("fm1_fault_tail(f);")[1][:400]:
         pass
     else:
         print("crash stability: a fault with the flash off does not ask for the core reset")

@@ -1,3 +1,9 @@
+## v3.5.24 — la salida sin informe cabe en la ventana de RAM
+
+v3.5.23 dejo la ventana de codigo en RAM con 2 040 B de aire sobre su piso de 2 048: la guarda de XIP apagado gastaba
+24 B. Ahora comparte el registro y el bucle del camino anidado (12 B), el piso no se movio y la pagina pierde el
+marcador `2ND?`, que ya no se escribe.
+
 ## v3.5.23 — la pantalla de crash vuelve a aparecer, y dice mas
 
 Un fallo se dibujaba una vez, 3.5 s, y terminaba en reset. Si el panel estaba apagado en ese primer cuadro, si la foto
