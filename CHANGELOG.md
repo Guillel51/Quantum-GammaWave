@@ -1,3 +1,20 @@
+## v3.5.17 — los mensajes que se cortaban, y el barrido que los cuenta
+
+EL BARRIDO DE LA SUITE CUENTA LOS TEXTOS QUE SU CAJA NO AGUANTA: 411 textos libres elipsados en 5 clases. Tres eran
+literales del firmware que no entran en la barra del encabezado: `SAVED (NO FLASH)`, `RENAMED (NO FLASH)` y
+`ERASED (NO FLASH)`. El mensaje dice lo mismo en menos letras -- `SAVED (RAM)`, `RENAMED (RAM)`, `ERASED (RAM)`: se
+guardo, pero en RAM y no en el flash -- y entra completo.
+
+MEDIDO `[HOST]` con el mismo barrido, antes y despues: **411 -> 249 textos elipsados, 5 -> 4 clases**; 0 hallazgos de
+lint y 4 501 471 medidas de alineacion sin una fuera de su lugar, igual que antes. No se movio ninguna caja, no se
+cambio ninguna fuente y no se agrego codigo: son tres literales.
+
+LO QUE QUEDA ABIERTO, CON SU NUMERO: `LOADED 07 A VE…` (el nombre del patron no entra en la barra con el numero
+delante), `HOLD TO…` (la pista de una tecla en las pantallas de capas), `ADDTV ORG…` (el nombre de ocho letras en
+la tarjeta LARGE de ADDTV) y el nombre de 12 caracteres de un proyecto en su columna. Son nombres y pistas, no
+mensajes: arreglarlos pide ensanchar cajas, y esa decision mueve pixeles y necesita bytes de `ui (the rest)`, que
+tiene 10 B libres. Queda para el cambio que libere esos bytes.
+
 ## v3.5.16 — Home 2/5: el campo profundo deja de parpadear y deja de quedarse negro al tocar
 
 EL PARPADEO ERA UNA COMPARACION, NO UN FALLO DE DIBUJO. `main.c` ponia `ui.late` a 1 con un frame de 20 ms o mas, y
