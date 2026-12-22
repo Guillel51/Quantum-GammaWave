@@ -1,3 +1,12 @@
+## v3.5.29 — cinco casos muertos en el nombre del vector
+
+`cr_vec_name()` nombraba SPI1, UART1, SARADC, SPI2 y SOFT0, y ninguno de esos vectores se adjunta: una entrada sin
+adjuntar cae en `fm1_fatal_other` y el registro dice 0x7F, asi que esos nombres no se podian imprimir nunca. Cada caso
+era instrucciones que el alcance de la RAM pagaba. Las cadenas no cuestan (viven despues de `_ecode`); las ramas si.
+
+`voice + mod` cerrado y medido por el gate: **15 392 / 15 400 B (+8, ok)**. Alcance: 8 104 de 8 192 tras v3.5.28
+(+20 B por las tres consolidaciones). Sigue rojo y esto es lo unico que bloquea la release.
+
 ## v3.5.28 — alcance de RAM: tres consolidaciones de codigo real
 
 `reach = _ecode` es el final de las instrucciones, asi que solo el codigo cuenta (las cadenas van a `.rodata`, despues

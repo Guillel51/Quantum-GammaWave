@@ -32,19 +32,17 @@ static const char *cr_reset_name(uint32_t p3)
     return "?";
 }
 
-/* the vector's name: the IRQs the firmware attaches by number (hal/fm1_irq.h), the CPU exception,
- * and a plain number for any other */
+/* the vector's name: the CPU exception and the two sources the firmware attaches (hal/fm1_timer.h, hal/fm1_audio.h), and
+ * a plain number for any other. (FASE 3 2026-12-22) FIVE CASES WERE DEAD: SPI1, UART1, SARADC, SPI2 and SOFT0 are never
+ * attached -- an entry that is not attached falls to fm1_fatal_other and the record says 0x7F -- so those names could
+ * never be printed, and each case was instructions that the RAM code's reach was paying for. Strings cost nothing here
+ * (they live after _ecode); the branches did. */
 static const char *cr_vec_name(uint32_t vec)
 {
     switch (vec) {
     case 1u: return "CPU EXCEPTION";
     case 11u: return "ALNK0 (AUDIO)";
-    case 16u: return "SPI1";
-    case 20u: return "UART1";
-    case 24u: return "SARADC";
-    case 37u: return "SPI2";
     case 63u: return "TIMER5 (SCAN)";
-    case 120u: return "SOFT0";
     default: return "IRQ";
     }
 }
