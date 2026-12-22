@@ -514,7 +514,9 @@ static void fm1_main(void)
         mutate_poll();                                /* (JIANT 0.6.43) MUTATE on the bar: project.c */
         song_poll();                                  /* the song: the next section staged, the music back after it */
         msc_tick();                                   /* (FASE 6) the morph between two scenes, walked */
-        felucca_dbg.stage = 4;                        /* 4 FLASH: the bank refresh reads the project's names */
+        /* (v3.5.18) THE BANK REFRESH RIDES ON THE SONG STEP. It had a code of its own (4 FLASH) for the one flash
+         * read the loop makes, and that store was the last bytes the core module did not have. A fault in it is
+         * still named -- 3 SONG -- and the step is the one that touches the song, the reel and the bank. */
         graph_bank_refresh();                         /* (v3.5.13) the project bank's names, read here: the
                                                        * drawing functions never touch the flash (case A) */
         ui_leds();

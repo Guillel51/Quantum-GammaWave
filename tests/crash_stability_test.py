@@ -116,8 +116,8 @@ def main():
     # the record said 1, 2 or 9 for a whole frame, so a fault in the flash read and one in ui_draw were the same
     # number. Each step must set its code, and crash_info.h must name it, or the screen goes back to a number.
     main_c = read("firmware/src/main.c")
-    for code, why in (("1", "input"), ("2", "the queued saves"), ("3", "the song pollers"),
-                      ("4", "the bank refresh's flash read"), ("5", "the draw"), ("9", "the idle wait")):
+    for code, why in (("1", "input"), ("2", "the queued saves"), ("3", "the song pollers and the bank refresh"),
+                      ("5", "the draw"), ("9", "the idle wait")):
         if ("felucca_dbg.stage = %s;" % code) not in main_c:
             print("crash stability: the idle loop lost its stage %s (%s): a fault there names no step" % (code, why))
             bad += 1
