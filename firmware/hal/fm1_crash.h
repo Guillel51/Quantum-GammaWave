@@ -18,7 +18,12 @@ typedef struct {
     /* (FASE 3/9) what the report was missing to name a cause: which core, what the main loop was doing
      * (the same breadcrumbs a WDT reset leaves), how much stack the run had used, whether the report
      * itself faulted, and the reset that started the run */
-    uint32_t core, nested, stk_used, stage, page, home, reset;
+    /* (2026-12-22) `home` WAS HERE AND IS GONE: 4 B of the tightest window spent on state nothing wrote and nothing
+     * read. The main loop's HOME flag has its own live copy in felucca_dbg.home (main.c writes it every frame and the
+     * console prints it), so the record's field was a second name for the same fact with no writer at all. The record
+     * is now 23 words (92 B) instead of 24 (96 B) in a .noinit that ends at 0x01C7FD50 with no padding anywhere:
+     * every byte here is a byte no other diagnostic can use. Nothing that names the fault (#113) touches the field. */
+    uint32_t core, nested, stk_used, stage, page, reset;
     /* (v3.5.11) THE GRAPH THE PAGE ASKED FOR, packed: bits 0-7 the graph id the dispatcher matched, 8-16 graph_ht,
      * 17-18 large_kind, 19 page_over, 20 the restore pass. The page number alone could not say which drawing ran
      * when a fault landed in draw_graph; this is one word, written where the dispatch happens. */

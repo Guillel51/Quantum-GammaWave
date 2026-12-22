@@ -1,3 +1,30 @@
+## v3.5.35 — NOINIT medido desde el ELF, y el primer campo muerto fuera del registro
+
+**Qué ocupa `.noinit`, medido en el ELF del corredor** (sección de `0x01C7C000` a `0x01C7FD0C`, 15 628 B):
+
+| Objeto | Bytes | Qué es |
+|---|---:|---|
+| `proj_slot` | 15 360 | el area de staging del proyecto en flash: 98,3 % de la ventana |
+| `fm1_crash` | 96 | el registro de fallo completo (24 palabras) |
+| `felucca_dbg` | 92 | contadores y breadcrumbs de ejecucion |
+| `panel` | 32 | el estado del panel |
+| `settings` | 16 | la preferencia viva |
+| `bootguard` | 12 | la guarda de arranque |
+| `fm1_mc_bar` | 8 | la barra de progreso del mailbox |
+| `fm1_crash_log_ord`, `fm1_crash_in_fault`, `crash_seen` | 4 + 4 + 4 | orden, guarda del primer fallo, aviso de crash |
+
+**No hay padding.** Los simbolos son contiguos (`0x0000`, `0x0060`, `0x00BC`, `0x00C8`, `0x00CC`, `0x00D0`,
+`0x00D8`, `0x00F8`, `0x0108`, `0x1...D08`), asi que no hay relleno que recuperar: los 68 B libres son la cola
+reservada que termina en `0x01C7FD50` (boot_info y los mailboxes) y no son de este diagnostico.
+
+**Se liberaron 4 B quitando `home` del registro.** Nadie lo escribia y nadie lo leia: la bandera de HOME tiene su copia
+viva en `felucca_dbg.home`, que `main.c` escribe cada cuadro y la consola imprime. El registro pasa de 96 a **92 B**
+(24 a 23 palabras) y NOINIT de 15 628 a **15 624 B**, con 72 B libres. `tests/crash_report_test.c` fija el ancho para
+que ningun campo entre sin decirlo, y ahora fija 23 palabras / 92 B. Nada de lo que nombra el fallo (#113) usa el campo.
+
+**El diagnostico completo son 200 B de 15 628** (registro, `felucca_dbg`, orden, guarda y `crash_seen`). El resto es el
+staging del proyecto; una ventana mas grande para diagnosticos solo sale de ahi, no de un relleno.
+
 ## v3.5.34 — recorte real en el diagnostico de fallos, y la pantalla muestra las palabras crudas
 
 **Seis casos muertos fuera de `cr_evt_short`** (`firmware/src/crash_info.h`). El anillo de breadcrumbs solo guarda lo

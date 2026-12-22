@@ -1694,7 +1694,6 @@ static void draw(int s)
         rec.stk_used = 4108u;
         rec.stage = 5u;
         rec.page = 68u;
-        rec.home = 1u;
         rec.gx = cr_gx_pack(41u, 172u, 2u);
         rec.reset = CR_RST_SOFT;
         rec.etm[0] = 0x02058E04u;
