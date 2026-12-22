@@ -9,6 +9,22 @@ tenian, y eso se ve en el barrido.
 MEDIDO `[HOST]`: 7 537 frames antes y despues, **28 se movieron, todos con la paleta clara (PAPER)**; ninguna otra
 paleta cambio.
 
+## v3.5.18 (tercera parte) — la misma clase, barrida sobre el estado guardado
+
+`tools/saved_state_audit.py` recorre los cargadores (proyecto, song, presets, ajustes, patrones, toma) y hace dos
+cosas. Informa toda division o resto cuyo divisor es un **valor** en vez de un literal: son cuatro en todo el arbol
+(`section_bars`, `mut_progress`, los dos `mut_every` del pulso y uno en `project.c`) y las cuatro ya estaban
+guardadas (`if (!bar || ...)`, `if (!e || k >= trk_live)`), revisadas a mano una por una. Y exige **nueve
+guardas** que ya existen en el arbol: el indice de pagina (`page_ok`), la fila escenificada del song, el motor de
+una pista guardada (`>= NENGINES`), el divisor de mutacion, el divisor de compas, la paleta guardada
+(`>= NPALETTES`), el bloque de ajustes con su magia, `palette_set` con su `%= NPALETTES` y el slot de preset
+(`>= UP_SLOTS`). Quitar una la pone roja: probado con `page_ok`, que dio FAIL (1) al quitarla y volvio a ok al
+restaurarla.
+
+NO ENCONTRO UNA LECTURA FUERA DE TABLA NUEVA EN LOS CARGADORES: las que habia se cerraron en las dos partes
+anteriores de este release. Lo que queda es la herramienta, en `tests/run_tests.sh`, para que la clase no vuelva
+por un refactor.
+
 ## v3.5.18 — dos indices sin limite, que son crashes sin pantalla
 
 UN INDICE DE PAGINA NO SE COMPRUEBA EN NINGUN LADO HASTA HOY. `cur_page()` es `&PAGES[ui.page]` y `open_family()`

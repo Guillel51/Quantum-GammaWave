@@ -753,6 +753,12 @@ if [ -f build/gen/felucca_tables.h ]; then
         "$OUT/crash_report"
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
+    # (v3.5.19) THE TWO CRASH CLASSES THAT LEAVE NO TRACE, ON THE PATHS THAT READ SAVED STATE: a table read whose
+    # index came from a project, a song, a preset or the settings block, and a division whose divisor came from
+    # one of them. The tool reports every division by a value in a loader (reviewed by hand) and enforces the
+    # guards; removing one of them is red.
+    run "SAVED STATE: no table index or divisor from a project, a song, a preset or the settings goes unbounded" \
+        python3 tools/saved_state_audit.py --check
     # (v3.5.12) THE CRASH INSTRUMENTATION, RUN AND NOT ONLY READ: the first-fault guard, the graph breadcrumb's
     # round trip (draw_graph writes it, the record carries it, the report reads it) and the page/graph/engine
     # index checks. crash_stability reads the source; this one exercises the portable halves of the same policy.
