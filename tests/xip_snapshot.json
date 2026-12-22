@@ -1,6 +1,6 @@
 {
  "sections": {
-  ".boot_blob": 2468,
+  ".boot_blob": 2584,
   ".bss": 87760,
   ".c1_stacks": 7188,
   ".c1_text": 148,
@@ -9,12 +9,12 @@
   ".lowbuf": 26840,
   ".noinit": 15616,
   ".pool": 306508,
-  ".ram_text": 3684,
+  ".ram_text": 3800,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39421,
-  ".symtab": 56800,
-  ".text": 577212,
+  ".strtab": 39397,
+  ".symtab": 56768,
+  ".text": 577148,
   "NULL": 0
  },
  "symbols": {
@@ -3988,7 +3988,7 @@
   },
   "drum_bus": {
    "kind": "FUNC",
-   "size": 358
+   "size": 354
   },
   "drum_from_perc": {
    "kind": "FUNC",
@@ -4044,7 +4044,7 @@
   },
   "drum_out": {
    "kind": "FUNC",
-   "size": 414
+   "size": 430
   },
   "drum_render": {
    "kind": "FUNC",
@@ -5042,21 +5042,13 @@
    "kind": "FUNC",
    "size": 146
   },
-  "fm1_cnum": {
-   "kind": "FUNC",
-   "size": 6
-  },
   "fm1_core1_fault": {
    "kind": "OBJECT",
    "size": 16
   },
   "fm1_core1_fault_c": {
    "kind": "FUNC",
-   "size": 110
-  },
-  "fm1_core1_stop": {
-   "kind": "FUNC",
-   "size": 18
+   "size": 118
   },
   "fm1_crash": {
    "kind": "OBJECT",
@@ -5080,11 +5072,11 @@
   },
   "fm1_cstart": {
    "kind": "FUNC",
-   "size": 550
+   "size": 562
   },
   "fm1_cstart.BOOT_LZ4": {
    "kind": "OBJECT",
-   "size": 2468
+   "size": 2582
   },
   "fm1_dbg_gx": {
    "kind": "FUNC",
@@ -5116,7 +5108,7 @@
   },
   "fm1_enter_uboot": {
    "kind": "FUNC",
-   "size": 64
+   "size": 74
   },
   "fm1_enter_uboot.k": {
    "kind": "OBJECT",
@@ -5124,11 +5116,11 @@
   },
   "fm1_fault_c": {
    "kind": "FUNC",
-   "size": 138
+   "size": 136
   },
   "fm1_fault_tail": {
    "kind": "FUNC",
-   "size": 298
+   "size": 310
   },
   "fm1_guard_enable": {
    "kind": "FUNC",
@@ -5216,7 +5208,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 17644
+   "size": 17672
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -5240,7 +5232,7 @@
   },
   "fm1_mc_hold": {
    "kind": "FUNC",
-   "size": 24
+   "size": 34
   },
   "fm1_mc_job_us": {
    "kind": "FUNC",
@@ -8100,7 +8092,7 @@
   },
   "macro_master": {
    "kind": "FUNC",
-   "size": 266
+   "size": 264
   },
   "macro_routes": {
    "kind": "FUNC",
@@ -8452,7 +8444,7 @@
   },
   "mix_part_m": {
    "kind": "FUNC",
-   "size": 3698
+   "size": 3696
   },
   "mix_r": {
    "kind": "OBJECT",
@@ -8548,7 +8540,7 @@
   },
   "mod_end": {
    "kind": "FUNC",
-   "size": 64
+   "size": 62
   },
   "mod_key": {
    "kind": "FUNC",
@@ -8596,7 +8588,7 @@
   },
   "mod_voice": {
    "kind": "FUNC",
-   "size": 308
+   "size": 310
   },
   "mod_voice_add": {
    "kind": "FUNC",
@@ -11876,7 +11868,7 @@
   },
   "tf_sides": {
    "kind": "FUNC",
-   "size": 514
+   "size": 512
   },
   "tf_tmp": {
    "kind": "OBJECT",

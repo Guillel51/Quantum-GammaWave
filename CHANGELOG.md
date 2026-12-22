@@ -24,9 +24,11 @@ LOS DOS AYUDANTES QUE EL BLOQUE USA TAMBIEN. El primer intento de este cambio lo
 sueltas en `.text` y el bloque las llamaba. Ahora las dos llevan `always_inline` y `tests/ram_fault_test.py` falla si
 pierden el atributo: es la misma trampa que v3.5.12 documento para `fm1_irq_off` y `fm1_crash_take`.
 
-COSTE. La funcion mide 110 B en la imagen (`0x6e`); pasa de `.text` a `.ram_text.fault`, o sea la ventana XIP
-queda 110 B mejor y `RAMTEXT` paga lo mismo. La medicion final es la del `target build` de este commit: no se
-declara hasta leerla.
+COSTE, MEDIDO EN EL ELF DEL CORREDOR (`7d5f976f`, artefacto `ac791n-7d5f976f…`). La funcion mide 110 B y la
+ventana `RAMTEXT` pasa de 3 832 a 3 948 B usados (libre 2 064); el XIP no baja: `engines` paga 12 B por los dos
+stores y el `csync` repetidos en los sitios de llamada, y el total queda en 579 880 usados, 4 426 libres. El
+`.ram_text` crece 110 B y `tests/xip_snapshot.json` se rebasa con ese mismo ELF (`xip_gate`: `.text` +0 B, XIP
+580 140 de 584 306, libre 4 166, suelo 2 304, ideal 4 096). Ningun cap, piso ni reserva se movio.
 
 SIN UNIDAD NO HAY CAPTURA. Lo que esto arregla es una clase de fallo que solo aparece con el flash apagado; la
 prueba es de fuente y de enlace, no de hardware.
