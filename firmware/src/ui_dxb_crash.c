@@ -64,6 +64,7 @@ static void crash_page(const fm1_crash_t *c)
 {
     char b[64];
     char *d;
+    uint32_t kind;
     uint32_t y = 6u;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
     /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
@@ -77,7 +78,8 @@ static void crash_page(const fm1_crash_t *c)
     {
         /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page
          * has one line here and the console says the same word. */
-        d = ap(b, "CAUSE "); ap(d, cr_kind_name(cr_kind(c)));
+        kind = cr_kind(c);                            /* read once: the hang row below asks the same question */
+        d = ap(b, "CAUSE "); ap(d, cr_kind_name(kind));
         crl(b, y); y += 18u;
         d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
         crl(b, y); y += 18u;
@@ -91,7 +93,7 @@ static void crash_page(const fm1_crash_t *c)
         crl(b, y); y += 18u;
         /* (v3.5.18) A HANG SAYS WHO STOPPED. On a fault the line above names the step and this one is skipped: a
          * fault has a PC and a cause, a hang has neither and needs the two heartbeats to be read at all. */
-        if (cr_kind(c) == CR_K_HANG) {
+        if (kind == CR_K_HANG) {
             d = af(b, "LOOP ", c->etm[0], CR_DEC);
             d = af(d, "ms AUD+", cr_hang_audio_after(c->etm[1], c->etm[2]), CR_DEC);
             d = ap(d, c->etm[3] ? " IN ISR" : "");
@@ -123,7 +125,7 @@ static void crash_page(const fm1_crash_t *c)
          * "PC OUT OF RANGE" while the record's own bits were never on screen. EMU and DBG are in the record already,
          * so this row costs two calls and no new state, and the next photo can be decoded against fm1_irq.h by hand.
          * It is the eleventh row of the page, inside the 7..12 the bounds test allows. */
-        d = af(b, "EMU ", c->emu, CR_HEX); d = af(d, " DBG ", c->dbg, CR_HEX);
+        d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); d = apx(d, c->dbg);
         crl(b, y); y += 18u;
     }
     /* (FASE 1 2026-12-22) THE REST OF THE PACKED DIAGNOSTIC. Three of its six fields were written by fm1_dbg_pack() and
