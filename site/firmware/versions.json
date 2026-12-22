@@ -1,18 +1,18 @@
 [
  {
-  "version": "3.5.20",
-  "file": "felucca-3.5.20.fwsc",
-  "sha256": "176f074953a5fe0f6b359a671f9e74a3c08d75b9117c4348f320e7048c60073d",
+  "version": "3.5.35",
+  "file": "felucca-3.5.35.fwsc",
+  "sha256": "d4022a452adcb61985f7009899c8ec3436c28d101de6ff505056ae054f661d3a",
   "size": 610551,
   "build": {
    "artifacts": {
-    "felucca-3.5.20.fwsc": {
+    "felucca-3.5.35.fwsc": {
      "bytes": 610551,
-     "sha256": "176f074953a5fe0f6b359a671f9e74a3c08d75b9117c4348f320e7048c60073d"
+     "sha256": "d4022a452adcb61985f7009899c8ec3436c28d101de6ff505056ae054f661d3a"
     },
     "felucca.bin": {
-     "bytes": 580080,
-     "sha256": "1ffe2b760f658c44dc6440cff8716318846cb861635884177f9d1396a7235899"
+     "bytes": 580248,
+     "sha256": "78bf36d3dae6df665fba65f5b96c17029e76ea2683779a5667773d769fb920c8"
     },
     "loader/ota.bin": {
      "bytes": 7395,
@@ -23,14 +23,14 @@
     "checks": "ok",
     "identity": "FM-1_965",
     "notes": [
-     ".ram_text: 1244 insns from the raw link, no calls outside .ram_text.fault, 5 in it and all of them named",
-     "image 580080 B; RAM .data+.bss 88656 B of 98304; pool 306508 B, spare 13984 B; LOWBUF 26840 B of 32768",
-     "XIP code 470656 B, constants 106692 B",
-     "RAM code 3948 B of 6012; calls reach 8420 B past the code's end",
+     ".ram_text: 1248 insns from the raw link, no calls outside .ram_text.fault, 5 in it and all of them named",
+     "image 580248 B; RAM .data+.bss 88656 B of 98304; pool 304460 B, spare 16032 B; LOWBUF 26840 B of 32768",
+     "XIP code 470832 B, constants 106672 B",
+     "RAM code 3964 B of 6012; calls reach 8244 B past the code's end",
      "register access: hal/ only (src/, loader/ clean)"
     ]
    },
-   "commit": "c39c103c7aa51c4d60757bd8c805b007e56b2563",
+   "commit": "2e668bdb354eeb5f8053d814fdb6d37e7d50234d",
    "config": {
     "FELUCCA_CDC": "default",
     "FELUCCA_CDC_DEFAULT": "default",
@@ -51,13 +51,13 @@
    },
    "dirty": [],
    "emulator": {
-    "commit": "c39c103c7aa5",
-    "version": "v3.5.20",
-    "wasm_bytes": 1470942,
-    "wasm_sha256": "ff956ff1c777efb4ec77822d81c3ec8b18342501d9c094cb915e89deba1c5d39"
+    "commit": "2e668bdb354e",
+    "version": "v3.5.35",
+    "wasm_bytes": 1471706,
+    "wasm_sha256": "facaf86aa9419a27ffda171b1c88f3b9e99daf78bfd8ce1541fc527249f8c158"
    },
    "identity": "FM-1_965",
-   "package": "felucca-3.5.20.fwsc",
+   "package": "felucca-3.5.35.fwsc",
    "schema": "qg1-build-1",
    "sdk": {
     "commit": "unknown",
@@ -74,11 +74,11 @@
     "path": "/home/runner/work/Quantum-GammaWave/Quantum-GammaWave/../jieli/toolchain",
     "version": "clang version 4.0.1 () ()"
    },
-   "version": "v3.5.20"
+   "version": "v3.5.35"
   },
   "emulator": {
-   "built": "2026-12-22T14:38:02Z",
-   "commit": "c39c103c7aa5",
+   "built": "2026-12-22T23:01:49Z",
+   "commit": "2e668bdb354e",
    "config": {
     "EMU_CFLAGS": "",
     "EMU_OPT": "-O2",
@@ -88,10 +88,18 @@
    "emcc": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)",
    "identity": "FM-1_965",
    "schema": "qg1-emu-1",
-   "version": "v3.5.20",
-   "wasm_bytes": 1470942,
-   "wasm_sha256": "ff956ff1c777efb4ec77822d81c3ec8b18342501d9c094cb915e89deba1c5d39"
+   "version": "v3.5.35",
+   "wasm_bytes": 1471706,
+   "wasm_sha256": "facaf86aa9419a27ffda171b1c88f3b9e99daf78bfd8ce1541fc527249f8c158"
   },
+  "manifest": "felucca-3.5.35.fwsc.manifest.json"
+ },
+ {
+  "version": "3.5.20",
+  "file": "felucca-3.5.20.fwsc",
+  "sha256": "176f074953a5fe0f6b359a671f9e74a3c08d75b9117c4348f320e7048c60073d",
+  "size": 610551,
+  "build": null,
   "manifest": "felucca-3.5.20.fwsc.manifest.json"
  },
  {
@@ -125,13 +133,5 @@
   "size": 610551,
   "build": null,
   "manifest": "felucca-3.5.15.fwsc.manifest.json"
- },
- {
-  "version": "3.5.13",
-  "file": "felucca-3.5.13.fwsc",
-  "sha256": "db01232d1794a8a47444f18ba60bf5a16981000b08e0ce6ec01783d725781916",
-  "size": 610551,
-  "build": null,
-  "manifest": "felucca-3.5.13.fwsc.manifest.json"
  }
 ]
