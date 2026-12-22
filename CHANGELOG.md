@@ -1,3 +1,10 @@
+## v3.5.33 — el segundo test que seguia limpiando `comb_buf`
+
+`tests/lofi_tclk_test.c` ponia a cero `comb_buf`, que los rings del COMB reemplazaron en v3.5.22: el job `host tests`
+moria compilando ese archivo. Ahora limpia `comb_ring` y pasa entero (`lofi T.CLK: all passed`). Con esto `target
+build` quedo **verde por primera vez** (alcance 8 200 de 8 192, `voice + mod` 15 392 / 15 400 y sus 162 B
+declarados), y `host tests` era el unico gate en rojo.
+
 ## v3.5.32 — el campo `ui.late` fuera, y el crecimiento de voice + mod declarado con su medida
 
 `ui.late` ya no tenia escritor ni lector: se borro del struct `ui` (`ui.c`) y se saco del arbol. `tests/frame_bench.c`
