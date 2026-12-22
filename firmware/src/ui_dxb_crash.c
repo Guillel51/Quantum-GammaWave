@@ -120,13 +120,13 @@ static void crash_page(const fm1_crash_t *c)
         d = ap(b, "GR   "); d = crid(d, cr_gx_id(c->gx));
         d = af(d, " H ", cr_gx_h(c->gx), CR_DEC); d = af(d, " L ", cr_gx_kind(c->gx), CR_DEC);
         crl(b, y); y += 18u;
-        /* (2026-12-22) THE TWO RAW WORDS THE CAUSE IS DERIVED FROM. `CAUSE` says what cr_kind() read out of the debug
-         * unit's words, and a derived name is exactly what the open fault (#113) could not check: the report named
-         * "PC OUT OF RANGE" while the record's own bits were never on screen. EMU and DBG are in the record already,
-         * so this row costs two calls and no new state, and the next photo can be decoded against fm1_irq.h by hand.
-         * It is the eleventh row of the page, inside the 7..12 the bounds test allows. */
-        d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); d = apx(d, c->dbg);
-        crl(b, y); y += 18u;
+        /* (2026-12-22) THE TWO RAW WORDS THE CAUSE IS DERIVED FROM ARE NOT ON THIS PAGE, AND THE REASON IS MEASURED.
+         * `CAUSE` is what cr_kind() read out of EMU and DBG, and those two words are in the record, so a row printing
+         * them was written first. It cost 20 B of XIP code before `_ecode`, and the RAM code's reach is the metric
+         * that pays for it: the cut that made room (six dead breadcrumb names, three shared bounds checks) closed at
+         * 8 184 B against the 8 192 B floor, so the row came back out and the gate is green with the cut kept. The
+         * words are still readable without the panel: `crash` on the console prints them from crash_info.h. Getting
+         * them on the screen needs a cut of about a hundred bytes elsewhere, not a row here. */
     }
     /* (FASE 1 2026-12-22) THE REST OF THE PACKED DIAGNOSTIC. Three of its six fields were written by fm1_dbg_pack() and
      * never shown: the second core's own fault count, the audio's load peak and whether the fault interrupted the

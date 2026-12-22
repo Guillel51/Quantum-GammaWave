@@ -10,10 +10,11 @@ RAM pagaba y que ninguna foto podia mostrar. Un codigo desconocido sigue leyendo
 ahora las tres llaman a `cr_ok(v, n)`. En la pagina, las tres copias del `if (v == CR_ID_UNKNOWN) "?" else numero`
 son una llamada a `crid()`.
 
-**La pantalla de fallo muestra `EMU` y `DBG`.** `CAUSE` es un nombre derivado, y el fallo abierto (#113) nombraba
-"PC OUT OF RANGE" sin que los bits del registro de debug estuvieran nunca en pantalla. Los dos estan en el registro,
-asi que la fila cuesta dos llamadas y ningun estado nuevo: once renglones, dentro del 7..12 que exige
-`crash_stability_test.py`. Verificado por captura de host: `build/ui_crash5/ppm/QUANTUM_crash.ppm`.
+**La fila `EMU`/`DBG` se escribio, se midio y se retiro.** `CAUSE` es un nombre derivado, y #113 nombraba
+"PC OUT OF RANGE" sin que los bits del registro de debug estuvieran en pantalla. La fila costo 20 B de codigo antes
+de `_ecode` y dejo el alcance en **8 184 B** contra el piso de 8 192, asi que volvio a salir: el recorte se queda y
+el gate queda verde. Las dos palabras siguen legibles sin panel: `crash` en la consola las imprime desde
+`crash_info.h`. Ponerlas en la pantalla necesita un recorte de ~100 B en otro lugar, no una fila aqui.
 
 ### v3.5.33 (cont.) — dos `run` de la suite llevaban `
 ` literal y no corrían el test
