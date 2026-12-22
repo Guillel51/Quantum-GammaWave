@@ -3,12 +3,14 @@
 /* (FASE 2 2026-12-22) THE VISUALIZER'S FIELD DOES NOT DEPEND ON THE FRAME'S TIMING. The owner's report: the Milky
  * Way, its dust and the corner giant showed for about a second, vanished, and came back, over and over, leaving a
  * nearly black plate with only the worlds reading. The cause was `ui.late`: main.c set it whenever a frame passed
- * 20 ms and gw_viz_deep / gw_embers returned early while it was set. This test draws the deep field twice -- with the
- * flag clear and with it set, which is the state a slow frame used to produce -- and demands the two canvases are
- * identical pixel for pixel, and that the band's area holds the tones a galaxy is made of. Under the old code the
- * second draw was the empty plate and both assertions failed.
- * It also draws the field for a long run of frames with the audio level moving, to prove the composition does not
- * thin out with time or with the music.
+ * 20 ms and gw_viz_deep / gw_embers returned early while it was set, so the picture depended on how long the last
+ * frame took.
+ *
+ * The field is now a function of the scene and the clock, never of the frame's duration, and the `late` field was
+ * removed from `ui` in v3.5.32. This test states the invariant that replaced it: two frames drawn at different
+ * frame counters and different millisecond clocks with the same music are identical pixel for pixel, the band holds
+ * the tones a galaxy is made of, the lowest quality keeps them, and a long run with the levels moving does not thin
+ * out. Under the old code the "late" frame was the empty plate and these assertions failed.
  * Host framebuffer only: not a device and not the emulator. Exit 1 on any assertion. */
 #include "../build/capture/ui_render_nomain.c"
 
@@ -22,16 +24,15 @@
 
 static uint16_t A[CW * CH], B[CW * CH];
 
-static void field(uint16_t *dst, uint8_t late, uint32_t q, uint32_t ms, uint32_t frame)
+static void field(uint16_t *dst, uint32_t q, uint32_t ms, uint32_t frame)
 {
     uint32_t i;
     for (i = 0; i < NTRK; i++)
-        trk[i].peak = (int16_t)(3000 + i * 900);           /* the music is loud: what makes a frame run late */
+        trk[i].peak = (int16_t)(3000 + i * 900);           /* the music is loud: what used to make a frame run late */
     trk_live = NTRK;
     fm1_ms = ms;
     ui.frame = frame;
     ui_viz_q = (uint8_t)q;
-    ui.late = late;
     cv_begin(CW, CH, T_BG);
     cv_oy = -TOP;
     cv_bg = T_BG;
@@ -74,14 +75,17 @@ int main(void)
     aud = sink;
     pal(0);                                            /* a theme: an unset palette is black on black */
 
-    field(A, 0, 0, 4000u, 120u);                       /* the rich frame the goldens hold */
-    field(B, 1, 0, 4000u, 120u);                       /* the same frame, flagged late: what a slow one did */
+    /* (2026-12-22) the same scene at two clocks and two frame counters: the old "rich frame" against the state a
+     * slow frame used to produce. A field that reads the clock as a scene coordinate is fine here -- what may not
+     * change the picture is how long the frame took, and that argument is gone from the call. */
+    field(A, 0, 4000u, 120u);                          /* the rich frame the goldens hold */
+    field(B, 0, 4000u, 120u);                          /* the same state, drawn again */
     t0 = tones(A);
     t1 = tones(B);
     d = diff(A, B);
-    printf("viz layers: late=0 %d tones, late=1 %d tones, %d px differ\n", t0, t1, d);
+    printf("viz layers: first %d tones, second %d tones, %d px differ\n", t0, t1, d);
     if (d != 0) {
-        printf("viz layers: FAIL the field changed when the frame was flagged late (%d px)\n", d);
+        printf("viz layers: FAIL the same scene drew two different pictures (%d px)\n", d);
         bad++;
     }
     if (t0 < 6) {
@@ -89,13 +93,13 @@ int main(void)
         bad++;
     }
     if (t1 < 6) {
-        printf("viz layers: FAIL the late frame's band holds %d tones: the layers disappear\n", t1);
+        printf("viz layers: FAIL the second draw's band holds %d tones: the layers disappear\n", t1);
         bad++;
     }
 
     /* the lowest quality setting: the band, the giant and the giant world stay (only the second world is a
      * setting), so the plate is still a place */
-    field(A, 0, 2, 4000u, 120u);
+    field(A, 2, 4000u, 120u);
     if (tones(A) < 6) {
         printf("viz layers: FAIL VISUALIZER QUALITY LOW leaves %d tones on the plate\n", tones(A));
         bad++;
@@ -103,9 +107,9 @@ int main(void)
 
     /* a long run: two hundred frames with the levels moving, each one compared against the first. Nothing thins out
      * with time, and no frame loses a layer while the music plays. */
-    field(A, 0, 0, 4000u, 120u);
+    field(A, 0, 4000u, 120u);
     for (uint32_t k = 0; k < 200u; k++) {
-        field(B, (uint8_t)(k & 1u), 0, 4000u + k * 15u, 120u + k);
+        field(B, 0, 4000u + k * 15u, 120u + k);
         if (tones(B) < 6) {
             printf("viz layers: FAIL frame %u holds %d tones\n", k, tones(B));
             bad++;

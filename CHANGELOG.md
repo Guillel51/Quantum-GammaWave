@@ -1,3 +1,10 @@
+### v3.5.33 (cont.) — `viz_layers_test` era el ultimo archivo que escribia `ui.late`
+
+`tests/viz_layers_test.c` ponia `ui.late` para dibujar la escena "atrasada" y comparar: con el campo fuera, el job
+`host tests` moria compilando. El test ahora dibuja la misma escena dos veces y exige 0 px de diferencia (12 tonos,
+0 px), mantiene las comprobaciones de LOW y la corrida de 200 cuadros. Le quedan al arbol solo comentarios que
+nombran el campo, cada uno explicando por que se fue.
+
 ## v3.5.33 (cont.) — los dos gates que `host tests` mostraba tras el error de compilacion
 
 `tests/particle_bounds_test.py` exigia `if (q >= 2u) return` en `gw_viz_deep`: la regla de la Fase 2 es lo contrario,
