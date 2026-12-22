@@ -477,20 +477,27 @@ static void fm1_main(void)
         felucca_dbg.ui_frames++;
         dbg_evt_page(ui.page, &felucca_dbg.page);      /* (FASE ADICIONAL 3/4) the page changed: a breadcrumb */
         felucca_dbg.home = ui.home;
-        felucca_dbg.stage = 1;
+        /* (v3.5.18) THE STAGE THE FAULT LANDED IN, ONE PER STEP OF THE IDLE LOOP. The owner's report is a reset at
+         * random moments with no note playing, and the record only said stage 1, 2 or 9 for the whole frame: a fault
+         * inside the flash read of the bank refresh and one inside ui_draw were the same number. These are stores to
+         * a .bss word the fault tail already copies, so the red screen and `crash` now name the step. */
+        felucca_dbg.stage = 1;                        /* 1 INPUT */
         ui_input();
+        felucca_dbg.stage = 2;                        /* 2 SAVE: the queued saves, RAM or flash */
         settings_poll();                              /* queued settings save: only while stopped */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
 #if FELUCCA_FLASH
         reel_save_poll();                             /* (1.0-GW TAKES v2) the TAKES reel, the same way */
 #endif
+        felucca_dbg.stage = 3;                        /* 3 SONG: the pollers that touch the song and the reel */
         mutate_poll();                                /* (JIANT 0.6.43) MUTATE on the bar: project.c */
         song_poll();                                  /* the song: the next section staged, the music back after it */
         msc_tick();                                   /* (FASE 6) the morph between two scenes, walked */
-        felucca_dbg.stage = 2;
+        felucca_dbg.stage = 4;                        /* 4 FLASH: the bank refresh reads the project's names */
         graph_bank_refresh();                         /* (v3.5.13) the project bank's names, read here: the
                                                        * drawing functions never touch the flash (case A) */
         ui_leds();
+        felucca_dbg.stage = 5;                        /* 5 DRAW: the page, its graph and the blit */
         ui_draw();
         /* (FASE 1 2026-12-20) HOW LONG THAT FRAME TOOK, and what it buys. The loop is paced at 15 ms (about
          * 60 frames a second); when audio, a preset load or a page change makes a frame pass 20 ms, the next
@@ -513,7 +520,7 @@ static void fm1_main(void)
                 ui.late = 0;
             }
         }
-        felucca_dbg.stage = 9;
+        felucca_dbg.stage = 9;                        /* 9 WAIT: the idle spin to the next frame */
         {   /* ~60 UI frames/s at most */
             uint32_t wms = fm1_ms;
             while (fm1_ms - m < 15u) {

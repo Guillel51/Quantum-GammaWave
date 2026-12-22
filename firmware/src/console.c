@@ -406,7 +406,7 @@ static void con_crash_one(const fm1_crash_t *c)
     if (cr_pc_flagged(c->pc)) {
         con_puts(" ->"); con_hex(cr_pc_norm(c->pc), 8);
     }
-    con_puts(" stage="); con_dec((int32_t)c->stage);
+    con_puts(" stage="); con_dec((int32_t)c->stage); con_puts(" "); con_puts(cr_stage_name(c->stage));
     con_puts(" page="); con_dec((int32_t)c->page);
     con_puts(" stk="); con_dec((int32_t)c->stk_used);
     con_puts(" reset="); con_puts(cr_reset_name(c->reset));

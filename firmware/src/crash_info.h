@@ -96,6 +96,22 @@ static const char *cr_kind_name(uint32_t kind)
     }
 }
 
+/* (v3.5.18) WHICH STEP OF THE IDLE LOOP. main.c writes the code before each step; the numbers used to be 1, 2 and
+ * 9 for a whole 15 ms frame, so a fault in the flash read of the bank refresh and one in ui_draw printed the same
+ * thing. A code this build does not know reads as its number, never as a name it might not be. */
+static const char *cr_stage_name(uint32_t stage)
+{
+    switch (stage) {
+    case 1u: return "INPUT";
+    case 2u: return "SAVE";
+    case 3u: return "SONG";
+    case 4u: return "FLASH";
+    case 5u: return "DRAW";
+    case 9u: return "WAIT";
+    default: return "?";
+    }
+}
+
 /* (FASE ADICIONAL 3) THE BREADCRUMBS, NAMED. felucca_dbg's last eight events (audio.c, dbg_evt) are the things
  * the instrument was asked to do before it stopped; three letters each so the red screen's second page can print
  * four of them on one line of AF_S, and the console can print the same words. */

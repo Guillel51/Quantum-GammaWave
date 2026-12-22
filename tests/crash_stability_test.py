@@ -112,10 +112,30 @@ def main():
         print("crash stability: chain_apply() indexes chain.config.row[] without bounding the staged row")
         bad += 1
 
+    # (v3.5.18) THE IDLE LOOP NAMES ITS STEP. The owner's report is a reset at random moments with no note playing;
+    # the record said 1, 2 or 9 for a whole frame, so a fault in the flash read and one in ui_draw were the same
+    # number. Each step must set its code, and crash_info.h must name it, or the screen goes back to a number.
+    main_c = read("firmware/src/main.c")
+    for code, why in (("1", "input"), ("2", "the queued saves"), ("3", "the song pollers"),
+                      ("4", "the bank refresh's flash read"), ("5", "the draw"), ("9", "the idle wait")):
+        if ("felucca_dbg.stage = %s;" % code) not in main_c:
+            print("crash stability: the idle loop lost its stage %s (%s): a fault there names no step" % (code, why))
+            bad += 1
+    info_c = read("firmware/src/crash_info.h")
+    for name in ("INPUT", "SAVE", "SONG", "FLASH", "DRAW", "WAIT"):
+        if ('"%s"' % name) not in info_c:
+            print("crash stability: cr_stage_name() lost %s: the screen cannot name that step" % name)
+            bad += 1
+    page_c = read("firmware/src/ui_dxb_crash.c")
+    if "cr_stage_name(c->stage)" not in page_c:
+        print("crash stability: the red screen prints the stage as a number again")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1
-    print("crash stability: ok (nested fault, diag pack, stack paint, wdt record, report bounds, page bounds, song row)")
+    print("crash stability: ok (nested fault, diag pack, stack paint, wdt record, report bounds, page bounds, song "
+          "row, idle stage names)")
     return 0
 
 

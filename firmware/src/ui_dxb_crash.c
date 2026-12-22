@@ -68,7 +68,9 @@ static void crash_page(const fm1_crash_t *c)
         crl(b, y); y += 18u;
         d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
         crl(b, y); y += 18u;
-        d = af(b, "CORE ", cr_core(c), CR_DEC); d = af(d, "  STAGE ", c->stage, CR_DEC);
+        /* (v3.5.18) the step by name: a number that is 1, 2 or 9 for a whole frame names nothing to the owner
+         * reading a photo of this screen */
+        d = af(b, "CORE ", cr_core(c), CR_DEC); d = ap(d, " "); ap(d, cr_stage_name(c->stage));
         {   /* (v3.5.12) a page out of the table reads as ? and not as a number that names nothing */
             uint32_t pv = cr_page_ok(c->page, (uint32_t)(sizeof PAGES / sizeof PAGES[0]));
             d = ap(d, "  PAGE ");

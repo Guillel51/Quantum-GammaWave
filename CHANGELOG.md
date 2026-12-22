@@ -9,6 +9,29 @@ tenian, y eso se ve en el barrido.
 MEDIDO `[HOST]`: 7 537 frames antes y despues, **28 se movieron, todos con la paleta clara (PAPER)**; ninguna otra
 paleta cambio.
 
+## v3.5.18 (cuarta parte) — el crasheo en reposo dice en qué paso cayó
+
+El propietario lo describe así: se reinicia en momentos al azar, aunque no se esté tocando ninguna nota. El
+registro de crash ya guardaba `stage`, pero el bucle principal lo escribía **tres veces** por frame (1 al entrar,
+2 antes de dibujar, 9 al esperar). Un fallo dentro de la lectura de flash del refresco de bancos y un fallo dentro
+de `ui_draw` imprimían el mismo número, así que la pantalla roja no alcanzaba para separarlos.
+
+- `firmware/src/main.c`: un código por paso del bucle en reposo — **1 INPUT, 2 SAVE** (los guardados en cola),
+  **3 SONG** (los pollers de la canción y el carrete), **4 FLASH** (`graph_bank_refresh`, que lee el flash),
+  **5 DRAW**, **9 WAIT** (la espera al frame siguiente).
+- `firmware/src/crash_info.h`: `cr_stage_name()` traduce el código a nombre, junto a los nombres de vector y de
+  causa. Un código que este build no conoce se lee como número, nunca como un nombre que podría no ser.
+- `firmware/src/ui_dxb_crash.c`: la pantalla roja imprime el paso **por nombre** (`CORE 0 DRAW`) en vez del número.
+- `firmware/src/console.c`: `crash` imprime el número y el nombre, para que lo copiado del puerto coincida con la
+  foto de la pantalla.
+
+`tests/crash_stability_test.py` exige los seis códigos en `main.c`, los seis nombres y el uso de `cr_stage_name()`
+en la pantalla. Probado: quitando `felucca_dbg.stage = 4;` da FAIL (1) y al restaurarlo vuelve a ok.
+
+Qué evidencia hay: `[HOST]` compila y las tres pruebas de crash pasan (`crash_report`, `crash_record`,
+`crash_stability`). **Qué no hay**: no hay unidad, y esto no reproduce el reinicio. Lo que hace es que la próxima
+foto de la pantalla roja diga si murió leyendo el flash, dibujando, guardando o esperando.
+
 ## v3.5.18 (tercera parte) — la misma clase, barrida sobre el estado guardado
 
 `tools/saved_state_audit.py` recorre los cargadores (proyecto, song, presets, ajustes, patrones, toma) y hace dos
