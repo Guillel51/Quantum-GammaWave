@@ -258,7 +258,10 @@ static void layer_opened(uint32_t l)
 }
 
 /* the armed button: 0, or the layer whose button was tapped (let go) */
-static uint32_t layer_gesture(uint32_t now, uint32_t combo)
+/* (v3.5.17) FOUR LAYER ROUTINES THE FRAME NO LONGER COPIES. ui_input_frame calls each of these twice and at -Oz
+ * the toolchain pasted both bodies in: the same code twice inside a 21 KB function. noinline keeps one body and
+ * two calls. The module is 10 B under its cap, so this is measured on the runner's ELF, not assumed. */
+static __attribute__((noinline)) uint32_t layer_gesture(uint32_t now, uint32_t combo)
 {
     uint32_t *t0 = &ui.ly_t0, l = ui.ly;
     if (!l)
@@ -303,7 +306,7 @@ static void layer_show(void)
 
 /* a tap: the button's page; the hint until its layer has been opened once (unless the tap said something, or
  * opened NAME: EDIT on USER / PROJECT renames; never over a dialog or the menu) */
-static void layer_tap(uint32_t l)
+static __attribute__((noinline)) void layer_tap(uint32_t l)
 {
     uint8_t m = ui.msg_t;
     if (l == LAYER_REC)                                 /* REC: arms / disarms (no page) */
@@ -657,7 +660,7 @@ static void layer_keys(uint32_t keys)
 }
 
 /* KNOB 1..4 in the open layer: its own (FX macros, GLO levels, EDIT's sound), else the four of its page */
-static void layer_knob(uint32_t k, int32_t s)
+static __attribute__((noinline)) void layer_knob(uint32_t k, int32_t s)
 {
     uint32_t l = layer_open();
     lys.used = 1;
@@ -723,7 +726,7 @@ static void layer_oct_open(uint32_t pressed)
 }
 
 /* OCT- / OCT+ in a SET layer: no octave (TONIC: no put back; FX LATCH: OCT- all off). Returns the taps left */
-static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
+static __attribute__((noinline)) uint32_t layer_oct(uint32_t pressed, uint32_t oct)
 {
     uint32_t dn = panel.btn[B_OCTDN], up = panel.btn[B_OCTUP], mine, set = (uint32_t)layer_set_open();
     if (set || ui.ly == LAYER_FX)                       /* FX: OCT- all off, OCT+ LATCH (3.1) */
