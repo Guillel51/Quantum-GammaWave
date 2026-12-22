@@ -188,19 +188,18 @@ def main():
         print("crash stability: graph_bank_refresh() reads the flash on every forced frame")
         bad += 1
 
-    # (ETAPA 2 2026-12-22) EL REGISTRO NO LLAMA A LA IMAGEN CON LA FLASH APAGADA. El unico call out del bloque de RAM es
+    # (FASE 1 2026-12-22) EL REGISTRO NO LLAMA A LA IMAGEN CON LA FLASH APAGADA. El unico call out del bloque de RAM es
     # fm1_fault_tail(), que vive en XIP: una excepcion tomada mientras el driver SPI tiene XIP apagado (SFC_CON en cero) o
-    # el chip ocupado (bit 31) saltaba a esa direccion y no volvia, sin pedir el reset del nucleo. La guarda tiene que
-    # estar antes de la llamada y leer el registro (un load de I/O), no una funcion.
+    # el chip ocupado (bit 31) saltaba a esa direccion y no volvia, sin pedir el reset del nucleo. La condicion tiene que
+    # estar en la misma sentencia que la llamada (un load de I/O, no una funcion) y la peticion de reset tiene que existir
+    # despues, compartida con el camino de la falla que no puede informar.
     ir = read("firmware/hal/fm1_irq.h")
-    g = ir.find("if (FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0)")
-    t = ir.find("fm1_fault_tail(f);\n    for (;;)")
-    if g < 0 or (t >= 0 and g > t):
+    gq = ir.find("if (!(FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0))")
+    tq = ir.find("fm1_fault_tail(f);")
+    if gq < 0 or tq < gq:
         print("crash stability: the fault record calls into XIP without asking the flash first")
         bad += 1
-    if "0x10000u |= 1u << 4" in ir.split("fm1_fault_tail(f);")[1][:400]:
-        pass
-    else:
+    if ir.find("0x10000u |= 1u << 4", tq) < 0:
         print("crash stability: a fault with the flash off does not ask for the core reset")
         bad += 1
 
