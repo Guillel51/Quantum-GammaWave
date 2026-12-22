@@ -17,6 +17,10 @@
 #include <stdint.h>
 #include "fm1_cc.h"
 #include "fm1_xip.h"                   /* (FASE 2, BUG 113) fm1_addr_in_xip: the branch trace's filter */
+/* (ETAPA 2 2026-12-22) the flash's own control register, declared here instead of including fm1_flash.h (that header
+ * includes this one): the fault record reads it to know whether an SPI operation holds XIP off. Same address as
+ * SFC_CON there, one load, no dependency. */
+#define FM1_SFC_CON_R (*(volatile uint32_t *)0x40200u)
 #define FM1_IRQ_TARGET 1
 
 #define FM1_VEC ((volatile uint32_t *)0x01C7FE00u)
@@ -230,6 +234,16 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * report. In a fault the flash driver took with it, that call never returns -- and it does not have to: the
      * nine words above are the record, they are already stored, and the nested guard in `in_fault` keeps them.
      * Keeping only these stores in RAM frees the RAM code window the 2 KiB headroom floor asks for. */
+    /* (ETAPA 2 2026-12-22) THE ONE CASE THAT COMMENT LEFT OPEN: A FAULT THE FLASH TOOK WITH IT. If SFC_CON is zero the
+     * image cannot be fetched (an SPI operation is holding XIP off, hal/fm1_flash.h) and if it is negative the part is
+     * still busy; the call below is a jump into that same image. It would not return, and nothing would ask for the
+     * core reset -- the unit would wait for the watchdog with the record already written and nothing to draw it. The
+     * store below is the same request the nested path makes, and SFC_CON is a plain load of an I/O register: RAM only. */
+    if (FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0) {
+        *(volatile uint32_t *)0x10000u |= 1u << 4;
+        for (;;)
+            ;
+    }
     fm1_fault_tail(f);
     for (;;)
         ;

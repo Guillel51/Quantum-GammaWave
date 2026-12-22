@@ -188,11 +188,27 @@ def main():
         print("crash stability: graph_bank_refresh() reads the flash on every forced frame")
         bad += 1
 
+    # (ETAPA 2 2026-12-22) EL REGISTRO NO LLAMA A LA IMAGEN CON LA FLASH APAGADA. El unico call out del bloque de RAM es
+    # fm1_fault_tail(), que vive en XIP: una excepcion tomada mientras el driver SPI tiene XIP apagado (SFC_CON en cero) o
+    # el chip ocupado (bit 31) saltaba a esa direccion y no volvia, sin pedir el reset del nucleo. La guarda tiene que
+    # estar antes de la llamada y leer el registro (un load de I/O), no una funcion.
+    ir = read("firmware/hal/fm1_irq.h")
+    g = ir.find("if (FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0)")
+    t = ir.find("fm1_fault_tail(f);\n    for (;;)")
+    if g < 0 or (t >= 0 and g > t):
+        print("crash stability: the fault record calls into XIP without asking the flash first")
+        bad += 1
+    if "0x10000u |= 1u << 4" in ir.split("fm1_fault_tail(f);")[0][-800:]:
+        pass
+    else:
+        print("crash stability: a fault with the flash off does not ask for the core reset")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1
     print("crash stability: ok (nested fault, diag pack, stack paint, wdt record, report bounds, page bounds, song "
-          "row, idle stage names)")
+          "row, idle stage names, the flash asked before the one call out)")
     return 0
 
 
