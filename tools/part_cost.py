@@ -135,6 +135,19 @@ def free_margins():
         return json.load(f)
 
 
+def stale_margins(elf):
+    """True si el resources.json que escribio resource_map es mas viejo que el ELF que se mide.
+
+    Un JSON de tres dias hizo que --parts 6 dijera 672 B de margen de POOL donde habia 4 768 B: la comparacion contra
+    los pisos tiene que ser sobre el mismo build que se esta leyendo, o se reporta bloqueada.
+    """
+    p = os.path.join(ROOT, "build", "resources.json")
+    try:
+        return os.path.getmtime(p) < os.path.getmtime(elf)
+    except OSError:
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--elf", default=os.path.join(ROOT, "build", "felucca.elf"))
@@ -185,6 +198,10 @@ def main():
         return 0
 
     rep = free_margins()
+    if rep is not None and stale_margins(a.elf):
+        print("  (build/resources.json es mas viejo que el ELF: no se compara contra los pisos.")
+        print("   Regeneralo desde este ELF: python3 tools/resource_map.py --json build/resources.json)")
+        return 2
     if rep is None:
         print("  (sin build/resources.json no se compara contra los pisos: resource_map.py lo escribe)")
         return 0

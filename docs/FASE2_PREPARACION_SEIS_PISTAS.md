@@ -1,77 +1,75 @@
-# Fase 2 — preparación arquitectónica para seis pistas
+# Seis pistas — qué cuesta una más y qué la frena
 
-Clase de las mediciones de este documento: **AC791N, estático** (ELF del corredor de `30ea6365`, `tools/part_cost.py`,
-`tests/target_budget.py`). No hay cifras de la unidad física.
+Clase de todas las cifras: **AC791N, estático**, leídas del artefacto `ac791n-c39c103c…` del corredor (su ELF y su
+`resources.json`) con `tools/budget.py` y `tools/part_cost.py`. No hay ninguna cifra de la unidad física: sin ella no
+se midió carga por núcleo, ni ciclos, ni stack en ejecución, ni audio.
 
-## Lo que ya está preparado
+## Lo que cuesta una pista
 
-`NPART` **fue 6 y la Fase 1 lo bajó a 5** (`core.h`): cuatro y cinco son las que suenan y cinco es el techo. Todo el
-código que cuenta pistas lo hace por `NTRK` (= `NPART`), no por literales: hay **68** referencias a `[NTRK]`/`[NPART]`
-en los `.c` y las estructuras (`trk[]`, `eng_arena`, `comb_buf`, `tf_ic1/tf_ic2/tf_side`, `mp_seen`, `comb_p16`) se
-dimensionan por esa constante. `VPOOLN` es `NVOICE + NPART`, o sea que el pool crece con la sexta pista sin tocar el
-reparto de las 12 voces compartidas.
+| concepto | bytes | ventana |
+|---|---|---|
+| `trk` | 2 008 | RAM |
+| `eng_arena` | 1 216 | RAM |
+| estados sueltos de la pista | 196 | RAM |
+| `comb_buf` (COMB del filtro auxiliar) | 1 024 | POOL |
+| un slot más de `VPOOLN` | 200 | POOL |
 
-Cuando se quitó la sexta pista, las teclas de los efectos del layer FX no se movieron: `FX_KEY0 6u` existe para que
-`G#4 VIBRATO` y las que siguen conserven su lugar. Ese es el tipo de límite oculto que la fase pedía buscar, y ya está
-resuelto y documentado en el código.
+**Una parte más: 4 448 B**, de los cuales 3 420 B son RAM (`part_cost.py` los separa porque `vpool` y `slot_arena`
+escalan con `VPOOLN = NVOICE + NPART`, no con `NPART`).
 
-## Lo que falta, y es memoria, no arquitectura
+Una voz cuesta 200 B: 104 B de `vpool` y 96 B de `slot_arena`. Las 12 voces compartidas no cambian con la sexta pista.
 
-Una pista más cuesta **4 448 B**: 4 248 B de estructuras en RAM (2 008 `trk` + 1 216 `eng_arena` + 1 024 de estados
-sueltos) y 200 B de pool (un slot más de `VPOOLN`).
+## Las ventanas hoy, y con seis partes
 
-Con **seis** partes (`tools/part_cost.py --parts 6`):
+| ventana | hoy / total | libre | piso | con 6 partes | margen sobre el piso |
+|---|---|---|---|---|---|
+| `.data+.bss` | 88 636 / 98 304 | 9 668 | 4 096 | 92 060 | **2 148** |
+| POOL | 313 696 / 327 680 | 14 004 | 8 192 | 314 720 | **4 768** |
+| LOWBUF | 26 840 / 32 768 | 5 928 | 1 024 | 26 840 | 4 904 |
 
-```
-RAM .data+.bss 92076 de 98304 (piso 4096)   ->  2132 B por encima del piso
-pool           318816 de 327680 (piso 8192) ->   672 B por encima del piso
-lowbuf         26840 de 32768 (piso 1024)   ->  4904 B por encima del piso
-```
+XIP no cambia con una pista: el gate del repo deja 4 226 B libres sobre el piso de publicación de 2 304 B.
 
-**Entra, con el pool como límite.** 672 B no es margen para trabajo real: un buffer más en el pool y la sexta pista
-deja de entrar. Por eso esta fase **no enciende** la sexta pista en producción.
+El POOL incluye los 7 188 B de stacks de core 1 (`.c1_stacks`). Los stacks de core 0 son reservas fijas de `app.ld`:
+14 080 B de user y 7 936 B de exception.
 
-## El buffer que decide: `comb_buf`
+**Las seis pistas entran en memoria.** El margen más chico es el de RAM, 2 148 B sobre el piso. `comb_buf` sigue siendo
+lo que más pesa en el POOL (1 024 B por pista), pero ya no es la condición que decide: el bloqueo es otro.
 
-`voice.c`: `static int16_t comb_buf[NTRK][COMB_LEN]` con `COMB_LEN 512`, en `.pool` — **1 024 B por pista**, 5 120 hoy
-y 6 144 con seis. Es el COMB del filtro auxiliar de cada pista (`COMB` es uno de los tipos de `tf_*`, junto a LP/HP/BP).
+## Lo que frena la sexta pista: dos aserciones del propio árbol
 
-Tres caminos, con su coste y su riesgo:
-
-1. **Rings compartidos con política** (p. ej. tres rings y el que se queda sin uno cae a LP hasta que se libere uno):
-   devuelve ~3 KB al pool. **Riesgo**: cambia el sonido de las pistas que usan COMB a la vez, y eso hay que medirlo con
-   la unidad o con los golden de audio.
-2. **Rings perezosos**: tomar el ring de un pool propio la primera vez que la pista elige COMB. Devuelve lo mismo sin
-   tocar la política, pero el pool de rings tiene que alcanzar para el peor caso o hay que decidir qué pasa cuando no.
-3. **`COMB_LEN` más corto**: no se toca. Baja el retardo máximo del COMB: es audio, no memoria.
-
-Ninguna es un cambio de cinco minutos y ninguna se puede validar sin medir el audio, así que quedan para la fase
-siguiente, que es exactamente lo que esta fase pide: preparar y abaratar, no encender.
-
-
-## La auditoría de seis pistas, ejecutada: dos límites ocultos que el compilador ya declaraba
-
-`core.h` acepta ahora `-DNPART=6`, así que la preparación se mide compilando, no leyendo. Con cinco pistas todo compila
-(`FIVE_OK`); con seis, **dos aserciones estáticas del árbol fallan y nombran el problema exacto**:
+`core.h` acepta `-DNPART=6`, así que la preparación se mide compilando. Con cinco pistas todo compila y `ui_render`
+corre; con seis, el árbol falla en:
 
 ```
-firmware/src/fx.c:2767       static assertion failed: 6 <= 5   ->  MC_PM holds one bit per part
-firmware/src/ui_graph.c:5464 static assertion failed: (3 + 47 * (6 - 1)) + 46 <= 240
-                                                                 ->  the mixer's columns fit the panel
+firmware/src/fx.c:2767        static assertion failed: 6 <= 5                      MC_PM holds one bit per part
+firmware/src/ui_graph.c:5464  static assertion failed: (3 + 47 * (6 - 1)) + 46 <= 240  the mixer's columns fit the panel
 ```
 
-1. **`MC_PM` tiene un bit por pista.** La máscara con la que core 0 le dice a core 1 qué pistas renderizar no puede
-   direccionar una sexta: se quedaría fuera del reparto entre núcleos sin que nada lo dijera. Ensanchar la máscara es
-   el cambio de concurrencia que pide la fase, y hay que hacerlo con el handshake (`fm1_mc_job_busy`) a la vista.
-2. **El MIXER no entra con seis columnas.** Con cinco son 3 + 47 x 5 + 46 = 284 px... sobre 240: el layout de cinco ya
-   está al límite y la sexta columna no cabe. Necesita un rediseño de la página (columnas más angostas o dos filas),
-   que es trabajo de UI con píxeles que revisar.
+1. **`MC_PM` tiene un bit por pista.** La máscara con la que core 0 le pide a core 1 qué pistas renderizar no puede
+   direccionar una sexta: quedaría fuera del reparto entre núcleos sin que nada lo dijera.
+2. **El MIXER no entra con seis columnas.** Con cinco mide 237 px de 240; con seis, 284. Necesita un rediseño de la
+   página, y eso se revisa en píxeles.
 
-Ninguno de los dos es memoria: son los riesgos arquitectónicos que la fase dice no esconder. Con ellos abiertos, la
-sexta pista no se enciende, y la aserción está ahí para que nadie la encienda por accidente.
-## Núcleos: lo que se movió y lo que no
+Ninguno de los dos es memoria. Por eso la sexta pista sigue apagada, y las aserciones están ahí para que nadie la
+encienda por accidente.
 
-La frontera sigue como está (core 0: pistas 1–3, buses, efectos y pantalla; core 1: pistas 4–5). **No la moví por
-intuición**: sin poder leer los contadores de carga de cada núcleo en la unidad, una frontera nueva es una suposición
-distinta, no una mejora. Lo que sí se midió: `mix_part()` ya salta una pista sin voces, sin cola y sin fundido, así que
-una sexta pista en reposo cuesta el reloj del LFO y la matriz, no el buffer ni el filtro.
+## Lo que no se puede liberar, medido
+
+`tools/xip_audit.py` sobre el ELF: **`a merge would give back 0 B`** de funciones duplicadas y ninguna ventana de
+constantes duplicada de 64 B o más. `LZ4_TAB_BLOB` (29 479 B) no es una copia: es el blob comprimido del que
+`lz4_tables_init()` expande fuentes, keycaps, estilos y bancos al arranque. El lienzo de la UI (59 520 B) y los buffers
+de audio viven a la vez, así que no se solapan.
+
+Lo que queda por hacer es diseño, no barrido: los rings del COMB si alguna vez el POOL aprieta, y `ui_input_frame`
+(19 730 B de XIP, la función más grande) por tabla de despacho.
+
+## Cómo se mide, y la trampa que costó una corrección
+
+`tools/part_cost.py` compara contra `build/resources.json`, que escribe `tools/resource_map.py`. Un JSON de tres días
+hizo que la primera versión de este documento dijera 672 B de margen de POOL en vez de 4 768 B. Ahora `part_cost`
+se niega a comparar si el JSON es más viejo que el ELF, igual que `budget.py` con `felucca.syms`:
+
+```bash
+python3 tools/resource_map.py --json build/resources.json   # primero, desde el ELF de este commit
+python3 tools/part_cost.py --parts 6
+```

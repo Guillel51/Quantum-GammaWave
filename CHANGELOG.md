@@ -9,10 +9,15 @@ escondidos. `fx.c` dice `MC_PM holds one bit per part` (la mascara de trabajo de
 pista) y `ui_graph.c` dice `the mixer's columns fit the panel` (3 + 47 x 5 + 46 = 284 px sobre 240: la sexta columna del
 MIXER no entra). Con cinco pistas todo compila y `ui_render` corre.
 
-MEDIDO `[AC791N, estatico]`: una pista cuesta 4 448 B (4 248 de RAM + 200 de POOL); con seis partes quedan 2 132 B de
-RAM y 672 B de POOL sobre los pisos, y el POOL es el limite por los 1 024 B de `comb_buf` de cada pista. `xip_audit.py`
-sobre el ELF: funciones duplicadas que devolverian 0 B y ninguna ventana de constantes duplicada. `[unidad fisica]` no
-medido: sin ella no hay carga por nucleo, ni stack real, ni audio del COMB.
+MEDIDO `[AC791N, estatico]`: una pista cuesta 4 448 B (3 420 de RAM + 1 024 de `comb_buf` y 200 de slot en el
+POOL); con seis partes quedan 2 148 B de RAM y 4 768 B de POOL sobre los pisos, asi que la memoria no es lo que frena
+la sexta pista: lo frenan las dos aserciones. `xip_audit.py` sobre el ELF: funciones duplicadas que devolverian 0 B y
+ninguna ventana de constantes duplicada. `[unidad fisica]` no medido: sin ella no hay carga por nucleo, ni stack real,
+ni audio del COMB.
+
+CORREGIDO el mismo dia, sin cambio de firmware: la primera version de esta nota decia 2 132 B de RAM y 672 B de POOL.
+Salian de un `build/resources.json` de tres dias que `part_cost.py` leia sin avisar. Con el JSON del ELF de este commit
+son los numeros de arriba, y `part_cost.py` ahora se niega a comparar si el JSON es mas viejo que el ELF.
 
 ## v3.5.19 (segunda parte) — la lectura de flash que caia en cada detent
 
