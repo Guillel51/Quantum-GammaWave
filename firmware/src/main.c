@@ -319,6 +319,17 @@ static void fm1_main(void)
     if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
         crash_page(&fm1_crash_log[0]);
         crash_hold(5000u);
+    } else if (fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.count != crash_seen &&
+               fm1_crash.vec != 0xFFFFFFFFu && !fm1_crash.early) {
+        /* (FASE 1 2026-12-22) A FAULT'S OWN PAGE IS SHOWN AGAIN BY THE BOOT THAT FOLLOWS IT. The page lives 3.5 s and
+         * ends in a reset, and it was the only place a fault record was ever shown: a page drawn with the panel off
+         * (MENU > SCREEN OFF: the wake is one register write, but the backlight is not up in the first frame), a photo
+         * taken late, a second fault during the hold, or a unit that lost power had no second chance at it -- the owner
+         * saw a reboot and nothing else. The record is in .noinit and this boot has not seen its count yet
+         * (boot_leds, below, consumes it), so the same page, once, with the same incident id. `early` still skips it:
+         * a boot loop cannot spend five seconds a round here. */
+        crash_page(&fm1_crash);
+        crash_hold(5000u);
     }
     splash_step();
     felucca_init();

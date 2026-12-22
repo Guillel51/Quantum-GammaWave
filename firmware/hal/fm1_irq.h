@@ -240,6 +240,7 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * core reset -- the unit would wait for the watchdog with the record already written and nothing to draw it. The
      * store below is the same request the nested path makes, and SFC_CON is a plain load of an I/O register: RAM only. */
     if (FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0) {
+        fm1_crash.nested = 2u;                 /* no report was drawn: the boot that follows shows this record */
         *(volatile uint32_t *)0x10000u |= 1u << 4;
         for (;;)
             ;

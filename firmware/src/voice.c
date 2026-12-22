@@ -357,18 +357,17 @@ static uint8_t tf_xb[NTRK], tf_fo[NTRK];        /* (0.6.81) a TYPE's crossfade: 
 /* (FASE 3) UN RING PARA LA PARTE ti, O -1 SI NO HAY NINGUNO LIBRE. Sin robo: el que lo tiene lo conserva hasta que su
  * TIPO se va (comb_assign lo suelta), asi que una pista que suena no pierde nunca su linea. La que llega y no encuentra
  * ring va seca ese bloque y vuelve a pedir en el siguiente. Lo llama solo comb_assign, en core 0. */
-static __attribute__((noinline)) int comb_take(uint32_t ti)
+static __attribute__((noinline)) void comb_take(uint32_t ti)
 {
     uint32_t r;
     for (r = 0; r < COMB_RINGS && comb_has[r]; r++)
         ;
     if (r == COMB_RINGS)
-        return -1;
+        return;                            /* (v3.5.23) no ring free: the part goes dry this block and asks again */
     comb_has[r] = (int8_t)(ti + 1u);
     comb_of_part[ti] = (int8_t)(r + 1u);
     memset(comb_ring[r], 0, sizeof comb_ring[r]);
     comb_w[r] = 0;
-    return (int)r;
 }
 /* (FASE 3) QUIEN QUIERE UN RING Y QUIEN LO DEJA, AL ABRIR EL BLOQUE (core 0). Lo quiere la parte cuyo TIPO va a COMB o
  * cuya linea sigue viva (la cola); lo deja la que ya no es COMB y no tiene linea. */

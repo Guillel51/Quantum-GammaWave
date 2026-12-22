@@ -113,5 +113,23 @@ static void crash_page(const fm1_crash_t *c)
         d = af(d, " H ", cr_gx_h(c->gx), CR_DEC); d = af(d, " L ", cr_gx_kind(c->gx), CR_DEC);
         crl(b, y); y += 18u;
     }
+    /* (FASE 1 2026-12-22) THE REST OF THE PACKED DIAGNOSTIC. Three of its six fields were written by fm1_dbg_pack() and
+     * never shown: the second core's own fault count, the audio's load peak and whether the fault interrupted the
+     * audio ISR. They cost no new state (the word is in the record) and they answer the two questions a photo cannot:
+     * did the other core fall first, and was the sound the context. The last word of the line is the record's own
+     * truth about itself: 2ND means this screen is a second fault and the first record was kept, and 2ND? means it
+     * was a fault taken with XIP unavailable (no report could run: the boot that follows shows it). */
+    {
+        uint32_t pk = cr_ic_peak(c->icfg), cc = cr_ic_c1(c->icfg);
+        d = af(b, "C1 ", cc, CR_DEC);
+        d = ap(d, " PEAK "); d = api(d, (int32_t)pk); d = ap(d, "%");
+        if (cr_ic_in(c->icfg))
+            d = ap(d, " ISR");
+        if (c->nested == 1u)
+            d = ap(d, " 2ND");
+        else if (c->nested == 2u)
+            d = ap(d, " 2ND?");
+        crl(b, y);
+    }
 }
 

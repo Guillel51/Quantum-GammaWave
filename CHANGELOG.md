@@ -1,3 +1,22 @@
+## v3.5.23 — la pantalla de crash vuelve a aparecer, y dice mas
+
+Un fallo se dibujaba una vez, 3.5 s, y terminaba en reset. Si el panel estaba apagado en ese primer cuadro, si la foto
+llegaba tarde, si un segundo fallo cortaba la espera o si la unidad perdia la alimentacion, el dueno solo veia un
+reinicio: el registro sobrevivia en `.noinit` y no habia nadie que lo mostrara. El arranque que sigue a un fallo
+ahora dibuja esa misma pagina una vez, con el mismo ID de incidente, antes de tocar el panel. Solo el hang tenia esa
+segunda oportunidad; el fallo tambien la tiene, y `early` sigue saltandola para que un bucle de arranque no gaste
+cinco segundos por vuelta.
+
+La pagina suma la mitad del diagnostico empaquetado que se escribia y no se leia: fallos del otro nucleo, pico de carga
+del audio y si el fallo interrumpio su ISR. El ultimo renglon dice que paso con el registro mismo: `2ND` es un segundo
+fallo durante el informe (se conservo el primero) y `2ND?` es un fallo tomado con XIP apagado, donde el informe no
+puede correr y no se dibujo nada -- el arranque siguiente lo muestra.
+
+`comb_take` ya no devuelve un valor que nadie usaba (voice + mod quedo 2 B sobre su tope en v3.5.22) y la ventana
+`graph + sequencer` declara sus 180 B: la fila nueva de la pagina cuesta bytes y esta medida, no escondida.
+
+MEDIDO `[HOST]`: crash record, crash report, crash stability y coherence verdes. NO verificado en la FM-1.
+
 ## v3.5.22 — los rings del COMB sin robo, y el test que v3.5.21 dejo roto
 
 v3.5.21 no publico: `fx + slicer` quedo en 26 574 B sobre su tope de 26 500, `voice + mod` crecio 48 B sin declararlo y
