@@ -201,8 +201,12 @@ check("gw_viz_deep" in vizbody and "gw_note_particles" not in vizbody,
       "the deep field is the visualizer's own drawing, with no spark pool over it")
 check("cv_text" not in deep and "cv_rrect" not in deep,
       "the deep field draws no text and no cell (nothing for the layout lint to collide with)")
-check("if (q >= 2u)" in deep and "return" in deep.split("if (q >= 2u)")[1][:80],
-      "the deep field is off at LOW quality")
+# (FASE 2 2026-12-22) LOW NO LONGER ERASES THE SKY. The early `if (q >= 2u) return` dropped the band, the dust and the
+# giant at VISUALIZER QUALITY LOW, and the owner's report was exactly that: some layers never come back. The band and the
+# giant are drawn at every quality now (only the second world stays a setting), so the check asks for the opposite: no
+# early return before the band's call.
+check("gw_viz_milky(" in deep and "if (q >= 2u)" not in deep,
+      "the deep field is drawn at every quality (LOW keeps the band, the dust and the giant)")
 check("if (n > GW_EMBER_MAX)" in body(being, "gw_embers"),
       "the dust field is capped whatever a caller asks for")
 check("bg_darken" in body(being, "bg_darken") or "ux_gray" in body(being, "bg_darken"),

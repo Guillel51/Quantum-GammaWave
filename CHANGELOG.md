@@ -1,3 +1,13 @@
+## v3.5.33 (cont.) — los dos gates que `host tests` mostraba tras el error de compilacion
+
+`tests/particle_bounds_test.py` exigia `if (q >= 2u) return` en `gw_viz_deep`: la regla de la Fase 2 es lo contrario,
+la banda, el polvo y el gigante se dibujan a toda calidad. La comprobacion ahora pide que no haya retorno temprano y
+que la banda se llame siempre.
+
+`tests/ui_render.c` marcaba `GREY GREY/crash: pixel 0,0 = a000 off gray`: la pantalla de crash es la unica que no
+esta en el eje gris a proposito (un fallo no se dibuja como operacion normal), asi que `mono_check` la salta con su
+razon escrita. El barrido de paletas la sigue dibujando y el lint sigue leyendo su texto.
+
 ## v3.5.33 — el segundo test que seguia limpiando `comb_buf`
 
 `tests/lofi_tclk_test.c` ponia a cero `comb_buf`, que los rings del COMB reemplazaron en v3.5.22: el job `host tests`

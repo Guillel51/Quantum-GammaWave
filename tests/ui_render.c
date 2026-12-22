@@ -673,6 +673,10 @@ static void mono_check(void)
 {
     uint32_t i, bw = settings.palette == UI_BW_INDEX;
     if (settings.palette != UI_GREY_INDEX && !bw) return;
+    /* (FASE 2 2026-12-22) THE CRASH NOTICE IS NOT A PAGE. Its whole field is the stale colour on purpose: a fault is
+     * never drawn as normal operation. It is the one screen that is not on the gray axis, so the GREY / MONO
+     * neutrality rule does not apply to it (the palette sweep still draws it and the lint still reads its text). */
+    if (strstr(cur_name, "/crash")) return;
     for (i = 0; i < 240u * 240u; i++) {
         uint16_t c = swap16(host_screen[i]);
         int32_t d = (int32_t)((c >> 5) & 63u) - (int32_t)(c >> 11) * 2;
