@@ -506,9 +506,10 @@ def check(img, syms, dis, rt):
     elif rt_insns:
         # (v3.5.11) INSIDE THE BLOCK, EVERY CALL HAS TO BE NAMED. The block is exempt from the rule above, so a new
         # XIP dependency in the fault path -- a helper, a table reached through a call -- passed silently. These are
-        # the two calls the design keeps, both after the record is stored: the core-1 check, which the guard in RAM
-        # runs first, and the flash tail that finishes the report.
-        allowed = {"fm1_core1_fault_c", "fm1_fault_tail"}
+        # the calls the design keeps, and they all run AFTER the record is stored: the flash tail that finishes the
+        # report. (v3.5.14) The core-1 check left the list: it ran BEFORE the record, and with the flash dark its
+        # fetch failed, so the block is now self-contained up to the stores.
+        allowed = {"fm1_fault_tail"}
         bad = []
         fault_calls = 0
         for ln in rt.splitlines():

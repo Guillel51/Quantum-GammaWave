@@ -1,3 +1,31 @@
+## v3.5.14 — la cadena del crash queda entera en RAM: ni una llamada a la imagen antes del registro
+
+LA COMPROBACION DEL NUCLEO 1 SALIA A LA IMAGEN ANTES DE ESCRIBIR EL REGISTRO. `fm1_fault_c` corre en
+`.ram_text.fault`, y su primera llamada era `fm1_core1_fault_c`, que vivia en `.text` (XIP, `0x02000192`). En el
+caso que este bloque existe para cubrir —un fallo dentro de una ventana con el flash apagado: un guardado de
+proyecto, un borrado de sector— esa llamada no se puede buscar: el fetch falla, entra otra vez la excepcion, la
+guarda ya esta armada y el camino termina en el reinicio por watchdog **sin registro**. Se perdia el unico dato
+que el bloque tenia que conservar. Clase de evidencia: `[ELF]` (desensamblado del artefacto `ac791n-d3388dd9…`),
+mas `[HOST]` para las pruebas.
+
+AHORA LA FUNCION VIVE EN EL BLOQUE. `fm1_core1_fault_c` lleva `FM1_RAMFAULT` como el vector: su cuerpo solo toca
+registros, la unidad de depuracion y `.bss` (`fm1_cnum`, `fm1_core1_stop`, `FM1_DBG_*`, `FM1_CSYNC`), asi que
+cumple la regla que el build ya aplica: nada del bloque llama a la imagen. Un fallo del nucleo 1 se sigue
+atendiendo igual —se detiene el nucleo, se cuenta el fallo y el nucleo 0 sigue tocando— y el nucleo 0 conserva su
+registro completo.
+
+LA REGLA DEL BUILD SE APRIETA. `tools/build.py` permitia dos nombres fuera del bloque: el chequeo del nucleo 1 y
+`fm1_fault_tail`. Ahora permite **solo** la cola, que corre despues de los nueve stores del registro. Una llamada
+nueva en el camino del fallo ya no puede pasar callada. `tests/ram_fault_test.py` fija las tres cosas: que la
+funcion sea `FM1_RAMFAULT`, que la lista permitida sea solo la cola y que la guarda siga siendo lo primero.
+
+COSTE. La funcion mide 110 B en la imagen (`0x6e`); pasa de `.text` a `.ram_text.fault`, o sea la ventana XIP
+queda 110 B mejor y `RAMTEXT` paga lo mismo. La medicion final es la del `target build` de este commit: no se
+declara hasta leerla.
+
+SIN UNIDAD NO HAY CAPTURA. Lo que esto arregla es una clase de fallo que solo aparece con el flash apagado; la
+prueba es de fuente y de enlace, no de hardware.
+
 ## v3.5.13 — la pagina PROJECT ya no lee el flash dentro del dibujo
 
 CASO A: LA PAGINA DEL PROYECTO YA NO LEE EL FLASH DENTRO DEL DIBUJO. El registro de la captura dice PAGE 68

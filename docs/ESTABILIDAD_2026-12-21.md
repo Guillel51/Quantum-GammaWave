@@ -312,3 +312,27 @@ llama antes de `ui_draw()`. Se autocomprueba con una muestra que si lee el flash
 debe traer `GR` (el breadcrumb) y la pantalla ya imprime `GR id H L`. Si un caso A repitiera con `GR` apuntando a
 `SLOTS` y el mismo PC, la ventana flash dentro del frame queda descartada por esta correccion y el siguiente candidato
 es corrupcion de pila (el `sp` de la captura, cuatro bytes bajo la cima, es el dato que hay que volver a leer).
+
+## v3.5.14: la cadena del crash, entera en RAM
+
+El pendiente que este documento dejo abierto con nombre ("la cadena entera del crash vive en XIP") se cierra en su
+ultima pieza. `.ram_text.fault` ya tenia los dos stubs, `fm1_fatal_common` y `fm1_fault_c`; la que faltaba era
+`fm1_core1_fault_c`, y no por descuido del reparto sino por orden: la llamada ocurria **antes** de los nueve stores
+del registro, asi que era exactamente la dependencia que el bloque no puede tener.
+
+Medido `[ELF]` en el artefacto `ac791n-d3388dd9…`: `_rf_start.._rf_end` = `0x01C75084..0x01C75148` (196 B) con
+`fm1_fatal_stubs`, `fm1_fatal_other`, `fm1_fault_c` (138 B) y `fm1_fatal_common` adentro, y `fm1_core1_fault_c` en
+`0x02000192`, fuera, con 110 B. Con este cambio la funcion entra al bloque y el desensamblado del camino del fallo
+queda: guarda, chequeo del nucleo 1, stores, cola. La unica llamada que sale del bloque es la cola, y el build lo
+verifica por nombre y por direccion.
+
+Lo que sigue sin poder afirmarse: que en la unidad ese camino se ejecute. Ninguna captura nueva existe; lo que hay
+es que la clase de fallo "sin informe" por XIP apagado ya no puede ocurrir por esta causa.
+
+### Lo que queda abierto de esta serie
+
+1. **Caso B** (`isr_timer5+2`): mismo mecanismo que el caso A pero en la ISR del temporizador; el barrido de
+   ISRs contra flash sigue siendo el candidato. `tests/irq_guard_test.py` cubre la mascara, no el uso del flash
+   dentro de cada ISR. Tarea: recorrer las 128 entradas y probar que ninguna llama a `fl_*` ni a `st_*`.
+2. **`ui (the rest)` con 10 B**: los numeros y los caminos descartados estan en
+   `docs/VENTANAS_CRITICAS_2026-12-21.md`. El siguiente paso medido es despacho por tabla en `ui_input_frame`.

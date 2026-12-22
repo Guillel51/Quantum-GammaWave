@@ -149,7 +149,13 @@ static void fm1_irq_enable_all(void)
  * not come back. (Melodee found both: keremimo/melodee#17) */
 static struct { volatile uint32_t count; uint32_t cpu, dbg, pc; } fm1_core1_fault;
 #define FM1_HAS_CORE1_FAULT 1
-static int fm1_core1_fault_c(const uint32_t *f)   /* 1: core 1's, core 0 resumes */
+/* (v3.5.14) IT LIVES IN RAM WITH THE VECTOR, NOT IN THE IMAGE. fm1_fault_c runs in `.ram_text.fault`, and its
+ * only out-of-block call before the record was this one: a fault taken inside an XIP-off window (a project save,
+ * a flash erase) jumped here with the flash dark, the fetch failed, the guard saw the flag already armed and the
+ * run ended in the watchdog reset with no record -- the one case this whole block exists for. Its body touches
+ * only registers, the debug unit and `.bss` (fm1_cnum, fm1_core1_stop, FM1_DBG_*), so it fits the rule the build
+ * enforces: nothing in the block calls the image. */
+FM1_RAMFAULT int fm1_core1_fault_c(const uint32_t *f)   /* 1: core 1's, core 0 resumes */
 {
 #if FELUCCA_DUAL_CORE
     uint32_t cpu = fm1_cnum(), dbg = FM1_DBG_MSG;

@@ -47,6 +47,13 @@ def main():
             fails.append("fm1_vec.S: %s is not a .ram_text.fault section" % sec)
     if not re.search(r"FM1_RAMFAULT\s+void\s+fm1_fault_c", irq):
         fails.append("fm1_irq.h: fm1_fault_c is not FM1_RAMFAULT")
+    # (v3.5.14) the core-1 check ran before the record and lived in the image: its call was the one XIP dependency
+    # the block still had before the stores. It is in the block now, and the build's allowed list is the tail only.
+    if not re.search(r"FM1_RAMFAULT\s+int\s+fm1_core1_fault_c", irq):
+        fails.append("fm1_irq.h: fm1_core1_fault_c is not FM1_RAMFAULT, so the guard path calls the image before "
+                     "the record")
+    if 'allowed = {"fm1_fault_tail"}' not in py:
+        fails.append("tools/build.py: the fault block still names a call that runs before the record")
     if not re.search(r'#define FM1_RAMFAULT\s+__attribute__\(\(section\("\.ram_text\.fault"\)', irq):
         fails.append("fm1_irq.h: FM1_RAMFAULT does not place the handler in .ram_text.fault")
 
@@ -108,7 +115,7 @@ def main():
     # (v3.5.12) the guard is fm1_crash_take() (hal/fm1_crash.h): one call reads the flag and arms it in RAM, so
     # the policy runs in tests/crash_record_test.c on the host, and a fault inside the core-1 helper finds it armed
     guard = body.find("if (fm1_crash_take())")
-    first_call = body.find("fm1_core1_fault_c(")
+    first_call = body.find("fm1_fault_tail(")          # (v3.5.14) the only call that leaves the block now
     if guard < 0:
         fails.append("fm1_fault_c: the first-fault guard is gone")
     elif first_store >= 0 and guard > first_store:
