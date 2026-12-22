@@ -395,10 +395,10 @@ static void con_crash_one(const fm1_crash_t *c)
         con_puts("HANG (WDT)");
         /* (v3.5.18) WHO STOPPED, the same three facts the red screen now prints for a hang */
         con_puts(" ");
-        con_puts(cr_hang_who(fm1_dbg_hang_audio_after()));
-        con_puts(" loop="); con_dec((int32_t)fm1_dbg_hang_loop_ms());
-        con_puts("ms aud=+"); con_dec((int32_t)fm1_dbg_hang_audio_after());
-        if (fm1_dbg_hang_in_isr())
+        con_puts(cr_hang_who(cr_hang_audio_after(c->etm[1], c->etm[2])));
+        con_puts(" loop="); con_dec((int32_t)c->etm[0]);
+        con_puts("ms aud=+"); con_dec((int32_t)cr_hang_audio_after(c->etm[1], c->etm[2]));
+        if (c->etm[3])
             con_puts(" in_isr");
     } else {
         con_puts("FAULT ");

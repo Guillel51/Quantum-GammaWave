@@ -449,11 +449,6 @@ void fx_preset_flush(void);   /* (2.1) a new preset: the buses' short state and 
  * reads it into the record and the red screen prints it; main.c defines the pair over felucca_dbg. It is declared
  * here, not in the HAL header, because the emulator build has no fm1_irq.h and still draws the pages. */
 uint32_t fm1_dbg_gx(void);
-/* (v3.5.18) what a watchdog hang left: when the main loop last ran, what the audio did after that, and whether the
- * reset came from inside the audio ISR (main.c; crash_info.h cr_hang_audio_after) */
-uint32_t fm1_dbg_hang_loop_ms(void);
-uint32_t fm1_dbg_hang_audio_after(void);
-uint32_t fm1_dbg_hang_in_isr(void);
 void fm1_dbg_gx_set(uint32_t v);
 /* (FASE ADICIONAL 3) the breadcrumbs felucca_dbg keeps for the red screen and `crash` (audio.c) */
 enum { DBG_EV_BOOT = 1, DBG_EV_PRESET, DBG_EV_ENGINE, DBG_EV_FXTYPE, DBG_EV_SCREEN, DBG_EV_VOICE,

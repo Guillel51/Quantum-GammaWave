@@ -95,12 +95,6 @@ static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 
  * stage a watchdog reset leaves. */
 uint32_t fm1_crash_reset_cause;
 uint32_t fm1_dbg_stage(void) { return felucca_dbg.stage; }
-/* (v3.5.18) A HANG, READABLE FROM THE SCREEN AND THE CONSOLE WITHOUT TOUCHING THE RECORD. The record's width is
- * fixed by the .noinit window, so these three answer from felucca_dbg itself; they are functions in main.c so the
- * page and the console do not need audio.c's definition in their own file. */
-uint32_t fm1_dbg_hang_loop_ms(void) { return felucca_dbg.prev_loop_ms; }
-uint32_t fm1_dbg_hang_audio_after(void) { return cr_hang_audio_after(felucca_dbg.prev_loop_halves, felucca_dbg.prev_reset_halves); }
-uint32_t fm1_dbg_hang_in_isr(void) { return felucca_dbg.prev_in_audio; }
 uint32_t fm1_dbg_page(void) { return felucca_dbg.page; }
 uint32_t fm1_dbg_home(void) { return felucca_dbg.home; }
 uint32_t fm1_dbg_gx(void) { return felucca_dbg.gx; }
@@ -301,6 +295,15 @@ static void fm1_main(void)
         h.uptime_ms = felucca_dbg.prev_frames;          /* frames the last run drew before it stopped */
         h.stk_used = fm1_top_stack_used();               /* (FASE 9) the hang's recorded stack high-water */
         h.icfg = (uint32_t)(fm1_boot.wdt_con & 255u) << 8;
+        /* (v3.5.18) WHO STOPPED, IN THE RECORD'S OWN FOUR WORDS. A hang writes no branch trace, so etm[0..3] carried
+         * nothing: the loop's last uptime, the audio halves it had then, the halves found at the reset and whether
+         * the reset came from inside the audio ISR go there instead. In the record, they are readable from the page
+         * and from `crash` without a single accessor function (three of them cost 126 B and pushed the module over
+         * its cap), and they survive the reset with the rest of the record. */
+        h.etm[0] = felucca_dbg.prev_loop_ms;
+        h.etm[1] = felucca_dbg.prev_loop_halves;
+        h.etm[2] = felucca_dbg.prev_reset_halves;
+        h.etm[3] = felucca_dbg.prev_in_audio;
         fm1_crash_log_add(&h);
     }
     fm1_input_init();

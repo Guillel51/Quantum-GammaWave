@@ -146,13 +146,13 @@ def main():
     if "felucca_dbg.loop_ms = m;" not in main_c:
         print("crash stability: the main loop has no heartbeat: a watchdog hang cannot say when it stopped")
         bad += 1
-    if "cr_hang_audio_after(felucca_dbg.prev_loop_halves, felucca_dbg.prev_reset_halves)" not in main_c:
-        print("crash stability: the boot does not keep the audio's halves: a hang cannot say who stopped")
+    if "h.etm[0] = felucca_dbg.prev_loop_ms;" not in main_c:
+        print("crash stability: the hang record does not carry the two heartbeats: who stopped is lost")
         bad += 1
     if "cr_hang_audio_after" not in info_c:
         print("crash stability: crash_info.h lost cr_hang_audio_after")
         bad += 1
-    if "fm1_dbg_hang_audio_after()" not in page_c:
+    if "cr_hang_audio_after(c->etm[1], c->etm[2])" not in page_c:
         print("crash stability: the red screen stopped printing who stopped on a hang")
         bad += 1
 

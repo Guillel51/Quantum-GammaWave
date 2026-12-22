@@ -80,9 +80,9 @@ static void crash_page(const fm1_crash_t *c)
         /* (v3.5.18) A HANG SAYS WHO STOPPED. On a fault the line above names the step and this one is skipped: a
          * fault has a PC and a cause, a hang has neither and needs the two heartbeats to be read at all. */
         if (cr_kind(c) == CR_K_HANG) {
-            d = af(b, "LOOP ", fm1_dbg_hang_loop_ms(), CR_DEC);
-            d = af(d, "ms AUD+", fm1_dbg_hang_audio_after(), CR_DEC);
-            d = ap(d, fm1_dbg_hang_in_isr() ? " IN ISR" : "");
+            d = af(b, "LOOP ", c->etm[0], CR_DEC);
+            d = af(d, "ms AUD+", cr_hang_audio_after(c->etm[1], c->etm[2]), CR_DEC);
+            d = ap(d, c->etm[3] ? " IN ISR" : "");
             crl(b, y); y += 18u;
         }
         d = af(b, "PC   ", cr_pc_norm(c->pc), CR_HEX);   /* (v3.5.6) the flag bit reads as the address it came from */ d = ap(d, " "); ap(d, cr_pc_region(c->pc));
