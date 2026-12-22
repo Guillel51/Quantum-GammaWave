@@ -1,3 +1,30 @@
+## v3.5.16 — Home 2/5: el campo profundo deja de parpadear y deja de quedarse negro al tocar
+
+EL PARPADEO ERA UNA COMPARACION, NO UN FALLO DE DIBUJO. `main.c` ponia `ui.late` a 1 con un frame de 20 ms o mas, y
+a 0 con 16 ms o menos: un frame que oscila entre esos dos valores encendia y apagaba el campo profundo del
+visualizador frame a frame. Con notas sonando los frames quedan por encima de 20 ms de forma estable, asi que el
+campo se apagaba y quedaba solo la placa: el fondo negro con los planetas desaparecidos del reporte.
+
+UN FRAME TARDE COMPRA 45 FRAMES DE CAMPO POBRE (~0,7 s), y el campo rico vuelve solo cuando 45 frames seguidos
+midieron 18 ms o menos. Misma medicion, misma fuente, sin umbral nuevo: lo unico que cambia es que el estado no
+puede alternar cada frame.
+
+UN FRAME TARDE YA NO ES UN FONDO VACIO. `gw_viz_deep` devolvia antes de dibujar nada. Ahora entra en modo pobre:
+se salta la via lactea (unos 2 000 psets), su polvo y el gigante de la esquina, y sigue dibujando los dos mundos
+con sus halos. El codigo es el mismo con las tres llamadas mas caras saltadas, asi que el modulo no gana texto por
+esto.
+
+MEDIDO `[HOST]` con el propio barrido de la suite (`build/host/ui_render3`, 231 pantallas x 27 paletas y el
+recorrido de paginas y valores): 7 077 frames escritos, **0 hallazgos de lint, 0 medidas de alineacion fuera de su
+lugar por 1 px o mas** (4 501 471 medidas), y los frames idénticos a los de antes del cambio: `ui.late` es 0 en un
+barrido que no corre `main.c`, y con el 0 el dibujo es el de siempre.
+
+LO QUE ESTE RELEASE NO HACE, MEDIDO Y NOMBRADO EN EL MISMO BARRIDO: el informe cuenta **411 textos libres
+elipsados, de 5 clases** -- `SAVED (NO FLASH)` (proyecto y song), `LOADED 07 A VE…`, `HOLD TO…`, `ADDTV ORG…` y
+el nombre de 12 caracteres de un proyecto -- y dos zonas "tight" (`CLEAR SEQ` a 1 px, los ocho pads de DRUM-X a
+0 px). Son las zonas sobrepasadas de las pantallas 3 a 5; quedan para el proximo cambio, junto con los bytes de
+`ui (the rest)` (10 B libres) que ese arreglo necesita.
+
 ## v3.5.15 — caso B cerrado: ninguna ISR puede llegar al flash, y ahora hay una prueba que lo demuestra
 
 EL CASO B (`isr_timer5+2`) ERA EL MISMO MECANISMO QUE EL A, DENTRO DE UNA INTERRUPCION. La regla estaba escrita en

@@ -1958,8 +1958,13 @@ static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
      * and every label of the visualizer are still drawn. At rest ui.late is 0 and nothing changes. The test
      * lives here, not at the call site, because the `graph` module is 18 B over its cap with it there.
      * ui.late is 0 until something measures a frame, so a harness that never runs main.c draws the field. */
-    if (ui.late)
-        return;
+    /* (v3.5.16) THE SHALLOW FIELD, NOT AN EMPTY ONE. This returned at once, so a late frame lost the sky, its
+     * stars and both worlds: while the notes kept the frames over 20 ms the visualizer sat on a flat plate with
+     * the planets gone -- the black background of the report. Now `thin` keeps what makes the page a place (the
+     * two worlds, their own halos and the sky's stars are inside gw_viz_world) and drops the band, its dust and
+     * the corner giant, which are the ~2 000 psets this pass spends. Nothing new is drawn: it is the same code
+     * with the heaviest three calls skipped, so the module carries no new text for it. */
+    int32_t thin = ui.late;
 #ifdef VIZ_PROF
     vprof_n += 1.0;
 #endif
@@ -1980,11 +1985,12 @@ static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
                  a1 = vzb_t[1] && ui.frame - vzb_t[1] < 26u ? ui.frame - vzb_t[1] : 0u;
         if (vzb_t[0] && a0 && (!a1 || a0 <= a1)) { wx = vzb_x[0]; wa = (int32_t)a0; }
         else if (vzb_t[1] && a1) { wx = vzb_x[1]; wa = (int32_t)a1; }
-        VPROF_T(0, gw_viz_milky(page, g, sway, wx, wa, top));
+        if (!thin)
+            VPROF_T(0, gw_viz_milky(page, g, sway, wx, wa, top));
     }
     /* the giant's limb in the page's top-left corner: most of it outside the screen, its ring crossing the part
      * we do see, so the frame reads as a window onto something larger than it is */
-    if (2 + 34 >= top && 2 - 34 < bot)                 /* the limb is in this pass's band */
+    if (!thin && 2 + 34 >= top && 2 - 34 < bot)        /* the limb is in this pass's band */
         VPROF_T(1, gw_deep_body(-16 + sway / 2, 2, 34, 26000, lit, sh, ed, 0, 2));
     /* THE TWO WORLDS. A banded giant with a ring and a rocky moon: HOME's own bodies, larger and mixed
      * darker so they read behind the data. Their faces turn with the clock (a pure function of fm1_ms, never

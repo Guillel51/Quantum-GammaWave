@@ -498,11 +498,20 @@ static void fm1_main(void)
          * the trace, the bars, the meters and every label. It comes back on the first frame of 16 ms or less.
          * Input is never delayed: ui_input() still runs first and inside the wait below. */
         {
+            /* (v3.5.16) A LATE FRAME DOES NOT TOGGLE THE SKY ON AND OFF. The boundary was a straight 16/20 ms
+             * comparison, so a frame hovering there -- an idle visualizer at rest, or any frame while a note
+             * holds the mixer busy -- switched the deep field every frame: the flicker of Home 2/5 at rest, and
+             * the black field once the notes kept the frames over 20 ms. A late frame now buys a stretch of 45
+             * frames (~0.7 s) of the shallow field, and the rich one returns only when frames are 18 ms or less
+             * for that whole stretch. Same measurement, no new timing. */
+            static uint8_t late_hold;
             uint32_t dt = fm1_ms - m;
-            if (dt >= 20u)
+            if (dt >= 20u) {
                 ui.late = 1;
-            else if (dt <= 16u)
+                late_hold = 45;
+            } else if (ui.late && dt <= 18u && --late_hold == 0u) {
                 ui.late = 0;
+            }
         }
         felucca_dbg.stage = 9;
         {   /* ~60 UI frames/s at most */
