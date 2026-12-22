@@ -203,6 +203,24 @@ def main():
         print("crash stability: a fault with the flash off does not ask for the core reset")
         bad += 1
 
+    # (FASE 3 2026-12-22) UNA ENTRADA AL FLASH CON XIP APAGADO ENMASCARA LAS INTERRUPCIONES. Ese es el mecanismo de
+    # `isr_timer5+2`: TIMER5 dispara dentro de una lectura cuyo SFC_CON esta en cero, el vector busca su primera
+    # instruccion en una flash que no se esta sirviendo y la excepcion cae en el prologo del ISR. Cada llamada a un
+    # lector que corre desde .ram_text con XIP apagado tiene que estar entre irq_save/irq_restore.
+    import glob as _glob
+    import re as _re
+    for fn in _glob.glob("firmware/**/*.c", recursive=True) + _glob.glob("firmware/**/*.h", recursive=True):
+        src = read(fn)
+        for mt in _re.finditer(r"(fl_jedec_ram|fl_read_ram|fl_write_ram)\s*\)", src):
+            head = src[max(0, mt.start() - 1200):mt.start()]
+            fnm = head.split("static ")[-1]
+            # la unica excepcion probada: flash_identify() corre desde persist_boot(), antes de timer5_start(), asi que
+            # no hay ISR que pueda anidarse en su ventana
+            if "irq_save" not in fnm and "flash_identify" not in fnm:
+                print("crash stability: %s calls a RAM flash reader with XIP off and no irq_save" % fn)
+                bad += 1
+                break
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1

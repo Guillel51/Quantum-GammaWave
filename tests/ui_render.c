@@ -839,6 +839,9 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
                                    * drawing now. Last, so no screen the sweep had moves */
        S_FILTER_MAX,              /* (3.3.40) FILTER 6/8 with CUT at its top: the frame the half-peak against the
                                    * panel's edge had no picture of, which is how it survived */
+S_CRASH,                   /* (FASE 3 2026-12-22) the red screen, drawn from a synthetic record: the phase wants the
+                            * page in the sweep, not only on a unit after a fault. LAST, so no frame the sweep already
+                            * had moves (the sequence is state) */
 S_COUNT };   /* (v2.29.1) last, so every
                                                           * screen the sweep already had keeps its frame: the
                                                           * sequence is state, not just a list */   /* (v1.8.5) QUANTUM MORPH: a captured pair and an empty one */
@@ -863,7 +866,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2",
     "mixer_tracks4", "home_tracks4", "menu_extra",
     "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "noise_move", "noise_char", "phase_line", "phase_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop",     "env_curve", "fx_apan", "edit_analog2", "edit_voice_tone", "edit_sync", "scl_live", "scl_live1",
-    "lofi_tone", "lofi_char", "filter_max"};
+    "lofi_tone", "lofi_char", "filter_max", "crash"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1067,7 +1070,8 @@ static void setup(int s)
      * with their parameters set, and the pixels looked plausible enough to be recorded. Each new real page is named
      * here, as the SCALE pair and SYNC already were. */
     if (s >= S_MOCK_HOME && s != S_FX_APAN && s != S_EDIT_SYNC && s != S_EDIT_ANALOG2 && s != S_EDIT_VOICE_TONE &&
-        s != S_SCL_LIVE && s != S_SCL_LIVE1 && s != S_LOFI_TONE && s != S_LOFI_CHAR && s != S_FILTER_MAX) {
+        s != S_SCL_LIVE && s != S_SCL_LIVE1 && s != S_LOFI_TONE && s != S_LOFI_CHAR && s != S_FILTER_MAX &&
+        s != S_CRASH) {
         /* (FASE 2/6) the two SCALE frames are real pages too */   /* (FASE 6/7 bis) SYNC is a real page too */
         mock_state(s);
         ui.frame = 10000000u;                     /* (ui_power_on zeroes it: the phase the screen starts from) */
@@ -1661,6 +1665,38 @@ static void draw(int s)
     ntight = 0;
     tight[0] = 0;
     memset(host_screen, 0, sizeof host_screen); gfx_forget();
+    if (s == S_CRASH) {                           /* (FASE 3 2026-12-22) THE RED SCREEN WITH A SYNTHETIC RECORD. Every
+                                                   * field is plausible and several are at their widest: the fault of
+                                                   * BUG 113 (pc 0x02858E04, the flag bit set, PAGE 68, DRAW, the graph
+                                                   * breadcrumb), a second core that had faulted, the audio's peak, and
+                                                   * the record marked as the first fault. The page draws itself; nothing
+                                                   * of the normal UI runs, which is what the crash path does. */
+        static fm1_crash_t rec;
+        memset(&rec, 0, sizeof rec);
+        rec.magic = FM1_CRASH_MAGIC;
+        rec.count = 7u;
+        rec.vec = 1u;
+        rec.core = 0u;
+        rec.pc = 0x02858E04u;
+        rec.rets = 0x0204108Eu;
+        rec.sp = 0x01C7BFFCu;
+        rec.psr = 0x00040000u;
+        rec.emu = 0u;
+        rec.dbg = 1u << 12;
+        rec.icfg = cr_pack(3u, 2u, 0xEAu, 5u, 87u, 1u);
+        rec.uptime_ms = 3721u;
+        rec.early = 0u;
+        rec.nested = 0u;
+        rec.stk_used = 4108u;
+        rec.stage = 5u;
+        rec.page = 68u;
+        rec.home = 1u;
+        rec.gx = cr_gx_pack(41u, 172u, 2u);
+        rec.reset = CR_RST_SOFT;
+        rec.etm[0] = 0x02058E04u;
+        crash_page(&rec);
+        return;
+    }
     if (s == S_CALIBRATION) {                     /* the blocking setup screen: its two drawing steps */
         setup_title();
         setup_show("TURN RIGHT", "ALGORITHM");

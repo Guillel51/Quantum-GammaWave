@@ -296,6 +296,18 @@ static void fm1_fault_tail(uint32_t *f)
     fm1_crash.gx = fm1_dbg_gx();
     fm1_crash.stk_used = fm1_top_stack_used();         /* what the run had really used, from the boot paint */
     fm1_crash.nested = 0u;
+    /* (FASE 3 2026-12-22) IS THE FRAME'S OWN SP INSIDE THE SUPERVISOR STACK? Two real captures carry sp = 0x01C7BFFC
+     * and 0x01C7BFF0, which sit four and sixteen bytes under _sstack_top: the frame base of the handler, not a running
+     * frame's. That reads like a reloaded or lost sp and it is not proof of one, so the record now says which of the
+     * two it is: if the value is outside [_sstack_lo, _sstack_top] the page prints SP! next to the audio's line, and
+     * the next photo answers the question instead of leaving it to arithmetic. Flash only: nothing was added to
+     * .ram_text, whose window is at its floor. */
+    {
+        extern char _sstack_lo[], _sstack_top[];
+        uint32_t slo = (uint32_t)(uintptr_t)_sstack_lo, shi = (uint32_t)(uintptr_t)_sstack_top;
+        if (f[24] < slo || f[24] > shi)
+            fm1_crash.nested |= 8u;
+    }
     fm1_crash.reset = fm1_crash_reset_cause;           /* the P3_RST of the boot that started it */
     fm1_crash_log_add(&fm1_crash);
     fm1_fault(&fm1_crash);

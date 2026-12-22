@@ -241,6 +241,8 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
 #include "../firmware/src/ui_layer.c"
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
+#include "../firmware/src/ui_dxb_crash.c"   /* (FASE 3 2026-12-22) the red screen: its page, so the render sweep
+                                      * can photograph it with a synthetic record (ui_render S_CRASH) */
 
 static int check(const char *what, int ok)
 {

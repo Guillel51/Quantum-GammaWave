@@ -1,3 +1,23 @@
+## v3.5.27 — la pagina de crash, fotografiada; y el SP del registro, medido
+
+El barrido de render tiene una escena nueva (`ui_render --shot OUT QUANTUM crash`): la pantalla roja dibujada desde un
+registro sintetico (el fallo del BUG 113: pc 0x02858E04 con el bit de bandera, DRAW, PAGE 68, el pan de grafico), sin
+pasar por el renderizador normal. Diez renglones, 18 px cada uno desde y=28: el ultimo ocupa 190..206 y no se
+superpone. Dos defectos que solo la foto mostro y que estan corregidos: el valor de `ID` se pegaba a su etiqueta
+(`ID154CBB8`), y con los dos marcadores puestos la ultima linea se salia del panel por la derecha -- `C1` y `PK` ahora
+son dos digitos hex cada uno y la linea `C1 02 PK 57 ISR 2ND SP!` entra completa.
+
+El SP de las dos capturas reales (`0x01C7BFFC`, `0x01C7BFF0`, cuatro y dieciseis bytes bajo `_sstack_top`) es la base
+del marco del propio handler, no el SP de un marco en ejecucion: es el valor que empuja su primer `[--sp]`. Por eso no
+prueba que el SP se haya recargado o perdido. El informe ahora lo dice: si el sp del marco cae fuera de
+`[_sstack_lo, _sstack_top]` la pagina imprime `SP!`. Se agrega tambien una guarda estatica: cada llamada a un lector
+de flash que corre desde `.ram_text` con XIP apagado tiene que estar entre `irq_save`/`irq_restore` -- es el mecanismo
+de `isr_timer5+2` documentado en `ota_hw.c`, y el unico sitio que no lo cumple (`flash_identify`) corre antes de que
+TIMER5 arranque.
+
+MEDIDO `[HOST]`: crash_stability, crash_record, crash_report, viz_layers, viz_worlds y coherence verdes; la foto es
+del renderer de host, no de la unidad.
+
 ## v3.5.26 — 2 B en voice + mod y la fila del crash, medida
 
 `voice + mod` seguia 2 B sobre su tope: `comb_assign` leia `comb_of_part[i]` tres veces y ahora una. La fila nueva de la
