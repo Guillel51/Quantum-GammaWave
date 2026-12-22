@@ -533,8 +533,8 @@ static void fm1_main(void)
          * ui.late, and ui_being.c dropped the visualizer's band, its dust and the corner giant while it was set:
          * the Milky Way blinked on and off with the frame timing (about a second visible, then gone, then back),
          * which is the report. The scene is drawn on every frame now and the pacing below is what protects the
-         * loop; the measurement it took bought a flicker and 30 B in the tightest module. ui.late stays declared
-         * and 0, so a harness that reads it sees a constant. */
+         * loop; the measurement it took bought a flicker and 30 B in the tightest module. The `late` field was
+         * removed from `ui` in the same phase: it had no reader left, and dead state is a trap for the next change. */
         felucca_dbg.stage = 9;                        /* 9 WAIT: the idle spin to the next frame */
         {   /* ~60 UI frames/s at most */
             uint32_t wms = fm1_ms, spins = 0u;

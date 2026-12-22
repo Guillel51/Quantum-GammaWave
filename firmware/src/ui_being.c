@@ -1953,7 +1953,8 @@ double vprof[6], vprof_n;
 #endif
 static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
 {
-    /* (FASE 2 2026-12-22) THE FIELD IS NOT A FUNCTION OF THE LAST FRAME'S TIMING. This used to read ui.late, and
+    /* (FASE 2 2026-12-22) THE FIELD IS NOT A FUNCTION OF THE LAST FRAME'S TIMING. This used to read `ui.late` (the
+     * field was removed from the struct in the same phase), and
      * main.c set that word whenever a frame passed 20 ms: an idle visualizer, a held note or a page change made the
      * band, its dust and the corner giant vanish for 45 frames (~0.7 s) and come back when the frames went short
      * again -- the Milky Way appearing for about a second and then disappearing, over and over, with the plate left

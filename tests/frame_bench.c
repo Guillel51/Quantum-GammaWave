@@ -154,35 +154,11 @@ int main(int argc, char **argv)
                    t_live[k] > 0.0 ? t_full[k] / t_live[k] : 0.0);
     }
 
-    /* (FASE 1 2026-12-20) WHAT THE DECORATION COSTS WHEN THE LOOP IS LATE. The visualizer with ui.late = 0 is
-     * the frame the goldens hold; with ui.late = 1 the deep field and the embers are skipped and the trace, the
-     * bars, the peaks, the meters and the labels are the ones that remain. Same scene, same host, one frame:
-     * the difference is what main.c gives back to the loop on a late frame. Host x86-64, not the panel. */
-    {
-        uint32_t m = n / 8u ? n / 8u : 1u;
-        double t_on, t_off;
-        setup(S_HOME_VIZ);
-        frames(4);
-        ui.late = 0;
-        c0 = fb_cpu();
-        for (i = 0; i < m; i++) {
-            ui.force = 1;
-            ui_draw();
-        }
-        t_on = (fb_cpu() - c0) * 1e9 / (double)m;
-        setup(S_HOME_VIZ);
-        frames(4);
-        ui.late = 1;
-        c0 = fb_cpu();
-        for (i = 0; i < m; i++) {
-            ui.force = 1;
-            ui_draw();
-        }
-        t_off = (fb_cpu() - c0) * 1e9 / (double)m;
-        ui.late = 0;
-        printf("  visualizer deco on %7.1f   off %7.1f   (%.0f %% of the frame)\n", t_on, t_off,
-               t_on > 0.0 ? 100.0 * (t_on - t_off) / t_on : 0.0);
-    }
+    /* (FASE 2 2026-12-22) THE "DECO ON / OFF" PAIR IS GONE WITH THE FLAG THAT DROVE IT. It timed the visualizer
+     * twice, with `ui.late` clear and set, to show what the loop gave back on a late frame; the field is drawn on
+     * every frame now and the two draws were the same picture, so there was nothing left to compare. The deep
+     * field's own cost is measured where it lives: build with -DVIZ_PROF and the block below prints the milky
+     * band, the limb, the giant, the rock and the arc per frame. Host x86-64, not the panel. */
 
     #ifdef VIZ_PROF
     {   extern double vprof[6], vprof_n;

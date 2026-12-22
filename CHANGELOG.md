@@ -1,3 +1,18 @@
+## v3.5.32 — el campo `ui.late` fuera, y el crecimiento de voice + mod declarado con su medida
+
+`ui.late` ya no tenia escritor ni lector: se borro del struct `ui` (`ui.c`) y se saco del arbol. `tests/frame_bench.c`
+perdia dos lineas que lo ponian para medir "deco on/off"; ese par medía dos dibujos que ahora son el mismo, asi que se
+fue con el flag y el costo del campo profundo se mide con `-DVIZ_PROF` (el bloque que ya imprimia milky, limb, giant,
+rock y arc). Queda una nota en cada lugar que decia por que, para que el proximo cambio no lo reviva por error.
+
+**Alcance de RAM: verde y medido.** v3.5.31 cerro en **8 200 B de 8 192** (`RAM code 3 964 de 6 012`), tras la serie
+8 084 -> 8 104 -> 8 164 -> (8 120 con el `noinline` que se revirtio) -> 8 200. Ningun piso se movio.
+
+Lo que quedaba rojo en `target build` no era el alcance sino la **declaracion** de crecimiento: `voice + mod` mide
+15 392 contra un baseline de 15 230 (**+162**) y declara 40. Los 162 B son el anillo del COMB (`comb_take`,
+`comb_assign`, la tabla de rings) que vive en `voice.c` desde v3.5.22 y es la razon por la que ese modulo tiene su
+tope en 15 400: el cap **no se toca**, se declara lo medido, que es lo que la regla pide.
+
 ## v3.5.31 — noinline revertido, y dos escrituras muertas fuera
 
 El `noinline` de v3.5.30 **empeoro** el alcance (8 164 -> 8 120): cada decodificador sumo su copia y su llamada. Revertido.
