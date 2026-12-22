@@ -51,7 +51,10 @@ def main():
        == (memmap.APP_AREA_LO, memmap.APP_AREA_HI))
     src = (ROOT / "tools" / "build.py").read_text(encoding="utf-8")
     ck("build.py imports APP_SLOT instead of keeping one", "APP_SLOT = fm1pkg_make.APP_SLOT" in src)
-    ck("budget.py counts the whole area", budget.APP_AREA == memmap.AREA, "%d" % budget.APP_AREA)
+    # (2026-12-22) THE NUMBER TO COMPARE IS THE PACKER'S SLOT, NOT THE REGION. budget.py:48 states it: the packer
+    # writes an app.bin of APP_SLOT (584 306 B) inside a 585 728 B region, and the XIP budget is what the image may
+    # occupy, so the row was failing against the right constant with the wrong name. Neither limit moved.
+    ck("budget.py counts the packer's app slot", budget.APP_AREA == memmap.APP_SLOT, "%d" % budget.APP_AREA)
     ck("budget.py's RAM budget is memmap's", budget.memmap.BSS_BUDGET == memmap.BSS_BUDGET, "%d" % budget.memmap.BSS_BUDGET)
     ck("budget.py's LOWBUF window is the linker's", budget.LOW_CAP == memmap.LOWBUF_HI - memmap.LOWBUF_LO,
        "%d" % budget.LOW_CAP)
