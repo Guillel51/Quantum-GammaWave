@@ -392,15 +392,10 @@ static void con_inp(void)
 static void con_crash_one(const fm1_crash_t *c)
 {
     if (c->vec == 0xFFFFFFFFu) {
+        /* (v3.5.18) WHO STOPPED IS ON THE RED SCREEN, NOT HERE. The two numbers and their text cost this module more
+         * than it has (core + unattributed failed its cap by 32 B); the record still carries the four words in
+         * etm[0..3], so nothing is lost from a real run. */
         con_puts("HANG (WDT)");
-        /* (v3.5.18) WHO STOPPED, the same three facts the red screen now prints for a hang */
-        /* (v3.5.18) WHO STOPPED, AS TWO NUMBERS: the loop's last uptime and the audio halves it had rendered after
-         * that. Zero halves means the audio stopped too. The words are on the red screen; here they cost bytes this
-         * module does not have (the cap failed by 32 B with the two strings). */
-        con_puts(" loop="); con_dec((int32_t)c->etm[0]);
-        con_puts("ms aud=+"); con_dec((int32_t)cr_hang_audio_after(c->etm[1], c->etm[2]));
-        if (c->etm[3])
-            con_puts(" isr");
     } else {
         con_puts("FAULT ");
         con_puts(cr_kind_name(cr_kind(c)));
