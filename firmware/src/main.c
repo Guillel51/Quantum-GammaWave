@@ -268,15 +268,12 @@ static void fm1_main(void)
      * that say whether a hang happened inside the ISR and whether the audio outlived the loop; they are read here
      * and the live copies are cleared below. */
     felucca_dbg.prev_in_audio = felucca_dbg.in_audio;
-    felucca_dbg.prev_reset_halves = felucca_dbg.halves;
     felucca_dbg.in_audio = 0;                       /* .noinit: a reset inside the audio ISR left it set, and
                                                        TIMER5 would treat every tick as nested (no USB poll) */
     felucca_dbg.prev_stage = felucca_dbg.stage;     /* a WDT reset leaves the last breadcrumb here */
     felucca_dbg.prev_page = felucca_dbg.page;
     felucca_dbg.prev_home = felucca_dbg.home;
     felucca_dbg.prev_frames = felucca_dbg.ui_frames;
-    felucca_dbg.prev_loop_ms = felucca_dbg.loop_ms;
-    felucca_dbg.prev_loop_halves = felucca_dbg.loop_halves;
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
     /* (FASE 3/9) A WATCHDOG RESET IS EVIDENCE TOO. It was only a bit in P3_RST and the UI quietly skipped
      * its sweep; the breadcrumbs that say where the main loop died (stage/page/home) were kept but never
@@ -300,9 +297,9 @@ static void fm1_main(void)
          * the reset came from inside the audio ISR go there instead. In the record, they are readable from the page
          * and from `crash` without a single accessor function (three of them cost 126 B and pushed the module over
          * its cap), and they survive the reset with the rest of the record. */
-        h.etm[0] = felucca_dbg.prev_loop_ms;
-        h.etm[1] = felucca_dbg.prev_loop_halves;
-        h.etm[2] = felucca_dbg.prev_reset_halves;
+        h.etm[0] = felucca_dbg.loop_ms;             /* the two heartbeats are still the last iteration's value */
+        h.etm[1] = felucca_dbg.loop_halves;
+        h.etm[2] = felucca_dbg.halves;              /* nothing has rendered since the reset: the audio at the reset */
         h.etm[3] = felucca_dbg.prev_in_audio;
         fm1_crash_log_add(&h);
     }

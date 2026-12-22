@@ -146,7 +146,7 @@ def main():
     if "felucca_dbg.loop_ms = m;" not in main_c:
         print("crash stability: the main loop has no heartbeat: a watchdog hang cannot say when it stopped")
         bad += 1
-    if "h.etm[0] = felucca_dbg.prev_loop_ms;" not in main_c:
+    if "h.etm[0] = felucca_dbg.loop_ms;" not in main_c:
         print("crash stability: the hang record does not carry the two heartbeats: who stopped is lost")
         bad += 1
     if "cr_hang_audio_after" not in info_c:
