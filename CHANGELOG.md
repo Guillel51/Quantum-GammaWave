@@ -1,3 +1,13 @@
+### v3.5.33 (cont.) — dos `run` de la suite llevaban `
+` literal y no corrían el test
+
+`tests/run_tests.sh` tenia dos lineas terminadas en `
+` (barra invertida y una n, no una continuacion de linea): el
+shell las partia en dos palabras y `run` recibia `
+` como comando. Por eso `host tests` fallaba en COMB RINGS sin
+que el binario llegara a correr, aunque `tests/comb_rings_test` pasa solo en host (4 grupos ok). Las dos lineas son
+una invocacion normal. El mismo patron ya no queda en el archivo.
+
 ### v3.5.33 (cont.) — `viz_layers_test` era el ultimo archivo que escribia `ui.late`
 
 `tests/viz_layers_test.c` ponia `ui.late` para dibujar la escena "atrasada" y comparar: con el campo fuera, el job
