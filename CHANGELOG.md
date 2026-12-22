@@ -1,13 +1,13 @@
-## v3.5.36 — tres escritores en vez de un `af()` con tipo, y la fila `EMU`/`DBG` entra en la pantalla
+## v3.5.36 — la fila `EMU`/`DBG` entra en la pantalla de fallo, y un refactor de escritores que NO se queda
 
-`ui_dxb_crash.c` tenia un `af(..., tipo)` con CR_HEX / CR_DEC / CR_BYTE: veintiuna llamadas materializaban el tipo y la
-funcion ramificaba en cada una. Ahora son tres escritores pequenos (`afh` ocho digitos, `afd` decimal, `afb` dos
-digitos) y ninguna llamada carga un tipo. Ademas `crl()` avanza la fila (`crl(b, &y)`) en vez de que cada uno de los
-diez renglones lleve su `y += 18u;`.
+`CAUSE` es un nombre derivado de las palabras `EMU` y `DBG` del registro. El fallo abierto (#113) no pudo comprobarlas
+desde una foto porque esas dos palabras nunca estuvieron en pantalla. La pagina gana el renglon once:
+`EMU 00000000 DBG 00001000`, dos llamadas y ningun estado nuevo, verificado por captura de host.
 
-Con ese aire entra la fila **`EMU` y `DBG`**: las dos palabras crudas de las que `CAUSE` es un nombre derivado. Es lo
-que el fallo abierto (#113) no podia comprobar desde una foto, porque los bits del registro de debug nunca estuvieron
-en pantalla. Once renglones, sin solape, verificado por captura de host.
+**Medido, y por eso el refactor se revirtio.** Se probo primero cambiar `af(..., tipo)` por tres escritores
+(`afh`/`afd`/`afb`) y hacer que `crl()` avanzara la fila con un puntero, quitando diez `y += 18u;`. El corredor midio
+**8 172 B** de alcance: 72 B peor que los 8 244 B del build anterior, porque el puntero obliga a un store indirecto por
+renglon. El cambio se revirtio entero y la fila se queda con el escritor original, pagada por el aire que ya existia.
 
 ## v3.5.35 — NOINIT medido desde el ELF, y el primer campo muerto fuera del registro
 
