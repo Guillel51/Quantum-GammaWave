@@ -4459,11 +4459,7 @@ static __attribute__((noinline)) void graph_drift(void)
         cv_rect(gx, gy, 1 + (int32_t)(h >> 31), 1 + (int32_t)(h >> 31), surf_tint( T_THEME, 18 + (int32_t)(h >> 29) * 3));
     }
 }
-/* (v3.5.18) ONE BODY, NOT SIX COPIES. This is the stamp every drawing compares to decide whether the page changed,
- * and at -Oz the toolchain pasted its 254 lines into each of its six call sites. noinline keeps the body once; the
- * six calls are one instruction each and the graph module recovers the bytes the seven FX pages need. Measured on
- * the runner's ELF, before and after. */
-static __attribute__((noinline)) uint32_t graph_signature(void)
+static uint32_t graph_signature(void)
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;

@@ -1364,9 +1364,7 @@ static uint32_t gen_npresets(uint32_t e)
     uint32_t n = ENGINES[e % NENGINES]->npresets;
     return GEN_NPRESETS[e % NENGINES] && GEN_NPRESETS[e % NENGINES] < n ? GEN_NPRESETS[e % NENGINES] : n;
 }
-/* (v3.5.18) AND THIS ONE, TEN TIMES. Every path that loads a sound -- the list, a slot, a project, a dice --
- * carried its own copy of the 119 lines inlined here. noinline leaves one body and ten calls. */
-static __attribute__((noinline)) void apply_preset_to(track_t *t, uint32_t pi)
+static void apply_preset_to(track_t *t, uint32_t pi)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     preset_t rec;                                     /* (3.3.3) this sound's record, decoded below */
