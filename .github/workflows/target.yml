@@ -261,7 +261,9 @@ jobs:
             --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
             --allow-growth "graph (the pages)=872" --allow-growth "core + unattributed=32" \
             --allow-growth "engines=858" --allow-growth "voice + mod=40" \
-            --allow-growth "graph + sequencer=64" \
+            # (v3.5.18) 64 -> 68: el visualizador baja su pagina y su placa en las paletas claras (ux.light),
+            # que es codigo en ui_graph.c. La reserva de "graph (the pages)" sigue en 116 B despues de esto.
+            --allow-growth "graph + sequencer=68" \
             --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=312
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
