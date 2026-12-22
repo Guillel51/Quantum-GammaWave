@@ -1,3 +1,15 @@
+## v3.5.28 — alcance de RAM: tres consolidaciones de codigo real
+
+`reach = _ecode` es el final de las instrucciones, asi que solo el codigo cuenta (las cadenas van a `.rodata`, despues
+de `_ecode`, y no descuentan). Tres consolidaciones, ninguna cosmetica:
+
+- El tail leia las cuatro ventanas de stack por `extern char[]`: cuatro inmediatos de seis bytes. Ahora son numeros
+  (`FM1_USTACK_*`, `FM1_SSTACK_*`), y `tests/crash_stability_test.py` falla si `app.ld` deja de colocarlas ahi.
+- Los dos escritores de dos digitos hex (`apb`/`afb`) son un tipo mas de `af` (`CR_BYTE`): una funcion menos.
+- Los dos marcadores del registro (`2ND`, `SP!`) son una sola llamada con una cadena compuesta, no dos.
+
+`voice + mod` ya pasaba (15 392 / 15 400, +8) desde v3.5.26. Ningun piso, tope ni presupuesto se movio.
+
 ## v3.5.27 — la pagina de crash, fotografiada; y el SP del registro, medido
 
 El barrido de render tiene una escena nueva (`ui_render --shot OUT QUANTUM crash`): la pantalla roja dibujada desde un

@@ -221,6 +221,16 @@ def main():
                 bad += 1
                 break
 
+    # (FASE 3 2026-12-22) LAS DOS VENTANAS DE STACK, EN UN SOLO LUGAR. El tail lee FM1_USTACK_* y FM1_SSTACK_* como
+    # numeros (cuatro inmediatos de seis bytes menos); app.ld sigue siendo quien las coloca, asi que este chequeo falla
+    # si los dos dejan de coincidir -- ningun valor se inventa y ningun informe puede desviarse en silencio.
+    ld = read("firmware/app.ld")
+    for nm, val in (("_ustack_lo", "0x01C76900"), ("_ustack_top", "0x01C7A000"),
+                    ("_sstack_lo", "0x01C7A100"), ("_sstack_top", "0x01C7C000")):
+        if nm + " = " + val not in ld:
+            print("crash stability: app.ld no longer places %s at %s" % (nm, val))
+            bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1

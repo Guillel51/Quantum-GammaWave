@@ -21,18 +21,23 @@ static char *apx(char *d, uint32_t v)
     return d;
 }
 static char *api(char *d, int32_t v) { char t[12]; fmt_int(t, v); return ap(d, t); }
-/* (FASE 3 2026-12-22) TWO HEX DIGITS, for the fields whose range is a nibble or a byte (the other core's fault count,
- * 0..15, and the audio's load peak, 0..127): eight digits each put the last line's two markers off the panel. */
-static char *apb(char *d, uint32_t v) { *d++ = "0123456789ABCDEF"[(v >> 4) & 15u]; *d++ = "0123456789ABCDEF"[v & 15u]; *d = 0; return d; }
-static char *afb(char *d, const char *label, uint32_t v) { d = ap(d, label); return apb(d, v); }
 /* (v3.4.13) ONE WRITER FOR A LABEL AND ITS VALUE. Every row of the report is a label and one number, in hex or in
  * decimal, and each row spelled the two calls out: `d = ap(b, "LABEL "); d = apx(d, v);`. The bytes are the same
  * figure written once. Nothing about the lines changes: same labels, same digits, same rows. */
 #define CR_HEX 0u
 #define CR_DEC 1u
+#define CR_BYTE 2u        /* (FASE 3 2026-12-22) two hex digits: the other core's fault count (0..15) and the audio's
+                           * load peak (0..127) fit in a byte, and eight digits each pushed the last line's markers off
+                           * the panel. One kind here costs less code than two writers did. */
 static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
 {
     d = ap(d, label);
+    if (kind == CR_BYTE) {
+        *d++ = "0123456789ABCDEF"[(v >> 4) & 15u];
+        *d++ = "0123456789ABCDEF"[v & 15u];
+        *d = 0;
+        return d;
+    }
     return kind == CR_DEC ? api(d, (int32_t)v) : apx(d, v);
 }
 /* (v3.4.5) ONE WAY TO DRAW A REPORT LINE, so the report pays for the call and not for seven arguments at every
@@ -123,14 +128,13 @@ static void crash_page(const fm1_crash_t *c)
      * did the other core fall first, and was the sound the context. The last word of the line is the record's own
      * truth about itself: 2ND means this screen is a second fault and the first record was kept. */
     {
-        d = afb(b, "C1 ", cr_ic_c1(c->icfg));
-        d = afb(d, " PK ", cr_ic_peak(c->icfg));         /* two digits each: the markers that follow must fit */
+        d = af(b, "C1 ", cr_ic_c1(c->icfg), CR_BYTE);
+        d = af(d, " PK ", cr_ic_peak(c->icfg), CR_BYTE);
         if (cr_ic_in(c->icfg))
             d = ap(d, " ISR");
-        if (c->nested & 1u)
-            d = ap(d, " 2ND");                       /* a second fault: the first record was kept */
-        if (c->nested & 8u)
-            d = ap(d, " SP!");                       /* (FASE 3) the frame's sp was outside its window */
+        /* (FASE 3) the record's own verdict, one call: 2ND = a second fault kept the first record, SP! = the frame's sp
+         * was outside the supervisor stack (both at once reads 2ND SP!) */
+        d = ap(d, (c->nested & 8u) ? " 2ND SP!" : (c->nested & 1u) ? " 2ND" : "");
         crl(b, y);
     }
 }

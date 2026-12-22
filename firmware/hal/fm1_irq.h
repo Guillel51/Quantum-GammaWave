@@ -21,6 +21,15 @@
  * includes this one): the fault record reads it to know whether an SPI operation holds XIP off. Same address as
  * SFC_CON there, one load, no dependency. */
 #define FM1_SFC_CON_R (*(volatile uint32_t *)0x40200u)
+/* (FASE 3 2026-12-22) THE TWO STACK WINDOWS AS NUMBERS, NOT AS FOUR LINK-TIME LOADS. app.ld places them and the fault
+ * tail used to read `_ustack_lo`, `_ustack_top`, `_sstack_lo`, `_sstack_top` through extern char arrays: on pi32v2
+ * each is a six-byte immediate, 24 B of code that the RAM code's reach is short of. The numbers are the same four the
+ * linker script assigns, and tools/margin_gate.py's run reads them from app.ld here (tests/crash_stability_test.py
+ * fails if the two ever disagree), so no value is invented and no report can drift. */
+#define FM1_USTACK_LO  0x01C76900u
+#define FM1_USTACK_TOP 0x01C7A000u
+#define FM1_SSTACK_LO  0x01C7A100u
+#define FM1_SSTACK_TOP 0x01C7C000u
 #define FM1_IRQ_TARGET 1
 
 #define FM1_VEC ((volatile uint32_t *)0x01C7FE00u)
@@ -266,9 +275,8 @@ static void fm1_fault_tail(uint32_t *f)
      * words are read from the user stack, nearest frame first, with not one byte of RAM and no state. The report
      * already prints them (`etm0..3`), so the next crash names its own chain. */
     if (!fm1_addr_in_xip(fm1_crash.etm[0])) {
-        extern char _ustack_lo[], _ustack_top[];   /* hal/fm1_stack.h, app.ld: the user stack's own bounds */
         uint32_t a = f[22];                        /* the user stack pointer the fault interrupted */
-        uint32_t ulo = (uint32_t)(uintptr_t)_ustack_lo, uhi = (uint32_t)(uintptr_t)_ustack_top;
+        uint32_t ulo = FM1_USTACK_LO, uhi = FM1_USTACK_TOP;
         if (a >= ulo && a + 512u <= uhi) {
             cr_trace_scan(fm1_crash.etm, 4u, (const uint32_t *)(uintptr_t)a, 128u);
             /* (v3.5.6) WHEN THE SCAN FINDS NOTHING, KEEP WHAT IS THERE ANYWAY. The scan only keeps words that look
@@ -302,12 +310,8 @@ static void fm1_fault_tail(uint32_t *f)
      * two it is: if the value is outside [_sstack_lo, _sstack_top] the page prints SP! next to the audio's line, and
      * the next photo answers the question instead of leaving it to arithmetic. Flash only: nothing was added to
      * .ram_text, whose window is at its floor. */
-    {
-        extern char _sstack_lo[], _sstack_top[];
-        uint32_t slo = (uint32_t)(uintptr_t)_sstack_lo, shi = (uint32_t)(uintptr_t)_sstack_top;
-        if (f[24] < slo || f[24] > shi)
-            fm1_crash.nested |= 8u;
-    }
+    if (f[24] < FM1_SSTACK_LO || f[24] > FM1_SSTACK_TOP)
+        fm1_crash.nested |= 8u;
     fm1_crash.reset = fm1_crash_reset_cause;           /* the P3_RST of the boot that started it */
     fm1_crash_log_add(&fm1_crash);
     fm1_fault(&fm1_crash);
