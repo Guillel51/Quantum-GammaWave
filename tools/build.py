@@ -346,7 +346,11 @@ def build_app():
     ld = OUT / "gen" / "app_boot.ld" if os.environ.get("FELUCCA_BOOT_LZ4") == "1" else FW / "app.ld"
     if not ld.exists():
         raise SystemExit(f"build: {ld} is missing (tools/bootpack.py --ld firmware/app.ld {ld})")
-    tc("pi32v2/bin/ld", "-T", ld, "--gc-sections", "--sort-section=alignment", "-Map", OUT / "felucca.map",
+    # (v3.5.18) IDENTICAL CODE FOLDING, SAFE MODE. The image is 470 424 B of functions and --gc-sections already
+    # drops what nothing reaches; what it cannot drop is two functions that compile to the same instructions.
+    # --icf=safe folds those and leaves alone every function whose address is taken, so the pointer comparisons
+    # this tree makes (ENGINES[..] != &ENG_DRUM) keep their own addresses. Measured on the runner's ELF.
+    tc("pi32v2/bin/ld", "-T", ld, "--gc-sections", "--icf=safe", "--sort-section=alignment", "-Map", OUT / "felucca.map",
        OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "felucca.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin", "bootblob.bin"):
         (OUT / sect).unlink(missing_ok=True)
