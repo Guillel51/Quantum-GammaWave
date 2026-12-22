@@ -1,13 +1,21 @@
-## v3.5.36 — la fila `EMU`/`DBG` entra en la pantalla de fallo, y un refactor de escritores que NO se queda
+## v3.5.36 — el intento de la fila `EMU`/`DBG`, medido y retirado: no hay 100 B que la paguen
 
-`CAUSE` es un nombre derivado de las palabras `EMU` y `DBG` del registro. El fallo abierto (#113) no pudo comprobarlas
-desde una foto porque esas dos palabras nunca estuvieron en pantalla. La pagina gana el renglon once:
-`EMU 00000000 DBG 00001000`, dos llamadas y ningun estado nuevo, verificado por captura de host.
+El objetivo era meter `EMU` y `DBG` en la pantalla de fallo: son las dos palabras de las que `CAUSE` es un nombre
+derivado, y lo que #113 no pudo comprobar desde una foto. Se midio en el corredor y **no entra**:
 
-**Medido, y por eso el refactor se revirtio.** Se probo primero cambiar `af(..., tipo)` por tres escritores
-(`afh`/`afd`/`afb`) y hacer que `crl()` avanzara la fila con un puntero, quitando diez `y += 18u;`. El corredor midio
-**8 172 B** de alcance: 72 B peor que los 8 244 B del build anterior, porque el puntero obliga a un store indirecto por
-renglon. El cambio se revirtio entero y la fila se queda con el escritor original, pagada por el aire que ya existia.
+| Intento | Alcance RAM | Modulo `graph (the pages)` |
+|---|---:|---:|
+| v3.5.35, sin la fila | **8 244 B** | dentro del cap |
+| tres escritores + `crl()` por puntero, sin la fila | 8 172 B | — |
+| escritor original + la fila | **8 188 B** (piso 8 192) | **117 002 / 117 000** (−2 B) |
+
+El refactor de escritores cuesta 72 B (un store indirecto por renglon) y la fila cuesta 56 B. Ninguna de las dos cabe,
+asi que **el arbol queda como v3.5.35 en la pagina de fallo**: sin la fila y con el escritor original.
+
+**Por que no hay 100 B en `draw_columns` ni en `ui_input_frame`:** las dos tienen 450 lineas y no hay bloques
+repetidos (ninguna linea de mas de 28 caracteres se repite; `xip_audit` da 0 B en funciones duplicadas y el unico aviso
+de constantes es un falso positivo). Recortar ahi es reescribir los bloques por pagina, no deduplicar. Queda como
+trabajo con nombre y sin hacer.
 
 ## v3.5.35 — NOINIT medido desde el ELF, y el primer campo muerto fuera del registro
 
