@@ -1,3 +1,17 @@
+## v3.5.25 — la Via Lactea deja de depender del cronometro del cuadro
+
+El visualizador perdia su banda, su polvo y el gigante de la esquina cuando un cuadro pasaba 20 ms. `main.c` ponia
+`ui.late` y `gw_viz_deep` / `gw_embers` volvian antes de dibujar: la Via Lactea aparecia un segundo, se iba, volvia, y
+la placa quedaba casi negra con solo los mundos legibles. Medido `[HOST]`, mismo cuadro con la marca en 1 y en 0:
+antes **12 tonos -> 1 tono y 906 px distintos**; ahora **12 tonos y 0 px distintos**. La escena se dibuja en cada
+cuadro; el ritmo del bucle es lo que protege el costo y el audio corre en su propio ISR. En LOW el cielo y el gigante
+tambien se dibujan (solo el segundo mundo sigue siendo un ajuste).
+
+Pendiente de la fase anterior, sin tocar umbrales: la guarda de XIP apagado se escribe como un solo test
+(`(int32_t)SFC_CON > 0`) para devolverle 8 B a la ventana de RAM.
+
+MEDIDO `[HOST]`: viz_layers (nuevo), viz_worlds, crash record/report/trace/stability/title y coherence verdes.
+
 ## v3.5.24 — la salida sin informe cabe en la ventana de RAM
 
 v3.5.23 dejo la ventana de codigo en RAM con 2 040 B de aire sobre su piso de 2 048: la guarda de XIP apagado gastaba

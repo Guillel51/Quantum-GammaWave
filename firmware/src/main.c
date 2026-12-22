@@ -533,27 +533,12 @@ static void fm1_main(void)
         ui_leds();
         felucca_dbg.stage = 5;                        /* 5 DRAW: the page, its graph and the blit */
         ui_draw();
-        /* (FASE 1 2026-12-20) HOW LONG THAT FRAME TOOK, and what it buys. The loop is paced at 15 ms (about
-         * 60 frames a second); when audio, a preset load or a page change makes a frame pass 20 ms, the next
-         * one drops the decoration (the visualizer's deep field and its embers: `ui.late`, ui_being.c) and keeps
-         * the trace, the bars, the meters and every label. It comes back on the first frame of 16 ms or less.
-         * Input is never delayed: ui_input() still runs first and inside the wait below. */
-        {
-            /* (v3.5.16) A LATE FRAME DOES NOT TOGGLE THE SKY ON AND OFF. The boundary was a straight 16/20 ms
-             * comparison, so a frame hovering there -- an idle visualizer at rest, or any frame while a note
-             * holds the mixer busy -- switched the deep field every frame: the flicker of Home 2/5 at rest, and
-             * the black field once the notes kept the frames over 20 ms. A late frame now buys a stretch of 45
-             * frames (~0.7 s) of the shallow field, and the rich one returns only when frames are 18 ms or less
-             * for that whole stretch. Same measurement, no new timing. */
-            static uint8_t late_hold;
-            uint32_t dt = fm1_ms - m;
-            if (dt >= 20u) {
-                ui.late = 1;
-                late_hold = 45;
-            } else if (ui.late && dt <= 18u && --late_hold == 0u) {
-                ui.late = 0;
-            }
-        }
+        /* (FASE 2 2026-12-22) NO MORE "DECORATION YIELDS TO A LATE FRAME". This block measured the frame and set
+         * ui.late, and ui_being.c dropped the visualizer's band, its dust and the corner giant while it was set:
+         * the Milky Way blinked on and off with the frame timing (about a second visible, then gone, then back),
+         * which is the report. The scene is drawn on every frame now and the pacing below is what protects the
+         * loop; the measurement it took bought a flicker and 30 B in the tightest module. ui.late stays declared
+         * and 0, so a harness that reads it sees a constant. */
         felucca_dbg.stage = 9;                        /* 9 WAIT: the idle spin to the next frame */
         {   /* ~60 UI frames/s at most */
             uint32_t wms = fm1_ms, spins = 0u;

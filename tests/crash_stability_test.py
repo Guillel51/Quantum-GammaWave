@@ -194,7 +194,7 @@ def main():
     # estar en la misma sentencia que la llamada (un load de I/O, no una funcion) y la peticion de reset tiene que existir
     # despues, compartida con el camino de la falla que no puede informar.
     ir = read("firmware/hal/fm1_irq.h")
-    gq = ir.find("if (!(FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0))")
+    gq = ir.find("if ((int32_t)FM1_SFC_CON_R > 0)")
     tq = ir.find("fm1_fault_tail(f);")
     if gq < 0 or tq < gq:
         print("crash stability: the fault record calls into XIP without asking the flash first")

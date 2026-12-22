@@ -1611,7 +1611,7 @@ static __attribute__((noinline)) void gw_embers(int32_t x0, int32_t y0, int32_t 
 {
     uint32_t i;
     int mono = ux.mono || ux.bw;
-    if (!w || !h || !n || ui.late)                  /* (FASE 1 2026-12-20) dust, and it yields: same reason */
+    if (!w || !h || !n)                            /* (FASE 2 2026-12-22) the dust never yields: see gw_viz_deep */
         return;
     if (n > GW_EMBER_MAX)
         n = GW_EMBER_MAX;                           /* (3.5) the field's own ceiling, whatever a caller asks */
@@ -1953,18 +1953,15 @@ double vprof[6], vprof_n;
 #endif
 static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
 {
-    /* (FASE 1 2026-12-20) DECORATION YIELDS TO A LATE FRAME. main.c sets ui.late = 1 when the last frame
-     * passed 20 ms, so this returns before it computes anything: the trace, the bars, the peaks, the meters
-     * and every label of the visualizer are still drawn. At rest ui.late is 0 and nothing changes. The test
-     * lives here, not at the call site, because the `graph` module is 18 B over its cap with it there.
-     * ui.late is 0 until something measures a frame, so a harness that never runs main.c draws the field. */
-    /* (v3.5.16) THE SHALLOW FIELD, NOT AN EMPTY ONE. This returned at once, so a late frame lost the sky, its
-     * stars and both worlds: while the notes kept the frames over 20 ms the visualizer sat on a flat plate with
-     * the planets gone -- the black background of the report. Now `thin` keeps what makes the page a place (the
-     * two worlds, their own halos and the sky's stars are inside gw_viz_world) and drops the band, its dust and
-     * the corner giant, which are the ~2 000 psets this pass spends. Nothing new is drawn: it is the same code
-     * with the heaviest three calls skipped, so the module carries no new text for it. */
-    int32_t thin = ui.late;
+    /* (FASE 2 2026-12-22) THE FIELD IS NOT A FUNCTION OF THE LAST FRAME'S TIMING. This used to read ui.late, and
+     * main.c set that word whenever a frame passed 20 ms: an idle visualizer, a held note or a page change made the
+     * band, its dust and the corner giant vanish for 45 frames (~0.7 s) and come back when the frames went short
+     * again -- the Milky Way appearing for about a second and then disappearing, over and over, with the plate left
+     * almost black and only the worlds reading. The measurement was honest and the policy was wrong: a layer that
+     * the owner is watching cannot depend on a per-frame stopwatch, because the only thing that changes is whether
+     * the frame is on time, not whether the scene has a galaxy. The field is drawn on every frame now; the frame
+     * rate answers for the cost (main.c paces at 15 ms, the audio runs in its own ISR), and nothing in the scene is
+     * conditional on timing. No palette, no density and no layer was touched. */
 #ifdef VIZ_PROF
     vprof_n += 1.0;
 #endif
@@ -1975,22 +1972,17 @@ static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
     uint16_t lit = bg_tone_mix(page, bg_col(150 + g), 28 + g / 2);
     uint16_t sh = bg_tone_mix(page, bg_col(58 + g), 42 + g / 2);
     uint16_t ed = bg_tone_mix(page, bg_col(200), 52);
-    if (q >= 2u) {
-        vzb_r[0] = vzb_r[1] = 0;                       /* LOW: nothing to hit, nothing to draw */
-        return;
-    }
     {
         int32_t wx = 0, wa = 0;
         uint32_t a0 = vzb_t[0] && ui.frame - vzb_t[0] < 26u ? ui.frame - vzb_t[0] : 0u,
                  a1 = vzb_t[1] && ui.frame - vzb_t[1] < 26u ? ui.frame - vzb_t[1] : 0u;
         if (vzb_t[0] && a0 && (!a1 || a0 <= a1)) { wx = vzb_x[0]; wa = (int32_t)a0; }
         else if (vzb_t[1] && a1) { wx = vzb_x[1]; wa = (int32_t)a1; }
-        if (!thin)
-            VPROF_T(0, gw_viz_milky(page, g, sway, wx, wa, top));
+        VPROF_T(0, gw_viz_milky(page, g, sway, wx, wa, top));
     }
     /* the giant's limb in the page's top-left corner: most of it outside the screen, its ring crossing the part
      * we do see, so the frame reads as a window onto something larger than it is */
-    if (!thin && 2 + 34 >= top && 2 - 34 < bot)        /* the limb is in this pass's band */
+    if (2 + 34 >= top && 2 - 34 < bot)                 /* the limb is in this pass's band */
         VPROF_T(1, gw_deep_body(-16 + sway / 2, 2, 34, 26000, lit, sh, ed, 0, 2));
     /* THE TWO WORLDS. A banded giant with a ring and a rocky moon: HOME's own bodies, larger and mixed
      * darker so they read behind the data. Their faces turn with the clock (a pure function of fm1_ms, never

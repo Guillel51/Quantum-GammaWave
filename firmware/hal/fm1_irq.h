@@ -239,7 +239,7 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * still busy; the call below is a jump into that same image. It would not return, and nothing would ask for the
      * core reset -- the unit would wait for the watchdog with the record already written and nothing to draw it. The
      * store below is the same request the nested path makes, and SFC_CON is a plain load of an I/O register: RAM only. */
-    if (!(FM1_SFC_CON_R == 0u || (int32_t)FM1_SFC_CON_R < 0))
+    if ((int32_t)FM1_SFC_CON_R > 0)                 /* bit 31 set = busy, 0 = XIP off: one test for both */
         fm1_fault_tail(f);
     /* (v3.5.24) ONE WAY OUT, SHARED WITH THE CASE THAT CANNOT REPORT. If SFC_CON is zero (an SPI operation holds XIP
      * off) or negative (the part is busy) the call above is a jump into the image that cannot be fetched, and it was
