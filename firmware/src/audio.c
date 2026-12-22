@@ -20,6 +20,15 @@ struct felucca_dbg {
     uint32_t stage, page, home;           /* where the main loop is (breadcrumbs) */
     uint32_t prev_stage, prev_page, prev_home, prev_rst, prev_frames;   /* as found at boot */
     uint32_t gx;                          /* (v3.5.11) the graph dispatch the pages last made, packed */
+    /* (v3.5.18) THE TWO HEARTBEATS A WATCHDOG HANG IS READ FROM. The owner's reset comes at random moments with no
+     * note playing, and the record could not say whether the main loop stopped with the audio still running (a
+     * hang in the UI path) or everything stopped at once (an ISR storm, or the clock itself). The loop writes its
+     * uptime and the audio's half count at the top of every iteration; the boot keeps both, plus the halves and
+     * in_audio found at the reset, so a hang's record can be read against what the audio did after the loop
+     * stopped. Eight words of .noinit, two stores per frame. */
+    uint32_t loop_ms, loop_halves;             /* the main loop's last iteration: uptime (ms) and audio halves */
+    uint32_t prev_loop_ms, prev_loop_halves;   /* the same, as found at boot */
+    uint32_t prev_reset_halves, prev_in_audio; /* the audio at the reset, and whether it was inside its ISR */
 } felucca_dbg __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */

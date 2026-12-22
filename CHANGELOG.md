@@ -27,6 +27,28 @@ Qué evidencia hay: `[HOST]` compila, `crash_report_test` y `crash_stability_tes
 unidad ni forma de provocar la pérdida de la interrupción acá, así que no digo que el reinicio esté explicado; digo
 que este bucle ya no puede quedarse esperando, y que si la causa era ésta, la próxima vez la pantalla lo dirá.
 
+## v3.5.18 (sexta parte) — un cuelgue ahora dice quién se detuvo
+
+Un reinicio por watchdog escribe un registro con `vec = 0xFFFFFFFF` y nada más: la causa, el paso y la página, pero
+no **qué** se detuvo. El audio corre en su propia interrupción y sigue renderizando bloques aunque el bucle
+principal no avance, así que ese número distingue las dos clases que el propietario no puede separar mirando la
+pantalla.
+
+- `firmware/src/audio.c`: dos latidos en `.noinit` — el bucle escribe su uptime y el contador de mitades de audio en
+  cada vuelta; el arranque guarda los dos, más las mitades y `in_audio` encontrados en el reinicio.
+- `firmware/src/crash_info.h`: `cr_hang_audio_after()` (mitades de audio después de la última vuelta del bucle;
+  cero = el audio también paró) y `cr_hang_who()`.
+- `firmware/src/main.c`: los tres accesores (`fm1_dbg_hang_loop_ms`, `…_audio_after`, `…_in_isr`).
+- `firmware/src/ui_dxb_crash.c`: en un cuelgue, una línea `LOOP <ms> ms AUD+<n> IN ISR`.
+- `firmware/src/console.c`: `HANG (WDT) AUDIO ALIVE loop=<ms>ms aud=+<n> in_isr`.
+
+Cómo se lee: **falla real** = bits de falla, vector, PC y causa; **cuelgue del bucle** = sin bits, `AUD+` mayor que
+cero (el audio seguía); **parada total** = `AUD+0` (el audio también paró: tormenta de interrupciones o el reloj);
+**`IN ISR`** = el reinicio cayó dentro de la interrupción de audio.
+
+Prueba: `tests/crash_report_test.c` verifica la resta, el desborde de 32 bits y los dos nombres;
+`tests/crash_stability_test.py` exige el latido, la copia en el arranque, la función y el uso en la pantalla.
+
 ## v3.5.18 (cuarta parte) — el crasheo en reposo dice en qué paso cayó
 
 El propietario lo describe así: se reinicia en momentos al azar, aunque no se esté tocando ninguna nota. El

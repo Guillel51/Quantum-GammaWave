@@ -96,6 +96,21 @@ static const char *cr_kind_name(uint32_t kind)
     }
 }
 
+/* (v3.5.18) WHO STOPPED. A watchdog reset says the loop was not kicking, and nothing more: the audio runs in an
+ * ISR of its own and keeps rendering blocks whether the main loop moves or not. The loop writes the audio's half
+ * count at every iteration and the boot keeps the count found at the reset, so the difference is what the audio did
+ * after the loop stopped. Zero means the audio stopped too -- an ISR storm, a clock that died -- and a positive
+ * count means the audio outlived the loop, which puts the hang in the main loop and not in the sound. Halves are a
+ * free-running 32-bit count, so the subtraction wraps correctly and never reads a negative. */
+static uint32_t cr_hang_audio_after(uint32_t loop_halves, uint32_t reset_halves)
+{
+    return reset_halves - loop_halves;
+}
+static const char *cr_hang_who(uint32_t after)
+{
+    return after ? "AUDIO ALIVE" : "AUDIO STOPPED TOO";
+}
+
 /* (v3.5.18) WHICH STEP OF THE IDLE LOOP. main.c writes the code before each step; the numbers used to be 1, 2 and
  * 9 for a whole 15 ms frame, so a fault in the flash read of the bank refresh and one in ui_draw printed the same
  * thing. A code this build does not know reads as its number, never as a name it might not be. */

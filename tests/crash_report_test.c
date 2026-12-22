@@ -171,6 +171,14 @@ int main(void)
         hang.vec = 0xFFFFFFFFu;                      /* what the boot log writes for a watchdog reset */
         eq_s("a watchdog record is a hang, not 'no cause bits'", cr_kind_name(cr_kind(&hang)), "HANG (WDT)");
     }
+    /* (v3.5.18) WHO STOPPED: the audio's halves after the loop's last iteration. Zero is "the audio stopped too";
+     * a positive count is "the audio outlived the loop"; the ring is 32-bit and wraps, so the subtraction must not
+     * produce a huge positive number from a wrap. */
+    eq_u("a hang with the audio stopped too reads zero halves after the loop", cr_hang_audio_after(5u, 5u), 0u);
+    eq_u("the audio outlived the loop by its own count", cr_hang_audio_after(5u, 9u), 4u);
+    eq_u("the halves wrap 32 bits and still count forward", cr_hang_audio_after(0xFFFFFFFEu, 2u), 4u);
+    eq_s("no halves after the loop names the audio as stopped", cr_hang_who(0u), "AUDIO STOPPED TOO");
+    eq_s("halves after the loop name the audio as alive", cr_hang_who(1u), "AUDIO ALIVE");
     {
         fm1_crash_t a = rec(1u, 0x02001234u, 0u, 0u), b2 = a;
         eq_u("the same record has one id", cr_incident(&a), cr_incident(&b2));

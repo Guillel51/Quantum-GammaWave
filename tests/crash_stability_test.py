@@ -141,6 +141,21 @@ def main():
         print("crash stability: the red screen prints the stage as a number again")
         bad += 1
 
+    # (v3.5.18) A HANG SAYS WHO STOPPED. The loop beats once per iteration and the boot keeps the audio's halves found
+    # at the reset; without both, a watchdog record cannot say whether the main loop died with the audio alive.
+    if "felucca_dbg.loop_ms = m;" not in main_c:
+        print("crash stability: the main loop has no heartbeat: a watchdog hang cannot say when it stopped")
+        bad += 1
+    if "cr_hang_audio_after(felucca_dbg.prev_loop_halves, felucca_dbg.prev_reset_halves)" not in main_c:
+        print("crash stability: the boot does not keep the audio's halves: a hang cannot say who stopped")
+        bad += 1
+    if "cr_hang_audio_after" not in info_c:
+        print("crash stability: crash_info.h lost cr_hang_audio_after")
+        bad += 1
+    if "fm1_dbg_hang_audio_after()" not in page_c:
+        print("crash stability: the red screen stopped printing who stopped on a hang")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1

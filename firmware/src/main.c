@@ -95,6 +95,12 @@ static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 
  * stage a watchdog reset leaves. */
 uint32_t fm1_crash_reset_cause;
 uint32_t fm1_dbg_stage(void) { return felucca_dbg.stage; }
+/* (v3.5.18) A HANG, READABLE FROM THE SCREEN AND THE CONSOLE WITHOUT TOUCHING THE RECORD. The record's width is
+ * fixed by the .noinit window, so these three answer from felucca_dbg itself; they are functions in main.c so the
+ * page and the console do not need audio.c's definition in their own file. */
+uint32_t fm1_dbg_hang_loop_ms(void) { return felucca_dbg.prev_loop_ms; }
+uint32_t fm1_dbg_hang_audio_after(void) { return cr_hang_audio_after(felucca_dbg.prev_loop_halves, felucca_dbg.prev_reset_halves); }
+uint32_t fm1_dbg_hang_in_isr(void) { return felucca_dbg.prev_in_audio; }
 uint32_t fm1_dbg_page(void) { return felucca_dbg.page; }
 uint32_t fm1_dbg_home(void) { return felucca_dbg.home; }
 uint32_t fm1_dbg_gx(void) { return felucca_dbg.gx; }
@@ -264,12 +270,19 @@ static void fm1_main(void)
     }
     felucca_dbg.boots++;
     felucca_dbg.max_us = 0;
+    /* (v3.5.18) WHAT THE RESET LEFT, BEFORE IT IS CLEARED. in_audio and the two heartbeats are the only fields
+     * that say whether a hang happened inside the ISR and whether the audio outlived the loop; they are read here
+     * and the live copies are cleared below. */
+    felucca_dbg.prev_in_audio = felucca_dbg.in_audio;
+    felucca_dbg.prev_reset_halves = felucca_dbg.halves;
     felucca_dbg.in_audio = 0;                       /* .noinit: a reset inside the audio ISR left it set, and
                                                        TIMER5 would treat every tick as nested (no USB poll) */
     felucca_dbg.prev_stage = felucca_dbg.stage;     /* a WDT reset leaves the last breadcrumb here */
     felucca_dbg.prev_page = felucca_dbg.page;
     felucca_dbg.prev_home = felucca_dbg.home;
     felucca_dbg.prev_frames = felucca_dbg.ui_frames;
+    felucca_dbg.prev_loop_ms = felucca_dbg.loop_ms;
+    felucca_dbg.prev_loop_halves = felucca_dbg.loop_halves;
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
     /* (FASE 3/9) A WATCHDOG RESET IS EVIDENCE TOO. It was only a bit in P3_RST and the UI quietly skipped
      * its sweep; the breadcrumbs that say where the main loop died (stage/page/home) were kept but never
@@ -424,6 +437,10 @@ static void fm1_main(void)
 
     for (;;) {
         uint32_t m = fm1_ms;
+        /* (v3.5.18) THE LOOP'S HEARTBEAT. Two stores per frame, and after a watchdog reset they answer the one
+         * question a hang leaves open: the loop stopped at this uptime, with this many audio halves rendered. */
+        felucca_dbg.loop_ms = m;
+        felucca_dbg.loop_halves = felucca_dbg.halves;
         fx_rev_service();                      /* (this round) a reverb model change's clear: here, off the ISR */
         fm1_wdt_feed();
         usb_retry(fm1_ms);
