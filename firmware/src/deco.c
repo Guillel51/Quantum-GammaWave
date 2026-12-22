@@ -40,11 +40,18 @@ static int32_t cv_icon_eng(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t 
  * values right-align at y=6 with a 4 px gap the arc never reaches, and a rule at 15 separates the head from the
  * drawing. (FASE 5 visual 2026-12-15) The header is in relief: a lit top lip, the title in title_3d and the
  * rule in shadow. */
+static __attribute__((noinline)) void ux_gradbar(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t rev);
 static __attribute__((noinline)) void pg_head(const char *ttl, const char *val, uint16_t vc)
 {
     cv_rect(PANEL_X0 + 6, 1, PANEL_W - 12, 1, T_RAISE);
     title_3d(PANEL_X0 + 3, 3, &AF_S, ttl, T_THEME, T_SURF, 0);
-    cv_rect(PANEL_X0 + 2, 17, 228, 1, ux_mix(T_SURF, T_BG, 70));
+    /* (v3.5.19) THE RULE UNDER THE TITLE FITS THE PLATE, AND IT HAS A GRADIENT. It was `PANEL_X0 + 2, 228`: the
+     * plate is PANEL_W = 220 wide from PANEL_X0 = 10, so the rule ran from x 12 to x 240 and the last 10 px fell
+     * outside the plate -- the drawing's own clip is the plate's box, which is what left it short at the right edge
+     * and made it read as cut. It is PANEL_W - 4 now, from the same 2 px inset, and the shared gradient helper
+     * paints it: dim at the title's side, the page's ink at the right end, the same four-pixel steps DIST's and
+     * MASTER EQ's bars already use, so no new drawing code and no per-column cost. */
+    ux_gradbar(PANEL_X0 + 2, 17, PANEL_W - 4, 1, ux_mix(T_SURF, T_THEME, 55), 0);
     cv_text_r(226, 3, &AF_S, val, vc, T_SURF);      /* every caller passes a string; an empty one draws nothing */
 }
 

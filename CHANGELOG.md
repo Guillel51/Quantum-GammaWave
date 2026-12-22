@@ -1,3 +1,25 @@
+## v3.5.19 (segunda parte) — la lectura de flash que caia en cada detent
+
+`graph_bank_refresh()` leia los nombres de los cuatro proyectos por el driver SPI —que apaga y prende XIP— y su
+condicion de cache era `ready && !ui.force && edad < 500 ms`. `ui.force` se pone en cada detent de encoder, en cada
+boton y en cada carga de preset, asi que **mientras el dueno tocaba el instrumento la lectura se repetia varias veces
+por frame**: cuatro lecturas de NOR mas el apagado de XIP, dentro del bucle, en el mismo momento en que el audio y la
+interfaz compiten. Ahora la cache no depende de `ui.force`: se refresca cuando termina una escritura (`busy_save()`
+marca el cambio y el primer frame posterior relee una vez) y cada 500 ms como antes.
+
+MEDIDO `[HOST, codigo]`: lecturas de proyecto por frame mientras un encoder gira: **antes hasta 4 por frame; ahora 0**
+(la unica entrada es el cambio de `busy_save()` y el vencimiento de 500 ms). `[AC791N]` no medido: sin unidad, FPS y
+carga por nucleo no se pueden leer aca; lo que cambia es el numero de accesos a flash, no una estimacion de tiempo.
+
+## v3.5.19 (tercera parte) — la linea del titulo vuelve a entrar en su placa, con degradado
+
+La regla bajo el titulo se dibujaba `PANEL_X0 + 2, 228`: la placa mide `PANEL_W = 220` desde `PANEL_X0 = 10`, asi que
+la linea iba de x 12 a x 240 y sus ultimos 10 px caian fuera de la placa. El recorte del area de dibujo es la caja de
+la placa: por eso se veia cortada en el borde derecho. Ahora mide `PANEL_W - 4` desde el mismo margen de 2 px y la
+pinta `ux_gradbar()`, el mismo degradado en pasos de 4 px que ya usan las barras de DIST y MASTER EQ: apagada del lado
+del titulo, con la tinta de la pagina en el extremo derecho. `tests/crash_stability_test.py` falla si la regla vuelve
+a ser un literal mas ancho que la placa.
+
 ## v3.5.19 — LOOP se dibuja como triangulo, y la ventana libc suelta su envoltorio
 
 - **ENV DEST, la fila de LOOP**: el valor que LOOP repite se dibujaba como envolvente (ataque, caida doblada por

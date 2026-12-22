@@ -4277,12 +4277,23 @@ static uint8_t graph_pname_ready;
  * read moved out here: one caller, in the main loop's step before ui_draw(), never from a drawing function. */
 static void graph_bank_refresh(void)
 {
+    static uint8_t name_was_busy;
     uint32_t i;
-    uint16_t mask = 0;
-    if (graph_pname_ready && !ui.force && fm1_ms - graph_pname_ms < 500u)
+    uint16_t mask = 0, busy = (uint16_t)busy_save();
+    /* (v3.5.19) A FORCED FRAME IS NOT A REASON TO READ THE FLASH. The condition was `ready && !ui.force && age <
+     * 500 ms`, and ui.force is set by every detent, every button and every preset load: while an encoder turned, this
+     * re-read four projects through the SPI driver -- which turns XIP off and on -- several times a frame. That is a
+     * stall of the whole core in the middle of the loop, and it lands exactly when the owner is playing. The names
+     * only change when a save writes them, so the cache is refreshed by the save instead: while one is in flight the
+     * cache is the truth, and the first frame after it ends re-reads once. A 500 ms age still covers a slot written
+     * by any other path. */
+    if (busy) {                                        /* the slots are being written: the cache is the truth */
+        name_was_busy = 1;
         return;
-    if (busy_save())                                   /* the slots are being written: the cache is the truth */
+    }
+    if (graph_pname_ready && !name_was_busy && fm1_ms - graph_pname_ms < 500u)
         return;
+    name_was_busy = 0;
     for (i = 0; i < 4u; i++) {
         graph_pname[i][0] = 0;
         mask |= (uint16_t)((project_name(i, graph_pname[i]) != 0) << i);

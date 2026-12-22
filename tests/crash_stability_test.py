@@ -166,6 +166,14 @@ def main():
         print("crash stability: a rejected restored song is not replaced by an empty one")
         bad += 1
 
+    # (v3.5.19) A DECORATIVE RULE STAYS INSIDE THE PLATE IT BELONGS TO. pg_head's rule was 228 px wide from
+    # PANEL_X0 + 2 (the plate is PANEL_W = 220), so its right end fell outside the clip and read as cut. The width
+    # comes from PANEL_W now, and a literal wider than the plate fails here.
+    deco = read("firmware/src/deco.c")
+    if "ux_gradbar(PANEL_X0 + 2, 17, PANEL_W - 4, 1," not in deco:
+        print("crash stability: the title's rule is not the plate's width")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1
