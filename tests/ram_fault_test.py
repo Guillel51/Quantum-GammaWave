@@ -52,6 +52,12 @@ def main():
     if not re.search(r"FM1_RAMFAULT\s+int\s+fm1_core1_fault_c", irq):
         fails.append("fm1_irq.h: fm1_core1_fault_c is not FM1_RAMFAULT, so the guard path calls the image before "
                      "the record")
+    # (v3.5.14) THE HELPERS THE BLOCK USES STAY IN IT. -Oz emitted fm1_cnum and fm1_core1_stop out of line in
+    # .text and the build caught the block calling them; the inline attribute is what keeps them in the caller.
+    sysh = (ROOT / "firmware/hal/fm1_sys.h").read_text(errors="ignore")
+    for src, name in ((irq, "fm1_cnum"), (sysh, "fm1_core1_stop")):
+        if not re.search(r"static inline __attribute__\(\(always_inline\)\) \w+ " + name + r"\(void\)", src):
+            fails.append("%s is not always_inline, so the fault block can call the image" % name)
     if 'allowed = {"fm1_fault_tail"}' not in py:
         fails.append("tools/build.py: the fault block still names a call that runs before the record")
     if not re.search(r'#define FM1_RAMFAULT\s+__attribute__\(\(section\("\.ram_text\.fault"\)', irq):

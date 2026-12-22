@@ -111,7 +111,9 @@ static void fm1_reset_reason(void)
 /* (JIANT 0.6.71) hold the second core (C1_CON 0x1EEE004: bit 1 holds it, bit 3 lets it run; the SDK's, as Melodee and
  * fm1-x0x have it): before every reset and update, and first thing at boot, so it never runs over RAM being cleared
  * or handed back to the boot loader. Harmless when it is not running */
-static inline void fm1_core1_stop(void)
+/* (v3.5.14) always_inline: at -Oz an out-of-line copy landed in .text (0x02000180) and the fault block called
+ * it with the flash dark. Two stores and a csync have to stay in the caller. */
+static inline __attribute__((always_inline)) void fm1_core1_stop(void)
 {
     *(volatile uint32_t *)0x1EEE004u |= 2u;
     *(volatile uint32_t *)0x1EEE004u &= ~8u;

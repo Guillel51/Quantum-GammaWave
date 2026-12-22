@@ -19,6 +19,11 @@ LA REGLA DEL BUILD SE APRIETA. `tools/build.py` permitia dos nombres fuera del b
 nueva en el camino del fallo ya no puede pasar callada. `tests/ram_fault_test.py` fija las tres cosas: que la
 funcion sea `FM1_RAMFAULT`, que la lista permitida sea solo la cola y que la guarda siga siendo lo primero.
 
+LOS DOS AYUDANTES QUE EL BLOQUE USA TAMBIEN. El primer intento de este cambio lo rechazo el `target build`:
+`fm1_cnum` (0x0200017A) y `fm1_core1_stop` (0x02000180) son `static inline`, pero a `-Oz` el compilador dejo copias
+sueltas en `.text` y el bloque las llamaba. Ahora las dos llevan `always_inline` y `tests/ram_fault_test.py` falla si
+pierden el atributo: es la misma trampa que v3.5.12 documento para `fm1_irq_off` y `fm1_crash_take`.
+
 COSTE. La funcion mide 110 B en la imagen (`0x6e`); pasa de `.text` a `.ram_text.fault`, o sea la ventana XIP
 queda 110 B mejor y `RAMTEXT` paga lo mismo. La medicion final es la del `target build` de este commit: no se
 declara hasta leerla.
