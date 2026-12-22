@@ -169,7 +169,7 @@ static inline uint16_t ux_gray(uint32_t x5) { return (uint16_t)((x5 << 11) | (x5
  * the veil's table cannot flake on a busy host. Nothing at all when the macro is off, which is every shipped build. */
 uint32_t gfx_mix_n;
 #endif
-static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
+static __attribute__((noinline)) uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
 {
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
     uint32_t out = 0, k;
@@ -706,7 +706,7 @@ static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
     cv_px[i] = cv_ink >= 100 ? swap16(c) : swap16(ux_mix(swap16(cv_px[i]), c, cv_ink));
 }
 
-static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+static __attribute__((noinline)) void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
     int32_t x1 = x + w, y1 = y + h + cv_oy, i;
     uint16_t sc = swap16(c);
@@ -1036,7 +1036,7 @@ static void cv_plate_cut_ground(int32_t x, int32_t y, int32_t w, int32_t h, int3
     if (w0 > 0)
         cv_rect(x + (w - w0) / 2, y + 2 + y0, w0, h - 4 - y0, g);
 }
-static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
+static __attribute__((noinline)) void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
 {
     int32_t i, j, cut = ux.chamfer && r > 0;      /* (GAMMA / WRAITH: 45-degree chamfered octagonal modules) */
     GFX_HOOK_CELL(x, y + cv_oy, x + w, y + h + cv_oy);   /* (the lint: what is drawn on it stays inside it) */
