@@ -16,6 +16,12 @@
  * The Win32 calls are declared here instead of including <windows.h>: that header defines min/max and a few
  * hundred other macros, and it would be included before the firmware code in every test -- macros named like
  * the firmware's own identifiers are exactly the kind of collision a test harness must not introduce.
+ *
+ * (ETAPA 1 2026-12-22) A CPU-TIME CLOCK WAS TRIED HERE AND TAKEN OUT. QueryThreadCycleTime counts the TSC's cycles,
+ * which do not scale with the performance counter: a 25 us block read 2.8 ms, so the figure was ~100x wrong and
+ * uncalibratable from user space. The suites that need a robust worst block (tests/load_max_test.c, tests/regress.c)
+ * use the monotonic clock and the smallest of several runs instead, which is a rule about the measurement, not about
+ * this header.
  */
 #ifndef QG_HOST_CLOCK_H
 #define QG_HOST_CLOCK_H
