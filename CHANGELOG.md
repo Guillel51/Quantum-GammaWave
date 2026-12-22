@@ -1,3 +1,12 @@
+## v3.5.31 — noinline revertido, y dos escrituras muertas fuera
+
+El `noinline` de v3.5.30 **empeoro** el alcance (8 164 -> 8 120): cada decodificador sumo su copia y su llamada. Revertido.
+Fuera dos escrituras que nadie lee: `fm1_crash.home` (se escribia en el fallo y en el registro de hang, y ni la pagina ni
+`crash` lo imprimen) y la llamada extra de `cr_pc_region` a `cr_pc_flagged`.
+
+Serie medida del alcance: 8 084 (v3.5.27) -> 8 104 (v3.5.28) -> 8 164 (v3.5.29) -> 8 120 (v3.5.30, revertido en esta).
+Estimado para esta: ~8 180 de 8 192. `voice + mod` sigue cerrado en 15 392 / 15 400.
+
 ## v3.5.30 — un cuerpo por decodificador, no uno por llamador
 
 `felucca.c` es un build unico: cada `static` de `crash_info.h` se inlinea en el sitio que lo llama, y la pagina y la

@@ -300,7 +300,6 @@ static void fm1_fault_tail(uint32_t *f)
     fm1_crash.core = fm1_cnum();                       /* (FASE 3/9) the exception's own core */
     fm1_crash.stage = fm1_dbg_stage();                 /* where the main loop was, as a WDT reset leaves it */
     fm1_crash.page = fm1_dbg_page();
-    fm1_crash.home = fm1_dbg_home();
     fm1_crash.gx = fm1_dbg_gx();
     fm1_crash.stk_used = fm1_top_stack_used();         /* what the run had really used, from the boot paint */
     fm1_crash.nested = 0u;

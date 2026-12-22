@@ -286,7 +286,6 @@ static void fm1_main(void)
         h.count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;
         h.stage = felucca_dbg.prev_stage;
         h.page = felucca_dbg.prev_page;
-        h.home = felucca_dbg.prev_home;
         h.reset = fm1_boot.p3_rst;
         h.uptime_ms = felucca_dbg.ui_frames;             /* frames the last run drew before it stopped */
         h.stk_used = fm1_top_stack_used();               /* (FASE 9) the hang's recorded stack high-water */
