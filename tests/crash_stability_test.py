@@ -174,6 +174,20 @@ def main():
         print("crash stability: the title's rule is not the plate's width")
         bad += 1
 
+    # (v3.5.19) A FLASH WAIT IS BOUNDED, OR A STUCK BUS IS A HANG. fl_spi_wait() is the one the loader and every
+    # program/erase pass through; an unbounded `while (!(SPI0_CON & 0x8000u))` there spins with interrupts off and the
+    # watchdog resets in the middle of a write, where no crash screen can run (its code is in XIP, which is off).
+    fl = read("firmware/hal/fm1_flash.h")
+    if "uint32_t n = 50000u;" not in fl or "if (--n == 0) break;" not in fl:
+        print("crash stability: the SPI wait has no bound: a stuck bus would hang the unit")
+        bad += 1
+    # (v3.5.19) THE BANK'S NAMES DO NOT RE-READ THE FLASH ON A FORCED FRAME. ui.force is set by every detent and every
+    # preset load; keying the 500 ms cache on it put four project reads (XIP off) per frame while the owner played.
+    gr = read("firmware/src/ui_graph.c")
+    if "!ui.force && fm1_ms - graph_pname_ms < 500u" in gr:
+        print("crash stability: graph_bank_refresh() reads the flash on every forced frame")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1
