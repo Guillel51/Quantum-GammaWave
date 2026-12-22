@@ -9,6 +9,24 @@ tenian, y eso se ve en el barrido.
 MEDIDO `[HOST]`: 7 537 frames antes y despues, **28 se movieron, todos con la paleta clara (PAPER)**; ninguna otra
 paleta cambio.
 
+## v3.5.18 (quinta parte) — la espera del bucle tiene techo
+
+Esta es la única forma en que el propio bucle puede colgarse en reposo, y encaja con el síntoma: reinicio en
+momentos al azar, sin ninguna nota sonando. La espera entre frames sale sólo cuando `fm1_ms` avanza, y `fm1_ms` lo
+mueve la interrupción del milisegundo. Si esa interrupción se pierde, si una operación de flash la retiene o si la
+comparación se lee mal en un desborde, el bucle espera un reloj que no va a venir, el watchdog reinicia la unidad y
+**la pantalla roja no aparece nunca**: un cuelgue no escribe falla.
+
+- `firmware/src/main.c`: la espera cuenta sus vueltas. Al millón de vueltas sin que el reloj se mueva, marca el paso
+  **10 STALL** y sigue con el frame siguiente. El instrumento deja de reiniciarse; el paso queda nombrado.
+- `firmware/src/crash_info.h`: `cr_stage_name()` nombra ese paso `STALL`.
+- `tests/crash_stability_test.py`: exige el techo y el nombre. Probado al revés: reemplazando la condición por
+  `if (0)` da FAIL (1); restaurada, vuelve a ok.
+
+Qué evidencia hay: `[HOST]` compila, `crash_report_test` y `crash_stability_test` pasan. **Qué no hay**: no hay
+unidad ni forma de provocar la pérdida de la interrupción acá, así que no digo que el reinicio esté explicado; digo
+que este bucle ya no puede quedarse esperando, y que si la causa era ésta, la próxima vez la pantalla lo dirá.
+
 ## v3.5.18 (cuarta parte) — el crasheo en reposo dice en qué paso cayó
 
 El propietario lo describe así: se reinicia en momentos al azar, aunque no se esté tocando ninguna nota. El

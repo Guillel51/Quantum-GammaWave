@@ -121,8 +121,18 @@ def main():
         if ("felucca_dbg.stage = %s;" % code) not in main_c:
             print("crash stability: the idle loop lost its stage %s (%s): a fault there names no step" % (code, why))
             bad += 1
+    # (v3.5.18) THE IDLE WAIT HAS A CEILING. It leaves only when fm1_ms moves; a lost millisecond interrupt leaves the
+    # loop spinning until the watchdog resets the unit, with no red screen to explain it. A million spins without the
+    # clock moving must break out and name the step.
+    if "(++spins & 0xFFFFFu) == 0u && fm1_ms == wms" not in main_c:
+        print("crash stability: the idle wait has no ceiling: a stopped ms clock hangs the loop until the watchdog")
+        bad += 1
+    if "felucca_dbg.stage = 10" not in main_c:
+        print("crash stability: the idle wait breaks out without naming the stall")
+        bad += 1
+
     info_c = read("firmware/src/crash_info.h")
-    for name in ("INPUT", "SAVE", "SONG", "FLASH", "DRAW", "WAIT"):
+    for name in ("INPUT", "SAVE", "SONG", "FLASH", "DRAW", "WAIT", "STALL"):
         if ('"%s"' % name) not in info_c:
             print("crash stability: cr_stage_name() lost %s: the screen cannot name that step" % name)
             bad += 1

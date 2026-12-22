@@ -522,8 +522,20 @@ static void fm1_main(void)
         }
         felucca_dbg.stage = 9;                        /* 9 WAIT: the idle spin to the next frame */
         {   /* ~60 UI frames/s at most */
-            uint32_t wms = fm1_ms;
+            uint32_t wms = fm1_ms, spins = 0u;
+            /* (v3.5.18) THE WAIT HAS A CEILING, AND THAT IS THE ONE HANG THIS LOOP CAN CAUSE BY ITSELF. The owner's
+             * reset comes at random moments with no note playing, which is what a watchdog reset from right here
+             * looks like: the spin leaves only when fm1_ms moves, and fm1_ms is a counter the millisecond timer
+             * advances. A lost timer interrupt, a timer that a flash operation holds, or a wrap the comparison
+             * misreads and the loop waits for a clock that will not come -- the watchdog then resets the unit and
+             * the red screen never appears, because a hang writes no fault. One million spins is tens of
+             * milliseconds: past it the frame is drawn anyway, the step is named STALL, and the instrument keeps
+             * running instead of rebooting. */
             while (fm1_ms - m < 15u) {
+                if ((++spins & 0xFFFFFu) == 0u && fm1_ms == wms) {
+                    felucca_dbg.stage = 10;           /* 10 STALL: the millisecond clock did not move */
+                    break;
+                }
                 /* (FASE 4/9) ONE SERVICE PER MILLISECOND, NOT PER SPIN. The wait below spins thousands of times
                  * between two frames; fx_rev_service() and ed_service() were called on every one of them. Both
                  * are polled work with no deadline under a millisecond, and the loop already wakes for input at

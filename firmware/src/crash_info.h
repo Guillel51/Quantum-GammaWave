@@ -108,6 +108,7 @@ static const char *cr_stage_name(uint32_t stage)
     case 4u: return "FLASH";
     case 5u: return "DRAW";
     case 9u: return "WAIT";
+    case 10u: return "STALL";                     /* the idle spin hit its ceiling: the ms clock did not move */
     default: return "?";
     }
 }
