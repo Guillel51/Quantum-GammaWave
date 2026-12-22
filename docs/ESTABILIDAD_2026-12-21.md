@@ -352,3 +352,13 @@ Lo que la prueba demuestra y lo que no: demuestra que en ESTA imagen no hay ruta
 ni a una escritura de `SFC_CON`. No demuestra nada sobre la unidad, ni cubre rutas que el enlazador haya duplicado por
 inlining de una funcion prohibida dentro de una permitida (el nombre no apareceria en el listado); esa es la unica
 ventana que queda, y se cierra enumerando las funciones prohibidas como simbolos no eliminables si alguna vez muerde.
+
+## v3.5.16: el coste de la histéresis, medido en el ELF del corredor
+
+`[ELF]` `ac791n-3db5bec0` (target build 50950642507) contra `ac791n-ea0e9446` (50940545054): `.text` 577 148 -> 577 164 B,
+**+16 B**, y nada más se movió (`.ram_text` 3 800, `.pool` 306 508, `.lowmem` y `.noinit` iguales). Son los dos
+contadores de `main.c` y el `thin` de `gw_viz_deep`: el campo profundo deja de encenderse y apagarse y sobrevive a un
+frame tardío, y cuesta 16 B de XIP. `tests/xip_snapshot.json` se rebasa con el ELF de ese mismo run.
+
+`[CI]` el mismo run: `ui pixels: 7537 frames identical to the baseline`, 0 hallazgos de lint, 4 501 471 medidas de
+alineación sin una sola fuera de su lugar. El único rojo fue este audit, por los 16 B.

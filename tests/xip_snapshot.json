@@ -12,9 +12,9 @@
   ".ram_text": 3800,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39397,
-  ".symtab": 56768,
-  ".text": 577148,
+  ".strtab": 39416,
+  ".symtab": 56784,
+  ".text": 577164,
   "NULL": 0
  },
  "symbols": {
@@ -4412,7 +4412,7 @@
   },
   "ed_handle": {
    "kind": "FUNC",
-   "size": 9346
+   "size": 9342
   },
   "ed_handle.CAP_B": {
    "kind": "OBJECT",
@@ -5208,7 +5208,11 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 17672
+   "size": 17702
+  },
+  "fm1_main.late_hold": {
+   "kind": "OBJECT",
+   "size": 1
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -6096,7 +6100,7 @@
   },
   "gen_confirm_frame": {
    "kind": "FUNC",
-   "size": 5924
+   "size": 5922
   },
   "gen_confirm_frame.ed_t0": {
    "kind": "OBJECT",
@@ -7344,7 +7348,7 @@
   },
   "gw_viz_deep": {
    "kind": "FUNC",
-   "size": 832
+   "size": 824
   },
   "gw_viz_milky": {
    "kind": "FUNC",
