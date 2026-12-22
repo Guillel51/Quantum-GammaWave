@@ -143,8 +143,8 @@ def main():
 
     # (v3.5.18) A HANG SAYS WHO STOPPED. The loop beats once per iteration and the boot keeps the audio's halves found
     # at the reset; without both, a watchdog record cannot say whether the main loop died with the audio alive.
-    if "felucca_dbg.loop_ms = m;" not in main_c:
-        print("crash stability: the main loop has no heartbeat: a watchdog hang cannot say when it stopped")
+    if "felucca_dbg.loop_halves = felucca_dbg.halves;" not in main_c:
+        print("crash stability: the main loop has no heartbeat: a watchdog hang cannot say what stopped")
         bad += 1
     if "h.etm[0] = felucca_dbg.loop_ms;" not in main_c:
         print("crash stability: the hang record does not carry the two heartbeats: who stopped is lost")

@@ -26,8 +26,7 @@ struct felucca_dbg {
      * uptime and the audio's half count at the top of every iteration; the boot keeps both, plus the halves and
      * in_audio found at the reset, so a hang's record can be read against what the audio did after the loop
      * stopped. Eight words of .noinit, two stores per frame. */
-    uint32_t loop_ms, loop_halves;             /* the main loop's last iteration: uptime (ms) and audio halves. They
-                                                * still hold that value at the next boot, so there is no second copy */
+    uint32_t loop_ms, loop_halves;             /* the main loop's last iteration: halves rendered then, and when */
     uint32_t prev_in_audio;                    /* the only field cleared early, so the one an extra copy needs */
 } felucca_dbg __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
