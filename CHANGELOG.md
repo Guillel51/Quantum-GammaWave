@@ -1,3 +1,19 @@
+## v3.5.20 — la cuenta de pistas se puede pedir desde el compilador, y la auditoria de seis pistas da sus dos bloqueos
+
+`NPART` era un `#define NPART 5` sin guarda: la unica forma de compilar una imagen de seis pistas era editar esa linea y
+acordarse de volverla a poner. Ahora esta dentro de `#ifndef NPART`, asi que una compilacion de auditoria pide
+`-DNPART=6` y el firmware que se publica sigue en cinco. Todo lo que cuenta pistas se dimensiona por `NTRK` (= `NPART`).
+
+Con seis pistas el arbol falla en dos aserciones estaticas, y eso es el resultado: los bloqueos estaban declarados, no
+escondidos. `fx.c` dice `MC_PM holds one bit per part` (la mascara de trabajo de core 1 no puede direccionar una sexta
+pista) y `ui_graph.c` dice `the mixer's columns fit the panel` (3 + 47 x 5 + 46 = 284 px sobre 240: la sexta columna del
+MIXER no entra). Con cinco pistas todo compila y `ui_render` corre.
+
+MEDIDO `[AC791N, estatico]`: una pista cuesta 4 448 B (4 248 de RAM + 200 de POOL); con seis partes quedan 2 132 B de
+RAM y 672 B de POOL sobre los pisos, y el POOL es el limite por los 1 024 B de `comb_buf` de cada pista. `xip_audit.py`
+sobre el ELF: funciones duplicadas que devolverian 0 B y ninguna ventana de constantes duplicada. `[unidad fisica]` no
+medido: sin ella no hay carga por nucleo, ni stack real, ni audio del COMB.
+
 ## v3.5.19 (segunda parte) — la lectura de flash que caia en cada detent
 
 `graph_bank_refresh()` leia los nombres de los cuatro proyectos por el driver SPI —que apaga y prende XIP— y su
