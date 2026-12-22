@@ -1,4 +1,27 @@
-## v3.5.17 — los mensajes que se cortaban, y el barrido que los cuenta
+## v3.5.17 — 92 B reales fuera de `ui (the rest)`, y los tres mensajes que se cortaban
+
+LAS CUATRO RUTINAS DE CAPA SON UN CUERPO, NO DOS. `ui_input_frame` llama a `layer_gesture`, `layer_tap`,
+`layer_knob` y `layer_oct` dos veces cada una, y en `-Oz` la herramienta pegaba las dos copias dentro de una función
+que ya pesa 21 386 B. Con `noinline` queda un cuerpo y dos llamadas.
+
+MEDIDO `[ELF]` EN EL ELF DEL CORREDOR, con la misma herramienta sobre las dos imágenes:
+`ac791n-3db5bec0` (run 50950642507) -> `ac791n-2c4bbc3a` (run 50964475377):
+`ui (the rest)` **132 858 -> 132 766 B, −92 B** (de −58 B bajo el tope a **+34 B libres**), y la imagen XIP
+**581 988 -> 581 892 B, −96 B**. `.text` y el resto de los módulos sin cambio. Ningún tope se movió: `budget.py`
+mide contra `tests/module_budget.json`, que sigue igual.
+
+`libc` NO SE MOVIÓ, Y NO ES UN OLVIDO: 330 / 334 B son once rutinas (la mayor `fmt_fix` con 108 B, `memcmp` 24,
+`memcpy` 22, `memset` 16, `str_len` 14). No hay copia duplicada, ningún cuerpo está inlined dos veces y cada una es
+de una a cuatro instrucciones por byte de trabajo; forzar un cambio ahí sólo cambia el reparto del mismo total. Los
+4 B libres se quedan como están, medidos y no maquillados.
+
+LOS MENSAJES. El barrido de la suite cuenta los textos libres que su caja no aguanta: 411 en 5 clases. Tres eran
+literales del firmware que no entran en la barra del encabezado -- `SAVED (NO FLASH)`, `RENAMED (NO FLASH)` y
+`ERASED (NO FLASH)`. Dicen lo mismo en menos letras (`SAVED (RAM)`, `RENAMED (RAM)`, `ERASED (RAM)`: se guardó, en
+RAM y no en el flash) y entran completos. Medido `[HOST]` con el mismo barrido: **411 -> 249 textos elipsados, 5 -> 4
+clases**, 0 hallazgos de lint y 4 501 471 medidas de alineación sin una fuera de su lugar.
+
+
 
 EL BARRIDO DE LA SUITE CUENTA LOS TEXTOS QUE SU CAJA NO AGUANTA: 411 textos libres elipsados en 5 clases. Tres eran
 literales del firmware que no entran en la barra del encabezado: `SAVED (NO FLASH)`, `RENAMED (NO FLASH)` y
