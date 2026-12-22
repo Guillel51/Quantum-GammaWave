@@ -552,8 +552,8 @@ static void fm1_main(void)
              * milliseconds: past it the frame is drawn anyway, the step is named STALL, and the instrument keeps
              * running instead of rebooting. */
             while (fm1_ms - m < 15u) {
-                if ((++spins & 0xFFFFFu) == 0u && fm1_ms == wms) {
-                    felucca_dbg.stage = 10;           /* 10 STALL: the millisecond clock did not move */
+                if (++spins > 1000000u) {             /* ~tens of ms of spinning: the ms clock did not move */
+                    felucca_dbg.stage = 10;           /* 10 STALL */
                     break;
                 }
                 /* (FASE 4/9) ONE SERVICE PER MILLISECOND, NOT PER SPIN. The wait below spins thousands of times

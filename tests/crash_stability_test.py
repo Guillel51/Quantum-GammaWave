@@ -124,7 +124,7 @@ def main():
     # (v3.5.18) THE IDLE WAIT HAS A CEILING. It leaves only when fm1_ms moves; a lost millisecond interrupt leaves the
     # loop spinning until the watchdog resets the unit, with no red screen to explain it. A million spins without the
     # clock moving must break out and name the step.
-    if "(++spins & 0xFFFFFu) == 0u && fm1_ms == wms" not in main_c:
+    if "if (++spins > 1000000u) {" not in main_c:
         print("crash stability: the idle wait has no ceiling: a stopped ms clock hangs the loop until the watchdog")
         bad += 1
     if "felucca_dbg.stage = 10" not in main_c:
