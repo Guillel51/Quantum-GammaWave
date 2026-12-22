@@ -13,6 +13,12 @@
  */
 #pragma once
 #include <stdint.h>
+/* (FASE 3 2026-12-22) ONE COPY OF EACH NAME, NOT ONE PER CALLER. felucca.c is a unity build, so a `static` decoder in
+ * this header is inlined at every call site: the page and the console each carried their own copy of the cause, reset,
+ * stage and vector switches -- the page alone measured 1 069 B in the v3.5.28 ELF because of it. noinline leaves one
+ * body per decoder, shared by both, which is code the RAM code's reach was paying for twice. A call costs nothing on
+ * the crash path (it ends in a reset) and nothing in the console. */
+#define CR_NOINL __attribute__((noinline))
 #include "../hal/fm1_crash.h"        /* the record's type only: no register access, so the host tests can build it */
 #include "../hal/fm1_xip.h"         /* (v3.4.13) the two windows the crash report names a PC against */
 
@@ -20,7 +26,7 @@
 enum { CR_RST_POWER = 1u << 0, CR_RST_VDDIO = 1u << 1, CR_RST_WDT = 1u << 2, CR_RST_VCM = 1u << 3,
        CR_RST_LONG = 1u << 4, CR_RST_1V2 = 1u << 5, CR_RST_SOFT = 1u << 6 };
 
-static const char *cr_reset_name(uint32_t p3)
+CR_NOINL static const char *cr_reset_name(uint32_t p3)
 {
     if (p3 & CR_RST_WDT) return "WATCHDOG";         /* a hang, not a fault: the audio or the main loop stopped */
     if (p3 & CR_RST_SOFT) return "SOFT";            /* fm1_reboot / an update's own reset */
@@ -37,7 +43,7 @@ static const char *cr_reset_name(uint32_t p3)
  * attached -- an entry that is not attached falls to fm1_fatal_other and the record says 0x7F -- so those names could
  * never be printed, and each case was instructions that the RAM code's reach was paying for. Strings cost nothing here
  * (they live after _ecode); the branches did. */
-static const char *cr_vec_name(uint32_t vec)
+CR_NOINL static const char *cr_vec_name(uint32_t vec)
 {
     switch (vec) {
     case 1u: return "CPU EXCEPTION";
@@ -60,7 +66,7 @@ static uint32_t cr_core(const fm1_crash_t *c)
     return c->core & 1u;
 }
 
-static uint32_t cr_kind(const fm1_crash_t *c)
+CR_NOINL static uint32_t cr_kind(const fm1_crash_t *c)
 {
     uint32_t core = cr_core(c);
     /* (v3.4.13) A WATCHDOG RESET IS A HANG AND HAS ITS OWN NAME. The boot log writes one record for it with
@@ -80,7 +86,7 @@ static uint32_t cr_kind(const fm1_crash_t *c)
     return CR_K_NONE;
 }
 
-static const char *cr_kind_name(uint32_t kind)
+CR_NOINL static const char *cr_kind_name(uint32_t kind)
 {
     switch (kind) {
     case CR_K_STACK: return "STACK LIMIT";
@@ -108,7 +114,7 @@ static uint32_t cr_hang_audio_after(uint32_t loop_halves, uint32_t reset_halves)
 /* (v3.5.18) WHICH STEP OF THE IDLE LOOP. main.c writes the code before each step; the numbers used to be 1, 2 and
  * 9 for a whole 15 ms frame, so a fault in the flash read of the bank refresh and one in ui_draw printed the same
  * thing. A code this build does not know reads as its number, never as a name it might not be. */
-static const char *cr_stage_name(uint32_t stage)
+CR_NOINL static const char *cr_stage_name(uint32_t stage)
 {
     switch (stage) {
     case 1u: return "INPUT";

@@ -1,3 +1,10 @@
+## v3.5.30 — un cuerpo por decodificador, no uno por llamador
+
+`felucca.c` es un build unico: cada `static` de `crash_info.h` se inlinea en el sitio que lo llama, y la pagina y la
+consola llevaban cada una su copia de `cr_kind`, `cr_kind_name`, `cr_reset_name`, `cr_stage_name` y `cr_vec_name`. La
+pagina sola medía 1 069 B en el ELF de v3.5.28 por eso. Los cinco llevan `noinline` (`CR_NOINL`): una copia, compartida.
+En el camino de crash el costo de una llamada no existe (termina en reset) y en la consola tampoco.
+
 ## v3.5.29 — cinco casos muertos en el nombre del vector
 
 `cr_vec_name()` nombraba SPI1, UART1, SARADC, SPI2 y SOFT0, y ninguno de esos vectores se adjunta: una entrada sin
