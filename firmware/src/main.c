@@ -567,8 +567,8 @@ static void fm1_main(void)
 #endif
                 }
             }
-            if (spins >= 1000000u)                    /* the ceiling, not the clock, ended the wait */
-                felucca_dbg.stage = 10;               /* 10 STALL: the millisecond clock did not move */
+            if (fm1_ms - m < 15u)
+                felucca_dbg.stage = 10;               /* 10 STALL: the wait hit its ceiling, the clock did not move */
         }
     }
 }
