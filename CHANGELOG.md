@@ -3,9 +3,9 @@
 - **ENV DEST, la fila de LOOP**: el valor que LOOP repite se dibujaba como envolvente (ataque, caida doblada por
   SUSTAIN y release), asi que en el fondo de la pantalla leia como un bulto. Ahora son dos lineas con el pico en el
   medio: un triangulo, sin ninguna perilla metida en la forma (`firmware/src/ui_tech.c`, `dest_glyph`).
-- **libc**: `fmt_int()` era un envoltorio de seis bytes alrededor de `fmt_fix(b, v, 0)` y 182 lugares pasaban por el
-  simbolo. Ahora es una macro: mismo texto, y el envoltorio sale de una ventana que tenia 4 B libres
-  (`firmware/src/libc.c`).
+- **libc**: `fmt_int()` se probo como macro para dejar la ventana. El corredor midio el costo: al expandir
+  `fmt_fix(b, v, 0)` en 182 lugares, `.text` crecio y el alcance de RAMTEXT bajo a **8 068 B** contra su piso de
+  8 KiB. Se revirtio: el envoltorio sigue siendo una funcion, que es para lo que esta la ventana.
 
 MEDIDO `[AC791N build del corredor]` sobre `42b2bbbc`, antes de este cambio: la ventana **libc 330 / 334 B (+4)** y
 sus ocupantes, un cuerpo por rutina: `fmt_fix` 108, `rng_range` 32, `str_cpy` 32, `rng` 28, `str_cat` 28, `memcmp`
