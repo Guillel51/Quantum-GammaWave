@@ -1,3 +1,11 @@
+## v3.5.26 — 2 B en voice + mod y la fila del crash, medida
+
+`voice + mod` seguia 2 B sobre su tope: `comb_assign` leia `comb_of_part[i]` tres veces y ahora una. La fila nueva de la
+pagina de crash pasa de cuatro llamadas a dos (`af` en hex en lugar de `af` + `ap` + `api` + `ap`), y `main.c` pierde
+el store de `ui.late`, que ya no lee nadie. La ventana de RAM y el alcance estan en su piso exacto: 3 964 B de
+`.ram_text` (2 048 de aire) y alcance 8 144 de 8 192, 48 B corto. **Ese alcance sigue rojo y es lo unico que bloquea
+la release.**
+
 ## v3.5.25 — la Via Lactea deja de depender del cronometro del cuadro
 
 El visualizador perdia su banda, su polvo y el gigante de la esquina cuando un cuadro pasaba 20 ms. `main.c` ponia

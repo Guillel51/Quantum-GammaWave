@@ -441,9 +441,6 @@ static void fm1_main(void)
     kb_boot_hold = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */
-    ui.late = 0;                               /* (FASE 1 2026-12-20) no frame has measured yet, so the
-                                                * decoration is drawn; the loop sets it when a frame runs late
-                                                * (below) and clears it when the loop is on time again */
 
     for (;;) {
         uint32_t m = fm1_ms;

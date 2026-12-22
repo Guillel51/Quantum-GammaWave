@@ -119,9 +119,8 @@ static void crash_page(const fm1_crash_t *c)
      * did the other core fall first, and was the sound the context. The last word of the line is the record's own
      * truth about itself: 2ND means this screen is a second fault and the first record was kept. */
     {
-        uint32_t pk = cr_ic_peak(c->icfg), cc = cr_ic_c1(c->icfg);
-        d = af(b, "C1 ", cc, CR_DEC);
-        d = ap(d, " PEAK "); d = api(d, (int32_t)pk); d = ap(d, "%");
+        d = af(b, "C1 ", cr_ic_c1(c->icfg), CR_HEX);
+        d = af(d, " PK ", cr_ic_peak(c->icfg), CR_HEX);   /* (v3.5.26) two calls, not four: reach is at its floor */
         if (cr_ic_in(c->icfg))
             d = ap(d, " ISR");
         if (c->nested == 1u)

@@ -375,12 +375,12 @@ static __attribute__((noinline)) void comb_assign(void)
 {
     uint32_t i;
     for (i = 0; i < NPART; i++) {
-        track_t *t = &trk[i];
-        if ((uint32_t)t->p[P_FTYPE] % 8u == FT_COMB || tf_cmb[i]) {
-            if (!comb_of_part[i])
+        int8_t r = comb_of_part[i];                /* (v3.5.26) one load of the slot, not three */
+        if ((uint32_t)trk[i].p[P_FTYPE] % 8u == FT_COMB || tf_cmb[i]) {
+            if (!r)
                 comb_take(i);
-        } else if (comb_of_part[i]) {
-            comb_has[comb_of_part[i] - 1u] = 0;
+        } else if (r) {
+            comb_has[r - 1u] = 0;
             comb_of_part[i] = 0;
         }
     }
