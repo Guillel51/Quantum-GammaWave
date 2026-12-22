@@ -886,13 +886,14 @@ static int32_t dest_cycle(void *ctx, int32_t k, int32_t u)
                      500 / 32768;
     return 500 + lfo_wave((track_t *)t, (uint32_t)u * span) * 500 / 32768;   /* one cycle, 0..1000 */
 }
-/* a small envelope for the LOOP row: the attack's arm, the decay to the sustain, the release */
-static void dest_glyph(int32_t x, int32_t yb, int32_t w, int32_t h, int32_t sus, uint16_t c)
+/* (v3.5.19) THE LOOP ROW DRAWS A TRIANGLE, NOT AN ENVELOPE. It was the attack's arm, a decay bent by SUSTAIN and
+ * the release: three joined lines whose knee depends on a knob of another page, so at the bottom of the screen the
+ * figure read as a lump and not as what LOOP repeats. The owner's words: it should be a triangle. Two lines, the
+ * peak in the middle, no knob in the shape. */
+static void dest_glyph(int32_t x, int32_t yb, int32_t w, int32_t h, uint16_t c)
 {
-    int32_t ys = yb - sus * h / 1000;
-    cv_line(x, yb, x + w / 3, yb - h, c);
-    cv_line(x + w / 3, yb - h, x + w * 2 / 3, ys, c);
-    cv_line(x + w * 2 / 3, ys, x + w, yb, c);
+    cv_line(x, yb, x + w / 2, yb - h, c);
+    cv_line(x + w / 2, yb - h, x + w, yb, c);
 }
 
 static void tech_dest(const track_t *t, int lfo)
@@ -948,7 +949,7 @@ static void tech_dest(const track_t *t, int lfo)
             cv_rrect(rx0, y + 2, 40, 12, 2, *vp ? T_KEY : T_RAISE, T_SURF);
             cv_text_on(rx0 + 5, y + CAP_IN(S, 16), &AF_S, vb, *vp ? T_INK : T_DIM, *vp ? T_KEY : T_RAISE);
             for (k = 0; k < (int32_t)n; k++)
-                dest_glyph(110 + k * 26, y + 14, 18, 11, t->p[P_SUS] * 1000 / 127, k ? T_DIM : T_ACCENT);
+                dest_glyph(110 + k * 26, y + 14, 18, 11, k ? T_DIM : T_ACCENT);
         } else {
             uw = unit[0] ? text_w(&AF_S, unit) : 0;      /* the value, the unit beside it, at the plate's edge */
             if (uw)

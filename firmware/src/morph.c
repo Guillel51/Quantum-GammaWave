@@ -27,7 +27,8 @@ static int16_t msc_ui_p = 64, msc_ui_a = 1, msc_ui_b = 2, msc_ui_g;   /* the pag
 static int motion_param(uint32_t id);        /* (motion.c, included by seq.c: the sound ids) */
 static unsigned str_len(const char *s);      /* (libc.c, included after this) */
 static void str_cpy(char *d, const char *s, unsigned max);
-static void fmt_int(char *b, int32_t v);
+/* (v3.5.19) NO PROTOTYPE FOR fmt_int: it is a macro in libc.c now (fmt_fix(b, v, 0)), and a declaration of it
+ * expands the macro into a broken parameter list. */
 
 /* (v3.5.12) same as motion.c: the HAL's counted pair, not the icfg register (see hal/fm1_irq.h) */
 static uint32_t msc_guard(void)

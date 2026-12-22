@@ -1,3 +1,17 @@
+## v3.5.19 — LOOP se dibuja como triangulo, y la ventana libc suelta su envoltorio
+
+- **ENV DEST, la fila de LOOP**: el valor que LOOP repite se dibujaba como envolvente (ataque, caida doblada por
+  SUSTAIN y release), asi que en el fondo de la pantalla leia como un bulto. Ahora son dos lineas con el pico en el
+  medio: un triangulo, sin ninguna perilla metida en la forma (`firmware/src/ui_tech.c`, `dest_glyph`).
+- **libc**: `fmt_int()` era un envoltorio de seis bytes alrededor de `fmt_fix(b, v, 0)` y 182 lugares pasaban por el
+  simbolo. Ahora es una macro: mismo texto, y el envoltorio sale de una ventana que tenia 4 B libres
+  (`firmware/src/libc.c`).
+
+MEDIDO `[AC791N build del corredor]` sobre `42b2bbbc`, antes de este cambio: la ventana **libc 330 / 334 B (+4)** y
+sus ocupantes, un cuerpo por rutina: `fmt_fix` 108, `rng_range` 32, `str_cpy` 32, `rng` 28, `str_cat` 28, `memcmp`
+24, `memcpy` 22, `str_eq` 20, `memset` 16, `str_len` 14, `fmt_int` 6. Cada uno tiene entre 10 y 182 llamadas, asi que
+los bytes de esa ventana no salen de borrar funciones sino de achicar cuerpos: el unico gratis era el envoltorio.
+
 ## v3.5.18 (segunda parte) — el visualizador en temas claros deja de ser una pagina blanca
 
 PAPER y los temas claros le daban al visualizador una pagina apenas debajo de su papel y una placa apenas debajo de

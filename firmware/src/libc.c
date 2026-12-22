@@ -84,7 +84,10 @@ static void fmt_fix(char *b, int32_t v, int decimals)
     b[n] = 0;
 }
 
-static void fmt_int(char *b, int32_t v) { fmt_fix(b, v, 0); }
+/* (v3.5.19) fmt_int() IS A MACRO, NOT A SIX-BYTE FUNCTION. It was a one-line wrapper around fmt_fix(b, v, 0) and
+ * 182 call sites went through the symbol when they could not be inlined; as a macro every site is the call it
+ * always meant, and the wrapper leaves the libc window, which had 4 B free. Same value, same text. */
+#define fmt_int(b, v) fmt_fix((b), (v), 0)
 
 static uint32_t rng_state = 0x1234567u;
 static uint32_t rng(void)
