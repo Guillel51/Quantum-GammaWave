@@ -165,7 +165,12 @@ static void felucca_init(void)
         track_defaults(t);
         init_sound_of(t, TRK_DEF[i][0]);      /* (0.6.49: as INIT SOUND: the engine's defaults, dry, FM6 the init
                                                * voice; was its first preset with its sends) */
-        t->engine = t->eng_req;
+        /* (v3.5.18) THE ONE PLACE t->engine IS TAKEN WITHOUT A BOUND. Every other write goes through
+         * eng_idx() (voice.c) or is validated where the value came from (a project's engines, a preset's
+         * up_valid, the UI's % NENGINES, a staged section's eng_live). The eight ENGINES[t->engine] reads
+         * in voice.c are only in the table while this invariant holds, and this was the write that skipped
+         * it: the same one-line check costs a compare and closes the class. */
+        t->engine = (uint8_t)(t->eng_req < NENGINES ? t->eng_req : 0u);
         track_defaults_steps(t);              /* (a sound load never touches them) */
         if (TRK_DEF[i][2])
             load_pat16(t, PATTERNS[TRK_DEF[i][2] - 1u].note, PATTERNS[TRK_DEF[i][2] - 1u].flags);
