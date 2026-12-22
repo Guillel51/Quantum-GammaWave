@@ -94,6 +94,8 @@ CONTRACTS = (
     ("upreset.c", "if (k >= UP_SLOTS)", "a saved preset slot indexes the preset banks"),
     ("upreset.c", "r->engine < NENGINES", "a preset bank's record names an engine the table has"),
     ("main.c", "t->eng_req < NENGINES ? t->eng_req : 0u", "the track's engine is in the table before ENGINES[] reads it"),
+    ("editor_backup.c", "c->count <= CHAIN_ROWS", "a restored song's count against the rows the table has"),
+    ("song_chain.c", "if (c->count > CHAIN_ROWS)", "a staged song's count against the rows the table has"),
 )
 
 

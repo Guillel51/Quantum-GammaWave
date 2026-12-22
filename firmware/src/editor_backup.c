@@ -199,7 +199,22 @@ static uint32_t ed_bk_commit(void)
         uint8_t cur = song_cur;
         memcpy(&song_idx, raw, sizeof song_idx);
         song_idx.cur = cur;
-        chain_config = song_idx.rows[cur];
+        /* (v3.5.18) A RESTORED SONG IS CHECKED BEFORE IT IS PLAYED. This is the one place a whole song reaches the
+         * live config straight from the wire (a backup played back over SysEx), and it took it as it came: a count of
+         * 200 made every loop `for (r = 0; r < chain_config.count; r++)` read row[] past the twelve it has, and the
+         * generator WRITES those rows (gen.c) -- a corrupted backup was an out-of-table write, not a bad song. The
+         * same rule chain_valid() applies in song_chain.c, here because that function is static to its file. */
+        {
+            const chain_config_t *c = &song_idx.rows[cur];
+            uint32_t i, ok = c->count <= CHAIN_ROWS;
+            for (i = 0; ok && i < c->count; i++)
+                if (c->row[i].slot >= 4u || !c->row[i].bars || c->row[i].bars > CHAIN_BARS)
+                    ok = 0;
+            if (ok)
+                chain_config = *c;
+            else
+                memset(&chain_config, 0, sizeof chain_config);   /* (empty: it plays nothing, it does not corrupt) */
+        }
         ui.song_row = 0;
     } else if (ed_bk_id >= ED_BK_SONG) {            /* (JIANT) a song's section: the current song's into RAM too */
         uint32_t s = (ed_bk_id - ED_BK_SONG) / 4u, k = (ed_bk_id - ED_BK_SONG) % 4u;

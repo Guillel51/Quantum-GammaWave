@@ -156,6 +156,16 @@ def main():
         print("crash stability: the red screen stopped printing who stopped on a hang")
         bad += 1
 
+    # (v3.5.18) A RESTORED SONG IS CHECKED BEFORE IT BECOMES THE LIVE ONE. editor_backup.c copied song_idx.rows[cur]
+    # straight from the wire; a count past CHAIN_ROWS then had every loop read -- and gen.c write -- past row[].
+    bk = read("firmware/src/editor_backup.c")
+    if "uint32_t i, ok = c->count <= CHAIN_ROWS;" not in bk:
+        print("crash stability: a restored song reaches chain_config without its count checked")
+        bad += 1
+    if "memset(&chain_config, 0, sizeof chain_config)" not in bk:
+        print("crash stability: a rejected restored song is not replaced by an empty one")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1
