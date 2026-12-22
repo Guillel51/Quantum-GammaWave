@@ -1,3 +1,24 @@
+## v3.5.21 — los rings del COMB se toman y se dejan, y MC_PM llega a la sexta pista
+
+`comb_buf` eran `NTRK` lineas fijas en `.pool`: 1 024 B por pista aunque el COMB no se usara nunca, 5 120 B con cinco
+pistas y 6 144 con seis. Ahora hay `COMB_RINGS` (3) lineas de un pool propio; una pista toma la suya cuando su TIPO pasa
+a COMB y la deja cuando se va y su cola sono. Sin ring libre se le quita a una pista que no tiene voces y cuya linea
+quedo en silencio; si no hay ninguna, la que llega va seca ese bloque y vuelve a pedir en el siguiente. Asigna core 0 al
+abrir el bloque (`comb_assign`), asi que las dos rutas de render solo leen y no hace falta cerrojo entre nucleos.
+
+`MC_PM` era `0x1F` -- un bit por pista, cinco -- con una asercion que impedia pasar de cinco: la sexta pista no se podia
+direccionar, core 1 no podia recibirla. Ahora es `(1u << NPART) - 1` con la asercion en seis.
+
+MEDIDO `[HOST, x86-64]`, el mismo renderizador compilado antes y despues, preset ANALOG 36_COMB_PLUCK: los samples con
+una, dos y tres pistas en COMB son los mismos bit a bit (`25e9a92b10b940bd`, `d7ba0e63d474f5d3`, `6ba2e05cdf53723c`);
+con cinco pistas el render cambia porque dos se quedan sin ring, y sigue siendo senal (pico 19 093). La mascara pasa con
+NPART 5 (`0x1F`) y con `-DNPART=6` (`0x3F`). `[unidad fisica]` no medido. `[AC791N]` los bytes del POOL: el efecto
+esperado es -2 048 B, y se confirma en el `target build` de este commit.
+
+`tools/resource_map.py` y `tools/budget.py` dicen ahora lo mismo que el gate: `used` del POOL es lo que ocupa la ventana
+(`.pool` + `.c1_stacks`) y la ventana de XIP es el slot del packer contra el `app.bin`, no el area del linker script
+contra una suma de secciones. `spare` y `stacks` van siempre en el JSON.
+
 ## v3.5.20 — la cuenta de pistas se puede pedir desde el compilador, y la auditoria de seis pistas da sus dos bloqueos
 
 `NPART` era un `#define NPART 5` sin guarda: la unica forma de compilar una imagen de seis pistas era editar esa linea y
