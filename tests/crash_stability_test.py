@@ -317,8 +317,10 @@ def main():
     if '" SP^"' not in page_c or '" SP!"' not in page_c:
         print("crash stability: the page does not tell a supervisor-stack SP from a lost one")
         bad += 1
-    # the shape, not the bare string: the file's own comment quotes the old line to explain it.
-    if '(nb & FM1_CR_USP) ? " 2ND SP!"' in page_c:
+    # the shape, not the bare string, and with the comments removed: the file's own comment quotes the old line to say
+    # why it went away, and a check that cannot tell code from prose fails on its own explanation.
+    page_code = _re.sub(r"/\*.*?\*/", "", page_c, flags=_re.S)
+    if '(nb & FM1_CR_USP) ? " 2ND SP!"' in page_code:
         print("crash stability: the page still claims a second fault for a record whose only flag is the SP")
         bad += 1
 
