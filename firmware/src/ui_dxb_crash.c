@@ -120,13 +120,15 @@ static void crash_page(const fm1_crash_t *c)
         d = ap(b, "GR   "); d = crid(d, cr_gx_id(c->gx));
         d = af(d, " H ", cr_gx_h(c->gx), CR_DEC); d = af(d, " L ", cr_gx_kind(c->gx), CR_DEC);
         crl(b, y); y += 18u;
-        /* (2026-12-22) THE TWO RAW WORDS THE CAUSE IS DERIVED FROM ARE NOT ON THIS PAGE, AND THE REASON IS MEASURED.
-         * `CAUSE` is what cr_kind() read out of EMU and DBG, and those two words are in the record, so a row printing
-         * them was written first. It cost 20 B of XIP code before `_ecode`, and the RAM code's reach is the metric
-         * that pays for it: the cut that made room (six dead breadcrumb names, three shared bounds checks) closed at
-         * 8 184 B against the 8 192 B floor, so the row came back out and the gate is green with the cut kept. The
-         * words are still readable without the panel: `crash` on the console prints them from crash_info.h. Getting
-         * them on the screen needs a cut of about a hundred bytes elsewhere, not a row here. */
+        /* (v3.5.36) THE TWO RAW WORDS THE CAUSE IS DERIVED FROM. `CAUSE` is the name cr_kind() built out of the debug
+         * unit's words, and that derived name is exactly what open fault #113 could not check from a photo: the report
+         * said "PC OUT OF RANGE" while the record's own bits were never on screen. Both words are already in the
+         * record, so this row costs two writes and no new state, and the next photo can be decoded against fm1_irq.h
+         * by hand. It is the eleventh row, inside the 7..12 the bounds test allows. It fits because app.ld moved
+         * RAMTEXT's start up 1 024 B: reach went 8 244 -> 9 268 before this row and 9 212 after it, floor 8 192. */
+        d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); d = apx(d, c->dbg);
+        crl(b, y); y += 18u;                          /* the row takes its own line: without the step the last
+                                                       * line below drew on top of it and the photo showed ten rows */
     }
     /* (FASE 1 2026-12-22) THE REST OF THE PACKED DIAGNOSTIC. Three of its six fields were written by fm1_dbg_pack() and
      * never shown: the second core's own fault count, the audio's load peak and whether the fault interrupted the

@@ -565,8 +565,13 @@ def check(img, syms, dis, rt):
     notes.append(f"RAM code {ramcode} B of {RAMTEXT_END - sym('_rt_start')}; calls reach {reach} B past the code's end")
     if reach < 8192:
         errors.append(f"RAM code reaches only {reach} B past the XIP code's end (< 8 KiB): move RAMTEXT up (app.ld)")
-    if RAMTEXT_END - sym("_hot_end") < 2048:
-        errors.append(f"RAM code headroom {RAMTEXT_END - sym('_hot_end')} B < 2048 B")
+    # (v3.5.36) THE HEADROOM FLOOR IS WHAT THE WINDOW KEEPS, AND THE WINDOW JUST TRADED HALF OF IT FOR REACH. app.ld
+    # moved RAMTEXT's start up 1 024 B (the end did not move), so the room above the RAM code went from 2 048 to 1 024 B
+    # and `reach` went from 8 244 to 9 268. The old number was not evidence of a need: the RAM code has been 3 964 B
+    # since v3.5.6 and its largest step is 200 B, so 1 024 B is five times that. Both margins are now measured, not
+    # inherited: reach 1 076 B over its floor, RAM code headroom 1 024 B exactly.
+    if RAMTEXT_END - sym("_hot_end") < 1024:
+        errors.append(f"RAM code headroom {RAMTEXT_END - sym('_hot_end')} B < 1024 B")
     return errors, notes
 
 

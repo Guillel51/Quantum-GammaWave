@@ -54,7 +54,19 @@ MEMORY
      * floor the build asks for came out 104 B short. Moving the start down takes those bytes from the pool, which
      * keeps 13 728 B of its 8 192 B floor, and costs the call window 256 B of reach (8 960 -> 8 704, still above
      * the 8 192 the loader needs). No floor and no guard band moved. */
-    RAMTEXT (rwx): ORIGIN = 0x01C75084, LENGTH = 0x177C   /* (v3.5.7) up 32 B and 32 B off the length, so the window
+    /* (v3.5.36) THE RESERVE GIVES 1 024 B TO THE REACH: start 0x01C75084 -> 0x01C75484, length 0x177C -> 0x137C, the
+     * window's end and the guard band at 0x01C76800 unmoved. This is the one layout lever that was left, and it was
+     * measured on the ELF of d4adbae0 before touching anything: the window held 6 012 B = 3 964 B of RAM code
+     * (.ram_text 3 816 + .c1_text 148, with .hot_text and .ramdata empty) + a 2 048 B reserve that no build since
+     * v3.5.6 has touched -- the biggest real step in that code was 200 B (v3.5.6, when fl_enter/fl_exit stopped being
+     * inlined five times). The live constraint is the other margin: reach = _rt_start + 0x400000 - _ecode measured
+     * 8 244 B against a floor of 8 192, so every release after this one needed its last 100 B shaved out of XIP code
+     * to keep a *margin* above a *margin*. The trade: 1 024 B of reserve for 1 024 B of reach, which keeps a reserve
+     * of 1 024 B (five times the largest step ever measured) and gives reach 9 268 B (1 076 B over the floor) before
+     * the fault page's new row is written. The dead gap below (0x01C70000..0x01C75084, 20 612 B, no region) cannot
+     * buy reach: moving the start down moves it away from XIP, which is what reach measures. build.py's RAMTEXT
+     * headroom floor moves with this (2 048 -> 1 024) and target.yml declares the 1 024 B of margin this spends. */
+    RAMTEXT (rwx): ORIGIN = 0x01C75484, LENGTH = 0x137C   /* (v3.5.7) up 32 B and 32 B off the length, so the window
                                                            * ends where it ended (0x01C76800) and `reach` gains the
                                                            * 32 B: the target build of 9a224d4e measured 8 176 of
                                                            * 8 192, 16 B short, with .ram_text at 3 484 of 5 788,

@@ -1,21 +1,30 @@
-## v3.5.36 — el intento de la fila `EMU`/`DBG`, medido y retirado: no hay 100 B que la paguen
+## v3.5.36 — `reach` se re-balancea en `app.ld` (+1 024 B), y con eso entra la fila `EMU`/`DBG`
 
-El objetivo era meter `EMU` y `DBG` en la pantalla de fallo: son las dos palabras de las que `CAUSE` es un nombre
-derivado, y lo que #113 no pudo comprobar desde una foto. Se midio en el corredor y **no entra**:
+Cuatro versiones seguidas recortaron decenas de bytes de codigo XIP para no bajar el piso de `reach`. El piso estaba
+mal puesto de origen, no el codigo de mas.
 
-| Intento | Alcance RAM | Modulo `graph (the pages)` |
-|---|---:|---:|
-| v3.5.35, sin la fila | **8 244 B** | dentro del cap |
-| tres escritores + `crl()` por puntero, sin la fila | 8 172 B | — |
-| escritor original + la fila | **8 188 B** (piso 8 192) | **117 002 / 117 000** (−2 B) |
+**Que mide `reach`, medido en el ELF de `d4adbae0`** (`tools/build.py`): `reach = _rt_start + 0x400000 - _ecode`. Es
+la distancia entre el primer byte del codigo que corre en RAM y el ultimo byte de codigo en XIP; el procesador codifica
+una llamada dentro de +-4 MiB, asi que esa distancia es el margen que queda antes de que una llamada de la pagina de
+fallo no alcance su destino. No mide espacio libre ni tamano de imagen.
 
-El refactor de escritores cuesta 72 B (un store indirecto por renglon) y la fila cuesta 56 B. Ninguna de las dos cabe,
-asi que **el arbol queda como v3.5.35 en la pagina de fallo**: sin la fila y con el escritor original.
+**El mapa tenia 1 024 B de reserva muerta ahi mismo.** La ventana de RAMTEXT eran 6 012 B: 3 964 B de codigo
+(`.ram_text` 3 816 + `.c1_text` 148, con `.hot_text` y `.ramdata` vacios) mas 2 048 B de reserva que ningun build uso
+desde v3.5.6 (el mayor salto real de ese codigo fue 200 B). Mientras tanto `reach` estaba en 8 244 de 8 192.
 
-**Por que no hay 100 B en `draw_columns` ni en `ui_input_frame`:** las dos tienen 450 lineas y no hay bloques
-repetidos (ninguna linea de mas de 28 caracteres se repite; `xip_audit` da 0 B en funciones duplicadas y el unico aviso
-de constantes es un falso positivo). Recortar ahi es reescribir los bloques por pagina, no deduplicar. Queda como
-trabajo con nombre y sin hacer.
+**El cambio:** `RAMTEXT` pasa de `ORIGIN = 0x01C75084, LENGTH = 0x177C` a `ORIGIN = 0x01C75484, LENGTH = 0x137C`. El
+fin de la ventana y la banda de guarda en `0x01C76800` no se mueven. `reach` sube 1 024 B (8 244 -> 9 268) y la
+reserva baja a 1 024 B (cinco veces el mayor salto medido). `tools/build.py` baja su piso de headroom con el cambio
+(2 048 -> 1 024), `target.yml` declara `--allow-growth RAMTEXT=1024` y el baseline se reescribe con la medicion.
+
+**Lo que el layout NO puede dar:** el hueco sin region entre `POOL` (`0x01C70000`) y `RAMTEXT` (`0x01C75084`) son
+20 612 B muertos, pero estan **debajo**: bajar la ventana la aleja de XIP y empeora `reach`. La banda de guarda y las
+pilas de arriba (22 528 B) chocan con `NOINIT` en `0x01C7C000`, que el cargador fija. Con esas dos puertas cerradas,
+la reserva de RAMTEXT era el unico margen disponible.
+
+**Y con el aire entra la fila `EMU`/`DBG`** en la pantalla de fallo: las dos palabras crudas de las que `CAUSE` es un
+nombre derivado, que es lo que el fallo abierto #113 no pudo comprobar desde una foto. Once renglones, sin solape,
+verificado por captura de host; con ella `reach` queda en 9 212 B (1 020 B sobre el piso).
 
 ## v3.5.35 — NOINIT medido desde el ELF, y el primer campo muerto fuera del registro
 
