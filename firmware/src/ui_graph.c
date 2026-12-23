@@ -6594,7 +6594,12 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
     }
     {   /* the model's tunnel: four frames closing on the point, lit by the same repeat */
         int32_t i, bx = x1 + 2, q;
-        for (i = 0; i < 3; i++) {
+        /* (v3.5.42) THE FOURTH RING IS BACK. The comment above said four and the loop drew three: docs/
+         * FASE8_FX_AUDIT_2026-12-20.md named this as the one FX candidate that costs **0 B of code** (the same loop, one
+         * more turn), and it was left out when the module had 32 B free. The module has 2 B free now and this spends
+         * none: the bound changes 3 -> 4 and the body is untouched. No cap, floor or reserve moves. The frames are
+         * drawn smaller and smaller (26, 21, 16, 11 px) so the fourth sits inside the third without touching it. */
+        for (i = 0; i < 4; i++) {
             q = 26 - i * 5;
             int32_t heat = clamp(120 + i * 26 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 12u >> 8),
                                  40, 240);              /* (v3.3.23) the same ramp as the badge above */

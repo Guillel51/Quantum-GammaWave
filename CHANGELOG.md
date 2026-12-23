@@ -1,3 +1,14 @@
+## v3.5.42 — el cuarto anillo del túnel de DELAY 3, sin gastar un byte
+
+El comentario de `graph_echo` decía "cuatro frames cerrándose" y el `for` dibujaba tres. `docs/FASE8_FX_AUDIT_2026-12-20.md`
+lo tenía listado como el único candidato FX que cuesta **0 B de código** — el mismo loop, una vuelta más — y quedó afuera
+cuando el módulo tenía 32 B libres. Ahora tiene 2 B libres y esto no gasta ninguno: cambia el tope `3 → 4` y el cuerpo
+queda igual. Los marcos son 26, 21, 16 y 11 px, así que el cuarto entra dentro del tercero sin tocarlo, y el panel llega
+hasta `PANEL_X0 + PANEL_W - 16`. Ningún tope, piso ni reserva se movió.
+
+Los píxeles del túnel cambian en las páginas DELAY 3: la línea base de píxeles se rebasa con la lista que da el corredor,
+no con una corrida local (el sombreado no coincide con el del corredor).
+
 ## v3.5.41 — la ventana de RAMTEXT mide el bloque de RAM que realmente tiene
 
 El build de destino de v3.5.39 dio `RAM code headroom 1020 B < 1024 B`: guardar el SP interrumpido (`usp`) en el bloque
