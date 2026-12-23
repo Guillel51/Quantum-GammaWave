@@ -745,24 +745,6 @@ static void tech_master_eq(void)
         cv_text_r(gx0 - 3, mid_y - 28, &AF_S, "+12", T_DIM, T_BG);
         cv_text_r(gx0 - 3, mid_y - 6, &AF_S, "0", T_DIM, T_BG);
         cv_text_r(gx0 - 3, mid_y + 16, &AF_S, "-12", T_DIM, T_BG);
-        /* (7.3) THE FLOOR UNDER THE CURVE: the console's four-band ramp (ui_fxb.c fxb_grad) between the response and
-         * the plot's floor, so a boost has a body and a cut reads as a depth. Drawn before the energy bars and the
-         * curve, so both keep their contrast; two columns a step, mixed once per band. */
-        {   /* (1.2.6) THE MAIN SCREEN'S GRADIENT, UNDER THE CURVE. The fill used to be six staggered slabs mixed
-             * from T_BG towards the theme and the accent: a local blend that restarted under every column, so the
-             * body read as texture instead of as light -- the same defect the owner reported on FX's first page.
-             * It is the ground the console's graphs are drawn on now (HOME's views, hv_grad; FX > BUSES' blocks,
-             * fxb_grad: ux_ground_rows, solid, panel 22..62 % and accent 10..45 % from the top of the plot to its
-             * floor), resolved by ABSOLUTE row through the clip, so one height is one colour in every column and
-             * the fill is the page's own gradient showing through. Solid rows: one fill per colour the palette has,
-             * not one per pixel. */
-            for (i = 0; i <= gw; i += 2) {
-                int32_t y2 = eq_y_at(i, gw, mid_y, gtop, gbot);
-                if (y2 + 1 >= gbot)
-                    continue;
-                ux_ground_rows(gx0 + i, gtop, 2, gbot - gtop, 22, 62, 10, 45, y2 + 1, gbot, 100);
-            }
-        }
         /* (FASE 3, 2026-12-23) THE 28-BAND ENERGY BACKDROP IS GONE. It was the scope's spectrum, 28 bars painted
          * under the response with the comment's own admission that it is "not a measurement of the EQ": a second
          * signal drawn behind a filter curve, and the one part of the page nothing on the page is about. Its bytes
@@ -778,18 +760,13 @@ static void tech_master_eq(void)
              * steps whose strength follows the row's own place in the plot, so the body brightens towards the
              * 0 dB line the way the console's grounds brighten towards their floor (HOME's views, hv_grad). The
              * colours stay the ones that say what the shape does -- theme for a lift, accent for a cut. */
-            {
-                int up = y < mid_y, dn = y > mid_y;   /* clamped y keeps the sign of db on this plot */
-                if (up || dn) {
-                    int32_t k3, span3 = up ? mid_y - y : y - mid_y, ya = up ? y : mid_y;
-                    uint16_t col = up ? T_THEME : T_ACCENT;
-                    for (k3 = 0; k3 < 3; k3++) {
-                        int32_t a3 = ya + span3 * k3 / 3, b3 = ya + span3 * (k3 + 1) / 3;
-                        int32_t fr = (b3 - gtop) * 100 / (gbot - gtop);
-                        if (b3 > a3)
-                            cv_rect(gx0 + i, a3, 1, b3 - a3, bg_tint( col, 18 + fr * 27 / 100));
-                    }
-                }
+            {   /* (v3.5.53) THE BODY IS ONE RULE, NOT A THREE-STEP GRADIENT AND A SECOND PASS BENEATH IT. The lift or
+                 * the cut is still filled from the curve to 0 dB in its own colour -- theme up, accent down -- so the
+                 * shape still reads at a glance; what went is the staged shading inside it and the ground pass that
+                 * redrew the same rows underneath. */
+                int32_t ya = y < mid_y ? y : mid_y, yb = y < mid_y ? mid_y : y;
+                if (yb > ya)
+                    cv_rect(gx0 + i, ya, 1, yb - ya, bg_tint(y < mid_y ? T_THEME : T_ACCENT, 40));
             }
             if (i) {
                 int32_t pct = clamp(45 + (mid_y - y) * 4, 0, 100);

@@ -179,20 +179,34 @@ static void crash_page(const fm1_crash_t *c)
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
+    char *d;
     uint32_t i;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
     /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
      * ate it: 38 B of ink nobody saw. The rows say what the page is. */
     cr_y = 28u;                                      /* (the rows page 1 starts at) */
-    for (i = 0; i < 4u; i++) {                       /* etm[0..3], the branch trace, in the record's own order */
-        af(b, "TR ", c->etm[i], CR_HEX);
+    for (i = 0; i < 4u; i += 2u) {                   /* (v3.5.53) two words a row: four rows of ink became two */
+        d = af(b, "TR ", c->etm[i], CR_HEX);
+        af(d, " ", c->etm[i + 1u], CR_HEX);
         crl(b);
     }
-    /* (v3.5.51) THE CRUMBS ARE NOT PAID FOR YET. Measured on the target build with the row in (runs 51352672954
-     * and 51356029889): `graph (the pages)` 117 102 and `voice + mod` 15 422, both over their caps, for a row that
-     * costs 158 B and a window with 18. The names are already one table (cr_evt_short) and this page's title is
-     * gone (38 B, ink the panel ate); the row itself needs a real cut in this module, and nothing is published
-     * over a cap to get it. */
+    {   /* (v3.5.53) THE CRUMBS: four codes from the same ring and the same table `crash` prints (console.c), so a
+         * photo and a log cannot disagree. `EV` is the run that is going; `EVL` the one that ended, read from the
+         * .noinit copy exactly as the console reads it. A code this build does not know reads `---`. */
+        int past = dbg_evt_n == 0u && dbg_evt_last_n() != 0u;
+        const uint8_t *ring = past ? dbg_evt_past : dbg_evt_ring;
+        uint32_t n = past ? dbg_evt_last_n() : dbg_evt_n;
+        d = ap(b, past ? "EVL " : "EV  ");
+        for (i = 0; i < 4u; i++) {
+            uint32_t q = n >= 4u ? n - 4u + i : i;
+            d = ap(d, cr_evt_short(ring[q & 7u]));
+            *d++ = ' ';
+        }
+        crl(b);
+    }
+    d = af(b, "UP  ", c->uptime_ms, CR_DEC);         /* how long the run lasted, and the flags at the fault */
+    af(d, "ms PSR ", c->psr, CR_HEX);
+    crl(b);
 }
 /* (v3.5.47) THE REPORT AS IT IS SHOWN: page 1, its hold, page 2, and the reset the caller does. The save is one
  * call in main.c where the page was, so `core + unattributed` (30 B free) pays nothing for the second page, and the
