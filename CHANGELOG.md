@@ -19,6 +19,14 @@ Pruebas: `tests/boot_order_test.py` (el armado, el feed en el loop y la aritmét
 ventana de `fm1_sys.h`). Informe: `docs/FASE2_IDLE_WATCHDOG_2026-12-23.md`. Clase de evidencia: fuentes y
 constantes (HOST) más el build AC791N para los bytes. Sin unidad física.
 
+**Y el portón de XIP, que estaba rojo desde v3.5.39.** `tests/xip_gate.py` no permite que una sección crezca contra
+`tests/xip_snapshot.json`, y esta fase creció en tres: `.noinit` +4 B (la palabra `usp` del registro, v3.5.39),
+`.ram_text` +20 B (el contador de interrupciones seguro, v3.5.40) y `.text` +164 B (la clase del SP en el tail, el
+texto de los flags y el feed del arranque). Ningún tope se tocó: el snapshot se reescribió desde el ELF del build de
+destino que ya había pasado todo, como manda la regla de la herramienta. XIP 580 080 de 584 306 B, **4 226 B libres**,
+reserva y piso intactos, `.text` +0 contra el snapshot nuevo. Ese rojo es el que tenía `host tests` en rojo desde
+v3.5.39 y el que retrasó los paquetes.
+
 ## v3.5.43 — la próxima foto dice de qué clase fue el SP (FASE 2)
 
 Los dos casos abiertos (`draw_graph`, `isr_timer5`) traían `sp` en el tope del stack de supervisor. Leído el árbol
