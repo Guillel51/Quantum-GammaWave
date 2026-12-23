@@ -53,8 +53,11 @@ def main():
     evt = body(src, "cr_evt_line")
     if not evt:
         bad.append("ui_dxb_crash.c no longer builds the breadcrumb row (cr_evt_line)")
-    elif "dbg_evt_ring" not in evt or "dbg_evt_past" not in evt or "cr_evt_short" not in evt:
-        bad.append("the breadcrumb row no longer reads the console's own ring (dbg_evt_ring/dbg_evt_past, cr_evt_short)")
+    elif "cr_evt_short" not in evt:
+        bad.append("the breadcrumb row no longer names the codes through cr_evt_short")
+    # the ring is chosen at the call: it must be the console's own (live, else .noinit's copy)
+    if "dbg_evt_ring" not in p2 or "dbg_evt_past" not in p2:
+        bad.append("page 2 no longer reads the console's own ring (dbg_evt_ring/dbg_evt_past)")
     if "c->uptime_ms" not in p2:
         bad.append("page 2 no longer prints the uptime")
     if "crash_page2(c)" not in show:
