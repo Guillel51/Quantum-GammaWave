@@ -1,12 +1,12 @@
 {
   "artifacts": {
+    "felucca-3.5.52.fwsc": {
+      "bytes": 610571,
+      "sha256": "dcca322cdcd5d4561cade2e62b8446822b9bd1ed5be02577e6a0e744cfbee80f"
+    },
     "felucca.bin": {
       "bytes": 580544,
       "sha256": "55c78f4127ba34db81557d6e89519732e85c932cec910ec6a3322d7d60207ee0"
-    },
-    "felucca.fwsc": {
-      "bytes": 610571,
-      "sha256": "dcca322cdcd5d4561cade2e62b8446822b9bd1ed5be02577e6a0e744cfbee80f"
     },
     "loader/ota.bin": {
       "bytes": 7415,
@@ -24,7 +24,7 @@
       "register access: hal/ only (src/, loader/ clean)"
     ]
   },
-  "commit": "e20dd95846675b62baada2bce854a6dce772618d",
+  "commit": "7d75e0b8cc667d7183db29f9a65c5a8c144074bc",
   "config": {
     "FELUCCA_CDC": "default",
     "FELUCCA_CDC_DEFAULT": "default",
@@ -45,13 +45,13 @@
   },
   "dirty": [],
   "emulator": {
-    "commit": "e20dd9584667",
+    "commit": "7d75e0b8cc66",
     "version": "v3.5.52",
     "wasm_bytes": 1471097,
     "wasm_sha256": "e22a6438a3b8ac40959223a93fe23cbb38baa60f6f79719361cfe971f8802de7"
   },
   "identity": "FM-1_965",
-  "package": "felucca.fwsc",
+  "package": "felucca-3.5.52.fwsc",
   "schema": "qg1-build-1",
   "sdk": {
     "commit": "unknown",
