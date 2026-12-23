@@ -1,3 +1,11 @@
+## v3.5.37 — el renglon `EMU`/`DBG` cuesta dos llamadas en vez de cuatro, y el modulo vuelve bajo su tope
+
+El build de destino de v3.5.36 dio `graph (the pages)` en **117 006 / 117 000 B**: la fila nueva armaba el bufer a mano
+(`ap` + `apx` dos veces, cuatro llamadas) y eso dejaba el modulo 6 B sobre su tope. Ahora la escribe el mismo escritor
+que el resto de la pagina (`af`, dos llamadas). `reach` no cambia con esto: 9 268 B de layout, 9 208 B con la fila,
+piso 8 192. El paquete de v3.5.36 ya se habia publicado, asi que este parche es el que deja el arbol bajo el cap.
+
+
 ## v3.5.36 — `reach` se re-balancea en `app.ld` (+1 024 B), y con eso entra la fila `EMU`/`DBG`
 
 Cuatro versiones seguidas recortaron decenas de bytes de codigo XIP para no bajar el piso de `reach`. El piso estaba

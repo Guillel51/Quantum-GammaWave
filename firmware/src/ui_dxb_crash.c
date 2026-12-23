@@ -126,7 +126,9 @@ static void crash_page(const fm1_crash_t *c)
          * record, so this row costs two writes and no new state, and the next photo can be decoded against fm1_irq.h
          * by hand. It is the eleventh row, inside the 7..12 the bounds test allows. It fits because app.ld moved
          * RAMTEXT's start up 1 024 B: reach went 8 244 -> 9 268 before this row and 9 212 after it, floor 8 192. */
-        d = ap(b, "EMU "); d = apx(d, c->emu); d = ap(d, " DBG "); d = apx(d, c->dbg);
+        d = af(b, "EMU ", c->emu, CR_HEX); af(d, " DBG ", c->dbg, CR_HEX);   /* (v3.5.37) two call sites, not four:
+                                                       * the v3.5.36 row built the buffer by hand, and the target build
+                                                       * put the module 6 B over its cap (117006 of 117000) */
         crl(b, y); y += 18u;                          /* the row takes its own line: without the step the last
                                                        * line below drew on top of it and the photo showed ten rows */
     }
