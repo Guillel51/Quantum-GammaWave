@@ -100,7 +100,9 @@ def main():
     body = re.search(r"static void crash_page\(.*?\n\}", crash_c, re.S)
     # (2026-12-22) the row writer advances y itself, so the call reads `crl(b, &y)`. Both spellings count: the bound
     # is about how many rows the page can carry, not about how the step is written.
-    rows = len(re.findall(r"crl\(b, &?y\)", body.group(0))) if body else 0
+    # (v3.5.45) the row writer keeps the cursor itself: the call is `crl(b)` and the step is inside it, which is what
+    # removed nine argument moves and ten `y += 18u` from the tightest page. All three spellings count.
+    rows = len(re.findall(r"crl\(b(?:, &?y)?\)", body.group(0))) if body else 0
     if rows < 7 or rows > 12:
         print("crash stability: crash_page row count %d outside 7..12" % rows)
         bad += 1

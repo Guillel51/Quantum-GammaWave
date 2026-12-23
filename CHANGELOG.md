@@ -1,3 +1,13 @@
+## v3.5.45 — la página de fallo adelgaza: un cursor de renglón en vez de once argumentos
+
+El recorte, concreto: `ui_dxb_crash.c` repetía once veces `crl(b, y); y += 18u;` — once movimientos de argumento
+hacia una llamada fuera de línea y diez pasos en el sitio de llamada, en el módulo que el build de v3.5.44 midió en
+**116 974 / 117 000 B (+26 libres)**.
+
+Ahora el cursor vive en `cr_y` (una palabra de `.bss`) y `crl(b)` lo avanza. Los renglones caen en 28, 46, 64… igual
+que antes: la página renderizada es **idéntica píxel a píxel** a la de v3.5.43 (comparada en HOST con `PIL`,
+`identical`), y el fixture del barrido de píxeles no cambia. Ningún tope ni piso se movió.
+
 ## v3.5.44 — el arranque ya no puede cruzar la ventana del watchdog (FASE 2, idle)
 
 El watchdog se arma con `fm1_wdt_arm(0x0D)` — **8 s**, modo reset — como primera cosa del arranque, y el único feed

@@ -49,10 +49,18 @@ static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
  * materialisation of those constants in `core + unattributed`, the module with the least room.
  * noinline on purpose: this is the crash page, drawn before a reset, so a call costs nothing and the shared body
  * is what buys the bytes (measured in the target build, not on the host). */
-static void crl(char *b, uint32_t y) __attribute__((noinline));
-static void crl(char *b, uint32_t y)
+/* (v3.5.45) THE ROW CURSOR, AND WHY IT IS A VARIABLE AND NOT AN ARGUMENT. Every row of this page did the same two
+ * things: `crl(b, y); y += 18u;`. Eleven of them meant eleven argument moves into an out-of-line call and ten
+ * `y += 18u` at the call sites, in the module the report measured at 116 974 of 117 000 B (+26 free). The cursor is
+ * one .bss word now, `crl` advances it, and a call site is `crl(b)`. The rows land at 28, 46, 64... exactly as before
+ * (that is what the render sweep's crash frame and the page-bounds test check, not a claim here), and the page draws
+ * the same eleven lines. `crash_page` resets it, so a second draw starts at the top. */
+static uint32_t cr_y;
+static void crl(char *b) __attribute__((noinline));
+static void crl(char *b)
 {
-    draw_text_line(0, y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+    draw_text_line(0, cr_y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+    cr_y += 18u;
 }
 /* (2026-12-13) ONE PAGE, NOT TWO. The second page (BRANCH TRACE: the four ETM windows, PC/RETS, PAGE/HOME,
  * PSR/ICFG and the last four breadcrumbs) is gone. `core + unattributed` keeps 80 B of its cap and this is the
@@ -65,7 +73,6 @@ static void crash_page(const fm1_crash_t *c)
     char b[64];
     char *d;
     uint32_t kind;
-    uint32_t y = 6u;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
     /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
      * any ELF: the addresses fell between instructions of the one CI built, so the firmware on the unit was not that
@@ -74,15 +81,15 @@ static void crash_page(const fm1_crash_t *c)
      * `crash` on the console prints the same title. */
     d = ap(b, "CRASH " FELUCCA_VERSION);
     draw_text_line(0, 4, 240, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 1);
-    y = 28u;
+    cr_y = 28u;
     {
         /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page
          * has one line here and the console says the same word. */
         kind = cr_kind(c);                            /* read once: the hang row below asks the same question */
         d = ap(b, "CAUSE "); ap(d, cr_kind_name(kind));
-        crl(b, y); y += 18u;
+        crl(b);
         d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
-        crl(b, y); y += 18u;
+        crl(b);
         /* (v3.5.18) the step by name: a number that is 1, 2 or 9 for a whole frame names nothing to the owner
          * reading a photo of this screen */
         d = af(b, "CORE ", cr_core(c), CR_DEC); d = ap(d, " "); ap(d, cr_stage_name(c->stage));
@@ -90,39 +97,39 @@ static void crash_page(const fm1_crash_t *c)
             uint32_t pv = cr_page_ok(c->page, (uint32_t)(sizeof PAGES / sizeof PAGES[0]));
             d = ap(d, "  PAGE "); d = crid(d, pv);
         }
-        crl(b, y); y += 18u;
+        crl(b);
         /* (v3.5.18) A HANG SAYS WHO STOPPED. On a fault the line above names the step and this one is skipped: a
          * fault has a PC and a cause, a hang has neither and needs the two heartbeats to be read at all. */
         if (kind == CR_K_HANG) {
             d = af(b, "LOOP ", c->etm[0], CR_DEC);
             d = af(d, "ms AUD+", cr_hang_audio_after(c->etm[1], c->etm[2]), CR_DEC);
             d = ap(d, c->etm[3] ? " IN ISR" : "");
-            crl(b, y); y += 18u;
+            crl(b);
         }
         d = af(b, "PC   ", cr_pc_norm(c->pc), CR_HEX);   /* (v3.5.6) the flag bit reads as the address it came from */ d = ap(d, " "); ap(d, cr_pc_region(c->pc));
-        crl(b, y); y += 18u;
+        crl(b);
         af(b, "RETS ", c->rets, CR_HEX);
-        crl(b, y); y += 18u;
+        crl(b);
         /* (FASE 1b) THE INTERRUPTED CODE'S SP, not the handler's frame base: the record keeps both, the page shows the
          * one that can be compared with the trace. 0x01C7BFFC (the handler) is no longer printed as if it were the
          * fault's stack. Same call, no new bytes. */
         af(b, "SP   ", c->usp, CR_HEX);
-        crl(b, y); y += 18u;
+        crl(b);
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
         d = af(b, "ID ", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
-        crl(b, y); y += 18u;
+        crl(b);
         d = af(b, "STK ", c->stk_used, CR_DEC);
         d = ap(d, " ENG "); d = crid(d, cr_eng_ok(cr_ic_eng(c->icfg)));
         d = af(d, " AUD ", cr_ic_lost(c->icfg), CR_DEC);
-        crl(b, y); y += 18u;
+        crl(b);
         /* (v3.5.11) WHICH DRAWING WAS RUNNING. PAGE alone could not answer it: the restored project's page was 68
          * and the fault landed inside the graph, with nothing to say which entry of the dispatch table had been
          * taken. GR is that entry, H the height it was handed (px) and L the strip mode; one word, written by
          * draw_graph where it branches (fm1_dbg_gx in audio.c). */
         d = ap(b, "GR   "); d = crid(d, cr_gx_id(c->gx));
         d = af(d, " H ", cr_gx_h(c->gx), CR_DEC); d = af(d, " L ", cr_gx_kind(c->gx), CR_DEC);
-        crl(b, y); y += 18u;
+        crl(b);
         /* (v3.5.36) THE TWO RAW WORDS THE CAUSE IS DERIVED FROM. `CAUSE` is the name cr_kind() built out of the debug
          * unit's words, and that derived name is exactly what open fault #113 could not check from a photo: the report
          * said "PC OUT OF RANGE" while the record's own bits were never on screen. Both words are already in the
@@ -132,7 +139,7 @@ static void crash_page(const fm1_crash_t *c)
         d = af(b, "EMU ", c->emu, CR_HEX); af(d, " DBG ", c->dbg, CR_HEX);   /* (v3.5.37) two call sites, not four:
                                                        * the v3.5.36 row built the buffer by hand, and the target build
                                                        * put the module 6 B over its cap (117006 of 117000) */
-        crl(b, y); y += 18u;                          /* the row takes its own line: without the step the last
+        crl(b);                          /* the row takes its own line: without the step the last
                                                        * line below drew on top of it and the photo showed ten rows */
     }
     /* (FASE 1 2026-12-22) THE REST OF THE PACKED DIAGNOSTIC. Three of its six fields were written by fm1_dbg_pack() and
@@ -156,7 +163,7 @@ static void crash_page(const fm1_crash_t *c)
          * it was before the feature. What it says does not change, and one false claim it used to make is gone: the old
          * chain prefixed 2ND whenever the SP flag was set, even with no second fault. */
         d = ap(d, fm1_crash_flag_text(c->nested));
-        crl(b, y);
+        crl(b);
     }
 }
 
