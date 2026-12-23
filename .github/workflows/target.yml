@@ -267,7 +267,12 @@ jobs:
             --allow-growth "engines=858" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=1024 \
-            --allow-growth "storage + ota=8"
+            --allow-growth "storage + ota=16"
+          # (FASE 3 2026-12-23) "storage + ota" 8 -> 16: la pantalla FAILED de UPDATE deja de ser un fm1_delay_ms(1500)
+          # sin alimentar y pasa a 15 pasos de 100 ms con fm1_wdt_feed() en cada uno (ota_hw.c). Medido en el build de
+          # este commit: 19 506 -> 19 514 B, tope 19 600 sin tocar, 86 B de margen. El cambio del anillo de consola
+          # (console.c) no costo bytes: `usb + midi` sigue en 4 142 / 4 204. El baseline guarda el ultimo numero
+          # declarado, por eso se escribe 16 y no 8 otra vez.
           # (v3.5.46) "storage + ota" +8 B: los tres feeds del watchdog que entran en el camino de flash (uno antes de
           # la lectura de st_load, uno antes del borrado y uno por página programada). Medido en el build de este commit:
           # 19 498 -> 19 506 B, con 94 B de margen bajo el tope. Se declara aquí y no se mueve ningún tope: el resto de
