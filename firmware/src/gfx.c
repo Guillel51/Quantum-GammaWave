@@ -1110,7 +1110,7 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     for (j = 0; j < r; j++)
         for (i = 0; i < r; i++) {
             uint32_t a = rr_cov(r, i, j);
-            uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u / 16u));
+            uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u >> 4));   /* (FASE 1) / 16 of an unsigned product: a shift, not a divide */
             cv_pset(x + i, y + j, px);
             cv_pset(x + w - 1 - i, y + j, px);
             cv_pset(x + i, y + h - 1 - j, px);

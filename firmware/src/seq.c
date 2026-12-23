@@ -434,9 +434,10 @@ static void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
         n = len;
         for (i = 0; i < amt && n > 1u; i++) {
             uint32_t k;
-            for (k = 0; k < (n + 1u) / 2u; k++)
+            /* (FASE 1) an unsigned half is a shift: this ran a divide a step, and the pi32v2 divide is a call */
+            for (k = 0; k < ((n + 1u) >> 1u); k++)
                 st[k] = st[k * 2u];
-            n = (n + 1u) / 2u;
+            n = (n + 1u) >> 1u;
         }
         for (i = n; i < len; i++)
             memset(&st[i], 0, sizeof st[i]);
@@ -454,7 +455,7 @@ static void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
         break;
     }
     case SQOP_REV:
-        for (i = 0; i < len / 2u; i++) {
+        for (i = 0; i < (len >> 1u); i++) {
             step_t s = st[i];
             st[i] = st[len - 1u - i];
             st[len - 1u - i] = s;
@@ -673,11 +674,11 @@ static uint32_t arp_step_index(uint32_t m, uint32_t i, uint32_t len)
         k = i % len;
         if (m == AM_DIVG)
             k = len - 1u - k;
-        return (k & 1u) ? len - 1u - k / 2u : k / 2u;
+        return (k & 1u) ? len - 1u - (k >> 1u) : k >> 1u;   /* (FASE 1) unsigned halves, no divide a step */
     case AM_PINKY:
-        return len < 2u ? 0u : (k & 1u) ? len - 1u : k / 2u;
+        return len < 2u ? 0u : (k & 1u) ? len - 1u : k >> 1u;
     case AM_THUMB:
-        return len < 2u ? 0u : (k & 1u) ? 1u + k / 2u : 0u;
+        return len < 2u ? 0u : (k & 1u) ? 1u + (k >> 1u) : 0u;
     case AM_PEDAL: {                             /* (ETAPA 5) a pedal point: the lowest note held lands on every
                                                   * downbeat of four, the three steps between them climb the rest */
         uint32_t q = i & 3u, g = i >> 2;          /* (no recursive call: the compiler must keep flattening

@@ -1732,7 +1732,7 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
      * frame. The band and its dust now start at 5 and stop at 234, one pixel inside the chamfer, and nothing of
      * the sky is drawn outside the plate it belongs to. */
     for (x = 5; x < 234; x += 2) {                    /* the band: two px wide, thicker at the bulge */
-        int32_t y = 160 - (x * 118) / 236 + sway;
+        int32_t y = 160 - (x >> 1) + sway;          /* (FASE 1) (x * 118) / 236 IS x / 2: a divide a column */
         int32_t d = x > 112 ? x - 112 : 112 - x;
         if (y + 5 < top || y - 5 >= bot)                /* the column's pixels all outside this pass's band */
             continue;
@@ -1786,7 +1786,7 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
             int32_t sp = 1 + (int32_t)((h >> 9) % 3u);
             int32_t dy = (int32_t)((h >> 13) % 9u) - 4;
             int32_t px = 5 + (bx + (int32_t)((fm1_ms / 16u) * (uint32_t)sp / 30u)) % 229;
-            int32_t py = 160 - (px * 118) / 236 + sway + dy;
+            int32_t py = 160 - (px >> 1) + sway + dy;   /* (FASE 1) the band's slope, the same half without a divide */
             int32_t d = px > 112 ? px - 112 : 112 - px;
             int32_t to = 20 + (int32_t)((h >> 19) % 30u) + (d < 90 ? (90 - d) / 6 : 0);
             cv_pset(px, py, bg_tone_mix(page, bg_col(120 + (int32_t)((h >> 7) % 60u)), to));
@@ -1802,7 +1802,7 @@ static __attribute__((noinline)) void gw_viz_milky(uint16_t page, int32_t g, int
      * well as a line. Nine psets each, on the band's own y at that x. */
     for (j = 0; j < 3; j++) {
         static const uint8_t NX[3] = {58, 118, 186};
-        int32_t nx = NX[j], ny = 160 - (nx * 118) / 236 + sway + (j == 1 ? -4 : 3), k;
+        int32_t nx = NX[j], ny = 160 - (nx >> 1) + sway + (j == 1 ? -4 : 3), k;
         for (k = 0; k < 3; k++) {
             cv_pset(nx - 2 + k, ny, bg_tone_mix(page, bg_col(170), 30 + k * 8));
             cv_pset(nx - 1 + k, ny - 1, bg_tone_mix(page, bg_col(120), 22 + k * 6));

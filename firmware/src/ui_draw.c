@@ -1709,7 +1709,7 @@ static __attribute__((noinline)) void draw_columns(void)
             continue;
         }
         if (pg->id[c] == G_INFO && pg->scope == SC_GLOBAL) {
-            fmt_int(val, (int32_t)(song.cpu_q8 * 100u / 256u));
+            fmt_int(val, (int32_t)(song.cpu_q8 * 100u >> 8));   /* (FASE 1) / 256 of an unsigned product: a shift */
             unit = "%";
         } else {
             param_format(d, *vp, val, &unit);
@@ -2020,7 +2020,7 @@ static void splash_sig(uint32_t prog, uint32_t ms)
      * 3 px to 18 as the boot completes -- the protagonist of the screen, the same body HOME draws --
      * and its ring turns. Behind it, the light of the star it will be. */
 {
-    int32_t pr = 3 + (int32_t)(prog * 15u / 256u), px = 120, py = 84;
+    int32_t pr = 3 + (int32_t)((prog * 15u) >> 8), px = 120, py = 84;
     int32_t an = (int32_t)(drv * 6u) & 0xFFFF, k, j;
     /* (FASE 3) Two rings were drawn here before the body and then hidden behind it -- a 32-segment ring at pr+5..9
      * and an eight-point glow orbit, both with C99 // comments, the only ones in this file. The body's own glow
@@ -2089,7 +2089,7 @@ static void splash_sig(uint32_t prog, uint32_t ms)
      * and the playhead on its leading edge. It is the one thing that says how far the start has got. */
     cv_rect(12, 112, 216, 1, ux_mix(card, T_LINE, 90));
     for (i = 0; i < (int32_t)SPL_BARS; i++) {
-        int32_t grow = 8 + (int32_t)(prog * 9u / 256u);
+        int32_t grow = 8 + (int32_t)((prog * 9u) >> 8);
         int32_t h = 2 + SPL_BAR[i] * grow / 70;
         int32_t bx = 13 + i * 13;
         uint16_t bc = mono ? (i < lit ? T_TEXT : T_DIM)
@@ -2097,7 +2097,7 @@ static void splash_sig(uint32_t prog, uint32_t ms)
         gw_bevel(bx, 111 - h, 9, h, bc, ux_mix(bc, T_TEXT, 40), ux_mix(bc, T_BG, 45));
     }
     if (prog < 256u)
-        gw_disc(13 + (int32_t)(prog * 196u / 256u), 116, 2, mono ? T_TEXT : T_ACCENT);
+        gw_disc(13 + (int32_t)((prog * 196u) >> 8), 116, 2, mono ? T_TEXT : T_ACCENT);
     else {   /* (FASE 5) the rail's light keeps running once the panel has finished writing */
         int32_t rp = (int32_t)(live % 780u);
         if (rp < 320) {
