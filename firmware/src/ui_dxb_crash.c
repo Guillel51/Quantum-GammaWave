@@ -196,14 +196,8 @@ static void crash_page2(const fm1_crash_t *c)
          * engine, which FX model and which screen were asked before the fault. Same ring and same reader as the
          * console (core.h dbg_evt_past, dbg_evt_last_n), so the page and the log cannot disagree; the live ring is
          * read when it has something, which is the fault path, and .noinit's copy after a reset. */
-        uint32_t n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n(), k;
-        const uint8_t *ring = dbg_evt_n ? dbg_evt_ring : dbg_evt_past;
         d = ap(b, "EV ");
-        for (k = 0; k < 4u; k++) {
-            uint32_t q = n >= 4u ? n - 4u + k : k;
-            d = ap(d, n ? cr_evt_short(ring[q & 7u]) : "---");
-            d = ap(d, " ");
-        }
+        fm1_crash_evt_line(d);
         crl(b);
     }
     {   /* (FASE 1 2026-12-23) HOW LONG THE RUN LASTED AND THE FLAGS AT THE FAULT. Both words are already in the
