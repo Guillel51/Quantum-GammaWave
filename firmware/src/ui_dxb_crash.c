@@ -147,7 +147,9 @@ static void crash_page(const fm1_crash_t *c)
         /* (FASE 1 2026-12-23) AND WHETHER THE CAPTURE FINISHED. Without FULL the words the XIP tail writes are the
          * previous incident's or zero, so the page has to say it instead of printing them as this one's. The string
          * lives after _ecode; the compare is one test and the module had 14 B when this was written. */
-        d = ap(d, cr_sp_bad(c) ? " 2ND SP!" : cr_nested(c) ? " 2ND" : cr_full(c) ? "" : " PART");
+        {   uint32_t nb = c->nested;             /* one load, three bit tests: the three helpers cost more inlined */
+            d = ap(d, (nb & FM1_CR_SP) ? " 2ND SP!" : (nb & FM1_CR_NESTED) ? " 2ND" : (nb & FM1_CR_FULL) ? "" : " PART");
+        }
         crl(b, y);
     }
 }

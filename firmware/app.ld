@@ -66,7 +66,12 @@ MEMORY
      * the fault page's new row is written. The dead gap below (0x01C70000..0x01C75084, 20 612 B, no region) cannot
      * buy reach: moving the start down moves it away from XIP, which is what reach measures. build.py's RAMTEXT
      * headroom floor moves with this (2 048 -> 1 024) and target.yml declares the 1 024 B of margin this spends. */
-    RAMTEXT (rwx): ORIGIN = 0x01C75484, LENGTH = 0x137C   /* (v3.5.7) up 32 B and 32 B off the length, so the window
+    /* (v3.5.38) 16 B MORE FOR THE MINIMAL SET. The RAM block of the fault path gained two stores in Phase 1 (the flags
+     * cleared before the magic, and the reset cause, both of which used to live only in the XIP tail) and .ram_text
+     * went 3 964 -> 3 980 B, which left the headroom 16 B under the 1 024 B floor. The start takes them from the same
+     * reserve the reserve was made of: length gives up exactly what the start gains, the window's end and the guard
+     * band at 0x01C76800 do not move, the floor stays 1 024 and `reach` gains the same 16 B (9 208 -> 9 224). */
+    RAMTEXT (rwx): ORIGIN = 0x01C75494, LENGTH = 0x136C   /* (v3.5.7) up 32 B and 32 B off the length, so the window
                                                            * ends where it ended (0x01C76800) and `reach` gains the
                                                            * 32 B: the target build of 9a224d4e measured 8 176 of
                                                            * 8 192, 16 B short, with .ram_text at 3 484 of 5 788,

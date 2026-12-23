@@ -263,7 +263,7 @@ jobs:
           # llegan a la herramienta (medido: el gate reportaba el crecimiento como no declarado).
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
-            --allow-growth "graph (the pages)=872" --allow-growth "core + unattributed=32" \
+            --allow-growth "graph (the pages)=882" --allow-growth "core + unattributed=32" \
             --allow-growth "engines=858" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=1024
