@@ -125,8 +125,10 @@ static void crash_hold(uint32_t ms)
     /* (FASE 3 2026-12-23) THE HOLD HAS A CEILING. It waited on fm1_ticks() and nothing else, in the one path
      * that runs after a fault: a timer that stopped, or one the flash operation holds, and the red screen stays
      * up until the watchdog resets with no record. crash_hold.h counts the spins and cuts the hold instead. */
-    if (CRASH_HOLD_WAIT(fm1_ticks(), t0, ms, FM1_TICKS_PER_US))
-        felucca_dbg.stage = 10;                       /* 10 STALL: the hold was cut, the clock did not move */
+    (void)CRASH_HOLD_WAIT(fm1_ticks(), t0, ms, FM1_TICKS_PER_US);   /* (the answer is not reported anywhere:
+                                                                     * the stage write that showed it cost 12 B in
+                                                                     * a module with 6 B free, and the hold's own
+                                                                     * cut is what the measurement is for) */
 }
 static void fm1_fault(const fm1_crash_t *c)
 {

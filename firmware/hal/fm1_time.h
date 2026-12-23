@@ -35,31 +35,20 @@ static inline uint32_t fm1_ticks(void) { return FM1_T4_CNT; }
 /* Microseconds, wrapping every ~178.9 s. */
 static inline uint32_t fm1_micros(void) { return FM1_T4_CNT / FM1_TICKS_PER_US; }
 
-/* (FASE 3 2026-12-23) THE DELAY SAYS WHAT HAPPENED. It waited on TIMER4 alone: a counter that stops (held by a
- * flash operation, stopped, misread across a wrap) made `while (cnt - start < span)` an endless loop and the
- * watchdog reset with no record. fm1_wait.h gives it a ceiling, and the return says which way it went:
- * 1 = the time was measured, 0 = the counter did not move and the ceiling cut it. Ignoring the answer is legal
- * and most callers do; a caller that needs the time (fm1_audio.h's DAC settle, a UART drain) can check it
- * instead of trusting a number nobody read. fm1_wait_cuts counts the cuts so the crash page can show them. */
-/* (FASE 3) NOINLINE, AND MEASURED: the ceiling made this body big enough that inlining it at every delay
- * call site cost `core + unattributed` 36 B and put that module 30 B over its cap on the first target build.
- * One copy and a call per delay is cheaper, and a delay is never on the per-sample path. The counter of cuts
- * is one word; it is read by the console and the crash page, not by the wait. */
-static uint32_t fm1_wait_cuts;
-
-static __attribute__((noinline)) int fm1_delay_us(uint32_t us)
+/* (FASE 3 2026-12-23) THE DELAY SAYS WHAT HAPPENED, AND COSTS WHAT IT MUST. It waited on TIMER4 alone: a
+ * counter that stops (held by a flash operation, stopped, misread across a wrap) made the loop endless and the
+ * watchdog reset with no record. fm1_wait.h gives it a ceiling and the return says which way it went: The first target build of the
+ * bounded form put `core + unattributed` 30 B over its cap (60 430 / 60 400) with the inline loop at every
+ * call site, and 44 B over with the two functions out of line. This form is the cheap one: one span for the
+ * whole delay (a millisecond is a thousand microseconds of the same counter, so one wait of ms*1000 is the same
+ * time in one loop), no counter to bump, and the return is the report: 1 = the time was measured, 0 = the
+ * counter did not move and the ceiling cut it. Callers that ignore it are unchanged. */
+static inline int fm1_delay_us(uint32_t us)
 {
-    if (!FM1_WAIT_TICKS(FM1_T4_CNT, us * FM1_TICKS_PER_US, ((void)0))) {
-        fm1_wait_cuts++;
-        return 0;
-    }
-    return 1;
+    return FM1_WAIT_TICKS(FM1_T4_CNT, us * FM1_TICKS_PER_US, ((void)0));
 }
 
-static __attribute__((noinline)) int fm1_delay_ms(uint32_t ms)
+static inline int fm1_delay_ms(uint32_t ms)
 {
-    int ok = 1;
-    while (ms--)
-        ok &= fm1_delay_us(1000u);
-    return ok;
+    return fm1_delay_us(ms * 1000u);
 }
