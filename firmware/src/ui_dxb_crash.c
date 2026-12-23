@@ -55,6 +55,26 @@ static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
  * one .bss word now, `crl` advances it, and a call site is `crl(b)`. The rows land at 28, 46, 64... exactly as before
  * (that is what the render sweep's crash frame and the page-bounds test check, not a claim here), and the page draws
  * the same eleven lines. `crash_page` resets it, so a second draw starts at the top. */
+/* (v3.5.53) ONE READER FOR THE FOUR BREADCRUMBS, AND ONLY ONE. cr_evt_short is always_inline, so every call site
+ * carries its own copy; with the console and this page both reading the ring out of line, the compiler emitted a
+ * 30 B copy that landed in `voice + mod`, a module with nothing to do with either. One loop here, one call site,
+ * one copy -- inside the pages window that has to pay for it. The live ring is the run that is going; after a reset
+ * the .noinit copy is the run that ended, and that is what a photo of this page has to show. */
+static char *cr_ev(char *d)
+{
+    uint32_t i, n = dbg_evt_n;
+    const uint8_t *ring = dbg_evt_ring;
+    if (!n && dbg_evt_last_n()) {
+        n = dbg_evt_last_n();
+        ring = dbg_evt_past;
+    }
+    for (i = 0; i < 4u; i++) {
+        uint32_t q = n >= 4u ? n - 4u + i : i;
+        d = ap(d, cr_evt_short(ring[q & 7u]));
+        *d++ = ' ';
+    }
+    return d;
+}
 static uint32_t cr_y;
 static void crl(char *b) __attribute__((noinline));
 static void crl(char *b)
@@ -190,20 +210,9 @@ static void crash_page2(const fm1_crash_t *c)
         af(d, " ", c->etm[i + 1u], CR_HEX);
         crl(b);
     }
-    {   /* (v3.5.53) THE CRUMBS: four codes from the same ring and the same table `crash` prints (console.c), so a
-         * photo and a log cannot disagree. `EV` is the run that is going; `EVL` the one that ended, read from the
-         * .noinit copy exactly as the console reads it. A code this build does not know reads `---`. */
-        int past = dbg_evt_n == 0u && dbg_evt_last_n() != 0u;
-        const uint8_t *ring = past ? dbg_evt_past : dbg_evt_ring;
-        uint32_t n = past ? dbg_evt_last_n() : dbg_evt_n;
-        d = ap(b, past ? "EVL " : "EV  ");
-        for (i = 0; i < 4u; i++) {
-            uint32_t q = n >= 4u ? n - 4u + i : i;
-            d = ap(d, cr_evt_short(ring[q & 7u]));
-            *d++ = ' ';
-        }
-        crl(b);
-    }
+    d = ap(b, "EV  ");
+    cr_ev(d);                                         /* the four breadcrumbs, one reader */
+    crl(b);
     d = af(b, "UP  ", c->uptime_ms, CR_DEC);         /* how long the run lasted, and the flags at the fault */
     af(d, "ms PSR ", c->psr, CR_HEX);
     crl(b);
