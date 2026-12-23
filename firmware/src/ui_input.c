@@ -231,22 +231,41 @@ static uint32_t arp_led(void)
     return !on ? 2u : beat_pos < (beat_n ? b / 6u : b / 2u);
 }
 
+/* (FASE 3, 2026-12-23) ONE WALK OF THE 27 KEYS, TWO PAGES. midi_leds and voice_leds each ran the same loop: kb_map
+ * the key, refuse the notes above 127, keep a 128-bit bitmap of the notes already shown so only the lowest key of each
+ * one lights, and read something per shown key. The walk and the bitmap are here once; each caller keeps only what it
+ * reads (`out[k]` is 128 where the key shows nothing). No state, no allocation, the same keys light in the same
+ * order: this is the same decision the two copies made, evaluated once instead of twice. */
+static uint32_t kb_unique(const track_t *t, uint8_t *out)
+{
+    uint32_t k, note, n = 0, seen[4] = {0, 0, 0, 0};
+    for (k = 0; k < 27u; k++) {
+        note = kb_map(t, k);
+        out[k] = 128u;
+        if (note < 128u && !((seen[note >> 5] >> (note & 31u)) & 1u)) {
+            seen[note >> 5] |= 1u << (note & 31u);
+            out[k] = (uint8_t)note;
+            n++;
+        }
+    }
+    return n;
+}
+
 /* Discussion #81: the keys of the notes MIDI IN (USB and TRS, routed by ROUT) holds on track t, bit k = key k: as
  * play_leds, where the keys play that note at the octave now, the lowest key that gives it; a note no key plays is
  * not shown. Read from midi_control.c's own state (midi_note_held: the notes each channel holds for the track, the
  * pedal's too, and the tones of MIDI chords): no state here; nothing to do while MIDI holds none of the track's */
 static uint32_t midi_leds(const track_t *t)
 {
-    uint32_t k, note, m = 0, seen[4] = {0, 0, 0, 0};
+    uint8_t key[27];
+    uint32_t k, m = 0;
     if (!midi_owners[trk_index(t)])
         return 0;
-    for (k = 0; k < 27u; k++) {
-        note = kb_map(t, k);
-        if (note > 127u || ((seen[note >> 5] >> (note & 31u)) & 1u))
-            continue;                                   /* (silent, or a lower key gives it) */
-        seen[note >> 5] |= 1u << (note & 31u);
-        m |= (uint32_t)midi_note_held(t, note) << k;
-    }
+    if (!kb_unique(t, key))
+        return 0;                                       /* (no key plays a note at this octave) */
+    for (k = 0; k < 27u; k++)
+        if (key[k] < 128u)                              /* (silent, or a lower key gives it) */
+            m |= (uint32_t)midi_note_held(t, key[k]) << k;
     return m;
 }
 
@@ -285,7 +304,8 @@ static uint32_t voice_leds(void)
 {
     const track_t *t = TSEL;
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
-    uint32_t i, k, m = 0, seen[4] = {0, 0, 0, 0}, have[4] = {0, 0, 0, 0}, any = 0, note;
+    uint8_t key[27];
+    uint32_t i, k, m = 0, have[4] = {0, 0, 0, 0}, any = 0, note;
     if (e->oneshot || (e->keys && e->keys(t, 0) >= 0))
         return 0;
     for (i = 0; i < NVOICE; i++)
@@ -293,12 +313,12 @@ static uint32_t voice_leds(void)
             have[V(t, i).note >> 5] |= 1u << (V(t, i).note & 31u);
             any = 1;
         }
-    for (k = 0; any && k < 27u; k++) {
-        note = kb_map(t, k);
-        if (note > 127u || ((seen[note >> 5] >> (note & 31u)) & 1u))
-            continue;                                   /* (silent, or a lower key gives it) */
-        seen[note >> 5] |= 1u << (note & 31u);
-        m |= ((have[note >> 5] >> (note & 31u)) & 1u) << k;
+    if (!any || !kb_unique(t, key))
+        return 0;
+    for (k = 0; k < 27u; k++) {
+        note = key[k];
+        if (note < 128u)                                /* (silent, or a lower key gives it) */
+            m |= ((have[note >> 5] >> (note & 31u)) & 1u) << k;
     }
     return m;
 }
