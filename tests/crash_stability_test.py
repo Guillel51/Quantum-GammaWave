@@ -280,7 +280,8 @@ def main():
         print("crash stability: the nested path overwrites the first record's flags instead of OR-ing them")
         bad += 1
     # 5. la pagina dice cuando la captura no termino; y el reset se guarda en RAM, no solo en el tail.
-    if '" PART"' not in page_c:
+    # (v3.5.43) the word moved to main.c's fm1_crash_flag_text; the page asks for it, so the check follows the text.
+    if '" PART"' not in read("firmware/src/main.c"):
         print("crash stability: the page shows a partial capture as if it were complete")
         bad += 1
     if stub.find("fm1_crash.reset = fm1_crash_reset_cause;") < 0:
@@ -314,14 +315,30 @@ def main():
     if "static uint32_t cr_usp_sup(" not in info_c:
         print("crash stability: crash_info.h cannot answer whether the fault arrived inside an ISR")
         bad += 1
-    if '" SP^"' not in page_c or '" SP!"' not in page_c:
-        print("crash stability: the page does not tell a supervisor-stack SP from a lost one")
+    # (v3.5.43) THE TEXT OF THE FLAGS LIVES IN main.c NOW, because the chain put the pages module 10 B over its cap on the
+    # target build. The page must ask for it (one call) and must not compose it again, and the host's copy in ui_test.c must
+    # return the same words or the render sweep draws a screen the unit cannot draw.
+    main_c = read("firmware/src/main.c")
+    if "const char *fm1_crash_flag_text(uint32_t nested)" not in main_c:
+        print("crash stability: the flags' text has no writer in the module with room")
         bad += 1
-    # the shape, not the bare string, and with the comments removed: the file's own comment quotes the old line to say
-    # why it went away, and a check that cannot tell code from prose fails on its own explanation.
+    if "ap(d, fm1_crash_flag_text(c->nested))" not in page_c:
+        print("crash stability: the page does not ask for the record's flags as one text")
+        bad += 1
+    for word in ('" 2ND SP^"', '" SP^"', '" 2ND SP!"', '" SP!"', '" 2ND"', '" PART"'):
+        if word not in main_c:
+            print("crash stability: the flags' text lost %s" % word)
+            bad += 1
+        if word not in read("tests/ui_test.c"):
+            print("crash stability: the host draw lost %s, so it draws a screen the unit cannot draw" % word)
+            bad += 1
+    # the false claim: 2ND is returned only under NESTED, never for the SP flag alone. That is the shape of the old chain.
     page_code = _re.sub(r"/\*.*?\*/", "", page_c, flags=_re.S)
-    if '(nb & FM1_CR_USP) ? " 2ND SP!"' in page_code:
-        print("crash stability: the page still claims a second fault for a record whose only flag is the SP")
+    if "(nb & FM1_CR_USP) ?" in page_code:
+        print("crash stability: the page composes the flags again, and the old chain claimed 2ND for an SP-only record")
+        bad += 1
+    if '(nested & FM1_CR_USP_SUP)\n        return (nested & FM1_CR_NESTED) ?' not in main_c:
+        print("crash stability: 2ND is not tied to a second fault in the flags' text")
         bad += 1
 
     if bad:

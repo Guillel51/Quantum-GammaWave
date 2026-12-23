@@ -63,8 +63,11 @@ los dos del SP se nombran aparte (`SP^` / `SP!`). El defecto y su arreglo van en
 - `tests/crash_record_test.c`, bloque 8: las tres clases y la captura completa en cada una.
 - `tests/crash_stability_test.py`: el bit existe, el tail lo pone en la ventana de supervisor, `cr_usp_sup()`
   existe, la pagina imprime las dos marcas, y la cadena vieja que decia `2ND SP!` ya no esta.
-- Medido en HOST. El build de destino es el que dice si cabe: el tail vive en `core + unattributed`
-  (60 260 / 60 400 B, 140 B libres en v3.5.42) y la pagina en `graph (the pages)` (116 998 / 117 000 B, 2 B).
+- Medido en HOST y en el build de destino. El primer intento puso la cadena en la pagina: **`graph (the pages)`
+  117 010 / 117 000, 10 B por encima del tope** (run del `target build` sobre `b644c403`). No se movio el tope:
+  los textos y sus pruebas se movieron a `main.c` (`core + unattributed`, 140 B libres), que es donde vivian antes
+  de la FASE 10, y la pagina paga una llamada. El tail queda en el mismo modulo y su comparacion es la misma.
+  La proxima medicion es el `target build` de este commit; sin ese numero la pagina no esta declarada dentro.
 
 ## 7. Lo que esta guarda no prueba
 

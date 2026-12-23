@@ -115,6 +115,13 @@ static uint32_t cr_usp_bad(const fm1_crash_t *c) { return (c->nested & FM1_CR_US
  * handler) was running and the function the report names was not. Read together with cr_usp_bad(): this bit implies
  * that one, because the supervisor stack is outside the user window by construction. */
 static uint32_t cr_usp_sup(const fm1_crash_t *c) { return (c->nested & FM1_CR_USP_SUP) != 0u; }
+/* (v3.5.43) ONE WORD FOR THE RECORD'S FLAGS, AND IT IS NOT BUILT HERE.
+ * The page composed this text itself: one nested ternary over four flags, plus the constants. In v3.5.43 that chain grew
+ * by the SP's class and put `graph (the pages)` 10 B over its cap (117 010 of 117 000, measured on the target build). The
+ * texts move to the module that HAS the room -- `core + unattributed`, 140 B free, which is where this file's writers
+ * lived before FASE 10 moved them -- and the page pays one call instead of four tests and five constants. The page ends
+ * smaller than it was before the feature, and the answer does not change: 2ND, PART, SP! and SP^ mean what they did. */
+const char *fm1_crash_flag_text(uint32_t nested);
 /* 1 = draw the record's page on this boot. `seen` is the record count the last boot consumed (main.c crash_seen);
  * `rounds` is how many pages this boot loop has already drawn. A watchdog reset is not here: its record carries
  * vec 0xFFFFFFFF and the boot's hang path shows it, so this answers for a CPU exception only. */
