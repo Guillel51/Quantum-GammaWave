@@ -407,6 +407,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     # the run at "call to undeclared function 'pipe'" -- six compile errors and no UI checks at all. The helper
     # reports it as blocked there, which is what a requirement this host cannot meet is, and builds it where the
     # headers exist with the same sources.
+    # (FASE 3, 2026-12-23) the two LED walks are one: the keys midi_leds and voice_leds light, for random key
+    # maps and voice bitmaps, are the bits the two copies' own loop produced. A merge that changes one key fails here.
+    $CC -O1 -w -o "$OUT/kb_unique_test" tests/kb_unique_test.c
+    run "LEDs: the shared key walk lights the same keys as the two copies it replaced" "$OUT/kb_unique_test"
     posix_test ui_test ui_test.c "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, GREY gray, MONO neutral"
     # (FASE 2, BUG 113, 2026-12-20) THE RESTORE PATH UNDER THE SANITIZERS. UI_ONLY=load_draw draws all 92 pages after
     # three projects come back through the path the boot restores from; UI_ONLY=load_fuzz mutates a field of 400
