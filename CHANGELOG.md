@@ -1,3 +1,34 @@
+## v3.5.49 — auditoría de causas de fallo: el scope y la grabación del SLICER
+
+Segunda pasada de la auditoría, sobre las clases que faltaban: los índices que vienen de la tabla de páginas o del
+banco FM6 en flash, y las lecturas fuera de rango en los buffers del scope y en las grabaciones del SLICER.
+
+**Un defecto real, y es una división por cero.** El reloj de pasos del SLICER dividía por `song.g[G_BPM]` sin
+guarda (`slicer.c`, `sl_enter`): era la única división por el tempo que quedaba en el camino de audio. `fx.c`
+(`beat_samples`) ya trataba un tempo 0 como 120 "para que un BPM 0 de un momento nunca divida", pero el SLICER no.
+Un tempo 0 —de una memoria, de una edición o de una conversión— trababa la unidad dentro de la interrupción de
+audio. Ahora usa la misma regla: menos de 40 se lee como 120.
+
+**Los índices, revisados y limpios.** `page_ok` limita toda página que llega a `PAGES[]` (`cur_page`, `page_visible`,
+`page_first`, `ui.fam_last` al volver a una familia, y `ui.plk_src` con `lock_page_ok`), y el número de página solo lo
+escriben la tecla y el menú, nunca una memoria. El banco FM6 limita por partida doble: `fm6_bank_slot` deja el índice
+en 0..31 y `fm6_slot_ok` exige que ese lugar tenga voz antes de que `fm6_bank_read` lo toque; el parámetro SLOT no pasa
+de `FM6_OWN + FM6_NBANK`. No se corrigió nada ahí porque no había nada que corregir.
+
+**Lo que sí estaba flojo, y queda atado.** La traza del scope (`ui_graph.c`, `graph_scope`) lee
+`scope_snap[trig + x]` **sin máscara**: cabe porque el anillo tiene 256 muestras y hay 16 de búsqueda de disparo más
+220 de panel, pero nada lo decía. Ahora un `_Static_assert` lo exige, así que un panel más ancho o un anillo más corto
+rompen la compilación en vez de leer fuera. Y la lectura de la repetición (`sl_seg`) restaba 1 a `sl.rec` sin
+comprobar que hubiera grabación: la invariante se cumplía (una repetición solo se arma con al menos 256 muestras),
+pero un `slicer_drop` la deja en 0 bajo un `sl.loop` vivo. Ahora lee la muestra 0 en ese caso, nunca `-1`.
+
+**La prueba.** `tests/slicer_test.c` gana el caso 7: un tempo 0 con el reloj de pasos andando a 120 (su largo de paso
+se compara con el de 120 BPM), 1 061 repeticiones con 14 devoluciones del buffer —el camino de `perform.c`, que lo
+pide prestado para su REPEAT— y 300 barridos de modo/patrón/rate/profundidad con BPM 0 y 40..240 y el buffer
+devuelto. Después de cada bloque se comprueba `sl.rec <= SL_FR`, `sl.loop <= 2 * SL_FR` y, con repetición viva,
+`sl.rq >> 16 < sl.rec`. Verde en este host con ASan y UBSan. Con la guarda quitada, la misma prueba da
+`int-divide-by-zero` en `sl_enter` (línea 122): el defecto era real y la prueba lo alcanza.
+
 ## v3.5.48 — auditoría de causas de fallo: divisiones, índices restaurados y `t->engine`
 
 Se revisaron las tres clases en todo `firmware/src`, y se escribió la prueba que las sostiene:

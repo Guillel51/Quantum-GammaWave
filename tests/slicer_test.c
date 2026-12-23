@@ -13,6 +13,8 @@
  * 5. (JIANT 0.6.3) the bus: the routed tracks through it, the others not; FX ON: the returns too; the repeats' pitch
  *    sequence (+12: twice the frequency, the step's rhythm kept; QNT SCL snaps to the scale).
  * 6. cost: instructions per sample of the mix, the SLICER on against off (proc_pid_rusage).
+ * 7. (2026-12-23, audit) the readers' bounds: a tempo of 0 (no divide, no zero-length step) and the recording
+ *    dropped under a live repeat: every read of sl_buf inside it, under ASan.
  * Demos (WAV, 44.1 kHz) into DEMO_DIR: dry / gated / stuttered versions of a pad, the acid line, the
  * drums (track 4: DRUM), and the song. */
 #define main hostsim_main
@@ -509,6 +511,89 @@ static int test_bus(void)
     return bad;
 }
 
+/* -------------------------------------------------- 7. readers' bounds --- */
+/* (2026-12-23, audit: the scope and the SLICER's recording) THE STATE A READER MUST SURVIVE, DRIVEN THROUGH THE REAL
+ * CODE, WITH ASan ON: a tempo of 0, and the recording dropped under a live repeat. A read past sl_buf ends the run;
+ * the invariants below say what must hold even when it does not fault. */
+static int test_bounds(void)
+{
+    int bad = 0;
+    uint32_t f, i, k, n_drop = 0, n_repeat = 0, bad_rep = 0, bad_len = 0, loud = 0;
+    char what[170];
+    int32_t b[CTL];
+    double ph = 0;
+
+    /* 1. a tempo of 0: a store, an edit or a conversion can leave one, and fx.c's beat_samples divides 120 for it.
+     * The SLICER's own step clock was the one divide by G_BPM left in the audio path. */
+    host_tracks_init();
+    slicer_reset();
+    song.playing = 0;
+    song.g[G_SWING] = 30;
+    song.g[G_BPM] = 0;
+    set_slicer(&trk[0], SL_STUT, 7, 1, 127);
+    slicer_start();
+    for (f = 0; f < FS; f += CTL) {
+        for (i = 0; i < CTL; i++) {
+            b[i] = (int32_t)lrint(12000.0 * sin(ph));
+            ph += 2.0 * M_PI * 220.0 / FS;
+        }
+        sl_mono(b, CTL);
+        bad_len += sl.len == 0u;
+    }
+    bad += check("bounds: BPM 0: the step clock runs at 120, as fx.c's (no divide, no zero-length step)",
+                 !bad_len && sl.base == (uint32_t)FS * 60u / 120u / 4u);
+
+    /* 2. the recording dropped while a repeat is playing it: perform.c borrows sl_buf as its REPEAT loop and gives
+     * it back (slicer_drop), so sl.rec goes to 0 under a live sl.loop. The reader must not step back from it. */
+    host_tracks_init();
+    slicer_reset();
+    song.g[G_BPM] = 120;
+    set_slicer(&trk[0], SL_STUT, 13, 1, 127);
+    slicer_start();
+    for (f = 0; f < 4u * FS; f += CTL) {
+        for (i = 0; i < CTL; i++)
+            b[i] = (int32_t)(((f + i) * 2654435761u >> 17) - 16384);
+        sl_mono(b, CTL);
+        n_repeat += sl.loop != 0;
+        bad_rep += sl.loop && (!sl.rec || (sl.rq >> 16) >= sl.rec || sl.loop > 2u * SL_FR);
+        bad_rep += sl.rec > SL_FR;
+        for (i = 0; i < CTL; i++)
+            loud += b[i] > (1 << 20) || b[i] < -(1 << 20);
+        if ((f / CTL) % 401u == 0u) {              /* (the block perform.c takes the buffer in) */
+            slicer_drop();
+            n_drop++;
+        }
+    }
+    snprintf(what, sizeof what, "bounds: %u repeats over %u drops of the recording: every read inside sl_buf",
+             n_repeat, n_drop);
+    bad += check(what, !bad_rep && !loud && n_repeat > 100u);
+
+    /* 3. the settings swept through their ranges with the buffer dropped and the clock restarted, BPM 0 included */
+    host_tracks_init();
+    slicer_reset();
+    song.playing = 0;
+    for (k = 0; k < 300u; k++) {
+        song.g[G_BPM] = (int16_t)(k % 3u == 0u ? 0 : 40 + (k * 37u) % 201u);
+        song.g[G_SWING] = (int16_t)((k * 13u) % 51u);
+        song.g[G_SLPQ] = (int16_t)(k & 1u);
+        set_slicer(&trk[0], (int)(k % 3u), (int)(1u + k % 16u), (int)(k % 6u), (int)(k * 29u % 128u));
+        if (k % 7u == 0u)
+            slicer_start();
+        for (f = 0; f < 4u * CTL; f += CTL) {
+            for (i = 0; i < CTL; i++)
+                b[i] = (int32_t)(((f + i + k) * 1103515245u >> 16) & 0x3FFFu) - 8192;
+            sl_mono(b, CTL);
+            bad_rep += sl.loop && (!sl.rec || (sl.rq >> 16) >= sl.rec || sl.loop > 2u * SL_FR);
+            bad_rep += sl.rec > SL_FR || sl.len == 0u;
+        }
+        if (k % 5u == 0u)
+            slicer_drop();
+    }
+    bad += check("bounds: 300 settings sweeps, BPM 0 and 40..240, the buffer dropped: the state stays inside sl_buf",
+                 !bad_rep);
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
     int bad = 0;
@@ -517,6 +602,7 @@ int main(int argc, char **argv)
     bad += test_sync();
     bad += test_off_stut();
     bad += test_bus();
+    bad += test_bounds();
     bad += test_cost();
     if (argc > 1)
         demos(argv[1]);

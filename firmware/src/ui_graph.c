@@ -5860,6 +5860,11 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
 
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
  * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
+/* (2026-12-23, audit) THE TRACE INDEX IS NOT MASKED, SO THE RING MUST HOLD IT. The trigger search stops 240 samples
+ * before the end (the scope's window) and the trace then reads PANEL_W past the trigger. SCOPE_N 256 against 16 + 220
+ * today: this assert makes a wider panel or a shorter ring fail the build instead of reading past scope_snap. */
+_Static_assert(SCOPE_N >= (SCOPE_N - 240u) + PANEL_W,
+               "graph_scope reads scope_snap[trig + x] unmasked: SCOPE_N must hold the 240-sample window plus the panel");
 static __attribute__((noinline)) void graph_scope(uint16_t c)
 {
     uint32_t w = scope_w, i, trig = 0;

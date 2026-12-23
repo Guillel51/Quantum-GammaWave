@@ -114,9 +114,12 @@ static int32_t sl_pitch(uint32_t i)
 static __attribute__((noinline)) void sl_enter(sl_t *s, uint32_t at)
 {
     uint32_t mode = (uint32_t)song.g[G_SLMODE], den = SL_DEN[(uint32_t)song.g[G_SLRATE] % 6u];
+    /* (2026-12-23, audit) A TEMPO OF 0 NEVER DIVIDES, as fx.c beat_samples has it: this was the one divide by
+     * G_BPM left in the audio path, and it took whatever the store, an edit or a conversion left there. */
+    uint32_t bpm = song.g[G_BPM] >= 40 ? (uint32_t)song.g[G_BPM] : 120u;
     int32_t sw;
     s->idx = (uint8_t)((s->idx + 1u) & 15u);
-    s->base = (uint32_t)FS * 60u / (uint32_t)song.g[G_BPM] / den;
+    s->base = (uint32_t)FS * 60u / bpm / den;
     s->pos = 0;
     sw = clamp(song.g[G_SWING], 0, SWING_MAX);
     if (song.playing && clk_pos != CLK_START) {
@@ -192,8 +195,8 @@ static void sl_seg(sl_t *s, int32_t *bl, int32_t *br, uint32_t m)
         if (s->loop) {                              /* the repeat, windowed, read between frames at its pitch */
             uint32_t f = s->rq >> 16, fr = (s->rq >> 1) & 0x7FFFu, e = s->loop - 1u - s->rp, f1;
             int32_t rl, rr;
-            if (f >= s->rec)
-                f = s->rec - 1u;
+            if (f >= s->rec)                            /* (audit: a dropped recording reads frame 0, never -1) */
+                f = s->rec ? s->rec - 1u : 0u;
             f1 = f + 1u < s->rec ? f + 1u : f;
             rl = sl_buf[f][0] + (((sl_buf[f1][0] - sl_buf[f][0]) * (int32_t)fr) >> 15);
             rr = sl_buf[f][1] + (((sl_buf[f1][1] - sl_buf[f][1]) * (int32_t)fr) >> 15);
