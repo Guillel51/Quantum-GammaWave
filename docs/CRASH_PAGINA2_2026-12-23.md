@@ -15,12 +15,8 @@ Ahora `crash_page()` dibuja la página 1 y, 2 200 ms después, `crash_page2()` l
 de la segunda página). La segunda página lleva:
 
 - **TR** los cuatro words de la traza de ramas (`etm[0..3]`), dos por renglón.
-- **TR** los cuatro words de la traza de ramas (`etm[0..3]`), uno por renglón.
-- **EV** las últimas cuatro migas, leídas de `dbg_evt_past` (la copia que sobrevive al reset), con los nombres de
-  `cr_evt_short()`: `PST`, `ENG`, `FX`, `SCR`, `VOI`, `TRA`, y `---` para un código que este build no conoce.
-
-El título de la página dice `TRACE`, en la misma fuente del de la página 1. El `uptime` con `PSR` sigue en la
-consola: esa fila no entraba sin pasar el tope.
+Las migas y el `uptime` con `PSR` siguen en la consola (`crash`): con la ventana de páginas en su tope,
+la fila que la foto necesita —la traza— es la que la pantalla lleva, y el panel dice `TRACE`.
 
 La página 1 no cambia: mismas once filas, mismo orden, mismo título con `FELUCCA_VERSION`. Por eso el
 barrido no mueve un frame y no hay re-base de píxeles por esta parte (el `crash` del barrido dibuja

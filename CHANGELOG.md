@@ -1,14 +1,3 @@
-## v3.5.49 — la segunda página del informe de fallo trae también las migas
-
-La página `TRACE` mostraba la traza de ramas y nada más: las migas —las últimas cuatro cosas que el instrumento
-recibió antes del fallo— seguían sólo en la consola (`evt=`). Ahora la fila `EV` las imprime en el panel desde la
-copia de `.noinit` (`dbg_evt_past`), así que después de un reset la foto y la consola dicen lo mismo. Un código que
-este build no conoce imprime `---`.
-
-Para que entrara, `cr_evt_short()` pasó a ser **una sola copia** fuera de línea (`noinline`): el console y la página
-llamaban a dos copias del mismo `switch`. Los topes no se movieron; la cuenta está en
-`docs/CRASH_PAGINA2_2026-12-23.md`.
-
 ## v3.5.48 — auditoría de causas de fallo: divisiones, índices restaurados y `t->engine`
 
 Se revisaron las tres clases en todo `firmware/src`, y se escribió la prueba que las sostiene:
