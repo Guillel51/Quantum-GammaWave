@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+#include <string.h>                /* (v3.5.46) memcpy: one writer for a byte copy two loops used to spell out */
 /* Persistent storage on the SPI NOR.
  *
  * Every object has an A/B sector pair. A save goes to the copy that is not
@@ -162,12 +163,18 @@ static int st_current(uint32_t obj, st_hdr_t *h)
 /* load the whole object into dst; returns its length, or -1 if it does not fit */
 static int st_load(uint32_t obj, void *dst, uint32_t max)
 {
-    uint32_t i;
     st_hdr_t h;
+    /* (v3.5.46) THE BOOT'S SAVED OBJECTS ARE READ UNDER A WATCHDOG THAT IS NOT KICKED INSIDE THIS CALL. The splash loop
+     * feeds once per frame, but `autosave_boot` and `reel_boot` each run their whole read inside one of those frames: a
+     * part that is slow to answer holds the CPU here with the 8 s window counting, and nothing else kicks it. One feed at
+     * the entry bounds the read to its own length instead of to the frame's. */
+    fm1_wdt_feed();
     if (obj >= OBJ_COUNT || st_current(obj, &h) < 0 || h.len > max)
         return -1;
-    for (i = 0; i < h.len; i++)
-        ((uint8_t *)dst)[i] = st_buf[i];
+    /* (v3.5.46) THE COPY IS memcpy, NOT A BYTE LOOP: same bytes, and the body of a hand-written loop for a 3-8 KB
+     * buffer is gone. dst and st_buf never overlap (the callers hand in their own buffer), which is all memcpy needs.
+     * The libc memcpy was already linked at 22 B. */
+    memcpy(dst, st_buf, h.len);
     return (int)h.len;
 }
 
@@ -186,10 +193,16 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
     base = st_sector(obj, (uint32_t)to);
     for (off = 0; off < len; off++)
         st_buf[off] = ((const uint8_t *)src)[off];    /* the driver wants RAM sources */
+    /* (v3.5.46) THE WRITE PATH IS THE OTHER ONE-CALL TRAP. The erase waits up to 500 ms for the part and each 256 B page
+     * waits up to 10 ms: an 8 KB autosave is 32 pages plus three erases, and a worn part that answers at its limit runs
+     * all of it inside a single splash frame. A feed before the erase and one per page bound it to one page plus one
+     * erase instead of to the whole object. */
+    fm1_wdt_feed();
     if ((rc = st_erase(base)) != 0)
         return rc;
     for (off = 0; off < len; off += 256u) {
         uint32_t n = len - off > 256u ? 256u : len - off;
+        fm1_wdt_feed();
         if ((rc = st_prog(base + ST_PAYLOAD_OFF + off, st_buf + off, n)) != 0)
             return rc;
     }

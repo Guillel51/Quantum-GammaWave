@@ -22,6 +22,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
         nor[off + i] &= s[i];
     return 0;
 }
+static void fm1_wdt_feed(void) {}          /* (v3.5.46) storage.c feeds it: the boot read is one long call */
 #include "../firmware/src/storage.c"
 #include "../firmware/src/upreset.c"
 

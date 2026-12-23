@@ -1,3 +1,16 @@
+## v3.5.46 — el feed entra en las etapas de flash, y dos lazos se vuelven `memcpy`
+
+El feed por frame del splash acota el arranque a **un frame más una etapa**, pero la etapa es una sola llamada que
+lee o escribe un objeto entero: `autosave_boot` y `reel_boot` hacen toda su lectura adentro, y una escritura borra
+(hasta 500 ms de espera del chip) y programa página por página (hasta 10 ms cada una). Un objeto de 8 KB son 32
+páginas más tres borrados, y una parte gastada que responde en su límite cubre todo eso dentro de un frame.
+
+Ahora `st_load` alimenta antes de leer, y `st_save_to` alimenta antes del borrado y una vez por página. La cota pasa a
+ser una página más un borrado.
+
+En el mismo commit, el lazo de copia de `st_load` (`dst[i] = st_buf[i]` sobre 3–8 KB) es `memcpy`: mismos bytes, y el
+cuerpo del lazo escrito a mano ya no está en la imagen. `memcpy` de libc ya estaba enlazado (22 B).
+
 ## v3.5.45 — la página de fallo adelgaza: un cursor de renglón en vez de once argumentos
 
 El recorte, concreto: `ui_dxb_crash.c` repetía once veces `crl(b, y); y += 18u;` — once movimientos de argumento

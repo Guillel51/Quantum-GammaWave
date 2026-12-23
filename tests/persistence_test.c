@@ -58,6 +58,7 @@ static uint32_t fl_jedec_ram(void) { return 0; }
 static uint32_t fl_status_ram(void) { return 0; }        /* (flash identification: see hal/fm1_flash_id.h) */
 static void fl_plain_window_init(void) {}
 #define FL_FAR(fn) (fn)
+static void fm1_wdt_feed(void) {}          /* (v3.5.46) storage.c feeds it: the boot read is one long call */
 #include "../firmware/src/storage.c"
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"

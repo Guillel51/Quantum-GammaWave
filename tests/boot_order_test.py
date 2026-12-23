@@ -123,6 +123,37 @@ else:
     if loop_ms >= WDT_MS:
         bad.append(f"one splash loop ({loop_ms} ms) outlives the watchdog ({WDT_MS} ms) even with a feed per frame")
 
+# -----------------------------------------------------------------------------------------------------------
+# (v3.5.46, FASE 2) THE KEEPALIVE GOES INSIDE THE FLASH STAGES TOO. A feed per splash frame bounds the boot to one frame
+# plus one stage -- but the stage itself is a single call that reads or writes a whole object: `autosave_boot` and
+# `reel_boot` run their read wholly inside it, and a save erases (up to 500 ms) and programs page by page (up to 10 ms
+# each), so a worn part at its limit covers 8 KB inside one frame. The rule the source has to keep: the load feeds before
+# it reads, and the save feeds before its erase and once per page.
+storage = (ROOT / "firmware/src/storage.c").read_text()
+load = storage.find("static int st_load(")
+if load < 0:
+    bad.append("storage.c: st_load is gone, so the boot's read path cannot be checked")
+else:
+    body = storage[load:storage.find("\n}", load)]
+    if "fm1_wdt_feed();" not in body:
+        bad.append("st_load runs the whole object read inside a call that never kicks the 8 s watchdog")
+    if "memcpy(dst, st_buf, h.len);" not in body:
+        bad.append("st_load copies byte by byte again: the loop body is bytes the image did not need")
+save = storage.find("static int st_save_to(")
+if save < 0:
+    bad.append("storage.c: st_save_to is gone, so the boot's write path cannot be checked")
+else:
+    body = storage[save:storage.find("\n}", save) + 2000]
+    erase = body.find("st_erase(base)")
+    page = body.find("for (off = 0; off < len; off += 256u)")
+    if erase < 0 or page < 0:
+        bad.append("st_save_to no longer erases then programs page by page: this check is stale")
+    else:
+        if body.find("fm1_wdt_feed();") < 0 or body.find("fm1_wdt_feed();") > erase:
+            bad.append("st_save_to never feeds before its 500 ms erase")
+        if body.find("fm1_wdt_feed();", page) < 0:
+            bad.append("st_save_to programs a whole object without a feed per page")
+
 for label, i in (("hold", hold), ("init", init), ("arm", arm), ("engine", eng), ("settle", wait), ("unmute", unmute)):
     print(f"boot order: {label:8s} {'missing' if i < 0 else 'ok'}")
 print(f"boot order: {'FAILED' if bad else 'ok'}" + ("" if not bad else ": " + "; ".join(bad)))
