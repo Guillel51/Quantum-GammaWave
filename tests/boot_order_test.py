@@ -137,8 +137,10 @@ else:
     body = storage[load:storage.find("\n}", load)]
     if "fm1_wdt_feed();" not in body:
         bad.append("st_load runs the whole object read inside a call that never kicks the 8 s watchdog")
-    if "memcpy(dst, st_buf, h.len);" not in body:
-        bad.append("st_load copies byte by byte again: the loop body is bytes the image did not need")
+    # (v3.5.46) the copy stays a loop on purpose: pi32v2 has no <string.h> and the tree's libc declares no memcpy, so
+    # the call compiles on the host and not on the part. The check records the decision instead of the wish.
+    if "((uint8_t *)dst)[i] = st_buf[i];" not in body:
+        bad.append("st_load no longer copies with the portable loop: memcpy needs a header the part does not have")
 save = storage.find("static int st_save_to(")
 if save < 0:
     bad.append("storage.c: st_save_to is gone, so the boot's write path cannot be checked")

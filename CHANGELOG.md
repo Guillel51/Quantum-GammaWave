@@ -8,8 +8,9 @@ páginas más tres borrados, y una parte gastada que responde en su límite cubr
 Ahora `st_load` alimenta antes de leer, y `st_save_to` alimenta antes del borrado y una vez por página. La cota pasa a
 ser una página más un borrado.
 
-En el mismo commit, el lazo de copia de `st_load` (`dst[i] = st_buf[i]` sobre 3–8 KB) es `memcpy`: mismos bytes, y el
-cuerpo del lazo escrito a mano ya no está en la imagen. `memcpy` de libc ya estaba enlazado (22 B).
+Y una victima del intento que no se queda: el lazo de copia de `st_load` se probo como `memcpy` para borrar su cuerpo,
+y **el build de destino lo rechazo** — pi32v2 no tiene `<string.h>` y el libc del arbol no declara `memcpy`, asi que la
+llamada compila en el host y no en la parte. El lazo se queda, y el commit lo dice en vez de fingir el ahorro.
 
 ## v3.5.45 — la página de fallo adelgaza: un cursor de renglón en vez de once argumentos
 

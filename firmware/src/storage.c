@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-#include <string.h>                /* (v3.5.46) memcpy: one writer for a byte copy two loops used to spell out */
 /* Persistent storage on the SPI NOR.
  *
  * Every object has an A/B sector pair. A save goes to the copy that is not
@@ -163,6 +162,7 @@ static int st_current(uint32_t obj, st_hdr_t *h)
 /* load the whole object into dst; returns its length, or -1 if it does not fit */
 static int st_load(uint32_t obj, void *dst, uint32_t max)
 {
+    uint32_t i;
     st_hdr_t h;
     /* (v3.5.46) THE BOOT'S SAVED OBJECTS ARE READ UNDER A WATCHDOG THAT IS NOT KICKED INSIDE THIS CALL. The splash loop
      * feeds once per frame, but `autosave_boot` and `reel_boot` each run their whole read inside one of those frames: a
@@ -171,10 +171,12 @@ static int st_load(uint32_t obj, void *dst, uint32_t max)
     fm1_wdt_feed();
     if (obj >= OBJ_COUNT || st_current(obj, &h) < 0 || h.len > max)
         return -1;
-    /* (v3.5.46) THE COPY IS memcpy, NOT A BYTE LOOP: same bytes, and the body of a hand-written loop for a 3-8 KB
-     * buffer is gone. dst and st_buf never overlap (the callers hand in their own buffer), which is all memcpy needs.
-     * The libc memcpy was already linked at 22 B. */
-    memcpy(dst, st_buf, h.len);
+    /* (v3.5.46) THE COPY STAYS A LOOP, AND THAT IS A MEASURED DECISION. `memcpy` looked like the cheap way to delete
+     * this body (the tree's own is 22 B in libc.c), but the target build fails on it: pi32v2 has no <string.h>, and the
+     * tree's libc declares nothing, so the call only compiles where a header happens to exist. The loop is portable and
+     * the bytes it costs are real; the cut is not taken on a guess. */
+    for (i = 0; i < h.len; i++)
+        ((uint8_t *)dst)[i] = st_buf[i];
     return (int)h.len;
 }
 
