@@ -1,3 +1,32 @@
+## v3.5.53 (2) — el instalador acepta el paquete que su firma nombra
+
+El instalador rechazaba todo paquete con `The package's Ed25519 signature does not verify against the key pinned in
+this page` y el detalle `the signature names firmware this build does not have (felucca.fwsc)`. La firma se escribe
+cuando existe el build, así que nombra el archivo del build (`felucca.fwsc`); el sitio publica el mismo archivo con el
+nombre de la release (`felucca-v3.5.53.fwsc`). La página comparaba los dos nombres literalmente y daba por ausente un
+paquete cuyos bytes son exactamente los firmados.
+
+Ahora cualquier `.fwsc` que nombre la firma se resuelve al paquete que el registro del build nombra, y el SHA-256
+sigue siendo la comprobación: la imagen (`felucca.bin`) y el cargador (`loader/ota.bin`) se siguen emparejando por su
+propio nombre, y una firma cuya hash no coincida sigue cerrando INSTALL.
+
+## Lo que se midió y no entra: comprimir GENRE, RECIPE o TP con LZ4
+
+Se midió la compresión real de las tablas grandes del ELF (zlib -9, como cota optimista del LZ4 que el árbol usa):
+
+| tabla | tamaño | comprimida | ratio | ¿se puede empaquetar? |
+|---|---|---|---|---|
+| `GENRE` | 2 352 B | 1 641 B | 70 % | **no**: lleva punteros |
+| `RECIPE` | 1 044 B | 684 B | 66 % | **no**: 87 punteros (ya documentado en `lz4_tab.c`) |
+| `TP` | 1 524 B | 473 B | 31 % | **no**: `param_desc_t`, nombres por puntero |
+| `PN_PACK` | 2 051 B | 1 933 B | 94 % | técnicamente sí, y no vale la pena |
+| `PRESET_BLOB` | 7 245 B | 6 846 B | 94 % | ídem |
+
+`tools/gen_lz4_tables.py` rechaza una tabla con una reubicación, y con razón: los bytes del objeto llevan la
+dirección enlazada y ningún `memcpy` la reconstruye (`gen_lz4_tables.py:182`). Las tres tablas con mejor ratio son
+justamente las que tienen punteros, así que el mecanismo LZ4 del árbol **no puede** devolver esos bytes. Queda
+documentado para no volver a intentarlo a ciegas.
+
 ## v3.5.53 — la ventana de páginas gana 156 B: el cuerpo de MASTER EQ es una regla
 
 La respuesta de MASTER EQ se pintaba dos veces: un degradado de tres pasos por columna y, debajo, una segunda pasada

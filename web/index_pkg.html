@@ -1536,7 +1536,16 @@ async function loadVersion(i) {
        * INSTALL stays disabled until the custodian signs the new build. */
       const arts = (meta.build && meta.build.artifacts) || {};
       const signed = manifest.images || {};
-      const bad = Object.keys(signed).filter((n) => String((arts[n] || {}).sha256 || "").toLowerCase()
+      /* (v3.5.53) A PACKAGE IS THE FILE THE BUILD RECORD NAMES, WHATEVER IT IS CALLED. The signature is written
+       * when the build exists, so it names the build's own file (`felucca.fwsc`); the site publishes it under the
+       * release's name (`felucca-3.5.53.fwsc`, web/make_site.py). Comparing the two names literally refused a
+       * package whose bytes are exactly the signed ones, with "the signature names firmware this build does not
+       * have (felucca.fwsc)". Every `.fwsc` a signature names is this build's package; the hash is still the
+       * check, and the image and the loader are still matched by their own names. */
+      const recPkg = (meta.build && (meta.build.package
+        || Object.keys(arts).find((n) => /\.fwsc$/i.test(n)))) || "";
+      const artOf = (n) => arts[n] || (/\.fwsc$/i.test(n) ? arts[recPkg] : undefined);
+      const bad = Object.keys(signed).filter((n) => String((artOf(n) || {}).sha256 || "").toLowerCase()
         !== String(signed[n]).toLowerCase());
       if (Object.keys(signed).length && bad.length)
         throw new Error(`the signature names firmware this build does not have (${bad.join(", ")})`);
