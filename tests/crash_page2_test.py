@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+"""(FASE 1 2026-12-23) THE SECOND PAGE OF THE FAULT REPORT CANNOT LOSE A ROW AGAIN.
+
+Page 2 was cut on 2026-12-13 because `graph (the pages)` had 80 B, and it came back on 2026-12-22 with the branch
+trace only: the breadcrumbs and the uptime were left out for 158 B. Nothing failed while they were missing --
+the page drew fine, it just could not answer "what was the unit doing" or "how long had it been running", which
+are the two questions a photo is taken for.
+
+This test reads the source, so it runs anywhere, and it holds three things:
+
+  1. page 2 draws the four branch-trace words, the four breadcrumbs and the uptime with PSR;
+  2. the breadcrumbs are read from the SAME ring the console prints (`dbg_evt_ring` / `dbg_evt_past` through
+     `core.h`'s reader), not from a second copy that could disagree with the log;
+  3. a hold follows page 2 before the reset, so the page is on the panel long enough to photograph -- a page
+     drawn and reset in the same instant is invisible.
+
+It does not draw and it is not a pixel check: the render sweep does not walk the crash screen.
+"""
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CRASH = ROOT / "firmware" / "src" / "ui_dxb_crash.c"
+MAIN = ROOT / "firmware" / "src" / "main.c"
+
+
+def body(text, name):
+    """the text of one C function, from its signature to the closing brace at column 0"""
+    m = re.search(rf"\nstatic [^\n]*\b{name}\([^\n]*\)\n\{{", text)
+    if not m:
+        return ""
+    start = m.start()
+    end = text.find("\n}\n", m.end())
+    return text[start:end + 3] if end > 0 else ""
+
+
+def main():
+    src = CRASH.read_text(errors="ignore")
+    p2 = body(src, "crash_page2")
+    show = body(src, "crash_show")
+    if not p2 or not show:
+        print("crash page2: crash_page2()/crash_show() not found in ui_dxb_crash.c")
+        return 1
+    bad = []
+    if "c->etm[i]" not in p2:
+        bad.append("page 2 no longer draws the branch trace (c->etm[i])")
+    if "dbg_evt_ring" not in p2 or "dbg_evt_past" not in p2:
+        bad.append("page 2 no longer reads the breadcrumb ring the console prints (dbg_evt_ring/dbg_evt_past)")
+    if "cr_evt_short" not in p2:
+        bad.append("page 2 no longer names the breadcrumbs through cr_evt_short")
+    if "c->uptime_ms" not in p2 or "c->psr" not in p2:
+        bad.append("page 2 no longer prints the uptime and psr")
+    if "crash_page2(c)" not in show:
+        bad.append("crash_show() no longer draws page 2")
+    # the reset follows crash_show() in main.c: there must be a hold between the page and it
+    m = MAIN.read_text(errors="ignore")
+    after = m[m.find("crash_show(c);"):] if "crash_show(c);" in m else ""
+    # a comment sits between the two calls in main.c: the hold is the next statement, not the next line
+    if not after or not re.search(r"crash_hold\(\s*\d", after[:400]):
+        bad.append("no crash_hold() after crash_show(): page 2 would be reset before it can be photographed")
+    for b in bad:
+        print("crash page2: FAIL " + b)
+    if bad:
+        return 1
+    print("crash page2: trace, breadcrumbs (the console's own ring), uptime and psr, then a hold")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

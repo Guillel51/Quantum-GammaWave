@@ -179,6 +179,7 @@ static void crash_page(const fm1_crash_t *c)
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
+    char *d;
     uint32_t i;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
     /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
