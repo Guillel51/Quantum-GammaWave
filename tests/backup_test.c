@@ -37,6 +37,8 @@ static uint32_t fl_jedec_ram(void) { return 0; }
 static uint32_t fl_status_ram(void) { return 0; }        /* (flash identification: see hal/fm1_flash_id.h) */
 static void fl_plain_window_init(void) {}
 #define FL_FAR(fn) (fn)
+static void fm1_wdt_feed(void) {}
+                /* (FASE 3) storage.c feeds it: declared before the include */
 #include "../firmware/src/storage.c"
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
@@ -60,7 +62,6 @@ static uint32_t ed_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t
     return na ? 0u : n;
 }
 static uint8_t ed_smp_buf[512] __attribute__((aligned(4)));
-static void fm1_wdt_feed(void) {}
 static int ed_flash_stop(void) { return transport_busy(); }
 #include "../firmware/src/editor_backup.c"
 
