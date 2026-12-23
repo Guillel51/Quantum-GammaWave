@@ -2408,9 +2408,13 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
     {
         static const int16_t ST5[5] = {64, 124, 172, 214, 244};    /* violet, red, orange, gold, solar */
         static const uint8_t MIX5[5] = {70, 76, 82, 88, 92};
-        int32_t step = (gw - 4) / WF_BANDS;
+        /* (v3.5.50) ONE GAP, THE BAY'S OWN. bx stepped 6 px at some joins and 7 at others, because the division was
+         * truncated per band, while bw was a fixed step - 1: two neighbours ended up 1 px apart at one join and 2 at
+         * the next, the row read as bars that touch and bars that float, and the last band stopped 4 px short of the
+         * bay's right side. A bar is its own band's slice now, 5 or 6 px wide, with the same 1 px gap everywhere. */
         for (i = 0; i < WF_BANDS; i++) {
-            int32_t bx = gx0 + 2 + i * (gw - 4) / WF_BANDS, bw = step - 1;
+            int32_t bx = gx0 + 2 + i * (gw - 4) / WF_BANDS;
+            int32_t bw = gx0 + 2 + (i + 1) * (gw - 4) / WF_BANDS - bx - 1;
             int32_t env_y = gw_filter_resp_y(ftype, i * gw / WF_BANDS, gw, cut_x, res, y_zero, gh);
             int32_t max_h = clamp(gy0 + gh - env_y, 3, gh - 3);
             int32_t bh = clamp(3 + wf_lvl[i] * (max_h - 3) / 255, 3, max_h);

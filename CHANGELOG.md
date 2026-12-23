@@ -1,3 +1,20 @@
+## v3.5.50 — las 28 barras del visualizador de HOME: un solo hueco, ninguna corta
+
+Las 28 bandas del bay de HOME (`ui_being.c`, `gw_draw_forge_bay`) se dibujaban con el ancho fijo `step - 1` y la
+posición `i * (gw - 4) / WF_BANDS`: la división truncada daba un paso de 6 px en unas juntas y de 7 en otras, así que
+dos vecinas quedaban a 1 px en un lugar y a 2 px en el siguiente — la fila se leía como barras que se pegan y barras
+que flotan — y la última terminaba 4 px antes del borde derecho del bay. Ahora cada barra es la rebanada de su propia
+banda (5 o 6 px) y el hueco es el del bay, 1 px, en las 27 juntas.
+
+Lo medí con una sonda en el host sobre este mismo árbol, no a ojo: `QUANTUM`, `home`, `gw_draw_forge_bay` imprimía
+`bx, bw, bh, top_y, gx0, gw, gy0` de cada banda. Antes: `bx` 14, 20, 27, 34, 41 … 199 con `bw = 5` siempre (paso 6, 6,
+7, 7, 7 …), de `gx0 = 12` y `gw = 196`. Después: la misma `bx` y `bw` 5 o 6, de modo que `bx + bw + 1` vale la `bx`
+de la banda siguiente en las 27 juntas y la última barra llega a 204, dentro del bay que termina en 207.
+
+La captura antes y después es el mismo `home` de `QUANTUM` en el host: 415 px cambian, todos dentro de la fila de
+barras (filas 92..140, columnas 12..208); nada más del visualizador se mueve. No encontré ninguna barra fuera de su
+caja ni pisando a otra con esta geometría, ni antes ni después: lo que había era el reparto irregular.
+
 ## v3.5.49 — auditoría de causas de fallo: el scope y la grabación del SLICER
 
 Segunda pasada de la auditoría, sobre las clases que faltaban: los índices que vienen de la tabla de páginas o del
