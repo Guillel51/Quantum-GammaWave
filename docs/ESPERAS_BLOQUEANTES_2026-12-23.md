@@ -73,3 +73,18 @@ Resultado en este equipo `[HOST]`: verde, con las cuatro autocomprobaciones dete
   espera del panel ni el arranque de audio en el aparato.
 - La espera del anillo de consola sigue dependiendo de `fm1_ms` para el corte "educado" de 20 ms; la
   cuenta es solo la red de seguridad.
+
+## Lo que costo cada correccion, medido en el build de destino
+
+Artefacto `resources-a661f484…` (run 51270019987) contra el build de `d9217c34`:
+
+| Modulo | antes | despues | delta | tope |
+|---|---|---|---|---|
+| `storage + ota` | 19 506 | 19 514 | **+8** | 19 600 (sin tocar) |
+| `usb + midi` (console.c) | 4 142 | 4 142 | **0** | 4 204 |
+| `graph (the pages)` | 116 952 | 116 952 | 0 | 117 000 |
+| `ui (the rest)` | 132 790 | 132 790 | 0 | 132 800 |
+| XIP (imagen) | 580 480 | 580 480 | 0 | 584 306 |
+
+Los 8 B del bucle alimentado se declaran en `target.yml` (`"storage + ota=16"`), y el `target build` de
+`0613a4ff` (el commit que lleva esa declaracion) quedo **verde** `[CI]`.
