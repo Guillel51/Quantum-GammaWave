@@ -848,6 +848,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     # uses, with a frozen clock, a moving one and one too slow for the request. crash_hold() waited on fm1_ticks()
     # alone in the path that runs after a fault, which is a wait with no end when a timer is what failed.
     $CC -O1 $UISTACK -Ibuild/gen -Ifirmware/src -o "$OUT/crash_hold_test" tests/crash_hold_test.c
+
+    # (FASE 3 2026-12-23) THE TWO WAITS ON TIMER4: fm1__wait (the key scan) and fm1_delay_us/ms, through the same
+    # macros the HAL uses, with a clock the test owns. A counter that stops used to mean an endless loop, a
+    # watchdog reset and no record.
+    $CC -O1 $UISTACK -Ifirmware/hal -Ifirmware/src -o "$OUT/hal_wait_test" tests/hal_wait_test.c
+    run "HAL WAIT: a counter that reaches the span is not cut, one that does not move is cut instead of spinning forever, a span too slow is cut, a span of zero is met at once, the delay's shape reports its cut, a flag that never arrives is cut" "$OUT/hal_wait_test"
     run "HOLD: a frozen clock cuts the hold instead of spinning forever, a clock that reaches the target is not cut, one too slow is cut by the ceiling, and the ceiling is a real hold" "$OUT/crash_hold_test"
     # (FASE 2 2026-12-05) the worst block of every acceptance scenario, not the average: the report that opened
     # the phase is an underrun with several instruments, and a mean cannot see it. Host class, stated as such.

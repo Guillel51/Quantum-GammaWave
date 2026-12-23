@@ -11,6 +11,7 @@
  */
 #pragma once
 #include <stdint.h>
+#include "fm1_wait.h"          /* (FASE 3 2026-12-23) every wait on TIMER4 gets a ceiling */
 
 #define FM1_T4_CON (*(volatile uint32_t *)0x10800u)
 #define FM1_T4_CNT (*(volatile uint32_t *)0x10804u)
@@ -34,15 +35,28 @@ static inline uint32_t fm1_ticks(void) { return FM1_T4_CNT; }
 /* Microseconds, wrapping every ~178.9 s. */
 static inline uint32_t fm1_micros(void) { return FM1_T4_CNT / FM1_TICKS_PER_US; }
 
-static inline void fm1_delay_us(uint32_t us)
+/* (FASE 3 2026-12-23) THE DELAY SAYS WHAT HAPPENED. It waited on TIMER4 alone: a counter that stops (held by a
+ * flash operation, stopped, misread across a wrap) made `while (cnt - start < span)` an endless loop and the
+ * watchdog reset with no record. fm1_wait.h gives it a ceiling, and the return says which way it went:
+ * 1 = the time was measured, 0 = the counter did not move and the ceiling cut it. Ignoring the answer is legal
+ * and most callers do; a caller that needs the time (fm1_audio.h's DAC settle, a UART drain) can check it
+ * instead of trusting a number nobody read. fm1_wait_cuts counts the cuts so the crash page can show them. */
+static uint32_t fm1_wait_cuts;
+
+static inline int fm1_delay_us(uint32_t us)
 {
-    uint32_t start = FM1_T4_CNT, span = us * FM1_TICKS_PER_US;
-    while ((uint32_t)(FM1_T4_CNT - start) < span)
-        ;
+    uint32_t span = us * FM1_TICKS_PER_US;
+    if (!FM1_WAIT_TICKS(FM1_T4_CNT, span, ((void)0))) {
+        fm1_wait_cuts++;
+        return 0;
+    }
+    return 1;
 }
 
-static inline void fm1_delay_ms(uint32_t ms)
+static inline int fm1_delay_ms(uint32_t ms)
 {
+    int ok = 1;
     while (ms--)
-        fm1_delay_us(1000u);
+        ok &= fm1_delay_us(1000u);
+    return ok;
 }

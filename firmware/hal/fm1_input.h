@@ -248,11 +248,13 @@ static uint32_t fm1__rows(void)
     return (~((a & 1u) | ((a >> 4) & 0x1Eu) | ((b >> 2) & 0x20u))) & 0x3Fu;
 }
 
-static void fm1__wait(uint32_t us)
+/* (FASE 3 2026-12-23) THE SCAN'S WAIT HAS A CEILING TOO. It spun on fm1_ticks() with FM1_INPUT_IDLE() as the
+ * body and no end: a TIMER4 that stops (held by a flash operation, stopped, misread across a wrap) left the key
+ * scan spinning and the watchdog reset with no record. fm1_wait.h counts the spins; the return says whether the
+ * time was measured, and the one place that has to know (the LED matrix's settle) can say it did not arrive. */
+static int fm1__wait(uint32_t us)
 {
-    uint32_t t0 = fm1_ticks(), span = us * FM1_TICKS_PER_US;
-    while ((uint32_t)(fm1_ticks() - t0) < span)
-        FM1_INPUT_IDLE();
+    return FM1_WAIT_TICKS(fm1_ticks(), us * FM1_TICKS_PER_US, FM1_INPUT_IDLE());
 }
 
 static void fm1_input_init(void)
