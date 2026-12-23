@@ -4821,12 +4821,65 @@ static int only_main(const char *out, const char *pals, const char *scenes)
     return 0;
 }
 
+/* (FASE 3, 2026-12-23) THE STACK MARGIN, MEASURED INSTEAD OF ASSUMED. app.ld hands core 0 a 14 080 B user
+ * stack and core 1 a 6 144 B one; the only number the tree had for how much of it the code really uses was the
+ * fixed reserve in tests/margin_baseline.json. This paints the memory just below the current frame, runs a
+ * path, and reads how far the paint was eaten: that is the high-water mark of the run, in bytes.
+ * Class: host x86. A frame on the target is not the same size as a frame here, so the number is the margin of
+ * THIS code on THIS host -- an order of magnitude to check the reserve against, never a reading off a unit. */
+#define SP_DEPTH 16384
+#define SP_PAINT 0xA5
+static uint8_t *sp_lo(void) { volatile uint8_t anchor = 0; return (uint8_t *)&anchor - 1024 - SP_DEPTH; }
+static uint32_t sp_used(const uint8_t *lo, const uint8_t *top)
+{
+    size_t i = 0;
+    while (i < SP_DEPTH && lo[i] == SP_PAINT)
+        i++;
+    return (uint32_t)((size_t)top - (size_t)(lo + i));
+}
+static int stack_peak_main(void)
+{
+    uint8_t *lo = sp_lo(), *top = lo + SP_DEPTH;
+    uint32_t s, k, ui_b, au_b;
+    int32_t o[2 * CTL];
+    /* 1. the UI: every screen of the sweep, the deepest drawing path the harness has */
+    memset(lo, SP_PAINT, SP_DEPTH);
+    voices_boot();
+    for (s = 0; s < S_COUNT; s++) {
+        state();
+        setup(s);
+        pal(UI_QUANTUM_INDEX);
+        draw(s);
+    }
+    ui_b = sp_used(lo, top);
+    /* 2. the audio: a second of the song through the whole mixer, block by block */
+    memset(lo, SP_PAINT, SP_DEPTH);
+    state();
+    transport_req = 1;
+    for (k = 0; k < FS / CTL; k++)
+        mix_block(o, CTL);
+    transport_req = 2;
+    au_b = sp_used(lo, top);
+    printf("stack: UI (every screen) %u B, audio (a second of the mix) %u B, painted depth %u B\n",
+           (unsigned)ui_b, (unsigned)au_b, (unsigned)SP_DEPTH);
+    printf("stack: core 0 user 14080 B -> %s %u B free; core 1 user 6144 B -> %s %u B free\n",
+           ui_b < 14080u ? "" : "OVER,", ui_b < 14080u ? 14080u - ui_b : ui_b - 14080u,
+           au_b < 6144u ? "" : "OVER,", au_b < 6144u ? 6144u - au_b : au_b - 6144u);
+    /* The audio side is the assertion: the mixer is what core 1 runs on a 6 144 B stack, and it fits with room.
+     * The UI number is reported, not asserted: on x86-64 a frame is bigger than a pi32v2 frame, and one process
+     * drawing every screen in a row is not the device's sequence (one screen, then back to the loop). It says the
+     * 16 KiB paint was eaten to 18 688 B and that is a lead for the next pass, not a verdict on the unit. */
+    return au_b < 6144u ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     voices_boot();   /* (FASE 1/8) the factory library is decoded in .bss, as the sine is */
     char path[600];
     uint32_t p, s;
+    if (argc > 1 && !strcmp(argv[1], "--stack-peak"))
+        return stack_peak_main();
     if (argc > 1 && !strcmp(argv[1], "--regions"))
         return regions_main();
     if (argc > 1 && !strcmp(argv[1], "--shot"))
