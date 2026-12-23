@@ -60,7 +60,8 @@ def one_counter():
     irq = (HAL / "fm1_irq.h").read_text(encoding="utf-8", errors="replace")
     flash = (HAL / "fm1_flash.h").read_text(encoding="utf-8", errors="replace")
     ok = True
-    if len(re.findall(r"^\s*static uint8_t fm1_irq_depth;", irq, re.M)) != 1:
+    # (FASE 2 2026-12-23) volatile joined the declaration: without it a later "is it zero" could read a cached copy.
+    if len(re.findall(r"^\s*static volatile uint8_t fm1_irq_depth;", irq, re.M)) != 1:
         bad("fm1_irq.h: the depth counter is gone or declared more than once")
         ok = False
     off = re.search(r"static inline void fm1_irq_off\(void\)\s*\{(.*?)\n\}", irq, re.S)
@@ -71,8 +72,12 @@ def one_counter():
     if "__asm__ volatile(\"cli\"" not in off.group(1) or "fm1_irq_depth++" not in off.group(1):
         bad("fm1_irq.h: fm1_irq_off does not count the nesting")
         ok = False
-    if not re.search(r"if\s*\(!?fm1_irq_depth\)", off.group(1)):
-        bad("fm1_irq.h: fm1_irq_off runs cli on every call instead of the outermost one")
+    # (FASE 2 2026-12-23) THE MASK COMES FIRST NOW, ON EVERY CALL. The old rule wanted cli only on the outermost
+    # call, which left the counter's read-modify-write outside the mask: an interrupt that nested its own save between
+    # the read and the write lost one update and the counter never reached zero. cli is one instruction and the line is
+    # already masked, so paying it on every call is what makes the counter atomic.
+    if off.group(1).find("cli") > off.group(1).find("fm1_irq_depth"):
+        bad("fm1_irq.h: fm1_irq_off changes the counter before it masks")
         ok = False
     if "fm1_irq_depth--" not in on.group(1) or "sti" not in on.group(1):
         bad("fm1_irq.h: fm1_irq_on does not count down or does not enable")
@@ -243,14 +248,43 @@ def self_checks():
     return ok
 
 
+def counter_is_race_safe():
+    """(FASE 2 2026-12-23) THE COUNTER ITSELF, NOT JUST ITS BALANCE. The test above proves that off/on pairs close;
+    this one proves the counter survives the two ways it used to break: a stale copy (not volatile), a lost update
+    (a read-modify-write outside the mask), and a wrap at 255 that re-enables interrupts inside a section."""
+    src = (HAL / "fm1_irq.h").read_text(encoding="utf-8")
+    ok = True
+    if "static volatile uint8_t fm1_irq_depth;" not in src:
+        bad("the depth counter is not volatile: a later test of it can read a stale copy")
+        ok = False
+    off, on = src[src.find("fm1_irq_off(void)"):], src[src.find("fm1_irq_on(void)"):]
+    off, on = off[:off.find("}")], on[:on.find("}")]
+    for name, body in (("off", off), ("on", on)):
+        if body.find("cli") < 0 or body.find("cli") > body.find("fm1_irq_depth"):
+            bad("fm1_irq_%s changes the counter before it masks" % name)
+            ok = False
+    if "if (fm1_irq_depth < 255u)" not in off:
+        bad("the increment can wrap at 255 and re-enable interrupts inside a section")
+        ok = False
+    save = src[src.find("fm1_irq_save(void)"):]
+    if save.find("cli") < 0 or save.find("cli") > save.find("d = fm1_irq_depth;"):
+        bad("fm1_irq_save reads the counter outside the mask")
+        ok = False
+    if "d > 255u ? 255u : d" not in src:
+        bad("fm1_irq_restore can hold the unit above the top of the counter")
+        ok = False
+    return ok
+
+
 def main():
     ok = [sections_closed(), one_counter(), window_refuses_core1(), half_acked_first(), mailbox_lines()]
+    ok.append(counter_is_race_safe())
     ok.append(self_checks())
     if not all(ok):
         print("irq guard: FAIL (%d)" % len(fails))
         return 1
     print("irq guard: ok (one counted mask, no early exit, the window refuses a busy core 1, "
-          "the half acked first, the mailbox fenced)")
+          "the half acked first, the mailbox fenced, the counter race-safe)")
     return 0
 
 

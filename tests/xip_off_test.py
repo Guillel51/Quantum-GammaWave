@@ -94,7 +94,9 @@ def nesting_contract():
     ok = re.search(r"static inline uint32_t irq_save\(void\)\s*\{\s*return fm1_irq_save\(\);\s*\}", text) is not None
     ok = ok and re.search(r"static inline void irq_restore\(uint32_t f\)\s*\{\s*fm1_irq_restore\(f\);\s*\}", text) is not None
     ok = bool(ok) and re.search(r"static uint8_t fl_irq_depth;", text) is None
-    ok = ok and "static uint8_t fm1_irq_depth;" in irq
+    # (FASE 2 2026-12-23) the counter is volatile now (a stale copy could keep interrupts off) and the "enable only when
+    # it reaches zero" test is the shape this check is about; it survives the volatile and the saturating increment.
+    ok = ok and re.search(r"static volatile uint8_t fm1_irq_depth;", irq) is not None
     ok = ok and re.search(r"if\s*\(!fm1_irq_depth\)\s*\n?\s*__asm__ volatile\(\"csync", irq) is not None
     if not ok:
         print("FAIL  fm1_irq.h / fm1_flash.h: the mask does not count depth in one place, so a nested save unmask")

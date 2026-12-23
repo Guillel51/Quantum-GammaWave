@@ -1,3 +1,30 @@
+## v3.5.40 — FASE 2: el contador de interrupciones ya no puede quedarse trabado
+
+La primera causa real de la FASE 2 es el guardián de interrupciones, no el audio.
+
+`fm1_irq_depth` (`hal/fm1_irq.h`) tenía tres defectos, los tres en el camino que apaga y vuelve a encender las
+interrupciones:
+
+1. **No era `volatile`.** Una prueba posterior de "¿llegó a cero?" podía leer una copia en registro.
+2. **`fm1_irq_on()` y `fm1_irq_restore()` cambiaban el contador FUERA de la máscara.** Si una interrupción anidaba su
+   propio `irq_save` entre la lectura y la escritura, se perdía una actualización: el contador no llegaba nunca a cero,
+   las interrupciones quedaban apagadas y el loop principal seguía corriendo ciego. Eso es un equipo en silencio con el
+   loop vivo, o un reset de watchdog sin nada en pantalla — el síntoma reportado.
+3. **El incremento podía desbordar a 255** y convertir "profundo" en "nada tomado", reencendiendo interrupciones
+   dentro de la sección crítica que protegía.
+
+Corrección: `volatile`, toda actualización detrás de `cli`, incremento saturado y `fm1_irq_restore()` con techo (un
+handle viejo no puede dejar al equipo arriba del tope del contador). Un solo contador, como ya compartían los tres
+llamadores, y ningún valor movido de ventana.
+
+Tests: `tests/irq_guard_test.py` suma `counter_is_race_safe()` (volatile, máscara antes de tocar el contador, techo de
+255, `save` dentro de la máscara) y su regla vieja de "cli solo en el llamador más externo" se reescribe con la razón
+medida: esa regla era justo la que dejaba la lectura-modificación-escritura sin proteger. `tests/xip_off_test.py` sigue
+verificando que la máscara se cuenta en un solo lugar.
+
+Regla final: host verde en `irq_guard`, `xip_off`, `crash_stability`, `crash_record`, `crash_report`, `crash_trace` y
+`memmap`. **No** hay prueba en la unidad física.
+
 ## v3.5.39 — el SP del informe es el que el fallo interrumpió, no el del gestor
 
 **La respuesta a los dos casos del SP en el tope**, reconstruida en `fm1_vec.S` y no por analogía: la excepción de CPU

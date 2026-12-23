@@ -66,15 +66,26 @@ static inline void fm1_icfg_set(uint32_t v) { __asm__ volatile("icfg = %0" ::"r"
  * all three now: only the outermost off runs `cli`, only the outermost on runs `sti`, and a mismatched `on` (boot's
  * fm1_irq_enable_all calls it with nothing held) still enables. `fm1_irq_save`/`fm1_irq_restore` are the pair a
  * caller that must put back what it found uses; hal/fm1_flash.h's irq_save/irq_restore are those two. */
-static uint8_t fm1_irq_depth;
+/* (FASE 2 2026-12-23) THE DEPTH COUNTER, MADE SAFE FOR THE WAY THIS TREE USES IT. Three defects, all real:
+ *  1. it was not volatile, so across a call that masks and unmasks the compiler could keep the value in a register and
+ *     a later "is the counter zero" asked a stale copy;
+ *  2. on() and restore() changed the counter OUTSIDE the mask, so an interrupt that nests its own save between the read
+ *     and the write lost one update. The counter then never reached zero: interrupts stayed off, the audio ISR stopped
+ *     and the main loop went on blind -- a silent unit with a live loop, or a watchdog reset with nothing on screen;
+ *  3. the increment could wrap at 255 and turn "deep" into "nothing held", which re-enables interrupts inside the
+ *     outermost section it was protecting.
+ * The fixes: volatile, every update behind cli, and a saturating increment. One counter, as the three callers share,
+ * and no value moved to another window. */
+static volatile uint8_t fm1_irq_depth;
 static inline void fm1_irq_off(void)
 {
-    if (!fm1_irq_depth)
-        __asm__ volatile("cli" ::: "memory");
-    fm1_irq_depth++;
+    __asm__ volatile("cli" ::: "memory");      /* mask FIRST: the counter is read and written with IRQs off */
+    if (fm1_irq_depth < 255u)                  /* saturate: wrapping would re-enable IRQs inside a critical section */
+        fm1_irq_depth++;
 }
 static inline void fm1_irq_on(void)
 {
+    __asm__ volatile("cli" ::: "memory");      /* the decrement is a read-modify-write: keep an ISR out of it */
     if (fm1_irq_depth)
         fm1_irq_depth--;
     if (!fm1_irq_depth)
@@ -82,13 +93,17 @@ static inline void fm1_irq_on(void)
 }
 static inline uint32_t fm1_irq_save(void)
 {
-    uint32_t d = fm1_irq_depth;
-    fm1_irq_off();
+    uint32_t d;
+    __asm__ volatile("cli" ::: "memory");      /* read and increment in one masked block: one save cannot race another */
+    d = fm1_irq_depth;
+    if (fm1_irq_depth < 255u)
+        fm1_irq_depth++;
     return d;
 }
 static inline void fm1_irq_restore(uint32_t d)
 {
-    fm1_irq_depth = (uint8_t)d;
+    __asm__ volatile("cli" ::: "memory");
+    fm1_irq_depth = (uint8_t)(d > 255u ? 255u : d);    /* a stale handle can never hold the unit above the top */
     if (!fm1_irq_depth)
         __asm__ volatile("csync\n\tsti" ::: "memory");
 }
