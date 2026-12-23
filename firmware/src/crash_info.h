@@ -164,6 +164,10 @@ static const char *cr_stage_name(uint32_t stage)
 /* (FASE ADICIONAL 3) THE BREADCRUMBS, NAMED. felucca_dbg's last eight events (audio.c, dbg_evt) are the things
  * the instrument was asked to do before it stopped; three letters each so the red screen's second page can print
  * four of them on one line of AF_S, and the console can print the same words. */
+/* (v3.5.49) ONE BODY, TWO READERS. The console prints these names and the crash report's second page does too;
+ * inlined at both it was two copies of the same switch. Out of line, the page pays a call instead of a second
+ * copy, which is what let the crumbs come back inside the pages window. */
+static const char *cr_evt_short(uint32_t c) __attribute__((noinline));
 static const char *cr_evt_short(uint32_t c)
 {
     /* (2026-12-22) SIX CASES THAT NO WRITER COULD REACH ARE GONE. The ring only ever holds what dbg_evt() is called
