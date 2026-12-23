@@ -485,7 +485,11 @@ static uint8_t dbg_evt_past[8] __attribute__((section(".noinit")));   /* the run
 static uint8_t dbg_evt_past_magic __attribute__((section(".noinit")));
 static uint32_t dbg_evt_past_n __attribute__((section(".noinit")));
 #define DBG_EVT_PAST_MAGIC 0x45u               /* 'E': .noinit is not cleared, so a stale byte is not a trail */
-static inline void dbg_evt(uint32_t c)
+/* (v3.5.53) always_inline, AND THE MEASUREMENT IS WHY. With a plain `inline` the compiler emitted a 30 B copy of
+ * this body in voice.o -- `voice + mod` went 15 392 -> 15 422 on the target build, over its cap -- the moment a
+ * second reader of the ring appeared. The body is four compares and two stores at each of its call sites; a call
+ * plus the copy costs more than either. */
+static __attribute__((always_inline)) inline void dbg_evt(uint32_t c)
 {
     uint32_t n = dbg_evt_n;
     if (n && dbg_evt_ring[(n - 1u) & 7u] == (uint8_t)c)
