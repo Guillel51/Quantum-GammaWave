@@ -956,6 +956,11 @@ else
     run "ASan/UBSan fuzz: project stores -> import -> restore -> render (5000, seed 13)" "$A/fuzz_proj" 5000 13
     # (FASE 6) the seed that found it: a project whose track window is 0 reached a % 0 in voice_alloc.
     run "ASan/UBSan fuzz: projects, the seed that found the vn=0 divide (20000, seed 7)" "$A/fuzz_proj" 20000 7
+    # (v3.5.48) THE RESTORED INDICES AS INVARIANTS, not only as an ASan hit: an index over its table that lands
+    # inside another object reads fine and never trips the sanitizer. Engine numbers through every helper, and the
+    # engine, the selected track and every parameter of garbage and mutated records, with and without a valid hash.
+    $SCC -o "$A/restore_bounds_test" tests/restore_bounds_test.c -lm
+    run "ASan/UBSan: restored indices and engines stay inside their tables (restore_bounds_test)" "$A/restore_bounds_test"
     # (v1.5.16) THE ARITHMETIC ITSELF, STRICT. The SAN above excludes signed-integer-overflow and shift on purpose:
     # this code is full of shifts on Q15 values and the suite would drown. ui_test drives every engine, the FX, the
     # sequencer and every screen, so the ones that really are undefined -- a left shift of a negative, an overflow a

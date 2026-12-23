@@ -1,3 +1,17 @@
+## v3.5.48 — auditoría de causas de fallo: divisiones, índices restaurados y `t->engine`
+
+Se revisaron las tres clases en todo `firmware/src`, y se escribió la prueba que las sostiene:
+`tests/restore_bounds_test.c` (ASan/UBSan), con 1 024 números de motor por cada ayudante, 600 registros de basura
+—todo `0x00`, todo `0xFF`, `0x55`, `0xAA` y barridos aleatorios con semilla fija, con y sin checksum válido y con las
+magias `FUN1..FUN8`— y 200 registros válidos mutados. Si un registro se acepta, el motor de cada pista y la pista
+seleccionada quedan dentro de sus tablas y cada parámetro dentro del rango de su descriptor, antes y después de
+`proj_bound` y de `project_restore_runtime`. Verde en este host, con y sin sanitizadores.
+
+Lo único que se corrigió es una comprobación **escrita dos veces** en `project.c`: la segunda repetía el mismo
+`e >= NENGINES` del motor del registro. Una sola, comportamiento idéntico. Las divisiones por variable que se
+auditaron ya tenían guarda (`fx_ratio_q15`, `fg_next`, `dx_mot_block`, `MS_BAR`, `motion_value`, `perf_buf_start`), y
+las escrituras a `t->engine` pasan las cuatro por `eng_idx`/`eng_live` o por una comprobación propia.
+
 ## v3.5.47 — las dos figuras de FX vuelven, y la ventana de páginas recupera 124 B
 
 El rediseño de FX se había comido dos cosas por falta de bytes: el túnel de DELAY 3 tenía cuatro anillos y el CHORUS
