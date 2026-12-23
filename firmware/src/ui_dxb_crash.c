@@ -11,7 +11,14 @@
  * had used. Now page 1 names the cause and prints the facts, page 2 the trace, and both stay 3.5 s. The
  * colours, the title and the fact that it ends in a reset do not change: a fault is never drawn as normal
  * operation. The same decoding feeds the console (`crash`) and tests/crash_report_test.c (crash_info.h). */
+/* (v3.5.53) THE FOUR WRITERS GO OUT OF LINE, AND THAT IS WHAT PAYS FOR THE REST OF THE REPORT. Each of them was
+ * inlined at every row of both pages, and on pi32v2 a copied body is not a register move: `ap`'s byte loop is ~14 B
+ * at each of the twenty call sites and `af`'s kind branch ~40 B at each of the eleven. The page is drawn once, on a
+ * path that ends in a reset, so a call costs nothing here and the shared body is what buys the bytes. Measured in the
+ * target build; the same reason `crl` below is noinline. */
+static char *ap(char *d, const char *s) __attribute__((noinline));
 static char *ap(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+static char *apx(char *d, uint32_t v) __attribute__((noinline));
 static char *apx(char *d, uint32_t v)
 {
     uint32_t i;
@@ -20,6 +27,7 @@ static char *apx(char *d, uint32_t v)
     *d = 0;
     return d;
 }
+static char *api(char *d, int32_t v) __attribute__((noinline));
 static char *api(char *d, int32_t v) { char t[12]; fmt_int(t, v); return ap(d, t); }
 /* (2026-12-22) ONE WRITER FOR AN INDEX THAT MAY BE UNKNOWN. The page, the engine and the graph id each spelled out
  * the same two branches (`if (v == CR_ID_UNKNOWN) "?" else the number`) three times in the most expensive screen of
@@ -33,6 +41,7 @@ static char *crid(char *d, uint32_t v) { return v == CR_ID_UNKNOWN ? ap(d, "?") 
 #define CR_BYTE 2u        /* (FASE 3 2026-12-22) two hex digits: the other core's fault count (0..15) and the audio's
                            * load peak (0..127) fit in a byte, and eight digits each pushed the last line's markers off
                            * the panel. One kind here costs less code than two writers did. */
+static char *af(char *d, const char *label, uint32_t v, uint32_t kind) __attribute__((noinline));
 static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
 {
     d = ap(d, label);
