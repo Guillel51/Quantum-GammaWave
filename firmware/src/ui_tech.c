@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * JIANT 0.5: the technical graphs of the pages that had none (they showed the scope): what the four knobs do, drawn
  * as an engineer would, live where the sound is (thermal colours: heat_col / heat_y).
- *   DIST       the transfer curve of the drive's TYPE (in -> out), the unity line, the level now as a dot on it; the
+ *   DIST       the transfer curve of the drive's TYPE (in -> out), the level now as a dot on it; the
  *              tone as a low-pass response at the right
  *   DLY        the echoes as an impulse train: the first at MIX, each FDBK lower, TIME apart; a playhead at tempo
  *   DLY 2      the echoes left (top) and right (bottom): WIDTH sets the right ones later, PITCH steps them up / down,
@@ -342,8 +342,11 @@ static void tech_dist(const track_t *t)
     tk_axes(x0, y0, x0 + s, y0 + s);
     cv_rect(x0, cy, s, 1, T_LINE);
     cv_rect(cx, y0, 1, s, T_LINE);
-    for (i = 0; i <= s; i += 4)                         /* the unity line, dotted */
-        cv_rect(x0 + i, y0 + s - i, 1, 1, T_DIM);
+    /* (FASE 3, 2026-12-23) THE DOTTED UNITY DIAGONAL IS GONE. It was 26 one-pixel dots at the curve's own 45 degrees,
+     * drawn to say "in equals out" over a plot that already has both axes, the 0 dB crosshair and the curve itself:
+     * the third way of saying the same thing, and the only one that was decoration. Removing it frees the bytes the
+     * six tunnel rings of DELAY 3 and the CHORUS ridge spend, so neither has to come out of another page. The curve,
+     * the axes, the crosshair, the level dot, the tone response and the badge are untouched. */
     for (i = 0; i <= s; i++) {
         int32_t x = (i - s / 2) * 131072 / (s / 2), y = cy - tk_dist_y(type, x, d ? g : 4096, d) * (s / 2) / 32767;
         y = clamp(y, y0, y0 + s);
@@ -760,17 +763,12 @@ static void tech_master_eq(void)
                 ux_ground_rows(gx0 + i, gtop, 2, gbot - gtop, 22, 62, 10, 45, y2 + 1, gbot, 100);
             }
         }
-        /* the band's energy, under everything: what the EQ is shaping, not a measurement of the EQ */
-        for (i = 0; i < 28; i++) {
-            int32_t bx = gx0 + 2 + i * (gw - 4) / 28, bw = (gw - 4) / 28 - 1;
-            uint32_t idx = (scope_w - 128u + (uint32_t)i * 4u) & (SCOPE_N - 1u);
-            int32_t s = scope_buf[idx] - scope_buf[(idx + 2u) & (SCOPE_N - 1u)];
-            int32_t bh;
-            if (s < 0)
-                s = -s;
-            bh = clamp(s * 14 / 9000 + 2, 2, 14);
-            cv_rect(bx, gbot - bh, bw < 1 ? 1 : bw, bh, bg_mix(68,  42));
-        }
+        /* (FASE 3, 2026-12-23) THE 28-BAND ENERGY BACKDROP IS GONE. It was the scope's spectrum, 28 bars painted
+         * under the response with the comment's own admission that it is "not a measurement of the EQ": a second
+         * signal drawn behind a filter curve, and the one part of the page nothing on the page is about. Its bytes
+         * are what pays for the FX figures restored in this change. The grid, the dB gutter, the ground fill (the
+         * console's gradient resolved by absolute row), the curve, the band's own plateau/width, the control point
+         * with its frequency and gain, and the mode line all stay. */
         mark_x = EQ_X(mark_hz);
         mark_db = fx_master_eq_hz_db(mark_hz);
         mark_y = clamp(mid_y - mark_db * 44 / (24 * 256), gtop, gbot);
