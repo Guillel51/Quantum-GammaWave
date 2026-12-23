@@ -167,7 +167,8 @@ int main(void)
     check("40 notes held with no note-off: the pool still holds the budget, not more",
           voices_busy() <= (uint32_t)NVOICE, voices_busy(), (unsigned)NVOICE);
     check(".. nothing was denied while the pool had a voice to give", den == 0u, den, 0u);
-    check(".. every note past the budget is a steal that was booked", stl + 40u >= voices_busy() + stl, stl, 0u);
+    check(".. every note past the budget is a steal that was booked", stl >= 40u - (uint32_t)NVOICE, stl,
+          40u - (uint32_t)NVOICE);
     check(".. and the peak never passed the budget", pk <= (uint32_t)NVOICE, pk, (unsigned)NVOICE);
     trk_all_off(&trk[0]);
     for (k = 0; k < 6000u; k++)

@@ -56,9 +56,7 @@ int main(void)
     check("a span of zero is met at once", met == 1, (unsigned)met);
     /* 5. the shape of fm1_delay_us: a millisecond of 1000 us, with the counter stopped */
     clk = 0u;
-    met = 1;
-    for (int i = 0; i < 1; i++)
-        met = FM1_WAIT_TICKS(clk, 1000u * 24u, ((void)0));
+    met = FM1_WAIT_TICKS(clk, 1000u * 24u, ((void)0));
     check("the delay's own shape reports the cut it lived through", met == 0, (unsigned)met);
     /* 6. FM1_WAIT_UNTIL: a flag that never arrives */
     {

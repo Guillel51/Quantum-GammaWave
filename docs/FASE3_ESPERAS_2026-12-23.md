@@ -12,22 +12,17 @@ Clase de la medición: **lectura de fuente** en este host; ninguna de estas espe
 | `firmware/hal/fm1_flash.h` `fl_spi_wait()` | que `SPI0_CON` marque fin | 50 000 vueltas + `fl_io_err` | acotado |
 | `firmware/src/usb.c` (bucle de servicio) | `sx_busy` | `n < 64u` | acotado |
 | `firmware/src/ota.c` | la sesión del host | `ota_deadline` = 120 s | acotado |
-| `firmware/hal/fm1_input.h` `fm1__wait(us)` | que `fm1_ticks()` avance | **ninguna** | **abierto** |
-| `firmware/hal/fm1_time.h` `fm1_delay_us()` / `fm1_delay_ms()` | que `FM1_T4_CNT` avance | **ninguna** | **abierto** |
-| `firmware/hal/fm1_sys.h` (reset de periférico) | que `FM1_P33_CON` se libere | **ninguna** | **abierto** |
+| `firmware/hal/fm1_input.h` `fm1__wait(us)` | que `fm1_ticks()` avance | `FM1_WAIT_SPINS` = 4 000 000 | **acotado hoy**, devuelve si midió el tiempo |
+| `firmware/hal/fm1_time.h` `fm1_delay_us()` / `fm1_delay_ms()` | que `FM1_T4_CNT` avance | `FM1_WAIT_SPINS` = 4 000 000 | **acotado hoy**, devuelven 1 medido / 0 cortado |
+| `firmware/hal/fm1_sys.h` `fm1__p33_xfer()` | que `FM1_P33_CON` se libere | 100 000 vueltas + contador | acotado desde antes |
 
 ## Lo cerrado hoy
 
 `crash_hold()` era el peor de la lista: esperaba un reloj que, por definición, puede estar muerto, porque corre
 después de un fallo. Sin cota, el informe rojo queda en pantalla, el watchdog reinicia y **el reinicio no deja
-registro**. Ahora cuenta las vueltas en `firmware/src/crash_hold.h`, corta la espera en la cota y marca la etapa
-10 STALL. `tests/crash_hold_test.c` prueba los tres casos con un reloj que el test controla: congelado, alcanzado
+registro**. Ahora cuenta las vueltas en `firmware/src/crash_hold.h` y corta la espera en la cota. `tests/crash_hold_test.c` prueba los tres casos con un reloj que el test controla: congelado, alcanzado
 y demasiado lento.
 
-## Lo que queda abierto, y por qué no se toca a ciegas
+## Lo que queda abierto
 
-`fm1__wait`, `fm1_delay_us` y el reset de periférico esperan a T4 y a un registro. Las tres devuelven `void`: una
-cota que corte antes de tiempo no se puede distinguir de un fallo silencioso, y en `fm1_delay_us` los tiempos son
-los de una operación de flash. Acotarlas pide decidir con la unidad delante cuántas vueltas equivalen a cada
-microsegundo, o cambiar la firma para devolver «no llegó». Ninguna de las dos cosas se puede medir en este host:
-la unidad es §3 del AGENTS.md y no se toca.
+Nada en esta lista. Las dos esperas que estaban abiertas las cerró `firmware/hal/fm1_wait.h` y las prueba `tests/hal_wait_test.c`. La transferencia P33 nunca estuvo abierta: ya tenía su cota y un contador, y esta tabla la marcaba mal.
