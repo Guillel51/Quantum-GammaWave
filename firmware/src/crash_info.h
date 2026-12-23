@@ -168,7 +168,13 @@ static const char *cr_stage_name(uint32_t stage)
  * second page call the same array, so a code's word cannot drift between them and the switch that built it (40 B of
  * branches, emitted once per inlining site) is gone. A code this build does not know reads "---". */
 static const char *const CR_EVT3[10] = {"---", "---", "PST", "ENG", "FX", "SCR", "VOI", "---", "---", "TRA"};
-static const char *cr_evt_short(uint32_t c) { return CR_EVT3[c < 10u ? c : 0u]; }
+/* always_inline: called from two places (the console's evt= line and, later, the red screen's page 2), and out of
+ * line the compiler was emitting a 30 B copy that landed in `voice + mod`, a module this has nothing to do with.
+ * The body is a load and a compare; it belongs at its call sites. */
+static __attribute__((always_inline)) inline const char *cr_evt_short(uint32_t c)
+{
+    return CR_EVT3[c < 10u ? c : 0u];
+}
 /* (v3.5.6) THE PC THE CORE REALLY FETCHED. TWO REAL CAPTURES, TWO DIFFERENT VERSIONS (v3.4.64 bug #113 and v3.5.5),
  * both read 0x02858E04 and 0x02872F24: an XIP address with bit 23 set, which no instruction of the image and no
  * load in the tree ever writes. With that one bit cleared they land on real code (0x02058E04 = draw_graph+0xd8,

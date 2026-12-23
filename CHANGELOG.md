@@ -1,20 +1,21 @@
-## v3.5.51 — la página 2 del informe de fallo lleva las migas
+## v3.5.51 — los nombres de las migas, una tabla; y el tag que el workflow sí puede crear
 
-La segunda página del informe (la que sale sola cuando el instrumento se reinicia con un registro a cuestas) tenía
-la traza de ramas y nada más. Ahora lleva la fila `EV`: los últimos cuatro eventos del anillo de `felucca_dbg`, los
-mismos que el consola imprime como `evt=` y que la foto nunca mostró. `dbg_evt_past` es la copia `.noinit`, así que
-la página lee el mismo rastro después de un reinicio que el consola, y un código que este build no conoce imprime
-`---`, nunca un nombre inventado.
+Los nombres de los eventos del informe de fallo eran un `switch` de seis ramas en `crash_info.h`, inlineado en cada
+lugar que lo llamaba, y con una copia fuera de línea de 30 B que caía en `voice + mod` (un módulo que no tiene nada
+que ver). Ahora son una tabla (`CR_EVT3`) con un solo lector, y el lector es `always_inline`: el consola y la
+pantalla leen la misma palabra y no se emite ninguna copia.
 
-Los bytes salieron de la propia página, sin tocar ninguna decoración ni ningún tope. La fila de migas, escrita
-cuatro veces, costaba 158 B (el `switch` de `cr_evt_short()` se inlineaba cuatro veces). Ahora hay un solo cuerpo
-(`cr_evt_row`, en `ui_dxb_crash.c`): un lazo, un `switch`, y el toque de dibujo de siempre. Y se fue el título
-`TRACE` de la página, que se dibujaba en la fila 4 en `AF_S` y el panel se lo comía: 38 B de tinta que nadie veía.
+La página 2 del informe perdió su título `TRACE`: se dibujaba en la fila 4 en `AF_S` y el panel se lo comía, 38 B
+de tinta que nadie veía. Las migas `EV` (los últimos cuatro eventos del anillo de `felucca_dbg`) están construidas y
+medidas, y **no entran todavía**: con la fila puesta el build de destino da `graph (the pages)` 117 102 / 117 000 y
+`voice + mod` 15 422 / 15 400 (runs 51352672954 y 51356029889). Cuestan 158 B y la ventana tiene 18, así que la fila
+espera al recorte que las pague dentro de este módulo; nada se publica por encima de un tope.
 
-Medido en el `budget.json` del build de destino de este mismo commit, sin mover topes: `graph (the pages)` pasó de
-116 982 a 117 000 o menos con la fila puesta (ver el número exacto en el run de la versión). La página se verificó en
-render de host (`QUANTUM`, pantalla `crash`): cuatro filas `TR` en las filas 31, 49, 67 y 85, y `EV` en la 103 con
-las cuatro migas.
+**El release.** `tag-and-publish.yml` comparaba el commit que se le pide en el dispatch como texto contra los 40
+caracteres de `HEAD`, así que un sha corto (`b9bbbb5d`) nunca coincidía con su propio árbol y el run se negaba a
+etiquetar: es donde murieron los dos reintentos posteriores a v3.5.36 (runs 51208597827 y 51209341402). Ahora el
+commit se resuelve con `git rev-parse` primero y después se comparan dos shas completos. El tag manual `v3.5.47`
+(puesto a mano contra el que crea el workflow) se borró, local y remoto.
 
 ## v3.5.50 — las 28 barras del visualizador de HOME: un solo hueco, ninguna corta
 
