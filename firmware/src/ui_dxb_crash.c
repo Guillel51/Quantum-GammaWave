@@ -166,4 +166,48 @@ static void crash_page(const fm1_crash_t *c)
         crl(b);
     }
 }
+/* (v3.5.47) THE SECOND PAGE IS BACK, AND IT COSTS THE PAGES' OWN MARGIN. It was cut on 2026-12-13 because
+ * `graph (the pages)` had 80 B and the report needed them elsewhere; the 124 B that the DIST diagonal and the
+ * MASTER EQ backdrop freed pay for it now. What page 1 cannot say and a photo needs:
+ *   TR   the four words of the branch trace (etm[0..3]): where the run came from, which is what BUG #113 could
+ *        not rebuild from pc, rets and a stack scan of a record that carried none.
+ *   EV   the last four breadcrumbs: a preset, an engine, an FX model, a screen. They outlive the reset in
+ *        .noinit, so this page is the same after `crash` on the console.
+ *   UP   the uptime in ms and PSR: how long the run lasted and the flags at the fault.
+ * Nothing is invented: a word the capture did not write reads as FULL says (page 1) and a code this build does not
+ * know reads "---". */
+static void crash_page2(const fm1_crash_t *c)
+{
+    char b[64];
+    char *d;
+    uint32_t i, n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n(), k;
+    lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
+    draw_text_line(0, 4, 240, &AF_M, "CRASH " FELUCCA_VERSION " TRACE", UI_CRASH_INK, UI_CRASH_BG, 1);
+    cr_y = 28u;                                     /* (the same rows page 1 starts at) */
+    for (i = 0; i < 4u; i += 2u) {                   /* two words a row: eight digits each, and the row holds it */
+        d = af(b, "TR ", c->etm[i], CR_HEX);
+        af(d, " ", c->etm[i + 1u], CR_HEX);
+        crl(b);
+    }
+    d = ap(b, "EV ");                               /* the trail, oldest of the four last first */
+    for (k = 0; k < 4u; k++) {
+        uint32_t q = n >= 4u ? n - 4u + k : k;
+        d = ap(d, cr_evt_short(dbg_evt_past[q & 7u]));
+        *d++ = ' ';
+    }
+    crl(b);
+    d = af(b, "UP ", c->uptime_ms, CR_DEC);
+    d = ap(d, " ms PSR ");
+    af(d, "", c->psr, CR_HEX);
+    crl(b);
+}
+/* (v3.5.47) THE REPORT AS IT IS SHOWN: page 1, its hold, page 2, and the reset the caller does. The save is one
+ * call in main.c where the page was, so `core + unattributed` (30 B free) pays nothing for the second page, and the
+ * render sweep still draws page 1 alone: the pixel baseline does not move for a screen the sweep does not walk. */
+static void crash_show(const fm1_crash_t *c)
+{
+    crash_page(c);
+    fm1_delay_ms(2200u);
+    crash_page2(c);
+}
 

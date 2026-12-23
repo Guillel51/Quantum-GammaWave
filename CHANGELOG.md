@@ -11,6 +11,11 @@ propia función). `graph_tech` bajó **124 B** (6790 → 6666), así que la vent
 117 000 B, 124 B libres**, con las dos figuras adentro. `.text` 577 716 → 577 652 (−64 B); el snapshot de XIP se
 re-estampó en el mismo cambio, desde el ELF del build, con el motivo escrito en el archivo.
 
+La pantalla de fallo vuelve a tener su **segunda página**: la traza de ramas (`etm[0..3]`, dos words por renglón),
+las últimas cuatro migas (`PST`, `ENG`, `FX`, `SCR`, `VOI`, `TRA`, o `---`), y el `uptime` con `PSR`. Se había quitado
+el 2026-12-13 por falta de bytes y esa es la razón por la que BUG #113 no se pudo reconstruir: la foto no traía la
+traza. La página 1 no cambia y el barrido no mueve un frame; el reset sigue esperando 3,5 s en total.
+
 Los 61 frames que cambian (`dist` y `master_eq` en cada paleta, las dos tomas por defecto y `MASTER_2`) los dibujó el
 runner `ubuntu-24.04` y la lista de píxeles se adoptó de su artefacto, no de este host.
 

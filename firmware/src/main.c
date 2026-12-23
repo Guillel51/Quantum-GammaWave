@@ -133,8 +133,9 @@ static void fm1_fault(const fm1_crash_t *c)
 #endif
     fm1_audio_stop();
     scr_wake_now();                                   /* (MENU > SCREEN OFF: the panel on first) */
-    crash_page(c);
-    crash_hold(3500u);                                  /* (2026-12-13) one page: 3.5 s, then reboot */
+    crash_show(c);                                      /* (v3.5.47) page 1, then page 2 (the trace),
+                                                         * inside the same 3.5 s the reset waits */
+    crash_hold(1300u);
     fm1_reboot();
 }
 
@@ -333,8 +334,8 @@ static void fm1_main(void)
     if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
         if (crash_rounds < 2u) {                  /* the same guard the fault page uses, for the same reason */
             crash_rounds++;
-            crash_page(&fm1_crash_log[0]);
-            crash_hold(5000u);
+            crash_show(&fm1_crash_log[0]);
+            crash_hold(2800u);
         }
     } else if (cr_boot_show(&fm1_crash, crash_seen, crash_rounds)) {
         /* (FASE 1 2026-12-22) A FAULT'S OWN PAGE IS SHOWN AGAIN BY THE BOOT THAT FOLLOWS IT. The page lives 3.5 s and
@@ -344,8 +345,8 @@ static void fm1_main(void)
          * saw a reboot and nothing else. The record is in .noinit and this boot has not seen its count yet
          * (boot_leds, below, consumes it), so the same page, once, with the same incident id. `early` still skips it:
          * a boot loop cannot spend five seconds a round here. */
-        crash_page(&fm1_crash);
-        crash_hold(5000u);
+        crash_show(&fm1_crash);
+        crash_hold(2800u);
     }
     splash_step();
     felucca_init();
