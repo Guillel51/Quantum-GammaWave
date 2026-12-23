@@ -182,10 +182,9 @@ static void crash_page(const fm1_crash_t *c)
  * 152 B of a window with none. Here it costs a call that the pages' window pays, which is the window that owns the red
  * screen. Same ring, same reader and same order as the console's `evt=`/`evtlast=` line (console.c), so a photo of
  * page 2 and a console log answer with the same four words. */
-static __attribute__((noinline)) char *cr_evt_line(char *d)
+static __attribute__((noinline)) char *cr_evt_line(char *d, const uint8_t *ring, uint32_t n)
 {
-    uint32_t n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n(), k;
-    const uint8_t *ring = dbg_evt_n ? dbg_evt_ring : dbg_evt_past;
+    uint32_t k;
     for (k = 0; k < 4u; k++) {
         uint32_t q = n >= 4u ? n - 4u + k : k;
         const char *t = n ? cr_evt_short(ring[q & 7u]) : "---";
@@ -217,7 +216,7 @@ static void crash_page2(const fm1_crash_t *c)
          * console (core.h dbg_evt_past, dbg_evt_last_n), so the page and the log cannot disagree; the live ring is
          * read when it has something, which is the fault path, and .noinit's copy after a reset. */
         d = ap(b, "EV ");
-        cr_evt_line(d);
+        d = cr_evt_line(d, dbg_evt_n ? dbg_evt_ring : dbg_evt_past, dbg_evt_n ? dbg_evt_n : dbg_evt_last_n());
         crl(b);
     }
     {   /* (FASE 1 2026-12-23) HOW LONG THE RUN LASTED. The word is already in the record and was on no screen: a
