@@ -1,7 +1,7 @@
 {
  "sections": {
   ".boot_blob": 2616,
-  ".bss": 87760,
+  ".bss": 87764,
   ".c1_stacks": 7188,
   ".c1_text": 148,
   ".data": 876,
@@ -12,9 +12,9 @@
   ".ram_text": 3836,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39556,
-  ".symtab": 56960,
-  ".text": 577716,
+  ".strtab": 39561,
+  ".symtab": 56976,
+  ".text": 577652,
   "NULL": 0
  },
  "symbols": {
@@ -3230,13 +3230,17 @@
    "kind": "FUNC",
    "size": 50
   },
+  "cr_y": {
+   "kind": "OBJECT",
+   "size": 4
+  },
   "crash_hold": {
    "kind": "FUNC",
    "size": 28
   },
   "crash_page": {
    "kind": "FUNC",
-   "size": 1080
+   "size": 1048
   },
   "crash_rounds": {
    "kind": "OBJECT",
@@ -3252,7 +3256,7 @@
   },
   "crl": {
    "kind": "FUNC",
-   "size": 40
+   "size": 50
   },
   "cur_page": {
    "kind": "FUNC",
@@ -6616,7 +6620,7 @@
   },
   "graph_chorus": {
    "kind": "FUNC",
-   "size": 1112
+   "size": 1160
   },
   "graph_colony": {
    "kind": "FUNC",
@@ -7028,7 +7032,7 @@
   },
   "graph_tech": {
    "kind": "FUNC",
-   "size": 6790
+   "size": 6666
   },
   "graph_tilt": {
    "kind": "FUNC",
@@ -9352,7 +9356,7 @@
   },
   "ota_show": {
    "kind": "FUNC",
-   "size": 216
+   "size": 224
   },
   "ota_show.STEP": {
    "kind": "OBJECT",
@@ -11564,7 +11568,7 @@
   },
   "st_load": {
    "kind": "FUNC",
-   "size": 62
+   "size": 70
   },
   "st_micro": {
    "kind": "FUNC",
@@ -11588,7 +11592,7 @@
   },
   "st_save_to": {
    "kind": "FUNC",
-   "size": 260
+   "size": 278
   },
   "st_sector": {
    "kind": "FUNC",
@@ -13098,5 +13102,11 @@
    "kind": "FUNC",
    "size": 12
   }
+ },
+ "xip": {
+  "accepted_below_ideal": "the DIST dotted unity line and the MASTER EQ's 28-band backdrop came out (-124 B in graph_tech) and the six DELAY 3 tunnel rings plus the CHORUS ridge went in (+48 B in graph_chorus): .text 577716 -> 577652, and the 4 B of .bss are the crash page's cr_y from the earlier FASE 3 work",
+  "free": 3826,
+  "ideal": 4096,
+  "under_ideal": 270
  }
 }
