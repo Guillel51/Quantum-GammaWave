@@ -1,3 +1,41 @@
+## v3.5.38 — FASE 1 del rescate: el diagnostico deja de apagarse solo
+
+El FM-1 reiniciaba sin pantalla. La causa estaba en una condicion de `main.c`, no en el hardware.
+
+**El fallo**: `fm1_fault_tail()` cuenta en `fm1_crash.early` los fallos que ocurren a menos de 3 s del arranque, y el
+arranque siguiente saltaba la pagina del registro cuando ese contador no era cero. Ese contador ya vale **1 en el
+primer** fallo temprano, asi que el primer reinicio mudo -- panel apagado, pagina dibujada con la luz baja, corte de
+alimentacion durante los 5 s -- era justo el que no volvia a mostrarse. Ademas el contador lo escribe el tail, que es
+XIP: una captura cuyo tail no corrio deja el contador del incidente anterior.
+
+**El diseno nuevo**, en tres piezas:
+
+1. `cr_boot_show()` (`src/crash_info.h`) decide con dos hechos que no se solapan: el registro es de un incidente que
+   esta unidad **no mostro** (`count` contra `crash_seen`), y este ciclo de arranque **no gasto sus dos paginas**
+   (`crash_rounds`, en `.noinit`, vuelto a cero cuando la interfaz arranco). `early` deja de filtrar: queda como dato
+   del incidente. Dos rondas y el equipo sube, con el registro intacto para `crash` en consola.
+2. **El registro dice si la captura termino.** El bloque de RAM limpia `nested` como PRIMER store y el tail pone
+   `FM1_CR_FULL` como ULTIMO: una captura cortada por un reset no puede leerse como completa, y sus campos del tail
+   (icfg, uptime, etm, stage, page, core, stk) no se presentan como de este incidente. La pagina lo imprime como
+   ` PART` en el ultimo renglon.
+3. **El motivo del reset entro al conjunto minimo**: `fm1_crash.reset` se guarda en el bloque de RAM, no solo en el
+   tail, asi que existe aunque el tail no llegue a correr. El camino anidado hace `nested |= 1` en vez de
+   `nested = 1`: conserva `FULL` y la marca de SP del primer registro.
+
+**Tests que lo prueban** (host, sin hardware): `tests/crash_record_test.c` conduce las cinco decisiones de arranque
+-- primer fallo temprano se muestra, segundo fallo conserva el primer registro, dos rondas y el bucle se corta, un
+arranque posterior no repite el incidente, un reset de watchdog es el camino de hang y no una excepcion -- mas captura
+parcial y captura completa. `tests/crash_stability_test.py` verifica los invariantes en el fuente: sin `!early`, la
+llamada a `cr_boot_show`, la guarda de rondas, el orden "limpia antes del magic", `FULL` como ultimo store, el OR del
+camino anidado, la marca ` PART` y el reset dentro del bloque de RAM.
+
+**Recursos**: sin mover pisos. `reach` 9 208 B de 8 192, RAMTEXT 3 964 de 4 988, `.noinit` con `crash_rounds` (4 B)
+dentro de los 72 B libres. La pagina no crece: el marcador ` PART` reusa la cadena del ultimo renglon.
+
+**No afirmo** que los reinicios fisicos esten resueltos: no hay unidad FM-1 en esta sesion. Lo que cambia es que un
+fallo ya no puede reiniciar sin dejar registro y sin mostrarlo en el arranque siguiente.
+
+
 ## v3.5.37 — el renglon `EMU`/`DBG` cuesta dos llamadas en vez de cuatro, y el modulo vuelve bajo su tope
 
 El build de destino de v3.5.36 dio `graph (the pages)` en **117 006 / 117 000 B**: la fila nueva armaba el bufer a mano

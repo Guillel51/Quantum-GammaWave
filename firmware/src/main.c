@@ -192,6 +192,12 @@ static void felucca_init(void)
  * reset), a hang (a WDT reset) or a failed boot (bootguard: the last one died within its first 30 s): straight to the
  * UI. The UBOOT paths never get here. */
 static uint32_t crash_seen __attribute__((section(".noinit")));   /* fm1_crash.count at the last boot */
+/* (FASE 1 2026-12-23) HOW MANY PAGES THIS BOOT LOOP HAS ALREADY SPENT. It is the boot-loop guard, and unlike the
+ * record's `early` it does not need the XIP tail: a capture that never finished still leaves a record, a page and a
+ * reset, and this counter sees the round that follows. Cleared once the UI is up (`felucca_init` below), so a unit
+ * that recovers boots normally next time and keeps its evidence. Two rounds, then the boot goes straight up with the
+ * record still in .noinit: `crash` on the console prints it, and no loop of screens can hold the unit hostage. */
+static uint32_t crash_rounds __attribute__((section(".noinit")));
 static uint8_t boot_clean;                    /* no crash, hang (WDT) or failed boot before this one (boot_leds):
                                                * the sweep runs and the autosave is restored (project.c autosave_boot) */
 static void boot_leds(void)
@@ -283,6 +289,7 @@ static void fm1_main(void)
         memset(&h, 0, sizeof h);
         h.magic = FM1_CRASH_MAGIC;
         h.vec = 0xFFFFFFFFu;
+        h.nested = FM1_CR_FULL;                          /* (FASE 1) built whole, right here: not a partial capture */
         h.count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;
         h.stage = felucca_dbg.prev_stage;
         h.page = felucca_dbg.prev_page;
@@ -309,17 +316,20 @@ static void fm1_main(void)
      * that reset again while the page was up, left the owner with screens that said nothing. The record stays in
      * .noinit across the reset, so the boot that FOLLOWS a fault or a watchdog hang shows it again -- same two
      * pages, same incident id -- before anything else touches the panel. Not shown after a plain power-on or a
-     * long-press reset: those did not follow a fault, and a record from days ago is not news. Two consecutive
-     * faults before the UI is up (c->early) skip it, so a boot loop cannot spend nine seconds a round on it. */
+     * long-press reset: those did not follow a fault, and a record from days ago is not news. The page is drawn
+     * once per incident (count vs crash_seen) and at most twice per boot loop (crash_rounds), so a boot loop cannot
+     * spend nine seconds a round on it -- and, unlike the old `early` test, a FIRST silent reboot keeps its page. */
     /* ONLY THE HANG IS UNAMBIGUOUS. A watchdog reset means the last run stopped without taking a vector, and
      * the log the block above just wrote (slot 0) says where: stage, page, home, frames drawn. A reset that
      * follows a fault is SOFT, and so is the one an update asks for, so SOFT is not evidence of anything: the
      * fault's own two pages are its report, and this screen does not repeat an old one at every power-on. */
     if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
-        crash_page(&fm1_crash_log[0]);
-        crash_hold(5000u);
-    } else if (fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.count != crash_seen &&
-               fm1_crash.vec != 0xFFFFFFFFu && !fm1_crash.early) {
+        if (crash_rounds < 2u) {                  /* the same guard the fault page uses, for the same reason */
+            crash_rounds++;
+            crash_page(&fm1_crash_log[0]);
+            crash_hold(5000u);
+        }
+    } else if (cr_boot_show(&fm1_crash, crash_seen, crash_rounds)) {
         /* (FASE 1 2026-12-22) A FAULT'S OWN PAGE IS SHOWN AGAIN BY THE BOOT THAT FOLLOWS IT. The page lives 3.5 s and
          * ends in a reset, and it was the only place a fault record was ever shown: a page drawn with the panel off
          * (MENU > SCREEN OFF: the wake is one register write, but the backlight is not up in the first frame), a photo
@@ -332,6 +342,7 @@ static void fm1_main(void)
     }
     splash_step();
     felucca_init();
+    crash_rounds = 0u;                        /* (FASE 1) the UI is up: this boot loop is over */
     master_boot();
     kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
     audio_boot_hold();                        /* (1.4.12) silence through the interrupts-off stages: armed by default

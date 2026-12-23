@@ -144,7 +144,10 @@ static void crash_page(const fm1_crash_t *c)
             d = ap(d, " ISR");
         /* (FASE 3) the record's own verdict, one call: 2ND = a second fault kept the first record, SP! = the frame's sp
          * was outside the supervisor stack (both at once reads 2ND SP!) */
-        d = ap(d, (c->nested & 8u) ? " 2ND SP!" : (c->nested & 1u) ? " 2ND" : "");
+        /* (FASE 1 2026-12-23) AND WHETHER THE CAPTURE FINISHED. Without FULL the words the XIP tail writes are the
+         * previous incident's or zero, so the page has to say it instead of printing them as this one's. The string
+         * lives after _ecode; the compare is one test and the module had 14 B when this was written. */
+        d = ap(d, cr_sp_bad(c) ? " 2ND SP!" : cr_nested(c) ? " 2ND" : cr_full(c) ? "" : " PART");
         crl(b, y);
     }
 }

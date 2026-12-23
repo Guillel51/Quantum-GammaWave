@@ -233,11 +233,51 @@ def main():
             print("crash stability: app.ld no longer places %s at %s" % (nm, val))
             bad += 1
 
+    # (FASE 1 2026-12-23) EL DIAGNOSTICO NO SE APAGA SOLO. Cinco invariantes del camino de captura, en el fuente porque
+    # el host no ejecuta main.c ni el bloque de RAM. Cada una cierra un caso que el dueno reporto como reinicio mudo.
+    main_c = read("firmware/src/main.c")
+    irq = read("firmware/hal/fm1_irq.h")
+    page_c = read("firmware/src/ui_dxb_crash.c")
+
+    # 1. el boot NO puede filtrar por `early`: ese contador ya vale 1 en el PRIMER crash temprano y su pagina se perdia.
+    if _re.search(r"!fm1_crash\.early", main_c):
+        print("crash stability: main.c gates the report on early again (a first early crash goes silent)")
+        bad += 1
+    # 2. la decision es una funcion pura y testeable, y el boot la llama.
+    if "cr_boot_show(&fm1_crash" not in main_c:
+        print("crash stability: main.c does not ask cr_boot_show for the report")
+        bad += 1
+    if "crash_rounds < 2u" not in main_c or "crash_rounds = 0u" not in main_c:
+        print("crash stability: the boot-loop guard is gone from main.c")
+        bad += 1
+    # 3. el bloque de RAM limpia `nested` ANTES de escribir el magic: una captura cortada no puede leerse como completa.
+    stub = irq[irq.find("FM1_RAMFAULT void fm1_fault_c"):]
+    stub = stub[:stub.find("static void fm1_fault_tail")]
+    i_clear, i_magic = stub.find("fm1_crash.nested = 0u;"), stub.find("fm1_crash.magic = FM1_CRASH_MAGIC;")
+    if i_clear < 0 or i_magic < 0 or i_clear > i_magic:
+        print("crash stability: the RAM block no longer clears the flags before the magic")
+        bad += 1
+    # 4. el tail marca FULL como ULTIMO store, y el camino anidado no pisa los bits del primer registro.
+    tail = irq[irq.find("static void fm1_fault_tail"):]
+    if tail.find("FM1_CR_FULL") < 0 or tail.find("FM1_CR_FULL") > tail.find("fm1_crash_log_add"):
+        print("crash stability: the tail no longer commits the record with FM1_CR_FULL")
+        bad += 1
+    if "fm1_crash.nested = 1u;" in irq:
+        print("crash stability: the nested path overwrites the first record's flags instead of OR-ing them")
+        bad += 1
+    # 5. la pagina dice cuando la captura no termino; y el reset se guarda en RAM, no solo en el tail.
+    if '" PART"' not in page_c:
+        print("crash stability: the page shows a partial capture as if it were complete")
+        bad += 1
+    if stub.find("fm1_crash.reset = fm1_crash_reset_cause;") < 0:
+        print("crash stability: the reset cause left the minimal capture (only the XIP tail writes it)")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1
     print("crash stability: ok (nested fault, diag pack, stack paint, wdt record, report bounds, page bounds, song "
-          "row, idle stage names, the flash asked before the one call out)")
+          "row, idle stage names, the flash asked before the one call out, the boot that shows the record)")
     return 0
 
 

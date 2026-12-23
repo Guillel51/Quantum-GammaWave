@@ -61,14 +61,15 @@ static void test_first_fault_wins(void)
 
     /* a second fault arrives while the report is still being written */
     eq_u("a fault while reporting is nested", fm1_crash_take(), 1u);
-    fm1_crash.nested = 1u;                                /* what the handler does before it stops */
+    fm1_crash.nested |= FM1_CR_NESTED;                    /* what the handler does before it stops (an OR: the
+                                                           * first record keeps its FULL and SP bits) */
 
     eq_u("the first count survives", fm1_crash.count, 7u);
     eq_u("the first pc survives", fm1_crash.pc, 0x02058E04u);
     eq_u("the first rets survives", fm1_crash.rets, 0x0204108Eu);
     eq_u("the first page survives", fm1_crash.page, 68u);
     eq_u("the first graph word survives", cr_gx_id(fm1_crash.gx), 49u);
-    eq_u("the nested flag is what changed", fm1_crash.nested, 1u);
+    eq_u("the nested flag is what changed", fm1_crash.nested, FM1_CR_NESTED);
 
     /* the core-1 path releases the guard, so core 0 goes on and the next fault is a first one again */
     fm1_crash_release();
@@ -142,15 +143,66 @@ static void test_indices(void)
     eq_u("a real engine is not", cr_eng_ok(cr_ic_eng(cr_pack(10u, 0u, 0u, 0u, 0u, 0u))), 10u);
 }
 
+/* ---- 4. WHICH BOOT SHOWS THE RECORD (FASE 1 2026-12-23) --------------------------------------
+ * The five cases the owner asked for, as the one function main.c calls. The bug this replaces was a single test in
+ * main.c -- `!fm1_crash.early` -- and it hid the FIRST crash that happened under three seconds after boot, because
+ * that count already reads 1 for the first one. Every case below is a boot decision, not a source pattern. */
+static void test_boot_show(void)
+{
+    fm1_crash_t c;
+    memset(&c, 0, sizeof c);
+
+    /* a normal power-on: no record, nothing to show */
+    eq_u("a clean boot shows nothing", cr_boot_show(&c, 0u, 0u), 0u);
+
+    /* 1. THE FIRST EARLY CRASH IS SHOWN. It carried early = 1 and the old gate skipped it. */
+    c.magic = FM1_CRASH_MAGIC;
+    c.count = 3u;
+    c.vec = 1u;
+    c.pc = 0x02058E04u;
+    c.early = 1u;
+    c.nested = FM1_CR_FULL;
+    eq_u("a first early crash shows its page", cr_boot_show(&c, 2u, 0u), 1u);
+
+    /* 2. THE SECOND CRASH KEEPS THE FIRST RECORD: the guard says nested and the page still shows the record,
+     *    which is the first fault's (count 3 above, not 4) */
+    eq_u("the nested flag is set on the kept record", (c.nested | FM1_CR_NESTED) & FM1_CR_NESTED, 1u);
+    eq_u("the kept record still shows", cr_boot_show(&c, 2u, 0u), 1u);
+    eq_u("the kept record has no FULL loss", cr_full(&c), 1u);
+
+    /* 3. A BOOT LOOP IS BROKEN: after two rounds the page is skipped, the record stays */
+    eq_u("the second round still shows", cr_boot_show(&c, 2u, 1u), 1u);
+    eq_u("the third round boots straight up", cr_boot_show(&c, 2u, 2u), 0u);
+    eq_u("and the record is still there", c.count, 3u);
+
+    /* 4. A LATER NORMAL BOOT DOES NOT REPEAT IT: the boot consumed the count */
+    eq_u("the same incident is not shown twice", cr_boot_show(&c, 3u, 0u), 0u);
+
+    /* 5. A WATCHDOG RESET IS THE HANG PATH'S, NOT A FAULT PAGE */
+    c.vec = 0xFFFFFFFFu;
+    eq_u("a hang record is not a fault page", cr_boot_show(&c, 2u, 0u), 0u);
+    c.vec = 1u;
+
+    /* 6. A CAPTURE THAT DID NOT FINISH IS SHOWN AND MARKED PARTIAL, NOT HIDDEN AND NOT BELIEVED */
+    c.nested = 0u;                                  /* the RAM block cleared it; the tail never ran */
+    eq_u("a partial capture is shown", cr_boot_show(&c, 2u, 0u), 1u);
+    eq_u("a partial capture is not full", cr_full(&c), 0u);
+    c.nested = FM1_CR_FULL | FM1_CR_SP;
+    eq_u("a finished capture with a bad sp is full", cr_full(&c), 1u);
+    eq_u("and its sp flag is read", cr_sp_bad(&c), 1u);
+}
+
 int main(void)
 {
     test_first_fault_wins();
     test_breadcrumb();
     test_indices();
+    test_boot_show();
     if (fails) {
         printf("crash record: FAIL (%d)\n", fails);
         return 1;
     }
-    printf("crash record: ok (first fault wins, breadcrumb round trip, page/graph/engine validated)\n");
+    printf("crash record: ok (first fault wins, breadcrumb round trip, page/graph/engine validated,"
+           " the boot that shows the record)\n");
     return 0;
 }

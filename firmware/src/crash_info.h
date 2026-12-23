@@ -94,6 +94,30 @@ static const char *cr_kind_name(uint32_t kind)
     }
 }
 
+/* (FASE 1 2026-12-23) HOW MUCH OF THE RECORD IS THIS INCIDENT'S, AND WHETHER THIS BOOT SHOWS IT.
+ *
+ * The silence the owner kept reporting had one cause in the code: `fm1_fault_tail()` counted a crash that happened
+ * under three seconds after boot in `fm1_crash.early`, and the boot that followed skipped its page whenever that
+ * count was not zero. The count is about CONSECUTIVE early crashes, and a first one already reads 1 -- so the very
+ * first silent reboot (panel off, a page drawn with the backlight down, a power cut during the hold) was the one
+ * that never came back. The page is now decided by two facts that do not overlap: is this a record this unit has
+ * not shown yet (count vs the count consumed at the last boot), and has this boot already spent its page? The
+ * second is the boot-loop guard, and it does not depend on the XIP tail at all -- which is exactly the case that
+ * has no `early`: a capture whose tail never ran. */
+static uint32_t cr_full(const fm1_crash_t *c) { return (c->nested & FM1_CR_FULL) != 0u; }
+static uint32_t cr_nested(const fm1_crash_t *c) { return (c->nested & FM1_CR_NESTED) != 0u; }
+static uint32_t cr_sp_bad(const fm1_crash_t *c) { return (c->nested & FM1_CR_SP) != 0u; }
+/* 1 = draw the record's page on this boot. `seen` is the record count the last boot consumed (main.c crash_seen);
+ * `rounds` is how many pages this boot loop has already drawn. A watchdog reset is not here: its record carries
+ * vec 0xFFFFFFFF and the boot's hang path shows it, so this answers for a CPU exception only. */
+static uint32_t cr_boot_show(const fm1_crash_t *c, uint32_t seen, uint32_t rounds)
+{
+    if (c->magic != FM1_CRASH_MAGIC) return 0u;      /* nothing from a previous run: a clean power-on */
+    if (c->vec == 0xFFFFFFFFu) return 0u;            /* the hang path owns that record */
+    if (c->count == seen) return 0u;                 /* this unit already showed this incident */
+    return rounds < 2u;                              /* two rounds, then straight up: a boot loop is broken */
+}
+
 /* (v3.5.18) WHO STOPPED. A watchdog reset says the loop was not kicking, and nothing more: the audio runs in an
  * ISR of its own and keeps rendering blocks whether the main loop moves or not. The loop writes the audio's half
  * count at every iteration and the boot keeps the count found at the reset, so the difference is what the audio did

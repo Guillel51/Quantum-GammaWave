@@ -1690,7 +1690,7 @@ static void draw(int s)
         rec.icfg = cr_pack(3u, 2u, 0xEAu, 5u, 87u, 1u);
         rec.uptime_ms = 3721u;
         rec.early = 0u;
-        rec.nested = 0u;
+        rec.nested = FM1_CR_FULL;                /* (FASE 1) a whole capture: the page must not say PART here */
         rec.stk_used = 4108u;
         rec.stage = 5u;
         rec.page = 68u;

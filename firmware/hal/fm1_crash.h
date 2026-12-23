@@ -11,6 +11,18 @@
 #include <stdint.h>
 
 #define FM1_CRASH_MAGIC 0x43525348u          /* "CRSH" */
+/* (FASE 1 2026-12-23) WHAT `nested` HOLDS, NAMED, BECAUSE THE FIRST FLAG WAS NOT ENOUGH.
+ * 1  NESTED  a fault arrived while the report was being written; the record is the FIRST fault's.
+ * 2  FULL    every word below was written by THIS incident. Absent = the capture did not finish: a reset took the
+ *            unit between the RAM stores and the tail, so the words the tail writes (icfg, uptime, etm, stage,
+ *            page, core, stk_used) are the previous incident's or zero and must not be read as this one's.
+ * 8  SP      the frame's sp was outside the supervisor stack (fine unless the record says otherwise).
+ * The RAM block clears this word as its FIRST store and the tail sets FULL as its LAST one, so a torn capture reads
+ * as partial by construction: there is no window where a half-written record claims to be complete, and the record
+ * of the run before it is never overwritten by a capture that did not happen. */
+#define FM1_CR_NESTED 1u
+#define FM1_CR_FULL   2u
+#define FM1_CR_SP     8u
 typedef struct {
     uint32_t magic, count, vec, pc, rets, emu, dbg, sp, psr, icfg, uptime_ms;
     uint32_t etm[4];                          /* the branch trace: where it came from, four PCs back */

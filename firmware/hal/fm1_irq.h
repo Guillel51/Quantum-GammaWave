@@ -215,7 +215,7 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
     if (fm1_crash_take()) {                   /* fault while reporting: KEEP the first record (already
                                                * written and logged), mark it nested, request the core reset
                                                * and stop here: falling through overwrote the first fault. */
-        fm1_crash.nested = 1u;
+        fm1_crash.nested |= FM1_CR_NESTED;         /* OR: the first record keeps its FULL bit and its SP bit */
         *(volatile uint32_t *)0x10000u |= 1u << 4;
         for (;;)
             ;
@@ -229,6 +229,7 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * an out-of-line copy in .text (0x02000200); the call from the RAM block to XIP is the one dependency the
      * block cannot survive with the flash off, and the build's rule now catches it. cli is one instruction. */
     __asm__ volatile("cli" ::: "memory");
+    fm1_crash.nested = 0u;                    /* (FASE 1) the capture starts: FULL is not set until the tail ends */
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;
     fm1_crash.vec = f[19] == (uint32_t)(uintptr_t)fm1_fatal_stubs + 6u ? 1u : 0x7Fu;   /* (v3.5.8) two stubs */
@@ -238,6 +239,11 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
     fm1_crash.dbg = FM1_DBG_MSG;
     fm1_crash.sp = f[24];
     fm1_crash.psr = f[20];
+    /* (FASE 1 2026-12-23) THE RESET THAT STARTED THIS RUN, IN THE MINIMAL SET. It used to be written by the tail,
+     * which is XIP: a capture whose tail never ran (flash off, a second fault) left the previous run's reset cause
+     * in the word, and the page printed it as this incident's. It is one load and one store of RAM, captured here,
+     * so the evidence of how the unit came up exists before anything else can change it. */
+    fm1_crash.reset = fm1_crash_reset_cause;
     /* (v3.5.11) THE RECORD IS COMPLETE HERE, AND THE REST IS ONE CALL OUT. What follows needs the flash: the
      * packed diagnostic, TIMER4's clock, the branch trace, the stack scan, the stage/page words, the log and the
      * report. In a fault the flash driver took with it, that call never returns -- and it does not have to: the
@@ -302,7 +308,7 @@ static void fm1_fault_tail(uint32_t *f)
     fm1_crash.page = fm1_dbg_page();
     fm1_crash.gx = fm1_dbg_gx();
     fm1_crash.stk_used = fm1_top_stack_used();         /* what the run had really used, from the boot paint */
-    fm1_crash.nested = 0u;
+    fm1_crash.nested = 0u;                             /* clears the previous run's flags; the stub set the same */
     /* (FASE 3 2026-12-22) IS THE FRAME'S OWN SP INSIDE THE SUPERVISOR STACK? Two real captures carry sp = 0x01C7BFFC
      * and 0x01C7BFF0, which sit four and sixteen bytes under _sstack_top: the frame base of the handler, not a running
      * frame's. That reads like a reloaded or lost sp and it is not proof of one, so the record now says which of the
@@ -310,8 +316,11 @@ static void fm1_fault_tail(uint32_t *f)
      * the next photo answers the question instead of leaving it to arithmetic. Flash only: nothing was added to
      * .ram_text, whose window is at its floor. */
     if (f[24] < FM1_SSTACK_LO || f[24] > FM1_SSTACK_TOP)
-        fm1_crash.nested |= 8u;
-    fm1_crash.reset = fm1_crash_reset_cause;           /* the P3_RST of the boot that started it */
+        fm1_crash.nested |= FM1_CR_SP;
+    /* (FASE 1) THE CAPTURE IS COMPLETE HERE, AND THIS IS THE LAST STORE BEFORE THE RECORD IS USED. Everything above
+     * is written; from this store on the record may be read as this incident's. It is the only commit mark the
+     * record needs, and it costs one OR into a word the fault path already writes. */
+    fm1_crash.nested |= FM1_CR_FULL;
     fm1_crash_log_add(&fm1_crash);
     fm1_fault(&fm1_crash);
 }
