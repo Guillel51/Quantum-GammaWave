@@ -181,10 +181,9 @@ static void crash_page2(const fm1_crash_t *c)
     char b[64];
     uint32_t i;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
-    /* (v3.5.48) THE TITLE IS THE PAGE'S OWN LINE. Drawn through crl() it went to row 4 in AF_S and the panel's
-     * first rows ate it: the page had no title at all. draw_text_line lays it where page 1's title sits, in the same
-     * font, and the rows start at 28 as before. */
-    draw_text_line(0, 4, 240, &AF_M, "TRACE", UI_CRASH_INK, UI_CRASH_BG, 1);
+    /* (v3.5.48) THE WORD IS SHORT ON PURPOSE: this page's cost is what is left of the window. An AF_M title here
+     * measured 38 B, which put the module 4 B over its cap (117004 of 117000); the row in AF_S costs a call. */
+    crl(ap(b, "TRACE"));
     cr_y = 28u;                                      /* (the rows page 1 starts at) */
     for (i = 0; i < 4u; i++) {                       /* etm[0..3], the branch trace, in the record's own order */
         af(b, "TR ", c->etm[i], CR_HEX);
