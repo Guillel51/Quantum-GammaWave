@@ -6610,8 +6610,11 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
          * as the DELAY 3 candidate and named its price: 0 B, the same loop. Four frames closing on the vanishing point
          * is a stack; six read as a tunnel, and the step (5 -> 4 px) keeps every ring clear of the next (26, 22, 18,
          * 14, 10, 6 px). Only the bound and one constant change: no cap, floor or reserve moves. */
-        for (i = 0; i < 6; i++) {
-            q = 26 - i * 4;
+        /* (FASE 3, 2026-12-23) THE SIX RINGS COST 48 B AS A `26 - i * 4` LOOP: the compiler unrolled it and the
+         * module went to 117 000 / 117 000, 0 B free, which is not margin for anything. Carrying `q` instead of
+         * recomputing it keeps the loop a loop (the multiply is gone as well), so the same six frames are drawn
+         * for less than the four cost. Measured in the target build; no cap or floor moves. */
+        for (i = 0, q = 26; i < 6; i++, q -= 4) {
             int32_t heat = clamp(120 + i * 26 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 12u >> 8),
                                  40, 240);              /* (v3.3.23) the same ramp as the badge above */
             if (warm)
