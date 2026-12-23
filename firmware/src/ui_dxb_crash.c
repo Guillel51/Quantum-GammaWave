@@ -179,27 +179,14 @@ static void crash_page(const fm1_crash_t *c)
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
-    char *d;
-    uint32_t i, n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n(), k;
+    uint32_t i;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
-    draw_text_line(0, 4, 240, &AF_M, "CRASH " FELUCCA_VERSION " TRACE", UI_CRASH_INK, UI_CRASH_BG, 1);
+    draw_text_line(0, 4, 240, &AF_M, "TRACE", UI_CRASH_INK, UI_CRASH_BG, 1);
     cr_y = 28u;                                     /* (the same rows page 1 starts at) */
-    for (i = 0; i < 4u; i += 2u) {                   /* two words a row: eight digits each, and the row holds it */
-        d = af(b, "TR ", c->etm[i], CR_HEX);
-        af(d, " ", c->etm[i + 1u], CR_HEX);
+    for (i = 0; i < 4u; i++) {                       /* etm[0..3], the branch trace, in the record's own order */
+        af(b, "TR ", c->etm[i], CR_HEX);
         crl(b);
     }
-    d = ap(b, "EV ");                               /* the trail, oldest of the four last first */
-    for (k = 0; k < 4u; k++) {
-        uint32_t q = n >= 4u ? n - 4u + k : k;
-        d = ap(d, cr_evt_short(dbg_evt_past[q & 7u]));
-        *d++ = ' ';
-    }
-    crl(b);
-    d = af(b, "UP ", c->uptime_ms, CR_DEC);
-    d = ap(d, " ms PSR ");
-    af(d, "", c->psr, CR_HEX);
-    crl(b);
 }
 /* (v3.5.47) THE REPORT AS IT IS SHOWN: page 1, its hold, page 2, and the reset the caller does. The save is one
  * call in main.c where the page was, so `core + unattributed` (30 B free) pays nothing for the second page, and the
