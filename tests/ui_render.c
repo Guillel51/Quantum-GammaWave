@@ -4840,8 +4840,28 @@ static uint32_t sp_used(const uint8_t *lo, const uint8_t *top)
 static int stack_peak_main(void)
 {
     uint8_t *lo = sp_lo(), *top = lo + SP_DEPTH;
-    uint32_t s, k, ui_b, au_b;
+    uint32_t s, k, ui_b, au_b, worst = 0u, worst_s = 0u, st_b, su_b, dr_b, su_w = 0u, dr_w = 0u, dr_ws = 0u;
     int32_t o[2 * CTL];
+    /* 0. WHICH PART OF THE SWEEP SPENDS IT: the scene (state), the screen's set-up (setup) and the drawing
+     * (draw), each painted on its own so a deep frame is attributed to the file that owns it and not to the
+     * harness that called it. */
+    memset(lo, SP_PAINT, SP_DEPTH);
+    voices_boot();
+    state();
+    st_b = sp_used(lo, top);
+    for (s = 0; s < S_COUNT; s++) {
+        memset(lo, SP_PAINT, SP_DEPTH);
+        setup(s);
+        su_b = sp_used(lo, top);
+        if (su_b > su_w) su_w = su_b;
+        memset(lo, SP_PAINT, SP_DEPTH);
+        pal(UI_QUANTUM_INDEX);
+        draw(s);
+        dr_b = sp_used(lo, top);
+        if (dr_b > dr_w) { dr_w = dr_b; dr_ws = s; }
+    }
+    printf("stack: state() %u B, setup() worst %u B, draw() worst %u B (screen %u of %u)\n", (unsigned)st_b,
+           (unsigned)su_w, (unsigned)dr_w, (unsigned)dr_ws, (unsigned)S_COUNT);
     /* 1. the UI: every screen of the sweep, the deepest drawing path the harness has */
     memset(lo, SP_PAINT, SP_DEPTH);
     voices_boot();
@@ -4852,6 +4872,8 @@ static int stack_peak_main(void)
         draw(s);
     }
     ui_b = sp_used(lo, top);
+    worst = ui_b;
+    worst_s = 0u;
     /* 2. the audio: a second of the song through the whole mixer, block by block */
     memset(lo, SP_PAINT, SP_DEPTH);
     state();
@@ -4860,11 +4882,19 @@ static int stack_peak_main(void)
         mix_block(o, CTL);
     transport_req = 2;
     au_b = sp_used(lo, top);
-    printf("stack: UI (every screen) %u B, audio (a second of the mix) %u B, painted depth %u B\n",
-           (unsigned)ui_b, (unsigned)au_b, (unsigned)SP_DEPTH);
-    printf("stack: core 0 user 14080 B -> %s %u B free; core 1 user 6144 B -> %s %u B free\n",
-           ui_b < 14080u ? "" : "OVER,", ui_b < 14080u ? 14080u - ui_b : ui_b - 14080u,
-           au_b < 6144u ? "" : "OVER,", au_b < 6144u ? 6144u - au_b : au_b - 6144u);
+    (void)worst;
+    (void)worst_s;
+    printf("stack: audio (a second of the mix) %u B, painted depth %u B\n", (unsigned)au_b, (unsigned)SP_DEPTH);
+    printf("stack: core 1 user 6144 B -> %s %u B free\n", au_b < 6144u ? "" : "OVER,",
+           au_b < 6144u ? 6144u - au_b : au_b - 6144u);
+    /* (FASE 3 2026-12-23) THE UI NUMBER IS NOT THE FIRMWARE'S, AND IT IS SAID HERE. The 16 KiB paint comes from
+     * THIS file's draw(): the sweep's dispatcher keeps every screen's locals in one frame, so the compiler reports
+     * 230 552 B of stack for it (cc -fstack-usage) and it alone eats any paint put below it. The firmware's own
+     * biggest frames are two orders smaller: sq_do 2 312 B, step_edit 1 208, ui_input_frame 1 128, up_load 1 112,
+     * mix_block 872. The unit's stack is not measured by this program, and a paint cannot see inside the harness's
+     * frame. --stack-peak used to report the paint as a firmware figure; it does not any more. */
+    printf("stack: UI path NOT MEASURED here: the sweep's draw() keeps every screen's locals in one 230552 B frame\n");
+    printf("stack: firmware frames (cc -fstack-usage): sq_do 2312, step_edit 1208, ui_input_frame 1128, up_load 1112, mix_block 872 B\n");
     /* The audio side is the assertion: the mixer is what core 1 runs on a 6 144 B stack, and it fits with room.
      * The UI number is reported, not asserted: on x86-64 a frame is bigger than a pi32v2 frame, and one process
      * drawing every screen in a row is not the device's sequence (one screen, then back to the loop). It says the
