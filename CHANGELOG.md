@@ -1,3 +1,23 @@
+## v3.5.52 — las dos esperas de TIMER4 tienen tope, y el hold del informe se alimenta
+
+Dos esperas del HAL giraban sin cota: `fm1__wait(us)` en `fm1_input.h` y `fm1_delay_us()` / `fm1_delay_ms()` en
+`fm1_time.h`. Las dos esperan que un contador avance, y ninguna contaba las vueltas. Si el reloj no avanzaba, el
+firmware quedaba ahí para siempre, con el watchdog como única salida y sin registro. Ahora las tres cuentan con
+`FM1_WAIT_SPINS` (4 000 000) en `firmware/hal/fm1_wait.h`, y las dos funciones de retardo devuelven `int`: 1 si
+midieron el tiempo, 0 si cortaron. `tests/hal_wait_test.c` prueba los casos con un contador que el test controla.
+
+`crash_hold()`, la espera entre las dos páginas del informe de fallo, se alimentaba al watchdog una sola vez, así
+que un reloj muerto cortaba el informe. Ahora son 22 tramos de `fm1_delay_ms(100u)` con `fm1_wdt_feed()` entre
+ellos, y el corte queda en `CRASH_HOLD_SPINS` (`firmware/src/crash_hold.h`).
+
+La prueba de estrés creció: notas colgadas, ventanas compartidas y cambios de preset bajo un acorde
+(`tests/poly_stress_test.c`). `--stack-peak` deja de publicar la pila de la UI como si fuera la del firmware: el
+número era el del arnés, con un cuadro de 230 552 B; ahora mide el audio, que es lo que se comprueba contra los
+6 144 B del núcleo 1.
+
+El costo medido en el build de destino es +6 B en `core + unattributed` (60 400 / 60 400), y el resto de las
+ventanas no se movió.
+
 ## v3.5.51 — los nombres de las migas, una tabla; y el tag que el workflow sí puede crear
 
 Los nombres de los eventos del informe de fallo eran un `switch` de seis ramas en `crash_info.h`, inlineado en cada
