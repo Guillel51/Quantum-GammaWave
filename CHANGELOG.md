@@ -1,3 +1,24 @@
+## v3.5.44 — el arranque ya no puede cruzar la ventana del watchdog (FASE 2, idle)
+
+El watchdog se arma con `fm1_wdt_arm(0x0D)` — **8 s**, modo reset — como primera cosa del arranque, y el único feed
+antes del loop principal era el del **tope** de ese loop. Entre las dos cosas corre el splash: `SPL_WRITE + SPL_HOLD`
+= **4 500 ms** de dibujo, con un tope de `span/4 + 400` frames de 4 ms = **6 100 ms**, y una etapa de flash por frame
+(autosave, cinta de TAKES, dados de la sesión), más el init de LCD y de audio.
+
+Medido contra las constantes del árbol: al arranque le quedaban **menos de 1,9 s** de ventana para todo eso. Un NOR
+gastado o un frame lento la cruza, el equipo **se resetea solo** con el splash en pantalla y sin que nadie toque nada,
+y a la segunda vez el boot-guard lo manda a UBOOT. Ese es el reinicio sin interacción.
+
+Arreglo: un `fm1_wdt_feed()` por frame en el loop del splash, antes de la etapa de ese frame. La cota pasa a ser un
+frame más una etapa, no el arranque entero.
+
+La otra causa del camino de idle ya está en v3.5.40: el contador de interrupciones perdía una actualización, las IRQ
+quedaban apagadas para siempre y el equipo quedaba mudo con el loop vivo.
+
+Pruebas: `tests/boot_order_test.py` (el armado, el feed en el loop y la aritmética contra `SPL_WRITE`/`SPL_HOLD` y la
+ventana de `fm1_sys.h`). Informe: `docs/FASE2_IDLE_WATCHDOG_2026-12-23.md`. Clase de evidencia: fuentes y
+constantes (HOST) más el build AC791N para los bytes. Sin unidad física.
+
 ## v3.5.43 — la próxima foto dice de qué clase fue el SP (FASE 2)
 
 Los dos casos abiertos (`draw_graph`, `isr_timer5`) traían `sp` en el tope del stack de supervisor. Leído el árbol

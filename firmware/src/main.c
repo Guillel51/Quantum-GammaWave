@@ -423,6 +423,16 @@ static void fm1_main(void)
          * runs SPL_WRITE + SPL_HOLD (4.5 s): the loop stopped 2.1 s before the art was written, so the boot
          * handed over to HOME with the signature half drawn -- a short splash whatever the menu said. */
         for (n = 0; n < span / 4u + 400u; n++) {
+            /* (v3.5.44, FASE 2) THE BOOT WAS NEVER FED TO THE WATCHDOG, AND IT IS THE ONE PATH THAT RUNS FOR SECONDS.
+             * fm1_cstart arms an 8 s reset-mode watchdog (fm1_wdt_arm(0x0D), the first thing in the boot) and the only
+             * feed before the main loop starts was at the TOP of that loop: from the arm to that first iteration nothing
+             * kicked it. This loop alone runs span / 4 + 400 frames of 4 ms (up to 6.1 s with STARTUP SPLASH FULL), each
+             * one a full-screen write, and a frame also runs one of the three flash stages -- the autosave's read, the
+             * TAKES reel and the session's dice. A slow NOR read on a worn part adds to that, and a boot that passes 8 s
+             * resets itself, twice, and then goes to UBOOT: a unit that restarts with nothing touched and nothing on the
+             * screen, which is the report this phase exists for. One kick per frame turns an unbounded total into a bound
+             * of one frame plus one flash stage, and costs one call in the module that has 38 B free. */
+            fm1_wdt_feed();
             if (stage == 0u) {
                 autosave_boot(boot_clean);              /* (1.2) the last session's music */
                 stage = 1u;

@@ -87,6 +87,42 @@ if first_mute < 0:
 elif first_on >= 0 and first_mute > first_on:
     bad.append("fm1_audio_init turns the codec on before muting the output stage")
 
+# -----------------------------------------------------------------------------------------------------------
+# (v3.5.44, FASE 2) THE BOOT AND THE WATCHDOG. fm1_cstart arms a reset-mode watchdog first, and the only feed before
+# the main loop was the one at the top of that loop: the splash, which runs span / 4 + 400 frames of 4 ms and one
+# flash stage per frame, was outside it. The arithmetic is the check: the full splash is 4 500 ms and the loop's bound
+# is 6 100 ms, so with an 8 s window the whole boot -- picture, three flash stages, LCD and audio bring-up -- had under
+# 1.9 s of slack. A feed per frame turns that into a bound of one frame plus one stage, and the rule below keeps it.
+sys_file = (ROOT / "firmware/hal/fm1_sys.h").read_text()
+if "fm1_wdt_arm(0x0D)" not in main:
+    bad.append("main.c no longer arms the watchdog with 0x0D (~8 s): the boot's window changed and this test is stale")
+else:
+    WDT_MS = 8000
+    splash = main.find("for (n = 0; n < span / 4u + 400u; n++) {")
+    if splash < 0:
+        bad.append("main.c: the splash loop is gone, so there is nothing to bound")
+    else:
+        feed = main.find("fm1_wdt_feed();", splash)
+        if feed < 0 or feed > main.find("if (stage == 0u)", splash):
+            bad.append("the boot's splash loop runs to the main loop without feeding the 8 s watchdog")
+    # the numbers the loop is built from, so the claim above is arithmetic and not a memory
+    write_ms = 2500
+    hold_ms = 2000
+    ui = (ROOT / "firmware/src/ui_draw.c").read_text()
+    m = re.search(r"#define SPL_WRITE (\d+)u", ui)
+    h = re.search(r"#define SPL_HOLD (\d+)u", ui)
+    if not m or not h:
+        bad.append("ui_draw.c: SPL_WRITE / SPL_HOLD are gone, so the splash's span cannot be checked")
+    else:
+        write_ms, hold_ms = int(m.group(1)), int(h.group(1))
+    span_ms = write_ms + hold_ms
+    loop_ms = (span_ms // 4 + 400) * 4
+    print(f"boot order: watchdog 8 000 ms; splash span {span_ms} ms; loop bound {loop_ms} ms")
+    if span_ms >= WDT_MS:
+        bad.append(f"the splash alone ({span_ms} ms) is longer than the watchdog's window ({WDT_MS} ms)")
+    if loop_ms >= WDT_MS:
+        bad.append(f"one splash loop ({loop_ms} ms) outlives the watchdog ({WDT_MS} ms) even with a feed per frame")
+
 for label, i in (("hold", hold), ("init", init), ("arm", arm), ("engine", eng), ("settle", wait), ("unmute", unmute)):
     print(f"boot order: {label:8s} {'missing' if i < 0 else 'ok'}")
 print(f"boot order: {'FAILED' if bad else 'ok'}" + ("" if not bad else ": " + "; ".join(bad)))
