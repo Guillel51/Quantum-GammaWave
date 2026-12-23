@@ -179,7 +179,8 @@ static void crash_page(const fm1_crash_t *c)
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
-    uint32_t i, n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n();
+    char *d;
+    uint32_t i, k, n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n();
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
     draw_text_line(0, 4, 240, &AF_M, "TRACE", UI_CRASH_INK, UI_CRASH_BG, 1);   /* the page's own title */
     cr_y = 28u;                                      /* (the rows page 1 starts at) */
@@ -191,7 +192,9 @@ static void crash_page2(const fm1_crash_t *c)
      * engine, an FX model, a screen -- are the ring felucca_dbg keeps and the console prints as evt=; the photo
      * never had them. `dbg_evt_past` is the .noinit copy, so this page reads the same trail after a reset that the
      * console does. A code this build does not know prints "---", never an invented name. */
-    cr_evt_row(ap(b, "EV "), dbg_evt_past, n);
+    d = ap(b, "EV ");
+    for (k = 0; k < 4u; k++)
+        d = ap(ap(d, cr_evt_short(dbg_evt_past[(n >= 4u ? n - 4u + k : k) & 7u])), " ");
     crl(b);
 }
 /* (v3.5.47) THE REPORT AS IT IS SHOWN: page 1, its hold, page 2, and the reset the caller does. The save is one
