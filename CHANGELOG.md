@@ -1,3 +1,25 @@
+## v3.5.54 — el divide por una potencia de dos es un desplazamiento
+
+El compilador pi32v2 no convierte `x / 2u` en un desplazamiento: emite `r0 = r0 / r1`, que es una llamada a
+una rutina. La imagen tenía **82 divides con una potencia de dos en el divisor**. Se cambiaron a mano los que
+son exactamente el mismo número porque el operando es sin signo o no puede ser negativo: la banda del cielo
+(una división por columna y por cuadro), el medio paso y el arp del secuenciador, la cobertura de la esquina
+redondeada y los medidores de CPU.
+
+Medido en el ELF del build de destino (run `51451451020`, mismo entorno):
+
+| métrica | antes | después |
+|---|---:|---:|
+| divides por potencia de dos | 82 | **79** |
+| instrucciones de `.text` | 167 989 | **167 928** (−61) |
+| imagen | 580 544 B | **580 368 B** (−176 B) |
+| `BLOCK_PATH` / `DRUM_PATH` / `FM6_PATH` | 8 246 / 1 000 / 400 | iguales |
+
+Nuevo `tests/engine_cpu.py`: el coste estático del camino de render de cada uno de los diez motores, con el
+modelo de `tests/target_budget.py` importado (DRUM 881 es el más caro; PHASE 152 el más barato; ninguno tiene
+un divide en un bucle). Nuevo `tests/pow2_div.py`: falla si aparece otro divide por potencia de dos.
+Informe completo en `docs/FASE1_RENDIMIENTO_2026-12-23.md`.
+
 ## v3.5.53 (2) — el instalador acepta el paquete que su firma nombra
 
 El instalador rechazaba todo paquete con `The package's Ed25519 signature does not verify against the key pinned in
