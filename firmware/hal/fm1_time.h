@@ -41,19 +41,22 @@ static inline uint32_t fm1_micros(void) { return FM1_T4_CNT / FM1_TICKS_PER_US; 
  * 1 = the time was measured, 0 = the counter did not move and the ceiling cut it. Ignoring the answer is legal
  * and most callers do; a caller that needs the time (fm1_audio.h's DAC settle, a UART drain) can check it
  * instead of trusting a number nobody read. fm1_wait_cuts counts the cuts so the crash page can show them. */
+/* (FASE 3) NOINLINE, AND MEASURED: the ceiling made this body big enough that inlining it at every delay
+ * call site cost `core + unattributed` 36 B and put that module 30 B over its cap on the first target build.
+ * One copy and a call per delay is cheaper, and a delay is never on the per-sample path. The counter of cuts
+ * is one word; it is read by the console and the crash page, not by the wait. */
 static uint32_t fm1_wait_cuts;
 
-static inline int fm1_delay_us(uint32_t us)
+static __attribute__((noinline)) int fm1_delay_us(uint32_t us)
 {
-    uint32_t span = us * FM1_TICKS_PER_US;
-    if (!FM1_WAIT_TICKS(FM1_T4_CNT, span, ((void)0))) {
+    if (!FM1_WAIT_TICKS(FM1_T4_CNT, us * FM1_TICKS_PER_US, ((void)0))) {
         fm1_wait_cuts++;
         return 0;
     }
     return 1;
 }
 
-static inline int fm1_delay_ms(uint32_t ms)
+static __attribute__((noinline)) int fm1_delay_ms(uint32_t ms)
 {
     int ok = 1;
     while (ms--)
