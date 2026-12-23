@@ -965,7 +965,7 @@ static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
 
 /* step bar x of step i of a 16-step row: 4 groups, as the footer (9 px bars, 13 px apart, 4 px between groups),
  * the row centred: x 12 .. 228 */
-static int32_t bar_x(uint32_t i) { return 12 + (int32_t)(i % 16u) * 13 + (int32_t)((i % 16u) >> 2) * 4;   /* (FASE 1) % 16 signed: the / 4 is a shift */ }
+static int32_t bar_x(uint32_t i) { return 12 + (int32_t)(i % 16u) * 13 + (int32_t)(i % 16u / 4u) * 4; }
 
 /* PATTERN page: the 64 steps as 4 rows of 16 bars (an accent: the accent colour, a tie: a lower bar,
  * empty: a stub), the cursor and the playhead under them */
@@ -2347,7 +2347,7 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
     if (load_diag.valid) {
         rowb_t r;
         rowb_init(&r, b, sizeof b);
-        rowb_int(&r, (int32_t)(song.cpu_q8 * 100u >> 8));   /* (FASE 1) / 256 of an unsigned product */
+        rowb_int(&r, (int32_t)(song.cpu_q8 * 100u / 256u));
         rowb_str(&r, "% (PK ");
         rowb_int(&r, (int32_t)load_diag.peak);
         rowb_str(&r, "%)");

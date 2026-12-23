@@ -282,17 +282,6 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
         v->hl = 0;
     }
 }
-/* (FASE 1 2026-12-23) THE HIT'S THREE RAMPS, WITHOUT THREE DIVIDES. dx_run renders the audio block halved
- * (`n >>= 1`), so n is CTL / 2 = 16 there, and `x / n` was a call to the software divide each: the pi32v2 has no
- * divide instruction and keeps a constant one. The form is the one dsp.c's amp_at and fx.c's div_by_n already
- * use -- shift, plus the mask that turns the floor into C's truncation toward zero -- so the three ramps step by
- * exactly the number they stepped by before; the block length is the only value this takes in the audio path and
- * any other n (a host harness's odd length) still divides. */
-_Static_assert((CTL >> 1) == 16, "dx_div_half shifts by CTL / 2 = 16");
-static inline int32_t dx_div_half(int32_t x, uint32_t n)
-{
-    return n == (CTL >> 1) ? (x + ((x >> 31) & (int32_t)((CTL >> 1) - 1u))) >> 4 : x / (int32_t)n;
-}
 static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t vel,
                                              int32_t *y, uint32_t n)
@@ -318,7 +307,7 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
     q[DXP_NOISE] = clamp(q[DXP_NOISE] + nofs, 0, 127);
     ta = dx_tau((uint32_t)q[DXP_DECAY]);
     tn = (L->mode >> 4) & 1u ? ta >> 2 : ta;
-    tp = ((L->mode >> 5) & 3u) == DXM_LONG ? (uint32_t)clamp((int32_t)(ta / 2u), 4000, 250000)
+    tp = ((L->mode >> 5) & 3u) == DXM_LONG ? (uint32_t)clamp((int32_t)(ta >> 1), 4000, 250000)   /* (FASE 1) an unsigned half: a shift, not a divide */
                                            : (uint32_t)clamp((int32_t)(ta / 6u), 1000, 40000);
     p16 = 384 + q[DXP_PITCH] * 12 + tune16;
     depth = q[DXP_PMOD] * 6;
@@ -367,11 +356,11 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
     og = ((32767 - ng) * 11) >> 4;                       /* (x 11 / 16: about the DRUM kits' level) */
     ng = (ng * 11) >> 4;
     ga = mulq15(og, v->ea >> 15) << 8;                   /* the oscillator's gain, Q23, stepped */
-    dga = dx_div_half((mulq15(og, ea1 >> 15) << 8) - ga, n);
+    dga = ((mulq15(og, ea1 >> 15) << 8) - ga) / (int32_t)n;
     gn = mulq15(ng, v->en >> 15) << 8;                   /* the noise's */
-    dgn = dx_div_half((mulq15(ng, en1 >> 15) << 8) - gn, n);
+    dgn = ((mulq15(ng, en1 >> 15) << 8) - gn) / (int32_t)n;
     inc = (int32_t)(v->inc >> 4) * 2;                    /* (>> 4: the step fits; x 2: half rate) */
-    dinc = dx_div_half((int32_t)(inc1 >> 4) * 2 - inc, n);
+    dinc = ((int32_t)(inc1 >> 4) * 2 - inc) / (int32_t)n;
     if (og) {                                            /* the oscillator */
         uint32_t ph = v->ph;
         int32_t fold = clamp(warp, 0, 127);
