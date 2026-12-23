@@ -266,7 +266,12 @@ jobs:
             --allow-growth "graph (the pages)=882" --allow-growth "core + unattributed=32" \
             --allow-growth "engines=858" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
-            --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=1024
+            --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=1024 \
+            --allow-growth "storage + ota=8"
+          # (v3.5.46) "storage + ota" +8 B: los tres feeds del watchdog que entran en el camino de flash (uno antes de
+          # la lectura de st_load, uno antes del borrado y uno por página programada). Medido en el build de este commit:
+          # 19 498 -> 19 506 B, con 94 B de margen bajo el tope. Se declara aquí y no se mueve ningún tope: el resto de
+          # las secciones vuelve a su cuenta (xip_gate sin crecimiento) y esto es el costo que no vuelve.
           # (FASE 2 2026-12-11) EL PADDING ANÓNIMO TAMBIÉN ES MARGEN. Las ventanas dicen cuánto queda libre; no
           # dicen si dentro hay bytes que no son de nadie: un `aligned` de más, una estructura que creció a 16 por
           # su miembro más ancho, una reserva que quedó huérfana al mover un símbolo. Medido en 3.4.0: 258 B en 66
