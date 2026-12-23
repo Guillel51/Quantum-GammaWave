@@ -164,25 +164,11 @@ static const char *cr_stage_name(uint32_t stage)
 /* (FASE ADICIONAL 3) THE BREADCRUMBS, NAMED. felucca_dbg's last eight events (audio.c, dbg_evt) are the things
  * the instrument was asked to do before it stopped; three letters each so the red screen's second page can print
  * four of them on one line of AF_S, and the console can print the same words. */
-static const char *cr_evt_short(uint32_t c)
-{
-    /* (2026-12-22) SIX CASES THAT NO WRITER COULD REACH ARE GONE. The ring only ever holds what dbg_evt() is called
-     * with, and the six names that remain are exactly those call sites: PRESET (ui.c), ENGINE (ui.c), FXTYPE (fx.c),
-     * SCREEN (core.h), VOICE (voice.c) and TRANSPORT (seq.c). BOOT, MIDI, PATTERN, SAVE, DRUM and MENU were declared
-     * in the enum and never written, so the branches were instructions the RAM code's reach paid for and no photo
-     * could ever show. A code this build does not know still prints "---": evidence is never invented and nothing is
-     * lost if a later build pushes one of them again. Strings live after _ecode; the branches did not. */
-    switch (c) {
-    case 2u: return "PST";
-    case 3u: return "ENG";
-    case 4u: return "FX";
-    case 5u: return "SCR";
-    case 6u: return "VOI";
-    case 9u: return "TRA";
-    default: return "---";
-    }
-}
-
+/* (v3.5.51) THE NAMES ARE A TABLE NOW, ONE COPY FOR EVERY READER: the console's evt= line and the red screen's
+ * second page call the same array, so a code's word cannot drift between them and the switch that built it (40 B of
+ * branches, emitted once per inlining site) is gone. A code this build does not know reads "---". */
+static const char *const CR_EVT3[10] = {"---", "---", "PST", "ENG", "FX", "SCR", "VOI", "---", "---", "TRA"};
+static const char *cr_evt_short(uint32_t c) { return CR_EVT3[c < 10u ? c : 0u]; }
 /* (v3.5.6) THE PC THE CORE REALLY FETCHED. TWO REAL CAPTURES, TWO DIFFERENT VERSIONS (v3.4.64 bug #113 and v3.5.5),
  * both read 0x02858E04 and 0x02872F24: an XIP address with bit 23 set, which no instruction of the image and no
  * load in the tree ever writes. With that one bit cleared they land on real code (0x02058E04 = draw_graph+0xd8,

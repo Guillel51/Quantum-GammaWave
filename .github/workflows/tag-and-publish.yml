@@ -62,10 +62,23 @@ jobs:
           WANT: ${{ inputs.expected-commit }}
         run: |
           set -euo pipefail
-          echo "HEAD is $(git rev-parse HEAD)"
-          if [ -n "${WANT:-}" ] && [ "$WANT" != "$(git rev-parse HEAD)" ]; then
-            echo "::error::this dispatch named $WANT and the checkout is $(git rev-parse HEAD): refusing to tag another tree"
-            exit 1
+          HEAD_SHA=$(git rev-parse HEAD)
+          echo "HEAD is $HEAD_SHA"
+          # (2026-12-23) A DISPATCH MAY NAME A SHORT SHA. This compared the input as text against HEAD's 40
+          # characters, so `b9bbbb5d` never matched its own tree and the run refused it -- the two retries after
+          # v3.5.36 died right here (runs 51208597827 and 51209341402) and every version after it went out with
+          # no release behind it. What was named is resolved to a commit first, then the two are compared.
+          if [ -n "${WANT:-}" ]; then
+            WANT_SHA=$(git rev-parse --verify --quiet "${WANT}^{commit}" || true)
+            if [ -z "$WANT_SHA" ]; then
+              echo "::error::this dispatch named $WANT, which is not a commit in this checkout"
+              exit 1
+            fi
+            if [ "$WANT_SHA" != "$HEAD_SHA" ]; then
+              echo "::error::this dispatch named $WANT ($WANT_SHA) and the checkout is $HEAD_SHA: refusing to tag another tree"
+              exit 1
+            fi
+            echo "the named commit is this checkout: $WANT_SHA"
           fi
 
       - name: the version the firmware carries
