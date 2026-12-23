@@ -11,14 +11,7 @@
  * had used. Now page 1 names the cause and prints the facts, page 2 the trace, and both stay 3.5 s. The
  * colours, the title and the fact that it ends in a reset do not change: a fault is never drawn as normal
  * operation. The same decoding feeds the console (`crash`) and tests/crash_report_test.c (crash_info.h). */
-/* (v3.5.53) THE FOUR WRITERS GO OUT OF LINE, AND THAT IS WHAT PAYS FOR THE REST OF THE REPORT. Each of them was
- * inlined at every row of both pages, and on pi32v2 a copied body is not a register move: `ap`'s byte loop is ~14 B
- * at each of the twenty call sites and `af`'s kind branch ~40 B at each of the eleven. The page is drawn once, on a
- * path that ends in a reset, so a call costs nothing here and the shared body is what buys the bytes. Measured in the
- * target build; the same reason `crl` below is noinline. */
-static char *ap(char *d, const char *s) __attribute__((noinline));
 static char *ap(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
-static char *apx(char *d, uint32_t v) __attribute__((noinline));
 static char *apx(char *d, uint32_t v)
 {
     uint32_t i;
@@ -27,7 +20,6 @@ static char *apx(char *d, uint32_t v)
     *d = 0;
     return d;
 }
-static char *api(char *d, int32_t v) __attribute__((noinline));
 static char *api(char *d, int32_t v) { char t[12]; fmt_int(t, v); return ap(d, t); }
 /* (2026-12-22) ONE WRITER FOR AN INDEX THAT MAY BE UNKNOWN. The page, the engine and the graph id each spelled out
  * the same two branches (`if (v == CR_ID_UNKNOWN) "?" else the number`) three times in the most expensive screen of
@@ -41,7 +33,6 @@ static char *crid(char *d, uint32_t v) { return v == CR_ID_UNKNOWN ? ap(d, "?") 
 #define CR_BYTE 2u        /* (FASE 3 2026-12-22) two hex digits: the other core's fault count (0..15) and the audio's
                            * load peak (0..127) fit in a byte, and eight digits each pushed the last line's markers off
                            * the panel. One kind here costs less code than two writers did. */
-static char *af(char *d, const char *label, uint32_t v, uint32_t kind) __attribute__((noinline));
 static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
 {
     d = ap(d, label);
@@ -183,14 +174,11 @@ static void crash_page(const fm1_crash_t *c)
  *   EV   the last four breadcrumbs: a preset, an engine, an FX model, a screen. They outlive the reset in
  *        .noinit, so this page is the same after `crash` on the console.
  *   UP   the uptime in ms and PSR: how long the run lasted and the flags at the fault.
- *   UP   the uptime in ms and PSR: how long the run lasted and the flags at the fault.
  * Nothing is invented: a word the capture did not write reads as FULL says (page 1) and a code this build does not
- * know reads "---". (v3.5.53) EV and UP are on the page: twelve rows in all, the same line height and the same
- * font page 1 uses. */
+ * know reads "---". */
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
-    char *d;
     uint32_t i;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
     /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
@@ -200,30 +188,11 @@ static void crash_page2(const fm1_crash_t *c)
         af(b, "TR ", c->etm[i], CR_HEX);
         crl(b);
     }
-    /* (v3.5.53) THE CRUMBS, PAID FOR. Four codes that say what the instrument was asked to do before it stopped: a
-     * preset, an engine, an FX model, a screen. They are the same four words `crash` prints (console.c reads the same
-     * ring through the same table, cr_evt_short), and they outlive the reset in .noinit, so the page says `EVL` when
-     * the trail is the run that ended and `EV` when it is the run that is going. A code this build does not know
-     * reads `---`. The 158 B this row needed were paid inside this module by taking ap/apx/api/af out of line, not by
-     * moving a cap; the target build's budget.json is the measurement, not this comment. */
-    {
-        int past = dbg_evt_n == 0u && dbg_evt_last_n() != 0u;
-        const uint8_t *ring = past ? dbg_evt_past : dbg_evt_ring;
-        uint32_t n = past ? dbg_evt_last_n() : dbg_evt_n;
-        d = ap(b, past ? "EVL " : "EV  ");
-        for (i = 0; i < 4u; i++) {
-            uint32_t q = n >= 4u ? n - 4u + i : i;
-            d = ap(d, cr_evt_short(ring[q & 7u]));
-            *d++ = ' ';
-        }
-        crl(b);
-    }
-    /* (v3.5.53) AND HOW LONG THE RUN LASTED, WITH THE FLAGS AT THE FAULT. The two words were in the record and never
-     * on the screen: `uptime_ms` tells a fault three seconds after boot from one after an hour, and PSR is what the
-     * next photo can compare against the core's own manual. */
-    d = af(b, "UP  ", c->uptime_ms, CR_DEC);
-    d = af(d, "ms PSR ", c->psr, CR_HEX);
-    crl(b);
+    /* (v3.5.51) THE CRUMBS ARE NOT PAID FOR YET. Measured on the target build with the row in (runs 51352672954
+     * and 51356029889): `graph (the pages)` 117 102 and `voice + mod` 15 422, both over their caps, for a row that
+     * costs 158 B and a window with 18. The names are already one table (cr_evt_short) and this page's title is
+     * gone (38 B, ink the panel ate); the row itself needs a real cut in this module, and nothing is published
+     * over a cap to get it. */
 }
 /* (v3.5.47) THE REPORT AS IT IS SHOWN: page 1, its hold, page 2, and the reset the caller does. The save is one
  * call in main.c where the page was, so `core + unattributed` (30 B free) pays nothing for the second page, and the
