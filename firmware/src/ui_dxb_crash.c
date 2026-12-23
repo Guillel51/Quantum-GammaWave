@@ -199,8 +199,18 @@ static void crash_page2(const fm1_crash_t *c)
  * render sweep still draws page 1 alone: the pixel baseline does not move for a screen the sweep does not walk. */
 static void crash_show(const fm1_crash_t *c)
 {
+    uint32_t k;
     crash_page(c);
-    fm1_delay_ms(2200u);
+    /* (FASE 3 2026-12-23) THE HOLD BETWEEN THE TWO PAGES IS FED, AS OTA'S FAILED SCREEN IS. This was one
+     * fm1_delay_ms(2200) with no feed: 2.2 s added to whatever the fault's own path already spent, on the one
+     * path where a watchdog reset loses the page the owner is reading. 2 200 ms is under the 8 s window alone,
+     * but nothing fed in between, and tests/blocking_waits_test.py fails any delay of a second or more that no
+     * feed surrounds. Twenty-two 100 ms steps with a feed each: the same 2 200 ms, and no unfed stretch longer
+     * than 100 ms. */
+    for (k = 0; k < 22u; k++) {
+        fm1_delay_ms(100u);
+        fm1_wdt_feed();
+    }
     crash_page2(c);
 }
 
