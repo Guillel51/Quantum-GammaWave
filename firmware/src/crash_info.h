@@ -164,10 +164,6 @@ static const char *cr_stage_name(uint32_t stage)
 /* (FASE ADICIONAL 3) THE BREADCRUMBS, NAMED. felucca_dbg's last eight events (audio.c, dbg_evt) are the things
  * the instrument was asked to do before it stopped; three letters each so the red screen's second page can print
  * four of them on one line of AF_S, and the console can print the same words. */
-/* (v3.5.49) ONE BODY, TWO READERS. The console prints these names and the crash report's second page does too;
- * inlined at both it was two copies of the same switch. Out of line, the page pays a call instead of a second
- * copy, which is what let the crumbs come back inside the pages window. */
-static const char *cr_evt_short(uint32_t c) __attribute__((noinline));
 static const char *cr_evt_short(uint32_t c)
 {
     /* (2026-12-22) SIX CASES THAT NO WRITER COULD REACH ARE GONE. The ring only ever holds what dbg_evt() is called
@@ -309,3 +305,20 @@ static uint32_t cr_field(const fm1_crash_t *c, uint32_t i)
     default: return c->sp;
     }
 }
+
+/* (v3.5.49) THE FOUR CRUMBS AS ONE BODY. The report's second page printed them with a loop of its own, and the
+ * switch of cr_evt_short() was then inlined once per iteration -- four copies of the same six cases in the tightest
+ * window, 100 B where the answer is a third of that. One loop here, one copy of the switch, one call from the page. */
+static char *cr_evt_row(char *d, const uint8_t *ring, uint32_t n)
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++) {
+        const char *s = cr_evt_short(ring[(n >= 4u ? n - 4u + k : k) & 7u]);
+        while (*s)
+            *d++ = *s++;
+        *d++ = ' ';
+    }
+    *d = 0;
+    return d;
+}
+
