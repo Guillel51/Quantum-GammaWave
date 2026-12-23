@@ -14,9 +14,16 @@ static struct {
 
 static void con_putc(char c)
 {
-    uint32_t t0 = fm1_ms;
-    while (co_w - co_r >= CO_N) {                      /* full: wait for usb_poll, briefly */
-        if (!cdc.dtr || con.stalled || fm1_ms - t0 > 20u) {
+    uint32_t t0 = fm1_ms, n;
+    /* (FASE 3, 2026-12-23) THE WAIT HAS A COUNT, NOT ONLY THE 20 ms. `fm1_ms - t0 > 20u` is a bound
+     * only while TIMER5 advances the tick. Called with interrupts closed (a console line written from
+     * a section that masks them) or with the timer stopped, fm1_ms stands still, the 20 ms never
+     * arrives, and the loop fed the watchdog on every pass while making no progress: the one shape
+     * that defeats the 8 s watchdog instead of tripping it. 400 000 passes are tens of milliseconds of
+     * spinning and are unreachable while the tick runs, so the reply that fits today writes the same
+     * bytes it wrote before. tests/blocking_waits_test.py fails if the count goes. */
+    for (n = 0; co_w - co_r >= CO_N; n++) {            /* full: wait for usb_poll, briefly */
+        if (!cdc.dtr || con.stalled || fm1_ms - t0 > 20u || n >= 400000u) {
             con.stalled = 1;
             return;
         }

@@ -597,6 +597,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 2) the power-on order of the audio path: held before the engine, opened after the second core
     python3 tests/boot_order_test.py
     run "BOOT ORDER: main.c holds the output before audio_init (the unmute lands on zeros, the fade is not spent behind the mute), opens it after the second core, and the HAL starts the engine before it unmutes" python3 tests/boot_order_test.py
+    # (FASE 3, 2026-12-23) the splash's own defect, class by class: every blocking wait outside the main loop
+    # must be bounded by something that cannot stop, and a wait that feeds must not feed without progress.
+    run "BLOCKING WAITS: the panel wait, usb_retry, the console DTR wait and the audio bring-up cannot pass the 8 s watchdog unfed" python3 tests/blocking_waits_test.py
     # (FASE 3) six parts, six engines, effects, chords, fast attacks, preset changes: the allocator's counters
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_stress_test" tests/poly_stress_test.c -lm
     run "POLY STRESS: 24 notes into 12 voices never exceed the pool, no part starved, no note denied, peak == what sounded, five parts + FX inside the block budget, an engine change under a held chord leaves nothing, 20 notes into 12 count their steals" "$OUT/poly_stress_test"

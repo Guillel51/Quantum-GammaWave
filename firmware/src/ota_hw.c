@@ -66,7 +66,19 @@ static void ota_show(uint32_t step, int32_t code)
         b[k] = 0;
     }
     draw_text_box(0, 124, 240, &AF_S, b, T_THEME, 1);
-    fm1_delay_ms(1500);
+    /* (FASE 3, 2026-12-23) THE FAILED SCREEN'S SECOND AND A HALF IS FED. This was one fm1_delay_ms(1500)
+     * with no watchdog feed: 1.5 s of a wait that proves nothing, on the one path where a reset loses the
+     * screen the owner is reading. 1 500 ms is below the 8 s window on its own, so it could not reset the
+     * unit by itself -- but it added a second and a half to whatever came before it, and nothing fed in
+     * between. Fifteen 100 ms steps with a feed each: the same 1 500 ms, and a bound of 100 ms on any one
+     * unfed stretch. tests/blocking_waits_test.py checks that no delay of a second or more is unfed. */
+    {
+        uint32_t k;
+        for (k = 0; k < 15u; k++) {
+            fm1_delay_ms(100u);
+            fm1_wdt_feed();
+        }
+    }
 }
 static void ota_commit(const uint8_t *parm)
 {
