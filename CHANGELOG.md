@@ -1,3 +1,11 @@
+## v3.5.41 — la ventana de RAMTEXT mide el bloque de RAM que realmente tiene
+
+El build de destino de v3.5.39 dio `RAM code headroom 1020 B < 1024 B`: guardar el SP interrumpido (`usp`) en el bloque
+de RAM del gestor sumó 4 B a `.ram_text` (3 980 → 3 984). La ventana se dimensiona ahora desde ese número,
+3 984 + 1 024 = **5 008 B = 0x1390**, con el inicio en `0x01C76800 - 0x1390 = 0x01C75470`. El fin, la banda de guarda
+`0x01C76800` y el piso de 1 024 no se mueven; `reach` queda en 9 172 B contra 8 192. Ningún tope ni piso cambió: es
+aritmética del mapa, escrita al lado del número.
+
 ## v3.5.40 — FASE 2: el contador de interrupciones ya no puede quedarse trabado
 
 La primera causa real de la FASE 2 es el guardián de interrupciones, no el audio.
