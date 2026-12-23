@@ -103,7 +103,10 @@ static void crash_page(const fm1_crash_t *c)
         crl(b, y); y += 18u;
         af(b, "RETS ", c->rets, CR_HEX);
         crl(b, y); y += 18u;
-        af(b, "SP   ", c->sp, CR_HEX);
+        /* (FASE 1b) THE INTERRUPTED CODE'S SP, not the handler's frame base: the record keeps both, the page shows the
+         * one that can be compared with the trace. 0x01C7BFFC (the handler) is no longer printed as if it were the
+         * fault's stack. Same call, no new bytes. */
+        af(b, "SP   ", c->usp, CR_HEX);
         crl(b, y); y += 18u;
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
@@ -148,7 +151,7 @@ static void crash_page(const fm1_crash_t *c)
          * previous incident's or zero, so the page has to say it instead of printing them as this one's. The string
          * lives after _ecode; the compare is one test and the module had 14 B when this was written. */
         {   uint32_t nb = c->nested;             /* one load, three bit tests: the three helpers cost more inlined */
-            d = ap(d, (nb & FM1_CR_SP) ? " 2ND SP!" : (nb & FM1_CR_NESTED) ? " 2ND" : (nb & FM1_CR_FULL) ? "" : " PART");
+            d = ap(d, (nb & FM1_CR_USP) ? " 2ND SP!" : (nb & FM1_CR_NESTED) ? " 2ND" : (nb & FM1_CR_FULL) ? "" : " PART");
         }
         crl(b, y);
     }

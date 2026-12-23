@@ -221,8 +221,12 @@ int main(void)
          * 23 words: the 11 header words, the 4-entry branch trace, early, the six FASE 3/9 words and the graph
          * breadcrumb the v3.5.11 record added (gx). It was stated as 92 B here and never moved with the field, so
          * the host suite was red on a number, not on the layout; both the word count and the bytes are checked. */
-        eq_u("record width, 23 words", (uint32_t)(sizeof(fm1_crash_t) / sizeof(uint32_t)), 23u);
-        eq_u("record width, 92 bytes", (uint32_t)sizeof(fm1_crash_t), 92u);
+        /* (FASE 1b 2026-12-23) 24, NOT 23: `usp` (the interrupted user SP) joined the record. It is the word that
+         * turns "sp = 0x01C7BFFC" from a puzzle into evidence -- the handler's frame base, reloaded to _sstack_top by
+         * the exception -- next to the pointer the fault actually interrupted. NOINIT had 68 B free and this spends
+         * 4 of them; no window moved. */
+        eq_u("record width, 24 words", (uint32_t)(sizeof(fm1_crash_t) / sizeof(uint32_t)), 24u);
+        eq_u("record width, 96 bytes", (uint32_t)sizeof(fm1_crash_t), 96u);
     }
     /* (FASE 9/10) the stack paint covers the user stack whole (boot runs on the supervisor stack) */
     {

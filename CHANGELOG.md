@@ -1,3 +1,21 @@
+## v3.5.39 — el SP del informe es el que el fallo interrumpió, no el del gestor
+
+**La respuesta a los dos casos del SP en el tope**, reconstruida en `fm1_vec.S` y no por analogía: la excepción de CPU
+**recarga** el puntero del stack de supervisor al valor que dejó el arranque (su tope), y el stub empuja `rets` sobre
+él antes de nada. Por eso `[--sp] = {sp, ...}` guarda siempre `_sstack_top - 4`, y las fotos reales de #113 dieron
+`0x01C7BFFC` y `0x01C7BFF0`: es la base del frame del gestor, no un stack perdido. El SP del código interrumpido es
+`f[22]`.
+
+- **`usp` entra al registro** (4 B de los 68 libres en `.noinit`, 25 palabras / 100 B): es la palabra que la próxima
+  foto necesita para comparar el SP con la traza.
+- **La página imprime `usp`**, no `sp`: mismo `af()`, cero bytes nuevos. `sp` queda en el registro para la consola.
+- **El flag de stack cambia de pregunta**: antes medía `f[24]` contra la ventana del stack de supervisor, que el gestor
+  cumple por construcción en cada excepción (siempre verdadero, nunca informativo). Ahora mide `usp` contra
+  `[_ustack_lo, _ustack_top]`: si queda fuera, el frame que falló no estaba en su stack, que es evidencia real. Se
+  imprime como `SP!`.
+- Tests: `crash_record_test` conduce los dos SP y los dos lados del flag; `crash_report_test` fija 25 palabras / 100 B;
+  `crash_stability` verifica en el fuente que la página imprime `usp` y que el flag se mide sobre la ventana de usuario.
+
 ## v3.5.38 — FASE 1 del rescate: el diagnostico deja de apagarse solo
 
 El FM-1 reiniciaba sin pantalla. La causa estaba en una condicion de `main.c`, no en el hardware.

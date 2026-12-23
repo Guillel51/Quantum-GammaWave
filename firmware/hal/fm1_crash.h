@@ -22,9 +22,20 @@
  * of the run before it is never overwritten by a capture that did not happen. */
 #define FM1_CR_NESTED 1u
 #define FM1_CR_FULL   2u
-#define FM1_CR_SP     8u
+/* (FASE 1b) 8 was "the frame's sp was outside the supervisor stack", which every CPU exception satisfies by design:
+ * the handler runs from _sstack_top. It now says what is evidence of something real: `usp` (the interrupted code's
+ * stack pointer) is outside the user stack window, so the frame the fault took was not on its own stack. */
+#define FM1_CR_USP    8u
 typedef struct {
     uint32_t magic, count, vec, pc, rets, emu, dbg, sp, psr, icfg, uptime_ms;
+    /* (FASE 1b 2026-12-23) THE SP THE FAULT INTERRUPTED, WHICH IS NOT THE ONE `sp` CARRIES. The two captures of bug
+     * #113 read sp = 0x01C7BFFC and 0x01C7BFF0, four and sixteen bytes under _sstack_top, and the report printed them
+     * as if a running frame had them. fm1_vec.S says what they are: the CPU exception reloads the supervisor stack
+     * pointer to the value boot set (the top) and the stub pushes rets on it, so `[--sp] = {sp, ...}` stores
+     * _sstack_top - 4 -- the HANDLER's frame base, always. The frame the fault interrupted lives on the user stack, and
+     * its pointer is f[22], which the stub already pushes as f[22] usp. Four bytes of .noinit (68 free) buy the word
+     * the photo needs: the real sp of the interrupted code. `sp` keeps the raw handler value, so nothing is lost. */
+    uint32_t usp;
     uint32_t etm[4];                          /* the branch trace: where it came from, four PCs back */
     uint32_t early;                          /* consecutive crashes < 3 s after boot */
     /* (FASE 3/9) what the report was missing to name a cause: which core, what the main loop was doing

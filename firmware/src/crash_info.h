@@ -106,7 +106,11 @@ static const char *cr_kind_name(uint32_t kind)
  * has no `early`: a capture whose tail never ran. */
 static uint32_t cr_full(const fm1_crash_t *c) { return (c->nested & FM1_CR_FULL) != 0u; }
 static uint32_t cr_nested(const fm1_crash_t *c) { return (c->nested & FM1_CR_NESTED) != 0u; }
-static uint32_t cr_sp_bad(const fm1_crash_t *c) { return (c->nested & FM1_CR_SP) != 0u; }
+/* (FASE 1b 2026-12-23) THE FLAG IS ABOUT THE INTERRUPTED STACK, NOT THE HANDLER'S. It tested `sp` against the
+ * supervisor window, and `sp` is _sstack_top - 4 by construction on every CPU exception (the hardware reloads the
+ * supervisor stack pointer before the stub pushes anything), so the flag was true for every capture and meant
+ * nothing. It reads `usp`, the stack the interrupted code was running on. */
+static uint32_t cr_usp_bad(const fm1_crash_t *c) { return (c->nested & FM1_CR_USP) != 0u; }
 /* 1 = draw the record's page on this boot. `seen` is the record count the last boot consumed (main.c crash_seen);
  * `rounds` is how many pages this boot loop has already drawn. A watchdog reset is not here: its record carries
  * vec 0xFFFFFFFF and the boot's hang path shows it, so this answers for a CPU exception only. */

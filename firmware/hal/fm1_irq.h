@@ -237,7 +237,8 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
     fm1_crash.rets = f[25];
     fm1_crash.emu = FM1_EMU_MSG;
     fm1_crash.dbg = FM1_DBG_MSG;
-    fm1_crash.sp = f[24];
+    fm1_crash.sp = f[24];                   /* the HANDLER's frame base: the exception reloads sp to _sstack_top */
+    fm1_crash.usp = f[22];                  /* (FASE 1b) the interrupted code's stack pointer: the one a photo reads */
     fm1_crash.psr = f[20];
     /* (FASE 1 2026-12-23) THE RESET THAT STARTED THIS RUN, IN THE MINIMAL SET. It used to be written by the tail,
      * which is XIP: a capture whose tail never ran (flash off, a second fault) left the previous run's reset cause
@@ -309,14 +310,15 @@ static void fm1_fault_tail(uint32_t *f)
     fm1_crash.gx = fm1_dbg_gx();
     fm1_crash.stk_used = fm1_top_stack_used();         /* what the run had really used, from the boot paint */
     fm1_crash.nested = 0u;                             /* clears the previous run's flags; the stub set the same */
-    /* (FASE 3 2026-12-22) IS THE FRAME'S OWN SP INSIDE THE SUPERVISOR STACK? Two real captures carry sp = 0x01C7BFFC
-     * and 0x01C7BFF0, which sit four and sixteen bytes under _sstack_top: the frame base of the handler, not a running
-     * frame's. That reads like a reloaded or lost sp and it is not proof of one, so the record now says which of the
-     * two it is: if the value is outside [_sstack_lo, _sstack_top] the page prints SP! next to the audio's line, and
-     * the next photo answers the question instead of leaving it to arithmetic. Flash only: nothing was added to
-     * .ram_text, whose window is at its floor. */
-    if (f[24] < FM1_SSTACK_LO || f[24] > FM1_SSTACK_TOP)
-        fm1_crash.nested |= FM1_CR_SP;
+    /* (FASE 1b 2026-12-23) THE CHECK MOVED TO THE STACK THE FAULT ACTUALLY INTERRUPTED. The old one asked whether
+     * f[24] (the handler's frame base) was inside [_sstack_lo, _sstack_top] and answered yes for every capture by
+     * construction, because the CPU exception reloads sp to _sstack_top before the stub pushes anything (fm1_vec.S).
+     * That is why the two real captures read 0x01C7BFFC and 0x01C7BFF0 and nothing was learned from them. The question
+     * with an answer is the other pointer: f[22], the user stack the interrupted code was running on. Outside
+     * [_ustack_lo, _ustack_top] means the frame was not on its own stack -- a real loss, not a reload. The page prints
+     * usp, so the next photo shows both numbers and this flag says which one is wrong. Same compare, same store. */
+    if (fm1_crash.usp < FM1_USTACK_LO || fm1_crash.usp > FM1_USTACK_TOP)
+        fm1_crash.nested |= FM1_CR_USP;
     /* (FASE 1) THE CAPTURE IS COMPLETE HERE, AND THIS IS THE LAST STORE BEFORE THE RECORD IS USED. Everything above
      * is written; from this store on the record may be read as this incident's. It is the only commit mark the
      * record needs, and it costs one OR into a word the fault path already writes. */

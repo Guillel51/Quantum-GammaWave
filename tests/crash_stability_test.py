@@ -57,10 +57,23 @@ def main():
         print("crash stability: fault record does not pack the diagnostics")
         bad += 1
 
-    # Record is 24 words / 96 B (NOINIT is exact; the graph breadcrumb added the last word); the packed
+    # Record is 25 words / 100 B (NOINIT is exact; the graph breadcrumb added one, `usp` the other: the interrupted
+    # user SP, which is the word the two #113 captures needed and the handler's frame base is not); the packed
     # fields decode in crash_info.h.
     if "uint32_t magic, count, vec, pc, rets, emu, dbg, sp, psr, icfg, uptime_ms;" not in crash_h:
         print("crash stability: crash record fields changed shape; check NOINIT")
+        bad += 1
+    # (FASE 1b 2026-12-23) THE PAGE PRINTS THE INTERRUPTED SP AND THE FLAG ASKS THE USER WINDOW. The old check asked
+    # the supervisor window about the handler's own frame base, which is _sstack_top - 4 by construction, so it was
+    # true for every capture and taught nothing.
+    if "fm1_crash.usp = f[22];" not in irq:
+        print("crash stability: the fault record no longer keeps the interrupted user SP")
+        bad += 1
+    if "if (fm1_crash.usp < FM1_USTACK_LO || fm1_crash.usp > FM1_USTACK_TOP)" not in irq:
+        print("crash stability: the stack-lost flag is not measured against the user stack window")
+        bad += 1
+    if 'af(b, "SP   ", c->usp, CR_HEX);' not in read("firmware/src/ui_dxb_crash.c"):
+        print("crash stability: the page prints the handler's SP instead of the interrupted one")
         bad += 1
     for name in ("cr_pack", "cr_ic_eng", "cr_ic_c1", "cr_ic_wdt", "cr_ic_lost", "cr_ic_peak", "cr_ic_in"):
         if name not in info:
@@ -139,6 +152,7 @@ def main():
             print("crash stability: cr_stage_name() lost %s: the screen cannot name that step" % name)
             bad += 1
     page_c = read("firmware/src/ui_dxb_crash.c")
+
     if "cr_stage_name(c->stage)" not in page_c:
         print("crash stability: the red screen prints the stage as a number again")
         bad += 1
@@ -271,6 +285,20 @@ def main():
         bad += 1
     if stub.find("fm1_crash.reset = fm1_crash_reset_cause;") < 0:
         print("crash stability: the reset cause left the minimal capture (only the XIP tail writes it)")
+        bad += 1
+
+
+    # (FASE 1b 2026-12-23) LA PAGINA IMPRIME EL SP QUE EL FALLO INTERRUMPIO. `sp` es la base del frame del gestor (la
+    # excepcion recarga el SP al tope del stack de supervisor), asi que imprimirlo como si fuera el del fallo no
+    # ensenaba nada; el flag se mide sobre la ventana del stack de usuario.
+    if "fm1_crash.usp = f[22];" not in irq:
+        print("crash stability: the record no longer keeps the interrupted user SP")
+        bad += 1
+    if "if (fm1_crash.usp < FM1_USTACK_LO || fm1_crash.usp > FM1_USTACK_TOP)" not in irq:
+        print("crash stability: the stack-lost flag is not measured on the user window")
+        bad += 1
+    if 'af(b, "SP   ", c->usp, CR_HEX);' not in page_c:
+        print("crash stability: the page prints the handler SP instead of the interrupted one")
         bad += 1
 
     if bad:

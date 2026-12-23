@@ -187,9 +187,19 @@ static void test_boot_show(void)
     c.nested = 0u;                                  /* the RAM block cleared it; the tail never ran */
     eq_u("a partial capture is shown", cr_boot_show(&c, 2u, 0u), 1u);
     eq_u("a partial capture is not full", cr_full(&c), 0u);
-    c.nested = FM1_CR_FULL | FM1_CR_SP;
+    c.nested = FM1_CR_FULL | FM1_CR_USP;
     eq_u("a finished capture with a bad sp is full", cr_full(&c), 1u);
-    eq_u("and its sp flag is read", cr_sp_bad(&c), 1u);
+    eq_u("and its stack flag is read", cr_usp_bad(&c), 1u);
+
+    /* 7. THE TWO SP THE RECORD CARRIES (FASE 1b). `sp` is the handler's frame base -- the exception reloads it to
+     * _sstack_top -- and `usp` is the stack the fault interrupted. The two #113 captures carried sp = 0x01C7BFFC and
+     * 0x01C7BFF0, which read as a lost stack and are not one. The flag is measured on the user window only. */
+    c.sp = 0x01C7BFFCu;                                 /* the handler's base: inside [_sstack_lo, _sstack_top] */
+    c.usp = 0x01C79000u;                                /* the interrupted code's: inside the user stack */
+    eq_u("a handler base is not a lost stack",
+          (c.usp < 0x01C76900u || c.usp > 0x01C7A000u) ? 1u : 0u, 0u);   /* app.ld: the user stack window */
+    c.usp = 0x01C7BFFCu;                                /* the frame was off its own stack: this IS the loss */
+    eq_u("a user SP that left its window is a loss", (c.usp < 0x01C76900u || c.usp > 0x01C7A000u) ? 1u : 0u, 1u);
 }
 
 int main(void)

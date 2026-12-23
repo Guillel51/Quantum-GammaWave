@@ -1683,7 +1683,8 @@ static void draw(int s)
         rec.core = 0u;
         rec.pc = 0x02858E04u;
         rec.rets = 0x0204108Eu;
-        rec.sp = 0x01C7BFFCu;
+        rec.sp = 0x01C7BFFCu;                 /* the HANDLER's frame base (reloaded to _sstack_top) ... */
+        rec.usp = 0x01C79000u;                /* ... and the stack the fault interrupted, which the page prints */
         rec.psr = 0x00040000u;
         rec.emu = 0u;
         rec.dbg = 1u << 12;
