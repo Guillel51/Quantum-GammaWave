@@ -63,14 +63,11 @@ static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
 static char *cr_ev(char *d)
 {
     uint32_t i, n = dbg_evt_n;
-    const uint8_t *ring = dbg_evt_ring;
-    if (!n && dbg_evt_last_n()) {
-        n = dbg_evt_last_n();
-        ring = dbg_evt_past;
-    }
     for (i = 0; i < 4u; i++) {
-        uint32_t q = n >= 4u ? n - 4u + i : i;
-        d = ap(d, cr_evt_short(ring[q & 7u]));
+        uint32_t q = n >= 4u ? n - 4u + i : i, c = dbg_evt_ring[q & 7u];
+        d = ap(d, CR_EVT3[c < 10u ? c : 0u]);       /* the table itself, never cr_evt_short: a second caller of that
+                                                     * always_inline helper makes the compiler emit its copy, and the
+                                                     * copy lands in `voice + mod`, which reads neither */
         *d++ = ' ';
     }
     return d;
