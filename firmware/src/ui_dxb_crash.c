@@ -176,6 +176,26 @@ static void crash_page(const fm1_crash_t *c)
  *   UP   the uptime in ms and PSR: how long the run lasted and the flags at the fault.
  * Nothing is invented: a word the capture did not write reads as FULL says (page 1) and a code this build does not
  * know reads "---". */
+/* (FASE 1 2026-12-23) THE BREADCRUMB ROW, OUT OF LINE IN THIS MODULE. Written inline in the page, the target build
+ * charged its reader (the ring's pointer and the name table) to `voice + mod`, a module the crash report has nothing
+ * to do with -- the same copy the flags' text hit in v3.5.43. In `core + unattributed` (where that text lives) it cost
+ * 152 B of a window with none. Here it costs a call that the pages' window pays, which is the window that owns the red
+ * screen. Same ring, same reader and same order as the console's `evt=`/`evtlast=` line (console.c), so a photo of
+ * page 2 and a console log answer with the same four words. */
+static __attribute__((noinline)) char *cr_evt_line(char *d)
+{
+    uint32_t n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n(), k;
+    const uint8_t *ring = dbg_evt_n ? dbg_evt_ring : dbg_evt_past;
+    for (k = 0; k < 4u; k++) {
+        uint32_t q = n >= 4u ? n - 4u + k : k;
+        const char *t = n ? cr_evt_short(ring[q & 7u]) : "---";
+        while (*t)
+            *d++ = *t++;
+        *d++ = ' ';
+    }
+    *d = 0;
+    return d;
+}
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
@@ -197,7 +217,7 @@ static void crash_page2(const fm1_crash_t *c)
          * console (core.h dbg_evt_past, dbg_evt_last_n), so the page and the log cannot disagree; the live ring is
          * read when it has something, which is the fault path, and .noinit's copy after a reset. */
         d = ap(b, "EV ");
-        fm1_crash_evt_line(d);
+        cr_evt_line(d);
         crl(b);
     }
     {   /* (FASE 1 2026-12-23) HOW LONG THE RUN LASTED AND THE FLAGS AT THE FAULT. Both words are already in the

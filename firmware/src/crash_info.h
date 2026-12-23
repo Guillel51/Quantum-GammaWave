@@ -122,9 +122,6 @@ static uint32_t cr_usp_sup(const fm1_crash_t *c) { return (c->nested & FM1_CR_US
  * lived before FASE 10 moved them -- and the page pays one call instead of four tests and five constants. The page ends
  * smaller than it was before the feature, and the answer does not change: 2ND, PART, SP! and SP^ mean what they did. */
 const char *fm1_crash_flag_text(uint32_t nested);
-/* (FASE 1 2026-12-23) the last four breadcrumbs as text ("PST ENG FX SCR "), written into d; returns the new end.
- * Built in main.c, out of line, so the reader's copy is not charged to the page's module. */
-char *fm1_crash_evt_line(char *d);
 /* 1 = draw the record's page on this boot. `seen` is the record count the last boot consumed (main.c crash_seen);
  * `rounds` is how many pages this boot loop has already drawn. A watchdog reset is not here: its record carries
  * vec 0xFFFFFFFF and the boot's hang path shows it, so this answers for a CPU exception only. */

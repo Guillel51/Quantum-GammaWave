@@ -47,12 +47,12 @@ def main():
     bad = []
     if "c->etm[i]" not in p2:
         bad.append("page 2 no longer draws the branch trace (c->etm[i])")
-    # the row is built out of line (main.c, fm1_crash_evt_line) so its reader is not charged to the page's module
-    if "fm1_crash_evt_line(" not in p2:
-        bad.append("page 2 no longer draws the breadcrumb row (fm1_crash_evt_line)")
-    evt = body(MAIN.read_text(errors="ignore"), "fm1_crash_evt_line")
+    # the row is built out of line (cr_evt_line) so its reader is not charged to another module's window
+    if "cr_evt_line(" not in p2:
+        bad.append("page 2 no longer draws the breadcrumb row (cr_evt_line)")
+    evt = body(src, "cr_evt_line")
     if not evt:
-        bad.append("main.c no longer builds the breadcrumb row (fm1_crash_evt_line)")
+        bad.append("ui_dxb_crash.c no longer builds the breadcrumb row (cr_evt_line)")
     elif "dbg_evt_ring" not in evt or "dbg_evt_past" not in evt or "cr_evt_short" not in evt:
         bad.append("the breadcrumb row no longer reads the console's own ring (dbg_evt_ring/dbg_evt_past, cr_evt_short)")
     if "c->uptime_ms" not in p2 or "c->psr" not in p2:

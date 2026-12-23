@@ -700,22 +700,4 @@ __attribute__((noinline)) const char *fm1_crash_flag_text(uint32_t nested)
         return " 2ND";
     return (nested & FM1_CR_FULL) ? "" : " PART";
 }
-/* (FASE 1 2026-12-23) THE BREADCRUMB ROW, BUILT HERE FOR THE SAME REASON AS THE FLAGS. Page 2 composes it inline and
- * the target build charged a 30 B copy to `voice + mod`, a module the crash report has nothing to do with: the same
- * inlining the flags' chain hit. One call into this module (`core + unattributed`, with room) and the page keeps the
- * four names without paying for the reader. Same ring, same reader and same order as the console's `evt=`/`evtlast=`
- * line (console.c), so a photo of page 2 and a console log answer with the same four words. */
-__attribute__((noinline)) char *fm1_crash_evt_line(char *d)
-{
-    uint32_t n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n(), k;
-    const uint8_t *ring = dbg_evt_n ? dbg_evt_ring : dbg_evt_past;
-    for (k = 0; k < 4u; k++) {
-        uint32_t q = n >= 4u ? n - 4u + k : k;
-        const char *t = n ? cr_evt_short(ring[q & 7u]) : "---";
-        while (*t)
-            *d++ = *t++;
-        *d++ = ' ';
-    }
-    *d = 0;
-    return d;
-}
+
