@@ -8,6 +8,17 @@ Ahora el cursor vive en `cr_y` (una palabra de `.bss`) y `crl(b)` lo avanza. Los
 que antes: la página renderizada es **idéntica píxel a píxel** a la de v3.5.43 (comparada en HOST con `PIL`,
 `identical`), y el fixture del barrido de píxeles no cambia. Ningún tope ni piso se movió.
 
+Medido en el build AC791N, antes y después (`tools/budget.py --gate` sobre el ELF de cada versión):
+
+| módulo | v3.5.44 | v3.5.45 |
+|---|---|---|
+| `graph (the pages)` | 116 974 / 117 000 (**+26**) | 116 952 / 117 000 (**+48**) |
+| `ui (the rest)` | 132 790 / 132 800 (**+10**) | 132 790 / 132 800 (**+10**, sin cambio) |
+
+22 B recuperados en el módulo apretado, y 4 B de `.bss` para el cursor (83 360 → 83 364 de 98 304). La auditoría de XIP
+no encuentra funciones duplicadas en esta imagen (0 B recuperables por fusión), así que el siguiente paso grande no es un
+recorte cosmético: hay que sacar código de verdad de `ui_graph.c` o cambiar la atribución de un archivo.
+
 ## v3.5.44 — el arranque ya no puede cruzar la ventana del watchdog (FASE 2, idle)
 
 El watchdog se arma con `fm1_wdt_arm(0x0D)` — **8 s**, modo reset — como primera cosa del arranque, y el único feed
