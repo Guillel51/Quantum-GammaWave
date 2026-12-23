@@ -231,35 +231,23 @@ static uint32_t arp_led(void)
     return !on ? 2u : beat_pos < (beat_n ? b / 6u : b / 2u);
 }
 
-/* (FASE 3, 2026-12-23) ONE PASS OVER THE 27 KEYS, TWO READERS. midi_leds and voice_leds ran the same walk --
- * kb_map the key, refuse the notes above 127, keep a 128-bit bitmap so only the LOWEST key of each note lights --
- * and differed in one read: midi_note_held() for MIDI, and the voices' own bitmap for the keys that sound. One
- * body, one pass, `have` selects the read. The first attempt split it into a writer plus two readers (a shared
- * walk filling a 27-byte array) and the target build charged 94 B MORE for ui (the rest), over its cap: two
- * passes over the keys cost XIP that the one pass never did, so the merge is single-pass. tests/kb_unique_test.c
- * proves the merged walk lights the same keys as the two copies for random maps and payloads. */
-static uint32_t kb_led_bits(const track_t *t, const uint32_t *have)
-{
-    uint32_t k, note, m = 0, seen[4] = {0, 0, 0, 0};
-    for (k = 0; k < 27u; k++) {
-        note = kb_map(t, k);
-        if (note > 127u || ((seen[note >> 5] >> (note & 31u)) & 1u))
-            continue;                                   /* (silent, or a lower key gives it) */
-        seen[note >> 5] |= 1u << (note & 31u);
-        m |= (uint32_t)(have ? ((have[note >> 5] >> (note & 31u)) & 1u) : midi_note_held(t, note)) << k;
-    }
-    return m;
-}
-
 /* Discussion #81: the keys of the notes MIDI IN (USB and TRS, routed by ROUT) holds on track t, bit k = key k: as
  * play_leds, where the keys play that note at the octave now, the lowest key that gives it; a note no key plays is
  * not shown. Read from midi_control.c's own state (midi_note_held: the notes each channel holds for the track, the
  * pedal's too, and the tones of MIDI chords): no state here; nothing to do while MIDI holds none of the track's */
 static uint32_t midi_leds(const track_t *t)
 {
+    uint32_t k, note, m = 0, seen[4] = {0, 0, 0, 0};
     if (!midi_owners[trk_index(t)])
         return 0;
-    return kb_led_bits(t, 0);
+    for (k = 0; k < 27u; k++) {
+        note = kb_map(t, k);
+        if (note > 127u || ((seen[note >> 5] >> (note & 31u)) & 1u))
+            continue;                                   /* (silent, or a lower key gives it) */
+        seen[note >> 5] |= 1u << (note & 31u);
+        m |= (uint32_t)midi_note_held(t, note) << k;
+    }
+    return m;
 }
 
 /* the keys of the notes the selected track's sequencer and ARP sound now (#38), bit k = key k: where the keys
@@ -297,7 +285,7 @@ static uint32_t voice_leds(void)
 {
     const track_t *t = TSEL;
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
-    uint32_t i, have[4] = {0, 0, 0, 0}, any = 0;
+    uint32_t i, k, m = 0, seen[4] = {0, 0, 0, 0}, have[4] = {0, 0, 0, 0}, any = 0, note;
     if (e->oneshot || (e->keys && e->keys(t, 0) >= 0))
         return 0;
     for (i = 0; i < NVOICE; i++)
@@ -305,7 +293,14 @@ static uint32_t voice_leds(void)
             have[V(t, i).note >> 5] |= 1u << (V(t, i).note & 31u);
             any = 1;
         }
-    return any ? kb_led_bits(t, have) : 0;
+    for (k = 0; any && k < 27u; k++) {
+        note = kb_map(t, k);
+        if (note > 127u || ((seen[note >> 5] >> (note & 31u)) & 1u))
+            continue;                                   /* (silent, or a lower key gives it) */
+        seen[note >> 5] |= 1u << (note & 31u);
+        m |= ((have[note >> 5] >> (note & 31u)) & 1u) << k;
+    }
+    return m;
 }
 
 /* Discussion #89: on SEQ > STEP (the piano roll; the DRUM grid has its own map) while stopped, the keys of the
