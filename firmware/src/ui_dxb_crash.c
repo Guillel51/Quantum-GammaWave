@@ -151,7 +151,13 @@ static void crash_page(const fm1_crash_t *c)
          * previous incident's or zero, so the page has to say it instead of printing them as this one's. The string
          * lives after _ecode; the compare is one test and the module had 14 B when this was written. */
         {   uint32_t nb = c->nested;             /* one load, three bit tests: the three helpers cost more inlined */
-            d = ap(d, (nb & FM1_CR_USP) ? " 2ND SP!" : (nb & FM1_CR_NESTED) ? " 2ND" : (nb & FM1_CR_FULL) ? "" : " PART");
+            /* (v3.5.43) THE OLD CHAIN SAID "2ND" WHENEVER THE INTERRUPTED SP WAS OUTSIDE ITS WINDOW, even with no second
+             * fault: `(nb & FM1_CR_USP) ? " 2ND SP!"` prefixed a claim nothing had made. It now reads one flag at a time,
+             * and the two SP classes are named apart: SP^ = the fault arrived on the supervisor stack (an ISR, or a fault
+             * inside the handler: the function the page names was not running), SP! = the pointer was in neither stack, a
+             * real loss. Same number of constants and the same shape, so the module's 2 B are not spent on a new append. */
+            d = ap(d, (nb & FM1_CR_USP_SUP) ? " SP^" : (nb & FM1_CR_USP) ? " SP!" : (nb & FM1_CR_NESTED) ? " 2ND" :
+                     (nb & FM1_CR_FULL) ? "" : " PART");
         }
         crl(b, y);
     }

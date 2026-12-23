@@ -334,6 +334,14 @@ static void fm1_fault_tail(uint32_t *f)
      * usp, so the next photo shows both numbers and this flag says which one is wrong. Same compare, same store. */
     if (fm1_crash.usp < FM1_USTACK_LO || fm1_crash.usp > FM1_USTACK_TOP)
         fm1_crash.nested |= FM1_CR_USP;
+    /* (v3.5.43, FASE 2) AND WHERE THAT POINTER WAS INSTEAD. The two open captures (draw_graph, isr_timer5) carried a `sp`
+     * at the supervisor top, which is what the exception's reload produces on EVERY capture, so it decided nothing. The
+     * interrupted pointer decides: inside [_sstack_lo, _sstack_top] means the fault arrived while code was already
+     * running on the supervisor stack -- an ISR, or a fault inside the handler -- and the named function was not the one
+     * executing. Two compares against numbers this header already holds (no link-time load, no window moved), in the
+     * XIP tail where the module has 140 B of cap free; the RAM block is untouched. */
+    if (fm1_crash.usp >= FM1_SSTACK_LO && fm1_crash.usp <= FM1_SSTACK_TOP)
+        fm1_crash.nested |= FM1_CR_USP_SUP;
     /* (FASE 1) THE CAPTURE IS COMPLETE HERE, AND THIS IS THE LAST STORE BEFORE THE RECORD IS USED. Everything above
      * is written; from this store on the record may be read as this incident's. It is the only commit mark the
      * record needs, and it costs one OR into a word the fault path already writes. */

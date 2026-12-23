@@ -301,6 +301,27 @@ def main():
         print("crash stability: the page prints the handler SP instead of the interrupted one")
         bad += 1
 
+    # (v3.5.43, FASE 2) LA CLASE DEL SP INTERRUMPIDO. Los dos casos abiertos (draw_graph, isr_timer5) leian un `sp` en el
+    # tope del stack de supervisor, y ese tope lo produce la recarga de la excepcion en TODA captura: no decidia nada.
+    # Lo que decide es donde estaba `usp`. Tres clases y tres respuestas; estas comprobaciones sujetan las tres.
+    crash_h = read("firmware/hal/fm1_crash.h")
+    if "#define FM1_CR_USP_SUP" not in crash_h:
+        print("crash stability: the record has no bit for the interrupted SP's class")
+        bad += 1
+    if "if (fm1_crash.usp >= FM1_SSTACK_LO && fm1_crash.usp <= FM1_SSTACK_TOP)" not in irq:
+        print("crash stability: nothing marks an SP that was running on the supervisor stack")
+        bad += 1
+    if "static uint32_t cr_usp_sup(" not in info_c:
+        print("crash stability: crash_info.h cannot answer whether the fault arrived inside an ISR")
+        bad += 1
+    if '" SP^"' not in page_c or '" SP!"' not in page_c:
+        print("crash stability: the page does not tell a supervisor-stack SP from a lost one")
+        bad += 1
+    # the shape, not the bare string: the file's own comment quotes the old line to explain it.
+    if '(nb & FM1_CR_USP) ? " 2ND SP!"' in page_c:
+        print("crash stability: the page still claims a second fault for a record whose only flag is the SP")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1

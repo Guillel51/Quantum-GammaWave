@@ -26,6 +26,18 @@
  * the handler runs from _sstack_top. It now says what is evidence of something real: `usp` (the interrupted code's
  * stack pointer) is outside the user stack window, so the frame the fault took was not on its own stack. */
 #define FM1_CR_USP    8u
+/* (v3.5.43, FASE 2) BIT 4 WAS RESERVED FOR AN IRQ MARKER THAT WAS NEVER WRITTEN; IT CARRIES THE SP'S CLASS NOW.
+ * The two open captures (draw_graph, isr_timer5) both read a `sp` at the supervisor top, and `sp` cannot tell the two
+ * things that produce it: the exception's own reload (fm1_vec.S, every capture) or code that really ran on the supervisor
+ * stack. `usp` can. Three classes, three answers:
+ *   usp inside [_ustack_lo, _ustack_top]   the fault interrupted TASK code, on its own stack. Healthy.
+ *   usp inside [_sstack_lo, _sstack_top]   the fault interrupted code that was ALREADY on the supervisor stack -- an ISR,
+ *                                         or a fault inside the fault handler. Set together with FM1_CR_USP, because that
+ *                                         pointer is outside the user window too; this bit is what says WHY.
+ *   usp anywhere else                     neither stack: a real loss (a corrupt usp, an overflow past a stack's end).
+ * So a `draw_graph` capture with bit 4 set is not a graph that lost its stack: draw_graph was not even running when the
+ * fault arrived. That is the question the next photo answers, and it costs one compare in the XIP tail. */
+#define FM1_CR_USP_SUP 4u
 typedef struct {
     uint32_t magic, count, vec, pc, rets, emu, dbg, sp, psr, icfg, uptime_ms;
     /* (FASE 1b 2026-12-23) THE SP THE FAULT INTERRUPTED, WHICH IS NOT THE ONE `sp` CARRIES. The two captures of bug

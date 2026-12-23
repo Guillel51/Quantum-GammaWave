@@ -199,6 +199,22 @@ static void test_boot_show(void)
     eq_u("a handler base is not a lost stack",
           (c.usp < 0x01C76900u || c.usp > 0x01C7A000u) ? 1u : 0u, 0u);   /* app.ld: the user stack window */
     c.usp = 0x01C7BFFCu;                                /* the frame was off its own stack: this IS the loss */
+    /* 8. (v3.5.43, FASE 2) THE LOSS HAS A CLASS, AND THAT IS WHAT THE TWO OPEN CASES NEED. A pointer inside
+     * [_sstack_lo, _sstack_top] is not a stack that was lost by task code: it is a fault that arrived while code was
+     * already running on the supervisor stack -- an ISR, or a fault inside the handler -- so the function the page names
+     * was not executing. draw_graph and isr_timer5 both read that way. Outside both windows it is a real loss. */
+    c.nested = FM1_CR_FULL | FM1_CR_USP | FM1_CR_USP_SUP;
+    eq_u("a fault from the supervisor stack says so", cr_usp_sup(&c), 1u);
+    eq_u("and it still says the pointer left its window", cr_usp_bad(&c), 1u);
+    eq_u("and the capture is still complete", cr_full(&c), 1u);
+    c.nested = FM1_CR_FULL | FM1_CR_USP;               /* outside both: only the loss, no class */
+    eq_u("a pointer in neither stack has no class", cr_usp_sup(&c), 0u);
+    eq_u("but it is a loss", cr_usp_bad(&c), 1u);
+    c.nested = FM1_CR_FULL;                            /* the healthy capture: task code, on its own stack */
+    eq_u("task code on its own stack names no SP problem",
+          cr_usp_sup(&c) | cr_usp_bad(&c), 0u);
+
+    c.usp = 0x01C7BFFCu;
     eq_u("a user SP that left its window is a loss", (c.usp < 0x01C76900u || c.usp > 0x01C7A000u) ? 1u : 0u, 1u);
 }
 

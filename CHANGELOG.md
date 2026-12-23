@@ -1,3 +1,23 @@
+## v3.5.43 — la próxima foto dice de qué clase fue el SP (FASE 2)
+
+Los dos casos abiertos (`draw_graph`, `isr_timer5`) traían `sp` en el tope del stack de supervisor. Leído el árbol
+entero, **ningún código de C escribe el SP**: sólo los dos stubs (`fm1_vec.S`) empujan, y la entrada de la
+excepción lo recarga al tope de `boot` en **toda** captura. Por eso ese número no distinguía nada. La
+investigación completa está en `docs/FASE2_SP_GUARDA_2026-12-23.md`.
+
+Lo que sí distingue es el SP interrumpido (`usp`), y ahora tiene clase. Bit 4 de `nested` (`FM1_CR_USP_SUP`, antes
+reservado para un marcador de IRQ que nunca se escribió), escrito en el tail de XIP con dos comparaciones contra
+números que el header ya tiene: si `usp` está en `[_sstack_lo, _sstack_top]`, el fallo llegó con código ya
+corriendo en el stack de supervisor — una ISR o un fallo dentro del gestor — y **la función que la página nombra no
+estaba ejecutando**. La página lo imprime: `SP^` (stack de supervisor), `SP!` (fuera de las dos ventanas: pérdida
+real), sin sufijo (el fallo interrumpió código de tarea, sano). Ningún tope, piso ni ventana se movió.
+
+Y un defecto que la guarda encontró, del mismo commit: la página decía `" 2ND SP!"` con el único flag del SP
+puesto, o sea afirmaba un segundo fallo que `cr_nested()` negaba. Ahora cada flag se lee por separado.
+
+Pruebas: `tests/crash_record_test.c` bloque 8 (las tres clases) y `tests/crash_stability_test.py` (el bit, la
+ventana, el helper, las dos marcas y la cadena vieja ausente). Clase de evidencia: HOST.
+
 ## v3.5.42 — el cuarto anillo del túnel de DELAY 3, sin gastar un byte
 
 El comentario de `graph_echo` decía "cuatro frames cerrándose" y el `for` dibujaba tres. `docs/FASE8_FX_AUDIT_2026-12-20.md`
