@@ -29,7 +29,7 @@ MAIN = ROOT / "firmware" / "src" / "main.c"
 
 def body(text, name):
     """the text of one C function, from its signature to the closing brace at column 0"""
-    m = re.search(rf"\nstatic [^\n]*\b{name}\([^\n]*\)\n\{{", text)
+    m = re.search(rf"\n(?:static |__attribute__\(\(noinline\)\) )[^\n]*\b{name}\([^\n]*\)\n\{{", text)
     if not m:
         return ""
     start = m.start()
