@@ -764,6 +764,7 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
          * give it the same footing the ENV's front curve has: the wave lifts off the floor and the two copies
          * behind it sit in the distance. Three one-row fills a column on the front trace only. */
         uint16_t gl1 = bg_tint( col, 30), gl2 = bg_tint( col, 14), gl3 = bg_tint( col, 6);
+        uint16_t glit = tint_text( col, 68);                        /* (FASE 3) the ridge's lit edge */
         /* (FASE 4/10) THE TAPS' INKS AND THE RIGHT LANE'S ARE MIXED ONCE A FRAME, NOT ONCE A COLUMN: the old
          * expressions ran 440 and 220 ux_mix() calls on a page that draws every frame (CHORUS is live by nature). */
         uint16_t tcol[3] = {col, bg_tint( col, 62), bg_tint( col, 38)};
@@ -783,6 +784,12 @@ static __attribute__((noinline)) void graph_chorus(const track_t *t, uint16_t c)
                 if (x)
                     cv_line_t(PANEL_X0 + x - 1, pyt[t3], PANEL_X0 + x, y, tcol[t3], t3 ? 1 : 2);
                 if (!t3) {                                      /* the floor under the near tap */
+                    /* (FASE 3, 2026-12-23) THE NEAR TRACE IS A RIDGE, NOT A STROKE. The audit left "line relief"
+                     * as the CHORUS candidate (+bytes) and it is one row: the lit edge above the tap's own 2 px
+                     * body, over the three graded rows that were already there as its shadow. One rect a column on
+                     * the front tap only (240 a frame, the page is live by nature), the ink mixed once a frame with
+                     * the floor's, so a ridge reads as raised from the left like every plate in the instrument. */
+                    cv_rect(PANEL_X0 + x, y - 1, 1, 1, glit);
                     cv_rect(PANEL_X0 + x, y + 2, 1, 1, gl1);
                     cv_rect(PANEL_X0 + x, y + 3, 1, 1, gl2);
                     cv_rect(PANEL_X0 + x, y + 4, 1, 1, gl3);
@@ -6598,9 +6605,13 @@ static __attribute__((noinline)) void graph_echo(const track_t *t, uint16_t c)
          * FASE8_FX_AUDIT_2026-12-20.md named this as the one FX candidate that costs **0 B of code** (the same loop, one
          * more turn), and it was left out when the module had 32 B free. The module has 2 B free now and this spends
          * none: the bound changes 3 -> 4 and the body is untouched. No cap, floor or reserve moves. The frames are
-         * drawn smaller and smaller (26, 21, 16, 11 px) so the fourth sits inside the third without touching it. */
-        for (i = 0; i < 4; i++) {
-            q = 26 - i * 5;
+         * drawn smaller and smaller (26, 21, 16, 11 px) so the fourth sits inside the third without touching it.
+         * (FASE 3, 2026-12-23) SIX RINGS, THE DEPTH THE OTHER TWO DELAY PAGES HAVE. The audit left "more tunnel rings"
+         * as the DELAY 3 candidate and named its price: 0 B, the same loop. Four frames closing on the vanishing point
+         * is a stack; six read as a tunnel, and the step (5 -> 4 px) keeps every ring clear of the next (26, 22, 18,
+         * 14, 10, 6 px). Only the bound and one constant change: no cap, floor or reserve moves. */
+        for (i = 0; i < 6; i++) {
+            q = 26 - i * 4;
             int32_t heat = clamp(120 + i * 26 + (int32_t)(((uint32_t)fx_dly_gen * 256u + (uint32_t)fx_dly_frac) * 12u >> 8),
                                  40, 240);              /* (v3.3.23) the same ramp as the badge above */
             if (warm)
