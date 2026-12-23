@@ -1,3 +1,24 @@
+## v3.5.53 — la ventana de páginas gana 156 B: el cuerpo de MASTER EQ es una regla
+
+La respuesta de MASTER EQ se pintaba dos veces: un degradado de tres pasos por columna y, debajo, una segunda pasada
+de relleno del suelo. Ahora el cuerpo de cada columna es **una regla**, del mismo color que antes (tema para un
+refuerzo, acento para un corte) y desde la curva hasta los 0 dB, así que la forma se lee igual; lo que se fue es el
+sombreado escalonado y la pasada que repintaba las mismas filas.
+
+Medido en el build de destino:
+
+| | antes | ahora |
+|---|---|---|
+| `graph (the pages)` | 116 972 / 117 000 (**28 libres**) | 116 816 / 117 000 (**184 libres**) |
+| imagen | 580 544 B | 580 384 B |
+| XIP libre | 3 826 B | 3 922 B |
+
+**Lo que no entra todavía, y por qué.** Las filas `EV` (migas) y `UP` (uptime y PSR) de la página 2 del informe se
+implementaron y se midieron cuatro veces: cuestan **204 B** donde se escriban (empaquetadas o no, con los escritores
+en línea o fuera de línea), y además el compilador emite una copia de 30 B del escritor de migas en `voice + mod`,
+que tiene 8. Con los 184 B libres de ahora la fila cabe en páginas, pero `voice + mod` sigue 22 B arriba. El
+`always_inline` se probó y **empeoró** la imagen (+102 en `voice + mod`, +214 en el secuenciador): está revertido.
+
 ## v3.5.52 — las dos esperas de TIMER4 tienen tope, y el hold del informe se alimenta
 
 Dos esperas del HAL giraban sin cota: `fm1__wait(us)` en `fm1_input.h` y `fm1_delay_us()` / `fm1_delay_ms()` en
