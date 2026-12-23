@@ -188,11 +188,33 @@ static void crash_page2(const fm1_crash_t *c)
         af(b, "TR ", c->etm[i], CR_HEX);
         crl(b);
     }
-    /* (v3.5.51) THE CRUMBS ARE NOT PAID FOR YET. Measured on the target build with the row in (runs 51352672954
-     * and 51356029889): `graph (the pages)` 117 102 and `voice + mod` 15 422, both over their caps, for a row that
-     * costs 158 B and a window with 18. The names are already one table (cr_evt_short) and this page's title is
-     * gone (38 B, ink the panel ate); the row itself needs a real cut in this module, and nothing is published
-     * over a cap to get it. */
+    {   /* (FASE 1 2026-12-23) THE FOUR BREADCRUMBS, PAID FOR AT LAST. This was cut on 2026-12-13 with the rest of
+         * page 2 and came back on 2026-12-22 without this row: `graph (the pages)` had 18 B and the row costs 158 B.
+         * The MASTER EQ's body (one rule a column) and the DIST diagonal freed 156 B, and this phase freed the
+         * rest, so the row the console has always printed (`evt=`/`evtlast=`) is on the photo too: which preset, which
+         * engine, which FX model and which screen were asked before the fault. Same ring and same reader as the
+         * console (core.h dbg_evt_past, dbg_evt_last_n), so the page and the log cannot disagree; the live ring is
+         * read when it has something, which is the fault path, and .noinit's copy after a reset. */
+        uint32_t n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n(), k;
+        const uint8_t *ring = dbg_evt_n ? dbg_evt_ring : dbg_evt_past;
+        d = ap(b, "EV ");
+        for (k = 0; k < 4u; k++) {
+            uint32_t q = n >= 4u ? n - 4u + k : k;
+            d = ap(d, n ? cr_evt_short(ring[q & 7u]) : "---");
+            d = ap(d, " ");
+        }
+        crl(b);
+    }
+    {   /* (FASE 1 2026-12-23) HOW LONG THE RUN LASTED AND THE FLAGS AT THE FAULT. Both words are already in the
+         * record and neither was on screen: a photo could not say whether the unit died 2 s after power-on or 40
+         * minutes in, and f[..] psr is the one word the exception pushed that nothing else names. */
+        d = af(b, "UP ", c->uptime_ms, CR_DEC);
+        af(d, " PSR ", c->psr, CR_HEX);
+        crl(b);
+    }
+    /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
+     * ate it: 38 B of ink nobody saw. The rows say what the page is, and (FASE 1 2026-12-23) the EV and UP rows
+     * below finish what the 2026-12-13 cut left out. */
 }
 /* (v3.5.47) THE REPORT AS IT IS SHOWN: page 1, its hold, page 2, and the reset the caller does. The save is one
  * call in main.c where the page was, so `core + unattributed` (30 B free) pays nothing for the second page, and the
