@@ -69,9 +69,11 @@ MEMORY
     /* (v3.5.38) 16 B MORE FOR THE MINIMAL SET. The RAM block of the fault path gained two stores in Phase 1 (the flags
      * cleared before the magic, and the reset cause, both of which used to live only in the XIP tail) and .ram_text
      * went 3 964 -> 3 980 B, which left the headroom under the 1 024 B floor. The window is now sized at exactly
-     * code + floor: 3 980 + 1 024 = 5 004 B = 0x138C, so the start is 0x01C76800 - 0x138C = 0x01C75474. The end and
-     * the guard band at 0x01C76800 do not move and the floor stays 1 024; `reach` is 9 204 B against 8 192. */
-    RAMTEXT (rwx): ORIGIN = 0x01C75474, LENGTH = 0x138C   /* (v3.5.7) up 32 B and 32 B off the length, so the window
+     * code + floor. FASE 1b added the interrupted SP to the same block, so the code is 3 984 B and the window is
+     * 3 984 + 1 024 = 5 008 B = 0x1390: the start is 0x01C76800 - 0x1390 = 0x01C75470. The end and the guard band at
+     * 0x01C76800 do not move, the floor stays 1 024, and `reach` is 9 172 B against 8 192. The window is sized from the
+     * code the block really has, which is the only way this arithmetic can be checked from the map. */
+    RAMTEXT (rwx): ORIGIN = 0x01C75470, LENGTH = 0x1390   /* (v3.5.7) up 32 B and 32 B off the length, so the window
                                                            * ends where it ended (0x01C76800) and `reach` gains the
                                                            * 32 B: the target build of 9a224d4e measured 8 176 of
                                                            * 8 192, 16 B short, with .ram_text at 3 484 of 5 788,
