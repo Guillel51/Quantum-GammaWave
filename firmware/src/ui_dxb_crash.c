@@ -220,11 +220,12 @@ static void crash_page2(const fm1_crash_t *c)
         cr_evt_line(d);
         crl(b);
     }
-    {   /* (FASE 1 2026-12-23) HOW LONG THE RUN LASTED AND THE FLAGS AT THE FAULT. Both words are already in the
-         * record and neither was on screen: a photo could not say whether the unit died 2 s after power-on or 40
-         * minutes in, and f[..] psr is the one word the exception pushed that nothing else names. */
-        d = af(b, "UP ", c->uptime_ms, CR_DEC);
-        af(d, " PSR ", c->psr, CR_HEX);
+    {   /* (FASE 1 2026-12-23) HOW LONG THE RUN LASTED. The word is already in the record and was on no screen: a
+         * photo could not say whether the unit died 2 s after power-on or 40 minutes in. The row keeps the number
+         * in ms and no unit after it -- the pages' window had 14 B when this was written and " ms" was not worth
+         * a row that could not be drawn. PSR, the other word the exception pushed, is still in the record for the
+         * console (`crash`) and for whoever dumps it. */
+        af(b, "UP ", c->uptime_ms, CR_DEC);
         crl(b);
     }
     /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows

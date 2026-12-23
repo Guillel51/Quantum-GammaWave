@@ -55,8 +55,8 @@ def main():
         bad.append("ui_dxb_crash.c no longer builds the breadcrumb row (cr_evt_line)")
     elif "dbg_evt_ring" not in evt or "dbg_evt_past" not in evt or "cr_evt_short" not in evt:
         bad.append("the breadcrumb row no longer reads the console's own ring (dbg_evt_ring/dbg_evt_past, cr_evt_short)")
-    if "c->uptime_ms" not in p2 or "c->psr" not in p2:
-        bad.append("page 2 no longer prints the uptime and psr")
+    if "c->uptime_ms" not in p2:
+        bad.append("page 2 no longer prints the uptime")
     if "crash_page2(c)" not in show:
         bad.append("crash_show() no longer draws page 2")
     # the reset follows crash_show() in main.c: there must be a hold between the page and it
