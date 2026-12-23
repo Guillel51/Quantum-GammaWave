@@ -1,3 +1,21 @@
+## v3.5.53 — la página 2 del informe, completa: migas, uptime y las filas que las pagaron
+
+La fila de migas `EV` de la segunda página del informe rojo llevaba dos releases esperando: cuesta 158 B y la
+ventana `graph (the pages)` tenía 18, así que no entró nunca. Entra ahora, y con ella la fila `UP` (el uptime en ms
+y el PSR del fallo), que también estaba en el registro y nunca llegaba a la pantalla. Con esto la foto del fallo trae
+la versión del build, la causa, el vector, el núcleo y la etapa, la página, el PC con su región, los `RETS`, el `SP`
+interrumpido, el id del incidente con el reset, la pila usada, el motor y el audio, el grafo, los dos words crudos
+(`EMU`/`DBG`), el contador del otro núcleo, el pico de audio, si el fallo interrumpió el ISR y las cuatro palabras de
+la traza de ramas: los datos para reconstruir el fallo sin la consola.
+
+Esas 158 B las pagó el mismo módulo, sin mover un tope: `ap`, `apx`, `api` y `af` se copiaban en cada fila de las dos
+páginas (el lazo de bytes de `ap` ~14 B por sitio, la rama de `af` ~40 B por once sitios) y ahora están fuera de
+línea. La página se dibuja una vez, en un camino que termina en un reset: ahí una llamada no cuesta nada y el cuerpo
+compartido es lo que compra los bytes. Es la misma razón por la que `crl` ya era `noinline`.
+
+Medido en el build de destino, no estimado: el `budget.json` del run de este commit dice cuánto quedó libre en
+`graph (the pages)`. Nada se publica por encima de un tope.
+
 ## v3.5.52 — las dos esperas de TIMER4 tienen tope, y el hold del informe se alimenta
 
 Dos esperas del HAL giraban sin cota: `fm1__wait(us)` en `fm1_input.h` y `fm1_delay_us()` / `fm1_delay_ms()` en
