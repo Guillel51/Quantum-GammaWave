@@ -35,11 +35,36 @@ Artefacto `resources-24017fa4…` contra `resources-d9217c34…` (el commit ante
 Los 48 B van declarados en `target.yml` (`"graph (the pages)=930"`, antes 882) y el `target build`
 de `8a71cb34` quedó **verde** `[CI]`. Ningún cap, piso ni reserva se movió.
 
+## El recorte de contenido que pagó el margen
+
+Dos decoraciones de `graph_tech` (módulo `graph (the pages)`, `firmware/src/ui_tech.c`) salieron para que las
+figuras de FX no vinieran de otro lado:
+
+1. **DIST: la diagonal punteada de unidad.** 26 puntos de 1 px a 45 grados, para decir "in = out" sobre un
+gráfico que ya tiene los dos ejes, la cruz de 0 dB y la curva. Era la tercera vez que la página decía lo mismo.
+Quedan la curva, los ejes, la cruz, el punto de nivel, la respuesta de tono y el badge.
+2. **MASTER EQ: los 28 barras de energía del fondo.** El espectro del scope pintado bajo la respuesta, con el
+comentario de la propia función diciendo que "no es una medición del EQ": una segunda señal bajo una curva de
+filtro. Quedan la rejilla, la columna de dB, el relleno del piso (el gradiente de la consola por fila absoluta),
+la curva, el plateau y el ancho de la banda, el punto de control con su frecuencia y ganancia, y la línea de modo.
+
+Medido en el `budget.json` del artefacto `resources-03e5c896…` (run 51292815765 de `target build`, verde):
+
+| Ventana / módulo | antes (`563b5f5e`) | después (`03e5c896`) | delta | tope |
+|---|---:|---:|---:|---:|
+| `graph (the pages)` | 117 000 | **116 876** | **-124** | 117 000 (sin tocar) |
+| `ui (the rest)` | 132 790 | 132 790 | 0 | 132 800 (sin tocar) |
+
+Los **124 B** liberados son más que los **48 B** que costaron los seis anillos y la cresta: las dos figuras de FX
+siguen dentro y la ventana de páginas queda con **124 B libres** contra los 0 que tenía. `ui (the rest)` no cambia
+porque el recorte vive en el módulo de páginas; sus 10 B libres siguen siendo 10. Ningún tope, piso ni reserva se
+movieron, y `target.yml` conserva su declaración.
+
 ## El margen: la verdad, sin adornos
 
-La ventana de páginas queda en **117 000 / 117 000, 0 B libres**. Este trabajo gastó el margen que
-había (48 B) en las dos figuras; **no liberó margen nuevo**, y la segunda página del informe de fallo
-tendrá que traer sus propios bytes o una decisión de contenido.
+Antes del recorte la ventana de páginas quedaba en **117 000 / 117 000, 0 B libres**: las dos figuras
+gastaron los 48 B que había. Con el recorte de DIST y MASTER EQ queda en **116 876 / 117 000, 124 B
+libres** medidos, así que la segunda página del informe de fallo ya tiene con qué empezar.
 
 Se intentó primero que los seis anillos costaran lo mismo que cuatro:
 
