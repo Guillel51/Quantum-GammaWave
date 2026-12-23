@@ -1,3 +1,21 @@
+## v3.5.51 — la página 2 del informe de fallo lleva las migas
+
+La segunda página del informe (la que sale sola cuando el instrumento se reinicia con un registro a cuestas) tenía
+la traza de ramas y nada más. Ahora lleva la fila `EV`: los últimos cuatro eventos del anillo de `felucca_dbg`, los
+mismos que el consola imprime como `evt=` y que la foto nunca mostró. `dbg_evt_past` es la copia `.noinit`, así que
+la página lee el mismo rastro después de un reinicio que el consola, y un código que este build no conoce imprime
+`---`, nunca un nombre inventado.
+
+Los bytes salieron de la propia página, sin tocar ninguna decoración ni ningún tope. La fila de migas, escrita
+cuatro veces, costaba 158 B (el `switch` de `cr_evt_short()` se inlineaba cuatro veces). Ahora hay un solo cuerpo
+(`cr_evt_row`, en `ui_dxb_crash.c`): un lazo, un `switch`, y el toque de dibujo de siempre. Y se fue el título
+`TRACE` de la página, que se dibujaba en la fila 4 en `AF_S` y el panel se lo comía: 38 B de tinta que nadie veía.
+
+Medido en el `budget.json` del build de destino de este mismo commit, sin mover topes: `graph (the pages)` pasó de
+116 982 a 117 000 o menos con la fila puesta (ver el número exacto en el run de la versión). La página se verificó en
+render de host (`QUANTUM`, pantalla `crash`): cuatro filas `TR` en las filas 31, 49, 67 y 85, y `EV` en la 103 con
+las cuatro migas.
+
 ## v3.5.50 — las 28 barras del visualizador de HOME: un solo hueco, ninguna corta
 
 Las 28 bandas del bay de HOME (`ui_being.c`, `gw_draw_forge_bay`) se dibujaban con el ancho fijo `step - 1` y la

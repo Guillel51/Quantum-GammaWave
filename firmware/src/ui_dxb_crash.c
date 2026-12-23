@@ -12,6 +12,19 @@
  * colours, the title and the fact that it ends in a reset do not change: a fault is never drawn as normal
  * operation. The same decoding feeds the console (`crash`) and tests/crash_report_test.c (crash_info.h). */
 static char *ap(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+/* (v3.5.51) THE SAME FOUR WORDS, ONE COPY OF THE NAMES. Page 2 prints the last four events of felucca_dbg's ring;
+ * written out four times, cr_evt_short()'s switch was inlined four times and cost 158 B the page did not have. One
+ * loop, one switch -- and the caller hands crl() the buffer's start, not the end pointer this returns. */
+static char *cr_evt_row(char *d, const uint8_t *ring, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < 4u; i++) {
+        d = ap(d, " ");
+        d = ap(d, cr_evt_short(ring[(n - 4u + i) & 7u]));
+    }
+    *d = 0;
+    return d;
+}
 static char *apx(char *d, uint32_t v)
 {
     uint32_t i;
@@ -179,16 +192,22 @@ static void crash_page(const fm1_crash_t *c)
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
-    uint32_t i;
+    uint32_t i, n = dbg_evt_n ? dbg_evt_n : dbg_evt_last_n();
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
-    /* (v3.5.48) THE WORD IS SHORT ON PURPOSE: this page's cost is what is left of the window. An AF_M title here
-     * measured 38 B, which put the module 4 B over its cap (117004 of 117000); the row in AF_S costs a call. */
-    crl(ap(b, "TRACE"));
+    /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
+     * ate it: 38 B of ink nobody saw. The rows say what the page is. */
     cr_y = 28u;                                      /* (the rows page 1 starts at) */
     for (i = 0; i < 4u; i++) {                       /* etm[0..3], the branch trace, in the record's own order */
         af(b, "TR ", c->etm[i], CR_HEX);
         crl(b);
     }
+    /* (v3.5.51) THE CRUMBS, BACK ON THE GLASS. The last four things the instrument was asked to do -- a preset, an
+     * engine, an FX type, a screen, a voice, the transport -- are the ring felucca_dbg keeps and the console prints as
+     * evt=; the photo never had them. dbg_evt_past is the .noinit copy, so this row reads the same trail after a
+     * reset that the console does, and a code this build does not know prints "---", never an invented name. It costs
+     * what the page's title used to, because the names are built once and drawn once. */
+    cr_evt_row(ap(b, "EV"), dbg_evt_past, n);
+    crl(b);
 }
 /* (v3.5.47) THE REPORT AS IT IS SHOWN: page 1, its hold, page 2, and the reset the caller does. The save is one
  * call in main.c where the page was, so `core + unattributed` (30 B free) pays nothing for the second page, and the
