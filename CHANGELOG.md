@@ -1,3 +1,19 @@
+## v3.5.47 — las dos figuras de FX vuelven, y la ventana de páginas recupera 124 B
+
+El rediseño de FX se había comido dos cosas por falta de bytes: el túnel de DELAY 3 tenía cuatro anillos y el CHORUS
+una traza plana. Ahora el túnel tiene seis anillos (26, 22, 18, 14, 10 y 6 px) y la traza lleva una cresta de una fila
+encendida sobre su cuerpo de 2 px. Eso costó **48 B** en `graph_chorus` (1112 → 1160).
+
+Los pagó un recorte de contenido, no un tope: salieron la diagonal punteada de unidad de DIST (decía "in = out" por
+tercera vez, sobre un gráfico que ya tiene los dos ejes, la cruz de 0 dB y la curva) y las 28 barras de energía que se
+pintaban bajo la respuesta de MASTER EQ (el espectro del scope, "no es una medición del EQ" por el comentario de la
+propia función). `graph_tech` bajó **124 B** (6790 → 6666), así que la ventana de páginas pasa de 116 952 a **116 876 de
+117 000 B, 124 B libres**, con las dos figuras adentro. `.text` 577 716 → 577 652 (−64 B); el snapshot de XIP se
+re-estampó en el mismo cambio, desde el ELF del build, con el motivo escrito en el archivo.
+
+Los 61 frames que cambian (`dist` y `master_eq` en cada paleta, las dos tomas por defecto y `MASTER_2`) los dibujó el
+runner `ubuntu-24.04` y la lista de píxeles se adoptó de su artefacto, no de este host.
+
 ## v3.5.46 — el feed entra en las etapas de flash, y dos lazos se vuelven `memcpy`
 
 El feed por frame del splash acota el arranque a **un frame más una etapa**, pero la etapa es una sola llamada que
