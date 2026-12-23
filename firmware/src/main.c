@@ -3,6 +3,7 @@
 /* FELUCCA boot and main loop. Boot order: WDT first, boot-loop guard, fatal vectors,
  * guards; then LCD, input (TIMER5 IRQ, 10 kHz), audio (ALNK0 IRQ). */
 #include "crash_info.h"       /* (FASE 3/9) the record, named: cause, vector, core, reset (host-safe) */
+#include "crash_hold.h"       /* (FASE 3 2026-12-23) the hold before the reset, with a ceiling */
 #include "../hal/fm1_stack.h"        /* (FASE 3/9) the boot stack paint and the run's water mark */
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
@@ -121,8 +122,11 @@ uint32_t fm1_top_stack_used(void)
 static void crash_hold(uint32_t ms)
 {
     uint32_t t0 = fm1_ticks();
-    while ((uint32_t)(fm1_ticks() - t0) < ms * 1000u * FM1_TICKS_PER_US)
-        ;
+    /* (FASE 3 2026-12-23) THE HOLD HAS A CEILING. It waited on fm1_ticks() and nothing else, in the one path
+     * that runs after a fault: a timer that stopped, or one the flash operation holds, and the red screen stays
+     * up until the watchdog resets with no record. crash_hold.h counts the spins and cuts the hold instead. */
+    if (CRASH_HOLD_WAIT(fm1_ticks(), t0, ms, FM1_TICKS_PER_US))
+        felucca_dbg.stage = 10;                       /* 10 STALL: the hold was cut, the clock did not move */
 }
 static void fm1_fault(const fm1_crash_t *c)
 {

@@ -602,7 +602,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "BLOCKING WAITS: the panel wait, usb_retry, the console DTR wait and the audio bring-up cannot pass the 8 s watchdog unfed" python3 tests/blocking_waits_test.py
     # (FASE 3) six parts, six engines, effects, chords, fast attacks, preset changes: the allocator's counters
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_stress_test" tests/poly_stress_test.c -lm
-    run "POLY STRESS: 24 notes into 12 voices never exceed the pool, no part starved, no note denied, peak == what sounded, five parts + FX inside the block budget, an engine change under a held chord leaves nothing, 20 notes into 12 count their steals" "$OUT/poly_stress_test"
+    run "POLY STRESS: 24 notes into 12 voices never exceed the pool, no part starved, no note denied, peak == what sounded, five parts + FX inside the block budget, an engine change under a held chord leaves nothing, 20 notes into 12 count their steals, 40 hanging notes clear without a reboot, a preset change on one part leaves the other part's shared window and its note, 30 preset changes under a chord leave no voice and 16-bit output" "$OUT/poly_stress_test"
     # (v1.5.13) the budget itself, measured: 8 / 10 / 12 held notes on one part all sound, the setting 10 / 8 is the
     # cap the allocator applies, LOAD ECO's 6 voices (4 a part) are what the monitor now prints, FM6's own 4, four
     # tracks at once, the release queue, and a preset change under a held chord that neither cuts the audio nor leaves
@@ -843,6 +843,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "POLY 5/7: 12 at once, 13 requested, long chords, six parts, repeats, held, pedal, legato, fast runs -- and no stuck note after all notes off" "$OUT/poly_fase5_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/steal_strategy_test" tests/steal_strategy_test.c -lm
     run "STEAL: the four policies cut one note each on the same thirteen-note sequence (auto / release / quietest / oldest / hybrid)" "$OUT/steal_strategy_test"
+
+    # (FASE 3 2026-12-23) THE HOLD BEFORE THE RESET, AGAINST A CLOCK THAT DOES NOT COME: the same macro main.c
+    # uses, with a frozen clock, a moving one and one too slow for the request. crash_hold() waited on fm1_ticks()
+    # alone in the path that runs after a fault, which is a wait with no end when a timer is what failed.
+    $CC -O1 $UISTACK -Ibuild/gen -Ifirmware/src -o "$OUT/crash_hold_test" tests/crash_hold_test.c
+    run "HOLD: a frozen clock cuts the hold instead of spinning forever, a clock that reaches the target is not cut, one too slow is cut by the ceiling, and the ceiling is a real hold" "$OUT/crash_hold_test"
     # (FASE 2 2026-12-05) the worst block of every acceptance scenario, not the average: the report that opened
     # the phase is an underrun with several instruments, and a mean cannot see it. Host class, stated as such.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/load_max_test" tests/load_max_test.c -lm

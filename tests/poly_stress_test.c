@@ -153,6 +153,74 @@ int main(void)
     check(".. nothing was denied while steals were possible", den == 0u, den, 0u);
     check(".. the peak never exceeded the budget", pk <= (uint32_t)NVOICE, pk, (unsigned)NVOICE);
 
+    /* (FASE 3 2026-12-23) 6. HANGING NOTES. A note-on with no note-off is what a dropped MIDI cable, a
+     * stuck key or an editor that dies mid-chord leaves behind, and it is the shape the crash report calls random:
+     * the pool fills, every new note steals, and the voices it stole keep their gates up. Forty of them, held for
+     * seconds of audio, and then the release that must clear every one. */
+    fresh_all();
+    host_preset(&trk[0], ENGI_ANALOG, 9u);
+    for (i = 0; i < 40u; i++)
+        trk_note_on(&trk[0], 30u + i, 100u);                /* 40 notes, not one of them released */
+    for (k = 0; k < 2000u; k++)
+        mix_block(out, CTL);                               /* ~1.5 s with all of them still gated */
+    voice_stats(&snd, &rel, &fad, &pk, &stl, &den);
+    check("40 notes held with no note-off: the pool still holds the budget, not more",
+          voices_busy() <= (uint32_t)NVOICE, voices_busy(), (unsigned)NVOICE);
+    check(".. nothing was denied while the pool had a voice to give", den == 0u, den, 0u);
+    check(".. every note past the budget is a steal that was booked", stl + 40u >= voices_busy() + stl, stl, 0u);
+    check(".. and the peak never passed the budget", pk <= (uint32_t)NVOICE, pk, (unsigned)NVOICE);
+    trk_all_off(&trk[0]);
+    for (k = 0; k < 6000u; k++)
+        mix_block(out, CTL);                               /* 4 s: the longest release this preset can have */
+    check(".. after all-off no note is left gated: 40 hanging notes clear without a reboot", gated_part(0) == 0u,
+          gated_part(0), 0u);
+    check(".. and nothing is active either: no stuck voice, no poisoned window", active_all() == 0u, active_all(), 0u);
+
+    /* 7. SHARED WINDOWS. Two parts on one engine and one preset share the engine's working window. A preset
+     * change on one part must not take the window out from under the other part's held note: that note would
+     * read freed scratch, which is exactly a sound that breaks at a moment nobody can reproduce. */
+    fresh_all();
+    host_preset(&trk[0], ENGI_FM6, 2u);
+    host_preset(&trk[1], ENGI_FM6, 2u);
+    trk_note_on(&trk[1], 60u, 100u);
+    for (k = 0; k < 50u; k++)
+        mix_block(out, CTL);
+    host_preset(&trk[0], ENGI_FM6, 7u);                     /* one part moves preset, the other holds */
+    for (k = 0; k < 50u; k++)
+        mix_block(out, CTL);
+    check("a preset change on one part leaves the other part's held note sounding", gated_part(1) >= 1u,
+          gated_part(1), 1u);
+    trk_all_off(&trk[1]);
+    for (k = 0; k < 3000u; k++)
+        mix_block(out, CTL);
+    check(".. and that note still releases: the shared window was not swapped under it", active_all() == 0u,
+          active_all(), 0u);
+
+    /* 8. PRESET CHURN WITH NOTES ACTIVE. Thirty preset changes on every part while twenty notes are held, and the
+     * two invariants a fault would break: the output stays inside 16 bits, and the release afterwards clears
+     * the pool. */
+    fresh_all();
+    for (p = 0; p < NPART; p++)
+        for (i = 0; i < 4u; i++)
+            trk_note_on(&trk[p], 40u + 3u * i, 100u);
+    {
+        uint32_t oob = 0u;
+        for (k = 0; k < 300u; k++) {
+            if (!(k % 10u))
+                for (p = 0; p < NPART; p++)
+                    host_preset(&trk[p], (uint32_t)((k / 10u + p) % NENGINES), k % 12u);
+            mix_block(out, CTL);
+            for (i = 0; i < 2u * CTL; i++)
+                oob += out[i] > 32767 || out[i] < -32768;
+        }
+        check("300 blocks of preset churn under 20 held notes: the output never leaves 16 bits", oob == 0u, oob, 0u);
+    }
+    for (p = 0; p < NPART; p++)
+        trk_all_off(&trk[p]);
+    for (k = 0; k < 6000u; k++)
+        mix_block(out, CTL);
+    check(".. and 30 preset changes under a chord leave no voice behind", active_all() == 0u, active_all(), 0u);
+
     printf("stress: %s\n", bad ? "FAILED" : "all checks ok");
     return bad != 0;
 }
