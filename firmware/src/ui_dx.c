@@ -23,7 +23,7 @@ static void dx_follow(void)
 
 /* the mode as one value 0..23: wave x 6 + filter x 2 + SNAP, and back */
 static uint32_t dx_mode_ix(uint32_t m) { return (m & 3u) * 6u + ((m >> 2) & 3u) * 2u + ((m >> 4) & 1u); }
-static uint8_t dx_mode_of(uint32_t ix) { return (uint8_t)(ix / 6u | ((ix % 6u) >> 1) << 2 | (ix & 1u) << 4); }
+static uint8_t dx_mode_of(uint32_t ix) { return (uint8_t)(ix / 6u | (ix % 6u / 2u) << 2 | (ix & 1u) << 4); }
 /* (1.0-GW) MODE on SOUND 3 as one value 0..27: CLASSIC's 24, then SNARE, SNARE+, CLAP, CLAP+ (the MODEL, dx_mdl;
  * "+": SNAP, gated tails); and back (a CLASSIC mode keeps the sound's wave and filter, the MODEL its CLIP) */
 #define DX_NMODE 28
