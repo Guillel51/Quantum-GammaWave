@@ -67,16 +67,8 @@ static void ota_commit(const uint8_t *parm) { (void)parm; }
 
 /* ---- ldr_core.c hooks: interrupts are off for the whole loader ---- */
 static int ldr_fread(uint32_t off, void *p, uint32_t n) { return fl_read_ram(off, p, n); }
-static int ldr_erase(uint32_t off)
-{
-    uint32_t took;
-    return fl_erase4k_ram(off, &took);
-}
-static int ldr_prog(uint32_t off, const void *p, uint32_t n)
-{
-    uint32_t took;
-    return fl_prog_ram(off, p, n, &took);
-}
+static int ldr_erase(uint32_t off) { return fl_erase4k_ram(off); }
+static int ldr_prog(uint32_t off, const void *p, uint32_t n) { return fl_prog_ram(off, p, n); }
 static void ldr_record_clear(void)
 {
     fm1_updata_parm_clear();                        /* CRC 0: the SPL ignores it on a warm reset */

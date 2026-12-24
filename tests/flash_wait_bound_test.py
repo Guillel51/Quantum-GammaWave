@@ -9,7 +9,7 @@ watchdog resets the unit with no vector, no PC and nothing to read. That is the 
 2026-12-24 (HANG (WDT), LOOP 139924 ms, AUD+3). A wait bounded only by TIMER4 (or by any clock) is bounded by a
 second thing that can fail, so this check requires a counted limit in every loop of `fm1_flash.h`:
 
-  - `fl_wait_ready` must test the time AND a count that it decrements;
+  - `fl_wait_ready` must test the caller's deadline AND a count that it decrements;
   - every other `while` / `for (;;)` in the file must decrement or increment a counter;
   - the two idle waits keep their counted argument.
 
@@ -69,7 +69,7 @@ def must_have(text, problems):
     j = text.find("\n}", i)
     body = text[i:j]
     if "max_us" not in body:
-        problems.append("fl_wait_ready no longer reports the time the chip took")
+        problems.append("fl_wait_ready lost the caller's deadline")
     if not re.search(r"--\s*n|n--", body):
         problems.append("fl_wait_ready does not count its iterations: a frozen T4_CNT would never end it")
     if "T4_CNT" not in body:
@@ -92,8 +92,7 @@ def main():
     # SELF-CHECK: two defective samples this same checker must reject
     bad = [
         ("a wait that only looks at the clock",
-         text.replace("if (dt > max_us || !--n) { *took_us = dt; return -4; }",
-                      "if (dt > max_us) { *took_us = dt; return -4; }")),
+         text.replace("if (dt > max_us || !--n) return -4;", "if (dt > max_us) return -4;")),
         ("a loop with an empty body", text.replace("fl_delay(10);", "fl_delay(10); for (;;) ;")),
     ]
     for name, sample in bad:

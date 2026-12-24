@@ -8,11 +8,10 @@ static void ota_idle(void) { fm1_wdt_feed(); }
 static int ota_in_area(uint32_t off, uint32_t n) { return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
 static int ota_erase(uint32_t off)
 {
-    uint32_t took;
     if (!ota_in_area(off, 0x1000u) || (off & 0xFFFu))
         return -8;
     audio_silence();
-    return fl_erase4k(off, &took);
+    return fl_erase4k(off);
 }
 static int ota_prog(uint32_t off, const void *p, uint32_t n)
 {

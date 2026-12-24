@@ -178,14 +178,19 @@ RAMINL void fl_inval(uint32_t off, uint32_t len)
  * three halves -- two milliseconds -- after the loop's last heartbeat, which is a chip-wide stop and not a slow
  * chip). The time is still what the caller is told, and the count is now the hard stop: one iteration per status
  * read and `max_us / 2` of them is twice the bytes the clock could ever report, so a working timer always ends this
- * on its own timeout first and no path here can outlive the watchdog. */
-RAMINL int fl_wait_ready(uint32_t max_us, uint32_t *took_us)
+ * on its own timeout first and no path here can outlive the watchdog.
+ *
+ * (FASE CRASH 2/2 2026-12-24) AND NOTHING HERE RETURNS THE TIME ANY MORE. `took_us` had two writers and no
+ * readers: both call sites kept a local nobody asked about, and the counter it fed cost bytes in a window with
+ * 1 024 B of reserve. Removing it is what pays for the counted limit above: the wait is now smaller in .ram_text
+ * than before it was safe. */
+RAMINL int fl_wait_ready(uint32_t max_us)
 {
-    uint32_t t0 = T4_CNT, dt, n = max_us / 2u + 64u;
+    uint32_t t0 = T4_CNT, dt, n = max_us;
     for (;;) {
         dt = (T4_CNT - t0) / 24u;
-        if (!(fl_rdsr(0x05) & 1u)) { *took_us = dt; return 0; }
-        if (dt > max_us || !--n) { *took_us = dt; return -4; }
+        if (!(fl_rdsr(0x05) & 1u)) return 0;
+        if (dt > max_us || !--n) return -4;      /* the clock's deadline, and the count that does not depend on it */
     }
 }
 
@@ -211,7 +216,7 @@ static RAMFN uint32_t fl_status_ram(void)                /* SR1 | SR2 << 8 */
     return fl_io_err ? 0xFFFFFFFFu : v;
 }
 
-static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
+static RAMFN int fl_erase4k_ram(uint32_t off)
 {
     fl_saved_t s; int rc;
     if (!FL_RANGE_OK(off, 0x1000u) || (off & 0xFFFu))
@@ -222,13 +227,13 @@ static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
     else {
         fl_cs(0); fl_tx(0x20); fl_addr(off); fl_cs(1);
         fl_inval(off, 4096u);
-        rc = fl_wait_ready(500000u, took_us);     /* generic NOR max 400 ms */
+        rc = fl_wait_ready(500000u);              /* generic NOR max 400 ms */
     }
     fl_exit(&s);
     return fl_io_err ? -5 : rc;
 }
 
-static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *took_us)
+static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n)
 {
     fl_saved_t s; int rc; uint32_t i;
     if (!FL_RANGE_OK(off, n) ||
@@ -241,7 +246,7 @@ static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint3
         for (i = 0; i < n; i++) fl_tx(src[i]);
         fl_cs(1);
         fl_inval(off, n);
-        rc = fl_wait_ready(10000u, took_us);      /* generic NOR max 3 ms */
+        rc = fl_wait_ready(10000u);               /* generic NOR max 3 ms */
     }
     fl_exit(&s);
     return fl_io_err ? -5 : rc;
@@ -294,24 +299,23 @@ static inline void irq_restore(uint32_t f)
 }
 #endif
 
-static int fl_erase4k(uint32_t off, uint32_t *took_us)
+static int fl_erase4k(uint32_t off)
 {
     uint32_t f = irq_save();
-    int rc = FL_FAR(fl_erase4k_ram)(off, took_us);
+    int rc = FL_FAR(fl_erase4k_ram)(off);
     irq_restore(f);
     return rc;
 }
 
 static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
 {
-    uint32_t took;
     while (n) {
         uint32_t chunk = 256u - (off & 0xFFu);
         int rc;
         uint32_t f;
         if (chunk > n) chunk = n;
         f = irq_save();
-        rc = FL_FAR(fl_prog_ram)(off, src_ram, chunk, &took);
+        rc = FL_FAR(fl_prog_ram)(off, src_ram, chunk);
         irq_restore(f);
         if (rc) return rc;
         off += chunk; src_ram += chunk; n -= chunk;

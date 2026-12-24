@@ -27,13 +27,13 @@ static void audio_silence(void)                 /* IRQs off: the DMA would loop 
 }
 static int st_erase(uint32_t off)
 {
-    uint32_t took, f;
+    uint32_t f;
     int rc;
     if (!FL_STORE_OK(off, 0x1000u))
         return -8;
     f = irq_save();
     audio_silence();
-    rc = FL_FAR(fl_erase4k_ram)(off, &took);
+    rc = FL_FAR(fl_erase4k_ram)(off);
     irq_restore(f);
     return rc;
 }
