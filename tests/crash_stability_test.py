@@ -148,6 +148,7 @@ def main():
         print("crash stability: the idle wait breaks out without naming the stall")
         bad += 1
 
+    flash_h = read("firmware/hal/fm1_flash.h")
     info_c = read("firmware/src/crash_info.h")
     for name in ("INPUT", "SAVE", "SONG", "FLASH", "DRAW", "WAIT", "STALL"):
         if ('"%s"' % name) not in info_c:
@@ -181,6 +182,23 @@ def main():
         bad += 1
     if "TOGETHER" not in page_c:
         print("crash stability: the red screen does not say the audio stopped together with the loop")
+        bad += 1
+    # (FASE CRASH 3/3 2026-12-24) THE TWO MARKS THAT SEPARATE THE FAMILIES: both bits raised by a flash entry point
+    # and lowered when it returns, copied into the record at boot, and printed by the page only when set.
+    if "FM1_CR_INFLASH" not in crash_h or "FM1_CR_IROFF" not in crash_h:
+        print("crash stability: the flash-window / masked marks are gone from fm1_crash.h")
+        bad += 1
+    if "fm1_cr_marks = 0;" not in main_c or "fm1_cr_marks & FM1_CR_MARKS" not in main_c:
+        print("crash stability: the boot no longer takes the marks before it clears them")
+        bad += 1
+    for call in ("fl_erase4k", "fl_read", "fl_write"):
+        i = flash_h.find("static int " + call + "(")
+        body = flash_h[i:i + 900] if i >= 0 else ""
+        if "FL_MARK_ON(FM1_CR_INFLASH)" not in body or "FL_MARK_OFF(FM1_CR_INFLASH)" not in body:
+            print("crash stability: %s does not raise and lower the flash-window mark" % call)
+            bad += 1
+    if "/XIP" not in page_c or "/IRQ" not in page_c or "FM1_CR_INFLASH" not in page_c:
+        print("crash stability: the red screen does not mark the family on the ID row")
         bad += 1
     if 'case 0xFFFFFFFFu: return "NO VECTOR";' not in info_c:
         print("crash stability: a watchdog reset is named as a vector again")

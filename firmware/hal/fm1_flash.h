@@ -13,6 +13,10 @@
 #include <stdint.h>
 #include "fm1_xip.h"
 
+/* the cache line that stops being valid when the flash changes under it; the host replaces it with nothing */
+#ifndef FL_INV
+#define FL_INV(a) __asm__ volatile("flushinv [%0]" :: "r"(a) : "memory")
+#endif
 #define RAMFN  __attribute__((section(".ram_text"), noinline, used))
 #define RAMINL static inline __attribute__((always_inline))
 
@@ -21,7 +25,13 @@
 static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 #define FL_FAR(fn) ((__typeof__(&fn))fl_far((void *)&fn))
 
+/* (FASE CRASH 3/3 2026-12-24) A HOST CAN POINT THESE AT RAM. tests/flash_window_test.c compiles this header on x86
+ * with its own REG32 that answers with a struct in memory, so the real waits, the real mask pair and the real marks
+ * run there: that is the reproducible case for "a flash call that does not return leaves XIP off". The target build
+ * defines nothing and gets the SFRs. */
+#ifndef REG32
 #define REG32(a) (*(volatile uint32_t *)(a))
+#endif
 #define SFC_CON         REG32(0x40200u)            /* bit31 busy; [11:8] read mode */
 #define SFCENC_CON      (*(volatile uint8_t *)0x40300u)  /* b0 decrypt, b1 plain window */
 #define SFCENC_UNENC_H  REG32(0x40308u)            /* WO, XIP (CPU) address */
@@ -164,7 +174,7 @@ RAMINL void fl_inval(uint32_t off, uint32_t len)
     if (fl_cache_idle_to(1000000u)) { fl_io_err = 1; return; }
     for (; a < e; a += 32u) {
         fl_csync();
-        __asm__ volatile("flushinv [%0]" :: "r"(a) : "memory");
+        FL_INV(a);
         fl_csync();
         if (fl_cache_idle_to(1000000u)) { fl_io_err = 1; return; }
     }
@@ -299,11 +309,46 @@ static inline void irq_restore(uint32_t f)
 }
 #endif
 
+/* (FASE CRASH 3/3 2026-12-24) THE MARKS, SET WHERE THE WINDOW IS AND WHERE THE MASK IS. Each entry point below
+ * raises the bit that says what it is doing and lowers it when the call returns. A call that hangs leaves the bit up,
+ * and the boot copies it into the crash record. Two stores per call, in XIP: the RAM window (1 032 B of reserve) does
+ * not pay for this, and nothing runs these stores until a flash call actually happens. */
+#ifndef FM1_CR_INFLASH
+/* The update loader compiles this header without the crash record (it keeps none): the marks are still counted, and
+ * nothing reads them there. static so the two never collide in one translation unit. */
+#define FM1_CR_INFLASH 0x10u
+#define FM1_CR_IROFF   0x20u
+static uint8_t fm1_cr_marks;
+#endif
+#define FL_MARK_ON(m)  (fm1_cr_marks |= (uint8_t)(m))
+#define FL_MARK_OFF(m) (fm1_cr_marks &= (uint8_t)~(uint8_t)(m))
+
 static int fl_erase4k(uint32_t off)
 {
-    uint32_t f = irq_save();
-    int rc = FL_FAR(fl_erase4k_ram)(off);
+    uint32_t f;
+    int rc;
+    FL_MARK_ON(FM1_CR_INFLASH);
+    f = irq_save();
+    FL_MARK_ON(FM1_CR_IROFF);
+    rc = FL_FAR(fl_erase4k_ram)(off);
     irq_restore(f);
+    FL_MARK_OFF(FM1_CR_IROFF);
+    FL_MARK_OFF(FM1_CR_INFLASH);
+    return rc;
+}
+/* A read, marked the same way, so the class of bug #113 (a flash read inside a draw frame) can be told from a hang in
+ * the sound the next time it happens. The four call sites asked the RAM function directly before. */
+static int fl_read(uint32_t off, void *p, uint32_t n)
+{
+    uint32_t f;
+    int rc;
+    FL_MARK_ON(FM1_CR_INFLASH);
+    f = irq_save();
+    FL_MARK_ON(FM1_CR_IROFF);
+    rc = FL_FAR(fl_read_ram)(off, (uint8_t *)p, n);
+    irq_restore(f);
+    FL_MARK_OFF(FM1_CR_IROFF);
+    FL_MARK_OFF(FM1_CR_INFLASH);
     return rc;
 }
 
@@ -314,9 +359,13 @@ static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
         int rc;
         uint32_t f;
         if (chunk > n) chunk = n;
+        FL_MARK_ON(FM1_CR_INFLASH);
         f = irq_save();
+        FL_MARK_ON(FM1_CR_IROFF);
         rc = FL_FAR(fl_prog_ram)(off, src_ram, chunk);
         irq_restore(f);
+        FL_MARK_OFF(FM1_CR_IROFF);
+        FL_MARK_OFF(FM1_CR_INFLASH);
         if (rc) return rc;
         off += chunk; src_ram += chunk; n -= chunk;
     }

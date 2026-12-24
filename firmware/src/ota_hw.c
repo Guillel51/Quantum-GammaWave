@@ -38,7 +38,7 @@ static uint32_t ota_jedec(void)
 static int ota_rawread(uint32_t off, void *p, uint32_t n)
 {
     uint32_t f = irq_save();
-    int rc = FL_FAR(fl_read_ram)(off, (uint8_t *)p, n);
+    int rc = fl_read(off, p, n);
     irq_restore(f);
     return rc;
 }

@@ -120,6 +120,13 @@ static void crash_page(const fm1_crash_t *c)
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
         d = af(b, "ID ", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
+        /* (FASE CRASH 3/3 2026-12-24) WHICH FAMILY STOPPED IT, ON THE LINE THAT ALREADY CARRIES THE RESET. The page has
+         * no row left for a new one (crash_stability counts its rows), and two short suffixes are enough: /XIP says the
+         * run died with the flash window open -- no instruction of the image could be fetched -- and /IRQ says
+         * interrupts were masked at that instant. A third family (a clock or supply that stopped the chip) reads as
+         * neither. */
+        if (c->nested & FM1_CR_INFLASH) ap(d, " /XIP");
+        if (c->nested & FM1_CR_IROFF) ap(d, " /IRQ");
         crl(b);
         d = af(b, "STK ", c->stk_used, CR_DEC);
         d = ap(d, " ENG "); d = crid(d, cr_eng_ok(cr_ic_eng(c->icfg)));

@@ -763,6 +763,12 @@ if [ -f build/gen/felucca_tables.h ]; then
         "$OUT/crash_report"
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
+    # (FASE CRASH 3/3 2026-12-24) THE REPRODUCIBLE CASE FOR A FLASH CALL THAT DOES NOT RETURN: the shipped
+    # fm1_flash.h compiled on x86 with the SFRs in RAM, a chip that never answers and TIMER4 frozen. The old wait
+    # never returned from that state; this one returns, restores XIP and the mask, and a reset in the middle of the
+    # call (a longjmp) leaves FM1_CR_INFLASH and FM1_CR_IROFF up for the next boot to read.
+    $CC -O2 -w -Ifirmware/hal -Itests -o "$OUT/flash_window" tests/flash_window_test.c
+    run "FLASH WINDOW: a stuck chip returns with XIP and the mask restored, and a reset inside leaves both marks up" \n        "$OUT/flash_window"
     # (v3.5.19) THE TWO CRASH CLASSES THAT LEAVE NO TRACE, ON THE PATHS THAT READ SAVED STATE: a table read whose
     # index came from a project, a song, a preset or the settings block, and a division whose divisor came from
     # one of them. The tool reports every division by a value in a loader (reviewed by hand) and enforces the

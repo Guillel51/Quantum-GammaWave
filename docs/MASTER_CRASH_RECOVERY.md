@@ -131,6 +131,32 @@ por nombre. Se autocomprueba con dos muestras defectuosas (una espera que sólo 
 vacío) que el mismo comprobador debe rechazar. **[HOST]** verde. Encontró un falso positivo real en su primera
 corrida (`while (n)` de `fl_write`, que descuenta bytes por vuelta) y se corrigió el comprobador, no el código.
 
+
+## 7bis. Fase CRASH 3/3 — las marcas y el caso reproducible (v3.5.56)
+
+**Auditoría de la ventana.** `SFC_CON = 0` existe una sola vez en el firmware (`firmware/hal/fm1_flash.h`, dentro de
+`fl_enter`), así que XIP sólo se apaga por ese camino y sólo se vuelve a encender en `fl_exit`. Las esperas de dentro
+ya están todas contadas (`fl_cache_idle_to`, `fl_sfc_idle_to`, `fl_spi_wait`, `fl_wait_ready`, `fl_delay`,
+`while (n)` de `fl_write`), y `tests/flash_wait_bound_test.py` falla si alguna pierde su contador.
+
+**Caso reproducible en host:** `tests/flash_window_test.c` compila el `fm1_flash.h` real en x86 (`REG32` apunta a una
+estructura en RAM, `FL_INV` no hace nada, porque `flushinv` no existe fuera de pi32v2). El chip falso nunca levanta
+`SPI0_CON` bit 15 y TIMER4 no se mueve: con eso, la espera vieja no volvía nunca. Comprueba, 16 veces:
+
+| comprobación | resultado [HOST] |
+|---|---|
+| una lectura con el chip mudo **vuelve**, con XIP restaurado, la máscara restaurada y las marcas abajo | ok |
+| un borrado con reloj congelado **vuelve** (el plazo de 500 ms no corre, el contador sí) | ok |
+| un reset en medio de la llamada (`longjmp`) deja **XIP apagado** y las dos marcas arriba | ok |
+| ninguna sincronización de caché corre con XIP apagado y la marca abajo | ok |
+
+**Las marcas, medidas donde importan.** `FM1_CR_INFLASH` y `FM1_CR_IROFF` viven en `.noinit` con el registro. Las sube
+cada entrada al flash (`fl_erase4k`, `fl_write`, y el nuevo `fl_read`) y las baja al volver; el arranque las copia a
+`nested` antes de borrar el byte y la página las imprime en la fila del reset (`/XIP`, `/IRQ`). Cuestan dos stores por
+llamada, en XIP, no en la ventana de RAM.
+
+**Lo que sigue sin probarse.** Que esto sea lo que pasó en la unidad: lo dice la próxima captura que traiga `/XIP`.
+
 ## 8. XIP: por qué esta fase no publica la rama
 
 Medido hoy en CI, con el mismo `target.yml`:

@@ -87,6 +87,20 @@ uint32_t fm1_crash_log_ord __attribute__((section(".noinit")));
  * the record) and 1 for any fault taken before release() (the caller keeps the record and stops). It lives in
  * .noinit like the record, so a reset that loses RAM does not leave a stale 1 behind. */
 uint32_t fm1_crash_in_fault __attribute__((section(".noinit")));
+/* (FASE CRASH 3/3 2026-12-24) THE TWO MARKS THE NEXT CAPTURE NEEDS, AND NOBODY WROTE THEM BEFORE.
+ * The unit's capture of 2026-12-24 (HANG (WDT), LOOP 139924 ms, AUD+3, PAGE 71 ARP) left three families that all look
+ * the same on the page: the flash window open (XIP off, so no instruction of the image can be fetched), interrupts
+ * masked with a wait inside, or a clock or supply that stopped the whole chip. One byte answers the first two, and it
+ * costs one store per flash call, in XIP, and nothing at all until a flash call happens:
+ *   FM1_CR_INFLASH  set for the length of a flash entry point, cleared when it returns. XIP is off exactly inside it.
+ *   FM1_CR_IROFF    set while the same call has interrupts masked.
+ * A call that never returns leaves its bit set -- that is the whole point -- and the boot copies the bits into the
+ * record's flags before it clears the byte, so the page and `crash` on the console can say which family it was.
+ * It lives in .noinit with the record and for the same reason: it has to outlive the reset it describes. */
+#define FM1_CR_INFLASH 0x10u
+#define FM1_CR_IROFF   0x20u
+#define FM1_CR_MARKS   (FM1_CR_INFLASH | FM1_CR_IROFF)
+uint8_t fm1_cr_marks __attribute__((section(".noinit")));
 /* always_inline AND NOT A PLAIN static: at -Oz the compiler emitted fm1_irq_off() -- also a one-line helper --
  * out of line in .text, and the call from the RAM block into XIP is the one dependency that block cannot survive.
  * The build's rule saw this one too (call <fm1_crash_take : 200017a>), so the two stores stay in the caller. */

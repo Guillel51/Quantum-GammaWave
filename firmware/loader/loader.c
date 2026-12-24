@@ -60,13 +60,13 @@ static void ota_idle(void) { ldr_poll(); }
 /* step-1 hooks of ota.c: not used by the loader */
 static int ota_erase(uint32_t off) { (void)off; return -1; }
 static int ota_prog(uint32_t off, const void *p, uint32_t n) { (void)off; (void)p; (void)n; return -1; }
-static int ota_fread(uint32_t off, void *p, uint32_t n) { return fl_read_ram(off, p, n); }
+static int ota_fread(uint32_t off, void *p, uint32_t n) { return fl_read(off, p, n); }
 static void ota_show(uint32_t step, int32_t code) { (void)step; (void)code; }
 static void ota_commit(const uint8_t *parm) { (void)parm; }
 #include "../src/ota.c"
 
 /* ---- ldr_core.c hooks: interrupts are off for the whole loader ---- */
-static int ldr_fread(uint32_t off, void *p, uint32_t n) { return fl_read_ram(off, p, n); }
+static int ldr_fread(uint32_t off, void *p, uint32_t n) { return fl_read(off, p, n); }
 static int ldr_erase(uint32_t off) { return fl_erase4k_ram(off); }
 static int ldr_prog(uint32_t off, const void *p, uint32_t n) { return fl_prog_ram(off, p, n); }
 static void ldr_record_clear(void)

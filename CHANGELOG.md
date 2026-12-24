@@ -1,3 +1,21 @@
+## v3.5.56 (1) — dos marcas que dicen en qué familia se cayó, y un caso que se puede correr
+
+La captura del 2026-12-24 no puede separar tres familias que se ven igual en la pantalla: la ventana de flash abierta
+(XIP apagado), interrupciones enmascaradas con una espera dentro, o un reloj o alimentación que paró el chip.
+
+Ahora hay **dos marcas de un byte** en `.noinit`: `FM1_CR_INFLASH` la sube cada entrada al flash y la baja cuando
+vuelve; `FM1_CR_IROFF` dice que en ese instante había interrupciones enmascaradas. Una llamada que no vuelve deja su
+marca arriba —eso es todo el punto—, el arranque las copia al registro antes de borrar el byte, y la página las
+muestra como `/XIP` y `/IRQ` en la fila del reset. Las dos familias que no llevan sufijo son la tercera.
+
+`tests/flash_window_test.c` (en `run_tests.sh`) **hace correr el `fm1_flash.h` real en x86**: los SFR apuntan a una
+estructura en RAM, el chip nunca responde y TIMER4 está congelado. Comprueba que la espera vuelve, que XIP y la máscara
+se restauran, y que un reset en medio de la llamada (`longjmp`) deja XIP apagado con las dos marcas arriba. Es el caso
+reproducible que la fase anterior debía y no tenía; la espera acotada de v3.5.54 es lo que lo hace pasar.
+
+Busqué las otras salidas: `SFC_CON = 0` aparece **una sola vez** en todo el firmware (`fm1_flash.h`, dentro de
+`fl_enter`), así que apagar XIP sin pasar por ahí no es posible, y toda espera del driver ya está contada.
+
 ## v3.5.55 (1) — la página del cuelgue deja de mentir en dos líneas
 
 La captura del 2026-12-24 en la unidad decía `VEC 000000FF IRQ` y `AUD+3`. Ninguna de las dos cosas era cierta:
