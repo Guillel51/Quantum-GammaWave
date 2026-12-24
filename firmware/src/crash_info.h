@@ -20,7 +20,11 @@
 enum { CR_RST_POWER = 1u << 0, CR_RST_VDDIO = 1u << 1, CR_RST_WDT = 1u << 2, CR_RST_VCM = 1u << 3,
        CR_RST_LONG = 1u << 4, CR_RST_1V2 = 1u << 5, CR_RST_SOFT = 1u << 6 };
 
-static const char *cr_reset_name(uint32_t p3)
+/* (FASE CRASH 4/1 2026-12-24) THE DECODERS ARE ONE BODY EACH IN THE MODULE THAT PRINTS THEM. console.c asks for the
+ * reset's name twice and for the kind twice; at -Oz each answer was a separate copy of the compare chain in
+ * `core + unattributed`, the module the gate reports over its cap. The console is typed by a human: a call costs
+ * nothing it can feel. The red page keeps its own inlined copies, in `graph (the pages)`, which has room. */
+static __attribute__((noinline)) const char *cr_reset_name(uint32_t p3)
 {
     if (p3 & CR_RST_WDT) return "WATCHDOG";         /* a hang, not a fault: the audio or the main loop stopped */
     if (p3 & CR_RST_SOFT) return "SOFT";            /* fm1_reboot / an update's own reset */
@@ -67,7 +71,7 @@ static uint32_t cr_core(const fm1_crash_t *c)
     return c->core & 1u;
 }
 
-static uint32_t cr_kind(const fm1_crash_t *c)
+static __attribute__((noinline)) uint32_t cr_kind(const fm1_crash_t *c)
 {
     uint32_t core = cr_core(c);
     /* (v3.4.13) A WATCHDOG RESET IS A HANG AND HAS ITS OWN NAME. The boot log writes one record for it with
@@ -87,7 +91,7 @@ static uint32_t cr_kind(const fm1_crash_t *c)
     return CR_K_NONE;
 }
 
-static const char *cr_kind_name(uint32_t kind)
+static __attribute__((noinline)) const char *cr_kind_name(uint32_t kind)
 {
     switch (kind) {
     case CR_K_STACK: return "STACK LIMIT";
