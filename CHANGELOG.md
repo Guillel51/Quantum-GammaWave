@@ -17,7 +17,32 @@ Medido en el ELF del build de destino (run `51451451020`, mismo entorno):
 
 Nuevo `tests/engine_cpu.py`: el coste estático del camino de render de cada uno de los diez motores, con el
 modelo de `tests/target_budget.py` importado (DRUM 881 es el más caro; PHASE 152 el más barato; ninguno tiene
-un divide en un bucle). Nuevo `tests/pow2_div.py`: falla si aparece otro divide por potencia de dos.
+un divide en un bucle). Nuevo `tests/pow2_div.py`: falla si aparece otro divide por potencia de dos, y también si aparece un divide
+dentro de un bucle de un camino de audio (`DRUM_PATH`, `BLOCK_PATH`, `FM6_PATH`), con la lista de los 14 sitios
+que ya había.
+
+### Pantalla de crash: todos los datos, y sólo los datos
+
+- **`PS` volvió a la página 2**: PSR, las banderas que empujó la excepción (interrupciones, modo, caché). Se
+  había quitado por 14 B y este cambio los paga con código, no con aire.
+- **Una palabra de traza que la captura no escribió ya no se imprime como `00000000`**: leería como una captura
+  que no ocurrió. Se imprime `---`, como en la página 1. Lo encontró la prueba nueva `ui_render --crash2`, que
+  dibuja la página 2 con un registro completo, uno vacío y uno parcial y comprueba que ninguna fila se sale del
+  panel ni pisa a otra.
+- El uptime de una corrida mayor a 2^31 ms ya no sale negativo (era la lectura de un entero con signo).
+- La fila de eventos y la de uptime son una sola, y los breadcrumbs del `.noinit` sobreviven al reset: eso es lo
+  que hace que la página muestre algo después de un reinicio.
+
+### DRUM_PATH: 1 000 -> 973 instrucciones ponderadas
+
+El lazo por muestra no tenía un divide de más: tenía trabajo repetido. **FOLD plegaba tres veces y la tercera
+daba lo mismo que la segunda** (la función es impar, es la identidad dentro de ±16384, y dos pliegues siempre
+dejan el valor en esa banda), así que ahora se calcula como un triángulo de período 65 536, sin lazo anidado. El
+paso a frecuencia completa ya no pregunta por muestra cuál es la muestra anterior: la muestra 0 se saca del lazo.
+
+Medido en el ELF del build de destino (run `51503898502`): `dx_run` 427 -> **400**, `DRUM_PATH` 1 001 -> **973**,
+`BLOCK_PATH` y `FM6_PATH` iguales. **25 renders de demostración (5,5 MB) idénticos byte a byte**, con FOLD 0 y con
+FOLD 127, y los 329 renders dorados del proyecto sin un cuadro movido (run `51503901735`).
 Informe completo en `docs/FASE1_RENDIMIENTO_2026-12-23.md`.
 
 ## v3.5.53 (2) — el instalador acepta el paquete que su firma nombra
