@@ -1,3 +1,7 @@
+## v3.5.57 — The crashed page's VEC row prints the record's own vector word: a watchdog stop reads VEC FFFFFFFF NO VECTOR instead of the invented 000000FF, and a new crash_hang frame in the sweep draws that record
+
+The crashed page's VEC row prints the record's own vector word: a watchdog stop reads VEC FFFFFFFF NO VECTOR instead of the invented 000000FF, and a new crash_hang frame in the sweep draws that record
+
 ## v3.5.56 (1) — dos marcas que dicen en qué familia se cayó, y un caso que se puede correr
 
 La captura del 2026-12-24 no puede separar tres familias que se ven igual en la pantalla: la ventana de flash abierta
