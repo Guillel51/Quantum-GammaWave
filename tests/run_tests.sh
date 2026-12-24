@@ -465,6 +465,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     # with gfx's identical-band skip; a page that starts re-sending what the panel has fails this step.
     run "UI idle: an untouched frame sends the panel nothing it already has (201 scenes)" \
         "$OUT/ui_render" --idle
+    run "page 2 of the red screen, drawn with a whole, an empty and a partial record: every row inside the panel and none on top of another" \
+        "$OUT/ui_render" --crash2
     # (v1.5.15) and what ONE STEP of HOME's ambient layer (and the MIXER's meters) costs the panel: gfx.c keeps a
     # hash a row now, so a step writes the rows that changed instead of the whole body (48 480 px). The mode also
     # proves the rows it did not send were the ones the panel already had, pixel for pixel, and that the step still

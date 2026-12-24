@@ -4870,6 +4870,79 @@ static int stack_peak_main(void)
            "up_load 1112, mix_block 872 B\n");
     return au_b < 6144u ? 0 : 1;
 }
+
+/* (FASE 1 2026-12-24) PAGE 2 OF THE RED SCREEN, DRAWN AND MEASURED. The sweep walked page 1 alone, so the screen
+ * the report's second page draws had never been through the layout lint: a row could leave the panel or land on top
+ * of another and nothing would say so. This draws page 2 three times -- a whole record, an empty one and a partial
+ * one -- and runs the same lint over each: a row off the panel, two rows that share a pixel, or a text the page
+ * cannot fit is a finding. Every row is printed with its box, so the output says where it landed.
+ *   ui_render --crash2        (the sweep's own harness, the same stubs and the same lint)
+ * Class: host x86-64, the panel stubbed at 240x240. It says the geometry this source draws, not what an FM-1's
+ * panel shows. */
+static int crash2_main(void)
+{
+    static const char *const NM[3] = {"crash2/full", "crash2/empty", "crash2/partial"};
+    fm1_crash_t rec;
+    uint32_t k, i, f0;
+    int bad = 0;
+    voices_boot();
+    state();
+    pal(0);
+    for (k = 0; k < 3u; k++) {
+        memset(&rec, 0, sizeof rec);
+        dbg_evt_n = 0u;                                  /* the ring the EV row reads: the live one ... */
+        dbg_evt_past_magic = 0u;                         /* ... and .noinit's copy after a reset: none */
+        if (k == 0u) {                                   /* 1. a whole record, every field at its widest */
+            rec.magic = FM1_CRASH_MAGIC;
+            rec.count = 7u;
+            rec.nested = FM1_CR_FULL;
+            rec.vec = 1u;
+            rec.core = 0u;
+            rec.pc = 0x02858E04u;
+            rec.uptime_ms = 4294967295u;                 /* ten digits: the widest the EV row can carry */
+            for (i = 0; i < 4u; i++)
+                rec.etm[i] = 0x02858E00u + i;            /* four trace words: four TR rows */
+            for (i = 0; i < 8u; i++)
+                dbg_evt(1u + i);                         /* eight breadcrumbs: the row shows the last four */
+        } else if (k == 2u) {                            /* 3. a partial capture: half the trace, two breadcrumbs */
+            rec.magic = FM1_CRASH_MAGIC;
+            rec.count = 3u;
+            rec.etm[0] = 0x02058E04u;
+            rec.etm[1] = 0x0204108Eu;
+            rec.uptime_ms = 999u;
+            dbg_evt(2u);
+            dbg_evt(5u);
+        }
+        nscr = npend = 0;
+        nrules = 0;
+        memset(host_screen, 0, sizeof host_screen);
+        gfx_forget();
+        crash_page2(&rec);                               /* (the page resets the row cursor itself) */
+        for (i = 0; i < npend && nscr < 1200u; i++)      /* the boxes the page drew, as the lint books them */
+            scr[nscr++] = pend[i];
+        npend = 0;
+        cur_name = NM[k];
+        f0 = nfind;
+        lint();
+        printf("crash2: %-15s %u rows drawn\n", NM[k], (unsigned)nscr);
+        if (!nscr)
+            bad = 1;                                     /* a page that drew nothing is not a page */
+        for (i = 0; i < nscr; i++) {
+            const rbox_t *b = &scr[i];
+            int inside = b->x0 >= 0 && b->y0 >= 0 && b->x1 <= 240 && b->y1 <= 240;
+            printf("crash2:   %-22s x %3d..%3d  y %3d..%3d  %s\n", b->s, b->x0, b->x1, b->y0, b->y1,
+                   inside ? "inside" : "OFF THE PANEL");
+            if (!inside)
+                bad = 1;
+        }
+        if (nfind != f0)                                 /* the lint's verdict: off the panel, overlap, cut */
+            bad = 1;
+    }
+    printf("crash2: %s\n", bad ? "FAIL -- see the rows and the LINT lines above"
+                                : "ok -- every row inside the panel and none on top of another");
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
@@ -4878,6 +4951,8 @@ int main(int argc, char **argv)
     uint32_t p, s;
     if (argc > 1 && !strcmp(argv[1], "--stack-peak"))
         return stack_peak_main();
+    if (argc > 1 && !strcmp(argv[1], "--crash2"))
+        return crash2_main();
     if (argc > 1 && !strcmp(argv[1], "--regions"))
         return regions_main();
     if (argc > 1 && !strcmp(argv[1], "--shot"))
