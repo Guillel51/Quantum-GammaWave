@@ -52,8 +52,17 @@ programación de esas dos direcciones, y el cruce con una actualización real. L
 escribe: esta función no se ejecutó en ninguna unidad. Tampoco hay medición de tamaño AC791N en este host: el
 costo en XIP lo da `target build`.
 
-## 5. Costo
+## 5. El emulador también lo tiene
 
-Dos sectores de flash (8 KiB de la ventana de actualización) y el código de este módulo. El árbol **ya estaba 1 606 B
-por encima de XIP** antes de este cambio (ver `docs/FASE_RECURSOS_2026-12-24.md` §9), así que la release sigue
-bloqueada por el mismo motivo y no por este registro.
+`web/emu/felucca_web.c` arma su propia unidad y no incluía el módulo: el job WASM de `bba8c4b5` falló con
+`call to undeclared function 'crash_flash_boot'` y `undefined reference` en `native_check`. Ya está incluido, así
+que el emulador (que tiene `FELUCCA_FLASH 1` y una NOR de 1 MiB detrás de los hooks de `storage.c`) guarda y
+recupera el registro igual que la unidad. En el run siguiente el job del emulador ya no falla al compilar: falla
+en el control que pide el paquete `.fwsc`, que es el bloqueo de XIP de siempre.
+
+## 6. Costo
+
+Dos sectores de flash (8 KiB de la ventana de actualización) y el código de este módulo: **+320 B de XIP**, medidos
+en el enlace AC791N del run `51589262351` (commit `95344af3`), que pasó de `overflowed by 1606 bytes` a
+`overflowed by 1926`. El árbol ya estaba por encima de XIP antes de este cambio (ver
+`docs/FASE_RECURSOS_2026-12-24.md` §9): la release sigue bloqueada por ese motivo y no por este registro.
