@@ -1,0 +1,8 @@
+# (FASE 1 2026-12-23) divides inside a loop of an audio path (DRUM_PATH, BLOCK_PATH, FM6_PATH),
+# counted by tests/pow2_div.py from build/felucca.dis. A divide outside a loop is paid once;
+# one inside a per-sample loop is paid every sample of every block. The test refuses to let
+# these grow. AC791N, static.
+total 14
+dx_run 1
+dx_run_sn 1
+events_block 12

@@ -127,6 +127,15 @@ jobs:
         if: always()
         run: python3 tools/budget.py --gate
 
+      # (FASE 1 2026-12-23) NO DIVIDE WHERE A SHIFT IS EXACT, AND NONE INSIDE A LOOP OF AN AUDIO PATH. The
+      # pi32v2 has no divide instruction, so `/` is a call to a routine; by a power of two it is a shift's worth
+      # of work wasted, and inside a per-sample loop it is paid for every sample of every block. The test reads
+      # the disassembly this job just wrote -- the one place where the target compiler's choice is visible --
+      # and refuses to let either count grow past tests/pow2_div_baseline.txt and tests/audio_div_loop_baseline.txt.
+      - name: divides by a power of two, and divides inside an audio loop
+        if: always()
+        run: python3 tests/pow2_div.py build/felucca.dis
+
       # (2026-12-10) EL AVISO ANTERIOR AL BLOQUEO. Las dos etapas de arriba dicen si una ventana se PASÓ; cuando
       # se pasa, el release ya está trabado y hay que recuperar bytes con el árbol rojo. Este paso compara el
       # margen de este ELF contra `tests/margin_baseline.json` y contra el piso de cada región (que sigue viviendo
