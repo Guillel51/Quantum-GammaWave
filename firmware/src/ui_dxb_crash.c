@@ -88,11 +88,14 @@ static void crash_page(const fm1_crash_t *c)
         kind = cr_kind(c);                            /* read once: the hang row below asks the same question */
         d = ap(b, "CAUSE "); ap(d, cr_kind_name(kind));
         crl(b);
-        d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
+        /* (FASE 1 2026-12-24) A SPACE BETWEEN TWO VALUES IS ONE STORE, NOT ap() WITH A STRING'S ADDRESS. Four rows
+         * of this page and one of page 2 asked for a one-character string; each was a call and a 6-byte literal in
+         * the tightest module. The writer that follows terminates the buffer, so the space needs no NUL of its own. */
+        d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); *d++ = ' '; ap(d, cr_vec_name(c->vec));
         crl(b);
         /* (v3.5.18) the step by name: a number that is 1, 2 or 9 for a whole frame names nothing to the owner
          * reading a photo of this screen */
-        d = af(b, "CORE ", cr_core(c), CR_DEC); d = ap(d, " "); ap(d, cr_stage_name(c->stage));
+        d = af(b, "CORE ", cr_core(c), CR_DEC); *d++ = ' '; ap(d, cr_stage_name(c->stage));
         {   /* (v3.5.12) a page out of the table reads as ? and not as a number that names nothing */
             uint32_t pv = cr_page_ok(c->page, (uint32_t)(sizeof PAGES / sizeof PAGES[0]));
             d = ap(d, "  PAGE "); d = crid(d, pv);
@@ -106,7 +109,7 @@ static void crash_page(const fm1_crash_t *c)
             d = ap(d, c->etm[3] ? " IN ISR" : "");
             crl(b);
         }
-        d = af(b, "PC   ", cr_pc_norm(c->pc), CR_HEX);   /* (v3.5.6) the flag bit reads as the address it came from */ d = ap(d, " "); ap(d, cr_pc_region(c->pc));
+        d = af(b, "PC   ", cr_pc_norm(c->pc), CR_HEX);   /* (v3.5.6) the flag bit reads as the address it came from */ *d++ = ' '; ap(d, cr_pc_region(c->pc));
         crl(b);
         af(b, "RETS ", c->rets, CR_HEX);
         crl(b);
@@ -117,7 +120,7 @@ static void crash_page(const fm1_crash_t *c)
         crl(b);
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
-        d = af(b, "ID ", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
+        d = af(b, "ID ", cr_incident(c), CR_HEX); *d++ = ' '; ap(d, cr_reset_name(c->reset));
         crl(b);
         d = af(b, "STK ", c->stk_used, CR_DEC);
         d = ap(d, " ENG "); d = crid(d, cr_eng_ok(cr_ic_eng(c->icfg)));
@@ -215,7 +218,7 @@ static void crash_page2(const fm1_crash_t *c)
         if (c->etm[i])
             af(b, "TR ", c->etm[i], CR_HEX);
         else
-            ap(ap(b, "TR "), "---");
+            ap(b, "TR ---");   /* one string, one call: "TR " and "---" are the same row */
         crl(b);
     }
     /* (FASE 1 2026-12-24) PSR IS BACK ON THE PHOTO. It was dropped from this page for 14 B when the window had none;
