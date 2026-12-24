@@ -179,7 +179,26 @@ imprime en hex (`FFFFFFFF`), que es lo que también dice la consola. Costó 2 B 
 Medición en el build de destino (run `51485614660`): `graph (the pages)` **116 996 / 117 000** (+4),
 `voice + mod` 15 364 / 15 400 (+36), imagen 580 456 B. Gate de módulos verde.
 
-## 8. Pendientes
+## 8. Página 2 completa: PSR de vuelta y las palabras no capturadas
+
+Lo que la prueba `--crash2` encontró y lo que se hizo con eso:
+
+- **una palabra de traza que la captura no escribió** imprimía `00000000`, o sea afirmaba una captura que no
+  ocurrió. Ahora imprime `---`, igual que la página 1. Una instrucción no corre en la dirección 0, así que un
+  cero solo puede significar "no se capturó".
+- **PSR volvió a la foto** como fila propia (`PS xxxxxxxx`): son las banderas que empujó la excepción
+  (interrupciones, modo, caché) y se había quitado por 14 B el 23-12.
+- Para pagarlo se quitó código, no aire: cuatro `ap(d, " ")` son ahora un store de un carácter, el caso vacío
+  usa una sola cadena (`"TR ---"`), `eq_db_txt` divide por 256 con un desplazamiento y una máscara (el operando
+  no es negativo), y `eq_hz_txt` pide los kilohercios una vez en lugar de dividir y sacar módulo.
+- La unidad `" ms"` de la fila EV se fue con los bytes: el número son milisegundos por el nombre del campo
+  (`uptime_ms`) y la consola imprime la misma palabra.
+
+Medido en el build de destino (run `51497916404`): `graph (the pages)` **116 998 / 117 000** (+2),
+imagen 580 480 B, y los dos guards de divides en verde. Las seis filas de la página 2 quedan dentro del panel
+y sin pisarse en los tres registros que dibuja `--crash2`.
+
+## 9. Pendientes
 
 - Los diez motores ya no tienen divides en bucles; el siguiente paso con sentido es **contar ciclos en la
   unidad** (no disponible aquí) y no seguir recortando instrucciones a ciegas.
