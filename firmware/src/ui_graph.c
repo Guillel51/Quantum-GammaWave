@@ -5853,7 +5853,13 @@ static __attribute__((noinline)) void graph_home_viz(uint16_t c)
         if (pass) {
             cv_rrect(12, 184, 72, 15, 3, T_THEME, vsf);
             cv_text_on(16, 183, &AF_S, "[HOME] EXIT", T_INK, T_THEME);
-            cv_text_r(228, 183, &AF_S, "SPECTRUM / WAVEFORM", T_TEXT, vsf);
+            /* (FASE 3 2026-12-24) THE CAPTION MOVED OFF THE KNOBS. It was right-aligned at row 183, and the four knob
+             * arcs of this footer start at x 94 and row 188: an 18-character caption at 7 px a character begins around
+             * x 102, so the last three knobs were drawn over its own words -- the orange bar the owner photographed
+             * above "SPECTRUM" in OXIDE, where the pill and the arcs are the theme's orange. The row between the
+             * scope's foot (135) and the spectrum floor (153) was empty, and the caption names that floor, so it
+             * lives at 140 now: same string, same right margin, nothing else moves. */
+            cv_text_r(228, 140, &AF_S, "SPECTRUM / WAVEFORM", T_TEXT, vsf);
             hv_knobs(ACC, 94, 188, 68, 8);
         }
 
