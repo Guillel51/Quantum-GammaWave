@@ -244,6 +244,7 @@ static void fl_plain_window_init(void) {}
 #define FM1_STACK_NO_HW
 #include "../../firmware/hal/fm1_crash.h"
 #include "../../firmware/src/crash_info.h"
+#include "../../firmware/src/crash_flash.c"  /* (2026-12-24) the record kept in the emulated NOR across a power cut */
 #include "../../firmware/hal/fm1_stack.h"
 static struct { uint8_t p3_rst, wdt_con; uint32_t rst_src; } fm1_boot;
 uint32_t _data_start[1], _data_end[1], _data_load[1], _bss_start[1], _bss_end[1];
