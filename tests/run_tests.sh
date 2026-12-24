@@ -878,6 +878,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "SIX PARTS (FASE 3): MC_PM has a bit a part and the sixth fits the job's word" "$OUT/mc_six_test"
     $CC -O2 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mc_six6_test" tests/mc_six_test.c -lm
     run "SIX PARTS (FASE 3) built -DNPART=6: the mask reaches the sixth part and nothing else claims its bits" "$OUT/mc_six6_test"
+    # (FASE 2/3 2026-12-24) THE JOIN, IN SAMPLES: the same six-part scene rendered with every part on core 0 and with
+    # mc_split handing parts to the host's core-1 stand-in must fold to the same hash and peak. Two processes, because
+    # the sources keep their state in file statics and a second scene() in one process compares warm against cold.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mc_join_test" tests/mc_join_test.c -lm
+    run "TWO CORES, ONE SOUND (FASE 2/3): one core and two cores render the same samples, and core 1 really took parts" python3 tests/mc_join_test.py "$OUT/mc_join_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/preset_swap" tests/preset_swap_test.c -lm

@@ -322,7 +322,42 @@ Pruebas de esta fase, todas de host: `crash_stability_test.py`, `flash_wait_boun
 prueba de esperas del flash se actualizó al código real de `fl_wait_ready` (que ahora compara en ticks): su muestra
 "solo mira el reloj" se construye sobre la línea que existe, y sigue siendo rechazada.
 
-## 12. Pendientes, con la evidencia que falta
+## 12. Fase 2/3 (2026-12-24): el audio de los dos núcleos, comparado en muestras
+
+**El recorrido, leído en el código (no medido en la unidad).** Nota (MIDI o teclado) → `seq.c`/`voice.c` (asignación de
+voces en el pool de 18 con `vown[]`) → `mix_part` (motor, DIST, nivel/pan, envíos) → `mix_block` (`fx.c`):
+`events_block`, `fx_buses` (reverb/delay/chorus/crusher en `fx_run`), `mc_split` decide qué partes van al núcleo 1,
+`mc_job` las renderiza en `c1_mix`, `mc_join` las suma, `slicer_bus`, EQ, `lev_block` (nivelador), `master_out`
+(limitador y clip suave) → `audio_block` (`audio.c`): `uac_tap`, `click_render`, `<< 7` a 24 bits → `abuf` doble que
+el DMA de ALNK0 lee. Los puntos compartidos entre núcleos son el buzón (`fm1_mc_box`), `trk[]`/`vpool[]`/`vown[]`, y
+`c1_mix` con `mc_tk[]`/`mc_fx_tk`; el reloj de cada trabajo lo pone el buzón (`done`, `check`).
+
+**Lo que faltaba probar y ahora se prueba: el join.** `mc_six_test.c` dice en su cabecera que el render no estaba
+probado, y ningún test comparaba los dos modos. `tests/mc_join_test.c` + `tests/mc_join_test.py` (nuevos, en
+`run_tests.sh`) renderizan la misma escena de seis partes con dos notas cada una, con envíos a REV/DLY/CHOR, y
+comparan el plegado de todas las muestras:
+
+| Modo | Plegado | Pico | Partes en el núcleo 1 |
+|---|---|---|---|
+| un núcleo (`mc_host = 0`) | `CB6DABB6` | 18 635 | `0x00` |
+| dos núcleos (`mc_host = 1`) | `CB6DABB6` | 18 635 | `0x09` (partes 0 y 3) |
+| dos núcleos, trabajo perdido (`mc_host_lost`) | `A906311B` | 18 902 | — |
+
+Resultado: **el mismo sonido, muestra por muestra**, y el núcleo 1 recibió partes de verdad. El bloque perdido no
+sale del campo de 16 bits ni corta los bloques siguientes. Clase: host x86-64 con las fuentes reales; no es el buzón
+del AC791N ni su caché.
+
+**El primer intento dio un falso positivo y por qué importa.** Renderizar los dos modos en el mismo proceso dio hash y
+pico distintos (18 635 contra 18 891): `fx.c`, `voice.c` y los motores guardan estado en estáticas de archivo (la
+rampa del nivelador, las líneas del FX, el suavizado por parte) que una segunda `scene()` no puede tocar, así que se
+comparaba un run caliente contra uno frío. El test son **dos procesos**, uno por modo, y el driver compara. Queda
+anotado porque es exactamente el tipo de diferencia que se habría tomado por un defecto del firmware.
+
+**Pendientes de esta fase, con nombre.** La carga real del AC791N (ticks por bloque, `mc_job_us`) no se mide acá:
+`song.cpu_q8` y `fm1_mc_job_us` sólo existen en la unidad. El DMA (ALNK0) tampoco se puede observar sin hardware; lo
+que sí queda probado es que las dos sumas coinciden y que una pérdida del núcleo 1 no corrompe la mezcla.
+
+## 13. Pendientes, con la evidencia que falta
 
 1. **Distinguir (A) de (B) en la próxima captura.** Falta: una marca en el registro que diga "el fallo ocurrió con la
    ventana de flash abierta" y otra "interrupciones enmascaradas en este instante". Son dos bytes en `.noinit` y dos
