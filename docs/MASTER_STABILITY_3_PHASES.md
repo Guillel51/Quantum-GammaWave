@@ -197,26 +197,28 @@ El per-módulo de la rama no existe: sin enlace no hay `felucca.map`. Se midió 
 cada rama `probe/*` es la rama con **un solo archivo** devuelto a `main`, y el `target build` dice cuánto baja el
 desborde. Los números de acá son de esas corridas, no de una estimación.
 
-| Sondeo | Archivo(s) de vuelta a `main` | Desborde de XIP |
-|---|---|---|
-| `s1` | `gfx.c` | en verde |
-| `s2` | `ui_draw.c` | en verde |
-| `s4` | `drumx_voice.c` | en verde |
-| `g1` | `crash_info.h` + `ui_dxb_crash.c` | 1 670 B (−256) |
-| `g3` | `gen_tables.c`, `lz4_tab.c`, `drumx_voice.c`, `voice.c`, `mod.c`, `params.c`, `menu_items.c` | 2 206 B (**+280**) |
-| `g2` | los seis de dibujo | no compila (`static_assert` del mezclador) |
-| `g4` | `core.h`, `main.c`, `storage.c`, `settings_persist.c`, `ui.c`, `ui_input.c` | no compila (`OBJ_CRASH` sin declarar) |
+| Sondeo | Archivo(s) de vuelta a `main` | Desborde de XIP (AC791N) | Ahorro |
+|---|---|---|---|
+| base | nada | 1 926 B | — |
+| `s1` | `gfx.c` | 1 598 B | **328 B** |
+| `g1` | `crash_info.h` + `ui_dxb_crash.c` | 1 670 B | **256 B** |
+| `g3` | `gen_tables.c`, `lz4_tab.c`, `drumx_voice.c`, `voice.c`, `mod.c`, `params.c`, `menu_items.c` | 2 206 B | **+280 B** (peor) |
+| `g2` | los seis de dibujo | no compila (`static_assert` del mezclador) | — |
+| `g4` | `core.h`, `main.c`, `storage.c`, `settings_persist.c`, `ui.c`, `ui_input.c` | no compila (`OBJ_CRASH` sin declarar) | — |
 
-Lectura: **`gfx.c`, `ui_draw.c` y `drumx_voice.c` llevan cada uno más de 1 926 B** del trabajo de la rama (devolver
-cualquiera de los tres al estado publicado alcanza para que enlace). La página de crasheo y `crash_info.h` llevan
-**256 B**. Y `main` **no** es más chico en el motor: devolver ese grupo **empeora** el desborde en 280 B.
+Lectura: el trabajo de la rama **no tiene un dueño único** de 1 926 B. `gfx.c` son 328 B, la página de crasheo 256 B,
+y `main` **no** es más chico en el motor: devolver ese grupo **empeora** el desborde en 280 B. No alcanza con devolver
+dos archivos: faltan ~1 300 B repartidos en el resto del trabajo propio.
 
 Lo que la rama no puede hacer es mezclarse de a mitades: `g2` y `g4` no compilan porque las dos mitades se llaman entre
 sí. Por eso la rama se recorta **por archivo completo**, no por bloque.
 
-Decisión tomada: `gfx.c` vuelve a la versión publicada (`aa6d04d5`) y `ui_draw.c` y `drumx_voice.c` se quedan, así la
-rama conserva sus llamadas de dibujo y las 12 voces. El trabajo de `gfx.c` que la rama traía queda en
-`probe/s1` para cuando se parta en un release aparte.
+Estado: el recorte de `gfx.c` **no alcanza** para verde. `aa6d04d5` deja el `AC791N build + memory budget` en
+`overflowed by 1598 bytes`, y la rama sigue roja. Ojo con leer un run: el `success` de un sondeo era del job de
+`coherence`, no del target.
+
+Lo pendiente es decidir cuáles de las 509 líneas se parten a un release aparte; con estos números hace falta sacar
+~1 600 B más de dibujo/UI, que es donde está el resto del trabajo.
 
 ### Los 300 B de la v3.5.54: no existían, los puso la herramienta
 
@@ -249,7 +251,8 @@ compuerta es el que el enlazador usa).
 
 1. **XIP**: el desborde de 1 926 B lo pone el trabajo propio de la rama (23 archivos, 509 líneas sobre `main`), no el
    almacenamiento/OTA. Nombrado por sondeos: `gfx.c`, `ui_draw.c` y `drumx_voice.c` (cada uno > 1 926 B). `gfx.c` ya
-   volvió a la versión publicada en `aa6d04d5`; el trabajo de dibujo de esa rama espera partirse en un release aparte.
+   Medido: cada sondeo ahorra 328 B (`gfx.c`), 256 B (página + `crash_info.h`) y el motor no ahorra nada. Falta
+   sacar ~1 600 B de dibujo/UI y decidir qué se parte a un release aparte.
 2. **#113**: conseguir una captura nueva con el registro en flash y aplicar el paso 1 de arriba.
 3. **Consola por USB-MIDI**: sin ella no se puede volcar el registro desde una unidad que arranca pero no dibuja.
    Es la instrumentación que más falta para diagnosticar sin desarmar nada.

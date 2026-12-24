@@ -133,6 +133,8 @@ static struct {
     uint8_t bw;                  /* (3.0) MONO is the palette being DRAWN (for the graphics that must keep to black,
                                   * white and its one grey, which used to test settings.palette instead) */
     uint8_t chamfer;             /* (JIANT 0.5) the JIANT palette: corners cut on the diagonal (cv_rrect), not rounded */
+    uint8_t gidx;                /* (FASE 2 visual 2026-12-24) which palette is being drawn: the ground's
+                                  * per-theme profile (UX_GC) is indexed by it, so the ramp knows its theme */
     uint8_t style;               /* MENU > STYLE (ui.c style_apply): ST_FLAT, ST_LINE */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
@@ -266,6 +268,7 @@ static void palette_set(uint32_t i)
     ux.mono = i == UI_GREY_INDEX;
     ux.bw = i == UI_BW_INDEX;
     ux.chamfer = ((0x0001EC00u >> i) & 1u) != 0u; /* JIANT, GAMMA, QUANTUM, SOLARIS, CYBER, NORDIC */
+    ux.gidx = (uint8_t)i;
     if (ux_luma(bg) <= 128u) {                     /* a dark palette: the darkest zones a step deeper */
         bg = ux_shade(bg, UI_DEEP_BG_PCT);
         surf = ux_shade(surf, UI_DEEP_SURF_PCT);
@@ -1110,7 +1113,7 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     for (j = 0; j < r; j++)
         for (i = 0; i < r; i++) {
             uint32_t a = rr_cov(r, i, j);
-            uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u / 16u));
+            uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u >> 4));   /* (FASE 1) / 16 of an unsigned product: a shift, not a divide */
             cv_pset(x + i, y + j, px);
             cv_pset(x + w - 1 - i, y + j, px);
             cv_pset(x + i, y + h - 1 - j, px);
@@ -1268,6 +1271,54 @@ static void gw_dither(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t a, ui
                 cv_pset(x + i, y + j, b);
     }
 }
+/* (FASE 2 visual 2026-12-24) ONE LAW, A DIFFERENT REACH FOR EVERY THEME. ux_ground_rows walks the same two ramps
+ * on every palette -- the panel tone and the accent -- and until now it walked them to the same four percentages,
+ * so QUANTUM's cold page, SOLARIS' amber one and ABYSSAL's deep one differed only in the tokens and not in how far
+ * the ground travels. Each palette now carries its own reach: two multipliers on the tone ramp, two on the accent
+ * ramp (percent of what the caller asked, so a section keeps its own law: HOME's body 22..55, FX > BUSES' blocks
+ * 22..62, the layer's strip 34..96) and which colour the foot ends on -- 0 the accent, 1 the accent with half the
+ * theme in it, 2 the theme. Cool themes stretch and end on cyan-over-theme, violet ones push the accent further,
+ * warm ones hold it back so the amber does not flood the page, the light one keeps its ends dark enough to read,
+ * and the true blacks shorten both ramps: a deep black page with a selective lift. GREY and MONO keep what they
+ * had (their tokens are already neutral). Everything here is a table of constants: no per-frame work beyond four
+ * multiplies per ground and (for foot 1) one ux_mix, and no new fill. */
+typedef struct { uint8_t t0, t1, b0, b1, foot; } ux_gc_t;
+static const ux_gc_t UX_GC[NPALETTES] = {
+    /* GREY    */ {100, 100, 100, 100, 0},
+    /* GREEN   */ {100, 100,  95, 100, 1},
+    /* AMBER   */ {100, 100, 100, 100, 0},   /* retired: the table is the index space, not the menu */
+    /* ICE     */ {100, 100, 100, 100, 0},   /* retired */
+    /* VIOLET  */ { 95, 100, 105, 110, 1},   /* retired */
+    /* ROSE    */ {100, 100,  90, 100, 2},
+    /* PAPER   */ { 60,  75,  25,  35, 0},   /* light: ends that stay dark enough for the ink on them */
+    /* COBALT  */ {105, 115, 110, 120, 1},
+    /* NIGHT   */ { 85,  90,  95, 100, 1},
+    /* MONO    */ { 95, 100,  80,  90, 0},
+    /* THERMAL */ { 90, 100, 100, 105, 2},
+    /* GAMMA   */ {100, 100,  90,  95, 2},
+    /* SAKURA  */ {100, 105,  85,  95, 2},
+    /* QUANTUM */ {100, 110, 105, 110, 1},
+    /* SOLARIS */ { 95, 100,  85,  90, 2},   /* warm, held back: Solar Heat is a palette, not the console's look */
+    /* CYBER   */ {100, 110, 110, 120, 1},
+    /* NORDIC  */ { 90,  95, 105, 115, 0},
+    /* NEBULA  */ { 95, 105, 110, 120, 1},
+    /* PLASMA  */ {100, 105, 100, 110, 1},   /* retired */
+    /* ORGANIC */ {100, 105,  95, 105, 1},
+    /* TUNDRA  */ { 95, 105, 100, 110, 1},
+    /* RETRO   */ {100, 105,  90, 100, 2},
+    /* ABYSSAL */ { 85,  95, 100, 110, 1},
+    /* IONBLOOM*/ {100, 110, 105, 115, 1},
+    /* GRAPHITE*/ { 80,  90,  95, 105, 1},
+    /* OXIDE   */ {100, 100, 100, 100, 0},   /* its own foot (graph_ground_ramp) keeps the precedence */
+    /* ECLIPSE */ { 80,  90, 100, 110, 1},
+};
+static const ux_gc_t *ux_gc(void) { return &UX_GC[ux.gidx < NPALETTES ? ux.gidx : 0u]; }
+/* the colour a ground's foot ends on, from the theme's profile */
+static uint16_t ux_gc_foot(void)
+{
+    uint8_t f = ux_gc()->foot;
+    return f == 2 ? T_THEME : f == 1 ? ux_mix(T_ACCENT, T_THEME, 50) : T_ACCENT;
+}
 /* (FASE 3) THE GROUND, ROW BY ROW. (3.6) put a shared band primitive here, ux_ground_bands, for HOME's views
  * and FX > BUSES' blocks; nothing ended up calling it -- its ramp jumps once every h/n rows, and that is what read
  * as pixels on HOME's 174 px body -- so 2.38.1 removed the dead function and this is the one ground again. It walks
@@ -1281,8 +1332,16 @@ static void ux_ground_rows(int32_t x, int32_t y, int32_t w, int32_t h,
 {
     int32_t j, y0 = 0, have = 0;
     uint16_t ca = 0, cb = 0;
+    const ux_gc_t *gc;
+    uint16_t foot;
     if (h <= 0)
         return;
+    /* (FASE 2 visual 2026-12-24) THE THEME'S OWN REACH: the caller's percentages scaled by the palette's profile,
+     * and the foot in the colour that palette ends on. Four multiplies a ground and one mix, no extra fill. */
+    gc = ux_gc();
+    foot = ux_gc_foot();
+    a0 = a0 * gc->t0 / 100, a1 = a1 * gc->t1 / 100;
+    b0 = b0 * gc->b0 / 100, b1 = b1 * gc->b1 / 100;
     for (j = 0; j <= h; j++) {
         uint16_t na = 0, nb = 0;
         if (j < h) {
@@ -1297,8 +1356,14 @@ static void ux_ground_rows(int32_t x, int32_t y, int32_t w, int32_t h,
             /* (FASE 5 visual 2026-12-15) FULL HEIGHT: the squared curve (and the damped ends) kept the first half of
              * every dark screen at the background tone; the ground now runs the whole body from its top row. */
             int32_t aa = a0 + (a1 - a0) * k / 100, bb = (b0 + (b1 - b0) * k / 100) / 2;
+            /* (FASE 2 visual 2026-12-24) THE TONE RAMP CARRIES THE THEME TOO, a sixth of the way at the foot and
+             * nothing at the top: the panel's lift is the same on every page, and what tells QUANTUM's deep blue
+             * page from SOLARIS' amber one is that the tone itself leans to the palette as the rows come down.
+             * One mix per band, no fill. */
             na = ux_mix(T_BG, T_SURF, aa);
-            nb = ux_mix(T_BG, T_ACCENT, bb);
+            if (aa)
+                na = ux_mix(na, foot, aa / 6);
+            nb = ux_mix(T_BG, foot, bb);
         }
         if (!have) {
             ca = na, cb = nb, y0 = j, have = 1;
@@ -1318,6 +1383,8 @@ static void ux_ground_rows(int32_t x, int32_t y, int32_t w, int32_t h,
  * of a colour that was not under it, which is exactly what the layout lint calls an ink on its own tone. */
 static uint16_t ux_ground_at(int32_t j, int32_t h, int32_t b0, int32_t b1)
 {
+    /* (the theme's profile is the paint's, or a glyph is blended over a colour that is not under it) */
+    b0 = b0 * ux_gc()->b0 / 100, b1 = b1 * ux_gc()->b1 / 100;
     /* (no clamp() here: this file is included before dsp.c in the target's unity object, and that file has its own
      * static clamp -- a call from here would be an implicit declaration of it) */
     int32_t k = 0;
@@ -1326,7 +1393,7 @@ static uint16_t ux_ground_at(int32_t j, int32_t h, int32_t b0, int32_t b1)
         if (j > h - 1) j = h - 1;
         k = j * 100 / (h - 1);
     }
-    return ux_mix(T_BG, T_ACCENT, (b0 + (b1 - b0) * k / 100) / 2);   /* the same linear ramp as the rows */
+    return ux_mix(T_BG, ux_gc_foot(), (b0 + (b1 - b0) * k / 100) / 2);   /* the same linear ramp as the rows */
 }
 /* (FASE 3) THE ROOM BEHIND THE PAGE. One component for every screen: a rank of blocks receding along the bottom
  * of a band -- two rows, the far one at 22 % of the panel's lift and the near one at 46 %, each with a lit top
