@@ -1110,12 +1110,7 @@ static void glide_set(track_t *t, voice_t *v, int glide)
     if (t->p[P_GLMODE]) {
         int32_t d = v->pitch16 - v->pitch_cur, ticks = 1 + t->p[P_GLIDE] * t->p[P_GLIDE] / 8;
         d = d < 0 ? -d : d;
-        /* (FASE 1 2026-12-23) ONE DIVIDE, NOT TWO. `a / b > 0 ? a / b : 1` states the quotient twice; written once
-         * it is one call to the divide routine and one compare -- the pi32v2 has no divide instruction, so the
-         * second `d * 256 / ticks` was not free. glide_set is inlined into mono_play and trk_note_on, both of them
-         * voice + mod. */
-        int32_t step = (d * 256) / ticks;
-        v->gstep = step > 0 ? step : 1;
+        v->gstep = d * 256 / ticks > 0 ? d * 256 / ticks : 1;
     } else {
         v->gstep = 0;
     }
