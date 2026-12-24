@@ -1127,11 +1127,15 @@ static inline void voices_clear(track_t *t)
 }
 /* the window index of a sounding voice (0..NVOICE-1), NVOICE when it is not this part's: what per-part,
  * per-voice arrays of the engines are keyed by. A note-on path's helper, never per sample */
+/* (FASE 1 2026-12-23) THE ADDRESS, NOT THE SLOT. VSLOT divided the pointer difference by sizeof(voice_t) (104, not
+ * a power of two) and the pi32v2 has no divide instruction; the comparison only needs to know which window entry
+ * holds that voice, and &V(t, i) is already that address. Same answer (a slot appears once per window, and every
+ * ballast entry points at VDEAD, which no sounding voice is), and no divide: voice + mod pays one call less. */
 static inline uint32_t vindex(const track_t *t, const voice_t *v)
 {
-    uint32_t i, s = VSLOT(v);
+    uint32_t i;
     for (i = 0; i < NVOICE; i++)
-        if (t->vidx[i] == s)
+        if (&V(t, i) == v)
             return i;
     return NVOICE;
 }

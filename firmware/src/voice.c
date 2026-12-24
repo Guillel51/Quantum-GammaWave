@@ -404,9 +404,13 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
     }
     if (own)
         return;
-    for (i = 0; i < t->vn; i++)                         /* (FASE 2/9) the window: the tail is VDEAD */
-        if (V(t, i).active && V(t, i).stage && V(t, i).stage < 4u && (V(t, i).env >> 9) > envq)
-            envq = V(t, i).env >> 9;
+    for (i = 0; i < t->vn; i++) {                       /* (FASE 2/9) the window: the tail is VDEAD */
+        /* (FASE 1 2026-12-23) ONE ADDRESS A VOICE. V(t, i) is vpool[t->vidx[i]]: written six times inside this
+         * test it was six pool loads and six multiplies by sizeof(voice_t) per voice, at the block's start. */
+        const voice_t *u = &V(t, i);
+        if (u->active && u->stage && u->stage < 4u && (u->env >> 9) > envq)
+            envq = u->env >> 9;
+    }
     {   /* (0.6.81) the sweep kept where it is heard: CUT moved down so its top stays open at most (an open filter swept
          * up did nothing: half an LFO's cycle, a whole ENV, lost) */
         int32_t span = (p[P_LD_FLT] < 0 ? -p[P_LD_FLT] : p[P_LD_FLT]) * 256 + (p[P_ED_FLT] > 0 ? p[P_ED_FLT] * 256 : 0);
