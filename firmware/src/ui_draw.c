@@ -1111,7 +1111,8 @@ static __attribute__((noinline)) void draw_foot(void)
             cv_key_hint(232 - kh_w(KC_KEYS, "STEPS"), 2, KC_KEYS, "STEPS", 1, T_BG);   /* the keys are the steps */
     } else {
         uint32_t i, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pages = (len + 15u) / 16u;
-        if ((fb + 1u) * 16u <= len)
+        if (len <= 16u && (fb + 1u) * 16u <= len)     /* one row of 16: the hook measures that grid (the two-row
+                                                       * layout of a longer pattern has its own, below) */
             GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_CELLS | AL_N(16), "footer step bars centred");
         /* (FASE 3) THE PAGE PIPS: with more than one page, the strip says how many there are and which one is on
          * screen -- the count the footer had nowhere else to put, in the 12 px the bars leave at the left. */
@@ -1124,6 +1125,46 @@ static __attribute__((noinline)) void draw_foot(void)
                     cv_rect(3, py, 4, 1, ux_mix(T_ACCENT, T_TEXT, 55));   /* the page's lit edge */
             }
         }
+        /* (FASE 2 TIMING 2026-12-24) THE WHOLE PATTERN, NOT ONE PAGE OF SIXTEEN. Up to sixteen steps the strip is
+         * exactly what it was. A longer pattern used to keep that geometry and show only the page on screen, so
+         * steps 17..64 sat behind the page pips: the pattern could hold them and the strip could not show them.
+         * From seventeen steps on it lays the pattern out in two rows of equal width, so every step of the pattern
+         * is on screen at once; the bars narrow to fit (9 px down to 4) and the two rows share the same 16 px, so
+         * nothing else of the footer moves. The cursor's page still owns the pips and the sounding step still
+         * carries its mark, so the strip reads the same in both layouts and the touch targets stay 9 px wide where
+         * the pattern is short. The step grid of the PATTERN page already shows all of them in four rows; this is
+         * the strip at the bottom of every other page, which is where the player looks while playing. */
+        if (len > 16u) {
+            uint32_t si, col, cols = (len + 1u) / 2u;
+            int32_t pitch = (int32_t)((224u - cols / 4u) / cols), bw = pitch - 2, x, y;
+            if (bw > 9) bw = 9;                        /* short two-row patterns keep the 9 px bar */
+            if (bw < 4) bw = 4;                        /* 64 steps: 4 px bars, still one per step */
+            /* no AL_CELLS hook here: the two rows are one grid of `cols` cells, not the 16 of the single row, and
+             * the sweep measured the hook against 16 (align.txt: "footer step bars centred" off -2.5 px on the
+             * 32-step screens). The single row keeps its hook, unchanged, below. */
+            for (si = 0; si < len; si++) {
+                const step_t *st = &seq_steps(t)[si];
+                uint16_t bc;
+                col = si % cols;
+                x = 12 + (int32_t)col * pitch + (int32_t)(col / 4u) + (pitch - bw) / 2;
+                y = (int32_t)(si / cols) * 8;           /* two rows of 8: the bars 5 px, their mark 2 px */
+                if (step_on(st)) {                     /* a note: the same three bands, five pixels deep */
+                    bc = (st->flags & SF_ACCENT) ? T_ACCENT : T_THEME;
+                    cv_rrect(x, y + 1, bw, 5, 2, bc, T_BG);
+                    cv_rect(x + 1, y + 2, bw - 2, 1, ux_mix(bc, T_TEXT, 70));
+                    cv_rect(x + 1, y + 3, bw - 2, 2, ux_mix(T_BG, bc, 55));
+                } else if (ux.chamfer && !ux.style) {   /* GAMMAWAVE: the boxed well, in the smaller cell */
+                    cv_rrect(x, y + 1, bw, 5, 1, st->time == ST_TIE ? T_MID : T_SURF, T_BG);
+                    cv_frame(x, y + 1, bw, 5, (si & 3u) == 0u ? T_RAISE : T_LINE);
+                } else                                 /* empty: a stub at the foot of the cell, well below a
+                                                        * note's bar, so the two never read alike (a tie: brighter) */
+                    cv_rrect(x, y + 5, bw, 2, 1, st->time == ST_TIE ? T_MID : T_RAISE, T_BG);
+                if (song.seq_mode && si == ui.cursor)
+                    cv_rect(x, y + 6, bw, 2, T_ACCENT);      /* the step edited */
+                else if (song.playing && si == seq_src(t, t->seq_idx))
+                    cv_rect(x, y + 6, bw, 2, T_TEXT);        /* the step sounding */
+            }
+        } else
         for (i = 0; i < 16u; i++) {                   /* row 1: the sounding (or edited) page, 16 bars in 4 groups */
             uint32_t si = fb * 16u + i;
             int32_t sx = bar_x(i);                    /* (as the PATTERN page's, centred: x 12 .. 228) */

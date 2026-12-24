@@ -5155,6 +5155,20 @@ int main(int argc, char **argv)
             set_engine_of(TSEL, (uint32_t)atoi(getenv("QG_DUMP_ENGINE")));
             draw(scr >= S_COUNT ? S_HOME : scr);
         }
+        if (getenv("QG_DUMP_STEPS")) {           /* (FASE 2 TIMING) the pattern's LEN and a few notes in it, so a
+                                                   * review can see the footer strip at 16, 32 and 64 steps */
+            uint32_t n = (uint32_t)atoi(getenv("QG_DUMP_STEPS")), k;
+            if (n < 1u) n = 1u;
+            if (n > NSTEP) n = NSTEP;
+            TSEL->p[P_SLEN] = (int16_t)n;
+            for (k = 0; k < n; k++) {
+                step_t *s = &seq_steps(TSEL)[k];
+                s->n = (uint8_t)((k % 4u) == 3u ? 0 : 1);         /* three of four, so a dense pattern reads */
+                s->vel = (uint8_t)((k % 4u) == 3u ? 0 : 100);    /* step_on wants a velocity, as the grid sets it */
+                s->time = ST_NOTE;
+                s->flags = (uint8_t)((k % 8u) == 0u ? (s->flags | SF_ACCENT) : (s->flags & ~SF_ACCENT));
+            }
+        }
         if (getenv("QG_DUMP_STYLE")) {         /* (FASE 2/3) FLAT or LINE: the style a review asks for */
             ui_style = getenv("QG_DUMP_STYLE")[0] == 'L' ? ST_LINE : ST_FLAT;
             style_apply();
