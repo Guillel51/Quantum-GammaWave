@@ -68,6 +68,22 @@ static void crl(char *b)
  * where it is read: `crash` on the console prints the cause, the vector, the stack and the evt ring from
  * crash_info.h (console.c, con_crash), and tests/crash_trace_test.c checks that ring on the host. What the unit
  * loses is the second photo, not the data. */
+/* (FASE CRASH 4/1 2026-12-24) THE RECORD'S FLAGS AS ONE TEXT, DEFINED HERE BECAUSE THIS IS ITS ONLY READER. It was
+ * born in main.c when the page's own nested ternary grew too big for `graph (the pages)` (v3.5.43), and it stayed
+ * there after FASE 10 moved the page back: 76 B of `core + unattributed`, the module the gate reports over its cap,
+ * for a function called from this file alone. A writer goes with its reader. Same words, same order, no new bytes:
+ * 2ND = a second fault kept the first record, PART = the capture did not finish, SP^ = the fault arrived on the
+ * supervisor stack (an ISR, or a fault inside the handler), SP! = the pointer was in neither stack. */
+const char *fm1_crash_flag_text(uint32_t nested)
+{
+    if (nested & FM1_CR_USP_SUP)
+        return (nested & FM1_CR_NESTED) ? " 2ND SP^" : " SP^";
+    if (nested & FM1_CR_USP)
+        return (nested & FM1_CR_NESTED) ? " 2ND SP!" : " SP!";
+    if (nested & FM1_CR_NESTED)
+        return " 2ND";
+    return (nested & FM1_CR_FULL) ? "" : " PART";
+}
 static void crash_page(const fm1_crash_t *c)
 {
     char b[64];

@@ -694,20 +694,7 @@ void fm1_cstart(void)
         ;
 }
 
-/* (v3.5.43) THE RECORD'S FLAGS AS ONE TEXT, BUILT HERE AND NOT ON THE RED PAGE. The page used a nested ternary over four
- * flags with five constants of its own; the interrupted SP's class (v3.5.43) made that chain 10 B larger and the target
- * build put `graph (the pages)` 10 B over its cap (117 010 of 117 000, measured). The texts move to this module --
- * `core + unattributed`, 140 B free, where the crash writers lived before FASE 10 moved the page -- and the page pays one
- * call instead of four tests and five constants. Every combination keeps its own words, and a second fault reads 2ND only
- * when there really was one (the old chain prefixed 2ND whenever the SP flag was set). noinline on purpose: inlined back
- * into the page it would defeat the move. */
-__attribute__((noinline)) const char *fm1_crash_flag_text(uint32_t nested)
-{
-    if (nested & FM1_CR_USP_SUP)
-        return (nested & FM1_CR_NESTED) ? " 2ND SP^" : " SP^";
-    if (nested & FM1_CR_USP)
-        return (nested & FM1_CR_NESTED) ? " 2ND SP!" : " SP!";
-    if (nested & FM1_CR_NESTED)
-        return " 2ND";
-    return (nested & FM1_CR_FULL) ? "" : " PART";
-}
+/* (v3.5.43) THE RECORD'S FLAGS AS ONE TEXT. The page used a nested ternary over four flags with five constants of its
+ * own; the interrupted SP's class made that chain 10 B larger and the target build put `graph (the pages)` 10 B over its
+ * cap. The text moved out of the page then, and it lives in the page's own file now (ui_dxb_crash.c, FASE CRASH 4/1):
+ * that file is its only reader, and main.c was paying 76 B of `core + unattributed` for a call made from elsewhere. */

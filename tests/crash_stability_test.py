@@ -335,7 +335,7 @@ def main():
         bad += 1
     # 5. la pagina dice cuando la captura no termino; y el reset se guarda en RAM, no solo en el tail.
     # (v3.5.43) the word moved to main.c's fm1_crash_flag_text; the page asks for it, so the check follows the text.
-    if '" PART"' not in read("firmware/src/main.c"):
+    if '" PART"' not in read("firmware/src/ui_dxb_crash.c"):
         print("crash stability: the page shows a partial capture as if it were complete")
         bad += 1
     if stub.find("fm1_crash.reset = fm1_crash_reset_cause;") < 0:
@@ -372,7 +372,9 @@ def main():
     # (v3.5.43) THE TEXT OF THE FLAGS LIVES IN main.c NOW, because the chain put the pages module 10 B over its cap on the
     # target build. The page must ask for it (one call) and must not compose it again, and the host's copy in ui_test.c must
     # return the same words or the render sweep draws a screen the unit cannot draw.
-    main_c = read("firmware/src/main.c")
+    # (FASE CRASH 4/1 2026-12-24) the writer moved to its only reader, the page's own file: main.c was paying 76 B
+    # of `core + unattributed` for a function called from ui_dxb_crash.c alone.
+    main_c = read("firmware/src/ui_dxb_crash.c")
     if "const char *fm1_crash_flag_text(uint32_t nested)" not in main_c:
         print("crash stability: the flags' text has no writer in the module with room")
         bad += 1

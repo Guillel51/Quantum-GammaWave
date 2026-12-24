@@ -37,7 +37,10 @@ static const char *cr_reset_name(uint32_t p3)
  * attached -- an entry that is not attached falls to fm1_fatal_other and the record says 0x7F -- so those names could
  * never be printed, and each case was instructions that the RAM code's reach was paying for. Strings cost nothing here
  * (they live after _ecode); the branches did. */
-static const char *cr_vec_name(uint32_t vec)
+/* (FASE CRASH 4/1 2026-12-24) ONE BODY, NOT TWO. console.c calls this twice and the page once; at -Oz the two
+ * console copies were XIP bytes in `core + unattributed`, the module the gate reports over its cap. Out of line the
+ * switch is one body and a call, and the console is typed by a human. */
+static __attribute__((noinline)) const char *cr_vec_name(uint32_t vec)
 {
     switch (vec) {
     case 1u: return "CPU EXCEPTION";
