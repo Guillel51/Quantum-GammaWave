@@ -92,7 +92,10 @@ def main():
     # SELF-CHECK: two defective samples this same checker must reject
     bad = [
         ("a wait that only looks at the clock",
-         text.replace("if (dt > max_us || !--n) return -4;", "if (dt > max_us) return -4;")),
+         # (FASE 1/3 2026-12-24) the wait compares in ticks now (`max_us * 24`, one multiply): the sample takes the
+         # count out of the same line the source has, so a clock-only deadline is still refused.
+         text.replace("if ((uint32_t)(T4_CNT - t0) > lim || !--n) return -4;",
+                      "if ((uint32_t)(T4_CNT - t0) > lim) return -4;")),
         ("a loop with an empty body", text.replace("fl_delay(10);", "fl_delay(10); for (;;) ;")),
     ]
     for name, sample in bad:

@@ -191,6 +191,24 @@ def main():
     if "fm1_cr_marks = 0;" not in main_c or "fm1_cr_marks & FM1_CR_MARKS" not in main_c:
         print("crash stability: the boot no longer takes the marks before it clears them")
         bad += 1
+    # (FASE 1/3 2026-12-24) TWO DEFECTS THE UNIT'S OWN TWO CLASSES OF RESET NEED FIXED, PINNED HERE.
+    # (a) A hang that copied the record's count was the previous incident: two hangs in a row shared the page's ID and
+    #     the boot's `count != crash_seen` said "already shown". The hang record now takes the next number.
+    if "h.count = (fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u) + 1u;" not in main_c:
+        print("crash stability: a hang reuses the last record's count again (two hangs share one incident)")
+        bad += 1
+    if "h.count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;" in main_c:
+        print("crash stability: the hang record copies the count again")
+        bad += 1
+    # (b) The marks were stamped only after a SOFT reset, so a run that died with the flash window open and came back
+    #     with any other cause (a supply glitch that keeps RAM) lost them in the boot that found them. A record whose
+    #     magic survived is the previous run's, whatever ended it.
+    if "if ((fm1_boot.p3_rst & CR_RST_SOFT) && fm1_crash.magic == FM1_CRASH_MAGIC)" in main_c:
+        print("crash stability: the marks are stamped only after a SOFT reset again")
+        bad += 1
+    if "if (fm1_crash.magic == FM1_CRASH_MAGIC)\n        fm1_crash.nested |= cr_marks;" not in main_c:
+        print("crash stability: the boot does not stamp the marks into a record that survived")
+        bad += 1
     # (FASE 2/2 2026-12-24) THE BREADCRUMB ACCESSORS LIVE WITH THE SCREEN. They sat in main.c and were charged to
     # `core + unattributed`, the module that was 10 B over its cap; ui_dxb_crash.c reads felucca_dbg (audio.c, included
     # earlier in the unity build) and the record (hal/fm1_irq.h) calls them from anywhere. If one goes back to main.c the
@@ -398,9 +416,13 @@ def main():
         if word not in main_c:
             print("crash stability: the flags' text lost %s" % word)
             bad += 1
-        if word not in read("tests/ui_test.c"):
-            print("crash stability: the host draw lost %s, so it draws a screen the unit cannot draw" % word)
-            bad += 1
+    # (FASE 2/2 2026-12-24) ONE COPY, NOT TWO. The host used to spell the same words out in tests/ui_test.c because
+    # the function lived in main.c; it lives in the page file now, which the test includes, so a second copy is a
+    # redefinition (it was, until it was removed) and nothing to compare. What must stay true is that the words exist
+    # once, in the file the unit compiles, and that the host draws with no copy of its own.
+    if "const char *fm1_crash_flag_text(uint32_t nested)" in read("tests/ui_test.c"):
+        print("crash stability: the host keeps a second copy of the flags' text again")
+        bad += 1
     # the false claim: 2ND is returned only under NESTED, never for the SP flag alone. That is the shape of the old chain.
     page_code = _re.sub(r"/\*.*?\*/", "", page_c, flags=_re.S)
     if "(nb & FM1_CR_USP) ?" in page_code:

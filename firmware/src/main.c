@@ -303,7 +303,12 @@ static void fm1_main(void)
         h.vec = 0xFFFFFFFFu;
         h.nested = FM1_CR_FULL | cr_marks;               /* (FASE 1) built whole, right here: not a partial capture;
                                                           * (FASE CRASH 3/3) plus the family the marks name */
-        h.count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;
+        /* (FASE 1/3 2026-12-24) THE HANG IS ITS OWN INCIDENT. `count` was COPIED from the record the last fault or hang
+         * left, so two hangs in a row carried the same number, `cr_incident()` mixed the same words for both, and the
+         * boot's own test -- `count != crash_seen` -- answered "this one was already shown" for the second. One add
+         * gives every reset its own number, which is what the page's ID, the console and the boot announcement all
+         * read. The count is also what tells the console's `crash` apart from the run before it. */
+        h.count = (fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u) + 1u;
         h.stage = felucca_dbg.prev_stage;
         h.page = felucca_dbg.prev_page;
         h.reset = fm1_boot.p3_rst;
@@ -345,7 +350,13 @@ static void fm1_main(void)
      * fault's own two pages are its report, and this screen does not repeat an old one at every power-on. */
     /* (FASE CRASH 3/3) A FAULT'S RECORD KEEPS THE FAMILY TOO, and only when this boot follows a fault: SOFT is the
      * reset a fault ends in (the comments above), while a power-on would stamp a record that is not from this run. */
-    if ((fm1_boot.p3_rst & CR_RST_SOFT) && fm1_crash.magic == FM1_CRASH_MAGIC)
+    /* (FASE 1/3 2026-12-24) THE MARKS GO INTO EVERY RECORD THAT SURVIVED, NOT ONLY A SOFT ONE. They were stamped only
+     * when this boot followed a SOFT reset (the one a fault ends in), so a run that died with the flash window open and
+     * came back with any OTHER cause -- a supply glitch that left RAM intact is exactly that -- had its two bits read,
+     * cleared and thrown away in the same line: the evidence of the most expensive window was lost by the boot that
+     * found it. `magic` is the only condition that matters: if it is valid, the record IS the previous run's, and the
+     * marks describe how that run ended. */
+    if (fm1_crash.magic == FM1_CRASH_MAGIC)
         fm1_crash.nested |= cr_marks;
     if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
         if (crash_rounds < 2u) {                  /* the same guard the fault page uses, for the same reason */

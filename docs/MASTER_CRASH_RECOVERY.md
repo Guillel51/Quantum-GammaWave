@@ -274,7 +274,55 @@ vive en `ui_dxb_crash.c` desde la fase anterior, y la redefinición paraba `moti
 suite local. Se quitó el stub (la función es la de la página, y `crash_stability_test.py` sigue comparando las
 palabras). Es una lección de orden, no de tamaño: una compuerta que falla primero esconde las de atrás.
 
-## 11. Pendientes, con la evidencia que falta
+## 11. Fase 1/3 (2026-12-24): dos defectos del registro, y qué queda medido
+
+Las trazas de la captura ya estaban resueltas en §3 y §4 con el ELF de `v3.5.52`: `TR 00022294` = 139 924 =
+`loop_ms` (el valor que la misma pantalla imprime como `LOOP 139924ms`), y `00029B91 / 00029B94` son las dos mitades
+contra las que se mide `AUD+3` (dos mitades de un `uint32` libre). Ninguna es una dirección: las tres están por
+debajo de `0x02000000`, donde empieza la imagen, así que no hay nada que simbolizar contra el ELF y esta fase no
+inventa una. Lo que sí faltaba era el registro de los dos casos:
+
+1. **Un cuelgue reusaba el número del incidente.** El registro de un reinicio por vigilante copiaba `count` del
+   registro anterior (`h.count = fm1_crash.magic == … ? fm1_crash.count : 0u;`). Dos cuelgues seguidos llevaban el
+   mismo número, `cr_incident()` mezclaba las mismas palabras para los dos y el propio test del arranque
+   (`count != crash_seen`, main.c:211) contestaba "ya lo mostré" para el segundo. Ahora suma uno: cada reset tiene
+   su número, que es lo que leen el ID de la página, la consola y el anuncio del arranque.
+2. **Las marcas se tiraban si el reset no era SOFT.** El arranque las estampaba en el registro sólo cuando
+   `p3_rst & CR_RST_SOFT` (el reset en el que acaba una excepción). Un run que murió con la ventana de flash abierta
+   y volvió con cualquier otra causa —un bajón de alimentación que deja la RAM intacta es exactamente eso— tenía sus
+   dos bits leídos, borrados y perdidos en la misma línea. Ahora se estampan en todo registro cuyo `magic` sobrevivió:
+   si el registro es válido, es el del run anterior y las marcas dicen cómo acabó, sin importar qué lo reinició.
+
+Los dos son de `firmware/src/main.c`, en el bloque que ya corría en cada arranque; ninguna ventana, tope ni reserva se
+movieron. Guardas nuevas en `tests/crash_stability_test.py` (4 comprobaciones: el `+ 1u` presente, la copia ausente, la
+condición SOFT ausente, el estampado presente).
+
+**Cómo se revisó cada camino de flash (§3).** Los tres envoltorios de XIP (`fl_erase4k`, `fl_read`, `fl_write`) toman
+`m0 = fm1_cr_marks`, suben `FM1_CR_IROFF`, llaman a la RAM y escriben `fm1_cr_marks = m0` *antes* de devolver el error
+(verificado línea a línea en `fl_write`, que es el único con bucle y con retorno temprano). `fl_enter` sube
+`FM1_CR_INFLASH` justo después de `SFC_CON = 0` y `fl_exit` no la baja: la baja el llamador. Una excepción o un reset
+dentro de la ventana dejan los dos bits arriba, que es lo que el arranque del punto 2 ahora conserva en todos los casos.
+
+**Reinicios silenciosos (§5), con lo que el hardware permite distinguir.** `P3_RST` (hal/fm1_sys.h) da siete bits:
+`WDT`, `SOFT`, `LONG`, `VDDIO`, `VCM`, `1V2`, `POWER`. Clases:
+
+| Bits | Qué puede hacer el firmware |
+|---|---|
+| `WDT` | escribe un registro completo (stage, page, mitades de audio, marcas); es el único caso que la unidad ya reportó entero |
+| `SOFT` | es el reset en el que acaba una excepción o un update: el registro de la excepción ya existe |
+| `VDDIO` / `VCM` / `1V2` | **no escribe nada**: si la RAM sobrevivió, el registro anterior sigue ahí y ahora lleva las marcas; si no sobrevivió, no hay evidencia que el firmware pueda fabricar |
+| `POWER` / `LONG` / `?` | arranque normal o reset pedido: no es un fallo y no se registra |
+
+Un historial de resets con contadores por clase (lo que §5 pide) necesita ~28 B de `.noinit` —que tiene 60 libres— y
+~60 B de código XIP en un módulo del que **ninguno** tiene ese hueco: core 22, storage + ota 8, ui 10, páginas 50,
+voice 34, usb 62. Eso no se resolvió en esta fase y queda como pendiente uno con el número al lado (§12).
+
+Pruebas de esta fase, todas de host: `crash_stability_test.py`, `flash_wait_bound_test.py`,
+`blocking_waits_test.py` y `crash_title_test.py` en verde, y `clang -fsyntax-only` de `felucca.c` sin errores. La
+prueba de esperas del flash se actualizó al código real de `fl_wait_ready` (que ahora compara en ticks): su muestra
+"solo mira el reloj" se construye sobre la línea que existe, y sigue siendo rechazada.
+
+## 12. Pendientes, con la evidencia que falta
 
 1. **Distinguir (A) de (B) en la próxima captura.** Falta: una marca en el registro que diga "el fallo ocurrió con la
    ventana de flash abierta" y otra "interrupciones enmascaradas en este instante". Son dos bytes en `.noinit` y dos
