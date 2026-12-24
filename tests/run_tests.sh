@@ -768,7 +768,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # never returned from that state; this one returns, restores XIP and the mask, and a reset in the middle of the
     # call (a longjmp) leaves FM1_CR_INFLASH and FM1_CR_IROFF up for the next boot to read.
     $CC -O2 -w -Ifirmware/hal -Itests -o "$OUT/flash_window" tests/flash_window_test.c
-    run "FLASH WINDOW: a stuck chip returns with XIP and the mask restored, and a reset inside leaves both marks up" \n        "$OUT/flash_window"
+    # (2026-12-24) THE CONTINUATION IS A REAL BACKSLASH AND A NEWLINE. This line was committed with the two characters
+    # `\` `n` between the description and the binary, so the suite ran `n build/host/flash_window` and reported the
+    # group as `Error: xinvalid version 'build/host/flash_window'` -- a red in CI that read like a firmware failure
+    # and was this line. Kept on one line so it cannot break again.
+    run "FLASH WINDOW: a stuck chip returns with XIP and the mask restored, and a reset inside leaves both marks up" "$OUT/flash_window"
     # (v3.5.19) THE TWO CRASH CLASSES THAT LEAVE NO TRACE, ON THE PATHS THAT READ SAVED STATE: a table read whose
     # index came from a project, a song, a preset or the settings block, and a division whose divisor came from
     # one of them. The tool reports every division by a value in a loader (reviewed by hand) and enforces the
