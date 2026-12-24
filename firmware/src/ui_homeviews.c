@@ -358,6 +358,12 @@ static void hv_seg(int32_t x, int32_t y, int32_t w, int32_t h, int32_t v, int32_
  * the row T4 is drawn on, so the tick read empty and the check failed. One definition, used by both. */
 #define HV_MIX_ROW_Y0 45
 #define HV_MIX_ROW_PITCH 22
+/* (FASE 1/10 2026-12-24) THE SIX-TRACK PITCH IS PART OF THE DEFINITION TOO. With six rows the pitch drops to 18 so
+ * the sixth row does not land on the rule and the MASTER label; it was written inline in the loop, so
+ * tests/mix_peak_test.c could not see it and went on measuring T4 at the five-track pitch -- the same failure the
+ * comment above records for the old 12 px. One name, used by the loop and by the test. */
+#define HV_MIX_PITCH (NTRK > 5 ? 18 : HV_MIX_ROW_PITCH)
+#define HV_MIX_ROW(k) (HV_MIX_ROW_Y0 + (int32_t)(k) * HV_MIX_PITCH)
 static void hv_mix(const track_t *t, uint16_t c)
 {
     char b[28], q[16];
@@ -377,7 +383,7 @@ static void hv_mix(const track_t *t, uint16_t c)
         /* (FASE 4 2026-12-24) SIX ROWS, AND THE SAME MASTER BAND. At the five-track pitch (22) the sixth row lands
          * on the rule and the MASTER label (the render lint read 'T6' over 'MASTER' at 16,158); with six the rows close
          * up to 18 px, which keeps every row's 14 px slot and the master band where they were. */
-        int32_t y = HV_MIX_ROW_Y0 + (int32_t)k * (NTRK > 5 ? 18 : HV_MIX_ROW_PITCH);
+        int32_t y = HV_MIX_ROW(k);
         int32_t pan = q2->p[P_PAN];
         uint16_t lc = k == song.sel ? c : T_THEME;
         int32_t lvl = q2->vu > 0 ? (int32_t)((uint32_t)q2->vu * 100u / 32767u) : 0;
