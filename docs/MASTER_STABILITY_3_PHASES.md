@@ -9,14 +9,15 @@ Nada de esto se probó escribiendo en la FM-1: todo lo que se hizo con la unidad
 
 | dato | valor |
 |---|---|
-| `main` en el origen | `a513f729`, 2026-12-24 15:37 UTC |
+| `main` en el origen | `caf034f0`, el build de release de `a513f729` (CI) |
 | rama de trabajo | `measure/fase1-div` (contiene `main`; sus commits propios van después) |
-| última release publicada | `v3.5.52` (2026-12-23) |
-| versión del árbol en `main` | **v3.5.53**, sin etiquetar |
+| última release publicada | **`v3.5.53`**, publicada el 2026-12-24 16:17 UTC (antes era `v3.5.52`) |
+| versión del árbol en `main` | **v3.5.53**, ya empaquetada y publicada |
 | versión del árbol en la rama | **v3.5.54**, sin etiquetar |
 | issues abiertos | **1**: #113, el reporte de crash del usuario `christianjirefjord` |
 | gates de `main` medidos el 24/12 | `host tests` ✅ (`51615066481`), `target build` ✅, `coherence` ✅ |
-| `release package` | quedó en cola al cerrar la fase anterior; no se verificó su resultado |
+| `release package` / `tag and publish` | **success**: `v3.5.53` quedó publicada, y el sitio vivo la sirve |
+| `pages` | **failure**, y era falsa: el sitio **sí** sirve `v3.5.53` (ver §4bis) |
 
 ## 2. RUTA A — el FM-1 está conectado y habla
 
@@ -95,6 +96,26 @@ Lo que agregó esta fase, comprobado en el árbol:
   en la página: eso separa "un bit de más en el registro" de "un salto a basura" en la propia foto. Cuesta unos
   40 B de XIP **y por eso no se hizo en esta fase**: la rama está 1 926 B pasada y no se agrega código sin
   recuperar antes esos bytes.
+
+## 4bis. Pages: un rojo que decía lo contrario del sitio
+
+La corrida `51622958369` (deploy del commit de release `caf034f0`) terminó en rojo y el sitio publicaba la
+release. Leído el registro, paso por paso:
+
+- primer intento de `deploy-pages`: `Fetching artifact metadata failed. Is githubstatus.com reporting issues...` —
+  un error transitorio de la API de GitHub, que el propio mensaje pide reintentar;
+- segundo intento: **creó el deployment** (`Created deployment for caf034f0…`) y publicó;
+- tercer intento: salteado, y el paso que verifica el sitio vivo (`the published origin serves this release`)
+  también salteado, porque GitHub antepone `success()` a un `if:` que no llama a una función de estado. Sin ese
+  paso, la corrida no dijo **nada** sobre el sitio.
+
+Comprobado en este host con la red: `tools/site_check.py` **todas las comprobaciones ok**, y
+`/firmware/versions.json` del sitio vivo publica `3.5.53` con su SHA-256 y su tamaño.
+
+Corrección (`.github/workflows/pages.yml`, sólo CI, sin subir versión): los tres intentos llevan
+`continue-on-error: true` —son reintentos, no veredictos— y el veredicto es el paso que lee el origen vivo, que
+ahora corre siempre (`!cancelled()`). Un deploy que de verdad no se aplicó sigue terminando en rojo ahí; uno que
+sí se aplicó termina en verde, aunque un intento anterior haya fallado por la API.
 
 ## 4. Recursos, medidos (no se movió ningún presupuesto)
 

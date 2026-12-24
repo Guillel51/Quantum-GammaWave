@@ -127,15 +127,24 @@ jobs:
         if: steps.rel.outputs.publish == 'yes'
         with:
           path: site
+      # (FASE 1/3 2026-12-24) AN ATTEMPT THAT FAILS IS NOT A SITE THAT DID NOT PUBLISH. The run of caf034f0
+      # (v3.5.53) went red while the site was serving the release: attempt 1 died on a transient GitHub API error
+      # ("Fetching artifact metadata failed ... re-run the deployment at a later time"), attempt 2 CREATED the
+      # deployment and published it, and the run still read failure because a failed step decides a job's
+      # conclusion whatever the retries do. The attempts are retries now -- they do not fail the job -- and the
+      # gate is the step at the bottom, which reads the live origin: a deploy that never took hold still ends red
+      # there, and one that did ends green here. Nothing is published that the checks above did not pass.
       - id: deployment
         uses: actions/deploy-pages@v4
         if: steps.rel.outputs.publish == 'yes'
+        continue-on-error: true
       # Pages answers "Deployment failed, try again later." from deployment_failed, a terminal status the action
       # stops polling on: the artifact is fine. A second attempt is what GitHub's own issue tracker recommends.
       - name: Deploy to GitHub Pages (second attempt, Pages' deployment_failed is transient)
         id: retry1
-        if: failure() && steps.deployment.outcome == 'failure' && steps.rel.outputs.publish == 'yes'
+        if: steps.deployment.outcome == 'failure' && steps.rel.outputs.publish == 'yes'
         uses: actions/deploy-pages@v4
+        continue-on-error: true
         with:
           timeout: 600000
       # (v2.42.33) TWO WERE NOT ENOUGH, AND THE RETRY NEVER RAN: GitHub prepends success() to an `if:`
@@ -148,15 +157,18 @@ jobs:
       # -- exactly the silent drift this workflow exists to prevent. One more attempt, after a pause, is the same
       # remedy applied once more; it costs a minute and never publishes anything the checks above did not pass.
       - name: Deploy to GitHub Pages (third attempt)
-        if: failure() && steps.retry1.outcome == 'failure' && steps.rel.outputs.publish == 'yes'
+        if: steps.retry1.outcome == 'failure' && steps.rel.outputs.publish == 'yes'
         uses: actions/deploy-pages@v4
+        continue-on-error: true
         with:
           timeout: 600000
       # A deploy that reported success is not a site that serves this release: Pages keeps the previous artifact
       # up until it switches. This reads the published origin and holds versions.json, the package, the emulator
       # page, its wasm and the installer to the release in the tree, retrying while the switch happens.
       - name: the published origin serves this release (labels, hashes and wasm)
-        if: steps.rel.outputs.publish == 'yes'
+        # NOT success(): after a failed attempt this step was SKIPPED, which is how a red run reported nothing at
+        # all about the site. !cancelled() runs it whatever the attempts did, and it is the one that decides.
+        if: steps.rel.outputs.publish == 'yes' && !cancelled()
         env:
           REL: ${{ steps.rel.outputs.commit }}
           SHA: ${{ steps.rel.outputs.sha256 }}
