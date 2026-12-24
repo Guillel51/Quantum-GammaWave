@@ -399,53 +399,11 @@ static void con_inp(void)
     }
 }
 
-/* (FASE 3/9) `crash`: the cause in words, then the last four records (faults and watchdog hangs) in
- * crash_info.h's decoding -- the same names the red screen shows, so a report typed here explains it. */
-static void con_crash_one(const fm1_crash_t *c)
-{
-    if (c->vec == 0xFFFFFFFFu) {
-        /* (v3.5.18) WHO STOPPED IS ON THE RED SCREEN, NOT HERE. The two numbers and their text cost this module more
-         * than it has (core + unattributed failed its cap by 32 B); the record still carries the four words in
-         * etm[0..3], so nothing is lost from a real run. */
-        con_puts("HANG (WDT)");
-    } else {
-        con_puts("FAULT ");
-        con_puts(cr_kind_name(cr_kind(c)));
-        con_puts(" ");
-        con_puts(cr_vec_name(c->vec));
-    }
-    con_puts(" pc="); con_hex(c->pc, 8);
-    /* (v3.5.6) THE RAW WORD AND THE ADDRESS IT NAMES, SIDE BY SIDE. Both real captures read an XIP address with
-     * bit 23 set (crash_info.h cr_pc_norm): the red screen shows the address, so the console keeps the word
-     * exactly as the register held it and adds the address only when the two differ. */
-    if (cr_pc_flagged(c->pc)) {
-        con_puts(" ->"); con_hex(cr_pc_norm(c->pc), 8);
-    }
-    /* (v3.5.18) THE NUMBER HERE, THE NAME ON THE SCREEN. Crash_info.h's cr_stage_name() was a second copy of the
-     * switch inside this, the core module, and the module is over its cap; the red screen keeps the name (it is
-     * what the owner photographs) and this line keeps the number and the meaning from cr_stage_name()'s own table. */
-    con_puts(" stage="); con_dec((int32_t)c->stage);
-    con_puts(" page="); con_dec((int32_t)c->page);
-    con_puts(" stk="); con_dec((int32_t)c->stk_used);
-    con_puts(" reset="); con_puts(cr_reset_name(c->reset));
-    con_puts("\r\n");
-    {   /* (FASE ADICIONAL 3) the breadcrumbs: the last four things asked before the fault. (FASE ADICIONAL 4)
-         * AFTER A REBOOT this is the record of the run that ended: the live ring is empty and .noinit's copy is
-         * what survives, printed as evtlast= so it cannot be mistaken for what is happening now. */
-        int past = dbg_evt_n == 0u && dbg_evt_last_n() != 0u;
-        const uint8_t *ring = past ? dbg_evt_past : dbg_evt_ring;
-        uint32_t n = past ? dbg_evt_last_n() : dbg_evt_n, k;
-        con_puts(past ? "  evtlast=" : "  evt="); con_dec((int32_t)n);
-        for (k = 0; k < 4u; k++) {
-            uint32_t q = n >= 4u ? n - 4u + k : k;
-            con_puts(" "); con_puts(cr_evt_short(ring[q & 7u]));
-        }
-        con_puts("\r\n");
-    }
-}
+/* (FASE CRASH 4/1 2026-12-24) con_crash_one() IS GONE: its only caller printed the record a second time
+ * (see con_crash), so the linker dropped the whole second dumper. What it used to say is on the console
+ * now: `crash` prints the record once, in full, and the stage by number. */
 static void con_crash(void)
 {
-    uint32_t i;
     if (fm1_crash.magic != FM1_CRASH_MAGIC) {
         con_puts("no crash record\r\n");
         return;
@@ -471,16 +429,10 @@ static void con_crash(void)
     con_kx("etm1", fm1_crash.etm[1]);
     con_kx("etm2", fm1_crash.etm[2]);
     con_kx("etm3", fm1_crash.etm[3]);
-    con_puts("log:\r\n");
-    for (i = 0; i < FM1_CRASH_LOG; i++) {
-        const fm1_crash_t *c = &fm1_crash_log[i];
-        if (c->magic != FM1_CRASH_MAGIC)
-            continue;
-        con_puts("  ");
-        con_dec((int32_t)i);
-        con_putc(' ');
-        con_crash_one(c);
-    }
+    /* (FASE CRASH 4/1 2026-12-24) THERE IS NO SECOND DUMP. FM1_CRASH_LOG is 1 and `fm1_crash_log` IS `&fm1_crash`
+     * (hal/fm1_crash.h), so this loop printed the same 92-byte record again through a whole second dumper
+     * (`con_crash_one`): 400 B of XIP in `core + unattributed`, the module the gate reports over its cap, and a
+     * console reply that read like two incidents. The record is printed above, once, in full. */
 }
 
 /* (1.4.6) MEM: the budgets ./build.sh prints, read from the linker's own symbols. This is the one part of the
