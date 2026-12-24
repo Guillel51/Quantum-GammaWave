@@ -2519,9 +2519,16 @@ static int regions_main(void)
     printf("  el frame entero, forzado: %u px escritos\n", rframe());
     rsnap();
     {
-        static const reg_t col[4] = {{"T1", 3, 78, 48, 200}, {"T2", 50, 78, 95, 200},   /* (FASE 1: five columns */
-                                     {"T3", 97, 78, 142, 200}, {"T4", 144, 78, 189, 200}};   /* 46 px wide, 47 apart) */
-        uint32_t old = song.sel, inside = 0, total;
+        /* (2026-12-24) THE COLUMNS ARE THE ONES THE CODE DRAWS. This table held four rects of the five-column
+         * mixer (46 px wide, 47 apart: x 3, 50, 97, 144) while ui_graph.c's T6_W is 38 for six columns since FASE 4,
+         * so the selection's own fifth and sixth columns sat outside every rect the test allowed and a track change
+         * was reported as "49 px outside the two columns" that are in fact the columns it is allowed to touch. The
+         * rects are computed from T6_X / T6_W now, so a change of the column geometry moves the test with it and
+         * the invariant stays what it says: only the two selected columns may change. */
+        reg_t col[NTRK];
+        uint32_t old = song.sel, inside = 0, total, ck;
+        for (ck = 0; ck < NTRK; ck++)
+            col[ck] = (reg_t){"columna", T6_X(ck), Y_GRAPH, T6_X(ck) + T6_W, Y_GRAPH + H_GRAPH};
         track_select((old + 1u) % trk_live);        /* the ALGORITHM encoder's own call: its invalidation */
         written = rnext();
         printf("  el cambio de pista: %u px escritos\n", written);

@@ -65,6 +65,41 @@ barridos y copias de ELF viejas en `build/` (`ui_chk`, `ui_p4`, `ui_new7/8/9/X`,
 `after2..6`, `one2/3`, `a1..a3`, `ac*`). Se conservaron `build/gen`, `build/host`, `build/after_elf` (el ELF de
 referencia que usan las mediciones) y todo el árbol versionado.
 
+## 4b. La medición que faltaba, ya tomada (2026-12-24, segundo turno)
+
+`budget.py` lee el ELF, y un XIP desbordado no deja ELF. La compilación sí termina antes del enlace, así que el
+objeto unidad existe: `target.yml` sube ahora `build/felucca.o` y `build/objects.txt` en un paso `if: always()`, sin
+tocar ningún tope. `llvm-nm` sobre ese objeto da el tamaño de **cada función y cada tabla**. Medido en el artefacto
+`objects-c9c274dd`:
+
+```
+código + rodata del objeto:  584 309 B   (la región XIP son 584 306: el desborde es real y pequeño)
+rodata:                      108 763 B   (18,6 % de la imagen)
+```
+
+Tablas en `.rodata`, de mayor a menor, con lo que ya está empaquetado fuera de la lista:
+
+| símbolo | XIP | estado |
+|---|---:|---|
+| `LZ4_TAB_BLOB` | 29 479 | ya empaquetado (iconos, fuentes, estilos, kits, nombres de preset) |
+| `PRESET_BLOB` | 7 245 | ya empaquetado |
+| **`GENRE`** | **2 352** | **bytes puros, sin punteros: el único candidato grande que queda** |
+| `PN_PACK` | 2 051 | ya empaquetado (nombres a 5 bits) |
+| `AF_S_G`, `AF_M_G` | 1 708 / 924 | tablas de la fuente AA |
+| `TP` | 1 524 | tiene punteros: no se puede copiar de un blob |
+| `BASS_N_BLOB` | 1 392 | empaquetado |
+| `PAGES` | 1 104 | tiene punteros |
+| `RECIPE` | 1 044 | datos del generador |
+
+Funciones más grandes: `ui_input_frame` 20 036, `fm1_main` 17 892, `draw_columns` 10 784, `gen_make` 9 746,
+`ed_handle` 9 468, `draw_layer` 8 058, `draw_gen_page` 7 708, `edit_param` 7 138, `part_dice` 6 852,
+`graph_tech` 6 520.
+
+El plan medido para la dieta queda así: `GENRE` al blob de `lz4_tab.c` (2 352 B → ~1 100-1 200 comprimidos;
+`.lowbuf` tiene 3 624 libres con piso de 1 024, así que entra y deja 1 272) y **~700 B más de código o de tabla**
+para cerrar los 1 858. No se hizo en este turno: se verifica sólo en `[CI]` y una tabla empaquetada a medias deja la
+unidad sin arrancar.
+
 ## 5. Crasheos: qué hay y qué falta
 
 `[HOST]` el registro de fallo (`hal/fm1_crash.h`, `hal/fm1_irq.h`) guarda: magia, cuenta, vector, `pc`, `rets`,
@@ -82,3 +117,15 @@ de probarlo sin unidad y una escritura de flash mal puesta es peor que el proble
 
 **No.** El gate obligatorio (build AC791N) sigue rojo por 1 858 B de XIP, y sin ELF no hay paquete, ni manifiesto,
 ni WASM, ni instalador, ni release. No se publica una release con un gate rojo.
+
+## 7. La prueba `UI regions` estaba mirando la geometría vieja (arreglado)
+
+La suite de host cerraba con una falla: al cambiar de pista en el MIXER, "49 px distintos fuera de las dos
+columnas de la selección". La causa era la prueba, no el dibujo: su tabla tenía cuatro rectángulos del mezclador de
+**cinco** columnas (46 px de ancho, 47 de paso: x 3, 50, 97, 144), y `ui_graph.c` dibuja **seis** de 38 px desde la
+fase de seis pistas (`T6_W 38`, `T6_X(c) = 3 + 39*c`). Las columnas 5 y 6 de la selección caían fuera de todo
+rectángulo permitido. Ahora los rectángulos se calculan con `T6_X` y `T6_W`, así que la prueba sigue a la
+geometría y el invariante es el mismo: sólo las dos columnas seleccionadas pueden cambiar.
+
+Medido en host tras el arreglo (`ui_render --regions`): **913 px distintos, 913 dentro de las dos columnas, 0 en
+el resto**; y el cuadro que deja es igual a un redibujado entero (0 px distintos). Antes del arreglo: 49 px fuera.
