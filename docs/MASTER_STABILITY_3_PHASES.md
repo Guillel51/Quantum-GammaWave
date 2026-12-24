@@ -191,10 +191,65 @@ la fase 1 era imprecisa). Con 3 922 B de margen en `main` y 509 líneas nuevas e
 tarea de XIP de la fase 3 tiene nombre: bajar esas 509 líneas (o publicarlas en partes) a 1 926 B de menos, sin
 cambiar presupuestos.
 
+### Qué líneas de la rama cuestan esos bytes, medidas una por una
+
+El per-módulo de la rama no existe: sin enlace no hay `felucca.map`. Se midió al revés, con **corridas de sondeo**:
+cada rama `probe/*` es la rama con **un solo archivo** devuelto a `main`, y el `target build` dice cuánto baja el
+desborde. Los números de acá son de esas corridas, no de una estimación.
+
+| Sondeo | Archivo(s) de vuelta a `main` | Desborde de XIP |
+|---|---|---|
+| `s1` | `gfx.c` | en verde |
+| `s2` | `ui_draw.c` | en verde |
+| `s4` | `drumx_voice.c` | en verde |
+| `g1` | `crash_info.h` + `ui_dxb_crash.c` | 1 670 B (−256) |
+| `g3` | `gen_tables.c`, `lz4_tab.c`, `drumx_voice.c`, `voice.c`, `mod.c`, `params.c`, `menu_items.c` | 2 206 B (**+280**) |
+| `g2` | los seis de dibujo | no compila (`static_assert` del mezclador) |
+| `g4` | `core.h`, `main.c`, `storage.c`, `settings_persist.c`, `ui.c`, `ui_input.c` | no compila (`OBJ_CRASH` sin declarar) |
+
+Lectura: **`gfx.c`, `ui_draw.c` y `drumx_voice.c` llevan cada uno más de 1 926 B** del trabajo de la rama (devolver
+cualquiera de los tres al estado publicado alcanza para que enlace). La página de crasheo y `crash_info.h` llevan
+**256 B**. Y `main` **no** es más chico en el motor: devolver ese grupo **empeora** el desborde en 280 B.
+
+Lo que la rama no puede hacer es mezclarse de a mitades: `g2` y `g4` no compilan porque las dos mitades se llaman entre
+sí. Por eso la rama se recorta **por archivo completo**, no por bloque.
+
+Decisión tomada: `gfx.c` vuelve a la versión publicada (`aa6d04d5`) y `ui_draw.c` y `drumx_voice.c` se quedan, así la
+rama conserva sus llamadas de dibujo y las 12 voces. El trabajo de `gfx.c` que la rama traía queda en
+`probe/s1` para cuando se parta en un release aparte.
+
+### Los 300 B de la v3.5.54: no existían, los puso la herramienta
+
+Comparando dos herramientas, no dos builds. Para el **mismo** commit `caf034f0` (v3.5.53):
+
+- la compuerta de `target.yml` mide `XIP 580 384 of 584 306 B (3 922 free)`;
+- `resources.json` del mismo run mide `used 580 080, free 4 226`.
+
+Diferencia fija: **304 B** que una cuenta y la otra no. La comparación que hice (4 226 de `resources.json` de v3.5.53
+contra 3 926 de `resources.json` de v3.5.54) mezclaba commits distintos con la misma herramienta y estaba bien
+medida; lo que no vi entonces es que el número de la compuerta dice otra cosa. Con la compuerta, la serie real es:
+
+| Versión | commit | XIP image | libre | XIP code |
+|---|---|---|---|---|
+| v3.5.53 | `caf034f0` | 580 384 | 3 922 | 470 924 |
+| v3.5.54 | `c520bb63` | 580 380 | 3 926 | — |
+| v3.5.55 | `3765babb` | 580 432 | 3 874 | 470 936 |
+
+Así que la v3.5.54 **no costó 300 B: costó −4 B** (más chica que la .53). La v3.5.55 costó **+48 B**, y el ELF lo
+dice símbolo por símbolo: `.text` +36 B, `.boot_blob` +12 B, `.ram_text` −8 B. Dentro de `.text`, `crash_show`
+**+28 B** (el `case 0xFFFFFFFFu` que devuelve `"NO VECTOR"`: la cadena y la comparación) y el resto es el
+renombrado que hace LTO (`page_desc`, `gw_wraith_glyph`, ±16 B que se cancelan). Del otro lado, `fl_write` −6,
+`ota_erase` −6, `st_erase` −6, `fl_prog_ram` −4, `fl_erase4k_ram` −2: las 30 B que dejó libre sacar `took_us`.
+
+Conclusión: **no hay 300 B que recuperar**. Hay 48 B gastados a propósito en v3.5.55 para que el reporte dejara de
+mentir, y un desfasaje de 304 B entre dos instrumentos del mismo run, que conviene unificar (el número de la
+compuerta es el que el enlazador usa).
+
 ## 6. Pendientes que pasan a la fase 3
 
 1. **XIP**: el desborde de 1 926 B lo pone el trabajo propio de la rama (23 archivos, 509 líneas sobre `main`), no el
-   almacenamiento/OTA. Falta nombrar cuáles de esas líneas se quedan y cuáles se parten en un release aparte.
+   almacenamiento/OTA. Nombrado por sondeos: `gfx.c`, `ui_draw.c` y `drumx_voice.c` (cada uno > 1 926 B). `gfx.c` ya
+   volvió a la versión publicada en `aa6d04d5`; el trabajo de dibujo de esa rama espera partirse en un release aparte.
 2. **#113**: conseguir una captura nueva con el registro en flash y aplicar el paso 1 de arriba.
 3. **Consola por USB-MIDI**: sin ella no se puede volcar el registro desde una unidad que arranca pero no dibuja.
    Es la instrumentación que más falta para diagnosticar sin desarmar nada.
