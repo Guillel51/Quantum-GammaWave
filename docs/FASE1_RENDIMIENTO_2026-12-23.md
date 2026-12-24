@@ -94,7 +94,41 @@ que impide volver atrás**.
 - **No probado:** FM-1 física, WASM y ciclos reales. La tabla por motor es un conteo estático de
   instrucciones, no una medición de tiempo.
 
-## 5. Pendientes
+## 5. `voice + mod`: 22 B de vuelta, medidos en el build de destino
+
+El gate de módulos de `v3.5.54` estaba rojo con `voice + mod` en **15 422 / 15 400** (la fila EV de la pantalla
+de crash entró ahí por una copia que dejó el inliner). El tope no se movió y los bytes no se pasaron a otra
+ventana: se quitaron tres divides que la imagen pagaba por cada llamada.
+
+| cambio | función | antes | después |
+|---|---|---|---|
+| `VSLOT()` divide por `sizeof(voice_t)` = 104 → `(off * 316) >> 15` | `voice_start`, `trk_note_on`, `voice_defer` | 750 / 1 598 / 66 | 736 / 1 588 / 56 |
+| `trk_index()` y siete `(t - trk)` divididos por `sizeof(track_t)` = 2 008 → `trk_index(t) = (off * 17) >> 15` | `voice_window_grow`, `mod_tsrc`, `track_lfo_tick`, `trk_index` | 268 / 322 / 334 / 18 | 260 / 314 / 326 / 16 |
+| `vindex()` compara la dirección de la entrada, no el slot | — | — | −2 B (en `voice_start`, incluido arriba) |
+| `tf_run()` carga `V(t, i)` una vez, no seis | — | — | 0 B (el compilador ya lo hacía) |
+
+Los dos factores son exactos, no aproximaciones: la diferencia de punteros es siempre un múltiplo del tamaño
+del elemento, y un script comprobó cada múltiplo — `(off * 316) >> 15 == off / 104` para 0..63 slots,
+`(off * 17) >> 15 == off / 2 008` para 0..15 pistas. El índice que lee el llamador es el mismo número que leía
+antes, y ninguna de estas funciones corre por muestra.
+
+Medición (run `51476561230`, `target build`, ELF AC791N del artefacto):
+
+```
+voice + mod              15364 / 15400 B    +36  ok
+core + unattributed      60226 /  60400 B   +174  ok
+graph (the pages)       116994 / 117000 B     +6  ok
+XIP   image  580456 B de 584306 (3850 free)
+```
+
+La imagen baja de 580 520 a 580 456 B. `pow2_div` verde en las dos comprobaciones: 76 divides por potencia
+de dos y 14 divides dentro de bucles de los caminos de audio (los mismos 14, ninguno nuevo).
+
+**No probado aquí:** el audio no se escuchó ni se renderizó en este host. Lo que sostiene "el sonido no
+cambia" es que los índices son idénticos por enumeración exhaustiva y que no se tocó ninguna ruta por muestra;
+la prueba de los renders dorados es `host tests`, despachada para este commit.
+
+## 6. Pendientes
 
 - Los diez motores ya no tienen divides en bucles; el siguiente paso con sentido es **contar ciclos en la
   unidad** (no disponible aquí) y no seguir recortando instrucciones a ciegas.
