@@ -198,7 +198,40 @@ Medido en el build de destino (run `51497916404`): `graph (the pages)` **116 998
 imagen 580 480 B, y los dos guards de divides en verde. Las seis filas de la página 2 quedan dentro del panel
 y sin pisarse en los tres registros que dibuja `--crash2`.
 
-## 9. Pendientes
+## 9. DRUM_PATH: 1 000 -> 973 instrucciones ponderadas (2026-12-24)
+
+El lazo por muestra del camino de batería tenía trabajo repetido, no un divide de más.
+
+- **FOLD plegaba tres veces y la tercera no servía.** La función `f(v) = v > 16384 ? 32768 - v : v < -16384 ?
+  -32768 - v : v` es impar, es la identidad dentro de ±16384, y `f(f(v))` siempre cae dentro de esa banda. Por
+  eso `f(f(f(v))) == f(f(v))`: el tercer paso era trabajo muerto dentro de un lazo anidado dentro del lazo por
+  muestra, que el medidor pesa doble.
+- **`f(f(v))` es un triángulo de período 65 536**, así que se calcula sin lazo: se toma `|v|`, se enmascara al
+  período y se refleja una vez.
+- **El paso a frecuencia completa ya no pregunta por muestra.** `i ? y[i - 1] : v->hl` tenía la misma
+  respuesta para n − 1 muestras; la muestra 0 se saca del lazo. Se saca **después**, no antes: sacarla primero
+  cambiaba el sonido (el test de PITCH leyó 26 donde el lazo lee 24) porque esa línea pisa `y[0]`, que el lazo
+  todavía lee como muestra anterior de i = 1. Está anotado en el código.
+
+Medición, clase AC791N estática sobre el ELF de `10df92e7` (run `51503898502`):
+
+| línea | antes | después |
+|---|---|---|
+| `dx_run` | 427 | **400** |
+| `DRUM_PATH` | 1 001 | **973** |
+| instrucciones de `dx_run` | 1 104 | 1 103 |
+| instrucciones en lazos | 395 | 392 |
+
+Lo que se comprobó, y con qué clase:
+
+- la forma cerrada es igual al lazo para los 163 841 valores que el `clamp` puede producir y 200 000 al azar
+  (**aritmética en host**);
+- las ocho comprobaciones de `tests/drumx_test` pasan en host x86-64, incluida **FOLD: cada sonido otro, nunca
+  a fondo de escala**;
+- **25 renders de demostración (5,5 MB) son idénticos byte a byte antes y después**, con FOLD 0 y con FOLD 127
+  (**audio renderizado en host x86-64**, no la unidad).
+
+## 10. Pendientes
 
 - Los diez motores ya no tienen divides en bucles; el siguiente paso con sentido es **contar ciclos en la
   unidad** (no disponible aquí) y no seguir recortando instrucciones a ciegas.

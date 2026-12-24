@@ -6,6 +6,10 @@
 # callee's loops are the callee's line), and says nothing about cycles, memory or the device.
 # DRUM_PATH is the sum of the DRUM path's lines below: exactly as tight as its parts, plus the
 # guard that they cannot each sit at +9 % while the path grows.
+# (2026-12-24) DRUM_PATH 1001 -> 973 and dx_run 427 -> 400, both measured on the AC791N build of commit
+# 10df92e7 (run 51503898502): FOLD's third pass was dead work inside a nested loop, and the upsample step
+# no longer asks a question per sample. The lines are lower because the code is smaller, not because a
+# limit moved; the same commit's DRUM renders are byte-identical (tests/drumx_test, 25 files, FOLD 0 and 127).
 # These are the numbers of the -Oz profile (tools/build.py CFLAGS) with the always_inline audio
 # helpers (dsp.c, pitch_inc): the whole table was compared against -Os before the switch, so a
 # later move back or forward is measured, not assumed. dx_run is the one line that grew (+4 %,
@@ -80,7 +84,7 @@ fm6_done 32
 # -tail-dup-size=0, tools/build.py): el inliner decide distinto y la deteccion de bucles del medidor lo lee como
 # costo. drumx_voice.c no cambio una linea desde v3.3.39 (git diff vacio). Se anota el numero real del build y se
 # deja el aviso para la fase que vuelva a medir los flags.
-dx_run 427
+dx_run 400
 dx_layer 91
 dx_run_sn 275
 drum_out 17
@@ -111,7 +115,7 @@ rev_room_mod 0
 rev_room_mod_soft 0
 rev_spring 127
 mc_split 98
-DRUM_PATH 1001
+DRUM_PATH 973
 BLOCK_PATH 8305
 FM6_PATH 400
 
