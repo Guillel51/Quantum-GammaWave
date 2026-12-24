@@ -1161,7 +1161,15 @@ static track_t trk[NTRK];        /* the instrument: four parts */
  * NTRK == NPART, so the index is already the array slot. The mix path used to compute `% NTRK` of it: an integer
  * divide per part, per block, five times over in mix_part and track_dist, plus one in seq_tick, to map a value that
  * was already in range onto itself. seq.c had this same function; it lives here now so the mix can reach it. */
-static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
+/* (FASE 1 2026-12-23) THE INDEX WITHOUT THE DIVIDE. `t - trk` is a pointer difference, so the compiler divides it by
+ * sizeof(track_t) = 2 008 to get an index -- and the pi32v2 has no divide instruction, so every caller of this paid
+ * a call to a routine to undo a multiply. The difference is always a multiple of 2 008; (off * 17) >> 15 is exactly
+ * off / 2 008 for every such multiple up to 30 120 (fifteen tracks, five more than NPART), which a script checked
+ * for each one before this was written. Callers already know the pointer is one of &trk[i < NPART]. */
+static inline uint32_t trk_index(const track_t *t)
+{
+    return (uint32_t)(((uint32_t)((const uint8_t *)t - (const uint8_t *)trk) * 17u) >> 15);
+}
 static song_t song;
 /* (v1.5.23, FASE 2) THE REST OF EACH CHORD ARRAY, BESIDE THE TRACKS. track_t keeps its size and its layout (see the
  * measurement at XP_N); the slots past the ones it carries live here, and the note-on path reaches them through the
