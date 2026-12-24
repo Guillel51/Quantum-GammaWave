@@ -224,8 +224,8 @@ static void crash_page2(const fm1_crash_t *c)
          * writes an int32, so a run of 2^31 ms or more came out as a minus sign and a wrong number -- found by
          * `ui_render --crash2`, which draws this row with the widest value the record can hold. Above that it prints
          * the same word in hex instead of a sign that is not there; the console prints the same number. */
-        d = c->uptime_ms > 0x7FFFFFFFu ? apx(d, c->uptime_ms) : api(d, (int32_t)c->uptime_ms);
-        ap(d, " ms");
+        d = af(d, "", c->uptime_ms, c->uptime_ms > 0x7FFFFFFFu ? CR_HEX : CR_DEC);
+        ap(d, " ms");   /* one writer, two kinds: the row costs one call instead of two inlined ones */
         crl(b);
     }
 }
