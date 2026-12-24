@@ -53,7 +53,15 @@ TABLES = [("FM6_ROMBANK", "LZ4_FM6"),
           # window had then; v3.3.24's DM_PAT move left 17 664 B there, so the copy fits with 8 744 to spare over
           # the 4 096 floor, and the face gives 432 B of XIP back. Appended LAST so every blob before it keeps the
           # offset it already had in LZ4_TAB_BLOB.
-          ("AF_S_DATA", "LZ4_AFS")]
+          ("AF_S_DATA", "LZ4_AFS"),
+          # (DIETA XIP 2026-12-24) THE GENERATOR'S TWO POINTER-FREE TABLES. FASE 8 gave the genre rows and the role
+          # recipes 16-bit offsets instead of pointers, which made them pure bytes and packable; before that a
+          # relocation in either one forbade it. GENRE's 2 352 B are expanded into .lowbuf (3 624 B free over its
+          # 1 024 floor) and RECIPE's 1 044 B into the pool (9 312 free over its 8 KiB floor). RECIPE_W is NOT
+          # here: its 596 B would need a fourth buffer and no window has 596 B left over a floor, so it stays in
+          # XIP. Appended LAST so every blob before them keeps its offset in LZ4_TAB_BLOB, and lz4_tab.c holds
+          # the chain to the blob with a _Static_assert.
+          ("GENRE_SRC", "LZ4_GN"), ("RECIPE_SRC", "LZ4_RP")]
 
 
 def sections(obj):

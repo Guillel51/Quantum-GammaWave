@@ -495,7 +495,7 @@ static const char RECIPE_W[] =
     "PULSE LD\0""GLASS KEYS\0""RING KEYS\0""SOFT KEYS\0""DARK PAD\0""ASH CLOUD\0""GEIGER HISS\0"
     "SEA\0""TAPE AIR\0""HISS PAD\0""CRACKLE\0""HOOVER\0""RAVE\0""HARP\0""WOOD\0""SINE KEY\0";
 #define recipe_word(r, k) ((r)->w[k] ? RECIPE_W + (r)->w[k] : (const char *)0)
-static const grecipe_t RECIPE[SR_N] = {
+static const grecipe_t RECIPE_SRC[SR_N] = {
     [SR_SUB]      = {{EG_A, EG_A, EG_LO}, {1, 11, 20}, {0, 1}, {55, 75}, {90, 120}, {15, 35}, 0, {30, 48}, {0, 10}, {0, 10}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, 0, V_LEGATO},
     [SR_ACID]     = {{EG_A, EG_A, EG_PH}, {29, 34, 44}, {0, 2}, {38, 60}, {0, 30}, {20, 40}, 0, {40, 64}, {55, 90}, {40, 62}, {0, 0}, {0, 0}, {12, 36}, {0, 0}, 30, V_LEGATO},
     [SR_REESE]    = {{EG_A, EG_A, EG_PH}, {53, 64, 70}, {2, 8}, {70, 90}, {100, 120}, {30, 45}, 0, {40, 62}, {15, 35}, {0, 10}, {0, 0}, {0, 0}, {10, 30}, {20, 40}, 20, V_LEGATO},
@@ -547,6 +547,20 @@ static const uint8_t DM_ALT[DM_NONE][2] = {
     [DM_TRAP_ATL] = {DM_TRAP_ATL, DM_TRAP}, [DM_UK_DRILL] = {DM_UK_DRILL, DM_UK_DRILL},
     [DM_PHONK] = {DM_PHONK, DM_TRAP_ATL}, [DM_RAGE] = {DM_RAGE, DM_TRAP_ATL},
 };
+/* (DIETA XIP 2026-12-24) THE THIRTY RECIPES AND THEIR WORDS LIVE PACKED, exactly like the genre rows below.
+ * grecipe_t holds no pointer since FASE 8 replaced them with 16-bit offsets into RECIPE_W, so both tables are
+ * pure bytes and LZ4 gives XIP back: RECIPE_SRC and RECIPE_W_SRC are the compiler's own copies, the packer reads
+ * them, and --gc-sections drops them from the image because nothing takes their address once the lengths are in
+ * the header. RECIPE_B is expanded into the pool by lz4_tables_init() at boot (lz4_tab.c), so recipe_word() and
+ * &RECIPE[i] keep working. RECIPE_W stays in XIP: its 596 B would need a fourth buffer and no window has that
+ * much left over a floor. A build without the packed header (this host, which has no pi32v2 compiler) keeps the
+ * tables themselves: same behaviour, no blob to decode. */
+#if !defined(QG_PRESET_SOURCE) && defined(LZ4_RP_LEN) && LZ4_RP_LEN
+extern uint8_t RECIPE_B[];
+static const grecipe_t *const RECIPE = (const grecipe_t *)(const void *)RECIPE_B;
+#else
+static const grecipe_t *const RECIPE = RECIPE_SRC;
+#endif
 static const uint8_t CS_ALT[CS_TRANCE + 1][2] = {
     [CS_HOLD] = {CS_SWELL, CS_PULSE}, [CS_SWELL] = {CS_HOLD, CS_PULSE}, [CS_STAB] = {CS_PULSE, CS_DUB}, [CS_PULSE] = {CS_STAB, CS_HOLD},
     [CS_DUB] = {CS_STAB, CS_SPARSE}, [CS_SKANK] = {CS_DUB, CS_STAB}, [CS_COMP] = {CS_STAB, CS_BROKEN}, [CS_POWER] = {CS_PULSE, CS_HOLD},
@@ -570,6 +584,14 @@ static const char *const GEN_NEVER[] = {"ARCADE", "BYTEBEAT", "GOSPEL", "ROCK DR
 enum { FM_LOOP, FM_PARTS, FM_CLUB, FM_ARC };            /* one loop; A B A C; intro build drop break; a slow arc */
 
 /* -------------------------------------------------------------------------------------------------- genres --- */
+/* (DIETA XIP 2026-12-24) THE PACKED TABLES' LENGTHS. gen_lz4_tables.py packs this file's GENRE, RECIPE and
+ * RECIPE_W from the compiler's own bytes when the packing pass runs, and writes build/gen/lz4_tables.h with
+ * LZ4_GN_LEN / LZ4_RP_LEN / LZ4_RW_LEN -- 0 when this configuration does not compile them. The header is not in
+ * the packing pass's include path (the pass produces it), so that pass always keeps the tables themselves, which
+ * is exactly what the packer is reading. A build without the header (this host's harness) keeps them too. */
+#if !defined(QG_PRESET_SOURCE)
+#include "lz4_tables.h"
+#endif
 #define SC_BLUE 12u                                     /* (the other scales: song_dice.c) */
 typedef struct {
     uint16_t name;                                      /* offset in GENRE_N, 0 none */
@@ -600,7 +622,7 @@ static const char GENRE_N[] =
     "DRUM & BASS\0""DUB\0""STEPPERS\0""JAZZ\0""BOSSA\0""AFROBEAT\0""AMBIENT\0""NEO CLASSIC\0"
     "IMPRESSION\0""SOUNDTRACK\0""IDM\0""BROKEN\0";
 #define genre_name(g) (GENRE_N + (g)->name)
-static const ggenre_t GENRE[] = {
+static const ggenre_t GENRE_SRC[] = {
     /* ---- signature Pocket GammaWave / Wraith & Trap / Drill genres */
     {1, 118, 134, 4, {SC_MIN, SC_PHRY, SC_HARM, SC_DOR}, DM_EBM, 100, KIT_INDUS, 1, HC_MACHINE, FL_ROLL, 0,
      {BA_SYNTHW, BA_NITZER1, BA_ACID}, 33, KM_DOUBLE, 50, {PR_ONE, PR_I_VI, PR_MINOR4}, 2, CS_HOLD, VM_RICH,
@@ -808,4 +830,17 @@ static const ggenre_t GENRE[] = {
      {AP_WALK, AP_BROKEN}, LD_MOTIF, AMT(80, 85, 60, 30, 45), {KIT_SOFT, SR_FMBASS, SR_EP, SR_KEYS, SR_VOXLEAD}, SR_TEXTURE,
      4, 4, 65, 0, FM_PARTS, 50},
 };
-#define NGENRE (sizeof GENRE / sizeof GENRE[0])
+/* (DIETA XIP 2026-12-24) THE GENRE ROWS LIVE PACKED. 49 rows of 48 B, no pointer in the struct (the name is a
+ * 16-bit offset into GENRE_N), so LZ4 takes it: 2 352 B of XIP for the blob plus 2 352 B of .lowbuf, which has
+ * 3 624 free over its 1 024 floor. lz4_tables_init() expands it at boot, before gen.c can read a row, so
+ * &GENRE[gs.gi] and genre_name() are unchanged.
+ *
+ * RECIPE and RECIPE_W are packed for the same reason and stay bound to the role they had: RECIPE_SRC and
+ * RECIPE_W_SRC are referenced by the packer's object only (see above). */
+#if !defined(QG_PRESET_SOURCE) && defined(LZ4_GN_LEN) && LZ4_GN_LEN
+extern uint8_t GENRE_B[];
+static const ggenre_t *const GENRE = (const ggenre_t *)(const void *)GENRE_B;
+#else
+static const ggenre_t *const GENRE = GENRE_SRC;
+#endif
+#define NGENRE (sizeof GENRE_SRC / sizeof GENRE_SRC[0])

@@ -32,6 +32,19 @@ void lz4_tables_need(void) { }          /* (FASE 7) the packing pass has the tab
 #define LZ4_TAB_C 1
 
 #include "lz4_tables.h"
+/* (DIETA XIP 2026-12-24) A HEADER THAT DOES NOT KNOW THESE THREE YET MEANS "NOT PACKED": 0 B. build/gen is not
+ * committed, so a tree whose generated header predates the table (this host's harness, which has no pi32v2
+ * compiler to write a new one) would otherwise fail to compile. 0 here keeps the table itself in the image (see
+ * gen_tables.c) and lz4_tables_init() skips its expansion, which is the same contract FELUCCA_FLASH=0 uses. A
+ * target build always runs the packer and gets the real lengths. */
+#ifndef LZ4_GN_LEN
+#define LZ4_GN_LEN 0
+#define LZ4_GN_CLEN 0
+#endif
+#ifndef LZ4_RP_LEN
+#define LZ4_RP_LEN 0
+#define LZ4_RP_CLEN 0
+#endif
 #include "preset_names.h"                           /* (v2.40.0) PN_ALPHA, PN_PACK, PN_CODES, PN_SLOT */
 
 /* (v2.40.0) the names, decoded on demand: no buffer, only the ring pn_name() hands out of */
@@ -128,6 +141,21 @@ uint8_t DSTYLE_B[LZ4_DS_LEN ? LZ4_DS_LEN : 1] __attribute__((section(".lowbuf"))
  * pass compiles the bytes, the glyph decoder calls lz4_tables_need() before it reads a cell, and the boot
  * expansion runs in voices_boot(). */
 uint8_t AF_S_DATA_B[LZ4_AFS_LEN ? LZ4_AFS_LEN : 1];
+/* (DIETA XIP 2026-12-24) THE GENERATOR'S THREE TABLES, OUT OF XIP. GENRE (49 rows of 48 B), RECIPE (30 role
+ * recipes) and RECIPE_W (their words' text) are pure bytes since FASE 8 replaced their pointers with 16-bit
+ * offsets, so LZ4 can copy them back at boot. The destinations are chosen by what each window has over its
+ * floor, measured in the linked ELF: LOWBUF kept 3 624 B above 1 024, so GENRE's 2 352 B go there (1 272 left);
+ * the pool kept 9 312 above its 8 KiB floor, so RECIPE's 1 044 B go there (76 left). .data+.bss keeps 4 212 above
+ * its 4 096 floor, which is not enough for RECIPE_W's 596 B, so that table stays in XIP. Both are read by gen.c's
+ * main-loop screens, never by the audio ISR, and lz4_tables_init() fills them in voices_boot() before any read. */
+uint8_t GENRE_B[LZ4_GN_LEN ? LZ4_GN_LEN : 1] __attribute__((section(".lowbuf")));
+uint8_t RECIPE_B[LZ4_RP_LEN ? LZ4_RP_LEN : 1] __attribute__((section(".pool"), aligned(4)));
+/* the blob's offsets, in the order gen_lz4_tables.py concatenates them: every table before one keeps the offset
+ * it already had, so only these three are new */
+#define LZ4_OFF_GN (LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN + LZ4_AI12_CLEN + LZ4_AI16_CLEN \
+                    + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN + LZ4_AFS_CLEN)
+#define LZ4_OFF_RP (LZ4_OFF_GN + LZ4_GN_CLEN)
+_Static_assert(LZ4_OFF_RP + LZ4_RP_CLEN == LZ4_BLOB_LEN, "every blob in the table is in the offsets");
 
 static uint8_t lz4_tab_done;
 
@@ -236,6 +264,11 @@ void lz4_tables_init(void)
     if (LZ4_AFS_CLEN)                                 /* (v3.3.25) the 26 px face, last in the blob */
         lz4_expand(AF_S_DATA_B, LZ4_TAB_BLOB + LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN
                    + LZ4_AI12_CLEN + LZ4_AI16_CLEN + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN, LZ4_AFS_CLEN);
+    /* (DIETA XIP 2026-12-24) the generator's three, appended after the face so nothing above moves */
+    if (LZ4_GN_CLEN)
+        lz4_expand(GENRE_B, LZ4_TAB_BLOB + LZ4_OFF_GN, LZ4_GN_CLEN);
+    if (LZ4_RP_CLEN)
+        lz4_expand(RECIPE_B, LZ4_TAB_BLOB + LZ4_OFF_RP, LZ4_RP_CLEN);
 }
 
 #endif
