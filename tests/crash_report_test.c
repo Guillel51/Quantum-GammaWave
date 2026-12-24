@@ -100,6 +100,31 @@ int main(void)
     eq_s("reset soft", cr_reset_name(CR_RST_SOFT), "SOFT");
     eq_s("reset power", cr_reset_name(CR_RST_POWER), "POWER-ON");
     eq_s("reset none", cr_reset_name(0u), "?");
+    eq_s("reset vddio", cr_reset_name(CR_RST_VDDIO), "VDDIO LOW");
+    eq_s("reset vcm", cr_reset_name(CR_RST_VCM), "VCM");
+    eq_s("reset 1v2", cr_reset_name(CR_RST_1V2), "1V2");
+    eq_s("reset long press", cr_reset_name(CR_RST_LONG), "LONG PRESS");
+
+    /* (FASE 1/10 2026-12-24) WHICH RESETS SHOW A PAGE, WHICH ONE DECIDES. cr_stopped is the test that turned a
+     * silent reboot into a report: before v3.6.1 only the watchdog reopened the page, so a rail that sagged
+     * (VDDIO, VCM, 1V2) rebooted the unit with nothing on the panel. The mask had no test of its own: a bit added
+     * to CR_RST_STOP by mistake would make the owner's power-on and long-press reset open a crash page, and a bit
+     * left out would bring the silent reboot back. The two owner resets and SOFT are checked in the same place so
+     * the mask cannot grow over them. */
+    eq_u("a hang shows the page", (unsigned)cr_stopped(CR_RST_WDT), 1u);
+    eq_u("a VDDIO dip shows it", (unsigned)cr_stopped(CR_RST_VDDIO), 1u);
+    eq_u("a VCM dip shows it", (unsigned)cr_stopped(CR_RST_VCM), 1u);
+    eq_u("a 1V2 dip shows it", (unsigned)cr_stopped(CR_RST_1V2), 1u);
+    eq_u("all four together show it",
+          (unsigned)cr_stopped(CR_RST_WDT | CR_RST_VDDIO | CR_RST_VCM | CR_RST_1V2), 1u);
+    eq_u("a power-on does not", (unsigned)cr_stopped(CR_RST_POWER), 0u);
+    eq_u("our own reset does not", (unsigned)cr_stopped(CR_RST_SOFT), 0u);
+    eq_u("a long press does not", (unsigned)cr_stopped(CR_RST_LONG), 0u);
+    eq_u("no bits at all does not", (unsigned)cr_stopped(0u), 0u);
+    eq_u("the mask is exactly the four rails and the hang",
+          (unsigned)CR_RST_STOP, (unsigned)(CR_RST_WDT | CR_RST_VDDIO | CR_RST_VCM | CR_RST_1V2));
+    eq_u("the mask leaves the owner's three out",
+          (unsigned)(CR_RST_STOP & (CR_RST_POWER | CR_RST_SOFT | CR_RST_LONG)), 0u);
 
     /* --- the six words, in the order they are printed --- */
     c = rec(0x11u, 0x33u, 0x44u, 0u);
