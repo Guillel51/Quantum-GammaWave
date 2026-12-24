@@ -235,15 +235,14 @@ static void crash_page2(const fm1_crash_t *c)
          * the row the breadcrumbs already needed and the UP row is gone. Same ring and same reader as the console's
          * `evt=`/`evtlast=` line (console.c), read live when it has something and from .noinit after a reset, so the
          * photo and the log still answer with the same four words. PSR stays in the record for the console. */
-        b[0] = 'E'; b[1] = 'V'; b[2] = ' ';          /* three stores, not a call to ap() and a 6-byte literal */
-        d = b + 3;
+        d = ap(b, "EV ");
         d = cr_evt_line(d, dbg_evt_n ? dbg_evt_ring : dbg_evt_past, dbg_evt_n ? dbg_evt_n : dbg_evt_last_n());
         /* (FASE 1 2026-12-24) A RUN PAST 24.8 DAYS IS NOT NEGATIVE. uptime_ms is a uint32 in milliseconds and api()
          * writes an int32, so a run of 2^31 ms or more came out as a minus sign and a wrong number -- found by
          * `ui_render --crash2`, which draws this row with the widest value the record can hold. Above that it prints
          * the same word in hex instead of a sign that is not there; the console prints the same number. */
         d = af(d, "", c->uptime_ms, c->uptime_ms > 0x7FFFFFFFu ? CR_HEX : CR_DEC);
-        *d++ = ' '; *d++ = 'm'; *d++ = 's'; *d = 0;  /* the unit, three stores and the terminator, not a call */
+        ap(d, " ms");   /* one writer, two kinds: the row costs one call instead of two inlined ones */
         crl(b);
     }
 }
