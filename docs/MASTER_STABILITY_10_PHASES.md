@@ -159,8 +159,12 @@ Se despachó el build de destino sobre `main` para saber si el árbol viejo se p
 | imagen | 580 384 B de 584 306 (**3 922 B libres**) | — |
 | enlace | **verde**, con paquete `610571 B` | rojo: `region 'XIP' overflowed by 1926 bytes` |
 
-Es decir: los 124 commits de la rama costaron **5 848 B** de XIP sobre `main` (3 922 + 1 926). `main` también
-está rojo en `host tests`, y por una sola cosa: la lista de píxeles (`51601375435`, el resto de la corrida pasó).
+Es decir: los 124 commits de la rama costaron **5 848 B** de XIP sobre `main` (3 922 + 1 926).
+
+**`main` queda verde en los tres gates.** En `a513f729`: `host tests` **success** (corrida `51615066481`, la lista
+de píxeles del runner hizo pasar el único control que estaba rojo), `target build` **success** y `coherence`
+**success**. `release package` quedó en cola al cerrar la fase. Eso deja una base compilable y verificable para la
+fase 2 — la rama, en cambio, no enlaza todavía.
 
 ### Inventario de recursos (para la fase 2)
 
