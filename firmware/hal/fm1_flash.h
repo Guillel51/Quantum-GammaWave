@@ -129,6 +129,23 @@ RAMINL void fl_wren(void) { fl_cs(0); fl_tx(0x06); fl_cs(1); }
  * body -- the cost is a call in a path that waits on SPI either way, and the saving is .ram_text the window can
  * give back as reach (`RAMTEXT` origin up, app.ld), which is the budget that has blocked this release. Both
  * still run from RAM: the SFC is off inside them, so no byte of either may live in XIP. */
+/* ---- the marks: raised where XIP goes off, lowered where it comes back ----
+ * (FASE CRASH 4/1 2026-12-24) THE MARK WAS IN THE CALLERS, AND THE CALLERS ARE NOT THE WINDOW. v3.5.56 raised
+ * `FM1_CR_INFLASH` in fl_erase4k/fl_read/fl_write before the RAM call and lowered it after: four stores per entry
+ * point, three copies, and a bug -- `FL_MARK_OFF` cleared the bit whether or not this call raised it, so a flash call
+ * that ran inside another one erased the outer call's evidence. XIP is off between two instructions, `SFC_CON = 0` in
+ * fl_enter and `SFC_CON = s->sfc_con` in fl_exit, so the mark lives there, once, and the nesting rule is the window's
+ * own: only the call that found XIP on clears it. */
+#ifndef FM1_CR_INFLASH
+/* The update loader compiles this header without the crash record (it keeps none): the marks are still counted, and
+ * nothing reads them there. static so the two never collide in one translation unit. */
+#define FM1_CR_INFLASH 0x10u
+#define FM1_CR_IROFF   0x20u
+static uint8_t fm1_cr_marks;
+#endif
+#define FL_MARK_ON(m)  (fm1_cr_marks |= (uint8_t)(m))
+#define FL_MARK_OFF(m) (fm1_cr_marks &= (uint8_t)~(uint8_t)(m))
+
 RAMFN int fl_enter(fl_saved_t *s)
 {
     uint32_t mode;
@@ -153,6 +170,7 @@ RAMFN int fl_enter(fl_saved_t *s)
     fl_csync();
     if (fl_sfc_idle_to(1000000u)) return -4;      /* SFC busy: leave XIP alone */
     SFC_CON = 0;                                  /* XIP OFF from here on */
+    FL_MARK_ON(FM1_CR_INFLASH);                   /* (FASE CRASH 4/1) the window is open, and now it says so */
     IOMAP_CON0 &= ~0x20u;                         /* pins -> SPI0 / GPIO */
     SPI0_CON = 0;
     SPI0_CON = 0x1029u;                           /* SDK default */
@@ -166,6 +184,8 @@ RAMFN void fl_exit(const fl_saved_t *s)
     fl_csync();
     if (fl_sfc_idle_to(1000000u)) fl_io_err = 1;  /* still restore XIP: leave the CPU runnable */
     SFC_CON = s->sfc_con;                         /* XIP back on */
+    if (s->sfc_con)                               /* this call owned the window: a nested one did not open it */
+        FL_MARK_OFF(FM1_CR_INFLASH);
     fl_csync();
 }
 RAMINL void fl_inval(uint32_t off, uint32_t len)
@@ -309,31 +329,20 @@ static inline void irq_restore(uint32_t f)
 }
 #endif
 
-/* (FASE CRASH 3/3 2026-12-24) THE MARKS, SET WHERE THE WINDOW IS AND WHERE THE MASK IS. Each entry point below
- * raises the bit that says what it is doing and lowers it when the call returns. A call that hangs leaves the bit up,
- * and the boot copies it into the crash record. Two stores per call, in XIP: the RAM window (1 032 B of reserve) does
- * not pay for this, and nothing runs these stores until a flash call actually happens. */
-#ifndef FM1_CR_INFLASH
-/* The update loader compiles this header without the crash record (it keeps none): the marks are still counted, and
- * nothing reads them there. static so the two never collide in one translation unit. */
-#define FM1_CR_INFLASH 0x10u
-#define FM1_CR_IROFF   0x20u
-static uint8_t fm1_cr_marks;
-#endif
-#define FL_MARK_ON(m)  (fm1_cr_marks |= (uint8_t)(m))
-#define FL_MARK_OFF(m) (fm1_cr_marks &= (uint8_t)~(uint8_t)(m))
-
+/* (FASE CRASH 4/1 2026-12-24) THE MASK'S MARK, AND ONLY THE MASK'S. The window raises `FM1_CR_INFLASH` inside
+ * fl_enter/fl_exit now; what these three entry points add is the second fact the record needs -- interrupts masked --
+ * and they put back the byte they found instead of clearing it, so a call that runs inside another one cannot erase
+ * the outer call's evidence. Two stores per operation, in XIP, and nothing runs them until a flash call happens. */
 static int fl_erase4k(uint32_t off)
 {
     uint32_t f;
+    uint8_t m0 = fm1_cr_marks;
     int rc;
-    FL_MARK_ON(FM1_CR_INFLASH);
     f = irq_save();
     FL_MARK_ON(FM1_CR_IROFF);
     rc = FL_FAR(fl_erase4k_ram)(off);
     irq_restore(f);
-    FL_MARK_OFF(FM1_CR_IROFF);
-    FL_MARK_OFF(FM1_CR_INFLASH);
+    fm1_cr_marks = m0;
     return rc;
 }
 /* A read, marked the same way, so the class of bug #113 (a flash read inside a draw frame) can be told from a hang in
@@ -341,14 +350,13 @@ static int fl_erase4k(uint32_t off)
 static int fl_read(uint32_t off, void *p, uint32_t n)
 {
     uint32_t f;
+    uint8_t m0 = fm1_cr_marks;
     int rc;
-    FL_MARK_ON(FM1_CR_INFLASH);
     f = irq_save();
     FL_MARK_ON(FM1_CR_IROFF);
     rc = FL_FAR(fl_read_ram)(off, (uint8_t *)p, n);
     irq_restore(f);
-    FL_MARK_OFF(FM1_CR_IROFF);
-    FL_MARK_OFF(FM1_CR_INFLASH);
+    fm1_cr_marks = m0;
     return rc;
 }
 
@@ -358,14 +366,13 @@ static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
         uint32_t chunk = 256u - (off & 0xFFu);
         int rc;
         uint32_t f;
+        uint8_t m0 = fm1_cr_marks;
         if (chunk > n) chunk = n;
-        FL_MARK_ON(FM1_CR_INFLASH);
         f = irq_save();
         FL_MARK_ON(FM1_CR_IROFF);
         rc = FL_FAR(fl_prog_ram)(off, src_ram, chunk);
         irq_restore(f);
-        FL_MARK_OFF(FM1_CR_IROFF);
-        FL_MARK_OFF(FM1_CR_INFLASH);
+        fm1_cr_marks = m0;
         if (rc) return rc;
         off += chunk; src_ram += chunk; n -= chunk;
     }
