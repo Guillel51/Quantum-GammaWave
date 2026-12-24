@@ -239,21 +239,11 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
 #include "../firmware/src/ui_layer.c"
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
-/* (v3.5.43) THE RECORD'S FLAGS' TEXT, FOR THE HOST. On the unit it is main.c's fm1_crash_flag_text (the page calls it and
- * `graph (the pages)` does not carry the chain), and this test links no main.c. The words are the same ones the firmware
- * returns, so a fixture that sets a flag draws what a unit would: tests/crash_stability_test.py fails if the two lists
- * drift apart. */
-const char *fm1_crash_flag_text(uint32_t nested);
-const char *fm1_crash_flag_text(uint32_t nested)
-{
-    if (nested & FM1_CR_USP_SUP)
-        return (nested & FM1_CR_NESTED) ? " 2ND SP^" : " SP^";
-    if (nested & FM1_CR_USP)
-        return (nested & FM1_CR_NESTED) ? " 2ND SP!" : " SP!";
-    if (nested & FM1_CR_NESTED)
-        return " 2ND";
-    return (nested & FM1_CR_FULL) ? "" : " PART";
-}
+/* (FASE 2/2 2026-12-24) NO STUB FOR THE FLAGS' TEXT ANY MORE. v3.5.43 spelled these words out here because the
+ * function lived in main.c and this test links no main.c; it moved into the page file (ui_dxb_crash.c, included two
+ * lines down) and the stub became a redefinition -- which nothing saw while the AC791N check was failing first on
+ * the 4 B of RAM code. The words are the same ones the page returns, and tests/crash_stability_test.py still fails
+ * if they drift. */
 
 #include "../firmware/src/ui_dxb_crash.c"   /* (FASE 3 2026-12-22) the red screen: its page, so the render sweep
                                       * can photograph it with a synthetic record (ui_render S_CRASH) */
