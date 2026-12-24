@@ -59,7 +59,11 @@ static void con_dec(int32_t v)
         con_putc(b[--n]);
 }
 
-static void con_kv(const char *k, int32_t v)            /* "key value\r\n" */
+/* (FASE CRASH 4/1 2026-12-24) "key value" AND "key 0xhex" ARE WRITERS, NOT MACROS. At -Oz the compiler inlined
+ * both into every caller; con_crash alone has ten of the hex one, and the ten copies were XIP bytes in
+ * `core + unattributed`, the module the gate reports over its cap. One body and a call from each site: the console is
+ * typed by a human, so a call costs nothing it can feel. */
+static void __attribute__((noinline)) con_kv(const char *k, int32_t v)            /* "key value\r\n" */
 {
     con_puts(k);
     con_putc(' ');
@@ -67,7 +71,7 @@ static void con_kv(const char *k, int32_t v)            /* "key value\r\n" */
     con_puts("\r\n");
 }
 
-static void con_kx(const char *k, uint32_t v)
+static void __attribute__((noinline)) con_kx(const char *k, uint32_t v)
 {
     con_puts(k);
     con_puts(" 0x");

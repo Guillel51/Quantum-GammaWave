@@ -191,11 +191,24 @@ def main():
     if "fm1_cr_marks = 0;" not in main_c or "fm1_cr_marks & FM1_CR_MARKS" not in main_c:
         print("crash stability: the boot no longer takes the marks before it clears them")
         bad += 1
+    # (FASE CRASH 4/1 2026-12-24) THE WINDOW'S MARK LIVES IN THE WINDOW. It was raised and lowered in the three
+    # entry points, which is four stores each, three copies, and a nesting bug: FL_MARK_OFF cleared the bit even when
+    # the call had not raised it. XIP goes off at `SFC_CON = 0` in fl_enter and comes back at `SFC_CON = s->sfc_con`
+    # in fl_exit, so the raise is there and the lower is the caller's own restore of the byte it found.
+    if "fm1_cr_marks |= (uint8_t)FM1_CR_INFLASH;" not in flash_h:
+        print("crash stability: the window no longer says it is open")
+        bad += 1
+    if "FL_MARK_ON(FM1_CR_INFLASH)" in flash_h:
+        print("crash stability: a caller raises the window's mark again")
+        bad += 1
     for call in ("fl_erase4k", "fl_read", "fl_write"):
         i = flash_h.find("static int " + call + "(")
         body = flash_h[i:i + 900] if i >= 0 else ""
-        if "FL_MARK_ON(FM1_CR_INFLASH)" not in body or "FL_MARK_OFF(FM1_CR_INFLASH)" not in body:
-            print("crash stability: %s does not raise and lower the flash-window mark" % call)
+        if "uint8_t m0 = fm1_cr_marks;" not in body or "fm1_cr_marks = m0;" not in body:
+            print("crash stability: %s does not put back the marks it found" % call)
+            bad += 1
+        if "FL_MARK_ON(FM1_CR_IROFF)" not in body:
+            print("crash stability: %s does not say the interrupts were masked" % call)
             bad += 1
     if "/XIP" not in page_c or "/IRQ" not in page_c or "FM1_CR_INFLASH" not in page_c:
         print("crash stability: the red screen does not mark the family on the ID row")

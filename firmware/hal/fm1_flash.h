@@ -170,7 +170,8 @@ RAMFN int fl_enter(fl_saved_t *s)
     fl_csync();
     if (fl_sfc_idle_to(1000000u)) return -4;      /* SFC busy: leave XIP alone */
     SFC_CON = 0;                                  /* XIP OFF from here on */
-    FL_MARK_ON(FM1_CR_INFLASH);                   /* (FASE CRASH 4/1) the window is open, and now it says so */
+    fm1_cr_marks |= (uint8_t)FM1_CR_INFLASH;      /* (FASE CRASH 4/1) the window is open, and now it says so;
+                                                   * the caller lowers it when the call returns (see fl_exit) */
     IOMAP_CON0 &= ~0x20u;                         /* pins -> SPI0 / GPIO */
     SPI0_CON = 0;
     SPI0_CON = 0x1029u;                           /* SDK default */
@@ -184,8 +185,10 @@ RAMFN void fl_exit(const fl_saved_t *s)
     fl_csync();
     if (fl_sfc_idle_to(1000000u)) fl_io_err = 1;  /* still restore XIP: leave the CPU runnable */
     SFC_CON = s->sfc_con;                         /* XIP back on */
-    if (s->sfc_con)                               /* this call owned the window: a nested one did not open it */
-        FL_MARK_OFF(FM1_CR_INFLASH);
+    /* (FASE CRASH 4/1) AND THE MARK IS LOWERED BY THE CALLER, NOT HERE. This is RAM code and RAMTEXT has 1 024 B of
+     * floor with 1 032 free: the clear in fl_exit cost more than the window can pay, and the caller already restores
+     * the byte it found (`fm1_cr_marks = m0`, in XIP). Raising costs one store and lives where XIP goes off; lowering
+     * is the caller's, in the image, where a store is free. */
     fl_csync();
 }
 RAMINL void fl_inval(uint32_t off, uint32_t len)
