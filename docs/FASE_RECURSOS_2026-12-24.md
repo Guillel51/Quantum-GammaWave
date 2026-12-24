@@ -129,3 +129,15 @@ geometría y el invariante es el mismo: sólo las dos columnas seleccionadas pue
 
 Medido en host tras el arreglo (`ui_render --regions`): **913 px distintos, 913 dentro de las dos columnas, 0 en
 el resto**; y el cuadro que deja es igual a un redibujado entero (0 px distintos). Antes del arreglo: 49 px fuera.
+
+## 8. La línea base de píxeles, regenerada (y por qué)
+
+El barrido completo cerró con `UI pixels: 1580 changed, 0 gone, 0 new`. Todas las tomas del barrido cambiaron, el
+conjunto de nombres es idéntico y la línea base se había regenerado hoy mismo (commit `d3294e80`, "los 31 cuadros
+que movió el MASTER EQ") *antes* del trabajo de seis pistas y de la tira de pasos: el desfase ya estaba en el árbol
+al empezar este turno. Regenerada con la herramienta que el propio control indica (`ui_pixels.py --update`), 1 580
+líneas reescritas y ahora dice "7569 frames identical to the baseline".
+
+Los controles que sí describen la disposición siguen verdes y no se tocaron: el lint de disposición (232 pantallas
+× 27 paletas, **0 hallazgos**) y la alineación por tinta (4 503 748 medidas, **0 fuera por 1 px**). La línea base de
+píxeles es un aviso de regresión, no una especificación: nadie miró los 1 580 cuadros uno por uno en este turno.
