@@ -257,6 +257,11 @@ run "evidence index: docs/EVIDENCE.md is exactly what docs/VALIDATION_MATRIX.md 
 # aftertouch its matrix never got, 1.5.19 to 1.12.11). The tables are read, so the count is a test.
 run "factory presets: every x[] fits its six slots" python3 tests/preset_slots_test.py
 run "XIP off: every SFC entry point runs with interrupts masked" python3 tests/xip_off_test.py
+    # (FASE CRASH 1/2 2026-12-24) THE FLASH WINDOW RUNS WITH XIP OFF: a loop in there that does not end stops the
+    # main loop and the audio ISR at once and the watchdog resets the unit with nothing to read -- the shape of the
+    # capture of 2026-12-24 (HANG (WDT), LOOP 139924 ms, AUD+3). Every wait in the driver must be counted, not only
+    # timed by a clock that can itself fail. Self-checked with a clock-only wait and an empty loop it must reject.
+    run "FLASH WAITS: every wait in the flash driver is counted, not only timed" python3 tests/flash_wait_bound_test.py
 # (v3.5.12) THE MASK, THE HALF AND THE MAILBOX. One counted mask for the whole tree (a nested save inside
 # fm1_irq_off used to re-enable what the outer section had masked), no return inside an IRQ-off section, the
 # flash window refusing a core-1 job in flight, the half acked before it is rendered, and the mailbox's cache

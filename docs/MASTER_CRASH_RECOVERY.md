@@ -1,0 +1,157 @@
+# Crash recovery: la captura del 2026-12-24, leída entera
+
+Fase CRASH 1/2. Clase de evidencia de cada afirmación, como manda §4 de `AGENTS.md`:
+**[UNIT]** = leído de la unidad física (la foto de pantalla que pasó el propietario), **[SRC v3.5.52]** = leído de la
+fuente en la etiqueta `v3.5.52`, **[HOST]** = comprobado en este host x86, **[CI]** = el build de AC791N en GitHub
+Actions. Nada de lo de abajo se apoya en "por analogía" con otra versión.
+
+---
+
+## 1. La captura
+
+```
+CRASH v3.5.52          CAUSE HANG (WDT)      VEC 000000FF IRQ     CORE 0 PAGE 71
+LOOP 139924ms AUD+3    PC 00000000 N/A       RETS 00000000        SP 00000000
+ID 0000650B WATCHDOG   STK 0 ENG 0 AUD 0     GR 0 H 0 L 0         EMU 0 DBG 0 C1 00 PK 00
+TR 00022294  TR 00029B91  TR 00029B94  TR 00000000
+```
+
+## 2. El firmware exacto
+
+| qué | valor |
+|---|---|
+| versión que la unidad anuncia | `v3.5.52` [UNIT] |
+| etiqueta en el origen | `v3.5.52` → commit `7a110faf` (la release de `7d75e0b8`) |
+| ELF de ese build | **no se conservó**: el artefacto ya no existe en Actions |
+| qué se usó en su lugar | la **fuente de la etiqueta**, que es el contrato de cada campo de la página, y un build nuevo del tag cuando hace falta un ELF |
+
+Las tres "direcciones" de la página **no se simbolizan contra ningún ELF**, y no por falta de ganas: **no son
+direcciones**. Lo demuestra el código de la misma versión (§4).
+
+## 3. Cada campo, con su línea de `v3.5.52`
+
+| campo | de dónde sale | qué dice esta captura |
+|---|---|---|
+| `CAUSE HANG (WDT)` | `cr_kind()`, `crash_info.h`: `vec == 0xFFFFFFFF` es un cuelgue | la unidad **no tomó ninguna excepción**; el vigilante la reinició |
+| `VEC 000000FF IRQ` | `ui_dxb_crash.c`: `af(b,"VEC ", c->vec & 0xFFu, CR_HEX)` + `cr_vec_name(c->vec)` | `vec = 0xFFFFFFFF` recortado a 8 bits da `FF`, y `cr_vec_name` de un cuelgue dice `IRQ`. **La palabra `IRQ` aquí es un defecto de la página, no un vector** (§6) |
+| `CORE 0 <paso>` | `cr_core()`, `cr_stage_name(c->stage)` | core 0; el paso no aparece en la foto (o el propietario no lo copió): el registro de un cuelgue guarda `stage`, y `cr_stage_name` habría dicho `INPUT/SAVE/SONG/DRAW/FLASH/WAIT/STALL` |
+| `PAGE 71` | `cr_page_ok()`, índice en `PAGES[]` | en `v3.5.52` `PAGES[71] = "ARP"` **[SRC v3.5.52]**: el bucle se paró con la **página ARP** abierta |
+| `LOOP 139924ms` | `h.etm[0] = felucca_dbg.loop_ms` | `fm1_ms` de la **última vuelta** del bucle principal: seguía vivo a los **139,9 s** de encendido |
+| `AUD+3` | `cr_hang_audio_after(etm[1], etm[2])` = `halves_reset - halves_loop` | el audio avanzó **3 mitades** (≈ 2 ms a 44,1 kHz con bloques de 32 muestras) después de esa última vuelta, y **nada más** |
+| `IN ISR` (ausente) | `etm[3] = prev_in_audio` | **no** estaba dentro de la ISR de audio |
+| `PC 00000000 N/A`, `RETS 0`, `SP 0` | `cr_pc_norm`, `cr_pc_region` | **correcto**: un reinicio por vigilante no toma vector, así que no hay marco que guardar. El registro del cuelgue lo construye el arranque siguiente (`main.c`, `cr_stopped(p3_rst)`), no un manejador de excepción |
+| `ID 0000650B` | `cr_incident()` = `(count<<24) ^ ((pc>>2)*2654435761) ^ (uptime & 0xFFFF)` | con `pc = 0` y `count = 0` (byte alto `00`) queda `uptime & 0xFFFF = 0x650B = 25 867`: las **vueltas dibujadas** en esa corrida |
+| `STK 0 ENG 0 AUD 0` | `stk_used`, `cr_ic_eng`, `cr_ic_lost` del word `icfg` | el registro de un cuelgue no tiene pila que medir (`stk_used = tm_top_stack_used()`), y no hay motor ni mitades perdidas que declarar |
+| `GR 0 H 0 L 0` | `gx` (lo escribe `draw_graph` al ramificar) | sin dato de dibujo en esta captura: la página ARP no pasa por el `graph` |
+| `EMU 0 DBG 0 C1 00 PK 00` | registros de emulación, depuración, core 1 y pico de audio | sin excepción de emulación, sin core 1 caído, sin pico de carga |
+| `TR 00022294 / 00029B91 / 00029B94 / 00000000` | `etm[0..3]`, `ui_dxb_crash.c` línea 187: `af(b,"TR ", c->etm[i], CR_HEX)` | **no son trazas de código**: en un cuelgue `etm[0..3]` son los dos heartbeats (§3 de `main.c`) |
+
+### Las tres "direcciones", resueltas
+
+| lo que parece | lo que es | comprobación |
+|---|---|---|
+| `0x00022294` | **139 924** = el mismo `LOOP` que la línea de arriba, en hexadecimal | `0x22294 = 139924` |
+| `0x00029B91` | **171 921** mitades de audio en la última vuelta | `0x29B91 = 171921` |
+| `0x00029B94` | **171 924** mitades en el reinicio | `0x29B94 = 171924`; la resta da los `AUD+3` de la página |
+| `0x00000000` | `prev_in_audio = 0` | el cuelgue **no** ocurrió dentro de la ISR de audio |
+
+Que la página repita el mismo número dos veces (en decimal como `LOOP` y en hexadecimal como `TR`) es cosmético y
+queda anotado, no "arreglado" a ciegas: la fila `TR` existe para el caso de una excepción, donde los cuatro words son
+PC, y en un cuelgue se conserva tal como está porque **es el mismo registro**, sin accessors que cuesten bytes.
+
+## 4. Qué dice la captura del bloqueo (y qué no)
+
+Lo que **sí** dice:
+
+1. El bucle principal estaba vivo a los 139,9 s de encendido, en la página ARP.
+2. **El audio también se detuvo**: 3 mitades ≈ 2 ms. Un audio que sobrevive al bucle habría dado miles de mitades
+   (1 378 por segundo). Aquí no sobrevivió: los dos se pararon **a la vez**.
+3. No fue una excepción: no hay vector, ni PC, ni pila.
+
+Un bloqueo simultáneo del bucle y de la ISR de audio descarta "una tarea lenta" y "un bucle infinito de C en el
+dibujo" (ese dejaría la ISR de audio viva, dibujando y contando mitades). Deja tres familias:
+
+- **(A) XIP apagado y no devuelto.** Entre `fl_enter` y `fl_exit` el CPU no puede buscar una instrucción de la
+  imagen: el bucle no sigue y la ISR tampoco. Encaja con el `AUD+3` exacto.
+- **(B) máscara de interrupciones sin restaurar**, con un bucle de espera dentro.
+- **(C) un fallo de reloj o de alimentación** que pare todo el chip (el vigilante dispara después).
+
+La captura **no puede** distinguir A de B: las dos dejan la misma foto. Lo que faltaba para distinguirlas era
+justamente lo que se agrega abajo.
+
+## 5. El vigilante, revisado
+
+| pregunta | respuesta, con la línea |
+|---|---|
+| dónde se arma | `fm1_cstart` arma el modo reset a 8 s (`fm1_wdt_arm(0x0D)`, `hal/fm1_sys.h`) antes de todo; `loader.c` hace lo mismo |
+| quién lo alimenta | **core 0, en el bucle principal** (`fm1_wdt_feed()` en `main.c`), y también dentro de las esperas largas (`storage.c`, `editor*.c`, `ui_input.c`, `ota_hw.c`) |
+| qué lo impide | que el bucle no vuelva a su tope: XIP apagado, máscara de IRQ sin restaurar, o un bucle de espera dentro de la ventana de flash |
+| ¿el timeout es correcto? | 8 s. **No se toca**: el problema no es el plazo, es que nada podía terminar antes |
+| ¿hay caminos que lo desactivan? | `fm1_wdt_stop()` se eliminó a propósito (FASE 1/8): nada lo apaga |
+| ¿puede disparar por una ISR bloqueada? | sí, y es la familia (B); `tests/irq_guard_test.py` y `tests/xip_off_test.py` vigilan esa máscara |
+
+Lo que encontré en el camino y **corregí** está en §7: una espera del driver de flash que sólo estaba limitada por
+TIMER4.
+
+## 6. Defecto de la página, encontrado al leer esta captura
+
+`VEC 000000FF IRQ`: la página recorta el vector a 8 bits (`c->vec & 0xFFu`) y `cr_vec_name()` de un cuelgue devuelve
+`IRQ`. El resultado es que **un reinicio por vigilante se presenta como una IRQ**, que es exactamente lo que el
+propietario pidió no hacer ("no conviertas un watchdog en una excepción"). No se corrige en esta fase porque la rama
+de trabajo está 1 926 B por encima de XIP (§8) y el cambio necesita bytes en `graph (the pages)`, el módulo más
+apretado. Queda nombrado con su línea y su razón.
+
+## 7. Cambios de esta fase
+
+### 7.1 `fl_wait_ready`: una espera medida por reloj no es una espera acotada
+
+`firmware/hal/fm1_flash.h`. La espera de "el NOR terminó" sólo terminaba cuando **TIMER4** pasaba de `max_us`. Un
+byte a 24 MHz tarda ~5 µs, así que el número de vueltas *es* el tiempo dividido por cinco, y el temporizador es
+**otra** cosa que puede fallar. Con `T4_CNT` congelado (reloj apagado, timer reprogramado, una tormenta de IRQ que
+impide llegar a la lectura) `dt` se quedaba en 0 para siempre **dentro de la ventana de flash, con XIP apagado**: el
+bucle principal no puede buscar su instrucción siguiente y la ISR de audio tampoco, que es la foto de §4, familia (A).
+
+Ahora la espera tiene **las dos**: el tiempo que se le informa al llamador y un **contador** (`max_us / 2 + 64`
+vueltas, una por lectura de estado: el doble de los bytes que el reloj podría informar jamás). Con un reloj sano
+termina siempre por su propio plazo; con el reloj congelado termina por el contador y la operación devuelve `-4` en
+vez de colgar la unidad. No se cambió ningún plazo, ni el vigilante, ni un presupuesto.
+
+Coste: unos pocos bytes en `.ram_text` (la función es `RAMINL`), **cero en XIP**. Medido con el build de `main` en
+CI: XIP 580 080 / 584 306 (4 226 libres, piso 2 304) y RAMTEXT 3 964 / 4 988 (1 024 libres) antes del cambio.
+
+### 7.2 La prueba que impide que vuelva
+
+`tests/flash_wait_bound_test.py` (nuevo, en `tests/run_tests.sh`): todo `while` / `for (;;)` de `fm1_flash.h` debe
+llevar un contador, no sólo un reloj; `fl_wait_ready`, `fl_cache_idle_to`, `fl_sfc_idle_to` y `fl_spi_wait` se miran
+por nombre. Se autocomprueba con dos muestras defectuosas (una espera que sólo mira el reloj y un bucle de cuerpo
+vacío) que el mismo comprobador debe rechazar. **[HOST]** verde. Encontró un falso positivo real en su primera
+corrida (`while (n)` de `fl_write`, que descuenta bytes por vuelta) y se corrigió el comprobador, no el código.
+
+## 8. XIP: por qué esta fase no publica la rama
+
+Medido hoy en CI, con el mismo `target.yml`:
+
+| árbol | resultado |
+|---|---|
+| `main` (`caf034f0`) | **verde**: `AC791N build + memory budgets + manifest` success; XIP 580 080 / 584 306, **4 226 B libres** |
+| `measure/fase1-div` (`65d64e9d`) | **rojo**: `region 'XIP' overflowed by 1926 bytes` |
+
+La diferencia no es la fusión ni el subsistema de almacenamiento: es el **trabajo propio de la rama**, 23 archivos y
+509 líneas de firmware (`crash_flash.c`, `ui_dxb_crash.c`, `gfx.c`, `gen_tables.c`, `ui_draw.c`, `drumx_voice.c`,
+`lz4_tab.c`, `core.h`…) que `main` no tiene. Con 4 226 B de margen no entran 6 152 B de código nuevo.
+
+Consecuencia para esta fase: **la corrección de §7.1 se hace sobre `main`**, que sí enlaza y puede publicarse; las
+509 líneas de la rama quedan donde están hasta que se recorten o se publiquen en partes (fase siguiente).
+
+## 9. Pendientes, con la evidencia que falta
+
+1. **Distinguir (A) de (B) en la próxima captura.** Falta: una marca en el registro que diga "el fallo ocurrió con la
+   ventana de flash abierta" y otra "interrupciones enmascaradas en este instante". Son dos bytes en `.noinit` y dos
+   stores; el costo en XIP lo bloquea hoy el desborde de la rama (§8).
+2. **`VEC 000000FF IRQ`** (§6): que un cuelgue no se nombre IRQ. Necesita bytes en `graph (the pages)`.
+3. **El paso del bucle (`stage`) no llegó en la foto.** Si la próxima captura lo trae, `cr_stage_name` dirá si el
+   cuelgue fue en `DRAW`, `FLASH`, `SAVE` o `WAIT`, y eso separa (A) de (B) sin código nuevo.
+4. **`T4_CNT` congelado**: no hay, en esta captura, forma de saber si el reloj estaba corriendo. Una marca de
+   "T4 se movió" en el registro lo diría.
+5. **Las 509 líneas de la rama**: recortarlas 1 926 B (o publicarlas en dos releases) para que `target.yml` vuelva a
+   verde en la rama.

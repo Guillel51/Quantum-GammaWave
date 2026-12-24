@@ -1,4 +1,20 @@
+## v3.5.54 (1) — una espera del flash ya no depende sólo de un reloj
+
+La captura del 2026-12-24 en la unidad física dice `CAUSE HANG (WDT)`, `LOOP 139924ms`, `AUD+3`, `PAGE 71` (ARP) y
+nada más: ni vector, ni PC, ni pila. El audio avanzó tres mitades (2 ms) después de la última vuelta del bucle, así
+que el bucle y la ISR de audio se pararon **a la vez**, que es lo que pasa cuando XIP está apagado y no se devuelve.
+
+Encontré una espera así en el driver: `fl_wait_ready` sólo terminaba cuando TIMER4 pasaba de su plazo. Un reloj
+congelado dejaba `dt` en cero para siempre dentro de la ventana de flash. Ahora la espera lleva también un contador
+(`max_us / 2 + 64` vueltas): con reloj sano termina por su plazo, con reloj congelado termina por el contador y la
+operación devuelve `-4` en vez de colgar la unidad. Ningún plazo, vigilante ni presupuesto se movió.
+
+`tests/flash_wait_bound_test.py` exige un contador en **toda** espera de `fm1_flash.h`, y se autocomprueba con una
+espera que sólo mira el reloj y un bucle vacío. La lectura completa de la captura, campo por campo, está en
+`docs/MASTER_CRASH_RECOVERY.md`.
+
 ## v3.5.53 (2) — el instalador acepta el paquete que su firma nombra
+
 
 El instalador rechazaba todo paquete con `The package's Ed25519 signature does not verify against the key pinned in
 this page` y el detalle `the signature names firmware this build does not have (felucca.fwsc)`. La firma se escribe
@@ -355,14 +371,12 @@ dentro de los 72 B libres. La pagina no crece: el marcador ` PART` reusa la cade
 **No afirmo** que los reinicios fisicos esten resueltos: no hay unidad FM-1 en esta sesion. Lo que cambia es que un
 fallo ya no puede reiniciar sin dejar registro y sin mostrarlo en el arranque siguiente.
 
-
 ## v3.5.37 — el renglon `EMU`/`DBG` cuesta dos llamadas en vez de cuatro, y el modulo vuelve bajo su tope
 
 El build de destino de v3.5.36 dio `graph (the pages)` en **117 006 / 117 000 B**: la fila nueva armaba el bufer a mano
 (`ap` + `apx` dos veces, cuatro llamadas) y eso dejaba el modulo 6 B sobre su tope. Ahora la escribe el mismo escritor
 que el resto de la pagina (`af`, dos llamadas). `reach` no cambia con esto: 9 268 B de layout, 9 208 B con la fila,
 piso 8 192. El paquete de v3.5.36 ya se habia publicado, asi que este parche es el que deja el arbol bajo el cap.
-
 
 ## v3.5.36 — `reach` se re-balancea en `app.ld` (+1 024 B), y con eso entra la fila `EMU`/`DBG`
 
@@ -814,7 +828,6 @@ RAM y no en el flash) y entran completos. Medido `[HOST]` con el mismo barrido: 
 clases**, 0 hallazgos de lint y 4 501 471 medidas de alineación sin una fuera de su lugar.
 
 
-
 EL BARRIDO DE LA SUITE CUENTA LOS TEXTOS QUE SU CAJA NO AGUANTA: 411 textos libres elipsados en 5 clases. Tres eran
 literales del firmware que no entran en la barra del encabezado: `SAVED (NO FLASH)`, `RENAMED (NO FLASH)` y
 `ERASED (NO FLASH)`. El mensaje dice lo mismo en menos letras -- `SAVED (RAM)`, `RENAMED (RAM)`, `ERASED (RAM)`: se
@@ -1169,9 +1182,7 @@ HOST: el barrido completo da 7 537 frames idénticos byte a byte al baseline bui
 FASE 7/10 + tipografía plana Space Grotesk: renueva PHASE, LOFI RETRIG, WHEEL y NOISE; libera recursos y publica release
 
 
-
 FASE 7/10: PHASE 1/2 añade movimiento de fase, ondas más profundas, fantasma de WAVE2/ENV, SUB en la onda, separación visual MIX/RING/PM, cabezal de fase y rieles de PM; LOFI RETRIG conserva las rampas NOTE/FREE con pila de profundidad, añade cabezal proporcional y la línea vertical del cabezal; WHEEL corrige la velocidad real del rotor (0,8/6,7 Hz, sin movimiento con ROTOR OFF), recupera el barrido de BARS y el rotor pequeño de CHAR, y CHAR responde a ROTOR+ y P.DCY; NOISE SRC deja de depender de DENSE (que vive en MOVE), mueve la fuente, desplaza las muestras retenidas y la deriva. Sin estados persistentes nuevos; no se tocaron voces, pistas, motores, presets, formatos ni DSP. Para margen se movieron los buffers OTA (`hdr`, `b`, `mine`) y `midi_sel_on` de LOWBUF a `.pool`, se compactó el bucle RESO de REVERB, se despachó el grafo por índice de motor y se recortaron cálculos repetidos en WHEEL/TECH; LOWBUF pasa de 2 428 a 5 420 B libres, RAM `.data+.bss` queda en 88 240 / 98 304 B (10 064 libres, +5 852 sobre el baseline 4 212), POOL en 308 856 / 320 512 B (11 656 libres) y `ram_holes` se mantiene en el baseline. `tests/ui_render --selftest fase7` (HOST): 9/9 comprobaciones ok, 0 FAIL; barrido completo HOST: 0 lint findings y 0 fallos de alineación. Medido en el ELF AC791N (target build run 50225454804, commit `4acd071c`): imagen 580 356 B de 585 728 (5 372 libres), XIP código 470 776 B, constantes 104 788 B, reach 8 324 B; `ui (the rest)` 132 004 / 132 800, `graph (the pages)` 116 880 / 117 000 (+120 libres), `core + unattributed` 60 380 / 60 400, `engines` 28 250 / 28 300, `fx + slicer` 26 384 / 26 500, `graph + sequencer` 66 608 / 67 200, `usb + midi` 4 168 / 4 204, `voice + mod` 15 270 / 15 400; márgenes de módulo declarados en el workflow sin mover ningún cap/piso. El baseline de píxeles se adopta del artefacto `ui-pixels` de ubuntu-24.04; WASM/emulador se construyen en CI sobre v3.4.50; FM-1 física no se tocó ni se validó.
-
 
 TIPOGRAFIA PLANA (2026-12-18): se elimina todo el relieve 3D del texto en gfx.c (cv_text_depth, cv_hard, CURVE_HARD y title_3d plano) y se adopta Space Grotesk variable (SIL OFL 1.1, assets/fonts/SpaceGrotesk[wght].ttf) en las tres caras S 12 px @500, M 15 px @600 y L 18 px @700, preset space-grotesk de tools/gen_aa_font.py, con tracking -0.04/-0.05/0.0 y DEEP M en minusculas; se actualizan las metricas de theme_test y se quita el assert fijo de LZ4_AFS_LEN. Se corrigen los solapes de 1-2 px que dejaba la nueva metrica en FX, DLY, ARP, MONITOR, FM6, MACROS, LAYER DRUM y las etiquetas verticales de PERFORM/FX, sin tocar audio/DSP/voces/pistas/motores/presets/formatos ni escribir la FM-1 fisica. HOST: THEME_OK, selftest fase7 9/9 ok, barrido completo 231 pantallas x 27 paletas con 0 lint findings, 0 inks, 0 GREY/MONO fuera de neutro y 0 fallos de alineacion en 4 492 525 mediciones de 71 lugares (STYLE LINE y MENU > LARGE en 0). Medido en el ELF AC791N run 50239871957 commit ca09d1f1: imagen 582 888 / 585 728 B (2 840 libres, piso 2 304), codigo 470 404 B, reach 8 696 B; RAM .data+.bss 89 388 / 98 304 (8 916 libres), LOWBUF 26 840 / 32 768 (5 928 libres), POOL 310 604 / 320 512 (9 908 libres), RAMTEXT 3 940 / 5 988 (2 048 libres); allow-growth XIP=3408 y graph=780 declarados en target.yml sin mover caps ni pisos (transvase LOWBUF/POOL/RAM por XIP). WASM compilo y coincidio con el render nativo en el mismo run. Imagenes del repositorio (assets/screenshots, assets/ui-art/art) y del sitio (web/site/assets) regeneradas con la tipografia nueva; emulador, instalador y sitio se publican en CI sobre v3.4.51. FM-1 fisica no verificada.
 
@@ -3022,7 +3033,6 @@ entrega añade la medida que faltaba: `ui_render --env` incluye **ATK 0** y pasa
 2 px. El barrido sigue en 0 lint, 0 tintas sobre sí mismas y 0 px de alineación en 4 148 362 medidas; goldens
 re-basados (48 fotogramas de ABOUT/splash por la versión y 12 de `edit_noise` por el dibujo).
 
-
 ## v3.0.6 — README and portal rebuilt in English, with the firmware's own captures and its real numbers
 
 The README and the portal are one voice now: English in the source, Quantum GammaWave's own identity, and only
@@ -3288,7 +3298,6 @@ periférico. Y quedan **dos puertas en rojo sin tocar el presupuesto**: `fm1_tim
 ## v2.42.46 — FASE 2/7: el informe de memoria por subsistema y los objetivos del plan como puertas
 
 Nota sobre los goldens: la línea base tenía **217 fotogramas `LARGE-LINE_*` obsoletos**. El barrido ya sólo pinta LARGE en FLAT (`ui_render.c`: LINE usa trazo tramado y no se puede medir en una pasada), así que esos fotogramas no se producían y sólo sobrevivían como ficheros viejos. La base queda en **3 264 fotogramas**, todos reproducidos y comparados: no se pierde cobertura, se retira la que ya no existe.
-
 
 La RAM se decidía leyendo `readelf` a mano y eligiendo el array más grande. Ahora `tools/mem_report.py` contesta la
 pregunta correcta: **qué subsistema gasta la ventana**. Agrupa cada residente por módulo (voice, fx, engines,

@@ -169,13 +169,23 @@ RAMINL void fl_inval(uint32_t off, uint32_t len)
         if (fl_cache_idle_to(1000000u)) { fl_io_err = 1; return; }
     }
 }
+/* (FASE CRASH 1/2 2026-12-24) A WAIT ON A CLOCK IS NOT A BOUND. This loop used to stop only when TIMER4 passed
+ * `max_us`. A byte at the driver's clock takes ~5 us, so the number of iterations is that time divided by five -- and
+ * the timer is a *second* thing that can fail. A frozen T4_CNT left `dt` at zero for ever, inside the flash window,
+ * with XIP off: the main loop cannot fetch its next instruction there, and neither can the audio ISR, so the unit
+ * stops drawing and sounding at once and the watchdog resets it 8 s later with no vector and no PC to read. That is
+ * the shape of the capture of 2026-12-24 (CAUSE HANG (WDT), VEC 000000FF, LOOP 139924 ms, AUD+3: the sound stopped
+ * three halves -- two milliseconds -- after the loop's last heartbeat, which is a chip-wide stop and not a slow
+ * chip). The time is still what the caller is told, and the count is now the hard stop: one iteration per status
+ * read and `max_us / 2` of them is twice the bytes the clock could ever report, so a working timer always ends this
+ * on its own timeout first and no path here can outlive the watchdog. */
 RAMINL int fl_wait_ready(uint32_t max_us, uint32_t *took_us)
 {
-    uint32_t t0 = T4_CNT, dt;
+    uint32_t t0 = T4_CNT, dt, n = max_us / 2u + 64u;
     for (;;) {
         dt = (T4_CNT - t0) / 24u;
         if (!(fl_rdsr(0x05) & 1u)) { *took_us = dt; return 0; }
-        if (dt > max_us) { *took_us = dt; return -4; }
+        if (dt > max_us || !--n) { *took_us = dt; return -4; }
     }
 }
 
