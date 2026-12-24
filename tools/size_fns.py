@@ -29,14 +29,7 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "ui_being.c", "ui_dx.c", "ui_fm6op.c", "ui_fxb.c", "ui_homeviews.c", "ui_scl.c",
               "ui_seqtools.c", "ui_tech.c", "ui_tools.c", "gen.c", "gen_reel.c", "gen_trap.c", "song_dice.c",
               "announce.c", "preset_level.c", "fm6_vbank.c", "perform.c", "fugue.c", "song_play.c",
-              "gen_reel_flash.c", "storage.c", "console.c",
-              # (FASE 1 2026-12-24) THE UI FILES THAT WERE NEVER ON THIS LIST. Every other pure-UI file is here and
-              # these five were left at -Os by omission, not on purpose: the crash pages, the decorations, the
-              # sequencer's grid and the graph's extras draw from the main loop like the screens above them, and
-              # gen_tables.c holds no code at all. An interrupt-reachable function still keeps -Os through
-              # isr_reach, so nothing the sound calls gets slower. The XIP window was 254 B short of its ideal
-              # band and this is bytes the compiler was leaving on a default nobody chose.
-              "ui_dxb_crash.c", "deco.c", "seq_grid.c", "qg_graph_extra.c", "gen_tables.c"]
+              "gen_reel_flash.c", "storage.c", "console.c"]
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq")      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll)
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
