@@ -72,6 +72,31 @@ jobs:
       - name: build (app, loader, package; the budget checks run inside)
         run: ./build.sh
 
+      # (2026-12-24) WHEN THE LINK IS WHAT FAILS, THE OBJECTS ARE THE MEASUREMENT. `budget.py` reads the ELF, and an
+      # overflowing region means no ELF and therefore no per-module, per-function numbers -- five phases of diet
+      # were spent guessing which module had grown. The compile itself succeeds before the link, so the unity object
+      # exists: llvm-nm on it gives every function's size, and that is exactly what a diet needs. It runs on a red
+      # build only (always), writes one text file and uploads it; it changes no gate and no budget.
+      - name: the objects a build that did not link leaves behind (diet evidence, read only)
+        if: always()
+        run: |
+          out=build/objects.txt
+          : > "$out"
+          for f in build/*.o; do
+            [ -f "$f" ] || continue
+            echo "== $f" >> "$out"
+            "$JIELI_TOOLCHAIN/pi32v2/bin/llvm-nm" --print-size --size-sort "$f" >> "$out" 2>&1 || true
+          done
+          ls -l build/*.o >> "$out" 2>&1 || true
+          head -5 "$out" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: objects-${{ github.sha }}
+          path: build/objects.txt
+          if-no-files-found: warn
+
       - name: the emulator this record names, at this commit (after the build that writes its tables)
         run: |
           python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
