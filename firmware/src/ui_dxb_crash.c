@@ -103,7 +103,9 @@ static void crash_page(const fm1_crash_t *c)
         if (kind == CR_K_HANG) {
             d = af(b, "LOOP ", c->etm[0], CR_DEC);
             d = af(d, "ms AUD+", cr_hang_audio_after(c->etm[1], c->etm[2]), CR_DEC);
-            d = ap(d, c->etm[3] ? " IN ISR" : "");
+            /* (FASE CRASH 2/2) THE NUMBER ALONE READ AS THE WRONG FACT. Three halves is two milliseconds: the audio
+             * did not outlive the loop, it stopped with it. The word goes where the doubt was. */
+            d = ap(d, cr_hang_audio_kept(c->etm[1], c->etm[2]) ? (c->etm[3] ? " IN ISR" : "") : " TOGETHER");
             crl(b);
         }
         d = af(b, "PC   ", cr_pc_norm(c->pc), CR_HEX);   /* (v3.5.6) the flag bit reads as the address it came from */ d = ap(d, " "); ap(d, cr_pc_region(c->pc));

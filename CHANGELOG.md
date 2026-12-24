@@ -1,3 +1,17 @@
+## v3.5.55 (1) — la página del cuelgue deja de mentir en dos líneas
+
+La captura del 2026-12-24 en la unidad decía `VEC 000000FF IRQ` y `AUD+3`. Ninguna de las dos cosas era cierta:
+
+- Un reinicio por vigilante **no toma vector**: el registro guarda `0xFFFFFFFF`, la página lo recortaba a `0xFF` y el
+  nombre de respaldo decía `IRQ`. Ahora dice **`NO VECTOR`**.
+- `AUD+3` son **tres mitades, dos milisegundos**, no un audio que sobrevivió al bucle. Con 1 378 mitades por segundo,
+  una diferencia menor a 64 mitades (~46 ms) es el bloque que estaba en vuelo cuando se pararon los dos. La página
+  agrega **`TOGETHER`** en ese caso, y sólo dice `IN ISR` cuando de verdad el cuelgue ocurrió dentro de la ISR.
+
+Las dos lecturas viven en `crash_info.h` (`cr_vec_name`, `cr_hang_audio_kept`) y las usan la pantalla y la consola.
+Comprobado en este host: `tests/crash_report_test.c` (con los cinco casos del umbral y el recorte de 32 bits) y
+`tests/crash_stability_test.py` verdes; los dos fallan si alguien vuelve a llamar `IRQ` a un vigilante.
+
 ## v3.5.54 (1) — una espera del flash ya no depende sólo de un reloj
 
 La captura del 2026-12-24 en la unidad física dice `CAUSE HANG (WDT)`, `LOOP 139924ms`, `AUD+3`, `PAGE 71` (ARP) y

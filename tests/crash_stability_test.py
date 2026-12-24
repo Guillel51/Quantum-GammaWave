@@ -170,8 +170,20 @@ def main():
     if "cr_hang_audio_after" not in info_c:
         print("crash stability: crash_info.h lost cr_hang_audio_after")
         bad += 1
-    if "cr_hang_audio_after(c->etm[1], c->etm[2])" not in page_c:
+    if "cr_hang_audio_after(c->etm[1], c->etm[2])" not in page_c and             "cr_hang_audio_kept(c->etm[1], c->etm[2])" not in page_c:
         print("crash stability: the red screen stopped printing who stopped on a hang")
+        bad += 1
+    # (FASE CRASH 2/2 2026-12-24) AND IT SAYS WHETHER THE AUDIO STOPPED WITH THE LOOP. The unit's capture read AUD+3
+    # -- two milliseconds -- and the page left it as "the audio outlived the loop". The threshold is the record's, the
+    # page reads it, and a watchdog is never named as a vector.
+    if "cr_hang_audio_kept" not in info_c or "CR_HANG_AUDIO_TOGETHER" not in info_c:
+        print("crash stability: a hang no longer separates 'the audio stopped with the loop' from 'it outlived it'")
+        bad += 1
+    if "TOGETHER" not in page_c:
+        print("crash stability: the red screen does not say the audio stopped together with the loop")
+        bad += 1
+    if 'case 0xFFFFFFFFu: return "NO VECTOR";' not in info_c:
+        print("crash stability: a watchdog reset is named as a vector again")
         bad += 1
 
     # (v3.5.18) A RESTORED SONG IS CHECKED BEFORE IT BECOMES THE LIVE ONE. editor_backup.c copied song_idx.rows[cur]

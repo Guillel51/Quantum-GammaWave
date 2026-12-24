@@ -43,6 +43,10 @@ static const char *cr_vec_name(uint32_t vec)
     case 1u: return "CPU EXCEPTION";
     case 11u: return "ALNK0 (AUDIO)";
     case 63u: return "TIMER5 (SCAN)";
+    /* (FASE CRASH 2/2 2026-12-24) A WATCHDOG TOOK NO VECTOR, AND THE PAGE SAID "IRQ". The unit's capture read
+     * `VEC 000000FF IRQ`: the page prints `vec & 0xFF` and a hang is stored as 0xFFFFFFFF, so the fallback named a
+     * vector for a reset that never had one. The owner asked for exactly this not to happen. */
+    case 0xFFFFFFFFu: return "NO VECTOR";
     default: return "IRQ";
     }
 }
@@ -142,6 +146,16 @@ static uint32_t cr_boot_show(const fm1_crash_t *c, uint32_t seen, uint32_t round
 static uint32_t cr_hang_audio_after(uint32_t loop_halves, uint32_t reset_halves)
 {
     return reset_halves - loop_halves;
+}
+/* (FASE CRASH 2/2 2026-12-24) THE AUDIO STOPPED WITH THE LOOP, OR OUTLIVED IT. 44 100 Hz over 32-sample blocks is
+ * 1 378 halves a second, so a gap under 64 halves (~46 ms) is not an audio that kept rendering after the loop
+ * stopped: it is the block that was in flight when both stopped. The unit's capture of 2026-12-24 read AUD+3 and the
+ * page left it as "the audio outlived the loop", which points at the wrong half of the machine -- three halves is two
+ * milliseconds, not eight seconds. Above the threshold the old reading stands and still means what it says. */
+#define CR_HANG_AUDIO_TOGETHER 64u
+static int cr_hang_audio_kept(uint32_t loop_halves, uint32_t reset_halves)
+{
+    return cr_hang_audio_after(loop_halves, reset_halves) >= CR_HANG_AUDIO_TOGETHER;
 }
 
 /* (v3.5.18) WHICH STEP OF THE IDLE LOOP. main.c writes the code before each step; the numbers used to be 1, 2 and

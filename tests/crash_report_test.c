@@ -93,6 +93,14 @@ int main(void)
     eq_s("vec 11", cr_vec_name(11u), "ALNK0 (AUDIO)");
     eq_s("vec 63", cr_vec_name(63u), "TIMER5 (SCAN)");
     eq_s("vec 5 (unnamed)", cr_vec_name(5u), "IRQ");
+    /* (FASE CRASH 2/2 2026-12-24) a watchdog took no vector, and the page used to call it IRQ */
+    eq_s("vec -1 (a hang)", cr_vec_name(0xFFFFFFFFu), "NO VECTOR");
+    eq_u("the audio stopped with the loop: 3 halves", cr_hang_audio_kept(171921u, 171924u), 0u);
+    eq_u("nothing rendered since the loop", cr_hang_audio_kept(500u, 500u), 0u);
+    eq_u("the audio outlived the loop: thousands of halves", cr_hang_audio_kept(500u, 6000u), 1u);
+    eq_u("the threshold itself counts as kept", cr_hang_audio_kept(0u, CR_HANG_AUDIO_TOGETHER), 1u);
+    eq_u("one under the threshold does not", cr_hang_audio_kept(0u, CR_HANG_AUDIO_TOGETHER - 1u), 0u);
+    eq_u("halves wrap cleanly", cr_hang_audio_after(0xFFFFFFF0u, 0x10u), 32u);
     eq_s("kind stack", cr_kind_name(CR_K_STACK), "STACK LIMIT");
     eq_s("kind bus", cr_kind_name(CR_K_BUS), "INVALID BUS ACCESS");
     eq_s("kind none", cr_kind_name(CR_K_NONE), "NO CAUSE BITS");

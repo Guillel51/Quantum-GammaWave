@@ -93,13 +93,17 @@ justamente lo que se agrega abajo.
 Lo que encontré en el camino y **corregí** está en §7: una espera del driver de flash que sólo estaba limitada por
 TIMER4.
 
-## 6. Defecto de la página, encontrado al leer esta captura
+## 6. El defecto de la página, corregido en v3.5.55
 
-`VEC 000000FF IRQ`: la página recorta el vector a 8 bits (`c->vec & 0xFFu`) y `cr_vec_name()` de un cuelgue devuelve
-`IRQ`. El resultado es que **un reinicio por vigilante se presenta como una IRQ**, que es exactamente lo que el
-propietario pidió no hacer ("no conviertas un watchdog en una excepción"). No se corrige en esta fase porque la rama
-de trabajo está 1 926 B por encima de XIP (§8) y el cambio necesita bytes en `graph (the pages)`, el módulo más
-apretado. Queda nombrado con su línea y su razón.
+`VEC 000000FF IRQ`: la página recorta el vector a 8 bits (`c->vec & 0xFFu`) y `cr_vec_name()` devolvía `IRQ` para un
+cuelgue, cuyo registro guarda `0xFFFFFFFF`. Un reinicio por vigilante se presentaba como una IRQ, que es exactamente
+lo que el propietario pidió no hacer.
+
+Corregido: `cr_vec_name(0xFFFFFFFFu)` devuelve **`NO VECTOR`**, y lo usan la pantalla y la consola. En el mismo
+cambio, `AUD+3` deja de leerse como "el audio sobrevivió al bucle": `cr_hang_audio_kept()` compara la diferencia con
+64 mitades (~46 ms a 1 378 mitades por segundo) y la página agrega **`TOGETHER`** cuando el audio se paró con el
+bucle. Cinco casos del umbral y el recorte de 32 bits están en `tests/crash_report_test.c`; `crash_stability_test.py`
+falla si alguien vuelve a llamar `IRQ` a un vigilante.
 
 ## 7. Cambios de esta fase
 
@@ -148,7 +152,8 @@ Consecuencia para esta fase: **la corrección de §7.1 se hace sobre `main`**, q
 1. **Distinguir (A) de (B) en la próxima captura.** Falta: una marca en el registro que diga "el fallo ocurrió con la
    ventana de flash abierta" y otra "interrupciones enmascaradas en este instante". Son dos bytes en `.noinit` y dos
    stores; el costo en XIP lo bloquea hoy el desborde de la rama (§8).
-2. **`VEC 000000FF IRQ`** (§6): que un cuelgue no se nombre IRQ. Necesita bytes en `graph (the pages)`.
+2. ~~**`VEC 000000FF IRQ`** (§6)~~: **corregido en v3.5.55** (`NO VECTOR`), con el `TOGETHER` que separa un audio
+   que se paró con el bucle de uno que lo sobrevivió.
 3. **El paso del bucle (`stage`) no llegó en la foto.** Si la próxima captura lo trae, `cr_stage_name` dirá si el
    cuelgue fue en `DRAW`, `FLASH`, `SAVE` o `WAIT`, y eso separa (A) de (B) sin código nuevo.
 4. **`T4_CNT` congelado**: no hay, en esta captura, forma de saber si el reloj estaba corriendo. Una marca de
