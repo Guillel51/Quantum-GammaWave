@@ -202,7 +202,9 @@ def main():
         print("crash stability: a caller raises the window's mark again")
         bad += 1
     for call in ("fl_erase4k", "fl_read", "fl_write"):
-        i = flash_h.find("static int " + call + "(")
+        # the signature is not always `static int`: fl_read is always_inline now, so the name and its first
+        # argument are what this looks for, and the body starts at the brace that follows.
+        i = flash_h.find(" " + call + "(uint32_t off")
         body = flash_h[i:i + 900] if i >= 0 else ""
         if "uint8_t m0 = fm1_cr_marks;" not in body or "fm1_cr_marks = m0;" not in body:
             print("crash stability: %s does not put back the marks it found" % call)
