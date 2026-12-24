@@ -109,13 +109,19 @@ def only_enter_touches_sfc():
     XIP and cannot run with XIP off. The rule: the only functions that write SFC_CON in the whole firmware are
     those two. Reads (`s->sfc_con = SFC_CON`) are allowed."""
     write = re.compile(r"\bSFC_CON\s*(?:\|=|&=|=(?!=))")
+    # (FASE 2/3 2026-12-24) PROSE IS NOT A WRITE. The bodies this scan compares are spans from one definition to the
+    # next, and the marks' comment block between fl_wren and fl_enter spells the two writes out in words (`SFC_CON = 0`
+    # in fl_enter, `SFC_CON = s->sfc_con` in fl_exit) to explain the window: that comment landed inside fl_wren's span
+    # and the gate called fl_wren a third owner of the switch, which it never was. Comments are removed before the
+    # scan; the rule it checks is unchanged and still fails on a real write.
+    strip = lambda s: re.sub(r"/\*.*?\*/", "", s, flags=re.S)
     owners, bad = set(), []
     for path in list((SRC / "src").rglob("*.c")) + list((SRC / "src").rglob("*.h")) + \
                 list((SRC / "hal").rglob("*.h")) + list((SRC / "hal").rglob("*.c")):
         text = path.read_text(encoding="utf-8", errors="replace")
         if not write.search(text):
             continue
-        for name, body in functions(text):
+        for name, body in functions(strip(text)):
             if write.search(body):
                 owners.add(name)
                 if name not in ("fl_enter", "fl_exit"):
