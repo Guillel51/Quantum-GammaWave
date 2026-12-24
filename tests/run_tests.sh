@@ -769,6 +769,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     # really sent (v3.5.52, HOME MAIN) and every frame that must be refused are checked here, on any host.
     run "FM-1 READER: the screen reader's frames parse, and a malformed one is refused, not spoken" \
         python3 tests/fm1_watch_test.py
+    # (FASE 2/3 2026-12-24) THE ONLY TOOL THAT SENDS NOTES RATHER THAN ONLY READING: what it can send is held to a
+    # list (notes on the test channels, CC1, CC74, CC123, clock, and the reader's HELLO/WHERE/BYE), it opens both
+    # ports in one process because WinMM gives one process one port, and it asks HELLO while it plays so a frozen
+    # unit cannot look like a calm run. Self-checked with a SysEx and an off-list CC it must reject.
+    run "FM-1 LOAD: the load test sends only notes, CC1/CC74/CC123, clock and the reader's commands" \
+        python3 tests/fm1_stress_test.py
     # (v3.5.19) THE TWO CRASH CLASSES THAT LEAVE NO TRACE, ON THE PATHS THAT READ SAVED STATE: a table read whose
     # index came from a project, a song, a preset or the settings block, and a division whose divisor came from
     # one of them. The tool reports every division by a value in a loader (reviewed by hand) and enforces the
