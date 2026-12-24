@@ -1,0 +1,127 @@
+# Estabilidad, tres fases: rescate, diagnóstico físico y primeras correcciones
+
+Este es el checkpoint de la fase 1/3 (2026-12-24). Dos rutas avanzaron en paralelo: A, el dispositivo físico
+conectado; B, el repositorio, sus gates y sus crasheos. La A funcionó y sus resultados alimentan a la B.
+
+Nada de esto se probó escribiendo en la FM-1: todo lo que se hizo con la unidad es de lectura.
+
+## 1. Estado real del repositorio al empezar (comprobado, no heredado)
+
+| dato | valor |
+|---|---|
+| `main` en el origen | `a513f729`, 2026-12-24 15:37 UTC |
+| rama de trabajo | `measure/fase1-div` (contiene `main`; sus commits propios van después) |
+| última release publicada | `v3.5.52` (2026-12-23) |
+| versión del árbol en `main` | **v3.5.53**, sin etiquetar |
+| versión del árbol en la rama | **v3.5.54**, sin etiquetar |
+| issues abiertos | **1**: #113, el reporte de crash del usuario `christianjirefjord` |
+| gates de `main` medidos el 24/12 | `host tests` ✅ (`51615066481`), `target build` ✅, `coherence` ✅ |
+| `release package` | quedó en cola al cerrar la fase anterior; no se verificó su resultado |
+
+## 2. RUTA A — el FM-1 está conectado y habla
+
+Se identificó el dispositivo y se estableció comunicación **de lectura** en menos de 15 minutos. No hace falta
+UART ni modo de descarga.
+
+| comprobación | resultado |
+|---|---|
+| dispositivo USB | `USB\VID_1209&PID_0001` — VID 1209 es el rango de pid.codes (hardware abierto) |
+| nombre en Windows | **Felucca**, clase MEDIA; una sola interfaz (`MI_00`) que lleva audio y MIDI |
+| puertos MIDI (WinMM) | salida 1: `Felucca`; entrada 0: `Felucca` |
+| puerto COM / CDC | ninguno: el firmware no expone serie por USB en este modo |
+| puerto de consola | ninguno por USB-MIDI: la consola no tiene transporte SysEx (sólo UART) |
+| modo | firmware normal (no es el cargador `ota-FM-1_…`) |
+| respuesta al protocolo del lector de pantalla | **sí**, ver abajo |
+
+### Lo que la unidad dice de sí misma (leído de la unidad, no del repositorio)
+
+Se envió por USB-MIDI el `HELLO` del *FM-1 Screen Reader protocol* (`F0 7D 53 52 01 01 F7`, sólo lectura) y la
+unidad contestó:
+
+- `HELLO v1 from 'Quantum GammaWave v3.5.52'` — **la unidad física corre v3.5.52**, la release publicada.
+- `SAY/NOW 'HOME MAIN'` — está en HOME, viva y estable; respondió 4 de 4 veces en 8 s.
+
+Herramienta nueva: **`tools/fm1_watch.py`** (WinMM por `ctypes`, sin paquetes). Manda `HELLO` cada 2 s, `WHERE`
+cada segundo y escribe con marca de tiempo cada frame `SAY` en `build/fm1_watch.log`. Es **sólo lectura**: los
+únicos frames que puede enviar son `HELLO`, `WHERE` y `BYE`; no manda notas, ni parámetros, ni direcciones de
+flash. Sirve exactamente para lo que pide la fase: una unidad que se reinicia o que muestra una página roja deja
+sus últimas palabras en ese registro, sin escribirle nada.
+
+Lo que **no** se puede hacer por este canal: leer el registro de crasheo guardado en la unidad (el protocolo del
+lector no tiene comando de volcado y no hay consola por USB-MIDI). Para eso haría falta UART o que el firmware
+publique un comando; queda como pendiente concreto, no como suposición.
+
+## 3. RUTA B — el crasheo del reporte #113
+
+El reporte (v3.4.64, `christianjirefjord`): al cargar un proyecto guardado, los LED parpadean al azar y la unidad
+muestra la página roja:
+
+```
+CAUSE PC OUT OF RANGE · VEC 00000001 CPU EXCEPTION · CORE 0 STAGE 5 PAGE 68
+PC 02858E04 ? · RETS 0204108E · SP 01C7BFFC · STK 1312 · ENG 10
+```
+
+Lo que ya estaba investigado y sigue en pie (`docs/FASE1_BUG113_CRASH_2026-12-20.md`):
+
+- `0x02858E04` es **`0x02058E04` con el bit 23 puesto**, y `0x02058E04` cae dentro de `draw_graph`, seis bytes
+  después de un `rets`. Es decir: la dirección no es basura de memoria; es una dirección de XIP con un bit de más.
+- `RETS 0x0204108E` cae justo después de `call large_kind` dentro de `graph_h`, y no hay ninguna llamada entre ese
+  retorno y la tabla de `draw_graph`: **las dos lecturas no encajan**, y ése es el eslabón que falta.
+- La ruta de carga ya está instrumentada y fuzzeada: `UI_ONLY=load_fuzz` muta un campo por proyecto válido, lo
+  empaqueta, restaura y dibuja. 400 mutaciones, 120 aceptadas, 120 restauradas y dibujadas, **0 errores de
+  ASan/UBSan**. No hay escritura fuera de límites demostrada en la restauración.
+
+Lo que agregó esta fase, comprobado en el árbol:
+
+- **Las lecturas de motor con punteros no son el agujero.** `proj_import`, `project_restore_runtime` y
+  `project_recall_sound` pasan las tres por `proj_engines_ok(q)` (`project.c:564`), que exige `engine < NENGINES`
+  para las seis pistas antes de tocar `ENGINES[]`. `sound_put` (línea 1639) lee `ENGINES[e]` con `e` ya validado.
+  La hipótesis "un motor fuera de rango salta a basura" queda **descartada** por el código, no por opinión.
+- **El registro ya distingue captura parcial de completa**, que es lo que pedía la fase: `fm1_crash.h` define
+  `FM1_CR_NESTED`, `FM1_CR_FULL`, `FM1_CR_USP` y `FM1_CR_USP_SUP`; el bloque de RAM **borra** la palabra de flags
+  como primer almacén y el tail pone `FULL` como último, así que una captura cortada se lee parcial por
+  construcción. El registro guarda además `usp` (el SP interrumpido, no el del manejador), `etm[4]` (traza de
+  ramas), `early`, `stage`, `page`, `core` y `stk_used`. Y desde esta fase el registro también **sobrevive a un
+  corte de alimentación** en la pareja A/B de flash (`crash_flash.c`, prueba `crash_flash_test`: 10 comprobaciones).
+- **Conclusión honesta**: el #113 **no** está cerrado. Lo que cambia es que la clase "motor fuera de rango" está
+  medida y descartada, y que el próximo reporte con esta página dirá si el bit de más viene del `pc` guardado o
+  del código que saltó.
+
+### El paso siguiente, concreto
+
+1. Con el registro en flash de esta fase, un reporte nuevo **conserva** el `pc`, el `rets`, el `usp` y la traza `etm`
+  aunque la unidad se apague: la próxima captura se puede leer completa.
+2. Calcular `pc & ~(1u << 23)` en el decodificador (`crash_info.h`) y, si el resultado cae dentro de XIP, decirlo
+  en la página: eso separa "un bit de más en el registro" de "un salto a basura" en la propia foto. Cuesta unos
+  40 B de XIP **y por eso no se hizo en esta fase**: la rama está 1 926 B pasada y no se agrega código sin
+  recuperar antes esos bytes.
+
+## 4. Recursos, medidos (no se movió ningún presupuesto)
+
+| medida | valor | clase |
+|---|---:|---|
+| XIP del build que se publica (`FELUCCA_FLASH=1`), rama | **desborda 1 926 B** | CI AC791N (`51607095671`) |
+| XIP sin almacenamiento (`FELUCCA_FLASH=0`) | 554 480 B de 584 306: **29 826 B libres** | CI AC791N |
+| `main` (`393a2400`, v3.5.53) | 580 384 B de 584 306: **3 922 B libres** | CI AC791N (`51608381845`) |
+| coste del subsistema de almacenamiento y OTA | ≈ **31,7 KB** | diferencia de las dos configuraciones |
+| RAM `.data+.bss` | 88 128 B de 98 304: 10 176 B libres | CI AC791N |
+| `.noinit` | 15 648 B, sin relleno | CI AC791N |
+
+Sin cambios de presupuesto, sin quitar funciones y sin tocar motores, presets ni polifonía.
+
+## 5. Entregado en esta fase
+
+- `tools/fm1_watch.py`: lector de pantalla del FM-1 por USB-MIDI, sólo lectura, con registro fechado.
+- `build/fm1_watch.log`: la prueba física de que la unidad responde (v3.5.52, HOME MAIN).
+- Este documento.
+- Commits: ver `git log` de `measure/fase1-div` desde `677b5798`.
+
+## 6. Pendientes que pasan a la fase 2
+
+1. **XIP**: 1 926 B para enlazar, 4 230 B para el piso. La brecha está localizada en el subsistema
+   almacenamiento/OTA (31,7 KB), no en los motores ni en las tablas.
+2. **#113**: conseguir una captura nueva con el registro en flash y aplicar el paso 1 de arriba.
+3. **Consola por USB-MIDI**: sin ella no se puede volcar el registro desde una unidad que arranca pero no dibuja.
+   Es la instrumentación que más falta para diagnosticar sin desarmar nada.
+4. `release package` de `main` (`a513f729`): verificar su resultado antes de cualquier release.
+5. Etiquetas: `v3.5.52`, `.53` y `.54` siguen sin etiqueta; `release_due.py` lo dice en cada corrida.

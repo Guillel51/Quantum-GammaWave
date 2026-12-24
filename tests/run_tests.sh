@@ -764,6 +764,11 @@ if [ -f build/gen/felucca_tables.h ]; then
         "$OUT/crash_report"
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
+    # (FASE 1/3 2026-12-24) THE PHYSICAL UNIT'S OWN WORDS: tools/fm1_watch.py reads what the FM-1 says its screen
+    # shows, over USB-MIDI. Its happy path needs a unit plugged in; the parser does not, so the frames the unit
+    # really sent (v3.5.52, HOME MAIN) and every frame that must be refused are checked here, on any host.
+    run "FM-1 READER: the screen reader's frames parse, and a malformed one is refused, not spoken" \
+        python3 tests/fm1_watch_test.py
     # (v3.5.19) THE TWO CRASH CLASSES THAT LEAVE NO TRACE, ON THE PATHS THAT READ SAVED STATE: a table read whose
     # index came from a project, a song, a preset or the settings block, and a division whose divisor came from
     # one of them. The tool reports every division by a value in a loader (reviewed by hand) and enforces the
