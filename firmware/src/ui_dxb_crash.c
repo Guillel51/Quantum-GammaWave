@@ -213,7 +213,8 @@ static void crash_page2(const fm1_crash_t *c)
          * `graph (the pages)`, which began this phase 6 B from its cap, and the EV row's reader was also being copied
          * into `voice + mod` by the inliner -- 30 B in a window the crash report has no business in. What the page has
          * to say here is one sentence: which preset, engine, FX model and screen were asked, and how long the run
-         * lasted. `EV A B C D 123456 ms` is 26 characters, which is 182 px of the panel's 240, so the uptime rides on
+         * lasted. The worst case is 32 characters -- "EV ", four names and their spaces (16), ten digits of a
+         * uint32 in ms and " ms" -- which is 224 px of the row's 240 at AF_S's 7 px advance, so the uptime rides on
          * the row the breadcrumbs already needed and the UP row is gone. Same ring and same reader as the console's
          * `evt=`/`evtlast=` line (console.c), read live when it has something and from .noinit after a reset, so the
          * photo and the log still answer with the same four words. PSR stays in the record for the console. */

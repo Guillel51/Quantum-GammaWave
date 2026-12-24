@@ -128,7 +128,28 @@ de dos y 14 divides dentro de bucles de los caminos de audio (los mismos 14, nin
 cambia" es que los índices son idénticos por enumeración exhaustiva y que no se tocó ninguna ruta por muestra;
 la prueba de los renders dorados es `host tests`, despachada para este commit.
 
-## 6. Pendientes
+## 6. Página 2 del crash: una fila, no dos
+
+`EV` y `UP` dicen una sola frase ("qué preset, motor, modelo de FX y pantalla se pidieron, y cuánto duró el
+run") y la pagaban con dos filas en `graph (the pages)`, un módulo que empezó la fase a 6 B de su tope. Se
+midió si convenía:
+
+- la fila `UP` sola costaba ~30 B en `graph (the pages)`;
+- el lector de la fila `EV` estaba marcado `always_inline`, que es lo que esparcía su copia por módulo.
+
+Decisión aplicada: **una sola fila**, `EV <cuatro palabras> <uptime> ms` (peor caso 32 caracteres = 224 px de
+240), y `cr_evt_short` dejó de ser `always_inline` (un cuerpo y una llamada por lector). La información no
+cambia: las cuatro palabras y el uptime siguen en la foto, y PSR sigue en el registro para la consola.
+
+Medido en el build de destino (runs `51479983386` contra `51476561230`): `graph (the pages)` **116 994 →
+116 986 B** (−8), el resto de los módulos idéntico y `voice + mod` **igual en 15 364**. La imagen no se movió
+(580 456 B en los dos): los 8 B cayeron en el relleno de la sección.
+
+Lo que **no** se reprodujo: quitar el `always_inline` no cambió `voice + mod`. Los 30 B que en v3.5.53 se
+cargaron a esa ventana no vienen del lector de la fila EV; hoy `voice + mod` está 36 B bajo su tope y no paga
+nada de esta página.
+
+## 7. Pendientes
 
 - Los diez motores ya no tienen divides en bucles; el siguiente paso con sentido es **contar ciclos en la
   unidad** (no disponible aquí) y no seguir recortando instrucciones a ciegas.
