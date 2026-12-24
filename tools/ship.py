@@ -40,6 +40,16 @@ META = ROOT / "tests" / "ui_pixels.meta.json"
 BOT = "🤖 Generated with Codebuff\nCo-Authored-By: Codebuff <noreply@codebuff.com>"
 
 
+def push_head():
+    """(2026-12-24) THE PUSH CAN BE TOLD WHERE TO GO. `git push origin HEAD:main` needs a credential helper, and on a
+    host without one it stops and asks for a password -- this machine did exactly that inside step 3 and held the run
+    until it was killed, with the bump committed and the remote still one commit behind. When QG_PUSH_URL is set
+    (an https URL that already carries the token) it is used as the remote for this one push; otherwise origin.
+    Keep the value out of the shell history and out of the repository: export it for the run only."""
+    url = os.environ.get("QG_PUSH_URL")
+    sh(["git", "push", url, "HEAD:main"] if url else ["git", "push", "origin", "HEAD:main"])
+
+
 def sh(cmd, check=True, capture=True):
     r = subprocess.run(cmd, cwd=str(ROOT), shell=isinstance(cmd, str), text=True, capture_output=capture)
     if check and r.returncode != 0:
@@ -180,7 +190,7 @@ def main():
 
     files = ["CHANGELOG.md"] + ([] if a.no_bump else ["firmware/src/felucca.c", "README.md"])
     commit(f"{new}: {a.note.splitlines()[0]}\n\n{a.note.strip()}", files)
-    sh(["git", "push", "origin", "HEAD:main"])
+    push_head()
     print(f"ship: pushed {new}")
 
     if a.skip_wait:
@@ -195,7 +205,7 @@ def main():
             commit(f"pixels: the baseline the runner draws for {new}\n\nThe drawing moved: this list is what "
                    f"'host tests' produced on ubuntu-24.04 for this commit, stamped with its run and renderer.",
                    ["tests/ui_pixels.txt", "tests/ui_pixels.meta.json"])
-            sh(["git", "push", "origin", "HEAD:main"])
+            push_head()
             green, out = wait_ci()
     if not green:
         raise SystemExit("ship: CI is red -- read the lines above, fix the cause, run ship again")
