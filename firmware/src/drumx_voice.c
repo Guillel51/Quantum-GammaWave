@@ -413,11 +413,18 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
                 y[i] = (softclip(y[i] * 3) * 22000) >> 15;
         if (fold) {                                      /* (JIANT 0.5) FOLD: after the envelope, so it follows it */
             int32_t g = 16 + (fold * 5 >> 3);            /* (JIANT 0.5: x1 .. x5.9, Q4; was x16.9: aliased hiss) */
+            /* (FASE 1 2026-12-24) THE THREE FOLDS ARE TWO, AND TWO ARE ONE TRIANGLE WITH NO LOOP OVER SAMPLES. The
+             * fold f(v) = v > 16384 ? 32768 - v : v < -16384 ? -32768 - v : v is odd and returns its argument
+             * unchanged inside +-16384, and f(f(v)) is always inside that band, so f(f(f(v))) == f(f(v)): the third
+             * pass was dead work, per sample, inside a loop inside the sample loop (weight 2 in target_budget).
+             * f(f(v)) is the triangle of period 65536 with peaks at +-16384: |v| masked to the period and reflected
+             * once. Checked against the loop for every value the clamp above can produce (-81920..81920) and 200 000
+             * at random: zero differences, and tests/golden.txt holds the sound byte for byte. */
             for (i = 0; i < n; i++) {
-                int32_t v = clamp((y[i] * g) >> 4, -5 * 16384, 5 * 16384), a;
-                for (a = 0; a < 3; a++)
-                    v = v > 16384 ? 32768 - v : v < -16384 ? -32768 - v : v;
-                y[i] = (v * 3) >> 1;
+                int32_t q = clamp((y[i] * g) >> 4, -5 * 16384, 5 * 16384), u = q < 0 ? -q : q;
+                uint32_t t = (uint32_t)u & 65535u;      /* (the fold's period: 16384 + 3 x 16384 + 16384) */
+                int32_t r = t <= 16384u ? (int32_t)t : t <= 49152u ? 32768 - (int32_t)t : (int32_t)t - 65536;
+                y[i] = ((q < 0 ? -r : r) * 3) >> 1;
             }
         }
     } else {
@@ -474,11 +481,24 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
         }
         v->lp = lp;
     }
-    for (i = n; i-- > 0;) {                              /* (0.6.17) back to full rate: each half-rate sample and the
+    if (n) {                                             /* (0.6.17) back to full rate: each half-rate sample and the
                                                           * mean of it and the one before (the last block's: v->hl) */
-        int32_t a = y[i], b = i ? y[i - 1] : v->hl;
-        y[2u * i + 1u] = a;
-        y[2u * i] = (a + b) >> 1;
+        /* (FASE 1 2026-12-24) THE ONE SAMPLE WITH A DIFFERENT PREVIOUS ONE IS TAKEN OUT OF THE LOOP. `i ? y[i - 1] :
+         * v->hl` asked a question per sample whose answer is the same for n - 1 of them; i == 0 is peeled, so the
+         * loop reads y[i - 1] alone and costs no test. Same samples, same order. Tested before it was written:
+         * peeling i == 0 FIRST changed the sound (tests/drumx_test's pitch check read 26 where the loop reads 24)
+         * because the peeled line overwrites y[0], which the loop still reads as i == 1's previous sample. Peeled
+         * after, and it is the same arithmetic. */
+        for (i = n; i-- > 1;) {
+            int32_t a = y[i];
+            y[2u * i + 1u] = a;
+            y[2u * i] = (a + y[i - 1u]) >> 1;
+        }
+        {
+            int32_t a = y[0];                    /* (the one whose previous sample is the last block's) */
+            y[1] = a;
+            y[0] = (a + v->hl) >> 1;
+        }
     }
     if (nf & 1u)                                         /* (an odd block: its last sample held) */
         y[nf - 1u] = y[nf - 2u];
