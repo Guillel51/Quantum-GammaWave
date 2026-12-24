@@ -149,7 +149,37 @@ Lo que **no** se reprodujo: quitar el `always_inline` no cambió `voice + mod`. 
 cargaron a esa ventana no vienen del lector de la fila EV; hoy `voice + mod` está 36 B bajo su tope y no paga
 nada de esta página.
 
-## 7. Pendientes
+## 7. La página 2 del crash ahora se dibuja y se mide
+
+Hasta hoy la página 2 no pasaba por ningún barrido: `ui_render` dibujaba la página 1 sola. Por eso pudo perder
+una fila y ganar otra sin que nada lo dijera.
+
+Nuevo modo `ui_render --crash2` (host x86-64, panel simulado de 240x240): dibuja la página 2 con un registro
+**completo**, uno **vacío** y uno **parcial**, y corre sobre cada uno el lint de siempre — una fila fuera del
+panel, dos filas que comparten un píxel o un texto que no entra son un hallazgo — e imprime cada fila con su
+caja. `tests/run_tests.sh` lo corre, y `tests/crash_page2_test.py` falla si el paso desaparece.
+
+Salida real (con el registro completo y el uptime más ancho que el campo admite):
+
+```
+crash2:   TR 02858E00            x   0.. 71  y  31.. 41  inside
+crash2:   TR 02858E01            x   0.. 70  y  49.. 59  inside
+crash2:   TR 02858E02            x   0.. 71  y  67.. 77  inside
+crash2:   TR 02858E03            x   0.. 71  y  85.. 95  inside
+crash2:   EV SCR VOI --- --- FFFFFFFF x   0..159  y 103..113  inside
+crash2:   EV --- --- --- --- 0 ms x   0..109  y 103..113  inside
+crash2:   EV PST SCR ENG FX 999 ms x   0..141  y 103..113  inside
+crash2: ok -- every row inside the panel and none on top of another
+```
+
+La prueba encontró un defecto real y está arreglado: la fila EV escribía el uptime por un `int32`, así que un
+run de 2^31 ms o más salía **negativo** (`-1 ms`). Ahora, por encima de `0x7FFFFFFF`, la misma palabra se
+imprime en hex (`FFFFFFFF`), que es lo que también dice la consola. Costó 2 B en `graph (the pages)`.
+
+Medición en el build de destino (run `51485614660`): `graph (the pages)` **116 996 / 117 000** (+4),
+`voice + mod` 15 364 / 15 400 (+36), imagen 580 456 B. Gate de módulos verde.
+
+## 8. Pendientes
 
 - Los diez motores ya no tienen divides en bucles; el siguiente paso con sentido es **contar ciclos en la
   unidad** (no disponible aquí) y no seguir recortando instrucciones a ciegas.
