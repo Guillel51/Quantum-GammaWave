@@ -2002,11 +2002,15 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
     fx_emblem(228 - 17 - 2, 88, 17, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));   /* (v3.4.41) a
                                                                                                   * little smaller and
                                                                                                   * a little higher */
-    for (i = 0; i < NTRK + 2u; i++) {                   /* T1..T6, FX: in or not */
-        int32_t x = 8 + 32 * (int32_t)i, on = song.g[i == NTRK + 1u ? G_SLFX : i == NTRK ? G_SLT6 : G_SLT1 + i] != 0;
+    for (i = 0; i < NTRK + 1u; i++) {                   /* T1..T6, FX: in or not */
+        /* (FASE 4 2026-12-24) ONE CHIP PER TRACK AND THE FX ONE, NOT TWO EXTRA. The bound was NTRK + 2, which was
+         * T1..T5 + FX when NTRK was 5 and became eight chips with six tracks: the eighth was drawn at x 232 and the
+         * render lint read 'FX' off the panel (238..252). G_SLT1..G_SLT6 are consecutive (core.h), so the value is
+         * G_SLT1 + i and the FX chip is the one past the last track. */
+        int32_t x = 8 + 32 * (int32_t)i, on = song.g[G_SLT1 + i] != 0;
         uint16_t fill = on ? (mode == SL_OFF ? T_MID : c) : T_RAISE, ink = on ? T_INK : T_DIM;
         char b[3] = {(char)('1' + i), 0, 0};
-        if (i == NTRK + 1u) { b[0] = 'F'; b[1] = 'X'; }
+        if (i == NTRK) { b[0] = 'F'; b[1] = 'X'; }
         GFX_HOOK_ALIGN(x, 74, x + 26, 90, AL_HV, "SLICER bus chip label centred");
         cv_pill(x, 74, 26, 16, 4, &AF_S, b, CAP_IN(S, 16), ink, fill, T_SURF);
     }
@@ -5466,7 +5470,7 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
  * instrument's parts). The track's cushion (armed: a dot, red recording), the sound's name (muted: MUTE), LEVEL as the
  * thermal column with the meter brighter over it, its dB beside it, PAN (from the middle) and the REV send as the two
  * bars under it */
-#define T6_W 46
+#define T6_W 38            /* (FASE 4 2026-12-24) was 46 for five columns: six fit 240 px at 38 */
 #define T6_X(c) (3 + (T6_W + 1) * (int32_t)(c))
 _Static_assert(T6_X(NTRK - 1) + T6_W <= 240, "the mixer's columns fit the panel");
 static void track_colj(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,

@@ -108,7 +108,7 @@ static const char *const SELHOME_N[5] = {"BPM", "TRACK VOL", "TRACK PAN", "MASTE
 static const char *const CPU_N[3] = {"AUTO", "DUAL CORE", "SAFE SINGLE"};
 static const char *const VIZQ_N[3] = {"HIGH", "BALANCED", "LOW"};
 static const char *const SPLASH_N[3] = {"FULL", "SHORT", "OFF"};
-static const char *const TRACKS_N[2] = {"4 ECO", "5 BAL"};   /* (3.4) MENU > TRACKS: trk_live 4 / 5 (FASE 1: five is the ceiling) */
+static const char *const TRACKS_N[3] = {"4 ECO", "5 BAL", "6 BAL"};   /* (FASE 4) MENU > TRACKS: trk_live 4 / 5 / 6 */
 static const char *const VOICES_N[3] = {"8", "10", "12"};   /* (FASE 3) MENU > AUDIO > VOICES: the shared budget */
 /* (v2.24.0) MENU > EXTRA > PANEL Y IS GONE, with its byte and its two values. The panel is the top slice -- frame
  * memory rows 0..239 -- which is what every build before 1.4.11 assumed, what the published ST7789 table drives and
@@ -147,7 +147,7 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static uint32_t menu_n(uint32_t row)
 {
     return row == MI_COLOR ? UI_NPAL_LIVE : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD ||
-           row == MI_CPU || row == MI_VIZQ || row == MI_SPLASH || row == MI_VOICES ? 3u : row == MI_TRACKS ? 2u :
+           row == MI_CPU || row == MI_VIZQ || row == MI_SPLASH || row == MI_VOICES || row == MI_TRACKS ? 3u :
            row == MI_HOLD || row == MI_MIDIOUT ? 4u : row == MI_SELHOME ? 5u : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
 }
 static uint32_t menu_get(uint32_t row)
@@ -169,7 +169,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_CPU: return ui_cpu_mode < 3u ? ui_cpu_mode : 0u;
     case MI_VIZQ: return ui_viz_q < 3u ? ui_viz_q : 0u;
     case MI_SPLASH: return ui_splash < 3u ? ui_splash : 0u;
-    case MI_TRACKS: return trks_ui ? 1u : 0u;           /* (3.4) 4 / 5 tracks (FASE 1) */
+    case MI_TRACKS: return trks_ui > 0 ? (trks_ui > 1 ? 2u : 1u) : 0u;   /* (FASE 4) 4 / 5 / 6 tracks */
     case MI_VOICES: return 2u - (ui_voices < VOICE_UCAP_N ? ui_voices : 0u);   /* (FASE 3) 8 / 10 / 12 */
     case MI_LEDS:
         while (i + 1u < LEDS_COUNT && LEDS_MENU[i] != settings_leds)

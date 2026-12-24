@@ -1161,7 +1161,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (vp == &trks_ui) {                               /* (0.6.18) GLO > SYSTEM's TRKS: the MENU's setting, saved */
         trks_put(v);
-        ui_message(v ? "5 TRACKS: FULL" : "4 TRACKS: T5 ASLEEP");
+        ui_message(v >= 2u ? "6 TRACKS: ALL LIVE" : v ? "5 TRACKS: FULL" : "4 TRACKS: T5 ASLEEP");   /* (FASE 4) */
         settings_save();
         return;
     }

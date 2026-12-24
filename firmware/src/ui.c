@@ -160,12 +160,15 @@ static void rp_apply(void)                             /* the settings into clic
     click_mode = (uint8_t)rp_get(RP_CLICK);
     click_lvl = (uint8_t)rp_get(RP_LEVEL);
     cin_bars = (uint8_t)rp_get(RP_COUNTIN);
-    /* (FASE 1) TRACKS 4 / 5. Older settings carry only the bit (6 or 4), and 2.42 and before wrote a byte of 2
-     * for six: both are five now, and the retired bit is cleared so no build ever reads six again. */
-    if (ui_trks > 1u || (ui_rec_prefs & (PREF_TRK6 >> 8)))
-        ui_trks = 1u;
+    /* (FASE 4 2026-12-24) TRACKS 4 / 5 / 6, and the byte is the setting. FASE 1 clamped this to five and cleared
+     * the bit an older record carried for six; with six shipping again that bit is an upgrade (a unit that asked
+     * for six gets six), and a byte past 2 from anywhere else reads as six, the top the instrument has. */
+    if (ui_rec_prefs & (PREF_TRK6 >> 8))
+        ui_trks = 2u;
     ui_rec_prefs = (uint8_t)(ui_rec_prefs & ~(PREF_TRK6 >> 8));
-    trk_live = 4u + (ui_trks ? 1u : 0u);
+    if (ui_trks > 2u)
+        ui_trks = 2u;
+    trk_live = 4u + ui_trks;
     sys_load = (uint8_t)(ui_load <= LOAD_ECO ? ui_load : LOAD_FULL);   /* (0.6.30) LOAD (voice.c) */
     voice_ucap = ui_voices < VOICE_UCAP_N ? (uint8_t)ui_voices : 0u;    /* (FASE 3) MENU > VOICES (voice.c) */
     trks_ui = (int16_t)(trk_live - 4u);                 /* (GLO > SYSTEM's TRACKS and LOAD show them) */
@@ -176,9 +179,9 @@ static void voices_put(uint32_t v)                     /* (FASE 3) VOICES: 0 eig
     ui_voices = (uint8_t)(2u - (v < VOICE_UCAP_N ? v : 2u));
     rp_apply();
 }
-static void trks_put(uint32_t v)                       /* TRACKS: 0 four, 1 five */
+static void trks_put(uint32_t v)                       /* TRACKS: 0 four, 1 five, 2 six (FASE 4) */
 {
-    ui_trks = (uint8_t)(v ? 1u : 0u);
+    ui_trks = (uint8_t)(v < 3u ? v : 2u);
     rp_apply();
 }
 /* (0.6.30) LOAD as MENU and GLO > SYSTEM step it, the lightest first: 0 ECO, 1 LITE, 2 FULL */

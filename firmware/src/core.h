@@ -202,8 +202,13 @@ static inline uint32_t voice_user_budget(void)
  * edit that can be pushed by accident. Every array that counts parts is sized from NTRK (= NPART), so nothing else
  * changes. The ceiling stays five in production until the pool has margin: see docs/FASE2_PREPARACION_SEIS_PISTAS.md. */
 #ifndef NPART
-#define NPART 5                  /* synth parts: tracks 1..5 (FASE 1: was 6; four and five are the two that
-                                  * play -- MENU > AUDIO > TRACKS -- and five is the ceiling) */
+#define NPART 6                  /* (FASE 4 2026-12-24) six again, and shipped: FASE 1 cut the sixth because four
+                                  * and five were the two that played, and the ceiling stayed five while the pool had
+                                  * no margin. The pool has it now (docs/FASE4_SEIS_PISTAS_2026-12-24.md: 2 148 B of
+                                  * RAM above the floor, 4 768 B of POOL), MC_PM addresses six bits, the project
+                                  * format's FUNC packer already carried six tracks in its 3 840 bytes, and the
+                                  * mixer's columns were re-cut to fit six across 240 px. MENU > TRACKS offers
+                                  * 4 ECO / 5 BAL / 6 BAL; trk_live takes 4, 5 or 6. */
 #endif
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 /* (FASE 1) THE ACCIDENTAL THE FX LAYER'S FIVE EFFECT KEYS START AT. The track mutes take the first NTRK accidentals

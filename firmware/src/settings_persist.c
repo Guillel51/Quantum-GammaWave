@@ -62,6 +62,9 @@ static int settings_import(persist_t *p, int n)
     /* (XIP 2026-12-09) THE UNKNOWN-VALUE CLAMP, SEVEN TIMES THE SAME: `if (f[col] > hi) f[col] = 0;` -- LOAD, KNOB SELECT
      * MODE, MIDI OUT, SCREEN OFF, STARTUP SPLASH, VISUALIZER QUALITY and CPU MODE. One body, the column and the
      * highest legal value as its arguments. */
+    fx_clamp(p->favorites.factory[15], 18, 2u);    /* (FASE 4) TRACKS (ui.c ui_trks): 0 four, 1 five, 2 six; an
+                                                    * unknown byte reads as four, which is what every record before
+                                                    * the setting existed holds */
     fx_clamp(p->favorites.factory[15], 26, 2u);    /* LOAD (JIANT 0.6.30, ui.c ui_load): unknown = FULL */
     fx_clamp(p->favorites.factory[15], 22, 4u);    /* KNOB SELECT MODE (QG-1, ui.c ui_sel_home): 0..4, default 0 */
     fx_clamp(p->favorites.factory[15], 24, 3u);    /* MIDI OUT (JIANT 0.6.72, ui.c midi_out_mode): unknown = KEYS */

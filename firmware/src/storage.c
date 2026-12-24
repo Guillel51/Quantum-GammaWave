@@ -102,7 +102,11 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
  * `may_alias` is on the union: the bytes are addressed as project_t by project.c and as uint8_t here, and the
  * compiler must not assume the two never meet. QG_SCRATCH_BYTES is the measured sizeof(project_t): project.c holds
  * the _Static_assert that fails the link if the struct grows past it. */
-#define QG_SCRATCH_BYTES 8140u
+/* (FASE 4 2026-12-24) 8 140 -> 9 644 B, measured (sizeof(project_t) with six tracks, host print): the decoded
+ * project carries one track more -- proj_trk_t 1 368 B, its FM6 patch 128 B and its FUGUE heads 6 B. LOWBUF has
+ * the room: the window was 26 840 of 32 768 B used and the growth is 1 504 B. The union is unchanged, so the flash
+ * driver's staging still shares these bytes and costs nothing extra. */
+#define QG_SCRATCH_BYTES 9644u
 typedef union __attribute__((may_alias)) {
     uint64_t align;
     uint8_t b[QG_SCRATCH_BYTES];

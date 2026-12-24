@@ -374,7 +374,10 @@ static void hv_mix(const track_t *t, uint16_t c)
     for (k = 0; k < NTRK; k++) {
         const track_t *q2 = &trk[k];
         const engine_t *e = ENGINES[q2->eng_req % NENGINES];
-        int32_t y = HV_MIX_ROW_Y0 + (int32_t)k * HV_MIX_ROW_PITCH;
+        /* (FASE 4 2026-12-24) SIX ROWS, AND THE SAME MASTER BAND. At the five-track pitch (22) the sixth row lands
+         * on the rule and the MASTER label (the render lint read 'T6' over 'MASTER' at 16,158); with six the rows close
+         * up to 18 px, which keeps every row's 14 px slot and the master band where they were. */
+        int32_t y = HV_MIX_ROW_Y0 + (int32_t)k * (NTRK > 5 ? 18 : HV_MIX_ROW_PITCH);
         int32_t pan = q2->p[P_PAN];
         uint16_t lc = k == song.sel ? c : T_THEME;
         int32_t lvl = q2->vu > 0 ? (int32_t)((uint32_t)q2->vu * 100u / 32767u) : 0;
