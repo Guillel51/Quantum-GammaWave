@@ -1100,7 +1100,10 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 }
 
 /* glide: RATE = a fixed speed, TIME = the same time for any interval */
-static void glide_set(track_t *t, voice_t *v, int glide)
+/* (FASE 1 2026-12-23) ONE COPY, NOT ONE PER CALLER. glide_set runs at a note-on, never per sample, and it was
+ * inlined into mono_play and trk_note_on: the same eight instructions of setup and the same two divides, twice.
+ * out of line it is paid once and each caller pays a call. */
+static __attribute__((noinline)) void glide_set(track_t *t, voice_t *v, int glide)
 {
     if (!glide || !v->pitch_cur) {
         v->pitch_cur = v->pitch16;
