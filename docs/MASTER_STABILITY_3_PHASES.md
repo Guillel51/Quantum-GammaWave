@@ -137,10 +137,64 @@ Sin cambios de presupuesto, sin quitar funciones y sin tocar motores, presets ni
 - Este documento.
 - Commits: ver `git log` de `measure/fase1-div` desde `677b5798`.
 
-## 6. Pendientes que pasan a la fase 2
+## 5bis. Fase 2/3 — 2026-12-24, forense y carga física
 
-1. **XIP**: 1 926 B para enlazar, 4 230 B para el piso. La brecha está localizada en el subsistema
-   almacenamiento/OTA (31,7 KB), no en los motores ni en las tablas.
+### El caso A (#113) resuelto contra el ELF exacto de la release que crasheó
+
+El artefacto de `v3.4.64` ya no existía (más de 400 artefactos después). Se reconstruyó **desde la etiqueta** con
+`target.yml` (`v3.4.64`, corrida `51624814818`, success, artefacto `ac791n-e2b5f7eb`), así que el desensamblado de
+abajo es el del binario que la unidad corría cuando falló, no el del árbol de hoy.
+
+| lo que dice el registro | en el ELF exacto de `v3.4.64` |
+|---|---|
+| `PC` 0x02858E04 | con el bit 23 quitado, `0x02058E04` = `draw_graph+0xFC` |
+| la instrucción en ese PC | `[sp+8] = r2`, justo después de `r1 = h[r6+2]` y `r2 = h[r6+0]` |
+| el puntero de esas cargas | `r6 = &graph_pname + 164` = `0x1C09250`, una dirección **fija de RAM**, no un puntero de usuario |
+| lo último que se llamó | `call graph_h` en `0x02058DFA` |
+| `RETS` 0x0204108E | `graph_h+6`, o sea el retorno **del marco de dentro** |
+
+Las dos cargas de `graph_pname+164` no pueden fallar: la dirección es una constante. El `PC` del registro **no es la
+instrucción que falló**: es un punto de reanudación, y el par `(PC, RETS)` está uno y dos marcos por encima del
+fallo. Ninguna de las dos palabras es un salto a basura, que era la hipótesis del documento del 20 de diciembre.
+
+Eso cierra la forma del caso A: el fallo ocurrió **dentro de algo que `graph_h` llamó desde el frame de dibujo** —la
+lectura de flash que el caso A ya nombró— y el manejador guardó el marco de arriba. La corrección de v3.5.13
+(`graph_bank_refresh()`, fuera del frame) es la correcta para esta captura, y `tests/render_flash_test.py` la sostiene
+en cada corrida.
+
+**Lo que la captura no puede decir, y por eso no se declara cerrado del todo**: si el PC guardado es el marco de
+arriba por un anidamiento o porque el hardware guarda el retorno del `call`, el registro no lo distingue. La bandera
+que lo diría (`FM1_CR_NESTED`) existe, pero la captura de `v3.4.64` es anterior a ella. El registro de hoy sí la
+trae: **la próxima captura de la unidad lo dice sola**.
+
+### Carga física real, con la unidad conectada
+
+`tools/fm1_stress.py` (nuevo) toca y escucha **en el mismo proceso**, porque WinMM da un puerto por proceso: medido
+hoy, un segundo `midiOutOpen` sobre "Felucca" falla con el lector abierto. Manda acordes por seis canales, CC1, CC74,
+CC123 y reloj, y pide `HELLO` cada 2 s mientras toca.
+
+Corrida de 30 s: **829 mensajes**, **15 respuestas `HELLO`**, pantalla en `HOME MAIN`, mensajes `MIDI IN -> T3/T4/T5`
+(las pistas reciben), **sin crasheo**. Registro en `build/fm1_stress.log`.
+
+Esto dice que la unidad aguanta 30 s de carga MIDI sin caerse. **No dice que sea estable**: los fallos de los
+reportes vienen de cargar proyectos guardados y de horas de uso, y la unidad sigue corriendo v3.5.52.
+
+### XIP: la brecha no era del árbol, era de la rama
+
+La rama estaba 1 926 B por encima de XIP mientras `main` tenía 3 922 B libres. **Fusión de `main` en la rama**: sin
+conflictos, 21 archivos, `coherence` en verde. **Y el desborde siguió siendo exactamente 1 926 B** (corrida
+`51627420328`, `region 'XIP' overflowed by 1926 bytes`), así que la fusión no era la causa.
+
+Medido después: `git diff up/main -- firmware/src firmware/hal` = **23 archivos, 509 inserciones** que la rama tiene y
+`main` no. El desborde es **el trabajo propio de la rama**, no el subsistema de almacenamiento/OTA (la atribución de
+la fase 1 era imprecisa). Con 3 922 B de margen en `main` y 509 líneas nuevas encima, la rama pasa por 1 926 B. La
+tarea de XIP de la fase 3 tiene nombre: bajar esas 509 líneas (o publicarlas en partes) a 1 926 B de menos, sin
+cambiar presupuestos.
+
+## 6. Pendientes que pasan a la fase 3
+
+1. **XIP**: el desborde de 1 926 B lo pone el trabajo propio de la rama (23 archivos, 509 líneas sobre `main`), no el
+   almacenamiento/OTA. Falta nombrar cuáles de esas líneas se quedan y cuáles se parten en un release aparte.
 2. **#113**: conseguir una captura nueva con el registro en flash y aplicar el paso 1 de arriba.
 3. **Consola por USB-MIDI**: sin ella no se puede volcar el registro desde una unidad que arranca pero no dibuja.
    Es la instrumentación que más falta para diagnosticar sin desarmar nada.
