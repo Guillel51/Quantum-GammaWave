@@ -129,11 +129,12 @@ int main(void)
     /* JIANT's songs: song 1 is the four project slots; songs 2..8 (28 objects) at 0xA0000..0xD7FFF, the index at
      * 0xD8000 / 0xD9000; every object's pair apart from every other one's, all in the store below 0xE0000 */
     {
-        uint32_t o, c, p, q, ok = OBJ_REEL == OBJ_SONG1 + 28 && OBJ_COUNT == OBJ_REEL + 1 && st_sector(OBJ_SONG1, 0) == 0xA0000u &&
+        uint32_t o, c, p, q, ok = OBJ_REEL == OBJ_SONG1 + 28 && OBJ_CRASH == OBJ_REEL + 1 && OBJ_COUNT == OBJ_CRASH + 1 &&
+                                  st_sector(OBJ_CRASH, 0) == 0xE3000u && st_sector(OBJ_CRASH, 1) == 0xE4000u && st_sector(OBJ_SONG1, 0) == 0xA0000u &&
                                   st_sector(OBJ_REEL - 1, 1) + 4096u == 0xD8000u && st_sector(OBJ_SONGIDX, 0) == 0xD8000u &&
                                   st_sector(OBJ_SONGIDX, 1) == 0xD9000u && st_sector(OBJ_REEL, 0) == 0xDA000u &&
                                   st_sector(OBJ_REEL, 1) == 0xDB000u;   /* (1.0-GW TAKES v2: the reel in the last two) */
-        for (o = OBJ_SONGIDX; o < OBJ_COUNT; o++)
+        for (o = OBJ_SONGIDX; o < OBJ_CRASH; o++)        /* (2026-12-24) the crash pair is not in the store */
             for (c = 0; c < 2u; c++) {
                 ok &= st_sector(o, c) >= 0xA0000u && st_sector(o, c) + 4096u <= 0xDC000u;
                 for (p = 0; p < OBJ_COUNT; p++)

@@ -286,6 +286,10 @@ run "factory presets: C2 / C4 / C6 and velocity 1..127, nothing clips, nothing i
 
 $CC -Ibuild/gen -Ifirmware/src -o "$OUT/storage_test" tests/storage_test.c
 run "flash storage (A/B, torn writes)" "$OUT/storage_test"
+# (2026-12-24) the crash record over the same simulated NOR: it is parked in its A/B pair at boot and comes back
+# when a power cut empties .noinit, so the red page and `crash` read it after the electricity went away.
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_flash_test" tests/crash_flash_test.c -lm
+run "the crash record in flash: a power cut, a torn save, a failed erase and a corrupt payload" "$OUT/crash_flash_test"
 
 $CC -Ibuild/gen -Ifirmware/src -o "$OUT/upreset_test" tests/upreset_test.c
 run "user presets (UP_PUT parser, bank round trip, versions, PHYS DRUM and SAMPLE PERC -> DRUM, grid records, DIGITAL kept)" "$OUT/upreset_test"

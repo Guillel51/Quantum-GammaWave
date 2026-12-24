@@ -31,7 +31,13 @@
  * commit record of the same kind (type OBJ_FM6VB, not an st_load object); a new bank is first staged in the
  * autosave's older copy (fm6_vbank.c). */
 enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_UPFM6,
-       OBJ_AUTOSAVE, OBJ_SONGIDX, OBJ_SONG1, OBJ_REEL = OBJ_SONG1 + 7 * 4, OBJ_COUNT };
+       OBJ_AUTOSAVE, OBJ_SONGIDX, OBJ_SONG1, OBJ_REEL = OBJ_SONG1 + 7 * 4, OBJ_CRASH, OBJ_COUNT };
+/* (2026-12-24) OBJ_CRASH: THE CRASH RECORD, SO A POWER CUT DOES NOT TAKE IT. It is the last object because its
+ * sectors are not in the store: the pair lives in the update window QG already owns (0xE3000 / 0xE4000, inside
+ * FL_OTA_LO..FL_OTA_HI in fm1_flash.h), which is the only place left. Every sector below 0xE0000 belongs to a
+ * project, a song, the index, the reel or a user preset; the autosave, the voice bank, the settings and the FM6
+ * bank have their own pairs above; and 0xE8000 onwards is the stock firmware's, which QG never writes. The staging
+ * of an update overwrites this pair, which is correct: an update replaces the firmware and its record with it. */
 /* JIANT's songs (song_chain.c): song 1's four sections are the four project slots (OBJ_PROJECT0..3, 0x97000..), songs
  * 2..8 four objects each (OBJ_SONG1 + (song - 1) * 4 + section) at 0xA0000..0xD7FFF, the song index (the songs' rows,
  * the current song) at 0xD8000 / 0xD9000; (1.0-GW TAKES v2) the GEN screen's TAKES reel and its SET at 0xDA000 /
@@ -81,6 +87,8 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
         return 0xD8000u + copy * ST_SECTOR;
     if (obj == OBJ_REEL)
         return 0xDA000u + copy * ST_SECTOR;
+    if (obj == OBJ_CRASH)                                /* (2026-12-24) the crash record's pair, in QG's update window */
+        return 0xE3000u + copy * ST_SECTOR;
     if (obj >= OBJ_SONG1)
         return 0xA0000u + (obj - OBJ_SONG1) * 2u * ST_SECTOR + copy * ST_SECTOR;
     if (obj >= OBJ_UPRESET0)

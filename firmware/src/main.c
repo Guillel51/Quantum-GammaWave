@@ -337,6 +337,12 @@ static void fm1_main(void)
      * the log the block above just wrote (slot 0) says where: stage, page, home, frames drawn. A reset that
      * follows a fault is SOFT, and so is the one an update asks for, so SOFT is not evidence of anything: the
      * fault's own two pages are its report, and this screen does not repeat an old one at every power-on. */
+    /* (2026-12-24) THE RECORD GOES TO THE FLASH HERE, IN THE MAIN LOOP AND ONCE: the fault handler runs from XIP and a
+     * flash operation switches XIP off, so it can never write one (tests/isr_flash_test.py keeps every handler out of
+     * the flash). This boot has by now built the hang record of the last run, if there was one, and nothing has read the
+     * record yet: crash_flash_boot() parks whatever `.noinit` holds in the A/B pair, or brings the flash's copy back
+     * when a power cut emptied `.noinit`, so the two pages below and the console's `crash` read one record either way. */
+    crash_flash_boot();
     if (cr_stopped(fm1_boot.p3_rst) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
         if (crash_rounds < 2u) {                  /* the same guard the fault page uses, for the same reason */
             crash_rounds++;

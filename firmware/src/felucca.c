@@ -162,6 +162,7 @@
 #include "storage_hw.c"
 #include "storage.c"
 #endif
+#include "crash_flash.c"        /* (2026-12-24) the crash record kept in flash across a power cut (needs storage.c) */
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
 #include "project.c"
 #include "gen_reel_flash.c"     /* (1.0-GW TAKES v2) the reel kept over power-off */
