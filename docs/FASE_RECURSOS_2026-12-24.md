@@ -141,3 +141,41 @@ líneas reescritas y ahora dice "7569 frames identical to the baseline".
 Los controles que sí describen la disposición siguen verdes y no se tocaron: el lint de disposición (232 pantallas
 × 27 paletas, **0 hallazgos**) y la alineación por tinta (4 503 748 medidas, **0 fuera por 1 px**). La línea base de
 píxeles es un aviso de regresión, no una especificación: nadie miró los 1 580 cuadros uno por uno en este turno.
+
+## 9. La dieta de XIP medida en CI: GENRE y RECIPE empaquetados, y por qué no alcanza
+
+**Hecho.** `gen_lz4_tables.py` empaqueta ahora `GENRE_SRC` y `RECIPE_SRC` (las dos tablas que FASE 8 dejó sin
+punteros), `lz4_tab.c` las expande al arrancar (GENRE en `.lowbuf`, RECIPE en el pool) y `gen_tables.c` conserva
+las copias del compilador para el paso que empaqueta y para un árbol sin el header. Medido en el run
+`51582600131` (commit `66b60bbf`), con las líneas del propio empaquetador y del enlazador:
+
+```
+gen_lz4_tables: GENRE_SRC 2352->2226, RECIPE_SRC 1044->886  (2864 B de XIP antes del decodificador)
+ld: region `XIP' overflowed by 1606 bytes        (antes: 1858)
+```
+
+**Neto 252 B, no 1 200.** Las dos tablas son filas de números densos: el texto y los bitmaps de este firmware
+comprimen 0,63–0,95, pero estas comprimen **0,95 y 0,85**. Medido sobre los bytes reales del objeto
+(`llvm-objcopy --only-section=.rodata.GENRE`), con `tools/lz4blk.py`:
+
+| tabla | plano | LZ4 plano | LZ4 transpuesto | delta por filas |
+|---|---:|---:|---:|---:|
+| GENRE 49×48 B | 2 352 | 2 226 | 1 939 | 2 217 |
+| RECIPE 29×36 B | 1 044 | 886 | 816 | 949 |
+
+Transponer por bytes daría 641 B en total (317 más que ahora) al precio de un decodificador nuevo de ~100 B:
+no paga.
+
+**Las otras dos palancas, contestadas por CI.** `--icf` no existe en este `ld` (ya estaba anotado en
+`tools/build.py`). `-mllvm -mergefunc` tampoco: el run `51584207354` devolvió
+`clang (LLVM option parsing): Unknown command line argument '-mergefunc'`, y el flag se revirtió (`f3fc267a`).
+Y la deduplicación que ICF habría hecho ya está medida: de 1 600 secciones de código, las duplicadas byte a byte
+suman **318 B**.
+
+**Cuánto falta y por qué.** Para enlazar faltan **1 606 B**. Para una release hay que sumar el piso de la región:
+`tools/resource_map.py` da `XIP floor 2 304`, así que la imagen tiene que dejar **2 304 B libres** → el objetivo
+real es **3 910 B**. No puede venir de tablas: no queda ninguna en XIP que sea a la vez sin punteros y
+compresible, y el RAM sobrante sobre el piso de cada ventana es de 248 B (LOWBUF), 76 B (POOL) y 116 B
+(.data+.bss), así que no entra un cuarto buffer. Los dos caminos que quedan son código (el mayor por tamaño
+medido: `ui_input_frame` 20 036 B, `fm1_main` 17 892, `draw_columns` 10 784) o pasar `TP` (1 524 B) y `PAGES`
+(1 104 B) de punteros a offsets como se hizo con los nombres en FASE 8: su texto sí comprime cerca de 0,6.
