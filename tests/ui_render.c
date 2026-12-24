@@ -846,6 +846,10 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
 S_CRASH,                   /* (FASE 3 2026-12-22) the red screen, drawn from a synthetic record: the phase wants the
                             * page in the sweep, not only on a unit after a fault. LAST, so no frame the sweep already
                             * had moves (the sequence is state) */
+S_CRASH_HANG,              /* (FASE CRASH 3 2026-12-24) THE SAME PAGE FOR A STOP THE WATCHDOG ENDED. Its record has no
+                            * vector (0xFFFFFFFF) and no PC, and the VEC row used to print that word cut to eight bits:
+                            * `VEC 000000FF`, a vector nobody took. The row now prints the word it holds, so the frame is
+                            * the evidence that the number and its name agree. LAST, for the same reason S_CRASH is. */
 S_COUNT };   /* (v2.29.1) last, so every
                                                           * screen the sweep already had keeps its frame: the
                                                           * sequence is state, not just a list */   /* (v1.8.5) QUANTUM MORPH: a captured pair and an empty one */
@@ -870,7 +874,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "head_bpm_locked", "head_glo_turn", "head_downbeat", "head_beat_2",
     "mixer_tracks4", "home_tracks4", "menu_extra",
     "scl_scale", "scl_chord", "scl_tune", "scl_tune_play", "fx_buses", "seq_tools_edits", "tilt", "lfo_curve", "edit_filter", "fm_op_env", "filter_shelf", "filter_notch", "filter_vowel", "filter_scream", "voice2", "add_partial", "add_tone", "add_char", "wheel_tone", "wheel_char", "noise_move", "noise_char", "phase_line", "phase_char", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu", "home_viz", "home_overview", "home_mix", "home_perf", "scenes", "scenes_empty", "presets_pop",     "env_curve", "fx_apan", "edit_analog2", "edit_voice_tone", "edit_sync", "scl_live", "scl_live1",
-    "lofi_tone", "lofi_char", "filter_max", "crash"};
+    "lofi_tone", "lofi_char", "filter_max", "crash", "crash_hang"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1075,7 +1079,7 @@ static void setup(int s)
      * here, as the SCALE pair and SYNC already were. */
     if (s >= S_MOCK_HOME && s != S_FX_APAN && s != S_EDIT_SYNC && s != S_EDIT_ANALOG2 && s != S_EDIT_VOICE_TONE &&
         s != S_SCL_LIVE && s != S_SCL_LIVE1 && s != S_LOFI_TONE && s != S_LOFI_CHAR && s != S_FILTER_MAX &&
-        s != S_CRASH) {
+        s != S_CRASH && s != S_CRASH_HANG) {
         /* (FASE 2/6) the two SCALE frames are real pages too */   /* (FASE 6/7 bis) SYNC is a real page too */
         mock_state(s);
         ui.frame = 10000000u;                     /* (ui_power_on zeroes it: the phase the screen starts from) */
@@ -1699,6 +1703,30 @@ static void draw(int s)
         rec.reset = CR_RST_SOFT;
         rec.etm[0] = 0x02058E04u;
         crash_page(&rec);
+        return;
+    }
+    if (s == S_CRASH_HANG) {                      /* (FASE CRASH 3 2026-12-24) A WATCHDOG STOP, AS THE UNIT WRITES IT:
+                                                   * main.c's hang record has vec = 0xFFFFFFFF (no vector was taken) and no
+                                                   * PC, and the two heartbeats say the loop stopped 139 924 ms in while the
+                                                   * audio kept going. The VEC row is the one this frame exists for: it must
+                                                   * print the record's own word and the name that says there was no vector. */
+        static fm1_crash_t hang;
+        memset(&hang, 0, sizeof hang);
+        hang.magic = FM1_CRASH_MAGIC;
+        hang.count = 12u;
+        hang.vec = 0xFFFFFFFFu;                   /* what the boot writes for a stop */
+        hang.nested = FM1_CR_FULL;
+        hang.reset = CR_RST_WDT;
+        hang.stage = 9u;
+        hang.page = 71u;
+        hang.icfg = cr_pack(3u, 0u, 0xEAu, 0u, 64u, 0u);
+        hang.uptime_ms = 171924u;
+        hang.stk_used = 2860u;
+        hang.etm[0] = 139924u;                    /* loop_ms: the loop's own clock when it stopped */
+        hang.etm[1] = 10000u;                     /* the loop's audio half count ... */
+        hang.etm[2] = 171921u;                    /* ... and the audio's, at the reset */
+        hang.etm[3] = 1u;
+        crash_page(&hang);
         return;
     }
     if (s == S_CALIBRATION) {                     /* the blocking setup screen: its two drawing steps */

@@ -203,6 +203,15 @@ def main():
     if 'case 0xFFFFFFFFu: return "NO VECTOR";' not in info_c:
         print("crash stability: a watchdog reset is named as a vector again")
         bad += 1
+    # (FASE CRASH 3 2026-12-24) THE ROW SHOWS THE WORD THE RECORD HOLDS. It printed `vec & 0xFF`, so the hang record
+    # drew `VEC 000000FF` -- a vector that does not exist -- next to the name that says there was none. The name and the
+    # number have to agree, and the number is the evidence: it is printed whole.
+    if 'af(b, "VEC ", c->vec, CR_HEX)' not in page_c:
+        print("crash stability: the VEC row no longer prints the record's own vector word")
+        bad += 1
+    if 'af(b, "VEC ", c->vec & 0xFFu' in page_c:
+        print("crash stability: the VEC row cuts the vector to eight bits again")
+        bad += 1
 
     # (v3.5.18) A RESTORED SONG IS CHECKED BEFORE IT BECOMES THE LIVE ONE. editor_backup.c copied song_idx.rows[cur]
     # straight from the wire; a count past CHAIN_ROWS then had every loop read -- and gen.c write -- past row[].

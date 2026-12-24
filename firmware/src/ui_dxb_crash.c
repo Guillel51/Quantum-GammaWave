@@ -88,7 +88,12 @@ static void crash_page(const fm1_crash_t *c)
         kind = cr_kind(c);                            /* read once: the hang row below asks the same question */
         d = ap(b, "CAUSE "); ap(d, cr_kind_name(kind));
         crl(b);
-        d = af(b, "VEC ", c->vec & 0xFFu, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
+        /* (FASE CRASH 3 2026-12-24) THE VECTOR IS PRINTED AS IT WAS STORED. The row cut `vec` to eight bits, so the
+         * hang record -- 0xFFFFFFFF, no vector at all -- drew `VEC 000000FF`, a number no interrupt controller has, and
+         * v3.5.55 had to add the name below to undo the lie. One word, no mask: a hang reads `VEC FFFFFFFF NO VECTOR`
+         * and an attached source still reads its own number, because every real vector is below 128. The mask was the
+         * last place the page invented a value; it costs nothing to remove. */
+        d = af(b, "VEC ", c->vec, CR_HEX); d = ap(d, " "); ap(d, cr_vec_name(c->vec));
         crl(b);
         /* (v3.5.18) the step by name: a number that is 1, 2 or 9 for a whole frame names nothing to the owner
          * reading a photo of this screen */
