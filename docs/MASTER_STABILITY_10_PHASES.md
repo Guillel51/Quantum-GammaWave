@@ -93,6 +93,40 @@ alcanza (guardaría los dos primeros) o si hace falta un peaje antes del cargado
 
 No se movió ningún tope ni presupuesto para hacer pasar un control, y no se publicó nada.
 
+### La brecha, atribuida por primera vez (medido en la corrida `51607095671`)
+
+La misma corrida construyó las dos configuraciones del árbol, y eso parte el problema en dos:
+
+| configuración | resultado del enlace | bytes |
+|---|---|---|
+| `FELUCCA_FLASH=0` (sin almacenamiento ni OTA) | **enlaza y empaqueta** | imagen 554 480 B de 584 306: **29 826 B libres** |
+| `FELUCCA_FLASH=1` (el build que se publica) | **desborda** | `ld: region 'XIP' overflowed by 1926 bytes` |
+
+Es decir: el árbol entra con 30 KB de aire **sin** el subsistema de almacenamiento y actualización, y se pasa por
+1 926 B **con** él. El subsistema de almacenamiento y OTA cuesta del orden de **31,7 KB de XIP**, y el margen que
+falta para el piso sale de ahí, no de las tablas ni de las pantallas.
+
+Coste por motor en el build sin almacenamiento (la tabla que imprime `target.yml` en la misma corrida; el total
+de esa tabla es 535 127 B de código):
+
+| motor | XIP | símbolo más grande |
+|---|---:|---|
+| LOFI | 7 722 | `lofi_float` 2 330 |
+| FM6 | 5 624 | `fm6_render` 1 912 |
+| ANALOG | 4 324 | `analog_ext` 1 052 |
+| DRUM | 3 562 | `dx_core` 1 320 |
+| VOICE | 2 551 | `formant_render` 1 752 |
+| WTABLE | 2 474 | `wt_render` 1 350 |
+| NOISE | 2 474 | `noise_render` 1 666 |
+| WHEEL | 2 296 | `wheel_render` 712 |
+| PHASE | 1 920 | `phase_render_impl` 906 |
+| ADDTV | 1 798 | `add_render` 778 |
+| DIGITAL | 0 | retirado, reservado |
+| (resto) | 500 382 en 2 778 símbolos | — |
+
+El mismo build de destino avisa de 23 variables locales sin usar (`ui_graph.c`: `BW`, `base`, `col`, `k`, `span`;
+`ui_draw.c`: `j`). El compilador ya las descarta: son **0 B** y se limpian como higiene de fuente, nunca como ahorro.
+
 ### Inventario de recursos (para la fase 2)
 
 Medido en el objeto del target: código **475 374 B** en 1 600 secciones, datos de sólo lectura **108 763 B** en
@@ -102,7 +136,17 @@ en `docs/DIETA_XIP_INVENTARIO_2026-12-24.md`.
 
 ### Siguiente tarea concreta (fase 2)
 
-Sacar **4 230 B** de XIP sin quitar funciones: separar en unidades propias los bloques de `ui_input_frame`
-(20 036 B) y `ed_handle` (9 468 B), como se hizo con `draw_columns` (13 956 → 10 784 B), y pasar `TP` (1 524 B) y
-`PAGES` (1 104 B) de tablas de punteros a tablas de desplazamientos. Cada paso se mide en el ELF del target; nada
-se publica hasta que el enlace entre con el piso y la reserva recomendada.
+Sacar **4 230 B** de XIP sin quitar funciones, con la brecha ya atribuida: el exceso vive en el build **con**
+almacenamiento y OTA, y no en los motores ni en las tablas. Orden de trabajo, cada paso medido en el ELF del
+target (`target.yml` sobre la rama) y con la suite de host verde:
+
+1. **`storage.c` + `ota` + `console`**: 31,7 KB entre las dos configuraciones. Buscar allí los caminos que sólo
+   existen para el modo desarrollo (comandos de consola que no se publican, rutas de recuperación dobles) antes de
+   tocar el camino caliente de escritura.
+2. **`ui_input_frame` (20 036 B) y `ed_handle` (9 468 B)**: los dos son despachadores gigantes; el precedente es
+   `draw_columns` (13 956 → 10 784).
+3. **`TP` (1 524 B) y `PAGES` (1 104 B)**: pasarlos a desplazamientos de 16 bits, como los nombres de preset en
+   FASE 8. El cálculo sobre las estructuras de hoy da ~600 B netos (127 entradas de 12 B y 92 de 12 B, menos el
+   código de los accesos): es la última palanca de tabla, y no alcanza sola.
+
+Nada se publica hasta que el enlace entre con el piso y la reserva recomendada.
