@@ -173,6 +173,27 @@ La diferencia no es la fusión ni el subsistema de almacenamiento: es el **traba
 Consecuencia para esta fase: **la corrección de §7.1 se hace sobre `main`**, que sí enlaza y puede publicarse; las
 509 líneas de la rama quedan donde están hasta que se recorten o se publiquen en partes (fase siguiente).
 
+## 8bis. La fila VEC, corregida del todo (v3.5.57, 2026-12-24)
+
+La v3.5.55 nombró el cuelgue (`NO VECTOR`), pero **el número seguía siendo inventado**: la fila hacía
+`af(b, "VEC ", c->vec & 0xFFu, CR_HEX)`, así que el registro de un reinicio por vigilante (0xFFFFFFFF, ningún vector)
+se dibujaba `VEC 000000FF` al lado de un nombre que decía que no hubo vector. Ahora la fila imprime la palabra del
+registro tal como está guardada: `VEC FFFFFFFF NO VECTOR`. Todo vector real está por debajo de 128, así que las
+fuentes que sí existen no cambian de número. Coste de firmware: **0 B** (el build de `a4eedd88` mide los mismos
+módulos que el de `ebacab55`: core 60 522, graph 116 886, ui 132 790).
+
+Evidencia: cuadro nuevo `crash_hang` del barrido (`tests/ui_render.c`), dibujado **en host** desde el mismo
+`crash_page()`, con el registro que escribe la unidad (vec 0xFFFFFFFF, reset WATCHDOG, 139 924 ms de bucle, dos
+latidos de audio): la imagen lee `CAUSE HANG (WDT)` / `VEC FFFFFFFF NO VECTOR` / `ID ...... WATCHDOG`. Es una
+medición de host, no de la unidad; `tests/crash_stability_test.py` además falla si la fila vuelve a cortar el vector
+a ocho bits.
+
+**Y el release quedó bloqueado, por una causa anterior a este cambio.** El `AC791N build + memory budget` de
+a4eedd88 falla con `core + unattributed 60522 / 60400 B (-122)`, y el de ebacab55 falla con **los mismos números**:
+la compuerta ya estaba roja desde v3.5.55/56. Ese cajón es el de las funciones que `tools/budget.py` no puede
+atribuir a un archivo, y la v3.5.56 metió ahí el envoltorio `fl_read` (+76 B) con las dos marcas. No se tocó el tope
+ni el suelo: la fase siguiente tiene que liberar 122 B reales de ese cajón.
+
 ## 9. Pendientes, con la evidencia que falta
 
 1. **Distinguir (A) de (B) en la próxima captura.** Falta: una marca en el registro que diga "el fallo ocurrió con la
