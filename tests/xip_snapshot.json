@@ -1,20 +1,20 @@
 {
  "sections": {
   ".boot_blob": 2616,
-  ".bss": 87764,
+  ".bss": 87760,
   ".c1_stacks": 7188,
   ".c1_text": 148,
   ".data": 876,
   ".hot_text": 0,
   ".lowbuf": 26840,
-  ".noinit": 15632,
+  ".noinit": 15648,
   ".pool": 304460,
   ".ram_text": 3836,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39561,
-  ".symtab": 56976,
-  ".text": 577780,
+  ".strtab": 39628,
+  ".symtab": 57056,
+  ".text": 577700,
   "NULL": 0
  },
  "symbols": {
@@ -22,81 +22,53 @@
    "kind": "OBJECT",
    "size": 484
   },
-  ".L_MergedGlobals.2158": {
+  ".L_MergedGlobals.2165": {
    "kind": "OBJECT",
    "size": 312
   },
-  ".L_MergedGlobals.2159": {
-   "kind": "OBJECT",
-   "size": 508
-  },
-  ".L_MergedGlobals.2160": {
-   "kind": "OBJECT",
-   "size": 508
-  },
-  ".L_MergedGlobals.2161": {
-   "kind": "OBJECT",
-   "size": 512
-  },
-  ".L_MergedGlobals.2162": {
-   "kind": "OBJECT",
-   "size": 508
-  },
-  ".L_MergedGlobals.2163": {
-   "kind": "OBJECT",
-   "size": 504
-  },
-  ".L_MergedGlobals.2164": {
-   "kind": "OBJECT",
-   "size": 484
-  },
-  ".L_MergedGlobals.2165": {
-   "kind": "OBJECT",
-   "size": 464
-  },
   ".L_MergedGlobals.2166": {
    "kind": "OBJECT",
-   "size": 472
+   "size": 508
   },
   ".L_MergedGlobals.2167": {
    "kind": "OBJECT",
-   "size": 480
+   "size": 508
   },
   ".L_MergedGlobals.2168": {
    "kind": "OBJECT",
-   "size": 424
+   "size": 504
   },
   ".L_MergedGlobals.2169": {
    "kind": "OBJECT",
-   "size": 468
+   "size": 496
   },
   ".L_MergedGlobals.2170": {
    "kind": "OBJECT",
-   "size": 384
+   "size": 492
   },
   ".L_MergedGlobals.2171": {
    "kind": "OBJECT",
-   "size": 384
+   "size": 476
   },
   ".L_MergedGlobals.2172": {
    "kind": "OBJECT",
-   "size": 384
+   "size": 504
   },
   ".L_MergedGlobals.2173": {
    "kind": "OBJECT",
-   "size": 384
+   "size": 472
   },
   ".L_MergedGlobals.2174": {
    "kind": "OBJECT",
-   "size": 384
+   "size": 480
   },
   ".L_MergedGlobals.2175": {
    "kind": "OBJECT",
-   "size": 384
+   "size": 424
   },
   ".L_MergedGlobals.2176": {
    "kind": "OBJECT",
-   "size": 384
+   "size": 468
   },
   ".L_MergedGlobals.2177": {
    "kind": "OBJECT",
@@ -104,11 +76,11 @@
   },
   ".L_MergedGlobals.2178": {
    "kind": "OBJECT",
-   "size": 404
+   "size": 384
   },
   ".L_MergedGlobals.2179": {
    "kind": "OBJECT",
-   "size": 352
+   "size": 384
   },
   ".L_MergedGlobals.2180": {
    "kind": "OBJECT",
@@ -116,81 +88,109 @@
   },
   ".L_MergedGlobals.2181": {
    "kind": "OBJECT",
-   "size": 456
+   "size": 384
   },
   ".L_MergedGlobals.2182": {
    "kind": "OBJECT",
-   "size": 496
+   "size": 384
   },
   ".L_MergedGlobals.2183": {
    "kind": "OBJECT",
-   "size": 256
+   "size": 384
   },
   ".L_MergedGlobals.2184": {
    "kind": "OBJECT",
-   "size": 256
+   "size": 384
   },
   ".L_MergedGlobals.2185": {
    "kind": "OBJECT",
-   "size": 256
+   "size": 404
   },
   ".L_MergedGlobals.2186": {
    "kind": "OBJECT",
-   "size": 256
+   "size": 352
   },
   ".L_MergedGlobals.2187": {
    "kind": "OBJECT",
-   "size": 256
+   "size": 384
   },
   ".L_MergedGlobals.2188": {
    "kind": "OBJECT",
-   "size": 256
+   "size": 456
   },
   ".L_MergedGlobals.2189": {
    "kind": "OBJECT",
-   "size": 260
+   "size": 496
   },
   ".L_MergedGlobals.2190": {
    "kind": "OBJECT",
-   "size": 277
+   "size": 256
   },
   ".L_MergedGlobals.2191": {
    "kind": "OBJECT",
-   "size": 288
+   "size": 256
   },
   ".L_MergedGlobals.2192": {
    "kind": "OBJECT",
-   "size": 304
+   "size": 256
   },
   ".L_MergedGlobals.2193": {
    "kind": "OBJECT",
-   "size": 320
+   "size": 256
   },
   ".L_MergedGlobals.2194": {
    "kind": "OBJECT",
-   "size": 320
+   "size": 256
   },
   ".L_MergedGlobals.2195": {
    "kind": "OBJECT",
-   "size": 324
+   "size": 256
   },
   ".L_MergedGlobals.2196": {
    "kind": "OBJECT",
-   "size": 336
+   "size": 260
   },
   ".L_MergedGlobals.2197": {
    "kind": "OBJECT",
-   "size": 392
+   "size": 277
   },
   ".L_MergedGlobals.2198": {
    "kind": "OBJECT",
-   "size": 432
+   "size": 288
   },
   ".L_MergedGlobals.2199": {
    "kind": "OBJECT",
-   "size": 436
+   "size": 304
   },
   ".L_MergedGlobals.2200": {
+   "kind": "OBJECT",
+   "size": 320
+  },
+  ".L_MergedGlobals.2201": {
+   "kind": "OBJECT",
+   "size": 320
+  },
+  ".L_MergedGlobals.2202": {
+   "kind": "OBJECT",
+   "size": 324
+  },
+  ".L_MergedGlobals.2203": {
+   "kind": "OBJECT",
+   "size": 336
+  },
+  ".L_MergedGlobals.2204": {
+   "kind": "OBJECT",
+   "size": 392
+  },
+  ".L_MergedGlobals.2205": {
+   "kind": "OBJECT",
+   "size": 432
+  },
+  ".L_MergedGlobals.2206": {
+   "kind": "OBJECT",
+   "size": 436
+  },
+  ".L_MergedGlobals.2207": {
    "kind": "OBJECT",
    "size": 480
   },
@@ -222,39 +222,39 @@
    "kind": "OBJECT",
    "size": 28
   },
-  ".Lswitch.table.2148": {
+  ".Lswitch.table.2155": {
    "kind": "OBJECT",
    "size": 40
   },
-  ".Lswitch.table.2149": {
+  ".Lswitch.table.2156": {
    "kind": "OBJECT",
    "size": 72
   },
-  ".Lswitch.table.2151": {
+  ".Lswitch.table.2158": {
    "kind": "OBJECT",
    "size": 104
   },
-  ".Lswitch.table.2152": {
+  ".Lswitch.table.2159": {
    "kind": "OBJECT",
    "size": 16
   },
-  ".Lswitch.table.2153": {
+  ".Lswitch.table.2160": {
    "kind": "OBJECT",
    "size": 24
   },
-  ".Lswitch.table.2154": {
+  ".Lswitch.table.2161": {
    "kind": "OBJECT",
    "size": 16
   },
-  ".Lswitch.table.2155": {
+  ".Lswitch.table.2162": {
    "kind": "OBJECT",
    "size": 12
   },
-  ".Lswitch.table.2156": {
+  ".Lswitch.table.2163": {
    "kind": "OBJECT",
    "size": 36
   },
-  ".Lswitch.table.2157": {
+  ".Lswitch.table.2164": {
    "kind": "OBJECT",
    "size": 44
   },
@@ -585,6 +585,10 @@
   "CP_WRATES": {
    "kind": "OBJECT",
    "size": 12
+  },
+  "CR_EVT3": {
+   "kind": "OBJECT",
+   "size": 40
   },
   "CS_ALT": {
    "kind": "OBJECT",
@@ -2636,7 +2640,7 @@
   },
   "autopan": {
    "kind": "FUNC",
-   "size": 324
+   "size": 326
   },
   "autosave_boot": {
    "kind": "FUNC",
@@ -2700,7 +2704,7 @@
   },
   "beat_samples": {
    "kind": "FUNC",
-   "size": 104
+   "size": 102
   },
   "bg_col": {
    "kind": "FUNC",
@@ -3226,6 +3230,10 @@
    "kind": "FUNC",
    "size": 16
   },
+  "cr_evt_line": {
+   "kind": "FUNC",
+   "size": 74
+  },
   "cr_trace_scan": {
    "kind": "FUNC",
    "size": 50
@@ -3248,7 +3256,7 @@
   },
   "crash_show": {
    "kind": "FUNC",
-   "size": 1124
+   "size": 1262
   },
   "crid": {
    "kind": "FUNC",
@@ -3256,7 +3264,7 @@
   },
   "crl": {
    "kind": "FUNC",
-   "size": 50
+   "size": 52
   },
   "cur_page": {
    "kind": "FUNC",
@@ -3288,7 +3296,7 @@
   },
   "cv_blit": {
    "kind": "FUNC",
-   "size": 476
+   "size": 468
   },
   "cv_blit_run": {
    "kind": "FUNC",
@@ -3476,7 +3484,7 @@
   },
   "cv_rowv_set": {
    "kind": "FUNC",
-   "size": 42
+   "size": 36
   },
   "cv_rrect": {
    "kind": "FUNC",
@@ -3540,9 +3548,21 @@
   },
   "dbg_evt": {
    "kind": "FUNC",
-   "size": 60
+   "size": 92
   },
   "dbg_evt_n": {
+   "kind": "OBJECT",
+   "size": 4
+  },
+  "dbg_evt_past": {
+   "kind": "OBJECT",
+   "size": 8
+  },
+  "dbg_evt_past_magic": {
+   "kind": "OBJECT",
+   "size": 4
+  },
+  "dbg_evt_past_n": {
    "kind": "OBJECT",
    "size": 4
   },
@@ -3864,7 +3884,7 @@
   },
   "draw_graph": {
    "kind": "FUNC",
-   "size": 5524
+   "size": 5526
   },
   "draw_graph.gr_key": {
    "kind": "OBJECT",
@@ -4300,7 +4320,7 @@
   },
   "dx_run": {
    "kind": "FUNC",
-   "size": 3208
+   "size": 3200
   },
   "dx_run_sn": {
    "kind": "FUNC",
@@ -4640,7 +4660,7 @@
   },
   "eng_legacy_bit": {
    "kind": "FUNC",
-   "size": 102
+   "size": 106
   },
   "eng_live": {
    "kind": "FUNC",
@@ -4944,7 +4964,7 @@
   },
   "fm1__anim_frame": {
    "kind": "FUNC",
-   "size": 438
+   "size": 440
   },
   "fm1__br_acc": {
    "kind": "OBJECT",
@@ -5236,7 +5256,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 17768
+   "size": 17554
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -5920,7 +5940,7 @@
   },
   "fx_run": {
    "kind": "FUNC",
-   "size": 3498
+   "size": 3502
   },
   "fx_scn": {
    "kind": "OBJECT",
@@ -6124,7 +6144,7 @@
   },
   "gen_confirm_frame": {
    "kind": "FUNC",
-   "size": 5936
+   "size": 5886
   },
   "gen_confirm_frame.ed_t0": {
    "kind": "OBJECT",
@@ -6216,7 +6236,7 @@
   },
   "gen_make": {
    "kind": "FUNC",
-   "size": 9500
+   "size": 9598
   },
   "gen_make.ODD": {
    "kind": "OBJECT",
@@ -6732,7 +6752,7 @@
   },
   "graph_fx": {
    "kind": "FUNC",
-   "size": 2022
+   "size": 2024
   },
   "graph_fx.CH_ICON": {
    "kind": "OBJECT",
@@ -7032,7 +7052,7 @@
   },
   "graph_tech": {
    "kind": "FUNC",
-   "size": 6666
+   "size": 6498
   },
   "graph_tilt": {
    "kind": "FUNC",
@@ -7368,7 +7388,7 @@
   },
   "gw_sys_body": {
    "kind": "FUNC",
-   "size": 370
+   "size": 366
   },
   "gw_trk_cut": {
    "kind": "FUNC",
@@ -7380,7 +7400,7 @@
   },
   "gw_viz_milky": {
    "kind": "FUNC",
-   "size": 1222
+   "size": 1202
   },
   "gw_viz_milky.FX": {
    "kind": "OBJECT",
@@ -7418,7 +7438,7 @@
    "kind": "OBJECT",
    "size": 10
   },
-  "gw_wraith_glyph.Q.2123": {
+  "gw_wraith_glyph.Q.2130": {
    "kind": "OBJECT",
    "size": 12
   },
@@ -8224,7 +8244,7 @@
   },
   "mc_split": {
    "kind": "FUNC",
-   "size": 298
+   "size": 302
   },
   "mc_status": {
    "kind": "FUNC",
@@ -8628,7 +8648,7 @@
   },
   "mod_tsrc": {
    "kind": "FUNC",
-   "size": 322
+   "size": 314
   },
   "mod_ui_slot": {
    "kind": "OBJECT",
@@ -9414,7 +9434,7 @@
    "kind": "OBJECT",
    "size": 8
   },
-  "page_desc.D.1396": {
+  "page_desc.D.1404": {
    "kind": "OBJECT",
    "size": 16
   },
@@ -10196,7 +10216,7 @@
   },
   "presets_pack_init": {
    "kind": "FUNC",
-   "size": 168
+   "size": 172
   },
   "presets_ready": {
    "kind": "OBJECT",
@@ -11912,7 +11932,7 @@
   },
   "tf_run": {
    "kind": "FUNC",
-   "size": 1136
+   "size": 1138
   },
   "tf_side": {
    "kind": "OBJECT",
@@ -12112,7 +12132,7 @@
   },
   "track_lfo_tick": {
    "kind": "FUNC",
-   "size": 334
+   "size": 326
   },
   "track_lfo_tick.U": {
    "kind": "OBJECT",
@@ -12264,7 +12284,7 @@
   },
   "trk_index": {
    "kind": "FUNC",
-   "size": 18
+   "size": 16
   },
   "trk_kit": {
    "kind": "FUNC",
@@ -12284,7 +12304,7 @@
   },
   "trk_note_on": {
    "kind": "FUNC",
-   "size": 1598
+   "size": 1588
   },
   "trk_nvoice": {
    "kind": "FUNC",
@@ -12792,7 +12812,7 @@
   },
   "voice_defer": {
    "kind": "FUNC",
-   "size": 66
+   "size": 56
   },
   "voice_denied": {
    "kind": "OBJECT",
@@ -12804,7 +12824,7 @@
   },
   "voice_kill": {
    "kind": "FUNC",
-   "size": 74
+   "size": 78
   },
   "voice_kills": {
    "kind": "OBJECT",
@@ -12816,7 +12836,7 @@
   },
   "voice_mc_busy": {
    "kind": "FUNC",
-   "size": 50
+   "size": 52
   },
   "voice_peak": {
    "kind": "OBJECT",
@@ -12832,7 +12852,7 @@
   },
   "voice_start": {
    "kind": "FUNC",
-   "size": 750
+   "size": 736
   },
   "voice_stats": {
    "kind": "FUNC",
@@ -12852,7 +12872,7 @@
   },
   "voices_boot": {
    "kind": "FUNC",
-   "size": 210
+   "size": 224
   },
   "voices_busy": {
    "kind": "FUNC",
@@ -13104,9 +13124,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "270 B short of the 4096 ideal band by this audit's count (budget.py reads 3762 free for the same image: the two count the packed head differently). The 2304 reserve is met with 1510 B above it. Accepted on purpose: the crash hold's fed steps cost 16 B and no cut that frees bytes without changing behaviour was found. The next change that frees code must close this gap.",
-  "free": 3826,
+  "accepted_below_ideal": "3762 B free by this audit (budget.py reads 3842 for the same image: the two pack the head differently), 1458 B above the 2304 reserve and 1458 above the floor. The 334 B under the ideal band are the reset-surviving breadcrumb trail this phase added to the crash record: dbg_evt_past 8 + past_magic 4 + past_n 4 in .noinit, plus the crash page's PSR row and the '---' for a trace word the capture never wrote. No cut that frees bytes without changing behaviour was found after the phase's own searches: the 64 B constant window the audit flags is a false positive (two pointer grids to different strings, docs/RECURSOS_EDIT_UI_2026-12-15.md), --icf=all is refused by this linker (tools/build.py), the remaining 76 power-of-two divides are the signed ones (>> rounds down where / truncates toward zero), the image already builds at -Oz with the minimum inliner, and the plain-compile path means the per-function minsize list is not even used (tools/build.py, FELUCCA_SIZE=0). The next change that frees code closes this gap; the pointer grid is a real target (GENRE 2352 B, TP 1524 B could be LZ4-packed like the tables that already are).",
+  "free": 3762,
   "ideal": 4096,
-  "under_ideal": 270
+  "under_ideal": 334
  }
 }
