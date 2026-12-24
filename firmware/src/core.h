@@ -1115,7 +1115,11 @@ extern uint8_t slot_eng[VPOOLN];                /* its engine tag; 0 (ANALOG) me
                                                  * already a valid "untaken" tag and voices_boot, which never
                                                  * cleared these arrays before, does not touch them */
 #define V(t, i) vpool[(t)->vidx[(i)]]
-#define VSLOT(v) ((uint32_t)((v) - vpool))     /* a voice's pool slot: the engines' per-voice state is keyed by it */
+#define VSLOT(v) ((uint32_t)(((uint32_t)((const uint8_t *)(v) - (const uint8_t *)vpool) * 316u) >> 15))
+/* (FASE 1 2026-12-23) THE POOL SLOT WITHOUT THE DIVIDE. `(v) - vpool` is a pointer difference, so the compiler
+ * divided it by sizeof(voice_t) = 104 -- and the pi32v2 has no divide instruction, so each of these was a call.
+ * The difference is always a multiple of 104; (off * 316) >> 15 is exactly off / 104 for every such multiple up
+ * to 63 slots (VPOOLN is 18), checked for each one. A voice's pool slot keys the engines' per-voice state. */
 /* (3.5) every voice of a part back to silence (what a memset of the old per-part array did), leaving the
  * pool's inert slot alone: it is shared, and clearing it would make it stealable */
 static inline void voices_clear(track_t *t)

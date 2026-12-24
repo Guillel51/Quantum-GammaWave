@@ -107,7 +107,7 @@ void voices_boot(void)
  * is sounding can click, and the answer is the same for the same state. 1 = it grew */
 static int voice_window_grow(track_t *t)
 {
-    uint32_t p = (uint32_t)(t - trk), s, q, i, best_q = NPART, best_i = 0, best_vn = 0;
+    uint32_t p = trk_index(t), s, q, i, best_q = NPART, best_i = 0, best_vn = 0;
     if (t->vn >= NVOICE)
         return 0;
     for (s = 0; s < VDEAD; s++) {
@@ -251,7 +251,7 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
 static uint32_t lfo_rand(track_t *t)
 {
     uint32_t s = t->lfo_rnd ? t->lfo_rnd : 0x9E3779B9u;
-    if ((uint32_t)(t - trk) < LFO_SHARED_RNG)
+    if (trk_index(t) < LFO_SHARED_RNG)
         return rng();
     s ^= s << 13;
     s ^= s >> 17;
@@ -1164,7 +1164,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     if (stolen) {
         voice_kills++;
         dbg_evt(DBG_EV_VOICE);                     /* (FASE ADICIONAL 3) a voice was taken from a note */
-        vpart_add(&vpart_taken[(uint32_t)(t - trk)]);    /* (FASE 2 de esta ronda) and to the part that owned
+        vpart_add(&vpart_taken[trk_index(t)]);    /* (FASE 2 de esta ronda) and to the part that owned
                                                          * it: this in-place path is the one a full window takes,
                                                          * so it is the one that most needs a name */
     }
@@ -1361,7 +1361,7 @@ static int voice_defer(track_t *t, uint32_t off, uint32_t note, uint32_t vel)
                                                         * thing to give up for a mailbox. The race this guards
                                                         * against is one block of window state, the same one the
                                                         * note-off took already; a lost note is not recoverable. */
-    vq[vq_n].t = (uint8_t)(uint32_t)(t - trk);
+    vq[vq_n].t = (uint8_t)trk_index(t);
     vq[vq_n].off = (uint8_t)off;
     vq[vq_n].note = (uint8_t)note;
     vq[vq_n].vel = (uint8_t)vel;
@@ -1397,7 +1397,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     if (voice_mc_busy() && voice_defer(t, 0, note, vel))
         return;                                         /* (FASE 1) core 1 is rendering: next block */
     uint32_t any = 0, i, mode = trk_vmode(t);
-    if ((uint32_t)(t - trk) >= trk_live && !t->p[P_MUTE]) {
+    if (trk_index(t) >= trk_live && !t->p[P_MUTE]) {
         asleep_hit = 1;                                 /* (0.6.28) a note for a track asleep: the UI says so */
         return;
     }
@@ -1430,7 +1430,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         voice_t *v = voice_alloc(t, note);
         if (!v) {                                       /* (FASE 2, #107) a note with no voice is a figure of its own */
             voice_denied++;
-            vpart_add(&vpart_denied[(uint32_t)(t - trk)]);
+            vpart_add(&vpart_denied[trk_index(t)]);
             return;
         }
         t->nmono = 0;                                   /* no stale mono stack after a mode change */
@@ -1737,7 +1737,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int32_t tune = song.g[G_TUNE] >= 0 ? song.g[G_TUNE] * 16 / 100 : -((-song.g[G_TUNE] * 16 + 99) / 100);
     int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
     int32_t bend, bend16, bend_fine;
-    uint32_t ti = (uint32_t)(t - trk);
+    uint32_t ti = trk_index(t);
     if (ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) {
         midi_bend_q8[ti] = midi_bend_target[ti] = 0;
     } else {

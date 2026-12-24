@@ -251,7 +251,7 @@ static __attribute__((noinline)) int32_t mod_tsrc(const track_t *t, uint32_t s, 
     case MS_NOISE:                                      /* (1.2.1-GW, JIANT 0.7.8) a random wander, eased: a smooth
                                                          * random LFO, each track its own; (3.5) N.RATE sets how long
                                                          * a point holds, 46 ms being what it always was */
-        return mod_noise((uint32_t)(t - trk) * 7919u + 0x1234u, mns_clk, mod_nlen(t));
+        return mod_noise(trk_index(t) * 7919u + 0x1234u, mns_clk, mod_nlen(t));
     default:
         return macro_v[(s - MS_M1) & 3u] * 258;
     }
