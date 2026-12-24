@@ -82,19 +82,24 @@ jobs:
         run: |
           out=build/objects.txt
           : > "$out"
+          # the action puts the toolchain one level up under its own release name, so find the reader instead of
+          # guessing its path (the first attempt wrote /jieli/toolchain/pi32v2/bin/llvm-nm, which does not exist)
+          NM=$(find "$JIELI_TOOLCHAIN" "$(dirname "$JIELI_TOOLCHAIN")" -maxdepth 4 -name llvm-nm -type f 2>/dev/null | head -1)
+          echo "nm: $NM" >> "$out"
           for f in build/*.o; do
             [ -f "$f" ] || continue
             echo "== $f" >> "$out"
-            "$JIELI_TOOLCHAIN/pi32v2/bin/llvm-nm" --print-size --size-sort "$f" >> "$out" 2>&1 || true
+            [ -n "$NM" ] && "$NM" --print-size --size-sort "$f" >> "$out" 2>&1 || true
           done
           ls -l build/*.o >> "$out" 2>&1 || true
-          head -5 "$out" || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: objects-${{ github.sha }}
-          path: build/objects.txt
+          path: |
+            build/objects.txt
+            build/felucca.o
           if-no-files-found: warn
 
       - name: the emulator this record names, at this commit (after the build that writes its tables)
