@@ -22,6 +22,7 @@ import hashlib
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -82,12 +83,23 @@ def get_sdk(dest, force):
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
         url = SDK_RAW + rel
-        print("sdk: %s <- %s" % (rel, url))
-        try:
-            with urllib.request.urlopen(url, timeout=60) as r:
-                data = r.read()
-        except Exception as e:                      # network, a moved tag, a proxy: say which
-            print("sdk: %s could not be fetched (%s)" % (rel, e), file=sys.stderr)
+        # (2026-12-24) FOUR ATTEMPTS A FILE, WITH BACKOFF. The caller retried the whole script, so a file
+        # that failed once sent the run back to the start and asked gitee for the two that had already
+        # been verified. gitee.com times out from GitHub's runners in bursts; a slower ask costs seconds,
+        # a failed one costs the whole job -- and the run then reads like a firmware defect. The pin is
+        # not relaxed: every byte is still checked against build.SDK_SHA256 before it is written.
+        data = None
+        for attempt, wait in enumerate((0, 5, 15, 30)):
+            if wait:
+                time.sleep(wait)
+            print("sdk: %s <- %s (attempt %d)" % (rel, url, attempt + 1))
+            try:
+                with urllib.request.urlopen(url, timeout=90) as r:
+                    data = r.read()
+                break
+            except Exception as e:                  # network, a moved tag, a proxy: say which
+                print("sdk: %s could not be fetched (%s)" % (rel, e), file=sys.stderr)
+        if data is None:
             return False
         got = hashlib.sha256(data).hexdigest()
         if got != sha:                              # never write bytes nobody reviewed
