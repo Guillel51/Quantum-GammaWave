@@ -11,6 +11,15 @@
  * had used. Now page 1 names the cause and prints the facts, page 2 the trace, and both stay 3.5 s. The
  * colours, the title and the fact that it ends in a reset do not change: a fault is never drawn as normal
  * operation. The same decoding feeds the console (`crash`) and tests/crash_report_test.c (crash_info.h). */
+/* (FASE 2/2 2026-12-24) THE BREADCRUMBS' ACCESSORS, MOVED FROM main.c. felucca_dbg is defined in audio.c, which
+ * the unity build includes before this file; the record (hal/fm1_irq.h) and the red screen both read these. They
+ * were charged to `core + unattributed` (60 410 / 60 400 B); the bytes are identical here, charged to the pages. */
+uint32_t fm1_dbg_stage(void) { return felucca_dbg.stage; }
+uint32_t fm1_dbg_page(void) { return felucca_dbg.page; }
+uint32_t fm1_dbg_home(void) { return felucca_dbg.home; }
+uint32_t fm1_dbg_gx(void) { return felucca_dbg.gx; }
+void fm1_dbg_gx_set(uint32_t v) { felucca_dbg.gx = v; }
+
 static char *ap(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
 static char *apx(char *d, uint32_t v)
 {

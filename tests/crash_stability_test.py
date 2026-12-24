@@ -191,6 +191,17 @@ def main():
     if "fm1_cr_marks = 0;" not in main_c or "fm1_cr_marks & FM1_CR_MARKS" not in main_c:
         print("crash stability: the boot no longer takes the marks before it clears them")
         bad += 1
+    # (FASE 2/2 2026-12-24) THE BREADCRUMB ACCESSORS LIVE WITH THE SCREEN. They sat in main.c and were charged to
+    # `core + unattributed`, the module that was 10 B over its cap; ui_dxb_crash.c reads felucca_dbg (audio.c, included
+    # earlier in the unity build) and the record (hal/fm1_irq.h) calls them from anywhere. If one goes back to main.c the
+    # caboose starts growing again without a measurement, so the move is pinned here.
+    for fn in ("fm1_dbg_stage", "fm1_dbg_page", "fm1_dbg_home", "fm1_dbg_gx", "fm1_dbg_gx_set"):
+        if "%s(void)" % fn not in crash_c and "%s(uint32_t v)" % fn not in crash_c:
+            print("crash stability: %s is not defined in ui_dxb_crash.c (the breadcrumb accessors live there)" % fn)
+            bad += 1
+        if "%s(void)" % fn in main_c or "%s(uint32_t v)" % fn in main_c:
+            print("crash stability: %s came back to main.c (core + unattributed was over its cap)" % fn)
+            bad += 1
     # (FASE CRASH 4/1 2026-12-24) THE WINDOW'S MARK LIVES IN THE WINDOW. It was raised and lowered in the three
     # entry points, which is four stores each, three copies, and a nesting bug: FL_MARK_OFF cleared the bit even when
     # the call had not raised it. XIP goes off at `SFC_CON = 0` in fl_enter and comes back at `SFC_CON = s->sfc_con`

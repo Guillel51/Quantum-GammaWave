@@ -42,11 +42,9 @@
 #define UI_NO_FORK 1       /* no fork/pipe/waitpid in llvm-mingw's UCRT: two sessions say so */
 #endif
 #define main hostsim_main
-/* (v3.5.11) THE GRAPH BREADCRUMB'S WRITER, FOR THE HOST. On the unit it is main.c's pair over felucca_dbg
- * (audio.c), and this test links neither file; what the drawing path needs is the store, and the record reads it
- * on the unit only. */
-static uint32_t host_dbg_gx;
-void fm1_dbg_gx_set(uint32_t v) { host_dbg_gx = v; }
+/* (FASE 2/2 2026-12-24) NO STUB FOR THE BREADCRUMB'S WRITER ANY MORE. It used to stand here because this test
+ * links neither audio.c nor main.c; the accessors now live in ui_dxb_crash.c, which this file includes below, and
+ * they write felucca_dbg -- so the host declares the same four fields instead of a shadow variable nothing read. */
 
 #include "hostsim.c"
 #undef main
@@ -190,7 +188,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
     for (j = 0; j < h && y + j < 240u; j++)
         for (i = 0; i < w && x + i < 240u; i++) host_px((y + j) * 240u + x + i, p[j * w + i]);
 }
-static struct { uint32_t stage; } felucca_dbg;
+static struct { uint32_t stage, page, home, gx; } felucca_dbg;
 #define FELUCCA_FLASH 0
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "TEST"

@@ -263,7 +263,7 @@ jobs:
           # llegan a la herramienta (medido: el gate reportaba el crecimiento como no declarado).
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
-            --allow-growth "graph (the pages)=930" --allow-growth "core + unattributed=32" \
+            --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=32" \
             --allow-growth "engines=858" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=1024 \
@@ -273,6 +273,11 @@ jobs:
           # este commit: 19 506 -> 19 514 B, tope 19 600 sin tocar, 86 B de margen. El cambio del anillo de consola
           # (console.c) no costo bytes: `usb + midi` sigue en 4 142 / 4 204. El baseline guarda el ultimo numero
           # declarado, por eso se escribe 16 y no 8 otra vez.
+          # (FASE 2/2 2026-12-24) "graph (the pages)" 930 -> 966: los cinco accesores del pan (fm1_dbg_stage, _page,
+          # _home, _gx, _gx_set) se mudan de main.c a ui_dxb_crash.c, al lado de la pantalla que los imprime, porque
+          # `core + unattributed` estaba 10 B sobre su tope (60 410 / 60 400). Medido en el ELF de ebacab55: stage 10 B,
+          # page 10 B, gx 12 B (home y gx_set se pliegan con identico codigo) = 32 B menos en el cajon del nucleo y 32
+          # mas en las paginas, que quedan en 116 950 / 117 000. Ningun cap, piso ni reserva se mueve.
           # (FASE 3 2026-12-23) "graph (the pages)" 882 -> 930: los seis anillos del tunel de DELAY 3 y el
           # relieve de una fila de la traza de CHORUS (docs/FASE8_FX_AUDIT_2026-12-20.md los nombro como los dos
           # candidatos que quedaron fuera). Medido en el build de 24017fa4: 116 952 -> 117 000 B contra el tope

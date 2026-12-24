@@ -95,11 +95,10 @@ static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 
  * before this file; the crash record (hal/fm1_irq.h) is filled from these so a fault carries the same
  * stage a watchdog reset leaves. */
 uint32_t fm1_crash_reset_cause;
-uint32_t fm1_dbg_stage(void) { return felucca_dbg.stage; }
-uint32_t fm1_dbg_page(void) { return felucca_dbg.page; }
-uint32_t fm1_dbg_home(void) { return felucca_dbg.home; }
-uint32_t fm1_dbg_gx(void) { return felucca_dbg.gx; }
-void fm1_dbg_gx_set(uint32_t v) { felucca_dbg.gx = v; }
+/* (FASE 2/2 2026-12-24) THE FIVE BREADCRUMB ACCESSORS LIVE IN ui_dxb_crash.c, next to the screen that prints
+ * them. They sat here and were charged to `core + unattributed`, the one module over its cap (60 410 / 60 400 B):
+ * the bodies are the same figure, the unity build keeps them seeing felucca_dbg, and the move hands ~50 B of that
+ * caboose back. Nothing else moves with them: fm1_crash_reset_cause and the record stay here. */
 uint32_t fm1_dbg_pack(void)                  /* (FASE 9) the extra diagnostics in the icfg slot */
 {
 #ifdef FM1_HAS_CORE1_FAULT

@@ -194,7 +194,60 @@ la compuerta ya estaba roja desde v3.5.55/56. Ese cajón es el de las funciones 
 atribuir a un archivo, y la v3.5.56 metió ahí el envoltorio `fl_read` (+76 B) con las dos marcas. No se tocó el tope
 ni el suelo: la fase siguiente tiene que liberar 122 B reales de ese cajón.
 
-## 9. Pendientes, con la evidencia que falta
+## 9. La unidad física, interrogada (2026-12-24)
+
+La FM-1 estuvo conectada a este Windows toda la sesión. Todo lo de abajo es **evidencia de la unidad**; se distingue de
+lo medido en host y de lo que sigue sin poder verse.
+
+### 9.1 Interfaces que Windows ve
+
+| Nodo | Clase | Estado | Qué es |
+|---|---|---|---|
+| `USB\VID_1209&PID_0001&MI_00` | MEDIA, `FM-1` | OK | la unidad corriendo, un solo interfaz: **USB-MIDI** |
+| `USB\VID_1209&PID_0002&MI_00` (`FM-1 Update`, `Felucca Update`) | MEDIA | ausente | nodos que quedaron del modo actualización; el `PID_0002` no está presente ahora |
+
+`Get-PnpDevice -Class Ports` y `Get-CimInstance Win32_SerialPort` devuelven **vacío**: no hay puerto COM. La consola
+CDC del firmware (`cdc_task` en `console.c`, de donde salen `crash`, `mem`, `perf`) **no está enumerada** en esta
+unidad — con `FELUCCA_CDC_DEFAULT=1` el descriptor debería traerla, así que o el build que corre se grabó con el CDC
+apagado (`usb_cdc_on`), o se apagó desde el menú de la unidad. Consecuencia directa: el registro de `.noinit` **no se
+puede volcar por consola**, y sigue haciendo falta la pantalla (`CAUSE HANG`) como única salida del registro.
+
+### 9.2 El canal MIDI sí responde
+
+`midiInGetDevCapsW` / `midiOutGetDevCapsW` listan **`Felucca`** (entrada 0, salida 1). `mido` y `python-rtmidi` no
+están en este host y `pip install python-rtmidi` **falla al compilar**, así que el enlace se hizo con winmm por
+`ctypes`: es `tools/fm1_midi.py` (nuevo), que da a `tools/fm1_probe.py` las cuatro llamadas que pide (`send`, `read`,
+`drain`). Los tres intercambios, tal como salieron:
+
+| Comando | Cuerpo enviado | Respuesta de la unidad |
+|---|---|---|
+| `0x11` | 7 B, sin cuerpo | `FM-1_965` (27 B, `FELUCCA_ID`: el marcador del paquete, **no** la versión de release) |
+| `0x12` | ver+nonce+crc (14 B) | 0,02 s, `proto 1`, `status 0`, **JEDEC `0x856014` = P25Q80H**, 1 MiB, página 256, sector 4 096, bloque 65 536, token de sesión nuevo |
+| `0x13` | ver+addr 0+len 16+sesión+crc (20 B) | **nada**: tres intentos, 8 s de escucha, ni un frame |
+
+La `0x12` se repitió con tokens distintos y las dos coincidieron en parte y geometría, y el token cambió: es la
+identificación que `fm1_probe.probe` exige. Es decir, **el NOR de la unidad es un P25Q80H de 1 MiB**, medido por su
+propio driver SPI, no leído de una tabla.
+
+La `0x13` es la que reparte la misma `ota_service` (`ota_dec[2] == 0x13 && d == 20`), y no contestó con el mismo
+token que la `0x12` acababa de aceptar. Eso deja dos lecturas, y no se elige una sin más datos: el build que corre la
+unidad es **anterior** a la ruta de lectura, o la trae deshabilitada. Lo que se sigue de ahí, sin adornos:
+
+- Se puede hablar con la unidad (**esto descarta** "no hay forma de comunicarse"), y su chip es conocido.
+- **No se puede** leer flash por este canal, ni deducir la versión física, ni volcar el registro de `.noinit` (que vive
+  en RAM, no en flash: ni con `0x13` funcionando saldría de ahí).
+- No se envió ni un comando de escritura, borrado o sesión de actualización: la unidad no se tocó.
+
+### 9.3 Lo que esto cambia en el plan
+
+La captura física del registro sigue necesitando una de dos cosas, y las dos son trabajo de firmware:
+
+1. **Que la consola CDC se enumere** (comprobar `usb_cdc_on` en la unidad; si el grabado la apaga, un build con
+   `FELUCCA_CDC_DEFAULT=1` y la lectura `crash` por COM).
+2. **Un comando MIDI de diagnóstico** que devuelva el registro de `.noinit` (un `0x14`, misma trama y mismo CRC que
+   `0x12`): no depende de drivers ni de puertos, y funciona en cualquier host, incluido éste.
+
+## 10. Pendientes, con la evidencia que falta
 
 1. **Distinguir (A) de (B) en la próxima captura.** Falta: una marca en el registro que diga "el fallo ocurrió con la
    ventana de flash abierta" y otra "interrupciones enmascaradas en este instante". Son dos bytes en `.noinit` y dos
@@ -207,3 +260,11 @@ ni el suelo: la fase siguiente tiene que liberar 122 B reales de ese cajón.
    "T4 se movió" en el registro lo diría.
 5. **Las 509 líneas de la rama**: recortarlas 1 926 B (o publicarlas en dos releases) para que `target.yml` vuelva a
    verde en la rama.
+6. **Los 10 B de `core + unattributed`** (§8bis: 60 410 / 60 400). Con los recortes ya medidos (marcas 22, mover
+   `fm1_crash_flag_text` 22, `cr_vec_name` `noinline` 22, `fl_read` inline 68) el cajón bajó de 60 522 a 60 410; faltan
+   10 y no hay map local para medirlos, así que cada intento cuesta una corrida de CI. Es lo único que separa al
+   repositorio de un release.
+7. **Un `0x14` que devuelva el registro** (§9.3): no hace falta ni driver ni COM, y esta unidad ya contesta `0x11` y
+   `0x12` por ahí. Es la vía más corta a la primera captura física sin mirar la pantalla.
+8. **Por qué la consola CDC no se enumera** (§9.1): `usb_cdc_on` guardado en la unidad, o un build con el CDC
+   apagado. Hasta saberlo, el registro sólo sale por la pantalla.
