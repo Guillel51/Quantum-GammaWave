@@ -291,7 +291,7 @@ static void fm1_main(void)
      * its sweep; the breadcrumbs that say where the main loop died (stage/page/home) were kept but never
      * written down with it. It now goes into the same log a fault does, marked vec = 0xFFFFFFFF (a hang,
      * no vector was taken), so `crash` after the reboot still says where the unit stopped. */
-    if ((fm1_boot.p3_rst & CR_RST_WDT) && felucca_dbg.boots > 1u) {
+    if (cr_stopped(fm1_boot.p3_rst) && felucca_dbg.boots > 1u) {
         fm1_crash_t h;
         memset(&h, 0, sizeof h);
         h.magic = FM1_CRASH_MAGIC;
@@ -337,7 +337,7 @@ static void fm1_main(void)
      * the log the block above just wrote (slot 0) says where: stage, page, home, frames drawn. A reset that
      * follows a fault is SOFT, and so is the one an update asks for, so SOFT is not evidence of anything: the
      * fault's own two pages are its report, and this screen does not repeat an old one at every power-on. */
-    if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
+    if (cr_stopped(fm1_boot.p3_rst) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
         if (crash_rounds < 2u) {                  /* the same guard the fault page uses, for the same reason */
             crash_rounds++;
             crash_show(&fm1_crash_log[0]);

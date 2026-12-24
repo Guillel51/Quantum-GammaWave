@@ -20,6 +20,15 @@
 enum { CR_RST_POWER = 1u << 0, CR_RST_VDDIO = 1u << 1, CR_RST_WDT = 1u << 2, CR_RST_VCM = 1u << 3,
        CR_RST_LONG = 1u << 4, CR_RST_1V2 = 1u << 5, CR_RST_SOFT = 1u << 6 };
 
+/* (v3.6.1 2026-12-24) A RUN THAT ENDS WITHOUT A VECTOR IS NOT ONLY THE WATCHDOG. The boot log wrote a record and
+ * the boot showed the red page for CR_RST_WDT and for nothing else, so a reset from a supply dip -- VDDIO, VCM,
+ * 1V2, the three bits a rail leaves behind when it sags -- rebooted the unit **silently**: no record, no page, no
+ * evidence. That is what "se reinicia de la nada sin pantalla de crasheo" reports. The four bits now share one
+ * mask, the record keeps the raw word in `reset`, and the page names it: WATCHDOG for a hang, VDDIO LOW / VCM /
+ * 1V2 for a rail that fell. POWER-ON, SOFT (our own reset) and LONG PRESS stay out: those are the owner's. */
+enum { CR_RST_STOP = CR_RST_WDT | CR_RST_VDDIO | CR_RST_VCM | CR_RST_1V2 };
+static int cr_stopped(uint32_t p3) { return (p3 & CR_RST_STOP) != 0u; }
+
 static const char *cr_reset_name(uint32_t p3)
 {
     if (p3 & CR_RST_WDT) return "WATCHDOG";         /* a hang, not a fault: the audio or the main loop stopped */

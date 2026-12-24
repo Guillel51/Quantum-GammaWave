@@ -86,7 +86,11 @@ static void crash_page(const fm1_crash_t *c)
         /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page
          * has one line here and the console says the same word. */
         kind = cr_kind(c);                            /* read once: the hang row below asks the same question */
-        d = ap(b, "CAUSE "); ap(d, cr_kind_name(kind));
+        /* (v3.6.1) A STOP WITHOUT A VECTOR NAMES ITS RESET: WATCHDOG, or the rail that sagged (VDDIO LOW, VCM, 1V2).
+         * "HANG (WDT)" was the only thing this row could say, and it was wrong for a supply reset -- the very reset
+         * that rebooted the unit with no page at all until now. */
+        d = ap(b, "CAUSE ");
+        ap(d, kind == CR_K_HANG ? cr_reset_name(c->reset) : cr_kind_name(kind));
         crl(b);
         /* (FASE 1 2026-12-24) A SPACE BETWEEN TWO VALUES IS ONE STORE, NOT ap() WITH A STRING'S ADDRESS. Four rows
          * of this page and one of page 2 asked for a one-character string; each was a call and a 6-byte literal in

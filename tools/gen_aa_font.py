@@ -56,6 +56,9 @@ CODE = {0x2026: 0x85}                  # characters outside Latin-1 -> their one
 # keeps, per glyph, the even ones for the rest (the same 0, 1/4, 1/2, 3/4 grid, so their bitmaps do not change) and
 # all of them for these; AF_<N>_GI is each glyph's first entry and AF_<N>_X its log2 phases.
 DEEP = {"S": "GRacdehilmnopqrstvxy", "M": "abcdefghijklmnopqrstuvwxyz"}
+# (v3.6.1 2026-12-24) S STAYS AT FOUR PHASES. Two was tried to free XIP and it does not render: the shrunk face's
+# glyphs came out garbled on the host render (the packed phase table and cv_text's masks are built for the 4-phase
+# layout), so the lever is not a number here -- it is a rewrite of the text pipeline. Reverted with the picture.
 PHASES, PHASES_M, PHASES_L = 4, 2, 1  # horizontal phases per glyph (aa_raster.raster_font): S, M, L. (4.2) M went to
                                        # 2: it is the monospace face, every advance is 9 px, and its fourth-phase cells
                                        # were 8 KB of flash for a quarter of a pixel. (3.3.40) L went to 1: the three
