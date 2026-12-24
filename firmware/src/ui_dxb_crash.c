@@ -173,6 +173,8 @@ static void crash_page(const fm1_crash_t *c)
  *        not rebuild from pc, rets and a stack scan of a record that carried none.
  *   EV   the last four breadcrumbs: a preset, an engine, an FX model, a screen. They outlive the reset in
  *        .noinit, so this page is the same after `crash` on the console.
+ *   PS   PSR: the flags the exception pushed (interrupts, mode, cache), 8 hex digits. It was cut for 14 B in
+ *        2026-12-23 and is back (FASE 1 2026-12-24) now that the window pays for it.
  *   (FASE 1 2026-12-23) the uptime in ms rides on the EV row: page 2 pays for every row out of a window that had
  *        6 B, and two rows for one sentence cost the module that could least afford it.
  * Nothing is invented: a word the capture did not write reads as FULL says (page 1) and a code this build does not
@@ -206,9 +208,21 @@ static void crash_page2(const fm1_crash_t *c)
      * ate it: 38 B of ink nobody saw. The rows say what the page is. */
     cr_y = 28u;                                      /* (the rows page 1 starts at) */
     for (i = 0; i < 4u; i++) {                       /* etm[0..3], the branch trace, in the record's own order */
-        af(b, "TR ", c->etm[i], CR_HEX);
+        /* (FASE 1 2026-12-24) A WORD THE CAPTURE DID NOT WRITE IS NOT 0x00000000. No instruction runs at address 0,
+         * so a zero here means the record never got that word: printing eight zeros states a capture that did not
+         * happen, which is the one thing a fault report may not do. It reads as "---", as page 1 does. Found by
+         * `ui_render --crash2` drawing an empty record. */
+        if (c->etm[i])
+            af(b, "TR ", c->etm[i], CR_HEX);
+        else
+            ap(ap(b, "TR "), "---");
         crl(b);
     }
+    /* (FASE 1 2026-12-24) PSR IS BACK ON THE PHOTO. It was dropped from this page for 14 B when the window had none;
+         the exception pushes it and it says whether interrupts, the cache and the mode were what the fault found,
+         which no other word in the record carries. Its own row, 8 hex digits. */
+    af(b, "PS ", c->psr, CR_HEX);
+    crl(b);
     {   /* (FASE 1 2026-12-23) ONE ROW FOR THE TRAIL AND THE UPTIME, NOT TWO. Page 2 pays for its rows out of
          * `graph (the pages)`, which began this phase 6 B from its cap, and the EV row's reader was also being copied
          * into `voice + mod` by the inliner -- 30 B in a window the crash report has no business in. What the page has

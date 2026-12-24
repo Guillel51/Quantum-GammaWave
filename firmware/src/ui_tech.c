@@ -667,10 +667,13 @@ static void eq_hz_txt(char *b, int32_t hz, int32_t n)
         fmt_int(b, hz);
         return;
     }
-    fmt_int(t, hz / 1000);
+    /* (FASE 1 2026-12-24) ONE DIVIDE INSTEAD OF A DIVIDE AND A MODULO. hz / 1000 gives the whole kilohertz and
+     * hz - k * 1000 the three digits under it, which is what % 1000 asked the divide routine for a second time. */
+    int32_t k = hz / 1000;
+    fmt_int(t, k);
     str_cpy(b, t, (uint32_t)n);
     str_cat(b, (uint32_t)n, ".");
-    fmt_int(t, (hz % 1000) / 100);
+    fmt_int(t, (hz - k * 1000) / 100);
     str_cat(b, (uint32_t)n, t);
     str_cat(b, (uint32_t)n, "k");
 }
@@ -681,10 +684,12 @@ static void eq_db_txt(char *b, int32_t q8, int32_t n)
     int32_t a = q8 < 0 ? -q8 : q8;
     b[0] = 0;
     str_cpy(b, q8 < 0 ? "-" : "+", (uint32_t)n);
-    fmt_int(t, a / 256);
+    /* (FASE 1 2026-12-24) a IS NOT NEGATIVE, SO / 256 IS A SHIFT AND % 256 A MASK: two calls to the divide routine
+     * for what a shift and an AND answer exactly. */
+    fmt_int(t, a >> 8);
     str_cat(b, (uint32_t)n, t);
     str_cat(b, (uint32_t)n, ".");
-    fmt_int(t, (a % 256) * 10 / 256);
+    fmt_int(t, ((a & 255) * 10) >> 8);
     str_cat(b, (uint32_t)n, t);
     str_cat(b, (uint32_t)n, " dB");
 }
