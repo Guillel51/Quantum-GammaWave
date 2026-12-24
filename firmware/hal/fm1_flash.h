@@ -217,15 +217,24 @@ RAMINL void fl_inval(uint32_t off, uint32_t len)
  * readers: both call sites kept a local nobody asked about, and the counter it fed cost bytes in a window with
  * 1 024 B of reserve. Removing it is what pays for the counted limit above: the wait is now smaller in .ram_text
  * than before it was safe. */
+/* (FASE 2/2 2026-12-24) THE DEADLINE IS IN TICKS, NOT IN MICROSECONDS, AND THE DIVISION IS GONE. The loop compared
+ * `(T4_CNT - t0) / 24 > max_us` on every status read, which is a magic-number multiply and a shift in the one window
+ * that has no room left: `RAM code headroom 1020 B < 1024 B` was failing host tests, the emulator, the target build and
+ * the release package on this 4 B. `max_us * 24` is one shot before the loop and a compare inside it, and the bound is
+ * the same clock with the same divisor: the only difference is that a value inside the last 23 ticks (under 1 us)
+ * now ends the wait one pass earlier, which is stricter than before, never longer. */
 RAMINL int fl_wait_ready(uint32_t max_us)
 {
-    uint32_t t0 = T4_CNT, dt, n = max_us;
+    uint32_t t0 = T4_CNT, n = max_us, lim = max_us * 24u;
     for (;;) {
-        dt = (T4_CNT - t0) / 24u;
         if (!(fl_rdsr(0x05) & 1u)) return 0;
-        if (dt > max_us || !--n) return -4;      /* the clock's deadline, and the count that does not depend on it */
+        if ((uint32_t)(T4_CNT - t0) > lim || !--n) return -4;   /* the clock's deadline, and the count that does not depend on it */
     }
 }
+/* (FASE 2/2 2026-12-24) ONE WEL CHECK FOR THE TWO WRITERS. Erase and program each spelled out `fl_wren();
+ * fl_rdsr(0x05) & 2u` -- the same two calls and the same compare twice, in RAM. One shared body costs a call at each
+ * site and hands back the duplicate, which is the bytes the RAM window was short of. */
+RAMFN int fl_wel(void) { fl_wren(); return (fl_rdsr(0x05) & 2u) ? 0 : -3; }
 
 /* ---- entry points: IRQs OFF, args/buffers in RAM ---- */
 
@@ -255,9 +264,8 @@ static RAMFN int fl_erase4k_ram(uint32_t off)
     if (!FL_RANGE_OK(off, 0x1000u) || (off & 0xFFFu))
         return -1;
     if (fl_enter(&s)) return -2;
-    fl_wren();
-    if (!(fl_rdsr(0x05) & 2u)) rc = -3;           /* WEL did not set */
-    else {
+    rc = fl_wel();                                /* WEL did not set -> -3 */
+    if (!rc) {
         fl_cs(0); fl_tx(0x20); fl_addr(off); fl_cs(1);
         fl_inval(off, 4096u);
         rc = fl_wait_ready(500000u);              /* generic NOR max 400 ms */
@@ -272,9 +280,8 @@ static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n)
     if (!FL_RANGE_OK(off, n) ||
         n == 0 || n > 256u || ((off & 0xFFu) + n) > 256u) return -1;    /* one page, no wrap */
     if (fl_enter(&s)) return -2;
-    fl_wren();
-    if (!(fl_rdsr(0x05) & 2u)) rc = -3;
-    else {
+    rc = fl_wel();
+    if (!rc) {
         fl_cs(0); fl_tx(0x02); fl_addr(off);
         for (i = 0; i < n; i++) fl_tx(src[i]);
         fl_cs(1);
