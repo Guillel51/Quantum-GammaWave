@@ -242,7 +242,10 @@ static void crash_page2(const fm1_crash_t *c)
          * `ui_render --crash2`, which draws this row with the widest value the record can hold. Above that it prints
          * the same word in hex instead of a sign that is not there; the console prints the same number. */
         d = af(d, "", c->uptime_ms, c->uptime_ms > 0x7FFFFFFFu ? CR_HEX : CR_DEC);
-        ap(d, " ms");   /* one writer, two kinds: the row costs one call instead of two inlined ones */
+        /* (FASE 1 2026-12-24) NO UNIT AFTER THE NUMBER, AND THE REASON IS BYTES. " ms" was a call and a string in
+         * `graph (the pages)`, which the PSR row spent. The number is milliseconds because that is the field's name
+         * (fm1_crash_t.uptime_ms) and the console prints the same word; a photo of this row plus the record is
+         * unambiguous, a row 12 B over the cap is not buildable. */
         crl(b);
     }
 }
