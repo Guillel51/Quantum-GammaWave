@@ -431,10 +431,17 @@ jobs:
       # while the shared action above had already written the three pinned blobs the build links against
       # (tools/get_ac791n.py: "the SDK is not needed"). The clone was the longest network step of the
       # workflow and the one that turned a slow gitee into a red run before anything compiled.
+      # (2026-12-24) THE CLONE IS GONE, AND SO IS THE FILE IT ALONE CREATED. The three pinned SPL blobs are all
+      # this job reads, and after the 1.1 GB clone came out of this job nothing fetched them: the step looked for
+      # `$AC79_SDK/cpu/wl82/tools/uboot.boot`, which only the full clone ever wrote, so the job went red at the
+      # first line before the emulator was built (run 51556531249). get_ac791n.py fetches exactly those three,
+      # retries each one, and --check verifies their SHA-256. Nothing here reads uboot.boot.
       - name: the SDK blobs the build pins
+        env:
+          AC79_SDK: ${{ github.workspace }}/../AC79_SDK
         run: |
-          ls -l "$AC79_SDK/cpu/wl82/tools/uboot.boot"
-          python3 tools/get_ac791n.py --check --sdk "$AC79_SDK"
+          python3 tools/get_ac791n.py --sdk "$AC79_SDK" --toolchain "${{ github.workspace }}/../jieli"
+          python3 tools/get_ac791n.py --check --sdk "$AC79_SDK" --toolchain "${{ github.workspace }}/../jieli"
       - name: the build inputs this job fetched
         run: python3 tools/check_build_env.py --strict
 
