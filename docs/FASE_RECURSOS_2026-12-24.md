@@ -1,0 +1,84 @@
+# Recursos, estabilidad y el bloqueo de la release (2026-12-24, turno 3)
+
+Clases de evidencia: `[CI]` (GitHub Actions, ubuntu-24.04, toolchain `jieli-linux-toolchains-20260730.1`),
+`[HOST]` (este Windows, clang 23 / llvm-mingw), `[FÍSICO]` (la FM-1: **nada**, no hay unidad).
+Ventana: inicio `06:30:44`, cierre al pie.
+
+## 1. El bloqueo, medido hoy y con su número
+
+`[CI]` run **51556531249**, job `AC791N build + memory budgets + manifest`, commit `5fa23bbe`:
+
+```
+pi32v2/bin/ld: build/felucca.elf section `.ram_text' will not fit in region `XIP'
+pi32v2/bin/ld: region `XIP' overflowed by 1858 bytes
+```
+
+Son **1 858 B**, no 1 410: la tira de pasos del turno anterior sumó código. El job gemelo
+`FELUCCA_FLASH=0 build (no storage, no OTA)` **pasa**, así que el exceso vive en la mitad de
+almacenamiento/OTA, como decía el documento anterior.
+
+El área **no** se puede agrandar: `firmware/app.ld` la deriva del área real de la app.
+`[0x04000,0x93000)` = 585 728 B, menos la cabecera `0x120`, `cfg_tool.bin` (383 B) y el bloque de configuración
+(751 B) dan **584 306 B** de `app.bin` como máximo, y la región XIP ya es exactamente eso. Mover la frontera sería
+tomarle espacio al VM del vendor: no es un tope que se pueda tocar.
+
+## 2. Dónde están los bytes (medido sobre artefactos reales)
+
+`[CI]` mapa de enlace del job `FELUCCA_FLASH=0` del commit `6076bfac` (artefacto `ac791n-6076bfac…`, descargado y
+leído aquí con `llvm-nm`/el propio `.map`):
+
+| tabla | XIP | ¿se puede sacar? |
+|---|---:|---|
+| `.rodata.GENRE` | **2 352 B** | sí: bytes puros, sin punteros |
+| `.rodata.GENRE_N` (los nombres de género) | ~700 B | sí |
+| `.rodata.TP` (`param_desc_t`) | 1 524 B | **no**: tiene punteros, un blob comprimido no puede reconstruirlos |
+| `.rodata.PAGES` | 1 104 B | no, ídem |
+| `.rodata.GP` | 900 B | no, ídem |
+
+La maquinaria para sacar una tabla de XIP ya existe y está probada: `tools/gen_lz4_tables.py` comprime la tabla del
+objeto del *packing pass*, comprueba que la sección no tenga ni una relocación, la expande él mismo y la compara byte
+a byte, y `lz4_tab.c` la reconstruye en `.lowbuf` al arrancar (así viven `DSTYLE`, los iconos, los keycaps y las
+fuentes). `GENRE` + `GENRE_N` ≈ 3 050 B → ~1 500-1 700 B comprimidos: **~1 300-1 500 B de XIP**.
+
+El límite es `.lowbuf`: 29 144 de 32 768 B usados, 3 624 libres y un piso de 1 024 B. `GENRE`+`GENRE_N` (3 050 B)
+dejan 574 B: **no pasan**. Sólo `GENRE` (2 352 B) deja 1 272 B sobre el piso, y su ganancia sola (~1 150 B) no
+cierra los 1 858 B.
+
+Conclusión medida: **el arreglo de este bloqueo es una dieta combinada, no una tabla**: `GENRE` al blob
+(~1 150 B) **más** ~700 B de otra parte (código o tabla), o mover `GENRE_N` a `.noinit`/`.bss` con su propia
+cuenta. No se implementó a medias porque cada intento se verifica sólo en `[CI]` (este host no tiene toolchain
+pi32v2) y una tabla empaquetada a medias rompe el arranque de la unidad.
+
+## 3. Lo que sí se arregló y se verificó
+
+`[CI]` **el job de paridad estaba rojo por un archivo que ya no existe.** El turno anterior quitó el clon de 1,1 GB
+del SDK de ese job, pero dejó el paso que leía `$AC79_SDK/cpu/wl82/tools/uboot.boot`, un archivo que sólo el clon
+escribía: el job moría en su primera línea (run 51556531249, job `emulator-parity`). Ahora el paso descarga los
+tres blobs fijados con `tools/get_ac791n.py` (con sus reintentos) y los verifica con `--check`.
+Verificado en el run **51558327918**: el job pasa ese paso y avanza hasta `the WASM and the firmware are the same
+b…`, que necesita el paquete — y el paquete necesita el ELF que el XIP no deja producir.
+
+## 4. Recursos liberados (medido)
+
+`[HOST]` `df -h /c`: **63 GB libres → 83 GB libres** (20 GB). Se borraron sólo directorios regenerables de
+barridos y copias de ELF viejas en `build/` (`ui_chk`, `ui_p4`, `ui_new7/8/9/X`, `ui_local`, `sweep`, `before*`,
+`after2..6`, `one2/3`, `a1..a3`, `ac*`). Se conservaron `build/gen`, `build/host`, `build/after_elf` (el ELF de
+referencia que usan las mediciones) y todo el árbol versionado.
+
+## 5. Crasheos: qué hay y qué falta
+
+`[HOST]` el registro de fallo (`hal/fm1_crash.h`, `hal/fm1_irq.h`) guarda: magia, cuenta, vector, `pc`, `rets`,
+`sp`, `psr`, la palabra de debug, `in_fault`, la causa de reset (`P3_RST`), la batería, el estado de la página y
+`pack`; lo escribe código que vive en `.ram_text.fault` (puede correr con la flash ocupada), la pantalla roja lo
+nombra en `ui_dxb_crash.c` y hay cinco pruebas de host (`crash_report_test`, `crash_page2_test`, `crash_title_test`,
+`crash_stability_test`, `crash_record_test`).
+
+**Falta una cosa concreta:** el registro vive sólo en `.noinit` (RAM), y ese `.noinit` está **15 696 de 15 696 B,
+0 libres**. Un corte de alimentación se lleva el registro: la unidad arranca sin evidencia. Cerrar eso exige un
+sector de flash reservado y una escritura en el arranque siguiente; no se hizo en esta ventana porque no hay forma
+de probarlo sin unidad y una escritura de flash mal puesta es peor que el problema.
+
+## 6. Release
+
+**No.** El gate obligatorio (build AC791N) sigue rojo por 1 858 B de XIP, y sin ELF no hay paquete, ni manifiesto,
+ni WASM, ni instalador, ni release. No se publica una release con un gate rojo.
