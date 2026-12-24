@@ -1,3 +1,7 @@
+## v3.5.58 — El registro del cuelgue guarda el incidente y las marcas que sobreviven; la espera del flash se mide en ticks y libera 276 B de RAM; el cajón core + unattributed queda en 60 378 de 60 400; y dos núcleos rinden la misma mezcla que uno, probado en muestras
+
+El registro del cuelgue guarda el incidente y las marcas que sobreviven; la espera del flash se mide en ticks y libera 276 B de RAM; el cajón core + unattributed queda en 60 378 de 60 400; y dos núcleos rinden la misma mezcla que uno, probado en muestras
+
 ## v3.5.57 — The crashed page's VEC row prints the record's own vector word: a watchdog stop reads VEC FFFFFFFF NO VECTOR instead of the invented 000000FF, and a new crash_hang frame in the sweep draws that record
 
 The crashed page's VEC row prints the record's own vector word: a watchdog stop reads VEC FFFFFFFF NO VECTOR instead of the invented 000000FF, and a new crash_hang frame in the sweep draws that record
