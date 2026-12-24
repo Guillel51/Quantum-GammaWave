@@ -247,7 +247,34 @@ La captura física del registro sigue necesitando una de dos cosas, y las dos so
 2. **Un comando MIDI de diagnóstico** que devuelva el registro de `.noinit` (un `0x14`, misma trama y mismo CRC que
    `0x12`): no depende de drivers ni de puertos, y funciona en cualquier host, incluido éste.
 
-## 10. Pendientes, con la evidencia que falta
+## 10. La compuerta, medida en el ELF del runner (2026-12-24, fase 2/2)
+
+Cuatro workflows — `host tests`, `emulator`, `target build` y `release package` — paraban en **la misma línea** y no en
+lo que cada uno mide: `FAIL RAM code headroom 1020 B < 1024 B` (RAM code 3 988 B de 5 008). La causa era el store de
+la marca del §8bis dentro de `fl_enter`, que es código de RAM: `.ram_text` pasó de 3 836 a 3 840 B y dejó el hueco 4 B
+por debajo de su piso. Nada de los cajones de módulos se llegó a medir en esa corrida.
+
+Correcciones de esta fase, todas medidas en el **ELF AC791N del run 51672008123**, artefacto `ac791n-19894576` (no es
+una lectura de la unidad: es el enlace del compilador):
+
+| Qué | Antes | Después |
+|---|---|---|
+| `core + unattributed` | 60 410 B (10 sobre el tope) | **60 378 B** de 60 400: los cinco accesores `fm1_dbg_*` se mudaron a `ui_dxb_crash.c` (stage 10, page 10, gx 12; home y gx_set se pliegan) |
+| `graph (the pages)` | 116 918 | 116 950 de 117 000 (el trasvase de los 32 B, declarado 930 → 966) |
+| RAM code (`.ram_text`+`.c1_text`) | 3 988 B, hueco 1 020 | **3 712 B, hueco 1 296**: `fl_wait_ready` mide en ticks (`max_us * 24` una vez) y `fl_wel()` dice una vez lo que borrado y programación repetían |
+| `storage + ota` | 19 592 de 19 600, sin declarar | igual, declarado (16 → 94) en `target.yml`; el tope no se movió |
+| XIP | 580 540 / 584 306 | 3 766 B libres |
+
+`tools/margin_gate.py` con los dos JSON de ese run y las declaraciones nuevas: **0 fallos, 1 ventana justa**. Los pasos
+`every memory window is above its floor` y `per-module XIP caps and the memory reserves` ya estaban en verde en ese
+run; el único rojo era la declaración de `storage + ota`, corregida después.
+
+Un defecto de host que esa primera línea roja tapaba: `tests/ui_test.c` seguía definiendo `fm1_crash_flag_text`, que
+vive en `ui_dxb_crash.c` desde la fase anterior, y la redefinición paraba `motion_test.c` y todo lo que va detrás en la
+suite local. Se quitó el stub (la función es la de la página, y `crash_stability_test.py` sigue comparando las
+palabras). Es una lección de orden, no de tamaño: una compuerta que falla primero esconde las de atrás.
+
+## 11. Pendientes, con la evidencia que falta
 
 1. **Distinguir (A) de (B) en la próxima captura.** Falta: una marca en el registro que diga "el fallo ocurrió con la
    ventana de flash abierta" y otra "interrupciones enmascaradas en este instante". Son dos bytes en `.noinit` y dos

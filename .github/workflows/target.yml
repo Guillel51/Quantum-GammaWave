@@ -267,12 +267,16 @@ jobs:
             --allow-growth "engines=858" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=1024 \
-            --allow-growth "storage + ota=16"
+            --allow-growth "storage + ota=94"
           # (FASE 3 2026-12-23) "storage + ota" 8 -> 16: la pantalla FAILED de UPDATE deja de ser un fm1_delay_ms(1500)
           # sin alimentar y pasa a 15 pasos de 100 ms con fm1_wdt_feed() en cada uno (ota_hw.c). Medido en el build de
           # este commit: 19 506 -> 19 514 B, tope 19 600 sin tocar, 86 B de margen. El cambio del anillo de consola
           # (console.c) no costo bytes: `usb + midi` sigue en 4 142 / 4 204. El baseline guarda el ultimo numero
           # declarado, por eso se escribe 16 y no 8 otra vez.
+          # (FASE 2/2 2026-12-24) "storage + ota" 16 -> 94: medido en el ELF de 19894576 (artefacto ac791n de
+          # ese run), 19 592 B contra un baseline de 19 498 -- el envoltorio `fl_read` inline en sus dos llamadores y
+          # los tres feeds del watchdog del camino de flash, todos de la fase anterior. El tope de 19 600 no se mueve:
+          # quedan 8 B, y el gate lo dice cada corrida. Nada mas se declara aqui.
           # (FASE 2/2 2026-12-24) "graph (the pages)" 930 -> 966: los cinco accesores del pan (fm1_dbg_stage, _page,
           # _home, _gx, _gx_set) se mudan de main.c a ui_dxb_crash.c, al lado de la pantalla que los imprime, porque
           # `core + unattributed` estaba 10 B sobre su tope (60 410 / 60 400). Medido en el ELF de ebacab55: stage 10 B,
