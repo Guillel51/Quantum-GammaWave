@@ -173,7 +173,8 @@ static void crash_page(const fm1_crash_t *c)
  *        not rebuild from pc, rets and a stack scan of a record that carried none.
  *   EV   the last four breadcrumbs: a preset, an engine, an FX model, a screen. They outlive the reset in
  *        .noinit, so this page is the same after `crash` on the console.
- *   UP   the uptime in ms and PSR: how long the run lasted and the flags at the fault.
+ *   (FASE 1 2026-12-23) the uptime in ms rides on the EV row: page 2 pays for every row out of a window that had
+ *        6 B, and two rows for one sentence cost the module that could least afford it.
  * Nothing is invented: a word the capture did not write reads as FULL says (page 1) and a code this build does not
  * know reads "---". */
 /* (FASE 1 2026-12-23) THE BREADCRUMB ROW, OUT OF LINE IN THIS MODULE. Written inline in the page, the target build
@@ -208,28 +209,20 @@ static void crash_page2(const fm1_crash_t *c)
         af(b, "TR ", c->etm[i], CR_HEX);
         crl(b);
     }
-    {   /* (FASE 1 2026-12-23) THE FOUR BREADCRUMBS, PAID FOR AT LAST. This was cut on 2026-12-13 with the rest of
-         * page 2 and came back on 2026-12-22 without this row: `graph (the pages)` had 18 B and the row costs 158 B.
-         * The MASTER EQ's body (one rule a column) and the DIST diagonal freed 156 B, and this phase freed the
-         * rest, so the row the console has always printed (`evt=`/`evtlast=`) is on the photo too: which preset, which
-         * engine, which FX model and which screen were asked before the fault. Same ring and same reader as the
-         * console (core.h dbg_evt_past, dbg_evt_last_n), so the page and the log cannot disagree; the live ring is
-         * read when it has something, which is the fault path, and .noinit's copy after a reset. */
+    {   /* (FASE 1 2026-12-23) ONE ROW FOR THE TRAIL AND THE UPTIME, NOT TWO. Page 2 pays for its rows out of
+         * `graph (the pages)`, which began this phase 6 B from its cap, and the EV row's reader was also being copied
+         * into `voice + mod` by the inliner -- 30 B in a window the crash report has no business in. What the page has
+         * to say here is one sentence: which preset, engine, FX model and screen were asked, and how long the run
+         * lasted. `EV A B C D 123456 ms` is 26 characters, which is 182 px of the panel's 240, so the uptime rides on
+         * the row the breadcrumbs already needed and the UP row is gone. Same ring and same reader as the console's
+         * `evt=`/`evtlast=` line (console.c), read live when it has something and from .noinit after a reset, so the
+         * photo and the log still answer with the same four words. PSR stays in the record for the console. */
         d = ap(b, "EV ");
         d = cr_evt_line(d, dbg_evt_n ? dbg_evt_ring : dbg_evt_past, dbg_evt_n ? dbg_evt_n : dbg_evt_last_n());
+        d = api(d, (int32_t)c->uptime_ms);
+        ap(d, " ms");
         crl(b);
     }
-    {   /* (FASE 1 2026-12-23) HOW LONG THE RUN LASTED. The word is already in the record and was on no screen: a
-         * photo could not say whether the unit died 2 s after power-on or 40 minutes in. The row keeps the number
-         * in ms and no unit after it -- the pages' window had 14 B when this was written and " ms" was not worth
-         * a row that could not be drawn. PSR, the other word the exception pushed, is still in the record for the
-         * console (`crash`) and for whoever dumps it. */
-        af(b, "UP ", c->uptime_ms, CR_DEC);
-        crl(b);
-    }
-    /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
-     * ate it: 38 B of ink nobody saw. The rows say what the page is, and (FASE 1 2026-12-23) the EV and UP rows
-     * below finish what the 2026-12-13 cut left out. */
 }
 /* (v3.5.47) THE REPORT AS IT IS SHOWN: page 1, its hold, page 2, and the reset the caller does. The save is one
  * call in main.c where the page was, so `core + unattributed` (30 B free) pays nothing for the second page, and the

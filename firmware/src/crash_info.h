@@ -168,10 +168,13 @@ static const char *cr_stage_name(uint32_t stage)
  * second page call the same array, so a code's word cannot drift between them and the switch that built it (40 B of
  * branches, emitted once per inlining site) is gone. A code this build does not know reads "---". */
 static const char *const CR_EVT3[10] = {"---", "---", "PST", "ENG", "FX", "SCR", "VOI", "---", "---", "TRA"};
-/* always_inline: called from two places (the console's evt= line and, later, the red screen's page 2), and out of
+/* (FASE 1 2026-12-23) NOT always_inline ANY MORE. Forcing the expansion put a copy in every caller's module --
+ * the console's evt= line, the red screen's page 2, and an inliner copy the target build charged to `voice + mod`.
+ * One body and a call from each reader costs less than three expansions of a table read with its 6-byte address.
+ * (was) always_inline: called from two places (the console's evt= line and, later, the red screen's page 2), and out of
  * line the compiler was emitting a 30 B copy that landed in `voice + mod`, a module this has nothing to do with.
  * The body is a load and a compare; it belongs at its call sites. */
-static __attribute__((always_inline)) inline const char *cr_evt_short(uint32_t c)
+static const char *cr_evt_short(uint32_t c)
 {
     return CR_EVT3[c < 10u ? c : 0u];
 }
