@@ -188,9 +188,7 @@ def main():
     if "FM1_CR_INFLASH" not in crash_h or "FM1_CR_IROFF" not in crash_h:
         print("crash stability: the flash-window / masked marks are gone from fm1_crash.h")
         bad += 1
-    # (FASE CRASH 4/1) the byte keeps the two family bits and both records read it; it is cleared after the last
-    # reader instead of being copied into a local first.
-    if "fm1_cr_marks = 0;" not in main_c or "fm1_cr_marks &= (uint8_t)FM1_CR_MARKS;" not in main_c:
+    if "fm1_cr_marks = 0;" not in main_c or "fm1_cr_marks & FM1_CR_MARKS" not in main_c:
         print("crash stability: the boot no longer takes the marks before it clears them")
         bad += 1
     # (FASE CRASH 4/1 2026-12-24) THE WINDOW'S MARK LIVES IN THE WINDOW. It was raised and lowered in the three

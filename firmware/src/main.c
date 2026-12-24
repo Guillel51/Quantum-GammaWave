@@ -291,10 +291,8 @@ static void fm1_main(void)
      * entry point and lowered when it returns, in .noinit, so a run that died inside one left them up. This boot takes
      * them before anything else can run a flash call, and clears the byte: a clean reset has cleared them itself, so a
      * bit here means the last run ended inside a flash window (XIP off) and/or with interrupts masked. */
-    /* (FASE CRASH 4/1 2026-12-24) THE BYTE KEEPS WHAT IT NAMES, AND NOBODY COPIES IT. It was read into a local and
-     * cleared here; the two records below are the only readers, so the byte keeps the family's two bits and is
-     * cleared after the last one. One local fewer in the boot, in the module the gate reports over its cap. */
-    fm1_cr_marks &= (uint8_t)FM1_CR_MARKS;
+    const uint32_t cr_marks = (uint32_t)(fm1_cr_marks & FM1_CR_MARKS);
+    fm1_cr_marks = 0;
     /* (FASE 3/9) A WATCHDOG RESET IS EVIDENCE TOO. It was only a bit in P3_RST and the UI quietly skipped
      * its sweep; the breadcrumbs that say where the main loop died (stage/page/home) were kept but never
      * written down with it. It now goes into the same log a fault does, marked vec = 0xFFFFFFFF (a hang,
@@ -304,7 +302,7 @@ static void fm1_main(void)
         memset(&h, 0, sizeof h);
         h.magic = FM1_CRASH_MAGIC;
         h.vec = 0xFFFFFFFFu;
-        h.nested = FM1_CR_FULL | fm1_cr_marks;               /* (FASE 1) built whole, right here: not a partial capture;
+        h.nested = FM1_CR_FULL | cr_marks;               /* (FASE 1) built whole, right here: not a partial capture;
                                                           * (FASE CRASH 3/3) plus the family the marks name */
         h.count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;
         h.stage = felucca_dbg.prev_stage;
@@ -349,8 +347,7 @@ static void fm1_main(void)
     /* (FASE CRASH 3/3) A FAULT'S RECORD KEEPS THE FAMILY TOO, and only when this boot follows a fault: SOFT is the
      * reset a fault ends in (the comments above), while a power-on would stamp a record that is not from this run. */
     if ((fm1_boot.p3_rst & CR_RST_SOFT) && fm1_crash.magic == FM1_CRASH_MAGIC)
-        fm1_crash.nested |= fm1_cr_marks;
-    fm1_cr_marks = 0;                              /* (FASE CRASH 4/1) both records have it now */
+        fm1_crash.nested |= cr_marks;
     if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
         if (crash_rounds < 2u) {                  /* the same guard the fault page uses, for the same reason */
             crash_rounds++;
