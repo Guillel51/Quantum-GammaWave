@@ -41,23 +41,31 @@ Trabajo efectivo medido: 11:10 a 13:00 (hora local), sesión única sobre la ram
    reiniciaba **en silencio**: ése es el "se reinicia de la nada sin pantalla de crasheo". La prueba corre con
    `crash_report: ok`, 0 fallas.
 
-### Píxeles: la diferencia, medida
+### Píxeles: la diferencia, medida (y una corrección de lo que dije antes)
 
-- 7 569 cuadros en la lista, **1 580 movidos**, 0 que falten, 0 nuevos (21 %).
-- Todos los cuadros movidos son **las 26 variantes** de **61 pantallas**: la diferencia no depende de la paleta ni
-  del estado, es geometría.
+- En **este host** (Windows, llvm-mingw) la lista del árbol da **1 580 movidos** de 7 569, y todos son las 26
+  variantes de 61 pantallas, sin depender de la paleta: eso es geometría **y** host a la vez.
+- **La misma lista comparada en el runner da 31 cuadros (0,4 %), no 1 580.** Ése es el dato que vale: el mismo
+  código dibujado en `ubuntu-24.04` (corrida `51608442473`) difiere de la lista en 31 cuadros. Los otros ~1 500 son
+  la diferencia de este host —el texto compuesto de otra forma en llvm-mingw—, que es exactamente por lo que
+  `ui_pixels.py --update` local escribe una lista que CI rechaza. La lista de `main` ya se re-basó con
+  `ui_baseline.py fetch` y quedó en el commit `5cdbd41b` (`verify: ok`).
+- Todos los cuadros movidos son **las 26 variantes** de **61 pantallas** en este host: la diferencia no depende de
+  la paleta ni del estado.
 - Entre la lista base (`10df92e7`, corrida `51503901735`) y la cabeza hay **32 commits** y **tres** cambios de
   dibujo: el límite de fichas del *slicer* (`NTRK + 2` → `NTRK + 1`, una ficha se dibujaba fuera del panel), el
   ancho de columna del mezclador (`T6_W` 46 → 38 para que entren seis) y la leyenda de la vista que se movió de
   la fila 183 a la 140 porque los arcos de cuatro perillas la tapaban.
-- **La causa mayor es la función de seis pistas** (`3f72f831`, `NPART 6`). La prueba es directa: el
-  `ui_graph.c` de la lista base **no compila** contra el `core.h` actual —
-  `_Static_assert(T6_X(NTRK - 1) + T6_W <= 240)` falla con `T6_W` 46 y `NTRK` 6. Es decir, entre la lista base y
-  hoy el instrumento pasó de cinco pistas a seis. Las pantallas movidas son las que dibujan o cuentan pistas.
+- **El dibujo cambió de verdad** desde la lista base (`10df92e7`): 32 commits, y tres cambios de dibujo —el límite
+  de fichas del *slicer* (`NTRK + 2` → `NTRK + 1`, una ficha se dibujaba fuera del panel), el ancho de columna del
+  mezclador (`T6_W` 46 → 38 para que entren seis) y la leyenda de la vista movida de la fila 183 a la 140, donde
+  los arcos de cuatro perillas la tapaban. Además la función de seis pistas (`3f72f831`, `NPART 6`) cambió la
+  disposición: el `ui_graph.c` de la lista base **no compila** contra el `core.h` de hoy
+  (`_Static_assert(T6_X(NTRK - 1) + T6_W <= 240)` falla con `T6_W` 46 y `NTRK` 6). Son cambios deliberados, y los
+  31 cuadros del runner son su medida exacta.
 - **No se regeneró la lista a ciegas.** El re-basado se hace con `tools/ui_baseline.py fetch`, que despacha
-  `c-cpp.yml` **sobre `main`** por diseño: la lista base pertenece a `main`, y esta rama todavía no está en `main`.
-  Hacerlo desde acá habría dejado en el árbol una lista de otra rama. Queda como paso del día que esta rama se
-  fusione.
+  `c-cpp.yml` **sobre `main`**: la lista base pertenece a `main`. Eso es lo que se hizo para `main` (`5cdbd41b`);
+  la rama tendrá el suyo el día que se fusione.
 
 ### Crasheos y reinicios: qué está cubierto y qué no
 
@@ -126,6 +134,33 @@ de esa tabla es 535 127 B de código):
 
 El mismo build de destino avisa de 23 variables locales sin usar (`ui_graph.c`: `BW`, `base`, `col`, `k`, `span`;
 `ui_draw.c`: `j`). El compilador ya las descarta: son **0 B** y se limpian como higiene de fuente, nunca como ahorro.
+
+### Dos defectos más, encontrados al cerrar la fase
+
+4. **La prueba del pico del mezclador medía otra fila** (commit `55a0b915`). La suite de host estaba roja en
+   "HOME > MIXER: el pico se dibuja al nivel que alcanzó". No era el firmware: las seis pistas bajaron el paso de
+   fila de 22 a 18 px y el número estaba escrito dentro del bucle de `hv_mix`. La prueba medía `Y0 + 3 * 22`, una
+   fila dos píxeles más arriba de la de T4, y no encontraba el pico. Ahora `hv_mix` define `HV_MIX_PITCH` y
+   `HV_MIX_ROW(k)`, y el bucle y la prueba llaman a la misma macro. Verificado en host: `ok`.
+5. **Dos suites que no compilaban en este host** (commit `f38e7ede`). `ui_flicker_test.c` y `click_test.c` creaban
+   su carpeta con `mkdir(ruta, 0777)`; glibc lleva el modo, la UCRT de llvm-mingw declara `mkdir(ruta)` y las dos
+   fallaban con "too many arguments to function call", así que sus cuadros nunca se revisaron en esta máquina y la
+   suite seguía adelante como si no existieran. `tests/host_clock.h` —que la suite ya incluye en cada prueba—
+   ofrece `qg_host_mkdir()` con su propia guarda. Las dos compilan y pasan acá: click "all passed", flicker "all
+   passed" con 0 px borrados-y-devuelto por detente.
+
+### Estado del árbol principal (`main`, medido en la corrida `51608381845`)
+
+Se despachó el build de destino sobre `main` para saber si el árbol viejo se podía usar como base:
+
+| métrica | `main` `393a2400` (v3.5.53) | rama `measure/fase1-div` (v3.5.54) |
+|---|---:|---:|
+| código + constantes | 577 620 B | desborda |
+| imagen | 580 384 B de 584 306 (**3 922 B libres**) | — |
+| enlace | **verde**, con paquete `610571 B` | rojo: `region 'XIP' overflowed by 1926 bytes` |
+
+Es decir: los 124 commits de la rama costaron **5 848 B** de XIP sobre `main` (3 922 + 1 926). `main` también
+está rojo en `host tests`, y por una sola cosa: la lista de píxeles (`51601375435`, el resto de la corrida pasó).
 
 ### Inventario de recursos (para la fase 2)
 
