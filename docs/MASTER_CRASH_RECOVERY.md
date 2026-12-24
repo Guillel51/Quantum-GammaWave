@@ -359,22 +359,27 @@ que sí queda probado es que las dos sumas coinciden y que una pérdida del núc
 
 ## 13. Pendientes, con la evidencia que falta
 
-1. **Distinguir (A) de (B) en la próxima captura.** Falta: una marca en el registro que diga "el fallo ocurrió con la
-   ventana de flash abierta" y otra "interrupciones enmascaradas en este instante". Son dos bytes en `.noinit` y dos
-   stores; el costo en XIP lo bloquea hoy el desborde de la rama (§8).
+1. ~~**Distinguir (A) de (B)**: las dos marcas `/XIP` y `/IRQ`~~ — **publicado en v3.5.56**, con
+   `tests/flash_window_test.c` corriendo el driver real en x86. Lo que falta es la captura que traiga el sufijo.
 2. ~~**`VEC 000000FF IRQ`** (§6)~~: **corregido en v3.5.55** (`NO VECTOR`), con el `TOGETHER` que separa un audio
    que se paró con el bucle de uno que lo sobrevivió.
 3. **El paso del bucle (`stage`) no llegó en la foto.** Si la próxima captura lo trae, `cr_stage_name` dirá si el
    cuelgue fue en `DRAW`, `FLASH`, `SAVE` o `WAIT`, y eso separa (A) de (B) sin código nuevo.
 4. **`T4_CNT` congelado**: no hay, en esta captura, forma de saber si el reloj estaba corriendo. Una marca de
    "T4 se movió" en el registro lo diría.
-5. **Las 509 líneas de la rama**: recortarlas 1 926 B (o publicarlas en dos releases) para que `target.yml` vuelva a
-   verde en la rama.
-6. **Los 10 B de `core + unattributed`** (§8bis: 60 410 / 60 400). Con los recortes ya medidos (marcas 22, mover
-   `fm1_crash_flag_text` 22, `cr_vec_name` `noinline` 22, `fl_read` inline 68) el cajón bajó de 60 522 a 60 410; faltan
-   10 y no hay map local para medirlos, así que cada intento cuesta una corrida de CI. Es lo único que separa al
-   repositorio de un release.
+5. **Las 509 líneas de la rama `measure/fase1-div`**: recortarlas 1 926 B medidos (o publicarlas en dos releases)
+   para que `target.yml` vuelva a verde ahí. Las ramas de prueba `probe/g1..g4` y `probe/s1..s4` se borraron del
+   remoto el 2026-12-24; no queda nada que las necesite.
+6. ~~**Los 10 B de `core + unattributed`**~~ — **cerrado**: el ELF de `19894576` mide **60 378 / 60 400** (mover los
+   cinco accesores `fm1_dbg_*` a `ui_dxb_crash.c` bajó el cajón sin cambiar un byte de código). §10 tiene la tabla.
 7. **Un `0x14` que devuelva el registro** (§9.3): no hace falta ni driver ni COM, y esta unidad ya contesta `0x11` y
    `0x12` por ahí. Es la vía más corta a la primera captura física sin mirar la pantalla.
 8. **Por qué la consola CDC no se enumera** (§9.1): `usb_cdc_on` guardado en la unidad, o un build con el CDC
    apagado. Hasta saberlo, el registro sólo sale por la pantalla.
+
+**Regla de los números de este documento (2026-12-24).** Cada cifra dice de dónde salió, y las que no se midieron no
+están: los bytes de `.text`/`.ram_text`/`.noinit`/`.pool`/`.lowbuf` vienen de `llvm-readelf` y `llvm-nm` sobre el ELF
+que el runner publica (`19894576`, §10); las líneas de la unidad, de la unidad física (§9: `0x11` → `FM-1_965`, `0x12`
+→ `P25Q80H` 1 MiB, 601 s de vigilancia MIDI sin reinicios); las del audio de dos núcleos, de dos procesos en este host
+(§12: `CB6DABB6` / 18 635 con una y con dos partes de núcleo 1). Lo que no tiene número es porque no se puede medir
+sin la unidad: ticks del AC791N por bloque, DMA, y la tasa de reinicios bajo carga.
