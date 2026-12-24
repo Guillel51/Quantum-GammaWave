@@ -276,7 +276,7 @@ static void usb_clean(void)
     }
     check("USB audio bit for bit the same with CLICK ON (a pattern playing): the click is not in it", same_usb);
     check("the DAC: the same but for the clicks (each within 40 ms of its beat)", diff_only_clicks);
-    mkdir("build/click_demo", 0755);
+    qg_host_mkdir("build/click_demo");
     if ((f = fopen("build/click_demo/click_120bpm_dac.wav", "wb"))) {
         wav_hdr(f, n);
         for (i = 0; i < n; i++) wav_put(f, dac[i], dac[i]);

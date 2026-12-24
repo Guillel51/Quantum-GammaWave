@@ -57,3 +57,19 @@ static inline int qg_host_clock_gettime(int clk, struct timespec *ts)
 #endif
 
 #endif
+
+/* (FASE 1/10 2026-12-24) mkdir WITH ONE ARGUMENT, FOR THE TWO TESTS THAT WRITE FRAMES. tests/ui_flicker_test.c
+ * and tests/click_test.c call mkdir(path, 0777) to make their output folder; glibc takes a mode, the UCRT's
+ * declaration takes only the path, so on this host both failed to compile with "too many arguments to function
+ * call" and the frames they draw were never checked here. On POSIX this is the same call it always was. */
+#ifndef QG_HOST_MKDIR_DEFINED            /* a test that includes this header and is also built with -include
+                                         * sees it twice: one definition (ui_flicker_test.c did) */
+#define QG_HOST_MKDIR_DEFINED
+#if defined(_WIN32)
+#include <direct.h>
+static inline int qg_host_mkdir(const char *p) { return _mkdir(p); }
+#else
+#include <sys/stat.h>
+static inline int qg_host_mkdir(const char *p) { return mkdir(p, 0777); }
+#endif
+#endif

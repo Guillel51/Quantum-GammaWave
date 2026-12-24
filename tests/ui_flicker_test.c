@@ -271,7 +271,8 @@ int main(void)
     rep = sink;
     al_rep = sink;
     aud = sink;
-    mkdir("build/flicker", 0777);                     /* (EEXIST is fine: the frames are overwritten) */
+    qg_host_mkdir("build/flicker");                   /* (EEXIST is fine: the frames are overwritten); one argument
+                                                    * on Windows, the mode on POSIX: tests/host_clock.h */
     for (k = 0; k < sizeof CASES / sizeof CASES[0]; k++)
         bad += fl_run(&CASES[k], 1);
     if (bad)
