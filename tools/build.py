@@ -69,14 +69,7 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # twin of equal bytes, and pi32v2 already defaults to no frame pointer and no canary). They came out of
 # CFLAGS in v3.4.24, so the list holds only levers with a number behind them. Do not put them back without
 # one: the bytes are already spent elsewhere.
-# (DIETA XIP 2026-12-24) `-mllvm -mergefunc` IS THE SIZE LEVER THIS TOOLCHAIN STILL HAS. clang 4.0.1 has no ICF in its
-# ld (the comment at the link below records the refusal) and the machine outliner came later, but MergeFunctions runs on
-# the IR and is target independent: it turns two identical function bodies into one and thunks, which is exactly the
-# duplication the phases left in the drawing code. It costs compile time, never behaviour, and a build that refuses the
-# flag says so in its own error line.
-CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0", "-mllvm", "-mergefunc",
-          "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables",
-          "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
