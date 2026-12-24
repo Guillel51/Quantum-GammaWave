@@ -350,7 +350,11 @@ static int fl_erase4k(uint32_t off)
 }
 /* A read, marked the same way, so the class of bug #113 (a flash read inside a draw frame) can be told from a hang in
  * the sound the next time it happens. The four call sites asked the RAM function directly before. */
-static int fl_read(uint32_t off, void *p, uint32_t n)
+/* (FASE CRASH 4/1 2026-12-24) INLINED AT ITS TWO CALLERS. This wrapper is 76 B in `core + unattributed`, the module
+ * the gate reports over its cap, and it has two callers in the firmware (storage_hw.c, ota_hw.c), both in
+ * `storage + ota`, which has 92 B free. The body is the same bracket; where it is written changes nothing about the
+ * window, and the loader still compiles this header for its own copy. */
+static inline __attribute__((always_inline)) int fl_read(uint32_t off, void *p, uint32_t n)
 {
     uint32_t f;
     uint8_t m0 = fm1_cr_marks;
@@ -365,11 +369,11 @@ static int fl_read(uint32_t off, void *p, uint32_t n)
 
 static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
 {
+    uint8_t m0 = fm1_cr_marks;               /* the byte the first call found: one copy for the whole write */
     while (n) {
         uint32_t chunk = 256u - (off & 0xFFu);
         int rc;
         uint32_t f;
-        uint8_t m0 = fm1_cr_marks;
         if (chunk > n) chunk = n;
         f = irq_save();
         FL_MARK_ON(FM1_CR_IROFF);
