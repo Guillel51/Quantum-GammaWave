@@ -228,35 +228,36 @@ static void test_hang_show(void)
 
     /* 1. A COLD .noinit IS NOT A HANG. Erased RAM reads 0xFFFFFFFF, and the old test read that as a hang record: no
      *    incident id, no PC, no stage, and a page that says nothing. A unit whose RAM did not survive (boots == 1)
-     *    writes no hang record at all, so this is exactly the state a first watchdog reset leaves behind. */
+     *    writes no hang record at all, so this is exactly the state a first watchdog reset leaves behind. The reset
+     *    cause is the boot's own test (`p3_rst & CR_RST_WDT`, main.c), which is where it already was. */
     c.vec = 0xFFFFFFFFu;
     c.count = 0xFFFFFFFFu;
-    eq_u("a record with no magic is not a hang", cr_hang_show(&c, 0u, 0u, CR_RST_WDT), 0u);
+    eq_u("a record with no magic is not a hang", cr_hang_show(&c, 0u, 0u), 0u);
 
     /* 2. A REAL HANG IS SHOWN, ONCE, AND THE NUMBER IS WHAT SAYS SO. */
     c.magic = FM1_CRASH_MAGIC;
     c.count = 4u;
     c.nested = FM1_CR_FULL;
-    eq_u("a real hang shows its page", cr_hang_show(&c, 3u, 0u, CR_RST_WDT), 1u);
-    eq_u("the same hang is not shown twice", cr_hang_show(&c, 4u, 0u, CR_RST_WDT), 0u);
+    eq_u("a real hang shows its page", cr_hang_show(&c, 3u, 0u), 1u);
+    eq_u("the same hang is not shown twice", cr_hang_show(&c, 4u, 0u), 0u);
 
     /* 3. A BOOT LOOP IS STILL BROKEN: two pages, then straight up with the record kept. */
-    eq_u("the second round still shows", cr_hang_show(&c, 3u, 1u, CR_RST_WDT), 1u);
-    eq_u("the third round boots straight up", cr_hang_show(&c, 3u, 2u, CR_RST_WDT), 0u);
+    eq_u("the second round still shows", cr_hang_show(&c, 3u, 1u), 1u);
+    eq_u("the third round boots straight up", cr_hang_show(&c, 3u, 2u), 0u);
     eq_u("and the record survives it", c.count, 4u);
 
-    /* 4. THE RESET CAUSE DECIDES WHICH PAGE. A record that says hang, read after a reset that was not a watchdog, is
-     *    not this boot's hang; and a fault's record is never the hang page. */
-    eq_u("a hang record is not shown after a soft reset", cr_hang_show(&c, 3u, 0u, CR_RST_SOFT), 0u);
-    eq_u("a hang record is not shown after a power-on", cr_hang_show(&c, 3u, 0u, CR_RST_POWER), 0u);
+    /* 4. THE TWO PAGES ARE EACH OTHER'S EXCLUSION, WHICH IS WHY THEY ARE ONE BODY WITH ONE CONSTANT (v3.5.66's first
+     *    attempt paid 14 B and 12 B in two modules over their caps for two copies of the same four tests). */
     c.vec = 1u;
-    eq_u("a fault record is not the hang page", cr_hang_show(&c, 3u, 0u, CR_RST_WDT), 0u);
+    eq_u("a fault record is not the hang page", cr_hang_show(&c, 3u, 0u), 0u);
+    eq_u("and it is the fault page", cr_boot_show(&c, 3u, 0u), 1u);
 
     /* 5. THE TWO PAGES DO NOT BOTH CLAIM ONE RECORD: with a valid hang record the fault page stays out, which is what
      *    main.c's single `else` guarantees. */
     c.vec = 0xFFFFFFFFu;
-    eq_u("the hang takes the page", cr_hang_show(&c, 3u, 0u, CR_RST_WDT), 1u);
+    eq_u("the hang takes the page", cr_hang_show(&c, 3u, 0u), 1u);
     eq_u("and the fault page does not", cr_boot_show(&c, 3u, 0u), 0u);
+    eq_u("a consumed hang shows nowhere", cr_hang_show(&c, 4u, 0u) | cr_boot_show(&c, 4u, 0u), 0u);
 }
 
 int main(void)

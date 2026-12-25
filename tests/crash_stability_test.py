@@ -354,8 +354,11 @@ def main():
     if "crash_rounds++" not in main_c or "crash_rounds = 0u" not in main_c:
         print("crash stability: the boot-loop guard is gone from main.c")
         bad += 1
-    if "cr_hang_show(&fm1_crash_log[0], crash_seen, crash_rounds, fm1_boot.p3_rst)" not in main_c:
+    if "cr_hang_show(&fm1_crash_log[0], crash_seen, crash_rounds)" not in main_c:
         print("crash stability: the hang page is not decided by cr_hang_show()")
+        bad += 1
+    if "(fm1_boot.p3_rst & CR_RST_WDT)" not in main_c:
+        print("crash stability: nothing tests the reset cause before choosing the page")
         bad += 1
     if "fm1_crash_log[0].vec == 0xFFFFFFFFu" in main_c:
         print("crash stability: the hang page tests the vector alone again (no magic, no incident number)")

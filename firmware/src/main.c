@@ -384,10 +384,14 @@ static void fm1_main(void)
      * second chance at it -- the owner saw a reboot and nothing else. The record is in .noinit and this boot has not
      * seen its count yet (boot_leds, below, consumes it), so the same page runs once, with the same incident id. */
     {
-        const fm1_crash_t *rep = cr_hang_show(&fm1_crash_log[0], crash_seen, crash_rounds, fm1_boot.p3_rst)
-                                     ? &fm1_crash_log[0] : (const fm1_crash_t *)0;
-        if (!rep && cr_boot_show(&fm1_crash, crash_seen, crash_rounds))
-            rep = &fm1_crash;
+        /* Which record this boot stands behind: the hang one after a watchdog, the fault one otherwise. The old code
+         * tested the vector of `fm1_crash_log[0]` after a watchdog and, when it did not read `0xFFFFFFFF`, fell through
+         * to the fault page with a record from ANOTHER run. Both of those are the phantom this closes: on a watchdog
+         * reset the record in RAM is the hang record this boot just wrote (boots > 1), or nothing at all (boots == 1,
+         * RAM did not survive, and cr_hang_show answers 0 on the magic). There is no third case to fall through to. */
+        const fm1_crash_t *rep = (fm1_boot.p3_rst & CR_RST_WDT)
+            ? (cr_hang_show(&fm1_crash_log[0], crash_seen, crash_rounds) ? &fm1_crash_log[0] : (const fm1_crash_t *)0)
+            : (cr_boot_show(&fm1_crash, crash_seen, crash_rounds) ? &fm1_crash : (const fm1_crash_t *)0);
         if (rep) {
             crash_rounds++;
             crash_show(rep);

@@ -132,12 +132,10 @@ const char *fm1_crash_flag_text(uint32_t nested);
 /* 1 = draw the record's page on this boot. `seen` is the record count the last boot consumed (main.c crash_seen);
  * `rounds` is how many pages this boot loop has already drawn. A watchdog reset is not here: its record carries
  * vec 0xFFFFFFFF and the boot's hang path shows it, so this answers for a CPU exception only. */
+static uint32_t cr_page_show(const fm1_crash_t *c, uint32_t seen, uint32_t rounds, uint32_t hang);
 static uint32_t cr_boot_show(const fm1_crash_t *c, uint32_t seen, uint32_t rounds)
 {
-    if (c->magic != FM1_CRASH_MAGIC) return 0u;      /* nothing from a previous run: a clean power-on */
-    if (c->vec == 0xFFFFFFFFu) return 0u;            /* the hang path owns that record */
-    if (c->count == seen) return 0u;                 /* this unit already showed this incident */
-    return rounds < 2u;                              /* two rounds, then straight up: a boot loop is broken */
+    return cr_page_show(c, seen, rounds, 0u);
 }
 
 /* (FASE 2/10 2026-12-25) THE HANG PAGE IS DECIDED LIKE THE FAULT PAGE, AND IT WAS NOT.
@@ -151,13 +149,21 @@ static uint32_t cr_boot_show(const fm1_crash_t *c, uint32_t seen, uint32_t round
  *     round, and the boot that followed a real fault could show it under a WDT reset of another run.
  * The four facts that answer it are the same four the fault page uses, plus the reset cause. `seen` is the incident
  * number the last boot consumed, `rounds` the pages this boot loop has already spent. */
-static uint32_t cr_hang_show(const fm1_crash_t *c, uint32_t seen, uint32_t rounds, uint32_t p3_rst)
+/* (FASE 2/10 2026-12-25) ONE BODY FOR BOTH PAGES, BECAUSE THE TWO ASK THE SAME QUESTIONS.
+ * The first version of this fix added the two compares to main.c twice and the target build said what it cost:
+ * `core + unattributed` 60 414 / 60 400 and `graph (the pages)` 117 012 / 117 000 (14 B and 12 B over, CI run
+ * 1b1ad288). The fault page and the hang page differ in exactly ONE answer -- which vector the record must carry -- so
+ * they are one body and a constant, and the reset cause stays where it was already being tested, in main.c. */
+static uint32_t cr_page_show(const fm1_crash_t *c, uint32_t seen, uint32_t rounds, uint32_t hang)
 {
-    if (!(p3_rst & CR_RST_WDT)) return 0u;           /* this run did not end in a watchdog */
     if (c->magic != FM1_CRASH_MAGIC) return 0u;      /* nothing the last run wrote: RAM did not survive */
-    if (c->vec != 0xFFFFFFFFu) return 0u;            /* a fault's record: its own page owns it */
+    if ((c->vec == 0xFFFFFFFFu) != (hang != 0u)) return 0u;   /* a hang is not a fault and a fault is not a hang */
     if (c->count == seen) return 0u;                 /* this unit already showed this incident */
     return rounds < 2u;                              /* two rounds, then straight up: a boot loop is broken */
+}
+static uint32_t cr_hang_show(const fm1_crash_t *c, uint32_t seen, uint32_t rounds)
+{
+    return cr_page_show(c, seen, rounds, 1u);
 }
 
 /* (v3.5.18) WHO STOPPED. A watchdog reset says the loop was not kicking, and nothing more: the audio runs in an
