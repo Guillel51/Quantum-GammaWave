@@ -1,3 +1,7 @@
+## v3.5.62 — Cierre de las tres fases de estabilidad: el par del incidente anterior no entra en core + unattributed (tres mediciones), se revierte sin publicar sobre un tope; quedan los arreglos de CI, el test multicore y la documentacion medida
+
+Cierre de las tres fases de estabilidad: el par del incidente anterior no entra en core + unattributed (tres mediciones), se revierte sin publicar sobre un tope; quedan los arreglos de CI, el test multicore y la documentacion medida
+
 ## v3.5.61 — El registro de cuelgue llega a la pagina roja: el incidente anterior se imprime como PV n y su direccion, con el guardian fuera de linea para no pasar el tope del cajon
 
 El registro de cuelgue llega a la pagina roja: el incidente anterior se imprime como PV n y su direccion, con el guardian fuera de linea para no pasar el tope del cajon
