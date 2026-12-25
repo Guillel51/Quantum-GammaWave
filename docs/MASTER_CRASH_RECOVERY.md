@@ -979,3 +979,58 @@ periferico (se dispararia en la pagina roja), sin ventana, sin reset, y una que 
 (`_raised_2026_12_26b`). Con esto, ninguna familia del documento sigue sin un detector de su fuente observada: la
 espera del nucleo 1 (§19.1), el flash (§19) y la calibracion (§23) tienen contador ademas del reloj, y el audio tiene
 un supervisor fuera de su propia ISR.
+
+
+## 26. USB MIDI en Windows: los puertos no abren (FASE 1/3, 2026-12-26)
+
+**Clases de evidencia de esta seccion: HOST y USB, medidas en esta PC. UNIT no verificado (no se escribio en la flash).**
+
+### HOST: los codigos, y que la capa Python no es la causa
+
+`python3 tools/fm1_midi.py --check` sobre la unidad conectada:
+
+```
+MIDI in : [(0, 'Felucca')]
+MIDI out: [(0, 'Microsoft GS Wavetable Synth'), (1, 'Felucca')]
+in  [0] Felucca                      midiInOpen  -> 7 NOMEM
+out [0] Microsoft GS Wavetable Synth midiOutOpen -> 0 NOERROR
+out [1] Felucca                      midiOutOpen -> 7 NOMEM
+```
+
+Un programa C nativo con los prototipos de `<mmsystem.h>` (`tests/usb_midi_open_test.c`) da los mismos resultados,
+con `CALLBACK_NULL` y con `CALLBACK_FUNCTION`; `MIDI_MAPPER` para la entrada da 2 (BADDEVICEID). No es ctypes, ni
+los flags, ni el callback. **Los dos extremos de la unidad fallan**, no solo la entrada.
+
+La capa Python igual estaba mal y se corrigio: `tools/fm1_midi.py` no declaraba `argtypes` ni `restype`, asi que en
+x64 el puntero de callback llegaba a `midiInOpen` truncado a 32 bits. Ahora estan los 18 prototipos, `Link` abre los
+dos extremos y nombra los dos codigos, y `--check` abre y cierra cada puerto.
+
+### USB: el descriptor que la unidad manda
+
+`tests/usb_desc_dump.c` (SetupAPI + `IOCTL_USB_GET_DESCRIPTOR_FROM_NODE_CONNECTION` sobre el hub, sin instalar nada)
+leyo 101 bytes de configuracion en el puerto 2. `tools/usb_desc_read.py` los recorre como un driver: AC header con la
+IF MIDI en su coleccion, dos MIDI IN jacks (embedded 1, external 2), dos OUT jacks (embedded 3 desde 2, external 4
+desde 1), EP 0x01 OUT bulk 64 con CS jack 1, EP 0x81 IN bulk 64 con CS jack 3. Todo correcto salvo un campo.
+
+La tabla 6-2 de USB MIDI 1.0: `wTotalLength` es la suma del header y todos los jacks y elementos. Header 7 + jacks
+12 + 18 = **37 (0x25)**. La unidad decia **65 (0x41)**: contaba tambien los dos descriptores de endpoint, 28 bytes
+que no son parte de la funcion. Un driver que camina el bloque con ese valor termina dentro de los endpoints y lee
+como jacks bytes que no lo son. Es el unico incumplimiento en 101 bytes, y explica el `MMSYSERR_NOMEM` de
+`usbaudio.sys` sin que haya nada mas roto.
+
+### La correccion
+
+`firmware/src/usb.c`, `D_MIDI`: `0x41` -> `0x25`. **Cero bytes**: mismo byte, otro valor; `AUD_LEN` y `CFG_LEN` no
+cambian. `tests/usb_desc_v10.h` lleva el mismo cambio con su comentario. `tests/usb_desc_test.c` tiene una guarda
+nueva: el `wTotalLength` del header MS debe ser 7 + la suma de los jacks de esa interfaz. Las 32 variantes
+(CDC 0/1, UAC 0/1, layout 0..3, consola 0/1, 48 kHz 0/1) pasan.
+
+### Lo que NO esta verificado
+
+**UNIT.** El fix necesita un firmware nuevo en la unidad, y esta sesion no escribe en su flash (AGENTS.md §3). No se
+afirma que los puertos abran ahora: hay un incumplimiento de especificacion medido en el descriptor real y su
+correccion. La prueba que falta: flashear `v3.5.74` y correr `python3 tools/fm1_midi.py --check`; si los dos
+extremos pasan a 0, la causa era esa.
+
+`0x14` sigue sin leerse por la misma razon. En cuanto el extremo de entrada abra, `tools/fm1_crash.py` lo lee sin
+cambios.

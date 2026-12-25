@@ -98,6 +98,8 @@ int main(void)
     int lens_ok = 1, order_ok = 1, eps_ok = 1, iad_ok = 1, dup_ok = 1, ac_ok = 0, union_ok = !CDC_SHOWN;
     int cm_ok = !CDC_SHOWN, coll_ok = 0;
     int cur_if = -1, cur_neps = 0, got = 0, iad_next = -1, iad_cls = 0, iad_sub = 0;
+    int ms_ok = 0;                              /* (FASE 1/3 2026-12-26) the MS header's wTotalLength */
+    uint32_t ms_total = 0, ms_jack = 0;
     uint8_t if_class[16], if_sub[16], in_iad[16], seen[16], coll[4], ncoll = 0, eps[16];
     int aud_if = -1, midi_if = -1, as_if = -1, comm_if = -1, data_if = -1;
     char name[128];
@@ -209,6 +211,19 @@ int main(void)
                 for (i = 0; i < ncoll && i < sizeof coll; i++)
                     coll[i] = d[8 + i];
             }
+            /* (FASE 1/3 2026-12-26) THE MS HEADER IS A LENGTH A DRIVER WALKS WITH. Table 6-2 of the USB MIDI 1.0
+             * class: bLength 7 and wTotalLength = "this descriptor header and all Jack and Element descriptors" --
+             * it does not count the endpoint descriptors that follow them. The unit sent 0x41 (65, header + jacks +
+             * both endpoints) where the jacks end at 37, and Windows' usbaudio, which builds its MIDI filter from
+             * that walk, answered MMSYSERR_NOMEM to midiInOpen and midiOutOpen on this host. So the sum is checked
+             * here: header + every jack descriptor of the MIDIStreaming interface, nothing else. */
+            if (cur_if == midi_if && d[2] == 1) {      /* MS header */
+                ms_ok = d[0] == 7 && le16(d + 3) == 0x0100;
+                ms_total = le16(d + 5);
+                ms_jack = 0;
+            }
+            if (cur_if == midi_if && (d[2] == 2 || d[2] == 3))
+                ms_jack += d[0];                       /* one MIDI IN or OUT jack */
             if (cur_if == comm_if && d[2] == 0x06)     /* union: this interface + the data one */
                 union_ok = d[0] == 5 && d[3] == comm_if && d[4] == comm_if + 1;
             if (cur_if == comm_if && d[2] == 0x01)     /* call management: the data interface */
@@ -222,6 +237,9 @@ int main(void)
     coll_ok = ncoll == 1 + T_UAC && coll[0] == midi_if && (!T_UAC || coll[1] == as_if);
 
     check("descriptor lengths add up to wTotalLength", lens_ok && off == n);
+    snprintf(name, sizeof name, "MS header wTotalLength %lu = 7 + the jacks (a driver walks with it)",
+             (unsigned long)ms_total);
+    check(name, ms_ok && ms_jack && ms_total == 7u + ms_jack);
     snprintf(name, sizeof name, "bNumInterfaces %u = the interfaces, numbered 0..n-1 in order", (unsigned)c[4]);
     check(name, order_ok && c[4] == nif && nif == 2u + T_UAC + 2u * CDC_SHOWN);
     check("each setting has bNumEndpoints endpoints, each on its interface", eps_ok);

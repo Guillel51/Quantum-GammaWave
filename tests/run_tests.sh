@@ -783,6 +783,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 2/2 2026-12-26) the calibration waits feed the watchdog, so a stopped TIMER5 froze the unit with no reset.
     run "CALIBRATION WAITS: panel_setup has a counted bound, and the checker rejects three defective samples" \
         python3 tests/blocking_waits_test.py
+    # (FASE 1/3 2026-12-26) the descriptor the unit sent: one problem (MS header wTotalLength), and the one-byte fix.
+    run "USB DESCRIPTOR READ: the unit's block has one problem and the 0x41 -> 0x25 fix clears it"         python3 tests/usb_desc_read_test.py
     # (FASE 2/2 2026-12-26) the audio's stall detector runs in TIMER5 and reads ALNK0, not the audio ISR.
     run "AUDIO SUPERVISOR: outside the audio ISR, gated by ALNK0, with a window and a record path" \
         python3 tests/audio_supervisor_test.py

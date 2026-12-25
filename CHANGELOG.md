@@ -1,3 +1,14 @@
+## v3.5.74 — El descriptor USB MIDI decia 65 bytes donde los jacks terminan en 37. Windows responde NOMEM.
+
+En esta PC, con el FM-1 conectado, `midiInOpen` y `midiOutOpen` sobre `Felucca` devuelven 7 (MMSYSERR_NOMEM), y el
+GS Wavetable abre con 0. Un programa C nativo (prototipos del SDK, sin ctypes) da los mismos codigos, asi que la
+capa Python no es la causa; igual se le declararon todos los prototipos, que faltaban. Los descriptores reales de la
+unidad se leyeron del hub con SetupAPI y se compararon con la tabla 6-2 de USB MIDI 1.0: el header MS declara
+`wTotalLength` 0x41 (65) cuando la suma es el header y los cuatro jacks, 37 (0x25). El campo contaba 28 bytes de mas,
+que son los dos endpoints, y un driver que camina con el cae dentro de ellos. El byte se corrige en `src/usb.c` y
+`tests/usb_desc_test.c` ahora exige la suma en las 32 variantes. La prueba de unidad queda bloqueada: el fix necesita
+un firmware nuevo en la unidad, y esta sesion no escribe en su flash. Clase de evidencia: HOST, USB, UNIT sin verificar.
+
 ## v3.5.73 — El audio tiene su propio supervisor, y no le pregunta a su propia interrupcion. "DMA activo pero que no avanza" era la unica familia sin detector: cada numero que podia mostrarla (mitades, carga, max_us) salia justo de la ISR que se habia parado, asi que un flujo muerto y una unidad muerta se veian igual desde adentro. Ahora el tick de 10 kHz de TIMER5 (otro reloj, otra interrupcion) mira el bit de habilitacion de ALNK0 y el contador de mitades: medio segundo con el flujo encendido y ninguna mitad renderizada no es un bloque lento (725 us), y pide el reset del nucleo para que el arranque escriba el registro del cuelgue con AUD. Con el flujo apagado a proposito (pagina roja, UBOOT) no mira nada. `tests/audio_supervisor_test.py` lo sujeta y rechaza cuatro muestras defectuosas.
 
 ## v3.5.72 — (final) La calibracion de hardware ya no puede congelar la unidad: sus tres esperas alimentaban el vigilante y salian solo por `fm1_ms` (TIMER5) o por una tecla de piano, que TIMER5 escanea. Con el reloj detenido no pasaba ni una cosa ni la otra: espera infinita con el vigilante alimentado, sin reinicio y sin pagina roja. Ahora llevan un contador propio (`SETUP_SPINS`), la misma regla que `fm1_mc_wait` y `fl_wait_ready`, y `tests/blocking_waits_test.py` lo sujeta rechazando tres muestras defectuosas.

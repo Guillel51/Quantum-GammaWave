@@ -15,12 +15,44 @@ Nothing here invents a message: it moves SysEx bytes to and from the port.
 import ctypes, ctypes.wintypes as wt, sys, threading, time
 
 winmm = ctypes.WinDLL("winmm")
+# (FASE 1/3 2026-12-26) EVERY PROTOTYPE, DECLARED. Without them ctypes passes a Python int as a 32-bit c_int: a
+# function pointer reaches midiInOpen truncated on x64, and a DWORD_PTR the driver writes back is read from half a
+# word. The native opener in tests/usb_midi_open_test.c answered exactly the same codes as this module on the same
+# host, which is what says the port calls are not the bug -- but the layer was still wrong, and a wrong layer hides
+# the next real result.
+winmm.midiInGetNumDevs.restype = ctypes.c_uint
+winmm.midiOutGetNumDevs.restype = ctypes.c_uint
+winmm.midiInGetDevCapsW.argtypes = [ctypes.c_size_t, ctypes.c_void_p, ctypes.c_uint]
+winmm.midiInGetDevCapsW.restype = ctypes.c_uint
+winmm.midiOutGetDevCapsW.argtypes = [ctypes.c_size_t, ctypes.c_void_p, ctypes.c_uint]
+winmm.midiOutGetDevCapsW.restype = ctypes.c_uint
+winmm.midiInOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint, ctypes.c_void_p,
+                             ctypes.c_size_t, ctypes.c_uint]
+winmm.midiInOpen.restype = ctypes.c_uint
+winmm.midiOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint, ctypes.c_void_p,
+                              ctypes.c_size_t, ctypes.c_uint]
+winmm.midiOutOpen.restype = ctypes.c_uint
+for _f in ("midiInStart", "midiInStop", "midiInReset", "midiOutReset"):
+    getattr(winmm, _f).argtypes = [ctypes.c_void_p]
+    getattr(winmm, _f).restype = ctypes.c_uint
+for _f in ("midiInClose", "midiOutClose"):
+    getattr(winmm, _f).argtypes = [ctypes.c_void_p]
+    getattr(winmm, _f).restype = ctypes.c_uint
+for _f in ("midiInPrepareHeader", "midiInAddBuffer", "midiInUnprepareHeader", "midiOutPrepareHeader",
+           "midiOutUnprepareHeader"):
+    getattr(winmm, _f).argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint]
+    getattr(winmm, _f).restype = ctypes.c_uint
+winmm.midiOutLongMsg.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint]
+winmm.midiOutLongMsg.restype = ctypes.c_uint
 MMSYSERR_NOERROR = 0
 CALLBACK_FUNCTION = 0x00030000
+CALLBACK_NULL = 0x00000000
 WOM_DONE = 0x3C5
 MIM_DATA = 0x3C3
 MIM_LONGDATA = 0x3C4
 MAXPNAMELEN = 32
+MMSYSERR = {0: "NOERROR", 2: "BADDEVICEID", 4: "ALLOCATED", 5: "INVALHANDLE", 6: "NODRIVER", 7: "NOMEM",
+            8: "NOTSUPPORTED", 10: "BADERRNUM", 11: "INVALFLAG", 12: "INVALPARAM", 13: "HANDLEBUSY"}
 
 
 class MIDIINCAPS(ctypes.Structure):
@@ -92,12 +124,19 @@ class Link:
         outs = [i for i, nm in out_names() if match in nm]
         if not ins or not outs:
             raise SystemExit("no MIDI device matching %r (in=%r out=%r)" % (match, ins, outs))
-        r = winmm.midiInOpen(ctypes.byref(self.hin), ins[0], self.cb, 0, CALLBACK_FUNCTION)
-        if r:
-            raise SystemExit("midiInOpen %d" % r)
-        r = winmm.midiOutOpen(ctypes.byref(self.hout), outs[0], 0, 0, 0)
-        if r:
-            raise SystemExit("midiOutOpen %d" % r)
+        # (FASE 1/3 2026-12-26) BOTH ENDS, BOTH CODES. Raising at the first failure hid that the second end fails
+        # too, and a reader had to run the tool twice to learn it. The two calls are independent in winmm, so a
+        # failure in one is reported with the other's result beside it, and a handle that did open is closed.
+        rin = winmm.midiInOpen(ctypes.byref(self.hin), ins[0], ctypes.cast(self.cb, ctypes.c_void_p), 0,
+                               CALLBACK_FUNCTION)
+        rout = winmm.midiOutOpen(ctypes.byref(self.hout), outs[0], None, 0, 0)
+        if rin or rout:
+            if not rout:
+                winmm.midiOutClose(self.hout)
+            if not rin:
+                winmm.midiInClose(self.hin)
+            raise SystemExit("midiInOpen %d (MMSYSERR_%s), midiOutOpen %d (MMSYSERR_%s)"
+                             % (rin, MMSYSERR.get(rin, "?"), rout, MMSYSERR.get(rout, "?")))
         self.hdr = MIDIHDR()
         self.buf = ctypes.create_string_buffer(4096)
         self.hdr.lpData = ctypes.cast(self.buf, ctypes.c_void_p)
@@ -148,6 +187,24 @@ class Link:
             pass
 
 
+def probe_open():
+    """(FASE 1/3) open every port each way, print its code, close it: the state of this host in one command"""
+    for i, nm in in_names():
+        h = ctypes.c_void_p()
+        r = winmm.midiInOpen(ctypes.byref(h), i, None, 0, CALLBACK_NULL)
+        if not r:
+            winmm.midiInClose(h)
+        print("in  [%d] %-28s midiInOpen  -> %d %s" % (i, nm, r, MMSYSERR.get(r, "?")))
+    for i, nm in out_names():
+        h = ctypes.c_void_p()
+        r = winmm.midiOutOpen(ctypes.byref(h), i, None, 0, 0)
+        if not r:
+            winmm.midiOutClose(h)
+        print("out [%d] %-28s midiOutOpen -> %d %s" % (i, nm, r, MMSYSERR.get(r, "?")))
+
+
 if __name__ == "__main__":
     print("MIDI in :", list(in_names()))
     print("MIDI out:", list(out_names()))
+    if "--check" in sys.argv:
+        probe_open()

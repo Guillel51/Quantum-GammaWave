@@ -291,7 +291,7 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 #endif
 #define D_MIDI(m)                                                                                    \
     9, 4, (m), 0, 2, 1, 3, 0, 0,                                                                     \
-    7, 0x24, 1, 0x00, 0x01, 0x41, 0x00,                                                              \
+    7, 0x24, 1, 0x00, 0x01, 0x25, 0x00,   /* MS header: wTotalLength 37 = this header + the 4 jacks below  */ \
     6, 0x24, 2, 1, 1, 0,                                                                             \
     6, 0x24, 2, 2, 2, 0,                                                                             \
     9, 0x24, 3, 1, 3, 1, 2, 1, 0,                                                                    \
