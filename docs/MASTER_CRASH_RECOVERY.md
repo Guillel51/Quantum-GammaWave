@@ -379,7 +379,28 @@ Todo lo demás de ese mismo run quedó verde y con números: `AUDIO STRESS` **11
 
 **Por qué no vuelve lo que se sacó por falta de recursos.** `.noinit` son 15 696 B y **`proj_slot` ocupa 15 360**: los cuatro proyectos que tienen que sobrevivir a un reset. Lo demás suma 276 B. Un historial de incidentes o un campo más en el registro sólo puede salir de ahí, y ese byte ya está usado por un proyecto que el músico espera encontrar al encender. No es un tope que se pueda «subir»: es la cuenta del chip. Lo que sí cabe, y ya está: el registro completo de 96 B con vector, PC, RETS, EMU, DBG, SP, PSR, etapa, página, marcas `/XIP` y `/IRQ`, y la pila usada, impreso entero en la página y en la consola (`crash`).
 
-## 14. Pendientes, con la evidencia que falta
+## 14. El incidente anterior ya no desaparece (v3.5.59, 2026-12-25)
+
+El registro es uno solo, y `.noinit` no tiene 276 B para los cuatro que la consola supo imprimir (fila `proj_slot` de
+§13). Lo que sí cabe en los **60 B libres** son **dos palabras**: `fm1_cr_prev[0]` el número del incidente anterior y
+`fm1_cr_prev[1]` su PC. Dos hangs seguidos ahora se leen los dos: la consola imprime `count`/`prev` y `prev_pc`
+cuando hay un predecesor de verdad.
+
+**Dónde corre y dónde no.** El guardián se llama dentro de `fm1_crash_log_add`, **antes** de la copia, y esa es la
+función por la que entra el registro del cuelgue (`main.c`). Una captura de fallo escribe el registro **en el mismo
+sitio** (`fm1_irq.h` le pasa `&fm1_crash` y la rutina de vectores llena esos bytes), así que un fallo sobre un fallo
+sigue teniendo un solo registro: eso no es una promesa, es el límite de la ventana. La consola no inventa un
+predecesor: sin `magic` válido no imprime nada.
+
+Medido en este host: `tests/crash_stability_test.py` (tres guardas nuevas: el guardián corre antes de la copia, la
+consola imprime el par, y el predecesor **no** entra en el registro), `tests/crash_record_test.c` y
+`tests/crash_report_test.c` verdes. Los dos tests compilan el header suelto, y por eso el arreglo vive ahí, `static`,
+y no en un `.c` que los dejaría sin símbolo.
+
+**Costo.** 8 B de `.noinit` (quedan 52 de 15 696) y unas decenas de bytes de XIP en `graph (the pages)`, que tenía 50
+libres. Nada de eso sale de `proj_slot`.
+
+## 15. Pendientes, con la evidencia que falta
 
 1. ~~**Distinguir (A) de (B)**: las dos marcas `/XIP` y `/IRQ`~~ — **publicado en v3.5.56**, con
    `tests/flash_window_test.c` corriendo el driver real en x86. Lo que falta es la captura que traiga el sufijo.
