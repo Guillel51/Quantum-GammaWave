@@ -45,7 +45,8 @@
 # CLOUD path's knee copy of rev_room until the cloud rework took it inside rev_room_mod_soft: the compiler had
 # already dropped it (nothing called it), so the image's bytes did not change when the source did.
 mix_block 116
-t5_ms_account 5
+t5_ms_account 6
+t5_audio_sup 0
 t5_key_scan 226
 drw_bars 33
 trk_preset_changed 59
@@ -119,7 +120,12 @@ FM6_PATH 400
 # 500 that was written for the audio path, and the function carries three unrelated jobs: the millisecond clock, the
 # key/LED matrix scan and the sequencer's handoff. It is split into t5_ms_account() and t5_key_scan() -- both
 # noinline, so the compiler cannot fold them back into the caller -- and each got its own line, measured:
-#   t5_ms_account   5     the while that turns late ticks into milliseconds (a counter, nothing else)
+#   t5_ms_account   6     the while that turns late ticks into milliseconds, and the call to the audio's
+#                         supervisor (FASE 3/3 2026-12-25: 5 -> 6, one call per millisecond; the supervisor's own
+#                         work is the next line, not this loop's)
+#   t5_audio_sup    0     the audio supervisor: ALNK0's enable bit against the halve count the ISR writes, with
+#                         its 0.5 s window and the reset. Straight-line code, no loop: 0 is the correct count, and
+#                         a loop appearing inside it is a regression the line catches
 #   t5_key_scan  1021     fm1_input_tick: one matrix row and one LED line per tick, 14 calls inside its loop
 #                         (fm1__led_lines, fm1__sr_bits, fm1__sr_latch, sie_rd). This IS the tick's real work at
 #                         10 kHz and it was invisible while it shared a number with the audio handoff. Its budget is

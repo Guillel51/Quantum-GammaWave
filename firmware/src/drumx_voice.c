@@ -171,11 +171,7 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
             y[i] = 0;
         return;
     }
-    if (vel < 0)                                         /* (FASE 4 2026-12-20) the beater follows the hand here too */
-        vel = 0;
-    if (vel > 127)
-        vel = 127;
-    morph = clamp(morph, 0, 127);                        /* (the patch's values as CLASSIC takes them) */
+    morph = clamp(morph, 0, 127);                         /* vel is 0..127: bounded once, in eng_drum.c's call block */                        /* (the patch's values as CLASSIC takes them) */
     for (i = 0; i < DXP_N; i++)
         q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
     q[DXP_DECAY] = clamp(q[DXP_DECAY] + dofs, 0, 127);
@@ -317,11 +313,7 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
      * sample of the hit: the pitch envelope's depth (a hard hit drops further into its fundamental, the punch
      * a drummer hears) and the click (the beater's noise above ~2 kHz, half of it at the softest stroke). Both
      * are a function of the note's own velocity, so a sequence renders the same way every time. */
-    if (vel < 0)
-        vel = 0;
-    if (vel > 127)
-        vel = 127;
-    depth = (depth * (64 + vel)) >> 7;                   /* x 0.5 .. x 1.5 of the patch's PMOD */
+    depth = (depth * (64 + vel)) >> 7;                   /* vel is 0..127: bounded once, in eng_drum.c's call block */                   /* x 0.5 .. x 1.5 of the patch's PMOD */
     if (v->trig) {                                       /* the hit: from the top */
         v->trig = 0;
         v->live = 1;

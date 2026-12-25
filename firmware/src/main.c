@@ -5,6 +5,7 @@
 #include "crash_info.h"       /* (FASE 3/9) the record, named: cause, vector, core, reset (host-safe) */
 #include "crash_hold.h"       /* (FASE 3 2026-12-23) the hold before the reset, with a ceiling */
 #include "../hal/fm1_stack.h"        /* (FASE 3/9) the boot stack paint and the run's water mark */
+#include "../hal/fm1_audio_sup.h"    /* (FASE 1/6) the audio stall detector's decision, driven on the host */
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
@@ -30,6 +31,31 @@ extern uint32_t _hot_start[], _hot_end[], _hot_load[];   /* (0.6.78) core 0's ho
  * the key/LED matrix scan in the same function as the sequencer's handoff: one number, two jobs, and no way to say
  * which one was over. The two are their own functions now -- noinline, so the compiler cannot fold them back and the
  * count stays attributable -- and each has the budget its own work justifies (tests/target_budget.txt). */
+/* (FASE 3/3 2026-12-25) THE AUDIO'S SUPERVISOR, AND IT DOES NOT ASK ALNK0. "DMA active but not advancing"
+ * was the one family with no detector of its own: every number that could have shown it came from the very ISR
+ * that had stopped. This runs in the 10 kHz TIMER5 tick, which is a second clock and a second interrupt, and it
+ * looks at the PERIPHERAL (ALNK0's enable bit) and at the render count the audio ISR increments. Half a second
+ * of milliseconds with the stream enabled and no half rendered is not a slow block (a block is 725 us): the
+ * core is reset, and the boot writes the hang record with AUD in it -- who stopped, and where the loop was.
+ * A stream stopped on purpose (the crash page, UBOOT) leaves ALNK0 disabled, and then this looks at nothing.
+ * It needs no new .noinit word and no allocation.
+ *
+ * It is its own function, like t5_key_scan: the tick's line (`t5_ms_account`) counts the milliseconds and
+ * nothing else, so the supervisor's work is measured on its own line instead of inside that loop. The web
+ * build has no ALNK0 and no DMA: there the stream cannot stall and the register does not exist. */
+#ifndef __EMSCRIPTEN__
+static fm1_audio_sup_t audio_sup;                 /* hal/fm1_audio_sup.h: no register in the decision */
+static __attribute__((noinline)) void t5_audio_sup(void)
+{
+    /* The decision is the header's, so tests/audio_sup_test.c drives every transition on the host; this
+     * function only supplies the two facts it needs, each from outside the ISR it watches. */
+    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves))
+        fm1_reset_now();                          /* hal/fm1_sys.h: the reset request, does not return */
+}
+#else
+static void t5_audio_sup(void) { }                /* the web build has no ALNK0 to watch */
+#endif
+
 static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
 {   /* milliseconds from the 24 MHz TIMER4 (robust to a late tick) */
     static uint32_t last, acc;
@@ -38,27 +64,7 @@ static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
     while (acc >= 1000u * FM1_TICKS_PER_US) {
         acc -= 1000u * FM1_TICKS_PER_US;
         fm1_ms++;
-        /* (FASE 2/2 2026-12-26) THE AUDIO'S SUPERVISOR, AND IT DOES NOT ASK ALNK0. "DMA active but not advancing"
-         * was the one family with no detector of its own: every number that could have shown it came from the very ISR
-         * that had stopped. This runs in the 10 kHz TIMER5 tick, which is a second clock and a second interrupt, and it
-         * looks at the PERIPHERAL (ALNK0's enable bit) and at the render count the audio ISR increments. Half a second
-         * of milliseconds with the stream enabled and no half rendered is not a slow block (a block is 725 us): the
-         * core is reset, and the boot writes the hang record with AUD in it -- who stopped, and where the loop was.
-         * A stream stopped on purpose (the crash page, UBOOT) leaves ALNK0 disabled, and then this looks at nothing.
-         * It needs no new .noinit word and no allocation. */
-        /* The web build has no ALNK0 and no DMA: there the stream cannot stall, and the register does not exist. */
-#ifndef __EMSCRIPTEN__
-        {
-            static uint32_t seen, still;
-            uint32_t hv = felucca_dbg.halves;
-            if (!fm1_audio_running())                 /* hal/fm1_audio.h: the ALNK0 enable bit, not the macro */
-                seen = still = 0;                 /* DMA off by design: not a stall */
-            else if (hv != seen)
-                seen = hv, still = 0;             /* it moved: still alive */
-            else if (seen && ++still > 500u)      /* 0.5 s of ticks with the stream on and nothing rendered */
-                fm1_reset_now();                  /* hal/fm1_sys.h: the reset request, does not return */
-        }
-#endif
+        t5_audio_sup();                           /* once a millisecond, outside the audio ISR */
     }
     fm1_in.subms6 = (uint8_t)(((acc >> 6) * 173u) >> 10);   /* 0..23999 ticks -> 0..63 */
 }

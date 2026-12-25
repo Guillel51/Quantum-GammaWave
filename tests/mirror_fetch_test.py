@@ -99,16 +99,17 @@ def main():
     (served / "jieli-linux-toolchain-20260730.1.tar.xz").write_bytes(b"wrong bytes")
     srv3, base3 = serve(served)
     dest3 = tmp / "tc3"
-    env = dict(os.environ, FM1_BUILD_MIRROR=base3, FM1_TOOLCHAIN_URL="http://127.0.0.1:1/never")
-    # pkgman is the last fallback and is unreachable here only if it fails; stop the run at the mirror
-    r = subprocess.run(["sh", "-c",
-                        'FM1_TOOLCHAIN_URL= | sed -n "/for url in/,/done$/p" >/dev/null; '
-                        'sh %s %s' % (ROOT / "tools" / "get_toolchain.sh", dest3)],
+    # A pin no archive can match, so *neither* source can install: upstream pkgman is reachable from some runners, and
+    # a run that installed the real toolchain from it would prove nothing about the refusal. With the pin unmeetable,
+    # the only possible outcome is "nothing unpacked", and the mirror's own refusal is still named.
+    env = dict(os.environ, FM1_BUILD_MIRROR=base3, FM1_TOOLCHAIN_URL="http://127.0.0.1:1/never",
+               JIELI_TOOLCHAIN_SHA256="0" * 64)
+    r = subprocess.run(["sh", str(ROOT / "tools" / "get_toolchain.sh"), str(dest3)],
                        env=env, capture_output=True, text=True, timeout=300)
     if (dest3 / "toolchain").exists():
         failures.append("get_toolchain.sh unpacked a toolchain from an archive that failed the pin")
     err = (r.stdout + r.stderr)
-    if r.returncode == 0 and "served a different archive" not in err:
+    if "served a different archive" not in err:
         failures.append("get_toolchain.sh did not name the refused archive")
 
     srv.shutdown(); srv2.shutdown(); srv3.shutdown()

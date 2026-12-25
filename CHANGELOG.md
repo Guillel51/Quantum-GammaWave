@@ -1,3 +1,22 @@
+## v3.5.78 — El supervisor de audio se decide en una funcion con estado, y el gate dejo de contar la 10 kHz.
+
+Tres rojos de CI que se tapaban entre si, resueltos por su causa:
+
+1. **`t5_ms_account` costaba 19 contra un presupuesto de 5** (`target cost of the render loops`). El supervisor de
+audio vivia dentro del `while` que cuenta milisegundos, asi que sus 14 instrucciones por vuelta eran "el reloj".
+Ahora es `t5_audio_sup()` (`noinline`, una llamada por milisegundo) y la decision vive en `hal/fm1_audio_sup.h`, con
+la linea del tick en 6 y la del supervisor en 0 (codigo recto, sin bucle). No se subio ningun umbral de memoria.
+2. **La regla de la primera mitad era un agujero**: `seen && ++still` no disparaba nunca si el contador seguia en 0
+al arrancar el flujo. Ahora la unica referencia es el bit de ALNK0: habilitado y sin avanzar durante 0,5 s es un
+cuelgue, se haya renderizado antes o no. `tests/audio_sup_test.c` (host, nuevo) recorre las ocho transiciones:
+detenido a proposito, habilitado sin renderizar, lento, stop/start, wrap de 32 bits y el tick exacto de la ventana.
+3. **El test del espejo se ponia rojo en un runner con red**: su caso negativo podia instalar la toolchain real desde
+pkgman. Ahora usa un pin que ningun archivo puede cumplir, asi que lo unico posible es "nada se descomprimio".
+
+Y el exceso de 20 B de `voice + mod`, sin tocar el cap: `dx_run` y `dx_run_sn` repetian el mismo par de topes de
+velocidad que el bloque de llamada de `eng_drum.c` puede hacer una vez (32 B medidos por el modelo del sueldo, y
+la misma semantica, porque los dos reciben el `v->vel` de la misma voz). El numero final lo da el ELF del runner.
+
 ## v3.5.77 — El supervisor de audio salia de `hal/`, y esa regla tenia cuatro jobs en rojo.
 
 Con la descarga arreglada (v3.5.76, abajo) los builds por fin compilaron, y el primer fallo real fue este: el

@@ -136,3 +136,44 @@ de destino; el margen del cajón de código quedó en cero, y eso está dicho, n
 4. **La release**: v3.5.60 y v3.5.61 no pasaron `target build` (los números de la tabla §15 de
    `MASTER_CRASH_RECOVERY.md`); v3.5.62 es el árbol sin el par. Sólo se publica si `host tests` y `target build`
    están verdes.
+
+## 10. Fase 1/6 (2026-12-25, noche): los tres rojos de CI, por su causa
+
+El cierre de la fase 3/3 dejó `host tests` y `target build` en rojo. Los dos se leyeron del log del run
+`51852025157` (host) y de la tabla del ELF `ac791n-6d27f571` (target), y **ninguno era el firmware** salvo el
+último punto:
+
+| rojo | lo que decía | la causa | corrección |
+|---|---|---|---|
+| `t5_ms_account` 19 / 5 | `OVER BUDGET (+280 %)` | el supervisor de audio (v3.5.73) vivía dentro del `while` de los milisegundos: sus 14 instrucciones por vuelta se contaban como el reloj | `t5_audio_sup()` `noinline`, una llamada por ms; la decisión en `hal/fm1_audio_sup.h`; líneas 6 y 0 |
+| `mirror_fetch_test` | `unpacked a toolchain from an archive that failed the pin` | el caso negativo dejaba pkgman como última fuente, y en un runner con red real instalaba la toolchain: nada que probar | pin imposible (`JIELI_TOOLCHAIN_SHA256=0…0`): la única salida posible es "nada se descomprimió" |
+| `voice + mod` 15 420 / 15 400 | `-20` | `dx_run` y `dx_run_sn` llevaban el mismo par de topes de velocidad que el bloque de llamada ya puede hacer una vez | el tope se toma en `eng_drum.c`, una vez por golpe; el número final lo mide el runner |
+
+**La regla de la primera mitad, corregida.** El supervisor de v3.5.73 sólo contaba con `seen && ++still`: si el
+contador de mitades seguía en 0 al habilitarse el flujo (la ISR murió antes de la primera mitad), `seen` era 0 y
+**no disparaba nunca**. Ahora la referencia es una sola, el bit de ALNK0 (`fm1_audio_running()`): habilitado y sin
+avanzar `FM1_AUDIO_SUP_TICKS` (500 = 0,5 s) ticks es un cuelgue, se haya renderizado antes o no. Un flujo detenido
+a propósito baja el bit y la ventana se limpia.
+
+**Pruebas de estado, no de forma.** `tests/audio_sup_test.c` (nuevo, host x86-64) compila el header tal como está y
+recorre ocho transiciones con su propio reloj: detenido (10 000 ticks, 0 resets), habilitado sin renderizar (no
+dispara en el primero), ventana exacta (reset en el tick 501 de un flujo vivo y congelado después), stop/start
+(ventana nueva, sin arrastre), flujo lento (nunca dispara), wrap de 32 bits (movimiento), y la secuencia real
+(vivo → congelado → un reset por tick pasado el umbral). 15 316 comprobaciones, 0 fallos. El chequeo estático
+(`tests/audio_supervisor_test.py`) quedó mirando las dos piezas: la llamada de `main.c` con el bit del periférico y
+el contador de la ISR, y la ventana del header, con cuatro muestras defectuosas rechazadas.
+
+**Lo que esto NO prueba.** Que el TIMER5 de la unidad corra a 10 kHz, que el bit de ALNK0 baje en la página de
+cuelgue, ni cuántas mitades se pierden de verdad: eso se lee en la unidad.
+
+## 11. La unidad, otra vez (clase UNIT, 2026-12-25 noche)
+
+| qué | resultado de hoy |
+|---|---|
+| nodos USB | `USB\VID_1209&PID_0001` (compuesto, OK) y `&MI_00` (MEDIA, `FM-1`, OK): un solo interfaz, sólo MIDI |
+| puertos MIDI | `midiInOpen(0)` y `midiOutOpen(1)` devuelven **0 (NOERROR)**: hoy abren. En §17.1 de `MASTER_CRASH_RECOVERY.md` devolvían 7 (MMSYSERR_NOMEM) |
+| `0x14` | **sin respuesta** (timeout): el firmware grabado es anterior a v3.5.73 o se grabó con `FELUCCA_OTA_CRASH=0`. No se guardó nada; ningún campo se inventó |
+| `--list` de WinUSB | el interfaz **no está ligado a WinUSB** (sigue usbaudio), así que la lectura por WinUSB no está disponible |
+
+El puerto que abre es el cambio de estado que faltaba desde §17.1: la herramienta ya puede hablar con la unidad;
+lo que falta es que el firmware grabado conteste `0x14`. Eso es una grabación, y esta sesión no graba.

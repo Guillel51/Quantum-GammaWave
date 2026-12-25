@@ -800,6 +800,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 2/2 2026-12-26) the audio's stall detector runs in TIMER5 and reads ALNK0, not the audio ISR.
     run "AUDIO SUPERVISOR: outside the audio ISR, gated by ALNK0, with a window and a record path" \
         python3 tests/audio_supervisor_test.py
+    # (FASE 1/6 2026-12-25) THE DECISION ITSELF, DRIVEN: the halted stream, the never-rendered one, the slow one,
+    # the stop/start cycle and the wrap of the half count. A static check says the shape; this says the answers.
+    $CC -O2 -w -Ifirmware/hal -o "$OUT/audio_sup" tests/audio_sup_test.c
+    run "AUDIO SUPERVISOR STATES: stopped, never rendered, slow, stop/start, wrap, and the exact window tick" \
+        "$OUT/audio_sup"
     # (FASE 1/3 2026-12-25) the other half of 0x14: tools/fm1_crash.py reads those bytes back into the right fields and
     # refuses a body whose CRC or nonce is not its own. No unit, no MIDI port: the frame is built here.
     run "0x14 host tool: the record decoded by field, bad crc and stale nonce refused" \

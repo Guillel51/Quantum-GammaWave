@@ -449,12 +449,20 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     {
         uint32_t ln = (uint32_t)v->s[0] & (DV_NLANE - 1u);
         int32_t mo = p[P_E0] + dx_mot_v + L->rm + lfo_shp, tu = L->st * 16 + L->rt + L->bc + (p[P_E1] - 64) * 3 + t->pfx_pit + lfo_pit;
+        /* (FASE 3/3 2026-12-25) THE HIT'S VELOCITY IS BOUNDED ONCE, HERE. dx_run and dx_run_sn each carried the same
+         * `if (vel < 0) vel = 0; if (vel > 127) vel = 127;` pair for the beater and the punch, and the same voice
+         * handed both of them the same `v->vel` (a uint8, so the lower bound could never fire). Both render paths
+         * are called from this block with this one value, so the bound is taken once and both keep the clamp they
+         * need -- 32 B of XIP that the image no longer carries twice. */
+        int32_t vel = (int32_t)v->vel;
+        if (vel > 127)
+            vel = 127;
         if (DXX_MODEL(dx_mdl[ln]))                       /* (1.0-GW) SNARE / CLAP: their own, at full rate (no FOLD, FM ENV) */
             dx_run_sn(&dx_kit[ln], &L->x, mo, tu, p[P_E3] - 64, p[P_E2] - 64, p[P_E4] - 64, dx_mdl[ln],
-                      (int32_t)v->vel, y, n);
+                      vel, y, n);
         else
             dx_run(&dx_kit[ln], &L->x, mo, tu, p[P_E3] - 64, p[P_E2] - 64, p[P_E4] - 64, p[P_E6], p[P_E5],
-                   (int32_t)v->vel, y, n);
+                   vel, y, n);
     }
     {                                                    /* PUNCH: the boost before the knee (driven into it, as
                                                           * Drum Buss), the tail's cut on the amplitude ramp */

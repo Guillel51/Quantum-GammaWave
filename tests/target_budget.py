@@ -29,7 +29,7 @@ import re
 import sys
 
 FUNCS = ["mix_block",
-         "t5_ms_account", "t5_key_scan", "drw_bars",   # (mini 3/7) the tick split into its two jobs, and the band loop
+         "t5_ms_account", "t5_audio_sup", "t5_key_scan", "drw_bars",   # (mini 3/7) the tick split into its two jobs, and the band loop
          # that wheel_block had inlined; each is measured on its own line with its own budget                     # (1.4.5) the whole block: fx_buses, master_out, the leveler and the
          # power-on fade, all inlined into it -- the audio ISR's cost minus the engines
          "trk_preset_changed",             # (FASE 8/9) seq.c: the preset-change teardown of one track, its own
