@@ -776,6 +776,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     # The firmware was reverted rather than shipping over a cap; the numbers and the next cut are in docs §15.
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
+    # (FASE 2/3 2026-12-25) the second core's wait is bounded by a clock AND a count: a frozen TIMER4 inside the audio
+    # ISR used to leave the loop and the audio stopped together, which is a watchdog reset with nothing on screen.
+    run "MULTICORE WAIT: fm1_mc_wait and the boot wait carry a counted bound, not only TIMER4" \
+        python3 tests/mc_wait_bound_test.py
     # (FASE 1/3 2026-12-25) the other half of 0x14: tools/fm1_crash.py reads those bytes back into the right fields and
     # refuses a body whose CRC or nonce is not its own. No unit, no MIDI port: the frame is built here.
     run "0x14 host tool: the record decoded by field, bad crc and stale nonce refused" \
