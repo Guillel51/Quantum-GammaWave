@@ -1,3 +1,7 @@
+## v3.5.68 — Una sola regla decide las dos paginas de crash (magic, incidente, rondas): un .noinit frio ya no dibuja un cuelgue que no ocurrio y un ciclo de arranque no redibuja el mismo. Con los bytes que devuelve ese duplicado, el bucle deja de alimentar al vigilante en un cuadro STALL, asi que un reloj de milisegundos detenido resetea con stage 10 en vez de congelarse sin rastro.
+
+Una sola regla decide las dos paginas de crash (magic, incidente, rondas): un .noinit frio ya no dibuja un cuelgue que no ocurrio y un ciclo de arranque no redibuja el mismo. Con los bytes que devuelve ese duplicado, el bucle deja de alimentar al vigilante en un cuadro STALL, asi que un reloj de milisegundos detenido resetea con stage 10 en vez de congelarse sin rastro.
+
 ## v3.5.67 — Integridad de ejecucion: el manejador de excepcion fija el contador de mascara (255) despues del cli, asi que ningun irq_save/irq_restore dentro de la captura puede ejecutar sti con el registro a medio escribir; el par ya saturaba en 255, y la prueba estatica nueva lo sujeta.
 
 Integridad de ejecucion: el manejador de excepcion fija el contador de mascara (255) despues del cli, asi que ningun irq_save/irq_restore dentro de la captura puede ejecutar sti con el registro a medio escribir; el par ya saturaba en 255, y la prueba estatica nueva lo sujeta.
