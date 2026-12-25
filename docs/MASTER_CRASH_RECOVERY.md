@@ -818,3 +818,51 @@ el paquete y el tag de v3.5.72 salen de su resultado y no se declaran aqui.
 
 **No se declara estabilidad total**: la validacion fisica prolongada sigue pendiente y sin ella ninguna cifra de
 campo existe.
+
+
+## 22. La unidad fisica, medida otra vez (2026-12-26): por que `0x14` no se puede leer hoy
+
+Clase: **[UNIT] enumeracion y apertura de puertos** en esta computadora. No se flasheo nada y no se escribio nada.
+
+### 22.1 Lo que el host ve
+
+| hecho | valor |
+|---|---|
+| dispositivo compuesto | `USB\VID_1209&PID_0001` con servicio `usbccgp`, estado OK |
+| unica funcion hija | `MI_00` = MEDIA, nombre `FM-1`, servicio `usbaudio` |
+| puertos MIDI | entrada `[(0, 'Felucca')]`, salida `[(1, 'Felucca')]` (`tools/fm1_midi.py`) |
+| otra funcion | **ninguna**: no hay interfaz CDC, asi que no hay puerto COM |
+
+### 22.2 Lo que falla, y lo que no
+
+`midiOutOpen` sobre **Microsoft GS Wavetable Synth** (dispositivo 0) devuelve **0**: la pila MIDI del host funciona.
+`midiInOpen` y `midiOutOpen` sobre **Felucca** devuelven **7 (MMSYSERR_NOMEM)** en las cuatro formas de apertura
+(callback NULL, FUNCTION, THREAD, WINDOW). El fallo es del extremo de la unidad, no del host ni del codigo Python.
+
+Consecuencia: `0x14` no se puede enviar hoy. El registro de la unidad sigue sin leerse aqui, y el informe de #113
+sigue dependiendo de la foto de su pantalla roja. El procedimiento queda listo:
+
+```
+python3 tools/fm1_midi.py         # debe listar Felucca en entrada y salida
+python3 tools/fm1_crash.py        # envia 0x14, valida CRC y nonce, escribe fm1_crash.json
+```
+
+`MMSYSERR_NOMEM` sobre un USB-MIDI que si enumera apunta a que el driver no puede crear los flujos del extremo: es la
+clase de sintoma de un descriptor de endpoint o de un estado del dispositivo que el host no acepta, no de un byte
+perdido. Comprobarlo pide leer los descriptores crudos del dispositivo (WinUSB/libusb) o probar la unidad en otra
+computadora; las dos cosas quedan para la fase siguiente, con su clase de evidencia.
+
+### 22.3 Un defecto real encontrado en las esperas, medido y no corregido
+
+`firmware/src/ui_input.c`, `panel_setup()` (CALIBRACION DE HARDWARE, lineas 2772, 2782 y 2802): las tres esperas
+llaman `fm1_wdt_feed()` y su unica salida es `SETUP_GIVE_UP(t0)`, que compara `fm1_ms` (TIMER5) y una tecla de piano.
+Si TIMER5 se detiene, la exploracion de teclas se detiene con el, asi que la espera **no termina y sigue alimentando el
+vigilante**: un cuelgue silencioso, sin reinicio ni pantalla, que es exactamente la familia que el §19.1 cerro en
+`fm1_mc_wait`. Es la misma forma y no estaba inventariada.
+
+No se corrigio en esta sesion: el contador independiente que pide cuesta unos 40 B en `ui (the rest)`, que tiene 10 B
+libres bajo su tope, y esta fase no abre un tercer crecimiento declarado sin una medicion que lo pague. Queda escrito
+aqui con su linea, su mecanismo y su costo para que la proxima sesion lo corrija primero.
+
+Lo mismo se reviso en el resto de las esperas del firmware: `fl_wait_ready` tiene reloj y contador (§19), `fm1_mc_wait`
+tiene los dos (§19.1), la carga del panel es la unica que depende de un reloj que puede pararse sin salida propia.
