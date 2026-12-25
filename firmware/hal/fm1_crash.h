@@ -129,16 +129,9 @@ static inline __attribute__((always_inline)) void fm1_crash_release(void) { fm1_
  * symbol, and a stub in each of them is the same code written twice. The firmware is one unity build, so this is
  * one array there, in .noinit, next to the record it belongs to. */
 static uint32_t fm1_cr_prev[2] __attribute__((section(".noinit"), unused));   /* [0] count, [1] pc */
-/* NOINLINE, MEASURED: inlined at its one call site it put `core + unattributed` at 60 410 B against a 60 400 cap.
- * One out-of-line body and a call is smaller than the two conditional stores the inliner produced, and a crash path
- * has no reason to trade bytes for a call. */
-static void fm1_cr_prev_keep(void) __attribute__((noinline));
-static void fm1_cr_prev_keep(void)
-{
-    uint32_t ok = fm1_crash.magic == FM1_CRASH_MAGIC;   /* nothing readable: no predecessor, not the old words */
-    fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
-    fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
-}
+/* NO FUNCTION AND NO CALL, MEASURED TWICE. As an inlined helper it put `core + unattributed` at 60 410 B against its
+ * 60 400 cap; as a noinline one it was 60 422. The same two words written where the copy happens cost less than
+ * either, and the crash path does not spend a call to save a line. */
 
 static void fm1_crash_log_add(const fm1_crash_t *c)
 {
@@ -147,7 +140,9 @@ static void fm1_crash_log_add(const fm1_crash_t *c)
      * only spend the loop. (2026-12-25) before that copy, the record being replaced leaves its count and PC in
      * fm1_cr_prev: the only place a second hang's predecessor can still be read. */
     if (c != &fm1_crash) {
-        fm1_cr_prev_keep();
+        uint32_t ok = fm1_crash.magic == FM1_CRASH_MAGIC;   /* nothing readable: no predecessor, not the old words */
+        fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
+        fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
         *(fm1_crash_t *)(void *)&fm1_crash = *c;
     }
     fm1_crash_log_ord++;
