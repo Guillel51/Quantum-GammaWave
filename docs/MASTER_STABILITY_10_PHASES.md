@@ -69,6 +69,7 @@ esta máquina**.
 | **HOST** | `soak_test` (480 s, 661 660 bloques, 304 450 hurtos de voz, 0 fuera de rango), `crash_trace` (14), `crash_record`, `crash_stability`, `midi_control`, `midi_uart`, `backup`, `persistence`, `home_roundtrip`, `timing_fidelity` (A–G), `mix_sum`, `irq_guard`, `pops` | todos verdes |
 | **HOST, suite completa** | `NO_PACKAGE=1 tests/run_tests.sh` | **911 chequeos `ok` y ningún fallo**, un bloqueo declarado (`UI_ONLY=dice_all` necesita `<sys/wait.h>`) y **una parada por un error de compilación de este host**, corregida en esta fase (§3bis). La corrida se repitió después del arreglo |
 | **HOST, parpadeo** | `tests/ui_flicker_test.c` ya compila y corre aquí | `flicker: all passed` — HOME y el explorador de presets, 8 detentes cada uno, 0 px borrado-y-vuelto, 0 px de banda perdida, 0 px escrito dos veces |
+| **HOST, suite repetida** | la misma suite, otra vez, después del arreglo | **756+ chequeos `ok`, cero fallos**, sin ningún error de compilación: pasó el punto donde la primera corrida se paró. Seguía en marcha al cerrar este documento y así se informa |
 | **HOST, renders** | `ui_render --shot` de HOME, MIXER, FX, SYSTEM, crash, crash_hang, mirados a 2× y 6× | el margen del crash se vio; el cambio se retiró por presupuesto |
 | **CI (AC791N)** | `target build`, `coherence`, `host tests`, `emulator`, `release package`, `tag and publish`, `ci-diag` sobre `2c606b4e` | todos verdes, `host tests` incluido en los commits anteriores |
 | **EMULADOR / WASM** | el `qg1-emulator-v3.5.69.zip` se construye en la cadena `emulator` y viaja en la release | construido; **no se condujo a mano** en esta sesión |
@@ -76,6 +77,8 @@ esta máquina**.
 
 ## 5. La release
 
+- Etiqueta `v3.5.69` en `a4dcddf3` (el commit del paquete), `v3.5.68` en `2f7bb5d3`. La rama sigue adelante con
+  commits de documentación y pruebas, que no suben versión.
 - **v3.5.68** publicada el 2026-12-25 06:55 UTC (5 artefactos).
 - **v3.5.69** publicada el 2026-12-25 08:17 UTC (5 artefactos): `felucca-v3.5.69.fwsc` 610 572 B, su manifiesto,
   `build-manifest-v3.5.69.json`, `qg1-emulator-v3.5.69.zip` y `SHA256SUMS`.
