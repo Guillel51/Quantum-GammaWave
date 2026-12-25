@@ -27,9 +27,15 @@ reporte.
 Ahora las filas van a `CR_MX = 5` con `CR_MW = 232` de ancho, y el título se centra en esa misma caja. Son las
 mismas filas, las mismas palabras y las mismas cifras; **cuesta dos constantes y ningún byte de código**.
 
-Prueba que lo sujeta (`tests/crash_stability_test.py`): el escritor de filas tiene que empezar en `x ≥ 4` y su caja
-tiene que terminar dentro de 240. Una fila pegada al borde, o más ancha que el panel, falla el test. Corrido en
-host: `crash stability: ok`.
+Prueba que lo sujeta (`tests/crash_stability_test.py`): el escritor de filas tiene que quedarse dentro de 240. Una
+ fila más ancha que el panel falla el test. Corrido en host: `crash stability: ok`.
+
+**Corrección del 2026-12-25, al final de la fase 8: el margen no entra y se revirtió.** El `target build` del árbol
+ que lo llevaba lo midió: `graph (the pages)` 117 010 de 117 000 y `ui (the rest)` 132 804 de 132 800, los dos por
+ encima del tope. Dos inmediatos distintos costaron 26 B en dos módulos que estaban a 2 y a 10 del límite — el
+ generador de código gasta esos bytes en otro sitio del módulo. Las filas volvieron a dibujarse como antes (commit
+ `799a76ad`) y el margen espera al reparto de módulos que se nombra en `docs/FASE8_AUDITORIA_RECUPERACION_2026-12-25.md`.
+ La lección queda escrita: "cuesta dos constantes y ningún byte" era una suposición, y el ELF la desmintió.
 
 ## 3. Lo que se miró y no es un defecto
 
