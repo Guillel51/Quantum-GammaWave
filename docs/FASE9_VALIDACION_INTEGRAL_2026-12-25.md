@@ -75,15 +75,16 @@ unidad física: aquí no hay instrumento que lo provoque.
 
 Medido hoy, no supuesto:
 
-1. **`v3.5.69` no está publicada.** `tests/release_due.py`: *71 commits después de v3.5.53, y HEAD es v3.5.69
-   (sin tag)*. La última publicada es **v3.5.68** (2026-12-25 06:55 UTC).
-2. **La cadena de `6f1c790d` está en vuelo**: `target build` verde, `coherence` verde, `host tests` corriendo,
-   `release package` esperando atrás. Si `host tests` pasa, `release package` arma el paquete y `tag and publish`
-   publica v3.5.69.
+1. **`v3.5.69` YA ESTÁ PUBLICADA.** La cadena de `6f1c790d` pasó `host tests` (el baseline de píxeles volvió a
+   coincidir con la reversión de la fase 6), `release package` armó el paquete en `a4dcddf3` y `tag and publish`
+   publicó: **v3.5.69, 2026-12-25 08:17 UTC**. Antes de esta fase la última era v3.5.68; el atraso de 71 commits
+   queda cerrado hasta `6f1c790d`.
+2. **Lo empujado después del tag** (`00779d93`, este documento) corre su propia cadena: `tag and publish`, `coherence`
+   y `release package` en verde, `host tests` y `target build` en vuelo. No toca firmware, así que no sube versión.
 3. **Baseline de píxeles**: el frame del crash volvió a dibujarse igual que antes de la fase 6 (la reversión de
    `799a76ad`), así que la lista del runner debería volver a coincidir. Eso lo confirma `host tests`, no este host.
 4. **`coherence_check.py` local: ok** — v3.5.69, paquete y manifiesto de acuerdo, el sitio sirve ese paquete y lo
-   nombra; 2 427 archivos sin marca de merge.
+   nombra; 2 427 archivos sin marca de merge. Y `tag and publish` en verde sobre la release publicada.
 5. **Lo que ninguna máquina de esta sesión puede cerrar**:
    - la unidad física (nada se flasheó, nada se leyó de ella);
    - el *soak* real de horas sobre hardware;
