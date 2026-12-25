@@ -1,3 +1,7 @@
+## v3.5.60 — El registro de cuelgue llega a la pagina roja: el incidente anterior se imprime como PV n PC dir, y por fin el par sobrevive en el build de destino (la consola se compila fuera)
+
+El registro de cuelgue llega a la pagina roja: el incidente anterior se imprime como PV n PC dir, y por fin el par sobrevive en el build de destino (la consola se compila fuera)
+
 ## v3.5.59 — El registro guarda el número y el PC del incidente que reemplaza; medido: NO llega al binario de destino con la consola compilada fuera
 
 `fm1_cr_prev[2]` son dos palabras de `.noinit` que guardan el número y el PC del incidente que el siguiente hang
