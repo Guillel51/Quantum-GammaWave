@@ -29,13 +29,15 @@
 #define OTA_LDR_DCRC 0x5881u
 #define OTA_LDR_LEN 0x4DE1u
 #define OTA_FRAME_MAX 640u                       /* 512-B response = 605 wire bytes */
-/* (FASE 1/3 2026-12-25) 0x14 (the crash record over SysEx) IS BUILT ONLY WHEN THERE ARE BYTES FOR IT.
- * Measured in the AC791N ELF of 2f96d3d8: `core + unattributed` 60 702 / 60 400 (+302 over the cap) with the handler
- * inlined into ota_service, and every other drawer is at its own cap too (usb + midi 4 202 / 4 204). So the code
- * lives here, tested on the host, and ships disabled: the release firmware is byte-identical to v3.5.70 until a real
- * cut frees those bytes (docs/MASTER_CRASH_RECOVERY.md §17.6). The tool and the protocol are ready the day it fits. */
+/* (FASE 1/3 2026-12-25) 0x14 (the crash record over SysEx), THE WAY THE OWNER READS A CRASH OUT OF THE UNIT.
+ * It shipped disabled in v3.5.70 because +302 B did not fit the drawer (`core + unattributed` 60 702 of 60 400,
+ * measured in the AC791N ELF of 2f96d3d8). (FASE 2/3, v3.5.72) It ships ENABLED: the 302 B are declared as the
+ * module's authorized growth in .github/workflows/target.yml with their measurement, and the app area keeps its
+ * margin (XIP free 3 686 -> ~3 384 B at the build of this change, floor 2 304, recommended 3 072). A crash that
+ * cannot be read out is a crash that cannot be fixed; the bytes buy the record, the CRC and the nonce.
+ * docs/MASTER_CRASH_RECOVERY.md §20. */
 #ifndef FELUCCA_OTA_CRASH
-#define FELUCCA_OTA_CRASH 0
+#define FELUCCA_OTA_CRASH 1
 #endif
 #ifndef FELUCCA_LOADER
 #define FELUCCA_LOADER 0                         /* the update loader includes this file: it stays
