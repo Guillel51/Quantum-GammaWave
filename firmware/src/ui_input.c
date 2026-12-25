@@ -2736,8 +2736,16 @@ static void ui_input_frame(void)
 /* ---------------------------------------------------- panel setup --- */
 /* 30 s without input: give up and keep the old table (a stuck key cannot hang the boot). A piano key cancels at
  * any time: the keys are not part of what is taught, so one works whatever the buttons' table says */
+/* (FASE 2/2 2026-12-26) AND A BOUND THAT IS NOT THE CLOCK. These three waits feed the watchdog, and their only exit
+ * was `fm1_ms` (TIMER5) or a piano key -- which TIMER5 scans. With TIMER5 stopped neither moves: the wait never ends
+ * and the watchdog is fed the whole time, so the unit freezes with no reset and no red page. It is the shape §19.1
+ * closed in fm1_mc_wait and §19 in fl_wait_ready, and it was the last wait in the firmware that still had only one.
+ * `spins` is the same rule as theirs: with a healthy clock the 30 s deadline ends the wait first; with a stopped clock
+ * the count ends it (~20 M passes, tens of seconds of a tight loop) and the calibration cancels with its screen. */
 #define SETUP_IDLE_MS 30000u
-#define SETUP_GIVE_UP(t0) (fm1_ms - (t0) > SETUP_IDLE_MS || fm1_in.notes != 0u)
+#define SETUP_SPINS 20000000u
+#define SETUP_ARM() (t0 = fm1_ms, spins = SETUP_SPINS)
+#define SETUP_GIVE_UP() (fm1_ms - t0 > SETUP_IDLE_MS || fm1_in.notes != 0u || !--spins)
 static void setup_title(void)
 {
     lcd_fill(0, 0, 240, 240, T_BG);
@@ -2766,23 +2774,23 @@ static void setup_show(const char *what, const char *name)     /* "PRESS" / "TUR
 }
 static void panel_setup(void)
 {
-    uint32_t i, used = 0, t0 = fm1_ms;
+    uint32_t i, used = 0, t0 = fm1_ms, spins = SETUP_SPINS;
     const panel_t old = panel;
     setup_title();
     while (fm1_in.buttons) {                             /* wait for OCT-/OCT+ release */
         fm1_wdt_feed();
-        if (SETUP_GIVE_UP(t0))
+        if (SETUP_GIVE_UP())
             goto timeout;
     }
     fm1_input_edges(0);
     for (i = 0; i < NB; i++) {
         uint32_t p = 0, id;
         setup_show("PRESS", B_NAME[i]);
-        t0 = fm1_ms;
+        SETUP_ARM();
         while (!(p & ~used)) {
             fm1_wdt_feed();
             p |= fm1_input_edges(0);
-            if (SETUP_GIVE_UP(t0))
+            if (SETUP_GIVE_UP())
                 goto timeout;
         }
         for (id = 0; id < 14u; id++)
@@ -2798,10 +2806,10 @@ static void panel_setup(void)
         setup_show("TURN RIGHT", E_NAME[i]);
         for (e = 0; e < 7u; e++)
             fm1_enc_take(e);
-        t0 = fm1_ms;
+        SETUP_ARM();
         for (;;) {
             fm1_wdt_feed();
-            if (SETUP_GIVE_UP(t0))
+            if (SETUP_GIVE_UP())
                 goto timeout;
             for (e = 0; e < 7u; e++)
                 if (!((used >> e) & 1u) && (st = fm1_enc_take(e)) != 0)

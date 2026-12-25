@@ -1,7 +1,7 @@
 {
  "_comment": "XIP code per module, frozen at the v2.42.42 build (tools/budget.py --gate). A cap is a ceiling, not a target: a module may shrink for free, and raising one is a decision that has to be written here with its reason and its measurement, in the same commit -- never by editing this file to turn a red run green. Attribution is source-based (tools/budget.py _owner_map): 1 398 of 1 484 functions map to the file that defines them; the flash writer in hal/fm1_isr.S and the static inlines of core.h land in 'core + unattributed', which is also where a new header-only helper shows up. The windows' own floors (XIP 2 304 B exceptional floor -- under 3 072 B the release is exceptional and says so, 4 096 B ideal, 8 192 B target (owner 2026-12-09); reach 8 192 B, .data+.bss 4 096 B, LOWBUF 1 024 B, POOL 8 192 B) remain the global gate; this file only stops one module from eating the margin the others need. Re-based on 2026-12-04 at the 7db17fcb build (the v2.42.42 numbers predate the whole 3.0 line): the seven modules below were already over, by +1 990 B together, while the app area kept 4 192 B free -- the caps were stale, the memory was not tight. Re-based on 2026-12-09 at 8e8ecf33 (see _raised_2026_12_09): the helper-owner change moved bytes between modules without growing the image.",
  "xip_code": {
-  "ui (the rest)": 132800,
+  "ui (the rest)": 132840,
   "graph (the pages)": 117020,
   "graph + sequencer": 67200,
   "core + unattributed": 60640,
@@ -74,6 +74,14 @@
   "by_module": {
    "core + unattributed": "60400 -> 60640",
    "graph (the pages)": "117000 -> 117020"
+  }
+ },
+ "_raised_2026_12_26": {
+  "when": "2026-12-26, the build of v3.5.72 (the version this change completes; it has not been published yet)",
+  "why": "panel_setup waited for a button or a knob while feeding the watchdog, and its only exits were fm1_ms (TIMER5) and a piano key -- which TIMER5 scans. With the timer stopped the wait froze the unit with no reset. The counted bound (`spins`, the same rule as fm1_mc_wait and fl_wait_ready) lives in ui_input.c, so its bytes are in this drawer: a few moves of the constant plus one decrement and branch per wait.",
+  "measurement": "ui (the rest) cap 132 800 -> 132 840; declared growth 200 -> 230 in target.yml. XIP free was 3 762 B before this change and the target build prints both numbers for it.",
+  "by_module": {
+   "ui (the rest)": "132800 -> 132840"
   }
  }
 }

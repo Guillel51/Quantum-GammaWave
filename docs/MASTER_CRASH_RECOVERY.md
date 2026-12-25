@@ -866,3 +866,28 @@ aqui con su linea, su mecanismo y su costo para que la proxima sesion lo corrija
 
 Lo mismo se reviso en el resto de las esperas del firmware: `fl_wait_ready` tiene reloj y contador (§19), `fm1_mc_wait`
 tiene los dos (§19.1), la carga del panel es la unica que depende de un reloj que puede pararse sin salida propia.
+
+
+## 23. La ultima espera que dependia solo del reloj (v3.5.72, 2026-12-26)
+
+`firmware/src/ui_input.c`, `panel_setup()` (HARDWARE CALIBRATION). Sus tres esperas -- OCT-/OCT+ suelto, un boton, un
+encoder -- llaman `fm1_wdt_feed()` y su unica salida era `SETUP_GIVE_UP`: `fm1_ms` (TIMER5) mas una tecla de piano.
+TIMER5 es tambien quien escanea esas teclas, asi que con el reloj detenido no avanzaba ninguna de las dos condiciones:
+**espera infinita con el vigilante alimentado**, sin reinicio, sin pantalla roja y sin nada que leer despues. Es la
+misma forma que se cerro en `fm1_mc_wait` (§19.1) y en `fl_wait_ready` (§19), y era la ultima espera del firmware que
+todavia tenia una sola cota.
+
+Correccion: `SETUP_SPINS` (20 000 000 de pasadas) dentro de la condicion, armado con `SETUP_ARM()` donde se arma el
+plazo, uno para el lazo de botones y otro para el de encoders. Con reloj sano el plazo de 30 s sigue decidiendo primero
+y nada cambia para el usuario; con el reloj parado la calibracion se cancela sola y su pantalla vuelve.
+
+Prueba: `tests/blocking_waits_test.py` (en `run_tests.sh`). Comprueba las dos cotas en la macro, los dos `SETUP_ARM()`
+y las tres llamadas, y **rechaza tres muestras defectuosas**: la forma de solo reloj que esto reemplaza, un contador que
+no se re-arma, y una espera que arma solo el reloj.
+
+Costo: unos 30 B en `ui (the rest)`, declarados en `tests/module_budget.json` (`_raised_2026_12_26`: tope 132 800 ->
+132 840) y en `target.yml` (crecimiento declarado 200 -> 230). El build dirigido de este cambio imprime la cifra real.
+
+Con esto, todas las esperas del firmware que pueden bloquear con el vigilante alimentado tienen una salida que no es la
+fuente observada. Lo que queda abierto, y es de otra clase, es el Bug #113 (falta su registro) y la lectura fisica por
+`0x14` (el extremo USB-MIDI de la unidad devuelve `MMSYSERR_NOMEM` al abrir, §22).

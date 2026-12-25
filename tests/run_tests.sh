@@ -780,6 +780,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     # ISR used to leave the loop and the audio stopped together, which is a watchdog reset with nothing on screen.
     run "MULTICORE WAIT: fm1_mc_wait and the boot wait carry a counted bound, not only TIMER4" \
         python3 tests/mc_wait_bound_test.py
+    # (FASE 2/2 2026-12-26) the calibration waits feed the watchdog, so a stopped TIMER5 froze the unit with no reset.
+    run "CALIBRATION WAITS: panel_setup has a counted bound, and the checker rejects three defective samples" \
+        python3 tests/blocking_waits_test.py
     # (FASE 1/3 2026-12-25) the other half of 0x14: tools/fm1_crash.py reads those bytes back into the right fields and
     # refuses a body whose CRC or nonce is not its own. No unit, no MIDI port: the frame is built here.
     run "0x14 host tool: the record decoded by field, bad crc and stale nonce refused" \

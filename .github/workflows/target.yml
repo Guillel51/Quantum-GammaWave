@@ -269,7 +269,7 @@ jobs:
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=334" \
             --allow-growth "engines=858" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
-            --allow-growth "ui (the rest)=210" --allow-growth RAMTEXT=1024 \
+            --allow-growth "ui (the rest)=230" --allow-growth RAMTEXT=1024 \
             --allow-growth "storage + ota=94"
           # (FASE 3 2026-12-23) "storage + ota" 8 -> 16: la pantalla FAILED de UPDATE deja de ser un fm1_delay_ms(1500)
           # sin alimentar y pasa a 15 pasos de 100 ms con fm1_wdt_feed() en cada uno (ota_hw.c). Medido en el build de
