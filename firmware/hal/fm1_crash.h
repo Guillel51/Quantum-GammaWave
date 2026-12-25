@@ -56,7 +56,8 @@ typedef struct {
     /* (2026-12-22) `home` WAS HERE AND IS GONE: 4 B of the tightest window spent on state nothing wrote and nothing
      * read. The main loop's HOME flag has its own live copy in felucca_dbg.home (main.c writes it every frame and the
      * console prints it), so the record's field was a second name for the same fact with no writer at all. The record
-     * is now 23 words (92 B) instead of 24 (96 B) in a .noinit that ends at 0x01C7FD50 with no padding anywhere:
+     * was 24 words (96 B) and is 24 words (96 B) again: `early` and `gx` joined it, and the width is asserted below
+     * in a .noinit that ends at 0x01C7FD50 with no padding anywhere:
      * every byte here is a byte no other diagnostic can use. Nothing that names the fault (#113) touches the field. */
     uint32_t core, nested, stk_used, stage, page, reset;
     /* (v3.5.11) THE GRAPH THE PAGE ASKED FOR, packed: bits 0-7 the graph id the dispatcher matched, 8-16 graph_ht,
@@ -64,6 +65,10 @@ typedef struct {
      * when a fault landed in draw_graph; this is one word, written where the dispatch happens. */
     uint32_t gx;
 } fm1_crash_t;
+/* (FASE 2/3 2026-12-26) THE WIDTH IS THE PROTOCOL. 0x14 sends sizeof(fm1_crash_t) bytes and tools/fm1_crash.py
+ * reads 96; a document said 92 for a while because `home` left before `early` and `gx` arrived. This assert makes
+ * the compiler refuse a struct that 0x14 would send with another width than the PC decodes. */
+_Static_assert(sizeof(fm1_crash_t) == 96, "0x14 sends 96 bytes: tools/fm1_crash.py RECORD_SIZE must match");
 
 /* (FASE 3/3 2026-12-25) THE INCIDENT BEFORE THIS ONE, TWO WORDS BESIDE THE RECORD. `.noinit` cannot hold the four
  * records `FM1_CRASH_LOG` used to print (276 B it does not have), and `proj_slot` owns 15 360 of its 15 696 B. What

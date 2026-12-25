@@ -4,7 +4,7 @@
  *
  * firmware/src/ota.c is included here with the hooks it asks for. Every flash hook (erase, prog, fread, rawread,
  * jedec, commit, show) fails the test the moment it is called: 0x14 is a read of RAM and must never touch the NOR,
- * open a session or write anything. A fixed 92-byte record stands in for .noinit.
+ * open a session or write anything. A fixed 96-byte record stands in for .noinit.
  *
  *   cases: a well-formed request answers status 0, the nonce back, the record byte for byte and a CRC that holds;
  *          a wrong CRC answers status 7 with no payload; no record answers status 1 (never 92 bytes of zeroes);
@@ -101,7 +101,21 @@ static void mk_req(uint8_t *b, uint32_t nonce, int good_crc)
     b[5] = (uint8_t)c; b[6] = (uint8_t)(c >> 8);
 }
 
-int main(void)
+/* (FASE 2/3 2026-12-26) THE FRAME THE FIRMWARE BUILT, KEPT AS THE PIPE THE PC READS. With a path as argv[1] the
+ * successful reply body -- ver, status, nonce, the 96-byte record, the CRC: the 104 bytes the unit sends -- is written
+ * as hex. tests/fm1_crash_frame_test.py hands that file to tools/fm1_crash.py --hex: the C encoder and the Python
+ * decoder are proved against each other, not against their own copy of the layout. */
+static void dump_frame(const char *path, const uint8_t *b, uint32_t n)
+{
+    FILE *f = fopen(path, "w");
+    uint32_t i;
+    if (!f) { printf("FAIL cannot write %s\n", path); exit(1); }
+    for (i = 0; i < n; i++) fprintf(f, "%02X\n", b[i]);
+    fclose(f);
+    printf("ok  frame written to %s (%u bytes)\n", path, n);
+}
+
+int main(int argc, char **argv)
 {
     uint8_t req[7], bad;
     uint32_t i, fails = 0;
@@ -123,6 +137,8 @@ int main(void)
         if (memcmp(b + 6, rec, sizeof rec)) { printf("FAIL record bytes differ\n"); fails++; }
         if ((uint16_t)(b[n - 2] | b[n - 1] << 8) != want) { printf("FAIL reply crc\n"); fails++; }
         printf("ok  status 0, nonce 0xDEADBEEF back, 96 B record identical, crc %04x\n", want);
+        if (argc > 1)
+            dump_frame(argv[1], b, n);
     }
     if (bad_flash) { printf("FAIL a flash hook ran during 0x14 (%u)\n", bad_flash); fails++; }
 
@@ -133,7 +149,7 @@ int main(void)
     else if (((uint32_t)reply[3] | (uint32_t)reply[4] << 8) != 8u) { printf("FAIL bad crc reply carries a payload\n"); fails++; }
     else printf("ok  a wrong crc: status 7, no payload\n");
 
-    /* 3. no record in .noinit: status 1, never 92 bytes of zeroes */
+    /* 3. no record in .noinit: status 1, never 96 bytes of zeroes */
     have_rec = 0;
     mk_req(req, 0x11111111u, 1);
     send14(req, 7);

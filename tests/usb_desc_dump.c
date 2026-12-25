@@ -63,6 +63,13 @@ int main(int argc, char **argv)
                     continue;
                 if (ci.DeviceDescriptor.idVendor != vid || ci.DeviceDescriptor.idProduct != pid)
                     continue;
+                /* (FASE 2/3 2026-12-26) THE DEVICE DESCRIPTOR TOO: bcdDevice names the layout the unit runs
+                 * (0x10 x (UAC + 48 kHz) + 1 + 2 x layout, firmware/src/usb.c BCD_LO), and bcdUSB says whether the
+                 * console is presented. These are [UNIT] facts read without a driver. */
+                fprintf(stderr, "device: bcdUSB %04X class %02X/%02X/%02X bcdDevice %04X maxpkt0 %u\n",
+                        ci.DeviceDescriptor.bcdUSB, ci.DeviceDescriptor.bDeviceClass,
+                        ci.DeviceDescriptor.bDeviceSubClass, ci.DeviceDescriptor.bDeviceProtocol,
+                        ci.DeviceDescriptor.bcdDevice, ci.DeviceDescriptor.bMaxPacketSize0);
                 /* the configuration: one byte count first, then the descriptor */
                 USB_DESCRIPTOR_REQUEST *req;
                 ULONG sz = sizeof(USB_DESCRIPTOR_REQUEST) + sizeof(USB_CONFIGURATION_DESCRIPTOR);

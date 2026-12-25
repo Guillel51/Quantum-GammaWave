@@ -1,0 +1,149 @@
+# FM-1 — captura del registro por USB y SysEx (FASE 2/3, 2026-12-26)
+
+Este documento separa cuatro clases de evidencia y no las mezcla en ninguna frase:
+
+- **[UNIT]** leído del FM-1 conectado a esta PC.
+- **[HOST]** ejecutado en esta PC (compilador local, WinMM, Python).
+- **[CI]** producido por GitHub Actions.
+- **[SRC]** leído en el código del repositorio.
+
+**Estado en una línea: el registro no se pudo leer. Los dos extremos MIDI de la unidad siguen devolviendo 7
+(MMSYSERR_NOMEM) desde esta PC, y la fase no escribe en su flash.** Lo que sí quedó hecho y medido: el tamaño del
+registro (96 B, resuelto con el compilador), la prueba cruzada del protocolo `0x14` entre el firmware y la herramienta,
+y la corrección del descriptor USB que la FASE 1 encontró.
+
+---
+
+## 1. [UNIT] Lo que la unidad dice de sí misma, sin driver
+
+`tests/usb_desc_dump.c` lee los descriptores del hub con SetupAPI y `IOCTL_USB_GET_DESCRIPTOR_FROM_NODE_CONNECTION`.
+No instala nada, no usa filtros, no escribe.
+
+```
+device: bcdUSB 0110 class 00/00/00 bcdDevice 0300 maxpkt0 64
+port 2: 101 bytes of configuration
+```
+
+| Campo | Valor | Qué significa [SRC] |
+|---|---|---|
+| VID / PID | `1209` / `0001` | Felucca, la aplicación (el cargador es `0002`) |
+| bcdUSB | `0x0110` | **sin consola CDC**: `usb_cdc_on = 0` (o build `FELUCCA_CDC=0`) |
+| clase de dispositivo | `00 00 00` | sin IAD: una sola función, sin compuesto |
+| bcdDevice | `0x0300` | `BCD_LO = 0x10 x (UAC + 48K) + 1 + 2 x layout` → **UAC = 0, 48K = 0**: build **solo MIDI** |
+| configuración | 101 B, 2 interfaces | audio control (vacía) + MIDIStreaming |
+
+**Consecuencia importante:** el firmware instalado **no es el build por defecto del release** (que presenta consola y
+audio: 249 B de configuración). Es una imagen **MIDI-only**, que es la variante que el código documenta como
+`bcdDevice 3.00 MIDI`. Por eso Windows no muestra ninguna interfaz de audio ni puerto COM, y por eso el `.fwsc` que
+hay que asociar no es el último artefacto de Actions sin verificar: hay que buscar el build con `FELUCCA_UAC=0`.
+
+Conector del registro: ver §5 (bloqueado).
+
+## 2. [HOST] El registro: 96 bytes, medido, no copiado
+
+La discrepancia que la fase marcaba existía y ya está resuelta con el compilador, no con una decisión editorial:
+
+```
+sizeof(fm1_crash_t) = 96   words = 24
+magic 0  count 4  vec 8  pc 12  rets 16  emu 20  dbg 24  sp 28  psr 32  icfg 36  uptime_ms 40
+usp 44  etm[4] 48..63  early 64  core 68  nested 72  stk_used 76  stage 80  page 84  reset 88  gx 92
+```
+
+`tests/crash_report_test.c` ya lo afirmaba (24 palabras / 96 B). Lo que estaba mal:
+
+| Dónde | Decía | Es |
+|---|---|---|
+| `firmware/hal/fm1_crash.h` (comentario) | «23 palabras (92 B)» | 24 palabras (96 B); `early` y `gx` están |
+| `docs/MASTER_CRASH_RECOVERY.md` (§ del .noinit, § de la FASE 2/2) | «92 B» | 96 B |
+| `docs/FASE9_ESTABILIDAD_2026-12-18.md` | «92 B» | 96 B, documento histórico: se anota, no se reescribe |
+| `tools/fm1_crash.py` (docstring) | «92 bytes» | 96 B (el código ya usaba 96) |
+| `tests/ota_crash_test.c` (dos comentarios) | «92» | 96 |
+
+La causa es histórica, no un error de protocolo: el campo `home` salió del registro (4 B) y después entraron `early`
+(4 B) y `gx` (4 B). El protocolo nunca cambió: `0x14` manda `sizeof(fm1_crash_t)` y el PC lee 96.
+
+**Para que no vuelva a pasar:** `firmware/hal/fm1_crash.h` lleva ahora
+`_Static_assert(sizeof(fm1_crash_t) == 96, ...)`. Un build con otro ancho no compila, en vez de mandar bytes que la
+herramienta no sabe leer.
+
+## 3. [HOST] El protocolo `0x14`, probado de punta a punta
+
+`tests/ota_crash_test.c` compila `firmware/src/ota.c` en el host y arma la respuesta con **el código del firmware**;
+con un argumento escribe esos 104 bytes como hex (`ver`, `status`, `nonce`, el registro de 96, el CRC).
+`tests/fm1_crash_frame_test.py` le pasa ese archivo a `tools/fm1_crash.py --hex` y compara:
+
+- 104 bytes de trama y 96 de registro;
+- nonce `deadbeef` de ida y vuelta;
+- CRC16 igual al que calculó el lado C;
+- **las 24 palabras, una por una**, contra el patrón que el test C escribió (byte `i` = `i*7+3`);
+- cada palabra en hexadecimal y en decimal en el JSON;
+- y una trama con **un byte cambiado** debe ser rechazada (la prueba puede fallar).
+
+Resultado: verde. Esto es lo que garantiza que, el día que el puerto abra, lo que llegue se lea bien.
+
+La herramienta ahora guarda además **los papeles del registro**: fecha UTC de lectura, puerto, host, versión de
+Python, protocolo, tamaño, nonce, CRC, estado, y la identidad `0x12` de la unidad cuando responde. Nada se corrige a
+mano: el JSON conserva los valores originales.
+
+## 4. [HOST] Por qué no se leyó: el mismo bloqueo de la FASE 1
+
+```
+in  [0] Felucca                      midiInOpen  -> 7 NOMEM
+out [0] Microsoft GS Wavetable Synth midiOutOpen -> 0 NOERROR
+out [1] Felucca                      midiOutOpen -> 7 NOMEM
+```
+
+Mismo resultado con un programa C nativo y con Python, con `CALLBACK_NULL` y con `CALLBACK_FUNCTION`. El programa C
+es la prueba de que la capa ctypes no es la causa.
+
+La causa medida en la FASE 1 sigue siendo el único incumplimiento del descriptor: el header MIDIStreaming declara
+`wTotalLength = 0x41` (65) cuando la suma del header y sus cuatro jacks es `0x25` (37). Corregido en `v3.5.74`
+(un byte, sin costo). **Sin flashear no se puede confirmar** que abra, y esta fase no flashea.
+
+## 5. [CI] Asociar el registro a un ELF exacto: estado
+
+Sin registro no hay PC que simbolizar, pero la pregunta de identidad ya tiene una respuesta parcial y una tarea:
+
+1. La unidad corre un build **MIDI-only** (`UAC=0`, sin consola): §1. El ELF a usar tiene que salir de un build con
+   esas banderas, no del release por defecto.
+2. El registro guarda `magic`, `count`, `pc`, `rets`, `emu`, `dbg`, `sp`, `usp`, `etm[0..3]` y `gx`: con el ELF
+   correcto, `pc` y `etm` se simbolizan con `llvm-symbolizer` (o `addr2line -e felucca.elf`) y se nombra función,
+   offset y sección. Si una dirección cae fuera de `.text`/RAMTEXT, no se le pone nombre.
+3. Los artefactos de Actions de los últimos builds **no se pueden bajar ahora**: el workflow falla al buscar el SDK y
+   el compilador en gitee (§6). Hasta que eso vuelva, no hay ELF de CI para ninguna versión.
+
+## 6. [CI] El bloqueo del pipeline, exacto
+
+```
+::error::could not fetch the pi32v2 toolchain (4 attempts)
+::error::could not fetch the pinned AC79 SDK blobs from gitee
+```
+
+Es el primer paso del job, antes de compilar nada. Pasó igual en los tres relanzamientos del 2026-12-25.
+
+## 7. Familias de fallo: qué hay y qué falta
+
+| Familia | Evidencia que existe | Evidencia que falta |
+|---|---|---|
+| A. Excepción de CPU | `vec`, `pc`, `rets`, `usp`, clase SP^/SP!, `nested`, `etm[4]` en el registro; página roja y consola | un registro real de la unidad |
+| B. HANG / watchdog | `P3_RST` WDT, etapa/página/`frames`, `loop_ms`/`loops_halves` en `etm`, supervisor de audio en TIMER5 (v3.5.73) | un registro real |
+| C. Reset silencioso | bits VDDIO/VCM/1V2 leídos al arrancar y nombrados en la fila CAUSE; `count` por incidente | un registro real |
+| D. Restauración (#113) | historial del issue; el registro de 96 B puede llevar `pc`/`gx` del fallo | el registro original del propietario: **#113 sigue abierto** |
+
+Ninguna de estas familias se cierra con una prueba de host. La tabla dice lo que es y lo que no.
+
+## 8. Qué haría falta para cerrar la fase
+
+1. Reconstruir (o bajar de CI) el build **MIDI-only** cuyo descriptor es el de §1, y guardar su ELF/MAP como el
+   artefacto de referencia de la unidad.
+2. Instalar en la unidad ese build con el descriptor corregido (`v3.5.74` en adelante). **Lo hace el propietario:**
+   esta sesión no escribe en la flash.
+3. `python3 tools/fm1_midi.py --check` → los dos extremos en 0.
+4. `python3 tools/fm1_crash.py --save fm1_crash.json` → registro con nonce y CRC; si devuelve `no-record`, no se
+   interpreta como «nunca hubo un cuelgue»: se documenta la pérdida de `.noinit` y se busca el porqué (arranque en
+   frío, sobrescritura, captura incompleta).
+5. Con el JSON, simbolizar `pc`/`etm` contra ese ELF y escribir el informe.
+
+Si no aparece registro, el mecanismo para no perder el próximo ya está en el firmware y probado: `0x14` lee
+`.noinit` sin tocar flash, el registro se escribe entero o no se escribe (`FM1_CR_FULL` como último store), y el
+arranque siguiente lo muestra en la página roja.

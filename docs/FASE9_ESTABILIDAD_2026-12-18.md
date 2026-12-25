@@ -9,7 +9,7 @@ no se reprodujo un fallo aleatorio en la unidad.
 | Mecanismo | Archivo | Qué hace | Qué faltaba / hallazgo |
 |---|---|---|---|
 | Vector fatal y marco | `hal/fm1_vec.S`, `hal/fm1_irq.h` | 128 stubs, guarda r0..r15, PSR/ICFG/SP/RETS/ETM y llama `fm1_fault_c` | Un fallo dentro del reporte caía al cuerpo normal y sobrescribía el primer registro. Corregido. |
-| Registro de fallo | `hal/fm1_crash.h`, `.noinit` | `fm1_crash_t` (92 B), magic, count, vec/pc/rets/emu/dbg/sp/psr/icfg, uptime, etm, core, nested, stk_used, stage/page/home, reset | `.noinit` está exacto (15 696/15 696 B): no se añaden campos. Se reutiliza `icfg` como palabra empaquetada de diagnóstico. |
+| Registro de fallo | `hal/fm1_crash.h`, `.noinit` | `fm1_crash_t` (92 B entonces; hoy 96 B, ver MASTER §27), magic, count, vec/pc/rets/emu/dbg/sp/psr/icfg, uptime, etm, core, nested, stk_used, stage/page/home, reset | `.noinit` está exacto (15 696/15 696 B): no se añaden campos. Se reutiliza `icfg` como palabra empaquetada de diagnóstico. |
 | Decodificador | `src/crash_info.h` | Nombres de causa, vector, reset, región de PC, id de incidente, eventos | Se añadió `cr_pack()` y lectores `cr_ic_*`: motor, fallos del núcleo 1, watchdog, mitades de audio perdidas, pico de carga y `in_audio`. |
 | Pantalla roja | `src/main.c` | `crash_page()`, título `CRASH <versión>`, 4,5 s y reset | Se añadió una fila `STK / ENG / AUD`; el registro WDT ahora guarda `stk_used` y `wdt_con`. |
 | Registro WDT | `src/main.c` | Al arrancar tras WDT escribe un registro `vec=0xFFFFFFFF` con etapa/página/home/frames | Faltaban `stk_used` y diagnóstico de watchdog; añadidos. |

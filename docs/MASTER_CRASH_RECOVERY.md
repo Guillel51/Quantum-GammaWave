@@ -722,7 +722,7 @@ en `.github/workflows/target.yml` con su número (`core + unattributed=32 -> 334
 propio gate documenta para un crecimiento querido y medido, y la fila global —la que decide si el firmware entra
 en la unidad— sigue sujeta a su piso. Medido en el ELF del build de este cambio: 60 624 B (+226) en ese cajón, con XIP libre 3 462 B.
 
-**Qué entrega al propietario.** `tools/fm1_crash.py` lee el registro por SysEx: 92 B con la clase del paro, el
+**Qué entrega al propietario.** `tools/fm1_crash.py` lee el registro por SysEx: 96 B con la clase del paro, el
 reset y su nombre, PC, LR, SP, el estado del núcleo 1, los contadores de audio (`halves`, `late`, `in_audio`) y la
 marca de fallo anidado, con CRC16 y nonce de ida y vuelta. Un cuelgue sin registro era el pendiente más caro de
 toda la serie: sin esos datos cada informe obliga a adivinar.
@@ -771,7 +771,7 @@ piso: XIP sigue con 3 462 B libres sobre un piso de 2 304, y las demas ventanas 
 
 ### 21.2 Lo que esta fase entrega en el aparato
 
-1. **`0x14` encendido**: el registro de un cuelgue (92 B con clase, reset, PC, LR, SP, estado del nucleo 1 y
+1. **`0x14` encendido**: el registro de un cuelgue (96 B con clase, reset, PC, LR, SP, estado del nucleo 1 y
    contadores de audio) se lee por SysEx con CRC y nonce. `tools/fm1_crash.py`. Encendido en v3.5.72 con sus 226 B
    declarados y medidos.
 2. **La fila CAUSE nombra el paro** en la pagina roja: VDDIO LOW, VCM, 1V2 en vez de `HANG (WDT)`. +6 B.
@@ -1034,3 +1034,32 @@ extremos pasan a 0, la causa era esa.
 
 `0x14` sigue sin leerse por la misma razon. En cuanto el extremo de entrada abra, `tools/fm1_crash.py` lo lee sin
 cambios.
+
+
+## 27. El registro son 96 bytes, y ahora lo dice el compilador (FASE 2/3, 2026-12-26)
+
+Dos documentos y dos comentarios decian 92 B; el codigo, el test y el tool decian 96. La causa es historica: `home`
+salio del registro (4 B) y despues entraron `early` (4 B) y `gx` (4 B), asi que el ancho volvio a 24 palabras sin que
+el texto viejo se corrigiera. Medido con el compilador en el host (`offsetof` de los 21 campos):
+
+```
+sizeof(fm1_crash_t) = 96   words = 24
+magic0 count4 vec8 pc12 rets16 emu20 dbg24 sp28 psr32 icfg36 uptime_ms40
+usp44 etm[4]48..63 early64 core68 nested72 stk_used76 stage80 page84 reset88 gx92
+```
+
+`firmware/hal/fm1_crash.h` lleva ahora `_Static_assert(sizeof(fm1_crash_t) == 96, ...)`: un build con otro ancho no
+compila, en vez de mandar por `0x14` bytes que `tools/fm1_crash.py` no sabe leer. El protocolo no cambia: `0x14` manda
+`sizeof(fm1_crash_t)` y el PC lee 96.
+
+**Prueba cruzada nueva.** `tests/ota_crash_test.c` escribe la respuesta que arma el propio `ota.c` como hex, y
+`tests/fm1_crash_frame_test.py` la decodifica con `tools/fm1_crash.py --hex`: 104 bytes, nonce, CRC, las 24 palabras
+iguales al patron que el test C escribio, y una trama con un byte cambiado debe ser rechazada. El codificador del
+firmware y el decodificador del PC quedan probados uno contra el otro.
+
+**[UNIT] Lo que la unidad corre.** Leido del hub, sin driver: `bcdUSB 0110`, clase `00 00 00`, `bcdDevice 0300` y 101
+bytes de configuracion. Eso es un build **solo MIDI**: sin consola CDC y sin interfaz de audio (`FELUCCA_UAC=0`). No
+es el build por defecto del release, que presenta consola y audio (249 B). El ELF que hay que asociar a un registro de
+esta unidad es ese, y hasta hoy no existe en CI porque el workflow no puede bajar el SDK.
+
+Ver `docs/FM1_USB_CRASH_CAPTURE.md` para la tabla completa por clase de evidencia.

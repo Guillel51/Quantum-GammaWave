@@ -1,3 +1,16 @@
+## v3.5.75 — El registro de cuelgue son 96 bytes, y ahora lo exige el compilador; captura por 0x14 probada de punta a punta.
+
+`fm1_crash_t` medía 96 B en el código y en el test, y dos documentos decían 92. Se midió con `offsetof` (24 palabras,
+`magic` en 0, `gx` en 92) y se corrigió el texto. `firmware/hal/fm1_crash.h` lleva `_Static_assert(sizeof(fm1_crash_t)
+== 96)`: un build con otro ancho no compila, en vez de mandar bytes que el PC no sabe leer. Nuevo
+`tests/fm1_crash_frame_test.py`: el `ota.c` del firmware arma la respuesta de `0x14`, el test C la guarda como hex y la
+herramienta del PC la decodifica, con las 24 palabras comparadas una por una, nonce, CRC y una trama con un byte
+cambiado que debe ser rechazada. `tools/fm1_crash.py` gana `--hex` para decodificar una captura guardada y escribe los
+papeles del registro (fecha UTC, puerto, host, protocolo, nonce, CRC, identidad 0x12). Leído del hub, sin driver, la
+unidad corre un build **solo MIDI** (`bcdUSB 0110`, clase `00 00 00`, `bcdDevice 0300`, 101 B de configuración): no es
+el release por defecto. La lectura física sigue bloqueada: los dos extremos MIDI devuelven 7 (MMSYSERR_NOMEM) y esta
+sesión no escribe en la flash. Clases: HOST, USB, CI bloqueada por la descarga del SDK, UNIT sin registrar.
+
 ## v3.5.74 — El descriptor USB MIDI decia 65 bytes donde los jacks terminan en 37. Windows responde NOMEM.
 
 En esta PC, con el FM-1 conectado, `midiInOpen` y `midiOutOpen` sobre `Felucca` devuelven 7 (MMSYSERR_NOMEM), y el

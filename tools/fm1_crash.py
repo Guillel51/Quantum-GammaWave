@@ -1,29 +1,41 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-"""0x14: read the crash record of the FM-1's .noinit and save it.
+"""0x14: read the crash record of the FM-1's .noinit and save it, with its papers.
 
-The FM-1 answers the update channel's SysEx frames while it runs: 0x11 is the identity, 0x12 the NOR's id, 0x13 a
-read-only flash read, and 0x14 (firmware v3.5.71 and later) the crash record of the last crash or hang -- the same
-96-byte record its red page shows, read out of RAM. 0x14 never touches flash: it is a copy of a struct and an answer.
+The FM-1 answers the update channel's SysEx frames while it runs: 0x12 is the identity, 0x13 a read-only flash read,
+and 0x14 (firmware v3.5.73 and later) the crash record of the last crash or hang -- the same record its red page
+shows, read out of RAM. 0x14 never touches flash: it is a copy of a struct and an answer.
 
-This tool sends 0x14 with a fresh nonce, checks the unit's own checksum, checks that the nonce comes back, checks the
-CRC over the body, decodes the 92 bytes by field name and writes a JSON file. A unit whose firmware has no 0x14
-answers nothing: the tool says so and saves nothing. Nothing here writes to the unit.
+This tool sends 0x14 with a fresh nonce, checks the reply's version, the nonce, the unit's own CRC16, and the record's
+exact length, decodes the 96 bytes by field name and writes a JSON file that keeps the evidence: when it was read,
+which port, which protocol, the nonce and the CRC, every field in hex and in decimal, and the firmware's identity
+when the unit answers 0x12. Nothing is rounded and nothing is edited: the words are what the unit sent.
+
+(FASE 2/3 2026-12-26) THE SIZE IS 96, AND IT IS MEASURED, NOT COPIED. `fm1_crash_t` was 92 B in one document and
+96 B in another because the `home` field left the struct and `early` and `gx` joined it; `tests/crash_report_test.c`
+compiles the header and asserts 24 words / 96 B, and `firmware/hal/fm1_crash.h` carries the same `_Static_assert`, so
+the firmware cannot be built with a different width. RECORD_SIZE follows the struct, never a document.
 
     python3 tools/fm1_crash.py                      # read, print, save fm1_crash.json
     python3 tools/fm1_crash.py --save out.json
+    python3 tools/fm1_crash.py --hex frame.hex      # decode a saved reply offline, no unit needed
+
+A unit whose firmware has no 0x14 answers nothing: the tool says so and saves nothing. Nothing here writes to the unit.
 """
 import argparse
 import json
 import os
+import platform
 import secrets
 import struct
 import sys
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fm1_probe
 
+TOOL = "tools/fm1_crash.py"
 CMD_CRASH = 0x14
 PROTO = 1
 RECORD_SIZE = 96
@@ -68,27 +80,83 @@ def decode(body):
     if got != want:
         raise fm1_probe.ProbeError("crc", "body crc %04x, want %04x" % (got, want))
     if st != 0:
-        return {"status": st, "status_name": STATUS.get(st, "status-%d" % st), "nonce": nonce, "record": None}
+        return {"status": st, "status_name": STATUS.get(st, "status-%d" % st), "nonce": nonce, "crc": got,
+                "record": None}
     rec = payload[:-2]
     if len(rec) != RECORD_SIZE:
         raise fm1_probe.ProbeError("frame", "record of %d bytes, want %d" % (len(rec), RECORD_SIZE))
     words = struct.unpack("<%dI" % len(FIELDS), rec)
     d = dict(zip(FIELDS, words))
     d["etm"] = [d.pop("etm0"), d.pop("etm1"), d.pop("etm2"), d.pop("etm3")]
-    return {"status": 0, "status_name": "ok", "nonce": nonce, "record": d}
+    return {"status": 0, "status_name": "ok", "nonce": nonce, "crc": got, "record": d}
 
 
 def read_crash(link, timeout=1.0):
-    """one 0x14 exchange -> dict (status, nonce, record or None)"""
+    """one 0x14 exchange -> dict (status, nonce, crc, record or None)"""
     nonce = secrets.randbits(32)
     body = struct.pack("<BI", PROTO, nonce)
     body += struct.pack("<H", fm1_probe.crc16(body))
     link.drain()
     reply = fm1_probe._transact(link, CMD_CRASH, body, CMD_CRASH, timeout)
     out = decode(reply)
+    out["nonce_sent"] = "%08x" % nonce
     if out["nonce"] != nonce:
         raise fm1_probe.ProbeError("replay", "nonce %08x, sent %08x" % (out["nonce"], nonce))
     return out
+
+
+def papers(source, port=None):
+    """every fact a reader needs to know this JSON is not a guess"""
+    return {"tool": TOOL, "protocol": PROTO, "record_size": RECORD_SIZE, "fields": list(FIELDS),
+            "read_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "source": source, "port": port, "host": platform.platform(), "python": platform.python_version()}
+
+
+def as_json(r, meta, identity=None):
+    """the record the way it must be kept: hex and decimal, field by field"""
+    out = dict(meta)
+    out.update({"cmd": "0x14", "nonce": "%08x" % r["nonce"], "crc": "%04x" % r["crc"],
+                "status": r["status"], "status_name": r["status_name"]})
+    if identity is not None:
+        out["identity"] = identity
+    if r["record"] is None:
+        out["record"] = None
+        return out
+    rec = r["record"]
+    out["reset_name"] = reset_name(rec["reset"])
+    out["record"] = {k: ({"hex": "0x%08X" % v, "dec": v} if isinstance(v, int) else
+                         [{"hex": "0x%08X" % x, "dec": x} for x in v]) for k, v in rec.items()}
+    return out
+
+
+def print_record(r, out):
+    rec = r["record"]
+    print("0x14 ok, nonce %s, crc %04x, record %d B, reset %s" %
+          (out["nonce"], r["crc"], RECORD_SIZE, out["reset_name"]))
+    for k in ("magic", "count", "vec", "pc", "rets", "emu", "dbg", "sp", "usp", "psr", "icfg", "uptime_ms",
+              "early", "core", "nested", "stk_used", "stage", "page", "reset", "gx"):
+        print("  %-10s 0x%08X %10d%s" % (k, rec[k], rec[k], "  " + out["reset_name"] if k == "reset" else ""))
+    print("  etm        " + " ".join("0x%08X" % x for x in rec["etm"]))
+
+
+def load_hex(path):
+    """a saved reply: hex bytes, one per line or a continuous string, optional 0x and separators"""
+    txt = open(path, encoding="utf-8").read()
+    for sep in (",", " ", "\n", "\r", "\t", ":", "-"):
+        txt = txt.replace(sep, "")
+    txt = txt.replace("0x", "").replace("0X", "")
+    if len(txt) % 2:
+        raise SystemExit("--hex: odd number of hex digits in %s" % path)
+    return bytes.fromhex(txt)
+
+
+def identity_of(link, timeout):
+    """the unit's own 0x12 answer, best effort: a record read is useful without it"""
+    try:
+        nonce = secrets.randbits(32)
+        return fm1_probe.identify(link, nonce, timeout)
+    except Exception as e:                                    # noqa: BLE001 - a missing identity is not a failed read
+        return {"error": str(e)}
 
 
 def main():
@@ -96,7 +164,22 @@ def main():
     ap.add_argument("--save", default="fm1_crash.json", help="JSON file to write (default fm1_crash.json)")
     ap.add_argument("--port", default="Felucca", help="substring of the MIDI port name")
     ap.add_argument("--timeout", type=float, default=1.5)
+    ap.add_argument("--hex", metavar="FILE",
+                    help="decode a saved 0x14 reply from a file (hex bytes) instead of reading the unit")
     a = ap.parse_args()
+    if a.hex:
+        try:
+            r = decode(load_hex(a.hex))
+        except fm1_probe.ProbeError as e:
+            raise SystemExit("0x14: %s: %s" % (e.code, e))
+        out = as_json(r, papers("file:" + os.path.basename(a.hex)))
+        json.dump(out, open(a.save, "w"), indent=2)
+        if r["record"] is not None:
+            print_record(r, out)
+        else:
+            print("0x14: %s" % r["status_name"])
+        print("saved", a.save)
+        return 0 if r["record"] is not None else 1
     import fm1_midi
     try:
         link = fm1_midi.Link(a.port)
@@ -105,24 +188,15 @@ def main():
     try:
         r = read_crash(link, a.timeout)
     except fm1_probe.ProbeError as e:
-        raise SystemExit("0x14: %s: %s (a firmware before v3.5.71 has no 0x14; nothing was read)" % (e.code, e))
-    out = {"cmd": "0x14", "nonce": "%08x" % r["nonce"], "status": r["status"], "status_name": r["status_name"]}
+        raise SystemExit("0x14: %s: %s (a firmware before v3.5.73 has no 0x14; nothing was read)" % (e.code, e))
+    ident = identity_of(link, a.timeout)
+    out = as_json(r, papers("unit", a.port), ident)
+    json.dump(out, open(a.save, "w"), indent=2)
     if r["record"] is None:
         print("0x14: %s (the unit has no record in .noinit)" % r["status_name"])
-        json.dump(out, open(a.save, "w"), indent=2)
         print("saved", a.save)
         return 1
-    rec = r["record"]
-    out["record"] = rec
-    out["reset_name"] = reset_name(rec["reset"])
-    json.dump(out, open(a.save, "w"), indent=2)
-    print("0x14 ok, nonce %s" % out["nonce"])
-    for k in FIELDS:
-        if k.startswith("etm"):
-            continue
-        v = rec[k]
-        print("  %-10s 0x%08X  %s" % (k, v, rec and (out["reset_name"] if k == "reset" else "")))
-    print("  etm        " + " ".join("0x%08X" % x for x in rec["etm"]))
+    print_record(r, out)
     print("saved", a.save)
     return 0
 

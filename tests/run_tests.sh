@@ -343,7 +343,10 @@ else
     # commit or the screen fail the test if 0x14 ever calls one of them, so "a read" stays a read.
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -DFELUCCA_OTA_CRASH=1 -o "$OUT/ota_crash" tests/ota_crash_test.c 2>/dev/null || \
         $CC -O1 -w -Ifirmware/src -Ifirmware/hal -DFELUCCA_OTA_CRASH=1 -o "$OUT/ota_crash" tests/ota_crash_test.c
-    run "0x14: the crash record over SysEx (frame, statuses, crc, no flash touched)" "$OUT/ota_crash"
+    run "0x14: the crash record over SysEx (frame, statuses, crc, no flash touched)" "$OUT/ota_crash"         "$OUT/fm1_crash_frame.hex"
+    # (FASE 2/3 2026-12-26) the same frame, decoded by the tool the PC runs: 24 words, CRC, nonce, and a flipped byte
+    # must be refused. This is the C encoder and the Python decoder proved against each other.
+    run "0x14 frame: the firmware's own bytes decode word for word with tools/fm1_crash.py"         python3 tests/fm1_crash_frame_test.py "$OUT/fm1_crash_frame.hex"
 
     head -c 200000 build/felucca.bin > "$OUT/old_app.bin"
     python3 tools/fm1pkg_make.py "$OUT/old_app.bin" build/loader/ota.bin "$OUT/old.fwsc" >/dev/null
