@@ -1,0 +1,105 @@
+# Las tres fases de estabilidad (2026-12-23 → 2026-12-25)
+
+Este documento cierra las fases 1/3, 2/3 y 3/3 que empezaron con la captura física del 2026-12-24
+(`CAUSE HANG (WDT)`, `LOOP 139924ms`, `AUD+3`, `PAGE 71`). Cada cifra dice de dónde salió. **No hay ninguna
+prueba física de estabilidad en estas tres fases**: la unidad no se tocó, y nada de lo que sigue se declara como
+"libre de cuelgues".
+
+## 1. Qué cambió, por fase, con su commit
+
+| fase | cambio | commit |
+|---|---|---|
+| 1/3 | el cuelgue toma su propio número de incidente (`count + 1`) y las marcas se estampan en todo registro cuyo `magic` sobrevivió | `58dcea7f` |
+| 1/3 | `fl_wait_ready` compara en ticks (una sola multiplicación) y la espera del flash tiene tope; RAM code 3 988 → **3 712 B** | `65def0d7` |
+| 1/3 | los accesores `fm1_dbg_*` pasan de `main.c` a `ui_dxb_crash.c`: mismos bytes, otro cajón | `c5a06504` |
+| 1/3 | `storage + ota` declara 94 B y `graph (the pages)` 966 B en `target.yml`; `margin_gate` 0 fallos | `57603733` |
+| 2/3 | `tests/mc_join_test.c` + `.py`: una core y dos cores rinden la misma mezcla, en procesos separados | `22fe94b2` |
+| 2/3 | `tests/xip_off_test.py` deja de leer prosa como código (falso positivo de `fl_wren`, rojo desde antes de la fase) | `361db4c5` |
+| 2/3 | §13 de `MASTER_CRASH_RECOVERY.md` cierra pendientes ya medidos y declara de dónde sale cada número | `b6291610` |
+| 2/3 | `ship.py` acepta `QG_PUSH_URL`: el push dejaba de colgarse pidiendo contraseña | `2e06d4ba` |
+| 2/3 | `run_tests.sh`: `FLASH WINDOW` volvía a correr el binario (tenía `\` `n` literal) | `bf75dd64` |
+| 2/3 | baseline de píxeles del runner: 0 cambiados, 32 nuevos de 7 569, sellado en `bf75dd64` | `9f096024` |
+| 3/3 | el par del incidente anterior, medido tres veces y **revertido** (abajo) | `be17e244` … `e9dcb0f8` |
+
+## 2. Causas confirmadas y corregidas
+
+1. **Dos cuelgues seguidos llevaban el mismo número.** El registro del WDT copiaba `count` del anterior, así que el
+   test de arranque (`count != crash_seen`) decía "este ya se mostró" y la página mezclaba las dos palabras.
+2. **Las marcas sólo llegaban al registro nuevo.** Una captura que no terminó dejaba `/XIP` y `/IRQ` en el byte y
+   nadie las copiaba.
+3. **La espera del flash dependía de un reloj solo.** Con TIMER4 congelado no volvía nunca; ahora hay un contador que
+   no depende del reloj y un tope por ticks.
+4. **La página inventaba el vector**: `VEC 000000FF` en un reinicio por vigilante. Ahora `NO VECTOR`.
+5. **`AUD+3` se leía como "el audio sobrevivió"**: son tres mitades, dos milisegundos. Ahora dice `TOGETHER`.
+6. **CI tenía dos rojos que no eran del firmware**: la línea rota de `FLASH WINDOW` y un baseline de píxeles viejo.
+
+## 3. Causas descartadas
+
+- **`fl_wren()` escribiendo `SFC_CON`**: no lo escribe. El gate leía el comentario que explica la ventana; en el
+  firmware sólo `fl_enter` y `fl_exit` tocan ese registro.
+- **Los tres "TR" de la captura como direcciones**: son contadores (`TR 00022294` = 139 924 = `loop_ms`).
+- **Un tercer dueño del switch XIP**: mismo falso positivo que el anterior, medido con `llvm-nm` sobre el ELF.
+
+## 4. Pruebas que corrieron, y de qué clase
+
+**Host x86-64 (este equipo), verdes:** `crash_stability`, `crash_record` (16 comprobaciones),
+`crash_report`, `flash_window` (16), `hal_wait`, `irq_guard`, `xip_off`, `blocking_waits`,
+`flash_wait_bound`, `mc_selfcheck`, `mc_join`, `xip_gate`.
+
+**CI (runner `ubuntu-24.04`, clase build AC791N):** `target build` verde en `19894576`, `130ee5f3` (parcial) y
+`2e06d4ba`; `AUDIO STRESS` **11 025 bloques** (8,0 s), pico L 0,294 / R 0,285, DC −0,0000, salto máximo 0,161;
+**CPU p50 0,7 µs, p99 182,8 µs, máx 372,2 µs de 725,0 µs** (0 % sobre); `controls` 25 045 comprobaciones, 0 fallos.
+
+**Multicore (host, dos procesos):** una core `CB6DABB6` / pico 18 635 / máscara `0x00`; dos cores `CB6DABB6` /
+18 635 / `0x09`; trabajo perdido `A906311B` / 18 902. Mismo sonido, muestra por muestra.
+
+**Emulador:** `emulator` verde en `2e06d4ba` (WASM 1 470 258 B, manifiesto con el commit). No se corrieron pruebas
+de audio emulado más allá del render que compara con el nativo.
+
+**Física:** ninguna en estas tres fases. La única evidencia física es de la sesión anterior: la unidad enumera como
+`USB\VID_1209&PID_0001` clase MEDIA, contesta `0x11` → `FM-1_965` y `0x12` → JEDEC `0x856014` (P25Q80H, 1 MiB), y
+601 s de vigilancia MIDI sin reinicios.
+
+## 5. Recursos, medidos en el ELF del runner
+
+| ventana | usado / tope | libre |
+|---|---|---|
+| XIP | 580 540 / 584 306 | 3 766 B |
+| `.noinit` | 15 636 / 15 696 | 60 B |
+| RAMTEXT | 3 712 / 5 008 | 1 296 B |
+| RAM (.data+.bss) | 88 660 / 98 304 | 9 644 B |
+| POOL | 311 648 / 327 680 | 16 032 B |
+| LOWBUF | 26 840 / 32 768 | 5 928 B |
+
+`.noinit` son 15 696 B y **`proj_slot` ocupa 15 360**: los cuatro proyectos que sobreviven a un reinicio. Lo demás
+suma 276 B. Ningún campo nuevo de diagnóstico entra ahí sin sacar un proyecto.
+
+## 6. Optimizaciones de rendimiento
+
+- `fl_wait_ready`: una multiplicación por espera en vez de una división por lectura, y 276 B menos de RAM.
+- El registro (`fm1_dbg_*`) se movió de cajón para bajar `core + unattributed` sin cambiar un byte de código.
+- Nada más se tocó: **no hay una optimización de DSP medida en estas tres fases**, y no se declara ninguna.
+
+## 7. Cambios visuales
+
+Ninguno. Cero píxeles movidos por el trabajo de las tres fases; el único movimiento del baseline fueron los 32 marcos
+`*_crash_hang` que v3.5.57 ya dibujaba y la lista no tenía.
+
+## 8. Bloqueos resueltos
+
+- Ramas `probe/g1..g4` y `probe/s1..s4` borradas del remoto (204 × 8).
+- `ship.py` se colgaba en el push por falta de ayudante de credenciales: `QG_PUSH_URL`.
+- `xip_off_test.py` daba rojo con el árbol limpio: leía comentarios.
+
+## 9. Pendientes reales, con el número que falta
+
+1. **El par `fm1_cr_prev` (diez bytes).** Medido tres veces: 60 410 / 60 400 con las escrituras en el sitio de la
+   copia, 60 422 `noinline`, y la fila de la página sola entra (116 998 / 117 000). Faltan **10 B de XIP en
+   `core + unattributed`**; el siguiente corte es reusar el compare de `fm1_crash.magic` que `main.c` ya hace en la
+   rama del WDT, en vez de añadir otro.
+2. **Core bloqueado no está en el registro.** El barrido de núcleo 1 vive en `fm1_mc_bar` (`.noinit`, 8 B) y se lee a
+   mano. Meterlo pide el bit 6 de `nested` (libre) y una fila.
+3. **DMA / ALNK0** no se puede probar sin la unidad: una ISR que no corre no deja rastro en el host.
+4. **La release**: v3.5.60 y v3.5.61 no pasaron `target build` (los números de la tabla §15 de
+   `MASTER_CRASH_RECOVERY.md`); v3.5.62 es el árbol sin el par. Sólo se publica si `host tests` y `target build`
+   están verdes.
