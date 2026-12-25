@@ -1,3 +1,7 @@
+## v3.5.67 — Integridad de ejecucion: el manejador de excepcion fija el contador de mascara (255) despues del cli, asi que ningun irq_save/irq_restore dentro de la captura puede ejecutar sti con el registro a medio escribir; el par ya saturaba en 255, y la prueba estatica nueva lo sujeta.
+
+Integridad de ejecucion: el manejador de excepcion fija el contador de mascara (255) despues del cli, asi que ningun irq_save/irq_restore dentro de la captura puede ejecutar sti con el registro a medio escribir; el par ya saturaba en 255, y la prueba estatica nueva lo sujeta.
+
 ## v3.5.66 — La pagina de cuelgue del arranque: el defecto queda diagnosticado y medido, y el cambio se revierte porque no entra en los topes
 
 El arranque dibujaba la pagina de cuelgue con dos solas condiciones: el reset lleva el bit de vigilante y `fm1_crash_log[0].vec` vale `0xFFFFFFFF`. Nunca preguntaba si el registro era de esta unidad ni si ya se habia mostrado. De ahi salen dos casos reales: un `.noinit` frio lee `0xFFFFFFFF` (RAM borrada) y dibuja un cuelgue que no ocurrio, sin ID, sin PC y sin etapa; y como el registro sobrevive al reset, un ciclo de arranque que termina siempre en vigilante redibuja el mismo cuelgue en cada vuelta.
