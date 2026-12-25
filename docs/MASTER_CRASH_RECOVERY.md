@@ -747,3 +747,74 @@ Costo: +6 B en `graph (the pages)`. Los dos topes de modulo que se suben en este
 60 400 -> 60 640 por los 226 B medidos de `0x14`; `graph (the pages)` 117 000 -> 117 020 por los 6 B de esta fila)
 quedan escritos en `tests/module_budget.json` con su razon y su numero (`_raised_2026_12_25`). No se movio ningun
 piso: XIP sigue con 3 462 B libres sobre un piso de 2 304, y las demas ventanas conservan todo su margen.
+
+
+## 21. Fase 3/3 (2026-12-25): cierre, medidas y gates del build `d50206b5`
+
+### 21.1 Familias de cuelgue: estado al cerrar
+
+| familia | estado | evidencia |
+|---|---|---|
+| excepcion de CPU | una causa reproducible **abierta**: issue #113 (`PC OUT OF RANGE` al cargar un proyecto) | ELF + analisis §6/§6quater de `docs/FASE1_BUG113_CRASH_2026-12-20.md`; **sin registro original** y **sin unidad**: no se reproduce aqui |
+| vigilante | corregido en su causa de ISR: la espera del nucleo 1 ya no se cuelga con TIMER4 parado (`mc_wait_bound_test.py`) y el guardian de fallo no sobrevive al reset (`boot_leds`) | estatico + host |
+| VDDIO / VCM / 1V2 | registrados y **nombrados** desde v3.5.70; desde v3.5.72 la fila CAUSE dice el riel, no `HANG (WDT)` | `crash_reset_test.c` (host) |
+| reset de software / externo / largo | registrados con su nombre (`cr_reset_name`), fila ID | `crash_reset_test.c` |
+| arranque temprano | `bootguard` y `crash_rounds` (dos vueltas como maximo) | `crash_stability_test.py` |
+| XIP / flash anidada | `fl_wait_ready` con plazo y contador | `flash_wait_bound_test.py` |
+| IRQ | `irq_save/restore` con anidamiento; TIMER5 dentro de la ISR de audio acotado | `tests/irq_guard_test.py` (suite host) |
+| DMA / ALNK0 | **sin cambio**: no hay bytes en el cajon que lo aloja. Nombrado, no hecho | §20 |
+| T4 | igual que DMA: el progreso de audio se sigue leyendo de su propia ISR | §20 |
+| multicore | espera acotada por reloj **y** contador; perdida de un trabajo suelta el nucleo 1 en vez de colgar la unidad | `mc_wait_bound_test.py` |
+| pila / memoria | pila de extension y user con guardas; `soak` de 480 s sin salir del campo | `soak_test.c` (host) |
+| audio | ver 21.3 | host |
+| restauracion de proyectos | instrumentada (`UI_ONLY=load_draw`, `load_fuzz`, ASan+UBSan), 120 mutaciones validas restauradas y dibujadas sin error; **no cierra #113** | host |
+
+### 21.2 Lo que esta fase entrega en el aparato
+
+1. **`0x14` encendido**: el registro de un cuelgue (92 B con clase, reset, PC, LR, SP, estado del nucleo 1 y
+   contadores de audio) se lee por SysEx con CRC y nonce. `tools/fm1_crash.py`. Encendido en v3.5.72 con sus 226 B
+   declarados y medidos.
+2. **La fila CAUSE nombra el paro** en la pagina roja: VDDIO LOW, VCM, 1V2 en vez de `HANG (WDT)`. +6 B.
+
+### 21.3 Soak y audio (clase: host x86, no unidad)
+
+`tests/soak_test.c`, corrido en esta sesion: **480 s, 661 660 bloques**, cuatro tramos de 120 s (reposo, sonando,
+cargando, bajo MIDI), **12 voces** en un parte de 12 ranuras, 0 muestras fuera del campo, 0 NaN, 304 450 hurtos de
+voz (por polifonia pedida, no por perdida). No dice nada de la unidad fisica: no hay enlace MIDI en este host
+(`MMSYSERR_NOMEM`) y no se flasheo nada.
+
+### 21.4 Recursos, antes y despues (clase: ELF AC791N del runner)
+
+| ventana | build `eb90bca9` (antes de la fase) | build `d50206b5` (con `0x14` y CAUSE) | piso |
+|---|---|---|---|
+| XIP imagen | 580 620 B (3 686 libres) | 580 860 B (**3 446 libres**) | 2 304 (recomendado 3 072) |
+| `.data+.bss` | 88 660 / 98 304 | 88 660 / (9 644 libres) | 4 096 |
+| RAMTEXT | 3 724 / 5 008 | 3 724 / 5 008 (1 284 libres) | reach 8 664 B, piso 8 192 |
+| POOL | 304 460 (16 052 libres) | igual | 8 192 |
+| LOWBUF | 26 840 / 32 768 | igual (5 928 libres) | 1 024 |
+| NOINIT | 15 644 / 15 696 | igual (52 libres) | 0 |
+| `core + unattributed` | 60 398 / 60 400 | 60 624 / 60 640 | tope declarado |
+| `graph (the pages)` | 116 998 / 117 000 | 117 004 / 117 020 | tope declarado |
+
+Los dos topes de modulo suben en 240 B y 20 B para pagar dos funciones pedidas por el propietario; estan escritos
+con su razon y su numero en `tests/module_budget.json` (`_raised_2026_12_25`) y en `target.yml`. Ningun piso de
+memoria se movio.
+
+### 21.5 Gates sobre `d50206b5`
+
+Verdes en CI: `AC791N build + memory budgets + manifest`, `build`, `FELUCCA_FLASH=0 build (no storage, no OTA)`,
+`WASM builds and matches the native render`, `coherence`. Corridos en host en esta sesion: `soak_test` (480 s),
+`crash_stability_test.py`, `mc_wait_bound_test.py`, `fm1_crash_tool_test.py`, `ota_crash_test.c`, `panel_table_test.py`,
+`clang -fsyntax-only` sobre `felucca.c`. `host tests` (suite completa, UI pixels incluido) estaba en curso al cerrar;
+el paquete y el tag de v3.5.72 salen de su resultado y no se declaran aqui.
+
+### 21.6 Pendientes que pasan a la fase siguiente, con su costo medido
+
+| pendiente | costo | donde |
+|---|---|---|
+| migas de pan del registro en la pagina 2 del crash (`cr_evt_short` sin lector) | 158 B | `graph (the pages)` |
+| progreso de ALNK0 sin depender de su propia ISR | 1 palabra `.noinit` + bytes de codigo | core |
+| issue #113 | falta el registro original del propietario, o la unidad con `0x14` para leerlo | — |
+
+**No se declara estabilidad total**: la validacion fisica prolongada sigue pendiente y sin ella ninguna cifra de
+campo existe.
