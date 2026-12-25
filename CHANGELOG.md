@@ -1,3 +1,7 @@
+## v3.5.66 — Crashes: the boot's watchdog page is decided like the fault page now (magic, vector, incident number, rounds) instead of the vector alone, so a cold .noinit no longer draws a hang that never happened and a boot loop no longer redraws the same one.
+
+Crashes: the boot's watchdog page is decided like the fault page now (magic, vector, incident number, rounds) instead of the vector alone, so a cold .noinit no longer draws a hang that never happened and a boot loop no longer redraws the same one.
+
 ## v3.5.65 — Audio: mute is a level in the mixer now, through the ramp it already had (17 842 -> 10 549 with five parts muted); the ladder from one to six tracks is measured in samples (17 851 of 32 767, 54.5 % of full scale, no voice left after a note off, no click on a preset change under load).
 
 Audio: mute is a level in the mixer now, through the ramp it already had (17 842 -> 10 549 with five parts muted); the ladder from one to six tracks is measured in samples (17 851 of 32 767, 54.5 % of full scale, no voice left after a note off, no click on a preset change under load).
