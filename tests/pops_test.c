@@ -124,11 +124,17 @@ static int detect(void)
     evt_step = max_step(cap_l, cap_r, MARK - 2u, MARK + 96u);
     return evt_step > FLOOR && (ref_step > 1e-6f ? evt_step / ref_step : evt_step > 0.0f) > RATIO;
 }
-static void verdict(const char *name, int expect_click)
+/* (FASE 5/10 2026-12-25) WHERE THE LEVEL THAT MAKES A MEASUREMENT JUDGEABLE IS READ.
+ * It used to be read only AFTER the move, and that is right for every scenario whose material is still sounding there.
+ * It is wrong for the one whose material is MEANT to stop: since v3.5.65 `P_MUTE` is a level in the mixer, so muting a
+ * part silences it and the "after" window is silent by design -- the run printed `TOO QUIET TO JUDGE` and counted it as
+ * a failure. The click test itself is unchanged: it still looks at the samples around the change, which is where a jump
+ * would be. Only the level that says "there is material here to judge" is read before the move for that scenario. */
+static void verdict_from(const char *name, int expect_click, uint32_t lf, uint32_t lt)
 {
     int click = detect();
     float ratio = ref_step > 1e-6f ? evt_step / ref_step : (evt_step > 0.0f ? 99.0f : 0.0f);
-    float level = rms_of(cap_l, MARK + 128u, TOTAL);
+    float level = rms_of(cap_l, lf, lt);
     /* a scenario whose material has died out cannot say "no click": it would pass by having nothing to click */
     int quiet = level < 0.005f;
     printf("pop  %-38s ref %.4f  event %.4f  (x%.1f, level %.4f) %s\n", name, (double)ref_step, (double)evt_step,
@@ -136,6 +142,10 @@ static void verdict(const char *name, int expect_click)
            quiet ? "TOO QUIET TO JUDGE" : click ? (expect_click ? "CLICK (expected: the detector works)" : "CLICK") : "ok");
     if (quiet || (expect_click ? !click : click))
         bad++;
+}
+static void verdict(const char *name, int expect_click)
+{
+    verdict_from(name, expect_click, MARK + 128u, TOTAL);
 }
 
 /* A NOTE ON IS A TRANSIENT BY DESIGN, so what is checked is not a ratio but the two things a click would be:
@@ -345,7 +355,7 @@ static void run_named(uint32_t i)
     case 15: sustained(0, mv_unison); verdict("POLY -> UNISON, held note", 0); break;
     case 16: sustained(0, mv_bend); verdict("pitch bend 0 -> 127 in one CC", 0); break;
     case 17: sustained(0, mv_glide); verdict("GLIDE 0 -> 127 under a note", 0); break;
-    case 18: sustained(0, mv_mute); verdict("track MUTE on", 0); break;
+    case 18: sustained(0, mv_mute); verdict_from("track MUTE on", 0, 0u, MARK); break;   /* silent after, by design */
     default: break;
     }
 }
