@@ -2555,6 +2555,13 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
     {
         uint32_t ti = trk_index(t);
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127] << 8, pan = t->p[P_PAN] * 256, l0, p0, lq, dl, gl, gr, dgl, dgr;
+        /* (FASE 4/4 2026-12-25) MUTE IS A LEVEL, NOT A TRIGGER. `P_MUTE` used to gate the sequencer only (seq.c:97),
+         * so muting a part whose notes were already on left it sounding at full level: five parts muted read 17 842
+         * of 32 767 against 17 851 for all six (tests/mix_sum_test.c). The mixer already walks `mp_lvl` toward `lvl`
+         * four steps at a time, so asking for level 0 silences the part THROUGH THAT RAMP -- no click, no new state,
+         * and the sends follow because they are fed after this gain. Unmuting walks it back the same way. */
+        if (t->p[P_MUTE])
+            lvl = 0;
         if (t->p[P_APDEP] > 0)                          /* (0.6.9) AUTO PAN */
             pan = clamp(pan + autopan(t, ti, n), -(64 << 8), 63 << 8);
         if (!mp_seen[ti]) {

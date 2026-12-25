@@ -110,11 +110,16 @@ dentro de 0,02 de escala (el techo de `audio_stress`), ningún salto pasa el lí
 notas el último bloque es **exactamente cero** (0 voces colgadas). Un cambio de preset con las notas puestas, tres
 veces, no produce click ni `fx_bad`.
 
-**Hallazgo: `P_MUTE` no silencia una voz que ya suena.** Callar cinco pistas con las notas puestas deja el pico en
-17 842, casi el de las seis (17 851): `seq.c:97` gatea el **disparo** del secuenciador y `mix_part` nunca lee
-`P_MUTE`. Es comportamiento por diseño del secuenciador, pero no lo que el control MUTE promete en el editor. Cerrarlo
-pide una rampa por pista en el mezclador (para no hacer click al callar) y `core + unattributed` está en 60 400 /
-60 400 B: **es un pendiente con su costo, no una corrección hecha**.
+**Hallazgo, y su corrección: `P_MUTE` no silenciaba una voz que ya sonaba.** Callar cinco pistas con las notas puestas
+deja el pico en **17 842** de los **17 851** de las seis: `seq.c:97` gatea el **disparo** del secuenciador y `mix_part`
+nunca leía `P_MUTE`. Ahora el mezclador pliega `P_MUTE` en la ganancia de la parte (`lvl = 0`, `fx.c`) y llega ahí por
+la **rampa que ya tenía** (`mp_lvl`, cuatro pasos por bloque), así que no hace click ni pide estado nuevo. Medido:
+el pico con cinco calladas baja de 17 842 a **10 549**.
+
+**Lo que sigue abierto dentro del mute**: no es igual que `LEVEL 0` muestra por muestra (hash `DD2C4143` / 10 549
+contra `D8F16FE5` / 11 631). Una parte en LEVEL 0 también deja de alimentar sus envíos y la entrada del nivelador;
+`P_MUTE` hoy silencia sólo la salida de la parte, y los envíos siguen recibiendo el nivel previo al mute. Es el
+pendiente siguiente y está medido, no supuesto.
 
 ## 9. Pendientes reales, con el número que falta
 

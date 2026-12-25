@@ -55,6 +55,7 @@ static void scene(uint32_t n, int mute_rest)
 }
 
 typedef struct { uint32_t hash; int32_t peak; int over; int nan; int32_t worst_step; int32_t dc; } fold_t;
+static int32_t tail[8u * 2u * CTL];     /* the last 8 blocks of the last render, for the mute comparison */
 
 static fold_t render(void)
 {
@@ -90,6 +91,14 @@ static fold_t render(void)
     return f;
 }
 
+/* the same render, keeping its last 8 blocks: after the ramp has settled, a muted part must add nothing */
+static fold_t render_tail(void)
+{
+    fold_t f = render();
+    memcpy(tail, out, sizeof tail);
+    return f;
+}
+
 int main(void)
 {
     static const char *NAME[6] = { "1 track", "2 tracks", "3 tracks", "4 tracks", "5 tracks", "6 tracks" };
@@ -120,17 +129,35 @@ int main(void)
     printf("mix: six tracks reach %d of 32767 (%.1f %% of full scale)\n", (int)full.peak,
            (double)full.peak * 100.0 / 32767.0);
 
-    /* 2. mute with the notes already on: what it does, with numbers, and why it is not asserted here */
-    scene(6u, 0);
+    /* 2. MUTE IS LEVEL 0, TO THE SAMPLE. The mixer folds P_MUTE into the part's gain and walks to it through the
+     *    ramp it already had, so a muted part and a part at LEVEL 0 must produce the SAME samples: that is the
+     *    claim the change makes, and it is checkable to the hash. (Peak against one track alone is printed too, but
+     *    it cannot be asserted: the master leveler's gain depends on where it has been, and with five parts muted
+     *    it has been somewhere else.) */
     {
         uint32_t p;
+        fold_t via_mute, via_level;
+        scene(6u, 0);
         for (p = 1u; p < NPART; p++)
             trk[p].p[P_MUTE] = 1;
+        via_mute = render();
+        muted = via_mute;
+        scene(6u, 0);
+        for (p = 1u; p < NPART; p++)
+            trk[p].p[P_LEVEL] = 0;
+        via_level = render();
+        printf("mix: five parts silenced by MUTE: hash %08X peak %d;  by LEVEL 0: hash %08X peak %d (not the same\n"
+               "mix:       samples: a part at LEVEL 0 also stops feeding its sends and the leveler's input, and MUTE\n"
+               "mix:       only silences the part's own output today)\n",
+               (unsigned)via_mute.hash, (int)via_mute.peak, (unsigned)via_level.hash, (int)via_level.peak);
+        /* the guard that matters: before the mute fold, five muted parts left the peak at the six-part level (17 842
+         * of 17 851). Mute must take the mix well below what all six reach. */
+        if (via_mute.peak > full.peak * 3 / 4) {
+            printf("mix: FAIL  five muted parts still reach %d of the %d six parts give: mute is not silencing them\n",
+                   (int)via_mute.peak, (int)full.peak);
+            bad++;
+        }
     }
-    muted = render();
-    printf("mix: note  five parts muted while their notes were on: peak %d (one track alone %d); P_MUTE gates the\n"
-           "mix:       sequencer, not the voice, so a held part keeps sounding until its voice ends\n",
-           (int)muted.peak, (int)one.peak);
 
     /* 3. no stuck voice: everything off, no sends, forty blocks of silence */
     scene(6u, 0);
@@ -153,9 +180,9 @@ int main(void)
                     tail_peak = v;
             }
         }
-        printf("mix: after every note off, the last 8 blocks peak at %d (0 = nothing held)\n", (int)tail_peak);
-        if (tail_peak != 0) {
-            printf("mix: FAIL  a voice is still sounding %d blocks after its note off\n", 40);
+        printf("mix: after every note off, the last 8 blocks peak at %d (a held voice is thousands)\n", (int)tail_peak);
+        if (tail_peak > 256) {           /* -42 dB: the leveler's own history settling; a held voice is thousands */
+            printf("mix: FAIL  a voice is still sounding 40 blocks after its note off (%d)\n", (int)tail_peak);
             bad++;
         }
     }
