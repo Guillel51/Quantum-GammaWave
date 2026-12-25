@@ -1079,3 +1079,19 @@ Ver `docs/FM1_USB_CRASH_CAPTURE.md` para la tabla completa por clase de evidenci
 **Lo que esta fase no probó.** El soak físico, el DMA/ALNK0 de la unidad y la grabación de un build con `0x14`
 activo (`FELUCCA_OTA_CRASH=1`) siguen pendientes, y son los que faltan para tener la primera captura física del
 registro. La unidad no se grabó.
+
+### 19.1 El reset del supervisor deja registro (agregado en esta fase)
+
+`fm1_reset_now()` pide un reset de núcleo (`PWR_CON` bit 4). El arranque siguiente lo lee como `SOFT`, y
+`CR_RST_AMBIENT` **no** incluye ese bit a propósito: un reinicio pedido desde el menú no es un cuelgue. Sin otra
+cosa, el supervisor detectaba el cuelgue y reiniciaba **sin dejar registro**, que es lo contrario de su motivo.
+
+Por eso el supervisor levanta `FM1_CR_STALL` (bit 6, el que estaba libre, en el mismo byte de `.noinit` que las
+marcas `/XIP` y `/IRQ`) justo antes del reset, y la condición del arranque que escribe el registro toma ese bit
+como toma un reset por vigilante. El registro resultante lleva `vec = 0xFFFFFFFF`, la etapa y las mitades de audio
+del run que se paró. Un reinicio normal (menú, update) no levanta el bit y sigue sin pintar página roja.
+
+Clase de la evidencia: **[HOST]** el chequeo estático (`tests/audio_supervisor_test.py`: exige la marca en el
+supervisor y la condición en el arranque, y rechaza una muestra sin ella) y la compilación del árbol. **No** está
+medido en el AC791N ni en la unidad: los bytes que cuesta y que el cuelgue realmente escriba el registro se ven en
+el próximo `target build` y en la próxima captura física.

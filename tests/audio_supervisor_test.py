@@ -35,8 +35,12 @@ def check(text, sup):
         return bad
     if "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves)" not in b:
         bad.append("the supervisor does not hand the decision the peripheral's bit and the ISR's half count")
-    if "fm1_reset_now()" not in b:
+    if "fm1_reset_now();" not in b:
         bad.append("the supervisor does not request the core reset that makes the boot write the hang record")
+    if "fm1_cr_marks |= FM1_CR_STALL" not in b:
+        bad.append("the supervisor's reset leaves no mark, and a core reset is not CR_RST_AMBIENT: no record at all")
+    if "(cr_marks & FM1_CR_STALL)" not in text:
+        bad.append("the boot's record condition ignores the stall mark")
     # the decision itself: the gate, the window, and a state that a stopped stream clears
     if "if (!running)" not in sup or "return 0;" not in sup:
         bad.append("the decision does not stop at a stream that is disabled on purpose")
@@ -62,6 +66,7 @@ def main():
         "no peripheral gate in the decision": (text, sup.replace("if (!running)", "if (0)", 1)),
         "no window": (text, sup.replace("FM1_AUDIO_SUP_TICKS 500u", "FM1_AUDIO_SUP_TICKS 0u", 1)),
         "no reset request": (text.replace("fm1_reset_now();", "(void)0;", 1), sup),
+        "no stall mark": (text.replace("fm1_cr_marks |= FM1_CR_STALL;", "(void)0;", 1), sup),
         "main.c passes its own count instead of the ISR's":
             (text.replace("fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves)",
                           "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), 0u)", 1), sup),

@@ -114,6 +114,14 @@ uint32_t fm1_crash_in_fault __attribute__((section(".noinit")));
  * It lives in .noinit with the record and for the same reason: it has to outlive the reset it describes. */
 #define FM1_CR_INFLASH 0x10u
 #define FM1_CR_IROFF   0x20u
+/* (FASE 1/6 2026-12-25) THE SUPERVISOR'S OWN RESET LEAVES A MARK, OR IT LEAVES NOTHING.
+ * fm1_reset_now() asks for a core reset (PWR_CON bit 4); the next boot sees a SOFT reset, and CR_RST_AMBIENT does
+ * not include it -- correctly, because a reboot from the menu or an update's own reset is not a crash. Without a
+ * mark the stall the supervisor just detected would reset the unit and leave no record at all, which is the
+ * opposite of why it exists. So the supervisor raises FM1_CR_STALL in the same .noinit byte as the flash marks
+ * (bit 6, the one that was free), and the boot's record condition takes that bit as it takes a WDT reset: the
+ * record is written with vec = 0xFFFFFFFF, the audio halves and the stage of the run that stalled. */
+#define FM1_CR_STALL   0x40u
 #define FM1_CR_MARKS   (FM1_CR_INFLASH | FM1_CR_IROFF)
 uint8_t fm1_cr_marks __attribute__((section(".noinit")));
 /* always_inline AND NOT A PLAIN static: at -Oz the compiler emitted fm1_irq_off() -- also a one-line helper --

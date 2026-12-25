@@ -49,8 +49,13 @@ static __attribute__((noinline)) void t5_audio_sup(void)
 {
     /* The decision is the header's, so tests/audio_sup_test.c drives every transition on the host; this
      * function only supplies the two facts it needs, each from outside the ISR it watches. */
-    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves))
+    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves)) {
+        /* (FASE 1/6) THE RESET LEAVES THE RECORD IT DESERVES. fm1_reset_now() is a core reset, so the next boot
+         * reads SOFT and CR_RST_AMBIENT does not fire on purpose (a menu reboot is not a crash). This bit, in the
+         * marks byte the boot already copies, is what makes the boot write the hang record for this one. */
+        fm1_cr_marks |= FM1_CR_STALL;
         fm1_reset_now();                          /* hal/fm1_sys.h: the reset request, does not return */
+    }
 }
 #else
 static void t5_audio_sup(void) { }                /* the web build has no ALNK0 to watch */
@@ -336,7 +341,7 @@ static void fm1_main(void)
      * owner was left with a unit that restarted by itself and said nothing. The block below asks P3_RST for four bits
      * now, writes the same ambient record, and the page names the one that happened -- one mask constant, no new code
      * path. `boots > 1` still keeps the very first boot after a power-on from stamping a record of nothing. */
-    if ((fm1_boot.p3_rst & CR_RST_AMBIENT) && felucca_dbg.boots > 1u) {
+    if (((fm1_boot.p3_rst & CR_RST_AMBIENT) || (cr_marks & FM1_CR_STALL)) && felucca_dbg.boots > 1u) {
         fm1_crash_t h;
         memset(&h, 0, sizeof h);
         h.magic = FM1_CRASH_MAGIC;
