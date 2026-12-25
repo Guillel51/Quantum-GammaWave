@@ -884,6 +884,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     # asserted: P_MUTE gates the sequencer (seq.c:97) and mix_part never reads it, which is a named pending.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mix_sum_test" tests/mix_sum_test.c -lm
     run "MIX SUM (FASE 4/4): one to six tracks in the 16-bit field, no DC over 0.02, nothing held after a note off, no click on a preset change under load" "$OUT/mix_sum_test"
+    # (FASE 4/10 2026-12-25) THE SOAK: eight minutes of audio in four scenarios -- idle, playing, playing while sounds
+    # load and keys arrive, and playing under 1 kHz MIDI. Per block: nothing leaves the 16-bit field, no part sounds
+    # more voices than it has slots; per second: the idle output is silence and the playing output is not. The physical
+    # soak on the unit is a separate, pending validation and is not stood in for by this one.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/soak_test" tests/soak_test.c -lm
+    run "SOAK (FASE 4/10): 480 s and 661 660 blocks across idle, playing, loading and MIDI -- no sample out of the field, no part over its voice slots, silence when idle" "$OUT/soak_test"
     posix_test pops_test pops_test.c "POPS (FASE 4): 19 moves measured sample by sample (preset, engine, FX type, models, poly, steal, bend, glide, mute) with a self-checked detector"
     posix_test dist_models_test dist_models_test.c "DIST: the five models (SOFT TAPE HEARTH FLUX FOLD) sound, stay in 16 bits, FOLD loudness-neutral and DC-free, TYPE out at DRIVE 0"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/comb_rings_test" tests/comb_rings_test.c -lm

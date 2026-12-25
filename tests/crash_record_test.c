@@ -218,17 +218,75 @@ static void test_boot_show(void)
     eq_u("a user SP that left its window is a loss", (c.usp < 0x01C76900u || c.usp > 0x01C7A000u) ? 1u : 0u, 1u);
 }
 
+/* ---- 5. WHICH RESET AND WHICH FAILURE (FASE 4/10 2026-12-25) ---------------------------------
+ * The owner's report mixes up every class: a CPU exception, a watchdog, a software reset, a supply glitch, the other
+ * core, a freeze with no reset and a reboot with no screen. A report can only tell them apart if each answer has its
+ * own name, so this walks the table: seven reset causes and eight failure kinds. */
+static void test_classes(void)
+{
+    static const uint32_t RST[7] = { CR_RST_POWER, CR_RST_VDDIO, CR_RST_WDT, CR_RST_VCM,
+                                     CR_RST_LONG, CR_RST_1V2, CR_RST_SOFT };
+    static const char *const RWANT[7] = { "POWER-ON", "VDDIO LOW", "WATCHDOG", "VCM",
+                                          "LONG PRESS", "1V2", "SOFT" };
+    uint32_t i, j;
+    fm1_crash_t c;
+    for (i = 0; i < 7u; i++) {
+        if (strcmp(cr_reset_name(RST[i]), RWANT[i]) != 0) {
+            printf("FAIL reset cause %u reads '%s', want '%s'\n", (unsigned)i, cr_reset_name(RST[i]), RWANT[i]);
+            fails++;
+        }
+    }
+    eq_u("no reset bit reads as unknown", strcmp(cr_reset_name(0u), "?") == 0, 1u);
+    eq_u("a watchdog outranks the other bits", strcmp(cr_reset_name(CR_RST_WDT | CR_RST_SOFT), "WATCHDOG") == 0, 1u);
+
+    memset(&c, 0, sizeof c);
+    c.vec = 1u;
+    eq_u("an interrupt with no cause bits", strcmp(cr_kind_name(cr_kind(&c)), "INTERRUPT") == 0, 1u);
+    c.emu = 1u << 3;
+    eq_u("the stack limit wins", strcmp(cr_kind_name(cr_kind(&c)), "STACK LIMIT") == 0, 1u);
+    c.emu = 0u;
+    c.dbg = 1u << 13;                                   /* core 0's own write limit */
+    eq_u("a guarded write", strcmp(cr_kind_name(cr_kind(&c)), "BAD WRITE (GUARD)") == 0, 1u);
+    c.dbg = 1u << 12;
+    eq_u("a PC out of range", strcmp(cr_kind_name(cr_kind(&c)), "PC OUT OF RANGE") == 0, 1u);
+    c.dbg = 7u << 19;
+    eq_u("a bus fault", strcmp(cr_kind_name(cr_kind(&c)), "INVALID BUS ACCESS") == 0, 1u);
+    c.dbg = 1u << 7;
+    eq_u("an MMU fault", strcmp(cr_kind_name(cr_kind(&c)), "MMU") == 0, 1u);
+    c.dbg = 0u;
+    c.vec = 0xFFFFFFFFu;
+    eq_u("a hang is not an interrupt", strcmp(cr_kind_name(cr_kind(&c)), "HANG (WDT)") == 0, 1u);
+    c.vec = 0u;
+    eq_u("nothing flagged", strcmp(cr_kind_name(cr_kind(&c)), "NO CAUSE BITS") == 0, 1u);
+    /* the two cores have separate words: the same bit value must be read on the right core */
+    c.vec = 1u;
+    c.core = 1u;
+    c.dbg = 1u << 11;
+    eq_u("core 1's write limit", strcmp(cr_kind_name(cr_kind(&c)), "BAD WRITE (GUARD)") == 0, 1u);
+    c.core = 0u;
+    c.dbg = 1u << 13;
+    eq_u("core 0 reads its own bit", strcmp(cr_kind_name(cr_kind(&c)), "BAD WRITE (GUARD)") == 0, 1u);
+    /* no two reset causes may share a word: a collapse is what makes a report useless */
+    for (i = 0; i < 7u; i++)
+        for (j = i + 1u; j < 7u; j++)
+            if (strcmp(cr_reset_name(RST[i]), cr_reset_name(RST[j])) == 0) {
+                printf("FAIL reset causes %u and %u share a name\n", (unsigned)i, (unsigned)j);
+                fails++;
+            }
+}
+
 int main(void)
 {
     test_first_fault_wins();
     test_breadcrumb();
     test_indices();
     test_boot_show();
+    test_classes();
     if (fails) {
         printf("crash record: FAIL (%d)\n", fails);
         return 1;
     }
     printf("crash record: ok (first fault wins, breadcrumb round trip, page/graph/engine validated,"
-           " the boot that shows the record)\n");
+           " the boot that shows the record, seven reset causes and eight failure kinds named apart)\n");
     return 0;
 }
