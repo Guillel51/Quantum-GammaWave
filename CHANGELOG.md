@@ -1,3 +1,7 @@
+## v3.5.64 — El audit de XIP acepta el crecimiento medido del reporte de cuelgue y escribe la razon en el snapshot; con eso host tests vuelve a verde
+
+El audit de XIP acepta el crecimiento medido del reporte de cuelgue y escribe la razon en el snapshot; con eso host tests vuelve a verde
+
 ## v3.5.63 — El registro del cuelgue muestra el incidente anterior en la pagina roja (PV n dir), escrito desde el mismo compare que numera el nuevo; y el test multicore deja de esperar diez minutos por modo
 
 El registro del cuelgue muestra el incidente anterior en la pagina roja (PV n dir), escrito desde el mismo compare que numera el nuevo; y el test multicore deja de esperar diez minutos por modo
