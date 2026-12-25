@@ -947,3 +947,35 @@ seguia en curso al cerrar la sesion, y el paquete y el tag salen de su resultado
 3. **Supervisor de ALNK0/DMA**: sin bytes en su cajon (§21.6).
 4. **Mas margen de XIP que antes**: no se logro. XIP libre bajo de 3 686 a 3 366 B porque las funciones pedidas cuestan
    bytes; se midio que no hay duplicados recuperables (0 funciones, 56 B de texto repetido, flags ya al minimo).
+
+
+## 25. El supervisor del audio (v3.5.73, 2026-12-26)
+
+**El hueco que el §21.6 nombraba.** "DMA activo pero que no avanza" no tenia detector. Todos los numeros que podian
+mostrarlo -- `halves`, `max_us`, la carga -- salen de `fm1_alnk0_irq`, asi que un flujo que dejo de renderizar y una
+unidad parada se veian igual desde adentro de esa interrupcion. La supervision tiene que venir de otra fuente.
+
+**La correccion.** `firmware/src/main.c`, dentro de `t5_ms_account` (el tick de 1 kHz de TIMER5, otro reloj y otra
+interrupcion):
+
+- lee el **periferico**: `FM1_ALNK_CON0 & 0x800u`. Con el flujo apagado a proposito -- la pagina roja y la entrada a
+  UBOOT llaman `fm1_audio_stop()` -- no supervisa nada, asi que no puede reiniciar durante el informe de un cuelgue ni
+  en medio de una actualizacion;
+- compara `felucca_dbg.halves` con el ultimo valor visto: si avanzo, el flujo esta vivo y el contador de espera se
+  limpia;
+- solo vigila despues de haber visto progreso al menos una vez (`seen`), asi que un flujo que todavia no arranco no
+  cuenta como parado;
+- medio segundo (500 ticks) con el flujo encendido y ninguna mitad renderizada no es un bloque lento -- un bloque son
+  725 us -- y pide el reset del nucleo (`0x10000u |= 1u << 4`), el mismo camino que un fallo: el arranque escribe el
+  registro del cuelgue y ahi quedan la etapa, la pagina, las mitades y `AUD+`.
+
+No usa `.noinit` nuevo, no asigna memoria y no toca el camino de audio: corre en TIMER5.
+
+**Prueba.** `tests/audio_supervisor_test.py` (en `run_tests.sh`): exige la lectura del periferico, la ventana, la
+condicion de "ya avanzo", el pedido de reset, y **rechaza cuatro muestras defectuosas**: sin la compuerta del
+periferico (se dispararia en la pagina roja), sin ventana, sin reset, y una que acepta un flujo que nunca arranco.
+
+**Costo.** Medido en el build dirigido de este cambio; el tope del cajon se sube con la cifra al lado
+(`_raised_2026_12_26b`). Con esto, ninguna familia del documento sigue sin un detector de su fuente observada: la
+espera del nucleo 1 (§19.1), el flash (§19) y la calibracion (§23) tienen contador ademas del reloj, y el audio tiene
+un supervisor fuera de su propia ISR.

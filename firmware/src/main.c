@@ -38,6 +38,27 @@ static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
     while (acc >= 1000u * FM1_TICKS_PER_US) {
         acc -= 1000u * FM1_TICKS_PER_US;
         fm1_ms++;
+        /* (FASE 2/2 2026-12-26) THE AUDIO'S SUPERVISOR, AND IT DOES NOT ASK ALNK0. "DMA active but not advancing"
+         * was the one family with no detector of its own: every number that could have shown it came from the very ISR
+         * that had stopped. This runs in the 10 kHz TIMER5 tick, which is a second clock and a second interrupt, and it
+         * looks at the PERIPHERAL (ALNK0's enable bit) and at the render count the audio ISR increments. Half a second
+         * of milliseconds with the stream enabled and no half rendered is not a slow block (a block is 725 us): the
+         * core is reset, and the boot writes the hang record with AUD in it -- who stopped, and where the loop was.
+         * A stream stopped on purpose (the crash page, UBOOT) leaves ALNK0 disabled, and then this looks at nothing.
+         * It needs no new .noinit word and no allocation. */
+        {
+            static uint32_t seen, still;
+            uint32_t hv = felucca_dbg.halves;
+            if (!(FM1_ALNK_CON0 & 0x800u))
+                seen = still = 0;                 /* DMA off by design: not a stall */
+            else if (hv != seen)
+                seen = hv, still = 0;             /* it moved: still alive */
+            else if (seen && ++still > 500u) {    /* 0.5 s of ticks with the stream on and nothing rendered */
+                *(volatile uint32_t *)0x10000u |= 1u << 4;
+                for (;;)
+                    ;
+            }
+        }
     }
     fm1_in.subms6 = (uint8_t)(((acc >> 6) * 173u) >> 10);   /* 0..23999 ticks -> 0..63 */
 }

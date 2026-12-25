@@ -4,7 +4,7 @@
   "ui (the rest)": 132890,
   "graph (the pages)": 117020,
   "graph + sequencer": 67200,
-  "core + unattributed": 60640,
+  "core + unattributed": 60700,
   "fx + slicer": 26500,
   "engines": 28300,
   "storage + ota": 19600,
@@ -82,6 +82,14 @@
   "measurement": "measured on the target build of 0c662f09: ui (the rest) 132 790 -> 132 874 B, +84 B (the estimate was ~30: each of the three waits costs its own compare-and-branch on the counter, and the two SETUP_ARM() sites move the constant). Cap 132 840 -> 132 890; declared growth 200 -> 284 (the margin gate measures from its baseline 132 590, so the allowance is the whole +284) in target.yml. XIP free 3 366 B of 584 306 (floor 2 304, recommended 3 072).",
   "by_module": {
    "ui (the rest)": "132790 -> 132890"
+  }
+ },
+ "_raised_2026_12_26b": {
+  "when": "2026-12-26, the build of v3.5.73 (the audio supervisor)",
+  "why": "the stream's stall detector lives in TIMER5's millisecond account (main.c, `core + unattributed`): one compare against the saved half count, one read of ALNK0's enable bit and the reset request. It is the detector the master document names as missing (DMA active but not advancing), and it buys the hang record for that family.",
+  "measurement": "core + unattributed cap 60 640 -> 60 700; declared growth 256 -> 320 in target.yml (the margin gate measures from its own baseline). XIP free was 3 366 B of 584 306 before this change; the target build of this commit prints both numbers.",
+  "by_module": {
+   "core + unattributed": "60640 -> 60700"
   }
  }
 }
