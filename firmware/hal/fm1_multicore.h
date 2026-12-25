@@ -46,7 +46,6 @@
  * 320 MHz) and core 1 is held instead of the whole unit. */
 #define FM1_MC_WAIT_TICKS (24000u * 8u)          /* 8 ms: far past a block */
 #define FM1_MC_WAIT_SPINS 200000u                /* the same order of time with no clock at all */
-#define FM1_MC_START_SPINS 200000u               /* the boot wait below, same rule */
 
 extern void fm1_c1_entry(void);
 extern uint8_t _c1_stack_lo[], _c1_stack_hi[];
@@ -175,8 +174,8 @@ static int fm1_mc_start(void)
     FM1_C1_CON |= 8u;
     FM1_C1_CON &= ~2u;
     t0 = FM1_C1_T4();
-    for (i = 0; !fm1_mc_box.alive && FM1_C1_T4() - t0 < 24000u * 20u && i < FM1_MC_START_SPINS; i++)   /* 20 ms */
-        FM1_C1_SYNC();
+    while (!fm1_mc_box.alive && FM1_C1_T4() - t0 < 24000u * 20u)   /* 20 ms; the watchdog is armed before this, */
+        FM1_C1_SYNC();                                             /* so a stopped clock resets instead of hanging */
     *(volatile uint32_t *)0x10008u = saved;
     fm1_guard_enable(FM1_GUARD_PC);
     if (!fm1_mc_box.alive) {
@@ -214,21 +213,16 @@ static inline int fm1_mc_run(void (*fn)(uint32_t), uint32_t arg)
 
 static inline int fm1_mc_wait(void)
 {
-    uint32_t t0 = FM1_C1_T4(), w, n;
-    for (n = 0; n < FM1_MC_WAIT_SPINS; n++) {
+    uint32_t t0 = FM1_C1_T4(), w, n = FM1_MC_WAIT_SPINS;   /* n is the count: the clock can stop */
+    for (;;) {
         FM1_C1_SYNC();
         if (fm1_mc_box.done == fm1_mc_box.job)
             break;
-        if (fm1_mc_box.bad || fm1_core1_fault.count || FM1_C1_T4() - t0 > FM1_MC_WAIT_TICKS) {
+        if (fm1_mc_box.bad || fm1_core1_fault.count || FM1_C1_T4() - t0 > FM1_MC_WAIT_TICKS || !--n) {
             fm1_mc_lost = fm1_mc_box.bad ? 1u : fm1_core1_fault.count ? 3u : 2u;
             fm1_mc_hold();
             return -1;
         }
-    }
-    if (fm1_mc_box.done != fm1_mc_box.job) {     /* the count ran out: a job that did not come back */
-        fm1_mc_lost = 2u;
-        fm1_mc_hold();
-        return -1;
     }
     w = FM1_C1_T4() - t0;
     if (w > fm1_mc_max_ticks)

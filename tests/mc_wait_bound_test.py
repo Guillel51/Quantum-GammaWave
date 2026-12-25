@@ -46,19 +46,20 @@ def check(text):
     else:
         if "FM1_MC_WAIT_TICKS" not in wait:
             problems.append("fm1_mc_wait lost the clock bound")
-        if not re.search(r"<\s*FM1_MC_WAIT_SPINS", wait):
+        if "--n" not in wait and not re.search(r"<\s*FM1_MC_WAIT_SPINS", wait):
             problems.append("fm1_mc_wait has no counted bound: a frozen TIMER4 hangs the audio ISR")
         if "fm1_mc_hold()" not in wait or "-1" not in wait:
             problems.append("fm1_mc_wait does not give up: it must hold core 1 and return -1")
-        if not re.search(r"for\s*\([^;]*;[^;]*;[^)]*(?:\+\+|--)", wait):
-            problems.append("fm1_mc_wait has no counted loop")
+        if "n = FM1_MC_WAIT_SPINS" not in wait:
+            problems.append("fm1_mc_wait does not start its count")
     if not start:
         problems.append("fm1_mc_start is gone")
     else:
-        if "FM1_MC_START_SPINS" not in start:
-            problems.append("fm1_mc_start waits for `alive` with only a clock: a frozen T4 hangs the boot")
         if not re.search(r"24000u\s*\*\s*20u", start):
             problems.append("fm1_mc_start lost its 20 ms deadline")
+        if "watchdog" not in start:
+            problems.append("fm1_mc_start does not say what bounds it when the clock stops (the watchdog is armed "
+                            "before it)")
     return problems
 
 
@@ -67,7 +68,7 @@ def main():
     problems = check(text)
 
     # SELF-CHECK: these two defective samples must be rejected by the same checker
-    no_count = text.replace("for (n = 0; n < FM1_MC_WAIT_SPINS; n++)", "for (;;)")
+    no_count = text.replace("|| !--n)", ")")
     no_clock = text.replace("FM1_C1_T4() - t0 > FM1_MC_WAIT_TICKS", "0")
     for name, sample in (("a wait with no counted bound", no_count), ("a wait with no clock bound", no_clock)):
         if not check(sample):

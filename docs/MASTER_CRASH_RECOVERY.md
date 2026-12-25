@@ -659,9 +659,12 @@ captura del 2026-12-24 (§1) y el mismo defecto que `fl_wait_ready` tenía en el
 contador.
 
 Corrección: la espera tiene **las dos cotas**. `FM1_MC_WAIT_TICKS` (8 ms) sigue siendo el plazo; `FM1_MC_WAIT_SPINS`
-es un contador de pasadas (200 000, del mismo orden de tiempo a 320 MHz) y, si se agota, suelta el núcleo 1
-(`fm1_mc_hold`) y devuelve -1 en vez de colgar la unidad. La espera del arranque por `alive` lleva la misma regla
-(`FM1_MC_START_SPINS`), porque un reloj detenido al encender también la dejaba sin final.
+es un contador de pasadas (`!--n` desde 200 000, del mismo orden de tiempo a 320 MHz) dentro de la condición que ya
+existía, y si se agota suelta el núcleo 1 (`fm1_mc_hold`) y devuelve -1 en vez de colgar la unidad. Cuesta 12 B en
+`core + unattributed`, que tenía 20 libres: la primera versión costaba 48 B y el build dirigido la rechazó con el
+número (60 428 / 60 400), así que la espera del arranque por `alive` **no** lleva contador: el vigilante ya está
+armado antes de esa línea, y un reloj parado ahí reinicia en vez de colgar, sin gastar bytes en el cajón que no los
+tiene.
 
 Prueba: `tests/mc_wait_bound_test.py` (en `run_tests.sh`). Exige las dos cotas en las dos esperas y **rechaza dos
 muestras defectuosas** (una sin contador, una sin reloj) con el mismo comprobador. Clase: estático sobre la fuente,
