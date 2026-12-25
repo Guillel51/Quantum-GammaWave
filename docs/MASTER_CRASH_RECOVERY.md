@@ -885,8 +885,10 @@ Prueba: `tests/blocking_waits_test.py` (en `run_tests.sh`). Comprueba las dos co
 y las tres llamadas, y **rechaza tres muestras defectuosas**: la forma de solo reloj que esto reemplaza, un contador que
 no se re-arma, y una espera que arma solo el reloj.
 
-Costo: unos 30 B en `ui (the rest)`, declarados en `tests/module_budget.json` (`_raised_2026_12_26`: tope 132 800 ->
-132 840) y en `target.yml` (crecimiento declarado 200 -> 230). El build dirigido de este cambio imprime la cifra real.
+Costo medido en el build dirigido de `0c662f09`: **+84 B** en `ui (the rest)` (132 790 -> 132 874; la estimacion de
+~30 B se quedo corta, cada espera paga su comparacion y su rama sobre el contador y los dos `SETUP_ARM()` mueven la
+constante). Declarados en `tests/module_budget.json` (`_raised_2026_12_26`: tope 132 800 -> 132 890) y en `target.yml`
+(crecimiento declarado 200 -> 260). XIP libre 3 366 B de 584 306, sobre un piso de 2 304.
 
 Con esto, todas las esperas del firmware que pueden bloquear con el vigilante alimentado tienen una salida que no es la
 fuente observada. Lo que queda abierto, y es de otra clase, es el Bug #113 (falta su registro) y la lectura fisica por
