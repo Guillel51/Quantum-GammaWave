@@ -357,7 +357,29 @@ anotado porque es exactamente el tipo de diferencia que se habría tomado por un
 `song.cpu_q8` y `fm1_mc_job_us` sólo existen en la unidad. El DMA (ALNK0) tampoco se puede observar sin hardware; lo
 que sí queda probado es que las dos sumas coinciden y que una pérdida del núcleo 1 no corrompe la mezcla.
 
-## 13. Pendientes, con la evidencia que falta
+## 13. v3.5.58: dos rojos de CI que no eran del firmware, y el margen medido (2026-12-24)
+
+`host tests` sobre `2e06d4ba` terminó en rojo por dos grupos, y **ninguno de los dos era el firmware**:
+
+| grupo | lo que CI dijo | la causa |
+|---|---|---|
+| `FLASH WINDOW` | `Error: xinvalid version 'build/host/flash_window'` | la línea de `run_tests.sh` se había commiteado con los dos caracteres `\` `n` en vez de una continuación, así que el suite ejecutó `n build/host/flash_window`. El test no cambió: **16 de 16 comprobaciones** en este host. Arreglado en `bf75dd64` |
+| `UI pixels` | `every frame the sweep draws is byte-identical` | el baseline no tenía los marcos `*_crash_hang` nuevos de v3.5.57. Se toma del runner (`ui_baseline.py fetch --write`), que es de donde sale siempre |
+
+Todo lo demás de ese mismo run quedó verde y con números: `AUDIO STRESS` **11 025 bloques** (8,0 s de audio), pico L 0,294 / R 0,285 sin un solo frame pasado de escala, DC −0,0000, salto máximo 0,161 con 0 pasos sobre 0,5, y **CPU p50 0,7 µs, p99 182,8 µs, máx 372,2 µs de los 725,0 µs del bloque** (0 % sobre, clase host x86-64). `controls`: 10 motores × 92 páginas, **25 045 comprobaciones, 0 fallos**. `CRASH REPORT` y `CRASH STABILITY` verdes, incluido el registro del vigilante y la pintura entera de la pila de usuario.
+
+**El margen, medido sobre el ELF del runner (`19894576`), no estimado:**
+
+| ventana | usado / tope | libre |
+|---|---|---|
+| XIP | 580 540 / 584 306 | **3 766 B** (suelo 2 304) |
+| `core + unattributed` | 60 378 / 60 400 | 22 B |
+| `.noinit` | 15 636 / 15 696 | **60 B** |
+| RAMTEXT | 3 712 / 5 008 | 1 296 B |
+
+**Por qué no vuelve lo que se sacó por falta de recursos.** `.noinit` son 15 696 B y **`proj_slot` ocupa 15 360**: los cuatro proyectos que tienen que sobrevivir a un reset. Lo demás suma 276 B. Un historial de incidentes o un campo más en el registro sólo puede salir de ahí, y ese byte ya está usado por un proyecto que el músico espera encontrar al encender. No es un tope que se pueda «subir»: es la cuenta del chip. Lo que sí cabe, y ya está: el registro completo de 96 B con vector, PC, RETS, EMU, DBG, SP, PSR, etapa, página, marcas `/XIP` y `/IRQ`, y la pila usada, impreso entero en la página y en la consola (`crash`).
+
+## 14. Pendientes, con la evidencia que falta
 
 1. ~~**Distinguir (A) de (B)**: las dos marcas `/XIP` y `/IRQ`~~ — **publicado en v3.5.56**, con
    `tests/flash_window_test.c` corriendo el driver real en x86. Lo que falta es la captura que traiga el sufijo.
