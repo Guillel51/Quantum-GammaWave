@@ -476,7 +476,17 @@ Los dos módulos estaban **exactamente** en su tope antes del cambio: cero bytes
 segundo intento, escrito para ahorrar, costó más: el envoltorio con el flag constante no se plegó. El cambio se
 revirtió entero; el firmware de v3.5.66 es el de v3.5.65.
 
-**Pendiente, con la acción concreta.** Antes de reintentar la corrección hay que liberar unos 40 B de
+**Resuelto en v3.5.68, sin gastar un byte: una sola regla para las dos páginas.** Las dos versiones de arriba costaban
+bytes porque agregaban comparaciones. La tercera no agrega: **quita**. `cr_boot_show()` ya preguntaba por el `magic`,
+el número de incidente y las rondas; lo único que hacía de más era **excluir** los registros con `vec == 0xFFFFFFFF`
+—"la página de cuelgue es del camino del vigilante"—, y ese camino era un duplicado en `main.c` que preguntaba otra
+cosa. El registro de cuelgue ya está en `fm1_crash` cuando se hace la pregunta, con su propio número, y la página ya
+sabe nombrarlo (`cr_vec_name` dice `NO VECTOR`, `cr_kind` dice `HANG (WDT)`). Quitando la exclusión, **una llamada
+decide las dos páginas**, el duplicado de `main.c` desaparece y el defecto se cierra: un `.noinit` frío (todo
+`0xFFFFFFFF`) ya no dibuja nada porque no tiene `magic`, y un ciclo de arranque no redibuja el mismo cuelgue porque el
+número ya se consumió. Los bytes que sobran pagan la corrección de §3 de `docs/FASE4_SOAK_2026-12-25.md`.
+
+**Pendiente anterior, ya sin objeto.** Antes de reintentar la corrección había que liberar unos 40 B de
 `core + unattributed` y 12 B de `graph (the pages)` con una optimización real de esos dos módulos, o encontrar la forma
 de que las dos comparaciones nuevas no cuesten código (por ejemplo, hacer que el registro de cuelgue lleve siempre el
 mismo bit que el de fallo y que la página lo distinga por el `vec` que ya lee, sin una condición nueva). Sin esa

@@ -132,10 +132,19 @@ const char *fm1_crash_flag_text(uint32_t nested);
 /* 1 = draw the record's page on this boot. `seen` is the record count the last boot consumed (main.c crash_seen);
  * `rounds` is how many pages this boot loop has already drawn. A watchdog reset is not here: its record carries
  * vec 0xFFFFFFFF and the boot's hang path shows it, so this answers for a CPU exception only. */
+/* (FASE 5/10 2026-12-25) ONE RULE FOR BOTH PAGES, AND IT IS THE ONE THAT WAS MISSING.
+ * This used to refuse a record whose `vec` was `0xFFFFFFFF` -- "the hang path owns that record" -- and main.c drew that
+ * one from a test of its own: the reset carried the WDT bit AND `fm1_crash_log[0].vec` read `0xFFFFFFFF`. That test never
+ * asked whether the record was one this unit wrote nor whether it had already been shown, so a cold `.noinit` (which
+ * reads `0xFFFFFFFF` across RAM that did not survive) drew a hang page with no incident, no PC and no stage, and a boot
+ * loop redrew the same one.
+ * The hang record is written by the boot BEFORE this is asked (main.c's watchdog block), with its own incident number,
+ * so `magic` and `count` already answer for both kinds: a fault's page and a hang's page are the same decision, and the
+ * page itself names the vector (`cr_vec_name` says NO VECTOR, `cr_kind` says HANG). Dropping the vector test is what
+ * makes main.c's whole watchdog branch unnecessary -- a defect closed and bytes given back at the same time. */
 static uint32_t cr_boot_show(const fm1_crash_t *c, uint32_t seen, uint32_t rounds)
 {
     if (c->magic != FM1_CRASH_MAGIC) return 0u;      /* nothing from a previous run: a clean power-on */
-    if (c->vec == 0xFFFFFFFFu) return 0u;            /* the hang path owns that record */
     if (c->count == seen) return 0u;                 /* this unit already showed this incident */
     return rounds < 2u;                              /* two rounds, then straight up: a boot loop is broken */
 }

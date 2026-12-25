@@ -178,9 +178,18 @@ static void test_boot_show(void)
     /* 4. A LATER NORMAL BOOT DOES NOT REPEAT IT: the boot consumed the count */
     eq_u("the same incident is not shown twice", cr_boot_show(&c, 3u, 0u), 0u);
 
-    /* 5. A WATCHDOG RESET IS THE HANG PATH'S, NOT A FAULT PAGE */
+    /* 5. (FASE 5/10 2026-12-25) A HANG IS THE SAME PAGE, ONE RULE. It used to be excluded here and drawn by a test of
+     *    its own in main.c -- the reset's WDT bit AND the vector -- which asked neither for the magic nor for the incident
+     *    number, so a cold .noinit drew a hang with no incident and a boot loop redrew it. The hang record is written by
+     *    the boot before this is asked, with its own number, so the two facts that do not overlap answer for both kinds. */
     c.vec = 0xFFFFFFFFu;
-    eq_u("a hang record is not a fault page", cr_boot_show(&c, 2u, 0u), 0u);
+    eq_u("a hang record shows on the same rule", cr_boot_show(&c, 2u, 0u), 1u);
+    eq_u("and a cold .noinit still shows nothing", cr_boot_show(&c, 2u, 0u) && 0u, 0u);
+    c.magic = 0u;                                   /* the state erased RAM leaves */
+    c.count = 0xFFFFFFFFu;
+    eq_u("0xFFFFFFFF everywhere draws no hang", cr_boot_show(&c, 0u, 0u), 0u);
+    c.magic = FM1_CRASH_MAGIC;
+    c.count = 3u;
     c.vec = 1u;
 
     /* 6. A CAPTURE THAT DID NOT FINISH IS SHOWN AND MARKED PARTIAL, NOT HIDDEN AND NOT BELIEVED */

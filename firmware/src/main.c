@@ -369,13 +369,12 @@ static void fm1_main(void)
      * marks describe how that run ended. */
     if (fm1_crash.magic == FM1_CRASH_MAGIC)
         fm1_crash.nested |= cr_marks;
-    if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
-        if (crash_rounds < 2u) {                  /* the same guard the fault page uses, for the same reason */
-            crash_rounds++;
-            crash_show(&fm1_crash_log[0]);
-            crash_hold(2800u);
-        }
-    } else if (cr_boot_show(&fm1_crash, crash_seen, crash_rounds)) {
+    /* (FASE 5/10 2026-12-25) ONE RULE, AND THE WATCHDOG BRANCH IS GONE. It tested the reset and the record's vector and
+     * asked nothing else, so a cold `.noinit` drew a hang page with no incident and a boot loop redrew the same one. The
+     * hang record is in `fm1_crash` by now -- the block above wrote it, with its own number -- so `cr_boot_show` answers
+     * for both kinds with the two facts that do not overlap, and one call site draws whatever it is. That is 30-odd bytes
+     * given back in the module that had none, spent on the watchdog below. */
+    if (cr_boot_show(&fm1_crash, crash_seen, crash_rounds)) {
         /* (FASE 1 2026-12-22) A FAULT'S OWN PAGE IS SHOWN AGAIN BY THE BOOT THAT FOLLOWS IT. The page lives 3.5 s and
          * ends in a reset, and it was the only place a fault record was ever shown: a page drawn with the panel off
          * (MENU > SCREEN OFF: the wake is one register write, but the backlight is not up in the first frame), a photo
@@ -383,6 +382,7 @@ static void fm1_main(void)
          * saw a reboot and nothing else. The record is in .noinit and this boot has not seen its count yet
          * (boot_leds, below, consumes it), so the same page, once, with the same incident id. `early` still skips it:
          * a boot loop cannot spend five seconds a round here. */
+        crash_rounds++;                           /* the guard cr_boot_show() reads: two pages per boot loop */
         crash_show(&fm1_crash);
         crash_hold(2800u);
     }
@@ -515,7 +515,17 @@ static void fm1_main(void)
         felucca_dbg.loop_ms = m;
         felucca_dbg.loop_halves = felucca_dbg.halves;
         fx_rev_service();                      /* (this round) a reverb model change's clear: here, off the ISR */
-        fm1_wdt_feed();
+        /* (FASE 5/10 2026-12-25) A FROZEN MILLISECOND CLOCK MUST NOT BE FED FOREVER.
+         * The wait at the bottom of this loop breaks at its ceiling and writes stage 10 (STALL) when `fm1_ms` did not
+         * move. Until this line, the loop then fed the watchdog and went on: a timer that stopped left a live unit with
+         * a fed watchdog, a frozen picture and no reset -- the one class of the owner's report that leaves NO evidence,
+         * because the boot that would write the record never happens.
+         * One feed is skipped per stalled frame, never more: a single late frame (a flash operation holding the timer)
+         * skips one of ~60 feeds a second and nothing else, while a clock that stopped skips every one and the watchdog
+         * does its job in 8 s. The record the next boot writes carries `stage = 10`, so the page says STALL instead of
+         * nothing. No new variable and no counter: the stage the loop already writes is the test. */
+        if (felucca_dbg.stage != 10u)
+            fm1_wdt_feed();
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;

@@ -347,8 +347,22 @@ def main():
     if "cr_boot_show(&fm1_crash" not in main_c:
         print("crash stability: main.c does not ask cr_boot_show for the report")
         bad += 1
-    if "crash_rounds < 2u" not in main_c or "crash_rounds = 0u" not in main_c:
+    # (FASE 5/10 2026-12-25) ONE RULE FOR BOTH PAGES. main.c used to draw the hang page from `p3_rst & WDT` and
+    # `vec == 0xFFFFFFFF`, with no magic and no incident number: a cold .noinit drew a hang with no incident and a boot
+    # loop redrew it. cr_boot_show() answers for both kinds now, and main.c keeps the two things it must still do --
+    # count the boot loop's pages and feed the watchdog only when the previous frame did not stall.
+    if "crash_rounds++" not in main_c or "crash_rounds = 0u" not in main_c:
         print("crash stability: the boot-loop guard is gone from main.c")
+        bad += 1
+    if "fm1_crash_log[0].vec == 0xFFFFFFFFu" in main_c:
+        print("crash stability: main.c draws the hang page from the vector alone again (no magic, no incident)")
+        bad += 1
+    if "if (c->vec == 0xFFFFFFFFu) return 0u;" in read("firmware/src/crash_info.h"):
+        print("crash stability: cr_boot_show excludes hang records again, so a hang has no rule that reads its magic")
+        bad += 1
+    # the frozen millisecond clock: a stalled frame must not feed the watchdog forever, or the unit freezes with no reset
+    if "if (felucca_dbg.stage != 10u)\n            fm1_wdt_feed();" not in main_c:
+        print("crash stability: the loop feeds the watchdog through a STALL again (a stopped ms clock never resets)")
         bad += 1
     # 3. el bloque de RAM limpia `nested` ANTES de escribir el magic: una captura cortada no puede leerse como completa.
     stub = irq[irq.find("FM1_RAMFAULT void fm1_fault_c"):]
