@@ -225,6 +225,34 @@ jacks bytes que no lo son. Los dos sentidos fallan, que es lo que se ve.
 3. Capturar el tráfico USB con USBPcap: ver qué pide el host y qué hace después.
 4. Recién entonces tocar el firmware otra vez.
 
+## 10b. [HOST] Dónde falla exactamente la apertura: el filtro existe, la instancia no
+
+`midiInOpen`/`midiOutOpen` devuelven 7. La pregunta útil es **en qué punto** de Windows falla. Dos mediciones nuevas,
+read-only, con SetupAPI y propiedades de kernel-streaming (`tests/ks_pins.c`, `printf` de las categorías):
+
+```
+CAPTURE: 20 filtros, entre ellos \\?\usb#vid_1209&pid_0001&mi_00#...#{65e8773d-...}\global
+RENDER : 19 filtros, entre ellos \\?\usb#vid_1209&pid_0001&mi_00#...#{65e8773e-...}\global
+abrir el filtro -> ok   KSPROPERTY_PIN_CINSTANCES del pin 0 -> error 1170 (sin esa propiedad)
+```
+
+**Lo que esto dice, y lo que no.**
+
+- **El filtro existe en los dos sentidos.** `usbaudio` registró un filtro de captura y uno de render para la unidad.
+  Eso descarta que el dispositivo no se haya instanciado: se instanció, y por eso `midiInGetNumDevs`/`midiOutGetNumDevs`
+  lo listan.
+- **El fallo es al crear el flujo (la instancia del pin), no al registrar el filtro.** El `NOMEM` aparece en ese paso.
+- El driver no responde `KSPROPERTY_PIN_CINSTANCES` (error 1170, «propiedad inexistente»), así que **no se puede leer
+  de él cuántas instancias admite**; esa vía queda cerrada y no se usa como prueba.
+- Consecuencia para la hipótesis A: la creación del flujo es justamente donde el driver arma el mapa de jacks, que es
+  el campo `wTotalLength` que la unidad declara de más. **Sigue siendo compatible con A, y sigue sin probarla.** Un
+  driver que hubiera fallado al parsear el bloque podría no haber registrado los dos filtros; registró los dos, así
+  que el error está más adentro, no en la enumeración.
+
+Queda una prueba que este host no puede hacer y que separaría las dos cosas: **atar la interfaz a WinUSB y hablar con
+EP1 sin pasar por el MIDI de Windows** (§13, ruta 3). Si la unidad contesta `0x14` por ahí, el firmware y el descriptor
+funcionan y el problema es la capa MIDI del host; si tampoco contesta, el problema está en el dispositivo.
+
 ## 11. [UNIT]+[SRC] Qué build corre la unidad, demostrado byte por byte
 
 `tests/usb_unit_desc_emit.c` compila `firmware/src/usb.c` como build solo MIDI y escribe su descriptor;
@@ -237,3 +265,39 @@ unit descriptor: this source's MIDI-only build, byte for byte, except offset 41
 
 La imagen instalada queda identificada a nivel de descriptor: **este árbol, variante solo MIDI, con el byte anterior
 a la corrección**. No es el build por defecto del release (249 B, 5 interfaces) ni un firmware ajeno.
+
+## 13. Otras formas de leer `0x14` sin flashear: las que hay y las que no
+
+El registro se lee hoy por un camino: una trama SysEx sobre el canal de actualizacion (EP1). Ese camino depende del
+MIDI de Windows, y el MIDI de Windows rechaza la apertura. Asi que la pregunta correcta es: **que otros caminos llegan
+al mismo `ota_service`**. Revisado en el codigo:
+
+| Ruta | Estado | Por que |
+|---|---|---|
+| MIDI de Windows (actual) | **bloqueada** por 7 | el driver registra los dos filtros y no crea el flujo (seccion 10b) |
+| **WinUSB directo a EP1** (`tools/fm1_winusb.py`) | **implementada, no usada todavia** | no pasa por wdmaud: escribe y lee el mismo EP1 con `winusb.dll`, que ya viene con Windows. Necesita atar la interfaz `USB vid_1209 pid_0001 mi_00` a WinUSB: es un cambio en esta PC, reversible, y necesita permisos de administrador. No toca la unidad |
+| Consola serie por CDC (`crash`) | **no existe en esta unidad** | corre un build `FELUCCA_CDC=0` (lo dice su `bcdUSB 0x0110` y la clase `00 00 00`): el menu tiene USB SERIAL pero no hay funcion detras; necesitaria otra imagen |
+| MIDI DIN por UART | **no lleva `0x14`** | `ota_frame_get()` vive en `usb.c` y lee el anillo de EP1; `midi_uart.c` entrega los bytes al motor de MIDI, no al canal de actualizacion. Un cable DIN no llega al comando |
+| Cargador (PID `0002`) | **no implementa `0x14`** | es otra imagen, y entrar en el pide el canal que no abre; tampoco se provoca a proposito |
+| Otro sistema operativo (Linux/Android por OTG) | **posible, no disponible aqui** | su driver de MIDI ignora `wTotalLength`; probaria si el problema es de Windows. No hay otro host conectado |
+| Lectura de RAM por SWD/JTAG | **posible, fuera de alcance** | hay que abrir la unidad y usar una sonda; no es firmware, pero si hardware |
+
+### Como se usa la ruta de WinUSB (cuando se decida atar la interfaz)
+
+```
+python3 tools/fm1_winusb.py --list          # dice si la interfaz esta atada a WinUSB
+python3 tools/fm1_winusb.py --read-crash --save fm1_crash.json
+```
+
+Estado hoy, medido: `--list` encuentra el dispositivo y responde
+
+```
+WinUsb_Initialize failed: the interface is not bound to WinUSB
+```
+
+Eso es lo esperado con `usbaudio` atado, no un error del tool. Antes de atar la interfaz hay que **pedir el cambio**:
+la unidad deja de aparecer como dispositivo de audio/MIDI mientras dure, y se revierte desinstalando el dispositivo y
+volviendo a escanear.
+
+La trama es la misma que ya esta probada de punta a punta (seccion 3): `0x14` con nonce, CRC16, respuesta decodificada
+por `fm1_crash.decode` y guardada con sus papeles por `fm1_crash.as_json`.
