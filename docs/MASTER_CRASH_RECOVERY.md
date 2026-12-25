@@ -606,3 +606,43 @@ dueño), se enciende la macro, se mide y se publica.
 Lo que queda listo y probado en host: el protocolo (`tests/ota_crash_test.c`, cuatro casos), la herramienta
 (`tools/fm1_crash.py`) y su prueba (`tests/fm1_crash_tool_test.py`). Lo que falta para leer la unidad: que la macro
 esté encendida en el firmware grabado y que el puerto MIDI abra, que hoy no abre.
+
+## 18. Recursos (2026-12-25, fase 3): los 17 302 B de "funciones sin dueño" no son basura duplicada
+
+**La premisa que este documento arrastraba.** §7 y §16 de la serie de estabilidad decían que `budget.py` no asigna
+116 funciones (17 302 B) a ningún módulo, y de ahí salía un plan implícito: "recuperar" esos bytes. Eso habría pagado
+`0x14` (+302 B medidos), la fila CAUSE (+4 B) y las migas de pan (158 B) sin tocar una característica.
+
+**La medición, sobre el ELF AC791N del commit `02910623`** (artefacto `ac791n-02910623…`, `llvm-nm`/`llvm-readelf`
+más el desensamblado del propio toolchain):
+
+| comprobación | resultado |
+|---|---|
+| el cajón | 277 funciones, **60 380 B**; 116 de ellas sin dueño, **17 302 B** |
+| de dónde salen esos bytes | `main.c` **22 476 B** (sólo `fm1_main` mide **17 782 B**), `seq.c` 4 596, `perform.c` 3 920, `params.c` 2 746… es código único, no copias |
+| ¿hay código repetido que se pueda plegar? | **no**: 127 978 instrucciones mapeadas a su símbolo y **0 ventanas de 24 instrucciones compartidas entre dos símbolos distintos**. El árbol ya está deduplicado a mano (las 91 instrucciones repetidas que se midieron en diciembre eran grupos de 2–3 instrucciones, ~182 B en total) |
+| ¿plegado por el linker? | imposible: el `ld` del toolchain JieLi **rechaza `--icf`** (`unrecognized option`, ya probado en la etapa 1 de 2026-12-07) |
+
+**Consecuencia, sin adornos.** No hay bytes que "recuperar": el cajón está lleno de código real y el tope
+(60 400) está a 20 B de la medida. Cada módulo está igual:
+
+```
+core + unattributed 60 380 / 60 400    engines 28 266 / 28 300    graph (the pages) 116 998 / 117 000
+graph + sequencer   66 746 / 66 7xx    storage + ota 19 592 / 19 600    ui (the rest) 132 790 / 132 800
+usb + midi           4 142 / 4 204     voice + mod 15 392 / 15 5xx      fx + slicer 26 332
+```
+
+Por eso `0x14` viaja apagado: no es una decisión de prudencia, es que **+302 B no entran en ningún cajón** y mover
+el tope está prohibido por §11 de `AGENTS.md`.
+
+**Las tres únicas formas de ganar margen, con lo que cuesta cada una.**
+
+1. **Escribir más chico lo que ya existe.** `fm1_main` solo mide 17 782 B: partirlo en funciones por página y
+   reemplazar cadenas de comparaciones por tablas es la vía con más bytes por delante, y se mide función por función
+   con `llvm-nm -S` sobre el ELF del runner. Es trabajo de varias sesiones, no de una.
+2. **Sacar una característica.** Prohibido por §15 (doce voces, diez motores, FX y presets no se tocan).
+3. **Un tope más grande.** Prohibido por §11 y por el pedido del propietario de dejar *más* margen, no menos.
+
+Lo que sí queda hecho y probado en esta fase: el protocolo `0x14`, su herramienta y sus dos pruebas, listos para
+encenderse el día que existan esos 302 B; y esta medición, que cierra un pendiente que llevaba tres fases abierto con
+una conclusión negativa y verificable.
