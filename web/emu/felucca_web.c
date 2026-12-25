@@ -58,6 +58,14 @@ static uint32_t fm1_micros(void) { return web_ticks / FM1_TICKS_PER_US; }
 static uint32_t web_half;                /* the half the next render fills */
 #define FM1_AUDIO_HALF 1u
 static uint8_t fm1_audio_pending(void) { return FM1_AUDIO_HALF; }
+/* (2026-12-26) main.c's audio supervisor asks the HAL whether ALNK0 is enabled. The native build of this shim is
+ * NOT compiled with __EMSCRIPTEN__, so that block is live here and the helper must exist: there is no ALNK0 and the
+ * stream is never on, which is the same answer the raw register gives in this build (0x800 clear). The WASM parity
+ * job failed on the missing declaration before this. */
+static int fm1_audio_running(void) { return 0; }
+/* The same supervisor asks for a core reset and the shim has no core: it goes down here with a trap, which is what a
+ * reader of the shim should see, instead of the raw store to 0x10000 the emulator cannot honour. */
+static __attribute__((noreturn)) void fm1_reset_now(void) { __builtin_trap(); }
 static void fm1_audio_ack_aux(uint8_t p) { (void)p; }
 static uint32_t fm1_audio_free_half(void) { return web_half; }
 static void fm1_audio_ack_half(void) {}
