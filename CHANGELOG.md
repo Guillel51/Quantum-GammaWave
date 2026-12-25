@@ -1,3 +1,7 @@
+## v3.5.59 — El cuelgue conserva el número y el PC del incidente que reemplaza: dos hangs seguidos se leen los dos en la consola (prev / prev_pc)
+
+El cuelgue conserva el número y el PC del incidente que reemplaza: dos hangs seguidos se leen los dos en la consola (prev / prev_pc)
+
 ## v3.5.58 — El registro del cuelgue guarda el incidente y las marcas que sobreviven; la espera del flash se mide en ticks y libera 276 B de RAM; el cajón core + unattributed queda en 60 378 de 60 400; y dos núcleos rinden la misma mezcla que uno, probado en muestras
 
 El registro del cuelgue guarda el incidente y las marcas que sobreviven; la espera del flash se mide en ticks y libera 276 B de RAM; el cajón core + unattributed queda en 60 378 de 60 400; y dos núcleos rinden la misma mezcla que uno, probado en muestras
