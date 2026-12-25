@@ -1,3 +1,7 @@
+## v3.5.63 — El registro del cuelgue muestra el incidente anterior en la pagina roja (PV n dir), escrito desde el mismo compare que numera el nuevo; y el test multicore deja de esperar diez minutos por modo
+
+El registro del cuelgue muestra el incidente anterior en la pagina roja (PV n dir), escrito desde el mismo compare que numera el nuevo; y el test multicore deja de esperar diez minutos por modo
+
 ## v3.5.62 — Cierre de las tres fases de estabilidad: el par del incidente anterior no entra en core + unattributed (tres mediciones), se revierte sin publicar sobre un tope; quedan los arreglos de CI, el test multicore y la documentacion medida
 
 Cierre de las tres fases de estabilidad: el par del incidente anterior no entra en core + unattributed (tres mediciones), se revierte sin publicar sobre un tope; quedan los arreglos de CI, el test multicore y la documentacion medida
