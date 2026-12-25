@@ -1065,3 +1065,17 @@ es el build por defecto del release, que presenta consola y audio (249 B). El EL
 esta unidad es ese, y hasta hoy no existe en CI porque el workflow no puede bajar el SDK.
 
 Ver `docs/FM1_USB_CRASH_CAPTURE.md` para la tabla completa por clase de evidencia.
+
+## 19. Fase 1/6 (2026-12-25 noche): el supervisor con estado, y los dos rojos de CI
+
+| Incidente | Causa | Corrección | Host | CI | FM-1 físico |
+|---|---|---|---|---|---|
+| `target cost`: `t5_ms_account` 19 / 5 | el supervisor de audio de v3.5.73 corría dentro del `while` que cuenta milisegundos: 14 instrucciones por vuelta contadas como el reloj | `t5_audio_sup()` `noinline`, una llamada por ms; líneas `t5_ms_account 6` y `t5_audio_sup 0` | n/a (estático) | el job dirigido lo mide | n/a |
+| supervisor que no dispara nunca si el flujo nunca renderizó | `seen && ++still`: con el contador en 0, `seen == 0` y la condición es falsa para siempre | la referencia es el bit de ALNK0: habilitado y sin avanzar 500 ticks (0,5 s) es un cuelgue | `tests/audio_sup_test.c`, 15 316 comprobaciones, 0 fallos | corre en `host tests` | no: TIMER5/ALNK0 de la unidad no se leyeron |
+| `mirror_fetch_test` rojo sólo en un runner con red | el caso negativo dejaba pkgman como última fuente, y ahí instalaba la toolchain real: nada que probar | pin imposible (`JIELI_TOOLCHAIN_SHA256=0…0`): la única salida posible es "nada se descomprimió" | verde | corre en `host tests` | n/a |
+| `voice + mod` 15 420 / 15 400 (−20 B) | `dx_run` y `dx_run_sn` repetían el mismo tope de velocidad que el bloque de llamada puede tomar una vez | el tope se toma en `eng_drum.c`, una vez por golpe; el número final lo da el ELF del runner | n/a | lo mide `target build` | n/a |
+| `0x14` sin respuesta en la unidad | el canal SysEx no contesta **ni `0x12`** hoy, con los dos extremos abiertos | ninguna: es una lectura, y sin respuesta no hay registro. Nada se guardó | `tools/fm1_crash.py` sale con timeout y no escribe archivo | n/a | **medido**: sin respuesta |
+
+**Lo que esta fase no probó.** El soak físico, el DMA/ALNK0 de la unidad y la grabación de un build con `0x14`
+activo (`FELUCCA_OTA_CRASH=1`) siguen pendientes, y son los que faltan para tener la primera captura física del
+registro. La unidad no se grabó.

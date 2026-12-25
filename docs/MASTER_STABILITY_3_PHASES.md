@@ -172,7 +172,8 @@ cuelgue, ni cuántas mitades se pierden de verdad: eso se lee en la unidad.
 |---|---|
 | nodos USB | `USB\VID_1209&PID_0001` (compuesto, OK) y `&MI_00` (MEDIA, `FM-1`, OK): un solo interfaz, sólo MIDI |
 | puertos MIDI | `midiInOpen(0)` y `midiOutOpen(1)` devuelven **0 (NOERROR)**: hoy abren. En §17.1 de `MASTER_CRASH_RECOVERY.md` devolvían 7 (MMSYSERR_NOMEM) |
-| `0x14` | **sin respuesta** (timeout): el firmware grabado es anterior a v3.5.73 o se grabó con `FELUCCA_OTA_CRASH=0`. No se guardó nada; ningún campo se inventó |
+| `0x12` | **sin respuesta** hoy (`ProbeError: no 0x12 answer`), con los dos extremos abiertos y el `midiOut` en 0. En §9.2 del 2026-12-24 contestaba. No es que el firmware no tenga `0x12`: el canal no responde ahora, y no se deduce más que eso |
+| `0x14` | **sin respuesta** (timeout, `tools/fm1_crash.py`): puede ser un firmware anterior a v3.5.73, `FELUCCA_OTA_CRASH=0`, o el mismo silencio de la fila anterior. No se guardó nada; ningún campo se inventó |
 | `--list` de WinUSB | el interfaz **no está ligado a WinUSB** (sigue usbaudio), así que la lectura por WinUSB no está disponible |
 
 El puerto que abre es el cambio de estado que faltaba desde §17.1: la herramienta ya puede hablar con la unidad;
