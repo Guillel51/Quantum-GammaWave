@@ -14,7 +14,7 @@
   ".shstrtab": 126,
   ".strtab": 39621,
   ".symtab": 57056,
-  ".text": 577904,
+  ".text": 578144,
   "NULL": 0
  },
  "symbols": {
@@ -3252,7 +3252,7 @@
   },
   "crash_show": {
    "kind": "FUNC",
-   "size": 1198
+   "size": 1204
   },
   "crid": {
    "kind": "FUNC",
@@ -5256,7 +5256,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 17802
+   "size": 18016
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -5320,7 +5320,7 @@
   },
   "fm1_mc_wait": {
    "kind": "FUNC",
-   "size": 122
+   "size": 132
   },
   "fm1_micros": {
    "kind": "FUNC",
@@ -13124,7 +13124,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "FASE 3/10: fm1_fault_c fija el contador de mascara (+10 B) para que ningun irq_save/irq_restore dentro de la captura ejecute sti; .ram_text y su copia en .boot_blob +12 B cada una y .text +4 B. Medido en el ELF del run d097c698.",
+  "accepted_below_ideal": "0x14 (226 B) y la fila CAUSE (14 B): dos cosas que el propietario pidio, con sus topes declarados; XIP libre 3446 B sobre un piso de 2304",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334
