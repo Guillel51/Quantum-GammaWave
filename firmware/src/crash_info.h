@@ -140,6 +140,26 @@ static uint32_t cr_boot_show(const fm1_crash_t *c, uint32_t seen, uint32_t round
     return rounds < 2u;                              /* two rounds, then straight up: a boot loop is broken */
 }
 
+/* (FASE 2/10 2026-12-25) THE HANG PAGE IS DECIDED LIKE THE FAULT PAGE, AND IT WAS NOT.
+ * main.c's watchdog branch drew the report when two things were true: this reset carries the WDT bit, and
+ * `fm1_crash_log[0].vec == 0xFFFFFFFF`. It never asked whether the record was one this unit wrote, nor whether it
+ * had already been shown. Both holes are real and neither needs a unit to see:
+ *   - a cold `.noinit` reads 0xFFFFFFFF across erased or never-initialised RAM, so the first watchdog reset of a unit
+ *     whose RAM did not survive (boots == 1: no hang record is written at all, by design) would draw a hang page with
+ *     no incident id, no PC and no stage: a screen that says nothing and cannot be believed;
+ *   - the record survives the reset, so a boot loop that keeps ending in a watchdog redrew the same hang at every
+ *     round, and the boot that followed a real fault could show it under a WDT reset of another run.
+ * The four facts that answer it are the same four the fault page uses, plus the reset cause. `seen` is the incident
+ * number the last boot consumed, `rounds` the pages this boot loop has already spent. */
+static uint32_t cr_hang_show(const fm1_crash_t *c, uint32_t seen, uint32_t rounds, uint32_t p3_rst)
+{
+    if (!(p3_rst & CR_RST_WDT)) return 0u;           /* this run did not end in a watchdog */
+    if (c->magic != FM1_CRASH_MAGIC) return 0u;      /* nothing the last run wrote: RAM did not survive */
+    if (c->vec != 0xFFFFFFFFu) return 0u;            /* a fault's record: its own page owns it */
+    if (c->count == seen) return 0u;                 /* this unit already showed this incident */
+    return rounds < 2u;                              /* two rounds, then straight up: a boot loop is broken */
+}
+
 /* (v3.5.18) WHO STOPPED. A watchdog reset says the loop was not kicking, and nothing more: the audio runs in an
  * ISR of its own and keeps rendering blocks whether the main loop moves or not. The loop writes the audio's half
  * count at every iteration and the boot keeps the count found at the reset, so the difference is what the audio did
