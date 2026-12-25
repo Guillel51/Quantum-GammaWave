@@ -1,6 +1,15 @@
-## v3.5.59 — El cuelgue conserva el número y el PC del incidente que reemplaza: dos hangs seguidos se leen los dos en la consola (prev / prev_pc)
+## v3.5.59 — El registro guarda el número y el PC del incidente que reemplaza; medido: NO llega al binario de destino con la consola compilada fuera
 
-El cuelgue conserva el número y el PC del incidente que reemplaza: dos hangs seguidos se leen los dos en la consola (prev / prev_pc)
+`fm1_cr_prev[2]` son dos palabras de `.noinit` que guardan el número y el PC del incidente que el siguiente hang
+reemplaza, escritas antes de la copia en `fm1_crash_log_add`. El guardián vive en `fm1_crash.h` porque
+`crash_record_test` y `crash_report_test` incluyen ese header solos.
+
+**Lo que el ELF de este mismo commit dice, y no es lo que se buscaba.** `llvm-nm` no encuentra `fm1_cr_prev` y
+`strings felucca.bin` no encuentra `prev_pc`: en el build de destino la consola (`console.c`) se compila fuera, ese
+par de palabras no lo lee nadie, y el compilador las borra junto con las dos escrituras. `.noinit` sigue en
+15 636 B y XIP en 580 540 B, igual que antes del cambio. Lo que falta es leerlo desde la **página roja**, que sí se
+compila siempre; esa parte es el pendiente nombrado de la próxima sesión, y hasta entonces esta entrada no promete
+nada en la unidad.
 
 ## v3.5.58 — El registro del cuelgue guarda el incidente y las marcas que sobreviven; la espera del flash se mide en ticks y libera 276 B de RAM; el cajón core + unattributed queda en 60 378 de 60 400; y dos núcleos rinden la misma mezcla que uno, probado en muestras
 

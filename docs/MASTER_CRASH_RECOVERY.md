@@ -397,8 +397,12 @@ consola imprime el par, y el predecesor **no** entra en el registro), `tests/cra
 `tests/crash_report_test.c` verdes. Los dos tests compilan el header suelto, y por eso el arreglo vive ahí, `static`,
 y no en un `.c` que los dejaría sin símbolo.
 
-**Costo.** 8 B de `.noinit` (quedan 52 de 15 696) y unas decenas de bytes de XIP en `graph (the pages)`, que tenía 50
-libres. Nada de eso sale de `proj_slot`.
+**Costo y lo que el ELF dice de él.** 8 B de `.noinit` y una llamada; nada de eso sale de `proj_slot`. Pero
+**medido en el ELF de `130ee5f3` (v3.5.59), el cambio no llega al binario**: `llvm-nm` no lista `fm1_cr_prev` y
+`strings felucca.bin` no encuentra `prev_pc`, y `.noinit` sigue en 15 636 B. La consola (`console.c`) se compila
+fuera del build de destino, así que esas dos palabras no las lee nadie y el compilador borra el array con sus
+escrituras. Es un pendiente, no una entrega: la lectura tiene que ir en la página roja, que sí se compila en el
+destino, y esa página cambia píxeles (rebasa el baseline). Hasta entonces, el estado del artefacto es el de v3.5.58.
 
 ## 15. Pendientes, con la evidencia que falta
 
