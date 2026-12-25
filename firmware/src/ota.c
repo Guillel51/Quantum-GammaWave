@@ -49,6 +49,7 @@ static uint32_t ota_jedec(void);                 /* NOR id from the SPI driver (
 static int ota_rawread(uint32_t off, void *p, uint32_t n);   /* raw NOR read, no XIP mapping */
 static void ota_qry_ident(void);
 static void ota_qry_read(void);
+static void ota_qry_crash(void);        /* (FASE 1/3) 0x14: the .noinit record, read-only */
 #endif
 
 static uint32_t ota_rd16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
@@ -185,6 +186,8 @@ static void ota_service(void)
         ota_qry_ident();
     else if (ota_dec[2] == 0x13 && d == 20u)
         ota_qry_read();
+    else if (ota_dec[2] == 0x14 && d == 14u)
+        ota_qry_crash();                             /* (FASE 1/3) the record of .noinit, read-only */
 #endif
 }
 
@@ -598,6 +601,44 @@ static void ota_qry_read(void)
             ota_rbuf[6 + i] = h[i];
     }
     (void)ota_send_big(0x13, ota_rbuf + 6, st ? 14u : 14u + len, ota_rbuf, ota_rwire);
+}
+
+/* ---- 0x14 (FASE 1/3 2026-12-25): THE CRASH RECORD OF `.noinit`, READ OVER THE SAME SysEx CHANNEL. ----
+ * The record of the last crash or hang lives in RAM and until now only the red page could show it: no COM port, no
+ * console, no way to take it off the unit. This is a read of RAM and nothing else: no flash call, no erase, no
+ * program, no session token, no state change. A unit that has never crashed answers status 1 rather than zeros, so
+ * "no record" can never be read as a record of zeroes.
+ *
+ * 0x14 body: ver(1) nonce(4) crc16(2)                        -> ver(1) status(1) nonce(4) record(92) crc16(2)
+ * The nonce comes back as sent: a reply that arrives late is not this request's, and a replayed one carries the old
+ * nonce. Status: 0 ok, 1 no record (the RAM did not survive or nothing was written), 7 malformed request.
+ * The copy is the firmware's (`OTA_CRASH_COPY`, felucca.c), because the record's type and its window are its
+ * business; a host build that does not define it answers 1 instead of inventing 92 bytes. */
+#ifndef OTA_CRASH_COPY
+static int ota_crash_copy(uint8_t *dst) { (void)dst; return 0; }
+#endif
+static void ota_qry_crash(void)
+{
+    uint8_t *b = ota_rbuf + 6;
+    uint32_t n, st = 0;
+    if (ota_dec[6] != OTA_QRY_VER || ota_crc16(ota_dec + 6, 5, 0) != ota_rd16(ota_dec + 11))
+        st = 7;
+    b[0] = OTA_QRY_VER;
+    b[1] = (uint8_t)st;
+    if (st)
+        ota_wr32(b + 2, 0);
+    else {
+        ota_wr32(b + 2, ota_rd32(ota_dec + 7));      /* the nonce, echoed */
+        n = (uint32_t)ota_crash_copy(b + 6);
+        if (!n) {
+            b[1] = 1;                                /* no record: not a record of zeroes */
+            n = 0;
+        }
+    }
+    if (st)
+        n = 0;
+    ota_wr16(b + 6 + n, ota_crc16(b, 6 + n, 0));
+    (void)ota_send_big(0x14, b, 8u + n, ota_rbuf, ota_rwire);
 }
 #endif /* !FELUCCA_LOADER */
 

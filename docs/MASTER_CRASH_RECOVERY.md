@@ -518,3 +518,72 @@ que el runner publica (`19894576`, §10); las líneas de la unidad, de la unidad
 → `P25Q80H` 1 MiB, 601 s de vigilancia MIDI sin reinicios); las del audio de dos núcleos, de dos procesos en este host
 (§12: `CB6DABB6` / 18 635 con una y con dos partes de núcleo 1). Lo que no tiene número es porque no se puede medir
 sin la unidad: ticks del AC791N por bloque, DMA, y la tasa de reinicios bajo carga.
+
+## 17. Fase 1/3 (2026-12-25, tarde): el registro sale de la unidad por el canal que ya funciona
+
+### 17.1 La unidad, mirada otra vez (clase [UNIT], sólo lo que Windows y winmm dicen)
+
+| qué | resultado de hoy |
+|---|---|
+| nodo USB | `USB\VID_1209&PID_0001&MI_00`, clase MEDIA, nombre `FM-1`, estado **OK** (un solo interfaz) |
+| nodos viejos | `PID_0002` (`FM-1 Update`) y una segunda instancia `PID_0001` con estado `Unknown`: fantasmas de sesiones anteriores, no dispositivos presentes |
+| puertos COM | `Get-CimInstance Win32_SerialPort` vacío y `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM` **no existe**: no hay ni un puerto serie en esta máquina |
+| MIDI | `midiInGetNumDevs() = 1` (`Felucca`), `midiOutGetNumDevs() = 2` (`Microsoft GS Wavetable Synth`, `Felucca`) |
+| abrir el puerto | `midiInOpen(0)` y `midiOutOpen(1)` devuelven **7 (MMSYSERR_NOMEM)** en todos los modos de callback; el sintetizador interno abre con 0, así que winmm funciona y el que no abre es el dispositivo FM-1 |
+
+Eso es un **cambio de estado** respecto de §9.2, donde el enlace MIDI se abrió y la unidad contestó `0x11` y `0x12`.
+Hoy la unidad enumera y Windows la ve, pero sus dos puertos MIDI no se pueden abrir. No se deduce de esto ningún
+estado interno del aparato: es lo que dijo Windows. Lo que sigue siendo cierto: **no hay COM, y el registro de
+`.noinit` no se puede volcar por consola en esta unidad**.
+
+### 17.2 Por qué la consola CDC no se enumera (leído en el código, no adivinado)
+
+`usb.c` decide la clase compuesta **al enumerar**: `usb_cdc_on = FELUCCA_CDC_DEFAULT != 0` y
+`AUD_IF = usb_cdc_on ? AUD_IF_CDC : 0`. `FELUCCA_CDC_DEFAULT` vale **1** salvo que el build lo apague, y
+`menu_items.c` lo reescribe una vez al arrancar:
+`usb_cdc_switch(FELUCCA_CDC_DEFAULT && !(ui_prefs & PREF_SERIAL_OFF))`.
+
+La unidad enumera con **un solo interfaz**, o sea que en el momento de enumerar `usb_cdc_on` era 0. Hay dos causas y
+las dos son de estado, no de firmware: el build que corre se grabó con `FELUCCA_CDC_DEFAULT=0`, o la preferencia
+`PREF_SERIAL_OFF` está puesta desde el menú. La segunda se puede probar **sin grabar nada**: apagar ese ajuste hace
+que `usb_cdc_switch` re-enumere y el puerto aparece. Queda como la comprobación de la próxima sesión con la unidad.
+
+### 17.3 Lo que sí se puede leer sin COM y sin flash: `0x14`
+
+El canal SysEx del updater ya contestaba `0x11` (identidad) y `0x12` (id y geometría del NOR). `0x13` no contestó en
+§9.2. Lo que faltaba era una lectura del **registro de crash de la RAM**, que es donde vive la captura del cuelgue.
+Implementado en `firmware/src/ota.c` y `firmware/src/felucca.c`:
+
+| elemento | detalle |
+|---|---|
+| trama | `F0 pack7(00 59 14 len body chk) F7`, la misma del resto del canal |
+| cuerpo enviado | `ver(1) nonce(4) crc16(2)` (14 bytes decodificados, igual que `0x12`) |
+| cuerpo de la respuesta | `ver(1) status(1) nonce(4) registro(96) crc16(2)` |
+| status | 0 ok, 1 sin registro (magic distinto: nunca 96 bytes de ceros), 7 petición mal formada |
+| nonce | se devuelve tal cual: una respuesta vieja o repetida no pasa |
+| efecto en la unidad | ninguno: copia el struct de `.noinit` y responde. **No** abre sesión, no lee flash, no borra, no escribe |
+| firmware que lo tiene | v3.5.71 y posteriores; uno anterior no contesta nada y la herramienta lo dice |
+
+Clase de la prueba: **host x86-64**, no AC791N ni unidad. `tests/ota_crash_test.c` incluye el `ota.c` real con un NOR
+falso cuyos ganchos de flash, commit y pantalla **hacen fallar la prueba si se llaman** (así se demuestra que `0x14`
+es una lectura), y comprueba los cuatro casos: respuesta completa y CRC correcto, CRC de petición malo → 7, sin
+registro → 1, trama de otro largo → sin respuesta. `tests/fm1_crash_tool_test.py` prueba la otra mitad,
+`tools/fm1_crash.py`: los 24 words al campo que les toca, el nombre del reset igual que `cr_reset_name()`, CRC y
+nonce ajenos rechazados.
+
+### 17.4 La herramienta
+
+`python3 tools/fm1_crash.py` abre el puerto `Felucca`, manda `0x14` con un nonce nuevo, verifica el checksum de la
+trama, el CRC del cuerpo y el nonce, imprime los campos y guarda `fm1_crash.json`. `--save` elige el archivo. Con una
+unidad que no tenga `0x14` sale con `0x14: timeout: no 0x14 answer` y **no guarda nada**: no hay valores inventados.
+
+### 17.5 Lo que esta fase NO hizo, con nombre
+
+1. **No se leyó la unidad**: el puerto MIDI no abre (7) y no hay COM. Ningún campo de esta fase viene del aparato.
+2. **DMA/ALNK0** sigue siendo el hueco de §15: sus mitades se cuentan en la ISR, y una ISR que no corre no se puede
+   ver desde el host. La marca que no dependa de ella (progreso escrito desde el bucle contra las mitades de la ISR)
+   queda diseñada y no medida.
+3. **T4 contra otro reloj**: no hay en el registro una palabra que diga si TIMER4 seguía avanzando. Meterla pide
+   bytes en `core + unattributed` (22 libres) y la fila en `graph (the pages)` (2 libres); es la fase siguiente.
+4. **El prejuicio de §17.2 queda por comprobar en la unidad**: apagar USB SERIAL en el menú si está puesto, o
+   grabar un build con `FELUCCA_CDC_DEFAULT=1` (eso es del propietario: aquí no se graba nada).
