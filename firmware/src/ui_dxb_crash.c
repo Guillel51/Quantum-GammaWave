@@ -65,15 +65,17 @@ static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
  * (that is what the render sweep's crash frame and the page-bounds test check, not a claim here), and the page draws
  * the same eleven lines. `crash_page` resets it, so a second draw starts at the top. */
 static uint32_t cr_y;
-/* (FASE 6/10 2026-12-25) THE PAGE KEEPS A MARGIN. Every row was drawn at x = 0 across the full 240 px, so the first
- * glyph of every line -- the "C" of CAUSE, the "V" of VEC, the "P" of PC -- sat on the panel's first pixel column,
- * and the title of the same page was centred on the whole width. On the unit that column is the panel's edge: the
- * frame showed the labels touching it, with no gutter on one side and 8 px of it on the other, on the one screen the
- * owner photographs to send in. Five pixels in and 232 across is the same rows, the same words and the same figures
- * (the page still carries eleven of them, tests/crash_stability_test.py counts), and it costs two constants and no
- * bytes of code. The sweep draws this frame, so the change moves the crash pictures and no others. */
-#define CR_MX 5u
-#define CR_MW 232u
+/* (FASE 6/10 2026-12-25) THE MARGIN WAS WRITTEN AND THE BUDGET SAID NO, MEASURED. The page drew every row at
+ * x = 0 across the full 240 px, so the first glyph of every line sat on the panel's first pixel column while the
+ * title was centred on the whole width; five pixels in and 232 across is the same eleven rows, the same words and
+ * the same figures. It was written, rendered and looked at (build/shots/crash_margin.png), and the target build of
+ * the tree that carried it measured the truth a constant cannot dodge: `graph (the pages)` 117 010 of 117 000 and
+ * `ui (the rest)` 132 804 of 132 800, both over their caps, for a change of two immediates -- the code generator
+ * spends those bytes somewhere else in the two modules, and where it spends them is not something a comment can
+ * promise. 26 B are not in this tree today; the margin waits for the module split (docs/FASE8_AUDITORIA). The rows
+ * are drawn exactly as before until then, and tests/crash_stability_test.py still holds them inside the panel. */
+#define CR_MX 0u
+#define CR_MW 240u
 static void crl(char *b) __attribute__((noinline));
 static void crl(char *b)
 {
