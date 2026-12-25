@@ -1,6 +1,8 @@
-## v3.5.66 — Crashes: the boot's watchdog page is decided like the fault page now (magic, vector, incident number, rounds) instead of the vector alone, so a cold .noinit no longer draws a hang that never happened and a boot loop no longer redraws the same one.
+## v3.5.66 — La pagina de cuelgue del arranque: el defecto queda diagnosticado y medido, y el cambio se revierte porque no entra en los topes
 
-Crashes: the boot's watchdog page is decided like the fault page now (magic, vector, incident number, rounds) instead of the vector alone, so a cold .noinit no longer draws a hang that never happened and a boot loop no longer redraws the same one.
+El arranque dibujaba la pagina de cuelgue con dos solas condiciones: el reset lleva el bit de vigilante y `fm1_crash_log[0].vec` vale `0xFFFFFFFF`. Nunca preguntaba si el registro era de esta unidad ni si ya se habia mostrado. De ahi salen dos casos reales: un `.noinit` frio lee `0xFFFFFFFF` (RAM borrada) y dibuja un cuelgue que no ocurrio, sin ID, sin PC y sin etapa; y como el registro sobrevive al reset, un ciclo de arranque que termina siempre en vigilante redibuja el mismo cuelgue en cada vuelta.
+
+Se implemento `cr_page_show()` (una sola decision para las dos paginas, con el vector como constante) y `cr_hang_show()`, con ocho casos de prueba en host. **El build dirigido al AC791N lo rechazo dos veces**: `core + unattributed` 60 414 y despues 60 436 sobre un tope de 60 400, y `graph (the pages)` 117 012 sobre 117 000 (runs 1b1ad288 y af52d259). Los dos modulos estaban exactamente en su tope antes del cambio, con cero bytes libres, y esta fase no mueve topes. El cambio se revierte entero: el firmware de v3.5.66 es el de v3.5.65 y el defecto pasa a pendiente con su costo medido, documentado en `docs/MASTER_CRASH_RECOVERY.md` §15bis.
 
 ## v3.5.65 — Audio: mute is a level in the mixer now, through the ramp it already had (17 842 -> 10 549 with five parts muted); the ladder from one to six tracks is measured in samples (17 851 of 32 767, 54.5 % of full scale, no voice left after a note off, no click on a preset change under load).
 

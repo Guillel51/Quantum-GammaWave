@@ -369,34 +369,22 @@ static void fm1_main(void)
      * marks describe how that run ended. */
     if (fm1_crash.magic == FM1_CRASH_MAGIC)
         fm1_crash.nested |= cr_marks;
-    /* (FASE 2/10 2026-12-25) ONE PAGE, ONE CALL SITE, AND THE HANG ASKS THE SAME FOUR QUESTIONS THE FAULT DOES. This
-     * branch used to test `p3_rst & WDT` and `fm1_crash_log[0].vec == 0xFFFFFFFF` and nothing else, so a cold .noinit
-     * (0xFFFFFFFF across RAM that did not survive) drew a hang page with no incident, and a boot loop that kept ending
-     * in a watchdog redrew the same one. cr_hang_show() (crash_info.h) asks the magic, the vector, the incident number
-     * and the boot loop's rounds; the two `crash_show` + `crash_hold` copies are one now, which is also why this fits in
-     * a module that has no bytes to spare. A watchdog reset without a hang record still falls through to the fault
-     * page exactly as before: the guard is the same `else`, not a new condition.
-     *
-     * (FASE 1 2026-12-22, kept here because it is why this runs at all) A FAULT'S OWN PAGE IS SHOWN AGAIN BY THE BOOT
-     * THAT FOLLOWS IT. The page lives 3.5 s and ends in a reset, and it was the only place a fault record was ever
-     * shown: a page drawn with the panel off (MENU > SCREEN OFF: the wake is one register write, but the backlight is
-     * not up in the first frame), a photo taken late, a second fault during the hold, or a unit that lost power had no
-     * second chance at it -- the owner saw a reboot and nothing else. The record is in .noinit and this boot has not
-     * seen its count yet (boot_leds, below, consumes it), so the same page runs once, with the same incident id. */
-    {
-        /* Which record this boot stands behind: the hang one after a watchdog, the fault one otherwise. The old code
-         * tested the vector of `fm1_crash_log[0]` after a watchdog and, when it did not read `0xFFFFFFFF`, fell through
-         * to the fault page with a record from ANOTHER run. Both of those are the phantom this closes: on a watchdog
-         * reset the record in RAM is the hang record this boot just wrote (boots > 1), or nothing at all (boots == 1,
-         * RAM did not survive, and cr_hang_show answers 0 on the magic). There is no third case to fall through to. */
-        const fm1_crash_t *rep = (fm1_boot.p3_rst & CR_RST_WDT)
-            ? (cr_hang_show(&fm1_crash_log[0], crash_seen, crash_rounds) ? &fm1_crash_log[0] : (const fm1_crash_t *)0)
-            : (cr_boot_show(&fm1_crash, crash_seen, crash_rounds) ? &fm1_crash : (const fm1_crash_t *)0);
-        if (rep) {
+    if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) {
+        if (crash_rounds < 2u) {                  /* the same guard the fault page uses, for the same reason */
             crash_rounds++;
-            crash_show(rep);
+            crash_show(&fm1_crash_log[0]);
             crash_hold(2800u);
         }
+    } else if (cr_boot_show(&fm1_crash, crash_seen, crash_rounds)) {
+        /* (FASE 1 2026-12-22) A FAULT'S OWN PAGE IS SHOWN AGAIN BY THE BOOT THAT FOLLOWS IT. The page lives 3.5 s and
+         * ends in a reset, and it was the only place a fault record was ever shown: a page drawn with the panel off
+         * (MENU > SCREEN OFF: the wake is one register write, but the backlight is not up in the first frame), a photo
+         * taken late, a second fault during the hold, or a unit that lost power had no second chance at it -- the owner
+         * saw a reboot and nothing else. The record is in .noinit and this boot has not seen its count yet
+         * (boot_leds, below, consumes it), so the same page, once, with the same incident id. `early` still skips it:
+         * a boot loop cannot spend five seconds a round here. */
+        crash_show(&fm1_crash);
+        crash_hold(2800u);
     }
     splash_step();
     felucca_init();

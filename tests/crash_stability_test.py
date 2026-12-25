@@ -347,24 +347,8 @@ def main():
     if "cr_boot_show(&fm1_crash" not in main_c:
         print("crash stability: main.c does not ask cr_boot_show for the report")
         bad += 1
-    # (FASE 2/10 2026-12-25) the `rounds < 2` test left main.c for the two pure decision functions, which is where
-    # tests/crash_record_test.c can run it; what main.c must still do is count the rounds and reset them once the UI is
-    # up. And the hang page must ask cr_hang_show(): the old test read `fm1_crash_log[0].vec == 0xFFFFFFFF` with no
-    # magic and no incident number, so a cold .noinit drew a hang page for an incident that never happened.
-    if "crash_rounds++" not in main_c or "crash_rounds = 0u" not in main_c:
+    if "crash_rounds < 2u" not in main_c or "crash_rounds = 0u" not in main_c:
         print("crash stability: the boot-loop guard is gone from main.c")
-        bad += 1
-    if "cr_hang_show(&fm1_crash_log[0], crash_seen, crash_rounds)" not in main_c:
-        print("crash stability: the hang page is not decided by cr_hang_show()")
-        bad += 1
-    if "(fm1_boot.p3_rst & CR_RST_WDT)" not in main_c:
-        print("crash stability: nothing tests the reset cause before choosing the page")
-        bad += 1
-    if "fm1_crash_log[0].vec == 0xFFFFFFFFu" in main_c:
-        print("crash stability: the hang page tests the vector alone again (no magic, no incident number)")
-        bad += 1
-    if "static uint32_t cr_hang_show(" not in read("firmware/src/crash_info.h"):
-        print("crash stability: crash_info.h has no cr_hang_show()")
         bad += 1
     # 3. el bloque de RAM limpia `nested` ANTES de escribir el magic: una captura cortada no puede leerse como completa.
     stub = irq[irq.find("FM1_RAMFAULT void fm1_fault_c"):]

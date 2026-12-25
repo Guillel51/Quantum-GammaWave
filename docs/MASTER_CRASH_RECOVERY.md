@@ -442,7 +442,7 @@ sabe. **Core bloqueado no está en el registro**: el barrido de núcleo 1 vive e
 a mano; meterlo en el registro pide un bit (bit 6 de `nested`, libre) más la fila que lo diga, y eso son unas decenas
 de bytes en `graph (the pages)`, que es el cajón que acaba de pagar la fila `PV`. Queda nombrado, no hecho.
 
-## 15bis. Fase 2/10 (2026-12-25): la página de cuelgue, decidida como la de fallo
+## 15bis. Fase 2/10 (2026-12-25): la página de cuelgue, diagnosticada y medida, y por qué no entra
 
 **El defecto.** El arranque dibujaba la página de cuelgue con dos solas condiciones (`main.c`):
 
@@ -453,36 +453,34 @@ if ((fm1_boot.p3_rst & CR_RST_WDT) && fm1_crash_log[0].vec == 0xFFFFFFFFu) { ...
 No preguntaba si el registro era de esta unidad ni si ya se había mostrado. Dos casos reales salen de ahí, y ninguno
 necesita la unidad para verse:
 
-1. **`.noinit` frío lee `0xFFFFFFFF`.** Es lo que devuelve RAM borrada o nunca inicializada, y es exactamente el valor
-testigo de un cuelgue. Un run cuya RAM no sobrevivió no escribe registro de cuelgue a propósito (`felucca_dbg.boots >
-1u`, para no inventar un cuelgue en un encendido), pero la página se dibujaba igual: sin ID de incidente, sin PC, sin
-etapa. Una pantalla que no se puede creer.
-2. **El registro sobrevive al reset**, así que un ciclo de arranque que termina siempre en vigilante redibujaba el mismo
-cuelgue en cada vuelta, y un reset por vigilante podía mostrar el registro de un fallo de otro run.
+1. **`.noinit` frío lee `0xFFFFFFFF`.** Es lo que devuelve RAM borrada, y es justo el valor testigo de un cuelgue. Un
+run cuya RAM no sobrevivió no escribe registro de cuelgue a propósito (`felucca_dbg.boots > 1u`), pero la página se
+dibujaba igual: sin ID de incidente, sin PC y sin etapa.
+2. **El registro sobrevive al reset**, así que un ciclo de arranque que termina siempre en vigilante redibuja el mismo
+cuelgue en cada vuelta, y un reset por vigilante puede caer a la página de fallo con un registro de otro run.
 
-**La corrección.** `cr_hang_show(c, seen, rounds, p3_rst)` en `firmware/src/crash_info.h`: pura, sin registros ni estado,
-así que el host la ejecuta. Cuatro hechos, los mismos que la página de fallo: el reset es de vigilante, el `magic` es el
-nuestro, el `vec` es el del cuelgue, y el número de incidente no se consumió. Más la guarda de rondas del ciclo de
-arranque, que ahora vive en las dos funciones puras y no en `main.c`.
+**Lo que se implementó y midió.** `cr_page_show(c, seen, rounds, hang)` en `crash_info.h`: una sola decisión para las
+dos páginas, con el vector como constante (un cuelgue es un fallo y un fallo no es un cuelgue), más la guarda de
+rondas del ciclo de arranque; y `cr_hang_show()` como su envoltorio. `main.c` quedó con un solo punto de llamada a
+`crash_show` + `crash_hold` en vez de dos copias. Ocho casos nuevos en `tests/crash_record_test.c` (host x86-64) y la
+sujeción en `tests/crash_stability_test.py`. Las dos pruebas pasan en host.
 
-`main.c` quedó con **un solo punto de llamada** a `crash_show` + `crash_hold` en vez de dos copias, que es lo que
-permite añadir las dos comparaciones en un módulo sin bytes libres. Un reset por vigilante sin registro de cuelgue
-sigue cayendo a la página de fallo con el mismo `else` de antes: no se agregó una condición, se reemplazó una incompleta.
+**Por qué no está en el firmware.** El build dirigido al AC791N lo rechazó dos veces, con los números del gate:
 
-**Pruebas.** `tests/crash_record_test.c` (host x86-64) suma `test_hang_show()`, ocho casos: `.noinit` frío con
-`0xFFFFFFFF` no dibuja nada; un cuelgue real se muestra una vez; el mismo número no se repite; el ciclo de arranque se
-corta en dos rondas y conserva el registro; un registro de cuelgue no se muestra tras un reset suave ni tras un
-encendido; un registro de fallo no es la página de cuelgue; y las dos páginas no reclaman el mismo registro.
-`tests/crash_stability_test.py` sujeta la llamada y falla si `main.c` vuelve a mirar el `vec` solo.
+| intento | `core + unattributed` | `graph (the pages)` | resultado |
+|---|---|---|---|
+| dos copias de la condición (run `1b1ad288`) | 60 414 / 60 400 (+14) | 117 012 / 117 000 (+12) | rojo |
+| una función y un punto de llamada (run `af52d259`) | 60 436 / 60 400 (+36) | 117 012 / 117 000 (+12) | rojo |
 
-**Evidencia ejecutada:** `crash_record: ok` y `crash_stability: ok` en host x86-64 (Windows, clang 23). El build
-dirigido al AC791N y la unidad física no se tocaron en esta fase.
+Los dos módulos estaban **exactamente** en su tope antes del cambio: cero bytes libres. Esta fase no mueve topes, y el
+segundo intento, escrito para ahorrar, costó más: el envoltorio con el flag constante no se plegó. El cambio se
+revirtió entero; el firmware de v3.5.66 es el de v3.5.65.
 
-**Pendiente, con su número.** La ventana entre `fm1_crash.magic = ...` y `fm1_crash.count = ...` en `fm1_fault_c` son
-dos instrucciones. Un reset exactamente ahí deja `magic` válido con el `count` anterior, ya consumido, y la página no se
-dibuja. Cerrarlo pide un byte de `.noinit` que marque "captura iniciada / captura terminada" (hay 52 libres) y dos
-stores en el bloque de RAM; no se hizo en esta fase porque el caso es de dos instrucciones y el byte necesita su propio
-presupuesto medido en el build dirigido.
+**Pendiente, con la acción concreta.** Antes de reintentar la corrección hay que liberar unos 40 B de
+`core + unattributed` y 12 B de `graph (the pages)` con una optimización real de esos dos módulos, o encontrar la forma
+de que las dos comparaciones nuevas no cuesten código (por ejemplo, hacer que el registro de cuelgue lleve siempre el
+mismo bit que el de fallo y que la página lo distinga por el `vec` que ya lee, sin una condición nueva). Sin esa
+medición, la página de cuelgue sigue con el hueco descrito arriba.
 
 ## 16. Pendientes, con la evidencia que falta
 
