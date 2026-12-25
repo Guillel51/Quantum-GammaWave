@@ -213,6 +213,24 @@ static void rules_cover(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 static void hk_run(uint32_t x, uint32_t y, uint32_t r0, uint32_t r1);   /* (v1.5.15) below, after the canvas: */
 static void hk_blit_band(uint32_t x, uint32_t y);                       /* gfx.c calls them through the hooks */
 #define GFX_HOOK_TEXT(x0, y0, x1, y1, s, flags) hk_text(x0, y0, x1, y1, s, flags)
+/* (FASE 10d 2026-12-25) THE PIXEL BY PIXEL DRAWS, WHICH THE LINT COULD NOT SEE. hk_fill and hk_blit_at mark what the
+ * canvas lands in one go; an arc (ui_graph.c knob_arc), a waveform (gfx.c gw_plot, through cv_pset) or any line wrote
+ * cv_px directly, so a label a ring or a trace drew over was never a finding. hk_dot counts, per text box still waiting
+ * for its blit, how many pixels landed inside its ink box after it was drawn: eight or more is a strike through the
+ * text, fewer is an antialiased edge grazing it. The boxes are the ones this canvas has drawn and not yet blitted, so
+ * "after" is the real order on the panel. */
+static uint16_t pend_dots[256];
+static uint32_t n_dot_find;      /* (FASE 10d) the strikes this eye saw: the self-test below counts on its own */
+static void hk_dot(int32_t x, int32_t y)
+{
+    uint32_t i;
+    for (i = 0; i < npend && i < 256u; i++) {
+        const rbox_t *b = &pend[i];
+        if (x >= b->x0 && x < b->x1 && y >= b->y0 && y < b->y1)
+            pend_dots[i]++;
+    }
+}
+#define GFX_HOOK_DOT(x, y) hk_dot(x, (y) + cv_oy)   /* (the canvas y, back to the panel row: the same frame as hk_text) */
 #define GFX_HOOK_BLIT(x, y, r0) hk_blit(x, y, r0, cv_w, cv_h)
 #define GFX_HOOK_BLIT_ROWS(x, y, r0, r1) hk_run((x), (y), (r0), (r1))   /* (v1.5.15) a run of rows */
 #define GFX_HOOK_BLIT_BAND(x, y) hk_blit_band((x), (y))
@@ -549,6 +567,10 @@ static void hk_blit_at(uint32_t x, uint32_t y, uint32_t r0, uint32_t w, uint32_t
         blit_px += (uint64_t)w * (h > r0 ? h - r0 : 0u);
     for (i = 0; i < npend; i++) {
         rbox_t b = pend[i];
+        if (pend_dots[i] >= 8u && !(b.flags & 48u)) {  /* (FASE 10d) an arc, a trace or a dot struck through it */
+            n_dot_find++;
+            finding("struck through by a later draw", &b, 0);
+        }
         if (b.y1 <= (int32_t)r0) continue;           /* rows not blitted */
         if (b.y0 < (int32_t)r0) b.flags |= 2u;
         b.x0 += (int16_t)x; b.x1 += (int16_t)x; b.y0 += (int16_t)y; b.y1 += (int16_t)y;
@@ -558,6 +580,8 @@ static void hk_blit_at(uint32_t x, uint32_t y, uint32_t r0, uint32_t w, uint32_t
     rules_cover((int32_t)x, (int32_t)(y + r0), (int32_t)(x + w), (int32_t)(y + h));
     for (i = 0; i < k && nscr < 1200u; i++)
         scr[nscr++] = pend[i];
+    for (i = 0; i < 256u; i++)
+        pend_dots[i] = 0;
     npend = 0;
 }
 static void hk_blit(uint32_t x, uint32_t y, uint32_t r0, uint32_t w, uint32_t h)
@@ -5237,6 +5261,39 @@ int main(int argc, char **argv)
         if (nfind < 5u || !nspill) { fprintf(stderr, "ui_render: the lint missed its self-test (%u)\n", nfind); return 1; }
         fprintf(rep, "(self-test: %u findings above are expected)\n\n", nfind);
         nfind = 0;
+    }
+    {   /* (FASE 10d 2026-12-25) THE NEW EYE'S OWN SELF-TEST: a word and, drawn AFTER it, a plain line across its
+         * ink. cv_line puts its pixels down one at a time (cv_pset), the path an arc, a waveform and a trace take;
+         * if hk_dot does not count them the lint is blind again and this case says so. */
+        cv_begin(80, 16, T_BG);
+        cv_text(4, 2, &AF_S, "TRACE", T_TEXT);
+        cv_line(0, 7, 78, 7, T_ACCENT);
+        cv_blit(8, 112);
+        lint();
+        if (n_dot_find < 1u) {
+            fprintf(stderr, "ui_render: the dot check missed its self-test (the eye saw %u strikes)\n", n_dot_find);
+            return 1;
+        }
+        n_dot_find = 0;
+        fprintf(rep, "(self-test: the dot check struck 'TRACE' with the line drawn after it, as it must)\n\n");
+        nfind = 0;
+        nscr = npend = 0;
+    }
+    {   /* (FASE 10d) AND THE ARC PATH: knob_arc (ui_graph.c) stores into cv_px itself, not through cv_pset, so a ring
+         * is the one drawing a hook on cv_pset alone would still miss. A knob over a word must be a strike. */
+        cv_begin(60, 40, T_BG);
+        cv_text(2, 2, &AF_S, "MMMMMMM", T_TEXT);
+        knob(0, 0, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, 64, 0, 127, T_ACCENT);
+        cv_blit(8, 112);
+        lint();
+        if (n_dot_find < 1u) {
+            fprintf(stderr, "ui_render: the arc check missed its self-test (the eye saw %u strikes)\n", n_dot_find);
+            return 1;
+        }
+        fprintf(rep, "(self-test: the arc check struck 'MMMMMMM' with the ring drawn after it, as it must)\n\n");
+        n_dot_find = 0;
+        nfind = 0;
+        nscr = npend = 0;
     }
     for (p = 0; p < NPALETTES; p++)
         for (s = 0; s < S_COUNT; s++) {

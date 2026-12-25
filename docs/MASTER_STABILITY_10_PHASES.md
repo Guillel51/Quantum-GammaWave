@@ -108,3 +108,30 @@ esta máquina**.
    página roja (26 B medidos).
 3. **Camina la página 2 del crash en el barrido de píxeles**: hoy es la única pantalla de diagnóstico sin cobertura.
 4. **Validación física**, que es del propietario y no se puede simular: soak prolongado en la unidad.
+
+## 8. Fase 10d (2026-12-25): el lint ve los trazos, y no encuentra ninguno
+
+**El punto ciego.** El lint del barrido marcaba lo que el canvas dibuja de una vez —`hk_fill`, `hk_blit`,
+`hk_rule`, `hk_cell`— y **nunca** los píxeles sueltos: `cv_pset` (líneas, trazos, ondas) y el almacén directo de
+`knob_arc` (los anillos). Un texto que un arco, una traza o una barra pintada después atravesaba no era un hallazgo.
+
+**El ojo nuevo.** `GFX_HOOK_DOT(x, y)` en `gfx.c`, que llama `cv_pset` y el bucle de `knob_arc`; en el firmware
+expande a `((void)0)` (misma rama `#ifndef`, 0 B: **no medido por el linker todavía**). En `tests/ui_render.c`,
+`hk_dot` cuenta, por caja de texto que aún espera su blit, cuántos píxeles cayeron dentro; 8 o más son un tachado.
+
+**Las guardas, probadas por mutación.**
+- Autoprueba 1: un texto y una `cv_line` dibujada después → el ojo la marca (`(self-test: the dot check struck
+  'TRACE' ...)`).
+- Autoprueba 2: un texto y un `knob()` (ruta `knob_arc`, que no pasa por `cv_pset`) → también.
+- Mutante (`pend_dots[i] >= 9999u`): el binario sale 1 con `the dot check missed its self-test (the eye saw 0
+  strikes)`. La guarda no es decorativa.
+
+**La medida, host x86.** Barrido completo: **233 pantallas × 27 paletas**, `exit 0`, **0 tachados** en el
+visualizador y en las diez páginas de motor; las 6 líneas `LINT` que quedan son las autopruebas del propio lint.
+Alineación: 4 501 633 medidas de 71 lugares, 0 fuera por 1 px. Los dos nombres que dio la primera pasada
+(`comp_echo` 'REPEATS, EACH SOFTER' y `monitor` '0 / 12V POOL 0/16') eran **falsos positivos de la primera
+versión del ojo**, que comparaba el píxel en coordenadas de canvas contra cajas en coordenadas de panel (14 px de
+diferencia, `cv_oy`); corregido el desfase, desaparecen. Las capturas de esas dos pantallas y de las diez de motor
+se miraron una por una: el texto está limpio.
+
+**Clase de evidencia.** HOST x86, harness del barrido. Ni AC791N, ni WASM, ni emulador, ni unidad física.

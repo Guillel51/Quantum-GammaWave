@@ -51,6 +51,13 @@ typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #ifndef GFX_HOOK_TEXT
 #define GFX_HOOKS 0                     /* (the firmware: what only the hooks read is not even computed) */
 #define GFX_HOOK_TEXT(x0, y0, x1, y1, s, flags) ((void)0)   /* an ink box; flags 1 ellipsised, 2 cut, 4 icon, 8 free text, 32 in a scrolled view */
+#ifndef GFX_HOOK_DOT                              /* (FASE 10d 2026-12-25) ONE PIXEL THE CANVAS PUTS DOWN: a line, an
+                                                  * arc, a plot. The lint saw fills, blits and rules -- everything the
+                                                  * canvas lands in one go -- and never the pixel by pixel draws, so a
+                                                  * text an arc or a waveform drew over was invisible to it. The
+                                                  * firmware's macro is nothing (0 B: it is inside the same #ifndef). */
+#define GFX_HOOK_DOT(x, y) ((void)0)
+#endif
 #define GFX_HOOK_BLIT(x, y, r0) ((void)0)
 #ifndef GFX_HOOK_BLIT_ROWS                             /* (v1.5.15) a run of rows [r0, r1): what the panel really got */
 #define GFX_HOOK_BLIT_ROWS(x, y, r0, r1) ((void)0)
@@ -702,6 +709,7 @@ static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
     if ((uint32_t)x >= cv_w || (uint32_t)y >= cv_h)
         return;
     i = (uint32_t)y * cv_w + (uint32_t)x;
+    GFX_HOOK_DOT(x, y - cv_oy);                     /* (FASE 10d) the canvas coordinates the lint counts in */
     /* (1.3.5) at 100 % (every caller but a translucent line) this is the store it always was */
     cv_px[i] = cv_ink >= 100 ? swap16(c) : swap16(ux_mix(swap16(cv_px[i]), c, cv_ink));
 }

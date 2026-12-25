@@ -5361,6 +5361,9 @@ static void knob_arc(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const 
                 int32_t px = m < 2 ? x + r + i : x + r - 1 - i, py = (m == 0 || m == 3 ? y + r - 1 - j : y + r + j) + cv_oy;
                 if (s < -KA_END || s > KA_END || (uint32_t)px >= cv_w || (uint32_t)py >= cv_h)
                     continue;
+                GFX_HOOK_DOT(px, py - cv_oy);            /* (FASE 10d 2026-12-25) an arc is drawn here one pixel
+                                                          * at a time: the lint has to see it, or a label under
+                                                          * the ring is invisible to it */
                 cv_px[(uint32_t)py * cv_w + (uint32_t)px] = (s >= lo && s <= hi ? rv : rt)[a];
             }
         }
