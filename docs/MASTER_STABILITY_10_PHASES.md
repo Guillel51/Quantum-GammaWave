@@ -47,18 +47,34 @@ Módulos con tope: `graph (the pages)` 116 998 / 117 000 · `ui (the rest)` 132 
 core 0, 14 080 B con un peor camino de **4 252 B (30 %)**; pila de supervisor, 7 936 B con **1 156 B (15 %)**. La
 presión de pila queda descartada como causa de reinicio, medida.
 
-## 3. Pruebas que se corrieron, y de qué clase son
+## 3bis. El defecto que la fase 10 encontró: el test de parpadeo no arrancaba en Windows
+
+La suite completa se paró en este host con `too few arguments to function call, expected single argument 'path',
+have 2 arguments`: `tests/ui_flicker_test.c` llamaba `mkdir("build/flicker", 0777)`, que es la firma POSIX, y el
+`<io.h>` de MinGW toma uno. Y había una segunda esperando: `fopen("/dev/null", "w")` devuelve **NULL** en Windows,
+donde el sumidero es `NUL`, así que el test habría caído en la primera escritura aunque compilara.
+
+Las dos son detalles de host de una **prueba**, no del firmware. Se escriben una vez para los dos sistemas (`FL_MKDIR`,
+`FL_NULL`), el resto no cambia, y CI en Linux sigue usando la rama POSIX de siempre. Después del arreglo, corrido en
+este host: `flicker: browse 8 detentes: 0 px erased-and-back, 0 px band loss, 0 px double-written` y
+`flicker: all passed`.
+
+Es el tipo de cosa que una auditoría pasiva no encuentra: el test existía, figuraba en la suite y **nunca corría en
+esta máquina**.
+
+## 4. Pruebas que se corrieron, y de qué clase son
 
 | clase | qué se corrió | resultado |
 |---|---|---|
 | **HOST** | `soak_test` (480 s, 661 660 bloques, 304 450 hurtos de voz, 0 fuera de rango), `crash_trace` (14), `crash_record`, `crash_stability`, `midi_control`, `midi_uart`, `backup`, `persistence`, `home_roundtrip`, `timing_fidelity` (A–G), `mix_sum`, `irq_guard`, `pops` | todos verdes |
-| **HOST, suite completa** | `NO_PACKAGE=1 tests/run_tests.sh` | **1 150+ chequeos `ok` y ningún fallo**; un bloqueo declarado (`UI_ONLY=dice_all` necesita `<sys/wait.h>`); la corrida no terminó el barrido de UI dentro de la sesión y así se informa |
+| **HOST, suite completa** | `NO_PACKAGE=1 tests/run_tests.sh` | **911 chequeos `ok` y ningún fallo**, un bloqueo declarado (`UI_ONLY=dice_all` necesita `<sys/wait.h>`) y **una parada por un error de compilación de este host**, corregida en esta fase (§3bis). La corrida se repitió después del arreglo |
+| **HOST, parpadeo** | `tests/ui_flicker_test.c` ya compila y corre aquí | `flicker: all passed` — HOME y el explorador de presets, 8 detentes cada uno, 0 px borrado-y-vuelto, 0 px de banda perdida, 0 px escrito dos veces |
 | **HOST, renders** | `ui_render --shot` de HOME, MIXER, FX, SYSTEM, crash, crash_hang, mirados a 2× y 6× | el margen del crash se vio; el cambio se retiró por presupuesto |
 | **CI (AC791N)** | `target build`, `coherence`, `host tests`, `emulator`, `release package`, `tag and publish`, `ci-diag` sobre `2c606b4e` | todos verdes, `host tests` incluido en los commits anteriores |
 | **EMULADOR / WASM** | el `qg1-emulator-v3.5.69.zip` se construye en la cadena `emulator` y viaja en la release | construido; **no se condujo a mano** en esta sesión |
 | **HARDWARE FÍSICO** | **nada** | la FM-1 no se tocó: ni lectura, ni flasheo, ni soak real |
 
-## 4. La release
+## 5. La release
 
 - **v3.5.68** publicada el 2026-12-25 06:55 UTC (5 artefactos).
 - **v3.5.69** publicada el 2026-12-25 08:17 UTC (5 artefactos): `felucca-v3.5.69.fwsc` 610 572 B, su manifiesto,
@@ -68,7 +84,7 @@ presión de pila queda descartada como causa de reinicio, medida.
 - La regla de §10 se cumplió por el camino de siempre: `tools/ship.py` sube el parche, la cadena `release package`
   arma el paquete y `tag and publish` publica. No se forzó ningún tag a mano.
 
-## 5. Lo que este trabajo **no** puede afirmar
+## 6. Lo que este trabajo **no** puede afirmar
 
 1. **La FM-1 física no está validada.** Cero cuelgues en hardware no se puede declarar: no hubo unidad ni soak real.
    Lo único que se puede decir es lo que se midió: host y CI, con las pruebas de la tabla.
@@ -81,7 +97,7 @@ presión de pila queda descartada como causa de reinicio, medida.
    página de crash, y no lo lleva — se revirtió antes del paquete (`799a76ad`). El paquete de v3.5.69 es el de
    v3.5.68 más el número de versión.
 
-## 6. Lo que falta, con nombre y número
+## 7. Lo que falta, con nombre y número
 
 1. **Repartir los 17 302 B (116 funciones) que `budget.py` no asigna a ningún módulo** con `tools/attr_core.py` y el
    `margin_gate.py` como juez. Es el único camino que crea margen real sin tocar audio ni UI.

@@ -21,6 +21,23 @@
  *
  * Exit 1 if a detent flashes inside a frame or leaves an element erased for one frame, with the box, the pixels
  * and their colours printed. build/flicker/<case>_<n>_<i>.ppm holds the three frames of a finding. */
+/* (FASE 10/10 2026-12-25) THE TWO POSIX CALLS THAT KEPT THIS FILE OUT OF A WINDOWS RUN. The suite stopped here on this
+ * host with `too few arguments to function call, expected single argument 'path', have 2 arguments`: `mkdir("build/
+ * flicker", 0777)` is the POSIX signature, and MinGW's `<io.h>` takes one argument. The next line had the same problem
+ * waiting -- `fopen("/dev/null", "w")` returns NULL on Windows, where the sink is `NUL` -- so the test would have
+ * crashed on its first write even after the compile was fixed. Both are host details of a *test*, not firmware: they are
+ * spelled once here for the two systems and nothing about what the test measures changes. CI compiles this file on
+ * Linux, where the POSIX branch is what was always used. */
+#ifdef _WIN32
+#  include <direct.h>
+#  include <io.h>
+#  define FL_MKDIR(p) _mkdir(p)
+#  define FL_NULL "NUL"
+#else
+#  include <sys/stat.h>
+#  define FL_MKDIR(p) mkdir((p), 0777)
+#  define FL_NULL "/dev/null"
+#endif
 #include "../build/capture/ui_render_nomain.c"
 
 #define FL_W 240
@@ -267,11 +284,12 @@ int main(void)
     };
     uint32_t k;
     int bad = 0;
-    FILE *sink = fopen("/dev/null", "w");
+    FILE *sink = fopen(FL_NULL, "w");
     rep = sink;
     al_rep = sink;
     aud = sink;
-    mkdir("build/flicker", 0777);                     /* (EEXIST is fine: the frames are overwritten) */
+    FL_MKDIR("build");                                /* (EEXIST is fine on both: the frames are overwritten) */
+    FL_MKDIR("build/flicker");
     for (k = 0; k < sizeof CASES / sizeof CASES[0]; k++)
         bad += fl_run(&CASES[k], 1);
     if (bad)
