@@ -109,6 +109,8 @@ static void crash_page(const fm1_crash_t *c)
     char b[64];
     char *d;
     uint32_t kind;
+    const char *rst;                                  /* (FASE 10b) the reset's name, computed once: the boot's record
+                                                       * names it on the CAUSE row and on the ID row */
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
     /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
      * any ELF: the addresses fell between instructions of the one CI built, so the firmware on the unit was not that
@@ -127,9 +129,13 @@ static void crash_page(const fm1_crash_t *c)
          * `cr_kind` answers CR_K_HANG for the four of them and "HANG (WDT)" would name a watchdog for a rail that
          * dipped. For the three supply bits the row says the reset's own name -- VDDIO LOW, VCM, 1V2 -- which is what
          * the boot recorded; the watchdog keeps its word. A fault's record is untouched: it has bits and its CAUSE is
-         * the violation. One compare and one call, and `cr_reset_name` is already in the image for the ID row. */
+         * the violation. ONE CALL, TWO ROWS: `cr_reset_name` was called only by the ID row and the compiler inlined it
+         * there; a second call site made it an out-of-line function of its own, and the target build of 86e8b188
+         * measured it (`cr_reset_name` 0 -> 90 B, `crash_show` -48, `core + unattributed` 60 470 of 60 400). The name
+         * is computed once here and both rows print it, so the chain stays inlined and the row costs its compare. */
+        rst = cr_reset_name(c->reset);
         d = ap(b, "CAUSE ");
-        ap(d, (kind == CR_K_HANG && !(c->reset & CR_RST_WDT)) ? cr_reset_name(c->reset) : cr_kind_name(kind));
+        ap(d, (kind == CR_K_HANG && !(c->reset & CR_RST_WDT)) ? rst : cr_kind_name(kind));
         crl(b);
         /* (FASE CRASH 3 2026-12-24) THE VECTOR IS PRINTED AS IT WAS STORED. The row cut `vec` to eight bits, so the
          * hang record -- 0xFFFFFFFF, no vector at all -- drew `VEC 000000FF`, a number no interrupt controller has, and
@@ -167,7 +173,7 @@ static void crash_page(const fm1_crash_t *c)
         crl(b);
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
-        d = af(b, "ID ", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
+        d = af(b, "ID ", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, rst);
         /* (FASE CRASH 3/3 2026-12-24) WHICH FAMILY STOPPED IT, ON THE LINE THAT ALREADY CARRIES THE RESET. The page has
          * no row left for a new one (crash_stability counts its rows), and two short suffixes are enough: /XIP says the
          * run died with the flash window open -- no instruction of the image could be fetched -- and /IRQ says
