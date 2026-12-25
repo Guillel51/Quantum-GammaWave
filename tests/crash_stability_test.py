@@ -541,6 +541,16 @@ def main():
               "compiled out of the target build")
         bad += 1
 
+    # (FASE 2/3 2026-12-25) THE FAULT GUARD IS CLEARED ONCE PER BOOT. `fm1_crash_in_fault` is set by the vector before
+    # it writes anything and cleared when the handler returns -- except on the one path that does not return (a fault
+    # inside the report, which stops and lets the watchdog reset). It lives in .noinit, so it survived the reset and the
+    # NEXT real fault was taken for a nested one: its record was never written. The boot clears it before anything can
+    # fault into it.
+    if not re.search(r"static void boot_leds\(void\)\s*\n\{\s*\n[\s\S]{0,1600}?fm1_crash_release\(\);", wdt_c):
+        print("crash stability: boot_leds does not clear fm1_crash_in_fault, so a fault inside a report swallows the "
+              "record of the next crash")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1

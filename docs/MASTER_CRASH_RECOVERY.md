@@ -646,3 +646,52 @@ el tope está prohibido por §11 de `AGENTS.md`.
 Lo que sí queda hecho y probado en esta fase: el protocolo `0x14`, su herramienta y sus dos pruebas, listos para
 encenderse el día que existan esos 302 B; y esta medición, que cierra un pendiente que llevaba tres fases abierto con
 una conclusión negativa y verificable.
+
+## 19. Fase 2/3 (2026-12-25): dos defectos corregidos, con su mecanismo y su prueba
+
+### 19.1 Una espera del segundo núcleo que un reloj detenido convertía en cuelgue
+
+`firmware/hal/fm1_multicore.h`, `fm1_mc_wait`. Corre **dentro de la ISR de audio** (`fx.c mix_block` le entrega sus
+partes al núcleo 1 y espera). Estaba acotada sólo por TIMER4: 8 ms. Con TIMER4 detenido la diferencia
+`FM1_C4_T4() - t0` vale 0 para siempre, así que el `for (;;)` no terminaba: la ISR no volvía, el bucle principal no
+corría otra vez y el vigilante reiniciaba con el audio y el bucle parados a la vez. Es exactamente la foto de la
+captura del 2026-12-24 (§1) y el mismo defecto que `fl_wait_ready` tenía en el driver de flash y ya se corrigió con un
+contador.
+
+Corrección: la espera tiene **las dos cotas**. `FM1_MC_WAIT_TICKS` (8 ms) sigue siendo el plazo; `FM1_MC_WAIT_SPINS`
+es un contador de pasadas (200 000, del mismo orden de tiempo a 320 MHz) y, si se agota, suelta el núcleo 1
+(`fm1_mc_hold`) y devuelve -1 en vez de colgar la unidad. La espera del arranque por `alive` lleva la misma regla
+(`FM1_MC_START_SPINS`), porque un reloj detenido al encender también la dejaba sin final.
+
+Prueba: `tests/mc_wait_bound_test.py` (en `run_tests.sh`). Exige las dos cotas en las dos esperas y **rechaza dos
+muestras defectuosas** (una sin contador, una sin reloj) con el mismo comprobador. Clase: estático sobre la fuente,
+host.
+
+### 19.2 El guardián de fallo sobrevivía al reset y se comía la captura siguiente
+
+`firmware/hal/fm1_crash.h` (`fm1_crash_in_fault`, en `.noinit`) lo pone el vector **antes** de tocar nada y lo limpia
+el manejador al volver. El único camino que no vuelve es el fallo **dentro** del informe: se detiene en el sitio
+(`for (;;)`) y deja que el vigilante reinicie. Ese 1 sobrevivía en `.noinit`, y en el arranque siguiente el primer
+fallo de verdad entraba por la rama "fallo mientras informaba": **no se escribía su registro** y la página mostraba el
+anterior. Es el caso "fallo anidado" del §15, con la evidencia del fallo nuevo perdida en silencio.
+
+Corrección: `firmware/src/main.c`, `boot_leds()` limpia el guardián una vez por arranque, antes de que nada pueda
+fallar contra él. Un store.
+
+Prueba: la guarda nueva de `tests/crash_stability_test.py` (exige el `fm1_crash_release()` en `boot_leds`), y se
+comprobó que **falla** cuando la línea se quita:
+
+```
+crash stability: boot_leds does not clear fm1_crash_in_fault, so a fault inside a report swallows the record of the
+                 next crash
+crash stability: FAIL (1)
+```
+
+### 19.3 Lo que esta fase no pudo hacer, con el motivo
+
+- **DMA/ALNK0**: sigue igual. Marcar el progreso del DMA sin depender de su propia ISR pide una palabra en `.noinit`
+  (60 B libres) y código en un cajón que no tiene 20 B. No se agregó: sin bytes medidos no entra, y no se toca un
+  tope.
+- **Multipista en la unidad**: la FM-1 sigue sin abrir sus puertos MIDI en este host (`MMSYSERR_NOMEM`, §17.1), así
+  que ninguna prueba de audio de esta fase se corrió en el aparato. El único audio medido es el de host
+  (`tests/mc_join_test.c`, §12).

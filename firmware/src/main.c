@@ -208,6 +208,14 @@ static uint8_t boot_clean;                    /* no crash, hang (WDT) or failed 
                                                * the sweep runs and the autosave is restored (project.c autosave_boot) */
 static void boot_leds(void)
 {
+    /* (FASE 2/3 2026-12-25) A FAULT'S GUARD MUST NOT SURVIVE THE RESET IT CAUSED.
+     * `fm1_crash_in_fault` lives in .noinit and is set by the vector before it writes anything; it is cleared when
+     * the handler returns, but the one path that does not return is a fault INSIDE the report (it stops in place and
+     * lets the watchdog reset). That leaves it at 1 with the RAM intact, so on the next run the FIRST real fault
+     * takes the "fault while reporting" branch: the new record is never written and the page shows the old one. It is
+     * cleared here, once per boot, before anything can fault into it -- one store, and the evidence of the next
+     * crash is the next crash's. */
+    fm1_crash_release();
     uint32_t crashed = fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.count != crash_seen;
     crash_seen = fm1_crash.count;
     boot_clean = !crashed && !bootguard.failed && !(fm1_boot.p3_rst & 4u);
