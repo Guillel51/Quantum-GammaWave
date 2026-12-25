@@ -261,11 +261,11 @@ jobs:
           # claras (ux.light), y eso es codigo de ui_graph.c. Va como comentario FUERA de la lista de
           # argumentos: un `#` en medio de una continuacion corta el comando y las banderas que siguen no
           # llegan a la herramienta (medido: el gate reportaba el crecimiento como no declarado).
+          # (v3.5.72) 0x14, el registro de cuelgue por SysEx, encendido por defecto: +226 B en `core + unattributed`
+          # (60 624 medidos en el ELF de este cambio, cap 60 400). Se declara aqui, FUERA de la continuacion,
+          # 30 -> 334; XIP queda con 3 462 B libres sobre su piso de 2 304 (recomendado 3 072).
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
-            # (v3.5.72) 0x14, the crash record over SysEx, on by default: +302 B in this drawer (measured in the
-            # ELF of 2f96d3d8, and again at the build of this change), declared here instead of leaving the
-            # feature off. XIP keeps ~3 384 B free above its 2 304 B floor. cap +302: 32 -> 334.
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=334" \
             --allow-growth "engines=858" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
