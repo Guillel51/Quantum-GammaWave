@@ -720,7 +720,7 @@ crash stability: FAIL (1)
 sí (3 686 B, treinta veces el piso). En vez de recortar otra función, el crecimiento de **ese** cajón se declara
 en `.github/workflows/target.yml` con su número (`core + unattributed=32 -> 334`), que es el mecanismo que el
 propio gate documenta para un crecimiento querido y medido, y la fila global —la que decide si el firmware entra
-en la unidad— sigue sujeta a su piso. Medido en el ELF de :  **60 624 B** (+226) con XIP libre **3 462 B**.
+en la unidad— sigue sujeta a su piso. Medido en el ELF del build de este cambio: 60 624 B (+226) en ese cajón, con XIP libre 3 462 B.
 
 **Qué entrega al propietario.** `tools/fm1_crash.py` lee el registro por SysEx: 92 B con la clase del paro, el
 reset y su nombre, PC, LR, SP, el estado del núcleo 1, los contadores de audio (`halves`, `late`, `in_audio`) y la
