@@ -1,3 +1,7 @@
+## v3.5.69 — La pantalla de crash conserva margen: sus filas empiezan en x=5 y miden 232 px en vez de empezar en la columna 0 del panel, y el titulo se centra en esa misma caja. Dos constantes, ningun byte nuevo; tests/crash_stability_test.py lo sujeta.
+
+La pantalla de crash conserva margen: sus filas empiezan en x=5 y miden 232 px en vez de empezar en la columna 0 del panel, y el titulo se centra en esa misma caja. Dos constantes, ningun byte nuevo; tests/crash_stability_test.py lo sujeta.
+
 ## v3.5.68 — Una sola regla decide las dos paginas de crash (magic, incidente, rondas): un .noinit frio ya no dibuja un cuelgue que no ocurrio y un ciclo de arranque no redibuja el mismo. Con los bytes que devuelve ese duplicado, el bucle deja de alimentar al vigilante en un cuadro STALL, asi que un reloj de milisegundos detenido resetea con stage 10 en vez de congelarse sin rastro.
 
 Una sola regla decide las dos paginas de crash (magic, incidente, rondas): un .noinit frio ya no dibuja un cuelgue que no ocurrio y un ciclo de arranque no redibuja el mismo. Con los bytes que devuelve ese duplicado, el bucle deja de alimentar al vigilante en un cuadro STALL, asi que un reloj de milisegundos detenido resetea con stage 10 en vez de congelarse sin rastro.
