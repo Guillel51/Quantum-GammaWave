@@ -147,3 +147,26 @@ Ninguna de estas familias se cierra con una prueba de host. La tabla dice lo que
 Si no aparece registro, el mecanismo para no perder el próximo ya está en el firmware y probado: `0x14` lee
 `.noinit` sin tocar flash, el registro se escribe entero o no se escribe (`FM1_CR_FULL` como último store), y el
 arranque siguiente lo muestra en la página roja.
+
+## 9. [SRC] Si `0x14` devuelve `no-record`: qué significa y qué no
+
+`no-record` (status 1) es una sola comparación: `fm1_crash.magic != FM1_CRASH_MAGIC` (`firmware/src/felucca.c`,
+alrededor de la línea 178). Auditado el árbol, **nadie limpia `.noinit` en el arranque**: no hay `memset` sobre el
+registro, `magic` se escribe sólo en las rutas de captura (`hal/fm1_irq.h:259`, `main.c:339` para el cuelgue por
+watchdog). Así que `no-record` puede significar tres cosas distintas, y no tres iguales:
+
+1. **Un power-on**: la RAM llega con basura y el magic no es `CRSH`. Es lo normal y no dice nada.
+2. **Un reset que perdió RAM**: el registro vive en RAM y sobrevive un reset caliente (fallo, watchdog, software),
+   no un corte de alimentación. Un VDDIO bajo que apaga el chip lo borra.
+3. **Una captura que no llegó a correr**: el fallo ocurrió antes de que el vector escribiera el magic (arranque muy
+   temprano, o el chip se reinició antes).
+
+Por eso `no-record` **no** se reporta como «la unidad nunca se colgó». Lo que sí garantiza el diseño: el registro se
+escribe entero o no se escribe (`FM1_CR_FULL` es el último store, el magic el primero), así que no puede haber un
+registro a medias que parezca completo.
+
+**Pendiente que este análisis deja anotado:** no hay un contador de arranques con la causa del reset *por fuente* que
+sobreviva a la pérdida de RAM. Lo que hay es `fm1_boot.p3_rst` (leído al arrancar) y `felucca_dbg.boots`. Añadir un
+`.noinit` que sobreviva a un corte de alimentación no es posible sin flash, y escribir en flash en mitad de un fallo es
+justamente lo que no se hace. Si el próximo incidente llega con `no-record`, el siguiente paso es leer `P3_RST` y
+`boots` en la misma sesión, y eso ya lo muestra la consola y la fila CAUSE de la página roja.
