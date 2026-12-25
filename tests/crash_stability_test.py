@@ -388,6 +388,16 @@ def main():
     if "if (c->vec == 0xFFFFFFFFu) return 0u;" in read("firmware/src/crash_info.h"):
         print("crash stability: cr_boot_show excludes hang records again, so a hang has no rule that reads its magic")
         bad += 1
+    # (FASE 9/10 2026-12-25) THE TWO COUNTERS THAT CARRY THE RULES ACROSS A RESET LIVE IN .noinit, AND THAT IS THE
+    # PROPERTY, NOT A DETAIL. `crash_seen` says which incident was already shown, so a record from days ago is not
+    # news; `crash_rounds` says how many pages this boot loop has spent, so a looping unit is not held hostage at
+    # 2.8 s a round. In .bss both are zeroed by every reset: `crash_seen` would re-show every old record forever, and
+    # `crash_rounds` would never reach 2, so the loop would draw a page every round and never boot. Neither failure is
+    # visible in a build, and neither shows up in any other test. A move out of .noinit fails here.
+    for _v, _what in (("crash_seen", "the incident already shown"), ("crash_rounds", "the pages this boot loop spent")):
+        if not _re.search(r"static uint32_t %s __attribute__\(\(section\(\"\.noinit\"\)\)\)" % _v, main_c):
+            print("crash stability: %s is not in .noinit, so %s is lost at the next reset" % (_v, _what))
+            bad += 1
     # the frozen millisecond clock: a stalled frame must not feed the watchdog forever, or the unit freezes with no reset
     if "if (felucca_dbg.stage != 10u)\n            fm1_wdt_feed();" not in main_c:
         print("crash stability: the loop feeds the watchdog through a STALL again (a stopped ms clock never resets)")
