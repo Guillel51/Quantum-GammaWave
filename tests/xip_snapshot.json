@@ -12,9 +12,9 @@
   ".ram_text": 3576,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39621,
-  ".symtab": 57056,
-  ".text": 578224,
+  ".strtab": 39660,
+  ".symtab": 57088,
+  ".text": 578320,
   "NULL": 0
  },
  "symbols": {
@@ -36,23 +36,23 @@
   },
   ".L_MergedGlobals.2166": {
    "kind": "OBJECT",
-   "size": 512
+   "size": 508
   },
   ".L_MergedGlobals.2167": {
    "kind": "OBJECT",
-   "size": 508
+   "size": 496
   },
   ".L_MergedGlobals.2168": {
    "kind": "OBJECT",
-   "size": 504
+   "size": 492
   },
   ".L_MergedGlobals.2169": {
    "kind": "OBJECT",
-   "size": 484
+   "size": 476
   },
   ".L_MergedGlobals.2170": {
    "kind": "OBJECT",
-   "size": 464
+   "size": 504
   },
   ".L_MergedGlobals.2171": {
    "kind": "OBJECT",
@@ -2636,7 +2636,7 @@
   },
   "autopan": {
    "kind": "FUNC",
-   "size": 324
+   "size": 326
   },
   "autosave_boot": {
    "kind": "FUNC",
@@ -3292,7 +3292,7 @@
   },
   "cv_blit": {
    "kind": "FUNC",
-   "size": 476
+   "size": 468
   },
   "cv_blit_run": {
    "kind": "FUNC",
@@ -3480,7 +3480,7 @@
   },
   "cv_rowv_set": {
    "kind": "FUNC",
-   "size": 42
+   "size": 36
   },
   "cv_rrect": {
    "kind": "FUNC",
@@ -4644,7 +4644,7 @@
   },
   "eng_legacy_bit": {
    "kind": "FUNC",
-   "size": 102
+   "size": 106
   },
   "eng_live": {
    "kind": "FUNC",
@@ -4952,7 +4952,7 @@
   },
   "fm1__anim_frame": {
    "kind": "FUNC",
-   "size": 438
+   "size": 440
   },
   "fm1__br_acc": {
    "kind": "OBJECT",
@@ -5256,7 +5256,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 18016
+   "size": 17972
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -5940,7 +5940,7 @@
   },
   "fx_run": {
    "kind": "FUNC",
-   "size": 3498
+   "size": 3500
   },
   "fx_scn": {
    "kind": "OBJECT",
@@ -6144,7 +6144,7 @@
   },
   "gen_confirm_frame": {
    "kind": "FUNC",
-   "size": 5936
+   "size": 5882
   },
   "gen_confirm_frame.ed_t0": {
    "kind": "OBJECT",
@@ -6236,7 +6236,7 @@
   },
   "gen_make": {
    "kind": "FUNC",
-   "size": 9500
+   "size": 9598
   },
   "gen_make.ODD": {
    "kind": "OBJECT",
@@ -6476,7 +6476,7 @@
   },
   "gl_act": {
    "kind": "FUNC",
-   "size": 872
+   "size": 866
   },
   "gl_code_ms": {
    "kind": "OBJECT",
@@ -6752,7 +6752,7 @@
   },
   "graph_fx": {
    "kind": "FUNC",
-   "size": 2022
+   "size": 2024
   },
   "graph_fx.CH_ICON": {
    "kind": "OBJECT",
@@ -7388,7 +7388,7 @@
   },
   "gw_sys_body": {
    "kind": "FUNC",
-   "size": 370
+   "size": 366
   },
   "gw_trk_cut": {
    "kind": "FUNC",
@@ -8244,7 +8244,7 @@
   },
   "mc_split": {
    "kind": "FUNC",
-   "size": 298
+   "size": 302
   },
   "mc_status": {
    "kind": "FUNC",
@@ -10216,7 +10216,7 @@
   },
   "presets_pack_init": {
    "kind": "FUNC",
-   "size": 168
+   "size": 172
   },
   "presets_ready": {
    "kind": "OBJECT",
@@ -11820,13 +11820,21 @@
   },
   "t5_ms_account": {
    "kind": "FUNC",
-   "size": 74
+   "size": 148
   },
   "t5_ms_account.acc": {
    "kind": "OBJECT",
    "size": 4
   },
   "t5_ms_account.last": {
+   "kind": "OBJECT",
+   "size": 4
+  },
+  "t5_ms_account.seen": {
+   "kind": "OBJECT",
+   "size": 4
+  },
+  "t5_ms_account.still": {
    "kind": "OBJECT",
    "size": 4
   },
@@ -11932,7 +11940,7 @@
   },
   "tf_run": {
    "kind": "FUNC",
-   "size": 1136
+   "size": 1138
   },
   "tf_side": {
    "kind": "OBJECT",
@@ -12824,7 +12832,7 @@
   },
   "voice_kill": {
    "kind": "FUNC",
-   "size": 74
+   "size": 78
   },
   "voice_kills": {
    "kind": "OBJECT",
@@ -12868,11 +12876,11 @@
   },
   "voice_window_grow": {
    "kind": "FUNC",
-   "size": 260
+   "size": 268
   },
   "voices_boot": {
    "kind": "FUNC",
-   "size": 210
+   "size": 224
   },
   "voices_busy": {
    "kind": "FUNC",
@@ -13124,7 +13132,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.5.72: 0x14 (226 B), la fila CAUSE (14 B) y el contador de espera de panel_setup (80 B medidos). XIP libre 3366 B sobre un piso de 2304",
+  "accepted_below_ideal": "v3.5.73: el supervisor de audio en TIMER5 (96 B medidos: la compuerta del periferico, la ventana y el pedido de reset). XIP libre 3270 B sobre un piso de 2304",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334

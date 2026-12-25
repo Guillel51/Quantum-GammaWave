@@ -46,6 +46,8 @@ static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
          * core is reset, and the boot writes the hang record with AUD in it -- who stopped, and where the loop was.
          * A stream stopped on purpose (the crash page, UBOOT) leaves ALNK0 disabled, and then this looks at nothing.
          * It needs no new .noinit word and no allocation. */
+        /* The web build has no ALNK0 and no DMA: there the stream cannot stall, and the register does not exist. */
+#ifndef __EMSCRIPTEN__
         {
             static uint32_t seen, still;
             uint32_t hv = felucca_dbg.halves;
@@ -59,6 +61,7 @@ static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
                     ;
             }
         }
+#endif
     }
     fm1_in.subms6 = (uint8_t)(((acc >> 6) * 173u) >> 10);   /* 0..23999 ticks -> 0..63 */
 }
