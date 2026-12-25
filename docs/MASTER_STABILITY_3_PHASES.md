@@ -93,10 +93,13 @@ Ninguno. Cero píxeles movidos por el trabajo de las tres fases; el único movim
 
 ## 9. Pendientes reales, con el número que falta
 
-1. **El par `fm1_cr_prev` (diez bytes).** Medido tres veces: 60 410 / 60 400 con las escrituras en el sitio de la
-   copia, 60 422 `noinline`, y la fila de la página sola entra (116 998 / 117 000). Faltan **10 B de XIP en
-   `core + unattributed`**; el siguiente corte es reusar el compare de `fm1_crash.magic` que `main.c` ya hace en la
-   rama del WDT, en vez de añadir otro.
+1. ~~**El par `fm1_cr_prev` (diez bytes).**~~ **Cerrado en v3.5.63.** Se midió tres veces (60 410 con las escrituras
+   en el sitio de la copia, 60 422 `noinline`, y la fila de la página sola en 116 998). El corte que entró es el que
+   ya estaba nombrado: el par se escribe en la rama del WDT de `main.c` reusando el `compare` de
+   `fm1_crash.magic` que esa línea ya hacía. **Medido en el ELF de v3.5.63:** `fm1_cr_prev.0` y `.1` existen en
+   `.noinit` (01C7FD14 y 01C7FD18), `.noinit` pasa de 15 636 a **15 644 B** (52 libres), `core + unattributed` de
+   60 370 a **60 400 / 60 400** y `graph (the pages)` de 116 950 a **116 998 / 117 000**. El par sobrevive al build
+de destino; el margen del cajón de código quedó en cero, y eso está dicho, no escondido.
 2. **Core bloqueado no está en el registro.** El barrido de núcleo 1 vive en `fm1_mc_bar` (`.noinit`, 8 B) y se lee a
    mano. Meterlo pide el bit 6 de `nested` (libre) y una fila.
 3. **DMA / ALNK0** no se puede probar sin la unidad: una ISR que no corre no deja rastro en el host.
