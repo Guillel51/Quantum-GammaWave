@@ -194,7 +194,8 @@ def main():
     # (FASE 1/3 2026-12-24) TWO DEFECTS THE UNIT'S OWN TWO CLASSES OF RESET NEED FIXED, PINNED HERE.
     # (a) A hang that copied the record's count was the previous incident: two hangs in a row shared the page's ID and
     #     the boot's `count != crash_seen` said "already shown". The hang record now takes the next number.
-    if "h.count = (fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u) + 1u;" not in main_c:
+    if "h.count = (ok ? fm1_crash.count : 0u) + 1u;" not in main_c and \
+            "h.count = (fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u) + 1u;" not in main_c:
         print("crash stability: a hang reuses the last record's count again (two hangs share one incident)")
         bad += 1
     if "h.count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;" in main_c:
@@ -432,13 +433,21 @@ def main():
         print("crash stability: 2ND is not tied to a second fault in the flags' text")
         bad += 1
 
-    # (FASE 3/3 2026-12-25) THE PREDECESSOR PAIR IS NOT IN THIS BUILD. Three target builds measured it: with the
-    # writes at the copy site `core + unattributed` read 60 410 against a 60 400 cap, through a noinline helper
-    # 60 422, and the page row alone fit at 116 998 / 117 000. It was reverted instead of shipping over a cap.
-    # This guard stays so the array cannot come back without the reader that would keep it in the image: a
-    # .noinit array whose only reader is console.c is dropped by the compiler there (measured on the v3.5.59 ELF).
-    if "fm1_cr_prev" in crash_h and '"PV "' not in crash_c:
-        print("crash stability: fm1_cr_prev is back with no reader in the target build; the page must print it")
+    # (FASE 3/3 2026-12-25) THE INCIDENT A HANG REPLACES, WITH THE CUT THAT MAKES IT FIT. The pair is written in
+    # main.c's watchdog branch, reusing the compare that line already makes -- at the copy site it measured 60 410 /
+    # 60 400 in `core + unattributed`, which is 10 B short. The reader must be in the target build: console.c is
+    # compiled out there, and a .noinit array whose only reader is there is dropped with its stores (measured on the
+    # v3.5.59 ELF: no fm1_cr_prev, no `prev_pc`).
+    wdt_c = read("firmware/src/main.c")            # main_c is ui_dxb_crash.c by this point in the file
+    if not re.search(r"uint32_t ok = fm1_crash\.magic == FM1_CRASH_MAGIC;\s*\n\s*fm1_cr_prev\[0\] =", wdt_c):
+        print("crash stability: main.c does not keep the incident the watchdog record replaces before overwriting it")
+        bad += 1
+    if not re.search(r"fm1_cr_prev\[1\] =[\s\S]{0,200}?h\.count = \(ok \?", wdt_c):
+        print("crash stability: the pair is not written with the same compare that numbers the new incident")
+        bad += 1
+    if '"PV "' not in crash_c:
+        print("crash stability: the red page does not print the incident before this one, and the console alone is "
+              "compiled out of the target build")
         bad += 1
 
     if bad:

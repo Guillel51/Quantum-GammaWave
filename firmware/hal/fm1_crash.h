@@ -65,6 +65,16 @@ typedef struct {
     uint32_t gx;
 } fm1_crash_t;
 
+/* (FASE 3/3 2026-12-25) THE INCIDENT BEFORE THIS ONE, TWO WORDS BESIDE THE RECORD. `.noinit` cannot hold the four
+ * records `FM1_CRASH_LOG` used to print (276 B it does not have), and `proj_slot` owns 15 360 of its 15 696 B. What
+ * fits is the part that NAMES the run: its count and its PC. main.c writes the pair in the watchdog branch, reusing
+ * the compare it already makes; the red page's second page prints it as `PV <n> <dir>`. The reader has to be in the
+ * target build: the console is compiled out there, and an array whose only reader is console.c is dropped by the
+ * compiler with its stores (measured on the v3.5.59 ELF: no symbol, no string).
+ * A fault capture writes the record IN PLACE (fm1_irq.h passes `&fm1_crash`), so fault over fault still leaves one
+ * record; the pair covers the hang path, which is the reset the owner sees. */
+static uint32_t fm1_cr_prev[2] __attribute__((section(".noinit"), unused));   /* [0] count, [1] pc */
+
 #define FM1_CRASH_LOG 1u                     /* how many records the console can still print (FASE 8/9: was 4;
                                               * the extra three cost 276 B of .noinit, and the window cannot
                                               * grow: it ends at 0x01C7FD50 where boot_info/mailboxes start.

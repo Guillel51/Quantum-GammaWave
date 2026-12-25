@@ -27,7 +27,11 @@ LINE = re.compile(r"^mc join (?P<mode>one core|two cores): hash (?P<hash>[0-9A-F
 
 
 def run(binary, mode):
-    p = subprocess.run([binary, mode], capture_output=True, text=True, timeout=600)
+    # (FASE 3/3 2026-12-25) A RUN THAT DOES NOT COME BACK MUST NOT HOLD THE SUITE FOR TEN MINUTES. 120 s is forty
+    # times what this render takes on the slowest runner seen (~1 s); a binary that hangs is reported as a failure of
+    # this group instead of a suite that looks slow. The host tests step went from 18 min to nearly an hour on
+    # 2026-12-25, and a 600 s wait per mode is the shape that turns a hang into that.
+    p = subprocess.run([binary, mode], capture_output=True, text=True, timeout=120)
     print(p.stdout.rstrip())
     if p.returncode != 0:
         print("mc join: the %s run failed on its own checks (exit %d)" % (mode, p.returncode))

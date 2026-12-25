@@ -308,7 +308,18 @@ static void fm1_main(void)
          * boot's own test -- `count != crash_seen` -- answered "this one was already shown" for the second. One add
          * gives every reset its own number, which is what the page's ID, the console and the boot announcement all
          * read. The count is also what tells the console's `crash` apart from the run before it. */
-        h.count = (fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u) + 1u;
+        {   /* (FASE 3/3 2026-12-25) THE INCIDENT THIS HANG REPLACES, WRITTEN WHERE THE MAGIC IS ALREADY READ. The pair
+             * (`fm1_cr_prev`, hal/fm1_crash.h) takes the number and PC of the record about to be overwritten, and the
+             * page's second page prints it after the four TR rows: a unit that hangs twice now shows both, which is
+             * what tells one hang apart from a loop of them. It lives HERE and not in fm1_crash_log_add because that
+             * put `core + unattributed` at 60 410 / 60 400; reusing the compare this line already makes is the cut
+             * that fits it. A record that did not survive writes zeros, so the page prints no predecessor rather
+             * than two numbers nothing wrote. */
+            uint32_t ok = fm1_crash.magic == FM1_CRASH_MAGIC;
+            fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
+            fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
+            h.count = (ok ? fm1_crash.count : 0u) + 1u;
+        }
         h.stage = felucca_dbg.prev_stage;
         h.page = felucca_dbg.prev_page;
         h.reset = fm1_boot.p3_rst;

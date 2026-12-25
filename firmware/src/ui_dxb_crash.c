@@ -218,6 +218,7 @@ static void crash_page(const fm1_crash_t *c)
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
+    char *d;
     uint32_t i;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
     /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
@@ -225,6 +226,16 @@ static void crash_page2(const fm1_crash_t *c)
     cr_y = 28u;                                      /* (the rows page 1 starts at) */
     for (i = 0; i < 4u; i++) {                       /* etm[0..3], the branch trace, in the record's own order */
         af(b, "TR ", c->etm[i], CR_HEX);
+        crl(b);
+    }
+    /* (FASE 3/3 2026-12-25) THE INCIDENT THIS ONE REPLACED, AND THE READER THAT KEEPS IT IN THE IMAGE. The pair is
+     * written in main.c's watchdog branch; console.c also prints it, but the console is compiled out of the target
+     * build, and an array whose only reader lives there is dropped with its stores (measured: the v3.5.59 ELF had no
+     * fm1_cr_prev and no `prev_pc` string). This row is what makes it real on the unit, and the render sweep does not
+     * walk page 2, so the pixel list does not move. A record with no predecessor prints nothing. */
+    if (fm1_cr_prev[0]) {
+        d = af(b, "PV ", fm1_cr_prev[0], CR_DEC);
+        af(d, " ", fm1_cr_prev[1], CR_HEX);             /* its PC, same row: which incident, then where it stopped */
         crl(b);
     }
     /* (v3.5.51) THE CRUMBS ARE NOT PAID FOR YET. Measured on the target build with the row in (runs 51352672954
