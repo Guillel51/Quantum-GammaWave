@@ -1,3 +1,7 @@
+## v3.5.65 — Audio: mute is a level in the mixer now, through the ramp it already had (17 842 -> 10 549 with five parts muted); the ladder from one to six tracks is measured in samples (17 851 of 32 767, 54.5 % of full scale, no voice left after a note off, no click on a preset change under load).
+
+Audio: mute is a level in the mixer now, through the ramp it already had (17 842 -> 10 549 with five parts muted); the ladder from one to six tracks is measured in samples (17 851 of 32 767, 54.5 % of full scale, no voice left after a note off, no click on a preset change under load).
+
 ## v3.5.64 — El audit de XIP acepta el crecimiento medido del reporte de cuelgue y escribe la razon en el snapshot; con eso host tests vuelve a verde
 
 El audit de XIP acepta el crecimiento medido del reporte de cuelgue y escribe la razon en el snapshot; con eso host tests vuelve a verde
