@@ -45,7 +45,21 @@ Un apunte que sí sale de esta auditoría y sirve para el siguiente turno: el ma
 pantallas, viene de **repartir las 116 funciones (17 302 B) que `budget.py` no asigna a ningún módulo**
 (`tools/attr_core.py --elf`). Ahí está el margen que paga las migas de pan y el resto de la lista.
 
-## 5. Pendientes para la fase 9
+## 5. Compatibilidad comprobada con esta sesión en marcha
+
+Lo que la fase pide al recuperar o tocar algo es no perder presets, proyectos ni comportamiento. Estas cuatro
+pruebas de host se corrieron hoy sobre el árbol con los cambios de las fases 4 a 7 dentro (crash, audio, UI):
+
+| prueba | resultado |
+|---|---|
+| `tests/persistence_test.c` | `persistence test passed` |
+| `tests/home_roundtrip_test.c` | verde (127 frames escritos) |
+| `tests/timing_fidelity_test.c` | `timing fidelity tests passed` (A..G: llegada de la tecla, longitud sostenida, microtiming 1/32, acordes, playback, ida y vuelta del proyecto) |
+| `tests/crash_record_test.c` | `crash record: ok` (incluye la ida y vuelta de las migas de pan) |
+
+Clase: HOST, x86-64, sobre las fuentes reales. Nada de esto dice nada de la unidad física.
+
+## 6. Pendientes para la fase 9
 
 1. Reparto de módulos (17 302 B sin dueño) con `margin_gate.py` como juez: eso crea el margen.
 2. Con el margen: migas de pan del crash (158 B) y columna de valores (+7 B), las dos con su frame en el barrido.
