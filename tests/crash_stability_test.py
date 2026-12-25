@@ -416,16 +416,20 @@ def main():
             print("crash stability: CR_RST_AMBIENT includes %s, which is somebody asking for a restart"
                   % ", ".join(_extra))
             bad += 1
-    # (FASE 10b) the page still asks for the reset's name once (an out-of-line second copy cost 90 B and put
-    # core + unattributed 70 over), and the CAUSE row is the kind, not the stop: naming the rail there needs 4..6 B and
-    # `graph (the pages)` has 2 -- measured on the target builds of c974be0b and 86e8b188, not estimated. When a cut in
-    # that module pays for it, this becomes the check that the row names the stop.
+    # (FASE 10b, and since FASE 3/3 2026-12-25 the row names the stop) THE PAGE STILL ASKS FOR THE RESET'S NAME ONCE:
+    # a second out-of-line copy cost 90 B and put core + unattributed 70 over (measured on 86e8b188). The CAUSE row
+    # prints the stop for a supply reset and the record's kind for a fault and for the watchdog, with the one name the
+    # ID row also prints; the bytes that row needed are declared in tests/module_budget.json with their measurement.
     if page_c.count("cr_reset_name(c->reset)") != 1:
         print("crash stability: the page asks for the reset's name more than once "
               "(a second out-of-line copy cost 90 B and put core + unattributed 70 over)")
         bad += 1
-    if "ap(d, cr_kind_name(kind));" not in page_c:
-        print("crash stability: the CAUSE row no longer prints the record's kind")
+    if "? rn : cr_kind_name(kind)" not in page_c or "kind == CR_K_HANG && !(c->reset & CR_RST_WDT)" not in page_c:
+        print("crash stability: the CAUSE row does not name the stop for a supply reset while keeping the record's "
+              "kind for a fault")
+        bad += 1
+    if "ap(d, rn);" not in page_c:
+        print("crash stability: the ID row no longer prints the name the CAUSE row computed")
         bad += 1
     # (FASE 9/10 2026-12-25) THE TWO COUNTERS THAT CARRY THE RULES ACROSS A RESET LIVE IN .noinit, AND THAT IS THE
     # PROPERTY, NOT A DETAIL. `crash_seen` says which incident was already shown, so a record from days ago is not

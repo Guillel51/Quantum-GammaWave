@@ -109,6 +109,7 @@ static void crash_page(const fm1_crash_t *c)
     char b[64];
     char *d;
     uint32_t kind;
+    const char *rn;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
     /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
      * any ELF: the addresses fell between instructions of the one CI built, so the firmware on the unit was not that
@@ -122,6 +123,9 @@ static void crash_page(const fm1_crash_t *c)
         /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page
          * has one line here and the console says the same word. */
         kind = cr_kind(c);                            /* read once: the hang row below asks the same question */
+        /* (FASE 3/3 2026-12-25) ONE CALL SITE FOR THE RESET'S NAME: the CAUSE row and the ID row print the same
+         * word. A second call made it out-of-line and the target build of 86e8b188 charged 90 B for it. */
+        rn = cr_reset_name(c->reset);
         /* (FASE 10b 2026-12-25) WHICH STOP, AND THE HANG IS NOT ONLY THE WATCHDOG. main.c writes the ambient record
          * for four resets now (CR_RST_AMBIENT: the watchdog, VDDIO, VCM and 1.2 V), all with vec 0xFFFFFFFF, so
          * `cr_kind` answers CR_K_HANG for the four of them and "HANG (WDT)" would name a watchdog for a rail that
@@ -140,7 +144,12 @@ static void crash_page(const fm1_crash_t *c)
          * words are not the problem -- `cr_reset_name` is already in the image and the ID row below prints it. What
          * waits is a real cut in this module; until then the row says what the record is and the ID row says which
          * reset. tests/crash_reset_test.c holds the fact that the three stops ARE recorded and named on that row. */
-        ap(d, cr_kind_name(kind));
+        /* (FASE 3/3 2026-12-25) THE STOP'S OWN NAME, AND IT FIT. For a supply stop (VDDIO, VCM, 1V2) the row used
+         * to say "HANG (WDT)": the boot writes those four stops as a hang (no vector), so the class word named a
+         * watchdog for a rail that dipped. The name is computed ONCE here and the ID row below prints the same word:
+         * a second `cr_reset_name` call site made it out-of-line and cost 90 B (measured on 86e8b188), and this
+         * module has no 90 B. tests/crash_reset_test.c holds the four words. */
+        ap(d, (kind == CR_K_HANG && !(c->reset & CR_RST_WDT)) ? rn : cr_kind_name(kind));
         crl(b);
         /* (FASE CRASH 3 2026-12-24) THE VECTOR IS PRINTED AS IT WAS STORED. The row cut `vec` to eight bits, so the
          * hang record -- 0xFFFFFFFF, no vector at all -- drew `VEC 000000FF`, a number no interrupt controller has, and
@@ -178,7 +187,7 @@ static void crash_page(const fm1_crash_t *c)
         crl(b);
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
-        d = af(b, "ID ", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, cr_reset_name(c->reset));
+        d = af(b, "ID ", cr_incident(c), CR_HEX); d = ap(d, " "); ap(d, rn);
         /* (FASE CRASH 3/3 2026-12-24) WHICH FAMILY STOPPED IT, ON THE LINE THAT ALREADY CARRIES THE RESET. The page has
          * no row left for a new one (crash_stability counts its rows), and two short suffixes are enough: /XIP says the
          * run died with the flash window open -- no instruction of the image could be fetched -- and /IRQ says

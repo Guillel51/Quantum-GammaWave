@@ -731,3 +731,19 @@ toda la serie: sin esos datos cada informe obliga a adivinar.
 una palabra de `.noinit` (52 B libres: entra) y código en un cajón que no tiene dónde; el nombre del paro en la
 fila CAUSE de la página roja cuesta 4 B en `graph (the pages)` (116 998 de 117 000). Los dos quedan nombrados, no
 hechos: la fase prefiere entregar `0x14`, que es lo que lee el propietario, antes que dos adornos.
+
+
+### 20.1 La fila CAUSE nombra el paro (mismo cambio, v3.5.72)
+
+`ui_dxb_crash.c`. Antes decia `HANG (WDT)` tambien para los tres paros de alimentacion (el arranque los guarda como
+un cuelgue sin vector). Ahora: `kind == CR_K_HANG && !(c->reset & CR_RST_WDT)` manda a `cr_reset_name`, y el
+guardia sigue en `CR_RST_WDT` para que el vigilante conserve su palabra de siempre. El nombre se calcula **una sola
+vez** (`rn`) y la fila ID imprime el mismo: un segundo sitio de llamada hizo `cr_reset_name` fuera de linea y costo
+90 B en `core + unattributed` (medido en 86e8b188). `tests/crash_reset_test.c` espera VDDIO LOW / VCM / 1V2 en esa
+fila y HANG (WDT) para el vigilante; `tests/crash_stability_test.py` exige un solo sitio de llamada y la forma
+nueva de la fila (y falla si la fila vuelve a imprimir solo el tipo, o si el nombre se pide dos veces).
+
+Costo: +6 B en `graph (the pages)`. Los dos topes de modulo que se suben en este cambio (`core + unattributed`
+60 400 -> 60 640 por los 226 B medidos de `0x14`; `graph (the pages)` 117 000 -> 117 020 por los 6 B de esta fila)
+quedan escritos en `tests/module_budget.json` con su razon y su numero (`_raised_2026_12_25`). No se movio ningun
+piso: XIP sigue con 3 462 B libres sobre un piso de 2 304, y las demas ventanas conservan todo su margen.

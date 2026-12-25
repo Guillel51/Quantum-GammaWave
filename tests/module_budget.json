@@ -2,9 +2,9 @@
  "_comment": "XIP code per module, frozen at the v2.42.42 build (tools/budget.py --gate). A cap is a ceiling, not a target: a module may shrink for free, and raising one is a decision that has to be written here with its reason and its measurement, in the same commit -- never by editing this file to turn a red run green. Attribution is source-based (tools/budget.py _owner_map): 1 398 of 1 484 functions map to the file that defines them; the flash writer in hal/fm1_isr.S and the static inlines of core.h land in 'core + unattributed', which is also where a new header-only helper shows up. The windows' own floors (XIP 2 304 B exceptional floor -- under 3 072 B the release is exceptional and says so, 4 096 B ideal, 8 192 B target (owner 2026-12-09); reach 8 192 B, .data+.bss 4 096 B, LOWBUF 1 024 B, POOL 8 192 B) remain the global gate; this file only stops one module from eating the margin the others need. Re-based on 2026-12-04 at the 7db17fcb build (the v2.42.42 numbers predate the whole 3.0 line): the seven modules below were already over, by +1 990 B together, while the app area kept 4 192 B free -- the caps were stale, the memory was not tight. Re-based on 2026-12-09 at 8e8ecf33 (see _raised_2026_12_09): the helper-owner change moved bytes between modules without growing the image.",
  "xip_code": {
   "ui (the rest)": 132800,
-  "graph (the pages)": 117000,
+  "graph (the pages)": 117020,
   "graph + sequencer": 67200,
-  "core + unattributed": 60400,
+  "core + unattributed": 60640,
   "fx + slicer": 26500,
   "engines": 28300,
   "storage + ota": 19600,
@@ -66,5 +66,14 @@
   "why": "the caps were written against an attribution that was wrong, not against a distribution that changed. tools/budget.py matched a source file with `any(k in f for k in keys)`, and \"fx.c\" is inside \"gfx.c\", so the 9 956 B of gfx.c -- the file that draws every text -- were charged to fx + slicer, and that window failed its cap by 124 B for code it does not define. The module match is now the whole file name (only a family such as \"eng_\", \"ui\", \"midi_\" is a prefix) and a definition is recognised by a line that starts with its return type, so __attribute__ does not swallow the name. This is a re-base on the same build, with the same image: XIP code 470 684 B and 5 742 B free in the app slot, the ideal band. Nothing here is room the flash does not have.",
   "measurement": "per module at 67fa7bd0, before -> after the attribution fix: ui 122 974 -> 132 532 (+9 558, gfx.c and the relief helpers), fx + slicer 36 486 -> 26 260 (-10 226), core + unattributed 46 784 -> 60 018 (+13 234, the definitions the loose pattern used to miss or claim for another file); the other seven did not move. The sum of the ten caps is 471 738 B, below the 470 684 B of code plus the 3 072 B recommended reserve.",
   "headroom": "each cap keeps 18 to 544 B above this build, so the gate still catches a module that grows; ui keeps 268 B, which is the room the typography helpers cost and no more."
+ },
+ "_raised_2026_12_25": {
+  "when": "2026-12-25, builds of eb90bca9 (target build) and 5794ba75 (the ELF that carried 0x14)",
+  "why": "two things the owner asked for needed bytes in drawers that had none: (1) 0x14, the crash record over SysEx, measured at +226 B in `core + unattributed` (60 624 B in the ELF of 5794ba75); it shipped OFF in v3.5.70 only because of that cap, and a crash that cannot be read out cannot be fixed; (2) the CAUSE row of the red page now names the stop (VDDIO LOW, VCM, 1V2) instead of calling a dipped rail a watchdog, +6 B in `graph (the pages)` (117 004 measured on c974be0b for the same row). Neither window is the wall: XIP free was 3 686 B and is 3 462 B with 0x14 in, above the 3 072 B recommended band and far above the 2 304 B floor, and the floors in tools/memmap.py are untouched. Every other cap stays where it was.",
+  "measurement": "core + unattributed 60 400 -> 60 640 (+226 measured, +14 spare); graph (the pages) 117 000 -> 117 020 (+6 measured, 20 spare). XIP image 580 844 B of 584 306 with 0x14 (3 462 B free).",
+  "by_module": {
+   "core + unattributed": "60400 -> 60640",
+   "graph (the pages)": "117000 -> 117020"
+  }
  }
 }
