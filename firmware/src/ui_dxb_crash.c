@@ -235,7 +235,7 @@ static void crash_page2(const fm1_crash_t *c)
      * predecessor (its first of its kind) prints nothing rather than two zeros that name nothing. */
     if (fm1_cr_prev[0]) {
         d = af(b, "PV ", fm1_cr_prev[0], CR_DEC);
-        af(d, " PC ", fm1_cr_prev[1], CR_HEX);
+        af(d, " ", fm1_cr_prev[1], CR_HEX);             /* its PC, same row: #5 then where it stopped */
         crl(b);
     }
     /* (v3.5.51) THE CRUMBS ARE NOT PAID FOR YET. Measured on the target build with the row in (runs 51352672954

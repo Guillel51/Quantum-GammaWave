@@ -129,14 +129,15 @@ static inline __attribute__((always_inline)) void fm1_crash_release(void) { fm1_
  * symbol, and a stub in each of them is the same code written twice. The firmware is one unity build, so this is
  * one array there, in .noinit, next to the record it belongs to. */
 static uint32_t fm1_cr_prev[2] __attribute__((section(".noinit"), unused));   /* [0] count, [1] pc */
+/* NOINLINE, MEASURED: inlined at its one call site it put `core + unattributed` at 60 410 B against a 60 400 cap.
+ * One out-of-line body and a call is smaller than the two conditional stores the inliner produced, and a crash path
+ * has no reason to trade bytes for a call. */
+static void fm1_cr_prev_keep(void) __attribute__((noinline));
 static void fm1_cr_prev_keep(void)
 {
-    if (fm1_crash.magic != FM1_CRASH_MAGIC) {     /* nothing readable to keep: no predecessor, not the old words */
-        fm1_cr_prev[0] = fm1_cr_prev[1] = 0u;
-        return;
-    }
-    fm1_cr_prev[0] = fm1_crash.count;
-    fm1_cr_prev[1] = fm1_crash.pc;
+    uint32_t ok = fm1_crash.magic == FM1_CRASH_MAGIC;   /* nothing readable: no predecessor, not the old words */
+    fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
+    fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
 }
 
 static void fm1_crash_log_add(const fm1_crash_t *c)
