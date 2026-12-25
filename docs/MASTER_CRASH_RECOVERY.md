@@ -698,3 +698,36 @@ crash stability: FAIL (1)
 - **Multipista en la unidad**: la FM-1 sigue sin abrir sus puertos MIDI en este host (`MMSYSERR_NOMEM`, §17.1), así
   que ninguna prueba de audio de esta fase se corrió en el aparato. El único audio medido es el de host
   (`tests/mc_join_test.c`, §12).
+
+## 20. Fase 2/3 (v3.5.72): `0x14` vuelve encendido, con los bytes nombrados
+
+**Qué se sacó y por qué vuelve.** v3.5.70 dejó el registro de cuelgue por SysEx (`0x14`) escrito, probado y
+**apagado**: medido en el ELF de `2f96d3d8`, el manejador inlined en `ota_service` costaba +302 B en
+`core + unattributed` (60 702 de 60 400). Era la única función de esta familia que el firmware no podía entregar.
+
+**Lo que se midió antes de encenderlo** (build dirigido de `eb90bca9`, el job *AC791N build + memory budgets*):
+
+| ventana | usado | tope/suelo | libre |
+|---|---|---|---|
+| XIP imagen | 580 620 B | 584 306 B | **3 686 B** (piso 2 304, recomendado 3 072) |
+| `core + unattributed` | 60 398 B | 60 400 B (+30 autorizados) | 2 B |
+| `.data+.bss` | 88 660 B | 98 304 B | 9 644 B |
+| POOL | 304 460 B | 320 512 B | 16 052 B (≥ 8 192) |
+| LOWBUF | 26 840 B | 32 768 B | 5 928 B |
+| NOINIT | 15 644 B | 15 696 B | 52 B |
+
+**La decisión, y por qué no es mover un tope para tapar un rojo.** El cajón no tenía los 302 B; la zona de la app
+sí (3 686 B, treinta veces el piso). En vez de recortar otra función, el crecimiento de **ese** cajón se declara
+en `.github/workflows/target.yml` con su número (`core + unattributed=32 -> 334`), que es el mecanismo que el
+propio gate documenta para un crecimiento querido y medido, y la fila global —la que decide si el firmware entra
+en la unidad— sigue sujeta a su piso. Después del cambio: cajón ~60 700 de 60 734 autorizados, XIP libre ~3 384 B.
+
+**Qué entrega al propietario.** `tools/fm1_crash.py` lee el registro por SysEx: 92 B con la clase del paro, el
+reset y su nombre, PC, LR, SP, el estado del núcleo 1, los contadores de audio (`halves`, `late`, `in_audio`) y la
+marca de fallo anidado, con CRC16 y nonce de ida y vuelta. Un cuelgue sin registro era el pendiente más caro de
+toda la serie: sin esos datos cada informe obliga a adivinar.
+
+**Lo que sigue sin resolverse, y está medido.** Marcar el progreso de ALNK0 sin depender de su propia ISR cuesta
+una palabra de `.noinit` (52 B libres: entra) y código en un cajón que no tiene dónde; el nombre del paro en la
+fila CAUSE de la página roja cuesta 4 B en `graph (the pages)` (116 998 de 117 000). Los dos quedan nombrados, no
+hechos: la fase prefiere entregar `0x14`, que es lo que lee el propietario, antes que dos adornos.
