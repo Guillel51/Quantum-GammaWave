@@ -65,10 +65,19 @@ static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
  * (that is what the render sweep's crash frame and the page-bounds test check, not a claim here), and the page draws
  * the same eleven lines. `crash_page` resets it, so a second draw starts at the top. */
 static uint32_t cr_y;
+/* (FASE 6/10 2026-12-25) THE PAGE KEEPS A MARGIN. Every row was drawn at x = 0 across the full 240 px, so the first
+ * glyph of every line -- the "C" of CAUSE, the "V" of VEC, the "P" of PC -- sat on the panel's first pixel column,
+ * and the title of the same page was centred on the whole width. On the unit that column is the panel's edge: the
+ * frame showed the labels touching it, with no gutter on one side and 8 px of it on the other, on the one screen the
+ * owner photographs to send in. Five pixels in and 232 across is the same rows, the same words and the same figures
+ * (the page still carries eleven of them, tests/crash_stability_test.py counts), and it costs two constants and no
+ * bytes of code. The sweep draws this frame, so the change moves the crash pictures and no others. */
+#define CR_MX 5u
+#define CR_MW 232u
 static void crl(char *b) __attribute__((noinline));
 static void crl(char *b)
 {
-    draw_text_line(0, cr_y, 240, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
+    draw_text_line(CR_MX, cr_y, CR_MW, &AF_S, b, UI_CRASH_INK, UI_CRASH_BG, 0);
     cr_y += 18u;
 }
 /* (2026-12-13) ONE PAGE, NOT TWO. The second page (BRANCH TRACE: the four ETM windows, PC/RETS, PAGE/HOME,
@@ -105,7 +114,7 @@ static void crash_page(const fm1_crash_t *c)
      * splash prints it), so naming it here costs one ap() and no new string: the title of page 1 now carries it, and
      * `crash` on the console prints the same title. */
     d = ap(b, "CRASH " FELUCCA_VERSION);
-    draw_text_line(0, 4, 240, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 1);
+    draw_text_line(CR_MX, 4, CR_MW, &AF_M, b, UI_CRASH_INK, UI_CRASH_BG, 1);
     cr_y = 28u;
     {
         /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page

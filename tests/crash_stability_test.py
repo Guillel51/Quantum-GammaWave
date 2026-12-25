@@ -107,6 +107,30 @@ def main():
         print("crash stability: crash_page row count %d outside 7..12" % rows)
         bad += 1
 
+    # (FASE 6/10 2026-12-25) THE PAGE KEEPS ITS MARGIN. Every row of the red screen was drawn at x = 0 and 240 wide, so
+    # the first letter of every line sat on the panel's first pixel column -- against the bezel, on the one screen the
+    # owner photographs to send in -- while its own title was centred on the full width. This is the measured defect
+    # that fix closed, so it is checked here and not left to the eye: the row writer starts inside the panel and the
+    # box it draws stays inside 240. A row drawn at the edge, or wider than the panel, fails.
+    mrow = re.search(r"static void crl\(char \*b\)\s*\{\s*draw_text_line\(([^,]+), cr_y, ([^,]+),", crash_c, re.S)
+    if not mrow:
+        print("crash stability: crl() no longer draws through draw_text_line(x, cr_y, w, ...)")
+        bad += 1
+    else:
+        mx, mw = mrow.group(1).strip(), mrow.group(2).strip()
+        vals = {}
+        for nm in ("CR_MX", "CR_MW"):
+            mdef = re.search(r"#define %s (\d+)u" % nm, crash_c)
+            vals[nm] = int(mdef.group(1)) if mdef else None
+        mxv = vals["CR_MX"] if mx == "CR_MX" else (int(mx.rstrip("u")) if mx.rstrip("u").isdigit() else None)
+        mwv = vals["CR_MW"] if mw == "CR_MW" else (int(mw.rstrip("u")) if mw.rstrip("u").isdigit() else None)
+        if mxv is None or mwv is None:
+            print("crash stability: crl()'s margin (%s) or width (%s) is not a number" % (mx, mw))
+            bad += 1
+        elif mxv < 4 or mxv + mwv > 240:
+            print("crash stability: the crash rows start at %d (min 4) or end at %d (max 240)" % (mxv, mxv + mwv))
+            bad += 1
+
     # (v3.5.18) NO PAGE INDEX REACHES PAGES[] UNBOUNDED. ui.page and ui.fam_last[] index a 92-entry table; a value
     # left by an older build with more pages read past it, and that fault has no red screen: the address is in
     # neither XIP nor the recorded stacks. Both reads must pass through page_ok().
