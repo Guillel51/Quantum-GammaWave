@@ -416,12 +416,16 @@ def main():
             print("crash stability: CR_RST_AMBIENT includes %s, which is somebody asking for a restart"
                   % ", ".join(_extra))
             bad += 1
-    if "(kind == CR_K_HANG && !(c->reset & CR_RST_WDT))" not in page_c:
-        print("crash stability: the page calls every ambient reset a watchdog again (a rail that dipped reads HANG (WDT))")
-        bad += 1
-    if "rst = cr_reset_name(c->reset);" not in page_c:
+    # (FASE 10b) the page still asks for the reset's name once (an out-of-line second copy cost 90 B and put
+    # core + unattributed 70 over), and the CAUSE row is the kind, not the stop: naming the rail there needs 4..6 B and
+    # `graph (the pages)` has 2 -- measured on the target builds of c974be0b and 86e8b188, not estimated. When a cut in
+    # that module pays for it, this becomes the check that the row names the stop.
+    if page_c.count("cr_reset_name(c->reset)") != 1:
         print("crash stability: the page asks for the reset's name more than once "
-              "(an out-of-line copy cost 90 B and put core + unattributed 70 over)")
+              "(a second out-of-line copy cost 90 B and put core + unattributed 70 over)")
+        bad += 1
+    if "ap(d, cr_kind_name(kind));" not in page_c:
+        print("crash stability: the CAUSE row no longer prints the record's kind")
         bad += 1
     # (FASE 9/10 2026-12-25) THE TWO COUNTERS THAT CARRY THE RULES ACROSS A RESET LIVE IN .noinit, AND THAT IS THE
     # PROPERTY, NOT A DETAIL. `crash_seen` says which incident was already shown, so a record from days ago is not
