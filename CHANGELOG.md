@@ -1,3 +1,15 @@
+## v3.5.76 — El fix del descriptor USB queda marcado como hipotesis, con las alternativas medidas.
+
+`wTotalLength 0x41 -> 0x25` no es la causa demostrada de `MMSYSERR_NOMEM`: es la correccion de la unica regla de
+la clase que el descriptor rompia, y una hipotesis sobre el sintoma. Queda asi en el codigo (`firmware/src/usb.c`,
+arriba de `D_MIDI`), en el CHANGELOG y en `docs/FM1_USB_CRASH_CAPTURE.md` seccion 10, con la tabla de hechos.
+Descartadas con medicion: la interfaz AC sin terminales (legal, USB MIDI 1.0 anexo B.2/B.3), la capa Python, la
+falta de memoria del host y una instancia de driver vieja. Hecho nuevo: las capacidades del puerto traen
+`wMid = wPid = 0xFFFF` y `vDriverVersion` = el `bcdDevice`: el driver nunca lleno sus datos, asi que el fallo es
+al instanciar el dispositivo. Nuevo `tests/usb_unit_desc_match_test.py`: el descriptor de la unidad es byte por
+byte el de este arbol como build solo MIDI, salvo ese byte. La prueba que falta no cambia: instalar la correccion
+y correr `tools/fm1_midi.py --check`.
+
 ## v3.5.75 — El registro de cuelgue son 96 bytes, y ahora lo exige el compilador; captura por 0x14 probada de punta a punta.
 
 `fm1_crash_t` medía 96 B en el código y en el test, y dos documentos decían 92. Se midió con `offsetof` (24 palabras,

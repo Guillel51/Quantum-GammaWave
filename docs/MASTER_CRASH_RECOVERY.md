@@ -1015,8 +1015,10 @@ desde 1), EP 0x01 OUT bulk 64 con CS jack 1, EP 0x81 IN bulk 64 con CS jack 3. T
 La tabla 6-2 de USB MIDI 1.0: `wTotalLength` es la suma del header y todos los jacks y elementos. Header 7 + jacks
 12 + 18 = **37 (0x25)**. La unidad decia **65 (0x41)**: contaba tambien los dos descriptores de endpoint, 28 bytes
 que no son parte de la funcion. Un driver que camina el bloque con ese valor termina dentro de los endpoints y lee
-como jacks bytes que no lo son. Es el unico incumplimiento en 101 bytes, y explica el `MMSYSERR_NOMEM` de
-`usbaudio.sys` sin que haya nada mas roto.
+como jacks bytes que no lo son. Es el unico incumplimiento en 101 bytes, y es **una hipotesis** sobre el
+`MMSYSERR_NOMEM` de `usbaudio.sys`, no una causa demostrada: ninguna unidad se vio abrir despues del cambio. Lo medido
+es que rompe la tabla 6-2, y que `wMid/wPid = 0xFFFF` en las capacidades del puerto dice que el driver nunca lleno sus
+datos. Alternativas descartadas con su medicion en `docs/FM1_USB_CRASH_CAPTURE.md` seccion 10.
 
 ### La correccion
 

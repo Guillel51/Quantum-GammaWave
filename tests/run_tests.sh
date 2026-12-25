@@ -788,6 +788,11 @@ if [ -f build/gen/felucca_tables.h ]; then
         python3 tests/blocking_waits_test.py
     # (FASE 1/3 2026-12-26) the descriptor the unit sent: one problem (MS header wTotalLength), and the one-byte fix.
     run "USB DESCRIPTOR READ: the unit's block has one problem and the 0x41 -> 0x25 fix clears it"         python3 tests/usb_desc_read_test.py
+    # (FASE 2/3 2026-12-26) which build the unit runs: the source's MIDI-only descriptor against the unit's bytes.
+    $CC -O1 -w -Ifirmware/src -Ifirmware/hal -o "$OUT/usb_unit_emit" tests/usb_unit_desc_emit.c
+    "$OUT/usb_unit_emit" > "$OUT/usb_unit.emit"
+    run "USB UNIT DESC: the unit's 101 bytes are this source's MIDI-only build, minus the correction" \
+        python3 tests/usb_unit_desc_match_test.py "$OUT/usb_unit.emit"
     # (FASE 2/2 2026-12-26) the audio's stall detector runs in TIMER5 and reads ALNK0, not the audio ISR.
     run "AUDIO SUPERVISOR: outside the audio ISR, gated by ALNK0, with a window and a record path" \
         python3 tests/audio_supervisor_test.py

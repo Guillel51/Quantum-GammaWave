@@ -170,3 +170,70 @@ sobreviva a la pérdida de RAM. Lo que hay es `fm1_boot.p3_rst` (leído al arran
 `.noinit` que sobreviva a un corte de alimentación no es posible sin flash, y escribir en flash en mitad de un fallo es
 justamente lo que no se hace. Si el próximo incidente llega con `no-record`, el siguiente paso es leer `P3_RST` y
 `boots` en la misma sesión, y eso ya lo muestra la consola y la fila CAUSE de la página roja.
+
+## 10. Hecho, hipótesis y alternativas: por qué el fix del descriptor NO está probado
+
+El byte `wTotalLength 0x41 -> 0x25` **no es la causa demostrada** de `MMSYSERR_NOMEM`. Es la corrección de un
+incumplimiento medido, y una hipótesis sobre el síntoma.
+
+### Hechos medidos
+
+| # | Hecho | Clase |
+|---|---|---|
+| 1 | `midiInOpen` y `midiOutOpen` sobre `Felucca` devuelven 7; el GS Wavetable abre con 0 | HOST |
+| 2 | Un C nativo con los prototipos del SDK da los mismos códigos, con `CALLBACK_NULL` y `CALLBACK_FUNCTION` | HOST |
+| 3 | `waveOutGetNumDevs` = 9 y `waveInGetNumDevs` = 9, y el sintetizador del sistema abre: no es falta de memoria | HOST |
+| 4 | Capacidades de Felucca: `wMid = wPid = 0xFFFF`, `vDriverVersion = 0x0300`, `dwSupport = 0`; el GS da `0001 / 001B / 0100` | HOST |
+| 5 | Instalada el 2026-11-01, última llegada 2026-12-25 16:43, sin fecha de remoción: **no es una instancia vieja** | HOST |
+| 6 | No hay Windows MIDI Services ni `usbmidi2-acx` en `DriverStore`: solo `wdmaud.drv` + `wdma_usb.inf` | HOST |
+| 7 | El descriptor de 101 B de la unidad es **byte por byte** el de este árbol como build solo MIDI, salvo el byte del header MS | UNIT + SRC |
+| 8 | Ese descriptor rompe **una sola** regla de la clase: el `wTotalLength` del header MS (65 donde son 37) | UNIT + SRC |
+| 9 | `wMid/wPid = 0xFFFF` y `vDriverVersion` = el `bcdDevice`: el puerto está registrado y el driver **nunca llenó sus datos**. El fallo es al instanciar el dispositivo | HOST |
+
+### Hipótesis A (la implementada): un driver que camina con `wTotalLength`
+
+`usbaudio` arma el mapa de jacks con ese campo; con 65 termina dentro de los dos descriptores de endpoint y lee como
+jacks bytes que no lo son. Los dos sentidos fallan, que es lo que se ve.
+
+**A favor:** es la única regla rota (#8) y el síntoma es de instanciación (#9).
+**En contra:** ningún host vio abrir la unidad después del cambio. No es falsable sin una imagen nueva.
+
+### Alternativas revisadas
+
+| Alternativa | Estado | Por qué |
+|---|---|---|
+| La interfaz AC con **solo el header** (sin terminales) es inválida | **Descartada** | USB MIDI 1.0, anexo B.2/B.3: sin función de audio, la interfaz AC es obligatoria y su bloque class-specific "solo contiene el header". Es lo que la unidad envía |
+| La capa Python (argtypes, callback truncado) | **Descartada** | El C nativo da los mismos códigos (#2) |
+| Falta de memoria del host | **Descartada** | 9 wave devices, el GS abre (#3) |
+| Instancia de driver vieja en el registro | **Descartada** | Fechas de instalación y llegada (#5) |
+| El driver nuevo (`usbmidi2-acx`) se comportaría distinto | **No comprobable aquí** | No está instalado (#6) |
+| Un host Linux/Android abriría igual | **No comprobable aquí** | No hay otro host conectado |
+| Los jacks o cables están mal | **Descartada** | Coinciden byte por byte con el fuente (#7) |
+
+### Decisión
+
+1. El cambio se mantiene y queda marcado como **candidato, no causa probada**: en `firmware/src/usb.c` (arriba de
+   `D_MIDI`), en el CHANGELOG y aquí.
+2. Es lo que la especificación pide y **no cuesta bytes**: mismo tamaño, otro valor, y el resto de los bytes idéntico.
+3. La prueba que lo confirma está escrita: instalar una imagen con el byte corregido y correr
+   `python3 tools/fm1_midi.py --check`. Si los dos extremos siguen en 7, la hipótesis A queda **refutada**.
+
+### Si después de corregido sigue fallando
+
+1. Probar el otro driver de clase de Windows (`usbmidi2-acx`): separa «descriptor» de «este driver».
+2. Probar la unidad en un host Linux/Android: separa «descriptor» de «Windows».
+3. Capturar el tráfico USB con USBPcap: ver qué pide el host y qué hace después.
+4. Recién entonces tocar el firmware otra vez.
+
+## 11. [UNIT]+[SRC] Qué build corre la unidad, demostrado byte por byte
+
+`tests/usb_unit_desc_emit.c` compila `firmware/src/usb.c` como build solo MIDI y escribe su descriptor;
+`tests/usb_unit_desc_match_test.py` lo compara con el que la unidad envió:
+
+```
+unit descriptor: this source's MIDI-only build, byte for byte, except offset 41
+(unit 0x41, source 0x25 -- the v3.5.74 correction)
+```
+
+La imagen instalada queda identificada a nivel de descriptor: **este árbol, variante solo MIDI, con el byte anterior
+a la corrección**. No es el build por defecto del release (249 B, 5 interfaces) ni un firmware ajeno.

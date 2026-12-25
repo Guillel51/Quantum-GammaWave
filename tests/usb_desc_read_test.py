@@ -4,7 +4,7 @@
 """(FASE 1/3 2026-12-26) THE DESCRIPTOR THE UNIT SENT, AND THE ONE FIELD THAT WAS WRONG.
 
 tests/data/usb_cfg_fm1_2026-12-26.hex is the 101-byte configuration `tests/usb_desc_dump.c` read from the hub for
-USB\VID_1209&PID_0001 on port 2 (class: USB, this host). tools/usb_desc_read.py walks it as a driver does.
+VID_1209 / PID_0001 on port 2 (class: USB, this host). tools/usb_desc_read.py walks it as a driver does.
 
 What this test holds:
   - the file the unit sent reports exactly ONE problem, and it is the MS header's wTotalLength (65 where the header

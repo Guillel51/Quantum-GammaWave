@@ -289,17 +289,13 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 #define D_AC(a) 9, 4, (a), 0, 0, 1, 1, 0, 0, 9, 0x24, 1, 0x00, 0x01, 9, 0, 1, (a) + 1,
 #define D_AS(s)
 #endif
-#define D_MIDI(m)                                                                                    \
-    9, 4, (m), 0, 2, 1, 3, 0, 0,                                                                     \
-    7, 0x24, 1, 0x00, 0x01, 0x25, 0x00,   /* MS header: wTotalLength 37 = this header + the 4 jacks below  */ \
-    6, 0x24, 2, 1, 1, 0,                                                                             \
-    6, 0x24, 2, 2, 2, 0,                                                                             \
-    9, 0x24, 3, 1, 3, 1, 2, 1, 0,                                                                    \
-    9, 0x24, 3, 2, 4, 1, 1, 1, 0,                                                                    \
-    9, 5, 0x01, 2, 64, 0, 0, 0, 0,                                                                   \
-    5, 0x25, 1, 1, 1,                                                                                \
-    9, 5, 0x81, 2, 64, 0, 0, 0, 0,                                                                   \
-    5, 0x25, 1, 1, 3,
+/* (v3.5.74 / FASE 2/3) THE MS HEADER'S LENGTH IS THE JACKS, NOT THE ENDPOINTS. USB MIDI 1.0 table 6-2: wTotalLength
+ * is "this descriptor header and all Jack and Element descriptors". This function has 7 + 12 + 18 = 37 (0x25); the
+ * unit sent 0x41, which counted the two endpoint descriptors as well. CANDIDATE, NOT PROVEN: it is the only class
+ * rule the unit's descriptor broke, and Windows answers MMSYSERR_NOMEM to both midiInOpen and midiOutOpen on it, but
+ * no unit has been seen to open after the correction -- that needs a new image on the unit, and this project never
+ * writes to the owner's flash. See docs/FM1_USB_CRASH_CAPTURE.md for the evidence and the alternatives ruled out. */
+#define D_MIDI(m)                                                                                        9, 4, (m), 0, 2, 1, 3, 0, 0,                                                                         7, 0x24, 1, 0x00, 0x01, 0x25, 0x00,                                                                  6, 0x24, 2, 1, 1, 0,                                                                                 6, 0x24, 2, 2, 2, 0,                                                                                 9, 0x24, 3, 1, 3, 1, 2, 1, 0,                                                                        9, 0x24, 3, 2, 4, 1, 1, 1, 0,                                                                        9, 5, 0x01, 2, 64, 0, 0, 0, 0,                                                                       5, 0x25, 1, 1, 1,                                                                                    9, 5, 0x81, 2, 64, 0, 0, 0, 0,                                                                       5, 0x25, 1, 1, 3,
 #define D_AUDIO(a) D_AC(a) D_MIDI((a) + 1) D_AS((a) + 2)   /* audio + MIDI from interface a */
 #define AUD_NIF (2 + FELUCCA_UAC)
 #define AUD_LEN (92 + (63 + FMT_LEN) * FELUCCA_UAC)
