@@ -1,3 +1,7 @@
+## v3.5.61 — El registro de cuelgue llega a la pagina roja: el incidente anterior se imprime como PV n y su direccion, con el guardian fuera de linea para no pasar el tope del cajon
+
+El registro de cuelgue llega a la pagina roja: el incidente anterior se imprime como PV n y su direccion, con el guardian fuera de linea para no pasar el tope del cajon
+
 ## v3.5.60 — El registro de cuelgue llega a la pagina roja: el incidente anterior se imprime como PV n PC dir, y por fin el par sobrevive en el build de destino (la consola se compila fuera)
 
 El registro de cuelgue llega a la pagina roja: el incidente anterior se imprime como PV n PC dir, y por fin el par sobrevive en el build de destino (la consola se compila fuera)
