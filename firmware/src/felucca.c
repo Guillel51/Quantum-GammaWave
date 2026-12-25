@@ -54,7 +54,7 @@
  * full. `python3 tests/release_due.py` says whether there is work on the line that has not shipped, and
  * every release must leave margin in that area for the next one. */
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "v3.5.71" /* QUANTUM GAMMAWAVE FM-1 (lineage: Pocket GammaWave, JIANT, Felucca): splash, menu,
+#define FELUCCA_VERSION "v3.5.70" /* QUANTUM GAMMAWAVE FM-1 (lineage: Pocket GammaWave, JIANT, Felucca): splash, menu,
                                     * console, editor, site, installer and emulator. This define is the single source
                                     * of the version: the package name, its manifest, the site, the installer and the
                                     * tag all derive from it (docs/VERSIONING.md). v2.5.0 opens the line that closes the
@@ -170,6 +170,7 @@
  * .noinit window it lives in are this file's business, and ota.c is the portable core (the Mac test and the loader
  * include it too), so the copy is defined here and ota.c only asks for it. A read of RAM: no flash call, no erase.
  * Answers 0 when magic does not match, which is what tells the host "no record" instead of 92 bytes of nothing. */
+#if FELUCCA_OTA_CRASH
 #define OTA_CRASH_COPY 1
 static int ota_crash_copy(uint8_t *dst)
 {
@@ -180,6 +181,7 @@ static int ota_crash_copy(uint8_t *dst)
         dst[i] = ((const uint8_t *)(const void *)&fm1_crash)[i];
     return (int)sizeof(fm1_crash_t);
 }
+#endif
 #include "ota.c"
 #include "ota_hw.c"
 #include "editor.c"              /* web editor SysEx (needs the OTA SysEx plumbing) */

@@ -341,8 +341,8 @@ else
 
     # (FASE 1/3 2026-12-25) 0x14: the crash record of .noinit over the same SysEx channel. The hooks that touch flash,
     # commit or the screen fail the test if 0x14 ever calls one of them, so "a read" stays a read.
-    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/ota_crash" tests/ota_crash_test.c 2>/dev/null || \
-        $CC -O1 -w -Ifirmware/src -Ifirmware/hal -o "$OUT/ota_crash" tests/ota_crash_test.c
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -DFELUCCA_OTA_CRASH=1 -o "$OUT/ota_crash" tests/ota_crash_test.c 2>/dev/null || \
+        $CC -O1 -w -Ifirmware/src -Ifirmware/hal -DFELUCCA_OTA_CRASH=1 -o "$OUT/ota_crash" tests/ota_crash_test.c
     run "0x14: the crash record over SysEx (frame, statuses, crc, no flash touched)" "$OUT/ota_crash"
 
     head -c 200000 build/felucca.bin > "$OUT/old_app.bin"

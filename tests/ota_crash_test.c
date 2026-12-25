@@ -18,8 +18,9 @@
 
 #define FELUCCA_ID "FM-1_965"
 #define FELUCCA_LOADER 0
+#define FELUCCA_OTA_CRASH 1      /* the code under test: off by default in the release firmware (see ota.c) */
 #define OTA_CRASH_COPY 1
-static uint8_t rec[92];
+static uint8_t rec[96];
 static int have_rec = 1;
 static int ota_crash_copy(uint8_t *dst)
 {
@@ -114,14 +115,14 @@ int main(void)
         const uint8_t *b = reply + 6, *rb = reply;
         uint32_t n = (uint32_t)rb[3] | (uint32_t)rb[4] << 8;
         uint16_t want = (uint16_t)ota_crc16(b, n - 2u, 0);
-        if (n != 100u) { printf("FAIL body length %u (want 100)\n", n); fails++; }
+        if (n != 104u) { printf("FAIL body length %u (want 104)\n", n); fails++; }
         if (b[0] != 1u || b[1] != 0u) { printf("FAIL ver/status %u/%u\n", b[0], b[1]); fails++; }
         if (((uint32_t)b[2] | (uint32_t)b[3] << 8 | (uint32_t)b[4] << 16 | (uint32_t)b[5] << 24) != 0xDEADBEEFu) {
             printf("FAIL nonce not echoed (%08x)\n", (uint32_t)b[2] | (uint32_t)b[3] << 8 | (uint32_t)b[4] << 16 | (uint32_t)b[5] << 24); fails++;
         }
         if (memcmp(b + 6, rec, sizeof rec)) { printf("FAIL record bytes differ\n"); fails++; }
         if ((uint16_t)(b[n - 2] | b[n - 1] << 8) != want) { printf("FAIL reply crc\n"); fails++; }
-        printf("ok  status 0, nonce 0xDEADBEEF back, 92 B record identical, crc %04x\n", want);
+        printf("ok  status 0, nonce 0xDEADBEEF back, 96 B record identical, crc %04x\n", want);
     }
     if (bad_flash) { printf("FAIL a flash hook ran during 0x14 (%u)\n", bad_flash); fails++; }
 

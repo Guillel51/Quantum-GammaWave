@@ -587,3 +587,22 @@ unidad que no tenga `0x14` sale con `0x14: timeout: no 0x14 answer` y **no guard
    bytes en `core + unattributed` (22 libres) y la fila en `graph (the pages)` (2 libres); es la fase siguiente.
 4. **El prejuicio de §17.2 queda por comprobar en la unidad**: apagar USB SERIAL en el menú si está puesto, o
    grabar un build con `FELUCCA_CDC_DEFAULT=1` (eso es del propietario: aquí no se graba nada).
+
+### 17.6 No entra en la imagen: medido, y por eso viaja apagado
+
+El primer push con `0x14` activo (`2f96d3d8`) dejó el build dirigido en rojo, y con el número:
+
+```
+FAIL  modulo core + unattributed    xip  60702, cap  60400: por encima de su tope
+```
+
+Es decir **+302 B** sobre un cajón que ya estaba a 60 378 de 60 400. El handler se pliega dentro de `ota_service`
+(no aparece como símbolo en el ELF) y el resto de los cajones tampoco tiene hueco: `usb + midi` 4 202 / 4 204. No se
+movió ningún tope ni se declaró crecimiento: el código queda en el árbol detrás de `FELUCCA_OTA_CRASH`, **0 por
+defecto**, así que la imagen de release es la de v3.5.70 byte por byte, y la prueba de host lo compila con la macro en
+1. El día que un recorte real libere ~300 B de `core + unattributed` (§9 de este documento, las 116 funciones sin
+dueño), se enciende la macro, se mide y se publica.
+
+Lo que queda listo y probado en host: el protocolo (`tests/ota_crash_test.c`, cuatro casos), la herramienta
+(`tools/fm1_crash.py`) y su prueba (`tests/fm1_crash_tool_test.py`). Lo que falta para leer la unidad: que la macro
+esté encendida en el firmware grabado y que el puerto MIDI abra, que hoy no abre.

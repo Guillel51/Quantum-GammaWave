@@ -29,6 +29,14 @@
 #define OTA_LDR_DCRC 0x5881u
 #define OTA_LDR_LEN 0x4DE1u
 #define OTA_FRAME_MAX 640u                       /* 512-B response = 605 wire bytes */
+/* (FASE 1/3 2026-12-25) 0x14 (the crash record over SysEx) IS BUILT ONLY WHEN THERE ARE BYTES FOR IT.
+ * Measured in the AC791N ELF of 2f96d3d8: `core + unattributed` 60 702 / 60 400 (+302 over the cap) with the handler
+ * inlined into ota_service, and every other drawer is at its own cap too (usb + midi 4 202 / 4 204). So the code
+ * lives here, tested on the host, and ships disabled: the release firmware is byte-identical to v3.5.70 until a real
+ * cut frees those bytes (docs/MASTER_CRASH_RECOVERY.md §17.6). The tool and the protocol are ready the day it fits. */
+#ifndef FELUCCA_OTA_CRASH
+#define FELUCCA_OTA_CRASH 0
+#endif
 #ifndef FELUCCA_LOADER
 #define FELUCCA_LOADER 0                         /* the update loader includes this file: it stays
                                                   * handshake-only, byte for byte as before */
@@ -186,9 +194,11 @@ static void ota_service(void)
         ota_qry_ident();
     else if (ota_dec[2] == 0x13 && d == 20u)
         ota_qry_read();
+#if FELUCCA_OTA_CRASH
     else if (ota_dec[2] == 0x14 && d == 14u)
         ota_qry_crash();                             /* (FASE 1/3) the record of .noinit, read-only */
 #endif
+#endif /* !FELUCCA_LOADER */
 }
 
 /* one read request (3 tries x 5 s); data -> dst */
@@ -614,6 +624,7 @@ static void ota_qry_read(void)
  * nonce. Status: 0 ok, 1 no record (the RAM did not survive or nothing was written), 7 malformed request.
  * The copy is the firmware's (`OTA_CRASH_COPY`, felucca.c), because the record's type and its window are its
  * business; a host build that does not define it answers 1 instead of inventing 92 bytes. */
+#if FELUCCA_OTA_CRASH
 #ifndef OTA_CRASH_COPY
 static int ota_crash_copy(uint8_t *dst) { (void)dst; return 0; }
 #endif
@@ -640,6 +651,7 @@ static void ota_qry_crash(void)
     ota_wr16(b + 6 + n, ota_crc16(b, 6 + n, 0));
     (void)ota_send_big(0x14, b, 8u + n, ota_rbuf, ota_rwire);
 }
+#endif /* FELUCCA_OTA_CRASH */
 #endif /* !FELUCCA_LOADER */
 
 /* boot: a staging area left over (we are running, so the update finished or
