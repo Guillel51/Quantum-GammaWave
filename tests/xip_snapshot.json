@@ -1,6 +1,6 @@
 {
  "sections": {
-  ".boot_blob": 2556,
+  ".boot_blob": 2568,
   ".bss": 87764,
   ".c1_stacks": 7188,
   ".c1_text": 148,
@@ -9,12 +9,12 @@
   ".lowbuf": 26840,
   ".noinit": 15644,
   ".pool": 304460,
-  ".ram_text": 3564,
+  ".ram_text": 3576,
   ".ramdata": 0,
   ".shstrtab": 126,
   ".strtab": 39621,
   ".symtab": 57056,
-  ".text": 577900,
+  ".text": 577904,
   "NULL": 0
  },
  "symbols": {
@@ -5128,7 +5128,7 @@
   },
   "fm1_cstart.BOOT_LZ4": {
    "kind": "OBJECT",
-   "size": 2556
+   "size": 2568
   },
   "fm1_dbg_gx": {
    "kind": "FUNC",
@@ -5164,7 +5164,7 @@
   },
   "fm1_fault_c": {
    "kind": "FUNC",
-   "size": 174
+   "size": 184
   },
   "fm1_fault_tail": {
    "kind": "FUNC",
@@ -13124,7 +13124,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "el registro del cuelgue muestra el incidente anterior en la pagina roja (48 B en graph the pages) y lo guarda en la rama del WDT (30 B en core + 8 B de .noinit), medido en el target build 0a77119 (v3.5.63)",
+  "accepted_below_ideal": "FASE 3/10: fm1_fault_c fija el contador de mascara (+10 B) para que ningun irq_save/irq_restore dentro de la captura ejecute sti; .ram_text y su copia en .boot_blob +12 B cada una y .text +4 B. Medido en el ELF del run d097c698.",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334
