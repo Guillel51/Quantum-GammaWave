@@ -878,6 +878,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     # the phase is an underrun with several instruments, and a mean cannot see it. Host class, stated as such.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/load_max_test" tests/load_max_test.c -lm
     run "LOAD MAX: five parts on five engines, every bus fed, preset changes, MIDI, twelve voices and the sequencer's dense material -- the WORST block of each, against the budget" "$OUT/load_max_test"
+    # (FASE 4/4 2026-12-25) THE LADDER FROM ONE TRACK TO SIX, IN SAMPLES. For each rung the fold is printed and the
+    # field, the DC ceiling (audio_stress's 0.02) and the click limit are enforced; after every note off the last
+    # block must be exactly zero (no voice held); a preset change under load must not click. Mute is reported, not
+    # asserted: P_MUTE gates the sequencer (seq.c:97) and mix_part never reads it, which is a named pending.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mix_sum_test" tests/mix_sum_test.c -lm
+    run "MIX SUM (FASE 4/4): one to six tracks in the 16-bit field, no DC over 0.02, nothing held after a note off, no click on a preset change under load" "$OUT/mix_sum_test"
     posix_test pops_test pops_test.c "POPS (FASE 4): 19 moves measured sample by sample (preset, engine, FX type, models, poly, steal, bend, glide, mute) with a self-checked detector"
     posix_test dist_models_test dist_models_test.c "DIST: the five models (SOFT TAPE HEARTH FLUX FOLD) sound, stay in 16 bits, FOLD loudness-neutral and DC-free, TYPE out at DRIVE 0"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/comb_rings_test" tests/comb_rings_test.c -lm

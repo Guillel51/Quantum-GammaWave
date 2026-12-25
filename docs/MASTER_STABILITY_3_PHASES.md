@@ -91,6 +91,31 @@ Ninguno. Cero píxeles movidos por el trabajo de las tres fases; el único movim
 - `ship.py` se colgaba en el push por falta de ayudante de credenciales: `QG_PUSH_URL`.
 - `xip_off_test.py` daba rojo con el árbol limpio: leía comentarios.
 
+## 8bis. Fase 4/4: la escalera de una a seis pistas, medida (2026-12-25)
+
+`tests/mix_sum_test.c` (en `run_tests.sh`) sube la carga pista por pista, dos notas cada una, sin buses, y mide la
+muestra de salida:
+
+| pistas | plegado | pico | peor salto | DC |
+|---|---|---|---|---|
+| 1 | `BB74B0A9` | 13 241 | 7 172 | −272 |
+| 2 | `4C2C88F9` | 17 728 | 7 883 | −127 |
+| 3 | `CF2D866D` | 18 892 | 6 504 | 20 |
+| 4 | `5842B2DF` | 17 972 | 5 802 | 15 |
+| 5 | `1EC4572F` | 18 020 | 5 340 | 147 |
+| 6 | `D08F3C63` | 17 851 | 5 297 | 121 |
+
+Seis pistas juntas llegan al **54,5 % de escala completa**: la suma no se está saturando para entrar. El DC queda
+dentro de 0,02 de escala (el techo de `audio_stress`), ningún salto pasa el límite de click, y tras soltar todas las
+notas el último bloque es **exactamente cero** (0 voces colgadas). Un cambio de preset con las notas puestas, tres
+veces, no produce click ni `fx_bad`.
+
+**Hallazgo: `P_MUTE` no silencia una voz que ya suena.** Callar cinco pistas con las notas puestas deja el pico en
+17 842, casi el de las seis (17 851): `seq.c:97` gatea el **disparo** del secuenciador y `mix_part` nunca lee
+`P_MUTE`. Es comportamiento por diseño del secuenciador, pero no lo que el control MUTE promete en el editor. Cerrarlo
+pide una rampa por pista en el mezclador (para no hacer click al callar) y `core + unattributed` está en 60 400 /
+60 400 B: **es un pendiente con su costo, no una corrección hecha**.
+
 ## 9. Pendientes reales, con el número que falta
 
 1. ~~**El par `fm1_cr_prev` (diez bytes).**~~ **Cerrado en v3.5.63.** Se midió tres veces (60 410 con las escrituras
