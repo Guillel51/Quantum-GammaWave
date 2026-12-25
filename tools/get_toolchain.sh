@@ -35,7 +35,30 @@ if [ -s "$STAMP" ] && [ -x "$DEST/toolchain/pi32v2/bin/clang" ] && [ "$(cat "$ST
 fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-curl -fL --retry 3 -o "$TMP/toolchain.tar.xz" https://pkgman.jieliapp.com/s/linux-toolchain
+# (2026-12-26) THE DOWNLOAD WAS ONE URL, AND CI COULD NOT REACH IT. Every job died before compiling:
+# `could not fetch the pi32v2 toolchain (4 attempts)` -- JieLi's package server, from a GitHub runner.
+# The archive is pinned by SHA-256, so a mirror is safe by construction: any URL may serve the bytes and
+# only the pinned ones are unpacked. The mirror (this repository's `build-inputs` release) is tried first
+# because it travels the same network as the checkout; the pinned upstream URL stays as the fallback.
+MIRROR="${FM1_BUILD_MIRROR:-https://github.com/Guillel51/Quantum-GammaWave/releases/download/build-inputs}"
+FETCHED=0
+for url in "${FM1_TOOLCHAIN_URL:-}" "$MIRROR/jieli-linux-toolchain-20260730.1.tar.xz" \
+           "https://pkgman.jieliapp.com/s/linux-toolchain"; do
+    [ -n "$url" ] || continue
+    echo "toolchain: $url"
+    if ! curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 600 -o "$TMP/toolchain.tar.xz" "$url"; then
+        echo "  could not be downloaded; next mirror" >&2
+        continue
+    fi
+    if [ "$(sha "$TMP/toolchain.tar.xz")" = "$WANT" ]; then FETCHED=1; break; fi
+    echo "  served a different archive than the pin; next mirror" >&2
+    rm -f "$TMP/toolchain.tar.xz"
+done
+if [ "$FETCHED" != 1 ]; then
+    echo "error: no source served the pinned toolchain archive ($WANT)." >&2
+    echo "       Tried $MIRROR and JieLi's package server; nothing was unpacked." >&2
+    exit 1
+fi
 GOT="$(sha "$TMP/toolchain.tar.xz")"
 if [ "$GOT" != "$WANT" ]; then
     echo "error: the toolchain archive is sha256 $GOT, the pinned value is $WANT." >&2

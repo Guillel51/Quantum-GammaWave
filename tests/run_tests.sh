@@ -786,6 +786,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 2/2 2026-12-26) the calibration waits feed the watchdog, so a stopped TIMER5 froze the unit with no reset.
     run "CALIBRATION WAITS: panel_setup has a counted bound, and the checker rejects three defective samples" \
         python3 tests/blocking_waits_test.py
+    # (FASE 2026-12-26) CI could not reach JieLi or gitee, so every job died before compiling: the inputs come
+    # from the build-inputs mirror now, and a mirror that serves other bytes is refused before anything is written.
+    run "BUILD INPUTS: the mirror is used, only pinned bytes are written, a wrong archive is refused" \
+        python3 tests/mirror_fetch_test.py
     # (FASE 1/3 2026-12-26) the descriptor the unit sent: one problem (MS header wTotalLength), and the one-byte fix.
     run "USB DESCRIPTOR READ: the unit's block has one problem and the 0x41 -> 0x25 fix clears it"         python3 tests/usb_desc_read_test.py
     # (FASE 2/3 2026-12-26) which build the unit runs: the source's MIDI-only descriptor against the unit's bytes.

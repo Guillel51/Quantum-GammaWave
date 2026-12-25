@@ -10,6 +10,16 @@ al instanciar el dispositivo. Nuevo `tests/usb_unit_desc_match_test.py`: el desc
 byte el de este arbol como build solo MIDI, salvo ese byte. La prueba que falta no cambia: instalar la correccion
 y correr `tools/fm1_midi.py --check`.
 
+Y el mismo dia, lo que impedia publicar esto: **CI no llegaba ni a compilar**. Los 4 jobs morian antes del primer
+`clang` con `could not fetch the pi32v2 toolchain (4 attempts)` y `could not clone the AC79 SDK branch ... from gitee`
+-- los dos hosts del vendor, desde un runner de GitHub. Los dos insumos estan fijados por SHA-256, asi que un espejo
+no puede cambiar que se compila, solo de donde llegan los bytes: el release `build-inputs` de este repositorio
+lleva el archivo de la toolchain (26 027 508 B, sha256 `a1545cdd...`, el mismo pin de `tools/toolchain.sha256`) y
+los tres blobs del SDK. `tools/get_toolchain.sh` y `tools/get_ac791n.py` prueban ese espejo primero y el sitio del
+vendor despues; cada archivo se verifica antes de escribirse y un espejo que sirve otros bytes se rechaza sin
+escribir nada (el job de paridad ya no clona 1.1 GB: usa los tres blobs). `tests/mirror_fetch_test.py` lo prueba con
+un servidor local, incluido el caso negativo.
+
 ## v3.5.75 — El registro de cuelgue son 96 bytes, y ahora lo exige el compilador; captura por 0x14 probada de punta a punta.
 
 `fm1_crash_t` medía 96 B en el código y en el test, y dos documentos decían 92. Se midió con `offsetof` (24 palabras,

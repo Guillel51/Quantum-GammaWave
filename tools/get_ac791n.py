@@ -19,9 +19,12 @@ engine, measured on that build).
 """
 import argparse
 import hashlib
+import os
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -31,6 +34,14 @@ import build                                    # noqa: E402  (SDK_SHA256: the s
 
 SDK_REF = "AC79NN_SDK_V1.2.1_2023-12-13"
 SDK_RAW = "https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK/raw/" + SDK_REF + "/cpu/wl82/tools/"
+
+# (2026-12-26) CI COULD NOT REACH GITEE, SO NOTHING BUILT. Every job failed before its first compile with
+# `could not clone the AC79 SDK branch ... from gitee`. The mirror in this repository's `build-inputs`
+# release carries the same three files; each one is still checked against build.SDK_SHA256 before it is
+# written, so the mirror cannot change what the linker sees -- only where the bytes come from.
+MIRROR = os.environ.get("FM1_BUILD_MIRROR",
+                        "https://github.com/Guillel51/Quantum-GammaWave/releases/download/build-inputs")
+MIRROR_SDK = MIRROR + "/ac791n-sdk-v1.2.1-blobs.tar.gz"
 TOOLCHAIN_SHA = ROOT / "tools" / "toolchain.sha256"
 
 
@@ -71,9 +82,48 @@ def sdk_ok(dest):
     return True
 
 
+def fetch_mirror_sdk(dest):
+    """The three blobs from the mirror tarball, each checked against its pin before it is written."""
+    print("sdk: %s" % MIRROR_SDK)
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        tarp = tmp / "sdk.tar.gz"
+        try:
+            with urllib.request.urlopen(MIRROR_SDK, timeout=120) as r:
+                tarp.write_bytes(r.read())
+        except Exception as e:                      # no mirror, no network: the raw files are next
+            print("sdk: the mirror did not answer (%s); trying the raw files" % e, file=sys.stderr)
+            return False
+        with tarfile.open(tarp, "r:gz") as t:
+            try:
+                t.extractall(tmp / "x", filter="data")
+            except TypeError:                       # Python < 3.12 has no filter= argument
+                t.extractall(tmp / "x")
+        for rel, sha in build.SDK_SHA256.items():
+            src = tmp / "x" / "cpu" / "wl82" / "tools" / rel
+            if not src.exists():
+                print("sdk: the mirror has no %s" % rel, file=sys.stderr)
+                return False
+            got = hashlib.sha256(src.read_bytes()).hexdigest()
+            if got != sha:                          # never write bytes nobody reviewed
+                print("sdk: mirror %s is sha256 %s, the build pins %s; not written" % (rel, got, sha),
+                      file=sys.stderr)
+                return False
+        for rel in build.SDK_SHA256:
+            p = sdk_path(dest, rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(tmp / "x" / "cpu" / "wl82" / "tools" / rel, p)
+            print("sdk: %s from the mirror, sha256 verified" % rel)
+        return sdk_ok(dest)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def get_sdk(dest, force):
     if sdk_ok(dest) and not force:
         print("sdk: the three pinned blobs are in %s" % (dest / "cpu" / "wl82" / "tools"))
+        return True
+    if fetch_mirror_sdk(dest):
         return True
     for rel, sha in build.SDK_SHA256.items():
         p = sdk_path(dest, rel)
