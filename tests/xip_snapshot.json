@@ -14,7 +14,7 @@
   ".shstrtab": 126,
   ".strtab": 39621,
   ".symtab": 57056,
-  ".text": 578144,
+  ".text": 578224,
   "NULL": 0
  },
  "symbols": {
@@ -9552,7 +9552,7 @@
   },
   "panel_setup": {
    "kind": "FUNC",
-   "size": 568
+   "size": 652
   },
   "panic_req": {
    "kind": "OBJECT",
@@ -13124,7 +13124,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "0x14 (226 B) y la fila CAUSE (14 B): dos cosas que el propietario pidio, con sus topes declarados; XIP libre 3446 B sobre un piso de 2304",
+  "accepted_below_ideal": "v3.5.72: 0x14 (226 B), la fila CAUSE (14 B) y el contador de espera de panel_setup (80 B medidos). XIP libre 3366 B sobre un piso de 2304",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334

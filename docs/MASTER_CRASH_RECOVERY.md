@@ -893,3 +893,57 @@ constante). Declarados en `tests/module_budget.json` (`_raised_2026_12_26`: tope
 Con esto, todas las esperas del firmware que pueden bloquear con el vigilante alimentado tienen una salida que no es la
 fuente observada. Lo que queda abierto, y es de otra clase, es el Bug #113 (falta su registro) y la lectura fisica por
 `0x14` (el extremo USB-MIDI de la unidad devuelve `MMSYSERR_NOMEM` al abrir, §22).
+
+
+## 24. Fase 2/2 (2026-12-26): audio multipista medido en host, y el estado del release
+
+### 24.1 Audio: lo que se corrio hoy, y su clase
+
+Clase: **host x86**, compilado con clang 23 de `~/.qg-tools`. No es la unidad y no se presenta como tal.
+
+| prueba | resultado medido |
+|---|---|
+| `tests/stress_live_test.c` (cinco pistas, 12 voces, motor y preset cambiados bajo el acorde, DIST/chorus/delay/verb, notas MIDI, transporte, 4 000 bloques) | **live: all passed**; el release decae, no se queda colgado |
+| `tests/mc_join_test.c` (`tests/mc_join_test.py`) | **ok**: un solo nucleo y dos nucleos rinden las mismas muestras (pico 18 635) y el nucleo 1 tomo `0x09` de los trabajos |
+| `tests/audio_stress.c 8` | **all checks passed**: DC 0 en ambos canales, salto maximo 0.161 en una muestra, **0 muestras no finitas** |
+| `tests/soak_test.c` (fase anterior) | 480 s, 661 660 bloques, 12 voces, 0 fuera del campo |
+
+Dos limites dichos como son: `poly_stress_test` y la medida de CPU de `audio_stress` **no enlazan en este host**
+(`clock_gettime64` no existe en la UCRT de llvm-mingw) y los corrió CI, no yo; la cifra `cpu p50/p99/max` de esa corrida
+local salio 0.0 us porque el reloj se sustituyo por un talon para enlazar, asi que **no es una medida de CPU y no se usa
+como tal**. El presupuesto del bloque (32 muestras, 725 us) lo comprueba `tests/target_budget.py` en el build dirigido.
+
+### 24.2 Esperas: el barrido de esta fase
+
+Se revisaron las tres familias que pueden colgar con el vigilante alimentado: `fl_wait_ready` (reloj y contador, §19),
+`fm1_mc_wait` (reloj y contador, §19.1) y `panel_setup` (contador nuevo, §23). Con esto ninguna espera del firmware que
+bloquee con el watchdog alimentado depende de una sola fuente de progreso.
+
+Lo que **no** se hizo y sigue abierto, con su razon: el supervisor de ALNK0/DMA (§21.6). Marcarlo pide una palabra de
+`.noinit` (hay 52 B) y codigo en un cajon que no tiene bytes; este release no abre un cuarto crecimiento declarado.
+
+### 24.3 Recursos del build que se publica (`2c00c733`, clase: ELF AC791N del runner)
+
+| ventana | usado / tope | libre |
+|---|---|---|
+| XIP imagen | 580 940 / 584 306 | **3 366 B** (piso 2 304, recomendado 3 072) |
+| `.data+.bss` | 88 660 / 98 304 | 9 644 B |
+| POOL | 304 460 / 320 512 | 16 032 B |
+| LOWBUF | 26 840 / 32 768 | 5 928 B |
+| NOINIT | 15 644 / 15 696 | 52 B |
+| `core + unattributed` | 60 624 (+256 declarado) | 16 B bajo su tope declarado |
+| `ui (the rest)` | 132 874 (+284 declarado) | 16 B bajo su tope declarado |
+| `graph (the pages)` | 117 004 (+888 declarado) | 16 B |
+
+Verdes en ese commit: `AC791N build + memory budgets + manifest`, `WASM`, `FELUCCA_FLASH=0`, `coherence`. `host tests`
+seguia en curso al cerrar la sesion, y el paquete y el tag salen de su resultado.
+
+### 24.4 Pendientes reales, sin adornos
+
+1. **Bug #113** (`PC OUT OF RANGE` al cargar un proyecto): sin registro original no se cierra. La ruta esta
+   instrumentada (`UI_ONLY=load_draw`, `load_fuzz`, ASan/UBSan) y `0x14` permite leer el registro del aparato.
+2. **Lectura fisica**: el extremo USB-MIDI de la unidad devuelve `MMSYSERR_NOMEM` al abrir (§22). Sin eso no hay soak
+   en hardware ni validacion de campo.
+3. **Supervisor de ALNK0/DMA**: sin bytes en su cajon (§21.6).
+4. **Mas margen de XIP que antes**: no se logro. XIP libre bajo de 3 686 a 3 366 B porque las funciones pedidas cuestan
+   bytes; se midio que no hay duplicados recuperables (0 funciones, 56 B de texto repetido, flags ya al minimo).
