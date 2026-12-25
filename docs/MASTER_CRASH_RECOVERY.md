@@ -406,11 +406,20 @@ destino, y esa página cambia píxeles (rebasa el baseline). Hasta entonces, el 
 
 ## 15. Fase CRASH 2/2 (2026-12-25): cada familia de bloqueo, contra la prueba que la reproduce
 
-**Lo que se cerró primero.** La página 2 imprime el incidente que este reemplaza (`PV <n> PC <dir>`) y eso le da un
-lector en el build de destino a `fm1_cr_prev`, que en el ELF de v3.5.59 no existía porque el único lector era la
-consola, compilada fuera. `tests/crash_prev_test.c` corre el header real: dos hangs seguidos, un registro ilegible y
-la ruta del fallo en el sitio. La prueba de que el array sobrevive ahora es el ELF de la próxima corrida de
-target build (`llvm-nm` tiene que listar `fm1_cr_prev`), no este párrafo.
+**Lo que se intentó y por qué no está: tres corridas de `target build`, medidas.** El par `fm1_cr_prev` (número y PC
+del incidente que este reemplaza) más la fila `PV` de la página 2 se midió tres veces en el ELF real:
+
+| forma | `graph (the pages)` | `core + unattributed` |
+|---|---|---|
+| guardián inline en el sitio de la copia | 117 002 / 117 000 | 60 410 / 60 400 |
+| guardián `noinline` | 116 998 / 117 000 | 60 422 / 60 400 |
+| cuatro líneas, sin función (runs `02b8e067`, `cbb2a524`) | **116 998 / 117 000 (+2, entra)** | **60 410 / 60 400 (−10)** |
+
+La fila cabe; el cajón `core + unattributed` no. El trabajo se sacó del firmware en vez de publicar sobre un tope: el
+par, la fila y su test quedaron revertidos a `9f096024`, y `tests/crash_stability_test.py` queda con una guarda que
+no deja volver `fm1_cr_prev` sin el lector que lo mantiene vivo en el binario. **Lo que falta son 10 B de XIP en
+`core + unattributed`**: el sitio del gasto está en `main.c` (la rama del WDT, que ya lee `fm1_crash.magic`), y ahí
+se reusa ese compare en vez de agregar otro. Ese es el siguiente paso, con esos bytes y no otros.
 
 | familia | qué la reproduce | clase |
 |---|---|---|
@@ -424,7 +433,7 @@ target build (`llvm-nm` tiene que listar `fm1_cr_prev`), no este párrafo.
 | operación de flash / XIP apagado | `flash_window_test.c` + `xip_off_test.py` + marca `FM1_CR_INFLASH` | host + estático |
 | sincronización entre núcleos | `mc_join_test.py` (misma mezcla con 1 y 2 núcleos, 7 601 marcos de UI aparte) | host |
 | reinicio durante el arranque | `crash_stability_test.py` (rondas de arranque, `crash_rounds`) | estático |
-| **DMA (ALNK0) bloqueado** | **nada en este host**: las mitades se cuentan en la ISR, y una ISR que no corre sólo se ve en la unidad | **hueco** |
+| DMA (ALNK0) bloqueado | **nada en este host**: las mitades se cuentan en la ISR, y una ISR que no corre sólo se ve en la unidad | **hueco** |
 
 **Qué distingue el registro hoy, y qué no.** Excepción de CPU: `vec`/`pc`. Vigilante: `vec = 0xFFFFFFFF` más
 `CR_K_HANG` y la fila `LOOP`. Reset de software y externo: `cr_reset_name(reset)`. Arranque temprano: `early`. Fallo

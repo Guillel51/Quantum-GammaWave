@@ -432,25 +432,13 @@ def main():
         print("crash stability: 2ND is not tied to a second fault in the flags' text")
         bad += 1
 
-    # (2026-12-25) THE INCIDENT THE NEXT HANG REPLACES STAYS NAMED. Two .noinit words hold its count and PC, and
-    # the keeper must run BEFORE the copy in the funnel, or it saves the new record over itself and the pair is
-    # always the current incident -- a guard that reads like it works and prints the same number twice.
-    console_c = read("firmware/src/console.c")
-    if not re.search(r"if \(c != &fm1_crash\) \{\s*\n\s*uint32_t ok = fm1_crash\.magic[\s\S]{0,220}?fm1_cr_prev\[1\] =[\s\S]{0,120}?\*\(fm1_crash_t \*\)", crash_h):
-        print("crash stability: fm1_crash_log_add copies the record without keeping the one it replaces")
-        bad += 1
-    # (2026-12-25) AND A READER THAT IS ALWAYS BUILT. The console is compiled out of the target build: the v3.5.59
-    # ELF carried no fm1_cr_prev at all, because the only reader was con_crash and the compiler dropped an array
-    # nothing else read. The red page's second page is the reader that keeps it in the image.
-    if "if (fm1_cr_prev[0]) {" not in crash_c or '"PV "' not in crash_c:
-        print("crash stability: the red page does not print the incident before this one, and the console alone is "
-              "compiled out of the target build")
-        bad += 1
-    if 'con_kx("prev_pc"' not in console_c:
-        print("crash stability: the console does not print the incident before this one")
-        bad += 1
-    if re.search(r"\bprev(_count|_pc|_vec)?\b\s*;", re.search(r"typedef struct \{(.*?)\} fm1_crash_t;", crash_h, re.S).group(1)):
-        print("crash stability: the predecessor went INTO the record: .noinit has no room for that, it lives beside it")
+    # (FASE 3/3 2026-12-25) THE PREDECESSOR PAIR IS NOT IN THIS BUILD. Three target builds measured it: with the
+    # writes at the copy site `core + unattributed` read 60 410 against a 60 400 cap, through a noinline helper
+    # 60 422, and the page row alone fit at 116 998 / 117 000. It was reverted instead of shipping over a cap.
+    # This guard stays so the array cannot come back without the reader that would keep it in the image: a
+    # .noinit array whose only reader is console.c is dropped by the compiler there (measured on the v3.5.59 ELF).
+    if "fm1_cr_prev" in crash_h and '"PV "' not in crash_c:
+        print("crash stability: fm1_cr_prev is back with no reader in the target build; the page must print it")
         bad += 1
 
     if bad:

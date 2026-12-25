@@ -115,35 +115,12 @@ static inline __attribute__((always_inline)) void fm1_crash_release(void) { fm1_
 
 /* (FASE 3/9) ONE ENTRY PER CRASH OR HANG, so the red screen is not the only evidence: after a reboot the
  * console's `crash` still prints the last four (vec, pc, cause, the stage of the main loop, the stack). */
-/* (2026-12-25) THE INCIDENT BEFORE THIS ONE IS NO LONGER ERASED BY THE NEXT ONE. `.noinit` cannot hold the four
- * records `FM1_CRASH_LOG` used to (276 B it does not have), so what comes back is the part that names the run: the
- * count and the PC of the incident this one replaces. A unit that hangs twice used to show only the second; the
- * console now prints the first beside it, which is what tells one hang apart from a loop of them.
- *
- * WHERE IT HOLDS, AND WHERE IT CANNOT. `fm1_crash_log_add` is the funnel main.c's hang record goes through, so a
- * hang keeps the record it replaces. A fault capture writes the record IN PLACE (fm1_irq.h passes `&fm1_crash`, and
- * the stub fills the same bytes), so a fault over a fault still has one record; that is a limit of `.noinit`, not a
- * claim. Two words, and the window's free 60 B pay for them without touching `proj_slot`. */
-/* It lives in the header, static, because two host tests (crash_record_test, crash_report_test) include this file
- * and call fm1_crash_log_add on their own: an external definition in ui_dxb_crash.c would leave them without a
- * symbol, and a stub in each of them is the same code written twice. The firmware is one unity build, so this is
- * one array there, in .noinit, next to the record it belongs to. */
-static uint32_t fm1_cr_prev[2] __attribute__((section(".noinit"), unused));   /* [0] count, [1] pc */
-/* NO FUNCTION AND NO CALL, MEASURED TWICE. As an inlined helper it put `core + unattributed` at 60 410 B against its
- * 60 400 cap; as a noinline one it was 60 422. The same two words written where the copy happens cost less than
- * either, and the crash path does not spend a call to save a line. */
-
 static void fm1_crash_log_add(const fm1_crash_t *c)
 {
     /* (v3.5.11) the log is the record itself now, so a caller that builds its own record (main.c's WDT/hang one)
      * still has to land in it -- skipping the copy would lose that record. Copying the record onto itself would
-     * only spend the loop. (2026-12-25) before that copy, the record being replaced leaves its count and PC in
-     * fm1_cr_prev: the only place a second hang's predecessor can still be read. */
-    if (c != &fm1_crash) {
-        uint32_t ok = fm1_crash.magic == FM1_CRASH_MAGIC;   /* nothing readable: no predecessor, not the old words */
-        fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
-        fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
+     * only spend the loop. */
+    if (c != &fm1_crash)
         *(fm1_crash_t *)(void *)&fm1_crash = *c;
-    }
     fm1_crash_log_ord++;
 }

@@ -409,12 +409,6 @@ static void con_crash(void)
         return;
     }
     con_kv("count", (int32_t)fm1_crash.count);
-    /* (2026-12-25) THE INCIDENT THIS ONE REPLACED, when a hang had something to replace: its number and where it
-     * stopped. Only printed for a predecessor that was actually read; two zeros mean the first of its kind. */
-    if (fm1_cr_prev[0]) {
-        con_kv("prev", (int32_t)fm1_cr_prev[0]);
-        con_kx("prev_pc", fm1_cr_prev[1]);
-    }
     con_puts("cause "); con_puts(cr_kind_name(cr_kind(&fm1_crash)));
     con_puts(" "); con_puts(cr_vec_name(fm1_crash.vec)); con_puts("\r\n");
     con_kv("core", (int32_t)cr_core(&fm1_crash));
