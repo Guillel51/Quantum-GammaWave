@@ -79,7 +79,7 @@
  "_raised_2026_12_26": {
   "when": "2026-12-26, the build of v3.5.72 (the version this change completes; it has not been published yet)",
   "why": "panel_setup waited for a button or a knob while feeding the watchdog, and its only exits were fm1_ms (TIMER5) and a piano key -- which TIMER5 scans. With the timer stopped the wait froze the unit with no reset. The counted bound (`spins`, the same rule as fm1_mc_wait and fl_wait_ready) lives in ui_input.c, so its bytes are in this drawer: a few moves of the constant plus one decrement and branch per wait.",
-  "measurement": "measured on the target build of 0c662f09: ui (the rest) 132 790 -> 132 874 B, +84 B (the estimate was ~30: each of the three waits costs its own compare-and-branch on the counter, and the two SETUP_ARM() sites move the constant). Cap 132 840 -> 132 890; declared growth 200 -> 260 in target.yml. XIP free 3 366 B of 584 306 (floor 2 304, recommended 3 072).",
+  "measurement": "measured on the target build of 0c662f09: ui (the rest) 132 790 -> 132 874 B, +84 B (the estimate was ~30: each of the three waits costs its own compare-and-branch on the counter, and the two SETUP_ARM() sites move the constant). Cap 132 840 -> 132 890; declared growth 200 -> 284 (the margin gate measures from its baseline 132 590, so the allowance is the whole +284) in target.yml. XIP free 3 366 B of 584 306 (floor 2 304, recommended 3 072).",
   "by_module": {
    "ui (the rest)": "132790 -> 132890"
   }
