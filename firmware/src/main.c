@@ -296,7 +296,12 @@ static void fm1_main(void)
      * its sweep; the breadcrumbs that say where the main loop died (stage/page/home) were kept but never
      * written down with it. It now goes into the same log a fault does, marked vec = 0xFFFFFFFF (a hang,
      * no vector was taken), so `crash` after the reboot still says where the unit stopped. */
-    if ((fm1_boot.p3_rst & CR_RST_WDT) && felucca_dbg.boots > 1u) {
+    /* (FASE 10b 2026-12-25) NOT ONLY THE WATCHDOG. The supply bits (VDDIO, VCM) and the core's 1.2 V one are the same
+     * kind of evidence and had none: a rail that dipped for a millisecond reset the chip, the page never came, and the
+     * owner was left with a unit that restarted by itself and said nothing. The block below asks P3_RST for four bits
+     * now, writes the same ambient record, and the page names the one that happened -- one mask constant, no new code
+     * path. `boots > 1` still keeps the very first boot after a power-on from stamping a record of nothing. */
+    if ((fm1_boot.p3_rst & CR_RST_AMBIENT) && felucca_dbg.boots > 1u) {
         fm1_crash_t h;
         memset(&h, 0, sizeof h);
         h.magic = FM1_CRASH_MAGIC;

@@ -19,6 +19,12 @@
 /* the reset's cause, from P3_RST (hal/fm1_sys.h fm1_boot.p3_rst) */
 enum { CR_RST_POWER = 1u << 0, CR_RST_VDDIO = 1u << 1, CR_RST_WDT = 1u << 2, CR_RST_VCM = 1u << 3,
        CR_RST_LONG = 1u << 4, CR_RST_1V2 = 1u << 5, CR_RST_SOFT = 1u << 6 };
+/* (FASE 10b 2026-12-25) THE FOUR RESETS THAT STOP THE CHIP WITHOUT TAKING A VECTOR: the watchdog and the three the
+ * supply and the core's own 1.2 V rail can pull. main.c writes the ambient record for any of them (it wrote it for the
+ * watchdog alone), and the page names the one that happened. VDDIO, VCM and 1V2 are the bits the unit's P3_RST sets
+ * when the rail dipped, sagged or went: three different faults the owner could not tell apart before, because no
+ * record was written at all. Long press and soft reset are not here: those are somebody asking for a restart. */
+#define CR_RST_AMBIENT (CR_RST_WDT | CR_RST_VDDIO | CR_RST_VCM | CR_RST_1V2)
 
 static const char *cr_reset_name(uint32_t p3)
 {

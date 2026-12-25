@@ -388,6 +388,37 @@ def main():
     if "if (c->vec == 0xFFFFFFFFu) return 0u;" in read("firmware/src/crash_info.h"):
         print("crash stability: cr_boot_show excludes hang records again, so a hang has no rule that reads its magic")
         bad += 1
+    # (FASE 10b 2026-12-25) FOUR RESETS, NOT ONE. main.c wrote the ambient record for the watchdog bit alone, so a rail
+    # that dipped (P3_RST VDDIO, VCM) or the core's 1.2 V sagging reset the unit and left no record, no page and no
+    # word: the owner saw a unit that restarted by itself and said nothing. The condition asks for the mask now, the
+    # mask is the four bits, and the page names the reset that happened for any of them but the watchdog. The tests
+    # that read the words are tests/crash_reset_test.c (the boot's rule, the page drawn, the CAUSE row), on the host
+    # and with the record the boot really writes; this guard keeps the boot's own source from going back to one bit.
+    if "fm1_boot.p3_rst & CR_RST_AMBIENT" not in main_c:
+        print("crash stability: the boot writes an ambient record for the watchdog alone again "
+              "(a supply or 1V2 reset leaves no record)")
+        bad += 1
+    if _re.search(r"p3_rst & CR_RST_WDT\b", main_c):
+        print("crash stability: main.c still tests the watchdog bit by itself instead of CR_RST_AMBIENT")
+        bad += 1
+    _info = read("firmware/src/crash_info.h")
+    _mask = _re.search(r"#define CR_RST_AMBIENT \(([^)]*)\)", _info)
+    if not _mask:
+        print("crash stability: CR_RST_AMBIENT is gone from crash_info.h (the page and the boot no longer agree)")
+        bad += 1
+    else:
+        for _bit in ("CR_RST_WDT", "CR_RST_VDDIO", "CR_RST_VCM", "CR_RST_1V2"):
+            if _bit not in _mask.group(1):
+                print("crash stability: CR_RST_AMBIENT lost %s, so that reset writes no record" % _bit)
+                bad += 1
+        _extra = [_n for _n in ("CR_RST_POWER", "CR_RST_LONG", "CR_RST_SOFT") if _n in _mask.group(1)]
+        if _extra:
+            print("crash stability: CR_RST_AMBIENT includes %s, which is somebody asking for a restart"
+                  % ", ".join(_extra))
+            bad += 1
+    if "(kind == CR_K_HANG && !(c->reset & CR_RST_WDT)) ? cr_reset_name(c->reset)" not in page_c:
+        print("crash stability: the page calls every ambient reset a watchdog again (a rail that dipped reads HANG (WDT))")
+        bad += 1
     # (FASE 9/10 2026-12-25) THE TWO COUNTERS THAT CARRY THE RULES ACROSS A RESET LIVE IN .noinit, AND THAT IS THE
     # PROPERTY, NOT A DETAIL. `crash_seen` says which incident was already shown, so a record from days ago is not
     # news; `crash_rounds` says how many pages this boot loop has spent, so a looping unit is not held hostage at

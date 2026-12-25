@@ -122,7 +122,14 @@ static void crash_page(const fm1_crash_t *c)
         /* (v3.4.13) A WATCHDOG RESET IS A HANG, NAMED BY cr_kind() ITSELF (crash_info.h CR_K_HANG), so the page
          * has one line here and the console says the same word. */
         kind = cr_kind(c);                            /* read once: the hang row below asks the same question */
-        d = ap(b, "CAUSE "); ap(d, cr_kind_name(kind));
+        /* (FASE 10b 2026-12-25) WHICH STOP, AND THE HANG IS NOT ONLY THE WATCHDOG. main.c writes the ambient record
+         * for four resets now (CR_RST_AMBIENT: the watchdog, VDDIO, VCM and 1.2 V), all with vec 0xFFFFFFFF, so
+         * `cr_kind` answers CR_K_HANG for the four of them and "HANG (WDT)" would name a watchdog for a rail that
+         * dipped. For the three supply bits the row says the reset's own name -- VDDIO LOW, VCM, 1V2 -- which is what
+         * the boot recorded; the watchdog keeps its word. A fault's record is untouched: it has bits and its CAUSE is
+         * the violation. One compare and one call, and `cr_reset_name` is already in the image for the ID row. */
+        d = ap(b, "CAUSE ");
+        ap(d, (kind == CR_K_HANG && !(c->reset & CR_RST_WDT)) ? cr_reset_name(c->reset) : cr_kind_name(kind));
         crl(b);
         /* (FASE CRASH 3 2026-12-24) THE VECTOR IS PRINTED AS IT WAS STORED. The row cut `vec` to eight bits, so the
          * hang record -- 0xFFFFFFFF, no vector at all -- drew `VEC 000000FF`, a number no interrupt controller has, and

@@ -569,6 +569,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_nav" tests/ui_nav_test.c -lm
     run "Navigation across HOME, VISUALIZER and the sections (UI_NO_DRIFT=1): 14 states walked twice, each compared with a full repaint of the same state -- a cached header, card or strip left stale fails" \
         "$OUT/ui_nav"
+    $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_reset" tests/crash_reset_test.c -lm
+    run "Crash reset causes (FASE 10b): VDDIO, VCM, 1V2 and the watchdog -- the boot shows the record once, the red page is drawn, and the CAUSE row names the stop" \
+        "$OUT/crash_reset"
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_flicker" tests/ui_flicker_test.c -lm
     run "Flicker (v1.7.20): HOME's visualizer, HOME's cards and the preset browser over eight detents each -- an element or band erased for one frame and back, or a row written twice inside a frame, fails" \
         "$OUT/ui_flicker"
