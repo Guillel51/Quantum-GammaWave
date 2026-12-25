@@ -40,6 +40,12 @@ static void fm1__pc_out(uint32_t bit, int v)   /* codec control lines on PC0/1/2
     FM1_PR(FM1_PC, FM1_DIR) &= ~m;
 }
 
+/* (2026-12-26) THE STREAM'S ENABLE BIT, NAMED, SO A CALLER NEED NOT NAME THE REGISTER. main.c's audio supervisor
+ * reads it from the 10 kHz TIMER5 tick to tell "stopped on purpose" from "DMA on and nothing rendered"; it kept a raw
+ * `FM1_ALNK_CON0 & 0x800u` and the build's rule (src/*.c names no register macro) failed the FELUCCA_FLASH=0 job on it.
+ * Same bit, same read, no register outside hal/. */
+FM1_INLINE int fm1_audio_running(void) { return (FM1_ALNK_CON0 & 0x800u) != 0; }
+
 FM1_INLINE void fm1_audio_init(int32_t *buf, uint32_t half_words, void (*isr)(void), uint32_t prio)
 {
     fm1__pc_out(6, 0);

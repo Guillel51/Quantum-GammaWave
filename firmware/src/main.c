@@ -51,15 +51,12 @@ static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
         {
             static uint32_t seen, still;
             uint32_t hv = felucca_dbg.halves;
-            if (!(FM1_ALNK_CON0 & 0x800u))
+            if (!fm1_audio_running())                 /* hal/fm1_audio.h: the ALNK0 enable bit, not the macro */
                 seen = still = 0;                 /* DMA off by design: not a stall */
             else if (hv != seen)
                 seen = hv, still = 0;             /* it moved: still alive */
-            else if (seen && ++still > 500u) {    /* 0.5 s of ticks with the stream on and nothing rendered */
-                *(volatile uint32_t *)0x10000u |= 1u << 4;
-                for (;;)
-                    ;
-            }
+            else if (seen && ++still > 500u)      /* 0.5 s of ticks with the stream on and nothing rendered */
+                fm1_reset_now();                  /* hal/fm1_sys.h: the reset request, does not return */
         }
 #endif
     }

@@ -94,6 +94,17 @@ static void fm1_wdt_feed(void) { fm1_p33_or(FM1_P3_WDT_CON, 0x40); }
 /* (FASE 1/8) fm1_wdt_stop() was removed: nothing in the firmware stops the watchdog, which is the point -- a
  * stopped WDT would turn a hang into a silent freeze. The bit it cleared is the one fm1_wdt_start sets. */
 
+/* (2026-12-26) THE RESET REQUEST, IN ONE PLACE. The fault paths (hal/fm1_irq.h) ask for a core reset with a store to
+ * FM1_PWR_CON bit 4 and then wait; main.c's audio supervisor did the same with the raw address and literal, which the
+ * build's rule (src/*.c names no register or window address) failed the FELUCCA_FLASH=0 job on. It does not return:
+ * the reset comes from the register, and the loop is what runs if the core ignores it. */
+static __attribute__((noreturn)) void fm1_reset_now(void)
+{
+    FM1_PWR_CON |= 1u << 4;
+    for (;;)
+        ;
+}
+
 /* ---------------------------------------------------- reset and reboot --- */
 static struct {
     uint8_t p3_rst;      /* bit0 power-on, 1 VDDIO low, 2 WDT, 3 VCM, 4 long press, 5 1.2 V, 6 soft (P33) */

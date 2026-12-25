@@ -1,3 +1,13 @@
+## v3.5.77 — El supervisor de audio salia de `hal/`, y esa regla tenia cuatro jobs en rojo.
+
+Con la descarga arreglada (v3.5.76, abajo) los builds por fin compilaron, y el primer fallo real fue este: el
+supervisor de audio de `main.c` leia `FM1_ALNK_CON0` y pedia el reset con un store crudo a `0x10000u`. La regla del
+build -- `src/*.c` y `loader/*.c` no nombran un registro ni una direccion de ventana -- lo rechazo con tres `FAIL` en
+los cuatro trabajos que compilan (target, `FELUCCA_FLASH=0`, host, emulador). No es un error de estilo: el acceso a un
+registro esta en `hal/` para que exista un solo lugar donde el mapa de memoria puede estar mal. Ahora hay
+`fm1_audio_running()` (`hal/fm1_audio.h`) y `fm1_reset_now()` (`hal/fm1_sys.h`): el mismo bit, el mismo store y en el
+mismo orden, con nombre. `python3 -c "import build; build.mmio_check()"` da 0 errores.
+
 ## v3.5.76 — El fix del descriptor USB queda marcado como hipotesis, con las alternativas medidas.
 
 `wTotalLength 0x41 -> 0x25` no es la causa demostrada de `MMSYSERR_NOMEM`: es la correccion de la unica regla de
