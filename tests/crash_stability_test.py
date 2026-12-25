@@ -439,7 +439,14 @@ def main():
     if not re.search(r"if \(c != &fm1_crash\) \{\s*\n\s*fm1_cr_prev_keep\(\);\s*\n\s*\*\(fm1_crash_t \*\)", crash_h):
         print("crash stability: fm1_crash_log_add copies the record without keeping the one it replaces")
         bad += 1
-    if "if (fm1_cr_prev[0]) {" not in console_c or 'con_kx("prev_pc"' not in console_c:
+    # (2026-12-25) AND A READER THAT IS ALWAYS BUILT. The console is compiled out of the target build: the v3.5.59
+    # ELF carried no fm1_cr_prev at all, because the only reader was con_crash and the compiler dropped an array
+    # nothing else read. The red page's second page is the reader that keeps it in the image.
+    if "if (fm1_cr_prev[0]) {" not in crash_c or '"PV "' not in crash_c:
+        print("crash stability: the red page does not print the incident before this one, and the console alone is "
+              "compiled out of the target build")
+        bad += 1
+    if 'con_kx("prev_pc"' not in console_c:
         print("crash stability: the console does not print the incident before this one")
         bad += 1
     if re.search(r"\bprev(_count|_pc|_vec)?\b\s*;", re.search(r"typedef struct \{(.*?)\} fm1_crash_t;", crash_h, re.S).group(1)):

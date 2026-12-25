@@ -131,8 +131,10 @@ static inline __attribute__((always_inline)) void fm1_crash_release(void) { fm1_
 static uint32_t fm1_cr_prev[2] __attribute__((section(".noinit"), unused));   /* [0] count, [1] pc */
 static void fm1_cr_prev_keep(void)
 {
-    if (fm1_crash.magic != FM1_CRASH_MAGIC)
-        return;                                   /* nothing readable to keep: do not invent a predecessor */
+    if (fm1_crash.magic != FM1_CRASH_MAGIC) {     /* nothing readable to keep: no predecessor, not the old words */
+        fm1_cr_prev[0] = fm1_cr_prev[1] = 0u;
+        return;
+    }
     fm1_cr_prev[0] = fm1_crash.count;
     fm1_cr_prev[1] = fm1_crash.pc;
 }

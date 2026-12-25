@@ -218,6 +218,7 @@ static void crash_page(const fm1_crash_t *c)
 static void crash_page2(const fm1_crash_t *c)
 {
     char b[64];
+    char *d;
     uint32_t i;
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);
     /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
@@ -225,6 +226,16 @@ static void crash_page2(const fm1_crash_t *c)
     cr_y = 28u;                                      /* (the rows page 1 starts at) */
     for (i = 0; i < 4u; i++) {                       /* etm[0..3], the branch trace, in the record's own order */
         af(b, "TR ", c->etm[i], CR_HEX);
+        crl(b);
+    }
+    /* (2026-12-25) THE INCIDENT THIS ONE REPLACED, ON THE PAGE AND NOT ONLY ON THE CONSOLE. fm1_cr_prev is written
+     * beside the record (hal/fm1_crash.h) and the console printed it, but the console is compiled out of the target
+     * build: measured on the v3.5.59 ELF, the array had no reader there and the compiler dropped it with its two
+     * stores. This row is that reader, and it is the page the owner can photograph after a hang. A record with no
+     * predecessor (its first of its kind) prints nothing rather than two zeros that name nothing. */
+    if (fm1_cr_prev[0]) {
+        d = af(b, "PV ", fm1_cr_prev[0], CR_DEC);
+        af(d, " PC ", fm1_cr_prev[1], CR_HEX);
         crl(b);
     }
     /* (v3.5.51) THE CRUMBS ARE NOT PAID FOR YET. Measured on the target build with the row in (runs 51352672954

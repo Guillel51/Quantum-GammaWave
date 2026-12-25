@@ -761,6 +761,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_report" tests/crash_report_test.c -lm
     run "CRASH REPORT: the cause's priority, the vector and reset names, the six words, the log ring, the stack scan" \
         "$OUT/crash_report"
+    # (FASE CRASH 2/2 2026-12-25) THE INCIDENT A HANG REPLACES: the real hal/fm1_crash.h, run. Two hangs in a row
+    # leave the earlier count and PC in fm1_cr_prev; an unreadable record leaves none; the in-place fault path is not
+    # a predecessor. The reader lives on the red page's second page, because the console is compiled out of the
+    # target build and an array nothing reads is an array the compiler drops (measured on the v3.5.59 ELF).
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/crash_prev" tests/crash_prev_test.c -lm
+    run "CRASH PREV (FASE 2/2): a hang keeps the count and PC it replaces, an unreadable record keeps none, the fault path is not one" "$OUT/crash_prev"
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
     # (FASE CRASH 3/3 2026-12-24) THE REPRODUCIBLE CASE FOR A FLASH CALL THAT DOES NOT RETURN: the shipped

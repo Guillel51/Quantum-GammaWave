@@ -404,7 +404,36 @@ fuera del build de destino, así que esas dos palabras no las lee nadie y el com
 escrituras. Es un pendiente, no una entrega: la lectura tiene que ir en la página roja, que sí se compila en el
 destino, y esa página cambia píxeles (rebasa el baseline). Hasta entonces, el estado del artefacto es el de v3.5.58.
 
-## 15. Pendientes, con la evidencia que falta
+## 15. Fase CRASH 2/2 (2026-12-25): cada familia de bloqueo, contra la prueba que la reproduce
+
+**Lo que se cerró primero.** La página 2 imprime el incidente que este reemplaza (`PV <n> PC <dir>`) y eso le da un
+lector en el build de destino a `fm1_cr_prev`, que en el ELF de v3.5.59 no existía porque el único lector era la
+consola, compilada fuera. `tests/crash_prev_test.c` corre el header real: dos hangs seguidos, un registro ilegible y
+la ruta del fallo en el sitio. La prueba de que el array sobrevive ahora es el ELF de la próxima corrida de
+target build (`llvm-nm` tiene que listar `fm1_cr_prev`), no este párrafo.
+
+| familia | qué la reproduce | clase |
+|---|---|---|
+| corazón parado en core 0 | `crash_stability_test.py` (registro del vigilante), `blocking_waits_test.py` (toda espera ≥ 1 s lleva feed) | host + estático |
+| core 1 que no vuelve | `mc_join_test.c` (trabajo perdido: `mc_host_lost`), `mc_selftest_test.c` | host |
+| interrupciones enmascaradas con espera dentro | `flash_window_test.c` (driver real en x86) + marca `FM1_CR_IROFF` | host |
+| IRQ anidadas | `irq_guard_test.py` (una sola máscara contada), `hal_wait_test.c` | estático + host |
+| secciones críticas largas | `blocking_waits_test.py`, `hal_wait_test.c` | estático + host |
+| esperas infinitas | `flash_wait_bound_test.py`, `flash_window_test.c` (chip mudo devuelve) | estático + host |
+| audio que no avanza | decodificación en `crash_report_test.c` (`LOOP`, `AUD+`, `TOGETHER`) | host |
+| operación de flash / XIP apagado | `flash_window_test.c` + `xip_off_test.py` + marca `FM1_CR_INFLASH` | host + estático |
+| sincronización entre núcleos | `mc_join_test.py` (misma mezcla con 1 y 2 núcleos, 7 601 marcos de UI aparte) | host |
+| reinicio durante el arranque | `crash_stability_test.py` (rondas de arranque, `crash_rounds`) | estático |
+| **DMA (ALNK0) bloqueado** | **nada en este host**: las mitades se cuentan en la ISR, y una ISR que no corre sólo se ve en la unidad | **hueco** |
+
+**Qué distingue el registro hoy, y qué no.** Excepción de CPU: `vec`/`pc`. Vigilante: `vec = 0xFFFFFFFF` más
+`CR_K_HANG` y la fila `LOOP`. Reset de software y externo: `cr_reset_name(reset)`. Arranque temprano: `early`. Fallo
+anidado: bit `FM1_CR_NESTED`. Captura parcial: falta `FM1_CR_FULL`. Causa desconocida: `cr_kind` no nombra lo que no
+sabe. **Core bloqueado no está en el registro**: el barrido de núcleo 1 vive en `fm1_mc_bar` (`.noinit`, 8 B) y se lee
+a mano; meterlo en el registro pide un bit (bit 6 de `nested`, libre) más la fila que lo diga, y eso son unas decenas
+de bytes en `graph (the pages)`, que es el cajón que acaba de pagar la fila `PV`. Queda nombrado, no hecho.
+
+## 16. Pendientes, con la evidencia que falta
 
 1. ~~**Distinguir (A) de (B)**: las dos marcas `/XIP` y `/IRQ`~~ — **publicado en v3.5.56**, con
    `tests/flash_window_test.c` corriendo el driver real en x86. Lo que falta es la captura que traiga el sufijo.
