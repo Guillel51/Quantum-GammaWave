@@ -244,6 +244,17 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * an out-of-line copy in .text (0x02000200); the call from the RAM block to XIP is the one dependency the
      * block cannot survive with the flash off, and the build's rule now catches it. cli is one instruction. */
     __asm__ volatile("cli" ::: "memory");
+    /* (FASE 3/10 2026-12-25) THE HANDLER PINS THE MASK COUNTER, BECAUSE `cli` ALONE DOES NOT HOLD.
+     * `cli` masks the CPU for as long as this function keeps running, but every reader of the tree's mask is
+     * `fm1_irq_save`/`fm1_irq_restore`, and those decide by the COUNTER, not by the CPU. A fault taken from normal code
+     * finds the counter at 0; a flash read or any other `irq_save()...irq_restore(0)` inside the capture then ran
+     * `csync` + `sti` with the record half written, so the audio ISR and TIMER5 could run inside the crash handler and a
+     * fault there is exactly the nested case the guard exists for -- with the page not yet drawn.
+     * 255 is the counter's top, and the pair saturates there: `fm1_irq_save` returns 255 and `irq_restore(255)` keeps
+     * it, `fm1_irq_on` decrements to 254 and never reaches the `sti`. The handler ends in a reset, so nothing has to
+     * give this back. One store in RAM (.ram_text, which has 1 024 B of floor headroom): no call out of the RAM block
+     * and no XIP instruction is fetched for it. */
+    fm1_irq_depth = 255u;
     fm1_crash.nested = 0u;                    /* (FASE 1) the capture starts: FULL is not set until the tail ends */
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;

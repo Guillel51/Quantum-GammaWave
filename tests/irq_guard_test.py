@@ -276,15 +276,49 @@ def counter_is_race_safe():
     return ok
 
 
+def fault_pins_the_mask():
+    """(FASE 3/10 2026-12-25) `cli` IN THE HANDLER IS NOT A CRITICAL SECTION.
+    The tree's mask is a counter: `fm1_irq_save` reads it and `fm1_irq_restore(0)` runs `sti`. A fault taken from
+    normal code finds the counter at 0, so a flash read inside the capture (or any other save/restore pair) re-enabled
+    interrupts with the record half written -- the audio ISR, TIMER5 and a second fault inside the handler, with no
+    page drawn yet. The handler must pin the counter at its top before the first call out, and the pair saturates there
+    so nothing can bring interrupts back while the record is being written."""
+    irq = (HAL / "fm1_irq.h").read_text(encoding="utf-8", errors="replace")
+    start = irq.find("FM1_RAMFAULT void fm1_fault_c")
+    if start < 0:
+        bad("fm1_irq.h: fm1_fault_c is gone; the mask in the handler cannot be read")
+        return False
+    body = irq[start:]
+    body = body[:body.find("static void fm1_fault_tail")]
+    cli = body.find('__asm__ volatile("cli"')
+    pin = body.find("fm1_irq_depth = 255u;")
+    call = body.find("fm1_fault_tail(f);")
+    ok = True
+    if pin < 0:
+        bad("fm1_irq.h: the handler does not pin the mask counter: a save/restore inside the capture runs sti")
+        ok = False
+    elif cli < 0 or pin < cli or (call >= 0 and pin > call):
+        bad("fm1_irq.h: the mask is pinned outside the handler's masked block (cli .. first call out)")
+        ok = False
+    if "d > 255u ? 255u : d" not in irq:
+        bad("fm1_irq.h: fm1_irq_restore no longer clamps, so the pinned 255 would not survive")
+        ok = False
+    if "if (fm1_irq_depth < 255u)" not in irq:
+        bad("fm1_irq.h: fm1_irq_save no longer saturates at 255, so the pin can be counted past the top")
+        ok = False
+    return ok
+
+
 def main():
     ok = [sections_closed(), one_counter(), window_refuses_core1(), half_acked_first(), mailbox_lines()]
     ok.append(counter_is_race_safe())
+    ok.append(fault_pins_the_mask())
     ok.append(self_checks())
     if not all(ok):
         print("irq guard: FAIL (%d)" % len(fails))
         return 1
     print("irq guard: ok (one counted mask, no early exit, the window refuses a busy core 1, "
-          "the half acked first, the mailbox fenced, the counter race-safe)")
+          "the half acked first, the mailbox fenced, the counter race-safe, the handler's mask pinned)")
     return 0
 
 
