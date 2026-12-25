@@ -436,7 +436,7 @@ def main():
     # the keeper must run BEFORE the copy in the funnel, or it saves the new record over itself and the pair is
     # always the current incident -- a guard that reads like it works and prints the same number twice.
     console_c = read("firmware/src/console.c")
-    if not re.search(r"if \(c != &fm1_crash\) \{\s*\n\s*fm1_cr_prev_keep\(\);\s*\n\s*\*\(fm1_crash_t \*\)", crash_h):
+    if not re.search(r"if \(c != &fm1_crash\) \{\s*\n\s*uint32_t ok = fm1_crash\.magic[\s\S]{0,220}?fm1_cr_prev\[1\] =[\s\S]{0,120}?\*\(fm1_crash_t \*\)", crash_h):
         print("crash stability: fm1_crash_log_add copies the record without keeping the one it replaces")
         bad += 1
     # (2026-12-25) AND A READER THAT IS ALWAYS BUILT. The console is compiled out of the target build: the v3.5.59
