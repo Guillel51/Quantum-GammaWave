@@ -12,6 +12,10 @@ depend on the device answering.
   2. a path that cannot be opened ends with the tool's own words and exit code 2 -- not a Python traceback.
   3. no device at all is exit 1 and one sentence, and neither outcome writes a file.
 
+(FASE 3/6) The tool loads setupapi/winusb at import time, which made this test print a traceback on the Linux runner and
+fail before argparse ran. The tool is Windows-only; on another host every request now answers exit 2 and names WinUSB,
+and the wording check follows the platform instead of assuming one.
+
 Class: host x86-64, no FM-1 needed. What it proves: the transport path reports what happened. What it does not:
 that the unit answers -- that needs the interface bound to WinUSB and is read on the unit.
 """
@@ -24,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools" / "fm1_winusb.py"
+WINDOWS = sys.platform.startswith("win")
 
 
 def run(args, cwd):
@@ -48,8 +53,11 @@ def main():
     out = r.stdout + r.stderr
     if "Traceback" in out:
         failures.append("an unopenable path printed a traceback")
-    if "CreateFile" not in out and "not bound to WinUSB" not in out:
-        failures.append("an unopenable path did not say why: %r" % out.strip()[:200])
+    if WINDOWS:
+        if "CreateFile" not in out and "not bound to WinUSB" not in out:
+            failures.append("an unopenable path did not say why: %r" % out.strip()[:200])
+    elif "WinUSB" not in out:                          # (FASE 3/6) WinUSB is Windows-only: the tool must say so
+        failures.append("without WinUSB the tool did not name it: %r" % out.strip()[:200])
     if list(tmp.glob("*")):
         failures.append("an unopenable path wrote a file: %s" % [p.name for p in tmp.glob("*")])
 

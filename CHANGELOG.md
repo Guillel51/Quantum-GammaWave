@@ -15,7 +15,11 @@ llamada de profundidad incluida.
 3. **La restauracion es transaccional, y ahora se prueba como estado**: un registro 0xFF, uno con magia danada, uno
 con motor 250 o `== NENGINES` (hash recalculado) y uno con tamano +4 se rechazan y el estado vivo queda identico
 (FNV-1a de pistas, cancion, kits, macros, motion y nombre), con control positivo del mismo registro intacto.
-4. **El ELF exacto de v3.4.64, medido otra vez**: `draw_graph+0x200` es `[sp+8] = r2` justo despues de `call graph_h`,
+4. **`tools/fm1_winusb.py` ya no revienta al importarse fuera de Windows**: `ctypes.WinDLL("setupapi")` corria al importar, asi
+que en el corredor Linux `tests/fm1_winusb_cli_test.py` veia un traceback antes de argparse y el gate `host tests`
+quedaba rojo por una herramienta, no por la unidad. Las DLLs cargan solo en Windows; en otro host cualquier peticion
+dice una frase, nombra WinUSB y sale con 2 (el mismo codigo que "no ligado a WinUSB"), y `--help` contesta igual.
+5. **El ELF exacto de v3.4.64, medido otra vez**: `draw_graph+0x200` es `[sp+8] = r2` justo despues de `call graph_h`,
 y `RETS graph_h+6` es el `rets` que queda de la llamada interna de `graph_h` (vuelve con `pc = [sp++]`). El par es
 coherente: no hubo salto salvaje, el nucleo no pudo buscar una instruccion valida de `draw_graph`. `PAGES[68]` es
 PROJECT en el arbol del tag. Todo en `docs/FASE3_113_RENDER_FLASH_2026-12-25.md`.

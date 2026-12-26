@@ -41,7 +41,6 @@ fields they mean; a timeout saves the bytes seen too, even when they are none. N
 """
 import argparse
 import ctypes
-import ctypes.wintypes as wt
 import json
 import os
 import secrets
@@ -54,6 +53,18 @@ import fm1_crash
 import fm1_probe
 
 TOOL = "tools/fm1_winusb.py"
+# (FASE 3/6) THE TOOL IS WINDOWS-ONLY, AND --help IS NOT. `ctypes.WinDLL("setupapi")` at import time made the CLI test
+# fail on the Linux runner with a traceback before argparse ever ran -- a red gate that said nothing about the unit. The
+# DLLs load only on Windows; elsewhere the sizes the SetupAPI call sites name come from a shim and every request prints
+# one sentence and exits 2, the same code as "the interface is not bound to WinUSB" (it is not: there is no WinUSB).
+WINDOWS = sys.platform.startswith("win")
+if WINDOWS:
+    import ctypes.wintypes as wt
+else:
+    class _WinTypes:                                # only the sizes, never a loaded library
+        DWORD = ctypes.c_uint32
+        USHORT = ctypes.c_uint16
+    wt = _WinTypes
 DIGCF_PRESENT, DIGCF_DEVICEINTERFACE = 0x02, 0x10
 GUID_DEVINTERFACE_USB_DEVICE = "{A5DCBF10-6530-11D2-901F-00C04FB951ED}"
 GENERIC_READ, GENERIC_WRITE = 0x80000000, 0x40000000
@@ -86,32 +97,34 @@ class WINUSB_PIPE_INFORMATION(ctypes.Structure):
                 ("Interval", ctypes.c_ubyte)]
 
 
-setupapi = ctypes.WinDLL("setupapi")
-winusb = ctypes.WinDLL("winusb")
-kernel32 = ctypes.WinDLL("kernel32")
+setupapi = winusb = kernel32 = None
+if WINDOWS:
+    setupapi = ctypes.WinDLL("setupapi")
+    winusb = ctypes.WinDLL("winusb")
+    kernel32 = ctypes.WinDLL("kernel32")
 
-setupapi.SetupDiGetClassDevsA.restype = ctypes.c_void_p
-setupapi.SetupDiEnumDeviceInterfaces.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, wt.DWORD,
-                                                 ctypes.POINTER(SP_DEVICE_INTERFACE_DATA)]
-setupapi.SetupDiGetDeviceInterfaceDetailA.argtypes = [ctypes.c_void_p, ctypes.POINTER(SP_DEVICE_INTERFACE_DATA),
-                                                      ctypes.c_void_p, wt.DWORD, ctypes.POINTER(wt.DWORD),
-                                                      ctypes.c_void_p]
-setupapi.SetupDiDestroyDeviceInfoList.argtypes = [ctypes.c_void_p]
-kernel32.CreateFileA.restype = ctypes.c_void_p
-kernel32.CreateFileA.argtypes = [ctypes.c_char_p, wt.DWORD, wt.DWORD, ctypes.c_void_p, wt.DWORD, wt.DWORD,
-                                 ctypes.c_void_p]
-kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-winusb.WinUsb_Initialize.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
-winusb.WinUsb_Free.argtypes = [ctypes.c_void_p]
-winusb.WinUsb_QueryInterfaceSettings.argtypes = [ctypes.c_void_p, ctypes.c_ubyte,
-                                                 ctypes.POINTER(USB_INTERFACE_DESCRIPTOR)]
-winusb.WinUsb_QueryPipe.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_ubyte,
-                                    ctypes.POINTER(WINUSB_PIPE_INFORMATION)]
-winusb.WinUsb_SetPipePolicy.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, wt.DWORD, wt.DWORD, ctypes.c_void_p]
-winusb.WinUsb_WritePipe.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_char_p, wt.DWORD,
-                                    ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
-winusb.WinUsb_ReadPipe.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_char_p, wt.DWORD,
-                                   ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
+    setupapi.SetupDiGetClassDevsA.restype = ctypes.c_void_p
+    setupapi.SetupDiEnumDeviceInterfaces.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, wt.DWORD,
+                                                     ctypes.POINTER(SP_DEVICE_INTERFACE_DATA)]
+    setupapi.SetupDiGetDeviceInterfaceDetailA.argtypes = [ctypes.c_void_p, ctypes.POINTER(SP_DEVICE_INTERFACE_DATA),
+                                                          ctypes.c_void_p, wt.DWORD, ctypes.POINTER(wt.DWORD),
+                                                          ctypes.c_void_p]
+    setupapi.SetupDiDestroyDeviceInfoList.argtypes = [ctypes.c_void_p]
+    kernel32.CreateFileA.restype = ctypes.c_void_p
+    kernel32.CreateFileA.argtypes = [ctypes.c_char_p, wt.DWORD, wt.DWORD, ctypes.c_void_p, wt.DWORD, wt.DWORD,
+                                     ctypes.c_void_p]
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    winusb.WinUsb_Initialize.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+    winusb.WinUsb_Free.argtypes = [ctypes.c_void_p]
+    winusb.WinUsb_QueryInterfaceSettings.argtypes = [ctypes.c_void_p, ctypes.c_ubyte,
+                                                     ctypes.POINTER(USB_INTERFACE_DESCRIPTOR)]
+    winusb.WinUsb_QueryPipe.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_ubyte,
+                                        ctypes.POINTER(WINUSB_PIPE_INFORMATION)]
+    winusb.WinUsb_SetPipePolicy.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, wt.DWORD, wt.DWORD, ctypes.c_void_p]
+    winusb.WinUsb_WritePipe.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_char_p, wt.DWORD,
+                                        ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
+    winusb.WinUsb_ReadPipe.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_char_p, wt.DWORD,
+                                       ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
 
 
 def guid_bytes(s):
@@ -258,6 +271,10 @@ def main():
     ap.add_argument("--path", default=None,
                     help="the interface device path (default: the first USB interface for VID 1209 / PID 0001)")
     a = ap.parse_args()
+    if not WINDOWS:
+        print("this tool reads the unit through WinUSB (winusb.dll), which only Windows has: "
+              "on this host the interface is not bound to WinUSB")
+        return 2
     ps = [a.path] if a.path else paths()
     if not ps:
         print("no USB device interface for VID 1209 / PID 0001 is present")
