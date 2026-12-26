@@ -46,12 +46,13 @@ static uint32_t ota_jedec(void)
     fm1_cr_marks = m0;
     return id;
 }
+/* (FASE 2/10 2026-12-26) ONE MASK PAIR, NOT TWO. This wrapper took the mask and fl_read took it again inside (it
+ * saves the flag, marks IROFF and restores the byte it found). The outer pair masked nothing the inner one did not,
+ * and `storage + ota` is the module that pays: the pairs around fl_jedec and st_erase of this phase put it at
+ * 19 602 of 19 600 B, and this duplicate is 8 of them. */
 static int ota_rawread(uint32_t off, void *p, uint32_t n)
 {
-    uint32_t f = irq_save();
-    int rc = fl_read(off, p, n);
-    irq_restore(f);
-    return rc;
+    return fl_read(off, p, n);
 }
 static void ota_show(uint32_t step, int32_t code)
 {
