@@ -640,6 +640,23 @@ def main():
         print("crash stability: bootguard.h has no intentional-reset helper")
         bad += 1
 
+    # (FASE INDEPENDIENTE 1 2026-12-26) THE WATCHDOG IS NOT ARMED FOR 8 s OVER A BRING-UP THAT CAN TAKE LONGER. It used
+    # to be the second statement of the boot with the loop's own 8 s window, and the first kick is inside the splash
+    # loop: the .bss/pool clears, the panel's init, the flash reads, the crash page after a reset and the audio start
+    # all ran unfed inside it. A boot that passes the window resets itself, the splash comes back and the run after it
+    # starts from the same place -- a boot loop with nothing on screen to explain it. The chip's longest period covers
+    # the bring-up; the loop arms the 8 s contract once the unit is up.
+    if "fm1_wdt_arm(0x0F)" not in wdt_c:
+        print("crash stability: the boot no longer arms the long watchdog period (a slow bring-up resets itself)")
+        bad += 1
+    if re.search(r"fm1_cstart\(void\)\s*\{.*?fm1_wdt_arm\(0x0D\)", wdt_c, re.S) and \
+            wdt_c.index("fm1_wdt_arm(0x0D)") < wdt_c.index("for (;;)"):
+        print("crash stability: the boot arms the loop's 8 s watchdog window again (the bring-up is inside it)")
+        bad += 1
+    if not re.search(r"fm1_wdt_arm\(0x0D\);\s*\n\s*for \(;;\)", wdt_c):
+        print("crash stability: the loop no longer arms its own 8 s watchdog window")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1

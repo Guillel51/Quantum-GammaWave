@@ -554,7 +554,7 @@ static void fm1_main(void)
          * handed over to HOME with the signature half drawn -- a short splash whatever the menu said. */
         for (n = 0; n < span / 4u + 400u; n++) {
             /* (v3.5.44, FASE 2) THE BOOT WAS NEVER FED TO THE WATCHDOG, AND IT IS THE ONE PATH THAT RUNS FOR SECONDS.
-             * fm1_cstart arms an 8 s reset-mode watchdog (fm1_wdt_arm(0x0D), the first thing in the boot) and the only
+             * fm1_cstart arms the reset-mode watchdog (32 s during the boot, 8 s from the loop's first line) and the only
              * feed before the main loop starts was at the TOP of that loop: from the arm to that first iteration nothing
              * kicked it. This loop alone runs span / 4 + 400 frames of 4 ms (up to 6.1 s with STARTUP SPLASH FULL), each
              * one a full-screen write, and a frame also runs one of the three flash stages -- the autosave's read, the
@@ -603,6 +603,10 @@ static void fm1_main(void)
      * The signal the owner needs is the unit being up at all, on its defaults; the reason, the count and the escape
      * are in docs/INCIDENTE_P0_BOOT_2026-12-26.md and in `boot_safe` for whoever reads the record next. */
 
+    /* (FASE INDEPENDIENTE 1 2026-12-26) THE BOOT IS OVER: THE WATCHDOG GOES BACK TO ITS 8 s CONTRACT, the one every
+     * stage of this loop feeds. The long period above exists so that no bring-up can reset the unit; from here a hang
+     * is a hang and the record the next boot writes says where it stopped. Two calls, one constant each: no new state. */
+    fm1_wdt_arm(0x0D);
     for (;;) {
         uint32_t m = fm1_ms;
         /* (v3.5.18) THE LOOP'S HEARTBEAT. Two stores per frame, and after a watchdog reset they answer the one
@@ -764,7 +768,15 @@ void fm1_cstart(void)
     p3 = fm1_boot.p3_rst;
     src = fm1_boot.rst_src;
     wdt = fm1_boot.wdt_con;
-    fm1_wdt_arm(0x0D);
+    /* (FASE INDEPENDIENTE 1 2026-12-26) 32 s DURING THE BOOT, NOT 8. This is the second statement of the boot, and the
+     * first kick is inside the splash loop: everything in between runs on the watchdog's own clock with no feed -- the
+     * .bss and pool clears, the panel's init sequence, the flash reads, the crash page that survives a reset (its 2.2 s
+     * hold is fed), the splash paint, the engines' boot and the audio start. Eight seconds is the contract of the MAIN
+     * LOOP, not of a bring-up that a worn NOR part or a slow DAC can stretch, and a boot that passes the window resets
+     * itself before it ever draws HOME: the splash comes back, and the run after it starts from the same place. That is
+     * the shape of the report this phase is about. 0x0F is the chip's longest period (32 s), so the boot cannot be the
+     * thing that trips it; the loop arms the 8 s contract below, once the unit is up and feeding every frame. */
+    fm1_wdt_arm(0x0F);
     fm1_core1_stop();                           /* (0.6.71) a second core a reset left running would read the RAM
                                                  * cleared below */
     fm1_irq_init();
