@@ -32,10 +32,11 @@ static void ok(int cond, const char *what)
     }
 }
 
-/* one boot: what the previous run left in `pending`, and the count it left in `failed` */
+/* one boot: what the previous run left in `pending`, and the count it left in `failed`. The header writes `pending`
+ * back (0 when it leaves for UBOOT), so each boot gets its own word, as fm1_cstart's call site does. */
 static int boot(uint32_t pending, uint32_t *cnt)
 {
-    return bg_step(pending, cnt);
+    return bg_step(&pending, cnt);
 }
 
 int main(void)

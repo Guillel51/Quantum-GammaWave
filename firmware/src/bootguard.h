@@ -29,16 +29,19 @@
 #define BG_SAFE 1    /* one failed boot: boot without the restored session or the second core */
 #define BG_UBOOT 2   /* two in a row: USB update mode (M-Flasher), the only writer path */
 
-/* pending: the word fm1_cstart left up (1 = the last run did not reach its first 30 s).
- * failed: counted across boots, in .noinit. Returns one of BG_*, and updates *failed. */
-static inline int bg_step(uint32_t pending, uint32_t *failed)
+/* pending: the word fm1_cstart left up (1 = the last run did not reach its first 30 s). It is written back:
+ * 1 for a boot that stays to live, 0 for the one that leaves for UBOOT (nothing will clear it there).
+ * failed: counted across boots, in .noinit. Updates both and returns one of BG_*. */
+static inline int bg_step(uint32_t *pending, uint32_t *failed)
 {
-    if (!pending)                /* the last run reached 30 s: the counter starts from zero */
+    int r;
+    if (!*pending)               /* the last run reached 30 s: the counter starts from zero */
         return BG_GO;
-    if (++*failed < 2u)
-        return BG_SAFE;          /* one failure: try the unit's defaults, not the state that failed */
-    *failed = 0;                 /* two in a row: reset the count BEFORE leaving for UBOOT, so a unit whose */
-    return BG_UBOOT;             /* cause is gone boots normally after M-Flasher (no latched failure) */
+    r = (++*failed < 2u) ? BG_SAFE : BG_UBOOT;   /* one failure: try the defaults, not the state that failed */
+    if (r == BG_UBOOT)
+        *failed = 0;             /* the count goes to zero BEFORE leaving for UBOOT, so a unit whose cause is */
+    *pending = (uint32_t)(r != BG_UBOOT);        /* gone boots normally after M-Flasher (no latched failure) */
+    return r;
 }
 
 #endif

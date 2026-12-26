@@ -746,12 +746,9 @@ void fm1_cstart(void)
         bootguard.pending = 0;
     }
     {
-        int bg = bg_step(bootguard.pending, &bootguard.failed);
-        bootguard.pending = 1;
-        if (bg == BG_UBOOT) {
-            bootguard.pending = 0;
+        int bg = bg_step(&bootguard.pending, &bootguard.failed);
+        if (bg == BG_UBOOT)
             fm1_enter_uboot();                  /* M-Flasher's path: no panel, no backlight, no firmware on screen */
-        }
         boot_safe = (uint8_t)(bg == BG_SAFE);
     }
 #ifdef FELUCCA_BOOT_LZ4                     /* (3.3.40) the boot block packed: tools/bootpack.py measures and writes it */
