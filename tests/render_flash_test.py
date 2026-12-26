@@ -54,6 +54,13 @@ FLASH = re.compile(r"\b(project_name|proj_import|proj_scratch|st_read|st_erase|f
                    r"|fl_write|fl_erase4k|project_save|project_load|project_delete|project_rename)\s*\(")
 
 
+def code_only(body):
+    """a function's text without its comments: the rule is about calls, and every comment in this tree names the
+     * functions it explains (graph_bank_refresh's own says project_name(), act_ready's says proj_import())"""
+    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    return re.sub(r"//[^\n]*", "", body)
+
+
 def drawing_is_flash_free(sample=None, quiet=False):
     ok = True
     texts = [(p, p.read_text(encoding="utf-8", errors="replace"))
@@ -65,7 +72,7 @@ def drawing_is_flash_free(sample=None, quiet=False):
             fn = name.split("(")[0].split()[-1]
             if fn == "graph_bank_refresh" or not DRAW.match(fn):
                 continue
-            for m in FLASH.finditer(body):
+            for m in FLASH.finditer(code_only(body)):
                 where = path.as_posix() if not str(path).startswith("<") else str(path)
                 if not quiet:
                     bad("%s: %s() reaches the flash or the project scratch (%s); read it in graph_bank_refresh()"
@@ -103,20 +110,80 @@ def refresh_contract():
     return ok
 
 
+def call_graph(extra=None):
+    """every firmware/src/*.c function, its calls, and its body, by name (one translation unit: names are unique)"""
+    calls, bodies = {}, {}
+    sources = [(p, p.read_text(encoding="utf-8", errors="replace")) for p in sorted(SRC.glob("*.c"))]
+    if extra:
+        sources.append((pathlib.Path("<sample>"), extra))
+    for path, text in sources:
+        for name, body in functions(text):
+            fn = name.split("(")[0].split()[-1]
+            bodies.setdefault(fn, []).append((path, body))
+            calls.setdefault(fn, set()).update(re.findall(r"\b([A-Za-z_]\w*)\s*\(", code_only(body)))
+    return calls, bodies
+
+
+# (FASE 3/6) THE RULE AS A CALL GRAPH, NOT AS A PREFIX. The direct check above only looks at functions whose
+# name starts with draw_ / graph_ / ...; case A ran through act_ready(), a name it never looked at, from the
+# frame's signature and from the OCT column -- project_used() -> proj_import() on the slot: a flash read with XIP
+# off inside the render, writing the shared proj_scratch. Reachability from what the loop actually draws is the
+# property: no drawing function, at any depth, may reach the flash driver or the project scratch.
+RENDER_ROOTS = ("ui_draw", "ui_leds")
+SHARED = ("graph_bank_refresh",)            # the loop's one reader: main.c calls it before ui_draw()
+
+
+def reachable_draw_is_flash_free(extra=None, quiet=False):
+    calls, bodies = call_graph(extra)
+    roots = RENDER_ROOTS if not extra else ("root_draw",)
+    prev = {r: None for r in roots}
+    q, ok = list(roots), True
+    while q:
+        f = q.pop(0)
+        if f not in SHARED:
+            for path, body in bodies.get(f, []):
+                m = FLASH.search(code_only(body))
+                if not m:
+                    continue
+                chain, x = [], f
+                while x is not None and len(chain) < 8:
+                    chain.append(x)
+                    x = prev.get(x)
+                where = path.as_posix() if not str(path).startswith("<") else str(path)
+                if not quiet:
+                    bad("%s: the render reaches the flash through %s() (%s <- %s); read it in graph_bank_refresh()"
+                        % (where, f, m.group(1), " <- ".join(chain)))
+                ok = False
+        if f in SHARED:                             # the loop's one reader: it is where the flash belongs
+            continue
+        for g in calls.get(f, ()):
+            if g not in prev:
+                prev[g] = f
+                q.append(g)
+    return ok
+
+
 def self_check():
     sample = ('static void graph_slots(const track_t *t, uint16_t c)\n{\n    project_name(0, b);\n}\n')
     if drawing_is_flash_free(sample, quiet=True):
         bad("self-check: a graph_ function reading the flash passed")
         return False
+    # one call deep, under a name neither rule matches: only the graph finds it
+    deep = ('static void slot_name(void)\n{\n    project_name(0, b);\n}\n'
+            'static void root_draw(void)\n{\n    slot_name();\n}\n')
+    if reachable_draw_is_flash_free(deep, quiet=True):
+        bad("self-check: a root_draw -> slot_name -> project_name chain passed")
+        return False
     return True
 
 
 def main():
-    ok = [drawing_is_flash_free(), refresh_contract(), self_check()]
+    ok = [drawing_is_flash_free(), reachable_draw_is_flash_free(), refresh_contract(), self_check()]
     if not all(ok):
         print("render flash: FAIL (%d)" % len(fails))
         return 1
-    print("render flash: ok (drawing functions reach no flash and no project scratch; the loop reads the bank)")
+    print("render flash: ok (no function reachable from ui_draw / ui_leds reaches the flash or the project scratch; "
+          "the loop reads the bank)")
     return 0
 
 

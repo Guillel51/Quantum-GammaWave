@@ -21,6 +21,23 @@
 #define EDITOR_TEST_NO_MAIN 1
 #include "editor_test.c"                                /* hostsim, the stubs, RAM flash, reset() */
 
+/* the live state a refused restore must not touch: the tracks (their values, engines, presets and steps), the song's
+ * globals, the DRUM-X kit and its sends, the macros, the motion and the project's name. FNV-1a over the objects
+ * themselves: padding is not written by any path here, and both reads are in the same process. */
+static uint32_t live_state(void)
+{
+    uint32_t h = proj_hash(trk, sizeof trk);
+    h ^= proj_hash(&song, sizeof song) * 16777619u;
+    h ^= proj_hash(dx_kit, sizeof dx_kit) * 16777619u;
+    h ^= proj_hash(dx_snd, sizeof dx_snd) * 16777619u;
+    h ^= proj_hash(dx_lay, sizeof dx_lay) * 16777619u;
+    h ^= proj_hash(dx_mdl, sizeof dx_mdl) * 16777619u;
+    h ^= proj_hash(macro_v, sizeof macro_v) * 16777619u;
+    h ^= proj_hash(&motion, sizeof motion) * 16777619u;
+    h ^= proj_hash(proj_name, sizeof proj_name) * 16777619u;
+    return h;
+}
+
 static uint32_t rs = 0x9E3779B9u;
 static uint32_t rnd(void) { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return rs; }
 
@@ -123,6 +140,63 @@ int main(int argc, char **argv)
             proj_bound(&c);
             invariants(&c, "and after proj_bound");
         }
+    }
+
+    /* 4. (FASE 3/6) TRANSACTIONAL: a record the restore refuses leaves the live state as it was. project_restore_runtime()
+     * is the one place a restored record reaches the engines, the song, the kits and the shared proj_scratch; it
+     * validates first (proj_ok + proj_engines_ok) and only then applies. That contract is stated here as an equality of
+     * the live state before and after each refusal, so a future move of one of those two checks after the first write
+     * fails this test instead of half-restoring a corrupt project into a playing instrument. */
+    {
+        static project_t v;
+        uint32_t before, after, n;
+        for (i = 0; i < NTRK; i++) {
+            trk[i].eng_req = (uint8_t)(i % NENGINES);
+            apply_preset_to(&trk[i], i % 8u);
+            trk_note_on(&trk[i], 48u + 7u * i, 100u);
+        }
+        project_capture(&v);
+        before = live_state();
+
+        memset(&c, 0xFF, sizeof c);                          /* not a record: no magic, no size, no hash */
+        ck("a 0xFF record is refused", project_restore_runtime(&c) != 0);
+        ck("and the live state did not move (0xFF record)", live_state() == before);
+
+        c = v;
+        c.magic ^= 0x00010000u;                              /* a good record with its magic damaged */
+        ck("a bad magic is refused", project_restore_runtime(&c) != 0);
+        ck("and the live state did not move (bad magic)", live_state() == before);
+
+        c = v;
+        c.t[1].engine = 250u;                                /* engine past the last one, hash made valid again */
+        c.sum = proj_sum(&c);
+        ck("an engine past ENGINES[] is refused", project_restore_runtime(&c) != 0);
+        ck("and the live state did not move (engine 250)", live_state() == before);
+
+        c = v;
+        c.t[0].engine = NENGINES;                            /* one past the last: the boundary itself */
+        c.sum = proj_sum(&c);
+        ck("engine == NENGINES is refused", project_restore_runtime(&c) != 0);
+        ck("and the live state did not move (engine == NENGINES)", live_state() == before);
+
+        c = v;
+        c.size += 4u;                                        /* a size this build never wrote */
+        ck("a wrong size is refused", project_restore_runtime(&c) != 0);
+        ck("and the live state did not move (wrong size)", live_state() == before);
+
+        /* the positive control: the same record, intact, does apply -- so a refusal above is not the harness */
+        for (n = 0; n < NTRK; n++)
+            trk[n].p[P_LEVEL] = (int16_t)(n < 2u ? 100 : 3);      /* a state the record does not carry */
+        after = live_state();
+        c = v;
+        ck("the intact record restores", project_restore_runtime(&c) == 0);
+        ck("and the live state moved (positive control)", live_state() != after);
+        after = live_state();
+        /* and rejecting one again after a good one still leaves THAT state alone */
+        c = v;
+        c.magic = 0u;
+        ck("a bad record after a good one is refused", project_restore_runtime(&c) != 0);
+        ck("and the good restore's state is kept", live_state() == after);
     }
 
     printf("restore_bounds: %s (%d failed)\n", bad ? "FAILED" : "all passed", bad);

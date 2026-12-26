@@ -1,3 +1,25 @@
+## v3.5.79 — La ruta del render ya no llega al flash: la regla se mide como grafo de llamadas.
+
+El caso A de #113 (`PC 0x02858E04`, `PAGE 68`) queda con su cadena de evidencia cerrada en lo que el arbol puede
+cerrar, y el guard de v3.5.13 tenia un agujero real:
+
+1. **`act_ready()` llamaba a `project_used()`** — `proj_import()` sobre el slot, o sea una lectura del SPI NOR con XIP
+apagado **dentro del frame** (la firma de `ui_draw`, la columna OCT, y cada `oct_leds`), y ademas escribia el
+`proj_scratch` compartido. En SLOTS y en TOOLS (CLEAR PROJECT: cuatro importaciones por frame) era exactamente la
+mitad del caso A que v3.5.13 quiso cerrar; el guard no la veia porque miraba prefijos de nombre. Ahora lee el bit
+cacheado del banco (`graph_project_used()`), y el unico lector del flash sigue siendo `graph_bank_refresh()`.
+2. **`tests/render_flash_test.py` mide el grafo de llamadas**: desde `ui_draw` y `ui_leds` ninguna funcion alcanzable
+puede llamar al driver de flash ni tocar `proj_scratch`, y el mensaje nombra la cadena. Con el arbol de v3.5.78
+falla con `proj_import <- project_used <- act_ready <- oct_leds <- ui_leds`; con este, pasa. Autocomprobacion de una
+llamada de profundidad incluida.
+3. **La restauracion es transaccional, y ahora se prueba como estado**: un registro 0xFF, uno con magia danada, uno
+con motor 250 o `== NENGINES` (hash recalculado) y uno con tamano +4 se rechazan y el estado vivo queda identico
+(FNV-1a de pistas, cancion, kits, macros, motion y nombre), con control positivo del mismo registro intacto.
+4. **El ELF exacto de v3.4.64, medido otra vez**: `draw_graph+0x200` es `[sp+8] = r2` justo despues de `call graph_h`,
+y `RETS graph_h+6` es el `rets` que queda de la llamada interna de `graph_h` (vuelve con `pc = [sp++]`). El par es
+coherente: no hubo salto salvaje, el nucleo no pudo buscar una instruccion valida de `draw_graph`. `PAGES[68]` es
+PROJECT en el arbol del tag. Todo en `docs/FASE3_113_RENDER_FLASH_2026-12-25.md`.
+
 ## v3.5.78 — El supervisor de audio se decide en una funcion con estado, y el gate dejo de contar la 10 kHz.
 
 Tres rojos de CI que se tapaban entre si, resueltos por su causa:

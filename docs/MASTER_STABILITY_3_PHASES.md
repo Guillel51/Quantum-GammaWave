@@ -178,3 +178,38 @@ cuelgue, ni cuántas mitades se pierden de verdad: eso se lee en la unidad.
 
 El puerto que abre es el cambio de estado que faltaba desde §17.1: la herramienta ya puede hablar con la unidad;
 lo que falta es que el firmware grabado conteste `0x14`. Eso es una grabación, y esta sesión no graba.
+
+## 12. Fase 3/6 (2026-12-25): caso A, la ruta del render al flash, y la restauración transaccional
+
+Clases: `[ELF]` artefacto `17630996740` (run `51256910445`, commit `7abe79b2` = v3.4.64, descargado hoy),
+`[SRC v3.4.64]` el árbol del tag, `[HOST]` tests de este equipo, `[UNIT]` la unidad conectada sin canal de lectura.
+
+**Causa confirmada del caso A (#113), en lo que el árbol puede mostrar.** El par (PC, RETS) de la captura es
+coherente: `draw_graph+0x200` (`0x02058E04`) es `[sp+8] = r2`, la instrucción inmediatamente posterior al `call
+graph_h` de `0x02058DFA`; `graph_h+0x6` (`0x0204108E`) es el `rets` que **queda** en el registro porque `graph_h`
+vuelve con `pc = [sp++]` (no restaura `rets`). El bit 23 lo pone el registro del fallo (también en el caso B) y no lo
+escribe ninguna ruta del árbol. Por lo tanto: no hubo salto salvaje ni frame corrupto — el núcleo no pudo **buscar**
+una instrucción válida de `draw_graph`. `PAGE 68` es `PAGES[68]` = PROJECT en el árbol del tag (92 páginas).
+
+**Defecto demostrado en v3.5.78 y corregido (v3.5.79).** El guard de v3.5.13 era por prefijo de nombre
+(`draw_*`, `graph_*`), y `act_ready()` — llamada desde la firma de `ui_draw`, desde la columna OCT y desde
+`oct_leds` — llegaba al flash: `proj_import <- project_used <- act_ready <- oct_leds <- ui_leds`. Es una lectura del
+SPI NOR con XIP apagado dentro del render, y escribe el `proj_scratch` compartido; en TOOLS eran cuatro
+importaciones por frame. Ahora `act_ready()` lee el bit cacheado (`graph_project_used()`) y el único lector sigue
+siendo `graph_bank_refresh()` en el lazo. `tests/render_flash_test.py` mide la regla como **grafo de llamadas** desde
+`ui_draw`/`ui_leds` (falla sobre v3.5.78 con esa cadena, pasa ahora), con autocomprobación de una llamada de
+profundidad.
+
+**Restauración transaccional, medida como estado.** `project_restore_runtime()` valida antes de aplicar; ahora
+`tests/restore_bounds_test.c` lo fija: registros 0xFF, magia dañada, motor 250, motor `== NENGINES` y tamaño +4 se
+rechazan y el estado vivo queda idéntico (FNV-1a de pistas, canción, kits y sus envíos, macros, motion, nombre), con
+control positivo del mismo registro intacto. ASan+UBSan, 0 fallos.
+
+**Corridas `[HOST]`:** `render_flash_test.py`, `restore_bounds_test.c` (ASan/UBSan), `ui_test` completo,
+`UI_ONLY=load_draw`, `UI_ONLY=load_fuzz`, `project_test`: verdes.
+
+**Causas descartadas / abiertas.** Descartado: frame de excepción corrupto y PC basura (el par es coherente).
+Descartado como causa de este caso: índices de motor/preset fuera de tabla en la restauración (validados antes de
+aplicar, y ahora con test de estado). Abierto: que el disparador físico de #113 fuera el `proj_import` en vuelo — es
+consistente, no está demostrado en hardware. **No hubo prueba física nueva**: `MI_00` sigue en `usbaudio`, el bind a
+WinUSB exige administrador y MIDI abre sin transportar bytes. #113 no se cierra con esto.

@@ -46,6 +46,7 @@ static const uint8_t MUT_BARS[7] = {0, 1, 2, 4, 8, 16, 32};   /* .. SOUND / PATT
 static int undo_do(void);                       /* .. back (and again: forward) */
 static uint8_t undo_ok;
 static int project_used(uint32_t slot);
+static int graph_project_used(uint32_t slot);   /* (FASE 3/6) the bank's cached mask, not a slot read: see act_ready */
 static int project_recall_sound(uint32_t slot, uint32_t k);
 static int undo_sound(uint32_t k);                 /* (0.6.65) project.c: the sound dice's CANCEL */
 static int project_recall_slot(void);
@@ -2069,7 +2070,8 @@ static int act_ready(void)
     if (cur_page()->graph == GR_TOOLS)                  /* one case per column: CLEAR PAT, INIT, DELETE ROW, CLEAR SONG,
                                                          * (1.2.1-GW) CLEAR PROJECT: a section stored or a song */
         return !chain_busy() && (c == 0u ? !seq_is_empty(TSEL) || motion_count(TSEL) :
-                                 c == 6u ? project_used(0) || project_used(1) || project_used(2) || project_used(3) ||
+                                 c == 6u ? graph_project_used(0) || graph_project_used(1) ||
+                                           graph_project_used(2) || graph_project_used(3) ||
                                            chain_config.count != 0u :
                                  c == 1u || c >= 4u ? 1 : c == 2u ? ui.song_row < chain_config.count : chain_config.count != 0u);
     if (cur_page()->graph == GR_SONG)
@@ -2079,8 +2081,16 @@ static int act_ready(void)
     if (cur_page()->graph == GR_USER)
         return c == 3u ? !song.playing : up_used(ui.uslot) && (c == 1u || !song.playing);
     id = cur_page()->id[c & 3u];
-    if (id == G_LOAD)
-        return project_used((uint32_t)song.g[G_SLOT] - 1u);
+    if (id == G_LOAD)                                   /* (FASE 3/6) the cached bit, not project_used(): this
+                                                         * function runs inside the frame (ui_draw's signature,
+                                                         * draw_act_column) and every LED update (oct_leds), and
+                                                         * project_used() is proj_import() on the slot -- a read of
+                                                         * the SPI NOR with XIP off, writing the shared
+                                                         * proj_scratch. That is the route of #113 case A
+                                                         * (draw_graph+0x200, PAGE 68 = PROJECT); the chain is
+                                                         * measured by tests/render_flash_test.py. The hint may be
+                                                         * up to 500 ms stale, which is all it is for. */
+        return graph_project_used((uint32_t)song.g[G_SLOT] - 1u);
     if (id == G_SAVE)
         return !song.playing;
     if (id == G_CLRSEQ)
