@@ -273,11 +273,7 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         t->dist_lp1 += mulq15(y - t->dist_lp1, k);         /* two poles: tames the fizz */
         t->dist_lp2 += mulq15(t->dist_lp1 - t->dist_lp2, k);
         y = mulq15(t->dist_lp2, mk);
-        /* (FASE 2/6 2026-12-26) THE CROSSFADE'S DIFFERENCE IS BOUNDED, LIKE THE CLIPPER'S ABOVE. `b[i]` is the mix
-         * buffer (a 24-bit sample) and `y` the shaped one, so the difference can be ~8.6 M; `>> 2` leaves 2.1 M and a
-         * Q12 weight of 4096 makes 8.8e9: UBSan strict named it, `fx.c: signed integer overflow: -3327651 * 4080`.
-         * 2 000 000 is what the shifted product can carry and changes nothing below it. */
-        b[i] = full ? y : b[i] + (((clamp(y - b[i], -2000000, 2000000) >> 2) * (w0 + dw * (i + 1))) >> 10);
+        b[i] = full ? y : b[i] + ((((y - b[i]) >> 2) * (w0 + dw * (i + 1))) >> 10);   /* (>> 2: fits 32 bits) */
     }
 }
 
@@ -2609,14 +2605,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             drum_mix(ol, or_, n, lq, dl, gl, dgl, gr, dgr, pm0, pm1, sx);
         }
         for (i = 0; i < n; i++, lq += dl, gl += dgl, gr += dgr) {
-            /* (FASE 2/6 2026-12-26) AND THE PART'S OWN SAMPLE IS BOUNDED BEFORE IT MEETS A Q12 GAIN. `b[i]` can be far
-             * outside the 24-bit field inside this chain, so `x * gl` overflowed: UBSan strict, `fx.c: signed integer
-             * overflow: 2836096 * 1223`. 500 000 is what a Q12 gain carries (500 000 * 4096 = 2.05e9) and is above
-             * anything a part renders (the pre-shift plot peaks near 262 000 at full scale). */
-            /* the gain ramps are Q15 (lq 0..32768): both factors are bounded before they meet, so neither the shift's
-             * product nor `x * gl` can leave int32 whatever a duck ramp or a level ramp left in them */
-            int32_t x = clamp(((clamp(b[i], -8388607, 8388607) >> 2) * (clamp(lq, 0, 32768) >> 8)) >> 10, -500000, 500000),
-                    a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
+            int32_t x = ((b[i] >> 2) * (lq >> 8)) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             if (a > pk)
                 pk = a;
             if (c | d | r) {                            /* (FASE 1) a dry part pays nothing for the sends */

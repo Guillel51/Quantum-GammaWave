@@ -588,17 +588,9 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
             int32_t level = n->env[k].ix >= 4u ? n->env[k].level : fm6_env_get(&n->env[k], op);
             n->op[k].freq = fm6_freq((n->fixed >> k) & 1u ? n->base[k] : logfreq + n->base[k] + pitch_mod + dt[k]);
             if (ptb[k])
-                /* (FASE 2/6 2026-12-26) THE PRODUCT IS BOUNDED BEFORE IT IS SUBTRACTED. It is a 64-bit multiply shifted
-                 * down, so its result can be any int32 and `level - that` overflows -- UBSan strict,
-                 * `fm6_core.c: signed integer overflow: 247429888 - -2030577462`. 17 << 24 is the range this code keeps
-                 * a level in (the clamp two lines below applies the same bound to the result). */
-                level -= clamp((int32_t)(((uint64_t)(uint32_t)level * ((uint64_t)ptb[k] << 4)) >> 28), -(17 << 24), 17 << 24);
+                level -= (int32_t)(((uint64_t)(uint32_t)level * ((uint64_t)ptb[k] << 4)) >> 28);
             if (!((car >> k) & 1u))
-                /* (FASE 2/6 2026-12-26) THE MODULATOR'S LEVEL IS BOUNDED BEFORE IT IS ADDED. It is a sum of operator
-                 * outputs and can reach a full int32 on a loud patch; `level + modlvl` then overflows -- UBSan strict,
-                 * `fm6_core.c: signed integer overflow: 247429888 - -2030577462`. 17 << 24 is the clamp the next line
-                 * already applies to the result, so nothing inside the range this code keeps changes. */
-                level += clamp(modlvl, -(17 << 24), 17 << 24);
+                level += modlvl;
             n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
         }
     }
