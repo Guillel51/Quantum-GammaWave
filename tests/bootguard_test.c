@@ -84,6 +84,33 @@ int main(void)
     ok(boot(1u, &cnt) == BG_SAFE && cnt == 1u, "the first evaluation counted wrong");
     ok(boot(0u, &cnt) == BG_GO && cnt == 1u, "a boot that lived moved the count");
 
+    /* 8. (2026-12-26) AN INTENTIONAL RESET INSIDE THE FIRST 30 s IS NOT A FAILURE. fm1_cstart arms `pending` on
+     * every boot, so the boot that leaves for UBOOT or for an update -- or any reset somebody asked for -- has to
+     * clear it first (bg_intentional), or the start after it takes the safe boot or UBOOT for a reset the owner
+     * asked for. Driven here with the same words main.c uses. */
+    cnt = 0;
+    {
+        uint32_t pending = 1u;                       /* fm1_cstart printed this and armed the run */
+        bg_intentional(&pending);                    /* ... and the owner asked for a reset */
+        ok(pending == 0u, "an intentional reset left the run armed");
+        ok(boot(pending, &cnt) == BG_GO, "the boot after an intentional reset asked for SAFE");
+        ok(cnt == 0u, "an intentional reset was counted as a failure");
+    }
+    /* ... and the same run, killed instead of reset on purpose, DOES count: that is the difference the helper makes */
+    cnt = 0;
+    ok(boot(1u, &cnt) == BG_SAFE && cnt == 1u, "a run that died with nothing asked for was not counted");
+    /* 9. a fault or a hang at ANY time arms the run, so the boot after it starts on the defaults: the store
+     * main.c makes in fm1_fault and in the WDT branch is `pending = 1`, and one count is what a boot that starts
+     * from it leaves. */
+    cnt = 0;
+    {
+        uint32_t pending = 0u;                       /* the run had already lived its 30 s */
+        pending = 1u;                                /* fm1_fault / CR_RST_WDT: it failed anyway */
+        ok(boot(pending, &cnt) == BG_SAFE, "a late fault did not take the safe boot");
+        ok(cnt == 1u, "a late fault was not counted");
+        ok(boot(1u, &cnt) == BG_UBOOT, "a second late fault did not reach UBOOT");
+    }
+
     printf("bootguard: %d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

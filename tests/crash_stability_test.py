@@ -617,6 +617,29 @@ def main():
         print("crash stability: the intentional reset no longer clears the guard")
         bad += 1
 
+    # (2026-12-26) AN INTENTIONAL RESET IS NOT A FAILED BOOT. `fm1_cstart` arms the run on every boot, so every path
+    # that leaves on purpose -- the loop's UBOOT entry and the update's commit -- clears it through the helper, and no
+    # path does it with a bare store the next refactor can drop. The fault path is the opposite: it arms the run, at
+    # any time, and the WDT branch arms it for a hang that happened after the 30 s mark.
+    ota_c = read("firmware/src/ota_hw.c")
+    if "bg_intentional(&bootguard.pending)" not in wdt_c:
+        print("crash stability: the UBOOT exit from the loop does not clear the guard (an intentional reset counts)")
+        bad += 1
+    if "bg_intentional(&bootguard.pending)" not in ota_c:
+        print("crash stability: the update's commit does not clear the guard (the reset it asks for counts as a failure)")
+        bad += 1
+    if not re.search(r"bootguard\.pending = 1;\s*\n\s*fm1_reboot\(\);?", wdt_c):
+        print("crash stability: the fault page no longer arms the guard, so a fault after the 30 s mark boots the "
+              "restored session that failed")
+        bad += 1
+    if not re.search(r"if \(fm1_boot\.p3_rst & CR_RST_AMBIENT\)\s*\n\s*bootguard\.pending = 1;", wdt_c):
+        print("crash stability: an ambient reset (watchdog, supply) no longer arms the guard "
+              "(a hang after 30 s reads as a clean boot)")
+        bad += 1
+    if "bg_intentional" not in read("firmware/src/bootguard.h"):
+        print("crash stability: bootguard.h has no intentional-reset helper")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1

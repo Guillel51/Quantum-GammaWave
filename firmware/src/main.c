@@ -190,6 +190,12 @@ static void fm1_fault(const fm1_crash_t *c)
     crash_show(c);                                      /* (v3.5.47) page 1, then page 2 (the trace),
                                                          * inside the same 3.5 s the reset waits */
     crash_hold(1300u);
+    /* (2026-12-26) A FAULT IS A FAILED BOOT AT ANY TIME, NOT ONLY IN THE FIRST 30 s. `pending` is cleared by the
+     * loop when the run reaches 30 s, so a fault at minute five left it at 0 and the next boot restored the very
+     * session that had just crashed -- the state the guard's SAFE boot exists to leave behind. Armed here, the boot
+     * that follows a fault always starts on its defaults, and two faults in a row reach UBOOT. Not bg_intentional:
+     * this reset is the one the firmware asks for BECAUSE something failed. */
+    bootguard.pending = 1;
     fm1_reboot();
 }
 
@@ -305,7 +311,7 @@ static void uboot_from_loop(const char *label, uint32_t wait_ms)
         fm1_delay_ms(wait_ms);
     usb_detach();
     fm1_delay_ms(30);
-    bootguard.pending = 0;                        /* an intentional reset: not a failed boot */
+    bg_intentional(&bootguard.pending);           /* an intentional reset: not a failed boot (bootguard.h) */
     fm1_enter_uboot();
 }
 
@@ -773,6 +779,17 @@ void fm1_cstart(void)
      * tests/bootguard_test.c drives every transition on the host. Not a threshold moved: the count and the UBOOT
      * entry are the ones that were here -- what changed is that the FIRST failed boot now lands on the defaults
      * instead of on the restored session that failed, and that reaching UBOOT clears the counter. */
+    /* (2026-12-26) AND A HANG COUNTS EVEN WHEN THE RUN HAD ALREADY LIVED ITS 30 s. A watchdog reset means the last
+     * run stopped without taking a vector; the loop had cleared `pending` long before (that is what reaching 30 s
+     * means), so a unit that hangs at minute five was treated as a clean boot and restored the session that hung.
+     * The reset cause is the evidence: a WDT reset arms the guard exactly as a fault before the mark does, and the
+     * second hang in a row goes to UBOOT, the only path out of a state that keeps hanging. Only the cause is read,
+     * never refused, and an intentional reset never has this bit: that one is a core reset, SOFT. The whole
+     * ambient set (watchdog, VDDIO low, VCM, 1V2) arms it, because a supply glitch leaves the RAM that holds a
+     * page or a session half written just as a hang leaves the loop stopped -- and a reset nobody asked for is,
+     * by the guard's own definition, a boot that failed. */
+    if (fm1_boot.p3_rst & CR_RST_AMBIENT)
+        bootguard.pending = 1;
     if (bootguard.magic != BOOTGUARD_MAGIC) {
         bootguard.magic = BOOTGUARD_MAGIC;
         bootguard.failed = 0;

@@ -44,4 +44,15 @@ static inline int bg_step(uint32_t *pending, uint32_t *failed)
     return r;
 }
 
+/* AN INTENTIONAL RESET IS NOT A FAILED BOOT, AND ONLY THE CALL SITE KNOWS THAT (2026-12-26).
+ * fm1_cstart arms `pending` on EVERY boot, so a run that leaves for UBOOT, for an update, or for any reset somebody
+ * asked for during its first 30 s would be counted as a boot that died: the next start would take the safe boot
+ * (no restored session, no second core) or, after a second one, UBOOT with the panel dark -- for a reset the owner
+ * asked for. The store is a function so that the intent has a name and a place to point a test at; a fault path
+ * does NOT call it, because that boot did fail and `pending` already says so. */
+static inline void bg_intentional(uint32_t *pending)
+{
+    *pending = 0u;
+}
+
 #endif
