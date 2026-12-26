@@ -58,13 +58,20 @@ static fm1_audio_sup_t audio_sup;                 /* hal/fm1_audio_sup.h: no reg
 static __attribute__((noinline)) void t5_audio_sup(void)
 {
     /* The decision is the header's, so tests/audio_sup_test.c drives every transition on the host; this
-     * function only supplies the two facts it needs, each from outside the ISR it watches. */
-    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u)) {
-        /* (FASE 1/6) THE RESET LEAVES THE RECORD IT DESERVES. fm1_reset_now() is a core reset, so the next boot
-         * reads SOFT and CR_RST_AMBIENT does not fire on purpose (a menu reboot is not a crash). This bit, in the
-         * marks byte the boot already copies, is what makes the boot write the hang record for this one. */
-        fm1_cr_marks |= FM1_CR_STALL;
-        fm1_reset_now();                          /* hal/fm1_sys.h: the reset request, does not return */
+     * function only supplies the two facts it needs, each from outside the ISR it watches. (FASE 6/6) THE THIRD
+     * ANSWER, `2`, is the stream the peripheral itself says is OFF while the halves stay frozen -- a frozen DMA, a
+     * dead ALNK0 clock, a register that reads 0 after a glitch. It resets like `1`, with one exception: when a
+     * complete fault record is already there, that record is the incident and a hang record would bury the PC that
+     * explains it, so the unit keeps it and the next boot shows it. */
+    {
+        int why = fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u);
+        if (why == 1 || (why == 2 && (!(fm1_crash.nested & FM1_CR_FULL) || fm1_crash.magic != FM1_CRASH_MAGIC))) {
+            /* (FASE 1/6) THE RESET LEAVES THE RECORD IT DESERVES. fm1_reset_now() is a core reset, so the next boot
+             * reads SOFT and CR_RST_AMBIENT does not fire on purpose (a menu reboot is not a crash). This bit, in the
+             * marks byte the boot already copies, is what makes the boot write the hang record for this one. */
+            fm1_cr_marks |= FM1_CR_STALL;
+            fm1_reset_now();                      /* hal/fm1_sys.h: the reset request, does not return */
+        }
     }
 }
 #else

@@ -27,10 +27,20 @@
 #include <stdint.h>
 
 #define FM1_AUDIO_SUP_TICKS 500u   /* 0.5 s at the 10 kHz tick: a block is 725 us, so this is not a slow block */
+/* (FASE 6/6 2026-12-26) THE WINDOW FOR A STREAM THE PERIPHERAL ITSELF SAYS IS OFF. `running` is ALNK0's enable bit,
+ * and it was the only thing that let this detector skip a stream: "stopped on purpose" (the crash page, UBOOT) and
+ * "the peripheral stopped" look the same in that bit. A DMA that froze, a clock that died, a register that reads 0
+ * after a glitch -- in all three the bit says off and the detector used to look at nothing, which is exactly the
+ * family the owner's report is about. The halves are counted by the audio ISR and TIMER5 is a different clock, so the
+ * count is evidence the bit cannot fake: if it does not move, the audio is dead whether the bit says on or off. The
+ * window is longer than the enabled one on purpose -- an off peripheral has a legitimate moment (the reset request
+ * itself, the update entry) and a false reset there would cost the record that explains it. */
+#define FM1_AUDIO_SUP_OFF_TICKS 2000u   /* 0.2 s: four times the enabled window, still one fifth of the WDT's 8 s */
 
 typedef struct {
     uint32_t seen;                 /* the half count the last tick saw */
     uint32_t still;                /* consecutive ticks with the stream on and that count unchanged */
+    uint32_t off;                  /* (FASE 6/6) consecutive ticks with the stream OFF and that count unchanged */
 } fm1_audio_sup_t;
 
 /* (P0 2026-12-26) THE SUPERVISOR DOES NOT ADJUDICATE THE BOOT, AND `armed` IS THAT RULE.
@@ -44,18 +54,26 @@ typedef struct {
  * over to its main loop; before that this looks at nothing and keeps no window. A stall AFTER that is still caught and
  * still resets, which is the whole reason the detector exists.
  *
- * 1: reset the core (armed, the stream is enabled and has not advanced for more than the window). 0: nothing. */
+ * 0: nothing. 1: the stream is enabled and has not advanced for the window (a stall with the bit on). 2: (FASE 6/6)
+ * the count has not advanced for the longer window while the peripheral says it is OFF -- the audio is dead and the
+ * bit cannot tell us why. The caller treats 1 as before; 2 is the same reset, except that a complete fault record is
+ * left alone: that record is the incident, and overwriting it with a hang would lose the PC that explains it. */
 static inline int fm1_audio_sup_step(fm1_audio_sup_t *s, int running, uint32_t halves, int armed)
 {
-    if (!armed || !running) {       /* still booting, or stopped by design (crash page, UBOOT): not a stall */
-        s->seen = s->still = 0;
+    if (!armed) {                   /* still booting: not the detector's to judge */
+        s->seen = s->still = s->off = 0;
         return 0;
     }
-    if (halves != s->seen) {        /* it moved: alive, and the window starts again */
+    if (halves != s->seen) {        /* it moved: alive, and both windows start again */
         s->seen = halves;
-        s->still = 0;
+        s->still = s->off = 0;
         return 0;
     }
+    if (!running) {                 /* the peripheral says off AND the count is frozen: dead, not stopped by design */
+        s->still = 0;               /* the other window starts again when the stream comes back */
+        return ++s->off > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;
+    }
+    s->off = 0;
     return ++s->still > FM1_AUDIO_SUP_TICKS;    /* enabled and not a half for 0.5 s: stalled */
 }
 

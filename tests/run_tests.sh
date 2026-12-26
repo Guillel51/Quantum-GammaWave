@@ -820,6 +820,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ifirmware/hal -o "$OUT/audio_sup" tests/audio_sup_test.c
     run "AUDIO SUPERVISOR STATES: stopped, never rendered, slow, stop/start, wrap, and the exact window tick" \
         "$OUT/audio_sup"
+    # (FASE 6/6 2026-12-26) THE TEST ABOVE HAS TO BE ABLE TO FAIL: four defects are written into a copy of the header
+    # (no arm gate, the off window off by one, the off stream never reported, a moved count ignored) and the suite
+    # requires the test to reject every one. A green detector nothing can break proves nothing.
+    run "AUDIO SUPERVISOR MUTATION: four defects written into the header, all four killed by the state test" \
+        python3 tests/audio_sup_mutation_test.py --compiler=$CC
     # (P0 2026-12-26) THE BOOT-LOOP GUARD'S SEQUENCE: one failure buys the defaults, two in a row the writer path, and
     # the count clears at UBOOT so the unit is never latched there. The decision is firmware/src/bootguard.h.
     $CC -O2 -w -Ifirmware/src -o "$OUT/bootguard" tests/bootguard_test.c

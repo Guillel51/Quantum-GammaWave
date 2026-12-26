@@ -41,9 +41,24 @@ def check(text, sup):
         bad.append("the supervisor's reset leaves no mark, and a core reset is not CR_RST_AMBIENT: no record at all")
     if "(cr_marks & FM1_CR_STALL)" not in text:
         bad.append("the boot's record condition ignores the stall mark")
-    # the decision itself: the gate, the window, and a state that a stopped stream clears
-    if "if (!armed || !running)" not in sup or "return 0;" not in sup:
-        bad.append("the decision does not stop at a stream that is disabled on purpose")
+    # the decision itself: the gate, the window, and a state that a stopped stream clears.
+    # (FASE 6/6 2026-12-26) THE GATE IS `armed` ALONE NOW, and the peripheral's bit is a second window, not a skip: a
+    # stream whose enable bit reads 0 while the halves stay frozen was invisible here, which is the family the phase
+    # adds (a frozen DMA, a dead ALNK0 clock, a register that reads 0 after a glitch). The check moves with the rule it
+    # checks: it requires the boot gate, the enabled window, the off window and that the off one is the longer of the two
+    # -- a shorter one would reset the unit inside the peripheral's own legitimate moment.
+    if "if (!armed) {" not in sup:
+        bad.append("the decision does not stop at a stream that is still booting (the armed gate)")
+    if "if (!running)" not in sup or "FM1_AUDIO_SUP_OFF_TICKS" not in sup:
+        bad.append("a stream the peripheral says is off, with the halves frozen, is not judged at all")
+    if "return ++s->off > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;" not in sup:
+        bad.append("the off window does not answer 2, so the caller cannot tell it from the enabled stall")
+    try:
+        on = int(sup.split("FM1_AUDIO_SUP_TICKS", 1)[1].split("u", 1)[0].strip().split()[-1].lstrip("= "))
+    except (IndexError, ValueError):
+        on = None
+    if on is not None and "FM1_AUDIO_SUP_OFF_TICKS 2000u" not in sup:
+        bad.append("the off window is not the longer one: a peripheral's off moment would reset the unit")
     if "FM1_AUDIO_SUP_TICKS 500u" not in sup:
         bad.append("the decision has no 0.5 s window: one tick without a half is not a stall")
     if "++s->still > FM1_AUDIO_SUP_TICKS" not in sup:
@@ -68,7 +83,9 @@ def main():
         print("audio supervisor: %d problems" % len(bad))
         return 1
     samples = {
-        "no peripheral gate in the decision": (text, sup.replace("if (!armed || !running)", "if (0)", 1)),
+        "no arm gate in the decision": (text, sup.replace("if (!armed) {", "if (0) {", 1)),
+        "no off window: a stream the peripheral says off is never reported":
+            (text, sup.replace("return ++s->off > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;", "return 0;", 1)),
         "no window": (text, sup.replace("FM1_AUDIO_SUP_TICKS 500u", "FM1_AUDIO_SUP_TICKS 0u", 1)),
         "no reset request": (text.replace("fm1_reset_now();", "(void)0;", 1), sup),
         "no stall mark": (text.replace("fm1_cr_marks |= FM1_CR_STALL;", "(void)0;", 1), sup),
