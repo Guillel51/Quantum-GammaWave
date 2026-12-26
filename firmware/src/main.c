@@ -257,11 +257,15 @@ static uint8_t boot_safe;
  * persist_boot's flash read, the OTA staging cleanup, the settings, the panel, the session's autosave. That path was
  * unfed: one slow NOR read on a worn part, and the watchdog reset the unit mid-boot, twice, and the guard took it to
  * USB update mode. A feed per stage turns one unbounded stretch into a bound of one stage. */
-static void boot_stage(uint32_t code)
+static __attribute__((noinline)) void boot_stage(uint32_t code)
 {
     felucca_dbg.stage = code;                 /* .noinit: what the next boot reads as prev_stage */
     fm1_wdt_feed();
 }
+/* noinline ON PURPOSE, and it is the whole measurement of this change: fm1_wdt_feed() is three byte transfers over P33,
+ * and inlined at thirteen call sites it cost `core + unattributed` 80 B over its cap on the first target build
+ * (60 780 of 60 700, measured). Out of line it is one call per stage, one body, and the boot runs it thirteen times
+ * where a call costs nothing. */
 static void boot_leds(void)
 {
     /* (FASE 2/3 2026-12-25) A FAULT'S GUARD MUST NOT SURVIVE THE RESET IT CAUSED.
