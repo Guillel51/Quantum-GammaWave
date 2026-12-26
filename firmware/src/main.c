@@ -251,27 +251,7 @@ static uint8_t boot_clean;                    /* no crash, hang (WDT) or failed 
  * the guard took the unit to USB update mode with a dark screen. .bss on purpose: fm1_cstart writes it AFTER the
  * clear, and no boot needs the flag of the boot before. */
 static uint8_t boot_safe;
-/* (P0 2026-12-26) THE BOOT LEAVES ITS OWN TRAIL, IN THE FIELDS THAT ALREADY SURVIVE A RESET. The breadcrumb
- * `felucca_dbg.stage` only had the idle loop's steps (1 INPUT, 2 SAVE, 3 SONG, 5 DRAW, 9 WAIT), so a reset that
- * arrived BEFORE the loop -- during the splash, the panel, the audio bring-up, the flash read of the session -- left
- * the stage of the run before it, or nothing at all, and every one of those read as the same silence. Codes 20..32
- * are the boot's stages: the hang record the next boot writes carries `prev_stage`, and the page and `crash` now
- * name the stage the unit died in. Zero new .noinit bytes: the field was already there and already copied.
- *
- * It feeds the watchdog on the same line, and that is the second half of the fix. fm1_cstart arms an 8 s reset-mode
- * watchdog, and between that arm and the first feed (the top of the splash loop) the whole bring-up runs --
- * persist_boot's flash read, the OTA staging cleanup, the settings, the panel, the session's autosave. That path was
- * unfed: one slow NOR read on a worn part, and the watchdog reset the unit mid-boot, twice, and the guard took it to
- * USB update mode. A feed per stage turns one unbounded stretch into a bound of one stage. */
-static __attribute__((noinline)) void boot_stage(uint32_t code)
-{
-    felucca_dbg.stage = code;                 /* .noinit: what the next boot reads as prev_stage */
-    fm1_wdt_feed();
-}
-/* noinline ON PURPOSE, and it is the whole measurement of this change: fm1_wdt_feed() is three byte transfers over P33,
- * and inlined at thirteen call sites it cost `core + unattributed` 80 B over its cap on the first target build
- * (60 780 of 60 700, measured). Out of line it is one call per stage, one body, and the boot runs it thirteen times
- * where a call costs nothing. */
+
 static void boot_leds(void)
 {
     /* (FASE 2/3 2026-12-25) A FAULT'S GUARD MUST NOT SURVIVE THE RESET IT CAUSED.
@@ -292,7 +272,6 @@ static void boot_leds(void)
     if (boot_clean && !(ui_prefs & PREF_ANIM_OFF))
         fm1_led_anim_start(settings_leds == LEDS_DIM || settings_leds == LEDS_DIM_LO);
 }
-
 /* (FASE 2/5) THE SPLASH'S OWN CLOCK, from TIMER4 and from the frame's first pixel.
  * It was the millisecond counter, and that one only starts with TIMER5 (timer5_start, half way down
  * this function). So everything between draw_splash() and timer5_start -- the input and ADC setup, the
@@ -329,10 +308,12 @@ static __attribute__((noinline)) void splash_step(void)
 
 static void fm1_main(void)
 {
-    boot_stage(23u);                                  /* (P0) the boot's first flash read comes next */
     fm1_crash_reset_cause = fm1_boot.p3_rst;          /* (FASE 3/9) what started this run, in every record */
+    /* (P0 2026-12-26) THE ONE FEED THE BOOT WAS MISSING. fm1_cstart arms an 8 s reset-mode watchdog and this is the
+     * first thing that reads the flash: persist_boot, the OTA staging cleanup and the settings all run before the
+     * splash loop's own feed, so one slow NOR read reset the unit mid-boot. One feed here bounds that stretch. */
+    fm1_wdt_feed();
     persist_boot();
-    boot_stage(24u);                                  /* (P0) settings and prefs from flash, done */
 #if FELUCCA_OTA
     if (flash_ok)
         ota_boot_cleanup();                             /* staging area left by an update */
@@ -340,7 +321,6 @@ static void fm1_main(void)
     settings_init();
     prefs_update();                                     /* (JIANT 0.6.44) FX LATCH ON by default, once */
     usb_serial_apply();                                 /* (#67: the saved USB SERIAL before usb_start) */
-    boot_stage(25u);                                  /* (P0) the panel comes up next */
     lcd_init(T_BG);                                /* (QG-1 v1.5) the whole 240x320 in the theme's background */
     spl_anim = ui_splash == 0u;                        /* (JIANT 0.5) the signature written: splash_write. (v1.5)
                                                         * FULL writes it on; SHORT and OFF have it whole */
@@ -432,7 +412,6 @@ static void fm1_main(void)
      * SP! (the pointer was in neither stack: a real loss). noinline: inlined back into the page it would defeat the move. */
     fm1_adc_init();
     panel_init();
-    boot_stage(26u);                                  /* (P0) input, ADC and panel are up */
     /* (v3.4.13) THE REPORT IS NOT LOST WHEN THE UNIT REBOOTS. The crash page was the only place the record was
      * ever shown, and it lives for seven seconds before the reset that ends it: a photo taken late, or a fault
      * that reset again while the page was up, left the owner with screens that said nothing. The record stays in
@@ -474,7 +453,6 @@ static void fm1_main(void)
     }
     splash_step();
     felucca_init();
-    boot_stage(27u);                                  /* (P0) the engines and the voices are booted */
     crash_rounds = 0u;                        /* (FASE 1) the UI is up: this boot loop is over */
     master_boot();
     kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
@@ -489,18 +467,15 @@ static void fm1_main(void)
                                                * unmute lands on zeros whatever the codec's own offset does. */
     audio_init();
     splash_step();
-    boot_stage(28u);                                  /* (P0) ALNK0 is on and the DAC has settled */
     usb_start();
     splash_step();
 #if FELUCCA_UART
     uart_midi_init();
 #endif
-    boot_stage(29u);                                  /* (P0) USB and MIDI answered */
     boot_leds();
     timer5_start();
     fm1_guard_lock_top();
     fm1_irq_enable_all();
-    boot_stage(30u);                                  /* (P0) every interrupt is live: TIMER5's tick runs */
     fm1_delay_ms(30);
     if ((fm1_in.buttons & 3u) == 3u) {
         panel_setup();                        /* OCT- + OCT+ held at power-on */
@@ -527,7 +502,6 @@ static void fm1_main(void)
     /* (FASE 3) THE OUTPUT OPENS HERE, ON ZEROS. Everything above ran with the DAC silent: the unmute inside
      * fm1_audio_init happened on zeros, and the second core's start (interrupts off) dropped its halves on
      * zeros too. From this line the master ramps 0 -> full in ~27 ms, which lands inside the splash's hold. */
-    boot_stage(31u);                                  /* (P0) the second core is up, or was left down on purpose */
     /* (FASE 4 2026-12-11) AND THE STAGE GETS ITS OWN WINDOW. audio_fade_in_settled holds the digits at exact
      * zero for BOOT_SETTLE samples (~46 ms) with the output stage ALREADY open, then runs the same 27 ms ramp: a
      * codec or an amplifier whose bias is still walking to its operating point thumps on its own, and a ramp over
@@ -535,7 +509,6 @@ static void fm1_main(void)
      * and no key press waits for it -- the first note after the boot finds the stage open and the gain at unity. */
     audio_fade_in_settled();
     audio_sup_armed = 1;                              /* (P0) from here a stalled stream is a real stall */
-    boot_stage(32u);                                  /* (P0) the output is open: only the splash's work is left */
     /* (v2.9.7) THE BOOT RUNS UNDER THE PICTURE, one stage a frame. The splash already painted itself as
      * the earlier stages finished, but the three that reach the flash -- the autosave's read, the TAKES
      * reel and the session's dice -- all ran before the animation took a single step, so the picture sat
@@ -769,7 +742,6 @@ void fm1_cstart(void)
     fm1_wdt_arm(0x0D);
     fm1_core1_stop();                           /* (0.6.71) a second core a reset left running would read the RAM
                                                  * cleared below */
-    boot_stage(20u);                            /* (P0) after the reset reason, before anything can fault */
     fm1_irq_init();
     zero_range(_bss_start, _bss_end);
     zero_range(_pool_start, _pool_end);
@@ -777,7 +749,6 @@ void fm1_cstart(void)
     /* (2.5.0) the cold buffers in the RAMTEXT tail: SRAM comes up undefined, so they are cleared here like .bss.
      * 8 976 B, once, on the same path that already clears 312 KiB of pool and 31 KiB of lowbuf. */
     zero_range(_rd_start, _rd_end);
-    boot_stage(21u);                            /* (P0) the RAM is cleared, the guard's decision comes next */
     /* (P0 2026-12-26) THE GUARD'S DECISION MOVED HERE, AFTER THE CLEAR, FOR ONE REASON: ITS ANSWER IS KEPT IN .bss
      * (`boot_safe`), and the clear above would have wiped it. The decision itself is bootguard.h (bg_step), where
      * tests/bootguard_test.c drives every transition on the host. Not a threshold moved: the count and the UBOOT
@@ -794,7 +765,6 @@ void fm1_cstart(void)
             fm1_enter_uboot();                  /* M-Flasher's path: no panel, no backlight, no firmware on screen */
         boot_safe = (uint8_t)(bg == BG_SAFE);
     }
-    boot_stage(22u);                            /* (P0) the guard is done: from here the boot's own bring-up */
 #ifdef FELUCCA_BOOT_LZ4                     /* (3.3.40) the boot block packed: tools/bootpack.py measures and writes it */
     {   /* BOOT_LZ4 is [rt_len][data_len][rt_clen][data_clen], four u32, then the two streams; each expands into
          * the RAM it belongs to. The lengths are what the block must come out as, the stream lengths are how the

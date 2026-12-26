@@ -181,11 +181,6 @@ static int cr_hang_audio_kept(uint32_t loop_halves, uint32_t reset_halves)
  * thing. A code this build does not know reads as its number, never as a name it might not be. */
 static const char *cr_stage_name(uint32_t stage)
 {
-    /* (P0 2026-12-26) THE BOOT'S OWN STAGES. A reset that arrives before the idle loop used to leave the stage of the
-     * run before it, so "died in the splash" and "died reading the session" read the same. main.c stamps 20..32 while
-     * the unit comes up (boot_stage), and 20..22 happen in fm1_cstart, before the loop exists at all. */
-    if (stage >= 20u && stage <= 32u)
-        return "BOOT";
     switch (stage) {
     case 1u: return "INPUT";
     case 2u: return "SAVE";
