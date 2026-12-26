@@ -188,17 +188,13 @@
  * include it too), so the copy is defined here and ota.c only asks for it. A read of RAM: no flash call, no erase.
  * Answers 0 when magic does not match, which is what tells the host "no record" instead of 96 bytes of nothing.
  *
- * (FASE 1/6 2026-12-26) THE COPY MOVES WORDS, NOT BYTES. `core + unattributed` -- where this file's statics land --
- * is the tightest module of the image (60 688 of 60 700 B at v3.5.83) and the flag's whole cost lands there, so the
- * record is copied 24 words at a time instead of 96 bytes: same 96 bytes out, a quarter of the loop. Both sides are
- * four-aligned by construction -- fm1_crash is a uint32_t struct, and ota.c passes `ota_rbuf + 12` (an aligned array,
- * plus its own 12-byte header), so the word copy cannot fault. */
+ * (FASE 1/6 2026-12-26) THE COPY ITSELF IS hal/fm1_crash.h's (fm1_crash_copy_out: magic, then memcpy of the 96 bytes,
+ * 0 and nothing written without it), so a host test can drive the same function the image links. See
+ * docs/FASE1_6_OTA_CRASH_2026-12-26.md for the measured cost and the failed attempts that led here. */
 #if FELUCCA_OTA_CRASH
 #define OTA_CRASH_COPY 1
-/* (FASE 1/6 2026-12-26) A MACRO, NOT A WRAPPER: the copy is one function (hal/fm1_crash.h), so naming it here and
- * not calling it through a one-line static saves the wrapper's call frame in `core + unattributed` -- the tightest
- * window of the image, at 60 688 of 60 700 B -- and lands the copy where ota.c's call site is charged. ota.c asks for
- * `ota_crash_copy(dst)`; this macro makes that the header's function, and nothing else changes. */
+/* (FASE 1/6 2026-12-26) A MACRO, NOT A WRAPPER: a one-line static here would add a call frame to `core + unattributed`
+ * for nothing, so ota.c's `ota_crash_copy(dst)` is this macro and goes straight to the header's function. */
 #define ota_crash_copy(dst) fm1_crash_copy_out(dst)
 #endif
 #include "ota.c"
