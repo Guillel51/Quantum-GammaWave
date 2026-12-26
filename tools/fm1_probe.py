@@ -142,6 +142,16 @@ def identify(link, nonce, timeout=1.0):
     body = bytes([PROTO]) + bytes(nonce[:4])
     body += struct.pack("<H", crc16(body))
     r = _transact(link, CMD_IDENT, body, CMD_IDENT, timeout)
+    return ident_fields(r)
+
+
+def ident_fields(r):
+    """one 0x12 body (24 bytes) -> dict; the same checks identify() makes, on bytes any link delivered.
+
+    (FASE 2/6) THE WINUSB PATH DELIVERS THE SAME 24 BYTES ON BULK EP1, so the decode cannot live inside the MIDI
+    link: tools/fm1_winusb.py --ident reads the unit without winmm and hands the body here, and both paths accept
+    and reject exactly the same frames.
+    """
     if len(r) != 24:
         raise ProbeError("frame", "identification reply is %d bytes, not 24" % len(r))
     if crc16(r[:21]) != int.from_bytes(r[21:23], "little"):

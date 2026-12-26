@@ -301,3 +301,74 @@ volviendo a escanear.
 
 La trama es la misma que ya esta probada de punta a punta (seccion 3): `0x14` con nonce, CRC16, respuesta decodificada
 por `fm1_crash.decode` y guardada con sus papeles por `fm1_crash.as_json`.
+
+---
+
+## 11. FASE 2/6 (2026-12-25 noche): los dos caminos, medidos por separado
+
+La fase anterior cerró con una contradicción sin resolver: `midiInOpen`/`midiOutOpen` devolvían 7 (MMSYSERR_NOMEM) el
+2026-12-24 y hoy devuelven **0**. Abrir no es hablar, y esta fase midió la diferencia.
+
+### 11.1 [HOST] Los puertos abren y no cruza un byte
+
+| comprobación | resultado de hoy |
+|---|---|
+| `midiInOpen(0)` / `midiOutOpen(1)` | **0 (NOERROR)** en los dos |
+| trama `0x11` (identidad, body vacío) enviada y 2 s de escucha | **0 bytes recibidos** |
+| trama `0x12` (identidad del NOR, nonce nuevo) | **0 bytes recibidos** (`ProbeError: no 0x12 answer`) |
+| `0x14` (`tools/fm1_crash.py`) | timeout, sin archivo guardado |
+
+Es decir: los puertos existen y aceptan mensajes, y **el driver no entrega ni recibe nada**. Eso es distinto de "la
+unidad no contesta": la unidad nunca recibió la petición.
+
+### 11.2 [UNIT] Qué driver tiene atada la interfaz
+
+| propiedad | valor |
+|---|---|
+| instancia | `USB\VID_1209&PID_0001&MI_00\6&9F47685&0&0000`, estado OK, clase MEDIA |
+| servicio (`DEVPKEY_Device_Service`) | `usbaudio` |
+| INF del driver | `wdma_usb.inf`, versión 10.0.19041.5794 |
+| binario del servicio | `\SystemRoot\system32\drivers\usbaudio.sys` (USB Audio **1.0**) |
+| padre | `USB\VID_1209&PID_0001\...` con `usbccgp` (compuesto) |
+
+La clase es la correcta (el descriptor declara `bcdADC 0x0100` y MIDI 1.0), así que el silencio no es "driver
+equivocado": es el arranque del flujo MIDI dentro del driver. Eso **deja viva** la hipótesis del `wTotalLength 0x41`
+de la unidad, y no la convierte en causa: para eso hay que leer el descriptor corregido en la unidad, y eso es una
+grabación.
+
+### 11.3 [HOST] WinUSB directo: preparado, bloqueado por el permiso
+
+`tools/fm1_winusb.py` ya abre la interfaz por WinUSB y habla EP1, y esta fase le agregó lo que faltaba para que una
+captura sea evidencia completa:
+
+- `--ident` (0x12) además de `--read-crash` (0x14), con el mismo decodificador que el camino MIDI
+  (`fm1_probe.ident_fields`, compartido, así los dos aceptan y rechazan exactamente las mismas tramas).
+- `--raw FILE`: guarda la **trama original** en hex (por defecto `<save>.hex`), también cuando no hay respuesta.
+- Códigos de salida separados: `1` no-record / sin unidad, `2` interfaz presente pero no atada a WinUSB, `3` falla la
+  escritura, `4` timeout (con los bytes vistos guardados), `5` respuesta rechazada, `6` nonce ajeno. Un timeout ya no
+  se puede leer como `no-record`.
+- `--list` imprime el alt setting, cada pipe con su tipo, tamaño de paquete e intervalo, y el timeout efectivo.
+
+Estado de la atadura: **no hecha**. `python3 tools/fm1_winusb.py --list` responde
+
+```
+WinUsb_Initialize failed: the interface is not bound to WinUSB
+this is the measurement, not a crash: with usbaudio bound the interface cannot be opened by WinUSB
+```
+
+El comando preparado es `pnputil /add-driver C:\tmp\fm1winusb\fm1winusb.inf /install` (INF para
+`USB\VID_1209&PID_0001&MI_00` solamente, sin tocar otras interfaces). Requiere administrador y **la aprobación no
+llegó** en dos intentos (tiempo agotado). No se forzó ninguna política de firma ni de Windows. La reversión está
+escrita y probada en su sintaxis: `C:\tmp\fm1winusb\rollback.ps1` (desinstala ese INF y vuelve a escanear, con lo que
+Windows reasigna `usbaudio`).
+
+### 11.4 Qué queda demostrado y qué no
+
+- **Demostrado [HOST]**: los puertos abren; **no cruza ni un byte**; la interfaz no está atada a WinUSB; el binario
+  que la maneja es `usbaudio.sys`; la herramienta distingue y reporta cada uno de esos estados sin traceback y sin
+  escribir archivos cuando falla.
+- **No demostrado**: que la unidad conteste `0x12`/`0x14` (necesita EP1 o un driver que arranque el flujo); que el
+  `wTotalLength` sea la causa (necesita grabar el descriptor corregido); ningún dato del registro de crash.
+
+**Criterio de éxito de la fase**: no cumplido. No hay comunicación física bidireccional todavía, y no se declara
+`no-record` porque la unidad no respondió **nada**: son hechos distintos.

@@ -22,7 +22,22 @@ With usbaudio still bound (today's state) this tool finds the device, prints its
 opened -- which is itself the measurement that separates "the device answers" from "Windows' MIDI layer answers".
 
     python3 tools/fm1_winusb.py --list
+    python3 tools/fm1_winusb.py --ident --raw fm1_ident.hex
     python3 tools/fm1_winusb.py --read-crash --save fm1_crash.json
+
+(FASE 2/6 2026-12-25) WHAT IT REPORTS NOW, AND WHY EACH ANSWER IS ITS OWN EXIT CODE. The unit's interface on this PC is
+bound to `usbaudio.sys` (service `usbaudio`, INF `wdma_usb.inf`): the class is right, and the MIDI ports open (both
+return 0) but **no byte crosses either way** -- a 0x11 and a 0x12 sent through winmm, two seconds each, produced zero
+input bytes. So the two paths are measured separately and neither is inferred from the other:
+
+    0  the request was answered and checked (identity, or a record)
+    1  the unit answered 0x14 with status 1: no record (never a record of zeroes), or no device present
+    2  the interface is present and WinUSB cannot open it (not bound to WinUSB): the measurement, not a crash
+    3  the write failed      4  no reply before the timeout, and the raw bytes seen are saved
+    5  the reply was rejected (checksum, length, wrong command)      6  the nonce is not this request's
+
+`--raw FILE` writes the reply frame as hex (default `<save>.hex`), so a capture is the bytes the unit sent plus the
+fields they mean; a timeout saves the bytes seen too, even when they are none. Nothing here writes to the unit.
 """
 import argparse
 import ctypes
@@ -146,6 +161,7 @@ class Usb(object):
             kernel32.CloseHandle(self.h)
             raise RuntimeError("WinUsb_Initialize failed: the interface is not bound to WinUSB")
         self.out = self.inn = None
+        self.pipes = []                 # (FASE 2/6) what --list prints: id, type, packet, interval
         self._pipes()
 
     def _pipes(self):
@@ -153,13 +169,14 @@ class Usb(object):
             desc = USB_INTERFACE_DESCRIPTOR()
             if not winusb.WinUsb_QueryInterfaceSettings(self.w, alt, ctypes.byref(desc)):
                 continue
+            self.alt = alt
+            self.n_ep = desc.bNumEndpoints
             for k in range(desc.bNumEndpoints):
                 pi = WINUSB_PIPE_INFORMATION()
                 if not winusb.WinUsb_QueryPipe(self.w, alt, k, ctypes.byref(pi)):
                     continue
-                to = wt.DWORD(1000)
-                winusb.WinUsb_SetPipePolicy(self.w, pi.PipeId, PIPE_TRANSFER_TIMEOUT, ctypes.sizeof(to),
-                                            ctypes.byref(to))
+                self.set_timeout(1000)
+                self.pipes.append((pi.PipeId, pi.PipeType, pi.MaximumPacketSize, pi.Interval))
                 if pi.PipeId & 0x80:
                     self.inn = pi.PipeId
                 else:
@@ -167,12 +184,22 @@ class Usb(object):
         if self.out is None or self.inn is None:
             raise RuntimeError("no bulk pair on the interface (OUT %r IN %r)" % (self.out, self.inn))
 
+    def set_timeout(self, ms):
+        """the read/write timeout WinUSB applies to every pipe, in ms"""
+        to = wt.DWORD(int(ms))
+        for pid in (self.out, self.inn):
+            if pid is not None:
+                winusb.WinUsb_SetPipePolicy(self.w, pid, PIPE_TRANSFER_TIMEOUT, ctypes.sizeof(to),
+                                            ctypes.byref(to))
+
     def send(self, pkt):
         n = wt.DWORD(0)
         ok = winusb.WinUsb_WritePipe(self.w, self.out, pkt, len(pkt), ctypes.byref(n), None)
         return bool(ok) and n.value == len(pkt)
 
     def read(self, timeout):
+        """None: no bytes before the pipe timeout. b'': a zero-length packet (the device said nothing)."""
+        self.set_timeout(max(1.0, timeout * 1000.0))
         buf = ctypes.create_string_buffer(512)
         n = wt.DWORD(0)
         if not winusb.WinUsb_ReadPipe(self.w, self.inn, buf, 512, ctypes.byref(n), None):
@@ -191,11 +218,42 @@ class Usb(object):
             kernel32.CloseHandle(self.h)
 
 
+def exchange(usb, cmd, body, timeout):
+    """one request on the bulk pair -> (raw reply frame, decoded body) or (raw_prefix, None).
+
+    (FASE 2/6) THE RAW FRAME IS KEPT. A decoded body cannot be re-checked by anyone else, and this is the only path
+    that reads the unit without Windows' MIDI layer. The caller writes `raw` next to the JSON, so a capture is the
+    bytes the unit sent plus the fields they mean -- and a reply that fails its own checksum is still evidence.
+    """
+    usb.drain()
+    if not usb.send(fm1_probe.frame(cmd, body)):
+        return b"", None
+    chunks = b""
+    while b"\xF7" not in chunks:
+        got = usb.read(timeout)
+        if got is None:
+            break
+        chunks += got
+    if b"\xF7" in chunks:
+        chunks = chunks[:chunks.index(b"\xF7") + 1]
+    if not chunks.startswith(b"\xF0"):
+        return chunks, None
+    try:
+        rcmd, rbody = fm1_probe.decode(chunks)
+    except fm1_probe.ProbeError as e:
+        return chunks, {"error": str(e)}
+    if rcmd != cmd:
+        return chunks, {"error": "reply for 0x%02X, not 0x%02X" % (rcmd, cmd)}
+    return chunks, rbody
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--list", action="store_true", help="print the unit's USB interface path and whether WinUSB can open it")
+    ap.add_argument("--ident", action="store_true", help="ask 0x12 (part, geometry, protocol) over the bulk endpoint")
     ap.add_argument("--read-crash", action="store_true", help="ask 0x14 over the bulk endpoint and save the record")
     ap.add_argument("--save", default="fm1_crash.json")
+    ap.add_argument("--raw", default=None, help="write the reply frame as hex here (default: <save>.hex)")
     ap.add_argument("--timeout", type=float, default=1.5)
     ap.add_argument("--path", default=None,
                     help="the interface device path (default: the first USB interface for VID 1209 / PID 0001)")
@@ -209,44 +267,64 @@ def main():
         usb = Usb(ps[0])
     except RuntimeError as e:
         print("%s" % e)
-        print("this is expected while usbaudio is bound: it is the measurement, not a crash")
+        print("this is the measurement, not a crash: with usbaudio bound the interface cannot be opened by WinUSB")
         return 2
     try:
-        if a.list or not a.read_crash:
-            print("WinUSB handle open, bulk OUT 0x%02X, bulk IN 0x%02X" % (usb.out, usb.inn))
+        if a.list or not (a.read_crash or a.ident):
+            print("WinUSB handle open, interface alt %d, %d endpoint(s)" % (usb.alt, usb.n_ep))
+            for pid, ptype, packet, interval in usb.pipes:
+                print("  pipe 0x%02X: type %d, max packet %d, interval %d" % (pid, ptype, packet, interval))
+            print("  bulk OUT 0x%02X, bulk IN 0x%02X, timeout %.0f ms" % (usb.out, usb.inn, a.timeout * 1000.0))
+            return 0
+        if a.ident:
+            nonce = secrets.randbits(32)
+            body = struct.pack("<BI", 1, nonce) + struct.pack("<H", fm1_probe.crc16(struct.pack("<BI", 1, nonce)))
+            raw, rbody = exchange(usb, 0x12, body, a.timeout)
+            if a.raw:
+                open(a.raw, "w").write(raw.hex() + "\n")
+            if rbody is None:
+                print("no reply to 0x12 on the bulk endpoint (%d bytes seen)" % len(raw))
+                return 4
+            if "error" in rbody:
+                print("0x12 reply rejected: %s" % rbody["error"])
+                return 5
+            try:
+                fields = fm1_probe.ident_fields(rbody)
+            except fm1_probe.ProbeError as e:
+                print("0x12 reply rejected: %s (raw in %s)" % (e, a.raw or "not saved"))
+                return 5
+            print("0x12 over WinUSB: %s" % json.dumps(fields, sort_keys=True))
             return 0
         nonce = secrets.randbits(32)
         body = struct.pack("<BI", fm1_crash.PROTO, nonce)
         body += struct.pack("<H", fm1_probe.crc16(body))
-        usb.drain()
-        if not usb.send(fm1_probe.frame(fm1_crash.CMD_CRASH, body)):
-            print("the write failed")
-            return 3
-        chunks = b""
-        while b"\xF7" not in chunks:
-            got = usb.read(a.timeout)
-            if got is None:
-                break
-            chunks += got
-            if b"\xF7" in chunks:
-                chunks = chunks[:chunks.index(b"\xF7") + 1]
-        if not chunks.startswith(b"\xF0"):
-            print("no reply: the unit did not answer 0x14 on the bulk endpoint")
+        raw, rbody = exchange(usb, fm1_crash.CMD_CRASH, body, a.timeout)
+        rawf = a.raw or (a.save + ".hex")
+        if raw:
+            open(rawf, "w").write(raw.hex() + "\n")
+        if rbody is None:
+            # (FASE 2/6) A TIMEOUT IS NOT 'no-record'. They are different facts and the exit code says which.
+            print("no reply to 0x14 on the bulk endpoint: %d bytes seen, saved to %s" % (len(raw), rawf))
             return 4
-        cmd, rbody = fm1_probe.decode(chunks)
-        if cmd != fm1_crash.CMD_CRASH:
-            print("reply for 0x%02X, not 0x14" % cmd)
+        if "error" in rbody:
+            print("0x14 reply rejected: %s (raw in %s)" % (rbody["error"], rawf))
             return 5
         r = fm1_crash.decode(rbody)
         if r["nonce"] != nonce:
-            print("nonce %08x, sent %08x" % (r["nonce"], nonce))
+            print("nonce %08x, sent %08x (raw in %s)" % (r["nonce"], nonce, rawf))
             return 6
         meta = fm1_crash.papers("winusb", ps[0])
         out = fm1_crash.as_json(r, meta)
+        out["raw_hex"] = raw.hex()
         json.dump(out, open(a.save, "w"), indent=2)
-        print("0x14 over WinUSB: status %s, nonce %s, crc %04x" % (r["status_name"], out["nonce"], r["crc"]))
-        print("saved", a.save)
-        return 0 if r["record"] is not None else 1
+        if r["status"] == 1 or r["record"] is None:
+            print("0x14 over WinUSB: status %s (not a record of zeroes), nonce %s, raw in %s"
+                  % (r["status_name"], out["nonce"], rawf))
+            return 1
+        print("0x14 over WinUSB: status %s, nonce %s, crc %04x, %d bytes of record"
+              % (r["status_name"], out["nonce"], r["crc"], fm1_crash.RECORD_SIZE))
+        print("saved", a.save, "and", rawf)
+        return 0
     finally:
         usb.close()
 

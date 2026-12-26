@@ -809,6 +809,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     # refuses a body whose CRC or nonce is not its own. No unit, no MIDI port: the frame is built here.
     run "0x14 host tool: the record decoded by field, bad crc and stale nonce refused" \
         python3 tests/fm1_crash_tool_test.py
+    # (FASE 2/6) the WinUSB path opens the interface itself, so the outcomes that do not need a bound driver are
+    # checked here: the requests it names, an unopenable path, no unit, and no file written on failure.
+    run "WINUSB CLI: three requests, an unopenable path and a missing unit reported, no traceback, no file" \
+        python3 tests/fm1_winusb_cli_test.py
     # (FASE CRASH 3/3 2026-12-24) THE REPRODUCIBLE CASE FOR A FLASH CALL THAT DOES NOT RETURN: the shipped
     # fm1_flash.h compiled on x86 with the SFRs in RAM, a chip that never answers and TIMER4 frozen. The old wait
     # never returned from that state; this one returns, restores XIP and the mask, and a reset in the middle of the
