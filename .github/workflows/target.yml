@@ -369,6 +369,13 @@ jobs:
           cmp /tmp/first.wasm build/emu/felucca.wasm
           echo "reproducible: $(sha256sum build/felucca.fwsc build/emu/felucca.wasm | tr '\n' ' ')"
 
+      - name: stack depth of both cores (P0 2026-12-26)
+        # The one family no detector can report from inside: the record is written on the stack that just ran out.
+        # tools/stack_scan.py walks the call graph of this build's disassembly and sums each function's frame, from the
+        # vectors, the loop and the second core; the windows come from firmware/app.ld. It fails past 70 % of the user
+        # stack or 60 % of the supervisor's, so a change that deepens a chain is caught here and not by the owner.
+        run: python3 tools/stack_scan.py build/felucca.dis build/felucca.elf --gate
+
       - name: manifest and package for the record
         # (3.3.39) ALWAYS. A build that fails a budget check is exactly the build whose ELF the next phase has to
         # read to find the bytes; uploading only on green left the audit with no artefact to measure (2026-12-08).
