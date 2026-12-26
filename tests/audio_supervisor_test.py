@@ -33,7 +33,7 @@ def check(text, sup):
     if not b:
         bad.append("the supervisor is not a section of its own in main.c (t5_audio_sup, noinline)")
         return bad
-    if "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, audio_sup_armed)" not in b:
+    if "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u)" not in b:
         bad.append("the supervisor does not hand the decision the peripheral's bit and the ISR's half count")
     if "fm1_reset_now();" not in b:
         bad.append("the supervisor does not request the core reset that makes the boot write the hang record")
@@ -51,10 +51,10 @@ def check(text, sup):
     if "halves != s->seen" not in sup:
         bad.append("the decision does not treat a moved half count as progress")
     # (P0 2026-12-26) the supervisor must not adjudicate the boot: disarmed until main.c hands the instrument over
-    if "audio_sup_armed = 1" not in text:
-        bad.append("nothing arms the supervisor: it either never works or works during the boot")
-    if "static uint8_t audio_sup_armed" not in text:
-        bad.append("the supervisor's armed gate is not a boot-scoped flag in main.c")
+    if "felucca_dbg.ui_frames != 0u" not in text:
+        bad.append("nothing arms the supervisor with the loop's own counter: it would judge the bring-up")
+    if "ui_frames++" not in text:
+        bad.append("ui_frames is not the loop's counter any more: the gate means nothing")
     return bad
 
 
@@ -72,9 +72,9 @@ def main():
         "no window": (text, sup.replace("FM1_AUDIO_SUP_TICKS 500u", "FM1_AUDIO_SUP_TICKS 0u", 1)),
         "no reset request": (text.replace("fm1_reset_now();", "(void)0;", 1), sup),
         "no stall mark": (text.replace("fm1_cr_marks |= FM1_CR_STALL;", "(void)0;", 1), sup),
-        "the supervisor works during the boot": (text.replace("audio_sup_armed = 1", "audio_sup_armed = 0", 1), sup),
+        "the supervisor works during the boot": (text.replace("felucca_dbg.ui_frames != 0u", "1", 1), sup),
         "main.c passes its own count instead of the ISR's":
-            (text.replace("fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, audio_sup_armed)",
+            (text.replace("fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u)",
                           "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), 0u, 1)", 1), sup),
     }
     for name, (t, s) in samples.items():

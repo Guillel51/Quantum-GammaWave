@@ -44,19 +44,22 @@ extern uint32_t _hot_start[], _hot_end[], _hot_load[];   /* (0.6.78) core 0's ho
  * It is its own function, like t5_key_scan: the tick's line (`t5_ms_account`) counts the milliseconds and
  * nothing else, so the supervisor's work is measured on its own line instead of inside that loop. The web
  * build has no ALNK0 and no DMA: there the stream cannot stall and the register does not exist. */
-/* (P0 2026-12-26) THE SUPERVISOR TAKES THE INSTRUMENT ONLY WHEN THE BOOT HANDS IT OVER. Cleared at every boot (it is
- * .bss, and the boot writes it again below) and set once, after audio_fade_in_settled() and before the idle loop: a
- * first block that has not arrived yet during the bring-up is not a stall, and the detector that reset the unit inside
- * its own boot is how a single slow start became a boot loop. Declared outside the emulator guard because the BOOT sets
- * it in either build; only the decision that reads it is the unit's. */
-static uint8_t audio_sup_armed;
+/* (P0 2026-12-26) THE SUPERVISOR TAKES THE INSTRUMENT ONLY WHEN THE BOOT HANDS IT OVER, AND THAT IS THE LOOP'S OWN
+ * COUNTER. It used to run from the first TIMER5 tick, which is inside the bring-up: ALNK0 is enabled by audio_init and
+ * TIMER5 is armed a few stages later, so the first half second of every boot was judged by a detector that had no half
+ * to look at. If the first block did not arrive inside the window -- a slow flash read holding the ISR, a DAC settling --
+ * it asked for a core reset, the next boot did the same and the guard took the unit to USB update mode with a dark
+ * screen: the shape of the v3.5.79 report. `ui_frames` is written by the idle loop only, so it is 0 for the whole
+ * bring-up and non-zero from the moment the instrument is running. No new word, no arming store: a stalled stream after
+ * the loop starts is still a stall, and still resets. */
+
 #ifndef __EMSCRIPTEN__
 static fm1_audio_sup_t audio_sup;                 /* hal/fm1_audio_sup.h: no register in the decision */
 static __attribute__((noinline)) void t5_audio_sup(void)
 {
     /* The decision is the header's, so tests/audio_sup_test.c drives every transition on the host; this
      * function only supplies the two facts it needs, each from outside the ISR it watches. */
-    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, audio_sup_armed)) {
+    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u)) {
         /* (FASE 1/6) THE RESET LEAVES THE RECORD IT DESERVES. fm1_reset_now() is a core reset, so the next boot
          * reads SOFT and CR_RST_AMBIENT does not fire on purpose (a menu reboot is not a crash). This bit, in the
          * marks byte the boot already copies, is what makes the boot write the hang record for this one. */
@@ -309,10 +312,6 @@ static __attribute__((noinline)) void splash_step(void)
 static void fm1_main(void)
 {
     fm1_crash_reset_cause = fm1_boot.p3_rst;          /* (FASE 3/9) what started this run, in every record */
-    /* (P0 2026-12-26) THE ONE FEED THE BOOT WAS MISSING. fm1_cstart arms an 8 s reset-mode watchdog and this is the
-     * first thing that reads the flash: persist_boot, the OTA staging cleanup and the settings all run before the
-     * splash loop's own feed, so one slow NOR read reset the unit mid-boot. One feed here bounds that stretch. */
-    fm1_wdt_feed();
     persist_boot();
 #if FELUCCA_OTA
     if (flash_ok)
@@ -508,7 +507,6 @@ static void fm1_main(void)
      * the signal cannot hide a step that is in the hardware. The splash lasts seconds, so this costs no boot time
      * and no key press waits for it -- the first note after the boot finds the stage open and the gain at unity. */
     audio_fade_in_settled();
-    audio_sup_armed = 1;                              /* (P0) from here a stalled stream is a real stall */
     /* (v2.9.7) THE BOOT RUNS UNDER THE PICTURE, one stage a frame. The splash already painted itself as
      * the earlier stages finished, but the three that reach the flash -- the autosave's read, the TAKES
      * reel and the session's dice -- all ran before the animation took a single step, so the picture sat
