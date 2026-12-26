@@ -16,7 +16,11 @@ enum { AW_SYNC = 5, AW_RING, AW_SAW3, AW_TUBE, AW_FOLD, AW_PM };   /* (FASE 2: P
 enum { FT_LP, FT_HP, FT_BP, FT_COMB, FT_VOWEL, FT_SCREAM, FT_NOTCH, FT_SHELF };   /* (FASE 3) NOTCH = LP + HP (the
                                                     * cutoff taken out, both sides pass), DIP = LP - BP (a
                                                     * lowpass with its own corner scooped): both from this SVF */
-/* (FASE 2/6 2026-12-26) ONE BODY, AND THE STATE BOUNDED AS WELL AS THE SAMPLE. This was `static inline` and the three
+/* (FASE 2/6 2026-12-26) THE KNEE COMES INSIDE TOO. All six callers (three in analog_ext and its two siblings here,
+ * three in eng_lofi) wrote `soft_knee(svf_mode(...), 16000) * 2`, so the inline knee was inlined six times and there
+ * is one copy now. Nothing else about the value changes: this is the same soft_knee with the same 16000 and the
+ * same doubling, applied where the filter's result is produced.
+ * ONE BODY, AND THE STATE BOUNDED AS WELL AS THE SAMPLE. This was `static inline` and the three
  * render loops that call it carried three copies; the bounds below are three compares each, so inlined they cost
  * ~72 B over three copies -- the bytes that kept the `ic1` fix out of the tree while `engines` had 32. Out of line
  * there is one copy, and the call is one per sample in a loop that already calls voice_amp.
@@ -30,7 +34,7 @@ enum { FT_LP, FT_HP, FT_BP, FT_COMB, FT_VOWEL, FT_SCREAM, FT_NOTCH, FT_SHELF }; 
 static __attribute__((noinline)) int32_t svf_mode(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t *ic2,
                                                   uint32_t ft, int32_t k)
 {
-    int32_t v3;
+    int32_t v3, r;
     /* (FASE 2) THE FILTER IS FED A SAMPLE, NOT A PRODUCT. `in` arrives from the oscillator sum (and, for one block
      * after an engine or preset change, from a state the previous engine left at its own scale): a 9e8 input made
      * `c->a2 * v3` overflow int32 in the churn run (tests/stress_live_test.c, UBSan: 2096 * 915175824). Every
@@ -62,15 +66,17 @@ static __attribute__((noinline)) int32_t svf_mode(const tsvf_t *c, int32_t in, i
     *ic2 = clamp(2 * v2 - *ic2, -150000, 150000);
     if (ft == FT_VOWEL) {
         int32_t bp = (k * v1) >> 12;
-        return (v2 >> 1) + bp - (softclip(in - bp) >> 2);
+        r = (v2 >> 1) + bp - (softclip(in - bp) >> 2);
+    } else if (ft == FT_SCREAM) {
+        r = v2 + (softclip(v1) >> 1);
+    } else if (ft == FT_NOTCH) {                        /* (FASE 3) LP + HP: the cutoff taken out */
+        r = in - ((k * v1) >> 12);
+    } else if (ft == FT_SHELF) {                        /* (FASE 3) x + LP: a low shelf, +6 dB under the corner */
+        r = in + v2;
+    } else {
+        r = ft == FT_HP ? in - v2 - ((k * v1) >> 12) : ft == FT_BP ? (k * v1) >> 12 : ft == FT_COMB ? in : v2;
     }
-    if (ft == FT_SCREAM)
-        return v2 + (softclip(v1) >> 1);
-    if (ft == FT_NOTCH)                                 /* (FASE 3) LP + HP: the cutoff taken out */
-        return in - ((k * v1) >> 12);
-    if (ft == FT_SHELF)                                 /* (FASE 3) x + LP: a low shelf, +6 dB under the corner */
-        return in + v2;
-    return ft == FT_HP ? in - v2 - ((k * v1) >> 12) : ft == FT_BP ? (k * v1) >> 12 : ft == FT_COMB ? in : v2;
+    return soft_knee(r, 16000) * 2;
 }
 
 static void analog_note_on(track_t *t, voice_t *v)
@@ -190,7 +196,7 @@ static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        out[i] += voice_amp(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) * 2, m, i) * 2;
+        out[i] += voice_amp(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), m, i) * 2;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -272,7 +278,7 @@ static __attribute__((noinline)) void analog_ext(track_t *t, voice_t *v, int32_t
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        out[i] += voice_amp(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) * 2, m, i) * 2;
+        out[i] += voice_amp(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), m, i) * 2;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -370,7 +376,7 @@ static __attribute__((noinline)) void analog_dirty(track_t *t, voice_t *v, int32
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        out[i] += voice_amp(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) * 2, m, i) * 2;
+        out[i] += voice_amp(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), m, i) * 2;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
