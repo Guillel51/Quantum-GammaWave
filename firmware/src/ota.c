@@ -60,7 +60,6 @@ static int ota_rawread(uint32_t off, void *p, uint32_t n);   /* raw NOR read, no
 static void ota_qry_ident(void);
 static void ota_qry_read(void);
 static void ota_qry_crash(void);        /* (FASE 1/3) 0x14: the .noinit record, read-only */
-static void ota_qry_version(void);      /* (FASE 3/10) 0x15: the version and the record's width */
 #endif
 
 static uint32_t ota_rd16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
@@ -200,8 +199,6 @@ static void ota_service(void)
 #if FELUCCA_OTA_CRASH
     else if (ota_dec[2] == 0x14 && d == 14u)
         ota_qry_crash();                             /* (FASE 1/3) the record of .noinit, read-only */
-    else if (ota_dec[2] == 0x15 && d == 14u)
-        ota_qry_version();                           /* (FASE 3/10) which build wrote that record */
 #endif
 #endif /* !FELUCCA_LOADER */
 }
@@ -637,32 +634,6 @@ static void ota_qry_read(void)
 #ifndef OTA_CRASH_COPY
 static int ota_crash_copy(uint8_t *dst) { (void)dst; return 0; }
 #endif
-/* (FASE 3/10 2026-12-26) 0x15: WHICH BUILD IS RUNNING, AND HOW WIDE ITS RECORD IS.
- * 0x14 hands out 96 bytes and the reader has to know which fm1_crash_t wrote them: the struct has changed shape several
- * times in this tree, and a unit whose replies were read on 2026-12-26 gave a block that matches no layout in git
- * history -- exactly the doubt a reader cannot resolve from the bytes alone. 0x11 answers the MODEL (FM-1_965) and
- * 0x12 the NOR; neither says the version. This does, and it adds the one fact that settles a layout: the width of the
- * record the same build sends. Read-only: two words and a string out of the image, no flash call, no state.
- *
- * body: ver(1) nonce(4) crc16(2)  ->  ver, st, nonce, width(4), then the version string, then crc16. */
-static void ota_qry_version(void)
-{
-    static const char V[] = FELUCCA_VERSION;
-    uint8_t *b = ota_rbuf + 6;
-    uint32_t i, n = 10u, st = 0;
-    if (ota_qry_bad(5))
-        st = 7;
-    b[0] = OTA_QRY_VER;
-    b[1] = (uint8_t)st;
-    ota_wr32(b + 2, st ? 0u : ota_rd32(ota_dec + 7));
-    ota_wr32(b + 6, (uint32_t)sizeof(fm1_crash_t));    /* the record 0x14 sends from this same build */
-    for (i = 0; i < sizeof V - 1u; i++)
-        b[10 + i] = (uint8_t)V[i];
-    n += sizeof V - 1u;
-    ota_wr16(b + 6 + n, ota_crc16(b, 6 + n, 0));
-    (void)ota_send_big(0x15, b, 8u + n, ota_rbuf, ota_rwire);
-}
-
 static void ota_qry_crash(void)
 {
     /* (FASE 1/6 2026-12-26) `n` STARTS AT 0 AND THE LATE `if (st) n = 0` IS GONE. The old shape left `n` unset on the
