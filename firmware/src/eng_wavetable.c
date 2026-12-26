@@ -187,13 +187,11 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
     uint32_t lvl = m->inc < WT_L1_INC ? 0u : m->inc < WT_L2_INC ? 1u : 2u;
     uint32_t f0, f1, i, inc, inc2, ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
     int32_t fx, uni = p[P_E2] != 0, sub = p[P_E3] * 258, tilt = (p[P_E7] - 64) * 384;
-    /* (FASE 2/6 2026-12-26) the signed knobs are multiplied, not shifted left: `p[P_E4] << 8` on a negative value is
-     * undefined in C (UBSan: -10 << 8, eng_wavetable.c:190). Same value, same code on the part. */
-    int32_t cut = (p[P_E4] * 256) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);
+    int32_t cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);
     int32_t drv = p[P_E6], drive = 32768 + drv * 512, ic1 = v->s[0], ic2 = v->s[1], lp = v->s[2];
     int32_t dcx = v->s[3], dcy = v->s[4];
     int32_t wpa = xamt(p, 0), posa = xamt(p, 1), folda = p[P_MORPH];   /* (FASE 2) CHARACTER */
-    int32_t pph = v->s[5], psm = v->s[6], morph = p[P_E0] * 256;   /* (FASE 2/6) the same shift of a signed knob */
+    int32_t pph = v->s[5], psm = v->s[6], morph = p[P_E0] << 8;
     /* (FASE 3) PHASE: which shape WARP's depth asks for. SINE (0) is the warp the engine has always had, bit for
      * bit; KNEE bends the read point asymmetrically, HOLD holds it for 32 steps of the cycle, X2 reads two
      * cycles and crossfades. The three read a coarser frame (16 harmonics) and fade out near the top of it. */
@@ -236,12 +234,8 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
                 int32_t kn = sine_i(ph0) + (sine_i(ph0 * 2u) >> 1);
                 wph = ph0 + (uint32_t)(kn * (fxamt * 172));
             } else if (mode == 2u) {                               /* HOLD: 32 steps of the cycle, blended */
-                /* (FASE 2/6 2026-12-26) THE PRODUCT LEFT int32 AND UBSan CAUGHT IT (26279744 * 97, eng_wavetable.c:238).
-                 * q - ph0 is a phase distance (up to 2^28), fxamt up to 127, so the product needs 35 bits. Split at
-                 * 2^7: x = (x >> 7) * 128 + (x & 127) exactly, and the low half's own shift is the one the line already
-                 * does, so the result is the same value for every sign and no intermediate leaves the type. */
-                int32_t xd = (int32_t)(((ph0 + 0x04000000u) & 0xF8000000u) - ph0);
-                wph = ph0 + (uint32_t)((xd >> 7) * fxamt + (((xd & 127) * fxamt) >> 7));
+                uint32_t q = (ph0 + 0x04000000u) & 0xF8000000u;
+                wph = ph0 + (uint32_t)(((int32_t)(q - ph0) * fxamt) >> 7);
             }
         }
         if (mode == 3u) {                                          /* X2: two cycles, crossfaded in */
@@ -270,12 +264,7 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
             s += (SINE[ph2 >> 22] * sub) >> 15;
             ph2 += inc >> 1;
         }
-        /* (FASE 2/6 2026-12-26) THE POLE'S OWN SUM, WIDE. `s - lp` adds two numbers the engine does not own: a sample
-         * and a state that the slot may have inherited from another engine's scale, and UBSan reached it as
-         * 2 147 482 048 + 33 554 430 (and its mirror) on this line. The subtract is 64-bit, so the difference is exact
-         * for every pair the type can hold and no intermediate leaves it; the quarter that goes back into lp keeps the
-         * pole where it was. */
-        lp += (int32_t)(((int64_t)s - lp) >> 6);          /* the tilt's split, ~1 kHz */
+        lp += (s - lp) >> 6;                              /* the tilt's split, ~1 kHz */
         if (tilt)
             s += mulq15_wide(clamp_sym(s - lp, 1 << 22), tilt);   /* (FASE 3/9) the tilt's state can be another
                                                                  * engine's, at its own scale: bounded, and the

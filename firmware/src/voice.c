@@ -442,9 +442,7 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
             if (fo != TF_DRY) {                         /* TYPE changed: from the old one's output */
                 int32_t y0 = fo == FT_HP ? x - v2 - bp : fo == FT_BP ? bp : fo == FT_VOWEL ? (v2 >> 1) + bp - (softclip(x - bp) >> 2) :
                              fo == FT_SCREAM ? v2 + (softclip(v1) >> 1) : fo == FT_NOTCH ? x - bp : fo == FT_SHELF ? x + v2 : v2;
-                y = y0 + mulq12_wide(y - y0, w0 + (int32_t)(i + 1u) * dw);   /* (FASE 2/6 2026-12-26) the TYPE
-                                                                              * crossfade: -568 811 * 3 776 left
-                                                                              * int32 (UBSan, voice.c:445) */
+                y = y0 + (((y - y0) * (w0 + (int32_t)(i + 1u) * dw)) >> 12);
             }
             y = soft_knee(y, 30000);                    /* (the dry part has no knee: the fades after it) */
             if (!was)

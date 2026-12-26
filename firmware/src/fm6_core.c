@@ -587,17 +587,11 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
             /* a finished envelope (stage 4) cannot move: fm6_env_get would run its two tests and return level */
             int32_t level = n->env[k].ix >= 4u ? n->env[k].level : fm6_env_get(&n->env[k], op);
             n->op[k].freq = fm6_freq((n->fixed >> k) & 1u ? n->base[k] : logfreq + n->base[k] + pitch_mod + dt[k]);
-            if (ptb[k])   /* (FASE 2/6 2026-12-26) the pitch envelope's step can be larger than the level it is taken
-                           * from, so the subtraction is 64-bit too (UBSan: 247 429 888 - -2 030 577 462 at this line);
-                           * the bound below is the one that decides what the operator sees either way. */
-                level = (int32_t)((int64_t)level -
-                                  (int64_t)(((uint64_t)(uint32_t)level * ((uint64_t)ptb[k] << 4)) >> 28));
-            {   /* (FASE 2/6 2026-12-26) THE SUM WIDE, THEN THE BOUND THE NEXT LINE ALREADY APPLIED. A modulation level
-                 * reaches -2^31/2 and a carrier's can be +2^28, so `level += modlvl` left int32 (UBSan: 247 429 888 -
-                 * -2 030 577 462). The add is 64-bit and the clamp is the one that was there, on the same values. */
-                int64_t lv = (int64_t)level + (!((car >> k) & 1u) ? (int64_t)modlvl : 0);
-                n->op[k].level_in = lv < 0 ? 0 : lv > (17 << 24) ? 17 << 24 : (int32_t)lv;
-            }
+            if (ptb[k])
+                level -= (int32_t)(((uint64_t)(uint32_t)level * ((uint64_t)ptb[k] << 4)) >> 28);
+            if (!((car >> k) & 1u))
+                level += modlvl;
+            n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
         }
     }
     return fm6_core_render(out, n->op, alg, n->fb, fb ? 8 - fb : 16);

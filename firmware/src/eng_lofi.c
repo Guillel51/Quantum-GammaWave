@@ -294,7 +294,7 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
         l1 += ((held >> 1) - l1) * 19500 >> 15;        /* (JIANT 0.5) the 8-bit steps rounded: two one-poles at
                                                          * ~6 kHz before the filter (BYTE was knife-sharp) */
         l2 += (l1 - l2) * 19500 >> 15;
-        out[i] += voice_amp(svf_mode(flt, l2, &ic1, &ic2, ft, kd), m, i);
+        out[i] += voice_amp(soft_knee(svf_mode(flt, l2, &ic1, &ic2, ft, kd), 16000) * 2, m, i);
     }
     v->s[3] = l1;
     v->ph[2] = (uint32_t)l2;
@@ -335,12 +335,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
         } else {
             s = lofi_float(f, tw, tw << 8 | tf >> 16, &aux);
         }
-        if (qs)                                            /* (FASE 2/6 2026-12-26) the round, then the low `qs` bits cleared.
-                                                            * `(x >> qs) << qs` reads the same on a two's complement part but
-                                                            * shifts a NEGATIVE s left, which C calls undefined and UBSan caught
-                                                            * (eng_lofi.c:339, -6 << qs); clearing the bits is the same value
-                                                            * for every sign and says what the line means. */
-            s = ((s + (1 << (qs - 1u))) >> qs) * (1 << qs);
+        if (qs)
+            s = ((s + (1 << (qs - 1u))) >> qs) << qs;
         if (chip == CHIP_4B2 && (tt & 1u))                /* (4B/2: held over two t) */
             s = fb;
         fb = s;
@@ -348,7 +344,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
         tt += tf >> 24;
         tf &= 0xFFFFFFu;
         ts += ((ti >> 8) * mul) >> 16;
-        out[i] += voice_amp(svf_mode(flt, s >> 1, &y1, &y2, ft, kd), m, i);
+        out[i] += voice_amp(soft_knee(svf_mode(flt, s >> 1, &y1, &y2, ft, kd), 16000) * 2, m, i);
     }
     v->s[0] = fb;
     v->s[2] = (int32_t)tt;
@@ -594,7 +590,7 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         }
         ph += inc;
         mf += dmf;                                      /* (0.6.50) MORPH's ramp */
-        out[i] += voice_amp(svf_mode(&flt, held >> 1, &ic1, &ic2, ft, kd), m, i);
+        out[i] += voice_amp(soft_knee(svf_mode(&flt, held >> 1, &ic1, &ic2, ft, kd), 16000) * 2, m, i);
     }
     v->ph[0] = ph;
     v->s[0] = held;
