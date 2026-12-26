@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+#include "bootguard.h"       /* (2026-12-26) bg_intentional: this TU is included at felucca.c:201, BEFORE main.c's
+                             * include of the same header, so ota_commit could not see the helper without it */
 /* The firmware side of ota.c (FELUCCA_OTA): clock and watchdog, erases and writes only inside the
  * OTA area, the progress screen, the commit (record into RAM, core reset). The host test
  * (ota_test.c) provides its own. */
