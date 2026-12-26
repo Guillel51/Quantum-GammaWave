@@ -64,6 +64,19 @@ def main():
         check("%s: flagged, not read as fields" % name, bool(w and "FULL" in w), str(w))
         check("%s: the FULL bit is what is missing" % name, r["record"]["nested"] & fm1_crash.CR_FULL == 0)
 
+    # (FASE 3/10 2026-12-26) AND THE UNIT'S OWN COMPLETE RECORD MUST PASS. The 0x14 read of 21:41Z, after the unit
+    # rebooted, came back with FULL set and fits the newest layout with no complaint (tools/fm1_layouts.py): the
+    # earlier block was torn, not a different build. The guard has to accept that one or it is refusing evidence.
+    d = json.load(open(os.path.join(HERE, "data", "fm1_crash_unit_2026-12-26_complete.json"), encoding="utf-8"))
+    flat = {k: v["dec"] for k, v in d["record"].items() if isinstance(v, dict)}
+    for i, v in enumerate(d["record"]["etm"]):
+        flat["etm%d" % i] = v["dec"]
+    r = fm1_crash.decode(frame([flat[k] for k in fm1_crash.FIELDS])[0])
+    check("the unit's complete record: no warning", r.get("layout") is None, str(r.get("layout")))
+    check("the unit's complete record: a hang, no vector", r["record"]["vec"] == 0xFFFFFFFF)
+    check("the unit's complete record: the flash window family",
+          fm1_crash.explain(r["record"])[0] == "FLASH WINDOW (XIP off)", fm1_crash.explain(r["record"])[0])
+
     # a hang record the way firmware/src/main.c builds one: vec 0xFFFFFFFF, nested = FULL | marks
     hang = [
         0x43525348, 7, 0xFFFFFFFF,        # magic "CRSH", count, vec = no vector (a hang)

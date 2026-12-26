@@ -20,7 +20,9 @@ import struct
 import time
 
 PROTO = 1
+CMD_HELLO = 0x11
 CMD_IDENT = 0x12
+CMD_VER = 0x15       # (FASE 3/10) version + record width, read-only
 CMD_READ = 0x13
 CHUNK = 256            # the device answers at most this many bytes per 0x13
 CAP = 0x100000         # one 1 MiB part
@@ -127,6 +129,47 @@ def _transact(link, cmd, body, reply, timeout):
         if seen > 8:
             break
     raise ProbeError("timeout", "no 0x%02X answer" % reply)
+
+
+def hello(link, timeout=1.0):
+    """0x11: the unit's own identity string, with NO body.
+
+    (FASE 3/10 2026-12-26) THE EMPTY FRAME IS THE WHOLE REQUEST. ota_service answers 0x11 only when the decoded frame is
+    exactly seven bytes (ota.c: `d == 7u`), i.e. the header with no payload. Every attempt that put the usual
+    ver+nonce+crc16 body on it was read as some other command and dropped, which is why this probe reported "no 0x11
+    answer" from a unit that had been answering all along.
+    """
+    link.drain()
+    r = _transact(link, CMD_HELLO, b"", CMD_HELLO, timeout)
+    s = r.split(b"\x00", 1)[0]
+    return {"id": s.decode("ascii", "replace"), "raw": r}
+
+
+def version(link, nonce, timeout=1.0):
+    """0x15: the running build's version and the width of the crash record it sends (read-only)
+
+    body: ver(1) nonce(4) crc16(2)  ->  ver, st, nonce(4), width(4), the version string, crc16(2).
+    A unit older than the command answers nothing: the caller says so, it does not guess a version.
+    """
+    if not isinstance(nonce, (bytes, bytearray)):
+        nonce = int(nonce).to_bytes(4, "little")
+    body = bytes([PROTO]) + bytes(nonce[:4])
+    body += struct.pack("<H", crc16(body))
+    link.drain()
+    r = _transact(link, CMD_VER, body, CMD_VER, timeout)
+    if len(r) < 12:
+        raise ProbeError("frame", "version reply is %d bytes" % len(r))
+    n = len(r) - 12                      # ver, st, nonce(4), width(4), string, crc16(2)
+    if crc16(r[:10 + n]) != int.from_bytes(r[10 + n:12 + n], "little"):
+        raise ProbeError("crc", "version reply crc")
+    if r[0] != PROTO:
+        raise ProbeError("version", "reply version %d" % r[0])
+    if r[1]:
+        raise ProbeError(STATUS.get(r[1], "status-%d" % r[1]), "the unit refused the version query")
+    if int.from_bytes(r[2:6], "little") != int.from_bytes(nonce[:4], "little"):
+        raise ProbeError("replay", "version reply carries another nonce")
+    return {"version": r[10:10 + n].decode("ascii", "replace"),
+            "record_size": int.from_bytes(r[6:10], "little")}
 
 
 def identify(link, nonce, timeout=1.0):
@@ -246,3 +289,50 @@ def read_range(link, addr, length, session, timeout=1.0, tries=3, chunk=CHUNK):
         out += got
         off += n
     return bytes(out), errors
+
+
+def main():
+    """python3 tools/fm1_probe.py [--port Felucca]: everything read-only the unit will say about itself.
+
+    Three questions, three answers, and a line for each one the unit does not answer -- a missing command is not an
+    error: a unit older than 0x15 is a fact about that unit. Nothing here writes to the flash or to RAM.
+    """
+    import argparse
+    import secrets
+    import sys
+    ap = argparse.ArgumentParser(description=main.__doc__.splitlines()[0])
+    ap.add_argument("--port", default="Felucca")
+    ap.add_argument("--timeout", type=float, default=1.5)
+    a = ap.parse_args()
+    import fm1_midi
+    try:
+        link = fm1_midi.Link(a.port)
+    except SystemExit as e:
+        raise SystemExit("MIDI: %s" % e)
+    # (FASE 3/10 2026-12-26) 0x11 GOES LAST, AND IT IS NOT TIDINESS. On the connected unit an answered handshake is
+    # followed by silence: after the 27-byte identity reply, 0x11, 0x12 and 0x15 all went unanswered until the unit was
+    # power-cycled (three attempts, 2026-12-26). So the handshake runs last and the probing commands first; a reader
+    # that needs both runs this tool twice, once per question.
+    try:
+        i = identify(link, secrets.randbits(32), a.timeout)
+        print("nor       0x12: JEDEC %06X %s %d KiB" % (i["jedec"], i["part"], i["cap"] // 1024))
+    except ProbeError as e:
+        print("nor       0x12: no answer (%s)" % e)
+    try:
+        v = version(link, secrets.randbits(32), a.timeout)
+        print("version   0x15: %s, crash record %d B" % (v["version"], v["record_size"]))
+        rc = 0
+    except ProbeError as e:
+        print("version   0x15: no answer (%s) -- this build predates the command; the version is unknown, not 0"
+              % e)
+        rc = 1
+    try:
+        print("identity  0x11: %s" % hello(link, a.timeout)["id"])
+    except ProbeError as e:
+        print("identity  0x11: no answer (%s)" % e)
+    return rc
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main())

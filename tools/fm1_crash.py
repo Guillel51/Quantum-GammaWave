@@ -104,7 +104,7 @@ def layout_warning(rec):
     if rec["nested"] & CR_FULL:
         return None
     return ("nested 0x%08X has no FULL bit: this firmware's writers set it as their last store, so these 96 bytes "
-            "are not one of its records (an older layout, or RAM a reset tore)" % rec["nested"])
+            "are not a finished record of this build (a torn capture, or RAM a reset left from another one)" % rec["nested"])
 
 
 CR_HANG_AUDIO_TOGETHER = 64       # firmware/src/crash_info.h: under this many halves is the block in flight
