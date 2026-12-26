@@ -372,3 +372,34 @@ Windows reasigna `usbaudio`).
 
 **Criterio de éxito de la fase**: no cumplido. No hay comunicación física bidireccional todavía, y no se declara
 `no-record` porque la unidad no respondió **nada**: son hechos distintos.
+
+### 11.0 [UNIT] El descriptor de hoy, leído del hub (sin driver, sin instalar nada)
+
+`tests/usb_desc_dump.c 1209 0001` (SetupAPI + IOCTL_USB_GET_DESCRIPTOR_FROM_NODE_CONNECTION), ejecutado hoy:
+
+```
+device: bcdUSB 0110 class 00/00/00 bcdDevice 0300 maxpkt0 64
+port 2: 101 bytes of configuration
+09 02 65 00 02 01 00 80 32      config: 101 B, 2 interfaces, bus powered, 100 mA
+09 04 00 00 00 01 01 00 00      interface 0: audio control, 0 endpoints
+09 24 01 00 01 09 00 01 01      AC header: bcdADC 0x0100, 9 B, 1 interface
+09 04 01 00 02 01 03 00 00      interface 1: MIDI streaming, 2 endpoints
+07 24 01 00 01 41 00            MS header: wTotalLength 0x41 = 65  <-- la unidad sigue con el byte viejo
+06 24 02 01 01 00               jack IN  1 -> 3 (embedded)
+06 24 02 02 02 00               jack OUT 2 -> 4 (embedded)
+09 24 03 01 03 01 02 01 00      endpoint OUT 0x01, 64 B, 1 jack
+09 24 03 02 04 01 01 01 00      endpoint IN  0x81, 64 B, 1 jack
+09 05 01 02 40 00 00 00 00      bulk OUT 0x01, 64 B
+05 25 01 01 01                  MS bulk OUT
+09 05 81 02 40 00 00 00 00      bulk IN  0x81, 64 B
+05 25 01 01 03                  MS bulk IN
+```
+
+Los 101 bytes están en `docs/fm1_usb_desc_2026-12-25.hex` (una línea por byte, como los imprime el volcado), y el
+decodificador los lee con `python3 tools/usb_desc_read.py docs/fm1_usb_desc_2026-12-25.hex`.
+
+**Qué fija esto.** La suma correcta del header y sus cuatro jacks es 37 (0x25); la unidad declara **65 (0x41)**, el
+mismo byte que la FASE 1 midió. Es la primera vez que el descriptor se vuelve a leer *después* de la corrección de
+`v3.5.74`: el árbol corrigió el byte y **la unidad no lo tiene**, así que el firmware grabado es anterior a ese
+commit (o se grabó desde uno anterior). No dice nada, en cambio, sobre por qué el flujo MIDI no arranca hoy y sí el
+2026-12-24: eso cambió, y el descriptor no cambió.
