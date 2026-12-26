@@ -352,6 +352,18 @@ static void fm1_main(void)
     felucca_dbg.prev_page = felucca_dbg.page;
     felucca_dbg.prev_home = felucca_dbg.home;
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
+    /* (FASE 1/6 P0 2026-12-26) THE FRAME COUNT STARTS AT ZERO IN EVERY BOOT, BECAUSE IT IS THE ARMING LINE. The audio
+     * supervisor takes the instrument only once `ui_frames` is not zero (the idle loop is the only writer), and that
+     * test read a .noinit word that was NEVER CLEARED: on a cold power-on it was 0 and the rule worked, and on every
+     * boot after a run whose RAM survived -- the watchdog reset, a supply dip that keeps RAM, the soft reset -- it
+     * already held the last run's count, so the supervisor was armed from the FIRST TIMER5 tick of the bring-up, which
+     * is the exact window it was written to stay out of. The boot that follows a crash could therefore reset itself
+     * again while the audio was still starting, and the guard then took the unit to USB update mode with a dark
+     * screen. `prev_frames` is the record's own word for "frames the last run drew" (audio.c already had the field and
+     * the console already prints it); the hang record below reads that, and the live counter -- the supervisor's
+     * input -- is 0 until this boot reaches its loop. */
+    felucca_dbg.prev_frames = felucca_dbg.ui_frames;
+    felucca_dbg.ui_frames = 0;
     /* (FASE CRASH 3/3 2026-12-24) WHICH FAMILY STOPPED THE LAST RUN, IN TWO BITS. The marks are raised by a flash
      * entry point and lowered when it returns, in .noinit, so a run that died inside one left them up. This boot takes
      * them before anything else can run a flash call, and clears the byte: a clean reset has cleared them itself, so a
@@ -390,7 +402,9 @@ static void fm1_main(void)
             h->stage = felucca_dbg.prev_stage;
             h->page = felucca_dbg.prev_page;
             h->reset = fm1_boot.p3_rst;
-            h->uptime_ms = felucca_dbg.ui_frames;           /* frames the last run drew before it stopped */
+            h->uptime_ms = felucca_dbg.prev_frames;         /* (FASE 1/6) frames the LAST run drew: ui_frames is this
+                                                             * boot's own counter and starts at 0 so the audio
+                                                             * supervisor stays out of the bring-up */
             h->stk_used = fm1_top_stack_used();             /* (FASE 9) the hang's recorded stack high-water */
             h->icfg = (uint32_t)(fm1_boot.wdt_con & 255u) << 8;
             /* (v3.5.18) WHO STOPPED, IN THE RECORD'S OWN FOUR WORDS. A hang writes no branch trace, so etm[0..3]
@@ -770,6 +784,16 @@ void fm1_cstart(void)
             fm1_enter_uboot();                  /* M-Flasher's path: no panel, no backlight, no firmware on screen */
         boot_safe = (uint8_t)(bg == BG_SAFE);
     }
+    /* (FASE 1/6 P0 2026-12-26) AND THE RUN IS ARMED AS PENDING, WHICH NOTHING DID. bootguard.h states that fm1_cstart
+     * leaves `pending` up and that only a run which reaches its first 30 s clears it (the loop's own line, below). The
+     * store that RAISED it did not exist anywhere in the firmware: the only three writes were the clear at 30 s, the
+     * clear for an intentional reset and the header's own bookkeeping. So the flag read 0 on every boot, `bg_step`
+     * answered BG_GO every time, and the whole guard was dead code: a unit resetting every two seconds counted no
+     * failure, never took the safe boot (no session restore, no second core) and never reached USB update mode -- it
+     * simply retried the same broken session forever, which is what the owner has been describing. One store here
+     * connects the rule the header already states. A run that reaches 30 s clears it; a run that dies before that
+     * leaves it up, and the next boot is the safe one. */
+    bootguard.pending = 1;
 #ifdef FELUCCA_BOOT_LZ4                     /* (3.3.40) the boot block packed: tools/bootpack.py measures and writes it */
     {   /* BOOT_LZ4 is [rt_len][data_len][rt_clen][data_clen], four u32, then the two streams; each expands into
          * the RAM it belongs to. The lengths are what the block must come out as, the stream lengths are how the

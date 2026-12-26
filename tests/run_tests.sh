@@ -786,7 +786,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 4/6 2026-12-26) PER TRACK, not just the master: a different pitch on every part, found in the mix with a
     # Goertzel bin, with the buses fed and the pool at its budget; a preset change on one part; a long run with stops,
     # starts and a sound load on every part at once
-    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/multitrack_out_test" tests/multitrack_out_test.c -lm
+    # (FASE 1/6 P0 2026-12-26) `-DNPART=6` IS NOT OPTIONAL HERE. This test measures "five synth parts and the drum
+    # part" and walks `trk[0..5]`; the shipped image has NPART 5 (`track_t trk[NTRK]`), so without the six-part build
+    # the loop wrote `trk[5]` -- a whole track_t PAST the array -- on every setup. On the Ubuntu runner gcc's default
+    # -D_FORTIFY_SOURCE caught the corruption later, in test D, as `*** buffer overflow detected ***: terminated`,
+    # and the job went red naming no cause. The corruption was the test's own; the six-part profile is the one this
+    # file was written for (run_tests.sh already builds mc_six_test with it).
+    $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/multitrack_out_test" tests/multitrack_out_test.c -lm
     run "MULTITRACK (output): six parts on six engines, every part's own pitch in the mix, the pool at its budget with every part kept, a preset change that cuts no other part, no NaN / ceiling / click, no hanging voice" "$OUT/multitrack_out_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/audio_stress" tests/audio_stress.c -lm
     run "AUDIO STRESS: five parts, every engine, every bus fed, MIDI and preset changes under the notes: no NaN, no clip, no DC, no click" \

@@ -576,11 +576,53 @@ def main():
               "record of the next crash")
         bad += 1
 
+    # (FASE 1/6 P0 2026-12-26) THE AUDIO SUPERVISOR'S ARMING LINE IS CLEARED IN EVERY BOOT. It arms on
+    # `felucca_dbg.ui_frames != 0`, and that counter lives in .noinit: it was never cleared, so on any boot whose RAM
+    # survived a run (a watchdog reset, a supply dip, the soft reset) it already held the last run's count and the
+    # supervisor judged the bring-up from the first TIMER5 tick -- the window it was written to stay out of. The boot
+    # takes it into prev_frames (the record's own word) and sets the live counter to 0.
+    _frames = re.search(r"felucca_dbg\.prev_frames = felucca_dbg\.ui_frames;\s*\n\s*felucca_dbg\.ui_frames = 0;", wdt_c)
+    if not _frames:
+        print("crash stability: the boot does not clear felucca_dbg.ui_frames, so the audio supervisor is armed "
+              "during the bring-up of every boot whose RAM survived")
+        bad += 1
+    if "h->uptime_ms = felucca_dbg.prev_frames;" not in wdt_c and "h.uptime_ms = felucca_dbg.prev_frames;" not in wdt_c:
+        print("crash stability: the hang record no longer carries the frames the LAST run drew")
+        bad += 1
+    if re.search(r"h(?:->|\.)uptime_ms = felucca_dbg\.ui_frames;", wdt_c):
+        print("crash stability: the hang record reads the live frame counter again, which the boot now zeroes "
+              "(the record would say 0)")
+        bad += 1
+    if "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u)" not in wdt_c:
+        print("crash stability: the audio supervisor is no longer armed by the loop's own frame counter")
+        bad += 1
+
+    # (FASE 1/6 P0 2026-12-26) THE GUARD IS ARMED, AND NOTHING WAS. bootguard.h states that fm1_cstart leaves
+    # `pending` up and that only a run reaching its first 30 s clears it. No store raised it -- so `bg_step` answered
+    # BG_GO on every boot, the safe boot never happened and UBOOT was never reached: a boot loop retried the same
+    # session forever. These three lines are what keeps the rule connected: raise it in fm1_cstart, clear it at 30 s,
+    # and keep the decision in the header where bootguard_test.c drives it.
+    if "bootguard.pending = 1;" not in wdt_c:
+        print("crash stability: nothing arms bootguard.pending, so the boot-loop guard never fires "
+              "(bg_step always answers BG_GO)")
+        bad += 1
+    if not re.search(r"bg_step\(&bootguard\.pending, &bootguard\.failed\)", wdt_c):
+        print("crash stability: fm1_cstart no longer asks bg_step for the guard's decision")
+        bad += 1
+    if not re.search(r"fm1_ms > 30000u && bootguard\.pending", wdt_c):
+        print("crash stability: nothing clears bootguard.pending once the run has lived 30 s "
+              "(every boot would count as a failure)")
+        bad += 1
+    if "bootguard.pending = 0;" not in wdt_c:
+        print("crash stability: the intentional reset no longer clears the guard")
+        bad += 1
+
     if bad:
         print("crash stability: FAIL (%d)" % bad)
         return 1
     print("crash stability: ok (nested fault, diag pack, stack paint, wdt record, report bounds, page bounds, song "
-          "row, idle stage names, the flash asked before the one call out, the boot that shows the record)")
+          "row, idle stage names, the flash asked before the one call out, the boot that shows the record, the "
+          "supervisor armed only by the loop)")
     return 0
 
 
