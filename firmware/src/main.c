@@ -381,9 +381,15 @@ static void fm1_main(void)
         {
             uint32_t ok = fm1_crash.magic == FM1_CRASH_MAGIC;
             fm1_crash_t *const h = &fm1_crash;
+            /* one load-and-test of the old record's magic, two selects, and the count below reuses the result */
             fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
             fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
-            memset(h, 0, sizeof *h);
+            /* THE ZEROING NAMES THE WORDS THAT STAY ZERO. `memset(h, 0, 96)` costs the module a 96-byte store run and
+             * only ten of the record's twenty-four words are not written below (pc, rets, emu, dbg, sp, psr, usp,
+             * early, core, gx -- a hang has none of them). Ten explicit zero stores say the same thing for less, and
+             * they say which words a hang leaves empty, which the memset did not. Everything it used to cover is
+             * still zero: the other fourteen are written here or just below. */
+            h->pc = h->rets = h->emu = h->dbg = h->sp = h->psr = h->usp = h->early = h->core = h->gx = 0u;
             h->magic = FM1_CRASH_MAGIC;
             h->vec = 0xFFFFFFFFu;
             /* (FASE 1/3 2026-12-24) THE HANG IS ITS OWN INCIDENT: one add gives every reset its own number, which is
