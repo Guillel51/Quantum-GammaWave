@@ -796,6 +796,14 @@ typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c 
     uint8_t ownenv;
     int (*done)(struct track *t, voice_t *v);
 } engine_t;
+/* (FASE 5/6 2026-12-26) THE SILENT ENGINE'S TWO BODIES, WRITTEN ONCE. A retired engine (PHYS ANALOG, and FM4 when the DSP
+ * is off) never sounds: three copies of the same empty note_on/render pair were in the image (engines.c and
+ * fm4_convert.c). Both tables name these. 24 B of XIP and no behaviour: the bodies are casts that return. */
+static void eng_silent_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
+static void eng_silent_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    (void)t; (void)v; (void)out; (void)n; (void)m;
+}
 /* (3.3.3) THE LEGACY ALIASES ARE A BITMAP, NOT A RECORD. eng_preset_nth/rank used to read preset_t.legacy out of
  * the decoded library; with the records gone that would mean decoding every entry to browse one, so the boot
  * decoder keeps just this bit (319 bits = 40 B) and the list walks it. */

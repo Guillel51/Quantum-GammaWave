@@ -63,7 +63,16 @@ typedef struct {
     uint32_t pad1[12];
 } fm1_mc_box_t;
 static fm1_mc_box_t fm1_mc_box __attribute__((aligned(64)));
-static inline uint32_t fm1_mc_ticks(void) { return FM1_C1_T4(); }   /* (0.6.73) TIMER4 from either core: fx.c times the parts */
+/* (0.6.73) TIMER4 from either core: fx.c times the parts.
+ * (FASE 5/6 2026-12-26) ONE BODY, NOT TWO. FM1_C1_T4() and fm1_ticks() read the same register (0x10804); two copies of the
+ * same 20-byte function were in the image because each file spelled the load itself. This one calls the other, and
+ * fx.c keeps its MC_TICKS() call site. Measured: the duplicate vanished from the ELF (tests/target_budget and the
+ * XIP delta of the phase). */
+#ifdef FM1_T4_CNT                                    /* hal/fm1_time.h read first: its body is the same register */
+static inline uint32_t fm1_mc_ticks(void) { return fm1_ticks(); }
+#else
+static inline uint32_t fm1_mc_ticks(void) { return FM1_C1_T4(); }
+#endif
 /* (QG-1 v1.5) core 1's last job in microseconds, or 0 if it has not run one yet (GLO > MONITOR, console). Written
  * before `done`, so a value read while `done == job` is that job's own figure */
 static inline uint32_t fm1_mc_job_us(void) { return fm1_mc_box.job_us; }

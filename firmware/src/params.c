@@ -925,7 +925,8 @@ static const param_desc_t SQUNDO_DESC = PE("UNDO", N_SQUNDO, 0);
  * runs on and a note joins it where it is. It was only reachable as PHASE's -1 on the LFO page, which reads as a
  * number; the card says what it does and keeps the phase PHASE asks for (0 if it was FREE). */
 static int16_t lfo_rt_ui;
-static const char *const N_RT[] = {"OFF", "ON"};
+/* (FASE 5/6 2026-12-26) the same two words as N_ONOFF above: one table, not two (8 B of XIP) */
+#define N_RT N_ONOFF
 static const param_desc_t RETRIG_DESC = PE("RETRIG", N_RT, 1);
 static void lfo_retrig_put(int32_t on)
 {

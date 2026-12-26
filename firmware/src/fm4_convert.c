@@ -95,12 +95,12 @@ static const uint8_t FM4_TO_FM6[FM4_NPRESETS] = {0, 1, 2, 3, 6, 4, 5, 7};
         {"-", F_INT, 0, 0, 0, 0}}
 
 #if !FELUCCA_FM4
-/* engine 1 without the DSP: never selectable, no presets, silent (a track never keeps it: fm4_convert) */
-static void fm4_gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
-static void fm4_gone_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    (void)t; (void)v; (void)out; (void)n; (void)m;
-}
+/* engine 1 without the DSP: never selectable, no presets, silent (a track never keeps it: fm4_convert).
+ * (FASE 5/6 2026-12-26) THE TWO SILENT ENGINES SHARE THEIR TWO BODIES. phys_gone_note_on/render (engines.c) are the same
+ * empty pair, byte for byte in the image; this one names them instead of writing them again. 16 B of XIP, none of
+ * behaviour: both are `(void)` casts that return. */
+#define fm4_gone_note_on eng_silent_note_on
+#define fm4_gone_render eng_silent_render
 static const engine_t ENG_FM4_GONE = {
     .name = "-",
     .page_title = {"-", "-"},

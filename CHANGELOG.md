@@ -1,3 +1,21 @@
+## v3.5.81 — Margen medido: lo que quedaba duplicado, y las cifras reales del ELF.
+
+Barrido medido sobre el ELF de v3.5.80: funciones identicas 49 B en total; tablas de 16 B repetidas 1 200 B, todas
+dentro de los blobs ya empacados; `lz4_audit` sigue en cero de ganancia; `-Oz`, `-ffunction-sections` y
+`--gc-sections` ya puestos. Lo recuperable de verdad eran tres copias del mismo cuerpo, y se fue:
+
+1. **`fm1_mc_ticks()`** leia el mismo registro que `fm1_ticks()` con cuerpo propio (20 B).
+2. **El motor silencioso**: `phys_gone_*` y `fm4_gone_*` eran tres copias del par vacio; ahora una sola en `core.h` (24 B).
+3. **`N_RT`** repetia `{"OFF","ON"}` de `N_ONOFF` en `params.c` (8 B).
+
+Cifras del ELF de v3.5.80, para no trabajar de memoria: XIP 580 972/584 306 (3 334 libres), `.data+.bss` 88 648 de
+98 304, NOINIT 15 644/15 696 (52 libres, `proj_slot` son 15 360), lowbuf 5 928 libres, pool 16 032 libres;
+`ui` 132 884/132 890, `graph (the pages)` 117 002/117 020, `core` 60 664/60 700, `engines` 28 268/28 300,
+`voice + mod` 15 380/15 400. Ningun modulo fuera de presupuesto y ningun limite movido.
+
+**No hay medicion de audio en la unidad**: sin canal de lectura (`MI_00` en `usbaudio`) no se puede leer
+`audio_max_us` ni `late`; los tests de carga son de host x86 y asi se declaran.
+
 ## v3.5.80 — La regla de las esperas, medida en todo el arbol: dos la violaban.
 
 El barrido de esperas no es una lista mas: es `tests/wait_audit_test.py`, que recorre `firmware/`, encuentra los 14

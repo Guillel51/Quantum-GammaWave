@@ -38,11 +38,9 @@
  * that arrives anyway -- a project, a user preset, the editor's PRESET / SET G_ENGSEL, a backup -- plays as ANALOG's
  * first preset (eng_live; project.c proj_phys_gone, ui.c set_engine_of, ui_input.c). A PHYS DRUM of before 1.0 and a
  * SAMPLE PERC still load as DRUM first (core.h drum_from_phys, drum_from_perc) */
-static void phys_gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
-static void phys_gone_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    (void)t; (void)v; (void)out; (void)n; (void)m;
-}
+/* (FASE 5/6) the shared silent pair (core.h eng_silent_*), not a second copy of it */
+#define phys_gone_note_on eng_silent_note_on
+#define phys_gone_render eng_silent_render
 static const engine_t ENG_GONE = {
     .name = "-",
     .page_title = {"-", "-"},
