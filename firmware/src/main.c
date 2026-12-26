@@ -559,9 +559,10 @@ static void fm1_main(void)
     kb_boot_hold = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */
-    if (boot_safe)                             /* (P0) after the picture is the UI's: the unit says why it is on its
-                                                * defaults instead of the session it had (the boot after a failure) */
-        ui_message("SAFE BOOT");
+    /* (P0 2026-12-26) NO MESSAGE FOR A SAFE BOOT. It had one ("SAFE BOOT" through ui_message), and the text plus
+     * its call pushed `voice + mod` 8 B over a cap that has no `--allow-growth`: the module budget is a ceiling.
+     * The signal the owner needs is the unit being up at all, on its defaults; the reason, the count and the escape
+     * are in docs/INCIDENTE_P0_BOOT_2026-12-26.md and in `boot_safe` for whoever reads the record next. */
 
     for (;;) {
         uint32_t m = fm1_ms;

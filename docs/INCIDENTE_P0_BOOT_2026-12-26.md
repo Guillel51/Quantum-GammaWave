@@ -43,7 +43,7 @@ caer. Si el estado restaurado es lo que rompe, dos fallos seguidos están garant
 | vuelta | antes | ahora |
 |---|---|---|
 | anterior limpia | sigue | sigue: `BG_GO` |
-| **1er fallo** | sigue igual, con la sesión que falló | **`BG_SAFE`**: sin restaurar sesión, sin segundo núcleo, `SAFE BOOT` en pantalla |
+| **1er fallo** | sigue igual, con la sesión que falló | **`BG_SAFE`**: sin restaurar sesión, sin segundo núcleo |
 | **2º fallo seguido** | UBOOT con la pantalla negra | UBOOT igual (es la única vía de escritura de M-Flasher) |
 | tras UBOOT | contador a 0 | contador a 0 (no queda enclavado) |
 
@@ -53,7 +53,9 @@ caer. Si el estado restaurado es lo que rompe, dos fallos seguidos están garant
   falló. Es la diferencia entre un bucle y un arranque.
 - `fm1_mc_start()` no se llama en un arranque seguro: un segundo núcleo no es prioritario cuando el primero aún no
   demostró que aguanta 30 s.
-- La unidad dice qué pasó: `SAFE BOOT` en el panel, después del splash.
+- La señal es que la unidad está arriba, con sus valores por defecto y sin la sesión que falló. El aviso `SAFE BOOT`
+  que anunciaba esto se quitó en el mismo commit: su texto y su llamada ponían `voice + mod` 8 B por encima de un cap
+  que no admite `--allow-growth`, y el arranque seguro ya es la diferencia que se ve.
 
 Medido `[HOST]`: `tests/bootguard_test.c` conduce la secuencia completa (112 comprobaciones, 0 fallos): arranque
 limpio, primer fallo → SAFE, segundo → UBOOT, contador limpio al entrar en UBOOT, vuelta a la normalidad tras
@@ -87,10 +89,11 @@ así que la recuperación es un flasheo completo del paquete, no un «volver atr
    `powershell -NoProfile -Command "Get-PnpDevice -PresentOnly | Where-Object {$_.FriendlyName -match 'WL82'}"`.
 3. Con el dispositivo ahí, M-Flasher (o el unbricker de la comunidad) escribe **el paquete v3.5.82** de este repositorio.
    Esa escritura la hace el propietario: **este agente nunca escribe la unidad** (AGENTS §3).
-4. Tras el flasheo, el primer arranque debe mostrar el splash y, si el guardián contó el fallo, `SAFE BOOT`.
-5. Si aparece `SAFE BOOT`, apagar y encender: la sesión se restaura y el arranque es normal. Si vuelve a reiniciarse
-   antes de 30 s con `SAFE BOOT`, el fallo no está en el estado guardado sino en el arranque mismo, y el segundo
-   intento deja la unidad en UBOOT con el contador limpio, lista para otro paquete.
+4. Tras el flasheo, el primer arranque debe mostrar el splash y llegar a HOME. Si el guardián contó un fallo, ese
+   arranque es seguro: sin la sesión guardada, que es lo que la unidad no puede volver a leer todavía.
+5. Apagar y encender: la sesión se restaura y el arranque es normal. Si vuelve a reiniciarse antes de 30 s **también
+   en el arranque seguro**, el fallo no está en el estado guardado sino en el arranque mismo, y el segundo intento deja
+   la unidad en UBOOT con el contador limpio, lista para otro paquete.
 
 Si la unidad **no aparece como `WL82 UBOOT1.00`** con OCT-/OCT+ mantenidos y tampoco como `VID_1209`: entonces el
 bloqueo es anterior al USB (alimentación, cable, o el propio SoC) y hay que decirlo así, no llamarlo firmware.
@@ -100,6 +103,6 @@ bloqueo es anterior al USB (alimentación, cable, o el propio SoC) y hay que dec
 1. Confirmar el estado de la unidad con el propietario delante: encendida, con cable de datos, y qué dice el panel.
 2. Si enumera como `WL82 UBOOT1.00`: paquete v3.5.82 y flasheo por el propietario; después, lectura de `crash` por
    consola para cerrar la causa del primer fallo.
-3. Si vuelve a arrancar y falla: la versión v3.5.82 ya deja `SAFE BOOT` y evidencia; con la unidad viva se puede leer
+3. Si vuelve a arrancar y falla: v3.5.82 ya arranca en seguro en vez de irse a UBOOT; con la unidad viva se puede leer
    el registro y hacer la bisección real entre v3.5.72 y v3.5.79.
 4. Sin canal de lectura sigue sin poder medirse el audio: eso continúa bloqueado y no se declara.

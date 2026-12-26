@@ -8,9 +8,11 @@ a M-Flasher. Y el primer arranque fallido no cambiaba nada: volvia a leer la mis
 mismo codigo que acababa de caer.
 
 - `firmware/src/bootguard.h` (nuevo): `BG_GO` / `BG_SAFE` / `BG_UBOOT`, con la decision fuera del arranque.
-- Un fallo -> **arranque seguro**: sin restaurar sesion, sin segundo nucleo, `SAFE BOOT` en el panel.
+- Un fallo -> **arranque seguro**: sin restaurar sesion, sin segundo nucleo.
 - Dos seguidos -> UBOOT, como antes, y el contador se limpia ahi: la unidad no queda enclavada.
-- La decision se toma despues del borrado de `.bss` porque su respuesta vive ahi (`boot_safe`).
+- La decision se toma despues del borrado de `.bss` porque su respuesta vive ahi (`boot_safe`). El aviso `SAFE BOOT` en
+el panel se quito: su texto ponia `voice + mod` 8 B sobre un cap sin `--allow-growth`, y el arranque seguro ya es la
+diferencia que se ve.
 
 `tests/bootguard_test.c` (112 comprobaciones) conduce la secuencia completa y queda en `tests/run_tests.sh`.
 Verdes ademas: `ui_test`, `audio_supervisor_test.py`, `crash_stability_test.py`, `boot_order_test.py`,
