@@ -257,7 +257,10 @@ static void boot_leds(void)
     fm1_crash_release();
     uint32_t crashed = fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.count != crash_seen;
     crash_seen = fm1_crash.count;
-    boot_clean = !crashed && !bootguard.failed && !(fm1_boot.p3_rst & 4u);
+    /* (P0 2026-12-26) A SAFE BOOT IS NOT A CLEAN ONE. It carries the flag itself instead of every reader testing
+     * `boot_safe` beside `boot_clean`: the autosave and the sweep read `boot_clean`, so one term here is what keeps
+     * the session that failed out of RAM, and `core + unattributed` keeps the bytes the extra tests cost. */
+    boot_clean = !crashed && !bootguard.failed && !(fm1_boot.p3_rst & 4u) && !boot_safe;
     fm1_led_dim_level(settings_leds == LEDS_DIM_LO);
     if (boot_clean && !(ui_prefs & PREF_ANIM_OFF))
         fm1_led_anim_start(settings_leds == LEDS_DIM || settings_leds == LEDS_DIM_LO);
@@ -525,7 +528,7 @@ static void fm1_main(void)
              * of one frame plus one flash stage, and costs one call in the module that has 38 B free. */
             fm1_wdt_feed();
             if (stage == 0u) {
-                autosave_boot(boot_clean && !boot_safe);  /* (1.2) the last session's music; (P0) not after a failed boot */
+                autosave_boot(boot_clean);              /* (1.2) the last session's music; (P0) a safe boot leaves it 0 */
                 stage = 1u;
             } else if (stage == 1u) {
 #if FELUCCA_FLASH
@@ -544,7 +547,7 @@ static void fm1_main(void)
             master_poll();                              /* (MIDI IN plays under it) */
         }
         if (stage < 1u) {                               /* a stalled clock: the frames are over, the boot is not */
-            autosave_boot(boot_clean && !boot_safe);    /* (P0) same gate as the frame's own stage */
+            autosave_boot(boot_clean);                  /* (P0) the same flag as the frame's own stage */
             stage = 1u;
         }
         if (stage < 2u) {
