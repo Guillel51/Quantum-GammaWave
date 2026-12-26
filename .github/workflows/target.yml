@@ -269,12 +269,17 @@ jobs:
           # (v3.5.72) 0x14, el registro de cuelgue por SysEx, encendido por defecto: +226 B en `core + unattributed`
           # (60 624 medidos en el ELF de este cambio, cap 60 400). Se declara aqui, FUERA de la continuacion,
           # 30 -> 334; XIP queda con 3 462 B libres sobre su piso de 2 304 (recomendado 3 072).
+          # (v3.5.80) UI 284 -> 294: LOS 10 B DEL CONTADOR DE ed_flash_stop. Su unico tope era el contador de
+          # TIMER5 y alimentaba el watchdog en cada vuelta; con el audio muerto y el reloj parado la unidad quedaba
+          # congelada dentro de una escritura del editor, sin reset ni registro (tests/wait_audit_test.py lo encontro).
+          # `n = 400000u` y `&& --n` son 10 B medidos en el ELF AC791N de este cambio (ui 132 884 de 132 890, 6 B
+          # libres; el cap no se mueve). El resto de los modulos queda como estaba.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=390" \
             --allow-growth "engines=860" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
-            --allow-growth "ui (the rest)=284" --allow-growth RAMTEXT=1024 \
+            --allow-growth "ui (the rest)=294" --allow-growth RAMTEXT=1024 \
             --allow-growth "storage + ota=94"
           # (FASE 3 2026-12-23) "storage + ota" 8 -> 16: la pantalla FAILED de UPDATE deja de ser un fm1_delay_ms(1500)
           # sin alimentar y pasa a 15 pasos de 100 ms con fm1_wdt_feed() en cada uno (ota_hw.c). Medido en el build de

@@ -68,7 +68,13 @@ es un arranque de 8 s sin pantalla por un saludo de 20 ms. Ahora comparte lo que
 - `[HOST]` `tests/flash_wait_bound_test.py`, `tests/xip_off_test.py`, `tests/audio_supervisor_test.py`,
   `tests/crash_stability_test.py`, `tests/ram_fault_test.py`: verdes (sin cambios en lo que fijan).
 - `[HOST]` `ui_test` compila y corre completo con los dos cambios (el `editor.c` y el `hal/` nuevo).
-- `[CI]` `target build` de este commit: XIP y RAM dentro de caps, con el delta escrito en el CHANGELOG de la fase.
+- `[CI]` `target build` del commit `af098f0e`: **rojo** en `margin_gate` por `ui (the rest)` 132 884 contra un
+  allowance de 284 (el baseline es 132 590): mi contador cuesta 10 B. El cap no se mueve (132 890, quedan 6 B) y el
+  crecimiento se declara en `target.yml` con esa medida; el gate vuelve a correr en el commit que lo declara.
+
+**No medido aquí, y una corrección:** el primer `target build` de esta fase falló en `margin_gate` (no en el cap):
+`ui (the rest)` 132 884 sobre un allowance de 284. Los 10 B son el contador de `ed_flash_stop`; se declaran con la
+medida y el cap queda intacto.
 
 **No medido aquí:** cuántos nanómetros de la unidad tarda un paso del contador nuevo (el coste en XIP lo mide el
 linker, no el cronómetro); el tiempo real de recuperación tras un cuelgue inyectado; los bloques de audio perdidos
