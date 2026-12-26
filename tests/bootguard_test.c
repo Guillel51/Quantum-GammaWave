@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+/* (P0 2026-12-26) THE BOOT-LOOP GUARD, DRIVEN THROUGH EVERY SEQUENCE.
+ *
+ * firmware/src/bootguard.h is the decision main.c's fm1_cstart takes: the `pending` word the previous run left,
+ * and the failure count in .noinit. This program says what it answers over boots, with its own counts:
+ *
+ *   1. a run that reached 30 s (pending 0) always goes on, whatever the count was;
+ *   2. one failed boot asks for SAFE, not for UBOOT: the unit tries its defaults, not the state that failed;
+ *   3. two in a row ask for UBOOT, and that is the only writer path there is;
+ *   4. reaching UBOOT clears the count, so a unit whose cause is gone boots normally after M-Flasher;
+ *   5. a SAFE boot that then reaches 30 s returns the unit to a normal boot (count 0 -> GO);
+ *   6. a long loop of failures never wraps, never goes negative and never latches: SAFE, UBOOT, SAFE, UBOOT;
+ *   7. the same word is never read as two failures: `pending` is evaluated once per boot.
+ *
+ * Class: host x86-64, the header compiled as it is. This says the sequence is right; it does not say the unit's
+ * first 30 s are 30 real seconds (that is fm1_ms, read on the unit).
+ * Usage: tests/bootguard_test */
+#include <stdio.h>
+#include <stdint.h>
+
+#include "bootguard.h"
+
+static int checks, failed;
+
+static void ok(int cond, const char *what)
+{
+    checks++;
+    if (!cond) {
+        failed++;
+        printf("FAIL  %s\n", what);
+    }
+}
+
+/* one boot: what the previous run left in `pending`, and the count it left in `failed` */
+static int boot(uint32_t pending, uint32_t *cnt)
+{
+    return bg_step(pending, cnt);
+}
+
+int main(void)
+{
+    uint32_t cnt = 0;
+    int i;
+
+    /* 1. a clean history: nothing to do, every time */
+    for (i = 0; i < 50; i++)
+        ok(boot(0u, &cnt) == BG_GO, "a clean boot was not GO");
+    ok(cnt == 0u, "a clean boot changed the failure count");
+
+    /* 2. the first failure buys the defaults, not the bootloader */
+    ok(boot(1u, &cnt) == BG_SAFE, "the first failed boot did not ask for SAFE");
+    ok(cnt == 1u, "the first failure was not counted");
+
+    /* 3. and the second one, in a row, is the writer path */
+    ok(boot(1u, &cnt) == BG_UBOOT, "two failures in a row did not ask for UBOOT");
+
+    /* 4. reaching UBOOT clears the count */
+    ok(cnt == 0u, "the count survived the UBOOT entry (a latched unit)");
+
+    /* 5. after M-Flasher, a boot that lives returns the unit to normal */
+    ok(boot(0u, &cnt) == BG_GO, "a boot after UBOOT was not GO");
+    ok(boot(1u, &cnt) == BG_SAFE, "the failure after a recovery was not SAFE");
+    ok(boot(0u, &cnt) == BG_GO, "a SAFE boot that lived did not return to GO");
+    ok(cnt == 1u, "a boot that lived did not leave the count for the 30 s clear to take");
+
+    /* 6. a long loop of failures: SAFE, UBOOT, SAFE, UBOOT -- no wrap, no latch, no negative count */
+    cnt = 0;
+    for (i = 0; i < 100; i++) {
+        int r = boot(1u, &cnt);
+        int want = (i % 2 == 0) ? BG_SAFE : BG_UBOOT;
+        if (r != want) {
+            ok(0, "the guard's alternation broke in a long loop");
+            break;
+        }
+        if (r == BG_UBOOT)
+            ok(cnt == 0u, "the count was not cleared at UBOOT");
+    }
+    ok(cnt == 0u || cnt == 1u, "the count left the range it can be in");
+
+    /* 7. one evaluation per boot: calling twice with the same word counts twice (main.c calls it once) */
+    cnt = 0;
+    ok(boot(1u, &cnt) == BG_SAFE && cnt == 1u, "the first evaluation counted wrong");
+    ok(boot(0u, &cnt) == BG_GO && cnt == 1u, "a boot that lived moved the count");
+
+    printf("bootguard: %d checks, %d failed\n", checks, failed);
+    return failed ? 1 : 0;
+}

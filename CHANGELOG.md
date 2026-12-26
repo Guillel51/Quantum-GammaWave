@@ -1,3 +1,23 @@
+## v3.5.82 — P0: un fallo de arranque ya no lleva la unidad a una pantalla negra sin decir nada.
+
+El propietario informo que el FM-1, tras instalar v3.5.79, carga el splash, se reinicia y no vuelve a encender.
+Medido en el codigo: `fm1_cstart` deja `bootguard.pending` puesto y solo el bucle principal lo limpia pasados 30 s,
+asi que cualquier arranque que muera antes cuenta como fallo; al segundo seguido llamaba a `fm1_enter_uboot()`
+--que escribe `usb_update_mode` y resetea-- **antes de inicializar el LCD**: pantalla negra, sin splash, esperando
+a M-Flasher. Y el primer arranque fallido no cambiaba nada: volvia a leer la misma sesion y la dibujaba con el
+mismo codigo que acababa de caer.
+
+- `firmware/src/bootguard.h` (nuevo): `BG_GO` / `BG_SAFE` / `BG_UBOOT`, con la decision fuera del arranque.
+- Un fallo -> **arranque seguro**: sin restaurar sesion, sin segundo nucleo, `SAFE BOOT` en el panel.
+- Dos seguidos -> UBOOT, como antes, y el contador se limpia ahi: la unidad no queda enclavada.
+- La decision se toma despues del borrado de `.bss` porque su respuesta vive ahi (`boot_safe`).
+
+`tests/bootguard_test.c` (112 comprobaciones) conduce la secuencia completa y queda en `tests/run_tests.sh`.
+Verdes ademas: `ui_test`, `audio_supervisor_test.py`, `crash_stability_test.py`, `boot_order_test.py`,
+`install_test.py`. **No hubo lectura de la unidad**: ahora mismo no se presenta al bus USB (`fm1_winusb --list` no
+la ve, y el inventario del PC no muestra `VID_1209` ni `WL82 UBOOT1.00`); el procedimiento de recuperacion y lo que
+falta estan en `docs/INCIDENTE_P0_BOOT_2026-12-26.md`.
+
 ## v3.5.81 — Margen medido: lo que quedaba duplicado, y las cifras reales del ELF.
 
 Barrido medido sobre el ELF de v3.5.80: funciones identicas 49 B en total; tablas de 16 B repetidas 1 200 B, todas

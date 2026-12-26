@@ -6,6 +6,7 @@
 #include "crash_hold.h"       /* (FASE 3 2026-12-23) the hold before the reset, with a ceiling */
 #include "../hal/fm1_stack.h"        /* (FASE 3/9) the boot stack paint and the run's water mark */
 #include "../hal/fm1_audio_sup.h"    /* (FASE 1/6) the audio stall detector's decision, driven on the host */
+#include "bootguard.h"               /* (P0 2026-12-26) the boot-loop guard's decision, driven on the host */
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
@@ -238,6 +239,12 @@ static uint32_t crash_seen __attribute__((section(".noinit")));   /* fm1_crash.c
 static uint32_t crash_rounds __attribute__((section(".noinit")));
 static uint8_t boot_clean;                    /* no crash, hang (WDT) or failed boot before this one (boot_leds):
                                                * the sweep runs and the autosave is restored (project.c autosave_boot) */
+/* (P0 2026-12-26) SET BY fm1_cstart WHEN THE PREVIOUS RUN DIED IN ITS FIRST 30 s. The unit then comes up on its
+ * defaults -- no restored session, no second core, no autosave -- which is the state that broke out of the loop the
+ * owner hit on v3.5.79: the boot re-read the session that had just crashed it and failed the same way, twice, until
+ * the guard took the unit to USB update mode with a dark screen. .bss on purpose: fm1_cstart writes it AFTER the
+ * clear, and no boot needs the flag of the boot before. */
+static uint8_t boot_safe;
 static void boot_leds(void)
 {
     /* (FASE 2/3 2026-12-25) A FAULT'S GUARD MUST NOT SURVIVE THE RESET IT CAUSED.
@@ -471,7 +478,7 @@ static void fm1_main(void)
      * failed boot are never overridden, so no setting can force a core that did not come up. */
     mc_off = (uint8_t)(ui_cpu_mode == 2u ||
                        (ui_cpu_mode != 1u && (fm1_in.buttons >> panel.btn[B_REC]) & 1u));
-    if (!mc_off && !bootguard.failed && !fm1_mc_barred()) {
+    if (!mc_off && !bootguard.failed && !boot_safe && !fm1_mc_barred()) {
         fm1_irq_off();
         fm1_guard_unlock_top();
         fm1_mc_start();
@@ -518,7 +525,7 @@ static void fm1_main(void)
              * of one frame plus one flash stage, and costs one call in the module that has 38 B free. */
             fm1_wdt_feed();
             if (stage == 0u) {
-                autosave_boot(boot_clean);              /* (1.2) the last session's music */
+                autosave_boot(boot_clean && !boot_safe);  /* (1.2) the last session's music; (P0) not after a failed boot */
                 stage = 1u;
             } else if (stage == 1u) {
 #if FELUCCA_FLASH
@@ -537,7 +544,7 @@ static void fm1_main(void)
             master_poll();                              /* (MIDI IN plays under it) */
         }
         if (stage < 1u) {                               /* a stalled clock: the frames are over, the boot is not */
-            autosave_boot(boot_clean);
+            autosave_boot(boot_clean && !boot_safe);    /* (P0) same gate as the frame's own stage */
             stage = 1u;
         }
         if (stage < 2u) {
@@ -552,6 +559,9 @@ static void fm1_main(void)
     kb_boot_hold = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */
+    if (boot_safe)                             /* (P0) after the picture is the UI's: the unit says why it is on its
+                                                * defaults instead of the session it had (the boot after a failure) */
+        ui_message("SAFE BOOT");
 
     for (;;) {
         uint32_t m = fm1_ms;
@@ -717,19 +727,6 @@ void fm1_cstart(void)
     fm1_wdt_arm(0x0D);
     fm1_core1_stop();                           /* (0.6.71) a second core a reset left running would read the RAM
                                                  * cleared below */
-    if (bootguard.magic != BOOTGUARD_MAGIC) {
-        bootguard.magic = BOOTGUARD_MAGIC;
-        bootguard.failed = 0;
-        bootguard.pending = 0;
-    }
-    if (bootguard.pending)
-        bootguard.failed++;
-    bootguard.pending = 1;
-    if (bootguard.failed >= 2u) {
-        bootguard.failed = 0;
-        bootguard.pending = 0;
-        fm1_enter_uboot();
-    }
     fm1_irq_init();
     zero_range(_bss_start, _bss_end);
     zero_range(_pool_start, _pool_end);
@@ -737,6 +734,25 @@ void fm1_cstart(void)
     /* (2.5.0) the cold buffers in the RAMTEXT tail: SRAM comes up undefined, so they are cleared here like .bss.
      * 8 976 B, once, on the same path that already clears 312 KiB of pool and 31 KiB of lowbuf. */
     zero_range(_rd_start, _rd_end);
+    /* (P0 2026-12-26) THE GUARD'S DECISION MOVED HERE, AFTER THE CLEAR, FOR ONE REASON: ITS ANSWER IS KEPT IN .bss
+     * (`boot_safe`), and the clear above would have wiped it. The decision itself is bootguard.h (bg_step), where
+     * tests/bootguard_test.c drives every transition on the host. Not a threshold moved: the count and the UBOOT
+     * entry are the ones that were here -- what changed is that the FIRST failed boot now lands on the defaults
+     * instead of on the restored session that failed, and that reaching UBOOT clears the counter. */
+    if (bootguard.magic != BOOTGUARD_MAGIC) {
+        bootguard.magic = BOOTGUARD_MAGIC;
+        bootguard.failed = 0;
+        bootguard.pending = 0;
+    }
+    {
+        int bg = bg_step(bootguard.pending, &bootguard.failed);
+        bootguard.pending = 1;
+        if (bg == BG_UBOOT) {
+            bootguard.pending = 0;
+            fm1_enter_uboot();                  /* M-Flasher's path: no panel, no backlight, no firmware on screen */
+        }
+        boot_safe = (uint8_t)(bg == BG_SAFE);
+    }
 #ifdef FELUCCA_BOOT_LZ4                     /* (3.3.40) the boot block packed: tools/bootpack.py measures and writes it */
     {   /* BOOT_LZ4 is [rt_len][data_len][rt_clen][data_clen], four u32, then the two streams; each expands into
          * the RAM it belongs to. The lengths are what the block must come out as, the stream lengths are how the

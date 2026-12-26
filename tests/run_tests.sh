@@ -810,6 +810,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ifirmware/hal -o "$OUT/audio_sup" tests/audio_sup_test.c
     run "AUDIO SUPERVISOR STATES: stopped, never rendered, slow, stop/start, wrap, and the exact window tick" \
         "$OUT/audio_sup"
+    # (P0 2026-12-26) THE BOOT-LOOP GUARD'S SEQUENCE: one failure buys the defaults, two in a row the writer path, and
+    # the count clears at UBOOT so the unit is never latched there. The decision is firmware/src/bootguard.h.
+    $CC -O2 -w -Ifirmware/src -o "$OUT/bootguard" tests/bootguard_test.c
+    run "BOOT GUARD: SAFE after one failed boot, UBOOT after two, the count cleared at UBOOT, no latch in a loop" \
+        "$OUT/bootguard"
     # (FASE 1/3 2026-12-25) the other half of 0x14: tools/fm1_crash.py reads those bytes back into the right fields and
     # refuses a body whose CRC or nonce is not its own. No unit, no MIDI port: the frame is built here.
     run "0x14 host tool: the record decoded by field, bad crc and stale nonce refused" \
