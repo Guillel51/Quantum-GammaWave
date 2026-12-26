@@ -1,3 +1,7 @@
+## v3.5.84 — 0x14: el registro de crash ahora viaja entero. El flag estaba en 1 pero la copia no se compilaba (felucca.c leia el macro antes de que ota.c lo definiera), asi que toda unidad respondia status 1 y 8 bytes; medido en el ELF de 61debdad. La copia vive en hal/fm1_crash.h y la prueba tests/crash_copy_test.c; el chequeo de peticion se comparte (ota_qry.h) y la respuesta de 0x12 se escribe de a cuatro bytes, asi que la imagen baja 96 B y core + unattributed baja a 60 586 de 60 700.
+
+0x14: el registro de crash ahora viaja entero. El flag estaba en 1 pero la copia no se compilaba (felucca.c leia el macro antes de que ota.c lo definiera), asi que toda unidad respondia status 1 y 8 bytes; medido en el ELF de 61debdad. La copia vive en hal/fm1_crash.h y la prueba tests/crash_copy_test.c; el chequeo de peticion se comparte (ota_qry.h) y la respuesta de 0x12 se escribe de a cuatro bytes, asi que la imagen baja 96 B y core + unattributed baja a 60 586 de 60 700.
+
 ## v3.5.83 — P0: el arranque deja su rastro, y el watchdog se alimenta en cada etapa.
 
 Antes, un reset que llegaba **antes** del bucle principal dejaba en el registro la etapa de la vuelta anterior: "murio
