@@ -40,11 +40,50 @@ Un flag «encendido» que no enciende nada, y ninguna prueba lo veía: `tests/ot
 
 Las dos primeras quedaron en `tests/run_tests.sh`.
 
-## Costo medido (CI, AC791N)
+## Costo medido (CI, AC791N, run 51940882551)
 
-Pendiente en este documento hasta el build del commit de la release; la tabla se completa con el número del job
-`AC791N build + memory budgets + manifest` de esa corrida. Antes del cambio: imagen **581 028 B** de 584 306,
-`core + unattributed` 60 688 de 60 700, `storage + ota` con su margen, NOINIT 15 644 de 15 696.
+| ventana | antes (61debdad) | después |
+|---|---|---|
+| imagen `build/felucca.bin` | 581 028 B | **580 932 B** (−96) |
+| `core + unattributed` | 60 688 / 60 700 (+12) | **60 586 / 60 700 (+114)** |
+| `storage + ota` | 19 592 / 19 600 (+8) | 19 592 / 19 600 (+8) |
+
+La imagen **baja** 96 B aunque el registro ahora viaja entero: el camino de 0x14 no creció porque el chequeo de
+petición se comparte y la respuesta de 0x12 se escribe de a cuatro bytes.
+
+Los primeros intentos no entraron, y las medidas dicen por qué:
+
+| intento | `core + unattributed` | `storage + ota` |
+|---|---|---|
+| copia en un bucle de 24 words | 60 742 (**−42**, FAIL) | 19 592 ok |
+| copia con `memcpy` | 60 738 (**−38**, FAIL) | 19 592 ok |
+| chequeo compartido como función en `ota.c` | 60 668 ok | 19 644 (**−44**, FAIL) |
+| chequeo en cabecera (`ota_qry.h`) + 0x12 de a cuatro | **60 586 ok** | 19 592 ok |
+
+La tercera fila es la que enseñó la regla: una función **definida** en `ota.c` se cobra a `storage + ota`, y una
+`static inline` de cabecera se cobra donde están sus llamadores (el dispatcher, en core). El chequeo compartido vale
+52 B en un lado y ahorra 120 en el otro; vive en `firmware/src/ota_qry.h` para cobrarse donde está el aire, y la
+respuesta de 0x12 pasó de doce sentencias de shift-y-store a cuatro llamadas `ota_wr32`/`ota_wr16`, que escriben los
+mismos bytes (little endian, byte a byte, `ota.c:68`).
+
+Un detalle del camino de compilación, medido también: `libc.c` se incluye ahora **antes** de los headers de HAL. Con
+la copia usando `memcpy` y `libc.c` más abajo, el build AC791N falló con `libc.c:13: error: conflicting types for
+'memcpy'`: la llamada creaba un `int memcpy()` implícito y la definición de libc.c chocaba con él.
+
+## Verificado en la imagen (no sólo en el host)
+
+Del artefacto `ac791n` del run 51940882551, en el ELF que se publica:
+
+```
+0x0205f4c0:  r2 = 0x43525348            ; "CRSH": el magic del registro
+0x0205f4c6:  if (r0 != r2) goto …        ; sin magic, 0 bytes y status 1
+0x0205f4cc:  r2 = 96
+0x0205f4d0:  call memcpy                 ; los 96 bytes del registro
+0x0205f504:  r2 = r5 | 0x8              ; 104 bytes de respuesta: ver, status, nonce, registro, crc
+0x0205f50e:  call ota_send_big
+```
+
+Y `ota_qry_bad` aparece **tres** veces llamada, una por consulta (0x12, 0x13, 0x14), no tres copias.
 
 ## Lo que falta para cerrar la fase
 
