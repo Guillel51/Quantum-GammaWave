@@ -204,7 +204,17 @@ run() {
     # of the suite at once (a CI matrix, a developer with a second shell) shared it, and on a host where the path
     # already belonged to another user `> ` failed and every group was reported as a FAIL while `cat` printed that
     # other project's output -- a suite that lies in both directions. mktemp makes it this run's own file.
-    if "$@" > "$RUNOUT" 2>&1; then r=0; else r=$?; fi
+    # (FASE 1/7 2026-12-26) A TEST THAT NEVER ENDS MUST BE NAMED, NOT LEFT RUNNING. Two `host tests` runs of this
+    # suite sat in this step for more than half an hour with no line in the log and no failure, and a job that hangs
+    # reports nothing: the release package waits for it, the release never publishes, and no test is guilty. With a
+    # window, the hung test dies as status 124, `run` prints FAIL with its own name and the job ends red in minutes.
+    # The window is generous (20 min; no test of this suite needs 20) and QG_TEST_TIMEOUT overrides it.
+    if command -v timeout >/dev/null 2>&1; then
+        if timeout "${QG_TEST_TIMEOUT:-1200}" "$@" > "$RUNOUT" 2>&1; then r=0; else r=$?; fi
+        [ "$r" = 124 ] && echo "(this test outlived its ${QG_TEST_TIMEOUT:-1200} s window)" >> "$RUNOUT"
+    else
+        if "$@" > "$RUNOUT" 2>&1; then r=0; else r=$?; fi
+    fi
     cat "$RUNOUT"
     [ "$r" = 0 ] && return 0
     fail=1
