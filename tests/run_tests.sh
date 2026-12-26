@@ -773,6 +773,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "CRASH TRACE: the ring, cr_evt_short and the six transitions' trail under load" "$OUT/crash_trace_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fx_probe" tests/fx_probe.c -lm
     run "FX measured: the phaser's and flanger's comb depth and sweep, the buses' routing, M-WIDE mono/wide/level, the low cut, the master EQ's shelves and peak" "$OUT/fx_probe"
+    # (FASE 4/6 2026-12-26) PER TRACK, not just the master: a different pitch on every part, found in the mix with a
+    # Goertzel bin, with the buses fed and the pool at its budget; a preset change on one part; a long run with stops,
+    # starts and a sound load on every part at once
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/multitrack_out_test" tests/multitrack_out_test.c -lm
+    run "MULTITRACK (output): six parts on six engines, every part's own pitch in the mix, the pool at its budget with every part kept, a preset change that cuts no other part, no NaN / ceiling / click, no hanging voice" "$OUT/multitrack_out_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/audio_stress" tests/audio_stress.c -lm
     run "AUDIO STRESS: five parts, every engine, every bus fed, MIDI and preset changes under the notes: no NaN, no clip, no DC, no click" \
         "$OUT/audio_stress" 8
