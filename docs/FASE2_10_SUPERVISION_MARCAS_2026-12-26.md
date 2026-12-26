@@ -90,9 +90,12 @@ No agregué contadores persistentes nuevos ni moví umbrales.
 
 ## 7. Pendientes
 
-1. **Bytes**: los tres sitios suman instrucciones en `storage + ota` (19 592 / 19 600 en v3.5.94) y en
-   `core + unattributed` (60 660 / 60 700). Sin toolchain pi32v2 en este host no puedo medirlos: el número sale de
-   `target.yml` sobre una rama, y si una ventana se pasa hay que liberar bytes antes de integrar.
-2. **Versión de la unidad**: `0x12` responde JEDEC `0x856014`; `0x11` no responde. Sin la versión, el registro que
+1. **Bytes, medidos.** `target.yml` del commit `ebbd1414` (rama `fix/flash-marks`): `storage + ota` **19 602 / 19 600**,
+   2 B sobre su tope. El par exterior de `ota_rawread` repetía la máscara que `fl_read` ya toma dentro; se quitó y el
+   commit `e6febe7b` quedó **verde**: `storage + ota` 19 590 (10 B libres), `core + unattributed` 60 686 (14 libres),
+   XIP 581 044 de 584 306 (3 262 libres; v3.5.94 era 581 028), RAMTEXT 3 724 de 5 008. `margin gate: 0 fallo(s)`.
+2. **Publicación**: falta la entrega de §10 desde `main` (`tools/ship.py --note ...`), que sube un parche por encima de
+   v3.5.94 y publica. La rama está medida y verde; no se integró porque el turno llegó al límite de la sesión.
+3. **Versión de la unidad**: `0x12` responde JEDEC `0x856014`; `0x11` no responde. Sin la versión, el registro que
    entrega `0x14` sigue sin ser atribuible (fase 1).
-3. Captura física nueva: con la marca ya honesta, un `/XIP` en el próximo registro sí dice algo.
+4. Captura física nueva: con la marca ya honesta, un `/XIP` en el próximo registro sí dice algo.
