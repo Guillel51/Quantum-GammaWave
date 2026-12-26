@@ -53,7 +53,7 @@ Se barrieron los cuerpos de función de la imagen buscando **duplicados byte a b
 recuperar XIP sin cambiar comportamiento): instrucciones por dirección desde `felucca.dis`, concatenadas por
 símbolo desde `felucca.syms`, comparadas exactas entre funciones de ≥ 24 B.
 
-**Resultado: 0 B en 0 grupos.**El compilador ya fusionó todo lo idéntico; no hay una función repetida que sacar. La
+**Resultado: 0 B en 0 grupos.** El compilador ya fusionó todo lo idéntico; no hay una función repetida que sacar. La
 búsqueda queda como método (script en el commit) para el día en que reaparezca.
 
 Los tres módulos más apretados siguen siendo `core + unattributed` (+10 B), `storage + ota` (+8 B) y `libc` (+4 B),
