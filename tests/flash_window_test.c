@@ -123,6 +123,10 @@ int main(void)
     {
         int rc = fl_erase4k(0x97000u);
         ok("an erase on a frozen clock and a stuck chip returns", rc != 0);
+        /* (FASE 2/10 2026-12-26) THE MEASUREMENT THE BOUND IS JUDGED BY, not the argument: the erase path's backstop
+         * is `n = max_us` status reads, and this is how many SPI0_CON accesses one of them really costs on this host.
+         * The unit's clock and its SPI divide are not these, so the figure is ORDER, not time on the FM-1. */
+        printf("window: erase on a frozen clock -> %u SPI0_CON accesses\n", spi_reads);
         ok("...with XIP restored after it", R.sfc_con == 0x100u);
         ok("...with the mask restored", irq_depth == 0);
     }

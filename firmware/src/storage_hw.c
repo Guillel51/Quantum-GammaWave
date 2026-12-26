@@ -25,16 +25,23 @@ static void audio_silence(void)                 /* IRQs off: the DMA would loop 
     for (i = 0; i < sizeof abuf / sizeof abuf[0]; i++)
         abuf[i] = 0;
 }
+/* (FASE 2/10 2026-12-26) THE ERASE CALLS THE RAM ENTRY POINT, SO IT OWES THE MARK PAIR.
+ * fl_enter() raises FM1_CR_INFLASH and fl_exit() leaves the restore to the caller (fl_erase4k, fl_read, fl_write
+ * do it). This one did not, so one erase -- which happens on every settings, autosave and reel write -- left the
+ * byte saying "flash window open" for the rest of the run, and the boot stamps /XIP on the next record from it. */
 static int st_erase(uint32_t off)
 {
     uint32_t f;
+    uint8_t m0;
     int rc;
     if (!FL_STORE_OK(off, 0x1000u))
         return -8;
     f = irq_save();
+    m0 = fm1_cr_marks;
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(off);
     irq_restore(f);
+    fm1_cr_marks = m0;
     return rc;
 }
 static int st_prog(uint32_t off, const void *src, uint32_t n)

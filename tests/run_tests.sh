@@ -828,6 +828,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # word: they are not records of this firmware, and the tool used to name a WATCHDOG reset from them anyway.
     run "CRASH TOOL LAYOUT: 0x14 replies without FULL or holding DBG1 are flagged, not read as fields" \
         python3 tests/crash_tool_layout_test.py
+    # (FASE 2/10 2026-12-26) every caller of a fl_*_ram() entry point owes the fm1_cr_marks pair: the pointer that
+    # raises FM1_CR_INFLASH cannot lower it from RAM. Boot's own ID probe, st_erase and ota_jedec did not, so /XIP was
+    # stamped on every later record. The checker rejects a sample with no save and one that saves but never restores.
+    run "FLASH MARKS: every direct fl_*_ram() caller saves and restores fm1_cr_marks" \
+        python3 tests/flash_marks_test.py
     # (FASE 2/2 2026-12-26) the calibration waits feed the watchdog, so a stopped TIMER5 froze the unit with no reset.
     run "CALIBRATION WAITS: panel_setup has a counted bound, and the checker rejects three defective samples" \
         python3 tests/blocking_waits_test.py

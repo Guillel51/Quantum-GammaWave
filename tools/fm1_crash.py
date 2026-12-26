@@ -125,6 +125,41 @@ def layout_warning(rec):
     return None
 
 
+CR_HANG_AUDIO_TOGETHER = 64       # firmware/src/crash_info.h: under this many halves is the block in flight
+
+def explain(rec):
+    """(name, detail) for WHO stopped, from the words the record already carries.
+
+    One order, one answer, and each test is a fact another writer put there: the vector says a fault, the marks say
+    which window was open, the stage says the loop's own clock stopped, and the two half counts (etm[1] = the loop's
+    last heartbeat, etm[2] = the audio's halves at the reset) say whether the sound outlived the loop. No number here
+    is guessed: a class whose evidence is absent reads as NOT DETERMINED, never as the nearest name.
+    """
+    if rec["vec"] != 0xFFFFFFFF:
+        return ("FAULT (CPU exception)", "vec 0x%08X: a vector was taken, so this is not a hang" % rec["vec"])
+    if rec["nested"] & 0x10:
+        return ("FLASH WINDOW (XIP off)",
+                "the run ended inside a flash call: with XIP off no instruction of the image can be fetched")
+    if rec["nested"] & 0x20:
+        return ("INTERRUPTS MASKED", "the run ended inside the flash driver's mask pair, with XIP back on")
+    if rec["stage"] == 10:
+        return ("MILLISECOND CLOCK STALL",
+                "stage 10: the loop's wait hit its spin ceiling and fm1_ms did not move")
+    if rec["etm"][3]:
+        return ("HANG INSIDE THE AUDIO ISR", "etm[3] = 1: the reset was found inside the audio interrupt")
+    loop_ms, loop_halves, halves = rec["etm"][0], rec["etm"][1], rec["etm"][2]
+    if loop_ms == 0:
+        return ("NOT DETERMINED", "etm[0] = 0: no loop heartbeat was written, so there is no LOOP to compare")
+    after = (halves - loop_halves) & 0xFFFFFFFF
+    if after >= CR_HANG_AUDIO_TOGETHER:
+        return ("LOOP ONLY (audio went on)",
+                "AUD+%d halves after the loop's last one: the sound outlived the loop, so the hang is in the loop"
+                % after)
+    return ("LOOP AND AUDIO TOGETHER",
+            "AUD+%d halves (< %d) after the loop's last one: the sound stopped with the loop, which is a chip-wide "
+            "stop, not a slow block" % (after, CR_HANG_AUDIO_TOGETHER))
+
+
 def read_crash(link, timeout=1.0):
     """one 0x14 exchange -> dict (status, nonce, crc, record or None)"""
     nonce = secrets.randbits(32)
@@ -160,6 +195,9 @@ def as_json(r, meta, identity=None):
     out["reset_name"] = reset_name(rec["reset"])
     if r.get("layout"):
         out["layout_warning"] = r["layout"]
+    if not r.get("layout"):
+        who = explain(rec)
+        out["who"] = {"class": who[0], "reason": who[1]}
     out["record"] = {k: ({"hex": "0x%08X" % v, "dec": v} if isinstance(v, int) else
                          [{"hex": "0x%08X" % x, "dec": x} for x in v]) for k, v in rec.items()}
     return out
@@ -173,6 +211,10 @@ def print_record(r, out):
               "early", "core", "nested", "stk_used", "stage", "page", "reset", "gx"):
         print("  %-10s 0x%08X %10d%s" % (k, rec[k], rec[k], "  " + out["reset_name"] if k == "reset" else ""))
     print("  etm        " + " ".join("0x%08X" % x for x in rec["etm"]))
+    if not out.get("layout_warning"):
+        who = explain(rec)
+        print("  WHO STOPPED: %s" % who[0])
+        print("               %s" % who[1])
     if out.get("layout_warning"):
         print("LAYOUT: " + out["layout_warning"])
         print("        the words above are the bytes the unit sent; do not read them as fields of this firmware's")

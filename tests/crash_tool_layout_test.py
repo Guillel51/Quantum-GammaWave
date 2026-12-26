@@ -90,6 +90,27 @@ def main():
     w = fm1_crash.decode(frame(dbg)[0]).get("layout")
     check("DBG1 in etm[3]: flagged", bool(w and "DBG1" in w), str(w))
 
+    # ---- WHO STOPPED: one class per witness, and no class without its evidence ----
+    def cls(**kw):
+        w = list(hang)
+        for k, v in kw.items():
+            w[{"vec": 2, "etm0": 12, "etm1": 13, "etm2": 14, "etm3": 15, "stk_used": 19, "stage": 20, "nested": 18}[k]] = v
+        r = fm1_crash.decode(frame(w)[0])
+        assert r.get("layout") is None, r.get("layout")
+        return fm1_crash.explain(r["record"])[0]
+
+    check("class: INFLASH -> flash window", cls() == "FLASH WINDOW (XIP off)", cls())
+    check("class: IROFF -> interrupts masked", cls(nested=2 | 0x20) == "INTERRUPTS MASKED", cls(nested=2 | 0x20))
+    check("class: stage 10 -> clock stall", cls(nested=2, stage=10) == "MILLISECOND CLOCK STALL")
+    check("class: in audio ISR", cls(nested=2, etm3=1) == "HANG INSIDE THE AUDIO ISR")
+    check("class: audio went on -> loop only",
+          cls(nested=2, etm1=100, etm2=2000) == "LOOP ONLY (audio went on)")
+    check("class: audio stopped with the loop",
+          cls(nested=2, etm1=100, etm2=112) == "LOOP AND AUDIO TOGETHER")
+    check("class: no heartbeat -> not determined", cls(nested=2, etm0=0) == "NOT DETERMINED")
+    check("class: a vector is a fault, not a hang", cls(vec=1) == "FAULT (CPU exception)")
+    check("class: the two windows are ordered", cls(nested=2 | 0x10 | 0x20) == "FLASH WINDOW (XIP off)")
+
     if FAIL:
         print("\n%d FAILED" % len(FAIL))
         for f in FAIL:

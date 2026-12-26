@@ -30,11 +30,20 @@ static int ota_fread(uint32_t off, void *p, uint32_t n) { return st_read(off, p,
  * first instruction from a flash the SFC was not serving. That fetch fails as "PC out of range" at the handler's
  * entry, which is the shape of the two red screens this build is chasing (pc = isr_timer5+2). The window is one
  * 256-byte read, so the render block loses nothing: it is the same mask st_read and st_erase already take. */
+/* (FASE 2/10 2026-12-26) THE WINDOW THIS CALL OPENS IS ALSO ONE IT CLOSES.
+ * fl_enter() raises FM1_CR_INFLASH after SFC_CON = 0 and fl_exit() documents that the CALLER restores the byte it
+ * found -- fl_erase4k, fl_read and fl_write all do. This call went straight to the RAM entry point and restored
+ * nothing, so one 0x12 (or one JEDEC read by the loader) left INFLASH up for the rest of the run. The boot ORs that
+ * byte into the record's `nested` (main.c) and the crash page prints /XIP from it, so every later record claimed a
+ * flash window whether or not one was open when the unit stopped -- the stale mark the owner asked about, and enough
+ * to make the /XIP of a capture unreadable. The pair is the same one the other three entry points keep. */
 static uint32_t ota_jedec(void)
 {
     uint32_t f = irq_save();
+    uint8_t m0 = fm1_cr_marks;
     uint32_t id = FL_FAR(fl_jedec_ram)();
     irq_restore(f);
+    fm1_cr_marks = m0;
     return id;
 }
 static int ota_rawread(uint32_t off, void *p, uint32_t n)

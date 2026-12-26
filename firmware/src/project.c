@@ -2074,12 +2074,22 @@ static void song_index_boot(void);
  * build, so FELUCCA_FLASH=0 -- a documented option in BUILDING.md -- did not compile: the host
  * TUs with flash off (tests/ui_test.c, tests/editor_test.c) hit an undefined FL_FAR. */
 #if FELUCCA_FLASH
+/* (FASE 2/10 2026-12-26) THE BOOT'S OWN ID PROBE WAS LEAVING /XIP UP ON EVERY RECORD.
+ * fl_enter() raises FM1_CR_INFLASH and fl_exit() leaves it to the caller to restore the byte it found; these three
+ * calls went straight to the RAM entry points and restored nothing, so from this function on -- and it runs in
+ * persist_boot, before anything else touches the flash -- the byte said "the flash window is open" for the rest of
+ * the run. The boot ORs that byte into the record's `nested` and the page prints /XIP from it, so EVERY hang or
+ * fault record claimed a flash window, whether or not one was open when the unit stopped. That is the stale mark
+ * the owner asked about: it makes the /XIP of the capture unreadable, and no amount of guarding in the window could
+ * have fixed it. One save for the three calls is enough -- they are three windows of one probe. */
 static int flash_identify(void)
 {
     fl_id_t r;
+    uint8_t m0 = fm1_cr_marks;
     r.id_a = FL_FAR(fl_jedec_ram)();
     r.id_b = FL_FAR(fl_jedec_ram)();
     r.sr = FL_FAR(fl_status_ram)();
+    fm1_cr_marks = m0;
     return fl_id_verify(&r) == FL_ID_OK;
 }
 #endif /* FELUCCA_FLASH: fl_jedec_ram/fl_status_ram live in hal/fm1_flash.h */
