@@ -287,11 +287,18 @@ static void ed_step_reply(const step_t *st)              /* the same 13 bytes */
  * stalls the sequencer; the device's own SAVE refuses with "STOP TO SAVE", the editor's confirmed save stops) */
 static int ed_flash_stop(void)
 {
-    uint32_t t0 = fm1_ms;
+    /* (FASE 4/6 2026-12-26) THE COUNT, BECAUSE THIS WAIT FED THE WATCHDOG. The only bound was `fm1_ms - t0 < 100u`,
+     * and fm1_ms is the TIMER5 counter: with the audio ISR dead and the millisecond clock stopped (the two failures
+     * that arrive together), `song.playing` never clears, the deadline never arrives, and this loop fed the watchdog on
+     * every pass -- a unit frozen inside an editor write with no reset and no record, the one class the owner's report
+     * leaves without evidence. 400 000 passes are tens of milliseconds on the unit (console.c counts its own wait the
+     * same way); past it the call gives up and answers "not stopped", which every caller already treats as "do not
+     * write": editor_fm6 and editor_backup return 3, ED_PROJECT returns without confirming, ED_UP_PUT answers 2. */
+    uint32_t t0 = fm1_ms, n = 400000u;
     if (!transport_busy())
         return 0;
     transport_req = 2;
-    while ((song.playing || chain_busy()) && fm1_ms - t0 < 100u)          /* the audio ISR stops it at its next block */
+    while ((song.playing || chain_busy()) && fm1_ms - t0 < 100u && --n)    /* the audio ISR stops it at its next block */
         fm1_wdt_feed();
     return song.playing || chain_busy();
 }

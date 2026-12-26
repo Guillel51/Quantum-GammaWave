@@ -158,7 +158,7 @@ static int fm1_mc_selftest(void)
 
 static int fm1_mc_start(void)
 {
-    uint32_t saved, t0, i;
+    uint32_t saved, t0, i, n;
     fm1_mc_hold();
     fm1_mc_box.alive = fm1_mc_box.bad = 0;
     fm1_mc_box.done = fm1_mc_box.job;
@@ -174,8 +174,13 @@ static int fm1_mc_start(void)
     FM1_C1_CON |= 8u;
     FM1_C1_CON &= ~2u;
     t0 = FM1_C1_T4();
-    while (!fm1_mc_box.alive && FM1_C1_T4() - t0 < 24000u * 20u)   /* 20 ms; the watchdog is armed before this, */
-        FM1_C1_SYNC();                                             /* so a stopped clock resets instead of hanging */
+    /* (FASE 4/6 2026-12-26) THE COUNT TOO, AS fm1_mc_wait HAS. The deadline is TIMER4's, and the comment said a stopped
+     * clock "resets instead of hanging" because nothing feeds the watchdog here -- true, and it is an 8 s boot with no
+     * screen for a 20 ms handshake. The count ends the wait in the same tens of microseconds when the clock is dead,
+     * and the caller below already treats `!alive` as "core 1 held, play on one core". */
+    n = FM1_MC_WAIT_SPINS;
+    while (!fm1_mc_box.alive && FM1_C1_T4() - t0 < 24000u * 20u && !!--n)   /* 20 ms, and a count that does not */
+        FM1_C1_SYNC();                                                     /* depend on the clock */
     *(volatile uint32_t *)0x10008u = saved;
     fm1_guard_enable(FM1_GUARD_PC);
     if (!fm1_mc_box.alive) {

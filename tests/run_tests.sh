@@ -262,6 +262,11 @@ run "XIP off: every SFC entry point runs with interrupts masked" python3 tests/x
     # capture of 2026-12-24 (HANG (WDT), LOOP 139924 ms, AUD+3). Every wait in the driver must be counted, not only
     # timed by a clock that can itself fail. Self-checked with a clock-only wait and an empty loop it must reject.
     run "FLASH WAITS: every wait in the flash driver is counted, not only timed" python3 tests/flash_wait_bound_test.py
+    # (FASE 4/6 2026-12-26) THE RULE FOR THE WHOLE TREE, not only the flash driver: a wait on hardware or on state
+    # another task publishes needs a second exit, and the nine intentional infinite loops are declared with their
+    # reason and must still exist. It found ed_flash_stop, whose only bound was the TIMER5 clock and which fed the
+    # watchdog on every pass. Self-checked with an unbounded poll and with a declared hold.
+    run "WAIT AUDIT: every wait on hardware or state has a second exit (9 declared holds)" python3 tests/wait_audit_test.py
 # (v3.5.12) THE MASK, THE HALF AND THE MAILBOX. One counted mask for the whole tree (a nested save inside
 # fm1_irq_off used to re-enable what the outer section had masked), no return inside an IRQ-off section, the
 # flash window refusing a core-1 job in flight, the half acked before it is rendered, and the mailbox's cache

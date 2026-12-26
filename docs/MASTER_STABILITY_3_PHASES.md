@@ -213,3 +213,28 @@ Descartado como causa de este caso: índices de motor/preset fuera de tabla en l
 aplicar, y ahora con test de estado). Abierto: que el disparador físico de #113 fuera el `proj_import` en vuelo — es
 consistente, no está demostrado en hardware. **No hubo prueba física nueva**: `MI_00` sigue en `usbaudio`, el bind a
 WinUSB exige administrador y MIDI abre sin transportar bytes. #113 no se cierra con esto.
+
+## 13. Fase 4/6 (2026-12-26): la regla de las esperas, y dos que la violaban
+
+Clases: `[HOST]` tests de este equipo, `[CI]` workflows, `[UNIT]` unidad conectada sin canal de lectura.
+
+**La regla, ahora medida.** `tests/wait_audit_test.py` recorre todo `firmware/`, encuentra los 14 bucles que esperan
+hardware o estado y exige una segunda salida en cada uno (contador, fecha de otra fuente o macro con dueño). Las 9
+retenciones infinitas a propósito están declaradas con su razón y el test falla si desaparecen; la exención no cubre
+un bucle con `break`/`return`, así que una espera dentro de una función declarada sigue necesitando su tope.
+
+**Defecto 1, corregido:** `ed_flash_stop()` (`src/editor.c`) tenía por único tope `fm1_ms - t0 < 100u`, el contador
+de TIMER5, y alimentaba el watchdog en cada vuelta. Con el audio muerto y el reloj parado el bucle no terminaba y el
+perro seguía comiendo: unidad congelada dentro de una escritura del editor, sin reset ni registro. Ahora lleva
+`n = 400000u`; al agotarse contesta «no se detuvo» y todos los llamadores ya lo tratan como «no escribas».
+
+**Defecto 2, corregido:** `fm1_mc_start()` esperaba 20 ms de TIMER4 y nada más (8 s de arranque sin pantalla si el
+reloj muere). Ahora comparte el contador de `fm1_mc_wait` (`FM1_MC_WAIT_SPINS`).
+
+**Lo que el supervisor cubre y lo que no.** TIMER5 muerto: lo cubre el lazo (stage 10 deja de alimentar → reset del
+watchdog). TIMER5 vivo con DMA parado o ISR sin avanzar: el supervisor de v3.5.78 (ALNK0 + `halves`, 0,5 s) con
+marca `FM1_CR_STALL`. Núcleo 1 retenido con la música andando: no hay supervisor, sólo `fm1_mc_lost` en el
+diagnóstico. Pérdida de alimentación: el registro no se conserva y esta fase no afirma lo contrario.
+
+**No hecho:** ninguna prueba física. `MI_00` sigue en `usbaudio`, el bind a WinUSB pide administrador y por MIDI no
+cruza un byte; no se escribe la flash del propietario. Detalle en `docs/FASE4_ESPERAS_2026-12-26.md`.

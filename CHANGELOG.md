@@ -1,3 +1,21 @@
+## v3.5.80 — La regla de las esperas, medida en todo el arbol: dos la violaban.
+
+El barrido de esperas no es una lista mas: es `tests/wait_audit_test.py`, que recorre `firmware/`, encuentra los 14
+bucles que esperan hardware o estado y exige una segunda salida en cada uno. Las 9 retenciones infinitas a proposito
+quedan declaradas con su razon, y el test falla si desaparecen o si una espera se esconde dentro de una de ellas.
+
+1. **`ed_flash_stop()` (editor.c)** tenia por unico tope el contador de TIMER5 y **alimentaba el watchdog en cada
+vuelta**. Con el audio ISR muerto y el reloj parado (`song.playing` que no baja, fecha que no llega) la unidad quedaba
+congelada dentro de una escritura del editor, sin reset y sin registro — la clase que el informe del propietario deja
+sin evidencia. Ahora lleva un contador (`n = 400000u`); al agotarse contesta "no se detuvo" y todos sus llamadores ya
+lo tratan como "no escribas".
+2. **`fm1_mc_start()`** esperaba 20 ms de TIMER4 y nada mas: si el reloj muere, 8 s de arranque sin pantalla por un
+saludo de 20 ms. Ahora comparte el contador de `fm1_mc_wait` (`FM1_MC_WAIT_SPINS`).
+3. **Lo que el supervisor cubre, dicho sin adornos**: TIMER5 muerto lo cubre el lazo (stage 10 deja de alimentar el
+perro); TIMER5 vivo con DMA parado o ISR sin avanzar lo cubre el supervisor de v3.5.78 con marca `FM1_CR_STALL`;
+nucleo 1 retenido con la musica andando no tiene supervisor (solo `fm1_mc_lost`); una caida de alimentacion no
+conserva el registro. Nada de esto se probo en la unidad: `MI_00` sigue en `usbaudio` y no se escribe su flash.
+
 ## v3.5.79 — La ruta del render ya no llega al flash: la regla se mide como grafo de llamadas.
 
 El caso A de #113 (`PC 0x02858E04`, `PAGE 68`) queda con su cadena de evidencia cerrada en lo que el arbol puede
