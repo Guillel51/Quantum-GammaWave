@@ -67,6 +67,14 @@ def wrapper_without_pair(src, name, head):
     return []
 
 
+def record_guard(src, name):
+    """project.c is compiled by host TUs that replace the whole flash layer and keep no record: its pair must be
+    guarded, or nothing compiles there (measured twice: `fm1_cr_marks undeclared`, then a duplicate with the harness)"""
+    if src.count("#ifdef FM1_CR_MARKS") < 2:
+        return ["%s: flash_identify's save/restore is not inside #ifdef FM1_CR_MARKS" % name]
+    return []
+
+
 def unity_order(src, name):
     """the record's header must come first, or the flash driver makes its own byte"""
     a = src.find('#include "fm1_irq.h"')
@@ -94,7 +102,7 @@ def main():
     groups = [
         ("firmware/src/ota_hw.c", calls_without_pair),
         ("firmware/src/storage_hw.c", calls_without_pair),
-        ("firmware/src/project.c", calls_without_pair),
+        ("firmware/src/project.c", lambda s, n: calls_without_pair(s, n) + record_guard(s, n)),
         ("firmware/src/felucca.c", unity_order),
         ("firmware/loader/loader.c", loader_private),
     ]

@@ -52,12 +52,6 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
  * P25Q80H, idle and unprotected: flash_ok = 1, which is what these tests assumed before the
  * identification existed. Tests that drive the identification themselves (persistence_test,
  * backup_test, fm6bank_test) define HOSTSIM_FLASH_ID and keep their own answer. */
-/* (FASE 4/10 2026-12-26) THE FLASH DRIVER'S MARKS BYTE, FOR THE HOST. project.c's boot probe saves and restores the
- * byte fm1_flash.h raises while XIP is off (fl_enter). This harness replaces the whole flash layer, so the name has to
- * exist here or the probe does not compile -- the host has no .noinit record, and a zero byte is what a boot with no
- * open window holds. */
-static uint8_t fm1_cr_marks;
-
 #ifndef HOSTSIM_FLASH_ID
 #define HOSTSIM_FLASH_ID 1
 static uint32_t fl_jedec_ram(void) { return 0x856014u; }

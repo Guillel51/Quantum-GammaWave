@@ -2085,11 +2085,15 @@ static void song_index_boot(void);
 static int flash_identify(void)
 {
     fl_id_t r;
+#ifdef FM1_CR_MARKS                  /* the build keeps the crash record: the byte exists (hal/fm1_crash.h) */
     uint8_t m0 = fm1_cr_marks;
+#endif
     r.id_a = FL_FAR(fl_jedec_ram)();
     r.id_b = FL_FAR(fl_jedec_ram)();
     r.sr = FL_FAR(fl_status_ram)();
+#ifdef FM1_CR_MARKS
     fm1_cr_marks = m0;
+#endif
     return fl_id_verify(&r) == FL_ID_OK;
 }
 #endif /* FELUCCA_FLASH: fl_jedec_ram/fl_status_ram live in hal/fm1_flash.h */
