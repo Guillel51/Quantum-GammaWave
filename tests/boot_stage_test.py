@@ -28,7 +28,7 @@ def main():
     src = MAIN.read_text(errors="ignore")
     crash = CRASH.read_text(errors="ignore")
 
-    m = re.search(r"static void boot_stage\(uint32_t code\)\s*\{(.*?)\n\}", src, re.S)
+    m = re.search(r"boot_stage\(uint32_t code\)\s*\{(.*?)\n\}", src, re.S)
     if not m:
         bad.append("main.c has no boot_stage()")
     else:
