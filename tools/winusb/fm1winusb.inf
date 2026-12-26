@@ -1,0 +1,46 @@
+; SPDX-License-Identifier: GPL-3.0-only
+; Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+;
+; (FASE 1/6 2026-12-26) THE FM-1's MIDI INTERFACE, BOUND TO WinUSB INSTEAD OF usbaudio.
+;
+; This file is the alternative route to 0x14 when Windows' MIDI layer will not create a stream: with WinUSB bound to
+; the interface, tools/fm1_winusb.py writes and reads the unit's own bulk pair (OUT 0x01 / IN 0x81) and never asks
+; wdmaud for anything. It changes THIS PC's driver choice for one interface, not the unit, and it is reversible:
+;
+;   elevated:  pnputil /add-driver tools\winusb\fm1winusb.inf /install      (or tools\fm1_winusb.py --bind)
+;   revert:    powershell -File tools\winusb\rollback.ps1                   (or tools\fm1_winusb.py --unbind)
+;
+; It matches USB\VID_1209&PID_0001&MI_00 and nothing else: the update loader (PID 0002), a keyboard or a mouse on the
+; same PC cannot match it. `Class=USBDevice` keeps it out of the audio class, so no other audio device is affected.
+
+[Version]
+Signature="$Windows NT$"
+Class=USBDevice
+ClassGuid={88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider=%MFG%
+DriverVer=12/26/2026,1.0.0.0
+CatalogFile=fm1winusb.cat
+
+[Manufacturer]
+%MFG%=Devices,NTamd64
+
+[Devices.NTamd64]
+%DEV%=Install, USB\VID_1209&PID_0001&MI_00
+
+[Install.NTamd64]
+Include=winusb.inf
+Needs=WINUSB.NT
+
+[Install.NTamd64.Services]
+Include=winusb.inf
+Needs=WINUSB.NT.Services
+
+[Install.NTamd64.HW]
+AddReg=Dev_AddReg
+
+[Dev_AddReg]
+HKR,,DeviceInterfaceGUIDs,0x10000,"{A5DCBF10-6530-11D2-901F-00C04FB951ED}"
+
+[Strings]
+MFG="Quantum GammaWave"
+DEV="FM-1 (WinUSB, direct)"

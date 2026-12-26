@@ -42,9 +42,53 @@ def main():
     r = run(["--help"], tmp)
     if r.returncode != 0:
         failures.append("--help failed (exit %d)" % r.returncode)
-    for flag in ("--list", "--ident", "--read-crash", "--raw", "--timeout"):
+    for flag in ("--list", "--ident", "--read-crash", "--raw", "--timeout",
+                 "--via", "--bind", "--unbind", "--dry-run"):       # (FASE 1/6) the two carriers and the switch
         if flag not in r.stdout:
             failures.append("--help does not name %s" % flag)
+
+    # (FASE 1/6 2026-12-26) THE ALTERNATIVE ROUTE IS IN THE TREE AND IT IS REPRODUCIBLE.
+    #   the INF matches the FM-1's MIDI interface and nothing else, and it asks for the in-box WinUSB service;
+    #   --bind/--unbind --dry-run print the exact command and change nothing (they need admin to run for real).
+    inf = ROOT / "tools" / "winusb" / "fm1winusb.inf"
+    roll = ROOT / "tools" / "winusb" / "rollback.ps1"
+    if not inf.exists() or not roll.exists():
+        failures.append("the WinUSB binding is not in the tree (tools/winusb/")
+    else:
+        text = inf.read_text()
+        if "USB\\VID_1209&PID_0001&MI_00" not in text:
+            failures.append("the INF does not match the FM-1's MI_00 interface")
+        if "Needs=WINUSB.NT" not in text:
+            failures.append("the INF does not ask for the in-box WinUSB service")
+        if "Class_" in text or "VID_1209&PID_0001\r\n" in text.replace("&MI_00", ""):
+            failures.append("the INF is broader than one interface: it would bind other devices too")
+        if "pnputil /delete-driver" not in roll.read_text():
+            failures.append("the rollback script does not remove the package it added")
+    for args in (["--bind", "--dry-run"], ["--unbind", "--dry-run"]):
+        r = run(args, tmp)
+        out = r.stdout + r.stderr
+        if "Traceback" in out:
+            failures.append("%s printed a traceback" % " ".join(args))
+        if WINDOWS:
+            if r.returncode != 0:
+                failures.append("%s exited %d, not 0 (it is only a print)" % (" ".join(args), r.returncode))
+            if "pnputil" not in out and "rollback.ps1" not in out:
+                failures.append("%s did not print the command: %r" % (" ".join(args), out[:200]))
+            if "nothing was run" not in out:
+                failures.append("%s did not say it changed nothing" % " ".join(args))
+        elif r.returncode != 2:
+            failures.append("%s off Windows exited %d, not 2" % (" ".join(args), r.returncode))
+        if list(tmp.glob("*")):
+            failures.append("%s wrote a file" % " ".join(args))
+    # the MIDI carrier: no unit, no traceback, its own code, and it names the alternative
+    r = run(["--read-crash", "--via", "midi"], tmp)
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 2:
+        failures.append("--via midi with no unit exited %d, not 2" % r.returncode)
+    if "Traceback" in out:
+        failures.append("--via midi printed a traceback")
+    if WINDOWS and "MIDI" not in out:
+        failures.append("--via midi did not say what blocked it: %r" % out[:200])
 
     # 2. an interface path that CreateFile refuses: the tool says so and exits 2
     r = run(["--path", r"\\?\usb#vid_1209&pid_0001#missing#{a5dcbf10-6530-11d2-901f-00c04fb951ed}", "--list"], tmp)

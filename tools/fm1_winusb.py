@@ -38,6 +38,20 @@ input bytes. So the two paths are measured separately and neither is inferred fr
 
 `--raw FILE` writes the reply frame as hex (default `<save>.hex`), so a capture is the bytes the unit sent plus the
 fields they mean; a timeout saves the bytes seen too, even when they are none. Nothing here writes to the unit.
+
+(FASE 1/6 2026-12-26) TWO CARRIERS, ONE SET OF FRAMES -- and the driver switch is in the tree, not in a chat log.
+Windows' MIDI layer is one carrier of the update channel (EP1 through wdmaud); WinUSB on the same EP1 pair is the
+other. `--via auto` (the default) asks WinUSB and falls back to the MIDI port, so one command reads the record by
+whichever path this PC has working, and the JSON's `source` says which one answered. The binding the WinUSB carrier
+needs is a driver choice for one interface:
+
+    python3 tools/fm1_winusb.py --bind --dry-run     # print the command, change nothing
+    python3 tools/fm1_winusb.py --bind               # tools/winusb/fm1winusb.inf (needs administrator rights)
+    python3 tools/fm1_winusb.py --unbind             # tools/winusb/rollback.ps1: usbaudio comes back
+
+Both print the INF and the service the interface has before and after, and neither touches any other device. The
+audio/MIDI endpoints are gone from Windows while WinUSB is bound, so the unit must be unplugged and replugged after
+either command; the alternative to all of it is `--via midi` on a PC where the port opens.
 """
 import argparse
 import ctypes
@@ -45,6 +59,7 @@ import json
 import os
 import secrets
 import struct
+import subprocess
 import sys
 from datetime import datetime, timezone
 
@@ -260,6 +275,141 @@ def exchange(usb, cmd, body, timeout):
     return chunks, rbody
 
 
+INF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "winusb", "fm1winusb.inf")
+ROLLBACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "winusb", "rollback.ps1")
+
+
+def elevated():
+    """is this shell administrator? pnputil needs it; nothing else here does."""
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def driver_info():
+    """(INF, service) the FM-1's MI_00 interface has today, read through PowerShell + PnP; no driver is loaded"""
+    ps = ("Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like '*VID_1209&PID_0001&MI_00*' } |"
+          " ForEach-Object { $i = $_.InstanceId;"
+          " $f = (Get-PnpDeviceProperty -InstanceId $i -KeyName DEVPKEY_Device_DriverInfPath).Data;"
+          " $s = (Get-PnpDeviceProperty -InstanceId $i -KeyName DEVPKEY_Device_Service).Data;"
+          " \"$i|$f|$s\" }")
+    try:
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-Command", ps], capture_output=True, text=True,
+                           timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out = []
+    for line in r.stdout.splitlines():
+        parts = line.strip().split("|")
+        if len(parts) == 3 and "VID_1209" in parts[0]:
+            out.append((parts[0], parts[1], parts[2]))
+    return out
+
+
+def bind_cmd(inf):
+    return ["pnputil", "/add-driver", inf, "/install"]
+
+
+def driver_switch(a):
+    """--bind / --unbind: print what it will run, and run it only when this shell is elevated and not --dry-run"""
+    if a.unbind:
+        cmd = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ROLLBACK]
+    else:
+        if not os.path.exists(a.inf):
+            print("the INF is not in the tree: %s" % a.inf)
+            return 1
+        cmd = bind_cmd(a.inf)
+    print("command: " + " ".join(cmd))
+    for inst, inf, svc in driver_info():
+        print("  now: %s  INF %s  service %s" % (inst, inf, svc))
+    if a.dry_run:
+        print("dry run: nothing was run (it needs administrator rights and it changes this PC's driver choice)")
+        return 0
+    if not elevated():
+        print("this needs administrator rights; run the command above in an elevated shell, or approve the")
+        print("elevation this tool asks for, and unplug/replug the unit afterwards")
+        return 2
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    print((r.stdout or "").strip())
+    if r.returncode:
+        print((r.stderr or "").strip())
+        return 3
+    subprocess.run(["pnputil", "/scan-devices"], capture_output=True, text=True)
+    print("after the scan (unplug and replug the unit if the service did not change):")
+    for inst, inf, svc in driver_info():
+        print("  %s  INF %s  service %s" % (inst, inf, svc))
+    return 0
+
+
+def midi_link():
+    """the WinMM route: same frames, through the MIDI port Windows already registered"""
+    import fm1_midi
+    return fm1_midi.Link("Felucca")
+
+
+def do_requests(link, route, a, path):
+    """--list, --ident and --read-crash over whatever link answers: the frames and the checks do not change"""
+    if a.list or not (a.read_crash or a.ident):
+        if route == "winusb":
+            print("WinUSB handle open, interface alt %d, %d endpoint(s)" % (link.alt, link.n_ep))
+            for pid, ptype, packet, interval in link.pipes:
+                print("  pipe 0x%02X: type %d, max packet %d, interval %d" % (pid, ptype, packet, interval))
+            print("  bulk OUT 0x%02X, bulk IN 0x%02X, timeout %.0f ms" % (link.out, link.inn, a.timeout * 1000.0))
+        else:
+            print("MIDI port open through WinMM: the same EP1 pair, without WinUSB")
+        return 0
+    if a.ident:
+        nonce = secrets.randbits(32)
+        body = struct.pack("<BI", 1, nonce) + struct.pack("<H", fm1_probe.crc16(struct.pack("<BI", 1, nonce)))
+        raw, rbody = exchange(link, 0x12, body, a.timeout)
+        if a.raw:
+            open(a.raw, "w").write(raw.hex() + "\n")
+        if rbody is None:
+            print("no reply to 0x12 on the %s route (%d bytes seen)" % (route, len(raw)))
+            return 4
+        if "error" in rbody:
+            print("0x12 reply rejected: %s" % rbody["error"])
+            return 5
+        try:
+            fields = fm1_probe.ident_fields(rbody)
+        except fm1_probe.ProbeError as e:
+            print("0x12 reply rejected: %s (raw in %s)" % (e, a.raw or "not saved"))
+            return 5
+        print("0x12 over %s: %s" % (route, json.dumps(fields, sort_keys=True)))
+        return 0
+    nonce = secrets.randbits(32)
+    body = struct.pack("<BI", fm1_crash.PROTO, nonce)
+    body += struct.pack("<H", fm1_probe.crc16(body))
+    raw, rbody = exchange(link, fm1_crash.CMD_CRASH, body, a.timeout)
+    rawf = a.raw or (a.save + ".hex")
+    if raw:
+        open(rawf, "w").write(raw.hex() + "\n")
+    if rbody is None:
+        # (FASE 2/6) A TIMEOUT IS NOT 'no-record'. They are different facts and the exit code says which.
+        print("no reply to 0x14 on the %s route: %d bytes seen, saved to %s" % (route, len(raw), rawf))
+        return 4
+    if "error" in rbody:
+        print("0x14 reply rejected: %s (raw in %s)" % (rbody["error"], rawf))
+        return 5
+    r = fm1_crash.decode(rbody)
+    if r["nonce"] != nonce:
+        print("nonce %08x, sent %08x (raw in %s)" % (r["nonce"], nonce, rawf))
+        return 6
+    meta = fm1_crash.papers(route, path)
+    out = fm1_crash.as_json(r, meta)
+    out["raw_hex"] = raw.hex()
+    json.dump(out, open(a.save, "w"), indent=2)
+    if r["status"] == 1 or r["record"] is None:
+        print("0x14 over %s: status %s (not a record of zeroes), nonce %s, raw in %s"
+              % (route, r["status_name"], out["nonce"], rawf))
+        return 1
+    print("0x14 over %s: status %s, nonce %s, crc %04x, %d bytes of record"
+          % (route, r["status_name"], out["nonce"], r["crc"], fm1_crash.RECORD_SIZE))
+    print("saved", a.save, "and", rawf)
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--list", action="store_true", help="print the unit's USB interface path and whether WinUSB can open it")
@@ -270,80 +420,65 @@ def main():
     ap.add_argument("--timeout", type=float, default=1.5)
     ap.add_argument("--path", default=None,
                     help="the interface device path (default: the first USB interface for VID 1209 / PID 0001)")
+    # (FASE 1/6 2026-12-26) THE ALTERNATIVE ROUTE, IN THE TOOL AND NOT IN A DOCUMENT. Windows' MIDI layer is one
+    # carrier of the update channel; WinUSB on the same EP1 pair is another. `--via auto` asks WinUSB first and falls
+    # back to the MIDI port, so one command reads the record by whichever path this PC has working, and the JSON says
+    # which one answered.
+    ap.add_argument("--via", choices=("auto", "winusb", "midi"), default="auto",
+                    help="carrier for 0x12/0x14: auto = WinUSB, then the MIDI port (default auto)")
+    ap.add_argument("--bind", action="store_true",
+                    help="bind the MI_00 interface to WinUSB with tools/winusb/fm1winusb.inf (needs administrator)")
+    ap.add_argument("--unbind", action="store_true", help="undo --bind (tools/winusb/rollback.ps1, needs administrator)")
+    ap.add_argument("--inf", default=INF, help="the INF --bind installs (default tools/winusb/fm1winusb.inf)")
+    ap.add_argument("--dry-run", action="store_true", help="with --bind/--unbind: print the command and change nothing")
     a = ap.parse_args()
+    if a.bind or a.unbind:
+        if not WINDOWS:
+            print("binding a driver is a Windows operation; this host is not Windows")
+            return 2
+        return driver_switch(a)
     if not WINDOWS:
         print("this tool reads the unit through WinUSB (winusb.dll), which only Windows has: "
               "on this host the interface is not bound to WinUSB")
         return 2
-    ps = [a.path] if a.path else paths()
-    if not ps:
-        print("no USB device interface for VID 1209 / PID 0001 is present")
-        return 1
-    print("device interface: %s" % ps[0])
-    try:
-        usb = Usb(ps[0])
-    except RuntimeError as e:
-        print("%s" % e)
-        print("this is the measurement, not a crash: with usbaudio bound the interface cannot be opened by WinUSB")
+    # (FASE 1/6 2026-12-26) TWO CARRIERS, ONE SET OF FRAMES. WinUSB is asked first when it is available; the MIDI port
+    # Windows already registered is the second, because a PC where usbaudio created the stream needs no binding at all.
+    route = a.via
+    if route in ("auto", "winusb"):
+        ps = [a.path] if a.path else paths()
+        if not ps:
+            print("no USB device interface for VID 1209 / PID 0001 is present: the WinUSB carrier has nothing to open")
+            if route == "winusb":
+                return 1
+        else:
+            print("device interface: %s" % ps[0])
+            try:
+                usb = Usb(ps[0])
+            except RuntimeError as e:
+                print("%s" % e)
+                print("this is the measurement, not a crash: with usbaudio bound the interface cannot be opened by WinUSB")
+                if route == "winusb":
+                    return 2
+            else:
+                try:
+                    return do_requests(usb, "winusb", a, ps[0])
+                finally:
+                    usb.close()
+    if route == "winusb":
         return 2
     try:
-        if a.list or not (a.read_crash or a.ident):
-            print("WinUSB handle open, interface alt %d, %d endpoint(s)" % (usb.alt, usb.n_ep))
-            for pid, ptype, packet, interval in usb.pipes:
-                print("  pipe 0x%02X: type %d, max packet %d, interval %d" % (pid, ptype, packet, interval))
-            print("  bulk OUT 0x%02X, bulk IN 0x%02X, timeout %.0f ms" % (usb.out, usb.inn, a.timeout * 1000.0))
-            return 0
-        if a.ident:
-            nonce = secrets.randbits(32)
-            body = struct.pack("<BI", 1, nonce) + struct.pack("<H", fm1_probe.crc16(struct.pack("<BI", 1, nonce)))
-            raw, rbody = exchange(usb, 0x12, body, a.timeout)
-            if a.raw:
-                open(a.raw, "w").write(raw.hex() + "\n")
-            if rbody is None:
-                print("no reply to 0x12 on the bulk endpoint (%d bytes seen)" % len(raw))
-                return 4
-            if "error" in rbody:
-                print("0x12 reply rejected: %s" % rbody["error"])
-                return 5
-            try:
-                fields = fm1_probe.ident_fields(rbody)
-            except fm1_probe.ProbeError as e:
-                print("0x12 reply rejected: %s (raw in %s)" % (e, a.raw or "not saved"))
-                return 5
-            print("0x12 over WinUSB: %s" % json.dumps(fields, sort_keys=True))
-            return 0
-        nonce = secrets.randbits(32)
-        body = struct.pack("<BI", fm1_crash.PROTO, nonce)
-        body += struct.pack("<H", fm1_probe.crc16(body))
-        raw, rbody = exchange(usb, fm1_crash.CMD_CRASH, body, a.timeout)
-        rawf = a.raw or (a.save + ".hex")
-        if raw:
-            open(rawf, "w").write(raw.hex() + "\n")
-        if rbody is None:
-            # (FASE 2/6) A TIMEOUT IS NOT 'no-record'. They are different facts and the exit code says which.
-            print("no reply to 0x14 on the bulk endpoint: %d bytes seen, saved to %s" % (len(raw), rawf))
-            return 4
-        if "error" in rbody:
-            print("0x14 reply rejected: %s (raw in %s)" % (rbody["error"], rawf))
-            return 5
-        r = fm1_crash.decode(rbody)
-        if r["nonce"] != nonce:
-            print("nonce %08x, sent %08x (raw in %s)" % (r["nonce"], nonce, rawf))
-            return 6
-        meta = fm1_crash.papers("winusb", ps[0])
-        out = fm1_crash.as_json(r, meta)
-        out["raw_hex"] = raw.hex()
-        json.dump(out, open(a.save, "w"), indent=2)
-        if r["status"] == 1 or r["record"] is None:
-            print("0x14 over WinUSB: status %s (not a record of zeroes), nonce %s, raw in %s"
-                  % (r["status_name"], out["nonce"], rawf))
-            return 1
-        print("0x14 over WinUSB: status %s, nonce %s, crc %04x, %d bytes of record"
-              % (r["status_name"], out["nonce"], r["crc"], fm1_crash.RECORD_SIZE))
-        print("saved", a.save, "and", rawf)
-        return 0
+        link = midi_link()
+    except SystemExit as e:                          # fm1_midi.Link raises with BOTH open codes, not a traceback
+        print("%s" % e)
+        print("the MIDI route is blocked on this PC; --bind gives the same EP1 pair to WinUSB instead")
+        return 2
+    except Exception as e:                           # no WinMM at all (not Windows)
+        print("the MIDI route is not available here: %s" % e)
+        return 2
+    try:
+        return do_requests(link, "midi", a, "Felucca")
     finally:
-        usb.close()
+        link.close()
 
 
 if __name__ == "__main__":

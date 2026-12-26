@@ -407,3 +407,76 @@ mismo byte que la FASE 1 midió. Es la primera vez que el descriptor se vuelve a
 `v3.5.74`: el árbol corrigió el byte y **la unidad no lo tiene**, así que el firmware grabado es anterior a ese
 commit (o se grabó desde uno anterior). No dice nada, en cambio, sobre por qué el flujo MIDI no arranca hoy y sí el
 2026-12-24: eso cambió, y el descriptor no cambió.
+
+---
+
+## 14. FASE 1/6 (2026-12-26): el descriptor, regla por regla, y la ruta alternativa en el árbol
+
+Pregunta: por qué `midiInOpen`/`midiOutOpen` devuelven 7 (MMSYSERR_NOMEM) mientras los demás puertos de esta PC
+abren. Antes de esta fase la respuesta era «un solo incumplimiento medido, el `wTotalLength` del header MS», sostenida
+por una lectura a mano y por una herramienta que **en una fila se equivocaba**. Las dos cosas se corrigieron.
+
+### 14.1 [HOST] El auditor aplica ahora nueve reglas
+
+`tools/usb_desc_read.py` camina el bloque como un driver y comprueba:
+
+| regla | de dónde sale | qué ve en el bloque de la unidad |
+|---|---|---|
+| el `wTotalLength` del header MS es header + jacks | MIDI 1.0 tabla 6-2 | **falla**: 65, header + 4 jacks = 37 |
+| `bLength` del header MS = 7 | MIDI 1.0 §6.3.1 | 7 |
+| ids de jack únicos y ≠ 0 | MIDI 1.0 §5.2.1 | 1, 2, 3, 4 |
+| cada OUT jack nombra un source que existe y es IN | §5.2.1 | 3←2, 4←1 |
+| el pin del source es 1 | §5.2.1 | 1, 1 |
+| el jack empotrado existe y su dirección es la del endpoint | tabla 6-4 | EP 0x01→jack 1 (IN), EP 0x81→jack 3 (OUT) |
+| ningún jack empotrado queda colgado | §5.2 | ninguno |
+| `bNumEndpoints` = los endpoints que siguen | USB 2.0 §9.6.3 | 2 y 2 en las dos interfaces |
+| `wMaxPacketSize` de bulk es 8/16/32/64 (512 en HS) | USB 2.0 §5.8.3 | 64 y 64 |
+
+Resultado sobre los 101 bytes de la unidad (`docs/fm1_usb_desc_2026-12-25.hex`): **un solo problema**, el
+`wTotalLength`. Resultado sobre el descriptor que este árbol genera hoy (`tests/usb_unit_desc_emit.c`,
+MIDI-only): **cero problemas**. La corrección de v3.5.74 (0x41 → 0x25) es la única diferencia.
+
+### 14.2 [HOST] Dos errores del propio auditor, corregidos
+
+- Imprimía `bNumEmbMIDIJack 6` para el header MS. Ese campo **no existe** en el descriptor (7 bytes) y el 6 era la
+  longitud del descriptor siguiente. La fila de la evidencia era falsa.
+- Leía el id del jack empotrado del endpoint con un byte de menos: daba `[1]` para los dos endpoints. La tabla 6-4
+  dice `bLength(4+n) type subtype bNumEmbMIDIJack BaAssocJackID[n]`, sin `iJack`, así que el quinto byte es el id: el
+  endpoint IN de la unidad declara **jack 3**, como debe. Un auditor que se equivoca acusa al dispositivo de un
+  defecto que no tiene; ahora las dos reglas tienen su muestra defectuosa en `tests/usb_desc_read_test.py`
+  (id duplicado, source inexistente, jack equivocado en el endpoint, paquete 128, `bNumEndpoints` que no coincide) y
+  cada una falla con su propio mensaje.
+
+### 14.3 Qué queda en pie sobre la causa
+
+La corrección del byte **sigue siendo la hipótesis A, no una causa probada**: es la única regla que el bloque rompe,
+y el síntoma (filtros registrados, `wMid/wPid = 0xFFFF`, fallo al crear el flujo) es compatible con un driver que
+camina el mapa de jacks con ese campo. Lo que esta fase agrega es que la afirmación «es la única» ahora la produce una
+herramienta, no una lectura a mano, y que el resto de las reglas —incluida la dirección de los jacks empotrados y el
+grafo completo— **pasan**. Confirmarlo sigue pidiendo una imagen nueva en la unidad, y este proyecto no escribe su
+flash.
+
+### 14.4 La ruta alternativa, en el árbol y sin pedirle nada al propietario
+
+`tools/fm1_winusb.py` habla EP1 por WinUSB y no pasa por `wdmaud`. Lo que faltaba era que la atadura fuera
+reproducible y que el fallo de un camino no bloqueara la lectura:
+
+```
+python3 tools/fm1_winusb.py --read-crash          # --via auto: WinUSB primero, el puerto MIDI después
+python3 tools/fm1_winusb.py --via midi --read-crash
+python3 tools/fm1_winusb.py --bind --dry-run      # imprime el comando, no cambia nada
+python3 tools/fm1_winusb.py --bind                # tools/winusb/fm1winusb.inf (pide administrador)
+python3 tools/fm1_winusb.py --unbind              # tools/winusb/rollback.ps1: vuelve usbaudio
+```
+
+- `tools/winusb/fm1winusb.inf` matchea **solo** `USB\VID_1209&PID_0001&MI_00` y pide el servicio `WINUSB.NT` que
+  Windows ya trae; no toca otro dispositivo ni otra interfaz de la unidad.
+- `tools/winusb/rollback.ps1` borra **solo** el paquete que ese INF agregó, reescanea y muestra qué servicio quedó.
+- `--via auto` es el valor por defecto: si WinUSB no puede abrir, prueba el puerto MIDI; si el puerto no existe o
+  devuelve 7, lo dice con su código (2) y nombra la otra ruta. El JSON guarda `source` con el camino que respondió.
+- Ninguna de las dos rutas escribe en la unidad: `0x14` copia el struct de `.noinit`.
+
+Lo medido hoy en esta PC: la unidad **no está presente en el bus**, así que `--list` responde «no USB device interface
+for VID 1209 / PID 0001 is present» (WinUSB) y «no MIDI device matching 'Felucca'» (MIDI), con código 1 y 2. Eso es
+el estado del enlace, no una prueba de la ruta: la ruta queda lista y probada en su manejo de estados, y la lectura
+del registro sigue **bloqueada** hasta que la unidad vuelva a enumerar.
