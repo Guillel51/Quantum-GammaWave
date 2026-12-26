@@ -187,11 +187,17 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
     uint32_t lvl = m->inc < WT_L1_INC ? 0u : m->inc < WT_L2_INC ? 1u : 2u;
     uint32_t f0, f1, i, inc, inc2, ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
     int32_t fx, uni = p[P_E2] != 0, sub = p[P_E3] * 258, tilt = (p[P_E7] - 64) * 384;
-    int32_t cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);
-    int32_t drv = p[P_E6], drive = 32768 + drv * 512, ic1 = v->s[0], ic2 = v->s[1], lp = v->s[2];
+    /* (FASE 2/6 2026-12-26) MULTIPLIES, NOT SHIFTS OF SIGNED PARAMETERS (p[] is int16_t and can be negative):
+     * `<<` on a negative value is undefined behaviour -- UBSan strict named both lines. Same values, defined. */
+    int32_t cut = ((int32_t)p[P_E4] * 256) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);
+    /* (FASE 2/6 2026-12-26) THE CARRIED STATE IS HELD AT THE RANGE THIS STAGE KEEPS. v->s[] belongs to the voice's slot,
+     * and a slot changes engine, so a tilt state can arrive from an oscillator at another scale: `s - lp` then overflowed
+     * (UBSan strict, `eng_wavetable.c: -1688 - 2147482048`). 2^22 is the bound the block below already uses. Entering
+     * state inside that range is unchanged. */
+    int32_t drv = p[P_E6], drive = 32768 + drv * 512, ic1 = v->s[0], ic2 = v->s[1], lp = clamp_sym(v->s[2], 1 << 22);
     int32_t dcx = v->s[3], dcy = v->s[4];
     int32_t wpa = xamt(p, 0), posa = xamt(p, 1), folda = p[P_MORPH];   /* (FASE 2) CHARACTER */
-    int32_t pph = v->s[5], psm = v->s[6], morph = p[P_E0] << 8;
+    int32_t pph = v->s[5], psm = v->s[6], morph = (int32_t)p[P_E0] * 256;
     /* (FASE 3) PHASE: which shape WARP's depth asks for. SINE (0) is the warp the engine has always had, bit for
      * bit; KNEE bends the read point asymmetrically, HOLD holds it for 32 steps of the cycle, X2 reads two
      * cycles and crossfades. The three read a coarser frame (16 harmonics) and fade out near the top of it. */
@@ -235,14 +241,22 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
                 wph = ph0 + (uint32_t)(kn * (fxamt * 172));
             } else if (mode == 2u) {                               /* HOLD: 32 steps of the cycle, blended */
                 uint32_t q = (ph0 + 0x04000000u) & 0xF8000000u;
-                wph = ph0 + (uint32_t)(((int32_t)(q - ph0) * fxamt) >> 7);
+                /* (FASE 2/6 2026-12-26) THE STEP'S PRODUCT IS BOUNDED: q - ph0 is a phase difference (up to a quarter of
+                 * the 32-bit turn) and fxamt is a Q7 depth, so their product left int32 -- UBSan strict,
+                 * `eng_wavetable.c: signed integer overflow: 26279744 * 97`. 2^31 / 128 = 16 777 215 is what the weight can
+                 * carry, and the blend of a 32-step hold is far inside it. */
+                wph = ph0 + (uint32_t)((clamp((int32_t)(q - ph0), -16000000, 16000000) * fxamt) >> 7);
             }
         }
         if (mode == 3u) {                                          /* X2: two cycles, crossfaded in */
             int32_t d, c = wt_pts(lvl, f0, f1, ph0, &d);
-            a = c + (((d - c) * fx) >> 8);
+            /* (FASE 2/6 2026-12-26) THE BLEND'S PRODUCT IS BOUNDED. `d - c` is the distance between two table points of
+             * a 24-bit table and fx a Q8 weight, so a loud morph made the product overflow: UBSan strict named it,
+             * `eng_wavetable.c: signed integer overflow: -25508907 * 97`. Held at 2^31 / 256 = 8 388 607, which is what a
+             * Q8 weight can carry; the blend of any two points the table holds is far inside it. */
+            a = c + ((clamp(d - c, -8388607, 8388607) * fx) >> 8);
             c = wt_pts(lvl, f0, f1, ph0 * 2u, &d);
-            b = c + (((d - c) * fx) >> 8);
+            b = c + ((clamp(d - c, -8388607, 8388607) * fx) >> 8);
             s = a + (((b - a) * fxamt) >> 7);
         } else {
             a = wt_pts(lvl, f0, f1, wph, &b);
@@ -264,6 +278,12 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
             s += (SINE[ph2 >> 22] * sub) >> 15;
             ph2 += inc >> 1;
         }
+        /* (FASE 2/6 2026-12-26) THE SAMPLE IS HELD TO THE RANGE THIS STAGE DECLARES BEFORE IT IS DIFFERENCED. `s` is a
+         * sum of table points, the sub oscillator and, for one block after a switch, another engine's state; a loud
+         * patch took it to the top of int32 and `s - lp` overflowed -- UBSan strict, `eng_wavetable.c: signed integer
+         * overflow: -1688 - 2147482048`. 2^22 is the bound the tilt line below already uses (clamp_sym(..., 1 << 22)),
+         * so nothing inside it changes. */
+        s = clamp_sym(s, 1 << 22);
         lp += (s - lp) >> 6;                              /* the tilt's split, ~1 kHz */
         if (tilt)
             s += mulq15_wide(clamp_sym(s - lp, 1 << 22), tilt);   /* (FASE 3/9) the tilt's state can be another

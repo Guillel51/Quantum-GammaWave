@@ -336,7 +336,10 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
             s = lofi_float(f, tw, tw << 8 | tf >> 16, &aux);
         }
         if (qs)
-            s = ((s + (1 << (qs - 1u))) >> qs) << qs;
+            /* (FASE 2/6 2026-12-26) A MULTIPLY, NOT A LEFT SHIFT: `<<` on a negative value is undefined behaviour and s is
+             * a sample (half of them negative). UBSan strict named it, `eng_lofi.c: left shift of negative value -6`.
+             * The value is the same -- truncate to a multiple of 2^qs -- and the multiply is defined for both signs. */
+            s = ((s + (1 << (qs - 1u))) >> qs) * (1 << qs);
         if (chip == CHIP_4B2 && (tt & 1u))                /* (4B/2: held over two t) */
             s = fb;
         fb = s;

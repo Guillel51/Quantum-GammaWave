@@ -431,6 +431,11 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
         uint32_t need_w = !was || !on || fo != TF_DRY;
         for (i = 0; i < n; i++) {
             int32_t x = out[i], y, w = need_w ? (int32_t)((i + 1u) << (12 - CTL_LOG2)) : 0;   /* 0 .. 1, Q12 */
+            /* (FASE 2/6 2026-12-26) THE INPUT IS HELD TO THE RANGE dsp.c DECLARES FOR tsvf_t ("signals stay within
+             * +-150000 so products fit in 32 bits"). The two states obey it (both are clamped below) and the input did
+             * not -- UBSan strict: `voice.c: signed integer overflow: 653 * -19073830` -- so a loud note wrapped into a
+             * sample of the wrong sign. Inside +-150000 the two lines are the same bits. */
+            x = clamp(x, -150000, 150000);
             int32_t v3 = x - ic2, v1 = (c.a1 * ic1 + c.a2 * v3) >> 13, v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3) >> 13);
             int32_t s1 = 2 * v1 - ic1, bp = (k * v1) >> 12;
             if (ft == FT_SCREAM)
@@ -1145,8 +1150,15 @@ static __attribute__((noinline)) void tilt_voice(voice_t *v, int32_t *out, uint3
     uint32_t i;
     for (i = 0; i < n; i++) {
         int32_t x = out[i], hp;
+        /* (FASE 2/6 2026-12-26) TWO CLAMPS, AND THEY ARE A CRASH FIX. `hp * k` (k up to 111) is defined only while
+         * |hp| <= 2^31 / 111 (~19.3 M), and this runs BEFORE the mix's ceiling on a part that can be far outside the
+         * range: UBSan strict named it, `voice.c: signed integer overflow: -529058041 * 74`. x is held to the 24-bit
+         * field (what the DAC and the mix carry) so `x - lp` cannot overflow either, and lp follows it by the pole's own
+         * contraction; hp gets its own bound because two bounded terms can still add up past the product. Nothing that
+         * is audio changes: inside the field the three lines are the same bits. With amt 0 this is not called at all. */
+        x = clamp(x, -16777215, 16777215);
         lp += (x - lp) >> 3;                            /* the pole: ~880 Hz at 44.1 kHz, the tilt's own pivot */
-        hp = x - lp;
+        hp = clamp(x - lp, -16777215, 16777215);
         out[i] = lp + ((hp * k) >> 6);
     }
     v->tilt_lp = lp;

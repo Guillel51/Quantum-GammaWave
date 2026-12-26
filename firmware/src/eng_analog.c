@@ -24,10 +24,15 @@ static inline int32_t svf_mode(const tsvf_t *c, int32_t in, int32_t *ic1, int32_
      * `c->a2 * v3` overflow int32 in the churn run (tests/stress_live_test.c, UBSan: 2096 * 915175824). Every
      * engine's samples live inside four full scales after their own clamp, so bounding here changes nothing that a
      * listener can hear and keeps the two multiplies below inside the type. */
-    if (in > 262143)
-        in = 262143;
-    else if (in < -262143)
-        in = -262143;
+    /* (FASE 2/6 2026-12-26) BOUNDING `in` WAS NOT ENOUGH: THE STATES COME FROM A SLOT ANOTHER ENGINE LEFT. ic1 and ic2
+     * are `v->s[0]` and `v->s[1]`, and a voice slot changes engine (an oscillator stores a phased sample there, a preset
+     * change, a stolen voice), so this filter's entry can carry a number far outside the range it keeps itself. The
+     * clamp at the end of this function never saw it. UBSan strict named it: `eng_analog.c: signed integer overflow:
+     * 7819 * -608363`. With the states and the difference inside +-150000 (dsp.c's own contract) every product below is
+     * 4096 * 300000 = 1.2e9 at most, inside int32. Inside that range the lines are the same bits. */
+    in = clamp(in, -150000, 150000);
+    *ic1 = clamp(*ic1, -150000, 150000);
+    *ic2 = clamp(*ic2, -150000, 150000);
     v3 = in - *ic2;
     int32_t v1 = (c->a1 * *ic1 + c->a2 * v3) >> 13;
     int32_t v2 = *ic2 + ((c->a2 * *ic1 + c->a3 * v3) >> 13);
@@ -150,7 +155,7 @@ static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32
     uint32_t i, inc1 = m->inc, ph0 = v->ph[0], ph1 = v->ph[1], ft = (uint32_t)p[P_FTYPE] % 8u;
     uint32_t inc2 = p[P_E1] || p[P_E7] ? cents_inc(m->pitch16 + p[P_E7] * 16, p[P_E1], 0) : inc1;
     int32_t m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = 8192 - p[P_E5] * 7600 / 127;
-    int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);
+    int32_t drive = 32768 + drv * 512, cut = ((int32_t)p[P_E4] * 256) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);   /* (FASE 2/6) a multiply, not a shift of a signed knob (UB) */
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
     tsvf_coef(&flt, cut, p[P_E5]);
@@ -194,7 +199,7 @@ static __attribute__((noinline)) void analog_ext(track_t *t, voice_t *v, int32_t
      * knob and SHAPE together (an_mext). The oscillator ratio is SYNC / RING's r, so INT and DTUNE retune it */
     uint32_t pmk = wave == AW_PM ? (uint32_t)mx * 5u / 2u + 16384u : 0u;
     int32_t det = p[P_E1] + (wave == AW_SAW3 ? mx * 40 / (127 << 8) : 0), m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = 8192 - p[P_E5] * 7600 / 127;
-    int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);
+    int32_t drive = 32768 + drv * 512, cut = ((int32_t)p[P_E4] * 256) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);   /* (FASE 2/6) a multiply, not a shift of a signed knob (UB) */
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
     tsvf_coef(&flt, cut, p[P_E5]);
@@ -330,7 +335,7 @@ static __attribute__((noinline)) void analog_dirty(track_t *t, voice_t *v, int32
     uint32_t wave = (uint32_t)p[P_E0], i, inc1 = m->inc, ph0 = v->ph[0], ph1 = v->ph[1], ft = (uint32_t)p[P_FTYPE] % 8u;
     uint32_t inc2 = p[P_E1] || p[P_E7] ? cents_inc(m->pitch16 + p[P_E7] * 16, p[P_E1], 0) : inc1;
     int32_t m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = 8192 - p[P_E5] * 7600 / 127;
-    int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);
+    int32_t drive = 32768 + drv * 512, cut = ((int32_t)p[P_E4] * 256) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);   /* (FASE 2/6) a multiply, not a shift of a signed knob (UB) */
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
     an_dirt_t dt;
