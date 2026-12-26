@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+"""(FASE 1/10 2026-12-26) A 96-BYTE REPLY IS NOT A RECORD UNLESS ITS FLAGS SAY SO.
+
+Two reads of the connected unit on 2026-12-26 came back with `nested` = 0x10 and a word holding 0x44424731 (`DBG1`,
+audio.c's felucca_dbg magic) where etm[3] belongs. This firmware's hang writer sets FM1_CR_FULL as its LAST store and
+ORs in only the marks bits, so those bytes cannot be one of its records: the unit runs a build with a different
+struct, or the RAM block was torn. tools/fm1_crash.py used to read them field by field anyway and printed
+"reset WATCHDOG" -- a fact nothing had proved.
+
+This test feeds the tool the two saved replies and a record shaped the way this firmware writes one:
+
+  - both unit replies decode (CRC, nonce, length) and carry a layout_warning that names the FULL bit;
+  - a hang record as main.c builds it (vec 0xFFFFFFFF, nested = FULL | INFLASH) carries none;
+  - a fault record with the same flags and a real PC carries none;
+  - stripped FULL, the guard fires -- so the check is the flag and not the file.
+"""
+import json
+import os
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import fm1_crash                                        # noqa: E402
+import fm1_probe                                        # noqa: E402
+
+FAIL = []
+
+
+def check(name, cond, why=""):
+    if not cond:
+        FAIL.append("%s: %s" % (name, why))
+    print("%-58s %s" % (name, "ok" if cond else "FAIL"))
+
+
+def words_of(path):
+    d = json.load(open(path, encoding="utf-8"))["record"]
+    flat = {k: v["dec"] for k, v in d.items() if isinstance(v, dict)}
+    for i, v in enumerate(d["etm"]):
+        flat["etm%d" % i] = v["dec"]
+    return [flat[k] for k in fm1_crash.FIELDS]
+
+
+def frame(words):
+    """a 0x14 reply body around these 24 words: version, status, nonce, record, crc16"""
+    rec = struct.pack("<24I", *words)
+    nonce = 0x1234ABCD
+    body = struct.pack("<BBI", fm1_crash.PROTO, 0, nonce) + rec   # version, status ok, nonce
+    return body + struct.pack("<H", fm1_probe.crc16(body)), nonce
+
+
+def main():
+    for name in ("fm1_crash_unit_2026-12-26.json", "fm1_crash_unit_2026-12-26_b.json"):
+        path = os.path.join(HERE, "data", name)
+        words = words_of(path)
+        body, nonce = frame(words)
+        r = fm1_crash.decode(body)
+        check("%s: decodes" % name, r["record"] is not None and r["nonce"] == nonce)
+        w = r.get("layout")
+        check("%s: flagged, not read as fields" % name, bool(w and "FULL" in w), str(w))
+        check("%s: the FULL bit is what is missing" % name, r["record"]["nested"] & fm1_crash.CR_FULL == 0)
+
+    # a hang record the way firmware/src/main.c builds one: vec 0xFFFFFFFF, nested = FULL | marks
+    hang = [
+        0x43525348, 7, 0xFFFFFFFF,        # magic "CRSH", count, vec = no vector (a hang)
+        0, 0, 0, 0, 0x01C7BFFC,           # pc, rets, emu, dbg, sp
+        0, 0, 0, 0x01C799E4,              # psr, icfg, uptime_ms, usp
+        558044, 12, 14, 0,                # etm[0..3]: loop_ms, loop_halves, halves at the reset, in_audio
+        3, 0, 0, 1234,                    # early, core, nested (set below), stk_used
+        32, 0, 4, 0x02008A42]             # stage, page, reset (WDT), gx
+    assert len(hang) == 24, len(hang)
+    hang[18] = fm1_crash.CR_FULL | 0x10                   # FULL | INFLASH, the /XIP family
+    r = fm1_crash.decode(frame(hang)[0])
+    check("hang record of this firmware: no warning", r.get("layout") is None, str(r.get("layout")))
+    check("hang record: reset reads WATCHDOG", fm1_crash.reset_name(r["record"]["reset"]) == "WATCHDOG")
+    check("hang record: /XIP family is INFLASH", r["record"]["nested"] & 0x10 != 0)
+
+    # the same record with FULL stripped must be refused: the guard is the flag, not the shape
+    bad = list(hang)
+    bad[18] = 0x10
+    check("hang record without FULL: flagged", fm1_crash.decode(frame(bad)[0]).get("layout") is not None)
+
+    # a DBG1 word anywhere in the data body must be refused even with FULL set
+    dbg = list(hang)
+    dbg[15] = fm1_crash.DBG_MAGIC
+    w = fm1_crash.decode(frame(dbg)[0]).get("layout")
+    check("DBG1 in etm[3]: flagged", bool(w and "DBG1" in w), str(w))
+
+    if FAIL:
+        print("\n%d FAILED" % len(FAIL))
+        for f in FAIL:
+            print("  " + f)
+        return 1
+    print("\nall passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

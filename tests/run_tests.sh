@@ -824,6 +824,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     # session. The guard in fm1_mc_run refuses it, and the checker rejects a sample with the guard removed.
     run "MULTICORE BUSY: fm1_mc_run refuses a job while the last one is in flight, and one job per block in fx.c" \
         python3 tests/mc_busy_test.py
+    # (FASE 1/10 2026-12-26) the unit's own 0x14 replies of that day carry `nested` 0x10 (no FM1_CR_FULL) and a DBG1
+    # word: they are not records of this firmware, and the tool used to name a WATCHDOG reset from them anyway.
+    run "CRASH TOOL LAYOUT: 0x14 replies without FULL or holding DBG1 are flagged, not read as fields" \
+        python3 tests/crash_tool_layout_test.py
     # (FASE 2/2 2026-12-26) the calibration waits feed the watchdog, so a stopped TIMER5 froze the unit with no reset.
     run "CALIBRATION WAITS: panel_setup has a counted bound, and the checker rejects three defective samples" \
         python3 tests/blocking_waits_test.py
