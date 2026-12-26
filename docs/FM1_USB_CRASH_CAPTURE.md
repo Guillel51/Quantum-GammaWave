@@ -1,4 +1,8 @@
 # FM-1 — captura del registro por USB y SysEx (FASE 2/3, 2026-12-26)
+<!-- (2026-12-26, fase 6/6) ESTADO AL CIERRE DE LA CAMPAÑA: sin cambio de fondo. La unidad no se presenta al
+bus USB (`tools/fm1_winusb.py --list` no encuentra 1209:0001 desde el inicio de la campaña) y sus dos extremos MIDI
+siguen devolviendo 7 bits por byte, así que no hubo lectura del registro 0x14 ni soak físico. Lo medido y lo que
+falta, por clase de evidencia, está en docs/MASTER_STABILITY_6_FASES_2026-12-26.md. -->
 
 Este documento separa cuatro clases de evidencia y no las mezcla en ninguna frase:
 
