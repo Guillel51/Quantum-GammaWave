@@ -1,7 +1,7 @@
 {
  "sections": {
   ".boot_blob": 2568,
-  ".bss": 87772,
+  ".bss": 87760,
   ".c1_stacks": 7188,
   ".c1_text": 148,
   ".data": 876,
@@ -12,9 +12,9 @@
   ".ram_text": 3576,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39660,
+  ".strtab": 39625,
   ".symtab": 57088,
-  ".text": 578320,
+  ".text": 578328,
   "NULL": 0
  },
  "symbols": {
@@ -36,7 +36,7 @@
   },
   ".L_MergedGlobals.2166": {
    "kind": "OBJECT",
-   "size": 508
+   "size": 504
   },
   ".L_MergedGlobals.2167": {
    "kind": "OBJECT",
@@ -152,15 +152,15 @@
   },
   ".L_MergedGlobals.2195": {
    "kind": "OBJECT",
-   "size": 277
+   "size": 288
   },
   ".L_MergedGlobals.2196": {
    "kind": "OBJECT",
-   "size": 288
+   "size": 304
   },
   ".L_MergedGlobals.2197": {
    "kind": "OBJECT",
-   "size": 304
+   "size": 320
   },
   ".L_MergedGlobals.2198": {
    "kind": "OBJECT",
@@ -168,29 +168,25 @@
   },
   ".L_MergedGlobals.2199": {
    "kind": "OBJECT",
-   "size": 320
+   "size": 324
   },
   ".L_MergedGlobals.2200": {
    "kind": "OBJECT",
-   "size": 324
+   "size": 336
   },
   ".L_MergedGlobals.2201": {
    "kind": "OBJECT",
-   "size": 336
+   "size": 392
   },
   ".L_MergedGlobals.2202": {
    "kind": "OBJECT",
-   "size": 392
+   "size": 432
   },
   ".L_MergedGlobals.2203": {
    "kind": "OBJECT",
-   "size": 432
-  },
-  ".L_MergedGlobals.2204": {
-   "kind": "OBJECT",
    "size": 436
   },
-  ".L_MergedGlobals.2205": {
+  ".L_MergedGlobals.2204": {
    "kind": "OBJECT",
    "size": 480
   },
@@ -1650,10 +1646,6 @@
    "kind": "OBJECT",
    "size": 8
   },
-  "N_RT": {
-   "kind": "OBJECT",
-   "size": 8
-  },
   "N_RTYPE": {
    "kind": "OBJECT",
    "size": 20
@@ -2634,6 +2626,10 @@
    "kind": "FUNC",
    "size": 24
   },
+  "audio_sup": {
+   "kind": "OBJECT",
+   "size": 8
+  },
   "autopan": {
    "kind": "FUNC",
    "size": 326
@@ -2722,6 +2718,10 @@
    "kind": "OBJECT",
    "size": 4
   },
+  "bg_intentional": {
+   "kind": "FUNC",
+   "size": 12
+  },
   "bg_mix": {
    "kind": "FUNC",
    "size": 30
@@ -2765,6 +2765,10 @@
   "boot_gain": {
    "kind": "OBJECT",
    "size": 4
+  },
+  "boot_safe": {
+   "kind": "OBJECT",
+   "size": 1
   },
   "boot_settle": {
    "kind": "OBJECT",
@@ -3252,7 +3256,7 @@
   },
   "crash_show": {
    "kind": "FUNC",
-   "size": 1204
+   "size": 1190
   },
   "crid": {
    "kind": "FUNC",
@@ -4080,7 +4084,7 @@
   },
   "drum_render": {
    "kind": "FUNC",
-   "size": 738
+   "size": 740
   },
   "drum_side_add": {
    "kind": "FUNC",
@@ -4304,11 +4308,11 @@
   },
   "dx_run": {
    "kind": "FUNC",
-   "size": 3208
+   "size": 3196
   },
   "dx_run_sn": {
    "kind": "FUNC",
-   "size": 2094
+   "size": 2044
   },
   "dx_send_ix": {
    "kind": "FUNC",
@@ -4436,7 +4440,7 @@
   },
   "ed_flash_stop": {
    "kind": "FUNC",
-   "size": 84
+   "size": 94
   },
   "ed_fm6_name": {
    "kind": "FUNC",
@@ -4444,7 +4448,7 @@
   },
   "ed_handle": {
    "kind": "FUNC",
-   "size": 9400
+   "size": 9396
   },
   "ed_handle.CAP_B": {
    "kind": "OBJECT",
@@ -4640,7 +4644,7 @@
   },
   "eng_kit": {
    "kind": "FUNC",
-   "size": 20
+   "size": 22
   },
   "eng_legacy_bit": {
    "kind": "FUNC",
@@ -4653,6 +4657,14 @@
   "eng_preset_nth": {
    "kind": "FUNC",
    "size": 50
+  },
+  "eng_silent_note_on": {
+   "kind": "FUNC",
+   "size": 2
+  },
+  "eng_silent_render": {
+   "kind": "FUNC",
+   "size": 2
   },
   "eng_slot_of": {
    "kind": "FUNC",
@@ -4808,7 +4820,7 @@
   },
   "events_block": {
    "kind": "FUNC",
-   "size": 5740
+   "size": 5720
   },
   "favorite_has": {
    "kind": "FUNC",
@@ -5112,7 +5124,7 @@
   },
   "fm1_crash_log_add": {
    "kind": "FUNC",
-   "size": 36
+   "size": 12
   },
   "fm1_crash_log_ord": {
    "kind": "OBJECT",
@@ -5124,7 +5136,7 @@
   },
   "fm1_cstart": {
    "kind": "FUNC",
-   "size": 562
+   "size": 578
   },
   "fm1_cstart.BOOT_LZ4": {
    "kind": "OBJECT",
@@ -5168,7 +5180,7 @@
   },
   "fm1_fault_tail": {
    "kind": "FUNC",
-   "size": 336
+   "size": 342
   },
   "fm1_guard_enable": {
    "kind": "FUNC",
@@ -5256,7 +5268,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 17972
+   "size": 17860
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -5300,7 +5312,7 @@
   },
   "fm1_mc_run": {
    "kind": "FUNC",
-   "size": 84
+   "size": 96
   },
   "fm1_mc_selftest_run": {
    "kind": "FUNC",
@@ -5312,11 +5324,11 @@
   },
   "fm1_mc_start": {
    "kind": "FUNC",
-   "size": 294
+   "size": 304
   },
   "fm1_mc_ticks": {
    "kind": "FUNC",
-   "size": 10
+   "size": 4
   },
   "fm1_mc_wait": {
    "kind": "FUNC",
@@ -5374,6 +5386,10 @@
    "kind": "FUNC",
    "size": 16
   },
+  "fm1_wdt_arm": {
+   "kind": "FUNC",
+   "size": 40
+  },
   "fm1_wdt_feed": {
    "kind": "FUNC",
    "size": 8
@@ -5393,14 +5409,6 @@
   "fm4_fall": {
    "kind": "FUNC",
    "size": 42
-  },
-  "fm4_gone_note_on": {
-   "kind": "FUNC",
-   "size": 2
-  },
-  "fm4_gone_render": {
-   "kind": "FUNC",
-   "size": 2
   },
   "fm4_level": {
    "kind": "FUNC",
@@ -5968,7 +5976,7 @@
   },
   "fx_trip": {
    "kind": "FUNC",
-   "size": 238
+   "size": 240
   },
   "fx_trips": {
    "kind": "OBJECT",
@@ -6144,7 +6152,7 @@
   },
   "gen_confirm_frame": {
    "kind": "FUNC",
-   "size": 5882
+   "size": 5934
   },
   "gen_confirm_frame.ed_t0": {
    "kind": "OBJECT",
@@ -6476,7 +6484,7 @@
   },
   "gl_act": {
    "kind": "FUNC",
-   "size": 866
+   "size": 872
   },
   "gl_code_ms": {
    "kind": "OBJECT",
@@ -6752,7 +6760,7 @@
   },
   "graph_fx": {
    "kind": "FUNC",
-   "size": 2024
+   "size": 2022
   },
   "graph_fx.CH_ICON": {
    "kind": "OBJECT",
@@ -6988,7 +6996,7 @@
   },
   "graph_project_used": {
    "kind": "FUNC",
-   "size": 42
+   "size": 40
   },
   "graph_retrig": {
    "kind": "FUNC",
@@ -7000,7 +7008,7 @@
   },
   "graph_scenes": {
    "kind": "FUNC",
-   "size": 746
+   "size": 734
   },
   "graph_scl_chord": {
    "kind": "FUNC",
@@ -8512,7 +8520,7 @@
   },
   "mix_part_m": {
    "kind": "FUNC",
-   "size": 3696
+   "size": 3714
   },
   "mix_r": {
    "kind": "OBJECT",
@@ -9306,6 +9314,10 @@
    "kind": "OBJECT",
    "size": 31
   },
+  "ota_qry_bad": {
+   "kind": "FUNC",
+   "size": 52
+  },
   "ota_qry_read.h": {
    "kind": "OBJECT",
    "size": 14
@@ -9316,7 +9328,7 @@
   },
   "ota_rawread": {
    "kind": "FUNC",
-   "size": 80
+   "size": 68
   },
   "ota_rbuf": {
    "kind": "OBJECT",
@@ -10033,14 +10045,6 @@
   "phq": {
    "kind": "OBJECT",
    "size": 108
-  },
-  "phys_gone_note_on": {
-   "kind": "FUNC",
-   "size": 2
-  },
-  "phys_gone_render": {
-   "kind": "FUNC",
-   "size": 2
   },
   "pj_btn": {
    "kind": "OBJECT",
@@ -11556,7 +11560,7 @@
   },
   "st_add_note": {
    "kind": "FUNC",
-   "size": 42
+   "size": 40
   },
   "st_body": {
    "kind": "FUNC",
@@ -11580,7 +11584,7 @@
   },
   "st_erase": {
    "kind": "FUNC",
-   "size": 104
+   "size": 114
   },
   "st_head": {
    "kind": "FUNC",
@@ -11814,27 +11818,23 @@
    "kind": "OBJECT",
    "size": 5
   },
+  "t5_audio_sup": {
+   "kind": "FUNC",
+   "size": 98
+  },
   "t5_key_scan": {
    "kind": "FUNC",
    "size": 1638
   },
   "t5_ms_account": {
    "kind": "FUNC",
-   "size": 148
+   "size": 78
   },
   "t5_ms_account.acc": {
    "kind": "OBJECT",
    "size": 4
   },
   "t5_ms_account.last": {
-   "kind": "OBJECT",
-   "size": 4
-  },
-  "t5_ms_account.seen": {
-   "kind": "OBJECT",
-   "size": 4
-  },
-  "t5_ms_account.still": {
    "kind": "OBJECT",
    "size": 4
   },
@@ -11972,7 +11972,7 @@
   },
   "tilt_voice": {
    "kind": "FUNC",
-   "size": 64
+   "size": 80
   },
   "tint_acc": {
    "kind": "FUNC",
@@ -12324,7 +12324,7 @@
   },
   "trk_trans": {
    "kind": "FUNC",
-   "size": 44
+   "size": 46
   },
   "trk_vcap": {
    "kind": "FUNC",
@@ -12440,7 +12440,7 @@
   },
   "uboot_from_loop": {
    "kind": "FUNC",
-   "size": 128
+   "size": 124
   },
   "ui": {
    "kind": "OBJECT",
@@ -13132,7 +13132,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.5.73: el supervisor de audio en TIMER5 (96 B medidos: la compuerta del periferico, la ventana y el pedido de reset). XIP libre 3270 B sobre un piso de 2304",
+  "accepted_below_ideal": "v3.5.95: the flash marks pair and the diagnostics cost 8 B of .text and win 232 B of XIP in the same image (fm1_main -112, t5_ms_account -70); free XIP 3 262 B is under the 4 096 ideal and above the 2 048 floor, as measured in this commit's ELF",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334
