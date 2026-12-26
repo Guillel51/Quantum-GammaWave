@@ -435,7 +435,11 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
              * +-150000 so products fit in 32 bits"). The two states obey it (both are clamped below) and the input did
              * not -- UBSan strict: `voice.c: signed integer overflow: 653 * -19073830` -- so a loud note wrapped into a
              * sample of the wrong sign. Inside +-150000 the two lines are the same bits. */
-            x = clamp(x, -150000, 150000);
+            x = clamp(x, -262143, 262143);   /* (2026-12-26) the PRODUCT's bound, not the filter's internal one: in
+                                              * this chain the SVF receives the voice's own sample (millions), and
+                                              * clamping it to dsp.c's +-150000 silenced a key -- the emulator's
+                                              * parity test caught it (peak 0.006). 262143 is 2^31 / 8192, what
+                                              * a1/a2 can carry with the states this filter keeps. */
             int32_t v3 = x - ic2, v1 = (c.a1 * ic1 + c.a2 * v3) >> 13, v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3) >> 13);
             int32_t s1 = 2 * v1 - ic1, bp = (k * v1) >> 12;
             if (ft == FT_SCREAM)
