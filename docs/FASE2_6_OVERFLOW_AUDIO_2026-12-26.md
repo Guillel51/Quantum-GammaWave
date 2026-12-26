@@ -64,6 +64,25 @@ una vez y no vuelva a llenarse. Propuesta concreta para la próxima sesión:
 No se puede cerrar #113 por esto: estos overflow son una familia de corrupción de audio, no la explicación del PC
 0x02858E04 del incidente, que sigue sin ELF del momento (ver `docs/FASE1_BUG113_V34_64_2026-12-26.md`).
 
+## 4 bis. Los cuatro clamps no entraron: el gate de márgenes los midió y no caben (2026-12-26)
+
+El build AC791N de v3.5.89 los midió y los rechazó, con nombre y número:
+
+| módulo | medido | tope |
+|---|---|---|
+| `engines` | 28 390 | 28 300 |
+| `voice + mod` | 15 450 | 15 400 |
+| `fx + slicer` | 26 412 | baseline 26 368 (+44, sin declarar) |
+
+Los tres módulos están en su tope: los clamps cuestan código (el de `eng_analog` se multiplica por cada sitio que
+llama a `svf_mode`, que es inline). Por la regla del repositorio, un tope no se mueve: se liberan bytes. Eso es trabajo
+propio y no cabe en el turno, así que **los tres archivos volvieron al estado de v3.5.86** (commit de retiro) y el
+documento queda como el plan medido con su reproducción. La Fase 2 de audio sigue pendiente con esta lista:
+
+1. recuperar ~90 B en `engines`, ~50 B en `voice + mod` y declarar o recuperar 44 B en `fx + slicer`;
+2. volver a aplicar los cuatro clamps con ese espacio libre;
+3. sumar `stress_live_test` a la corrida estricta de UBSan y vaciar la lista (el 5º sitio sigue siendo `fx.c:2619`).
+
 ## 5. Pruebas ejecutadas (HOST, esta PC)
 
 | prueba | resultado |
