@@ -52,12 +52,16 @@ veces.
 
 ## Medida (clase CI, build AC791N)
 
-| ventana | antes (build `a8c4f2a7`) | después |
-|---|---|---|
-| `graph (the pages)` | 116 986 / 117 000 | ver el job `AC791N build + memory budgets + manifest` de este commit |
-| imagen `build/felucca.bin` | 580 932 B | idem |
+Job `AC791N build + memory budgets + manifest`, run 51947523571, commit `a9fb7345`:
 
-El número exacto se completa cuando el build de este commit termina: es el que decide si la fila entró sin crecer.
+| ventana | antes (build `a8c4f2a7`) | después (`a9fb7345`) |
+|---|---|---|
+| `graph (the pages)` | 116 986 / 117 020 B (+34) | **116 972 / 117 020 B (+48)** |
+| `core + unattributed` | 60 586 / 60 700 B (+114) | 60 586 / 60 700 B (+114), sin cambio |
+| imagen `build/felucca.bin` | 580 932 B | **580 916 B** (−16) |
+
+La fila no creció: **devolvió 14 B al módulo** y 16 B a la imagen. Ningún tope se movió: `graph (the pages)`
+termina 48 B por debajo del suyo, con la fila nombrando los cuatro paros.
 
 ## Pendiente
 
