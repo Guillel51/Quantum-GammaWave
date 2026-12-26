@@ -610,6 +610,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "POLY: three keys give three voices and three notes in the output" "$OUT/poly_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_voices_test" tests/poly_voices_test.c -lm
     run "POLY (voices): eight and twelve notes on one part, five parts sharing the pool, LOAD LITE / ECO, MENU VOICES, the keybed, and the mix itself" "$OUT/poly_voices_test"
+    # (FASE 3/6 2026-12-26) the note as the OUTPUT has it, in samples: a held key's onset and release, chords of 3,
+    # 4, 6 and 8 keys starting in the same block, the sequencer's chord with STRUM 0 and set, the same pitch twice,
+    # two parts of six on the pool of twelve, and a five-key chord recorded into a step that holds four
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/timing_out_test" tests/timing_out_test.c -lm
+    run "TIMING (output): onset and length of a held note in samples, chords 3/4/6/8 together, STRUM 0 and set, repeats, 6+6 across two parts" "$OUT/timing_out_test"
     # (FASE 2, issue #107) the report's own path: the engine's preset, the keybed, 1..12 keys one at a time and at
     # once, SUSTAIN, the load budget, DUAL CORE, a long chord, fast on/off, and the voice states the monitor prints
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_report_test" tests/poly_report_test.c -lm

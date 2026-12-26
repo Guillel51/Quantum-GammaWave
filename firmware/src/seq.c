@@ -852,10 +852,15 @@ static int st_add_note(step_t *s, uint32_t note)
     for (k = 0; k < s->n && s->note[k] != note; k++)
         ;
     if (k != s->n)
+        return 0;                                   /* it is there already: nothing to add */
+    /* (FASE 3/6 2026-12-26) A FULL STEP KEEPS ITS FOUR. This wrote note[s->n - 1] whether or not there was room: on
+     * a five-key chord the fifth note REPLACED the fourth in the recorded step, so the pattern played a note the
+     * player never put there and lost one he did -- measured on host, the fifth key of a five-note hold rewrote
+     * note[3] (tests/timing_out_test.c case E). A step holds four (step_t.note[4], KB_CH); the one that does not fit
+     * is not stored, and the four that do are the first four. */
+    if (s->n >= 4u)
         return 0;
-    if (s->n < 4u)
-        s->n++;
-    s->note[s->n - 1u] = (uint8_t)note;
+    s->note[s->n++] = (uint8_t)note;
     return 1;
 }
 
