@@ -46,11 +46,16 @@ extern uint32_t _hot_start[], _hot_end[], _hot_load[];   /* (0.6.78) core 0's ho
  * build has no ALNK0 and no DMA: there the stream cannot stall and the register does not exist. */
 #ifndef __EMSCRIPTEN__
 static fm1_audio_sup_t audio_sup;                 /* hal/fm1_audio_sup.h: no register in the decision */
+/* (P0 2026-12-26) THE SUPERVISOR TAKES THE INSTRUMENT ONLY WHEN THE BOOT HANDS IT OVER. Cleared at every boot (it is
+ * .bss, and the boot writes it again below) and set once, after audio_fade_in_settled() and before the idle loop: a
+ * first block that has not arrived yet during the bring-up is not a stall, and the detector that reset the unit inside
+ * its own boot is how a single slow start became a boot loop. */
+static uint8_t audio_sup_armed;
 static __attribute__((noinline)) void t5_audio_sup(void)
 {
     /* The decision is the header's, so tests/audio_sup_test.c drives every transition on the host; this
      * function only supplies the two facts it needs, each from outside the ISR it watches. */
-    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves)) {
+    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, audio_sup_armed)) {
         /* (FASE 1/6) THE RESET LEAVES THE RECORD IT DESERVES. fm1_reset_now() is a core reset, so the next boot
          * reads SOFT and CR_RST_AMBIENT does not fire on purpose (a menu reboot is not a crash). This bit, in the
          * marks byte the boot already copies, is what makes the boot write the hang record for this one. */
@@ -528,6 +533,7 @@ static void fm1_main(void)
      * the signal cannot hide a step that is in the hardware. The splash lasts seconds, so this costs no boot time
      * and no key press waits for it -- the first note after the boot finds the stage open and the gain at unity. */
     audio_fade_in_settled();
+    audio_sup_armed = 1;                              /* (P0) from here a stalled stream is a real stall */
     boot_stage(32u);                                  /* (P0) the output is open: only the splash's work is left */
     /* (v2.9.7) THE BOOT RUNS UNDER THE PICTURE, one stage a frame. The splash already painted itself as
      * the earlier stages finished, but the three that reach the flash -- the autosave's read, the TAKES

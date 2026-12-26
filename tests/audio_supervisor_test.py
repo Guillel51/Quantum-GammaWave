@@ -33,7 +33,7 @@ def check(text, sup):
     if not b:
         bad.append("the supervisor is not a section of its own in main.c (t5_audio_sup, noinline)")
         return bad
-    if "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves)" not in b:
+    if "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, audio_sup_armed)" not in b:
         bad.append("the supervisor does not hand the decision the peripheral's bit and the ISR's half count")
     if "fm1_reset_now();" not in b:
         bad.append("the supervisor does not request the core reset that makes the boot write the hang record")
@@ -42,7 +42,7 @@ def check(text, sup):
     if "(cr_marks & FM1_CR_STALL)" not in text:
         bad.append("the boot's record condition ignores the stall mark")
     # the decision itself: the gate, the window, and a state that a stopped stream clears
-    if "if (!running)" not in sup or "return 0;" not in sup:
+    if "if (!armed || !running)" not in sup or "return 0;" not in sup:
         bad.append("the decision does not stop at a stream that is disabled on purpose")
     if "FM1_AUDIO_SUP_TICKS 500u" not in sup:
         bad.append("the decision has no 0.5 s window: one tick without a half is not a stall")
@@ -50,6 +50,11 @@ def check(text, sup):
         bad.append("the decision does not count consecutive ticks against the window")
     if "halves != s->seen" not in sup:
         bad.append("the decision does not treat a moved half count as progress")
+    # (P0 2026-12-26) the supervisor must not adjudicate the boot: disarmed until main.c hands the instrument over
+    if "audio_sup_armed = 1" not in text:
+        bad.append("nothing arms the supervisor: it either never works or works during the boot")
+    if "static uint8_t audio_sup_armed" not in text:
+        bad.append("the supervisor's armed gate is not a boot-scoped flag in main.c")
     return bad
 
 
@@ -63,13 +68,14 @@ def main():
         print("audio supervisor: %d problems" % len(bad))
         return 1
     samples = {
-        "no peripheral gate in the decision": (text, sup.replace("if (!running)", "if (0)", 1)),
+        "no peripheral gate in the decision": (text, sup.replace("if (!armed || !running)", "if (0)", 1)),
         "no window": (text, sup.replace("FM1_AUDIO_SUP_TICKS 500u", "FM1_AUDIO_SUP_TICKS 0u", 1)),
         "no reset request": (text.replace("fm1_reset_now();", "(void)0;", 1), sup),
         "no stall mark": (text.replace("fm1_cr_marks |= FM1_CR_STALL;", "(void)0;", 1), sup),
+        "the supervisor works during the boot": (text.replace("audio_sup_armed = 1", "audio_sup_armed = 0", 1), sup),
         "main.c passes its own count instead of the ISR's":
-            (text.replace("fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves)",
-                          "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), 0u)", 1), sup),
+            (text.replace("fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, audio_sup_armed)",
+                          "fm1_audio_sup_step(&audio_sup, fm1_audio_running(), 0u, 1)", 1), sup),
     }
     for name, (t, s) in samples.items():
         if (t, s) == (text, sup):
@@ -79,7 +85,7 @@ def main():
             print("FAIL  the checker accepts the defective sample \"%s\"" % name)
             return 1
     print("audio supervisor: outside the ISR, gated by the peripheral, with a window and a record path, "
-          "and four defective samples are rejected")
+          "and five defective samples are rejected")
     return 0
 
 

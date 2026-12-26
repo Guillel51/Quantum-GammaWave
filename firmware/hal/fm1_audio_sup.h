@@ -33,10 +33,21 @@ typedef struct {
     uint32_t still;                /* consecutive ticks with the stream on and that count unchanged */
 } fm1_audio_sup_t;
 
-/* 1: reset the core (the stream is enabled and has not advanced for more than the window). 0: nothing. */
-static inline int fm1_audio_sup_step(fm1_audio_sup_t *s, int running, uint32_t halves)
+/* (P0 2026-12-26) THE SUPERVISOR DOES NOT ADJUDICATE THE BOOT, AND `armed` IS THAT RULE.
+ * This detector was, by construction, able to reset the unit during its own bring-up: the boot enables ALNK0 in
+ * audio_init and arms TIMER5 a few stages later, so the first half second of every boot ran with the peripheral on and
+ * the counter at whatever the reset left. If the engine's first half did not arrive inside the window -- a slow flash
+ * read holding the ISR, a DAC that has not settled, a first block that takes longer than the boot assumes -- the
+ * supervisor asked for a core reset, the next boot did the same, and the boot-loop guard took the unit to USB update
+ * mode with a dark screen. That is the shape of the v3.5.79 report, and no unit is needed to close it: a stream that
+ * has not rendered yet is the boot's business, not a stall. `armed` is set once, where the boot hands the instrument
+ * over to its main loop; before that this looks at nothing and keeps no window. A stall AFTER that is still caught and
+ * still resets, which is the whole reason the detector exists.
+ *
+ * 1: reset the core (armed, the stream is enabled and has not advanced for more than the window). 0: nothing. */
+static inline int fm1_audio_sup_step(fm1_audio_sup_t *s, int running, uint32_t halves, int armed)
 {
-    if (!running) {                 /* stopped by design (crash page, UBOOT, boot): not a stall */
+    if (!armed || !running) {       /* still booting, or stopped by design (crash page, UBOOT): not a stall */
         s->seen = s->still = 0;
         return 0;
     }

@@ -40,7 +40,7 @@ static int frozen_ticks(fm1_audio_sup_t *s, uint32_t halves, int n, int *first)
     int i, fired = 0;
     *first = -1;
     for (i = 1; i <= n; i++)
-        if (fm1_audio_sup_step(s, 1, halves)) {
+        if (fm1_audio_sup_step(s, 1, halves, 1)) {
             fired++;
             if (*first < 0)
                 *first = i;
@@ -55,11 +55,11 @@ int main(void)
 
     /* 1. stopped by design: ALNK0 off (the crash page, UBOOT, boot) */
     for (i = 0; i < 10000; i++)
-        ok(fm1_audio_sup_step(&s, 0, 1234u) == 0, "a stopped stream asked for a reset");
+        ok(fm1_audio_sup_step(&s, 0, 1234u, 1) == 0, "a stopped stream asked for a reset");
     ok(s.seen == 0 && s.still == 0, "a stopped stream did not clear the state");
 
     /* 2. enabled and never rendered: the first half is pending, and the window covers it */
-    ok(fm1_audio_sup_step(&s, 1, 0u) == 0, "a stream that never rendered reset on the first tick");
+    ok(fm1_audio_sup_step(&s, 1, 0u, 1) == 0, "a stream that never rendered reset on the first tick");
     ok(s.still == 1, "the first tick with no movement did not start the window");
 
     /* 4. from there, enabled and frozen: exactly TICKS + 1 ticks after the first one, not one less */
@@ -68,19 +68,19 @@ int main(void)
     ok(first == (int)FM1_AUDIO_SUP_TICKS, "the reset came at the wrong tick (one sampled tick is already counted)");
 
     /* 5. a stop clears it: the next start gets a whole window again */
-    ok(fm1_audio_sup_step(&s, 0, 0u) == 0, "a stop asked for a reset");
+    ok(fm1_audio_sup_step(&s, 0, 0u, 1) == 0, "a stop asked for a reset");
     ok(s.seen == 0 && s.still == 0, "a stop did not clear the window");
-    ok(fm1_audio_sup_step(&s, 1, 7000u) == 0, "the first tick after a stop asked for a reset");
+    ok(fm1_audio_sup_step(&s, 1, 7000u, 1) == 0, "the first tick after a stop asked for a reset");
 
     /* 3. a stream that advances is never a stall, slow or fast */
     for (i = 0; i < 5000; i++)
-        ok(fm1_audio_sup_step(&s, 1, 7000u + (uint32_t)(i / 500)) == 0, "an advancing stream asked for a reset");
+        ok(fm1_audio_sup_step(&s, 1, 7000u + (uint32_t)(i / 500), 1) == 0, "an advancing stream asked for a reset");
 
     /* 6. a long silence, then one half: the window starts again */
     s.seen = s.still = 0;
     (void)frozen_ticks(&s, 100u, 400, &first);
     ok(first < 0, "the window fired earlier than it should");
-    ok(fm1_audio_sup_step(&s, 1, 101u) == 0, "the tick that saw a moved count asked for a reset");
+    ok(fm1_audio_sup_step(&s, 1, 101u, 1) == 0, "the tick that saw a moved count asked for a reset");
     ok(s.still == 0, "a moved count did not clear the still counter");
     fired = frozen_ticks(&s, 101u, 400, &first);
     ok(fired == 0, "the window was not restarted after the count moved");
@@ -88,17 +88,25 @@ int main(void)
     /* 7. the half count wraps: movement, not a stall */
     s.seen = 0xFFFFFFFFu;
     s.still = 999u;
-    ok(fm1_audio_sup_step(&s, 1, 0u) == 0, "a wrapped count read as a stall");
+    ok(fm1_audio_sup_step(&s, 1, 0u, 1) == 0, "a wrapped count read as a stall");
     ok(s.still == 0, "a wrapped count did not clear the still counter");
 
     /* 8. the real sequence: alive, then frozen, and the reset asked for at the window's own tick */
     s.seen = s.still = 0;
     for (i = 0; i < 300; i++)
-        ok(fm1_audio_sup_step(&s, 1, 5000u + (uint32_t)i) == 0, "a live stream asked for a reset");
+        ok(fm1_audio_sup_step(&s, 1, 5000u + (uint32_t)i, 1) == 0, "a live stream asked for a reset");
     fired = frozen_ticks(&s, 5299u, 502, &first);
     /* every tick past the window asks again -- the caller resets on the first answer, so the second one never runs */
     ok(fired == 2, "the frozen stream did not ask for a reset in each tick past the window");
     ok(first == (int)FM1_AUDIO_SUP_TICKS + 1, "the reset after a live stream came at the wrong tick");
+
+    /* 9. (P0 2026-12-26) DISARMED: the boot owns the stream until it hands the instrument over. A first half that has
+     * not arrived during the bring-up must never reset the unit -- that is the boot loop this gate closes. */
+    s.seen = s.still = 0;
+    for (i = 0; i < 5000; i++)
+        ok(fm1_audio_sup_step(&s, 1, 0u, 0) == 0, "a disarmed supervisor asked for a reset during the boot");
+    ok(s.seen == 0 && s.still == 0, "a disarmed supervisor kept a window");
+    ok(fm1_audio_sup_step(&s, 1, 4242u, 1) == 0, "the first tick after arming asked for a reset");
 
     printf("audio supervisor: %d checks, %d FAILED\n", checks, failed);
     return failed ? 1 : 0;
