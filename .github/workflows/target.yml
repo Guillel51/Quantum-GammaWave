@@ -277,7 +277,11 @@ jobs:
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=390" \
-            --allow-growth "engines=860" --allow-growth "voice + mod=162" \
+            # (FASE 2/6 2026-12-26) engines 860 -> 920: el SVF analogico con UNA copia (noinline) y su estado acotado,
+            # la rodilla dentro de svf_mode, los shifts de un valor con signo fuera, el polo del wavetable en 64 bits,
+            # los polos de DIST y la envolvente de pitch de fm6 en 64 bits y los envios y fades partidos. Medido en el
+            # ELF AC791N de este cambio: 28 296 de 28 300 antes del ultimo sitio. El cap no se toca.
+            --allow-growth "engines=920" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=294" --allow-growth RAMTEXT=1024 \
             --allow-growth "storage + ota=94"

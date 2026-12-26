@@ -270,7 +270,12 @@ static __attribute__((noinline)) void wt_render(track_t *t, voice_t *v, int32_t 
             s += (SINE[ph2 >> 22] * sub) >> 15;
             ph2 += inc >> 1;
         }
-        lp += (s - lp) >> 6;                              /* the tilt's split, ~1 kHz */
+        /* (FASE 2/6 2026-12-26) THE POLE'S OWN SUM, WIDE. `s - lp` adds two numbers the engine does not own: a sample
+         * and a state that the slot may have inherited from another engine's scale, and UBSan reached it as
+         * 2 147 482 048 + 33 554 430 (and its mirror) on this line. The subtract is 64-bit, so the difference is exact
+         * for every pair the type can hold and no intermediate leaves it; the quarter that goes back into lp keeps the
+         * pole where it was. */
+        lp += (int32_t)(((int64_t)s - lp) >> 6);          /* the tilt's split, ~1 kHz */
         if (tilt)
             s += mulq15_wide(clamp_sym(s - lp, 1 << 22), tilt);   /* (FASE 3/9) the tilt's state can be another
                                                                  * engine's, at its own scale: bounded, and the

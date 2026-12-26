@@ -1123,6 +1123,13 @@ else
     UBSCC="${CC%% *} -O1 -g -fsanitize=undefined,bounds -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src"
     $UBSCC -o "$A/ub_ui" tests/ui_test.c -lm
     UBSAN_OPTIONS=halt_on_error=1 run "UBSan strict: ui_test, every engine and screen (no signed overflow, no shift of a negative, no OOB)" "$A/ub_ui"
+    # (FASE 2/6 2026-12-26) THE CHURN RUN IN THE SAME CONFIGURATION. tests/stress_live_test.c moves every engine,
+    # the voice pool, the FX and the sequencer under sustained notes, and it is the run that found the overflow
+    # family of this phase (voice.c tilt, eng_analog's SVF state, the wavetable's pole, DIST's poles, fm6's
+    # pitch envelope, the sends and the fades). "live: all passed" is the same line the suite already reads;
+    # with the strict flags a single undefined operation stops it.
+    $UBSCC -o "$A/ub_live" tests/stress_live_test.c -lm
+    UBSAN_OPTIONS=halt_on_error=1 run "UBSan strict: stress_live, every engine under sustained notes (the churn run)" "$A/ub_live"
 fi
 
 # (v1.5.12) the RAM windows, when there is a target build to read: the map is what the linker wrote, and a
