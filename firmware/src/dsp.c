@@ -204,6 +204,16 @@ static inline int32_t amp_at(const vmod_t *m, uint32_t i)
  * returns amp0 for every i, so the whole walk is `mulq15_wide(mulq15_wide(s, amp0), VOICE_FS)`. The test is
  * one comparison per sample and the result is bit-identical: amp_at() with amp1 == amp0 computes x = 0, and
  * 0 + ((0 + 0) >> 5) is 0, so the value it returns is exactly amp0. */
+/* (FASE 2/6 2026-12-26) THE RAMP IS OUT OF LINE; THE HELD NOTE STAYS INLINE. engines.c includes dsp.c and the eng_*.c
+ * files in one translation unit, so an inline here was copied at every one of the eighteen voice_amp() sites. The
+ * common case (amp0 == amp1, a held note inside a block) is two multiplies and stays where it is, and the ramp -- the
+ * rare one -- becomes one function the eighteen sites call. Nothing about the value changes: it is the same amp_at()
+ * and the same two mulq15_wide, and tests/audio_quality.c keeps its hashes. It is what paid for the bounds that closed
+ * the nine UBSan sites of this phase in `engines`, whose window had 32 B free and needed 104. */
+static __attribute__((noinline)) int32_t voice_amp_ramp(int32_t s, const vmod_t *m, uint32_t i)
+{
+    return mulq15_wide(mulq15_wide(s, amp_at(m, i)), VOICE_FS);
+}
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
 {
     if (m->amp0 == m->amp1)
@@ -216,7 +226,7 @@ static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
      * is bit-identical whenever the product fits, which is every in-range sample, so the sound does not move
      * (tests/golden.txt stays as it is). The second stage multiplies a bounded Q15 by VOICE_FS and was
      * already safe; it is written the same way so neither stage can overflow again. */
-    return mulq15_wide(mulq15_wide(s, amp_at(m, i)), VOICE_FS);
+    return voice_amp_ramp(s, m, i);
 }
 
 /* linear up to k, then a soft knee: only the peaks above k saturate (|y| - k must stay < 2^30) */
