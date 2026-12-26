@@ -147,3 +147,24 @@ static void fm1_crash_log_add(const fm1_crash_t *c)
         *(fm1_crash_t *)(void *)&fm1_crash = *c;
     fm1_crash_log_ord++;
 }
+
+/* (FASE 1/6 2026-12-26) THE RECORD, COPIED OUT FOR A READER, IN ONE PLACE AND TESTED.
+ * It lived inline in felucca.c behind `#if FELUCCA_OTA_CRASH`, where no host test could reach it -- and that
+ * arrangement also hid the defect this phase fixed: felucca.c includes ota.c BELOW the block, so the macro was
+ * undefined when the block was read and the copy was silently left out of the image (measured on the AC791N ELF of
+ * 61debdad: 0x14 replied 8 bytes, status 1, and never touched fm1_crash). Here the header is included by both the
+ * firmware and tests/crash_copy_test.c, so the bytes 0x14 sends are the bytes this function writes, and the check
+ * runs on the host.
+ *
+ * Copies `sizeof(fm1_crash_t)` = 96 bytes, four at a time, and only when the magic matches: 0 means "no record", so
+ * an empty .noinit can never be read as a record of zeroes. `dst` must be four-byte aligned (ota.c declares ota_rbuf
+ * aligned(4) for exactly this). */
+static inline __attribute__((always_inline)) int fm1_crash_copy_out(uint8_t *dst)
+{
+    uint32_t i;
+    if (fm1_crash.magic != FM1_CRASH_MAGIC)
+        return 0;
+    for (i = 0; i < sizeof(fm1_crash_t) / 4u; i++)
+        ((uint32_t *)(void *)dst)[i] = ((const uint32_t *)(const void *)&fm1_crash)[i];
+    return (int)sizeof(fm1_crash_t);
+}

@@ -16,6 +16,16 @@
 #ifndef FELUCCA_OTA_DRYRUN
 #define FELUCCA_OTA_DRYRUN 0     /* 1 = stage, ask "success", then undo: no record, no reset */
 #endif
+#ifndef FELUCCA_OTA_CRASH
+/* (FASE 1/6 2026-12-26) THE CRASH RECORD OVER SysEx (0x14) IS ON, AND ITS DEFAULT HAS TO LIVE HERE.
+ * ota.c carries the same default, but ota.c is included BELOW this file's `#if FELUCCA_OTA_CRASH` block, so for the
+ * copy of the record that block defines, the macro was never defined when it was read: the firmware shipped the 0x14
+ * handler with `ota_crash_copy` falling back to its stub, and every real unit answered status 1 ("no record") even
+ * with a record in .noinit -- measured on the CI ELF of 61debdad, where the 0x14 branch sends 8 bytes and never
+ * touches fm1_crash. Reading the default here, before anything asks, is the whole fix: one macro, no flag on the
+ * command line, and the same value ota.c already documents. */
+#define FELUCCA_OTA_CRASH 1
+#endif
 #ifndef FELUCCA_CDC
 /* (FASE 6) 0: the read-only serial console is a developer tool (menu_items.c), and the flash it costs is what
  * morph.c needs. Measured on the AC791N link: with it 561 500 B and the morph page 2 096 B over the slot; without
@@ -169,18 +179,20 @@
 /* (FASE 1/3 2026-12-25) THE CRASH RECORD, READ OVER THE UPDATE CHANNEL (ota.c's 0x14). The record's type and the
  * .noinit window it lives in are this file's business, and ota.c is the portable core (the Mac test and the loader
  * include it too), so the copy is defined here and ota.c only asks for it. A read of RAM: no flash call, no erase.
- * Answers 0 when magic does not match, which is what tells the host "no record" instead of 92 bytes of nothing. */
+ * Answers 0 when magic does not match, which is what tells the host "no record" instead of 96 bytes of nothing.
+ *
+ * (FASE 1/6 2026-12-26) THE COPY MOVES WORDS, NOT BYTES. `core + unattributed` -- where this file's statics land --
+ * is the tightest module of the image (60 688 of 60 700 B at v3.5.83) and the flag's whole cost lands there, so the
+ * record is copied 24 words at a time instead of 96 bytes: same 96 bytes out, a quarter of the loop. Both sides are
+ * four-aligned by construction -- fm1_crash is a uint32_t struct, and ota.c passes `ota_rbuf + 12` (an aligned array,
+ * plus its own 12-byte header), so the word copy cannot fault. */
 #if FELUCCA_OTA_CRASH
 #define OTA_CRASH_COPY 1
-static int ota_crash_copy(uint8_t *dst)
-{
-    uint32_t i;
-    if (fm1_crash.magic != FM1_CRASH_MAGIC)
-        return 0;
-    for (i = 0; i < sizeof(fm1_crash_t); i++)
-        dst[i] = ((const uint8_t *)(const void *)&fm1_crash)[i];
-    return (int)sizeof(fm1_crash_t);
-}
+/* (FASE 1/6 2026-12-26) A MACRO, NOT A WRAPPER: the copy is one function (hal/fm1_crash.h), so naming it here and
+ * not calling it through a one-line static saves the wrapper's call frame in `core + unattributed` -- the tightest
+ * window of the image, at 60 688 of 60 700 B -- and lands the copy where ota.c's call site is charged. ota.c asks for
+ * `ota_crash_copy(dst)`; this macro makes that the header's function, and nothing else changes. */
+#define ota_crash_copy(dst) fm1_crash_copy_out(dst)
 #endif
 #include "ota.c"
 #include "ota_hw.c"

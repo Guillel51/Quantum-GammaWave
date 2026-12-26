@@ -1,4 +1,10 @@
 # Crash recovery: la captura del 2026-12-24, leída entera
+<!-- (FASE 1/6 2026-12-26) ESTADO AL CERRAR 0x14: el flag estaba en 1 pero la COPIA del registro no se compilaba
+(felucca.c leia `#if FELUCCA_OTA_CRASH` antes de que ota.c definiera el macro), asi que toda unidad respondia
+0x14 con status 1 y 8 bytes. Arreglado: el default vive al principio de felucca.c, la copia esta en
+hal/fm1_crash.h y la prueban tests/crash_copy_test.c (35 comprobaciones) y tests/ota_crash_config_test.py
+(6 muestras defectuosas rechazadas). Ver docs/FASE1_6_OTA_CRASH_2026-12-26.md. Sin lectura fisica: la unidad
+no enumera en esta PC. -->
 <!-- (2026-12-26, fase 6/6) ESTADO AL CIERRE DE LA CAMPAÑA: sin cambio de fondo. La unidad no se presenta al
 bus USB (`tools/fm1_winusb.py --list` no encuentra 1209:0001 desde el inicio de la campaña) y sus dos extremos MIDI
 siguen devolviendo 7 bits por byte, así que no hubo lectura del registro 0x14 ni soak físico. Lo medido y lo que

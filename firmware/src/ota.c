@@ -474,7 +474,11 @@ static const ota_part_t OTA_PARTS[] = {
  * 0x12 reply (n = 24) ASan reports a global-buffer-overflow; on a bare part the same write
  * silently corrupted whatever the linker put next. */
 static uint8_t ota_qbuf[6u + 24u + 1u], ota_qwire[40u];      /* 0x12 reply (38 wire bytes) */
-static uint8_t ota_rbuf[6u + 14u + OTA_QRY_CHUNK + 1u];      /* 0x13 reply (+ the checksum byte) */
+/* (FASE 1/6 2026-12-26) aligned(4): ota_crash_copy (felucca.c) copies the record into this buffer 32 bits at a time,
+ * and `static uint8_t[]` only promises byte alignment. The attribute states the promise the copy relies on; before it,
+ * whether the word copy was safe depended on where the linker happened to place the array (0x01c0b4e0 in the AC791N
+ * ELF of 61debdad -- aligned by luck, not by declaration). */
+static uint8_t ota_rbuf[6u + 14u + OTA_QRY_CHUNK + 1u] __attribute__((aligned(4)));   /* 0x13 reply (+ checksum) */
 static uint8_t ota_rwire[320u];                              /* 6 + 14 + 256 -> 319 */
 static uint32_t ota_sess, ota_sess_seq;
 static const ota_part_t *ota_sess_part;
@@ -632,24 +636,23 @@ static int ota_crash_copy(uint8_t *dst) { (void)dst; return 0; }
 #endif
 static void ota_qry_crash(void)
 {
+    /* (FASE 1/6 2026-12-26) `n` STARTS AT 0 AND THE LATE `if (st) n = 0` IS GONE. The old shape left `n` unset on the
+     * malformed path and then forced it back to 0 with a second branch; one initialiser says the same thing for less
+     * code, and `storage + ota` -- where this lands -- is the second-tightest window of the image (19 592 of 19 600 B).
+     * The nonce is written with a select instead of a branch, for the same reason. Behaviour is unchanged: a malformed
+     * request still answers status 7, nonce 0, no record. */
     uint8_t *b = ota_rbuf + 6;
-    uint32_t n, st = 0;
+    uint32_t n = 0, st = 0;
     if (ota_dec[6] != OTA_QRY_VER || ota_crc16(ota_dec + 6, 5, 0) != ota_rd16(ota_dec + 11))
         st = 7;
     b[0] = OTA_QRY_VER;
     b[1] = (uint8_t)st;
-    if (st)
-        ota_wr32(b + 2, 0);
-    else {
-        ota_wr32(b + 2, ota_rd32(ota_dec + 7));      /* the nonce, echoed */
+    ota_wr32(b + 2, st ? 0u : ota_rd32(ota_dec + 7));   /* the nonce, echoed unless the request was malformed */
+    if (!st) {
         n = (uint32_t)ota_crash_copy(b + 6);
-        if (!n) {
+        if (!n)
             b[1] = 1;                                /* no record: not a record of zeroes */
-            n = 0;
-        }
     }
-    if (st)
-        n = 0;
     ota_wr16(b + 6 + n, ota_crc16(b, 6 + n, 0));
     (void)ota_send_big(0x14, b, 8u + n, ota_rbuf, ota_rwire);
 }
