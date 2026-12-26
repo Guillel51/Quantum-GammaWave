@@ -105,15 +105,20 @@ int main(void)
     rec_release(t, 60u);
     check("C2: a stray note-off after the group closed writes nothing", step_dur(&t->step[0]) == 8u);
 
-    /* D: the cap is four slots and the fifth replaces the last one */
+    /* D: the cap is four slots, and the fifth key is NOT stored.
+     * (FASE 1/7 2026-12-26) THIS CASE SAID THE OPPOSITE AND WAS RED. FASE 3/6 changed the rule on purpose: a step
+     * holds four (step_t.note[4]) and the fifth used to overwrite note[3], so a five-key hold played a note the
+     * player never put there and lost one he did (tests/timing_out_test.c case E measured it). `st_add_note` now
+     * returns without storing the one that does not fit, and this case still expected note[3] == 67. The tree was
+     * red on it, which is too late to see at release time: the rule is the four FIRST keys and no fifth. */
     seq_reset(t, 4u, 127u);
     rec_note(t, 60u, 100u);
     rec_note(t, 62u, 100u);
     rec_note(t, 64u, 100u);
     rec_note(t, 65u, 100u);
     rec_note(t, 67u, 100u);
-    ok = t->step[0].n == 4u && t->step[0].note[3] == 67u;
-    check("D: a full step replaces its last slot, never a fifth one", ok);
+    ok = t->step[0].n == 4u && t->step[0].note[0] == 60u && t->step[0].note[3] == 65u;
+    check("D: a full step keeps its four slots and the fifth key is not stored", ok);
 
     printf("overdub: %s\n", bad ? "FAILED" : "all passed");
     return bad ? 1 : 0;
