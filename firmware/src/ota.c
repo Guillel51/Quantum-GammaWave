@@ -524,6 +524,15 @@ static int ota_cap_ok(uint32_t cap)
     return ota_rawread(cap, b, sizeof b) != 0;
 }
 
+/* (FASE 1/6 2026-12-26) ONE COPY OF THE REQUEST CHECK. 0x12, 0x13 and 0x14 each opened with the same test -- the
+ * version byte and the request's own CRC -- and three copies of it are most of what a 96-byte record does not have room
+ * for: with the record copy in, `core + unattributed` measured 60 738 of 60 700 B on the AC791N. `noinline` keeps the
+ * compiler from putting three copies back; each caller keeps its own status and its own frame length. */
+static __attribute__((noinline)) int ota_qry_bad(uint32_t n)
+{
+    return ota_dec[6] != OTA_QRY_VER || ota_crc16(ota_dec + 6, n, 0) != ota_rd16(ota_dec + 6 + n);
+}
+
 /* status: 0 ok, 1 no answer from the NOR, 2 part not known, 3 capacity not
  * corroborated, 4 no/stale session, 5 range, 6 length or read error, 7 request
  * malformed (version or crc) */
@@ -534,7 +543,7 @@ static void ota_qry_ident(void)
     const ota_part_t *p = 0;
     ota_sess = 0;                            /* any failed re-identification kills the old session */
     ota_sess_part = 0;
-    if (ota_dec[6] != OTA_QRY_VER || ota_crc16(ota_dec + 6, 5, 0) != ota_rd16(ota_dec + 11)) {
+    if (ota_qry_bad(5)) {
         st = 7;
         jedec = 0;
         nonce = 0;
@@ -586,7 +595,7 @@ static void ota_qry_read(void)
     static uint8_t h[14];
     uint32_t addr, len, st = 0;
     const ota_part_t *p;
-    if (ota_dec[6] != OTA_QRY_VER || ota_crc16(ota_dec + 6, 11, 0) != ota_rd16(ota_dec + 17)) {
+    if (ota_qry_bad(11)) {
         st = 7;
         addr = len = 0;
     } else {
@@ -625,7 +634,7 @@ static void ota_qry_read(void)
  * program, no session token, no state change. A unit that has never crashed answers status 1 rather than zeros, so
  * "no record" can never be read as a record of zeroes.
  *
- * 0x14 body: ver(1) nonce(4) crc16(2)                        -> ver(1) status(1) nonce(4) record(92) crc16(2)
+ * 0x14 body: ver(1) nonce(4) crc16(2)                        -> ver(1) status(1) nonce(4) record(96) crc16(2)
  * The nonce comes back as sent: a reply that arrives late is not this request's, and a replayed one carries the old
  * nonce. Status: 0 ok, 1 no record (the RAM did not survive or nothing was written), 7 malformed request.
  * The copy is the firmware's (`OTA_CRASH_COPY`, felucca.c), because the record's type and its window are its
@@ -643,7 +652,7 @@ static void ota_qry_crash(void)
      * request still answers status 7, nonce 0, no record. */
     uint8_t *b = ota_rbuf + 6;
     uint32_t n = 0, st = 0;
-    if (ota_dec[6] != OTA_QRY_VER || ota_crc16(ota_dec + 6, 5, 0) != ota_rd16(ota_dec + 11))
+    if (ota_qry_bad(5))
         st = 7;
     b[0] = OTA_QRY_VER;
     b[1] = (uint8_t)st;
