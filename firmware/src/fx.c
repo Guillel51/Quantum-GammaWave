@@ -273,7 +273,18 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         t->dist_lp1 += mulq15(y - t->dist_lp1, k);         /* two poles: tames the fizz */
         t->dist_lp2 += mulq15(t->dist_lp1 - t->dist_lp2, k);
         y = mulq15(t->dist_lp2, mk);
-        b[i] = full ? y : b[i] + ((((y - b[i]) >> 2) * (w0 + dw * (i + 1))) >> 10);   /* (>> 2: fits 32 bits) */
+        /* (FASE 2/6 2026-12-26) THE CROSSFADE'S DIFFERENCE IS BOUNDED, LIKE THE CLIPPER'S ABOVE. `b[i]` is the mix
+         * buffer, a 24-bit sample (+-8.4 M), and `y` the shaped one, so `y - b[i]` can be ~8.6 M; `>> 2` leaves 2.1 M
+         * and a Q12 weight of 4096 makes 8.8e9: UBSan strict named it, `fx.c:276: signed integer overflow: -3327651 *
+         * 4080`. The clamp holds the difference at what a Q12 weight can carry (2^31 / 4096 / 4 = 131072 * 4 = 524288
+         * in the shifted domain, so 2 097 152 here) and changes nothing below it, which is every sample the mixer
+         * produces with the ceiling it has. */
+        {
+            int32_t dq = y - b[i];
+            if (dq > 2000000) dq = 2000000;
+            else if (dq < -2000000) dq = -2000000;
+            b[i] = full ? y : b[i] + (((dq >> 2) * (w0 + dw * (i + 1))) >> 10);   /* (>> 2: fits 32 bits) */
+        }
     }
 }
 

@@ -29,6 +29,25 @@ static inline int32_t svf_mode(const tsvf_t *c, int32_t in, int32_t *ic1, int32_
     else if (in < -262143)
         in = -262143;
     v3 = in - *ic2;
+    /* (FASE 2/6 2026-12-26) BOUNDING `in` WAS NOT ENOUGH, AND THE ARITHMETIC SAYS WHY. 262143 - (a state at its own
+     * -150000) is 412143, and `a2` reaches 8192, so the product below still overflowed: UBSan strict, on the host,
+     * `eng_analog.c:32: signed integer overflow: 7819 * -608363`. What the two lines below need is not a small `in` but
+     * a small DIFFERENCE: with the states already clamped to +-150000, |v3| <= 150000 keeps every product within
+     * 4096 * 150000 = 6.1e8 and the sum within 1.23e9, inside int32 with room. dsp.c states the same contract above
+     * tsvf_t ("signals stay within +-150000"). Inside that range the two lines are the same bits: only a difference the
+     * filter would have clamped away on the very next sample is held. */
+    /* (FASE 2/6 2026-12-26) AND THE STATES COME FROM A SLOT THE PREVIOUS ENGINE MAY HAVE LEFT AT ITS OWN SCALE. `ic1`
+     * and `ic2` are `v->s[0]` and `v->s[1]`, and a voice slot changes engine: an oscillator that stores a phased
+     * 24-bit sample there, a preset change, or a stolen voice hands this filter a state far outside the range it keeps
+     * itself. The clamp at the end of this function never saw it -- it is the entry that carries the other engine's
+     * number -- and the overflow the UBSan run names is that one: `eng_analog.c:41: 7819 * -608363`, the state, not the
+     * sample. Held where the filter's own state lives, both multiplies are inside int32 whatever the slot held. */
+    if (*ic1 > 150000) *ic1 = 150000;
+    else if (*ic1 < -150000) *ic1 = -150000;
+    if (*ic2 > 150000) *ic2 = 150000;
+    else if (*ic2 < -150000) *ic2 = -150000;
+    if (v3 > 150000) v3 = 150000;
+    else if (v3 < -150000) v3 = -150000;
     int32_t v1 = (c->a1 * *ic1 + c->a2 * v3) >> 13;
     int32_t v2 = *ic2 + ((c->a2 * *ic1 + c->a3 * v3) >> 13);
     int32_t s1 = 2 * v1 - *ic1;

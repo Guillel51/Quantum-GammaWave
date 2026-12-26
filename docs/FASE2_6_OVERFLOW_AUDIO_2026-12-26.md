@@ -1,0 +1,78 @@
+# Fase 2/6 (2026-12-26) — Overflow entero en la cadena de audio: la familia, y lo corregido
+
+Clase de evidencia: **HOST x86-64** (UBSan `-fsanitize=undefined,bounds -fno-sanitize-recover=all`, -O1) y
+**lectura del código**. Nada físico: la unidad no enumera en esta PC.
+
+## 1. La familia
+
+La suite ya tenía una corrida estricta de UBSan (`tests/ui_test.c`, «no signed overflow, no shift of a negative,
+no OOB»). No cubre `tests/stress_live_test.c`, que es el test que mueve todos los motores, el pool de voces, el FX y
+el sequencer bajo notas sostenidas. Al correrlo en la misma configuración estricta aparecieron **overflow con signo
+en la ruta de audio**, uno detrás de otro: cada clamp dejaba ver el siguiente.
+
+El patrón es único: **una señal interna se sale del rango que el propio módulo declara y se multiplica por un
+coeficiente Q12/Q13 que no admite ese valor.** Cuatro sitios corregidos:
+
+| sitio | operación | valor medido | por qué |
+|---|---|---|---|
+| `voice.c:1150` | `hp * k` (tilt) | `-529058041 * 74` | el tilt corre antes del techo del mix |
+| `voice.c:434` | `a2 * (x - ic2)` (SVF de la voz) | `653 * -19073830` | la entrada no estaba acotada a ±150 000 (rango que `dsp.c` declara) |
+| `eng_analog.c:41` | `a2 * ic1` (SVF del motor analógico) | `7819 * -608363` | **el estado venía de otro motor**: `v->s[]` es del slot y el slot cambia de motor |
+| `fx.c:276` | `(y - b[i]) >> 2` × peso Q12 | `-3327651 * 4080` | `b[i]` es una muestra de 24 bits y `y` otra: la diferencia no cabía tras `>> 2` |
+
+Los cuatro son *undefined behaviour* real: el compilador puede asumir que no ocurren (y ahí borrar la cuenta), y en
+pi32v2 el wrap convierte una nota fuerte en una muestra de signo contrario. Es exactamente la clase «audio suena
+mal, o el núcleo salta a un valor imposible, sin pantalla roja».
+
+## 2. Lo que se cambió
+
+Ninguno de los clamps cambia un bit dentro del rango de diseño (±150 000 para los filtros, 24 bits para el mix, el
+mismo `TILT_LIM = 2^24 - 1`): sólo sujetan lo que el módulo ya iba a recortar en la muestra siguiente.
+
+- `voice.c` `tilt_voice`: `x`, `hp` y el estado `tilt_lp` acotados a `±(2^24-1)` antes del producto.
+- `voice.c` SVF de la voz: la entrada se acota a `±150000`, el rango que `dsp.c` declara sobre `tsvf_t`.
+- `eng_analog.c` `svf_mode`: los **estados** `ic1`/`ic2` (que llegan de `v->s[]`, un slot que cambia de motor) se
+  acotan a `±150000` al entrar, y la diferencia `v3` igual.
+- `fx.c` distorsión: la diferencia del crossfade acotada a `±2 000 000`, que es lo que un peso Q12 puede llevar.
+
+Evidencia de que el audio no cambió en rango: `tests/audio_quality.c` **pasa con su hash**, `tests/churn_test.c`
+(400 iteraciones de motor + preset + FX + MIDI bajo notas) pasa, y `tests/multitrack_out_test.c` (`-DNPART=6`)
+`mix: all passed`.
+
+## 3. Reproducción (para el próximo que busque esta familia)
+
+`/c/tmp/ubsan_sweep.sh` (fuera del repo) compila una lista de tests con UBSan+bounds y reporta el primer
+`runtime error` de cada uno. El que dispara esta familia:
+
+```
+clang -O1 -g -fsanitize=undefined,bounds -fno-sanitize-recover=all -w \
+      -Ibuild/gen -Ifirmware/src -Itests -o stress tests/stress_live_test.c -lm
+./stress
+```
+
+## 4. Estado: queda trabajo en esta familia
+
+Con los cuatro sitios corregidos, la misma corrida nombra el quinto (`fx.c:2619`, `2836096 * 1223`), y habrá más:
+la cadena de FX tiene decenas de productos Q12/Q15 sobre señales que el mix deja llegar a 24 bits. Lo que hace
+falta no es otro clamp suelto sino **la corrida estricta en CI cubriendo esta ruta**, para que la lista se vacíe
+una vez y no vuelva a llenarse. Propuesta concreta para la próxima sesión:
+
+1. añadir `stress_live_test` al grupo `UBSCC` de `tests/run_tests.sh` (ya tiene el compilador y la opción);
+2. corregir los sitios que nombre hasta que la lista quede vacía (cada uno es 2 líneas, el patrón está arriba);
+3. dejar el script de barrido como herramienta de `tests/` para cubrir los demás tests de audio.
+
+No se puede cerrar #113 por esto: estos overflow son una familia de corrupción de audio, no la explicación del PC
+0x02858E04 del incidente, que sigue sin ELF del momento (ver `docs/FASE1_BUG113_V34_64_2026-12-26.md`).
+
+## 5. Pruebas ejecutadas (HOST, esta PC)
+
+| prueba | resultado |
+|---|---|
+| `stress_live_test` con UBSan estricto | overflow en `voice.c:1150` → corregido; `voice.c:434` → corregido; `eng_analog.c:41` → corregido; `fx.c:276` → corregido; siguiente: `fx.c:2619` (abierto) |
+| `audio_quality` | pasa, con su hash |
+| `churn_test` | `churn: ok, 400 iterations` |
+| `multitrack_out_test` (`-DNPART=6`) | `mix: all passed` |
+| `seq_overdub_test`, `project_test`, `backup_test`, `timing_out_test` con UBSan | 0 errores |
+| `crash_stability_test.py` | verde |
+
+No corridas: `host tests` completo (necesita el runner), build AC791N con estos clamps, y cualquier prueba física.

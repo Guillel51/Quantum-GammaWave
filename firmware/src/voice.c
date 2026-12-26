@@ -431,6 +431,16 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
         uint32_t need_w = !was || !on || fo != TF_DRY;
         for (i = 0; i < n; i++) {
             int32_t x = out[i], y, w = need_w ? (int32_t)((i + 1u) << (12 - CTL_LOG2)) : 0;   /* 0 .. 1, Q12 */
+            /* (FASE 2/6 2026-12-26) THE INPUT IS HELD TO THE RANGE THE FILTER IS WRITTEN FOR. dsp.c states it above
+             * tsvf_t: "signals stay within +-150000 so products fit in 32 bits". The states obey it (both are clamped
+             * below) and the input did not: `out[i]` can be far outside it, because this runs before the mix's ceiling
+             * and an engine at full feedback or a ringing filter hands a part a number many times the range. Then
+             * `a2 * (x - ic2)` overflows int32 -- UBSan strict named it, `voice.c:434: signed integer overflow: 653 *
+             * -19073830` -- and signed overflow is undefined: the compiler may drop the whole computation, and on
+             * pi32v2 the wrap turns a loud note into a sample of the wrong sign. Clamping the input changes nothing a
+             * part can hear: inside +-150000 the two lines are the same bits. */
+            if (x > 150000) x = 150000;
+            else if (x < -150000) x = -150000;
             int32_t v3 = x - ic2, v1 = (c.a1 * ic1 + c.a2 * v3) >> 13, v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3) >> 13);
             int32_t s1 = 2 * v1 - ic1, bp = (k * v1) >> 12;
             if (ft == FT_SCREAM)
@@ -1139,14 +1149,30 @@ static int32_t trk_trans(const track_t *t)
  * amt 0 is not "almost off": k is then 64, lp + hp is x to the bit, and voice.c skips the call entirely, which is
  * why every render of this tree before the parameter existed is still identical.
  * The cost is one pole (4 B a slot) and four instructions a sample, only while a voice has it on. */
+/* (FASE 2/6 2026-12-26) THE SHELF'S ARITHMETIC IS BOUNDED BEFORE IT IS TAKEN, AND THAT IS A CRASH FIX, NOT A TONE.
+ * `hp * k` with k up to 111 is defined only while |hp| <= 2^31 / 111 (~19.3 M). A voice's output is a 24-bit sample in
+ * normal use, but `tilt_voice` runs BEFORE the mix's ceiling and a part can hand it a much larger number (an engine at
+ * full feedback, a filter that rings, a test that pushes it). UBSan strict, on the host and at -O1, named it:
+ * `voice.c:1150: signed integer overflow: -529058041 * 74 cannot be represented in type 'int32_t'`. Signed overflow is
+ * undefined behaviour: the compiler may assume it does not happen, and on pi32v2 it wraps into a sample of the wrong
+ * sign. The clamp is where the hardware clips anyway -- 2^24 - 1 is the whole 24-bit field -- so nothing that is audio
+ * changes one bit, and `x` is bounded too, because `x - lp` in the pole is the same kind of product (two extremes of
+ * int32). Only reached when the part has tilt on: with amt 0 the caller does not call this at all. */
+#define TILT_LIM 16777215                                  /* 2^24 - 1: |x| * 111 and |hp| * 111 stay inside int32 */
 static __attribute__((noinline)) void tilt_voice(voice_t *v, int32_t *out, uint32_t n, int32_t amt)
 {
     int32_t lp = v->tilt_lp, k = 64 + (clamp(amt, -64, 63) * 3) / 4;   /* 16 .. 111: -12 dB .. +4.9 dB, 1.0 at 0 */
     uint32_t i;
+    if (lp > TILT_LIM) lp = TILT_LIM;
+    else if (lp < -TILT_LIM) lp = -TILT_LIM;
     for (i = 0; i < n; i++) {
         int32_t x = out[i], hp;
+        if (x > TILT_LIM) x = TILT_LIM;
+        else if (x < -TILT_LIM) x = -TILT_LIM;
         lp += (x - lp) >> 3;                            /* the pole: ~880 Hz at 44.1 kHz, the tilt's own pivot */
-        hp = x - lp;
+        hp = x - lp;                                    /* |hp| <= 2 * TILT_LIM: the product below needs the clamp */
+        if (hp > TILT_LIM) hp = TILT_LIM;
+        else if (hp < -TILT_LIM) hp = -TILT_LIM;
         out[i] = lp + ((hp * k) >> 6);
     }
     v->tilt_lp = lp;
