@@ -44,18 +44,12 @@ FIELDS = ["magic", "count", "vec", "pc", "rets", "emu", "dbg", "sp", "psr", "icf
           "etm0", "etm1", "etm2", "etm3", "early", "core", "nested", "stk_used", "stage", "page", "reset", "gx"]
 STATUS = {0: "ok", 1: "no-record", 7: "malformed-request"}
 # (FASE 1/10 2026-12-26) THE 96 BYTES ARE NOT THE STRUCT JUST BECAUSE THE LENGTH MATCHES.
-# Two reads off the connected unit (2026-12-26, recorded in tests/data/fm1_crash_unit_2026-12-26*.json) decoded to a
-# record with `nested` = 0x10 -- no FM1_CR_FULL -- and a word holding `DBG1`, audio.c's felucca_dbg magic, where
-# etm[3] should be. This firmware's hang writer always sets FULL as its LAST store and ORs in nothing but the marks
-# bits, so those bytes are not one of its records: they come from a build whose struct is laid out differently, and
-# naming a reset, a stage and an engine from them would be inventing evidence. `layout_warning()` says so; the words
-# are still saved and printed, they are just not read as fields.
+# The two reads of the connected unit (2026-12-26, tests/data/fm1_crash_unit_2026-12-26*.json) decoded to a record
+# with `nested` = 0x10 -- no FM1_CR_FULL -- and a DBG1 word, so their bytes are not a record of this firmware: a
+# different build's layout, or RAM a reset tore. This firmware's hang writer sets FULL as its LAST store, so a block
+# without that bit is not one of its records, and reading it field by field invents a reset, a stage and an engine.
+# One flag is the whole test.
 CR_FULL = 2                       # firmware/hal/fm1_crash.h FM1_CR_FULL
-CR_NESTED_USP, CR_USP_SUP = 1, 4  # FM1_CR_NESTED, FM1_CR_USP_SUP
-CR_MARKS = 0x10 | 0x20 | 0x40     # FM1_CR_INFLASH, FM1_CR_IROFF, FM1_CR_STALL
-DBG_MAGIC = 0x44424731            # "DBG1": firmware/src/audio.c felucca_dbg
-# the words that are only ever written by a crash record's writers, in the record's own order
-CR_DATA_WORDS = ["pc", "rets", "emu", "dbg", "sp", "usp", "early", "core", "stk_used", "stage", "page", "gx"]
 # (P3_RST, firmware/src/crash_info.h CR_RST_*) and the same priority cr_reset_name() uses
 CR_RST_POWER, CR_RST_VDDIO, CR_RST_WDT, CR_RST_VCM = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 CR_RST_LONG, CR_RST_1V2, CR_RST_SOFT = 1 << 4, 1 << 5, 1 << 6
@@ -107,22 +101,10 @@ def decode(body):
 
 def layout_warning(rec):
     """why these 96 bytes cannot be read as fm1_crash_t of this firmware, or None when they can"""
-    nested = rec["nested"]
-    if not nested & CR_FULL:
-        return ("nested 0x%08X has no FULL bit: this firmware's hang writer sets it as its last store, so these "
-                "96 bytes are not one of its records (an older layout, or RAM that a reset tore)" % nested)
-    allowed = CR_FULL | CR_NESTED_USP | CR_USP_SUP | 8 | CR_MARKS
-    if nested & ~allowed:
-        return "nested 0x%08X carries bits no writer of this firmware sets" % nested
-    for k in CR_DATA_WORDS:
-        if rec[k] == DBG_MAGIC:
-            return ("%s holds 0x44424731 (DBG1, audio.c felucca_dbg): the block runs past fm1_crash_t into the "
-                    "debug record, so the struct's width and order here are not this firmware's" % k)
-    for i, w in enumerate(rec["etm"]):
-        if w == DBG_MAGIC:
-            return ("etm[%d] holds 0x44424731 (DBG1, audio.c felucca_dbg): the block runs past fm1_crash_t into "
-                    "the debug record, so the struct's width and order here are not this firmware's" % i)
-    return None
+    if rec["nested"] & CR_FULL:
+        return None
+    return ("nested 0x%08X has no FULL bit: this firmware's writers set it as their last store, so these 96 bytes "
+            "are not one of its records (an older layout, or RAM a reset tore)" % rec["nested"])
 
 
 CR_HANG_AUDIO_TOGETHER = 64       # firmware/src/crash_info.h: under this many halves is the block in flight

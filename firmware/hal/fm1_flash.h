@@ -223,9 +223,19 @@ RAMINL void fl_inval(uint32_t off, uint32_t len)
  * the release package on this 4 B. `max_us * 24` is one shot before the loop and a compare inside it, and the bound is
  * the same clock with the same divisor: the only difference is that a value inside the last 23 ticks (under 1 us)
  * now ends the wait one pass earlier, which is stricter than before, never longer. */
+/* (FASE 2/10 2026-12-26) THE FROZEN-CLOCK BACKSTOP IS SIZED AGAINST THE WATCHDOG, NOT AGAINST max_us.
+ * With TIMER4 alive the deadline above ends this wait and the count never runs: 500 ms for an erase, 10 ms for a page.
+ * With TIMER4 frozen the count is the ONLY thing that ends it, and it used to be `n = max_us` -- 500 000 status reads
+ * for an erase. At the driver's own ~5 us a byte a status read (CS, command, data, CS) is about 15 us, so that is
+ * ~7.5 s: inside the 8 s contract by a margin no one had measured, and past it on a part or a bus at its limit. The
+ * count is capped at 250 000 reads now, which is ~3.8 s under the same figure -- half the window, so even a read twice
+ * as slow as the driver documents still ends before the watchdog. Below the cap the passed budget is what governs
+ * (a page's 10 000 stays 10 000). It costs a compare: the count only matters when the clock that would end the wait
+ * is the one that died, and then a failure is the correct answer, not a longer wait. */
+#define FL_WAIT_MAX_READS 250000u
 RAMINL int fl_wait_ready(uint32_t max_us)
 {
-    uint32_t t0 = T4_CNT, n = max_us, lim = max_us * 24u;
+    uint32_t t0 = T4_CNT, n = max_us > FL_WAIT_MAX_READS ? FL_WAIT_MAX_READS : max_us, lim = max_us * 24u;
     for (;;) {
         if (!(fl_rdsr(0x05) & 1u)) return 0;
         if ((uint32_t)(T4_CNT - t0) > lim || !--n) return -4;   /* the clock's deadline, and the count that does not depend on it */

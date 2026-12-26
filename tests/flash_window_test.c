@@ -31,6 +31,7 @@ static struct {
     uint32_t sfc_con, spi_con, spi_buf, iomap, pd_out, pd_dir, cache, t4;
 } R;
 static unsigned spi_reads;                     /* every SPI0_CON access, to bound a stuck wait */
+static unsigned spi_bytes;                     /* every SPI0_BUF access: one byte clocked (FASE 2/10) */
 static unsigned ready_at;                      /* host_csync sets PND from this call on (0 = never) */
 static unsigned csync_n;
 static unsigned escape_at;              /* the cache sync that stands for the reset, 0 = none */
@@ -46,7 +47,7 @@ static uint32_t *host_reg(uint32_t a)
     switch (a) {
     case 0x40200u: return &R.sfc_con;
     case 0x11C00u: spi_reads++; return &R.spi_con;
-    case 0x11C08u: return &R.spi_buf;
+    case 0x11C08u: spi_bytes++; return &R.spi_buf;
     case 0x5101Cu: return &R.iomap;
     case 0x500C0u: return &R.pd_out;
     case 0x500C8u: return &R.pd_dir;
@@ -97,7 +98,7 @@ static void reset_chip(int ready)
     R.cache = 0x4000u;                  /* cache idle */
     R.t4 = 0;                           /* TIMER4 frozen: the case the old wait never left */
     ready_at = (unsigned)ready;
-    csync_n = 0; spi_reads = 0; escape_at = 0;
+    csync_n = 0; spi_reads = 0; spi_bytes = 0; escape_at = 0;
     fm1_cr_marks = 0; irq_depth = 0;
     xip_off_seen_without_mark = irq_off_seen_without_mark = xip_on_with_mark = 0;
 }
@@ -126,7 +127,19 @@ int main(void)
         /* (FASE 2/10 2026-12-26) THE MEASUREMENT THE BOUND IS JUDGED BY, not the argument: the erase path's backstop
          * is `n = max_us` status reads, and this is how many SPI0_CON accesses one of them really costs on this host.
          * The unit's clock and its SPI divide are not these, so the figure is ORDER, not time on the FM-1. */
-        printf("window: erase on a frozen clock -> %u SPI0_CON accesses\n", spi_reads);
+        printf("window: erase on a frozen clock -> %u SPI0_CON accesses, %u bytes clocked\n",
+               spi_reads, spi_bytes);
+        /* (FASE 2/10 2026-12-26) THE BACKSTOP IS SIZED AGAINST THE WATCHDOG. A status read clocks two bytes (the
+         * command and the answer), so the count that ended this wait is spi_bytes / 2 and it must not pass
+         * FL_WAIT_MAX_READS: at the driver's own ~5 us a byte (fl_tx) that is ~3.8 s of the 8 s contract, and this
+         * check fails if the cap is raised back above the window. */
+        /* three bytes per status read in this driver (the command, the answer and the erase's own byte), so the
+         * measured traffic divided by three is the iteration count the cap governs. It was 500 000 reads before
+         * this phase (3 050 026 SPI0_CON accesses) and it is 250 000 now. */
+        ok("the frozen-clock erase ends inside FL_WAIT_MAX_READS status reads",
+           spi_bytes <= 3u * FL_WAIT_MAX_READS + 16u);
+        ok("FL_WAIT_MAX_READS stays under the 8 s watchdog at the driver's 5 us a byte",
+           (unsigned long long)FL_WAIT_MAX_READS * 2u * 5u < 8000000ull);
         ok("...with XIP restored after it", R.sfc_con == 0x100u);
         ok("...with the mask restored", irq_depth == 0);
     }

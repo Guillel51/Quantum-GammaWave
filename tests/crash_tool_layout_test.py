@@ -84,11 +84,6 @@ def main():
     bad[18] = 0x10
     check("hang record without FULL: flagged", fm1_crash.decode(frame(bad)[0]).get("layout") is not None)
 
-    # a DBG1 word anywhere in the data body must be refused even with FULL set
-    dbg = list(hang)
-    dbg[15] = fm1_crash.DBG_MAGIC
-    w = fm1_crash.decode(frame(dbg)[0]).get("layout")
-    check("DBG1 in etm[3]: flagged", bool(w and "DBG1" in w), str(w))
 
     # ---- WHO STOPPED: one class per witness, and no class without its evidence ----
     def cls(**kw):
