@@ -106,3 +106,30 @@ bloqueo es anterior al USB (alimentación, cable, o el propio SoC) y hay que dec
 3. Si vuelve a arrancar y falla: v3.5.82 ya arranca en seguro en vez de irse a UBOOT; con la unidad viva se puede leer
    el registro y hacer la bisección real entre v3.5.72 y v3.5.79.
 4. Sin canal de lectura sigue sin poder medirse el audio: eso continúa bloqueado y no se declara.
+
+## 7. Los números del build que cierra esta fase `[CI]`
+
+`target build` de `0d6c57ab`, verde:
+
+- imagen **581 028 / 584 306 B** (3 278 libres en la ventana de la app).
+- `ui (the rest)` 132 864 / 132 890 (+26); `graph (the pages)` 116 986 / 117 020 (+34);
+  `graph + sequencer` 66 824 / 67 200 (+376); **`core + unattributed` 60 686 / 60 700 (+14)**;
+  `engines` 28 268 / 28 300 (+32); `fx + slicer` 26 342 / 26 500 (+158); `storage + ota` 19 592 / 19 600 (+8);
+  **`voice + mod` 15 366 / 15 400 (+34)**; `usb + midi` 4 142 / 4 204 (+62); `libc` 330 / 334 (+4).
+- Ningún módulo por encima de su tope y **ningún tope movido**.
+
+El camino hasta ese verde, con sus medidas, porque dos de los rojos no eran del arranque:
+
+1. `ca45891d`: `voice + mod` 15 408 / 15 400 (−8). El aviso `SAFE BOOT` tenía la culpa de 28 B de la imagen; se quitó.
+2. `1499a848`: imagen 581 076; `voice + mod` seguía en 15 408. El texto no era la causa del módulo.
+3. `cc5708b6`: **`% NENGINES` fuera de tres sitios de `voice.c`** (`trk_trans`, `eng_kit`, `engine_block`):
+   `t->engine` ya está validado donde se escribe, así que un compare y un select dan la misma garantía y no gastan la
+   unidad de división del pi32v2 (~9 ciclos) en cada pista y en cada bloque. `voice + mod` 15 408 → 15 366 (−42).
+   El mismo build subió `core + unattributed` a 60 714 (−14 sobre el tope): la decisión del guardián movía las
+   decisiones de inlining de `-Oz`, y eso es ruido del compilador, no código nuevo.
+4. `1690315f`: `bg_step` escribe el testigo que queda; `core + unattributed` 60 716.
+5. `0d6c57ab`: el arranque seguro lleva su marca en `boot_clean` (un término en `boot_leds`, no dos pruebas más en
+   cada lector). `core + unattributed` 60 686 / 60 700.
+
+`[HOST]` `ui_test` completo: `ui: all passed`. `[HOST]` `tests/bootguard_test.c`: 112 comprobaciones, 0 fallos.
+El `host tests` de CI de `0d6c57ab` seguía en curso al cerrar este documento: no se declara su resultado.
