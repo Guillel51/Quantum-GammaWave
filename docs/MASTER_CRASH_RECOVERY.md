@@ -738,9 +738,15 @@ marca de fallo anidado, con CRC16 y nonce de ida y vuelta. Un cuelgue sin regist
 toda la serie: sin esos datos cada informe obliga a adivinar.
 
 **Lo que sigue sin resolverse, y está medido.** Marcar el progreso de ALNK0 sin depender de su propia ISR cuesta
-una palabra de `.noinit` (52 B libres: entra) y código en un cajón que no tiene dónde; el nombre del paro en la
-fila CAUSE de la página roja cuesta 4 B en `graph (the pages)` (116 998 de 117 000). Los dos quedan nombrados, no
+una palabra de `.noinit` (52 B libres: entra) y código en un cajón que no tiene dónde; ~~el nombre del paro en la
+fila CAUSE de la página roja cuesta 4 B en `graph (the pages)` (116 998 de 117 000)~~. Los dos quedan nombrados, no
 hechos: la fase prefiere entregar `0x14`, que es lo que lee el propietario, antes que dos adornos.
+
+> **(FASE 1/7 2026-12-26) EL NOMBRE DEL PARO YA ESTÁ EN LA FILA, Y NO COSTÓ NADA.** Los 4 B salieron del propio
+> módulo: la fila tenía dos formas, `CAUSE VDDIO LOW` para los rieles y `CAUSE HANG (WDT)` para el vigilante, y la
+> segunda era un test de más (`!(c->reset & CR_RST_WDT)`). Quitado ese test, la fila imprime para los cuatro el
+> nombre que ya calculaba (`rn`, el de la fila ID): `CAUSE WATCHDOG`. Medido en el build AC791N, `graph (the pages)`
+> queda igual o por debajo; el número está en `docs/FASE1_7_CAUSE_STOP_2026-12-26.md`. Ver §20.2.
 
 
 ### 20.1 La fila CAUSE nombra el paro (mismo cambio, v3.5.72)
@@ -752,6 +758,22 @@ vez** (`rn`) y la fila ID imprime el mismo: un segundo sitio de llamada hizo `cr
 90 B en `core + unattributed` (medido en 86e8b188). `tests/crash_reset_test.c` espera VDDIO LOW / VCM / 1V2 en esa
 fila y HANG (WDT) para el vigilante; `tests/crash_stability_test.py` exige un solo sitio de llamada y la forma
 nueva de la fila (y falla si la fila vuelve a imprimir solo el tipo, o si el nombre se pide dos veces).
+
+### 20.2 La fila CAUSE nombra los cuatro paros (FASE 1/7 2026-12-26)
+
+`ui_dxb_crash.c`. La forma anterior trataba distinto al vigilante: `kind == CR_K_HANG && !(c->reset & CR_RST_WDT)`
+mandaba a `cr_reset_name`, y el vigilante quedaba con la palabra de clase `HANG (WDT)`. La fila tenía entonces dos
+vocabularios, uno por paro y otro por clase. Ahora la condición es una sola (`kind == CR_K_HANG`) y la fila imprime
+`rn` para los cuatro: `CAUSE WATCHDOG`, `CAUSE VDDIO LOW`, `CAUSE VCM`, `CAUSE 1V2`. En el registro de fallo no
+cambia nada: sigue diciendo la violación que lleva (`PC OUT OF RANGE`), porque un fallo no es un paro.
+
+Los 4 B que §20 dejó pendientes no hubo que buscarlos en otro lado: **el test que sobraba era el gasto.** El nombre
+se sigue calculando **una sola vez** (`cr_reset_name` tiene un único sitio de llamada), y la fila ID imprime la misma
+palabra, así que una foto no puede leer dos paros distintos del mismo registro. El consola no se mueve: `cr_kind_name`
+sigue diciendo `HANG (WDT)`.
+
+`tests/crash_reset_test.c` espera `WATCHDOG` en la fila CAUSE y además exige que esa fila sea **la palabra de la fila
+ID**. `tests/crash_stability_test.py` deja de aceptar la forma con la excepción del vigilante y la rechaza si vuelve.
 
 Costo: +6 B en `graph (the pages)`. Los dos topes de modulo que se suben en este cambio (`core + unattributed`
 60 400 -> 60 640 por los 226 B medidos de `0x14`; `graph (the pages)` 117 000 -> 117 020 por los 6 B de esta fila)

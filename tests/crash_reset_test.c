@@ -111,15 +111,15 @@ int main(void)
 {
     /* the four causes the boot writes a record for, with the word each one has to reach the screen with.
      *
-     * `cause` is what the CAUSE row says for each: (FASE 3/3, v3.5.72) the STOP's own name for the three supply
-     * stops -- VDDIO LOW, VCM, 1V2 -- and the class word for the watchdog, which has always printed HANG (WDT).
-     * Before this the row named a watchdog for a rail that dipped, and the name lived only on the ID row. The bytes
-     * the row needed are declared in tests/module_budget.json with their measurement. */
+     * `cause` is what the CAUSE row says for each, and since FASE 1/7 2026-12-26 it is the STOP's own name for all
+     * four: VDDIO LOW, VCM, 1V2 and WATCHDOG. The watchdog used to keep the class word HANG (WDT) while the rails
+     * printed their own, so one row carried two vocabularies. The test below holds the row to the ID row's word, which
+     * is where the name was always printed; the console still says HANG (WDT) (cr_kind_name), and that has not moved. */
     static const reset_case_t CASES[] = {
         {CR_RST_VDDIO, "VDDIO LOW", "VDDIO LOW"},
         {CR_RST_VCM, "VCM", "VCM"},
         {CR_RST_1V2, "1V2", "1V2"},
-        {CR_RST_WDT, "WATCHDOG", "HANG (WDT)"},
+        {CR_RST_WDT, "WATCHDOG", "WATCHDOG"},
     };
     uint32_t k;
 
@@ -191,8 +191,13 @@ int main(void)
         if (!cause) {
             printf("FAIL %-46s the page has no CAUSE row\n", what);
             fails++;
-        } else
+        } else {
             eq_s(what, cause + 6, t->cause);
+            /* (FASE 1/7 2026-12-26) ONE WORD, TWO ROWS: the CAUSE row prints the name the ID row prints, so a photo
+             * cannot read two different stops from the same record. */
+            snprintf(what, sizeof what, "%s: the CAUSE row is the ID row's word", t->name);
+            eq_s(what, cause + 6, t->name);
+        }
         /* the reset also reaches the ID row, where the page has printed it since v3.4.13: one word, two readers */
         {
             const char *rows[32];
@@ -239,6 +244,6 @@ int main(void)
         return 1;
     }
     printf("crash_reset: ok (VDDIO, VCM, 1V2 and the watchdog: the boot shows the record, the page is drawn, "
-           "the ID row names the stop; the CAUSE row names the class, its own name in that row waits for 4 B in graph)\n");
+           "and the CAUSE row names the stop with the ID row's own word)\n");
     return 0;
 }

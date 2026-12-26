@@ -136,20 +136,16 @@ static void crash_page(const fm1_crash_t *c)
          * measured it (`cr_reset_name` 0 -> 90 B, `crash_show` -48, `core + unattributed` 60 470 of 60 400). The name
          * is computed once here and both rows print it, so the chain stays inlined and the row costs its compare. */
         d = ap(b, "CAUSE ");
-        /* (FASE 10b, 2026-12-25) THE STOP'S NAME IN THIS ROW IS PENDING FOUR BYTES, MEASURED TWICE. The row tests
-         * what the record is (a hang, or the violation it carries); naming the rail here -- VDDIO LOW, VCM, 1V2 for the
-         * three supply stops main.c now records -- was written and the target build said no: with the name computed
-         * once (`rst` below) the two-test form measured `graph (the pages)` 117 004 of 117 000, and one test of
-         * `c->vec == 0xFFFFFFFFu` does not fit either; the module has two bytes and each form needs four to six. The
-         * words are not the problem -- `cr_reset_name` is already in the image and the ID row below prints it. What
-         * waits is a real cut in this module; until then the row says what the record is and the ID row says which
-         * reset. tests/crash_reset_test.c holds the fact that the three stops ARE recorded and named on that row. */
-        /* (FASE 3/3 2026-12-25) THE STOP'S OWN NAME, AND IT FIT. For a supply stop (VDDIO, VCM, 1V2) the row used
-         * to say "HANG (WDT)": the boot writes those four stops as a hang (no vector), so the class word named a
-         * watchdog for a rail that dipped. The name is computed ONCE here and the ID row below prints the same word:
-         * a second `cr_reset_name` call site made it out-of-line and cost 90 B (measured on 86e8b188), and this
-         * module has no 90 B. tests/crash_reset_test.c holds the four words. */
-        ap(d, (kind == CR_K_HANG && !(c->reset & CR_RST_WDT)) ? rn : cr_kind_name(kind));
+        /* (FASE 1/7 2026-12-26) THE STOP'S NAME, FOR EVERY STOP. The row named the class for the watchdog and the
+         * stop only for the three rails, so a unit that stopped at the watchdog read `CAUSE HANG (WDT)` while a rail
+         * read `CAUSE VDDIO LOW`: two vocabularies on one row. This is the four bytes §20 of
+         * docs/MASTER_CRASH_RECOVERY.md left pending, and they came out of THIS module: the `!(c->reset & CR_RST_WDT)`
+         * test is gone, so the row is a compare and two loads of the name already computed above (`rn`) instead of a
+         * second test plus the CR_RST_WDT constant. The watchdog now reads `CAUSE WATCHDOG`, the three rails keep
+         * their word, and a fault keeps the violation it carries. Nothing is invented: the word is the ID row's own
+         * (`rn`), printed two lines below, so the two rows cannot disagree. tests/crash_reset_test.c holds the four
+         * words and that the CAUSE row is the ID row's. */
+        ap(d, (kind == CR_K_HANG) ? rn : cr_kind_name(kind));
         crl(b);
         /* (FASE CRASH 3 2026-12-24) THE VECTOR IS PRINTED AS IT WAS STORED. The row cut `vec` to eight bits, so the
          * hang record -- 0xFFFFFFFF, no vector at all -- drew `VEC 000000FF`, a number no interrupt controller has, and

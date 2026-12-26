@@ -86,10 +86,14 @@ def main():
         bad += 1
 
     # Watchdog record carries stack high-water and watchdog control.
-    if "h.stk_used = fm1_top_stack_used();" not in main_c:
+    # (FASE 1/7 2026-12-26) THE SPELLING FOLLOWED THE RECORD. FASE 6/6 fills the hang record IN PLACE (`fm1_crash_t
+    # *const h = &fm1_crash;`), so the four checks below used to fail on `h.` against a source that says `h->`: the
+    # fact is the same store into the same field, and the host suite was red on it. Both spellings count here so the
+    # next move of the record does not turn a green fact red.
+    if not re.search(r"h(?:->|\.)stk_used = fm1_top_stack_used\(\);", main_c):
         print("crash stability: watchdog record lacks stk_used")
         bad += 1
-    if "h.icfg = (uint32_t)(fm1_boot.wdt_con & 255u) << 8;" not in main_c:
+    if not re.search(r"h(?:->|\.)icfg = \(uint32_t\)\(fm1_boot\.wdt_con & 255u\) << 8;", main_c):
         print("crash stability: watchdog record lacks wdt diagnostics")
         bad += 1
 
@@ -193,7 +197,7 @@ def main():
     if "felucca_dbg.loop_halves = felucca_dbg.halves;" not in main_c:
         print("crash stability: the main loop has no heartbeat: a watchdog hang cannot say what stopped")
         bad += 1
-    if "h.etm[0] = felucca_dbg.loop_ms;" not in main_c:
+    if not re.search(r"h(?:->|\.)etm\[0\] = felucca_dbg\.loop_ms;", main_c):
         print("crash stability: the hang record does not carry the two heartbeats: who stopped is lost")
         bad += 1
     if "cr_hang_audio_after" not in info_c:
@@ -222,11 +226,15 @@ def main():
     # (FASE 1/3 2026-12-24) TWO DEFECTS THE UNIT'S OWN TWO CLASSES OF RESET NEED FIXED, PINNED HERE.
     # (a) A hang that copied the record's count was the previous incident: two hangs in a row shared the page's ID and
     #     the boot's `count != crash_seen` said "already shown". The hang record now takes the next number.
-    if "h.count = (ok ? fm1_crash.count : 0u) + 1u;" not in main_c and \
-            "h.count = (fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u) + 1u;" not in main_c:
+    # (FASE 1/7 2026-12-26) `h->count = fm1_cr_prev[0] + 1u;` is the same fact as the two spellings below: the number
+    # comes from the record this one replaces, taken before the record is zeroed, plus one.
+    _count_next = [r"h(?:->|\.)count = \(ok \? fm1_crash\.count : 0u\) \+ 1u;",
+                   r"h(?:->|\.)count = \(fm1_crash\.magic == FM1_CRASH_MAGIC \? fm1_crash\.count : 0u\) \+ 1u;",
+                   r"h(?:->|\.)count = fm1_cr_prev\[0\] \+ 1u;"]
+    if not any(re.search(p, main_c) for p in _count_next):
         print("crash stability: a hang reuses the last record's count again (two hangs share one incident)")
         bad += 1
-    if "h.count = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.count : 0u;" in main_c:
+    if re.search(r"h(?:->|\.)count = fm1_crash\.magic == FM1_CRASH_MAGIC \? fm1_crash\.count : 0u;", main_c):
         print("crash stability: the hang record copies the count again")
         bad += 1
     # (b) The marks were stamped only after a SOFT reset, so a run that died with the flash window open and came back
@@ -424,9 +432,17 @@ def main():
         print("crash stability: the page asks for the reset's name more than once "
               "(a second out-of-line copy cost 90 B and put core + unattributed 70 over)")
         bad += 1
-    if "? rn : cr_kind_name(kind)" not in page_c or "kind == CR_K_HANG && !(c->reset & CR_RST_WDT)" not in page_c:
-        print("crash stability: the CAUSE row does not name the stop for a supply reset while keeping the record's "
+    # (FASE 1/7 2026-12-26) THE ROW NAMES THE STOP FOR ALL FOUR, and this is the form that does it: one test of
+    # `kind == CR_K_HANG`, the name computed once above. The old form excluded the watchdog with a second test of
+    # CR_RST_WDT, and the row carried two vocabularies, `CAUSE HANG (WDT)` and `CAUSE VDDIO LOW`. The bytes came out of
+    # this module (the second test is gone), so the row grew nothing.
+    if "? rn : cr_kind_name(kind)" not in page_c or "if (kind == CR_K_HANG)" not in page_c:
+        print("crash stability: the CAUSE row does not name the stop while keeping the record's "
               "kind for a fault")
+        bad += 1
+    if "&& !(c->reset & CR_RST_WDT)) ?" in page_c:      # the code form, not the comment that explains it
+        print("crash stability: the CAUSE row exempts the watchdog from the stop's name again "
+              "(the row reads HANG (WDT) for a watchdog and VDDIO LOW for a rail)")
         bad += 1
     if "ap(d, rn);" not in page_c:
         print("crash stability: the ID row no longer prints the name the CAUSE row computed")
@@ -534,10 +550,15 @@ def main():
     # compiled out there, and a .noinit array whose only reader is there is dropped with its stores (measured on the
     # v3.5.59 ELF: no fm1_cr_prev, no `prev_pc`).
     wdt_c = read("firmware/src/main.c")            # main_c is ui_dxb_crash.c by this point in the file
-    if not re.search(r"uint32_t ok = fm1_crash\.magic == FM1_CRASH_MAGIC;\s*\n\s*fm1_cr_prev\[0\] =", wdt_c):
+    # (FASE 1/7 2026-12-26) THREE STORES, NOT TWO ADJACENT LINES. FASE 6/6 put `fm1_crash_t *const h = &fm1_crash;`
+    # and the record's own comment between the compare and `fm1_cr_prev[0] =`, and the number now comes from that pair
+    # (`h->count = fm1_cr_prev[0] + 1u;`) instead of re-reading `fm1_crash.count`. Both facts are held here and neither
+    # depends on how many lines sit between them.
+    if not re.search(r"uint32_t ok = fm1_crash\.magic == FM1_CRASH_MAGIC;[\s\S]{0,200}?fm1_cr_prev\[0\] =", wdt_c):
         print("crash stability: main.c does not keep the incident the watchdog record replaces before overwriting it")
         bad += 1
-    if not re.search(r"fm1_cr_prev\[1\] =[\s\S]{0,200}?h\.count = \(ok \?", wdt_c):
+    if not re.search(r"fm1_cr_prev\[1\] = ok \? fm1_crash\.pc : 0u;", wdt_c) or \
+            not re.search(r"h(?:->|\.)count = (?:fm1_cr_prev\[0\] \+ 1u|\(ok \? fm1_crash\.count : 0u\) \+ 1u);", wdt_c):
         print("crash stability: the pair is not written with the same compare that numbers the new incident")
         bad += 1
     if '"PV "' not in crash_c:
