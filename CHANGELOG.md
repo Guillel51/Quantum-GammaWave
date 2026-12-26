@@ -1,3 +1,7 @@
+## v3.5.93 — Retiro los clamps de audio que entraron por error en v3.5.92: el build AC791N los rechazo (engines 28458/28300, voice + mod 15408/15400) y el emulador mostro una tecla apagada (peak 0.006) porque la cota del SVF de la voz era el rango interno del filtro. Se queda la regla del guardian que si queria entrar: un riel se registra pero no cuenta, cuelgue y falla si cuentan.
+
+Retiro los clamps de audio que entraron por error en v3.5.92: el build AC791N los rechazo (engines 28458/28300, voice + mod 15408/15400) y el emulador mostro una tecla apagada (peak 0.006) porque la cota del SVF de la voz era el rango interno del filtro. Se queda la regla del guardian que si queria entrar: un riel se registra pero no cuenta, cuelgue y falla si cuentan.
+
 ## v3.5.92 — Arranque: una caida de riel ya no cuenta como fallo del guardian. Dos glitches de alimentacion seguidos llevaban la unidad a UBOOT (pantalla negra en un equipo sano); ahora el guardian cuenta solo lo que hizo el firmware -cuelgue (WDT) o falla- y el riel queda como evidencia en el registro. Probado: dos glitches seguidos arrancan normal, dos cuelgues seguidos dan SAFE y luego UBOOT.
 
 Arranque: una caida de riel ya no cuenta como fallo del guardian. Dos glitches de alimentacion seguidos llevaban la unidad a UBOOT (pantalla negra en un equipo sano); ahora el guardian cuenta solo lo que hizo el firmware -cuelgue (WDT) o falla- y el riel queda como evidencia en el registro. Probado: dos glitches seguidos arrancan normal, dos cuelgues seguidos dan SAFE y luego UBOOT.
