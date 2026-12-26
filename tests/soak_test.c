@@ -72,6 +72,45 @@ static void soak_song(void)
     }
 }
 
+/* (FASE 5/6) THE MANDATORY SCENARIO: five synth parts and a drum kit, all playing, with the transport, the tempo,
+ * the engines and the knobs moving under the notes. soak_song() is four parts of one shape; this one is the box at the
+ * width it is sold at */
+static void soak_song_mix(void)
+{
+    static const uint8_t SEED[5] = { 45u, 52u, 57u, 64u, 69u };
+    uint32_t i, p;
+    uint8_t n;
+    memset(trk, 0, sizeof trk);
+    memset(&song, 0, sizeof song);
+    host_tracks_init();
+    trk_live = NTRK;
+    song.g[G_BPM] = 120;
+    for (p = 0; p < 5u; p++) {
+        host_preset(&trk[p], (uint8_t)(p + 1u) % NENGINES, 0);
+        trk[p].p[P_VOICE] = V_POLY;
+        trk[p].p[P_SLEN] = 16;
+        trk[p].p[P_SDIV] = 2;
+        trk[p].p[P_SGATE] = 96;
+        trk[p].p[P_REV] = 90;                             /* every part on the reverb bus */
+        trk[p].p[P_CHOR] = 70;
+        for (i = 0; i < 16u; i++) {
+            n = (uint8_t)(SEED[p] + (i % 4u == 0u ? 0u : (i % 4u == 2u ? 7u : 12u)));
+            put_step(&trk[p], i, i % 2u == 0u ? 1u : 0u, &n, i % 2u == 0u ? ST_NOTE : ST_REST, 0);
+        }
+    }
+    host_drums(&trk[5]);
+    for (i = 0; i < 16u; i++) {
+        uint8_t d[3];
+        uint32_t k = 0;
+        if (i % 4u == 0u) d[k++] = 36;
+        if (i == 6u || i == 14u) d[k++] = 38;
+        if (i % 2u == 0u) d[k++] = 42;
+        put_step(&trk[5], i, k, d, k ? ST_NOTE : ST_REST, 0);
+    }
+    for (p = 0; p < NPART; p++)
+        trk[p].p[P_LEVEL] = 80;
+}
+
 /* one block of audio plus every invariant the soak can check from outside the ISR */
 static void soak_block(void)
 {
@@ -113,6 +152,10 @@ static void soak_block(void)
 static void soak_second(void)
 {
     secs++;
+    if (sec_kind == 4u) {                 /* MIX alternates transport, so silence and sound are both expected */
+        sec_peak = 0u;
+        return;
+    }
     if (sec_kind == 0u && sec_peak > 2u) {
         printf("soak: FAIL idle output is not silence in second %u (peak %u)\n", secs, (unsigned)sec_peak);
         over++;
@@ -127,10 +170,10 @@ static void soak_second(void)
 /* `seconds` of blocks; `kind` picks the scenario's extra traffic */
 static void soak_run(uint32_t seconds, uint32_t kind)
 {
-    uint32_t blocks = seconds * FS / CTL, b, k = 0;
+    uint32_t blocks = seconds * FS / CTL, b, k = 0, i2 = 0;
     sec_kind = kind;
-    printf("soak: %-5s %3u s, %u blocks\n", kind == 0u ? "IDLE" : kind == 1u ? "PLAY" : kind == 2u ? "LOAD" : "MIDI",
-           seconds, blocks);
+    printf("soak: %-5s %3u s, %u blocks\n", kind == 0u ? "IDLE" : kind == 1u ? "PLAY" : kind == 2u ? "LOAD" :
+           kind == 3u ? "MIDI" : "MIX", seconds, blocks);
     for (b = 0; b < blocks; b++) {
         if (kind >= 2u && b % 8u == 0u) {              /* a preset lands on another track, mid-song */
             k = (k + 1u) % 4u;
@@ -143,6 +186,27 @@ static void soak_run(uint32_t seconds, uint32_t kind)
             midi_in_q[mi_w++ % MQ] = 0x09u | 0x90u << 8 | (uint32_t)n << 16 | 100u << 24;
             if (b % 4u == 3u)                          /* 0x08 = three bytes, 0x80 = note off, as the wire has it */
                 midi_in_q[mi_w++ % MQ] = 0x08u | 0x80u << 8 | (uint32_t)n << 16;
+        }
+        if (kind == 4u) {                              /* (FASE 5/6) THE SENARIO OBLIGATORIO: five parts and a kit,
+                                                        * held chords, tempo, transport, engines and parameters
+                                                        * moving under the notes, as a player does it */
+            if (b % 8u == 0u)
+                for (i2 = 0; i2 < 5u; i2++)
+                    input_on(&trk[i2], (uint32_t)(48u + 3u * i2), 100);
+            if (b % 8u == 4u)
+                for (i2 = 0; i2 < 5u; i2++)
+                    input_off(&trk[i2], (uint32_t)(48u + 3u * i2));
+            if (b % 32u == 0u)
+                trk[b % 5u].p[P_LEVEL] = (int16_t)(64 + (b % 64u));   /* a knob, under the notes */
+            if (b % 48u == 0u)
+                host_preset(&trk[b % 5u], (b / 48u) % 6u, 0);         /* another engine on that part */
+            if (b % 64u == 0u)
+                song.g[G_BPM] = (int16_t)(b % 128u ? 96 : 132);       /* a tempo change */
+            if (b % 96u == 0u) {
+                transport_req = 2;                                        /* STOP ... */
+            } else if (b % 96u == 32u) {
+                transport_req = 1;                                        /* ... and PLAY again */
+            }
         }
         soak_block();
         if ((b + 1u) % (FS / CTL) == 0u)
@@ -160,7 +224,9 @@ static void soak_run(uint32_t seconds, uint32_t kind)
 
 int main(void)
 {
-    uint32_t t;
+    uint32_t t, secs_each = (uint32_t)atoi(getenv("SOAK_SECONDS") ? getenv("SOAK_SECONDS") : "120");
+    if (secs_each < 10u)
+        secs_each = 10u;
     setvbuf(stdout, NULL, _IONBF, 0);
     kills0 = voice_kills;
     /* (a) the idle unit: the state the owner's reset arrives in */
@@ -168,26 +234,31 @@ int main(void)
     for (t = 0; t < NPART; t++)
         trk[t].p[P_LEVEL] = 100;
     transport_req = 0;
-    soak_run(120u, 0u);
+    soak_run(secs_each, 0u);
     /* (b) the same song playing */
     soak_song();
     transport_req = 1;
-    soak_run(120u, 1u);
+    soak_run(secs_each, 1u);
     /* (c) playing while sounds load and keys arrive */
     soak_song();
     transport_req = 1;
-    soak_run(120u, 2u);
+    soak_run(secs_each, 2u);
     /* (d) playing under 1 kHz MIDI */
     soak_song();
     transport_req = 1;
-    soak_run(120u, 3u);
+    soak_run(secs_each, 3u);
+    /* (e) (FASE 5/6) five parts and a kit, transport/tempo/engines/knobs moving under the notes */
+    soak_song_mix();
+    transport_req = 1;
+    soak_run(secs_each * 5u / 2u, 4u);
     printf("soak: %u blocks, %u seconds, worst %u voices in one part of %u slots, %u voice steal(s), %u over/NaN\n",
            blocks_run, secs, worst_voices, NVOICE, (unsigned)(voice_kills - kills0), over);
-    if (over || blocks_run != secs * FS / CTL + 4u * 40u) {   /* every second, plus one 40-block tail per scenario */
+    if (over || blocks_run != secs * FS / CTL + 5u * 40u) {   /* every second, plus one 40-block tail per scenario */
         printf("soak: FAIL (%u over, %u blocks run, %u expected)\n", over, blocks_run, secs * FS / CTL + 160u);
         return 1;
     }
-    printf("soak: ok (eight minutes of audio idle, playing, loading and under MIDI: nothing left the field, no voice "
-           "over the budget, the ISR never stopped)\n");
+    printf("soak: ok (%u minutes of audio: idle, playing, loading, under 1 kHz MIDI, and five parts plus a kit with "
+           "transport, tempo, engines and knobs moving under the notes -- nothing left the field, no voice over the "
+           "budget, the ISR never stopped)\n", secs / 60u);
     return 0;
 }
