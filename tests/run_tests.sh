@@ -810,6 +810,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # The firmware was reverted rather than shipping over a cap; the numbers and the next cut are in docs §15.
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
+    # (FASE 2/6 2026-12-26) THE INTERRUPT RULES NO HOST BINARY CAN RUN: TIMER5 above ALNK0 (the key scan nests into the
+    # render), fm1_irq_attach writing one nibble, and the one mask counter -- volatile, saturating, updated behind cli
+    # and pinned at 255 by the fault handler. Read as text, like crash_stability_test.py reads main.c.
+    run "IRQ PRIORITY AND NESTING: TIMER5 above ALNK0, one nibble per source, a volatile saturating mask counter pinned by the fault handler" \
+        python3 tests/irq_priority_test.py
     # (FASE 2/3 2026-12-25) the second core's wait is bounded by a clock AND a count: a frozen TIMER4 inside the audio
     # ISR used to leave the loop and the audio stopped together, which is a watchdog reset with nothing on screen.
     run "MULTICORE WAIT: fm1_mc_wait and the boot wait carry a counted bound, not only TIMER4" \
