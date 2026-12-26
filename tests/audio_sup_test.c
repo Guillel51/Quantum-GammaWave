@@ -50,7 +50,7 @@ static int frozen_ticks(fm1_audio_sup_t *s, uint32_t halves, int n, int *first)
 
 int main(void)
 {
-    fm1_audio_sup_t s = {0, 0, 0};
+    fm1_audio_sup_t s = {0, 0};
     int i, first, fired;
 
     /* 1. (FASE 6/6) A STREAM THE PERIPHERAL SAYS IS OFF, WITH THE INSTRUMENT RUNNING, IS NOT "BY DESIGN" ANY MORE.
@@ -60,15 +60,15 @@ int main(void)
     s.seen = 1234u;
     for (i = 0; i < (int)FM1_AUDIO_SUP_OFF_TICKS; i++)
         ok(fm1_audio_sup_step(&s, 0, 1234u, 1) == 0, "a stream off for one tick asked for a reset");
-    ok(s.off == FM1_AUDIO_SUP_OFF_TICKS, "the off window did not count the ticks it saw");
+    ok(s.still == FM1_AUDIO_SUP_OFF_TICKS, "the off window did not count the ticks it saw");
     ok(fm1_audio_sup_step(&s, 0, 1234u, 1) == 2, "a frozen stream with the peripheral off was never reported");
     ok(s.seen == 1234u, "the off window did not remember the count it judged");
     /* the count moves while the peripheral says off: alive, and both windows start again */
     ok(fm1_audio_sup_step(&s, 0, 1235u, 1) == 0, "a moved count with the peripheral off asked for a reset");
-    ok(s.off == 0 && s.still == 0, "a moved count did not clear both windows");
+    ok(s.still == 0, "a moved count did not clear the window");
 
     /* 2. enabled and never rendered: the first half is pending, and the window covers it */
-    s.seen = s.still = s.off = 0;
+    s.seen = s.still = 0;
     ok(fm1_audio_sup_step(&s, 1, 0u, 1) == 0, "a stream that never rendered reset on the first tick");
     ok(s.still == 1, "the first tick with no movement did not start the window");
 
@@ -77,10 +77,13 @@ int main(void)
     ok(fired >= 1, "a frozen stream never asked for a reset");
     ok(first == (int)FM1_AUDIO_SUP_TICKS, "the reset came at the wrong tick (one sampled tick is already counted)");
 
-    /* 5. a stop clears it: the next start gets a whole window again */
+    /* 5. (FASE 6/6) A STOP IS NOT A CLEAR. With the peripheral off the count does not move either, so the ticks keep
+     * counting -- that is the whole point of the off window -- and the restart below moves the count, which is what
+     * clears it. */
     ok(fm1_audio_sup_step(&s, 0, 0u, 1) == 0, "a stop asked for a reset");
-    ok(s.seen == 0 && s.still == 0, "a stop did not clear the window");
+    ok(s.still > (uint32_t)FM1_AUDIO_SUP_TICKS, "a stop did not keep the window running");
     ok(fm1_audio_sup_step(&s, 1, 7000u, 1) == 0, "the first tick after a stop asked for a reset");
+    ok(s.still == 0, "a moved count did not clear the window");
 
     /* 3. a stream that advances is never a stall, slow or fast */
     for (i = 0; i < 5000; i++)
@@ -114,17 +117,17 @@ int main(void)
      * not arrived during the bring-up must never reset the unit -- that is the boot loop this gate closes. (FASE 6/6)
      * This is also the only "stopped by design" that is left: with the instrument handed over, a stream that does not
      * advance is dead whichever way its enable bit reads. */
-    s.seen = s.still = s.off = 0;
+    s.seen = s.still = 0;
     for (i = 0; i < 5000; i++) {
         ok(fm1_audio_sup_step(&s, 1, 0u, 0) == 0, "a disarmed supervisor asked for a reset during the boot");
         ok(fm1_audio_sup_step(&s, 0, 0u, 0) == 0, "a disarmed, off stream asked for a reset during the boot");
     }
-    ok(s.seen == 0 && s.still == 0 && s.off == 0, "a disarmed supervisor kept a window");
+    ok(s.seen == 0 && s.still == 0, "a disarmed supervisor kept a window");
     ok(fm1_audio_sup_step(&s, 1, 4242u, 1) == 0, "the first tick after arming asked for a reset");
 
     /* 10. (FASE 6/6) THE TWO WINDOWS DO NOT BLEED INTO EACH OTHER: off, then on and frozen, fires at the enabled
      * window's own tick -- not at the off one's, which is longer. */
-    s.seen = s.still = s.off = 0;
+    s.seen = s.still = 0;
     ok(fm1_audio_sup_step(&s, 0, 77u, 1) == 0, "the first off tick asked for a reset");
     fired = 0;
     for (i = 1; i <= 2000 && !fired; i++)
@@ -134,11 +137,11 @@ int main(void)
 
     /* 11. (FASE 6/6) A REAL SEQUENCE: alive, the peripheral goes off, the count freezes, and the answer after the off
      * window is 2 -- once the caller acts, nothing else is asked. */
-    s.seen = s.still = s.off = 0;
+    s.seen = s.still = 0;
     for (i = 0; i < 300; i++)
         ok(fm1_audio_sup_step(&s, 1, 9000u + (uint32_t)i, 1) == 0, "a live stream asked for a reset");
     fired = 0;
-    for (i = 1; i <= 4000; i++) {
+    for (i = 1; i <= (int)FM1_AUDIO_SUP_OFF_TICKS + 4; i++) {
         int r = fm1_audio_sup_step(&s, 0, 9299u, 1);
         if (r) {
             ok(r == 2, "the frozen, off stream answered with the enabled-window code");

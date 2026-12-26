@@ -32,10 +32,10 @@ TEST = ROOT / "tests" / "audio_sup_test.c"
 
 MUTANTS = [
     ("M1 the boot guard removed", "if (!armed) {", "if (0) {"),
-    ("M2 the off window off by one", "return ++s->off > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;",
+    ("M2 the off window off by one", "return s->still > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;",
      "return ++s->off >= FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;"),
     ("M3 the off stream never reported",
-     "return ++s->off > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;", "return 0;"),
+     "return s->still > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;", "return 0;"),
     ("M4 a moved count ignored", "if (halves != s->seen) {", "if (0) {"),
 ]
 

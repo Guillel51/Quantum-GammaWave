@@ -49,19 +49,19 @@ def check(text, sup):
     # -- a shorter one would reset the unit inside the peripheral's own legitimate moment.
     if "if (!armed) {" not in sup:
         bad.append("the decision does not stop at a stream that is still booting (the armed gate)")
-    if "if (!running)" not in sup or "FM1_AUDIO_SUP_OFF_TICKS" not in sup:
+    if "if (running)" not in sup or "FM1_AUDIO_SUP_OFF_TICKS" not in sup:
         bad.append("a stream the peripheral says is off, with the halves frozen, is not judged at all")
-    if "return ++s->off > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;" not in sup:
+    if "s->still++" not in sup or "return s->still > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;" not in sup:
         bad.append("the off window does not answer 2, so the caller cannot tell it from the enabled stall")
     try:
         on = int(sup.split("FM1_AUDIO_SUP_TICKS", 1)[1].split("u", 1)[0].strip().split()[-1].lstrip("= "))
     except (IndexError, ValueError):
         on = None
     if on is not None and "FM1_AUDIO_SUP_OFF_TICKS 2000u" not in sup:
-        bad.append("the off window is not the longer one: a peripheral's off moment would reset the unit")
+        bad.append("the off window is not longer than the crash page's 3.5 s: it would reset the unit out of its own page")
     if "FM1_AUDIO_SUP_TICKS 500u" not in sup:
         bad.append("the decision has no 0.5 s window: one tick without a half is not a stall")
-    if "++s->still > FM1_AUDIO_SUP_TICKS" not in sup:
+    if "s->still++" not in sup or "s->still > FM1_AUDIO_SUP_TICKS" not in sup:
         bad.append("the decision does not count consecutive ticks against the window")
     if "halves != s->seen" not in sup:
         bad.append("the decision does not treat a moved half count as progress")
@@ -85,7 +85,7 @@ def main():
     samples = {
         "no arm gate in the decision": (text, sup.replace("if (!armed) {", "if (0) {", 1)),
         "no off window: a stream the peripheral says off is never reported":
-            (text, sup.replace("return ++s->off > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;", "return 0;", 1)),
+            (text, sup.replace("return s->still > FM1_AUDIO_SUP_OFF_TICKS ? 2 : 0;", "return 0;", 1)),
         "no window": (text, sup.replace("FM1_AUDIO_SUP_TICKS 500u", "FM1_AUDIO_SUP_TICKS 0u", 1)),
         "no reset request": (text.replace("fm1_reset_now();", "(void)0;", 1), sup),
         "no stall mark": (text.replace("fm1_cr_marks |= FM1_CR_STALL;", "(void)0;", 1), sup),
