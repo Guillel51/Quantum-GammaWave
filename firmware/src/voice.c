@@ -1118,9 +1118,16 @@ static void glide_set(track_t *t, voice_t *v, int glide)
 
 /* (JIANT 0.6.81) SCL TRANS: the track's every note this many semitones up or down as it sounds (the keys, the
  * sequence, MIDI, the ARP alike; recorded as played: it was the keys' alone, the sequence did not follow). Kits: none */
+/* (P0 2026-12-26) THE LIVE ENGINE'S INDEX, WITHOUT THE DIVIDE. `t->engine` is validated where it is written
+ * (main.c's felucca_init through eng_idx, voice.c eng_idx, a project's engines, the UI's % NENGINES), so the
+ * modulo was belt and braces in the hottest paths: pi32v2 divides in its div unit (~9 cycles) and this ran per
+ * track per block and in trk_trans. A compare and a select keep exactly the same safety -- out of range means
+ * engine 0, as `% NENGINES` did for the only values that can arrive -- and cost no divide. Three sites, and the
+ * measured XIP of `voice + mod` after it is in the commit. */
+#define ENG_LIVE(e) ((e) < NENGINES ? (e) : 0u)
 static int32_t trk_trans(const track_t *t)
 {
-    const engine_t *e = ENGINES[t->engine % NENGINES];
+    const engine_t *e = ENGINES[ENG_LIVE(t->engine)];
     return e->oneshot || e->keys ? 0 : t->p[P_TRANS];
 }
 /* (v1.12.4) TILT: ONE POLE BETWEEN A VOICE AND THE PART, WHICH IS WHERE NOBODY HAD ONE.
@@ -1510,7 +1517,7 @@ static void trk_all_off(track_t *t)
  * voices going on (it clicked: the wave swapped mid-cycle); (0.6.81) a value with names too (FM6's ALG, its SLOT) */
 #define XF_ENG 16u
 #define XF_DIP 4u                                       /* (0.6.81: 2.7 ms each way, was 1.3: a tick) */
-static int eng_kit(uint32_t e) { return ENGINES[e % NENGINES]->oneshot; }
+static int eng_kit(uint32_t e) { return ENGINES[ENG_LIVE(e)]->oneshot; }
 static uint32_t xf_held(const track_t *t, uint8_t *nt, uint8_t *vl)   /* the notes held (up to XP_N): their count */
 {
     uint32_t i, k, n = 0;
@@ -1531,7 +1538,7 @@ static void engine_block(track_t *t)
     vclock++;                                   /* (FASE 5/7, paso 1) the control clock: one tick per part per block */
     uint32_t i, any = 0;
     if (!t->xf_on && t->eng_req == t->engine && !eng_kit(t->engine)) {   /* a list value changed while it sounds */
-        const engine_t *e = ENGINES[t->engine % NENGINES];
+        const engine_t *e = ENGINES[ENG_LIVE(t->engine)];
         /* (FASE 1 2026-12-20) FIRST, THE CHEAP QUESTION: DID ANY OF THE EIGHT MOVE? The loop below asks the
          * engine for a descriptor (an indirect call through e->desc) for each of the eight values, and did it
          * on every block of every track -- 8 x 5 tracks x 1 378 blocks a second -- to find out that none of
