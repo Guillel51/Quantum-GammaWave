@@ -66,14 +66,13 @@ static __attribute__((noinline)) void t5_audio_sup(void)
      * THOUGH: the boot takes the old record's count and PC into `fm1_cr_prev` before it writes over it, so the PC of a
      * fault is still readable after a hang replaces its record -- and a second condition here was measured at 20 B that
      * `core + unattributed` did not have. The two answers share one path for that reason, not for tidiness. */
-    int why = fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u);
-    if (!why)
-        return;
-    /* (FASE 1/6) THE RESET LEAVES THE RECORD IT DESERVES. fm1_reset_now() is a core reset, so the next boot reads
-     * SOFT and CR_RST_AMBIENT does not fire on purpose (a menu reboot is not a crash). This bit, in the marks byte
-     * the boot already copies, is what makes the boot write the hang record for this one. */
-    fm1_cr_marks |= FM1_CR_STALL;
-    fm1_reset_now();                          /* hal/fm1_sys.h: the reset request, does not return */
+    if (fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u)) {
+        /* (FASE 1/6) THE RESET LEAVES THE RECORD IT DESERVES. fm1_reset_now() is a core reset, so the next boot
+         * reads SOFT and CR_RST_AMBIENT does not fire on purpose (a menu reboot is not a crash). This bit, in the
+         * marks byte the boot already copies, is what makes the boot write the hang record for this one. */
+        fm1_cr_marks |= FM1_CR_STALL;
+        fm1_reset_now();                      /* hal/fm1_sys.h: the reset request, does not return */
+    }
 }
 #else
 static void t5_audio_sup(void) { }                /* the web build has no ALNK0 to watch */
