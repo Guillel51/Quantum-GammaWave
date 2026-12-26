@@ -44,13 +44,14 @@ extern uint32_t _hot_start[], _hot_end[], _hot_load[];   /* (0.6.78) core 0's ho
  * It is its own function, like t5_key_scan: the tick's line (`t5_ms_account`) counts the milliseconds and
  * nothing else, so the supervisor's work is measured on its own line instead of inside that loop. The web
  * build has no ALNK0 and no DMA: there the stream cannot stall and the register does not exist. */
-#ifndef __EMSCRIPTEN__
-static fm1_audio_sup_t audio_sup;                 /* hal/fm1_audio_sup.h: no register in the decision */
 /* (P0 2026-12-26) THE SUPERVISOR TAKES THE INSTRUMENT ONLY WHEN THE BOOT HANDS IT OVER. Cleared at every boot (it is
  * .bss, and the boot writes it again below) and set once, after audio_fade_in_settled() and before the idle loop: a
  * first block that has not arrived yet during the bring-up is not a stall, and the detector that reset the unit inside
- * its own boot is how a single slow start became a boot loop. */
+ * its own boot is how a single slow start became a boot loop. Declared outside the emulator guard because the BOOT sets
+ * it in either build; only the decision that reads it is the unit's. */
 static uint8_t audio_sup_armed;
+#ifndef __EMSCRIPTEN__
+static fm1_audio_sup_t audio_sup;                 /* hal/fm1_audio_sup.h: no register in the decision */
 static __attribute__((noinline)) void t5_audio_sup(void)
 {
     /* The decision is the header's, so tests/audio_sup_test.c drives every transition on the host; this
