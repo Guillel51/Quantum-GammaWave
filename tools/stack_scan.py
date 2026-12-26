@@ -61,9 +61,12 @@ def nm(elf):
     if listing.exists():
         for line in listing.read_text(errors="ignore").splitlines():
             f = line.split()
-            if len(f) == 4:                       # nm -S: addr size type name
+            # nm -S (addr size type name), nm (addr type name), objdump -t (addr flags type section size name)
+            if len(f) == 4:
                 a, n, kind, name = f[0], f[1], f[2], f[3]
-            elif len(f) >= 6:                     # objdump -t: addr flags type section size name
+            elif len(f) == 3:
+                a, n, kind, name = f[0], "0", f[1], f[2]
+            elif len(f) >= 6:
                 a, n, kind, name = f[0], f[4], f[2], f[-1]
             else:
                 continue
@@ -81,19 +84,31 @@ def nm(elf):
                 n = syms[i + 1][0] - a
             if n:
                 fixed.append((a, n, name))
-        return fixed
+        if fixed:
+            return fixed
+        return []
     nm_bin = None
-    for cand in (["llvm-nm", "nm"] +
-                 [str(Path(os.environ["JIELI_TOOLCHAIN"]) / "bin" / "llvm-nm")]
-                 if os.environ.get("JIELI_TOOLCHAIN") else ["llvm-nm", "nm"]):
+    tried = []
+    cands = []
+    if os.environ.get("JIELI_TOOLCHAIN"):
+        tc = Path(os.environ["JIELI_TOOLCHAIN"]) / "bin"
+        cands += [str(tc / "llvm-nm"), str(tc / "nm")]
+    cands += ["llvm-nm", "nm"]
+    for cand in cands:
         try:
-            subprocess.run([cand, "--version"], capture_output=True, check=True)
+            # (v3.5.83) A GNU nm reads a pi32v2 ELF as unreadable and says so on stderr with an empty stdout, so a
+            # binary that runs is not a binary that works: the first listing that comes back is the one that counts.
+            out = subprocess.run([cand, "--version"], capture_output=True, text=True).stdout
+            if "LLVM" not in out and "GNU" in out:
+                tried.append(cand + " (GNU nm cannot read the pi32v2 image)")
+                continue
             nm_bin = cand
             break
-        except (OSError, subprocess.CalledProcessError):
+        except OSError:
+            tried.append(cand + " (not found)")
             continue
     if nm_bin is None:
-        raise SystemExit("no symbol listing: %s is absent and there is no llvm-nm/nm to run" % listing)
+        raise SystemExit("no symbol listing: %s is unusable and no llvm-nm ran (%s)" % (listing, "; ".join(tried)))
     out = subprocess.run([nm_bin, "--print-size", "--defined-only", str(elf)],
                          capture_output=True, text=True).stdout
     for line in out.splitlines():
@@ -155,6 +170,29 @@ def frames_and_calls(ins, syms, addr, size):
     return frame, calls
 
 
+def labels(dis):
+    """(addr, size, name) from the listing's own `name:` lines: the one symbol source every checkout has,
+    whatever nm printed or did not print. A label's body runs to the next label."""
+    found = []
+    pending = None
+    for line in open(dis, errors="ignore"):
+        s = line.rstrip("\n")
+        if s and not s[0].isspace() and s.endswith(":") and ":" not in s[:-1]:
+            name = s[:-1]
+            pending = name if re.match(r"^[A-Za-z_$][\w.$]*$", name) else None   # not a .L label: those split a body
+            continue
+        m = LINE.match(s)
+        if m and pending:
+            found.append((int(m.group(1), 16), pending))
+            pending = None
+    found.sort()
+    out = []
+    for i, (a, name) in enumerate(found):
+        if i + 1 < len(found) and found[i + 1][0] > a:
+            out.append((a, found[i + 1][0] - a, name))
+    return out
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -175,7 +213,14 @@ def main(argv):
     if not roots:
         roots = ROOTS
 
-    syms = nm(elf)
+    try:
+        syms = nm(elf)
+    except SystemExit as why:                    # no listing and no nm: the disassembly's own labels are enough
+        print("stack scan: %s" % why)
+        syms = []
+    known = {n for _, _, n in syms}
+    extra = [s for s in labels(dis) if s[2] not in known]     # (a label the syms file left out, or a size-0 stub)
+    syms = sorted(syms + extra)
     ins = scan(dis)
     sizes = {}
     for a, n, name in syms:
