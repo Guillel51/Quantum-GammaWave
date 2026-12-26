@@ -524,14 +524,7 @@ static int ota_cap_ok(uint32_t cap)
     return ota_rawread(cap, b, sizeof b) != 0;
 }
 
-/* (FASE 1/6 2026-12-26) ONE COPY OF THE REQUEST CHECK. 0x12, 0x13 and 0x14 each opened with the same test -- the
- * version byte and the request's own CRC -- and three copies of it are most of what a 96-byte record does not have room
- * for: with the record copy in, `core + unattributed` measured 60 738 of 60 700 B on the AC791N. `noinline` keeps the
- * compiler from putting three copies back; each caller keeps its own status and its own frame length. */
-static __attribute__((noinline)) int ota_qry_bad(uint32_t n)
-{
-    return ota_dec[6] != OTA_QRY_VER || ota_crc16(ota_dec + 6, n, 0) != ota_rd16(ota_dec + 6 + n);
-}
+#include "ota_qry.h"      /* (FASE 1/6) ota_qry_bad(): the request check 0x12, 0x13 and 0x14 share, after ota_dec */
 
 /* status: 0 ok, 1 no answer from the NOR, 2 part not known, 3 capacity not
  * corroborated, 4 no/stale session, 5 range, 6 length or read error, 7 request
@@ -570,21 +563,19 @@ static void ota_qry_ident(void)
     }
     for (i = 0; i < sizeof r; i++)
         r[i] = 0;
+    /* (FASE 1/6 2026-12-26) THE SAME BYTES, WRITTEN FOUR AT A TIME. ota_wr16/ota_wr32 store little endian, byte by
+     * byte (ota.c:68), so these four calls replace twelve shift-and-store statements with an identical reply: r[5..8] is
+     * cap, r[13..16] is block. This handler is inlined into the dispatcher, which is charged to `core + unattributed`, and
+     * that window is where the 96-byte record had to fit. */
     r[0] = OTA_QRY_VER;
     r[1] = (uint8_t)st;
     r[2] = (uint8_t)(jedec >> 16);
     r[3] = (uint8_t)(jedec >> 8);
     r[4] = (uint8_t)jedec;
-    r[5] = (uint8_t)cap;
-    r[6] = (uint8_t)(cap >> 8);
-    r[7] = (uint8_t)(cap >> 16);
-    r[8] = (uint8_t)(cap >> 24);
+    ota_wr32(r + 5, cap);
     ota_wr16(r + 9, page);
     ota_wr16(r + 11, sector);
-    r[13] = (uint8_t)block;
-    r[14] = (uint8_t)(block >> 8);
-    r[15] = (uint8_t)(block >> 16);
-    r[16] = (uint8_t)(block >> 24);
+    ota_wr32(r + 13, block);
     ota_wr32(r + 17, st ? 0u : ota_sess);
     ota_wr16(r + 21, ota_crc16(r, 21, 0));
     (void)ota_send_big(0x12, r, sizeof r, ota_qbuf, ota_qwire);
