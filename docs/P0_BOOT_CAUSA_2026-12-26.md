@@ -31,7 +31,7 @@ Y había un tercero, el que podía provocar el primer fallo **sin ningún defect
    asentándose), pedía un **reset del núcleo**. Ese reset es `SOFT`, deja el testigo de fallo y alimenta el bucle del
    punto 1. Un solo arranque lento se convertía en un bucle.
 
-## 3. Lo que cambia (v3.5.82 → v3.5.84, commits `ca45891d` … `c2491e91`)
+## 3. Lo que cambia (v3.5.82 → v3.5.83, commits `ca45891d` … `c2491e91`)
 
 | cambio | archivo | por qué |
 |---|---|---|
@@ -89,7 +89,7 @@ posible, y es la razón por la que el rastro de etapas era la pieza que faltaba.
 ## 8. Lo que hay que hacer cuando la unidad vuelva al bus
 
 1. Enchufarla con cable de datos y encenderla con **OCT- y OCT+ mantenidos**: si aparece `WL82 UBOOT1.00`, está en
-   modo actualización y el paquete de este commit se puede escribir con M-Flasher (esa escritura la hace el propietario).
+   modo actualización y el paquete de v3.5.83 se puede escribir con M-Flasher (esa escritura la hace el propietario).
 2. Con la unidad viva: `crash` por consola y `stack` (uso real de las dos pilas) — son las dos lecturas que cierran
    #113 y la familia de reinicios silenciosos.
 3. Recién entonces: soak de 3 h y `release` (§10 de AGENTS).
