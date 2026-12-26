@@ -166,8 +166,9 @@ static inline __attribute__((always_inline)) int fm1_crash_copy_out(uint8_t *dst
     /* (FASE 1/6 2026-12-26) A memcpy CALL, NOT A LOOP. libc.c already carries memcpy for the struct copies the compiler
      * emits, so the 24-iteration word loop only added code: the measured cost of the loop on the AC791N was 54 B of
      * `core + unattributed`, the module at 60 688 of 60 700 B, and the call is a fraction of that. The contract is the
-     * same: 96 bytes out, 0 and nothing written without the magic. No <string.h> is included anywhere in this firmware
-     * (memset is called the same way in main.c), so this relies on the same implicit declaration the build accepts. */
+     * same: 96 bytes out, 0 and nothing written without the magic. felucca.c now includes libc.c before this header, so
+     * the call has the real prototype; before that it was an implicit `int memcpy()` that conflicted with libc.c's
+     * definition on the AC791N build. */
     memcpy(dst, &fm1_crash, sizeof(fm1_crash_t));
     return (int)sizeof(fm1_crash_t);
 }
