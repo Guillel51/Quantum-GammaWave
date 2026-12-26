@@ -109,6 +109,15 @@ static void keys_up(uint32_t mask) { fm1_in.notes &= ~mask; keyboard_block(); }
 static uint32_t key_note(uint32_t k) { return kb_note[k]; }
 
 /* ---- A: a live key held for a known number of samples ------------------------------------------------- */
+static int sounding(const track_t *t)
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (V(t, i).active && V(t, i).stage != 4u)
+            return 1;
+    return 0;
+}
+
 static void test_hold_length(void)
 {
     uint32_t hold_blocks = 4u, b, first = 0, last = 0, n_on = 0, n_off = 0;
@@ -122,9 +131,9 @@ static void test_hold_length(void)
         if (peak > loud) loud = peak;
         if (!started && peak) { started = 1; first = b; }
         if (b == hold_blocks) { keys_up(1u << 7); n_off = b; }
-        /* the sound has ended when the block is 48 dB under this note's own peak: a threshold, because a tail
-         * leaves a residue and "exactly zero" would be a question about the arithmetic, not about the note */
-        if (started && !ended && b > hold_blocks && peak * 256 <= loud) { ended = 1; last = b; }
+        /* the note has ended when its part has no live voice left: the release ran out, which is what the player
+         * hears as the note ending (a peak threshold would be a question about the residual, not the note) */
+        if (started && !ended && b > hold_blocks && !sounding(&trk[0])) { ended = 1; last = b; }
         if (started && !n_on) n_on = b;
         if (ended)
             break;
