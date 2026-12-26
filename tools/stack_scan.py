@@ -24,6 +24,7 @@ Usage:
     tools/stack_scan.py build/a1/felucca.dis build/a1/felucca.elf [--root NAME ...] [--top N]
 Without --root it reports the roots the firmware's own interrupts and cores enter through.
 """
+import os
 import re
 import subprocess
 import sys
@@ -51,9 +52,50 @@ SPADD = re.compile(r"sp\s*\+=\s*(-?\d+)")
 
 
 def nm(elf):
-    out = subprocess.run(["llvm-nm", "--print-size", "--defined-only", str(elf)],
-                         capture_output=True, text=True).stdout
+    """(addr, size, name) of every defined function.
+
+    The build already writes `<elf>.syms` (objdump -t), which is what tools/budget.py reads and the only listing
+    that exists inside CI, where no llvm-nm is on PATH; llvm-nm is the fallback for a bare checkout."""
     syms = []
+    listing = elf.with_suffix(".syms")
+    if listing.exists():
+        for line in listing.read_text(errors="ignore").splitlines():
+            f = line.split()
+            if len(f) == 4:                       # nm -S: addr size type name
+                a, n, kind, name = f[0], f[1], f[2], f[3]
+            elif len(f) >= 6:                     # objdump -t: addr flags type section size name
+                a, n, kind, name = f[0], f[4], f[2], f[-1]
+            else:
+                continue
+            if kind not in ("t", "T", "w", "W"):
+                continue
+            try:
+                syms.append((int(a, 16), int(n, 16), name))
+            except ValueError:
+                continue
+        syms.sort()
+        # a vector stub has size 0: its body runs to the next symbol, which is what the walk needs
+        fixed = []
+        for i, (a, n, name) in enumerate(syms):
+            if not n and i + 1 < len(syms):
+                n = syms[i + 1][0] - a
+            if n:
+                fixed.append((a, n, name))
+        return fixed
+    nm_bin = None
+    for cand in (["llvm-nm", "nm"] +
+                 [str(Path(os.environ["JIELI_TOOLCHAIN"]) / "bin" / "llvm-nm")]
+                 if os.environ.get("JIELI_TOOLCHAIN") else ["llvm-nm", "nm"]):
+        try:
+            subprocess.run([cand, "--version"], capture_output=True, check=True)
+            nm_bin = cand
+            break
+        except (OSError, subprocess.CalledProcessError):
+            continue
+    if nm_bin is None:
+        raise SystemExit("no symbol listing: %s is absent and there is no llvm-nm/nm to run" % listing)
+    out = subprocess.run([nm_bin, "--print-size", "--defined-only", str(elf)],
+                         capture_output=True, text=True).stdout
     for line in out.splitlines():
         f = line.split()
         if len(f) != 4:
@@ -190,6 +232,13 @@ def main(argv):
               % (audio + timer, ssz, 100.0 * (audio + timer) / ssz))
     if "--gate" in argv:
         bad = 0
+        if not user:
+            print("FAIL  no root resolved: the listing and this ELF do not describe the same image")
+            bad = 1
+        if not audio or not timer:
+            print("FAIL  the interrupt roots did not resolve (ALNK0 %d, TIMER5 %d): the walk saw no vector"
+                  % (audio, timer))
+            bad = 1
         if user > usz * 70 // 100:
             print("FAIL  the user stack's worst chain passes 70 %% of its window (%d of %d)" % (user, usz))
             bad = 1
