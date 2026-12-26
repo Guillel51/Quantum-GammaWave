@@ -62,14 +62,12 @@ static __attribute__((noinline)) void t5_audio_sup(void)
      * ANSWER, `2`, is the stream the peripheral itself says is OFF while the halves stay frozen -- a frozen DMA, a
      * dead ALNK0 clock, a register that reads 0 after a glitch. It resets like `1`, with one exception: when a
      * complete fault record is already there, that record is the incident and a hang record would bury the PC that
-     * explains it, so the unit keeps it and the next boot shows it. Written without the extra compares of a nested
-     * condition on purpose: `core + unattributed` is the tightest module in the image, and the two early returns are
-     * what this file's byte account could pay for (measured: 60 770 -> 60 694 B, see the commit and
-     * tests/module_budget.json's history). */
+     * explains it, so the unit keeps it and the next boot shows it. IT IS NOT THE ANSWER THAT PROTECTS THE RECORD,
+     * THOUGH: the boot takes the old record's count and PC into `fm1_cr_prev` before it writes over it, so the PC of a
+     * fault is still readable after a hang replaces its record -- and a second condition here was measured at 20 B that
+     * `core + unattributed` did not have. The two answers share one path for that reason, not for tidiness. */
     int why = fm1_audio_sup_step(&audio_sup, fm1_audio_running(), felucca_dbg.halves, felucca_dbg.ui_frames != 0u);
     if (!why)
-        return;
-    if (why == 2 && fm1_crash.magic == FM1_CRASH_MAGIC)
         return;
     /* (FASE 1/6) THE RESET LEAVES THE RECORD IT DESERVES. fm1_reset_now() is a core reset, so the next boot reads
      * SOFT and CR_RST_AMBIENT does not fire on purpose (a menu reboot is not a crash). This bit, in the marks byte
