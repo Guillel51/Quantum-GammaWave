@@ -406,9 +406,23 @@ def main():
         print("crash stability: the boot writes an ambient record for the watchdog alone again "
               "(a supply or 1V2 reset leaves no record)")
         bad += 1
-    if _re.search(r"p3_rst & CR_RST_WDT\b", main_c):
-        print("crash stability: main.c still tests the watchdog bit by itself instead of CR_RST_AMBIENT")
+    # (2026-12-26) THE ONE PLACE THAT MAY TEST THE WATCHDOG BIT ALONE IS THE GUARD'S ARMING, and that is a different
+    # question from the record: the record answers "this reset happened" (any of the four bits), the guard answers "this
+    # boot failed because of the firmware" (the hang, and the fault path). A rail is recorded and NOT counted, because
+    # counting it takes a healthy unit to UBOOT -- a dark screen -- after two supply glitches. So: an arm on the WDT bit
+    # is required, an arm on the whole ambient set is forbidden, and any other single-bit test is still a defect.
+    _wdt_arms = len(_re.findall(r"p3_rst & CR_RST_WDT\b", main_c))
+    _wdt_expected = 1          # the guard's arming line, and nothing else
+    if _wdt_arms > _wdt_expected and not _re.search(r"if \(fm1_boot\.p3_rst & CR_RST_WDT\)", main_c):
+        print("crash stability: main.c tests the watchdog bit by itself outside the guard's arming line")
         bad += 1
+    if _wdt_arms > _wdt_expected:
+        _others = [m for m in _re.finditer(r".*p3_rst & CR_RST_WDT\b.*", main_c) if "bootguard.pending" not in m.group(0) \
+                   and "if (fm1_boot.p3_rst & CR_RST_WDT)" not in m.group(0)]
+        if _others:
+            print("crash stability: a watchdog-bit test outside the guard's arming line (the record must ask for "
+                  "CR_RST_AMBIENT)")
+            bad += 1
     _info = read("firmware/src/crash_info.h")
     _mask = _re.search(r"#define CR_RST_AMBIENT \(([^)]*)\)", _info)
     if not _mask:
@@ -632,9 +646,19 @@ def main():
         print("crash stability: the fault page no longer arms the guard, so a fault after the 30 s mark boots the "
               "restored session that failed")
         bad += 1
-    if not re.search(r"if \(fm1_boot\.p3_rst & CR_RST_AMBIENT\)\s*\n\s*bootguard\.pending = 1;", wdt_c):
-        print("crash stability: an ambient reset (watchdog, supply) no longer arms the guard "
-              "(a hang after 30 s reads as a clean boot)")
+    if not re.search(r"if \(fm1_boot\.p3_rst & CR_RST_WDT\)\s*\n\s*bootguard\.pending = 1;", wdt_c):
+        print("crash stability: a watchdog reset no longer arms the guard (a hang after 30 s reads as a clean boot)")
+        bad += 1
+    # (2026-12-26) A RAIL THAT DIPPED IS NOT A FAILED BOOT. The guard counts what the firmware did -- a hang or a fault --
+    # because its escape (safe boot, then UBOOT) is meant for a fault that repeats BECAUSE THE CODE REPEATS IT. Arming it
+    # on the whole ambient set sent a healthy unit to UBOOT, a dark screen, after two supply glitches; that is the
+    # symptom this phase exists to remove. The rail is evidence in the record, never a counted failure.
+    if not re.search(r"else if \(fm1_boot\.p3_rst & \(CR_RST_VDDIO \| CR_RST_VCM \| CR_RST_1V2\)\)\s*\n\s*bootguard\.pending = 0;", wdt_c):
+        print("crash stability: a rail reset no longer clears the guard (two supply glitches would reach UBOOT, a dark "
+              "screen on a healthy unit)")
+        bad += 1
+    if re.search(r"if \(fm1_boot\.p3_rst & CR_RST_AMBIENT\)\s*\n\s*bootguard\.pending = 1;", wdt_c):
+        print("crash stability: the guard is armed by the whole ambient set again (a supply glitch counts as a failed boot)")
         bad += 1
     if "bg_intentional" not in read("firmware/src/bootguard.h"):
         print("crash stability: bootguard.h has no intentional-reset helper")

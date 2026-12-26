@@ -111,6 +111,28 @@ int main(void)
         ok(boot(1u, &cnt) == BG_UBOOT, "a second late fault did not reach UBOOT");
     }
 
+    /* 10. (2026-12-26) A RAIL IS NOT A FAILED BOOT, AND TWO OF THEM ARE NOT A REASON FOR A DARK SCREEN. The rule in
+     * fm1_cstart decides what the run left: a hang (CR_RST_WDT) counts, a rail (VDDIO / VCM / 1V2) clears what the
+     * previous run armed. Driven here with the same words the boot uses, over the sequences the owner's report is
+     * made of: two supply glitches in a row and two hangs in a row. */
+    cnt = 0;
+    {
+        /* two glitches, each one on a unit that was healthy: pending is left up by every boot and the rail clears it */
+        uint32_t p = 1u;
+        bg_intentional(&p);                          /* the rail branch: recorded, never counted */
+        ok(boot(p, &cnt) == BG_GO, "a supply glitch counted as a failed boot (it would reach UBOOT after two)");
+        p = 1u;
+        bg_intentional(&p);
+        ok(boot(p, &cnt) == BG_GO, "the second supply glitch reached a failure decision");
+        ok(cnt == 0u, "a supply glitch moved the failure count");
+    }
+    {
+        /* two hangs: SAFE, then UBOOT -- what the guard promises for a fault the code repeats */
+        cnt = 0;
+        ok(boot(1u, &cnt) == BG_SAFE, "the first hang did not take the safe boot");
+        ok(boot(1u, &cnt) == BG_UBOOT, "the second hang did not reach UBOOT");
+    }
+
     printf("bootguard: %d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

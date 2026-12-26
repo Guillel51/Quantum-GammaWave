@@ -800,8 +800,19 @@ void fm1_cstart(void)
      * ambient set (watchdog, VDDIO low, VCM, 1V2) arms it, because a supply glitch leaves the RAM that holds a
      * page or a session half written just as a hang leaves the loop stopped -- and a reset nobody asked for is,
      * by the guard's own definition, a boot that failed. */
-    if (fm1_boot.p3_rst & CR_RST_AMBIENT)
-        bootguard.pending = 1;
+    /* (2026-12-26, RIESGO ABIERTO Y CERRADO) LA CAIDA DE UN RIEL NO ES UN FALLO DEL FIRMWARE, Y NO CUENTA. La regla
+     * anterior armaba el guardian con CR_RST_AMBIENT entero -- watchdog, VDDIO bajo, VCM, 1V2 -- y eso tenia un precio
+     * que el propio enunciado del guardian prohibe: dos caidas de alimentacion seguidas llevaban la unidad a UBOOT, que
+     * es una pantalla negra en un equipo sano. El guardian existe para salir de un fallo que se REPITE porque el codigo
+     * lo repite: un cuelgue (watchdog) o una falla (el camino de abajo). El riel esta afuera de esa definicion: la
+     * bajada queda en el registro -- las cuatro bits de P3_RST, el log del cuelgue y la pagina -- como evidencia, pero
+     * no suma un fallo. La consecuencia queda escrita y probada: un equipo que se reinicia por alimentacion arranca
+     * normal, no en defaults y no en UBOOT; el que se cuelga dos veces seguidas si llega a UBOOT, que es lo que el
+     * guardian promete. Un solo bit decide (WDT), y el riel limpia lo que el arranque anterior dejo armado. */
+    if (fm1_boot.p3_rst & CR_RST_WDT)
+        bootguard.pending = 1;                       /* a hang: the firmware's own, counted */
+    else if (fm1_boot.p3_rst & (CR_RST_VDDIO | CR_RST_VCM | CR_RST_1V2))
+        bootguard.pending = 0;                       /* a rail: recorded, never counted */
     if (bootguard.magic != BOOTGUARD_MAGIC) {
         bootguard.magic = BOOTGUARD_MAGIC;
         bootguard.failed = 0;
