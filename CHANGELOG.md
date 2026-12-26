@@ -1,3 +1,19 @@
+## v3.5.83 — P0: el arranque deja su rastro, y el watchdog se alimenta en cada etapa.
+
+Antes, un reset que llegaba **antes** del bucle principal dejaba en el registro la etapa de la vuelta anterior: "murio
+en el splash", "murio leyendo la sesion" y "murio levantando el audio" se leian igual. Ahora `boot_stage()` escribe
+`felucca_dbg.stage` (campo que ya vivia en `.noinit`, sin bytes nuevos) con codigos 20..32 en cada etapa del arranque,
+y el siguiente arranque los copia como `prev_stage` en el registro de cuelgue. El informe los nombra: `BOOT`.
+
+Y el watchdog: `fm1_cstart` lo arma a 8 s y entre esa linea y el primer alimento (arriba del bucle del splash) corria
+todo el arranque -- la lectura de `persist_boot`, la limpieza de staging de la OTA, los ajustes, el panel, el autosave.
+Una lectura NOR lenta en una parte gastada y el perro reiniciaba la unidad a mitad de arranque, dos veces, y el guardian
+la dejaba en modo actualizacion USB. Ahora `boot_stage()` alimenta en la misma linea que marca la etapa: una etapa es
+lo maximo que se puede pasar sin alimento, no un arranque entero.
+
+`tests/boot_stage_test.py` (nuevo) exige las trece marcas en orden de arranque, que 20..22 ocurran dentro de
+`fm1_cstart`, que cada marca alimente el watchdog y que `crash_info.h` nombre el rango.
+
 ## v3.5.82 — P0: un fallo de arranque ya no lleva la unidad a una pantalla negra sin decir nada.
 
 El propietario informo que el FM-1, tras instalar v3.5.79, carga el splash, se reinicia y no vuelve a encender.

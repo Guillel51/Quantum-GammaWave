@@ -810,6 +810,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ifirmware/hal -o "$OUT/audio_sup" tests/audio_sup_test.c
     run "AUDIO SUPERVISOR STATES: stopped, never rendered, slow, stop/start, wrap, and the exact window tick" \
         "$OUT/audio_sup"
+    # (P0 2026-12-26) THE BOOT'S OWN TRAIL: thirteen stages (20..32) in boot order, each one feeding the watchdog,
+    # and the report able to name them. A reset before the idle loop now says where it happened.
+    run "BOOT STAGES: stamped in boot order, every stamp is a watchdog feed, 20..22 run before the loop"         python3 tests/boot_stage_test.py
     # (P0 2026-12-26) THE BOOT-LOOP GUARD'S SEQUENCE: one failure buys the defaults, two in a row the writer path, and
     # the count clears at UBOOT so the unit is never latched there. The decision is firmware/src/bootguard.h.
     $CC -O2 -w -Ifirmware/src -o "$OUT/bootguard" tests/bootguard_test.c
