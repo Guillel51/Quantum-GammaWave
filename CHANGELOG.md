@@ -4,9 +4,13 @@ Barrido medido sobre el ELF de v3.5.80: funciones identicas 49 B en total; tabla
 dentro de los blobs ya empacados; `lz4_audit` sigue en cero de ganancia; `-Oz`, `-ffunction-sections` y
 `--gc-sections` ya puestos. Lo recuperable de verdad eran tres copias del mismo cuerpo, y se fue:
 
-1. **`fm1_mc_ticks()`** leia el mismo registro que `fm1_ticks()` con cuerpo propio (20 B).
-2. **El motor silencioso**: `phys_gone_*` y `fm4_gone_*` eran tres copias del par vacio; ahora una sola en `core.h` (24 B).
-3. **`N_RT`** repetia `{"OFF","ON"}` de `N_ONOFF` en `params.c` (8 B).
+1. **`fm1_mc_ticks()`** leia el mismo registro que `fm1_ticks()` con cuerpo propio; ahora llama a la otra.
+2. **El motor silencioso**: `phys_gone_*` y `fm4_gone_*` eran tres copias del par vacio; ahora una sola en `core.h`.
+3. **`N_RT`** repetia `{"OFF","ON"}` de `N_ONOFF` en `params.c`.
+
+**Medido en el ELF del target build: 580 972 -> 580 964 B, 8 B y no los ~52 que sumaban las copias.** El linker ya
+plegaba parte de esos cuerpos identicos; la prediccion de esta fase estaba mal y queda anotada como error. Los tres
+cambios se quedan (quitan la duplicacion en la fuente y no cuestan nada); el margen de XIP no subio: 3 342 B libres.
 
 Cifras del ELF de v3.5.80, para no trabajar de memoria: XIP 580 972/584 306 (3 334 libres), `.data+.bss` 88 648 de
 98 304, NOINIT 15 644/15 696 (52 libres, `proj_slot` son 15 360), lowbuf 5 928 libres, pool 16 032 libres;

@@ -41,14 +41,17 @@ Ninguno está fuera de presupuesto. Los tres que ahogan son XIP (3 334), `ui` (6
 
 ## 3. Lo que se recuperó hoy (medido en el build, no estimado)
 
-| cambio | qué era | esperado |
-|---|---|---:|
-| `fm1_mc_ticks()` | leía el mismo registro que `fm1_ticks()` con cuerpo propio; ahora llama a la otra | ~20 B |
-| motor silencioso | `phys_gone_*` y `fm4_gone_*` eran tres copias del mismo par vacío; ahora una en `core.h` | ~24 B |
-| `N_RT` | `{"OFF","ON"}` escrito dos veces en `params.c`; ahora un `#define` a `N_ONOFF` | ~8 B |
+| cambio | qué era |
+|---|---|
+| `fm1_mc_ticks()` | leía el mismo registro que `fm1_ticks()` con cuerpo propio; ahora llama a la otra |
+| motor silencioso | `phys_gone_*` y `fm4_gone_*` eran tres copias del mismo par vacío; ahora una en `core.h` |
+| `N_RT` | `{"OFF","ON"}` escrito dos veces en `params.c`; ahora un `#define` a `N_ONOFF` |
 
-El delta real de XIP lo dice el `target build` de este commit; el CHANGELOG de la fase lleva el número medido y, si
-no coincide con la suma, se corrige ahí, no aquí.
+**Medido en el ELF del `target build` de `2286b799`: 580 972 → 580 964 B, es decir 8 B, no los ~52 B que sumaban
+las tres copias.** La predicción estaba mal y queda escrita como error, no como logro: el linker de pi32v2 ya
+plegaba parte de esos cuerpos idénticos (la exploración los veía en el `.dis`, y aun así el enlazador los fusiona por
+contenido) y los dos punteros de `N_RT` ya compartían los mismos literales. Los tres cambios se quedan porque quitan
+la duplicación en la fuente y no cuestan nada; lo que **no** se ganó es margen: XIP sigue en 3 342 B libres.
 
 ## 4. Dónde está el margen que falta (y por qué no se tomó hoy)
 
