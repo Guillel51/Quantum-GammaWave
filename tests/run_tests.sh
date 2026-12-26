@@ -819,6 +819,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # ISR used to leave the loop and the audio stopped together, which is a watchdog reset with nothing on screen.
     run "MULTICORE WAIT: fm1_mc_wait and the boot wait carry a counted bound, not only TIMER4" \
         python3 tests/mc_wait_bound_test.py
+    # (FASE 2/3 2026-12-26) a second job handed while the first is in flight reads as done + 2 on core 1, which counts
+    # it as a misread and spins for ever: one overlapping hand-off and the unit plays on one core for the rest of the
+    # session. The guard in fm1_mc_run refuses it, and the checker rejects a sample with the guard removed.
+    run "MULTICORE BUSY: fm1_mc_run refuses a job while the last one is in flight, and one job per block in fx.c" \
+        python3 tests/mc_busy_test.py
     # (FASE 2/2 2026-12-26) the calibration waits feed the watchdog, so a stopped TIMER5 froze the unit with no reset.
     run "CALIBRATION WAITS: panel_setup has a counted bound, and the checker rejects three defective samples" \
         python3 tests/blocking_waits_test.py

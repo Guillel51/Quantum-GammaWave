@@ -2611,12 +2611,17 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             if (c | d | r) {                            /* (FASE 1) a dry part pays nothing for the sends */
                 int32_t xs = clamp_sym(x, xmax);        /* sends: mulq15 would overflow (FASE 2: xmax is
                                                          * symmetric, so the one-compare clamp is the same bound) */
+                /* (FASE 2/6 2026-12-26) THE CLAMP ALONE DID NOT CLOSE IT. xmax is 65571 and a send can be 32767
+                 * (Q15 full scale), so xs * c reached 2 148 401 757 -- past int32's 2 147 483 647 by 918 110, which
+                 * is undefined in C and reached the UBSan run through this loop (dsp.c:13, mix_part). mulq15_wide is
+                 * the same product split at 2^15, exact whenever the result fits and defined when it does not; the
+                 * send factor is the bounded one, which is what it asks for. */
                 if (c)
-                    sc[i] += mulq15(xs, c);
+                    sc[i] += mulq15_wide(xs, c);
                 if (d)
-                    sd[i] += mulq15(xs, d);
+                    sd[i] += mulq15_wide(xs, d);
                 if (r)
-                    sr[i] += mulq15(xs, r);
+                    sr[i] += mulq15_wide(xs, r);
             }
             ol[i] += (x * gl) >> 12;
             or_[i] += (x * gr) >> 12;

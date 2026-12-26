@@ -93,6 +93,24 @@ Corregido: `bg_intentional()` en `bootguard.h` y los dos caminos intencionales l
 No corridas: la suite host completa (necesita el runner y ~40 min), el build AC791N de este último cambio, y cualquier
 prueba física.
 
+## 8 bis. Cómo se publicó: v3.5.92 rota, v3.5.93 limpia (2026-12-26)
+
+v3.5.92 (`2e59c6bd`) debía llevar sólo la regla del guardián (riel registrado pero no contado). Los seis archivos de los
+clamps de audio de la rama `wip/clamps` viajaron con el commit, y dos gates lo dijeron antes que ninguna persona:
+
+- **build AC791N**: `engines` 28 458 de 28 300 (−158) y `voice + mod` 15 408 de 15 400 (−8), dos módulos sobre su tope;
+- **emulador**: *a key sounds (peak 0.006) FAIL* — una tecla apagada, porque la cota de la entrada del SVF de la voz
+  (±150 000) es el rango interno del filtro en `eng_analog`, y en `voice.c` la señal entra a escala de muestra.
+
+v3.5.93 (`2ca35303`) devuelve esos seis archivos al estado de v3.5.91 y conserva la regla del guardián. Medido en CI:
+`target build` verde, `emulator` verde, `coherence` verde, y los márgenes de todas las ventanas dentro de su tope
+(`core + unattributed` 60 648/60 700, `engines` 28 268/28 300, `fx + slicer` 26 342/26 500, `voice + mod` 15 366/15 400,
+imagen 580 976 B).
+
+Lección para la próxima vez que alguien aplique los clamps: dos ramas abiertas en el mismo clon hacen que un commit
+de `main` se lleve archivos que no eran suyos. Los clamps viven en `wip/clamps` con su diagnóstico, y no vuelven a
+`main` hasta que el build AC791N los acepte y el emulador diga que la tecla suena.
+
 ## 9. Pendientes que necesitan la unidad
 
 1. Ciclo de arranque repetido (10 encendidos) y comprobar que llega a HOME cada vez.

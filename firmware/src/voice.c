@@ -1144,7 +1144,12 @@ static __attribute__((noinline)) void tilt_voice(voice_t *v, int32_t *out, uint3
     int32_t lp = v->tilt_lp, k = 64 + (clamp(amt, -64, 63) * 3) / 4;   /* 16 .. 111: -12 dB .. +4.9 dB, 1.0 at 0 */
     uint32_t i;
     for (i = 0; i < n; i++) {
-        int32_t x = out[i], hp;
+        /* (FASE 2/6 2026-12-26) A SAMPLE THE POLE WAS NEVER MEANT TO SEE IS CLAMPED, NOT MULTIPLIED. Both halves of the
+         * shelf leave int32 on a fuzzed scene: x - lp, and then hp * k with k up to 111, which the UBSan run reached as
+         * -529 058 041 * 74 (voice.c:1150). One voice before the part's sum never passes VOICE_FS's order (24 000), so
+         * the bound of 1 048 575 is 40 times the loudest real sample and no audio path sees it: what it does is keep
+         * the pole's own state and the product inside the type. */
+        int32_t x = clamp_sym(out[i], 1048575), hp;
         lp += (x - lp) >> 3;                            /* the pole: ~880 Hz at 44.1 kHz, the tilt's own pivot */
         hp = x - lp;
         out[i] = lp + ((hp * k) >> 6);

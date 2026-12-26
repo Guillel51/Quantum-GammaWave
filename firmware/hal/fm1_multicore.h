@@ -215,6 +215,15 @@ static inline int fm1_mc_run(void (*fn)(uint32_t), uint32_t arg)
         fm1_mc_lost = 3;
         return 0;
     }
+    /* (FASE 2/3 2026-12-26) A SECOND JOB WHILE THE FIRST IS IN FLIGHT LOSES CORE 1 FOR GOOD. Core 1 accepts exactly
+     * `done + 1`; what it reads while it still works on the last one is `done + 2`, which its loop counts as a wrong
+     * read (`bad++`) and then it spins for ever -- one overlapping hand-off and every later block renders on core 0
+     * until the unit is switched off. Nothing in the audio path does that today (fx.c runs one job and waits for it
+     * before the next block), so this is the guard the mailbox never had: refuse, and the caller renders the work
+     * itself, which is the same sound and keeps the second core alive. The sync first: `done` is core 1's word. */
+    FM1_C1_SYNC();
+    if (fm1_mc_box.job != fm1_mc_box.done)
+        return 0;
     job = fm1_mc_box.job + 1u;
     fm1_mc_box.fn = fn;
     fm1_mc_box.arg = arg;

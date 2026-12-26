@@ -95,3 +95,28 @@ documento queda como el plan medido con su reproducción. La Fase 2 de audio sig
 | `crash_stability_test.py` | verde |
 
 No corridas: `host tests` completo (necesita el runner), build AC791N con estos clamps, y cualquier prueba física.
+
+## 9. Estado real en `main` el 2026-12-26 18:40 (lo que este árbol tiene, y lo que no)
+
+La rama `wip/clamps` tenía los seis archivos de clamps y se retiró de `main` (v3.5.93) porque el build AC791N la
+rechazó: `engines` 28 458 / 28 300 y `voice + mod` 15 408 / 15 400, dos módulos sobre su tope, y el emulador mostró
+una tecla apagada (peak 0.006). Esa rama queda como diagnóstico, no como estado.
+
+Lo que sí está en `main` y se midió hoy con la misma configuración estricta (`tests/stress_live_test.c`, UBSan
+`-O1 -fsanitize=undefined,bounds -fno-sanitize-recover=all`, host x86-64):
+
+| sitio | cambio | coste en la ventana |
+|---|---|---|
+| `fx.c` (mix_part, envíos a los buses) | `mulq15` → `mulq15_wide` en los tres envíos: `65571 * 32767` pasaba de int32 por 918 110 | `fx + slicer`, 12 B de margen que había |
+| `voice.c:1150` (tilt) | la muestra entra acotada a ±1 048 575; `-529 058 041 * 74` ya no ocurre | `voice + mod`, 34 B de margen que había |
+
+Corrida después de los dos: el siguiente sitio que UBSan señala es `eng_analog.c:32`, `c->a1 * *ic1` con
+`7819 * -608363`. No es un defecto del motor: es **el estado de otro motor** en `v->s[]`, porque el slot de voz cambia
+de motor y cada motor guarda su estado a su escala. Se cierra acotando `*ic1`/`*ic2` al entrar al SVF, que es
+justamente uno de los clamps retirados: `svf_mode` es `static inline` con tres llamadas, así que esos dos clamps
+cuestan ~72 B en `engines` y esa ventana tiene 32 B libres. **Falta liberar ~40 B en `engines`** para que entre; sin
+eso no se aplica, porque pasar el tope no es una opción y el margen no se mueve.
+
+Lo mismo para `voice.c:434` (la entrada del SVF de la voz a escala de muestra): su cota correcta es 262 143 (la del
+producto), ya probada en la rama; cuesta ~24 B en `voice + mod`, que hoy tiene 34 B libres — entra, y va con el
+mismo cambio que el de `engines`.
