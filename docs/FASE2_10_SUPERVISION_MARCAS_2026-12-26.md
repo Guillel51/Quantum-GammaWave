@@ -48,8 +48,21 @@ window: the window is marked, bounded and restored (0 failed)
 decenas de milisegundos, no segundos. Clase de la medición: **host x86-64 sobre el código real**; el reloj y el
 divisor de SPI de la unidad no son estos, así que el número es orden de magnitud, no tiempo en el FM-1.
 
-Conclusión corregida: la ventana de flash **no** puede superar el vigilante de 8 s por sí sola. La hipótesis de la
-fase 1 queda descartada como causa única, y el `/XIP` de la captura se explica por la marca envenenada del punto 1.
+Conclusión corregida: con `n = max_us` la ventana de flash **no** llega a los 8 s a los ~5 µs por byte que el propio
+driver documenta (~7,5 s), pero ese margen era de medio segundo y nadie lo había medido. El respaldo contado está
+ahora en `FL_WAIT_MAX_READS` = 250 000 lecturas de estado (~3,8 s bajo la misma cifra), la mitad de la ventana:
+
+```
+antes:  erase con reloj congelado -> 3 050 026 accesos SPI0_CON  (n = 500 000)
+ahora:  erase con reloj congelado -> 1 550 026 accesos SPI0_CON  (n = 250 000)
+```
+
+El arnés ahora también **exige** que ese erase termine dentro del tope y que el tope quede bajo el vigilante; si
+alguien lo sube, el test se pone rojo. Con el reloj sano el plazo de 500 ms sigue siendo el que termina la espera; el
+tope sólo gobierna el caso del reloj congelado, donde un fallo es la respuesta correcta y no una espera más larga.
+
+La hipótesis de la fase 1 (la ventana como causa única del cuelgue) queda descartada, y el `/XIP` de la captura se
+explica por la marca envenenada del punto 1.
 
 ## 4. Quién se detuvo: la escalera de diagnóstico, en la herramienta
 
@@ -86,7 +99,11 @@ No agregué contadores persistentes nuevos ni moví umbrales.
 - `tests/flash_marks_test.py` (nuevo, registrado): exige el par de marcas en cada llamada directa a `fl_*_ram()` en
   `ota_hw.c`, `storage_hw.c` y `project.c`, y rechaza dos muestras defectuosas (sin guardar, y guardando sin
   restaurar). Verde.
-- `tests/flash_window_test.c` compilado y corrido aquí: 16 comprobaciones verdes, más la medición de accesos.
+- `tests/flash_window_test.c` compilado y corrido aquí: 18 comprobaciones verdes, con la medición de accesos y las dos
+  nuevas (el erase con reloj congelado cae dentro de `FL_WAIT_MAX_READS`; el tope queda bajo los 8 s).
+- `target build` del commit `54c4292f` (rama `fix/flash-marks`): **verde**, `margin gate: 0 fallo(s)`, RAMTEXT
+  **3 724 / 5 008** (1 284 libres, igual que antes del cambio), `storage + ota` 19 590 / 19 600,
+  `core + unattributed` 60 686 / 60 700, imagen 581 044 B. El nuevo tope no costó bytes de RAM.
 
 ## 7. Pendientes
 
