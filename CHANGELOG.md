@@ -1,3 +1,7 @@
+## v3.5.97 — La rodilla (soft_knee) sale fuera de linea: una copia en vez de diez sitios y ese es el margen que necesitaba engines para la familia de overflows. Se retira la rampa de amplitud fuera de linea, que la medicion del build mostro como 0 B y +6 B en core. Audio identico (mismos hashes) y UBSan estricto en cero sitios.
+
+La rodilla (soft_knee) sale fuera de linea: una copia en vez de diez sitios y ese es el margen que necesitaba engines para la familia de overflows. Se retira la rampa de amplitud fuera de linea, que la medicion del build mostro como 0 B y +6 B en core. Audio identico (mismos hashes) y UBSan estricto en cero sitios.
+
 ## v3.5.96 — La rampa de amplitud sale fuera de linea (dieciocho copias inline a una) y eso paga los bytes de la familia de overflows: sound idéntico (mismos hashes de audio_quality), UBSan estricto en cero sitios sobre stress_live. Cierra ademas el hand-off del segundo nucleo y la fila CAUSE de la pagina de cuelgue.
 
 La rampa de amplitud sale fuera de linea (dieciocho copias inline a una) y eso paga los bytes de la familia de overflows: sound idéntico (mismos hashes de audio_quality), UBSan estricto en cero sitios sobre stress_live. Cierra ademas el hand-off del segundo nucleo y la fila CAUSE de la pagina de cuelgue.
