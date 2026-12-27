@@ -29,7 +29,11 @@
 #define FM1_USTACK_LO  0x01C76900u
 #define FM1_USTACK_TOP 0x01C7A000u
 #define FM1_SSTACK_LO  0x01C7A100u
-#define FM1_SSTACK_TOP 0x01C7C000u
+/* (v3.5.99) THE TOP IS 128 B UNDER NOINIT, NOT ITS FIRST BYTE. app.ld places `_sstack_top` at 0x01C7BF80 and
+ * asserts the gap; this constant is the same number for the tail's supervisor-window test and the crash_stability
+ * check watches that the two stay equal. A frame that overshoots now stops in the stack's gap instead of in
+ * `fm1_crash`. */
+#define FM1_SSTACK_TOP 0x01C7BF80u
 #define FM1_IRQ_TARGET 1
 
 #define FM1_VEC ((volatile uint32_t *)0x01C7FE00u)

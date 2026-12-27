@@ -116,8 +116,9 @@ def main():
           fm1_crash.explain(r["record"])[0] == "FAULT (CPU exception)")
     check("2026-12-27 record: it followed a power-on",
           fm1_crash.reset_name(r["record"]["reset"]) == "POWER-ON")
+    # (v3.5.99) the top moved 128 B down to leave NOINIT out of reach, and the captured 0x01C7C068 is still above it.
     check("2026-12-27 record: the stack pointer is above the supervisor top",
-          r["record"]["sp"] > 0x01C7C000, "%08X" % r["record"]["sp"])
+          r["record"]["sp"] > 0x01C7BF80, "%08X" % r["record"]["sp"])
 
     # ---- WHO STOPPED: one class per witness, and no class without its evidence ----
     def cls(**kw):

@@ -105,7 +105,7 @@ def main():
         for (a, s), (b, _s2) in zip(ordered, ordered[1:]):
             gaps += max(0, b - (a + s))
         print(f"    .. {len(inside)} symbol(s) in the window, {gaps} B of alignment gap")
-    for name, lo, hi in (("user stack", 0x01C76900, 0x01C7A000), ("exception stack", 0x01C7A100, 0x01C7C000)):
+    for name, lo, hi in (("user stack", 0x01C76900, 0x01C7A000), ("exception stack", 0x01C7A100, 0x01C7BF80)):
         print(f"{name:24s} 0x{lo:08X}..0x{hi:08X}  {hi - lo:6d} B (guarded, app.ld)")
     return bad
 

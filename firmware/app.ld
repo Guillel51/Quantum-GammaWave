@@ -197,6 +197,17 @@ SECTIONS
      * words and the stacks at run time. It fails here now, with the unit untouched. */
     ASSERT(_ni_end <= ORIGIN(NOINIT) + LENGTH(NOINIT), "NOINIT is full: a no-init buffer outgrew its window")
     _guard0 = 0x01C76800; _ustack_lo = 0x01C76900; _ustack_top = 0x01C7A000;
-    _guard1 = 0x01C7A000; _sstack_lo = 0x01C7A100; _sstack_top = 0x01C7C000;
+    /* (v3.5.99, P0 2026-12-27) THE SUPERVISOR STACK NO LONGER TOUCHES NOINIT. It ended at 0x01C7C000, which is
+     * ORIGIN(NOINIT) and the first byte of `fm1_crash`: a frame that overshoots the top lands inside the record it is
+     * supposed to describe. The unit's capture of 2026-12-27 shows exactly that: the interrupted supervisor SP was
+     * 0x01C7C06C, 108 B above the top, so the handler's own frame covered 0x01C7C004..0x01C7C067 -- the record and
+     * `felucca_dbg` (0x01C7C060). 128 B of the 7 936 B window are given back as a gap (the stack keeps 7 808 B, and
+     * the boot's own measurement used ~1 KB), so the worst case damages the stack, which the guard already watches,
+     * and not the evidence. The ASSERT below is the rule, not the number: NOINIT may never start closer than a
+     * handler frame plus its guard band. */
+    _sstack_top = 0x01C7BF80;
+    _guard1 = 0x01C7A000; _sstack_lo = 0x01C7A100;
+    ASSERT(ORIGIN(NOINIT) - _sstack_top >= 0x80,
+           "the supervisor stack has no gap to NOINIT: a frame past its top would overwrite fm1_crash")
     /DISCARD/ : { *(.comment) *(.note*) }
 }

@@ -373,10 +373,20 @@ def main():
     # si los dos dejan de coincidir -- ningun valor se inventa y ningun informe puede desviarse en silencio.
     ld = read("firmware/app.ld")
     for nm, val in (("_ustack_lo", "0x01C76900"), ("_ustack_top", "0x01C7A000"),
-                    ("_sstack_lo", "0x01C7A100"), ("_sstack_top", "0x01C7C000")):
+                    ("_sstack_lo", "0x01C7A100"), ("_sstack_top", "0x01C7BF80")):
         if nm + " = " + val not in ld:
             print("crash stability: app.ld no longer places %s at %s" % (nm, val))
             bad += 1
+    # (v3.5.99, P0 2026-12-27) THE STACK'S TOP LEAVES NOINIT OUT OF ITS REACH. The unit's capture shows a supervisor
+    # SP 108 B above the top, which put the handler's frame over fm1_crash (NOINIT starts at 0x01C7C000). The link's
+    # own ASSERT is the rule; this check says the two numbers it compares are still the ones the tree documents.
+    if "ORIGIN(NOINIT) - _sstack_top >= 0x80" not in ld:
+        print("crash stability: app.ld no longer keeps a guard band between the supervisor stack and NOINIT")
+        bad += 1
+    irq0 = read("firmware/hal/fm1_irq.h")
+    if "#define FM1_SSTACK_TOP 0x01C7BF80u" not in irq0:
+        print("crash stability: FM1_SSTACK_TOP and app.ld no longer name the same supervisor top")
+        bad += 1
 
     # (FASE 1 2026-12-23) EL DIAGNOSTICO NO SE APAGA SOLO. Cinco invariantes del camino de captura, en el fuente porque
     # el host no ejecuta main.c ni el bloque de RAM. Cada una cierra un caso que el dueno reporto como reinicio mudo.
