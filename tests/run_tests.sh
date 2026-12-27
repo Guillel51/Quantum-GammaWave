@@ -683,6 +683,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "SEQ OVERDUB: the same pitch pressed twice in one step is one slot, two pitches are a chord, and a full step replaces its last slot (the shared st_add_note keeps the overdub rules)" "$OUT/seq_overdub_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/timing_fidelity_test" tests/timing_fidelity_test.c -lm
     run "TIMING FIDELITY: key/MIDI arrival timestamps, 1/32-step microtiming (old 1/16 values read at the same time), chords and fast passages without loss/duplicate/reorder, playback at step + micro within a block, and project round trip" "$OUT/timing_fidelity_test"
+    # (FASE 4/6 2026-12-27) THE DURATION ITSELF, MEASURED IN SAMPLES: a key held 2 s, 500 ms, 100 ms and
+    # 30 ms sounds for exactly that, a 3/4/5-note chord starts and ends in one block, the same pitch twice
+    # keeps each note's own length, a release on a block boundary ends the note there, and a preset change
+    # under a held note does not end it. Every number in its table is read from the gate, not assigned.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/note_duration_test" tests/note_duration_test.c -lm
+    run "NOTE DURATION: live keys into one POLY part -- a key held 2 s / 500 ms / 100 ms / 30 ms sounds for that long within one block, chords of 3, 4 and 5 start and end in one block, the same pitch twice keeps each note's own length, a boundary release ends it there, a preset change under a note does not cut it" "$OUT/note_duration_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/stress_live_test" tests/stress_live_test.c -lm
     run "STRESS LIVE: an engine and a preset changed under the player every third block, DIST type/tone, chorus, delay and reverb every fifth, MIDI-shaped notes every seventh, the transport toggling, five parts and the twelve-voice pool for four thousand blocks -- the pool never exceeds NVOICE, no sample leaves the 24-bit field, fx_bad never trips, no key is left gated, and the release decays" "$OUT/stress_live_test"
     # (v1.5.23, FASE 2) the situations the earlier poly tests do not reach: a twelve-note chord through a sound load
