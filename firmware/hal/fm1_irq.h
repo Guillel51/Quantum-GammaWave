@@ -119,7 +119,8 @@ void fm1_dbg_gx_set(uint32_t v);
 uint32_t fm1_dbg_pack(void);        /* (FASE 9) packed engine/core1/wdt/audio diagnostics */
 /* hal/fm1_stack.h: the run's stack high-water mark (painted at boot) */
 uint32_t fm1_top_stack_used(void);                           /* supervisor stack, bytes */
-extern uint32_t fm1_crash_reset_cause;                       /* main.c: P3_RST of the boot that started this run */
+/* (FASE 1/3 P0 2026-12-27) P3_RST IS READ FROM THE BOOT BLOCK, not from a copy of it: fm1_boot.p3_rst is RAM and
+ * does not change after the boot, so the handler needs no global of its own (main.c keeps the reason). */
 
 /* (FASE CRITICA 2026-12-21) `.ram_text.fault` IS THE BLOCK THAT MAY CALL. The stubs and fm1_fault_c live in it
  * (fm1_vec.S, this file) so an exception taken with SFC_CON at zero can still be recorded: the vector table is in
@@ -270,7 +271,7 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * which is XIP: a capture whose tail never ran (flash off, a second fault) left the previous run's reset cause
      * in the word, and the page printed it as this incident's. It is one load and one store of RAM, captured here,
      * so the evidence of how the unit came up exists before anything else can change it. */
-    fm1_crash.reset = fm1_crash_reset_cause;
+    fm1_crash.reset = fm1_boot.p3_rst;
     /* (v3.5.11) THE RECORD IS COMPLETE HERE, AND THE REST IS ONE CALL OUT. What follows needs the flash: the
      * packed diagnostic, TIMER4's clock, the branch trace, the stack scan, the stage/page words, the log and the
      * report. In a fault the flash driver took with it, that call never returns -- and it does not have to: the

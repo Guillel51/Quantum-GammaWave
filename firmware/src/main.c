@@ -143,11 +143,14 @@ static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 
 /* (FASE 3/9) THE RECORD'S BREADCRUMBS, READ FROM WHERE THEY LIVE. felucca_dbg is defined in audio.c,
  * before this file; the crash record (hal/fm1_irq.h) is filled from these so a fault carries the same
  * stage a watchdog reset leaves. */
-uint32_t fm1_crash_reset_cause;
+/* (FASE 1/3 P0 2026-12-27) THE RESET CAUSE IS READ WHERE IT LIVES. It was a global written once here and read by the
+ * fault handler (hal/fm1_irq.h), which cost a store in this boot path and a symbol for a value that never changes
+ * after the boot: fm1_boot.p3_rst is the same word, in RAM, and reading it in the handler needs no flash. The two
+ * stores this frees are what the hang record's new capture spends (main.c, the ambient block). */
 /* (FASE 2/2 2026-12-24) THE FIVE BREADCRUMB ACCESSORS LIVE IN ui_dxb_crash.c, next to the screen that prints
  * them. They sat here and were charged to `core + unattributed`, the one module over its cap (60 410 / 60 400 B):
  * the bodies are the same figure, the unity build keeps them seeing felucca_dbg, and the move hands ~50 B of that
- * caboose back. Nothing else moves with them: fm1_crash_reset_cause and the record stay here. */
+ * caboose back. Nothing else moves with them: the record stays here. */
 uint32_t fm1_dbg_pack(void)                  /* (FASE 9) the extra diagnostics in the icfg slot */
 {
 #ifdef FM1_HAS_CORE1_FAULT
@@ -324,7 +327,6 @@ static __attribute__((noinline)) void splash_step(void)
 
 static void fm1_main(void)
 {
-    fm1_crash_reset_cause = fm1_boot.p3_rst;          /* (FASE 3/9) what started this run, in every record */
     persist_boot();
 #if FELUCCA_OTA
     if (flash_ok)
@@ -398,6 +400,19 @@ static void fm1_main(void)
             fm1_crash_t *const h = &fm1_crash;
             fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
             fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
+            /* (FASE 1/3 P0 2026-12-27) THE RECORD THIS ONE REPLACES, IN WORDS THE HANG LEAVES EMPTY. `fm1_cr_prev`
+             * keeps its count and its pc and nothing else, and the two questions that decide an incident -- did the
+             * run before this reset die with a vector taken, and what did the debug unit say about it -- were
+             * answered by the record that gets zeroed here. A hang writes none of `early`, `gx` or the byte at
+             * icfg[16..23] (the fault tail writes all three, so a fault record's own meaning is untouched), so the
+             * three go there: the previous VEC, the previous DBG and the previous EMU's low byte. A boot whose
+             * predecessor left a fault now shows vec 1, the debug unit's bits and the stack-limit bit next to its
+             * WATCHDOG record, which is what separates "the fault's tail could not run with the interrupts off"
+             * from "the exception was never recovered" (docs/INCIDENTE_V3595_2026-12-27.md, punto 6). Read before
+             * the memset, like the pair above: the only ordering this block needs. */
+            uint32_t pv = ok ? fm1_crash.vec : 0u;
+            uint32_t pd = ok ? fm1_crash.dbg : 0u;
+            uint32_t pe = ok ? (fm1_crash.emu & 255u) : 0u;
             memset(h, 0, sizeof *h);
             h->magic = FM1_CRASH_MAGIC;
             h->vec = 0xFFFFFFFFu;
@@ -412,7 +427,11 @@ static void fm1_main(void)
                                                              * boot's own counter and starts at 0 so the audio
                                                              * supervisor stays out of the bring-up */
             h->stk_used = fm1_top_stack_used();             /* (FASE 9) the hang's recorded stack high-water */
-            h->icfg = (uint32_t)(fm1_boot.wdt_con & 255u) << 8;
+            h->icfg = ((uint32_t)(fm1_boot.wdt_con & 255u) << 8) | (pe << 16);   /* (FASE 1/3 P0) plus the replaced
+                                                               * record's EMU, below the wdt byte's neighbours */
+            h->early = pv;                          /* (FASE 1/3 P0) what the WATCHDOG does not spend, with what the
+                                                     * record it replaces left there: its VEC, its DBG and its EMU */
+            h->gx = pd;
             /* (v3.5.18) WHO STOPPED, IN THE RECORD'S OWN FOUR WORDS. A hang writes no branch trace, so etm[0..3]
              * carried nothing: the loop's last uptime, the audio halves it had then, the halves found at the reset and
              * whether the reset came from inside the audio ISR go there instead. */

@@ -20,6 +20,12 @@
 #include <string.h>
 
 #define FM1_STACK_NO_HW            /* no linker script here: the scanning function only */
+/* (FASE 1/3 P0 2026-12-27) WHERE THIS HOST'S "CODE" ENDS. On the unit the bound is `_ecode`, the linker's own
+ * boundary between .text and the .rodata that follows it (src/crash_info.h); there is no such symbol in a host
+ * binary, so the test declares one and proves the rule against it: a word at it or above it is data, a word one
+ * instruction below it is code. The real capture of 2026-12-27 has a string at 0x02086CDA (above any .text this
+ * image has) and code at 0x02059196, and both are in the cases below. */
+#define CR_CODE_HI 0x02080000u
 #include "../firmware/hal/fm1_crash.h"
 #include "../firmware/src/crash_info.h"
 #include "../firmware/hal/fm1_stack.h"
@@ -263,6 +269,23 @@ int main(void)
         eq_u("trace: an empty stack yields none", cr_trace_scan(out, 4, (const uint32_t[4]){0u, 0u, 0u, 0u}, 4), 0);
         eq_u("trace: never past the caller's count", cr_trace_scan(out, 1, st, 8), 1);
         eq_u("trace: a null stack is refused, not read", cr_trace_scan(out, 4, 0, 4), 0);
+
+        /* (FASE 1/3 P0 2026-12-27) THE CAPTURE THAT ASKED FOR THIS FILTER. The 0x14 read of the unit on
+         * 2026-12-27 (tests/data/fm1_crash_unit_2026-12-27.json) came back with etm1 = 0x02086CDA, which is the
+         * string ".TR.PING. M-WIDE. USB..." in the image's .rodata: it is inside the XIP window, so the old filter
+         * kept it as a return address of a frame that never existed. The words below are that record's own:
+         * a data pointer, code, code, the same data pointer, and a word that is not even aligned. */
+        static const uint32_t cap[5] = {0x02086CDAu, 0x02059196u, 0x020152D6u, 0x02086CDAu, 0x02000003u};
+        uint32_t cout[4] = {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu};
+        eq_u("trace of 2026-12-27: only the code words survive", cr_trace_scan(cout, 4, cap, 5), 2);
+        eq_u("trace of 2026-12-27: etm0 is draw_graph's call site", cout[0], 0x02059196u);
+        eq_u("trace of 2026-12-27: etm1 is cv_text_in's", cout[1], 0x020152D6u);
+        eq_u("trace of 2026-12-27: the string is not a frame", cout[2], 0xFFFFFFFFu);
+        /* the boundary itself: at _ecode is .rodata, one instruction below it is the last .text byte pair */
+        static const uint32_t edge[3] = {CR_CODE_HI, CR_CODE_HI - 2u, CR_CODE_HI + 0x1000u};
+        uint32_t eout[2] = {0u, 0u};
+        eq_u("trace: the boundary is the code's, not the window's", cr_trace_scan(eout, 2, edge, 3), 1);
+        eq_u("trace: the last instruction below _ecode is code", eout[0], CR_CODE_HI - 2u);
     }
 
     if (fails) {
