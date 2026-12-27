@@ -84,6 +84,11 @@ jobs:
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: 6.0.11                # (the version the emulator is tested with, emulator.yml)
+          # (CIERRE 2026-12-27) THE SDK IS CACHED, AS emulator.yml ALREADY DID. Without it this step
+          # downloads and unpacks Emscripten's whole SDK on every push; on 2026-12-27 it sat there for
+          # more than forty minutes and the suite never started, so no push could show a completed
+          # `host tests`. Same version, same action, cached between runs.
+          cache-sdk: "true"
       - name: host tests (ASan + UBSan included; package tests skipped)
         # (FASE 5e) a failure that stops the script before a test (a compile line under set -e, the packing
         # pass) leaves no FAIL line: its last lines go to the annotations too, so a red job names its cause
