@@ -1,0 +1,22 @@
+Transcripciones literales de las dos pantallas del FM-1 con v3.5.100.
+Copiadas del reporte del propietario. No se corrigen los errores de OCR.
+
+--- primera pantalla ---
+CRASHv3.5.100
+CAUSEWATCHDOG VECFFFFFFFFNO VECTOR COREO PAGE3 LOOP 181360ms AUD+O TOGETHER PC C00000CON/A RETC0000000 SP IQA0001CC WATCHDDO STKOENGOAUDO
+GA 16HOLO EMUCOOOOCODEGOOCOOOOO C100PK00
+
+--- segunda pantalla ---
+TR0002C470 TR000757BB TR000757BB TROOOOOODO PV902005B70
+
+--- lecturas del campo PV, tal como se leen hoy ---
+PV902005B70  ->  probablemente "9 02005B70": count 9 (decimal) y pc 0x02005B70 (hex).
+La fila real que dibuja crash_page2() es: "PV " + count en decimal + " " + pc en 8 digitos hex.
+El OCR perdio el espacio y leyo una B donde va un 0. Nivel de confianza: medio.
+
+--- nota sobre TR ---
+En un registro de cuelgue (vec = 0xFFFFFFFF) los cuatro TR son los contadores de main.c, no una traza:
+  TR1 = etm[0] = loop_ms  -> 0x0002C470 = 181360 = el "LOOP 181360ms" de la misma pantalla.
+  TR2 = etm[1] = loop_halves -> 0x000757BB = 481211.
+  TR3 = etm[2] = halves al reset -> 0x000757BB (igual) => AUD+0.
+  TR4 = etm[3] = prev_in_audio -> 0: no estaba dentro de la ISR de audio.

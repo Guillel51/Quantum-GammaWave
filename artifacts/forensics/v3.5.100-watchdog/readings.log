@@ -1,0 +1,37 @@
+Comandos de la prefase y su salida (resumen literal, sin editar).
+
+1) Lectura 0x14, primera (15:0x, unidad encendida, MIDI de Windows):
+   python3 tools/fm1_crash.py --save fm1_crash_v35100.json
+   0x14 ok, nonce c42e45e7, crc f787, record 96 B, reset WATCHDOG
+     count 0x0000000F  vec 0xFFFFFFFF  stage 5  page 0  reset 4  nested 2  icfg 0x00000C00
+     uptime_ms 0x00002054  etm 0x0002B358 0x0009FFCA 0x0009FFCB 0x00000000
+     WHO STOPPED: LOOP AND AUDIO TOGETHER (AUD+1)
+
+2) Lectura 0x14, segunda:
+   python3 tools/fm1_crash.py --save fm1_crash_v35100_b.json
+   0x14 ok, nonce 185312c8, crc 36e8, record 96 B, reset WATCHDOG
+     count 0x00000012  vec 0xFFFFFFFF  nested 2  icfg 0x00080C00  early 0x00000001
+     uptime_ms 0x00002040  etm 0x0002B1B5 0x000BD60A 0x000BD60A 0x00000000  (AUD+0)
+
+3) Identidad, sin escrituras:
+   python3 tools/fm1_probe.py
+   nor 0x12: JEDEC 856014 P25Q80H 1024 KiB
+   version 0x15: no answer (this build predates the command)
+   identity 0x11: no answer
+
+4) Lectura 0x14, tercera (tras 90 s):
+   python3 tools/fm1_crash.py --save fm1_crash_v35100_c.json
+   count 0x00000014  vec 0xFFFFFFFF  nested 2  icfg 0x00080C00  early 0x00000001
+   uptime_ms 0x00001EDA  etm 0x000294CD 0x000CB3AE 0x000CB3AF 0x00000000  (AUD+1)
+
+   Lectura: count 15 -> 18 -> 20 en ~20 minutos con la unidad quieta: tres cuelgues.
+
+5) Identidad de artefactos:
+   sha256sum felucca.fwsc  = 4d59a270d3ff56f0fd0fe8164c3a4658a8c1ad8ec1ea27233b1369c108724841
+   release v3.5.100 SHA256SUMS: 4d59a270...  felucca-v3.5.100.fwsc   (coincide)
+
+6) Decodificacion:
+   python3 tools/fm1_tr.py --record fm1_crash_after_watchdog.json \
+       --elf felucca-v3.5.100.elf --map felucca-v3.5.100.map --pv "9 02005B70"
+   -> HANG (no vector), record complete; TR = WHO STOPPED, no simbolizar;
+      PV: previous incident count 9, its pc 0x02005B70.

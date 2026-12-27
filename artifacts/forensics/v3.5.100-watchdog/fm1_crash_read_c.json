@@ -1,0 +1,149 @@
+{
+  "tool": "tools/fm1_crash.py",
+  "protocol": 1,
+  "record_size": 96,
+  "fields": [
+    "magic",
+    "count",
+    "vec",
+    "pc",
+    "rets",
+    "emu",
+    "dbg",
+    "sp",
+    "psr",
+    "icfg",
+    "uptime_ms",
+    "usp",
+    "etm0",
+    "etm1",
+    "etm2",
+    "etm3",
+    "early",
+    "core",
+    "nested",
+    "stk_used",
+    "stage",
+    "page",
+    "reset",
+    "gx"
+  ],
+  "read_utc": "2026-12-27T15:28:17+00:00",
+  "source": "unit",
+  "port": "Felucca",
+  "host": "Windows-10-10.0.19044-SP0",
+  "python": "3.15.2",
+  "cmd": "0x14",
+  "nonce": "e633a90d",
+  "crc": "0c11",
+  "status": 0,
+  "status_name": "ok",
+  "identity": {
+    "error": "no 0x12 answer"
+  },
+  "reset_name": "WATCHDOG",
+  "who": {
+    "class": "LOOP AND AUDIO TOGETHER",
+    "reason": "AUD+1 halves (< 64) after the loop's last one: the sound stopped with the loop, which is a chip-wide stop, not a slow block"
+  },
+  "record": {
+    "magic": {
+      "hex": "0x43525348",
+      "dec": 1129468744
+    },
+    "count": {
+      "hex": "0x00000014",
+      "dec": 20
+    },
+    "vec": {
+      "hex": "0xFFFFFFFF",
+      "dec": 4294967295
+    },
+    "pc": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "rets": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "emu": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "dbg": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "sp": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "psr": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "icfg": {
+      "hex": "0x00080C00",
+      "dec": 527360
+    },
+    "uptime_ms": {
+      "hex": "0x00001EDA",
+      "dec": 7898
+    },
+    "usp": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "early": {
+      "hex": "0x00000001",
+      "dec": 1
+    },
+    "core": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "nested": {
+      "hex": "0x00000002",
+      "dec": 2
+    },
+    "stk_used": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "stage": {
+      "hex": "0x00000005",
+      "dec": 5
+    },
+    "page": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "reset": {
+      "hex": "0x00000004",
+      "dec": 4
+    },
+    "gx": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "etm": [
+      {
+        "hex": "0x000294CD",
+        "dec": 169165
+      },
+      {
+        "hex": "0x000CB3AE",
+        "dec": 832430
+      },
+      {
+        "hex": "0x000CB3AF",
+        "dec": 832431
+      },
+      {
+        "hex": "0x00000000",
+        "dec": 0
+      }
+    ]
+  }
+}
