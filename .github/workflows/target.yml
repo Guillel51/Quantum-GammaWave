@@ -274,10 +274,14 @@ jobs:
           # congelada dentro de una escritura del editor, sin reset ni registro (tests/wait_audit_test.py lo encontro).
           # `n = 400000u` y `&& --n` son 10 B medidos en el ELF AC791N de este cambio (ui 132 884 de 132 890, 6 B
           # libres; el cap no se mueve). El resto de los modulos queda como estaba.
+          # (FASE 3/10 2026-12-27) "engines" 860 -> 622: la rama de overflows de audio trae la familia de
+          # arreglos y paga uno de sus duplicados (analog_dirty era analog_morph con otro oscilador dentro). Medido
+          # en el ELF de 24cd359d: 28 030 contra el baseline 27 408, o sea 622 de crecimiento y 238 B menos que el
+          # arbol de v3.5.96. El cap de 28 300 no se movio: quedan 270 B libres.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=390" \
-            --allow-growth "engines=860" --allow-growth "voice + mod=162" \
+            --allow-growth "engines=622" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=294" --allow-growth RAMTEXT=1024 \
             --allow-growth "storage + ota=94"

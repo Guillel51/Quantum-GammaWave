@@ -50,7 +50,39 @@ Por símbolo contra el snapshot de v3.5.95 (`tools/xip_audit.py --diff`), `.text
        +76 B  svf_mode
 ```
 
-## Lo que falta y por qué no entra todavía
+## Cómo entró: los 104 B, medidos en el ELF de `24cd359d`
+
+El candidato 2 de la lista de abajo (el acotado del estado del SVF por muestra) **no recupera bytes**: saca ~48 B de
+`svf_mode` y los gasta en acotar en la entrada de los seis bucles, ~8 B por sitio. Su valor es CPU (diez
+instrucciones por muestra menos), no tamaño, y esta fase pide tamaño.
+
+Los 104 B salen del candidato 5, con la cuenta hecha: **`analog_dirty` era `analog_morph` con otra pareja de
+osciladores dentro del bucle**. Prólogo (siete knobs, los coeficientes del filtro, las escalas de ruido y drive),
+ruido, drive, filtro y amplitud de la voz: idénticos, 494 B de copia. Ahora `analog_morph` toma un `const an_dirt_t *`
+opcional: NULL es el morph con rampa, cualquier otra cosa el oscilador sucio con el TUBE/FOLD del bloque. El despacho
+prepara `an_dirt_set` una vez por bloque como antes, el paso `dq` no se divide cuando hay `dt`, y el corte usa
+`p[P_E4] * 256` también en la rama sucia (mismos bits que el `<< 8`, definido).
+
+Medido en el build AC791N de `24cd359d` (artefacto `ac791n-24cd359d`, run 52048200829):
+
+```
+  ok    modulo core + unattributed    xip  60694+326 autorizado
+  ok    modulo engines                xip  28030+622 autorizado     <- 270 B libres, cap 28 300 intacto
+  ok    modulo fx + slicer            xip  26376+8 autorizado
+  ok    modulo voice + mod            xip  15390+160 autorizado
+  ok    modulo graph (the pages)      xip 116972+856 autorizado
+```
+
+28 404 -> **28 030**: 374 B recuperados, 238 B por debajo de los 28 268 de v3.5.96. `engines` crece 622 contra su
+baseline de 27 408 y así se declara ahora (antes decía 860, que era el número de `main` sin esta fase). Ningún cap,
+piso ni reserva se movió. `tests/target_budget.txt` pierde la línea de `analog_dirty` (el símbolo ya no existe) y
+`analog_morph` sigue en 89 con la rama nueva dentro del +10 %.
+
+Host: la tabla de `audio_quality` es idéntica byte a byte a la de `main` (ocho escenas, mismos hashes), y `stress_live`
+con UBSan estricto (`-fsanitize=undefined,bounds -fno-sanitize-recover=all`) pasa entero, cero sitios. El binario host
+baja 1 024 B con los arreglos de UB dentro, que es la prueba de que el compilador no duplicó el bucle.
+
+## Lo que faltó y por qué (la medición anterior)
 
 **Medido en el ELF de `f46cb0f5`** (el commit que mueve `mulq12_wide` de `dsp.c` a `voice.c`):
 
@@ -82,7 +114,6 @@ que `engines` quede en 28 300 o menos con bytes reales.
 
 ## Estado del árbol
 
-- `main` sigue en `08b7a2b5` (v3.5.95 publicada), verde.
-- `fase3/audio-ub` = `f46cb0f5`, con el audio idéntico en host, UBSan en cero y `core + unattributed` cerrado; sólo
-  `engines` queda 104 B sobre su cap en el build AC791N.
-- `wip/audio-ub` (`a9015cba`) queda como estaba hasta que esta rama entre.
+- `fase3/audio-ub` = `24cd359d` sobre `main` (`039755c6`), con el audio idéntico en host, UBSan en cero, `core +
+  unattributed` cerrado y `engines` en 28 030 de 28 300.
+- `wip/audio-ub` (`a9015cba`) queda como estaba: esta rama la reemplaza entera.
