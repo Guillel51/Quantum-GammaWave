@@ -108,9 +108,6 @@
 #include "fm1_guard.h"
 #include "../hal/fm1_stack.h"        /* (FASE 3/9) the boot stack paint and its high-water mark */
 #include "crash_info.h"       /* (FASE 3/9) the crash record, named: red screen, console, tests */
-#include "ui_dxb_trace.c"     /* (FASE 1/3 P0 2026-12-27) the fault tail's stack scan, bounded by _ecode: it lives in
-                              * the pages' window (tools/budget.py files a `ui_dxb` source there) because
-                              * `core + unattributed` had no room for its 56 B */
 #if FELUCCA_DUAL_CORE
 #include "fm1_multicore.h"
 #endif

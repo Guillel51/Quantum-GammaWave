@@ -21,11 +21,14 @@
 
 #define FM1_STACK_NO_HW            /* no linker script here: the scanning function only */
 /* (FASE 1/3 P0 2026-12-27) WHERE THIS HOST'S "CODE" ENDS. On the unit the bound is `_ecode`, the linker's own
- * boundary between .text and the .rodata that follows it (src/ui_dxb_trace.c); a host binary has no such symbol, so
- * the scan takes the boundary as an argument (`cr_trace_scan_hi`) and the cases below prove the rule against
- * 0x02080000: a word at it or above it is data, one instruction below it is code. The real capture of 2026-12-27
- * has a string at 0x02086CDA (above any .text that image has) and code at 0x02059196, and both are in the cases. */
+ * boundary between .text and the .rodata that follows it (src/crash_info.h); a host binary has no such symbol, so
+ * tests/run_tests.sh compiles this file with -DCR_CODE_HI=0x02080000u and the cases below prove the rule against
+ * it: a word at it or above it is data, one instruction below it is code. The real capture of 2026-12-27 has a
+ * string at 0x02086CDA (above any .text that image has) and code at 0x02059196, and both are in the cases. */
 #define CR_TEST_CODE_HI 0x02080000u
+#ifndef CR_CODE_HI
+#define CR_CODE_HI CR_TEST_CODE_HI
+#endif
 #include "../firmware/hal/fm1_crash.h"
 #include "../firmware/src/crash_info.h"
 #include "../firmware/hal/fm1_stack.h"
@@ -277,19 +280,15 @@ int main(void)
          * a data pointer, code, code, the same data pointer, and a word that is not even aligned. */
         static const uint32_t cap[5] = {0x02086CDAu, 0x02059196u, 0x020152D6u, 0x02086CDAu, 0x02000003u};
         uint32_t cout[4] = {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu};
-        eq_u("trace of 2026-12-27: only the code words survive", cr_trace_scan_hi(cout, 4, cap, 5, CR_TEST_CODE_HI), 2);
+        eq_u("trace of 2026-12-27: only the code words survive", cr_trace_scan(cout, 4, cap, 5), 2);
         eq_u("trace of 2026-12-27: etm0 is draw_graph's call site", cout[0], 0x02059196u);
         eq_u("trace of 2026-12-27: etm1 is cv_text_in's", cout[1], 0x020152D6u);
         eq_u("trace of 2026-12-27: the string is not a frame", cout[2], 0xFFFFFFFFu);
         /* the boundary itself: at _ecode is .rodata, one instruction below it is the last .text byte pair */
         static const uint32_t edge[3] = {CR_TEST_CODE_HI, CR_TEST_CODE_HI - 2u, CR_TEST_CODE_HI + 0x1000u};
         uint32_t eout[2] = {0u, 0u};
-        eq_u("trace: the boundary is the code's, not the window's", cr_trace_scan_hi(eout, 2, edge, 3, CR_TEST_CODE_HI), 1);
+        eq_u("trace: the boundary is the code's, not the window's", cr_trace_scan(eout, 2, edge, 3), 1);
         eq_u("trace: the last instruction below _ecode is code", eout[0], CR_TEST_CODE_HI - 2u);
-        /* the same words through the firmware's own entry point: on a host its bound is the window, so the string
-         * is kept there -- which is exactly the behaviour the target no longer has, and why the rule takes the
-         * boundary as an argument instead of a constant a host cannot know. */
-        eq_u("trace: the host entry keeps the window's bound (and the target does not)", cr_trace_scan(cout, 4, cap, 5), 4);
     }
 
     if (fails) {
