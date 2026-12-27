@@ -276,7 +276,11 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         t->dist_lp1 += mulq15_wide(y - t->dist_lp1, k);    /* two poles: tames the fizz */
         t->dist_lp2 += mulq15_wide(t->dist_lp1 - t->dist_lp2, k);
         y = mulq15_wide(t->dist_lp2, mk);
-        b[i] = full ? y : b[i] + ((((y - b[i]) >> 2) * (w0 + dw * (i + 1))) >> 10);   /* (>> 2: fits 32 bits) */
+        /* (FASE 2/6 2026-12-27) THE CROSSFADE'S DIFFERENCE, BOUNDED. `y` is the shaper's output and `b[i]` the part's
+         * sample: both 24-bit, and their difference after >> 2 times a Q12 weight does not fit int32 at the loud end
+         * (UBSan reached -3327651 * 4080). 2 000 000 is what a Q12 weight can carry and 80 times the loudest real
+         * sample, so nothing audible is touched; the `full` branch does not compute this term at all. */
+        b[i] = full ? y : b[i] + (((clamp_sym(y - b[i], 2000000) >> 2) * (w0 + dw * (i + 1))) >> 10);
     }
 }
 

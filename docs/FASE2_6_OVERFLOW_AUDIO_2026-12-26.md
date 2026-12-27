@@ -151,3 +151,28 @@ El crecimiento de `engines` se declara en `target.yml` (`--allow-growth engines=
 
 `tests/run_tests.sh` corre ahora esa misma corrida estricta (`$UBSCC` + `halt_on_error=1`), que antes no estaba: los
 sitios aparecieron justamente por eso.
+
+## 11. Cierre de las dos cotas que faltaban (2026-12-27, v3.5.103)
+
+Estado real medido antes de tocar nada, porque el plan de §4bis quedó viejo:
+
+| módulo | medido en el ELF AC791N de `881e9bf0` | tope | libre |
+|---|---|---|---|
+| `engines` | 28 030 | 28 300 | 270 |
+| `voice + mod` | 15 390 | 15 400 | 10 |
+| `fx + slicer` | 26 378 | 26 500 | 122 |
+
+O sea: el clamp de `eng_analog.c` ya está aplicado y `engines` tiene 270 B libres, así que los ~90 B de
+§4bis ya no hacen falta; los 44 B de `fx + slicer` tampoco, porque `mulq15_wide`/`mulq12_wide` ya pagaron
+esa parte. Lo que quedaba de cierto son las dos cotas defensivas:
+
+- `voice.c`, los dos SVF (el de la parte y el de los envíos): `x` y `v3` acotados a ±262 143, la cota de los
+  coeficientes, igual que `eng_analog.c` `svf_mode`. Los cuatro `clamp()` de estado pasan a `clamp_sym()`
+  (una comparación sin signo) para pagar el par nuevo.
+- `fx.c`, crossfade de DIST: la diferencia acotada a ±2 000 000 antes del `>> 2` y el peso Q12.
+
+La corrida estricta de UBSan ya no tiene nada que señalar en esta ruta, y esta vez se midió el barrido
+completo en el host, no sólo `stress_live`: `stress_live_test`, `multitrack_out_test` (`-DNPART=6`),
+`mix_sum_test` y `audio_quality` corren con `-fsanitize=undefined,bounds -fno-sanitize-recover=all` y
+salen con 0 `runtime error`. `churn_test` no compila fuera de su grupo de `run_tests.sh` (necesita sus
+banderas), así que esa parte la cubre el runner. No corridas: nada físico.

@@ -341,13 +341,13 @@ static __attribute__((noinline)) void tf_sides(uint32_t ti, const tsvf_t *c, int
             ic2 = b[0];
         }
         for (i = 0; i < n; i++) {
-            int32_t x = b[i], y, w = (int32_t)((i + 1u) << (12 - CTL_LOG2));
-            int32_t v3 = x - ic2, v1 = (c->a1 * ic1 + c->a2 * v3) >> 13, v2 = ic2 + ((c->a2 * ic1 + c->a3 * v3) >> 13);
+            int32_t x = clamp_sym(b[i], 262143), y, w = (int32_t)((i + 1u) << (12 - CTL_LOG2));   /* (FASE 2/6 2026-12-27) as the part filter above */
+            int32_t v3 = clamp_sym(x - ic2, 262143), v1 = (c->a1 * ic1 + c->a2 * v3) >> 13, v2 = ic2 + ((c->a2 * ic1 + c->a3 * v3) >> 13);
             int32_t s1 = 2 * v1 - ic1, bp = (k * v1) >> 12;
             if (ft == FT_SCREAM)
                 s1 = softclip(s1 >> 1) << 1;
-            ic1 = clamp(s1, -150000, 150000);
-            ic2 = clamp(2 * v2 - ic2, -150000, 150000);
+            ic1 = clamp_sym(s1, 150000);
+            ic2 = clamp_sym(2 * v2 - ic2, 150000);
             y = ft == FT_HP ? x - v2 - bp : ft == FT_BP ? bp : ft == FT_VOWEL ? (v2 >> 1) + bp - (softclip(x - bp) >> 2) :
                 ft == FT_SCREAM ? v2 + (softclip(v1) >> 1) : v2;
             if (!was)
@@ -441,13 +441,19 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
         {
         uint32_t need_w = !was || !on || fo != TF_DRY;
         for (i = 0; i < n; i++) {
-            int32_t x = out[i], y, w = need_w ? (int32_t)((i + 1u) << (12 - CTL_LOG2)) : 0;   /* 0 .. 1, Q12 */
-            int32_t v3 = x - ic2, v1 = (c.a1 * ic1 + c.a2 * v3) >> 13, v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3) >> 13);
+            /* (FASE 2/6 2026-12-27) THE INPUT AND ITS DIFFERENCE, BOUNDED AS eng_analog's SVF DOES IT. The two states
+             * were clamped; `x` was not, and a fuzzed scene hands this filter a voice output far outside the +-150 000
+             * the module declares, so `c.a2 * v3` left int32 (UBSan named 653 * -19073830). 262 143 is the bound the
+             * coefficients were sized for, as in eng_analog.c svf_mode; a single voice before the part's sum never
+             * passes 24 000 (VOICE_FS), so no real sample sees either bound. clamp_sym: one unsigned compare, the same
+             * two state clamps below, so the pair costs no more than the two `clamp()` calls it replaces. */
+            int32_t x = clamp_sym(out[i], 262143), y, w = need_w ? (int32_t)((i + 1u) << (12 - CTL_LOG2)) : 0;   /* 0 .. 1, Q12 */
+            int32_t v3 = clamp_sym(x - ic2, 262143), v1 = (c.a1 * ic1 + c.a2 * v3) >> 13, v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3) >> 13);
             int32_t s1 = 2 * v1 - ic1, bp = (k * v1) >> 12;
             if (ft == FT_SCREAM)
                 s1 = softclip(s1 >> 1) << 1;
-            ic1 = clamp(s1, -150000, 150000);
-            ic2 = clamp(2 * v2 - ic2, -150000, 150000);
+            ic1 = clamp_sym(s1, 150000);
+            ic2 = clamp_sym(2 * v2 - ic2, 150000);
             y = ft == FT_HP ? x - v2 - bp : ft == FT_BP ? bp : ft == FT_VOWEL ? (v2 >> 1) + bp - (softclip(x - bp) >> 2) :
                 ft == FT_SCREAM ? v2 + (softclip(v1) >> 1) : ft == FT_NOTCH ? x - bp : ft == FT_SHELF ? x + v2 : v2;
             if (fo != TF_DRY) {                         /* TYPE changed: from the old one's output */
