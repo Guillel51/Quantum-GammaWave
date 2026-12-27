@@ -575,15 +575,12 @@ static void grid_edit(uint32_t slot, int32_t steps)
          * shows the value at once, and the writer is seq_len_turn (src/seq.c), the one the tests drive. The ACC key
          * already changes what the grid does (the footer says ACCENT); this is its other job while knob 1 turns. */
         if (black_held(GK_ACC)) {
-            track_t *t = TSEL;
-            int32_t was = t->p[P_SLEN] > 0 ? t->p[P_SLEN] : 16;
             int32_t n;
             char m[20];
             if (busy_stop()) return;
-            n = (int32_t)seq_len_turn(t, steps > 0 ? 1 : -1);
-            if (n == was) { ui_message(was >= NSTEP ? "LEN 64: MAX" : "LEN 1: MIN"); return; }
-            if (ui.cursor >= (uint32_t)n) cursor_set(n - 1);
-            str_kv(m, sizeof m, "LEN ", n);
+            n = (int32_t)seq_len_turn(TSEL, steps > 0 ? 1 : -1);
+            if (ui.cursor >= (uint32_t)n) cursor_set(n - 1);   /* the cursor cannot sit past the end */
+            str_kv(m, sizeof m, "LEN ", n);                     /* the same wording at both ends: no extra text */
             ui_message(m);
             return;
         }
@@ -2854,3 +2851,4 @@ timeout:
 }
 
 #include "ui_dx.c"                                  /* EDIT > SOUND / SOUND 2: the DRUM-X kit */
+                            /* EDIT > SOUND / SOUND 2: the DRUM-X kit */

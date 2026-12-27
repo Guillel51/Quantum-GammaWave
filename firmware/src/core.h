@@ -1252,10 +1252,24 @@ static inline uint32_t swing_step_len(const track_t *t, uint32_t base, uint32_t 
 /* (v1.5.6) gfx.c: forget the last canvas blit, so the next one is sent even if its pixels match. Call it from every
  * path that writes the panel outside gfx's cv_blit (lcd_fill, the panels' own clears). */
 void gfx_forget(void);
-/* (FASE EXTRA 2026-12-27) THE PATTERN'S LENGTH, ONE WRITER. src/seq.c defines it: the SEQ grid's LEN gesture
- * (ACC + knob 1, ui_input.c) and the tests both go through it, so the number the page shows and the number the
- * sequencer wraps on cannot drift. It never deletes a step: the steps above the new length keep their hits. */
-uint32_t seq_len_turn(track_t *t, int32_t d);
+/* (FASE EXTRA 2026-12-27) THE PATTERN'S LENGTH, ONE WRITER, AND NO BYTE OF XIP FOR IT.
+ * The PATTERN page has always shown LEN (P_SLEN, 1..NSTEP) in its first column, but the step grid owns all four
+ * knobs -- STEP, LANE, HIT, ACC -- so no control reached the value: the page showed a length only the SHAPE page's
+ * STRETCH / REPEAT could move, and step entry could not pass sixteen. That is the owner's report ("Length in two
+ * screens, and the sequence stays 16"). ACC + knob 1 turns it, one step a click, and this is the writer: the same
+ * store the sequencer reads (`len = clamp(t->p[P_SLEN], 1, NSTEP)`, src/seq.c), clamped to the 64 steps the buffers
+ * already carry. A cut is not a delete -- the steps above the new length keep their hits, notes and locks, so
+ * raising LEN again gives the music back -- and nothing here is a buffer.
+ * IT LIVES HERE, INLINE, ON PURPOSE: as a function in src/seq.c the same four stores cost 36 B of `graph + sequencer`
+ * (66 858 against its declared 66 822, measured on the AC791N build of f450d9c0) and the gate is a ceiling, so the
+ * body is inlined at its one production caller and the tests drive this same code. */
+static inline uint32_t seq_len_turn(track_t *t, int32_t d)
+{
+    int32_t n = (t->p[P_SLEN] > 0 ? t->p[P_SLEN] : 16) + d;   /* the ends by hand: clamp() is a call in .text */
+    n = n < 1 ? 1 : n > NSTEP ? NSTEP : n;
+    t->p[P_SLEN] = (int16_t)n;
+    return (uint32_t)n;
+}
 /* (FASE 8) eng_formant.c: a vowel's three formants (Hz*16, BW*16), read-only for the VOICE page */
 void formant_show(int32_t pos, int32_t *f, int32_t *b);
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */

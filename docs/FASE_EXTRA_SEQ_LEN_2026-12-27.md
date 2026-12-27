@@ -18,8 +18,11 @@ del 16. Lo que faltaba era el control: la página mostraba LEN en una columna qu
 
 ## 2. Qué se hizo (v3.5.100)
 
-- `seq_len_turn(track_t *, int32_t)` en `src/seq.c`: el **único** escritor del knob. Suma `d`, recorta a `[1, NSTEP]`,
-  guarda y devuelve el valor. No toca los steps: un corte no borra.
+- `seq_len_turn(track_t *, int32_t)`: el **único** escritor del knob. Suma `d`, recorta a `[1, NSTEP]`, guarda y
+  devuelve el valor. No toca los steps: un corte no borra.
+  Vive en `core.h`, `static inline`: como función en `src/seq.c` costaba **36 B** de `graph + sequencer`
+  (66 858 contra los 66 822 declarados, medido en el build AC791N de `f450d9c0`), y ese módulo tiene el techo
+  declarado. Inline cuesta 0 B en ese módulo y el mismo código es el que corren las pruebas.
 - `grid_edit()`, perilla 1 con **ACC** apretado: mueve LEN de a un step, muestra `LEN 24`, y recoge el cursor si quedó
   fuera del nuevo largo. Sin ACC, la perilla 1 sigue siendo el cursor, como antes.
 - Prueba: `tests/pattern_len_test.c` suma cuatro casos que corren el escritor real (16+20 = 36, tope 64, piso 1, y la
