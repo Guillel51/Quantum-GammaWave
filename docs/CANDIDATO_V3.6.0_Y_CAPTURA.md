@@ -87,7 +87,20 @@ Con los nueve registros de v3.5.100, la expectativa es `CPU GONE` o `CORE 1 ONLY
 avanzaron entre el último latido y el reset, así que el audio se paró con el loop (ver
 `docs/REVISION_CRITICA_CAMPANA_2026-12-27.md` §1). El candidato dirá cuál de las dos, y eso es lo que hoy no se sabe.
 
-## 5. Paquete y hashes
+## 5. Paquete y hashes (medidos)
 
-Se completan cuando el workflow `release package` del commit de este documento termine: el `.fwsc`, su manifiesto y
-`SHA256SUMS` van en la misma entrega. Hasta entonces el candidato está **construido y medido**, no empaquetado.
+Artefacto `ac791n-e577c13c04ac1a2fb854659b504e8284adedbbaa` del workflow `target build` del commit `e577c13c`
+(`target build` y `coherence` verdes; `host tests` y `release package` seguían corriendo al escribir esto):
+
+| Archivo | Bytes | SHA-256 |
+|---|---|---|
+| `felucca.fwsc` | 610 572 | `268c3ecceb85f5f74c6e7b301899cc27881cfca754f4373bfc3fd1904224f153` |
+| `felucca.elf` | — | `18e9862d10146644c1555d604b8d9a476f4b9b815242aa451e2005cdc559e6e1` |
+| `felucca.map` | — | `0e4c016dc444d64e2620022ad2a54bb817c1ab4d6321d43c71904c7919689d21` |
+| `felucca.bin` | — | `6ba4335877f200ff6bb1fd082e7f56b556b179dcd38e28e5d73911d0d1c86f53` |
+
+**Reproducibilidad medida**: el `.fwsc` de `e577c13c` es byte por byte el mismo que el de `7c3ae386` y el de
+`1e8bd0b0`, tres commits con el mismo firmware y distinto árbol de documentos. Mismo SHA-256 en los tres. El
+paquete de release con su manifiesto (`release/felucca-v3.6.0.fwsc` + `build-manifest-v3.6.0.json`) lo produce el
+workflow `release package`; hasta que ese job cierre, el candidato está **construido, medido y descargable desde el
+artefacto de CI**, pero no publicado como release.
