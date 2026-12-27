@@ -66,9 +66,10 @@ static const uint8_t *ed_bk_object(uint32_t id, uint32_t *len)
     *len = 0;
     if (id == 0u) { *len = sizeof(project_store_t); return ED_BK_RAW; }
     if (id == 1u) { *len = sizeof ed_bk_settings; return (const uint8_t *)&ed_bk_settings; }
-    if (id >= 2u && id <= 5u) {
-        if (project_used(id - 2u)) *len = sizeof proj_slot[0];
-        return (const uint8_t *)&proj_slot[id - 2u];
+    if (id >= 2u && id <= 5u) {                     /* (FASE 2/10) the cache entry, made resident for this object */
+        project_store_t *c = proj_slot_at(id - 2u);
+        if (c && project_used(id - 2u)) { *len = sizeof(project_store_t); return (const uint8_t *)c; }
+        return ED_BK_RAW;
     }
     if (id == 6u || id == 7u) {
         if (up_bank[id - 6u].magic == UP_BANK_MAGIC) *len = sizeof up_bank[0];
@@ -88,8 +89,9 @@ static const uint8_t *ed_bk_object(uint32_t id, uint32_t *len)
     if (id >= ED_BK_SONG && id < ED_BK_SONG + NSONG * 4u) {   /* (JIANT) a song's section */
         uint32_t s = (id - ED_BK_SONG) / 4u, k = (id - ED_BK_SONG) % 4u;
         if (s == song_cur) {
-            if (project_used(k)) *len = sizeof proj_slot[0];
-            return (const uint8_t *)&proj_slot[k];
+            project_store_t *c = proj_slot_at(k);
+            if (c && project_used(k)) { *len = sizeof(project_store_t); return (const uint8_t *)c; }
+            return ED_BK_RAW;
         }
 #if FELUCCA_FLASH
         {
@@ -219,16 +221,19 @@ static uint32_t ed_bk_commit(void)
     } else if (ed_bk_id >= ED_BK_SONG) {            /* (JIANT) a song's section: the current song's into RAM too */
         uint32_t s = (ed_bk_id - ED_BK_SONG) / 4u, k = (ed_bk_id - ED_BK_SONG) % 4u;
         if (s == song_cur) {
-            memset(&proj_slot[k], 0, sizeof proj_slot[0]);
+            project_store_t *c = proj_slot_at(k);
+            if (c) { memset(c, 0, sizeof(project_store_t)); if (ed_bk_len) memcpy(c, raw, ed_bk_len); }
+            live.dirty |= (uint8_t)(1u << k);             /* (a section only this RAM copy has: kept, not evicted) */
             if (proj_cur == k)
                 proj_cur = PROJ_NO_SLOT;
-            if (ed_bk_len) memcpy(&proj_slot[k], raw, ed_bk_len);
         }
     } else if (ed_bk_id >= 2u && ed_bk_id <= 5u) {
-        memset(&proj_slot[ed_bk_id - 2u], 0, sizeof proj_slot[0]);
-        if (proj_cur == ed_bk_id - 2u)
+        uint32_t k = ed_bk_id - 2u;
+        project_store_t *c = proj_slot_at(k);
+        if (c) { memset(c, 0, sizeof(project_store_t)); if (ed_bk_len) memcpy(c, raw, ed_bk_len); }
+        live.dirty |= (uint8_t)(1u << k);                 /* (ditto: the imported project is not dropped by a read) */
+        if (proj_cur == k)
             proj_cur = PROJ_NO_SLOT;                     /* (another project there now: the music keeps its name) */
-        if (ed_bk_len) memcpy(&proj_slot[ed_bk_id - 2u], raw, ed_bk_len);
     } else if (ed_bk_id == 1u) {
         memcpy(&ed_bk_settings, raw, sizeof ed_bk_settings);
         settings_import(&ed_bk_settings, sizeof ed_bk_settings);
