@@ -28,11 +28,6 @@ struct felucca_dbg {
      * stopped. Eight words of .noinit, two stores per frame. */
     uint32_t loop_ms, loop_halves;             /* the main loop's last iteration: halves rendered then, and when */
     uint32_t prev_in_audio;                    /* the only field cleared early, so the one an extra copy needs */
-    /* (FASE 4/7 2026-12-27) WAS TIMER5 STILL TICKING WHEN THE LOOP STOPPED. `timer_irqs` already counts every tick of
-     * the 10 kHz interrupt; this word is its value at the loop's last iteration (one store per frame). The boot
-     * publishes the difference in the hang record's `emu`, so a capture says whether the CPU was gone or the tick kept
-     * firing over a stuck loop. 4 bytes of .noinit. */
-    uint32_t loop_t5;
 } felucca_dbg __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */

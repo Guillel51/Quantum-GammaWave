@@ -89,10 +89,6 @@ static inline uint32_t fm1_mc_ticks(void) { return FM1_C1_T4(); }
  * before `done`, so a value read while `done == job` is that job's own figure */
 static inline uint32_t fm1_mc_job_us(void) { return fm1_mc_box.job_us; }
 static uint8_t fm1_mc_on;                       /* answering: core 0 may hand it work */
-/* (FASE 4/7 2026-12-27) CORE 1'S OWN HEARTBEAT: only core 1 writes it. Every "core 1 is alive" word before this was
- * core 0's opinion (`job != done` says what core 0 handed over). A capture now carries this count, so a value that
- * moved after the loop's last beat says core 1 was still executing. 4 bytes of .noinit, one store per idle pass. */
-volatile uint32_t fm1_c1_beat __attribute__((section(".noinit")));
 /* (FASE 1) IS CORE 1 RENDERING RIGHT NOW? The key scan (TIMER5) nests inside the audio ISR, and the pool it
  * would allocate from is exactly what core 1 may be reading through its parts' windows: seen from a nested
  * interrupt, `job != done` is a job in flight. voice.c asks this before it touches a window or a voice and
@@ -130,7 +126,6 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
     FM1_C1_SYNC();
     for (;;) {
         uint32_t j = fm1_mc_box.job;
-        fm1_c1_beat++;                          /* (FASE 4/7) its own word, written here and nowhere else */
         FM1_C1_SYNC();
         if (j == done)
             continue;
