@@ -112,6 +112,9 @@ static inline int fm1_mc_barred(void) { return fm1_mc_bar.magic == FM1_MC_BAR_MA
 static inline void fm1_mc_bar_set(void) { fm1_mc_bar.magic = FM1_MC_BAR_MAGIC; fm1_mc_bar.barred = 1; }
 
 void fm1_c1_main(void);
+/* (FASE 7/7 2026-12-27) core 1's mailbox pass count, defined in audio.c: the hang record carries it in `rets`, so a
+ * record can say whether the second core had stopped too. One increment per pass, no other reader in the loop. */
+extern volatile uint32_t fm1_c1_beat;
 void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(void)
 {
     /* its stack limit in its own EMU bank (core 0's is at 0x1EEF0D0), the lowest 256 bytes left out, as Melodee sets it */
@@ -125,6 +128,7 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
     fm1_mc_box.alive = 1;
     FM1_C1_SYNC();
     for (;;) {
+        fm1_c1_beat++;                          /* (FASE 7/7) the liveness counter main.c writes into a hang record */
         uint32_t j = fm1_mc_box.job;
         FM1_C1_SYNC();
         if (j == done)

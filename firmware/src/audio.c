@@ -27,8 +27,19 @@ struct felucca_dbg {
      * in_audio found at the reset, so a hang's record can be read against what the audio did after the loop
      * stopped. Eight words of .noinit, two stores per frame. */
     uint32_t loop_ms, loop_halves;             /* the main loop's last iteration: halves rendered then, and when */
+    /* (FASE 7/7 2026-12-27) THE CLOCK THE LOOP HAD SEEN WHEN IT WROTE ITS HEARTBEAT. The record of a hang says how
+     * many TIMER5 ticks the loop had counted at its last iteration; read against the same count at the reset, that
+     * one word separates the two families the nine photos could not: the loop stopped and the millisecond clock went
+     * on with it (a stall inside the loop) or the clock was already dead when the loop stopped (the timer, not the
+     * loop). One store per frame, one word of .noinit. */
+    uint32_t loop_t5;                          /* felucca_dbg.timer_irqs as the loop last saw it */
     uint32_t prev_in_audio;                    /* the only field cleared early, so the one an extra copy needs */
 } felucca_dbg __attribute__((section(".noinit")));
+/* (FASE 7/7 2026-12-27) WHETHER CORE 1 WAS STILL ALIVE WHEN THE LOOP STOPPED. fm1_c1_main spins on the mailbox and
+ * bumps this once per pass; a hang record that carries the same value the next boot's record read means core 1 had
+ * not moved either (it is parked, or it faulted), while a value that keeps changing while core 0 is dead means the
+ * mailbox loop survived. It lives in .bss, not .noinit: it is a live liveness counter, not a word to keep. */
+volatile uint32_t fm1_c1_beat;
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
 static uint32_t audio_cpu_rem;                         /* keep the fractional IIR step: no low-load bias */

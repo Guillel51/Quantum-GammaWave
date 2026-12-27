@@ -193,9 +193,38 @@ def backup(link, out_dir, chunk=P.CHUNK, max_errors=8, progress=None):
     return manifest, man_path, bin_a
 
 
+class WinMMBackend(object):
+    """(FASE 7/7 2026-12-27) THE SAME FRAMES WITHOUT mido: the WinMM link the crash reader already uses.
+
+    `MidoBackend` imports mido, and on this host mido has no usable MIDI layer: python-rtmidi publishes no wheel for
+    CPython 3.15 and its source build fails, so `mido.get_output_names()` has nothing behind it. `tools/fm1_midi.py`
+    speaks WinMM directly (the link `fm1_crash.py` reads 0x14 over), and the backup asks a backend for exactly three
+    things: the two name lists and one open pair. This class is those three, so the read-only backup works where mido
+    cannot be installed.
+    """
+
+    def input_names(self):
+        import fm1_midi
+        return list(dict.fromkeys(n for _, n in fm1_midi.in_names()))
+
+    def output_names(self):
+        import fm1_midi
+        return list(dict.fromkeys(n for _, n in fm1_midi.out_names()))
+
+    def open(self, in_name, out_name):
+        import fm1_midi
+        return fm1_midi.Link(in_name)
+
+
 def run(a, backend=None):
-    backend = backend or I.MidoBackend()      # (FASE 6/7 2026-12-27) the class the hal defines: the old spelling was
-                                              # an AttributeError before a single 0x13 left the host
+    if backend is None:                        # (FASE 7/7) mido first, WinMM when mido cannot reach a port here
+        try:
+            # mido imports without its backend and only fails when a port is asked for (`rtmidi` missing here), so
+            # the probe is one real call to the backend, not the import itself
+            backend = I.MidoBackend()
+            backend.output_names()
+        except Exception:
+            backend = WinMMBackend()
     up = I.Updater(backend, a.port)
     dev = up.find(None)
     if not dev:
