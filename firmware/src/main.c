@@ -325,6 +325,91 @@ static __attribute__((noinline)) void splash_step(void)
         splash_write((fm1_micros() - spl_t0_us) / 1000u);
 }
 
+/* (CIERRE 2026-12-27) THE HANG'S RECORD, OUT OF `fm1_main`'s BODY. This block runs once per boot and
+ * needs the record's own registers (the record, the pair it replaces, the stack paint, the log); kept in the
+ * 17.8 KB function it cost the whole body a register for six fields it writes once. Same stores, same order,
+ * same `FULL` last: only the place the code lives changed, and the app area gets the bytes back. */
+static __attribute__((noinline)) void boot_hang_record(uint32_t cr_marks)
+{
+        /* (FASE 6/6 2026-12-26) THE RECORD IS FILLED WHERE IT LIVES. It used to be built in a local 96-byte `h` and
+         * then copied onto fm1_crash by fm1_crash_log_add: a whole-struct copy that this boot pays for once and that
+         * `core + unattributed` could not afford next to the audio detector's new window (the module was at 60 770 of
+         * 60 700 B). fm1_crash_log_add already skips the copy when the record is its own (`c != &fm1_crash`), and the
+         * two words this branch reads from the OLD record -- its count and its PC, for fm1_cr_prev -- are taken before
+         * the first store, which is the only ordering this block ever needed. The local copy also held 96 B of the
+         * user stack for the whole boot; that is gone too. */
+        {
+            uint32_t ok = fm1_crash.magic == FM1_CRASH_MAGIC;
+            fm1_crash_t *const h = &fm1_crash;
+            fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
+            fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
+            /* (FASE 1/3 P0 2026-12-27) THE RECORD THIS ONE REPLACES, IN WORDS THE HANG LEAVES EMPTY. `fm1_cr_prev`
+             * keeps its count and its pc and nothing else, and the two questions that decide an incident -- did the
+             * run before this reset die with a vector taken, and what did the debug unit say about it -- were
+             * answered by the record that gets zeroed here. A hang writes none of `early`, `gx` or the byte at
+             * icfg[16..23] (the fault tail writes all three, so a fault record's own meaning is untouched), so the
+             * three go there: the previous VEC, the previous DBG and the previous EMU's low byte. A boot whose
+             * predecessor left a fault now shows vec 1, the debug unit's bits and the stack-limit bit next to its
+             * WATCHDOG record, which is what separates "the fault's tail could not run with the interrupts off"
+             * from "the exception was never recovered" (docs/INCIDENTE_V3595_2026-12-27.md, punto 6). Read before
+             * the memset, like the pair above: the only ordering this block needs. */
+            uint32_t pv = 0u, pd = 0u, pe = 0u;
+            if (ok) {
+                pv = fm1_crash.vec;
+                pd = fm1_crash.dbg;
+                pe = fm1_crash.emu & 255u;
+            }
+            memset(h, 0, sizeof *h);
+            h->magic = FM1_CRASH_MAGIC;
+            h->vec = 0xFFFFFFFFu;
+            /* (FASE 1/3 2026-12-24) THE HANG IS ITS OWN INCIDENT: one add gives every reset its own number, which is
+             * what the page's ID, the console and the boot announcement all read. It is computed from the pair taken
+             * above, so the read of the record it replaces still happens before the record is zeroed. */
+            h->count = fm1_cr_prev[0] + 1u;
+            h->stage = felucca_dbg.prev_stage;
+            h->page = felucca_dbg.prev_page;
+            h->reset = fm1_boot.p3_rst;
+            h->uptime_ms = felucca_dbg.prev_frames;         /* (FASE 1/6) frames the LAST run drew: ui_frames is this
+                                                             * boot's own counter and starts at 0 so the audio
+                                                             * supervisor stays out of the bring-up */
+            h->stk_used = fm1_top_stack_used();             /* (FASE 9) the hang's recorded stack high-water */
+            h->icfg = ((uint32_t)(fm1_boot.wdt_con & 255u) << 8) | (pe << 16);   /* (FASE 1/3 P0) plus the replaced
+                                                               * record's EMU, below the wdt byte's neighbours */
+            h->early = pv;                          /* (FASE 1/3 P0) what the WATCHDOG does not spend, with what the
+                                                     * record it replaces left there: its VEC, its DBG and its EMU */
+            h->gx = pd;
+            /* (v3.5.18) WHO STOPPED, IN THE RECORD'S OWN FOUR WORDS. A hang writes no branch trace, so etm[0..3]
+             * carried nothing: the loop's last uptime, the audio halves it had then, the halves found at the reset and
+             * whether the reset came from inside the audio ISR go there instead. */
+            h->etm[0] = felucca_dbg.loop_ms;                /* the heartbeat is still the last iteration's value */
+            h->etm[1] = felucca_dbg.loop_halves;
+            h->etm[2] = felucca_dbg.halves;                 /* nothing has rendered since the reset: audio at the reset */
+            h->etm[3] = felucca_dbg.prev_in_audio;
+            /* FULL IS THE LAST STORE, the same rule the RAM block follows: a reset that lands in the middle of this
+             * block then reads as a partial capture instead of a complete record of words nothing wrote. It used to
+             * be set with the other flags because the copy that followed wrote it whole; filling the record in place
+             * makes that ordering this branch's own to keep. */
+            h->nested = FM1_CR_FULL | cr_marks;             /* (FASE CRASH 3/3) plus the family the marks name */
+            fm1_crash_log_add(h);                           /* its own record: no copy, just the ordinal */
+        }
+}
+
+/* (CIERRE 2026-12-27) THE PAGE THE BOOT SHOWS AGAIN, out of the same body and for the same reason: it runs
+ * at most twice per boot loop and its three calls (the guard, the page, the hold) stay exactly as they were. */
+static __attribute__((noinline)) void boot_show_record(void)
+{
+        /* (FASE 1 2026-12-22) A FAULT'S OWN PAGE IS SHOWN AGAIN BY THE BOOT THAT FOLLOWS IT. The page lives 3.5 s and
+         * ends in a reset, and it was the only place a fault record was ever shown: a page drawn with the panel off
+         * (MENU > SCREEN OFF: the wake is one register write, but the backlight is not up in the first frame), a photo
+         * taken late, a second fault during the hold, or a unit that lost power had no second chance at it -- the owner
+         * saw a reboot and nothing else. The record is in .noinit and this boot has not seen its count yet
+         * (boot_leds, below, consumes it), so the same page, once, with the same incident id. `early` still skips it:
+         * a boot loop cannot spend five seconds a round here. */
+        crash_rounds++;                           /* the guard cr_boot_show() reads: two pages per boot loop */
+        crash_show(&fm1_crash);
+        crash_hold(2800u);
+}
+
 static void fm1_main(void)
 {
     persist_boot();
@@ -387,69 +472,9 @@ static void fm1_main(void)
      * owner was left with a unit that restarted by itself and said nothing. The block below asks P3_RST for four bits
      * now, writes the same ambient record, and the page names the one that happened -- one mask constant, no new code
      * path. `boots > 1` still keeps the very first boot after a power-on from stamping a record of nothing. */
-    if (((fm1_boot.p3_rst & CR_RST_AMBIENT) || (cr_marks & FM1_CR_STALL)) && felucca_dbg.boots > 1u) {
-        /* (FASE 6/6 2026-12-26) THE RECORD IS FILLED WHERE IT LIVES. It used to be built in a local 96-byte `h` and
-         * then copied onto fm1_crash by fm1_crash_log_add: a whole-struct copy that this boot pays for once and that
-         * `core + unattributed` could not afford next to the audio detector's new window (the module was at 60 770 of
-         * 60 700 B). fm1_crash_log_add already skips the copy when the record is its own (`c != &fm1_crash`), and the
-         * two words this branch reads from the OLD record -- its count and its PC, for fm1_cr_prev -- are taken before
-         * the first store, which is the only ordering this block ever needed. The local copy also held 96 B of the
-         * user stack for the whole boot; that is gone too. */
-        {
-            uint32_t ok = fm1_crash.magic == FM1_CRASH_MAGIC;
-            fm1_crash_t *const h = &fm1_crash;
-            fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
-            fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
-            /* (FASE 1/3 P0 2026-12-27) THE RECORD THIS ONE REPLACES, IN WORDS THE HANG LEAVES EMPTY. `fm1_cr_prev`
-             * keeps its count and its pc and nothing else, and the two questions that decide an incident -- did the
-             * run before this reset die with a vector taken, and what did the debug unit say about it -- were
-             * answered by the record that gets zeroed here. A hang writes none of `early`, `gx` or the byte at
-             * icfg[16..23] (the fault tail writes all three, so a fault record's own meaning is untouched), so the
-             * three go there: the previous VEC, the previous DBG and the previous EMU's low byte. A boot whose
-             * predecessor left a fault now shows vec 1, the debug unit's bits and the stack-limit bit next to its
-             * WATCHDOG record, which is what separates "the fault's tail could not run with the interrupts off"
-             * from "the exception was never recovered" (docs/INCIDENTE_V3595_2026-12-27.md, punto 6). Read before
-             * the memset, like the pair above: the only ordering this block needs. */
-            uint32_t pv = 0u, pd = 0u, pe = 0u;
-            if (ok) {
-                pv = fm1_crash.vec;
-                pd = fm1_crash.dbg;
-                pe = fm1_crash.emu & 255u;
-            }
-            memset(h, 0, sizeof *h);
-            h->magic = FM1_CRASH_MAGIC;
-            h->vec = 0xFFFFFFFFu;
-            /* (FASE 1/3 2026-12-24) THE HANG IS ITS OWN INCIDENT: one add gives every reset its own number, which is
-             * what the page's ID, the console and the boot announcement all read. It is computed from the pair taken
-             * above, so the read of the record it replaces still happens before the record is zeroed. */
-            h->count = fm1_cr_prev[0] + 1u;
-            h->stage = felucca_dbg.prev_stage;
-            h->page = felucca_dbg.prev_page;
-            h->reset = fm1_boot.p3_rst;
-            h->uptime_ms = felucca_dbg.prev_frames;         /* (FASE 1/6) frames the LAST run drew: ui_frames is this
-                                                             * boot's own counter and starts at 0 so the audio
-                                                             * supervisor stays out of the bring-up */
-            h->stk_used = fm1_top_stack_used();             /* (FASE 9) the hang's recorded stack high-water */
-            h->icfg = ((uint32_t)(fm1_boot.wdt_con & 255u) << 8) | (pe << 16);   /* (FASE 1/3 P0) plus the replaced
-                                                               * record's EMU, below the wdt byte's neighbours */
-            h->early = pv;                          /* (FASE 1/3 P0) what the WATCHDOG does not spend, with what the
-                                                     * record it replaces left there: its VEC, its DBG and its EMU */
-            h->gx = pd;
-            /* (v3.5.18) WHO STOPPED, IN THE RECORD'S OWN FOUR WORDS. A hang writes no branch trace, so etm[0..3]
-             * carried nothing: the loop's last uptime, the audio halves it had then, the halves found at the reset and
-             * whether the reset came from inside the audio ISR go there instead. */
-            h->etm[0] = felucca_dbg.loop_ms;                /* the heartbeat is still the last iteration's value */
-            h->etm[1] = felucca_dbg.loop_halves;
-            h->etm[2] = felucca_dbg.halves;                 /* nothing has rendered since the reset: audio at the reset */
-            h->etm[3] = felucca_dbg.prev_in_audio;
-            /* FULL IS THE LAST STORE, the same rule the RAM block follows: a reset that lands in the middle of this
-             * block then reads as a partial capture instead of a complete record of words nothing wrote. It used to
-             * be set with the other flags because the copy that followed wrote it whole; filling the record in place
-             * makes that ordering this branch's own to keep. */
-            h->nested = FM1_CR_FULL | cr_marks;             /* (FASE CRASH 3/3) plus the family the marks name */
-            fm1_crash_log_add(h);                           /* its own record: no copy, just the ordinal */
-        }
-    }
+    if (((fm1_boot.p3_rst & CR_RST_AMBIENT) || (cr_marks & FM1_CR_STALL)) && felucca_dbg.boots > 1u)
+        boot_hang_record(cr_marks);
+
     fm1_input_init();
     /* (v3.5.43) THE RECORD'S FLAGS AS ONE TEXT, BUILT WHERE THERE IS ROOM. The red page composed this with a nested
      * ternary and five constants of its own; adding the interrupted SP's class (SP^ and SP!) put `graph (the pages)`
@@ -487,18 +512,8 @@ static void fm1_main(void)
      * hang record is in `fm1_crash` by now -- the block above wrote it, with its own number -- so `cr_boot_show` answers
      * for both kinds with the two facts that do not overlap, and one call site draws whatever it is. That is 30-odd bytes
      * given back in the module that had none, spent on the watchdog below. */
-    if (cr_boot_show(&fm1_crash, crash_seen, crash_rounds)) {
-        /* (FASE 1 2026-12-22) A FAULT'S OWN PAGE IS SHOWN AGAIN BY THE BOOT THAT FOLLOWS IT. The page lives 3.5 s and
-         * ends in a reset, and it was the only place a fault record was ever shown: a page drawn with the panel off
-         * (MENU > SCREEN OFF: the wake is one register write, but the backlight is not up in the first frame), a photo
-         * taken late, a second fault during the hold, or a unit that lost power had no second chance at it -- the owner
-         * saw a reboot and nothing else. The record is in .noinit and this boot has not seen its count yet
-         * (boot_leds, below, consumes it), so the same page, once, with the same incident id. `early` still skips it:
-         * a boot loop cannot spend five seconds a round here. */
-        crash_rounds++;                           /* the guard cr_boot_show() reads: two pages per boot loop */
-        crash_show(&fm1_crash);
-        crash_hold(2800u);
-    }
+    if (cr_boot_show(&fm1_crash, crash_seen, crash_rounds))
+        boot_show_record();
     splash_step();
     felucca_init();
     crash_rounds = 0u;                        /* (FASE 1) the UI is up: this boot loop is over */
