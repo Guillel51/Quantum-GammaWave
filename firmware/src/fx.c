@@ -270,9 +270,12 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         t->dist_hp += (x - t->dist_hp + 64) >> 7;           /* ~55 Hz low cut: keep the bass out of the clipper */
         x = clamp(x - t->dist_hp, -230000, 230000);         /* (x >> 2) * g fits 32 bits; the clip is flat out there */
         y = dist_shape(t, type, x, g, d);
-        t->dist_lp1 += mulq15(y - t->dist_lp1, k);         /* two poles: tames the fizz */
-        t->dist_lp2 += mulq15(t->dist_lp1 - t->dist_lp2, k);
-        y = mulq15(t->dist_lp2, mk);
+        /* (FASE 2/6 2026-12-26) DIST'S TWO POLES, SPLIT. k and mk are Q15 and the sample between them is not: a loud
+         * part sits at 65 571 and 65 571 * 32 767 is past int32 by 782 B, which UBSan reached inside mix_part
+         * (dsp.c:13). mulq15_wide is the same product whenever it fits, and the bounded factor is the second one. */
+        t->dist_lp1 += mulq15_wide(y - t->dist_lp1, k);    /* two poles: tames the fizz */
+        t->dist_lp2 += mulq15_wide(t->dist_lp1 - t->dist_lp2, k);
+        y = mulq15_wide(t->dist_lp2, mk);
         b[i] = full ? y : b[i] + ((((y - b[i]) >> 2) * (w0 + dw * (i + 1))) >> 10);   /* (>> 2: fits 32 bits) */
     }
 }
@@ -1254,7 +1257,9 @@ static inline int32_t tone_run(const tone_t *t, int32_t in, int32_t *ic1, int32_
     int32_t v2 = *ic2 + ((t->c.a2 * *ic1 + t->c.a3 * v3) >> 13);
     *ic1 = clamp(2 * v1 - *ic1, -150000, 150000);
     *ic2 = clamp(2 * v2 - *ic2, -150000, 150000);
-    return mulq15(t->hp ? in - v2 - ((t->k * v1) >> 12) : v2, t->g);
+    /* (FASE 2/6 2026-12-26) the part's gain is a Q15 ramp and the sample can sit at 65 571: the product left int32
+     * (UBSan: 65 571 * 32 767 inside mix_part, dsp.c:13). mulq15_wide splits the sample, exact whenever it fits. */
+    return mulq15_wide(t->hp ? in - v2 - ((t->k * v1) >> 12) : v2, t->g);
 }
 static void dly_wow_adv(uint32_t n, int32_t *m0, int32_t *dm)   /* the block's drift: from *m0, *dm a sample */
 {
@@ -2623,8 +2628,10 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
                 if (r)
                     sr[i] += mulq15_wide(xs, r);
             }
-            ol[i] += (x * gl) >> 12;
-            or_[i] += (x * gr) >> 12;
+            ol[i] += mulq12_wide(x, gl);           /* (FASE 2/6 2026-12-26) `(x * gl) >> 12` left int32 on a
+                                                    * loud part (UBSan: 788 753 * 4 096): the split is the same
+                                                    * product, and gl is the bounded Q12 ramp */
+            or_[i] += mulq12_wide(x, gr);
         }
         t->peak = pk;
         if (pk > t->vu)                                 /* the attack is immediate: a hit shows at once */

@@ -24,6 +24,16 @@ static inline int32_t mulq15_wide(int32_t a, int32_t b)
 {
     return (a >> 15) * b + (((a & 0x7FFF) * b) >> 15);
 }
+/* (FASE 2/6 2026-12-26) THE SAME SPLIT FOR A >> 12 PRODUCT. The part's output ramp (fx.c `(x * gl) >> 12`) and the
+ * filter crossfade (voice.c `((y - y0) * w) >> 12`) multiply a sample by a Q12 ramp: 788 753 * 4 096 and
+ * -568 811 * 3 776 both leave int32, which C calls undefined and UBSan reached in mix_part and in the voice's fade.
+ * a = (a >> 12) * 4096 + (a & 4095) exactly, and the first term is a multiple of 4096, so the two halves sum to the
+ * same (a*b)>>12 whenever that result fits and no intermediate leaves the type for the samples these two paths carry
+ * (|a| below 2^19 keeps the high term inside int32 with a Q12 ramp). Callers pass the RAMP as b. */
+static inline int32_t mulq12_wide(int32_t a, int32_t b)
+{
+    return (a >> 12) * b + (((a & 0xFFF) * b) >> 12);
+}
 /* (F5) THE DC BLOCKER'S POLE, WRITTEN SO IT CANNOT OVERFLOW. Both additive engines filter with
  * ((v * 32744) + 16384) >> 15. The constant is 0.9994 in Q15 and the expression is fine for a normal sample,
  * but the intermediate is not bounded by the sample: 96 000 (a post-filter voice peak) times 32 744 already
@@ -209,8 +219,14 @@ static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
     return mulq15_wide(mulq15_wide(s, amp_at(m, i)), VOICE_FS);
 }
 
-/* linear up to k, then a soft knee: only the peaks above k saturate (|y| - k must stay < 2^30) */
-static inline int32_t soft_knee(int32_t y, int32_t k)
+/* (FASE 2/6 2026-12-26) THE KNEE, OUT OF LINE. engines.c includes dsp.c and the eng_*.c files in one translation unit,
+ * and this body was inlined at ten engine sites (analog's three loops, drum, fm6, formant, noise, additive, wavetable).
+ * One copy now: that is what pays the 136 B family of bounds this phase needed in `engines`, a window that had 32 B free
+ * and was over its cap by 104. Same body, same k on every call, and tests/audio_quality.c keeps its two hashes. (An
+ * earlier attempt moved voice_amp's ramp out of line instead; the target build measured it as 0 B in `engines` and 6 B
+ * more in `core + unattributed`, so it was taken back out.) */
+/* only the peaks above k saturate (|y| - k must stay < 2^30) */
+static __attribute__((noinline)) int32_t soft_knee(int32_t y, int32_t k)
 {
     int32_t a = y < 0 ? -y : y;
     if (a <= k)

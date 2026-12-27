@@ -120,3 +120,34 @@ eso no se aplica, porque pasar el tope no es una opción y el margen no se mueve
 Lo mismo para `voice.c:434` (la entrada del SVF de la voz a escala de muestra): su cota correcta es 262 143 (la del
 producto), ya probada en la rama; cuesta ~24 B en `voice + mod`, que hoy tiene 34 B libres — entra, y va con el
 mismo cambio que el de `engines`.
+
+## 10. Cierre de la familia el 2026-12-26 20:05: de nueve sitios a cero, con el render identico
+
+La corrida estricta sobre `tests/stress_live_test.c` (host x86-64, `-O1 -g -fsanitize=undefined,bounds
+-fno-sanitize-recover=all`) listo **nueve sitios únicos** con la primera muestra. Después de los cambios de abajo la
+misma corrida lista **cero** y termina en `live: all passed`.
+
+| sitio | lo que pasaba | corrección | ventana |
+|---|---|---|---|
+| `eng_analog.c:32` | `c->a1 * *ic1` = 7819 * -608363: el estado de `v->s[]` es del slot y el slot cambia de motor | `svf_mode` con **una** copia (`noinline`), estado acotado a ±150 000 y `v3` a ±262 143 | engines |
+| `eng_analog.c:177`, `eng_wavetable.c:190` | `p[P_E4] << 8` y `p[P_E0] << 8` sobre un knob con signo | multiplicación por 256 (mismo valor, mismo código) | engines |
+| `eng_wavetable.c` (HOLD) | `(q - ph0) * fxamt` pedía 35 bits | partido en 2^7, exacto para todo signo | engines |
+| `eng_wavetable.c:273` | `s - lp` con un estado heredado de 2^31 | resta en 64 bits | engines |
+| `eng_lofi.c:339` | `(s >> qs) << qs` con `s` negativo | la misma cuenta como multiplicación | engines |
+| `fx.c` (DIST, dos polos y `mk`) | `65 571 * 32 767` | `mulq15_wide` | fx + slicer |
+| `fx.c` (envíos y rampa de salida) | `65 571 * 32 767` y `788 753 * 4 096` | `mulq15_wide` y `mulq12_wide` | fx + slicer |
+| `voice.c:445` | `-568 811 * 3 776` en el crossfade de TYPE | `mulq12_wide` | voice + mod |
+| `fm6_core.c:591` | `247 429 888 - -2 030 577 462` en la envolvente de pitch | resta en 64 bits | core + unattributed |
+
+Dos helpers nuevos en `dsp.c`, al lado de `mulq15_wide`: `mulq12_wide` es el mismo producto partido en 2^12.
+
+**El render no cambia un bit.** `tests/audio_quality.c` da los mismos dos hashes que v3.5.91 en cada paso:
+`76f11ba8edf44db5` (carga máxima, doce voces) y `ded417c688da4b4a` (cola de release).
+
+**El coste, medido.** El build AC791N de la rama `wip/engbytes` (run del 2026-12-26) midió `engines` 28 296 de 28 300
+con la primera tanda, y `voice + mod` 15 382 de 15 400; CPU del host sin cambio (min 286, media 1 056, máx 1 574
+instrucciones por muestra sobre 69 presets), o sea el `noinline` no costó instrucciones por muestra en esa métrica.
+El crecimiento de `engines` se declara en `target.yml` (`--allow-growth engines=920`); el tope de 28 300 no se toca.
+
+`tests/run_tests.sh` corre ahora esa misma corrida estricta (`$UBSCC` + `halt_on_error=1`), que antes no estaba: los
+sitios aparecieron justamente por eso.
