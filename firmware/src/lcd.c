@@ -26,7 +26,6 @@ static void lcd_spin(uint32_t n)
  * transfer finishes, so this word is a monotonic count of completed blocks. One store per block, one word of
  * .noinit (it has to outlive the reset it describes, like the record); the boot reads it against the count the loop
  * last saw (felucca_dbg.loop_dma) and the record carries the difference in icfg's low byte. */
-uint32_t fm1_dma_n __attribute__((section(".noinit")));
 static void lcd_sync(void)          /* finish the running transfer (before touching its buffer) */
 {
     if (!lcd_busy)
