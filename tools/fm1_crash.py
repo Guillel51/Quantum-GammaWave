@@ -142,6 +142,31 @@ def explain(rec):
             "stop, not a slow block" % (after, CR_HANG_AUDIO_TOGETHER))
 
 
+def stop_class(rec):
+    """(name, detail) from the FASE 4/7 words: TIMER5 ticks after the loop, core 1's own beat, previous vec.
+
+    A v3.5.104-and-later hang writes `emu` = the TIMER5 ticks that ran after the loop's last iteration and `dbg` =
+    core 1's own counter; a build before that wrote neither, so both read 0 and the answer is "not determined"
+    rather than the class a zero would name. The rules are firmware/src/crash_info.h's cr_stop_class(), spelled
+    again here because the tool decodes records of units that do not run this tree.
+    """
+    if rec["vec"] != 0xFFFFFFFF:
+        return ("", "")
+    t5_after, c1 = rec.get("emu", 0), rec.get("dbg", 0)
+    after = (rec["etm"][2] - rec["etm"][1]) & 0xFFFFFFFF
+    if t5_after == 0 and c1 == 0:
+        return ("STOP CLASS: NOT DETERMINED", "emu and dbg are 0: a record from before the phase-4 instrumentation")
+    if t5_after:
+        name = "AUDIO DEAD, TICK AND LOOP ALIVE" if after >= CR_HANG_AUDIO_TOGETHER else "LOOP SPIN (tick alive)"
+    else:
+        name = "CORE 1 ONLY (core 0 gone)" if c1 else "CPU GONE (no tick, no core 1)"
+    detail = "%d TIMER5 ticks after the loop's last iteration; core 1 beat %d" % (t5_after, c1)
+    if rec.get("early") == 1:
+        name += " / AFTER A CPU EXCEPTION"
+        detail += "; the record this one replaced was a vec 1 fault (its psr holds that pc)"
+    return ("STOP CLASS: " + name, detail)
+
+
 def read_crash(link, timeout=1.0):
     """one 0x14 exchange -> dict (status, nonce, crc, record or None)"""
     nonce = secrets.randbits(32)
@@ -180,6 +205,9 @@ def as_json(r, meta, identity=None):
     if not r.get("layout"):
         who = explain(rec)
         out["who"] = {"class": who[0], "reason": who[1]}
+        sc = stop_class(rec)                      # (FASE 4/7) the phase-4 words, when the build wrote them
+        if sc[0]:
+            out["stop_class"] = {"class": sc[0], "reason": sc[1]}
     out["record"] = {k: ({"hex": "0x%08X" % v, "dec": v} if isinstance(v, int) else
                          [{"hex": "0x%08X" % x, "dec": x} for x in v]) for k, v in rec.items()}
     return out
@@ -197,6 +225,9 @@ def print_record(r, out):
         who = explain(rec)
         print("  WHO STOPPED: %s" % who[0])
         print("               %s" % who[1])
+        if out.get("stop_class"):
+            print("  %s" % out["stop_class"]["class"])
+            print("               %s" % out["stop_class"]["reason"])
     if out.get("layout_warning"):
         print("LAYOUT: " + out["layout_warning"])
         print("        the words above are the bytes the unit sent; do not read them as fields of this firmware's")

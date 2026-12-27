@@ -410,11 +410,18 @@ static void fm1_main(void)
              * WATCHDOG record, which is what separates "the fault's tail could not run with the interrupts off"
              * from "the exception was never recovered" (docs/INCIDENTE_V3595_2026-12-27.md, punto 6). Read before
              * the memset, like the pair above: the only ordering this block needs. */
-            uint32_t pv = 0u, pd = 0u, pe = 0u;
+            uint32_t pv = 0u, pd = 0u, pe = 0u, pvpc = 0u, pvret = 0u;
             if (ok) {
                 pv = fm1_crash.vec;
                 pd = fm1_crash.dbg;
                 pe = fm1_crash.emu & 255u;
+                /* (FASE 4/7 2026-12-27) THE PREVIOUS EXCEPTION'S CONTEXT SURVIVES. When the record this boot replaces
+                 * was an exception, its pc and its return address are the only words that said where it happened, and
+                 * the memset below used to erase them: the owner's capture kept `vec = 1` and nothing else. They go to
+                 * the new record's own free words -- a hang writes none of `rets` -- so the size and the 0x14 protocol
+                 * do not move. Read here, before the first store, like the pair above. */
+                pvpc = fm1_crash.pc;
+                pvret = fm1_crash.rets;
             }
             memset(h, 0, sizeof *h);
             h->magic = FM1_CRASH_MAGIC;
@@ -432,6 +439,16 @@ static void fm1_main(void)
             h->stk_used = fm1_top_stack_used();             /* (FASE 9) the hang's recorded stack high-water */
             h->icfg = ((uint32_t)(fm1_boot.wdt_con & 255u) << 8) | (pe << 16);   /* (FASE 1/3 P0) plus the replaced
                                                                * record's EMU, below the wdt byte's neighbours */
+            /* (FASE 4/7 2026-12-27) THE TWO QUESTIONS THE PAGE COULD NOT ANSWER, in words a hang leaves empty.
+             *   emu  TIMER5 ticks that ran AFTER the loop's last iteration: 0 = the 10 kHz tick stopped with the loop
+             *        (CPU gone); thousands = the tick kept firing and the loop alone stopped (a spin in the loop).
+             *   dbg  core 1's own heartbeat count at the reset: it moved = core 1 was executing.
+             * Reading them needs no new field and no 0x14 change: a hang record never wrote emu or dbg. */
+            h->emu = felucca_dbg.timer_irqs - felucca_dbg.loop_t5;
+            h->dbg = fm1_c1_beat;
+            /* and the previous incident's pc and rets, when this boot followed one */
+            h->rets = pvpc ? pvret : 0u;
+            h->psr = pvpc;
             h->early = pv;                          /* (FASE 1/3 P0) what the WATCHDOG does not spend, with what the
                                                      * record it replaces left there: its VEC, its DBG and its EMU */
             h->gx = pd;
@@ -635,6 +652,7 @@ static void fm1_main(void)
          * question a hang leaves open: the loop stopped at this uptime, with this many audio halves rendered. */
         felucca_dbg.loop_ms = m;
         felucca_dbg.loop_halves = felucca_dbg.halves;
+        felucca_dbg.loop_t5 = felucca_dbg.timer_irqs;     /* (FASE 4/7) the tick count with this iteration's halves */
         fx_rev_service();                      /* (this round) a reverb model change's clear: here, off the ISR */
         /* (FASE 5/10 2026-12-25) A FROZEN MILLISECOND CLOCK MUST NOT BE FED FOREVER.
          * The wait at the bottom of this loop breaks at its ceiling and writes stage 10 (STALL) when `fm1_ms` did not
