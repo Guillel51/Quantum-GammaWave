@@ -176,32 +176,6 @@ static int cr_hang_audio_kept(uint32_t loop_halves, uint32_t reset_halves)
     return cr_hang_audio_after(loop_halves, reset_halves) >= CR_HANG_AUDIO_TOGETHER;
 }
 
-/* (FASE 4/7 2026-12-27) WHAT STOPPED, FROM THREE COUNTERS THAT COME FROM THREE PLACES. Every capture of v3.5.100
- * read the same words -- WATCHDOG, no vector, DRAW, audio stopped with the loop -- and the record could not say
- * whether the CPU had stopped executing, whether the 10 kHz tick was still firing over a spinning loop, or whether
- * the audio alone had died. Three counters answer that without a new field in the record:
- *
- *   t5_after    TIMER5 ticks that ran after the loop's last iteration (`timer_irqs` minus `loop_t5`, both already
- *               kept, 4 bytes added). Non-zero means the tick's ISR kept running, so the CPU was alive.
- *   halves_after  audio halves after that same iteration (`cr_hang_audio_after`): 64 (~46 ms) is the threshold the
- *               page already uses.
- *   c1_beat     core 1's own count (`hal/fm1_multicore.h`), which only core 1 writes.
- *
- * The classes are the ones a photo cannot separate today. Pure arithmetic and no MMIO: tests/diag_class_test.c
- * drives every branch on a host, and the value travels in the hang record's `emu`/`dbg`, which a hang never wrote. */
-#define CR_STOP_UNKNOWN   0u
-#define CR_STOP_CPU_GONE  1u      /* the tick stopped with the loop: no ISR of any kind was running (A C D E F J) */
-#define CR_STOP_LOOP_SPIN 2u      /* the tick kept firing, the audio did not: the loop is spinning (H J) */
-#define CR_STOP_AUDIO_DEAD 3u     /* the tick and the loop went on, the sound did not (F G) */
-#define CR_STOP_CORE1_ONLY 4u     /* nothing on core 0 answered, core 1's own count moved (B K L) */
-#define CR_STOP_AFTER_FAULT 0x80u /* the record this one replaced was a CPU exception, vec 1 (M) */
-static uint32_t cr_stop_class(uint32_t t5_after, uint32_t c1_beat, uint32_t halves_after, uint32_t prev_vec)
-{
-    uint32_t k = t5_after ? (halves_after >= CR_HANG_AUDIO_TOGETHER ? CR_STOP_AUDIO_DEAD : CR_STOP_LOOP_SPIN)
-                          : (c1_beat ? CR_STOP_CORE1_ONLY : CR_STOP_CPU_GONE);
-    return (prev_vec == 1u) ? (k | CR_STOP_AFTER_FAULT) : k;
-}
-
 /* (v3.5.18) WHICH STEP OF THE IDLE LOOP. main.c writes the code before each step; the numbers used to be 1, 2 and
  * 9 for a whole 15 ms frame, so a fault in the flash read of the bank refresh and one in ui_draw printed the same
  * thing. A code this build does not know reads as its number, never as a name it might not be. */
