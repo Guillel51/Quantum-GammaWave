@@ -9,10 +9,10 @@ nada.
 | # | Problema | Evidencia inicial | Causa | Corrección | Commit | Test | Física | Estado |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Cuelgue espontáneo en reposo (~cada 2 min) | 9 capturas 0x14: WATCHDOG, `vec FFFFFFFF`, stage 5 DRAW, audio y loop juntos, sin marcas | **no demostrada** | ninguna (se descartaron flash, /IRQ, STALL y esperas sin tope) | — | `tools/fm1_soak.py` reproduce la densidad | **falla en la unidad** | **PENDIENTE** |
-| 2 | Excepción de CPU previa al cuelgue (`early = 1` en 2 de 9) | registro 0x14 | su pc se borraba con el `memset` del bloque de cuelgue | preservado en `psr`/`rets` del registro; pack medido | `8185b75b`, `1a579ec3` | `diag_class_test` 11/11 (host) | no instalada | **CORREGIDO, PENDIENTE DE VALIDACIÓN FÍSICA** (no enlaza: 114 B) |
-| 3 | No se podía distinguir CPU / TIMER5 / audio / core 1 | capturas idénticas | el registro no tenía esas marcas | `loop_t5`, `fm1_c1_beat`, `cr_stop_class` | idem | 11 casos host | no instalada | **CORREGIDO, PENDIENTE DE VALIDACIÓN FÍSICA** |
-| 4 | Backup del FM-1 imposible | `AttributeError` al correr `fm1_backup.py` | llamaba a `MidiBackend`, la clase es `MidoBackend` | nombre corregido | `08d7f0d4` | `backend_name_test.py`, `chip_test` | herramienta ejercitada en host | **RESUELTO Y DEMOSTRADO** |
-| 5 | Recuperación del FM-1 imposible | mismo `AttributeError` en `fm1_restore.py` | idem | idem | `08d7f0d4` | idem | no probada en unidad (no se escribe) | **RESUELTO Y DEMOSTRADO** (código), pendiente de prueba física |
+| 2 | Excepción de CPU previa al cuelgue (`early = 1` en 2 de 9) | registro 0x14 | su pc se borraba con el `memset` | preservado en `early` (VEC/DBG/EMU del registro reemplazado) | `8185b75b` | `tools/fm1_crash.py explain` | unidad, en las fotos | **RESUELTO Y DEMOSTRADO** (fotos) |
+| 3 | No se podía distinguir reloj parado / loop parado / core 1 muerto | nueve capturas sin esas marcas | el registro no llevaba los dos testigos | `emu` = ticks de TIMER5 después del último latido; `dbg` = pasadas del buzón de core 1; `loop_t5` en `.noinit` | `81ba90cc`, `b34859aa` | `stop_class()` lee `emu`/`dbg`; gate AC791N verde | **no**: la unidad corre v3.5.100 | **CORREGIDO, PENDIENTE DE VALIDACIÓN FÍSICA** (entra en el build: core 60 674 de 60 700) |
+| 4 | Backup del FM-1 imposible | `AttributeError`, y después `rtmidi` ausente | nombre de clase equivocado; mido sin backend MIDI en este host (python-rtmidi no tiene rueda para CPython 3.15) | nombre corregido y backend WinMM (`fm1_midi.Link`) cuando mido no abre puerto | `08d7f0d4`, `81ba90cc` | `backend_name_test.py`, `chip_test` | **corre contra la unidad y se detiene en 0x12** | **PARCIALMENTE RESUELTO**: ver §7 |
+| 5 | Recuperación del FM-1 imposible | mismo `AttributeError` | idem | idem | `08d7f0d4` | idem | no probada en unidad | **CORREGIDO, PENDIENTE DE VALIDACIÓN FÍSICA** |
 | 6 | Flash bloqueada para siempre tras perder core 1 | `fl_enter` comparaba `job != done` | guardián sin `fm1_mc_on` | `fm1_mc_job_busy()` | v3.5.102 | `mc_box_test.c`, `mc_busy_test.py` | no | **RESUELTO Y DEMOSTRADO** (host) |
 | 7 | Overflow en el SVF de la voz y en el crossfade de DIST | UBSan | cotas faltantes | `clamp_sym` y cotas | v3.5.103 | UBSan estricto, `audio_quality` | no | **RESUELTO Y DEMOSTRADO** (host) |
 | 8 | Stack de UI con un frame de 3 608 B | `stack_worst.py` | ramas inlinadas fundidas | intento revertido: costaba 6 B con 2 libres y ganaba 44 B | `59af75d7` | ui_test | no | **PARCIALMENTE RESUELTO** (medido, no entra) |
@@ -44,6 +44,17 @@ Módulos: todos `ok`. Ningún tope, piso ni reserva se movió en toda la campañ
 * **FÍSICA**: 9 capturas 0x14 (Fase 1), 6 cuelgues en 12 min (Fase 3), 36 cuelgues en 70 min (Fase 6).
 * **No ejecutados**: ASan/UBSan completos, emulador/WASM, instalador, soak de horas. No se declaran.
 
+## 7. La unidad no contesta 0x12 (hecho nuevo del 2026-12-27, 17:5x)
+
+Con el backend WinMM el backup **llega a la unidad y se detiene con una negativa medida**, no con un error del host:
+
+* 0x15 responde **v3.5.100** y 0x14 responde, o sea la aplicación QG está viva y su despachador de SysEx funciona.
+* **0x12 no responde** (`nor 0x12: no answer`). Su manejador (`ota.c` `ota_qry_ident`) siempre construye respuesta, así
+  que el silencio no viene de un rechazo: la trama no llega a ese camino en este estado.
+* Consecuencia: **el flash no se puede leer por SysEx en esta unidad hoy**, y la integridad del contenido tras ~36+90
+  cuelgues **no está verificada**. No se afirma que esté sano ni dañado.
+* Lo único que queda para leerlo es un programador SPI externo (`docs/JEDEC_READ.md`), que no hay en esta máquina.
+
 ## 4. Estado de la release v3.6.0
 
 * `FELUCCA_VERSION` = `v3.6.0`, CHANGELOG y README alineados.
@@ -65,7 +76,9 @@ Módulos: todos `ok`. Ningún tope, piso ni reserva se movió en toda la campañ
 
 ## 6. Conclusión
 
-**No se declara estable el FM-1.** Con v3.5.100 se cuelga en reposo casi en cada arranque; esta campaña no
-encontró la causa y sí eliminó tres bloqueos reales del camino de diagnóstico (flash tras perder core 1, backup,
-recuperación) y midió cada intento. El siguiente paso concreto y acotado es liberar 114 B de XIP y aplicar
-`1a579ec3`; con eso la próxima captura nombra el subsistema que se detuvo.
+**No se declara estable el FM-1.** Con v3.5.100 se cuelga en reposo casi en cada arranque y la causa raíz sigue sin
+demostrar. La instrumentación que la nombra **ya entra en el build** (no 114 B: 26 B, en `emu`/`dbg`, el par que
+`stop_class()` ya decodifica) y el gate AC791N queda verde: core + unattributed 60 674 de 60 700, imagen 580 844 B
+(3 462 libres), NOINIT 15 648 (48 libres), RAMTEXT 3 744 (1 264 libres), POOL 16 052, LOWBUF 5 928. Ningún tope se
+movió. Lo que queda es **instalar un build con la instrumentación** (autorización del propietario), y el backup
+sigue bloqueado porque la unidad no contesta 0x12.
