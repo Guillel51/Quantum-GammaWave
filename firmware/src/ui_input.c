@@ -640,7 +640,11 @@ static void grid_keys(uint32_t pressed)
  * and not at all when it was held for a lock), on the roll the step being entered (its note keys held). [EDIT]
  * tapped meanwhile clears the held steps' locks (EDIT alone still clears the step, its locks with it). Not while a
  * song plays (STOP TO EDIT). A lock is a motion record (motion.c): AUTOMATION's PLAY plays it, CLEAR clears it */
-static uint64_t lock_held(void)
+/* (FASE 1/10 2026-12-27) NOT INLINED, AND THAT IS WHERE THE ui WINDOW GETS ITS BYTES. This function was copied
+ * into every caller: five sites in two files, each with the whole 27-key loop and the mask. One body and five calls
+ * cost less than five bodies -- the point of the change is the copy count, not the function. The call is five times a
+ * frame in the draw path, which the AC791N does in a few dozen cycles. */
+static __attribute__((noinline)) uint64_t lock_held(void)
 {
     const track_t *t = TSEL;
     uint32_t k, len = (uint32_t)t->p[P_SLEN], keys = fm1_in.notes & ~kb_layer;

@@ -1587,11 +1587,18 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "AMT", val, unit, a ? VAL(3u) : T_DIM, RATIO(&TP[id + 2u], a), mod_src_icon(MS_OFF));
         return;
     }
-    if (pg->graph == GR_ROLL && lock_held()) {   /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
-        uint64_t held = lock_held();
+    /* (FASE 1/10 2026-12-27) THE HELD STEPS ARE READ ONCE AND THE SCAN CANNOT RUN AWAY. This guard asked
+     * lock_held() twice: the test, and then the word it scans. That function reads `fm1_in.notes`, which the key ISR
+     * changes, so a key let go between the two calls made the second read 0 -- and the scan shifted a zero for ever:
+     * a hang in the draw path, the exact stage 5 the nine captures stop at. One read answers both questions, and the
+     * scan moves the word it tests, so it ends in at most 63 steps because the word is not zero. */
+    uint64_t held = lock_held();                 /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
+    if (pg->graph == GR_ROLL && held) {
         uint32_t st = 0;
-        while (!((held >> st) & 1u))
-            st++;                                       /* (the first step held: its values) */
+        while (!(held & 1u)) {                       /* the first step held: its values */
+            held >>= 1;
+            st++;
+        }
         for (c = 0; c < 4u; c++) {
             uint32_t id = lock_id(c);
             const param_desc_t *d;
