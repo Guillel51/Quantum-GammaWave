@@ -1124,6 +1124,15 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
             cv_pset(x + i, y + h - 1 - j, px);
             cv_pset(x + w - 1 - i, y + h - 1 - j, px);
         }
+    /* (CIERRE 2026-12-27) EL CANTO DE TODOS LOS MÓDULOS, DESDE UN SOLO SITIO. The big plates already had their rim:
+     * cv_plate_ground lights its top edge and shades its foot (FASE 1/6), and the chamfered mod_box does the same inside
+     * the cut branch (FASE 2). Everything else cv_rrect paints -- cells, chips, keycaps, list rows, meters, badges -- was
+     * left flat, so the relief stopped at the panels and the interface read as one level. One lit row inside the top and
+     * one shade inside the foot, mixed from the plate's own colour, give every module the same edge here, and the plate
+     * that already drew its rim is skipped so no pixel is painted twice. */
+    if (!(c == T_SURF && w >= 40 && h >= 16 && !cv_plate_flat) && h >= 6 && w >= 10)
+        for (i = 0; i < 2; i++)
+            cv_rect(x + r, y + i * (h - 1), w - 2 * r, 1, ux_mix(c, i ? T_BG : T_TEXT, i ? 52 : 13));
 }
 
 /* ------------------------------------------------- 4-bit alpha blit --- */
