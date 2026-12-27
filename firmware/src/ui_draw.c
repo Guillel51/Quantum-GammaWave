@@ -1595,8 +1595,10 @@ static __attribute__((noinline)) void draw_columns(void)
     uint64_t held = lock_held();                 /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
     if (pg->graph == GR_ROLL && held) {
         uint32_t st = 0;
-        while (st < 63u && !((held >> st) & 1u))
-            st++;                                       /* (the first step held: its values) */
+        while (!(held & 1u)) {                   /* the first step held; held is not zero, so this ends in <= 63 */
+            held >>= 1;
+            st++;
+        }
         for (c = 0; c < 4u; c++) {
             uint32_t id = lock_id(c);
             const param_desc_t *d;
