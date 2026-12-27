@@ -37,9 +37,6 @@
 extern uint32_t fm1_mc_ticks_host;
 #define FM1_C1_SYNC() __asm__ volatile("" ::: "memory")
 #define FM1_C1_T4() (fm1_mc_ticks_host)
-#ifndef FM1_INLINE
-#define FM1_INLINE static inline __attribute__((always_inline))
-#endif
 #else
 #include "fm1_irq.h"
 #include "fm1_guard.h"
@@ -96,11 +93,13 @@ static uint8_t fm1_mc_on;                       /* answering: core 0 may hand it
  * would allocate from is exactly what core 1 may be reading through its parts' windows: seen from a nested
  * interrupt, `job != done` is a job in flight. voice.c asks this before it touches a window or a voice and
  * keeps the note for the next block start instead (voice_defer_flush, events_block), when core 1 is idle. */
-FM1_INLINE int fm1_mc_job_busy(void) { return fm1_mc_on && fm1_mc_box.job != fm1_mc_box.done; }
-/* (FASE 2/3 2026-12-27) ALWAYS INLINE, NOT BY LUCK. The flash window (fm1_flash.h fl_enter) lives in .ram_text and
- * the build refuses a call out of RAM: at -Oz this two-line predicate was outlined into XIP (call 3729518
- * <fm1_mc_job_busy>) and the RAM rule failed the build. It is a load, a compare and a branch, so it inlines at every
- * caller (felucca.c FELUCCA_MC_BUSY and fl_enter), which is also what keeps the ISR's path short. */
+/* (FASE 2/3 2026-12-27) A MACRO, BECAUSE TWO CALLERS HAVE OPPOSITE CONSTRAINTS. The audio path (felucca.c) and the
+ * flash window (fm1_flash.h fl_enter, which lives in .ram_text, where the build refuses a call out of RAM) both ask
+ * this question. As a `static inline` the compiler outlined it at -Oz -- `call fm1_mc_job_busy` into XIP failed the
+ * RAM rule -- and as `always_inline` it grew `ui (the rest)` by 298 B (the callers that reach flash through
+ * favorites.c). Expanded where it is written it is the same two loads and a compare the window wrote by hand, plus
+ * the `fm1_mc_on` test it was missing, and no module gains code it did not already have. */
+#define fm1_mc_job_busy() (fm1_mc_on && fm1_mc_box.job != fm1_mc_box.done)
 static uint8_t fm1_mc_lost;                     /* why it stopped: 1 a wrong job, 2 a job not back, 3 a fault */
 static uint32_t fm1_mc_max_ticks;               /* the longest wait for a job (TIMER4 ticks): MENU > ABOUT */
 
