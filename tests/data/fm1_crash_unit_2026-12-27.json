@@ -1,0 +1,149 @@
+{
+  "tool": "tools/fm1_crash.py",
+  "protocol": 1,
+  "record_size": 96,
+  "fields": [
+    "magic",
+    "count",
+    "vec",
+    "pc",
+    "rets",
+    "emu",
+    "dbg",
+    "sp",
+    "psr",
+    "icfg",
+    "uptime_ms",
+    "usp",
+    "etm0",
+    "etm1",
+    "etm2",
+    "etm3",
+    "early",
+    "core",
+    "nested",
+    "stk_used",
+    "stage",
+    "page",
+    "reset",
+    "gx"
+  ],
+  "read_utc": "2026-12-27T02:29:20+00:00",
+  "source": "unit",
+  "port": "Felucca",
+  "host": "Windows-10-10.0.19044-SP0",
+  "python": "3.15.2",
+  "cmd": "0x14",
+  "nonce": "68239d33",
+  "crc": "9f2a",
+  "status": 0,
+  "status_name": "ok",
+  "identity": {
+    "error": "no 0x12 answer"
+  },
+  "reset_name": "POWER-ON",
+  "who": {
+    "class": "FAULT (CPU exception)",
+    "reason": "vec 0x00000001: a vector was taken, so this is not a hang"
+  },
+  "record": {
+    "magic": {
+      "hex": "0x43525348",
+      "dec": 1129468744
+    },
+    "count": {
+      "hex": "0x00000001",
+      "dec": 1
+    },
+    "vec": {
+      "hex": "0x00000001",
+      "dec": 1
+    },
+    "pc": {
+      "hex": "0x000005E4",
+      "dec": 1508
+    },
+    "rets": {
+      "hex": "0x02000CEC",
+      "dec": 33557740
+    },
+    "emu": {
+      "hex": "0x00000008",
+      "dec": 8
+    },
+    "dbg": {
+      "hex": "0x00080000",
+      "dec": 524288
+    },
+    "sp": {
+      "hex": "0x01C7C068",
+      "dec": 29868136
+    },
+    "psr": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "icfg": {
+      "hex": "0x33000C00",
+      "dec": 855641088
+    },
+    "uptime_ms": {
+      "hex": "0x00028336",
+      "dec": 164662
+    },
+    "usp": {
+      "hex": "0x01C799E4",
+      "dec": 29858276
+    },
+    "early": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "core": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "nested": {
+      "hex": "0x00000002",
+      "dec": 2
+    },
+    "stk_used": {
+      "hex": "0x00000438",
+      "dec": 1080
+    },
+    "stage": {
+      "hex": "0x00000005",
+      "dec": 5
+    },
+    "page": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "reset": {
+      "hex": "0x00000001",
+      "dec": 1
+    },
+    "gx": {
+      "hex": "0x00000000",
+      "dec": 0
+    },
+    "etm": [
+      {
+        "hex": "0x02059196",
+        "dec": 33919382
+      },
+      {
+        "hex": "0x02086CDA",
+        "dec": 34106586
+      },
+      {
+        "hex": "0x0205EE48",
+        "dec": 33943112
+      },
+      {
+        "hex": "0x020152D6",
+        "dec": 33641174
+      }
+    ]
+  }
+}

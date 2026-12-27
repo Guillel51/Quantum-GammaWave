@@ -98,6 +98,27 @@ def main():
     check("hang record without FULL: flagged", fm1_crash.decode(frame(bad)[0]).get("layout") is not None)
 
 
+    # (FASE 1/3 P0 2026-12-27) TODAY'S 0x14 READ, AND WHAT IT MUST SAY. The unit answered with a COMPLETE record of a
+    # CPU exception (vec 1) whose `emu` carries the hardware stack limit (bit 3) and whose etm words name the drawing
+    # path. If this file ever stops decoding -- or reads as a hang, or gains a layout warning -- the tool has drifted from
+    # the record it is supposed to read. tests/data/fm1_crash_unit_2026-12-27.json is the raw save of that read.
+    d = json.load(open(os.path.join(HERE, "data", "fm1_crash_unit_2026-12-27.json"), encoding="utf-8"))
+    flat = {k: v["dec"] for k, v in d["record"].items() if isinstance(v, dict)}
+    for i, v in enumerate(d["record"]["etm"]):
+        flat["etm%d" % i] = v["dec"]
+    r = fm1_crash.decode(frame([flat[k] for k in fm1_crash.FIELDS])[0])
+    check("2026-12-27 record: no layout warning", r.get("layout") is None, str(r.get("layout")))
+    check("2026-12-27 record: a fault, not a hang", r["record"]["vec"] == 1)
+    check("2026-12-27 record: FULL and no second fault",
+          r["record"]["nested"] & fm1_crash.CR_FULL and not r["record"]["nested"] & 1)
+    check("2026-12-27 record: the cause is the stack limit", r["record"]["emu"] & (1 << 3) != 0)
+    check("2026-12-27 record: who stopped says FAULT",
+          fm1_crash.explain(r["record"])[0] == "FAULT (CPU exception)")
+    check("2026-12-27 record: it followed a power-on",
+          fm1_crash.reset_name(r["record"]["reset"]) == "POWER-ON")
+    check("2026-12-27 record: the stack pointer is above the supervisor top",
+          r["record"]["sp"] > 0x01C7C000, "%08X" % r["record"]["sp"])
+
     # ---- WHO STOPPED: one class per witness, and no class without its evidence ----
     def cls(**kw):
         w = list(hang)
