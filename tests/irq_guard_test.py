@@ -158,7 +158,9 @@ def window_refuses_core1():
         bad("fm1_flash.h: fl_enter is gone; the XIP window cannot be checked")
         return False
     body = m.group(1)
-    job = body.find("fm1_mc_box.job != fm1_mc_box.done")
+    # (FASE 2/3 2026-12-27) the guard asks the mailbox's predicate: the raw pair stays apart for ever after a
+    # given-up core and closed the flash window until power-off. fm1_mc_job_busy() starts with fm1_mc_on.
+    job = body.find("fm1_mc_job_busy()")
     sfc = body.find("SFC_CON = 0")
     if job < 0:
         bad("fm1_flash.h: fl_enter turns XIP off without checking that core 1 is idle")

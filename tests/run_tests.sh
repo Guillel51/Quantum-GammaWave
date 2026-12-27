@@ -324,8 +324,13 @@ run "TRS MIDI parser" "$OUT/midi_uart_test"
 $CC -Ibuild/gen -Ifirmware/src -o "$OUT/flash_id_test" tests/flash_id_test.c
 run "flash identification: allowlist, two agreeing reads, 1 MiB capacity, protection -> RAM-only" "$OUT/flash_id_test"
 
-$CC -Ibuild/gen -Ifirmware/src -o "$OUT/mc_selftest_test" tests/mc_selftest_test.c
+    $CC -Ibuild/gen -Ifirmware/src -o "$OUT/mc_selftest_test" tests/mc_selftest_test.c
 run "second core: the boot self-test refuses a misread shared mailbox" "$OUT/mc_selftest_test"
+    # (FASE 2/3 2026-12-27) the mailbox's predicate, run on the host: -DFM1_MC_HOST gives the struct and
+    # fm1_mc_job_busy() without the pi32v2 registers. A given-up core (fm1_mc_on = 0, job != done for ever) must
+    # answer "not busy": fl_enter used to refuse every flash operation from then on.
+    $CC -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/mc_box_test" tests/mc_box_test.c
+run "second core: the mailbox's 'is a job in flight?' predicate, including the given-up core" "$OUT/mc_box_test"
 
 HALF=$(sed -n 's/^#define HALF_FRAMES \([0-9]*\).*/\1/p' firmware/src/core.h)
 $CC -O2 -Ibuild/gen -Ifirmware/src -DT_CDC=1 -DHALF_FRAMES=$HALF -o "$OUT/uac_test" tests/uac_test.c -lm

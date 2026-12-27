@@ -158,7 +158,14 @@ RAMFN int fl_enter(fl_saved_t *s)
      * refuses instead of trusting the caller: -6, XIP untouched, the operation fails and the caller retries later.
      * The read is the mailbox's own (hal/fm1_multicore.h, RAM, inline): no call out of this RAM function. */
 #ifdef FM1_MC_HDR
-    if (fm1_mc_box.job != fm1_mc_box.done)
+    /* (FASE 2/3 2026-12-27) THE PREDICATE, NOT THE TWO WORDS. This compared `job` against `done` and never asked
+     * `fm1_mc_on`, so it read core 1's state without knowing whether a core was listening at all. Once a job was
+     * given up (fm1_mc_wait's timeout, a refusal, a fault), core 0 holds the core and renders every part itself,
+     * and the box keeps `job != done` for the rest of the session: the window closed for good and every save, load
+     * or erase returned -6, which the caller reads as "retry later". Silent, permanent loss of flash until
+     * power-off, with no job in flight at any point. fm1_mc_job_busy() is the same question the audio path asks
+     * (felucca.c FELUCCA_MC_BUSY) and it starts with `fm1_mc_on`. */
+    if (fm1_mc_job_busy())
         return -6;
 #endif
     if (fl_cache_idle_to(1000000u)) return -3;   /* cache never drained: do not touch the SFC */

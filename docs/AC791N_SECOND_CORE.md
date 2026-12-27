@@ -35,6 +35,7 @@ it, kept in `firmware/hal/fm1_multicore.h`.
 | `fm1_mc_bar` in `.noinit` | re-enabling a core that already failed, across soft resets |
 | **Boot self-test (v1.8.7)** | a core that reaches its loop but reads or writes the shared mailbox wrong — checked *before* any audio is handed to it |
 | `REC` held at power-on | a deliberate single-core session |
+| `fm1_mc_job_busy()` in `fl_enter` (2026-12-27) | a flash operation issued while a job is in flight — and, since it starts with `fm1_mc_on`, an operation refused for ever after a given-up core |
 
 ## 3. The boot self-test (new)
 
@@ -50,6 +51,19 @@ One wrong word, a changed job number, or a job that does not return in time and 
 good: `fm1_mc_on = 0`, `fm1_mc_lost = 1` (`CORES 1 (BAD READ)` in `MENU > ABOUT`), and every part is
 rendered by core 0 from the next block. The test costs a few hundred microseconds at boot and runs
 outside the ISR.
+
+## 3bis. The flash window asked the wrong question (fixed 2026-12-27)
+
+`fl_enter` refused with `-6` while `job != done`, without asking `fm1_mc_on`. After a job was given up
+(`fm1_mc_wait`'s timeout, a refusal, a fault) core 0 holds the core and renders every part itself, the
+box keeps `job != done` for the rest of the session, and that guard therefore closed the flash window for
+good: every save, load and erase returned `-6`, which the caller reads as "retry later". Silent, permanent
+loss of flash until power-off, with no job in flight at any point.
+
+`fl_enter` now asks `fm1_mc_job_busy()` — the same predicate the audio path uses (`felucca.c`
+`FELUCCA_MC_BUSY`) — which begins with `fm1_mc_on`. Measured on the host: `tests/mc_box_test.c` runs the
+predicate over the three states (idle, job in flight, given-up core) and `tests/mc_busy_test.py` refuses
+the pair-only guard, including a self-check with that defective sample. No physical unit was involved.
 
 ## 4. Fallback semantics (unchanged, now reachable earlier)
 

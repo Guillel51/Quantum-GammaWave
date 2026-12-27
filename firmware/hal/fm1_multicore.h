@@ -26,14 +26,26 @@
 #pragma once
 #define FM1_MC_HDR 1         /* (v3.5.12) hal/fm1_flash.h knows the mailbox exists (fl_enter refuses while a job runs) */
 #include <stdint.h>
+#include "fm1_mc_selftest.h"
+#ifdef FM1_MC_HOST
+/* (FASE 2/3 2026-12-27) THE MAILBOX'S WORDS AND ITS ONE PREDICATE, ON A HOST. hal/fm1_irq.h is pi32v2 assembly
+ * (`cnum`) and this header writes registers, so neither compiles on x86 and the protocol had no executable test:
+ * the checks were source-text (tests/mc_busy_test.py, mc_wait_bound_test.py). With FM1_MC_HOST the test supplies
+ * the clock and the sync and gets the struct, `fm1_mc_on` and fm1_mc_job_busy() -- the exact predicate the audio
+ * path (felucca.c FELUCCA_MC_BUSY) and the flash window (fm1_flash.h fl_enter) ask. No byte of the image: the
+ * branch is a build of the test, not of the firmware. */
+extern uint32_t fm1_mc_ticks_host;
+#define FM1_C1_SYNC() __asm__ volatile("" ::: "memory")
+#define FM1_C1_T4() (fm1_mc_ticks_host)
+#else
 #include "fm1_irq.h"
 #include "fm1_guard.h"
-#include "fm1_mc_selftest.h"
 #include "fm1_cc.h"
 
 #define FM1_C1_CON (*(volatile uint32_t *)0x1EEE004u)
 #define FM1_C1_SYNC() FM1_CSYNC()
 #define FM1_C1_T4() (*(volatile uint32_t *)0x10804u)            /* TIMER4, 24 MHz */
+#endif
 #define FM1_C1_CHECK(fn, arg, job) ((uint32_t)(uintptr_t)(fn) ^ (arg) ^ (job) * 0x9E3779B1u)
 
 /* (FASE 2/3 2026-12-25) A STOPPED TIMER4 MUST NOT HANG THE AUDIO ISR.
@@ -85,6 +97,7 @@ static inline int fm1_mc_job_busy(void) { return fm1_mc_on && fm1_mc_box.job != 
 static uint8_t fm1_mc_lost;                     /* why it stopped: 1 a wrong job, 2 a job not back, 3 a fault */
 static uint32_t fm1_mc_max_ticks;               /* the longest wait for a job (TIMER4 ticks): MENU > ABOUT */
 
+#ifndef FM1_MC_HOST                    /* the test stops at the predicate: no registers, no entry, no waits */
 /* carried across soft resets (a crash, the watchdog, an update), gone at power-off */
 #define FM1_MC_BAR_MAGIC 0x3152414Au            /* "JAR1" */
 typedef struct { uint32_t magic, barred; } fm1_mc_bar_t;
@@ -252,3 +265,4 @@ static inline int fm1_mc_wait(void)
         fm1_mc_max_ticks = w;
     return 0;
 }
+#endif                                  /* FM1_MC_HOST */
