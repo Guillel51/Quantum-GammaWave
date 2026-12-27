@@ -47,8 +47,18 @@ int main(int argc, char **argv)
     printf("%-10s %12.3f %12s\n", "(silent)", silent * 1e6, "-");
     for (e = 0; e < NENGINES; e++) {
         double best = 1e9;
+        /* (FASE 8/10 2026-12-27) THE SWITCH COMES FIRST, WITH NO VOICE SOUNDING. A track that is playing a
+         * note takes its engine change when the voice is gone (voice.c, the deferred engine), so switching
+         * here after the last engine's eight keys left the first blocks of this run on the OLD engine -- and
+         * LOFI then measured the same as ANALOG to the microsecond, which is how the mistake was seen. */
+        web_keys(0);
+        web_render(8192);
         if (!web_test_engine(e))
             continue;                            /* retired or not selectable: nothing to measure */
+        ui.force = 0;                             /* (FASE 8/10) the hook forces a full redraw
+                                                   * once; left on, every timed block drew the
+                                                   * whole screen and the number was a UI cost */
+        web_render(32);
         for (r = 0; r < 3u; r++) {
             double t0, t1;
             web_keys(0);
@@ -60,7 +70,10 @@ int main(int argc, char **argv)
             t1 = cpu_s();
             if ((t1 - t0) / (double)blocks < best) best = (t1 - t0) / (double)blocks;
         }
-        printf("%-10s %12.3f %12.3f\n", ENGINES[e]->name, best * 1e6, best * 1e6 - silent * 1e6);
+        printf("%-10s %12.3f %12.3f", ENGINES[e]->name, best * 1e6, best * 1e6 - silent * 1e6);
+        if (trk[0].engine != e)                      /* the number above must be THIS engine's */
+            printf("   !! in use: %s", ENGINES[trk[0].engine]->name);
+        printf("\n");
         n++;
     }
     web_keys(0);
