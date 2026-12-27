@@ -137,7 +137,6 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 {
     if (!w || !h)
         return;
-    fm1_draw_step = DRAW_FRAME_WIRE;              /* (FASE 3/10) the pixels are going to the panel now */
     lcd_window(x, y, x + w - 1u, y + h - 1u);
     lcd_data(px, w * h * 2u);
 }

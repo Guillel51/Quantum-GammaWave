@@ -431,8 +431,8 @@ static void fm1_main(void)
                                                              * boot's own counter and starts at 0 so the audio
                                                              * supervisor stays out of the bring-up */
             h->stk_used = fm1_top_stack_used();             /* (FASE 9) the hang's recorded stack high-water */
-            h->icfg |= (pe << 16);                  /* (FASE 1/3 P0) plus the replaced record's EMU; the low byte is
-                                                     * the wire's count from the block just above (FASE 3/10) */
+            h->icfg = ((uint32_t)(fm1_boot.wdt_con & 255u) << 8) | (pe << 16);   /* (FASE 1/3 P0) plus the replaced
+                                                               * record's EMU, below the wdt byte's neighbours */
             h->early = pv;                          /* (FASE 1/3 P0) what the WATCHDOG does not spend, with what the
                                                      * record it replaces left there: its VEC, its DBG and its EMU */
             h->gx = pd;
@@ -442,13 +442,7 @@ static void fm1_main(void)
             h->etm[0] = felucca_dbg.loop_ms;                /* the heartbeat is still the last iteration's value */
             h->etm[1] = felucca_dbg.loop_halves;
             h->etm[2] = felucca_dbg.halves;                 /* nothing has rendered since the reset: audio at the reset */
-            /* (FASE 3/10) THE DRAW MILESTONE, IN THE WORD NO HANG USES FULLY. etm[3] carried one bit (in_audio);
-             * the DRAW milestone goes above it, so a decoder that masks bit 0 reads the same answer it did. The
-             * wire's counter (`fm1_dma_n`) is NOT here: its "after the loop" delta needs a per-frame snapshot and
-             * that store cost +342 B of `core + unattributed`, which had 10 B (build of 4f2e909a). The milestone
-             * fits; the wire's delta waits for bytes that do not exist. */
-            h->etm[3] = felucca_dbg.prev_in_audio | ((fm1_draw_step & 7u) << 1);
-            h->icfg = (uint32_t)(fm1_boot.wdt_con & 255u) << 8;
+            h->etm[3] = felucca_dbg.prev_in_audio;
             /* (FASE 7/7 2026-12-27) THE TWO WITNESSES A HANG LEAVES, IN THE TWO WORDS IT NEVER USED. A hang takes no
              * CPU exception, so `emu` and `dbg` reached the record as zero and the nine photos of 2026-12-24 through
              * 26 could not say whether the millisecond clock and core 1 had outlived the loop. They say it now: `emu`

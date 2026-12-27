@@ -33,11 +33,6 @@ struct felucca_dbg {
      * on with it (a stall inside the loop) or the clock was already dead when the loop stopped (the timer, not the
      * loop). One store per frame, one word of .noinit. */
     uint32_t loop_t5;                          /* felucca_dbg.timer_irqs as the loop last saw it */
-    /* (FASE 3/10 2026-12-27) WHERE DRAW WAS WHEN THE PROGRAM STOPPED PROGRESSING.
-     * `stage 5 DRAW` named the whole frame: the page, its graph, the framebuffer and the wire. The nine captures of
-     * v3.5.100 all read 5, so the step inside it was unknown. `draw_step` is written by the drawing code itself at
-     * six milestones (ui_draw.c, lcd_blit), so a hang record names the last one reached: the page chosen, the
-     * dispatcher, a renderer, a graph, the framebuffer, the blit. One store per milestone, one word of .noinit. */
     uint32_t prev_in_audio;                    /* the only field cleared early, so the one an extra copy needs */
 } felucca_dbg __attribute__((section(".noinit")));
 /* (FASE 7/7 2026-12-27) WHETHER CORE 1 WAS STILL ALIVE WHEN THE LOOP STOPPED. fm1_c1_main spins on the mailbox and

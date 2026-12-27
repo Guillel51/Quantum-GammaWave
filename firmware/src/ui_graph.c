@@ -6841,7 +6841,6 @@ static __attribute__((noinline)) void draw_graph(void)
                  * about which drawing was running: this is the id the table matched, the height it was given
                  * and the strip mode, stored where the branch happens and read by fm1_fault_tail(). */
                 fm1_dbg_gx_set(cr_gx_pack((uint32_t)GR_TAB[k].gr, (uint32_t)graph_ht, (uint32_t)large_kind()));
-                fm1_draw_step = DRAW_FRAME_GRAPH;    /* (FASE 3/10) which drawing ran when a hang landed here */
                 GR_TAB[k].fn(t, c);
                 goto gr_done;
             }

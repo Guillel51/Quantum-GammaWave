@@ -922,8 +922,6 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "PROJ CACHE SIM: reads per session, pinned slot, dirty slot never lost" "$OUT/proj_cache"
     # (FASE 1/10 2026-12-27) THE STOP CLASS, FROM THE FIRMWARE'S OWN RULE: the four answers, the 64-half threshold,
     # the wraparound of the halves counter, NOT DETERMINED for a record without witnesses and AFTER FAULT.
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/hang_draw" tests/hang_draw_test.c -lm
-    run "hang record: the DRAW milestone and the wire's count, and a fault record that answers neither" "$OUT/hang_draw"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class" tests/diag_class_test.c -lm
     run "DIAG CLASS: AUDIO DEAD, LOOP SPIN, CORE 1 ONLY, CPU GONE, NOT DETERMINED and AFTER FAULT" \
         "$OUT/diag_class"
