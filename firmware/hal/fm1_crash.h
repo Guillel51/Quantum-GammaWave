@@ -96,11 +96,6 @@ fm1_crash_t fm1_crash __attribute__((section(".noinit")));
  * four-byte .noinit word declared here is visible to every writer, which is the whole point of this header. It
  * survives the reset like the record, and main.c copies it into the hang record's etm[3]. */
 uint32_t fm1_draw_step __attribute__((section(".noinit")));
-/* (FASE 3/10) THE SAME ARGUMENT FOR THE WIRE'S COUNTER, AND THE BUILD THAT TAUGHT IT. It was defined in lcd.c, and the
- * emulator build replaces lcd.c with its own: main.c then read an identifier no translation unit of that build
- * declared (web/emu, run of 49362256: "use of undeclared identifier 'fm1_dma_n'"). Here both live where every build
- * that reads the record already includes it. lcd.c only increments it. */
-uint32_t fm1_dma_n __attribute__((section(".noinit")));
 /* (v3.5.11) THE LOG WAS A COPY OF THE RECORD. With FM1_CRASH_LOG at 1 it held fm1_crash itself, once: 88 B of
  * .noinit that the window cannot grow to hold, spent on a duplicate. The name stays an alias, so the console's
  * loop and the WDT boot path read the same bytes and nothing else changes; the freed 88 B pay for the graph

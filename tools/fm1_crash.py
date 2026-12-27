@@ -113,9 +113,8 @@ CR_HANG_AUDIO_TOGETHER = 64       # firmware/src/crash_info.h: under this many h
 # Bit 0 is still "the reset was found inside the audio ISR"; bits 1-3 are the DRAW milestone the frame last reached
 # (hal/fm1_crash.h DRAW_FRAME_*) and bits 4-31 are zero. A decoder that tests the whole word -- as this one did --
 # read a milestone of 5 as 10 and answered "inside the audio ISR" for a frame that was merely mid page, so the mask
-# below is not cosmetic: it is what keeps an old answer true. icfg's low byte is the SPI blocks the wire completed
-# after the loop's last heartbeat (0 = the panel stopped with the loop); a FAULT record packs icfg with cr_pack()
-# and keeps its branch trace in etm, so neither field is read off a fault.
+# below is not cosmetic: it is what keeps an old answer true. A FAULT record keeps its branch trace in etm and packs
+# icfg with cr_pack(), so the milestone is read off a hang record only.
 CR_DRAW_STEPS = {0: "NONE", 1: "ENTRY", 2: "PAGE", 3: "RENDERER", 4: "GRAPH", 5: "FRAMEBUF",
                  6: "WIRE", 7: "DONE"}
 
@@ -124,10 +123,9 @@ def hang_draw(rec):
     if rec["vec"] != 0xFFFFFFFF:
         return None
     step = (rec["etm"][3] >> 1) & 7
-    wire = rec["icfg"] & 0xFF
-    return (CR_DRAW_STEPS[step], wire,
-            "DRAW stopped at %s (milestone %d), and the panel's wire completed %d block(s) after the loop's last "
-            "heartbeat" % (CR_DRAW_STEPS[step], step, wire))
+    return (CR_DRAW_STEPS[step],
+            "DRAW stopped at %s (milestone %d): the numbers below it in the frame finished"
+            % (CR_DRAW_STEPS[step], step))
 
 def explain(rec):
     """(name, detail) for WHO stopped, from the words the record already carries.
@@ -248,8 +246,8 @@ def print_record(r, out):
         if out.get("stop_class"):
             print("  %s" % out["stop_class"]["class"])
             print("               %s" % out["stop_class"]["reason"])
-        if hang_draw(rec):                                  # (FASE 3/10) the DRAW milestone and the wire
-            print("  %s" % hang_draw(rec)[2])
+        if hang_draw(rec):                                  # (FASE 3/10) the DRAW milestone
+            print("  %s" % hang_draw(rec)[1])
     if out.get("layout_warning"):
         print("LAYOUT: " + out["layout_warning"])
         print("        the words above are the bytes the unit sent; do not read them as fields of this firmware's")

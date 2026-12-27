@@ -38,7 +38,6 @@ struct felucca_dbg {
      * v3.5.100 all read 5, so the step inside it was unknown. `draw_step` is written by the drawing code itself at
      * six milestones (ui_draw.c, lcd_blit), so a hang record names the last one reached: the page chosen, the
      * dispatcher, a renderer, a graph, the framebuffer, the blit. One store per milestone, one word of .noinit. */
-    uint32_t loop_dma;                         /* fm1_dma_n as the loop last saw it (block progress after a hang) */
     uint32_t prev_in_audio;                    /* the only field cleared early, so the one an extra copy needs */
 } felucca_dbg __attribute__((section(".noinit")));
 /* (FASE 7/7 2026-12-27) WHETHER CORE 1 WAS STILL ALIVE WHEN THE LOOP STOPPED. fm1_c1_main spins on the mailbox and

@@ -2363,7 +2363,6 @@ static void ui_draw_page(uint32_t counting);
 static void ui_draw(void)
 {
     static uint8_t counting;
-    fm1_draw_step = DRAW_FRAME_ENTRY;             /* (FASE 3/10) the frame started */
     style_apply();
     {   /* (this round) A SKIN CHANGE REPAINTS EVERY BAND, NOT ONLY THE PANEL'S ROWS. palette_set() already
          * forgets the rows the panel holds, but a band whose own signature did not include the palette could
@@ -2415,13 +2414,11 @@ static void ui_draw(void)
     ui_draw_page(counting);
     ui.sel_only = 0;                                    /* (v1.5.5) the flag is about this redraw only */
     scr_shown();
-    fm1_draw_step = DRAW_FRAME_DONE;              /* (FASE 3/10) every band of the frame went out */
 }
 static uint16_t master_drawn_q12 = 0xFFFFu;   /* (v3.4.10) the level the last drawn frame saw */
 static void ui_draw_page(uint32_t counting)
 {
     static uint8_t menu_was;                           /* (closing the menu: the page under it was not drawn) */
-    fm1_draw_step = DRAW_FRAME_PAGE;              /* (FASE 3/10) the page was chosen and is being drawn */
     /* (3.1.5) A PAGE CHANGE REPAINTS THE BANDS. The header, the cards and the footer are caches: they draw only
      * when their signature changes, and when another page had cleared those rows -- or when a pop-up consumed
      * ui.force before them -- the strip stayed blank until the BPM, the battery or a knob happened to move.

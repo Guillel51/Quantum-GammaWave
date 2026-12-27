@@ -227,12 +227,6 @@ static const char *cr_draw_step_name(uint32_t s)
     default: return "NONE";
     }
 }
-static uint32_t cr_hang_dma_after(const fm1_crash_t *c)
-{
-    if (c->vec != 0xFFFFFFFFu)
-        return 0u;
-    return c->icfg & 255u;
-}
 
 /* A hang whose predecessor left a vector did not come from nothing: the run before it died taking a fault, and its PC
  * is fm1_cr_prev[1]. `early` carries that predecessor's VEC in a hang record (main.c packs it before the memset), so

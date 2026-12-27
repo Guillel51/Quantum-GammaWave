@@ -51,20 +51,15 @@ int main(void)
           !strcmp(cr_draw_step_name(0u), "NONE") &&
           !strcmp(cr_draw_step_name(7u), "DONE"));
 
-    /* the wire's count, with its neighbours in icfg untouched */
-    c.icfg = ((uint32_t)7u << 8) | 42u | ((uint32_t)9u << 16);
-    check("the wire's count reads from icfg's low byte", cr_hang_dma_after(&c) == 42u);
-    c.icfg = 255u | ((uint32_t)7u << 8);
-    check("a clamped count reads 255", cr_hang_dma_after(&c) == 255u);
-    c.icfg = 0u;
-    check("zero means the wire stopped with the loop", cr_hang_dma_after(&c) == 0u);
+    /* the milestone does not disturb the rest of the record: icfg keeps wdt_con where it was */
+    c.icfg = ((uint32_t)7u << 8) | ((uint32_t)9u << 16);
+    check("icfg keeps wdt_con in bits 8-15", ((c.icfg >> 8) & 255u) == 7u);
 
     /* a FAULT record has no milestone and no wire count: its words are the trace and cr_pack() */
     c.vec = 1u;
     c.etm[3] = 0x02001000u;
     c.icfg = cr_pack(3u, 2u, 5u, 0u, 40u, 0u);
     check("a fault record answers NONE, not a milestone", cr_hang_draw_step(&c) == DRAW_FRAME_NONE);
-    check("a fault record answers 0 for the wire", cr_hang_dma_after(&c) == 0u);
     check("and its icfg keeps cr_pack's lost-halves field", cr_ic_lost(c.icfg) == 0u);
 
     /* the record's width is the protocol: 0x14 sends 96 bytes and this test builds the same type */
