@@ -135,6 +135,8 @@ static uint32_t cr_usp_sup(const fm1_crash_t *c) { return (c->nested & FM1_CR_US
  * lived before FASE 10 moved them -- and the page pays one call instead of four tests and five constants. The page ends
  * smaller than it was before the feature, and the answer does not change: 2ND, PART, SP! and SP^ mean what they did. */
 const char *fm1_crash_flag_text(uint32_t nested);
+/* (FASE 4/7 2026-12-27) the hang's four free words, packed in ui_dxb_crash.c: values in, no globals touched */
+void fm1_cr_hang_words(fm1_crash_t *h, uint32_t t5_after, uint32_t c1_beat, uint32_t pvpc, uint32_t pvret);
 /* 1 = draw the record's page on this boot. `seen` is the record count the last boot consumed (main.c crash_seen);
  * `rounds` is how many pages this boot loop has already drawn. A watchdog reset is not here: its record carries
  * vec 0xFFFFFFFF and the boot's hang path shows it, so this answers for a CPU exception only. */
@@ -174,6 +176,25 @@ static uint32_t cr_hang_audio_after(uint32_t loop_halves, uint32_t reset_halves)
 static int cr_hang_audio_kept(uint32_t loop_halves, uint32_t reset_halves)
 {
     return cr_hang_audio_after(loop_halves, reset_halves) >= CR_HANG_AUDIO_TOGETHER;
+}
+
+/* (FASE 4/7 2026-12-27) WHAT STOPPED, from three counters that come from three different places. Every capture of
+ * v3.5.100 read the same words -- WATCHDOG, no vector, DRAW, audio stopped with the loop -- and the record could not
+ * say whether the CPU had stopped executing, whether the 10 kHz tick kept firing over a spinning loop, or whether only
+ * the sound had died. t5_after is `timer_irqs` minus `loop_t5` (both kept already), halves_after is the existing
+ * cr_hang_audio_after, and c1_beat is core 1's own count. Pure arithmetic, no MMIO: tests/diag_class_test.c drives
+ * every branch on a host and the value travels in the hang record's emu/dbg, which a hang never wrote. */
+#define CR_STOP_UNKNOWN    0u
+#define CR_STOP_CPU_GONE   1u       /* the tick stopped with the loop: no ISR of any kind ran (CPU gone / halted) */
+#define CR_STOP_LOOP_SPIN  2u       /* the tick kept firing, the audio did not: the loop is spinning */
+#define CR_STOP_AUDIO_DEAD 3u       /* the tick and the loop went on, the sound did not */
+#define CR_STOP_CORE1_ONLY 4u       /* nothing on core 0 answered, core 1's own count moved */
+#define CR_STOP_AFTER_FAULT 0x80u   /* the record this one replaced was a CPU exception, vec 1 */
+static uint32_t cr_stop_class(uint32_t t5_after, uint32_t c1_beat, uint32_t halves_after, uint32_t prev_vec)
+{
+    uint32_t k = t5_after ? (halves_after >= CR_HANG_AUDIO_TOGETHER ? CR_STOP_AUDIO_DEAD : CR_STOP_LOOP_SPIN)
+                          : (c1_beat ? CR_STOP_CORE1_ONLY : CR_STOP_CPU_GONE);
+    return (prev_vec == 1u) ? (k | CR_STOP_AFTER_FAULT) : k;
 }
 
 /* (v3.5.18) WHICH STEP OF THE IDLE LOOP. main.c writes the code before each step; the numbers used to be 1, 2 and

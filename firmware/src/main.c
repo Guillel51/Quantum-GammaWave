@@ -410,11 +410,13 @@ static void fm1_main(void)
              * WATCHDOG record, which is what separates "the fault's tail could not run with the interrupts off"
              * from "the exception was never recovered" (docs/INCIDENTE_V3595_2026-12-27.md, punto 6). Read before
              * the memset, like the pair above: the only ordering this block needs. */
-            uint32_t pv = 0u, pd = 0u, pe = 0u;
+            uint32_t pv = 0u, pd = 0u, pe = 0u, pvpc = 0u, pvret = 0u;
             if (ok) {
                 pv = fm1_crash.vec;
                 pd = fm1_crash.dbg;
                 pe = fm1_crash.emu & 255u;
+                pvpc = fm1_crash.pc;           /* (FASE 4/7) the previous incident's context, read before the memset */
+                pvret = fm1_crash.rets;
             }
             memset(h, 0, sizeof *h);
             h->magic = FM1_CRASH_MAGIC;
@@ -435,6 +437,11 @@ static void fm1_main(void)
             h->early = pv;                          /* (FASE 1/3 P0) what the WATCHDOG does not spend, with what the
                                                      * record it replaces left there: its VEC, its DBG and its EMU */
             h->gx = pd;
+            /* (FASE 4/7 2026-12-27) WHAT STOPPED, in the record's four words a hang leaves empty. The pack lives in
+             * ui_dxb_crash.c because this module is at its cap; the values are passed in, so that file needs no
+             * access to `felucca_dbg` or to core 1's counter. emu = TIMER5 ticks after the loop's last pass (0: the
+             * tick stopped with it), dbg = core 1's own beat, psr/rets = the previous incident's pc and ret. */
+            fm1_cr_hang_words(h, felucca_dbg.timer_irqs - felucca_dbg.loop_t5, fm1_c1_beat, pvpc, pvret);
             /* (v3.5.18) WHO STOPPED, IN THE RECORD'S OWN FOUR WORDS. A hang writes no branch trace, so etm[0..3]
              * carried nothing: the loop's last uptime, the audio halves it had then, the halves found at the reset and
              * whether the reset came from inside the audio ISR go there instead. */
@@ -635,6 +642,7 @@ static void fm1_main(void)
          * question a hang leaves open: the loop stopped at this uptime, with this many audio halves rendered. */
         felucca_dbg.loop_ms = m;
         felucca_dbg.loop_halves = felucca_dbg.halves;
+        felucca_dbg.loop_t5 = felucca_dbg.timer_irqs;     /* (FASE 4/7) the tick count of this iteration */
         fx_rev_service();                      /* (this round) a reverb model change's clear: here, off the ISR */
         /* (FASE 5/10 2026-12-25) A FROZEN MILLISECOND CLOCK MUST NOT BE FED FOREVER.
          * The wait at the bottom of this loop breaks at its ceiling and writes stage 10 (STALL) when `fm1_ms` did not

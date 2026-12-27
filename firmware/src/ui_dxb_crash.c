@@ -94,6 +94,18 @@ static void crl(char *b)
  * for a function called from this file alone. A writer goes with its reader. Same words, same order, no new bytes:
  * 2ND = a second fault kept the first record, PART = the capture did not finish, SP^ = the fault arrived on the
  * supervisor stack (an ISR, or a fault inside the handler), SP! = the pointer was in neither stack. */
+/* (FASE 4/7 2026-12-27) THE HANG RECORD'S FOUR FREE WORDS, STORED WHERE THERE IS ROOM. main.c's watchdog block is at
+ * `core + unattributed`'s cap (60 828 of 60 700 with these stores inline), and this file's module carries 868 B of
+ * declared headroom. The values arrive as arguments, so nothing here reads `felucca_dbg` or core 1's counter -- the
+ * host build of this file has neither. A hang record never wrote `emu`, `dbg`, `psr` or `rets`, so no fault record's
+ * meaning moves, the record stays 96 B and 0x14 does not change. */
+void fm1_cr_hang_words(fm1_crash_t *h, uint32_t t5_after, uint32_t c1_beat, uint32_t pvpc, uint32_t pvret)
+{
+    h->emu = t5_after;                  /* TIMER5 ticks that ran after the loop's last iteration */
+    h->dbg = c1_beat;                   /* core 1's own count */
+    h->psr = pvpc;                      /* the previous incident's pc ... */
+    h->rets = pvpc ? pvret : 0u;        /* ... and its return address */
+}
 const char *fm1_crash_flag_text(uint32_t nested)
 {
     if (nested & FM1_CR_USP_SUP)

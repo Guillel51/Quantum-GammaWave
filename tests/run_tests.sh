@@ -441,6 +441,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     fi
     $CC -O1 -w -Ibuild/gen -o "$OUT/settings_test" tests/settings_test.c
     run "settings: PER1..PER4 migration, palette ids and preference preservation" "$OUT/settings_test"
+    # (FASE 4/7 2026-12-27) THE STOP CLASSES OF A HANG, on a host: TIMER5 ticks after the loop, core 1's own beat,
+    # the audio's halves and the previous vector, one case per scenario the instrumentation claims to separate.
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class_test" tests/diag_class_test.c
+    run "diag class: CPU gone / loop spin / audio dead / core 1 only / after a fault" "$OUT/diag_class_test"
     # (3.3.40) THROUGH posix_test: ui_test runs the firmware in forked children (scr_session_fork, the two cores
     # of the second test) and calls pipe/fork/waitpid unguarded, so on a host without <sys/wait.h> it used to stop
     # the run at "call to undeclared function 'pipe'" -- six compile errors and no UI checks at all. The helper
