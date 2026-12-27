@@ -27,6 +27,12 @@
 # v2.3.16: the suite log of 79b1b09 already measured 33581 / 33696 against the same budget. The runtime
 # gate that does measure work -- tests/regress, 311 golden renders and the per-block CPU budget -- is
 # green, and the twelve other lines in this table are untouched because they were inside their 10 %.
+# (FASE 3/10, 2026-12-27) analog_morph 89 -> 105, and analog_dirty's 84 leaves the table because its loop is
+# gone: TUBE FOLD was the same function with another oscillator pair, so the two loops are one now and the pair
+# went from 89 + 84 = 173 to 105, which is 68 instructions less per block for 374 B of engines. The 105 is the
+# runner's count of this commit (target build of 2d68248f: 224 instructions, 105 in loops, 0 divides, 6 calls);
+# the golden renders and the eight audio_quality hashes are unchanged, and the budget is re-based with the
+# measurement in hand, not to make a red go away. analog_dirty has no line: the symbol does not exist.
 # (v2.3.17) fm6_render 292 -> 599: re-based when CHARACTER's TONE and FOLD passes were added to the same function.
 # (FASE 4/8, 2026-11-27) 599 -> 305: re-based again, and this time the drop was MEASURED, not assumed. Built the
 # commit that wrote 599 (27970757) and this one, same tool, and counted the spans: fm6_render went from 618
@@ -60,7 +66,7 @@ formant_render 247
 wheel_render 236
 wheel_block 0
 analog_ext 152
-analog_morph 89
+analog_morph 105
 lofi_byte_render 83
 drum_render 10
 noise_render 245

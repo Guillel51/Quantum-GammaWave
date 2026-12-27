@@ -78,6 +78,11 @@ baseline de 27 408 y así se declara ahora (antes decía 860, que era el número
 piso ni reserva se movió. `tests/target_budget.txt` pierde la línea de `analog_dirty` (el símbolo ya no existe) y
 `analog_morph` sigue en 89 con la rama nueva dentro del +10 %.
 
+El precio, medido con el mismo instrumento: `analog_morph` pasa de 89 a 105 instrucciones en bucle (la rama que elige
+la pareja de osciladores) y la línea de `analog_dirty` (84) desaparece con su símbolo, así que el par **baja de 173 a
+105 por bloque**. `tests/target_budget.txt` se re-basa con ese número del runner, con la razón escrita al lado; los
+renders dorados y los ocho hashes no se movieron.
+
 Host: la tabla de `audio_quality` es idéntica byte a byte a la de `main` (ocho escenas, mismos hashes), y `stress_live`
 con UBSan estricto (`-fsanitize=undefined,bounds -fno-sanitize-recover=all`) pasa entero, cero sitios. El binario host
 baja 1 024 B con los arreglos de UB dentro, que es la prueba de que el compilador no duplicó el bucle.
