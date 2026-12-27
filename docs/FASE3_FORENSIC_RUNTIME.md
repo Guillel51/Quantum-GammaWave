@@ -7,6 +7,20 @@ marcas. Ese `5` nombra el frame entero: la página, su grafo, el framebuffer y e
 completa, se midió en el build de destino, y **no entra**: cada pieza cuesta más bytes de los que las ventanas
 tienen. Abajo están los números, no las intenciones.
 
+## 0. El cuelgue del roll: arreglado en v3.6.2, con coste cero
+
+`ui_draw.c` preguntaba `lock_held()` dos veces: en el `if` y otra vez para la palabra que recorre. `lock_held()` lee
+las teclas y el estado de la página en cada llamada, así que una tecla soltada entre las dos devuelve cero y el
+recorrido `while (!((held >> st) & 1u)) st++;` desplaza una palabra en cero para siempre: sin salida, sin otro
+síntoma, `stage 5 DRAW`. Es el único cuelgue que este árbol pudo reproducir desde el código.
+
+El arreglo toma el valor **una sola vez**, en la prueba (`&& (held = lock_held()) != 0u`), así que no puede llegar
+cero al recorrido y el primer bit encendido de una palabra distinta de cero siempre está por debajo de 64. Es
+**una llamada menos** que antes: no hizo falta el guard de 32 B que se había medido.
+
+**Medido, build AC791N de `c0cdc95c`:** imagen XIP **580 844 B de 584 306 (3 462 libres)**, el mismo número que
+v3.6.0: el arreglo no cuesta bytes. Host: `ui_test` completo, `ui: all passed`.
+
 ## 1. Lo que se implementó y se midió
 
 ### 1.1 Hitos de DRAW
