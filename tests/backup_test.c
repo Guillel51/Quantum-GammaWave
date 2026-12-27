@@ -78,7 +78,7 @@ static void reset(void)
     memset(trk, 0, sizeof trk);
     memset(&chain, 0, sizeof chain);
     chain_defaults(&chain_config);
-    proj_cache_reset();
+    memset(proj_slot, 0, sizeof proj_slot);
     memset(up_bank, 0, sizeof up_bank);
     memset(&persist_saved, 0, sizeof persist_saved);
     memset(&settings, 0, sizeof settings);
@@ -282,7 +282,7 @@ int main(void)
     proj_pack(&st, &proj_scratch);
     bad += check("a FUN9 project restores into slot 3 (flash and RAM)",
                  put_all(4, &st, sizeof st, st_crc32(&st, sizeof st)) == 0 && project_used(2) &&
-                 !memcmp(&(*proj_slot_at(2)), &st, sizeof st) && st_load(OBJ_PROJECT0 + 2, &proj_wire, sizeof proj_wire) == (int)sizeof st);
+                 !memcmp(&proj_slot[2], &st, sizeof st) && st_load(OBJ_PROJECT0 + 2, &proj_wire, sizeof proj_wire) == (int)sizeof st);
     {   /* (JIANT) the songs: a section of song 3 (id 40 + 4 * 2 + 1) into its flash object, read back by LIST / GET; the
          * current song's (song 1) from RAM; the song index (id 10) with a scene, the song playing kept */
         uint32_t len = 0, crc = 0;
@@ -325,8 +325,8 @@ int main(void)
         sum = proj_hash(v8, 3580u);
         memcpy(v8 + 3580u, &sum, 4);
         bad += check("a FUN8 project (1.0.x) restores as FUN9 into slot 2, E0 at P_E0, lane levels 100 %",
-                     put_all(3, v8, sizeof v8, st_crc32(v8, sizeof v8)) == 0 && ((uint32_t *)(*proj_slot_at(1)).raw)[0] == PROJ_MAGIC &&
-                     proj_import(&proj_scratch, &(*proj_slot_at(1)), sizeof st) && proj_scratch.t[2].p[P_E0] == 2 &&
+                     put_all(3, v8, sizeof v8, st_crc32(v8, sizeof v8)) == 0 && ((uint32_t *)proj_slot[1].raw)[0] == PROJ_MAGIC &&
+                     proj_import(&proj_scratch, &proj_slot[1], sizeof st) && proj_scratch.t[2].p[P_E0] == 2 &&
                      proj_scratch.t[2].p[P_LN3] == 127 && proj_scratch.t[1].step[3].note[0] == 64u);
     }
     memset(&v6, 0, sizeof v6);                           /* FUN6: 69 parameters, steps out of range */
@@ -341,8 +341,8 @@ int main(void)
     chain_defaults(&v6.chain);
     v6.sum = proj_hash(&v6, sizeof v6 - 4u);
     bad += check("a FUN6 project restores as FUN9, bounded, its E0 at P_E0",
-                 put_all(5, &v6, sizeof v6, st_crc32(&v6, sizeof v6)) == 0 && ((uint32_t *)(*proj_slot_at(3)).raw)[0] == PROJ_MAGIC &&
-                 proj_import(&proj_scratch, &(*proj_slot_at(3)), sizeof st) && proj_scratch.t[0].step[0].n == 4u &&
+                 put_all(5, &v6, sizeof v6, st_crc32(&v6, sizeof v6)) == 0 && ((uint32_t *)proj_slot[3].raw)[0] == PROJ_MAGIC &&
+                 proj_import(&proj_scratch, &proj_slot[3], sizeof st) && proj_scratch.t[0].step[0].n == 4u &&
                  proj_scratch.t[0].step[0].note[0] == 127u && proj_scratch.t[0].p[P_E0] ==
                  clamp(3, param_desc_of(trk[0].engine, P_E0)->min, param_desc_of(trk[0].engine, P_E0)->max));
     {   /* 1.0.3: the FM6 patch bank (id 8) is retired; an older archive's bank moves into its user presets (ids 6, 7
@@ -402,12 +402,12 @@ int main(void)
         bad += check("an id 9 of the wrong size is refused at begin (1)", put_begin(9, sizeof got - 4u, 0) == 1u);
         bad += check("an id 10 is refused (1)", put_begin(10, 0, 0) == 1u);
     }
-    memcpy(&st, &(*proj_slot_at(2)), sizeof st);
+    memcpy(&st, &proj_slot[2], sizeof st);
     erase_error = 1;
-    (*proj_slot_at(2)).raw[100] ^= 1;                          /* (marks the RAM copy, to see it is kept) */
-    memcpy(&v6, &(*proj_slot_at(2)), sizeof v6);
+    proj_slot[2].raw[100] ^= 1;                          /* (marks the RAM copy, to see it is kept) */
+    memcpy(&v6, &proj_slot[2], sizeof v6);
     bad += check("a flash error on commit (4) keeps the slot's RAM copy",
-                 put_all(4, &st, sizeof st, st_crc32(&st, sizeof st)) == 4u && !memcmp(&(*proj_slot_at(2)), &v6, sizeof v6));
+                 put_all(4, &st, sizeof st, st_crc32(&st, sizeof st)) == 4u && !memcmp(&proj_slot[2], &v6, sizeof v6));
     erase_error = 0;
     bad += check("an empty project object clears the slot", put_all(4, 0, 0, st_crc32(0, 0)) == 0 && !project_used(2));
     st.raw[200] ^= 1;                                    /* hash no longer matches */

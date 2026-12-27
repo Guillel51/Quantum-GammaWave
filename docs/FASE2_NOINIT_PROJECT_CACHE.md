@@ -1,102 +1,79 @@
-# FASE 2/10 — Caché de proyectos y NOINIT: qué se implementó y qué lo bloquea
+# FASE 2/10 — Caché de proyectos y NOINIT: lo medido, y por qué no entra
 
-Fecha: 2026-12-27. Línea 3.6.0 (sin cambio de versión: no hay cambio de comportamiento en destino).
+Fecha: 2026-12-27. Línea 3.6.0 (sin cambio de versión). El código de esta fase se escribió, se probó y se
+retiró: **no libera bytes y ponía dos ventanas en rojo**. Los dos caminos que el plan pedía quedan medidos y
+cerrados con su número. Aquí está el porqué, y qué hace falta para abrirlos.
 
-**Resumen, sin adornos: esta fase NO libera bytes todavía.** Implementa la capa de propiedad que hacía falta
-(`proj_slot_at()`), convierte los 30 usos, y mide por qué los dos residentes que pedía el plan **no pasan las
-pruebas de integridad** con el protocolo de escritura diferida que el firmware ya tiene. Los números y los cinco
-checks que fallan están abajo. No se declara ninguna ganancia de NOINIT.
+## 1. Arquitectura anterior (la que sigue)
 
-## 1. Arquitectura anterior
+- `project_store_t proj_slot[4]` en `.noinit`: 4 × 3 840 = **15 360 B**, el 98,3 % de la ventana de 15 696.
+- `persist_boot()` los llena los cuatro al arrancar (cuatro lecturas de flash).
+- `song_poll()` los escribe a flash cuando el bit de `live.dirty` dice que esa sección solo está en RAM. La
+  escritura es diferida a propósito: nunca se programa flash con el transporte andando.
+- Nadie guarda un puntero a una entrada más allá de la llamada: cada usuario copia a `proj_scratch` o `sec_stage`.
 
-- `project_store_t proj_slot[4] __attribute__((section(".noinit")))`: 4 × 3 840 = **15 360 B** (el 98,3 % de la
-  ventana de 15 696).
-- `persist_boot()` llenaba **los cuatro** al arrancar, con cuatro lecturas de flash (`proj_fetch(i)`).
-- `song_poll()` los escribía de vuelta a flash cuando el bit de `live.dirty` decía que esa sección solo estaba en
-  RAM. La escritura es diferida a propósito: nunca se programa flash con el transporte andando.
-- Nadie guarda un puntero a una entrada más allá de la llamada: cada usuario copia a `proj_scratch` o `sec_stage`
-  (`proj_import(p, &proj_slot[k], 3840)`).
+## 2. Lo que se implementó y se midió (commit 3d1647f2, retirado)
 
-## 2. Arquitectura nueva (implementada)
+Una capa de propiedad, `proj_slot_at(slot)`: único acceso a las cuatro entradas (30 usos en `project.c`,
+`song_main.c`, `editor_backup.c`), `proj_fetch()` forzando la relectura de flash (sin eso la caché devolvía datos
+viejos: lo cazaron tres checks de `persistence_test`), `proj_cache_reset()` para "se perdió la RAM", y las siete
+suites de host migradas para ya no hablarle al arreglo por índice.
 
-- `proj_slot[PROJ_RES]` con `PROJ_RES = 4` **hoy**: la ventana no cambia de tamaño salvo 8 B de contabilidad.
-- Acceso único: `project_store_t *proj_slot_at(uint32_t slot)`.
-  - Acierto → la entrada.
-  - Falta → la lee de flash (`proj_fetch_into`) en una entrada libre o en una cuya sección **ya está en flash**
-    (bit de `live.dirty` en 0).
-  - Sección solo en RAM y sin poder escribirla → **devuelve 0**; el llamador dice `EMPTY SLOT`. No se destruye nada.
-- `proj_res_tag` / `proj_res_id[PROJ_RES]` en `.noinit`, con una marca: tras un corte de luz son basura y se
-  descartan; tras un watchdog **sobreviven**, que es lo que se quiere (las secciones sin guardar siguen ahí).
-- `proj_cache_reset()`: el equivalente a "se perdió la RAM" (arranque y pruebas).
-- `proj_fetch(slot)` ahora **fuerza** la relectura (invalida la entrada si no está sucia). Sin esto, una caché
-  devolvía datos viejos: es el fallo que la fase pedía evitar, y lo encontraron tres checks de `persistence_test`.
+Host, corrido: `project_test`, `persistence_test`, `backup_test`, `editor_test`, `motion_test`, `robust_test`,
+`ui_test` (`ui: all passed`) — **verde** con la capa puesta.
 
-### Ownership
+Build AC791N (clase: build de destino en CI, job `AC791N build + memory budgets + manifest`, run 52175834112):
 
-| Objeto | Quién escribe | Quién lee | Vive |
-|---|---|---|---|
-| `proj_slot[e]` | `project_save_as`, `project_rename`, `section_store`, `editor_backup` (PUT), `project_clear` (marca vacío) | `proj_import` en `project_name`, `project_load`, `song_stage`, `section_bars`, `chain_prepare`, `project_used`, `editor_backup` (GET) | mientras `proj_res_id[e]` diga esa sección |
-| `live.dirty` (song_chain.c) | los mismos que escriben | `song_poll`, `song_flush`, y ahora `proj_slot_at` antes de reutilizar | hasta que `st_save` la escribe |
-| `proj_scratch` | `proj_import` | todo el resto | una llamada |
-| `sec_stage` | `song_stage` | el motor | una sección |
+```
+window                 used   budget     free  reserve   state
+  ui (the rest)           133064 / 132890 B    -174  FAIL
+  storage + ota            19788 /  19600 B    -188  FAIL
+```
 
-Regla nueva y comprobada: **ningún puntero sobrevive a la llamada**. `proj_slot_at` se resuelve en cada uso.
+La capa cuesta **348 B de código** y libera **0 B de NOINIT** (con cuatro residentes el costo es +8 B de
+contabilidad). Dos ventanas duras en rojo sin ninguna ganancia no es un cambio: se retiró.
 
 ## 3. Por qué dos residentes no entran (medido, no supuesto)
 
-Con `PROJ_RES = 2`, compilado y corrido en host, fallan **cinco** comprobaciones de integridad:
+Con `PROJ_RES = 2`, compilado y corrido en host, fallan **cinco** comprobaciones:
 
 ```
 persist: clear: project 2 with sections A B D and two song rows, project 1 with B     FAIL
 persist: clear: sections free and the song empty at once, the flash written once stopped, the music kept FAIL
 backup:  a flash error on commit (4) keeps the slot's RAM copy                        FAIL
-editor:  (la sección importada del editor se pierde al leer otra)
+editor:  la sección importada del editor se pierde al leer otra
 ```
 
-Causa: **`live.dirty` puede abarcar las cuatro secciones a la vez**. `project_clear()` marca A, B, C y D, y la
-escritura se difiere hasta que el transporte se detiene (`song_poll`). Con dos entradas no hay dónde tener cuatro
-secciones sin guardar; la política de "no reutilizar una entrada sucia" se planta y el acceso devuelve 0. Los datos
-no se corrompen —por eso la política es esa— pero la sección deja de leerse, y las pruebas lo ven.
+Causa única: **`live.dirty` puede abarcar las cuatro secciones a la vez**. `project_clear()` marca A, B, C y D y
+la escritura se difiere hasta que el transporte se detiene. Con dos entradas no hay dónde tener cuatro secciones
+sin guardar; la política de no reutilizar una entrada sucia devuelve "vacío" para no corromper nada, y las pruebas
+lo ven. Los datos no se destruyen, pero la sección deja de leerse.
 
-Conclusión honesta: **bajar de cuatro residentes exige cambiar el protocolo de escritura diferida** (por ejemplo,
-escribir en el acto la sección que se libera, o llevar las secciones sucias por otro camino). Eso es una fase en sí,
-no un ajuste. No se hizo a las apuradas: un error ahí borra proyectos del usuario.
+## 4. Ownership (para la próxima pasada)
 
-## 4. Pruebas de integridad (host, corridas hoy)
+| Objeto | Escribe | Lee | Vive |
+|---|---|---|---|
+| `proj_slot[e]` | `project_save_as`, `project_rename`, `section_store`, `editor_backup` PUT, `project_clear` | `proj_import` en `project_name`, `project_load`, `song_stage`, `section_bars`, `chain_prepare`, `project_used`, `editor_backup` GET | la sesión |
+| `live.dirty` | los mismos | `song_poll`, `song_flush` | hasta el `st_save` |
+| `proj_scratch` | `proj_import` | todo el resto | una llamada |
+| `sec_stage` | `song_stage` | el motor | una sección |
 
-| Suite | Resultado |
-|---|---|
-| `project_test` (formatos FUN1..FUN5 → FUN6, grid, cadena) | verde |
-| `persistence_test` (nombres, renombrar, fallo de flash, power-off, clear, FUN5) | verde |
-| `backup_test` (copia completa: CRC, objetos rotos, error de flash, PUT de proyectos) | verde |
-| `editor_test` | verde |
-| `motion_test` | verde |
-| `robust_test` | verde |
+## 5. Los dos caminos que quedan, en orden
 
-Las siete suites que tocan el arreglo se migraron a la capa nueva (`proj_slot_at`, `proj_cache_reset`), de modo que
-la prueba ya no puede hablarle al arreglo por índice: si la capacidad cambia, la prueba sigue siendo válida.
+1. **Protocolo de secciones sucias primero.** Que `project_clear` y el cambio de canción escriban en el acto la
+   sección que abandonan cuando el transporte está detenido, y que `live.dirty` no pueda pasar de dos bits. Sin
+   eso, cualquier capacidad menor que cuatro pierde o deja de leer una sección. Es una fase en sí: escribir flash
+   en el lugar equivocado borra proyectos.
+2. **Caché por bloques (variante C).** Partir `project_store_t` en páginas de 512 B con una tabla de presencia:
+   el ahorro sería proporcional a lo que se toca, no a la sección entera. Necesita medir el coste de lectura por
+   página y demostrar que un bloque a medio escribir se detecta por hash.
 
-Los casos que la fase enumera y que estas suites cubren: cargar/guardar cuatro proyectos, cambiar entre ellos,
-restaurar, editar, enviar y recibir del editor, interrumpir lectura y escritura (errores de flash simulados),
-recuperar tras reset simulado y tras watchdog (`persistence_test`), CRC y tamaño (los rechazos), registros
-incompletos, y datos viejos desde caché (el caso que arregló `proj_fetch`).
+Después de cualquiera de las dos: bajar `PROJ_RES`, correr las siete suites, y recién entonces medir NOINIT,
+POOL y XIP en el ELF de destino antes de subir versión.
 
-## 5. Memoria
+## 6. Pendientes que pasan a la fase siguiente
 
-- NOINIT: **sin liberar**. Con `PROJ_RES = 4` la diferencia es +8 B (la marca y los dos ids), o sea 15 656 / 15 696.
-  No se midió en destino en esta pasada (no hay toolchain AC791N local; la cifra sale de sumar los objetos, no de un
-  MAP). No se declara ganancia.
-- `.bss`, `.data`, POOL, LOWBUF, RAMTEXT, XIP, stack: sin cambios; no se corrió el build de destino.
-
-## 6. Compatibilidad
-
-Formatos de proyecto, nombres, canciones y el protocolo del editor no cambian: `proj_slot_at` devuelve los mismos
-3 840 B en el mismo orden que el arreglo. Lo único observable es que un proyecto importado del editor y todavía sin
-guardar ahora se marca sucio (protege la copia; `song_poll` la escribe al detenerse).
-
-## 7. Qué sigue (para la próxima pasada, en este orden)
-
-1. Cambiar el protocolo de secciones sucias: que `project_clear` y el cambio de canción escriban en el acto la
-   sección que abandonan cuando el transporte está detenido, y que `live.dirty` no pueda pasar de dos bits.
-2. Bajar `PROJ_RES` a 2 y volver a correr las siete suites. La meta son 7 680 B (dos entradas menos).
-3. Medir en destino (MAP: NOINIT, POOL, XIP) y el coste de la lectura bajo demanda antes de subir versión.
+- NOINIT sigue en 15 648 / 15 696 (48 B libres). **No se liberó nada.**
+- El guard del roll sigue fuera (necesita ~74 B en `ui (the rest)`).
+- `proj_slot` sigue con cuatro residentes.
+- No hay medición física: la unidad no contesta 0x12 y no se tocó (§3 de AGENTS.md).

@@ -229,20 +229,7 @@ typedef struct {                               /* format 1 (until 0.5 beta), rea
 } project_v1_t;
 _Static_assert(sizeof(project_v2_t) == 2552u && sizeof(project_v1_t) == 688u && sizeof(project_v3_t) == 2584u &&
                sizeof(project_v4_t) == 2680u, "formats 1 / 2 / 3 / 4 as they were stored");
-/* (FASE 2/10 2026-12-27) THE RESIDENT SLOTS ARE TWO, NOT FOUR. A slot in RAM is a cache of the flash object:
- * persist_boot() already read all four at every boot, so the four were a warm copy of what the flash holds. Two
- * entries hold the section being worked on and the one it came from; any other slot is read from flash the moment it
- * is needed (proj_slot_at). Nothing keeps a pointer to an entry across calls -- every user copies it into
- * proj_scratch / sec_stage inside the call -- so an entry can be reused safely.
- * The unsaved work is not the cache's to lose: live.dirty (song_main.c) already says which section is stored only in
- * RAM, and song_poll writes those to flash a frame later. An entry whose section is `live.dirty` is flushed before it
- * is reused, and when that write cannot happen (no flash, or the flash does not identify) the entry is NOT reused:
- * the access returns 0 and the caller says EMPTY SLOT. The two entries keep the user's work; only the read fails. */
-#define PROJ_RES 4u                     /* resident project entries (4: live.dirty can span all four sections, see docs/FASE2_NOINIT_PROJECT_CACHE.md) */
-#define PROJ_RES_TAG 0x534C4F54u        /* "SLOT": the ids below were written by this firmware (else garbage) */
-project_store_t proj_slot[PROJ_RES] __attribute__((section(".noinit")));
-static uint32_t proj_res_tag __attribute__((section(".noinit")));
-static int8_t proj_res_id[PROJ_RES] __attribute__((section(".noinit")));   /* the project in the entry, -1 = none */
+project_store_t proj_slot[4] __attribute__((section(".noinit")));
 
 static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes */
 {
@@ -1467,9 +1454,10 @@ static void proj_bound(project_t *q)
 }
 
 #if FELUCCA_FLASH
-/* slot from flash into q (format 7, or format 6 / 5 / 4 / 3 / 2 / 1 converted) */
-static void proj_fetch_into(uint32_t slot, project_store_t *q)
+/* slot from flash into RAM (format 7, or format 6 / 5 / 4 / 3 / 2 / 1 converted) */
+static void proj_fetch(uint32_t slot)
 {
+    project_store_t *q = &proj_slot[slot & 3u];
     int n;
     proj_wire_gen++;
     n = st_load(proj_obj(slot), &proj_wire, sizeof proj_wire);
@@ -1482,70 +1470,6 @@ static void proj_fetch_into(uint32_t slot, project_store_t *q)
     }
 }
 #endif
-
-/* THE CACHE (FASE 2/10). The resident entry of project `slot`, read from flash when it is not there.
- * 0 = the slot cannot become resident without losing unsaved work: the caller reads it as empty, never destroys it.
- * The ids are validated with a tag: after a power-off .noinit is garbage and the tag says so; after a watchdog the
- * tag and the entries are what they were, so the unsaved sections survive the reset as they did before. */
-project_store_t *proj_slot_at(uint32_t slot)
-{
-    uint32_t i;
-    int v = -1;
-    if (proj_res_tag != PROJ_RES_TAG) {                  /* first call after a power-off: nothing is resident */
-        proj_res_tag = PROJ_RES_TAG;
-        for (i = 0; i < PROJ_RES; i++)
-            proj_res_id[i] = -1;
-    }
-    slot &= 3u;
-    for (i = 0; i < PROJ_RES; i++)
-        if (proj_res_id[i] == (int8_t)slot)
-            return &proj_slot[i];
-    for (i = 0; i < PROJ_RES; i++)                       /* an entry nobody wrote */
-        if (proj_res_id[i] < 0) { v = (int)i; break; }
-    for (i = 0; i < PROJ_RES && v < 0; i++)              /* else one whose section is in flash */
-        if (proj_res_id[i] >= 0 && !((live.dirty >> (uint32_t)proj_res_id[i]) & 1u))
-            v = (int)i;
-    if (v < 0)
-        return 0;
-#if FELUCCA_FLASH
-    if (proj_res_id[v] >= 0 && ((live.dirty >> (uint32_t)proj_res_id[v]) & 1u)) {
-        /* the entry is the only copy of that section: written to flash first (what song_poll does a frame later) */
-        if (!flash_ok || st_save(proj_obj((uint32_t)proj_res_id[v]), &proj_slot[v], sizeof(project_store_t)))
-            return 0;
-        live.dirty &= (uint8_t)~(1u << (uint32_t)proj_res_id[v]);
-    }
-    proj_fetch_into(slot, &proj_slot[v]);
-#else
-    if (proj_res_id[v] >= 0)                             /* no flash in the build: an entry that is not here is empty */
-        memset(proj_slot[v].raw, 0, 4);
-    memset(proj_slot[v].raw, 0, 4);
-#endif
-    proj_res_id[v] = (int8_t)slot;
-    return &proj_slot[v];
-}
-#if FELUCCA_FLASH
-/* read it from flash, whatever the cache holds: an entry that is only in RAM (live.dirty) is not dropped, because
- * that copy is the only one (the flash record is old or empty) */
-static void proj_fetch(uint32_t slot)
-{
-    uint32_t i;
-    slot &= 3u;
-    for (i = 0; i < PROJ_RES; i++)
-        if (proj_res_id[i] == (int8_t)slot && !((live.dirty >> slot) & 1u))
-            proj_res_id[i] = -1;
-    (void)proj_slot_at(slot);
-}
-#endif
-/* the RAM copies are gone (power-off, or a test that starts from nothing): nothing resident */
-static void proj_cache_reset(void) { proj_res_tag = 0; }
-/* slot's decoded project into p (0 = empty, or not resident without losing unsaved work) */
-static int slot_import(project_t *p, uint32_t slot)
-{
-    project_store_t *c = proj_slot_at(slot);
-    return c ? proj_import(p, c, sizeof(project_store_t)) : 0;
-}
-/* slot's packed bytes into the cache (0 = no entry: the caller keeps the flash copy, never a partial one) */
-static project_store_t *slot_dst(uint32_t slot) { return proj_slot_at(slot); }
 
 static void project_capture(project_t *p)
 {
@@ -1614,7 +1538,7 @@ static int project_save_as(uint32_t slot, const char *name)
             ui_message("SAVE ERROR");
             return 2;
         }
-        { project_store_t *d_ = slot_dst(slot & 3u); if (d_) memcpy(d_, &proj_wire, sizeof proj_wire); }
+        memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
         proj_name_get(proj_name, (const uint8_t *)p->name);
         proj_cur = (uint8_t)(slot & 3u);
         live.cur = (int8_t)(slot & 3u);                 /* (0.6.12: the section playing, SAVE > PROJECT shows it) */
@@ -1623,7 +1547,7 @@ static int project_save_as(uint32_t slot, const char *name)
         return 0;
     }
 #endif
-    { project_store_t *d_ = slot_dst(slot & 3u); if (d_) memcpy(d_, &proj_wire, sizeof proj_wire); }
+    memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
     proj_name_get(proj_name, (const uint8_t *)p->name);
     proj_cur = (uint8_t)(slot & 3u);
     live.cur = (int8_t)(slot & 3u);
@@ -1637,7 +1561,7 @@ static void project_cur_name(char *b) { str_cpy(b, proj_name, PROJ_NAME_LEN + 1u
 static int project_name(uint32_t slot, char *b)
 {
     b[0] = 0;
-    if (!slot_import(&proj_scratch, slot))
+    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t)))
         return 0;
     proj_name_get(b, (const uint8_t *)proj_scratch.name);
     return 1;
@@ -1651,7 +1575,7 @@ static int project_rename(uint32_t slot, const char *name)
     project_t *p = &proj_scratch;
     if (busy_save())
         return 1;
-    if (!slot_import(p, slot)) {
+    if (!proj_import(p, &proj_slot[slot & 3u], sizeof(project_store_t))) {
         ui_message("EMPTY SLOT");
         return 1;
     }
@@ -1665,7 +1589,7 @@ static int project_rename(uint32_t slot, const char *name)
         return 2;
     }
 #endif
-    { project_store_t *d_ = slot_dst(slot & 3u); if (d_) memcpy(d_, &proj_wire, sizeof proj_wire); }
+    memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
     if (proj_cur == (slot & 3u))
         proj_name_get(proj_name, (const uint8_t *)p->name);
 #if FELUCCA_FLASH
@@ -1690,7 +1614,7 @@ static void sound_put(project_t *p, uint32_t k);
 static int project_recall_sound(uint32_t slot, uint32_t k)
 {
     project_t *p = &proj_scratch;
-    if (slot > 3u || !slot_import(p, slot) || !proj_ok(p) || !proj_engines_ok(p))
+    if (slot > 3u || !proj_import(p, &proj_slot[slot], sizeof(project_store_t)) || !proj_ok(p) || !proj_engines_ok(p))
         return 1;
     sound_put(p, k);
     return 0;
@@ -2100,10 +2024,9 @@ static int undo_sound(uint32_t k)
 static void project_load(uint32_t slot)
 {
 #if FELUCCA_FLASH
-    if (!slot_import(&proj_scratch, slot))
-        proj_fetch(slot);                               /* (FASE 2/10) not resident or invalid: read it from flash */
+    if (flash_ok && !proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) proj_fetch(slot);
 #endif
-    if (!slot_import(&proj_scratch, slot)) { ui_message("EMPTY SLOT"); return; }
+    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) { ui_message("EMPTY SLOT"); return; }
     proj_bound(&proj_scratch);                          /* a retained RAM slot of an older format: as from flash */
     if (!project_restore_runtime(&proj_scratch)) {
         proj_cur = (uint8_t)(slot & 3u);
@@ -2192,14 +2115,18 @@ static void persist_boot(void)                    /* before settings_init / pane
         }
     }
     song_index_load();                             /* the current song: whose sections fill the slots */
-    /* projects: nothing resident, so each slot is read from flash when the slot list asks for it (FASE 2/10) */
-    proj_res_tag = 0;
+    {   /* projects: fill empty RAM slots from flash, so the slot list is right after power-on */
+        uint32_t i;
+        for (i = 0; i < 4u; i++)
+            if (!proj_import(&proj_scratch, &proj_slot[i], sizeof(project_store_t)))
+                proj_fetch(i);
+    }
     song_index_boot();                             /* the current song's rows */
     up_boot();                                     /* user presets */
 #endif
 }
 
-static int project_used(uint32_t slot) { return slot_import(&proj_scratch, slot); }
+static int project_used(uint32_t slot) { return proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t)); }
 
 #include "song_main.c"                          /* the song: the main loop's part (song_chain.c) */
 

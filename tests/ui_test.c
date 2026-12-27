@@ -264,7 +264,7 @@ static void ui_power_on(void)
     chain_defaults(&chain_config);
     live.mode = 0;                                /* (0.6.81: PLAY the loop, as at power-on; a DICE ALL leaves SONG) */
     for (i = 0; i < 4u; i++)                      /* (and the sections a DICE ALL wrote emptied: power-on has none) */
-        if ((dice_secs >> i) & 1u) memset((*proj_slot_at(i)).raw, 0, 4);
+        if ((dice_secs >> i) & 1u) memset(proj_slot[i].raw, 0, 4);
     dice_secs = 0;
     memset(&ui, 0, sizeof ui);
     memset(fxm_vu, 0, sizeof fxm_vu);            /* (FASE ADICIONAL 4) the FX page's meter ballistics, at rest */
@@ -282,7 +282,7 @@ static void ui_power_on(void)
     mac_latch = 0;
     fx_lock = 0;                                  /* (0.6.44) */
     memset(pat_last, 0, sizeof pat_last);
-    proj_cache_reset();
+    memset(proj_slot, 0, sizeof proj_slot);
     memset(up_bank, 0, sizeof up_bank);
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
@@ -396,12 +396,12 @@ static void stop_transport(void) { transport_req = 0; song.playing = 0; }
 static int16_t stored_param(uint32_t slot, uint32_t track, uint32_t id)
 {
     project_t p;
-    return proj_import(&p, &(*proj_slot_at(slot)), sizeof(project_store_t)) ? p.t[track].p[id] : -32768;
+    return proj_import(&p, &proj_slot[slot], sizeof proj_slot[slot]) ? p.t[track].p[id] : -32768;
 }
 static uint8_t stored_note(uint32_t slot, uint32_t track, uint32_t step)
 {
     project_t p;
-    return proj_import(&p, &(*proj_slot_at(slot)), sizeof(project_store_t)) ? p.t[track].step[step].note[0] : 0;
+    return proj_import(&p, &proj_slot[slot], sizeof proj_slot[slot]) ? p.t[track].step[step].note[0] : 0;
 }
 static int msg_is(const char *s) { return ui.msg_t && str_eq(ui.msg, s); }
 static void my_steps(track_t *t)                  /* "recorded" steps */
@@ -616,7 +616,7 @@ static int test_sound_loads(void)
     project_save(1);
     project_v6_t legacy = {0};
     project_t decoded;
-    proj_import(&decoded, &(*proj_slot_at(1)), sizeof(project_store_t));
+    proj_import(&decoded, &proj_slot[1], sizeof proj_slot[1]);
     legacy.magic = PROJ_MAGIC_V6; legacy.size = sizeof legacy;
     legacy.parts = 0; legacy.phys = PROJ_PHYS;
     memcpy(legacy.g, decoded.g, sizeof legacy.g);
@@ -635,7 +635,7 @@ static int test_sound_loads(void)
     legacy.g[G_DRLVL] = 71; legacy.g[G_DRREV] = 43;
     legacy.g[G_RTYPE] = 10;                               /* (id 24 was the GM drum part's MIDI channel: 10) */
     legacy.sum = proj_hash(&legacy, offsetof(project_v6_t, sum));
-    memcpy(&(*proj_slot_at(1)), &legacy, sizeof legacy);
+    memcpy(&proj_slot[1], &legacy, sizeof legacy);
     project_load(1);
     bad += check("old GM projects (the drum part) load as DRUM's kit, their mix and steps kept",
                  trk[3].eng_req == ENGI_DRUM && trk[3].preset == 0u && perc_kit(&trk[3]) &&
@@ -1566,7 +1566,7 @@ static int test_init_system(void)
     {   /* (1.2.1-GW, issue #22) TOOLS 7 CLEAR PROJECT: the project's sections A-D free again and its song empty (they
          * stayed taken for good: the generator's SONG form keeps a section of yours), the music playing kept */
         uint32_t k, ok2, sig0, used = 0;
-        for (k = 0; k < 4u; k++) memset((*proj_slot_at(k)).raw, 0, 4);
+        for (k = 0; k < 4u; k++) memset(proj_slot[k].raw, 0, 4);
         chain_defaults(&chain_config);
         go_title("TOOLS"); tools_pick(7); press(B_OCTUP);
         ok2 = !ui.confirm && msg_is("NOTHING TO CLEAR");
@@ -10324,7 +10324,7 @@ static int test_midi_song_pc(void)
     mix_block(o, CTL); frame();
     ok &= song_cur == s0;
     bad += check("PROGRAM CHANGE on channel 16: 0..3 a section (no track's sound), 16 + n project n + 1", ok);
-    memset((*proj_slot_at(1)).raw, 0, 4);                     /* (section B emptied again) */
+    memset(proj_slot[1].raw, 0, 4);                     /* (section B emptied again) */
     live.cur = -1;
     song.g[G_ROUTE] = 0;
     ui_power_on();
@@ -12766,8 +12766,8 @@ static int test_load_draw(void)
             }
         frames(16);
         snprintf(what, sizeof what, "%s: the project saves", nm[kind]);
-        bad += check(what, project_save(1) == 0 && (*proj_slot_at(1)).raw[0] != 0);
-        keep = (*proj_slot_at(1));
+        bad += check(what, project_save(1) == 0 && proj_slot[1].raw[0] != 0);
+        keep = proj_slot[1];
         ui_power_on();                                /* a power cycle: nothing of it is left in RAM */
         project_load(1);
         /* NOTE: the host's flash stub answers ok but stores nothing (hostsim.c: the JEDEC id and flash_ok = 1),

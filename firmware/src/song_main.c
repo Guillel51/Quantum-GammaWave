@@ -46,7 +46,7 @@ static void song_index_boot(void)
 {
     if (song_idx.rsv[0]) {
         song_idx.rsv[0] = 0;
-        if (slot_import(&proj_scratch, 0) && chain_valid(&proj_scratch.chain))
+        if (proj_import(&proj_scratch, &proj_slot[0], sizeof(project_store_t)) && chain_valid(&proj_scratch.chain))
             song_idx.rows[0] = proj_scratch.chain;
     }
     chain_config = song_idx.rows[song_cur];
@@ -66,7 +66,7 @@ static int song_stage(uint32_t s, uint32_t row)
 {
     project_t *p = &proj_scratch;
     uint32_t k, i;
-    if (!slot_import(p, s & 3u))
+    if (!proj_import(p, &proj_slot[s & 3u], sizeof(project_store_t)))
         return 1;
     sec_stage.ready = 0;
     for (k = 0; k < NTRK; k++) {
@@ -101,7 +101,7 @@ static uint32_t section_bars(uint32_t s)
 {
     project_t *p = &proj_scratch;
     uint32_t k, bars = 1, bar = 16u * div_samples(2);
-    if (!bar || !slot_import(p, s & 3u))
+    if (!bar || !proj_import(p, &proj_slot[s & 3u], sizeof(project_store_t)))
         return 1;
     for (k = 0; k < NTRK; k++) {
         uint32_t len = (uint32_t)clamp(p->t[k].p[P_SLEN], 1, NSTEP);
@@ -120,7 +120,7 @@ static uint32_t chain_prepare(void)
     if (!chain_valid(&chain_config) || !chain_config.count)
         return 1;
     for (i = 0; i < chain_config.count; i++)
-        if (!slot_import(&proj_scratch, chain_config.row[i].slot))
+        if (!proj_import(&proj_scratch, &proj_slot[chain_config.row[i].slot], sizeof(project_store_t)))
             return 3u + chain_config.row[i].slot;
     project_capture(&proj_scratch);                   /* the music as it is: back when the song ends */
     chain.kept = (uint8_t)proj_pack(&song_keep, &proj_scratch);
@@ -143,7 +143,7 @@ static int section_load(uint32_t s)
     uint8_t row = ui.song_row;
     int rc;
     proj_lfo_keep = 1;                                  /* (1.2.1-GW: the song plays on, FREE LFOs not faded again) */
-    rc = !slot_import(&proj_scratch, s & 3u) || project_restore_runtime(&proj_scratch);
+    rc = !proj_import(&proj_scratch, &proj_slot[s & 3u], sizeof(project_store_t)) || project_restore_runtime(&proj_scratch);
     proj_lfo_keep = 0;
     if (rc)
         return 1;
@@ -196,7 +196,7 @@ static void section_store(uint32_t s)
         return;
     }
     proj_wire_gen++;
-    { project_store_t *d_ = slot_dst(s); if (d_) memcpy(d_, &proj_wire, sizeof(project_store_t)); }
+    memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]);
     live.cur = (int8_t)s;
     live.dirty |= (uint8_t)(1u << s);
     ui_say("STORED ", b);
@@ -271,9 +271,8 @@ static int song_flush(void)
 #if FELUCCA_FLASH
     if (!flash_ok)
         return 0;
-    for (k = 0; k < PROJ_RES; k++)                  /* (FASE 2/10: only the resident sections need writing) */
-        if (proj_res_id[k] >= 0 && ((live.dirty >> (uint32_t)proj_res_id[k]) & 1u) &&
-            st_save(proj_obj((uint32_t)proj_res_id[k]), &proj_slot[k], sizeof(project_store_t)))
+    for (k = 0; k < 4u; k++)
+        if (((live.dirty >> k) & 1u) && st_save(proj_obj(k), &proj_slot[k], sizeof proj_slot[k]))
             return 1;
 #else
     (void)k;
@@ -290,8 +289,7 @@ static void project_clear(void)
     uint32_t k;
     for (k = 0; k < 4u; k++)
         if (project_used(k)) {
-            project_store_t *c_ = proj_slot_at(k);
-            if (c_) memset(c_->raw, 0, 4);               /* the record is written empty by song_poll */
+            memset(proj_slot[k].raw, 0, 4);
             live.dirty |= (uint8_t)(1u << k);
         }
     chain_defaults(&chain_config);
@@ -346,8 +344,7 @@ static int song_switch(uint32_t n, int load_a)
         song_idx_t = fm1_ms;
     }
     for (k = 0; k < 4u; k++) {
-        project_store_t *c_ = proj_slot_at(k);
-        if (c_) memset(c_->raw, 0, 4);
+        memset(proj_slot[k].raw, 0, 4);
 #if FELUCCA_FLASH
         if (flash_ok)
             proj_fetch(k);
@@ -437,10 +434,9 @@ static void song_poll(void)
         song_index_save())
         song_idx_t = fm1_ms;                          /* (failed: tried again later) */
     if (live.dirty && flash_ok && !transport_busy())
-        for (k = 0; k < PROJ_RES; k++)
-            if (proj_res_id[k] >= 0 && ((live.dirty >> (uint32_t)proj_res_id[k]) & 1u) &&
-                !st_save(proj_obj((uint32_t)proj_res_id[k]), &proj_slot[k], sizeof(project_store_t)))
-                live.dirty &= (uint8_t)~(1u << (uint32_t)proj_res_id[k]);   /* (a failed write stays dirty: tried again) */
+        for (k = 0; k < 4u; k++)
+            if (((live.dirty >> k) & 1u) && !st_save(proj_obj(k), &proj_slot[k], sizeof proj_slot[k]))
+                live.dirty &= (uint8_t)~(1u << k);    /* (a failed write stays dirty: tried again) */
 #else
     live.dirty = 0;
     song_idx_dirty = 0;
