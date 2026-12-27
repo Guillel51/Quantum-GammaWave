@@ -64,10 +64,11 @@ Para demostrarlo hace falta un registro de esa corrida con la etapa que estaba c
 
 ## 5. Camino de sólo lectura para la versión: 0x15
 
-No existía. Está implementado en `firmware/src/ota.c` (`ota_qry_version`, sólo bajo `FELUCCA_OTA_CRASH`, sólo lectura)
-y **vive en la rama `wip/x15`**: `target.yml` del commit `e0d0b35a` midió `core + unattributed` en **60 840 / 60 700**,
-140 B sobre su tope, porque el manejador se inlinea en el despachador que vive en ese módulo. No se movió ningún tope;
-queda fuera del árbol hasta que esos 140 B se liberen. El formato:
+No existía. Está implementado en `firmware/src/ota.c` (`ota_qry_crash(0x15)`, sólo bajo `FELUCCA_OTA_CRASH`, sólo
+lectura). Su primera versión (`e0d0b35a`, rama `wip/x15`) medía `core + unattributed` en **60 840 / 60 700**, 140 B
+sobre el tope, porque el manejador va inlineado en el despachador que vive en ese módulo. La **FASE 4/10** lo metió sin
+mover el tope: comparte encabezado, nonce, crc y envío con 0x14 y cuesta **8 B** (60 686 → 60 694). Ver
+`docs/FASE4_10_X15_2026-12-27.md`. El formato:
 
 ```
 0x15 body: ver(1) nonce(4) crc16(2)
@@ -96,7 +97,7 @@ Herramientas nuevas o extendidas, todas de sólo lectura:
 
 ## 7. Pendientes
 
-1. Los 140 B de 0x15 en `core + unattributed` (medidos: 60 840 / 60 700 en el run de `e0d0b35a`). El comando está
-   completo en `wip/x15`; falta el espacio, no el código.
-2. Versión exacta: sale del 0x15 cuando la unidad corra un build que lo tenga; hoy está acotada a v3.5.75..v3.5.94.
-3. Publicar (§10) desde `main`.
+1. ~~Los 140 B de 0x15 en `core + unattributed`~~ **cerrado en la FASE 4/10**: el comando cuesta 8 B y la ventana
+   quedó en 60 694 / 60 700 (medido en el ELF AC791N de `783c0d4a`).
+2. Versión exacta: sale del 0x15 cuando la unidad corra un build que lo tenga; hoy está acotada a v3.5.75..v3.5.95.
+3. Publicar (§10) desde `main`: v3.5.96.
