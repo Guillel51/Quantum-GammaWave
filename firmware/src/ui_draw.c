@@ -1587,8 +1587,15 @@ static __attribute__((noinline)) void draw_columns(void)
         draw_column(3, "AMT", val, unit, a ? VAL(3u) : T_DIM, RATIO(&TP[id + 2u], a), mod_src_icon(MS_OFF));
         return;
     }
-    if (pg->graph == GR_ROLL && lock_held()) {   /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
-        uint64_t held = lock_held();
+    /* (FASE 3/10 2026-12-27) ONE READ OF THE LOCKS, AND THAT IS THE HANG THAT WAS HERE.
+     * This asked lock_held() twice: once in the test above and once for `held`. lock_held() reads the keys and the
+     * page state every call, so a key let go between the two makes the second answer 0 and the scan below shifts a
+     * zero word forever -- no exit, no other symptom, `stage 5 DRAW`. It is the only hang this repository has
+     * reproduced from the code, and the fix costs no bytes: the value is taken once, in the test, so `held` cannot
+     * be 0 when the scan runs, and the first set bit of a non-zero word is always below 64 (no shift past the width).
+     * It is also one call fewer than before. */
+    uint64_t held;
+    if (pg->graph == GR_ROLL && (held = lock_held()) != 0u) {   /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
         uint32_t st = 0;
         while (!((held >> st) & 1u))
             st++;                                       /* (the first step held: its values) */
