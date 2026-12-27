@@ -916,6 +916,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_record" tests/crash_record_test.c -lm
     run "CRASH RECORD: the first fault survives the second, the graph breadcrumb reaches the record, every index is checked" \
         "$OUT/crash_record"
+    # (FASE 1/10 2026-12-27) THE proj_slot CACHE POLICY, MEASURED BEFORE THE FIRMWARE PAYS FOR IT: reads per session,
+    # per slot change and per chain pass, plus the two rules that cannot break (pinned, dirty never lost).
+    $CC -O2 -w -Itests -o "$OUT/proj_cache" tests/proj_cache_sim_test.c
+    run "PROJ CACHE SIM: reads per session, pinned slot, dirty slot never lost" "$OUT/proj_cache"
     # (FASE 1/10 2026-12-27) THE STOP CLASS, FROM THE FIRMWARE'S OWN RULE: the four answers, the 64-half threshold,
     # the wraparound of the halves counter, NOT DETERMINED for a record without witnesses and AFTER FAULT.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class" tests/diag_class_test.c -lm

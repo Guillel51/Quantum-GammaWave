@@ -69,6 +69,25 @@ escribiría en un slot que no es el que se cree. Se cierra con el compilador: `p
 project.c y **solo** `slot_get()` y el caché pueden tocarlo; todo acceso que hoy lo toma de afuera se convierte en
 una llamada, y el build falla si queda uno.
 
+## 4bis. Medición de la política (simulación en host, no firmware)
+
+`tests/proj_cache_sim_test.c` corre el modelo de la variante C —cuatro proyectos de 3 840 B, dos residentes, LRU,
+con las reglas de fijado y sucio— y cuenta las lecturas de flash. Medido en host x86-64 (clang de `~/.qg-tools`),
+con el patrón de cada slot verificado byte a byte contra la flash:
+
+| Escenario | Lecturas de flash | Escrituras por desalojo |
+|---|---|---|
+| Sesión normal: encender, trabajar en 0, cambiar a 1 | **2** | 1 (el 0 sucio) |
+| Recorrer los cuatro slots | **4** (una por slot) | 0 |
+| Ocho pedidos del mismo slot | **0** nuevas | 0 |
+| Edición sin guardar y desalojo | 1 | **1**, contenido conservado |
+| Dos pasadas de una cadena con los cuatro | **8** | 0 |
+
+Hoy, con cuatro residentes, esas cinco filas cuestan **0 lecturas**. La diferencia es el precio real de liberar
+7 680 B de `.noinit`: dos lecturas de 3 840 B en una sesión normal, cuatro al recorrer los proyectos y ocho al
+reproducir una canción que los referencia a todos en dos pasadas. Es **simulación de la política en host**: no mide
+tiempo ni la flash de la unidad, y no dice nada del firmware, que todavía tiene cuatro residentes.
+
 ## 5. Pruebas que lo sostienen
 
 Host, sobre la flash simulada que ya usan `project_test` y `backup_test`:
@@ -95,6 +114,7 @@ Host, sobre la flash simulada que ya usan `project_test` y `backup_test`:
 
 ## 7. Orden de trabajo sugerido
 
+0. ~~Modelo de la política en host~~: hecho, `tests/proj_cache_sim_test.c`, verde, con los números de §4bis.
 1. `slot_get()` con `proj_slot` privado + las siete pruebas de §5 (sin cambiar el número de residentes todavía).
 2. Bajar a 3 residentes (B): libera 3 840 B con un solo slot de desalojo, el caso más fácil de razonar.
 3. Bajar a 2 (C) cuando la suite esté verde en B, y medir entonces cuántas lecturas hace un uso normal.
