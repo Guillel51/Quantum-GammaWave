@@ -291,43 +291,13 @@ static uint32_t cr_ic_in(uint32_t p) { return (p >> 31) & 1u; }
  * so when the unit's trace is not a code address the same four words are read from the user stack instead,
  * nearest frame first. `cr_trace_scan` is the whole of it: pure, no registers, no state, so the host can prove
  * it picks what it says it picks (tests/crash_report_test.c) and the HAL only hands it the pointer. */
-/* (FASE 1/3 P0 2026-12-27) THE BOUND IS THE CODE'S, NOT THE WINDOW'S. Until this the filter asked only whether a
- * word was inside the XIP window (hal/fm1_xip.h), and the image's strings live in that same window: the capture of
- * 2026-12-27 came back with `etm1 = 0x02086CDA`, which is the byte ".TR.PING. M-WIDE..." of eng_analog's wave names
- * and not a return address of anything. The linker already marks the boundary: app.ld puts `_ecode` after the last
- * .text byte and the .rodata that follows it, so a word at or above it is data. One more compare, and the four etm
- * words now name code or nothing.
- * The host has no image and no `_ecode`: the test that proves this rule declares the boundary it wants to test
- * (tests/crash_report_test.c, CR_CODE_HI) instead of the rule being unprovable off the target. */
-#ifndef CR_CODE_HI
-/* a host or emulator build has no app.ld and no image, so the window's own bounds are all there is to ask (the same
- * split hal/fm1_cc.h makes for its sync instructions): the rule below is proven on the host by a test that declares
- * the boundary (tests/crash_report_test.c, CR_CODE_HI), and the target uses the linker's. */
-#if defined(__x86_64__) || defined(__i386__) || defined(__aarch64__) || defined(__arm__) || defined(__EMSCRIPTEN__)
-#define CR_CODE_HI FM1_XIP_HI
-#else
-extern char _ecode[];                     /* app.ld: the last byte of .text; .rodata follows it */
-#define CR_CODE_HI ((uint32_t)(uintptr_t)_ecode)
-#endif
-#endif
-static int cr_trace_addr(uint32_t v)
-{
-    /* 2-byte aligned because pi32v2 has 16-bit instructions. Every instruction of the image lives in the XIP window
-     * before `_ecode` except the 3 940 B of .ram_text, whose return addresses are not traced: a trace that names
-     * three of four frames beats none. */
-    return v >= FM1_XIP_LO && v < CR_CODE_HI && !(v & 1u);
-}
-/* up to n code addresses out of `words` words of stack, nearest first; returns how many */
-uint32_t cr_trace_scan(uint32_t *out, uint32_t n, const uint32_t *sp, uint32_t words)
-{
-    uint32_t i, k = 0;
-    if (!out || !sp)
-        return 0;
-    for (i = 0; i < words && k < n; i++)
-        if (cr_trace_addr(sp[i]))
-            out[k++] = sp[i];
-    return k;
-}
+/* (FASE 1/3 P0 2026-12-27) THE SCAN MOVED, AND ITS BOUND IS THE CODE'S. It lives in src/ui_dxb_trace.c now (the
+ * pages' window, next to ui_dxb_crash.c): `core + unattributed` had 6 B free and the scan is 56 of them, and the
+ * bound it was missing is `_ecode`, the linker's line between .text and the .rodata that follows it. The reason and
+ * the rule are written there. `cr_trace_scan` is what the fault tail calls; `cr_trace_scan_hi` takes the boundary so
+ * a host test, which has no image, can prove the rule. */
+uint32_t cr_trace_scan(uint32_t *out, uint32_t n, const uint32_t *sp, uint32_t words);
+uint32_t cr_trace_scan_hi(uint32_t *out, uint32_t n, const uint32_t *sp, uint32_t words, uint32_t hi);
 
 /* the words worth printing in hex, in the order the red screen and the console print them (tests/crash_report_test.c
  * reads them; nothing in the firmware does, so the linker does not keep them) */

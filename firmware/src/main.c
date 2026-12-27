@@ -410,9 +410,12 @@ static void fm1_main(void)
              * WATCHDOG record, which is what separates "the fault's tail could not run with the interrupts off"
              * from "the exception was never recovered" (docs/INCIDENTE_V3595_2026-12-27.md, punto 6). Read before
              * the memset, like the pair above: the only ordering this block needs. */
-            uint32_t pv = ok ? fm1_crash.vec : 0u;
-            uint32_t pd = ok ? fm1_crash.dbg : 0u;
-            uint32_t pe = ok ? (fm1_crash.emu & 255u) : 0u;
+            uint32_t pv = 0u, pd = 0u, pe = 0u;
+            if (ok) {
+                pv = fm1_crash.vec;
+                pd = fm1_crash.dbg;
+                pe = fm1_crash.emu & 255u;
+            }
             memset(h, 0, sizeof *h);
             h->magic = FM1_CRASH_MAGIC;
             h->vec = 0xFFFFFFFFu;

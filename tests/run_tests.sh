@@ -801,7 +801,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (cause priority, vector and reset names, the six words), the four-entry log and the boot stack paint on
     # the host; churn switches engine, preset, voice mode and FX model under held notes with ASan and UBSan
     # strict, which is where the signed overflows of the noise poles and the wavetable's tilt were found.
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_report" tests/crash_report_test.c -lm
+    # (FASE 1/3 P0 2026-12-27) the stack scan is its own file now (firmware/src/ui_dxb_trace.c, the pages' window),
+    # so the test compiles it beside the test: the rule takes the code's boundary as an argument and a host has no
+    # `_ecode` to read it from.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_report" tests/crash_report_test.c firmware/src/ui_dxb_trace.c -lm
     run "CRASH REPORT: the cause's priority, the vector and reset names, the six words, the log ring, the stack scan" \
         "$OUT/crash_report"
     # (FASE 3/3 2026-12-25) THE PREVIOUS INCIDENT IS NOT IN THIS BUILD, AND THIS NOTE IS WHY. Three target builds
