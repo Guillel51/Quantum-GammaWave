@@ -58,6 +58,21 @@ lo ven. Los datos no se destruyen, pero la sección deja de leerse.
 | `proj_scratch` | `proj_import` | todo el resto | una llamada |
 | `sec_stage` | `song_stage` | el motor | una sección |
 
+## 4bis. Lo que cierra el camino de "menos de cuatro residentes" (2026-12-27, segunda pasada)
+
+No es un artefacto de las pruebas: cuatro secciones sin guardar a la vez es **una función del equipo**.
+
+- `ui_layer.c:481` — el atajo SK_STORE A/B/C/D llama a `section_store()` **sin condición de transporte**: el
+  usuario puede guardar A, B, C y D mientras suena.
+- `song_main.c` — `section_store()` lo dice en su propio comentario: "RAM at once (playing too), flash once
+  stopped (song_poll)".
+- `gen.c:1278` y `gen.c:1384` — el generador escribe A y hasta tres secciones más en una sola pasada.
+
+Con cuatro secciones sucias posibles, un caché de dos entradas no puede cumplir la promesa "tu trabajo no se
+pierde". Por eso el único camino real de NOINIT es la **variante C** (caché por bloques: una sección sucia ocupa
+solo los bloques que cambiaron), y no "menos residentes". Cualquier intento de bajar `PROJ_RES` sin eso pierde
+o deja de leer una sección, y eso ya está medido arriba.
+
 ## 5. Los dos caminos que quedan, en orden
 
 1. **Protocolo de secciones sucias primero.** Que `project_clear` y el cambio de canción escriban en el acto la
