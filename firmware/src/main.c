@@ -443,13 +443,13 @@ static void fm1_main(void)
             h->etm[2] = felucca_dbg.halves;                 /* nothing has rendered since the reset: audio at the reset */
             h->etm[3] = felucca_dbg.prev_in_audio;
             /* (FASE 7/7 2026-12-27) THE TWO WITNESSES A HANG LEAVES, IN THE TWO WORDS IT NEVER USED. A hang takes no
-             * CPU exception, so `psr` and `rets` reached the record as zero and the photos of 2026-12-24 through 26
-             * could not say whether the millisecond clock and core 1 had outlived the loop. Here they say it: `psr` is
-             * the TIMER5 count at the reset, which against felucca_dbg.loop_t5 (inside etm[0]'s frame) tells a loop
-             * that stalled from a clock that stopped, and `rets` is core 1's mailbox pass count, which does not move
-             * when core 1 is parked or faulted. tools/fm1_crash.py stop_class() reads both. */
-            h->psr = felucca_dbg.timer_irqs;                /* the clock at the reset, not at the heartbeat */
-            h->rets = fm1_c1_beat;                          /* core 1's passes: same value twice = it is not running */
+             * CPU exception, so `emu` and `dbg` reached the record as zero and the nine photos of 2026-12-24 through
+             * 26 could not say whether the millisecond clock and core 1 had outlived the loop. They say it now: `emu`
+             * is how many TIMER5 ticks ran after the loop's last heartbeat (zero: the clock stopped with the loop),
+             * and `dbg` is core 1's mailbox pass count, which does not move when core 1 is parked or faulted. This is
+             * the pair tools/fm1_crash.py stop_class() and crash_info.h cr_stop_class() already decode. */
+            h->emu = felucca_dbg.timer_irqs - felucca_dbg.loop_t5;   /* TIMER5 ticks after the loop's last iteration */
+            h->dbg = fm1_c1_beat;                                    /* core 1's mailbox passes: 2 means it is not running */
             /* FULL IS THE LAST STORE, the same rule the RAM block follows: a reset that lands in the middle of this
              * block then reads as a partial capture instead of a complete record of words nothing wrote. It used to
              * be set with the other flags because the copy that followed wrote it whole; filling the record in place
