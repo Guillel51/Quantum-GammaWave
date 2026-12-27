@@ -59,7 +59,7 @@ static uint32_t ota_jedec(void);                 /* NOR id from the SPI driver (
 static int ota_rawread(uint32_t off, void *p, uint32_t n);   /* raw NOR read, no XIP mapping */
 static void ota_qry_ident(void);
 static void ota_qry_read(void);
-static void ota_qry_crash(void);        /* (FASE 1/3) 0x14: the .noinit record, read-only */
+static void ota_qry_crash(uint32_t cmd);   /* (FASE 1/3) 0x14 the .noinit record, (FASE 4/10) 0x15 version + width */
 #endif
 
 static uint32_t ota_rd16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
@@ -197,8 +197,8 @@ static void ota_service(void)
     else if (ota_dec[2] == 0x13 && d == 20u)
         ota_qry_read();
 #if FELUCCA_OTA_CRASH
-    else if (ota_dec[2] == 0x14 && d == 14u)
-        ota_qry_crash();                             /* (FASE 1/3) the record of .noinit, read-only */
+    else if ((ota_dec[2] == 0x14 || ota_dec[2] == 0x15) && d == 14u)
+        ota_qry_crash(ota_dec[2]);                   /* (FASE 1/3) the record, (FASE 4/10) version + width: read-only */
 #endif
 #endif /* !FELUCCA_LOADER */
 }
@@ -634,7 +634,23 @@ static void ota_qry_read(void)
 #ifndef OTA_CRASH_COPY
 static int ota_crash_copy(uint8_t *dst) { (void)dst; return 0; }
 #endif
-static void ota_qry_crash(void)
+#ifndef OTA_CRASH_WIDTH                     /* (FASE 4/10) the width 0x15 reports: felucca.c's, so this file stays
+                                             * portable (it has no fm1_crash_t); a build with no record sends 0 */
+#define OTA_CRASH_WIDTH 0u
+#endif
+#ifndef OTA_VERSION_STR                     /* (FASE 4/10) and the version string: felucca.c's too, for the same
+                                             * reason (a host build has no built-in version, so the field is empty) */
+#define OTA_VERSION_STR ""
+#endif
+/* (FASE 4/10 2026-12-27) 0x15: WHICH BUILD IS RUNNING, AND HOW WIDE ITS RECORD IS. 0x14 hands out the record of the
+ * unit's own build and the reader has to know which fm1_crash_t shaped it: the struct has changed shape more than once
+ * in this tree. 0x11 answers the MODEL and 0x12 the NOR; neither names the version. 0x15 adds the one fact that settles
+ * a layout -- the width of the record that same build sends -- and it shares this handler's header, nonce echo, crc and
+ * send with 0x14, because both replies start with ver, status, nonce and both end with a crc16. Read-only: a string out
+ * of the image and a sizeof, no flash call, no state.
+ *
+ * 0x15 body: ver(1) nonce(4) crc16(2)  ->  ver, st, nonce(4), width(4), the version string, crc16(2). */
+static void ota_qry_crash(uint32_t cmd)
 {
     /* (FASE 1/6 2026-12-26) `n` STARTS AT 0 AND THE LATE `if (st) n = 0` IS GONE. The old shape left `n` unset on the
      * malformed path and then forced it back to 0 with a second branch; one initialiser says the same thing for less
@@ -649,12 +665,21 @@ static void ota_qry_crash(void)
     b[1] = (uint8_t)st;
     ota_wr32(b + 2, st ? 0u : ota_rd32(ota_dec + 7));   /* the nonce, echoed unless the request was malformed */
     if (!st) {
-        n = (uint32_t)ota_crash_copy(b + 6);
-        if (!n)
-            b[1] = 1;                                /* no record: not a record of zeroes */
+        if (cmd == 0x15u) {                          /* the version and the record's width */
+            static const char V[] = OTA_VERSION_STR;
+            uint32_t i;
+            ota_wr32(b + 6, OTA_CRASH_WIDTH);
+            for (i = 0; i < sizeof V - 1u; i++)
+                b[10 + i] = (uint8_t)V[i];
+            n = 4u + (sizeof V - 1u);
+        } else {
+            n = (uint32_t)ota_crash_copy(b + 6);
+            if (!n)
+                b[1] = 1;                            /* no record: not a record of zeroes */
+        }
     }
     ota_wr16(b + 6 + n, ota_crc16(b, 6 + n, 0));
-    (void)ota_send_big(0x14, b, 8u + n, ota_rbuf, ota_rwire);
+    (void)ota_send_big((uint8_t)cmd, b, 8u + n, ota_rbuf, ota_rwire);
 }
 #endif /* FELUCCA_OTA_CRASH */
 #endif /* !FELUCCA_LOADER */

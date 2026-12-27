@@ -78,13 +78,19 @@ static void ota_commit(const uint8_t *parm) { (void)parm; bad_flash++; }
 static uint32_t ota_jedec(void) { bad_flash++; return 0; }
 static int ota_rawread(uint32_t off, void *p, uint32_t n) { (void)off; (void)p; (void)n; bad_flash++; return -1; }
 
+/* (FASE 4/10 2026-12-27) 0x15 REPORTS THE VERSION AND THE RECORD'S WIDTH, and the firmware's own values come from
+ * felucca.c (OTA_VERSION_STR) and hal/fm1_crash.h (OTA_CRASH_WIDTH); a host build that includes ota.c directly has
+ * neither. Here both are fixed to values a test can see, so the layout of the reply is proved and not just its length. */
+#define OTA_CRASH_WIDTH 96u
+#define OTA_VERSION_STR "v9.9.9"
+
 #include "../firmware/src/ota.c"
 
-static void send14(const uint8_t *body, uint32_t n)
+static void sendq(uint8_t cmd, const uint8_t *body, uint32_t n)
 {
     uint8_t f[64];
     uint32_t s = 0, i;
-    f[0] = 0; f[1] = 0x59; f[2] = 0x14; f[3] = (uint8_t)n; f[4] = (uint8_t)(n >> 8); f[5] = 0;
+    f[0] = 0; f[1] = 0x59; f[2] = cmd; f[3] = (uint8_t)n; f[4] = (uint8_t)(n >> 8); f[5] = 0;
     for (i = 0; i < n; i++) { f[6 + i] = body[i]; s += body[i]; }
     f[6 + n] = (uint8_t)~s;
     rx_len = pack7(f, 7u + n, rx);
@@ -92,6 +98,7 @@ static void send14(const uint8_t *body, uint32_t n)
     reply_cmd = reply_len = 0;
     ota_service();
 }
+static void send14(const uint8_t *body, uint32_t n) { sendq(0x14, body, n); }
 static void mk_req(uint8_t *b, uint32_t nonce, int good_crc)
 {
     b[0] = 1;
@@ -165,7 +172,36 @@ int main(int argc, char **argv)
     if (reply_len) { printf("FAIL a 13-byte frame was answered\n"); fails++; }
     else printf("ok  a wrong length goes unanswered\n");
 
-    /* 5. an old firmware without 0x14 has nothing to answer with: the opcode is only ours */
+    /* 5. (FASE 4/10) 0x15: the version and the width of the record this build sends, with the same header and CRC */
+    mk_req(req, 0x5A5A1234u, 1);
+    sendq(0x15, req, 7);
+    if (reply_cmd != 0x15) { printf("FAIL no 0x15 reply (cmd %02x)\n", reply_cmd); fails++; }
+    else {
+        const uint8_t *b = reply + 6;
+        uint32_t n = (uint32_t)reply[3] | (uint32_t)reply[4] << 8, vs = sizeof OTA_VERSION_STR - 1u;
+        uint16_t want = (uint16_t)ota_crc16(b, n - 2u, 0);
+        if (n != 6u + 4u + vs + 2u) { printf("FAIL 0x15 body length %u (want %u)\n", n, (unsigned)(6u + 4u + vs + 2u)); fails++; }
+        if (b[0] != 1u || b[1] != 0u) { printf("FAIL 0x15 ver/status %u/%u\n", b[0], b[1]); fails++; }
+        if (((uint32_t)b[2] | (uint32_t)b[3] << 8 | (uint32_t)b[4] << 16 | (uint32_t)b[5] << 24) != 0x5A5A1234u) {
+            printf("FAIL 0x15 nonce not echoed\n"); fails++;
+        }
+        if (((uint32_t)b[6] | (uint32_t)b[7] << 8 | (uint32_t)b[8] << 16 | (uint32_t)b[9] << 24) != 96u) {
+            printf("FAIL 0x15 width is not 96\n"); fails++;
+        }
+        if (memcmp(b + 10, OTA_VERSION_STR, vs)) { printf("FAIL 0x15 version string differs\n"); fails++; }
+        if ((uint16_t)(b[n - 2] | b[n - 1] << 8) != want) { printf("FAIL 0x15 reply crc\n"); fails++; }
+        printf("ok  0x15: nonce back, width 96, version %s, crc %04x, no flash call\n", OTA_VERSION_STR, want);
+    }
+    if (bad_flash) { printf("FAIL a flash hook ran during 0x15 (%u)\n", bad_flash); fails++; }
+
+    /* 6. 0x15 with a wrong request CRC: status 7 and no payload, like 0x14 */
+    mk_req(req, 0x00000007u, 0);
+    sendq(0x15, req, 7);
+    if (reply_cmd != 0x15 || reply[7] != 7u) { printf("FAIL 0x15 bad crc not answered 7\n"); fails++; }
+    else if (((uint32_t)reply[3] | (uint32_t)reply[4] << 8) != 8u) { printf("FAIL 0x15 bad crc reply carries a payload\n"); fails++; }
+    else printf("ok  0x15 wrong crc: status 7, no payload\n");
+
+    /* 7. an old firmware without 0x14 has nothing to answer with: the opcode is only ours */
     (void)bad;
     printf("ota_crash_test: %s\n", fails ? "FAILED" : "all checks ok");
     return fails ? 1 : 0;

@@ -196,6 +196,12 @@
 /* (FASE 1/6 2026-12-26) A MACRO, NOT A WRAPPER: a one-line static here would add a call frame to `core + unattributed`
  * for nothing, so ota.c's `ota_crash_copy(dst)` is this macro and goes straight to the header's function. */
 #define ota_crash_copy(dst) fm1_crash_copy_out(dst)
+/* (FASE 4/10 2026-12-27) the width 0x15 reports with the version: the record this same build hands out in 0x14. It is
+ * stated here, beside the copy and for the same reason, so ota.c never names fm1_crash_t. */
+#define OTA_CRASH_WIDTH ((uint32_t)sizeof(fm1_crash_t))
+/* (FASE 4/10) and the version string it reports: this file owns FELUCCA_VERSION. A host build that includes ota.c
+ * directly defines neither and 0x15 answers an empty string and width 0 -- the truth for a build with no image. */
+#define OTA_VERSION_STR FELUCCA_VERSION
 #endif
 #include "ota.c"
 #include "ota_hw.c"
