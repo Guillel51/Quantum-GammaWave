@@ -478,7 +478,11 @@ static void ui_leds(void)
 /* ---------------------------------------------------------- input --- */
 /* MIXER page: KNOB 1 LEVEL, 2 PAN, 3 REV send, 4 MUTE of the selected track (right = ON, left = OFF: the
  * track itself is ALGORITHM's, on every page). Pattern length stays on SEQ. */
-static void tracks_edit(uint32_t slot, int32_t steps)
+/* (FASE 3/7 2026-12-27) NOINLINE, AND IT IS ABOUT THE STACK, NOT SPEED. `stack_worst.py` measured edit_param's
+ * frame at 3 608 B -- 26 % of core 0's 14 080 B user stack -- because this function and the five below it are
+ * `static` and the compiler merged every branch's locals into ONE frame. Split, the deepest frame is the biggest
+ * branch instead of their sum. UI code only: nothing here runs in the audio ISR. */
+static void __attribute__((noinline)) tracks_edit(uint32_t slot, int32_t steps)
 {
     track_t *t = TSEL;
     int16_t *vp;
@@ -838,7 +842,7 @@ static void timing_edit(uint32_t slot, int32_t steps)
         step_set_dur(st, (uint32_t)d);
     }
 }
-static void step_edit(uint32_t slot, int32_t steps)
+static void __attribute__((noinline)) step_edit(uint32_t slot, int32_t steps)
 {
     step_t *st = &TSEL->step[ui.cursor];
     uint32_t i;

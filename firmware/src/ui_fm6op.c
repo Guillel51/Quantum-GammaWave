@@ -63,7 +63,7 @@ static void fop_write(uint32_t b, uint32_t v)
 }
 
 /* KNOB slot turned by steps on an operator page */
-static void fop_knob(uint32_t slot, int32_t steps)
+static void __attribute__((noinline)) fop_knob(uint32_t slot, int32_t steps)   /* (FASE 3/7: stack, see ui_input.c) */
 {
     uint32_t f = fop_field(slot), b;
     int32_t max;

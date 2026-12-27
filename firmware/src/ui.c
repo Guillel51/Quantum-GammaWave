@@ -1751,7 +1751,7 @@ static uint32_t eng_list_pos(uint32_t *total)
     return cur;
 }
 
-static void preset_step(int32_t direction)
+static void __attribute__((noinline)) preset_step(int32_t direction)   /* (FASE 3/7: stack, see ui_input.c) */
 {
     uint32_t total, cur = preset_pos(&total);
     if (!total) { ui_message(pcat && favorites.filter ? "NO FAVORITES HERE" : pcat ? "NO SOUNDS IN IT" : "NO FAVORITES"); return; }
