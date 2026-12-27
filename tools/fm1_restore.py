@@ -313,7 +313,8 @@ def open_device(port=None):
         import fm1_install as I
     except ImportError as e:
         raise RestoreError("usage", f"needs the installer's MIDI stack ({e})")
-    up = I.Updater(I.MidiBackend(), port)
+    up = I.Updater(I.MidoBackend(), port)     # (FASE 6/7 2026-12-27) the class the hal defines: the old spelling was
+                                              # an AttributeError before this path opened the port
     dev = up.find()
     if not dev:
         raise RestoreError("notfound", "no FM-1 answered on the MIDI ports")

@@ -194,7 +194,8 @@ def backup(link, out_dir, chunk=P.CHUNK, max_errors=8, progress=None):
 
 
 def run(a, backend=None):
-    backend = backend or I.MidiBackend()
+    backend = backend or I.MidoBackend()      # (FASE 6/7 2026-12-27) the class the hal defines: the old spelling was
+                                              # an AttributeError before a single 0x13 left the host
     up = I.Updater(backend, a.port)
     dev = up.find(None)
     if not dev:

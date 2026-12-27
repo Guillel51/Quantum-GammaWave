@@ -441,6 +441,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     fi
     $CC -O1 -w -Ibuild/gen -o "$OUT/settings_test" tests/settings_test.c
     run "settings: PER1..PER4 migration, palette ids and preference preservation" "$OUT/settings_test"
+    # (FASE 6/7 2026-12-27) THE BACKUP AND THE RESTORE PATHS NAME THE BACKEND THE HAL ACTUALLY HAS.
+    run "tools: MidoBackend is the class, backup and restore build it" python3 tests/backend_name_test.py
     # (3.3.40) THROUGH posix_test: ui_test runs the firmware in forked children (scr_session_fork, the two cores
     # of the second test) and calls pipe/fork/waitpid unguarded, so on a host without <sys/wait.h> it used to stop
     # the run at "call to undeclared function 'pipe'" -- six compile errors and no UI checks at all. The helper
