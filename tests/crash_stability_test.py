@@ -93,8 +93,17 @@ def main():
     if not re.search(r"h(?:->|\.)stk_used = fm1_top_stack_used\(\);", main_c):
         print("crash stability: watchdog record lacks stk_used")
         bad += 1
-    if not re.search(r"h(?:->|\.)icfg = \(uint32_t\)\(fm1_boot\.wdt_con & 255u\) << 8;", main_c):
+    # (FASE 1/3 P0 2026-12-27) the wdt byte is still written at icfg[8..15]; the same store now ORs the replaced
+    # record's EMU into icfg[16..23] (the hang's own word for the record it overwrote), so the fact checked is the
+    # shift and the mask, and the new word has its own check below.
+    if not re.search(r"h(?:->|\.)icfg = \(?\(uint32_t\)\(fm1_boot\.wdt_con & 255u\) << 8\)?", main_c):
         print("crash stability: watchdog record lacks wdt diagnostics")
+        bad += 1
+    if not re.search(r"h(?:->|\.)icfg = .*\| \(pe << 16\)", main_c):
+        print("crash stability: the watchdog record no longer keeps the replaced record's EMU")
+        bad += 1
+    if not re.search(r"h(?:->|\.)early = pv;", main_c) or not re.search(r"h(?:->|\.)gx = pd;", main_c):
+        print("crash stability: the watchdog record no longer keeps the replaced record's VEC and DBG")
         bad += 1
 
     # The report stays one page with a bounded set of crl rows and no self-call.
@@ -495,7 +504,10 @@ def main():
     if '" PART"' not in read("firmware/src/ui_dxb_crash.c"):
         print("crash stability: the page shows a partial capture as if it were complete")
         bad += 1
-    if stub.find("fm1_crash.reset = fm1_crash_reset_cause;") < 0:
+    # (FASE 1/3 P0 2026-12-27) the cause is READ where it lives (fm1_boot.p3_rst, RAM) instead of through a copy of it
+    # in main.c; the fact is the same: the minimal capture stores it before anything in the tail can run.
+    if not (stub.find("fm1_crash.reset = fm1_boot.p3_rst;") >= 0 or
+            stub.find("fm1_crash.reset = fm1_crash_reset_cause;") >= 0):
         print("crash stability: the reset cause left the minimal capture (only the XIP tail writes it)")
         bad += 1
 
