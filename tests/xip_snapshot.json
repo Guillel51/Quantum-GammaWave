@@ -14,7 +14,7 @@
   ".shstrtab": 126,
   ".strtab": 39625,
   ".symtab": 57088,
-  ".text": 578328,
+  ".text": 578344,
   "NULL": 0
  },
  "symbols": {
@@ -5268,7 +5268,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 17860
+   "size": 17868
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -13132,7 +13132,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.5.95: the flash marks pair and the diagnostics cost 8 B of .text and win 232 B of XIP in the same image (fm1_main -112, t5_ms_account -70); free XIP 3 262 B is under the 4 096 ideal and above the 2 048 floor, as measured in this commit's ELF",
+  "accepted_below_ideal": "v3.5.96: 0x15 (the version and the width of the crash record, sharing 0x14's handler) adds 16 B of .text and 8 B in core + unattributed; free XIP is under the 4 096 ideal and above the 2 048 floor, measured in this commit's ELF",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334
