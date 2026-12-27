@@ -40,8 +40,8 @@ FUNCS = ["mix_block",
          # checked together with the block: BLOCK_PATH below
          "analog_render", "digital_render", "digital_render_legacy", "digital_render_custom", "phase_render", "phase_render_impl", "phase_harm",   # (v3.3.40) phase_render is the wrapper that picks the
          # amount; phase_render_impl is the loop itself (the NOISE copy was folded into it, so the name it had is gone), "lofi_render", "formant_render",
-         "wheel_render", "wheel_block", "analog_ext", "analog_morph", "analog_dirty", "lofi_byte_render",   # (JIANT 0.4: SYNC RING SAW3,
-         # BYTE; 1.0-GW: TUBE FOLD)
+         "wheel_render", "wheel_block", "analog_ext", "analog_morph", "lofi_byte_render",   # (JIANT 0.4: SYNC RING SAW3,
+         # BYTE; 1.0-GW: TUBE FOLD, and (3/10) the same loop as analog_morph's with `dt`)
          "drum_render", "noise_render", "fm6_render", "fm6_op_run", "fm6_op_fb",
          # (FASE 4/8) the rest of the FM6 render path as the image has it TODAY: fm6_note_compute is inlined into
          # fm6_render, but fm6_env_advance, fm6_penv_advance, fm6_mant, fm6_note_of, fm6_carriers and fm6_done are

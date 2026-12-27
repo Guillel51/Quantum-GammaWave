@@ -173,10 +173,21 @@ __attribute__((noinline)) int32_t an_ui_wave(int32_t w, uint32_t ph, uint32_t *p
 
 /* (0.6.45) MORPH: the plain WAVEs blended toward the next (an_mpos), osc 2 as analog_render's, the same noise, drive
  * and filter as analog_ext (a loop of its own: the others' as they were) */
+/* (FASE 3/10 2026-12-27) ONE LOOP FOR MORPH AND FOR TUBE FOLD. analog_dirty() was this same function with one
+ * difference inside the loop: its two oscillators were an_dirt(wave, ph) where these are an_morph(mpos, ph, inc).
+ * The prologue (seven knobs, the filter's coefficients, the noise and drive scales), the noise, the drive, the
+ * filter and the voice's amplitude were byte for byte the same, and two copies of them cost `engines` 494 B that
+ * it did not have. `dt` picks the pair: NULL is the ramped morph, anything else the dirty oscillator at this
+ * block's TUBE / FOLD amount (an_dirt_set runs once, in the dispatch, as it did). The values are the ones the
+ * two loops produced: same order, same expressions, and `p[P_E4] * 256` for the cutoff where the dirty loop had
+ * `<< 8` on the same signed knob (same bits, defined). The step `dq` is only divided for the morph: one block
+ * with `dt` set skips that divide and keeps 0. */
 static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
-                                                   int32_t mpos0, int32_t mpos1)   /* (0.6.50: ramped mpos0 -> mpos1) */
+                                                   int32_t mpos0, int32_t mpos1,
+                                                   const an_dirt_t *dt)   /* (0.6.50: ramped mpos0 -> mpos1) */
 {
     const int16_t *p = t->p;
+    uint32_t wave = (uint32_t)p[P_E0];
     uint32_t i, inc1 = m->inc, ph0 = v->ph[0], ph1 = v->ph[1], ft = (uint32_t)p[P_FTYPE] % 8u;
     uint32_t inc2 = p[P_E1] || p[P_E7] ? cents_inc(m->pitch16 + p[P_E7] * 16, p[P_E1], 0) : inc1;
     int32_t m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = 8192 - p[P_E5] * 7600 / 127;
@@ -186,10 +197,18 @@ static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
     tsvf_coef(&flt, cut, p[P_E5]);
-    int32_t dq = (mpos1 - mpos0) * 256 / (int32_t)(n ? n : 1u);   /* (v1.5.16) the step is signed: * 256 */
+    int32_t dq = dt ? 0 : (mpos1 - mpos0) * 256 / (int32_t)(n ? n : 1u);   /* (v1.5.16) the step is signed: * 256 */
     for (i = 0; i < n; i++) {
-        int32_t mpos = mpos0 + ((dq * (int32_t)i) >> 8);
-        int32_t s = mulq15(an_morph(mpos, ph0, inc1), m1) + mulq15(an_morph(mpos, ph1, inc2), m2);
+        int32_t a, b, s;
+        if (dt) {
+            a = an_dirt(wave, ph0, dt);
+            b = an_dirt(wave, ph1, dt);
+        } else {
+            int32_t mpos = mpos0 + ((dq * (int32_t)i) >> 8);
+            a = an_morph(mpos, ph0, inc1);
+            b = an_morph(mpos, ph1, inc2);
+        }
+        s = mulq15(a, m1) + mulq15(b, m2);
         ph0 += inc1;
         ph1 += inc2;
         if (nz)
@@ -354,37 +373,6 @@ static __attribute__((noinline)) void analog_render(track_t *t, voice_t *v, int3
     v->s[2] = nst;
 }
 
-/* (1.0-GW) TUBE FOLD: a render of their own (analog_render's and analog_ext's loops untouched: tests/target_budget.txt),
- * osc 2 the same wave at INT / DETUNE, the same noise, drive and filter (every FILTER TYPE); how dirty: once a block */
-static __attribute__((noinline)) void analog_dirty(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    const int16_t *p = t->p;
-    uint32_t wave = (uint32_t)p[P_E0], i, inc1 = m->inc, ph0 = v->ph[0], ph1 = v->ph[1], ft = (uint32_t)p[P_FTYPE] % 8u;
-    uint32_t inc2 = p[P_E1] || p[P_E7] ? cents_inc(m->pitch16 + p[P_E7] * 16, p[P_E1], 0) : inc1;
-    int32_t m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = 8192 - p[P_E5] * 7600 / 127;
-    int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) * 4);
-    int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
-    tsvf_t flt;
-    an_dirt_t dt;
-    tsvf_coef(&flt, cut, p[P_E5]);
-    an_dirt_set(&dt, an_mext(t->mo_cur, m));
-    for (i = 0; i < n; i++) {
-        int32_t s = mulq15(an_dirt(wave, ph0, &dt), m1) + mulq15(an_dirt(wave, ph1, &dt), m2);
-        ph0 += inc1;
-        ph1 += inc2;
-        if (nz)
-            s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
-        if (drv)
-            s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        out[i] += voice_amp(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), m, i) * 2;
-    }
-    v->ph[0] = ph0;
-    v->ph[1] = ph1;
-    v->s[0] = ic1;
-    v->s[1] = ic2;
-    v->s[2] = nst;
-}
-
 /* (FASE 2) CHARACTER: KTR+ opens the filter a little more up the keyboard (the fixed tracking it always had stays),
  * TONE is a one-pole high shelf: a little more (or less) edge on every oscillator, after the filter, so it does not
  * fight RES. Both are neutral at their stored 127; s[3] / s[4] are free in ANALOG. */
@@ -434,10 +422,15 @@ static void analog_dispatch(track_t *t, voice_t *v, int32_t *out, uint32_t n, co
     }
     if (m1 >= 0 || m0 >= 0) {                         /* (0.6.45) MORPH; (0.6.50) ramped from the last block's */
         int32_t base = (int32_t)t->p[P_E0] * 256;      /* (as it leaves or comes: the plain WAVE) */
-        analog_morph(t, v, out, n, pm, m0 < 0 ? base : m0, m1 < 0 ? base : m1);
+        analog_morph(t, v, out, n, pm, m0 < 0 ? base : m0, m1 < 0 ? base : m1, 0);
     }
-    else if ((uint32_t)t->p[P_E0] >= AW_TUBE && (uint32_t)t->p[P_E0] != AW_PM)
-        analog_dirty(t, v, out, n, pm);              /* (PM is not a dirty sine: it goes through analog_ext) */
+    else if ((uint32_t)t->p[P_E0] >= AW_TUBE && (uint32_t)t->p[P_E0] != AW_PM) {
+        /* (FASE 3/10) TUBE FOLD: the morph loop with its oscillator pair (analog_morph's `dt`), the dirt set once a
+         * block as before. PM is not a dirty sine: it goes through analog_ext. */
+        an_dirt_t dt;
+        an_dirt_set(&dt, an_mext(t->mo_cur, pm));
+        analog_morph(t, v, out, n, pm, 0, 0, &dt);
+    }
     else if ((uint32_t)t->p[P_E0] >= AW_SYNC || t->p[P_FTYPE] || t->p[P_LN0] != 127)
         analog_ext(t, v, out, n, pm);                 /* (FASE 5b) .. and the plain WAVE with SYNC up: the reset is there */
     else
