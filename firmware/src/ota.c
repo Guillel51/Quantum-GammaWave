@@ -197,7 +197,7 @@ static void ota_service(void)
     else if (ota_dec[2] == 0x13 && d == 20u)
         ota_qry_read();
 #if FELUCCA_OTA_CRASH
-    else if ((ota_dec[2] == 0x14 || ota_dec[2] == 0x15) && d == 14u)
+    else if ((ota_dec[2] & 0xFEu) == 0x14u && d == 14u)   /* 0x14 and 0x15: one compare, not two */
         ota_qry_crash(ota_dec[2]);                   /* (FASE 1/3) the record, (FASE 4/10) version + width: read-only */
 #endif
 #endif /* !FELUCCA_LOADER */
@@ -642,6 +642,7 @@ static int ota_crash_copy(uint8_t *dst) { (void)dst; return 0; }
                                              * reason (a host build has no built-in version, so the field is empty) */
 #define OTA_VERSION_STR ""
 #endif
+#define OTA_VERSION_LEN (sizeof OTA_VERSION_STR - 1u)
 /* (FASE 4/10 2026-12-27) 0x15: WHICH BUILD IS RUNNING, AND HOW WIDE ITS RECORD IS. 0x14 hands out the record of the
  * unit's own build and the reader has to know which fm1_crash_t shaped it: the struct has changed shape more than once
  * in this tree. 0x11 answers the MODEL and 0x12 the NOR; neither names the version. 0x15 adds the one fact that settles
@@ -665,13 +666,14 @@ static void ota_qry_crash(uint32_t cmd)
     b[1] = (uint8_t)st;
     ota_wr32(b + 2, st ? 0u : ota_rd32(ota_dec + 7));   /* the nonce, echoed unless the request was malformed */
     if (!st) {
-        if (cmd == 0x15u) {                          /* the version and the record's width */
-            static const char V[] = OTA_VERSION_STR;
-            uint32_t i;
+        if (cmd == 0x15u) {                          /* the version and the record's width. The string is the
+                                                      * literal felucca.c already carries (the banner's), so this
+                                                      * does not keep a second copy of it: that copy was an 8 B
+                                                      * symbol plus a byte loop, and `core + unattributed` -- where
+                                                      * this lands, inlined into fm1_main -- had 14 B free. */
             ota_wr32(b + 6, OTA_CRASH_WIDTH);
-            for (i = 0; i < sizeof V - 1u; i++)
-                b[10 + i] = (uint8_t)V[i];
-            n = 4u + (sizeof V - 1u);
+            memcpy(b + 10, OTA_VERSION_STR, OTA_VERSION_LEN);
+            n = 4u + OTA_VERSION_LEN;
         } else {
             n = (uint32_t)ota_crash_copy(b + 6);
             if (!n)
