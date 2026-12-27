@@ -640,13 +640,7 @@ static void grid_keys(uint32_t pressed)
  * and not at all when it was held for a lock), on the roll the step being entered (its note keys held). [EDIT]
  * tapped meanwhile clears the held steps' locks (EDIT alone still clears the step, its locks with it). Not while a
  * song plays (STOP TO EDIT). A lock is a motion record (motion.c): AUTOMATION's PLAY plays it, CLEAR clears it */
-/* (FASE 1/10 2026-12-27) THE FIRST STEP HELD COMES OUT OF THE LOOP THAT ALREADY FOUND IT. The draw scanned the
- * returned word for its lowest set bit, and that scan was 32 B of shifted 64-bit arithmetic in the page that draws
- * the roll -- the one window with no room. The mask is built key by key here, so the lowest step is known while it
- * is built: one compare and one store in a body that runs once, and the draw reads the word it was computing.
- * `lock_low` is only meaningful when lock_held() returned a non-zero mask, which is the only way the draw uses it. */
-static uint32_t lock_low;
-static __attribute__((noinline)) uint64_t lock_held(void)
+static uint64_t lock_held(void)
 {
     const track_t *t = TSEL;
     uint32_t k, len = (uint32_t)t->p[P_SLEN], keys = fm1_in.notes & ~kb_layer;
@@ -654,19 +648,11 @@ static __attribute__((noinline)) uint64_t lock_held(void)
     if (ui.home || ui.menu || ui.confirm || ui.layer || name_on() || !song.seq_mode || cur_page()->graph != GR_ROLL ||
         !keys)
         return 0;
-    if (!grid_on()) {                                   /* the roll: the step being entered */
-        if (!(ui.entry_open && !live_rec_sel() && ui.cursor < len))
-            return 0;
-        lock_low = ui.cursor;
-        return (uint64_t)1 << ui.cursor;
-    }
+    if (!grid_on())                                     /* the roll: the step being entered */
+        return ui.entry_open && !live_rec_sel() && ui.cursor < len ? (uint64_t)1 << ui.cursor : 0u;
     for (k = 0; k < 27u; k++)
-        if (((keys >> k) & 1u) && !key_black(k) && ui.bank * 16u + key_place(k) < len) {
-            uint32_t pos = ui.bank * 16u + key_place(k);
-            if (!m)
-                lock_low = pos;                         /* the lowest step held: what the page shows */
-            m |= (uint64_t)1 << pos;
-        }
+        if (((keys >> k) & 1u) && !key_black(k) && ui.bank * 16u + key_place(k) < len)
+            m |= (uint64_t)1 << (ui.bank * 16u + key_place(k));
     return m;
 }
 
