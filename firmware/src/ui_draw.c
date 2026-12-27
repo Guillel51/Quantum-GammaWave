@@ -14,6 +14,14 @@
 static __attribute__((noinline)) void draw_menu(void);
 static int name_on(void);                              /* NAME (ui_name.c) */
 static uint64_t lock_held(void);                       /* parameter locks: the steps held on STEP (ui_input.c) */
+static uint32_t lock_low;                              /* (FASE 1/10) the first of those steps */
+/* (FASE 1/10 2026-12-27) "OVERWRITE <slot>?" AND "ERASE <slot>?" ASKED THE SAME TWO LINES: the slot's label, then the
+ * question mark. One body now, and the two dialogs call it. */
+static void slot_label_q(char *a, uint32_t k)
+{
+    up_slot_label(a + str_len(a), k);
+    str_cpy(a + str_len(a), "?", 2);
+}
 static void name_draw(void);
 
 /* --------------------------------------------------------- drawing --- */
@@ -1594,11 +1602,7 @@ static __attribute__((noinline)) void draw_columns(void)
      * scan moves the word it tests, so it ends in at most 63 steps because the word is not zero. */
     uint64_t held = lock_held();                 /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
     if (pg->graph == GR_ROLL && held) {
-        uint32_t st = 0;
-        while (!(held & 1u)) {                       /* the first step held: its values */
-            held >>= 1;
-            st++;
-        }
+        uint32_t st = lock_low;                  /* (FASE 1/10) the first step held, found where the mask is built */
         for (c = 0; c < 4u; c++) {
             uint32_t id = lock_id(c);
             const param_desc_t *d;
@@ -2290,14 +2294,12 @@ static void confirm_text(char *a, char *b)
         break;
     case CF_OVR_USER:
         str_cpy(a, "OVERWRITE ", 24);
-        up_slot_label(a + str_len(a), k);
-        str_cpy(a + str_len(a), "?", 2);
+        slot_label_q(a, k);                          /* (FASE 1/10) one body for the two dialogs that ask it */
         up_name(k, b);                               /* the sound stored there */
         break;
     case CF_ERASE_USER:
         str_cpy(a, "ERASE ", 24);
-        up_slot_label(a + str_len(a), k);
-        str_cpy(a + str_len(a), "?", 2);
+        slot_label_q(a, k);
         up_name(k, b);
         break;
     case CF_LOAD_PAT: {
