@@ -72,6 +72,22 @@ int main(void)
                  ok && q2.t[0].p[P_SLEN] == 16 && q2.t[1].p[P_SLEN] == 16 &&
                  q2.t[2].p[P_SLEN] == 16 && q2.t[3].p[P_SLEN] == 16);
 
+    /* (FASE EXTRA 2026-12-27) THE LEN GESTURE ITSELF (src/seq.c seq_len_turn), the writer behind the SEQ grid's
+     * ACC + knob 1. It must reach the 64 the buffers carry, stop at both ends, and never delete the steps a cut
+     * leaves outside the new length: the step at 20 keeps its note at LEN 12, which is the "do not destroy" rule. */
+    a->p[P_SLEN] = 16;
+    a->step[20] = (step_t){ .note = {72, 0, 0, 0}, .n = 1, .time = ST_NOTE, .flags = 0, .vel = 100, .hit = 1, .acc = 0 };
+    for (i = 0; i < 20u; i++)
+        (void)seq_len_turn(a, 1);
+    bad += check("the grid's LEN: 16 + 20 turns = 36", a->p[P_SLEN] == 36);
+    a->p[P_SLEN] = 12;
+    bad += check("a length cut keeps the step above it (the note at step 20 is still there)",
+                 a->step[20].n == 1 && a->step[20].note[0] == 72);
+    a->p[P_SLEN] = 64;
+    bad += check("the grid's LEN stops at 64", seq_len_turn(a, 1) == 64 && a->p[P_SLEN] == 64);
+    a->p[P_SLEN] = 1;
+    bad += check("the grid's LEN stops at 1", seq_len_turn(a, -1) == 1 && a->p[P_SLEN] == 1);
+
     printf("pattern length per track: %s\n", bad ? "FAILED" : "passed");
     return bad;
 }

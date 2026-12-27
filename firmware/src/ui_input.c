@@ -568,8 +568,27 @@ static void page_go(int32_t d)
 /* the grid's knobs: 1 STEP (the cursor), 2 LANE, 3 HIT and 4 ACC of the lane at the cursor (right on, left off) */
 static void grid_edit(uint32_t slot, int32_t steps)
 {
-    if (slot == 0u)
+    if (slot == 0u) {
+        /* (FASE EXTRA 2026-12-27) ACC + KNOB 1 IS THE PATTERN'S LEN. The grid takes the four knobs for the cursor,
+         * the lane, the hit and the accent, and LEN -- the first column of this same page -- had no control at all,
+         * which is why the sequence never passed sixteen. One click of the knob is one step, the page's LEN column
+         * shows the value at once, and the writer is seq_len_turn (src/seq.c), the one the tests drive. The ACC key
+         * already changes what the grid does (the footer says ACCENT); this is its other job while knob 1 turns. */
+        if (black_held(GK_ACC)) {
+            track_t *t = TSEL;
+            int32_t was = t->p[P_SLEN] > 0 ? t->p[P_SLEN] : 16;
+            int32_t n;
+            char m[20];
+            if (busy_stop()) return;
+            n = (int32_t)seq_len_turn(t, steps > 0 ? 1 : -1);
+            if (n == was) { ui_message(was >= NSTEP ? "LEN 64: MAX" : "LEN 1: MIN"); return; }
+            if (ui.cursor >= (uint32_t)n) cursor_set(n - 1);
+            str_kv(m, sizeof m, "LEN ", n);
+            ui_message(m);
+            return;
+        }
         cursor_set(ui.cursor + steps);
+    }
     else if (slot == 1u)
         ui.lane = (uint8_t)clamp((int32_t)ui.lane + (steps > 0 ? 1 : -1), 0, NLANE - 1);
     else if (slot == 2u)

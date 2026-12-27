@@ -1252,6 +1252,10 @@ static inline uint32_t swing_step_len(const track_t *t, uint32_t base, uint32_t 
 /* (v1.5.6) gfx.c: forget the last canvas blit, so the next one is sent even if its pixels match. Call it from every
  * path that writes the panel outside gfx's cv_blit (lcd_fill, the panels' own clears). */
 void gfx_forget(void);
+/* (FASE EXTRA 2026-12-27) THE PATTERN'S LENGTH, ONE WRITER. src/seq.c defines it: the SEQ grid's LEN gesture
+ * (ACC + knob 1, ui_input.c) and the tests both go through it, so the number the page shows and the number the
+ * sequencer wraps on cannot drift. It never deletes a step: the steps above the new length keep their hits. */
+uint32_t seq_len_turn(track_t *t, int32_t d);
 /* (FASE 8) eng_formant.c: a vowel's three formants (Hz*16, BW*16), read-only for the VOICE page */
 void formant_show(int32_t pos, int32_t *f, int32_t *b);
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */

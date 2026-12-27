@@ -36,6 +36,22 @@ static __attribute__((noinline)) void st_micro_set(step_t *s, int32_t m)
 static uint32_t step_chance(const step_t *s) { return !s->probability ? 100u : s->probability <= 100u ? s->probability : 0u; }
 static void step_set_chance(step_t *s, uint32_t chance) { s->probability = (uint8_t)(chance >= 100u ? 0u : chance ? chance : 101u); }
 
+/* (FASE EXTRA 2026-12-27) LEN, FROM THE GRID, AND ONLY HERE. The PATTERN page has always shown LEN (P_SLEN, 1..NSTEP)
+ * in its first column, but the step grid owns all four knobs -- STEP, LANE, HIT, ACC -- so no control reached that
+ * value: the page showed a length only the SHAPE page's STRETCH / REPEAT could move, and the pattern's own step
+ * entry could not pass sixteen. That is the owner's report ("Length in two screens, and the sequence stays 16").
+ * ACC + knob 1 turns it one step at a time, and this is the writer: the same store the sequencer reads
+ * (`len = clamp(t->p[P_SLEN], 1, NSTEP)`, in this file), clamped to the 64 steps the buffers already carry. A cut
+ * is not a delete: the steps above the new length keep their hits, notes and locks, so raising LEN again gives the
+ * music back. Nothing here is a new buffer and no window grows. */
+uint32_t seq_len_turn(track_t *t, int32_t d)
+{
+    int32_t was = t->p[P_SLEN] > 0 ? t->p[P_SLEN] : 16;
+    int32_t n = clamp(was + d, 1, NSTEP);
+    t->p[P_SLEN] = (int16_t)n;
+    return (uint32_t)n;
+}
+
 static const uint16_t SCALE_MASK[] = {
     0xFFF,                                   /* CHR */
     (1 << 0) | (1 << 2) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 11),   /* MAJ */
