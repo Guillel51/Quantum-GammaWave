@@ -431,8 +431,8 @@ static void fm1_main(void)
                                                              * boot's own counter and starts at 0 so the audio
                                                              * supervisor stays out of the bring-up */
             h->stk_used = fm1_top_stack_used();             /* (FASE 9) the hang's recorded stack high-water */
-            h->icfg = ((uint32_t)(fm1_boot.wdt_con & 255u) << 8) | (pe << 16);   /* (FASE 1/3 P0) plus the replaced
-                                                               * record's EMU, below the wdt byte's neighbours */
+            h->icfg |= (pe << 16);                  /* (FASE 1/3 P0) plus the replaced record's EMU; the low byte is
+                                                     * the wire's count from the block just above (FASE 3/10) */
             h->early = pv;                          /* (FASE 1/3 P0) what the WATCHDOG does not spend, with what the
                                                      * record it replaces left there: its VEC, its DBG and its EMU */
             h->gx = pd;
@@ -442,7 +442,16 @@ static void fm1_main(void)
             h->etm[0] = felucca_dbg.loop_ms;                /* the heartbeat is still the last iteration's value */
             h->etm[1] = felucca_dbg.loop_halves;
             h->etm[2] = felucca_dbg.halves;                 /* nothing has rendered since the reset: audio at the reset */
-            h->etm[3] = felucca_dbg.prev_in_audio;
+            /* (FASE 3/10) THE DRAW MILESTONE AND THE WIRE, IN THE WORD AND THE BYTE NO HANG USES FULLY.
+             * etm[3] carried one bit (in_audio); the six DRAW milestones go above it, so an old decoder that masks
+             * bit 0 reads the same answer. icfg's low byte was free in a hang record (bits 8-15 are wdt_con, 16-23
+             * the replaced EMU) and now carries the blocks the wire moved after the loop's last heartbeat, clamped
+             * at 255: zero means the wire stopped with the loop. */
+            h->etm[3] = felucca_dbg.prev_in_audio | ((fm1_draw_step & 7u) << 1);
+            {
+                uint32_t dn = fm1_dma_n - felucca_dbg.loop_dma;
+                h->icfg = ((uint32_t)(fm1_boot.wdt_con & 255u) << 8) | (dn > 255u ? 255u : dn);
+            }
             /* (FASE 7/7 2026-12-27) THE TWO WITNESSES A HANG LEAVES, IN THE TWO WORDS IT NEVER USED. A hang takes no
              * CPU exception, so `emu` and `dbg` reached the record as zero and the nine photos of 2026-12-24 through
              * 26 could not say whether the millisecond clock and core 1 had outlived the loop. They say it now: `emu`
@@ -644,6 +653,7 @@ static void fm1_main(void)
          * question a hang leaves open: the loop stopped at this uptime, with this many audio halves rendered. */
         felucca_dbg.loop_ms = m;
         felucca_dbg.loop_halves = felucca_dbg.halves;
+        felucca_dbg.loop_dma = fm1_dma_n;                /* (FASE 3/10) the wire's count as the loop last saw it */
         felucca_dbg.loop_t5 = felucca_dbg.timer_irqs;   /* (FASE 7/7) the clock as the loop saw it: the hang record
                                                          * compares it with the clock found at the reset */
         fx_rev_service();                      /* (this round) a reverb model change's clear: here, off the ISR */

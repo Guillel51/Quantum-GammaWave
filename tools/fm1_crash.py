@@ -109,6 +109,26 @@ def layout_warning(rec):
 
 CR_HANG_AUDIO_TOGETHER = 64       # firmware/src/crash_info.h: under this many halves is the block in flight
 
+# (FASE 3/10 2026-12-27) etm[3] CARRIED ONE BIT AND NOW CARRIES SIX.
+# Bit 0 is still "the reset was found inside the audio ISR"; bits 1-3 are the DRAW milestone the frame last reached
+# (hal/fm1_crash.h DRAW_FRAME_*) and bits 4-31 are zero. A decoder that tests the whole word -- as this one did --
+# read a milestone of 5 as 10 and answered "inside the audio ISR" for a frame that was merely mid page, so the mask
+# below is not cosmetic: it is what keeps an old answer true. icfg's low byte is the SPI blocks the wire completed
+# after the loop's last heartbeat (0 = the panel stopped with the loop); a FAULT record packs icfg with cr_pack()
+# and keeps its branch trace in etm, so neither field is read off a fault.
+CR_DRAW_STEPS = {0: "NONE", 1: "ENTRY", 2: "PAGE", 3: "RENDERER", 4: "GRAPH", 5: "FRAMEBUF",
+                 6: "WIRE", 7: "DONE"}
+
+def hang_draw(rec):
+    """(milestone name, wire count, detail) for a hang record; None for a fault."""
+    if rec["vec"] != 0xFFFFFFFF:
+        return None
+    step = (rec["etm"][3] >> 1) & 7
+    wire = rec["icfg"] & 0xFF
+    return (CR_DRAW_STEPS[step], wire,
+            "DRAW stopped at %s (milestone %d), and the panel's wire completed %d block(s) after the loop's last "
+            "heartbeat" % (CR_DRAW_STEPS[step], step, wire))
+
 def explain(rec):
     """(name, detail) for WHO stopped, from the words the record already carries.
 
@@ -127,8 +147,8 @@ def explain(rec):
     if rec["stage"] == 10:
         return ("MILLISECOND CLOCK STALL",
                 "stage 10: the loop's wait hit its spin ceiling and fm1_ms did not move")
-    if rec["etm"][3]:
-        return ("HANG INSIDE THE AUDIO ISR", "etm[3] = 1: the reset was found inside the audio interrupt")
+    if rec["etm"][3] & 1:
+        return ("HANG INSIDE THE AUDIO ISR", "etm[3] bit 0 = 1: the reset was found inside the audio interrupt")
     loop_ms, loop_halves, halves = rec["etm"][0], rec["etm"][1], rec["etm"][2]
     if loop_ms == 0:
         return ("NOT DETERMINED", "etm[0] = 0: no loop heartbeat was written, so there is no LOOP to compare")
@@ -228,6 +248,8 @@ def print_record(r, out):
         if out.get("stop_class"):
             print("  %s" % out["stop_class"]["class"])
             print("               %s" % out["stop_class"]["reason"])
+        if hang_draw(rec):                                  # (FASE 3/10) the DRAW milestone and the wire
+            print("  %s" % hang_draw(rec)[2])
     if out.get("layout_warning"):
         print("LAYOUT: " + out["layout_warning"])
         print("        the words above are the bytes the unit sent; do not read them as fields of this firmware's")

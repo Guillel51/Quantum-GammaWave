@@ -200,6 +200,40 @@ static uint32_t cr_stop_class(const fm1_crash_t *c)
         return cr_hang_audio_kept(c->etm[1], c->etm[2]) ? (uint32_t)CR_STOP_AUDIO_DEAD : (uint32_t)CR_STOP_LOOP_SPIN;
     return c->dbg ? (uint32_t)CR_STOP_CORE1_ONLY : (uint32_t)CR_STOP_CPU_GONE;
 }
+/* (FASE 3/10 2026-12-27) THE STEP OF THE DRAW FRAME THE RUN STOPPED IN, AND WHETHER THE WIRE MOVED AFTER THE LOOP.
+ * Before this a hang record said `stage 5 DRAW` and nothing more, so nine captures could not separate a page that
+ * never dispatched from a renderer that never returned from a blit that never finished. The writer is the drawing
+ * code (fm1_draw_step, hal/fm1_crash.h) and the record keeps it in etm[3], above the in_audio bit that was the only
+ * thing the word carried before; an old decoder that masks bit 0 reads the same answer it did. icfg's low byte was
+ * free in a hang record and now carries the SPI blocks the wire completed after the loop's last heartbeat (clamped at
+ * 255): 0 means the panel stopped with the loop. Both answer only for a hang: a fault record packs icfg with
+ * cr_pack() and has a branch trace of its own, so reading these off one would invent a number. */
+static uint32_t cr_hang_draw_step(const fm1_crash_t *c)
+{
+    if (c->vec != 0xFFFFFFFFu)
+        return (uint32_t)DRAW_FRAME_NONE;
+    return (c->etm[3] >> 1) & 7u;
+}
+static const char *cr_draw_step_name(uint32_t s)
+{
+    switch (s) {
+    case DRAW_FRAME_ENTRY: return "ENTRY";
+    case DRAW_FRAME_PAGE: return "PAGE";
+    case DRAW_FRAME_RENDER: return "RENDERER";
+    case DRAW_FRAME_GRAPH: return "GRAPH";
+    case DRAW_FRAME_BUFFER: return "FRAMEBUF";
+    case DRAW_FRAME_WIRE: return "WIRE";
+    case DRAW_FRAME_DONE: return "DONE";
+    default: return "NONE";
+    }
+}
+static uint32_t cr_hang_dma_after(const fm1_crash_t *c)
+{
+    if (c->vec != 0xFFFFFFFFu)
+        return 0u;
+    return c->icfg & 255u;
+}
+
 /* A hang whose predecessor left a vector did not come from nothing: the run before it died taking a fault, and its PC
  * is fm1_cr_prev[1]. `early` carries that predecessor's VEC in a hang record (main.c packs it before the memset), so
  * the test is one field and no state. */

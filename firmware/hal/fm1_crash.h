@@ -91,6 +91,11 @@ static uint32_t fm1_cr_prev[3] __attribute__((section(".noinit"), unused));   /*
  * file-local object would let the compiler assume its zero initial value and
  * fold the magic check away. */
 fm1_crash_t fm1_crash __attribute__((section(".noinit")));
+/* (FASE 3/10 2026-12-27) THE DRAW MILESTONE, IN ITS OWN WORD AND NOT IN felucca_dbg. lcd.c is included before
+ * audio.c, so the drawing code that must write it (the blit lives in lcd.c) cannot see felucca_dbg's type; a
+ * four-byte .noinit word declared here is visible to every writer, which is the whole point of this header. It
+ * survives the reset like the record, and main.c copies it into the hang record's etm[3]. */
+uint32_t fm1_draw_step __attribute__((section(".noinit")));
 /* (v3.5.11) THE LOG WAS A COPY OF THE RECORD. With FM1_CRASH_LOG at 1 it held fm1_crash itself, once: 88 B of
  * .noinit that the window cannot grow to hold, spent on a duplicate. The name stays an alias, so the console's
  * loop and the WDT boot path read the same bytes and nothing else changes; the freed 88 B pay for the graph
@@ -115,6 +120,15 @@ uint32_t fm1_crash_in_fault __attribute__((section(".noinit")));
  * A call that never returns leaves its bit set -- that is the whole point -- and the boot copies the bits into the
  * record's flags before it clears the byte, so the page and `crash` on the console can say which family it was.
  * It lives in .noinit with the record and for the same reason: it has to outlive the reset it describes. */
+/* (FASE 3/10 2026-12-27) THE MILESTONES OF ONE DRAW FRAME, NUMBERED WHERE THE DRAWING CODE CAN SEE THEM.
+ * `stage 5 DRAW` covered a whole frame: the nine captures of v3.5.100 said DRAW and nothing more, so the step that
+ * stopped -- the page, the dispatcher, a renderer, a graph, the framebuffer, the wire -- was unknown. Each writer is
+ * the context that owns that step (ui_draw.c, ui_graph.c, lcd.c), one store of a constant, and the hang record keeps
+ * the last one in etm[3] above the in_audio bit. The order is the frame's own order, so a record's number reads as
+ * "everything below it finished". */
+enum { DRAW_FRAME_NONE, DRAW_FRAME_ENTRY, DRAW_FRAME_PAGE, DRAW_FRAME_RENDER, DRAW_FRAME_GRAPH,
+       DRAW_FRAME_BUFFER, DRAW_FRAME_WIRE, DRAW_FRAME_DONE };
+
 #define FM1_CR_INFLASH 0x10u
 #define FM1_CR_IROFF   0x20u
 /* (FASE 1/6 2026-12-25) THE SUPERVISOR'S OWN RESET LEAVES A MARK, OR IT LEAVES NOTHING.

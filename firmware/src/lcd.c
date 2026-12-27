@@ -20,6 +20,13 @@ static void lcd_spin(uint32_t n)
         ;
 }
 
+/* (FASE 3/10 2026-12-27) DMA PROGRESS, COUNTED WHERE IT COMPLETES. The panel's transfers are the one piece of the
+ * machine whose progress a hang could not show: `stage 5 DRAW` covered the page, the graph and the wire, and nothing
+ * said whether the SPI engine was still moving blocks when the loop stopped. lcd_sync() is the point where a
+ * transfer finishes, so this word is a monotonic count of completed blocks. One store per block, one word of
+ * .noinit (it has to outlive the reset it describes, like the record); the boot reads it against the count the loop
+ * last saw (felucca_dbg.loop_dma) and the record carries the difference in icfg's low byte. */
+uint32_t fm1_dma_n __attribute__((section(".noinit")));
 static void lcd_sync(void)          /* finish the running transfer (before touching its buffer) */
 {
     if (!lcd_busy)
@@ -27,6 +34,7 @@ static void lcd_sync(void)          /* finish the running transfer (before touch
     fm1_lcd_wait();
     fm1_lcd_deselect();
     lcd_busy = 0;
+    fm1_dma_n++;                    /* the wire moved a block: evidence of DMA progress after a hang */
 }
 
 static void lcd_cmd(uint8_t c)
@@ -137,6 +145,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 {
     if (!w || !h)
         return;
+    fm1_draw_step = DRAW_FRAME_WIRE;              /* (FASE 3/10) the pixels are going to the panel now */
     lcd_window(x, y, x + w - 1u, y + h - 1u);
     lcd_data(px, w * h * 2u);
 }
