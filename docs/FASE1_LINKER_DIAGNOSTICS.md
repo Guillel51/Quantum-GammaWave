@@ -41,10 +41,32 @@ C es de 140 B para la misma información.
 Ahora `[2]` guarda su `rets`: **la dirección a la que esa parada anterior habría vuelto**, que es el segundo dato
 que pedía la fase. Coste: 4 B de `.noinit` (había 48 libres) y un store en el arranque.
 
-## 4. Medición del build de esta fase
+## 4. Medición del build de esta fase (commit `7c3ae386`, run `target build` 2026-12-27 18:57 UTC)
 
-Se completa con los números del job `AC791N build + memory budgets + manifest` de este commit (ELF, MAP y sus
-SHA-256 quedan listados abajo, en §7).
+| Ventana | Medido | Tope | Libre |
+|---|---|---|---|
+| XIP imagen | **580 844** | 584 306 | 3 462 |
+| `core + unattributed` | **60 674** | 60 700 | 26 |
+| `graph (the pages)` | 116 984 | 117 020 | 36 |
+| `graph + sequencer` | 66 822 | 67 200 | 378 |
+| `engines` | 28 030 | 28 300 | 270 |
+| `fx + slicer` | 26 390 | 26 500 | 110 |
+| `storage + ota` | 19 590 | 19 600 | 10 |
+| `voice + mod` | 15 336 | 15 400 | 64 |
+| `ui (the rest)` | 132 888 | 132 890 | 2 |
+| `usb + midi` | 4 142 | 4 204 | 62 |
+| `libc` | 330 | 334 | 4 |
+| NOINIT | 15 648 | 15 696 | 48 |
+| `.data+.bss` | 88 656 | 98 304 | 9 648 |
+| POOL | 304 460 | 320 512 | 16 052 (suelo 8 192) |
+| LOWBUF | 26 840 | 32 768 | 5 928 |
+| RAMTEXT | 3 744 | 5 008 | 1 264 |
+
+Todos los módulos `ok`, el gate AC791N **verde**. **Coste de esta fase sobre `b34859aa`: 0 B de XIP, 0 B de
+NOINIT.** `fm1_cr_prev[3]` no aparece en el ELF de destino porque su único lector es `console.c`, que ese build
+compila fuera: el compilador se lleva el array y sus stores, como ya estaba documentado para el par anterior.
+`cr_stop_class()` tampoco se instancia. El estado de recursos es el mismo del cierre de la Fase 7 y **todos los
+presupuestos originales quedan intactos**.
 
 ## 5. Clasificación: seis resultados, ninguna invención
 
@@ -76,6 +98,11 @@ cadena "excepción y después cuelgue" de dos de las nueve capturas.
 
 - Commits de la fase y diff: ver `git log` de esta rama.
 - Test: `tests/diag_class_test.c` (12 comprobaciones, verde en host x86-64 con clang de `~/.qg-tools`).
-- ELF y MAP: artefacto `ac791n-<sha>` del run del job AC791N de este commit, con su SHA-256 anotado aquí.
+- ELF y MAP: artefacto `ac791n-7c3ae386087dac6ba47c74578921afb1c25fb020` del run del job AC791N, guardado en
+  `artifacts/forensics/v3.6.0-fase1/`:
+  - `felucca.elf` SHA-256 `18e9862d10146644c1555d604b8d9a476f4b9b815242aa451e2005cdc559e6e1`
+  - `felucca.map` SHA-256 `0e4c016dc444d64e2620022ad2a54bb817c1ab4d6321d43c71904c7919689d21`
+  - `felucca.bin` SHA-256 `6ba4335877f200ff6bb1fd082e7f56b556b179dcd38e28e5d73911d0d1c86f53`
+  - `felucca.fwsc` SHA-256 `268c3ecceb85f5f74c6e7b301899cc27881cfca754f4373bfc3fd1904224f153`
 - Compatibilidad 0x14: `fm1_crash_t` sigue siendo 96 B (`_Static_assert` en `hal/fm1_crash.h`), así que el registro
   que viaja por SysEx no cambia de tamaño ni de orden.
