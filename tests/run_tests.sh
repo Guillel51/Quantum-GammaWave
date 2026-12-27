@@ -259,6 +259,11 @@ if [ -f "release/felucca-$_v.fwsc" ]; then
 else
     run "release set: this tree carries $_v and has no package yet: the release is due, not broken" python3 tests/release_due.py
 fi
+# (CIERRE 2026-12-27) THE RULE ASKS THE FIRMWARE. release_due.py failed the tree with three commits that
+# touch only tests, docs and .gitignore; a version invented to green it is what AGENTS §10 forbids. The
+# classification that fixed it is pinned here: what the image is built from owes a release, the rest does not.
+run "release due: a firmware path (firmware/, build.sh, tools/build.py, tools/gen_*) owes a release; a test, a document, .gitignore, a workflow, the site and the emulator do not; a mixed commit does" \
+    python3 tests/release_due_test.py
 # The matrix is the record and the index is generated from it: a row that goes back to PENDING, or a fixed
 # row nobody re-read, fails here instead of being discovered by whoever reads the gate next.
 run "evidence index: docs/EVIDENCE.md is exactly what docs/VALIDATION_MATRIX.md says" python3 tools/evidence_index.py --check

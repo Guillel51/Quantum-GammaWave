@@ -117,6 +117,25 @@ en toda la campaña.
 
 ---
 
+## 5b. Un gate contradictorio, corregido (cierre 2026-12-27)
+
+`tests/release_due.py --strict` fallaba el árbol con **tres commits que no tocan el firmware** (dos pruebas y
+un documento, más `.gitignore`): pedía una versión para trabajo que el §10 de AGENTS, en su corrección del
+2026-12-04, exime de release. La única forma de ponerlo verde habría sido inventar una versión, que es
+justamente lo que esa corrección prohíbe.
+
+El tool ahora mira **qué toca cada commit**: `firmware/`, `build.sh`, `tools/build.py` y `tools/gen_*` son lo
+que la imagen se construye, y sólo eso debe una release. Lo fija `tests/release_due_test.py` (13 casos, en la
+suite). Antes y después, del mismo árbol:
+
+```
+antes:  release_due: 3 commit(s) after v3.5.100, and HEAD is v3.5.100 (untagged)  -> FAILED (exit 1)
+ahora:  release_due: 3 commit(s) after v3.5.100 (0 touch the firmware), ... -> exit 0
+```
+
+No se movió la versión ni el tag: los tres commits son pruebas, documentación y `.gitignore`, y el firmware
+publicado sigue siendo el de `69fe67f2`.
+
 ## 6. Regla que se respetó
 
 No se declaró el instrumento libre de crasheos. No se movió ningún límite para pasar un gate. No se

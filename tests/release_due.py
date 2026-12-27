@@ -37,6 +37,37 @@ def version():
     return m.group(1) if m else None
 
 
+# (CIERRE 2026-12-27) THE RULE IS ABOUT A FIRMWARE DELIVERY, SO THE CHECK ASKS THE FIRMWARE.
+# The owner corrected the scope on 2026-12-04 (AGENTS §10): "a change that does not modify the firmware --
+# a workflow, a test, a tool, a document, the site's own text -- bumps no version and publishes no release".
+# This tool counted every commit after the tag, so three commits that touch only tests, docs and .gitignore
+# left the tree red with nothing to ship, and the only way to green it would have been inventing a version --
+# exactly what that correction forbids. It now looks at what each commit touches and counts only the ones
+# the firmware image is built from.
+FIRMWARE_PATHS = ("firmware/", "build.sh", "tools/build.py", "tools/gen_")
+
+
+def touches_firmware(paths):
+    """True when any path of the commit is part of what the image is built from."""
+    for p in paths:
+        if any(p == f or p.startswith(f) for f in FIRMWARE_PATHS):
+            return True
+    return False
+
+
+def firmware_commits(tag):
+    """the commits after `tag` that touch the firmware, as (sha, subject)."""
+    out = git("log", "--format=%H", f"{tag}..HEAD")
+    if not out:
+        return []
+    work = []
+    for sha in out.splitlines():
+        files = git("show", "--name-only", "--format=", sha) or ""
+        if touches_firmware([f for f in files.splitlines() if f.strip()]):
+            work.append((sha, git("log", "-1", "--format=%s", sha) or ""))
+    return work
+
+
 def main():
     strict = "--strict" in sys.argv[1:]
     ver = version()
@@ -57,13 +88,20 @@ def main():
         print(f"release_due: {ver} is {tag} and there is nothing after it: up to date")
         return 0
     at_head = git("describe", "--tags", "--exact-match", "HEAD")
-    print(f"release_due: {n} commit(s) after {tag}, and HEAD is "
+    fw = firmware_commits(tag)
+    print(f"release_due: {n} commit(s) after {tag} ({len(fw)} touch the firmware), and HEAD is "
           + (f"tagged {at_head}" if at_head else f"{ver} (untagged)"))
+    for sha, subj in fw[:8]:
+        print(f"release_due:   firmware  {sha[:8]}  {subj[:70]}")
+    if not fw:
+        print("release_due: none of them changes what the image is built from (tests, docs, site, workflows):")
+        print("             the corrected scope of the rule (AGENTS §10, 2026-12-04) owes no version for those")
+        return 0
     print("release_due: THE RULE -- each thing added ships a release: pin the version, build --release,")
     print("             make_release.py --sync, tag, push the tag. Do not start the next feature first,")
     print("             and leave margin in the app area (docs/RELEASE_POLICY.md).")
     if strict:
-        print("release_due: FAILED -- unreleased work on the version line")
+        print("release_due: FAILED -- firmware work on the version line with no release after it")
         return 1
     return 0
 
