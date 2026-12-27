@@ -18,6 +18,17 @@ voice_t vpool[VPOOLN];
 /* (FASE 1 2026-11-25) the engines' shared arenas (core.h): one engine's state per track, one per slot */
 eng_arena_t eng_arena[NTRK];
 slot_arena_t slot_arena[VPOOLN];
+/* (FASE 2/6 2026-12-26) THE SPLIT FOR A >> 12 PRODUCT, defined here since FASE 3/10. The part's output ramp
+ * (fx.c `(x * gl) >> 12`) and the TYPE crossfade (tf_run below) multiply a sample by a Q12 ramp: 788 753 * 4 096 and
+ * -568 811 * 3 776 both leave int32, which C calls undefined and UBSan reached in mix_part and in this fade.
+ * a = (a >> 12) * 4096 + (a & 4095) exactly, and the first term is a multiple of 4096, so the two halves sum to the
+ * same (a*b)>>12 whenever that result fits and no intermediate leaves the type for the samples these two paths carry
+ * (|a| below 2^19 keeps the high term inside int32 with a Q12 ramp). Callers pass the RAMP as b. It was in dsp.c;
+ * that file is "core + unattributed" and its 18 B were the 4 B that window was over in the AC791N build. */
+static inline int32_t mulq12_wide(int32_t a, int32_t b)
+{
+    return (a >> 12) * b + (((a & 0xFFF) * b) >> 12);
+}
 uint8_t slot_eng[VPOOLN];
 /* (3.3.39) the slot's address, written once for WHEEL, ADDITIVE and NOISE (core.h): as a macro the modulo and the
  * add were emitted at every call site, inside `add_render` and `wheel_render`. One call is four bytes. */

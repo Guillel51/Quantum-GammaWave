@@ -24,16 +24,11 @@ static inline int32_t mulq15_wide(int32_t a, int32_t b)
 {
     return (a >> 15) * b + (((a & 0x7FFF) * b) >> 15);
 }
-/* (FASE 2/6 2026-12-26) THE SAME SPLIT FOR A >> 12 PRODUCT. The part's output ramp (fx.c `(x * gl) >> 12`) and the
- * filter crossfade (voice.c `((y - y0) * w) >> 12`) multiply a sample by a Q12 ramp: 788 753 * 4 096 and
- * -568 811 * 3 776 both leave int32, which C calls undefined and UBSan reached in mix_part and in the voice's fade.
- * a = (a >> 12) * 4096 + (a & 4095) exactly, and the first term is a multiple of 4096, so the two halves sum to the
- * same (a*b)>>12 whenever that result fits and no intermediate leaves the type for the samples these two paths carry
- * (|a| below 2^19 keeps the high term inside int32 with a Q12 ramp). Callers pass the RAMP as b. */
-static inline int32_t mulq12_wide(int32_t a, int32_t b)
-{
-    return (a >> 12) * b + (((a & 0xFFF) * b) >> 12);
-}
+/* (FASE 3/10 2026-12-27) mulq12_wide lives in voice.c, not here. Same split, same callers; the move is the
+ * attribution: a function is charged to the file that defines it, `dsp.c` is "core + unattributed" (60 704 of
+ * 60 700 in the AC791N build of b8fcdb0a, -4) and its 18 B were what put that window over. voice.c and fx.c, the
+ * only two callers, are "voice + mod" (28 B free) and "fx + slicer" (124 B free), and felucca.c includes voice.c
+ * before fx.c. */
 /* (F5) THE DC BLOCKER'S POLE, WRITTEN SO IT CANNOT OVERFLOW. Both additive engines filter with
  * ((v * 32744) + 16384) >> 15. The constant is 0.9994 in Q15 and the expression is fine for a normal sample,
  * but the intermediate is not bounded by the sample: 96 000 (a post-filter voice peak) times 32 744 already
