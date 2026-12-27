@@ -1,20 +1,20 @@
 {
  "sections": {
-  ".boot_blob": 2568,
+  ".boot_blob": 2584,
   ".bss": 87760,
   ".c1_stacks": 7188,
-  ".c1_text": 148,
+  ".c1_text": 160,
   ".data": 876,
   ".hot_text": 0,
   ".lowbuf": 26840,
-  ".noinit": 15644,
+  ".noinit": 15648,
   ".pool": 304460,
-  ".ram_text": 3576,
+  ".ram_text": 3584,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39625,
+  ".strtab": 39614,
   ".symtab": 57088,
-  ".text": 578344,
+  ".text": 578100,
   "NULL": 0
  },
  "symbols": {
@@ -28,7 +28,7 @@
   },
   ".L_MergedGlobals.2164": {
    "kind": "OBJECT",
-   "size": 508
+   "size": 512
   },
   ".L_MergedGlobals.2165": {
    "kind": "OBJECT",
@@ -2402,17 +2402,13 @@
    "kind": "FUNC",
    "size": 360
   },
-  "analog_dirty": {
-   "kind": "FUNC",
-   "size": 494
-  },
   "analog_dispatch": {
    "kind": "FUNC",
-   "size": 414
+   "size": 446
   },
   "analog_ext": {
    "kind": "FUNC",
-   "size": 1052
+   "size": 1042
   },
   "analog_from_trio": {
    "kind": "FUNC",
@@ -2428,7 +2424,7 @@
   },
   "analog_morph": {
    "kind": "FUNC",
-   "size": 504
+   "size": 572
   },
   "analog_note_on": {
    "kind": "FUNC",
@@ -3232,7 +3228,7 @@
   },
   "cr_trace_scan": {
    "kind": "FUNC",
-   "size": 50
+   "size": 56
   },
   "cr_vec_name": {
    "kind": "FUNC",
@@ -3284,7 +3280,7 @@
   },
   "cv_begin": {
    "kind": "FUNC",
-   "size": 102
+   "size": 104
   },
   "cv_bevel": {
    "kind": "FUNC",
@@ -4604,7 +4600,7 @@
   },
   "edit_param": {
    "kind": "FUNC",
-   "size": 7024
+   "size": 7040
   },
   "edit_recallable": {
    "kind": "FUNC",
@@ -4840,7 +4836,7 @@
   },
   "felucca_dbg": {
    "kind": "OBJECT",
-   "size": 92
+   "size": 96
   },
   "fg_head": {
    "kind": "OBJECT",
@@ -4876,7 +4872,7 @@
   },
   "fl_enter": {
    "kind": "FUNC",
-   "size": 152
+   "size": 160
   },
   "fl_erase4k_ram": {
    "kind": "FUNC",
@@ -5086,9 +5082,13 @@
    "kind": "OBJECT",
    "size": 1
   },
+  "fm1_c1_beat": {
+   "kind": "OBJECT",
+   "size": 4
+  },
   "fm1_c1_main": {
    "kind": "FUNC",
-   "size": 146
+   "size": 160
   },
   "fm1_core1_fault": {
    "kind": "OBJECT",
@@ -5130,17 +5130,13 @@
    "kind": "OBJECT",
    "size": 4
   },
-  "fm1_crash_reset_cause": {
-   "kind": "OBJECT",
-   "size": 4
-  },
   "fm1_cstart": {
    "kind": "FUNC",
    "size": 578
   },
   "fm1_cstart.BOOT_LZ4": {
    "kind": "OBJECT",
-   "size": 2568
+   "size": 2581
   },
   "fm1_dbg_gx": {
    "kind": "FUNC",
@@ -5268,7 +5264,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 17868
+   "size": 17842
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -5576,7 +5572,7 @@
   },
   "fm6_render": {
    "kind": "FUNC",
-   "size": 1920
+   "size": 1988
   },
   "fm6_sanitize": {
    "kind": "FUNC",
@@ -6152,7 +6148,7 @@
   },
   "gen_confirm_frame": {
    "kind": "FUNC",
-   "size": 5934
+   "size": 5936
   },
   "gen_confirm_frame.ed_t0": {
    "kind": "OBJECT",
@@ -7008,7 +7004,7 @@
   },
   "graph_scenes": {
    "kind": "FUNC",
-   "size": 734
+   "size": 746
   },
   "graph_scl_chord": {
    "kind": "FUNC",
@@ -8040,7 +8036,7 @@
   },
   "lofi_byte_render": {
    "kind": "FUNC",
-   "size": 610
+   "size": 600
   },
   "lofi_desc": {
    "kind": "FUNC",
@@ -8060,7 +8056,7 @@
   },
   "lofi_float_render": {
    "kind": "FUNC",
-   "size": 502
+   "size": 492
   },
   "lofi_motion": {
    "kind": "FUNC",
@@ -8084,7 +8080,7 @@
   },
   "lofi_render": {
    "kind": "FUNC",
-   "size": 1446
+   "size": 1436
   },
   "lofi_render.STEP_DUTY": {
    "kind": "OBJECT",
@@ -8256,7 +8252,7 @@
   },
   "mc_status": {
    "kind": "FUNC",
-   "size": 82
+   "size": 84
   },
   "mc_status.LOST": {
    "kind": "OBJECT",
@@ -8312,7 +8308,7 @@
   },
   "menu_put": {
    "kind": "FUNC",
-   "size": 406
+   "size": 410
   },
   "menu_scroll_max": {
    "kind": "FUNC",
@@ -8520,7 +8516,7 @@
   },
   "mix_part_m": {
    "kind": "FUNC",
-   "size": 3714
+   "size": 3740
   },
   "mix_r": {
    "kind": "OBJECT",
@@ -9005,6 +9001,10 @@
   "mtab_rows": {
    "kind": "FUNC",
    "size": 36
+  },
+  "mulq12_wide": {
+   "kind": "FUNC",
+   "size": 18
   },
   "mulq15_wide": {
    "kind": "FUNC",
@@ -11744,7 +11744,7 @@
   },
   "svf_mode": {
    "kind": "FUNC",
-   "size": 356
+   "size": 432
   },
   "swap16": {
    "kind": "FUNC",
@@ -11940,7 +11940,7 @@
   },
   "tf_run": {
    "kind": "FUNC",
-   "size": 1138
+   "size": 1096
   },
   "tf_side": {
    "kind": "OBJECT",
@@ -11948,7 +11948,7 @@
   },
   "tf_sides": {
    "kind": "FUNC",
-   "size": 512
+   "size": 490
   },
   "tf_tmp": {
    "kind": "OBJECT",
@@ -12112,7 +12112,7 @@
   },
   "tone_run": {
    "kind": "FUNC",
-   "size": 114
+   "size": 116
   },
   "tone_set": {
    "kind": "FUNC",
@@ -13088,7 +13088,7 @@
   },
   "wt_render": {
    "kind": "FUNC",
-   "size": 1350
+   "size": 1402
   },
   "wt_tab_samp": {
    "kind": "FUNC",
@@ -13132,7 +13132,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.5.96: 0x15 (the version and the width of the crash record, sharing 0x14's handler) adds 16 B of .text and 8 B in core + unattributed; free XIP is under the 4 096 ideal and above the 2 048 floor, measured in this commit's ELF",
+  "accepted_below_ideal": "fase 1/10: los testigos del cuelgue cuestan 4 B de .noinit (felucca_dbg.loop_t5), 8 de .ram_text y 12 de .c1_text (el contador de core 1), y .text BAJA 244 B contra el snapshot anterior; la ventana NOINIT queda con 48 B libres y el gate AC791N verde",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334
