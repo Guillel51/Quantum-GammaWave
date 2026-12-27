@@ -16,6 +16,15 @@ What it reads, and what it does not:
              counted as a frame, which can only understate.
     roots    given on the command line: a vector, the boot, the loop.
 
+(FASE 4/10 2026-12-27) A CALL THROUGH A REGISTER IS COUNTED, NOT IGNORED. Thirty-four sites in the 2026-12-27 image
+say `call rN` (the graph dispatcher's GR_TAB, the engine hooks, the preset loaders), and this walk cannot know where
+one goes: there is no static target. Before this change the edge simply vanished, so a function whose deepest path ran
+through a table read as its own frame and the chain looked complete -- a number that said "fits" about a path it had
+never followed. Now each such site is counted, every chain that contains one is printed with a `~` and summed into a
+`WARN` line, and the report says the depth is a LOWER BOUND. `--gate` keeps failing on the bounds it already had and
+never fails on the warning: the answer to an unresolved call is the dynamic high-water mark the paint measures
+(`hal/fm1_stack.h`), not a made-up number.
+
 Class of evidence: static analysis of the ELF, on the host. It is NOT a measurement on the AC791N, and it does not
 replace the paint (`hal/fm1_stack.h`) that the console's `stack` prints after a run. It is the number that says whether
 a chain CAN fit, before a unit ever runs it.
@@ -47,6 +56,8 @@ def read_windows(ld):
 
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+(?:[0-9a-f]{2}\s+)+\s*(.*)$")
 CALL = re.compile(r"call\s+(-?\d+)\s+<([^>]+?)(?:\s*:\s*([0-9a-f]+)\s*)?>")
+# (FASE 4/10 2026-12-27) `call rN` / `call [rN]`: a target this walk cannot know. Counted, never dropped.
+INDIRECT = re.compile(r"\bcall\s+(r\d+|\[r\d+\])")
 PUSH = re.compile(r"\[--sp\]\s*=\s*\{([^}]*)\}")
 SPADD = re.compile(r"sp\s*\+=\s*(-?\d+)")
 
@@ -144,11 +155,16 @@ def scan(dis):
 
 
 def frames_and_calls(ins, syms, addr, size):
-    """the frame this function establishes before its first call, and the functions it calls"""
+    """the frame this function establishes before its first call, the functions it calls, and how many of its
+    calls have no static target (`call rN`): the third number is what turns a chain into a lower bound"""
     frame = 0
     calls = []
+    indirect = 0
     for a in sorted(k for k in ins if addr <= k < addr + size):
         for text in ins[a]:
+            if INDIRECT.search(text):
+                indirect += 1
+                continue
             m = PUSH.search(text)
             if m and not calls:
                 regs = [r.strip() for r in m.group(1).split(",") if r.strip()]
@@ -167,7 +183,7 @@ def frames_and_calls(ins, syms, addr, size):
                     calls.append(int(tgt, 16))
                 else:
                     calls.append(m.group(2))
-    return frame, calls
+    return frame, calls, indirect
 
 
 def labels(dis):
@@ -229,23 +245,25 @@ def main(argv):
     cache = {}
 
     def walk(name, seen):
+        """(depth, chain, lower) -- lower is true when the chain contains a call with no static target"""
         if name in cache:
             return cache[name]
         if name not in sizes or name in seen:
-            return (0, [])
+            return (0, [], False)
         seen = seen | {name}
         a, n = sizes[name]
-        frame, calls = frames_and_calls(ins, syms, a, n)
-        best, chain = 0, []
+        frame, calls, indirect = frames_and_calls(ins, syms, a, n)
+        best, chain, lower = 0, [], False
         for c in calls:
             tgt = c if isinstance(c, str) else owner(syms, c)
             if not tgt:
                 continue
-            d, ch = walk(tgt, seen)
-            if d > best:
-                best, chain = d, ch
+            d, ch, lo = walk(tgt, seen)
+            if d > best or (d == best and lo and not lower):
+                best, chain, lower = d, ch, lo
         depth = frame + best
-        cache[name] = (depth, [name] + chain)
+        lower = lower or indirect > 0
+        cache[name] = (depth, [name] + chain, lower)
         return cache[name]
 
     windows = read_windows(ROOT / "firmware" / "app.ld")
@@ -255,26 +273,40 @@ def main(argv):
     for r in roots:
         if r not in sizes:
             continue
-        syms2 = dict(cache)
         cache.clear()
-        d, ch = walk(r, frozenset())
-        rows.append((d, r, ch))
+        d, ch, lo = walk(r, frozenset())
+        rows.append((d, r, ch, lo))
         cache.clear()
     rows.sort(reverse=True)
-    for d, r, ch in rows:
-        print("%-22s %6d B  %s" % (r, d, " -> ".join(ch[:6])))
+    for d, r, ch, lo in rows:
+        # (FASE 4/10 2026-12-27) A ZERO IS NOT A MEASUREMENT WHEN THE CHAIN IS UNRESOLVED. `fm1_c1_main` -- core 1's
+        # render -- has no frame of its own and calls its job through a register (`fn(arg)`), so the old report said
+        # `0 B` for the second core's deepest path. It now says `unknown`, which is the truth this walk can support.
+        dtxt = ("%d B%s" % (d, "~" if lo else "")) if (d or not lo) else "unknown"
+        print("%-22s %6s  %s" % (r, dtxt, " -> ".join(ch[:6])))
+    # (FASE 4/10 2026-12-27) THE CALLS THIS WALK CANNOT FOLLOW, SAID OUT LOUD. A `~` on a row means its chain ran
+    # into a `call rN`: the number is a lower bound, and the paint (hal/fm1_stack.h) is what measures it on the unit.
+    all_ind = sum(len(INDIRECT.findall(t)) for a in ins for t in ins[a])
+    on_chain = sum(1 for d, r, ch, lo in rows if lo)
+    if all_ind:
+        print("indirect calls: %d in the listing; %d of the %d reported chains contain one (marked ~: a LOWER BOUND,"
+              " a call through a register has no static target)" % (all_ind, on_chain, len(rows)))
     ulo, utop, slo, stop = windows
     usz, ssz = utop - ulo, stop - slo
     print()
     print("the two stacks (firmware/app.ld): user %d B [_ustack_lo.._ustack_top], supervisor %d B" % (usz, ssz))
     # the deepest supervisor chain that nests: the audio ISR with TIMER5 inside it
-    audio = next((d for d, r, _ in rows if r == "fm1_alnk0_irq"), 0)
-    timer = next((d for d, r, _ in rows if r == "fm1_timer5_irq"), 0)
-    user = next((d for d, r, _ in rows if r == "fm1_main"), 0)
+    audio = next((d for d, r, _, _ in rows if r == "fm1_alnk0_irq"), 0)
+    timer = next((d for d, r, _, _ in rows if r == "fm1_timer5_irq"), 0)
+    user = next((d for d, r, _, _ in rows if r == "fm1_main"), 0)
     print("worst user chain: %d B of %d (%.0f %%)" % (user, usz, 100.0 * user / usz))
     if audio and timer:
         print("nested supervisor chain (ALNK0 with TIMER5 inside it): %d B of %d (%.0f %%)"
               % (audio + timer, ssz, 100.0 * (audio + timer) / ssz))
+    unexplained = [r for d, r, _, lo in rows if d == 0 and lo]
+    if unexplained:
+        print("WARN  %s: no frame and no resolvable call, so this walk does not measure that path at all "
+              "(core 1 runs its job through a register)" % ", ".join(unexplained))
     if "--gate" in argv:
         bad = 0
         if not user:
@@ -291,6 +323,12 @@ def main(argv):
             print("FAIL  the nested supervisor chain passes 60 %% of its window (%d of %d)"
                   % (audio + timer, ssz))
             bad = 1
+        # (FASE 4/10 2026-12-27) A LOWER BOUND IS REPORTED, NOT HIDDEN, AND NOT A FAILURE: the walk cannot resolve a
+        # call through a register, so the honest state is "at least this much, and the paint on the unit decides".
+        low = [r for _, r, _, lo in rows if lo]
+        if low:
+            print("WARN  these chains contain a call through a register, so their depth is a LOWER BOUND: %s "
+                  "(the paint's high-water mark on the unit is the measurement)" % ", ".join(low))
         return bad
     return 0
 

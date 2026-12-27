@@ -1228,6 +1228,12 @@ run "FORMULA prototype: five integer-formula algorithms, bounded, deterministic,
 run "XIP audit: no section grew against tests/xip_snapshot.json (tools/xip_audit.py)" \
     python3 tests/xip_gate.py
 
+# (FASE 4/10 2026-12-27) THE WALK'S OWN BLIND SPOT, TESTED. A `call rN` has no static target; before this check the
+# edge vanished and a chain through the graph dispatcher read as complete. The tool now counts it, marks the chain `~`
+# and says LOWER BOUND, and `target build` prints the same on the real image.
+run "stack scan: a call through a register is counted and warned, never a silent 0 B" \
+    python3 tests/stack_scan_test.py
+
 # (JIANT 0.6.83) the audio path's CPU where proc_pid_rusage is missing (Linux): callgrind's exact counts, section by
 # section (each engine's heaviest preset, every REVERB TYPE, a full mix, the sequencer at its heaviest), against
 # tests/cpu_baseline_vg.txt (x86-64 gcc; another compiler: BUDGET_UPDATE=1 once, then it watches from there)
