@@ -176,6 +176,35 @@ static int cr_hang_audio_kept(uint32_t loop_halves, uint32_t reset_halves)
     return cr_hang_audio_after(loop_halves, reset_halves) >= CR_HANG_AUDIO_TOGETHER;
 }
 
+/* (FASE 1/10 2026-12-27) WHO STOPPED, AS ONE NUMBER THE FIRMWARE ITSELF COMPUTES. Until this the rule lived only in
+ * tools/fm1_crash.py: a hang wrote two witnesses (main.c: `emu` = the TIMER5 ticks that ran after the loop's last
+ * heartbeat, `dbg` = core 1's own mailbox pass count) and the PC read the class, while the unit could not. Same rule,
+ * same four answers, now in one place the host test (tests/diag_class_test.c) compiles without a target build.
+ *
+ * The reading is unchanged from the phase 4/5 rule and it does not guess:
+ *   emu > 0 and the audio halves moved >= 64   AUDIO DEAD   the sound's clock outlived the loop; the stall is in the loop
+ *   emu > 0 and the halves did not move       LOOP SPIN    the tick kept running inside the same iteration
+ *   emu == 0 and core 1's beat is not zero    CORE 1 ONLY  core 0 stopped, the mailbox loop did not
+ *   emu == 0 and core 1's beat is zero        CPU GONE     neither clock nor second core: the clock itself or a hard stop
+ *   both witnesses zero                       UNKNOWN      a record from before this instrumentation, or a torn capture
+ * A record whose vector is not the hang's 0xFFFFFFFF is not a hang and gets NONE: the fault path has its own report. */
+enum { CR_STOP_NONE, CR_STOP_CPU_GONE, CR_STOP_LOOP_SPIN, CR_STOP_AUDIO_DEAD, CR_STOP_CORE1_ONLY, CR_STOP_UNKNOWN };
+#define CR_STOP_CLASSES 6u
+static uint32_t cr_stop_class(const fm1_crash_t *c)
+{
+    if (c->vec != 0xFFFFFFFFu)
+        return (uint32_t)CR_STOP_NONE;
+    if (!c->emu && !c->dbg)
+        return (uint32_t)CR_STOP_UNKNOWN;      /* the witnesses were never written: not a class a zero may name */
+    if (c->emu)
+        return cr_hang_audio_kept(c->etm[1], c->etm[2]) ? (uint32_t)CR_STOP_AUDIO_DEAD : (uint32_t)CR_STOP_LOOP_SPIN;
+    return c->dbg ? (uint32_t)CR_STOP_CORE1_ONLY : (uint32_t)CR_STOP_CPU_GONE;
+}
+/* A hang whose predecessor left a vector did not come from nothing: the run before it died taking a fault, and its PC
+ * is fm1_cr_prev[1]. `early` carries that predecessor's VEC in a hang record (main.c packs it before the memset), so
+ * the test is one field and no state. */
+static int cr_stop_after_fault(const fm1_crash_t *c) { return c->vec == 0xFFFFFFFFu && c->early != 0u; }
+
 /* (v3.5.18) WHICH STEP OF THE IDLE LOOP. main.c writes the code before each step; the numbers used to be 1, 2 and
  * 9 for a whole 15 ms frame, so a fault in the flash read of the bank refresh and one in ui_draw printed the same
  * thing. A code this build does not know reads as its number, never as a name it might not be. */

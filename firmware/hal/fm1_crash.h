@@ -78,7 +78,10 @@ _Static_assert(sizeof(fm1_crash_t) == 96, "0x14 sends 96 bytes: tools/fm1_crash.
  * compiler with its stores (measured on the v3.5.59 ELF: no symbol, no string).
  * A fault capture writes the record IN PLACE (fm1_irq.h passes `&fm1_crash`), so fault over fault still leaves one
  * record; the pair covers the hang path, which is the reset the owner sees. */
-static uint32_t fm1_cr_prev[2] __attribute__((section(".noinit"), unused));   /* [0] count, [1] pc */
+/* (FASE 1/10 2026-12-27) [2] IS THE PREDECESSOR'S RET. The pair said WHICH incident and WHERE it stopped, and the
+ * question a fault before a hang leaves open is where that fault would have returned to; that is `rets`, the word the
+ * CPU exception pushes beside the PC. Four bytes of .noinit that were free, one store at boot. */
+static uint32_t fm1_cr_prev[3] __attribute__((section(".noinit"), unused));   /* [0] count, [1] pc, [2] rets */
 
 #define FM1_CRASH_LOG 1u                     /* how many records the console can still print (FASE 8/9: was 4;
                                               * the extra three cost 276 B of .noinit, and the window cannot

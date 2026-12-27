@@ -916,6 +916,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_record" tests/crash_record_test.c -lm
     run "CRASH RECORD: the first fault survives the second, the graph breadcrumb reaches the record, every index is checked" \
         "$OUT/crash_record"
+    # (FASE 1/10 2026-12-27) THE STOP CLASS, FROM THE FIRMWARE'S OWN RULE: the four answers, the 64-half threshold,
+    # the wraparound of the halves counter, NOT DETERMINED for a record without witnesses and AFTER FAULT.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class" tests/diag_class_test.c -lm
+    run "DIAG CLASS: AUDIO DEAD, LOOP SPIN, CORE 1 ONLY, CPU GONE, NOT DETERMINED and AFTER FAULT" \
+        "$OUT/diag_class"
     # (FASE 1/6 2026-12-26) THE BYTES 0x14 SENDS come from fm1_crash_copy_out() (hal/fm1_crash.h), the same function the
     # firmware links: 96 bytes word by word with the magic checked, 0 and an untouched buffer without it.
     $CC -O2 -w -Ifirmware/hal -Itests -o "$OUT/crash_copy" tests/crash_copy_test.c -lm

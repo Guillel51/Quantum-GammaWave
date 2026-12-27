@@ -400,6 +400,7 @@ static void fm1_main(void)
             fm1_crash_t *const h = &fm1_crash;
             fm1_cr_prev[0] = ok ? fm1_crash.count : 0u;
             fm1_cr_prev[1] = ok ? fm1_crash.pc : 0u;
+            fm1_cr_prev[2] = ok ? fm1_crash.rets : 0u;    /* (FASE 1/10) where that earlier stop would have returned */
             /* (FASE 1/3 P0 2026-12-27) THE RECORD THIS ONE REPLACES, IN WORDS THE HANG LEAVES EMPTY. `fm1_cr_prev`
              * keeps its count and its pc and nothing else, and the two questions that decide an incident -- did the
              * run before this reset die with a vector taken, and what did the debug unit say about it -- were
