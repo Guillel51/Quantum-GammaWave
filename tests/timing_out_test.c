@@ -288,6 +288,37 @@ static void test_repeat_and_tracks(void)
     }
 }
 
+/* ---- F (FASE 6/10 2026-12-27): THE WHOLE INSTRUMENT AT ONCE, AND WHEN EACH VOICE STARTS ----------
+ * The timing tests above go one part at a time or two parts of six. The phase's load is five synth parts on
+twelve shared voices, so this case starts ten notes on ten voices in the same block and measures the thing that
+would be heard as an unintentional arpeggio: the distance, in samples, between the first and the last onset.
+Nothing is scheduled, no transport runs: every note is started before the block, and the block is rendered once. */
+static void test_five_parts_together(void)
+{
+    uint32_t i, j, gated = 0, t_first = 0, t_last = 0, spread;
+    fresh();
+    for (i = 0; i < NPART; i++) {
+        trk[i].p[P_VOICE] = V_POLY;
+        trk_note_on(&trk[i], (uint32_t)(40u + 3u * i), 100);
+        trk_note_on(&trk[i], (uint32_t)(52u + 3u * i), 100);
+    }
+    block_peak();
+    for (i = 0; i < NPART; i++)
+        for (j = 0; j < NVOICE; j++)
+            if (V(&trk[i], j).active && V(&trk[i], j).gate) {
+                uint32_t ton = V(&trk[i], j).t_on;
+                if (!gated) { t_first = t_last = ton; }
+                if (ton < t_first) t_first = ton;
+                if (ton > t_last) t_last = ton;
+                gated++;
+            }
+    spread = t_last - t_first;
+    printf("out: F five parts, ten voices: %u gated, onsets %u..%u (%u samples apart)\n",
+           (unsigned)gated, (unsigned)t_first, (unsigned)t_last, (unsigned)spread);
+    check("F: ten notes on five parts all sound (no part loses its voices)", gated == 2u * NPART);
+    check("F: they start in the same sample: no stagger under the full load", spread == 0u);
+}
+
 /* ---- E: a chord bigger than a step records without losing the note it replaced ---------------------- */
 static void test_record_full_step(void)
 {
@@ -327,6 +358,7 @@ int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     test_hold_length();
+    test_five_parts_together();
     test_record_full_step();
     chord_spread(3u);
     chord_spread(4u);
