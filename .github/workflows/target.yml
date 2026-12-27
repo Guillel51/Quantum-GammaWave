@@ -274,6 +274,11 @@ jobs:
           # congelada dentro de una escritura del editor, sin reset ni registro (tests/wait_audit_test.py lo encontro).
           # `n = 400000u` y `&& --n` son 10 B medidos en el ELF AC791N de este cambio (ui 132 884 de 132 890, 6 B
           # libres; el cap no se mueve). El resto de los modulos queda como estaba.
+          # (v3.5.103 2026-12-27) FX + SLICER 16 -> 22: el crossfade de DIST acota su diferencia a ±2 000 000 antes del
+          # `>> 2` y el peso Q12 (una comparacion sin signo por muestra). Medido en el ELF AC791N de 2f6b1853: 26 390
+          # contra un baseline de 26 368, o sea 22 B; tope 26 500 sin tocar (110 libres). El mismo commit midio
+          # `voice + mod` en 15 336 (antes 15 390: los cuatro clamp() de estado pasan a clamp_sym() y pagan las dos
+          # cotas nuevas con 54 B de sobra) y XIP 580 808 de 584 306.
           # (v3.5.102 2026-12-27) UI 294 -> 298: +4 B por la ventana de flash. fl_enter pregunta
           # fm1_mc_job_busy() (el macro que empieza por fm1_mc_on) en vez de comparar job y done: las mismas dos
           # cargas y una comparacion, mas el test del flag. Medido en el ELF AC791N de 7fd91c94: ui 132 888 de
@@ -283,7 +288,7 @@ jobs:
           # en el ELF de 24cd359d: 28 030 contra el baseline 27 408, o sea 622 de crecimiento y 238 B menos que el
           # arbol de v3.5.96. El cap de 28 300 no se movio: quedan 270 B libres.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=3916 --allow-growth "fx + slicer=16" \
+            --allow-growth XIP=3916 --allow-growth "fx + slicer=22" \
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=390" \
             --allow-growth "engines=622" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
