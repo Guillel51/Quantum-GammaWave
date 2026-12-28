@@ -20,12 +20,16 @@ read with `nm`.
 Class of the evidence: HOST COMPILE + SYMBOL TABLE. Nothing runs: the functions would execute `cli` on a host.
 """
 import os
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 
-CC = os.environ.get("CC", "clang")
+# (FASE 9/10) tests/run_tests.sh EXPORTS CC AS A WHOLE COMMAND, FLAGS INCLUDED
+# ("cc -O1 -Wall -Wno-unused-function -include tests/host_clock.h"). Passed as argv[0] it is not a program: every
+# subprocess here died with FileNotFoundError and the group went red naming the shape instead of the tree. Split it.
+CC = shlex.split(os.environ.get("CC", "clang"))
 NM = os.environ.get("NM", "llvm-nm")
 
 bad = 0
@@ -70,7 +74,7 @@ def build(tmp, name, src):
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(src)
     obj = os.path.join(tmp, name + ".o")
-    r = subprocess.run([CC, "-O2", "-w", "-c", path, "-o", obj], capture_output=True, text=True)
+    r = subprocess.run(CC + [ "-O2", "-w", "-c", path, "-o", obj], capture_output=True, text=True)
     return obj, r
 
 
@@ -107,12 +111,12 @@ def main():
         with open(main_c, "w", encoding="utf-8", newline="\n") as f:
             f.write(MAIN)
         exe = os.path.join(tmp, "tu.exe" if os.name == "nt" else "tu")
-        r = subprocess.run([CC, "-O2", "-w", main_c, a2, b2, d2, "-o", exe], capture_output=True, text=True)
+        r = subprocess.run(CC + [ "-O2", "-w", main_c, a2, b2, d2, "-o", exe], capture_output=True, text=True)
         check(r.returncode == 0, "the two units link against one definition%s"
               % ("" if r.returncode == 0 else ": " + r.stderr.strip()[:160]))
 
         d3, _ = build(tmp, "def2", DEF_ONCE)          # the same definition compiled again: two real definitions
-        r = subprocess.run([CC, "-O2", "-w", main_c, a2, b2, d2, d3, "-o", exe + "2"],
+        r = subprocess.run(CC + [ "-O2", "-w", main_c, a2, b2, d2, d3, "-o", exe + "2"],
                            capture_output=True, text=True)
         check(r.returncode != 0, "a second definition is a link error: the one-counter rule is enforced, not promised")
     finally:

@@ -38,6 +38,29 @@ Corregida la comprobación, no el código: ahora exige el `extern` en el encabez
 `src/*.c` (`audio.c`) y **ningún** `static` del contador. Es más estricta que antes, no menos. Verde en HOST:
 `xip_off: ok (… the mask counts its nesting)`.
 
+### R3 — la CI por fin corrió `host tests`, y trajo tres grupos rojos
+
+El job se cancelaba en cada commit por `concurrency: cancel-in-progress` del propio workflow: cualquier push
+nuevo mataba el anterior. Al dejar de empujar, la corrida de `aa003ecb` **terminó**: 7 412 comprobaciones `ok` y
+tres grupos en rojo, los tres por defecto mío o por una prueba que nunca se ejecutó.
+
+1. **UI pixels: 32 frames `*_crash_hang` cambiados.** Es la página de cuelgue, y el cambio viene de la fase 7
+   (`cr_stop_class()` pide el magic y rechaza `emu = 0xFFFFFFFF`). Las 32 paletas de esa pantalla dicen ahora
+   `CAUSE WATCHDOG` en vez de nombrar una clase desde un registro sin comprobar. **Revisado a ojo**: rendericé
+   `GREY_crash_hang` y `ABYSSAL_crash_hang` (240×240) y la página se lee: `CAUSE WATCHDOG`, `VEC FFFFFFFF NO
+   VECTOR`, `ID 0C009F94 WATCHDOG`, `STK 2860 ENG 3 AUD 0`. Referencia re-generada con `ui_pixels.py --update`
+   **solo** para esos 32 nombres: 7 601 frames, diff de 64 líneas (32 fuera, 32 dentro), ningún otro frame se
+   movió. Razón en el commit, como pide la propia herramienta.
+2. **IRQ CROSS TU rojo por una prueba, no por el árbol.** `tests/irq_cross_tu_test.py` leía `CC` del entorno y lo
+   pasaba como `argv[0]`. `run_tests.sh` exporta `CC` como **comando completo con flags**
+   (`cc -O1 -Wall -Wno-unused-function -include tests/host_clock.h`), así que cada `subprocess` moría con
+   `FileNotFoundError` y el grupo se ponía rojo nombrando la forma del árbol. Ahora hace `shlex.split`. Verde en
+   HOST con `CC` con flags.
+3. **Dos pruebas que nunca se ejecutaron.** `tests/run_tests.sh` tenía dos registros de la fase 3 con un `\n`
+   literal en vez de una continuación de línea: la suite ejecutaba `n python3 ...` y reportaba
+   `Error: xinvalid version 'python3'` (IRQ DEPTH WITNESS y C1 STACK PAINT). Es exactamente el defecto que el
+   comentario de la línea 917 del mismo archivo ya avisaba. Los dos quedan en una línea y corren: los dos pasan.
+
 ## 2. Recursos: antes / después / ahora
 
 Valores de referencia que dio el propietario, el ELF de `60a2d9b0` y el ELF de este commit. Todo en bytes.
@@ -108,7 +131,7 @@ Estado por prueba. "HOST" = corrida local de `tests/run_tests.sh` en este Window
 
 | prueba | dónde | resultado |
 |---|---|---|
-| HOST tests (todo `run_tests.sh`) | HOST + CI | local: 1 132 comprobaciones `ok` y **1 fallo** (R2, corregido; la corrida siguió y no se detuvo) |
+| HOST tests (todo `run_tests.sh`) | HOST + CI | CI `aa003ecb`: **7 412 `ok`, 3 grupos rojos** (R3, corregidos). Local, Windows: 1 256 `ok`, 1 fallo (R2), y las sesiones POSIX se saltan |
 | ASan | CI Linux | el host Windows no tiene `<sys/wait.h>`; esas sesiones se saltan aquí y las corre la CI |
 | UBSan | HOST + CI | verde en el tramo local (incluye `fuzz_proj`, `fm4/fm6`) |
 | memoria (`.data`/`.bss`/POOL/LOWBUF/NOINIT) | CI | medidas en §2; el paso "memory reserves" pasa |
@@ -116,6 +139,7 @@ Estado por prueba. "HOST" = corrida local de `tests/run_tests.sh` en este Window
 | crash (estados de arranque, familias, captura) | HOST | `crash boot states: passed`, `crash_stability`, `hang_*` |
 | SysEx 0x14 | HOST | `diag`/`crash_report` verdes |
 | backup | HOST | `chip_test`: 0 fallos; dos pasadas, lectura sin escritura |
+| golden UI (píxeles) | CI + HOST | R3: 7 601 frames, referencia re-generada; dos frames mirados a ojo |
 | recuperación con fixtures | HOST | `storage_cut` 40 objetos / 160 cortes |
 | multicore / pool / IRQ / DMA | HOST + CI | `mc_box`, `mc_selftest`, `mc_join`, `irq_guard`, `irq_pairs`, `irq_restore`, `wait audit` |
 | audio y six-track | HOST | `audio_sup` 55 628 comprobaciones, `audio_test`, `chord_voicing` |
