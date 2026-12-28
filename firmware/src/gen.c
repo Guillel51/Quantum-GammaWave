@@ -1120,7 +1120,7 @@ static void gen_mix(track_t *t, uint32_t r)
 /* (FASE 2/10) the section drum backup lives in main_scratch (tl_src): GEN and the SEQ tools run in the main loop, one
  * at a time. The pad steps are not changed by any section (only its automation is cleared), so no second backup.
  * This removes the old gen_keep[2][NSTEP] (2 176 B of .bss) and the separate tl_src / proj_drop_trk pool buffers. */
-void section_store(uint32_t s);                         /* (song_play.c, FASE 4/4: was song_main.c) */
+static void section_store(uint32_t s);                  /* (song_main.c) */
 static int section_load(uint32_t s);
 static uint32_t section_bars(uint32_t s);
 

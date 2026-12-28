@@ -41,7 +41,7 @@
 #include "ui_tools.c"                                   /* SEQ TOOLS' actions */
 /* the song layer's actions (project.c: song_main.c) */
 static int section_jump(uint32_t s);
-void section_store(uint32_t s);                         /* (song_play.c) */
+static void section_store(uint32_t s);
 static void section_recall(void);
 static void quick_chain(const uint8_t *s, uint32_t n);
 static void song_rec_toggle(void);

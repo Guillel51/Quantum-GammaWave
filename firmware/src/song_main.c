@@ -183,9 +183,24 @@ static int section_jump(uint32_t s)
     ui_say(b, " NEXT BAR");
     return 0;
 }
-/* (FASE 4/4) section_store() LIVES IN song_play.c NOW, with the song's store and play side, which is charged to
- * `graph + sequencer`: `core + unattributed` was 60 778 over its 60 700 and this file is where the overrun sat. The
- * body is byte-identical; only its file changed, and it has no static state here (dice_secs is song_chain.c's). */
+/* the music now into section s: RAM at once (playing too), flash once stopped (song_poll) */
+static void section_store(uint32_t s)
+{
+    char b[8] = "A";
+    s &= 3u;
+    dice_secs &= (uint8_t)~(1u << s);                 /* (0.6.81) a STORE: the section yours (DICE ALL marks its own after) */
+    b[0] = (char)('A' + s);
+    project_capture(&proj_scratch);
+    if (!proj_pack(&proj_wire, &proj_scratch)) {        /* (0.6: packed aside first, the section kept if it does not fit) */
+        ui_message(proj_full ? "SECTION FULL" : "SAVE FORMAT ERROR");
+        return;
+    }
+    proj_wire_gen++;
+    memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]);
+    live.cur = (int8_t)s;
+    live.dirty |= (uint8_t)(1u << s);
+    ui_say("STORED ", b);
+}
 /* RECALL: the section playing back as it was stored */
 static void section_recall(void)
 {
