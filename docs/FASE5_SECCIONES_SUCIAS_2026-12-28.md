@@ -65,3 +65,35 @@ con cuatro sucias sin cambiar la representación. Preferí eso a dejar una secci
    gasta un ciclo de borrado. Un bit por sección en vez de un `live.dirty = 0` final lo evita.
 3. La página roja sigue sin imprimir la familia del cuelgue (`cr_family()`), y el módulo `core + unattributed` sigue
    +74 B sobre su cap: ese es el primer trabajo del próximo turno.
+
+## 5. El caché por páginas de 512 B: la aritmética, antes de escribirlo (2026-12-28, misma sesión)
+
+Se pidió el caché por páginas de 512 B con tabla de presencia. Antes de tocar `proj_slot` se midió el registro que
+tendría que trocear, y la conclusión es la misma para cualquier versión sin pérdida de datos:
+
+- `project_store_t` = **3 840 B** por sección; en páginas de 512 B son **7,5**, o sea **8 páginas** por sección (la
+  última paga 256 B de relleno, así que **7 páginas de 512 B y una de 256 B** cubren el registro exacto).
+- Cuatro secciones sucias a la vez (la función del equipo: `SK_STORE`, el generador, `project_clear`) son **32
+  páginas** en el peor caso, y ese peor caso es real: una sección recién generada cambia sus siete páginas.
+- 32 × 512 = **16 384 B**, contra los **15 360 B** de los cuatro registros de hoy. Un caché que pueda sostener las
+  cuatro secciones sin pérdida es **1 024 B más grande**, no más chico.
+
+Lo que sí ahorra, y es lo único que puede: las páginas que son **todas cero** no ocupan ranura (el registro tiene
+huecos de ceros entre `PROJC_PFX_OFF`, `PROJC_DX_OFF` y el nombre, y el prefijo empaquetado no llega al final del
+espacio). Eso mejora el caso típico y **no** el peor, y un caché cuya corrección depende de que el peor caso no
+llegue es exactamente la promesa que estas pruebas existen para impedir: cuatro secciones sucias sin perder trabajo.
+
+Las dos formas de que el caché sí baje `NOINIT`, y por qué ninguna se hizo en esta pasada:
+
+1. **Acotar `live.dirty`** (escribir en el acto la sección que se abandona con el transporte detenido, que es el
+   protocolo del §5 de `docs/FASE2_NOINIT_PROJECT_CACHE.md`). Con dos secciones vivas el caché *puede* bajar de
+   15 360 B, pero el cambio de protocolo toca `project_clear`, el cambio de canción y el generador; las cinco
+   comprobaciones que fallaron con dos residentes son su lista de requisitos.
+2. **Guardar solo páginas no nulas** con una cota declarada y probada, y decir en voz alta qué pasa cuando la cota
+   se llena. Elegir la cota midiendo cuántas páginas no nulas tiene un registro real es el paso previo, y esa
+   medición no se hizo en esta sesión.
+
+**Medición de esta pasada: `NOINIT` antes = 15 652 / 15 696 B (44 libres), después = igual: 0 B.** No se cambió la
+representación de `proj_slot` porque ninguna variante sin pérdida entra en la ventana, y `dirty_all_test` sigue
+verde con las 16 máscaras y el caso de la escritura fallida (que además tenía un `ok` sin inicializar y ahora lo
+tiene: la comprobación estaba en rojo por esa lectura indefinida, no por el protocolo).
