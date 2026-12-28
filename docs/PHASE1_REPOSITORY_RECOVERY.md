@@ -144,3 +144,53 @@ evidencia en este entorno (falta unidad o toolchain); **SIN MEDIR** = no hay evi
 5. Leer la unidad (cuando haya puerto): `0x14` para #113, y las cifras de latencia, jitter y desfase de MIDI clock.
 6. `tests/five_track_test.c` y `five_track_live_test.c`: medir bloques contra el plazo en CI (donde el reloj es estable) o
    dejar el veredicto como «no medido»; hoy son dos archivos que nadie corre porque su prueba es de reloj de pared.
+
+## 8. El +64 B: dónde está de verdad (medido el 2026-12-28)
+
+El único gate rojo del commit `d1c66136` es `core + unattributed 60 764 / 60 700 B (−64)`. Buscando esos 64 B se
+encontró otra cosa, y es más grande: **ese módulo no contiene 60 764 B de código suyo.**
+
+`tools/budget.py` atribuye cada función al archivo que la define con una expresión regular (`_owner_map`). Esa
+expresión no reconoce las definiciones escritas `static __attribute__((noinline)) <tipo> <nombre>(`, que es la forma
+de los lazos de los motores y de varias funciones de UI y secuenciador. El resultado, medido sobre el ELF de
+`9c6f08ed`: **121 de 1 586 funciones sin dueño**, y las cinco mayores van a parar al módulo de "core":
+
+| función | bytes | archivo real | módulo real |
+|---|---:|---|---|
+| `seq_step` | 4 496 | `seq.c` | graph + sequencer |
+| `lofi_float` | 2 330 | `eng_lofi.c` | engines |
+| `dx_run_sn` | 2 044 | `drumx_voice.c` | graph + sequencer |
+| `graph_home_viz` | 1 708 | `ui_graph.c` | graph (the pages) |
+| `gw_viz_deep` | 804 | `ui_being.c` | ui (the rest) |
+
+Con una pasada más laxa (misma condición, ventana de 160/200 caracteres en vez de 90/80) se recuperan 37 de esas
+121 y **13 268 B** de código. El XIP no cambia: lo que cambia es a quién se le cobra. La tabla verdadera del mismo
+ELF, comparada con los topes escritos hoy:
+
+| módulo | medido (dueño real) | tope actual | diferencia |
+|---|---:|---:|---:|
+| ui (the rest) | 133 236 | 132 890 | **+346** |
+| graph (the pages) | 120 058 | 117 020 | **+3 038** |
+| graph + sequencer | 71 564 | 67 200 | **+4 364** |
+| core + unattributed | 47 548 | 60 700 | −13 152 |
+| engines | 30 580 | 28 300 | **+2 280** |
+| fx + slicer | 26 708 | 26 500 | **+208** |
+| storage + ota | 19 642 | 19 600 | **+42** |
+| voice + mod | 17 462 | 15 400 | **+2 062** |
+| usb + midi | 4 142 | 4 204 | −62 |
+| libc | 330 | 334 | −4 |
+
+Leído sin adornos: los topes por módulo se fijaron con el reparto equivocado, y el "−64 de core" convive con
+**+12 340 B repartidos en seis módulos** que hoy no se ven porque su código está pagado en otra ventana. El total
+del XIP es el mismo de siempre: 580 964 usados, 3 342 libres, suelo 2 304.
+
+Eso deja dos caminos, y ninguno se tomó sin decisión del propietario porque cambia un presupuesto:
+
+1. **Corregir la atribución del medidor y re-basar los diez topes desde este mismo ELF**, de una vez, con la tabla de
+   arriba como medida. No libera un byte y no cambia el firmware: hace que el gate diga la verdad. La suma de topes
+   sube ~12,3 KiB, así que el guardia por módulo deja de ser estricto hasta que cada módulo se recorte de verdad.
+2. **No tocar los topes y liberar 64 B de código real** en `core + unattributed`. Es trabajo de DSP/UI con la puerta
+   de las renderizaciones doradas delante (`tests/regress.c`, que en este host no compila: `sys/resource.h`).
+
+Ninguna de las dos se hizo en esta fase: la primera cambia un presupuesto que el propietario pidió no tocar, y la
+segunda no cabe en una sesión con la evidencia disponible.
