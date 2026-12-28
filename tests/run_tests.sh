@@ -834,6 +834,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "WATCHDOG MARKS: core 1 beat survives the .bss clear, and the mask carries its own /IRQ witness" \
         python3 tests/watchdog_marks_test.py
     run "IRQ DEPTH WITNESS: the counter survives in .noinit, the boot reads it before the .bss clear" \n        python3 tests/irq_depth_boot_test.py
+    run "C1 STACK PAINT: core 0 paints it in .text, once, from the 256 B guard; .c1_text carries none" \n        python3 tests/c1_stack_paint_test.py
     # (FASE 2/6 2026-12-26) THE INTERRUPT RULES NO HOST BINARY CAN RUN: TIMER5 above ALNK0 (the key scan nests into the
     # render), fm1_irq_attach writing one nibble, and the one mask counter -- volatile, saturating, updated behind cli
     # and pinned at 255 by the fault handler. Read as text, like crash_stability_test.py reads main.c.

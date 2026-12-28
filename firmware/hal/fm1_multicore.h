@@ -41,6 +41,7 @@ extern uint32_t fm1_mc_ticks_host;
 #include "fm1_irq.h"
 #include "fm1_guard.h"
 #include "fm1_cc.h"
+#include "fm1_stack.h"                          /* (FASE 3/4 2026-12-28) the paint and the report of core 1's stack */
 
 #define FM1_C1_CON (*(volatile uint32_t *)0x1EEE004u)
 #define FM1_C1_SYNC() FM1_CSYNC()
@@ -130,15 +131,12 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
      * only place that costs no image byte (this function is .c1_text, RAM code). A unit where core 1 never starts
      * keeps the previous run's figure, and that is the one case the record's own `C1` field and fm1_mc_lost name. */
     fm1_c1_beat = 0;
-    /* (FASE 3/4 2026-12-28) THE STACK PAINT IS NOT HERE, AND THE REASON IS THE BUILD, NOT THE IDEA. It was written as the
-     * inline loop this function can afford and pushed in v3.6.6: the target build of that commit came back red on four
-     * structural gates (the two budget gates, "the image is its sections end to end" and "the image's own decoder expands
-     * the shipped boot block") and the emulator and host jobs failed to compile at all. A change that cannot be measured
-     * on the artefact is not delivered, so it is reverted with its design kept in
-     * docs/FASE3_INTEGRAL_STABILITY_AND_PENDING_WORK.md: paint from the 256 B guard this function already sets, inline in
-     * .c1_text, read by fm1_c1_stk_report() (hal/fm1_stack.h), which is already in the tree and costs nothing until a
-     * paint exists.
-     */
+    /* (FASE 3/4 2026-12-28) THE PAINT IS NOT IN THIS FUNCTION ANY MORE, AND IT DOES NOT NEED TO BE. It ran here first
+     * (RAM code, no calls, no image byte of its own) and that is the version whose cost nobody could measure before a
+     * CI build: `.c1_text` is placed in XIP right after the packed boot block. It is core 0's now, in
+     * fm1_mc_start(), before this core is released -- see the measured note in hal/fm1_stack.h. This function keeps
+     * what belongs to core 1: its stack limit and its beat. */
+    */
     fm1_mc_box.alive = 1;
     FM1_C1_SYNC();
     for (;;) {
@@ -206,6 +204,12 @@ static int fm1_mc_start(void)
 {
     uint32_t saved, t0, i, n;
     fm1_mc_hold();
+    /* (FASE 3/4 2026-12-28) THE SECOND CORE'S STACK IS PAINTED HERE, ONCE, BY THE CORE THAT CAN AFFORD THE LOOP.
+     * It was tried inside fm1_c1_main, which is .c1_text: RAM code, no calls, and the loop fitted -- but `.c1_text`
+     * is placed in XIP right after the packed boot block (`_c1t_load == _bb_end`), so the region the image gates
+     * read end to end changed, and only a build from CI could say by how much. Core 0 is already in `.text`, core 1
+     * is held by the call above, and the paint leaves `.boot_blob` and `.c1_text` byte for byte as they are. */
+    fm1_c1_stk_paint();
     fm1_mc_box.alive = fm1_mc_box.bad = 0;
     fm1_mc_box.done = fm1_mc_box.job;
     fm1_mc_box.fn = 0;

@@ -462,14 +462,22 @@ static void con_pair(const char *k, uint32_t used, uint32_t limit)
  * command prints the sizes from the linker; this one the water mark, which no map can give. */
 static void con_stack(void)
 {
-    uint32_t u, us, s, ss;
+    uint32_t u, us, s, ss, cs, css;
     fm1_stk_report(&u, &us, &s, &ss);
     con_pair("ustack ", u, us);
     con_pair("sstack ", s, ss);
+    /* (FASE 3/4 2026-12-28) THE SECOND CORE'S STACK, WITH THE OTHER TWO. Core 0 paints it in fm1_mc_start before
+     * core 1 is released (hal/fm1_stack.h), so this figure is the deepest its frames went since the boot, not an
+     * estimate of the call chain: the old 7 608 B of 14 080 was static and said so. If core 1 never started, the
+     * whole stack reads unused, and that reading is true. */
+    fm1_c1_stk_report(&cs, &css);
+    con_pair("c1stack ", cs, css);
     if (ss && s * 100u / ss >= 90u)
         con_puts("WARNING: supervisor stack 90% used or more\r\n");
     if (us && u * 100u / us >= 90u)
         con_puts("WARNING: user stack 90% used or more\r\n");
+    if (css && cs * 100u / css >= 90u)
+        con_puts("WARNING: core 1 stack 90% used or more\r\n");
 }
 
 static void con_mem(void)

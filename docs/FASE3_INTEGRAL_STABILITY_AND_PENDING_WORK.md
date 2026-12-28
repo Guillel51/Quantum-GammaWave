@@ -18,14 +18,29 @@ de código. Nada aquí es una declaración de estabilidad física.
 
 ## 2. Lo que se corrigió en esta fase
 
-### 2.1 El stack de core 1 no tenía medición — PENDIENTE, con el diseño y el coste ya medidos
+### 2.1 El stack de core 1 no tenía medición — RESUELTO, con el bloque de arranque medido antes de tocar nada
 
-La cifra histórica (7 608 B de 14 080) era una **estimación estática de la cadena de llamadas** y el árbol lo decía:
-no incluía llamadas indirectas y no era una lectura del AC791N. El medidor está escrito y probado en host, y el
-pintado **se intentó y se revirtió**: su commit (`v3.6.6`) volvió del build de destino con **cuatro gates rojos**
-(los dos de presupuesto, "the image is its sections end to end" y "the image's own decoder expands the shipped boot
-block") y con los trabajos de emulador y host sin compilar. Un cambio que no se puede medir en el artefacto no se
-entrega. Lo que sí queda en el árbol:
+La cifra histórica (7 608 B de 14 080) era una **estimación estática de la cadena de llamadas**: no incluía llamadas
+indirectas y no era una lectura del AC791N.
+
+**Lo primero fue medir el bloque de arranque**, del ELF AC791N de v3.6.5 y de `tools/bootpack.py`:
+
+| hecho | valor |
+|---|---|
+| `.boot_blob` | `0x0208D354 .. 0x0208DD9C` = **2 632 B** en el ELF de v3.6.5; el build de v3.6.6 empaquetó **2 582 B** (ahorra 1 898 B de 4 480) |
+| qué empaqueta | `PACKED = (".ram_text", ".data")` — solo esas dos |
+| dónde va `.c1_text` | `_c1t_load == _bb_end`: en XIP **justo después** del blob, copiado tal cual |
+| `.text` | no está en el blob: se ejecuta desde XIP |
+
+Con eso, la primera versión (pintado dentro de `fm1_c1_main`, que es `.c1_text`) queda descartada por diseño y no por
+miedo: el primer intento no falló por el blob sino por un choque de tipos (`_c1_stack_lo` declarado `char[]` y
+`uint8_t[]`), que rompía toda unidad que veía los dos headers; aun así el pintado se mueve a donde no toca ni el blob
+ni `.c1_text`.
+
+**Forma entregada:** core 0 pinta en `fm1_mc_start()`, en `.text`, con core 1 retenido (`fm1_mc_hold()` corre antes)
+y antes de escribir `0x01C7FFF8`; desde `_c1_stack_lo + 256` (el mismo guardián que core 1 fija en su banco EMU)
+hasta `_c1_stack_hi`; una vez por corrida (`fm1_c1_painted`, 1 byte de `.bss`), para que un reinicio de core 1 no
+borre la marca más profunda. Lo que queda en el árbol:
 
 - `fm1_c1_stk_report()` (`firmware/hal/fm1_stack.h`): la aritmética del medidor, con el guardián de 256 B nombrado
   (`FM1_C1_STK_GUARD`). No cuesta un byte de imagen hasta que exista un pintado;
@@ -122,7 +137,7 @@ destino).
 | `.text` (XIP) | 578 100 B | idéntico |
 | `.bss` | 87 756 B | idéntico |
 | `.noinit` | 15 652 / 15 696 (44 libres) | +1 B: el contador de profundidad (44 → 43 libres) |
-| `.c1_text` | 164 B | 164 B (el pintado se revirtió) |
+| `.c1_text` | 164 B | 164 B (sin cambio: el pintado no vive ahí) |
 | `.fwsc` | 610 572 B | 610 572 B |
 
 Los números exactos del build de esta entrega están en el commit del snapshot de XIP y en el cuerpo del commit.
@@ -135,7 +150,9 @@ Nuevos, verdes en host:
   lectura antes del clear de `.bss`, y que `fm1_irq_off`/`fm1_irq_save` no escriben las marcas;
 - `tests/c1_stack_test.c` (el medidor; el pintado no está en el árbol) — la aritmética del medidor: pintado intacto, primera palabra cambiada, ceros y
   direcciones rompen el patrón, stack lleno.
-- (el test del pintado se retiró con el pintado)
+- `tests/c1_stack_paint_test.py` — el pintado entregado: core 0 en `fm1_mc_start`, `hold` antes de pintar y pintar
+  antes de soltar, el guardián de 256 B, una vez por corrida, **cero** `FM1_STK_PATTERN` en `.c1_text`, y que
+  `PACKED` no lleva `.c1_text` ni `.text`.
 
 Existentes que siguen verdes: `irq_guard`, `irq_priority`, `xip_off`, `crash_stability`, `ram_fault`, `flash_marks`,
 `crash_tool_layout`, `hang_capture`, `watchdog_marks`, `diag_class`, `mc_busy`, `mc_wait_bound`, `crash_part`.
