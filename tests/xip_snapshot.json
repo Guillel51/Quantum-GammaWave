@@ -1,6 +1,6 @@
 {
  "sections": {
-  ".boot_blob": 2584,
+  ".boot_blob": 2600,
   ".bss": 87760,
   ".c1_stacks": 7188,
   ".c1_text": 160,
@@ -9,7 +9,7 @@
   ".lowbuf": 26840,
   ".noinit": 15648,
   ".pool": 304460,
-  ".ram_text": 3584,
+  ".ram_text": 3604,
   ".ramdata": 0,
   ".shstrtab": 126,
   ".strtab": 39614,
@@ -3776,7 +3776,7 @@
   },
   "draw_columns": {
    "kind": "FUNC",
-   "size": 10764
+   "size": 10762
   },
   "draw_columns.DIVN": {
    "kind": "OBJECT",
@@ -5136,7 +5136,7 @@
   },
   "fm1_cstart.BOOT_LZ4": {
    "kind": "OBJECT",
-   "size": 2581
+   "size": 2598
   },
   "fm1_dbg_gx": {
    "kind": "FUNC",
@@ -5172,11 +5172,11 @@
   },
   "fm1_fault_c": {
    "kind": "FUNC",
-   "size": 184
+   "size": 206
   },
   "fm1_fault_tail": {
    "kind": "FUNC",
-   "size": 342
+   "size": 354
   },
   "fm1_guard_enable": {
    "kind": "FUNC",
@@ -13132,7 +13132,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "fase 1/10: los testigos del cuelgue cuestan 4 B de .noinit (felucca_dbg.loop_t5), 8 de .ram_text y 12 de .c1_text (el contador de core 1), y .text BAJA 244 B contra el snapshot anterior; la ventana NOINIT queda con 48 B libres y el gate AC791N verde",
+  "accepted_below_ideal": "v3.6.3: +20 B in .ram_text (fm1_fault_c stores the flash/mask marks with FULL out, before the magic, and the core with one cnum instruction, so a PART capture says its family) and +16 B in .boot_blob (the boot's compressed copy of that same block). .text did not grow (+0 B) and the window was already 314 B under the ideal band before this change. Recovering the 334 B is passed to the next phase, named in docs/FASE1_CPU_EXCEPTION_ROOT_CAUSE.md.",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334

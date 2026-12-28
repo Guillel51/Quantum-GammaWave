@@ -133,7 +133,13 @@ interrupciones enmascaradas (`/IRQ`) y en qué core — sin depender del tail, q
 | `.fwsc` | 610 572 B | 610 572 B | artefacto de CI |
 | stacks (excepción / usuario) | 7 936 / 14 080 B | iguales | `budget.json` de CI |
 
-No se movió ningún budget, piso, reserva ni flag. El `+20 B` de `.ram_text` (dos stores y el `cnum`, que el
+No se movió ningún budget, piso, reserva ni flag. `tests/xip_snapshot.json` se reescribió con
+`tools/xip_audit.py --save` desde el ELF de CI de `39a3a6bc` (es el paso que pide el audit cuando una sección
+crece), y el guardián de la banda ideal quedó **aceptado con su razón escrita dentro del JSON**: la ventana XIP
+ya estaba 314 B por debajo del ideal (4 096 B) antes de este cambio, y este suma 20 B a `.ram_text` y 16 B a
+`.boot_blob` (la copia comprimida del mismo bloque que arma el boot). `.text` creció **0 B**. Los 334 B que
+faltan para el ideal pasan nombrados a la fase siguiente: la ventana libre quedó en 3 762 B, muy por encima del
+suelo de 2 304 B y de la reserva. El `+20 B` de `.ram_text` (dos stores y el `cnum`, que el
 compilador no pudo dejar en una sola instrucción para los dos casos) se tomó del suelo de 1 024 B de esa ventana,
 no de otra.
 
