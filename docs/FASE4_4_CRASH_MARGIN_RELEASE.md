@@ -72,8 +72,10 @@ Ventanas del ELF de `feedd094` (última medida completa; el número de este comm
 Módulos: `core + unattributed` **60 778 / 60 700 (−78)**; `graph (the pages)` 117 020 / 117 020 (**0**); `libc` 330 /
 334; el resto con 38 B o más.
 
-Ahorro de este commit: **28 B** de la copia idéntica + **42 B** del marco de `crash_hold` si el compilador lo
-absorbe como se espera. Se mide en el ELF, no se supone (§6).
+Ahorro medido en el ELF de este commit (`a320b694`): **`core + unattributed` 60 778 → 60 764 (−14 B)** y XIP
+580 980 → 580 964 (libre 3 326 → **3 342**). Menos de lo que prometían los 28 B de la copia idéntica y los 42 B del
+marco de `crash_hold`: el alias deja el `cli` en el llamante y el compilador ya tenía el camino de fallo a mano, así
+que la mitad del ahorro se la queda el optimizador. **Quedan +64 B sobre el tope.**
 
 ## 5. Crashes y estabilidad
 
@@ -85,13 +87,20 @@ absorbe como se espera. Se mide en el ELF, no se supone (§6).
 
 ## 6. Estado de la CI en este commit, y el bloqueo real
 
-Los dos jobs que construyen fallan **antes de enlazar**, con `build: pi32v2/bin/clang failed` y sin un diagnóstico
-del compilador. El mismo job compiló y enlazó el commit `feedd094` a las 10:31 de hoy, así que no es el código: es el
-toolchain del runner. Re-lanzados ambos jobs.
+Los dos jobs que construyen fallaron antes de enlazar con `build: pi32v2/bin/clang failed`. El motivo era mío y
+está en §2.3: `core.h` incluía `<string.h>` y pi32v2 no la tiene. Corregido en `a320b694`, el target build vuelve a
+compilar y enlazar, y **estos son sus números reales**:
 
-Consecuencia: **no hay medida del ELF de este commit** y **no hay release**. Publicar `3.6.x` sin la medida del
-módulo ni el paquete de la CI sería inventar un artefacto, y la política lo prohíbe. La versión del árbol sigue en
-3.6.8 y **no se creó ningún tag**.
+```
+XIP      usado  580964 / 584306   libre   3342
+FAIL  modulo core + unattributed    xip  60764, cap  60700: por encima de su tope
+margin gate: 1 fallo(s), 1 ventana(s) justa(s), 1 trasvase(s)
+image layout: ok -- the image is its four sections, end to end, with no air
+```
+
+Consecuencia: **no hay release de este commit**. Falta liberar **64 B** en `core + unattributed`. Las tres salidas
+siguen siendo las del informe final (§7); ninguna es un cambio de tope que yo pueda tomar solo. La versión del árbol
+sigue en 3.6.8 y **no se creó ningún tag**.
 
 ## 7. Validación física (pendiente)
 
