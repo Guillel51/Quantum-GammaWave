@@ -76,14 +76,6 @@ static void fm1_stk_paint(uint32_t sp)
     fm1_stk_fill(slo, sb);
 }
 
-static void fm1_stk_bounds(uint32_t *ulo, uint32_t *uhi, uint32_t *slo, uint32_t *shi)
-{
-    *ulo = (uint32_t)(uintptr_t)_ustack_lo;
-    *uhi = (uint32_t)(uintptr_t)_ustack_top;
-    *slo = (uint32_t)(uintptr_t)_sstack_lo;
-    *shi = (uint32_t)(uintptr_t)_sstack_top;
-}
-
 /* used bytes of a painted stack: its size minus what is still the pattern */
 static uint32_t fm1_stk_used(uint32_t lo, uint32_t hi)
 {
@@ -109,14 +101,16 @@ static void fm1_c1_stk_report(uint32_t *used, uint32_t *size)
     uint32_t lo = (uint32_t)(uintptr_t)_c1_stack_lo + FM1_C1_STK_GUARD, hi = (uint32_t)(uintptr_t)_c1_stack_hi;
     if (hi <= lo) { *used = *size = 0u; return; }
     *size = hi - (uint32_t)(uintptr_t)_c1_stack_lo;
-    *used = (hi - lo) - fm1_stk_intact((const uint32_t *)(uintptr_t)lo, (hi - lo) / 4u) * 4u;
+    *used = fm1_stk_used(lo, hi);                 /* same arithmetic as core 0's, one copy (FASE 3/3) */
 }
 
 /* the deepest use of both stacks since the paint (used, size) */
 static void fm1_stk_report(uint32_t *u_used, uint32_t *u_size, uint32_t *s_used, uint32_t *s_size)
 {
-    uint32_t ulo, uhi, slo, shi;
-    fm1_stk_bounds(&ulo, &uhi, &slo, &shi);
+    /* (FASE 3/3) the four bounds were a helper with one caller; it cost a call and a frame in `core + unattributed`,
+     * which has no room. The loads are the same, here, and no other code called it. */
+    uint32_t ulo = (uint32_t)(uintptr_t)_ustack_lo, uhi = (uint32_t)(uintptr_t)_ustack_top;
+    uint32_t slo = (uint32_t)(uintptr_t)_sstack_lo, shi = (uint32_t)(uintptr_t)_sstack_top;
     *u_size = uhi - ulo;
     *s_size = shi - slo;
     *u_used = fm1_stk_used(ulo, uhi);
