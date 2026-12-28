@@ -167,6 +167,13 @@ jobs:
       - name: a function that only calls itself
         run: python3 tests/no_self_call_test.py
 
+      # (FASE 1/6 2026-12-28) SIX PARTS STAY AN EXPERIMENT. The six-part image reached the linker and stopped on an XIP
+      # overflow; the shipped configuration is five, and this test fails if a later edit makes six the default, adds an
+      # unguarded six-part branch, or lets the five-part scratch grow. A test the suite does not run is the same as no
+      # test, so it lives here, beside the other source-only checks.
+      - name: six parts are quarantined (the shipped image has five)
+        run: python3 tests/six_parts_quarantine_test.py
+
       # The external-reader verifier: a simulated chip with a clean pair and every way a dump lies.
       - name: external SPI dump verifier
         run: python3 tests/spi_dump_test.py

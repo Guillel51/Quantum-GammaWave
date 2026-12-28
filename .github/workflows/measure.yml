@@ -73,3 +73,24 @@ jobs:
             echo '::error::no build/felucca.elf: the build stopped before linking'
             exit 1
           fi
+
+      # (FASE 1/6 2026-12-28) THE DSP BENCH TABLE, PER COMMIT, AND NOT AS A GATE. `tools/dsp_bench.py` was
+      # the tool an optimisation had to show its number in, and no workflow ran it: the baseline could drift
+      # and nothing said a word. It measures, never judges -- the host columns are this runner's own CPU and
+      # the tolerance is a shared-machine guess, so a red here would be a coin toss and is not wanted. The table
+      # goes in the summary (and the run keeps it), which is what makes an A/B possible against a past commit:
+      # target/* is the pi32v2 ELF this job just built and host/* is the suite's own binaries when they exist.
+      - name: the DSP bench table (measured, never gated here)
+        if: always()
+        run: |
+          set +e
+          OUT=$(python3 tools/dsp_bench.py 2>&1); rc=$?
+          printf '%s\n' "$OUT" | tail -20
+          {
+            echo '## DSP bench (measured, not gated)'
+            echo '```'
+            printf '%s\n' "$OUT" | sed 's/^  //'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # a missing host binary is 'not measured', which the tool already says; only a crash is a failure
+          [ "$rc" -eq 0 ] || echo '::warning::dsp_bench exited non-zero (a block it could not measure)'

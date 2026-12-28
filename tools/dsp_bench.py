@@ -45,19 +45,35 @@ def rel(p):
     return str(Path(p).relative_to(ROOT)) if Path(p).is_absolute() else str(p)
 
 
+def host_bin(name):
+    """The host binary's path, or None.
+
+    (FASE 1/6 2026-12-28) THE SUITE BUILDS INTO build/host AND THIS TOOL LOOKED IN build. `tests/run_tests.sh`
+    sets OUT=build/host and puts regress, isr_bench, frame_bench, eng_bench and stack_watermark there, so every
+    `need("build/<name>")` was false after a normal suite run: the tool printed the target half of the table and
+    said nothing about the host, which reads as "this host has no numbers" when in fact they were one directory
+    away. Both paths are checked now, and the caller is told which one it used."""
+    for rel in (f"build/{name}", f"build/host/{name}", f"build/host/{name}.exe", f"build/{name}.exe"):
+        p = ROOT / rel
+        if p.exists():
+            return p
+    return None
+
+
 def need(binary):
     return (ROOT / binary).exists()
 
 
 def host_regress():
     """CPU per sample of the mix scenes, host x86-64 (tests/regress.c)."""
-    if not need("build/regress"):
+    exe = host_bin("regress")
+    if exe is None:
         return None
     # The host is shared, and one sample of a scene's median moves by tens of percent between runs
     # with no code change at all (measured: idle_click 76.5 -> 118.8 ns over two runs of the same
     # binary). regress already keeps the smallest window it sees; this keeps the smallest RUN of three,
     # which is the least noisy estimator of the work a scene does.
-    cmd = ["build/regress", "tests/golden.txt", "tests/cpu_baseline.txt"]
+    cmd = [str(exe), "tests/golden.txt", "tests/cpu_baseline.txt"]
     samples = {}
     rc, out = run(cmd)
     for _ in range(2):
@@ -83,9 +99,10 @@ def host_regress():
 
 
 def isr_bench():
-    if not need("build/isr_bench"):
+    exe = host_bin("isr_bench")
+    if exe is None:
         return None
-    rc, out = run(["build/isr_bench", "60000"])
+    rc, out = run([str(exe), "60000"])
     ticks = {}
     for m in re.finditer(r"scene \d+ (\S+).*?\s([0-9.]+) ns CPU / tick", out):
         ticks[m.group(1)] = float(m.group(2))
@@ -93,9 +110,10 @@ def isr_bench():
 
 
 def frame_bench():
-    if not need("build/frame_bench"):
+    exe = host_bin("frame_bench")
+    if exe is None:
         return None
-    rc, out = run(["build/frame_bench", "600"])
+    rc, out = run([str(exe), "600"])
     got = {}
     for m in re.finditer(r"^\s+(\S+)\s+.*?\s([0-9.]+) ns CPU / call", out, re.M):
         got[m.group(1)] = float(m.group(2))
@@ -132,9 +150,10 @@ def target():
 
 def stack():
     """Host stack high-water mark of the heaviest scenes (tests/stack_watermark.c)."""
-    if not need("build/stack_watermark"):
+    exe = host_bin("stack_watermark")
+    if exe is None:
         return None
-    rc, out = run(["build/stack_watermark"])
+    rc, out = run([str(exe)])
     got = {}
     for m in re.finditer(r"stack:\s+(.+?)\s+(\d+) B of the \d+ B painted", out):
         got[m.group(1).strip()] = int(m.group(2))
