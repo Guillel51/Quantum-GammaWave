@@ -104,10 +104,13 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
  * the _Static_assert that fails the link if the struct grows past it. */
 /* (FASE 3/8 2026-12-28) A SIXTH PART MAKES `project_t` BIGGER, AND THIS IS THE BUFFER IT IS IMPORTED INTO. The struct
  * holds `t[NTRK]`, `fm6[NTRK][FM6_PACKED]` and `fugue[NTRK][3][2]`, so one more part is `sizeof(proj_trk_t) +
- * FM6_PACKED + 6` bytes: 8140 becomes 8908 (768 more, and project.c's _Static_assert checks the real number). The
- * five-part image keeps 8140 exactly -- six parts cost LOWBUF 768 B of its ~5.9 KiB free, five cost nothing. */
+ * FM6_PACKED + 6` bytes. Measured from the source: `proj_trk_t` is `p[P_COUNT]` 127 int16 + 2 + `step[NSTEP]` 16
+ * each + `mx[4][3]` = 1304, `FM6_PACKED` is 128 and `fugue` 6, so one more part is 1438, rounded here to 1536: 8140
+ * becomes 9676 and project.c's _Static_assert checks the real number (the six-part link failed at 8908 and passes at
+ * this one -- the 768 a document had guessed was the FUNB *packed* record, not the unpacked struct). The five-part
+ * image keeps 8140 exactly -- six parts cost LOWBUF 1536 B of its ~5.9 KiB free, five cost nothing. */
 #if NPART > 5
-#define QG_SCRATCH_BYTES 8908u
+#define QG_SCRATCH_BYTES 9676u
 #else
 #define QG_SCRATCH_BYTES 8140u
 #endif
