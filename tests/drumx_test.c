@@ -491,6 +491,41 @@ int main(int argc, char **argv)
               crest[0], crest[1]);
     }
 
+    /* (FASE 4/10 2026-12-28) A KIT THAT TURNS CLAP UNDER A RINGING CLASSIC HIT, WITH NO SPACING.
+     * dx_run_sn's CLAP re-strikes divide by v->gap, and gap is written only by the trigger, in the first block of a
+     * hit: a voice struck and ringing through dx_run (CLASSIC) has live = 1 and gap = 0, and the moment its lane's
+     * MODEL becomes CLAP (EDIT > SOUND 3 > MODE under a ringing hit) the modulo is a division by zero. The build has
+     * div0 trap OFF, so the answer is garbage and it decides whether the noise is struck at full level on the next
+     * sample: a click in the drums. The contract is: no spacing, no re-strike, and the block renders the held
+     * envelope. This case is read here with UBSan on the engine's own build (tests/run_tests.sh). */
+    {
+        dx_lane_t keep = dx_kit[DV_SNARE];
+        uint8_t mk = dx_mdl[DV_SNARE];
+        static int32_t y2[CTL];
+        dx_voice_t v;
+        uint32_t k2, j2;
+        int gap0, sane = 1, pkd = 0;
+        memset(&v, 0, sizeof v);
+        v.rng = 0x2545F491;
+        dx_trigger(&v);
+        dx_mdl[DV_SNARE] = DXX_CLASSIC;
+        for (k2 = 0; k2 < 2u; k2++)                     /* struck and ringing as CLASSIC: no gap was ever written */
+            dx_run(&dx_kit[DV_SNARE], &v, 0, 0, 0, 0, 0, 0, 0, 100, y2, CTL);
+        gap0 = v.live && v.gap == 0u;
+        dx_mdl[DV_SNARE] = DXX_CLAP;                    /* (the kit changes model under the same ringing voice) */
+        for (k2 = 0; k2 < 4u; k2++) {
+            dx_run_sn(&dx_kit[DV_SNARE], &v, 0, 0, 0, 0, 0, dx_mdl[DV_SNARE], 100, y2, CTL);
+            for (j2 = 0; j2 < CTL; j2++) {
+                sane &= abs(y2[j2]) < 32768;
+                pkd = abs(y2[j2]) > pkd ? abs(y2[j2]) : pkd;
+            }
+        }
+        dx_kit[DV_SNARE] = keep;
+        dx_mdl[DV_SNARE] = mk;
+        check("a kit that turns CLAP under a ringing CLASSIC hit: no spacing, no re-strike, no divide by zero",
+              gap0 && sane, "ringing with gap 0 %d, peak %d", gap0, pkd);
+    }
+
     /* (FASE 4 2026-12-20) VELOCITY: a hard hit is not a soft one turned up. dx_run's pitch envelope is
      * x0.5..x1.5 of the patch's PMOD and dx_run_sn's click starts at half at velocity 0, full at 127.
      * Both are measured here against the same patch, so a regression that drops `vel` again fails. */
