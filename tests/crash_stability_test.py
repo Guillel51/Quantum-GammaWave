@@ -497,9 +497,17 @@ def main():
     # 3. el bloque de RAM limpia `nested` ANTES de escribir el magic: una captura cortada no puede leerse como completa.
     stub = irq[irq.find("FM1_RAMFAULT void fm1_fault_c"):]
     stub = stub[:stub.find("static void fm1_fault_tail")]
-    i_clear, i_magic = stub.find("fm1_crash.nested = 0u;"), stub.find("fm1_crash.magic = FM1_CRASH_MAGIC;")
+    # (FASE 1/4 2026-12-27) THE CLEAR IS NOW A VALUE: the RAM block stores the flash/mask marks with FULL taken out,
+    # not a bare 0. The property is the same -- an incomplete capture cannot be read as complete -- and stronger: the
+    # family that the tail used to be the only writer of is now in the record before the magic, so a PART capture
+    # still says whether a flash window or a masked section was open. A bare 0 or a store after the magic fails here.
+    i_clear = stub.find("fm1_crash.nested = (uint8_t)(fm1_cr_marks & (uint8_t)~FM1_CR_FULL);")
+    i_magic = stub.find("fm1_crash.magic = FM1_CRASH_MAGIC;")
     if i_clear < 0 or i_magic < 0 or i_clear > i_magic:
-        print("crash stability: the RAM block no longer clears the flags before the magic")
+        print("crash stability: the RAM block no longer writes the flags before the magic")
+        bad += 1
+    if "fm1_crash.nested = 0u;" in stub:
+        print("crash stability: the RAM block clears the flags instead of storing the family with FULL out")
         bad += 1
     # 4. el tail marca FULL como ULTIMO store, y el camino anidado no pisa los bits del primer registro.
     tail = irq[irq.find("static void fm1_fault_tail"):]

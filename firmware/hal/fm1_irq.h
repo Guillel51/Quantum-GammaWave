@@ -260,18 +260,13 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * give this back. One store in RAM (.ram_text, which has 1 024 B of floor headroom): no call out of the RAM block
      * and no XIP instruction is fetched for it. */
     fm1_irq_depth = 255u;
-    /* (FASE 1/4 2026-12-27) A PARTIAL CAPTURE COULD NOT SAY WHICH FAMILY IT WAS, AND THE UNIT'S OWN ONE PROVES IT.
-     * This stored 0. `nested`'s bits 4 and 5 (INFLASH, IROFF) and the core were written by the TAIL, and the tail is
-     * XIP: the 96 bytes of the unit's capture of v3.6.0 ended in PART, so `icfg`, `core`, `stage` and the flags were
-     * whatever the run before left, and the photo read `/XIP` and `/IRQ` absent, CORE 0 and PAGE ? -- three answers
-     * about a record that never wrote them. The two facts cost nothing and they are RAM-only: `fm1_cr_marks` is one
-     * byte load (the flash window and the mask pair set it), and `cnum` is one instruction, not a call. Both are
-     * stored here, before the first call out, so a capture that stops early still says whether the fault came from a
-     * flash call, from a masked section, and from which core. Nothing the tail writes is lost: it ORs FULL and the
-     * SP class into the same word. */
-    fm1_crash.nested = fm1_cr_marks;
-    {   uint32_t cn; __asm__ volatile("%0 = cnum" : "=r"(cn)); fm1_crash.core = cn & 1u; }
-    fm1_crash.nested &= ~FM1_CR_FULL;         /* (FASE 1) FULL is not set until the tail ends */
+    fm1_crash.nested = (uint8_t)(fm1_cr_marks & (uint8_t)~FM1_CR_FULL);   /* the family, and no FULL: this is
+                                               * the first store, before the magic, so a capture that stops
+                                               * early can never be read as complete and still says whether
+                                               * the fault came from a flash window or a masked section */
+    {   uint32_t cn; __asm__ volatile("%0 = cnum" : "=r"(cn)); fm1_crash.core = cn & 1u; }   /* one
+                                               * instruction, no call: the core is a fact of the fault, and
+                                               * the tail is XIP and never ran in the unit's PART capture */
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;
     fm1_crash.vec = f[19] == (uint32_t)(uintptr_t)fm1_fatal_stubs + 6u ? 1u : 0x7Fu;   /* (v3.5.8) two stubs */

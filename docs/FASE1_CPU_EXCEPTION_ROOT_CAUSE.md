@@ -97,37 +97,45 @@ saber**, porque `nested` se guardaba en 0 y las marcas se OR-ean en el tail.
 `firmware/hal/fm1_irq.h`, bloque RAM del fault (dos stores, sin llamada nueva):
 
 ```c
-fm1_crash.nested = fm1_cr_marks;      /* antes: 0 */
+fm1_crash.nested = (uint8_t)(fm1_cr_marks & (uint8_t)~FM1_CR_FULL);   /* antes: 0, y antes del magic */
 { uint32_t cn; __asm__ volatile("%0 = cnum" : "=r"(cn)); fm1_crash.core = cn & 1u; }
-fm1_crash.nested &= ~FM1_CR_FULL;     /* FULL sigue siendo el último store del tail */
 ```
 
-y en el tail, `fm1_crash.nested = 0u;` pasa a `fm1_crash.nested = fm1_cr_marks;` para no borrar lo que el bloque
-RAM ya capturó.
+y en el tail, `fm1_crash.nested = 0u;` pasa a `fm1_crash.nested = fm1_cr_marks;` para no borrar lo que el bloque RAM
+ya capturó. El store va **antes** del magic, y con FULL quitado: la regla de v3.5.11 (una captura cortada no se
+puede leer como completa) se conserva, y `tests/crash_stability_test.py` la vigila con la forma nueva — un `0` pelado
+o un store después del magic fallan ahí.
 
 Efecto: una captura **PART** ahora dice si el fault ocurrió dentro de una ventana de flash (`/XIP`), con las
 interrupciones enmascaradas (`/IRQ`) y en qué core — sin depender del tail, que es justo lo que no corrió.
 
 ## 7. Pruebas
 
+- `tests/crash_stability_test.py`, `ram_fault_test.py`, `flash_marks_test.py` y `crash_tool_layout_test.py`: verdes en
+  host tras el cambio (la regla del orden se actualizó a la forma nueva, no se debilitó).
 - `tests/crash_part_test.c` (nuevo, en `tests/run_tests.sh`): **10 comprobaciones verdes en host** sobre el registro
   real de la unidad (pc 0x020591C0, rets 0x0204139A, dbg 0x1000, usp 0x01C799F8): PART no es FULL, la familia es
   `PC OUT OF RANGE`, el PC está en XIP, `EMU=0` es coherente, y las marcas INFLASH/IROFF se leen en una captura que
   nunca llegó al tail.
 - **Antes del cambio, la comprobación de las marcas no existía**: el bloque RAM guardaba 0, así que la página no
   podía mostrar ninguna.
-- Build de destino: lo mide CI (este host no tiene toolchain pi32v2). **Coste esperado: 2 stores en
-  `.ram_text.fault`**, que tiene 1 024 B de suelo libre; el `.bss`, NOINIT, POOL y LOWBUF no se tocan.
+- Build de destino **verde en CI** (`target build`, `c32a1e12`): las tres ramas (`AC791N + memory budgets`,
+  `WASM`, `FELUCCA_FLASH=0`) pasan, con la regla de "el código RAM no hace llamadas" intacta (`cnum` es una
+  instrucción, no una llamada).
 
 ## 8. Recursos
 
 | ventana | antes | después | clase |
 |---|---|---|---|
 | NOINIT | 15 648 / 15 696 | igual | fuente (sin cambios) |
-| `.ram_text.fault` | — | +2 stores | **build de CI, pendiente** |
-| XIP / POOL / LOWBUF / stacks | — | igual | fuente |
+| `.text` (XIP) | 578 100 B (`0x08D234`, `_etext` = 0x0208D354) | **idéntico** | ELF de CI |
+| `.ram_text` | 3 584 B (`0x0E00`) | 3 604 B (`0x0E14`), **+20 B** | ELF de CI |
+| `.fwsc` | 610 572 B | 610 572 B | artefacto de CI |
+| stacks (excepción / usuario) | 7 936 / 14 080 B | iguales | `budget.json` de CI |
 
-No se movió ningún budget, piso, reserva ni flag.
+No se movió ningún budget, piso, reserva ni flag. El `+20 B` de `.ram_text` (dos stores y el `cnum`, que el
+compilador no pudo dejar en una sola instrucción para los dos casos) se tomó del suelo de 1 024 B de esa ventana,
+no de otra.
 
 ## 9. Lo que falta para cerrar la causa raíz
 
