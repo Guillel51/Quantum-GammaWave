@@ -155,3 +155,35 @@ producto: cuestan información de diagnóstico o cambian la tabla de topes. No s
 
 `1baf8de7` (Fase 1: `extern`), `b5a894a0` (Fase 2: D1 + D2 + pruebas), `44b066ea` (recursos medidos),
 `52941b74` (consolidación de `fm1_stack.h`, 0 B y misma semántica).
+
+## G. Por qué el `target build` está rojo: los dos pasos que fallan (2026-12-28)
+
+Leído del run `52941b74` (lista de pasos del job, sin logs): el build, el enlace, los gates de piso, el manifiesto
+y el emulador pasan. Fallan **dos** pasos:
+
+1. `per-module XIP caps and the memory reserves` (`tools/budget.py`): `core + unattributed` 60 778 sobre su tope de
+   60 700 (**+78**).
+2. `el margen de cada ventana, antes de llegar al límite` (`tools/margin_gate.py`): **9 fallos**, y no son del
+   código de esta campaña. Reproducido en este host con el JSON del mismo ELF:
+
+```
+FAIL XIP libre 3310, baseline 4226 (-916): consume margen sin decirlo
+FAIL modulo engines           +622   FAIL modulo graph (the pages) +904
+FAIL modulo ui (the rest)     +262   FAIL modulo graph + sequencer  +108
+FAIL modulo voice + mod       +106   FAIL modulo storage + ota       +54
+FAIL modulo fx + slicer        +22   FAIL modulo core + unattributed (tope)
+```
+
+`tests/margin_baseline.json` está congelado en el commit `f4d19753` y guarda **cap 60 400 / xip 60 368** para
+`core + unattributed`, mientras `tests/module_budget.json` ya declara **60 700**. Es decir: el tope de ese módulo se
+subió 300 B en algún momento después de congelar la referencia, y aun así no alcanza. La referencia es vieja, pero
+no se puede re-congelar con `--write` hasta que el tope se cumpla: el gate se niega a escribir un baseline de un ELF
+que no pasó. Los tres topes y las reservas quedan intactos; nada se movió para hacer pasar un rojo.
+
+## H. Reducción real en el camino de fallo (`fm1_top_stack_used`)
+
+`fm1_top_stack_used()` llamaba a `fm1_stk_report()` para cuatro salidas (ambos stacks, usado y tamaño) y devolvía
+una: los otros tres se calculaban y se guardaban en un frame, en el único camino que corre después de una excepción.
+Ahora escanea sólo el stack del supervisor con la misma aritmética (`fm1_stk_used`). Pruebas en host: `crash_report`
+(escaneo, region, diag pack, stack plan), `c1_stack`, `hang_capture`, `hang_family`, `crash_stability`, `persistence`
+— todas verdes. Delta de XIP: lo dice el ELF del CI, no este host.
