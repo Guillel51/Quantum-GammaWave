@@ -37,11 +37,10 @@ check(re.search(r'static volatile uint8_t fm1_irq_depth\s+__attribute__\(\(secti
 k = irq.find('uint32_t __attribute__((section(".ram_text"), noinline, used)) fm1_cr_marks_boot(void)')
 check(k > 0, "fm1_cr_marks_boot lives in .ram_text (no module cap reads RAM code)")
 body = body_of(irq, k) if k > 0 else ""
-r = body.find("if (fm1_irq_depth)")
-m = body.find("m |= FM1_CR_IROFF")
+r = body.find("fm1_irq_depth ? FM1_CR_IROFF : 0u")
 c = body.find("fm1_irq_depth = 0")
 z = body.find("fm1_cr_marks = 0")
-check(0 <= r < m, "it raises /IRQ only when the dead run left depth != 0")
+check(r >= 0 and 0 <= z, "it raises /IRQ only when the dead run left depth != 0, and it clears it once")
 check(0 <= z and 0 <= c, "it clears the marks and the counter")
 check("fm1_cr_marks & FM1_CR_MARKS" in body, "it returns the marks the boot used to take by hand")
 

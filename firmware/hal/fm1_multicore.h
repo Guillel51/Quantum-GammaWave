@@ -138,12 +138,7 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
      * is placed in XIP right AFTER the packed boot block -- measured: `_c1t_load == _bb_end` and `.boot_blob` reads
      * 2 582 B packed in both builds. So the loop lives here, from the 256 B guard this function already sets in its
      * EMU bank up to the top, once per start of this core, and the boot block stays byte for byte as it was. */
-    {
-        uint32_t *p = (uint32_t *)(uintptr_t)(_c1_stack_lo + FM1_C1_STK_GUARD);
-        uint32_t *e = (uint32_t *)(uintptr_t)_c1_stack_hi;
-        while (p < e)
-            *p++ = FM1_STK_PATTERN;
-    }
+    fm1_stk_fill((uint32_t)(uintptr_t)(_c1_stack_lo + FM1_C1_STK_GUARD), (uint32_t)(uintptr_t)_c1_stack_hi);
     fm1_mc_box.alive = 1;
     FM1_C1_SYNC();
     for (;;) {

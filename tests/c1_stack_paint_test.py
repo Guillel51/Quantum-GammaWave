@@ -41,13 +41,15 @@ if m:
 k = mc.find('void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(void)')
 check(k > 0, "fm1_c1_main still owns .c1_text")
 body = body_of(mc, k) if k > 0 else ""
-p = body.find("p = (uint32_t *)(uintptr_t)(_c1_stack_lo + FM1_C1_STK_GUARD)")
+p = body.find("fm1_stk_fill((uint32_t)(uintptr_t)(_c1_stack_lo + FM1_C1_STK_GUARD)")
 blk = body[p:] if p > 0 else ""
 blk = blk[:blk.find("fm1_mc_box.alive")] if "fm1_mc_box.alive" in blk else blk
-w = blk.find("FM1_STK_PATTERN")
+w = blk.find("FM1_STK_PATTERN")                       # the one filler, in fm1_stack.h
+stk = open("firmware/hal/fm1_stack.h", encoding="utf-8", errors="ignore").read()
+wf = body_of(stk, stk.find("static void fm1_stk_fill(")) if "static void fm1_stk_fill(" in stk else ""
 a = body.find("fm1_mc_box.alive = 1")
 check(p > 0 and "_c1_stack_hi" in blk, "the paint starts at the 256 B guard and reaches the top of the stack")
-check(w > 0, "it writes the pattern the report scans for")
+check(w >= 0 or "FM1_STK_PATTERN" in wf, "it writes the pattern the report scans for, through the one filler")
 check(0 <= p < a, "the stack is painted before the core is announced alive")
 
 # 3. core 0 does not paint: that is where the 64 B of a capped module went

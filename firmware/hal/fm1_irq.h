@@ -171,9 +171,7 @@ static void fm1_fault_tail(uint32_t *f);      /* (v3.5.11) the report's work, in
  * instructions they were. */
 uint32_t __attribute__((section(".ram_text"), noinline, used)) fm1_cr_marks_boot(void)
 {
-    uint32_t m = (uint32_t)(fm1_cr_marks & FM1_CR_MARKS);
-    if (fm1_irq_depth)                        /* the dead run did not bring its mask back down */
-        m |= FM1_CR_IROFF;
+    uint32_t m = (uint32_t)(fm1_cr_marks & FM1_CR_MARKS) | (fm1_irq_depth ? FM1_CR_IROFF : 0u);  /* it did not bring its mask back down */
     fm1_cr_marks = 0;
     fm1_irq_depth = 0;                        /* this run's mask arithmetic starts from zero */
     return m;
