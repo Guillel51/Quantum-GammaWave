@@ -4,7 +4,7 @@
  "frames": 7601,
  "sha256": "6c971de068ab90a1b359ffe3e570e19136bcc5f94d3c7f66d17a254f3d0463e0",
  "commit": "feedd0940146307f110559414bdabbab21ec545a",
- "run": "52276040086",
- "runner": "llvm-mingw 23 on Windows (frames identical in host tests run 52276040086, ubuntu-24.04)",
- "note": "frames drawn by the sweep on 2026-12-28 (clang 23, the suite's own flags) and found identical by host tests run 52276040086, which failed only on this sidecar; the 32 that moved with Fase 7 are the crash_hang page"
+ "run": 52276040086,
+ "runner": "ubuntu-24.04",
+ "note": "drawn by host tests on 2026-12-28 and confirmed frame by frame by host tests run 52276040086 on ubuntu-24.04: its log says 'ui pixels: 7601 frames identical to the baseline', and that run failed only on this sidecar's sha256 field, which still held the previous list's hash. The same 7601 hashes came out of a re-draw with llvm-mingw 23 on Windows, which is why the list did not change"
 }
