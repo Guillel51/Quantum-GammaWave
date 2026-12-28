@@ -8,6 +8,20 @@
 #include "../hal/fm1_audio_sup.h"    /* (FASE 1/6) the audio stall detector's decision, driven on the host */
 #include "bootguard.h"               /* (P0 2026-12-26) the boot-loop guard's decision, driven on the host */
 
+#ifdef FM1_STACK_NO_HW
+/* (FASE 6/6 2026-12-28) THE EMULATOR HAS NO INTERRUPT SETUP, SO IT HAS NO `.ram_text` AND NO MASK DEPTH: the marks come
+ * as the dead run left them and there is nothing to fold in. Same signature as hal/fm1_irq.h's, so main.c is one file
+ * in every build. */
+static uint32_t fm1_cr_marks_boot(void)
+{
+    uint32_t m = (uint32_t)(fm1_cr_marks & FM1_CR_MARKS);
+    fm1_cr_marks = 0;
+    return m;
+}
+#else
+uint32_t fm1_cr_marks_boot(void);        /* hal/fm1_irq.h: .ram_text, the marks plus /IRQ */
+#endif
+
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
 extern uint32_t _low_start[], _low_end[];                /* (0.6.78) main-loop buffers below the RAM code (app.ld) */

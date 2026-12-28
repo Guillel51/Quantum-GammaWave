@@ -59,7 +59,11 @@ if i > 0:
 
 # 4. the boot calls it, and no longer masks the marks inline
 check("const uint32_t cr_marks = fm1_cr_marks_boot();" in main, "the boot takes the marks through the RAM function")
-check("fm1_cr_marks & FM1_CR_MARKS" not in main, "and no longer masks them inline")
+emu = main.find("#ifdef FM1_STACK_NO_HW")
+emu_e = main.find("#endif", emu) if emu > 0 else -1
+tgt = main[:emu] + main[emu_e + 6:] if emu > 0 and emu_e > emu else main
+check("fm1_cr_marks & FM1_CR_MARKS" not in tgt,
+      "the target build masks no marks inline (only the emulator's stub does, and it costs the image nothing)")
 
 if not ok:
     sys.exit(1)
