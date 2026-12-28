@@ -82,3 +82,76 @@ demostrar. La instrumentación que la nombra **ya entra en el build** (no 114 B:
 (3 462 libres), NOINIT 15 648 (48 libres), RAMTEXT 3 744 (1 264 libres), POOL 16 052, LOWBUF 5 928. Ningún tope se
 movió. Lo que queda es **instalar un build con la instrumentación** (autorización del propietario), y el backup
 sigue bloqueado porque la unidad no contesta 0x12.
+
+---
+
+# CIERRE 2026-12-28 — FASES 1, 2 y 3 MAESTRAS
+
+Este anexo reemplaza los números de §2 para el árbol de hoy. §1 a §3 se conservan como evidencia del 27/12.
+
+## A. Totales medidos hoy (ELF AC791N del CI, commit `52941b74`)
+
+| Ventana / módulo | Valor | Tope | Libre |
+|---|---:|---:|---:|
+| `core + unattributed` | **60 778** | 60 700 | **−78 (rojo)** |
+| `graph (the pages)` | 117 020 | 117 020 | 0 |
+| `graph + sequencer` | 66 784 | 67 200 | 416 |
+| `ui (the rest)` | 132 852 | 132 890 | 38 |
+| `storage + ota` | 19 552 | 19 600 | 48 |
+| `engines` | 28 030 | 28 300 | 270 |
+| `fx + slicer` | 26 390 | 26 500 | 110 |
+| `voice + mod` | 15 336 | 15 400 | 64 |
+| `usb + midi` | 4 142 | 4 204 | 62 |
+| `libc` | 330 | 334 | 4 |
+| NOINIT | 15 652 | 15 696 | 44 |
+| `.ram_text` usado | 3 848 | 5 008 | 1 160 |
+
+El `target build` de `52941b74` **falla por ese +78**, igual que `b5a894a0` y que la base. No hay release.
+
+## B. Correcciones demostradas en esta campaña (Fase 1 y 2)
+
+| # | Defecto | Prueba que lo reproduce | Estado |
+|---|---|---|---|
+| D1 | `fm1_irq_restore()` asignaba el handle: un handle viejo bajaba la profundidad y hacía `sti` dentro de una sección abierta | `tests/irq_restore_test.c` (modelo compilado, ASan/UBSan): el caso del handle viejo falla con la regla nueva ausente | RESUELTO Y VERIFICADO EN TARGET BUILD (−110 B de XIP en tres módulos) |
+| D2 | `fm1_mc_max_ticks` no se actualizaba en la rama de fallo: la espera que falló no se veía | `tests/mc_wait_bound_test.py` | RESUELTO Y VERIFICADO EN TARGET BUILD (0 B de coste) |
+| D3 | `fm1_irq_depth` definido `static` en un header: un contador por unidad de compilación | `tests/irq_cross_tu_test.py` (`nm` sobre dos TUs) | RESUELTO Y VERIFICADO EN TARGET BUILD (0 B) |
+| D4 | Watchdog alimentado desde una ISR (sospecha histórica) | lectura de las 13 llamadas a `fm1_wdt_feed` | DESCARTADO CON EVIDENCIA: ninguna en ISR |
+
+## C. Intentos de liberar `core + unattributed`, todos medidos
+
+| Intento | Cambio | Bytes ganados | Resultado |
+|---|---|---:|---|
+| Deduplicar código | agrupar las 1 588 funciones del ELF por instrucciones exactas | **0** | no hay duplicados en la imagen |
+| Código muerto | funciones sin referencias en el `dis` | **0** | las que parecen muertas se alcanzan por tablas de salto (direcciones crudas) |
+| Consolidar `fm1_stk_bounds` y `fm1_stk_used` (`52941b74`) | quitar una función auxiliar con un solo llamador | **0** | el compilador ya la había inlineado: mismo ELF, 60 778 |
+| Mover `fm1_cstart` (578 B) a `graph + sequencer` | mover código frío | — | no entra: el destino tiene 416 B |
+| Sacar `fm1_input_tick` del inline (1 638 B) | mover a `ui (the rest)` | — | no entra: el destino tiene 38 B |
+
+Conclusión medida: el +78 no se paga moviendo código. Se paga borrando unos 80 B de una función viva de `main.c`
+(por ejemplo, uno de los campos del registro de cuelgue) o dando módulo y tope propios a los archivos huérfanos
+(`params.c` 1 850, `perform.c` 2 226, `settings_persist.c` 776, `fm4_convert.c` 1 746). Las dos son decisiones de
+producto: cuestan información de diagnóstico o cambian la tabla de topes. No se tomaron.
+
+## D. Pendientes de la Fase 3 y su estado real
+
+| Pendiente | Estado |
+|---|---|
+| Validación física §3 (matriz A–D) | **PENDIENTE**: no hay autorización ni backup verificado del FM-1 en esta sesión. No se escribió firmware. |
+| Soak §4 (horas, uptime, contadores) | **PENDIENTE**: requiere la unidad. `tools/fm1_soak.py` está listo y no se ejecutó contra hardware. |
+| Stack de core 1 medido en la unidad §5 | **PARCIAL**: el pintado y `fm1_c1_stk_report` existen y se prueban en host (`tests/c1_stack_test.c`); la medición real necesita `stack` por consola en la unidad. El intento v3.6.6 no se repitió. |
+| Cuatro secciones sucias A/B/C/D §7 | **PENDIENTE**: no se tocó `section_store()` en esta fase; cinco intentos previos fueron revertidos por fallos de integridad, y sin banco de pruebas de corte por etapa no se repite. |
+| Release §10 | **BLOQUEADO** por el +78 de `core + unattributed`. Ningún tope se movió. |
+| Versión | la línea sigue en **3.6.x**; no se creó 3.7.x. |
+
+## E. Riesgo residual
+
+1. El cuelgue en reposo sigue **sin causa demostrada**. Las dos familias (watchdog v3.6.3 y excepción v3.6.0) están
+   separadas y cada una tiene su captura decodificada, pero no hay prueba de que compartan causa.
+2. La captura de la unidad instalada no incluye `/IRQ` ni la fila de familia: ese código existe en el árbol y no
+   está en el firmware del FM-1.
+3. `core + unattributed` gasta 78 B más de lo permitido: cualquier cambio futuro de firmware empeora el número.
+
+## F. Commits de esta campaña
+
+`1baf8de7` (Fase 1: `extern`), `b5a894a0` (Fase 2: D1 + D2 + pruebas), `44b066ea` (recursos medidos),
+`52941b74` (consolidación de `fm1_stack.h`, 0 B y misma semántica).
