@@ -50,7 +50,10 @@ tres grupos en rojo, los tres por defecto mío o por una prueba que nunca se eje
    `GREY_crash_hang` y `ABYSSAL_crash_hang` (240×240) y la página se lee: `CAUSE WATCHDOG`, `VEC FFFFFFFF NO
    VECTOR`, `ID 0C009F94 WATCHDOG`, `STK 2860 ENG 3 AUD 0`. Referencia re-generada con `ui_pixels.py --update`
    **solo** para esos 32 nombres: 7 601 frames, diff de 64 líneas (32 fuera, 32 dentro), ningún otro frame se
-   movió. Razón en el commit, como pide la propia herramienta.
+   movió. Razón en el commit, como pide la propia herramienta. La lista lleva papeles (`tests/ui_pixels.meta.json`:
+   commit, run, runner, sweep) y `tools/ui_baseline.py verify` los exige: por eso el re-base se cierra con
+   `ui_baseline.py fetch`, que despacha `host tests`, toma **la lista del runner** y la firma. Una lista escrita a
+   mano en este host es una lista sin papeles, y la CI la rechaza aunque los frames coincidan.
 2. **IRQ CROSS TU rojo por una prueba, no por el árbol.** `tests/irq_cross_tu_test.py` leía `CC` del entorno y lo
    pasaba como `argv[0]`. `run_tests.sh` exporta `CC` como **comando completo con flags**
    (`cc -O1 -Wall -Wno-unused-function -include tests/host_clock.h`), así que cada `subprocess` moría con
