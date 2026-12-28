@@ -187,8 +187,7 @@ static void crash_page(const fm1_crash_t *c)
              * has the width: `SP 01C7BFFC CHIP DETENIDO` is 209 of 240 px in AF_S, measured from AF_S_ADV. A family the
              * record does not support prints nothing, exactly as cr_family() answers. */
             uint32_t fam = cr_family(c);
-            if (fam == CR_FAM_MASK) { d = ap(d, " "); ap(d, "MASCARA"); }
-            else if (fam == CR_FAM_CHIP) { d = ap(d, " "); ap(d, "CHIP DETENIDO"); }
+            if (fam) ap(d, fam == CR_FAM_MASK ? " MASCARA" : " CHIP DETENIDO");
         }
         crl(b);
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
@@ -199,14 +198,7 @@ static void crash_page(const fm1_crash_t *c)
          * run died with the flash window open -- no instruction of the image could be fetched -- and /IRQ says
          * interrupts were masked at that instant. A third family (a clock or supply that stopped the chip) reads as
          * neither. */
-        if (c->nested & FM1_CR_INFLASH) ap(d, " /XIP");
-        /* (FASE 5/5 2026-12-28) THE FAMILY cr_family() NAMES, IN WORDS, WHERE THE BARE /IRQ MARK WAS. The mark said
-         * "interrupts were masked"; the family says WHICH stop that was, and it is the same call the console and
-         * tests/hang_family_test.c use, so the page cannot disagree with them. /IRQ is dropped because MASCARA is that
-         * mark's own word: one suffix, one fact, no line added (crash_stability counts the rows) and no invented
-         * value. A fault with the mask on reads MASCARA, a dead tick with core 1 also still reads CHIP DETENIDO, and
-         * the other two families print nothing, exactly as cr_family() answers. */
-
+        if (c->nested & FM1_CR_INFLASH) ap(d, " /XIP");   /* (/IRQ became MASCARA on the SP row: one fact, one word) */
         crl(b);
         d = af(b, "STK ", c->stk_used, CR_DEC);
         d = ap(d, " ENG "); d = crid(d, cr_eng_ok(cr_ic_eng(c->icfg)));

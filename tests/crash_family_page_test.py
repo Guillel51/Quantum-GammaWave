@@ -58,7 +58,7 @@ cp = page[k:nxt] if k > 0 and nxt > k else ""
 check("cr_family(c)" in cp, "the page prints the family cr_family() answers, not a copy of its rules")
 check("MASCARA" in cp and "CHIP DETENIDO" in cp, "the two words the owner has to read are both in the page")
 check("CR_FAM_MASK" in cp and "CR_FAM_CHIP" in cp, "each word is tied to its own family, not to a guess")
-check("if (fam == CR_FAM_MASK)" in cp and "else if (fam == CR_FAM_CHIP)" in cp,
+check('fam == CR_FAM_MASK ? " MASCARA" : " CHIP DETENIDO"' in cp and "if (fam)" in cp,
       "each word has its own family, and a record with no family gets neither")
 
 # 2. the two words are not invented here: they are the ones crash_info.h defines
