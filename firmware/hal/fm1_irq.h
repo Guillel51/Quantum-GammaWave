@@ -260,7 +260,18 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * give this back. One store in RAM (.ram_text, which has 1 024 B of floor headroom): no call out of the RAM block
      * and no XIP instruction is fetched for it. */
     fm1_irq_depth = 255u;
-    fm1_crash.nested = 0u;                    /* (FASE 1) the capture starts: FULL is not set until the tail ends */
+    /* (FASE 1/4 2026-12-27) A PARTIAL CAPTURE COULD NOT SAY WHICH FAMILY IT WAS, AND THE UNIT'S OWN ONE PROVES IT.
+     * This stored 0. `nested`'s bits 4 and 5 (INFLASH, IROFF) and the core were written by the TAIL, and the tail is
+     * XIP: the 96 bytes of the unit's capture of v3.6.0 ended in PART, so `icfg`, `core`, `stage` and the flags were
+     * whatever the run before left, and the photo read `/XIP` and `/IRQ` absent, CORE 0 and PAGE ? -- three answers
+     * about a record that never wrote them. The two facts cost nothing and they are RAM-only: `fm1_cr_marks` is one
+     * byte load (the flash window and the mask pair set it), and `cnum` is one instruction, not a call. Both are
+     * stored here, before the first call out, so a capture that stops early still says whether the fault came from a
+     * flash call, from a masked section, and from which core. Nothing the tail writes is lost: it ORs FULL and the
+     * SP class into the same word. */
+    fm1_crash.nested = fm1_cr_marks;
+    {   uint32_t cn; __asm__ volatile("%0 = cnum" : "=r"(cn)); fm1_crash.core = cn & 1u; }
+    fm1_crash.nested &= ~FM1_CR_FULL;         /* (FASE 1) FULL is not set until the tail ends */
     fm1_crash.magic = FM1_CRASH_MAGIC;
     fm1_crash.count = count + 1u;
     fm1_crash.vec = f[19] == (uint32_t)(uintptr_t)fm1_fatal_stubs + 6u ? 1u : 0x7Fu;   /* (v3.5.8) two stubs */
@@ -335,12 +346,14 @@ static void fm1_fault_tail(uint32_t *f)
         }
     }
     fm1_crash.early = fm1_crash.uptime_ms < 3000u ? early + 1u : 0u;
-    fm1_crash.core = fm1_cnum();                       /* (FASE 3/9) the exception's own core */
+    fm1_crash.core = fm1_cnum();                       /* (FASE 3/9) the exception's own core (already in RAM now) */
     fm1_crash.stage = fm1_dbg_stage();                 /* where the main loop was, as a WDT reset leaves it */
     fm1_crash.page = fm1_dbg_page();
     fm1_crash.gx = fm1_dbg_gx();
     fm1_crash.stk_used = fm1_top_stack_used();         /* what the run had really used, from the boot paint */
-    fm1_crash.nested = 0u;                             /* clears the previous run's flags; the stub set the same */
+    fm1_crash.nested = fm1_cr_marks;                   /* (FASE 1/4) the marks survive: the RAM block set them, and
+                                                        * clearing them here threw away the only family a PART
+                                                        * capture has. FULL and the SP class are ORed below. */
     /* (FASE 1b 2026-12-23) THE CHECK MOVED TO THE STACK THE FAULT ACTUALLY INTERRUPTED. The old one asked whether
      * f[24] (the handler's frame base) was inside [_sstack_lo, _sstack_top] and answered yes for every capture by
      * construction, because the CPU exception reloads sp to _sstack_top before the stub pushes anything (fm1_vec.S).
