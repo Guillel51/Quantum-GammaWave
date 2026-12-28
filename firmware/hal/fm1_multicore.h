@@ -280,6 +280,13 @@ static inline int fm1_mc_wait(void)
             break;
         if (fm1_mc_box.bad || fm1_core1_fault.count || FM1_C1_T4() - t0 > FM1_MC_WAIT_TICKS || !--n) {
             fm1_mc_lost = fm1_mc_box.bad ? 1u : fm1_core1_fault.count ? 3u : 2u;
+            /* (FASE 2/3 2026-12-29) THE WAIT THAT FAILED IS THE ONE WORTH RECORDING. Only the success path updated
+             * `fm1_mc_max_ticks`, so MENU > ABOUT showed the longest job that came back and hid the longest one that
+             * never did -- the only figure that decides whether core 1 is worth keeping. Two loads and a compare, on
+             * the path that already gives core 1 up; the audio path pays nothing. */
+            w = FM1_C1_T4() - t0;
+            if (w > fm1_mc_max_ticks)
+                fm1_mc_max_ticks = w;
             fm1_mc_hold();
             return -1;
         }

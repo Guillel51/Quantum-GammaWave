@@ -81,8 +81,11 @@ def main():
         print("irq nesting: the fault handler no longer pins the counter (a flash read inside the capture "
               "would re-enable the audio ISR over a half-written record)")
         bad += 1
-    if "fm1_irq_depth = (uint8_t)(d > 255u ? 255u : d);" not in irq:
-        print("irq nesting: a stale handle can now hold the counter above its top")
+    # (FASE 2/3 2026-12-29) a restore releases one level and never assigns the handle: a stale one cannot re-enable
+    # interrupts inside a section that is still open (tests/irq_restore_test.py runs the cases)
+    rsrc = irq[irq.find("fm1_irq_restore(uint32_t d)"):]
+    if "fm1_irq_depth--;" not in rsrc[:rsrc.find(chr(10) + "}")]:
+        print("irq nesting: fm1_irq_restore no longer releases its own level")
         bad += 1
 
     # 4. the wait for core 1 has two bounds: the clock and a spin count

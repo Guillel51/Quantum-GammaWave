@@ -835,6 +835,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 1/3 2026-12-29) one byte for the whole image: the header `static` gives one copy per object, the
     # extern + one definition gives one, and a second definition does not link. Compiled and read with nm.
     run "IRQ CROSS TU: a header `static` is one byte per object; the extern shape is one for the image"         env CC="${CC:-clang}" NM="${NM:-llvm-nm}" python3 tests/irq_cross_tu_test.py
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/irq_restore" tests/irq_restore_test.c -lm
+    run "IRQ RESTORE: matched pairs unchanged; a stale handle cannot enable early; the mask cannot stay down" "$OUT/irq_restore"
     run "WATCHDOG MARKS: core 1 beat survives the .bss clear, and the mask carries its own /IRQ witness" \
         python3 tests/watchdog_marks_test.py
     run "IRQ DEPTH WITNESS: the counter survives in .noinit, the boot reads it before the .bss clear" \n        python3 tests/irq_depth_boot_test.py

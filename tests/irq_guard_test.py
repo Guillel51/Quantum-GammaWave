@@ -281,8 +281,12 @@ def counter_is_race_safe():
     if save.find("cli") < 0 or save.find("cli") > save.find("d = fm1_irq_depth;"):
         bad("fm1_irq_save reads the counter outside the mask")
         ok = False
-    if "d > 255u ? 255u : d" not in src:
-        bad("fm1_irq_restore can hold the unit above the top of the counter")
+    # (FASE 2/3 2026-12-29) restore releases its own level; it never assigns the handle, so it can neither raise the
+    # count nor enable interrupts early with a stale one. tests/irq_restore_test.py runs the three cases.
+    rsrc = src[src.find("fm1_irq_restore(uint32_t d)"):]
+    rbody = rsrc[:rsrc.find(chr(10) + "}")]
+    if "fm1_irq_depth--;" not in rbody or "fm1_irq_depth =" in rbody:
+        bad("fm1_irq_restore assigns the saved handle instead of releasing one level")
         ok = False
     return ok
 
@@ -311,8 +315,9 @@ def fault_pins_the_mask():
     elif cli < 0 or pin < cli or (call >= 0 and pin > call):
         bad("fm1_irq.h: the mask is pinned outside the handler's masked block (cli .. first call out)")
         ok = False
-    if "d > 255u ? 255u : d" not in irq:
-        bad("fm1_irq.h: fm1_irq_restore no longer clamps, so the pinned 255 would not survive")
+    rsrc = irq[irq.find("fm1_irq_restore(uint32_t d)"):]
+    if "fm1_irq_depth--;" not in rsrc[:rsrc.find(chr(10) + "}")]:
+        bad("fm1_irq.h: fm1_irq_restore no longer releases a level, so the pinned 255 would not survive")
         ok = False
     if "if (fm1_irq_depth < 255u)" not in irq:
         bad("fm1_irq.h: fm1_irq_save no longer saturates at 255, so the pin can be counted past the top")

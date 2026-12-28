@@ -126,10 +126,21 @@ static inline uint32_t fm1_irq_save(void)
         fm1_irq_depth++;
     return d;
 }
+/* (FASE 2/3 2026-12-29) A RESTORE RELEASES ITS OWN LEVEL, IT DOES NOT PUT BACK A NUMBER. It used to assign the saved
+ * handle, clamped at 255. That is right when the pair matches and wrong in the one case that matters: a handle kept
+ * across other sections is STALE, and assigning a smaller one re-enables interrupts inside a section that is still
+ * open -- the "restore of an obsolete value" the owner listed. Two sections nest, the inner keeps d = 0, the outer
+ * restores d = 0 and interrupts come back with the outer window still half done. Releasing exactly one level cannot
+ * do that: with matched pairs the depth after it is the saved one (the old behaviour, unchanged), with a stale
+ * handle it is one less than now and never less than the innermost open section, and with a handle that claims more
+ * than it holds it does not raise the count either, so nothing can stay masked for ever. It is also smaller: the
+ * clamp and its 255 constant are gone. tests/irq_restore_test.py runs the three cases against this rule. */
 static inline void fm1_irq_restore(uint32_t d)
 {
+    (void)d;                                  /* kept for callers that read it; the rule does not need the value */
     __asm__ volatile("cli" ::: "memory");
-    fm1_irq_depth = (uint8_t)(d > 255u ? 255u : d);    /* a stale handle can never hold the unit above the top */
+    if (fm1_irq_depth)
+        fm1_irq_depth--;
     if (!fm1_irq_depth)
         __asm__ volatile("csync\n\tsti" ::: "memory");
 }

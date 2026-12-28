@@ -74,6 +74,14 @@ def main():
         if not check(sample):
             problems.append("the checker accepted a defective sample: %s" % name)
 
+    # (FASE 2/3 2026-12-29) THE FAILED WAIT IS RECORDED TOO. Only the success path updated fm1_mc_max_ticks, so
+    # MENU > ABOUT showed the longest job that came back and hid the longest one that never did.
+    src = SRC.read_text(encoding="utf-8", errors="replace")
+    fb = src[src.find("FM1_C1_T4() - t0 > FM1_MC_WAIT_TICKS || !--n"):]
+    fb = fb[:fb.find("fm1_mc_hold();")]
+    if "fm1_mc_max_ticks = w;" not in fb:
+        problems.append("the failed wait is not recorded in fm1_mc_max_ticks")
+
     for p in problems:
         print("FAIL  " + p)
     print("multicore waits: %s" % ("both bounds in place" if not problems else "%d problems" % len(problems)))
