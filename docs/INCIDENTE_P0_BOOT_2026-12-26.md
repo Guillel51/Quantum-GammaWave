@@ -121,6 +121,7 @@ bloqueo es anterior al USB (alimentación, cable, o el propio SoC) y hay que dec
 El camino hasta ese verde, con sus medidas, porque dos de los rojos no eran del arranque:
 
 1. `ca45891d`: `voice + mod` 15 408 / 15 400 (−8). El aviso `SAFE BOOT` tenía la culpa de 28 B de la imagen; se quitó.
+   (2026-12-28, v3.6.10) El aviso volvió: la re-basada de topes de v3.6.9 dejó `voice + mod` con 202 B libres y sus 28 B entran con margen. Ver `CHANGELOG.md` v3.6.10.
 2. `1499a848`: imagen 581 076; `voice + mod` seguía en 15 408. El texto no era la causa del módulo.
 3. `cc5708b6`: **`% NENGINES` fuera de tres sitios de `voice.c`** (`trk_trans`, `eng_kit`, `engine_block`):
    `t->engine` ya está validado donde se escribe, así que un compare y un select dan la misma garantía y no gastan la

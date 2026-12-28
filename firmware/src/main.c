@@ -655,10 +655,13 @@ static void fm1_main(void)
     kb_boot_hold = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */
-    /* (P0 2026-12-26) NO MESSAGE FOR A SAFE BOOT. It had one ("SAFE BOOT" through ui_message), and the text plus
-     * its call pushed `voice + mod` 8 B over a cap that has no `--allow-growth`: the module budget is a ceiling.
-     * The signal the owner needs is the unit being up at all, on its defaults; the reason, the count and the escape
-     * are in docs/INCIDENTE_P0_BOOT_2026-12-26.md and in `boot_safe` for whoever reads the record next. */
+    /* (FASE 3/10 2026-12-28) THE MESSAGE FOR A SAFE BOOT IS BACK. It was removed on 2026-12-26 because the text and
+     * its call pushed `voice + mod` 8 B over a cap that has no `--allow-growth`; the module is re-baselined since the
+     * budget fix of v3.6.9 and has 202 B free, so those 28 B fit with room. A unit that comes up on its defaults after
+     * a failure now says why, instead of only being up. */
+    if (boot_safe)                             /* (P0) after the picture is the UI's: the unit says why it is on its
+                                                * defaults instead of the session it had (the boot after a failure) */
+        ui_message("SAFE BOOT");
 
     /* (FASE INDEPENDIENTE 1 2026-12-26) THE BOOT IS OVER: THE WATCHDOG GOES BACK TO ITS 8 s CONTRACT, the one every
      * stage of this loop feeds. The long period above exists so that no bring-up can reset the unit; from here a hang

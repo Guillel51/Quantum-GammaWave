@@ -78,3 +78,14 @@ rojo, y un árbol rojo no es un punto de recuperación.
 5. Con ese margen: puertas `hv_vis` (156 B en `graph` movidos a `ui`) y, si el presupuesto lo permite, las seis
    partes.
 6. Release sólo cuando (4) y (5) estén verdes y el firmware cambie de verdad.
+
+## 6. Lo que entró en v3.6.10 (y por qué es poco y es real)
+
+El aviso `SAFE BOOT` volvió a la pantalla de arranque. Se había quitado el 2026-12-26 porque sus 28 B ponían
+`voice + mod` 8 B sobre el tope; después de la re-basada de v3.6.9 ese módulo tiene **202 B libres**, así que el
+cambio entra con margen y sin `--allow-growth`. Es exactamente la clase de cosa que el pedido quería de vuelta: se
+sacó por bytes, no por diseño.
+
+Lo que **no** se hizo, y por qué: el refactor de 8 B que libera 752 B necesita generador y 188 inicializadores
+reescritos en 10 archivos, más 45 lectores y 42 tablas de nombres que hoy son `static` en once archivos distintos.
+Es una fase completa, no un parche, y va antes que las puertas de UI en la cola.
