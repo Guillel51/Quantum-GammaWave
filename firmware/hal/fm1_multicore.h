@@ -130,16 +130,15 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
      * only place that costs no image byte (this function is .c1_text, RAM code). A unit where core 1 never starts
      * keeps the previous run's figure, and that is the one case the record's own `C1` field and fm1_mc_lost name. */
     fm1_c1_beat = 0;
-    /* (FASE 3/4 2026-12-27) CORE 1 PAINTS ITS OWN STACK, AND THAT IS THE ONLY PLACE IT COSTS NOTHING. This function is
-     * .c1_text (RAM code, no calls), so the loop is inline and no byte of the image is spent; core 0 cannot paint it
-     * without a call from its boot path, and that module has single-digit bytes free. The paint stops at the current
-     * frame (`&a`, word aligned) and starts 256 B above _c1_stack_lo, the limit this same function sets in core 1's EMU
-     * bank, so the guard region is never written. fm1_c1_stk_report() (hal/fm1_stack.h) reads the deepest use. */
-    {   uint32_t a = (uint32_t)(uintptr_t)_c1_stack_lo + 256u, top = (uint32_t)(uintptr_t)&a;
-        top &= ~3u;
-        for (; a < top; a += 4u)
-            *(volatile uint32_t *)(uintptr_t)a = 0xA5A5A5A5u;
-    }
+    /* (FASE 3/4 2026-12-28) THE STACK PAINT IS NOT HERE, AND THE REASON IS THE BUILD, NOT THE IDEA. It was written as the
+     * inline loop this function can afford and pushed in v3.6.6: the target build of that commit came back red on four
+     * structural gates (the two budget gates, "the image is its sections end to end" and "the image's own decoder expands
+     * the shipped boot block") and the emulator and host jobs failed to compile at all. A change that cannot be measured
+     * on the artefact is not delivered, so it is reverted with its design kept in
+     * docs/FASE3_INTEGRAL_STABILITY_AND_PENDING_WORK.md: paint from the 256 B guard this function already sets, inline in
+     * .c1_text, read by fm1_c1_stk_report() (hal/fm1_stack.h), which is already in the tree and costs nothing until a
+     * paint exists.
+     */
     fm1_mc_box.alive = 1;
     FM1_C1_SYNC();
     for (;;) {

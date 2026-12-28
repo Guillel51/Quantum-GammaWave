@@ -1,6 +1,8 @@
 # FASE 3/4 — Estabilidad integral: lo corregido, lo medido y lo que sigue abierto
 
-Fecha: 2026-12-28. HEAD base: `391b3cc9` (v3.6.5). Entrega: **v3.6.6**.
+Fecha: 2026-12-28. HEAD base: `391b3cc9` (v3.6.5). La línea de firmware queda en **v3.6.5**; esta fase no entrega un
+firmware nuevo porque el único cambio de firmware que intentó (el pintado del stack de core 1) fue **rechazado por el
+build de destino** y se revirtió.
 Unidad física: v3.6.0. No hubo acceso a la unidad en esta fase: todo lo que sigue es HOST, ELF AC791N de CI o lectura
 de código. Nada aquí es una declaración de estabilidad física.
 
@@ -9,25 +11,31 @@ de código. Nada aquí es una declaración de estabilidad física.
 | punto | estado |
 |---|---|
 | v3.6.3 publicada (marcas y core en una captura PART) | RESUELTO VERIFICADO (release publicada, 4 gates verdes) |
-| v3.6.4/v3.6.5 (testigos del watchdog, clase con umbral de 100 ms) | CORREGIDO SIN VALIDACIÓN FÍSICA; release pendiente al escribir esto |
+| v3.6.4/v3.6.5 (testigos del watchdog, clase con umbral de 100 ms) | CORREGIDO SIN VALIDACIÓN FÍSICA; el firmware de la línea es v3.6.5 y su release se publica con los gates de CI |
 | Excepción CPU v3.6.0 (`PC 020591C0`, `RETS 0204139A`, bit 12) | PARCIAL: simbolizada y con el dato decisivo instrumentado (`etm[0]` = palabra del stack interrumpido, centinela `STKT`), sin captura nueva |
 | Watchdog v3.6.0 (`LOOP 69916`, `EMU 0x0E`) | PARCIAL: leído campo por campo; la familia (máscara vs chip detenido) sigue sin separar, porque la marca `/IRQ` no cupo en el presupuesto de bytes |
 | Watchdogs v3.5.100 (LOOP 169–177 s, stage DRAW) | NO REPRODUCIDO en host; el defecto del roll que los explicaba se corrigió en v3.6.2 |
 
 ## 2. Lo que se corrigió en esta fase
 
-### 2.1 El stack de core 1 no tenía medición, y ahora la tiene
+### 2.1 El stack de core 1 no tenía medición — PENDIENTE, con el diseño y el coste ya medidos
 
 La cifra histórica (7 608 B de 14 080) era una **estimación estática de la cadena de llamadas** y el árbol lo decía:
-no incluía llamadas indirectas y no era una lectura del AC791N. Ahora core 1 **pinta su propio stack** al arrancar,
-desde el mismo guardián de 256 B que ya fija en su banco EMU hasta su frame actual, y `fm1_c1_stk_report()`
-(`firmware/hal/fm1_stack.h`) mide la palabra más profunda que el patrón perdió:
+no incluía llamadas indirectas y no era una lectura del AC791N. El medidor está escrito y probado en host, y el
+pintado **se intentó y se revirtió**: su commit (`v3.6.6`) volvió del build de destino con **cuatro gates rojos**
+(los dos de presupuesto, "the image is its sections end to end" y "the image's own decoder expands the shipped boot
+block") y con los trabajos de emulador y host sin compilar. Un cambio que no se puede medir en el artefacto no se
+entrega. Lo que sí queda en el árbol:
 
-- el bucle de pintado va **inline en `.c1_text`** (código en RAM, que no puede llamar): **cero bytes de imagen**;
-- no se pinta por debajo del guardián: los 256 B que protege el límite de stack no se escriben;
-- `stack` en la consola imprime `c1stack <usado>/<tamaño>` y avisa al 90 %, como las otras dos pilas;
-- el registro de crash **no** lo lleva: `stk_used` es de core 0 y NOINIT tiene 44 B libres. Es una limitación
-  declarada, no un olvido.
+- `fm1_c1_stk_report()` (`firmware/hal/fm1_stack.h`): la aritmética del medidor, con el guardián de 256 B nombrado
+  (`FM1_C1_STK_GUARD`). No cuesta un byte de imagen hasta que exista un pintado;
+- `tests/c1_stack_test.c`: prueba en host que el pintado intacto lee 0, que la primera palabra cambiada es la más
+  profunda, que un cero y una dirección rompen el patrón y que un stack lleno lee 100 %;
+- el **diseño** que se probó, para el próximo intento: el bucle de pintado inline en `.c1_text` (código en RAM, sin
+  llamadas), desde el guardián de 256 B hasta el frame actual; el registro de crash no puede llevarlo (`stk_used` es
+  de core 0 y NOINIT tiene 44 B libres).
+- **por qué falló**: el cambio tocaba `.c1_text`, que viaja dentro del bloque de arranque comprimido, y los gates
+  estructurales de la imagen lo rechazaron. El próximo intento tiene que empezar por medir ese bloque, no por el código.
 
 Clase de la evidencia del medidor: HOST (`tests/c1_stack_test.c` prueba la aritmética y los bordes). El número real
 del AC791N se leerá con `stack` en la unidad.
@@ -96,7 +104,7 @@ destino).
 | `.text` (XIP) | 578 100 B | idéntico |
 | `.bss` | 87 756 B | idéntico |
 | `.noinit` | 15 652 / 15 696 (44 libres) | idéntico |
-| `.c1_text` | 164 B | +N (el pintado inline; medido en el build de este commit) |
+| `.c1_text` | 164 B | 164 B (el pintado se revirtió) |
 | `.fwsc` | 610 572 B | 610 572 B |
 
 Los números exactos del build de esta entrega están en el commit del snapshot de XIP y en el cuerpo del commit.
@@ -105,10 +113,9 @@ Los números exactos del build de esta entrega están en el commit del snapshot 
 
 Nuevos, verdes en host:
 
-- `tests/c1_stack_test.c` — la aritmética del medidor: pintado intacto, primera palabra cambiada, ceros y
+- `tests/c1_stack_test.c` (el medidor; el pintado no está en el árbol) — la aritmética del medidor: pintado intacto, primera palabra cambiada, ceros y
   direcciones rompen el patrón, stack lleno.
-- `tests/c1_stack_paint_test.py` — el pintado vive en `fm1_c1_main`, arranca en el guardián de 256 B, corre una vez
-  antes del bucle, y la consola lo imprime con su aviso al 90 %.
+- (el test del pintado se retiró con el pintado)
 
 Existentes que siguen verdes: `irq_guard`, `irq_priority`, `xip_off`, `crash_stability`, `ram_fault`, `flash_marks`,
 `crash_tool_layout`, `hang_capture`, `watchdog_marks`, `diag_class`, `mc_busy`, `mc_wait_bound`, `crash_part`.

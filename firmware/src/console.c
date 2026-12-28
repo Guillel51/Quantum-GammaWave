@@ -466,16 +466,6 @@ static void con_stack(void)
     fm1_stk_report(&u, &us, &s, &ss);
     con_pair("ustack ", u, us);
     con_pair("sstack ", s, ss);
-    {   /* (FASE 3/4 2026-12-27) the second core's stack, which had no measurement: core 1 paints it when it starts
-         * (hal/fm1_multicore.h) and this reads the deepest word the paint lost. The old 7 608 B figure was a static
-         * call-chain estimate, not a reading. */
-        uint32_t cu, cs;
-        fm1_c1_stk_report(&cu, &cs);
-        con_pair("c1stack", cu, cs);
-        if (cs && cu * 10u >= cs * 9u)
-            con_puts("WARNING: core 1 stack 90% used or more
-");
-    }
     if (ss && s * 100u / ss >= 90u)
         con_puts("WARNING: supervisor stack 90% used or more\r\n");
     if (us && u * 100u / us >= 90u)
