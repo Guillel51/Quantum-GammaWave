@@ -17,6 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT / "tools"))          # (FASE 4/10) the tools import stack_parse from their own folder
 bad = 0
 
 
@@ -44,13 +45,16 @@ def main():
     ins[0x1020].append("[--sp] = {r7, r6}")              # 8 B
     syms = [(0x1000, 0x20, "disp"), (0x1020, 0x10, "leaf")]
 
-    frame, calls, indirect = ss.frames_and_calls(ins, syms, 0x1000, 0x20)
-    check("the frame is still the prologue's", frame == 16, "%d" % frame)
-    check("the indirect call is counted, not dropped", indirect == 1, "%d" % indirect)
-    check("the direct call is still followed", calls == [0x1020], str(calls))
-    frame2, calls2, indirect2 = ss.frames_and_calls(ins, syms, 0x1020, 0x10)
-    check("a function with no register call counts none", indirect2 == 0 and frame2 == 8,
-          "%d / %d" % (indirect2, frame2))
+    # (FASE 4/10 2026-12-28) THE FRAME, THE EDGES AND THE REGISTER CALLS ARE tools/stack_parse.py's NOW, one model for
+    # the three stack tools. These checks moved with them; the tool's own report is still read below.
+    import stack_parse
+    img = stack_parse.Image(ins, syms)
+    check("the frame is still the prologue's", img.frames["disp"] == 16, "%d" % img.frames["disp"])
+    check("the indirect call is counted, not dropped", img.indirect["disp"] == 1, "%d" % img.indirect["disp"])
+    check("the direct call is still followed", img.calls["disp"] == [0x1020], str(img.calls["disp"]))
+    check("a function with no register call counts none",
+          img.indirect["leaf"] == 0 and img.frames["leaf"] == 8,
+          "%d / %d" % (img.indirect["leaf"], img.frames["leaf"]))
 
     with tempfile.TemporaryDirectory() as d:
         dis = Path(d) / "x.dis"

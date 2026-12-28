@@ -85,6 +85,10 @@ conservador, y ese es el que se compara con la ventana.
 
 ## 6. Pendientes que pasan a la fase siguiente
 
-1. Unificar el parser de las tres herramientas de pila y exigir que coincidan (con `stack_scan` como referencia).
+1. ~~Unificar el parser de las tres herramientas de pila~~ **hecho el 2026-12-28**: `tools/stack_parse.py` es el único
+   modelo (fronteras por tabla de símbolos, marco = prólogo hasta la primera llamada, aristas resueltas por dirección)
+   y las tres dicen **7 636 B** sobre el `felucca.dis` de v3.6.10; `tests/stack_tools_agree_test.py` falla si vuelven
+   a discrepar. La causa fue la tabla de salto de `edit_param` (`.GJTIL…`, `.GJTIE…`), que `stack_worst` tomaba por
+   el fin de la función y que cortaba una función de 7 040 B en 20 líneas.
 2. Medir con el pinto de la unidad la pila de core 1 y el alto de marca de las tres ventanas.
 3. Captura del watchdog #113 con el firmware actual: `/IRQ`, `fm1_irq_depth`, `fm1_c1_beat` y la versión por `0x15`.
