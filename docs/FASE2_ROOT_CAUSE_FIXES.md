@@ -83,11 +83,19 @@ siempre; y `fm1_mc_run()` rechaza trabajo cuando `fm1_core1_fault.count` no es c
 
 ## 4. Recursos (ELF AC791N del CI de este commit)
 
-| ventana / módulo | antes (`3fa0167e`) | después |
-|---|---:|---:|
-| `core + unattributed` | 60 778 / 60 700 | ver el artefacto `resources-*` de este commit |
-| `graph (the pages)` | 117 020 / 117 020 | igual esperado (D1 y D2 no viven ahí) |
-| `noinit` | 15 652 / 15 696 | igual |
+| ventana / módulo | antes (`3fa0167e`) | después (`b5a894a0`, ELF de CI) | Δ |
+|---|---:|---:|---:|
+| `core + unattributed` | 60 778 / 60 700 | 60 778 / 60 700 | 0 |
+| `graph + sequencer` | 66 822 / 67 200 | **66 784** | **−38** |
+| `ui (the rest)` | 132 886 / 132 890 | **132 852** | **−34** |
+| `storage + ota` | 19 590 / 19 600 | **19 552** | **−38** |
+| `graph (the pages)` | 117 020 / 117 020 | 117 020 / 117 020 | 0 |
+| `noinit` | 15 652 / 15 696 | 15 652 / 15 696 | 0 |
+| `.ram_text` usado | 3 848 | 3 848 | 0 |
+
+D1 **quitó 110 B** de XIP en tres módulos (los llamadores de `irq_save/restore` ya no cargan el clamp ni su 255), y
+D2 no costó un byte en `core + unattributed` porque sus dos cargas entraron dentro del código que la rama de fallo ya
+tenía. El `target build` sigue rojo por el mismo +78 que ya existía antes de la Fase 1: no hay release.
 
 D1 **quita** código (el clamp) y D2 **suma** dos cargas y una comparación en `core + unattributed`, que ya estaba
 +78 sobre su cap desde antes de esta fase. La fase no mueve ningún presupuesto, piso ni reserva.
