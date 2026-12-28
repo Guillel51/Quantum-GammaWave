@@ -33,14 +33,15 @@ struct felucca_dbg {
      * on with it (a stall inside the loop) or the clock was already dead when the loop stopped (the timer, not the
      * loop). One store per frame, one word of .noinit. */
     uint32_t loop_t5;                          /* felucca_dbg.timer_irqs as the loop last saw it */
-    /* (FASE 4/10 2026-12-28) THE UNDERRUN THAT LASTS. `late` counts halves the DMA had already left behind, but a
-     * total cannot say whether they were scattered (a load spike every few seconds) or a run (the stream fell
-     * behind and stayed behind, which is the one the ear hears as a broken beat). This is the longest run of
-     * consecutive late halves in the run, counted where the halves are already counted, in RAM code: no module
-     * pays a byte for it (audio.c sits in `core + unattributed`, +26 B free) and the audio path pays one call it
-     * already made to audio_diag. Read with `fm1t memr` / the console next to `late`. */
-    uint32_t late_max;
     uint32_t prev_in_audio;                    /* the only field cleared early, so the one an extra copy needs */
+    /* (FASE 4/10 2026-12-28) THE UNDERRUN THAT LASTS. `late` counts halves the DMA had already left behind, but a
+     * total cannot say whether they were scattered (a load spike every few seconds) or a run (the stream fell behind
+     * and stayed behind, which is the one the ear hears as a broken beat). This is the longest run of consecutive
+     * late halves in the run. IT STANDS LAST ON PURPOSE: a field added before any of the others moves every one after
+     * it, and the pages that read `prev_in_audio` (ui) grew 26 B from that alone on the first attempt -- over their
+     * cap -- for a word nobody had moved. Its own stores are in `.ram_text` (fm1_audio_late_mark), so no module pays
+     * for the counting. Read with `fm1t memr` / the console next to `late`. */
+    uint32_t late_max;
 } felucca_dbg __attribute__((section(".noinit")));
 /* (FASE 7/7 2026-12-27) WHETHER CORE 1 WAS STILL ALIVE WHEN THE LOOP STOPPED. fm1_c1_main spins on the mailbox and
  * bumps this once per pass; a hang record that carries the same value the next boot's record read means core 1 had
