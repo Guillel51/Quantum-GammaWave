@@ -5469,7 +5469,17 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
  * instrument's parts). The track's cushion (armed: a dot, red recording), the sound's name (muted: MUTE), LEVEL as the
  * thermal column with the meter brighter over it, its dB beside it, PAN (from the middle) and the REV send as the two
  * bars under it */
+/* (FASE 3/8 2026-12-28) SIX COLUMNS DO NOT FIT AT 46 px, AND THAT WAS THE FIRST THING THE SIX-PART IMAGE SAID.
+ * With NPART 6 the assert below refused the build (T6_X(5) + 46 = 284 of 240), which is why six parts had never been
+ * an image: the mixer was never drawn for one. The width follows the count now. Six columns at 38 px with the same
+ * 1 px gutter end at 236 (3 + 39 * 5 + 38), and everything inside the column is measured from T6_W -- the sound's
+ * name, the dB, the LEVEL bar -- so the text cuts shorter instead of running over the next track. The five-part
+ * mixer keeps its 46 px: the image that ships does not pay for a column it has not got. */
+#if NPART >= 6
+#define T6_W 38
+#else
 #define T6_W 46
+#endif
 #define T6_X(c) (3 + (T6_W + 1) * (int32_t)(c))
 _Static_assert(T6_X(NTRK - 1) + T6_W <= 240, "the mixer's columns fit the panel");
 static void track_colj(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,
