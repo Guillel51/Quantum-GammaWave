@@ -521,7 +521,12 @@ static void fm6_note_init(fm6_note_t *n, const uint8_t *p, int32_t note, int32_t
     for (k = 0; k < 6u; k++) {
         const uint8_t *op = p + k * FP_OP;
         int32_t ol = fm6_scaleout(op[FP_OL]) + fm6_scale_level(note, op);
-        ol = (ol > 127 ? 127 : ol) << 5;
+        /* (FASE 5/10 2026-12-28) CLAMPED BELOW TOO: THE SHIFT OF A NEGATIVE IS UNDEFINED. This was
+         * `(ol > 127 ? 127 : ol) << 5`, and `fm6_scaleout() + fm6_scale_level()` can come out negative. `<< 5` of a
+         * negative int is UB in C, and clang may make it anything. tests/fuzz_proj.c found it with a mutated project:
+         * "left shift of negative value -7" at this line (and -124 at another seed). The next line already clamped the
+         * result at 0, so the value is the same for every input; the undefined operation is what is gone. */
+        ol = clamp(ol, 0, 127) << 5;
         ol += fm6_scale_vel(vel, op[FP_KVS]);
         fm6_env_init(&n->env[k], op, ol < 0 ? 0 : ol, fm6_scale_rate(note, op[FP_RS]));
         n->base[k] = fm6_osc_base(op, note, 0);
