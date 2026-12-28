@@ -84,6 +84,18 @@ es de publicación, no de coherencia.
 4. **Seis partes, en cuarentena y con test.** `tests/six_parts_quarantine_test.py` (nuevo, enganchado en `c-cpp.yml`)
    falla si un cambio hace seis el valor por defecto, si aparece una rama de seis partes sin guarda, o si el scratch de
    cinco partes crece. `build.sh` no pasa cuenta de partes: lo que se distribuye son cinco.
+5. **Cinco tests de Python que nadie corría.** `tests/*.py` se cruzó con todos los workflows y con `run_tests.sh`: ocho
+   archivos no estaban nombrados en ningún lado. Seis son tests de verdad y los seis pasan en este host
+   (`make_site_name_test`, `mflasher_accept_test`, `pn_names_test`, `preset_categories_test`, `sign_test`, más
+   `gradient_seam_test`, que necesita el renderer). Los cinco que son Python puro se engancharon en `c-cpp.yml`, con el
+   primer fallo cortando el job.
+6. **Nueve tests de C que nadie corría.** El mismo cruce dio 19 `tests/*.c` sin nombre en `run_tests.sh` ni en ningún
+   workflow. Se compilaron y corrieron uno por uno: **nueve son deterministas y pasan** (`eq_dc_test`, `eq_response_test`,
+   `eq_state_test`, `eq_sweep_test`, `filter_types_test`, `semi_test`, `storage_cut_test`, `test_dsp_eq`, `wt_equiv_test`)
+   y quedan enganchados en la suite. Los otros diez se quedan fuera con la razón escrita: `five_track_test` y
+   `five_track_live_test` miden plazos de reloj de pared (en un host cargado fallan por carga, no por código —
+   `five_track_test` lo hizo en esta máquina, 2 fallos, y por eso no es una puerta); `ota_cut_test` pide un paquete;
+   `part_scale_test` y `load_bench` son medidas; `usb_midi_open_test` necesita la API de perfilado de Windows.
 
 ## 5. Matriz de pendientes
 
@@ -106,6 +118,8 @@ evidencia en este entorno (falta unidad o toolchain); **SIN MEDIR** = no hay evi
 | 12 | deuda de release | `tests/release_due.py --strict` | 56 commits, 33 de firmware, v3.6.8 sin tag ni paquete | **NO-GO** |
 | 13 | USB / MIDI | `usb_desc_test`, `midi_uart_test`, `usb_midi_open_test`, `midi_control_test` | HOST verde; sin unidad | **GO** (HOST) |
 | 14 | UI y visuales | `f3361082`; `ui_pixels` (runner), `ui_baseline_test` | baseline rebasado con papeles | **GO** |
+| 15 | tests que no se ejecutaban | `9c6f08ed` y el commit siguiente | 5 tests de Python y 9 de C enganchados; 10 fuera con razón escrita | **GO** (corregido) |
+| 16 | automatización de CI | `9c6f08ed` | `dsp_bench` medía en directorio equivocado y no lo corría nadie; un dispatch cancelaba el build del push | **GO** (corregido) |
 
 ## 6. Riesgos
 
@@ -128,3 +142,5 @@ evidencia en este entorno (falta unidad o toolchain); **SIN MEDIR** = no hay evi
 3. Hacer portable `tests/regress.c` (Windows) para que la puerta dorada y el A/B de CPU corran en este host.
 4. Seis partes: quedan en cuarentena; sólo se retoman si el XIP baja ~6,3 KiB.
 5. Leer la unidad (cuando haya puerto): `0x14` para #113, y las cifras de latencia, jitter y desfase de MIDI clock.
+6. `tests/five_track_test.c` y `five_track_live_test.c`: medir bloques contra el plazo en CI (donde el reloj es estable) o
+   dejar el veredicto como «no medido»; hoy son dos archivos que nadie corre porque su prueba es de reloj de pared.

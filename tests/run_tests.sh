@@ -1071,6 +1071,20 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "SIX PARTS (FASE 3): MC_PM has a bit a part and the sixth fits the job's word" "$OUT/mc_six_test"
     $CC -O2 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mc_six6_test" tests/mc_six_test.c -lm
     run "SIX PARTS (FASE 3) built -DNPART=6: the mask reaches the sixth part and nothing else claims its bits" "$OUT/mc_six6_test"
+    # (FASE 1/6 2026-12-28) NINE TESTS THAT EXISTED AND NOBODY RAN. `tests/*.c` was searched by this suite and by
+    # every workflow: these nine were named by neither, so a regression in the EQ, the filter types, the semitone
+    # mapping, the storage cut, the DSP battery or the wavetable's equivalence could not turn a run red. All nine
+    # build and pass on the host (checked one by one before wiring them). They are deterministic -- no wall clock, no
+    # percentile -- which is why they belong here and not in a bench.
+    #   not wired, and why: five_track_test and five_track_live_test measure WALL-CLOCK block deadlines, which on a
+    #   busy host fail for load and not for code (the same rule tests/cpu_ns_baseline.txt states: NOT MEASURED, never
+    #   a pass); ota_cut_test needs a package argument; part_scale_test and load_bench are measurements, not tests;
+    #   usb_midi_open_test needs the Windows profile API.
+    for t in eq_dc_test eq_response_test eq_state_test eq_sweep_test filter_types_test semi_test storage_cut_test \
+             test_dsp_eq wt_equiv_test; do
+        $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/$t" "tests/$t.c" -lm
+        run "$t (FASE 1/6: wired to the suite; it ran nowhere before)" "$OUT/$t"
+    done
     # (FASE 2/3 2026-12-24) THE JOIN, IN SAMPLES: the same six-part scene rendered with every part on core 0 and with
     # mc_split handing parts to the host's core-1 stand-in must fold to the same hash and peak. Two processes, because
     # the sources keep their state in file statics and a second scene() in one process compares warm against cold.

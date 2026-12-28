@@ -174,6 +174,18 @@ jobs:
       - name: six parts are quarantined (the shipped image has five)
         run: python3 tests/six_parts_quarantine_test.py
 
+      # (FASE 1/6 2026-12-28) THE SOURCE-ONLY TESTS THAT NOBODY RAN. Five tests under tests/ existed, passed on this
+      # host and were named by no workflow and not by tests/run_tests.sh -- a regression in any of them could not turn a
+      # run red. They are pure Python (no compiler, no package), so they run here, each one named, and the first failure
+      # fails the job. tests/gradient_seam_test.py is not in this list: it needs the host renderer binary, and the
+      # renderer is built by the pixel sweep, not by this job.
+      - name: source-only tests that were not wired to anything
+        run: |
+          for t in make_site_name_test mflasher_accept_test pn_names_test preset_categories_test sign_test; do
+            echo "== $t"
+            python3 tests/$t.py
+          done
+
       # The external-reader verifier: a simulated chip with a clean pair and every way a dump lies.
       - name: external SPI dump verifier
         run: python3 tests/spi_dump_test.py
