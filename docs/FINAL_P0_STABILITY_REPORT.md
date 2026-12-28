@@ -180,10 +180,15 @@ subió 300 B en algún momento después de congelar la referencia, y aun así no
 no se puede re-congelar con `--write` hasta que el tope se cumpla: el gate se niega a escribir un baseline de un ELF
 que no pasó. Los tres topes y las reservas quedan intactos; nada se movió para hacer pasar un rojo.
 
-## H. Reducción real en el camino de fallo (`fm1_top_stack_used`)
+## H. Un recorte medido que no funcionó (`fm1_top_stack_used`, revertido)
 
-`fm1_top_stack_used()` llamaba a `fm1_stk_report()` para cuatro salidas (ambos stacks, usado y tamaño) y devolvía
-una: los otros tres se calculaban y se guardaban en un frame, en el único camino que corre después de una excepción.
-Ahora escanea sólo el stack del supervisor con la misma aritmética (`fm1_stk_used`). Pruebas en host: `crash_report`
-(escaneo, region, diag pack, stack plan), `c1_stack`, `hang_capture`, `hang_family`, `crash_stability`, `persistence`
-— todas verdes. Delta de XIP: lo dice el ELF del CI, no este host.
+`fm1_top_stack_used()` llama a `fm1_stk_report()` para cuatro salidas y devuelve una. Lo reescribí para escanear sólo
+el stack del supervisor, sin el frame de cuatro salidas. **El ELF del CI dice lo contrario de lo que esperaba:**
+`core + unattributed` pasó de **60 778 a 60 780 (+2 B)** en `6db20a5a`. El helper compartido es más chico que la
+aritmética en el lugar. Revertido; queda el comentario en `main.c` para que no se repita sin el ELF.
+
+Conclusión de los cuatro intentos de esta campaña (deduplicar, código muerto, fusionar un auxiliar, escanear un
+stack): **los tres primeros dieron 0 B y el cuarto dio −2 B.** El +78 de `core + unattributed` no se paga con
+micro-optimizaciones: hay que borrar código vivo de `main.c` (perder un campo del registro de cuelgue) o mover
+archivos huérfanos a un módulo, y hoy el módulo más holgado (`graph + sequencer`) tiene 416 B contra los 1 762 B de
+`song_main.c`.

@@ -177,11 +177,14 @@ uint32_t fm1_dbg_pack(void)                  /* (FASE 9) the extra diagnostics i
            (((uint32_t)load_diag.peak & 127u) << 24) | ((felucca_dbg.in_audio & 1u) << 31);
 }
 uint32_t fm1_top_stack_used(void)
-{   /* (FASE 4/4) ONE STACK, ONE SCAN. It called fm1_stk_report() for four answers and kept the supervisor's:
-     * the other three still had to be computed and stored in a frame, in the one path that runs after a fault,
-     * in the module that has no room. The scan below is the same arithmetic for the one stack it needs. */
-    uint32_t lo = (uint32_t)(uintptr_t)_sstack_lo, hi = (uint32_t)(uintptr_t)_sstack_top;
-    return hi > lo ? fm1_stk_used(lo, hi) : 0u;
+{   /* (FASE 4/4) MEASURED AND REVERTED. It was rewritten to scan the supervisor stack only, without the four-output
+     * fm1_stk_report() frame, on the reasoning that three answers were computed and thrown away. The AC791N ELF of
+     * 6db20a5a says the opposite: `core + unattributed` went 60 778 -> 60 780 (+2). The helper the linker could
+     * share was cheaper than the in-place arithmetic, so the original call stays. Do not repeat this without the
+     * ELF. */
+    uint32_t u, us, s, ss;
+    fm1_stk_report(&u, &us, &s, &ss);
+    return s;
 }
 
 /* (FASE 3/9, FASE 10) THE RED SCREEN LIVES IN ui_dxb_crash.c (pages budget); this file keeps its hold and reset. */
