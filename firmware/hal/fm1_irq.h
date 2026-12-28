@@ -87,7 +87,16 @@ static inline void fm1_icfg_set(uint32_t v) { __asm__ volatile("icfg = %0" ::"r"
  * instead: it is already the number of the outermost section, so the boot can read it where it is (see .noinit in
  * fm1_crash.h's neighbours) without one instruction in the mask path. Named as the next step in
  * docs/FASE2_WATCHDOG_ROOT_CAUSE.md. */
-static volatile uint8_t fm1_irq_depth;
+/* (FASE 3/4 2026-12-28) THE MASK'S WITNESS LIVES WHERE THE DEAD RUN LEFT IT, AND THE MASK PATH DOES NOT PAY FOR IT.
+ * The direct form -- raise FM1_CR_IROFF inside fm1_irq_off/save -- was written, measured and reverted: the
+ * read-modify-write inlined at every site grew the image past the per-module caps and the window margins of the target
+ * build. The counter is already the number of the outermost section, so it only has to SURVIVE the reset: in .noinit
+ * crt0 does not clear it, and fm1_irq_init() -- which runs before .bss and before any other off/on -- reads it, folds
+ * it into the marks the next boot copies into the record, and clears it. A run that died with interrupts masked
+ * anywhere (not only inside the flash window, which was the only writer before) now reads `/IRQ` on the red page.
+ * Cost: the counter moves from .bss to .noinit (1 byte of a window with 44 free, and 1 byte back in .bss), and
+ * fm1_irq_init() pays one compare and two stores in `core + unattributed`. */
+static volatile uint8_t fm1_irq_depth __attribute__((section(".noinit")));
 static inline void fm1_irq_off(void)
 {
     __asm__ volatile("cli" ::: "memory");      /* mask FIRST: the counter is read and written with IRQs off */
@@ -150,6 +159,13 @@ static void fm1_fault_tail(uint32_t *f);      /* (v3.5.11) the report's work, in
 static void fm1_irq_init(void)
 {
     uint32_t i;
+    /* (FASE 3/4 2026-12-28) WHAT THE LAST RUN LEFT MASKED, READ BEFORE ANYTHING ELSE TOUCHES THE COUNTER. This is the
+     * first statement of the interrupt setup and it runs before .bss is cleared, so the byte still holds the dead run's
+     * depth. Folded into the marks (the record block reads them later in the boot) and cleared, so this run's mask
+     * arithmetic starts from zero. One compare and two stores; the mask path itself is untouched. */
+    if (fm1_irq_depth)
+        fm1_cr_marks |= FM1_CR_IROFF;
+    fm1_irq_depth = 0;
     for (i = 0; i < 32u; i++)
         *(volatile uint32_t *)(0x1EEF100u + 4u * i) = 0;   /* every source off (CPU0 bank) */
     FM1_ILAT_CLR = 0xFFu;

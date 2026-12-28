@@ -61,7 +61,7 @@ def one_counter():
     flash = (HAL / "fm1_flash.h").read_text(encoding="utf-8", errors="replace")
     ok = True
     # (FASE 2 2026-12-23) volatile joined the declaration: without it a later "is it zero" could read a cached copy.
-    if len(re.findall(r"^\s*static volatile uint8_t fm1_irq_depth;", irq, re.M)) != 1:
+    if len(re.findall(r"^\s*static volatile uint8_t fm1_irq_depth[^;]*;", irq, re.M)) != 1:
         bad("fm1_irq.h: the depth counter is gone or declared more than once")
         ok = False
     off = re.search(r"static inline void fm1_irq_off\(void\)\s*\{(.*?)\n\}", irq, re.S)
@@ -256,7 +256,7 @@ def counter_is_race_safe():
     (a read-modify-write outside the mask), and a wrap at 255 that re-enables interrupts inside a section."""
     src = (HAL / "fm1_irq.h").read_text(encoding="utf-8")
     ok = True
-    if "static volatile uint8_t fm1_irq_depth;" not in src:
+    if not re.search(r"static volatile uint8_t fm1_irq_depth[^;]*;", src):
         bad("the depth counter is not volatile: a later test of it can read a stale copy")
         ok = False
     off, on = src[src.find("fm1_irq_off(void)"):], src[src.find("fm1_irq_on(void)"):]

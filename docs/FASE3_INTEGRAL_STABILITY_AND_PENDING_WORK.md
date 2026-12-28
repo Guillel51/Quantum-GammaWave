@@ -1,8 +1,8 @@
 # FASE 3/4 — Estabilidad integral: lo corregido, lo medido y lo que sigue abierto
 
-Fecha: 2026-12-28. HEAD base: `391b3cc9` (v3.6.5). La línea de firmware queda en **v3.6.5**; esta fase no entrega un
-firmware nuevo porque el único cambio de firmware que intentó (el pintado del stack de core 1) fue **rechazado por el
-build de destino** y se revirtió.
+Fecha: 2026-12-28. HEAD base: `391b3cc9` (v3.6.5). Entrega: **v3.6.6**. El firmware de esta entrega es **v3.6.6**: el testigo de
+interrupciones enmascaradas por el camino barato (§2.3). El pintado del stack de core 1 se intentó en el mismo número y
+se revirtió porque el build de destino lo rechazó (§2.1).
 Unidad física: v3.6.0. No hubo acceso a la unidad en esta fase: todo lo que sigue es HOST, ELF AC791N de CI o lectura
 de código. Nada aquí es una declaración de estabilidad física.
 
@@ -13,7 +13,7 @@ de código. Nada aquí es una declaración de estabilidad física.
 | v3.6.3 publicada (marcas y core en una captura PART) | RESUELTO VERIFICADO (release publicada, 4 gates verdes) |
 | v3.6.4/v3.6.5 (testigos del watchdog, clase con umbral de 100 ms) | CORREGIDO SIN VALIDACIÓN FÍSICA; el firmware de la línea es v3.6.5 y su release se publica con los gates de CI |
 | Excepción CPU v3.6.0 (`PC 020591C0`, `RETS 0204139A`, bit 12) | PARCIAL: simbolizada y con el dato decisivo instrumentado (`etm[0]` = palabra del stack interrumpido, centinela `STKT`), sin captura nueva |
-| Watchdog v3.6.0 (`LOOP 69916`, `EMU 0x0E`) | PARCIAL: leído campo por campo; la familia (máscara vs chip detenido) sigue sin separar, porque la marca `/IRQ` no cupo en el presupuesto de bytes |
+| Watchdog v3.6.0 (`LOOP 69916`, `EMU 0x0E`) | PARCIAL: leído campo por campo. La familia (máscara vs chip detenido) **ya es separable** desde v3.6.6: el contador de profundidad sobrevive en `.noinit` y el arranque lo convierte en `/IRQ` (§2.3). Falta la captura de una unidad con este firmware |
 | Watchdogs v3.5.100 (LOOP 169–177 s, stage DRAW) | NO REPRODUCIDO en host; el defecto del roll que los explicaba se corrigió en v3.6.2 |
 
 ## 2. Lo que se corrigió en esta fase
@@ -47,6 +47,24 @@ su limpieza estaba en `main.c`. Ese store cayó en `core + unattributed`, que no
 rechazó dos veces (caps por módulo y margen por ventana). Se movió a `fm1_c1_main()` — `.c1_text`, RAM — donde
 cuesta **+4 B de `.c1_text` y +4 B de `.noinit`, con `.text` idéntico**. Es la forma correcta: el contador es de
 core 1 y lo limpia core 1.
+
+### 2.3 El testigo de interrupciones enmascaradas, por el camino que no toca el mask
+
+La forma directa (subir `FM1_CR_IROFF` dentro de `fm1_irq_off`/`fm1_irq_save`) se escribió, se midió y se revirtió: el
+read-modify-write inlineado en cada sitio crecía la imagen por encima de los caps por módulo y del margen de cada
+ventana. La forma entregada no toca el camino del mask:
+
+- `fm1_irq_depth` se declara en `.noinit`. crt0 no limpia esa sección, así que el byte llega al arranque con la
+  profundidad que dejó el run muerto;
+- `fm1_irq_init()` — lo primero del setup de interrupciones, **antes** del `zero_range(_bss_start, …)` de `cstart` —
+  lee el byte, pliega `/IRQ` en `fm1_cr_marks` y lo limpia, para que la aritmética de este run empiece en cero;
+- el bloque del registro (línea ~379 de `main.c`) lee las marcas después, así que `/IRQ` aparece en la página roja
+  aunque el cuelgue no haya pasado por la ventana de flash, que era el único escritor anterior.
+
+**Coste declarado:** 1 byte de `.noinit` (44 libres → 43) y 1 byte devuelto a `.bss`; en XIP, un compare y dos stores
+dentro de `fm1_irq_init()`, que cae en `core + unattributed` — la ventana sin bytes, así que el número real lo da el
+build de destino de este commit. **Lo que no cambia:** ni una instrucción de `fm1_irq_off`/`fm1_irq_save`/`restore`, y
+eso lo fija `tests/irq_depth_boot_test.py`.
 
 ## 3. Concurrencia y multicore: revisado, sin defecto nuevo demostrado
 
@@ -103,7 +121,7 @@ destino).
 |---|---|---|
 | `.text` (XIP) | 578 100 B | idéntico |
 | `.bss` | 87 756 B | idéntico |
-| `.noinit` | 15 652 / 15 696 (44 libres) | idéntico |
+| `.noinit` | 15 652 / 15 696 (44 libres) | +1 B: el contador de profundidad (44 → 43 libres) |
 | `.c1_text` | 164 B | 164 B (el pintado se revirtió) |
 | `.fwsc` | 610 572 B | 610 572 B |
 
@@ -113,6 +131,8 @@ Los números exactos del build de esta entrega están en el commit del snapshot 
 
 Nuevos, verdes en host:
 
+- `tests/irq_depth_boot_test.py` — el testigo entregado: la sección `.noinit`, el orden lectura → marca → clear, la
+  lectura antes del clear de `.bss`, y que `fm1_irq_off`/`fm1_irq_save` no escriben las marcas;
 - `tests/c1_stack_test.c` (el medidor; el pintado no está en el árbol) — la aritmética del medidor: pintado intacto, primera palabra cambiada, ceros y
   direcciones rompen el patrón, stack lleno.
 - (el test del pintado se retiró con el pintado)
@@ -125,8 +145,8 @@ emulador y cualquier prueba física.
 
 ## 10. Riesgos restantes
 
-1. La familia del cuelgue de v3.6.0 sigue sin separar (máscara vs chip detenido): falta la marca `/IRQ`, que no
-   cupo. El camino barato — `fm1_irq_depth` en `.noinit`, 1 byte — sigue nombrado y sin implementar.
+1. La familia del cuelgue de v3.6.0 ya es separable con v3.6.6 (`/IRQ` en la página roja), pero **no está separada**:
+   falta una captura de la unidad con este firmware. Ese es el siguiente paso, no un cambio de código.
 2. La excepción CPU necesita una captura nueva con `etm[0]`/`STKT` para cerrar si el retorno estaba corrupto.
 3. Las cuatro secciones sucias A/B/C/D siguen sin protocolo completo.
 4. 334 B de deuda contra la banda ideal de XIP.
