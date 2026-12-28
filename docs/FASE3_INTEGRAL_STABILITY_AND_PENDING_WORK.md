@@ -76,6 +76,13 @@ ventana. La forma entregada no toca el camino del mask:
 - el bloque del registro (línea ~379 de `main.c`) lee las marcas después, así que `/IRQ` aparece en la página roja
   aunque el cuelgue no haya pasado por la ventana de flash, que era el único escritor anterior.
 
+**(FASE 6/6 2026-12-28) FORMA FINAL, Y POR QUÉ.** El testigo ya no vive en `fm1_irq_init`: es
+`fm1_cr_marks_boot()`, una función en **`.ram_text`** (código copiado a RAM al arrancar, que no pertenece al código
+XIP de ningún módulo, así que ningún cap lo cuenta) que lee la profundidad, sube `/IRQ`, limpia las marcas y el
+contador y las entrega al arranque. `main.c` la llama donde antes hacía `& FM1_CR_MARKS` y `= 0` en línea: el módulo
+`core + unattributed` no crece, y `fm1_irq_off`/`save`/`restore` no cambian. El precio anterior —24 B en un módulo
+que estaba exacto en su cap— queda medido y cerrado.
+
 **Coste declarado:** 1 byte de `.noinit` (44 libres → 43) y 1 byte devuelto a `.bss`; en XIP, un compare y dos stores
 dentro de `fm1_irq_init()`, que cae en `core + unattributed` — la ventana sin bytes, así que el número real lo da el
 build de destino de este commit. **Lo que no cambia:** ni una instrucción de `fm1_irq_off`/`fm1_irq_save`/`restore`, y

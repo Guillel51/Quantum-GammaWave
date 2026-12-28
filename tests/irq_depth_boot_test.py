@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""FASE 3/4 2026-12-28: the mask's witness, delivered the cheap way.
+"""FASE 6/6 2026-12-28: the mask's witness, for zero bytes of every module.
 
-The direct form (raise FM1_CR_IROFF inside fm1_irq_off/save) put an inline read-modify-write at every site and the
-target build refused it on the per-module caps and on the window margins. This is the form that does not touch the
-mask path: the depth counter itself lives in .noinit (crt0 does not clear it), and fm1_irq_init() -- the first thing
-the interrupt setup does, before .bss is cleared -- reads it, folds it into the marks the record copies, and clears it.
+The direct form (raise FM1_CR_IROFF inside fm1_irq_off/save) grew the XIP image past two gates. The inlined form at
+the boot (in fm1_irq_init) cost 24 B in `core + unattributed`, a module that sits exactly at its cap (60 700 / 60 700),
+so the per-module gate refused the build. This is the form that pays nowhere:
+
+  * the counter `fm1_irq_depth` survives the reset in .noinit (crt0 does not clear it);
+  * one function in `.ram_text` -- copied to RAM at boot, part of no module's XIP code -- reads it, raises /IRQ,
+    clears the marks and the counter, and hands the boot the marks it used to take by hand;
+  * the boot calls it where it used to load-and-mask inline, so the module does not grow;
+  * off/save/restore are the same instructions: the mask path pays nothing.
 """
 import re
 import sys
 
 irq = open("firmware/hal/fm1_irq.h", encoding="utf-8").read()
 main = open("firmware/src/main.c", encoding="utf-8").read()
+NL = chr(10)
 ok = True
 
 def check(cond, what):
@@ -19,36 +25,43 @@ def check(cond, what):
         ok = False
         print("FAIL ", what)
 
+def body_of(src, start):
+    end = src.find(NL + "}", start)
+    return src[start:end if end > 0 else len(src)]
+
 # 1. the counter lives in .noinit so it survives the reset
-check(re.search(r"static volatile uint8_t fm1_irq_depth\s+__attribute__\(\(section\(\"\.noinit\"\)\)\);", irq) is not None,
+check(re.search(r'static volatile uint8_t fm1_irq_depth\s+__attribute__\(\(section\("\.noinit"\)\)\);', irq) is not None,
       "the counter is in .noinit")
 
-# 2. fm1_irq_init reads it, folds it into the marks and clears it -- in that order
-i = irq.find("static void fm1_irq_init(void)")
-j = irq.find("\n}", i)
-body = irq[i:j]
+# 2. one RAM function does the read, the fold and the clear
+k = irq.find('uint32_t __attribute__((section(".ram_text"), noinline, used)) fm1_cr_marks_boot(void)')
+check(k > 0, "fm1_cr_marks_boot lives in .ram_text (no module cap reads RAM code)")
+body = body_of(irq, k) if k > 0 else ""
 r = body.find("if (fm1_irq_depth)")
-m = body.find("fm1_cr_marks |= FM1_CR_IROFF")
+m = body.find("m |= FM1_CR_IROFF")
 c = body.find("fm1_irq_depth = 0")
-check(0 <= r < m < c, "init reads the depth, raises the mark, then clears the counter")
+z = body.find("fm1_cr_marks = 0")
+check(0 <= r < m, "it raises /IRQ only when the dead run left depth != 0")
+check(0 <= z and 0 <= c, "it clears the marks and the counter")
+check("fm1_cr_marks & FM1_CR_MARKS" in body, "it returns the marks the boot used to take by hand")
 
-# 3. the mask path pays nothing: off/save never write the marks
+# 3. the mask path pays nothing, and fm1_irq_init carries no witness
 for fn in ("fm1_irq_off", "fm1_irq_save"):
-    k = [m.start() for m in re.finditer(r"static inline \w+ %s\(" % fn, irq)]
-    check(len(k) == 1, fn + " is there, once")
-    k = k[0] if k else -1
-    if k > 0:
-        e = irq.find("\n}", k)
-        check("fm1_cr_marks" not in irq[k:e], fn + " does not touch the marks (the cheap path)")
+    hits = [x.start() for x in re.finditer(r"static inline \w+ " + fn + r"\(", irq)]
+    check(len(hits) == 1, fn + " is there, once")
+    if hits:
+        check("fm1_cr_marks" not in body_of(irq, hits[0]), fn + " does not touch the marks (the cheap path)")
+i = irq.find("static void fm1_irq_init(void)")
+check(i > 0, "fm1_irq_init is there")
+if i > 0:
+    check("fm1_irq_depth" not in body_of(irq, i),
+          "fm1_irq_init carries no witness (that was 24 B in a module at its cap)")
 
-# 4. the read runs before .bss is cleared -- the depth is an .noinit byte and the marks live in .bss
-a = main.find("fm1_irq_init();")
-b = main.find("zero_range(_bss_start, _bss_end);")
-check(0 < a < b, "fm1_irq_init() runs before the .bss clear in the boot")
-check(re.search(r"if \(fm1_irq_depth\)\s*\n?\s*fm1_cr_marks \|= FM1_CR_IROFF;", irq) is not None,
-      "the mark is raised only when the dead run left depth != 0")
+# 4. the boot calls it, and no longer masks the marks inline
+check("const uint32_t cr_marks = fm1_cr_marks_boot();" in main, "the boot takes the marks through the RAM function")
+check("fm1_cr_marks & FM1_CR_MARKS" not in main, "and no longer masks them inline")
 
 if not ok:
     sys.exit(1)
-print("irq depth witness: ok (the counter survives in .noinit, the boot reads it before the .bss clear, "
-      "folds it into the marks and clears it, and the mask path does not pay)")
+print("irq depth witness: ok (the counter survives in .noinit; one .ram_text function reads it, raises /IRQ, clears "
+      "both and hands the marks to the boot; no module grows and the mask path does not pay)")

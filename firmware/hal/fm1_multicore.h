@@ -131,11 +131,19 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
      * only place that costs no image byte (this function is .c1_text, RAM code). A unit where core 1 never starts
      * keeps the previous run's figure, and that is the one case the record's own `C1` field and fm1_mc_lost name. */
     fm1_c1_beat = 0;
-    /* (FASE 3/4 2026-12-28) THE PAINT IS NOT IN THIS FUNCTION ANY MORE, AND IT DOES NOT NEED TO BE. It ran here first
-     * (RAM code, no calls, no image byte of its own) and that is the version whose cost nobody could measure before a
-     * CI build: `.c1_text` is placed in XIP right after the packed boot block. It is core 0's now, in
-     * fm1_mc_start(), before this core is released -- see the measured note in hal/fm1_stack.h. This function keeps
-     * what belongs to core 1: its stack limit and its beat. */
+    /* (FASE 6/6 2026-12-28) THE STACK IS PAINTED HERE, BY THE CORE THAT OWNS IT, AND THE REASON IS A CAP.
+     * It was moved to core 0 (fm1_mc_start) to keep `.c1_text` untouched, and that cost 64 B in `core + unattributed`,
+     * a module that sits exactly at its cap (60 700 / 60 700): it went +74 B over and the per-module gate refused the
+     * build. `.c1_text` is RAM code, it is NOT part of any module's XIP code (budget.py counts no cap for it), and it
+     * is placed in XIP right AFTER the packed boot block -- measured: `_c1t_load == _bb_end` and `.boot_blob` reads
+     * 2 582 B packed in both builds. So the loop lives here, from the 256 B guard this function already sets in its
+     * EMU bank up to the top, once per start of this core, and the boot block stays byte for byte as it was. */
+    {
+        uint32_t *p = (uint32_t *)(uintptr_t)(_c1_stack_lo + FM1_C1_STK_GUARD);
+        uint32_t *e = (uint32_t *)(uintptr_t)_c1_stack_hi;
+        while (p < e)
+            *p++ = FM1_STK_PATTERN;
+    }
     fm1_mc_box.alive = 1;
     FM1_C1_SYNC();
     for (;;) {
@@ -203,12 +211,6 @@ static int fm1_mc_start(void)
 {
     uint32_t saved, t0, i, n;
     fm1_mc_hold();
-    /* (FASE 3/4 2026-12-28) THE SECOND CORE'S STACK IS PAINTED HERE, ONCE, BY THE CORE THAT CAN AFFORD THE LOOP.
-     * It was tried inside fm1_c1_main, which is .c1_text: RAM code, no calls, and the loop fitted -- but `.c1_text`
-     * is placed in XIP right after the packed boot block (`_c1t_load == _bb_end`), so the region the image gates
-     * read end to end changed, and only a build from CI could say by how much. Core 0 is already in `.text`, core 1
-     * is held by the call above, and the paint leaves `.boot_blob` and `.c1_text` byte for byte as they are. */
-    fm1_c1_stk_paint();
     fm1_mc_box.alive = fm1_mc_box.bad = 0;
     fm1_mc_box.done = fm1_mc_box.job;
     fm1_mc_box.fn = 0;

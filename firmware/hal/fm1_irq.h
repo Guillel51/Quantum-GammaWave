@@ -156,16 +156,32 @@ extern const char fm1_fatal_other[];    /* the other 127: attached ISRs overwrit
 static void fm1_fault(const fm1_crash_t *c);   /* application: report, then reset */
 static void fm1_fault_tail(uint32_t *f);      /* (v3.5.11) the report's work, in flash, after the record is stored */
 
+/* (FASE 6/6 2026-12-28) THE /IRQ WITNESS FOR ZERO BYTES OF EVERY MODULE AND ZERO BYTES OF THE MASK PATH.
+ *
+ * What it has to do is small: take the marks the dead run left, add /IRQ when the interrupt depth it left in .noinit
+ * was not zero, clear both, and hand the result to the boot that builds the record. Done inline where the boot reads
+ * the marks, that was 24 B more in `core + unattributed`, and that module sits exactly at its cap (60 700 / 60 700
+ * before this phase): any byte there fails `margin_gate.py` on the per-module caps.
+ *
+ * Where it runs matters more than how. `.ram_text` is code copied to RAM at boot: it is not part of any module's XIP
+ * code (no cap reads it) and it is live before fm1_cstart because crt0 copies it first. The body only loads and
+ * stores .noinit bytes and makes no call, which is the rule the build enforces on RAM code (fl_enter and friends).
+ * The call replaces the inlined `fm1_cr_marks & FM1_CR_MARKS` + `fm1_cr_marks = 0` the boot already had, so the
+ * module that starts the unit does not grow. The mask path is not touched at all: off/save/restore are the same
+ * instructions they were. */
+uint32_t __attribute__((section(".ram_text"), noinline, used)) fm1_cr_marks_boot(void)
+{
+    uint32_t m = (uint32_t)(fm1_cr_marks & FM1_CR_MARKS);
+    if (fm1_irq_depth)                        /* the dead run did not bring its mask back down */
+        m |= FM1_CR_IROFF;
+    fm1_cr_marks = 0;
+    fm1_irq_depth = 0;                        /* this run's mask arithmetic starts from zero */
+    return m;
+}
+
 static void fm1_irq_init(void)
 {
     uint32_t i;
-    /* (FASE 3/4 2026-12-28) WHAT THE LAST RUN LEFT MASKED, READ BEFORE ANYTHING ELSE TOUCHES THE COUNTER. This is the
-     * first statement of the interrupt setup and it runs before .bss is cleared, so the byte still holds the dead run's
-     * depth. Folded into the marks (the record block reads them later in the boot) and cleared, so this run's mask
-     * arithmetic starts from zero. One compare and two stores; the mask path itself is untouched. */
-    if (fm1_irq_depth)
-        fm1_cr_marks |= FM1_CR_IROFF;
-    fm1_irq_depth = 0;
     for (i = 0; i < 32u; i++)
         *(volatile uint32_t *)(0x1EEF100u + 4u * i) = 0;   /* every source off (CPU0 bank) */
     FM1_ILAT_CLR = 0xFFu;

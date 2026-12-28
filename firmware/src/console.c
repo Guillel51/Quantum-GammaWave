@@ -467,7 +467,7 @@ static void con_stack(void)
     con_pair("ustack ", u, us);
     con_pair("sstack ", s, ss);
     /* (FASE 3/4 2026-12-28) THE SECOND CORE'S STACK, WITH THE OTHER TWO. Core 0 paints it in fm1_mc_start before
-     * core 1 is released (hal/fm1_stack.h), so this figure is the deepest its frames went since the boot, not an
+     * of its own start (hal/fm1_multicore.h, .c1_text), so this figure is the deepest its frames went, not an
      * estimate of the call chain: the old 7 608 B of 14 080 was static and said so. If core 1 never started, the
      * whole stack reads unused, and that reading is true. */
     fm1_c1_stk_report(&cs, &css);

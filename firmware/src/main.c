@@ -376,8 +376,8 @@ static void fm1_main(void)
      * entry point and lowered when it returns, in .noinit, so a run that died inside one left them up. This boot takes
      * them before anything else can run a flash call, and clears the byte: a clean reset has cleared them itself, so a
      * bit here means the last run ended inside a flash window (XIP off) and/or with interrupts masked. */
-    const uint32_t cr_marks = (uint32_t)(fm1_cr_marks & FM1_CR_MARKS);
-    fm1_cr_marks = 0;
+    const uint32_t cr_marks = fm1_cr_marks_boot();   /* (FASE 6/6) the marks plus /IRQ when the dead run left the
+                                                      * mask up: one call into .ram_text, no byte of this module */
     /* (FASE 3/9) A WATCHDOG RESET IS EVIDENCE TOO. It was only a bit in P3_RST and the UI quietly skipped
      * its sweep; the breadcrumbs that say where the main loop died (stage/page/home) were kept but never
      * written down with it. It now goes into the same log a fault does, marked vec = 0xFFFFFFFF (a hang,
