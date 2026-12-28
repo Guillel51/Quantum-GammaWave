@@ -115,3 +115,11 @@ Lo que **no** se hizo, a propósito:
 2. `.noinit`: 44 B libres; cualquier testigo nuevo tiene que entrar sacando otro.
 3. Watchdog #113: falta una captura del firmware actual con su sha.
 4. `edit_param`: 3 608 B de marco, sin arrays locales; buffer compartido fuera del stack, medido contra `ui`.
+
+## 7. Nota sobre los runs de los commits de documentación
+
+En un commit que no toca `firmware/`, el `target build` del run anterior puede aparecer **cancelled**: el
+grupo de concurrencia de `target.yml` cancela el build viejo cuando llega un push nuevo del mismo árbol de
+trabajo. No es un fallo: el build que cuenta es el del commit que sí trae firmware (`1bd05228`, verde), y es
+el que produjo el ELF y el paquete que se publicaron. Un run cancelado no se lee nunca como un gate rojo ni
+como un gate verde: se lee como un run que no llegó a medir.
