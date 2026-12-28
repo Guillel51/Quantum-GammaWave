@@ -73,6 +73,7 @@ recibir esas capturas (§7).
 | `4b3ed0ec` | soak modular, JSONL, clasificación | 29 comprobaciones |
 | `804f0193` | tres grupos rojos de la CI | ver §5 |
 | `c2507548` | `xip_off` al día con el `extern` | puerta roja desde la fase 1 |
+| FASE 10 | `core.h` incluye `<string.h>`: `voices_clear()` llama a `memset()` y el encabezado no lo declaraba; compilaba solo porque el build unido lo alcanza después de un archivo que ya lo incluyó. `tests/fx_meter_test.c` fallaba en clang 23 | `fx_meter_test`: compila y pasa |
 
 ## 4. Instrumentación que queda en el firmware
 
@@ -86,9 +87,10 @@ recibir esas capturas (§7).
 ## 5. Pruebas
 
 HOST, Windows, clang 23 (`tests/run_tests.sh`, `NO_PACKAGE=1`): la corrida completa siguió tras un fallo y llegó al
-final de sus secciones; 1 148 comprobaciones `ok`, 2 grupos rojos (los dos corregidos después: `xip_off` y el
-registro partido de `run_tests.sh`). Las sesiones POSIX (ASan de UI, `ui_test`) se reportan **bloqueadas** en este
-host por falta de `<sys/wait.h>`.
+final de sus secciones; **1 781 comprobaciones `ok`**, 2 grupos rojos (los dos corregidos después: `xip_off` y el
+registro partido de `run_tests.sh`) y un archivo de prueba que no compilaba (`fx_meter_test.c`, por el `memset` de
+`core.h`; corregido). Las sesiones POSIX (ASan de UI, `ui_test`) se reportan **bloqueadas** en este host por falta
+de `<sys/wait.h>`.
 
 CI, Linux (`host tests` de `aa003ecb`): **7 412 `ok`** y **3 grupos rojos**:
 
