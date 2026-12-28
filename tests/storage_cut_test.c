@@ -37,12 +37,17 @@ static int st_erase(uint32_t off)
     memset(nor + off, 0xFF, 4096);
     return 0;
 }
+static long cut_bytes = 0;     /* 0 = half the page, >0 = that many bytes, <0 = all but one */
+static long programs;          /* program operations of one save, for the byte sweep */
 static int st_prog(uint32_t off, const void *src, uint32_t n)
 {
     const uint8_t *s = src;
-    uint32_t i;
-    if (cutting && opno++ == cut_at) {                 /* half a page, then the power goes */
-        for (i = 0; i < n / 2u; i++) nor[off + i] &= s[i];
+    uint32_t i, k;
+    programs++;
+    if (cutting && opno++ == cut_at) {                 /* part of a page, then the power goes */
+        k = cut_bytes == 0 ? n / 2u : cut_bytes < 0 ? (n ? n - 1u : 0u) : (uint32_t)cut_bytes;
+        if (k > n) k = n;
+        for (i = 0; i < k; i++) nor[off + i] &= s[i];
         longjmp(cut_jb, 1);
     }
     for (i = 0; i < n; i++) nor[off + i] &= s[i];
@@ -118,6 +123,63 @@ int main(void)
                 bad++;
                 all_ok = 0;
                 break;
+            }
+        }
+        /* (FASE 4/6 2026-12-28) A PAGE PROGRAM IS NOT ATOMIC. The sweep above cuts between operations; a real
+         * power loss lands in the middle of one. For every program of a save this cuts after 1 byte, after half
+         * and after all but one, and asks the same three questions: the previous copy loads byte for byte, the
+         * object saves again, and nothing outside its own two sectors moved. */
+        memcpy(nor, snap, sizeof nor);
+        cutting = 1; cut_at = -1; opno = 0; programs = 0;
+        if (!setjmp(cut_jb)) st_save(obj, c, 300);
+        total = programs;
+        cutting = 0;
+        for (cut = 0; cut < total; cut++) {
+            long ksel;
+            for (ksel = 0; ksel < 3; ksel++) {
+                int ok = 1;
+                memcpy(nor, snap, sizeof nor);
+                cutting = 1; opno = 0; cut_at = cut;
+                cut_bytes = ksel == 0 ? 1 : ksel == 1 ? 0 : -1;
+                if (!setjmp(cut_jb)) { st_save(obj, c, 300); ok = 0; }
+                cutting = 0; cut_bytes = 0;
+                cuts++;
+                if (!ok) break;
+                memset(got, 0xAA, sizeof got);
+                ok &= st_load(obj, got, 300) == 300 && !memcmp(got, b, 300);
+                ok &= st_save(obj, c, 300) == 0;
+                memset(got, 0xAA, sizeof got);
+                ok &= st_load(obj, got, 300) == 300 && !memcmp(got, c, 300);
+                ok &= outside_pair(obj);
+                if (!ok) {
+                    printf("object %u: a page program cut after %ld bytes at op %ld of %ld FAILED\n",
+                           obj, ksel == 0 ? 1 : ksel == 1 ? 0 : -1, cut, total);
+                    bad++;
+                    all_ok = 0;
+                    break;
+                }
+            }
+            if (!all_ok) break;
+        }
+        /* and two losses in a row: the cut save, then a cut while the recovery save runs */
+        {
+            int ok = 1;
+            memcpy(nor, snap, sizeof nor);
+            cutting = 1; opno = 0; cut_at = 0;
+            if (!setjmp(cut_jb)) { st_save(obj, c, 300); ok = 0; }
+            opno = 0; cut_at = 0;
+            if (!setjmp(cut_jb)) { st_save(obj, c, 300); ok = 0; }
+            cutting = 0;
+            cuts += 2;
+            memset(got, 0xAA, sizeof got);
+            ok &= st_load(obj, got, 300) == 300 && !memcmp(got, b, 300);
+            ok &= st_save(obj, c, 300) == 0;
+            memset(got, 0xAA, sizeof got);
+            ok &= st_load(obj, got, 300) == 300 && !memcmp(got, c, 300);
+            if (!ok) {
+                printf("object %u: two losses in a row lost the previous copy\n", obj);
+                bad++;
+                all_ok = 0;
             }
         }
         objects++;
