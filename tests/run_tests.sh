@@ -831,6 +831,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     # The firmware was reverted rather than shipping over a cap; the numbers and the next cut are in docs §15.
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
+    run "CRASH FAMILY PAGE: the red page prints MASCARA or CHIP DETENIDO on the SP row, inside 240 px"         python3 tests/crash_family_page_test.py
     run "WATCHDOG MARKS: core 1 beat survives the .bss clear, and the mask carries its own /IRQ witness" \
         python3 tests/watchdog_marks_test.py
     run "IRQ DEPTH WITNESS: the counter survives in .noinit, the boot reads it before the .bss clear" \n        python3 tests/irq_depth_boot_test.py

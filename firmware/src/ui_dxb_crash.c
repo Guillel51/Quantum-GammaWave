@@ -179,7 +179,17 @@ static void crash_page(const fm1_crash_t *c)
         /* (FASE 1b) THE INTERRUPTED CODE'S SP, not the handler's frame base: the record keeps both, the page shows the
          * one that can be compared with the trace. 0x01C7BFFC (the handler) is no longer printed as if it were the
          * fault's stack. Same call, no new bytes. */
-        af(b, "SP   ", c->usp, CR_HEX);
+        d = af(b, "SP   ", c->usp, CR_HEX);
+        {   /* (FASE 5/5 2026-12-28) THE FAMILY cr_family() NAMES, IN WORDS, WHERE THE BARE /IRQ MARK WAS. The mark says
+             * "interrupts were masked"; the family says WHICH stop that was, and it is the call the console and
+             * tests/hang_family_test.c already use, so the page cannot disagree with them. It rides the SP row because
+             * the page has no row left (eleven rows end at y 224 of 240, and crash_stability counts them) and the row
+             * has the width: `SP 01C7BFFC CHIP DETENIDO` is 209 of 240 px in AF_S, measured from AF_S_ADV. A family the
+             * record does not support prints nothing, exactly as cr_family() answers. */
+            uint32_t fam = cr_family(c);
+            if (fam == CR_FAM_MASK) { d = ap(d, " "); ap(d, "MASCARA"); }
+            else if (fam == CR_FAM_CHIP) { d = ap(d, " "); ap(d, "CHIP DETENIDO"); }
+        }
         crl(b);
         /* (v3.4.13) THE INCIDENT'S ID, ON THE LINE THE RESET ALREADY HAD: one line fewer in the tightest module,
          * and the two facts belong together -- this run, ended by this reset. */
@@ -190,7 +200,13 @@ static void crash_page(const fm1_crash_t *c)
          * interrupts were masked at that instant. A third family (a clock or supply that stopped the chip) reads as
          * neither. */
         if (c->nested & FM1_CR_INFLASH) ap(d, " /XIP");
-        if (c->nested & FM1_CR_IROFF) ap(d, " /IRQ");
+        /* (FASE 5/5 2026-12-28) THE FAMILY cr_family() NAMES, IN WORDS, WHERE THE BARE /IRQ MARK WAS. The mark said
+         * "interrupts were masked"; the family says WHICH stop that was, and it is the same call the console and
+         * tests/hang_family_test.c use, so the page cannot disagree with them. /IRQ is dropped because MASCARA is that
+         * mark's own word: one suffix, one fact, no line added (crash_stability counts the rows) and no invented
+         * value. A fault with the mask on reads MASCARA, a dead tick with core 1 also still reads CHIP DETENIDO, and
+         * the other two families print nothing, exactly as cr_family() answers. */
+
         crl(b);
         d = af(b, "STK ", c->stk_used, CR_DEC);
         d = ap(d, " ENG "); d = crid(d, cr_eng_ok(cr_ic_eng(c->icfg)));

@@ -597,7 +597,8 @@ static int dirty_all_test(void)
         bad += check(what, ok);
     }
     {   /* four dirty and the FIRST write fails: that bit stays dirty, nothing is lost, the retry writes it */
-        int ok;
+        int ok = 1;                          /* (2026-12-28) it was `int ok;` and every check was `ok = ok && ...`, so
+                                              * the result was the garbage the stack held: uninitialised read, fixed */
         reset();
         for (k = 0; k < 4u; k++) {
             trk[0].p[P_SLEN] = (int16_t)(40 + k);

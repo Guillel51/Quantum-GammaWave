@@ -287,8 +287,12 @@ def main():
         if "FL_MARK_ON(FM1_CR_IROFF)" not in body:
             print("crash stability: %s does not say the interrupts were masked" % call)
             bad += 1
-    if "/XIP" not in page_c or "/IRQ" not in page_c or "FM1_CR_INFLASH" not in page_c:
+    if "/XIP" not in page_c or "FM1_CR_INFLASH" not in page_c:
         print("crash stability: the red screen does not mark the family on the ID row")
+        bad += 1
+    # (FASE 5/5 2026-12-28) the family word now rides the SP row, next to the /IRQ mark the ID row keeps
+    if "cr_family(c)" not in page_c or "MASCARA" not in page_c or "CHIP DETENIDO" not in page_c:
+        print("crash stability: the red screen no longer prints the family cr_family() names")
         bad += 1
     if 'case 0xFFFFFFFFu: return "NO VECTOR";' not in info_c:
         print("crash stability: a watchdog reset is named as a vector again")
