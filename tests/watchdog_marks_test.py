@@ -37,13 +37,14 @@ if not re.search(r"volatile uint32_t fm1_c1_beat\s+__attribute__\(\(section\(\"\
 
 # 2. it is cleared after the record block, so this run counts its own passes
 i_record = main_c.find("h->dbg = fm1_c1_beat;")
-i_clear = main_c.find("fm1_c1_beat = 0;")
+mc = read(ROOT + "/hal/fm1_multicore.h")
+i_clear = mc.find("fm1_c1_beat = 0;")
 if i_record < 0:
     fails.append("main.c no longer puts core 1's beat into the hang record")
 elif i_clear < 0:
-    fails.append("main.c never clears fm1_c1_beat: the next boot would read this run's count as the crash's")
-elif i_clear < i_record:
-    fails.append("main.c clears fm1_c1_beat BEFORE the record is written: the witness is lost")
+    fails.append("core 1 never clears fm1_c1_beat: the next boot would read this run's count as the crash's")
+elif mc.find("fm1_c1_beat = 0;") > mc.find("for (;;)"):
+    fails.append("fm1_c1_beat is cleared inside core 1's job loop, not once before it")
 
 # 3. THE MASK MARK WAS REVERTED BY BYTES, NOT BY IDEA: the target build put the image over two hard gates. The test
 # keeps the invariant that the mask is still one counted section and that the fault handler pins it, so the byte

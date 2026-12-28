@@ -125,6 +125,11 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
     *(volatile uint32_t *)0x1EEF2E4u = lo;
     *(volatile uint32_t *)0x1EEF2D0u = (*(volatile uint32_t *)0x1EEF2D0u & ~((1u << 2) | (0x1Fu << 16))) | (1u << 3);
     done = fm1_mc_box.done;
+    /* (FASE 2/4 2026-12-27) THE BEAT STARTS AT ZERO FOR THIS RUN, AND CORE 1 CLEARS ITS OWN COUNTER. It lives in
+     * .noinit now so the boot that writes a hang record can read the dead run's last value; clearing it here is the
+     * only place that costs no image byte (this function is .c1_text, RAM code). A unit where core 1 never starts
+     * keeps the previous run's figure, and that is the one case the record's own `C1` field and fm1_mc_lost name. */
+    fm1_c1_beat = 0;
     fm1_mc_box.alive = 1;
     FM1_C1_SYNC();
     for (;;) {
