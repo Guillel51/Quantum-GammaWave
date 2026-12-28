@@ -1,13 +1,13 @@
 {
  "sections": {
   ".boot_blob": 2632,
-  ".bss": 87760,
+  ".bss": 87756,
   ".c1_stacks": 7188,
-  ".c1_text": 160,
+  ".c1_text": 164,
   ".data": 876,
   ".hot_text": 0,
   ".lowbuf": 26840,
-  ".noinit": 15648,
+  ".noinit": 15652,
   ".pool": 304460,
   ".ram_text": 3636,
   ".ramdata": 0,
@@ -5088,7 +5088,7 @@
   },
   "fm1_c1_main": {
    "kind": "FUNC",
-   "size": 160
+   "size": 164
   },
   "fm1_core1_fault": {
    "kind": "OBJECT",
@@ -13132,7 +13132,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.6.4: +32 B in .ram_text and +32 B in .boot_blob for the one load and one store that put the interrupted stack's word in etm[0] with the STKT sentinel, the datum that separates a corrupted return from a rejected fetch in the unit's PART capture. .text grew 0 B. The window is 366 B under the ideal band; floor 2304 B and reserve 2304 B are untouched and free is 3730 B. Recovering the ideal band is the named work of the next byte phase.",
+  "accepted_below_ideal": "v3.6.5: no XIP code grew (.text identical). The three moved sections are the watchdog witnesses: .bss -4 B (fm1_c1_beat leaves it), .noinit +4 B (it lives there so the boot that writes a hang record can read the dead run's count) and .c1_text +4 B (core 1 clears its own counter, in RAM code, where the clear costs no image byte). The margin problem this phase found was exactly this: the same clear in main.c put core + unattributed over its cap and the build refused it; moving it to core 1 is the zero-byte form. Ideal-band debt unchanged at 334 B; floor and reserve untouched.",
   "free": 3762,
   "ideal": 4096,
   "under_ideal": 334
