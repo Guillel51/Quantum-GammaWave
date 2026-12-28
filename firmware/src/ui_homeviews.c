@@ -28,6 +28,19 @@
 #define HV_PASS0_H 124                          /* the compositor's whole canvas (CV_MAX) */
 /* HV_HOME .. HV_COUNT live in ui.c, above the field that holds one (ui_homeviews.c is included after it) */
 
+/* (FASE 5 UI) IS THIS BAND ON THE PASS THAT IS BEING PAINTED? The body is 184 rows on a compositor canvas of 124
+ * (CV_MAX), so it is painted twice: pass 0 is screen rows 20..143, pass 1 is 144..203. Each pass called the whole
+ * view, and the compositor clipped what fell outside -- correct pixels, but every title, every label, every meter
+ * and every row of the plate ABOVE 144 was still laid out, formatted and walked (str_cpy, fmt_int, the AA path)
+ * for nothing on pass 1, and the knobs' rows were walked for nothing on pass 0. A draw wholly outside the window
+ * paints no pixel, so skipping it cannot change the screen: the golden hashes of tests/ui_baseline are the guard,
+ * and this is only a question of work per forced repaint. */
+static int hv_vis(int32_t y, int32_t h)
+{
+    int32_t top = -cv_oy, bot = top + (int32_t)cv_h;
+    return y < bot && y + h > top;
+}
+
 /* append to a line that is being built (libc.c has str_cpy, not a cat) */
 static void hv_cat(char *b, const char *s, uint32_t sz)
 {
@@ -63,6 +76,8 @@ static uint16_t hv_plate_at(int32_t r, int32_t h, uint16_t c)
 /* the plate's four edges: lit top, shadowed foot and the two-part rail on the left */
 static __attribute__((noinline)) void hv_edges(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
+    if (!hv_vis(y, h))
+        return;                                     /* (FASE 5 UI) no row of it is on this pass */
     cv_rect(x, y, w, 1, ux_mix(c, T_TEXT, 30));
     cv_rect(x, y + h - 1, w, 1, ux_mix(T_BG, T_LINE, 65));
     cv_rect(x, y, 3, h, c);
@@ -74,7 +89,8 @@ static void hv_plate(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
     /* (v3.4.25) A GRADIENT FACE, NOT A FLAT SLAB: one row at a time from the raised tone towards the row's colour,
      * so the plate reads as a lit surface and its ink keeps a background that matches the letters. */
     for (i = 0; i < h; i++)
-        cv_rect(x, y + i, w, 1, hv_plate_at(i, h, c));
+        if (hv_vis(y + i, 1))                       /* (FASE 5 UI) a plate cut by the canvas draws only its rows */
+            cv_rect(x, y + i, w, 1, hv_plate_at(i, h, c));
     hv_edges(x, y, w, h, c);
 }
 
@@ -214,6 +230,7 @@ static void hv_overview(const track_t *t, uint16_t c)
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 6u, 0);
 
     /* pass 0: what is loaded and what it is doing */
+    if (hv_vis(26, 68)) {                              /* (FASE 5 UI) rows 26..93: the second pass does not paint them */
     hv_strip(28, c);                                   /* (4.1) which screen this is, as an icon; (FASE 7/7) one row up, clear of the first row's plate */
     cv_text(14, 28, &AF_S, "OVERVIEW", T_THEME);       /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */      /* (3.5) the screen's own name, in the row the knob
@@ -261,6 +278,7 @@ static void hv_overview(const track_t *t, uint16_t c)
         cv_text(62, 84, &AF_S, q, song.playing ? c : T_MID);
         cv_text(130, 84, &AF_S, song.g[G_CLOCK] ? "CLOCK EXT" : "CLOCK INT", T_DIM);
     }
+    }
 
     /* (v3.4.23) THE MASTER BAR LEAVES THIS SCREEN. It sat at row 84 with its percentage at 82: both fell on the
      * STATE row (ink 83..91) and on the first track's cells, and MIXER already draws the same two numbers as its
@@ -272,6 +290,8 @@ static void hv_overview(const track_t *t, uint16_t c)
             const track_t *q = &trk[k];
             int32_t y = 100 + (int32_t)k * 22;
             int32_t used = 0;
+            if (!hv_vis(y - 3, 13))                    /* (FASE 5 UI) this row is not on this pass */
+                continue;
             b[0] = 'T';
             fmt_int(b + 1, (int32_t)k + 1);
             /* (v3.4.15) THE ROW THE ENCODERS ARE TURNING, MARKED WITH THE PLATE'S EDGES. The face of MIXER's plate
@@ -365,17 +385,21 @@ static void hv_mix(const track_t *t, uint16_t c)
     (void)t;
     hv_grad();
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 1u, 1);
+    if (hv_vis(26, 18)) {                              /* (FASE 5 UI) the title row: the second pass does not paint it */
     hv_strip(28, c);
     cv_text(14, 28, &AF_S, "MIXER", T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */         /* (3.5) its own title, where the knob strip was */
     cv_rect(14, 41, 212, 1, T_LINE);
     hv_knobs(c, 160, 30, 66, 8);
+    }
     (void)q;
     for (k = 0; k < NTRK; k++) {
         const track_t *q2 = &trk[k];
         const engine_t *e = ENGINES[q2->eng_req % NENGINES];
         int32_t y = HV_MIX_ROW_Y0 + (int32_t)k * HV_MIX_ROW_PITCH;
         int32_t pan = q2->p[P_PAN];
+        if (!hv_vis(y - 3, 15))                        /* (FASE 5 UI) this desk row is not on this pass */
+            continue;
         uint16_t lc = k == song.sel ? c : T_THEME;
         int32_t lvl = q2->vu > 0 ? (int32_t)((uint32_t)q2->vu * 100u / 32767u) : 0;
         int32_t pk = q2->peak > 0 ? (int32_t)((uint32_t)q2->peak * 100u / 32767u) : 0;
@@ -427,6 +451,7 @@ static void hv_mix(const track_t *t, uint16_t c)
     /* (2.36.0) the master band gets a rule of its own: the desk's five parts above, the mix below, and the two read
      * as one column when nothing separates them. A plate was tried first and taken out -- it covered the LEVEL row
      * and the render lint calls a rounded rect a cell, so text sitting on it spills by definition. */
+    if (hv_vis(148, 40)) {                             /* (FASE 5 UI) the master band, rows 148..187 */
     cv_rect(14, 149, 212, 1, ux_mix(T_SURF, T_LINE, 40));
     cv_text(16, 151, &AF_S, "MASTER", T_THEME);
     for (k = 0; k < 2u; k++) {
@@ -442,6 +467,7 @@ static void hv_mix(const track_t *t, uint16_t c)
         fmt_int(b, mv);
         hv_cat(b, "%", sizeof b);
         cv_text_r(226, 155, &AF_S, b, T_MID, T_SURF);
+    }
     }
 }
 
@@ -474,6 +500,7 @@ static void hv_perf(const track_t *t, uint16_t c)
     uint32_t i;
     hv_grad();
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 2u, 0);          /* (FASE 1/10) no floor: the knobs own rows 164..192 */
+    if (hv_vis(26, 62)) {                              /* (FASE 5 UI) rows 26..87: not on the body's second pass */
     hv_strip(28, c);
     cv_text(14, 28, &AF_S, "PERFORMANCE", T_THEME);    /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */   /* (3.5) its own title, where the knob strip was */
@@ -532,6 +559,7 @@ static void hv_perf(const track_t *t, uint16_t c)
     cv_text(14, 77, &AF_S, "ARPEGGIO", T_THEME);
     cv_text_r(226, 77, &AF_S, N_AMODE[clamp(t->p[P_AMODE], 0, (int32_t)(sizeof N_AMODE / sizeof N_AMODE[0]) - 1)],
               T_MID, T_SURF);
+    }
     /* (v3.4.15) THE FOUR ROWS THE KNOBS TURN ARE ONE PLATE. HOME's four encoders turn exactly these four values
      * (P_ARATE, P_AOCT, P_AGATE, P_ASWING), so the block they act on is marked the way MIXER marks its selected
      * row: a raised face with a lit top and a rail. The four bars inside take hv_seg's groove, so the indicators
@@ -542,6 +570,8 @@ static void hv_perf(const track_t *t, uint16_t c)
         id[0] = P_ARATE; id[1] = P_AOCT; id[2] = P_AGATE; id[3] = P_ASWING;
         for (i = 0; i < 4u; i++) {
             int32_t y = 90 + (int32_t)i * 17, face = hv_plate_at(y + 6 - 90, 68, c);
+            if (!hv_vis(y, 18))                        /* (FASE 5 UI) the plate is cut by the canvas */
+                continue;
             /* (v3.4.25) THE INK AND THE PLATE ARE ONE PICTURE. T_MID on the plate's light face read as a smudge;
              * the labels and the values take the text ink and the AA lands on the row of the gradient they sit on. */
             cv_text_on(16, y, &AF_S, L[i], T_TEXT, face);
@@ -558,6 +588,8 @@ static void hv_perf(const track_t *t, uint16_t c)
                                                         * keeps its hairlines; the gap does the separating. */
     for (i = 0; i < 4u; i++) {
         uint32_t id = e_knob(t, i);                    /* knob[] holds parameter ids, not edit slots */
+        if (!hv_vis(173, 20))                          /* (FASE 5 UI) rows 175..192: the body's second pass only */
+            break;
         const param_desc_t *d = id >= P_E0 && id < P_E0 + 8u ? &e_knob_eng(t)->edit[id - (uint32_t)P_E0] : 0;
         int32_t x = 16 + (int32_t)i * 54;
         char n[10];
