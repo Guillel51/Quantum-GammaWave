@@ -554,6 +554,73 @@ static int clear_test(void)
     return bad;
 }
 
+/* (FASE 5/5 2026-12-28) ALL SIXTEEN COMBINATIONS OF DIRTY SECTIONS, AND WHAT NOBODY WROTE DOWN BEFORE.
+ *
+ * A store while playing keeps the section in RAM (proj_slot, .noinit) and sets its bit in live.dirty; the flash is
+ * written once the transport stops (song_poll). Four dirty sections at the same time is a feature of the unit -- the
+ * SK_STORE A/B/C/D shortcuts do it, and the generator writes up to four in one pass -- and until this test the suite
+ * only ever exercised one and two. Every mask from 0 to 15 goes through the same path here: distinct content per
+ * section, the bits exactly as asked, the write on stop, and every section read back from the NOR with its own value.
+ * A failed write must leave that section dirty (and only that one), because the promise is "your work is not lost":
+ * the next poll has to write it. */
+static int dirty_all_test(void)
+{
+    int bad = 0;
+    uint32_t mask, k;
+    for (mask = 0; mask < 16u; mask++) {
+        int ok = 1, n;
+        char what[96];
+        reset();
+        for (k = 0; k < 4u; k++) {
+            if (!((mask >> k) & 1u))
+                continue;
+            trk[0].p[P_SLEN] = (int16_t)(20 + k);      /* section A..D carries 20..23 */
+            section_store(k);
+            ok = ok && project_used(k) && live.cur == (int8_t)k;
+        }
+        ok = ok && live.dirty == (uint8_t)mask;        /* exactly the bits asked for, no others */
+        song_poll();                                    /* stopped: each dirty section into the NOR */
+        ok = ok && live.dirty == 0;
+        for (k = 0; k < 4u; k++) {
+            n = st_load(proj_obj(k), &proj_wire, sizeof proj_wire);
+            if ((mask >> k) & 1u) {
+                ok = ok && n == (int)sizeof proj_wire;
+                if (n == (int)sizeof proj_wire)
+                    ok = ok && proj_import(&proj_scratch, &proj_wire, sizeof proj_wire) &&
+                         proj_scratch.t[0].p[P_SLEN] == (int16_t)(20 + k);
+            } else {
+                ok = ok && n <= 0;                      /* a section not stored was not written */
+            }
+        }
+        snprintf(what, sizeof what, "dirty %u%u%u%u: stored, written on stop, read back with its own value",
+                 (mask >> 3) & 1u, (mask >> 2) & 1u, (mask >> 1) & 1u, mask & 1u);
+        bad += check(what, ok);
+    }
+    {   /* four dirty and the FIRST write fails: that bit stays dirty, nothing is lost, the retry writes it */
+        int ok;
+        reset();
+        for (k = 0; k < 4u; k++) {
+            trk[0].p[P_SLEN] = (int16_t)(40 + k);
+            section_store(k);
+        }
+        fail_after = 0;                                 /* the next st_prog fails */
+        song_poll();
+        fail_after = -1;
+        ok = ok && (live.dirty & 0x0Fu) != 0;
+        for (k = 0; k < 4u; k++)
+            ok = ok && project_used(k) && proj_import(&proj_scratch, &proj_slot[k], sizeof proj_slot[k]) &&
+                 proj_scratch.t[0].p[P_SLEN] == (int16_t)(40 + k);
+        song_poll();                                    /* the retry */
+        ok = ok && live.dirty == 0;
+        for (k = 0; k < 4u; k++)
+            ok = ok && st_load(proj_obj(k), &proj_wire, sizeof proj_wire) == (int)sizeof proj_wire &&
+                 proj_import(&proj_scratch, &proj_wire, sizeof proj_wire) &&
+                 proj_scratch.t[0].p[P_SLEN] == (int16_t)(40 + k);
+        bad += check("a failed write keeps its section dirty and the retry loses nothing (all four dirty)", ok);
+    }
+    return bad;
+}
+
 int main(void)
 {
     int bad = 0, ok;
@@ -832,6 +899,7 @@ int main(void)
     bad += mig_test();
     bad += autosave_test();
     bad += songs_test();
+    bad += dirty_all_test();
     bad += clear_test();
     printf("%s\n", bad ? "PERSISTENCE TEST FAILED" : "persistence test passed");
     return bad != 0;
