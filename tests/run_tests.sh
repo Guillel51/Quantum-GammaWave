@@ -289,6 +289,7 @@ run "XIP off: every SFC entry point runs with interrupts masked" python3 tests/x
 run "IRQ guard: one counted mask, no early exit, the XIP window refuses a busy core 1, the half acked first, the mailbox fenced" \
     python3 tests/irq_guard_test.py
     python3 tests/irq_pairs_test.py          # (FASE 4/10) no section is left open by an early return
+    python3 tests/soak_count_test.py         # (FASE 8/10) the soak counts 36 for 54 -> 90, wraps, gaps, error classes
 # (v3.5.13) CASE A: THE RENDER PATH NEVER TOUCHES THE FLASH. PAGE 68 (PROJECT) read the project bank from inside
 # draw_graph -- a flash window in the frame, and proj_scratch under a save in flight. The names are read by the main
 # loop now; this fails if any drawing function reaches the driver or the scratch again.

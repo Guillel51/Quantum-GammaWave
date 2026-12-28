@@ -3,55 +3,172 @@
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 """A soak that only reads: poll 0x14 and log every incident the unit writes.
 
-Why: the P0 watchdog of v3.5.100 arrives while the unit is idle, minutes after power-on, and a report of "it ran
-for 40 minutes fine" cannot be checked after the fact -- the record holds one incident, the last one. This tool
-polls the crash record of the running unit at a fixed period (the read never writes anything: `fm1_crash.py`'s
-0x14 is a copy of a struct and an answer), keeps every distinct `count`, and writes one row per poll. A count that
-moves is a reset that happened between two polls, with the words that say how.
+Why: the P0 watchdog arrives while the unit is idle, minutes after power-on, and "it ran for 40 minutes fine" cannot
+be checked after the fact -- the record holds one incident, the last one. This tool polls the crash record of the
+running unit at a fixed period (0x14 is a copy of a struct and an answer: nothing is written to the flash, the
+firmware is not touched, and the unit is not reset), and writes one JSON line per poll.
 
-It cannot press a button or cut the power. The scenarios that need hands (preset changes, MIDI, recording, a power
-cycle) are marked by the operator with `--scenario`, and the log keeps that label with every row, so the matrix of
-docs/FASE3_P0_MATRIZ_2026-12-27.md is read from the same file and not from memory.
+(FASE 8/10 2026-12-28) WHAT THE OLD COUNTER GOT WRONG, AND WHAT THIS ONE DOES
+  A. `count` 54 -> 90 was ONE incident in the summary. It is 36. Every row now carries the modular delta and the
+     report adds them: `incidents_min` never undercounts.
+  B. The count is a uint32 and it wraps. The delta is modular ((cur - prev) & 0xFFFFFFFF), and a delta past
+     FM1_SOAK_JUMP (the most incidents a single poll period can hide and still be readable) is reported as
+     AMBIGUOUS instead of as one incident or as a negative one.
+  C. A failed poll does not move the baseline: it is logged, and the next good poll measures the whole gap, with
+     the gap's window named (`window_from`, `window_to`) and `exact_time: false`. The incident is never claimed at
+     the poll's own instant, because it did not happen there.
+  D. The record is read into a per-run temporary file with a unique name, and a file older than the poll that reads
+     it is refused: a leftover from a previous run can never be read as a fresh answer.
+  E. Each run writes its own file, and every row carries `run` (a start stamp) so two runs appended to one file stay
+     apart.
+  F. Every row carries the UTC time, the scenario and the poll index.
+  G. A poll that gets nothing is classified: NO_ANSWER, PORT_BUSY, COMM_ERROR, INVALID_RECORD, CRC_ERROR, and the
+     first good poll after a reset of the record's magic is REBOOTING.
+  H. The poll is a read. `fm1_crash.py` answers 0x14 and saves its copy; nothing here writes to the unit.
 
     python3 tools/fm1_soak.py --scenario A --minutes 60 --period 60 --out soakA.jsonl
-    python3 tools/fm1_soak.py --summary soakA.jsonl
+    python3 tools/fm1_soak.py --summary soakA.jsonl [--json]
 
-Each line is JSON: when, scenario, answered, count, reset, vec, stage, nested, loop_ms, halves at the loop, halves
-at the reset, marks. A poll that gets no answer is logged too: it is evidence, not a gap.
+Each line is JSON: run, when, poll, scenario, answered, error, ms, count, delta, incidents_min, ambiguous, count_prev,
+window_from, window_to, exact_time, reset, vec, stage, page, loop_ms, loop_halves, halves_at_reset, marks, full.
 """
 import argparse
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CRASH = os.path.join(HERE, "fm1_crash.py")
-TMP = os.path.join(os.environ.get("TEMP", "/tmp"), "fm1_soak_last.json")
+FM1_SOAK_JUMP = 1000          # more incidents than this in one period is a wrap or a lost window, not a count
+MASK32 = 0xFFFFFFFF
 
+
+def now_utc():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ---------------------------------------------------------------- counting (pure, tested on the host)
+
+def modular_delta(prev, cur):
+    """(cur - prev) on a 32-bit counter. Wraps the same way the unit's uint32 does."""
+    return (cur - prev) & MASK32
+
+
+def count_incidents(rows):
+    """What the log says happened, without inventing a time.
+
+    Returns dict(incidents_min, ambiguous, gaps, answered, failed, span_min, first, last, list). `incidents_min` is
+    the smallest number of incidents the counts allow: a delta of 36 is 36, and a delta past FM1_SOAK_JUMP adds
+    nothing and sets `ambiguous` (the count went backwards or the unit was away too long to say).
+    """
+    out = {"incidents_min": 0, "ambiguous": 0, "gaps": 0, "answered": 0, "failed": 0,
+           "span_min": 0.0, "first": None, "last": None, "list": []}
+    prev = None
+    prev_when = None
+    for r in rows:
+        if not r.get("answered"):
+            out["failed"] += 1
+            continue
+        out["answered"] += 1
+        cur = int(r.get("count") or 0)
+        if prev is None:
+            prev, prev_when = cur, r.get("when")
+            out["first"] = cur
+            out["last"] = cur
+            continue
+        d = modular_delta(prev, cur)
+        rel = {"when": r.get("when"), "count_prev": prev, "count": cur, "delta": d,
+               "window_from": prev_when, "window_to": r.get("when"),
+               "exact_time": d == 0 or prev_when == r.get("when")}
+        if d == 0:
+            out["last"] = cur
+            continue
+        if d > FM1_SOAK_JUMP:
+            out["ambiguous"] += 1
+            rel["ambiguous"] = True
+        else:
+            out["incidents_min"] += d
+            rel["incidents_min"] = d
+        if prev_when != r.get("when") and rel["window_from"] == rel["window_to"]:
+            rel["exact_time"] = False
+        out["list"].append(rel)
+        out["last"] = cur
+        prev, prev_when = cur, r.get("when")
+    if rows:
+        try:
+            t0 = datetime.strptime(rows[0]["when"], "%Y-%m-%dT%H:%M:%SZ")
+            t1 = datetime.strptime(rows[-1]["when"], "%Y-%m-%dT%H:%M:%SZ")
+            out["span_min"] = (t1 - t0).total_seconds() / 60.0
+        except (KeyError, ValueError, TypeError):
+            pass
+    return out
+
+
+def classify(text):
+    """Which of the seven failures a poll hit. The order matters: the specific before the general."""
+    t = (text or "").lower()
+    if not t:
+        return "NO_ANSWER"
+    if "crc" in t:
+        return "CRC_ERROR"
+    if "busy" in t or "access is denied" in t or "permission" in t:
+        return "PORT_BUSY"
+    if "invalid" in t or "not readable" in t or "magic" in t or "no record" in t:
+        return "INVALID_RECORD"      # the unit answered; the answer is not a record
+    if "timed out" in t or "timeout" in t:
+        return "NO_ANSWER"
+    if "no answer" in t or "no record" in t:
+        return "NO_ANSWER"
+    return "COMM_ERROR"
+
+
+# ---------------------------------------------------------------- the poll
 
 def one_poll(port, timeout):
-    cmd = [sys.executable, CRASH, "--save", TMP]
+    """One read of 0x14, into a file of this poll's own (D). Nothing is written to the unit (H)."""
+    fd, tmp = tempfile.mkstemp(prefix="fm1_soak_", suffix=".json")
+    os.close(fd)
+    os.remove(tmp)                                     # the reader creates it; an empty file would be a stale answer
+    t0 = time.time()
+    cmd = [sys.executable, CRASH, "--save", tmp]
     if port:
         cmd += ["--port", port]
     if timeout:
         cmd += ["--timeout", str(timeout)]
-    t0 = time.time()
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=max(20, int(timeout or 5) * 5))
     except subprocess.TimeoutExpired:
-        return {"answered": False, "why": "the reader itself timed out", "ms": 0}
+        return {"answered": False, "error": "NO_ANSWER", "why": "the reader itself timed out",
+                "ms": int((time.time() - t0) * 1000)}
+    except OSError as e:
+        return {"answered": False, "error": classify(str(e)), "why": str(e), "ms": int((time.time() - t0) * 1000)}
     ms = int((time.time() - t0) * 1000)
-    if r.returncode != 0 or not os.path.exists(TMP):
-        return {"answered": False, "why": (r.stderr or r.stdout or "").strip().splitlines()[-1:] or ["no answer"],
-                "ms": ms}
+    if r.returncode != 0 or not os.path.exists(tmp):
+        why = (r.stderr or r.stdout or "no answer").strip().splitlines()[-1:]
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return {"answered": False, "error": classify(why[0] if why else ""), "why": why, "ms": ms}
     try:
-        j = json.load(open(TMP))
-    except (OSError, ValueError):
-        return {"answered": False, "why": "the JSON is not readable", "ms": ms}
-    os.remove(TMP)
+        if os.path.getmtime(tmp) < t0 - 1.0:           # (D) older than this poll: not this poll's answer
+            raise ValueError("the saved record is older than the poll that read it")
+        j = json.load(open(tmp))
+    except (OSError, ValueError) as e:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return {"answered": False, "error": classify(str(e)), "why": str(e), "ms": ms}
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
     rec = j.get("record", j)
 
     def v(k):
@@ -59,49 +176,66 @@ def one_poll(port, timeout):
         if isinstance(x, dict):
             return x["dec"]
         return x if isinstance(x, int) else 0
+
     etm = [e["dec"] if isinstance(e, dict) else int(e) for e in rec.get("etm", [])] + [0, 0, 0, 0]
     nested = v("nested")
+    if not isinstance(j.get("record", j), dict) or "count" not in rec:
+        return {"answered": False, "error": "INVALID_RECORD", "why": "the answer has no record", "ms": ms}
     return {
         "answered": True, "ms": ms, "count": v("count"), "reset": v("reset"), "vec": v("vec"),
         "stage": v("stage"), "page": v("page"), "nested": nested,
         "loop_ms": etm[0], "loop_halves": etm[1], "halves_at_reset": etm[2], "in_audio": etm[3],
         "marks": [n for b, n in ((0x10, "XIP"), (0x20, "IRQ"), (0x40, "STALL")) if nested & b],
         "full": bool(nested & 2),
+        "magic_ok": "magic" not in rec or rec.get("magic") in (None, "0x43525348", 0x43525348, 1129472328),
     }
 
 
-def row(scenario, p):
-    out = {"when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "scenario": scenario}
+def row(run, poll, scenario, p):
+    """One line, with the delta against the poll before it (or None)."""
+    out = {"run": run, "when": now_utc(), "poll": poll, "scenario": scenario}
     out.update(p)
     return out
 
 
-def summary(path):
+# ---------------------------------------------------------------- the report
+
+def summary(path, as_json=False):
     rows = [json.loads(l) for l in open(path) if l.strip()]
     if not rows:
         print("no rows")
         return 1
-    seen, incidents = None, []
+    rep = count_incidents(rows)
+    # REBOOTING: an answered poll whose count is 1 (a fresh record) right after a poll that did not answer
+    reboots = 0
+    for a, b in zip(rows, rows[1:]):
+        if not a.get("answered") and b.get("answered") and int(b.get("count") or 0) <= 1:
+            reboots += 1
+    rep["rebooting_suspected"] = reboots
+    errs = {}
     for r in rows:
         if not r.get("answered"):
-            continue
-        if seen is None:
-            seen = r["count"]
-        elif r["count"] != seen:
-            incidents.append(r)
-            seen = r["count"]
-    span = (datetime.strptime(rows[-1]["when"], "%Y-%m-%dT%H:%M:%SZ") -
-            datetime.strptime(rows[0]["when"], "%Y-%m-%dT%H:%M:%SZ")).total_seconds() / 60.0
-    noans = sum(1 for r in rows if not r.get("answered"))
-    print("%s: %d polls, %.0f min, %d without answer, %d new incident(s) (count %s -> %s)" % (
-        path, len(rows), span, noans,
-        len(incidents), rows[0].get("count"), rows[-1].get("count")))
-    for i in incidents:
-        print("  %s count %d reset %d vec 0x%08X stage %d loop %d ms AUD+%d %s%s" % (
-            i["when"], i["count"], i["reset"], i["vec"], i["stage"], i["loop_ms"],
-            (i["halves_at_reset"] - i["loop_halves"]) & 0xFFFFFFFF,
-            "TOGETHER" if not i["marks"] else "marks " + ",".join(i["marks"]),
-            "" if i["full"] else " PARTIAL"))
+            e = r.get("error", "NO_ANSWER")
+            errs[e] = errs.get(e, 0) + 1
+    rep["errors"] = errs
+    rep["runs"] = len({r.get("run") for r in rows})
+    rep["count_first"] = rep["first"]
+    rep["count_last"] = rep["last"]
+    if as_json:
+        rep.pop("list_full", None)
+        print(json.dumps(rep, indent=1))
+        return 0
+    print("%s: %d polls, %.0f min, %d run(s), %d answered, %d without answer %s" % (
+        path, len(rows), rep["span_min"], rep["runs"], rep["answered"], rep["failed"],
+        ("(" + ", ".join("%s %d" % (k, v) for k, v in sorted(errs.items())) + ")") if errs else ""))
+    print("  count %s -> %s: %d incident(s) at least%s%s" % (
+        rep["count_first"], rep["count_last"], rep["incidents_min"],
+        ", %d ambiguous window(s)" % rep["ambiguous"] if rep["ambiguous"] else "",
+        ", %d reboot(s) suspected" % reboots if reboots else ""))
+    for i in rep["list"]:
+        tag = "AMBIGUOUS" if i.get("ambiguous") else "+%d" % i.get("incidents_min", 0)
+        when = i["window_to"] if i.get("exact_time") else "%s..%s" % (i["window_from"], i["window_to"])
+        print("  %s count %s -> %s %s" % (when, i["count_prev"], i["count"], tag))
     return 0
 
 
@@ -114,16 +248,37 @@ def main():
     ap.add_argument("--timeout", type=float, default=5)
     ap.add_argument("--out", default="soak.jsonl")
     ap.add_argument("--summary", help="read a log and print its incidents instead of polling")
+    ap.add_argument("--json", action="store_true", help="with --summary: the report as JSON")
     a = ap.parse_args()
     if a.summary:
-        return summary(a.summary)
+        return summary(a.summary, a.json)
+    run = now_utc()
     end = time.time() + a.minutes * 60.0
+    poll, prev = 0, None
+    existed = os.path.exists(a.out)
     with open(a.out, "a") as f:
+        if not existed:
+            f.write(json.dumps({"run": run, "when": run, "kind": "run_start", "scenario": a.scenario,
+                                "period": a.period, "minutes": a.minutes}) + "\n")
         while time.time() < end:
-            r = row(a.scenario, one_poll(a.port, a.timeout))
+            poll += 1
+            r = row(run, poll, a.scenario, one_poll(a.port, a.timeout))
+            if r.get("answered"):
+                if prev is not None:
+                    d = modular_delta(prev, r["count"])
+                    r["delta"] = d
+                    r["incidents_min"] = d if d <= FM1_SOAK_JUMP else 0
+                    if d > FM1_SOAK_JUMP:
+                        r["ambiguous"] = True
+                else:
+                    r["delta"], r["incidents_min"] = 0, 0
+                r["count_prev"] = prev
+                prev = r["count"]
             f.write(json.dumps(r) + "\n")
             f.flush()
-            print("%s %s count=%s answered=%s" % (r["when"], r["scenario"], r.get("count"), r.get("answered")))
+            print("%s %s poll=%d count=%s answered=%s%s" % (
+                r["when"], r["scenario"], poll, r.get("count"), r.get("answered"),
+                "" if r.get("answered") else " (" + str(r.get("error")) + ")"))
             time.sleep(max(1.0, a.period))
     return summary(a.out)
 
