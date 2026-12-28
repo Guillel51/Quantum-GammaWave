@@ -202,6 +202,15 @@ enum { CR_STOP_NONE, CR_STOP_CPU_GONE, CR_STOP_LOOP_SPIN, CR_STOP_AUDIO_DEAD, CR
 #define CR_HANG_CLOCK_ALIVE 1000u   /* 100 ms at the 10 kHz tick */
 static uint32_t cr_stop_class(const fm1_crash_t *c)
 {
+    /* (FASE 7/10 2026-12-28) THE MAGIC FIRST, AS cr_family() ALREADY DID. This function read `vec`, `emu` and `dbg`
+     * and never asked whether a record was there. A cold .noinit is 0xFF across RAM that did not survive, and that
+     * reads as `vec = 0xFFFFFFFF` -- the hang's own vector -- with `emu = 0xFFFFFFFF`, past any tick count 8 s can
+     * produce: a power-on with no incident named AUDIO DEAD or LOOP SPIN. The page was safe (it gates on
+     * cr_boot_show, which asks the magic), the function was not, and any other reader would have printed a hang the
+     * unit never had. tests/crash_boot_states_test.c fails on this line before the fix and passes after it. The
+     * impossible tick count is refused with the same test, so a torn record cannot name a class either. */
+    if (c->magic != FM1_CRASH_MAGIC || c->emu == 0xFFFFFFFFu)
+        return (uint32_t)CR_STOP_UNKNOWN;
     if (c->vec != 0xFFFFFFFFu)
         return (uint32_t)CR_STOP_NONE;
     if (!c->emu && !c->dbg)

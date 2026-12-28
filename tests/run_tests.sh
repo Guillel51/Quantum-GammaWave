@@ -929,6 +929,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_record" tests/crash_record_test.c -lm
     run "CRASH RECORD: the first fault survives the second, the graph breadcrumb reaches the record, every index is checked" \
         "$OUT/crash_record"
+    # (FASE 7/10 2026-12-28) SIX POWER-ONS, ONE FIRMWARE: what the boot may say about the run before it.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/crash_boot_states" tests/crash_boot_states_test.c -lm
+    run "CRASH BOOT STATES: a cold 0xFF RAM names no record, class or page; a torn one names no class; the mask, the witnesses and the two rounds decide as documented" \
+        "$OUT/crash_boot_states"
     # (FASE 1/10 2026-12-27) THE proj_slot CACHE POLICY, MEASURED BEFORE THE FIRMWARE PAYS FOR IT: reads per session,
     # per slot change and per chain pass, plus the two rules that cannot break (pinned, dirty never lost).
     $CC -O2 -w -Itests -o "$OUT/proj_cache" tests/proj_cache_sim_test.c
