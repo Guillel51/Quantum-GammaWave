@@ -833,6 +833,7 @@ if [ -f build/gen/felucca_tables.h ]; then
         python3 tests/crash_stability_test.py
     run "WATCHDOG MARKS: core 1 beat survives the .bss clear, and the mask carries its own /IRQ witness" \
         python3 tests/watchdog_marks_test.py
+    run "core 1 paints its own stack from its own guard, in RAM code, and the console reads it" \n        python3 tests/c1_stack_paint_test.py
     # (FASE 2/6 2026-12-26) THE INTERRUPT RULES NO HOST BINARY CAN RUN: TIMER5 above ALNK0 (the key scan nests into the
     # render), fm1_irq_attach writing one nibble, and the one mask counter -- volatile, saturating, updated behind cli
     # and pinned at 255 by the fault handler. Read as text, like crash_stability_test.py reads main.c.
@@ -926,6 +927,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     # the wraparound of the halves counter, NOT DETERMINED for a record without witnesses and AFTER FAULT.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/hang_capture" tests/hang_capture_test.c -lm
     run "watchdog record: the unit's v3.6.0 capture, the 14-tick clock and the class it names" "$OUT/hang_capture"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/c1_stack" tests/c1_stack_test.c -lm
+    run "core 1 stack: the paint, the first changed word and the bytes it means" "$OUT/c1_stack"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_part" tests/crash_part_test.c -lm
     run "crash record: the unit's PART capture of v3.6.0, and the marks a PART record can now carry" "$OUT/crash_part"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class" tests/diag_class_test.c -lm

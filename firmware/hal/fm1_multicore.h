@@ -130,6 +130,16 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
      * only place that costs no image byte (this function is .c1_text, RAM code). A unit where core 1 never starts
      * keeps the previous run's figure, and that is the one case the record's own `C1` field and fm1_mc_lost name. */
     fm1_c1_beat = 0;
+    /* (FASE 3/4 2026-12-27) CORE 1 PAINTS ITS OWN STACK, AND THAT IS THE ONLY PLACE IT COSTS NOTHING. This function is
+     * .c1_text (RAM code, no calls), so the loop is inline and no byte of the image is spent; core 0 cannot paint it
+     * without a call from its boot path, and that module has single-digit bytes free. The paint stops at the current
+     * frame (`&a`, word aligned) and starts 256 B above _c1_stack_lo, the limit this same function sets in core 1's EMU
+     * bank, so the guard region is never written. fm1_c1_stk_report() (hal/fm1_stack.h) reads the deepest use. */
+    {   uint32_t a = (uint32_t)(uintptr_t)_c1_stack_lo + 256u, top = (uint32_t)(uintptr_t)&a;
+        top &= ~3u;
+        for (; a < top; a += 4u)
+            *(volatile uint32_t *)(uintptr_t)a = 0xA5A5A5A5u;
+    }
     fm1_mc_box.alive = 1;
     FM1_C1_SYNC();
     for (;;) {

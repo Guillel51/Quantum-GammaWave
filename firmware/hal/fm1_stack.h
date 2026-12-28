@@ -51,6 +51,7 @@ static void fm1_stk_plan(uint32_t sp, uint32_t ulo, uint32_t uhi, uint32_t slo, 
  * FM1_STACK_NO_HW and gets the two functions below as no-ops, so the crash screen there prints zeros
  * instead of reading host memory that is not a stack. */
 #ifdef FM1_STACK_NO_HW
+static void fm1_c1_stk_report(uint32_t *u, uint32_t *s) { *u = *s = 0u; }
 static void fm1_stk_paint(uint32_t sp) { (void)sp; }
 static void fm1_stk_report(uint32_t *u, uint32_t *us, uint32_t *s, uint32_t *ss)
 { *u = *us = *s = *ss = 0u; }
@@ -89,6 +90,23 @@ static uint32_t fm1_stk_used(uint32_t lo, uint32_t hi)
     uint32_t words = (hi - lo) / 4u;
     uint32_t free_w = fm1_stk_intact((const uint32_t *)(uintptr_t)lo, words);
     return (hi - lo) - free_w * 4u;
+}
+
+/* (FASE 3/4 2026-12-27) THE SECOND CORE'S STACK, WHICH HAD NO MEASUREMENT AT ALL. The historical figure for core 1
+ * (7 608 B of 14 080) was a STATIC estimate of the call chain, and the phase that wrote it said so: it did not include
+ * indirect calls and it is not a reading of the chip. Core 1 paints its own stack when it starts -- it is the only code
+ * that can, without spending a byte of the image or touching the window that starts it -- and this scans it. The paint
+ * stops 256 B above `_c1_stack_lo`, which is the limit core 1 already sets in its own EMU bank, so the region a guard
+ * protects is never written. `stack` on the console prints it; it is NOT on the red screen yet (the record's `stk_used`
+ * is core 0's, and NOINIT has 44 B), and that limit is named in docs/FASE3_INTEGRAL_STABILITY_AND_PENDING_WORK.md. */
+extern char _c1_stack_lo[], _c1_stack_hi[];            /* app.ld, also declared in hal/fm1_multicore.h */
+#define FM1_C1_STK_GUARD 256u
+static void fm1_c1_stk_report(uint32_t *used, uint32_t *size)
+{
+    uint32_t lo = (uint32_t)(uintptr_t)_c1_stack_lo + FM1_C1_STK_GUARD, hi = (uint32_t)(uintptr_t)_c1_stack_hi;
+    if (hi <= lo) { *used = *size = 0u; return; }
+    *size = hi - (uint32_t)(uintptr_t)_c1_stack_lo;
+    *used = (hi - lo) - fm1_stk_intact((const uint32_t *)(uintptr_t)lo, (hi - lo) / 4u) * 4u;
 }
 
 /* the deepest use of both stacks since the paint (used, size) */

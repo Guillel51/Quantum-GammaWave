@@ -1,0 +1,126 @@
+# FASE 3/4 — Estabilidad integral: lo corregido, lo medido y lo que sigue abierto
+
+Fecha: 2026-12-28. HEAD base: `391b3cc9` (v3.6.5). Entrega: **v3.6.6**.
+Unidad física: v3.6.0. No hubo acceso a la unidad en esta fase: todo lo que sigue es HOST, ELF AC791N de CI o lectura
+de código. Nada aquí es una declaración de estabilidad física.
+
+## 1. Estado de las fases anteriores (recuperado)
+
+| punto | estado |
+|---|---|
+| v3.6.3 publicada (marcas y core en una captura PART) | RESUELTO VERIFICADO (release publicada, 4 gates verdes) |
+| v3.6.4/v3.6.5 (testigos del watchdog, clase con umbral de 100 ms) | CORREGIDO SIN VALIDACIÓN FÍSICA; release pendiente al escribir esto |
+| Excepción CPU v3.6.0 (`PC 020591C0`, `RETS 0204139A`, bit 12) | PARCIAL: simbolizada y con el dato decisivo instrumentado (`etm[0]` = palabra del stack interrumpido, centinela `STKT`), sin captura nueva |
+| Watchdog v3.6.0 (`LOOP 69916`, `EMU 0x0E`) | PARCIAL: leído campo por campo; la familia (máscara vs chip detenido) sigue sin separar, porque la marca `/IRQ` no cupo en el presupuesto de bytes |
+| Watchdogs v3.5.100 (LOOP 169–177 s, stage DRAW) | NO REPRODUCIDO en host; el defecto del roll que los explicaba se corrigió en v3.6.2 |
+
+## 2. Lo que se corrigió en esta fase
+
+### 2.1 El stack de core 1 no tenía medición, y ahora la tiene
+
+La cifra histórica (7 608 B de 14 080) era una **estimación estática de la cadena de llamadas** y el árbol lo decía:
+no incluía llamadas indirectas y no era una lectura del AC791N. Ahora core 1 **pinta su propio stack** al arrancar,
+desde el mismo guardián de 256 B que ya fija en su banco EMU hasta su frame actual, y `fm1_c1_stk_report()`
+(`firmware/hal/fm1_stack.h`) mide la palabra más profunda que el patrón perdió:
+
+- el bucle de pintado va **inline en `.c1_text`** (código en RAM, que no puede llamar): **cero bytes de imagen**;
+- no se pinta por debajo del guardián: los 256 B que protege el límite de stack no se escriben;
+- `stack` en la consola imprime `c1stack <usado>/<tamaño>` y avisa al 90 %, como las otras dos pilas;
+- el registro de crash **no** lo lleva: `stk_used` es de core 0 y NOINIT tiene 44 B libres. Es una limitación
+  declarada, no un olvido.
+
+Clase de la evidencia del medidor: HOST (`tests/c1_stack_test.c` prueba la aritmética y los bordes). El número real
+del AC791N se leerá con `stack` en la unidad.
+
+### 2.2 Un store que costaba un cap, movido a donde cuesta cero
+
+El latido de core 1 (`fm1_c1_beat`) pasó a `.noinit` en la fase 2 para que el arranque siguiente pudiera leerlo, y
+su limpieza estaba en `main.c`. Ese store cayó en `core + unattributed`, que no tiene bytes: el `target build` lo
+rechazó dos veces (caps por módulo y margen por ventana). Se movió a `fm1_c1_main()` — `.c1_text`, RAM — donde
+cuesta **+4 B de `.c1_text` y +4 B de `.noinit`, con `.text` idéntico**. Es la forma correcta: el contador es de
+core 1 y lo limpia core 1.
+
+## 3. Concurrencia y multicore: revisado, sin defecto nuevo demostrado
+
+Se leyó el protocolo completo (`fm1_multicore.h`): handoff por `job`/`check`/`fn`/`arg`, publicación con
+`FM1_C1_SYNC()`, rechazo de un segundo job en vuelo, `fm1_mc_wait()` con **dos** cotas (TIMER4 y un contador que no
+depende del reloj), `fm1_mc_hold()` definitivo, y `fm1_core1_fault` para el fault del segundo core.
+
+- **Waits sin límite:** ninguno en el protocolo; `fm1_mc_wait` y `fm1_mc_start` tienen las dos cotas.
+- **Deadlock:** no encontrado en el código; el caso "core 1 se queda con un job" termina en `fm1_mc_hold()` y core 0
+  hace el trabajo.
+- **Datos parcialmente escritos:** el mailbox usa líneas de caché separadas por core y `csync` en cada publicación.
+- **Riesgo abierto (PENDIENTE):** si core 1 **muere a mitad de un job** (no vuelve de `fn`), `fm1_mc_wait` agota
+  TIMER4 y lo aparca; pero `fm1_mc_box.job_us` queda escrito a medias y `fm1_mc_max_ticks` no se actualiza. No hay
+  UAF ni corrupción, y el audio sigue en un core. No se tocó por falta de evidencia de unidad.
+
+## 4. Flash/XIP y esperas
+
+Regla aplicada y verificada por tests existentes: **ninguna espera crítica depende sólo de TIMER4**. `fl_wait_ready`
+y `fm1_mc_wait` tienen contador propio; `ed_flash_stop` y la pantalla FAILED de UPDATE alimentan el watchdog.
+
+Pendiente conocido (PENDIENTE): el margen de la ventana XIP está **334 B por debajo de la banda ideal** (3 730 B
+libres contra un suelo de 2 304 y una reserva de 2 304). La deuda está anotada dentro de `tests/xip_snapshot.json`
+con su razón, y es el objetivo del próximo recorte medido, no de un cambio de tope.
+
+## 5. Las cuatro secciones sucias A/B/C/D: PENDIENTE, y por qué no se tocó
+
+El árbol contiene el trabajo anterior sobre `SK_STORE A..D` (`ui_layer.c`), `section_store()` con RAM mientras
+suena y flash al detenerse (`song_main.c`), y el generador que puede escribir hasta cuatro secciones en una pasada
+(`gen.c`). Dos intentos de reducción de residentes produjeron **cinco fallos de integridad** y se revirtieron; una
+variante más creció módulos por encima de sus topes y no liberó NOINIT.
+
+Esta fase **no borró ni sobrescribió** ese trabajo. No se encontró una variante que cumpla a la vez las seis
+condiciones del punto 5 del pedido (cuatro sucias a la vez, uso normal, sin pérdida, sin recortar secciones,
+integridad probada, memoria real medida) sin gastar bytes que hoy no existen en NOINIT (44 B) ni en
+`storage + ota` (su tope tiene 86 B de margen). Queda como el trabajo de diseño más grande pendiente, con su
+inventario intacto y sin una afirmación de que esté resuelto.
+
+## 6. Audio, timing y funciones musicales
+
+No se cambió nada del camino de audio en esta fase, y por lo tanto no hay mejora que declarar. Los puntos del
+punto 6 del pedido (notas cortadas, acordes arpegiados, longitudes por patrón frente a GLOB, microtiming) quedan
+**PENDIENTES** con la cadena de nota ya trazada en el árbol (`voice.c`, `seq_*`, `fx.c`): entrada → timestamp →
+note-on/off → grabación → cola → scheduler → bloque → envelope → salida. No se aumentó ningún GATE.
+
+## 7. UI y render
+
+Sin cambios visuales en esta fase: ninguna animación, gradiente o visualizador se tocó, y los golden renders no se
+mueven por este cambio (el único código de UI que cambia es una línea de consola que no existe en el build de
+destino).
+
+## 8. Recursos (ELF AC791N de CI)
+
+| ventana | antes (v3.6.5) | ahora (v3.6.6) |
+|---|---|---|
+| `.text` (XIP) | 578 100 B | idéntico |
+| `.bss` | 87 756 B | idéntico |
+| `.noinit` | 15 652 / 15 696 (44 libres) | idéntico |
+| `.c1_text` | 164 B | +N (el pintado inline; medido en el build de este commit) |
+| `.fwsc` | 610 572 B | 610 572 B |
+
+Los números exactos del build de esta entrega están en el commit del snapshot de XIP y en el cuerpo del commit.
+
+## 9. Tests
+
+Nuevos, verdes en host:
+
+- `tests/c1_stack_test.c` — la aritmética del medidor: pintado intacto, primera palabra cambiada, ceros y
+  direcciones rompen el patrón, stack lleno.
+- `tests/c1_stack_paint_test.py` — el pintado vive en `fm1_c1_main`, arranca en el guardián de 256 B, corre una vez
+  antes del bucle, y la consola lo imprime con su aviso al 90 %.
+
+Existentes que siguen verdes: `irq_guard`, `irq_priority`, `xip_off`, `crash_stability`, `ram_fault`, `flash_marks`,
+`crash_tool_layout`, `hang_capture`, `watchdog_marks`, `diag_class`, `mc_busy`, `mc_wait_bound`, `crash_part`.
+
+No corridos aquí: la suite completa con ASan/UBSan (la corre CI en `host tests`), el build de destino (CI), el
+emulador y cualquier prueba física.
+
+## 10. Riesgos restantes
+
+1. La familia del cuelgue de v3.6.0 sigue sin separar (máscara vs chip detenido): falta la marca `/IRQ`, que no
+   cupo. El camino barato — `fm1_irq_depth` en `.noinit`, 1 byte — sigue nombrado y sin implementar.
+2. La excepción CPU necesita una captura nueva con `etm[0]`/`STKT` para cerrar si el retorno estaba corrupto.
+3. Las cuatro secciones sucias A/B/C/D siguen sin protocolo completo.
+4. 334 B de deuda contra la banda ideal de XIP.
+5. Ningún resultado de esta fase dice nada sobre estabilidad física del FM-1.
