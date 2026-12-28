@@ -75,7 +75,7 @@ Cada uno se ejecutó sobre el ELF real y se descartó o se aceptó con el númer
 |---|---|---|---|
 | código muerto | `--gc-sections` + `-ffunction-sections -fdata-sections` ya activos | 0 B | no hay nada que sacar: el linker ya lo saca |
 | relleno de alineación | huecos entre funciones en `.text` | 44 B en 1 586 funciones | no hay nada que ganar |
-| duplicados exactos de código | `tools/dup_code.py` | la pasada no terminó dentro del tiempo de la sesión (compara 1 586 funciones por pares) | **queda abierta**, §3.1 |
+| duplicados exactos de código | `tools/dup_code.py` | **cerrado (2026-12-28)**: 0 B repetidos con `--min 24` y con `--min 32` sobre el ELF de v3.6.9; la pasada no terminaba porque `budget._owner_map` lanzaba un regex por nombre contra 60 archivos, arreglado en §3.2 | nada que deduplicar |
 | bloques repetidos de 24 B | `tools/dup_blocks.py` | 394 secuencias, hasta 2 784 B en los 12 grupos mayores | **rechazado**: están dentro de los lazos por muestra (`an_dirt`, `gw_drum_wave`, `analog_*`, `lofi_float`, `wt_render`, `add_render`, `fm6_ch_samp`, `tf_run`); una llamada por muestra paga latencia en el camino de audio y el gate dorado (`tests/regress.c`) no corre en este host, así que no se puede demostrar que no se degrada |
 | datos constantes duplicados | `tools/dupdata.py` | 6 ventanas de 32 B = 192 B | **descartado**: las seis viven dentro de pools de literales sin símbolo, o sea que el compilador emitió los mismos ocho flotantes dos veces; no hay una tabla del fuente que compartir |
 | factura de relocaciones TP/GP | `tools/xip_audit.py --relocs` | ninguna en la imagen enlazada (los slots son `.data` que el loader copia) | no hay nada que convertir a índices sin tocar el formato de arranque |
@@ -91,11 +91,15 @@ funciones del `.text`. El último caso que encontró (dos cuerpos de 28 B, `fm1_
 
 ### 3.2 Estado de esta pasada
 
-La pasada se lanzó sobre el ELF de v3.6.9 y **no terminó** dentro del tiempo de la sesión: compara las
-1 586 funciones por pares y esta máquina no la completa en minutos. **No se afirma que no haya duplicados:**
-lo que se afirma es que la búsqueda exacta de código duplicado queda abierta, y que `tools/dup_blocks.py`
-—todos los bloques de 24 B— y `tools/dupdata.py` —ventanas de datos de 32 B— sí se corrieron y su resultado
-está en §3. Correr `dup_code` en CI, donde el runner sí termina, es el paso siguiente.
+Cerrada el 2026-12-28. `dup_code.py` tarda 35 s y responde **0 B pagados dos veces** con `--min 24` y con
+`--min 32` sobre el ELF de v3.6.9. No terminaba porque `budget._owner_map` compilaba un regex por cada nombre
+sin dueño y lo corría contra los 60 archivos: con la tabla de símbolos entera eso es miles de nombres por 60
+archivos. Ahora filtra por subcadena antes de correr el regex: 2,9 s y la atribución no cambió (±0 B en los diez
+módulos, `margin_gate_test` verde). El intento de hacerlo por tandas con alternancia se descartó porque movió
+148 B de `fx + slicer` a `core`: con varias alternativas el match más a la izquierda se lo queda la primera.
+
+Lo que sí hay repetido son **secuencias parciales** de 24 B dentro de funciones (`dup_blocks`: hasta 2 784 B),
+y todas están en lazos por muestra; ver §3.
 
 ### 3.3 TIMER5 y RAM: lo medido y lo que queda abierto
 

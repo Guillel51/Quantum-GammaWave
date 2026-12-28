@@ -212,10 +212,28 @@ def _owner_map(names):
     # the names left over -- under a hundred -- the pattern is built for that one name with a parameter list that may
     # span lines, and the answer is taken only when exactly one file defines it: an ambiguous name stays unattributed
     # and is reported as such, never charged to whichever file sorted first.
-    for name in sorted(names - set(owner)):
-        rx = re.compile(r"(?m)^[^;{}\n]{0,90}(?<![A-Za-z0-9_])" + re.escape(name) +
-                        r"\s*\([^;{}]*\)[^;{}]{0,80}?\{")
-        hits = [f for f, b in text.items() if rx.search(b)]
+    # (FASE 4/6 2026-12-28) ONE PASS PER CHUNK, NOT PER NAME. This loop used to build a regex per name and scan every
+    # source file with it: with the whole symbol table (`tools/dup_code.py` asks for every symbol, not just the .text
+    # functions) that is thousands of names times sixty files and it never finished -- the tool sat there with no
+    # output. One alternation per chunk answers the same question, and the name that matched is the capture group.
+    # Compiler-generated names (`.Lswitch.table.1`, `$d`, the mapping symbols) have no definition to find: skipped.
+    todo = [n for n in sorted(names - set(owner)) if n.isidentifier()]
+    for name in todo:
+        # (FASE 4/6 2026-12-28) THE SAME QUESTION, WITHOUT THE O(names x files) SCAN. The regex is still this name's
+        # own -- an alternation over a chunk looked cheaper and was wrong: with several names in one pattern the
+        # leftmost match belongs to whichever alternative came first, so 148 B of `fx + slicer` moved to `core`. The
+        # cost was never the compile, it was running 1 500 regexes over 60 files: a substring test per file, which is
+        # a memchr, skips the files that cannot hold the definition and leaves the exact answer in place.
+        rx = None
+        hits = []
+        for f, b in text.items():
+            if name not in b:
+                continue
+            if rx is None:
+                rx = re.compile(r"(?m)^[^;{}\n]{0,90}(?<![A-Za-z0-9_])" + re.escape(name) +
+                                r"\s*\([^;{}]*\)[^;{}]{0,80}?\{")
+            if rx.search(b):
+                hits.append(f)
         if len(hits) == 1:
             owner[name] = hits[0]
     return owner
