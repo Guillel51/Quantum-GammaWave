@@ -30,7 +30,10 @@ def body_of(src, start):
     return src[start:end if end > 0 else len(src)]
 
 # 1. the counter lives in .noinit so it survives the reset
-check(re.search(r'static volatile uint8_t fm1_irq_depth\s+__attribute__\(\(section\("\.noinit"\)\)\);', irq) is not None,
+check("extern volatile uint8_t fm1_irq_depth;" in irq and "static volatile uint8_t fm1_irq_depth" not in irq,
+      "the header declares the counter, it does not define it: one byte for the whole image")
+aud = open("firmware/src/audio.c", encoding="utf-8").read()
+check('volatile uint8_t fm1_irq_depth __attribute__((section(".noinit")));' in aud,
       "the counter is in .noinit")
 
 # 2. one RAM function does the read, the fold and the clear

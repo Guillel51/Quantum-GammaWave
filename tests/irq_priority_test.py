@@ -62,7 +62,7 @@ def main():
         bad += 1
 
     # 3. the mask counter: volatile, saturating, behind cli, and pinned by the fault handler
-    if not re.search(r"static volatile uint8_t fm1_irq_depth[^;]*;", irq):
+    if not re.search(r"(?:static\s+)?volatile uint8_t fm1_irq_depth[^;]*;", irq):
         print("irq nesting: the mask counter is not volatile (a stale copy decides when IRQs come back)")
         bad += 1
     for fn in ("fm1_irq_off", "fm1_irq_on", "fm1_irq_save", "fm1_irq_restore"):

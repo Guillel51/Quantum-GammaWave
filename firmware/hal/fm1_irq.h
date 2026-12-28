@@ -96,7 +96,13 @@ static inline void fm1_icfg_set(uint32_t v) { __asm__ volatile("icfg = %0" ::"r"
  * anywhere (not only inside the flash window, which was the only writer before) now reads `/IRQ` on the red page.
  * Cost: the counter moves from .bss to .noinit (1 byte of a window with 44 free, and 1 byte back in .bss), and
  * fm1_irq_init() pays one compare and two stores in `core + unattributed`. */
-static volatile uint8_t fm1_irq_depth __attribute__((section(".noinit")));
+/* (FASE 1/3 2026-12-29) ONE BYTE FOR THE WHOLE IMAGE, DECLARED HERE AND DEFINED ONCE IN audio.c. A `static` in a header
+ * has internal linkage: one copy per translation unit that includes it, and a section opened in one object and closed in
+ * another would count in two places, so the nest never reaches zero and the mask stays up. The firmware is one unity
+ * build today and the ELF carries one symbol, but that is a property of the build, not of the design; with the
+ * definition in a .c the linker enforces it (a second definition is a link error). `.noinit`: crt0 does not clear it,
+ * so the boot after a reset reads what the dead run left and folds it into the marks (fm1_cr_marks_boot). */
+extern volatile uint8_t fm1_irq_depth;
 static inline void fm1_irq_off(void)
 {
     __asm__ volatile("cli" ::: "memory");      /* mask FIRST: the counter is read and written with IRQs off */

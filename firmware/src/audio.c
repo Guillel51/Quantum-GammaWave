@@ -46,6 +46,15 @@ struct felucca_dbg {
  * capture of v3.6.0 shows it. Four bytes of .noinit (44 free after this), one store per pass where it already was, and
  * the boot clears it after the record block so the rest of the run reads its own count. */
 volatile uint32_t fm1_c1_beat __attribute__((section(".noinit")));
+/* (FASE 1/3 2026-12-29) THE MASK'S DEPTH COUNTER HAS ONE HOME, AND IT IS HERE, NOT IN THE HEADER. It was `static` inside
+ * hal/fm1_irq.h: file scope, internal linkage, one copy per translation unit that includes the header. Today the
+ * firmware is one unity build (felucca.c includes every .c), so the ELF carries exactly one and the counter is shared;
+ * the moment a file is compiled on its own -- a test, a split build, a future module -- an `off` in one object and an
+ * `on` in another would count in two different bytes, the nest would never reach zero, and interrupts would stay off.
+ * The definition lives in this file (compiled into the one image) and the header declares it `extern`, so the property
+ * "one byte, every caller" is the linker's, not the preprocessor's. It costs no code byte: `.noinit` data, same name,
+ * same address. tests/irq_cross_tu_test.c compiles two objects that include the header and proves they share it. */
+volatile uint8_t fm1_irq_depth __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
 static uint32_t audio_cpu_rem;                         /* keep the fractional IIR step: no low-load bias */
