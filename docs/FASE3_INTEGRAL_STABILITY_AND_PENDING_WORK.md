@@ -210,3 +210,26 @@ emulador y cualquier prueba física.
 3. Las cuatro secciones sucias A/B/C/D siguen sin protocolo completo.
 4. 334 B de deuda contra la banda ideal de XIP.
 5. Ningún resultado de esta fase dice nada sobre estabilidad física del FM-1.
+
+## 11. Medición del 2026-12-28 (v3.6.8): qué cobra cada sección, y el límite real
+
+Dos builds del ELF AC791N, con el artefacto `resources-*` de cada uno:
+
+| pieza | v3.6.7 (`29097e1d`) | v3.6.8 (`13e9c3ce`) |
+|---|---:|---:|
+| `core + unattributed` | 60 774 / 60 700 (+74) | **60 778 / 60 700 (+78)** |
+| RAMTEXT usado | 3 800 | **3 860** (+60: el testigo `/IRQ` en `.ram_text`) |
+| XIP libre | 3 362 | 3 258 |
+| `.noinit` libre | 43 | 43 |
+
+**El hallazgo que cierra la duda:** `tools/budget.py` cobra cada función al módulo de **su archivo fuente** (el mapa
+da el `owner`), no a la sección donde vive. Mover el pintado a `.c1_text` y el testigo a `.ram_text` **no saca un byte
+de `core + unattributed`**, porque los dos siguen siendo de `main.c`: el testigo bajó de 24 a 4 B (una llamada en vez
+de la secuencia inlineada) y el pintado sigue completo en ese módulo. Las únicas secciones que sí alivian un cap son
+las que cambian de **archivo**, y solo en los módulos que tienen hueco: `engines` 270 B, `graph + sequencer` 378 B,
+`fx + slicer` 110 B, `voice + mod` 64 B.
+
+Por eso `core + unattributed` está exacto en su cap (60 700/60 700 desde antes de estas fases) y **cualquier** byte
+nuevo de `main.c` lo pasa. El camino siguiente es mover el bucle del pintado a una función `.ram_text` definida en
+`fx.c` (llamable desde `.c1_text`, que solo puede llamar a RAM) y pagar los ~10 B que queden del testigo sacando de
+`main.c` una de sus funciones pequeñas, con el ELF de CI antes y después.
