@@ -96,7 +96,19 @@ def nesting_contract():
     ok = bool(ok) and re.search(r"static uint8_t fl_irq_depth;", text) is None
     # (FASE 2 2026-12-23) the counter is volatile now (a stale copy could keep interrupts off) and the "enable only when
     # it reaches zero" test is the shape this check is about; it survives the volatile and the saturating increment.
-    ok = ok and re.search(r"static volatile uint8_t fm1_irq_depth[^;]*;", irq) is not None
+    # (FASE 9/10 2026-12-28) THE DEFINITION MOVED, THE INVARIANT DID NOT. This asked for
+    # `static volatile uint8_t fm1_irq_depth` IN THE HEADER, which was the shape before Fase 1: a header static is one
+    # counter per unit of compilation, and the two TUs that include it each got their own. The header declares it
+    # `extern` now and the single definition lives in src/audio.c (tests/irq_cross_tu_test.py proves the count with
+    # nm). The check is stronger than before, not weaker: the extern and one definition, and no static copy anywhere.
+    ok = ok and re.search(r"extern volatile uint8_t fm1_irq_depth;", irq) is not None
+    defs = []
+    for f in sorted((SRC / "src").glob("*.c")):
+        body = f.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"^volatile uint8_t fm1_irq_depth[ ;]", body, re.M):
+            defs.append(f.name)
+    ok = bool(ok) and defs == ["audio.c"]
+    ok = ok and re.search(r"static\s+volatile\s+uint8_t\s+fm1_irq_depth", irq) is None
     ok = ok and re.search(r"if\s*\(!fm1_irq_depth\)\s*\n?\s*__asm__ volatile\(\"csync", irq) is not None
     if not ok:
         print("FAIL  fm1_irq.h / fm1_flash.h: the mask does not count depth in one place, so a nested save unmask")
