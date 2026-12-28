@@ -270,6 +270,16 @@ def build_app():
     v = os.environ.get("FELUCCA_USB_LAYOUT")   # firmware/src/usb.c: how the USB composite presents itself (#67), 0..3
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
+    # (FASE 3/8 2026-12-28) THE PART COUNT IS A BUILD INPUT, NOT AN EDIT. firmware/src/core.h NPART is `#ifndef` and
+    # the tests already build six parts; until now the image could not: build.sh passed no flag, so "six parts" meant
+    # "six in HOST" and five in the package. FELUCCA_NPART=6 builds the six-part image with every array, loop, mask and
+    # the project record sized from NTRK, so the measurement is of the image that would ship. 5 is the default and the
+    # only value that has a full budget behind it (docs/FASE2_PREPARACION_SEIS_PISTAS.md).
+    v = os.environ.get("FELUCCA_NPART")        # firmware/src/core.h NPART: synth parts, 5 shipped, 6 the six-part image
+    if v in ("5", "6"):
+        flags.append(f"-DNPART={v}")
+    elif v:
+        raise SystemExit(f"build: FELUCCA_NPART={v!r} (the measured profiles are 5 and 6)")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
     # (FASE 8/9) THE WINDOW CACHE IS OFF IN THE IMAGE: with it on the XIP code is 3 808 B larger (measured on the
     # AC791N link, 588 524 -> 584 716) and the app area cannot hold it. Costs idle redraw work: 21 440 -> 29 952
@@ -672,6 +682,9 @@ def main():
     pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT)
     (OUT / name).write_bytes(pkg)
     print(f"app      {OUT / 'felucca.bin'}  {len(img)} B")
+    # (FASE 3/8) THE IMAGE SAYS HOW MANY PARTS IT HAS. Six parts and five parts are different images with the same
+    # name, and the budget report reads this line, so nobody can take a six-part ELF for the shipped one.
+    print(f"parts    {os.environ.get('FELUCCA_NPART') or 5} per image (NPART)")
     print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")
     print(f"package  {OUT / name}  {len(pkg)} B, identity {PRODUCT}")
     if a.release:                   # what a release carries: the package, the app and every licence they need

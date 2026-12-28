@@ -18,6 +18,17 @@ on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
+    # (FASE 3/8 2026-12-28) THE SIX-PART IMAGE HAS A KNOB. The image that ships has NPART 5; a six-part one is the
+    # same tree with -DNPART=6 (tools/build.py FELUCCA_NPART). Without this input, "six parts" could only be measured
+    # by editing the tree, and the host tests that already build six could never be checked against the real link.
+    # The push and pull_request runs get '5': this input only decides what a hand-started run builds.
+    inputs:
+      npart:
+        description: "synth parts in the image (5 shipped, 6 the six-part image)"
+        required: false
+        default: "5"
+        type: choice
+        options: ["5", "6"]
 
 concurrency:
   group: target-${{ github.ref }}
@@ -70,6 +81,8 @@ jobs:
       # Building it here is what makes that check meaningful instead of skipped.
 
       - name: build (app, loader, package; the budget checks run inside)
+        env:
+          FELUCCA_NPART: ${{ inputs.npart || '5' }}
         run: ./build.sh
 
       - name: the emulator this record names, at this commit (after the build that writes its tables)
