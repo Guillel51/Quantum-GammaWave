@@ -887,11 +887,7 @@ static void step_edit(uint32_t slot, int32_t steps)
  * step's own fields; a component is one at a time: turning to OFF, CHANCE or RATCH takes it away. (0.6.82) COMP 2: the
  * step's second component the same way (no CHANCE or RATCH there); RATCH and ECHO: KNOB 4 their DIV. WHEN: KNOB 2 / 3
  * the loops each component plays on (ALWAYS, 1:2, 2:2, SKIP), KNOB 4 the step's LEN */
-/* (FASE 5/10 2026-12-28) ITS OWN FRAME, NOT THE DISPATCHER'S. This body was inlined into edit_param(), so its locals
- * were added to every other branch's: the frame measured 3 608 B (edit_param, the largest in the image) and a knob that
- * only moved a CHANCE step still reserved all of it. One call site, so no code is duplicated -- the body moves out of
- * the caller, the bytes stay. The frame it needs is now its own. */
-static __attribute__((noinline)) void comp_knob(uint32_t slot, int32_t steps)
+static void comp_knob(uint32_t slot, int32_t steps)
 {
     step_t *st = &TSEL->step[ui.cursor];
     uint32_t v = comp_view(), k = comp_slot();
@@ -951,8 +947,7 @@ static void tl_take(const track_t *t);
 static void tl_shift(track_t *t, uint32_t len, uint32_t d);
 static uint32_t tl_stretch(track_t *t, int32_t k);
 static uint32_t tl_repeat(track_t *t, uint32_t k);
-/* (FASE 5/10) its own frame too, same reason as comp_knob above */
-static __attribute__((noinline)) void shape_knob(uint32_t slot, int32_t steps)
+static void shape_knob(uint32_t slot, int32_t steps)
 {
     int32_t d = steps > 0 ? 1 : -1;
     if (slot == 0u) { shp_i = (uint8_t)clamp((int32_t)shp_i + d, 0, 13); ui.act = 1; }
