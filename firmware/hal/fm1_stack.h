@@ -99,7 +99,10 @@ static uint32_t fm1_stk_used(uint32_t lo, uint32_t hi)
  * stops 256 B above `_c1_stack_lo`, which is the limit core 1 already sets in its own EMU bank, so the region a guard
  * protects is never written. `stack` on the console prints it; it is NOT on the red screen yet (the record's `stk_used`
  * is core 0's, and NOINIT has 44 B), and that limit is named in docs/FASE3_INTEGRAL_STABILITY_AND_PENDING_WORK.md. */
-extern char _c1_stack_lo[], _c1_stack_hi[];            /* app.ld, also declared in hal/fm1_multicore.h */
+extern uint8_t _c1_stack_lo[], _c1_stack_hi[];         /* app.ld, and the type hal/fm1_multicore.h already gives them:
+                                                        * `char []` here and `uint8_t []` there was a redeclaration with a
+                                                        * different type, and pi32v2 clang refused the whole build of any TU
+                                                        * that saw both (build.sh: "redeclaration of '_c1_stack_lo'"). */
 #define FM1_C1_STK_GUARD 256u
 static void fm1_c1_stk_report(uint32_t *used, uint32_t *size)
 {
