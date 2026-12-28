@@ -67,9 +67,14 @@ cuelgue con el mask puesto en cualquier otro sitio no dejaba marca, y éste no m
    `DBG 00000000`, hubiera core 1 girando o estuviera aparcado: el campo que existe para responder eso no podía
    responderlo. Ahora vive en `.noinit` (4 B), el arranque lo lee antes de limpiarlo y lo pone a 0 después del
    bloque del registro.
-2. **La marca de interrupciones no se ponía fuera del flash.** Ahora la levanta el propio mask: el `fm1_irq_off`
-   / `fm1_irq_save` que abre la sección más externa pone `FM1_CR_IROFF`, y el par que llega a cero la quita. Un
-   byte que ya existía en `.noinit`, una escritura donde ya había un `cli`.
+2. **La marca de interrupciones no se ponía fuera del flash**, y la corrección **no se pudo entregar por bytes**.
+   Se escribió y se midió: el read-modify-write del mask, inlineado en cada sitio de `fm1_irq_off/save`, puso la
+   imagen por encima de dos gates duros del build de destino (`per-module XIP caps and the memory reserves` y
+   `el margen de cada ventana`). Se revirtió, y el motivo queda escrito en `firmware/hal/fm1_irq.h`. El testigo
+   barato es el contador mismo: `fm1_irq_depth` ya es el número de la sección más externa, y el arranque puede
+   leerlo si el contador vive en `.noinit` — cero instrucciones en el camino del mask. Queda como el paso
+   siguiente, con su coste ya conocido: 1 byte de `.noinit` y la limpieza en el arranque, más el ajuste de los
+   tres tests que hoy exigen la declaración exacta del contador.
 
 ## 5. La clasificación que leía mal 14 ticks
 
@@ -88,15 +93,15 @@ por encima, el reloj sobrevivió al bucle (LOOP SPIN / AUDIO DEAD); por debajo, 
 | `tools/fm1_crash.py` | la misma regla y el mismo número | el decodificador no puede contradecir al firmware |
 | `firmware/src/audio.c` | `fm1_c1_beat` en `.noinit` | el testigo de core 1 llegaba siempre 0 |
 | `firmware/src/main.c` | `fm1_c1_beat = 0` después del registro | este run cuenta lo suyo |
-| `firmware/hal/fm1_irq.h` | el mask pone y quita `FM1_CR_IROFF` | un cuelgue enmascarado ya dice `/IRQ` |
+| `firmware/hal/fm1_irq.h` | el mask pone y quita `FM1_CR_IROFF` — **escrito, medido y revertido**: el build de destino lo pasó de dos caps. El motivo y el camino barato (contador en `.noinit`) quedan en el archivo | un cuelgue enmascarado debe poder decir `/IRQ` sin gastar un cap |
 
 ## 7. Pruebas
 
 - `tests/hang_capture_test.c` (nuevo, host, 11 comprobaciones): la captura real de v3.6.0; `AUD+0 TOGETHER`;
   `emu = 14` **no** es un reloj vivo; la clase es CPU GONE; con core 1 vivo es CORE 1 ONLY; 80 000 ticks son
   LOOP SPIN / AUDIO DEAD; dos testigos a cero son NOT DETERMINED; la frontera 999/1000.
-- `tests/watchdog_marks_test.py` (nuevo, host): `fm1_c1_beat` en `.noinit` y limpiado **después** del registro;
-  `off`/`save` levantan `/IRQ` dentro del `cli`; `on`/`restore` lo bajan; el pin a 255 del bloque de fault sigue.
+- `tests/watchdog_marks_test.py` (nuevo, host): `fm1_c1_beat` en `.noinit` y limpiado **después** del registro,
+  y el pin a 255 del bloque de fault. La parte de `/IRQ` se retiró con la corrección que la motivaba.
 - `tests/diag_class_test.c`: los casos "tick vivo" pasan a un emu realista (80 000) y se añaden los tres de la
   frontera. La regla se actualizó a la forma nueva; no se debilitó ninguna comprobación.
 - Verdes en host: `irq_guard`, `irq_priority`, `xip_off`, `crash_stability`, `ram_fault`, `flash_marks`,
@@ -112,8 +117,9 @@ por encima, el reloj sobrevivió al bucle (LOOP SPIN / AUDIO DEAD); por debajo, 
 
 ## 9. Lo que falta, y el dato exacto que lo cierra
 
-La causa raíz del cuelgue **no está demostrada**: la captura no distingue "mask puesto" de "chip detenido". La
-próxima captura sí lo hará, porque el mask ahora se marca solo (`/IRQ`). Con eso:
+La causa raíz del cuelgue **no está demostrada**: la captura no distingue "mask puesto" de "chip detenido", y la
+marca `/IRQ` en el mask no se entregó por bytes. El paso siguiente es el contador de profundidad en `.noinit`
+(coste conocido: 1 byte y la limpieza en el arranque); con eso la próxima captura dirá:
 
 - `/IRQ` presente → un camino se quedó en una sección crítica; el siguiente paso es el mapa de secciones y el
   catálogo de `fm1_irq_off/save` del camino de DRAW.

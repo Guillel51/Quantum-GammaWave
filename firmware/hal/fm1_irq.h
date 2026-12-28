@@ -80,31 +80,25 @@ static inline void fm1_icfg_set(uint32_t v) { __asm__ volatile("icfg = %0" ::"r"
  *     outermost section it was protecting.
  * The fixes: volatile, every update behind cli, and a saturating increment. One counter, as the three callers share,
  * and no value moved to another window. */
-/* (FASE 2/4 2026-12-27) THE MASK HAS A WITNESS OUTSIDE THE FLASH WINDOW, BECAUSE THE UNIT'S HANG HAD NONE.
- * `FM1_CR_IROFF` was raised only by fl_enter (hal/fm1_flash.h), so a run that died with interrupts masked anywhere
- * else left no mark at all and its record could not be told from one where the whole chip stopped. The unit's capture
- * of v3.6.0 is exactly that record: loop and 10 kHz tick died together (emu = 14 ticks), no /XIP, no /IRQ, and no way
- * to say which of the two it was. The mark is now raised where the mask is: the store that opens the outermost section
- * raises it, the pair that reaches zero lowers it, and the byte lives in .noinit beside the record (no new byte). One
- * read-modify-write on a path that already masks and unmasks; the fault block's own pin to 255 does not touch it, and
- * the boot clears the byte after it has copied it into the record. */
-extern uint8_t fm1_cr_marks;              /* hal/fm1_crash.h (included below): .noinit, the family bits */
+/* (FASE 2/4 2026-12-27) WHY THE MASK IS NOT MARKED HERE, WITH THE NUMBERS. The obvious witness -- raise
+ * FM1_CR_IROFF where the mask is raised -- was written, measured and reverted: the read-modify-write inlined at every
+ * fm1_irq_off/save site grew the XIP image past two gates of the target build (the per-module caps and the margin of
+ * each window), and this firmware does not buy a diagnostic byte with a module cap. The depth counter is the witness
+ * instead: it is already the number of the outermost section, so the boot can read it where it is (see .noinit in
+ * fm1_crash.h's neighbours) without one instruction in the mask path. Named as the next step in
+ * docs/FASE2_WATCHDOG_ROOT_CAUSE.md. */
 static volatile uint8_t fm1_irq_depth;
 static inline void fm1_irq_off(void)
 {
     __asm__ volatile("cli" ::: "memory");      /* mask FIRST: the counter is read and written with IRQs off */
     if (fm1_irq_depth < 255u)                  /* saturate: wrapping would re-enable IRQs inside a critical section */
         fm1_irq_depth++;
-    if (fm1_irq_depth == 1u)                   /* (FASE 2/4) the outermost off: the window is open, say so */
-        fm1_cr_marks |= 0x20u;                 /* FM1_CR_IROFF */
 }
 static inline void fm1_irq_on(void)
 {
     __asm__ volatile("cli" ::: "memory");      /* the decrement is a read-modify-write: keep an ISR out of it */
     if (fm1_irq_depth)
         fm1_irq_depth--;
-    if (!fm1_irq_depth)
-        fm1_cr_marks &= (uint8_t)~0x20u;       /* (FASE 2/4) lowered with the mask, before the sti */
     if (!fm1_irq_depth)
         __asm__ volatile("csync\n\tsti" ::: "memory");
 }
@@ -115,16 +109,12 @@ static inline uint32_t fm1_irq_save(void)
     d = fm1_irq_depth;
     if (fm1_irq_depth < 255u)
         fm1_irq_depth++;
-    if (fm1_irq_depth == 1u)                   /* (FASE 2/4) the same witness the pair keeps */
-        fm1_cr_marks |= 0x20u;
     return d;
 }
 static inline void fm1_irq_restore(uint32_t d)
 {
     __asm__ volatile("cli" ::: "memory");
     fm1_irq_depth = (uint8_t)(d > 255u ? 255u : d);    /* a stale handle can never hold the unit above the top */
-    if (!fm1_irq_depth)
-        fm1_cr_marks &= (uint8_t)~0x20u;               /* (FASE 2/4) lowered with the mask, as on() does */
     if (!fm1_irq_depth)
         __asm__ volatile("csync\n\tsti" ::: "memory");
 }

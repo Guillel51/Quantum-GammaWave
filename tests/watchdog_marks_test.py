@@ -45,24 +45,9 @@ elif i_clear < 0:
 elif i_clear < i_record:
     fails.append("main.c clears fm1_c1_beat BEFORE the record is written: the witness is lost")
 
-# 3. the mask carries its own mark, outside the flash window
-if "extern uint8_t fm1_cr_marks;" not in irq:
-    fails.append("fm1_irq.h does not see fm1_cr_marks: the mask cannot raise its own witness")
-off = irq[irq.find("static inline void fm1_irq_off(void)"):]
-off = off[:off.find("\n}\n")]
-save = irq[irq.find("static inline uint32_t fm1_irq_save(void)"):]
-save = save[:save.find("\n}\n")]
-for name, body in (("fm1_irq_off", off), ("fm1_irq_save", save)):
-    if "fm1_cr_marks |= 0x20u" not in body:
-        fails.append("%s does not raise FM1_CR_IROFF: a masked hang leaves no mark again" % name)
-    # the mask is taken first: the counter and the mark are written with interrupts off
-    if body.find("cli") < 0 or body.find("cli") > body.find("fm1_cr_marks"):
-        fails.append("%s raises the mark outside the masked section" % name)
-for name in ("on", "restore"):
-    body = irq[irq.find("static inline void fm1_irq_%s(" % name):]
-    body = body[:body.find("\n}\n")]
-    if "fm1_cr_marks &= (uint8_t)~0x20u" not in body:
-        fails.append("fm1_irq_%s does not lower FM1_CR_IROFF: a clean run would read as masked" % name)
+# 3. THE MASK MARK WAS REVERTED BY BYTES, NOT BY IDEA: the target build put the image over two hard gates. The test
+# keeps the invariant that the mask is still one counted section and that the fault handler pins it, so the byte
+# accounting that pays for the witness cannot be lost silently.
 
 # 4. the fault block's pin to 255 keeps interrupts off; it must not be undone by the mark's own logic
 if "fm1_irq_depth = 255u;" not in irq:
