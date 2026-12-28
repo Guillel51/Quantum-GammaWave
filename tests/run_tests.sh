@@ -651,6 +651,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 3, 2026-12-23) the splash's own defect, class by class: every blocking wait outside the main loop
     # must be bounded by something that cannot stop, and a wait that feeds must not feed without progress.
     run "BLOCKING WAITS: the panel wait, usb_retry, the console DTR wait and the audio bring-up cannot pass the 8 s watchdog unfed" python3 tests/blocking_waits_test.py
+    # (FASE 2/10 2026-12-28) the same class, as a rule instead of a list of names: every `fm1_wdt_feed()` in the
+    # firmware is registered with the exit that is not the clock, so a new wait cannot land with only a deadline.
+    run "WDT FEED BOUND: every watchdog feed is registered with an exit that does not depend on TIMER5, and a registered one that loses it fails (mutation tested)" python3 tests/wdt_feed_bound_test.py
     # (FASE 3) six parts, six engines, effects, chords, fast attacks, preset changes: the allocator's counters
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_stress_test" tests/poly_stress_test.c -lm
     run "POLY STRESS: 24 notes into 12 voices never exceed the pool, no part starved, no note denied, peak == what sounded, five parts + FX inside the block budget, an engine change under a held chord leaves nothing, 20 notes into 12 count their steals, 40 hanging notes clear without a reboot, a preset change on one part leaves the other part's shared window and its note, 30 preset changes under a chord leave no voice and 16-bit output" "$OUT/poly_stress_test"

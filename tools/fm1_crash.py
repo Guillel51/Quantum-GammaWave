@@ -281,6 +281,24 @@ def identity_of(link, timeout):
         return {"error": str(e)}
 
 
+def version_of(link, timeout):
+    """(FASE 2/10 2026-12-28) THE BUILD THE RECORD BELONGS TO, OR WHY IT IS UNKNOWN.
+
+    Every address a capture carries -- pc, rets, etm[], usp -- resolves only against the ELF of the build that
+    produced it, and the two captures of 2026-12-26/27 left that question open: the record has no build field (the
+    96 bytes are full and .noinit has 44 B free) and the identity query failed that night. 0x15 answers the
+    version string and the record width this build sends; it is read here, on the same link, right after 0x14, and
+    kept with the record. When it does not answer, the JSON says so instead of naming a build from the host's tree,
+    which would be a claim about a unit nobody read.
+    """
+    try:
+        v = fm1_probe.version(link, secrets.randbits(32), timeout)
+        v["record_size_matches"] = v.get("record_size") == RECORD_SIZE
+        return {"ok": v}
+    except Exception as e:                                    # noqa: BLE001 - a missing version is not a failed read
+        return {"error": str(e)}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--save", default="fm1_crash.json", help="JSON file to write (default fm1_crash.json)")
@@ -313,6 +331,7 @@ def main():
         raise SystemExit("0x14: %s: %s (a firmware before v3.5.73 has no 0x14; nothing was read)" % (e.code, e))
     ident = identity_of(link, a.timeout)
     out = as_json(r, papers("unit", a.port), ident)
+    out["version"] = version_of(link, a.timeout)
     json.dump(out, open(a.save, "w"), indent=2)
     if r["record"] is None:
         print("0x14: %s (the unit has no record in .noinit)" % r["status_name"])

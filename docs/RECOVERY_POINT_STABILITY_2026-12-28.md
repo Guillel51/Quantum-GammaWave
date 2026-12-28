@@ -242,6 +242,7 @@ que es exactamente el patrón que hace falta separar.
 | `tools/budget.py`, `tools/resource_map.py`, `tools/margin_gate.py` | presupuesto por módulo y por ventana | `python3 tools/budget.py build/felucca.elf --gate` |
 | `tools/coherence_check.py`, `tools/make_release.py --check`, `tools/site_check.py` | que firmware, paquete, manifiestos, sitio, emulador e instalador sean uno | §8 |
 | `tests/crash_*_test.*`, `tests/hang_capture_test.c`, `tests/watchdog_marks_test.py` | que el registro y las marcas se lean y se interpreten como dicen | dentro de `tests/run_tests.sh` |
+| `tests/wdt_feed_bound_test.py` | (fase 2/10) que toda alimentación del watchdog esté registrada con su salida que no es el reloj | `python3 tests/wdt_feed_bound_test.py` |
 
 Regla de lectura: **una dirección se resuelve sólo contra el ELF del build que la produjo.** Si no se sabe el
 build, la dirección queda sin resolver y se escribe así.
@@ -346,3 +347,8 @@ llamadas al compositor, 7 601 frames idénticos) que hoy no entra por el cap de 
 
 Regla para las fases siguientes: **este documento es el índice**. Cada fase nueva añade su documento y actualiza
 la tabla de identidad (§1) y los pendientes (§11) en el mismo commit; ninguna reescribe capturas.
+
+## 12. Índice de fases de esta ronda
+
+- 1/10: este documento (punto de recuperación y baseline).
+- 2/10: `docs/PHASE2_P0_AUDIT_2026-12-28.md` — auditoría de las 15 alimentaciones del watchdog, la regla ejecutable (`tests/wdt_feed_bound_test.py`), la versión por `0x15` en `tools/fm1_crash.py`, y por qué no entra ningún campo nuevo de captura.
