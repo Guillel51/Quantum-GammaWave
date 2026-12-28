@@ -170,6 +170,24 @@ temas/gradientes/animaciones (píxeles en CI), USB (descriptores y ruta de actua
 - **Pendiente de hardware:** power cycle real, soak de horas, backup de 1 MiB de verdad, matriz A–M, el síntoma de
   notas cortas y acordes arpegiados (no reproducido en HOST), y la causa raíz del watchdog. **No está resuelto.**
 
-## 7. Commit
+## 7. La entrega: 27 commits de firmware sin publicar
 
-`c2507548` — `tests: xip_off ...`, con el revert de R1 en `4c4bef91` y el soak de la fase 8 en `4b3ed0ec`.
+`tests/release_due.py` dice: **44 commits después de `v3.6.3`, 27 tocan el firmware, y `HEAD` es `v3.6.8` sin tag**.
+La regla del propietario (§10 del AGENTS.md) pide un parche por cambio de firmware, publicado desde el mismo
+commit. No se cumplió en las fases 1–9.
+
+**Bloqueado, y se reporta como bloqueado:**
+
+1. `./build.sh --release` necesita el toolchain `pi32v2` (ELF de Linux). Este host no lo tiene y no hay WSL.
+2. Aunque lo hubiera, el build de target está rojo por `core + unattributed` (+78 B), y un cambio de versión no
+   arregla un tope.
+3. Publicar el emulador, el instalador y el sitio con una versión que el firmware no puede enlazar sería peor que
+   no publicar: el sitio diría `v3.6.9` y el `.fwsc` no existiría.
+
+Lo que sí queda hecho: `coherence` verde en `804f0193` (la documentación y el sitio no nombran una versión que no
+existe), y ningún tag falso. **El primer paso de la próxima sesión es liberar los 78 B y publicar `v3.6.9`**, con
+el ciclo `tools/ship.py` completo.
+
+## 8. Commit
+
+`804f0193` — la corrida de `host tests` que la CI por fin completó y los tres grupos rojos que encontró (R3), con el revert de R1 en `4c4bef91` y el soak de la fase 8 en `4b3ed0ec`.
