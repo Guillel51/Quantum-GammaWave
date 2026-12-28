@@ -60,9 +60,33 @@ El primer intento de imagen de seis partes **falló al compilar**, y dijo exacta
 | `src/ui_graph.c:5474` | `_Static_assert(T6_X(NTRK - 1) + T6_W <= 240, "the mixer's columns fit the panel")`: seis columnas de 46 px llegan a 284 | `T6_W` es 38 con `NPART >= 6` (termina en 236); el mixer de cinco conserva 46 |
 | `src/project.c:1395` | `sizeof(project_t) <= QG_SCRATCH_BYTES`: el `project_t` sin empaquetar ya no entra en el scratch compartido de LOWBUF | `QG_SCRATCH_BYTES` 8 908 con `NPART > 5` (8 140 + 768); con cinco queda 8 140 exacto |
 
-Con esos dos arreglos la imagen de seis partes compila hasta el enlazado. El registro de proyecto (`proj_slot[4]`,
-15 360 B de `.noinit`) **no** cambia de tamaño: el formato ya se escribe empaquetado y el store es de 3 840 B fijos,
-igual para cinco y para seis.
+Con esos dos arreglos la imagen de seis partes compila entera. El registro de proyecto (`proj_slot[4]`, 15 360 B de
+`.noinit`) **no** cambia de tamaño: el formato ya se escribe empaquetado y el store es de 3 840 B fijos, igual para
+cinco y para seis. El primer valor del scratch (8 908) no alcanzó y lo dijo el propio `_Static_assert`: el
+`project_t` sin empaquetar crece **1 438 B** por parte (`proj_trk_t` 1 304 + `FM6_PACKED` 128 + `fugue` 6), no los 768
+del registro empaquetado; con 9 676 enlaza.
+
+### El enlazado de seis partes: no entra en XIP
+
+El intento más reciente (run 52303471206, commit `38aa95dd`, `FELUCCA_NPART=6`) compila y **falla en el enlazado**:
+
+```
+ld: region `XIP' overflowed by 1574 bytes
+```
+
+Es decir: la imagen de seis partes pide unos **6,3 KiB más de XIP** que la de cinco (580 964 B) y la ventana no los
+tiene. Seis partes **no entran en el presupuesto real del AC791N** hoy, con la reserva que existe (3 342 B libres).
+No es un tope del gate ni un número de esta sesión: es el `ld` del compilador pi32v2 contra `app.ld`.
+
+Lo que eso significa, sin adornos:
+
+- La arquitectura multicore **sí** soporta seis partes: el reparto llega a la sexta (`MC_PM 0x3F`), el mezclador
+tiene sus seis columnas, el registro de proyecto y el scratch se dimensionan solos, y las pruebas de HOST de seis
+partes pasan.
+- El **espacio de código** no. Habilitar la sexta parte como configuración de producción pide ~6,3 KiB de XIP que no
+existen (y la fase 2/8 no encontró 64 B en el módulo más ajustado, ver `docs/FASE2_8_XIP_RAM_RELEASE.md`).
+- Por eso la imagen que se publica sigue siendo de cinco partes, y `FELUCCA_NPART=6` queda como la forma de medir la
+sexta cuando el código baje ese peso.
 
 ## 4. Pruebas de seis partes en HOST (corridas aquí)
 
