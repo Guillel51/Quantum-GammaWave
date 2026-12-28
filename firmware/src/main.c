@@ -188,7 +188,11 @@ uint32_t fm1_top_stack_used(void)
 }
 
 /* (FASE 3/9, FASE 10) THE RED SCREEN LIVES IN ui_dxb_crash.c (pages budget); this file keeps its hold and reset. */
-static void crash_hold(uint32_t ms)
+/* (FASE 4/4 2026-12-28) ONE CALLER, SO NO CALL. It is called once, from fm1_fault, and the ELF charged it 42 B of
+ * its own: a prologue, the CRASH_HOLD_WAIT argument and the return, around a body the caller then has to save
+ * registers for anyway. Inlined, those 42 B go away and the fault path pays only the loop it always ran. The frame
+ * stays small (two words) and this is a cold path: nothing here is per-sample. */
+static __attribute__((always_inline)) inline void crash_hold(uint32_t ms)
 {
     uint32_t t0 = fm1_ticks();
     /* (FASE 3 2026-12-23) THE HOLD HAS A CEILING. It waited on fm1_ticks() and nothing else, in the one path

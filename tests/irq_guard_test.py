@@ -27,6 +27,21 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HAL = ROOT / "firmware" / "hal"
 SRC = ROOT / "firmware" / "src"
 
+
+def restore_body(text, own):
+    """(FASE 4/4 2026-12-28) THE BODY THAT RELEASES THE LEVEL.
+
+    fm1_irq_restore is a macro alias of fm1_irq_on() in hal/fm1_irq.h now: since Fase 2 the restore ignores its handle,
+    so the two bodies were the same 28 B of instructions and the ELF carried both (`tools/dup_code.py`). The assertion
+    is unchanged -- one release of one level (`fm1_irq_depth--`), never an assignment from a handle -- and when
+    restore is the alias, the body checked is fm1_irq_on's plus the alias itself."""
+    if "fm1_irq_depth--;" in own:
+        return own
+    if re.search(r"#define\s+fm1_irq_restore\(d\)\s+fm1_irq_on\(\)", text):
+        s = text[text.find("fm1_irq_on(void)"):]
+        return s[:s.find(chr(10) + "}")]
+    return ""
+
 fails = []
 
 
@@ -285,6 +300,7 @@ def counter_is_race_safe():
     # count nor enable interrupts early with a stale one. tests/irq_restore_test.py runs the three cases.
     rsrc = src[src.find("fm1_irq_restore(uint32_t d)"):]
     rbody = rsrc[:rsrc.find(chr(10) + "}")]
+    rbody = restore_body(src, rbody)
     if "fm1_irq_depth--;" not in rbody or "fm1_irq_depth =" in rbody:
         bad("fm1_irq_restore assigns the saved handle instead of releasing one level")
         ok = False
@@ -316,7 +332,7 @@ def fault_pins_the_mask():
         bad("fm1_irq.h: the mask is pinned outside the handler's masked block (cli .. first call out)")
         ok = False
     rsrc = irq[irq.find("fm1_irq_restore(uint32_t d)"):]
-    if "fm1_irq_depth--;" not in rsrc[:rsrc.find(chr(10) + "}")]:
+    if "fm1_irq_depth--;" not in restore_body(irq, rsrc[:rsrc.find(chr(10) + "}")]):
         bad("fm1_irq.h: fm1_irq_restore no longer releases a level, so the pinned 255 would not survive")
         ok = False
     if "if (fm1_irq_depth < 255u)" not in irq:
