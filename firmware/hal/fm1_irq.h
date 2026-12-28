@@ -277,6 +277,25 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
     fm1_crash.sp = f[24];                   /* the HANDLER's frame base: the exception reloads sp to _sstack_top */
     fm1_crash.usp = f[22];                  /* (FASE 1b) the interrupted code's stack pointer: the one a photo reads */
     fm1_crash.psr = f[20];
+    /* (FASE 1/4 2026-12-27) THE TWO WORDS AT THAT POINTER, BECAUSE THE NEXT CAPTURE HAS TO SAY WHETHER THE RETURN WAS
+     * CORRUPT. The unit's capture (v3.6.0) carried a valid `pc` (draw_graph+0x208) and a valid `rets` (graph_h+0x6)
+     * with the debug unit's PC-limit bit set -- three facts no normal execution at that address produces. The one that
+     * decides between a corrupted link and a rejected fetch is the word the returning `pc = [sp++]` would have read,
+     * and it is on the interrupted stack the exception already saved in f[22]. Four bytes and two loads, in RAM,
+     * inside the window test the tail does, and nothing new is stored: `etm[0..1]` are written by the tail only, so a
+     * capture that reaches the tail overwrites them as before, and a PART capture -- the one that cannot be explained
+     * today -- keeps the two words. `etm[3]` gets a sentinel ("STKT", 0x53544B54) so a reader can tell a PART record
+     * whose etm words are the interrupted stack from one whose etm words are the run before's; the tail clears it when
+     * it writes the real trace. No field is added, no width changes, and 0x14 keeps its 96 bytes. */
+    {   uint32_t u = f[22];
+        /* ONE LOAD, ONE STORE: the word the interrupted code's own `pc = [sp++]` would have read is the one that
+         * decides between a corrupted link and a rejected fetch. A second word cost 8 B in the tightest window and
+         * answered nothing the first one does not. */
+        if (u >= FM1_USTACK_LO && u + 4u <= FM1_USTACK_TOP) {
+            fm1_crash.etm[0] = *(const volatile uint32_t *)(uintptr_t)u;
+            fm1_crash.etm[3] = 0x53544B54u;
+        }
+    }
     /* (FASE 1 2026-12-23) THE RESET THAT STARTED THIS RUN, IN THE MINIMAL SET. It used to be written by the tail,
      * which is XIP: a capture whose tail never ran (flash off, a second fault) left the previous run's reset cause
      * in the word, and the page printed it as this incident's. It is one load and one store of RAM, captured here,
@@ -311,7 +330,7 @@ static void fm1_fault_tail(uint32_t *f)
     fm1_crash.icfg = fm1_dbg_pack();       /* (FASE 9) packed diag: engine, core1, wdt, audio */
     fm1_crash.uptime_ms = *(volatile uint32_t *)0x10804u / 24000u;   /* TIMER4 since boot */
     for (i = 0; i < 4u; i++)
-        fm1_crash.etm[i] = FM1_ETM_PC(i);
+        fm1_crash.etm[i] = FM1_ETM_PC(i);   /* the real trace replaces the RAM block's stack words and its sentinel */
     /* (FASE 2, BUG 113, 2026-12-20) THE TRACE WHEN THE UNIT KEEPS NONE. The four etm words come from the debug
      * unit's branch trace; the record of the crash being chased had pc outside the image and rets inside graph_h,
      * and nothing to say which frame came next, so the chain could not be rebuilt. The interrupted stack still

@@ -75,6 +75,13 @@ int main(void)
     c.nested = FM1_CR_FULL | FM1_CR_INFLASH;
     check("FULL plus a mark still reads FULL", cr_full(&c) == 1u);
 
+    /* the RAM block now leaves the interrupted stack's word in etm[0] with a sentinel in etm[3]: a PART record is
+     * self-describing, and a reader can tell "the stack had this" from "the run before had this" */
+    c.etm[0] = 0x020591C0u;                       /* a return address that WAS a plausible link */
+    c.etm[1] = c.etm[2] = 0u;
+    c.etm[3] = 0x53544B54u;                       /* "STKT" */
+    check("a PART record marks its stack words so they are not read as a trace", c.etm[3] == 0x53544B54u);
+    check("and the word it carries is the one a bad return would have used", cr_pc_flagged(c.etm[0]) == 0);
     /* the core the RAM block now stores is the exception's own, before any call */
     c.core = 1u;
     check("the core the RAM block stores is read by the page", cr_core(&c) == 1u);
