@@ -211,6 +211,41 @@ static uint32_t cr_stop_class(const fm1_crash_t *c)
     /* the tick died with the loop (0..999 ticks): nothing on core 0 ran, so core 1's beat is the only witness left */
     return c->dbg ? (uint32_t)CR_STOP_CORE1_ONLY : (uint32_t)CR_STOP_CPU_GONE;
 }
+/* (FASE 4/4 2026-12-28) THE FAMILY THE v3.6.0 CAPTURE LEFT OPEN: A MASK LEFT ON, OR A CHIP THAT STOPPED.
+ *
+ * The two look the same on the page today, and the tick cannot tell them apart: with interrupts masked TIMER5 does not
+ * run either, so `emu` stays under the 100 ms line exactly as it does when the core stops taking anything. What CAN tell
+ * them apart is an independent witness per core:
+ *
+ *   marks `/IRQ`  (fm1_cr_marks, raised by the boot from the interrupt depth the dead run left in .noinit): the mask was
+ *                 on at the stop. It is the direct answer and it does not depend on any clock.
+ *   emu (10 kHz)  >= CR_HANG_CLOCK_ALIVE (100 ms): the tick outlived the loop, so interrupts were being taken and the
+ *                 loop is what stopped. Under that line nothing on core 0 ran.
+ *   dbg           core 1's pass count: core 1 does not take core 0's mask and does not read core 0's clocks, so a beat
+ *                 that moved while the tick did not proves the silicon was alive and core 0 was not.
+ *
+ * The four answers, and the one thing none of them is: a zero `dbg` on a build before v3.6.5 proves nothing, because
+ * `.bss` zeroed it before the boot could read it (the v3.6.0 capture's DBG 00000000 is that defect, not a stopped core). */
+#define CR_FAM_UNKNOWN 0u
+#define CR_FAM_MASK    1u      /* the mask was on: no clock, no audio, and core 1 may still have moved */
+#define CR_FAM_CHIP    2u      /* the tick died and core 1's beat did too: the chip stopped */
+
+/* (FASE 4/4 2026-12-28) the mark, then the class. The mask first, because it explains a dead tick on its own; then the
+ * witnesses decide which side of the 100 ms line the run died on. */
+static uint32_t cr_family(const fm1_crash_t *c)
+{
+    if (c->magic != FM1_CRASH_MAGIC)
+        return (uint32_t)CR_FAM_UNKNOWN;
+    if (c->nested & FM1_CR_IROFF)              /* the boot raised it from the depth the dead run left */
+        return (uint32_t)CR_FAM_MASK;
+    if (c->vec != 0xFFFFFFFFu)
+        return (uint32_t)CR_FAM_UNKNOWN;       /* a fault is a vector, not a hang of this family */
+    /* no mark: the tick died under the 100 ms line with core 1's beat also still. Both witnesses dead */
+    if (c->emu < CR_HANG_CLOCK_ALIVE && !c->dbg)
+        return (uint32_t)CR_FAM_CHIP;
+    return (uint32_t)CR_FAM_UNKNOWN;           /* the loop stopped or core 0 did, with the silicon alive */
+}
+
 /* A hang whose predecessor left a vector did not come from nothing: the run before it died taking a fault, and its PC
  * is fm1_cr_prev[1]. `early` carries that predecessor's VEC in a hang record (main.c packs it before the memset), so
  * the test is one field and no state. */
