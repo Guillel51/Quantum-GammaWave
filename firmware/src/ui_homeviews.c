@@ -35,11 +35,12 @@
  * for nothing on pass 1, and the knobs' rows were walked for nothing on pass 0. A draw wholly outside the window
  * paints no pixel, so skipping it cannot change the screen: the golden hashes of tests/ui_baseline are the guard,
  * and this is only a question of work per forced repaint. */
-static int hv_vis(int32_t y, int32_t h)
-{
-    int32_t top = -cv_oy, bot = top + (int32_t)cv_h;
-    return y < bot && y + h > top;
-}
+/* (FASE 5/8) THE WINDOW AS A MACRO AND ONE BYTE, NOT A CALL: the first attempt was a function and it cost 156 B
+ * over `graph`'s cap (120 220 / 120 064) -- ten call sites, each setting up two args and a frame. The body is only
+ * ever painted in two passes with a fixed split (HV_PASS0_H), so which pass is being drawn is one byte set by
+ * graph_home_view, and the test is a load and a compare on constants. */
+static uint8_t hv_pass;
+#define hv_vis(y, h) (hv_pass ? ((y) + (h) > HV_PASS0_H + HV_BODY_Y0) : ((y) < HV_PASS0_H + HV_BODY_Y0))
 
 /* append to a line that is being built (libc.c has str_cpy, not a cat) */
 static void hv_cat(char *b, const char *s, uint32_t sz)
@@ -645,6 +646,7 @@ static __attribute__((noinline)) void graph_home_view(uint16_t c)
      * The panel now runs 20..203 in two windows: the first is the full canvas, the second the 60 rows under it. */
     for (uint32_t pass = 0; pass < 2u; pass++) {
         int32_t top = HV_BODY_Y0 + (pass ? HV_PASS0_H : 0);
+        hv_pass = (uint8_t)pass;                        /* (FASE 5/8) which rows this pass can paint: hv_vis */
         cv_begin(240, pass ? HV_BODY_H - HV_PASS0_H : HV_PASS0_H, T_BG);
         cv_oy = -top;
         cv_bg = T_SURF;
