@@ -459,6 +459,10 @@ static void fm1_main(void)
             fm1_crash_log_add(h);                           /* its own record: no copy, just the ordinal */
         }
     }
+    /* (FASE 2/4 2026-12-27) CORE 1'S BEAT IS A WORD TO KEEP NOW, AND THIS IS WHERE THE NEW RUN TAKES IT OVER. The
+     * record block above has already read the value the dead run left (audio.c moved the counter to .noinit for
+     * exactly that); from here it counts this run, so a console that prints it is not printing the last crash's. */
+    fm1_c1_beat = 0;
     fm1_input_init();
     /* (v3.5.43) THE RECORD'S FLAGS AS ONE TEXT, BUILT WHERE THERE IS ROOM. The red page composed this with a nested
      * ternary and five constants of its own; adding the interrupted SP's class (SP^ and SP!) put `graph (the pages)`

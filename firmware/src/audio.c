@@ -38,8 +38,14 @@ struct felucca_dbg {
 /* (FASE 7/7 2026-12-27) WHETHER CORE 1 WAS STILL ALIVE WHEN THE LOOP STOPPED. fm1_c1_main spins on the mailbox and
  * bumps this once per pass; a hang record that carries the same value the next boot's record read means core 1 had
  * not moved either (it is parked, or it faulted), while a value that keeps changing while core 0 is dead means the
- * mailbox loop survived. It lives in .bss, not .noinit: it is a live liveness counter, not a word to keep. */
-volatile uint32_t fm1_c1_beat;
+ * mailbox loop survived.
+ * (FASE 2/4 2026-12-27) IT WAS IN `.bss`, AND THAT MADE THE WITNESS A ZERO BY CONSTRUCTION. This file argued "a live
+ * liveness counter, not a word to keep", but the only reader is the boot that writes a hang record, and that boot has
+ * already zeroed `.bss` -- crt0's clear runs before main.c reads it. Every hang record therefore carried `DBG` 00000000
+ * whether core 1 had been spinning or had been parked, which is the one question the field exists for; the unit's
+ * capture of v3.6.0 shows it. Four bytes of .noinit (44 free after this), one store per pass where it already was, and
+ * the boot clears it after the record block so the rest of the run reads its own count. */
+volatile uint32_t fm1_c1_beat __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
 static uint32_t audio_cpu_rem;                         /* keep the fractional IIR step: no low-load bias */

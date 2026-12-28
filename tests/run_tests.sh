@@ -831,6 +831,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     # The firmware was reverted rather than shipping over a cap; the numbers and the next cut are in docs §15.
     run "CRASH STABILITY: nested fault keeps the first record, packed diagnostics, whole user-stack paint, watchdog record" \
         python3 tests/crash_stability_test.py
+    run "WATCHDOG MARKS: core 1 beat survives the .bss clear, and the mask carries its own /IRQ witness" \
+        python3 tests/watchdog_marks_test.py
     # (FASE 2/6 2026-12-26) THE INTERRUPT RULES NO HOST BINARY CAN RUN: TIMER5 above ALNK0 (the key scan nests into the
     # render), fm1_irq_attach writing one nibble, and the one mask counter -- volatile, saturating, updated behind cli
     # and pinned at 255 by the fault handler. Read as text, like crash_stability_test.py reads main.c.
@@ -922,6 +924,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "PROJ CACHE SIM: reads per session, pinned slot, dirty slot never lost" "$OUT/proj_cache"
     # (FASE 1/10 2026-12-27) THE STOP CLASS, FROM THE FIRMWARE'S OWN RULE: the four answers, the 64-half threshold,
     # the wraparound of the halves counter, NOT DETERMINED for a record without witnesses and AFTER FAULT.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/hang_capture" tests/hang_capture_test.c -lm
+    run "watchdog record: the unit's v3.6.0 capture, the 14-tick clock and the class it names" "$OUT/hang_capture"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_part" tests/crash_part_test.c -lm
     run "crash record: the unit's PART capture of v3.6.0, and the marks a PART record can now carry" "$OUT/crash_part"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class" tests/diag_class_test.c -lm

@@ -190,14 +190,25 @@ static int cr_hang_audio_kept(uint32_t loop_halves, uint32_t reset_halves)
  * A record whose vector is not the hang's 0xFFFFFFFF is not a hang and gets NONE: the fault path has its own report. */
 enum { CR_STOP_NONE, CR_STOP_CPU_GONE, CR_STOP_LOOP_SPIN, CR_STOP_AUDIO_DEAD, CR_STOP_CORE1_ONLY, CR_STOP_UNKNOWN };
 #define CR_STOP_CLASSES 6u
+/* (FASE 2/4 2026-12-27) A TICK THAT RAN FOR 1.4 ms IS NOT A TICK THAT OUTLIVED THE LOOP, AND THIS RULE READ IT AS ONE.
+ * `emu` is how many TIMER5 ticks ran after the loop's last heartbeat. The rule used `emu != 0` for "the clock is still
+ * alive", which is true only if the clock ran on for the whole 8 s the watchdog gives it (80 000 ticks). The unit's
+ * capture of v3.6.0 carries emu = 0x0E: fourteen ticks, 1.4 ms, and the rule answered LOOP SPIN -- "the tick kept
+ * running inside the same iteration" -- for a run where the clock died with the loop. The threshold is the point where
+ * the two readings stop overlapping: past 100 ms of ticks the clock really outlived the loop (a spin, an ISR that
+ * never returned, an audio path that died first); before it, the clock and the loop stopped together and what is left
+ * to say who survived is core 1's beat. 1 000 ticks is 10 000x the capture's 14 and 1/80 of the watchdog's window, so
+ * neither reading is near the line. */
+#define CR_HANG_CLOCK_ALIVE 1000u   /* 100 ms at the 10 kHz tick */
 static uint32_t cr_stop_class(const fm1_crash_t *c)
 {
     if (c->vec != 0xFFFFFFFFu)
         return (uint32_t)CR_STOP_NONE;
     if (!c->emu && !c->dbg)
         return (uint32_t)CR_STOP_UNKNOWN;      /* the witnesses were never written: not a class a zero may name */
-    if (c->emu)
+    if (c->emu >= CR_HANG_CLOCK_ALIVE)         /* the tick outlived the loop: the loop is what stopped */
         return cr_hang_audio_kept(c->etm[1], c->etm[2]) ? (uint32_t)CR_STOP_AUDIO_DEAD : (uint32_t)CR_STOP_LOOP_SPIN;
+    /* the tick died with the loop (0..999 ticks): nothing on core 0 ran, so core 1's beat is the only witness left */
     return c->dbg ? (uint32_t)CR_STOP_CORE1_ONLY : (uint32_t)CR_STOP_CPU_GONE;
 }
 /* A hang whose predecessor left a vector did not come from nothing: the run before it died taking a fault, and its PC

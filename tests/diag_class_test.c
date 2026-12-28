@@ -57,9 +57,9 @@ int main(void)
     fm1_crash_t c;
 
     /* the four classes */
-    c = hang(120u, 7u, 1000u, 1000u + 300u);
+    c = hang(80000u, 7u, 1000u, 1000u + 300u);
     eq_u("tick alive, audio moved: AUDIO DEAD", cr_stop_class(&c), CR_STOP_AUDIO_DEAD);
-    c = hang(120u, 7u, 1000u, 1000u + 3u);
+    c = hang(80000u, 7u, 1000u, 1000u + 3u);
     eq_u("tick alive, audio did not move: LOOP SPIN", cr_stop_class(&c), CR_STOP_LOOP_SPIN);
     c = hang(0u, 9u, 1000u, 1000u);
     eq_u("no tick, core 1 beat: CORE 1 ONLY", cr_stop_class(&c), CR_STOP_CORE1_ONLY);
@@ -67,25 +67,36 @@ int main(void)
     eq_u("no tick, no beat: NOT DETERMINED (never written)", cr_stop_class(&c), CR_STOP_UNKNOWN);
 
     /* the threshold: 63 halves is the block in flight, 64 is audio that outlived the loop */
-    c = hang(5u, 1u, 1000u, 1000u + 63u);
+    c = hang(80000u, 1u, 1000u, 1000u + 63u);
     eq_u("63 halves: LOOP SPIN", cr_stop_class(&c), CR_STOP_LOOP_SPIN);
-    c = hang(5u, 1u, 1000u, 1000u + 64u);
+    c = hang(80000u, 1u, 1000u, 1000u + 64u);
     eq_u("64 halves: AUDIO DEAD", cr_stop_class(&c), CR_STOP_AUDIO_DEAD);
 
     /* wraparound: the halves counter rolled between the heartbeat and the reset */
-    c = hang(5u, 1u, 0xFFFFFFF0u, 0x00000040u);
+    c = hang(80000u, 1u, 0xFFFFFFF0u, 0x00000040u);
     eq_u("halves wrapped: 80 halves after", cr_hang_audio_after(c.etm[1], c.etm[2]), 80u);
     eq_u("halves wrapped: AUDIO DEAD", cr_stop_class(&c), CR_STOP_AUDIO_DEAD);
-    c = hang(5u, 1u, 0xFFFFFFFEu, 0x00000001u);
+    c = hang(80000u, 1u, 0xFFFFFFFEu, 0x00000001u);
     eq_u("halves wrapped by 3: LOOP SPIN", cr_stop_class(&c), CR_STOP_LOOP_SPIN);
 
+    /* (FASE 2/4 2026-12-27) THE THRESHOLD THAT THE UNIT'S v3.6.0 CAPTURE FORCED. `emu` is TIMER5 ticks after the
+     * loop's last heartbeat, so "the tick is alive" means it ran on for the watchdog's 8 s (80 000 ticks), not that it
+     * managed a few: the capture carries 14 (1.4 ms) and the old rule called that LOOP SPIN. Under 100 ms the clock died
+     * with the loop and only core 1's beat can say what survived. */
+    c = hang(14u, 0u, 1000u, 1000u);                  /* the unit's own record */
+    eq_u("14 ticks (the v3.6.0 capture): CPU GONE", cr_stop_class(&c), CR_STOP_CPU_GONE);
+    c = hang(999u, 4u, 1000u, 1000u);
+    eq_u("999 ticks with core 1 alive: CORE 1 ONLY", cr_stop_class(&c), CR_STOP_CORE1_ONLY);
+    c = hang(1000u, 0u, 1000u, 1000u);
+    eq_u("1000 ticks: the tick outlived the loop", cr_stop_class(&c), CR_STOP_LOOP_SPIN);
+
     /* a fault record is not a hang */
-    c = hang(120u, 7u, 1000u, 1300u);
+    c = hang(80000u, 7u, 1000u, 1300u);
     c.vec = 1u;
     eq_u("a fault record gets NONE", cr_stop_class(&c), CR_STOP_NONE);
 
     /* AFTER FAULT: the predecessor left a vector (early carries it in a hang) */
-    c = hang(120u, 7u, 1000u, 1300u);
+    c = hang(80000u, 7u, 1000u, 1300u);
     c.early = 0u;
     eq_u("clean predecessor: not after a fault", (uint32_t)cr_stop_after_fault(&c), 0u);
     c.early = 1u;

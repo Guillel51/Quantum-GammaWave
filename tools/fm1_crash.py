@@ -160,6 +160,9 @@ def explain(rec):
             "stop, not a slow block" % (after, CR_HANG_AUDIO_TOGETHER))
 
 
+CR_HANG_CLOCK_ALIVE = 1000  # (FASE 2/4) TIMER5 ticks (100 ms) past which the tick outlived the loop
+
+
 def stop_class(rec):
     """(name, detail) from the FASE 4/7 words: TIMER5 ticks after the loop, core 1's own beat, previous vec.
 
@@ -174,10 +177,14 @@ def stop_class(rec):
     after = (rec["etm"][2] - rec["etm"][1]) & 0xFFFFFFFF
     if t5_after == 0 and c1 == 0:
         return ("STOP CLASS: NOT DETERMINED", "emu and dbg are 0: a record from before the phase-4 instrumentation")
-    if t5_after:
+    # (FASE 2/4 2026-12-27) A FEW TICKS ARE NOT A CLOCK THAT OUTLIVED THE LOOP. The unit's capture of v3.6.0 carries
+    # emu = 14 (1.4 ms) and this rule used to answer LOOP SPIN for it, which claims the 10 kHz tick kept running inside
+    # the loop for the 8 s the watchdog gives it. Past 100 ms of ticks it did outlive the loop; under that, the clock
+    # stopped with the loop and core 1's beat is the only witness left. Same number as crash_info.h.
+    if t5_after >= CR_HANG_CLOCK_ALIVE:
         name = "AUDIO DEAD, TICK AND LOOP ALIVE" if after >= CR_HANG_AUDIO_TOGETHER else "LOOP SPIN (tick alive)"
     else:
-        name = "CORE 1 ONLY (core 0 gone)" if c1 else "CPU GONE (no tick, no core 1)"
+        name = "CORE 1 ONLY (core 0 gone)" if c1 else "CPU GONE (tick died with the loop, no core 1)"
     detail = "%d TIMER5 ticks after the loop's last iteration; core 1 beat %d" % (t5_after, c1)
     if rec.get("early") == 1:
         name += " / AFTER A CPU EXCEPTION"
