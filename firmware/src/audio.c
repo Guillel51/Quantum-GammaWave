@@ -34,14 +34,6 @@ struct felucca_dbg {
      * loop). One store per frame, one word of .noinit. */
     uint32_t loop_t5;                          /* felucca_dbg.timer_irqs as the loop last saw it */
     uint32_t prev_in_audio;                    /* the only field cleared early, so the one an extra copy needs */
-    /* (FASE 4/10 2026-12-28) THE UNDERRUN THAT LASTS. `late` counts halves the DMA had already left behind, but a
-     * total cannot say whether they were scattered (a load spike every few seconds) or a run (the stream fell behind
-     * and stayed behind, which is the one the ear hears as a broken beat). This is the longest run of consecutive
-     * late halves in the run. IT STANDS LAST ON PURPOSE: a field added before any of the others moves every one after
-     * it, and the pages that read `prev_in_audio` (ui) grew 26 B from that alone on the first attempt -- over their
-     * cap -- for a word nobody had moved. Its own stores are in `.ram_text` (fm1_audio_late_mark), so no module pays
-     * for the counting. Read with `fm1t memr` / the console next to `late`. */
-    uint32_t late_max;
 } felucca_dbg __attribute__((section(".noinit")));
 /* (FASE 7/7 2026-12-27) WHETHER CORE 1 WAS STILL ALIVE WHEN THE LOOP STOPPED. fm1_c1_main spins on the mailbox and
  * bumps this once per pass; a hang record that carries the same value the next boot's record read means core 1 had
@@ -66,23 +58,6 @@ volatile uint8_t fm1_irq_depth __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
 static uint32_t audio_cpu_rem;                         /* keep the fractional IIR step: no low-load bias */
-/* (FASE 4/10 2026-12-28) THE RUN OF LATE HALVES, KEPT IN RAM CODE SO NO MODULE PAYS FOR IT. `late` is a total; the
- * question an underrun asks is whether it came in one run. audio.c belongs to `core + unattributed`, which has 26 B
- * free -- less than this compare and two stores -- so the counter lives in `.ram_text`, the window whose code is
- * copied to RAM at boot and belongs to no module's XIP (the same place fm1_cr_marks_boot uses). It touches .bss and
- * .noinit only and makes no call, which is the rule the build enforces on that window. The ISR does not grow: the
- * call replaces nothing, it is added once per rendered half inside audio_diag, which already runs out of line. */
-static uint32_t audio_late_seen, audio_late_run;
-void __attribute__((section(".ram_text"), noinline, used)) fm1_audio_late_mark(uint32_t late)
-{
-    if (late != audio_late_seen) {                        /* one more half was left behind */
-        audio_late_seen = late;
-        if (++audio_late_run > felucca_dbg.late_max)
-            felucca_dbg.late_max = audio_late_run;
-    } else {
-        audio_late_run = 0;                               /* this half made it: the run is over */
-    }
-}
 static uint32_t audio_last_half = 2u, audio_lost;     /* (1.2.1-GW, JIANT 0.8.9) halves never rendered: a render past
                                                          * two halves (console) */
 #define SCOPE_N 256u
@@ -317,7 +292,6 @@ static __attribute__((noinline)) void audio_diag(uint32_t us, uint32_t cpu_q8)
     if (us)
         load_diag.valid = 1u;                       /* (3.0) there is a measurement to show */
     load_diag.late = felucca_dbg.late;
-    fm1_audio_late_mark(felucca_dbg.late);                /* (FASE 4/10) the longest run of consecutive late halves */
     load_diag.shed = shed_count;
     felucca_dbg.halves++;
     felucca_dbg.last_us = us;

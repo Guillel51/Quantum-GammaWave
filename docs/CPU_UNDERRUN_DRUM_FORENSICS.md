@@ -59,28 +59,37 @@ sonando, el módulo se ejecuta con `gap = 0`. Se probó con UBSan: **no hay divi
 **No se encontró un defecto de audio demostrable en DRUM.** El coste está en presupuesto y el render es idéntico
 en cada corrida (los tests comparan propiedades y los demos se regeneran).
 
-## 5. Instrumentación añadida: el underrun que dura
+## 5. El contador de racha: escrito, medido y **retirado** por los topes
 
-`felucca_dbg.late` es un **total**: no distingue una mitad perdida cada tanto (un pico de carga) de una corriente
-que se quedó atrás y siguió atrás, que es la que se oye como un ritmo roto. Se agregó el **máximo de mitades
-tardías consecutivas**:
+Se agregó `felucca_dbg.late_max` (máximo de mitades tardías consecutivas) y `fm1_audio_late_mark()` en `.ram_text`,
+justamente para no cobrarle bytes a ningún módulo: `audio.c` vive en `core + unattributed` (+26 B) y la función no
+llama a nadie. El `target build` de `cc3be06e` dijo otra cosa, con las cifras:
 
-- `felucca_dbg.late_max` (4 B de `.noinit`, quedan 40).
-- `fm1_audio_late_mark()`, en `.ram_text` (código copiado a RAM, no pertenece al XIP de ningún módulo: `core +
-  unattributed` tiene 26 B libres y esto no le cuesta nada). No llama a nadie y solo toca `.bss`/`.noinit`.
-- La llama `audio_diag`, que ya corre fuera del ISR una vez por mitad renderizada. El cuerpo del ISR no crece.
+```
+FAIL  modulo core + unattributed    xip  47372, cap  47360: por encima de su tope
+FAIL  modulo graph (the pages)      xip 120084, cap 120064: por encima de su tope
+```
 
-Coste: 2 stores y un compare por mitad; 8 B de `.bss`; 4 B de `.noinit`; 0 B de cualquier módulo.
-Lectura: junto a `late`, por consola o `fm1t memr`.
+38 B en `core` y 26 B en `graph` por un campo de 4 B y una función que no debe costar XIP. Se probó a mover el
+campo al final de la estructura (para no desplazar a los demás): **los números no se movieron ni un byte**. La
+atribución por módulo del mapa cobra el símbolo nuevo y el desplazamiento de los siguientes a archivos que no lo
+pidieron, y ese es un problema de la herramienta, no del cambio.
+
+Como la fase no compra un contador con dos topes, **el cambio de firmware se retiró** y la release de v3.6.11 no se
+publicó. Lo que queda es el diagnóstico y un pendiente con nombre: hacer que la atribución por módulo no cobre a
+`graph` ni a `core` un símbolo de `.ram_text`, y entonces el contador entra sin mover ningún cap.
+
+Mientras tanto las cifras que el dueño necesita ya existen en el firmware publicado: `felucca_dbg.late` (total),
+`felucca_dbg.max_us` (peor bloque, en µs) y `felucca_dbg.halves` (mitades renderizadas). La racha es lo único que
+falta.
 
 ## 6. Tests
 
 | test | qué comprueba | clase |
 |---|---|---|
-| `tests/audio_test.c` (caso nuevo) | el máximo de tardías consecutivas: 0 sin tardías, 4 seguidas, una sola no lo sube, 5 seguidas sí | HOST, UBSan |
 | `tests/drumx_test.c` (caso nuevo) | CLASSIC sonando + kit a CLAP: sin re-golpe, salida acotada, `gap` 0 | HOST, UBSan |
 
-Corridos en este equipo: `audio_test: all passed` (con el caso nuevo) y `drumx: all checks ok`.
+Corridos en este equipo: `drumx: all checks ok` (con su caso nuevo). El caso del contador de racha viajó con el cambio retirado y no está en el árbol.
 
 ## 7. Limitaciones, y lo que falta para cerrar el problema del dueño
 
