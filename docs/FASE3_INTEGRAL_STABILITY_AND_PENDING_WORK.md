@@ -153,6 +153,23 @@ destino).
 | `.c1_text` | **164 B**, sin cambio |
 | `.boot_blob` empaquetado | **2 582 B** (de 4 480 B sin empaquetar: 1 898 B de ahorro) |
 
+**Lo medido en el ELF AC791N de `29097e1d` (v3.6.7, pintado por core 0), artefacto `resources-29097e1d`:**
+
+| medida | v3.6.5 | v3.6.6 (testigo) | v3.6.7 (testigo + pintado) |
+|---|---|---|---|
+| `core + unattributed` | 60 700 / 60 700 (al cap, 0 libres) | 60 710 / 60 700 (+10) | **60 774 / 60 700 (+74)** |
+| `usb + midi` (consola) | 4 142 / 4 204 | 4 142 | **4 142** (sin cambio: la línea `c1stack` entra en el hueco) |
+| XIP libre | 3 762 | 3 378 | **3 362** (piso 2 304) |
+| `.noinit` libre | 44 | 43 | 43 |
+| `.c1_text` | 164 | 164 | 164 |
+| `.boot_blob` empaquetado | 2 632 | 2 582 | 2 582 |
+
+El pintado costó **64 B** en `core + unattributed` y la consola **0 B**. El límite de ese módulo es duro
+(`margin_gate.py` falla si un módulo pasa su cap, con o sin `--allow-growth`), y **antes de esta fase el módulo ya
+estaba exactamente en su cap (60 700/60 700)**: cualquier byte nuevo lo pasa. Eso es la pared real de la entrega: no
+es el bloque de arranque (que no se movió: `.c1_text` 164 B y `.boot_blob` 2 582 B en las dos versiones), es el cap
+del módulo que arranca el core.
+
 Ese +10 B es la pared real de esta entrega: el cap de `core + unattributed` es duro (`margin_gate.py` falla si un
 módulo lo pasa, con o sin `--allow-growth`), así que el pintado **no puede entrar en ese módulo** hasta liberar bytes
 ahí, y mover cualquier cosa fuera cuesta la llamada. Los 3 378 B de XIP libre y los 384 B de diferencia contra v3.6.5
