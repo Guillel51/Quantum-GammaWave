@@ -73,6 +73,19 @@ DEF_CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)[^;{}]{0,80}?\{", re.S)
 DEF_ONE = "(?m)^[^;{}\\n]{0,90}?(?<![A-Za-z0-9_])%s\\s*\\([^;{}]*\\)[^;{}]{0,80}?\\{"
 # what may stand on the line before a definition's name: a return type, its stars and its qualifiers, nothing else
 TYPE_ONLY = re.compile(r"[A-Za-z_][\w \t*]*$")
+# (FASE 1/6 2026-12-28) A MACRO WAS EATING DEFINITIONS. The strict pass walked DEF_CALL over the whole file, and
+# DEF_CALL may skip up to 80 non-brace characters to find the body's `{`: from a `#define LOFI(...) ...` (a name
+# the symbol table does not have, so the match was skipped) it ran across the next function's signature and its
+# `{`, consuming it. `finditer` then resumed AFTER that body, so `lofi_float` was never offered as a candidate and
+# fell to "core + unattributed": measured on the ELF of 9c6f08ed, 121 of 1 586 functions and 13 268 B of seq,
+# engine and UI code were charged to the core bucket that way. This pattern is anchored at a line start, so a
+# match can only begin where a definition can, and nothing before it can swallow it.
+# Two shapes, both bounded to the lines the definition occupies: a signature and its `{` on one line, and a
+# signature whose `{` starts the next one. Nothing here may cross a line inside the parameter list, because that is
+# exactly how the loose pattern swallowed the next function (a `(` on one line, the `)` of the NEXT definition and
+# its body `{` further down). A signature that wraps over several lines falls back to the loose pass.
+DEF_LINE = re.compile(r"(?m)^[^;{}\n]{0,90}(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*\([^;{}\n]*\)[^;{}\n]{0,40}?\{")
+DEF_LINE_NL = re.compile(r"(?m)^[^;{}\n]{0,90}(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*\([^;{}\n]*\)[ \t]*\r?\n[ \t]*\{")
 MODULES = [("engines", ("eng_",)), ("voice + mod", ("voice.c", "mod.c", "drumx_voice.c")),
            ("fx + slicer", ("fx.c", "slicer.c", "click.c", "pfx.c")),
            ("graph + sequencer", ("seq.c", "seq_grid.c", "song_chain.c", "song_play.c", "motion.c", "fugue.c", "gen")),
@@ -172,6 +185,17 @@ def _owner_map(names):
     # them, and the fx + slicer cap failed by 124 B for code it does not define.)
     owner, loose = {}, {}
     for fname, body in text.items():
+        # line-anchored first: this is the pass that cannot be swallowed by a macro (see DEF_LINE)
+        for rx in (DEF_LINE, DEF_LINE_NL):
+            for m in rx.finditer(body):
+                name = m.group(1)
+                if name not in names:
+                    continue
+                head = body[body.rfind("\n", 0, m.start()) + 1:m.start()]
+                if TYPE_ONLY.match(head):
+                    owner.setdefault(name, fname)
+                else:
+                    loose.setdefault(name, fname)
         for m in DEF_CALL.finditer(body):
             name = m.group(1)
             if name not in names:
@@ -183,6 +207,17 @@ def _owner_map(names):
                 loose.setdefault(name, fname)
     for name, fname in loose.items():
         owner.setdefault(name, fname)
+    # (FASE 1/6 2026-12-28) WHAT IS STILL UNOWNED GETS ONE SEARCH OF ITS OWN. A signature that wraps over several
+    # lines (drumx_voice.c's dx_run_sn, 2 044 B) has no single line to anchor on, so both passes above miss it. For
+    # the names left over -- under a hundred -- the pattern is built for that one name with a parameter list that may
+    # span lines, and the answer is taken only when exactly one file defines it: an ambiguous name stays unattributed
+    # and is reported as such, never charged to whichever file sorted first.
+    for name in sorted(names - set(owner)):
+        rx = re.compile(r"(?m)^[^;{}\n]{0,90}(?<![A-Za-z0-9_])" + re.escape(name) +
+                        r"\s*\([^;{}]*\)[^;{}]{0,80}?\{")
+        hits = [f for f, b in text.items() if rx.search(b)]
+        if len(hits) == 1:
+            owner[name] = hits[0]
     return owner
 
 

@@ -194,3 +194,18 @@ Eso deja dos caminos, y ninguno se tomó sin decisión del propietario porque ca
 
 Ninguna de las dos se hizo en esta fase: la primera cambia un presupuesto que el propietario pidió no tocar, y la
 segunda no cabe en una sesión con la evidencia disponible.
+
+### Decisión tomada (2026-12-28, el propietario eligió la opción 1)
+
+Se corrigió el medidor y se re-basaron los diez topes desde una sola medida, la del ELF de `9c6f08ed`:
+
+- `tools/budget.py`: tres pasadas (`DEF_LINE`, `DEF_LINE_NL` y una búsqueda anclada por nombre para las firmas que
+  ocupan varias líneas). De 121 funciones sin dueño se pasa a las que de verdad no se pueden atribuir con certeza.
+- `tests/module_budget.json`: cada tope es su valor medido redondeado a los 256 B siguientes (nunca más de 255 B por
+  encima de lo que gasta). `tests/margin_baseline.json`: los módulos, con la medida y el commit.
+- Verificado aquí sobre el ELF real: `tools/budget.py --gate` dice `ok -- every window keeps its expansion reserve and
+  every module its XIP cap` y `tools/margin_gate.py` (con los `--allow-growth` que usa la CI) dice **0 fallos**.
+  `tests/margin_gate_test.py` sigue verde contra las dos imágenes AC791N de muestra.
+- El XIP no se movió: imagen 580 964 / 584 306, 3 342 libres, piso 2 304. Lo que cambió es a quién se le cobra.
+
+Con eso el gate deja de estar rojo sin liberar un byte y sin cambiar el firmware, y la release v3.6.9 puede publicarse.

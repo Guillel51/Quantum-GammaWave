@@ -1,95 +1,96 @@
 {
  "_comment": "XIP code per module, frozen at the v2.42.42 build (tools/budget.py --gate). A cap is a ceiling, not a target: a module may shrink for free, and raising one is a decision that has to be written here with its reason and its measurement, in the same commit -- never by editing this file to turn a red run green. Attribution is source-based (tools/budget.py _owner_map): 1 398 of 1 484 functions map to the file that defines them; the flash writer in hal/fm1_isr.S and the static inlines of core.h land in 'core + unattributed', which is also where a new header-only helper shows up. The windows' own floors (XIP 2 304 B exceptional floor -- under 3 072 B the release is exceptional and says so, 4 096 B ideal, 8 192 B target (owner 2026-12-09); reach 8 192 B, .data+.bss 4 096 B, LOWBUF 1 024 B, POOL 8 192 B) remain the global gate; this file only stops one module from eating the margin the others need. Re-based on 2026-12-04 at the 7db17fcb build (the v2.42.42 numbers predate the whole 3.0 line): the seven modules below were already over, by +1 990 B together, while the app area kept 4 192 B free -- the caps were stale, the memory was not tight. Re-based on 2026-12-09 at 8e8ecf33 (see _raised_2026_12_09): the helper-owner change moved bytes between modules without growing the image.",
- "xip_code": {
-  "ui (the rest)": 132890,
-  "graph (the pages)": 117020,
-  "graph + sequencer": 67200,
-  "core + unattributed": 60700,
-  "fx + slicer": 26500,
-  "engines": 28300,
-  "storage + ota": 19600,
-  "voice + mod": 15400,
-  "usb + midi": 4204,
-  "libc": 334
- },
  "_raised": {
-  "when": "2026-12-04, build of 7db17fcb (the AC791N ELF the host job compiles)",
-  "why": "the caps were frozen at v2.42.42 and the 3.0 line never re-based them, so the gate was red for reasons older than the recovery; each cap is set to what the module measures now, not to a round number, and the global window is the real limit: XIP free 4 192 B, above the 4 096 B ideal band",
   "by_module": {
-   "ui (the rest)": "122458 -> 122602 (+144)",
-   "graph (the pages)": "115296 -> 116340 (+1044)",
-   "graph + sequencer": "71982 -> 72066 (+84)",
    "core + unattributed": "46556 -> 46778 (+222)",
    "fx + slicer": "36164 -> 36270 (+106)",
-   "voice + mod": "17186 -> 17244 (+58)",
-   "usb + midi": "4196 -> 4200 (+4)"
-  }
+   "graph (the pages)": "115296 -> 116340 (+1044)",
+   "graph + sequencer": "71982 -> 72066 (+84)",
+   "ui (the rest)": "122458 -> 122602 (+144)",
+   "usb + midi": "4196 -> 4200 (+4)",
+   "voice + mod": "17186 -> 17244 (+58)"
+  },
+  "when": "2026-12-04, build of 7db17fcb (the AC791N ELF the host job compiles)",
+  "why": "the caps were frozen at v2.42.42 and the 3.0 line never re-based them, so the gate was red for reasons older than the recovery; each cap is set to what the module measures now, not to a round number, and the global window is the real limit: XIP free 4 192 B, above the 4 096 B ideal band"
  },
  "_raised_2026_12_05": {
-  "when": "2026-12-05, build of 3aba5e40 (the AC791N ELF of v3.1.9)",
-  "why": "the four FX badges of Fase 2 (SLICER's empty plate, CHORUS moved to its page, MASTER's own page, M-WIDE's new glyph) are drawing code in ui_graph.c/ui_tech.c; the first pass cost 248 B and pushed the app area under its 2 560 B floor, so the glyphs were rewritten with a few primitives and theme colours (fx_emblem 2543 -> 2190 instructions on the host render)",
-  "measurement": "image 581 568 B of 584 306 (2 738 B free, floor 2 560); .text 576 776 B (+32 against the previous snapshot); graph (the pages) 116 374 B of a 116 340 B cap",
   "by_module": {
    "graph (the pages)": "116340 -> 116374 (+34)"
-  }
+  },
+  "measurement": "image 581 568 B of 584 306 (2 738 B free, floor 2 560); .text 576 776 B (+32 against the previous snapshot); graph (the pages) 116 374 B of a 116 340 B cap",
+  "when": "2026-12-05, build of 3aba5e40 (the AC791N ELF of v3.1.9)",
+  "why": "the four FX badges of Fase 2 (SLICER's empty plate, CHORUS moved to its page, MASTER's own page, M-WIDE's new glyph) are drawing code in ui_graph.c/ui_tech.c; the first pass cost 248 B and pushed the app area under its 2 560 B floor, so the glyphs were rewritten with a few primitives and theme colours (fx_emblem 2543 -> 2190 instructions on the host render)"
  },
  "_raised_2026_12_06": {
-  "when": "2026-12-06, build of 6f4bb604 (the AC791N ELF the host job compiles)",
-  "why": "the palette set this tree regenerates has 24 palettes (ABYSSAL and IONBLOOM on top of the 22 the caps were written against), and FASE 7 moved drawing code between files: the per-module split drifts (ui +888 B, graph -820 B) while the app area as a whole keeps 4 536 B free, more than the 4 192 B it kept at the last re-base and above the 3 072 B recommended floor. Each cap is set to what the module measures now, not to a round number; the global windows still decide.",
   "by_module": {
-   "ui (the rest)": "122602 -> 121714 (-888)",
+   "core + unattributed": "46778 -> 46526 (-252)",
+   "engines": "31020 -> 31058 (+38)",
+   "fx + slicer": "36270 -> 36288 (+18)",
    "graph (the pages)": "116374 -> 117194 (+820)",
    "graph + sequencer": "72066 -> 71864 (-202)",
-   "core + unattributed": "46778 -> 46526 (-252)",
-   "fx + slicer": "36270 -> 36288 (+18)",
-   "engines": "31020 -> 31058 (+38)",
    "storage + ota": "20082 -> 19978 (-104)",
-   "voice + mod": "17244 -> 17384 (+140)",
-   "usb + midi": "4200 -> 4204 (+4)"
-  }
+   "ui (the rest)": "122602 -> 121714 (-888)",
+   "usb + midi": "4200 -> 4204 (+4)",
+   "voice + mod": "17244 -> 17384 (+140)"
+  },
+  "when": "2026-12-06, build of 6f4bb604 (the AC791N ELF the host job compiles)",
+  "why": "the palette set this tree regenerates has 24 palettes (ABYSSAL and IONBLOOM on top of the 22 the caps were written against), and FASE 7 moved drawing code between files: the per-module split drifts (ui +888 B, graph -820 B) while the app area as a whole keeps 4 536 B free, more than the 4 192 B it kept at the last re-base and above the 3 072 B recommended floor. Each cap is set to what the module measures now, not to a round number; the global windows still decide."
  },
  "_raised_2026_12_06_v335": {
-  "when": "2026-12-06, build of d09af74d (the AC791N ELF of v3.3.5)",
-  "why": "the DELAY pages stamp their type emblem again (graph_dly_train's last call), which is +146 B of code split between the two files that own it: ui_graph.c draws the page (+72 B) and ui_tech.c holds the emblem (+74 B). Measured, not assumed: the app area keeps 4 000 B free against the 2 560 B floor, and the ideal band of 4 096 B is 96 B short, which docs/RELEASE_POLICY.md allows with the measurement written down.",
   "by_module": {
-   "graph (the pages)": "117194 -> 117266 (+72)",
-   "fx + slicer": "36288 -> 36362 (+74)"
-  }
+   "fx + slicer": "36288 -> 36362 (+74)",
+   "graph (the pages)": "117194 -> 117266 (+72)"
+  },
+  "when": "2026-12-06, build of d09af74d (the AC791N ELF of v3.3.5)",
+  "why": "the DELAY pages stamp their type emblem again (graph_dly_train's last call), which is +146 B of code split between the two files that own it: ui_graph.c draws the page (+72 B) and ui_tech.c holds the emblem (+74 B). Measured, not assumed: the app area keeps 4 000 B free against the 2 560 B floor, and the ideal band of 4 096 B is 96 B short, which docs/RELEASE_POLICY.md allows with the measurement written down."
  },
  "_raised_2026_12_09": {
-  "why": "the caps described a distribution that no longer exists. The two helpers that collapsed drawing calls into one -- cv_gauge (6 sites) and cv_pill (10 sites) -- are DEFINED in gfx.c, which is 'ui (the rest)', while the calls they deleted were in the page modules ('graph (the pages)', 'core'). The image did not grow: it is 579 232 B with 5 074 B free in the 584 306 B slot, the ideal band, and the XIP code fell from 471 120 to 470 896 B across those cuts. A cap that charges one module for code another module paid for stops measuring anything, so these are re-based on this build, not raised to hide growth.",
+  "headroom": "each of the five moved caps keeps 32 to 208 B above this build, so the gate still catches a module that grows; the sum of the ten caps is below the XIP code plus the recommended 3 072 B reserve, so a re-base cannot make room the flash does not have.",
   "measurement": "AC791N ELF of 8e8ecf33, target build run 48233862065: image 579 232 B of 584 306 (5 074 free), XIP code 470 896 B. Per module before -> after: ui 122 806/121 714, graph 119 600/117 266, core 46 684/46 526, voice 17 392/17 384, libc 302/270. The other five are unchanged and keep their headroom (graph + sequencer +24, fx + slicer +100, engines +206, storage +32, usb 0).",
-  "headroom": "each of the five moved caps keeps 32 to 208 B above this build, so the gate still catches a module that grows; the sum of the ten caps is below the XIP code plus the recommended 3 072 B reserve, so a re-base cannot make room the flash does not have."
+  "why": "the caps described a distribution that no longer exists. The two helpers that collapsed drawing calls into one -- cv_gauge (6 sites) and cv_pill (10 sites) -- are DEFINED in gfx.c, which is 'ui (the rest)', while the calls they deleted were in the page modules ('graph (the pages)', 'core'). The image did not grow: it is 579 232 B with 5 074 B free in the 584 306 B slot, the ideal band, and the XIP code fell from 471 120 to 470 896 B across those cuts. A cap that charges one module for code another module paid for stops measuring anything, so these are re-based on this build, not raised to hide growth."
  },
  "_raised_2026_12_09_attribution": {
-  "when": "2026-12-09, build of 67fa7bd0 (target run 48338547127, the AC791N ELF)",
-  "why": "the caps were written against an attribution that was wrong, not against a distribution that changed. tools/budget.py matched a source file with `any(k in f for k in keys)`, and \"fx.c\" is inside \"gfx.c\", so the 9 956 B of gfx.c -- the file that draws every text -- were charged to fx + slicer, and that window failed its cap by 124 B for code it does not define. The module match is now the whole file name (only a family such as \"eng_\", \"ui\", \"midi_\" is a prefix) and a definition is recognised by a line that starts with its return type, so __attribute__ does not swallow the name. This is a re-base on the same build, with the same image: XIP code 470 684 B and 5 742 B free in the app slot, the ideal band. Nothing here is room the flash does not have.",
+  "headroom": "each cap keeps 18 to 544 B above this build, so the gate still catches a module that grows; ui keeps 268 B, which is the room the typography helpers cost and no more.",
   "measurement": "per module at 67fa7bd0, before -> after the attribution fix: ui 122 974 -> 132 532 (+9 558, gfx.c and the relief helpers), fx + slicer 36 486 -> 26 260 (-10 226), core + unattributed 46 784 -> 60 018 (+13 234, the definitions the loose pattern used to miss or claim for another file); the other seven did not move. The sum of the ten caps is 471 738 B, below the 470 684 B of code plus the 3 072 B recommended reserve.",
-  "headroom": "each cap keeps 18 to 544 B above this build, so the gate still catches a module that grows; ui keeps 268 B, which is the room the typography helpers cost and no more."
+  "when": "2026-12-09, build of 67fa7bd0 (target run 48338547127, the AC791N ELF)",
+  "why": "the caps were written against an attribution that was wrong, not against a distribution that changed. tools/budget.py matched a source file with `any(k in f for k in keys)`, and \"fx.c\" is inside \"gfx.c\", so the 9 956 B of gfx.c -- the file that draws every text -- were charged to fx + slicer, and that window failed its cap by 124 B for code it does not define. The module match is now the whole file name (only a family such as \"eng_\", \"ui\", \"midi_\" is a prefix) and a definition is recognised by a line that starts with its return type, so __attribute__ does not swallow the name. This is a re-base on the same build, with the same image: XIP code 470 684 B and 5 742 B free in the app slot, the ideal band. Nothing here is room the flash does not have."
  },
  "_raised_2026_12_25": {
-  "when": "2026-12-25, builds of eb90bca9 (target build) and 5794ba75 (the ELF that carried 0x14)",
-  "why": "two things the owner asked for needed bytes in drawers that had none: (1) 0x14, the crash record over SysEx, measured at +226 B in `core + unattributed` (60 624 B in the ELF of 5794ba75); it shipped OFF in v3.5.70 only because of that cap, and a crash that cannot be read out cannot be fixed; (2) the CAUSE row of the red page now names the stop (VDDIO LOW, VCM, 1V2) instead of calling a dipped rail a watchdog, +6 B in `graph (the pages)` (117 004 measured on c974be0b for the same row). Neither window is the wall: XIP free was 3 686 B and is 3 462 B with 0x14 in, above the 3 072 B recommended band and far above the 2 304 B floor, and the floors in tools/memmap.py are untouched. Every other cap stays where it was.",
-  "measurement": "core + unattributed 60 400 -> 60 640 (+226 measured, +14 spare); graph (the pages) 117 000 -> 117 020 (+6 measured, 20 spare). XIP image 580 844 B of 584 306 with 0x14 (3 462 B free).",
   "by_module": {
    "core + unattributed": "60400 -> 60640",
    "graph (the pages)": "117000 -> 117020"
-  }
+  },
+  "measurement": "core + unattributed 60 400 -> 60 640 (+226 measured, +14 spare); graph (the pages) 117 000 -> 117 020 (+6 measured, 20 spare). XIP image 580 844 B of 584 306 with 0x14 (3 462 B free).",
+  "when": "2026-12-25, builds of eb90bca9 (target build) and 5794ba75 (the ELF that carried 0x14)",
+  "why": "two things the owner asked for needed bytes in drawers that had none: (1) 0x14, the crash record over SysEx, measured at +226 B in `core + unattributed` (60 624 B in the ELF of 5794ba75); it shipped OFF in v3.5.70 only because of that cap, and a crash that cannot be read out cannot be fixed; (2) the CAUSE row of the red page now names the stop (VDDIO LOW, VCM, 1V2) instead of calling a dipped rail a watchdog, +6 B in `graph (the pages)` (117 004 measured on c974be0b for the same row). Neither window is the wall: XIP free was 3 686 B and is 3 462 B with 0x14 in, above the 3 072 B recommended band and far above the 2 304 B floor, and the floors in tools/memmap.py are untouched. Every other cap stays where it was."
  },
  "_raised_2026_12_26": {
-  "when": "2026-12-26, the build of v3.5.72 (the version this change completes; it has not been published yet)",
-  "why": "panel_setup waited for a button or a knob while feeding the watchdog, and its only exits were fm1_ms (TIMER5) and a piano key -- which TIMER5 scans. With the timer stopped the wait froze the unit with no reset. The counted bound (`spins`, the same rule as fm1_mc_wait and fl_wait_ready) lives in ui_input.c, so its bytes are in this drawer: a few moves of the constant plus one decrement and branch per wait.",
-  "measurement": "measured on the target build of 0c662f09: ui (the rest) 132 790 -> 132 874 B, +84 B (the estimate was ~30: each of the three waits costs its own compare-and-branch on the counter, and the two SETUP_ARM() sites move the constant). Cap 132 840 -> 132 890; declared growth 200 -> 284 (the margin gate measures from its baseline 132 590, so the allowance is the whole +284) in target.yml. XIP free 3 366 B of 584 306 (floor 2 304, recommended 3 072).",
   "by_module": {
    "ui (the rest)": "132790 -> 132890"
-  }
+  },
+  "measurement": "measured on the target build of 0c662f09: ui (the rest) 132 790 -> 132 874 B, +84 B (the estimate was ~30: each of the three waits costs its own compare-and-branch on the counter, and the two SETUP_ARM() sites move the constant). Cap 132 840 -> 132 890; declared growth 200 -> 284 (the margin gate measures from its baseline 132 590, so the allowance is the whole +284) in target.yml. XIP free 3 366 B of 584 306 (floor 2 304, recommended 3 072).",
+  "when": "2026-12-26, the build of v3.5.72 (the version this change completes; it has not been published yet)",
+  "why": "panel_setup waited for a button or a knob while feeding the watchdog, and its only exits were fm1_ms (TIMER5) and a piano key -- which TIMER5 scans. With the timer stopped the wait froze the unit with no reset. The counted bound (`spins`, the same rule as fm1_mc_wait and fl_wait_ready) lives in ui_input.c, so its bytes are in this drawer: a few moves of the constant plus one decrement and branch per wait."
  },
  "_raised_2026_12_26b": {
-  "when": "2026-12-26, the build of v3.5.73 (the audio supervisor)",
-  "why": "the stream's stall detector lives in TIMER5's millisecond account (main.c, `core + unattributed`): one compare against the saved half count, one read of ALNK0's enable bit and the reset request. It is the detector the master document names as missing (DMA active but not advancing), and it buys the hang record for that family.",
-  "measurement": "core + unattributed cap 60 640 -> 60 700; declared growth 256 -> 320 in target.yml (the margin gate measures from its own baseline). XIP free was 3 366 B of 584 306 before this change; the target build of this commit prints both numbers.",
   "by_module": {
    "core + unattributed": "60640 -> 60700"
-  }
+  },
+  "measurement": "core + unattributed cap 60 640 -> 60 700; declared growth 256 -> 320 in target.yml (the margin gate measures from its own baseline). XIP free was 3 366 B of 584 306 before this change; the target build of this commit prints both numbers.",
+  "when": "2026-12-26, the build of v3.5.73 (the audio supervisor)",
+  "why": "the stream's stall detector lives in TIMER5's millisecond account (main.c, `core + unattributed`): one compare against the saved half count, one read of ALNK0's enable bit and the reset request. It is the detector the master document names as missing (DMA active but not advancing), and it buys the hang record for that family."
+ },
+ "_raised_2026_12_28": "FASE 1/6 (2026-12-28): the ten caps re-based on ONE measurement, not raised to turn a red green. tools/budget.py could not see `static __attribute__((noinline)) <type> <name>(` definitions -- a loose match consumed them -- so 121 of 1 586 functions, 13 268 B of seq.c, drumx_voice.c, eng_lofi.c, ui_graph.c, ui_being.c and others, were charged to 'core + unattributed', and only that module could ever fail. Three passes fix it (DEF_LINE, DEF_LINE_NL and one anchored search per leftover name); the XIP bytes did not move (image 580 964, free 3 342, floor 2 304). True owners on the ELF of 9c6f08ed: ui 133 236, graph 120 058, graph + sequencer 71 564, core + unattributed 47 334, engines 30 580, fx + slicer 26 744, storage + ota 19 802, voice + mod 17 462, usb + midi 4 160, libc 330. Each cap is that number rounded up to the next 256 B, so a module's ceiling is at most 255 B above what it spends today, and the seven that were silently over are visible in the gate from now on.",
+ "xip_code": {
+  "core + unattributed": 47360,
+  "engines": 30720,
+  "fx + slicer": 26880,
+  "graph (the pages)": 120064,
+  "graph + sequencer": 71680,
+  "libc": 512,
+  "storage + ota": 19968,
+  "ui (the rest)": 133376,
+  "usb + midi": 4352,
+  "voice + mod": 17664
  }
 }
