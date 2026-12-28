@@ -140,6 +140,24 @@ destino).
 | `.c1_text` | 164 B | 164 B (sin cambio: el pintado no vive ahí) |
 | `.fwsc` | 610 572 B | 610 572 B |
 
+**Lo medido en el ELF AC791N de `7686a902` (v3.6.6, testigo `/IRQ`), con `tools/xip_audit.py --diff` y el artefacto
+`resources-7686a902`:**
+
+| medida | valor |
+|---|---|
+| `fm1_cstart` | 578 → **602 B** (+24 B): el testigo del mask, inlineado en el arranque |
+| `.text` | 578 100 → **578 132 B** (+32 B) |
+| `.bss` | 87 756 → **87 752 B** (−4 B): el contador deja `.bss` |
+| `core + unattributed` | **60 710 / 60 700**: **+10 B sobre su cap**. Es el gate que queda rojo |
+| XIP libre | **3 378** (antes 3 762): el gate de margen también lo marca |
+| `.c1_text` | **164 B**, sin cambio |
+| `.boot_blob` empaquetado | **2 582 B** (de 4 480 B sin empaquetar: 1 898 B de ahorro) |
+
+Ese +10 B es la pared real de esta entrega: el cap de `core + unattributed` es duro (`margin_gate.py` falla si un
+módulo lo pasa, con o sin `--allow-growth`), así que el pintado **no puede entrar en ese módulo** hasta liberar bytes
+ahí, y mover cualquier cosa fuera cuesta la llamada. Los 3 378 B de XIP libre y los 384 B de diferencia contra v3.6.5
+están medidos, no estimados.
+
 Los números exactos del build de esta entrega están en el commit del snapshot de XIP y en el cuerpo del commit.
 
 ## 9. Tests

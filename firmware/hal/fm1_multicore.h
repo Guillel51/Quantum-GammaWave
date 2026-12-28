@@ -136,7 +136,6 @@ void __attribute__((section(".c1_text"), noinline, noreturn, used)) fm1_c1_main(
      * CI build: `.c1_text` is placed in XIP right after the packed boot block. It is core 0's now, in
      * fm1_mc_start(), before this core is released -- see the measured note in hal/fm1_stack.h. This function keeps
      * what belongs to core 1: its stack limit and its beat. */
-    */
     fm1_mc_box.alive = 1;
     FM1_C1_SYNC();
     for (;;) {
