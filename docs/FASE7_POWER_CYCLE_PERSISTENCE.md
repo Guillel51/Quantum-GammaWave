@@ -95,9 +95,10 @@ Ninguno de esos tests se debilitó ni se re-baselinizó. **No se borró ni se re
 | `crash_stability_test.py` | ok |
 | `diag_class_test.c` | las cuatro clases, el umbral, el wrap, NOT DETERMINED, AFTER FAULT |
 | `irq_pairs_test.py` | 16 sitios, todos cierran la máscara |
+| `storage_cut_test.c` | **40 objetos, 160 cortes, passed**: cada corte en una escritura deja la copia anterior legible |
+| `persistence_test.c` | *persistence test passed* (migración con corte en cada paso, rollback de un guardado fallido) |
 
-No ejecutados aquí: `storage_cut`/`persistence` completos (necesitan más tiempo de compilación que el de una respuesta
-en este host; corren en `host tests`), el build AC791N y **cualquier power cycle físico**, que no se hizo.
+No ejecutados aquí: el build AC791N y **cualquier power cycle físico**, que no se hizo.
 
 ## 6. Riesgo residual
 
