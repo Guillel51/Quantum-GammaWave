@@ -233,3 +233,46 @@ Por eso `core + unattributed` está exacto en su cap (60 700/60 700 desde antes 
 nuevo de `main.c` lo pasa. El camino siguiente es mover el bucle del pintado a una función `.ram_text` definida en
 `fx.c` (llamable desde `.c1_text`, que solo puede llamar a RAM) y pagar los ~10 B que queden del testigo sacando de
 `main.c` una de sus funciones pequeñas, con el ELF de CI antes y después.
+
+## 12. `core + unattributed` 60 778 / 60 700: de qué está hecho, medido símbolo por símbolo (2026-12-28)
+
+Clase de la evidencia: **ELF AC791N** (`felucca.syms` del artefacto de `13e9c3ce`), no una estimación. El módulo
+son **280 funciones de `.text`** (de 1 588 en la imagen), y `tools/budget.py` las cobra a quien las define o, si no
+las atribuye, a este cajón. Las diez primeras:
+
+| bytes | función | dueño (según `budget.py`) |
+|---:|---|---|
+| 17 934 | `fm1_main` | main.c |
+| 4 496 | `seq_step` | *(no atribuida)* |
+| 2 330 | `lofi_float` | *(no atribuida)* |
+| 2 052 | `fm1_timer5_irq` | main.c |
+| 2 044 | `dx_run_sn` | *(no atribuida)* |
+| 1 746 | `fm4_convert` | fm4_convert.c (sin módulo) |
+| 1 708 | `graph_home_viz` | *(no atribuida)* |
+| 1 638 | `t5_key_scan` | main.c |
+| 1 106 | `page_desc` | params.c (sin módulo) |
+| 916 | `perf_block` | perform.c (sin módulo) |
+
+Lo que dice la tabla, y es lo que cambia el plan: **el cap no lo gasta el núcleo**. Lo gastan archivos que ningún
+módulo nombra en `MODULES` (`params.c`, `perform.c`, `settings_persist.c`, `fm4_convert.c`, `qg_graph_extra.c`,
+`song_main.c`) y funciones cuya definición el escáner de `_owner_map` no encuentra (`seq_step`, `lofi_float`,
+`dx_run_sn`, `graph_home_viz`). Cualquier byte nuevo de `main.c` choca con esa suma.
+
+Y el delta de esta línea tampoco es del testigo: de v3.6.7 (`29097e1d`) a v3.6.8 (`13e9c3ce`) el único símbolo de
+`.text` que creció es `fm1_main` **+80 B** (la llamada al testigo y la lectura de las marcas), y el resto del árbol
+bajó 76 B, así que el módulo terminó +4. Los +74 anteriores vienen de las fases v3.6.6/v3.6.7.
+
+Lo que falta, en orden y con números:
+
+1. **Atribuir los huérfanos.** `seq_step` (4 496 B) sale de un archivo del módulo `graph + sequencer`, que tiene
+   378 B libres: atribuirlo sumando el cap de su módulo por lo que ya ocupa no libera ventana, pero **deja de mentir**
+   sobre quién gasta qué. Es el paso previo a cualquier recorte con sentido.
+2. **Recortar `fm1_main`** (17 934 B, la mayor del árbol): el bloque del registro de cuelgue del arranque es el
+   candidato, y su forma ya está medida (`h->etm[]`, `h->emu`, `h->dbg`). Cada recorte ahí se prueba con
+   `tests/hang_capture_test.c` y `crash_stability_test.py`.
+3. **`graph (the pages)` quedó en 117 020 / 117 020 exacto** con la fila de familia: 0 B libres. El próximo byte de
+   esa página lo paga quitando otro, y el candidato medido es el comentario duplicado que ya se fue y la cadena
+   `/XIP` (hoy un solo uso).
+
+Ninguno de los tres se hizo en esta sesión: el primero toca la tabla de módulos (una decisión de política de
+presupuesto, no un recorte de código) y los otros dos necesitan una medición de CI cada uno.
