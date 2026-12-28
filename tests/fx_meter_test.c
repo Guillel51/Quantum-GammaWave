@@ -14,6 +14,9 @@
  * levels come from fx.c's real bus peaks (fx_vu), pinned by tests/perform_test.c. */
 #include <stdio.h>
 #include <stdint.h>
+#include <string.h>      /* (FASE 4/4 2026-12-28) core.h is freestanding (pi32v2 has no <string.h>) and its
+                        * voices_clear() calls memset(); a host program that includes it first declares it here, or
+                        * clang 23 refuses the implicit declaration. */
 #include "../firmware/src/core.h"
 
 static int bad;

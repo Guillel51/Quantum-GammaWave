@@ -6,11 +6,11 @@
  * engine (General MIDI map) on any part; the SAMPLE engine's PERC set is retired (drum_from_perc).
  * Sections: sizes, parameters, voices and engines, tracks and the song, system. */
 #include <stdint.h>
-/* (FASE 10/10 2026-12-28) A HEADER INCLUDES WHAT IT USES. voices_clear() below calls memset(), and this header
- * only compiled because the unity build reaches it after a file that already included <string.h>: tests that
- * include it first (tests/fx_meter_test.c) failed on clang 23 with "call to undeclared library function 'memset'"
- * -- ISO C99 removed the implicit declaration. The include costs nothing in the image: it is a prototype. */
-#include <string.h>
+/* (FASE 4/4 2026-12-28) THIS HEADER STAYS FREESTANDING, AND THE HOST TEST INCLUDES WHAT IT NEEDS.
+ * voices_clear() below calls memset(), which firmware/src/libc.c provides (its own 22 B body): pi32v2 has no
+ * <string.h> at all, so this header cannot include one -- it was tried in the phase-10 commit and the target build
+ * said `fatal error: 'string.h' file not found`, which is the toolchain being right. The host side of the same
+ * defect (tests/fx_meter_test.c did not compile on clang 23) is fixed where the mistake was: in the test. */
 /* (FASE 3) THE GENERATED TABLES, HERE. chorus_inc() (below) is an inline in this header and reads CH_INC, which
  * tools/gen_tables.py writes into build/gen/felucca_tables.h: felucca.c included it, so the firmware compiled and
  * tests/upreset_test.c -- which includes core.h on its own -- did not, and the whole suite stopped there. Included
