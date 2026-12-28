@@ -45,6 +45,20 @@ registrada pierde su conteo. Probado en las dos direcciones:
 - control negativo (se le quita `n >= 400000u` a `console.c` en una copia): **falla** nombrando el archivo y el
   defecto. Sin ese control, el test sería decoración.
 
+## 2b. Secciones con las interrupciones enmascaradas: 19, y ninguna espera
+
+El mecanismo que la familia "TIMER5 y audio detenidos juntos" necesita para ser un cuelgue de software es una espera
+dentro de `fm1_irq_off()`/`fm1_irq_save()`: con la máscara puesta el tick no corre, el audio no se mezcla y el bucle
+no sale. Se midió en las fuentes: **19 secciones enmascaradas** en todo el firmware, y **ninguna contiene un bucle que
+dependa del reloj ni un bucle sin cuenta de vueltas**. Los `for (i = 0; i < P_COUNT; i++)` que sí hay dentro son
+publicaciones de un lote de parámetros o de un proyecto: terminan en un número de pasadas conocido.
+
+Eso **no** exime a la familia: una sección enmascarada que sea lenta (una llamada de flash dentro, por ejemplo) sigue
+siendo un candidato, y es lo que la marca `/IRQ` de la próxima captura va a decir. Lo que se descarta es el bucle sin
+salida escrito dentro de una máscara: hoy no existe, y `tests/irq_masked_spin_test.py` lo impide (control negativo:
+se inyecta `while (fm1_ms - t0 < 100u) {}` dentro de una sección de `song_main.c` y el test falla nombrando archivo y
+línea).
+
 ## 3. Las familias, con lo que la evidencia sostiene y lo que no
 
 ### 3.1 Por qué las capturas dicen `stage = DRAW`
@@ -126,6 +140,8 @@ seis veces, con su control negativo.
 | `tests/wdt_feed_bound_test.py` (nueva) | HOST, sobre las fuentes | **verde**: 15 / 15 |
 | el mismo test con `console.c` mutado | HOST | **rojo** (nombra el sitio y el defecto) |
 | `tests/blocking_waits_test.py` | HOST | verde antes y después (no se tocó ninguna espera) |
+| `tests/irq_masked_spin_test.py` (nueva) | HOST, sobre las fuentes | **verde**: 19 secciones, 0 bucles sin salida |
+| el mismo test con un `while` de reloj inyectado | HOST | **rojo** (nombra `song_main.c:176`) |
 | `tools/coherence_check.py` | HOST | `ok — v3.6.9` |
 | `fm1_crash.py --hex` / `--help` | HOST | parsea y arranca; **no se ejecutó contra una unidad** |
 
