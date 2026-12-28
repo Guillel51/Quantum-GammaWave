@@ -57,7 +57,10 @@ cp = page[k:nxt] if k > 0 and nxt > k else ""
 # 1. the page asks the one function the console and the host test ask
 check("cr_family(c)" in cp, "the page prints the family cr_family() answers, not a copy of its rules")
 check("MASCARA" in cp and "CHIP DETENIDO" in cp, "the two words the owner has to read are both in the page")
-check("CR_FAM_MASK" in cp and "CR_FAM_CHIP" in cp, "each word is tied to its own family, not to a guess")
+fam_body = info[info.find("static uint32_t cr_family"):]
+fam_body = fam_body[:fam_body.find(chr(10) + "}")] if "cr_family" in info else ""
+check(fam_body.count("CR_FAM_MASK") == 1 and fam_body.count("CR_FAM_CHIP") == 1,
+      "cr_family() has exactly two nonzero answers, MASK and CHIP, which is what the page's ternary prints")
 check('fam == CR_FAM_MASK ? " MASCARA" : " CHIP DETENIDO"' in cp and "if (fam)" in cp,
       "each word has its own family, and a record with no family gets neither")
 
