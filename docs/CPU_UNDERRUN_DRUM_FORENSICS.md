@@ -59,29 +59,33 @@ sonando, el módulo se ejecuta con `gap = 0`. Se probó con UBSan: **no hay divi
 **No se encontró un defecto de audio demostrable en DRUM.** El coste está en presupuesto y el render es idéntico
 en cada corrida (los tests comparan propiedades y los demos se regeneran).
 
-## 5. El contador de racha: escrito, medido y **retirado** por los topes
+## 5. El contador de racha: dónde vive, y por qué ahí
 
-Se agregó `felucca_dbg.late_max` (máximo de mitades tardías consecutivas) y `fm1_audio_late_mark()` en `.ram_text`,
-justamente para no cobrarle bytes a ningún módulo: `audio.c` vive en `core + unattributed` (+26 B) y la función no
-llama a nadie. El `target build` de `cc3be06e` dijo otra cosa, con las cifras:
+`felucca_dbg.late` es un total: no distingue una mitad perdida cada tanto (un pico de carga) de una corriente que se
+quedó atrás y siguió atrás, que es la que se oye como un ritmo roto. Se agregó el **máximo de mitades tardías
+consecutivas**, y el primer intento lo puso como campo de `felucca_dbg` en `.noinit`. El `target build` de `cc3be06e`
+lo midió y lo rechazó:
 
 ```
-FAIL  modulo core + unattributed    xip  47372, cap  47360: por encima de su tope
-FAIL  modulo graph (the pages)      xip 120084, cap 120064: por encima de su tope
+FAIL  modulo core + unattributed    xip  47372, cap  47360
+FAIL  modulo graph (the pages)      xip 120084, cap 120064
 ```
 
-38 B en `core` y 26 B en `graph` por un campo de 4 B y una función que no debe costar XIP. Se probó a mover el
-campo al final de la estructura (para no desplazar a los demás): **los números no se movieron ni un byte**. La
-atribución por módulo del mapa cobra el símbolo nuevo y el desplazamiento de los siguientes a archivos que no lo
-pidieron, y ese es un problema de la herramienta, no del cambio.
+Un campo de 4 B al final de una estructura en `.noinit` desplaza todos los símbolos que vienen después, y con ellos
+los inmediatos de todo el código que los nombra: `graph` paga 26 B por un word que nadie tocó. Moverlo dentro de la
+estructura no cambió un byte.
 
-Como la fase no compra un contador con dos topes, **el cambio de firmware se retiró** y la release de v3.6.11 no se
-publicó. Lo que queda es el diagnóstico y un pendiente con nombre: hacer que la atribución por módulo no cobre a
-`graph` ni a `core` un símbolo de `.ram_text`, y entonces el contador entra sin mover ningún cap.
+La versión que entra no toca `.noinit` ni el XIP de ningún módulo:
 
-Mientras tanto las cifras que el dueño necesita ya existen en el firmware publicado: `felucca_dbg.late` (total),
-`felucca_dbg.max_us` (peor bloque, en µs) y `felucca_dbg.halves` (mitades renderizadas). La racha es lo único que
-falta.
+- el valor y la racha en curso viven en **`.bss`** (`fm1_audio_late_max`, `audio_late_run`, `audio_late_seen`), que es
+  RAM y no cuesta XIP;
+- la función que los lleva, `fm1_audio_late_mark()`, en **`.ram_text`**: código copiado a RAM al arrancar, fuera del
+  XIP de todo módulo, sin llamar a nadie y tocando solo `.bss`;
+- la llama `audio_diag`, que ya corre fuera del ISR una vez por mitad: el cuerpo de `fm1_alnk0_irq` no crece;
+- se lee en la consola junto a `audio_late`, como **`audio_late_max`** (`console.c`, módulo `usb + midi`, 192 B libres).
+
+Coste: 2 stores y un compare por mitad renderizada; 12 B de `.bss`; 0 B de `.noinit`; el XIP de los módulos lo dice el
+`target build` de este commit.
 
 ## 6. Tests
 

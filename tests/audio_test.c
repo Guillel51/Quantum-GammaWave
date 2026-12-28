@@ -165,6 +165,24 @@ static void dma(void)
     host_half_reads = 0; host_dma_advanced = 1; host_us = 100;
     fm1_alnk0_irq();
     check("DMA advancing during a render is counted once", host_acks == 3u && felucca_dbg.late == 1u && !felucca_dbg.in_audio && !shed_req);
+    {   /* (FASE 4/10 2026-12-28) THE UNDERRUN THAT LASTS. `late` is a total: it cannot tell a half left behind every
+         * few seconds (a load spike) from a stream that fell behind and stayed there, which is the one heard as a
+         * broken beat. The longest run of consecutive late halves is what separates them, and this is its contract. */
+        int ok;
+        fm1_audio_late_mark(0); fm1_audio_late_mark(0);                  /* (the counter is a running one: settle it) */
+        fm1_audio_late_max = 0;
+        fm1_audio_late_mark(0);                                          /* nothing late: no run */
+        ok = fm1_audio_late_max == 0u;
+        fm1_audio_late_mark(1); fm1_audio_late_mark(2); fm1_audio_late_mark(3); fm1_audio_late_mark(4);
+        ok &= fm1_audio_late_max == 4u;                                  /* four in a row */
+        fm1_audio_late_mark(4);                                          /* this half made it: the run ends */
+        fm1_audio_late_mark(5); fm1_audio_late_mark(5);                  /* a single one, then recovered */
+        ok &= fm1_audio_late_max == 4u;                                  /* and the max does not move */
+        fm1_audio_late_mark(6); fm1_audio_late_mark(7); fm1_audio_late_mark(8); fm1_audio_late_mark(9);
+        fm1_audio_late_mark(10);
+        ok &= fm1_audio_late_max == 5u;                                  /* a longer run does */
+        check("the longest run of consecutive late halves is kept (a total cannot tell a spike from a stall)", ok);
+    }
     check("(1.2.1-GW) the half is acknowledged before it renders: a flip during a late render stays pending",
           host_acks_at_start == host_acks && host_acks_at_start == 3u);
     {   /* the free half alternates: none lost; the same half twice in a row: the one between was never rendered */
