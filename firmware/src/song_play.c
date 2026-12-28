@@ -211,3 +211,25 @@ static void chain_tick(uint32_t n)
             srec_add(live.cur);
     }
 }
+
+/* (FASE 4/4) MOVED HERE FROM song_main.c, byte for byte. It is the song's store side -- the section playing becomes
+ * section s -- and this file is included at the end of seq.c, inside the same unit, so every name it reads is the
+ * same one song_main.c read (dice_secs is song_chain.c's static, the project's staging is project.c's). The move
+ * hands 174 B of `core + unattributed` to `graph + sequencer`, which had 416 free, and touches no cap. */
+void section_store(uint32_t s)
+{
+    char b[8] = "A";
+    s &= 3u;
+    dice_secs &= (uint8_t)~(1u << s);                 /* (0.6.81) a STORE: the section yours (DICE ALL marks its own after) */
+    b[0] = (char)('A' + s);
+    project_capture(&proj_scratch);
+    if (!proj_pack(&proj_wire, &proj_scratch)) {        /* (0.6: packed aside first, the section kept if it does not fit) */
+        ui_message(proj_full ? "SECTION FULL" : "SAVE FORMAT ERROR");
+        return;
+    }
+    proj_wire_gen++;
+    memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]);
+    live.cur = (int8_t)s;
+    live.dirty |= (uint8_t)(1u << s);
+    ui_say("STORED ", b);
+}
