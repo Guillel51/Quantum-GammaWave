@@ -134,12 +134,12 @@ static inline uint32_t fm1_irq_save(void)
  * do that: with matched pairs the depth after it is the saved one (the old behaviour, unchanged), with a stale
  * handle it is one less than now and never less than the innermost open section, and with a handle that claims more
  * than it holds it does not raise the count either, so nothing can stay masked for ever. It is also smaller: the
- * clamp and its 255 constant are gone. tests/irq_restore_test.py runs the three cases against this rule. */
+ * clamp and its 255 constant are gone. tests/irq_priority_test.py checks that a restore releases one level and never puts the handle back against this rule. */
 /* (FASE 4/4 2026-12-28) ONE BODY, NOT TWO. fm1_irq_restore() ignored its handle since Fase 2 (the rule releases a
  * level; a stale handle cannot enable early), so its body was the same instructions as fm1_irq_on(), and the ELF
  * carried both: `tools/dup_code.py` found the two 28 B copies byte-identical in `core + unattributed`, the module over
  * its cap. The macro is the same release, the same cli, the same csync/sti at zero depth, and it keeps every caller's
- * source unchanged -- including tests that read the handle. The argument is not evaluated: it never was. */
+ * source unchanged -- including the source test that reads this rule. The argument is not evaluated: it never was. */
 #define fm1_irq_restore(d) fm1_irq_on()
 
 #include "fm1_crash.h"       /* (FASE 3/9) the record, its log and their .noinit storage */

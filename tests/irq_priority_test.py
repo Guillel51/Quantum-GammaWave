@@ -65,7 +65,7 @@ def main():
     if not re.search(r"(?:static\s+)?volatile uint8_t fm1_irq_depth[^;]*;", irq):
         print("irq nesting: the mask counter is not volatile (a stale copy decides when IRQs come back)")
         bad += 1
-    for fn in ("fm1_irq_off", "fm1_irq_on", "fm1_irq_save", "fm1_irq_restore"):
+    for fn in ("fm1_irq_off", "fm1_irq_on", "fm1_irq_save"):
         body = re.search(r"static inline (?:void|uint32_t) %s\([^)]*\)\s*\{(.*?)\n\}" % fn, irq, re.S)
         if not body:
             print("irq nesting: %s is gone or changed shape" % fn)
@@ -74,18 +74,35 @@ def main():
         if fn != "fm1_irq_on" and "cli" not in body.group(1):   # on() is asserted with its own rule below
             print("irq nesting: %s updates the counter with interrupts enabled (an ISR can nest into it)" % fn)
             bad += 1
+    # (2026-12-28) ONE BODY, NOT TWO. Since Fase 2 a restore releases one level and never puts the handle back, so
+    # its body became the same instructions as fm1_irq_on() and the ELF carried both 28 B copies (tools/dup_code.py);
+    # the release is the alias now. This test follows the shape the source has and checks the same property either
+    # way: a restore releases exactly one level, behind cli, and enables only at zero depth.
+    alias = re.search(r"#define fm1_irq_restore\(d\)\s+(\w+)\(\)", irq)
+    if alias:
+        if alias.group(1) != "fm1_irq_on":
+            print("irq nesting: fm1_irq_restore is an alias of %s(), not of the one release this rule allows"
+                  % alias.group(1))
+            bad += 1
+        on_body = re.search(r"static inline void fm1_irq_on\(void\)\s*\{(.*?)\n\}", irq, re.S)
+        if not on_body or not re.search(r"if \(fm1_irq_depth\)\s*\n\s*fm1_irq_depth--;", on_body.group(1)):
+            print("irq nesting: fm1_irq_restore no longer releases its own level (its body is not the one decrement)")
+            bad += 1
+        if re.search(r"fm1_irq_depth\s*=\s*d\b", irq):
+            print("irq nesting: a restore puts the handle back (a stale one re-enables interrupts inside an open "
+                  "section)")
+            bad += 1
+    else:
+        rsrc = irq[irq.find("fm1_irq_restore(uint32_t d)"):]
+        if not rsrc or "fm1_irq_depth--;" not in rsrc[:rsrc.find(chr(10) + "}")]:
+            print("irq nesting: fm1_irq_restore is gone or no longer releases its own level")
+            bad += 1
     if not re.search(r"fm1_irq_depth < 255u", irq):
         print("irq nesting: the counter no longer saturates, so a deep section can wrap to 'nothing held'")
         bad += 1
     if "fm1_irq_depth = 255u;" not in irq:
         print("irq nesting: the fault handler no longer pins the counter (a flash read inside the capture "
               "would re-enable the audio ISR over a half-written record)")
-        bad += 1
-    # (FASE 2/3 2026-12-29) a restore releases one level and never assigns the handle: a stale one cannot re-enable
-    # interrupts inside a section that is still open (tests/irq_restore_test.py runs the cases)
-    rsrc = irq[irq.find("fm1_irq_restore(uint32_t d)"):]
-    if "fm1_irq_depth--;" not in rsrc[:rsrc.find(chr(10) + "}")]:
-        print("irq nesting: fm1_irq_restore no longer releases its own level")
         bad += 1
 
     # 4. the wait for core 1 has two bounds: the clock and a spin count
