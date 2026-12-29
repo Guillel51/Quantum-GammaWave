@@ -10,9 +10,9 @@ AC791N estático, ELF de v3.6.14 (`tools/budget.py`, `tools/memmap.py`, `tools/r
 
 | Ventana | Usado | Longitud | Libre | Piso | Estado |
 |---|---|---|---|---|---|
-| XIP (app slot) | 581 072 | 584 306 | **3 234** | 2 304 | ok — **930 B sobre el piso** |
+| XIP (app slot) | 581 072 → 581 136 | 584 306 | **3 234 → 3 170** | 2 304 | ok — **866 B sobre el piso** |
 | RAM (`.data` + `.bss`) | 88 648 → **92 488** | 98 304 | **9 656 → 5 816** | 4 096 | ok |
-| POOL (incluye `.c1_stacks` 7 188) | 311 648 → **315 488** | 327 680 | **16 032 → 12 192** | 8 192 | ok |
+| POOL (incluye `.c1_stacks` 7 188) | 311 648 → **308 300** | 320 512 | **16 032 → 12 212** | 8 192 | ok |
 | LOWBUF | 26 840 | 32 768 | **5 928** | 1 024 | ok |
 | NOINIT | 15 652 → **7 972** | 15 696 | **44 → 7 724** | — | ok — **v3.6.15 libera 7 680 B acá** (§3.1) |
 | RAMTEXT | 3 848 | 5 008 | 1 160 | — | ok, alcance de llamada 8 600 (piso 8 192) |
@@ -21,7 +21,7 @@ Pilas: usuario 14 080 B, excepción 7 936 B (con 128 B de hueco sobre NOINIT des
 dentro de POOL.
 
 Contra el mapa histórico de v3.6.12 que pidió el plan: RAM 9 656 → **9 656**, POOL 16 032 → **16 032**, LOWBUF
-5 928 → **5 928**, NOINIT 44 → **44**, y XIP sobre el piso 1 038 → **930** (‑108: la fase 3 de esta campaña gastó
+5 928 → **5 928**, y XIP sobre el piso 1 038 → **866** (‑172: la fase 3 de esta campaña gastó
 esos bytes en el gate del watchdog y la recuperación del core 1). La distribución no cambió; el margen de XIP sí.
 
 ## 2. Inventario de buffers (tamaños del ELF)
@@ -65,9 +65,11 @@ lectura de 3 840 B de flash, exactamente lo que ya pasa cuando el hash de una im
 `.bss` y el arranque lo pone a cero, así que una imagen sin guardar nunca se escribía de vuelta desde RAM aunque
 sobreviviera en `.noinit`: no se pierde nada que antes se conservara.
 
-**Medido en el build de destino:** `.noinit` 15 652 → 7 972 B usados (44 → **7 724 B libres**), `.bss` +3 840,
-POOL +3 840, y el código **no crece** (la tabla de punteros es más barata que la aritmética de índice×3 840: la
-estimación de host da ‑37 B; el número final está en el `target build` de este commit).
+**Medido en el build de destino (`target build` de v3.6.15):** NOINIT 15 652 → **7 972 B** usados (44 → **7 724 B
+libres**), RAM 88 648 → **92 488** (9 656 → 5 816 libres), POOL 311 648 → **308 300** (16 032 → 12 212 libres; de paso
+bajó el uso, no subió), y el código **no crece**: `storage + ota` 19 802 → **19 790 B** (‑12) y `ui (the rest)` 133 236 →
+133 146 (‑90), la tabla de punteros es más barata que la aritmética de índice por 3 840. XIP 581 072 → 581 136 B (3 170 B
+libres sobre un piso de 2 304). Ningún cap, piso ni límite se tocó.
 
 **Host:** `project_test`, `persistence_test` (corte de energía incluido), `backup_test`, `editor_test`, `fm6bank_test`,
 `motion_test`, `robust_test` y `ui_test` **verdes** con el cambio.
