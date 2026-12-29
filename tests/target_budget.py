@@ -28,6 +28,7 @@ import os
 import re
 import sys
 
+ALL = object()       # (FASE 4/12) functions(path, names=ALL): the whole image, for tools/cpu_profile.py
 FUNCS = ["mix_block",
          "t5_ms_account", "t5_audio_sup", "t5_key_scan", "drw_bars",   # (mini 3/7) the tick split into its two jobs, and the band loop
          # that wheel_block had inlined; each is measured on its own line with its own budget                     # (1.4.5) the whole block: fx_buses, master_out, the leveler and the
@@ -101,9 +102,14 @@ INSN = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*(.*)$")
 TARGET = re.compile(r"goto -?\d+ <[^>]*: ([0-9a-f]+) >")
 
 
-def functions(path):
+def functions(path, names=None):
     """{name: [(addr, text)]}: a function runs to the next label not starting with '.' (the compiler's
-    jump-table labels are inside functions); jump-table data ('< n : 0x.. >') is left out"""
+    jump-table labels are inside functions); jump-table data ('< n : 0x.. >') is left out.
+
+    (FASE 4/12 2026-12-29) `names=None` reads EVERY function instead of the budget's FUNCS list. tools/cpu_profile.py
+    needs the whole image to say where a second goes; the budget keeps its own list, so this changes no line it reads.
+    """
+    want = FUNCS if names is None else names
     out, cur = {}, None
     with open(path) as f:
         for line in f:
@@ -111,7 +117,7 @@ def functions(path):
             if m:
                 name = m.group(1)
                 if not name.startswith("."):
-                    cur = out.setdefault(name, []) if name in FUNCS else None
+                    cur = out.setdefault(name, []) if (want is ALL or name in want) else None
                 continue
             m = INSN.match(line)
             if cur is not None and m and not m.group(3).lstrip().startswith("<"):
