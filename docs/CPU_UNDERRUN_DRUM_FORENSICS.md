@@ -75,16 +75,16 @@ Un campo de 4 B al final de una estructura en `.noinit` desplaza todos los símb
 los inmediatos de todo el código que los nombra: `graph` paga 26 B por un word que nadie tocó. Moverlo dentro de la
 estructura no cambió un byte.
 
-La versión que entra no toca `.noinit` ni el XIP de ningún módulo:
+La versión que entra no crea símbolos nuevos en ventanas compartidas:
 
 - el valor y la racha en curso viven en **`.bss`** (`fm1_audio_late_max`, `audio_late_run`, `audio_late_seen`), que es
   RAM y no cuesta XIP;
-- la función que los lleva, `fm1_audio_late_mark()`, en **`.ram_text`**: código copiado a RAM al arrancar, fuera del
-  XIP de todo módulo, sin llamar a nadie y tocando solo `.bss`;
-- la llama `audio_diag`, que ya corre fuera del ISR una vez por mitad: el cuerpo de `fm1_alnk0_irq` no crece;
+- el conteo son tres líneas **dentro de `audio_diag`**, la función que ya corre fuera del ISR una vez por mitad y que
+  ya carga `late`: no hay función nueva, no se mueve `.ram_text` (una función ahí cambia el blob de arranque
+  empaquetado y `graph` pagó 26 B por eso, medido dos veces) y el cuerpo de `fm1_alnk0_irq` no crece;
 - se lee en la consola junto a `audio_late`, como **`audio_late_max`** (`console.c`, módulo `usb + midi`, 192 B libres).
 
-Coste: 2 stores y un compare por mitad renderizada; 12 B de `.bss`; 0 B de `.noinit`; el XIP de los módulos lo dice el
+Coste: un compare y dos stores por mitad renderizada; 12 B de `.bss`; 0 B de `.noinit`; el XIP de los módulos lo dice el
 `target build` de este commit.
 
 ## 6. Tests

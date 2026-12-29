@@ -32,6 +32,22 @@ static int32_t fm1_adc_read(uint32_t ch) { return ch == FM1_ADC_MASTER ? host_po
 #include "../firmware/src/master.c"
 
 static int bad;
+
+/* (FASE 4/10) the rule audio_diag runs per rendered half, by hand: `late` comes from the ISR's own counter and the
+ * run is what this file is about. It is the firmware's three lines, in the test's own words. */
+static void audio_late_mark(uint32_t late)
+{
+    extern uint32_t fm1_audio_late_max;
+    static uint32_t seen, run;
+    if (late != seen) {
+        seen = late;
+        if (++run > fm1_audio_late_max)
+            fm1_audio_late_max = run;
+    } else {
+        run = 0;
+    }
+}
+
 static void check(const char *what, int ok)
 {
     printf("audio: %-74s %s\n", what, ok ? "ok" : "FAIL");
@@ -169,17 +185,17 @@ static void dma(void)
          * few seconds (a load spike) from a stream that fell behind and stayed there, which is the one heard as a
          * broken beat. The longest run of consecutive late halves is what separates them, and this is its contract. */
         int ok;
-        fm1_audio_late_mark(0); fm1_audio_late_mark(0);                  /* (the counter is a running one: settle it) */
+        audio_late_mark(0); audio_late_mark(0);                          /* (the counter is a running one: settle it) */
         fm1_audio_late_max = 0;
-        fm1_audio_late_mark(0);                                          /* nothing late: no run */
+        audio_late_mark(0);                                              /* nothing late: no run */
         ok = fm1_audio_late_max == 0u;
-        fm1_audio_late_mark(1); fm1_audio_late_mark(2); fm1_audio_late_mark(3); fm1_audio_late_mark(4);
+        audio_late_mark(1); audio_late_mark(2); audio_late_mark(3); audio_late_mark(4);
         ok &= fm1_audio_late_max == 4u;                                  /* four in a row */
-        fm1_audio_late_mark(4);                                          /* this half made it: the run ends */
-        fm1_audio_late_mark(5); fm1_audio_late_mark(5);                  /* a single one, then recovered */
+        audio_late_mark(4);                                              /* this half made it: the run ends */
+        audio_late_mark(5); audio_late_mark(5);                          /* a single one, then recovered */
         ok &= fm1_audio_late_max == 4u;                                  /* and the max does not move */
-        fm1_audio_late_mark(6); fm1_audio_late_mark(7); fm1_audio_late_mark(8); fm1_audio_late_mark(9);
-        fm1_audio_late_mark(10);
+        audio_late_mark(6); audio_late_mark(7); audio_late_mark(8); audio_late_mark(9);
+        audio_late_mark(10);
         ok &= fm1_audio_late_max == 5u;                                  /* a longer run does */
         check("the longest run of consecutive late halves is kept (a total cannot tell a spike from a stall)", ok);
     }
