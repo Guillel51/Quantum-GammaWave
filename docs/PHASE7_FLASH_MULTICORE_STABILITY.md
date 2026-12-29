@@ -83,9 +83,15 @@ paced a ~4 s y sólo ocurre tras una pérdida registrada.
 ### 3.1 Lo que entrega esta fase en core 1
 
 `fm1_mc_revs`: un byte que cuenta **recuperaciones** (arranques contestados 1), nunca intentos. Se escribe sólo
-donde la vuelta acaba de tener éxito, jamás en el ISR ni por pasada. MENU > ABOUT lo muestra como `R n` al lado de
-`CORES 2`/`J n`, con los datos que ya existían. Prueba: `tests/mc_revive_test.c` comprueba que un intento fallido no
-suma y que dos pérdidas con dos vueltas dan 2.
+donde la vuelta acaba de tener éxito, jamás en el ISR ni por pasada. Se lee en la consola como **`cpu2_revives`**,
+al lado de `cpu2_wait_max_us` y `cpu2_job_us`, que ya estaban; 0 es una sesión que nunca perdió el core. Prueba:
+`tests/mc_revive_test.c` comprueba que un intento fallido no suma y que dos pérdidas con dos vueltas dan 2.
+
+**Por qué no está en ABOUT, medido y no supuesto:** el indicador de cores de ABOUT ya existe (`mc_status()`:
+`CORES 2` / `CORES 1 (FAULT)` / `CORES 1 (NO ANSWER)`…, con `J n` y `TRIP n`). Añadirle `R n` costó **+28 B** en
+`ui_graph.c` y el `target build` lo midió: `graph (the pages)` 120 092 B contra un cap de 120 064 B. Ese módulo está
+**exactamente en su tope, con 0 B libres**, así que la fila no entra sin recortar código de dibujo; el cap no se sube
+para que un rojo desaparezca. El dato vive en la consola, que no pide bytes en ese módulo.
 
 ## 4. Watchdog y diagnóstico: siete clases, cada una con su evidencia
 
