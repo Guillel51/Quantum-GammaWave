@@ -477,6 +477,30 @@ int32_t param_semi_snap(int32_t v)
 }
 
 /* value string (<= 5 chars) and unit for a parameter value */
+/* (P1 FASE 3/12, 2026-12-29) TWO BODIES, NOT FOUR. F_BIPCT and F_SEMI printed the same signed number twice -- the
+ * value, then a second format of it behind a '+' -- and F_LFOHZ and F_CHHZ printed their Hz with the same two
+ * branches. `param_format` is in `params.c`, which the build counts in `core + unattributed` (the module at its cap),
+ * and the four copies were 60 bytes of it. These two helpers hold the same text: the same digits, the same sign, the
+ * same unit. */
+static void fmt_plus(char *val, int32_t v)               /* the value, with a '+' in front when it is above zero */
+{
+    fmt_int(val, v);
+    if (v > 0) {
+        char t[8];
+        fmt_int(t, v);
+        val[0] = '+';
+        str_cpy(val + 1, t, 6);
+    }
+}
+
+static void fmt_hz(char *val, uint32_t h)                /* 0.00..9.99 Hz, then 10.0 Hz up in one decimal */
+{
+    if (h < 1000u)
+        fmt_fix(val, (int32_t)h, 2);
+    else
+        fmt_fix(val, (int32_t)(h / 10u), 1);
+}
+
 static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
     *unit = "";
@@ -501,13 +525,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
          * gave 98 % at the knob's top (v = 63) and -100 % at its foot, which is what PITCH, FILTER and SHAPE of
          * LFO DEST showed -- and PAN, AMT and every other bipolar with them. Each side is measured against its own
          * end, so the top reads +100 % and the bottom -100 %. */
-        fmt_int(val, v < 0 ? v * 100 / 64 : v * 100 / 63);
-        if (v > 0) {
-            char t[8];
-            fmt_int(t, v * 100 / 63);
-            val[0] = '+';
-            str_cpy(val + 1, t, 6);
-        }
+        fmt_plus(val, v < 0 ? v * 100 / 64 : v * 100 / 63);
         *unit = "%";
         break;
     case F_TIME: {
@@ -532,19 +550,12 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
             str_cpy(val, N_LSYNC[(uint32_t)(-v - 1) % 14u], 6);
             break;
         }
-        if (h < 1000u)
-            fmt_fix(val, (int32_t)h, 2);
-        else
-            fmt_fix(val, (int32_t)(h / 10u), 1);
+        fmt_hz(val, h);
         *unit = "Hz";
         break;
     }
     case F_CHHZ: {                                  /* (this phase) the CHORUS's RATE, capped at 6.00 Hz */
-        uint32_t h = CH_HZ_X100[v < 0 ? 0 : v > 127 ? 127 : v];
-        if (h < 1000u)
-            fmt_fix(val, (int32_t)h, 2);
-        else
-            fmt_fix(val, (int32_t)(h / 10u), 1);
+        fmt_hz(val, CH_HZ_X100[v < 0 ? 0 : v > 127 ? 127 : v]);
         *unit = "Hz";
         break;
     }
@@ -573,13 +584,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         }
         break;
     case F_SEMI:
-        fmt_int(val, v);
-        if (v > 0) {
-            char t[8];
-            fmt_int(t, v);
-            val[0] = '+';
-            str_cpy(val + 1, t, 6);
-        }
+        fmt_plus(val, v);
         *unit = "st";
         break;
     case F_ENUM:

@@ -86,48 +86,31 @@ Si alguien introduce la forma mala, el test falla.
 
 Nada de esto se probó en el equipo físico, no se flasheó ni se reinició nada, y no se inventó ninguna lectura.
 
-## 5. Fase 2/12: la vuelta de core 1, escrita, ejercida y bloqueada por 12 B
+## 5. Fase 2/12: la vuelta de core 1, ejercida y entregada (v3.6.14)
 
-**Estado: hipótesis demostrada en código y ejercitada en host; el arreglo no está en el árbol.** El motivo es un tope
-de módulo, no el diseño, y está medido.
+La sección 2 describía el defecto leyendo el código. Ahora hay una prueba que lo **ejercita**:
+`tests/mc_revive_test.c` compila el mailbox con `FM1_MC_HOST` (el mismo struct, la misma espera acotada, el mismo
+`fm1_mc_hold`) y:
 
-### 5.1 La pérdida, ejercitada en un host
+1. entrega un trabajo que core 1 no devuelve: `fm1_mc_wait` se rinde, `fm1_mc_on` queda en 0 y `fm1_mc_lost` en 2;
+2. corre 1000 pasadas de lazo (lo único que hacía v3.6.12 con la marca puesta) y **sigue perdido**;
+3. llama a `fm1_mc_revive()` antes de 3 s: no intenta nada; después de 3 s, con el arranque contestando 1, el core
+   vuelve (`fm1_mc_on == 1`) y la marca se limpia;
+4. un arranque que falla es **un intento**, y el siguiente espera sus 3 s.
 
-`tests/mc_revive_test.c` compiló el mailbox con `FM1_MC_HOST` (mismo struct, misma espera acotada, mismo
-`fm1_mc_hold`, un `fm1_mc_start` que el test controla) y mostró, con UBSan y este host x86:
+Sin el arreglo ese archivo no compila: no existe `fm1_mc_revive`. Ese es el "falla antes".
 
-1. un trabajo que core 1 no devuelve hace que `fm1_mc_wait` se rinda: `fm1_mc_on == 0`, `fm1_mc_lost == 2`;
-2. 1000 pasadas de lazo después, **sigue perdido**: es la sesión entera en un solo core;
-3. `fm1_mc_revive()` no intenta nada antes de 3 s de TIMER4; después de 3 s, con el arranque contestando 1, el core
-   vuelve y la marca se limpia;
-4. un arranque que falla es un intento, y el siguiente espera sus 3 s.
+Clase de la prueba: HOST. No toca registros ni el segundo core; el arranque que la prueba controla ocupa el lugar de
+`fm1_mc_start`. Prueba la máquina de estados, no el silicio.
 
-Clase: HOST. Prueba la máquina de estados del mailbox, no el silicio. El archivo se retiró del árbol junto con el
-arreglo (ver 5.3): un test que exige código que no existe deja la suite roja.
+Lo entregado:
 
-### 5.2 Lo que se midió en el build de destino (clase: firmware AC791N, `target build` de CI)
+- `fm1_mc_revive()` en `firmware/hal/fm1_multicore.h`: reintento acotado, sólo con `fm1_mc_on == 0` y
+  `fm1_mc_lost != 0`, cada 3 s de TIMER4 (72 000 000 ticks, resta sin signo, muy por debajo del envolvimiento de
+  178.9 s), y limpia la marca sólo si el arranque contesta 1.
+- La llamada está en `fx_rev_service()`, que el lazo principal ejecuta cada pasada; nunca en el ISR de audio.
+- `tests/mc_revive_test.c` en `tests/run_tests.sh` con UBSan.
 
-| intento | forma | `core + unattributed` (tope 47 360) | `fx + slicer` (tope 26 880) |
-|---|---|---|---|
-| A `a5a298ec` | llamada en `main.c` | 47 446 (+112) **FAIL** | 26 786 ok |
-| B `d358563b` | llamada en `fx_rev_service`, reloj de `fm1_ticks()` | 47 372 (+38) **FAIL** | 26 798 ok |
-| C `171dcea2` | en línea, reloj sólo con pérdida | 47 372 (+38) **FAIL** | 26 780 ok |
-| D `a36dfb4c` | cuerpo en el header, una copia por brazo | 47 372 (+38) **FAIL** | 26 788 ok |
-| E `223517ae` | como D, `noinline` y sin retorno | 47 438 (+78) **FAIL** | 26 736 ok |
-
-`tools/attr_core.py` sobre el ELF de `a36dfb4c` mostró el crecimiento exacto en el módulo: `fm1_main` 17 972 →
-17 986, `perf_press` 258 → 264, `perf_block` 916 → 918. No es el cuerpo de la vuelta (se inlinea en `fx`): es el
-efecto de alineación que ya se vio con `graph` en la fase anterior, y con 10 B libres antes del cambio cualquier
-llamada nueva lo pasa. El intento E demuestra lo contrario: forzar el cuerpo fuera de línea cuesta 40 B más.
-
-### 5.3 Por qué no se entrega
-
-`core + unattributed` está a **12 B** de su tope, y el tope no se mueve para tapar un rojo. El arreglo entra en la
-fase 3 con una condición: primero se liberan 12 B reales en ese módulo (`gen.c` 134 B, `crash_info.h` 126 B,
-`fm1_flash.h` 110 B, `eng_additive.c` 102 B son los candidatos que `attr_core.py` lista como no atribuidos) y vuelven
-el bloque, su llamada y `tests/mc_revive_test.c` en el mismo commit.
-
-Mientras tanto, lo que el propietario puede ver en la unidad v3.6.12, sin cambio de firmware: una sesión que perdió
-core 1 sigue degradada hasta el apagado, el watchdog NO la reinicia (el lazo lo alimenta), y MENÚ > ABOUT dice
-CORES 1. `tools/fm1_soak.py` (mejorado en esta fase) registra `c1_beat` y `t5_after_loop` en cada lectura y marca
-`mc_lost` / `mc_max_ticks` como "no está en el registro 0x14" en vez de inventar un 0.
+Pendiente, y es de la unidad: comprobar que una sesión con `fm1_mc_lost != 0` deja de degradarse después de la
+vuelta. Se ve en 0x14 (`fm1_mc_lost`, `fm1_mc_max_ticks`) y en MENÚ > ABOUT (CORES 1 → CORES 2). No se probó en
+hardware.
