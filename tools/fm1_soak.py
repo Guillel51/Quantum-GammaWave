@@ -34,6 +34,7 @@ window_from, window_to, exact_time, reset, vec, stage, page, loop_ms, loop_halve
 """
 import argparse
 import json
+import platform
 import os
 import subprocess
 import sys
@@ -45,6 +46,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CRASH = os.path.join(HERE, "fm1_crash.py")
 FM1_SOAK_JUMP = 1000          # more incidents than this in one period is a wrap or a lost window, not a count
 MASK32 = 0xFFFFFFFF
+
+
+def firmware_identity(path):
+    """The build this session runs against: the file's SHA-256 when the path is given, else the tree's version."""
+    out = {"version": None, "sha256": None, "size": None, "path": path or None}
+    try:
+        sys.path.insert(0, HERE)
+        import importlib
+        m = importlib.import_module("fm1_probe")
+        out["version"] = getattr(m, "FIRMWARE_VERSION", None)
+    except Exception:
+        pass
+    if path and os.path.exists(path):
+        import hashlib
+        h = hashlib.sha256()
+        with open(path, "rb") as g:
+            for b in iter(lambda: g.read(1 << 20), b""):
+                h.update(b)
+        out["sha256"] = h.hexdigest()
+        out["size"] = os.path.getsize(path)
+    return out
 
 
 def now_utc():
@@ -183,6 +205,15 @@ def one_poll(port, timeout):
         return {"answered": False, "error": "INVALID_RECORD", "why": "the answer has no record", "ms": ms}
     return {
         "answered": True, "ms": ms, "count": v("count"), "reset": v("reset"), "vec": v("vec"),
+        # (P1 FASE 2/12 2026-12-29) THE TWO LIVE FIGURES THE RECORD DOES CARRY. `dbg` is core 1's own beat
+        # (fm1_c1_beat, written by the second core) and `emu` is the TIMER5 ticks that ran after the loop's last
+        # heartbeat: one says whether core 1 was passing, the other whether the tick outlived the loop. `mc_lost` and
+        # `mc_max_ticks` are NOT in the 96 bytes of 0x14 (they are MENU > ABOUT / console figures), so they are
+        # written as null with the reason, never as a 0 that would read as "core 1 never lost".
+        "c1_beat": v("dbg"), "t5_after_loop": v("emu"),
+        "mc_lost": (v("mc_lost") if "mc_lost" in rec else None),
+        "mc_max_ticks": (v("mc_max_ticks") if "mc_max_ticks" in rec else None),
+        "live_not_in_record": [k for k in ("mc_lost", "mc_max_ticks") if k not in rec],
         "stage": v("stage"), "page": v("page"), "nested": nested,
         "loop_ms": etm[0], "loop_halves": etm[1], "halves_at_reset": etm[2], "in_audio": etm[3],
         "marks": [n for b, n in ((0x10, "XIP"), (0x20, "IRQ"), (0x40, "STALL")) if nested & b],
@@ -219,6 +250,12 @@ def summary(path, as_json=False):
             errs[e] = errs.get(e, 0) + 1
     rep["errors"] = errs
     rep["runs"] = len({r.get("run") for r in rows})
+    ends = [r for r in rows if r.get("kind") == "run_end"]
+    rep["sessions"] = [{"run": e.get("run"), "scenario": e.get("scenario"), "polls": e.get("polls"),
+                        "answered": e.get("answered"), "failed": e.get("failed"),
+                        "count_first": e.get("count_first"), "count_last": e.get("count_last"),
+                        "delta": e.get("delta"), "clean": e.get("clean"),
+                        "firmware": (e.get("firmware") or {}).get("sha256")} for e in ends]
     rep["count_first"] = rep["first"]
     rep["count_last"] = rep["last"]
     if as_json:
@@ -232,6 +269,12 @@ def summary(path, as_json=False):
         rep["count_first"], rep["count_last"], rep["incidents_min"],
         ", %d ambiguous window(s)" % rep["ambiguous"] if rep["ambiguous"] else "",
         ", %d reboot(s) suspected" % reboots if reboots else ""))
+    for s_ in rep["sessions"]:
+        print("  session %s %s: %d polls, %d answered, %d failed, count %s -> %s%s, fw %s, %s" % (
+            s_["run"], s_["scenario"], s_["polls"] or 0, s_["answered"] or 0, s_["failed"] or 0,
+            s_["count_first"], s_["count_last"], " (+%s)" % s_["delta"] if s_["delta"] else "",
+            (s_["firmware"] or "not recorded")[:16],
+            "CLEAN" if s_["clean"] else "WITH FAILED READS"))
     for i in rep["list"]:
         tag = "AMBIGUOUS" if i.get("ambiguous") else "+%d" % i.get("incidents_min", 0)
         when = i["window_to"] if i.get("exact_time") else "%s..%s" % (i["window_from"], i["window_to"])
@@ -247,6 +290,7 @@ def main():
     ap.add_argument("--port", default="")
     ap.add_argument("--timeout", type=float, default=5)
     ap.add_argument("--out", default="soak.jsonl")
+    ap.add_argument("--firmware", default="", help="the .fwsc this session runs against: its SHA-256 goes in the log")
     ap.add_argument("--summary", help="read a log and print its incidents instead of polling")
     ap.add_argument("--json", action="store_true", help="with --summary: the report as JSON")
     a = ap.parse_args()
@@ -254,16 +298,21 @@ def main():
         return summary(a.summary, a.json)
     run = now_utc()
     end = time.time() + a.minutes * 60.0
-    poll, prev = 0, None
+    poll, prev, last_good = 0, None, None
+    first_count, first_reading, failed = None, None, 0
+    fw = firmware_identity(a.firmware)
     existed = os.path.exists(a.out)
     with open(a.out, "a") as f:
         if not existed:
             f.write(json.dumps({"run": run, "when": run, "kind": "run_start", "scenario": a.scenario,
-                                "period": a.period, "minutes": a.minutes}) + "\n")
+                                "period": a.period, "minutes": a.minutes, "port": a.port,
+                                "firmware": fw, "host": platform.node()}) + "\n")
         while time.time() < end:
             poll += 1
             r = row(run, poll, a.scenario, one_poll(a.port, a.timeout))
             if r.get("answered"):
+                last_good = {k: r.get(k) for k in ("count", "stage", "vec", "reset", "c1_beat",
+                                                    "t5_after_loop", "loop_ms", "loop_halves", "marks")}
                 if prev is not None:
                     d = modular_delta(prev, r["count"])
                     r["delta"] = d
@@ -274,12 +323,27 @@ def main():
                     r["delta"], r["incidents_min"] = 0, 0
                 r["count_prev"] = prev
                 prev = r["count"]
+            else:
+                r["last_good"] = last_good      # (what the unit last said, so a gap is not a blank)
+            if r.get("answered"):
+                if first_count is None:
+                    first_count, first_reading = r.get("count"), r.get("when")
+            else:
+                failed += 1
             f.write(json.dumps(r) + "\n")
             f.flush()
             print("%s %s poll=%d count=%s answered=%s%s" % (
                 r["when"], r["scenario"], poll, r.get("count"), r.get("answered"),
                 "" if r.get("answered") else " (" + str(r.get("error")) + ")"))
             time.sleep(max(1.0, a.period))
+        # the session's own close: counters before and after, and what the port did, so a file is never "clean" just
+        # because it has no rows
+        f.write(json.dumps({"run": run, "when": now_utc(), "kind": "run_end", "scenario": a.scenario,
+                            "polls": poll, "answered": poll - failed, "failed": failed,
+                            "count_first": first_count, "count_last": prev,
+                            "delta": modular_delta(first_count, prev) if first_count is not None and prev is not None else None,
+                            "first_reading_when": first_reading, "last_good": last_good,
+                            "firmware": fw, "clean": failed == 0}) + "\n")
     return summary(a.out)
 
 

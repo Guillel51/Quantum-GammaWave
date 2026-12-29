@@ -145,10 +145,6 @@ static int fm1_mc_wait(void)
         fm1_mc_max_ticks = w;
     return 0;
 }
-#endif                                  /* FM1_MC_HOST */
-
-
-
 /* (P1 FASE 2/12 2026-12-29) THE WAY BACK. fm1_mc_wait gives core 1 up after 8 ms -- or a bad read, or a fault -- and
  * fm1_mc_hold stops it and clears fm1_mc_on. Nothing else in the tree called fm1_mc_start again, so one slow block
  * (an autosave, a flash window, a preset that reloads a bank) cost the session half its CPU: every part and the
@@ -171,6 +167,10 @@ static int fm1_mc_revive(void)
     fm1_mc_lost = 0;                        /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
     return 1;
 }
+
+#endif                                  /* FM1_MC_HOST */
+
+
 
 #ifndef FM1_MC_HOST                    /* the test stops at the predicate: no registers, no entry, no waits */
 /* carried across soft resets (a crash, the watchdog, an update), gone at power-off */
