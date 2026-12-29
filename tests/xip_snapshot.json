@@ -1,13 +1,13 @@
 {
  "sections": {
   ".boot_blob": 2668,
-  ".bss": 91592,
+  ".bss": 87752,
   ".c1_stacks": 7188,
   ".c1_text": 172,
   ".data": 876,
   ".hot_text": 0,
   ".lowbuf": 26840,
-  ".noinit": 7972,
+  ".noinit": 11812,
   ".pool": 308300,
   ".ram_text": 3676,
   ".ramdata": 0,
@@ -13156,7 +13156,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.6.16: the core-1 recovery count (fm1_mc_revs) and its console key cost 16 B of .text over the v3.6.15 snapshot; XIP free 3 234 B against a 2 304 B publication floor, the 4 096 B ideal band was already under by 926 B before this change (phase 3 watchdog gate)",
+  "accepted_below_ideal": "v3.6.17 fase 11/13: the second cold project image (3 840 B) moved from .bss to the .noinit that v3.6.15 left idle; .text and XIP are unchanged (581 168 B, 3 138 free, 834 over the 2 304 floor); the 4 096 ideal band was already short before this change",
   "free": 3234,
   "ideal": 4096,
   "under_ideal": 862
