@@ -1,6 +1,8 @@
 # FASE 9/13 — CPU, reparto multicore y picos: qué se midió y qué se cambió (2026-12-29)
 
-Árbol al empezar: `main` en `1aaefaea` (v3.6.16, fase 7/13). Versión que entrega: **v3.6.17**.
+Árbol al empezar: `main` en `1aaefaea` (v3.6.16, fase 7/13). Versión que entrega: **ninguna; esta fase no cambia el
+firmware** — el único cambio de código que se probó se midió y se revirtió (§2), y por §10 (corrección del
+2026-12-04) un cambio que no toca el firmware no sube versión ni publica release.
 
 Clases de medición, como manda §4, y no se mezclan en ninguna tabla:
 
@@ -40,7 +42,7 @@ Separación por clase (AC791N estático, listing de `eaff6b97`):
 | Fijo por bloque | `pfx_block` 20 181, `events_block` 7 946, `fx_run` 861, `mix_block` 113, `mc_split` 98 | 40.42 M/s | 1 378 Hz |
 | Por voz | `text_run` 478, `fm6_render` 310, `wt_render` 294, `add_render` 251, `formant_render` 240, `wheel_render` 237, `noise_render` 233, `lofi_render` 145, `drum_mix` 123 | 0.66 M/s por voz | hasta 6 partes × bloque |
 
-## 2. Cambio entregado: un test por bloque en el lazo de salida de FM6
+## 2. El cambio que se probó, se midió y se revirtió: un test por bloque en el lazo de salida de FM6
 
 `fm6_render` (eng_fm6.c) cerraba cada bloque con:
 
@@ -58,13 +60,17 @@ de liberación con él. No cambia ni un redondeo, así que los renders dorados t
 
 | Medición | Antes | Después | Δ |
 |---|---|---|---|
-| `fm6_render`, coste ponderado (AC791N estático, modelo del presupuesto) | ver §5 | ver §5 | — |
+| `fm6_render` instrucciones (AC791N estático) | 638 | 660 | **+22** |
+| `fm6_render` coste ponderado (AC791N estático) | 310 | 329 | **+19** |
 | `fm6_render` tamaño (HOST, `mem_delta.py`) | 2 595 B | 2 673 B | +78 B |
 | `fm6bank_test` (HOST) | verde | verde | igual |
-| renders dorados (`tests/regress`) | — | CI | — |
 
-Es un cambio **medido en la clase que lo puede medir**: el modelo estático no cuenta compares sueltos como bytes de
-reloj, pero sí instrucciones dentro de un bucle, y el condicional estaba dentro del bucle más caliente del motor.
+**Y se revirtió**, porque el beneficio no está medido en ninguna clase que este host pueda medir. El ahorro es
+dinámico (un compare y un select menos **por muestra ejecutada**), y el modelo del presupuesto pondera instrucciones
+presentes en el código, no ejecutadas: al desdoblar el lazo la función tiene más instrucciones y el único número que
+sé medir empeora. La regla de la fase es conservar sólo cambios con beneficio medido, así que el árbol queda como
+estaba y el intento queda escrito con sus números. Medirlo de verdad pide la unidad (o un `cpu2_job_us` por bloque
+con el cambio dentro), y no la hay.
 
 ## 3. Lo que se investigó y NO se cambió, con el motivo
 
