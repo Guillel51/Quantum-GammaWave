@@ -68,6 +68,14 @@ static uint32_t dv_kb(uint32_t us)
     k = 65536u - x + (x2 >> 1) - x3 / 6u + x4 / 24u;
     return k > 65535u ? 65535u : k;
 }
+/* (FASE 5/10 2026-12-29) THE CONSTANTS dv_kb() IS CALLED WITH, EVALUATED ONCE. `dv_kb` is a division and a fourth
+ * order series: cheap to write, not to run. Every block of a ringing hit asked it the same five or six questions --
+ * a choked hit's 1.5 ms, a SNAP lane's 3 ms and 3.5 ms, the octave below's 10 ms and the pitch envelope's 4 ms --
+ * and the answer cannot change: the argument is a literal. They are literals now, and `drumx_test` checks each one
+ * against `dv_kb()` so the two can never drift apart. The chart of what remains is a measurement: `tests/drum_bench`
+ * (HOST x86-64) before and after, in `docs/FASE5_DSP_2026-12-29.md`. */
+enum { DV_K1500 = 40428u, DV_K2500 = 49033u, DV_K3000 = 51460u, DV_K3500 = 53268u,
+       DV_K4000 = 54665u, DV_K10000 = 60950u };
 
 static void dx_trigger(dx_voice_t *v) { v->trig = 1; v->choke = 0; }
 static void dx_choke(dx_voice_t *v) { if (v->live) v->choke = 1; }
@@ -199,15 +207,16 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
     }
     /* the envelopes: held, then their tails; CLAP's noise struck again after 1 and 2 gaps (the first two 2.5 ms, the
      * last held) */
-    kb = v->choke ? dv_kb(1500u) : v->age < hold ? 65535u : dv_kb(snap ? 3000u : 3000u + (uint32_t)q[DXP_DECAY] * 150u);
-    kn = v->choke ? kb : dv_kb(snap ? 3500u : 3000u + (uint32_t)q[DXP_DECAY] * 300u);
+    kb = v->choke ? DV_K1500 : v->age < hold ? 65535u
+       : snap ? DV_K3000 : dv_kb(3000u + (uint32_t)q[DXP_DECAY] * 150u);
+    kn = v->choke ? kb : snap ? DV_K3500 : dv_kb(3000u + (uint32_t)q[DXP_DECAY] * 300u);
     eb = v->ea;
     en = v->en;
     eb1 = kb == 65535u ? eb : mulq16(eb, kb);
     es = v->es;                                          /* (the octave below: its own ~10 ms tail) */
-    es1 = v->choke ? mulq16(es, kb) : v->age < hold ? es : mulq16(es, dv_kb(10000u));
+    es1 = v->choke ? mulq16(es, kb) : v->age < hold ? es : mulq16(es, DV_K10000);
     if (clap && !v->choke && v->age < 2u * v->gap) {
-        en1 = mulq16(en, dv_kb(2500u));
+        en1 = mulq16(en, DV_K2500);
         if ((v->age + 1u) % v->gap == 0u)
             en1 = 1 << 30;
     } else if (!v->choke && v->age < (clap ? 2u * v->gap : 0u) + hold)
@@ -216,7 +225,7 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
         en1 = mulq16(en, kn);
     if (v->age < 255u)
         v->age++;
-    v->ep = (int32_t)(((uint32_t)v->ep * dv_kb(4000u)) >> 16);
+    v->ep = (int32_t)(((uint32_t)v->ep * DV_K4000) >> 16);
     inc = (int32_t)(v->inc >> 1);                        /* (>> 1: the ramp's step fits; << 1 again below) */
     inc1 = (int32_t)(pitch_inc((uint32_t)clamp(p16 + ((depth * v->ep) >> 15), 0, 2047)) >> 1);
     dinc = (inc1 - inc) / (int32_t)n;
@@ -327,9 +336,11 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
             v->rng = 0x2545F491;
         v->inc = pitch_inc((uint32_t)clamp(p16 + depth, 0, 2047));
     }
-    kb = v->choke ? dv_kb(1500u) : dv_kb(ta);            /* (a choked hit: gone in ~5 ms) */
+    kb = v->choke ? DV_K1500 : dv_kb(ta);                /* (a choked hit: gone in ~5 ms) */
     ea1 = mulq16(v->ea, kb);
-    en1 = mulq16(v->en, v->choke ? kb : dv_kb(tn));
+    /* (FASE 5/10) SNAP is the only mode whose noise tau differs from the amplitude's (a quarter of it): asked once,
+     * not twice. Same value, one division less per ringing hit per block. */
+    en1 = mulq16(v->en, v->choke || tn == ta ? kb : dv_kb(tn));
     ep1 = (int32_t)(((uint32_t)v->ep * dv_kb(tp)) >> 16);
     {
         uint32_t pm = (L->mode >> 5) & 3u;

@@ -120,6 +120,21 @@ static void save(const char *dir, const char *name, uint32_t n)
 int main(int argc, char **argv)
 {
     static const char *const NAME[8] = {"kick", "snare", "clap", "hatcl", "hatop", "tom", "rim", "bell"};
+    /* (FASE 5/10 2026-12-29) THE LITERALS dv_kb() WAS ASKED FOR. Every block of a ringing hit used to call the
+     * division and the fourth-order series for a tau that is a constant (1.5, 2.5, 3, 3.5, 4 and 10 ms); the engine
+     * carries the answers now (DV_K*). This check is what keeps the table and the function one answer: if anyone
+     * edits dv_kb, the constants it was replaced with are wrong and the hits change their decay. */
+    {
+        struct { uint32_t us, k; } const T[] = {{1500u, DV_K1500}, {2500u, DV_K2500}, {3000u, DV_K3000},
+                                                {3500u, DV_K3500}, {4000u, DV_K4000}, {10000u, DV_K10000}};
+        char b[128];
+        uint32_t i, ok = 1;
+        for (i = 0; i < sizeof T / sizeof T[0]; i++)
+            ok &= dv_kb(T[i].us) == T[i].k;
+        snprintf(b, sizeof b, "%u/%u equal dv_kb()", (unsigned)i, (unsigned)i);
+        check("the constants the engine carries are what dv_kb() answers", ok, "%s%s", ok ? "" : "drift: ",
+              ok ? b : "a value differs");
+    }
     const char *dir = argc > 1 ? argv[1] : "build/drumx_demo";
     char nm[64];
     uint32_t l, i;

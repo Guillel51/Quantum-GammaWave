@@ -1005,6 +1005,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "stack: the deepest frame chain of the mix, a project capture/pack and the UI stays in budget" \
         "$OUT/stack_watermark"
     $CC -O2 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -o "$OUT/eng_bench" tests/eng_bench.c -lm  # (FASE 7) one engine at polyphony: built, not run
+    $CC -O2 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/drum_bench" tests/drum_bench.c -lm  # (FASE 5/10) DRUM per block: built, not run
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/tempo_test" tests/tempo_test.c -lm
     run "tempo: the cached beat, div_samples and div_by_n equal the divisions they replaced" "$OUT/tempo_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/preset_audit_test" tests/preset_audit_test.c -lm
