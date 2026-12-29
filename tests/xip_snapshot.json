@@ -14,7 +14,7 @@
   ".shstrtab": 126,
   ".strtab": 39712,
   ".symtab": 57184,
-  ".text": 578328,
+  ".text": 578552,
   "NULL": 0
  },
  "symbols": {
@@ -10316,7 +10316,7 @@
   },
   "proj_import": {
    "kind": "FUNC",
-   "size": 3658
+   "size": 3736
   },
   "proj_legacy_drums.FX_DEF": {
    "kind": "OBJECT",
@@ -10360,11 +10360,11 @@
   },
   "proj_pack": {
    "kind": "FUNC",
-   "size": 1490
+   "size": 1578
   },
   "proj_packed_size": {
    "kind": "FUNC",
-   "size": 378
+   "size": 424
   },
   "proj_pdef": {
    "kind": "FUNC",
@@ -13156,7 +13156,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.6.17 fase 11/13: the second cold project image (3 840 B) moved from .bss to the .noinit that v3.6.15 left idle; .text and XIP are unchanged (581 168 B, 3 138 free, 834 over the 2 304 floor); the 4 096 ideal band was already short before this change",
+  "accepted_below_ideal": "v3.6.18 fase 12/12: the master EQ and M-WIDTH travel with the project (own block 'E' 'M', 7 packed bytes when set); storage + ota 19 802 -> 20 002, .text 578 328 -> 578 552 and the trim that brings the module under its cap takes a few bytes back; the 4 096 ideal band was already 862 short before this change (v3.6.17 note)",
   "free": 3234,
   "ideal": 4096,
   "under_ideal": 862

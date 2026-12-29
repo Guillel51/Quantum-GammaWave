@@ -786,6 +786,17 @@ static int proj_fg_used(const project_t *q)            /* (0.6.52) a FUGUE head 
                 return 1;
     return 0;
 }
+/* (FASE 12/12 2026-12-29) THE MASTER EQ AND M-WIDTH, WHICH WERE NEVER STORED: loading any project put them back at
+ * their defaults (the EQ off, M-WIDE 64). 1 = any of the five is not its default (the block 'E' 'M' is written);
+ * one copy of the test for the packed size and for the writer. */
+static int proj_em_used(const project_t *q)
+{
+    uint32_t i;
+    for (i = G_EQMODE; i <= G_MWIDTH; i++)
+        if (q->g[i] != GP[i].def)
+            return 1;
+    return 0;
+}
 static uint32_t proj_packed_size(const project_t *q)
 {
     uint32_t n = 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
@@ -804,9 +815,7 @@ static uint32_t proj_packed_size(const project_t *q)
     for (t = 0; t < NTRK; t++)                          /* (FASE 8) the matrix's slots 5..8, when one is set */
         for (i = 0; i < 4u; i++)
             if (q->t[t].mx[i][0] || q->t[t].mx[i][1] || q->t[t].mx[i][2]) { n += 2u + 12u * NTRK; t = NTRK; break; }
-    for (t = G_EQMODE, i = 0; t <= G_MWIDTH; t++)       /* (FASE 12/12) the master EQ and M-WIDTH, when not their defaults */
-        i |= (uint32_t)(q->g[t] != GP[t].def);
-    if (i)
+    if (proj_em_used(q))                                /* (FASE 12/12) the master EQ and M-WIDTH, when not their defaults */
         n += 2u + (G_MWIDTH + 1u - G_EQMODE);
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine < NENGINES ? q->t[t].engine : 0u;
@@ -947,19 +956,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
                 }
         }
     }
-    {   /* (FASE 12/12 2026-12-29) THE MASTER EQ AND M-WIDTH, AFTER THE MATRIX. They were never stored: loading any
-         * project put them back at their defaults. Own block 'E' 'M' (biased bytes), skipped when all five are the
-         * defaults (a project that never touched them is byte-identical to before), and last in the chain so a
-         * firmware before this one still reads the matrix and every fixed tail: it stops at 'M' 'X' and never
-         * looks at what follows. */
-        uint32_t any = 0;
+    if (proj_em_used(q)) {                              /* (FASE 12/12) 'E' 'M': biased bytes, AFTER the matrix so a
+                                                         * firmware before it still reads the matrix; skipped at defaults */
+        b[pos++] = 'E'; b[pos++] = 'M';
         for (i = G_EQMODE; i <= G_MWIDTH; i++)
-            any |= (uint32_t)(q->g[i] != GP[i].def);
-        if (any) {
-            b[pos++] = 'E'; b[pos++] = 'M';
-            for (i = G_EQMODE; i <= G_MWIDTH; i++)
-                b[pos++] = (uint8_t)(clamp(q->g[i], -64, 127) + 64);
-        }
+            b[pos++] = (uint8_t)(clamp(q->g[i], -64, 127) + 64);
     }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
@@ -1236,11 +1237,9 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                 pos += 3u;
             }
     }
-    if (pos + 2u + (G_MWIDTH + 1u - G_EQMODE) <= room && b[pos] == 'E' && b[pos + 1u] == 'M') {   /* (FASE 12/12) EQ, M-WIDTH */
+    if (pos + 2u + (G_MWIDTH + 1u - G_EQMODE) <= room && b[pos] == 'E' && b[pos + 1u] == 'M')   /* (FASE 12/12) EQ, M-WIDTH */
         for (i = G_EQMODE; i <= G_MWIDTH; i++)
             q->g[i] = (int16_t)clamp((int32_t)b[pos + 2u + i - G_EQMODE] - 64, GP[i].min, GP[i].max);
-        pos += 2u + (G_MWIDTH + 1u - G_EQMODE);
-    }
     /* (FASE 2) THE CLEAR THAT ATE WHAT WAS JUST READ. A project written before the recorded length existed plays as
      * it did because `memset(q, 0, ...)` at the top of this function leaves every duration at 0, and the x byte's
      * 0x40 is the only thing that sets one. This loop used to clear them again here -- after the steps were parsed --
