@@ -51,6 +51,11 @@ llena siga vacía mientras la apretada sostiene una copia.
 | RAM libre (piso 4 096) | 5 836 | **9 676** |
 | NOINIT libre | 7 724 | 3 884 |
 
+**Medido en el build de destino de v3.6.17** (`target build` de `2e286002`, `tools/resource_map.py`): `.bss` 87 752 B,
+`.data` 876 B, RAM **88 628 de 98 304 B (9 676 libres)** en el mapa de símbolos y 88 648 / 9 656 en la cuenta del linker
+(20 B de relleno de ventana); NOINIT **11 812 de 15 696 (3 884 libres)**; POOL 315 488 (12 192 libres), LOWBUF 26 840
+(5 928), XIP 581 168 (3 138 libres) — XIP no se movió, el cambio no añade código.
+
 **Por qué no cambia lo que el firmware recuerda.** Un slot no es un dato guardado: es un caché validado. Cada lectura
 pasa por `proj_import()`, que exige magia, tamaño, hash FNV-1a, `chain_valid()` y `motion_valid()`; una imagen que no
 cierra se descarta y se vuelve a leer de flash (`proj_fetch`, `persist_boot`). El indicador de sucio (`live.dirty`)
