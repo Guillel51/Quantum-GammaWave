@@ -53,25 +53,28 @@ int main(void)
     /* 3. the revive, paced on the audio halves count (one attempt every 1 024) */
     fm1_mc_start_answer = 0;
     fm1_mc_start_calls = 0;
-    r = fm1_mc_revive(1000u);                           /* not a 1 024 boundary: too soon */
+    for (i = 0; i < 239; i++)
+        r = fm1_mc_revive();                            /* 239 passes: not yet */
     CHECK(r == 0 && fm1_mc_start_calls == 0, "between attempts it does not try (no spin on a dead core)");
     fm1_mc_start_answer = 1;
-    r = fm1_mc_revive(2048u);                           /* 2 048 halves: an attempt */
+    r = fm1_mc_revive();                                /* the 240th pass: an attempt */
     CHECK(r == 1 && fm1_mc_start_calls == 1, "on a 1 024 boundary it tries once, and the start answers");
     CHECK(fm1_mc_on == 1 && fm1_mc_lost == 0u, "the core is back and the loss flag is cleared (CORES 2 again)");
 
     /* 4. it does not try while the core is up, and it paces a start that fails */
-    r = fm1_mc_revive(4096u);
+    r = fm1_mc_revive();
     CHECK(r == 0 && fm1_mc_start_calls == 1, "with the core up it does nothing");
     fm1_mc_hold();
     fm1_mc_lost = 1u;                                   /* a bad read: same way back */
     fm1_mc_start_answer = 0;
-    r = fm1_mc_revive(1024u);
+    for (i = 0; i < 240; i++)
+        r = fm1_mc_revive();
     CHECK(r == 0 && fm1_mc_start_calls == 2, "a start that fails is one attempt, not a loop");
-    r = fm1_mc_revive(1500u);
-    CHECK(r == 0 && fm1_mc_start_calls == 2, "and the next attempt waits for the next 1 024 halves");
+    for (i = 0; i < 239; i++)
+        r = fm1_mc_revive();
+    CHECK(r == 0 && fm1_mc_start_calls == 2, "and the next attempt waits its 240 passes");
     fm1_mc_start_answer = 1;
-    r = fm1_mc_revive(2048u);
+    r = fm1_mc_revive();
     CHECK(r == 1 && fm1_mc_start_calls == 3 && fm1_mc_on == 1 && fm1_mc_lost == 0u,
           "the second attempt after a failure does bring it back");
 

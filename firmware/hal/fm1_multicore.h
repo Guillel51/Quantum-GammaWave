@@ -152,20 +152,25 @@ static int fm1_mc_wait(void)
  * main context (fx_rev_service, once per pass), never from the audio ISR: a start waits up to 20 ms. It tries only
  * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
  * clears the loss flag only when the start answers 1. */
-/* (P1 FASE 3/12 2026-12-29) NO STATE OF ITS OWN, AND NO CLOCK READ. The first form kept a `static uint32_t` for the
- * last attempt and read TIMER4: the stamp was a new 4-byte .bss symbol the snapshot could not account for, and the
- * clock read cost instructions in the loop. The pace now comes from the audio halves count the unit already keeps
- * (`felucca_dbg.halves`, one per block): an attempt every 1 024 blocks, about 0.74 s. Same bound, no bytes of RAM, and
- * a lost core still comes back inside a second. */
-static int fm1_mc_revive(uint32_t halves)
+/* (P1 FASE 3/12 2026-12-29) ONE BYTE, AND NO CLOCK READ. The first form kept a `static uint32_t` for the last attempt
+ * and read TIMER4 -- a new 4-byte symbol the .bss snapshot could not account for, and instructions in the loop. The
+ * second tried to pace on the audio halves count, which is not visible in every unit this file is compiled into (the
+ * FELUCCA_FLASH=0 build said so: use of undeclared identifier 'felucca_dbg'). This one counts its own CALLS, and its
+ * caller -- fx_rev_service -- runs once per pass of the main loop: 240 passes is about 4 s at the loop's rate. One
+ * byte of RAM, no clock, and a lost core still comes back inside a few seconds. */
+static uint8_t fm1_mc_revive_n;
+static int fm1_mc_revive(void)
 {
-    if (fm1_mc_on || !fm1_mc_lost)
+    if (fm1_mc_on || !fm1_mc_lost) {            /* up, or nothing lost: the count starts over */
+        fm1_mc_revive_n = 0;
         return 0;
-    if (halves & 1023u)                     /* one attempt every 1 024 blocks (~0.74 s) */
+    }
+    if (++fm1_mc_revive_n < 240u)               /* one attempt every ~240 passes (~4 s) */
         return 0;
+    fm1_mc_revive_n = 0;
     if (!fm1_mc_start())
         return 0;
-    fm1_mc_lost = 0;                        /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
+    fm1_mc_lost = 0;                            /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
     return 1;
 }
 
@@ -373,20 +378,25 @@ static inline int fm1_mc_wait(void)
  * main context (fx_rev_service, once per pass), never from the audio ISR: a start waits up to 20 ms. It tries only
  * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
  * clears the loss flag only when the start answers 1. */
-/* (P1 FASE 3/12 2026-12-29) NO STATE OF ITS OWN, AND NO CLOCK READ. The first form kept a `static uint32_t` for the
- * last attempt and read TIMER4: the stamp was a new 4-byte .bss symbol the snapshot could not account for, and the
- * clock read cost instructions in the loop. The pace now comes from the audio halves count the unit already keeps
- * (`felucca_dbg.halves`, one per block): an attempt every 1 024 blocks, about 0.74 s. Same bound, no bytes of RAM, and
- * a lost core still comes back inside a second. */
-static int fm1_mc_revive(uint32_t halves)
+/* (P1 FASE 3/12 2026-12-29) ONE BYTE, AND NO CLOCK READ. The first form kept a `static uint32_t` for the last attempt
+ * and read TIMER4 -- a new 4-byte symbol the .bss snapshot could not account for, and instructions in the loop. The
+ * second tried to pace on the audio halves count, which is not visible in every unit this file is compiled into (the
+ * FELUCCA_FLASH=0 build said so: use of undeclared identifier 'felucca_dbg'). This one counts its own CALLS, and its
+ * caller -- fx_rev_service -- runs once per pass of the main loop: 240 passes is about 4 s at the loop's rate. One
+ * byte of RAM, no clock, and a lost core still comes back inside a few seconds. */
+static uint8_t fm1_mc_revive_n;
+static int fm1_mc_revive(void)
 {
-    if (fm1_mc_on || !fm1_mc_lost)
+    if (fm1_mc_on || !fm1_mc_lost) {            /* up, or nothing lost: the count starts over */
+        fm1_mc_revive_n = 0;
         return 0;
-    if (halves & 1023u)                     /* one attempt every 1 024 blocks (~0.74 s) */
+    }
+    if (++fm1_mc_revive_n < 240u)               /* one attempt every ~240 passes (~4 s) */
         return 0;
+    fm1_mc_revive_n = 0;
     if (!fm1_mc_start())
         return 0;
-    fm1_mc_lost = 0;                        /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
+    fm1_mc_lost = 0;                            /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
     return 1;
 }
 
