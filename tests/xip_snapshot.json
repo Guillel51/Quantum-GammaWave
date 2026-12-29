@@ -12,9 +12,9 @@
   ".ram_text": 3676,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39700,
-  ".symtab": 57168,
-  ".text": 578296,
+  ".strtab": 39712,
+  ".symtab": 57184,
+  ".text": 578328,
   "NULL": 0
  },
  "symbols": {
@@ -3276,7 +3276,7 @@
   },
   "cv_begin": {
    "kind": "FUNC",
-   "size": 104
+   "size": 102
   },
   "cv_bevel": {
    "kind": "FUNC",
@@ -4440,7 +4440,7 @@
   },
   "ed_handle": {
    "kind": "FUNC",
-   "size": 9402
+   "size": 9404
   },
   "ed_handle.CAP_B": {
    "kind": "OBJECT",
@@ -5306,6 +5306,10 @@
    "kind": "OBJECT",
    "size": 1
   },
+  "fm1_mc_revs": {
+   "kind": "OBJECT",
+   "size": 1
+  },
   "fm1_mc_run": {
    "kind": "FUNC",
    "size": 94
@@ -5572,7 +5576,7 @@
   },
   "fm6_render": {
    "kind": "FUNC",
-   "size": 1988
+   "size": 2014
   },
   "fm6_sanitize": {
    "kind": "FUNC",
@@ -5948,7 +5952,7 @@
   },
   "fx_rev_service": {
    "kind": "FUNC",
-   "size": 158
+   "size": 172
   },
   "fx_run": {
    "kind": "FUNC",
@@ -6156,7 +6160,7 @@
   },
   "gen_confirm_frame": {
    "kind": "FUNC",
-   "size": 5884
+   "size": 5886
   },
   "gen_confirm_frame.ed_t0": {
    "kind": "OBJECT",
@@ -7012,7 +7016,7 @@
   },
   "graph_scenes": {
    "kind": "FUNC",
-   "size": 746
+   "size": 734
   },
   "graph_scl_chord": {
    "kind": "FUNC",
@@ -13152,7 +13156,7 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.6.15 fase 6/12: the four project images leave .noinit (15 652 -> 7 972 B used, 7 724 B free) and cost 64 B of .text for the proj_slot_at() table; the ideal band was already under (v3.6.14 closed 3 234 B free against 4 096 ideal, spent by the phase-3 watchdog gate), so this build lands at 3 170 B free, 866 B over the 2 304 B publication floor",
+  "accepted_below_ideal": "v3.6.16: the core-1 recovery count (fm1_mc_revs) and its console key cost 16 B of .text over the v3.6.15 snapshot; XIP free 3 234 B against a 2 304 B publication floor, the 4 096 B ideal band was already under by 926 B before this change (phase 3 watchdog gate)",
   "free": 3234,
   "ideal": 4096,
   "under_ideal": 862
