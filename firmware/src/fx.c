@@ -2781,22 +2781,6 @@ static void cpu_mode_step(void)                          /* once a frame, from m
     fm1_irq_on();
 #endif
 }
-/* (P1 FASE 2/12 2026-12-29) LOSING CORE 1 WAS FOR EVER. fm1_mc_wait() gives the second core up after 8 ms -- or a
- * bad read, or a fault -- with fm1_mc_hold(), which stops it and clears fm1_mc_on, and nothing in the tree ever
- * called fm1_mc_start() again: one slow block (an autosave, a flash window, a preset that reloads a bank) moved every
- * part, the buses and the UI onto core 0 until the unit was switched off, twice the load on the same CPU, shedding and
- * a loop with no time. The watchdog could not see it: the main loop kept passing and kept feeding it. That is the
- * shape of a unit that gets slower and then stops without a crash page.
- *
- * This is the way back. It lives HERE, not in main.c, because `fx + slicer` has room and `core + unattributed` does
- * not (26 B), and it is called once per pass from the main loop -- never from the audio ISR: fm1_mc_start() waits up
- * to 20 ms for the second core to answer, which no block can afford. The retry is paced at 3 s, and it is only tried
- * while the core is held (`fm1_mc_on == 0`) and after a real loss (`fm1_mc_lost != 0`): a unit that never had a
- * second core keeps trying nothing, and `fm1_mc_barred()` (a soft reset that lost it twice) still refuses in
- * fm1_mc_start. On success the loss flag is cleared, so MENU > ABOUT says CORES 2 again and the next block hands the
- * parts back. */
-/* (P1 FASE 2/12 2026-12-29) reviving core 1 lives in fx_rev_service (below), where the main loop already passes. */
-
 static volatile int8_t mc_cur = -1;                      /* the part core 1 is in (a job given up: its matrix put back) */
 static uint8_t mc_mask_last;                             /* the parts core 1 had the last block (MENU > ABOUT, tests) */
 static uint32_t mc_jobs;                                 /* (0.6.72) blocks core 1 rendered parts in (console status) */
