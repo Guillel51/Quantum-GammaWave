@@ -40,7 +40,7 @@ KNOWN = {
     ("firmware/hal/fm1_crash.h", 130): "the crash policy: never returns",
     ("firmware/hal/fm1_irq.h", 69): "fm1_irq_save itself: it returns the level on purpose",
     ("firmware/hal/fm1_irq.h", 285): "the vector: never returns",
-    ("firmware/src/project.c", 1710): "a section longer than the window: 1762 closes it (named, not skipped)",
+    ("firmware/src/project.c", 1712): "a section longer than the window: 1764 closes it (named, not skipped)",
 }
 
 OPEN = re.compile(r"\bfm1_irq_off\(\)|\bfm1_irq_save\(\)")
