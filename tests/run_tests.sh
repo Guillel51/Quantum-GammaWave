@@ -660,6 +660,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 4/10) the three stack tools answer one question: they must give one number, on a fixture shaped like the
     # jump table that made two of them say 4 288 B where the third said 7 632 B, and on the real listing when there is one.
     run "STACK TOOLS AGREE: stack_worst, stack_depth and stack_scan give the same worst chain (a jump table does not split a function)" python3 tests/stack_tools_agree_test.py
+    # (P1 2026-12-29) TIMER4 envuelve cada 178.9 s y el watchdog son 8 s: diferencias sin signo, esperas con techo,
+    # y el watchdog nunca alimentado desde una espera que no demuestra progreso.
+    run "TIME WRAP: no signed tick difference, no wait without a ceiling, no watchdog feed inside a clock wait" python3 tests/time_wrap_test.py
     # (FASE 3) six parts, six engines, effects, chords, fast attacks, preset changes: the allocator's counters
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_stress_test" tests/poly_stress_test.c -lm
     run "POLY STRESS: 24 notes into 12 voices never exceed the pool, no part starved, no note denied, peak == what sounded, five parts + FX inside the block budget, an engine change under a held chord leaves nothing, 20 notes into 12 count their steals, 40 hanging notes clear without a reboot, a preset change on one part leaves the other part's shared window and its note, 30 preset changes under a chord leave no voice and 16-bit output" "$OUT/poly_stress_test"
