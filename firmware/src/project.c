@@ -804,6 +804,10 @@ static uint32_t proj_packed_size(const project_t *q)
     for (t = 0; t < NTRK; t++)                          /* (FASE 8) the matrix's slots 5..8, when one is set */
         for (i = 0; i < 4u; i++)
             if (q->t[t].mx[i][0] || q->t[t].mx[i][1] || q->t[t].mx[i][2]) { n += 2u + 12u * NTRK; t = NTRK; break; }
+    for (t = G_EQMODE, i = 0; t <= G_MWIDTH; t++)       /* (FASE 12/12) the master EQ and M-WIDTH, when not their defaults */
+        i |= (uint32_t)(q->g[t] != GP[t].def);
+    if (i)
+        n += 2u + (G_MWIDTH + 1u - G_EQMODE);
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine < NENGINES ? q->t[t].engine : 0u;
         n += 3u + PROJC_PMAP + 8u + (proj_fm_kept(q, t) ? FM6_PACKED : 0u);
@@ -941,6 +945,20 @@ static int proj_pack(project_store_t *out, const project_t *q)
                     b[pos++] = (uint8_t)clamp(q->t[t].mx[i][1], 0, MD_N - 1);
                     b[pos++] = (uint8_t)(clamp(q->t[t].mx[i][2], -64, 63) + 64);
                 }
+        }
+    }
+    {   /* (FASE 12/12 2026-12-29) THE MASTER EQ AND M-WIDTH, AFTER THE MATRIX. They were never stored: loading any
+         * project put them back at their defaults. Own block 'E' 'M' (biased bytes), skipped when all five are the
+         * defaults (a project that never touched them is byte-identical to before), and last in the chain so a
+         * firmware before this one still reads the matrix and every fixed tail: it stops at 'M' 'X' and never
+         * looks at what follows. */
+        uint32_t any = 0;
+        for (i = G_EQMODE; i <= G_MWIDTH; i++)
+            any |= (uint32_t)(q->g[i] != GP[i].def);
+        if (any) {
+            b[pos++] = 'E'; b[pos++] = 'M';
+            for (i = G_EQMODE; i <= G_MWIDTH; i++)
+                b[pos++] = (uint8_t)(clamp(q->g[i], -64, 127) + 64);
         }
     }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
@@ -1217,6 +1235,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                 q->t[t].mx[i][2] = (int16_t)clamp((int32_t)a - 64, -64, 63);
                 pos += 3u;
             }
+    }
+    if (pos + 2u + (G_MWIDTH + 1u - G_EQMODE) <= room && b[pos] == 'E' && b[pos + 1u] == 'M') {   /* (FASE 12/12) EQ, M-WIDTH */
+        for (i = G_EQMODE; i <= G_MWIDTH; i++)
+            q->g[i] = (int16_t)clamp((int32_t)b[pos + 2u + i - G_EQMODE] - 64, GP[i].min, GP[i].max);
+        pos += 2u + (G_MWIDTH + 1u - G_EQMODE);
     }
     /* (FASE 2) THE CLEAR THAT ATE WHAT WAS JUST READ. A project written before the recorded length existed plays as
      * it did because `memset(q, 0, ...)` at the top of this function leaves every duration at 0, and the x byte's

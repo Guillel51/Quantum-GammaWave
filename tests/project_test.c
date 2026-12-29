@@ -935,6 +935,26 @@ int main(void)
         ok = proj_pack_vb(&gs, &f) && proj_import(&h, &gs, sizeof gs) && !memcmp(h.t, f.t, PROJ_LT * sizeof f.t[0]) &&
              h.t[4].engine == trk_def_engine(4u) && h.t[4].step[0].time == ST_REST;
         bad += check("FUNB (0.5) -> five tracks: its four kept, T5 at its power-on sound, empty", ok);
+        {   /* (FASE 12/12 2026-12-29) the master EQ and M-WIDTH round trip; a project without the block reads their defaults;
+             * the defaults write no block, so a project that never touched them is packed as it was */
+            static project_t s1, s2;
+            uint32_t n0, n1;
+            s1 = f;
+            for (k = G_EQMODE; k <= G_MWIDTH; k++) s1.g[k] = GP[k].def;
+            s1.sum = proj_sum(&s1);
+            n0 = proj_packed_size(&s1);
+            ok = proj_pack(&gs, &s1) && proj_import(&s2, &gs, sizeof gs) && s2.g[G_MWIDTH] == GP[G_MWIDTH].def &&
+                 s2.g[G_EQMODE] == GP[G_EQMODE].def;
+            bad += check("FUNC: master EQ and M-WIDTH at their defaults write no block and load their defaults", ok);
+            s1 = f;
+            s1.g[G_EQMODE] = 1; s1.g[G_EQFREQ] = 90; s1.g[G_EQGAIN] = -12; s1.g[G_EQQ] = 80; s1.g[G_MWIDTH] = 100;
+            s1.sum = proj_sum(&s1);
+            n1 = proj_packed_size(&s1);
+            ok = proj_pack(&gs, &s1) && proj_import(&s2, &gs, sizeof gs) && s2.g[G_EQMODE] == 1 &&
+                 s2.g[G_EQFREQ] == 90 && s2.g[G_EQGAIN] == -12 && s2.g[G_EQQ] == 80 && s2.g[G_MWIDTH] == 100;
+            bad += check("FUNC: master EQ (mode, freq, gain, q) and M-WIDTH round trip", ok);
+            bad += check("FUNC: the EQ / M-WIDTH block costs 7 packed bytes when set", n1 == n0 + 7u);
+        }
         {   /* (JIANT 0.6.3) the SLICER's bus: its globals round trip; a project of before it: from the tracks' SLICERs */
             static project_t s1, s2;
             s1 = f;
