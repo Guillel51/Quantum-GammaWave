@@ -498,11 +498,25 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
     a = (mulq15(m->amp0, k) * (int32_t)(256u - n->trim)) >> 8;
     da = (((mulq15(m->amp1, k) * (int32_t)tb) >> 8) - a) >> FM6_LG_N;
     n->trim = fm6_trim[tr];
-    for (i = 0; i < FM6_N; i++) {
-        int32_t x = bus[i] - n->dc;
-        n->dc += x >> 10;                                 /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */
-        a += da;
-        out[i] += fg == 65536 ? (int32_t)(((int64_t)x * a) >> 26) : (int32_t)(((int64_t)x * a * fg) >> 42);
+    /* (FASE 9/13 2026-12-29) ONE TEST PER BLOCK, NOT PER SAMPLE. `fg` is this block's release gain and it is the same
+     * for all 32 samples: the conditional inside the loop asked it again at every sample, on the hottest path of the
+     * engine, for every sounding FM6 voice (up to six parts a block). The two bodies are the same arithmetic as before,
+     * the common one (fg == 65536, a held note) without the second multiply, so every golden render is unchanged; what
+     * goes away is one compare and one select per sample. */
+    if (fg == 65536) {
+        for (i = 0; i < FM6_N; i++) {
+            int32_t x = bus[i] - n->dc;
+            n->dc += x >> 10;                             /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */
+            a += da;
+            out[i] += (int32_t)(((int64_t)x * a) >> 26);
+        }
+    } else {
+        for (i = 0; i < FM6_N; i++) {
+            int32_t x = bus[i] - n->dc;
+            n->dc += x >> 10;
+            a += da;
+            out[i] += (int32_t)(((int64_t)x * a * fg) >> 42);
+        }
     }
     {   /* (FASE 2) CHARACTER: TONE (a one-pole high shelf), FOLD (a symmetric wavefolder: odd harmonics). They run
          * after the voice's amplitude, so the envelope is untouched and a zero block stays silent. s[0] is free in
