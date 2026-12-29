@@ -1876,23 +1876,6 @@ static void rev_arm(uint32_t ty)
 void fx_rev_service(void)
 {
     uint32_t s = rv_seq;
-#if FELUCCA_DUAL_CORE && !defined(FM1_MC_HOST)          /* (one core, or a host: nothing to revive) */
-    {   /* (P1 FASE 2/12) THE SECOND CORE COMES BACK. fm1_mc_wait() gives it up after 8 ms (or a bad read, or a
-         * fault) and nothing ever started it again: one slow block moved every part and the buses onto core 0 for
-         * the rest of the session, and the watchdog never saw it because the loop kept feeding it. 3 s of TIMER4
-         * between attempts (unsigned, far under its 179 s wrap), only while a loss is on record, and the flag is
-         * cleared only when the start answers 1. Not in the audio ISR: here the loop's own pass pays the 20 ms wait. */
-        static uint32_t mc_retry_t;
-        if (!fm1_mc_on && fm1_mc_lost) {                    /* (the clock is read only while a loss is on record) */
-            uint32_t tg = fm1_ticks();
-            if (tg - mc_retry_t >= 24000000u * 3u) {        /* 3 s, unsigned: far under the 179 s wrap */
-                mc_retry_t = tg;
-                if (fm1_mc_start())
-                    fm1_mc_lost = 0;
-            }
-        }
-    }
-#endif
     if (s == rv_seen)
         return;
     rev_clear_for(rv_ty);

@@ -86,21 +86,27 @@ Si alguien introduce la forma mala, el test falla.
 
 Nada de esto se probó en el equipo físico, no se flasheó ni se reinició nada, y no se inventó ninguna lectura.
 
-## 5. Fase 2/12: la vuelta de core 1 (v3.6.14)
+## 5. Fase 2/12: la vuelta de core 1, medida y no entregada
 
-Lo que la sección 2 dejó demostrado ya está corregido:
+El arreglo de la sección 2 se escribió, se midió y **no entró**: el árbol queda como estaba.
 
-- `fm1_mc_revive()` (fx.c) arranca core 1 otra vez cuando `fm1_mc_on == 0` y `fm1_mc_lost != 0`, con un ritmo de
-  3 s medido como diferencia sin signo de `fm1_ticks()` (TIMER4: 72 000 000 ticks, correcta en el envolvimiento de
-  178.9 s). Lee el contador él mismo porque `core.h` declara `fm1_ms` como `static` y cada unidad tiene su copia.
-- Si `fm1_mc_start()` contesta 1, `fm1_mc_lost` vuelve a 0: MENÚ > ABOUT dice CORES 2 y `fx.c` vuelve a repartir las
-  pistas en el bloque siguiente. `fm1_mc_barred()` sigue mandando: un reset suave que ya perdió el core dos veces no
-  se insiste.
-- La llamada está **una sola vez, en `fx_rev_service()`**, que el lazo principal llama cada pasada (main.c), nunca en el ISR de audio: `fm1_mc_start()` espera
-  hasta 20 ms y ningún bloque puede pagarlo.
-- `tests/mc_revive_test.py` es la regla permanente: una llamada, en `fx_rev_service`, con tope, sobre TIMER4, limpiando la marca sólo con
-  éxito, sin otro traductor unit que la llame, y con un stub que no toca registros en una compilación de un core.
+Lo que se midió (clase: firmware AC791N, `target build` de CI, tres intentos):
 
-Lo que sigue pendiente para cerrar P1 del todo: comprobar en la unidad que una sesión con `fm1_mc_lost != 0` deja de
-degradarse después de la vuelta (necesita la unidad encendida y una lectura 0x14), y la captura del próximo
-incidente con el procedimiento de la sección 4. Nada de esto se probó en hardware.
+| intento | dónde | `core + unattributed` | tope 47 360 | `fx + slicer` | tope 26 880 |
+|---|---|---|---|---|---|
+| llamada en `main.c` (`a5a298ec`) | core | 47 446 (+112) | **FAIL** | 26 786 (+42) | ok |
+| llamada en `fx_rev_service` (`d358563b`) | fx | 47 372 (+38) | **FAIL** | 26 798 (+54) | ok |
+| en línea, reloj solo con pérdida (`171dcea2`) | fx | 47 372 (+38) | **FAIL** | 26 780 (+36) | ok |
+
+Los tres se quedan a **12 B** del tope de `core + unattributed`, y el recorte del tercero no movió un byte: el
+compilador ya hundía la lectura del reloj dentro del ramal. Una llamada de más o de menos en `main.c` no cuesta
+4 B: mueve el módulo decenas de bytes, que es el efecto de alineación ya visto con `graph` en la fase anterior.
+
+Por eso la vuelta de core 1 pasa a la fase 3 con una condición explícita: **primero se liberan 12 B reales en
+`core + unattributed`**, y sólo entonces entra el bloque. `tests/mc_revive_test.py` está escrito y verde contra
+la forma que se quiso, y se vuelve a la suite en el mismo commit que el bloque; un test permanente que exige un
+código que no existe no se deja en la suite.
+
+Límite físico que sí vale desde ya, y que ningún cambio de código toca: una unidad que perdió core 1 sigue
+degradada hasta el apagado; mientras el watchdog siga alimentado no habrá página de crash, y la sesión de soak
+(`tools/fm1_soak.py`) es el único camino para verlo (0x14, campo `fm1_mc_lost`, MENÚ > ABOUT dice CORES 1).
