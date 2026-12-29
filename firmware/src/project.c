@@ -816,7 +816,7 @@ static uint32_t proj_packed_size(const project_t *q)
         for (i = 0; i < 4u; i++)
             if (q->t[t].mx[i][0] || q->t[t].mx[i][1] || q->t[t].mx[i][2]) { n += 2u + 12u * NTRK; t = NTRK; break; }
     if (proj_em_used(q))                                /* (FASE 12/12) the master EQ and M-WIDTH, when not their defaults */
-        n += 2u + (G_MWIDTH + 1u - G_EQMODE);
+        n += 7u;
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine < NENGINES ? q->t[t].engine : 0u;
         n += 3u + PROJC_PMAP + 8u + (proj_fm_kept(q, t) ? FM6_PACKED : 0u);
@@ -960,7 +960,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * firmware before it still reads the matrix; skipped at defaults */
         b[pos++] = 'E'; b[pos++] = 'M';
         for (i = G_EQMODE; i <= G_MWIDTH; i++)
-            b[pos++] = (uint8_t)(clamp(q->g[i], -64, 127) + 64);
+            b[pos++] = (uint8_t)(q->g[i] + 64);     /* (a project_t's globals are already clamped: capture, unpack) */
     }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
@@ -1237,7 +1237,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                 pos += 3u;
             }
     }
-    if (pos + 2u + (G_MWIDTH + 1u - G_EQMODE) <= room && b[pos] == 'E' && b[pos + 1u] == 'M')   /* (FASE 12/12) EQ, M-WIDTH */
+    if (pos + 7u <= room && b[pos] == 'E' && b[pos + 1u] == 'M')   /* (FASE 12/12) EQ, M-WIDTH */
         for (i = G_EQMODE; i <= G_MWIDTH; i++)
             q->g[i] = (int16_t)clamp((int32_t)b[pos + 2u + i - G_EQMODE] - 64, GP[i].min, GP[i].max);
     /* (FASE 2) THE CLEAR THAT ATE WHAT WAS JUST READ. A project written before the recorded length existed plays as
