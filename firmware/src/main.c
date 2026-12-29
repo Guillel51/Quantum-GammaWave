@@ -688,10 +688,6 @@ static void fm1_main(void)
         if (felucca_dbg.stage != 10u)
             fm1_wdt_feed();
         usb_retry(fm1_ms);
-        /* (P1 FASE 2/12) THE SECOND CORE COMES BACK. Nothing else ever called fm1_mc_start() again: a single
-         * 8 ms job (fm1_mc_wait) cost the session half its CPU, silently, and the watchdog could not see it.
-         * The body is in fx.c (this module has 26 B); here it is one call, paced there at 3 s. */
-        fm1_mc_revive(m);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
             bootguard.failed = 0;

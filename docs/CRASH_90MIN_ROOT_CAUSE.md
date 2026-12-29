@@ -91,13 +91,14 @@ Nada de esto se probó en el equipo físico, no se flasheó ni se reinició nada
 Lo que la sección 2 dejó demostrado ya está corregido:
 
 - `fm1_mc_revive()` (fx.c) arranca core 1 otra vez cuando `fm1_mc_on == 0` y `fm1_mc_lost != 0`, con un ritmo de
-  3 s medido como diferencia sin signo de `fm1_ms` (correcta en el envolvimiento de 49.7 días).
+  3 s medido como diferencia sin signo de `fm1_ticks()` (TIMER4: 72 000 000 ticks, correcta en el envolvimiento de
+  178.9 s). Lee el contador él mismo porque `core.h` declara `fm1_ms` como `static` y cada unidad tiene su copia.
 - Si `fm1_mc_start()` contesta 1, `fm1_mc_lost` vuelve a 0: MENÚ > ABOUT dice CORES 2 y `fx.c` vuelve a repartir las
   pistas en el bloque siguiente. `fm1_mc_barred()` sigue mandando: un reset suave que ya perdió el core dos veces no
   se insiste.
-- La llamada está **una sola vez, en el lazo principal** (main.c), nunca en el ISR de audio: `fm1_mc_start()` espera
+- La llamada está **una sola vez, en `fx_rev_service()`**, que el lazo principal llama cada pasada (main.c), nunca en el ISR de audio: `fm1_mc_start()` espera
   hasta 20 ms y ningún bloque puede pagarlo.
-- `tests/mc_revive_test.py` es la regla permanente: una llamada, en el lazo, con tope, limpiando la marca sólo con
+- `tests/mc_revive_test.py` es la regla permanente: una llamada, en `fx_rev_service`, con tope, sobre TIMER4, limpiando la marca sólo con
   éxito, sin otro traductor unit que la llame, y con un stub que no toca registros en una compilación de un core.
 
 Lo que sigue pendiente para cerrar P1 del todo: comprobar en la unidad que una sesión con `fm1_mc_lost != 0` deja de

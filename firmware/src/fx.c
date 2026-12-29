@@ -1873,9 +1873,18 @@ static void rev_arm(uint32_t ty)
 /* (this round) the deferred clear, from the main loop: never from the ISR. One pass clears for the model the
  * request names at the moment it started; a change made while it ran leaves rv_seen != rv_seq, so the reverb stays
  * muted and the next pass clears for the model that is there now. */
+void fm1_mc_revive(void);              /* (P1 FASE 2/12) below, with the reason: core 1 held after a loss */
+
 void fx_rev_service(void)
 {
     uint32_t s = rv_seq;
+    /* (P1 FASE 2/12 2026-12-29) THE WAY BACK FOR CORE 1 IS HERE, NOT IN main.c. main.c sits in
+     * `core + unattributed`, which has 26 B, and the call there measured 112 B of growth in the target build of
+     * a5a298ec (47 446 over a cap of 47 360) for one statement. This function is called by the main loop on every
+     * pass (main.c: fx_rev_service), lives in `fx + slicer` (136 B free) and already runs in main context, which is
+     * what fm1_mc_start needs: it waits up to 20 ms, so it can never run from the audio ISR. Reviving here costs the
+     * loop nothing it did not already pay. */
+    fm1_mc_revive();                                  /* (paced on TIMER4 inside: main.c has no counter this file can trust) */
     if (s == rv_seen)
         return;
     rev_clear_for(rv_ty);
@@ -2796,19 +2805,20 @@ static void cpu_mode_step(void)                          /* once a frame, from m
  * fm1_mc_start. On success the loss flag is cleared, so MENU > ABOUT says CORES 2 again and the next block hands the
  * parts back. */
 #if FELUCCA_DUAL_CORE && !defined(FM1_MC_HOST)          /* (one core, or a host: nothing to revive) */
-static uint32_t mc_retry_ms;                             /* the last attempt */
-void fm1_mc_revive(uint32_t ms)
+static uint32_t mc_retry_t;                              /* the last attempt, TIMER4 ticks */
+void fm1_mc_revive(void)
 {
+    uint32_t t = fm1_ticks();
     if (fm1_mc_on || !fm1_mc_lost)
         return;
-    if (ms - mc_retry_ms < 3000u)                        /* (unsigned: correct across the 49.7-day wrap) */
+    if (t - mc_retry_t < 24u * 1000u * 3000u)            /* 3 s: unsigned, and far under the 179 s wrap */
         return;
-    mc_retry_ms = ms;
+    mc_retry_t = t;
     if (fm1_mc_start())
         fm1_mc_lost = 0;
 }
 #else
-void fm1_mc_revive(uint32_t ms) { (void)ms; }
+void fm1_mc_revive(void) { }
 #endif
 
 static volatile int8_t mc_cur = -1;                      /* the part core 1 is in (a job given up: its matrix put back) */
