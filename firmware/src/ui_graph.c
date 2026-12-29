@@ -2336,6 +2336,12 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
         rowb_str(&r, mc_status());
         rowb_str(&r, " J ");
         rowb_int(&r, (int32_t)mc_jobs);
+#if FELUCCA_DUAL_CORE
+        if (fm1_mc_revs) {                      /* (FASE 7/13) lost and back: how many times, from the revive itself */
+            rowb_str(&r, " R ");
+            rowb_int(&r, (int32_t)fm1_mc_revs);
+        }
+#endif
         cv_text_r(224, 5, &AF_S, b, T_THEME, T_SURF);
     } else
         cv_text_r(224, 8, &AF_S, mc_status(), T_THEME, T_SURF);

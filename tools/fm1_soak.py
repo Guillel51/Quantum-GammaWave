@@ -307,9 +307,13 @@ def main():
             f.write(json.dumps({"run": run, "when": run, "kind": "run_start", "scenario": a.scenario,
                                 "period": a.period, "minutes": a.minutes, "port": a.port,
                                 "firmware": fw, "host": platform.node()}) + "\n")
+        t_prev = None
         while time.time() < end:
             poll += 1
+            t_now = time.time()
             r = row(run, poll, a.scenario, one_poll(a.port, a.timeout))
+            r["since_prev_s"] = round(t_now - t_prev, 1) if t_prev is not None else None
+            t_prev = t_now
             if r.get("answered"):
                 last_good = {k: r.get(k) for k in ("count", "stage", "vec", "reset", "c1_beat",
                                                     "t5_after_loop", "loop_ms", "loop_halves", "marks")}

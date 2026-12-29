@@ -159,6 +159,11 @@ static int fm1_mc_wait(void)
  * caller -- fx_rev_service -- runs once per pass of the main loop: 240 passes is about 4 s at the loop's rate. One
  * byte of RAM, no clock, and a lost core still comes back inside a few seconds. */
 static uint8_t fm1_mc_revive_n;
+/* (FASE 7/13 2026-12-29) HOW MANY TIMES IT CAME BACK. One byte, no new clock, no new counter to feed: it is the
+ * count of successful starts after a recorded loss, so MENU > ABOUT can say "R n" beside CORES 2 and an operator can
+ * tell a healthy session from one that loses and recovers core 1 over and over. Written only where a start was just
+ * answered 1 (once per recovery), never per pass and never in the audio ISR. */
+static uint8_t fm1_mc_revs;
 static int fm1_mc_revive(void)
 {
     if (fm1_mc_on || !fm1_mc_lost) {            /* up, or nothing lost: the count starts over */
@@ -171,6 +176,8 @@ static int fm1_mc_revive(void)
     if (!fm1_mc_start())
         return 0;
     fm1_mc_lost = 0;                            /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
+    if (fm1_mc_revs != 0xFFu)
+        fm1_mc_revs++;
     return 1;
 }
 
@@ -385,6 +392,11 @@ static inline int fm1_mc_wait(void)
  * caller -- fx_rev_service -- runs once per pass of the main loop: 240 passes is about 4 s at the loop's rate. One
  * byte of RAM, no clock, and a lost core still comes back inside a few seconds. */
 static uint8_t fm1_mc_revive_n;
+/* (FASE 7/13 2026-12-29) HOW MANY TIMES IT CAME BACK. One byte, no new clock, no new counter to feed: it is the
+ * count of successful starts after a recorded loss, so MENU > ABOUT can say "R n" beside CORES 2 and an operator can
+ * tell a healthy session from one that loses and recovers core 1 over and over. Written only where a start was just
+ * answered 1 (once per recovery), never per pass and never in the audio ISR. */
+static uint8_t fm1_mc_revs;
 static int fm1_mc_revive(void)
 {
     if (fm1_mc_on || !fm1_mc_lost) {            /* up, or nothing lost: the count starts over */
@@ -397,6 +409,8 @@ static int fm1_mc_revive(void)
     if (!fm1_mc_start())
         return 0;
     fm1_mc_lost = 0;                            /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
+    if (fm1_mc_revs != 0xFFu)
+        fm1_mc_revs++;
     return 1;
 }
 

@@ -35,6 +35,7 @@ int main(void)
     fm1_mc_on = 1;
     fm1_mc_lost = 0;
     fm1_mc_max_ticks = 0;
+    fm1_mc_revs = 0;
     fm1_mc_box.job = 7u;
     fm1_mc_box.done = 6u;
     r = fm1_mc_wait();                                  /* the count ends it: the clock does not move */
@@ -60,6 +61,9 @@ int main(void)
     r = fm1_mc_revive();                                /* the 240th pass: an attempt */
     CHECK(r == 1 && fm1_mc_start_calls == 1, "on a 1 024 boundary it tries once, and the start answers");
     CHECK(fm1_mc_on == 1 && fm1_mc_lost == 0u, "the core is back and the loss flag is cleared (CORES 2 again)");
+    /* (FASE 7/13 2026-12-29) MENU > ABOUT SAYS HOW MANY TIMES, AND ONLY WHEN IT CAME BACK. One byte counted where a
+     * start was answered 1: a failed attempt does not move it, so "R n" is a count of recoveries and never of tries. */
+    CHECK(fm1_mc_revs == 1u, "one recovery is one count for ABOUT's R");
 
     /* 4. it does not try while the core is up, and it paces a start that fails */
     r = fm1_mc_revive();
@@ -70,6 +74,7 @@ int main(void)
     for (i = 0; i < 240; i++)
         r = fm1_mc_revive();
     CHECK(r == 0 && fm1_mc_start_calls == 2, "a start that fails is one attempt, not a loop");
+    CHECK(fm1_mc_revs == 1u, "a failed start does not count as a recovery");
     for (i = 0; i < 239; i++)
         r = fm1_mc_revive();
     CHECK(r == 0 && fm1_mc_start_calls == 2, "and the next attempt waits its 240 passes");
@@ -77,6 +82,7 @@ int main(void)
     r = fm1_mc_revive();
     CHECK(r == 1 && fm1_mc_start_calls == 3 && fm1_mc_on == 1 && fm1_mc_lost == 0u,
           "the second attempt after a failure does bring it back");
+    CHECK(fm1_mc_revs == 2u, "and only the success counted: two recoveries in two losses");
 
     printf("mc revive: %s\n", bad ? "FAILED" : "all passed");
     return bad ? 1 : 0;
