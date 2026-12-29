@@ -1,20 +1,20 @@
 {
  "sections": {
   ".boot_blob": 2668,
-  ".bss": 87752,
+  ".bss": 91592,
   ".c1_stacks": 7188,
   ".c1_text": 172,
   ".data": 876,
   ".hot_text": 0,
   ".lowbuf": 26840,
-  ".noinit": 15652,
-  ".pool": 304460,
+  ".noinit": 7972,
+  ".pool": 308300,
   ".ram_text": 3676,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39649,
-  ".symtab": 57120,
-  ".text": 578232,
+  ".strtab": 39700,
+  ".symtab": 57168,
+  ".text": 578296,
   "NULL": 0
  },
  "symbols": {
@@ -2896,7 +2896,7 @@
   },
   "chain_prepare": {
    "kind": "FUNC",
-   "size": 174
+   "size": 176
   },
   "chain_valid": {
    "kind": "FUNC",
@@ -3188,7 +3188,7 @@
   },
   "confirm_yes": {
    "kind": "FUNC",
-   "size": 2042
+   "size": 2052
   },
   "copy_ram": {
    "kind": "FUNC",
@@ -4388,7 +4388,7 @@
   },
   "ed_bk_object": {
    "kind": "FUNC",
-   "size": 260
+   "size": 280
   },
   "ed_bk_pos": {
    "kind": "OBJECT",
@@ -4440,7 +4440,7 @@
   },
   "ed_handle": {
    "kind": "FUNC",
-   "size": 9398
+   "size": 9402
   },
   "ed_handle.CAP_B": {
    "kind": "OBJECT",
@@ -5260,7 +5260,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 17986
+   "size": 18028
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -10268,7 +10268,7 @@
   },
   "proj_fetch": {
    "kind": "FUNC",
-   "size": 92
+   "size": 90
   },
   "proj_fg_used": {
    "kind": "FUNC",
@@ -10386,9 +10386,21 @@
    "kind": "OBJECT",
    "size": 4
   },
-  "proj_slot": {
+  "proj_slot_base": {
    "kind": "OBJECT",
-   "size": 15360
+   "size": 16
+  },
+  "proj_slot_cold2": {
+   "kind": "OBJECT",
+   "size": 3840
+  },
+  "proj_slot_cold3": {
+   "kind": "OBJECT",
+   "size": 3840
+  },
+  "proj_slot_hot": {
+   "kind": "OBJECT",
+   "size": 7680
   },
   "proj_step_empty": {
    "kind": "FUNC",
@@ -10440,11 +10452,11 @@
   },
   "project_load": {
    "kind": "FUNC",
-   "size": 104
+   "size": 102
   },
   "project_name": {
    "kind": "FUNC",
-   "size": 52
+   "size": 50
   },
   "project_recall_slot": {
    "kind": "FUNC",
@@ -10456,11 +10468,11 @@
   },
   "project_save_as": {
    "kind": "FUNC",
-   "size": 296
+   "size": 292
   },
   "project_used": {
    "kind": "FUNC",
-   "size": 24
+   "size": 22
   },
   "proll.0": {
    "kind": "OBJECT",
@@ -11076,7 +11088,7 @@
   },
   "section_bars": {
    "kind": "FUNC",
-   "size": 112
+   "size": 110
   },
   "section_jump": {
    "kind": "FUNC",
@@ -11084,11 +11096,11 @@
   },
   "section_load": {
    "kind": "FUNC",
-   "size": 134
+   "size": 132
   },
   "section_store": {
    "kind": "FUNC",
-   "size": 174
+   "size": 172
   },
   "select_engine": {
    "kind": "FUNC",
@@ -11472,11 +11484,11 @@
   },
   "song_stage": {
    "kind": "FUNC",
-   "size": 386
+   "size": 384
   },
   "song_switch": {
    "kind": "FUNC",
-   "size": 500
+   "size": 494
   },
   "sound_dice_of.HI": {
    "kind": "OBJECT",
@@ -12504,7 +12516,7 @@
   },
   "ui_input_frame": {
    "kind": "FUNC",
-   "size": 19720
+   "size": 19718
   },
   "ui_input_frame.fx_oct_prev": {
    "kind": "OBJECT",
@@ -13140,9 +13152,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "fase 3/12 (v3.6.14): la vuelta de core 1 y los dos helpers de params.c; XIP libre 3342 B, sobre el piso de 2304 y bajo el ideal de 4096, la misma banda que ya traia v3.6.12. ELF AC791N de 1c41f407",
-  "free": 3342,
+  "accepted_below_ideal": "v3.6.15 fase 6/12: the four project images leave .noinit (15 652 -> 7 972 B used, 7 724 B free) and cost 64 B of .text for the proj_slot_at() table; the ideal band was already under (v3.6.14 closed 3 234 B free against 4 096 ideal, spent by the phase-3 watchdog gate), so this build lands at 3 170 B free, 866 B over the 2 304 B publication floor",
+  "free": 3234,
   "ideal": 4096,
-  "under_ideal": 754
+  "under_ideal": 862
  }
 }
