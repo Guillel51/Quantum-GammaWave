@@ -307,12 +307,17 @@ jobs:
           # en el ELF de 24cd359d: 28 030 contra el baseline 27 408, o sea 622 de crecimiento y 238 B menos que el
           # arbol de v3.5.96. El cap de 28 300 no se movio: quedan 270 B libres.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=3916 --allow-growth "fx + slicer=44" \
+            --allow-growth XIP=3916 --allow-growth "fx + slicer=52" \
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=390" \
             --allow-growth "engines=622" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=298" --allow-growth RAMTEXT=1024 \
             --allow-growth "storage + ota=94"
+          # (P1 FASE 7/13 2026-12-29) "fx + slicer" 44 -> 52: fm1_mc_revs, el byte que cuenta las recuperaciones de
+          # core 1, y su incremento (que vive en el cuerpo inlineado de fm1_mc_revive, en fx.c) suman 8 B sobre los 44
+          # de la fase 3: medido en el target build de 6a845cbc, fx + slicer 26 796 contra el baseline 26 744 (+52) y
+          # 84 B por debajo de su cap de 26 880. El cap no se mueve. El contador se lee por consola (cpu2_revives):
+          # la fila de ABOUT cuesta 28 B sobre un `graph (the pages)` que estaba en su cap y no se tomo.
           # (P1 FASE 3/12 2026-12-29) "fx + slicer" 22 -> 44, y el cap de 26 880 NO se mueve (quedan 92 B libres).
           # La vuelta de core 1 vive en fx_rev_service y en el cuerpo de fm1_mc_revive: 26 744 -> 26 788, +44 B
           # declarados. Los mismos bytes salieron de `core + unattributed` con dos helpers de formato en params.c
