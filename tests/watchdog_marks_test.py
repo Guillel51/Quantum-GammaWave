@@ -43,8 +43,17 @@ if i_record < 0:
     fails.append("main.c no longer puts core 1's beat into the hang record")
 elif i_clear < 0:
     fails.append("core 1 never clears fm1_c1_beat: the next boot would read this run's count as the crash's")
-elif mc.find("fm1_c1_beat = 0;") > mc.find("for (;;)"):
-    fails.append("fm1_c1_beat is cleared inside core 1's job loop, not once before it")
+else:
+    # (P1 FASE 3/12 2026-12-29) THE ANSWER IS CORE 1'S LOOP, NOT THE FIRST LOOP IN THE FILE. The host arm above carries
+    # its own `for (;;)` (fm1_mc_wait's simulated wait, added in fase 2/12), so the old `mc.find("for (;;)")` matched a
+    # loop that runs before the beat clear is even compiled in, and reported the clear as being inside core 1's job
+    # loop. Look for the loop of the arm that has one: the code after `#ifndef FM1_MC_HOST`.
+    i_arm = mc.find("#ifndef FM1_MC_HOST")
+    i_loop = mc.find("for (;;)", i_arm) if i_arm >= 0 else -1
+    if i_loop < 0:
+        fails.append("core 1's job loop is gone from the unit arm of the header")
+    elif mc.find("fm1_c1_beat = 0;") > i_loop:
+        fails.append("fm1_c1_beat is cleared inside core 1's job loop, not once before it")
 
 # 3. THE MASK MARK WAS REVERTED BY BYTES, NOT BY IDEA: the target build put the image over two hard gates. The test
 # keeps the invariant that the mask is still one counted section and that the fault handler pins it, so the byte
