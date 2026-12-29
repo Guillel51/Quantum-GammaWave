@@ -104,75 +104,6 @@ static uint8_t fm1_mc_on;                       /* answering: core 0 may hand it
 static uint8_t fm1_mc_lost;                     /* why it stopped: 1 a wrong job, 2 a job not back, 3 a fault */
 static uint32_t fm1_mc_max_ticks;               /* the longest wait for a job (TIMER4 ticks): MENU > ABOUT */
 
-#ifdef FM1_MC_HOST
-/* (P1 FASE 2/12 2026-12-29) THE LOSS, EXERCISED. `fm1_mc_wait` gives core 1 up when a job does not come back, and
- * until this phase nothing started it again: the unit ran the rest of the session on one core. The target path can
- * not be run here (registers, the second core), so the host gets the same three pieces the recovery asks of it --
- * hold, the bounded wait, and a start whose answer the test sets -- and tests/mc_revive_test.c runs the state
- * machine the image runs: a job that never returns, then the revive. */
-static int fm1_mc_start_answer;              /* the test: what the next start answers (0: core 1 does not) */
-static int fm1_mc_start_calls;               /* the test: how many starts were tried */
-static inline void fm1_mc_hold(void) { fm1_mc_on = 0; }
-static int fm1_mc_start(void)
-{
-    fm1_mc_start_calls++;
-    if (!fm1_mc_start_answer) {
-        fm1_mc_on = 0;
-        return 0;
-    }
-    fm1_mc_on = 1;
-    return 1;
-}
-/* the same loop fm1_mc_wait runs below, on the simulated box and the test's clock */
-static int fm1_mc_wait(void)
-{
-    uint32_t t0 = FM1_C1_T4(), w, n = FM1_MC_WAIT_SPINS;
-    for (;;) {
-        FM1_C1_SYNC();
-        if (fm1_mc_box.done == fm1_mc_box.job)
-            break;
-        if (fm1_mc_box.bad || FM1_C1_T4() - t0 > FM1_MC_WAIT_TICKS || !--n) {
-            fm1_mc_lost = fm1_mc_box.bad ? 1u : 2u;
-            w = FM1_C1_T4() - t0;
-            if (w > fm1_mc_max_ticks)
-                fm1_mc_max_ticks = w;
-            fm1_mc_hold();
-            return -1;
-        }
-    }
-    w = FM1_C1_T4() - t0;
-    if (w > fm1_mc_max_ticks)
-        fm1_mc_max_ticks = w;
-    return 0;
-}
-/* (P1 FASE 2/12 2026-12-29) THE WAY BACK. fm1_mc_wait gives core 1 up after 8 ms -- or a bad read, or a fault -- and
- * fm1_mc_hold stops it and clears fm1_mc_on. Nothing else in the tree called fm1_mc_start again, so one slow block
- * (an autosave, a flash window, a preset that reloads a bank) cost the session half its CPU: every part and the
- * buses on core 0, and the watchdog blind because the loop kept feeding it. This is the bounded retry, called from
- * main context (fx_rev_service, once per pass), never from the audio ISR: a start waits up to 20 ms. It tries only
- * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
- * clears the loss flag only when the start answers 1. */
-static uint32_t fm1_mc_retry_t;
-/* (P1 FASE 2/12 2026-12-29) NOINLINE, AND MEASURED: inlined into the loop it cost 14 B in fm1_main plus its
- * neighbours, and `core + unattributed` sits 12 B over its cap; as one body it is a call from the loop and nothing
- * else. */
-static __attribute__((noinline)) void fm1_mc_revive(void)
-{
-    uint32_t t;
-    if (fm1_mc_on || !fm1_mc_lost)
-        return;
-    t = FM1_C1_T4();
-    if (t - fm1_mc_retry_t < 24000u * 3000u)
-        return;
-    fm1_mc_retry_t = t;
-    if (fm1_mc_start())
-        fm1_mc_lost = 0;                    /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
-}
-
-#endif                                  /* FM1_MC_HOST */
-
-
-
 #ifndef FM1_MC_HOST                    /* the test stops at the predicate: no registers, no entry, no waits */
 /* carried across soft resets (a crash, the watchdog, an update), gone at power-off */
 #define FM1_MC_BAR_MAGIC 0x3152414Au            /* "JAR1" */
@@ -365,29 +296,4 @@ static inline int fm1_mc_wait(void)
         fm1_mc_max_ticks = w;
     return 0;
 }
-
-/* (P1 FASE 2/12 2026-12-29) THE WAY BACK. fm1_mc_wait gives core 1 up after 8 ms -- or a bad read, or a fault -- and
- * fm1_mc_hold stops it and clears fm1_mc_on. Nothing else in the tree called fm1_mc_start again, so one slow block
- * (an autosave, a flash window, a preset that reloads a bank) cost the session half its CPU: every part and the
- * buses on core 0, and the watchdog blind because the loop kept feeding it. This is the bounded retry, called from
- * main context (fx_rev_service, once per pass), never from the audio ISR: a start waits up to 20 ms. It tries only
- * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
- * clears the loss flag only when the start answers 1. */
-static uint32_t fm1_mc_retry_t;
-/* (P1 FASE 2/12 2026-12-29) NOINLINE, AND MEASURED: inlined into the loop it cost 14 B in fm1_main plus its
- * neighbours, and `core + unattributed` sits 12 B over its cap; as one body it is a call from the loop and nothing
- * else. */
-static __attribute__((noinline)) void fm1_mc_revive(void)
-{
-    uint32_t t;
-    if (fm1_mc_on || !fm1_mc_lost)
-        return;
-    t = FM1_C1_T4();
-    if (t - fm1_mc_retry_t < 24000u * 3000u)
-        return;
-    fm1_mc_retry_t = t;
-    if (fm1_mc_start())
-        fm1_mc_lost = 0;                    /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
-}
-
 #endif                                  /* FM1_MC_HOST */

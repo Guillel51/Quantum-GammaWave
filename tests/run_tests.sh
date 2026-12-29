@@ -1113,10 +1113,6 @@ if [ -f build/gen/felucca_tables.h ]; then
     echo "== parameter and engine tables as JSON (for the editor mock test)"
     "$OUT/descdump" > "$OUT/desc.json" || fail=1
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/drumx_test" tests/drumx_test.c -lm
-    # (P1 FASE 2/12) el mailbox en un host: un trabajo que core 1 no devuelve deja la sesion en un core,
-    # y la vuelta acotada lo recupera. Antes del arreglo este archivo no compila: ese es el test que falla.
-    $CC -O2 -fsanitize=undefined -fno-sanitize-recover=undefined -Wno-unused-function -o "$OUT/mc_revive_test" tests/mc_revive_test.c
-    run "MC REVIVE: an 8 ms job timeout leaves core 1 lost for the session; the bounded retry brings it back" "$OUT/mc_revive_test"
     mkdir -p build/drumx_demo
     run "DRUM-X: every lane sounds and ends, MORPH, PITCH, NOIS, hat choke, group mutes, demos" "$OUT/drumx_test" build/drumx_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/noise_test" tests/noise_test.c -lm

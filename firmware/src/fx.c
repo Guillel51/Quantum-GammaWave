@@ -1876,9 +1876,6 @@ static void rev_arm(uint32_t ty)
 void fx_rev_service(void)
 {
     uint32_t s = rv_seq;
-#if FELUCCA_DUAL_CORE
-    fm1_mc_revive();                       /* (P1 FASE 2/12) core 1 comes back: the loop's own pass pays the wait */
-#endif
     if (s == rv_seen)
         return;
     rev_clear_for(rv_ty);
