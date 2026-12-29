@@ -1,6 +1,7 @@
 # Fase 5/12 — DSP, mezcla, DRUM, FX y underruns
 
-Fecha: 2026-12-29. Versión que entrega: **v3.6.15**.
+Fecha: 2026-12-29. Versión que entrega: **ninguna: el firmware queda en v3.6.14** (no hay cambio de firmware que
+publique; lo que entrega la fase son medidas, la puerta de los 25 WAV y este documento).
 
 Clases de medición (AGENTS §4):
 
@@ -34,10 +35,10 @@ muestras/s son ~46 M instrucciones/s en el mejor caso, y es el número que crece
 `dx_run` y `dx_run_sn` llevan **2 divides cada uno** (ya no 12: la fase 5/10 de DRUM tabuló los `dv_kb` constantes
 en `DV_K1500 … DV_K10000`). Las que quedan son de bloque, no de muestra.
 
-## 2. Lo entregado: MORPH en sus extremos no divide
+## 2. El candidato: MORPH en sus extremos no divide (medido, **rechazado**)
 
-`dx_run_sn` (SNARE / CLAP) recorre **todos los parámetros del kit** cada bloque y divide por 127 en cada uno (en
-`dx_run`, CLASSIC, queda igual: ver el final de esta sección):
+`dx_run_sn` (SNARE / CLAP) y `dx_run` (CLASSIC) recorren **todos los parámetros del kit** cada bloque y dividen por
+127 en cada uno:
 
 ```c
 q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
@@ -51,18 +52,32 @@ resultado es exacto **sin dividir**:
 - `morph == 127` → `L->a[i] + (L->b[i] - L->a[i]) * 127 / 127`. El producto es múltiplo exacto de 127, así que la
   división truncada hacia cero devuelve la diferencia tal cual: `L->b[i]`.
 
-Es igualdad por aritmética entera, no por aproximación: no hay nada que redondear. El centro del mando conserva la
-división de siempre. La forma es **un** bucle extra para los dos extremos (`q[i] = morph ? L->b[i] : L->a[i]`), no dos:
-la primera versión abría tres bucles en los dos motores y el build de destino la rechazó, `voice + mod` **17 674 con
-tope 17 664** (+100 B, 10 por encima). Con la forma compacta y sólo en `dx_run_sn`, el mismo cambio cabe.
+Es igualdad por aritmética entera, no por aproximación: no hay nada que redondear. **El sonido no se movió**, y se
+comprobó byte a byte en las dos formas que se probaron: los **25 WAV** de `drumx_test` (cada carril en MORPH 0, 64 y
+127, más el barrido) dieron el **mismo SHA-256 antes y después, 25 de 25**, y `drumx_test` y `audio_test` quedaron
+verdes en host.
 
-**Y está comprobado byte a byte**: los **25 WAV** de `drumx_test` (cada carril en MORPH 0, 64 y 127, más el barrido)
-dan el **mismo SHA-256 antes y después, 25 de 25**. `tests/drumx_test.c` y `tests/audio_test.c` verdes en host.
+Y aun así **se revirtió**, por lo que costó:
 
-**Test permanente nuevo:** `tests/drum_wav_test.py` compara esos 25 WAV contra `tests/data/drumx_wav.sha256` y corre
-en la suite justo después de `drumx_test`. Es la puerta que faltaba: el intento de la fase anterior cambió **6 de 25**
-WAV con valores idénticos y nadie pudo explicar por qué, así que se revirtió; ahora ese síntoma no puede pasar
-inadvertido, y el que lo provoque tendrá que explicarlo antes de publicar.
+| Forma | `voice + mod` (AC791N estático) | Veredicto |
+|---|---|---|
+| Tres bucles en los dos motores (`dx_run_sn` y `dx_run`) | **17 674** con tope 17 664 | 10 B **por encima del tope**: el `target build` lo rechaza |
+| Un bucle extra para los dos extremos, sólo `dx_run_sn` | **17 638** con tope 17 664, línea base 17 462 (**+176 B**) | cabe, pero deja **26 B** de margen en un módulo que viene creciendo, por `DXP_N` divisiones menos por bloque y carril en los dos extremos del mando |
+
+176 B de XIP y casi todo el margen de un módulo a cambio de un puñado de divisiones de bloque no es un buen cambio:
+el peor caso (quedarse sin XIP) empeora mucho más de lo que mejora el caso medio. Los dos árboles se revirtieron con
+la medida delante, y **el firmware queda en v3.6.14**: esta fase no sube versión ni publica release porque no deja
+cambio de firmware que publicar (AGENTS §10).
+
+La medida que falta para que este candidato vuelva: margen de XIP en `voice + mod` (hoy 26 B). Con eso, y con la
+puerta nueva de §3 delante, es un cambio de una línea que ya está escrita y verificada.
+
+## 2b. Lo que sí queda de esta fase: la puerta de los 25 WAV
+
+`tests/drum_wav_test.py` compara los 25 WAV del motor DRUM contra `tests/data/drumx_wav.sha256`, la lista tomada del
+build de v3.6.14, y corre en la suite justo después de `drumx_test`. Antes de esta fase esa comprobación era manual:
+el intento de §3 cambió **6 de 25** WAV con valores idénticos y hubo que revertirlo sin explicación. Ahora cualquier
+cambio que mueva un byte de audio del DRUM falla, nombra el archivo y dice los dos hashes.
 
 ## 3. Por qué el intento anterior cambió 6 WAV, y qué queda de eso
 
@@ -104,6 +119,8 @@ sigue pendiente y ahora tiene red.
 ## 6. Pendientes que pasan a la fase 6
 
 1. Recuperar los 152 B de `dx_run_sn` con la puerta nueva delante, explicando primero el porqué de los 6 WAV.
-2. Los `clamp()` de los filtros: prueba de estabilidad, después decisión.
-3. Underruns y P99 en la unidad: sin equipo no hay forma de declararlos.
-4. `graph (the pages)` en su tope (0 B): cualquier cosa que agregue un símbolo ahí sigue bloqueada.
+2. El candidato de §2 (MORPH sin división en los extremos) espera margen de XIP en `voice + mod`: hoy son 26 B y pide
+   176.
+3. Los `clamp()` de los filtros: prueba de estabilidad, después decisión.
+4. Underruns y P99 en la unidad: sin equipo no hay forma de declararlos.
+5. `graph (the pages)` en su tope (0 B): cualquier cosa que agregue un símbolo ahí sigue bloqueada.

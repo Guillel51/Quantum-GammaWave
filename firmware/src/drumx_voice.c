@@ -180,20 +180,8 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
         return;
     }
     morph = clamp(morph, 0, 127);                         /* vel is 0..127: bounded once, in eng_drum.c's call block */                        /* (the patch's values as CLASSIC takes them) */
-    /* (FASE 5/12 2026-12-29) AT THE ENDS OF MORPH, NO DIVISION AT ALL. This walks every one of the kit's parameters
-     * and divides by 127 for each, once a block, for every lane sounding: on pi32v2 each of those is a software
-     * division (the core has no divide unit). MORPH is 0 on most presets and 127 on the other end of the knob, and at
-     * both ends the arithmetic below is exact with no division: 0 makes the difference zero, and 127/127 is the
-     * difference itself, so `L->a + 0` and `L->a + (L->b - L->a)` ARE `L->a` and `L->b`, for any integer, with the
-     * same round-toward-zero a division would give because there is nothing to round. The middle of the knob keeps
-     * the division it always had. */
-    if (morph == 0u || morph == 127u)                     /* (FASE 5/12 2026-12-29) the ends of MORPH: exact, no
-                                                           * division (see the note above) */
-        for (i = 0; i < DXP_N; i++)
-            q[i] = morph ? L->b[i] : L->a[i];
-    else
-        for (i = 0; i < DXP_N; i++)
-            q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
+    for (i = 0; i < DXP_N; i++)
+        q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
     q[DXP_DECAY] = clamp(q[DXP_DECAY] + dofs, 0, 127);
     q[DXP_COLOR] = clamp(q[DXP_COLOR] + cofs, 0, 127);
     q[DXP_NOISE] = clamp(q[DXP_NOISE] + nofs, 0, 127);
