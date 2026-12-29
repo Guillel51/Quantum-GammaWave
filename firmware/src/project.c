@@ -236,8 +236,14 @@ _Static_assert(sizeof(project_v2_t) == 2552u && sizeof(project_v1_t) == 688u && 
  * is the source of truth and this is a cache: `live.dirty` lives in `.bss` and the C runtime zeroes it on every start,
  * so an unsaved image was never written back from RAM even when it survived in `.noinit`. `proj_slot` is not one
  * array any more: `proj_slot_at(k)` is the table of the four, and `(k & 3u)` keeps every access inside it. */
+/* (FASE 11/13 2026-12-29) THE SECOND COLD IMAGE MOVES TO THE SPACE `.noinit` HAS LEFT. v3.6.15 freed 7 680 B of
+ * `.noinit` and left them idle, while `.bss` held this image and was the tightest window in the image (5 836 B above
+ * its 4 096 B floor). A noinit image is the same cache it was in `.bss`: every read validates it with `proj_import()`
+ * (magic, size, hash, chain, motion) and `live.dirty` still lives in `.bss`, so a project that was not saved is never
+ * written back from RAM even when its image survives a reset. Nothing new is remembered for the owner: the two the
+ * session works on already lived there since v3.6.15. The third image stays in `.pool`. */
 project_store_t proj_slot_hot[2] __attribute__((section(".noinit")));
-static project_store_t proj_slot_cold2 __attribute__((aligned(4)));                    /* .bss:  3 840 B */
+static project_store_t proj_slot_cold2 __attribute__((aligned(4), section(".noinit")));/* .noinit: 3 840 B (was .bss) */
 static project_store_t proj_slot_cold3 __attribute__((aligned(4), section(".pool")));  /* .pool: 3 840 B */
 #define PROJ_STORE_BYTES ((uint32_t)sizeof(project_store_t))
 #define PROJ_SLOT_BYTES  (4u * PROJ_STORE_BYTES)

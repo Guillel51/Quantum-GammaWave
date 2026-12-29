@@ -50,7 +50,8 @@ def main():
           re.search(r"_Static_assert\(sizeof\(project_store_t\) == 3840u", proj) is not None)
     check("the two hot project images live in .noinit",
           'proj_slot_hot[2] __attribute__((section(".noinit")))' in proj)
-    check("one cold project image lives in .bss", 'proj_slot_cold2' in proj and 'proj_slot_cold3' in proj)
+    check("the second cold project image lives in .noinit (FASE 11/13: .bss was the tightest window)",
+          'proj_slot_cold2 __attribute__((aligned(4), section(".noinit")))' in proj)
     check("one cold project image lives in .pool", 'proj_slot_cold3 __attribute__((aligned(4), section(".pool")))' in proj)
     check("the four images are reached only through proj_slot_at()",
           '#define proj_slot_at(k) (proj_slot_base[(k) & 3u])' in proj)
