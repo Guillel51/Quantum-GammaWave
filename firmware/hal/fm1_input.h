@@ -509,16 +509,10 @@ static void fm1_led_anim_start(uint32_t glow)
     fm1__an_f = 1;
 }
 static int fm1_led_anim_on(void) { return fm1__an_f != 0u; }
-/* (FASE 4/12 2026-12-29) THE TICK PASSES ITS OWN CLOCK READING IN. fm1_timer5_irq already read TIMER4 to count the
- * milliseconds; this function read it again for its gap statistics, the same tick, a few instructions later. One
- * read of a peripheral register fewer every tick -- 10 000 a second -- and the same number: the two reads are the
- * same counter a handful of instructions apart. The dim pulse's last reading is kept too, so the tick's cost figure
- * at the end is that same value and not a third read. `fm1_input_tick()` stays for the callers that have no reading
- * (tests/input_test.c): it does the read itself, exactly as before. */
-static void fm1__tick_at(uint32_t t0)
+static void fm1_input_tick(void)
 {
     uint32_t p = fm1__tick_col, n = p + 1u == FM1_NCOL ? 0u : p + 1u;
-    uint32_t g = t0 - fm1_in_stat.last, b = 0;
+    uint32_t t0 = fm1_ticks(), g = t0 - fm1_in_stat.last, b = 0;
     uint32_t w = 0xFFFFu ^ (1u << n) ^ (n < 2u ? 1u << (11u + n) : 0u), lit, dim = 0, k = fm1__dim_k;
     uint32_t br = 0, kb = 0;
     fm1__led_lines(0);
@@ -586,7 +580,6 @@ static void fm1__tick_at(uint32_t t0)
     if (g > fm1_in_stat.cost_max)
         fm1_in_stat.cost_max = g;
 }
-static void fm1_input_tick(void) { fm1__tick_at(fm1_ticks()); }
 
 /* main-loop critical section against fm1_input_tick (main loop only: it
  * re-enables interrupts unconditionally) */

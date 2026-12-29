@@ -104,13 +104,13 @@ static __attribute__((noinline)) void t5_ms_account(uint32_t t0)
     }
     fm1_in.subms6 = (uint8_t)(((acc >> 6) * 173u) >> 10);   /* 0..23999 ticks -> 0..63 */
 }
-/* one row of the switch matrix and one LED line per tick (fm1_input_tick, hal/). It gets the tick's own TIMER4
- * reading: the same counter this ISR read a few instructions earlier for the milliseconds, so the scan does one
- * peripheral read fewer every tick -- 10 000 a second -- and nothing else changes: same column, same LEDs, same
- * 10 kHz. (FASE 4/12 2026-12-29) */
-static __attribute__((noinline)) void t5_key_scan(uint32_t t0)
+/* one row of the switch matrix and one LED line per tick (fm1_input_tick, hal/). (FASE 4/12 2026-12-29) It keeps the
+ * HAL's own contract: passing the tick's TIMER4 reading in was written and reverted in the same phase, because the
+ * browser emulator has its own scan (web/emu/felucca_web.c) and does not include hal/fm1_input.h, so a new HAL symbol
+ * named from this shared file does not exist in the WASM build. */
+static __attribute__((noinline)) void t5_key_scan(void)
 {
-    fm1__tick_at(t0);
+    fm1_input_tick();
 }
 
 void fm1_timer5_irq(void)
@@ -123,7 +123,7 @@ void fm1_timer5_irq(void)
     uint32_t t0 = fm1_ticks(), ph = sub >= 5u ? sub - 5u : sub, usb_due = sub == 0u || sub == 5u;
     fm1_timer5_ack();
     felucca_dbg.timer_irqs++;
-    t5_key_scan(t0);
+    t5_key_scan();
     t5_ms_account(t0);
     if (usb_due)
         owed |= 1u;                             /* 2 kHz: all USB SIE traffic lives here */
