@@ -148,8 +148,7 @@ static int fm1_mc_wait(void)
 #endif                                  /* FM1_MC_HOST */
 
 
-static void fm1_mc_hold(void);                 /* both arms define them below */
-static int fm1_mc_start(void);
+
 /* (P1 FASE 2/12 2026-12-29) THE WAY BACK. fm1_mc_wait gives core 1 up after 8 ms -- or a bad read, or a fault -- and
  * fm1_mc_hold stops it and clears fm1_mc_on. Nothing else in the tree called fm1_mc_start again, so one slow block
  * (an autosave, a flash window, a preset that reloads a bank) cost the session half its CPU: every part and the
@@ -364,6 +363,29 @@ static inline int fm1_mc_wait(void)
     if (w > fm1_mc_max_ticks)
         fm1_mc_max_ticks = w;
     return 0;
+}
+
+/* (P1 FASE 2/12 2026-12-29) THE WAY BACK. fm1_mc_wait gives core 1 up after 8 ms -- or a bad read, or a fault -- and
+ * fm1_mc_hold stops it and clears fm1_mc_on. Nothing else in the tree called fm1_mc_start again, so one slow block
+ * (an autosave, a flash window, a preset that reloads a bank) cost the session half its CPU: every part and the
+ * buses on core 0, and the watchdog blind because the loop kept feeding it. This is the bounded retry, called from
+ * main context (fx_rev_service, once per pass), never from the audio ISR: a start waits up to 20 ms. It tries only
+ * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
+ * clears the loss flag only when the start answers 1. */
+static uint32_t fm1_mc_retry_t;
+static int fm1_mc_revive(void)
+{
+    uint32_t t;
+    if (fm1_mc_on || !fm1_mc_lost)
+        return 0;
+    t = FM1_C1_T4();
+    if (t - fm1_mc_retry_t < 24000u * 3000u)
+        return 0;
+    fm1_mc_retry_t = t;
+    if (!fm1_mc_start())
+        return 0;
+    fm1_mc_lost = 0;                        /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
+    return 1;
 }
 
 #endif                                  /* FM1_MC_HOST */
