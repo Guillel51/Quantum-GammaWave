@@ -1119,6 +1119,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "MC REVIVE: an 8 ms job timeout leaves core 1 lost for the session; the bounded retry brings it back" "$OUT/mc_revive_test"
     mkdir -p build/drumx_demo
     run "DRUM-X: every lane sounds and ends, MORPH, PITCH, NOIS, hat choke, group mutes, demos" "$OUT/drumx_test" build/drumx_demo
+    # (FASE 5/12 2026-12-29) los 25 WAV del motor DRUM, byte a byte contra la lista que vio nacer la puerta: una
+    # optimizacion que mueva un byte de audio falla aqui y dice el archivo. Medida de host, no de la unidad.
+    run "DRUM WAV: the 25 rendered WAVs of the DRUM engine are byte-identical to tests/data/drumx_wav.sha256" python3 tests/drum_wav_test.py build/drumx_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/noise_test" tests/noise_test.c -lm
     mkdir -p build/noise_demo
     run "NOISE: colour slopes, key-tracked filter and clock, META period, DC, clipping, retrigger, cost, demos" "$OUT/noise_test" build/noise_demo
