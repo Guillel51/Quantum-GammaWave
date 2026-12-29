@@ -1090,6 +1090,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "SIX PARTS (FASE 3): MC_PM has a bit a part and the sixth fits the job's word" "$OUT/mc_six_test"
     $CC -O2 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mc_six6_test" tests/mc_six_test.c -lm
     run "SIX PARTS (FASE 3) built -DNPART=6: the mask reaches the sixth part and nothing else claims its bits" "$OUT/mc_six6_test"
+    # (FASE 11/12 2026-12-29) SIX PARTS READY: the sixth part under MIDI, dense chords, an engine change, the
+    # sequencer and recording. Built -DNPART=6; the shipped image stays five (core.h, six_parts_quarantine_test.py).
+    $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/six_parts_ready_test" tests/six_parts_ready_test.c -lm
+    run "SIX PARTS READY: MIDI note-ons into all six channels sound on six engines with the pool at 12 and no click; 18 notes asked keep a gated voice on every part; an engine change on part six cuts nobody; the sequencer reaches all six; recording armed on part six writes only part six" "$OUT/six_parts_ready_test"
+    $CC -O1 -w -DNPART=5 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/six_parts_sz5" tests/six_parts_size.c -lm
+    $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/six_parts_sz6" tests/six_parts_size.c -lm
+    run "SIX PARTS COST (HOST sizeof): a sixth part adds the measured bytes to every part-sized array and at least 4 000 B in all" python3 tests/six_parts_size_test.py "$OUT/six_parts_sz5" "$OUT/six_parts_sz6"
     # (FASE 1/6 2026-12-28) NINE TESTS THAT EXISTED AND NOBODY RAN. `tests/*.c` was searched by this suite and by
     # every workflow: these nine were named by neither, so a regression in the EQ, the filter types, the semitone
     # mapping, the storage cut, the DSP battery or the wavetable's equivalence could not turn a run red. All nine
