@@ -1873,9 +1873,15 @@ static void rev_arm(uint32_t ty)
 /* (this round) the deferred clear, from the main loop: never from the ISR. One pass clears for the model the
  * request names at the moment it started; a change made while it ran leaves rv_seen != rv_seq, so the reverb stays
  * muted and the next pass clears for the model that is there now. */
-void fx_rev_service(void)
+/* (P1 FASE 2/12 2026-12-29) NOINLINE, BECAUSE THE LOOP IS THE MODULE WITH NO ROOM. This body is three stores and it
+ * was expanded into fm1_main, which lives in `core + unattributed`: the revive below put 14 B there for a call that
+ * fits in a few. Out of line it is one call from the loop and the body sits in `fx + slicer`, which has 136 B free. */
+void __attribute__((noinline)) fx_rev_service(void)
 {
     uint32_t s = rv_seq;
+#if FELUCCA_DUAL_CORE
+    (void)fm1_mc_revive();                  /* (P1 FASE 2/12) core 1 comes back: the loop's own pass pays the wait */
+#endif
     if (s == rv_seen)
         return;
     rev_clear_for(rv_ty);
