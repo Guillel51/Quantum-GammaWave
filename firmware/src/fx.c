@@ -1883,11 +1883,13 @@ void fx_rev_service(void)
          * between attempts (unsigned, far under its 179 s wrap), only while a loss is on record, and the flag is
          * cleared only when the start answers 1. Not in the audio ISR: here the loop's own pass pays the 20 ms wait. */
         static uint32_t mc_retry_t;
-        uint32_t tg = fm1_ticks();
-        if (!fm1_mc_on && fm1_mc_lost && tg - mc_retry_t >= 24000000u * 3u) {
-            mc_retry_t = tg;
-            if (fm1_mc_start())
-                fm1_mc_lost = 0;
+        if (!fm1_mc_on && fm1_mc_lost) {                    /* (the clock is read only while a loss is on record) */
+            uint32_t tg = fm1_ticks();
+            if (tg - mc_retry_t >= 24000000u * 3u) {        /* 3 s, unsigned: far under the 179 s wrap */
+                mc_retry_t = tg;
+                if (fm1_mc_start())
+                    fm1_mc_lost = 0;
+            }
         }
     }
 #endif
