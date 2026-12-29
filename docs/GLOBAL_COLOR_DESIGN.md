@@ -1,13 +1,44 @@
 # GLOBAL COLOR — FASE 10/12: una coloración para todos los motores
 
-Fecha: 2026-12-29 · Versión: v3.6.18 · Cambio de firmware (bump + release)
+Fecha: 2026-12-29 · Estado: **BLOQUEADO por presupuesto de XIP** — diseño, código y tests HOST hechos y
+medidos; **no entra en `main`** porque no cabe en los topes de módulo. Todo el código y el test viven en la rama
+`fase-10-global-color` (commit 449cefc0). `main` queda en v3.6.17 sin cambio de firmware.
+
+Qué lo bloquea (medido en el build de destino, no en este host):
+
+| Entrega | `fx + slicer` (tope 26 880) | `graph (the pages)` (tope 120 064) | alcance del código RAM (piso 8 192) |
+|---|---|---|---|
+| ubicación por parte (7ce1059e) | 27 030 (+234 sobre el tope) | 120 070 (+6) | 8 164 (−28) |
+| ubicación en la mezcla (449cefc0) | 27 046 (+166) | 120 070 (+6) | 8 148 (−44) |
+| antes de la fase (213a0003) | 26 796 (84 libres) | 120 052 (12 libres) | 8 192 exacto |
+
+Las ventanas están al tope: `fx + slicer` tiene 84 B libres, `graph (the pages)` 12 B, el alcance del código
+RAM está en el piso y la XIP total tiene 442 B sobre su piso de 2 304. La etapa más barata que se encontró
+(una pasada sobre la mezcla, dos one-poles y un cubo) cuesta ~250 B en `fx + slicer` y 18 B en las páginas
+(la entrada de 12 B y su título). **No se movió ningún tope ni piso y no se forzó la entrega** (regla de la
+fase: "si no hay presupuesto de CPU/XIP, no forzar su incorporación: proponer una alternativa más ligera").
+
+## 0. Alternativa más ligera propuesta (para la próxima fase)
+
+1. **Fase de espacio primero.** `mix_part_m` tiene dos copias (flash y RAM, `.hot_text`): cada byte que se
+   saque de la copia flash o que deje de duplicarse vale doble. Unos 250 B liberados en `fx + slicer` y 20 B
+   en las páginas abren la puerta a esta etapa entera sin tocar topes.
+2. **Etapa sin trim ni `mulq12_wide`** (multiplicación simple con desplazamiento, segura porque la mezcla cabe
+   en ±2^18): ahorra ~40–60 B.
+3. **`gc_sample` fuera de línea** (una sola copia, ~90 B, una llamada por muestra y canal, y sólo con el knob
+   arriba): ahorra ~120 B del inline en el bucle, a cambio de una llamada por muestra cuando COLOR > 0.
+4. **Título de página reutilizado** (un literal que ya esté en el módulo de páginas) para no pagar los 6 B
+   del string.
+
+Con (2)+(3)+(4) la etapa debería quedar en ~100–130 B de `fx + slicer` y 12 B de páginas: entra si antes se
+liberan ~50 B en `fx + slicer` (o si una fase de memoria abre margen). No se midió: es una estimación.
 
 Clases de medición usadas aquí:
 
 | Clase | Qué es | Qué prueba |
 |---|---|---|
 | HOST | x86-64, fuentes reales de `firmware/src`, arnés de `tests/` | la aritmética, la respuesta en frecuencia y armónicos, la tabla de niveles, el ataque, el estéreo |
-| AC791N estático | ELF del build de destino | el coste en XIP y `.bss` (todavía pendiente de este cambio, ver §7) |
+| AC791N estático | ELF del build de destino | el coste en XIP y `.bss` (medido para las dos ubicaciones, ver arriba) |
 | CI | `host tests`, `target build`, `release package` | la suite entera y los golden renders |
 | unidad | FM-1 física | cómo suena en la placa; **no se corrió** (no hay FM-1) |
 
@@ -139,9 +170,14 @@ nota de 55 Hz de ANALOG no gana 3.º armónico (−15,4 → −15,7 dB).
 - **Cuando está arriba, por muestra**: 2 one-poles, 1 clamp, 2 multiplicaciones + 2 desplazamientos para el
   cubo, 4 `mulq12_wide`. Sin divisiones, sin tablas, sin memoria dinámica, sin buffers nuevos.
 - **RAM**: 16 B de `.bss` (`gc_s1`, `gc_s2`: dos `int32` por canal).
-- **XIP**: una sola copia de `gc_sample`, inlineada en el bucle de dos canales de `mix_block`; lo medirá el
-  build de destino (§7). La ubicación por parte se descartó precisamente por su coste (286 B en `fx +
-  slicer` y 28 B de alcance, medidos en el build de destino de 7ce1059e).
+- **XIP**: medido en el build de destino para las dos ubicaciones (tabla de arriba). La etapa en la mezcla
+  cuesta +250 B en `fx + slicer` (26 796 → 27 046) y +18 B en `graph (the pages)` (la entrada de la página y
+  su título), y baja el alcance del código RAM a 8 148. Es lo que bloquea la entrega.
+- Código completo y probado (HOST): rama `fase-10-global-color`, commit 449cefc0. Incluye `core.h`,
+  `params.c` (página GLOB > COLOR), `fx.c` (`gc_sample`, `gc_s1/gc_s2`), `project.c` (bloque `'GC'`),
+  `storage.c` (`QG_SCRATCH_BYTES` 8 140 → 8 144 por los 2 B que G_COLOR suma a `project_t`),
+  `tests/global_color_test.c`, el round-trip en `tests/project_test.c`, su registro en `tests/run_tests.sh` y
+  los ficheros de versión de v3.6.18.
 
 ## 6. Lo que no cambia
 
@@ -151,11 +187,13 @@ nota de 55 Hz de ANALOG no gana 3.º armónico (−15,4 → −15,7 dB).
 
 ## 7. Pendiente y no verificado
 
-- **AC791N**: el coste en XIP y `.bss` de la ubicación final se mide en el build de destino (`target build`)
-  y después se re-basa la instantánea de XIP y el `margin_baseline` desde su ELF. Hasta entonces el número
-  de XIP de esta página no se declara; el de la ubicación por parte está medido arriba.
-- **CI**: `host tests` completo y los golden renders de `tests/golden.txt` (el render con COLOR 0 debe
-  quedar byte a byte igual). En este host Windows `regress` no compila (`sys/resource.h`).
+- **La entrada en `main`**: precisa ~50–100 B más de margen en `fx + slicer` (ver §0). Hoy no entra.
+- **CI**: `host tests` completo y los golden renders de `tests/golden.txt` no llegaron a correr con el
+  cambio: los jobs murieron antes en el build de destino. En este host Windows `regress` no compila
+  (`sys/resource.h`).
+- **Otras suites**: `tests/global_color_test.c` pasó completo en HOST (78 comprobaciones: A–F y H) y
+  `tests/project_test.c` pasó con el round-trip de `'GC'`; el resto de `run_tests.sh` no se corrió con la
+  rama.
 - **UI pixels**: la página GLOB > COLOR es nueva y añade cuadros al barrido; su lista se re-basa desde el
   runner de CI (`ui_baseline.py fetch`), no desde este host (llvm-mingw dibuja distinto el texto).
 - **Unidad**: la escucha real, cpu headroom con COLOR a 127 en cinco pistas y DRUM, y el rendimiento en la

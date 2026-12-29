@@ -935,27 +935,6 @@ int main(void)
         ok = proj_pack_vb(&gs, &f) && proj_import(&h, &gs, sizeof gs) && !memcmp(h.t, f.t, PROJ_LT * sizeof f.t[0]) &&
              h.t[4].engine == trk_def_engine(4u) && h.t[4].step[0].time == ST_REST;
         bad += check("FUNB (0.5) -> five tracks: its four kept, T5 at its power-on sound, empty", ok);
-        {   /* (FASE 10/12 2026-12-29) GLOBAL COLOR: one byte, its own block, and old projects read it as 0 */
-            static project_t s1, s2;
-            static project_store_t g1;
-            uint32_t n0, n1;
-            s1 = f;
-            s1.g[G_COLOR] = 0;
-            s1.sum = proj_sum(&s1);
-            ok = proj_pack(&g1, &s1);
-            n0 = 0;
-            for (n0 = 0; n0 < PROJ_STORE_SIZE && !g1.raw[n0]; n0++) ;
-            ok = ok && proj_import(&s2, &g1, sizeof g1) && s2.g[G_COLOR] == 0;
-            bad += check("FUNC: a project with COLOR 0 loads it at 0", ok);
-            s1.g[G_COLOR] = 71;
-            s1.sum = proj_sum(&s1);
-            ok = proj_pack(&g1, &s1);
-            n1 = 0;
-            ok = ok && proj_import(&s2, &g1, sizeof g1) && s2.g[G_COLOR] == 71;
-            bad += check("FUNC: GLOBAL COLOR 71 round trips through its own 'GC' block", ok);
-            s1.g[G_COLOR] = 0;
-            (void)n0; (void)n1;
-        }
         {   /* (JIANT 0.6.3) the SLICER's bus: its globals round trip; a project of before it: from the tracks' SLICERs */
             static project_t s1, s2;
             s1 = f;

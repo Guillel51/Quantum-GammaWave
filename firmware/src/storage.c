@@ -108,13 +108,11 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
  * each + `mx[4][3]` = 1304, `FM6_PACKED` is 128 and `fugue` 6, so one more part is 1438, rounded here to 1536: 8140
  * becomes 9676 and project.c's _Static_assert checks the real number (the six-part link failed at 8908 and passes at
  * this one -- the 768 a document had guessed was the FUNB *packed* record, not the unpacked struct). The five-part
- * image was 8140 exactly -- six parts cost LOWBUF 1536 B of its ~5.9 KiB free, five cost nothing.
- * (FASE 10/12 2026-12-29) G_COLOR is one more global in `g[G_COUNT]` (+2 B): the five-part scratch is 8144, 4 B
- * over the old exact fit, and the six-part one stays 9676 (project_t is 8910 there). */
+ * image keeps 8140 exactly -- six parts cost LOWBUF 1536 B of its ~5.9 KiB free, five cost nothing. */
 #if NPART > 5
 #define QG_SCRATCH_BYTES 9676u
 #else
-#define QG_SCRATCH_BYTES 8144u
+#define QG_SCRATCH_BYTES 8140u
 #endif
 typedef union __attribute__((may_alias)) {
     uint64_t align;

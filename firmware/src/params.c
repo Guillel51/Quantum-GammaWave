@@ -260,7 +260,6 @@ static const param_desc_t GP[G_COUNT] = {
     [G_EQGAIN] = PD("GAIN", F_BIPCT, -24, 24, 0),
     [G_EQQ] = PD("Q", F_PCT, 0, 127, 64),
     [G_MWIDTH] = PD("M-WIDE", F_PCT, 0, 127, 64),
-    [G_COLOR] = PD("COLOR", F_PCT, 0, 127, 0),   /* (FASE 10/12) GLOBAL COLOR: 0 = off, exact bypass (fx.c mix_part) */
 };
 
 /* (2.1) P_LRTRG on a LOFI track: the formula's clock. NOTE (the default) starts every note from the formula's
@@ -870,8 +869,6 @@ static const page_t PAGES[] = {
     {"MONITOR", FAM_GLO, SC_GLOBAL, GR_DIAG, {0xFF, 0xFF, 0xFF, 0xFF}},            /* (QG-1) Diagnostics, voices & DSP */
     {"SCL 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_STRN, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) every sequence up / down the
                                      * scale (6.1: it is a global, and SCL is three pages now) */
-    {"COLOR", FAM_GLO, SC_GLOBAL, GR_NONE, {G_COLOR, 0xFF, 0xFF, 0xFF}},   /* (FASE 10/12) GLOBAL COLOR: the one tone
-                                     * colour for every engine, after every part and before its FX sends (fx.c) */
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: PRESETS knob / KNOB 1 */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
     {"PROJECT", FAM_SAVE, SC_GLOBAL, GR_SLOTS, {0xFF, G_SLOT, G_LOAD, G_SAVE}},   /* (0.6.12) PROJECT 1-8, SECT A-D */

@@ -11,7 +11,7 @@ number.
 
 This checks them from what the tree already carries, without an ELF:
 
-  1. `tests/xip_snapshot.json` (sizes from the last target build) still has `upf` at 3 728, `qg_scratch` at 8 144
+  1. `tests/xip_snapshot.json` (sizes from the last target build) still has `upf` at 3 728, `qg_scratch` at 8 140
      and `dly_buf` at 128 KiB.
   2. `project.c` still asserts the image size, so it cannot move without a compile error, and the four project images
      are still the two hot ones in `.noinit` plus one cold image in `.bss` and one in `.pool`, reached only through
@@ -42,7 +42,7 @@ def main():
     size = lambda n: (snap.get(n) or {}).get("size")
 
     check("upf is one 3 728 B FM6 preset store", size("upf") == 3728, size("upf"))
-    check("qg_scratch is the 8 144 B LOWBUF scratch", size("qg_scratch") == 8144, size("qg_scratch"))
+    check("qg_scratch is the 8 140 B LOWBUF scratch", size("qg_scratch") == 8140, size("qg_scratch"))
     check("dly_buf is the 128 KiB delay line", size("dly_buf") == 131072, size("dly_buf"))
 
     proj = (ROOT / "firmware" / "src" / "project.c").read_text(encoding="utf-8", errors="replace")

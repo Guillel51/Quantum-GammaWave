@@ -2496,32 +2496,6 @@ static __attribute__((noinline)) void drum_mix(int32_t *ol, int32_t *or_, uint32
 
 /* one synth part into the dry mix and the sends; a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
-/* (FASE 10/12 2026-12-29) GLOBAL COLOR, one sample. Warmth: the low side of a ~220 Hz one-pole. Presence: the
- * high side of a ~1.8 kHz one-pole. The third: the cube of the MID band alone (bounded +/-32768, odd so it adds no
- * DC and no even harmonic; on a sine it gives -32.5 dB of 3rd harmonic at 127 and full scale, -44 at half, -56 at a
- * quarter, and -61 dB at 55 Hz), so quiet notes stay clean. Last a -2.4 dB trim at 127, so the knob is a colour and
- * not a volume. No divide, no table, no allocation: two one-poles, one square and four wide multiplies a sample.
- * WHERE IT RUNS: on the whole mix in mix_block, once (NOT in mix_part, which is inlined in the flash and the RAM
- * copy twice). The per-part placement was built first: two copies of the stage in XIP grew "fx + slicer" by 286 B,
- * over its 26 880 cap and 28 B of the RAM-code reach, so the stage moved to the mix, one loop of two channels. */
-static inline __attribute__((always_inline)) int32_t gc_sample(int32_t x, int32_t k, int32_t *l1, int32_t *l2)
-{
-    int32_t low, mid, air, m, m3;
-    *l1 += (x - *l1) >> 5;
-    *l2 += (x - *l2) >> 2;
-    low = *l1;
-    mid = *l2 - *l1;
-    air = x - *l2;
-    m = clamp(mid, -32768, 32767);
-    m3 = ((m * m) >> 15) * m >> 15;
-    x += mulq12_wide(low, k << 3);
-    x += mulq12_wide(air, k << 2);
-    x += (m3 * k) >> 8;
-    x -= mulq12_wide(x, k << 3);
-    return x;
-}
-static int32_t gc_s1[2], gc_s2[2];   /* the stage's two one-pole states, a pair a channel (L, R); 16 B of .bss */
-
 static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t n)   /* (0.6.78: inlined in both
                                                          * copies of mix_part_m, flash and RAM) */
 {
@@ -2643,8 +2617,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             drum_mix(ol, or_, n, lq, dl, gl, dgl, gr, dgr, pm0, pm1, sx);
         }
         for (i = 0; i < n; i++, lq += dl, gl += dgl, gr += dgr) {
-            int32_t x = ((b[i] >> 2) * (lq >> 8)) >> 10, a;   /* pre-shift: 8 loud voices */
-            a = x < 0 ? -x : x;
+            int32_t x = ((b[i] >> 2) * (lq >> 8)) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             if (a > pk)
                 pk = a;
             if (c | d | r) {                            /* (FASE 1) a dry part pays nothing for the sends */
@@ -3182,24 +3155,6 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
             mix_l[i] += sl_l[i];
             mix_r[i] += sl_r[i];
         }
-    /* (FASE 10/12 2026-12-29) GLOBAL COLOR on the whole mix (every part's sum and the buses' return), once, before
-     * the master clip, the EQ, the leveler and the meters. k == 0: nothing runs and both states are cleared, so the
-     * block is the one it was before this stage existed (tests/golden.txt renders every frame at COLOR 0). */
-    {
-        int32_t k = clamp(song.g[G_COLOR], 0, 127);
-        if (k) {
-            uint32_t ch;
-            for (ch = 0; ch < 2u; ch++) {
-                int32_t *x = ch ? mix_r : mix_l, s1 = gc_s1[ch], s2 = gc_s2[ch];
-                for (i = 0; i < n; i++)
-                    x[i] = gc_sample(x[i], k, &s1, &s2);
-                gc_s1[ch] = s1;
-                gc_s2[ch] = s2;
-            }
-        } else {
-            gc_s1[0] = gc_s1[1] = gc_s2[0] = gc_s2[1] = 0;
-        }
-    }
     if (clip_g)
         clip_block(n);
     if (master_eq.active || prof_eq.active) {
