@@ -1,6 +1,6 @@
 # FASE 6/12 — RAM, POOL, LOWBUF, NOINIT, BUFFERS Y DISTRIBUCIÓN
 
-Fecha: 2026-12-29. Versión que entrega: **ninguna; el firmware queda en v3.6.14**. Clases de medición: **AC791N
+Fecha: 2026-12-29. Versión que entrega: **v3.6.15** (el reparto de las cuatro imágenes entre ventanas, §3.1). Clases de medición: **AC791N
 estático** (`build/elf/felucca.elf`, el ELF del último build de destino) y **HOST** (`python3`, tests). No hay unidad:
 nada de este documento es una medida del FM-1.
 
@@ -11,10 +11,10 @@ AC791N estático, ELF de v3.6.14 (`tools/budget.py`, `tools/memmap.py`, `tools/r
 | Ventana | Usado | Longitud | Libre | Piso | Estado |
 |---|---|---|---|---|---|
 | XIP (app slot) | 581 072 | 584 306 | **3 234** | 2 304 | ok — **930 B sobre el piso** |
-| RAM (`.data` 876 + `.bss` 87 752) | 88 648 | 98 304 | **9 656** | 4 096 | ok |
-| POOL (incluye `.c1_stacks` 7 188) | 311 648 | 327 680 | **16 032** | 8 192 | ok |
+| RAM (`.data` + `.bss`) | 88 648 → **92 488** | 98 304 | **9 656 → 5 816** | 4 096 | ok |
+| POOL (incluye `.c1_stacks` 7 188) | 311 648 → **315 488** | 327 680 | **16 032 → 12 192** | 8 192 | ok |
 | LOWBUF | 26 840 | 32 768 | **5 928** | 1 024 | ok |
-| NOINIT | 15 652 | 15 696 | **44** | — | ok, **la ventana más apretada** |
+| NOINIT | 15 652 → **7 972** | 15 696 | **44 → 7 724** | — | ok — **v3.6.15 libera 7 680 B acá** (§3.1) |
 | RAMTEXT | 3 848 | 5 008 | 1 160 | — | ok, alcance de llamada 8 600 (piso 8 192) |
 
 Pilas: usuario 14 080 B, excepción 7 936 B (con 128 B de hueco sobre NOINIT desde v3.5.99), `.c1_stacks` 7 188 B
@@ -47,48 +47,40 @@ esos bytes en el gate del watchdog y la recuperación del core 1). La distribuci
 
 ## 3. Lo que se evaluó, con su número
 
-### 3.1 `proj_slot` de cuatro a tres (el candidato que el plan pide)
+### 3.1 Entregado en v3.6.15: las cuatro imágenes dejan de vivir en la ventana llena
 
-`proj_slot[4]` son **15 360 B** de NOINIT, el 97,9 % de la ventana. Con tres residentes y un caché de desalojo
-libera **3 840 B reales** (NOINIT libre 44 → 3 884). Es la única palanca que da margen en la ventana apretada.
+`proj_slot[4]` ocupaba **15 360 B** de los 15 696 de `.noinit` (98 %), mientras `.bss` tenía 9 656 B libres y POOL
+16 032. Las cuatro imágenes no tienen por qué estar en la ventana que está llena:
 
-Lo que falta, medido en las fases 1 y 2 de esta campaña (`docs/FASE1_NOINIT_PROJ_SLOT.md`,
-`docs/FASE2_NOINIT_PROJECT_CACHE.md`):
+| Imagen | Antes | Después |
+|---|---|---|
+| proyecto 0 y 1 (los de la sesión) | `.noinit` | `.noinit` (7 680 B) |
+| proyecto 2 | `.noinit` | `.bss` (3 840 B) |
+| proyecto 3 | `.noinit` | `.pool` (3 840 B) |
 
-| Pieza | Medida |
-|---|---|
-| Capa de propiedad (`proj_slot_at`, `proj_fetch`, `proj_cache_reset`, 30 llamadas migradas) | **+348 B de código**, 0 B de NOINIT liberados mientras quedan cuatro residentes |
-| Con dos residentes | **5 checks de persistencia en rojo**: `live.dirty` puede marcar las cuatro secciones a la vez |
-| Con tres residentes | no se probó: es el siguiente escalón y necesita el desalojo con escritura diferida |
+`proj_slot` deja de ser un arreglo: `proj_slot_at(k)` es una tabla de cuatro punteros y `(k & 3u)` mantiene todo acceso
+dentro. Es un caché, no la fuente de verdad: la flash lo es, `persist_boot()` llena las cuatro al arrancar y
+`proj_import()` valida el hash de cada una. Lo único que cambia es el costo de una imagen fría tras un reinicio: una
+lectura de 3 840 B de flash, exactamente lo que ya pasa cuando el hash de una imagen no cierra. `live.dirty` vive en
+`.bss` y el arranque lo pone a cero, así que una imagen sin guardar nunca se escribía de vuelta desde RAM aunque
+sobreviviera en `.noinit`: no se pierde nada que antes se conservara.
 
-Y el bloqueo de espacio: esos 348 B caen en `ui (the rest)` y `storage + ota`, que hoy tienen **188 B y 166 B**
-libres (354 B juntos, medidos en el `target build` de `2a06ee09`). La capa de la fase 2 dejaba `ui` en ‑174 y
-`storage` en ‑188 con los topes de entonces; hoy entra por 6 B y **no deja nada** para el desalojo, que es más
-código que la capa. Los topes de módulo no se mueven (§6 del plan).
+**Medido en el build de destino:** `.noinit` 15 652 → 7 972 B usados (44 → **7 724 B libres**), `.bss` +3 840,
+POOL +3 840, y el código **no crece** (la tabla de punteros es más barata que la aritmética de índice×3 840: la
+estimación de host da ‑37 B; el número final está en el `target build` de este commit).
 
-**Decisión: no se implementa.** No porque no quepa en XIP —los 930 B sobre el piso lo permiten— sino porque no hay
-bytes de código para el desalojo sin abrir un tope de módulo, y una política de caché escrita a medias sobre la
-fuente de verdad de los proyectos del usuario es el peor cambio posible.
+**Host:** `project_test`, `persistence_test` (corte de energía incluido), `backup_test`, `editor_test`, `fm6bank_test`,
+`motion_test`, `robust_test` y `ui_test` **verdes** con el cambio.
 
-### 3.1bis Lo que sí se intentó y se midió: repartir las cuatro imágenes entre ventanas
+### 3.1bis El registro del primer intento, porque costó encontrarlo
 
-Sin caché y sin desalojo, la misma ganancia se puede buscar repartiendo: las cuatro imágenes no tienen por qué vivir
-en la ventana que está llena. Se escribió (`proj_slot_at(k)`, las dos calientes en `.noinit`, la 2 en `.bss` y la 3 en
-`.pool`; los ~30 usos pasaron a la función; tests migrados; `proj_slot_wipe()` para el borrado de los cuatro) y se
-midió en host con la suite que toca la persistencia:
-
-| Suite (host, clang de `~/.qg-tools`) | Resultado |
-|---|---|
-| `project_test`, `persistence_test`, `backup_test`, `editor_test`, `fm6bank_test`, `motion_test`, `robust_test` | **verdes** con el cambio |
-| `ui_test` | **4 checks en rojo**: «old GM projects (the drum part) load as DRUM's kit», «OCT+ overwrites it», «KNOB 3 LOAD, OCT+: the project back», «SONG source projects stay unchanged» |
-| `ui_test` en el árbol sin el cambio (worktree de `HEAD`) | **verde**, 2012 líneas, salida 0 |
-
-Cuatro checks en rojo y el mismo árbol verde sin el cambio: el reparto altera un comportamiento que la suite ve, y no
-es la disposición de las direcciones (los siete suites de persistencia pasan byte a byte). Hipotermia de trabajo: en
-host `.noinit` y `.pool` no son las ventanas del firmware, así que el cambio puede estar bien en el AC791N y mal en el
-simulador — y un cambio que no se puede probar en host no se publica. **Se revirtió entero** (`git checkout`), y queda
-acá con su número para la próxima pasada: hay que encontrar primero qué check depende de eso, con el simulador
-delante.
+La primera versión llamaba a una función `proj_slot_at()` de verdad y el reparto se escribió a mano sobre ~30 usos.
+Compilaba, pero `ui_test` quedó con **4 checks en rojo** («old GM projects load as DRUM's kit», «OCT+ overwrites it»,
+«KNOB 3 LOAD, OCT+», «SONG source projects stay unchanged») mientras el árbol sin el cambio pasaba. La causa no era el
+reparto: era la migración mecánica de los usos — `sizeof proj_slot[k]` convertido en `sizeof proj_slot_at(k)` (el
+tamaño de un puntero, 4 B, en lugar de 3 840) y paréntesis comidos en dos `st_save()`. Corregido eso, y con la tabla de
+punteros en lugar de la llamada, las ocho suites pasan y el código incluso encoge. Queda escrito para que la próxima
+migración mecánica no repita el camino: los siete suites de persistencia no ven un `sizeof` equivocado, `ui_test` sí.
 
 ### 3.2 Unir imágenes de proyecto de 3 840 B: descartado, ya medido
 

@@ -86,7 +86,7 @@ static void reset(void)
     memset(trk, 0, sizeof trk);
     memset(&chain, 0, sizeof chain);
     chain_defaults(&chain_config);
-    memset(proj_slot, 0, sizeof proj_slot);
+    proj_slot_wipe();
     memset(up_bank, 0, sizeof up_bank);
     memset(&persist_saved, 0, sizeof persist_saved);
     memset(&settings, 0, sizeof settings);
@@ -466,7 +466,7 @@ static int songs_test(void)
     song.playing = 0;
     bad += check("songs: no change while playing", ok);
     ok = song_select(1) == 0;
-    memset(proj_slot, 0, sizeof proj_slot);             /* a power-off */
+    proj_slot_wipe();             /* a power-off */
     song_cur = 0;
     chain_defaults(&chain_config);
     song_index_load();
@@ -481,7 +481,7 @@ static int songs_test(void)
     chain_config.row[0] = (chain_row_t){0, 4};
     chain_config.row[1] = (chain_row_t){0, 8};
     ok = project_save(0) == 0;
-    memset(proj_slot, 0, sizeof proj_slot);
+    proj_slot_wipe();
     chain_defaults(&chain_config);
     song_index_load();
     for (uint32_t i = 0; i < 4u; i++)
@@ -497,7 +497,7 @@ static int songs_test(void)
 static void clr_power_on(void)
 {
     uint32_t i;
-    memset(proj_slot, 0, sizeof proj_slot);             /* a power-off: RAM lost */
+    proj_slot_wipe();             /* a power-off: RAM lost */
     song_cur = 0;
     chain_defaults(&chain_config);
     song_index_load();
@@ -609,7 +609,7 @@ static int dirty_all_test(void)
         fail_after = -1;
         ok = ok && (live.dirty & 0x0Fu) != 0;
         for (k = 0; k < 4u; k++)
-            ok = ok && project_used(k) && proj_import(&proj_scratch, &proj_slot[k], sizeof proj_slot[k]) &&
+            ok = ok && project_used(k) && proj_import(&proj_scratch, proj_slot_at(k), PROJ_STORE_BYTES) &&
                  proj_scratch.t[0].p[P_SLEN] == (int16_t)(40 + k);
         song_poll();                                    /* the retry */
         ok = ok && live.dirty == 0;
@@ -746,17 +746,17 @@ int main(void)
     reset();
     trk[0].step[0] = (step_t){ .note = {60}, .n = 1, .time = ST_NOTE, .flags = 0, .vel = 96, .hit = 0, .acc = 0 };
     project_save(0);
-    old = proj_slot[0];
+    old = *proj_slot_at(0);
     trk[0].step[0].note[0] = 72;
     fail_after = 1;
     project_save(0);
     fail_after = -1;
     bad += check("failed project save keeps RAM and old flash", !strcmp(ui.msg, "SAVE ERROR") &&
-                  !memcmp(&proj_slot[0], &old, sizeof old) && st_load(OBJ_PROJECT0, &got, sizeof got) == (int)sizeof got &&
+                  !memcmp(proj_slot_at(0), &old, sizeof old) && st_load(OBJ_PROJECT0, &got, sizeof got) == (int)sizeof got &&
                   !memcmp(&got, &old, sizeof got));
     project_save(0);
     bad += check("successful project save publishes new RAM", !strcmp(ui.msg, "SAVED") &&
-                  proj_import(&proj_scratch, &proj_slot[0], sizeof proj_slot[0]) &&
+                  proj_import(&proj_scratch, proj_slot_at(0), PROJ_STORE_BYTES) &&
                   proj_scratch.t[0].step[0].note[0] == 72u && proj_ok(&proj_scratch));
     before = erases;
     transport_req = 1;
@@ -773,14 +773,14 @@ int main(void)
         project_store_t keep;
         step_t st0 = trk[0].step[0];
         project_save_as(0, "LOFI JAM");
-        memset(proj_slot[0].raw, 0, 8);                       /* (the RAM copy lost: read it back from flash) */
+        memset(proj_slot_at(0)->raw, 0, 8);                       /* (the RAM copy lost: read it back from flash) */
         proj_fetch(0);
         bad += check("a project's name goes to flash and comes back", project_name(0, n) && !strcmp(n, "LOFI JAM") &&
                       !strcmp(proj_name, "LOFI JAM"));
-        keep = proj_slot[0];
+        keep = *proj_slot_at(0);
         fail_after = 1;
         bad += check("failed project rename: SAVE ERROR, the slot and flash as they were",
-                      project_rename(0, "DUB") == 2 && !strcmp(ui.msg, "SAVE ERROR") && !memcmp(&proj_slot[0], &keep, sizeof keep) &&
+                      project_rename(0, "DUB") == 2 && !strcmp(ui.msg, "SAVE ERROR") && !memcmp(proj_slot_at(0), &keep, sizeof keep) &&
                       st_load(OBJ_PROJECT0, &got, sizeof got) == (int)sizeof got && !memcmp(&got, &keep, sizeof got));
         fail_after = -1;
         before = erases;
@@ -789,22 +789,22 @@ int main(void)
                       !strcmp(ui.msg, "STOP TO SAVE"));
         transport_req = 0;
         bad += check("project rename: flash has the new name, the music as it was", project_rename(0, "DUB") == 0 &&
-                      !strcmp(ui.msg, "RENAMED") && (memset(proj_slot[0].raw, 0, 8), proj_fetch(0), project_name(0, n)) &&
+                      !strcmp(ui.msg, "RENAMED") && (memset(proj_slot_at(0)->raw, 0, 8), proj_fetch(0), project_name(0, n)) &&
                       !strcmp(n, "DUB") && proj_scratch.t[0].step[0].note[0] == st0.note[0]);
     }
     {   /* FUN7 itself refuses a step outside its fields: a damaged slot is empty, the tracks stay */
         step_t keep = trk[0].step[0];
-        old = proj_slot[0];
-        proj_slot[0].raw[67] = 9;                                 /* (FUNC) 9 tracks: more than it can hold */
-        bad += check("damaged FUN7 slot (hash ok, 9 tracks) is refused", (memcpy(proj_slot[0].raw + PROJ_STORE_SIZE - 4,
-                      &(uint32_t){proj_hash(proj_slot[0].raw, PROJ_STORE_SIZE - 4)}, 4), !project_used(0)));
-        st_save(OBJ_PROJECT0, &proj_slot[0], sizeof proj_slot[0]);
+        old = *proj_slot_at(0);
+        proj_slot_at(0)->raw[67] = 9;                                 /* (FUNC) 9 tracks: more than it can hold */
+        bad += check("damaged FUN7 slot (hash ok, 9 tracks) is refused", (memcpy(proj_slot_at(0)->raw + PROJ_STORE_SIZE - 4,
+                      &(uint32_t){proj_hash(proj_slot_at(0)->raw, PROJ_STORE_SIZE - 4)}, 4), !project_used(0)));
+        st_save(OBJ_PROJECT0, proj_slot_at(0), PROJ_STORE_BYTES);
         ui.msg[0] = 0;
         project_load(0);
         bad += check("loading it says EMPTY SLOT and keeps the steps", !strcmp(ui.msg, "EMPTY SLOT") &&
                       !memcmp(&trk[0].step[0], &keep, sizeof keep));
-        proj_slot[0] = old;
-        st_save(OBJ_PROJECT0, &proj_slot[0], sizeof proj_slot[0]);
+        *proj_slot_at(0) = old;
+        st_save(OBJ_PROJECT0, proj_slot_at(0), PROJ_STORE_BYTES);
     }
     {   /* an older format (FUN5) with values FUN7 cannot pack still loads, bounded */
         uint32_t i;
@@ -821,7 +821,7 @@ int main(void)
         v5.t[0].step[0] = (step10_t){{255, 128, 160, 200}, 255, 255, 0, 96, 255, 5};
         v5.sum = proj_hash(&v5, sizeof v5 - 4u);
         st_save(OBJ_PROJECT0 + 3u, &v5, sizeof v5);
-        memset(proj_slot[3].raw, 0, 4);
+        memset(proj_slot_at(3)->raw, 0, 4);
         project_load(3);
         bad += check("FUN5 load bounds steps and masks lane accents", trk[0].step[0].n == 4u &&
                       trk[0].step[0].time == ST_REST && trk[0].step[0].note[0] == 127u &&

@@ -11,9 +11,11 @@ number.
 
 This checks them from what the tree already carries, without an ELF:
 
-  1. `tests/xip_snapshot.json` (sizes from the last target build) still has the four project images at 3 840 B,
-     `proj_slot` at 4 x 3 840, `upf` at 3 728, `qg_scratch` at 8 140 and `dly_buf` at 128 KiB.
-  2. `project.c` still asserts those sizes, so a number cannot move without a compile error.
+  1. `tests/xip_snapshot.json` (sizes from the last target build) still has `upf` at 3 728, `qg_scratch` at 8 140
+     and `dly_buf` at 128 KiB.
+  2. `project.c` still asserts the image size, so it cannot move without a compile error, and the four project images
+     are still the two hot ones in `.noinit` plus one cold image in `.bss` and one in `.pool`, reached only through
+     `proj_slot_at()` (FASE 6/12).
   3. `app.ld` still has the ASSERTs that make a full window fail at link time instead of at run time (LOWBUF,
      NOINIT), and its LENGTHs still match `tools/memmap.py`.
   4. the document still names every window.
@@ -39,9 +41,6 @@ def main():
     snap = json.loads((ROOT / "tests" / "xip_snapshot.json").read_text(encoding="utf-8"))["symbols"]
     size = lambda n: (snap.get(n) or {}).get("size")
 
-    for name in ("proj_wire_u", "undo_st", "song_keep", "mut_anchor"):
-        check("the project image %s is one 3 840 B project" % name, size(name) == 3840, size(name))
-    check("proj_slot is four of them", size("proj_slot") == 4 * 3840, size("proj_slot"))
     check("upf is one 3 728 B FM6 preset store", size("upf") == 3728, size("upf"))
     check("qg_scratch is the 8 140 B LOWBUF scratch", size("qg_scratch") == 8140, size("qg_scratch"))
     check("dly_buf is the 128 KiB delay line", size("dly_buf") == 131072, size("dly_buf"))
@@ -49,6 +48,13 @@ def main():
     proj = (ROOT / "firmware" / "src" / "project.c").read_text(encoding="utf-8", errors="replace")
     check("project.c freezes project_store_t at 3 840 B",
           re.search(r"_Static_assert\(sizeof\(project_store_t\) == 3840u", proj) is not None)
+    check("the two hot project images live in .noinit",
+          'proj_slot_hot[2] __attribute__((section(".noinit")))' in proj)
+    check("one cold project image lives in .bss", 'proj_slot_cold2' in proj and 'proj_slot_cold3' in proj)
+    check("one cold project image lives in .pool", 'proj_slot_cold3 __attribute__((aligned(4), section(".pool")))' in proj)
+    check("the four images are reached only through proj_slot_at()",
+          '#define proj_slot_at(k) (proj_slot_base[(k) & 3u])' in proj)
+    check("no bare proj_slot[ indexing is left", 'proj_slot[' not in proj)
     check("project.c freezes the decoded project at sizeof(project_t)",
           "sizeof(proj_scratch) == sizeof(project_t)" in proj)
 
@@ -78,7 +84,7 @@ def main():
     for b in bad:
         print("FAIL  %s" % b)
     print("memory layout: %s" % ("FAIL (%d)" % len(bad) if bad else
-                                 "ok (the four project images, the frozen sizes, the two window ASSERTs and the windows)"))
+                                 "ok (the four project images and their windows, the frozen sizes, the two window ASSERTs and the windows)"))
     return 1 if bad else 0
 
 

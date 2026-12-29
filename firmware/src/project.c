@@ -229,8 +229,27 @@ typedef struct {                               /* format 1 (until 0.5 beta), rea
 } project_v1_t;
 _Static_assert(sizeof(project_v2_t) == 2552u && sizeof(project_v1_t) == 688u && sizeof(project_v3_t) == 2584u &&
                sizeof(project_v4_t) == 2680u, "formats 1 / 2 / 3 / 4 as they were stored");
-project_store_t proj_slot[4] __attribute__((section(".noinit")));
-
+/* (FASE 6/12 2026-12-29) THE FOUR IMAGES, SPREAD OVER THE WINDOWS THAT HAVE ROOM. `.noinit` had 44 B left and
+ * `proj_slot` owned 15 360 of its 15 696; `.bss` and `.pool` had thousands free. The two the session works on stay in
+ * `.noinit` (a soft reset re-reads nothing); the two cold ones live in `.bss` and `.pool`, where a reset costs one
+ * 3 840 B read from flash -- what `persist_boot()` already does for an image whose hash does not check out. The flash
+ * is the source of truth and this is a cache: `live.dirty` lives in `.bss` and the C runtime zeroes it on every start,
+ * so an unsaved image was never written back from RAM even when it survived in `.noinit`. `proj_slot` is not one
+ * array any more: `proj_slot_at(k)` is the table of the four, and `(k & 3u)` keeps every access inside it. */
+project_store_t proj_slot_hot[2] __attribute__((section(".noinit")));
+static project_store_t proj_slot_cold2 __attribute__((aligned(4)));                    /* .bss:  3 840 B */
+static project_store_t proj_slot_cold3 __attribute__((aligned(4), section(".pool")));  /* .pool: 3 840 B */
+#define PROJ_STORE_BYTES ((uint32_t)sizeof(project_store_t))
+#define PROJ_SLOT_BYTES  (4u * PROJ_STORE_BYTES)
+static project_store_t *const proj_slot_base[4] = { &proj_slot_hot[0], &proj_slot_hot[1],
+                                                    &proj_slot_cold2, &proj_slot_cold3 };
+#define proj_slot_at(k) (proj_slot_base[(k) & 3u])
+void proj_slot_wipe(void)                              /* (the suites wipe the four: they are not one array) */
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++)
+        memset(proj_slot_at(k), 0, PROJ_STORE_BYTES);
+}
 static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes */
 {
     const uint8_t *b = (const uint8_t *)p;
@@ -1457,7 +1476,7 @@ static void proj_bound(project_t *q)
 /* slot from flash into RAM (format 7, or format 6 / 5 / 4 / 3 / 2 / 1 converted) */
 static void proj_fetch(uint32_t slot)
 {
-    project_store_t *q = &proj_slot[slot & 3u];
+    project_store_t *q = proj_slot_at(slot & 3u);
     int n;
     proj_wire_gen++;
     n = st_load(proj_obj(slot), &proj_wire, sizeof proj_wire);
@@ -1538,7 +1557,7 @@ static int project_save_as(uint32_t slot, const char *name)
             ui_message("SAVE ERROR");
             return 2;
         }
-        memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
+        memcpy(proj_slot_at(slot & 3u), &proj_wire, sizeof proj_wire);
         proj_name_get(proj_name, (const uint8_t *)p->name);
         proj_cur = (uint8_t)(slot & 3u);
         live.cur = (int8_t)(slot & 3u);                 /* (0.6.12: the section playing, SAVE > PROJECT shows it) */
@@ -1547,7 +1566,7 @@ static int project_save_as(uint32_t slot, const char *name)
         return 0;
     }
 #endif
-    memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
+    memcpy(proj_slot_at(slot & 3u), &proj_wire, sizeof proj_wire);
     proj_name_get(proj_name, (const uint8_t *)p->name);
     proj_cur = (uint8_t)(slot & 3u);
     live.cur = (int8_t)(slot & 3u);
@@ -1561,7 +1580,7 @@ static void project_cur_name(char *b) { str_cpy(b, proj_name, PROJ_NAME_LEN + 1u
 static int project_name(uint32_t slot, char *b)
 {
     b[0] = 0;
-    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t)))
+    if (!proj_import(&proj_scratch, proj_slot_at(slot & 3u), sizeof(project_store_t)))
         return 0;
     proj_name_get(b, (const uint8_t *)proj_scratch.name);
     return 1;
@@ -1575,7 +1594,7 @@ static int project_rename(uint32_t slot, const char *name)
     project_t *p = &proj_scratch;
     if (busy_save())
         return 1;
-    if (!proj_import(p, &proj_slot[slot & 3u], sizeof(project_store_t))) {
+    if (!proj_import(p, proj_slot_at(slot & 3u), sizeof(project_store_t))) {
         ui_message("EMPTY SLOT");
         return 1;
     }
@@ -1589,7 +1608,7 @@ static int project_rename(uint32_t slot, const char *name)
         return 2;
     }
 #endif
-    memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
+    memcpy(proj_slot_at(slot & 3u), &proj_wire, sizeof proj_wire);
     if (proj_cur == (slot & 3u))
         proj_name_get(proj_name, (const uint8_t *)p->name);
 #if FELUCCA_FLASH
@@ -1614,7 +1633,7 @@ static void sound_put(project_t *p, uint32_t k);
 static int project_recall_sound(uint32_t slot, uint32_t k)
 {
     project_t *p = &proj_scratch;
-    if (slot > 3u || !proj_import(p, &proj_slot[slot], sizeof(project_store_t)) || !proj_ok(p) || !proj_engines_ok(p))
+    if (slot > 3u || !proj_import(p, proj_slot_at(slot), sizeof(project_store_t)) || !proj_ok(p) || !proj_engines_ok(p))
         return 1;
     sound_put(p, k);
     return 0;
@@ -2024,9 +2043,9 @@ static int undo_sound(uint32_t k)
 static void project_load(uint32_t slot)
 {
 #if FELUCCA_FLASH
-    if (flash_ok && !proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) proj_fetch(slot);
+    if (flash_ok && !proj_import(&proj_scratch, proj_slot_at(slot & 3u), sizeof(project_store_t))) proj_fetch(slot);
 #endif
-    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) { ui_message("EMPTY SLOT"); return; }
+    if (!proj_import(&proj_scratch, proj_slot_at(slot & 3u), sizeof(project_store_t))) { ui_message("EMPTY SLOT"); return; }
     proj_bound(&proj_scratch);                          /* a retained RAM slot of an older format: as from flash */
     if (!project_restore_runtime(&proj_scratch)) {
         proj_cur = (uint8_t)(slot & 3u);
@@ -2118,7 +2137,7 @@ static void persist_boot(void)                    /* before settings_init / pane
     {   /* projects: fill empty RAM slots from flash, so the slot list is right after power-on */
         uint32_t i;
         for (i = 0; i < 4u; i++)
-            if (!proj_import(&proj_scratch, &proj_slot[i], sizeof(project_store_t)))
+            if (!proj_import(&proj_scratch, proj_slot_at(i), sizeof(project_store_t)))
                 proj_fetch(i);
     }
     song_index_boot();                             /* the current song's rows */
@@ -2126,7 +2145,7 @@ static void persist_boot(void)                    /* before settings_init / pane
 #endif
 }
 
-static int project_used(uint32_t slot) { return proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t)); }
+static int project_used(uint32_t slot) { return proj_import(&proj_scratch, proj_slot_at(slot & 3u), sizeof(project_store_t)); }
 
 #include "song_main.c"                          /* the song: the main loop's part (song_chain.c) */
 
