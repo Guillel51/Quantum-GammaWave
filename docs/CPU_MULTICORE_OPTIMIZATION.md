@@ -63,18 +63,25 @@ herramienta; para decidir si sobra CPU hace falta la unidad y no la hay.
   ~4.4 M instrucciones ponderadas por segundo en el modelo: la carga fija más grande del sistema, y no depende de
   cuántas pistas suenen.
 
-## 3. Cambio entregado en TIMER5
+## 3. Cambios entregados, y uno medido y revertido
 
-`fm1_timer5_irq` ya leía TIMER4 para contar los milisegundos, y `fm1_input_tick` lo volvía a leer para su
-estadística de huecos, pocas instrucciones después. Ahora el tick le pasa **su propia lectura**:
-`t5_key_scan(t0)` → `fm1__tick_at(t0)`. `fm1_input_tick()` sigue existiendo para quien no tiene una lectura (los
-tests) y hace la lectura él mismo.
+### 3.1 `pfx_block`: `beat_samples()` sólo cuando el bloque tiene algo que hacer
 
-- **Una lectura de registro periférico menos por tick = 20 000 menos por segundo** (también se ahorra la de
-  `t5_key_scan`, que antes no recibía nada).
-- **No cambia nada más**: misma columna, mismos LEDs, mismo debounce, mismo pulso, **misma frecuencia de 10 kHz**.
-  El estadístico del tick sigue leyendo al final para medir el tick entero: recortarlo habría cambiado lo que mide.
-- Antes/después (AC791N estático, `tests/target_budget.py`): ver §6.
+`pfx_block` (pfx.c) se llama una vez por bloque (1 378 veces por segundo) y empieza por `beat_samples()`, un
+cálculo que en la mayoría de los bloques nadie va a leer: la función sale por su guarda temprana
+(`if (!held && !pfx_any && !lane && !nw) return;`) cuando no hay punch-in pulsado, ni sonando, ni paso de lane.
+Ahora la llamada está justo antes de su primer uso (el bloque del lane y el bucle por pista), y el bloque ocioso
+sale donde salía. Mismos números, mismos pasos, mismas pulsaciones.
+
+### 3.2 Medido y revertido: una lectura de TIMER4 menos en el tick
+
+Se intentó pasar la lectura de TIMER4 del ISR al escaneo (`t5_key_scan(t0)` → `fm1__tick_at(t0)`): una lectura de
+registro periférico menos por tick, 20 000 por segundo. **El build de WASM lo rechazó**: `main.c` es un archivo en
+todos los builds, y el emulador (`web/emu/felucca_web.c`) tiene su propio escaneo y **no incluye
+`hal/fm1_input.h`**. Un símbolo nuevo del HAL llamado desde `main.c` deja de existir en ese build (el target tampoco
+lo habría aceptado: ahí falló la descarga de la cadena de herramientas). Se revirtió en el mismo turno. Lo que queda
+de esa idea: el tick ya comparte su lectura entre el contador de milisegundos y el supervisor de audio, que es la
+mitad del camino y no toca el contrato del shim.
 
 ## 4. Reparto entre cores: qué se midió y qué NO se cambió
 
@@ -103,10 +110,9 @@ recuperación si core 1 no responde ya está entregada en la fase 2/12 (`fm1_mc_
 
 | Medición (clase) | Antes | Después | Δ |
 |---|---|---|---|
-| `fm1_timer5_irq` instrucciones (AC791N estático) | 646 | ver §7 | — |
-| `t5_key_scan` instrucciones (AC791N estático) | 511 | ver §7 | — |
-| Lecturas de TIMER4 por tick (AC791N estático, contadas en el código) | 5 | 4 | **−1/tick = −20 000/s** |
-| `tests/input_test.c` (HOST) | verde | verde | igual |
+| `pfx_block` llamadas a `beat_samples()` por bloque ocioso | 1 | 0 | **−1/bloque = −1 378/s** |
+| `pfx_block` instrucciones (AC791N estático) | 412 | ver §7 | — |
+| `tests/ui_test.c` (HOST, compila pfx.c) | verde | verde | igual |
 | XIP / módulos | 581 072 / topes de v3.6.14 | ver §7 | — |
 
 ## 7. Resultado del build de destino

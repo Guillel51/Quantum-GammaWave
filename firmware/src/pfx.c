@@ -143,7 +143,13 @@ static uint32_t pfx_rec_held;                           /* (0.6.28) the effects 
                                                          * lane (a latched one wrote itself on every step it passed) */
 static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
 {
-    uint32_t k, b = beat_samples(), lane = 0, raw = held & pfx_rec_held, nw;
+    /* (FASE 4/12 2026-12-29) `beat_samples()` IS ASKED FOR WHEN THE BLOCK HAS SOMETHING TO DO. It was the first
+     * thing this function did, every block, 1 378 times a second, for a function that returns from the early-out
+     * below on the vast majority of them (no punch-in held, none sounding, no lane step, nothing new): a call, its
+     * compare of three words and its register saves, for a number nobody was going to read. It is asked for before
+     * the first use now -- the lane and the per-track loop both need it -- and the idle block still returns where it
+     * always did. Same numbers, same steps, same presses: only the useless call is gone. */
+    uint32_t k, b = 0, lane = 0, raw = held & pfx_rec_held, nw;
     pfx_blk++;
     pfx_qon &= held;                                    /* (JIANT) let go: at once; pressed: on the next 1/16 */
     nw = held & ~pfx_qon;
@@ -154,6 +160,8 @@ static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
             pfx_qon |= nw;
     }
     held = pfx_qon;
+    if (song.playing)
+        b = beat_samples();
     if (song.playing && b >= 4u) {                      /* the lane: record, or play */
         uint32_t s16 = b / 4u, st = (pfx_lph / s16) & 63u, half = pfx_lph % s16 >= s16 / 2u;
         uint32_t w = pfx_rec_ok() && (raw || pfx_clr) ? (raw ? pfx_code((uint32_t)__builtin_ctz(raw)) : 0u) : 16u;
@@ -184,6 +192,8 @@ static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
     }
     if (!held && !pfx_any && !lane && !nw)
         return;
+    if (!b)
+        b = beat_samples();                             /* the repeats below measure against the beat */
     pfx_any = 0;
     {   /* (QG-1) VIBRATO and DIVE: one pitch for every track they act on */
         uint32_t hl = held | lane, x;
