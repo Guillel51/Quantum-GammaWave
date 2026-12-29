@@ -1122,6 +1122,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 5/12 2026-12-29) los 25 WAV del motor DRUM, byte a byte contra la lista que vio nacer la puerta: una
     # optimizacion que mueva un byte de audio falla aqui y dice el archivo. Medida de host, no de la unidad.
     run "DRUM WAV: the 25 rendered WAVs of the DRUM engine are byte-identical to tests/data/drumx_wav.sha256" python3 tests/drum_wav_test.py build/drumx_demo
+    # (FASE 6/12 2026-12-29) los hechos del mapa de memoria: las cuatro imagenes de proyecto, los tamanos congelados,
+    # los dos ASSERT de ventana y las longitudes de app.ld contra tools/memmap.py. Sin ELF: lee el snapshot y el fuente.
+    run "MEMORY LAYOUT: the four project images, the frozen sizes, the window ASSERTs and app.ld vs memmap" python3 tests/memory_layout_test.py
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/noise_test" tests/noise_test.c -lm
     mkdir -p build/noise_demo
     run "NOISE: colour slopes, key-tracked filter and clock, META period, DC, clipping, retrigger, cost, demos" "$OUT/noise_test" build/noise_demo
