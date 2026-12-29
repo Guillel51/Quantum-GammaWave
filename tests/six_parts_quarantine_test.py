@@ -58,8 +58,8 @@ def main():
         check(f"{rel}: its six-part branch is guarded", pat in src, f"no {pat!r}")
     # the scratch size is the one the five-part image must not pay for
     st = (ROOT / "firmware/src/storage.c").read_text()
-    check("storage.c: five parts keep QG_SCRATCH_BYTES 8140",
-          re.search(r"#else\s*\n#define QG_SCRATCH_BYTES 8140u", st) is not None)
+    check("storage.c: five parts keep QG_SCRATCH_BYTES 8144 (+2 B of G_COLOR, FASE 10/12)",
+          re.search(r"#else\s*\n#define QG_SCRATCH_BYTES 8144u", st) is not None)
 
     print("six parts: quarantined" if not OK else "six parts: THE SHIPPED CONFIGURATION MOVED")
     return OK
