@@ -56,21 +56,6 @@ volatile uint32_t fm1_c1_beat __attribute__((section(".noinit")));
  * same address. tests/irq_cross_tu_test.c compiles two objects that include the header and proves they share it. */
 volatile uint8_t fm1_irq_depth __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
-/* (FASE 4/10 2026-12-28) THE UNDERRUN THAT LASTS, AND WHY IT LIVES IN .bss AND IN RAM CODE.
- * `late` is a total: it cannot tell a half left behind every few seconds (a load spike) from a stream that fell
- * behind and stayed there, which is the one the ear hears as a broken beat. This keeps the longest RUN of
- * consecutive late halves. Three constraints shaped it, all measured:
- *   - a field in `felucca_dbg` moved every symbol after it in .noinit and cost `graph (the pages)` 26 B of XIP
- *     (measured by `target build` on cc3be06e: 120 084 against a cap of 120 064); this counter is .bss, which is
- *     RAM and costs no module a byte, and it is read on the console while the run is live, which is what it is for;
- *   - it is NOT a `.ram_text` function and NOT a `.noinit` field, and both are measured: a `.ram_text` function moves
- *     the packed boot blob and `graph (the pages)` grew 26 B over its cap in both attempts (120 084 against 120 064),
- *     with the field in .noinit and with it in .bss. The counting is three lines inside audio_diag -- a function that
- *     already runs out of line once per half and already loads `late` -- so only this module can move, by the few
- *     bytes of those lines.
- * Read with the console's `audio_late_max`, next to `audio_late`. */
-static uint32_t audio_late_seen, audio_late_run;      /* (the run in progress; .bss, cleared at boot) */
-uint32_t fm1_audio_late_max;                          /* the longest run of consecutive late halves this boot */
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
 static uint32_t audio_cpu_rem;                         /* keep the fractional IIR step: no low-load bias */
 static uint32_t audio_last_half = 2u, audio_lost;     /* (1.2.1-GW, JIANT 0.8.9) halves never rendered: a render past
@@ -307,17 +292,6 @@ static __attribute__((noinline)) void audio_diag(uint32_t us, uint32_t cpu_q8)
     if (us)
         load_diag.valid = 1u;                       /* (3.0) there is a measurement to show */
     load_diag.late = felucca_dbg.late;
-    /* (FASE 4/10) THE LONGEST RUN OF LATE HALVES, IN PLACE: one compare and two stores on a value already loaded.
-     * It is NOT in `.ram_text` any more, and that is measured: with the function there, the packed boot blob changed
-     * and `graph (the pages)` grew 26 B over its cap in both attempts (120 084 against 120 064), with and without a
-     * `.noinit` field. In place, nothing but this module can move. */
-    if (felucca_dbg.late != audio_late_seen) {
-        audio_late_seen = felucca_dbg.late;
-        if (++audio_late_run > fm1_audio_late_max)
-            fm1_audio_late_max = audio_late_run;
-    } else {
-        audio_late_run = 0;
-    }
     load_diag.shed = shed_count;
     felucca_dbg.halves++;
     felucca_dbg.last_us = us;

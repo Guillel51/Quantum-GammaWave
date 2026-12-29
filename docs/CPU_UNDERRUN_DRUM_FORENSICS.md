@@ -59,33 +59,28 @@ sonando, el módulo se ejecuta con `gap = 0`. Se probó con UBSan: **no hay divi
 **No se encontró un defecto de audio demostrable en DRUM.** El coste está en presupuesto y el render es idéntico
 en cada corrida (los tests comparan propiedades y los demos se regeneran).
 
-## 5. El contador de racha: dónde vive, y por qué ahí
+## 5. El contador de racha: escrito, medido tres veces y **fuera de esta versión**
 
 `felucca_dbg.late` es un total: no distingue una mitad perdida cada tanto (un pico de carga) de una corriente que se
-quedó atrás y siguió atrás, que es la que se oye como un ritmo roto. Se agregó el **máximo de mitades tardías
-consecutivas**, y el primer intento lo puso como campo de `felucca_dbg` en `.noinit`. El `target build` de `cc3be06e`
-lo midió y lo rechazó:
+quedó atrás y siguió atrás, que es la que se oye como un ritmo roto. Se escribió el **máximo de mitades tardías
+consecutivas** y se midió en `target build` de tres maneras. Ninguna entra en los topes de módulo:
 
-```
-FAIL  modulo core + unattributed    xip  47372, cap  47360
-FAIL  modulo graph (the pages)      xip 120084, cap 120064
-```
+| variante | `core + unattributed` | `graph (the pages)` |
+|---|---|---|
+| `v3.6.10` / `ac3ec06b`, sin el contador | 47 350 (tope 47 360, +16 autorizado) | bajo el tope |
+| campo en `felucca_dbg` (`.noinit`) + función en `.ram_text` | **47 372 FAIL** | **120 084 FAIL** (tope 120 064) |
+| campo en `.bss` + función en `.ram_text` | **47 372 FAIL** | **120 084 FAIL** |
+| las tres líneas en línea dentro de `audio_diag`, valor en `.bss` | **47 408 FAIL** | **120 084 FAIL** |
 
-Un campo de 4 B al final de una estructura en `.noinit` desplaza todos los símbolos que vienen después, y con ellos
-los inmediatos de todo el código que los nombra: `graph` paga 26 B por un word que nadie tocó. Moverlo dentro de la
-estructura no cambió un byte.
+Dos hechos, medidos y no explicados del todo:
 
-La versión que entra no crea símbolos nuevos en ventanas compartidas:
+- **`graph (the pages)` paga 26 B por cualquier cambio de este tipo**, con el valor en `.noinit` y con el valor en
+  `.bss`, con función en `.ram_text` y sin ella. La sospecha es la ventana de arranque empaquetada y su alineación, que
+  mueve inmediatos de direcciones en código que nadie tocó; no está probado, y por eso no se toca ningún tope.
+- **`core` no tiene lugar para el conteo**: en línea cuesta 58 B y el módulo tiene 10 libres por el camino autorizado.
 
-- el valor y la racha en curso viven en **`.bss`** (`fm1_audio_late_max`, `audio_late_run`, `audio_late_seen`), que es
-  RAM y no cuesta XIP;
-- el conteo son tres líneas **dentro de `audio_diag`**, la función que ya corre fuera del ISR una vez por mitad y que
-  ya carga `late`: no hay función nueva, no se mueve `.ram_text` (una función ahí cambia el blob de arranque
-  empaquetado y `graph` pagó 26 B por eso, medido dos veces) y el cuerpo de `fm1_alnk0_irq` no crece;
-- se lee en la consola junto a `audio_late`, como **`audio_late_max`** (`console.c`, módulo `usb + midi`, 192 B libres).
-
-Coste: un compare y dos stores por mitad renderizada; 12 B de `.bss`; 0 B de `.noinit`; el XIP de los módulos lo dice el
-`target build` de este commit.
+Se retira entonces, con sus números, y la línea `audio_late_max` de la consola con él: un contador que no existe no se
+publica. Lo que queda de este tramo es la medición (esta tabla, el conteo estático y el caso DRUM) y su test de host.
 
 ## 6. Tests
 

@@ -33,21 +33,6 @@ static int32_t fm1_adc_read(uint32_t ch) { return ch == FM1_ADC_MASTER ? host_po
 
 static int bad;
 
-/* (FASE 4/10) the rule audio_diag runs per rendered half, by hand: `late` comes from the ISR's own counter and the
- * run is what this file is about. It is the firmware's three lines, in the test's own words. */
-static void audio_late_mark(uint32_t late)
-{
-    extern uint32_t fm1_audio_late_max;
-    static uint32_t seen, run;
-    if (late != seen) {
-        seen = late;
-        if (++run > fm1_audio_late_max)
-            fm1_audio_late_max = run;
-    } else {
-        run = 0;
-    }
-}
-
 static void check(const char *what, int ok)
 {
     printf("audio: %-74s %s\n", what, ok ? "ok" : "FAIL");
@@ -181,24 +166,6 @@ static void dma(void)
     host_half_reads = 0; host_dma_advanced = 1; host_us = 100;
     fm1_alnk0_irq();
     check("DMA advancing during a render is counted once", host_acks == 3u && felucca_dbg.late == 1u && !felucca_dbg.in_audio && !shed_req);
-    {   /* (FASE 4/10 2026-12-28) THE UNDERRUN THAT LASTS. `late` is a total: it cannot tell a half left behind every
-         * few seconds (a load spike) from a stream that fell behind and stayed there, which is the one heard as a
-         * broken beat. The longest run of consecutive late halves is what separates them, and this is its contract. */
-        int ok;
-        audio_late_mark(0); audio_late_mark(0);                          /* (the counter is a running one: settle it) */
-        fm1_audio_late_max = 0;
-        audio_late_mark(0);                                              /* nothing late: no run */
-        ok = fm1_audio_late_max == 0u;
-        audio_late_mark(1); audio_late_mark(2); audio_late_mark(3); audio_late_mark(4);
-        ok &= fm1_audio_late_max == 4u;                                  /* four in a row */
-        audio_late_mark(4);                                              /* this half made it: the run ends */
-        audio_late_mark(5); audio_late_mark(5);                          /* a single one, then recovered */
-        ok &= fm1_audio_late_max == 4u;                                  /* and the max does not move */
-        audio_late_mark(6); audio_late_mark(7); audio_late_mark(8); audio_late_mark(9);
-        audio_late_mark(10);
-        ok &= fm1_audio_late_max == 5u;                                  /* a longer run does */
-        check("the longest run of consecutive late halves is kept (a total cannot tell a spike from a stall)", ok);
-    }
     check("(1.2.1-GW) the half is acknowledged before it renders: a flip during a late render stays pending",
           host_acks_at_start == host_acks && host_acks_at_start == 3u);
     {   /* the free half alternates: none lost; the same half twice in a row: the one between was never rendered */
