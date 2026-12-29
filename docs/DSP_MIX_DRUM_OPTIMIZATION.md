@@ -1,6 +1,8 @@
 # Fase 5/12 — DSP, mezcla, DRUM, FX y underruns
 
-Fecha: 2026-12-29. Versión que entrega: **v3.6.15**.
+Fecha: 2026-12-29. Versión que entrega: **ninguna; el firmware queda en v3.6.14** (todo cambio de firmware
+probado en la fase fue rechazado por un gate medido; lo que entrega la fase son medidas, la puerta de los 25 WAV y este
+documento).
 
 Clases de medición (AGENTS §4):
 
@@ -34,47 +36,45 @@ muestras/s son ~46 M instrucciones/s en el mejor caso, y es el número que crece
 `dx_run` y `dx_run_sn` llevan **2 divides cada uno** (ya no 12: la fase 5/10 de DRUM tabuló los `dv_kb` constantes
 en `DV_K1500 … DV_K10000`). Las que quedan son de bloque, no de muestra.
 
-## 2. Lo entregado (v3.6.15): MORPH en sus extremos no divide
+## 2. El candidato: MORPH en sus extremos no divide (escrito, medido en el destino, **rechazado por el gate de coste**)
 
 `dx_run_sn` (SNARE / CLAP) recorre **todos los parámetros del kit** cada bloque, por cada carril que suena, y divide
-por 127 en cada uno:
+por 127 en cada uno (`q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127`). En `pi32v2` no hay unidad de división:
+cada una es una llamada a rutina. En MORPH 0 y MORPH 127 el resultado es exacto **sin dividir** (`0 * x / 127` es 0;
+`(b - a) * 127 / 127` es `b - a`, producto múltiplo exacto, nada que redondear), así que los dos extremos pueden tomar
+un camino sin división y el centro conserva la suya.
 
-```c
-q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
+**No se movió ni un byte de sonido**: los 25 WAV de `drumx_test` (cada carril en MORPH 0, 64 y 127, más el barrido)
+dieron el **mismo SHA-256 antes y después, 25 de 25**, con `drumx_test` y `audio_test` verdes en host. Y el coste de
+código también cabía: medido en el build de destino (run `8db834e5`), `voice + mod` **17 566** con **+104 B** y 98 B
+libres de su tope, **XIP total igual en 581 072 B**.
+
+Aun así **se revirtió**, porque el gate de coste del propio proyecto lo mide como una pérdida:
+
+```
+target: DRUM_PATH  (hit, out, IMAGE / SEND, bus): cost 1104 (budget 1001) OVER BUDGET (+10 %, limit +10 %)
 ```
 
-En `pi32v2` no hay unidad de división: cada una es una llamada a rutina. MORPH vale 0 en la mayoría de los presets y
-127 en el otro extremo del mando, y en los dos extremos el resultado es exacto **sin dividir**:
+`tests/target_budget.txt` modela la ruta del golpe sobre el desensamblado `pi32v2` (instrucciones en bucles, divides
+×9). La selección (`flat ? (morph ? d : 0) : (d * morph) / 127`) pone una comparación y una rama por parámetro
+**dentro del bucle** que recorre el kit, y eso cuesta más en el modelo que las divisiones que ahorra en los dos
+extremos del mando. El límite del gate es +10 % y esta forma lo toca exactamente: no es un cambio que se pueda
+firmar. Tres formas medidas, tres rechazos:
 
-- `morph == 0` → `L->a[i] + (0 * x) / 127` = `L->a[i]`;
-- `morph == 127` → `L->a[i] + (L->b[i] - L->a[i]) * 127 / 127`. El producto es múltiplo exacto de 127, así que la
-  división truncada hacia cero devuelve la diferencia tal cual: `L->b[i]`.
+| Forma | Medida | Veredicto |
+|---|---|---|
+| Tres bucles en `dx_run_sn` y `dx_run` | `voice + mod` 17 674 con tope 17 664 | 10 B sobre el tope del módulo |
+| Dos bucles en `dx_run_sn` | `voice + mod` +176 B | cabe, pero se come 176 B de un módulo con 90 libres |
+| Un bucle con selección | `voice + mod` +104 B, XIP 581 072 igual | **DRUM_PATH 1 104 con presupuesto 1 001**: +10 %, sobre el límite |
 
-Es igualdad por aritmética entera, no por aproximación: no hay nada que redondear. La forma que quedó es **un bucle y
-una selección**, no dos bucles:
+**El firmware queda en v3.6.14 y esta fase no publica release**: no hay cambio de firmware que haya pasado sus
+gates, y un release con una regresión medida es peor que ningún release (AGENTS §4 y §8).
 
-```c
-int32_t flat = morph == 0u || morph == 127u;
-for (i = 0; i < DXP_N; i++) {
-    d = L->b[i] - L->a[i];
-    q[i] = L->a[i] + (flat ? (morph ? d : 0) : (d * morph) / 127);
-}
-```
+Lo que haría falta para que vuelva: un camino sin rama por parámetro (una tabla, o el valor resuelto al cargar el
+kit y no por bloque) y el presupuesto del `DRUM_PATH` como testigo. Eso es trabajo de la fase siguiente, no una
+línea.
 
-**Coste medido en el build de destino** (AC791N estático, run `8db834e5`): `voice + mod` **17 566**, crecimiento
-**+104 B** firmado en `target.yml`, tope 17 664 → **98 B libres**. El XIP total **no se movió**: 581 072 B antes y
-después (el código baja 8 B y las constantes suben 8 B: el compilador puso el escalón donde antes había una llamada).
-La imagen, `.data+.bss`, LOWBUF, POOL, RAMTEXT y NOINIT quedaron idénticos.
-
-**El sonido no se movió y está comprobado byte a byte**: los **25 WAV** de `drumx_test` (cada carril en MORPH 0, 64 y
-127, más el barrido) dan el **mismo SHA-256 antes y después, 25 de 25**. `drumx_test` y `audio_test` verdes en host.
-
-Formas descartadas antes de llegar a esta, medidas también en el destino: tres bucles en los dos motores (`dx_run_sn`
-y `dx_run`) pusieron `voice + mod` en **17 674 con tope 17 664**, 10 B por encima; dos bucles en `dx_run_sn` costaban
-**+176 B**. El bucle único con la selección es el que cabe y el que se queda. En `dx_run` (CLASSIC) el camino queda
-como estaba: su carril ya cambia menos y el coste no cabía en el margen de su módulo.
-
-## 2b. Lo que además queda de esta fase: la puerta de los 25 WAV
+## 2b. Lo que sí queda de esta fase: la puerta de los 25 WAV
 
 `tests/drum_wav_test.py` compara los 25 WAV del motor DRUM contra `tests/data/drumx_wav.sha256`, la lista tomada del
 build de v3.6.14, y corre en la suite justo después de `drumx_test`. Antes de esta fase esa comprobación era manual:
