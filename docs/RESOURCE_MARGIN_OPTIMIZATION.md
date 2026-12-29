@@ -120,3 +120,19 @@ Ningún tope, piso, cap, allowance ni límite del linker se tocó. **Esta fase n
 completo, descartó con herramienta los tres caminos ya conocidos y dejó dos candidatos con cifra (`proj_slot` 1 024 B
 en `.noinit`, `dx_run_sn` 152 B en XIP) y un pendiente que los desbloquea. El árbol queda en `v3.6.12`, sin cambio de
 firmware, y por eso no hay versión nueva (§10, corrección del 2026-12-04).
+
+## 7. El contador de racha, re-integrado en `v3.6.13` (la fase 6 abre el lugar)
+
+La fase 5 lo había retirado y la 6 dejó anotado por qué: las tres formas de ponerlo no cabían. La cuarta sí, y está
+medida por el módulo que la paga:
+
+| forma | dónde paga | resultado |
+|---|---|---|
+| campo en `felucca_dbg` (`.noinit`) + función en `.ram_text` | `graph` y `core` | 26 B y 22 B: no entra |
+| campo en `.bss` + función en `.ram_text` | `graph` | 26 B: no entra |
+| en línea dentro de `audio_diag` | `core` (10 B libres) | 58 B: no entra |
+| **función en `fx.c`, llamada desde `mix_block`** | **`fx + slicer` (136 B libres)** | **entra** |
+
+`mix_block` ya lee `load_diag.late` una vez por bloque, así que el contador no añade lectura nueva: añade un compare
+y dos stores por bloque, en un módulo con holgura. El valor vive en `.bss` (4 B de RAM, 0 B de XIP) y `.noinit` no se
+toca (sigue con 44 B libres, que es la ventana que la fase 6 dejó nombrada como crítica).

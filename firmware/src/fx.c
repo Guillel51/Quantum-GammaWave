@@ -3077,11 +3077,33 @@ static const char *mc_status(void)                      /* MENU > ABOUT's line *
 #endif
 }
 
+/* (FASE 5/10 2026-12-29, ENTRÓ EN LA FASE 6/10) LA RACHA DE MITADES TARDÍAS. `felucca_dbg.late` cuenta las mitades
+ * que el DMA ya había dejado atrás, pero es un total: no distingue una mitad perdida cada tanto (un pico de carga) de
+ * una corriente que se quedó atrás y siguió atrás, que es la que se oye como un ritmo roto. Este es el máximo de
+ * mitades tardías seguidas desde el arranque, mirado una vez por bloque de mezcla (donde `load_diag.late` ya está
+ * y el módulo tiene lugar: fx + slicer, medido). Vive en .bss (RAM: no le cuesta XIP a nadie) y no toca `.noinit`, que
+ * está lleno (44 B). El intento anterior lo puso en `.ram_text`, que mueve el blob de arranque empaquetado, y en `core`
+ * por una función en línea: las dos formas se midieron y se revirtieron por sus bytes. Se lee en la consola como
+ * `audio_late_max`, y su contrato lo prueba `tests/late_run_test.c`. */
+static uint32_t late_seen, late_run;
+uint32_t fm1_audio_late_max;
+void fm1_audio_late_mark(uint32_t late)
+{
+    if (late != late_seen) {                          /* una mitad más quedó atrás */
+        late_seen = late;
+        if (++late_run > fm1_audio_late_max)
+            fm1_audio_late_max = late_run;
+    } else {
+        late_run = 0;                                 /* este bloque llegó a tiempo: la racha terminó */
+    }
+}
+
 static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (0.6.71: kept out of the ISR's
                                                                                * body, as before: target_budget.py) */
 {
     uint32_t i, c1m = 0, c1j = 0;
     int perf;
+    fm1_audio_late_mark(load_diag.late);              /* (la racha: tres líneas, una vez por bloque) */
     int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
     for (i = 0; i < n; i++)
         send_c[i] = send_d[i] = send_r[i] = mix_l[i] = mix_r[i] = sl_l[i] = sl_r[i] = 0;
