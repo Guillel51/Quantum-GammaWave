@@ -2416,6 +2416,11 @@ static __attribute__((noinline)) int32_t duck_ramp(int32_t l0, int32_t l1, int32
 /* (JIANT 0.6.8, the crackles turning LEVEL / PAN) each part's LEVEL (Q12 << 8) and PAN (-64..63 << 8) as the mix has
  * them: a quarter of the way to the knob's a block (~3 ms), ramped across it, never a step */
 static int32_t mp_lvl[NTRK], mp_pan[NTRK];
+/* (FASE 10/12 2026-12-29) GLOBAL COLOR's two one-pole states, one pair a part (mix_part): the low split (~220 Hz,
+ * the body's side) and the presence split (~1.8 kHz). 40 B of .bss. They only move while G_COLOR is not 0, and
+ * they are cleared when it is 0 or the part falls silent, so switching the knob on never starts from a stale line. */
+static int32_t gc_l1[NTRK], gc_l2[NTRK];
+static inline void gc_reset(uint32_t ti) { gc_l1[ti] = gc_l2[ti] = 0; }
 static uint8_t mp_seen[NTRK];                             /* the part's first block: at once (0.6.71: a byte a part,
                                                           * two cores write two parts at once) */
 /* (JIANT 0.6.9) AUTO PAN: the part's PAN swung by an LFO of its own, DPTH up to the whole field either way, its RATE
@@ -2496,6 +2501,29 @@ static __attribute__((noinline)) void drum_mix(int32_t *ol, int32_t *or_, uint32
 
 /* one synth part into the dry mix and the sends; a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
+/* (FASE 10/12 2026-12-29) GLOBAL COLOR, one sample. Warmth: the low side of a ~220 Hz one-pole (+1.9 dB at 127).
+ * Presence: the high side of a ~1.8 kHz one-pole (+1.0 dB at 127). The third: the cube of the MID band alone
+ * (bounded +/-32768, odd so it adds no DC and no even harmonic; measured on a sine: about -18 dB of 3rd harmonic
+ * at 127 when the mid band reaches full scale, -30 dB at half, -42 dB at a quarter), so quiet notes stay clean.
+ * Last a -2.2 dB trim, so the knob is a colour and not a volume. No divide, no table, no allocation: two one-poles,
+ * one square and four wide multiplies a sample, and the caller skips it entirely at 0 (exact bypass). */
+static inline __attribute__((always_inline)) int32_t gc_sample(int32_t x, int32_t k, int32_t *l1, int32_t *l2)
+{
+    int32_t low, mid, air, m, m3;
+    *l1 += (x - *l1) >> 5;
+    *l2 += (x - *l2) >> 2;
+    low = *l1;
+    mid = *l2 - *l1;
+    air = x - *l2;
+    m = clamp(mid, -32768, 32767);
+    m3 = ((m * m) >> 15) * m >> 15;
+    x += mulq12_wide(low, k << 3);
+    x += mulq12_wide(air, k << 2);
+    x += (m3 * k) >> 8;
+    x -= mulq12_wide(x, k << 3);
+    return x;
+}
+
 static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t n)   /* (0.6.78: inlined in both
                                                          * copies of mix_part_m, flash and RAM) */
 {
@@ -2516,6 +2544,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         if (!on) {
             mp_seen[trk_index(t)] = 0;
             t->peak = 0;
+            gc_reset(trk_index(t));
             return;
         }
     }
@@ -2550,6 +2579,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             t->mo_cur = (uint16_t)(c + clamp(g - c, -(3 << 8), 3 << 8));
             mp_seen[trk_index(t)] = 0;
             t->peak = 0;
+            gc_reset(trk_index(t));
             return;
         }
     }
@@ -2616,8 +2646,18 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             int32_t *const sx[3] = {sc, sd, sr};
             drum_mix(ol, or_, n, lq, dl, gl, dgl, gr, dgr, pm0, pm1, sx);
         }
+        /* (FASE 10/12 2026-12-29) GLOBAL COLOR: gc_sample() on the part's sum (b[] rendered, LEVEL applied, before
+         * the sends and PAN). k == 0: the branch is skipped, the output is bit-identical and the states are cleared. */
+        int32_t gc_k = clamp(song.g[G_COLOR], 0, 127), l1, l2;
+        if (!gc_k)
+            gc_reset(ti);
+        l1 = gc_l1[ti];
+        l2 = gc_l2[ti];
         for (i = 0; i < n; i++, lq += dl, gl += dgl, gr += dgr) {
-            int32_t x = ((b[i] >> 2) * (lq >> 8)) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
+            int32_t x = ((b[i] >> 2) * (lq >> 8)) >> 10, a;   /* pre-shift: 8 loud voices */
+            if (gc_k)
+                x = gc_sample(x, gc_k, &l1, &l2);
+            a = x < 0 ? -x : x;
             if (a > pk)
                 pk = a;
             if (c | d | r) {                            /* (FASE 1) a dry part pays nothing for the sends */
@@ -2639,6 +2679,10 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
                                                     * loud part (UBSan: 788 753 * 4 096): the split is the same
                                                     * product, and gl is the bounded Q12 ramp */
             or_[i] += mulq12_wide(x, gr);
+        }
+        if (gc_k) {
+            gc_l1[ti] = l1;
+            gc_l2[ti] = l2;
         }
         t->peak = pk;
         if (pk > t->vu)                                 /* the attack is immediate: a hit shows at once */

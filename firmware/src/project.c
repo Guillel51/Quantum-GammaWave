@@ -793,6 +793,8 @@ static uint32_t proj_packed_size(const project_t *q)
         n += 3u;
     if (q->g[G_DTYPE] || q->g[G_DPING] || q->g[G_CTYPE])   /* (0.6.90) its TYPE and PING-PONG's (QG-1: the chorus's TYPE) */
         n += 4u;
+    if (q->g[G_COLOR])                                   /* (FASE 10/12) GLOBAL COLOR, when not 0 */
+        n += 3u;
     for (i = 0; i < sizeof q->dx_snd; i++)              /* (0.6.48) the SENDs' block, when one is set */
         if (q->dx_snd[i]) { n += 2u + sizeof q->dx_snd; break; }
     for (i = 0; i < sizeof q->dx_lay; i++)              /* (0.6.49) the LAYERs' */
@@ -928,6 +930,12 @@ static int proj_pack(project_store_t *out, const project_t *q)
     }
     /* (1.0-GW) the kit's MODELs and CLIPs, when one is set (last: a firmware before it reads the rest as it did) */
     pos = proj_opt_put(b, pos, 'D', 'X', q->dx_mdl, sizeof q->dx_mdl);
+    if (q->g[G_COLOR]) {                                /* (FASE 10/12) GLOBAL COLOR (biased), only when not 0: an old
+                                                         * project has no block and loads it at 0, and a project with 0
+                                                         * is byte-identical to what this firmware wrote before */
+        b[pos++] = 'G'; b[pos++] = 'C';
+        b[pos++] = (uint8_t)(clamp(q->g[G_COLOR], 0, 127) + 64);
+    }
     {
         uint32_t any = 0;                               /* (FASE 8) the matrix's slots 5..8, when one is set */
         for (t = 0; t < NTRK; t++)
@@ -1204,6 +1212,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         for (k = 0; k < sizeof q->dx_mdl; k++)          /* (in range: CLASSIC, SNARE, CLAP; CLIP 0..15) */
             if (DXX_MODEL(q->dx_mdl[k]) > DXX_CLAP || q->dx_mdl[k] >> 6) q->dx_mdl[k] = 0;
         pos += 2u + sizeof q->dx_mdl;
+    }
+    q->g[G_COLOR] = 0;                                  /* (FASE 10/12) absent block: COLOR off */
+    if (pos + 3u <= room && b[pos] == 'G' && b[pos + 1u] == 'C') {
+        q->g[G_COLOR] = (int16_t)clamp((int32_t)b[pos + 2u] - 64, GP[G_COLOR].min, GP[G_COLOR].max);
+        pos += 3u;
     }
     for (t = 0; t < NTRK; t++)                          /* (FASE 8) the matrix's slots 5..8 (none before) */
         memset(q->t[t].mx, 0, sizeof q->t[t].mx);

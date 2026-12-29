@@ -454,6 +454,8 @@ enum {                          /* global parameters */
                                  * bit 1 of block 'DT's TYPE byte, which a firmware before it masks off) */
     G_EQMODE, G_EQFREQ, G_EQGAIN, G_EQQ, /* (QG-1 v1.4) Parametric Master EQ: OFF/PEAK/NOTCH/LOWSH/HIGHSH, FREQ, GAIN, Q */
     G_MWIDTH,                   /* (QG-1 v1.4) Master Stereo Width 0..127, def 64 (100% neutral/bypass), 0 = mono sum */
+    G_COLOR,                    /* (QG-1 FASE 10/12) GLOBAL COLOR: 0..127, def 0 (0 = exact bypass, no state, no cost):
+                                 * one coloration for every part after its render and before its sends (fx.c mix_part) */
     G_COUNT
 };
 #define G_SL_N (G_SLP15 + 1 - G_SLMODE)     /* the SLICER's globals (stored together: project.c, song_chain.c) */
