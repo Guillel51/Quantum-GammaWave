@@ -92,5 +92,21 @@ reduce por sí solo.
 4. `tests/xip_snapshot.json` re-basado desde el ELF con `tools/xip_audit.py --save` y su motivo (`.text` +108 B,
    `.bss` igual); el piso de XIP no se movio.
 
-Candidato nuevo que aparece en la auditoria y queda para la siguiente: `N_FM6_PATCH` y `N_BYTE` comparten 64 B de
+### Lo que se buscó en `graph (the pages)` y no dio bytes (medido, no supuesto)
+
+- **Funciones duplicadas**: `tools/dup_code.py` da **0 B** en toda la imagen.
+- **Ventanas de 32 B repetidas dentro del módulo**: `dup_blocks.py` encuentra 158 ventanas en `.text`, y **ninguna**
+  con todas sus copias dentro de `graph (the pages)` (filtrado con el mapa de dueños de `budget.py`).
+- **Funciones muertas**: de las 260 funciones del módulo, sólo dos aparecen sin referencia en el desensamblado, y las
+  dos están vivas: `graph_seq_tools` (596 B) se llama desde la tabla de páginas de `ui_graph.c`, y `graph_retrig`
+  (4 B) desde otra tabla. Un detector por desensamblado no ve las tablas de punteros; se comprobó a mano.
+- **Des-enlazado de ayudantes diminutos**: `emb_heat` y `emb_mix` se marcaron `noinline` y el build de destino de
+  `6819ca85` dio **el mismo ELF byte a byte** (XIP 581 072, graph 120 064): el compilador ya las emitía como llamada.
+  El cambio se revirtió; no se deja ruido que no libera nada.
+
+Queda como la primera tarea de la fase siguiente: `graph (the pages)` está **exactamente en su cap** y su código es
+todo vivo, así que el margen tiene que venir de una página nueva más barata o de mover una página entera con su cap,
+no de limpiar duplicados que no existen.
+
+Candidato que aparece en la auditoria y queda para la siguiente: `N_FM6_PATCH` y `N_BYTE` comparten 64 B de
 tabla segun `xip_audit` (`tools/dupdata.py --gate` cuenta 0 B, sus criterios difieren).
