@@ -7,7 +7,7 @@ Fecha: 2026-12-29. Clase de todas las cifras de este documento: **firmware AC791
 
 | qué | valor |
 |---|---|
-| commit medido | `59dafa0b51e30c1161dad20b709daf9353a144a6` |
+| commit medido | `1c41f407` (ELF `ac791n-1c41f407…`); la primera medicion fue la de `59dafa0b` |
 | artefacto | `ac791n-59dafa0b…` (ELF + MAP + `.dis` + manifest, descargado de la API de Actions) |
 | toolchain | el fijado por `target.yml` (`JIELI_TOOLCHAIN`, pi32v2 clang) y `AC79_SDK`; las versiones exactas van en `manifest.json` del artefacto |
 | medición | `tools/budget.py`, `tools/resource_map.py`, `tools/margin_gate.py` sobre ese ELF |
@@ -17,9 +17,9 @@ Estado de las ventanas en ese ELF:
 | ventana | usado / tope | libre |
 |---|---|---|
 | XIP | 581 072 / 584 306 | **3 234** (piso 2 304: 930 B de reserva) |
-| `graph (the pages)` | 120 052 / 120 064 | **12** |
+| `graph (the pages)` | 120 064 / 120 064 | **0** (el cambio movio 12 B aqui: es lo primero que hay que recuperar) |
 | `core + unattributed` | 47 306 / 47 360 | **54** |
-| `fx + slicer` | 26 788 / 26 880 | **92** |
+| `fx + slicer` | 26 782 / 26 880 | **98** |
 | `graph + sequencer` | 71 578 / — | +14 declarado |
 | `ui (the rest)` | 133 112 / — | −124 declarado |
 | `voice + mod` | 17 574 / — | +112 declarado |
@@ -72,8 +72,25 @@ reduce por sí solo.
 
 ## 4. Margen final y pendientes
 
-- XIP libre: **3 234 B**, 930 B sobre el piso de 2 304.
-- El módulo más ajustado sigue siendo `graph (the pages)`, con **12 B**.
+- XIP libre: **3 234 B**, 930 B sobre el piso de 2 304 y bajo el ideal de 4 096 (la misma banda que traia v3.6.12).
+- El módulo más ajustado es `graph (the pages)`, ahora **0 B**: los helpers movieron 12 B alli. Es la primera cosa que la
+  proxima optimizacion tiene que recuperar, y no cuenta como margen liberado.
 - Pendiente para la próxima optimización: `graph (the pages)` (12 B) y la descomposición medida de
   `ui_input_frame`, con MAP y desensamblado antes y después.
 - Nada de esto se probó en hardware. La unidad no se flasheó ni se reinició.
+
+## 5. Cuatro gates que estaban rojos por medidas viejas (arreglados en la misma fase)
+
+1. `tests/mc_wait_bound_test.py` leia el primer `fm1_mc_start` del header, que ahora es el stub de host: recortado el
+   brazo `#ifdef FM1_MC_HOST` antes de buscar.
+2. `tests/target_budget.txt`: `dx_run_sn` seguia en 275 desde que la fase 5/10 de DRUM lo subio a **371** (las
+   llamadas se hicieron codigo en el bucle). Re-basado con el porque escrito; `tests/target_budget.py` da 0 entradas
+   sobre presupuesto.
+3. `build/snap_rebase.py` rechazaba un simbolo de 1 B que cabe en el relleno de `.bss` (`.bss` no crece), y fallaba
+   cuando la instantanea no tenia la clave `xip`. Acepta el relleno absorbido hasta 16 B, lo imprime, y sigue
+   rechazando todo lo demas.
+4. `tests/xip_snapshot.json` re-basado desde el ELF con `tools/xip_audit.py --save` y su motivo (`.text` +108 B,
+   `.bss` igual); el piso de XIP no se movio.
+
+Candidato nuevo que aparece en la auditoria y queda para la siguiente: `N_FM6_PATCH` y `N_BYTE` comparten 64 B de
+tabla segun `xip_audit` (`tools/dupdata.py --gate` cuenta 0 B, sus criterios difieren).
