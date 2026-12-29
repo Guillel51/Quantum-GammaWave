@@ -47,6 +47,38 @@ CRASH = os.path.join(HERE, "fm1_crash.py")
 FM1_SOAK_JUMP = 1000          # more incidents than this in one period is a wrap or a lost window, not a count
 MASK32 = 0xFFFFFFFF
 
+# (FASE 13/13 2026-12-29) THE MATRIX IS THE SESSION, NOT A SINGLE ROW. `--matrix` runs these in order, each one its
+# own labelled session in one log, so a soak report can say which load was up when the unit fell instead of "it ran
+# for an hour". The minutes are the plan, not a wait: the operator plays the row's load by hand (the tool only reads
+# 0x14) and the row's own start/end carry the time it really lasted. `--beat-minutes` is the interval the session has
+# to outlast to mean anything -- the reported P0 hang arrived around 90 minutes.
+MATRIX = [
+    ("A", "idle", 30, "powered on, nothing played (the P0 window)"),
+    ("B", "normal activity", 60, "a beat playing, knobs now and then"),
+    ("C", "five tracks", 60, "all five parts sounding"),
+    ("D", "twelve voices", 45, "the shared pool at its ceiling"),
+    ("E", "DRUM", 45, "all eight lanes, hits and metres"),
+    ("F", "FX", 45, "reverb, delay, chorus, slicer, punch-in"),
+    ("G", "MIDI", 45, "notes in and out while the sequencer runs"),
+    ("H", "recording", 45, "armed, recording, quantised and live"),
+    ("I", "preset changes", 45, "presets and kits changed while it sounds"),
+    ("J", "autosave", 45, "edits until the autosave fires, twice"),
+    ("K", "UI active", 45, "pages walked, pages swept, visualizer up"),
+    ("L", "long session", 180, "the whole thing left running, past the reported window"),
+]
+
+
+def plan(rows=None):
+    """The schedule as text lines, so a session can be written down before it starts."""
+    out = []
+    for tag, name, mins, what in (rows if rows is not None else MATRIX):
+        out.append("%s  %-16s %4d min  %s" % (tag, name, int(mins), what))
+    return out
+
+
+def matrix_total(rows=None):
+    return sum(r[2] for r in (rows if rows is not None else MATRIX))
+
 
 def firmware_identity(path):
     """The build this session runs against: the file's SHA-256 when the path is given, else the tree's version."""
@@ -293,7 +325,51 @@ def main():
     ap.add_argument("--firmware", default="", help="the .fwsc this session runs against: its SHA-256 goes in the log")
     ap.add_argument("--summary", help="read a log and print its incidents instead of polling")
     ap.add_argument("--json", action="store_true", help="with --summary: the report as JSON")
+    ap.add_argument("--matrix", action="store_true", help="run every row of MATRIX in order, into one log")
+    ap.add_argument("--plan", action="store_true", help="print the matrix (its rows and minutes) and stop")
+    ap.add_argument("--no-report", action="store_true",
+                    help="poll and log, but do not print the report (a matrix row: the matrix reports once at the end)")
+    ap.add_argument("--scale", type=float, default=1.0,
+                    help="with --matrix: multiply every row's minutes (a short validation run; 1.0 is the plan)")
+    ap.add_argument("--beat-minutes", type=float, default=90.0,
+                    help="with --matrix: the clean stretch the session has to outlast (the reported P0 interval)")
     a = ap.parse_args()
+    if a.plan:
+        for line in plan():
+            print(line)
+        print("total %d min in %d rows (one session, one log)" % (matrix_total(), len(MATRIX)))
+        return 0
+    if a.matrix:                                   # (FASE 13/13) the matrix is the session: one labelled row at a
+        done = []                                  # time, all of them into one log, so a report can say which load
+        for tag, name, mins, what in MATRIX:       # was up when the unit fell instead of "it ran for an hour"
+            label = "%s %s" % (tag, name)
+            print("matrix %s: %d min -- %s" % (label, int(mins), what), flush=True)
+            cmd = [sys.executable, os.path.abspath(__file__), "--scenario", label, "--minutes", str(mins),
+                   "--period", str(a.period), "--out", a.out, "--timeout", str(a.timeout),
+                   "--minutes", "%g" % max(0.01, mins * a.scale), "--no-report"]
+            with open(a.out, "a") as fh:                # the row mark belongs to the parent: one log, twelve rows
+                fh.write(json.dumps({"run": now_utc(), "when": now_utc(), "kind": "row_start",
+                                     "scenario": label, "plan_minutes": mins, "note": what}) + chr(10))
+            for flag, val in (("--port", a.port), ("--firmware", a.firmware)):
+                if val:
+                    cmd += [flag, val]
+            try:
+                r = subprocess.run(cmd)
+            except KeyboardInterrupt:              # a row cancelled by hand ends the matrix, never skips silently
+                print("matrix: stopped by hand in %s" % label)
+                return 130
+            done.append((label, r.returncode))
+            print("")
+        print("matrix: %d row(s) planned" % len(done))
+        for label, rc in done:
+            print("  %-20s exit %d" % (label, rc))
+        summary(a.out)
+        long_clean = 0
+        for tag, name, mins, what in MATRIX:
+            long_clean = max(long_clean, int(mins))
+        print("matrix: the longest planned row is %d min; the claimed interval to outlast is %d min" % (
+            long_clean, int(a.beat_minutes)))
+        return 0 if all(rc == 0 for _l, rc in done) else 1
     if a.summary:
         return summary(a.summary, a.json)
     run = now_utc()
@@ -348,7 +424,7 @@ def main():
                             "delta": modular_delta(first_count, prev) if first_count is not None and prev is not None else None,
                             "first_reading_when": first_reading, "last_good": last_good,
                             "firmware": fw, "clean": failed == 0}) + "\n")
-    return summary(a.out)
+    return 0 if a.no_report else summary(a.out)
 
 
 if __name__ == "__main__":
