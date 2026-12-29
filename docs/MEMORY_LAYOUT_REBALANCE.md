@@ -70,6 +70,26 @@ código que la capa. Los topes de módulo no se mueven (§6 del plan).
 bytes de código para el desalojo sin abrir un tope de módulo, y una política de caché escrita a medias sobre la
 fuente de verdad de los proyectos del usuario es el peor cambio posible.
 
+### 3.1bis Lo que sí se intentó y se midió: repartir las cuatro imágenes entre ventanas
+
+Sin caché y sin desalojo, la misma ganancia se puede buscar repartiendo: las cuatro imágenes no tienen por qué vivir
+en la ventana que está llena. Se escribió (`proj_slot_at(k)`, las dos calientes en `.noinit`, la 2 en `.bss` y la 3 en
+`.pool`; los ~30 usos pasaron a la función; tests migrados; `proj_slot_wipe()` para el borrado de los cuatro) y se
+midió en host con la suite que toca la persistencia:
+
+| Suite (host, clang de `~/.qg-tools`) | Resultado |
+|---|---|
+| `project_test`, `persistence_test`, `backup_test`, `editor_test`, `fm6bank_test`, `motion_test`, `robust_test` | **verdes** con el cambio |
+| `ui_test` | **4 checks en rojo**: «old GM projects (the drum part) load as DRUM's kit», «OCT+ overwrites it», «KNOB 3 LOAD, OCT+: the project back», «SONG source projects stay unchanged» |
+| `ui_test` en el árbol sin el cambio (worktree de `HEAD`) | **verde**, 2012 líneas, salida 0 |
+
+Cuatro checks en rojo y el mismo árbol verde sin el cambio: el reparto altera un comportamiento que la suite ve, y no
+es la disposición de las direcciones (los siete suites de persistencia pasan byte a byte). Hipotermia de trabajo: en
+host `.noinit` y `.pool` no son las ventanas del firmware, así que el cambio puede estar bien en el AC791N y mal en el
+simulador — y un cambio que no se puede probar en host no se publica. **Se revirtió entero** (`git checkout`), y queda
+acá con su número para la próxima pasada: hay que encontrar primero qué check depende de eso, con el simulador
+delante.
+
 ### 3.2 Unir imágenes de proyecto de 3 840 B: descartado, ya medido
 
 Las cuatro (`undo_st`, `proj_wire_u`, `song_keep`, `mut_anchor`) tienen vidas que **se solapan**: `undo_do` usa
