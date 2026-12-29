@@ -153,19 +153,20 @@ static int fm1_mc_wait(void)
  * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
  * clears the loss flag only when the start answers 1. */
 static uint32_t fm1_mc_retry_t;
-static int fm1_mc_revive(void)
+/* (P1 FASE 2/12 2026-12-29) NOINLINE, AND MEASURED: inlined into the loop it cost 14 B in fm1_main plus its
+ * neighbours, and `core + unattributed` sits 12 B over its cap; as one body it is a call from the loop and nothing
+ * else. */
+static __attribute__((noinline)) void fm1_mc_revive(void)
 {
     uint32_t t;
     if (fm1_mc_on || !fm1_mc_lost)
-        return 0;
+        return;
     t = FM1_C1_T4();
     if (t - fm1_mc_retry_t < 24000u * 3000u)
-        return 0;
+        return;
     fm1_mc_retry_t = t;
-    if (!fm1_mc_start())
-        return 0;
-    fm1_mc_lost = 0;                        /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
-    return 1;
+    if (fm1_mc_start())
+        fm1_mc_lost = 0;                    /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
 }
 
 #endif                                  /* FM1_MC_HOST */
@@ -373,19 +374,20 @@ static inline int fm1_mc_wait(void)
  * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
  * clears the loss flag only when the start answers 1. */
 static uint32_t fm1_mc_retry_t;
-static int fm1_mc_revive(void)
+/* (P1 FASE 2/12 2026-12-29) NOINLINE, AND MEASURED: inlined into the loop it cost 14 B in fm1_main plus its
+ * neighbours, and `core + unattributed` sits 12 B over its cap; as one body it is a call from the loop and nothing
+ * else. */
+static __attribute__((noinline)) void fm1_mc_revive(void)
 {
     uint32_t t;
     if (fm1_mc_on || !fm1_mc_lost)
-        return 0;
+        return;
     t = FM1_C1_T4();
     if (t - fm1_mc_retry_t < 24000u * 3000u)
-        return 0;
+        return;
     fm1_mc_retry_t = t;
-    if (!fm1_mc_start())
-        return 0;
-    fm1_mc_lost = 0;                        /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
-    return 1;
+    if (fm1_mc_start())
+        fm1_mc_lost = 0;                    /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
 }
 
 #endif                                  /* FM1_MC_HOST */

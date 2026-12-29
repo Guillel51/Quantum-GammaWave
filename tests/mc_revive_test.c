@@ -53,29 +53,29 @@ int main(void)
     /* 3. the revive, paced at 3 s of TIMER4 */
     fm1_mc_start_answer = 0;
     fm1_mc_start_calls = 0;
-    r = fm1_mc_revive();                                /* 1 s of clock since the failure: too soon */
+    fm1_mc_revive(); r = fm1_mc_on;                                /* 1 s of clock since the failure: too soon */
     CHECK(r == 0 && fm1_mc_start_calls == 0, "inside 3 s it does not try (no spin on a dead core)");
     fm1_mc_ticks_host += 24000u * 2010u;                /* past 3 s */
     fm1_mc_start_answer = 1;
-    r = fm1_mc_revive();
+    fm1_mc_revive(); r = fm1_mc_on;
     CHECK(r == 1 && fm1_mc_start_calls == 1, "after 3 s it tries once, and the start answers");
     CHECK(fm1_mc_on == 1 && fm1_mc_lost == 0u, "the core is back and the loss flag is cleared (CORES 2 again)");
 
     /* 4. it does not try while the core is up, and it paces a start that fails */
-    r = fm1_mc_revive();
-    CHECK(r == 0 && fm1_mc_start_calls == 1, "with the core up it does nothing");
+    fm1_mc_revive();
+    CHECK(fm1_mc_on == 1 && fm1_mc_start_calls == 1, "with the core up it does nothing");
     fm1_mc_hold();
     fm1_mc_ticks_host += 24000u * 3000u;                /* the pace of the last attempt is spent */
     fm1_mc_lost = 1u;                                   /* a bad read: same way back */
     fm1_mc_start_answer = 0;
-    r = fm1_mc_revive();
+    fm1_mc_revive(); r = fm1_mc_on;
     CHECK(r == 0 && fm1_mc_start_calls == 2, "a start that fails is one attempt, not a loop");
     fm1_mc_ticks_host += 24000u * 1000u;                /* 1 s */
-    r = fm1_mc_revive();
+    fm1_mc_revive(); r = fm1_mc_on;
     CHECK(r == 0 && fm1_mc_start_calls == 2, "and the next attempt waits its 3 s");
     fm1_mc_ticks_host += 24000u * 2100u;
     fm1_mc_start_answer = 1;
-    r = fm1_mc_revive();
+    fm1_mc_revive(); r = fm1_mc_on;
     CHECK(r == 1 && fm1_mc_start_calls == 3 && fm1_mc_on == 1 && fm1_mc_lost == 0u,
           "the second attempt after a failure does bring it back");
 
