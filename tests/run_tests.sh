@@ -661,10 +661,6 @@ if [ -f build/gen/felucca_tables.h ]; then
     # jump table that made two of them say 4 288 B where the third said 7 632 B, and on the real listing when there is one.
     run "STACK TOOLS AGREE: stack_worst, stack_depth and stack_scan give the same worst chain (a jump table does not split a function)" python3 tests/stack_tools_agree_test.py
     # (FASE 3) six parts, six engines, effects, chords, fast attacks, preset changes: the allocator's counters
-    # (FASE 5/10, re-integrado en la 6) la racha de mitades tardias: el total no distingue un pico de una
-    # corriente atrasada, y esa es la que se oye como un ritmo roto.
-    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/late_run_test" tests/late_run_test.c -lm
-    run "LATE RUN: the longest run of late halves (fx.c, audio_late_max) keeps its contract" "$OUT/late_run_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_stress_test" tests/poly_stress_test.c -lm
     run "POLY STRESS: 24 notes into 12 voices never exceed the pool, no part starved, no note denied, peak == what sounded, five parts + FX inside the block budget, an engine change under a held chord leaves nothing, 20 notes into 12 count their steals, 40 hanging notes clear without a reboot, a preset change on one part leaves the other part's shared window and its note, 30 preset changes under a chord leave no voice and 16-bit output" "$OUT/poly_stress_test"
     # (v1.5.13) the budget itself, measured: 8 / 10 / 12 held notes on one part all sound, the setting 10 / 8 is the

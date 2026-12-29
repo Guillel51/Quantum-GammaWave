@@ -306,13 +306,8 @@ jobs:
           # arreglos y paga uno de sus duplicados (analog_dirty era analog_morph con otro oscilador dentro). Medido
           # en el ELF de 24cd359d: 28 030 contra el baseline 27 408, o sea 622 de crecimiento y 238 B menos que el
           # arbol de v3.5.96. El cap de 28 300 no se movio: quedan 270 B libres.
-          # (v3.6.13 2026-12-29) "fx + slicer" 22 -> 64: el contador de la racha de mitades tardias
-          # (fm1_audio_late_mark y su llamada en mix_block) cuesta 64 B en este modulo (tope 26 880, queda 26 808).
-          # Va ahi porque es el unico modulo con lugar que ya lee load_diag.late una vez por bloque: en core costaba
-          # 58 B y tiene 10 libres, y en graph 26 -- una fila de console.c cuesta 26 B de graph, medido dos veces.
-          # Ningun cap se movio.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
-            --allow-growth XIP=3916 --allow-growth "fx + slicer=64" \
+            --allow-growth XIP=3916 --allow-growth "fx + slicer=22" \
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=390" \
             --allow-growth "engines=622" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \

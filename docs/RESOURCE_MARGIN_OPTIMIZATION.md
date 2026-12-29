@@ -121,7 +121,7 @@ completo, descartó con herramienta los tres caminos ya conocidos y dejó dos ca
 en `.noinit`, `dx_run_sn` 152 B en XIP) y un pendiente que los desbloquea. El árbol queda en `v3.6.12`, sin cambio de
 firmware, y por eso no hay versión nueva (§10, corrección del 2026-12-04).
 
-## 7. El contador de racha, re-integrado en `v3.6.13` (la fase 6 abre el lugar)
+## 7. El contador de racha: una cuarta forma medida, tambien rechazada por el gate
 
 La fase 5 lo había retirado y la 6 dejó anotado por qué: las tres formas de ponerlo no cabían. La cuarta sí, y está
 medida por el módulo que la paga:
@@ -131,8 +131,29 @@ medida por el módulo que la paga:
 | campo en `felucca_dbg` (`.noinit`) + función en `.ram_text` | `graph` y `core` | 26 B y 22 B: no entra |
 | campo en `.bss` + función en `.ram_text` | `graph` | 26 B: no entra |
 | en línea dentro de `audio_diag` | `core` (10 B libres) | 58 B: no entra |
-| **función en `fx.c`, llamada desde `mix_block`** | **`fx + slicer` (136 B libres)** | **entra** |
+| función en `fx.c`, llamada desde `mix_block` | `fx + slicer` (136 B libres) | 64 B, cabe en su tope |
 
 `mix_block` ya lee `load_diag.late` una vez por bloque, así que el contador no añade lectura nueva: añade un compare
 y dos stores por bloque, en un módulo con holgura. El valor vive en `.bss` (4 B de RAM, 0 B de XIP) y `.noinit` no se
 toca (sigue con 44 B libres, que es la ventana que la fase 6 dejó nombrada como crítica).
+
+### Lo que el gate dijo de la cuarta forma (`388bc6b0`, `target build`)
+
+```
+FAIL  modulo core + unattributed    xip  47364, cap  47360
+FAIL  modulo graph (the pages)      xip 120084, cap 120064
+ok    modulo fx + slicer            xip  26808 (+64) autorizado con --allow-growth
+```
+
+`fx + slicer` pagó sus 64 B y quedó con 72 libres: esa parte era la esperada. Lo que no estaba previsto es que
+`graph` volviera a 120 084 y que `core` subiera 14 B, **con la fila de la consola ya quitada y sin una sola línea
+nueva en ningún archivo de esos dos módulos**. Es la misma cifra que dieron las tres formas anteriores del contador.
+
+Conclusión medida, y es un hallazgo de herramienta, no del código: **un símbolo nuevo cuesta 26 B en
+`graph (the pages)` bajo la atribución de `tools/budget.py`**, venga del archivo que venga. Los 26 B no son código del
+firmware —el módulo no cambió— sino la forma en que el tope reparte lo que no puede atribuir. Mientras eso no se
+entienda y se corrija, esa ventana no admite nada nuevo, y es la que bloqueó el contador cuatro veces.
+
+La cuarta forma se revirtió con esta nota: `v3.6.13` no se publica, el árbol vuelve al de `v3.6.12` y el pendiente
+que abre la fase 8 es el de arriba: la atribución de `budget.py`, con la prueba en la mano (los tres números de este
+párrafo).
