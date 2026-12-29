@@ -17,6 +17,7 @@
  *      uncoloured one (the shelves start from zero, so their first millisecond fills in);
  *   F. stereo and PAN are untouched: at centre L == R, and hard left the right channel is as silent as at 0;
  *   G. tests/project_test.c: G_COLOR 71 survives pack + unpack through its block GC, 0 loads as 0;
+ *   The stage lives in mix_block (one copy, both channels) -- see firmware/src/fx.c gc_sample and docs/GLOBAL_COLOR_DESIGN.md.
  *   H. the page exists in GLOB and its only knob is G_COLOR.
  * Class: HOST (x86-64, the firmware's own fx.c / params.c through hostsim.c). It says nothing about the FM-1's
  * DAC, its clock or its CPU headroom.
@@ -63,14 +64,13 @@ static void fresh(void)
     }
     for (p = 0; p < NPART; p++)
         host_preset(&trk[p], 0, 0);
-    for (k = 0; k < NTRK; k++)
-        gc_reset(k);                                    /* a test starts from the stage's zero state, as a preset load does */
     /* the master's and the mixer's own statics outlive a memset(&song): a render starts as after a power-on */
     fx_preset_flush();
     memset(mp_seen, 0, sizeof mp_seen);
     dc_l = dc_r = dce_l = dce_r = eq_dc_l = eq_dc_r = eq_dce_l = eq_dce_r = 0;
     lc_l1 = lc_l2 = lc_r1 = lc_r2 = 0;
     lim_env = LIM_T;
+    gc_s1[0] = gc_s1[1] = gc_s2[0] = gc_s2[1] = 0;
 }
 
 /* part 1 on `engine`, a held note, COLOR set first. Sends off on the part so the measurement is the part itself. */
@@ -144,14 +144,14 @@ static void test_exact_zero(void)
     int zero = 1, moved = 0, cleared = 1;
     for (e = 0; e < 10u; e++) {
         fresh(); note_start(ENGS[e], ENGS[e] == ENGI_DRUM ? 36u : 60u, 0); render(0, 8, 0);
-        for (k = 0; k < NTRK; k++) if (gc_l1[k] || gc_l2[k]) zero = 0;
+        for (k = 0; k < 2u; k++) if (gc_s1[k] || gc_s2[k]) zero = 0;
     }
-    check("A: with COLOR 0 the stage's two states stay zero in every part and engine", zero);
+    check("A: with COLOR 0 the stage's two states stay zero in both channels, every engine", zero);
     fresh(); note_start(ENGI_ANALOG, 57, 127); render(0, 6, 0);
-    for (k = 0; k < NTRK; k++) if (gc_l1[k] || gc_l2[k]) moved = 1;
+    for (k = 0; k < 2u; k++) if (gc_s1[k] || gc_s2[k]) moved = 1;
     check("A: with COLOR 127 the stage runs (its states move)", moved);
     song.g[G_COLOR] = 0; render(0, 1, 0);
-    for (k = 0; k < NTRK; k++) if (gc_l1[k] || gc_l2[k]) cleared = 0;
+    for (k = 0; k < 2u; k++) if (gc_s1[k] || gc_s2[k]) cleared = 0;
     check("A: the first block back at COLOR 0 clears both states", cleared);
 }
 

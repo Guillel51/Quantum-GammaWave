@@ -14,10 +14,19 @@ Clases de medición usadas aquí:
 ## 1. Qué es
 
 `GLOBAL COLOR` es un control global, `G_COLOR`, de 0 a 127, por defecto **0**. Es **una sola etapa** en
-`fx.c` (`gc_sample`, dentro de `mix_part`): trabaja sobre la suma que la parte ya renderizó, con su NIVEL
-aplicado, **antes de sus envíos a los buses de FX y antes del PAN**. Todos los motores —ANALOG, FM6, PHASE,
-LOFI, VOICE/FORMANT, WHEEL, NOISE, DRUM/DRUM-X, WTABLE, ADDTV— llegan a ella por el mismo camino porque
-todos escriben el mismo buffer de parte; no hay diez implementaciones ni filtros por motor.
+`fx.c` (`gc_sample`, dentro de `mix_block`): trabaja sobre la mezcla completa —la suma de todas las partes con
+su nivel y su PAN, más el retorno de los buses— **antes del clip del master, del EQ, del leveler y de los
+medidores**. Todos los motores —ANALOG, FM6, PHASE, LOFI, VOICE/FORMANT, WHEEL, NOISE, DRUM/DRUM-X, WTABLE,
+ADDTV— llegan a ella por el mismo camino porque todos suman en esa mezcla; no hay diez implementaciones ni
+filtros por motor.
+
+Por qué la mezcla y no la parte: primero se construyó en `mix_part`, sobre la suma de cada parte antes de
+sus envíos y del PAN, como se pedía. El build de destino (run 52622365509, commit 7ce1059e) lo midió: dos
+copias de la etapa inline (la de flash y la de RAM de `mix_part_m`) sumaron **286 B** a `fx + slicer`
+(27 030 contra un tope de 26 880) y dejaron el alcance del código RAM en 8 164 B contra un piso de 8 192.
+No entra. La alternativa más eficiente es la misma etapa una sola vez sobre la mezcla: un bucle de dos
+canales, 16 B de `.bss` en vez de 40, y el color llega también al retorno de los envíos (incluidas las
+tomas SEND del DRUM en modo IMAGE), que es lo que "color global" significa.
 
 En cero la etapa no se ejecuta: `gc_k == 0` salta el bloque de color entero y limpia los dos estados. El
 render con COLOR 0 es el de siempre (los golden renders de `tests/golden.txt` corren con los globales por
@@ -32,7 +41,7 @@ Con `k` = el knob (0..127), tres acciones y un ajuste de volumen, con dos one-po
 | Cuerpo y calidez | + la parte baja de un one-pole a ~220 Hz (`>> 5`), factor k/512 | sube los graves (hasta +2 dB a 127 en la banda baja) |
 | Presencia y brillo | + la parte alta de un one-pole a ~1,8 kHz (`>> 2`), factor k/1024 | sube el aire (hasta +1 dB a 127 en la banda alta) |
 | Armónicos agradables | cubo de la **banda media** sola (entre los dos one-poles), acotada a ±32768: `m³` escalado por k | 3.º armónico **solo** en la banda media; medido: −32,5 dB a escala completa, −44,2 dB a media, −56,2 dB a un cuarto, −60,7 dB en 55 Hz |
-| Compensación | − trim de k/512 (−1,5 dB a 127) | la RMS total queda dentro de ±2 dB en las tres tablas |
+| Compensación | − trim de k/512 (−2,4 dB a 127) | la RMS total queda dentro de ±2 dB en las tres tablas |
 
 Por qué "no suena igual en cada motor": el lineal (los dos shelves) respeta el espectro que llega; el no
 lineal depende del **cubo de la amplitud de la banda media**, así que un sonido con medios fuertes (FM6,
@@ -122,18 +131,17 @@ nota de 55 Hz de ANALOG no gana 3.º armónico (−15,4 → −15,7 dB).
 - Ataque: una nota de ANALOG alcanza ¼ de su pico en la muestra 12 con COLOR 0 y en la 12 con COLOR 127
   (los shelves arrancan de cero y completan su primer milisegundo; tope declarado: 2 bloques = 64 muestras).
 - PAN centro: L == R con COLOR 127. PAN a tope a la izquierda: canal derecho = 0 con COLOR 0 y con 127.
-- Un detalle honesto: en modo DRUM **IMAGE** (dx_xon) las tres tomas SEND del kit salen de sus propias
-  tomas (`dx_sb`) y no pasan por COLOR; el DRUM normal, el DRUM-X sin IMAGE y los demás motores sí.
 
 ## 5. Coste
 
-- **Cuando está a 0**: una carga de `song.g[G_COLOR]`, un clamp, un test y (si los estados no eran ya 0)
-  dos stores por parte y bloque. Cero operaciones por muestra, cero estados que se muevan.
+- **Cuando está a 0**: una carga de `song.g[G_COLOR]`, un clamp, un test y cuatro stores por bloque.
+  Cero operaciones por muestra, cero estados que se muevan.
 - **Cuando está arriba, por muestra**: 2 one-poles, 1 clamp, 2 multiplicaciones + 2 desplazamientos para el
   cubo, 4 `mulq12_wide`. Sin divisiones, sin tablas, sin memoria dinámica, sin buffers nuevos.
-- **RAM**: 40 B de `.bss` (`gc_l1`, `gc_l2`: dos `int32` por parte).
-- **XIP**: el código de `gc_sample` se inlinea en las dos copias de `mix_part` (flash y RAM); lo medirá el
-  build de destino (§7). Si no cabe en el margen de XIP, se saca de línea antes de tocar caps o pisos.
+- **RAM**: 16 B de `.bss` (`gc_s1`, `gc_s2`: dos `int32` por canal).
+- **XIP**: una sola copia de `gc_sample`, inlineada en el bucle de dos canales de `mix_block`; lo medirá el
+  build de destino (§7). La ubicación por parte se descartó precisamente por su coste (286 B en `fx +
+  slicer` y 28 B de alcance, medidos en el build de destino de 7ce1059e).
 
 ## 6. Lo que no cambia
 
@@ -143,9 +151,9 @@ nota de 55 Hz de ANALOG no gana 3.º armónico (−15,4 → −15,7 dB).
 
 ## 7. Pendiente y no verificado
 
-- **AC791N**: el coste en XIP y `.bss` de este cambio se mide en el build de destino (`target build`) y
-  después se re-basa la instantánea de XIP y el `margin_baseline` desde su ELF. Hasta entonces el número de
-  XIP de esta página no se declara.
+- **AC791N**: el coste en XIP y `.bss` de la ubicación final se mide en el build de destino (`target build`)
+  y después se re-basa la instantánea de XIP y el `margin_baseline` desde su ELF. Hasta entonces el número
+  de XIP de esta página no se declara; el de la ubicación por parte está medido arriba.
 - **CI**: `host tests` completo y los golden renders de `tests/golden.txt` (el render con COLOR 0 debe
   quedar byte a byte igual). En este host Windows `regress` no compila (`sys/resource.h`).
 - **UI pixels**: la página GLOB > COLOR es nueva y añade cuadros al barrido; su lista se re-basa desde el
