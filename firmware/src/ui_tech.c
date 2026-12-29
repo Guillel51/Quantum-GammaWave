@@ -68,13 +68,8 @@ static void tk_plate(int32_t x, int32_t y, int32_t s)
  * heat, and one pair of frames landed on the same colour, so tests/ui_render.c --fxicons reported "the badge
  * changes 0..68 px". The delay badge is now handed the phase of the repeat it is drawing (fx_dly_gen/fx_dly_frac),
  * which is the quantity the plate is about; every other caller keeps the frame counter through fx_emblem(). */
-/* (P1 FASE 3/12 2026-12-29) ONE CALL, NOT TWENTY-FIVE COPIES. Both bodies are two instructions plus a call to
- * heat_col/bg_tint, and they are inlined at every tinted pixel of every badge and every axes' gradient: measured on
- * the AC791N ELF, the module that holds them (`graph (the pages)`) sat exactly on its cap, 0 B free, and the next
- * change to any page had nowhere to go. As a call each site pays one branch instead of a copy of the clamp, the
- * multiply and the colour lookup. Neither runs in an audio path -- this is the 25 fps drawing code. */
-static __attribute__((noinline)) uint16_t emb_heat(int32_t v) { return heat_col(clamp(v, 40, 245)); }
-static __attribute__((noinline)) uint16_t emb_mix(int32_t v, int32_t pct) { return bg_tint( emb_heat(v), pct); }
+static uint16_t emb_heat(int32_t v) { return heat_col(clamp(v, 40, 245)); }
+static uint16_t emb_mix(int32_t v, int32_t pct) { return bg_tint( emb_heat(v), pct); }
 static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl,
                                                   int32_t ph)
 {
