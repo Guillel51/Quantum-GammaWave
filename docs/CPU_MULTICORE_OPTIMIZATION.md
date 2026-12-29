@@ -65,7 +65,7 @@ herramienta; para decidir si sobra CPU hace falta la unidad y no la hay.
 
 ## 3. Cambios entregados, y uno medido y revertido
 
-### 3.1 `pfx_block`: `beat_samples()` sólo cuando el bloque tiene algo que hacer
+### 3.1 `pfx_block`: `beat_samples()` sólo cuando el bloque tiene algo que hacer — **medido y revertido**
 
 `pfx_block` (pfx.c) se llama una vez por bloque (1 378 veces por segundo) y empieza por `beat_samples()`, un
 cálculo que en la mayoría de los bloques nadie va a leer: la función sale por su guarda temprana
