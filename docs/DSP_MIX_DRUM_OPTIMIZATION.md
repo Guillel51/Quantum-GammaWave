@@ -36,8 +36,8 @@ en `DV_K1500 … DV_K10000`). Las que quedan son de bloque, no de muestra.
 
 ## 2. Lo entregado: MORPH en sus extremos no divide
 
-`dx_run_sn` (SNARE / CLAP) y `dx_run` (CLASSIC) recorren **todos los parámetros del kit** cada bloque y dividen por
-127 en cada uno:
+`dx_run_sn` (SNARE / CLAP) recorre **todos los parámetros del kit** cada bloque y divide por 127 en cada uno (en
+`dx_run`, CLASSIC, queda igual: ver el final de esta sección):
 
 ```c
 q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
@@ -52,7 +52,9 @@ resultado es exacto **sin dividir**:
   división truncada hacia cero devuelve la diferencia tal cual: `L->b[i]`.
 
 Es igualdad por aritmética entera, no por aproximación: no hay nada que redondear. El centro del mando conserva la
-división de siempre.
+división de siempre. La forma es **un** bucle extra para los dos extremos (`q[i] = morph ? L->b[i] : L->a[i]`), no dos:
+la primera versión abría tres bucles en los dos motores y el build de destino la rechazó, `voice + mod` **17 674 con
+tope 17 664** (+100 B, 10 por encima). Con la forma compacta y sólo en `dx_run_sn`, el mismo cambio cabe.
 
 **Y está comprobado byte a byte**: los **25 WAV** de `drumx_test` (cada carril en MORPH 0, 64 y 127, más el barrido)
 dan el **mismo SHA-256 antes y después, 25 de 25**. `tests/drumx_test.c` y `tests/audio_test.c` verdes en host.

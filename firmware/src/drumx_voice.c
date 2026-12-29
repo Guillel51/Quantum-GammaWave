@@ -187,12 +187,10 @@ static __attribute__((noinline)) void dx_run_sn(const dx_lane_t *L, dx_voice_t *
      * difference itself, so `L->a + 0` and `L->a + (L->b - L->a)` ARE `L->a` and `L->b`, for any integer, with the
      * same round-toward-zero a division would give because there is nothing to round. The middle of the knob keeps
      * the division it always had. */
-    if (morph == 0)
+    if (morph == 0u || morph == 127u)                     /* (FASE 5/12 2026-12-29) the ends of MORPH: exact, no
+                                                           * division (see the note above) */
         for (i = 0; i < DXP_N; i++)
-            q[i] = L->a[i];
-    else if (morph == 127)
-        for (i = 0; i < DXP_N; i++)
-            q[i] = L->b[i];
+            q[i] = morph ? L->b[i] : L->a[i];
     else
         for (i = 0; i < DXP_N; i++)
             q[i] = L->a[i] + ((L->b[i] - L->a[i]) * morph) / 127;
@@ -319,15 +317,8 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
                                                           * at ~8 kHz below anyway; the block back to full rate at
                                                           * the end, linearly (half the work of the heaviest lanes) */
     morph = clamp(morph, 0, 127);
-    if (morph == 0)                                       /* (FASE 5/12) the ends of MORPH: see dx_run_sn */
-        for (k = 0; k < DXP_N; k++)
-            q[k] = L->a[k];
-    else if (morph == 127)
-        for (k = 0; k < DXP_N; k++)
-            q[k] = L->b[k];
-    else
-        for (k = 0; k < DXP_N; k++)
-            q[k] = L->a[k] + ((L->b[k] - L->a[k]) * morph) / 127;
+    for (k = 0; k < DXP_N; k++)
+        q[k] = L->a[k] + ((L->b[k] - L->a[k]) * morph) / 127;
     q[DXP_DECAY] = clamp(q[DXP_DECAY] + dofs, 0, 127);
     q[DXP_COLOR] = clamp(q[DXP_COLOR] + cofs, 0, 127);
     q[DXP_NOISE] = clamp(q[DXP_NOISE] + nofs, 0, 127);
