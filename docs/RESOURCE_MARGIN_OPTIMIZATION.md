@@ -149,10 +149,20 @@ ok    modulo fx + slicer            xip  26808 (+64) autorizado con --allow-grow
 `graph` volviera a 120 084 y que `core` subiera 14 B, **con la fila de la consola ya quitada y sin una sola línea
 nueva en ningún archivo de esos dos módulos**. Es la misma cifra que dieron las tres formas anteriores del contador.
 
-Conclusión medida, y es un hallazgo de herramienta, no del código: **un símbolo nuevo cuesta 26 B en
-`graph (the pages)` bajo la atribución de `tools/budget.py`**, venga del archivo que venga. Los 26 B no son código del
-firmware —el módulo no cambió— sino la forma en que el tope reparte lo que no puede atribuir. Mientras eso no se
-entienda y se corrija, esa ventana no admite nada nuevo, y es la que bloqueó el contador cuatro veces.
+### La cifra, comprobada al día siguiente (2026-12-29, `c92db07e`)
+
+La primera explicación escrita acá --que los 26 B eran de la atribución de `tools/budget.py`-- **es falsa, y se
+comprobó con el ELF en la mano**: el ELF de `388bc6b0` da **120 084 en `graph`** tanto con el árbol de `388bc6b0`
+como con el árbol de `v3.6.12` donde `budget.py` busca las definiciones. Mismo binario, dos árboles, mismo número:
+los 26 B **están en la imagen**. La diferencia que había visto entre los dos árboles era yo comparando dos ELF
+distintos, no la herramienta.
+
+Lo que queda medido y sin explicar: la función (48 B en `fx`) y su global de 4 B suman 64 B en `fx + slicer`, y a la
+vez empujan **26 B en `graph (the pages)`** y 14 a 30 B en `core` -- módulos cuyo código no cambió. La hipótesis que
+queda en pie es el **relleno de alineación**: `build.py` enlaza con `--sort-section=alignment`, y 64 B nuevos en una
+sección mueven el comienzo de las siguientes hasta el próximo límite, que el conteo le carga al módulo siguiente.
+Para probarlo hay que comparar el mapa (`.map`, direcciones símbolo por símbolo) de los dos ELF, que es el trabajo
+que abre la fase 8.
 
 La cuarta forma se revirtió con esta nota: `v3.6.13` no se publica, el árbol vuelve al de `v3.6.12` y el pendiente
 que abre la fase 8 es el de arriba: la atribución de `budget.py`, con la prueba en la mano (los tres números de este
