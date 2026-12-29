@@ -152,16 +152,17 @@ static int fm1_mc_wait(void)
  * main context (fx_rev_service, once per pass), never from the audio ISR: a start waits up to 20 ms. It tries only
  * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
  * clears the loss flag only when the start answers 1. */
-static uint32_t fm1_mc_retry_t;
-static int fm1_mc_revive(void)
+/* (P1 FASE 3/12 2026-12-29) NO STATE OF ITS OWN, AND NO CLOCK READ. The first form kept a `static uint32_t` for the
+ * last attempt and read TIMER4: the stamp was a new 4-byte .bss symbol the snapshot could not account for, and the
+ * clock read cost instructions in the loop. The pace now comes from the audio halves count the unit already keeps
+ * (`felucca_dbg.halves`, one per block): an attempt every 1 024 blocks, about 0.74 s. Same bound, no bytes of RAM, and
+ * a lost core still comes back inside a second. */
+static int fm1_mc_revive(uint32_t halves)
 {
-    uint32_t t;
     if (fm1_mc_on || !fm1_mc_lost)
         return 0;
-    t = FM1_C1_T4();
-    if (t - fm1_mc_retry_t < 24000u * 3000u)
+    if (halves & 1023u)                     /* one attempt every 1 024 blocks (~0.74 s) */
         return 0;
-    fm1_mc_retry_t = t;
     if (!fm1_mc_start())
         return 0;
     fm1_mc_lost = 0;                        /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */
@@ -372,16 +373,17 @@ static inline int fm1_mc_wait(void)
  * main context (fx_rev_service, once per pass), never from the audio ISR: a start waits up to 20 ms. It tries only
  * while the core is held after a recorded loss, once every 3 s of TIMER4 (unsigned, far under its 179 s wrap), and
  * clears the loss flag only when the start answers 1. */
-static uint32_t fm1_mc_retry_t;
-static int fm1_mc_revive(void)
+/* (P1 FASE 3/12 2026-12-29) NO STATE OF ITS OWN, AND NO CLOCK READ. The first form kept a `static uint32_t` for the
+ * last attempt and read TIMER4: the stamp was a new 4-byte .bss symbol the snapshot could not account for, and the
+ * clock read cost instructions in the loop. The pace now comes from the audio halves count the unit already keeps
+ * (`felucca_dbg.halves`, one per block): an attempt every 1 024 blocks, about 0.74 s. Same bound, no bytes of RAM, and
+ * a lost core still comes back inside a second. */
+static int fm1_mc_revive(uint32_t halves)
 {
-    uint32_t t;
     if (fm1_mc_on || !fm1_mc_lost)
         return 0;
-    t = FM1_C1_T4();
-    if (t - fm1_mc_retry_t < 24000u * 3000u)
+    if (halves & 1023u)                     /* one attempt every 1 024 blocks (~0.74 s) */
         return 0;
-    fm1_mc_retry_t = t;
     if (!fm1_mc_start())
         return 0;
     fm1_mc_lost = 0;                        /* MENU > ABOUT says CORES 2 again; the next block hands the parts back */

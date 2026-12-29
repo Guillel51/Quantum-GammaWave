@@ -37,7 +37,18 @@ def body_of(text, name):
     return text[i:j if j > 0 else i + 2000]
 
 
+def target_arm(text):
+    """(P1 FASE 2/12 2026-12-29) THE HOST ARM IS NOT THE BODY THIS CHECK IS ABOUT. `#ifdef FM1_MC_HOST` now holds a
+    hold, a bounded wait and a start whose answer the test sets (tests/mc_revive_test.c); the first `fm1_mc_start`
+    in the file is that stub, which has no deadline and no watchdog to name, and the check read it instead of the
+    real one. Cut it out first."""
+    i = text.find("#ifdef FM1_MC_HOST")
+    j = text.find("#endif                                  /* FM1_MC_HOST */", i)
+    return text[:i] + text[j:] if 0 <= i < j else text
+
+
 def check(text):
+    text = target_arm(text)
     problems = []
     wait = body_of(text, "static inline int fm1_mc_wait(void){")
     start = body_of(text, "static int fm1_mc_start(void){")

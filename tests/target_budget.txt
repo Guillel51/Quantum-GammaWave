@@ -88,7 +88,13 @@ fm6_done 32
 # deja el aviso para la fase que vuelva a medir los flags.
 dx_run 427
 dx_layer 91
-dx_run_sn 275
+# (P1 FASE 3/12 2026-12-29) dx_run_sn 275 -> 371, medido en el .dis del AC791N (ELF de 72eb3cb3). El cuerpo no
+# crecio: la fase 5/10 de DRUM (v3.6.12, 4451a66b) sustituyo doce llamadas por constantes DV_K* y kmul, y el
+# inliner las dejo dentro de los bucles: el costo de bucle sube porque el trabajo que antes era una llamada ahora
+# es codigo en el bucle, no porque haya pasos nuevos por muestra. Se re-basa el numero real; los 25 WAV del banco
+# DRUM son identicos a 1 LSB y tests/regress sigue en 0 entradas sobre presupuesto. Lo dejo escrito aqui porque
+# la linea no se re-baso al entregar v3.6.12 y el gate llevaba desde entonces rojo en este punto.
+dx_run_sn 371
 drum_out 17
 drum_side_ramp 26
 drum_side_add 20
