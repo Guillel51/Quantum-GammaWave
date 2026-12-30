@@ -1562,12 +1562,21 @@ static job_t *add(uint32_t kind, const char *name)
     return j;
 }
 
+/* A boolean env var is on only with the exact value "1". `getenv("X") != 0` also accepted "0", which made
+ * host tests rewrite tests/golden.txt on every push (GOLDEN_UPDATE=0) and hid the change the shared release
+ * builder compares against (docs/RELEASE_ATESTIGUADO_HOST_SUITE_2026-12-30.md). */
+static int env_on(const char *n)
+{
+    const char *v = getenv(n);
+    return v != 0 && v[0] == '1' && v[1] == '\0';
+}
+
 int main(int argc, char **argv)
 {
     voices_boot();   /* (FASE 1/8) the factory library is decoded in .bss, as the sine is */
     const char *gpath = argc > 1 ? argv[1] : "tests/golden.txt";
     const char *cpath = argc > 2 ? argv[2] : "tests/cpu_baseline.txt";
-    int gupd = getenv("GOLDEN_UPDATE") != 0, cupd = getenv("BUDGET_UPDATE") != 0, verbose = getenv("VERBOSE") != 0;
+    int gupd = env_on("GOLDEN_UPDATE"), cupd = env_on("BUDGET_UPDATE"), verbose = env_on("VERBOSE");
     uint32_t jobs_at_once = getenv("JOBS") ? (uint32_t)atoi(getenv("JOBS")) : 8u;
     static const char *const MN[4] = {"POLY", "MONO", "LEGATO", "UNISON"};
     static const char *const SN[6] = {"dry", "chorus", "delay", "reverb", "all", "dist"};
