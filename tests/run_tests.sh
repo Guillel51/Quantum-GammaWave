@@ -971,6 +971,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_v3617" tests/crash_v3617_forensics_test.c -lm
     run "crash record: the v3.6.17 PART capture (PC graph_slicer+0x128, RETS fm1_alnk0_irq+0x18, ID/PV decode)" "$OUT/crash_v3617"
     run "crash record: v3.6.17's PC/RETS against its exact ELF symbols and disassembly" python3 tests/crash_v3617_symbols_test.py
+    # (FASE 2/3 P0 2026-12-30) THE PART CAPTURE FIX: INISR from ssp, rete/retx in etm[1..2], raw SFC_CON in icfg,
+    # second fault at every capture point, and the page's PART/ISR/"--" contract over the sources.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_part_ctx" tests/crash_part_ctx_test.c -lm
+    run "crash record: PART keeps its ISR context, rete/retx and the raw SFC word; second fault at every point" "$OUT/crash_part_ctx"
+    run "crash page: PART prints ISR/-- and page 2 labels RE/RX/RAW (source contract)" python3 tests/crash_part_ctx_source_test.py
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class" tests/diag_class_test.c -lm
     run "DIAG CLASS: AUDIO DEAD, LOOP SPIN, CORE 1 ONLY, CPU GONE, NOT DETERMINED and AFTER FAULT" \
         "$OUT/diag_class"

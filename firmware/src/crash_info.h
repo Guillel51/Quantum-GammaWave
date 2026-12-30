@@ -124,6 +124,10 @@ static uint32_t cr_nested(const fm1_crash_t *c) { return (c->nested & FM1_CR_NES
  * supervisor stack pointer before the stub pushes anything), so the flag was true for every capture and meant
  * nothing. It reads `usp`, the stack the interrupted code was running on. */
 static uint32_t cr_usp_bad(const fm1_crash_t *c) { return (c->nested & FM1_CR_USP) != 0u; }
+/* (FASE 2/3 P0 2026-12-30) WHETHER THE EXCEPTION INTERRUPTED AN ISR. Written by the RAM block from ssp (f[23]) before
+ * the first call, so it is there in a PART capture too; the tail's FM1_CR_USP_SUP cannot be: it classifies usp, and
+ * an ISR keeps usp at the interrupted task's stack. */
+static uint32_t cr_in_isr(const fm1_crash_t *c) { return (c->nested & FM1_CR_INISR) != 0u; }
 /* (v3.5.43) WHY IT WAS OUTSIDE: the interrupted pointer was on the supervisor stack, so an ISR (or a fault inside the
  * handler) was running and the function the report names was not. Read together with cr_usp_bad(): this bit implies
  * that one, because the supervisor stack is outside the user window by construction. */

@@ -103,8 +103,16 @@ def layout_warning(rec):
     """why these 96 bytes cannot be read as fm1_crash_t of this firmware, or None when they can"""
     if rec["nested"] & CR_FULL:
         return None
-    return ("nested 0x%08X has no FULL bit: this firmware's writers set it as their last store, so these 96 bytes "
-            "are not a finished record of this build (a torn capture, or RAM a reset left from another one)" % rec["nested"])
+    # (FASE 2/3 P0 2026-12-30) A PART CAPTURE IS A REAL RECORD OF THIS BUILD, NOT ONLY A TORN ONE. The RAM block
+    # writes nested, core, magic, count, vec, pc, rets, emu, dbg, sp, usp, psr, etm[0..3] (etm[0]=*(usp),
+    # etm[1]=rete, etm[2]=retx, etm[3]=0x53544B54) and reset without any call; the XIP tail writes icfg, uptime, the
+    # trace, early, stage, page, gx and stk_used and sets FULL as its last store. Without FULL those tail words
+    # are not this incident's: since v3.6.19 icfg holds the raw SFC_CON the handler read, and older PART records
+    # keep the previous run's packed word.
+    return ("nested 0x%08X has no FULL bit: not a finished capture -- the XIP tail did not run, so the words it "
+            "writes (icfg, uptime, etm trace, early, stage, page, gx, stk_used) are NOT this incident's; the RAM "
+            "block's words are (vec, pc, rets, emu, dbg, sp, usp, psr, reset, flags, etm[0]=*(usp), etm[1]=rete, "
+            "etm[2]=retx, etm[3]=STKT). A torn record or RAM from another build reads the same way" % rec["nested"])
 
 
 CR_HANG_AUDIO_TOGETHER = 64       # firmware/src/crash_info.h: under this many halves is the block in flight
@@ -136,6 +144,10 @@ def explain(rec):
     is guessed: a class whose evidence is absent reads as NOT DETERMINED, never as the nearest name.
     """
     if rec["vec"] != 0xFFFFFFFF:
+        if not (rec["nested"] & CR_FULL):
+            return ("FAULT (CPU exception)",
+                    "vec 0x%08X: a vector was taken, so this is not a hang; PART capture: only the RAM block's words "
+                    "are this incident's (the tail did not run), icfg is the raw SFC_CON it read" % rec["vec"])
         return ("FAULT (CPU exception)", "vec 0x%08X: a vector was taken, so this is not a hang" % rec["vec"])
     if rec["nested"] & 0x10:
         return ("FLASH WINDOW (XIP off)",

@@ -1,0 +1,98 @@
+# FASE 2/3 P0 — Captura PART sin perder diagnóstico (v3.6.17 → v3.6.19)
+
+Continuación de `docs/FORENSICS_CPU_EXCEPTION_V3.6.17.md` (Fase 1, commit `cd59f526`) y de sus artefactos en
+`artifacts/forensics/v3.6.17/`. Este documento no repite la auditoría forense: trabaja sobre lo que la Fase 1
+demostró y dice con claridad lo que sigue sin demostrar.
+
+Clases de evidencia usadas aquí: **[HOST]** = compilado/ejecutado en este PC con clang; **[ELF AC791N]** = símbolos,
+secciones o mapa del build de destino; **[CÓDIGO]** = lectura de fuente y del desensamblado del ELF exacto;
+**[NO MEDIDO]** = necesita la unidad FM-1.
+
+## 1. Lo que la Fase 1 demostró y esta fase corrige
+
+El registro físico de v3.6.17 era `PART` (centinela `etm[3] = 0x53544B54` intacto, sin `FULL`). La causa de que no
+llegara a `FULL` está en el código y en el propio registro:
+
+| # | defecto demostrado | evidencia | corrección |
+|---|---|---|---|
+| D1 | El bloque RAM solo llama al tail si `(int32_t)SFC_CON > 0`. Con XIP **encendido** y el bit 31 (SFC ocupado: recarga de línea de caché o la parte ocupada tras la propia búsqueda rechazada) el tail se salta y la captura queda `PART` sin `/XIP`. | Registro sin `/XIP` y sin `FULL`; `fm1_irq.h` `if ((int32_t)FM1_SFC_CON_R > 0) fm1_fault_tail(f);` | Espera acotada (20 000 vueltas) a que el bit 31 se limpie, y después **el mismo test** de siempre. Un SFC que no se libera sigue dando `PART` (no se cambia el presupuesto ni la condición). |
+| D2 | La página y la herramienta no podían distinguir "tail saltado por XIP apagado" de "tail saltado por SFC ocupado": `icfg` solo lo escribía el tail. | `icfg = 0xE24F009B` en el registro = palabra del run anterior | El bloque RAM escribe `icfg = FM1_SFC_CON_R` (crudo) antes de la decisión; el tail lo sobreescribe con `fm1_dbg_pack()` como su primer store. En `PART`: `0` = XIP apagado (con `/XIP`), bit 31 = SFC ocupado, positivo = XIP encendido y ocioso. |
+| D3 | El marco de excepción guarda `rete` (`f[17]`) y `retx` (`f[18]`) y `fm1_fault_c` los descartaba; por eso H1/H2 (¿el PC rechazado era `0x02871310` o el de la ISR?) no se puede decidir. | `fm1_vec.S`: `[--sp] = {sp, ssp, usp, icfg, psr, rets, retx, rete, reti}` | Bloque RAM: `etm[1] = f[17]` (rete), `etm[2] = f[18]` (retx). En `FULL` el tail sobrescribe los cuatro `etm` con la traza, como siempre. Formato de 96 B intacto. |
+| D4 | La página decía `CORE 0` pero no podía decir si la excepción interrumpió una ISR: `USP`/`USP_SUP` son del tail y clasifican `usp`, que una ISR deja en la pila de la tarea interrumpida. | `RETS = 0x0201407A` (dentro de `fm1_alnk0_irq`) y `usp = 0x01C799DC` (pila de usuario) en el registro | Bit 7 (`0x80`) de `nested`, el último que estaba libre: `FM1_CR_INISR`, calculado en RAM desde `ssp` (`f[23]`): `ssp < _sstack_top` ⇒ había un marco de ISR vivo. Se escribe antes del `magic` y el tail lo conserva. |
+| D5 | En una captura `PART` la página presentaba como actuales campos que solo escribe el tail (`STK`, `ENG`, `AUD`, `GR`, `C1`, `PK`, `stage`, `PAGE`, y las cuatro `TR`). | `STK 1008568733`, `ENG 11 AUD 79`, `GR 22 H 51 L 2`, `TR E92B6792/8118E040` en la foto: palabras del run anterior | En `PART`: esas filas leen `--` y la segunda página etiqueta `TR` (palabra en `usp`), `RE` (rete), `RX` (retx), `RAW` (`icfg` crudo). La fila de flags dice ` ISR PART` o ` PART`. En `FULL` no cambia ni un byte dibujado. |
+
+Lo que **no** se hace: desactivar guards, ampliar ventanas, tocar prioridades de IRQ, mover trabajo de audio, ocultar
+`PART`, limpiar registros ni tocar el watchdog.
+
+## 2. Cambios
+
+| archivo | cambio |
+|---|---|
+| `firmware/hal/fm1_crash.h` | `#define FM1_CR_INISR 0x80u`; `fm1_crash_t` sin cambios (96 B, `_Static_assert` intacto). |
+| `firmware/hal/fm1_irq.h` | Bloque RAM: `INISR` desde `f[23]`; `etm[1] = f[17]`, `etm[2] = f[18]`; `icfg = FM1_SFC_CON_R`; espera acotada al bit 31; test y tail como antes. Tail: conserva `INISR` al reescribir `nested` (`fm1_cr_marks | (nested & INISR)`), porque los marks no lo llevan y una ISR no-audio (TIMER5) con `in_audio=0` no tenía palabra de contexto en `FULL`. |
+| `firmware/src/crash_info.h` | `cr_in_isr(c)`. |
+| `firmware/src/ui_dxb_crash.c` | `fm1_crash_flag_text`: ` ISR PART`; fila C1 en `FULL`: `ISR` si `in_audio` **o** `INISR`; filas del tail en `PART` a `--`; página 2 en `PART`: `TR/RE/RX/RAW`. |
+| `tools/fm1_crash.py` | `layout_warning` describe el `PART` como captura real del bloque RAM (y qué palabras son de este incidente); `explain()` de un FAULT `PART` lo dice. Los tests de herramienta existentes siguen verdes. |
+| `tests/crash_part_ctx_test.c` | nuevo: decodificación del registro nuevo, contexto ISR/tarea por `ssp`, `rete/retx`, `SFC_CON` crudo, registro v3.6.17 viejo sin el bit, y **segundo fault en cada uno de los 19 puntos de captura** (el guard conserva el primero, nunca lee `FULL`, el flag `2ND` se ORa; un `FULL` sigue `FULL`). |
+| `tests/crash_part_ctx_source_test.py` | nuevo: contrato de orden en las fuentes (INISR antes del magic; `icfg` antes de la decisión; espera acotada; tail escribe `icfg` primero y `FULL` el último; la página no pinta campos del tail en `PART`). |
+| `tests/run_tests.sh` | entradas de los dos tests nuevos. |
+
+`fm1_fault_c` sigue siendo RAM pura hasta el tail: ningún call nuevo, ningún byte de `.bss`/`.data`/`.noinit` nuevo.
+
+## 3. Causa raíz del `PC OUT OF RANGE`: lo que sigue sin demostrarse
+
+**No se declara causa raíz del fetch rechazado.** La Fase 1 dejó dos lecturas vivas y ninguna se puede cerrar con el
+registro v3.6.17:
+
+- **H1**: la excepción llegó dentro de la ISR de audio (`rets = 0x0201407A` vivo en `[0x0201407A, 0x020140EA)` o en
+  `fm1_ticks`); el PC rechazado estaría en `f[17]/f[18]`.
+- **H2**: la excepción llegó en la tarea en `graph_slicer+0x128` y `rets` quedó con el valor de la ISR.
+
+Lo único que este cambio hace sobre eso es que **el próximo registro lo decide**: `nested.INISR` dice el contexto
+(`ssp`), `RE`/`RX` dan los dos registros que el marco ya guardaba y el registro descartaba, `RAW` dice si el SFC
+estaba ocupado, y la espera acotada hace que un SFC ocupado momentáneo ya no convierta la captura en `PART`.
+`FULL` sigue siendo la única marca de captura completa. Ningún camino de ejecución se ha "arreglado" a ciegas: no hay
+evidencia de que el productor de la dirección rechazada sea un salto indirecto, una tabla, un índice ni un retorno, y
+no se aplica clamp al PC ni se sustituye ningún retorno.
+
+## 4. Auditoría pedida (§3, §4, §6): estado
+
+- **ISR de audio** (`fm1_audio_sup.h`, `audio.c`, `fm1_audio.h`, `fm1_irq.h`, `fm1_vec.S`, `fm1_multicore.h`,
+  `fm1_flash.h`, `fm1_guard.h`): el camino de la Fase 1 §5 se releyó contra el ELF exacto: prólogo/epílogo guardan y
+  restauran `{psr, rets, reti}` y `{r15-r4}`; `fm1_alnk0_irq` no tiene saltos indirectos; sus llamadas a XIP exigen
+  XIP encendido y las ventanas de flash las abren con `irq_save`/`irq_restore` (tests HOST `xip_off_test.py`,
+  `irq_priority_test.py`, `irq_depth_boot_test.py`, `flash_marks_test.py`, `render_flash_test.py` verdes en la
+  campaña; límites de IRQ: TIMER5 puede anidar en ALNK0, ALNK0 no en sí misma). No se ha cambiado ninguna prioridad,
+  ni movido trabajo de audio, ni tocado las ventanas.
+- **Guards** (`fm1_guard.h`): ventana PC core 0 `[0x02000120, _etext]` (todo `.text`), ventana PC RAM
+  `[_rt_start, _hot_end - 1]`; durante el arranque de core 1 la ventana PC se abre con `fm1_guard_pc_open()` **antes**
+  de soltar core 1 y se vuelve a cerrar con `fm1_guard_enable(FM1_GUARD_PC)` después del handshake (`fm1_mc_start`,
+  `fm1_multicore.h`); límites de escritura de las bandas de pila y del top de RAM como estaban. Sin cambios.
+  `tests/crash_v3617_symbols_test.py` sigue comprobando los símbolos contra el ELF de v3.6.17.
+- **Memoria** (§4): no hay evidencia nueva que conecte DRUM-X, voces, FX, proyectos o DMA con esta excepción; los
+  tests de esas áreas no cambian. Riesgo abierto y declarado, no cerrado.
+
+## 5. Tests y resultados
+
+- `crash_part_ctx` [HOST]: 16 checks, verdes (decodificación, `ssp`, `rete/retx`, `SFC_CON` crudo, registro antiguo,
+  segundo fault en 19 puntos de captura, `FULL` conservado).
+- `crash_part_ctx_source_test.py` [HOST]: 20 checks, verdes.
+- Sin regresiones [HOST]: `crash_report`, `crash_record`, `crash_part`, `crash_v3617`, `crash_boot_states`,
+  `crash_trace`, `crash_copy`, `crash_reset`, `crash_stability_test.py`, `crash_tool_layout_test.py`,
+  `crash_family_page_test.py`, `fm1_crash_tool_test.py`, `crash_v3617_symbols_test.py` (verdes) y la suite completa
+  `NO_PACKAGE=1 tests/run_tests.sh` (salida abajo).
+
+## 6. Recursos
+
+PENDIENTE-CI
+
+## 7. Riesgos abiertos
+
+1. La causa del fetch rechazado en v3.6.17 sigue **sin demostrar**; este cambio solo garantiza que el próximo
+   registro la nombre (contexto, `rete`/`retx`, `SFC_CON`).
+2. La espera acotada de 20 000 vueltas es una cota nueva del manejador ante un SFC atascado; si el SFC no se libera,
+   el comportamiento es el anterior (PART + petición de reset).
+3. Los registros `PART` antiguos (v3.6.17/v3.6.18) no llevan `INISR`, ni `rete/retx` en `etm[1..2]`, ni `SFC_CON` en
+   `icfg`; la página los muestra sin marcarlos como actuales (`--` en campos del tail, `RAW` con su valor crudo), pero
+   `RE/RX` de un registro viejo son palabras del run anterior. La documentación lo dice.
+4. Sin unidad FM-1: nada de esto está medido en el AC791N (clase [NO MEDIDO]); la validación física es la Fase 3.

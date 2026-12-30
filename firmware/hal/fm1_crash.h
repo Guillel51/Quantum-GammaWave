@@ -125,6 +125,13 @@ uint32_t fm1_crash_in_fault __attribute__((section(".noinit")));
  * (bit 6, the one that was free), and the boot's record condition takes that bit as it takes a WDT reset: the
  * record is written with vec = 0xFFFFFFFF, the audio halves and the stage of the run that stalled. */
 #define FM1_CR_STALL   0x40u
+/* (FASE 2/3 P0 2026-12-30) BIT 7, THE ONE THAT WAS FREE: THE EXCEPTION INTERRUPTED CODE THAT WAS ALREADY ON THE
+ * SUPERVISOR STACK (an ISR). The RAM block computes it from f[23] (ssp) before its first call: every IRQ wrapper
+ * pops its frame back to _sstack_top, so ssp == _sstack_top when the interrupted code was a task, and ssp is BELOW
+ * the top while an ISR frame is live. It answers the question the v3.6.17 capture could only guess (the page said
+ * CORE 0 and the RETS pointed inside the audio ISR) in a PART capture too, where the tail's USP/USP_SUP class never
+ * runs -- and usp cannot answer it there, because an ISR leaves usp at the interrupted task's stack. */
+#define FM1_CR_INISR   0x80u
 #define FM1_CR_MARKS   (FM1_CR_INFLASH | FM1_CR_IROFF)
 uint8_t fm1_cr_marks __attribute__((section(".noinit")));
 /* always_inline AND NOT A PLAIN static: at -Oz the compiler emitted fm1_irq_off() -- also a one-line helper --

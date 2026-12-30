@@ -315,6 +315,10 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
                                                * the first store, before the magic, so a capture that stops
                                                * early can never be read as complete and still says whether
                                                * the fault came from a flash window or a masked section */
+    if (f[23] >= FM1_SSTACK_LO && f[23] < FM1_SSTACK_TOP)
+        fm1_crash.nested |= FM1_CR_INISR;      /* (FASE 2/3 P0) f[23] is ssp: below its top means an ISR frame was
+                                                * live. One compare in RAM, before the magic, so a PART capture
+                                                * names the context the v3.6.17 photo could only infer from RETS */
     {   uint32_t cn; __asm__ volatile("%0 = cnum" : "=r"(cn)); fm1_crash.core = cn & 1u; }   /* one
                                                * instruction, no call: the core is a fact of the fault, and
                                                * the tail is XIP and never ran in the unit's PART capture */
@@ -328,6 +332,14 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
     fm1_crash.sp = f[24];                   /* the HANDLER's frame base: the exception reloads sp to _sstack_top */
     fm1_crash.usp = f[22];                  /* (FASE 1b) the interrupted code's stack pointer: the one a photo reads */
     fm1_crash.psr = f[20];
+    /* (FASE 2/3 P0 2026-12-30) THE TWO REGISTERS THE FRAME ALREADY SAVES AND THE RECORD THREW AWAY. The v3.6.17
+     * capture could not say which PC the debug unit refused: f[16] (reti) held a valid XIP address while RETS was
+     * live inside the audio ISR, and whether the faulting address was f[17] (rete) or f[18] (retx) was decided
+     * nowhere -- fm1_fault_c kept only f[16]/f[20]/f[22]/f[23]/f[24]/f[25]. etm[1] and etm[2] are free in a PART
+     * capture (the RAM block never wrote them and the tail was not reached) and the tail overwrites all four etm
+     * words when it runs, so FULL keeps its meaning: FULL => etm is the trace; PART => etm[1]=rete, etm[2]=retx. */
+    fm1_crash.etm[1] = f[17];
+    fm1_crash.etm[2] = f[18];
     /* (FASE 1/4 2026-12-27) THE TWO WORDS AT THAT POINTER, BECAUSE THE NEXT CAPTURE HAS TO SAY WHETHER THE RETURN WAS
      * CORRUPT. The unit's capture (v3.6.0) carried a valid `pc` (draw_graph+0x208) and a valid `rets` (graph_h+0x6)
      * with the debug unit's PC-limit bit set -- three facts no normal execution at that address produces. The one that
@@ -352,6 +364,12 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * in the word, and the page printed it as this incident's. It is one load and one store of RAM, captured here,
      * so the evidence of how the unit came up exists before anything else can change it. */
     fm1_crash.reset = fm1_boot.p3_rst;
+    /* (FASE 2/3 P0 2026-12-30) THE RAW SFC WORD, BEFORE THE TEST THAT DECIDES WHETHER THE TAIL MAY RUN. In a PART
+     * capture `icfg` then holds what the handler saw: 0 = XIP off (a flash window), bit 31 = the part still busy
+     * (0 with XIP on is the normal cache refill), positive = XIP on and idle. The tail's first store overwrites
+     * `icfg` with fm1_dbg_pack(), so a FULL capture means exactly what it meant before. Without this word the
+     * v3.6.17 capture could not tell "tail skipped because XIP was off" from "tail skipped because SFC was busy". */
+    fm1_crash.icfg = FM1_SFC_CON_R;
     /* (v3.5.11) THE RECORD IS COMPLETE HERE, AND THE REST IS ONE CALL OUT. What follows needs the flash: the
      * packed diagnostic, TIMER4's clock, the branch trace, the stack scan, the stage/page words, the log and the
      * report. In a fault the flash driver took with it, that call never returns -- and it does not have to: the
@@ -362,7 +380,16 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * still busy; the call below is a jump into that same image. It would not return, and nothing would ask for the
      * core reset -- the unit would wait for the watchdog with the record already written and nothing to draw it. The
      * store below is the same request the nested path makes, and SFC_CON is a plain load of an I/O register: RAM only. */
-    if ((int32_t)FM1_SFC_CON_R > 0)                 /* bit 31 set = busy, 0 = XIP off: one test for both */
+    /* (FASE 2/3 P0 2026-12-30) A BUSY PART IS NOT AN OFF PART. The old test skipped the tail whenever bit 31 was
+     * set, and the v3.6.17 capture shows what that costs: XIP ON (no /XIP mark), SFC busy for a moment (a cache
+     * line being refilled), tail not called, FULL never written, the record PART with the fields the tail owns
+     * left from the run before. The busy flag clears by itself in microseconds; wait for it, bounded so a stuck
+     * part cannot hold the handler, and only then ask the same question as before. */
+    {   uint32_t n = 20000u;
+        while ((int32_t)FM1_SFC_CON_R < 0 && --n)
+            ;
+    }
+    if ((int32_t)FM1_SFC_CON_R > 0)                 /* bit 31 set = busy (still), 0 = XIP off */
         fm1_fault_tail(f);
     /* (v3.5.24) ONE WAY OUT, SHARED WITH THE CASE THAT CANNOT REPORT. If SFC_CON is zero (an SPI operation holds XIP
      * off) or negative (the part is busy) the call above is a jump into the image that cannot be fetched, and it was
@@ -416,9 +443,14 @@ static void fm1_fault_tail(uint32_t *f)
     fm1_crash.page = fm1_dbg_page();
     fm1_crash.gx = fm1_dbg_gx();
     fm1_crash.stk_used = fm1_top_stack_used();         /* what the run had really used, from the boot paint */
-    fm1_crash.nested = fm1_cr_marks;                   /* (FASE 1/4) the marks survive: the RAM block set them, and
+    fm1_crash.nested = (uint8_t)(fm1_cr_marks | (fm1_crash.nested & FM1_CR_INISR));
+                                                       /* (FASE 1/4) the marks survive: the RAM block set them, and
                                                         * clearing them here threw away the only family a PART
-                                                        * capture has. FULL and the SP class are ORed below. */
+                                                        * capture has. FULL and the SP class are ORed below.
+                                                        * (FASE 2/3 P0) and the ISR context the RAM block read
+                                                        * from ssp survives too: the marks do not carry it, and a
+                                                        * FULL capture of a fault inside timer5 (in_audio=0) had
+                                                        * no word for it. */
     /* (FASE 1b 2026-12-23) THE CHECK MOVED TO THE STACK THE FAULT ACTUALLY INTERRUPTED. The old one asked whether
      * f[24] (the handler's frame base) was inside [_sstack_lo, _sstack_top] and answered yes for every capture by
      * construction, because the CPU exception reloads sp to _sstack_top before the stub pushes anything (fm1_vec.S).
