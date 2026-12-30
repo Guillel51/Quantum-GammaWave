@@ -131,4 +131,18 @@ anterior; `host tests` no lo detectó porque lo reescribía en el runner.
 | El fallo concreto es el golden y no CPU/salud/voces | `[CI]` indirecto (host tests: 0 fallos de CPU/salud/voces, 1 golden cambiado); el log del builder no muestra el detalle por el redireccionamiento a `/tmp/stage.log` |
 | Nombre del render y hash nuevo | `[CI]` dispatch `golden=update` (run `52733750980`, artefacto `golden`): `preset/WTABLE/24_HOLD_GLASS` `85b9601ac54bb085` → `71218f16b65583ae` (1 de 329; salud, voces y CPU sin fallos) |
 | Corrección aplicada | `[STATIC]`/`[HOST]` commit `1854dd2d`: `env_on()` en `tests/regress.c`, `GOLDEN_UPDATE` vacío fuera de `golden=update` en `c-cpp.yml`; `tests/golden.txt` re-basado con el artefacto del runner Linux |
-| Release atestiguado verde con el arreglo | `[CI]` depende del siguiente tag; el `v3.6.20` ya estaba etiquetado con el árbol viejo y su run se canceló por rojo conocido |
+| `host tests` de `c2aa93f2` compara de verdad y pasa | `[CI]` run `52738926174` success (job `163229621604`): `GOLDEN_UPDATE` vacío y `regress: 329 golden renders (0 changed, 0 gone), 0 health failures, 0 voice / routing checks failed, 0 CPU budget failures`; sin línea `rewritten` |
+| Release atestiguado verde con el arreglo | `[CI]` depende del siguiente tag que salga de `main`; el `v3.6.20` ya estaba etiquetado con el árbol viejo y su run `52732819606` se canceló por rojo conocido. `release_due.py --strict` confirma que los commits del arreglo no tocan firmware y no piden versión (AGENTS §10) |
+
+## 6. Cierre de la sesión: recursos y márgenes
+
+- `target build` de `c2aa93f2` verde (`52738926128`), `release package` verde (`52738926143`), `coherence`
+  verde (`52738926081`) y `tag and publish` verde (`52739080474`).
+- El paquete publicado es **v3.6.20** (Release 2026-12-30 10:40 UTC); `tools/site_check.py` y
+  `tools/coherence_check.py` locales dan verde sobre v3.6.20.
+- Recursos locales liberados: `build/` pasó de 7.2 GB a 1.4 GB (se borraron copias de barrido UI viejas,
+  binarios de host y directorios de mediciones ya incorporadas; se conservaron `build/gen`, el ELF del
+  target y `preset_dump.jsonl`); el disco libre pasó de 102 GB a 108 GB.
+- Márgenes del build AC791N de v3.6.20 (`[CI]` target build `52726291956`): XIP 581 540 / 584 306 B
+  (2 766 B libres), RAM `.data+.bss` 88 648 / 98 304 B (9 656 B libres), RAMTEXT 3 904 / 5 008 B
+  (1 104 B libres). No se movió ningún cap ni baseline.
