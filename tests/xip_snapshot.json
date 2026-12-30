@@ -12,9 +12,9 @@
   ".ram_text": 3732,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39724,
-  ".symtab": 57200,
-  ".text": 578516,
+  ".strtab": 39734,
+  ".symtab": 57216,
+  ".text": 578644,
   "NULL": 0
  },
  "symbols": {
@@ -2774,6 +2774,10 @@
    "kind": "OBJECT",
    "size": 12
   },
+  "bpm_prev": {
+   "kind": "OBJECT",
+   "size": 1
+  },
   "brd": {
    "kind": "FUNC",
    "size": 54
@@ -4440,7 +4444,7 @@
   },
   "ed_handle": {
    "kind": "FUNC",
-   "size": 9404
+   "size": 9400
   },
   "ed_handle.CAP_B": {
    "kind": "OBJECT",
@@ -4812,7 +4816,7 @@
   },
   "events_block": {
    "kind": "FUNC",
-   "size": 5720
+   "size": 5780
   },
   "favorite_has": {
    "kind": "FUNC",
@@ -6160,7 +6164,7 @@
   },
   "gen_confirm_frame": {
    "kind": "FUNC",
-   "size": 5886
+   "size": 5884
   },
   "gen_confirm_frame.ed_t0": {
    "kind": "OBJECT",
@@ -7016,7 +7020,7 @@
   },
   "graph_scenes": {
    "kind": "FUNC",
-   "size": 734
+   "size": 746
   },
   "graph_scl_chord": {
    "kind": "FUNC",
@@ -8388,7 +8392,7 @@
   },
   "midi_clock_pulse": {
    "kind": "FUNC",
-   "size": 374
+   "size": 290
   },
   "midi_clock_transport": {
    "kind": "FUNC",
@@ -8489,10 +8493,6 @@
   "midi_release": {
    "kind": "FUNC",
    "size": 122
-  },
-  "midi_rescale": {
-   "kind": "FUNC",
-   "size": 18
   },
   "midi_route": {
    "kind": "OBJECT",
@@ -11926,6 +11926,10 @@
    "kind": "OBJECT",
    "size": 36
   },
+  "tempo_rescale": {
+   "kind": "FUNC",
+   "size": 164
+  },
   "text_fit": {
    "kind": "FUNC",
    "size": 120
@@ -13158,11 +13162,5 @@
    "kind": "FUNC",
    "size": 12
   }
- },
- "xip": {
-  "accepted_below_ideal": "v3.6.19 fase 2/3 P0: la captura PART conserva contexto ISR (INISR), rete/retx, SFC_CON crudo y centinela STKT, con espera acotada del SFC; .ram_text 3676 -> 3732 (+56: fm1_fault_c 238 -> 294), .boot_blob 2668 -> 2724 (+56, su copia empaquetada), fm1_fault_tail +6 y .text 578500 -> 578516 (+16); imagen 581 412 B, 2 894 libres (590 sobre el piso 2 304); la banda ideal de 4 096 ya estaba corta antes de este cambio",
-  "free": 2894,
-  "ideal": 4096,
-  "under_ideal": 1202
  }
 }
