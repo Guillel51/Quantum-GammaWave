@@ -85,8 +85,12 @@ no se aplica clamp al PC ni se sustituye ningún retorno.
   `[_rt_start, _hot_end - 1]`; durante el arranque de core 1 la ventana PC se abre con `fm1_guard_pc_open()` **antes**
   de soltar core 1 y se vuelve a cerrar con `fm1_guard_enable(FM1_GUARD_PC)` después del handshake (`fm1_mc_start`,
   `fm1_multicore.h`); límites de escritura de las bandas de pila y del top de RAM como estaban. Sin cambios.
-  `tests/crash_v3617_symbols_test.py` sigue comprobando los símbolos contra el ELF de v3.6.17.
-- **Memoria** (§4): no hay evidencia nueva que conecte DRUM-X, voces, FX, proyectos o DMA con esta excepción; los
+  `tests/crash_v3617_symbols_test.py` comprueba contra el ELF de v3.6.17 las dos ventanas PC: XIP `[0x02000120, _etext)`
+  (contiene el código XIP del informe) y RAM `[_rt_start, _hot_end - 1]` (contiene el bloque de fallo y el código de
+  core 1, con `_rt_end == _c1t_start` y `_c1t_end == _hot_end`), que la ventana RAM no pisa XIP ni la pila de
+  supervisor, y que `fm1_guard_pc_open()` (los dos límites a 0..0xFFFFFFFF) corre antes de soltar core 1 y
+  `fm1_guard_enable(FM1_GUARD_PC)` después del handshake y antes del selftest (`fm1_multicore.h`).
+- **Memoria** (§9): no hay evidencia nueva que conecte DRUM-X, voces, FX, proyectos o DMA con esta excepción; los
   tests de esas áreas no cambian. Riesgo abierto y declarado, no cerrado.
 
 ## 5. Tests y resultados
@@ -185,3 +189,29 @@ simplificó y qué falta antes de cerrar.
    `PART`, y que el primer registro `PART`/`FULL` nuevo trae `STKT`, `INISR`, `rete/retx` y `SFC_CON` crudo.
 3. La causa raíz del fetch rechazado de v3.6.17 sigue sin demostrar (H1/H2, §3). Nada de esta fase la afirma.
 4. Riesgos abiertos 5 y 6 de arriba (cota de tiempo de la espera, `INISR` sin mostrar en página/consola).
+
+## 9. Rutas de memoria: revisión con tests existentes (2026-12-30)
+
+Pedido: revisar con tests existentes las rutas de memoria de DRUM-X, voces, FX, proyectos y DMA **sin asumir** que
+causan la excepción de v3.6.17. Todos los resultados de esta tabla son **[HOST]**: compilan y corren en este PC con
+clang y el código fuente; ninguno lee la unidad. Ninguno cambia esos subsistemas y ninguno demuestra la causa de la
+excepción: miran límites de buffers, presupuestos de voces/pool, ventanas de memoria y comportamiento bajo
+simulación, que es lo que ya cubrían.
+
+| área | test existente | resultado [HOST] |
+|---|---|---|
+| DRUM-X | `tests/drumx_test.c` | verde (`drumx: all checks ok`) |
+| voces | `poly_voices_test`, `poly_stress_test`, `poly_five_test`, `voice_steal_test`, `voice_defer_test` | verdes |
+| voces/FX/memoria bajo churn | `tests/churn_test.c 150` con ASan+UBSan | verde (150 iteraciones, 65 cambios de motor) |
+| FX | `dly_echo_test`, `reverb_test`, `fx_meter_test` | verdes |
+| proyectos | `project_test`, `backup_test`, `proj_cache_sim_test` | verdes |
+| DMA / bloque de audio | `audio_test` (DMA simulado), `audio_sup_test` (DMA congelado, 55 628 checks) | verdes |
+| ventanas de memoria/proyecto en render | `render_flash_test.py` | verde (ni el render ni `ui_leds` alcanzan flash ni `proj_scratch`) |
+| mapa y layout de memoria | `memory_layout_test.py`, `memmap_test.py` | verdes (`memmap: 38 checks`) |
+| espera y ventanas de flash / ISR | `flash_wait_bound_test.py`, `flash_marks_test.py`, `isr_flash_test.py` | verdes |
+| mapa de memoria desde el ELF | `memory_map_test.py` | **salteado en este host** (pide el `objdump` del toolchain JieLi, `JIELI_TOOLCHAIN`); en CI (`host tests` de `14626f48`) corrió verde |
+
+Lectura: estas pruebas dicen que, en el host, los buffers y contadores de esas rutas respetan sus límites y que el
+camino de render no toca flash ni el scratch de proyectos. No dicen que DRUM-X, voces, FX, proyectos o DMA no
+puedan participar en la excepción de v3.6.17: no hay registro de la unidad que los relacione (el `PART` no trae
+stage, page ni gx de ese incidente) ni medición física en la unidad. La causa raíz sigue abierta (H1/H2, §3).

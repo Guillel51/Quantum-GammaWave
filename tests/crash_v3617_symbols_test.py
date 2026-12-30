@@ -11,6 +11,9 @@ comes from. Checks the claims of docs/FORENSICS_CPU_EXCEPTION_V3.6.17.md:
   fm1_ticks is a leaf: loads r0 and returns with rts, never writes rets
   isr_alnk0 saves/restores {psr, rets, reti} around the call to fm1_alnk0_irq
   usp 0x01C799DC is in the user stack; fm1_fault_c lives in the RAM fault block
+  fm1_guard_enable's PC windows: XIP [0x02000120, _etext) and RAM [_rt_start, _hot_end - 1], which hold the image's
+  XIP code, the fault block and core 1's code; core 1 starts with both windows open (fm1_guard_pc_open) and the guard
+  re-arms FM1_GUARD_PC after the handshake
 No ELF needed at run time: the symbols and the excerpts are the artifact. A truncated symbol, a moved offset or a
 changed instruction byte fails here instead of silently re-labelling a photo.
 """
@@ -106,6 +109,29 @@ check("usp 0x01C799DC is inside [_ustack_lo, _ustack_top]",
       a("_ustack_lo") <= 0x01C799DC <= a("_ustack_top"))
 check("fm1_fault_c lives inside the RAM fault block [_rf_start, _rf_end)",
       a("_rf_start") <= a("fm1_fault_c") < a("fm1_fault_c") + SYMS["fm1_fault_c"]["size"] <= a("_rf_end"))
+
+# fm1_guard_enable's PC windows, and how core 1 is started (firmware/hal/fm1_guard.h, fm1_multicore.h)
+GUARD = (ROOT / "firmware" / "hal" / "fm1_guard.h").read_text(encoding="utf-8", errors="replace")
+MC = (ROOT / "firmware" / "hal" / "fm1_multicore.h").read_text(encoding="utf-8", errors="replace")
+xlo, xhi = 0x02000120, a("_etext")
+rlo, rhi = a("_rt_start"), a("_hot_end") - 1
+check("guard XIP window is [0x02000120, _etext) and holds the image's XIP code, not only the PC",
+      "FM1_PC_LIMIT0_L = 0x02000120u;" in GUARD and
+      "FM1_PC_LIMIT0_H = (uint32_t)(uintptr_t)_etext;" in GUARD and
+      xlo <= norm < xhi and a("_ecode") < xhi and
+      all(xlo <= a(k) < xhi for k in ("graph_slicer", "fm1_alnk0_irq", "isr_alnk0", "fm1_fault_tail")))
+check("guard RAM window is [_rt_start, _hot_end - 1]: the fault block and core 1's code are inside it",
+      "FM1_PC_LIMIT1_L = re > rs ? rs : 0x02000120u;" in GUARD and
+      "FM1_PC_LIMIT1_H = re > rs ? re - 1u : (uint32_t)(uintptr_t)_etext;" in GUARD and
+      rlo == a("_rf_start") and 0x01C00000 <= rlo <= rhi < 0x02000000 and rhi < a("_sstack_lo") and
+      a("_rf_end") - 1 <= rhi and rlo <= a("fm1_c1_main") and
+      a("fm1_c1_main") + SYMS["fm1_c1_main"]["size"] - 1 <= rhi and
+      a("_rt_start") < a("_rt_end") == a("_c1t_start") and a("_c1t_end") == a("_hot_start") == a("_hot_end"))
+check("core 1 starts with both PC limits open (0..0xFFFFFFFF) and FM1_GUARD_PC re-arms right after the handshake",
+      all(s in GUARD for s in ("FM1_PC_LIMIT0_L = 0u;", "FM1_PC_LIMIT0_H = 0xFFFFFFFFu;",
+                               "FM1_PC_LIMIT1_L = 0u;", "FM1_PC_LIMIT1_H = 0xFFFFFFFFu;")) and
+      0 <= MC.index("fm1_guard_pc_open();") < MC.index("FM1_C1_CON |= 8u;") <
+      MC.index("fm1_guard_enable(FM1_GUARD_PC);") < MC.index("fm1_mc_selftest()"))
 
 if bad:
     print("v3.6.17 symbols test FAILED (%d)" % bad)
