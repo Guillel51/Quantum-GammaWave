@@ -165,6 +165,11 @@ HOST x86-64, clang 23, fuentes de este árbol (corridas el 2026-12-30):
 | `multitrack_out_test` | `-DNPART=6` | ok en la suite de CI (seis partes en seis motores, sin nota colgada) |
 | `target build npart=6` | CI | **falla en enlace** por XIP (`52747006491`, −2 050 B) |
 
+`[CI]` run `52751018465` (push de `92000cd9`): `host tests` **success** con estas pruebas en la suite
+(`MIX SUM ... -DNPART=6`, `SIX PARTS READY` con F y G, `PROJECT FORMATS in a -DNPART=6 build`, `SIX PARTS
+COST`, `six parts: quarantined`, golden 0 cambiados); `target build` `52751018537`, `release package`
+`52751018759` y `coherence` `52751018558` verdes.
+
 No medido o no ejecutado: peor bloque de CPU en AC791N, underruns, soak de seis en la unidad, pilas
 en ejecución, barrido de píxeles de la UI de seis, WASM/paquete de seis, `target_budget.py` de seis
 (no hay ELF de seis que enlace), ni nada físico (`[NO MEDIDO]`).
