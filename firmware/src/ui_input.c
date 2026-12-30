@@ -664,9 +664,9 @@ static void lock_keys(void)
     for (i = 0; gone && i < NSTEP; i++)
         if ((gone >> i) & 1u) {
             if ((ui.plk_acc >> i) & 1u)
-                grid_acc(&trk[ui.plk_trk % NTRK], i, ui.plk_lane, 0);
+                grid_acc(&trk[ui.plk_trk], i, ui.plk_lane, 0);
             else
-                grid_hit(&trk[ui.plk_trk % NTRK], i, ui.plk_lane, 0);
+                grid_hit(&trk[ui.plk_trk], i, ui.plk_lane, 0);
         }
     ui.plk_rm &= ~gone;
 }
@@ -975,7 +975,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (pg->graph == GR_FUGUE) {                        /* (0.6.52) HEAD, RATE, DIR, INTERVAL */
-        fg_set_t *f = &fg_set[song.sel % NTRK][fg_ui % FG_HEADS];
+        fg_set_t *f = &fg_set[song.sel][fg_ui % FG_HEADS];
         int32_t d = steps > 0 ? 1 : -1;
         if (slot == 0u) fg_ui = (uint8_t)clamp((int32_t)fg_ui + d, 0, FG_HEADS - 1);
         else if (slot == 1u) f->rate = (uint8_t)clamp((int32_t)f->rate + d, 0, FG_NRATE - 1);
@@ -1488,7 +1488,7 @@ static void seq_entry(uint32_t pressed)
 {
     track_t *t = TSEL;
     step_t *st = &t->step[ui.cursor];
-    uint32_t k, ti = song.sel % NTRK;
+    uint32_t k, ti = song.sel;
     for (k = 0; k < 27u; k++) {
         uint32_t note, c, nc;
         uint8_t cn[KB_CH];
@@ -2043,9 +2043,9 @@ static __attribute__((noinline)) void confirm_yes(void)
                                                  * screen's settings, the screen stays (OCT+ again: another) */
         if (idle) { gen_press(); ui.confirm = CF_DICE_ALL; }
     } else if (kind == CF_LOAD_PAT) {
-        pat_load_ui(&trk[ui.confirm_trk % NTRK], pat_pick());
+        pat_load_ui(&trk[ui.confirm_trk], pat_pick());
     } else if (kind == CF_CLEAR_MOTION) {
-        track_t *t = &trk[ui.confirm_trk % NTRK];
+        track_t *t = &trk[ui.confirm_trk];
         if (idle) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
     } else if (kind == CF_DEL_ROW) {
         uint32_t r = ui.confirm_trk;
@@ -2118,7 +2118,7 @@ static __attribute__((noinline)) void confirm_yes(void)
             else ui_message("SOUND RECALLED");
         }
     } else {
-        track_t *t = &trk[ui.confirm_trk % NTRK];
+        track_t *t = &trk[ui.confirm_trk];
         load_begin(t, LOAD_PAT);
         track_defaults_steps(t);
         load_end(t);
@@ -2130,7 +2130,7 @@ static __attribute__((noinline)) void confirm_yes(void)
         } else {
             {   /* (0.6.28) which track: the others play on (SEQ + REC clears them all) */
                 char cb[16] = "T1 CLEARED";
-                cb[1] = (char)('1' + ui.confirm_trk % NTRK);
+                cb[1] = (char)('1' + ui.confirm_trk);
                 ui_say(cb, "");
                 str_cpy(ui.msg2, "SEQ+REC: ALL TRACKS", sizeof ui.msg2);
             }
