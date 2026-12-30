@@ -1033,6 +1033,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -ffp-contract=off -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/drum_bench" tests/drum_bench.c -lm  # (FASE 5/10) DRUM per block: built, not run
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/tempo_test" tests/tempo_test.c -lm
     run "tempo: the cached beat, div_samples and div_by_n equal the divisions they replaced" "$OUT/tempo_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/tempo_live_test" tests/tempo_live_test.c -lm
+    run "TEMPO live: BPM changes mid-step keep the step, gate and ARP phase (same rescale as external clock)" "$OUT/tempo_live_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/preset_audit_test" tests/preset_audit_test.c -lm
     run "PRESETS: all of them loaded and rendered (structure, silence, level, duplicates, DC)" "$OUT/preset_audit_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/param_sweep_test" tests/param_sweep_test.c -lm

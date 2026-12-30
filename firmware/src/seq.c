@@ -730,6 +730,7 @@ static __attribute__((noinline)) uint32_t arp_pick(track_t *t, uint32_t *list, u
 static volatile uint8_t fx_lock_on;              /* (0.6.44) ui_layer.c: the FX layer locked open, no other layer armed:
                                                  * the keys are its effects without FX held */
 static volatile uint32_t beat_pos, beat_n;      /* samples into the beat, the beat of the bar (0..3) */
+static uint32_t beat_prev;                      /* (FASE 8) the beat length the last block ran at (internal clock) */
 static volatile uint32_t bar_n;                 /* (0.6.43) the bars since PLAY (MUTATE: project.c mutate_poll) */
 
 /* the metronome (click.c) and the count-in (1.1, Discussion #131). The click follows the song tempo's quarter notes
@@ -2198,6 +2199,45 @@ static uint8_t midi_route;                 /* the G_ROUTE events_block last saw 
 static track_t *midi_track(uint32_t ch) { return ch < NPART && !song.g[G_ROUTE] ? &trk[ch] : TSEL; }
 
 #include "midi_control.c"
+/* (FASE 8) LIVE TEMPO CHANGE: keep the phase of everything that counts samples at the beat's
+ * rate (the external clock already did this in midi_clock_pulse; the internal BPM knob did not,
+ * so a tempo halved mid-step stretched that step's remainder and one doubled skipped into the
+ * next step with the old position, and the arpeggiator waited the old remainder). ratio = new/old
+ * in Q12; only positions that are running are scaled (the not-started 0x7FFFFFFF and the
+ * stopped metronome are left alone). */
+/* one product fits 32 bits: the largest position is a slow step (66 150 samples at BPM 40)
+ * and the largest ratio (240/40 in Q12) is 24 576; 66 150 x 24 576 < 2^32. */
+static uint32_t tscale(uint32_t v, uint32_t ratio) { return (v * ratio + 2048u) >> 12; }
+static __attribute__((noinline)) void tempo_rescale(uint32_t old_beat, uint32_t new_beat)
+{
+    uint32_t i, ratio;
+    if (!old_beat || !new_beat || old_beat == new_beat)
+        return;
+    ratio = (new_beat << 12) / old_beat;            /* new_beat <= 66 150: the shift fits 32 bits */
+    for (i = 0; i < NTRK; i++) {
+        track_t *t = &trk[i];
+        if (t->seq_pos < (uint32_t)FS * 2u)
+            t->seq_pos = tscale(t->seq_pos, ratio);
+        if (t->seq_off)
+            t->seq_off = tscale(t->seq_off, ratio);
+        if (t->ext)
+            t->ext = (uint16_t)tscale(t->ext, ratio);
+        if (t->arp_pos && t->arp_pos < 0xFFFFFFFu)
+            t->arp_pos = tscale(t->arp_pos, ratio);
+        if (t->arp_off)
+            t->arp_off = tscale(t->arp_off, ratio);
+        if (rdq[i].slen) {                          /* a held recorded note: its place and step length were then */
+            int32_t off = (int32_t)rdq[i].off;
+            uint32_t m = tscale(off < 0 ? (uint32_t)-off : (uint32_t)off, ratio);
+            rdq[i].off = off < 0 ? (uint32_t)-m : m;
+            rdq[i].slen = tscale(rdq[i].slen, ratio);
+        }
+    }
+    if (beat_pos < old_beat)
+        beat_pos = tscale(beat_pos, ratio);
+    if (clk_pos < (uint32_t)FS * 2u)
+        clk_pos = tscale(clk_pos, ratio);
+}
 #include "midi_clock.c"
 
 /* the count-in: its first beat now (accented) */
@@ -2317,6 +2357,14 @@ static __attribute__((noinline)) void events_block(uint32_t n)
         memset(&midi_clock, 0, sizeof midi_clock);
         midi_clock.mode = (uint8_t)clock_mode;
         midi_beat_samples = 0;
+    }
+    if (clock_mode)
+        beat_prev = 0;                              /* the MIDI clock pulse rescales its own tempo changes */
+    else {                                          /* (FASE 8) the internal BPM moved while playing: keep the phase */
+        uint32_t nb = beat_samples();
+        if (song.playing && beat_prev && nb != beat_prev)
+            tempo_rescale(beat_prev, nb);
+        beat_prev = nb;
     }
     mo_block(n);                                    /* (0.6.72) MIDI OUT: its setting, the clock */
     if (cin_left && !clock_mode)
