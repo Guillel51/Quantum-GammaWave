@@ -16,6 +16,9 @@ Artefactos del informe `docs/FORENSICS_CPU_EXCEPTION_V3.6.17.md`. Solo lectura: 
 | `felucca.elf`, `felucca.map`, `manifest.json` | ELF/MAP/manifiesto exactos de v3.6.17 (artefacto de CI `ac791n-c5312882...`, run 52602937379) |
 | `SHA256SUMS.txt` | hashes de todo lo anterior y del `.bin`/`.fwsc` de la release |
 
+Los cuatro extractos de desensamblado, `symbols.txt` y `elf_symbols.json` salen de
+`python3 tools/forensics_v3617.py --elf felucca.elf --dis felucca.dis` (mismos bytes que aqui, LF).
+
 Identidad: tag `v3.6.17` -> commit `2c10bfb74a86ade5d3b0bdcff6e50fb0e4bf179b`; fuentes `c531288292fa7cd7bdcf2a6dbd17f33436aee76f`;
 ELF SHA-256 `0a8bca3e5ca8fa80544953b6ce0b361432e5117948e1c4a542fc2dea4024fe11`;
 `.bin` `ae12bc1d76da47a58bece57cfaee11fae155ab1ab8e5b6eb208690bd66ebbc10` (581 168 B);

@@ -405,6 +405,9 @@ No se cierra con "es la ISR" ni con una lista de sospechosos. **Causa raíz no d
   y los extractos de desensamblado: `graph_slicer+0x128` con `04 8a goto 0x02071326`, `fm1_alnk0_irq+0x18`,
   `call fm1_ticks` en `+0x14`, `fm1_ticks` hoja con `rts`, `isr_alnk0` simétrico con `rti`, ventana del guard, `usp`
   dentro de `[_ustack_lo, _ustack_top]`, centinela y `PV`.
+- `tools/forensics_v3617.py --elf felucca.elf --dis felucca.dis` regenera los cuatro extractos de desensamblado,
+  `symbols.txt` y `elf_symbols.json` byte a byte (el script que se usó en la fase vivía en un temporal y se
+  incorporó al repositorio).
 - Los dos quedan en `tests/run_tests.sh`. Resultado de esta fase: ambos **verdes** en este equipo (`[HOST]`).
   No se corrió la suite completa (no es necesario para este cambio: solo docs/tests/artefactos; no se tocó firmware).
 
@@ -417,4 +420,5 @@ No se cierra con "es la ISR" ni con una lista de sospechosos. **Causa raíz no d
   `disasm_pc_02071310.txt`, `disasm_rets_0201407a.txt`, `disasm_isr_alnk0_wrapper.txt`, `disasm_fm1_ticks.txt`,
   `symbols.txt`, `elf_symbols.json`, `felucca.elf`, `felucca.map`, `manifest.json`, `SHA256SUMS.txt`.
 - `tests/crash_v3617_forensics_test.c`, `tests/crash_v3617_symbols_test.py`, líneas nuevas en `tests/run_tests.sh`.
-- Sin cambios en `firmware/`, `tools/`, bootloader ni particiones.
+- `tools/forensics_v3617.py`: extracción reproducible de los artefactos derivados (sin cambios en `firmware/`,
+  bootloader ni particiones).
