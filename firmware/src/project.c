@@ -787,16 +787,9 @@ static int proj_fg_used(const project_t *q)            /* (0.6.52) a FUGUE head 
     return 0;
 }
 /* (FASE 12/12 2026-12-29) THE MASTER EQ AND M-WIDTH, WHICH WERE NEVER STORED: loading any project put them back at
- * their defaults (the EQ off, M-WIDE 64). 1 = any of the five is not its default (the block 'E' 'M' is written);
- * one copy of the test for the packed size and for the writer. */
-static int proj_em_used(const project_t *q)
-{
-    uint32_t i;
-    for (i = G_EQMODE; i <= G_MWIDTH; i++)
-        if (q->g[i] != GP[i].def)
-            return 1;
-    return 0;
-}
+ * their defaults (the EQ off, M-WIDE 64). A block 'E' 'M' is written only when any of the five is not its default;
+ * these are the GP defaults of G_EQMODE..G_MWIDTH (params.c), read by the packed size and the writer. */
+static const int16_t proj_em_def[5] = { 0, 64, 0, 64, 64 };
 static uint32_t proj_packed_size(const project_t *q)
 {
     uint32_t n = 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
@@ -815,7 +808,7 @@ static uint32_t proj_packed_size(const project_t *q)
     for (t = 0; t < NTRK; t++)                          /* (FASE 8) the matrix's slots 5..8, when one is set */
         for (i = 0; i < 4u; i++)
             if (q->t[t].mx[i][0] || q->t[t].mx[i][1] || q->t[t].mx[i][2]) { n += 2u + 12u * NTRK; t = NTRK; break; }
-    if (proj_em_used(q))                                /* (FASE 12/12) the master EQ and M-WIDTH, when not their defaults */
+    if (memcmp(q->g + G_EQMODE, proj_em_def, sizeof proj_em_def))   /* (FASE 12/12) the master EQ and M-WIDTH, when not their defaults */
         n += 7u;
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine < NENGINES ? q->t[t].engine : 0u;
@@ -956,7 +949,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
                 }
         }
     }
-    if (proj_em_used(q)) {                              /* (FASE 12/12) 'E' 'M': biased bytes, AFTER the matrix so a
+    if (memcmp(q->g + G_EQMODE, proj_em_def, sizeof proj_em_def)) {   /* (FASE 12/12) 'E' 'M': biased bytes, AFTER the matrix so a
                                                          * firmware before it still reads the matrix; skipped at defaults */
         b[pos++] = 'E'; b[pos++] = 'M';
         for (i = G_EQMODE; i <= G_MWIDTH; i++)
