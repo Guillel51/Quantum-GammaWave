@@ -29,11 +29,11 @@ Lo que **no** se hace: desactivar guards, ampliar ventanas, tocar prioridades de
 | archivo | cambio |
 |---|---|
 | `firmware/hal/fm1_crash.h` | `#define FM1_CR_INISR 0x80u`; `fm1_crash_t` sin cambios (96 B, `_Static_assert` intacto). |
-| `firmware/hal/fm1_irq.h` | Bloque RAM: `INISR` desde `f[23]`; `etm[1] = f[17]`, `etm[2] = f[18]`; `icfg = FM1_SFC_CON_R`; espera acotada al bit 31; test y tail como antes. Tail: conserva `INISR` al reescribir `nested` (`fm1_cr_marks | (nested & INISR)`), porque los marks no lo llevan y una ISR no-audio (TIMER5) con `in_audio=0` no tenía palabra de contexto en `FULL`. |
+| `firmware/hal/fm1_irq.h` | Bloque RAM: `INISR` desde `f[23]`; `etm[1] = f[17]`, `etm[2] = f[18]`, `etm[3] = 0x53544B54` en **toda** captura (revisión: antes el centinela estaba dentro del test de `usp`, ver §8); `icfg = FM1_SFC_CON_R`; espera acotada al bit 31; test y tail como antes. Tail: conserva `INISR` al reescribir `nested` (`fm1_cr_marks | (nested & INISR)`), porque los marks no lo llevan y una ISR no-audio (TIMER5) con `in_audio=0` no tenía palabra de contexto en `FULL`. |
 | `firmware/src/crash_info.h` | `cr_in_isr(c)` (lector de `INISR` para la herramienta y los tests; sin uso en la página ⇒ 0 B en la imagen). |
-| `tools/fm1_crash.py` | `layout_warning` describe el `PART` como captura real del bloque RAM (y qué palabras son de este incidente: `etm[0]=*(usp)`, `etm[1]=rete`, `etm[2]=retx`, `etm[3]=STKT`, `icfg`=SFC crudo); `explain()` de un FAULT `PART` lo dice. Los tests de herramienta existentes siguen verdes. |
-| `tests/crash_part_ctx_test.c` | nuevo: decodificación del registro nuevo, contexto ISR/tarea por `ssp`, `rete/retx`, `SFC_CON` crudo, registro v3.6.17 viejo sin el bit, y **segundo fault en cada uno de los 19 puntos de captura** (el guard conserva el primero, nunca lee `FULL`, el flag `2ND` se ORa; un `FULL` sigue `FULL`). |
-| `tests/crash_part_ctx_source_test.py` | nuevo: contrato de orden en las fuentes (INISR antes del magic; `icfg` antes de la decisión; espera acotada; tail escribe `icfg` primero y `FULL` el último; la página no pinta campos del tail en `PART`). |
+| `tools/fm1_crash.py` | `layout_warning` describe el `PART` como captura real del bloque RAM (y qué palabras son de este incidente), y con el centinela `STKT` distingue un `PART` de v3.6.19+ (`etm[1]=rete`, `etm[2]=retx`, `etm[3]=STKT`, `etm[0]=*(usp)` si `usp` está en la pila de usuario, `icfg`=SFC crudo, contexto ISR/tarea por `INISR`) de un `PART` viejo o roto (sin `STKT`: palabras del run anterior). `explain()` de un FAULT `PART` dice el contexto. |
+| `tests/crash_part_ctx_test.c` | nuevo: decodificación del registro nuevo, contexto ISR/tarea por `ssp`, `rete/retx`, centinela en toda captura, `SFC_CON` crudo, registro v3.6.17 viejo sin el bit, la regla del tail (conserva `INISR`), y **segundo fault en cada uno de los 18 stores del bloque RAM** (el guard conserva el primero, nunca lee `FULL`, el flag `2ND` se ORa; un `FULL` sigue `FULL`). 11 checks. |
+| `tests/crash_part_ctx_source_test.py` | nuevo: contrato de orden en las fuentes (INISR antes del magic; `etm[1]/etm[2]`/centinela; `icfg` antes de la espera acotada y de la condición del tail; el bloque RAM no llama a nada más; la página no nombra `INISR`). 8 checks; las comprobaciones de la herramienta son de comportamiento en `tests/crash_tool_layout_test.py`. |
 | `tests/run_tests.sh` | entradas de los dos tests nuevos. |
 
 `fm1_fault_c` sigue siendo RAM pura hasta el tail: ningún call nuevo, ningún byte de `.bss`/`.data`/`.noinit` nuevo.
@@ -91,9 +91,10 @@ no se aplica clamp al PC ni se sustituye ningún retorno.
 
 ## 5. Tests y resultados
 
-- `crash_part_ctx` [HOST]: 16 checks, verdes (decodificación, `ssp`, `rete/retx`, `SFC_CON` crudo, registro antiguo,
-  segundo fault en 19 puntos de captura, `FULL` conservado).
-- `crash_part_ctx_source_test.py` [HOST]: 18 checks, verdes.
+- `crash_part_ctx` [HOST]: 11 checks, verdes (decodificación, `ssp`, `rete/retx`, centinela incondicional, `SFC_CON`
+  crudo, registro antiguo, tail conserva `INISR`, segundo fault en los 18 stores, `FULL` conservado).
+- `crash_part_ctx_source_test.py` [HOST]: 8 checks, verdes.
+- `crash_tool_layout_test.py` [HOST]: 4 checks nuevos de `PART` (con/sin `STKT`, con/sin `INISR`), verdes.
 - Sin regresiones [HOST]: `crash_report`, `crash_record`, `crash_part`, `crash_v3617`, `crash_boot_states`,
   `crash_trace`, `crash_copy`, `crash_reset`, `crash_stability_test.py`, `crash_tool_layout_test.py`,
   `crash_family_page_test.py`, `fm1_crash_tool_test.py`, `crash_v3617_symbols_test.py` (verdes) y la suite completa
@@ -120,8 +121,16 @@ Comparado con el build de `cd59f526` (run `52661801812`): [ELF AC791N], estátic
 El +56 B de RAMTEXT es `fm1_fault_c` (0xEE → 0x126): el registro `INISR` y los dos stores `rete/retx`, la
 instantánea `SFC_CON` y la espera acotada. Ningún campo de diagnóstico se eliminó; el formato sigue en 96 B.
 
-Estado CI de `b3d1b0f6`: `target build` verde, `emulator` verde, `coherence` verde, `release package` verde;
-`host tests` y la release se ven en el cierre de la fase.
+El ELF AC791N de `7e943f18` (mismo firmware que `b3d1b0f6` más el centinela incondicional, que no cambió tamaños) da
+las mismas cifras; el diff de símbolos contra la instantánea anterior es `.ram_text +56` (`fm1_fault_c` 238 → 294),
+`.boot_blob +56` (su copia empaquetada), `fm1_fault_tail +6` y `.text 578500 → 578516 (+16)`; imagen 581 412 B,
+2 894 libres (590 sobre el piso de 2 304, 1 202 bajo la banda ideal que ya estaba corta). `tests/xip_snapshot.json`
+se re-basó desde ese ELF con el motivo escrito (`accepted_below_ideal`): `host tests` de `a85d3608` estaba en rojo
+precisamente en `xip_gate` (`.ram_text grew +56 B`, `.text grew +16 B`) y por eso `release package` no publicó
+v3.6.19; la instantánea se había quedado en v3.6.18.
+
+Estado CI de `7e943f18`: `target build` verde. `host tests`, `release package`, tag y release v3.6.19 se cierran con
+el commit de la instantánea (ver §8).
 
 ## 7. Riesgos abiertos
 
@@ -129,7 +138,50 @@ Estado CI de `b3d1b0f6`: `target build` verde, `emulator` verde, `coherence` ver
    registro la nombre (contexto, `rete`/`retx`, `SFC_CON`).
 2. La espera acotada de 20 000 vueltas es una cota nueva del manejador ante un SFC atascado; si el SFC no se libera,
    el comportamiento es el anterior (PART + petición de reset).
-3. Los registros `PART` antiguos (v3.6.17/v3.6.18) no llevan `INISR`, ni `rete/retx` en `etm[1..2]`, ni `SFC_CON` en
-   `icfg`; la página los muestra sin marcarlos como actuales (`--` en campos del tail, `RAW` con su valor crudo), pero
-   `RE/RX` de un registro viejo son palabras del run anterior. La documentación lo dice.
+3. Los registros `PART` antiguos (v3.6.17/v3.6.18) no llevan `INISR`, ni `rete/retx` en `etm[1..2]`, ni centinela
+   `STKT`, ni `SFC_CON` en `icfg`. La página no se tocó (sigue mostrando esos campos tal cual); la herramienta los
+   reconoce por la ausencia de `STKT` y no los presenta como de este incidente. Un `PART` de v3.6.19+ siempre lleva
+   `STKT`; `etm[0]` solo es de este incidente si `usp` estaba dentro de la pila de usuario.
 4. Sin unidad FM-1: nada de esto está medido en el AC791N (clase [NO MEDIDO]); la validación física es la Fase 3.
+5. La espera acotada de 20 000 vueltas no tiene una cota de tiempo medida en el AC791N ([NO MEDIDO]): mantiene el
+   CPU con interrupciones enmascaradas mientras el SFC siga ocupado; el orden de magnitud esperable es de unos 0,1 a
+   1 ms, pero no se midió. Si core 1 sigue ejecutando desde XIP durante la excepción de core 0, su recarga de línea
+   puede volver a poner el bit 31 entre la espera y el test; en ese caso la captura queda `PART` con el SFC crudo
+   y el pedido de reset, como antes.
+6. Ni la página ni la consola muestran todavía el bit `INISR`: el contexto ISR/tarea de un `PART` solo lo dice
+   `tools/fm1_crash.py` (y el bit crudo `nested & 0x80`). La página tiene 12 B libres y no se tocó (§2.1).
+
+## 8. Revisión con ojos nuevos y cierre (2026-12-30)
+
+Revisión del cambio de esta fase sobre `7e943f18` (más el commit de la instantánea de XIP): qué se encontró, qué se
+simplificó y qué falta antes de cerrar.
+
+**Encontrado y corregido**
+
+- **El centinela `STKT` estaba dentro del test de `usp`.** Una captura con `usp` fuera de la pila de usuario no llevaba
+  `STKT` y sus `etm[1..3]` no se distinguían de la traza del run anterior. Ahora `etm[3] = 0x53544B54` se escribe en
+  toda captura del bloque RAM; solo la carga de `etm[0]` queda dentro del test. No cambió el tamaño del ELF.
+- **La herramienta no leía `INISR` ni distinguía un `PART` viejo.** `tools/fm1_crash.py` ahora usa `STKT` como marca
+  de build: con `STKT` dice contexto (ISR/tarea), `rete/retx` e `icfg` crudo; sin `STKT` avisa que es un `PART` de
+  un build anterior o roto y que `etm`/`icfg` son del run anterior. `cr_in_isr()` en `crash_info.h` sigue siendo solo
+  para tests (0 B en la imagen); la herramienta decodifica el bit en Python (`CR_INISR = 0x80`).
+- **`host tests` de `a85d3608` estaba en rojo** en `xip_gate` (`.ram_text +56 B`, `.text +16 B`): la fase subió
+  `.ram_text`/`.boot_blob`/`.text` y no re-basó `tests/xip_snapshot.json`, así que `release package` no publicó
+  v3.6.19. La instantánea se escribió desde el ELF AC791N de `7e943f18` con `tools/xip_audit.py --save` y el motivo
+  en `accepted_below_ideal`.
+- **Solapamientos en los tests nuevos:** `crash_part_ctx_source_test.py` tenía 18 checks, varios duplicados de
+  `crash_stability_test.py` (`FULL` último store, `" PART"` en la página, orden de la llamada al tail) o ya garantizados
+  por el compilador (`_Static_assert` de 96 B) o por el test C (`cr_in_isr`); las comprobaciones de texto de la
+  herramienta pasaron a ser de comportamiento (`crash_tool_layout_test.py`). Quedó en 8 checks. El test C tenía
+  checks tautológicos (`(int32_t)icfg < 0` tras igualdad, marcas en cero con `marks = 0`), duplicaba el primer check y
+  reimplementaba las constantes de las pilas a mano; quedó en 11 checks, con las ventanas de `app.ld` en macros
+  (su igualdad con `fm1_irq.h` la sostiene `crash_stability_test.py`) y con la regla del tail ejercitada.
+
+**Lo que falta antes de dar la fase por cerrada**
+
+1. CI de este commit: `host tests` verde (con la instantánea nueva), `release package` verde, tag `v3.6.19`,
+   GitHub Release publicado y `site_check.py`/`coherence_check.py` nombrando v3.6.19.
+2. Fase 3 en la unidad FM-1 ([NO MEDIDO]): confirmar que una excepción con SFC ocupado en un instante ya no queda
+   `PART`, y que el primer registro `PART`/`FULL` nuevo trae `STKT`, `INISR`, `rete/retx` y `SFC_CON` crudo.
+3. La causa raíz del fetch rechazado de v3.6.17 sigue sin demostrar (H1/H2, §3). Nada de esta fase la afirma.
+4. Riesgos abiertos 5 y 6 de arriba (cota de tiempo de la espera, `INISR` sin mostrar en página/consola).

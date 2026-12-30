@@ -1,6 +1,6 @@
 {
  "sections": {
-  ".boot_blob": 2668,
+  ".boot_blob": 2724,
   ".bss": 87752,
   ".c1_stacks": 7188,
   ".c1_text": 172,
@@ -9,12 +9,12 @@
   ".lowbuf": 26840,
   ".noinit": 11812,
   ".pool": 308300,
-  ".ram_text": 3676,
+  ".ram_text": 3732,
   ".ramdata": 0,
   ".shstrtab": 126,
   ".strtab": 39724,
   ".symtab": 57200,
-  ".text": 578500,
+  ".text": 578516,
   "NULL": 0
  },
  "symbols": {
@@ -5136,7 +5136,7 @@
   },
   "fm1_cstart.BOOT_LZ4": {
    "kind": "OBJECT",
-   "size": 2668
+   "size": 2721
   },
   "fm1_dbg_gx": {
    "kind": "FUNC",
@@ -5172,11 +5172,11 @@
   },
   "fm1_fault_c": {
    "kind": "FUNC",
-   "size": 238
+   "size": 294
   },
   "fm1_fault_tail": {
    "kind": "FUNC",
-   "size": 382
+   "size": 388
   },
   "fm1_guard_enable": {
    "kind": "FUNC",
@@ -13160,9 +13160,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.6.18 fase 12/12: the master EQ and M-WIDTH travel with the project (own block 'E' 'M', 7 packed bytes when set); storage + ota 19 802 -> 19 952 (-16 B under the 19 968 cap), XIP 581 340 (2 966 free, 662 over the 2 304 floor); the 4 096 ideal band was already 862 short before this change",
-  "free": 3234,
+  "accepted_below_ideal": "v3.6.19 fase 2/3 P0: la captura PART conserva contexto ISR (INISR), rete/retx, SFC_CON crudo y centinela STKT, con espera acotada del SFC; .ram_text 3676 -> 3732 (+56: fm1_fault_c 238 -> 294), .boot_blob 2668 -> 2724 (+56, su copia empaquetada), fm1_fault_tail +6 y .text 578500 -> 578516 (+16); imagen 581 412 B, 2 894 libres (590 sobre el piso 2 304); la banda ideal de 4 096 ya estaba corta antes de este cambio",
+  "free": 2894,
   "ideal": 4096,
-  "under_ideal": 862
+  "under_ideal": 1202
  }
 }
