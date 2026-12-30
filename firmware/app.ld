@@ -73,7 +73,16 @@ MEMORY
      * 3 984 + 1 024 = 5 008 B = 0x1390: the start is 0x01C76800 - 0x1390 = 0x01C75470. The end and the guard band at
      * 0x01C76800 do not move, the floor stays 1 024, and `reach` is 9 172 B against 8 192. The window is sized from the
      * code the block really has, which is the only way this arithmetic can be checked from the map. */
-    RAMTEXT (rwx): ORIGIN = 0x01C75470, LENGTH = 0x1390   /* (v3.5.7) up 32 B and 32 B off the length, so the window
+    RAMTEXT (rwx): ORIGIN = 0x01C75490, LENGTH = 0x1370   /* (FASE 6/8 2026-12-30) up 32 B, length down the same 32:
+                                                           * GLOB > LENGTH (G_GLEN) left .text 198 B larger and the
+                                                           * reach at 8 020 of 8 192 on the AC791N FF of 01420172;
+                                                           * after glen_sync in project.c (not inlined) and the
+                                                           * redundant % NTRK cuts the target of 59951e5b measured
+                                                           * reach 8 212 with RAM code 3 904 B. Moving the start
+                                                           * 32 B splits the 100 B of total margin: reach 8 244
+                                                           * (+52 over its floor) and RAM code headroom 1 072
+                                                           * (+48 over its 1 024 floor). End and guard band stay at
+                                                           * 0x01C76800. */   /* (v3.5.7) up 32 B and 32 B off the length, so the window
                                                            * ends where it ended (0x01C76800) and `reach` gains the
                                                            * 32 B: the target build of 9a224d4e measured 8 176 of
                                                            * 8 192, 16 B short, with .ram_text at 3 484 of 5 788,
