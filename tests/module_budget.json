@@ -81,6 +81,14 @@
   "why": "the stream's stall detector lives in TIMER5's millisecond account (main.c, `core + unattributed`): one compare against the saved half count, one read of ALNK0's enable bit and the reset request. It is the detector the master document names as missing (DMA active but not advancing), and it buys the hang record for that family."
  },
  "_raised_2026_12_28": "FASE 1/6 (2026-12-28): the ten caps re-based on ONE measurement, not raised to turn a red green. tools/budget.py could not see `static __attribute__((noinline)) <type> <name>(` definitions -- a loose match consumed them -- so 121 of 1 586 functions, 13 268 B of seq.c, drumx_voice.c, eng_lofi.c, ui_graph.c, ui_being.c and others, were charged to 'core + unattributed', and only that module could ever fail. Three passes fix it (DEF_LINE, DEF_LINE_NL and one anchored search per leftover name); the XIP bytes did not move (image 580 964, free 3 342, floor 2 304). True owners on the ELF of 9c6f08ed: ui 133 236, graph 120 058, graph + sequencer 71 564, core + unattributed 47 334, engines 30 580, fx + slicer 26 744, storage + ota 19 802, voice + mod 17 462, usb + midi 4 160, libc 330. Each cap is that number rounded up to the next 256 B, so a module's ceiling is at most 255 B above what it spends today, and the seven that were silently over are visible in the gate from now on.",
+ "_raised_2026_12_30": {
+  "by_module": {
+   "storage + ota": "19968 -> 20224"
+  },
+  "measurement": "AC791N ELF of 44c6490f (target run 52792066828): storage + ota 19 952 -> 19 988 B (+36: proj_pack +4, proj_import +18, project_capture +36, project_restore_runtime +8, proj_hash -16, proj_motion_purge -18, proj_drums_to_part +4) against its 19 968 B cap; the 20 B over are the own-length capture and the header byte's clamp. Cap to the next 256 B: 20 224, 236 B of headroom. XIP 581 760 of 584 306 (2 546 free, floor 2 304); LOWBUF 26 844 (4 B, declared in target.yml) and RAM 88 680 (32 B, declared) unchanged by the cap. No floor, reserve or baseline moved.",
+  "when": "2026-12-30, the build of v3.6.22 (FASE 6/8, GLOB > LENGTH)",
+  "why": "GLOB > LENGTH adds G_GLEN: a header byte (b[65], no record growth), its clamp on import, its write on pack, the capture of each pattern's own length while linked (glen_own) and the reload reset (glen_last). The feature fits the XIP window with 2 546 B free (floor 2 304) and all other modules under their caps; storage + ota had 16 B of headroom and the measured cost is 36 B, so its cap is re-based by the measured amount, not weakened beyond the next 256 B round."
+ },
  "xip_code": {
   "core + unattributed": 47360,
   "engines": 30720,
@@ -88,7 +96,7 @@
   "graph (the pages)": 120064,
   "graph + sequencer": 71680,
   "libc": 512,
-  "storage + ota": 19968,
+  "storage + ota": 20224,
   "ui (the rest)": 133376,
   "usb + midi": 4352,
   "voice + mod": 17664

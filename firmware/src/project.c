@@ -1545,18 +1545,15 @@ static void project_capture(project_t *p)
     p->phys = PROJ_PHYS;
     p->chain = chain_config;
     for (i = 0; i < NTRK; i++) {
-        for (uint32_t j = 0; j < P_COUNT; j++) {
-            int16_t v = motion_base_value(&trk[i], j);
-            if (j == P_SLEN && song.g[G_GLEN] > 0)       /* (FASE 6/8) keep each pattern's own length while linked */
-                v = (int16_t)glen_own[i];
-            p->t[i].p[j] = v;
-        }
+        for (uint32_t j = 0; j < P_COUNT; j++) p->t[i].p[j] = motion_base_value(&trk[i], j);
         p->t[i].engine = trk[i].eng_req;
         p->t[i].preset = trk[i].preset;
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
         memcpy(p->t[i].mx, trk[i].mx, sizeof trk[i].mx);
         fm6_pack(fm6_patch[i], p->fm6[i]);
     }
+    if (song.g[G_GLEN] > 0)                             /* (FASE 6/8) keep each pattern's own length while linked */
+        for (i = 0; i < NTRK; i++) p->t[i].p[P_SLEN] = (int16_t)glen_own[i];
     p->motion = motion;
     memcpy(p->dx, dx_kit, sizeof p->dx);
     p->dx_mute = dx_mute;
