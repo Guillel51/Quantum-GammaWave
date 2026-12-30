@@ -136,14 +136,23 @@ Estado por commit:
 | Commit | coherence | emulator | host tests | target build | release package |
 |---|---|---|---|---|---|
 | `2794fa89` | verde | verde | rojo (`irq_pairs` ancla) | rojo (`storage + ota` 20 002 > 19 968) | rojo (arrastre) |
-| `241747a0` | verde | verde | verde al cerrar | rojo (`storage + ota` 19 984) | rojo (arrastre) |
+| `241747a0` | verde | verde | — | rojo (`storage + ota` 19 984) | — |
 | `cbe6e780` | verde | verde | — | rojo (`storage + ota` 19 974) | — |
-| `86a5b414` | verde | en curso | en curso | rojo solo por la línea base vieja (medido con el gate y `--write`: 0 fallos, `storage + ota` 19 952 ≤ 19 968) | — |
-| commit final (informe + baseline + `target.yml`) | lo confirma el CI de este commit | | | | |
+| `86a5b414` | verde | verde | cancelado (lo reemplaza el siguiente push) | rojo solo por la línea base vieja (gate con `--write`: 0 fallos, `storage + ota` 19 952 ≤ 19 968) | — |
+| `f93fc401` | verde | — | rojo (`six_parts_size_test`, fase 11: le pasaba binarios en vez de tablas) | **verde** | rojo (arrastre) |
+| `56d3ef35` | verde | — | **verde** | **verde** | **verde** |
+| `489764ea` (release, CI) | verde | — | — | — | — (tag and publish y pages, verdes) |
 
-La tabla por commit se escribe con los runs reales de cada uno (`ci-diag` incluido). El commit
-final no toca firmware: solo `docs/`, `tests/margin_baseline.json` y `.github/workflows/target.yml`.
-Si el `target build` del commit final falla por un gate de margen, **no se publica** y se corrige.
+`56d3ef35` es el último commit con firmware y el que produjo el release: `release package` commiteó
+el paquete y el sitio (`489764ea`), `tag and publish` creó el tag y la release, `pages` publicó y
+verificó el origen vivo, y `release v3.6.18` construye y atesta el binario. Comprobado aquí:
+`tools/coherence_check.py` → ok (v3.6.18: paquete, manifest, sitio, emulador, installer, SHA256SUMS);
+`tools/site_check.py` → ok; release `v3.6.18` publicada (no draft, no prerelease) con
+`felucca-v3.6.18.fwsc`, `felucca-v3.6.18.fwsc.manifest.json`, `build-manifest-v3.6.18.json`,
+`qg1-emulator-v3.6.18.zip` y `SHA256SUMS`. La emulación y el WASM van dentro de `release package`
+(de ahí que en `56d3ef35` no haya un run `emulator` aparte).
+
+Después del release solo se añadió este informe (sin cambio de firmware, sin bump).
 
 ## 7. Riesgos pendientes (sin disimulo)
 
