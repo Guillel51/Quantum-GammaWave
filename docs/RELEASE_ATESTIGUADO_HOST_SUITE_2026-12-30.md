@@ -129,5 +129,6 @@ anterior; `host tests` no lo detectó porque lo reescribía en el runner.
 | `release` falla desde v3.5.97 y estaba verde en v3.5.96, en `regression: golden renders, health, voices, CPU budget` | `[CI]` runs 52057212449, 52042467539, 52688776522 |
 | `getenv("GOLDEN_UPDATE") != 0` con el valor `"0"` activa la reescritura | `[STATIC]` `tests/regress.c:1570`, `c-cpp.yml` |
 | El fallo concreto es el golden y no CPU/salud/voces | `[CI]` indirecto (host tests: 0 fallos de CPU/salud/voces, 1 golden cambiado); el log del builder no muestra el detalle por el redireccionamiento a `/tmp/stage.log` |
-| Nombre del render y hash nuevo | pendiente de la reejecución con `golden=update` o de un log completo del builder |
-| Corrección aplicada y release atestiguado verde | **no aplicado** en este documento (propuesta) |
+| Nombre del render y hash nuevo | `[CI]` dispatch `golden=update` (run `52733750980`, artefacto `golden`): `preset/WTABLE/24_HOLD_GLASS` `85b9601ac54bb085` → `71218f16b65583ae` (1 de 329; salud, voces y CPU sin fallos) |
+| Corrección aplicada | `[STATIC]`/`[HOST]` commit `1854dd2d`: `env_on()` en `tests/regress.c`, `GOLDEN_UPDATE` vacío fuera de `golden=update` en `c-cpp.yml`; `tests/golden.txt` re-basado con el artefacto del runner Linux |
+| Release atestiguado verde con el arreglo | `[CI]` depende del siguiente tag; el `v3.6.20` ya estaba etiquetado con el árbol viejo y su run se canceló por rojo conocido |
