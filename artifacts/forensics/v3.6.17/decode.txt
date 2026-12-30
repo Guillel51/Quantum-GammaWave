@@ -1,0 +1,59 @@
+DECODIFICACION DE LA CAPTURA v3.6.17 — contrato de v3.6.17 (ELF ac791n-c5312882, run 52602937379)
+Clase: [SRC v3.6.17] + [ELF v3.6.17]. Nada de esto es una medida de la unidad en vivo; es la lectura de la foto.
+
+1) IDENTIDAD DEL REGISTRO
+   firma (magic)   valida (la pagina la dibujo el arranque con cr_boot_show: magic+count!=seen)
+   vec             f[19] == fm1_fatal_stubs+6 -> 0x00000001  CPU EXCEPTION (vector 1, stub fm1_fatal_stubs)
+   core            0  (lo escribe el bloque RAM, cnum & 1; fiable)
+   reset           0x01 POWER-ON (fm1_boot.p3_rst leido en el bloque RAM; fiable)
+   nested          0x00 en el registro (sin FULL, sin NESTED, sin USP/USP_SUP, sin marcas)
+                   -> la pagina dice "PART"; el arranque anade /IRQ (fm1_irq_depth=255) = "MASCARA" en la fila SP
+   count           bajo 8 bits = 0x02 (derivado del ID; el valor completo no se imprime)
+   uptime_ms       bajo 16 bits = 0x90DB = 37083 ms (derivado del ID)
+
+2) PC y RETS (contra el ELF exacto de v3.6.17)
+   pc crudo       0x02871310  (la pagina lo muestra normalizado y con XIP* = CR_PC_FLAG 0x00800000 puesto)
+   pc normalizado 0x02071310  = graph_slicer (0x020711e8, tam 0x412) + 0x128
+                   instruccion: 2071310: 04 8a   goto 20 <graph_slicer+0x13E : 2071326>
+                   dentro de .text [0x02000120, _etext 0x0208d438] y por tanto dentro de PC_LIMIT0
+                   (fm1_guard_enable(FM1_GUARD_PC): [0x02000120, _etext] y [_rt_start 0x01c75470, _hot_end-1 0x01c76377])
+                   frontera de instruccion, 2-byte alineada
+   rets           0x0201407A  = fm1_alnk0_irq (0x02014062, tam 0x226) + 0x18
+                   instruccion anterior: 2014076: bf ea 7e 6d  call -75012 <fm1_ticks : 2001b76>
+                   rets = 0x0201407A = 0x2014076 + 4 (retorno de ese call). Instruccion en RETS: 201407a: r7 = r0
+                   (fm1_ticks es hoja: 0x10804 -> [0x10804] -> rts; no cambia rets)
+                   fm1_alnk0_irq solo se entra por isr_alnk0 (0x0207331e), vector 11 (ALNK0), wrapper fm1_isr.S que
+                   guarda {psr, rets, reti} en la pila de supervisor y los restaura antes de rti.
+
+3) REGISTROS DE LA EXCEPCION (bloque RAM de fm1_fault_c, fiable)
+   emu            0x00000000  EMU_MSG: bit 3 (sp fuera de [_ustack_lo, _sstack_top]) = 0
+   dbg            0x00001000  DBG_MSG: solo bit 12 = PC limit de core 0 (FM1_DBG_C0). Ni write (13), ni bus (19-21), ni MMU (7)
+   sp (f[24])     no impreso; es la base del marco del handler (ssp cargado a _sstack_top)
+   usp (f[22])    0x01C799DC  dentro de [_ustack_lo 0x01C76900, _ustack_top 0x01C7A000] -> pila de tarea; EMU=0 coherente
+   psr (f[20])    no impreso; no se usa aqui
+   rete/retx      f[17], f[18]: el registro los guarda en el marco y NO los almacena en fm1_crash -> dato perdido
+
+4) TR (etm[0..3])
+   etm[0] 00000000 = *(uint32_t *)usp leido por el bloque RAM (usp dentro de la pila de tarea): la palabra en la
+                    cima de la pila de la tarea interrumpida es 0. NO es un retorno a grabar.
+   etm[3] 5354AB54 = centinela 0x53544B54 ("STKT") que escribe el bloque RAM; la transcripcion difiere en 0x6000.
+                    Su presencia prueba que fm1_fault_tail NO escribio la traza.
+   etm[1] E92B6792, etm[2] 8118E040: el bloque RAM no los toca y el tail no corrio -> restos del registro anterior
+                    (p.ej. un registro de WATCHDOG escribe loop_halves/halves en etm[1]/etm[2]). No son direcciones
+                    de esta imagen (fuera de XIP y de RAM).
+
+5) PV (pagina 2)
+   PV -1281943912 C5131BBC  = "PV " + fm1_cr_prev[0] (decimal CON SIGNO: af(..., CR_DEC)) + " " + fm1_cr_prev[1] (hex)
+   fm1_cr_prev[0] = 0xB3971698 (3 013 023 384 sin signo) = count del registro que piso el bloque ambiente/watchdog
+   fm1_cr_prev[1] = 0xC5131BBC = pc de ese registro anterior; fuera de XIP (0x02xxxxxx) y de RAM (0x01Cxxxxx) -> no es codigo
+   Escritor: main.c, bloque de reinicio ambiente/watchdog (fm1_cr_prev[0..2] antes del memset). En este ELF solo
+   sobreviven fm1_cr_prev.0 (0x01c7ee1c) y .1 (0x01c7ee20); fm1_cr_prev[2] se descarto por no tener lector.
+   PV no describe este incidente.
+
+6) CAMPOS DEL TAIL (NO fiables en una captura PART)
+   icfg  = (in_audio=1)<<31 | peak=0x62(98)<<24 | lost=0x4F(79)<<16 | wdt=0x00<<8 | c1=0x09<<4 | eng=11  = 0xE24F009B
+   stk_used 1008568733 = 0x3C1D899D
+   gx = 0x00043322 -> GR id 0x22 (34), H 51, L 2
+   stage -> "?" (no es 1,2,3,4,5,9,10); page -> "?" (fuera de la tabla PAGES)
+   Todos ellos los escribe SOLO fm1_fault_tail (XIP). El tail no corrio: etm[3] sigue siendo el centinela y FULL no esta.
+   Son de un registro anterior (la pagina los imprime porque el registro es PART, no porque sean de este incidente).

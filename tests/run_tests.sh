@@ -966,6 +966,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "core 1 stack: the paint, the first changed word and the bytes it means" "$OUT/c1_stack"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_part" tests/crash_part_test.c -lm
     run "crash record: the unit's PART capture of v3.6.0, and the marks a PART record can now carry" "$OUT/crash_part"
+    # (FASE 1/3 P0 2026-12-30) THE v3.6.17 CAPTURE: PC 02071310 XIP* / RETS 0201407A / PART. crash_info.h's contract over
+    # the photo's own words, and the addresses against the exact ELF's symbol table and committed disassembly.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_v3617" tests/crash_v3617_forensics_test.c -lm
+    run "crash record: the v3.6.17 PART capture (PC graph_slicer+0x128, RETS fm1_alnk0_irq+0x18, ID/PV decode)" "$OUT/crash_v3617"
+    run "crash record: v3.6.17's PC/RETS against its exact ELF symbols and disassembly" python3 tests/crash_v3617_symbols_test.py
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class" tests/diag_class_test.c -lm
     run "DIAG CLASS: AUDIO DEAD, LOOP SPIN, CORE 1 ONLY, CPU GONE, NOT DETERMINED and AFTER FAULT" \
         "$OUT/diag_class"

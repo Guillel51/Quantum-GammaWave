@@ -1,0 +1,9 @@
+# disasm_fm1_ticks.txt
+# fm1_ticks 0x02001b76 (hoja, 10 B): lee TIMER4 (0x10804) y vuelve con rts; no toca rets.
+# source: felucca.dis of tag v3.6.17 (commit 2c10bfb7), firmware c5312882, artifact ac791n-c5312882 (run 52602937379)
+# ELF SHA-256 0a8bca3e5ca8fa80544953b6ce0b361432e5117948e1c4a542fc2dea4024fe11
+
+fm1_ticks:
+ 2001b76:    c0 ff 04 08 01 00 	r0 = 67588 <firmware/src/felucca.c+0x10804 : 10804 >
+ 2001b7c:    00 60             	r0 = [r0+0] 
+ 2001b7e:    80 00             	rts

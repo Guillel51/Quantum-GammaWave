@@ -1,0 +1,13 @@
+# disasm_isr_alnk0_wrapper.txt
+# isr_alnk0 0x0207331e (wrapper asm, fm1_isr.S): guarda {psr, rets, reti} y {r3-r0}, llama a fm1_alnk0_irq y restaura; rti. Vector 11 (ALNK0) apunta aqui.
+# source: felucca.dis of tag v3.6.17 (commit 2c10bfb7), firmware c5312882, artifact ac791n-c5312882 (run 52602937379)
+# ELF SHA-256 0a8bca3e5ca8fa80544953b6ce0b361432e5117948e1c4a542fc2dea4024fe11
+
+isr_alnk0:
+ 207331e:    e9 04             	[--sp] = {psr, rets, reti}
+ 2073320:    60 04             	[--sp] = {r3-r0}
+ 2073322:    bd ea 9e 06       	call -389828 <fm1_alnk0_irq : 2014062 >
+ 2073326:    40 04             	{r3-r0} = [sp++]
+ 2073328:    a9 04             	{psr, rets, reti} = [sp++]
+ 207332a:    20 00             	csync
+ 207332c:    81 00             	rti
