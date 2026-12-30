@@ -892,7 +892,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     if (proj_packed_size(q) > PROJC_PFX_OFF) { proj_full = 1; return 0; }
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys;
-    b[65] = (uint8_t)clamp(q->g[G_GLEN], 0, NSTEP);     /* (FASE 6/8) the free header byte: GLOB > LENGTH LINK */
+    b[65] = (uint8_t)q->g[G_GLEN];                      /* (FASE 6/8) the free header byte: GLOB > LENGTH LINK */
     b[66] = P_COUNT; b[67] = NTRK;
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine, map, fm = (uint32_t)proj_fm_kept(q, t);
@@ -1105,7 +1105,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                       ? (int16_t)clamp((int32_t)b[PROJC_GX_OFF + 1u + i - G_NSTORE] - 64, GP[i].min, GP[i].max) : GP[i].def;
     }
     q->parts = b[63]; q->phys = b[64];
-    q->g[G_GLEN] = (int16_t)clamp((int32_t)b[65], GP[G_GLEN].min, GP[G_GLEN].max);   /* (FASE 6/8: 0 in older projects) */
+    q->g[G_GLEN] = b[65] > NSTEP ? NSTEP : (int16_t)b[65];   /* (FASE 6/8: 0 in older projects) */
     for (t = 0; t < nt; t++) {
         int16_t values[P_COUNT], def[P_COUNT];
         uint32_t map, e, nc = np - 8u, pm = (np + 7u) / 8u;
@@ -1546,13 +1546,14 @@ static void project_capture(project_t *p)
     p->chain = chain_config;
     for (i = 0; i < NTRK; i++) {
         for (uint32_t j = 0; j < P_COUNT; j++) p->t[i].p[j] = motion_base_value(&trk[i], j);
-        if (song.g[G_GLEN] > 0) p->t[i].p[P_SLEN] = (int16_t)glen_own[i];   /* (FASE 6/8) keep the pattern's own length */
         p->t[i].engine = trk[i].eng_req;
         p->t[i].preset = trk[i].preset;
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
         memcpy(p->t[i].mx, trk[i].mx, sizeof trk[i].mx);
         fm6_pack(fm6_patch[i], p->fm6[i]);
     }
+    if (song.g[G_GLEN] > 0)                             /* (FASE 6/8) keep each pattern's own length while linked */
+        for (i = 0; i < NTRK; i++) p->t[i].p[P_SLEN] = (int16_t)glen_own[i];
     p->motion = motion;
     memcpy(p->dx, dx_kit, sizeof p->dx);
     p->dx_mute = dx_mute;

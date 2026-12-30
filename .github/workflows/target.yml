@@ -310,13 +310,19 @@ jobs:
           # arreglos y paga uno de sus duplicados (analog_dirty era analog_morph con otro oscilador dentro). Medido
           # en el ELF de 24cd359d: 28 030 contra el baseline 27 408, o sea 622 de crecimiento y 238 B menos que el
           # arbol de v3.5.96. El cap de 28 300 no se movio: quedan 270 B libres.
+          # (FASE 6/8 2026-12-30) LOWBUF=4 y RAM=32: G_GLEN suma un int16 a song.g[] y a project_t.g[] (el LOWBUF
+          # compartido sube de 8140 a 8144, 5924 libres sobre el piso 1024) y sus dos globals de enlace (glen_own
+          # NTRK=5, glen_last 2) viven en .bss, mas el eco de G_COUNT en ed_w (2 x 2) y el redondeo de song (+4):
+          # RAM libre 9624 contra baseline 9656, piso 4096. Medido en el ELF AC791N de f9b850cd; ningun cap, piso,
+          # reserva ni baseline se movio.
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=52" \
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=390" \
             --allow-growth "engines=622" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=298" --allow-growth RAMTEXT=1024 \
-            --allow-growth "storage + ota=150" --allow-growth "usb + midi=62"
+            --allow-growth "storage + ota=150" --allow-growth "usb + midi=62" \
+            --allow-growth LOWBUF=4 --allow-growth RAM=32
           # (FASE 12/12 2026-12-29, v3.6.18) "storage + ota" 94 -> 150: el EQ de master y M-WIDTH viajan con el
           # proyecto (bloque 'E' 'M', 7 B empaquetados cuando no estan en su default). Medido en el ELF AC791N de
           # 86a5b414: 19 802 -> 19 952 B, 16 B BAJO su tope de 19 968 sin mover el cap (tres recortes del propio
