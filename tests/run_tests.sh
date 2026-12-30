@@ -1094,8 +1094,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     # field, the DC ceiling (audio_stress's 0.02) and the click limit are enforced; after every note off the last
     # block must be exactly zero (no voice held); a preset change under load must not click. Mute is reported, not
     # asserted: P_MUTE gates the sequencer (seq.c:97) and mix_part never reads it, which is a named pending.
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mix_sum_test" tests/mix_sum_test.c -lm
-    run "MIX SUM (FASE 4/4): one to six tracks in the 16-bit field, no DC over 0.02, nothing held after a note off, no click on a preset change under load" "$OUT/mix_sum_test"
+    # (FASE 9/10 2026-12-30) -DNPART=6: this bench walks six tracks (scene(6)); built at the shipped five it
+    # read trk[5] out of bounds. Six is measured here, five stays in every other suite of the run.
+    $CC -O2 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mix_sum_test" tests/mix_sum_test.c -lm
+    run "MIX SUM (FASE 4/4, -DNPART=6): one to six tracks in the 16-bit field, no DC over 0.02, nothing held after a note off, no click on a preset change under load" "$OUT/mix_sum_test"
     # (FASE 4/10 2026-12-25) THE SOAK: eight minutes of audio in four scenarios -- idle, playing, playing while sounds
     # load and keys arrive, and playing under 1 kHz MIDI. Per block: nothing leaves the 16-bit field, no part sounds
     # more voices than it has slots; per second: the idle output is silence and the playing output is not. The physical
@@ -1113,7 +1115,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 11/12 2026-12-29) SIX PARTS READY: the sixth part under MIDI, dense chords, an engine change, the
     # sequencer and recording. Built -DNPART=6; the shipped image stays five (core.h, six_parts_quarantine_test.py).
     $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/six_parts_ready_test" tests/six_parts_ready_test.c -lm
-    run "SIX PARTS READY: MIDI note-ons into all six channels sound on six engines with the pool at 12 and no click; 18 notes asked keep a gated voice on every part; an engine change on part six cuts nobody; the sequencer reaches all six; recording armed on part six writes only part six" "$OUT/six_parts_ready_test"
+    run "SIX PARTS READY: MIDI note-ons into all six channels sound on six engines with the pool at 12 and no click; 18 notes asked keep a gated voice on every part; an engine change on part six cuts nobody; the sequencer reaches all six; recording armed on part six writes only part six; a reverb send on part six reaches the FX bus; a six-part project packs and imports with the sixth track intact" "$OUT/six_parts_ready_test"
+    # (FASE 9/10 2026-12-30) the old project formats and the current store in a six-part build: every FUN1..FUN8
+    # converts into six parts, the packed record stays one 3 840 B flash sector, and the matrix survives six.
+    $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/project6_test" tests/project_test.c -lm
+    run "PROJECT FORMATS in a -DNPART=6 build: FUN1..FUN8 load into six parts, damaged files refused, the matrix round-trips, the store stays 3 840 B" "$OUT/project6_test"
     $CC -O1 -w -DNPART=5 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/six_parts_sz5" tests/six_parts_size.c -lm
     $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/six_parts_sz6" tests/six_parts_size.c -lm
     "$OUT/six_parts_sz5" > "$OUT/six_parts_sz5.txt"      # (FASE 12/12) the test reads the printed tables, not the binaries

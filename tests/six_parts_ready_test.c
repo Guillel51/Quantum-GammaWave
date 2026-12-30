@@ -11,11 +11,16 @@
  *      the sixth sounds again after its new note, nothing non-finite;
  *   D. sequencer: a step on every part and the transport playing: each of the six parts receives its note;
  *   E. recording armed on the sixth part only: a MIDI note played while the transport runs writes its step into
- *      part six and into no other part's steps.
+ *      part six and into no other part's steps;
+ *   F. FX sends: a reverb send on the sixth part changes the render while it stays finite and inside the field;
+ *   G. project save/load: capture -> pack -> import keeps the sixth track (engine, preset, parameters, steps, FM6
+ *      patch, matrix) and the packed record keeps its fixed 3 840 B (the same store the five-part image uses).
  */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
+#define PROJ_HOST 1
+#include "../firmware/src/project.c"
 
 #define FM1_TICKS_PER_US 1u
 static uint32_t host_ticks;
@@ -248,14 +253,102 @@ static void test_record_six(void)
     check("E: the five unarmed parts record nothing", other == 0u);
 }
 
+/* F: a send on the sixth part reaches the FX bus */
+static uint32_t hash_render(uint32_t blocks, uint32_t *peak_out, uint32_t *nan_out)
+{
+    static int32_t out[2 * CTL];
+    uint32_t b, k, h = 2166136261u, peak = 0, nan = 0;
+    for (b = 0; b < blocks; b++) {
+        fm1_ms = 1000u + host_ticks / 1000u;
+        fm1_in.subms6 = (uint8_t)((host_ticks % 1000u) * 64u / 1000u);
+        mix_block(out, CTL);
+        for (k = 0; k < 2u * CTL; k++) {
+            int32_t v = out[k], a = v < 0 ? -v : v;
+            if (!isfinite((double)v)) nan++;
+            if ((uint32_t)a > peak) peak = (uint32_t)a;
+            h = (h ^ (uint32_t)v) * 16777619u;
+        }
+        host_ticks += CTL * 1000000u / FS;
+    }
+    *peak_out = peak;
+    *nan_out = nan;
+    return h;
+}
+
+static uint32_t sixth_render(int rev, uint32_t *peak_out, uint32_t *nan_out)
+{
+    fresh();
+    host_preset(&trk[5], ENGI_ANALOG, 0);
+    trk[5].engine = trk[5].eng_req = ENGI_ANALOG;
+    trk[5].p[P_VOICE] = V_POLY;
+    trk[5].p[P_CHOR] = trk[5].p[P_DLY] = 0;
+    trk[5].p[P_REV] = (int16_t)rev;
+    trk_note_on(&trk[5], 57u, 100u);
+    return hash_render(32u, peak_out, nan_out);
+}
+
+static void test_fx_send_six(void)
+{
+    uint32_t dry_peak = 0, dry_nan = 0, wet_peak = 0, wet_nan = 0;
+    uint32_t dry = sixth_render(0, &dry_peak, &dry_nan), wet = sixth_render(100, &wet_peak, &wet_nan);
+    printf("six: F render hash dry %08X, sixth-part reverb send 100 %08X\n", (unsigned)dry, (unsigned)wet);
+    check("F: a reverb send on the sixth part changes the render (it reaches the FX bus)", dry != wet);
+    check("F: the render with the sixth part's send stays finite and inside the 16-bit field",
+          wet_nan == 0u && wet_peak <= 32767u && dry_nan == 0u);
+}
+
+/* G: the sixth track survives project capture -> pack -> import; the store keeps its size */
+static void test_project_six(void)
+{
+    static project_t a, b;
+    static project_store_t st;
+    uint32_t i, ok;
+    memset(&a, 0, sizeof a);
+    a.magic = PROJ_MAGIC;
+    a.size = sizeof a;
+    a.parts = NPART;
+    for (i = 0; i < NTRK; i++) {
+        uint32_t s;
+        a.t[i].engine = 0;
+        a.t[i].preset = PROJ_DEF_SOUND;
+        for (s = 0; s < NSTEP; s++) a.t[i].step[s].time = ST_REST;
+    }
+    a.t[5].engine = ENGI_ANALOG;
+    a.t[5].preset = 3u;
+    a.t[5].p[P_LEVEL] = 73;
+    a.t[5].p[P_REV] = 44;
+    a.t[5].step[4].time = ST_NOTE;
+    a.t[5].step[4].n = 2u;
+    a.t[5].step[4].note[0] = 60u;
+    a.t[5].step[4].note[1] = 67u;
+    a.t[5].step[4].vel = 111u;
+    a.t[5].mx[1][0] = 1; a.t[5].mx[1][1] = 2; a.t[5].mx[1][2] = -20;
+    a.fm6[5][7] = 55u;
+    ok = a.parts == NPART && NPART == 6u && sizeof st == 3840u;
+    check("G: the captured project names six parts and the packed store stays 3 840 B", ok);
+    ok = proj_pack(&st, &a) && proj_import(&b, &st, (int)sizeof st) && b.parts == NPART;
+    check("G: a six-part project packs and imports back", ok);
+    ok = ok && !memcmp(&a.t[5], &b.t[5], sizeof a.t[5]) && !memcmp(a.fm6[5], b.fm6[5], sizeof a.fm6[5]);
+    check("G: the sixth track's engine, preset, parameters, steps, matrix and FM6 patch come back", ok);
+    ok = b.t[5].step[4].time == ST_NOTE && b.t[5].step[4].n == 2u && b.t[5].step[4].note[1] == 67u &&
+         b.t[5].p[P_LEVEL] == 73 && b.t[5].p[P_REV] == 44 && b.t[5].mx[1][2] == -20;
+    check("G: the sixth track's values are the ones saved", ok);
+    for (i = 0; i < 5u; i++)
+        ok = ok ? !memcmp(&a.t[i], &b.t[i], sizeof a.t[i]) : 0;
+    check("G: the five lower tracks are unchanged by the round trip", ok);
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
+    voices_boot();
     test_midi_six();
     test_dense_chords();
     test_engine_change();
     test_sequencer_six();
     test_record_six();
+    test_fx_send_six();
+    test_project_six();
     printf("six: %s\n", bad ? "FAILED" : "all passed");
     return bad != 0;
 }
