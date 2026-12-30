@@ -184,6 +184,7 @@ El paquete publicado es el del `release package` de CI y la API devuelve **2 att
 `sha256:2728f5e5…a3bb` (una de ellas de `tag-and-publish.yml`, que publica y atestigua el paquete comprometido).
 La attestation de "construido desde la fuente" del constructor compartido no se emite mientras su suite esté roja.
 Queda como ítem abierto, no se tocó el workflow compartido ni se movió ningún golden para taparlo.
+Investigación posterior (causa y corrección propuesta): `docs/RELEASE_ATESTIGUADO_HOST_SUITE_2026-12-30.md`.
 
 ## 8. ELF/MAP exactos y comparación de instrucciones
 
