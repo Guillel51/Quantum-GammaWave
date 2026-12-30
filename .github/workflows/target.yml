@@ -312,7 +312,11 @@ jobs:
             --allow-growth "engines=622" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=298" --allow-growth RAMTEXT=1024 \
-            --allow-growth "storage + ota=94"
+            --allow-growth "storage + ota=150"
+          # (FASE 12/12 2026-12-29, v3.6.18) "storage + ota" 94 -> 150: el EQ de master y M-WIDTH viajan con el
+          # proyecto (bloque 'E' 'M', 7 B empaquetados cuando no estan en su default). Medido en el ELF AC791N de
+          # 86a5b414: 19 802 -> 19 952 B, 16 B BAJO su tope de 19 968 sin mover el cap (tres recortes del propio
+          # bloque: 20 002 -> 19 984 -> 19 974 -> 19 952). XIP total 581 340 (2 966 libres, 662 sobre el piso).
           # (P1 FASE 7/13 2026-12-29) "fx + slicer" 44 -> 52: fm1_mc_revs, el byte que cuenta las recuperaciones de
           # core 1, y su incremento (que vive en el cuerpo inlineado de fm1_mc_revive, en fx.c) suman 8 B sobre los 44
           # de la fase 3: medido en el target build de 6a845cbc, fx + slicer 26 796 contra el baseline 26 744 (+52) y
