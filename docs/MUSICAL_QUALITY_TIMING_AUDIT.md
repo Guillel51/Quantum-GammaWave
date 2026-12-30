@@ -35,15 +35,13 @@ seguían contados con el largo viejo:
 - **ARP 1/16, 120 → 60 BPM a mitad de período** (caso C): la nota siguiente esperaba **8256** muestras en vez
   de ~**5512**.
 
-**Arreglo** (firmware/src/seq.c): `tempo_rescale(old_beat, new_beat)` reescala en Q12 (`new/old`) las
-posiciones que están contando muestras al ritmo del beat: por pista `seq_pos` (< 2 s), `seq_off`, `ext`,
-`arp_pos`, `arp_off` y el `rdq[].off/slen` de una nota grabada sostenida; globales `beat_pos` y `clk_pos`.
-Lo llama `events_block()` cuando `G_CLOCK` está en interno, el transporte anda y `beat_samples()` cambió
-(respecto de `beat_prev`, el valor del bloque anterior), y `midi_clock_pulse()` para el reloj externo
-(se eliminó su copia local `midi_rescale`; el reloj externo usa el mismo camino). Sin campos nuevos,
-sin formato nuevo, sin bytes nuevos en `.bss` (solo `beat_prev`, 4 B de estado interno). El producto cabe en
-32 bits: el paso más largo posible (66 150 muestras a BPM 40) por la relación máxima (240/40 en Q12 = 24 576)
-es < 2^32.
+**Arreglo** (firmware/src/midi_clock.c): `tempo_rescale(old_beat, new_beat)` reescala en Q12 (`new/old`) las
+posiciones que están contando muestras al ritmo del beat: por pista `seq_pos` (< 2 s), `seq_off`, `arp_pos`
+y `arp_off`; globales `beat_pos` y `clk_pos`. Lo llama `events_block()` cuando `G_CLOCK` está en interno, el
+transporte anda y el BPM cambió respecto de `bpm_prev` (1 byte junto a los `uint8_t` del secuenciador), y
+`midi_clock_pulse()` para el reloj externo (se eliminó su copia local `midi_rescale`; el reloj externo usa
+el mismo camino). Sin formato nuevo ni campos de proyecto. El producto cabe en 32 bits: el paso más largo
+posible (66 150 muestras a BPM 40) por la relación máxima (240/40 en Q12 = 24 576) es < 2^32.
 
 Medido `[HOST]` antes/después:
 

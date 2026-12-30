@@ -8,6 +8,23 @@ static struct {
     uint8_t mode, have_pulse, tempo_valid, tempo_n;
 } midi_clock;
 
+/* (FASE 8) LIVE TEMPO CHANGE: keep the phase of what counts samples at the beat's rate when the
+ * tempo moves while playing. ratio = new/old in Q12; protected positions only; a product fits 32
+ * bits (slowest step 66 150 samples at BPM 40 x 24 576 max ratio < 2^32). The internal BPM and the
+ * external clock pulse share it. */
+static __attribute__((noinline)) void tempo_rescale(uint32_t old_beat, uint32_t new_beat)
+{
+    uint32_t i, r = (new_beat << 12) / old_beat;
+    for (i = 0; i < NTRK; i++) {
+        track_t *t = &trk[i];
+        if (t->seq_pos < (uint32_t)FS * 2u) t->seq_pos = (t->seq_pos * r + 2048u) >> 12;
+        if (t->seq_off) t->seq_off = (t->seq_off * r + 2048u) >> 12;
+        if (t->arp_pos && t->arp_pos < 0xFFFFFFFu) t->arp_pos = (t->arp_pos * r + 2048u) >> 12;
+        if (t->arp_off) t->arp_off = (t->arp_off * r + 2048u) >> 12;
+    }
+    if (beat_pos < old_beat) beat_pos = (beat_pos * r + 2048u) >> 12;
+    if (clk_pos < (uint32_t)FS * 2u) clk_pos = (clk_pos * r + 2048u) >> 12;
+}
 static __attribute__((noinline)) void midi_clock_transport(uint32_t status, uint32_t ms)
 {
     if (status == 0xFAu) {                         /* Start: step zero */
