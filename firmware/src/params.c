@@ -260,6 +260,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_EQGAIN] = PD("GAIN", F_BIPCT, -24, 24, 0),
     [G_EQQ] = PD("Q", F_PCT, 0, 127, 64),
     [G_MWIDTH] = PD("M-WIDE", F_PCT, 0, 127, 64),
+    [G_GLEN] = PD("LINK", F_STEPS, 0, NSTEP, 0),   /* (FASE 6/8) GLOB > LENGTH: 0 off, 1..64 links every pattern */
 };
 
 /* (2.1) P_LRTRG on a LOFI track: the formula's clock. NOTE (the default) starts every note from the formula's
@@ -869,6 +870,7 @@ static const page_t PAGES[] = {
     {"MONITOR", FAM_GLO, SC_GLOBAL, GR_DIAG, {0xFF, 0xFF, 0xFF, 0xFF}},            /* (QG-1) Diagnostics, voices & DSP */
     {"SCL 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_STRN, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) every sequence up / down the
                                      * scale (6.1: it is a global, and SCL is three pages now) */
+    {"LENGTH", FAM_GLO, SC_GLOBAL, GR_NONE, {G_GLEN, 0xFF, 0xFF, 0xFF}},   /* (FASE 6/8) global length / link */
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: PRESETS knob / KNOB 1 */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
     {"PROJECT", FAM_SAVE, SC_GLOBAL, GR_SLOTS, {0xFF, G_SLOT, G_LOAD, G_SAVE}},   /* (0.6.12) PROJECT 1-8, SECT A-D */

@@ -286,6 +286,8 @@ static void ui_power_on(void)
     memset(up_bank, 0, sizeof up_bank);
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
+    glen_last = 0;                                /* (FASE 6/8) no linked length from the test before */
+    memset(glen_own, 0, sizeof glen_own);
     voices_boot();                                /* (3.5) the pool's windows, as felucca_init */
     load_depth++;
     for (i = 0; i < NTRK; i++) {
@@ -3309,8 +3311,9 @@ static int test_product_ux(void)
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "SYSTEM");
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "MONITOR") && cur_page()->graph == GR_DIAG;
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "SCL 2");   /* (6.1) the global scale transpose */
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "LENGTH");  /* (FASE 6/8) the global pattern length */
     press(B_GLO); ok &= cur_page()->graph == GR_TRK;
-    bad += check("GLO cycles MIXER > GLOBAL > SYSTEM > MONITOR > SCL 2 > MIXER", ok);
+    bad += check("GLO cycles MIXER > GLOBAL > SYSTEM > MONITOR > SCL 2 > LENGTH > MIXER", ok);
     go_home(); hold(B_SEQ);
     bad += check("long SEQ off the SEQ pages is a tap (no SONG: SAVE held, G5)", cur_page()->graph != GR_SONG);
     go_page(GR_SONG);
@@ -12841,6 +12844,101 @@ static int test_load_fuzz(void)
     return bad;
 }
 
+/* (FASE 6/8) GLOB > LENGTH: LINK links every pattern to the global length without deleting anything, LINK 0
+ * gives each pattern its old length back, and the SEQ PATTERN and grid LEN controls follow it while linked. */
+static int test_global_len(void)
+{
+    int bad = 0, ok;
+    uint32_t k;
+    static const uint32_t own[NTRK] = {12, 20, 36, 5, 64};
+    static project_t p;
+    int16_t *vp = 0;
+    const param_desc_t *d;
+    ui_power_on();
+    for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = (int16_t)own[k];
+    trk[0].step[40] = (step_t){ .note = {70, 0, 0, 0}, .n = 1, .time = ST_NOTE, .flags = SF_ACCENT, .vel = 100 };
+    step_set_dur(&trk[0].step[40], 9);
+    go_title("LENGTH");
+    d = page_desc(cur_page(), 0, &vp);
+    bad += check("GLO > LENGTH: one control, LINK, on the song's global",
+                 cur_page()->fam == FAM_GLO && d && str_eq(d->label, "LINK") && vp == &song.g[G_GLEN] &&
+                 d->fmt == F_STEPS && d->min == 0 && d->max == NSTEP);
+    ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "LENGTH");
+    turn(EN_K1, 32);
+    ok &= song.g[G_GLEN] == 32;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 32;
+    ok &= trk[0].step[40].n == 1 && step_dur(&trk[0].step[40]) == 9;
+    bad += check("LINK 32: all five patterns follow 32, the own lengths and steps stay", ok);
+    turn(EN_K1, 16);
+    ok = song.g[G_GLEN] == 48;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 48 && glen_own[k] == own[k];
+    bad += check("LINK 48: changing the global moves every linked pattern, own still kept", ok);
+    turn(EN_K1, -60);
+    ok = song.g[G_GLEN] == 0;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == (int16_t)own[k];
+    ok &= trk[0].step[40].n == 1 && trk[0].step[40].note[0] == 70 && step_dur(&trk[0].step[40]) == 9;
+    bad += check("LINK 0: each pattern gets 12/20/36/5/64 back and the step is intact", ok);
+    go_title("LENGTH"); turn(EN_K1, 32);
+    go_title("PATTERN"); frame();
+    ok = grid_on() == 0 && song.g[G_GLEN] == 32 && cur_page()->id[0] == P_SLEN;
+    turn(EN_K1, 4);
+    ok &= song.g[G_GLEN] == 36;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 36;
+    bad += check("SEQ > PATTERN KNOB 1 LEN while linked: 32 + 4 = 36 on every pattern", ok);
+    go_title("LENGTH"); turn(EN_K1, -64);
+    ok = song.g[G_GLEN] == 0;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == (int16_t)own[k];
+    bad += check("unlink after PATTERN LEN: own lengths back", ok);
+    /* the DRUM grid's ACC + KNOB 1 while linked */
+    ui_power_on();
+    set_engine_of(&trk[0], ENGI_DRUM);
+    trk[0].engine = trk[0].eng_req; song.sel = 0;
+    for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = (int16_t)own[k];
+    go_title("LENGTH"); turn(EN_K1, 32);
+    open_family(FAM_SEQ); frame();
+    ok = grid_on() && trk[0].p[P_SLEN] == 32;
+    fm1_in.notes |= 1u << key_at(1, GK_ACC); frame();
+    turn(EN_K1, 1); turn(EN_K1, 1);
+    fm1_in.notes = 0; frame();
+    ok &= grid_on() && song.g[G_GLEN] == 34 && trk[0].p[P_SLEN] == 34;
+    for (k = 1; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 34;
+    bad += check("DRUM grid ACC + KNOB 1 LEN while linked: 32 + 2 = 34 on every pattern", ok);
+    go_title("LENGTH"); turn(EN_K1, -64);
+    ok = song.g[G_GLEN] == 0;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == (int16_t)own[k];
+    bad += check("unlink after grid LEN: own lengths 12/20/36/5/64 back", ok);
+    /* project capture / load while linked: the project stores LINK and the patterns' OWN lengths */
+    ui_power_on();
+    for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = (int16_t)own[k];
+    trk[2].step[40] = (step_t){ .note = {72, 0, 0, 0}, .n = 1, .time = ST_NOTE, .flags = SF_ACCENT, .vel = 100 };
+    step_set_dur(&trk[2].step[40], 9);
+    song.g[G_GLEN] = 32; glen_last = 0; glen_sync();
+    project_capture(&p);
+    ok = p.g[G_GLEN] == 32;
+    for (k = 0; k < NTRK; k++) ok &= p.t[k].p[P_SLEN] == (int16_t)own[k];
+    ok &= p.t[2].step[40].n == 1 && step_dur(&p.t[2].step[40]) == 9;
+    bad += check("project capture while linked: LINK 32 and each pattern's OWN length", ok);
+    song.g[G_GLEN] = 0; glen_last = 0; glen_sync();
+    ok = !project_restore_runtime(&p);
+    glen_sync();
+    ok &= song.g[G_GLEN] == 32;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 32 && glen_own[k] == own[k];
+    ok &= trk[2].step[40].n == 1 && trk[2].step[40].note[0] == 72 && step_dur(&trk[2].step[40]) == 9;
+    bad += check("project load while linked: LINK 32 applied, own kept for LINK 0, step kept", ok);
+    song.g[G_GLEN] = 0; glen_sync();
+    ok = 1;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == (int16_t)own[k];
+    bad += check("project load then LINK 0: own lengths 12/20/36/5/64 back", ok);
+    /* INIT SYSTEM: LINK 0, the defaults and no old own length restored over them */
+    song.g[G_GLEN] = 40; glen_last = 0; glen_sync();
+    system_init();
+    glen_sync();
+    ok = song.g[G_GLEN] == 0 && glen_last == 0;
+    for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 16;
+    bad += check("INIT SYSTEM: LINK 0, LEN defaults 16 and no old own length returns", ok);
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -13018,6 +13116,7 @@ int main(void)
     bad += test_preset_compare();
     bad += test_home_edit_is_the_layer();
     bad += test_motion_recorder();     /* (FASE 5/9) the recorder: grid, take, the page, a fast hand */      /* (FASE 4/9) the preset against the edit, one tap each way */
+    bad += test_global_len();
     bad += test_still_when_anim_off();
 #if FELUCCA_FM4
     bad += test_fm_charts();                        /* (DIGITAL's charts: built with FELUCCA_FM4=1 only) */

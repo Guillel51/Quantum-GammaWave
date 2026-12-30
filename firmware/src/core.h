@@ -454,6 +454,7 @@ enum {                          /* global parameters */
                                  * bit 1 of block 'DT's TYPE byte, which a firmware before it masks off) */
     G_EQMODE, G_EQFREQ, G_EQGAIN, G_EQQ, /* (QG-1 v1.4) Parametric Master EQ: OFF/PEAK/NOTCH/LOWSH/HIGHSH, FREQ, GAIN, Q */
     G_MWIDTH,                   /* (QG-1 v1.4) Master Stereo Width 0..127, def 64 (100% neutral/bypass), 0 = mono sum */
+    G_GLEN,                     /* (FASE 6/8) GLOB > LENGTH's LINK: 0 every pattern its own P_SLEN, 1..64 global length */
     G_COUNT
 };
 #define G_SL_N (G_SLP15 + 1 - G_SLMODE)     /* the SLICER's globals (stored together: project.c, song_chain.c) */
@@ -1263,6 +1264,12 @@ static inline uint32_t swing_step_len(const track_t *t, uint32_t base, uint32_t 
 /* (v1.5.6) gfx.c: forget the last canvas blit, so the next one is sent even if its pixels match. Call it from every
  * path that writes the panel outside gfx's cv_blit (lcd_fill, the panels' own clears). */
 void gfx_forget(void);
+/* (FASE 6/8) THE GLOBAL LENGTH AND THE INDIVIDUAL LENGTHS. P_SLEN stays each pattern's own length while G_GLEN is 0;
+ * 1..64 links every pattern to that length, with the previous ones kept in glen_own so turning LINK back to 0 gives
+ * each pattern its own back, and changing LINK never deletes a step. glen_sync runs every UI frame: the step editor and
+ * the grid's LEN write through seq_len_turn, which also moves G_GLEN while linked. */
+extern uint8_t glen_own[NTRK];
+extern int16_t glen_last;
 /* (FASE EXTRA 2026-12-27) THE PATTERN'S LENGTH, ONE WRITER, AND NO BYTE OF XIP FOR IT.
  * The PATTERN page has always shown LEN (P_SLEN, 1..NSTEP) in its first column, but the step grid owns all four
  * knobs -- STEP, LANE, HIT, ACC -- so no control reached the value: the page showed a length only the SHAPE page's
@@ -1279,7 +1286,25 @@ static inline uint32_t seq_len_turn(track_t *t, int32_t d)
     int32_t n = (t->p[P_SLEN] > 0 ? t->p[P_SLEN] : 16) + d;   /* the ends by hand: clamp() is a call in .text */
     n = n < 1 ? 1 : n > NSTEP ? NSTEP : n;
     t->p[P_SLEN] = (int16_t)n;
+    if (song.g[G_GLEN] > 0)
+        song.g[G_GLEN] = (int16_t)n;      /* linked: the global length follows, every pattern with it */
     return (uint32_t)n;
+}
+static inline __attribute__((always_inline)) void glen_sync(void)
+{
+    int32_t g = song.g[G_GLEN], k;
+    if (g < 0) g = 0;
+    if (g > NSTEP) g = NSTEP;
+    if (g > 0) {
+        for (k = 0; k < NTRK; k++) {
+            int32_t n = trk[k].p[P_SLEN];
+            if (!glen_last) glen_own[k] = (uint8_t)(n < 1 ? 1 : n > NSTEP ? NSTEP : n);
+            trk[k].p[P_SLEN] = (int16_t)g;
+        }
+    } else if (glen_last) {
+        for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = glen_own[k];
+    }
+    glen_last = (int16_t)g;
 }
 /* (FASE 8) eng_formant.c: a vowel's three formants (Hz*16, BW*16), read-only for the VOICE page */
 void formant_show(int32_t pos, int32_t *f, int32_t *b);

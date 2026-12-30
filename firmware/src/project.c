@@ -252,14 +252,36 @@ void proj_slot_wipe(void)                              /* (the suites wipe the f
     for (k = 0; k < 4u; k++)
         memset(proj_slot_at(k), 0, PROJ_STORE_BYTES);
 }
-static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes */
+/* (v2.0.2) FNV-1a, four bytes at a time. This hash runs over every parameter, every step and every FM6 patch of
+ * the six tracks (about 9 KB) once every AS_POLL_MS, and it was the most expensive single call of an idle loop:
+ * 12 137 ns on the host, four times a whole frame (tests/frame_bench, cc -O2). The value it produces is RAM-only --
+ * as.saved / as.seen are compared with one another inside one power-on (project_load seeds them) -- so the width
+ * of the fold is free to change: what a signature has to do is answer "the same bytes?", not reproduce an old
+ * number. Covering four bytes per multiply is the same bytes in a quarter of the loop, and the tail keeps the
+ * one-byte fold so nothing is skipped. It still walks memory a byte at a time (the target has no unaligned load
+ * to rely on), which is why the gain is in the arithmetic, not in the reads.
+ * (FASE 6/8) proj_hash uses this same loop now: one FNV-1a copy in the module instead of two. */
+static uint32_t as_mix(uint32_t h, const void *p, uint32_t n)
 {
-    const uint8_t *b = (const uint8_t *)p;
-    uint32_t i, s = 0x811C9DC5u;
-    for (i = 0; i < n; i++)
-        s = (s ^ b[i]) * 16777619u;
-    return s;
+    const uint8_t *b = p;
+    while (n >= 4u) {
+        uint32_t w = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+        h = (h ^ w) * 16777619u;
+        b += 4;
+        n -= 4u;
+    }
+    while (n--) {
+        h ^= *b++;
+        h *= 16777619u;
+    }
+    return h;
 }
+static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes (the one as_mix loop) */
+{
+    return as_mix(0x811C9DC5u, p, n);
+}
+uint8_t glen_own[NTRK];                                /* (FASE 6/8) own lengths while GLOB > LENGTH links them */
+int16_t glen_last;                                     /* .. the global applied last (0: independent) */
 static uint32_t proj_sum(const project_t *p) { return proj_hash(p, sizeof *p - 4u); }
 static int proj_ok(const project_t *q) { return q->magic == PROJ_MAGIC && q->size == sizeof *q &&
     q->sum == proj_sum(q) && chain_valid(&q->chain) && motion_valid(&q->motion); }
@@ -869,8 +891,9 @@ static int proj_pack(project_store_t *out, const project_t *q)
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u || !dx_kit_ok(q->dx)) return 0;
     if (proj_packed_size(q) > PROJC_PFX_OFF) { proj_full = 1; return 0; }
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
-    memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
-    b[67] = NTRK;
+    memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys;
+    b[65] = (uint8_t)clamp(q->g[G_GLEN], 0, NSTEP);     /* (FASE 6/8) the free header byte: GLOB > LENGTH LINK */
+    b[66] = P_COUNT; b[67] = NTRK;
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine, map, fm = (uint32_t)proj_fm_kept(q, t);
         b[pos++] = (uint8_t)e; b[pos++] = q->t[t].preset; b[pos++] = (uint8_t)fm;
@@ -1082,6 +1105,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                       ? (int16_t)clamp((int32_t)b[PROJC_GX_OFF + 1u + i - G_NSTORE] - 64, GP[i].min, GP[i].max) : GP[i].def;
     }
     q->parts = b[63]; q->phys = b[64];
+    q->g[G_GLEN] = (int16_t)clamp((int32_t)b[65], GP[G_GLEN].min, GP[G_GLEN].max);   /* (FASE 6/8: 0 in older projects) */
     for (t = 0; t < nt; t++) {
         int16_t values[P_COUNT], def[P_COUNT];
         uint32_t map, e, nc = np - 8u, pm = (np + 7u) / 8u;
@@ -1522,6 +1546,7 @@ static void project_capture(project_t *p)
     p->chain = chain_config;
     for (i = 0; i < NTRK; i++) {
         for (uint32_t j = 0; j < P_COUNT; j++) p->t[i].p[j] = motion_base_value(&trk[i], j);
+        if (song.g[G_GLEN] > 0) p->t[i].p[P_SLEN] = (int16_t)glen_own[i];   /* (FASE 6/8) keep the pattern's own length */
         p->t[i].engine = trk[i].eng_req;
         p->t[i].preset = trk[i].preset;
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
@@ -1798,6 +1823,7 @@ static int project_restore_runtime(const project_t *input)
         pat_sig[k] = ~steps_sig(t);                     /* a project's steps are the user's */
     }
     load_depth--;
+    glen_last = 0;                                      /* (FASE 6/8) the loaded P_SLEN are the patterns' own: apply G_GLEN */
     sync_reload = 1;
     ui.force = 1;
     snd_first = 1;                                  /* (1.2.6) a restored project is the reference: its tracks are
@@ -1863,6 +1889,7 @@ static void system_init(void)
         latch_drop_req |= (uint8_t)(1u << i);
     }
     proj_name[0] = 0;
+    glen_last = 0;                                      /* (FASE 6/8) INIT SYSTEM: no old own lengths come back */
     ui.force = 1;
 }
 /* (JIANT 0.6.43) MUTATE: each track's SOUND and PATTERN change by themselves every OFF / 1 .. 32 bars, on the bar (the
@@ -2226,29 +2253,6 @@ static struct {
     uint8_t wrote, err;                          /* a write since power-on (last is valid); the last one failed */
 } as __attribute__((section(".pool")));
 
-/* (v2.0.2) FNV-1a, four bytes at a time. This hash runs over every parameter, every step and every FM6 patch of
- * the six tracks (about 9 KB) once every AS_POLL_MS, and it was the most expensive single call of an idle loop:
- * 12 137 ns on the host, four times a whole frame (tests/frame_bench, cc -O2). The value it produces is RAM-only --
- * as.saved / as.seen are compared with one another inside one power-on (project_load seeds them) -- so the width
- * of the fold is free to change: what a signature has to do is answer "the same bytes?", not reproduce an old
- * number. Covering four bytes per multiply is the same bytes in a quarter of the loop, and the tail keeps the
- * one-byte fold so nothing is skipped. It still walks memory a byte at a time (the target has no unaligned load
- * to rely on), which is why the gain is in the arithmetic, not in the reads. */
-static uint32_t as_mix(uint32_t h, const void *p, uint32_t n)
-{
-    const uint8_t *b = p;
-    while (n >= 4u) {
-        uint32_t w = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
-        h = (h ^ w) * 16777619u;
-        b += 4;
-        n -= 4u;
-    }
-    while (n--) {
-        h ^= *b++;
-        h *= 16777619u;
-    }
-    return h;
-}
 
 /* what an autosave would hold, hashed (no copy, no RAM): project_capture's values */
 static uint32_t autosave_sig(void)
