@@ -51,7 +51,7 @@ La mejora es ≈5–7× en el arranque medido; es una medición HOST, no del AC7
 | `.bss` | 87 784 B | 87 740 B | **−44 B** |
 | Imagen XIP | 581 568 B | 581 432 B | **−136 B** |
 | XIP libre (piso 2304) | 2 738 B | 2 874 B | **+136 B** (570 sobre el piso) |
-| RAM libre | 9 624 B | 9 688 B | **+64 B** |
+| RAM `.data+.bss` / libre | 88 680 / 9 624 B | 88 636 / 9 668 B | **−44 B / +44 B** (corregido en Fase 8: la tabla decía +64 B) |
 | LOWBUF / RAMTEXT / POOL spare | 26 844 / 3 904 / 12 192 | 26 844 / 3 904 / 12 192 | iguales |
 
 `PRESET_LEGACY` pasa de 40 B en `.bss` a 40 B de rodata constante; el ahorro neto de XIP es

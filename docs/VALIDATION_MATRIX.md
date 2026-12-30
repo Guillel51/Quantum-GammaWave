@@ -1,27 +1,30 @@
-# VALIDATION MATRIX — what was actually run (v3.4.45, 2026-12-16)
+# VALIDATION MATRIX — what was actually run (v3.6.23, 2026-12-30)
 
 Honesty first: this file records checks that were **executed**, on the named class of machine, against
 the named tree. Anything not listed here was not run. Labels: `[HOST]` executed natively, `[TARGET]`
 executed against a real AC791N build, `[EMU]`/`[WASM]` executed against/in the Emscripten build,
 `[STATIC]` inspected without execution, `[PUBLIC]` read back from the public URLs, `[HW]` needs a
-physical FM-1.
+physical FM-1, `[NO MEDIDO]` not measured on the unit.
 
-**The current release is v3.4.45** (identity `FM-1_965`, 2026-12-16). The phase evidence and the
-pending physical checks are in `docs/FASE7_7_UI_GLOBAL_2026-12-16.md`, `docs/FASE6_7_PHASE_WHEEL_CIERRE_2026-12-16.md`,
-`docs/FASE5_7_VOICE_WTABLE_ADDTV_2026-12-16.md` and `docs/FASE4_7_ANALOG_LOFI_NOISE_2026-12-16.md`.
-The sections below are the audit trail of earlier trees: versions, hashes, file names and figures that
-described the tree at the time. Where an earlier section disagrees with this header, this header is later
-and wins. The only physical items still open are the backlight/PA2 measurement and the per-unit flash
-and recovery checks; no PWM or brightness value has been invented.
+**The current release is v3.6.23** (identity `FM-1_965`, 2026-12-30), on the blocked 3.6.x line.
+The Fase 8/8 integration report is `docs/FASE_8_INTEGRACION_FINAL_2026-12-30.md`; Fase 7/8 is
+`docs/FASE_7_8_OPTIMIZACIONES_2026-12-30.md` and Fase 6/8 is
+`docs/FASE_6_8_LONGITUD_GLOBAL_2026-12-30.md`. The sections below are the audit trail of earlier
+trees: versions, hashes, file names and figures that described the tree at the time. Where an earlier
+section disagrees with this header, this header is later and wins.
 
-**Newest evidence (2026-12-16, v3.4.45).** `[HOST]` Fase 7/7 checks `--home`, `--fxicons`, `--regions`
-and the runner pixel baseline `tests/ui_pixels.txt` (7 537 frames, run 49849122765, ubuntu-24.04); the
-full host suite runs on every push and must stay green. `[TARGET]` AC791N build run 49846713103: image
-578 364 B, RAM `.data+.bss` 90 556/98 304 B (7 748 free), LOWBUF 30 548/32 768 B (2 220 free), pool
-307 360 B (13 152 spare), XIP code 470 824 B, constants 104 856 B; all module caps pass. `[PUBLIC]`
-the published site, emulator, installer and release are checked by `tools/coherence_check.py` and
-`tools/site_check.py`. `[HW]` the FM-1 physical unit was not touched; brightness and raw flash/recovery
-remain unverified on hardware.
+**Newest evidence (2026-12-30, v3.6.23).** `[CI]` `host tests` run 52833287654 and `target build`
+run 52833287656 on firmware source `0b0c0535`: image 581 432 B, XIP libre 2 874 B (piso 2 304),
+RAM `.data+.bss` 88 636/98 304 B (9 668 libres), LOWBUF 26 844/32 768 B (5 924 libres), pool
+308 300 B (12 212 libres), RAMTEXT 3 904/4 976 B (1 072 libres), NOINIT 11 812/15 696 B (3 884
+libres); `resource_map`, `budget --gate`, `margin_gate`, `xip_gate`, `image_layout`, `stack_scan` y
+`target_budget` verdes. `[HOST]/[CI]` baseline de píxeles de 7 601 frames; 329 goldens de audio,
+calidad de audio, multitrack, scheduler, multicore, persistencia, secuenciador y ASan/UBSan verdes.
+`[EMU]/[WASM]` `web/emu/emu_test.mjs` verde sobre el WASM 3.6.23 (1 471 672 B). `[PUBLIC]`
+release v3.6.23 publicada con 5 assets; sitio, portal, instalador, emulador, Firmware Hub y
+`coherence_check`/`site_check` coherentes. `[HW]` la FM-1 no se tocó ni se conectó: todas las
+pruebas físicas, de soak, de latencia/jitter y de recuperación quedan **[NO MEDIDO]**; las filas de
+instalación física mantienen su estado NO-GO/GO CONDITIONAL anterior.
 
 Environment for §26: Linux x86-64, gcc 13 (`cc`), Python 3 (Pillow/fontTools/numpy), Node 20,
 **JieLi pi32v2 toolchain `jieli-linux-toolchains-20260730.1`**, **AC79 SDK
