@@ -3,11 +3,10 @@
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 """(FASE 2/3 P0 2026-12-30) SOURCE CONTRACT OF THE PART CAPTURE FIX.
 
-Host checks read the firmware sources and the tool (no target build): the RAM block stores, in order, what the
-v3.6.17 PART capture lacked; the tail keeps its stores and commit mark; the page is NOT touched (the pages module
-had 12 B free and §9 conditions the UI change on not compromising it: the record and tools/fm1_crash.py say which
-PART words are this incident's). Companion of tests/crash_part_ctx_test.c (decoding + second fault at every point,
-compiled), tests/crash_stability_test.py, tests/crash_tool_layout_test.py and tests/fm1_crash_tool_test.py.
+Host checks read the firmware sources (no target build): the RAM block stores, in order, what the v3.6.17 PART
+capture lacked, and the tail keeps its stores and the ISR context. The decoding, the sentinel and the second-fault
+policy run in tests/crash_part_ctx_test.c; the tool's reading of a PART record is tested in
+tests/crash_tool_layout_test.py; the page's invariants live in tests/crash_stability_test.py.
 """
 import re
 import sys
@@ -17,8 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 IRQ = (ROOT / "firmware/hal/fm1_irq.h").read_text(encoding="utf-8", errors="replace")
 CRH = (ROOT / "firmware/hal/fm1_crash.h").read_text(encoding="utf-8", errors="replace")
 PAGE = (ROOT / "firmware/src/ui_dxb_crash.c").read_text(encoding="utf-8", errors="replace")
-INFO = (ROOT / "firmware/src/crash_info.h").read_text(encoding="utf-8", errors="replace")
-TOOL = (ROOT / "tools/fm1_crash.py").read_text(encoding="utf-8", errors="replace")
 
 bad = 0
 
@@ -34,59 +31,33 @@ def nocomment(s):
     return re.sub(r"/\*.*?\*/", "", s, flags=re.S)
 
 
-def ram_block(src):
-    a = src.index("fm1_crash.nested = (uint8_t)(fm1_cr_marks")
-    defn = src.index("static void fm1_fault_tail(uint32_t *f)\n{")
-    b = src.rindex("fm1_fault_tail(f);", a, defn) + len("fm1_fault_tail(f);")
-    return nocomment(src[a:b])
+a = IRQ.index("fm1_crash.nested = (uint8_t)(fm1_cr_marks")
+defn = IRQ.index("static void fm1_fault_tail(uint32_t *f)\n{")
+ram = nocomment(IRQ[a:IRQ.rindex("fm1_fault_tail(f);", a, defn) + len("fm1_fault_tail(f);")])
+tl = nocomment(IRQ[defn:IRQ.index("fm1_fault(&fm1_crash);", defn)])
 
-
-def tail(src):
-    a = src.index("static void fm1_fault_tail(uint32_t *f)\n{")
-    b = src.index("fm1_fault(&fm1_crash);", a)
-    return nocomment(src[a:b])
-
-
-ram = ram_block(IRQ)
-tl = tail(IRQ)
-
-check("flag FM1_CR_INISR is bit 7, the one that was free", "FM1_CR_INISR   0x80u" in CRH)
-check("INISR is computed from ssp (f[23]) inside the supervisor stack",
-      "if (f[23] >= FM1_SSTACK_LO && f[23] < FM1_SSTACK_TOP)" in ram and "fm1_crash.nested |= FM1_CR_INISR;" in ram)
-check("INISR is written before the magic (a torn capture still names its context)",
-      ram.index("FM1_CR_INISR") < ram.index("fm1_crash.magic = FM1_CRASH_MAGIC"))
-check("etm[1] = f[17] (rete) and etm[2] = f[18] (retx) in the RAM block",
-      ram.index("fm1_crash.etm[1] = f[17];") < ram.index("fm1_crash.etm[2] = f[18];"))
-check("icfg gets the raw SFC_CON in the RAM block, before the tail decision",
+check("flag FM1_CR_INISR is bit 7, the one that was free", "#define FM1_CR_INISR   0x80u" in CRH)
+check("INISR comes from ssp inside the supervisor stack and is written before the magic",
+      "if (f[23] >= FM1_SSTACK_LO && f[23] < FM1_SSTACK_TOP)\n        fm1_crash.nested |= FM1_CR_INISR;" in ram
+      and ram.index("FM1_CR_INISR") < ram.index("fm1_crash.magic = FM1_CRASH_MAGIC"))
+check("RAM block keeps rete/retx in etm[1]/etm[2] and writes the STKT sentinel on every capture",
+      ram.index("fm1_crash.etm[1] = f[17];") < ram.index("fm1_crash.etm[2] = f[18];") < ram.index("fm1_crash.etm[3] = 0x53544B54u;")
+      and ram.index("fm1_crash.etm[3] = 0x53544B54u;") < ram.index("if (u >= FM1_USTACK_LO && u + 4u <= FM1_USTACK_TOP)"))
+check("icfg gets the raw SFC_CON before the bounded busy wait and the same tail test",
       "fm1_crash.icfg = FM1_SFC_CON_R;" in ram
-      and ram.index("fm1_crash.icfg = FM1_SFC_CON_R;") < ram.index("if ((int32_t)FM1_SFC_CON_R > 0)"))
-check("the busy wait is bounded and only waits while bit 31 is set",
-      "uint32_t n = 20000u;" in ram and "while ((int32_t)FM1_SFC_CON_R < 0 && --n)" in ram)
-check("the tail still runs only on (int32_t)SFC_CON > 0", "if ((int32_t)FM1_SFC_CON_R > 0)" in ram)
-check("the RAM block calls nothing before the guarded tail, and calls it once",
-      ram.count("fm1_fault_tail(f);") == 1 and "fm1_dbg_pack" not in ram and "fm1_crash_take" not in ram
-      and ram.index("fm1_fault_tail(f);") > ram.index("if ((int32_t)FM1_SFC_CON_R > 0)"))
-check("the tail overwrites icfg with fm1_dbg_pack() before anything else",
-      tl.index("fm1_crash.icfg = fm1_dbg_pack();") < tl.index("fm1_crash.etm[i] = FM1_ETM_PC(i);"))
-check("the tail still overwrites all four etm words",
-      "for (i = 0; i < 4u; i++)" in tl and "fm1_crash.etm[i] = FM1_ETM_PC(i);" in tl)
+      and ram.index("fm1_crash.icfg = FM1_SFC_CON_R;") < ram.index("uint32_t n = 20000u;")
+      < ram.index("while ((int32_t)FM1_SFC_CON_R < 0 && --n)") < ram.index("if ((int32_t)FM1_SFC_CON_R > 0)")
+      and ram.index("if ((int32_t)FM1_SFC_CON_R > 0)") < ram.index("fm1_fault_tail(f);"))
+check("the RAM block calls nothing but the guarded tail, once, and does not pack icfg itself",
+      ram.count("fm1_fault_tail(f);") == 1 and "fm1_dbg_pack" not in ram and "fm1_crash_take" not in ram)
+check("the tail overwrites icfg with fm1_dbg_pack() and all four etm words before anything else",
+      "fm1_crash.icfg = fm1_dbg_pack();" in tl and "for (i = 0; i < 4u; i++)" in tl
+      and "fm1_crash.etm[i] = FM1_ETM_PC(i);" in tl
+      and tl.index("fm1_crash.icfg = fm1_dbg_pack();") < tl.index("fm1_crash.etm[i] = FM1_ETM_PC(i);"))
 check("the tail keeps the RAM block's ISR context in nested",
       "fm1_crash.nested = (uint8_t)(fm1_cr_marks | (fm1_crash.nested & FM1_CR_INISR));" in tl)
-check("FULL is still the last field store, after stk_used and before the log add",
-      tl.index("FM1_CR_FULL") > tl.index("fm1_crash.stk_used") and tl.index("FM1_CR_FULL") < tl.index("fm1_crash_log_add"))
-check("record stays 96 bytes (a flag bit was free; no field added)",
-      "sizeof(fm1_crash_t) == 96" in CRH or "sizeof(fm1_crash_t), 96" in CRH)
-
-check("cr_in_isr reads FM1_CR_INISR", "cr_in_isr(const fm1_crash_t *c) { return (c->nested & FM1_CR_INISR) != 0u; }" in INFO)
-check("the crash page is untouched (pages module at +12 B: §9 conditions the UI change on its budget)",
-      "FM1_CR_INISR" not in PAGE and "cr_in_isr" not in PAGE and '? "" : " PART"' in PAGE)
-
-check("the tool says what a PART record holds and what it does not",
-      "ARE not this incident's" in TOOL.replace("are NOT", "ARE not") or "NOT this incident's" in TOOL)
-check("the tool explains a PART FAULT",
-      "PART capture: only the RAM block's words" in TOOL)
-check("the tool names the RAM block words it keeps (etm[1]=rete, etm[2]=retx)",
-      "etm[1]=rete" in TOOL and "etm[2]=retx" in TOOL)
+check("the crash page is untouched (pages module at +12 B): it names neither INISR nor cr_in_isr",
+      "FM1_CR_INISR" not in PAGE and "cr_in_isr" not in PAGE)
 
 if bad:
     print(f"partctx-src: FAILED ({bad})")

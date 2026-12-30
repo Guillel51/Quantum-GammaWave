@@ -349,15 +349,19 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
      * capture that reaches the tail overwrites them as before, and a PART capture -- the one that cannot be explained
      * today -- keeps the two words. `etm[3]` gets a sentinel ("STKT", 0x53544B54) so a reader can tell a PART record
      * whose etm words are the interrupted stack from one whose etm words are the run before's; the tail clears it when
-     * it writes the real trace. No field is added, no width changes, and 0x14 keeps its 96 bytes. */
+     * it writes the real trace. No field is added, no width changes, and 0x14 keeps its 96 bytes.
+     * (FASE 2/3 P0 2026-12-30) THE SENTINEL IS UNCONDITIONAL. It sat inside the user-stack test, so a capture whose
+     * usp was outside the window had no STKT in etm[3] and a reader could not tell its rete/retx from the previous
+     * run's trace. Written on every RAM-block capture (the tail replaces it with the real trace), it says "these etm
+     * words and this icfg are the RAM block's" for every PART of this build; an older PART has no STKT. Only the
+     * etm[0] load stays inside the test: it reads memory through usp. */
+    fm1_crash.etm[3] = 0x53544B54u;
     {   uint32_t u = f[22];
         /* ONE LOAD, ONE STORE: the word the interrupted code's own `pc = [sp++]` would have read is the one that
          * decides between a corrupted link and a rejected fetch. A second word cost 8 B in the tightest window and
          * answered nothing the first one does not. */
-        if (u >= FM1_USTACK_LO && u + 4u <= FM1_USTACK_TOP) {
+        if (u >= FM1_USTACK_LO && u + 4u <= FM1_USTACK_TOP)
             fm1_crash.etm[0] = *(const volatile uint32_t *)(uintptr_t)u;
-            fm1_crash.etm[3] = 0x53544B54u;
-        }
     }
     /* (FASE 1 2026-12-23) THE RESET THAT STARTED THIS RUN, IN THE MINIMAL SET. It used to be written by the tail,
      * which is XIP: a capture whose tail never ran (flash off, a second fault) left the previous run's reset cause

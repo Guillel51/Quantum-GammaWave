@@ -50,6 +50,8 @@ STATUS = {0: "ok", 1: "no-record", 7: "malformed-request"}
 # without that bit is not one of its records, and reading it field by field invents a reset, a stage and an engine.
 # One flag is the whole test.
 CR_FULL = 2                       # firmware/hal/fm1_crash.h FM1_CR_FULL
+CR_INISR = 0x80                   # FM1_CR_INISR: ssp was below the supervisor top, so an ISR frame was live
+CR_STKT = 0x53544B54               # etm[3] sentinel the RAM block writes on every capture (v3.6.19 and later)
 # (P3_RST, firmware/src/crash_info.h CR_RST_*) and the same priority cr_reset_name() uses
 CR_RST_POWER, CR_RST_VDDIO, CR_RST_WDT, CR_RST_VCM = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 CR_RST_LONG, CR_RST_1V2, CR_RST_SOFT = 1 << 4, 1 << 5, 1 << 6
@@ -104,15 +106,20 @@ def layout_warning(rec):
     if rec["nested"] & CR_FULL:
         return None
     # (FASE 2/3 P0 2026-12-30) A PART CAPTURE IS A REAL RECORD OF THIS BUILD, NOT ONLY A TORN ONE. The RAM block
-    # writes nested, core, magic, count, vec, pc, rets, emu, dbg, sp, usp, psr, etm[0..3] (etm[0]=*(usp),
-    # etm[1]=rete, etm[2]=retx, etm[3]=0x53544B54) and reset without any call; the XIP tail writes icfg, uptime, the
-    # trace, early, stage, page, gx and stk_used and sets FULL as its last store. Without FULL those tail words
-    # are not this incident's: since v3.6.19 icfg holds the raw SFC_CON the handler read, and older PART records
-    # keep the previous run's packed word.
-    return ("nested 0x%08X has no FULL bit: not a finished capture -- the XIP tail did not run, so the words it "
-            "writes (icfg, uptime, etm trace, early, stage, page, gx, stk_used) are NOT this incident's; the RAM "
-            "block's words are (vec, pc, rets, emu, dbg, sp, usp, psr, reset, flags, etm[0]=*(usp), etm[1]=rete, "
-            "etm[2]=retx, etm[3]=STKT). A torn record or RAM from another build reads the same way" % rec["nested"])
+    # writes nested, core, magic, count, vec, pc, rets, emu, dbg, sp, usp, psr, etm[0..3] (etm[1]=rete, etm[2]=retx,
+    # etm[3]=STKT on every capture, etm[0]=*(usp) when usp is in the user window) and reset without any call; the XIP
+    # tail writes icfg, uptime, the trace, early, stage, page, gx and stk_used and sets FULL as its last store.
+    # etm[3] == STKT is the build's own mark: a PART of v3.6.19 or later also holds icfg = raw SFC_CON (0 = XIP off,
+    # bit 31 = part busy). An older PART has no STKT, and then its etm words and icfg are the previous run's.
+    if rec["etm"][3] != CR_STKT:
+        return ("nested 0x%08X has no FULL bit and no STKT sentinel in etm[3]: not a capture of this build (v3.6.19 "
+                "or later) -- a torn record or RAM from an older build; none of its words can be read as this "
+                "incident's" % rec["nested"])
+    return ("nested 0x%08X has no FULL bit: the XIP tail did not run; the RAM block's words are vec, pc, rets, emu, "
+            "dbg, sp, usp, psr, reset, flags, etm[1]=rete, etm[2]=retx, etm[3]=STKT, etm[0]=*(usp) if usp is in the "
+            "user stack, icfg=raw SFC_CON (0 = XIP off, bit 31 = part busy); context: %s. uptime, early, stage, "
+            "page, gx and stk_used are the previous run's"
+            % (rec["nested"], "an ISR was running (INISR)" if rec["nested"] & CR_INISR else "task code"))
 
 
 CR_HANG_AUDIO_TOGETHER = 64       # firmware/src/crash_info.h: under this many halves is the block in flight
@@ -145,9 +152,14 @@ def explain(rec):
     """
     if rec["vec"] != 0xFFFFFFFF:
         if not (rec["nested"] & CR_FULL):
+            if rec["etm"][3] != CR_STKT:
+                return ("FAULT (CPU exception)",
+                        "vec 0x%08X: a vector was taken, not a hang; PART capture without STKT: older build or torn "
+                        "record, etm and icfg are the previous run's" % rec["vec"])
             return ("FAULT (CPU exception)",
-                    "vec 0x%08X: a vector was taken, so this is not a hang; PART capture: only the RAM block's words "
-                    "are this incident's (the tail did not run), icfg is the raw SFC_CON it read" % rec["vec"])
+                    "vec 0x%08X: a vector was taken, not a hang; PART capture (tail did not run): %s; rete/retx in "
+                    "etm[1]/etm[2], icfg is the raw SFC_CON it read"
+                    % (rec["vec"], "exception interrupted an ISR" if rec["nested"] & CR_INISR else "task code"))
         return ("FAULT (CPU exception)", "vec 0x%08X: a vector was taken, so this is not a hang" % rec["vec"])
     if rec["nested"] & 0x10:
         return ("FLASH WINDOW (XIP off)",

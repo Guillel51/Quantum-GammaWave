@@ -141,6 +141,31 @@ def main():
     check("class: a vector is a fault, not a hang", cls(vec=1) == "FAULT (CPU exception)")
     check("class: the two windows are ordered", cls(nested=2 | 0x10 | 0x20) == "FLASH WINDOW (XIP off)")
 
+    # (FASE 2/3 P0 2026-12-30) A PART CAPTURE OF v3.6.19 AND LATER: the RAM block writes the STKT sentinel on every
+    # capture, INISR in nested, rete/retx in etm[1]/etm[2] and the raw SFC_CON in icfg. Without STKT the record is an
+    # older build's (or torn) and the tool must not read its etm words or icfg as this incident's.
+    part = [
+        0x43525348, 3, 1,                     # magic, count, vec = CPU exception
+        0x02871310, 0x0201407A, 0, 0x1000,    # pc, rets, emu, dbg
+        0x01C7BF7C, 0x40000, 0x80000000, 0,   # sp, psr, icfg = SFC_CON busy, uptime (tail's, stale)
+        0x01C799DC,                           # usp
+        0x020591C0, 0x0201407A, 0x02071310, 0x53544B54,   # etm: *(usp), rete, retx, STKT
+        0, 0, 0x80, 99,                       # early, core 0, nested = INISR, stk_used (stale)
+        0xFF, 0xFF, 1, 0x00043322]            # stage, page, reset POWER-ON, gx (stale)
+    r = fm1_crash.decode(frame(part)[0])
+    w, why = r.get("layout") or "", fm1_crash.explain(r["record"])[1]
+    check("PART with STKT: warned, names STKT and the ISR context", "STKT" in w and "ISR" in w, w)
+    check("PART with INISR: explain says the exception interrupted an ISR", "interrupted an ISR" in why, why)
+    task = list(part)
+    task[18] = 0
+    check("PART without INISR: task code", "task code" in fm1_crash.explain(fm1_crash.decode(frame(task)[0])["record"])[1])
+    old = list(part)
+    old[15] = 0xE92B6792                   # etm[3] as v3.6.17 left it: the previous run's trace word
+    r = fm1_crash.decode(frame(old)[0])
+    w, why = r.get("layout") or "", fm1_crash.explain(r["record"])[1]
+    check("PART without STKT: warned as older/torn, names no ISR claim",
+          "STKT" in w and "older" in w and "resolved" not in w.lower() and "task code" not in why, w)
+
     if FAIL:
         print("\n%d FAILED" % len(FAIL))
         for f in FAIL:
