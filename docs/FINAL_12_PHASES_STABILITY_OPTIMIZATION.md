@@ -111,6 +111,12 @@ empaquetado de `project.c` y no altera ningún sonido.
 
 ## 5. Cambios y tests de la fase
 
+- **Test de fase 11 que nunca corría bien**: `tests/six_parts_size_test.py` recibe las tablas impresas por
+  `six_parts_sz5`/`sz6`, pero `tests/run_tests.sh` le pasaba los binarios; el `host tests` de la fase 12
+  lo destapó (`UnicodeDecodeError` al leer el ejecutable) y el gate de coste de la sexta parte nunca
+  había medido nada en CI. Corregido: la salida de los dos binarios va a `six_parts_sz5.txt` /
+  `six_parts_sz6.txt` y el test los lee. **HOST**: 12 checks ok, 4 462 B por la sexta parte.
+
 - Firmware: `firmware/src/project.c` (bloque `'E' 'M'` y `proj_em_def`), `FELUCCA_VERSION` →
   `"v3.6.18"` (`firmware/src/felucca.c`), README y CHANGELOG.
 - Tests: `tests/project_test.c` (3 checks nuevos), `tests/irq_pairs_test.py` (ancla re-fijada, sin
