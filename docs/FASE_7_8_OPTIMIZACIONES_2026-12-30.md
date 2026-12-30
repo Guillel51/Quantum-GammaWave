@@ -71,7 +71,8 @@ global `G_GLEN` (LINK, `G_COUNT` 76) y el baseline de píxeles no incluía los 8
 pantallas GLO movidos por la página LENGTH de la Fase 6. Corregido en `a8d68189`:
 `web/editor.html` con `LINK`/`G_COUNT 76`, `web/test_web.mjs` aceptando 76, y
 `tests/ui_pixels.txt`/`.meta.json` con solo esos 8 hashes nuevos (7 593 idénticos). `web/test_web.mjs`
-pasa localmente; el baseline se confirmó también en el sweep local y queda sujeto a la corrida de CI.
+pasa localmente; el baseline quedó confirmado por el runner de CI (host tests run 52826282246, release package run
+52826282256, tag `v3.6.22` y release publicados).
 
 ## Riesgos pendientes
 
@@ -83,5 +84,5 @@ pasa localmente; el baseline se confirmó también en el sweep local y queda suj
   respeta con 570 B de margen.
 - No se cambió la cola MIDI ni el scheduler; cualquier optimización futura ahí necesita pruebas de
   regresión de orden/overflow y medición de carga sostenida en hardware.
-- La validación de píxeles de los 8 frames corregidos debe quedar confirmada por el runner ubuntu-24.04
-  en la corrida de release.
+- La validación de píxeles de los 8 frames corregidos ya quedó confirmada por el runner ubuntu-24.04 en el
+  host tests run 52826282246 de `a8d68189`.
