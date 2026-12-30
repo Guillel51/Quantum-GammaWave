@@ -42,17 +42,9 @@ static char *crid(char *d, uint32_t v) { return v == CR_ID_UNKNOWN ? ap(d, "?") 
 #define CR_BYTE 2u        /* (FASE 3 2026-12-22) two hex digits: the other core's fault count (0..15) and the audio's
                            * load peak (0..127) fit in a byte, and eight digits each pushed the last line's markers off
                            * the panel. One kind here costs less code than two writers did. */
-#define CR_NA 3u          /* (FASE 2/3 P0 2026-12-30) "--": the field is not this incident's. A PART capture has no
-                           * stage, page, pack, gx or stack-used word of its own (the tail did not run), so its rows
-                           * carry the label and "--" instead of the previous run's number. One kind in the writer
-                           * the rows already call, so the page keeps one path for FULL and PART. */
 static char *af(char *d, const char *label, uint32_t v, uint32_t kind)
 {
     d = ap(d, label);
-    if (kind == CR_NA) {
-        *d++ = '-'; *d++ = '-'; *d = 0;
-        return d;
-    }
     if (kind == CR_BYTE) {
         *d++ = "0123456789ABCDEF"[(v >> 4) & 15u];
         *d++ = "0123456789ABCDEF"[v & 15u];
@@ -116,11 +108,8 @@ static void crash_page(const fm1_crash_t *c)
 {
     char b[64];
     char *d;
-    uint32_t kind, full;
+    uint32_t kind;
     const char *rn;
-    /* (FASE 2/3 P0 2026-12-30) `full` ONCE: the rows below ask the same question, and a PART capture prints "--"
-     * (CR_NA) or "?" (unknown page/engine/graph) for what only the tail writes, never the previous run's number. */
-    full = cr_full(c);
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
     /* (FASE 7 2026-12-10) THE REPORT SAYS WHICH BUILD DREW IT. The 2026-12-10 fault could not be resolved against
      * any ELF: the addresses fell between instructions of the one CI built, so the firmware on the unit was not that
@@ -167,11 +156,10 @@ static void crash_page(const fm1_crash_t *c)
         crl(b);
         /* (v3.5.18) the step by name: a number that is 1, 2 or 9 for a whole frame names nothing to the owner
          * reading a photo of this screen */
-        d = af(b, "CORE ", cr_core(c), CR_DEC); d = ap(d, " ");
-        ap(d, full ? cr_stage_name(c->stage) : "--");
+        d = af(b, "CORE ", cr_core(c), CR_DEC); d = ap(d, " "); ap(d, cr_stage_name(c->stage));
         {   /* (v3.5.12) a page out of the table reads as ? and not as a number that names nothing */
             uint32_t pv = cr_page_ok(c->page, (uint32_t)(sizeof PAGES / sizeof PAGES[0]));
-            d = ap(d, "  PAGE "); d = crid(d, full ? pv : CR_ID_UNKNOWN);
+            d = ap(d, "  PAGE "); d = crid(d, pv);
         }
         crl(b);
         /* (v3.5.18) A HANG SAYS WHO STOPPED. On a fault the line above names the step and this one is skipped: a
@@ -212,21 +200,16 @@ static void crash_page(const fm1_crash_t *c)
          * neither. */
         if (c->nested & FM1_CR_INFLASH) ap(d, " /XIP");   /* (/IRQ became MASCARA on the SP row: one fact, one word) */
         crl(b);
-        /* (FASE 2/3 P0 2026-12-30) A PART CAPTURE DOES NOT PRINT THE TAIL'S FIELDS AS ITS OWN. `stk_used`, the packed
-         * icfg (ENG/AUD/C1/PK) and `gx` are written by fm1_fault_tail only; without FULL they hold the run before's
-         * words (the v3.6.17 photo read "STK 1008568733 ENG 11 AUD 79" and "GR 22 H 51 L 2" from another incident).
-         * They read "--" (not available) instead, the same words on every PART capture. */
-        d = af(b, "STK ", c->stk_used, full ? CR_DEC : CR_NA);
-        d = ap(d, " ENG "); d = crid(d, full ? cr_eng_ok(cr_ic_eng(c->icfg)) : CR_ID_UNKNOWN);
-        d = af(d, " AUD ", cr_ic_lost(c->icfg), full ? CR_DEC : CR_NA);
+        d = af(b, "STK ", c->stk_used, CR_DEC);
+        d = ap(d, " ENG "); d = crid(d, cr_eng_ok(cr_ic_eng(c->icfg)));
+        d = af(d, " AUD ", cr_ic_lost(c->icfg), CR_DEC);
         crl(b);
         /* (v3.5.11) WHICH DRAWING WAS RUNNING. PAGE alone could not answer it: the restored project's page was 68
          * and the fault landed inside the graph, with nothing to say which entry of the dispatch table had been
          * taken. GR is that entry, H the height it was handed (px) and L the strip mode; one word, written by
          * draw_graph where it branches (fm1_dbg_gx in audio.c). */
-        d = ap(b, "GR   "); d = crid(d, full ? cr_gx_id(c->gx) : CR_ID_UNKNOWN);
-        d = af(d, " H ", cr_gx_h(c->gx), full ? CR_DEC : CR_NA);
-        d = af(d, " L ", cr_gx_kind(c->gx), full ? CR_DEC : CR_NA);
+        d = ap(b, "GR   "); d = crid(d, cr_gx_id(c->gx));
+        d = af(d, " H ", cr_gx_h(c->gx), CR_DEC); d = af(d, " L ", cr_gx_kind(c->gx), CR_DEC);
         crl(b);
         /* (v3.5.36) THE TWO RAW WORDS THE CAUSE IS DERIVED FROM. `CAUSE` is the name cr_kind() built out of the debug
          * unit's words, and that derived name is exactly what open fault #113 could not check from a photo: the report
@@ -246,11 +229,9 @@ static void crash_page(const fm1_crash_t *c)
      * did the other core fall first, and was the sound the context. The last word of the line is the record's own
      * truth about itself: 2ND means this screen is a second fault and the first record was kept. */
     {
-        d = af(b, "C1 ", cr_ic_c1(c->icfg), full ? CR_BYTE : CR_NA);
-        d = af(d, " PK ", cr_ic_peak(c->icfg), full ? CR_BYTE : CR_NA);
-        /* ISR context: in a FULL capture the packed in_audio bit (or the RAM block's ssp test); in a PART capture
-         * INISR from ssp, because the tail's packed word is not this incident's. */
-        if (full ? (cr_ic_in(c->icfg) || cr_in_isr(c)) : cr_in_isr(c))
+        d = af(b, "C1 ", cr_ic_c1(c->icfg), CR_BYTE);
+        d = af(d, " PK ", cr_ic_peak(c->icfg), CR_BYTE);
+        if (cr_ic_in(c->icfg))
             d = ap(d, " ISR");
         /* (FASE 3) the record's own verdict, one call: 2ND = a second fault kept the first record, SP! = the frame's sp
          * was outside the supervisor stack (both at once reads 2ND SP!) */
@@ -285,19 +266,9 @@ static void crash_page2(const fm1_crash_t *c)
     /* (v3.5.51) NO TITLE ON THIS PAGE. The word "TRACE" was drawn here through crl() and the panel's first rows
      * ate it: 38 B of ink nobody saw. The rows say what the page is. */
     cr_y = 28u;                                      /* (the rows page 1 starts at) */
-    /* (FASE 2/3 P0 2026-12-30) A PART CAPTURE IS NOT A BRANCH TRACE. The RAM block writes etm[0] = *(usp),
-     * etm[1] = rete (f[17]), etm[2] = retx (f[18]) and etm[3] = "STKT"; the tail, which would have replaced them
-     * with FM1_ETM_PC(0..3), did not run, and `icfg` holds the raw SFC_CON the handler read (v3.6.19+; in an older
-     * PART record it is the stale packed word). The same four rows get the labels of what the words are. */
-    {   static const char *const lab[8] = { "TR ", "RE ", "RX ", "SF ", "TR ", "TR ", "TR ", "TR " };
-        uint32_t full = cr_full(c);
-        for (i = 0; i < 4u; i++) {
-            uint32_t w = c->etm[i];
-            if (!full && i == 3u)
-                w = c->icfg;
-            af(b, lab[(full ? 4u : 0u) + i], w, CR_HEX);
-            crl(b);
-        }
+    for (i = 0; i < 4u; i++) {                       /* etm[0..3], the branch trace, in the record's own order */
+        af(b, "TR ", c->etm[i], CR_HEX);
+        crl(b);
     }
     /* (FASE 3/3 2026-12-25) THE INCIDENT THIS ONE REPLACED, AND THE READER THAT KEEPS IT IN THE IMAGE. The pair is
      * written in main.c's watchdog branch; console.c also prints it, but the console is compiled out of the target
