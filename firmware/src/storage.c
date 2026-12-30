@@ -108,11 +108,13 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
  * each + `mx[4][3]` = 1304, `FM6_PACKED` is 128 and `fugue` 6, so one more part is 1438, rounded here to 1536: 8140
  * becomes 9676 and project.c's _Static_assert checks the real number (the six-part link failed at 8908 and passes at
  * this one -- the 768 a document had guessed was the FUNB *packed* record, not the unpacked struct). The five-part
- * image keeps 8140 exactly -- six parts cost LOWBUF 1536 B of its ~5.9 KiB free, five cost nothing. */
+ * image keeps 8140 exactly -- six parts cost LOWBUF 1536 B of its ~5.9 KiB free, five cost nothing.
+ * (FASE 6/8 2026-12-30) `G_GLEN` adds one more int16 to `project_t.g[G_COUNT]`: the struct alignment rounds the
+ * two bytes up to 4, so the measured sizes are 8144 and 9680. LOWBUF keeps its floor; the four bytes are declared. */
 #if NPART > 5
-#define QG_SCRATCH_BYTES 9676u
+#define QG_SCRATCH_BYTES 9680u
 #else
-#define QG_SCRATCH_BYTES 8140u
+#define QG_SCRATCH_BYTES 8144u
 #endif
 typedef union __attribute__((may_alias)) {
     uint64_t align;
