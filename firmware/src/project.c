@@ -1700,19 +1700,19 @@ static int project_recall_sound(uint32_t slot, uint32_t k)
     return 0;
 }
 /* track k's sound (engine, sound parameters, FM6 patch; DRUM: the DRUM-X kit) from project p; the rest plays on */
-static void sound_put(project_t *p, uint32_t k)
+static void sound_put(project_t *p, uint32_t k)    /* k: 0..NTRK-1 (song.sel, or its stored confirm_trk) */
 {
-    track_t *t = &trk[k % NTRK];
+    track_t *t = &trk[k];
     const proj_trk_t *s;
     uint32_t i, e;
     proj_phys(p);                                       /* (as project_restore_runtime: the old formats' tracks) */
     proj_fm4(p);
     proj_perc(p);
     proj_phys_gone(p);
-    s = &p->t[k % NTRK];
+    s = &p->t[k];
     e = s->engine;
     load_begin(t, LOAD_SOUND);
-    panic_req |= (uint8_t)(1u << (k % NTRK));
+    panic_req |= (uint8_t)(1u << k);
     fm1_irq_off();
     t->eng_req = (uint8_t)e;
     t->user = 0;
@@ -1722,9 +1722,9 @@ static void sound_put(project_t *p, uint32_t k)
             t->p[i] = (int16_t)param_fit(param_desc_of(e, i), s->p[i]);
     {
         uint8_t v[FP_SIZE + 1u];
-        fm6_unpack(p->fm6[k % NTRK], v);
-        fm6_set_patch(k % NTRK, v);
-        fm6_adopt(k % NTRK);
+        fm6_unpack(p->fm6[k], v);
+        fm6_set_patch(k, v);
+        fm6_adopt(k);
     }
     if (e == ENGI_DRUM) {
         memcpy(dx_kit, dx_kit_ok(p->dx) ? p->dx : DX_KIT_DEF, sizeof dx_kit);

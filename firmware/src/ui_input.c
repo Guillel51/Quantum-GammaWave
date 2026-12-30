@@ -1636,9 +1636,9 @@ static void dk_keep(uint32_t kind)
         for (i = 0; i < 6u; i++) dk.g[i] = song.g[DK_FXG[i]];
     }
 }
-static int dk_back(uint32_t kind, uint32_t k)           /* CANCEL: 0 done */
+static int dk_back(uint32_t kind, uint32_t k)           /* CANCEL: 0 done; k is 0..NTRK-1 (confirm_trk) */
 {
-    track_t *t = &trk[k % NTRK];
+    track_t *t = &trk[k];
     uint32_t i;
     if (kind == CF_DICE_SOUND)
         return undo_sound(k);
@@ -1647,7 +1647,7 @@ static int dk_back(uint32_t kind, uint32_t k)           /* CANCEL: 0 done */
         for (i = 0; i < NSTEP; i++) t->step[i] = dk.step[i];
         t->p[P_SLEN] = dk.slen;
         load_end(t);
-        latch_drop_req |= (uint8_t)(1u << (k % NTRK));
+        latch_drop_req |= (uint8_t)(1u << k);
     } else if (kind == CF_DICE_LFO) {
         for (i = 0; i < 8u; i++) t->p[DK_LFO[i]] = dk.v[i];
     } else {
