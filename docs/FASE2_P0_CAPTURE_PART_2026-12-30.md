@@ -19,7 +19,7 @@ llegara a `FULL` está en el código y en el propio registro:
 | D2 | La página y la herramienta no podían distinguir "tail saltado por XIP apagado" de "tail saltado por SFC ocupado": `icfg` solo lo escribía el tail. | `icfg = 0xE24F009B` en el registro = palabra del run anterior | El bloque RAM escribe `icfg = FM1_SFC_CON_R` (crudo) antes de la decisión; el tail lo sobreescribe con `fm1_dbg_pack()` como su primer store. En `PART`: `0` = XIP apagado (con `/XIP`), bit 31 = SFC ocupado, positivo = XIP encendido y ocioso. |
 | D3 | El marco de excepción guarda `rete` (`f[17]`) y `retx` (`f[18]`) y `fm1_fault_c` los descartaba; por eso H1/H2 (¿el PC rechazado era `0x02871310` o el de la ISR?) no se puede decidir. | `fm1_vec.S`: `[--sp] = {sp, ssp, usp, icfg, psr, rets, retx, rete, reti}` | Bloque RAM: `etm[1] = f[17]` (rete), `etm[2] = f[18]` (retx). En `FULL` el tail sobrescribe los cuatro `etm` con la traza, como siempre. Formato de 96 B intacto. |
 | D4 | La página decía `CORE 0` pero no podía decir si la excepción interrumpió una ISR: `USP`/`USP_SUP` son del tail y clasifican `usp`, que una ISR deja en la pila de la tarea interrumpida. | `RETS = 0x0201407A` (dentro de `fm1_alnk0_irq`) y `usp = 0x01C799DC` (pila de usuario) en el registro | Bit 7 (`0x80`) de `nested`, el último que estaba libre: `FM1_CR_INISR`, calculado en RAM desde `ssp` (`f[23]`): `ssp < _sstack_top` ⇒ había un marco de ISR vivo. Se escribe antes del `magic` y el tail lo conserva. |
-| D5 | En una captura `PART` la página presentaba como actuales campos que solo escribe el tail (`STK`, `ENG`, `AUD`, `GR`, `C1`, `PK`, `stage`, `PAGE`, y las cuatro `TR`). | `STK 1008568733`, `ENG 11 AUD 79`, `GR 22 H 51 L 2`, `TR E92B6792/8118E040` en la foto: palabras del run anterior | En `PART`: esas filas leen `--` y la segunda página etiqueta `TR` (palabra en `usp`), `RE` (rete), `RX` (retx), `RAW` (`icfg` crudo). La fila de flags dice ` ISR PART` o ` PART`. En `FULL` no cambia ni un byte dibujado. |
+| D5 | En una captura `PART` la página presentaba como actuales campos que solo escribe el tail (`STK`, `ENG`, `AUD`, `GR`, `C1`, `PK`, `stage`, `PAGE`, y las cuatro `TR`). | `STK 1008568733`, `ENG 11 AUD 79`, `GR 22 H 51 L 2`, `TR E92B6792/8118E040` en la foto: palabras del run anterior | **Página sin tocar en esta fase** (abajo, §2.1): el módulo `graph (the pages)` tenía 12 B libres y §9 condiciona la mejora de UI a no comprometerlo. `tools/fm1_crash.py` dice ahora, en cada registro `PART`, qué palabras son de este incidente y cuáles no; la página sigue marcando `PART`. |
 
 Lo que **no** se hace: desactivar guards, ampliar ventanas, tocar prioridades de IRQ, mover trabajo de audio, ocultar
 `PART`, limpiar registros ni tocar el watchdog.
@@ -30,14 +30,31 @@ Lo que **no** se hace: desactivar guards, ampliar ventanas, tocar prioridades de
 |---|---|
 | `firmware/hal/fm1_crash.h` | `#define FM1_CR_INISR 0x80u`; `fm1_crash_t` sin cambios (96 B, `_Static_assert` intacto). |
 | `firmware/hal/fm1_irq.h` | Bloque RAM: `INISR` desde `f[23]`; `etm[1] = f[17]`, `etm[2] = f[18]`; `icfg = FM1_SFC_CON_R`; espera acotada al bit 31; test y tail como antes. Tail: conserva `INISR` al reescribir `nested` (`fm1_cr_marks | (nested & INISR)`), porque los marks no lo llevan y una ISR no-audio (TIMER5) con `in_audio=0` no tenía palabra de contexto en `FULL`. |
-| `firmware/src/crash_info.h` | `cr_in_isr(c)`. |
-| `firmware/src/ui_dxb_crash.c` | `fm1_crash_flag_text`: ` ISR PART`; fila C1 en `FULL`: `ISR` si `in_audio` **o** `INISR`; filas del tail en `PART` a `--`; página 2 en `PART`: `TR/RE/RX/RAW`. |
-| `tools/fm1_crash.py` | `layout_warning` describe el `PART` como captura real del bloque RAM (y qué palabras son de este incidente); `explain()` de un FAULT `PART` lo dice. Los tests de herramienta existentes siguen verdes. |
+| `firmware/src/crash_info.h` | `cr_in_isr(c)` (lector de `INISR` para la herramienta y los tests; sin uso en la página ⇒ 0 B en la imagen). |
+| `tools/fm1_crash.py` | `layout_warning` describe el `PART` como captura real del bloque RAM (y qué palabras son de este incidente: `etm[0]=*(usp)`, `etm[1]=rete`, `etm[2]=retx`, `etm[3]=STKT`, `icfg`=SFC crudo); `explain()` de un FAULT `PART` lo dice. Los tests de herramienta existentes siguen verdes. |
 | `tests/crash_part_ctx_test.c` | nuevo: decodificación del registro nuevo, contexto ISR/tarea por `ssp`, `rete/retx`, `SFC_CON` crudo, registro v3.6.17 viejo sin el bit, y **segundo fault en cada uno de los 19 puntos de captura** (el guard conserva el primero, nunca lee `FULL`, el flag `2ND` se ORa; un `FULL` sigue `FULL`). |
 | `tests/crash_part_ctx_source_test.py` | nuevo: contrato de orden en las fuentes (INISR antes del magic; `icfg` antes de la decisión; espera acotada; tail escribe `icfg` primero y `FULL` el último; la página no pinta campos del tail en `PART`). |
 | `tests/run_tests.sh` | entradas de los dos tests nuevos. |
 
 `fm1_fault_c` sigue siendo RAM pura hasta el tail: ningún call nuevo, ningún byte de `.bss`/`.data`/`.noinit` nuevo.
+
+### 2.1 La página del crash no se toca (medido dos veces en el ELF de destino)
+
+§9 pide la mini mejora de UI "solamente si no compromete la memoria ni el módulo de páginas". Se intentó dos
+veces y el build de destino midió el coste:
+
+- primera forma (filas `--` con su propio texto y página 2 con `RE/RX/RAW`): `crash_show` +200 B, `fm1_crash_flag_text`
+  +14 B, `cr_full` sacado de línea +16 B → `graph (the pages)` 120282 / 120064 (**-218**) y el alcance RAMTEXT 8116
+  < 8192;
+- segunda forma (un tipo `CR_NA` en el `af()` que las filas ya usan, y una tabla de etiquetas de 4 palabras en página 2):
+  `crash_show` +144 B, `af` +10 B, `cr_full` +16 B, `cr_in_isr` +16 B → `graph (the pages)` 120206 / 120064 (**-142**),
+  `core + unattributed` 47374 / 47360 (**-14**), alcance 8160.
+
+El módulo tiene 12 B libres y todo su código es vivo (docs/OPTIMIZATION_XIP_PHASE3.md); mover el exceso a otro módulo
+sería mejorar una ventana a costa de otra. Se revirtió `ui_dxb_crash.c` a su estado de v3.6.18 (`git checkout
+cd59f526 -- firmware/src/ui_dxb_crash.c`): la página sigue marcando `PART`, `NO VECTOR`, `?` y el `ISR` de `in_audio`,
+y los campos `PART` que no son de este incidente quedan nombrados en `tools/fm1_crash.py` y en este documento.
+`tests/crash_part_ctx_source_test.py` sostiene que la página no menciona `INISR` ni `cr_in_isr`.
 
 ## 3. Causa raíz del `PC OUT OF RANGE`: lo que sigue sin demostrarse
 
@@ -76,15 +93,35 @@ no se aplica clamp al PC ni se sustituye ningún retorno.
 
 - `crash_part_ctx` [HOST]: 16 checks, verdes (decodificación, `ssp`, `rete/retx`, `SFC_CON` crudo, registro antiguo,
   segundo fault en 19 puntos de captura, `FULL` conservado).
-- `crash_part_ctx_source_test.py` [HOST]: 20 checks, verdes.
+- `crash_part_ctx_source_test.py` [HOST]: 18 checks, verdes.
 - Sin regresiones [HOST]: `crash_report`, `crash_record`, `crash_part`, `crash_v3617`, `crash_boot_states`,
   `crash_trace`, `crash_copy`, `crash_reset`, `crash_stability_test.py`, `crash_tool_layout_test.py`,
   `crash_family_page_test.py`, `fm1_crash_tool_test.py`, `crash_v3617_symbols_test.py` (verdes) y la suite completa
   `NO_PACKAGE=1 tests/run_tests.sh` (salida abajo).
 
-## 6. Recursos
+## 6. Recursos (build AC791N del commit `b3d1b0f6`, run `52674532625`, artefacto `ac791n-b3d1b0f6`)
 
-PENDIENTE-CI
+Comparado con el build de `cd59f526` (run `52661801812`): [ELF AC791N], estático.
+
+| ventana | cd59f526 | b3d1b0f6 | cambio | estado |
+|---|---|---|---|---|
+| XIP (app area) | 581340 / 584306 | 581412 / 584306 | +72 | ok (2894 libres, reserva 2304) |
+| RAMTEXT (+ reach) | 3848, reach 8352 | 3904, reach 8344 | +56, -8 | ok (reach ≥ 8192) |
+| `.data+.bss` | 88648 / 98304 | 88648 / 98304 | 0 | ok |
+| LOWBUF | 26840 / 32768 | 26840 / 32768 | 0 | ok |
+| POOL | 308300 / 320512 | 308300 / 320512 | 0 | ok |
+| NOINIT | 11812 / 15696 | 11812 / 15696 | 0 | ok |
+| stacks user / exception | 14080 / 7936 | 14080 / 7936 | 0 | ok |
+| `graph (the pages)` | 120052 / 120064 | 120052 / 120064 | 0 | ok (+12) |
+| `core + unattributed` | 47336 / 47360 | 47342 / 47360 | +6 (`fm1_fault_tail`) | ok (+18) |
+| resto de módulos | — | — | 0 | ok |
+| CPU por bloque | host: min 286, media 1056, máx 1574 | igual | 0 | [HOST x86] |
+
+El +56 B de RAMTEXT es `fm1_fault_c` (0xEE → 0x126): el registro `INISR` y los dos stores `rete/retx`, la
+instantánea `SFC_CON` y la espera acotada. Ningún campo de diagnóstico se eliminó; el formato sigue en 96 B.
+
+Estado CI de `b3d1b0f6`: `target build` verde, `emulator` verde, `coherence` verde, `release package` verde;
+`host tests` y la release se ven en el cierre de la fase.
 
 ## 7. Riesgos abiertos
 
