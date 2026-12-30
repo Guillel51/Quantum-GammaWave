@@ -288,16 +288,17 @@ void glen_sync(void)
 {
     int32_t g = song.g[G_GLEN], k;
     if (glen_last) {                                    /* (like scale_link: the selected pattern's edit moves it) */
-        int32_t n = trk[song.sel % NTRK].p[P_SLEN];
+        int32_t n = trk[song.sel].p[P_SLEN];                /* song.sel is 0..NTRK-1 (loads and UI clamp it) */
         if (n != glen_last) { g = n; song.g[G_GLEN] = (int16_t)n; }
     }
-    for (k = 0; k < NTRK; k++) {
-        int16_t *p = &trk[k].p[P_SLEN];
-        if (g > 0) {
+    if (g > 0) {
+        for (k = 0; k < NTRK; k++) {
+            int16_t *p = &trk[k].p[P_SLEN];
             if (!glen_last) glen_own[k] = (uint8_t)*p;
             *p = (int16_t)g;
-        } else *p = glen_own[k];
-    }
+        }
+    } else if (glen_last)
+        for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = glen_own[k];
     glen_last = (int16_t)g;
 }
 static uint32_t proj_sum(const project_t *p) { return proj_hash(p, sizeof *p - 4u); }
