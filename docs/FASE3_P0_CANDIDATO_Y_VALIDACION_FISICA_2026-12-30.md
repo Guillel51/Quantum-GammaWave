@@ -133,8 +133,8 @@ El registro mide 96 B (`fm1_crash_t`, `firmware/hal/fm1_crash.h`). El JSON separ
 | Nombre en el pedido | Dónde está | Qué es |
 |---|---|---|
 | **FULL / PART** | `nested & 0x02` (`FM1_CR_FULL`) | **FULL**: el tail XIP terminó y puso el bit como último store. **PART**: el tail no corrió (el bloque RAM quedó como quedó) |
-| centinela `STKT` | `etm[3] == 0x53544B54` | lo escribe el bloque RAM en **toda** captura desde v3.6.19. Sin `STKT`, un PART es de otro build o está partido: `etm` e `icfg` son de la corrida anterior → **no sirve para H1/H2** |
-| **INISR** | `nested & 0x80` (`FM1_CR_INISR`) | `1`: el `ssp` del marco estaba por debajo de `_sstack_top` (0x01c7bf80) → había un marco de ISR vivo: la excepción interrumpió una **ISR**. `0`: código de **tarea**. Se conserva en PART y en FULL |
+| centinela `STKT` | `etm[3] == 0x53544B54` | lo escribe el bloque RAM en **toda** captura desde v3.6.19. Sin `STKT`, un PART es de otro build o está partido: `etm` e `icfg` son de la corrida anterior → **no sirve para H1/H2**. Ojo (Fase 3/3): v3.6.17/18 también lo escribían cuando `usp` estaba en la pila de usuario; `STKT` solo no prueba el build |
+| **INISR** | `nested & 0x80` (`FM1_CR_INISR`) | `1`: el `ssp` del marco estaba por debajo de `_sstack_top` (0x01c7bf80) → había un marco de ISR vivo: la excepción interrumpió una **ISR** (y prueba v3.6.19+). `0`: código de **tarea** si la unidad corre v3.6.19+ (confirmar con 0x15); un PART viejo con `usp` en ventana también da 0. Se conserva en PART y en FULL |
 | **RE** (`rete`) | PART con `STKT`: `etm[1]` | `f[17]` del marco de excepción (el bloque RAM lo guarda directo). En FULL **no existe**: el tail reescribe los 4 `etm` con la traza |
 | **RX** (`retx`) | PART con `STKT`: `etm[2]` | `f[18]` del marco. Igual que RE |
 | **SF** | PART con `STKT`: `icfg` | palabra **cruda de `SFC_CON`** leída a la entrada del manejador. `0` = XIP apagado; bit 31 = 1 (`≥ 0x80000000`) = parte ocupada (busy); positivo con bit 31 = 0 = XIP encendido y libre. En FULL `icfg` es el paquete de diagnóstico (`fm1_dbg_pack`), no `SFC_CON` |
@@ -180,7 +180,9 @@ Reglas de lectura:
 1. **Primero**: `nested & 0x02`. Si está, es FULL → ir a §4.4. Si no está, exigir `etm[3] == STKT`; sin centinela
    el registro no decide nada (PART viejo o partido).
 2. **INISR y RE/RX tienen que coincidir**. INISR = 1 con RE/RX en dirección de ISR → **H1**. INISR = 0 con RE/RX
-   en dirección de tarea (p. ej. dentro de `graph_slicer`) → **H2**.
+   en dirección de tarea (p. ej. dentro de `graph_slicer`), **con la unidad confirmada en v3.6.19** (0x15) → **H2**.
+   Con INISR = 0 y sin esa confirmación, el registro puede ser un PART de v3.6.17/18 con `usp` en la pila de
+   usuario (`STKT` presente, `etm`/`icfg` de la corrida anterior): no se lee como H2.
 3. **Si no coinciden**, es una tercera lectura, no H1 ni H2: INISR = 1 con RE/RX fuera de la ISR; INISR = 0 con
    RE/RX en la ISR; INISR = 0 con RE/RX en una zona que no es `graph_slicer` ni la tarea del caso. Se reporta así
    y no se fuerza la hipótesis.

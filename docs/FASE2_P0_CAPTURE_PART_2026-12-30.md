@@ -142,8 +142,14 @@ el commit de la instantánea (ver §8).
    registro la nombre (contexto, `rete`/`retx`, `SFC_CON`).
 2. La espera acotada de 20 000 vueltas es una cota nueva del manejador ante un SFC atascado; si el SFC no se libera,
    el comportamiento es el anterior (PART + petición de reset).
-3. Los registros `PART` antiguos (v3.6.17/v3.6.18) no llevan `INISR`, ni `rete/retx` en `etm[1..2]`, ni centinela
-   `STKT`, ni `SFC_CON` en `icfg`. La página no se tocó (sigue mostrando esos campos tal cual); la herramienta los
+3. Los registros `PART` antiguos (v3.6.17/v3.6.18) no llevan `INISR`, ni `rete/retx` en `etm[1..2]`, ni `SFC_CON`
+   en `icfg`.
+   **(FASE 3/3, 2026-12-30)** El centinela `STKT` es más débil de lo que decía esta frase: v3.6.17/v3.6.18 lo
+   escribían cuando `usp` estaba dentro de la pila de usuario (estaba dentro del test de `usp`), y la captura real
+   de v3.6.17 lo llevaba. Un `PART` con `STKT` e `INISR=0` es por tanto ambiguo: tarea de v3.6.19+ **o** un `PART`
+   viejo con `usp` en ventana cuyos `etm[1]/etm[2]/icfg` son de la corrida anterior. `INISR=1` sí prueba v3.6.19+
+   (el bit no existía antes). `tools/fm1_crash.py` y `tools/fm1_tr.py` ahora lo advierten; el protocolo de Fase 3
+   pide confirmar la versión de la unidad (0x15) antes de leer RE/RX de un `PART` con `INISR=0`. La página no se tocó (sigue mostrando esos campos tal cual); la herramienta los
    reconoce por la ausencia de `STKT` y no los presenta como de este incidente. Un `PART` de v3.6.19+ siempre lleva
    `STKT`; `etm[0]` solo es de este incidente si `usp` estaba dentro de la pila de usuario.
 4. Sin unidad FM-1: nada de esto está medido en el AC791N (clase [NO MEDIDO]); la validación física es la Fase 3.

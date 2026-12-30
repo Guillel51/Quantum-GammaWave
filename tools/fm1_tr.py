@@ -39,6 +39,32 @@ import sys
 
 XIP_BASE = 0x02000000
 TOOL = "tools/fm1_tr.py"
+# fm1_crash.h / crash_info.h constants the record carries (v3.6.19 and later for the PART ones)
+CR_MAGIC = 0x43525348             # FM1_CRASH_MAGIC ("CRSH")
+CR_NESTED = 1                     # FM1_CR_NESTED: a second fault was kept out (2ND)
+CR_FULL = 2                       # FM1_CR_FULL: the XIP tail ran and wrote the branch trace
+CR_INISR = 0x80                   # FM1_CR_INISR: ssp was below the supervisor top (an ISR was running)
+CR_STKT = 0x53544B54              # etm[3] sentinel of a PART capture of v3.6.19+
+CR_PC_FLAG = 0x00800000           # CR_PC_FLAG: bit 23 marks a PC in the XIP window (cr_pc_norm)
+
+
+def norm_pc(w):
+    """(value, note): clear the XIP PC flag the way cr_pc_norm() does; anything else is left as it is."""
+    if w & CR_PC_FLAG:
+        n = w & ~CR_PC_FLAG
+        if XIP_BASE <= n < XIP_BASE + 0x100000:
+            return n, "PC flag bit 23 cleared"
+    return w, ""
+
+
+def pv_line(pv):
+    """the page's `PV <count decimal> <pc hex>` pair: previous incident, not this record's."""
+    m = re.match(r"^\s*(\d+)\s+([0-9A-Fa-f]{1,8})\s*$", pv)
+    if not m:
+        print("\nPV %r: does not parse as `<count> <pc>`; the page prints the pair that way." % pv)
+        return
+    print("\nPV: previous incident count %s, its pc 0x%08X (the previous record, not this incident's pc)"
+          % (m.group(1), int(m.group(2), 16)))
 
 
 def run(cmd):
@@ -167,7 +193,16 @@ def main():
         words = [int(w, 16) for w in a.words.split(",") if w.strip()]
 
     hang = None
+    nested = 0
     if rec is not None:
+        # a cold .noinit is 0xFF everywhere: no magic, and vec/nested would read as a hang with every flag set
+        magic = rec.get("magic")
+        magic = magic["dec"] if isinstance(magic, dict) else magic
+        if magic is not None and (magic & 0xFFFFFFFF) != CR_MAGIC:
+            print("%s: magic 0x%08X is not FM1_CRASH_MAGIC (0x%08X): not a record of this firmware (cold .noinit "
+                  "or other RAM data). No class, no symbolization." % (os.path.basename(a.record), magic & 0xFFFFFFFF,
+                                                                         CR_MAGIC))
+            return 0
         vec = rec.get("vec")
         vec = vec["dec"] if isinstance(vec, dict) else vec
         hang = (vec & 0xFFFFFFFF) == 0xFFFFFFFF
@@ -176,10 +211,11 @@ def main():
         print("%s: vec 0x%08X -> %s; record %s" % (
             os.path.basename(a.record), vec & 0xFFFFFFFF,
             "HANG (no vector taken)" if hang else "fault",
-            "complete (FM1_CR_FULL set)" if nested & 2 else "PARTIAL (no FM1_CR_FULL)"))
+            "complete (FM1_CR_FULL set)" if nested & CR_FULL else "PARTIAL (no FM1_CR_FULL)"))
         print("  marks: %s" % (", ".join(
-            [n for b, n in ((0x10, "/XIP flash window"), (0x20, "/IRQ masked"), (0x40, "STALL")) if nested & b])
-            or "none"))
+            [n for b, n in ((CR_NESTED, "2ND (second fault kept out)"), (0x10, "/XIP flash window"),
+                            (0x20, "/IRQ masked"), (0x40, "STALL"), (CR_INISR, "INISR (exception in an ISR)"))
+             if nested & b]) or "none"))
 
     if hang:
         after, kept, word = aud_verdict(words)
@@ -192,7 +228,34 @@ def main():
         frames = frames["dec"] if isinstance(frames, dict) else frames
         if frames:
             print("  uptime_ms (frames the last run drew) %d" % frames)
+        if pv:
+            pv_line(pv)
         return 0
+
+    # (FASE 3/3 2026-12-30) A PART RECORD IS NOT A TRACE. The v3.6.19 PART block writes etm[1]=rete, etm[2]=retx,
+    # etm[3]=STKT and leaves etm[0] as the word at usp; an older PART has no sentinel and its etm words are the
+    # previous run's. The tool used to symbolize all four as branch trace words in both cases.
+    full = bool(rec is not None and (nested & CR_FULL))
+    stkt = len(words) >= 4 and words[3] == CR_STKT
+    if rec is not None and not full:
+        if not stkt:
+            print("\nPART CAPTURE WITHOUT STKT: the sentinel of this build is absent, so etm and icfg are the previous")
+            print("  run's or the block is torn. They are not this incident's and are NOT symbolized as trace:")
+            print("  raw etm: " + " ".join("0x%08X" % w for w in words))
+            if pv:
+                pv_line(pv)
+            return 0
+        print("\nPART CAPTURE WITH STKT (etm[3] = 0x%08X): the XIP tail did not run, there is NO branch trace." % CR_STKT)
+        print("  etm[0] 0x%08X = *(usp), the word on the interrupted user stack (not a return address by itself)" % words[0])
+        print("  etm[1] = rete, etm[2] = retx: the exception frame's two PC registers (compared against this ELF)")
+        if not nested & CR_INISR:
+            print("  CAUTION: INISR=0. STKT alone does not prove the build: an older PART (v3.6.17/18) with usp inside")
+            print("  the user stack also wrote STKT and then etm[1]/etm[2] are the previous run's, not rete/retx.")
+            print("  Confirm the unit's version (0x15) before reading these two words as this incident's.")
+        print("  icfg in a PART is raw SFC_CON (0 = XIP off, bit 31 = busy), not a trace word")
+        rows = [(words[1], "etm[1] rete"), (words[2], "etm[2] retx")]
+    else:
+        rows = [(w, "") for w in words]
 
     syms = load_symbols(a.elf, a.nm, a.map)
     lo = min(syms) if syms else None
@@ -200,15 +263,19 @@ def main():
     print("\nELF %s: %d text symbols; .text 0x%08X..0x%08X" % (a.elf, len(syms), lo or 0, hi))
     print("\n%-12s %-10s %-34s %s" % ("word", "as address", "symbol", "offset / note"))
     seen = {}
-    for i, w in enumerate(words):
+    for w, slot in rows:
         if w == 0:
-            print("%-12s %-10s %-34s %s" % ("0x%08X" % w, "-", "-", "0: nothing written (etm[%d])" % i))
+            print("%-12s %-10s %-34s %s" % ("0x%08X" % w, "-", "-", (slot + ": nothing written") if slot else "nothing"))
             continue
-        addr, note = w, ""
-        if lo is not None and w < (hi - lo):
-            addr, note = XIP_BASE + w, "bare offset + 0x02000000"
+        v, note = norm_pc(w)
+        addr = v
+        if lo is not None and v < (hi - lo):
+            addr = XIP_BASE + v
+            note = (note + "; " if note else "") + "bare offset + 0x02000000"
+        if slot:
+            note = (note + "; " if note else "") + slot
         r = resolve(addr, syms)
-        seen.setdefault(addr, []).append(i)
+        seen.setdefault(addr, []).append(slot or "etm")
         if r:
             name, off = r
             print("%-12s %-10s %-34s +0x%X%s" % ("0x%08X" % w, "0x%08X" % addr, name, off,
@@ -220,13 +287,9 @@ def main():
                                                                "  (%s)" % note if note else ""))
     rep = {k: v for k, v in seen.items() if len(v) > 1}
     if rep:
-        print("\nrepeated: " + ", ".join("0x%08X at etm%s" % (k, v) for k, v in rep.items()))
+        print("\nrepeated: " + ", ".join("0x%08X at %s" % (k, v) for k, v in rep.items()))
     if pv:
-        m = re.match(r"^\s*(\d+)\s+([0-9A-Fa-f]{1,8})\s*$", pv)
-        if not m:
-            print("\nPV %r: does not parse as `<count> <pc>`; the page prints the pair that way." % pv)
-        else:
-            print("\nPV: previous incident count %s, its pc 0x%08X" % (m.group(1), int(m.group(2), 16)))
+        pv_line(pv)
     return 0
 
 

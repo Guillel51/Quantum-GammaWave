@@ -49,6 +49,7 @@ STATUS = {0: "ok", 1: "no-record", 7: "malformed-request"}
 # different build's layout, or RAM a reset tore. This firmware's hang writer sets FULL as its LAST store, so a block
 # without that bit is not one of its records, and reading it field by field invents a reset, a stage and an engine.
 # One flag is the whole test.
+CR_MAGIC = 0x43525348             # firmware/hal/fm1_crash.h FM1_CRASH_MAGIC ("CRSH")
 CR_FULL = 2                       # firmware/hal/fm1_crash.h FM1_CR_FULL
 CR_INISR = 0x80                   # FM1_CR_INISR: ssp was below the supervisor top, so an ISR frame was live
 CR_STKT = 0x53544B54               # etm[3] sentinel the RAM block writes on every capture (v3.6.19 and later)
@@ -103,6 +104,13 @@ def decode(body):
 
 def layout_warning(rec):
     """why these 96 bytes cannot be read as fm1_crash_t of this firmware, or None when they can"""
+    # (FASE 3/3 2026-12-30) THE MAGIC COMES FIRST. A cold .noinit is 0xFF everywhere: its vec is the hang's own
+    # 0xFFFFFFFF, its nested has every bit (FULL included) and the tool used to name "FLASH WINDOW (XIP off)"
+    # from those bytes. The firmware's readers ask the magic before any class (crash_info.h, crash_boot_states_test);
+    # the tool asks it here too, before FULL, so no field of a block without the magic can become an incident.
+    if rec["magic"] != CR_MAGIC:
+        return ("magic 0x%08X is not FM1_CRASH_MAGIC (0x%08X): not a record of this firmware -- a cold .noinit or "
+                "other RAM data; no field can be read as an incident" % (rec["magic"], CR_MAGIC))
     if rec["nested"] & CR_FULL:
         return None
     # (FASE 2/3 P0 2026-12-30) A PART CAPTURE IS A REAL RECORD OF THIS BUILD, NOT ONLY A TORN ONE. The RAM block
@@ -115,11 +123,19 @@ def layout_warning(rec):
         return ("nested 0x%08X has no FULL bit and no STKT sentinel in etm[3]: not a capture of this build (v3.6.19 "
                 "or later) -- a torn record or RAM from an older build; none of its words can be read as this "
                 "incident's" % rec["nested"])
+    if rec["nested"] & CR_INISR:
+        ctx = "the exception interrupted an ISR (INISR; only v3.6.19+ writes it)"
+    else:
+        # (FASE 3/3 2026-12-30) STKT ALONE DOES NOT PROVE THE BUILD. v3.6.17 and v3.6.18 also wrote the sentinel
+        # when usp was inside the user stack (it was inside that test; Fase 2 made it unconditional). A PART of
+        # those builds has nested without INISR and its etm[1]/etm[2]/icfg are the previous run's, so with INISR=0
+        # the words are task-context evidence only if the unit runs v3.6.19+ (0x15 version, or INISR=1 elsewhere).
+        ctx = ("task code if the unit runs v3.6.19+; an older PART (v3.6.17/18) with usp inside the user stack also "
+               "carries STKT and its etm[1]/etm[2]/icfg are the previous run's -- check the unit's 0x15 version")
     return ("nested 0x%08X has no FULL bit: the XIP tail did not run; the RAM block's words are vec, pc, rets, emu, "
             "dbg, sp, usp, psr, reset, flags, etm[1]=rete, etm[2]=retx, etm[3]=STKT, etm[0]=*(usp) if usp is in the "
             "user stack, icfg=raw SFC_CON (0 = XIP off, bit 31 = part busy); context: %s. uptime, early, stage, "
-            "page, gx and stk_used are the previous run's"
-            % (rec["nested"], "an ISR was running (INISR)" if rec["nested"] & CR_INISR else "task code"))
+            "page, gx and stk_used are the previous run's" % (rec["nested"], ctx))
 
 
 CR_HANG_AUDIO_TOGETHER = 64       # firmware/src/crash_info.h: under this many halves is the block in flight
@@ -159,7 +175,9 @@ def explain(rec):
             return ("FAULT (CPU exception)",
                     "vec 0x%08X: a vector was taken, not a hang; PART capture (tail did not run): %s; rete/retx in "
                     "etm[1]/etm[2], icfg is the raw SFC_CON it read"
-                    % (rec["vec"], "exception interrupted an ISR" if rec["nested"] & CR_INISR else "task code"))
+                    % (rec["vec"], "exception interrupted an ISR" if rec["nested"] & CR_INISR else
+                       "task code (v3.6.19+: INISR=0; an older PART with usp in the user window also has STKT, its "
+                       "etm/icfg are the previous run's -- verify the build)"))
         return ("FAULT (CPU exception)", "vec 0x%08X: a vector was taken, so this is not a hang" % rec["vec"])
     if rec["nested"] & 0x10:
         return ("FLASH WINDOW (XIP off)",

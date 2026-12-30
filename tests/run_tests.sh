@@ -975,7 +975,15 @@ if [ -f build/gen/felucca_tables.h ]; then
     # second fault at every capture point, and the page's PART/ISR/"--" contract over the sources.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_part_ctx" tests/crash_part_ctx_test.c -lm
     run "crash record: PART keeps its ISR context, rete/retx and the raw SFC word; second fault at every point" "$OUT/crash_part_ctx"
-    run "crash page: PART prints ISR/-- and page 2 labels RE/RX/RAW (source contract)" python3 tests/crash_part_ctx_source_test.py
+    run "crash page: untouched for the PART fix (it names neither INISR nor cr_in_isr; source contract)" python3 tests/crash_part_ctx_source_test.py
+    # (FASE 3/3 2026-12-30) THE OLD HANDLER FAILS THESE CHECKS, THE NEW ONE PASSES THEM: the v3.6.17 condition
+    # (SFC busy + XIP on) under both store orders, the bounded wait (20 000 reads), XIP off, and the tail's INISR.
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_v3617_fix" tests/crash_v3617_fix_test.c -lm
+    run "crash fix: old v3.6.17 handler loses PART context/rete-retx/raw SFC; the v3.6.19 handler keeps them [HOST]" "$OUT/crash_v3617_fix"
+    # (FASE 3/3 2026-12-30) DIAGNOSTIC MATRIX: fm1_crash.py and fm1_tr.py against the real saved records and the
+    # synthetic cases (PC out of range, invalid RETS, PART/FULL, 2ND, in/out ISR, invalid TR, PV high, cold NOINIT).
+    run "CRASH DIAG MATRIX: fm1_crash.py and fm1_tr.py read the 13 cases without inventing a class from partial data" \
+        python3 tests/crash_diag_matrix_test.py
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/diag_class" tests/diag_class_test.c -lm
     run "DIAG CLASS: AUDIO DEAD, LOOP SPIN, CORE 1 ONLY, CPU GONE, NOT DETERMINED and AFTER FAULT" \
         "$OUT/diag_class"
