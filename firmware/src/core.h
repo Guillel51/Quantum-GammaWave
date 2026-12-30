@@ -1290,22 +1290,7 @@ static inline uint32_t seq_len_turn(track_t *t, int32_t d)
         song.g[G_GLEN] = (int16_t)n;      /* linked: the global length follows, every pattern with it */
     return (uint32_t)n;
 }
-static inline __attribute__((always_inline)) void glen_sync(void)
-{
-    int32_t g = song.g[G_GLEN], k;
-    if (g < 0) g = 0;
-    if (g > NSTEP) g = NSTEP;
-    if (g > 0) {
-        for (k = 0; k < NTRK; k++) {
-            int32_t n = trk[k].p[P_SLEN];
-            if (!glen_last) glen_own[k] = (uint8_t)(n < 1 ? 1 : n > NSTEP ? NSTEP : n);
-            trk[k].p[P_SLEN] = (int16_t)g;
-        }
-    } else if (glen_last) {
-        for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = glen_own[k];
-    }
-    glen_last = (int16_t)g;
-}
+void glen_sync(void);
 /* (FASE 8) eng_formant.c: a vowel's three formants (Hz*16, BW*16), read-only for the VOICE page */
 void formant_show(int32_t pos, int32_t *f, int32_t *b);
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */

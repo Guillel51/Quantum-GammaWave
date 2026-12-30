@@ -282,6 +282,21 @@ static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes (t
 }
 uint8_t glen_own[NTRK];                                /* (FASE 6/8) own lengths while GLOB > LENGTH links them */
 int16_t glen_last;                                     /* .. the global applied last (0: independent) */
+/* (FASE 6/8) Applies GLOB > LENGTH to every pattern, or puts each own length back when LINK is 0. Runs every UI
+ * frame; P_SLEN is already clamped on every load and edit, so the copy needs no clamp of its own. */
+void glen_sync(void)
+{
+    int32_t g = song.g[G_GLEN], k;
+    if (g > NSTEP) g = NSTEP;
+    if (g > 0) {
+        for (k = 0; k < NTRK; k++) {
+            if (!glen_last) glen_own[k] = (uint8_t)trk[k].p[P_SLEN];
+            trk[k].p[P_SLEN] = (int16_t)g;
+        }
+    } else if (glen_last)
+        for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = glen_own[k];
+    glen_last = (int16_t)g;
+}
 static uint32_t proj_sum(const project_t *p) { return proj_hash(p, sizeof *p - 4u); }
 static int proj_ok(const project_t *q) { return q->magic == PROJ_MAGIC && q->size == sizeof *q &&
     q->sum == proj_sum(q) && chain_valid(&q->chain) && motion_valid(&q->motion); }
