@@ -298,6 +298,10 @@ jobs:
           # contra un baseline de 26 368, o sea 22 B; tope 26 500 sin tocar (110 libres). El mismo commit midio
           # `voice + mod` en 15 336 (antes 15 390: los cuatro clamp() de estado pasan a clamp_sym() y pagan las dos
           # cotas nuevas con 54 B de sobra) y XIP 580 808 de 584 306.
+          # (FASE 8/10 2026-12-30) "usb + midi" 0 -> 62: tempo_rescale() vive en midi_clock.c (donde estaba la copia
+          # del reloj externo) y lo comparten el BPM interno y midi_clock_pulse; +62 B sobre el baseline 4160, medido
+          # en el ELF AC791N de bf6ac54b: usb + midi 4222 / cap 4352 (130 libres), graph + sequencer y graph (the pages)
+          # bajan bajo su tope, RAM libre 9656 y RAMTEXT dentro del piso. Ningun cap ni piso se movio.
           # (v3.5.102 2026-12-27) UI 294 -> 298: +4 B por la ventana de flash. fl_enter pregunta
           # fm1_mc_job_busy() (el macro que empieza por fm1_mc_on) en vez de comparar job y done: las mismas dos
           # cargas y una comparacion, mas el test del flag. Medido en el ELF AC791N de 7fd91c94: ui 132 888 de
@@ -312,7 +316,7 @@ jobs:
             --allow-growth "engines=622" --allow-growth "voice + mod=162" \
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=298" --allow-growth RAMTEXT=1024 \
-            --allow-growth "storage + ota=150"
+            --allow-growth "storage + ota=150" --allow-growth "usb + midi=62"
           # (FASE 12/12 2026-12-29, v3.6.18) "storage + ota" 94 -> 150: el EQ de master y M-WIDTH viajan con el
           # proyecto (bloque 'E' 'M', 7 B empaquetados cuando no estan en su default). Medido en el ELF AC791N de
           # 86a5b414: 19 802 -> 19 952 B, 16 B BAJO su tope de 19 968 sin mover el cap (tres recortes del propio
