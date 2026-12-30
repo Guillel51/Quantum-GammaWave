@@ -240,9 +240,11 @@ static uint16_t *const PRESET_NAMES_DST[PRESET_PACK_N] = {
 };
 /* (3.3.3) one bit a preset: the legacy alias flag the list skips (319 bits = 40 B) */
 #define PRESET_TOTAL (PRESET_N_ANALOG_PRESETS + PRESET_N_PHASE_PRESETS + PRESET_N_LOFI_PRESETS +                       PRESET_N_FORMANT_PRESETS + PRESET_N_WHEEL_PRESETS + PRESET_N_DRUM_PRESETS +                       PRESET_N_NOISE_PRESETS + PRESET_N_FM6_PRESETS + PRESET_N_WT_PRESETS +                       PRESET_N_AD_PRESETS + PRESET_N_DIGITAL_PRESETS)
-/* the sizes above and the pack must agree, or the bitmap and the lists walk different libraries */
+/* the sizes above and the pack must agree, or the lists walk different libraries. PRESET_LEGACY is generated
+ * with the pack (tools/gen_preset_pack.py): the 319 legacy bits were the only reason presets_pack_init()
+ * decoded every record at boot, O(n^2) in the library; now boot copies the names and nothing else. */
 typedef char qg_preset_total_check[PRESET_TOTAL == 319 ? 1 : -1];
-static uint8_t PRESET_LEGACY[(PRESET_TOTAL + 7u) / 8u];
+typedef char qg_preset_legacy_check[(PRESET_TOTAL + 7u) / 8u == sizeof PRESET_LEGACY ? 1 : -1];
 int32_t eng_legacy_bit(const engine_t *en, uint32_t i)
 {
     int32_t slot = eng_slot_of(en), pk = slot >= 0 ? PACK_OF_ENG[slot] : -1;
@@ -257,7 +259,7 @@ int32_t eng_legacy_bit(const engine_t *en, uint32_t i)
 static uint8_t presets_ready;
 void presets_pack_init(void)
 {
-    uint32_t e, i, base = 0;
+    uint32_t e, i;
     if (presets_ready)
         return;
     presets_ready = 1;
@@ -266,20 +268,10 @@ void presets_pack_init(void)
         const uint8_t *nm = PRESET_BLOB + p->nm;
         uint16_t *out = PRESET_NAMES_DST[e];
         /* the names are a plain array per library: the payload is a bit stream this no longer touches, so boot
-         * copies 2 bytes a preset and stops (319 x 2 = 638 B, against 10 846 before). */
-        for (i = 0; i < p->n; i++) {
-            preset_t rec;
-            uint32_t at = base + i;
+         * copies 2 bytes a preset and stops (319 x 2 = 638 B, against 10 846 before). The legacy bitmap is
+         * generated with the pack, so no record is decoded here. */
+        for (i = 0; i < p->n; i++)
             *out++ = (uint16_t)((uint32_t)nm[2u * i] | (uint32_t)nm[2u * i + 1u] << 8);
-            /* the one flag the lists need without a record: the legacy alias bit. Decoding here costs the CPU
-             * of a boot (319 records) and saves the storage of 319 of them. */
-            memset(&rec, 0, sizeof rec);
-            rec.name = (uint16_t)((uint32_t)nm[2u * i] | (uint32_t)nm[2u * i + 1u] << 8);
-            payload_fill(&rec, p, (uint32_t)i);
-            if (rec.legacy)
-                PRESET_LEGACY[at >> 3] |= (uint8_t)(1u << (at & 7u));
-        }
-        base += p->n;
     }
 }
 /* the payload (the 32 bytes after the name) of pack entry idx, decoded into dst->payload's bytes */

@@ -143,12 +143,13 @@ def main():
         raise SystemExit("gen_preset_pack.py OBJ DESTDIR")
     obj, dest = Path(sys.argv[1]), Path(sys.argv[2])
     secs = sections(obj)
-    blob, counts, entry = bytearray(), [], []
+    blob, counts, entry, legacy_bits = bytearray(), [], [], []
     for t in TABLES:
         data = table_bytes(obj, secs, t)
         default, widths, masks, values, names = pack(t, data)
         if decode(default, widths, masks, values, names) != data:
             raise SystemExit(f"gen_preset_pack: {t}: the packed form does not decode to the compiler's bytes")
+        legacy_bits += [1 if data[i + PRESET_SIZE - 1] else 0 for i in range(0, len(data), PRESET_SIZE)]
         dflt = len(blob)
         blob += default
         wd = len(blob)
@@ -167,6 +168,10 @@ def main():
     if len(blob) > 0xFFFF:
         raise SystemExit("gen_preset_pack: the blob needs 16-bit offsets (over 65 535 B)")
 
+    legacy = bytearray((len(legacy_bits) + 7) // 8)
+    for at, bit in enumerate(legacy_bits):
+        if bit:
+            legacy[at >> 3] |= 1 << (at & 7)
     dest.mkdir(parents=True, exist_ok=True)
     with open(dest / "preset_counts.h", "w", encoding="utf-8") as f:
         f.write("/* SPDX-License-Identifier: GPL-3.0-only\n"
@@ -189,6 +194,13 @@ def main():
         f.write("#define QG_PRESET_TABLES(X) \\\n")
         f.write(" \\\n".join("    X(%s)" % t for t in TABLES) + "\n")
         f.write("typedef struct { uint16_t dflt, wd, bits, vals, nm; uint8_t n; } preset_pack_t;\n")
+        f.write("/* the legacy alias flag of every factory preset, in PRESET_PACK order: %d bits, generated from the\n"
+                " * tables so presets_pack_init() no longer decodes all %d records at boot just for this bitmap. */\n"
+                % (len(legacy_bits), len(legacy_bits)))
+        f.write("static const uint8_t PRESET_LEGACY[%d] = {\n" % len(legacy))
+        for i in range(0, len(legacy), 16):
+            f.write("    " + ",".join(str(b) for b in legacy[i:i + 16]) + ",\n")
+        f.write("};\n")
         f.write("static const uint8_t PRESET_BLOB[%d] = {\n" % len(blob))
         for i in range(0, len(blob), 20):
             f.write("    " + ",".join(str(b) for b in blob[i:i + 20]) + ",\n")
