@@ -161,13 +161,18 @@ Peor tiempo medido en host (`[HOST x86-64]`, no es la FM-1):
 | `14626f48` | verde | verde | verde | verde | — |
 | `ecf6fc8c` | (mismo árbol) | — | verde | — | tag and publish verde; `release v3.6.19` **rojo** (ver abajo) |
 | `1a381900` | verde | verde | verde | verde | tag and publish verde |
-| `b7300878` | ver §7.1 | ver §7.1 | ver §7.1 | ver §7.1 | — |
-| commit de este informe | ver §7.1 | ver §7.1 | ver §7.1 | ver §7.1 | — |
+| `b7300878` | [CI] ver §7.1 | [CI] ver §7.1 | [CI] ver §7.1 | [CI] ver §7.1 | — |
+| `53904cc7` (este informe + tests/herramientas) | verde | in_progress al cerrar la sesión | verde | verde | tag and publish verde; `release v3.6.19` in_progress |
 
 ### 7.1 Estado de este commit
 
-Se completa tras el push: los resultados de `target build`, `host tests`, `coherence`, `release package` y
-`site_check.py` de este commit están en la tabla de §11 (se anexan al cerrar la sesión).
+Medido por API de GitHub Actions para `53904cc7` (2026-12-30): `coherence` verde, `target build` verde,
+`emulator` verde, `release package` verde, `tag and publish` verde; `host tests` (run 52707797796) y
+`release v3.6.19` (run 52708046654) seguían `in_progress` al cerrar la sesión. `tools/coherence_check.py` y
+`tools/site_check.py` locales verdes. La suite completa local no se corrió (tiempo de este host); los nuevos tests
+sí se corrieron en este host [HOST]: `crash_diag_matrix_test.py` (35 checks, verde), `crash_v3617_fix_test.c`
+(13 checks, verde), `crash_tool_layout_test.py`, `fm1_crash_tool_test.py`, `crash_part_ctx` y
+`crash_part_ctx_source_test.py` verdes.
 
 ### 7.2 Pendiente abierto: workflow `release` atestiguado
 
@@ -262,7 +267,9 @@ Resumen:
 - Fase 3/3 no cambia firmware: sólo tests, herramientas de diagnóstico y documentación; **no** sube versión ni
   publica release nueva (§10, cambio que no toca firmware).
 - Pendientes antes de dar el incidente por cerrado: (a) el workflow `release` atestiguado (§7.2); (b) la
-  validación física (§10); (c) CI de este commit (§7.1).
+  validación física (§10); (c) que terminen `host tests` y `release v3.6.19` en CI para `53904cc7` (§7.1; al
+  cerrar la sesión seguían `in_progress`; `coherence`, `target build`, `emulator`, `release package` y
+  `tag and publish` verdes).
 
 ## 12. Riesgos residuales
 
