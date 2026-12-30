@@ -2288,6 +2288,7 @@ function makeMockDevice(opt = {}) {
     D("GAIN", F.BIPCT, -24, 24, 0),                    /* G_EQGAIN 72 */
     D("Q", F.PCT, 0, 127, 64),                         /* G_EQQ 73 */
     D("M-WIDE", F.PCT, 0, 127, 64),                    /* (QG-1 v1.4) G_MWIDTH 74: Master Stereo Width */
+    D("LINK", F.STEPS, 0, 64, 0),                      /* (FASE 6/8) G_GLEN 75: GLOB > LENGTH, 0 every pattern its own length */
   ];
   const NONE = D("-", F.INT, 0, 0, 0);
   const RATIO = [".5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16"];
@@ -2696,7 +2697,7 @@ function makeMockDevice(opt = {}) {
     D("CUT", F.CUTOFF, 0, 127, 127), D("RES", F.PCT, 0, 127, 0));                       /* 113, 114: the other engines' */
   TP.push(D("M.STRT", F.PCT, 0, 127, 0), E("N.RATE", ["1/1", "1/2", "1/4", "1/8", "1/16", "46ms"], 5),
     D("TILT", F.BIPCT, -64, 63, 0), D("CURVE", F.BIPCT, -64, 63, 0));   /* 115..118: params.c P_MSTART, P_NRATE, P_HARM, P_LSHP */
-  const P_COUNT = 127, G_COUNT = 75, NSTEP = 64, P_E0 = 119, G_ENGSEL = 20, P_SLCR = 45;
+  const P_COUNT = 127, G_COUNT = 76, NSTEP = 64, P_E0 = 119, G_ENGSEL = 20, P_SLCR = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* tracks (firmware v3): four synth parts (1.0), six (JIANT 0.6); engine / preset / p / step below are the selected track's */

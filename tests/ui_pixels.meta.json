@@ -2,9 +2,9 @@
  "list": "tests/ui_pixels.txt",
  "sweep": "v9.9.99",
  "frames": 7601,
- "sha256": "6c971de068ab90a1b359ffe3e570e19136bcc5f94d3c7f66d17a254f3d0463e0",
- "commit": "feedd0940146307f110559414bdabbab21ec545a",
+ "sha256": "e597b665de7fc4a19a0705e8a32536180f80dbf42ff256be10dc7e4f68935660",
+ "commit": "5e5f9544",
  "run": 52276040086,
  "runner": "ubuntu-24.04",
- "note": "drawn by host tests on 2026-12-28 and confirmed frame by frame by host tests run 52276040086 on ubuntu-24.04: its log says 'ui pixels: 7601 frames identical to the baseline', and that run failed only on this sidecar's sha256 field, which still held the previous list's hash. The same 7601 hashes came out of a re-draw with llvm-mingw 23 on Windows, which is why the list did not change"
+ "note": "FASE 6/8 GLOB > LENGTH added the LENGTH page and G_GLEN: the 8 LARGE_* frames of the GLO pages (global, system, monitor, layer_hint) move with the new page; the other 7593 hashes are unchanged. Re-drawn on Windows (llvm-mingw 23) against the same list; to be confirmed by the host tests run on ubuntu-24.04."
 }
