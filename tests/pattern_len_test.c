@@ -105,6 +105,7 @@ int main(void)
     ok = 1;
     for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 32 && glen_own[k] == (uint8_t)(12u + 10u * k);
     bad += check("LINK 32: all patterns follow 32, their own lengths remembered", ok);
+    song.sel = 1;                                      /* the grid's LEN writes the selected track */
     ok = seq_len_turn(&trk[1], 4) == 36;
     glen_sync();
     ok &= song.g[G_GLEN] == 36;

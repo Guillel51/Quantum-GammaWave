@@ -1267,7 +1267,7 @@ void gfx_forget(void);
 /* (FASE 6/8) THE GLOBAL LENGTH AND THE INDIVIDUAL LENGTHS. P_SLEN stays each pattern's own length while G_GLEN is 0;
  * 1..64 links every pattern to that length, with the previous ones kept in glen_own so turning LINK back to 0 gives
  * each pattern its own back, and changing LINK never deletes a step. glen_sync runs every UI frame: the step editor and
- * the grid's LEN write through seq_len_turn, which also moves G_GLEN while linked. */
+ * the grid's LEN write through seq_len_turn; glen_sync follows the selected track's edit (scale_link's way) while linked. */
 extern uint8_t glen_own[NTRK];
 extern int16_t glen_last;
 /* (FASE EXTRA 2026-12-27) THE PATTERN'S LENGTH, ONE WRITER, AND NO BYTE OF XIP FOR IT.
@@ -1286,8 +1286,6 @@ static inline uint32_t seq_len_turn(track_t *t, int32_t d)
     int32_t n = (t->p[P_SLEN] > 0 ? t->p[P_SLEN] : 16) + d;   /* the ends by hand: clamp() is a call in .text */
     n = n < 1 ? 1 : n > NSTEP ? NSTEP : n;
     t->p[P_SLEN] = (int16_t)n;
-    if (song.g[G_GLEN] > 0)
-        song.g[G_GLEN] = (int16_t)n;      /* linked: the global length follows, every pattern with it */
     return (uint32_t)n;
 }
 void glen_sync(void);

@@ -1163,8 +1163,6 @@ static void edit_param(uint32_t slot, int32_t steps)
     v0 = *vp;
     v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
     *vp = (int16_t)v;
-    if (vp == &TSEL->p[P_SLEN] && song.g[G_GLEN] > 0)   /* (FASE 6/8) PATTERN > LEN while linked moves the global too */
-        song.g[G_GLEN] = (int16_t)v;
     fb_turn(v0, v, slot, steps);    /* (FASE 4/8) moved: the column lights; at an end: the card says which */
     if (pg->graph == GR_LFO && pg->id[0] == P_LSHP && slot == 3u) {   /* (3.0) LFO CURVE's RETRIG: the LFO's PHASE as
                                                  * OFF/ON (params.c page_desc). It returns here: the card's value is
