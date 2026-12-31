@@ -2,19 +2,19 @@
  "sections": {
   ".boot_blob": 2724,
   ".bss": 87592,
-  ".c1_stacks": 7188,
+  ".c1_stacks": 7172,
   ".c1_text": 172,
   ".data": 876,
   ".hot_text": 0,
-  ".lowbuf": 26844,
+  ".lowbuf": 26332,
   ".noinit": 11812,
-  ".pool": 308300,
+  ".pool": 306332,
   ".ram_text": 3732,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39732,
-  ".symtab": 57184,
-  ".text": 577288,
+  ".strtab": 39680,
+  ".symtab": 57120,
+  ".text": 577400,
   "NULL": 0
  },
  "symbols": {
@@ -5244,7 +5244,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 18018
+   "size": 18138
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -6764,7 +6764,7 @@
   },
   "graph_fx": {
    "kind": "FUNC",
-   "size": 2022
+   "size": 2028
   },
   "graph_fx.CH_ICON": {
    "kind": "OBJECT",
@@ -9398,18 +9398,6 @@
    "kind": "OBJECT",
    "size": 24
   },
-  "ota_stage.b": {
-   "kind": "OBJECT",
-   "size": 512
-  },
-  "ota_stage.hdr": {
-   "kind": "OBJECT",
-   "size": 944
-  },
-  "ota_stage.mine": {
-   "kind": "OBJECT",
-   "size": 512
-  },
   "ota_stage_head.NAME": {
    "kind": "OBJECT",
    "size": 16
@@ -11023,10 +11011,6 @@
    "size": 512
   },
   "scope_r": {
-   "kind": "OBJECT",
-   "size": 512
-  },
-  "scope_snap": {
    "kind": "OBJECT",
    "size": 512
   },
