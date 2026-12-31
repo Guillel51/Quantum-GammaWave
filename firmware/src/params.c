@@ -586,14 +586,16 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
          * drew the fragment as if it were the name. Every caller's buffer is 12 bytes (the smallest that reaches
          * this branch is 10, on a numeric-only site), so the name is kept whole up to eight characters and the
          * card's own fit (the small face, then an ellipsis) decides the rest. */
-        if (d->names == PN_NONE) {                         /* (ETAPA 1 XIP) no list: the value, OFF at 0 (C.LEN) */
-            if (v <= 0)
-                str_cpy(val, "OFF", 6);
-            else
-                fmt_int(val, v);
-            break;
+        {   const char *const *nm = param_names(d);         /* (ETAPA 1 XIP) no list: the value, OFF at 0 (C.LEN) */
+            if (!nm) {
+                if (v <= 0)
+                    str_cpy(val, "OFF", 6);
+                else
+                    fmt_int(val, v);
+                break;
+            }
+            str_cpy(val, nm[(uint32_t)(v < d->min ? d->min : v > d->max ? d->max : v)], 9);
         }
-        str_cpy(val, param_name(d, (uint32_t)(v < d->min ? d->min : v > d->max ? d->max : v)), 9);
         break;   /* no F_ENUM descriptor ever carried a unit: the three that did are F_STCLK / F_CENTK */
     case F_BPM:
         fmt_int(val, v);
@@ -614,14 +616,15 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "STEP";
         break;
     default:
-        if (d->names != PN_NONE) {                         /* F_INT with a 0-terminated name list: the range */
-            const char *const *nm = param_names(d);
+        {   const char *const *nm = param_names(d);
+            if (nm) {                           /* F_INT with a 0-terminated name list: the range */
             uint32_t k = 0;                           /* split evenly over the names (engine desc hooks) */
             while (nm[k])
                 k++;
             str_cpy(val, nm[(uint32_t)(clamp(v, d->min, d->max) - d->min) * k / (uint32_t)(d->max - d->min + 1)], 6);
-        } else {
-            fmt_int(val, v);
+            } else {
+                fmt_int(val, v);
+            }
         }
         *unit = param_unit(d);
         break;

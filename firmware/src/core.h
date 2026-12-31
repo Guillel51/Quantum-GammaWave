@@ -318,8 +318,8 @@ typedef struct {
 } param_desc_t;
 #pragma pack(pop)
 _Static_assert(sizeof(param_desc_t) == 7, "param_desc_t is seven bytes");
-const char *param_label(const param_desc_t *d);
-const char *const *param_names(const param_desc_t *d);
+const char *param_label(const param_desc_t *d) __attribute__((pure));
+const char *const *param_names(const param_desc_t *d) __attribute__((pure));
 static inline const char *param_name(const param_desc_t *d, uint32_t i)
 {
     const char *const *n = param_names(d);
