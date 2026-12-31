@@ -2,7 +2,9 @@
 
 Fecha: 2026-12-31. Rama de trabajo: `main` sobre `ea5d1304b34be833ae549d966253702e6f041464`
 (v3.6.23, Fase 8/8 cerrada). Esta fase entrega código, medición antes/después, documento y la
-release patch **v3.6.24** de la línea 3.6.x publicada con `tools/ship.py`.
+release patch **v3.6.24** de la línea 3.6.x publicada con `tools/ship.py`; el cierre de pendientes
+posterior (limpieza de módulos redundantes y release **v3.6.25**) está en
+`docs/FASE1_16_CIERRE_MARGENES_2026-12-31.md`.
 
 Clases de evidencia: **[ELF AC791N]** (artefacto de CI `ac791n-…`), **[CI]** (workflows de GitHub
 Actions), **[HOST]** (clang local / runner x86-64), **[WASM]** (build de CI), **[FÍSICO]** (unidad
@@ -160,10 +162,13 @@ Tendencia de imagen por release (manifiestos firmados de `release/`):
 | `usb + midi` | 4 222 B | 4 352 B | 130 B | 4 222 B | 130 B | sin cambio |
 | `libc` | 330 B | 512 B | 182 B | 330 B | 182 B | sin cambio |
 
-XIP de código total: 471 684 B en v3.6.23 (471 944 B en 40d368a9); suma de módulos 471 562 B
-(filtrado de funciones XIP); `.text` 578 536 B → 578 752 B (+216 B). Constantes 109 748 B en
-v3.6.23. `xip_audit`: 1 589 funciones `.text` (471 562 B), 721 constantes (88 788 B), 0 B
-duplicados, 0 cambios contra `tests/xip_snapshot.json` en `ea5d1304`. **[ELF AC791N]**
+XIP de código total: 471 684 B en v3.6.23 (471 892 B en `40d368a9`); suma de módulos 471 562 B
+(filtrado de funciones XIP); `.text` 578 536 B → 578 752 B (+216 B). Constantes en `.text`
+(`xip_audit`): 721 ventanas, 88 788 B en v3.6.23 y en `40d368a9`; los 109 748 B de v3.6.23 eran
+imagen − código (incluye copia flash del código RAM y bloque de arranque empaquetado), no
+constantes de `.text`. `xip_audit`: 1 589 funciones `.text` (471 768 B en `40d368a9`), 721
+constantes (88 788 B), 0 B duplicados, 0 cambios contra `tests/xip_snapshot.json` en `ea5d1304`.
+**[ELF AC791N]**
 
 ### 3.4 Funciones críticas (tamaño XIP, `xip_audit`, AC791N)
 
@@ -288,21 +293,38 @@ La línea publicada es 3.6.x; un cambio de firmware sube un parche y se publica 
 CI, baseline de píxeles del runner si se movió, coherencia y sitio). Base de la release:
 `ea5d1304` + commit de firmware/prueba/documento/snapshot XIP + commit de bump de `ship.py`.
 
-Resultado de la publicación (se completa al cerrar la verificación):
+Resultado de la publicación:
 
-- tag `v3.6.24` → commit de bump: **pendiente de ship.py**;
-- assets: `felucca-v3.6.24.fwsc`, SHA-256 y manifiesto: **pendiente**;
-- `versions.json`, portal, descargas, instalador, emulador y WASM: **sincronizados por ship.py y
-  verificados con `coherence_check.py`, `site_check.py`, `make_release.py --check`,
-  `release_due.py --strict`** (resultados al cierre).
+- commit de bump (`ship.py`): `5ef3e8b9`; commit de release/paquete: `69ded0da`;
+- tag anotado `v3.6.24` → objeto `bfb15995` → commit `69ded0da`;
+- assets publicados: `felucca-v3.6.24.fwsc` (610 572 B, SHA-256
+  `3bb25feaa11d0982f6e85cdddfed8744024bacf7fe76eb9aad771fdeebb6d93e`),
+  `felucca-v3.6.24.fwsc.manifest.json`, `build-manifest-v3.6.24.json`,
+  `qg1-emulator-v3.6.24.zip` y `SHA256SUMS`;
+- CI en `69ded0da`: `coherence`, `pages` y `tag and publish` verdes (run `52876383142`,
+  `52876380499`, `52876385765`); el flujo `ship.py` dejó `ship_phase01.rc=0`; la verificación de
+  coherencia/sitio/instalador/emulador quedó en v3.6.24;
+- workflow `release` atestiguado run `52876498248`: heredado, sigue sin conclusión verde por su
+  suite propia; no se tocó.
+
+Release posterior de cierre de esta fase: **v3.6.25**, con la limpieza de módulos redundantes
+(416 B de XIP y 408 B de `reach` recuperados), snapshot XIP actualizado y documentación en
+`docs/FASE1_16_CIERRE_MARGENES_2026-12-31.md`.
 
 ---
 
 ## 7. Resultados finales de la sesión
 
-- `ui_render` final: ver `build/ui_render_final.log` / `report.txt`;
-  `compile_rc`/`run_rc` en `build/ui_render_final.rc`.
-- CI de la release v3.6.24: se registran en §6.
+- `ui_render` final de v3.6.24: ver `build/ui_render_final.log` / `report.txt`; `compile_rc`/`run_rc`
+  en `build/ui_render_final.rc`; 0 lint, 0 tintas, 0 desalineados.
+- `tests/ui_test.c` en v3.6.25 (clang -O1 local, HOST): `ui: all passed`, rc 0, 0 FAIL.
+- `target build` de v3.6.25 (`4610f8ae`, run `52879613804`): verde en sus 3 jobs; AC791N
+  581 232 B, XIP libre 3 074 B (+416), `reach` 8 628 B (+408), `graph (the pages)` 236 B libres
+  (+232), `graph + sequencer` 308 B libres (+156), `ui` 16 B libres; `.text` 578 336 B (−416).
+- Snapshot `tests/xip_snapshot.json` actualizado desde el ELF `7f982d1b…` con la razón de estar
+  1 022 B bajo el ideal; `xip_gate.py` verde (`.text +0` contra snapshot).
+- Release v3.6.25 publicada con `tools/ship.py`; los assets y el tag se verifican en la release de
+  GitHub `v3.6.25` y su CI.
 
 ---
 
@@ -315,8 +337,10 @@ Resultado de la publicación (se completa al cerrar la verificación):
    captura física con el firmware instrumentado actual; issue #113 (v3.4.64) sigue abierto.
 3. **Seis pistas (`NPART=5`)**: siguen en cuarentena; faltan ~4,2 KB de XIP para el piso de 2 304 B
    y ninguna ventana lo permite hoy sin sacrificar otra.
-4. **`reach` queda en +28 B sobre el piso (8220/8192)** y `graph (the pages)` en 4 B libres: el
-   próximo cambio de UI o páginas debe liberar sus propios bytes antes de entrar.
+4. **Márgenes tras v3.6.25**: `reach` queda en +436 B sobre el piso (8628/8192),
+   `graph (the pages)` con 236 B libres, `graph + sequencer` con 308 B libres y `ui (the rest)` con
+   16 B libres; XIP queda en 3 074 B libres (+770 sobre el piso, 1 022 bajo el ideal de 4 096). El
+   próximo cambio de UI/páginas debe liberar sus propios bytes antes de entrar.
 5. **Workflow `release` atestiguado compartido**: rojo por su `host suite` propia; el paquete se
    publica con el `release package` de CI y atestaciones de `tag-and-publish.yml`; no se tocó el
    workflow heredado.

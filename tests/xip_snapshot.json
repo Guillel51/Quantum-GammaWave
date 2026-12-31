@@ -12,9 +12,9 @@
   ".ram_text": 3732,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39763,
-  ".symtab": 57264,
-  ".text": 578752,
+  ".strtab": 39754,
+  ".symtab": 57248,
+  ".text": 578336,
   "NULL": 0
  },
  "symbols": {
@@ -2352,7 +2352,7 @@
   },
   "ag_page_char": {
    "kind": "FUNC",
-   "size": 1078
+   "size": 1050
   },
   "ag_page_draw": {
    "kind": "FUNC",
@@ -2928,7 +2928,7 @@
   },
   "chord_build": {
    "kind": "FUNC",
-   "size": 190
+   "size": 182
   },
   "chord_from": {
    "kind": "FUNC",
@@ -3776,7 +3776,7 @@
   },
   "draw_columns": {
    "kind": "FUNC",
-   "size": 10762
+   "size": 10738
   },
   "draw_columns.DIVN": {
    "kind": "OBJECT",
@@ -3868,7 +3868,7 @@
   },
   "draw_graph": {
    "kind": "FUNC",
-   "size": 5526
+   "size": 5478
   },
   "draw_graph.gr_key": {
    "kind": "OBJECT",
@@ -3880,7 +3880,7 @@
   },
   "draw_head": {
    "kind": "FUNC",
-   "size": 1898
+   "size": 1896
   },
   "draw_head.load_drawn": {
    "kind": "OBJECT",
@@ -3916,7 +3916,7 @@
   },
   "draw_layer": {
    "kind": "FUNC",
-   "size": 7948
+   "size": 7942
   },
   "draw_load": {
    "kind": "FUNC",
@@ -3976,7 +3976,7 @@
   },
   "draw_tracks": {
    "kind": "FUNC",
-   "size": 1928
+   "size": 1920
   },
   "draw_uboot": {
    "kind": "FUNC",
@@ -4044,7 +4044,7 @@
   },
   "drum_kit_of": {
    "kind": "FUNC",
-   "size": 60
+   "size": 48
   },
   "drum_lane": {
    "kind": "FUNC",
@@ -4600,7 +4600,7 @@
   },
   "edit_param": {
    "kind": "FUNC",
-   "size": 7028
+   "size": 7002
   },
   "edit_recallable": {
    "kind": "FUNC",
@@ -4816,7 +4816,7 @@
   },
   "events_block": {
    "kind": "FUNC",
-   "size": 5780
+   "size": 5702
   },
   "favorite_has": {
    "kind": "FUNC",
@@ -4916,7 +4916,7 @@
   },
   "fl_reset": {
    "kind": "FUNC",
-   "size": 30
+   "size": 18
   },
   "fl_status_ram": {
    "kind": "FUNC",
@@ -5520,7 +5520,7 @@
   },
   "fm6_load_slot": {
    "kind": "FUNC",
-   "size": 134
+   "size": 122
   },
   "fm6_mant": {
    "kind": "FUNC",
@@ -5540,7 +5540,7 @@
   },
   "fm6_note_of": {
    "kind": "FUNC",
-   "size": 80
+   "size": 68
   },
   "fm6_note_on": {
    "kind": "FUNC",
@@ -5688,11 +5688,11 @@
   },
   "fop_byte": {
    "kind": "FUNC",
-   "size": 66
+   "size": 52
   },
   "fop_bytes": {
    "kind": "FUNC",
-   "size": 58
+   "size": 34
   },
   "fop_card.HZ": {
    "kind": "OBJECT",
@@ -5968,7 +5968,7 @@
   },
   "fx_scn_used": {
    "kind": "FUNC",
-   "size": 36
+   "size": 24
   },
   "fx_sl": {
    "kind": "OBJECT",
@@ -6768,7 +6768,7 @@
   },
   "graph_fm6": {
    "kind": "FUNC",
-   "size": 2214
+   "size": 2174
   },
   "graph_fm6env": {
    "kind": "FUNC",
@@ -6780,7 +6780,7 @@
   },
   "graph_fugue": {
    "kind": "FUNC",
-   "size": 674
+   "size": 656
   },
   "graph_fx": {
    "kind": "FUNC",
@@ -7036,11 +7036,11 @@
   },
   "graph_scl_chord": {
    "kind": "FUNC",
-   "size": 2220
+   "size": 2210
   },
   "graph_scl_scale": {
    "kind": "FUNC",
-   "size": 2238
+   "size": 2228
   },
   "graph_scl_tune": {
    "kind": "FUNC",
@@ -7084,7 +7084,7 @@
   },
   "graph_tech": {
    "kind": "FUNC",
-   "size": 6510
+   "size": 6490
   },
   "graph_tilt": {
    "kind": "FUNC",
@@ -7748,7 +7748,7 @@
   },
   "key_next": {
    "kind": "FUNC",
-   "size": 138
+   "size": 128
   },
   "key_place": {
    "kind": "FUNC",
@@ -7792,7 +7792,7 @@
   },
   "latch_release": {
    "kind": "FUNC",
-   "size": 88
+   "size": 74
   },
   "latch_was": {
    "kind": "OBJECT",
@@ -8416,7 +8416,7 @@
   },
   "midi_event": {
    "kind": "FUNC",
-   "size": 982
+   "size": 970
   },
   "midi_expression": {
    "kind": "FUNC",
@@ -11020,7 +11020,7 @@
   },
   "scl_sel_notes": {
    "kind": "FUNC",
-   "size": 58
+   "size": 46
   },
   "scl_selb": {
    "kind": "OBJECT",
@@ -11160,11 +11160,11 @@
   },
   "seq_note_off": {
    "kind": "FUNC",
-   "size": 66
+   "size": 54
   },
   "seq_note_on": {
    "kind": "FUNC",
-   "size": 196
+   "size": 186
   },
   "seq_ratchet": {
    "kind": "FUNC",
@@ -11184,7 +11184,7 @@
   },
   "seq_step": {
    "kind": "FUNC",
-   "size": 4496
+   "size": 4484
   },
   "seq_stop": {
    "kind": "FUNC",
@@ -12320,7 +12320,7 @@
   },
   "trk_def_engine": {
    "kind": "FUNC",
-   "size": 28
+   "size": 16
   },
   "trk_fade_out": {
    "kind": "FUNC",
@@ -12329,10 +12329,6 @@
   "trk_hush": {
    "kind": "OBJECT",
    "size": 1
-  },
-  "trk_icon": {
-   "kind": "FUNC",
-   "size": 18
   },
   "trk_index": {
    "kind": "FUNC",
@@ -12540,7 +12536,7 @@
   },
   "ui_input_frame": {
    "kind": "FUNC",
-   "size": 19648
+   "size": 19816
   },
   "ui_input_frame.fx_oct_prev": {
    "kind": "OBJECT",
@@ -12688,7 +12684,7 @@
   },
   "up_store": {
    "kind": "FUNC",
-   "size": 478
+   "size": 466
   },
   "up_ui": {
    "kind": "FUNC",
@@ -13152,7 +13148,7 @@
   },
   "xp_kt": {
    "kind": "FUNC",
-   "size": 30
+   "size": 4
   },
   "xp_more": {
    "kind": "OBJECT",
@@ -13176,9 +13172,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "imagen 581648 B: 2658 B libres, piso excepcional 2304, ideal 4096; ABOUT cuesta 216 B y ninguna otra ventana se mueve",
-  "free": 2658,
+  "accepted_below_ideal": "v3.6.25: se recuperan 416 B de XIP (3074 libres, +416 sobre v3.6.24) quitando modulos NTRK/NPART redundantes; sigue bajo el ideal de 4096 B y no se recorta nada mas sin riesgo; el piso de 2304 B queda con +770 B",
+  "free": 3074,
   "ideal": 4096,
-  "under_ideal": 1438
+  "under_ideal": 1022
  }
 }
