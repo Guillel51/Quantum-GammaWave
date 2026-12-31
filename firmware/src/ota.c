@@ -314,24 +314,24 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
 static int ota_stage(void)                       /* steps 1..6; 0 = host said success */
 {
     /* (FASE 4/16 POOL/LOWBUF) the update's staging (hdr 944 B + b 512 B + mine 512 B = 1 968 B)
-       lives in the LOWBUF main-loop scratch qg_scratch.b (storage.c: 8 144 B, already there for st_buf and
-       proj_scratch) instead of its own .pool arrays. ota_session() runs blocking inside the main loop
-       (main.c: ota_service -> ota_session -> ota_stage) and calls no storage or project function: st_buf,
-       proj_scratch and editor_backup do not run while this function is active, and the audio ISR never reads
-       qg_scratch. hdr is parsed by ota_ufw before b/mine start, so the 944 B header may share the first
-       512 B with b; mine follows at +512 (1 024 B <= 8 144 B). Host tests that include ota.c without storage.c
-       keep private arrays here: QG_SCRATCH_BYTES is defined only by storage.c. */
-#ifdef QG_SCRATCH_BYTES
-#define OTA_HDR (qg_scratch.b)
-#define OTA_B (qg_scratch.b)
-#define OTA_MINE (qg_scratch.b + 512)
-    _Static_assert(QG_SCRATCH_BYTES >= OTA_UFW_HDR && QG_SCRATCH_BYTES >= 1024u,
-                   "the OTA staging fits the shared LOWBUF scratch");
+       lives in main_scratch (ui.c: 1 368 B, .pool, aligned(4)), the main loop's transient scratch,
+       instead of its own .pool arrays. ota_session() runs blocking inside the main loop (main.c:
+       ota_service -> ota_session -> ota_stage), draws no graph page and calls no other main_scratch
+       user (GEN/SEQ tools, project drop, editor backup, scope snapshot); the audio ISR never reads it.
+       hdr is parsed by ota_ufw before b/mine start, so the 944 B header shares the first 512 B with b;
+       mine follows at +512 (1 024 B <= 1 368 B). Host tests that include ota.c without ui.c keep one
+       private 1 024 B .pool staging here: QG_MAIN_SCRATCH_BYTES is defined by ui.c. */
+#ifdef QG_MAIN_SCRATCH_BYTES
+#define OTA_HDR main_scratch
+#define OTA_B main_scratch
+#define OTA_MINE (main_scratch + 512)
+    _Static_assert(QG_MAIN_SCRATCH_BYTES >= OTA_UFW_HDR && QG_MAIN_SCRATCH_BYTES >= 1024u,
+                   "the OTA staging fits main_scratch");
 #else
-    static uint8_t hdr_buf[OTA_UFW_HDR], b_buf[512], mine_buf[512];
-#define OTA_HDR hdr_buf
-#define OTA_B b_buf
-#define OTA_MINE mine_buf
+    static uint8_t ota_stg[1024] __attribute__((section(".pool")));
+#define OTA_HDR ota_stg
+#define OTA_B ota_stg
+#define OTA_MINE (ota_stg + 512)
 #endif
     uint32_t i, n, ota_off, ota_len, fl_off, fl_len, c, len, own, official;
     int rc;

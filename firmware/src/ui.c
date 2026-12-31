@@ -30,6 +30,7 @@ static void str_add_int(char *b, unsigned cap, const char *pre, int32_t v)
  * they share this buffer instead of gen_keep[2] (.bss) plus separate tl_src and proj_drop_trk (pool). */
 #define MAIN_SCRATCH_DEFINED 1
 static uint8_t main_scratch[1368] __attribute__((section(".pool"), aligned(4)));
+#define QG_MAIN_SCRATCH_BYTES 1368u   /* (FASE 4/16) ota.c stages its 1 024 B in this main-loop scratch */
 #define tl_src ((step_t *)(void *)main_scratch)
 static int project_save(uint32_t slot);
 static void panel_setup(void);
