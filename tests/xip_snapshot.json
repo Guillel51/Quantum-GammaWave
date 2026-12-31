@@ -12,9 +12,9 @@
   ".ram_text": 3732,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39754,
-  ".symtab": 57248,
-  ".text": 578336,
+  ".strtab": 39693,
+  ".symtab": 57136,
+  ".text": 578084,
   "NULL": 0
  },
  "symbols": {
@@ -617,10 +617,6 @@
   "DIV_DEN": {
    "kind": "OBJECT",
    "size": 6
-  },
-  "DIV_ORDER": {
-   "kind": "OBJECT",
-   "size": 10
   },
   "DK_FXG": {
    "kind": "OBJECT",
@@ -1434,10 +1430,6 @@
    "kind": "OBJECT",
    "size": 8
   },
-  "N_APWAVE": {
-   "kind": "OBJECT",
-   "size": 28
-  },
   "N_BYTE": {
    "kind": "OBJECT",
    "size": 132
@@ -1469,10 +1461,6 @@
   "N_DCY": {
    "kind": "OBJECT",
    "size": 132
-  },
-  "N_DIV": {
-   "kind": "OBJECT",
-   "size": 40
   },
   "N_DLYTYPE": {
    "kind": "OBJECT",
@@ -1570,10 +1558,6 @@
    "kind": "OBJECT",
    "size": 140
   },
-  "N_MIDI_INPUT": {
-   "kind": "OBJECT",
-   "size": 8
-  },
   "N_MSCG": {
    "kind": "OBJECT",
    "size": 64
@@ -1621,10 +1605,6 @@
   "N_ORDER": {
    "kind": "OBJECT",
    "size": 8
-  },
-  "N_PD_WAVE": {
-   "kind": "OBJECT",
-   "size": 40
   },
   "N_PD_WAVE2": {
    "kind": "OBJECT",
@@ -1981,10 +1961,6 @@
   "SL_ROLE": {
    "kind": "OBJECT",
    "size": 6
-  },
-  "SL_SAY": {
-   "kind": "OBJECT",
-   "size": 24
   },
   "SPK_EQ": {
    "kind": "OBJECT",
@@ -3776,7 +3752,7 @@
   },
   "draw_columns": {
    "kind": "FUNC",
-   "size": 10738
+   "size": 10544
   },
   "draw_columns.DIVN": {
    "kind": "OBJECT",
@@ -3826,6 +3802,10 @@
    "kind": "OBJECT",
    "size": 4
   },
+  "draw_empty": {
+   "kind": "FUNC",
+   "size": 42
+  },
   "draw_foot": {
    "kind": "FUNC",
    "size": 2234
@@ -3864,7 +3844,7 @@
   },
   "draw_gen_page": {
    "kind": "FUNC",
-   "size": 7694
+   "size": 7704
   },
   "draw_graph": {
    "kind": "FUNC",
@@ -4189,10 +4169,6 @@
   "dx_cards.PM": {
    "kind": "OBJECT",
    "size": 16
-  },
-  "dx_cards.RT": {
-   "kind": "OBJECT",
-   "size": 36
   },
   "dx_cards.SH": {
    "kind": "OBJECT",
@@ -4688,7 +4664,7 @@
   },
   "enum_order": {
    "kind": "FUNC",
-   "size": 76
+   "size": 58
   },
   "enum_rank": {
    "kind": "FUNC",
@@ -5664,7 +5640,7 @@
   },
   "fmt_plus": {
    "kind": "FUNC",
-   "size": 42
+   "size": 12
   },
   "fmt_ratio": {
    "kind": "FUNC",
@@ -6164,7 +6140,7 @@
   },
   "gen_confirm_frame": {
    "kind": "FUNC",
-   "size": 5934
+   "size": 5902
   },
   "gen_confirm_frame.ed_t0": {
    "kind": "OBJECT",
@@ -9470,7 +9446,7 @@
    "kind": "OBJECT",
    "size": 8
   },
-  "page_desc.D.1408": {
+  "page_desc.D.1420": {
    "kind": "OBJECT",
    "size": 16
   },
@@ -11900,7 +11876,7 @@
   },
   "tech_dest": {
    "kind": "FUNC",
-   "size": 1060
+   "size": 1232
   },
   "tech_dest.ec": {
    "kind": "OBJECT",
@@ -11929,10 +11905,6 @@
   "tech_wtphase": {
    "kind": "FUNC",
    "size": 354
-  },
-  "tech_wtphase.N": {
-   "kind": "OBJECT",
-   "size": 16
   },
   "tech_wtphase.P": {
    "kind": "OBJECT",
@@ -13172,9 +13144,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.6.25: se recuperan 416 B de XIP (3074 libres, +416 sobre v3.6.24) quitando modulos NTRK/NPART redundantes; sigue bajo el ideal de 4096 B y no se recorta nada mas sin riesgo; el piso de 2304 B queda con +770 B",
-  "free": 3074,
+  "accepted_below_ideal": "Fase 2/16: XIP libre 3326 B (ganados 252 B); el ideal de 4096 B queda para la ronda del plan param_desc_t 12->8 B",
+  "free": 3326,
   "ideal": 4096,
-  "under_ideal": 1022
+  "under_ideal": 770
  }
 }
