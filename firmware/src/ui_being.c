@@ -2198,11 +2198,8 @@ static int32_t gw_filter_resp_y(int32_t ftype, int32_t x, int32_t w, int32_t cut
  * from ux_mix() on palette tokens, so GREY and MONO stay neutral. */
 static int32_t gw_isqrt(int32_t v)
 {
-    uint32_t x, r = 0, b = 1u << 14;
-    if (v <= 0)
-        return 0;
-    x = (uint32_t)v;
-    while (b > x)
+    uint32_t x = v > 0 ? (uint32_t)v : 0u, r = 0, b = 1u << 14;
+    while (b > x)                                /* x=0 shifts b to 0: no early return */
         b >>= 2;
     while (b) {
         if (x >= r + b) {

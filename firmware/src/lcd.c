@@ -11,7 +11,7 @@
 #define LCD_BAUD 4u                /* lsb/(BAUD+1): 4 = 12 MHz */
 #endif
 
-static uint8_t lcd_small[64];
+static uint8_t lcd_small[16];             /* max 14 data bytes in LCD_SEQ; window uses 0..7 (64 -> 16 frees 48 B .bss) */
 static uint8_t lcd_busy;           /* a lcd_data DMA may still run; CS is low */
 
 static void lcd_spin(uint32_t n)
