@@ -1,14 +1,14 @@
 {
  "sections": {
   ".boot_blob": 2724,
-  ".bss": 87592,
-  ".c1_stacks": 7172,
+  ".bss": 85904,
+  ".c1_stacks": 7180,
   ".c1_text": 172,
   ".data": 876,
   ".hot_text": 0,
   ".lowbuf": 26332,
   ".noinit": 11812,
-  ".pool": 306332,
+  ".pool": 308020,
   ".ram_text": 3732,
   ".ramdata": 0,
   ".shstrtab": 126,
@@ -2344,7 +2344,7 @@
   },
   "ag_page_tone": {
    "kind": "FUNC",
-   "size": 1038
+   "size": 1028
   },
   "ag_spec": {
    "kind": "FUNC",
@@ -2676,7 +2676,7 @@
   },
   "bg_col": {
    "kind": "FUNC",
-   "size": 48
+   "size": 44
   },
   "bg_darken": {
    "kind": "FUNC",
@@ -4580,7 +4580,7 @@
   },
   "edit_param": {
    "kind": "FUNC",
-   "size": 6972
+   "size": 6948
   },
   "edit_recallable": {
    "kind": "FUNC",
@@ -4680,11 +4680,11 @@
   },
   "env_fall": {
    "kind": "FUNC",
-   "size": 70
+   "size": 66
   },
   "env_lvl": {
    "kind": "FUNC",
-   "size": 148
+   "size": 142
   },
   "env_tick.KFADE": {
    "kind": "OBJECT",
@@ -5836,7 +5836,7 @@
   },
   "fx_emblem_ph": {
    "kind": "FUNC",
-   "size": 2576
+   "size": 2572
   },
   "fx_emblem_ph.cyc": {
    "kind": "OBJECT",
@@ -5996,7 +5996,7 @@
   },
   "fxb_pct": {
    "kind": "FUNC",
-   "size": 54
+   "size": 48
   },
   "fxb_px": {
    "kind": "FUNC",
@@ -6628,11 +6628,11 @@
   },
   "graph_analog_chr": {
    "kind": "FUNC",
-   "size": 600
+   "size": 588
   },
   "graph_arp": {
    "kind": "FUNC",
-   "size": 2282
+   "size": 2270
   },
   "graph_bank_refresh": {
    "kind": "FUNC",
@@ -6652,11 +6652,11 @@
   },
   "graph_chorus": {
    "kind": "FUNC",
-   "size": 1160
+   "size": 1146
   },
   "graph_colony": {
    "kind": "FUNC",
-   "size": 1232
+   "size": 1228
   },
   "graph_colony.XL": {
    "kind": "OBJECT",
@@ -6680,11 +6680,11 @@
   },
   "graph_diag": {
    "kind": "FUNC",
-   "size": 2054
+   "size": 2050
   },
   "graph_dly_train": {
    "kind": "FUNC",
-   "size": 2092
+   "size": 2028
   },
   "graph_drift": {
    "kind": "FUNC",
@@ -6700,7 +6700,7 @@
   },
   "graph_echo": {
    "kind": "FUNC",
-   "size": 1042
+   "size": 1022
   },
   "graph_ecosys": {
    "kind": "FUNC",
@@ -6720,7 +6720,7 @@
   },
   "graph_filter": {
    "kind": "FUNC",
-   "size": 1076
+   "size": 1068
   },
   "graph_filter.a_cut": {
    "kind": "OBJECT",
@@ -6764,7 +6764,7 @@
   },
   "graph_fx": {
    "kind": "FUNC",
-   "size": 2028
+   "size": 2012
   },
   "graph_fx.CH_ICON": {
    "kind": "OBJECT",
@@ -6800,7 +6800,7 @@
   },
   "graph_fx_buses": {
    "kind": "FUNC",
-   "size": 2776
+   "size": 2808
   },
   "graph_fx_buses.BX": {
    "kind": "OBJECT",
@@ -6816,7 +6816,7 @@
   },
   "graph_glide": {
    "kind": "FUNC",
-   "size": 1018
+   "size": 998
   },
   "graph_grid": {
    "kind": "FUNC",
@@ -6852,7 +6852,7 @@
   },
   "graph_levels": {
    "kind": "FUNC",
-   "size": 590
+   "size": 586
   },
   "graph_lfo": {
    "kind": "FUNC",
@@ -6876,7 +6876,7 @@
   },
   "graph_master": {
    "kind": "FUNC",
-   "size": 2374
+   "size": 2322
   },
   "graph_master.MC_N": {
    "kind": "OBJECT",
@@ -7012,7 +7012,7 @@
   },
   "graph_scenes": {
    "kind": "FUNC",
-   "size": 746
+   "size": 740
   },
   "graph_scl_chord": {
    "kind": "FUNC",
@@ -7064,7 +7064,7 @@
   },
   "graph_tech": {
    "kind": "FUNC",
-   "size": 6490
+   "size": 6466
   },
   "graph_tilt": {
    "kind": "FUNC",
@@ -7212,7 +7212,7 @@
   },
   "gw_draw_forge_bay": {
    "kind": "FUNC",
-   "size": 1790
+   "size": 1774
   },
   "gw_draw_forge_bay.MIX5": {
    "kind": "OBJECT",
@@ -7280,7 +7280,7 @@
   },
   "gw_draw_wraith_ribbon": {
    "kind": "FUNC",
-   "size": 552
+   "size": 548
   },
   "gw_draw_wraith_ribbon.CHAR_HEAT": {
    "kind": "OBJECT",
@@ -7296,7 +7296,7 @@
   },
   "gw_drum_wave": {
    "kind": "FUNC",
-   "size": 698
+   "size": 696
   },
   "gw_embers": {
    "kind": "FUNC",
@@ -7332,7 +7332,7 @@
   },
   "gw_mini_bakelite_knob": {
    "kind": "FUNC",
-   "size": 842
+   "size": 836
   },
   "gw_moon": {
    "kind": "FUNC",
@@ -7360,11 +7360,11 @@
   },
   "gw_planet_excite": {
    "kind": "FUNC",
-   "size": 298
+   "size": 290
   },
   "gw_planet_poke": {
    "kind": "FUNC",
-   "size": 238
+   "size": 234
   },
   "gw_plot": {
    "kind": "FUNC",
@@ -7404,11 +7404,11 @@
   },
   "gw_trk_cut": {
    "kind": "FUNC",
-   "size": 28
+   "size": 24
   },
   "gw_viz_deep": {
    "kind": "FUNC",
-   "size": 804
+   "size": 798
   },
   "gw_viz_milky": {
    "kind": "FUNC",
@@ -7468,7 +7468,7 @@
   },
   "heat_col": {
    "kind": "FUNC",
-   "size": 58
+   "size": 56
   },
   "heat_y": {
    "kind": "FUNC",
@@ -9426,9 +9426,33 @@
    "kind": "FUNC",
    "size": 18
   },
+  "p100": {
+   "kind": "FUNC",
+   "size": 20
+  },
+  "p1000": {
+   "kind": "FUNC",
+   "size": 22
+  },
   "p127": {
    "kind": "FUNC",
    "size": 20
+  },
+  "p15": {
+   "kind": "FUNC",
+   "size": 20
+  },
+  "p255": {
+   "kind": "FUNC",
+   "size": 20
+  },
+  "p256": {
+   "kind": "FUNC",
+   "size": 22
+  },
+  "p32767": {
+   "kind": "FUNC",
+   "size": 18
   },
   "page_desc": {
    "kind": "FUNC",
@@ -9744,7 +9768,7 @@
   },
   "pct_r": {
    "kind": "FUNC",
-   "size": 24
+   "size": 20
   },
   "pd_cos": {
    "kind": "FUNC",
@@ -10536,7 +10560,7 @@
   },
   "qz_curve": {
    "kind": "FUNC",
-   "size": 770
+   "size": 764
   },
   "qz_set": {
    "kind": "FUNC",
@@ -10792,7 +10816,7 @@
   },
   "rev_tick": {
    "kind": "FUNC",
-   "size": 110
+   "size": 106
   },
   "rng": {
    "kind": "FUNC",
@@ -13138,5 +13162,11 @@
    "kind": "FUNC",
    "size": 12
   }
+ },
+ "xip": {
+  "accepted_below_ideal": null,
+  "free": 4234,
+  "ideal": 4096,
+  "under_ideal": 0
  }
 }

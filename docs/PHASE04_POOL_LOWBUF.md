@@ -268,4 +268,6 @@ Evidencia **[ELF AC791N]** del run target `53000432998` (commit `83d4c9e9`, arte
 
 `margin_gate.py`, `budget.py --gate`, layout de imagen, manifest y `FELUCCA_FLASH=0`:
 **[CI]** run `53000432998` success (job AC791N). **[WASM]** job WASM del mismo run success.
+`tests/xip_snapshot.json` se actualizó desde el ELF de ese run (`.pool` 308 020 B,
+`.c1_stacks` 7 180 B, `.bss` 85 904 B y los tamaños de símbolos al día; XIP libre 4 234 B).
 **[FÍSICO] [NO MEDIDO]**: sin FM-1 conectada; no se flasheó ni se tocó la unidad.
