@@ -1,3 +1,7 @@
+## v3.6.27 — FASE 3/16: RAM/stack real (RAM libre 9816 B, XIP libre 3358 B, peor pila 5512 B): arenas 1200/92 con align 4, seq_tool_apply con un temporal y EUCLID in-place, MIXER con voces N/12 sin buffers, arreglo div 0..9 de Fase 2; docs/PHASE03_RAM_STACK.md; pendientes fisicos [NO MEDIDO]
+
+FASE 3/16: RAM/stack real (RAM libre 9816 B, XIP libre 3358 B, peor pila 5512 B): arenas 1200/92 con align 4, seq_tool_apply con un temporal y EUCLID in-place, MIXER con voces N/12 sin buffers, arreglo div 0..9 de Fase 2; docs/PHASE03_RAM_STACK.md; pendientes fisicos [NO MEDIDO]
+
 ## v3.6.26 — FASE 2/16: optimizacion XIP real libera 252 B (XIP libre 3326 B, imagen 580980 B) con deduplicacion de tablas constantes, fin de enum_orig y formato mas barato; EDIT DEST/LFO DEST muestra valor actual y rango min/max con resaltado del knob; snapshot XIP actualizado; pendientes fisicos [NO MEDIDO]
 
 FASE 2/16: optimizacion XIP real libera 252 B (XIP libre 3326 B, imagen 580980 B) con deduplicacion de tablas constantes, fin de enum_orig y formato mas barato; EDIT DEST/LFO DEST muestra valor actual y rango min/max con resaltado del knob; snapshot XIP actualizado; pendientes fisicos [NO MEDIDO]
