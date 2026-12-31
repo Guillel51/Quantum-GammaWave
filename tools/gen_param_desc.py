@@ -10,10 +10,13 @@ PD_NAMES_TAB[]) instead of two 4-byte pointers. This tool reads:
 and writes build/gen/param_desc.h (the two id sets, included from core.h) and build/gen/param_names.h
 (the two tables, included at the end of params.c, where every N_ table is already defined).
 
+A label that is the suffix of another label points inside it (no second copy in the blob). Tables
+and labels used only by sources included under #if FELUCCA_FM4 (eng_digital.c) are emitted under
+the same guard, so the default build does not carry data no compiled descriptor uses.
+
 It fails if a descriptor names a PL_* token that is not in the manifest, or a PN token whose N_ table
-does not exist, or if either id set would not fit in the byte the descriptor reserves for it.
+does not exist, or if either id set would not fit in the space the descriptor reserves for it.
 """
-import codecs
 import re
 import sys
 from pathlib import Path
@@ -21,6 +24,59 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "firmware/src"
 MANIFEST = SRC / "param_labels.inc"
+
+
+def find_fm4_files(texts):
+    """sources included inside an active #if FELUCCA_FM4 block (eng_digital.c)."""
+    files = set()
+    for t in texts.values():
+        cond = []
+        for line in t.splitlines():
+            s = line.strip()
+            if s.startswith('#if'):
+                cond.append(('FELUCCA_FM4' in s and '!' not in s) or (cond[-1] if cond else False))
+            elif s.startswith('#else') and cond:
+                cond[-1] = not cond[-1]
+            elif s.startswith('#endif') and cond:
+                cond.pop()
+            elif s.startswith('#include') and cond and cond[-1]:
+                m = re.search(r'"([\w.]+\.c)"', s)
+                if m:
+                    files.add(m.group(1))
+    return files
+
+
+def build_blob(labs):
+    """returns (offset per token, blob bytes); suffixes share the longer label's bytes."""
+    raw = {tok: bytes(text[1:-1], 'latin-1').decode('unicode_escape').encode('latin-1')
+           for tok, text in labs}
+    root_of = {}
+    roots = []
+    for tok, _text in labs:
+        sup = None
+        for tok2, _text2 in labs:
+            if tok2 != tok and len(raw[tok2]) > len(raw[tok]) and raw[tok2].endswith(raw[tok]):
+                if sup is None or len(raw[tok2]) > len(raw[sup]):
+                    sup = tok2
+        if sup is None:
+            roots.append(tok)
+            root_of[tok] = tok
+        else:
+            root_of[tok] = sup
+    blob = bytearray(b'\0')   # offset 0 = no label (a zero descriptor); real labels start at 1
+    off = {}
+    for tok in roots:
+        off[tok] = len(blob)
+        blob += raw[tok] + b'\0'
+    for tok, _text in labs:
+        r = tok
+        while root_of[r] != r:
+            r = root_of[r]
+        if tok != r:
+            off[tok] = off[r] + len(raw[r]) - len(raw[tok])
+    if len(blob) > 0xFFFF:
+        raise SystemExit("gen_param_desc: the label blob exceeds 16 bits")
+    return off, blob
 
 
 def main():
@@ -34,22 +90,19 @@ def main():
             labels.append((m.group(1), m.group(2)))
     if not labels:
         raise SystemExit("gen_param_desc: no labels in %s" % MANIFEST)
-    pl_ids = {}
-    blob = bytearray(b'\0')   # offset 0 = no label (a zero descriptor); real labels start at 1
-    for tok, text in labels:
-        if tok in pl_ids:
+    seen = set()
+    for tok, _text in labels:
+        if tok in seen:
             raise SystemExit("gen_param_desc: duplicate label token %s" % tok)
-        raw = bytes(text[1:-1], 'latin-1').decode('unicode_escape').encode('latin-1')
-        if len(blob) > 0xFFFF:
-            raise SystemExit("gen_param_desc: the label blob exceeds 16 bits")
-        pl_ids[tok] = len(blob)
-        blob += raw + b'\0'
+        seen.add(tok)
 
     files = sorted(SRC.glob("*.c"))
     texts = {f: f.read_text(encoding="utf-8", errors="replace") for f in files}
     alltext = "\n".join(texts.values())
+    fm4_files = find_fm4_files(texts)
 
     # every PL_* token a descriptor uses must exist in the manifest
+    pl_ids = {tok for tok, _t in labels}
     for f, t in texts.items():
         for m in re.finditer(r'\{\s*(PL_\w+)\s*,\s*F_[A-Z0-9_]+\s*,', t):
             if m.group(1) not in pl_ids:
@@ -58,23 +111,14 @@ def main():
             if m.group(1) not in pl_ids:
                 raise SystemExit("gen_param_desc: %s uses unknown label %s" % (f.name, m.group(1)))
 
-    # sources included only under #if FELUCCA_FM4 (eng_digital.c): their names tables are emitted
-    # under the same guard, so the default build does not carry tables no compiled descriptor uses
-    fm4_files = set()
+    # labels that only an FM4-only source uses are left out of the default blob
+    label_uses = {tok: set() for tok, _t in labels}
     for f, t in texts.items():
-        cond = []
-        for line in t.splitlines():
-            s = line.strip()
-            if s.startswith('#if'):
-                cond.append(('FELUCCA_FM4' in s and '!' not in s) or (cond[-1] if cond else False))
-            elif s.startswith('#else') and cond:
-                cond[-1] = not cond[-1]
-            elif s.startswith('#endif') and cond:
-                cond.pop()
-            elif s.startswith('#include') and cond and cond[-1]:
-                m = re.search(r'"([\w.]+\.c)"', s)
-                if m:
-                    fm4_files.add(m.group(1))
+        for tok in set(re.findall(r'\bPL_\w+\b', t)):
+            if tok in label_uses:
+                label_uses[tok].add(f.name)
+    fm4_labels = {tok for tok, fs in label_uses.items() if fs and fs <= fm4_files}
+    default_labels = [(tok, text) for tok, text in labels if tok not in fm4_labels]
 
     # names tables referenced by descriptors
     tokens = set()
@@ -89,6 +133,7 @@ def main():
         if f.name in fm4_files:
             fm4_tokens |= found
     fm4_only = fm4_tokens - (tokens - fm4_tokens)
+
     # #define aliases (N_DIV -> N_DTIME, N_PD_WAVE -> (N_PD_WAVE2 + 1), N_RT -> N_ONOFF)
     aliases = {}
     for m in re.finditer(r'(?m)^\s*#define\s+(N_\w+)\s+(.+?)\s*(?:/\*.*)?$', alltext):
@@ -128,18 +173,27 @@ def main():
         raise SystemExit("gen_param_desc: %d names tables do not fit in a byte" % len(exprs))
     pn_ids = {}
     for i, expr in enumerate(exprs):
-        for tok, seen in resolved.items():
-            if seen == expr:
+        for tok, seen_t in resolved.items():
+            if seen_t == expr:
                 pn_ids[tok] = i + 1   # 0 = PN_NONE (a zero descriptor has no names)
+
+    def label_block(labs):
+        off, blob = build_blob(labs)
+        return (["    %s = %d," % (tok, off[tok]) for tok, _t in labs], blob)
+
+    all_lines, all_blob = label_block(labels)
+    def_lines, def_blob = (label_block(default_labels) if fm4_labels else (all_lines, all_blob))
 
     desc = ["/* generated by tools/gen_param_desc.py: the parameter descriptors' label and names ids.",
             " * Do not edit: edit firmware/src/param_labels.inc or the descriptor sources. */",
             "#ifndef PARAM_DESC_H", "#define PARAM_DESC_H", "",
-            "/* label offsets into PD_LABELS (param_names.h) */",
-            "enum {"]
-    for tok, _t in labels:
-        desc.append("    %s = %d," % (tok, pl_ids[tok]))
-    desc += ["};", "", "/* names-table ids: 1 + index into PD_NAMES_TAB[]; PN_NONE = no value names */",
+            "/* label offsets into PD_LABELS (param_names.h) */"]
+    if fm4_labels:
+        desc += ["#if FELUCCA_FM4", "enum {"] + all_lines + ["};"]
+        desc += ["#else", "enum {"] + def_lines + ["};", "#endif"]
+    else:
+        desc += ["enum {"] + all_lines + ["};"]
+    desc += ["", "/* names-table ids: 1 + index into PD_NAMES_TAB[]; PN_NONE = no value names */",
              "#define PN_NONE 0u", "#define PN(n) PN_##n", "enum {"]
     for tok in sorted(t for t in pn_ids if t not in fm4_only):
         desc.append("    PN_%s = %d," % (tok, pn_ids[tok]))
@@ -163,9 +217,16 @@ def main():
                 r.append("\\%03o" % c)
         return "".join(r)
 
-    names = ["/* generated by tools/gen_param_desc.py: the label blob and names table (included at the end of params.c). */",
-             'const char PD_LABELS[%d] = "%s";' % (len(blob), esc(blob)), "",
-             "const char *const *const PD_NAMES_TAB[] = {"]
+    names = ["/* generated by tools/gen_param_desc.py: the label blob and names table (included at the end of params.c). */"]
+    if fm4_labels:
+        names.append("#if FELUCCA_FM4")
+        names.append('const char PD_LABELS[%d] = "%s";' % (len(all_blob), esc(all_blob)))
+        names.append("#else")
+        names.append('const char PD_LABELS[%d] = "%s";' % (len(def_blob), esc(def_blob)))
+        names.append("#endif")
+    else:
+        names.append('const char PD_LABELS[%d] = "%s";' % (len(all_blob), esc(all_blob)))
+    names += ["", "const char *const *const PD_NAMES_TAB[] = {"]
     for expr in default_exprs:
         names.append("    %s," % expr)
     if fm4_exprs:
@@ -176,8 +237,9 @@ def main():
     names += ["};", ""]
     (out / "param_names.h").write_text("\n".join(names), encoding="utf-8", newline="\n")
 
-    print("gen_param_desc: %d labels, %d names tables (%d tokens), %d descriptors' worth of ids"
-          % (len(labels), len(exprs), len(tokens), 0))
+    print("gen_param_desc: %d labels (%d default), %d names tables (%d default, %d tokens), "
+          "%d descriptors' worth of ids"
+          % (len(labels), len(default_labels), len(exprs), len(default_exprs), len(tokens), 0))
     return 0
 
 

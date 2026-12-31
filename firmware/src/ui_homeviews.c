@@ -565,7 +565,7 @@ static void hv_perf(const track_t *t, uint16_t c)
         cv_text(x, 175, &AF_S, lab, i == 0 ? c : T_MID);   /* (FASE 7/7) label and value on separate rows: a long label and a 3-digit value shared one row and overlapped */
         if (d) {
             if (d->fmt == F_ENUM && d->names != PN_NONE && t->p[id] >= 0)
-                str_cpy(n, param_name(d, (uint32_t)t->p[id]), sizeof n);
+                str_cpy(n, param_names(d)[(uint32_t)t->p[id]], sizeof n);
             else {
                 fmt_int(n, (int32_t)t->p[id]);
                 if (param_unit(d)[0]) hv_cat(n, param_unit(d), sizeof n);   /* the one descriptor unit */
