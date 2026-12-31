@@ -19,7 +19,8 @@ static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "
 #define DT_FREE 10
 static const char *const N_DTIME[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR", "5ms", "6ms", "7ms", "8ms", "9ms", "10ms", "11ms", "12ms", "13ms", "15ms", "17ms", "19ms", "21ms", "24ms", "27ms", "31ms", "35ms", "39ms", "44ms", "50ms", "56ms", "64ms", "72ms", "81ms", "91ms", "103ms", "116ms", "131ms", "148ms", "167ms", "189ms", "213ms", "241ms", "272ms", "307ms", "346ms", "391ms", "441ms", "498ms", "562ms", "634ms", "716ms", "808ms", "912ms", "1.03s", "1.16s", "1.31s", "1.48s"};
 /* (FASE 2/16) N_DIV's ten entries are N_DTIME's first ten: one table, 40 B less in XIP. DTIME_ORDER
- * starts with DIV_ORDER's ten too, so enum_order() answers both with one pointer and no branch. */
+ * starts with DIV_ORDER's ten too, so enum_order() answers both with one pointer and no branch.
+ * The three descriptors keep max 9 (the ten divisions), not N_DTIME's 58. */
 #define N_DIV N_DTIME
 static const uint16_t DTIME_MS[48] = {5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 17, 19, 21, 24, 27, 31, 35, 39, 44, 50, 56, 64, 72, 81, 91, 103, 116, 131, 148, 167, 189, 213, 241, 272, 307, 346, 391, 441, 498, 562, 634, 716, 808, 912, 1029, 1162, 1311, 1480};
 static const char *const N_SCALE[] = {"CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM",
@@ -118,7 +119,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LD_SHP] = PD("SHAPE", F_BIPCT, -64, 63, 0),
     [P_LD_AMP] = PD("AMP", F_PCT, 0, 127, 0),
     [P_AMODE] = PE("MODE", N_AMODE, 0),
-    [P_ARATE] = PE("RATE", N_DIV, 2),
+    [P_ARATE] = {"RATE", F_ENUM, 0, 9, 2, N_DIV},
     [P_AOCT] = PD("OCT", F_INT, 1, 4, 1),
     [P_AGATE] = PD("GATE", F_PCT, 1, 127, 64),
     [P_ASWING] = PD("SWING", F_PCT, 0, 100, 0),
@@ -130,7 +131,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_QUANT] = PE("QUANT", N_QUANT, 0),
     [P_TRANS] = PD("TRANS", F_SEMI, -24, 24, 0),
     [P_SLEN] = PD("LEN", F_STEPS, 1, NSTEP, 16),
-    [P_SDIV] = PE("DIV", N_DIV, 2),
+    [P_SDIV] = {"DIV", F_ENUM, 0, 9, 2, N_DIV},
     [P_SSWING] = PD("SWING", F_PCT, 0, 100, 0),
     [P_SGATE] = PD("GATE", F_PCT, 1, 127, 64),
     [P_DIST] = PD("DIST", F_PCT, 0, 127, 0),
@@ -175,7 +176,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_DTYPE] = PE("TYPE", N_DTYPE, 0),         /* the DIST model: SOFT TAPE HEARTH FLUX FOLD (fx.c) */
     [P_DTONE] = PD("TONE", F_BIPCT, -64, 63, 0),   /* .. its tone: darker / brighter */
     [P_MSLEN] = PD("LEN", F_STEPS, 1, 16, 16),  /* (JIANT) the modulation sequence (mod.c MS_STEP) */
-    [P_MSDIV] = PE("DIV", N_DIV, 2),
+    [P_MSDIV] = {"DIV", F_ENUM, 0, 9, 2, N_DIV},
     [P_MSSLW] = PD("SLEW", F_PCT, 0, 127, 0),
 #define MSTEP(k) [P_MS0 + (k)] = PD("LEVEL", F_PCT, 0, 127, 0)
     MSTEP(0), MSTEP(1), MSTEP(2), MSTEP(3), MSTEP(4), MSTEP(5), MSTEP(6), MSTEP(7),

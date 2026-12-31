@@ -71,6 +71,7 @@ static ad_trk_t ad_t[NPART];
 /* one entry per pool slot: it follows the voice. (FASE 1 2026-11-25) in the slot's engine arena (core.h):
  * WHEEL and NOISE never own the same slot at once, and voice.c clears it when another engine takes it. */
 _Static_assert(sizeof(ad_vc_t) <= SLOT_ARENA_BYTES, "the ADDITIVE voice state outgrew the slot's engine arena");
+_Static_assert(_Alignof(ad_vc_t) <= 4, "slot_arena_t is 4-aligned; ADDITIVE needs no 8-byte alignment");
 #define ad_slot(vi) ((ad_vc_t *)slot_arena_at(vi))
 
 

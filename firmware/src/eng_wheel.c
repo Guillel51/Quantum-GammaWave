@@ -118,6 +118,7 @@ static drw_trk_t drw_t[NPART];
  * slot's engine arena (core.h slot_arena): WHEEL, ADDITIVE and NOISE are never the same slot's engine, and
  * voice.c clears the row when another engine takes the slot. */
 _Static_assert(sizeof(drw_vc_t) <= SLOT_ARENA_BYTES, "the WHEEL voice state outgrew the slot's engine arena");
+_Static_assert(_Alignof(drw_vc_t) <= 4, "slot_arena_t is 4-aligned; WHEEL needs no 8-byte alignment");
 #define drw_slot(vi) ((drw_vc_t *)slot_arena_at(vi))
 
 

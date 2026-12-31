@@ -418,10 +418,11 @@ static uint32_t chord_gap(const track_t *t) { return (uint32_t)clamp(t->p[P_CSTR
  * spreads the same notes over even onsets, MIRROR inverts the line around the track's tonic inside its scale, THIN
  * takes every n-th onset out and CRESC gives the phrase a direction. ui_seqtools.c is the page (undo_do marks the
  * point before it calls this). */
-static void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
+static __attribute__((noinline)) void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
 {
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, n;
     step_t *st = t->step;                            /* (the editor writes them: TSEL itself, not the const accessor) */
+    step_t tmp[NSTEP];                               /* (FASE 3/16) one temporary, shared by ROT and EUCLID */
     amt = clamp(amt, 1, 8);
     switch (op) {
     case SQOP_DUP:                                   /* the pattern again, after itself: LEN doubles (up to 32) */
@@ -444,7 +445,6 @@ static void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
         break;
     case SQOP_ROTL:
     case SQOP_ROTR: {
-        step_t tmp[NSTEP];
         uint32_t r = amt % (len ? len : 1u);
         if (!r)
             break;
@@ -468,7 +468,7 @@ static void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
      * the gates and the chance of a step keep their place; only what sounds changes). They are the tools a loop asks
      * for once it exists: redistribute its rhythm, invert its line, thin it out, give it a direction. */
     case SQOP_EUCLID: {                              /* its notes, evenly spread: TIMES x 2 onsets over the length */
-        step_t pool[NSTEP], out[NSTEP];
+        step_t *pool = tmp;
         uint32_t k = amt * 2u, head = 0, m = 0;
         if (k > len)
             k = len;
@@ -477,9 +477,8 @@ static void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
                 pool[head++] = st[i];
         if (!head)
             break;
-        memcpy(out, st, len * sizeof st[0]);
-        for (i = 0; i < len; i++) {
-            step_t *d = &out[i];
+        for (i = 0; i < len; i++) {                  /* in place: the material is already in pool */
+            step_t *d = &st[i];
             const step_t *s = &pool[(m) % head];
             if (((i * k) % len) < k) {               /* (i * k) % len < k: the onsets, as evenly as the length allows */
                 m++;
@@ -497,7 +496,6 @@ static void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
                 d->time = ST_REST;
             }
         }
-        memcpy(st, out, len * sizeof st[0]);
         break;
     }
     case SQOP_MIRROR:                                /* the line inverted around the track's tonic, in its scale */

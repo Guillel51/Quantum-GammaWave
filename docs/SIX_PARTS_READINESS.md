@@ -71,13 +71,13 @@ mismos valores (regresión detectada si una nueva estructura por parte no se dec
 | arreglo | bytes de la sexta parte | ventana |
 |---|---:|---|
 | `trk[]` (`track_t`: parámetros, 64 pasos, matriz, estado de secuencia) | 2 008 | RAM |
-| `eng_arena[]` (unión de estado del motor, 1 216 B) | 1 216 | RAM |
+| `eng_arena[]` (unión de estado del motor, 1 200 B) | 1 200 | RAM |
 | `motion_base[][]` | 254 | RAM fría |
 | `fm6_patch[][]` | 156 | LOWBUF |
 | `fm6_own[][]` | 128 | RAM |
 | `mo_out[][]` | 128 | RAM |
 | `vpool[]` (un slot más: `VPOOLN` 17 → 18) | 104 | POOL |
-| `slot_arena[]` | 96 | POOL |
+| `slot_arena[]` | 92 | POOL |
 | `drw_t[]` / `ad_t[]` / `fm6_lfo[]` | 96 / 36 / 24 | RAM |
 | `fl_cnt[][]` | 64 | RAM |
 | resto (33 arreglos) | 152 | RAM |

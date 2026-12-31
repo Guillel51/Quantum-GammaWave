@@ -17,9 +17,9 @@ from pathlib import Path
 # The sixth part's cost measured 2026-12-29 with the tree at 86e0bd0a (same compiler and flags both sides).
 EXPECT = {
     "trk[]": 2008,          # track_t: parameters, 64 steps, matrix, sequencer state
-    "eng_arena[]": 1216,    # the engine's own state for the part (ENG_ARENA_BYTES)
+    "eng_arena[]": 1200,    # the engine's own state for the part (ENG_ARENA_BYTES)
     "vpool[]": 104,         # one more pool slot (VPOOLN = NVOICE + NPART)
-    "slot_arena[]": 96,     # its per-slot arena
+    "slot_arena[]": 92,     # its per-slot arena
     "motion_base[][]": 254, # the recorded motion's anchor values (one per parameter)
     "mo_out[][]": 128,      # the sequencer's MIDI-out map per part
     "fm6_patch[][]": 156,   # FM6's part patch (LOWBUF, main loop)

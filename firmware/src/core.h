@@ -1119,11 +1119,11 @@ extern voice_t vpool[VPOOLN];
  * same slot. Each engine lays its own struct over the arena named for it. Sizes are asserted where the
  * structs are declared (eng_drum.c, eng_fm6.c, eng_wheel.c, eng_additive.c, eng_noise.c); the arenas are
  * unions of a uint64_t with the byte array, so every struct's alignment (4) is covered on the target too. */
-#define ENG_ARENA_BYTES 1216u                  /* FM6: 4 notes x 300 B; DRUM: 8 lanes x 112 B */
+#define ENG_ARENA_BYTES 1200u                  /* (FASE 3/16) FM6: 4 notes x 300 B; DRUM: 8 lanes x 112 B */
 typedef union { uint64_t align; uint8_t b[ENG_ARENA_BYTES]; } eng_arena_t;
 extern eng_arena_t eng_arena[NTRK];             /* the active engine's state, per track */
-#define SLOT_ARENA_BYTES 96u                   /* WHEEL 92 B; ADDITIVE 68 B; NOISE 12 B */
-typedef union { uint64_t align; uint8_t b[SLOT_ARENA_BYTES]; } slot_arena_t;
+#define SLOT_ARENA_BYTES 92u                   /* (FASE 3/16) WHEEL 92 B; ADDITIVE 68 B; NOISE 12 B */
+typedef union { uint32_t align; uint8_t b[SLOT_ARENA_BYTES]; } slot_arena_t;
 extern slot_arena_t slot_arena[VPOOLN];         /* the active engine's state, per pool slot */
 /* (3.3.39) THE SLOT'S ADDRESS, ONE FUNCTION, NOT A MACRO. eng_wheel.c's drw_slot, eng_additive.c's ad_slot and
  * eng_noise.c's nz_slot were the same modulo and add five times over; as a macro each call site paid them inline
