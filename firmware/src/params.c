@@ -303,8 +303,8 @@ static const char *const N_MUTMODE[] = {"ORBIT", "DRIFT"};
 static const param_desc_t MUT_DESC[4] = {                /* (0.6.43) MUTATE: P_MSND P_MPAT P_MAMT P_MMODE */
     { PL_SOUND, F_ENUM, 0, 6, 0, PN(N_MUTBARS)}, { PL_PATTERN, F_ENUM, 0, 6, 0, PN(N_MUTBARS)},
     { PL_AMOUNT, F_PCT, 0, 127, 0, PN_NONE}, { PL_MODE, F_ENUM, 0, 1, 0, PN(N_MUTMODE)}};
-static const char *const N_CHRD[] = {"OFF", "TRIAD", "7TH", "ADD9", "SUS2", "SUS4", "MAJ", "MIN", "7", "MAJ7", "MIN7",
-                                     "POWER", 0};
+const char *const N_CHRD[] = {"OFF", "TRIAD", "7TH", "ADD9", "SUS2", "SUS4", "MAJ", "MIN", "7", "MAJ7", "MIN7",
+                                     "POWER", 0};   /* shared with ui_scl.c (N_CHRDN was the same 12 names) */
 static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", "DROP2", "DROP3", "QUART", "SPREAD", 0};
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
     { PL_CHORD, F_ENUM, 0, 11, 0, PN(N_CHRD)}, { PL_VOICING, F_ENUM, 0, 7, 0, PN(N_CVOI)}, { PL_STRUM, F_PCT, 0, 127, 0, PN_NONE}};

@@ -17,8 +17,7 @@
 #include "tune.c"               /* (FASE 7) SCL > TUNE's model, when this file is compiled on its own */
 
 static const char *const N_ITVN[] = {"P1", "m2", "M2", "m3", "M3", "P4", "TT", "P5", "m6", "M6", "m7", "M7"};
-static const char *const N_CHRDN[] = {"OFF", "TRIAD", "7TH", "ADD9", "SUS2", "SUS4", "MAJ", "MIN", "7", "MAJ7",
-                                      "MIN7", "POWER"};
+extern const char *const N_CHRD[];   /* params.c: the same twelve names (N_CHRDN was a second copy, 48 B) */
 /* the twelve positions of the circle, 30 degrees apart from the tonic at the top (Q8: 256 = 1) */
 static const int16_t SCL_COS[12] = {0, 128, 222, 256, 222, 128, 0, -128, -222, -256, -222, -128};
 static const int16_t SCL_SIN[12] = {-256, -222, -128, 0, 128, 222, 256, 222, 128, 0, -128, -222};
@@ -1090,7 +1089,7 @@ static __attribute__((noinline)) void graph_scl_chord(const track_t *t, uint16_t
             if (tag[0])
                 str_cat(tag, sizeof tag, " / ");
             str_cat(tag, sizeof tag, "KEY ");
-            str_cat(tag, sizeof tag, N_CHRDN[mode]);
+            str_cat(tag, sizeof tag, N_CHRD[mode]);
             str_cpy(tag + str_len(tag), " ", 2);
             str_cat(tag, sizeof tag, scl_quality(kc, kn, 0));
         } else if (tn)
