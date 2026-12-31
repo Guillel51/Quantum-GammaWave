@@ -59,7 +59,8 @@
  * as MLVL, SHP as the feedback). fm4_test.c renders DIGITAL (FELUCCA_FM4=1) against the conversion. */
 
 /* ------------------------------------------------- DIGITAL's tables --- */
-static const char *const N_FMALG[] = {"1", "2", "3", "4", "5", "6", "7", "8"};
+/* (FASE 2/16) ALG's eight numbers are N_FM6_ALG without its "PAT" entry: one table, 32 B less in XIP. */
+#define N_FMALG (N_FM6_ALG + 1)
 static const char *const N_RATIO[] = {".5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16"};
 
 /* the factory presets (the stores' preset numbers of engine 1 index this table) */

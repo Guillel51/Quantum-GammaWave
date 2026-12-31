@@ -109,7 +109,6 @@ static int8_t reel_want = -1;                           /* a take to load once P
 static uint16_t reel_next = 1;                          /* (v2) the next ID */
 static uint8_t reel_ask;                                /* (v2) a question on the card: 1 delete this take, 2 the unkept */
 static const char *const REEL_FLAV[7] = {"ATLANTA", "PI'ERRE", "METRO", "DRILL", "MEMPHIS", "WHOLE LOTTA RED", "MUSIC"};
-static const char *const REEL_KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 /* what made a take from its parent (gen_how, set by whoever makes it: the card's "<0A3B DRUMS") */
 static const char *const GH_NAME[GH_N] = {"", "", "SETTINGS", "SOUNDS", "DRUMS", "BASS", "CHORDS", "ARP", "LEAD", "TEX",
                                           "KIT", "BASS SND", "PAD SND", "LEAD SND", "ARP SND", "TEX SND", "HARMONY", "MIX",
@@ -389,7 +388,8 @@ static const uint8_t GKEY[27] = {                       /* F3 .. G5: a part (SL_
     0x10 | RL_TEX, GK_SOUNDS, GK_HARM, 0x10 | RL_ARP, GK_DROP + 0u, GK_ARR_DN, GK_DROP + 1u, GK_ARR_UP, GK_DROP + 2u,
     GK_DROP + 3u, GK_PARENT, GK_DROP + 4u, GK_JAM, GK_DROP + 5u, GK_MIX, GK_CODE, GK_VARY};
 static const char *const GK_SAY[RL_N] = {"KIT", "BASS SOUND", "PAD SOUND", "LEAD SOUND", "ARP SOUND", "TEX SOUND"};
-static const char *const SL_SAY[SL_PARTS] = {"DRUMS", "BASS", "CHORDS", "ARP", "LEAD", "TEX"};
+/* (FASE 2/16) DRUMS..TEX are GH_NAME's entries 4..9: one table, 24 B less in XIP. */
+#define SL_SAY (GH_NAME + 4)
 static const char *const KEY_NAME[27] = {"F3", "F#3", "G3", "G#3", "A3", "A#3", "B3", "C4", "C#4", "D4", "D#4", "E4", "F4",
                                          "F#4", "G4", "G#4", "A4", "A#4", "B4", "C5", "C#5", "D5", "D#5", "E5", "F5", "F#5", "G5"};
 static const uint8_t KB_WHITE[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
@@ -591,7 +591,7 @@ static void draw_launch(void)
         draw_text_box(0, 160, 240, &AF_M, a, T_TEXT, 1);
         fmt_int(b, (uint32_t)t->bpm);
         str_cpy(b + str_len(b), " BPM  ", 7);
-        str_cpy(b + str_len(b), REEL_KEY[t->root % 12u], 4);
+        str_cpy(b + str_len(b), N_NOTE[t->root % 12u], 4);
         str_cpy(b + str_len(b), " ", 2);
         str_cpy(b + str_len(b), N_SCALE[t->scl % NELEM(N_SCALE)], 6);
         draw_text_box(0, 182, 240, &AF_S, b, T_MID, 1);
@@ -700,7 +700,7 @@ static void draw_reel(void)
         b[x++] = (char)('0' + k->bpm / 10 % 10); b[x++] = (char)('0' + k->bpm % 10);
         b[x] = 0;
         str_cpy(b + x, " BPM  ", sizeof b - x);
-        str_cpy(b + str_len(b), REEL_KEY[k->root % 12u], 4);
+        str_cpy(b + str_len(b), N_NOTE[k->root % 12u], 4);
         str_cpy(b + str_len(b), " ", 2);
         str_cpy(b + str_len(b), N_SCALE[k->scl % NELEM(N_SCALE)], 6);
         cv_text(26, 37, &AF_S, b, T_MID);
@@ -1048,7 +1048,7 @@ static void gen_reel_key(int32_t s)
     x = (x + (s > 0 ? 1 : 11)) % 12;
     gp.key = (uint8_t)(x + 1);
     gen_take_arm(GH_KEY);
-    str_cpy(v, REEL_KEY[x % 12], sizeof v);
+    str_cpy(v, N_NOTE[x % 12], sizeof v);
     gen_pop(song.playing || chain_busy() ? "KEY ON THE NEXT BAR" : "KEY", v);
 }
 static void gen_reel_energy(int32_t s)

@@ -2207,7 +2207,6 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
             cv_rect(x0 + px - 1, base - wt_tone_samp(&a, px) * raw / 32767 - 1, 3, 3, T_ACCENT);
         }
     } else {
-        static const char *const WTM[4] = {"SINE", "KNEE", "HOLD", "X2"};
         wchr_t a;
         wchq_t gp;
         int32_t morph = p127(t->p[P_E0]), fold = p127(t->p[P_MORPH]), warp = xamt(t->p, 0), pos = xamt(t->p, 1);
@@ -2224,7 +2223,7 @@ static __attribute__((noinline)) void graph_wtable(const track_t *t, uint16_t c)
         gp.a.morph = m0;
         gp.b.morph = m0 < 127 ? m0 + 1 : m0;
         gp.fx = m0 < 127 ? (mq & 255) : 0;
-        cv_text(62, 3, &AF_S, WTM[wmode], T_MID);
+        cv_text(62, 3, &AF_S, N_WTMODE[wmode], T_MID);
         /* (v3.5.1) SINE KEEPS ITS PAGE; KNEE, HOLD AND X2 GET A BODY. The three shared one flat strip and one
          * generic trace. Each now stands on ADDITIVE's recessed well (ag_slot) and adds the mark of its own law:
          * a knee at the bend, the held steps of the clock, or the second rail of X2. SINE takes no new pixel. */

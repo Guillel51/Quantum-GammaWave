@@ -153,10 +153,10 @@ static void dx_cards(const page_t *pg)
     char val[12], ln[8];
     dx_follow();
     if (pn == 4u) {                                     /* (JIANT 0.5.1) X-MOD */
-        static const char *const RT[9] = {"OFF", "4BAR", "2BAR", "1BAR", "1/2", "1/4", "1/8", "1/16", "1/32"};
         static const char *const SH[5] = {"SINE", "TRI", "SAW", "RAMP", "S&H"};
-        draw_column(0, "RATE", RT[dx_mot[XM_RATE] % 9u], "", dx_mot[XM_RATE] ? VAL(0u) : T_DIM, dx_mot[XM_RATE] * 125,
-                    ICON_RATE);
+        uint32_t rt = dx_mot[XM_RATE] % 9u;
+        draw_column(0, "RATE", rt ? N_APDIV[rt - 1u] : "OFF", "", dx_mot[XM_RATE] ? VAL(0u) : T_DIM,
+                    dx_mot[XM_RATE] * 125, ICON_RATE);
         fmt_int(val, dx_mot[XM_DPTH]);
         draw_column(1, "DEPTH", val, "", dx_mot[XM_DPTH] ? VAL(1u) : T_DIM, dx_mot[XM_DPTH] * 1000 / 127, ICON_LEVEL);
         draw_column(2, "SHAPE", SH[dx_mot[XM_SHPE] % 5u], "", VAL(2u), dx_mot[XM_SHPE] * 250, ICON_WAVE);

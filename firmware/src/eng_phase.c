@@ -10,12 +10,11 @@
  * (JIANT 0.4) FB: phase feedback, line 1's output (the mean of its last two samples, as a DX operator's) bends its
  * own phase further, up to a quarter cycle: from a harder edge through growl to noise; the ENV / LFO / matrix move it
  * as E8. */
-static const char *const N_PD_WAVE[] = {"SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP", "SYNC",
-                                       "RECT"};   /* (FASE 3) appended: the stores' 0..8 keep their wave, and a
-                                                    * project or preset of before this version loads on the same one */
 static const char *const N_PD_WAVE2[] = {"-", "SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP",
                                         "SYNC", "RECT"};   /* (FASE 3) SYNC and RECT appended: WAVE2 counts
                                                             * from "-", so these are waves 8 and 9 on line 2 */
+/* (FASE 2/16) WAVE is WAVE2 without its "-" entry: one table, 40 B less in XIP. */
+#define N_PD_WAVE (N_PD_WAVE2 + 1)
 static const char *const N_PD_LINE[] = {"MIX", "RING", "PM"};   /* (FASE 2: PM appended, the stores' 0 / 1 stay).
                                                                   * (FASE 6) LINE = FOLD was designed and measured
                                                                   * (+96 B of XIP) and left out: +13 instructions a

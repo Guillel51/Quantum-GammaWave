@@ -98,9 +98,8 @@ static __attribute__((noinline)) void tech_wtphase(const track_t *t, uint16_t c)
         {0, 0, 18, 18, -12, -12, 26, 26, 0},
         {0, 30, 0, 30, 0, 30, 0, 30, 0},
     };
-    static const char *const N[4] = {"SINE", "KNEE", "HOLD", "X2"};
     int32_t m = clamp((int32_t)t->p[P_LRTRG], 0, 3), i, x0 = PANEL_X0 + 6, w = PANEL_W - 12, y0 = 60, px = 0, py = 0;
-    cv_text(84, 4, &AF_S, N[m], T_THEME);
+    cv_text(84, 4, &AF_S, N_WTMODE[m], T_THEME);
     cv_rect(x0, y0 + 2, w, 1, ux_mix(T_BG, T_TEXT, 28));
     /* (v3.5.7) KNEE, HOLD AND X2 GET THEIR OWN RELIEF, AND SINE KEEPS THE FRAME IT HAD. The three that are not a
      * sine cast the curve's own shadow two rows under it, so the trace stands on the floor instead of being printed
