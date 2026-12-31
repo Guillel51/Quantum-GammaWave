@@ -32,13 +32,6 @@ static int32_t tk(uint32_t c)
     int32_t r = d && d->label && d->label[0] != '-' ? RATIO(d, enum_rank(d, *vp)) : -1;
     return r < 0 ? 500 : r;
 }
-/* .. as an amount -500..500: a bipolar knob about its middle, a unipolar one from 0 up */
-static int32_t tk_amt(uint32_t c)
-{
-    int16_t *vp;
-    const param_desc_t *d = page_desc(cur_page(), c, &vp);
-    return d && d->min >= 0 ? tk(c) / 2 : tk(c) - 500;
-}
 /* (FASE 5e) EVERY MODEL'S OWN EMBLEM. The four cards above these panels carry the bus's icon (a small reverb or
  * delay glyph, the same one on every model), so nothing on the page said WHICH reverb was playing: ROOM, SPRING,
  * SHIMMER, RESO and CLOUD drew the same badge, and so did DIGITAL, ANALOG and PING-PONG. This is that badge. It is
@@ -872,10 +865,10 @@ static void dest_glyph(int32_t x, int32_t yb, int32_t w, int32_t h, uint16_t c)
 static void tech_dest(const track_t *t, int lfo)
 {
     const page_t *pg = cur_page();
-    int32_t src = 0, c, k, bx = 16, bw = 208, by = 4, bh = 24, rx0 = 58, rx1 = 178, zx = (58 + 178) / 2;
+    int32_t src = 0, c, k, bx = 16, bw = 208, by = 4, bh = 24, rx0 = 58, rx1 = 194, zx = (58 + 194) / 2;
     uint32_t i;
-    char vb[12];
-    const char *unit;
+    char vb[12], vmin[12], vmax[12];
+    const char *unit, *un;
     if (lfo)
         src = mulq15(t->lfo_val, t->lfo_fade);
     else
@@ -905,15 +898,19 @@ static void tech_dest(const track_t *t, int lfo)
             cv_rect(bx + bw - 1, ly - 1, 2, 3, T_TEXT);
         }
     }
-    /* 2. the four routes */
+    /* 2. the four routes. (FASE 2/16) Each plate is two lines: the knob's label and current value above, and
+     * its full range written at the two ends of the rail below (the hot knob's text in the accent). The range
+     * is the descriptor's own min and max through param_format, so bipolar parameters read as negative ..
+     * positive and an enum keeps its own chip and glyphs. Same renderer, no new font or table. */
     for (c = 0; c < 4; c++) {
         int16_t *vp;
         const param_desc_t *d = page_desc(pg, (uint32_t)c, &vp);
-        int32_t y = 35 + c * 18, yc = y + 8, uw;
+        int32_t y = 29 + c * 23, yc = y + 17, uw, hot;
         if (!d || !d->label || d->label[0] == '-')
             continue;
-        cv_rrect(12, y, 216, 16, 3, T_SURF, T_BG);
-        cv_text_on(17, y + CAP_IN(S, 16), &AF_S, d->label, T_MID, T_SURF);
+        hot = ui.hot_t && ui.hot_col == (uint32_t)c;
+        cv_rrect(12, y, 216, 23, 3, T_SURF, T_BG);
+        cv_text_on(17, y - 2, &AF_S, d->label, hot ? T_ACCENT : T_MID, T_SURF);
         param_format(d, *vp, vb, &unit);
         if (d->fmt == F_ENUM) {                          /* a choice, not an amount (ENV DEST's LOOP): its chip and
                                                           * the envelopes it repeats, and no rail -- a mode is not a
@@ -922,16 +919,22 @@ static void tech_dest(const track_t *t, int lfo)
             cv_rrect(rx0, y + 2, 40, 12, 2, *vp ? T_KEY : T_RAISE, T_SURF);
             cv_text_on(rx0 + 5, y + CAP_IN(S, 16), &AF_S, vb, *vp ? T_INK : T_DIM, *vp ? T_KEY : T_RAISE);
             for (k = 0; k < (int32_t)n; k++)
-                dest_glyph(110 + k * 26, y + 14, 18, 11, k ? T_DIM : T_ACCENT);
+                dest_glyph(110 + k * 26, y + 16, 18, 11, k ? T_DIM : T_ACCENT);
         } else {
+            int32_t r = RATIO(d, enum_rank(d, *vp)), amt;
             uw = unit[0] ? text_w(&AF_S, unit) : 0;      /* the value, the unit beside it, at the plate's edge */
             if (uw)
-                cv_text_r(226, y + CAP_IN(S, 16), &AF_S, unit, T_DIM, T_SURF);
-            cv_text_r(226 - uw - (uw ? 1 : 0), y + CAP_IN(S, 16), &AF_S, vb, T_TEXT, T_SURF);
+                cv_text_r(226, y - 2, &AF_S, unit, T_DIM, T_SURF);
+            cv_text_r(226 - uw - (uw ? 1 : 0), y - 2, &AF_S, vb, hot ? T_ACCENT : T_TEXT, T_SURF);
+            param_format(d, d->min, vmin, &un);
+            param_format(d, d->max, vmax, &un);
+            cv_text(17, y + 9, &AF_S, vmin, T_MID);
+            cv_text_r(226, y + 9, &AF_S, vmax, T_MID, T_SURF);
             cv_rect(rx0, yc, rx1 - rx0, 1, T_RAISE);
             for (k = 0; k < 5; k++)
                 cv_rect(rx0 + (rx1 - rx0) * k / 4, yc - 2, 1, 5, k == 2 ? T_MID : T_LINE);
-            int32_t amt = clamp(tk_amt((uint32_t)c), -500, 500), px = amt * (rx1 - rx0) / 1000;
+            amt = clamp(d->min >= 0 ? r / 2 : r - 500, -500, 500);
+            int32_t px = amt * (rx1 - rx0) / 1000;
             int32_t live = clamp(amt * src / 32767, -500, 500), lx = live * (rx1 - rx0) / 1000;
             if (px)                                      /* the reach: what the knob allows */
                 cv_rect(px > 0 ? zx : zx + px, yc - 1, px > 0 ? px : -px, 3, surf_tint( T_THEME, 42));

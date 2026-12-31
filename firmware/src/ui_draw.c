@@ -963,6 +963,11 @@ static void draw_col(uint32_t c, const char *label, const char *val, uint16_t vc
 {
     draw_column(c, label, val, "", vc, -1, ICON_AUTO);
 }
+/* (FASE 2/16) an empty card, once: the seven sites that draw no knob passed the same seven arguments. */
+static __attribute__((noinline)) void draw_empty(uint32_t c)
+{
+    draw_empty(c);
+}
 
 
 /* an action's column (act_cols): picked, the OCT+ keycap (accent while it would do something); else "--" */
@@ -1318,8 +1323,8 @@ static __attribute__((noinline)) void draw_columns(void)
             else if (e >= 2u) { val[0] = 'x'; fmt_int(val + 1, (int32_t)e); }
             else str_cpy(val, "STOP", sizeof val);
             draw_column(1, "END", val, "", VAL(1u), -1, ICON_LOOP);
-            draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
-            draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
+            draw_empty(2);
+            draw_empty(3);
             return;
         }
         if (row == chain_config.count) str_cpy(val, "ADD", sizeof val);
@@ -1410,11 +1415,11 @@ static __attribute__((noinline)) void draw_columns(void)
             default: break;
             }
             if (lb[0]) draw_column(2, lb, val, un, VAL(2u), -1, ICON_X_REPEAT);
-            else draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
+            else draw_empty(2);
         } else if (v != COMP_OFF) {
             draw_column(2, "ORDER", ORD[CP_ORD(ca)], "", VAL(2u), -1, ICON_ORDER);
         } else
-            draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
+            draw_empty(2);
         if (v >= COMP_ARPN && v <= COMP_ARPS) {
             uint32_t g = CP_RNG(ca);
             char un[8];
@@ -1428,7 +1433,7 @@ static __attribute__((noinline)) void draw_columns(void)
         } else if (v == COMP_RATCH || v == COMP_ECHO) {   /* (0.6.82) the parts' spacing */
             draw_column(3, "DIV", DIVN[CT_DIV(cs) % CT_NDIV], "", CT_DIV(cs) ? VAL(3u) : T_DIM, -1, ICON_RATE);
         } else
-            draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
+            draw_empty(3);
         return;
     }
     if (pg->graph == GR_CHANCE) {              /* STEP CHANCE RATCH: the cursor step's, of all of it */
@@ -1442,7 +1447,7 @@ static __attribute__((noinline)) void draw_columns(void)
         val[1] = (char)('0' + step_ratchet(&t->step[ui.cursor]));
         val[2] = 0;
         draw_column(2, "RATCH", val, "", rplays ? VAL(2u) : T_DIM, -1, ICON_X_REPEAT);
-        draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
+        draw_empty(3);
         return;
     }
     if (pg->graph == GR_EVENTS) {              /* AUTO LIST (ui_events.c): ROW STEP PARAM VALUE */
@@ -1568,7 +1573,7 @@ static __attribute__((noinline)) void draw_columns(void)
             uint32_t ic;
             int on;
             if (!fop_ok()) {                             /* (the engine changed before ui_draw left the page) */
-                draw_column(c, "", "", "", T_THEME, -1, ICON_NONE);
+                draw_empty(c);
                 continue;
             }
             on = fop_card(c, &lb, val, &u, &r, &ic);
