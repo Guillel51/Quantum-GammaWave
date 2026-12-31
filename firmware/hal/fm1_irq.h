@@ -49,6 +49,11 @@
 #define FM1_DBG_MSG (*(volatile uint32_t *)0x1EEE244u)
 #define FM1_DBG_MSG_CLR (*(volatile uint32_t *)0x1EEE248u)
 #define FM1_DBG_EN (*(volatile uint32_t *)0x1EEE340u)
+/* PC_LIMIT0/1 bounds, read by the fault tail for the forensic copy (same addresses as hal/fm1_guard.h). */
+#define FM1_PC_LIMIT0_H_R (*(volatile uint32_t *)0x1EEE380u)
+#define FM1_PC_LIMIT0_L_R (*(volatile uint32_t *)0x1EEE384u)
+#define FM1_PC_LIMIT1_H_R (*(volatile uint32_t *)0x1EEE388u)
+#define FM1_PC_LIMIT1_L_R (*(volatile uint32_t *)0x1EEE38Cu)
 /* (JIANT 0.6.71) DBG_MSG's error bits by core (SDK cpu/wl82/debug.c, as Melodee found them): MMU, PC / write limits,
  * bus-invalid fetch / read / write */
 #define FM1_DBG_C1 ((1u << 6) | (1u << 8) | (1u << 10) | (1u << 11) | (7u << 16))
@@ -409,6 +414,14 @@ FM1_RAMFAULT void fm1_fault_c(uint32_t *f)
 static void fm1_fault_tail(uint32_t *f)
 {
     uint32_t i, early = fm1_crash.magic == FM1_CRASH_MAGIC ? fm1_crash.early : 0u;
+    /* (P0 2026-12-31) KEEP THE RAW WORDS BEFORE THE PACKED DIAGNOSTICS AND THE TRACE REPLACE THEM. */
+    fm1_fc.sfc = fm1_crash.icfg;           /* raw SFC_CON the RAM block stored (0 = XIP off, bit31 = busy) */
+    fm1_fc.rete = fm1_crash.etm[1];        /* f[17] */
+    fm1_fc.retx = fm1_crash.etm[2];        /* f[18] */
+    fm1_fc.lim0l = FM1_PC_LIMIT0_L_R; fm1_fc.lim0h = FM1_PC_LIMIT0_H_R;
+    fm1_fc.lim1l = FM1_PC_LIMIT1_L_R; fm1_fc.lim1h = FM1_PC_LIMIT1_H_R;
+    fm1_fc.count = fm1_crash.count;
+    fm1_fc.magic = FM1_FC_MAGIC;           /* last: a tail that stops earlier leaves no new record */
     fm1_crash.icfg = fm1_dbg_pack();       /* (FASE 9) packed diag: engine, core1, wdt, audio */
     fm1_crash.uptime_ms = *(volatile uint32_t *)0x10804u / 24000u;   /* TIMER4 since boot */
     for (i = 0; i < 4u; i++)

@@ -82,6 +82,22 @@ _Static_assert(sizeof(fm1_crash_t) == 96, "0x14 sends 96 bytes: tools/fm1_crash.
  * question a fault before a hang leaves open is where that fault would have returned to; that is `rets`, the word the
  * CPU exception pushes beside the PC. Four bytes of .noinit that were free, one store at boot. */
 static uint32_t fm1_cr_prev[3] __attribute__((section(".noinit"), unused));   /* [0] count, [1] pc, [2] rets */
+/* (P0 2026-12-31) WHAT A FULL CAPTURE USED TO OVERWRITE. The RAM block puts the raw SFC_CON in `icfg`
+ * and rete/retx in `etm[1..2]`, but the XIP tail replaces both with the packed diagnostics and the branch
+ * trace, so the v3.6.30/v3.6.31 FULL captures lost the one word that tells "XIP off / part busy / idle"
+ * from "PC outside the guard". This compact copy lives in .noinit beside the record (36 B, NOINIT has
+ * 3 884 B free at v3.6.31) and is written by the tail BEFORE those overwrites. `magic` is written last
+ * and paired with `count`, so a tail that dies halfway cannot present a previous incident as this one. */
+#define FM1_FC_MAGIC 0x31434646u                  /* "FFC1" */
+typedef struct {
+    uint32_t sfc;                             /* raw SFC_CON at the fault (RAM block's icfg) */
+    uint32_t rete, retx;                      /* f[17], f[18] */
+    uint32_t lim0l, lim0h, lim1l, lim1h;      /* PC_LIMIT0/1 at the tail (guard bounds) */
+    uint32_t count;                           /* pairs with fm1_crash.count */
+    uint32_t magic;                           /* written last: FM1_FC_MAGIC */
+} fm1_fc_t;
+_Static_assert(sizeof(fm1_fc_t) == 36, "forensic copy stays compact in NOINIT");
+static fm1_fc_t fm1_fc __attribute__((section(".noinit"), used));
 
 #define FM1_CRASH_LOG 1u                     /* how many records the console can still print (FASE 8/9: was 4;
                                               * the extra three cost 276 B of .noinit, and the window cannot

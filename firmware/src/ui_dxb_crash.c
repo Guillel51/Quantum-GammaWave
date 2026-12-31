@@ -280,6 +280,16 @@ static void crash_page2(const fm1_crash_t *c)
         af(d, " ", fm1_cr_prev[1], CR_HEX);             /* its PC, same row: which incident, then where it stopped */
         crl(b);
     }
+    /* (P0 2026-12-31) THE RAW FAULT WORDS A FULL CAPTURE USED TO LOSE: SFC_CON at the fault, retx, rete and
+     * PC_LIMIT0's two bounds. Shown only when the tail stamped this incident's count, so a PART or a stale
+     * copy never reads as the current fault. Rows fit below TR/PV inside page 2 (not in the pixel sweep). */
+    if (fm1_fc.magic == FM1_FC_MAGIC && fm1_fc.count == c->count) {
+        d = af(b, "SF ", fm1_fc.sfc, CR_HEX); crl(b);
+        d = af(b, "RX ", fm1_fc.retx, CR_HEX); crl(b);
+        d = af(b, "RE ", fm1_fc.rete, CR_HEX); crl(b);
+        d = af(b, "L0 ", fm1_fc.lim0l, CR_HEX); crl(b);
+        d = af(b, "L1 ", fm1_fc.lim0h, CR_HEX); crl(b);
+    }
     /* (v3.5.51) THE CRUMBS ARE NOT PAID FOR YET. Measured on the target build with the row in (runs 51352672954
      * and 51356029889): `graph (the pages)` 117 102 and `voice + mod` 15 422, both over their caps, for a row that
      * costs 158 B and a window with 18. The names are already one table (cr_evt_short) and this page's title is
