@@ -1,7 +1,7 @@
 {
  "sections": {
   ".boot_blob": 2724,
-  ".bss": 87740,
+  ".bss": 87592,
   ".c1_stacks": 7188,
   ".c1_text": 172,
   ".data": 876,
@@ -14,7 +14,7 @@
   ".shstrtab": 126,
   ".strtab": 39693,
   ".symtab": 57136,
-  ".text": 578084,
+  ".text": 578052,
   "NULL": 0
  },
  "symbols": {
@@ -4576,7 +4576,7 @@
   },
   "edit_param": {
    "kind": "FUNC",
-   "size": 7002
+   "size": 6972
   },
   "edit_recallable": {
    "kind": "FUNC",
@@ -4604,7 +4604,7 @@
   },
   "eng_arena": {
    "kind": "OBJECT",
-   "size": 6080
+   "size": 6000
   },
   "eng_gone": {
    "kind": "FUNC",
@@ -11388,7 +11388,7 @@
   },
   "slot_arena": {
    "kind": "OBJECT",
-   "size": 1632
+   "size": 1564
   },
   "slot_arena_at": {
    "kind": "FUNC",
@@ -13144,9 +13144,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "Fase 2/16: XIP libre 3326 B (ganados 252 B); el ideal de 4096 B queda para la ronda del plan param_desc_t 12->8 B",
-  "free": 3326,
+  "accepted_below_ideal": "Fase 3/16: XIP libre 3358 B (32 B mas que Fase 2/16); el ideal de 4096 B sigue para la ronda param_desc_t 12->8 B",
+  "free": 3358,
   "ideal": 4096,
-  "under_ideal": 770
+  "under_ideal": 738
  }
 }
