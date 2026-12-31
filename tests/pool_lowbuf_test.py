@@ -60,7 +60,7 @@ def main():
     body = function_body(ota, "static int ota_stage(void)")
     check("#ifdef QG_SCRATCH_BYTES" in body, "ota_stage uses the shared scratch only in the firmware build")
     check("qg_scratch.b" in body, "ota_stage takes qg_scratch.b")
-    check("stg + 512" in body, "OTA mine starts at +512 in the shared scratch")
+    check("qg_scratch.b + 512" in body, "OTA mine starts at +512 in the shared scratch")
     check("_Static_assert(QG_SCRATCH_BYTES >= OTA_UFW_HDR && QG_SCRATCH_BYTES >= 1024u" in body,
           "build assert: the staging (944 B header, 1024 B blocks) fits QG_SCRATCH_BYTES")
     check('__attribute__((section(".pool")))' not in body or "/*" in body,
