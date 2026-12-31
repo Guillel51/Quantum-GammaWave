@@ -172,16 +172,33 @@ static int32_t menu_document(int32_t y, int draw)
         gw_bevel(152, y + 116, 86, 86, T_SURF, ux_mix(T_SURF, T_TEXT, 16), T_BG);   /* (1.7) the QR's plate */
         draw_about_qr(158, y + 122);
     }
-    {   /* (0.6.17) the audio's load since power-on (voice.c load_diag): to tell what happened when it clicked */
-        char b[40];
+    {   /* (0.6.17 / FASE 1/16) audio load: NOW is the live average with the margin bar (85 % warns);
+         * PEAK/LATE/SHED are since power-on and their row turns accent on its own warning. */
+        char b[48];
+        uint32_t now = (song.cpu_q8 * 100u) >> 8;
+        int hv = load_diag.valid != 0, high = hv && now >= 85u;
+        int32_t ly;
         y = menu_text("AUDIO LOAD", y + 216, T_THEME, draw);
-        str_kv(b, sizeof b, "NOW ", (int32_t)((song.cpu_q8 * 100u) >> 8));
-        str_add_int(b, sizeof b, "%  PEAK ", (int32_t)load_diag.peak);
+        ly = y;
+        str_cpy(b, "NOW ", sizeof b);
+        if (hv) {
+            str_add_int(b, sizeof b, "", (int32_t)now);
+            str_cat(b, sizeof b, high ? "% HIGH" : "% OK");
+        } else {
+            str_cat(b, sizeof b, "-- WAIT");
+        }
+        y = menu_text(b, y, !hv ? T_MID : high ? T_ACCENT : T_TEXT, draw);
+        if (draw) {
+            int32_t w = (int32_t)((song.cpu_q8 * 84u) >> 8);
+            cv_rect(86, ly + 5, 84, 6, T_LINE);
+            if (hv && w)
+                cv_rect(86, ly + 5, w > 84 ? 84 : w, 6, high ? T_ACCENT : T_THEME);
+        }
+        str_kv(b, sizeof b, "PEAK ", (int32_t)load_diag.peak);
         str_cat(b, sizeof b, "%");
-        y = menu_text(b, y, T_TEXT, draw);
-        str_kv(b, sizeof b, "LATE ", (int32_t)load_diag.late);
+        str_add_int(b, sizeof b, "  LATE ", (int32_t)load_diag.late);
         str_add_int(b, sizeof b, "  SHED ", (int32_t)load_diag.shed);
-        y = menu_text(b, y, T_TEXT, draw);
+        y = menu_text(b, y, hv && (load_diag.peak >= 85u || load_diag.late || load_diag.shed) ? T_ACCENT : T_TEXT, draw);
         y = menu_text(mc_status(), y, T_TEXT, draw) - 216 + 8;   /* (0.6.71) the second core (fx.c) */
     }
     y = menu_text("CREDITS", y + 216, T_THEME, draw) + 8;
@@ -516,7 +533,7 @@ static __attribute__((noinline)) void draw_menu(void)
           (ui.menu == 1 && MI_TAB[ui.menu_sel] == 4u ? (song.cpu_q8 >> 6) * 8191u + mc_live() * 127u : 0u) +
           (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) +
           (ui.menu == 2 ? (song.cpu_q8 >> 3) * 7741u + load_diag.peak * 3329u + load_diag.late * 1931u +
-                          load_diag.shed * 2671u : 0u) +
+                          load_diag.shed * 2671u + load_diag.valid * 12289u : 0u) +
           (ui.menu == 3 ? ui.frame * 99991u + secret_viz_mode * 31u : 0u);
     if (!ui.force && sig == ui.menu_sig) {
         if (ui.menu == 1 && mt.pos != pos0) {          /* only the tabs slid: their strip */

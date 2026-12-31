@@ -11648,6 +11648,35 @@ static int qg_monitor_follows(void)
     }
     return bad;
 }
+/* MENU > ABOUT's AUDIO LOAD: NOW is the live figure and PEAK/LATE/SHED are since power-on. The rows must
+ * redraw when the ISR's measurement changes (valid included), and the warning/colour path follows it. */
+static int qg_about_load(void)
+{
+    int bad = 0;
+    uint32_t a, b, c, d;
+    ui_power_on();
+    hold(B_HOME);
+    ui.menu_sel = MI_ABOUT;
+    press(B_OCTUP);
+    ui.menu_scroll = 140;                               /* AUDIO LOAD band: doc y 216..288 */
+    load_diag.valid = 0; load_diag.peak = 0; load_diag.late = 0; load_diag.shed = 0; song.cpu_q8 = 0;
+    fm1_ms += 120u; frame(); frame();
+    a = qg_band(6, 232, 98, 170);
+    load_diag.valid = 1; load_diag.peak = 40; song.cpu_q8 = 40;
+    fm1_ms += 120u; frame(); frame();
+    b = qg_band(6, 232, 98, 170);
+    song.cpu_q8 = 240;                                  /* ~94 %: HIGH, accent bar and WARN */
+    fm1_ms += 120u; frame(); frame();
+    c = qg_band(6, 232, 98, 170);
+    song.cpu_q8 = 40; load_diag.late = 3;
+    fm1_ms += 120u; frame(); frame();
+    d = qg_band(6, 232, 98, 170);
+    bad += check("ABOUT AUDIO LOAD: no measurement says WAIT/--, then draws the live bar and OK", a != b);
+    bad += check("ABOUT AUDIO LOAD: NOW near the limit changes the bar/status and warns", b != c);
+    bad += check("ABOUT AUDIO LOAD: a late block in the since-power-on row changes the warning", b != d);
+    load_diag.valid = 0; load_diag.peak = 0; load_diag.late = 0; load_diag.shed = 0; song.cpu_q8 = 0;
+    return bad;
+}
 /* GLO > SYSTEM's CPU card (params.c G_INFO) is the same measurement on a card: it must follow it too. */
 static int qg_system_card_follows(void)
 {
@@ -11741,6 +11770,7 @@ static int test_qg15(void)
 {
     int bad = 0;
     bad += qg_monitor_follows();
+    bad += qg_about_load();
     bad += qg_system_card_follows();
     bad += qg_viz_exits();
     return bad;
