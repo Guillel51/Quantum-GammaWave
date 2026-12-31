@@ -1,3 +1,7 @@
+## v3.6.29 — FASE 4/16 POOL/LOWBUF: OTA staging en main_scratch (-1968 B POOL), scope_snap en main_scratch (-512 B LOWBUF), lámpara FX RACK con estado activo; tests/pool_lowbuf_test.py; documento docs/PHASE04_POOL_LOWBUF.md. POOL libre 12192 -> 14176 B, LOWBUF libre 5924 -> 6436 B, XIP libre 4010 B (86 bajo ideal), RAM 9836 B; caps y gates verdes.
+
+FASE 4/16 POOL/LOWBUF: OTA staging en main_scratch (-1968 B POOL), scope_snap en main_scratch (-512 B LOWBUF), lámpara FX RACK con estado activo; tests/pool_lowbuf_test.py; documento docs/PHASE04_POOL_LOWBUF.md. POOL libre 12192 -> 14176 B, LOWBUF libre 5924 -> 6436 B, XIP libre 4010 B (86 bajo ideal), RAM 9836 B; caps y gates verdes.
+
 ## v3.6.28 — FASE 4/16: param_desc_t de 12 a 7 B (blob de etiquetas y tabla de nombres) y cierre de la Fase 3/16. XIP libre 3358 -> 4122 B (ideal 4096 alcanzado, imagen 580948 -> 580184 B, .text 578052 -> 577288 B), sin tocar caps ni prestaciones; RAM libre 9836 B, POOL 12192 B, LOWBUF 5924 B. Documento docs/PHASE04_PARAM_DESC_XIP.md.
 
 FASE 4/16: param_desc_t de 12 a 7 B (blob de etiquetas y tabla de nombres) y cierre de la Fase 3/16. XIP libre 3358 -> 4122 B (ideal 4096 alcanzado, imagen 580948 -> 580184 B, .text 578052 -> 577288 B), sin tocar caps ni prestaciones; RAM libre 9836 B, POOL 12192 B, LOWBUF 5924 B. Documento docs/PHASE04_PARAM_DESC_XIP.md.
