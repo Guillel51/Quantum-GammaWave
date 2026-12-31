@@ -1,7 +1,7 @@
 {
  "sections": {
   ".boot_blob": 2724,
-  ".bss": 85904,
+  ".bss": 85856,
   ".c1_stacks": 7180,
   ".c1_text": 172,
   ".data": 876,
@@ -12,9 +12,9 @@
   ".ram_text": 3732,
   ".ramdata": 0,
   ".shstrtab": 126,
-  ".strtab": 39712,
-  ".symtab": 57216,
-  ".text": 577176,
+  ".strtab": 39750,
+  ".symtab": 57248,
+  ".text": 577208,
   "NULL": 0
  },
  "symbols": {
@@ -40,7 +40,7 @@
   },
   ".L_MergedGlobals.2091": {
    "kind": "OBJECT",
-   "size": 496
+   "size": 512
   },
   ".L_MergedGlobals.2092": {
    "kind": "OBJECT",
@@ -60,7 +60,7 @@
   },
   ".L_MergedGlobals.2096": {
    "kind": "OBJECT",
-   "size": 480
+   "size": 416
   },
   ".L_MergedGlobals.2097": {
    "kind": "OBJECT",
@@ -2644,7 +2644,7 @@
   },
   "batt_state": {
    "kind": "FUNC",
-   "size": 50
+   "size": 46
   },
   "beat_cb": {
    "kind": "OBJECT",
@@ -2992,7 +2992,7 @@
   },
   "cin_keep": {
    "kind": "FUNC",
-   "size": 172
+   "size": 174
   },
   "cin_left": {
    "kind": "OBJECT",
@@ -3756,7 +3756,7 @@
   },
   "draw_columns": {
    "kind": "FUNC",
-   "size": 10586
+   "size": 10578
   },
   "draw_columns.DIVN": {
    "kind": "OBJECT",
@@ -3796,7 +3796,7 @@
   },
   "draw_confirm": {
    "kind": "FUNC",
-   "size": 1052
+   "size": 1064
   },
   "draw_countin": {
    "kind": "FUNC",
@@ -3836,7 +3836,7 @@
   },
   "draw_gen": {
    "kind": "FUNC",
-   "size": 1260
+   "size": 1250
   },
   "draw_gen.last_mode": {
    "kind": "OBJECT",
@@ -3848,7 +3848,7 @@
   },
   "draw_gen_page": {
    "kind": "FUNC",
-   "size": 7704
+   "size": 7678
   },
   "draw_graph": {
    "kind": "FUNC",
@@ -3900,7 +3900,7 @@
   },
   "draw_layer": {
    "kind": "FUNC",
-   "size": 7998
+   "size": 8040
   },
   "draw_load": {
    "kind": "FUNC",
@@ -4320,7 +4320,7 @@
   },
   "e0_chunk": {
    "kind": "FUNC",
-   "size": 140
+   "size": 132
   },
   "e0_send": {
    "kind": "FUNC",
@@ -4468,7 +4468,7 @@
   },
   "ed_service": {
    "kind": "FUNC",
-   "size": 838
+   "size": 850
   },
   "ed_service.f": {
    "kind": "OBJECT",
@@ -4582,9 +4582,9 @@
    "kind": "FUNC",
    "size": 6948
   },
-  "edit_recallable": {
+  "edit_recallable_cached": {
    "kind": "FUNC",
-   "size": 12
+   "size": 28
   },
   "emb_heat": {
    "kind": "FUNC",
@@ -4796,7 +4796,7 @@
   },
   "events_block": {
    "kind": "FUNC",
-   "size": 5702
+   "size": 5700
   },
   "favorite_has": {
    "kind": "FUNC",
@@ -5244,7 +5244,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 18138
+   "size": 18168
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -5356,7 +5356,7 @@
   },
   "fm1_timer5_irq": {
    "kind": "FUNC",
-   "size": 2052
+   "size": 2010
   },
   "fm1_timer5_irq.owed": {
    "kind": "OBJECT",
@@ -6324,7 +6324,7 @@
   },
   "gen_pop": {
    "kind": "FUNC",
-   "size": 74
+   "size": 70
   },
   "gen_reel_focus.SN": {
    "kind": "OBJECT",
@@ -6998,6 +6998,10 @@
    "kind": "FUNC",
    "size": 92
   },
+  "graph_project_name": {
+   "kind": "FUNC",
+   "size": 18
+  },
   "graph_project_used": {
    "kind": "FUNC",
    "size": 40
@@ -7040,7 +7044,7 @@
   },
   "graph_slots": {
    "kind": "FUNC",
-   "size": 594
+   "size": 600
   },
   "graph_slpitch": {
    "kind": "FUNC",
@@ -7212,7 +7216,7 @@
   },
   "gw_draw_forge_bay": {
    "kind": "FUNC",
-   "size": 1774
+   "size": 1782
   },
   "gw_draw_forge_bay.MIX5": {
    "kind": "OBJECT",
@@ -7312,7 +7316,7 @@
   },
   "gw_isqrt": {
    "kind": "FUNC",
-   "size": 28
+   "size": 44
   },
   "gw_live_trace": {
    "kind": "FUNC",
@@ -7904,7 +7908,7 @@
   },
   "lcd_small": {
    "kind": "OBJECT",
-   "size": 64
+   "size": 16
   },
   "lcd_spin": {
    "kind": "FUNC",
@@ -8464,7 +8468,7 @@
   },
   "midi_out_event": {
    "kind": "FUNC",
-   "size": 54
+   "size": 50
   },
   "midi_out_q": {
    "kind": "OBJECT",
@@ -8724,7 +8728,7 @@
   },
   "motion_capture": {
    "kind": "FUNC",
-   "size": 284
+   "size": 278
   },
   "motion_capture_ui": {
    "kind": "FUNC",
@@ -8840,7 +8844,7 @@
   },
   "motion_step": {
    "kind": "FUNC",
-   "size": 294
+   "size": 290
   },
   "motion_unguard": {
    "kind": "FUNC",
@@ -9416,7 +9420,7 @@
   },
   "ota_wire_send": {
    "kind": "FUNC",
-   "size": 200
+   "size": 196
   },
   "ota_wr16": {
    "kind": "FUNC",
@@ -10480,7 +10484,11 @@
   },
   "project_recall_slot": {
    "kind": "FUNC",
-   "size": 56
+   "size": 24
+  },
+  "project_recall_slot_cand": {
+   "kind": "FUNC",
+   "size": 36
   },
   "project_restore_runtime": {
    "kind": "FUNC",
@@ -11340,11 +11348,11 @@
   },
   "sie_rd": {
    "kind": "FUNC",
-   "size": 88
+   "size": 84
   },
   "sie_wr": {
    "kind": "FUNC",
-   "size": 84
+   "size": 80
   },
   "sine_init": {
    "kind": "FUNC",
@@ -12472,7 +12480,7 @@
   },
   "uboot_from_loop": {
    "kind": "FUNC",
-   "size": 124
+   "size": 122
   },
   "ui": {
    "kind": "OBJECT",
@@ -12764,7 +12772,7 @@
   },
   "usb_start": {
    "kind": "FUNC",
-   "size": 182
+   "size": 178
   },
   "user_of": {
    "kind": "FUNC",
@@ -13165,7 +13173,7 @@
  },
  "xip": {
   "accepted_below_ideal": null,
-  "free": 4234,
+  "free": 4202,
   "ideal": 4096,
   "under_ideal": 0
  }

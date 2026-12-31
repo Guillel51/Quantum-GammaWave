@@ -200,16 +200,16 @@ Ejecutados en este host (HOST / Python + C de host; no target build):
 
 No ejecutado en este host:
 
-- `./build.sh --release` / target AC791N: falta `JIELI_TOOLCHAIN` y `AC79_SDK` (`SDK_MISSING`). Sin ELF nuevo
-  no se puede correr `target_budget.py`, `xip_gate.py` contra el snapshot ni actualizar
-  `tests/xip_snapshot.json`; no se publica paquete ni release 3.7.x.
-- `web/emu/build.sh`: falta `emcc`.
+- Target AC791N: **cumplido en CI** (run 53039585363, commit `3a8c331b`): build, topes por modulo,
+  margenes y manifest verdes; `tests/xip_snapshot.json` actualizado con ese ELF. En este host no hay
+  toolchain/SDK para repetirlo localmente (`SDK_MISSING`).
+- `web/emu/build.sh`: emulador verde en CI; `emcc` no esta instalado en este host.
 - Validación física de la unidad: **[NO MEDIDO]** (regla permanente: nunca flashear la FM-1 del propietario).
 
 ## 7. Pendientes para la siguiente fase
 
-1. Llevar el cambio de render al build AC791N (CI `target.yml` con toolchain/SDK), actualizar
-   `tests/xip_snapshot.json` si el `.text` creció y correr `target_budget.py`/`xip_gate.py`/`resource_map.py`.
+1. **Cumplido**: cambio de render y barras medidos en el build AC791N de CI (run 53039585363,
+   `3a8c331b`); `target_budget.py`, margenes y manifest verdes; `tests/xip_snapshot.json` actualizado.
 2. Obtener documentación del debug unit AC791N sobre bit 12 y registro de PC rechazado; si existe, leerlo en
    el handler RAM sin llamadas XIP ni bloqueo, y añadirlo al registro solo con presupuesto y formato
    aprobados (no borrar campos).
@@ -217,5 +217,6 @@ No ejecutado en este host:
    conservar esos valores en RAM para la próxima captura física y poder distinguir H1 de H2.
 4. Revisar el timeout de `fm1_lcd_wait`/DMA si se quiere cerrar el defecto de display (fuera del alcance de
    esta causa raíz).
-5. No se bumpó `FELUCCA_VERSION` ni se publicó release: los gates de target/paquete no están verdes en este
-   host. El commit queda como checkpoint de Fase 2 con tests host y documentación.
+5. Con los gates de target verdes, la release v3.6.32 se publica con `tools/ship.py` (versión, changelog,
+   push, CI, paquete y sitio); los pendientes 2-4 siguen requiriendo documentación del SoC, presupuesto
+   de registro o decisión sobre el timeout de LCD.
