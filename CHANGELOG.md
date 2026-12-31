@@ -1,3 +1,7 @@
+## v3.6.24 — FASE 1/16: ABOUT AUDIO LOAD separa NOW de PEAK/LATE/SHED con barra de margen; baseline AC791N, forense v3.6.17 y snapshot XIP
+
+FASE 1/16: ABOUT AUDIO LOAD separa NOW de PEAK/LATE/SHED con barra de margen; baseline AC791N, forense v3.6.17 y snapshot XIP
+
 ## v3.6.23 — FASE 7/8: optimizacion estructural del arranque de presets (mapa legacy generado en build)
 
 ### Fase 8/8 — integracion total, validacion y cierre de campana (2026-12-30)
