@@ -2324,12 +2324,12 @@ static void wf_advance(void)
             if (v > s)
                 s = v;
         }
-        t = p255(s * 255 / 9000);           /* the meters' own scale (255: a uint8_t keeps it) */
+        t = p255(s * 255 / 12000);          /* (3.6.31) more headroom: loud bars no longer sit pinned at 255 */
         l = wf_lvl[i];
-        /* the release lands ON the target: a quarter of the way each frame, and the last few levels at
-         * once. Stopping at a quarter left a band up to three levels above its own signal, so the same
-         * audio drew a bar a pixel or two taller after the knob had moved the bands around. */
-        wf_lvl[i] = (uint8_t)(t >= l ? t : (l - t > 4 ? l - ((l - t + 3) >> 2) : t));
+        /* the release lands ON the target: half of the way each frame, and the last two levels at once.
+         * The quarter step held a loud bar up through the next beats; the half step follows every hit
+         * and still lands exact, so the bars are livelier and the same audio still draws the same picture. */
+        wf_lvl[i] = (uint8_t)(t >= l ? t : (l - t > 2 ? l - ((l - t + 1) >> 1) : t));
     }
 }
 

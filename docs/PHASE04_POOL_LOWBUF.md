@@ -211,17 +211,61 @@ release.
   `52971909457`: job WASM success).
 - **[FÍSICO]** **[NO MEDIDO]**: no hay FM-1 conectada; no se flasheó ni se tocó la unidad.
 
-## 6. Pendientes que pasan a la siguiente fase
+## 6. Pendientes: estado al cerrar v3.6.31
 
-1. **XIP 4 010 B libres**: 86 B bajo el ideal de 4 096 B (reserva de 2 304 B todavía con
-   1 706 B de margen). El costo es el código de esta fase (`fm1_main` +120 B por el staging de
-   OTA en `main_scratch` y `graph_fx` +6 B por la lámpara). Recuperar 86 B en la próxima ronda:
-   candidato revisar el acceso a `main_scratch` en `ota_stage` o recortar código en `graph_fx`.
-2. **Caps apretados**: `graph (the pages)` queda con 4 B libres (120 060/120 064) y `core` con
-   34 B (47 326/47 360); cualquier cambio de UI o del lazo principal exige medir en `target.yml`.
-3. **Baseline de píxeles**: la lámpara del FX RACK cambia píxeles en frames con efecto encendido
-   y silencio; se re-basa con el runner en el commit de release y se comprueba en `host tests`.
+1. **[CERRADO v3.6.30]** **XIP**: `graph (the pages)` 120 060 → 119 854 B (−206 B, 210 B libres,
+   cap 120 064 sin tocar); imagen 580 072 B, `.text` 577 176 B, XIP libre 4 234 B (138 B sobre el
+   ideal de 4 096 B y 1 930 B sobre la reserva de 2 304 B). Snapshot `tests/xip_snapshot.json`
+   actualizado y `margin_gate` verde en `target build` del commit de release.
+2. **[CERRADO v3.6.31]** **Caps**: `graph (the pages)` sigue en 119 854/120 064 B (210 libres) y
+   `core` en 47 326/47 360 B (34 libres). El cambio de dinámica de barras no añadió XIP (mismas
+   secciones en el ELF del run target `53000432998`: imagen 580 072 B, `.text` 577 176 B). Todo
+   cambio de UI o lazo principal sigue midiéndose en `target.yml`.
+3. **[CERRADO]** **Baseline de píxeles**: adoptado en `6c9d104e` (run `52979796730`) y re-basado
+   en el mismo commit de v3.6.31 para los 300 frames de HOME y sus overlays que cambian con las
+   barras (7601 frames, 0 gone, 0 new; `ui_pixels.py` verde tras `--update`).
 4. **FM-1 física**: alta-water de pilas, DMA real y latencia de audio siguen **[NO MEDIDO]** sin
    unidad; no se flasheó.
 5. Pendientes heredados sin cambio: H1/H2, issue #113, JEDEC `0xB36014`, pilas pintadas/core 1 en
    FM-1, todos **[NO MEDIDO]** sin unidad física.
+
+## 7. v3.6.31 — barras de HOME más dinámicas y liberación de RAM
+
+### 7.1 Barras del gráfico superior de HOME
+
+En `wf_advance()` (`firmware/src/ui_being.c`), que alimenta las 28 barras de
+`gw_draw_forge_bay()`:
+
+- Techo de escala 9 000 → **12 000** (`p255(s * 255 / 12000)`): la música fuerte ya no queda
+  clavada en 255 y las barras recorren todo el alto con los picos reales. La espiga de prueba de
+  `test_home_viz` (9 000) sigue encendiendo exactamente una banda (`wf_lvl` ≈ 191 > 40).
+- Release de 1/4 → **1/2 del hueco por frame**, con los dos últimos niveles de una vez y llegada
+  exacta al objetivo. Las barras bajan al ritmo de cada golpe en vez de quedar sostenidas; la
+  misma música congelada sigue dibujando la misma imagen (sin reloj ni deriva).
+- **Evidencia [HOST]**: `build/host/ui_test_31.exe` → `ui: all passed` (incluye `test_home_viz`:
+  una espiga = una banda, 200 frames congelados sin cambio, ida y vuelta de KNOB 1 idéntica,
+  KNOB 2..4 sin paneo). `ui_render` local → 0 hallazgos de lint, 0 desalineaciones; 300 frames
+  cambiados (los 10 nombres de HOME/overlays × 30 paletas) y baseline `tests/ui_pixels.txt`
+  actualizado; los goldens de audio (`tests/golden.txt`) no cambian.
+
+### 7.2 Liberación de RAM: caché de rampas a `.pool`
+
+`rc` en `firmware/src/gfx.c` (caché de rampas de texto, `NRAMP 43` slots) pasa de `.bss` a
+`.pool`. No cambia ningún algoritmo, tamaño de caché, texto ni píxel; el `.pool` tenía spare de
+sobra y la ventana RAM era la más apretada de la línea.
+
+Evidencia **[ELF AC791N]** del run target `53000432998` (commit `83d4c9e9`, artefactos
+`ac791n-83d4c9e9…` y `resources-83d4c9e9…`):
+
+| Ventana | v3.6.30 | v3.6.31 | Cambio |
+|---|---:|---:|---:|
+| RAM libre (`/98 304`) | 9 816 B | **11 504 B** | **+1 688 B** |
+| `.bss` | 87 592 B | 85 904 B | −1 688 B |
+| POOL libre (ventana con pilas) | 14 180 B | 12 492 B | −1 688 B (280 B sobre baseline 12 212 y 4 300 B sobre piso 8 192; usado 308 020 B) |
+| LOWBUF libre (`/32 768`) | 6 436 B | 6 436 B | 0 |
+| XIP libre (`/584 306`) | 4 234 B | 4 234 B | 0 (imagen 580 072 B, `.text` 577 176 B) |
+| RAMTEXT / NOINIT | 1 072 / 3 884 B | 1 072 / 3 884 B | 0 |
+
+`margin_gate.py`, `budget.py --gate`, layout de imagen, manifest y `FELUCCA_FLASH=0`:
+**[CI]** run `53000432998` success (job AC791N). **[WASM]** job WASM del mismo run success.
+**[FÍSICO] [NO MEDIDO]**: sin FM-1 conectada; no se flasheó ni se tocó la unidad.

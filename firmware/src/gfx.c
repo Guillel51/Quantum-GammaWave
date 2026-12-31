@@ -1156,7 +1156,7 @@ static struct {
     uint16_t fg[NRAMP], bg[NRAMP], hot[NRAMP], v[NRAMP][16];   /* v: byte-swapped panel values */
     uint32_t gen;
     uint8_t next, n, bold[NRAMP];                 /* (1.2.6) which curve built it: see CURVE_BOLD */
-} rc;
+} rc __attribute__((section(".pool")));              /* (3.6.31) .pool: frees 1 688 B of the tight .bss window */
 static uint8_t cv_bold;                          /* (1.2.6) the next text is the bold pass */
 
 /* (Solar Heat) ramp(fg, bg, 0) is the plain ink ramp text and graphs use. ramp(fg, bg, hot) is the icons':
