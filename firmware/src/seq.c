@@ -418,7 +418,7 @@ static uint32_t chord_gap(const track_t *t) { return (uint32_t)clamp(t->p[P_CSTR
  * spreads the same notes over even onsets, MIRROR inverts the line around the track's tonic inside its scale, THIN
  * takes every n-th onset out and CRESC gives the phrase a direction. ui_seqtools.c is the page (undo_do marks the
  * point before it calls this). */
-static __attribute__((noinline)) void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
+static void seq_tool_apply(track_t *t, uint32_t op, uint32_t amt)
 {
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, n;
     step_t *st = t->step;                            /* (the editor writes them: TSEL itself, not the const accessor) */

@@ -170,9 +170,7 @@ static uint32_t hv_view_sig(void)
                                                          * loop below: it is one of the tracks */
     for (i = 0; i < NTRK; i++) {
         const track_t *q = &trk[i];
-        uint32_t n = hv_voices(q);
-        v += n;
-        h = (h ^ n) * 16777619u;                    /* (FASE 3/16) a voice moving between parts repaints */
+        v += hv_voices(q);
         /* (FASE 2, issue #106) QUANTIZED TO THE PIXELS THAT ARE DRAWN. `>> 9` was a step of 512 units: a meter
          * whose fill had not moved a single pixel still forced the whole body (and its top line) to be blitted
          * again, up to sixty times a second. MIXER's bar has nine segments, OVERVIEW's cap twelve pixels. */
@@ -370,14 +368,6 @@ static void hv_mix(const track_t *t, uint16_t c)
     hv_strip(28, c);
     cv_text(14, 28, &AF_S, "MIXER", T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */         /* (3.5) its own title, where the knob strip was */
-    {   /* (FASE 3/16) THE SHARED POOL ON THE TITLE ROW: the sum of the per-track counts below */
-        uint32_t snd = 0, rel = 0, fad = 0, pk = 0, st = 0, dn = 0, used;
-        voice_stats(&snd, &rel, &fad, &pk, &st, &dn);
-        used = snd + rel;
-        fmt_int(b, (int32_t)used);
-        hv_cat(b, "/12", sizeof b);
-        cv_text(122, 28, &AF_S, b, used >= NVOICE ? T_ACCENT : T_MID);
-    }
     cv_rect(14, 41, 212, 1, T_LINE);
     hv_knobs(c, 160, 30, 66, 8);
     (void)q;
@@ -417,10 +407,9 @@ static void hv_mix(const track_t *t, uint16_t c)
             cv_rrect(148, y - 1, 28, 12, 3, T_RAISE, T_SURF);
             cv_text(151, y, &AF_S, "MUTE", T_ACCENT);
         } else {                                       /* (FASE 3/16) its share of the shared 12 voices */
-            uint32_t nv = hv_voices(q2);
-            fmt_int(b, (int32_t)nv);
+            fmt_int(b, (int32_t)hv_voices(q2));
             hv_cat(b, "/12", sizeof b);
-            cv_text(148, y, &AF_S, b, nv ? (k == song.sel ? T_TEXT : T_MID) : T_DIM);
+            cv_text(148, y, &AF_S, b, T_MID);
         }
         /* where the track's fader is, in the same cells */
         hv_seg(180, y + 1, 44, 6, q2->p[P_LEVEL], 127, 6, k == song.sel ? c : T_MID, T_RAISE);
