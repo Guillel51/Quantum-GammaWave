@@ -966,7 +966,7 @@ static void draw_col(uint32_t c, const char *label, const char *val, uint16_t vc
 /* (FASE 2/16) an empty card, once: the seven sites that draw no knob passed the same seven arguments. */
 static __attribute__((noinline)) void draw_empty(uint32_t c)
 {
-    draw_empty(c);
+    draw_column(c, "", "", "", T_THEME, -1, ICON_NONE);
 }
 
 

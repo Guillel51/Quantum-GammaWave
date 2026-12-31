@@ -18,8 +18,8 @@ static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "
  * fx.c delay_samples, DTIME_MS) */
 #define DT_FREE 10
 static const char *const N_DTIME[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR", "5ms", "6ms", "7ms", "8ms", "9ms", "10ms", "11ms", "12ms", "13ms", "15ms", "17ms", "19ms", "21ms", "24ms", "27ms", "31ms", "35ms", "39ms", "44ms", "50ms", "56ms", "64ms", "72ms", "81ms", "91ms", "103ms", "116ms", "131ms", "148ms", "167ms", "189ms", "213ms", "241ms", "272ms", "307ms", "346ms", "391ms", "441ms", "498ms", "562ms", "634ms", "716ms", "808ms", "912ms", "1.03s", "1.16s", "1.31s", "1.48s"};
-/* (FASE 2/16) N_DIV's ten entries are N_DTIME's first ten: one table, 40 B less in XIP. enum_order()
- * tells them apart by their max (9 for a division, 57 for the delay's free times). */
+/* (FASE 2/16) N_DIV's ten entries are N_DTIME's first ten: one table, 40 B less in XIP. DTIME_ORDER
+ * starts with DIV_ORDER's ten too, so enum_order() answers both with one pointer and no branch. */
 #define N_DIV N_DTIME
 static const uint16_t DTIME_MS[48] = {5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 17, 19, 21, 24, 27, 31, 35, 39, 44, 50, 56, 64, 72, 81, 91, 103, 116, 131, 148, 167, 189, 213, 241, 272, 307, 346, 391, 441, 498, 562, 634, 716, 808, 912, 1029, 1162, 1311, 1480};
 static const char *const N_SCALE[] = {"CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM",
@@ -386,14 +386,6 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
     return id >= P_E0 ? &en->edit[id - P_E0] : &TP[id];
 }
 
-/* a retired F_ENUM value kept as an alias (the sample engines' SET / SRC aliases left with them in JIANT): none now.
- * -> the value v stands for */
-static int32_t enum_orig(const param_desc_t *d, int32_t v)
-{
-    (void)d;
-    return v;
-}
-
 /* a stored value as the parameter takes it (projects, user presets, motion): inside d's range. FM6's SLOT is never
  * stored as a bank slot (JIANT 0.6.11, from Felucca 1.4.1): 9..40 (B1..B32) is 8, OWN, and the patch comes with what is
  * loaded */
@@ -406,7 +398,7 @@ static int32_t param_fit(const param_desc_t *d, int32_t v)
 /* v is a value a knob passes over: an alias, or one of FM6's bank slots without a voice */
 static int enum_skip(const param_desc_t *d, int32_t v)
 {
-    return enum_orig(d, v) != v || (d->names == N_FM6_PATCH && !fm6_slot_ok(v));
+    return d->names == N_FM6_PATCH && !fm6_slot_ok(v);
 }
 /* a knob moved an F_ENUM from `from` to v: past any value it skips in that direction; with none left to the end, the
  * last one it does not skip on the way from `from` (else `from`) */
@@ -423,17 +415,16 @@ static int32_t enum_step(const param_desc_t *d, int32_t from, int32_t v)
 /* #48: the note divisions in the order of their length, longest first (triplets between their neighbours), on the
  * knobs and the gauges; the stored values (N_DIV, N_SLDIV indices: projects, presets, the editor protocol) stay.
  * -> the shown order of d's values (index: position, entry: value), 0 = the values' own order */
-static const uint8_t DIV_ORDER[10] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3};   /* 4BAR 2BAR 1/1 1/2 1/4 1/8 8T 1/16 16T 1/32 */
 static const uint8_t SLDIV_ORDER[6] = {0, 3, 1, 4, 2, 5};              /* 1/8 8T 1/16 16T 1/32 32T */
 static const uint8_t RWAVE_ORDER[8] = {5, 6, 0, 1, 2, 3, 4, 7};   /* (JIANT 0.4) LOFI's WAVE: BYTE first (0.5.1: FLOAT
                                                          * next), then PLS .. WRAM and SYNC (FASE 6, eighth value:
                                                          * the order table kept seven, so the last rank read 1 B
                                                          * past it -- a real out-of-bounds read, fixed in FASE 1) */
-static const uint8_t DTIME_ORDER[58] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57};   /* the divisions as DIV_ORDER,
-                                                         * then the free times, short to long */
+static const uint8_t DTIME_ORDER[58] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57};   /* 4BAR 2BAR 1/1 1/2 1/4 1/8 8T 1/16 16T 1/32 (the
+                                                         * divisions' order, 10 entries), then the free times */
 static const uint8_t *enum_order(const param_desc_t *d)
 {
-    return d->names == N_SLDIV ? SLDIV_ORDER : d->names == N_DTIME ? (d->max <= 9 ? DIV_ORDER : DTIME_ORDER) :
+    return d->names == N_SLDIV ? SLDIV_ORDER : d->names == N_DTIME ? DTIME_ORDER :
            d->names == N_RWAVE ? RWAVE_ORDER : 0;
 }
 static int32_t enum_rank(const param_desc_t *d, int32_t v)   /* v's place in the shown order (+ min): the gauges */
@@ -487,12 +478,11 @@ int32_t param_semi_snap(int32_t v)
  * same unit. */
 static void fmt_plus(char *val, int32_t v)               /* the value, with a '+' in front when it is above zero */
 {
-    fmt_int(val, v);
     if (v > 0) {
-        char t[8];
-        fmt_int(t, v);
         val[0] = '+';
-        str_cpy(val + 1, t, 6);
+        fmt_int(val + 1, v);
+    } else {
+        fmt_int(val, v);
     }
 }
 
@@ -540,9 +530,10 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
             fmt_int(val, (int32_t)((ms10 + 5u) / 10u));
             *unit = "ms";
         } else {
-            fmt_fix(val, (int32_t)(ms10 / 100u), 2);
             if (ms10 >= 100000u)
                 fmt_fix(val, (int32_t)(ms10 / 1000u), 1);
+            else
+                fmt_fix(val, (int32_t)(ms10 / 100u), 2);
             *unit = "s";
         }
         break;
