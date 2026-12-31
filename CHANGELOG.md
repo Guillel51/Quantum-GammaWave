@@ -1,3 +1,7 @@
+## v3.6.31 — barras del grafico superior de HOME mas dinamicas: escala 9000 -> 12000 (sin saturar en 255) y release 1/2 por frame con llegada exacta (test_home_viz verde); cache de rampas rc de .bss a .pool libera 1688 B de RAM (RAM libre 9816 -> 11504 B, .bss 87592 -> 85904 B; POOL libre 12492 B, +280 sobre baseline; XIP 4234 B, graph (the pages) 119854/120064 sin cambio); baseline de pixeles actualizado para los 300 frames de HOME/overlays (7601 frames, 0 gone, 0 new); pendientes 1-3 de PHASE04 cerrados
+
+barras del grafico superior de HOME mas dinamicas: escala 9000 -> 12000 (sin saturar en 255) y release 1/2 por frame con llegada exacta (test_home_viz verde); cache de rampas rc de .bss a .pool libera 1688 B de RAM (RAM libre 9816 -> 11504 B, .bss 87592 -> 85904 B; POOL libre 12492 B, +280 sobre baseline; XIP 4234 B, graph (the pages) 119854/120064 sin cambio); baseline de pixeles actualizado para los 300 frames de HOME/overlays (7601 frames, 0 gone, 0 new); pendientes 1-3 de PHASE04 cerrados
+
 ## v3.6.30 — graph: helpers de clamp de un argumento y p127 en las páginas; graph (the pages) 120060 -> 119854 B (210 B libres, cap 120064 sin tocar), XIP imagen 580072 B (4234 libres, .text 577176), render/goldens sin cambios (7601 frames, 0 changed); baseline de píxeles de 6c9d104e
 
 graph: helpers de clamp de un argumento y p127 en las páginas; graph (the pages) 120060 -> 119854 B (210 B libres, cap 120064 sin tocar), XIP imagen 580072 B (4234 libres, .text 577176), render/goldens sin cambios (7601 frames, 0 changed); baseline de píxeles de 6c9d104e
