@@ -1,3 +1,7 @@
+## v3.6.25 — FASE 1/16 cierre: limpieza de modulos NTRK/NPART redundantes libera 416 B de XIP y 408 B de reach (XIP libre 3074, graph pages 236 libres, graph+seq 308); snapshot XIP actualizado; ABOUT sin cambios; pendientes fisicos [NO MEDIDO]
+
+FASE 1/16 cierre: limpieza de modulos NTRK/NPART redundantes libera 416 B de XIP y 408 B de reach (XIP libre 3074, graph pages 236 libres, graph+seq 308); snapshot XIP actualizado; ABOUT sin cambios; pendientes fisicos [NO MEDIDO]
+
 ## v3.6.24 — FASE 1/16: ABOUT AUDIO LOAD separa NOW de PEAK/LATE/SHED con barra de margen; baseline AC791N, forense v3.6.17 y snapshot XIP
 
 FASE 1/16: ABOUT AUDIO LOAD separa NOW de PEAK/LATE/SHED con barra de margen; baseline AC791N, forense v3.6.17 y snapshot XIP
