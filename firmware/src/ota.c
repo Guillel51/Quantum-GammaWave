@@ -322,53 +322,53 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
        512 B with b; mine follows at +512 (1 024 B <= 8 144 B). Host tests that include ota.c without storage.c
        keep private arrays here: QG_SCRATCH_BYTES is defined only by storage.c. */
 #ifdef QG_SCRATCH_BYTES
-#define hdr (qg_scratch.b)
-#define b (qg_scratch.b)
-#define mine (qg_scratch.b + 512)
+#define OTA_HDR (qg_scratch.b)
+#define OTA_B (qg_scratch.b)
+#define OTA_MINE (qg_scratch.b + 512)
     _Static_assert(QG_SCRATCH_BYTES >= OTA_UFW_HDR && QG_SCRATCH_BYTES >= 1024u,
                    "the OTA staging fits the shared LOWBUF scratch");
 #else
     static uint8_t hdr_buf[OTA_UFW_HDR], b_buf[512], mine_buf[512];
-#define hdr hdr_buf
-#define b b_buf
-#define mine mine_buf
+#define OTA_HDR hdr_buf
+#define OTA_B b_buf
+#define OTA_MINE mine_buf
 #endif
     uint32_t i, n, ota_off, ota_len, fl_off, fl_len, c, len, own, official;
     int rc;
     /* 1. UFW header + entry list */
     ota_show(1, 0);
-    if ((rc = ota_ufw(hdr, &fl_off, &fl_len, &ota_off, &ota_len)) != 0)
+    if ((rc = ota_ufw(OTA_HDR, &fl_off, &fl_len, &ota_off, &ota_len)) != 0)
         return rc;
     if (!fl_off || !ota_off)
         return -3;
     /* 2. which loader: the official one (known CRCs; it rewrites the whole flash.bin
      *    including the head) or Felucca's own (app area only, checks the chip key) */
-    if (ota_read(ota_off, b, 512))
+    if (ota_read(ota_off, OTA_B, 512))
         return -6;
-    len = ota_rd32(b + 8);
-    if (ota_crc16(b + 2, 30, 0) != ota_rd16(b) || ota_rd32(b + 4) != 0x20u || b[12] != 0x41u ||
-        ota_len != len + 0x20u || len > OTA_AREA_LEN - 0x200u || ota_crc16(b + 0x22, 30, 0) != ota_rd16(b + 0x20) ||
-        ota_rd32(b + 0x20 + 8) != 0x01C0A800u)
+    len = ota_rd32(OTA_B + 8);
+    if (ota_crc16(OTA_B + 2, 30, 0) != ota_rd16(OTA_B) || ota_rd32(OTA_B + 4) != 0x20u || OTA_B[12] != 0x41u ||
+        ota_len != len + 0x20u || len > OTA_AREA_LEN - 0x200u || ota_crc16(OTA_B + 0x22, 30, 0) != ota_rd16(OTA_B + 0x20) ||
+        ota_rd32(OTA_B + 0x20 + 8) != 0x01C0A800u)
         return -7;
-    official = ota_rd16(b) == OTA_LDR_HCRC && ota_rd16(b + 2) == OTA_LDR_DCRC && len == OTA_LDR_LEN;
+    official = ota_rd16(OTA_B) == OTA_LDR_HCRC && ota_rd16(OTA_B + 2) == OTA_LDR_DCRC && len == OTA_LDR_LEN;
     for (i = 0x48, own = 0; i + 16u <= 0x48u + 64u && !own; i++)    /* first LZ4 literals: crt0_ldr.S */
-        own = ota_memeq(b + i, (const uint8_t *)"FELUCCA-LOADER-1", 16) && ota_rd32(b + 0x20 + 4) <= 0x14000u;
+        own = ota_memeq(OTA_B + i, (const uint8_t *)"FELUCCA-LOADER-1", 16) && ota_rd32(OTA_B + 0x20 + 4) <= 0x14000u;
     if (!official && !own)
         return -7;
     if (official) {                    /* the official loader writes the head: it must equal ours */
         ota_show(2, 0);
         for (i = 0; i < 0x4000u; i += 512u) {
-            if (ota_read(fl_off + i, b, 512) || ota_fread(i, mine, 512))
+            if (ota_read(fl_off + i, OTA_B, 512) || ota_fread(i, OTA_MINE, 512))
                 return -4;
-            if (!ota_memeq(b, mine, 512))
+            if (!ota_memeq(OTA_B, OTA_MINE, 512))
                 return -5;
         }
     }
     /* 4. stage the package's loader: erase, body, verify, head last */
     ota_show(3, 0);
-    if (ota_read(ota_off, b, 512))
+    if (ota_read(ota_off, OTA_B, 512))
         return -6;
-    c = ota_rd16(b + 2);                                    /* outer dcrc of the body */
+    c = ota_rd16(OTA_B + 2);                                    /* outer dcrc of the body */
     for (i = 0; i < OTA_AREA_LEN; i += 0x1000u)
         if (ota_erase(OTA_AREA + i))
             return -8;
@@ -376,19 +376,19 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
         uint32_t crc = 0;
         for (i = 0; i < len; i += n) {
             n = len - i > 512u ? 512u : len - i;
-            if (ota_read(ota_off + 0x20u + i, b, n))
+            if (ota_read(ota_off + 0x20u + i, OTA_B, n))
                 return -9;
-            crc = ota_crc16(b, n, crc);
-            if (ota_prog(OTA_AREA + 32u + i, b, n))
+            crc = ota_crc16(OTA_B, n, crc);
+            if (ota_prog(OTA_AREA + 32u + i, OTA_B, n))
                 return -10;
         }
         if (crc != c)
             return -11;
         for (i = 0, crc = 0; i < len; i += n) {             /* read back from flash */
             n = len - i > 512u ? 512u : len - i;
-            if (ota_fread(OTA_AREA + 32u + i, b, n))
+            if (ota_fread(OTA_AREA + 32u + i, OTA_B, n))
                 return -11;
-            crc = ota_crc16(b, n, crc);
+            crc = ota_crc16(OTA_B, n, crc);
         }
         if (crc != c)
             return -11;
@@ -398,13 +398,13 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
     /* 6. the host confirms: nothing is committed without it */
     ota_show(4, 0);
     for (i = 0; i < 4u; i++)
-        if (!ota_read(0xE0000000u, b, 8) && ota_memeq(b, (const uint8_t *)"success", 8))
+        if (!ota_read(0xE0000000u, OTA_B, 8) && ota_memeq(OTA_B, (const uint8_t *)"success", 8))
             return 0;
     return -13;
 }
-#undef hdr
-#undef b
-#undef mine
+#undef OTA_HDR
+#undef OTA_B
+#undef OTA_MINE
 
 static void ota_unstage(void)
 {

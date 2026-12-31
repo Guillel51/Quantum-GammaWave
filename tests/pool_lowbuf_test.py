@@ -72,8 +72,8 @@ def main():
               "private OTA staging exists only in the #else host fallback, never in .pool")
     # The header is read once (ota_ufw) before b/mine start; no later use of hdr.
     hdr_uses = [m.start() for m in re.finditer(r"\bhdr\b", body)]
-    ufw = body.index("ota_ufw(hdr")
-    check(all(p <= ufw + len("ota_ufw(hdr") for p in hdr_uses),
+    ufw = body.index("ota_ufw(OTA_HDR")
+    check(all(p <= ufw + len("ota_ufw(OTA_HDR") for p in hdr_uses),
           "OTA hdr is used only by ota_ufw before the shared region is reused")
     # Constants from the source.
     m = re.search(r"#define\s+OTA_UFW_HDR\s+(\d+)", ota)
