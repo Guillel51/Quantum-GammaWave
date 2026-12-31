@@ -1681,9 +1681,13 @@ static int project_rename(uint32_t slot, const char *name)
 
 /* the section to RECALL from: the one playing (stored or jumped to), else the slot the music was loaded from or
  * saved to; -1 none (or that slot empty) */
+static int project_recall_slot_cand(void)
+{
+    return live.cur >= 0 ? live.cur : proj_cur < 4u ? (int)proj_cur : -1;
+}
 static int project_recall_slot(void)
 {
-    int s = live.cur >= 0 ? live.cur : proj_cur < 4u ? (int)proj_cur : -1;
+    int s = project_recall_slot_cand();
     return s >= 0 && project_used((uint32_t)s) ? s : -1;
 }
 

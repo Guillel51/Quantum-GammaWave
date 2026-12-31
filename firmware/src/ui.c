@@ -51,6 +51,7 @@ static int graph_project_used(uint32_t slot);   /* (FASE 3/6) the bank's cached 
 static int project_recall_sound(uint32_t slot, uint32_t k);
 static int undo_sound(uint32_t k);                 /* (0.6.65) project.c: the sound dice's CANCEL */
 static int project_recall_slot(void);
+static int project_recall_slot_cand(void);   /* (FASE 2/5) slot candidate without proj_import(): the cached mask decides */
 static uint32_t chain_prepare(void);
 static int up_used(uint32_t k);              /* user presets: upreset.c */
 static int up_load(uint32_t k);

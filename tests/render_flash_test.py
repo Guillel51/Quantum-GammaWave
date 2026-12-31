@@ -34,8 +34,14 @@ def functions(text):
     lines = text.splitlines()
     i = 0
     while i < len(lines):
-        if re.match(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w \*]*\([^{;]*\)\s*$", lines[i]) or \
-                re.match(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w \*]*\([^{;]*\)\s*\{", lines[i]):
+        # (FASE 2/5, 2026-12-31) A definition can carry an attribute before the return type:
+        # `static __attribute__((noinline)) void draw_confirm(...)`. Without removing it the
+        # header did not match and every such draw_*/graph_* function was invisible to the
+        # graph: draw_confirm -> confirm_text -> project_name and draw_layer -> project_recall_slot
+        # slipped through the v3.5.13 rule. Normalize the header before matching.
+        norm = re.sub(r"__attribute__\s*\(\(.*\)\)", " ", lines[i])
+        if re.match(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w \*]*\([^{;]*\)\s*$", norm) or \
+                re.match(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w \*]*\([^{;]*\)\s*\{", norm):
             body, depth, j = [], 0, i
             while j < len(lines):
                 depth += lines[j].count("{") - lines[j].count("}")
@@ -43,7 +49,7 @@ def functions(text):
                 if depth == 0 and "{" in "".join(body):
                     break
                 j += 1
-            yield lines[i].strip(), "\n".join(body)
+            yield norm.strip(), "\n".join(body)
             i = j + 1
         else:
             i += 1
@@ -173,6 +179,17 @@ def self_check():
             'static void root_draw(void)\n{\n    slot_name();\n}\n')
     if reachable_draw_is_flash_free(deep, quiet=True):
         bad("self-check: a root_draw -> slot_name -> project_name chain passed")
+        return False
+    attr = ('static __attribute__((noinline)) void graph_attr(const track_t *t, uint16_t c)\n'
+            '{\n    project_name(0, b);\n}\n')
+    if drawing_is_flash_free(attr, quiet=True):
+        bad("self-check: a graph_ function with __attribute__((noinline)) reading the flash passed")
+        return False
+    attr_deep = ('static __attribute__((noinline)) void slot_attr(void)\n'
+                 '{\n    project_name(0, b);\n}\n'
+                 'static void root_draw(void)\n{\n    slot_attr();\n}\n')
+    if reachable_draw_is_flash_free(attr_deep, quiet=True):
+        bad("self-check: a chain through an __attribute__((noinline)) function passed")
         return False
     return True
 

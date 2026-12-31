@@ -46,7 +46,6 @@ static void section_recall(void);
 static void quick_chain(const uint8_t *s, uint32_t n);
 static void song_rec_toggle(void);
 static int song_select(uint32_t n);
-static int project_used(uint32_t slot);
 enum { LK_HOLD, LK_SET };
 typedef struct {
     uint8_t btn, kind, fam;            /* the button, HOLD / SET, the family whose first page KNOB 1..4 edit */
@@ -325,6 +324,11 @@ static __attribute__((noinline)) void layer_tap(uint32_t l)
 static uint32_t snd_id(void) { return TSEL->eng_req | (uint32_t)TSEL->preset << 8 | (uint32_t)TSEL->user << 16; }
 /* EDIT RECALL: the section playing has a stored sound to come back to */
 static int edit_recallable(void) { return project_recall_slot() >= 0; }
+static int edit_recallable_cached(void)              /* (FASE 2/5) drawing reads the bank's cache, never proj_scratch */
+{
+    int s = project_recall_slot_cand();
+    return s >= 0 && graph_project_used((uint32_t)s);
+}
 
 /* GLO TAP: from the third tap the tempo of the taps (the last 4); 2 s without one starts over. INT clock only */
 static void glo_tap(void)
@@ -806,7 +810,7 @@ static uint32_t layer_leds(uint32_t *br)
             on = e == 0u;
             can = (mask >> e) & 1u;
         } else if (l == LAYER_EDIT && !b) {             /* INIT and RECALL breathe (RECALL: a stored section) */
-            can = !chain_busy() && (p == LY_INIT || (p == LY_RECALL && edit_recallable()) ||
+            can = !chain_busy() && (p == LY_INIT || (p == LY_RECALL && edit_recallable_cached()) ||
                                     (p == LY_AB && pc_side(TSEL) != 0));
         } else if (l == LAYER_EDIT && p < NLANE && drum_track(TSEL)) {   /* DRUM: a sound sounding lit, muted dark */
             on = !dx_lane_muted(p);
@@ -817,7 +821,7 @@ static uint32_t layer_leds(uint32_t *br)
         } else if (l == LAYER_SAVE && !b) {             /* the section playing lit, the saved ones and the */
             on = (p < SK_STORE && live.cur == (int8_t)p) || (p == SK_REC && live.srec) ||   /* actions breathe */
                  (p == SK_MODE && live.mode);
-            can = p < SK_STORE ? project_used(p) : p < SK_STORE + 4u || p == SK_MODE || p == SK_REC || p == SK_PAGE;
+            can = p < SK_STORE ? graph_project_used(p) : p < SK_STORE + 4u || p == SK_MODE || p == SK_REC || p == SK_PAGE;
         } else if (l == LAYER_REC && !b && p < RL_ROWS) {   /* the click on: lit, else it breathes; the two CLEARs:
                                                              * something to clear, and not while a song plays */
             on = p == 2u && rp_get(RP_CLICK) != 0u;
@@ -1262,7 +1266,7 @@ static void layer_edit(void)                            /* F3 INIT, G3 RECALL (a
 {
     uint32_t dr = (uint32_t)drum_track(TSEL), st = chain_busy() ? LS_DIM : LS_OFF;
     lcell(LC_X(0), 4, LC_H, "F", ICON_X_WARN, 0, dr ? "INIT+KIT" : "INIT", st, 0);
-    lcell(LC_X(1), 4, LC_H, "G", ICON_LOOP, 0, dr ? "RCL+KIT" : "RECALL", edit_recallable() ? st : LS_DIM, 0);
+    lcell(LC_X(1), 4, LC_H, "G", ICON_LOOP, 0, dr ? "RCL+KIT" : "RECALL", edit_recallable_cached() ? st : LS_DIM, 0);
     lcell(LC_X(2), 4, LC_H, "A", ICON_LOOP, 0, pc_side(TSEL) == 1u ? "PRESET" : "A/B",
           pc_side(TSEL) ? st : LS_DIM, 0);              /* (FASE 4/9) the preset against the edit */
     if (dr) {                                           /* DRUM: the 8 sounds of black keys 1..8, muted: the mute's fill */
@@ -1431,7 +1435,7 @@ static void layer_song(void)
     uint32_t s;
     char n[3] = {0, 0, 0}, nm[12], b[32];
     for (s = 0; s < 4u; s++) {
-        uint32_t st = !project_used(s) ? LS_DIM : live.req == (int8_t)s ? LS_WAIT : live.cur == (int8_t)s ? LS_SEL
+        uint32_t st = !graph_project_used(s) ? LS_DIM : live.req == (int8_t)s ? LS_WAIT : live.cur == (int8_t)s ? LS_SEL
                     : LS_OFF;
         n[0] = W_NOTE[SK_PLAY + s];
         nm[0] = (char)('A' + s); nm[1] = 0;
@@ -1572,9 +1576,13 @@ static __attribute__((noinline)) void draw_layer(void)
         sig += macro_sig();
     else if (l == LAYER_SEQ)
         sig += (uint32_t)drum_track(TSEL) * 31u + ui.lane * 5u + (uint32_t)chain_busy() * 3u + (uint32_t)TSEL->p[P_E0] * 131u + song.sel * 977u;
-    else
-        sig += snd_id() * 31u + (uint32_t)chain_busy() * 3u + (uint32_t)(project_recall_slot() + 1) * 5u + dx_mute * 7919u +
+    else {
+        int rs = project_recall_slot_cand();          /* (FASE 2/5) cached mask: no proj_import()/proj_scratch in the render */
+        if (rs >= 0 && !graph_project_used((uint32_t)rs))
+            rs = -1;
+        sig += snd_id() * 31u + (uint32_t)chain_busy() * 3u + (uint32_t)(rs + 1) * 5u + dx_mute * 7919u +
                (uint32_t)drum_track(TSEL) * 11u + up_gen * 101u;
+    }
     /* (FASE 3) THE AMBIENT CLOCK: the room behind the body drifts one step every 15 frames (~2 Hz at the main
      * loop's rate), so a screen nobody is touching still breathes without repainting at the frame rate: the band
      * is redrawn twice a second, not thirty times. Zero when the ambient is off (MONO, where a field of specks is

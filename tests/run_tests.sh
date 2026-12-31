@@ -297,6 +297,7 @@ run "IRQ guard: one counted mask, no early exit, the XIP window refuses a busy c
 # loop now; this fails if any drawing function reaches the driver or the scratch again.
 run "Render flash: no drawing function reaches the flash or the project scratch; the loop reads the bank"  \
     python3 tests/render_flash_test.py
+    python3 tests/p0_v3630_sequence_test.py
 # (v3.5.15) CASE B: no interrupt handler reaches the flash. The walk starts at the handlers the tree attaches and
 # follows the linked image's call graph; the forbidden set is built from where the code lives, not from its spelling
 # (seq.c has its own fl_* and st_* and neither is the flash).
