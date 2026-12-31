@@ -1813,10 +1813,10 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
          * as a rule struck through it. At 61 it keeps six rows above the rim and sits inside the ramp's body. */
         cv_text_on(cx + 3, 56, &AF_S, i == 0 ? DIST_TYPES[(uint32_t)t->p[P_DTYPE] % 6u] : "SEND",
                    i == 0 ? T_ACCENT : T_MID, ux_ground_at(51, 73, 10, 45));
-        /* (FASE 4/16) ONE LAMP, THREE READINGS: accent at clip, theme while the bus carries signal (its
-         * own return, not the track envelope), mid when the effect is enabled but silent (val > 0),
+        /* (FASE 4/16) ONE LAMP, THREE READINGS: accent at clip, theme while the bus carries signal
+         * (its own return, not the track envelope) OR the effect is enabled (val > 0, even if silent),
          * line when it is bypassed (val == 0). Same existing lvl and val, one cv_rect instead of three. */
-        cv_rect(cx + 47, 6, 3, 3, lvl >= 32700 ? T_ACCENT : lvl > 64 ? T_THEME : val ? T_MID : T_LINE);
+        cv_rect(cx + 47, 6, 3, 3, lvl >= 32700 ? T_ACCENT : (lvl > 64 || val) ? T_THEME : T_LINE);
 
         /* (3.6) The meter is an instrument, not a decoration. fx.c measures each bus's peak once a
          * block (fx_vu) while the UI redraws at ~30 fps: drawing that raw peak made the bar jump with

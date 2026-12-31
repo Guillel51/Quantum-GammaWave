@@ -143,7 +143,7 @@ def main():
 
     # ---- FX RACK lamp: enabled-but-silent state from existing val ------------
     fn = function_body(graph, "static __attribute__((noinline)) void graph_fx(")
-    lamp = "cv_rect(cx + 47, 6, 3, 3, lvl >= 32700 ? T_ACCENT : lvl > 64 ? T_THEME : val ? T_MID : T_LINE);"
+    lamp = "cv_rect(cx + 47, 6, 3, 3, lvl >= 32700 ? T_ACCENT : (lvl > 64 || val) ? T_THEME : T_LINE);"
     check(lamp in fn, "FX RACK lamp reads val (enabled) and lvl (activity) with one rect")
     check(fn.count("cx + 47, 6, 3, 3") == 1, "FX RACK lamp is a single draw call")
 

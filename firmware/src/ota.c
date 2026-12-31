@@ -322,13 +322,17 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
        512 B with b; mine follows at +512 (1 024 B <= 8 144 B). Host tests that include ota.c without storage.c
        keep private arrays here: QG_SCRATCH_BYTES is defined only by storage.c. */
 #ifdef QG_SCRATCH_BYTES
-    uint8_t *const stg = qg_scratch.b;
-    uint8_t *const hdr = stg, *const b = stg, *const mine = stg + 512;
+#define ota_stg (qg_scratch.b)
+#define hdr ota_stg
+#define b ota_stg
+#define mine (ota_stg + 512)
     _Static_assert(QG_SCRATCH_BYTES >= OTA_UFW_HDR && QG_SCRATCH_BYTES >= 1024u,
                    "the OTA staging fits the shared LOWBUF scratch");
 #else
     static uint8_t hdr_buf[OTA_UFW_HDR], b_buf[512], mine_buf[512];
-    uint8_t *const hdr = hdr_buf, *const b = b_buf, *const mine = mine_buf;
+#define hdr hdr_buf
+#define b b_buf
+#define mine mine_buf
 #endif
     uint32_t i, n, ota_off, ota_len, fl_off, fl_len, c, len, own, official;
     int rc;
@@ -399,6 +403,10 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
             return 0;
     return -13;
 }
+#undef ota_stg
+#undef hdr
+#undef b
+#undef mine
 
 static void ota_unstage(void)
 {
