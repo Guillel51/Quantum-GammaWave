@@ -1400,7 +1400,7 @@ static void voice_defer_flush(void)
         return;
     vq_replay = 1;
     for (i = 0; i < vq_n; i++) {
-        track_t *t = &trk[vq[i].t % NTRK];
+        track_t *t = &trk[vq[i].t];
         if (vq[i].off)
             trk_note_off(t, vq[i].note);
         else

@@ -3491,7 +3491,7 @@ static __attribute__((noinline)) void ag_page_tone(const track_t *t, uint16_t c)
 /* CHAR: EVOLVE's walk along the road of the eight profiles, RULE's generated spectrum and DRAW's eight levels */
 static __attribute__((noinline)) void ag_page_char(const track_t *t, uint16_t c)
 {
-    uint32_t k, part = (uint32_t)(t - trk) % NPART;
+    uint32_t k, part = trk_index(t);
     int32_t ru = xamt(t->p, 1), ev = xamt(t->p, 0);
     int32_t g[8], rq[8], cx, prw;
     /* (3.3.41) ag_spec() RETURNS THE PEAK it just walked: mx is its result, not a second search over g[].
@@ -3992,7 +3992,7 @@ static uint32_t fm6_car_ops(uint32_t a)
 /* the algorithm FM6 plays on track t (0..31): ALG, or the patch's at PAT */
 static uint32_t fm6_alg_of(const track_t *t)
 {
-    return t->p[P_E0] >= 1 && t->p[P_E0] <= 32 ? (uint32_t)t->p[P_E0] - 1u : fm6_patch[(t - trk) % NTRK][FP_ALG] & 31u;
+    return t->p[P_E0] >= 1 && t->p[P_E0] <= 32 ? (uint32_t)t->p[P_E0] - 1u : fm6_patch[trk_index(t)][FP_ALG] & 31u;
 }
 /* FM6's EDIT pages: the algorithm, drawn as graph_fm draws DIGITAL's, "ALG 05" top left. Carriers THEME with INK
  * numerals, modulators RAISE with THEME ones; an operator at output level 0: a DIM numeral (a carrier on RAISE).
@@ -4032,7 +4032,7 @@ static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, ui
     }
     uint32_t alg = fm6_alg_of(t), k, j, car = fm6_car_ops(alg), top = 0, hi = 0, fbop = fm6_fb_op(alg), hotset = 0;
     uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
-    const uint8_t *pt = fm6_patch[(t - trk) % NTRK];
+    const uint8_t *pt = fm6_patch[trk_index(t)];
     int32_t x[6], y[6], bus, cl = 240, cr = 0, fb = clamp(pt[FP_FB] + t->p[P_E1], 0, 7);
     uint8_t m[6], fan[6] = {0, 0, 0, 0, 0, 0};
     uint16_t rc = hot == P_E2 ? T_ACCENT : c;
@@ -4121,7 +4121,7 @@ static __attribute__((noinline)) void graph_fm6(const track_t *t, uint16_t c, ui
         char fq[16] = {'O', 'P', (char)('1' + sel), ' ', 0};
         fop_freq(pt + (5u - sel) * FP_OP, fq + 4);
         cv_text_r(228, 4 - GOY, &AF_S, fq, T_TEXT, T_SURF);
-    } else if (fm6_bank_slot(fm6_slot[(t - trk) % NTRK]) >= 0) {   /* (0.6.11) SLOT B1..B32: the bank voice's name */
+    } else if (fm6_bank_slot(fm6_slot[trk_index(t)]) >= 0) {   /* (0.6.11) SLOT B1..B32: the bank voice's name */
         char nm[11];
         for (k = 0; k < 10u; k++)
             nm[k] = (char)pt[FP_NAME + k];
@@ -4416,7 +4416,7 @@ static __attribute__((noinline)) void graph_title(void)
 /* (0.6.52) SEQ > FUGUE: the steps (their notes as heat) with the sequencer's playhead, then a lane each for heads 2..4:
  * where it is, its RATE DIR INTERVAL; the head edited lit */
 static __attribute__((noinline)) void graph_fugue (const track_t *t, uint16_t gc) {
-    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, k, ti = song.sel % NTRK;
+    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, k, ti = song.sel;
     int32_t w = PANEL_W / (int32_t)len, x0 = PANEL_X0 + (PANEL_W - w * (int32_t)len) / 2;
     if (w < 2) w = 2;
     for (i = 0; i < len; i++) {
@@ -4542,7 +4542,7 @@ static uint32_t graph_signature(void)
                                                      * parameter -- the phases are the DSP's, so they are hashed */
         uint32_t en = t->eng_req % NENGINES;
         if (en == ENGI_ADDITIVE) {
-            h ^= (uint32_t)(ad_t[(uint32_t)(t - trk) % NPART].eph >> 14) * 2654435761u;
+            h ^= (uint32_t)(ad_t[trk_index(t)].eph >> 14) * 2654435761u;
             h ^= ad_live_sig(t) * 1299709u;          /* (FASE 4/9) the voice's phases and decay, while it sounds */
         }
         if (en == ENGI_WAVETABLE) {                 /* (FASE 8/10) TABLE read head, TONE pulse, CHAR POSMOD walk */
@@ -4644,7 +4644,7 @@ static uint32_t graph_signature(void)
     }
     if (pg->graph == GR_CHANCE) h ^= ui.cursor * 40503u + step_chance(&t->step[ui.cursor]);
     if (pg->graph == GR_FUGUE) {                     /* (0.6.52) the heads, their settings, where they are */
-        uint32_t ti = song.sel % NTRK, k;
+        uint32_t ti = song.sel, k;
         h = (h ^ (steps_hash(t) + (song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu) * 31u + fg_ui * 7u)) * 16777619u;
         for (k = 0; k < FG_HEADS; k++)
             h = (h ^ ((uint32_t)fg_set[ti][k].rate | (uint32_t)fg_set[ti][k].dir << 4 | (uint32_t)(uint8_t)fg_set[ti][k].ivl << 8 |
@@ -4691,9 +4691,9 @@ static uint32_t graph_signature(void)
         h ^= ui.frame * 2654435761u;                 /* DRUM-X: the specimen moves every frame */
     if (pg->graph == GR_DXSND) h ^= ui.frame * 2654435761u ^ dx_sig();
     if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6)   /* the patch (PAT's algorithm, levels, FB) */
-        h ^= (fm6_pgen[(t - trk) % NTRK] + 1u) * 2246822519u;
+        h ^= (fm6_pgen[trk_index(t)] + 1u) * 2246822519u;
     if (fop_page(pg->graph))                         /* (0.6.77) OPERATOR, OP ENV (track pages): the patch, the operator */
-        h = (h ^ ((fm6_pgen[(t - trk) % NTRK] + 1u) * 2246822519u ^ (uint32_t)fop_op << 8 ^ fop_stg)) * 16777619u;
+        h = (h ^ ((fm6_pgen[trk_index(t)] + 1u) * 2246822519u ^ (uint32_t)fop_op << 8 ^ fop_stg)) * 16777619u;
     if (pg->graph == GR_STEPS || pg->graph == GR_ROLL || pg->graph == GR_CHANCE || pg->graph == GR_SHAPE) {
         uint32_t ph = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
         if (pg->graph != GR_STEPS && ph / 16u != ui.bank)

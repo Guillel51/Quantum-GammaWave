@@ -38,17 +38,17 @@ static uint32_t fop_field(uint32_t slot)
     return FO_PAGE[g == GR_FMOP2 ? 1u : g == GR_FMENV ? 2u : 0u][slot & 3u];
 }
 /* the selected operator's 21 bytes in track tr's patch */
-static const uint8_t *fop_bytes(uint32_t tr) { return fm6_patch[tr % NTRK] + (5u - fop_op % 6u) * FP_OP; }
+static const uint8_t *fop_bytes(uint32_t tr) { return fm6_patch[tr] + (5u - fop_op) * FP_OP; }
 /* field f's byte in the 155-byte voice (the selected operator, the stage) */
 static uint32_t fop_byte(uint32_t f)
 {
-    return (5u - fop_op % 6u) * FP_OP + FO_OFF[f] + (f == FO_RATE || f == FO_ELVL ? fop_stg & 3u : 0u);
+    return (5u - fop_op) * FP_OP + FO_OFF[f] + (f == FO_RATE || f == FO_ELVL ? fop_stg & 3u : 0u);
 }
 
 /* byte b of the selected track's patch = v: the track's own patch now (SLOT OWN) */
 static void fop_write(uint32_t b, uint32_t v)
 {
-    uint32_t tr = song.sel % NTRK;
+    uint32_t tr = song.sel;
     track_t *t = TSEL;
     uint8_t p[FP_SIZE + 1u];
     if (fm6_patch[tr][b] == v)
@@ -79,7 +79,7 @@ static void fop_knob(uint32_t slot, int32_t steps)
     }
     b = fop_byte(f);
     max = (int32_t)fm6_max(b);
-    fop_write(b, (uint32_t)clamp((int32_t)fm6_patch[song.sel % NTRK][b] + accel(EN_K1 + slot, steps, max), 0, max));
+    fop_write(b, (uint32_t)clamp((int32_t)fm6_patch[song.sel][b] + accel(EN_K1 + slot, steps, max), 0, max));
 }
 
 /* "w.ff" (frac: digits places) */
@@ -144,7 +144,7 @@ static int fop_card(uint32_t slot, const char **label, char *val, const char **u
         *icon = ICON_ENV;
         return 1;
     }
-    v = fm6_patch[song.sel % NTRK][fop_byte(f)];
+    v = fm6_patch[song.sel][fop_byte(f)];
     *ratio = (int32_t)(v * 1000u / fm6_max(fop_byte(f)));
     fmt_int(val, (int32_t)v);
     switch (f) {

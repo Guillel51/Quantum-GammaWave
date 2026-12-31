@@ -74,7 +74,7 @@ static volatile uint8_t midi_map_req;    /* (1.9.2) MIDI Learn asked the setting
                                           * 2 keep it as the profile, 3 load the profile back (project.c midi_settings) */
 static volatile uint8_t midi_map_msg, midi_map_cc;   /* .. and what the footer says (ui_input.c) */
 
-static uint32_t trk_midi_ch(uint32_t i) { return i % NTRK; }   /* MIDI channel 0..15 of track i (keys -> MIDI out) */
+static uint32_t trk_midi_ch(uint32_t i) { return i; }   /* MIDI channel 0..15 of track i (keys -> MIDI out) */
 
 static int drum_track(const track_t *t) { return ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM; }
 
@@ -101,7 +101,7 @@ static int mo_plays(const track_t *t, uint32_t note)   /* trk_note_on would soun
  * on it (pfx.c pfx_pit, pfx_rpit: drawn by trk_note_on) */
 static void seq_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
-    uint32_t i = trk_index(t) % NTRK, send = mo_lvl == MO_ALL && note < 128u && mo_plays(t, note) && !pfx_holds(t);
+    uint32_t i = trk_index(t), send = mo_lvl == MO_ALL && note < 128u && mo_plays(t, note) && !pfx_holds(t);
     trk_note_on(t, note, vel);
     if (send) {
         uint32_t x = (uint32_t)clamp((int32_t)note + (t->pfx_pit + t->pfx_rpit) / 16, 0, 127);
@@ -113,7 +113,7 @@ static void seq_note_on(track_t *t, uint32_t note, uint32_t vel)
 }
 static void seq_note_off(track_t *t, uint32_t note)
 {
-    uint32_t i = trk_index(t) % NTRK;
+    uint32_t i = trk_index(t);
     if (note < 128u && mo_out[i][note]) {
         mo_send(0x80u | trk_midi_ch(i), mo_out[i][note] - 1u, 0);
         mo_out[i][note] = 0;
@@ -397,7 +397,7 @@ static uint32_t chord_from(const track_t *t, uint32_t root, uint32_t mode, uint3
 static uint32_t chord_build(const track_t *t, uint32_t root, uint8_t *out)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
-    uint32_t mode = (uint32_t)t->p[P_CHRD], vc = (uint32_t)t->p[P_CVOI], n, i, ti = trk_index(t) % NTRK;
+    uint32_t mode = (uint32_t)t->p[P_CHRD], vc = (uint32_t)t->p[P_CVOI], n, i, ti = trk_index(t);
     if (!mode || mode > CD_POW || e->oneshot || (e->keys && e->keys(t, 0) >= 0) || t->p[P_VOICE] != V_POLY) {
         out[0] = (uint8_t)root;
         return 1;
@@ -1224,8 +1224,8 @@ static void keys_strum(uint32_t n)
             kb_sdue[k] = (uint16_t)(kb_sdue[k] - n);
             continue;
         }
-        key_next(k, &trk[kb_trk[k] % NTRK]);
-        kb_sdue[k] = (uint16_t)clamp((int32_t)chord_gap(&trk[kb_trk[k] % NTRK]), 1, 65535);
+        key_next(k, &trk[kb_trk[k]]);
+        kb_sdue[k] = (uint16_t)clamp((int32_t)chord_gap(&trk[kb_trk[k]]), 1, 65535);
     }
 }
 
@@ -1330,7 +1330,7 @@ static void keyboard_block(void)
             }
             if (kb_note[k] == KB_SILENT)
                 continue;
-            key_off(k, &trk[kb_trk[k] % NTRK]);
+            key_off(k, &trk[kb_trk[k]]);
 #ifdef FM1_INPUT_IN
             fm1_in.note_t0[k] = 0;
 #endif
@@ -1343,7 +1343,7 @@ static void keyboard_block(void)
 /* (0.6.62) a JUMP's or REV's TIMES: how often it has turned the track this pass (a step each; a pass ends where the
  * pattern wraps by itself, not by a jump) and the passes since PLAY (1:2) */
 static uint8_t fl_cnt[NTRK][NSTEP], fl_pass[NTRK];
-static void fl_reset(uint32_t ti) { memset(fl_cnt[ti % NTRK], 0, NSTEP); }
+static void fl_reset(uint32_t ti) { memset(fl_cnt[ti], 0, NSTEP); }
 static int fl_ok(const track_t *t, uint32_t c, uint32_t a)   /* it turns the track now (and counts it) */
 {
     uint32_t ti = trk_index(t), k = t->seq_idx % NSTEP, m = CP_TIMES(c, a);
@@ -1714,7 +1714,7 @@ static uint32_t tie_span(const track_t *t, uint32_t period, uint32_t len)
 static void chord_glide(track_t *t, const uint8_t *nn, const uint8_t *vv, uint32_t m, uint32_t sk, uint32_t ssamp)
 {
     uint8_t o[8], n[8], nv[8];
-    uint32_t a = 0, b = 0, i, j, k, ti = trk_index(t) % NTRK;
+    uint32_t a = 0, b = 0, i, j, k, ti = trk_index(t);
     uint32_t ticks = (uint32_t)((t->p[P_GLIDE] > 0 ? (uint64_t)ssamp * (uint32_t)t->p[P_GLIDE] / 127u :
                                  (uint64_t)ssamp * 3u / 4u) / CTL);   /* (GLIDE: that much of the chord, its TIEs
                                                          * too (0.6.82); SLD alone: three quarters) */
@@ -2149,7 +2149,7 @@ static void seq_tick(track_t *t, uint32_t n)
             t->seq_idx = (uint16_t)((t->seq_idx + 1u) % (len ? len : 1u));
             if (!t->seq_idx && !start) {                /* (0.6.62) the pattern wrapped by itself: a new pass */
                 fl_reset((uint32_t)(t - trk));
-                fl_pass[(t - trk) % NTRK]++;
+                fl_pass[trk_index(t)]++;
             }
         }
         t->jump_to = 0;

@@ -1351,7 +1351,7 @@ static __attribute__((noinline)) void draw_columns(void)
         return;
     }
     if (pg->graph == GR_FUGUE) {               /* (0.6.52) HEAD RATE DIR INTERVAL */
-        const fg_set_t *f = &fg_set[song.sel % NTRK][fg_ui % FG_HEADS];
+        const fg_set_t *f = &fg_set[song.sel][fg_ui % FG_HEADS];
         fmt_int(val, (int32_t)(fg_ui % FG_HEADS) + 2);
         draw_column(0, "HEAD", val, "", VAL(0u), (int32_t)(fg_ui % FG_HEADS) * 500, ICON_X_PATTERN);
         draw_column(1, "RATE", N_FGRATE[f->rate % FG_NRATE], "", f->rate ? VAL(1u) : T_DIM, (int32_t)f->rate * 1000 / 9,

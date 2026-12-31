@@ -55,8 +55,8 @@ static uint16_t scl_selm[NTRK];                        /* the notes picked, by p
 static uint8_t scl_selb[NTRK];                         /* the lowest one: the chord's bass, 0xFF = none */
 static void scl_sel_clear(uint32_t ti)
 {
-    scl_selm[ti % NTRK] = 0;
-    scl_selb[ti % NTRK] = 0xFFu;
+    scl_selm[ti] = 0;
+    scl_selb[ti] = 0xFFu;
 }
 /* the twelve shapes a set of notes can be, by interval mask over its root: the names a musician uses, from the
  * simplest (a bare fifth) to the extensions. Read as masks so a set is compared by equality and not by a chain
@@ -181,7 +181,7 @@ static void scl_chord_name(const scl_rec_t *r, char *b, uint32_t sz)
 /* the notes of the selection, low to high inside one octave, as the pages spell them */
 static uint32_t scl_sel_notes(uint32_t ti, uint8_t *out, uint32_t max)
 {
-    uint16_t m = scl_selm[ti % NTRK];
+    uint16_t m = scl_selm[ti];
     uint32_t i, n = 0;
     for (i = 0; i < 12u && n < max; i++)
         if ((m >> i) & 1u)
@@ -595,11 +595,11 @@ static void scl_keys(const track_t *t, int32_t x0, int32_t y0, int32_t w, int32_
  * add one below it and it is the new bass. */
 static void scl_toggle(uint32_t ti, uint32_t pc)
 {
-    uint16_t *m = &scl_selm[ti % NTRK];
+    uint16_t *m = &scl_selm[ti];
     pc %= 12u;
     if ((*m >> pc) & 1u) {
         *m = (uint16_t)(*m & ~(1u << pc));
-        if (scl_selb[ti % NTRK] == (uint8_t)pc) {
+        if (scl_selb[ti] == (uint8_t)pc) {
             uint32_t k;
             int32_t lo = -1;
             for (k = 0; k < 12u; k++)
@@ -607,12 +607,12 @@ static void scl_toggle(uint32_t ti, uint32_t pc)
                     lo = (int32_t)k;
                     break;
                 }
-            scl_selb[ti % NTRK] = lo < 0 ? 0xFFu : (uint8_t)lo;
+            scl_selb[ti] = lo < 0 ? 0xFFu : (uint8_t)lo;
         }
     } else {
         *m = (uint16_t)(*m | (1u << pc));
-        if (scl_selb[ti % NTRK] == 0xFFu || (int32_t)pc < (int32_t)scl_selb[ti % NTRK])
-            scl_selb[ti % NTRK] = (uint8_t)pc;
+        if (scl_selb[ti] == 0xFFu || (int32_t)pc < (int32_t)scl_selb[ti])
+            scl_selb[ti] = (uint8_t)pc;
     }
     ui.force = 1;
 }
@@ -623,7 +623,7 @@ static void scl_toggle(uint32_t ti, uint32_t pc)
 int scl_tap(int32_t graph, int32_t x, int32_t y)
 {
     const track_t *t = TSEL;
-    uint32_t ti = trk_index(t) % NTRK, root = (uint32_t)((t->p[P_ROOT] % 12) + 12) % 12u;
+    uint32_t ti = trk_index(t), root = (uint32_t)((t->p[P_ROOT] % 12) + 12) % 12u;
     int32_t n;
     scl_bed_t b;
     if (ui.home || ui.menu || ui.confirm || ui.layer)
@@ -680,7 +680,7 @@ int scl_tap(int32_t graph, int32_t x, int32_t y)
 /* the scale's own strip: the same keys, masked by the track's scale, with the page's selection on top */
 static void scl_keyboard(const track_t *t, int32_t x0, int32_t y0, int32_t w, int32_t h, int small)
 {
-    uint32_t ti = trk_index(t) % NTRK;
+    uint32_t ti = trk_index(t);
     scl_keys(t, x0, y0, w, h, scale_mask(t), (uint32_t)((t->p[P_ROOT] % 12) + 12) % 12u, scl_selm[ti], small);
 }
 /* the degree a note is in the track's scale: 0-based, or -1 when the note is outside it (a chromatic note has no
@@ -714,7 +714,7 @@ static void scl_cell_geo(uint32_t i, int32_t *x, int32_t *y, int32_t *w, int32_t
 static __attribute__((noinline)) void graph_scl_scale(const track_t *t, uint16_t c)
 {
     uint32_t i, mask = scale_mask(t), root = (uint32_t)((t->p[P_ROOT] % 12) + 12) % 12u;
-    uint32_t sc = (uint32_t)clamp(t->p[P_SCALE], 0, 17), ti = trk_index(t) % NTRK;
+    uint32_t sc = (uint32_t)clamp(t->p[P_SCALE], 0, 17), ti = trk_index(t);
     uint32_t sel = scl_selm[ti], live = scl_live_mask(t), sn, tn, ln = 0;
     uint8_t off[12], nt[12];
     int32_t bass = scl_selb[ti] == 0xFFu ? -1 : (int32_t)scl_selb[ti];
@@ -1015,7 +1015,7 @@ static __attribute__((noinline)) void graph_scl_tune (const track_t *t, uint16_t
 static __attribute__((noinline)) void graph_scl_chord(const track_t *t, uint16_t c)
 {
     uint8_t off[12], nt[12];
-    uint32_t sn, tn, ti = trk_index(t) % NTRK, i, oob = 0;
+    uint32_t sn, tn, ti = trk_index(t), i, oob = 0;
     uint32_t mode = (uint32_t)clamp(t->p[P_CHRD], 0, CD_POW), vc = (uint32_t)clamp(t->p[P_CVOI], 0, CV_SPREAD);   /* (FASE 4) the page draws all eight */
     int32_t root = ((t->p[P_ROOT] % 12) + 12) % 12;
     int32_t bass = scl_selb[ti] == 0xFFu ? -1 : (int32_t)scl_selb[ti];

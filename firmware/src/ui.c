@@ -1046,11 +1046,11 @@ static ab_snd_t ab_snd;
 static int8_t fx_scn[NTRK][FX_SCN_N][FX_SCN_V];
 static int fx_scn_used(uint32_t tr, uint32_t sl)
 {
-    return fx_scn[tr % NTRK][sl % FX_SCN_N][0] > 0;
+    return fx_scn[tr][sl][0] > 0;
 }
 static void fx_scn_store(const track_t *t, uint32_t tr, uint32_t sl)
 {
-    int8_t *v = fx_scn[tr % NTRK][sl % FX_SCN_N];
+    int8_t *v = fx_scn[tr][sl];
     v[0] = (int8_t)(clamp(t->p[P_DIST], 0, 127) + 1);      /* (+ 1: 0 is the slot nothing was stored into) */
     v[1] = (int8_t)clamp(t->p[P_CHOR], 0, 127);
     v[2] = (int8_t)clamp(t->p[P_DLY], 0, 127);
@@ -1059,7 +1059,7 @@ static void fx_scn_store(const track_t *t, uint32_t tr, uint32_t sl)
 }
 static void fx_scn_recall(track_t *t, uint32_t tr, uint32_t sl)      /* the music before it: undo_mark (the caller) */
 {
-    const int8_t *v = fx_scn[tr % NTRK][sl % FX_SCN_N];
+    const int8_t *v = fx_scn[tr][sl];
     if (v[0] <= 0)
         return;
     t->p[P_DIST] = (int16_t)(v[0] - 1);

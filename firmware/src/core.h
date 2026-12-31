@@ -1185,7 +1185,7 @@ static song_t song;
  * saved in a project or a backup (project.c copies named fields), so no stored layout moves either. */
 static uint8_t xp_more[NTRK][XP_N - XP_IN_T], xp_morev[NTRK][XP_N - XP_IN_T];
 static uint8_t ms_more[NTRK][MONO_STACK_N - MS_IN_T];
-static inline uint32_t xp_kt(const track_t *t) { return (uint32_t)(t - trk) % NTRK; }
+static inline uint32_t xp_kt(const track_t *t) { return trk_index(t); }
 static inline uint8_t *xp_note_p(const track_t *t, uint32_t i)
 {
     return i < XP_IN_T ? (uint8_t *)&t->xp_note[i] : &xp_more[xp_kt(t)][i - XP_IN_T];

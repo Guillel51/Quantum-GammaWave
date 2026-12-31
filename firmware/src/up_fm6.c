@@ -218,7 +218,7 @@ static void upf_track_load(track_t *t, uint32_t k)
 static int upf_store(uint32_t k, uint32_t tr)
 {
     uint8_t pk[FM6_PACKED];
-    fm6_pack(fm6_patch[tr % NTRK], pk);
+    fm6_pack(fm6_patch[tr], pk);
     upf_set(k, pk);
     return upf_save();
 }

@@ -64,7 +64,7 @@ static int32_t fm6_lfo_v[NTRK], fm6_lfo_d[NTRK]; /* this block's LFO value and d
 _Static_assert(sizeof(fm6_note_t) * FM6_POLY <= ENG_ARENA_BYTES, "the FM6 notes outgrew the track's engine arena");
 static fm6_note_t *fm6_note_row(uint32_t ti)
 {
-    return (fm6_note_t *)(void *)eng_arena[ti % NTRK].b;
+    return (fm6_note_t *)(void *)eng_arena[ti].b;
 }
 /* the whole block back to zero, as the harnesses did with the old fm6_note[][]: FM6's tests only */
 static void fm6_notes_clear(void)
@@ -214,7 +214,7 @@ static int fm6_load_slot(uint32_t tr, uint32_t s)
     }
     fm6_unpack(pk, v);
     fm6_set_patch(tr, v);
-    fm6_slot[tr % NTRK] = (uint8_t)s;
+    fm6_slot[tr] = (uint8_t)s;
     return 0;
 }
 
@@ -223,7 +223,7 @@ static int fm6_load_slot(uint32_t tr, uint32_t s)
  * (fm6_poll) */
 static void fm6_adopt(uint32_t tr)
 {
-    track_t *t = &trk[tr % NTRK];
+    track_t *t = &trk[tr];
     int32_t s = t->p[P_E7];
     tr %= NTRK;
     fm6_own_ok &= (uint8_t)~(1u << tr);

@@ -437,7 +437,7 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         mod_pat(midi_track(ch), d1, d2);
         break;
     case 0xC0u:                                    /* (0.6.72) PROGRAM CHANGE: the UI loads it */
-        midi_pc_req[trk_index(midi_track(ch)) % NTRK] = (uint8_t)(d1 + 1u);
+        midi_pc_req[trk_index(midi_track(ch))] = (uint8_t)(d1 + 1u);
         break;
     }
 }

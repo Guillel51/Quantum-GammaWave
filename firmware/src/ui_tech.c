@@ -1001,7 +1001,7 @@ static void tech_autopan(const track_t *t)
 {
     int32_t x0 = TK_X0, w = PANEL_W, dep = clamp(t->p[P_APDEP], 0, 127), xp = w / 4, x, py = 0;
     int32_t a = (TK_Y1 - TK_Y0) / 2 - 6, cy = (TK_Y0 + TK_Y1) / 2 + clamp(t->p[P_PAN], -64, 63) * a / 128;
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, wv = (uint32_t)clamp(t->p[P_APWAVE], 0, 4);
+    uint32_t ti = trk_index(t), wv = (uint32_t)clamp(t->p[P_APWAVE], 0, 4);
     uint64_t now = ap_ph[ti] + 0x400000000ull, span = 0x200000000ull / (uint64_t)w;
     cv_rect(x0, (TK_Y0 + TK_Y1) / 2, w, 1, T_RAISE);     /* the centre */
     cv_rect(TK_X0 + 12, TK_Y0 + 1, ((int32_t)t->p[P_APRATE] >> 3) + (t->p[P_APSYNC] ? 28 : 4), 3, T_ACCENT);

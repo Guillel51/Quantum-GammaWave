@@ -56,7 +56,7 @@ static uint32_t dx_mot_rng = 0x9E3779B9u;
 _Static_assert(sizeof(drum_lane_t) * DV_NLANE <= ENG_ARENA_BYTES, "the DRUM kit outgrew the track's engine arena");
 static drum_lane_t *drum_kit_row(uint32_t ti)
 {
-    return (drum_lane_t *)(void *)eng_arena[ti % NPART].b;
+    return (drum_lane_t *)(void *)eng_arena[ti].b;
 }
 
 /* The group mutes (JIANT): KICK (the kick), SNARE (snare and clap), HAT (both hats), PERCS (tom, rim, bell), on every
