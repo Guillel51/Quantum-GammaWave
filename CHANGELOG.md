@@ -1,3 +1,7 @@
+## v3.6.28 — FASE 4/16: param_desc_t de 12 a 7 B (blob de etiquetas y tabla de nombres) y cierre de la Fase 3/16. XIP libre 3358 -> 4122 B (ideal 4096 alcanzado, imagen 580948 -> 580184 B, .text 578052 -> 577288 B), sin tocar caps ni prestaciones; RAM libre 9836 B, POOL 12192 B, LOWBUF 5924 B. Documento docs/PHASE04_PARAM_DESC_XIP.md.
+
+FASE 4/16: param_desc_t de 12 a 7 B (blob de etiquetas y tabla de nombres) y cierre de la Fase 3/16. XIP libre 3358 -> 4122 B (ideal 4096 alcanzado, imagen 580948 -> 580184 B, .text 578052 -> 577288 B), sin tocar caps ni prestaciones; RAM libre 9836 B, POOL 12192 B, LOWBUF 5924 B. Documento docs/PHASE04_PARAM_DESC_XIP.md.
+
 ## v3.6.27 — FASE 3/16: RAM/stack real (RAM libre 9816 B, XIP libre 3358 B, peor pila 5512 B): arenas 1200/92 con align 4, seq_tool_apply con un temporal y EUCLID in-place, MIXER con voces N/12 sin buffers, arreglo div 0..9 de Fase 2; docs/PHASE03_RAM_STACK.md; pendientes fisicos [NO MEDIDO]
 
 FASE 3/16: RAM/stack real (RAM libre 9816 B, XIP libre 3358 B, peor pila 5512 B): arenas 1200/92 con align 4, seq_tool_apply con un temporal y EUCLID in-place, MIXER con voces N/12 sin buffers, arreglo div 0..9 de Fase 2; docs/PHASE03_RAM_STACK.md; pendientes fisicos [NO MEDIDO]
