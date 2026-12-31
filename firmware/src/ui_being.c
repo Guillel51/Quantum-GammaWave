@@ -83,9 +83,9 @@ typedef struct {
     uint8_t seen, note, vel;
     int16_t x, y;
 } vz_nv_t;
-static vz_np_t vz_np[VZ_NP_MAX];
+static vz_np_t vz_np[VZ_NP_MAX] __attribute__((section(".pool")));
 static uint8_t vz_np_next;
-static vz_nv_t vz_nv[NTRK][NVOICE];
+static vz_nv_t vz_nv[NTRK][NVOICE] __attribute__((section(".pool")));
 static uint32_t vz_nv_frame = 0xFFFFFFFFu;
 
 static void vz_np_add(int32_t x, int32_t y, int32_t vx, int32_t vy, uint16_t col, uint8_t life, uint8_t size)
@@ -406,12 +406,12 @@ static uint32_t vz_qframe(void) { uint32_t s = vz_step(); return ui.frame / s * 
 #define NPL 5                             /* (3.2) four planets: the third is the ringed giant, the fourth a
                                            * small rocky one inside, so the system has a moon as well as a sun;
                                            * (2.1) a fifth, a frozen world on the outermost path */
-static int16_t pl_ex[NPL];                /* each planet's excitation, 0..256: a note-on adds, it decays */
-static int16_t pl_flash[NPL];             /* (3.3) the note's own light, 0..256: set by a note-on, decays
+static int16_t pl_ex[NPL] __attribute__((section(".pool")));                /* each planet's excitation, 0..256: a note-on adds, it decays */
+static int16_t pl_flash[NPL] __attribute__((section(".pool")));             /* (3.3) the note's own light, 0..256: set by a note-on, decays
                                            * faster than the excitation, so the strike reads as a strike and
                                            * the afterglow as an afterglow */
 #if !UI_NO_DRIFT
-static uint8_t pl_seen[NTRK][NVOICE];     /* the note each voice held on the last scan (+1; 0: nothing) */
+static uint8_t pl_seen[NTRK][NVOICE] __attribute__((section(".pool")));     /* the note each voice held on the last scan (+1; 0: nothing) */
 #endif
 
 /* The 24 unit-circle points an orbit ring is drawn through (16-bit turn, 24 segments): cos/sin of
@@ -2198,12 +2198,22 @@ static int32_t gw_filter_resp_y(int32_t ftype, int32_t x, int32_t w, int32_t cut
  * from ux_mix() on palette tokens, so GREY and MONO stay neutral. */
 static int32_t gw_isqrt(int32_t v)
 {
-    int32_t t = 0;
+    uint32_t x, r = 0, b = 1u << 14;
     if (v <= 0)
         return 0;
-    while ((t + 1) * (t + 1) <= v)
-        t++;
-    return t;
+    x = (uint32_t)v;
+    while (b > x)
+        b >>= 2;
+    while (b) {
+        if (x >= r + b) {
+            x -= r + b;
+            r = (r >> 1) + b;
+        } else {
+            r >>= 1;
+        }
+        b >>= 2;
+    }
+    return (int32_t)r;
 }
 static __attribute__((noinline)) void gw_mini_bakelite_knob(int32_t cx, int32_t cy, int32_t r, int32_t val256, uint16_t arc_col)
 {
@@ -2304,7 +2314,7 @@ static __attribute__((noinline)) void gw_mini_bakelite_knob(int32_t cx, int32_t 
  * and at the edges the bands wrapped around. KNOB 1 shapes the graph through the filter's cutoff and the
  * bars' own ceiling (gw_filter_resp_y), which is where the player expects to see it; nothing here moves the
  * bands along x. */
-static uint8_t wf_lvl[WF_BANDS];
+static uint8_t wf_lvl[WF_BANDS] __attribute__((section(".pool")));
 static void wf_advance(void)
 {
     static uint32_t f0 = 0xFFFFFFFFu;
@@ -2324,7 +2334,13 @@ static void wf_advance(void)
             if (v > s)
                 s = v;
         }
-        t = p255(s * 255 / 12000);          /* (3.6.31) more headroom: loud bars no longer sit pinned at 255 */
+        /* (v3.6.32) LOW LEVELS REACH THE BARS. The linear scale left a 5 % signal at 12/255, a bar only 1 px over
+         * the floor. The square-root compander keeps full scale at 255, keeps the 12 000 headroom so loud bars
+         * do not pin, and lifts a 600/12000 peak from 12 to 55/255. Integer sqrt, no float, no table. */
+        {
+            int32_t u = p255(s * 255 / 12000);
+            t = gw_isqrt(u * 255);
+        }
         l = wf_lvl[i];
         /* the release lands ON the target: half of the way each frame, and the last two levels at once.
          * The quarter step held a loud bar up through the next beats; the half step follows every hit

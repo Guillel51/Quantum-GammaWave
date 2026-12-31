@@ -11856,19 +11856,20 @@ static void draw_at(uint32_t ms, uint32_t fr)      /* one whole redraw at a give
     ui.force = 1;
     ui_draw();
 }
-static void probe_draw(void)                       /* one frame of the bands on the probe's signal: a single
-                                                    * spike in silence, placed relative to the audio's window
-                                                    * (bands read the past, so it sits before scope_w) */
+static void probe_draw_at(int32_t lvl)             /* one frame of the bands on one spike in silence, placed
+                                                    * relative to the audio's window (bands read the past, so it
+                                                    * sits before scope_w) */
 {
     int32_t k;
     for (k = 0; k < SCOPE_N; k++)
         scope_buf[k] = 0;
-    scope_buf[(scope_w - 60u) & (SCOPE_N - 1u)] = 9000;
+    scope_buf[(scope_w - 60u) & (SCOPE_N - 1u)] = (int16_t)lvl;
     ui.frame += 4;                                 /* a frame the bands have not seen */
     ui.graph_sig = 0;
     ui.force = 1;
     ui_draw();
 }
+static void probe_draw(void) { probe_draw_at(9000); }
 static void draw_glide(uint32_t ms, uint32_t fr)   /* twelve draws, a frame apart: the drawn cutoff's glide
                                                     * has arrived, and two pictures compared this way end on
                                                     * the same frame whatever state they started from */
@@ -11931,6 +11932,30 @@ static int test_home_viz(void)
             break;
         }
         scope_w = (uint16_t)(scope_w + 401u);             /* the audio's window moves on: probe_draw follows */
+    }
+    /* --- 1b. low levels reach the bars, and the top still has headroom --- */
+    {
+        int32_t mx = 0;
+        for (i = 0; i < WF_BANDS; i++)
+            wf_lvl[i] = 0;
+        probe_draw_at(600);                           /* 5 % of the 12 000 scale: linear gave 12/255 */
+        for (i = 0; i < WF_BANDS; i++)
+            if (wf_lvl[i] > mx)
+                mx = wf_lvl[i];
+        if (lit_bands() != 1 || mx < 50) {
+            printf("ui:   HOME bay: a 5%% peak lights %d band(s) at %d/255: low levels do not reach the bars\n",
+                   lit_bands(), (int)mx);
+            bad++;
+        }
+        mx = 0;
+        probe_draw_at(9000);                         /* 75 %: must stay below the 255 ceiling */
+        for (i = 0; i < WF_BANDS; i++)
+            if (wf_lvl[i] > mx)
+                mx = wf_lvl[i];
+        if (mx < 180 || mx >= 250) {
+            printf("ui:   HOME bay: a 75%% peak reads %d/255: loud bars saturate or go dark\n", (int)mx);
+            bad++;
+        }
     }
     /* --- 2. nothing creeps: 1.6 s of frames with the music frozen and no hand on a knob. The picture IS the
      *        bars' heights and the mapping that places them, and the spike's band, so all three must hold. --- */
