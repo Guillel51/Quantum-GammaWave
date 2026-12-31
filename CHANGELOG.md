@@ -1,3 +1,7 @@
+## v3.6.30 — graph: helpers de clamp de un argumento y p127 en las páginas; graph (the pages) 120060 -> 119854 B (210 B libres, cap 120064 sin tocar), XIP imagen 580072 B (4234 libres, .text 577176), render/goldens sin cambios (7601 frames, 0 changed); baseline de píxeles de 6c9d104e
+
+graph: helpers de clamp de un argumento y p127 en las páginas; graph (the pages) 120060 -> 119854 B (210 B libres, cap 120064 sin tocar), XIP imagen 580072 B (4234 libres, .text 577176), render/goldens sin cambios (7601 frames, 0 changed); baseline de píxeles de 6c9d104e
+
 ## v3.6.29 — FASE 4/16 POOL/LOWBUF: OTA staging en main_scratch (-1968 B POOL), scope_snap en main_scratch (-512 B LOWBUF), lámpara FX RACK con estado activo; tests/pool_lowbuf_test.py; documento docs/PHASE04_POOL_LOWBUF.md. POOL libre 12192 -> 14176 B, LOWBUF libre 5924 -> 6436 B, XIP libre 4010 B (86 bajo ideal), RAM 9836 B; caps y gates verdes.
 
 FASE 4/16 POOL/LOWBUF: OTA staging en main_scratch (-1968 B POOL), scope_snap en main_scratch (-512 B LOWBUF), lámpara FX RACK con estado activo; tests/pool_lowbuf_test.py; documento docs/PHASE04_POOL_LOWBUF.md. POOL libre 12192 -> 14176 B, LOWBUF libre 5924 -> 6436 B, XIP libre 4010 B (86 bajo ideal), RAM 9836 B; caps y gates verdes.
