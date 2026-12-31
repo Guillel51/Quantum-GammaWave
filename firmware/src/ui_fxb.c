@@ -32,6 +32,14 @@
 #define FXB_IN 15u
 /* (FASE 4) the chain is read by its icons: eight 27 px cells cannot hold a 12 px glyph and three letters
  * without the letters spilling out of their cell, and the four cards above already name the selected link */
+/* (the same call as p127 in ui.c, one argument, for the other bounds the pages clamp to: each saved the two
+ * constant arguments `clamp` loaded before every call, and each has its body here once, in the pages module) */
+static int32_t p15(int32_t v) { return v < 0 ? 0 : v > 15 ? 15 : v; }
+static int32_t p100(int32_t v) { return v < 0 ? 0 : v > 100 ? 100 : v; }
+static int32_t p255(int32_t v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+static int32_t p256(int32_t v) { return v < 0 ? 0 : v > 256 ? 256 : v; }
+static int32_t p1000(int32_t v) { return v < 0 ? 0 : v > 1000 ? 1000 : v; }
+static int32_t p32767(int32_t v) { return v < 0 ? 0 : v > 32767 ? 32767 : v; }
 /* the six blocks, left to right and top to bottom: which bus each reads */
 enum { FXB_DLY, FXB_REV, FXB_CHO, FXB_SLI, FXB_PCH, FXB_MST, FXB_NB };
 static const char *const FXB_BLOCKN[FXB_NB] = {"DELAY", "REVERB", "CHORUS", "SLICER", "PUNCH", "MASTER"};
@@ -53,7 +61,7 @@ static void fxb_head(int32_t x, int32_t y, int32_t w, uint32_t ic, const char *n
      * from the block's own ink to the palette's heat as the level climbs -- the page's only motion a silent
      * engine cannot produce. Inside the 15-row header, never on its edge. */
     if (lvl > 0)
-        cv_rect(x + w - 8, y + 3, 4, 4, ux_mix(ink, T_ACCENT, clamp(lvl * 100 / 4000, 0, 100)));
+        cv_rect(x + w - 8, y + 3, 4, 4, ux_mix(ink, T_ACCENT, p100(lvl * 100 / 4000)));
     else
         cv_rect(x + w - 7, y + 4, 3, 3, ink);       /* the activity lamp */
 }
@@ -79,7 +87,7 @@ static void fxb_pct(char *b, int32_t v)
 {
     /* the parameter is MIDI 0..127; the panel says %, as every card above it does (it printed the raw value
      * with a % sign: DELAY at 90 read "90 %" while the card's own MIX read 71 %) */
-    fmt_int(b, (clamp(v, 0, 127) * 100 + 63) / 127);
+    fmt_int(b, (p127(v) * 100 + 63) / 127);
     str_cpy(b + str_len(b), "%", 3);
 }
 /* (Solar Heat) the drawing area of a block as a dithered ramp, cold overhead and warm at the floor: two bands of
@@ -189,7 +197,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
              * the same frame. Five echoes now, the head at the value MIX sets, each quieter and shorter by FEEDBK
              * -- the parameter the bus actually applies -- with a bright head that walks one echo a tick so the
              * repeat is seen to repeat. Nothing new is measured: FEEDBK and MIX are song.g, the tick is fm1_ms. */
-            int32_t fb = clamp(song.g[G_DFDBK], 0, 127), mx = clamp(song.g[G_DMIX], 0, 127), k, n = 5;
+            int32_t fb = p127(song.g[G_DFDBK]), mx = p127(song.g[G_DMIX]), k, n = 5;
             /* (ETAPA 7/10) THE LIT ECHO IS THE ONE SOUNDING, NOT THE CLOCK. The head walked `fm1_ms / 42`
              * whenever the block was on, so with a delay half up and no audio the train still marched: the page
              * animated on its own, and the owner's rule -- nothing moves unless the bus does -- was broken on
@@ -220,7 +228,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
              * four bars to five with their widths and heights all changing at once, which is what read as the
              * line leaping when it was touched. Nine bars now, always, and SIZE sets the slope between them, so
              * the tail slides a bar at a time and never multiplies. */
-            int32_t size = clamp(song.g[G_RSIZE], 0, 127), k, h;
+            int32_t size = p127(song.g[G_RSIZE]), k, h;
             int32_t amp = clamp(wet[FXB_REV] + snd[FXB_REV] / 2, 0, 7000);
             int32_t top = (dh - 2) * (300 + amp * 970 / 7000) / 1000;      /* the tail's head, from the return */
             int32_t fall = 300 - size * 250 / 127;                         /* per-mille per bar: SIZE 0 gone at the end, 127 still ringing */
@@ -231,7 +239,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
             int32_t shim = on ? (int32_t)((fm1_ms / 34u) % 9u) : -1;
             for (k = 0; k < 9; k++) {
                 if (h > 0) {
-                    uint16_t col = ux_mix(T_ACCENT, T_THEME, clamp(k * 26, 0, 100));
+                    uint16_t col = ux_mix(T_ACCENT, T_THEME, p100(k * 26));
                     if (!on)
                         col = T_RAISE;
                     else if (k == shim)
@@ -263,7 +271,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
              * and right lanes, which collapse into one at 0. A bright head per tap travels the trace, so a
              * live bus is seen to be live even while its wave is momentarily still. */
             int32_t k, cy = dy + dh / 2, t3;
-            int32_t dep = clamp(song.g[G_CDEPTH], 0, 127), rst = clamp(song.g[G_CRATE], 0, 127);
+            int32_t dep = p127(song.g[G_CDEPTH]), rst = p127(song.g[G_CRATE]);
             uint32_t ty = (uint32_t)clamp(song.g[G_CTYPE], 0, 2), per = chorus_per_ms(rst);   /* (FASE 6) the DSP's rate */
             uint32_t ph = (uint32_t)fm1_ms * (0xFFFFFFFFu / (per ? per : 1u)), third = 0xFFFFFFFFu / 3u;
             int32_t amp = 2 + dep * (dh / 2 - 3) / 127;
@@ -299,7 +307,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
         }
         case FXB_SLI: {
             /* the pattern's eight gates, the one playing lit */
-            int32_t pat = clamp(song.g[G_SLPAT], 0, 127), dep = clamp(song.g[G_SLDEP], 0, 127);
+            int32_t pat = p127(song.g[G_SLPAT]), dep = p127(song.g[G_SLDEP]);
             int32_t step = song.playing ? (int32_t)(seq_src(t, t->seq_idx) & 7u) : -1, k;
             for (k = 0; k < 8; k++) {
                 int32_t gate = (pat >> (k & 7)) & 1, h = gate ? 3 + dep * (dh - 4) / 127 : 2;
@@ -311,13 +319,13 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
         }
         case FXB_PCH: {
             /* the transient and the dip it ducks */
-            int32_t punch = clamp(song.g[G_PUNCH], 0, 127), duck = clamp(song.g[G_DUCK], 0, 127), k;
+            int32_t punch = p127(song.g[G_PUNCH]), duck = p127(song.g[G_DUCK]), k;
             int32_t amp = clamp(punch * dh / 127 + fxb_px(wet[FXB_PCH]) / 4, 0, dh);
             for (k = 0; k < dw - 8; k++) {
                 int32_t h = amp * ((dw - 8) - k) / (dw - 8);
                 if (h <= 0)
                     break;
-                cv_rect(dx + k, dy + dh - h, 1, h, on ? ux_mix(T_ACCENT, T_THEME, clamp(h * 5, 0, 100)) : T_RAISE);
+                cv_rect(dx + k, dy + dh - h, 1, h, on ? ux_mix(T_ACCENT, T_THEME, p100(h * 5)) : T_RAISE);
             }
             cv_rect(dx + dw - 4, dy + duck * (dh - 2) / 127, 2, dh - duck * (dh - 2) / 127, on ? T_THEME : T_RAISE);
             fxb_pct(b, punch);
@@ -330,7 +338,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
              * redraws per frame, so the peak is now two scans instead of up to four, with the same value. */
             int32_t pk0 = audio_out_peak(0), pk1 = audio_out_peak(1);
             int32_t pk = pk0 > pk1 ? pk0 : pk1;
-            int32_t g = clamp(fx_master_g(), 0, 32767) * (dw - 2) / 32767;
+            int32_t g = p32767(fx_master_g()) * (dw - 2) / 32767;
             cv_rect(dx, dy + dh / 2 - 2, dw - 2, 5, T_RAISE);                              /* the meter's well */
             cv_rect(dx, dy + dh / 2 - 2, g, 5, ux_mix(T_THEME, T_SURF, 40));
             cv_rect(dx, dy + dh - 3 - fxb_px(pk) * (dh - 6) / 56, dw - 2, 1, T_TEXT);        /* the output peak */

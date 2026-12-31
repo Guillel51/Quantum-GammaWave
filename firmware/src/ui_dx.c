@@ -88,8 +88,8 @@ static void dx_knob(const page_t *pg, uint32_t k, int32_t s)
     if (pn == 8u) {                                     /* SOUND 4: LAYER, FEEDBK, SEND */
         uint8_t *ly = &dx_lay[dx_ui_lane & 7u];
         int32_t la = (int32_t)DX_LAY_L(*ly), fb = (int32_t)DX_LAY_FB(*ly);
-        if (k == 1u) la = clamp(la + (s > 0 ? 1 : -1), 0, 15);
-        else if (k == 2u) fb = clamp(fb + (s > 0 ? 1 : -1), 0, 15);
+        if (k == 1u) la = p15(la + (s > 0 ? 1 : -1));
+        else if (k == 2u) fb = p15(fb + (s > 0 ? 1 : -1));
         else dx_snd[dx_ui_lane & 7u] = dx_send_of(clamp(dx_send_ix(dx_snd[dx_ui_lane & 7u]) + (s > 0 ? 1 : -1), 0, 48));
         *ly = (uint8_t)(la | fb << 4);
         return;
@@ -100,7 +100,7 @@ static void dx_knob(const page_t *pg, uint32_t k, int32_t s)
             dx_ui_mode_set(dx_ui_lane, (uint32_t)clamp((int32_t)dx_ui_mode_ix(dx_ui_lane) + (s > 0 ? 1 : -1), 0, DX_NMODE - 1));
         else if (DXX_MODEL(*x)) {                       /* (1.0-GW) SNARE / CLAP: KNOB 3 CLIP (no PM.TYPE: KNOB 2 rests) */
             if (k == 3u)
-                *x = (uint8_t)((*x & 3u) | (uint32_t)clamp((int32_t)DXX_CLIP(*x) + (s > 0 ? 1 : -1), 0, 15) << 2);
+                *x = (uint8_t)((*x & 3u) | (uint32_t)p15((int32_t)DXX_CLIP(*x) + (s > 0 ? 1 : -1)) << 2);
         } else if (k == 2u)
             L->mode = (uint8_t)((L->mode & ~0x60u) | (uint32_t)clamp((int32_t)((L->mode >> 5) & 3u) + (s > 0 ? 1 : -1), 0, 3) << 5);
         else
@@ -109,20 +109,20 @@ static void dx_knob(const page_t *pg, uint32_t k, int32_t s)
     }
     if (pn == 2u) {                                     /* SOUND 2: DECAY NOISE COLOR (the side's) */
         uint32_t i = k == 1u ? DXP_DECAY : k == 2u ? DXP_NOISE : DXP_COLOR;
-        v[i] = (uint8_t)clamp(v[i] + accel(EN_K1 + k, s, 127), 0, 127);
+        v[i] = (uint8_t)p127(v[i] + accel(EN_K1 + k, s, 127));
         return;
     }
     if (k == 1u)                                        /* SOUND: SIDE, PITCH, PMOD */
         dx_ui_side = s > 0;
     else
-        v[k == 2u ? DXP_PITCH : DXP_PMOD] = (uint8_t)clamp(v[k == 2u ? DXP_PITCH : DXP_PMOD] + accel(EN_K1 + k, s, 127), 0, 127);
+        v[k == 2u ? DXP_PITCH : DXP_PMOD] = (uint8_t)p127(v[k == 2u ? DXP_PITCH : DXP_PMOD] + accel(EN_K1 + k, s, 127));
 }
 /* KIT 3 (the whole kit): KNOB 1 BP, 2 FEEDBK (TONE's, dx_tone), 3 IMAGE (a parameter: ui_input.c's own path) */
 static void dx_kit3_knob(uint32_t k, int32_t s)
 {
     uint32_t bp = DX_TONE_BP(dx_tone), fb = DX_TONE_FB(dx_tone);
-    if (k == 0u) bp = (uint32_t)clamp((int32_t)bp + (s > 0 ? 1 : -1), 0, 15);
-    else if (k == 1u) fb = (uint32_t)clamp((int32_t)fb + (s > 0 ? 1 : -1), 0, 15);
+    if (k == 0u) bp = (uint32_t)p15((int32_t)bp + (s > 0 ? 1 : -1));
+    else if (k == 1u) fb = (uint32_t)p15((int32_t)fb + (s > 0 ? 1 : -1));
     dx_tone = (uint8_t)(bp | fb << 4);
 }
 static void dx_kit3_cards(void)

@@ -66,7 +66,7 @@ static uint16_t emb_mix(int32_t v, int32_t pct) { return bg_tint( emb_heat(v), p
 static __attribute__((noinline)) void fx_emblem_ph(int32_t x, int32_t y, int32_t s, int32_t kind, int32_t lvl,
                                                   int32_t ph)
 {
-    int32_t i, k, c = s / 2, hot = clamp(lvl, 0, 255);
+    int32_t i, k, c = s / 2, hot = p255(lvl);
     tk_plate(x, y, s);                                                          /* its plate, lit and shaded */
     switch (kind) {
     case 1:                                                      /* SPRING: the coil, the pulse on it */
@@ -351,7 +351,7 @@ static void tech_dist(const track_t *t)
         int32_t xi = s / 2 + en * (s / 2) / 256;
         tk_dot(x0 + xi, clamp(cy - tk_dist_y(type, en * 512, d ? g : 4096, d) * (s / 2) / 32767, y0, y0 + s));
     }
-    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, 23, (int32_t)clamp(en * 3, 0, 255));   /* (FASE 6) the model */
+    fx_emblem(TK_X1 - TK_EMB - 3, TK_Y0 + 2, TK_EMB, 23, (int32_t)p255(en * 3));   /* (FASE 6) the model */
     {   /* the tone: a low-pass's response, its corner from TONE and DRIVE (fx.c track_dist k) */
         int32_t k = clamp(32000 - d * 95 + tone * 300, 2500, 32767), fx = 140, fw = 82, fc = fx + 8 + (k - 2500) * (fw - 34) / 30267, f;
         {   /* (v3.5.7) IT STOPS AT THE PANEL AND IT HAS A GRADIENT. With TONE at +100 % and LEVEL high the bar
@@ -387,7 +387,7 @@ static void rev_tick(void)
     if (rev_fr == ui.frame)
         return;
     rev_fr = ui.frame;
-    lvl = clamp((int32_t)fx_vu[5], 0, 32767) * 255 / 32767;
+    lvl = p32767((int32_t)fx_vu[5]) * 255 / 32767;
     if (lvl >= (int32_t)rev_act)
         rev_act = (uint8_t)lvl;                         /* (3.1) the note: lit at once */
     else                                                /* the tail: fall towards the level it has now (7/8 a
@@ -405,7 +405,7 @@ static void tech_rev(void)
 {
     int32_t size = song.g[G_RSIZE], damp = song.g[G_RDAMP], pre = song.g[G_RPRE], spring = song.g[G_RTYPE] == 1;
     int32_t x0 = TK_X0 + 6, w = PANEL_W - 12, base = TK_Y1 - 4, h = 92, len = 40 + size * (w - 50) / 127;
-    int32_t gap = song.g[G_RTYPE] <= 1 ? clamp(pre, 0, 100) * 40 / 100 : 0;   /* (PRE: ROOM, SPRING; else AIR) */
+    int32_t gap = song.g[G_RTYPE] <= 1 ? p100(pre) * 40 / 100 : 0;   /* (PRE: ROOM, SPRING; else AIR) */
     int32_t i, ty = song.g[G_RTYPE], mod = song.g[G_RMOD];
     rev_tick();
     tk_axes(x0, TK_Y0, x0 + w, base);
@@ -650,7 +650,7 @@ static int32_t eq_hz_x(int32_t hz)                  /* Hz -> x 14..226 */
 }
 static int32_t eq_param_hz(void)                    /* the cutoff the audio filter uses */
 {
-    return (int32_t)EQ_HZ[clamp(song.g[G_EQFREQ], 0, 127)];
+    return (int32_t)EQ_HZ[p127(song.g[G_EQFREQ])];
 }
 /* "30" / "1.2k": the frequency the control point sits on, as the page reads it */
 static void eq_hz_txt(char *b, int32_t hz, int32_t n)
@@ -717,7 +717,7 @@ static void tech_master_eq(void)
     cv_rect(gx0, mid_y + 22, gw, 1, T_RAISE);
     {
         int32_t mark_hz = eq_param_hz(), mark_x, mark_y, mark_db;
-        int32_t gain_db = clamp(song.g[G_EQGAIN], -24, 24), q = clamp(song.g[G_EQQ], 0, 127);
+        int32_t gain_db = clamp(song.g[G_EQGAIN], -24, 24), q = p127(song.g[G_EQQ]);
         char b[32];
         /* Hz -> x on the plot: the axis table spans 212 px and the plot 192, in its own frame */
         #define EQ_X(hz) (gx0 + (clamp(eq_hz_x(hz), 14, 226) - 14) * gw / 212)
@@ -762,7 +762,7 @@ static void tech_master_eq(void)
                     cv_rect(gx0 + i, ya, 1, yb - ya, bg_tint(y < mid_y ? T_THEME : T_ACCENT, 40));
             }
             if (i) {
-                int32_t pct = clamp(45 + (mid_y - y) * 4, 0, 100);
+                int32_t pct = p100(45 + (mid_y - y) * 4);
                 cv_line_t(px, py, gx0 + i, y, tint_acc(T_THEME, pct), 2);
             }
             px = gx0 + i;
@@ -1002,7 +1002,7 @@ static int32_t tk_apwave(uint32_t w, uint32_t ph, uint32_t cyc)
  * swing; the playhead a quarter in (the past to its left, dimmed), a dot on where the pan is now */
 static void tech_autopan(const track_t *t)
 {
-    int32_t x0 = TK_X0, w = PANEL_W, dep = clamp(t->p[P_APDEP], 0, 127), xp = w / 4, x, py = 0;
+    int32_t x0 = TK_X0, w = PANEL_W, dep = p127(t->p[P_APDEP]), xp = w / 4, x, py = 0;
     int32_t a = (TK_Y1 - TK_Y0) / 2 - 6, cy = (TK_Y0 + TK_Y1) / 2 + clamp(t->p[P_PAN], -64, 63) * a / 128;
     uint32_t ti = trk_index(t), wv = (uint32_t)clamp(t->p[P_APWAVE], 0, 4);
     uint64_t now = ap_ph[ti] + 0x400000000ull, span = 0x200000000ull / (uint64_t)w;
@@ -1024,7 +1024,7 @@ static void tech_autopan(const track_t *t)
     cv_rect(x0 + xp, TK_Y0, 1, TK_Y1 - TK_Y0, T_MID);    /* the playhead */
     cv_rrect(x0 + xp - 3, phy - 3, 7, 7, 3, T_TEXT, T_SURF);
     fx_emblem(TK_X1 - TK_EMB - 2, TK_Y1 - TK_EMB - 1, TK_EMB, 30,
-              (int32_t)clamp((int32_t)(t->vu >> 7), 0, 255));   /* (FASE 9) the model, lit by the part */
+              (int32_t)p255((int32_t)(t->vu >> 7)));   /* (FASE 9) the model, lit by the part */
 }
 
 /* RETRIG (LOFI BYTE / FLOAT): T.CLK, the formula's clock, over four notes (their ticks under it).

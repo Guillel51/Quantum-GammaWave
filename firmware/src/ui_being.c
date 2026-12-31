@@ -12,7 +12,7 @@
 /* neutral-safe thermal color: GREY and MONO stay strictly on the RGB565 gray axis */
 static uint16_t bg_col(int32_t v)
 {
-    uint16_t c = heat_col(clamp(v, 0, 255));
+    uint16_t c = heat_col(p255(v));
     /* (3.0) the grey axis is decided by the palette being DRAWN (ux.mono), not only by the stored
      * settings.palette: a screen rendered as GREY while the setting still named another palette drew
      * tinted pixels into a gray page (54 of them, one at HOME's star). MONO keeps its black/white. */
@@ -799,8 +799,8 @@ static __attribute__((noinline)) void gw_planet_excite(int on)
         }
         e -= (e >> 3) + (e ? 1 : 0);                          /* ~8 frames to 1/e: a note's afterglow */
         f -= (f >> 2) + (f ? 1 : 0);                          /* ~4 frames: the strike is shorter */
-        pl_ex[g] = (int16_t)clamp(e, 0, 256);
-        pl_flash[g] = (int16_t)clamp(f, 0, 256);
+        pl_ex[g] = (int16_t)p256(e);
+        pl_flash[g] = (int16_t)p256(f);
     }
 }
 #else
@@ -936,7 +936,7 @@ static __attribute__((noinline)) void gw_planet_poke(int32_t i)
         uint32_t k;
         for (k = 0; k < NPL; k++) {
             pl_flash[k] = 256;
-            pl_ex[k] = (int16_t)clamp((int32_t)pl_ex[k] + 120, 0, 256);
+            pl_ex[k] = (int16_t)p256((int32_t)pl_ex[k] + 120);
         }
         pl_sel_i = 0xFFu;                           /* the star answers for the system: no single body lit */
         ui.home_pulse = ui.frame | 1u;              /* 0 means "no pulse": never store one */
@@ -1993,7 +1993,7 @@ static __attribute__((noinline)) void gw_viz_deep(uint32_t q, int32_t top)
         int32_t ax = 34 + sway, ay = 143 - sway / 2, bx = 214 - sway, by = 141 + sway / 3;
         int32_t en_lo = 0, en_hi = 0, k;
         for (k = 0; k < NTRK && k < (int32_t)trk_live; k++) {
-            int32_t e = trk[k].peak > 0 ? clamp(trk[k].peak >> 8, 0, 127) : 0;
+            int32_t e = trk[k].peak > 0 ? p127(trk[k].peak >> 8) : 0;
             if (k < NTRK / 2) {
                 if (e > en_lo)
                     en_lo = e;
@@ -2085,11 +2085,11 @@ static __attribute__((noinline)) void gw_wraith_glyph(int32_t idx, int32_t cx, i
 
 static int32_t gw_trk_cut(const track_t *t)
 {
-    return clamp(t->p[(t->eng_req % NENGINES) == ENGI_ANALOG ? P_E4 : P_FCUT], 0, 127);
+    return p127(t->p[(t->eng_req % NENGINES) == ENGI_ANALOG ? P_E4 : P_FCUT]);
 }
 static int32_t gw_trk_res(const track_t *t)
 {
-    return clamp(t->p[(t->eng_req % NENGINES) == ENGI_ANALOG ? P_E5 : P_FRES], 0, 127);
+    return p127(t->p[(t->eng_req % NENGINES) == ENGI_ANALOG ? P_E5 : P_FRES]);
 }
 
 static __attribute__((noinline)) void gw_draw_wraith_ribbon(const track_t *t, int32_t x0, int32_t y0, int32_t w, int32_t h)
@@ -2111,7 +2111,7 @@ static __attribute__((noinline)) void gw_draw_wraith_ribbon(const track_t *t, in
     } else if (is_drum) {
         morph = t->p[P_MORPH];
     }
-    morph = clamp(morph + lfo_mod, 0, 127);
+    morph = p127(morph + lfo_mod);
     int32_t active_b = (morph * nb) / 128;
     int32_t nx = x0 + 3 + morph * (w - 6) / 127;
 
@@ -2207,14 +2207,14 @@ static int32_t gw_isqrt(int32_t v)
 }
 static __attribute__((noinline)) void gw_mini_bakelite_knob(int32_t cx, int32_t cy, int32_t r, int32_t val256, uint16_t arc_col)
 {
-    int32_t v = clamp(val256, 0, 256), dy, k;
+    int32_t v = p256(val256), dy, k;
     int32_t ri = r > 5 ? r - 3 : (r > 2 ? r - 2 : 1);      /* the face, inside the rim band */
     int mono = ux.mono || ux.bw;
     uint16_t out = mono ? T_BG : bg_tint( T_TEXT, 14);              /* the outline: separates it from the bay */
     /* (v3.4.13) THE FACE HEATS WITH THE DIAL. The rim and the face took two fixed stops of the ramp (128 and 88)
      * and a knob at its top looked exactly like the same knob at its bottom; the ramp is asked for where the dial
      * stands now, so the whole face travels violet -> red -> gold as the value does. */
-    int32_t hval = 40 + clamp(val256, 0, 256) * 200 / 256;
+    int32_t hval = 40 + p256(val256) * 200 / 256;
     uint16_t rim_hi = mono ? T_DIM : ux_mix(bg_mix(hval,  55), arc_col, 30);
     uint16_t rim_lo = mono ? T_BG : bg_tint( rim_hi, 62);
     uint16_t face_hi = mono ? T_TEXT : bg_mix(hval / 2 + 20,  26);
@@ -2324,7 +2324,7 @@ static void wf_advance(void)
             if (v > s)
                 s = v;
         }
-        t = clamp(s * 255 / 9000, 0, 255);           /* the meters' own scale (255: a uint8_t keeps it) */
+        t = p255(s * 255 / 9000);           /* the meters' own scale (255: a uint8_t keeps it) */
         l = wf_lvl[i];
         /* the release lands ON the target: a quarter of the way each frame, and the last few levels at
          * once. Stopping at a quarter left a band up to three levels above its own signal, so the same
@@ -2344,7 +2344,7 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
      * the bay's width. That is the movement the player reported. The cutoff drawn is the parameter KNOB 1 (and
      * the FILTER page's CUT) sets; the modulation is still shown, as the cyan envelope's static span (mod_span,
      * below), which is where a depth belongs: a range, not a playhead. */
-    int32_t cut_x = 10 + clamp(cut, 0, 127) * (gw - 20) / 127;
+    int32_t cut_x = 10 + p127(cut) * (gw - 20) / 127;
     int32_t mod_span = (t->p[P_LD_FLT] < 0 ? -t->p[P_LD_FLT] : t->p[P_LD_FLT]) * (gw - 20) / 256;
     int32_t i, x, py = y_zero, mpy = y_zero, gy;
 
@@ -2521,8 +2521,8 @@ static __attribute__((noinline)) void gw_draw_forge_bay(const track_t *t, int32_
      * other, and both read the audio the listener hears. */
     {
         int32_t mx = x0 + w - 22, mh = gh - 6;
-        int32_t gl = clamp((int32_t)fx_vu[6] * 256 / 9000, 0, 256);
-        int32_t gr = clamp((int32_t)fx_vu[7] * 256 / 9000, 0, 256);
+        int32_t gl = p256((int32_t)fx_vu[6] * 256 / 9000);
+        int32_t gr = p256((int32_t)fx_vu[7] * 256 / 9000);
         cv_rect(mx - 3, gy0, 1, gh, T_LINE);
         gw_segbar(mx + 1, gy0 + 2, 7, mh, 8, gl, 60, 1);
         gw_segbar(mx + 10, gy0 + 2, 7, mh, 8, gr, 96, 1);
@@ -2573,7 +2573,7 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
     cv_rect(126, 41, 102, 1, T_LINE);
     for (c = 0; c < 4u; c++) {
         int32_t by = 45 + (int32_t)c * 9;
-        gw_segbar(128, by, 98, 6, 11, clamp(k[c], 0, 256), 72 + (int32_t)c * 36, 0);
+        gw_segbar(128, by, 98, 6, 11, p256(k[c]), 72 + (int32_t)c * 36, 0);
     }
 
     /* 3. Lower Bay: WRAITH 6-Band Character Ribbon / 5-Band Vowel Ribbon.
@@ -2736,7 +2736,7 @@ static __attribute__((noinline)) void gw_drum_wave(const track_t *t, uint32_t la
     int32_t x0, int32_t cy, int32_t w, uint16_t col)
 {
     const dx_lane_t *L = &dx_kit[lane & 7u];
-    int32_t mo = clamp(t->p[P_E0] + dx_mot_v, 0, 127);
+    int32_t mo = p127(t->p[P_E0] + dx_mot_v);
     int32_t pi = dmix(lane, 0, mo) + (t->p[P_E1] - 64) * 2, de = dmix(lane, 2, mo) + t->p[P_E3] / 2;
     int32_t no = dmix(lane, 3, mo) + t->p[P_E4], co = dmix(lane, 4, mo), fm = t->p[P_E5];
     int32_t fold = t->p[P_E6], drv = t->p[P_E7], tone = t->p[P_E2] - 64, prev = 0, i;
@@ -2773,7 +2773,7 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
 {
     const drum_lane_t *K = drum_kit_of(t);
     const page_t *pg = cur_page();
-    int32_t morph = clamp(t->p[P_E0] + dx_mot_v, 0, 127), mx = 30 + morph * 180 / 127;
+    int32_t morph = p127(t->p[P_E0] + dx_mot_v), mx = 30 + morph * 180 / 127;
     uint32_t l;
 
     /* 1. Top strip: KIT 3 draws its two global tone nibbles (BP / FEEDBK); X-MOD draws the LFO shape
