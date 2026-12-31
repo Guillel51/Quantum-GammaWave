@@ -1,3 +1,7 @@
+## v3.6.26 — FASE 2/16: optimizacion XIP real libera 252 B (XIP libre 3326 B, imagen 580980 B) con deduplicacion de tablas constantes, fin de enum_orig y formato mas barato; EDIT DEST/LFO DEST muestra valor actual y rango min/max con resaltado del knob; snapshot XIP actualizado; pendientes fisicos [NO MEDIDO]
+
+FASE 2/16: optimizacion XIP real libera 252 B (XIP libre 3326 B, imagen 580980 B) con deduplicacion de tablas constantes, fin de enum_orig y formato mas barato; EDIT DEST/LFO DEST muestra valor actual y rango min/max con resaltado del knob; snapshot XIP actualizado; pendientes fisicos [NO MEDIDO]
+
 ## v3.6.25 — FASE 1/16 cierre: limpieza de modulos NTRK/NPART redundantes libera 416 B de XIP y 408 B de reach (XIP libre 3074, graph pages 236 libres, graph+seq 308); snapshot XIP actualizado; ABOUT sin cambios; pendientes fisicos [NO MEDIDO]
 
 FASE 1/16 cierre: limpieza de modulos NTRK/NPART redundantes libera 416 B de XIP y 408 B de reach (XIP libre 3074, graph pages 236 libres, graph+seq 308); snapshot XIP actualizado; ABOUT sin cambios; pendientes fisicos [NO MEDIDO]
