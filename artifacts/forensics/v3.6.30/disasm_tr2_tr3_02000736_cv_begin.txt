@@ -1,0 +1,46 @@
+# disasm_tr2_tr3_02000736_cv_begin.txt
+# TR2 0x02000736 = cv_begin+0x54 y TR3 0x02000738 = cv_begin+0x56 (cv_begin 0x020006E2, tam 0x66 B): dos instrucciones consecutivas del bucle de llenado 32-bit de cv_buf; 0x02000736 es el destino de goto -6.
+# source: felucca.dis of tag v3.6.30 (commit db36e455), firmware 8a0b4bfb, artifact ac791n-8a0b4bfb (run 52987442898)
+# ELF SHA-256 60efe6bcb930bebb32ba1e64e082c4345772c30bc177c6b777beeb7d2e4012a9
+
+cv_begin:
+ 20006e2:    77 04             	[--sp] = {rets, r7-r4}
+ 20006e4:    25 16             	r5 = r2
+ 20006e6:    06 15             	r7_r6 = r1_r0
+ 20006e8:    f0 e1 70 16       	r1 = r7 * r6
+ 20006ec:    50 16             	r0 = r5
+ 20006ee:    bf ea f4 ff       	call -24 <swap16 : 20006da >
+ 20006f2:    42 e0 41 74       	r2 = 29761 <firmware/src/felucca.c+0x7440 : 7440 >
+ 20006f6:    04 16             	r4 = r0
+ 20006f8:    11 e9 00 42       	if (r1 >= r2) {
+ 20006fc:    40 e0 40 74       		r0 = 29760 <firmware/src/felucca.c+0x7440 : 7440 >
+ 2000700:    f4 e1 00 76       		r7 = r0 / r6 (u)
+                               	}
+ 2000704:    bf ea 35 fe       	call -918 <lcd_sync : 2000372 >
+ 2000708:    c0 ff 1c 85 c0 01 	r0 = 29394204 <jam.0 : 1c0851c >
+ 200070e:    41 20             	r1 = 0
+ 2000710:    02 e1 d0 00       	r2 = r0 + 208
+ 2000714:    22 eb 42 00       	[r2+] = {r6, r1}
+ 2000718:    43 d6             	r3 = r4  #
+ 200071a:    a7 62             		 [r2+8] = r7
+ 200071c:    89 61             	h[r0+2] = r1
+ 200071e:    8f 62             	h[r0+4] = r7
+ 2000720:    f0 f1 70 06       	r0 = r7 * r6  #
+ 2000724:    8d 63             		 h[r0+6] = r5
+ 2000726:    82 a1             	r2 = r0 >> 1
+ 2000728:    c1 ff e8 ad c2 01 	r1 = 29535720 <cv_buf : 1c2ade8 >
+ 200072e:    a3 e1 40 38       	r3 <= insert(r3, p:16, l:16)
+ 2000732:    15 16             	r5 = r1
+ 2000734:    04 82             	goto 4 <cv_begin+0x58 : 200073a >
+ 2000736:    d3 05             	[r5++=4] = r3
+ 2000738:    fa 3f             	r2 += -1
+ 200073a:    f2 5d             	if (r2 != 0) goto -6 <cv_begin+0x54 : 2000736 >
+ 200073c:    30 ea 01 40       	if ((r0 & 0x1) != 0) {
+ 2000740:    f9 3e             		r1 += -2
+ 2000742:    d8 ed 19 40       		h[r1+r0<<1] = r4
+                               	}
+ 2000746:    57 04             	{pc, r7-r4} = [sp++]
+
+
+glyph:
+ 2000748:    74 04             	[--sp] = {rets, r4}

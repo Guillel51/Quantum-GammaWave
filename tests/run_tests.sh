@@ -971,6 +971,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_v3617" tests/crash_v3617_forensics_test.c -lm
     run "crash record: the v3.6.17 PART capture (PC graph_slicer+0x128, RETS fm1_alnk0_irq+0x18, ID/PV decode)" "$OUT/crash_v3617"
     run "crash record: v3.6.17's PC/RETS against its exact ELF symbols and disassembly" python3 tests/crash_v3617_symbols_test.py
+    # (FASE 1/5 P0 2026-12-31) THE v3.6.30 CAPTURE: literal transcript, exact ELF/MAP/DIS, PC/RETS/TR resolution
+    # and DBG/EMU/GR/PAGE/ID decode through tools/fm1_tr.py --capture; no firmware change.
+    run "forensics v3.6.30: exact capture decoded and symbolized against its ELF; fm1_tr.py reproduces it" \
+        python3 tests/forensics_v3630_test.py
     # (FASE 2/3 P0 2026-12-30) THE PART CAPTURE FIX: INISR from ssp, rete/retx in etm[1..2], raw SFC_CON in icfg,
     # second fault at every capture point, and the page's PART/ISR/"--" contract over the sources.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_part_ctx" tests/crash_part_ctx_test.c -lm

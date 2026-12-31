@@ -1,0 +1,53 @@
+# disasm_tr1_0205ef4e_fm1_main.txt
+# TR1 0x0205EF4E = fm1_main+0x3E1C (fm1_main 0x0205B132, tam 0x46da B): retorno de call draw_graph en 0x0205EF4A, precedido por call draw_columns en 0x0205EF46 (ruta de dibujo inlined de ui_draw en fm1_main).
+# source: felucca.dis of tag v3.6.30 (commit db36e455), firmware 8a0b4bfb, artifact ac791n-8a0b4bfb (run 52987442898)
+# ELF SHA-256 60efe6bcb930bebb32ba1e64e082c4345772c30bc177c6b777beeb7d2e4012a9
+
+ 205eee2:    d0 ec 70 a0       	r10 = [r7+0]
+ 205eee6:    31 f1 f0 7f       	r1 = r7 + -16  #
+ 205eeea:    74 7f             		 r4 = [r7+-4] 
+ 205eeec:    d7 ec 78 bf       	r11 = [r7+-8]
+ 205eef0:    be ea 75 01       	call -261398 <ota_now_ms : 201f1de >
+ 205eef4:    c2 ff 80 86 c0 01 	r2 = 29394560 <beat_cv : 1c08680 >
+ 205eefa:    02 e1 80 21       	r2 = r2 + 384
+ 205eefe:    23 62             	r3 = [r2+8] 
+ 205ef00:    c3 21             	r3 += 1
+ 205ef02:    c7 ff b1 79 37 9e 	r7 = 2654435761 <_hot_load+0x9C2E9EA8 : 9e3779b0 >
+ 205ef08:    87 db             	r7 *= r8  #
+ 205ef0a:    a3 62             		 [r2+8] = r3
+ 205ef0c:    78 19             	r0 ^= r7
+ 205ef0e:    c7 ff 77 ca eb 85 	r7 = 2246822519 <_hot_load+0x83E2EF6E : 85ebca76 >
+ 205ef14:    37 1b             	r7 *= r3
+ 205ef16:    78 19             	r0 ^= r7
+ 205ef18:    80 43             	if (r0 != 0) goto 6 <.GJTIE1446_0_0_+0x1848 : 205ef20 >
+ 205ef1a:    c0 ff 01 00 a5 a5 	r0 = 2779054081 <_hot_load+0xA39C24F8 : a5a50000 >
+ 205ef20:    50 ec 21 00       	d[r2+0] = r1_r0
+ 205ef24:    43 20             	r3 = 0
+ 205ef26:    d9 16             	r9 = r13
+ 205ef28:    95 81             	goto 1602 <.GJTIE1446_0_0_+0x1E94 : 205f56c >
+ 205ef2a:    68 40             	r0 = b[r6+0] (u)
+ 205ef2c:    00 4c             	if (r0 == 0) goto 24 <.GJTIE1446_0_0_+0x186E : 205ef46 >
+ 205ef2e:    50 ee 65 07       	r0 = b[r6+117] (u)
+ 205ef32:    80 f9 08 04       	if (r0 < 2) goto 16 <.GJTIE1446_0_0_+0x186E : 205ef46 >
+ 205ef36:    50 ed ea 0a       	r0 = h[r14+170] (u)
+ 205ef3a:    41 20             	r1 = 0
+ 205ef3c:    d1 ec ad 16       	[r10+364] = r1
+ 205ef40:    bf ea e7 59       	call -85042 <graph_home_view : 204a312 >
+ 205ef44:    04 9e             	goto 60 <.GJTIE1446_0_0_+0x18AA : 205ef82 >
+ 205ef46:    bf ea 82 22       	call -113404 <draw_columns : 204344e >
+ 205ef4a:    bf ea 45 d0       	call -24438 <draw_graph : 2058fd8 >
+ 205ef4e:    d0 ec 60 07       	r0 = [r6+112]
+ 205ef52:    00 57             	if (r0 == 0) goto 46 <.GJTIE1446_0_0_+0x18AA : 205ef82 >
+ 205ef54:    d1 ec a0 15       	r1 = [r10+336]
+ 205ef58:    10 1e             	r0 = r1 - r0
+ 205ef5a:    08 ff db 05 0c 00 	if (r0 > 1499) goto 24 <.GJTIE1446_0_0_+0x18A0 : 205ef78 >
+ 205ef60:    d1 ec 64 0c       	r0 = [r6+452]
+ 205ef64:    c1 ff 00 80 c0 01 	r1 = 29392896 <boot_armed : 1c08000 >
+ 205ef6a:    d0 ec 10 18       	r1 = [r1+128]
+ 205ef6e:    00 e8 08 10       	if (r1 == r0) goto 16 <.GJTIE1446_0_0_+0x18AA : 205ef82 >
+ 205ef72:    bf ea e4 da       	call -19000 <graph_preset_pop : 205a53e >
+ 205ef76:    04 85             	goto 10 <.GJTIE1446_0_0_+0x18AA : 205ef82 >
+ 205ef78:    40 20             	r0 = 0
+ 205ef7a:    d0 ec 61 07       	[r6+112] = r0
+ 205ef7e:    be ea 60 e9       	call -142656 <graph_invalidate : 203c242 >
+ 205ef82:    50 ee 62 05       	r0 = b[r6+82] (u)

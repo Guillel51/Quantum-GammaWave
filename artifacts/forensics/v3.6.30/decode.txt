@@ -1,0 +1,101 @@
+DECODIFICACION DE LA CAPTURA v3.6.30 — contrato de v3.6.30 (ELF ac791n-8a0b4bfb, run 52987442898)
+Clase: [SRC v3.6.30] + [ELF v3.6.30]. Nada de esto es una medida de la unidad en vivo; es la lectura de la foto.
+Reproduccion: python3 tools/fm1_tr.py --capture artifacts/forensics/v3.6.30/transcript_raw.txt --elf ... --map ... --dis ...
+
+1) IDENTIDAD DEL REGISTRO
+   version pagina  v3.6.30 (FELUCCA_VERSION del build 8a0b4bfb)
+   magic           valido: la pagina la dibujo el arranque con cr_boot_show(c, seen, rounds), que exige FM1_CRASH_MAGIC.
+   vec             0x00000001 = CPU EXCEPTION (f[19] == fm1_fatal_stubs+6 -> 1; fm1_vec.S / fm1_irq.h)
+   core            0 (f[23]/cnum & 1 en el bloque RAM; fiable)
+   reset           WATCHDOG: c->reset = fm1_boot.p3_rst leido en el bloque RAM; bit 2 (CR_RST_WDT) puesto.
+                   Es el reset que INICIO esta corrida (la corrida arranco tras un watchdog), NO la causa de
+                   esta excepcion. cr_reset_name() prioriza WDT; no se muestran los otros bits de P3_RST.
+   nested          FULL (sin sufijo PART), sin 2ND, sin SP!, sin SP^, sin /XIP, sin MASCARA.
+                   INISR (bit 0x80) no se imprime en la pagina; no verificable en la foto.
+   count           no se imprime; el ID no cierra limpio con la formula (ver punto 7).
+
+2) PC Y RETS (contra el ELF exacto de v3.6.30)
+   pc crudo       0x0287330C  (la pagina muestra el normalizado y XIP* = CR_PC_FLAG 0x00800000 puesto)
+   pc normalizado 0x0207330C  = isr_timer5 (0x0207330A, tam 0x10 B en el map) + 0x2
+                   .text.isr_timer5, wrapper asm de firmware/hal/fm1_isr.S (build/fm1_isr.o), vector 63 (TIMER5).
+                   instruccion 207330c: 60 04        [--sp] = {r3-r0}
+                   anterior    207330a: e9 04        [--sp] = {psr, rets, reti}
+                   siguiente   207330e: bd ea 54 1a  call -379736 <fm1_timer5_irq : 20167ba>
+                   Es una direccion de instruccion valida, 2-byte alineada, dentro de .text (< _ecode 0x0207332C)
+                   y dentro de PC_LIMIT0 [0x02000120, _etext 0x0208CFB8); NO esta en PC_LIMIT1 RAM.
+                   NO es isr_alnk0: el wrapper ALNK0 empieza en 0x0207331A (wrapper distinto, llama fm1_alnk0_irq).
+                   El llamador del wrapper es el vector 63 (TIMER5); el wrapper llama a fm1_timer5_irq.
+   rets           0x02000388  = lcd_sync (0x02000372, tam 0x28 B) + 0x16
+                   .text.lcd_sync, firmware/src/lcd.c, driver LCD (SPI1 / panel), no ISR ni flash.
+                   instruccion 2000388: c0 ff 80 00 05 00  r0 = 327808 (0x50080)
+                   anterior    2000384: bf ea d4 ff        call -88 <fm1_lcd_wait : 2000330>
+                   siguiente   200038e: 00 ef 80 00        [r0+0] |= 0x80
+                   Es direccion de retorno del call fm1_lcd_wait (fm1_lcd_hw.h) dentro de lcd_sync; el codigo
+                   interrumpido estaba dentro de fm1_lcd_wait llamado por lcd_sync. Dentro de PC_LIMIT0.
+
+3) REGISTROS DE LA EXCEPCION (bloque RAM de fm1_fault_c, fiable)
+   emu            0x00000000  EMU_MSG: bit 3 (sp fuera de [_ustack_lo, _sstack_top]) = 0 -> sin fallo de pila.
+   dbg            0x00001000  DBG_MSG: solo bit 12 = PC limit de core 0 (FM1_DBG_C0). Ni write (13), ni bus
+                             (19..21), ni MMU (7). cr_kind() responde CR_K_PC -> "PC OUT OF RANGE":
+                             fetch de instruccion rechazado / fuera de la ventana de PC del debug unit.
+   sp (f[24])     no impreso; es la base del marco del handler (ssp recargado a _sstack_top).
+   usp (f[22])    0x01C799F8, dentro de [_ustack_lo 0x01C76900, _ustack_top 0x01C7A000] -> pila de tarea.
+   rete/retx      f[17]/f[18]: el bloque RAM los guarda en etm[1]/etm[2], pero el tail FULL los sobrescribe con
+                  FM1_ETM_PC(0..3). No estan en esta captura. El PC de error del debug unit no se lee.
+   Interpretacion: el PC del marco es un PC valido; el debug unit marca PC limit (fetch rechazado). La direccion
+   rechazada exacta no esta en la foto. Que el PC sea isr_timer5+2 (segunda instruccion del wrapper TIMER5) es
+   compatible con la excepcion en la entrada de TIMER5; no prueba por si solo cual fetch fue rechazado.
+
+4) CAMPOS DEL TAIL XIP (presentes porque el registro es FULL)
+   icfg (empaquetado por fm1_dbg_pack; ya no es SFC_CON crudo en FULL)
+                  ENG 0 = TSEL->eng_req % NENGINES = 0 (ENGI_ANALOG); AUD 0 = audio_lost = 0 mitades perdidas;
+                  C1 00 = fm1_core1_fault.count = 0; PK 4E = load_diag.peak = 0x4E = 78 %; sin sufijo ISR ->
+                  felucca_dbg.in_audio = 0 (bit 31 = 0). El byte wdt_con (bits 8..15) no se imprime.
+   stk_used       1240 = bytes usados de la pila de supervisor [_sstack_lo 0x01C7A100, _sstack_top 0x01C7BF80]
+                  (7808 B totales; fm1_top_stack_used() -> fm1_stk_report() -> s_used), medido por el tail.
+   gx             0x00043302 -> GR 2 (GR_LFO), H 100 (graph_ht), L 0 (large_kind), escrito por draw_graph.
+   stage/page     stage: token ausente en la transcripcion (la pagina escribe "CORE <core> <stage>  PAGE <n>");
+                  no se asume. page = 3 -> indice 3 de PAGES = "LFO" (params.c).
+   id             0x43B3B1CF WATCHDOG (ver punto 7).
+
+5) TR (etm[0..3]) — SON TRAZA HARDWARE DEL TAIL, NO ESCANEO DE PILA
+   En FULL, fm1_fault_tail() escribe etm[0..3] = FM1_ETM_PC(0)..FM1_ETM_PC(3); solo escanea la pila de usuario si
+   etm[0] no cae en XIP. Aqui etm[0]=0x0201450E cae en XIP (< _ecode) -> no hubo escaneo; las cuatro palabras son
+   la traza de ramas del debug unit. No llevan el centinela STKT (el tail lo reemplazo).
+   TR0 0201450E = ui_say+0x2C (ui_say 0x020144E2, tam 0x4A B; firmware/src/ui.c)
+        instruccion 201450e: 48 28 r0 = 40; anterior 201450a: call str_cpy; siguiente 2014510: b[r7+82] = r0.
+        Tipo: retorno del call str_cpy en la segunda copia de ui_say (ui.msg+n).
+   TR1 0205EF4E = fm1_main+0x3E1C (fm1_main 0x0205B132, tam 0x46DA B; main.c con ui_draw.c inlined)
+        instruccion 205ef4e: d0 ec 60 07 r0 = [r6+112]; anterior 205ef4a: call draw_graph; siguiente
+        205ef52: if (r0 == 0) goto ...; justo antes 205ef46: call draw_columns.
+        Tipo: retorno del call draw_graph (0x02058FD8, tam 0x1566 B, ui_graph.c) en la ruta de dibujo.
+   TR2 02000736 = cv_begin+0x54 (cv_begin 0x020006E2, tam 0x66 B; firmware/src/gfx.c)
+        instruccion 2000736: d3 05 [r5++=4] = r3; anterior 2000734: goto 4; siguiente 2000738: r2 += -1.
+        Tipo: direccion de instruccion, destino del goto -6 del bucle de llenado de cv_buf; NO es retorno de call.
+   TR3 02000738 = cv_begin+0x56
+        instruccion 2000738: fa 3f r2 += -1; anterior 2000736; siguiente 200073a: if (r2 != 0) goto -6.
+        Tipo: instruccion consecutiva de TR2 en el mismo bucle de cv_begin; NO es retorno de call.
+   Todas en .text (< _ecode) y dentro de PC_LIMIT0; ninguna en RAM.
+   Secuencia probable (sin inventar llamadas): dibujo de una pagina (LFO por PAGE 3 / GR 2) pasa por cv_begin
+   (llenado de canvas), draw_columns/draw_graph, retorna de draw_graph a fm1_main, y ui_say ejecuta str_cpy para
+   un mensaje; el codigo interrumpido estaba en lcd_sync -> fm1_lcd_wait. El orden temporal exacto de etm[0..3]
+   no esta documentado en el firmware (la pagina los muestra en el orden del registro).
+
+6) INTEGRIDAD
+   FULL: si (sin sufijo PART, sin 2ND, sin SP!/SP^). El tail XIP termino y FULL es el ultimo store antes de
+   log_add/fm1_fault. Por tanto icfg, etm, stk_used, gx, page y stage (los del tail) son de este incidente.
+   Sin /XIP: FM1_CR_INFLASH no esta en nested; no habia una ventana de flash abierta en el momento del tail.
+   Sin MASCARA: cr_family() no devolvio CR_FAM_MASK (para un fault con vector devuelve CR_FAM_UNKNOWN); la pagina
+   no afirma que las interrupciones estuvieran enmascaradas en el instante exacto.
+   El bloque RAM escribio pc, rets, emu, dbg, sp, usp, psr, core, vec, magic, count, reset y el SFC_CON crudo.
+   En FULL el tail reemplaza icfg por fm1_dbg_pack y etm por ETM; no quedan restos del registro anterior en los
+   campos mostrados. count no se imprime; el ID no permite recuperarlo con certeza (punto 7).
+
+7) ID (no es direccion)
+   cr_incident = (count << 24) ^ ((pc >> 2) * 2654435761) ^ (uptime_ms & 0xFFFF), con c->pc crudo.
+   Con ID 43B3B1CF y pc crudo 0x0287330C: residuo 0x02380C1C -> bits16..23 = 0x38 != 0 (deben ser 0).
+   Con pc normalizado 0x0207330C: residuo 0x48D80C1C -> bits16..23 = 0xD8 != 0.
+   Conclusion: la transcripcion de ID o PC no cierra con la formula; no se corrige en silencio. Los 16 bits
+   bajos dan uptime&0xFFFF = 0x0C1C = 3100 ms en ambos; con PC crudo, count&0xFF = 0x02. Si el ID real fuese
+   0x438BB1CF (trasposicion 8B<->B3 en la transcripcion) la formula cerraria con count&0xFF=2, uptime&0xFFFF=3100;
+   es HIPOTESIS, no un dato. Falta la lectura cruda por 0x14 para resolverlo.

@@ -1,0 +1,37 @@
+# disasm_tr0_0201450e_ui_say.txt
+# TR0 0x0201450E = ui_say+0x2C (ui_say 0x020144E2, tam 0x4a B): retorno de call str_cpy en 0x0201450A.
+# source: felucca.dis of tag v3.6.30 (commit db36e455), firmware 8a0b4bfb, artifact ac791n-8a0b4bfb (run 52987442898)
+# ELF SHA-256 60efe6bcb930bebb32ba1e64e082c4345772c30bc177c6b777beeb7d2e4012a9
+
+ui_say:
+ 20144e2:    77 04             	[--sp] = {rets, r7-r4}
+ 20144e4:    15 16             	r5 = r1
+ 20144e6:    06 16             	r6 = r0
+ 20144e8:    c7 ff 30 f4 c0 01 	r7 = 29422640 <ui : 1c0f430 >
+ 20144ee:    04 e1 8c 70       	r4 = r7 + 140
+ 20144f2:    42 38             	r2 = 24
+ 20144f4:    40 16             	r0 = r4
+ 20144f6:    61 16             	r1 = r6
+ 20144f8:    bf ea ff fe       	call -514 <str_cpy : 20142fa >
+ 20144fc:    bf ea 0d ff       	call -486 <str_len : 201431a >
+ 2014500:    01 1d             	r1 = r0 + r4
+ 2014502:    a2 e0 18 00       	r2 = 0x18 - r0
+ 2014506:    10 16             	r0 = r1
+ 2014508:    51 16             	r1 = r5
+ 201450a:    bf ea f6 fe       	call -532 <str_cpy : 20142fa >
+ 201450e:    48 28             	r0 = 40
+ 2014510:    52 ee 72 05       	b[r7+82] = r0
+ 2014514:    40 20             	r0 = 0
+ 2014516:    52 ee 74 0a       	b[r7+164] = r0
+ 201451a:    68 40             	r0 = b[r6+0] (u)
+ 201451c:    41 22             	r1 = 2
+ 201451e:    b0 e8 01 00       	if (r0 != 1) {
+ 2014522:    41 21             		r1 = 1
+                               	}
+ 2014524:    40 16             	r0 = r4
+ 2014526:    37 04             	{rets, r7-r4} = [sp++]
+ 2014528:    ff ea b3 ff       	goto -154 <ann_say : 2014492 >
+
+
+ui_message:
+ 201452c:    c1 ff e7 0e 08 02 	r1 = 34082535 <cv_rect_a.SH+0x1 : 2080ee6 >

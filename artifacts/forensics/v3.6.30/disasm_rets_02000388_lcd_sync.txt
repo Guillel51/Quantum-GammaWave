@@ -1,0 +1,44 @@
+# disasm_rets_02000388_lcd_sync.txt
+# RETS 0x02000388 = lcd_sync+0x16 (lcd_sync 0x02000372, tam 0x28 B): retorno de call fm1_lcd_wait en 0x02000384. Ventana: fm1_lcd_wait completa (0x02000330..0x02000372) y lcd_sync completa.
+# source: felucca.dis of tag v3.6.30 (commit db36e455), firmware 8a0b4bfb, artifact ac791n-8a0b4bfb (run 52987442898)
+# ELF SHA-256 60efe6bcb930bebb32ba1e64e082c4345772c30bc177c6b777beeb7d2e4012a9
+
+fm1_lcd_wait:
+ 2000330:    74 04             	[--sp] = {rets, r4}
+ 2000332:    c0 ff 80 84 c0 01 	r0 = 29394048 <cv_fl_n : 1c08480 >
+ 2000338:    d1 ec 04 16       	r1 = [r0+356]
+ 200033c:    42 20             	r2 = 0
+ 200033e:    d1 ec 05 26       	[r0+356] = r2
+ 2000342:    e1 e1 a0 10       	r1 = r1 * 0xA0
+ 2000346:    03 e1 c8 10       	r3 = r1 + 200
+ 200034a:    c1 ff 00 1d 01 00 	r1 = 72960 <firmware/src/felucca.c+0x11D00 : 11d00 >
+ 2000350:    04 85             	goto 10 <fm1_lcd_wait+0x2C : 200035c >
+ 2000352:    14 60             	r4 = [r1+0] 
+ 2000354:    cc 17             	r4 = r4.l (s)
+ 2000356:    84 fd 03 00       	ifs (r4 < 0) goto 6 <fm1_lcd_wait+0x30 : 2000360 >
+ 200035a:    c2 21             	r2 += 1
+ 200035c:    83 e9 f9 21       	if (r2 < r3) goto -14 <fm1_lcd_wait+0x22 : 2000352 >
+ 2000360:    13 e8 00 42       	if (r3 == r2) {
+ 2000364:    00 e1 68 01       		r0 = r0 + 360
+ 2000368:    c0 eb 01 00       		[r0+0] += 1
+                               	}
+ 200036c:    00 ef 80 1c       	[r1+0] |= 0x4000
+ 2000370:    54 04             	{pc, r4} = [sp++]
+
+
+lcd_sync:
+ 2000372:    75 04             	[--sp] = {rets, r5, r4}
+ 2000374:    44 e0 60 01       	r4 = 352 <firmware/src/felucca.c+0x160 : 160 >
+ 2000378:    c5 ff 80 84 c0 01 	r5 = 29394048 <cv_fl_n : 1c08480 >
+ 200037e:    d8 ee 50 04       	r0 = b[r5+r4] (u)
+ 2000382:    00 4a             	if (r0 == 0) goto 20 <lcd_sync+0x26 : 2000398 >
+ 2000384:    bf ea d4 ff       	call -88 <fm1_lcd_wait : 2000330 >
+ 2000388:    c0 ff 80 00 05 00 	r0 = 327808 <firmware/src/felucca.c+0x50080 : 50080 >
+ 200038e:    00 ef 80 00       	[r0+0] |= 0x80
+ 2000392:    40 20             	r0 = 0
+ 2000394:    d8 ee 51 04       	b[r5+r4] = r0
+ 2000398:    55 04             	{pc, r5, r4} = [sp++]
+
+
+lcd_cmd:
+ 200039a:    75 04             	[--sp] = {rets, r5, r4}

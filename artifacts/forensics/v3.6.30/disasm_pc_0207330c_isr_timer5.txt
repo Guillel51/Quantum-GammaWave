@@ -1,0 +1,35 @@
+# disasm_pc_0207330c_isr_timer5.txt
+# PC normalizado 0x0207330C = isr_timer5+0x2 (isr_timer5 0x0207330A, tam 0x10 B, wrapper fm1_isr.S). Ventana: cola de la funcion anterior, isr_timer5 completa e isr_alnk0 completa (0x0207331A..0x0207332C): ALNK0 NO empieza en 0x0207330C; empieza en 0x0207331A.
+# source: felucca.dis of tag v3.6.30 (commit db36e455), firmware 8a0b4bfb, artifact ac791n-8a0b4bfb (run 52987442898)
+# ELF SHA-256 60efe6bcb930bebb32ba1e64e082c4345772c30bc177c6b777beeb7d2e4012a9
+
+ 20732f8:    e0 e1 fa 0f       	r0 = r0 * 0x1F4
+ 20732fc:    60 e0 00 1c       	r1 = 0x8000
+ 2073300:    f4 e1 01 01       	r0 = r0 / r1 (s)
+ 2073304:    00 e1 f4 01       	r0 = r0 + 500
+ 2073308:    00 04             	pc = [sp++]
+
+
+isr_timer5:
+ 207330a:    e9 04             	[--sp] = {psr, rets, reti}
+ 207330c:    60 04             	[--sp] = {r3-r0}
+ 207330e:    bd ea 54 1a       	call -379736 <fm1_timer5_irq : 20167ba >
+ 2073312:    40 04             	{r3-r0} = [sp++]
+ 2073314:    a9 04             	{psr, rets, reti} = [sp++]
+ 2073316:    20 00             	csync
+ 2073318:    81 00             	rti
+
+
+isr_alnk0:
+ 207331a:    e9 04             	[--sp] = {psr, rets, reti}
+ 207331c:    60 04             	[--sp] = {r3-r0}
+ 207331e:    bd ea 54 06       	call -389976 <fm1_alnk0_irq : 2013fca >
+ 2073322:    40 04             	{r3-r0} = [sp++]
+ 2073324:    a9 04             	{psr, rets, reti} = [sp++]
+ 2073326:    20 00             	csync
+ 2073328:    81 00             	rti
+ 207332a:    00 00             	nop
+
+
+_ecode:
+ 207332c:    00 00             	nop

@@ -1,0 +1,34 @@
+# COPIA NORMALIZADA — la misma captura, contra el contrato real de la pagina de crash de v3.6.30
+# (firmware/src/ui_dxb_crash.c crash_page/crash_page2, firmware/src/crash_info.h, firmware/hal/fm1_irq.h).
+# Es una lectura, NO sustituye a transcript_raw.txt. Cada diferencia lleva su porque.
+# Clase de evidencia: [SRC v3.6.30] = codigo de captura/pagina identico en 8a0b4bfb y HEAD salvo FELUCCA_VERSION.
+
+--- PANTALLA 1 (pagina 1, crash_page) ---
+CRASH v3.6.30
+CAUSE PC OUT OF RANGE
+VEC 00000001 CPU EXCEPTION
+CORE 0 <stage ausente en la transcripcion>  PAGE 3   # la pagina dibuja "CORE <core> <stage>  PAGE <pagina>"; el token de stage no aparece en la transcripcion cruda. No se inventa. PAGE 3 = indice 3 de PAGES = "LFO" (params.c).
+PC 0207330C XIP*                  # cr_pc_norm(pc) = 0x0207330C; XIP* = cr_pc_flagged(pc): el crudo lleva CR_PC_FLAG (0x00800000) -> 0x0287330C.
+RETS 02000388
+SP 01C799F8                       # c->usp (pila interrumpida), dentro de [_ustack_lo 0x01C76900, _ustack_top 0x01C7A000]; sin sufijo MASCARA/CHIP DETENIDO.
+ID 43B3B1CF WATCHDOG             # sin sufijo /XIP. WATCHDOG = c->reset (P3_RST) con bit 2 puesto: reset que INICIO la corrida, no la causa de esta excepcion.
+STK 1240 ENG 0 AUD 0
+GR 2 H 100 L 0
+EMU 00000000 DBG 00001000
+C1 00 PK 4E                       # sin sufijo ISR (in_audio=0); sin PART/2ND -> registro FULL (el tail XIP escribio y cerro con FULL).
+
+--- PANTALLA 2 (pagina 2, crash_page2) ---
+TR 0201450E
+TR 0205EF4E
+TR 02000736
+TR 02000738
+
+--- DIFERENCIAS Y SU EXPLICACION ---
+1. "CORE 0 PAGE 3": falta el token de stage entre el core y PAGE. La transcripcion cruda se conserva; no se asume DRAW aunque la traza y RETS caigan en dibujo/LCD.
+2. "PC 0207330C XIP*": el crudo es 0x0287330C (bit 23, CR_PC_FLAG). cr_pc_norm lo quita: 0x0207330C = isr_timer5+0x2. El registro guarda el crudo; la pagina muestra el normalizado y la estrella.
+3. "ID 43B3B1CF WATCHDOG": el nombre es cr_reset_name(c->reset), con prioridad WDT; c->reset es fm1_boot.p3_rst leido en el bloque RAM, o sea el reset que inicio esta corrida. No demuestra que el incidente fuese watchdog: CAUSE y VEC son de la excepcion de CPU.
+4. "ID ..." no lleva "/XIP": c->nested & FM1_CR_INFLASH == 0 en el registro que dibujo la pagina.
+5. "SP 01C799F8" no lleva MASCARA ni CHIP DETENIDO: cr_family() no devolvio CR_FAM_MASK/CR_FAM_CHIP (para un fallo con vector devuelve CR_FAM_UNKNOWN). No prueba por si solo que las interrupciones no estuvieran enmascaradas en el instante exacto.
+6. "C1 00 PK 4E" no lleva ISR: cr_ic_in(c->icfg) == 0 (bit 31 de fm1_dbg_pack: felucca_dbg.in_audio == 0 al correr el tail).
+7. Sin "PART", "2ND", "SP!" ni "SP^": la pagina cerro con FULL y sin marcas de segundo fallo/pila. Los campos del tail (icfg, stk_used, gx, stage, page, etm) son de este incidente.
+8. La fila C1/PK/STK/GR y los TR salen del registro tal cual; no se normaliza el ID ni se corrige la transcripcion aunque la inversion de cr_incident no cierre (ver decode.txt y docs/P0_V3630_FORENSICS.md).

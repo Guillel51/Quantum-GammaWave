@@ -57,6 +57,231 @@ def norm_pc(w):
     return w, ""
 
 
+def parse_capture(path):
+    """Parse the two crash pages of a literal transcript into the raw fields the page printed.
+
+    Nothing is normalized here: the words and suffixes are kept as transcribed, and a missing token
+    (the stage of `CORE 0 PAGE 3`) stays missing.
+    """
+    c = {"path": path, "raw_lines": [], "tr": [], "pc_suffix": "", "sp_suffix": "", "id_suffix": "",
+         "cpk_suffix": "", "stage": None, "core": None, "page": None, "version": None}
+    try:
+        lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError as e:
+        raise SystemExit("%s: %s" % (path, e))
+    c["raw_lines"] = lines
+    for ln in lines:
+        s = ln.strip()
+        if not s:
+            continue
+        m = re.match(r"^CRASH\s+(\S+)", s)
+        if m:
+            c["version"] = m.group(1); continue
+        m = re.match(r"^CAUSE\s+(.+)$", s)
+        if m:
+            c["cause"] = m.group(1).strip(); continue
+        m = re.match(r"^VEC\s+([0-9A-Fa-f]+)\s*(.*)$", s)
+        if m:
+            c["vec"] = int(m.group(1), 16); c["vec_text"] = m.group(2).strip(); continue
+        m = re.match(r"^CORE\s+(\d+)\s+(.*?)\s*PAGE\s+(\S+)\s*$", s)
+        if m:
+            c["core"] = int(m.group(1)); c["stage"] = m.group(2).strip() or None
+            c["page"] = m.group(3); continue
+        m = re.match(r"^PC\s+([0-9A-Fa-f]+)\s*(.*)$", s)
+        if m:
+            c["pc_shown"] = int(m.group(1), 16); c["pc_suffix"] = m.group(2).strip(); continue
+        m = re.match(r"^RETS\s+([0-9A-Fa-f]+)", s)
+        if m:
+            c["rets"] = int(m.group(1), 16); continue
+        m = re.match(r"^SP\s+([0-9A-Fa-f]+)\s*(.*)$", s)
+        if m:
+            c["usp"] = int(m.group(1), 16); c["sp_suffix"] = m.group(2).strip(); continue
+        m = re.match(r"^ID\s+([0-9A-Fa-f]+)\s*(.*)$", s)
+        if m:
+            c["incident"] = int(m.group(1), 16); c["id_suffix"] = m.group(2).strip(); continue
+        m = re.match(r"^STK\s+(\d+)\s+ENG\s+(\S+)\s+AUD\s+(\d+)", s)
+        if m:
+            c["stk"] = int(m.group(1)); c["eng"] = m.group(2); c["aud"] = int(m.group(3)); continue
+        m = re.match(r"^GR\s+(\S+)\s+H\s+(\d+)\s+L\s+(\d+)", s)
+        if m:
+            c["gr"] = m.group(1); c["gr_h"] = int(m.group(2)); c["gr_l"] = int(m.group(3)); continue
+        m = re.match(r"^EMU\s+([0-9A-Fa-f]+)\s+DBG\s+([0-9A-Fa-f]+)", s)
+        if m:
+            c["emu"] = int(m.group(1), 16); c["dbg"] = int(m.group(2), 16); continue
+        m = re.match(r"^C1\s+([0-9A-Fa-f]+)\s+PK\s+([0-9A-Fa-f]+)\s*(.*)$", s)
+        if m:
+            c["c1"] = int(m.group(1), 16); c["pk"] = int(m.group(2), 16)
+            c["cpk_suffix"] = m.group(3).strip(); continue
+        m = re.match(r"^TR\s+([0-9A-Fa-f]+)", s)
+        if m:
+            c["tr"].append(int(m.group(1), 16)); continue
+    for k in ("cause", "vec", "core", "page", "pc_shown", "rets", "usp", "incident", "stk", "emu", "dbg", "c1", "pk"):
+        if k not in c:
+            raise SystemExit("%s: missing field %s in the capture" % (path, k))
+    return c
+
+
+def map_limits(mapfile):
+    """Linker values the guard and capture contract name, from the exact map."""
+    out = {}
+    if not mapfile or not os.path.exists(mapfile):
+        return out
+    txt = open(mapfile, errors="replace").read()
+    for name in ("_ecode", "_etext", "_rt_start", "_hot_end", "_ustack_lo", "_ustack_top", "_sstack_lo", "_sstack_top"):
+        m = re.search(r"0x([0-9a-fA-F]+)\s+" + re.escape(name) + r"\s*=", txt)
+        if m:
+            out[name] = int(m.group(1), 16)
+    return out
+
+
+def dis_insns(dis):
+    """The instruction lines of the exact listing, in address order."""
+    if not dis or not os.path.exists(dis):
+        return []
+    pat = re.compile(r"^\s*([0-9a-fA-F]+):")
+    out = []
+    for ln in open(dis, errors="replace"):
+        m = pat.match(ln)
+        if m:
+            out.append((int(m.group(1), 16), ln.rstrip()))
+    return out
+
+
+def insn_at(insns, addr):
+    for i, (a, ln) in enumerate(insns):
+        if a == addr:
+            return {"addr": a, "line": ln,
+                    "prev": insns[i - 1][1] if i else "", "next": insns[i + 1][1] if i + 1 < len(insns) else ""}
+    return None
+
+
+def call_in_line(line):
+    m = re.search(r"\bcall\s+[^<]*<([^:>]+)\s*:\s*([0-9a-fA-F]+)", line or "")
+    if m:
+        return m.group(1).strip(), int(m.group(2), 16)
+    return None
+
+
+def sym_at(addr, syms):
+    r = resolve(addr, syms)
+    return ("%s+0x%X" % (r[0], r[1])) if r else "???"
+
+
+def capture_report(c, syms, dis, mapfile):
+    """Decode the literal capture and resolve every address against one exact ELF/MAP/DIS."""
+    insns = dis_insns(dis)
+    lim = map_limits(mapfile)
+    xip_lo = 0x02000120
+    etext = lim.get("_etext")
+    ecode = lim.get("_ecode")
+    rt_lo, hot_hi = lim.get("_rt_start"), lim.get("_hot_end")
+    print("CAPTURE %s: firmware %s" % (os.path.basename(c["path"]), c.get("version") or "?"))
+    print("  ELF %s" % ("?" if not syms else "%d symbols" % len(syms)))
+    print("  CAUSE %s  (cr_kind: dbg & 0x%08X -> PC limit core 0)" % (c.get("cause"), c["dbg"]))
+    print("  VEC   %08X %s" % (c["vec"], c.get("vec_text", "")))
+    print("  CORE  %s  STAGE %s  PAGE %s" % (c["core"], c.get("stage") or "(token ausente en la transcripcion)", c["page"]))
+    print("  SP(usp) %08X  %s" % (c["usp"], c["sp_suffix"] or "(sin sufijo)"))
+    if lim:
+        ulo, uhi = lim.get("_ustack_lo"), lim.get("_ustack_top")
+        slo, shi = lim.get("_sstack_lo"), lim.get("_sstack_top")
+        print("  ventanas: usp en [_ustack_lo 0x%08X, _ustack_top 0x%08X] = %s; sstack [0x%08X, 0x%08X]"
+              % (ulo, uhi, "si" if ulo <= c["usp"] <= uhi else "NO", slo, shi))
+    print("  marcas/estado: FULL=%s PART=%s 2ND=%s SP!=%s SP^=%s XIP=%s MASCARA=%s ISR=%s"
+          % ("no" if "PART" in (c.get("id_suffix", "") + " " + c.get("cpk_suffix", "") + " " + c.get("sp_suffix", "")) else "si (sin sufijo PART)",
+             "si" if "PART" in (c.get("id_suffix", "") + " " + c.get("cpk_suffix", "") + " " + c.get("sp_suffix", "")) else "no",
+             "si" if "2ND" in (c.get("id_suffix", "") + " " + c.get("cpk_suffix", "") + " " + c.get("sp_suffix", "")) else "no",
+             "si" if "SP!" in (c.get("sp_suffix", "") + " " + c.get("cpk_suffix", "")) else "no",
+             "si" if "SP^" in (c.get("sp_suffix", "") + " " + c.get("cpk_suffix", "")) else "no",
+             "si" if "XIP" in c.get("id_suffix", "") else "no",
+             "si" if "MASCARA" in c.get("sp_suffix", "") else "no",
+             "si" if "ISR" in c.get("cpk_suffix", "") else "no"))
+    # DBG / EMU bit tables (firmware/src/crash_info.h fm1_irq.h fm1_guard.h)
+    dbg_bits = []
+    for bit, name in ((7, "MMU c0"), (12, "PC limit c0"), (13, "write limit c0"),
+                      (19, "bus c0 bit19"), (20, "bus c0 bit20"), (21, "bus c0 bit21")):
+        if c["dbg"] & (1 << bit):
+            dbg_bits.append("bit%d=%s" % (bit, name))
+    print("  EMU %08X: bit3 (stack limit) = %d%s" % (c["emu"], (c["emu"] >> 3) & 1,
+          "" if not (c["emu"] & 8) else " -> el sp interrumpido salio de la ventana"))
+    print("  DBG %08X: %s%s" % (c["dbg"], ", ".join(dbg_bits) or "ningun bit conocido",
+          " -> fetch rechazado / limite de PC de core 0" if c["dbg"] & (1 << 12) else ""))
+    # PC raw/normalized
+    pc_shown = c["pc_shown"]
+    flagged = "XIP*" in c.get("pc_suffix", "")
+    pc_raw = pc_shown | CR_PC_FLAG if flagged else pc_shown
+    pc_norm = pc_shown
+    print("\nPC  visible 0x%08X %s; crudo inferido 0x%08X%s" % (pc_shown, c.get("pc_suffix", ""), pc_raw,
+          " (CR_PC_FLAG 0x00800000 puesto; cr_pc_norm lo quita)" if flagged else ""))
+    xr = sym_at(pc_raw, syms)
+    xn = sym_at(pc_norm, syms)
+    print("  simbolo: crudo=%s; normalizado=%s" % (xr, xn))
+    ia = insn_at(insns, pc_norm)
+    if ia:
+        print("  instruccion: %s" % ia["line"].strip())
+        print("  anterior:    %s" % ia["prev"].strip())
+        print("  siguiente:   %s" % ia["next"].strip())
+    if etext:
+        print("  ventana PC_LIMIT0 [0x%08X, 0x%08X) = %s; .text < _ecode 0x%08X = %s; PC_LIMIT1 RAM = %s"
+              % (xip_lo, etext, "si" if xip_lo <= pc_norm < etext else "NO", ecode or 0,
+                 "si" if ecode and pc_norm < ecode else "no",
+                 "si" if rt_lo is not None and hot_hi is not None and rt_lo <= pc_raw < hot_hi else "no"))
+    # RETS
+    rets = c["rets"]
+    print("\nRETS 0x%08X = %s" % (rets, sym_at(rets, syms)))
+    if etext:
+        print("  ventana PC_LIMIT0 = %s; .text < _ecode = %s; PC_LIMIT1 RAM = %s"
+              % ("si" if xip_lo <= rets < etext else "NO", "si" if ecode and rets < ecode else "no",
+                 "si" if rt_lo is not None and hot_hi is not None and rt_lo <= rets < hot_hi else "no"))
+    ia = insn_at(insns, rets)
+    if ia:
+        print("  instruccion: %s" % ia["line"].strip())
+        print("  anterior:    %s" % ia["prev"].strip())
+        print("  siguiente:   %s" % ia["next"].strip())
+        cal = call_in_line(ia["prev"])
+        if cal:
+            print("  tipo: direccion de retorno de call %s (0x%08X) en %s; llamador %s, llamado %s"
+                  % (cal[0], cal[1], sym_at(rets - 1, syms).split("+")[0], sym_at(rets - 1, syms).split("+")[0], cal[0]))
+    # TR words
+    print("\nTR (etm[0..3], orden de la pagina):")
+    for i, w in enumerate(c["tr"]):
+        print("  TR%d 0x%08X = %s" % (i, w, sym_at(w, syms)))
+        if etext:
+            print("    ventana PC_LIMIT0 = %s; .text < _ecode = %s; PC_LIMIT1 RAM = %s"
+                  % ("si" if xip_lo <= w < etext else "NO", "si" if ecode and w < ecode else "no",
+                     "si" if rt_lo is not None and hot_hi is not None and rt_lo <= w < hot_hi else "no"))
+        ia = insn_at(insns, w)
+        if ia:
+            print("    instruccion: %s" % ia["line"].strip())
+            print("    anterior:    %s" % ia["prev"].strip())
+            print("    siguiente:   %s" % ia["next"].strip())
+            cal = call_in_line(ia["prev"])
+            if cal:
+                print("    tipo: retorno de call %s (0x%08X)" % (cal[0], cal[1]))
+            else:
+                print("    tipo: direccion de instruccion (no es retorno de call)")
+    # packed diagnostics / page fields
+    print("\nSTK %d (bytes usados de pila de supervisor, fm1_top_stack_used)  ENG %s  AUD %d%s"
+          % (c["stk"], c.get("eng"), c["aud"], "" if c["aud"] == 0 else " mitades de audio perdidas"))
+    print("GR %s H %d L %d%s" % (c["gr"], c["gr_h"], c["gr_l"], " (GR 2 = GR_LFO)" if c["gr"] == "2" else ""))
+    print("PAGE %s%s" % (c["page"], " (indice 3 de PAGES = LFO)" if c["page"] == "3" else ""))
+    print("C1 %02X (faults core 1 = %d)  PK %02X (%d%%)  ISR=%d"
+          % (c["c1"], c["c1"], c["pk"], c["pk"], 1 if "ISR" in c.get("cpk_suffix", "") else 0))
+    print("ID %08X %s -> reset causa WDT=%d; es el reset que INICIO esta corrida, no la causa de la excepcion"
+          % (c["incident"], c.get("id_suffix", ""), 1 if "WATCHDOG" in c.get("id_suffix", "") else 0))
+    # ID inversion (cr_incident): count<<24 ^ ((pc>>2)*2654435761) ^ (uptime&0xffff)
+    k = 2654435761
+    print("  ID inversion (cr_incident):")
+    for label, pc in (("crudo", pc_raw), ("normalizado", pc_norm)):
+        x = (c["incident"] ^ (((pc >> 2) * k) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        print("    pc %-12s 0x%08X: residuo 0x%08X  bits16..23=0x%02X (deben ser 0)  count&0xFF=0x%02X  uptime&0xFFFF=0x%04X (%d ms)"
+              % (label, pc, x, (x >> 16) & 0xFF, (x >> 24) & 0xFF, x & 0xFFFF, x & 0xFFFF))
+    x = (c["incident"] ^ (((pc_raw >> 2) * k) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    if (x >> 16) & 0xFF:
+        print("    ID inconsistente con la formula y el PC crudo: bits16..23 != 0; no se corrige la transcripcion.")
+    print("  Nota TR: TR0/TR1 coinciden con retornos de call; TR2/TR3 son dos instrucciones consecutivas del bucle de cv_begin.")
+    return 0
+
+
 def pv_line(pv):
     """the page's `PV <count decimal> <pc hex>` pair: previous incident, not this record's."""
     m = re.match(r"^\s*(\d+)\s+([0-9A-Fa-f]{1,8})\s*$", pv)
@@ -169,6 +394,7 @@ def aud_verdict(etm):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--capture", help="literal crash-page transcript to decode and symbolize (e.g. artifacts/forensics/v3.6.30/transcript_raw.txt)")
     ap.add_argument("--record", help="JSON from tools/fm1_crash.py")
     ap.add_argument("--words", help="comma separated TR words, e.g. 0202C470,020757BB")
     ap.add_argument("--pv", help="the PV text as the page shows it, e.g. '9 02005B70'")
@@ -178,6 +404,19 @@ def main():
     ap.add_argument("--nm", default="")
     ap.add_argument("--context", type=int, default=3)
     a = ap.parse_args()
+
+    if a.capture:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        art = os.path.join(root, "artifacts", "forensics", "v3.6.30")
+        if a.elf == "firmware/build/felucca.elf" and not os.path.exists(a.elf):
+            a.elf = os.path.join(art, "felucca.elf")
+        if a.map == "firmware/build/felucca.map" and not os.path.exists(a.map):
+            a.map = os.path.join(art, "felucca.map")
+        if a.dis == "firmware/build/felucca.dis" and not os.path.exists(a.dis):
+            a.dis = os.path.join(art, "felucca.dis")
+        if not os.path.exists(a.elf):
+            raise SystemExit("%s: ELF not found; pass --elf with the exact v3.6.30 ELF" % a.elf)
+        return capture_report(parse_capture(a.capture), load_symbols(a.elf, a.nm, a.map), a.dis, a.map)
 
     rec, words, pv = None, [], a.pv
     if a.record:
