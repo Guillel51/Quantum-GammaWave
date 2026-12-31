@@ -1813,14 +1813,10 @@ static __attribute__((noinline)) void graph_fx(const track_t *t, uint16_t c)
          * as a rule struck through it. At 61 it keeps six rows above the rim and sits inside the ramp's body. */
         cv_text_on(cx + 3, 56, &AF_S, i == 0 ? DIST_TYPES[(uint32_t)t->p[P_DTYPE] % 6u] : "SEND",
                    i == 0 ? T_ACCENT : T_MID, ux_ground_at(51, 73, 10, 45));
-        if (lvl >= 32700)                             /* (3.6) this bus is at full scale: it clips now */
-            cv_rect(cx + 47, 6, 3, 3, T_ACCENT);
-        else if (lvl > 64)                            /* (3.6) this bus is producing sound now: its own
-                                                       * return, not the track's envelope (which lit all
-                                                       * four cards together whatever was running) */
-            cv_rect(cx + 47, 6, 3, 3, T_THEME);
-        else
-            cv_rect(cx + 47, 6, 3, 3, T_LINE);
+        /* (FASE 4/16) ONE LAMP, THREE READINGS: accent at clip, theme while the bus carries signal (its
+         * own return, not the track envelope), mid when the effect is enabled but silent (val > 0),
+         * line when it is bypassed (val == 0). Same existing lvl and val, one cv_rect instead of three. */
+        cv_rect(cx + 47, 6, 3, 3, lvl >= 32700 ? T_ACCENT : lvl > 64 ? T_THEME : val ? T_MID : T_LINE);
 
         /* (3.6) The meter is an instrument, not a decoration. fx.c measures each bus's peak once a
          * block (fx_vu) while the UI redraws at ~30 fps: drawing that raw peak made the bar jump with
@@ -5651,9 +5647,12 @@ static __attribute__((noinline)) void draw_tracks(void)
  * - 6-track mini VU activity meter across top reticle.
  * - Orbital phase space trajectory x(t) vs x(t - tau).
  * - High-contrast, crystal-clear bottom telemetry & exit hint [HOME] EXIT. */
-static int16_t scope_snap[SCOPE_N] __attribute__((section(".lowbuf")));   /* the scope's frozen trace: drawn in the
-                                                                         main loop, 1 KiB of .bss the audio side
-                                                                         never reads */
+/* (FASE 4/16 POOL/LOWBUF) THE SCOPE SNAPSHOT IS ONE FRAME'S LOCAL COPY. Both scope draws fill every entry
+ * from scope_buf before reading it (graph_home_viz, graph_scope), and neither calls any main_scratch user
+ * (GEN/SEQ tools, project drop, editor backup) while it runs. It shares main_scratch (ui.c: 1 368 B pool,
+ * main loop only) instead of a 512 B .lowbuf array: 512 B fewer in LOWBUF, no byte added to the pool. */
+#define scope_snap ((int16_t *)(void *)main_scratch)
+_Static_assert(sizeof main_scratch >= SCOPE_N * sizeof(int16_t), "main_scratch holds the scope snapshot");
 
 /* (FASE EXTRA) HOW DARK THE SCOPE'S WELL IS. The wells used to be opaque plates of T_SURF, which is why the
  * visualizer's field, its dust, its band and its two worlds could not be seen behind the trace. They are a
