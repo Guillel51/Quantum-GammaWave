@@ -336,10 +336,10 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
     uint32_t i;
     if (!d)
         return ICON_NONE;
-    if (d->fmt == F_ENUM && d->names && v >= d->min && v <= d->max &&
-        (str_eq(d->label, "WAVE") || str_eq(d->label, "WAVE2")))
+    if (d->fmt == F_ENUM && d->names != PN_NONE && v >= d->min && v <= d->max &&
+        (str_eq(param_label(d), "WAVE") || str_eq(param_label(d), "WAVE2")))
         for (i = 0; i < sizeof(WAVE_ICON) / sizeof(WAVE_ICON[0]); i++)
-            if (str_eq(d->names[v], WAVE_ICON[i].label))
+            if (str_eq(param_names(d)[v], WAVE_ICON[i].label))
                 return WAVE_ICON[i].icon;
     if (d == &TP[P_LWAVE])
         return ICON_LFO_WAVE;                 /* "WAVE" is also the oscillator wave */
@@ -349,7 +349,7 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
                                                * own its RATE and gave the page an arp's glyph */
     if (d == &TP[P_ARATE] || d == &GP[G_SLRATE] || d == &AP_BEAT)
         return ICON_DIVISION;                 /* arp / SLICER / AUTO PAN on the tempo: a note division, not Hz */
-    if (d->names == N_NOISE_MODE)
+    if (d->names == PN_N_NOISE_MODE)
         return ICON_NOISE;                    /* NOISE's MODE is the source; its CLK the register clock */
     if (d == &NOISE_CLK)
         return ICON_RATE;
@@ -366,7 +366,7 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
 
     if (d == &GP[G_MWIDTH])
         return ICON_X_MWIDE;
-    return icon_for_label(d->label);
+    return icon_for_label(param_label(d));
 }
 
 /* the spark steps a card's glyph is allowed this frame (FASE 8): 0 on a page that edits no bus, or while the bus

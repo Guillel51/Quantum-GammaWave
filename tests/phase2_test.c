@@ -107,7 +107,7 @@ static void audit(void)
             uint32_t id = s < 2 ? P_XID[s] : P_MORPH;
             int nv = s < 2 ? 0 : 127;               /* inverted amount / direct amount */
             v = go(e, preset_for(e), s == 0 ? nv : 127, s == 1 ? nv : 127, s == 2 ? nv : 0, 127, 127, 127, 90);
-            snprintf(nm, sizeof nm, "%s %s moves the sound", en->name, track_desc(&trk[0], id)->label);
+            snprintf(nm, sizeof nm, "%s %s moves the sound", en->name, param_label(track_desc(&trk[0], id)));
             check(nm, v != base);
         }
     }
@@ -162,7 +162,7 @@ static void pages(void)
                     break;
                 }
             if (s < (int)en->ch_n) {
-                check("CHARACTER slot has a descriptor", d && d->label[0]);
+                check("CHARACTER slot has a descriptor", d && param_label(d)[0]);
                 check("CHARACTER slot points at its value", vp == &t->p[s < 2 ? P_XID[s] : P_MORPH]);
                 check("CHARACTER slot is neutral (127 inverted, 0 direct)", d && d->def == (s < 2 ? 127 : 0));
             } else {
@@ -178,13 +178,13 @@ static void pages(void)
             for (s = 1; s <= 2; s++) {
                 int16_t *vp = 0;
                 const param_desc_t *d = page_desc(&PAGES[i], (uint32_t)s, &vp);
-                check("CURVE page's SLEW / INVERT slot", d && (s == 2 ? !strcmp(d->label, "INVERT") : !strcmp(d->label, "SLEW")) &&
+                check("CURVE page's SLEW / INVERT slot", d && (s == 2 ? !strcmp(param_label(d), "INVERT") : !strcmp(param_label(d), "SLEW")) &&
                                              vp == &t->p[s == 2 ? P_X3 : P_X2] && d->def == 127);
             }
             {
                 int16_t *vp = 0;
                 const param_desc_t *d = page_desc(&PAGES[i], 0, &vp);
-                check("CURVE page's slot 1 is still CURVE", d && !strcmp(d->label, "CURVE") && vp == &t->p[P_LSHP]);
+                check("CURVE page's slot 1 is still CURVE", d && !strcmp(param_label(d), "CURVE") && vp == &t->p[P_LSHP]);
             }
             break;
         }

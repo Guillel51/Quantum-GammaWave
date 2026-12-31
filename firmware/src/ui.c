@@ -1901,10 +1901,10 @@ static uint32_t ann_card(char *b, uint32_t k, const param_desc_t *d, int16_t *vp
 {
     char val[12];
     const char *unit;
-    if (!d || !vp || !d->label || !d->label[0] || d->label[0] == '-')
+    if (!d || !vp || !param_label(d) || !param_label(d)[0] || param_label(d)[0] == '-')
         return k;
     param_format(d, *vp, val, &unit);
-    k = ann_add(b, k, d->label);
+    k = ann_add(b, k, param_label(d));
     k = ann_add(b, k, " ");
     k = ann_add(b, k, val);
     if (unit && unit[0]) {

@@ -1301,7 +1301,7 @@ static __attribute__((noinline)) void draw_columns(void)
             const param_desc_t *d = home_param(c, &vp);
             param_format(d, *vp, val, &unit);
             card_mot_of(vp);
-            draw_column(c, d->label, val, unit, VAL(c), RATIO(d, enum_rank(d, *vp)), param_icon(d, *vp));
+            draw_column(c, param_label(d), val, unit, VAL(c), RATIO(d, enum_rank(d, *vp)), param_icon(d, *vp));
         }
         return;
     }
@@ -1618,7 +1618,7 @@ static __attribute__((noinline)) void draw_columns(void)
             if (!on)
                 v = motion_base_value(t, id);      /* not locked: the sound's own, DIM */
             param_format(d, v, val, &unit);
-            draw_column(c, d->label, val, unit, on ? VAL(c) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
+            draw_column(c, param_label(d), val, unit, on ? VAL(c) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
         }
         return;
     }
@@ -1702,7 +1702,7 @@ static __attribute__((noinline)) void draw_columns(void)
     for (c = 0; c < 4u; c++) {
         int16_t *vp;
         const param_desc_t *d = page_desc(pg, c, &vp);
-        if (!d || !d->label || d->label[0] == '-') {
+        if (!d || !param_label(d) || param_label(d)[0] == '-') {
             /* (FASE 7) A SLOT WITH NO PARAMETER SAYS SO. These cards were drawn with an empty label and value,
              * which a 240 px panel reads as an icon that failed to arrive -- the owner's "iconos faltantes" on
              * DLY 3/3 (two slots) and on M-WIDE (three). A dim em dash with no glyph and no gauge is what the
@@ -1717,7 +1717,7 @@ static __attribute__((noinline)) void draw_columns(void)
             continue;
         }
         if ((act_cols() >> c) & 1u) {
-            draw_act_column(c, d->label, T_THEME, ICON_AUTO);
+            draw_act_column(c, param_label(d), T_THEME, ICON_AUTO);
             continue;
         }
         if (pg->id[c] == G_INFO && pg->scope == SC_GLOBAL) {
@@ -1733,7 +1733,7 @@ static __attribute__((noinline)) void draw_columns(void)
                 unit = "ECO";                           /* (0.6.30) no chorus: the send goes nowhere */
         }
         card_mot_of(vp);                                /* (a global: never) */
-        draw_column(c, d->label, val, unit, VAL(c), d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, enum_rank(d, *vp)),
+        draw_column(c, param_label(d), val, unit, VAL(c), d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, enum_rank(d, *vp)),
                     param_icon(d, *vp));
     }
 }

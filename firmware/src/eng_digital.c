@@ -257,7 +257,7 @@ static void digital_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 static const engine_t ENG_DIGITAL = {
     .name = "DIGITAL",
     .page_title = {"OPS", "MOD"},
-    .edit = FM4_EDIT("ALG", "R2", "R3", "R4", "IDX", "MDEC", "FB", F_ENUM, F_TIME, N_FMALG, N_RATIO),
+    .edit = FM4_EDIT(PL_ALG, PL_R2, PL_R3, PL_R4, PL_IDX, PL_MDEC, PL_FB, F_ENUM, F_TIME, PN(N_FMALG), PN(N_RATIO)),
     .presets = DIGITAL_PRESETS,
     .npresets = NELEM(DIGITAL_PRESETS),
     .note_on = digital_note_on,

@@ -615,21 +615,21 @@ uint16_t ANALOG_PRESETS[PRESET_N_ANALOG_PRESETS];   /* (3.3.3) the name offsets:
 #endif
 
 static const param_desc_t ANALOG_CH[2] = {
-    {"KTR+", F_PCTINV, 0, 127, 127, 0}, {"TONE", F_PCTINV, 0, 127, 127, 0},
+    { PL_KTR, F_PCTINV, 0, 127, 127, PN_NONE}, { PL_TONE, F_PCTINV, 0, 127, 127, PN_NONE},
 };
 
 static const engine_t ENG_ANALOG = {
     .name = "ANALOG",
     .page_title = {"OSC", "FLT", "CHAR"},
     .edit = {
-        {"WAVE", F_ENUM, 0, 10, 0, N_ANALOG_WAVE},  /* (1.0-GW: TUBE FOLD appended; FASE 2: PM) */
-        {"DETUNE", F_CENTK, 0, 127, 10, 0},
-        {"MIX", F_PCT, 0, 127, 64, 0},
-        {"NOISE", F_PCT, 0, 127, 0, 0},
-        {"CUT", F_CUTOFF, 0, 127, 90, 0},
-        {"RES", F_PCT, 0, 127, 30, 0},
-        {"DRIVE", F_PCT, 0, 127, 0, 0},
-        {"INT", F_SEMI, -24, 24, 0, 0},             /* (JIANT 0.4: osc 2's interval, was KTR: the filter's key
+        { PL_WAVE, F_ENUM, 0, 10, 0, PN(N_ANALOG_WAVE)},  /* (1.0-GW: TUBE FOLD appended; FASE 2: PM) */
+        { PL_DETUNE, F_CENTK, 0, 127, 10, PN_NONE},
+        { PL_MIX, F_PCT, 0, 127, 64, PN_NONE},
+        { PL_NOISE, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_CUT, F_CUTOFF, 0, 127, 90, PN_NONE},
+        { PL_RES, F_PCT, 0, 127, 30, PN_NONE},
+        { PL_DRIVE, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_INT, F_SEMI, -24, 24, 0, PN_NONE},             /* (JIANT 0.4: osc 2's interval, was KTR: the filter's key
                                                          * tracking, fixed at its old default, half) */
     },
     .presets = ANALOG_PRESETS,

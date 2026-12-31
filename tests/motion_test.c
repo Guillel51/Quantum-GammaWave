@@ -290,15 +290,15 @@ static int arp_new_modes(void)
     track_t *t;
     ui_power_on();
     t = &trk[0];
-    ok = TP[P_AMODE].max == 17 && str_eq(TP[P_AMODE].names[15], "TRNS") &&
-         str_eq(TP[P_AMODE].names[16], "PEDAL") && str_eq(TP[P_AMODE].names[17], "ALBT") &&
-         str_eq(TP[P_AMODE].names[6], "REPEAT") && str_eq(TP[P_AMODE].names[7], "DNUP") &&
-         str_eq(TP[P_AMODE].names[8], "UP+8") && str_eq(TP[P_AMODE].names[9], "CONV") &&
-         str_eq(TP[P_AMODE].names[10], "DIVG") && str_eq(TP[P_AMODE].names[11], "PINKY") &&
-         str_eq(TP[P_AMODE].names[12], "THUMB") && str_eq(TP[P_AMODE].names[13], "WALK") &&
-         str_eq(TP[P_AMODE].names[14], "CHORD");
+    ok = TP[P_AMODE].max == 17 && str_eq(param_names(&TP[P_AMODE])[15], "TRNS") &&
+         str_eq(param_names(&TP[P_AMODE])[16], "PEDAL") && str_eq(param_names(&TP[P_AMODE])[17], "ALBT") &&
+         str_eq(param_names(&TP[P_AMODE])[6], "REPEAT") && str_eq(param_names(&TP[P_AMODE])[7], "DNUP") &&
+         str_eq(param_names(&TP[P_AMODE])[8], "UP+8") && str_eq(param_names(&TP[P_AMODE])[9], "CONV") &&
+         str_eq(param_names(&TP[P_AMODE])[10], "DIVG") && str_eq(param_names(&TP[P_AMODE])[11], "PINKY") &&
+         str_eq(param_names(&TP[P_AMODE])[12], "THUMB") && str_eq(param_names(&TP[P_AMODE])[13], "WALK") &&
+         str_eq(param_names(&TP[P_AMODE])[14], "CHORD");
     for (i = 0; i <= 17u; i++)
-        ok &= strlen(TP[P_AMODE].names[i]) <= 6u;
+        ok &= strlen(param_names(&TP[P_AMODE])[i]) <= 6u;
     bad += check("ARP modes: OFF..REPEAT keep their numbers, DNUP UP+8 CONV DIVG PINKY THUMB WALK CHORD TRNS PEDAL ALBT appended (<= 6 chars)", ok);
     /* the modes before 1.2 play as they did */
     arp_fresh(t, AM_UP, 1, CEG, 3);   ok = arp_plays(t, (const uint8_t[]){60, 64, 67, 60}, 4);

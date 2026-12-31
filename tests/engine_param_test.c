@@ -338,11 +338,11 @@ int main(int argc, char **argv)
             if (bad) {
                 noeffect++;
                 printf("  NO EFFECT  %-7s %-11s (%s) %d..%d: the note is bit-identical at both ends\n",
-                       en->name, d->label, en->page_title[0], d->min, d->max);
+                       en->name, param_label(d), en->page_title[0], d->min, d->max);
                 worst_engine++;
             } else if (span <= 2) {
                 printf("  FAINT      %-7s %-11s (%s) %d..%d: moves the sound by %d LSB\n",
-                       en->name, d->label, en->page_title[0], d->min, d->max, span);
+                       en->name, param_label(d), en->page_title[0], d->min, d->max, span);
             }
         }
     }

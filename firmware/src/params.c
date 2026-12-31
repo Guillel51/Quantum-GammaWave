@@ -61,6 +61,7 @@ static const char *const N_PRIO[] = {"LAST", "LOW", "HIGH"};
 static const char *const N_ALLOC[] = {"ROT", "REUSE"};
 static const char *const N_ORDER[] = {"NOTE", "PLAY"};
 static const char *const N_CLOCK[] = {"INT", "USB", "TRS"};
+static const char *const *const N_CLOCK_1 = N_CLOCK + 1;
 static const char *const N_ROUTE[] = {"CH1-6", "SEL"};   /* MIDI IN (seq.c): 1..6 -> parts, 7..16 ignored / all -> selected */
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_DASH[] = {"--"};
@@ -95,172 +96,172 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
  * F_CENTK carry the two units now), and these macros kept a seventh 0 at the end: every descriptor in the
  * tree -- 127 TP, 75 GP, the engines' own -- initialised one element too many, which the compiler reports on
  * each one. The two macros are the whole fix; no initializer below changes. */
-#define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
-#define PE(l, n, df) {l, F_ENUM, 0, (int16_t)(sizeof(n) / sizeof(n[0]) - 1), df, n}
+#define PD(l, f, mn, mx, df) {l, f, mn, mx, df, PN_NONE}
+#define PE(l, n, df) {l, F_ENUM, 0, (int16_t)(sizeof(n) / sizeof(n[0]) - 1), df, PN_##n}
 
 static const param_desc_t TP[P_COUNT] = {
-    [P_LEVEL] = PD("LEVEL", F_DB, 0, 127, 104),
-    [P_ATK] = PD("ATK", F_TIME, 0, 127, 10),
-    [P_DEC] = PD("DEC", F_TIME, 0, 127, 70),
-    [P_SUS] = PD("SUS", F_PCT, 0, 127, 90),
-    [P_REL] = PD("REL", F_TIME, 0, 127, 60),
-    [P_ED_FLT] = PD("FILTER", F_BIPCT, -64, 63, 0),
-    [P_ED_PIT] = PD("PITCH", F_BIPCT, -64, 63, 0),
-    [P_ED_SHP] = PD("SHAPE", F_BIPCT, -64, 63, 0),
-    [P_ED_FX] = PE("LOOP", N_ELOOP, 0),          /* (JIANT 0.4, P_ELOOP) ON: held, the ENV starts again at the sustain;
+    [P_LEVEL] = PD(PL_LEVEL, F_DB, 0, 127, 104),
+    [P_ATK] = PD(PL_ATK, F_TIME, 0, 127, 10),
+    [P_DEC] = PD(PL_DEC, F_TIME, 0, 127, 70),
+    [P_SUS] = PD(PL_SUS, F_PCT, 0, 127, 90),
+    [P_REL] = PD(PL_REL, F_TIME, 0, 127, 60),
+    [P_ED_FLT] = PD(PL_FILTER, F_BIPCT, -64, 63, 0),
+    [P_ED_PIT] = PD(PL_PITCH, F_BIPCT, -64, 63, 0),
+    [P_ED_SHP] = PD(PL_SHAPE, F_BIPCT, -64, 63, 0),
+    [P_ED_FX] = PE(PL_LOOP, N_ELOOP, 0),          /* (JIANT 0.4, P_ELOOP) ON: held, the ENV starts again at the sustain;
                                                   * (v1.12.6) ONE: the release from the sustain, gated or not. Stored
                                                   * values 0 and 1 mean exactly what they did: no new id was needed */
-    [P_LRATE] = PD("RATE", F_LFOHZ, -14, 127, 60),  /* (JIANT 0.6.51) below 0 in time: 4BAR .. 1/32 (N_LSYNC) */
-    [P_LWAVE] = PE("WAVE", N_LWAVE, 0),
-    [P_LPHASE] = PD("PHASE", F_INT, -1, 127, 0),   /* (JIANT 0.6.51) -1: FREE, never restarted by a note */
-    [P_LFADE] = PD("FADE", F_TIME, 0, 127, 0),
-    [P_LD_PIT] = PD("PITCH", F_BIPCT, -64, 63, 0),
-    [P_LD_FLT] = PD("FILTER", F_BIPCT, -64, 63, 0),
-    [P_LD_SHP] = PD("SHAPE", F_BIPCT, -64, 63, 0),
-    [P_LD_AMP] = PD("AMP", F_PCT, 0, 127, 0),
-    [P_AMODE] = PE("MODE", N_AMODE, 0),
-    [P_ARATE] = {"RATE", F_ENUM, 0, 9, 2, N_DIV},
-    [P_AOCT] = PD("OCT", F_INT, 1, 4, 1),
-    [P_AGATE] = PD("GATE", F_PCT, 1, 127, 64),
-    [P_ASWING] = PD("SWING", F_PCT, 0, 100, 0),
-    [P_APROB] = PD("PROB", F_PCT, 0, 127, 127),
-    [P_AHOLD] = PE("HOLD", N_ONOFF, 0),
-    [P_AORDER] = PE("ORDER", N_ORDER, 0),
-    [P_ROOT] = PD("ROOT", F_NOTE, 0, 11, 0),
-    [P_SCALE] = PE("SCALE", N_SCALE, 0),
-    [P_QUANT] = PE("QUANT", N_QUANT, 0),
-    [P_TRANS] = PD("TRANS", F_SEMI, -24, 24, 0),
-    [P_SLEN] = PD("LEN", F_STEPS, 1, NSTEP, 16),
-    [P_SDIV] = {"DIV", F_ENUM, 0, 9, 2, N_DIV},
-    [P_SSWING] = PD("SWING", F_PCT, 0, 100, 0),
-    [P_SGATE] = PD("GATE", F_PCT, 1, 127, 64),
-    [P_DIST] = PD("DIST", F_PCT, 0, 127, 0),
-    [P_CHOR] = PD("CHORUS", F_PCT, 0, 127, 0),
-    [P_DLY] = PD("DLY", F_PCT, 0, 127, 0),
-    [P_REV] = PD("REV", F_PCT, 0, 127, 0),
-    [P_VOICE] = PE("VOICE", N_VOICE, 0),
-    [P_GLIDE] = PD("GLIDE", F_TIME, 0, 127, 0),
-    [P_GLMODE] = PE("MODE", N_GLMODE, 0),
-    [P_PRIO] = PE("PRIO", N_PRIO, 0),
-    [P_MSTART] = PD("M.STRT", F_PCT, 0, 127, 0),     /* (3.5) 0: every note starts at once, as before */
-    [P_NRATE] = PE("N.RATE", N_NRATE, 5),            /* (3.5) the random wander's hold: 46 ms, tempo-synced */
-    [P_ALLOC] = PE("ALLOC", N_ALLOC, 0),
-    [P_DETUNE] = PD("DETUNE", F_INT, 0, 127, 40),
-    [P_PAN] = PD("PAN", F_BIPCT, -64, 63, 0),
-    [P_MUTE] = PE("MUTE", N_ONOFF, 0),
-    [P_APDEP] = PD("DEPTH", F_PCT, 0, 127, 0),       /* (JIANT 0.6.9) AUTO PAN (core.h: the old SLICER's slots) */
-    [P_APRATE] = PD("RATE", F_LFOHZ, 0, 127, 2),    /* (BEAT: 0..7, page_desc AP_BEAT) */
-    [P_APWAVE] = {"WAVE", F_ENUM, 0, 6, 1, N_LWAVE},   /* AUTO PAN's seven: N_LWAVE's first seven */
-    [P_APSYNC] = PE("SYNC", N_APSYNC, 1),
-#define MSLOT(k) [P_M##k##SRC] = PE("SRC" #k, N_MSRC, 0), [P_M##k##DST] = PE("DEST" #k, N_MDST, 0), \
-                 [P_M##k##AMT] = PD("AMT" #k, F_BIPCT, -64, 63, 0)
+    [P_LRATE] = PD(PL_RATE, F_LFOHZ, -14, 127, 60),  /* (JIANT 0.6.51) below 0 in time: 4BAR .. 1/32 (N_LSYNC) */
+    [P_LWAVE] = PE(PL_WAVE, N_LWAVE, 0),
+    [P_LPHASE] = PD(PL_PHASE, F_INT, -1, 127, 0),   /* (JIANT 0.6.51) -1: FREE, never restarted by a note */
+    [P_LFADE] = PD(PL_FADE, F_TIME, 0, 127, 0),
+    [P_LD_PIT] = PD(PL_PITCH, F_BIPCT, -64, 63, 0),
+    [P_LD_FLT] = PD(PL_FILTER, F_BIPCT, -64, 63, 0),
+    [P_LD_SHP] = PD(PL_SHAPE, F_BIPCT, -64, 63, 0),
+    [P_LD_AMP] = PD(PL_AMP, F_PCT, 0, 127, 0),
+    [P_AMODE] = PE(PL_MODE, N_AMODE, 0),
+    [P_ARATE] = { PL_RATE, F_ENUM, 0, 9, 2, PN(N_DIV)},
+    [P_AOCT] = PD(PL_OCT, F_INT, 1, 4, 1),
+    [P_AGATE] = PD(PL_GATE, F_PCT, 1, 127, 64),
+    [P_ASWING] = PD(PL_SWING, F_PCT, 0, 100, 0),
+    [P_APROB] = PD(PL_PROB, F_PCT, 0, 127, 127),
+    [P_AHOLD] = PE(PL_HOLD, N_ONOFF, 0),
+    [P_AORDER] = PE(PL_ORDER, N_ORDER, 0),
+    [P_ROOT] = PD(PL_ROOT, F_NOTE, 0, 11, 0),
+    [P_SCALE] = PE(PL_SCALE, N_SCALE, 0),
+    [P_QUANT] = PE(PL_QUANT, N_QUANT, 0),
+    [P_TRANS] = PD(PL_TRANS, F_SEMI, -24, 24, 0),
+    [P_SLEN] = PD(PL_LEN, F_STEPS, 1, NSTEP, 16),
+    [P_SDIV] = { PL_DIV, F_ENUM, 0, 9, 2, PN(N_DIV)},
+    [P_SSWING] = PD(PL_SWING, F_PCT, 0, 100, 0),
+    [P_SGATE] = PD(PL_GATE, F_PCT, 1, 127, 64),
+    [P_DIST] = PD(PL_DIST, F_PCT, 0, 127, 0),
+    [P_CHOR] = PD(PL_CHORUS, F_PCT, 0, 127, 0),
+    [P_DLY] = PD(PL_DLY, F_PCT, 0, 127, 0),
+    [P_REV] = PD(PL_REV, F_PCT, 0, 127, 0),
+    [P_VOICE] = PE(PL_VOICE, N_VOICE, 0),
+    [P_GLIDE] = PD(PL_GLIDE, F_TIME, 0, 127, 0),
+    [P_GLMODE] = PE(PL_MODE, N_GLMODE, 0),
+    [P_PRIO] = PE(PL_PRIO, N_PRIO, 0),
+    [P_MSTART] = PD(PL_M_STRT, F_PCT, 0, 127, 0),     /* (3.5) 0: every note starts at once, as before */
+    [P_NRATE] = PE(PL_N_RATE, N_NRATE, 5),            /* (3.5) the random wander's hold: 46 ms, tempo-synced */
+    [P_ALLOC] = PE(PL_ALLOC, N_ALLOC, 0),
+    [P_DETUNE] = PD(PL_DETUNE, F_INT, 0, 127, 40),
+    [P_PAN] = PD(PL_PAN, F_BIPCT, -64, 63, 0),
+    [P_MUTE] = PE(PL_MUTE, N_ONOFF, 0),
+    [P_APDEP] = PD(PL_DEPTH, F_PCT, 0, 127, 0),       /* (JIANT 0.6.9) AUTO PAN (core.h: the old SLICER's slots) */
+    [P_APRATE] = PD(PL_RATE, F_LFOHZ, 0, 127, 2),    /* (BEAT: 0..7, page_desc AP_BEAT) */
+    [P_APWAVE] = { PL_WAVE, F_ENUM, 0, 6, 1, PN(N_LWAVE)},   /* AUTO PAN's seven: N_LWAVE's first seven */
+    [P_APSYNC] = PE(PL_SYNC, N_APSYNC, 1),
+#define MSLOT(k) [P_M##k##SRC] = PE(PL_SRC##k, N_MSRC, 0), [P_M##k##DST] = PE(PL_DEST##k, N_MDST, 0), \
+                 [P_M##k##AMT] = PD(PL_AMT##k, F_BIPCT, -64, 63, 0)
     MSLOT(1), MSLOT(2), MSLOT(3), MSLOT(4),
 #undef MSLOT
 /* the OP ENV / OP LEVEL values of DIGITAL (ids 61..80): with FELUCCA_FM4 its operator envelopes; without it
  * inert, on no page and in no editor layout, read only when a DIGITAL sound converts (fm4_convert.c). Their labels
  * stay: the editor's library files key parameters by label ("ATK#2" ..), so an old file's values still find them */
-#define FMOP(k) [P_FM##k##_ATK] = PD("ATK", F_TIME, 0, 127, 0), \
-                [P_FM##k##_DEC] = PD("DEC", F_TIME, 0, 127, 0), \
-                [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
-                [P_FM##k##_REL] = PD("REL", F_TIME, 0, 127, 0), \
-                [P_FM##k##_LEVEL] = PD("LEVEL", F_PCT, 0, 127, 127)
+#define FMOP(k) [P_FM##k##_ATK] = PD(PL_ATK, F_TIME, 0, 127, 0), \
+                [P_FM##k##_DEC] = PD(PL_DEC, F_TIME, 0, 127, 0), \
+                [P_FM##k##_SUS] = PD(PL_SUS, F_PCT, 0, 127, 127), \
+                [P_FM##k##_REL] = PD(PL_REL, F_TIME, 0, 127, 0), \
+                [P_FM##k##_LEVEL] = PD(PL_LEVEL, F_PCT, 0, 127, 127)
     FMOP(1), FMOP(2), FMOP(3), FMOP(4),
 #undef FMOP
-    [P_SOFS] = PD("OFFSET", F_INT, -32, 32, 0),    /* the sequence played OFS steps later (seq.c seq_src) */
-    [P_POFS] = PD("PITCH", F_SEMI, -24, 24, 0),   /* its notes PIT semitones up (not on a kit) */
+    [P_SOFS] = PD(PL_OFFSET, F_INT, -32, 32, 0),    /* the sequence played OFS steps later (seq.c seq_src) */
+    [P_POFS] = PD(PL_PITCH, F_SEMI, -24, 24, 0),   /* its notes PIT semitones up (not on a kit) */
 /* the DRUM engine's lane levels (eng_drum.c, #97): 100 % = the kit as designed (the sound before 1.1) */
 #define LANE(k, l) [P_LN0 + (k)] = PD(l, F_PCT, 0, 127, 127)
-    LANE(0, "KICK"), LANE(1, "SNARE"), LANE(2, "CLAP"), LANE(3, "HATCL"),
-    LANE(4, "HATOP"), LANE(5, "TOM"), LANE(6, "RIM"), LANE(7, "BELL"),
+    LANE(0, PL_KICK), LANE(1, PL_SNARE), LANE(2, PL_CLAP), LANE(3, PL_HATCL),
+    LANE(4, PL_HATOP), LANE(5, PL_TOM), LANE(6, PL_RIM), LANE(7, PL_BELL),
 #undef LANE
-    [P_DTYPE] = PE("TYPE", N_DTYPE, 0),         /* the DIST model: SOFT TAPE HEARTH FLUX FOLD (fx.c) */
-    [P_DTONE] = PD("TONE", F_BIPCT, -64, 63, 0),   /* .. its tone: darker / brighter */
-    [P_MSLEN] = PD("LEN", F_STEPS, 1, 16, 16),  /* (JIANT) the modulation sequence (mod.c MS_STEP) */
-    [P_MSDIV] = {"DIV", F_ENUM, 0, 9, 2, N_DIV},
-    [P_MSSLW] = PD("SLEW", F_PCT, 0, 127, 0),
-#define MSTEP(k) [P_MS0 + (k)] = PD("LEVEL", F_PCT, 0, 127, 0)
+    [P_DTYPE] = PE(PL_TYPE, N_DTYPE, 0),         /* the DIST model: SOFT TAPE HEARTH FLUX FOLD (fx.c) */
+    [P_DTONE] = PD(PL_TONE, F_BIPCT, -64, 63, 0),   /* .. its tone: darker / brighter */
+    [P_MSLEN] = PD(PL_LEN, F_STEPS, 1, 16, 16),  /* (JIANT) the modulation sequence (mod.c MS_STEP) */
+    [P_MSDIV] = { PL_DIV, F_ENUM, 0, 9, 2, PN(N_DIV)},
+    [P_MSSLW] = PD(PL_SLEW, F_PCT, 0, 127, 0),
+#define MSTEP(k) [P_MS0 + (k)] = PD(PL_LEVEL, F_PCT, 0, 127, 0)
     MSTEP(0), MSTEP(1), MSTEP(2), MSTEP(3), MSTEP(4), MSTEP(5), MSTEP(6), MSTEP(7),
     MSTEP(8), MSTEP(9), MSTEP(10), MSTEP(11), MSTEP(12), MSTEP(13), MSTEP(14), MSTEP(15),
 #undef MSTEP
-    [P_FTYPE] = PE("TYPE", N_FTYPE, 0),         /* (JIANT 0.5) the filter: LP (as before) HP BP COMB */
-    [P_LSHP] = PD("CURVE", F_BIPCT, -64, 63, 0),  /* (v1.12.5) the LFO's phase bend: quicker off the line .. slower */
-    [P_HARM] = PD("TILT", F_BIPCT, -64, 63, 0),   /* (v1.12.4) the per-voice spectral tilt: dark .. bright, 0 OFF */
-    [P_FCUT] = PD("CUT", F_CUTOFF, 0, 127, 127),  /* .. the other engines' (on the part): open, */
-    [P_FRES] = PD("RES", F_PCT, 0, 127, 0),       /* no resonance: out of the chain (its drive: DIST, the part's) */
+    [P_FTYPE] = PE(PL_TYPE, N_FTYPE, 0),         /* (JIANT 0.5) the filter: LP (as before) HP BP COMB */
+    [P_LSHP] = PD(PL_CURVE, F_BIPCT, -64, 63, 0),  /* (v1.12.5) the LFO's phase bend: quicker off the line .. slower */
+    [P_HARM] = PD(PL_TILT, F_BIPCT, -64, 63, 0),   /* (v1.12.4) the per-voice spectral tilt: dark .. bright, 0 OFF */
+    [P_FCUT] = PD(PL_CUT, F_CUTOFF, 0, 127, 127),  /* .. the other engines' (on the part): open, */
+    [P_FRES] = PD(PL_RES, F_PCT, 0, 127, 0),       /* no resonance: out of the chain (its drive: DIST, the part's) */
 };
 
 static const param_desc_t GP[G_COUNT] = {
-    [G_BPM] = PD("BPM", F_BPM, 40, 240, 120),
-    [G_SWING] = PD("SWING", F_PCT, 0, 100, 0),
-    [G_CLOCK] = PE("CLOCK", N_CLOCK, 0),
-    [G_TUNE] = PD("TUNE", F_INT, -50, 50, 0),
-    [G_DTIME] = PE("TIME", N_DTIME, 1),                 /* (JIANT 0.4: past the divisions, free times) */
-    [G_DFDBK] = PD("FEEDBK", F_PCT, 0, 120, 60),
-    [G_DCOLOR] = PD("TONE", F_PCT, 0, 127, 64),        /* (JIANT 0.4, was COLR + HPF) the repeats: below 64 darker, above
+    [G_BPM] = PD(PL_BPM, F_BPM, 40, 240, 120),
+    [G_SWING] = PD(PL_SWING, F_PCT, 0, 100, 0),
+    [G_CLOCK] = PE(PL_CLOCK, N_CLOCK, 0),
+    [G_TUNE] = PD(PL_TUNE, F_INT, -50, 50, 0),
+    [G_DTIME] = PE(PL_TIME, N_DTIME, 1),                 /* (JIANT 0.4: past the divisions, free times) */
+    [G_DFDBK] = PD(PL_FEEDBK, F_PCT, 0, 120, 60),
+    [G_DCOLOR] = PD(PL_TONE, F_PCT, 0, 127, 64),        /* (JIANT 0.4, was COLR + HPF) the repeats: below 64 darker, above
                                                         * thinner (64 open) */
-    [G_DMIX] = PD("MIX", F_PCT, 0, 127, 90),
-    [G_RSIZE] = PD("SIZE", F_PCT, 0, 127, 90),
-    [G_RDAMP] = PD("DAMP", F_PCT, 0, 127, 60),
-    [G_CRATE] = PD("RATE", F_CHHZ, 0, 127, 40),    /* (this phase) 0.05 .. 6.00 Hz: CH_INC, see core.h */
-    [G_CDEPTH] = PD("DEPTH", F_PCT, 0, 127, 60),
-    [G_MIDI] = {"MIDI", F_ENUM, 0, 1, 0, N_CLOCK + 1},   /* USB, TRS: N_CLOCK's last two */
-    [G_DREL] = PD("REL", F_PCT, 0, 100, 30),     /* DUCK's release: 40 .. 600 ms (fx.c duck_block) */
-    [G_ROUTE] = PE("ROUTE", N_ROUTE, 0),          /* (was "--": stored 0 = CH1-4, as MIDI IN always was) */
-    [G_INFO] = PD("CPU", F_INT, 0, 0, 0),
-    [G_SLOT] = PD("SLOT", F_INT, 1, 4, 1),
-    [G_NAME] = PE("NAME", N_DASH, 0),
-    [G_LOAD] = PE("LOAD", N_GO, 0),
-    [G_SAVE] = PE("SAVE", N_GO, 0),
-    [G_ENGSEL] = PE("ENG", N_ENGNAME, 0),
-    [G_CLIP] = PD("CLIP", F_PCT, 0, 100, 0),     /* the master clipper: drive x1 .. x4 into the soft clip */
-    [G_CLRSEQ] = PE("CLRSQ", N_GO, 0),
-    [G_INITSND] = PE("INIT", N_GO, 0),
+    [G_DMIX] = PD(PL_MIX, F_PCT, 0, 127, 90),
+    [G_RSIZE] = PD(PL_SIZE, F_PCT, 0, 127, 90),
+    [G_RDAMP] = PD(PL_DAMP, F_PCT, 0, 127, 60),
+    [G_CRATE] = PD(PL_RATE, F_CHHZ, 0, 127, 40),    /* (this phase) 0.05 .. 6.00 Hz: CH_INC, see core.h */
+    [G_CDEPTH] = PD(PL_DEPTH, F_PCT, 0, 127, 60),
+    [G_MIDI] = { PL_MIDI, F_ENUM, 0, 1, 0, PN(N_CLOCK_1)},   /* USB, TRS: N_CLOCK's last two */
+    [G_DREL] = PD(PL_REL, F_PCT, 0, 100, 30),     /* DUCK's release: 40 .. 600 ms (fx.c duck_block) */
+    [G_ROUTE] = PE(PL_ROUTE, N_ROUTE, 0),          /* (was "--": stored 0 = CH1-4, as MIDI IN always was) */
+    [G_INFO] = PD(PL_CPU, F_INT, 0, 0, 0),
+    [G_SLOT] = PD(PL_SLOT, F_INT, 1, 4, 1),
+    [G_NAME] = PE(PL_NAME, N_DASH, 0),
+    [G_LOAD] = PE(PL_LOAD, N_GO, 0),
+    [G_SAVE] = PE(PL_SAVE, N_GO, 0),
+    [G_ENGSEL] = PE(PL_ENG, N_ENGNAME, 0),
+    [G_CLIP] = PD(PL_CLIP, F_PCT, 0, 100, 0),     /* the master clipper: drive x1 .. x4 into the soft clip */
+    [G_CLRSEQ] = PE(PL_CLRSQ, N_GO, 0),
+    [G_INITSND] = PE(PL_INIT, N_GO, 0),
     /* the reverb's model on the REVERB page: the id of the old GM drum channel (G_DRCH, inert since 1.0) */
-    [G_RTYPE] = PE("TYPE", N_RTYPE, 0),
+    [G_RTYPE] = PE(PL_TYPE, N_RTYPE, 0),
     /* (JIANT) the drum bus and the kick's ducking (fx.c, eng_drum.c); the ids of the GM drum part's level and
      * reverb send, inert since 1.0 */
-    [G_PUNCH] = PD("PUNCH", F_PCT, 0, 100, 0),    /* DRUM fattened: up to +5 dB the first 4 ms, the body +3 dB (0.5) */
-    [G_DUCK] = PD("DUCK", F_PCT, 0, 100, 0),     /* the kick ducks the other parts: up to -18 dB */
+    [G_PUNCH] = PD(PL_PUNCH, F_PCT, 0, 100, 0),    /* DRUM fattened: up to +5 dB the first 4 ms, the body +3 dB (0.5) */
+    [G_DUCK] = PD(PL_DUCK, F_PCT, 0, 100, 0),     /* the kick ducks the other parts: up to -18 dB */
     /* (JIANT, FUNB) the buses: not in a project's header (project.c: after the punch-in lane) */
-    [G_CSTER] = PD("STEREO", F_BIPCT, -64, 63, 0), /* (0.6.9) the CHORUS's stereo: 0 as before, -64 mono, 63 ~2x (was G_DHPF) */
-    [G_WIDTH] = PD("WIDE", F_PCT, 0, 127, 0),    /* the delay's right echo up to 1/32 later, the chorus's taps apart */
-    [G_DTYPE] = {"TYPE", F_ENUM, 0, 1, 0, N_DLYTYPE},   /* (0.6.90) ANALOG (saturating, resonant, past 100 % grows) / DIGITAL */
-    [G_CTYPE] = {"TYPE", F_ENUM, 0, 2, 0, N_CHOTYPE},   /* (QG-1) the chorus bus: the ensemble / a PHASER; (4.0)
+    [G_CSTER] = PD(PL_STEREO, F_BIPCT, -64, 63, 0), /* (0.6.9) the CHORUS's stereo: 0 as before, -64 mono, 63 ~2x (was G_DHPF) */
+    [G_WIDTH] = PD(PL_WIDE, F_PCT, 0, 127, 0),    /* the delay's right echo up to 1/32 later, the chorus's taps apart */
+    [G_DTYPE] = { PL_TYPE, F_ENUM, 0, 1, 0, PN(N_DLYTYPE)},   /* (0.6.90) ANALOG (saturating, resonant, past 100 % grows) / DIGITAL */
+    [G_CTYPE] = { PL_TYPE, F_ENUM, 0, 2, 0, PN(N_CHOTYPE)},   /* (QG-1) the chorus bus: the ensemble / a PHASER; (4.0)
                                                           * the FLANGER (two bits in a project's DT block) */
-    [G_DPING] = {"PING", F_ENUM, 0, 1, 0, N_ONOFF},   /* (0.6.90) PING-PONG: the repeats left, right, left .. */
-    [G_DMOD] = PD("MOD", F_PCT, 0, 127, 0),      /* (0.6.89: 0, the repeats exact copies, by default) */     /* (0.6.86) the delay's drift: WOW + FLUTTER (fx.c dly_wow_adv) */
-    [G_RMOD] = PD("MOD", F_PCT, 0, 127, 0),      /* the reverb's modulation depth (ROOM: the combs, SPRING: its wobble) */
-    [G_RRATE] = PD("RATE", F_LFOHZ, 0, 127, 30), /* .. its rate */
-    [G_RPRE] = PD("PRE", F_INT, -24, 100, 0),    /* the reverb's pre-delay, ms (0.6.12: SHIMMER / CLOUD's AIR, -24..24, below 0) */
-    [G_RFILT] = PD("FILT", F_BIPCT, -64, 63, 0), /* (JIANT 0.3) the reverb's input: darker (low-pass) / brighter (low cut) */
-    [G_RWIDE] = PD("WIDE", F_PCT, 0, 127, 0),    /* .. its width: its combs (ROOM) / taps (SPRING) apart, left and right */
-    [G_DPIT] = PD("PITCH", F_SEMI, -12, 12, 0),  /* the GRAIN delay: each repeat through two grains this far up / down */
-    [G_DSPRY] = PD("SPRAY", F_PCT, 0, 127, 0),    /* .. their spray: each grain from a random place (0: plain delay) */
-    [G_STRN] = PD("ALL TR", F_INT, -14, 14, 0),  /* (JIANT 0.4) every sequence this many steps up / down its scale (0.6.45:
+    [G_DPING] = { PL_PING, F_ENUM, 0, 1, 0, PN(N_ONOFF)},   /* (0.6.90) PING-PONG: the repeats left, right, left .. */
+    [G_DMOD] = PD(PL_MOD, F_PCT, 0, 127, 0),      /* (0.6.89: 0, the repeats exact copies, by default) */     /* (0.6.86) the delay's drift: WOW + FLUTTER (fx.c dly_wow_adv) */
+    [G_RMOD] = PD(PL_MOD, F_PCT, 0, 127, 0),      /* the reverb's modulation depth (ROOM: the combs, SPRING: its wobble) */
+    [G_RRATE] = PD(PL_RATE, F_LFOHZ, 0, 127, 30), /* .. its rate */
+    [G_RPRE] = PD(PL_PRE, F_INT, -24, 100, 0),    /* the reverb's pre-delay, ms (0.6.12: SHIMMER / CLOUD's AIR, -24..24, below 0) */
+    [G_RFILT] = PD(PL_FILT, F_BIPCT, -64, 63, 0), /* (JIANT 0.3) the reverb's input: darker (low-pass) / brighter (low cut) */
+    [G_RWIDE] = PD(PL_WIDE, F_PCT, 0, 127, 0),    /* .. its width: its combs (ROOM) / taps (SPRING) apart, left and right */
+    [G_DPIT] = PD(PL_PITCH, F_SEMI, -12, 12, 0),  /* the GRAIN delay: each repeat through two grains this far up / down */
+    [G_DSPRY] = PD(PL_SPRAY, F_PCT, 0, 127, 0),    /* .. their spray: each grain from a random place (0: plain delay) */
+    [G_STRN] = PD(PL_ALL_TR, F_INT, -14, 14, 0),  /* (JIANT 0.4) every sequence this many steps up / down its scale (0.6.45:
                                                   * named ALL TR, was STRN: nobody knew what moved their notes) */
-    [G_SLMODE] = PE("MODE", N_SLCR, 0),         /* (JIANT 0.6.3) the SLICER bus (slicer.c) */
-    [G_SLPAT] = PD("PAT", F_INT, 1, 16, 1),
-    [G_SLRATE] = PE("RATE", N_SLDIV, 1),
-    [G_SLDEP] = PD("DEPTH", F_PCT, 0, 127, 127),
-    [G_SLT1] = PE("T1", N_ONOFF, 1), [G_SLT1 + 1] = PE("T2", N_ONOFF, 1), [G_SLT1 + 2] = PE("T3", N_ONOFF, 1),
-    [G_SLT1 + 3] = PE("T4", N_ONOFF, 1), [G_SLT1 + 4] = PE("T5", N_ONOFF, 1), [G_SLT6] = PE("T6", N_ONOFF, 1),
-    [G_SLFX] = PE("FX", N_ONOFF, 1),            /* the delay, reverb and chorus returns: on, the tails cut too */
-    [G_SLPLEN] = PD("LEN", F_INT, 1, 16, 16),
-    [G_SLPQ] = PE("QUANT", N_SLPQ, 1),            /* the pitch steps: every semitone / the scale's */
-    [G_SLP0] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 1] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_SLP0 + 2] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 3] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_SLP0 + 4] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 5] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_SLP0 + 6] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 7] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_SLP0 + 8] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 9] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_SLP0 + 10] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 11] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_SLP0 + 12] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP0 + 13] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_SLP0 + 14] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP15] = PD("PITCH", F_SEMI, -24, 24, 0),
-    [G_EQMODE] = {"MODE", F_ENUM, 0, 4, 0, N_EQMODE},
-    [G_EQFREQ] = PD("FREQ", F_CUTOFF, 0, 127, 64),
-    [G_EQGAIN] = PD("GAIN", F_BIPCT, -24, 24, 0),
-    [G_EQQ] = PD("Q", F_PCT, 0, 127, 64),
-    [G_MWIDTH] = PD("M-WIDE", F_PCT, 0, 127, 64),
-    [G_GLEN] = PD("LINK", F_STEPS, 0, NSTEP, 0),   /* (FASE 6/8) GLOB > LENGTH: 0 off, 1..64 links every pattern */
+    [G_SLMODE] = PE(PL_MODE, N_SLCR, 0),         /* (JIANT 0.6.3) the SLICER bus (slicer.c) */
+    [G_SLPAT] = PD(PL_PAT, F_INT, 1, 16, 1),
+    [G_SLRATE] = PE(PL_RATE, N_SLDIV, 1),
+    [G_SLDEP] = PD(PL_DEPTH, F_PCT, 0, 127, 127),
+    [G_SLT1] = PE(PL_T1, N_ONOFF, 1), [G_SLT1 + 1] = PE(PL_T2, N_ONOFF, 1), [G_SLT1 + 2] = PE(PL_T3, N_ONOFF, 1),
+    [G_SLT1 + 3] = PE(PL_T4, N_ONOFF, 1), [G_SLT1 + 4] = PE(PL_T5, N_ONOFF, 1), [G_SLT6] = PE(PL_T6, N_ONOFF, 1),
+    [G_SLFX] = PE(PL_FX, N_ONOFF, 1),            /* the delay, reverb and chorus returns: on, the tails cut too */
+    [G_SLPLEN] = PD(PL_LEN, F_INT, 1, 16, 16),
+    [G_SLPQ] = PE(PL_QUANT, N_SLPQ, 1),            /* the pitch steps: every semitone / the scale's */
+    [G_SLP0] = PD(PL_PITCH, F_SEMI, -24, 24, 0), [G_SLP0 + 1] = PD(PL_PITCH, F_SEMI, -24, 24, 0),
+    [G_SLP0 + 2] = PD(PL_PITCH, F_SEMI, -24, 24, 0), [G_SLP0 + 3] = PD(PL_PITCH, F_SEMI, -24, 24, 0),
+    [G_SLP0 + 4] = PD(PL_PITCH, F_SEMI, -24, 24, 0), [G_SLP0 + 5] = PD(PL_PITCH, F_SEMI, -24, 24, 0),
+    [G_SLP0 + 6] = PD(PL_PITCH, F_SEMI, -24, 24, 0), [G_SLP0 + 7] = PD(PL_PITCH, F_SEMI, -24, 24, 0),
+    [G_SLP0 + 8] = PD(PL_PITCH, F_SEMI, -24, 24, 0), [G_SLP0 + 9] = PD(PL_PITCH, F_SEMI, -24, 24, 0),
+    [G_SLP0 + 10] = PD(PL_PITCH, F_SEMI, -24, 24, 0), [G_SLP0 + 11] = PD(PL_PITCH, F_SEMI, -24, 24, 0),
+    [G_SLP0 + 12] = PD(PL_PITCH, F_SEMI, -24, 24, 0), [G_SLP0 + 13] = PD(PL_PITCH, F_SEMI, -24, 24, 0),
+    [G_SLP0 + 14] = PD(PL_PITCH, F_SEMI, -24, 24, 0), [G_SLP15] = PD(PL_PITCH, F_SEMI, -24, 24, 0),
+    [G_EQMODE] = { PL_MODE, F_ENUM, 0, 4, 0, PN(N_EQMODE)},
+    [G_EQFREQ] = PD(PL_FREQ, F_CUTOFF, 0, 127, 64),
+    [G_EQGAIN] = PD(PL_GAIN, F_BIPCT, -24, 24, 0),
+    [G_EQQ] = PD(PL_Q, F_PCT, 0, 127, 64),
+    [G_MWIDTH] = PD(PL_M_WIDE, F_PCT, 0, 127, 64),
+    [G_GLEN] = PD(PL_LINK, F_STEPS, 0, NSTEP, 0),   /* (FASE 6/8) GLOB > LENGTH: 0 off, 1..64 links every pattern */
 };
 
 /* (2.1) P_LRTRG on a LOFI track: the formula's clock. NOTE (the default) starts every note from the formula's
@@ -269,15 +270,15 @@ static const param_desc_t GP[G_COUNT] = {
  * bytebeat is heard when it is left running). It was a plain ON/OFF called RTRG whose ON only mattered on a
  * retrigger of a sounding voice -- in POLY, where every note is a fresh voice, it changed nothing at all. */
 static const char *const N_TCLK[] = {"NOTE", "FREE", 0};
-static const param_desc_t LOFI_RTRG = {"T.CLK", F_INT, 0, 1, 0, N_TCLK};
+static const param_desc_t LOFI_RTRG = { PL_T_CLK, F_INT, 0, 1, 0, PN(N_TCLK)};
 /* (FASE 3) WAVETABLE's phase MODE, in the same retired slot: SINE is the warp the engine always had (bit for
  * bit), KNEE/HOLD/X2 replace the shape of the bend WARP asks for. WARP itself stays on CHARACTER 1 and is the
  * depth every mode reads, so the matrix and the LFO move it as before. */
 static const char *const N_WTMODE[] = {"SINE", "KNEE", "HOLD", "X2", 0};
-static const param_desc_t WTMODE_DESC = {"MODE", F_ENUM, 0, 3, 0, N_WTMODE};
+static const param_desc_t WTMODE_DESC = { PL_MODE, F_ENUM, 0, 3, 0, PN(N_WTMODE)};
 /* (FASE 3) ADDITIVE > DRAW: the level of each of the eight partials. Stored in DRUM's LEVELS slots (P_LN0..7),
  * which a non-DRUM track never reads; 127 is the profile untouched, so every existing sound renders bit for bit. */
-#define AD_DESC(k) {"H" #k, F_PCT, 0, 127, 127, 0}
+#define AD_DESC(k) {PL_H##k, F_PCT, 0, 127, 127, PN_NONE}
 static const param_desc_t AD_DRAW[8] = {AD_DESC(1), AD_DESC(2), AD_DESC(3), AD_DESC(4),
                                         AD_DESC(5), AD_DESC(6), AD_DESC(7), AD_DESC(8)};
 /* (FASE 5b) ANALOG > SYNC / SUB: two knobs in the same two slots AD_DRAW's first two use (P_LN0, P_LN1), which a
@@ -287,29 +288,29 @@ static const param_desc_t AD_DRAW[8] = {AD_DESC(1), AD_DESC(2), AD_DESC(3), AD_D
  * sound renders sample for sample -- and so does an old project, whose 100 % in those bytes is handed down from
  * DRUM's LEVELS: the knob is F_PCTINV, its neutral is the stored 127, and eng_analog.c reads the distance from
  * there (an_sync / an_sub), so 127 there means 0 here. */
-static const param_desc_t AN_SYNC = {"SYNC", F_PCTINV, 0, 127, 127, 0};
-static const param_desc_t AN_SUB = {"SUB", F_PCTINV, 0, 127, 127, 0};
-static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
-static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0};   /* (0.6.45) P_MORPH */
+static const param_desc_t AN_SYNC = { PL_SYNC, F_PCTINV, 0, 127, 127, PN_NONE};
+static const param_desc_t AN_SUB = { PL_SUB, F_PCTINV, 0, 127, 127, PN_NONE};
+static const param_desc_t TRK_CHANCE = { PL_CHANCE, F_PCTINV, 0, 127, 0, PN_NONE};   /* (0.6.37) P_TCHAN: 0 = 100 % */
+static const param_desc_t MORPH_DESC = { PL_MORPH, F_PCT, 0, 127, 0, PN_NONE};   /* (0.6.45) P_MORPH */
 /* (ETAPA 1 XIP 2026-12-11) C.LEN IS A NUMBER, SO IT IS NOT A TABLE. The list was 65 pointers -- 260 B -- to
  * 64 strings that spell their own index: "OFF" then "1".."64". The only reader of a name list is
  * param_format, which now prints the value itself when an F_ENUM has no list; the bytes of the table and of
  * its strings leave the image and the card reads the same words it read. */
-static const param_desc_t CLEN_DESC = {"C.LEN", F_ENUM, 0, 64, 0, 0};   /* (0.6.47) P_CLEN */
-static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
+static const param_desc_t CLEN_DESC = { PL_C_LEN, F_ENUM, 0, 64, 0, PN_NONE};   /* (0.6.47) P_CLEN */
+static const param_desc_t DXIMG_DESC = { PL_IMAGE, F_INT, 0, 127, 0, PN_NONE};       /* (0.6.48) P_DXIMG */
 static const char *const N_MUTBARS[] = {"OFF", "1", "2", "4", "8", "16", "32"};
 static const char *const N_MUTMODE[] = {"ORBIT", "DRIFT"};
 static const param_desc_t MUT_DESC[4] = {                /* (0.6.43) MUTATE: P_MSND P_MPAT P_MAMT P_MMODE */
-    {"SOUND", F_ENUM, 0, 6, 0, N_MUTBARS}, {"PATTERN", F_ENUM, 0, 6, 0, N_MUTBARS},
-    {"AMOUNT", F_PCT, 0, 127, 0, 0}, {"MODE", F_ENUM, 0, 1, 0, N_MUTMODE}};
+    { PL_SOUND, F_ENUM, 0, 6, 0, PN(N_MUTBARS)}, { PL_PATTERN, F_ENUM, 0, 6, 0, PN(N_MUTBARS)},
+    { PL_AMOUNT, F_PCT, 0, 127, 0, PN_NONE}, { PL_MODE, F_ENUM, 0, 1, 0, PN(N_MUTMODE)}};
 static const char *const N_CHRD[] = {"OFF", "TRIAD", "7TH", "ADD9", "SUS2", "SUS4", "MAJ", "MIN", "7", "MAJ7", "MIN7",
                                      "POWER", 0};
 static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", "DROP2", "DROP3", "QUART", "SPREAD", 0};
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
-    {"CHORD", F_ENUM, 0, 11, 0, N_CHRD}, {"VOICING", F_ENUM, 0, 7, 0, N_CVOI}, {"STRUM", F_PCT, 0, 127, 0, 0}};
+    { PL_CHORD, F_ENUM, 0, 11, 0, PN(N_CHRD)}, { PL_VOICING, F_ENUM, 0, 7, 0, PN(N_CVOI)}, { PL_STRUM, F_PCT, 0, 127, 0, PN_NONE}};
 static const param_desc_t HUM_DESC[3] = {                /* (0.6.87) SEQ > HUMAN: P_HVEL P_HTIM P_HGAT (127 = 0 %) */
-    {"VEL", F_PCTINV, 0, 127, 127, 0}, {"TIME", F_PCTINV, 0, 127, 127, 0}, {"GATE", F_PCTINV, 0, 127, 127, 0}};
-static const param_desc_t RECQ_DESC = {"REC Q", F_PCT, 0, 127, 0, 0};   /* (ETAPA 2) P_HRQ: 0 % by default, the played timing is kept; 100 % snaps to the grid */
+    { PL_VEL, F_PCTINV, 0, 127, 127, PN_NONE}, { PL_TIME, F_PCTINV, 0, 127, 127, PN_NONE}, { PL_GATE, F_PCTINV, 0, 127, 127, PN_NONE}};
+static const param_desc_t RECQ_DESC = { PL_REC_Q, F_PCT, 0, 127, 0, PN_NONE};   /* (ETAPA 2) P_HRQ: 0 % by default, the played timing is kept; 100 % snaps to the grid */
 /* (FASE 2) a CHARACTER slot's descriptor for an engine (0: the engine does not have that slot) */
 static const param_desc_t *ch_desc(const engine_t *e, uint32_t k)
 {
@@ -390,13 +391,13 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 static int32_t param_fit(const param_desc_t *d, int32_t v)
 {
     v = clamp(v, d->min, d->max);
-    return d->names == N_FM6_PATCH && v > (int32_t)FM6_OWN ? (int32_t)FM6_OWN : v;
+    return d->names == PN_N_FM6_PATCH && v > (int32_t)FM6_OWN ? (int32_t)FM6_OWN : v;
 }
 
 /* v is a value a knob passes over: an alias, or one of FM6's bank slots without a voice */
 static int enum_skip(const param_desc_t *d, int32_t v)
 {
-    return d->names == N_FM6_PATCH && !fm6_slot_ok(v);
+    return d->names == PN_N_FM6_PATCH && !fm6_slot_ok(v);
 }
 /* a knob moved an F_ENUM from `from` to v: past any value it skips in that direction; with none left to the end, the
  * last one it does not skip on the way from `from` (else `from`) */
@@ -422,8 +423,8 @@ static const uint8_t DTIME_ORDER[58] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3, 10, 11, 12
                                                          * divisions' order, 10 entries), then the free times */
 static const uint8_t *enum_order(const param_desc_t *d)
 {
-    return d->names == N_SLDIV ? SLDIV_ORDER : d->names == N_DTIME ? DTIME_ORDER :
-           d->names == N_RWAVE ? RWAVE_ORDER : 0;
+    return d->names == PN_N_SLDIV ? SLDIV_ORDER : d->names == PN_N_DTIME ? DTIME_ORDER :
+           d->names == PN_N_RWAVE ? RWAVE_ORDER : 0;
 }
 static int32_t enum_rank(const param_desc_t *d, int32_t v)   /* v's place in the shown order (+ min): the gauges */
 {
@@ -585,14 +586,14 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
          * drew the fragment as if it were the name. Every caller's buffer is 12 bytes (the smallest that reaches
          * this branch is 10, on a numeric-only site), so the name is kept whole up to eight characters and the
          * card's own fit (the small face, then an ellipsis) decides the rest. */
-        if (!d->names) {                              /* (ETAPA 1 XIP) no list: the value, OFF at 0 (C.LEN) */
+        if (d->names == PN_NONE) {                         /* (ETAPA 1 XIP) no list: the value, OFF at 0 (C.LEN) */
             if (v <= 0)
                 str_cpy(val, "OFF", 6);
             else
                 fmt_int(val, v);
             break;
         }
-        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 9);
+        str_cpy(val, param_name(d, (uint32_t)(v < d->min ? d->min : v > d->max ? d->max : v)), 9);
         break;   /* no F_ENUM descriptor ever carried a unit: the three that did are F_STCLK / F_CENTK */
     case F_BPM:
         fmt_int(val, v);
@@ -613,11 +614,12 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "STEP";
         break;
     default:
-        if (d->names) {                               /* F_INT with a 0-terminated name list: the range */
+        if (d->names != PN_NONE) {                         /* F_INT with a 0-terminated name list: the range */
+            const char *const *nm = param_names(d);
             uint32_t k = 0;                           /* split evenly over the names (engine desc hooks) */
-            while (d->names[k])
+            while (nm[k])
                 k++;
-            str_cpy(val, d->names[(uint32_t)(clamp(v, d->min, d->max) - d->min) * k / (uint32_t)(d->max - d->min + 1)], 6);
+            str_cpy(val, nm[(uint32_t)(clamp(v, d->min, d->max) - d->min) * k / (uint32_t)(d->max - d->min + 1)], 6);
         } else {
             fmt_int(val, v);
         }
@@ -651,16 +653,16 @@ typedef struct {
 } page_t;
 /* (FASE 7) SCL > TUNE: the profile (N_TUNE, tune.c), the note of the circle being edited, its deviation and the
  * whole profile's offset. The three are numbers a knob can hold; tune_ui_sync() is what turns them into sound. */
-static const param_desc_t TSLOT_DESC = PE("PROFILE", N_TUNE, 0);
-static const param_desc_t TNOTE_DESC = PD("NOTE", F_NOTE, 0, 11, 0);
-static const param_desc_t TCT_DESC = PD("CENTS", F_SEMI, -99, 99, 0);
-static const param_desc_t TALL_DESC = PD("REF", F_SEMI, -99, 99, 0);
+static const param_desc_t TSLOT_DESC = PE(PL_PROFILE, N_TUNE, 0);
+static const param_desc_t TNOTE_DESC = PD(PL_NOTE, F_NOTE, 0, 11, 0);
+static const param_desc_t TCT_DESC = PD(PL_CENTS, F_SEMI, -99, 99, 0);
+static const param_desc_t TALL_DESC = PD(PL_REF, F_SEMI, -99, 99, 0);
 /* (FASE 7) .. and they are the page's own four numbers, not song parameters: page_desc hands the encoders what
  * tune.c keeps, the way GR_MOD's KNOB 1 is the slot (tests/control_map knows the page as one of those). */
 /* (6.1) FX > BUSES: the link KNOB 1 selects, and the ids KNOB 2..4 edit for it (page_desc). Its rows are the
  * parameters the other FX pages already own, so the console sets exactly what the engine reads. */
 static const char *const N_FXBT[] = {"TRACK", "BUSES", "DLY", "REV", "CHO", "SLI", "PUNCH", "MASTER"};
-static const param_desc_t FXBT_DESC = PE("VIEW", N_FXBT, 0);
+static const param_desc_t FXBT_DESC = PE(PL_VIEW, N_FXBT, 0);
 /* (this round) it opens on BUSES, not on TRACK. The page's three blocks print the three bus globals and its
  * knobs 2..4 edit the selected link: on TRACK they edited one track's sends while the numbers stood still, which
  * is the "always 60 / 90 / 60" report. KNOB 1 still walks every link. */
@@ -676,7 +678,7 @@ void fxb_step(int32_t d)
  * (ui.c rp_apply), a turn writes it back (ui_input.c knob_turn) */
 #define G_TRKS 0xFEu
 static const char *const N_TRKS[] = {"4 TRK", "5 TRK"};   /* (3.4) ECO / BALANCED: ui.c ui_trks (FASE 1: five is the ceiling) */
-static const param_desc_t TRKS_DESC = PE("TRACKS", N_TRKS, 0);
+static const param_desc_t TRKS_DESC = PE(PL_TRACKS, N_TRKS, 0);
 static int16_t trks_ui;
 /* (0.6.30) .. and LOAD, next to it (ui.c ui_load, voice.c sys_load): the heavy parts lightened or gone while they
  * sound, ECO the lightest. load_ui mirrors it as trks_ui does */
@@ -691,10 +693,10 @@ static int16_t trks_ui;
 static uint32_t macro_get(uint32_t i);            /* (mod.c, included after this file) */
 static void macro_set(uint32_t i, int32_t v);
 static int16_t macro_ui[4];
-static const param_desc_t MAC1_DESC = PD("M1", F_PCT, 0, 127, 0);
-static const param_desc_t MAC2_DESC = PD("M2", F_PCT, 0, 127, 0);
-static const param_desc_t MAC3_DESC = PD("M3", F_PCT, 0, 127, 0);
-static const param_desc_t MAC4_DESC = PD("M4", F_PCT, 0, 127, 0);
+static const param_desc_t MAC1_DESC = PD(PL_M1, F_PCT, 0, 127, 0);
+static const param_desc_t MAC2_DESC = PD(PL_M2, F_PCT, 0, 127, 0);
+static const param_desc_t MAC3_DESC = PD(PL_M3, F_PCT, 0, 127, 0);
+static const param_desc_t MAC4_DESC = PD(PL_M4, F_PCT, 0, 127, 0);
 static const param_desc_t *const MAC_DESC[4] = {&MAC1_DESC, &MAC2_DESC, &MAC3_DESC, &MAC4_DESC};
 #define IS_MAC_ID(id) ((id) >= G_MAC1 && (id) <= G_MAC4)
 /* (FASE 6) MORPH SCENES: the page's four controls. Not song.g and not p[] - a scene is a copy of the sound
@@ -712,12 +714,12 @@ static const char *const N_MSCS[] = {"1", "2", "3", "4"};
 static const char *const N_MSCG[] = {"--", "STORE A", "STORE B", "DIFF",
                                      "A < T1", "A < T2", "A < T3", "A < T4", "A < T5", "A < T6",
                                      "B < T1", "B < T2", "B < T3", "B < T4", "B < T5", "B < T6"};
-static const param_desc_t MSCP_DESC = PD("MORPH", F_PCT, 0, 127, 64);
-static const param_desc_t MSCA_DESC = PE("A", N_MSCS, 0);
-static const param_desc_t MSCB_DESC = PE("B", N_MSCS, 1);
-static const param_desc_t MSCG_DESC = PE("SCENE", N_MSCG, 0);
+static const param_desc_t MSCP_DESC = PD(PL_MORPH, F_PCT, 0, 127, 64);
+static const param_desc_t MSCA_DESC = PE(PL_A, N_MSCS, 0);
+static const param_desc_t MSCB_DESC = PE(PL_B, N_MSCS, 1);
+static const param_desc_t MSCG_DESC = PE(PL_SCENE, N_MSCG, 0);
 static const char *const N_LOAD[] = {"ECO", "LITE", "FULL"};
-static const param_desc_t LOAD_DESC = PE("LOAD", N_LOAD, 2);
+static const param_desc_t LOAD_DESC = PE(PL_LOAD, N_LOAD, 2);
 static int16_t load_ui;
 /* (FASE 1/10) THE PAGES' TITLES BY OFFSET. page_t carried a 4-byte pointer to a title and 0 B of padding
  * behind it (12 B a page, 1092 B for 91 pages); an offset is 2 B and drops the struct's alignment to 2, so a page
@@ -897,12 +899,12 @@ static const page_t PAGES[] = {
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..7) KNOB 2..4 edit */
 static uint8_t ms_ui_step;       /* (JIANT) the MSEQ page: the step (0..15) KNOB 2 edits */
 static const char *const N_RFOLW[] = {"OFF", "T1", "T2", "T3", "T4", "T5", "T6"};
-static const param_desc_t RESO_PITCH = PD("PITCH", F_INT, 0, 14, 0);   /* (0.6.5) RESO: the chord's steps up the scale (G_RPRE) */
-static const param_desc_t RESO_FOLW = PE("FOLLOW", N_RFOLW, 0);          /* .. the track whose notes it follows (G_RDAMP) */
-static const param_desc_t REV_PRE = PD("PRE", F_INT, 0, 100, 0);       /* ROOM / SPRING: the pre-delay, ms (G_RPRE) */
-static const param_desc_t REV_AIR = PD("AIR", F_SEMI, -24, 24, 0);    /* (0.6.12) SHIMMER / CLOUD: pitch and tone, down dark,
+static const param_desc_t RESO_PITCH = PD(PL_PITCH, F_INT, 0, 14, 0);   /* (0.6.5) RESO: the chord's steps up the scale (G_RPRE) */
+static const param_desc_t RESO_FOLW = PE(PL_FOLLOW, N_RFOLW, 0);          /* .. the track whose notes it follows (G_RDAMP) */
+static const param_desc_t REV_PRE = PD(PL_PRE, F_INT, 0, 100, 0);       /* ROOM / SPRING: the pre-delay, ms (G_RPRE) */
+static const param_desc_t REV_AIR = PD(PL_AIR, F_SEMI, -24, 24, 0);    /* (0.6.12) SHIMMER / CLOUD: pitch and tone, down dark,
                                                                        * up airy (G_RPRE; fx.c rev_air) */
-static const param_desc_t AP_BEAT = PE("RATE", N_APDIV, 2);          /* (0.6.9) AUTO PAN's RATE on the tempo (SYNC BEAT) */
+static const param_desc_t AP_BEAT = PE(PL_RATE, N_APDIV, 2);          /* (0.6.9) AUTO PAN's RATE on the tempo (SYNC BEAT) */
 static uint8_t sl_ui_step;       /* (JIANT 0.6.3) the SL PITCH page: the step KNOB 2 edits */
 
 /* (6.2) SEQ > TOOLS: the operation, its TIMES and the two actions the page's knobs turn (ui_seqtools.c). */
@@ -912,12 +914,12 @@ static const char *const N_SQOP[] = {"DUP", "HALF", "ROT <", "ROT >", "REV", "CL
                                      "EUCLID", "MIRROR", "THIN", "CRESC"};   /* (v1.5.18, appended: the stored
                                      * numbers of a project's tools keep their meaning; these are not stored) */
 static int16_t sq_op, sq_amt = 1;
-static const param_desc_t SQOP_DESC = PE("OP", N_SQOP, 0);
-static const param_desc_t SQAMT_DESC = PD("TIMES", F_INT, 1, 8, 0);
+static const param_desc_t SQOP_DESC = PE(PL_OP, N_SQOP, 0);
+static const param_desc_t SQAMT_DESC = PD(PL_TIMES, F_INT, 1, 8, 0);
 static const char *const N_SQGO[] = {"--", "TURN: GO"};
-static const param_desc_t SQGO_DESC = PE("APPLY", N_SQGO, 0);
+static const param_desc_t SQGO_DESC = PE(PL_APPLY, N_SQGO, 0);
 static const char *const N_SQUNDO[] = {"--", "TURN: UNDO"};
-static const param_desc_t SQUNDO_DESC = PE("UNDO", N_SQUNDO, 0);
+static const param_desc_t SQUNDO_DESC = PE(PL_UNDO, N_SQUNDO, 0);
 /* (FASE 2) LFO SHAPE's two, and VOICE 2's VEL (an amount: stored 0 = 100 % velocity, 127 = none) */
 /* (3.0) LFO CURVE's fourth card: RETRIG, the LFO's own. ON: a note restarts the LFO from PHASE; OFF: FREE, the LFO
  * runs on and a note joins it where it is. It was only reachable as PHASE's -1 on the LFO page, which reads as a
@@ -925,7 +927,7 @@ static const param_desc_t SQUNDO_DESC = PE("UNDO", N_SQUNDO, 0);
 static int16_t lfo_rt_ui;
 /* (FASE 5/6 2026-12-26) the same two words as N_ONOFF above: one table, not two (8 B of XIP) */
 #define N_RT N_ONOFF
-static const param_desc_t RETRIG_DESC = PE("RETRIG", N_RT, 1);
+static const param_desc_t RETRIG_DESC = PE(PL_RETRIG, N_RT, 1);
 static void lfo_retrig_put(int32_t on)
 {
     int16_t *ph = &TSEL->p[P_LPHASE];
@@ -935,14 +937,14 @@ static void lfo_retrig_put(int32_t on)
         *ph = -1;                                     /* FREE */
     }
 }
-static const param_desc_t SLEW_DESC = {"SLEW", F_PCTINV, 0, 127, 127, 0};
-static const param_desc_t INVERT_DESC = {"INVERT", F_PCTINV, 0, 127, 127, 0};
-static const param_desc_t VEL_DESC = {"VEL", F_PCTINV, 0, 127, 0, 0};
+static const param_desc_t SLEW_DESC = { PL_SLEW, F_PCTINV, 0, 127, 127, PN_NONE};
+static const param_desc_t INVERT_DESC = { PL_INVERT, F_PCTINV, 0, 127, 127, PN_NONE};
+static const param_desc_t VEL_DESC = { PL_VEL, F_PCTINV, 0, 127, 0, PN_NONE};
 /* (v2.29.1) ENV CURVE's one knob: the attack's own bend, the range MD_ECRV has (-64 a slow start, a swell .. 63
  * the edge of a gate, 0 the straight line every envelope drew before v2.27.0). It is not a song parameter:
  * the number lives in the track's matrix slot, which is where mod_ecrv_set/get keep it, so it survives a
  * project save exactly as any other slot does and MOD shows the same value on the same track. */
-static const param_desc_t ECRV_DESC = {"CURVE", F_BIPCT, -64, 63, 0, 0};
+static const param_desc_t ECRV_DESC = { PL_CURVE, F_BIPCT, -64, 63, 0, PN_NONE};
 static int16_t ecrv_ui, ecrv_ui_l;      /* the card's number, and the slot's last read: they differ only after a turn */
 static uint8_t ecrv_ui_ok;              /* the page has read the slot once since boot / the track changed */
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
@@ -1093,9 +1095,9 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (pg->graph == GR_MOD) {                        /* SRC DST AMT of the slot shown */
         if (mod_ui_slot >= 4u) {                      /* (FASE 8) slots 5..8: t->mx, with no parameter id of their own */
-            static const param_desc_t MSRC_D = PE("SRC", N_MSRC, 0);
-            static const param_desc_t MDST_D = PE("DST", N_MDST, 0);
-            static const param_desc_t MAMT_D = PD("AMT", F_BIPCT, -64, 63, 0);
+            static const param_desc_t MSRC_D = PE(PL_SRC, N_MSRC, 0);
+            static const param_desc_t MDST_D = PE(PL_DST, N_MDST, 0);
+            static const param_desc_t MAMT_D = PD(PL_AMT, F_BIPCT, -64, 63, 0);
             *valp = &TSEL->mx[mod_ui_slot - 4u][slot - 1u];
             return slot == 1u ? &MSRC_D : slot == 2u ? &MDST_D : &MAMT_D;
         }
@@ -1181,3 +1183,16 @@ const char PRESET_NAMES[] =
     "RUST KIT\0DEEP HOUSE\0SWARM KIT\0"
     "SUB TONE\0PERC 3RD\0BROKEN ROTOR\0";
 #endif
+
+/* (FASE 4/16) THE TWO TABLES AND THEIR ACCESSORS, AFTER EVERY N_* TABLE IS DEFINED. The descriptor keeps
+ * one byte each; these are the indirections that turn them back into the pointer a reader wants. Out of
+ * line on purpose: a call costs less in graph / ui than inlining the table lookup at every draw site. */
+#include "param_names.h"
+const char *param_label(const param_desc_t *d)
+{
+    return d->label ? PD_LABELS + d->label : 0;
+}
+const char *const *param_names(const param_desc_t *d)
+{
+    return d->names ? PD_NAMES_TAB[d->names - 1] : 0;
+}

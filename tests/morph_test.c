@@ -77,7 +77,7 @@ int main(void)
             int16_t *vp = 0;
             const param_desc_t *d = page_desc(pg, 3u, &vp);
             check("the action row names its four states and starts at --",
-                  d && vp && str_eq(d->label, "SCENE") && str_eq(N_MSCG[0], "--") && vp == &msc_ui_g && msc_ui_g == 0);
+                  d && vp && str_eq(param_label(d), "SCENE") && str_eq(N_MSCG[0], "--") && vp == &msc_ui_g && msc_ui_g == 0);
         }
     }
 

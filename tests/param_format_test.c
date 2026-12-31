@@ -34,7 +34,7 @@ static void one(const param_desc_t *d, int32_t v)
     if (buf[11] != GUARD || buf[10] != GUARD || buf[9] != GUARD) {
         if (fails++ < 12)
             printf("FAIL %s: %s = %d overwrote past 9 bytes (9..11 = %02X %02X %02X)\n",
-                   g_where, d->label ? d->label : "?", (int)v, buf[9], buf[10], buf[11]);
+                   g_where, param_label(d) ? param_label(d) : "?", (int)v, buf[9], buf[10], buf[11]);
         return;
     }
     for (i = 0; i < 9 && buf[i] != 0; i++)
@@ -42,12 +42,12 @@ static void one(const param_desc_t *d, int32_t v)
     if (i == 9) {
         if (fails++ < 12)
             printf("FAIL %s: %s = %d left no terminator inside 9 bytes\n", g_where,
-                   d->label ? d->label : "?", (int)v);
+                   param_label(d) ? param_label(d) : "?", (int)v);
         return;
     }
     if (!unit) {
         if (fails++ < 12)
-            printf("FAIL %s: %s = %d left the unit pointer unset\n", g_where, d->label ? d->label : "?", (int)v);
+            printf("FAIL %s: %s = %d left the unit pointer unset\n", g_where, param_label(d) ? param_label(d) : "?", (int)v);
     }
 }
 
@@ -58,7 +58,7 @@ static void sweep(const param_desc_t *t, uint32_t n, const char *where)
     int32_t v;
     g_where = where;
     for (i = 0; i < n; i++) {
-        if (!t[i].label)
+        if (!param_label(&t[i]))
             continue;
         for (v = -32768; v <= 32767; v++)
             one(&t[i], v);

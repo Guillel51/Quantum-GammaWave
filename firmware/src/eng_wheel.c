@@ -433,22 +433,22 @@ uint16_t WHEEL_PRESETS[PRESET_N_WHEEL_PRESETS];   /* (3.3.3) the name offsets: e
 #endif
 
 static const param_desc_t WHEEL_CH[3] = {
-    {"LEAK", F_PCTINV, 0, 127, 127, 0}, {"ROTOR+", F_PCTINV, 0, 127, 127, 0},
-    {"P.DCY", F_PCT, 0, 127, 0, 0},
+    { PL_LEAK, F_PCTINV, 0, 127, 127, PN_NONE}, { PL_ROTOR_2, F_PCTINV, 0, 127, 127, PN_NONE},
+    { PL_P_DCY, F_PCT, 0, 127, 0, PN_NONE},
 };
 
 static const engine_t ENG_WHEEL = {
     .name = "WHEEL",
     .page_title = {"BARS", "TONE", "CHAR"},
     .edit = {
-        {"REG", F_ENUM, 0, 15, 4, N_DRW_REG},
-        {"SUB", F_INT, -8, 8, 0, 0},
-        {"BODY", F_INT, -8, 8, 0, 0},
-        {"TOP", F_INT, -8, 8, 0, 0},
-        {"PERC", F_ENUM, 0, 6, 0, N_DRW_PERC},
-        {"CLICK", F_PCT, 0, 127, 40, 0},
-        {"DRIVE", F_PCT, 0, 127, 0, 0},
-        {"ROTOR", F_ENUM, 0, 2, 1, N_DRW_ROTR},
+        { PL_REG, F_ENUM, 0, 15, 4, PN(N_DRW_REG)},
+        { PL_SUB, F_INT, -8, 8, 0, PN_NONE},
+        { PL_BODY, F_INT, -8, 8, 0, PN_NONE},
+        { PL_TOP, F_INT, -8, 8, 0, PN_NONE},
+        { PL_PERC, F_ENUM, 0, 6, 0, PN(N_DRW_PERC)},
+        { PL_CLICK, F_PCT, 0, 127, 40, PN_NONE},
+        { PL_DRIVE, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_ROTOR, F_ENUM, 0, 2, 1, PN(N_DRW_ROTR)},
     },
     .presets = WHEEL_PRESETS,
     .npresets = NELEM(WHEEL_PRESETS),

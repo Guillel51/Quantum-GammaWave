@@ -29,7 +29,7 @@ static int32_t tk(uint32_t c)
 {
     int16_t *vp;
     const param_desc_t *d = page_desc(cur_page(), c, &vp);
-    int32_t r = d && d->label && d->label[0] != '-' ? RATIO(d, enum_rank(d, *vp)) : -1;
+    int32_t r = d && param_label(d) && param_label(d)[0] != '-' ? RATIO(d, enum_rank(d, *vp)) : -1;
     return r < 0 ? 500 : r;
 }
 /* (FASE 5e) EVERY MODEL'S OWN EMBLEM. The four cards above these panels carry the bus's icon (a small reverb or
@@ -906,11 +906,11 @@ static void tech_dest(const track_t *t, int lfo)
         int16_t *vp;
         const param_desc_t *d = page_desc(pg, (uint32_t)c, &vp);
         int32_t y = 29 + c * 23, yc = y + 17, uw, hot;
-        if (!d || !d->label || d->label[0] == '-')
+        if (!d || !param_label(d) || param_label(d)[0] == '-')
             continue;
         hot = ui.hot_t && ui.hot_col == (uint32_t)c;
         cv_rrect(12, y, 216, 23, 3, T_SURF, T_BG);
-        cv_text_on(17, y - 2, &AF_S, d->label, hot ? T_ACCENT : T_MID, T_SURF);
+        cv_text_on(17, y - 2, &AF_S, param_label(d), hot ? T_ACCENT : T_MID, T_SURF);
         param_format(d, *vp, vb, &unit);
         if (d->fmt == F_ENUM) {                          /* a choice, not an amount (ENV DEST's LOOP): its chip and
                                                           * the envelopes it repeats, and no rail -- a mode is not a

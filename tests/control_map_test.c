@@ -57,7 +57,7 @@ static void sweep_page(const page_t *pg)
     for (s = 0; s < 4u; s++) {
         check("a descriptor comes with its value", !d[s] || vp[s], pg->title, s);
         check("a value comes with its descriptor", !vp[s] || d[s], pg->title, s);
-        check("a label is printed", !d[s] || d[s]->label[0], pg->title, s);
+        check("a label is printed", !d[s] || param_label(d[s])[0], pg->title, s);
         /* 3. an empty slot in the table answers with nothing */
         if (!computed_page(pg) && pg->id[s] == 0xFF)
             check("an empty slot has no control", !d[s] && !vp[s], pg->title, s);
@@ -135,7 +135,7 @@ static void stereo_width(void)
     check("STEREO M/S exists", pg != 0, "STEREO M/S", 0);
     if (!pg) return;
     d = page_desc(pg, 0, &vp);
-    check("STEREO M/S is the master width", d && vp == &song.g[G_MWIDTH] && !strcmp(d->label, "M-WIDE") &&
+    check("STEREO M/S is the master width", d && vp == &song.g[G_MWIDTH] && !strcmp(param_label(d), "M-WIDE") &&
                                                  d->def == 64, "STEREO M/S", 0);
     before = TSEL->p[P_DXIMG];
     if (vp) *vp = 100;
@@ -147,7 +147,7 @@ static void stereo_width(void)
     if (!pg) return;
     d = page_desc(pg, 2, &vp);
     check("VOICE 2's slot 3 is still ENV VEL",
-          d && vp == &TSEL->p[P_DXIMG] && !strcmp(d->label, "VEL"), "VOICE 2", 2);
+          d && vp == &TSEL->p[P_DXIMG] && !strcmp(param_label(d), "VEL"), "VOICE 2", 2);
 }
 
 int main(void)

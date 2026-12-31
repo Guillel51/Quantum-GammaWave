@@ -27,7 +27,7 @@ static int ev_id_ok(const track_t *t, uint32_t id)
     if (id >= P_LN0 && id <= P_LN7)
         return drum_track(t);
     d = track_desc(t, id);
-    return d && d->label && d->label[0] && d->label[0] != '-' && d->max > d->min;
+    return d && param_label(d) && param_label(d)[0] && param_label(d)[0] != '-' && d->max > d->min;
 }
 /* its name in the list and on the card (b holds 12): the page's word before the card's label where the label alone
  * would say two things (ENV ATK, ENV FLT: ENV DEST's, LFO FLT: LFO DEST's) */
@@ -35,7 +35,7 @@ static void ev_name(const track_t *t, uint32_t id, char *b)
 {
     const char *pre = id >= P_ATK && id <= P_ED_SHP ? "ENV " : id >= P_LRATE && id <= P_LD_AMP ? "LFO " : "";
     str_cpy(b, pre, 12);
-    str_cat(b, 12, id == P_LEVEL ? "LEVEL" : id == P_GLIDE ? "GLIDE" : track_desc(t, id)->label);
+    str_cat(b, 12, id == P_LEVEL ? "LEVEL" : id == P_GLIDE ? "GLIDE" : param_label(track_desc(t, id)));
 }
 /* the next parameter after id in direction dir (+1 / -1) that is free on track t's step (a record there: skipped);
  * id itself when there is none */

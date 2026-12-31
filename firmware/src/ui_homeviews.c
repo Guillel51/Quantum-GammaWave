@@ -561,11 +561,11 @@ static void hv_perf(const track_t *t, uint16_t c)
         const param_desc_t *d = id >= P_E0 && id < P_E0 + 8u ? &e_knob_eng(t)->edit[id - (uint32_t)P_E0] : 0;
         int32_t x = 16 + (int32_t)i * 54;
         char n[10];
-        const char *lab = (d && d->label) ? d->label : p_short(id, n);   /* a descriptor may carry no label */
+        const char *lab = (d && param_label(d)) ? param_label(d) : p_short(id, n);   /* a descriptor may carry no label */
         cv_text(x, 175, &AF_S, lab, i == 0 ? c : T_MID);   /* (FASE 7/7) label and value on separate rows: a long label and a 3-digit value shared one row and overlapped */
         if (d) {
-            if (d->fmt == F_ENUM && d->names && t->p[id] >= 0)
-                str_cpy(n, d->names[t->p[id]], sizeof n);
+            if (d->fmt == F_ENUM && d->names != PN_NONE && t->p[id] >= 0)
+                str_cpy(n, param_name(d, (uint32_t)t->p[id]), sizeof n);
             else {
                 fmt_int(n, (int32_t)t->p[id]);
                 if (param_unit(d)[0]) hv_cat(n, param_unit(d), sizeof n);   /* the one descriptor unit */

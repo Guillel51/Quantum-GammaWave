@@ -114,16 +114,16 @@ int main(void)
                     pi = i;
             d = page_desc(PAGES + pi, 1, &bp);
             check("LFO CURVE knob 2 is SLEW and writes SLEW",
-                  d && str_eq(d->label, "SLEW") && bp == &TSEL->p[P_X2]);
+                  d && str_eq(param_label(d), "SLEW") && bp == &TSEL->p[P_X2]);
             d = page_desc(PAGES + pi, 2, &bp);
             check("LFO CURVE knob 3 is INVERT and writes INVERT",
-                  d && str_eq(d->label, "INVERT") && bp == &TSEL->p[P_X3]);
+                  d && str_eq(param_label(d), "INVERT") && bp == &TSEL->p[P_X3]);
             d = page_desc(PAGES + pi, 0, &bp);
-            check("LFO CURVE knob 1 is still CURVE", d && str_eq(d->label, "CURVE") && bp == &TSEL->p[P_LSHP]);
+            check("LFO CURVE knob 1 is still CURVE", d && str_eq(param_label(d), "CURVE") && bp == &TSEL->p[P_LSHP]);
             /* (3.0) the fourth card: the LFO's RETRIG, PHASE read as OFF/ON (-1 FREE = OFF) */
             TSEL->p[P_LPHASE] = 64;
             d = page_desc(PAGES + pi, 3, &bp);
-            check("LFO CURVE knob 4 is RETRIG", d && str_eq(d->label, "RETRIG"));
+            check("LFO CURVE knob 4 is RETRIG", d && str_eq(param_label(d), "RETRIG"));
             check("  RETRIG shows ON when a note restarts the LFO (PHASE 64)", bp && *bp == 1);
             TSEL->p[P_LPHASE] = -1;
             d = page_desc(PAGES + pi, 3, &bp);

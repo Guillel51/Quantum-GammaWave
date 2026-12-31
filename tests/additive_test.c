@@ -534,11 +534,11 @@ int main(void)
     printf("== ADDTV (engine %u, %u presets)\n", e, ENGINES[e]->npresets);
     check("listed (eng_ok) and reachable with the PRESETS knob", eng_ok(e) && eng_rank(e) < NENG_SHOWN);
     check("EDIT 1 is SPECTR (SPECTRUM) first (MD_E1: the matrix can move the spectrum)",
-          strcmp(ENGINES[e]->edit[0].label, "SPECTR") == 0 && ENGINES[e]->edit[0].max == 127);
+          strcmp(param_label(&ENGINES[e]->edit[0]), "SPECTR") == 0 && ENGINES[e]->edit[0].max == 127);
     check("the CHARACTER page has EVOLVE (the slow walk of SPECTRUM) and 8 partials",
-          ENGINES[e]->ch_n >= 1 && ENGINES[e]->ch && strcmp(ENGINES[e]->ch[0].label, "EVOLVE") == 0);
+          ENGINES[e]->ch_n >= 1 && ENGINES[e]->ch && strcmp(param_label(&ENGINES[e]->ch[0]), "EVOLVE") == 0);
     check("CHARACTER 2 is RULE (FASE 3), an amount that is off at its default",
-          ENGINES[e]->ch_n == 2 && strcmp(ENGINES[e]->ch[1].label, "RULE") == 0 && ENGINES[e]->ch[1].def == 127);
+          ENGINES[e]->ch_n == 2 && strcmp(param_label(&ENGINES[e]->ch[1]), "RULE") == 0 && ENGINES[e]->ch[1].def == 127);
     check("the engine is in the factory library with at least 8 sounds", engine_library(ENGINES[e]) >= 8);
     profiles();
     tilt();

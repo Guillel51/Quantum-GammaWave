@@ -374,21 +374,21 @@ uint16_t PHASE_PRESETS[PRESET_N_PHASE_PRESETS];   /* (3.3.3) the name offsets: e
 #endif
 
 static const param_desc_t PHASE_CH[2] = {
-    {"HARM", F_PCTINV, 0, 127, 127, 0}, {"NOISE", F_PCTINV, 0, 127, 127, 0},
+    { PL_HARM, F_PCTINV, 0, 127, 127, PN_NONE}, { PL_NOISE, F_PCTINV, 0, 127, 127, PN_NONE},
 };
 
 static const engine_t ENG_PHASE = {
     .name = "PHASE",
     .page_title = {"PHS", "LINE", "CHAR"},
     .edit = {
-        {"WAVE", F_ENUM, 0, 9, 0, N_PD_WAVE},   /* (FASE 3) 0..9: RECT appended */
-        {"WAVE2", F_ENUM, 0, 10, 0, N_PD_WAVE2},   /* (FASE 3) 0..10: SYNC and RECT appended */
-        {"DCW", F_PCT, 0, 127, 60, 0},
-        {"ENV", F_PCT, 0, 127, 64, 0},
-        {"DETUNE", F_CENTK, 0, 127, 0, 0},
-        {"LINE", F_ENUM, 0, 2, 0, N_PD_LINE},
-        {"SUB", F_PCT, 0, 127, 0, 0},
-        {"FB", F_PCT, 0, 127, 0, 0},
+        { PL_WAVE, F_ENUM, 0, 9, 0, PN(N_PD_WAVE)},   /* (FASE 3) 0..9: RECT appended */
+        { PL_WAVE2, F_ENUM, 0, 10, 0, PN(N_PD_WAVE2)},   /* (FASE 3) 0..10: SYNC and RECT appended */
+        { PL_DCW, F_PCT, 0, 127, 60, PN_NONE},
+        { PL_ENV, F_PCT, 0, 127, 64, PN_NONE},
+        { PL_DETUNE, F_CENTK, 0, 127, 0, PN_NONE},
+        { PL_LINE, F_ENUM, 0, 2, 0, PN(N_PD_LINE)},
+        { PL_SUB, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_FB, F_PCT, 0, 127, 0, PN_NONE},
     },
     .presets = PHASE_PRESETS,
     .npresets = NELEM(PHASE_PRESETS),

@@ -45,9 +45,9 @@ static const engine_t ENG_GONE = {
     .name = "-",
     .page_title = {"-", "-"},
     .edit = {
-        {"-", F_INT, 0, 127, 0, 0}, {"-", F_INT, 0, 127, 0, 0}, {"-", F_INT, 0, 127, 0, 0},
-        {"-", F_INT, 0, 127, 0, 0}, {"-", F_INT, 0, 127, 0, 0}, {"-", F_INT, 0, 127, 0, 0},
-        {"-", F_INT, 0, 127, 0, 0}, {"-", F_INT, 0, 127, 0, 0},
+        { PL_DASH, F_INT, 0, 127, 0, PN_NONE}, { PL_DASH, F_INT, 0, 127, 0, PN_NONE}, { PL_DASH, F_INT, 0, 127, 0, PN_NONE},
+        { PL_DASH, F_INT, 0, 127, 0, PN_NONE}, { PL_DASH, F_INT, 0, 127, 0, PN_NONE}, { PL_DASH, F_INT, 0, 127, 0, PN_NONE},
+        { PL_DASH, F_INT, 0, 127, 0, PN_NONE}, { PL_DASH, F_INT, 0, 127, 0, PN_NONE},
     },
     .note_on = phys_gone_note_on,
     .render = phys_gone_render,

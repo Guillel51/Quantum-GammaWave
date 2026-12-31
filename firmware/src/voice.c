@@ -1571,7 +1571,7 @@ static void engine_block(track_t *t)
         if (memcmp(&t->p[P_E0], t->pe_old, 8u * sizeof t->pe_old[0]))
             for (i = 0; i < 8u; i++) {
                 const param_desc_t *d = e->desc ? e->desc(t, i) : 0;
-                if (t->p[P_E0 + i] != t->pe_old[i] && ((d ? d : &e->edit[i])->fmt == F_ENUM || (d ? d : &e->edit[i])->names))
+                if (t->p[P_E0 + i] != t->pe_old[i] && ((d ? d : &e->edit[i])->fmt == F_ENUM || (d ? d : &e->edit[i])->names != PN_NONE))
                     break;
             }
         else

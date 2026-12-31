@@ -2815,13 +2815,13 @@ static int test_roll(void)
                 const param_desc_t *d = PAGES[id].scope == SC_GLOBAL || PAGES[id].scope == SC_TRACK ||
                                         PAGES[id].scope == SC_ENGINE ? page_desc(cur_page(), c, &vp) : 0;
                 int32_t v, v0;
-                if (!d || !d->label || d->label[0] == '-' || ((act_cols() >> c) & 1u)) continue;
+                if (!d || !param_label(d) || param_label(d)[0] == '-' || ((act_cols() >> c) & 1u)) continue;
                 v0 = *vp;
                 for (v = d->min; v < d->max && v - d->min < 40; v++) {
                     *vp = (int16_t)v; ui.frame += ROLL_SNAP; draw_columns();
                     *vp = (int16_t)(v + 1); ui.frame += ROLL_SNAP; draw_columns();
                     if (ui.roll[c].from[0] && (d->fmt == F_ENUM || d->fmt == F_NOTE || d->fmt == F_ONOFF)) {
-                        printf("  %s/%s %s: %s rolls\n", ENGINES[e]->name, PAGES[id].title, d->label, ui.roll[c].from);
+                        printf("  %s/%s %s: %s rolls\n", ENGINES[e]->name, PAGES[id].title, param_label(d), ui.roll[c].from);
                         ok = 0;
                     }
                     n += ui.roll[c].from[0] != 0;
@@ -3802,9 +3802,9 @@ static int test_layer(void)
     ok = cur_page()->fam == FAM_FX && cur_page()->id[0] == G_RTYPE && cur_page()->id[1] == G_RSIZE &&
          cur_page()->id[2] == G_RDAMP && song.g[G_RTYPE] == 0;
     turn(EN_K1, 1);
-    ok &= song.g[G_RTYPE] == 1 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "SPRING");
+    ok &= song.g[G_RTYPE] == 1 && str_eq(param_names(&GP[G_RTYPE])[song.g[G_RTYPE]], "SPRING");
     turn(EN_K1, 5);                                  /* (JIANT 0.5: SHIMR RESO CLOUD after it) */
-    ok &= song.g[G_RTYPE] == 4 && str_eq(GP[G_RTYPE].names[4], "CLOUD");
+    ok &= song.g[G_RTYPE] == 4 && str_eq(param_names(&GP[G_RTYPE])[4], "CLOUD");
     song.playing = 0;
     project_save(2);
     turn(EN_K1, -1);
@@ -7558,7 +7558,7 @@ static int test_seq_tools(void)
         ui_power_on(); go_title("SHIFT"); frame();
         ok = str_eq(cur_page()->title, "SHIFT") && cur_page()->id[2] == P_TCHAN;
         param_format(track_desc(t3, P_TCHAN), t3->p[P_TCHAN], v, &u);
-        ok &= str_eq(v, "100") && str_eq(track_desc(t3, P_TCHAN)->label, "CHANCE");
+        ok &= str_eq(v, "100") && str_eq(param_label(track_desc(t3, P_TCHAN)), "CHANCE");
         turn(EN_K3, -127);
         param_format(track_desc(t3, P_TCHAN), t3->p[P_TCHAN], v, &u);
         memset(&st, 0, sizeof st);
@@ -8006,7 +8006,7 @@ static int test_lofi_rtrg(void)
                  v->s[2] == 24000 && v->ph[1] == (24000u << 8));
     go_title("RETRIG");
     bad += check("  the RETRIG page: LOFI FLOAT's, T.CLK on KNOB 1", str_eq(cur_page()->title, "RETRIG") &&
-                 str_eq(track_desc(t, P_LRTRG)->label, "T.CLK"));
+                 str_eq(param_label(track_desc(t, P_LRTRG)), "T.CLK"));
     t->p[P_E1] = 0;
     bad += check("  not on LOFI's other waves", !page_visible(ui.page));
     return bad;
@@ -9788,9 +9788,9 @@ static int test_div_order(void)
         for (n = 0; n < 40; n++) v = param_turn(d, v, -1);
         for (n = 0; n <= (d == &GP[G_DTIME] ? DT_FREE - 1 : d->max - d->min); n++) {   /* (TIME: its divisions; the
                                                          * free times past them: test_dtime_free) */
-            len = d->names == N_SLDIV ? 1000000u / SL_DEN[v] : div_samples((uint32_t)v);
+            len = param_names(d) == N_SLDIV ? 1000000u / SL_DEN[v] : div_samples((uint32_t)v);
             if (!(len < prev && enum_rank(d, v) == d->min + n && !((seen >> v) & 1))) {
-                printf("  %s: %s (value %d, place %d, length %u) after %u\n", d->label, d->names[v], (int)v,
+                printf("  %s: %s (value %d, place %d, length %u) after %u\n", param_label(d), param_names(d)[v], (int)v,
                        (int)enum_rank(d, v), len, prev);
                 ok = 0;
             }
@@ -9831,11 +9831,11 @@ static int test_div_order(void)
             if (!page_visible(id) || !(d = page_desc(cur_page(), c, &vp)) || !vp || !enum_order(d))
                 continue;
             found++;
-            *vp = d->names != N_SLDIV ? 2 : 1;      /* 1/16 */
+            *vp = param_names(d) != N_SLDIV ? 2 : 1;      /* 1/16 */
             turn(EN_K1 + c, 1);
-            ok &= *vp == (d->names != N_SLDIV ? 5 : 4);  /* 16T */
+            ok &= *vp == (param_names(d) != N_SLDIV ? 5 : 4);  /* 16T */
             turn(EN_K1 + c, -2);
-            ok &= *vp == (d->names != N_SLDIV ? 4 : 3);  /* 8T */
+            ok &= *vp == (param_names(d) != N_SLDIV ? 4 : 3);  /* 8T */
         }
     bad += check("#48 the pages' knobs step the divisions by length (SEQ, ARP, DLY, SLICER)", ok && found >= 4u);
     return bad;
@@ -11530,7 +11530,7 @@ static int test_organic(void)
                 const param_desc_t *pd = m[1] >= MD_E1 && m[1] < MD_E1 + 8 ? track_desc(&trk[k], P_E0 + (uint32_t)(m[1] - MD_E1)) : 0;
                 routes++;
                 per[m[0] - MS_M1]++;
-                bad_dst += !m[1] || !m[2] || (pd && (pd->max <= pd->min || pd->label[0] == '-'));
+                bad_dst += !m[1] || !m[2] || (pd && (pd->max <= pd->min || param_label(pd)[0] == '-'));
             }
         }
     ok = routes == 2u * NTRK && per[0] == NTRK - NTRK / 2u && per[1] == NTRK / 2u && per[2] == NTRK - NTRK / 2u &&
@@ -12009,7 +12009,7 @@ static int test_home_viz(void)
         draw_glide(ms0, fr0);
         if (*vp == v0 || card_hash() == h0) {
             printf("ui:   HOME bay: KNOB %d (%s) no longer changes its parameter and its readout\n", i + 1,
-                   d->label && d->label[0] ? d->label : "?");
+                   param_label(d) && param_label(d)[0] ? param_label(d) : "?");
             bad++;
         }
         turn(EN_K1 + i, -5);
@@ -12891,7 +12891,7 @@ static int test_global_len(void)
     go_title("LENGTH");
     d = page_desc(cur_page(), 0, &vp);
     bad += check("GLO > LENGTH: one control, LINK, on the song's global",
-                 cur_page()->fam == FAM_GLO && d && str_eq(d->label, "LINK") && vp == &song.g[G_GLEN] &&
+                 cur_page()->fam == FAM_GLO && d && str_eq(param_label(d), "LINK") && vp == &song.g[G_GLEN] &&
                  d->fmt == F_STEPS && d->min == 0 && d->max == NSTEP);
     ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "LENGTH");
     turn(EN_K1, 32);

@@ -99,18 +99,18 @@ int main(void)
     host_preset(&trk[0], 2u, 0u);
     d = track_desc(&trk[0], P_E0);                   /* the descriptor the knob, the page and the editor read */
     d2 = track_desc(&trk[0], P_E1);                  /* WAVE2's */
-    check("PHASE's WAVE offers ten values", d && d->max == (int32_t)NW - 1 && d->names && d->names[NW - 1] &&
-          !strcmp(d->names[NW - 1], "RECT"));
-    check("the nine waves of before keep their names", d && d->names && !strcmp(d->names[0], "SAW") &&
-          !strcmp(d->names[8], "SYNC"));
+    check("PHASE's WAVE offers ten values", d && d->max == (int32_t)NW - 1 && param_names(d) && param_names(d)[NW - 1] &&
+          !strcmp(param_names(d)[NW - 1], "RECT"));
+    check("the nine waves of before keep their names", d && param_names(d) && !strcmp(param_names(d)[0], "SAW") &&
+          !strcmp(param_names(d)[8], "SYNC"));
 
-    check("PHASE's WAVE2 reaches SYNC and RECT", d2 && d2->max == 10 && d2->names &&
-          !strcmp(d2->names[9], "SYNC") && !strcmp(d2->names[10], "RECT"));
+    check("PHASE's WAVE2 reaches SYNC and RECT", d2 && d2->max == 10 && param_names(d2) &&
+          !strcmp(param_names(d2)[9], "SYNC") && !strcmp(param_names(d2)[10], "RECT"));
 
     for (i = 0; i < NW; i++) {
         r[i] = go(i, 0u);
         if (getenv("PW_VERBOSE"))
-            printf("  w %u %-5s hash %016llx pk %d mean %lld/%u\n", i, d->names[i],
+            printf("  w %u %-5s hash %016llx pk %d mean %lld/%u\n", i, param_names(d)[i],
                    (unsigned long long)r[i].h, r[i].pk,
                    (long long)(r[i].n ? r[i].sum / (int64_t)r[i].n : 0), r[i].n);
     }
@@ -122,7 +122,7 @@ int main(void)
             if (r[i].h == r[j].h) {
                 uniq = 0;
                 dup |= 1u << j;
-                printf("phase wave: %s sounds the same as %s\n", d->names[i], d->names[j]);
+                printf("phase wave: %s sounds the same as %s\n", param_names(d)[i], param_names(d)[j]);
             }
         distinct += (uint32_t)uniq;
     }

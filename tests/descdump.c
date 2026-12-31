@@ -40,14 +40,14 @@ static void js_desc(const param_desc_t *d)
 {
     int32_t i;
     printf("{\"label\":");
-    js_str(d->label);
+    js_str(param_label(d));
     printf(",\"fmt\":%d,\"min\":%d,\"max\":%d,\"def\":%d,\"names\":", d->fmt, d->min, d->max, d->def);
-    if (d->fmt == F_ENUM && d->names) {
+    if (d->fmt == F_ENUM && param_names(d)) {
         putchar('[');
         for (i = 0; i <= d->max - d->min; i++) {
             if (i)
                 putchar(',');
-            js_str(d->names[i]);
+            js_str(param_names(d)[i]);
         }
         putchar(']');
     } else {
@@ -236,14 +236,14 @@ int main(void)
         for (k = 0, e = 0; k < (uint32_t)P_E0 + G_COUNT; k++) {
             const param_desc_t *d = k < (uint32_t)P_E0 ? &TP[k] : &GP[k - P_E0];
             int32_t v = d->def, n;
-            if (d->fmt != F_ENUM || !d->names || d->max <= d->min)
+            if (d->fmt != F_ENUM || !param_names(d) || d->max <= d->min)
                 continue;
             for (n = 0; n < 64; n++)
                 v = param_turn(d, v, -1);
             printf("%s[%d,%d,[", e++ ? "," : "", k < (uint32_t)P_E0 ? 0 : 1, k < (uint32_t)P_E0 ? (int)k : (int)(k - P_E0));
             for (n = 0; n < 64; n++) {
                 int32_t w = param_turn(d, v, 1);
-                js_str(d->names[v - d->min]);
+                js_str(param_names(d)[v - d->min]);
                 if (w == v)
                     break;
                 putchar(',');

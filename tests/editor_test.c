@@ -1031,7 +1031,7 @@ static int drum_kit_retired(void)
     a[1] = P_E4;
     request(ED_DESC, a, 2);
     ok &= !strcmp((const char *)host_wire + 5 + 3 + 6, "NOISE");
-    ok &= !strcmp(ENG_DRUM.edit[6].label, "FOLD");
+    ok &= !strcmp(param_label(&ENG_DRUM.edit[6]), "FOLD");
     bad += check("DESC of DRUM: MORPH (KIT's slot), NOISE (SNAP's), FOLD (KICK's)", ok);
     {   /* a project whose DRUM tracks hold KIT 0..3: loaded as MRPH 0..3 */
         static project_t p;

@@ -187,14 +187,14 @@ int main(void)
     /* 4. the descriptors */
     setup(an, SAW, 127, 127, 127, 127);
     d = track_desc(&trk[0], P_LN0);
-    check("ANALOG's P_LN0 is labelled SYNC, 0..127, neutral 127", d && !strcmp(d->label, "SYNC") &&
+    check("ANALOG's P_LN0 is labelled SYNC, 0..127, neutral 127", d && !strcmp(param_label(d), "SYNC") &&
           d->min == 0 && d->max == 127 && d->def == 127);
     d = track_desc(&trk[0], P_LN1);
-    check("ANALOG's P_LN1 is labelled SUB, 0..127, neutral 127", d && !strcmp(d->label, "SUB") &&
+    check("ANALOG's P_LN1 is labelled SUB, 0..127, neutral 127", d && !strcmp(param_label(d), "SUB") &&
           d->min == 0 && d->max == 127 && d->def == 127);
     setup(ad, 0, 127, 127, 127, 127);
     d = track_desc(&trk[0], P_LN7);
-    check("ADDITIVE's P_LN7 is still its DRAW level H8, neutral 127", d && !strcmp(d->label, "H8") &&
+    check("ADDITIVE's P_LN7 is still its DRAW level H8, neutral 127", d && !strcmp(param_label(d), "H8") &&
           d->def == 127);
 
     /* 5. every one of the ten knobs moves the audio: each is forced to its far end (0) against the same note

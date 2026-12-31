@@ -317,9 +317,9 @@ static int32_t bg_knob(uint32_t c, const char **lab)
     /* HOME's four mini-knobs are the four HOME encoders, not the last page's columns. Using page_desc()
      * here made the indicators follow a stale page and desynchronise from KNOB 1..4. */
     const param_desc_t *d = ui.home ? home_param(c, &vp) : page_desc(cur_page(), c, &vp);
-    int32_t r = d && d->label && d->label[0] != '-' ? RATIO(d, enum_rank(d, *vp)) : -1;
+    int32_t r = d && param_label(d) && param_label(d)[0] != '-' ? RATIO(d, enum_rank(d, *vp)) : -1;
     if (lab)
-        *lab = d && d->label ? d->label : "";
+        *lab = d && param_label(d) ? param_label(d) : "";
     return r < 0 ? -1 : r * 256 / 1000;
 }
 

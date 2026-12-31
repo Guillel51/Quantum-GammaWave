@@ -364,23 +364,23 @@ uint16_t AD_PRESETS[PRESET_N_AD_PRESETS];   /* (3.3.3) the name offsets: each re
 #endif
 
 static const param_desc_t AD_CH[2] = {
-    {"EVOLVE", F_PCT, 0, 127, 127, 0},            /* (CHARACTER) a slow walk of SPECTRUM, inverted as the
+    { PL_EVOLVE, F_PCT, 0, 127, 127, PN_NONE},            /* (CHARACTER) a slow walk of SPECTRUM, inverted as the
                                                       * first two slots are: 127 still, down from there drifts */
-    {"RULE", F_PCTINV, 0, 127, 127, 0},           /* (FASE 3) the generated profile blended in: 127 off */
+    { PL_RULE, F_PCTINV, 0, 127, 127, PN_NONE},           /* (FASE 3) the generated profile blended in: 127 off */
 };
 
 static const engine_t ENG_ADDITIVE = {
     .name = "ADDTV",                                 /* six characters: the engine field fits six */
     .page_title = {"PARTIAL", "TONE", "CHAR"},
     .edit = {
-        {"SPECTR", F_PCT, 0, 127, 0, 0},          /* MD_E1: the matrix's first engine destination */
-        {"TILT", F_PCT, 0, 127, 64, 0},
-        {"DECAY", F_PCT, 0, 127, 0, 0},
-        {"STRETCH", F_PCT, 0, 127, 0, 0},
-        {"CUT", F_PCT, 0, 127, 110, 0},
-        {"RES", F_PCT, 0, 127, 8, 0},
-        {"DRIVE", F_PCT, 0, 127, 0, 0},
-        {"SUB", F_PCT, 0, 127, 0, 0},
+        { PL_SPECTR, F_PCT, 0, 127, 0, PN_NONE},          /* MD_E1: the matrix's first engine destination */
+        { PL_TILT, F_PCT, 0, 127, 64, PN_NONE},
+        { PL_DECAY, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_STRETCH, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_CUT, F_PCT, 0, 127, 110, PN_NONE},
+        { PL_RES, F_PCT, 0, 127, 8, PN_NONE},
+        { PL_DRIVE, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_SUB, F_PCT, 0, 127, 0, PN_NONE},
     },
     .presets = AD_PRESETS,
     .npresets = NELEM(AD_PRESETS),

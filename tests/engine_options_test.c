@@ -167,10 +167,10 @@ int main(void)
     ok(e >= 0, "PHASE is one of ENGINES[]");
     if (e >= 0) {
         printf("     PHASE edit[5] max %d, names[0] %s, names[3] %s\n", ENGINES[e]->edit[5].max,
-               ENGINES[e]->edit[5].names ? ENGINES[e]->edit[5].names[0] : "?", 
-               ENGINES[e]->edit[5].names && ENGINES[e]->edit[5].names[3] ? ENGINES[e]->edit[5].names[3] : "(none)");
+               param_names(&ENGINES[e]->edit[5]) ? param_names(&ENGINES[e]->edit[5])[0] : "?",
+               param_names(&ENGINES[e]->edit[5]) && param_names(&ENGINES[e]->edit[5])[3] ? param_names(&ENGINES[e]->edit[5])[3] : "(none)");
         ok(ENGINES[e]->edit[5].max == 2, "PHASE LINE still ends at 2: FOLD did not ship");
-        ok(ENGINES[e]->edit[5].names && ENGINES[e]->edit[5].names[3] == 0, "PHASE LINE names stop at PM");
+        ok(param_names(&ENGINES[e]->edit[5]) && param_names(&ENGINES[e]->edit[5])[3] == 0, "PHASE LINE names stop at PM");
     }
 
     /* --- the four values of FASE 3 reach factory sounds (docs/FASE3_SONIDO_v1.5.24.md §"lo que quedó": the
@@ -206,20 +206,20 @@ int main(void)
     ok(e >= 0, "LOFI is one of ENGINES[]");
     if (e >= 0) {
         ok(ENGINES[e]->edit[1].max == 7, "LOFI WAVE accepts 0..7");
-        ok(ENGINES[e]->edit[1].names && ENGINES[e]->edit[1].names[7] &&
-           !strcmp(ENGINES[e]->edit[1].names[7], "SYNC"), "LOFI WAVE is called SYNC at 7");
+        ok(param_names(&ENGINES[e]->edit[1]) && param_names(&ENGINES[e]->edit[1])[7] &&
+           !strcmp(param_names(&ENGINES[e]->edit[1])[7], "SYNC"), "LOFI WAVE is called SYNC at 7");
         peak_rms = 0;
         for (i = 0; i < 8; i++) {
             render((uint32_t)e, 0, 1, i, &rms[i], &zcr[i]);
             memcpy(keep[i], buf, sizeof buf);
             if (rms[i] > peak_rms) peak_rms = rms[i];
             printf("     LOFI WAVE %d (%s): rms %.0f, zero crossings %.4f/sample\n", i,
-                   ENGINES[e]->edit[1].names[i], rms[i], zcr[i]);
+                   param_names(&ENGINES[e]->edit[1])[i], rms[i], zcr[i]);
         }
         ok(rms[7] > 8.0, "LOFI WAVE = SYNC sounds (rms above the 16-bit floor)");
         for (i = 0; i < 7; i++) {
             snprintf(line, sizeof line, "LOFI SYNC differs from %s: %.0f %% of the signal changed",
-                     100.0 * dist(7, i), ENGINES[e]->edit[1].names[i]);
+                     100.0 * dist(7, i), param_names(&ENGINES[e]->edit[1])[i]);
             ok(dist(7, i) > 0.05, line);
         }
     }

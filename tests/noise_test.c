@@ -480,8 +480,8 @@ static void ring_mode(void)
     const param_desc_t *d = &ENG_NOISE.edit[0];   /* MODE, the first knob */
     /* the descriptor is the NOISE engine's: MODE 0..4 with RING last, and the four of before keep their names */
     check("RING: MODE offers five sources and RING is the last, the four of before unchanged",
-          d && d->max == 4 && d->names && !strcmp(d->names[4], "RING") && !strcmp(d->names[0], "ANLG") &&
-              !strcmp(d->names[3], "META"));
+          d && d->max == 4 && param_names(d) && !strcmp(param_names(d)[4], "RING") && !strcmp(param_names(d)[0], "ANLG") &&
+              !strcmp(param_names(d)[3], "META"));
     for (k = 0; k < 5u; k++) {
         for (i = 0; i < 8u; i++)
             e[i] = host_rec(&ENG_NOISE, 0)->e[i];
@@ -496,13 +496,13 @@ static void ring_mode(void)
     }
     for (k = 0; k < 5u; k++) {
         char nm[64];
-        snprintf(nm, sizeof nm, "RING: %s still sounds", d->names[k]);
+        snprintf(nm, sizeof nm, "RING: %s still sounds", param_names(d)[k]);
         check(nm, r[k] > 0.004);
     }
     for (k = 0; k < 4u; k++) {
         char nm[96];
         double c = corr(ps[4], ps[k], NFFT / 2);
-        snprintf(nm, sizeof nm, "RING: its spectrum is its own, not %s (correlation %.2f < 0.90)", d->names[k], c);
+        snprintf(nm, sizeof nm, "RING: its spectrum is its own, not %s (correlation %.2f < 0.90)", param_names(d)[k], c);
         check(nm, c < 0.90);
     }
     check("RING: no DC into the voice (the engine's blocker holds)", mean < 0.01 && mean > -0.01);

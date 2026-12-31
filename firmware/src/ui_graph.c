@@ -2704,10 +2704,12 @@ static __attribute__((noinline)) void graph_lofi(const track_t *t, uint16_t c)
 
     gw_oct_panel(8, 2, 224, 68, 4, T_BG, T_LINE, 1, c);
     cv_text_on(14, 4, &AF_S, "LOFI CHIP", T_THEME, T_BG);
-    if (e->edit[0].names && e->edit[0].names[chip])
-        cv_text_r(170, 4, &AF_S, e->edit[0].names[chip], T_ACCENT, T_BG);
-    if (e->edit[1].names && e->edit[1].names[wv])
-        cv_text_r(228, 4, &AF_S, e->edit[1].names[wv], T_MID, T_BG);
+    {   const char *const *nm;
+        if ((nm = param_names(&e->edit[0])) && nm[chip])
+            cv_text_r(170, 4, &AF_S, nm[chip], T_ACCENT, T_BG);
+        if ((nm = param_names(&e->edit[1])) && nm[wv])
+            cv_text_r(228, 4, &AF_S, nm[wv], T_MID, T_BG);
+    }
     cv_rect(12, 20, 216, 1, T_LINE);
     {   /* (FASE 4/7) WAVE WAS A WORD AND NOT A SHAPE. The band under the header is now the wave at the chip's
          * own DUTY: lofi_mto() is the engine's sample, with the WRAM table DUTY selects. BYTE and FLOAT are
@@ -5175,7 +5177,7 @@ static __attribute__((noinline)) void graph_motion (const track_t *gt, uint16_t 
         return;
     }
     d = track_desc(t, id);
-    str_cpy(nm, d->label, sizeof nm);
+    str_cpy(nm, param_label(d), sizeof nm);
     cv_text_on(14, LIST_Y(0) + CAP_IN(S, 16), &AF_S, nm, T_ACCENT, T_BG);
     str_cpy(b, "GRID ", sizeof b);                   /* the grid the recorder takes a move on: 1, 2 or 4 steps */
     b[5] = (char)('0' + r);
@@ -6703,8 +6705,8 @@ static __attribute__((noinline)) void graph_levels(const track_t *t, uint16_t c)
             cv_rect(x - 3, base - h, 2, 2, tint_text(col, 70));
         fmt_int(b, pct127(v));
         cv_text(x + 2, base + 7, &AF_S, b, v ? T_MID : T_DIM);
-        if (d && d->label && d->label[0] != '-')
-            cv_text(x + 2, base + 18, &AF_S, d->label, T_DIM);
+        if (d && param_label(d) && param_label(d)[0] != '-')
+            cv_text(x + 2, base + 18, &AF_S, param_label(d), T_DIM);
     }
 }
 

@@ -671,9 +671,9 @@ static void audit_value(const char *base, const param_desc_t *d, int32_t v)
     const char *unit = "";
     uint32_t i, w = 0, a = 0, found = 0, elided = 0, tightc = 0;
     int is_rate;
-    if (!audf || !d->label) return;
+    if (!audf || !param_label(d)) return;
     param_format(d, v, val, &unit);
-    is_rate = !strcmp(d->label, "RATE");
+    is_rate = !strcmp(param_label(d), "RATE");
     for (i = 0; i < nscr; i++)                       /* the card's own box: the last one drawn with this text */
         if (!strcmp(scr[i].s, val)) {
             w = (uint32_t)(scr[i].x1 - scr[i].x0);
@@ -686,7 +686,7 @@ static void audit_value(const char *base, const param_desc_t *d, int32_t v)
         snprintf(rate, sizeof rate, "%s\t%u\t%s", val, w, found ? (elided ? "yes" : "no") : "missing");
         nrate_audit++;
     }
-    snprintf(screen, sizeof screen, "%s/%s=%s", base, d->label, val);
+    snprintf(screen, sizeof screen, "%s/%s=%s", base, param_label(d), val);
     fprintf(audf, "%s\t1\t%u\t0\t0\t0\t0\t%u\t%u\t%s\t\t%s\n", screen, a, elided, tightc, val, rate);
     nvalue_audit++;
 }
@@ -1903,7 +1903,7 @@ static void sweep_motion(void)
         int16_t *vp = 0;
         const param_desc_t *d = ui.home ? home_param(c, &vp) : page_desc(cur_page(), c, &vp);
         uintptr_t id = vp ? ((uintptr_t)vp - (uintptr_t)TSEL->p) / sizeof *vp : P_COUNT;
-        if (d && d->label && d->label[0] != '-' && id < P_COUNT && !motion_set_event(TSEL, c, (uint32_t)id, *vp))
+        if (d && param_label(d) && param_label(d)[0] != '-' && id < P_COUNT && !motion_set_event(TSEL, c, (uint32_t)id, *vp))
             any = 1;
     }
     if (!any) return;
@@ -1932,7 +1932,7 @@ static void sweep_columns(void)
                 const param_desc_t *d = PAGES[i].scope == SC_GLOBAL || PAGES[i].scope == SC_TRACK || PAGES[i].scope == SC_ENGINE
                                         ? page_desc(cur_page(), c, &vp) : 0;
                 int32_t v, v0;
-                if (!d || !d->label || d->label[0] == '-' || PAGES[i].graph == GR_MOD) continue;
+                if (!d || !param_label(d) || param_label(d)[0] == '-' || PAGES[i].graph == GR_MOD) continue;
                 v0 = *vp;
                 for (v = d->min; v <= d->max; v++) {
                     *vp = (int16_t)v;
@@ -3102,9 +3102,9 @@ static int announce_main(void)
         if (ann_wire_log_n != before) bad++;
         ann_tick(fm1_ms + 400u);
         want2[0] = 0;
-        if (d && d->label && d->label[0]) {
+        if (d && param_label(d) && param_label(d)[0]) {
             param_format(d, *vp, val, &unit);
-            snprintf(want2, sizeof want2, "%s %s%s%s", d->label, val, unit && unit[0] ? " " : "", unit && unit[0] ? unit : "");
+            snprintf(want2, sizeof want2, "%s %s%s%s", param_label(d), val, unit && unit[0] ? " " : "", unit && unit[0] ? unit : "");
         }
         printf("  .. y al asentarse: \"%s\" (%s)\n", want2, ann_said(want2, before) ? "dicha" : "NO");
         if (!ann_said(want2, before)) bad++;
@@ -3580,7 +3580,7 @@ static int addtv_main(void)
             uint32_t h0, h1, diff = 0, n = 0;
             int32_t v;
             int16_t v0;
-            if (!d || !d->label || d->label[0] == '-')
+            if (!d || !param_label(d) || param_label(d)[0] == '-')
                 continue;
             v0 = *vp;
             *vp = 0;
@@ -3593,7 +3593,7 @@ static int addtv_main(void)
                     diff++;
             }
             *vp = v0;
-            printf("addtv: %s/%s: %u of %u values change the panel  %s\n", PG[k], d->label, diff, n, diff ? "ok" : "FAIL");
+            printf("addtv: %s/%s: %u of %u values change the panel  %s\n", PG[k], param_label(d), diff, n, diff ? "ok" : "FAIL");
             if (!diff)
                 bad++;
         }
@@ -3739,7 +3739,7 @@ static int f6_levels(uint32_t e, const char *title)
         *vp = (int16_t)f6_phys(d, 127); h1 = f6_hash();
         f6_diff_ex(&top, &ob);
         *vp = orig; f6_frame();
-        snprintf(what, sizeof what, "%s/%s min<mid<max, sube y dentro del panel", title, d->label);
+        snprintf(what, sizeof what, "%s/%s min<mid<max, sube y dentro del panel", title, param_label(d));
         bad += f6_ph_ok(what, h0 != hm && hm != h1 && h0 != h1 && top < base - 10 && ob == 0, top, ob);
     }
     return bad;
@@ -3752,7 +3752,7 @@ static int f6_edit_page(uint32_t e, const char *title, int kind)
     for (slot = 0; slot < 4; slot++) {
         int16_t *vp = 0; const param_desc_t *d = page_desc(cur_page(), (uint32_t)slot, &vp);
         char what[80];
-        if (!d || !vp || !d->label || d->label[0] == '-') continue;
+        if (!d || !vp || !param_label(d) || param_label(d)[0] == '-') continue;
         {
             int16_t orig = *vp; uint32_t h0, hm, h1, a, b; int32_t aw = 0, bw = 0;
             *vp = (int16_t)d->def; f6_hash();
@@ -3760,7 +3760,7 @@ static int f6_edit_page(uint32_t e, const char *title, int kind)
                 *vp = d->min; h0 = f6_hash();
                 *vp = (int16_t)((d->min + d->max) / 2); hm = f6_hash();
                 *vp = d->max; h1 = f6_hash();
-                snprintf(what, sizeof what, "%s/%s: min, medio y maximo distintos", title, d->label);
+                snprintf(what, sizeof what, "%s/%s: min, medio y maximo distintos", title, param_label(d));
                 *vp = orig; f6_frame();
                 bad += f6_ph_ok(what, (d->max - d->min <= 1 ? h0 != h1 : h0 != hm && hm != h1 && h0 != h1), h0, h1);
             } else {
@@ -3768,7 +3768,7 @@ static int f6_edit_page(uint32_t e, const char *title, int kind)
                 *vp = (int16_t)f6_phys(d, 64); hm = f6_hash(); a = f6_diff_ex(0, 0); aw = f6_dxw;
                 *vp = (int16_t)f6_phys(d, 127); h1 = f6_hash(); b = f6_diff_ex(0, 0); bw = f6_dxw;
                 *vp = orig; f6_frame();
-                snprintf(what, sizeof what, "%s/%s: cambia y crece con el knob", title, d->label);
+                snprintf(what, sizeof what, "%s/%s: cambia y crece con el knob", title, param_label(d));
                 bad += f6_ph_ok(what, h0 != hm && hm != h1 && b > 0 && (d->fmt == F_BIPCT || (d->fmt == F_INT ? bw >= aw : b >= a)), b, a);
             }
         }
@@ -3797,11 +3797,11 @@ static int f6_analog_extra(void)
         const param_desc_t *d; int16_t o;
         for (slot = 0; slot < 4; slot++) {
             int16_t *q = 0; d = page_desc(cur_page(), (uint32_t)slot, &q);
-            if (!d || !d->label) continue;
-            if (!strcmp(d->label, "CUT")) cu = q;
-            else if (!strcmp(d->label, "RES")) re = q;
-            else if (!strcmp(d->label, "DRIVE")) dr = q;
-            else if (!strcmp(d->label, "INT")) in = q;
+            if (!d || !param_label(d)) continue;
+            if (!strcmp(param_label(d), "CUT")) cu = q;
+            else if (!strcmp(param_label(d), "RES")) re = q;
+            else if (!strcmp(param_label(d), "DRIVE")) dr = q;
+            else if (!strcmp(param_label(d), "INT")) in = q;
         }
         if (cu && re && dr && in) {
             uint32_t a, b, c;
@@ -3830,14 +3830,14 @@ static int f6_analog_extra(void)
         int16_t *vp; const param_desc_t *d;
         for (slot = 0; slot < 4; slot++) {
             int16_t *q = 0; d = page_desc(cur_page(), (uint32_t)slot, &q);
-            if (!d || !d->label) continue;
-            if (!strcmp(d->label, "NOISE") || !strcmp(d->label, "MIX") || !strcmp(d->label, "DETUNE")) {
+            if (!d || !param_label(d)) continue;
+            if (!strcmp(param_label(d), "NOISE") || !strcmp(param_label(d), "MIX") || !strcmp(param_label(d), "DETUNE")) {
                 int16_t o = *q; uint32_t a, b;
                 *q = 0; f6_frame(); f6_snap();
                 *q = 64; f6_frame(); a = f6_diff_ex(0, 0);
                 *q = 127; f6_frame(); b = f6_diff_ex(0, 0);
                 *q = o; f6_frame();
-                snprintf(what, sizeof what, "ANALOG EDIT 1/%s: neutro y respuesta", d->label);
+                snprintf(what, sizeof what, "ANALOG EDIT 1/%s: neutro y respuesta", param_label(d));
                 bad += f6_ph_ok(what, a > 0 && b > 0, b, a);
             }
         }
@@ -3848,7 +3848,7 @@ static int f6_analog_extra(void)
         int16_t *cu = 0; const param_desc_t *d; int16_t o; uint32_t h[3], hf;
         for (slot = 0; slot < 4; slot++) {
             int16_t *q = 0; d = page_desc(cur_page(), (uint32_t)slot, &q);
-            if (d && d->label && !strcmp(d->label, "CUT")) cu = q;
+            if (d && param_label(d) && !strcmp(param_label(d), "CUT")) cu = q;
         }
         if (cu) {
             o = *cu; *cu = 0; f6_hash(); f6_snap();
@@ -3906,7 +3906,7 @@ static int editaudit_main(void)
                 int16_t *vp = 0, orig;
                 const param_desc_t *d = page_desc(cur_page(), (uint32_t)slot, &vp);
                 uint32_t h0, hm, h1, hd;
-                if (!d || !vp || !d->label || d->label[0] == '-' || d->label[0] == 0)
+                if (!d || !vp || !param_label(d) || param_label(d)[0] == '-' || param_label(d)[0] == 0)
                     continue;
                 checks++;
                 orig = *vp;
@@ -3916,7 +3916,7 @@ static int editaudit_main(void)
                     *vp = (int16_t)d->max; h1 = f6_hash();
                     if (h0 == h1 || (d->max - d->min > 1 && h0 == hm && hm == h1)) {
                         printf("editaudit FAIL %s %s/%s: no mueve el panel (enum %u..%u)\n",
-                               ENGINES[e]->name, PAGES[i].title, d->label, (unsigned)d->min, (unsigned)d->max);
+                               ENGINES[e]->name, PAGES[i].title, param_label(d), (unsigned)d->min, (unsigned)d->max);
                         bad++;
                     }
                 } else {
@@ -3926,7 +3926,7 @@ static int editaudit_main(void)
                     *vp = (int16_t)f6_phys(d, 127); h1 = f6_hash();
                     if (h0 == h1 || (h0 == hd && h1 == hd)) {
                         printf("editaudit FAIL %s %s/%s: no mueve el panel (0/64/127 y defecto iguales)\n",
-                               ENGINES[e]->name, PAGES[i].title, d->label);
+                               ENGINES[e]->name, PAGES[i].title, param_label(d));
                         bad++;
                     }
                 }
@@ -4066,7 +4066,7 @@ static int audit_page(const page_t *pg, uint32_t idx, int full, int *checks)
         if (!audit_knob_exists(&PAGES[idx], k))
             continue;
         d = page_desc(&PAGES[idx], k, &vp);
-        lab = d && d->label && d->label[0] ? d->label : "-";
+        lab = d && param_label(d) && param_label(d)[0] ? param_label(d) : "-";
         (void)pg;
         for (dirn = 0; dirn < 2; dirn++) {
             audit_setup();
@@ -4169,9 +4169,9 @@ static int matrix_main(void)
             for (s = 0; s < 4u; s++) {
                 int16_t *vp = 0;
                 const param_desc_t *d = page_desc(cur_page(), s, &vp);
-                if (!d || !d->label || d->label[0] == '-' || d->label[0] == 0)
+                if (!d || !param_label(d) || param_label(d)[0] == '-' || param_label(d)[0] == 0)
                     continue;
-                printf("%s%s(P%d %d..%d def%d)", s ? ", " : "", d->label, (int)cur_page()->id[s], d->min, d->max, d->def);
+                printf("%s%s(P%d %d..%d def%d)", s ? ", " : "", param_label(d), (int)cur_page()->id[s], d->min, d->max, d->def);
             }
             if (PAGES[i].id[0] == 0xFF)
                 printf("custom cards");

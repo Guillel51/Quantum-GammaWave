@@ -293,22 +293,38 @@ enum {
     F_CENTK                      /* (this phase) F_INT in cents: a detune's own unit, "ct" */
 };
 
-/* (FASE 1/10) THE DESCRIPTOR IS 12 BYTES, NOT 20: fmt, min, max and def were 8 bytes of range behind fmt's one
- * byte and two of padding; one byte each keeps the declaration order every positional initializer already relies
- * on and lands on 4 + 4 + 4. Measured over every PD/GP entry: min -99..40, max 0..240, def 0..127, fmt 0..17 --
- * each width below holds its field with room, and nothing takes the address of min/max/def.
- * (this phase) THE unit POINTER IS GONE. Of the ~320 descriptors in the image exactly three carried one -- the
- * NOISE clock's "st" and the two DETUNE's "ct" -- and the field cost 4 B in every one of them, in XIP: 127 TP
- * entries, 75 GP and 150 engine entries. The two units are now fmt values of their own (F_STCLK, F_CENTK) and
- * param_unit() answers for them, so the bytes go back to the image and no initializer has to know. */
+/* (FASE 4/16 2026-12-31) SIX BYTES, NOT TWELVE: the descriptor's two text references are one byte each.
+ * (FASE 1/10) fmt, min, max and def were 8 bytes of range behind fmt's one byte and two of padding; one byte
+ * each keeps the declaration order every positional initializer already relies on. Measured over every PD/GP
+ * entry: min -99..40, max 0..240, def 0..127, fmt 0..17 -- each width below holds its field with room, and
+ * nothing takes the address of min/max/def.
+ * (this phase) THE unit POINTER IS GONE: the two units became fmt values of their own (F_STCLK, F_CENTK) and
+ * param_unit() answers for them.
+ * (this phase) THE LABEL AND NAMES POINTERS ARE GONE TOO. label is a 16-bit offset into the one PD_LABELS
+ * char blob and names a PN_* id into PD_NAMES_TAB[] (tools/gen_param_desc.py writes both tables into
+ * build/gen/param_desc.h and param_names.h; the label texts live in firmware/src/param_labels.inc, the names
+ * tables are the N_* arrays already in the sources). Bytes: 2 + 1 + 1 + 1 + 1 + 1 = 7, packed, no padding.
+ * The accessors are out of line in params.c so a reader in a tight module (graph, ui) does not grow the code
+ * that fetches a label or a name. */
+#include "param_desc.h"
+#pragma pack(push, 1)
 typedef struct {
-    const char *label;
+    uint16_t label;             /* PL_*: 16-bit offset into PD_LABELS */
     uint8_t fmt;
     int8_t min;
     uint8_t max;
     uint8_t def;
-    const char *const *names;   /* F_ENUM */
+    uint8_t names;              /* PN_*: index into PD_NAMES_TAB[], PN_NONE = no value names */
 } param_desc_t;
+#pragma pack(pop)
+_Static_assert(sizeof(param_desc_t) == 7, "param_desc_t is seven bytes");
+const char *param_label(const param_desc_t *d);
+const char *const *param_names(const param_desc_t *d);
+static inline const char *param_name(const param_desc_t *d, uint32_t i)
+{
+    const char *const *n = param_names(d);
+    return n ? n[i] : 0;
+}
 
 /* (this phase) the unit a descriptor itself asks for; every other one takes it from its fmt (param_format) */
 static inline const char *param_unit(const param_desc_t *d)

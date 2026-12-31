@@ -493,7 +493,7 @@ int main(void)
     printf("== WTABLE (engine %u, %u presets)\n", e, ENGINES[e]->npresets);
     check("listed (eng_ok) and reachable with the PRESETS knob", eng_ok(e) && eng_rank(e) < NENG_SHOWN);
     check("EDIT 1 is MORPH first (MD_E1: the matrix can move the table position)",
-          strcmp(ENGINES[e]->edit[0].label, "MORPH") == 0 && ENGINES[e]->edit[0].max == 127);
+          strcmp(param_label(&ENGINES[e]->edit[0]), "MORPH") == 0 && ENGINES[e]->edit[0].max == 127);
     check("the table is 8 frames of 256 points in 3 band limits", WT_FRAMES == 8 && WT_POINTS == 256 && WT_LEVELS == 3);
     frames();
     harm();

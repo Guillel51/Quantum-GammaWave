@@ -645,21 +645,21 @@ uint16_t FM6_PRESETS[PRESET_N_FM6_PRESETS];   /* (3.3.3) the name offsets: each 
 #endif
 
 static const param_desc_t FM6_CH[2] = {
-    {"TONE", F_PCTINV, 0, 127, 127, 0}, {"FOLD", F_PCTINV, 0, 127, 127, 0},
+    { PL_TONE, F_PCTINV, 0, 127, 127, PN_NONE}, { PL_FOLD, F_PCTINV, 0, 127, 127, PN_NONE},
 };
 
 static const engine_t ENG_FM6 = {
     .name = "FM6",
     .page_title = {"OPS", "PATCH", "CHAR"},
     .edit = {
-        {"ALG", F_INT, 0, 32, 0, N_FM6_ALG},
-        {"FB", F_INT, -7, 7, 0, 0},
-        {"MOD", F_BIPCT, -64, 63, 0, 0},
-        {"RATIO", F_INT, -16, 16, 0, 0},
-        {"MEG", F_BIPCT, -64, 63, 0, 0},
-        {"VMOD", F_INT, -7, 7, 0, 0},
-        {"DETUNE", F_PCT, 0, 127, 0, 0},
-        {"SLOT", F_INT, 0, FM6_OWN + FM6_NBANK, 0, N_FM6_PATCH},
+        { PL_ALG, F_INT, 0, 32, 0, PN(N_FM6_ALG)},
+        { PL_FB, F_INT, -7, 7, 0, PN_NONE},
+        { PL_MOD, F_BIPCT, -64, 63, 0, PN_NONE},
+        { PL_RATIO, F_INT, -16, 16, 0, PN_NONE},
+        { PL_MEG, F_BIPCT, -64, 63, 0, PN_NONE},
+        { PL_VMOD, F_INT, -7, 7, 0, PN_NONE},
+        { PL_DETUNE, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_SLOT, F_INT, 0, FM6_OWN + FM6_NBANK, 0, PN(N_FM6_PATCH)},
     },
     .presets = FM6_PRESETS,
     .npresets = NELEM(FM6_PRESETS),

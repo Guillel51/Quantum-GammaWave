@@ -547,13 +547,13 @@ static const char *mod_dst_name(const track_t *t, int32_t v)
 {
     v = clamp(v, 0, MD_N - 1);
     if (v >= MD_E1 && v < MD_CLIP) {
-        const char *l = track_desc(t, P_E0 + (uint32_t)(v - MD_E1))->label;
+        const char *l = param_label(track_desc(t, P_E0 + (uint32_t)(v - MD_E1)));
         if (l && l[0] && l[0] != '-')
             return l;
     }
     if (v >= MD_X1 && v <= MD_X4) {                   /* (FASE 2) the CHARACTER bank's own labels */
-        const char *l = v == MD_X3 ? SLEW_DESC.label : v == MD_X4 ? INVERT_DESC.label :
-                        track_desc(t, P_XID[v - MD_X1])->label;
+        const char *l = v == MD_X3 ? param_label(&SLEW_DESC) : v == MD_X4 ? param_label(&INVERT_DESC) :
+                        param_label(track_desc(t, P_XID[v - MD_X1]));
         if (l && l[0] && l[0] != '-')
             return l;
     }

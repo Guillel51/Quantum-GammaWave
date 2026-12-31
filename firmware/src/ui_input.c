@@ -1593,7 +1593,7 @@ static void sound_dice_of(track_t *t, int quiet)
     for (i = 0; i < 8u; i++) {
         const param_desc_t *d = track_desc(t, P_E0 + i);
         int32_t span = (d->max - d->min) / 4;
-        if (!d->label || d->label[0] == '-' || d->max <= d->min)
+        if (!param_label(d) || param_label(d)[0] == '-' || d->max <= d->min)
             continue;
         if (d->fmt == F_ENUM)
             t->p[P_E0 + i] = (int16_t)(rng() % 3u ? t->p[P_E0 + i] : d->min + (int32_t)(rng() % (uint32_t)(d->max - d->min + 1)));

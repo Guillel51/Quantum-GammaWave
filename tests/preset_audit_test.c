@@ -319,7 +319,7 @@ static void dump(void)
         printf("],\"lbl\":[");
         for (k = 0; k < 8u; k++) {
             printf("%s\"", k ? "," : "");
-            for (const char *c = en->edit[k].label; *c; c++)
+            for (const char *c = param_label(&en->edit[k]); *c; c++)
                 printf("%c", *c == '"' ? ' ' : *c);
             printf("\"");
         }

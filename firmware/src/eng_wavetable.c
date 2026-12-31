@@ -386,22 +386,22 @@ uint16_t WT_PRESETS[PRESET_N_WT_PRESETS];   /* (3.3.3) the name offsets: each re
 #endif
 
 static const param_desc_t WT_CH[3] = {
-    {"WARP", F_PCTINV, 0, 127, 127, 0}, {"POSMOD", F_PCTINV, 0, 127, 127, 0},
-    {"FOLD", F_PCT, 0, 127, 0, 0},
+    { PL_WARP, F_PCTINV, 0, 127, 127, PN_NONE}, { PL_POSMOD, F_PCTINV, 0, 127, 127, PN_NONE},
+    { PL_FOLD, F_PCT, 0, 127, 0, PN_NONE},
 };
 
 static const engine_t ENG_WAVETABLE = {
     .name = "WTABLE",                                      /* six characters: the engine field fits six */
     .page_title = {"TABLE", "TONE", "CHAR"},
     .edit = {
-        {"MORPH", F_PCT, 0, 127, 0, 0},               /* MD_E1: the matrix's first engine destination */
-        {"DETUNE", F_PCT, 0, 127, 20, 0},
-        {"UNI", F_ENUM, 0, 1, 1, N_WT_UNI},
-        {"SUB", F_PCT, 0, 127, 0, 0},
-        {"CUT", F_PCT, 0, 127, 110, 0},
-        {"RES", F_PCT, 0, 127, 8, 0},
-        {"DRIVE", F_PCT, 0, 127, 0, 0},
-        {"HARM", F_PCT, 0, 127, 64, 0},
+        { PL_MORPH, F_PCT, 0, 127, 0, PN_NONE},               /* MD_E1: the matrix's first engine destination */
+        { PL_DETUNE, F_PCT, 0, 127, 20, PN_NONE},
+        { PL_UNI, F_ENUM, 0, 1, 1, PN(N_WT_UNI)},
+        { PL_SUB, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_CUT, F_PCT, 0, 127, 110, PN_NONE},
+        { PL_RES, F_PCT, 0, 127, 8, PN_NONE},
+        { PL_DRIVE, F_PCT, 0, 127, 0, PN_NONE},
+        { PL_HARM, F_PCT, 0, 127, 64, PN_NONE},
     },
     .presets = WT_PRESETS,
     .npresets = NELEM(WT_PRESETS),

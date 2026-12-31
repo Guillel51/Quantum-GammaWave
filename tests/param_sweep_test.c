@@ -198,7 +198,7 @@ int main(int argc, char **argv)
             total++;
             if (v < 0.01)
                 dead++;
-            printf("%-10s %-4d %-10s %7.1f%% %7.1f%%  %s\n", en->name, idx, d->label,
+            printf("%-10s %-4d %-10s %7.1f%% %7.1f%%  %s\n", en->name, idx, param_label(d),
                    dmin * 100.0, dmax * 100.0, v < 0.01 ? "DEAD" : (v < 0.10 ? "weak" : "ok"));
         }
         if (!all)

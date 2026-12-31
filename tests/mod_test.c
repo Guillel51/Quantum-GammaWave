@@ -78,7 +78,7 @@ static uint32_t edit_by_label(uint32_t e, const char *l, uint32_t fallback)   /*
 {
     uint32_t k;
     for (k = 0; k < 8u; k++)
-        if (str_eq(ENGINES[e]->edit[k].label, l))
+        if (str_eq(param_label(&ENGINES[e]->edit[k]), l))
             return k;
     return fallback;
 }
