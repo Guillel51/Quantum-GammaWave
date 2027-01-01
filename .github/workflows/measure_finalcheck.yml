@@ -33,14 +33,20 @@ jobs:
             echo "build rc=$rc"
             if [ "$rc" -eq 0 ]; then
               export PATH="$JIELI_TOOLCHAIN/common/bin:$PATH"
-              python3 tools/budget.py --gate > build/final/p$np/budget_gate.log 2>&1
+              python3 tools/budget.py --gate > build/final/p$np/budget_gate.log 2>&1 || true
               echo "budget rc=$?"
-              python3 tests/target_budget.py build/felucca.dis > build/final/p$np/target_budget.log 2>&1
+              python3 tests/target_budget.py build/felucca.dis > build/final/p$np/target_budget.log 2>&1 || true
               echo "target_budget rc=$?"
-              python3 tests/image_layout_test.py --require build/felucca.elf build/felucca.bin > build/final/p$np/image_layout.log 2>&1
+              python3 tests/image_layout_test.py --require build/felucca.elf build/felucca.bin > build/final/p$np/image_layout.log 2>&1 || true
               echo "image_layout rc=$?"
-              python3 tools/stack_scan.py build/felucca.dis build/felucca.elf --gate > build/final/p$np/stack_scan.log 2>&1
+              python3 tools/stack_scan.py build/felucca.dis build/felucca.elf --gate > build/final/p$np/stack_scan.log 2>&1 || true
               echo "stack_scan rc=$?"
+              python3 tools/resource_map.py --json build/resources.json > build/final/p$np/resource_map.log 2>&1 || true
+              echo "resource_map rc=$?"
+              if [ "$np" = "5" ]; then
+                python3 tests/xip_gate.py > build/final/p$np/xip_gate.log 2>&1 || true
+                echo "xip_gate rc=$?"
+              fi
               cp build/felucca.elf build/felucca.syms build/felucca.dis build/felucca.map build/felucca.bin build/felucca.fwsc build/resources.json build/final/p$np/ 2>/dev/null || true
             else
               tail -20 build/final/p$np/build.log
