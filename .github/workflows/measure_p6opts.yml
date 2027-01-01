@@ -1,0 +1,52 @@
+name: measure p6 opts
+on:
+  push:
+    branches: [ "measure/p6opts" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/../AC79_SDK
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r tools/requirements.txt
+      - uses: ./.github/actions/jieli-toolchain
+        with:
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+      - name: loop builds
+        run: |
+          python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+          mkdir -p build/opts
+          i=0
+          while IFS='|' read -r name flags; do
+            i=$((i+1))
+            rm -rf build/opts/$name && mkdir -p build/opts/$name
+            echo "=== $name : $flags ==="
+            set +e
+            FELUCCA_NPART=6 FELUCCA_EXTRA_CFLAGS="$flags" python3 tools/build.py > build/opts/$name/log.txt 2>&1
+            rc=$?
+            set -e
+            echo "$name rc=$rc"
+            if [ $rc -ne 0 ]; then tail -12 build/opts/$name/log.txt; else
+              grep -E "image|parts" build/opts/$name/log.txt | tail -3 || true
+              cp build/felucca.elf build/felucca.syms build/felucca.dis build/felucca.map build/felucca.bin build/opts/$name/ 2>/dev/null || true
+            fi
+          done <<'VARIANTS'
+base|
+nogm|-mllvm -enable-global-merge=false
+gmuse|-mllvm -global-merge-group-by-use=false
+gmmax|-mllvm -global-merge-max-offset=256
+VARIANTS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p6opts
+          path: build/opts
+          if-no-files-found: warn

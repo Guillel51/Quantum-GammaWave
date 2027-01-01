@@ -21,7 +21,7 @@ MEMORY
      * app.bin the area can hold is 584306 B, and the build refuses more (tools/fm1pkg_make.py checks the
      * region against the area). The vendor VM at 0x93000 does not move: this is the space the area had
      * unused, not a frontier taken from anyone. */
-    XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8ea72
+    XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x90000
     LOWBUF (rw)  : ORIGIN = 0x01C00000, LENGTH = 0x8000
     RAM    (rwx) : ORIGIN = 0x01C08000, LENGTH = 96K
     POOL   (rw)  : ORIGIN = 0x01C20000, LENGTH = 0x50000
