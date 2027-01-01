@@ -338,7 +338,7 @@ static __attribute__((noinline)) void graph_fx_buses (const track_t *t, uint16_t
              * redraws per frame, so the peak is now two scans instead of up to four, with the same value. */
             int32_t pk0 = audio_out_peak(0), pk1 = audio_out_peak(1);
             int32_t pk = pk0 > pk1 ? pk0 : pk1;
-            int32_t g = p32767(fx_master_g()) * (dw - 2) / 32767;
+            int32_t g = p32767(lev_cur) * (dw - 2) / 32767;
             cv_rect(dx, dy + dh / 2 - 2, dw - 2, 5, T_RAISE);                              /* the meter's well */
             cv_rect(dx, dy + dh / 2 - 2, g, 5, ux_mix(T_THEME, T_SURF, 40));
             cv_rect(dx, dy + dh - 3 - fxb_px(pk) * (dh - 6) / 56, dw - 2, 1, T_TEXT);        /* the output peak */

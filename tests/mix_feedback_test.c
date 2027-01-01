@@ -69,6 +69,7 @@ int main(void)
             V(&trk[p], v).active = 0;
     }
     lim_env = FX_LIM_T;
+    voice_live = 0;
     ui.force = 1;
     frames(64);
     fb_snap(base);
@@ -76,6 +77,7 @@ int main(void)
     /* real voice load: 5 active voices in the pool -> 5/12 */
     for (i = 0; i < 5u; i++)
         V(&trk[i < 3u ? 0u : 1u], i < 3u ? i : i - 3u).active = 1;
+    voice_live = 5;
     ui.force = 1;
     frames(64);
     fb_snap(shot);
@@ -88,6 +90,7 @@ int main(void)
     for (p = 0; p < NTRK; p++)
         for (v = 0; v < NVOICE; v++)
             V(&trk[p], v).active = 0;
+    voice_live = 0;
     ui.force = 1;
     frames(64);
     fb_snap(base);

@@ -1549,11 +1549,11 @@ valor. HOME lo cierra (en ese momento se guarda la configuración).
 | SYSTEM | LOAD | ECO, LITE, **FULL** (por defecto) |
 | SYSTEM | CALIBRATION | OCT+ abre HARDWARE CALIBRATION (enseñarle cada botón y perilla) |
 | SYSTEM | INIT SYSTEM | OCT+ pregunta, y después todo vuelve a cero para una canción nueva (como SAVE > TOOLS > NEW PROJECT; UNDO devuelve la música) |
-| SYSTEM | ABOUT | OCT+ abre: versión, código QR, AUDIO LOAD (NOW, PEAK, LATE, SHED desde el encendido) y créditos (se desplaza con PRESETS, OCT− vuelve). Ahí OCT+ abre el visualizador (ver [17](#17-novedades-de-gw-1)) |
+| SYSTEM | ABOUT | OCT+ abre: versión, código QR, AUDIO + BUFFERS (RENDER en vivo; MAX, DMA LATE y VOICES CUT desde el encendido) y créditos (se desplaza con PRESETS, OCT− vuelve). Ahí OCT+ abre el visualizador (ver [17](#17-novedades-de-gw-1)) |
 | EXTRA | SELECT ON HOME | **GENERATOR** (por defecto): SELECT solo en HOME abre el generador; TEMPO: cambia el tempo en su lugar (el generador sigue en HOME mantenido + SELECT, u OCT− + PLAY) |
 
-Si escuchás clicks, abrí ABOUT y mirá **LATE** (bloques de audio que llegaron tarde) y **SHED** (voces que la
-protección desvaneció): una foto de esa pantalla ayuda cuando reportás un problema.
+Si escuchás clicks, abrí ABOUT y mirá **DMA LATE** (mitades de audio que llegaron tarde al buffer) y **VOICES CUT**
+(voces que la protección desvaneció): una foto de esa pantalla ayuda cuando reportás un problema.
 
 ---
 
@@ -1655,13 +1655,13 @@ ARP, y se cancela un salto de sección o una cadena rápida que estaba esperando
 después de un borrado, puede ser el **carril de punch-in**: mantené **REC y apretá FX** para borrarlo (o
 **SEQ + REC** para borrar todo).
 
-**Dos núcleos (0.6.71, prueba).** El segundo núcleo calcula algunas pistas de sinte; MENU > ABOUT dice **CORES 2**,
-o **CORES 1** y por qué (REC al prender, una lectura mala, sin respuesta, una falla: entonces sigue con un núcleo
+**Dos núcleos (0.6.71, prueba).** El segundo núcleo calcula algunas pistas de sinte; MENU > ABOUT dice **DSP CORES 2 (RUNNING)**,
+o **DSP CORE 1** y por qué (REC al prender, una lectura mala, sin respuesta, una falla: entonces sigue con un núcleo
 hasta que lo apagues). Mantené **REC** al prender para tocar con un núcleo.
 
 **Clicks, cortes, el medidor de carga lleno.** Dejá TRACKS en 4, probá **LOAD LITE** o **ECO**, usá menos voces (MONO,
 menos pistas FM6), reverbs más livianas (CLOUD y SHIMMER son las más pesadas). Revisá MENU > SYSTEM > ABOUT >
-AUDIO LOAD.
+AUDIO + BUFFERS.
 
 **SELECT no cambia el tempo.** Desde 0.6.67 SELECT solo recorre las páginas; el tempo es **GLO mantenido + SELECT**
 (o F4 TAP de GLO, o la perilla BPM de GLO > GLOBAL).

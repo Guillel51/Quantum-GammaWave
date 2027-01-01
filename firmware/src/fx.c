@@ -313,7 +313,7 @@ void fx_preset_flush(void)
  * ~150 ms release, threshold where tanh is still nearly linear, so chords
  * get quieter instead of crushed. */
 #define LIM_T FX_LIM_T
-static int32_t lim_env = LIM_T;
+int32_t lim_env = LIM_T;
 /* (JIANT) CLIP (G_CLIP 0..100): the mix driven x1 .. x4 into the soft clip ahead of the limiter, its level kept near
  * -4 dBFS (as DRUM's DRV); 0: out of the chain. Set each block (master_begin) */
 static int32_t clip_g, clip_mk;
@@ -834,7 +834,8 @@ int32_t fx_master_eq_hz_db(int32_t hz)
 #define LEV_T 12000                                     /* (the mix's scale: Q15 at MASTER full) ~ -9 dBFS peaks: the
                                                          * limiter's headroom (0.5.1: was 16000, it limited 95 % of the time) */
 #define LEV_GATE 400                                    /* -38 dB */
-static int32_t lev_env, lev_g = 32768, lev_cur = 32768, lev_dg;   /* the gain now and its step a sample (master_out) */
+int32_t lev_cur = 32768;
+static int32_t lev_env, lev_g = 32768, lev_dg;   /* the gain now and its step a sample (master_out) */
 /* (1.4.5) the power-on fade (audio.c): 0 at the first block, 32768 when it is over. Folded into lev_cur / lev_dg
  * below, which master_out multiplies anyway, so the ISR pays one compare a block instead of two multiplies a
  * sample and a pass over the samples. */
@@ -997,8 +998,6 @@ static inline int32_t spk_bass(int32_t m)
 /* (2.1) GLO > MASTER reads the two master stages as they are, not as a copy: the level gain this block
  * applies (lev_cur, 32768 = unity) and the limiter's envelope (lim_env, LIM_T = open). 32-bit aligned
  * loads of values the ISR writes: no tearing on pi32v2, no lock, no cost in the block. */
-int32_t fx_master_g(void) { return lev_cur; }
-int32_t fx_lim_env(void) { return lim_env; }
 
 /* (5.0) M-WIDE's power compensation, width 64..127: 32768*sqrt(2/(1+g^2)) in Q15 with g = w/64
  * (unity at 64 and below, 0.637 at 127: the widened pair keeps the power of the un-widened one).
@@ -3071,17 +3070,17 @@ static __attribute__((noinline)) void fx_trip(uint32_t c1, uint32_t n)
 static const char *mc_status(void)                      /* MENU > ABOUT's line */
 {
 #if FELUCCA_DUAL_CORE
-    static const char *const LOST[4] = {"CORES 1 (SINCE A FAULT)", "CORES 1 (BAD READ)", "CORES 1 (NO ANSWER)",
-                                        "CORES 1 (FAULT)"};
+    static const char *const LOST[4] = {"DSP CORE 1 (FAULT BEFORE)", "DSP CORE 1 (BAD READ)",
+                                        "DSP CORE 1 (NO ANSWER)", "DSP CORE 1 (FAULT)"};
     if (fm1_mc_on)
-        return "CORES 2";
+        return "DSP CORES 2 (RUNNING)";
     if (mc_off)
-        return "CORES 1 (REC AT POWER-ON)";
+        return "DSP CORE 1 (REC HELD)";
     if (fm1_mc_lost)
         return LOST[fm1_mc_lost & 3u];
-    return fm1_mc_barred() ? LOST[0] : "CORES 1 (NO START)";
+    return fm1_mc_barred() ? LOST[0] : "DSP CORE 1 (NOT STARTED)";
 #else
-    return mc_host ? "CORES 2" : "CORES 1";
+    return mc_host ? "DSP CORES 2 (RUNNING)" : "DSP CORE 1";
 #endif
 }
 

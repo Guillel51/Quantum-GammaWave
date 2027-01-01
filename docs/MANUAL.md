@@ -1464,11 +1464,11 @@ closes it (settings are saved then).
 | SYSTEM | LOAD | ECO, LITE, **FULL** (default) |
 | SYSTEM | CALIBRATION | OCT+ opens HARDWARE CALIBRATION (teach each button and knob) |
 | SYSTEM | INIT SYSTEM | OCT+ asks, then everything back to zero for a new song (as SAVE > TOOLS > NEW PROJECT; UNDO brings the music back) |
-| SYSTEM | ABOUT | OCT+ opens: version, QR code, AUDIO LOAD (NOW, PEAK, LATE, SHED since power-on) and credits (scroll with PRESETS, OCT− back). OCT+ there opens the visualizer (see [17](#17-gw-1-additions)) |
+| SYSTEM | ABOUT | OCT+ opens: version, QR code, AUDIO + BUFFERS (live RENDER; MAX, DMA LATE and VOICES CUT since power-on) and credits (scroll with PRESETS, OCT− back). OCT+ there opens the visualizer (see [17](#17-gw-1-additions)) |
 | EXTRA | SELECT ON HOME | **GENERATOR** (default): SELECT alone on HOME opens the generator; TEMPO: it turns the tempo instead (the generator is still HOME held + SELECT, or OCT− + PLAY) |
 
-If you hear clicks, open ABOUT and look at **LATE** (audio blocks that came too late) and **SHED** (voices the guard
-faded): a photo of that screen helps when you report a problem.
+If you hear clicks, open ABOUT and look at **DMA LATE** (audio half-buffers that arrived late) and **VOICES CUT**
+(voices the guard faded): a photo of that screen helps when you report a problem.
 
 ---
 
@@ -1559,12 +1559,12 @@ punch-in lane's repeats (STUTTER, ARP), a DRUM track with no steps gets no ARP f
 waiting for the bar is called off. If something still plays after a clear, it may be the **punch-in lane**: hold
 **REC and press FX** to erase it (or **SEQ + REC** to clear everything).
 
-**Two cores (0.6.71, test).** The second core renders some synth tracks; MENU > ABOUT says **CORES 2**, or
-**CORES 1** and why (REC held at power-on, a bad read, no answer, a fault: then it stays on one core until switched
+**Two cores (0.6.71, test).** The second core renders some synth tracks; MENU > ABOUT says **DSP CORES 2 (RUNNING)**, or
+**DSP CORE 1** and why (REC held at power-on, a bad read, no answer, a fault: then it stays on one core until switched
 off). Hold **REC** while powering on to play on one core.
 
 **Clicks, stutters, the load meter full.** Keep TRACKS on 4, try **LOAD LITE** or **ECO**, use fewer voices (MONO,
-fewer FM6 tracks), lighter reverbs (CLOUD and SHIMMER are the heaviest). Check MENU > SYSTEM > ABOUT > AUDIO LOAD.
+fewer FM6 tracks), lighter reverbs (CLOUD and SHIMMER are the heaviest). Check MENU > SYSTEM > ABOUT > AUDIO + BUFFERS.
 
 **SELECT doesn't change the tempo.** Since 0.6.67 SELECT alone scrolls the pages; the tempo is **GLO held + SELECT**
 (or GLO's F4 TAP, or GLO > GLOBAL's BPM knob).

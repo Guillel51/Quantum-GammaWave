@@ -463,6 +463,51 @@ static void scope_window(void)
           audio_out_peak(0) == 1 && audio_out_peak(1) == 1);
     clear_scope();
 }
+
+static void dma_buffers(void)
+{
+    uint32_t i, lost0, late0;
+    int ok;
+    fresh();
+    check("abuf is 4-byte aligned and holds two full DMA halves", ((uintptr_t)abuf & 3u) == 0u &&
+          sizeof abuf == (size_t)(2u * HALF_WORDS) * sizeof(int32_t));
+    for (i = 0; i < 2u * HALF_WORDS; i++)
+        abuf[i] = (int32_t)(0x5A5A0000u + i);            /* sentinel in both halves */
+    host_pending = FM1_AUDIO_HALF;
+    host_dma_advanced = 0; host_half_reads = 0;
+    audio_last_half = 2u; audio_lost = 0;
+    lost0 = audio_lost; late0 = felucca_dbg.late;
+    fm1_alnk0_irq();
+    ok = 1;
+    for (i = 0; i < HALF_WORDS; i++)
+        if (abuf[i] == (int32_t)(0x5A5A0000u + i)) ok = 0;
+    for (i = HALF_WORDS; i < 2u * HALF_WORDS; i++)
+        if (abuf[i] != (int32_t)(0x5A5A0000u + i)) ok = 0;
+    check("DMA half 0 render fills only half 0; half 1 keeps its canary", ok &&
+          audio_lost == lost0 && felucca_dbg.late == late0);
+    for (i = 0; i < 2u * HALF_WORDS; i++)
+        abuf[i] = (int32_t)(0x5A5A0000u + i);
+    host_pending = FM1_AUDIO_HALF;
+    host_dma_advanced = 1; host_half_reads = 1;          /* free half 1 at both reads: no late flip */
+    lost0 = audio_lost; late0 = felucca_dbg.late;
+    fm1_alnk0_irq();
+    ok = 1;
+    for (i = 0; i < HALF_WORDS; i++)
+        if (abuf[i] != (int32_t)(0x5A5A0000u + i)) ok = 0;
+    for (i = HALF_WORDS; i < 2u * HALF_WORDS; i++)
+        if (abuf[i] == (int32_t)(0x5A5A0000u + i)) ok = 0;
+    check("DMA half 1 render fills only half 1; half 0 keeps its canary", ok &&
+          audio_lost == lost0 && felucca_dbg.late == late0);
+    for (i = 0; i < 2u * HALF_WORDS; i++)
+        abuf[i] = (int32_t)(0x5A5A0000u + i);
+    audio_init();
+    ok = 1;
+    for (i = 0; i < 2u * HALF_WORDS; i++)
+        if (abuf[i] != 0) ok = 0;
+    check("audio_init clears the whole DMA buffer and resets the fade to zero", ok && boot_gain == 0u &&
+          boot_armed == 1u);
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -477,7 +522,7 @@ int main(void)
     scope_window();
     usb_level();
     boot_keys();
-    overload(); dma();
+    overload(); dma(); dma_buffers();
     printf(bad ? "audio: %d FAILED\n" : "audio: all passed\n", bad);
     return bad != 0;
 }

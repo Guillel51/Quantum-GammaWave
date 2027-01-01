@@ -172,15 +172,16 @@ static int32_t menu_document(int32_t y, int draw)
         gw_bevel(152, y + 116, 86, 86, T_SURF, ux_mix(T_SURF, T_TEXT, 16), T_BG);   /* (1.7) the QR's plate */
         draw_about_qr(158, y + 122);
     }
-    {   /* (0.6.17 / FASE 1/16) audio load: NOW is the live average with the margin bar (85 % warns);
-         * PEAK/LATE/SHED are since power-on and their row turns accent on its own warning. */
+    {   /* (0.6.17 / FASE 1/16, FASE 5/16) audio and buffer health, in plain words. RENDER is the live
+         * average with its margin bar (85 % warns); MAX, DMA LATE and VOICES CUT are since power-on.
+         * Nothing is printed before the first valid measurement: no stale or invented figure. */
         char b[48];
         uint32_t now = (song.cpu_q8 * 100u) >> 8;
         int hv = load_diag.valid != 0, high = hv && now >= 85u;
         int32_t ly;
-        y = menu_text("AUDIO LOAD", y + 216, T_THEME, draw);
+        y = menu_text("AUDIO + BUFFERS", y + 216, T_THEME, draw);
         ly = y;
-        str_cpy(b, "NOW ", sizeof b);
+        str_cpy(b, "RENDER ", sizeof b);
         if (hv) {
             str_add_int(b, sizeof b, "", (int32_t)now);
             str_cat(b, sizeof b, high ? "% HIGH" : "% OK");
@@ -194,10 +195,14 @@ static int32_t menu_document(int32_t y, int draw)
             if (hv && w)
                 cv_rect(86, ly + 5, w > 84 ? 84 : w, 6, high ? T_ACCENT : T_THEME);
         }
-        str_kv(b, sizeof b, "PEAK ", (int32_t)load_diag.peak);
-        str_cat(b, sizeof b, "%");
-        str_add_int(b, sizeof b, "  LATE ", (int32_t)load_diag.late);
-        str_add_int(b, sizeof b, "  SHED ", (int32_t)load_diag.shed);
+        if (hv) {
+            str_kv(b, sizeof b, "MAX ", (int32_t)load_diag.peak);
+            str_cat(b, sizeof b, "%");
+            str_add_int(b, sizeof b, "  DMA LATE ", (int32_t)load_diag.late);
+            str_add_int(b, sizeof b, "  VOICES CUT ", (int32_t)load_diag.shed);
+        } else {
+            str_cpy(b, "MAX --  DMA LATE --  VOICES CUT --", sizeof b);
+        }
         y = menu_text(b, y, hv && (load_diag.peak >= 85u || load_diag.late || load_diag.shed) ? T_ACCENT : T_TEXT, draw);
         y = menu_text(mc_status(), y, T_TEXT, draw) - 216 + 8;   /* (0.6.71) the second core (fx.c) */
     }

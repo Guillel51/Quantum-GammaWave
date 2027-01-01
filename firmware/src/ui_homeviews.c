@@ -28,13 +28,6 @@
 #define HV_PASS0_H 124                          /* the compositor's whole canvas (CV_MAX) */
 /* HV_HOME .. HV_COUNT live in ui.c, above the field that holds one (ui_homeviews.c is included after it) */
 
-/* append to a line that is being built (libc.c has str_cpy, not a cat) */
-static void hv_cat(char *b, const char *s, uint32_t sz)
-{
-    uint32_t n = str_len(b);
-    if (n < sz)
-        str_cpy(b + n, s, sz - n);
-}
 /* a bar: w px wide, filled by v/max (a meter, a level, the load) */
 static void hv_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t v, int32_t max, uint16_t fg, uint16_t bg)
 {
@@ -129,7 +122,7 @@ static void hv_strip(int32_t y, uint16_t c)
 static void sound_name(const track_t *t, char *b);
 
 /* the voices a part holds now (its window into the pool, the ones still sounding) */
-static uint32_t hv_voices(const track_t *t)
+static __attribute__((always_inline)) uint32_t hv_voices(const track_t *t)
 {
     uint32_t i, n = 0;
     for (i = 0; i < NVOICE; i++)
@@ -148,10 +141,10 @@ static uint32_t hv_voices(const track_t *t)
  * (a meter advances by a whole segment, the embers by 1/8 of a frame), so a steady screen costs nothing and a moving
  * one repaints exactly when a pixel would differ. `ui.force` still wins: a page change, a theme change or a pop-up
  * repaints regardless. */
-static uint32_t hv_sig_was, hv_pool, hv_lim;
+static uint32_t hv_sig_was;
 static uint32_t hv_view_sig(void)
 {
-    uint32_t h = 2166136261u, i, v = 0;
+    uint32_t h = 2166136261u, i, v;
     h = (h ^ (uint32_t)ui.home_view) * 16777619u;
     h = (h ^ (uint32_t)settings.palette) * 16777619u;
     /* (FASE 4) AND WITH ANIM OFF THE PHASE IS NOT PART OF THE STATE: hashing it repainted the body (and its top
@@ -170,7 +163,6 @@ static uint32_t hv_view_sig(void)
                                                          * loop below: it is one of the tracks */
     for (i = 0; i < NTRK; i++) {
         const track_t *q = &trk[i];
-        v += hv_voices(q);
         /* (FASE 2, issue #106) QUANTIZED TO THE PIXELS THAT ARE DRAWN. `>> 9` was a step of 512 units: a meter
          * whose fill had not moved a single pixel still forced the whole body (and its top line) to be blitted
          * again, up to sixty times a second. MIXER's bar has nine segments, OVERVIEW's cap twelve pixels. */
@@ -179,10 +171,9 @@ static uint32_t hv_view_sig(void)
         h = (h ^ (uint32_t)(q->eng_req * 8u + q->preset)) * 16777619u;
         h = (h ^ (uint32_t)(q->engine * 4u + q->user)) * 16777619u;
     }
-    hv_pool = v;                                /* (FASE 4/5) the real active voices across every part */
+    v = voice_live;                             /* (FASE 4/5) the real active voices across every part */
     h = (h ^ v) * 16777619u;
-    hv_lim = fx_lim_env() > FX_LIM_T;           /* (FASE 4/5) the limiter mark, read once for hash and title */
-    h = (h ^ hv_lim) * 16777619u;
+    h = (h ^ (uint32_t)(lim_env > FX_LIM_T)) * 16777619u;
     for (i = 0; i < 4u; i++) {
         int16_t *vp = 0;
         home_param(i, &vp);
@@ -230,7 +221,7 @@ static void hv_overview(const track_t *t, uint16_t c)
     {   char q[20];
         fmt_int(q, (int32_t)preset_rank(e, t->preset) + 1);   /* (FASE 2) the sound's place in the list, as
                                                               * PRESETS counts it: the legacy aliases do not */
-        hv_cat(q, "/", sizeof q);
+        str_cat(q, sizeof q, "/");
         fmt_int(q + str_len(q), (int32_t)engine_library(e));
         cv_text_r(226, 44, &AF_S, q, T_MID, T_SURF);
     }
@@ -248,10 +239,10 @@ static void hv_overview(const track_t *t, uint16_t c)
     cv_text(14, 72, &AF_S, "TEMPO", T_DIM);
     {   char q[24];
         fmt_int(q, (int32_t)song.g[G_BPM]);
-        hv_cat(q, " BPM", sizeof q);
+        str_cat(q, sizeof q, " BPM");
         cv_text(62, 72, &AF_S, q, T_TEXT);
         str_kv(q, sizeof q, "SWING ", (int32_t)song.g[G_SWING]);
-        hv_cat(q, "%", sizeof q);
+        str_cat(q, sizeof q, "%");
         cv_text(130, 72, &AF_S, q, T_DIM);
     }
 
@@ -260,7 +251,7 @@ static void hv_overview(const track_t *t, uint16_t c)
         uint32_t rec = (uint32_t)((song.rec >> song.sel) & 1u);
         str_cpy(q, song.playing ? "PLAY" : "STOP", sizeof q);
         if (rec)
-            hv_cat(q, " REC", sizeof q);
+            str_cat(q, sizeof q, " REC");
         cv_text(62, 84, &AF_S, q, song.playing ? c : T_MID);
         cv_text(130, 84, &AF_S, song.g[G_CLOCK] ? "CLOCK EXT" : "CLOCK INT", T_DIM);
     }
@@ -296,7 +287,7 @@ static void hv_overview(const track_t *t, uint16_t c)
             if (q->peak > 0)
                 cv_rect(36 + (q->peak >> 8) * 191 / 128, y + 7, 1, 1, c);
             if (used)
-                hv_cat(b, " -", sizeof b);
+                str_cat(b, sizeof b, " -");
             cv_text(14, y - 3, &AF_S, b, k == song.sel ? c : T_MID);
         }
     }
@@ -369,9 +360,9 @@ static void hv_mix(const track_t *t, uint16_t c)
     hv_grad();
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 1u, 1);
     hv_strip(28, c);
-    str_kv(b, sizeof b, "MIXER ", (int32_t)hv_pool);
-    hv_cat(b, hv_lim ? "/12 LIM" : "/12", sizeof b);
-    cv_text(14, 28, &AF_S, b, hv_lim ? T_ACCENT : T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
+    str_kv(b, sizeof b, "MIXER ", (int32_t)voice_live);
+    str_cat(b, sizeof b, lim_env > FX_LIM_T ? "/12 LIM" : "/12");
+    cv_text(14, 28, &AF_S, b, lim_env > FX_LIM_T ? T_ACCENT : T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */         /* (3.5) its own title, where the knob strip was */
     cv_rect(14, 41, 212, 1, T_LINE);
     hv_knobs(c, 160, 30, 66, 8);
@@ -413,7 +404,7 @@ static void hv_mix(const track_t *t, uint16_t c)
             cv_text(151, y, &AF_S, "MUTE", T_ACCENT);
         } else {                                       /* (FASE 3/16) its share of the shared 12 voices */
             fmt_int(b, (int32_t)hv_voices(q2));
-            hv_cat(b, "/12", sizeof b);
+            str_cat(b, sizeof b, "/12");
             cv_text(148, y, &AF_S, b, T_MID);
         }
         /* where the track's fader is, in the same cells */
@@ -442,7 +433,7 @@ static void hv_mix(const track_t *t, uint16_t c)
             cv_text(72, y, &AF_S, k ? "R" : "L", T_DIM);
         hv_seg(82, y + 1, 112, k < 2u ? 7 : 6, v, 100, 16, k == 1u ? T_THEME : c, T_RAISE);
         fmt_int(b, v);
-        hv_cat(b, "%", sizeof b);
+        str_cat(b, sizeof b, "%");
         cv_text_r(226, y, &AF_S, b, T_MID, T_SURF);
     }
 }
@@ -489,12 +480,12 @@ static void hv_perf(const track_t *t, uint16_t c)
         voice_stats(&snd, &rel, &fad, &pk, &st, &dn);
         used = snd + rel;                              /* sounding + releasing: what the pool has out */
         fmt_int(d, (int32_t)used);
-        hv_cat(d, "/12", sizeof d);                    /* NVOICE: the budget every part shares */
+        str_cat(d, sizeof d, "/12");                    /* NVOICE: the budget every part shares */
         cv_text(122, 28, &AF_S, d, used >= NVOICE ? T_ACCENT : T_MID);   /* past the title (ends ~113) and clear of
                                                                           * the header's own glyph at 198..215 */
         if (load_diag.valid) {                         /* (3.0) no measurement yet, no number: not a zero that lies */
             fmt_int(d, (int32_t)load_diag.peak);
-            hv_cat(d, "%", sizeof d);
+            str_cat(d, sizeof d, "%");
             cv_text(158, 28, &AF_S, d, load_diag.peak >= 85u ? T_ACCENT : T_MID);
         }
         if (load_diag.late)                            /* a late half is not a number to read at a glance: a mark */                                                                    
@@ -521,10 +512,10 @@ static void hv_perf(const track_t *t, uint16_t c)
     cv_text(164, 53, &AF_S, b, T_TEXT);
     cv_text(14, 64, &AF_S, "TEMPO", T_DIM);
     fmt_int(b, (int32_t)song.g[G_BPM]);
-    hv_cat(b, " BPM", sizeof b);
+    str_cat(b, sizeof b, " BPM");
     cv_text(96, 64, &AF_S, b, T_TEXT);
     str_kv(q, sizeof q, "SWING ", (int32_t)song.g[G_SWING]);
-    hv_cat(q, "%", sizeof q);
+    str_cat(q, sizeof q, "%");
     cv_text(150, 64, &AF_S, q, T_MID);
     /* the arpeggiator: the four knobs HOME turns, and what they are set to */
     cv_text(14, 77, &AF_S, "ARPEGGIO", T_THEME);
@@ -566,7 +557,7 @@ static void hv_perf(const track_t *t, uint16_t c)
                 str_cpy(n, param_names(d)[(uint32_t)t->p[id]], sizeof n);
             else {
                 fmt_int(n, (int32_t)t->p[id]);
-                if (param_unit(d)[0]) hv_cat(n, param_unit(d), sizeof n);   /* the one descriptor unit */
+                if (param_unit(d)[0]) str_cat(n, sizeof n, param_unit(d));   /* the one descriptor unit */
             }
         } else
             fmt_int(n, (int32_t)t->p[id]);

@@ -317,7 +317,7 @@ int main(void)
 
         if (fx_bad)
             fx_trips = 1;
-        if (fx_lim_env() > FX_LIM_T)
+        if (lim_env > FX_LIM_T)
             limited++;
         {
             uint32_t a = busy_now();

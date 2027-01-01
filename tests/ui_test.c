@@ -11648,12 +11648,13 @@ static int qg_monitor_follows(void)
     }
     return bad;
 }
-/* MENU > ABOUT's AUDIO LOAD: NOW is the live figure and PEAK/LATE/SHED are since power-on. The rows must
- * redraw when the ISR's measurement changes (valid included), and the warning/colour path follows it. */
+/* MENU > ABOUT's AUDIO + BUFFERS: RENDER is the live figure and MAX / DMA LATE / VOICES CUT are since power-on.
+ * The rows must redraw when the ISR's measurement changes (valid included), the warning follows it, and an
+ * invalid measurement shows none of the old figures. */
 static int qg_about_load(void)
 {
     int bad = 0;
-    uint32_t a, b, c, d;
+    uint32_t a, a2, b, c, d;
     ui_power_on();
     hold(B_HOME);
     ui.menu_sel = MI_ABOUT;
@@ -11662,7 +11663,11 @@ static int qg_about_load(void)
     load_diag.valid = 0; load_diag.peak = 0; load_diag.late = 0; load_diag.shed = 0; song.cpu_q8 = 0;
     fm1_ms += 120u; frame(); frame();
     a = qg_band(6, 232, 98, 170);
-    load_diag.valid = 1; load_diag.peak = 40; song.cpu_q8 = 40;
+    load_diag.peak = 80; load_diag.late = 7; load_diag.shed = 4; song.cpu_q8 = 200;
+    fm1_ms += 120u; frame(); frame();
+    a2 = qg_band(6, 232, 98, 170);
+    bad += check("ABOUT AUDIO LOAD: invalid measurement shows no stale load, late or shed figures", a == a2);
+    load_diag.valid = 1; load_diag.peak = 40; load_diag.late = 0; load_diag.shed = 0; song.cpu_q8 = 40;
     fm1_ms += 120u; frame(); frame();
     b = qg_band(6, 232, 98, 170);
     song.cpu_q8 = 240;                                  /* ~94 %: HIGH, accent bar and WARN */

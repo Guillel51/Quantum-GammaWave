@@ -472,8 +472,8 @@ enum {                          /* global parameters */
 #define G_CSTER G_DHPF                 /* (JIANT 0.6.9) CHORUS STEREO -64..63: 0 as before (G_DHPF's 0), - narrower .. mono */
 /* (2.1) MASTER's page: the level and limiter stages as fx.c runs them (32768 = unity) */
 void perf_reset(void);   /* (2.1) a new preset: the punch-in latches, the macros and the buffers */
-int32_t fx_master_g(void);
-int32_t fx_lim_env(void);
+extern int32_t lev_cur;
+extern int32_t lim_env;
 #define FX_LIM_T 18000                 /* (FASE 4) limiter open above this envelope (fx.c LIM_T) */
 void fx_preset_flush(void);   /* (2.1) a new preset: the buses' short state and their small lines */
 /* (v3.5.11) THE GRAPH DISPATCH BREADCRUMB. ui_graph.c writes it where the dispatcher branches, the fault tail
