@@ -2836,21 +2836,38 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
         cv_rect(mx - 1, 4, 3, 12, T_ACCENT);
     }
 
-    /* 2. 8 Chamfered Octagonal Drum Forge Pads (4x2 Grid) */
-    for (l = 0; l < 8u; l++) {
-        int32_t px = 8 + (int32_t)(l % 4u) * 57, py = 22 + (int32_t)(l / 4u) * 48, pw = 53, ph = 44;
-        int32_t e = K && K[l].x.live ? K[l].x.ea >> 22 : 0, muted = dx_lane_muted(l);
-        int is_sel = (sel == (int32_t)l);
-        uint16_t brd = is_sel ? T_ACCENT : e > 12 ? bg_col(140 + e / 2) : T_LINE;
-        uint16_t fill = is_sel ? T_RAISE : T_BG;
+    /* 2. 8 Chamfered Octagonal Drum Forge Pads (4x2 Grid).
+     * (FASE 2/4) En las páginas SOUND solo la lane seleccionada dibuja su onda completa: las otras
+     * siete gastan un indicador de actividad de una línea, no siete osciloscopios por frame. El
+     * golpe de la lane seleccionada se nota con una barra de acento y el borde que ya sigue a `e`. */
+    {
+        int sound_page = pg->graph == GR_DXSND && pg->title[0] != 'X';
+        for (l = 0; l < 8u; l++) {
+            int32_t px = 8 + (int32_t)(l % 4u) * 57, py = 22 + (int32_t)(l / 4u) * 48, pw = 53, ph = 44;
+            int32_t e = K && K[l].x.live ? K[l].x.ea >> 22 : 0, muted = dx_lane_muted(l);
+            int is_sel = (sel == (int32_t)l);
+            uint16_t brd = is_sel ? T_ACCENT : e > 12 ? bg_col(140 + e / 2) : T_LINE;
+            uint16_t fill = is_sel ? T_RAISE : T_BG;
 
-        cv_shadow(px, py, pw, ph, 4, is_sel ? T_ACCENT : muted ? T_DIM : e > 12 ? bg_col(140 + e / 2) : T_THEME);
-        gw_oct_panel(px, py, pw, ph, 4, fill, brd, is_sel || e > 16, is_sel ? T_ACCENT : T_THEME);
-        cv_text_on(px + 5, py + 2, &AF_S, drum_lane_txt(t, l, 1),
-                   is_sel ? T_ACCENT : muted ? T_DIM : T_TEXT, fill);
-        if (!muted && e > 8)
-            cv_rect(px + pw - 9, py + 5, 4, 4, bg_col(180 + (e >> 2)));
-        gw_drum_wave(t, l, px + 6, py + 23, pw - 12, muted ? T_DIM : e > 8 ? bg_col(160 + e / 3) : T_THEME);
-        gw_segbar(px + 5, py + ph - 8, pw - 10, 5, 6, muted ? 0 : (e > 256 ? 256 : e), 72, 0);
+            cv_shadow(px, py, pw, ph, 4, is_sel ? T_ACCENT : muted ? T_DIM : e > 12 ? bg_col(140 + e / 2) : T_THEME);
+            gw_oct_panel(px, py, pw, ph, 4, fill, brd, is_sel || e > 16, is_sel ? T_ACCENT : T_THEME);
+            if (is_sel)                                 /* marca clara de la lane editada, en el hueco de fila */
+                cv_rect(px + 8, py - 2, pw - 16, 2, T_ACCENT);
+            cv_text_on(px + 5, py + 2, &AF_S, drum_lane_txt(t, l, 1),
+                       is_sel ? T_ACCENT : muted ? T_DIM : T_TEXT, fill);
+            if (!muted && e > 8)
+                cv_rect(px + pw - 9, py + 5, 4, 4, bg_col(180 + (e >> 2)));
+            if (!sound_page || is_sel) {
+                gw_drum_wave(t, l, px + 6, py + 23, pw - 12, muted ? T_DIM : e > 8 ? bg_col(160 + e / 3) : T_THEME);
+                if (is_sel && !muted && e > 8)           /* pulso de golpe: una línea que sigue el ataque */
+                    cv_rect(px + 7, py + 18, (pw - 14) * (e > 255 ? 255 : e) / 255, 2, bg_col(200 + (e >> 3)));
+            } else {
+                int32_t aw = muted ? 0 : (pw - 14) * (e > 255 ? 255 : e) / 255;
+                cv_rect(px + 7, py + 22, pw - 14, 1, T_LINE);   /* línea de fondo, sin osciloscopio */
+                if (aw > 0)
+                    cv_rect(px + 7, py + 21, aw, 3, bg_col(140 + e / 2));
+            }
+            gw_segbar(px + 5, py + ph - 8, pw - 10, 5, 6, muted ? 0 : (e > 256 ? 256 : e), 72, 0);
+        }
     }
 }

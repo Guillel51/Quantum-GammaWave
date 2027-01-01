@@ -1179,6 +1179,14 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 5/12 2026-12-29) los 25 WAV del motor DRUM, byte a byte contra la lista que vio nacer la puerta: una
     # optimizacion que mueva un byte de audio falla aqui y dice el archivo. Medida de host, no de la unidad.
     run "DRUM WAV: the 25 rendered WAVs of the DRUM engine are byte-identical to tests/data/drumx_wav.sha256" python3 tests/drum_wav_test.py build/drumx_demo
+    # (FASE 2/4 2027-01-01) DRUM-X con mas de tres pistas: matriz A-F, ocho lanes, ownership, FX, grabacion,
+    # ciclos, extremos y el repro exacto del prestamo de ventana que perdia una lane activa. Build de 5 y 6.
+    $CC -O2 -w -DWAV_MT=1 -Ibuild/gen -Ifirmware/src -o "$OUT/drumx_multitrack" tests/drumx_multitrack_test.c -lm
+    $CC -O2 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -o "$OUT/drumx_multitrack6" tests/drumx_multitrack_test.c -lm
+    mkdir -p build/drumx_mt
+    run "DRUM-X MULTITRACK: matrix A-E, 8 lanes, ownership, FX, record/play, cycles, extremes (host, 5 parts)" "$OUT/drumx_multitrack" build/drumx_mt
+    run "DRUM-X MULTITRACK: experimental six-part build (NPART=6), matrix A-F and long cycles (host)" "$OUT/drumx_multitrack6" build/drumx_mt
+    run "DRUM-X MULTITRACK WAV: golden WAVs of the multitrack matrix are byte-identical" python3 tests/drumx_multitrack_wav_test.py build/drumx_mt
     # (FASE 6/12 2026-12-29) los hechos del mapa de memoria: las cuatro imagenes de proyecto, los tamanos congelados,
     # los dos ASSERT de ventana y las longitudes de app.ld contra tools/memmap.py. Sin ELF: lee el snapshot y el fuente.
     run "MEMORY LAYOUT: the four project images, the frozen sizes, the window ASSERTs and app.ld vs memmap" python3 tests/memory_layout_test.py
@@ -1270,6 +1278,8 @@ else
         $SCC -o "$A/$t" tests/$t.c -lm
         run "ASan/UBSan: $t" "$A/$t"
     done
+    $SCC -o "$A/drumx_multitrack" tests/drumx_multitrack_test.c -lm
+    run "ASan/UBSan: DRUM-X multitrack matrix, fuzz seeds, ownership and extremes (host)" "$A/drumx_multitrack" "$A"
     $SCC -o "$A/fuzz_ed" tests/fuzz_ed.c -lm
     run "ASan/UBSan fuzz: editor SysEx and raw USB-MIDI packets (20000, seed 7)" "$A/fuzz_ed" 20000 7
     $SCC -o "$A/fuzz_proj" tests/fuzz_proj.c -lm

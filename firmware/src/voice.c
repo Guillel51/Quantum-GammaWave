@@ -124,26 +124,30 @@ static int voice_window_grow(track_t *t)
         if (!vown[s])
             goto claim;
     }
-    for (q = 0; q < NPART; q++) {                    /* lend: a part with room to spare, its highest idle slot */
+    for (q = 0; q < NPART; q++) {                    /* lend: only the donor's LAST slot, and only when it is idle.
+                                                      * Removing a lower slot used to repack the tail into the hole, which
+                                                      * moved an active voice's window index: DRUM-X's lane owner,
+                                                      * FM6's note row, DIGITAL's state and m_vi are keyed by that index,
+                                                      * so an active hit lost its lane and was retired mid-ring (FASE 2/4,
+                                                      * the >3-track DRUM-X corruption). Shrinking from the end never
+                                                      * changes the index of a voice that is still sounding. */
         track_t *o = &trk[q];
         if (o == t || o->vn <= 1u || o->vn <= best_vn)
             continue;
-        for (i = o->vn; i-- > 0u;) {
-            if (vpool[o->vidx[i]].active || vpool[o->vidx[i]].stage)
-                continue;
-            best_q = q;
-            best_i = i;
-            best_vn = o->vn;
-            break;
-        }
+        i = o->vn - 1u;
+        if (vpool[o->vidx[i]].active || vpool[o->vidx[i]].stage)
+            continue;
+        best_q = q;
+        best_i = i;
+        best_vn = o->vn;
     }
     if (best_q == NPART)
         return 0;
     {
         track_t *o = &trk[best_q];
         s = o->vidx[best_i];
-        o->vidx[best_i] = o->vidx[--o->vn];          /* the donor keeps its window packed */
-        o->vidx[o->vn] = (uint8_t)VDEAD;
+        o->vidx[best_i] = (uint8_t)VDEAD;
+        o->vn--;
     }
 claim:
     t->vidx[t->vn] = (uint8_t)s;

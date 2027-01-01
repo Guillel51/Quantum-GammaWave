@@ -164,8 +164,9 @@ static void dx_cards(const page_t *pg)
         draw_column(3, "RAND", val, "", dx_mot[XM_RAND] ? VAL(3u) : T_DIM, dx_mot[XM_RAND] * 1000 / 127, ICON_NOISE);
         return;
     }
-    str_cpy(ln, DX_LANE_ABBR[dx_ui_lane & 7u], sizeof ln);   /* KNOB 1: the sound (SOUND 2 its side too: the values') */
-    if (pn == 2u) {
+    str_cpy(ln, DX_LANE_ABBR[dx_ui_lane & 7u], sizeof ln);   /* KNOB 1: la lane editada; SOUND y SOUND 2 llevan
+                                                              * también el lado A/B que se está tocando */
+    if (pn == 1u || pn == 2u) {
         ln[2] = ' ';
         ln[3] = dx_ui_side ? 'B' : 'A';
         ln[4] = 0;

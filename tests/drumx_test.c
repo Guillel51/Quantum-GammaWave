@@ -754,6 +754,32 @@ int main(int argc, char **argv)
         }
         printf("drumx: demos in %s\n", dir);
     }
+
+    /* 5d (FASE 2/4): las ocho lanes a la vez conservan su voz y su owner sin duplicados. Va despues de los
+     * demos para no tocar su estado ni sus WAV de referencia. */
+    {
+        track_t *t = kitx(64, 64);
+        int32_t o[2 * CTL];
+        uint8_t seen[NVOICE] = {0};
+        uint32_t live = 0;
+        int bad = 0;
+        for (l = 0; l < 8u; l++)
+            trk_note_on(t, NOTE[l], 100);
+        mix_block(o, CTL);
+        for (l = 0; l < 8u; l++) {
+            drum_lane_t *L = &drum_kit_row(0)[l];
+            voice_t *v = L->owner && L->owner <= NVOICE ? &V(t, L->owner - 1u) : 0;
+            if (L->x.live && v && drum_lane_of(t, v) == L) {
+                live++;
+                if (seen[L->owner - 1u]++)
+                    bad = 1;
+            } else if (L->x.live) {
+                bad = 1;
+            }
+        }
+        check("eight lanes at once keep their voice and owner (no shared slot)", live == 8u && !bad, "live %u",
+              (unsigned)live);
+    }
     printf("drumx: %s\n", fails ? "FAILED" : "all checks ok");
     return fails != 0;
 }
