@@ -41,7 +41,6 @@ void *slot_arena_at(uint32_t vi)
  * 270 ns -> 143 ns a note with it moved out). The count is kept where a voice starts and where it ends
  * (voice_start, the envelope's last tick and the engine envelopes), and voice_stats() re-counts it once a
  * frame, so any path not seen here heals at the next monitor read. */
-static uint32_t voice_live;                             /* voices active in the whole pool (fading ones too) */
 static uint32_t voice_peak;                             /* the most since the last reset */
 static uint32_t voice_denied;                           /* note-ons that found no voice at all */
 /* (FASE 2 de esta ronda) WHO LOST THE VOICE. The pool's totals say a voice was taken; they do not say from which
@@ -1831,14 +1830,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                     env = 32767;
                 }
             }
-            if (e->amp) {                               /* the engine's own amplitude curve */
-                int was_active = v->active;
+            if (e->amp)                                 /* the engine's own amplitude curve (retires its own voice_live) */
                 env = e->amp(t, v, env);
-                if (was_active && !v->active)           /* (FASE 4) an engine amp (LOFI STEP, DRUM-X) ended its voice here:
-                                                         * keep the live count; (FASE 6) the last block still renders, as it
-                                                         * always did: skipping it changed 17 LOFI/DRUM goldens */
-                    voice_live--;
-            }
             m.envq15 = e->ownenv ? 0 : env;
             {   /* (FASE 2) ENV VEL (non-DRUM): 127 = no velocity, 0 = the full curve it always had */
                 int32_t velq = v->vel * 258;

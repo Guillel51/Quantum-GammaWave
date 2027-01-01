@@ -179,6 +179,9 @@ _Static_assert(XP_N >= XP_IN_T && MONO_STACK_N >= MS_IN_T, "the in-struct slots 
  * comparison in voice.c voice_cap/trk_vcap. 0 = 12, which is what every settings record written before
  * this setting existed holds, so a project or a unit that never touched it sounds exactly as it did. */
 extern volatile uint8_t voice_ucap;
+/* (FASE 6) the live voice count; declared here so the engine amp callbacks (eng_lofi.c, eng_drum.c, included
+ * before voice.c) can retire a voice where they clear active, and voice.c owns the rest of the accounting */
+static uint32_t voice_live;
 #define VOICE_UCAP_N 3u               /* 8, 10, 12 (menu_items.c VOICES_N, in that order) */
 uint32_t voice_budget(void);            /* voice.c: the cap the allocator applies right now */
 static inline uint32_t voice_user_budget(void)

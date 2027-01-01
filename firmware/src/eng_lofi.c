@@ -426,6 +426,7 @@ static int32_t lofi_amp(track_t *t, voice_t *v, int32_t adsr)
             v->env = 0;
             v->stage = 0;
             v->active = 0;
+            voice_live--;                               /* (FASE 6) retire the live count where active clears */
             return 0;
         }
     } else {

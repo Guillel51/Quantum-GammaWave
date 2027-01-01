@@ -244,6 +244,7 @@ static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
         v->active = v->gate = 0;
         v->stage = 0;
         v->env = 0;
+        voice_live--;                                       /* (FASE 6) retire the live count where active clears */
         return 0;
     }
     v->env = 1 << 24;
