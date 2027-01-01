@@ -2300,10 +2300,24 @@ static __attribute__((noinline)) void graph_steps(const track_t *t, uint16_t c);
  * a writer; none is a constant. */
 static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c) {
     uint32_t i, n1 = 0, n0, step = 0, slen = 1, sounding, release, fading, peak, steals, denied, cap, freev;
+    uint8_t tg[NTRK] = {0}, tr[NTRK] = {0};        /* FASE 3/4: per-track voices and DRUM-X lanes */
+    uint32_t dxn = 0;
     char b[80], e[64];             /* b: the main value of each row; e: VOICES' second line */
     if (ui.force)                                   /* (FASE 2, #107) the peak is since this screen was opened */
         voice_stats_reset();
     voice_stats(&sounding, &release, &fading, &peak, &steals, &denied);
+    for (i = 0; i < VDEAD; i++) {                   /* one pass: the monitor reads the pool, not the tracks */
+        const voice_t *tvv = &vpool[i];
+        uint32_t p = vown[i];
+        if (!tvv->active || !p)
+            continue;
+        if (tvv->gate && tvv->stage != 4u) {
+            tg[p - 1u]++;
+            if (trk[p - 1u].engine == ENGI_DRUM)
+                dxn++;
+        } else
+            tr[p - 1u]++;
+    }
     for (i = 0; i < NPART; i++)                     /* the parts core 1 took in the last block */
         n1 += (mc_mask_last >> i) & 1u;
     if (n1 > trk_live) n1 = trk_live;
@@ -2318,23 +2332,19 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
     /* Row 1: MULTICORE STATUS. mc_status() already spells the whole state ("CORES 2", "CORES 1 (FAULT)"), the
      * fallback and the fault included, so the caption must not repeat it */
     cv_text(16, 5, &AF_S, "MULTICORE", T_MID);
-    if (fx_trips) {                                 /* the buses reset out of range (fx.c fx_trip): a fault */
+    {                                               /* FASE 3/4: one row builder for the three states */
         rowb_t r;
         rowb_init(&r, b, sizeof b);
         rowb_str(&r, mc_status());
-        rowb_str(&r, " TRIP ");
-        rowb_int(&r, (int32_t)fx_trips);
-        cv_text_r(224, 5, &AF_S, b, T_ACCENT, T_SURF);
-    } else if (mc_jobs) {                           /* (FASE 3/8) the scheduler's own work: the blocks core 1 took a part
-                                                     * in (fx.c mc_jobs), so the split reads as work done, not a mask */
-        rowb_t r;
-        rowb_init(&r, b, sizeof b);
-        rowb_str(&r, mc_status());
-        rowb_str(&r, " J ");
-        rowb_int(&r, (int32_t)mc_jobs);
-        cv_text_r(224, 5, &AF_S, b, T_THEME, T_SURF);
-    } else
-        cv_text_r(224, 8, &AF_S, mc_status(), T_THEME, T_SURF);
+        if (fx_trips) {                             /* the buses reset out of range (fx.c fx_trip): a fault */
+            rowb_str(&r, " TRIP ");
+            rowb_int(&r, (int32_t)fx_trips);
+        } else if (mc_jobs) {                       /* (FASE 3/8) work core 1 really did */
+            rowb_str(&r, " J ");
+            rowb_int(&r, (int32_t)mc_jobs);
+        }
+        cv_text_r(224, 5, &AF_S, b, fx_trips ? T_ACCENT : T_THEME, T_SURF);
+    }
 
     /* Row 2: the audio's own load (audio.c song.cpu_q8, averaged) and the worst block since power-on.
      * (3.0) With nothing measured -- the host and the browser emulator do not advance the tick inside the
@@ -2419,6 +2429,10 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
                     rowb_str(&r2, " ");
                     rowb_int(&r2, (int32_t)cv[k]);
                 }
+            if (dxn) {                              /* FASE 3/4: DRUM-X lanes sounding now */
+                rowb_str(&r2, " DX ");
+                rowb_int(&r2, (int32_t)dxn);
+            }
         }
     }
     cv_text_r(224, 43, &AF_S, b, freev ? T_TEXT : T_ACCENT, T_SURF);
@@ -2430,28 +2444,16 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
      * the same. Now the block is accent while a key or the sequencer holds a voice and theme-coloured when only its
      * release tails are left, with a bar under it as long as the tails still ringing: the two things the POLYPHONY row
      * counts for the whole instrument, per part. */
-    {
-        uint8_t tg[NTRK] = {0}, tr[NTRK] = {0};
-        for (i = 0; i < VDEAD; i++) {               /* the pool's owner map: one pass, no per-track scan */
-            const voice_t *tvv = &vpool[i];
-            uint32_t p = vown[i];
-            if (!tvv->active || !p)
-                continue;
-            if (tvv->gate && tvv->stage != 4u)
-                tg[p - 1u]++;
-            else
-                tr[p - 1u]++;
-        }
-        for (i = 0; i < 6u; i++) {
-            int32_t tx = 16 + (int32_t)i * 35, live = i < trk_live;
-            uint32_t g = live ? tg[i] : 0u, r = live ? tr[i] : 0u;
-            char tb[4] = {'T', (char)('1' + i), 0, 0};
-            cv_text(tx, 68, &AF_S, tb, live ? T_DIM : T_LINE);
-            cv_rrect(tx + 16, 68, 14, 10, 2,
-                     g ? T_ACCENT : r ? T_THEME : live && !trk[i].p[P_MUTE] ? T_RAISE : T_LINE, T_SURF);
-            if (r)
-                cv_rect(tx + 16, 79, (int32_t)(r > 14u ? 14u : r), 1, T_MID);
-        }
+    for (i = 0; i < 6u; i++) {
+        int32_t tx = 16 + (int32_t)i * 35, live = i < trk_live;
+        uint32_t g = live ? tg[i] : 0u, r = live ? tr[i] : 0u;
+        char tb[4] = {'T', (char)('1' + i), 0, 0};
+        cv_text(tx, 68, &AF_S, tb, !live ? T_LINE : vpart_taken[i] ? T_ACCENT : T_DIM);
+        cv_rrect(tx + 16, 68, 14, 10, 2, live && !trk[i].p[P_MUTE] ? T_RAISE : T_LINE, T_SURF);
+        if (g)                                      /* FASE 3/4: per-track load as its sounding voices */
+            cv_rect(tx + 17, 70, (int32_t)(g > 12u ? 12u : g), 6, T_ACCENT);
+        if (r)
+            cv_rect(tx + 16, 79, (int32_t)(r > 14u ? 14u : r), 1, T_MID);
     }
 
     /* Row 6: the sequencer's real position (seq.c seq_src: the step the selected part plays now) */

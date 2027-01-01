@@ -651,17 +651,20 @@ static uint32_t voice_cap(void)
 uint32_t voice_budget(void) { return voice_cap(); }
 static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
 {
-    uint32_t p, i, n = 0;
-    for (p = 0; p < NPART; p++)
-        for (i = 0; i < trk[p].vn; i++)                 /* (FASE 2/9) a slot beyond a window is VDEAD: never busy */
-            n += V(&trk[p], i).active && V(&trk[p], i).stage != 4u;
+    uint32_t i, n = 0;
+    /* (FASE 3/4) ONE PASS OVER THE POOL. The old loop walked every part's window (NPART x vn, 60 slots
+     * with five parts at twelve) and mapped each one back to its pool slot. Every active voice already
+     * lives in vpool[0..VDEAD-1]; VDEAD is never active, so the pool itself is the same answer in 17
+     * reads and there is no index indirection. */
+    for (i = 0; i < VDEAD; i++)
+        n += vpool[i].active && vpool[i].stage != 4u;
     return n;
 }
 
 static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
 {
     uint32_t i, low = NVOICE;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < t->vn; i++)
         if (V(t, i).active && V(t, i).gate && (low == NVOICE || V(t, i).note < V(t, low).note))
             low = i;
     return low;
@@ -729,7 +732,7 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
         if (soft && t == self)
             continue;
         mode = trk_vmode(t);
-        for (i = 0; i < NVOICE; i++) {
+        for (i = 0; i < t->vn; i++) {
             const voice_t *v = &V(t, i);
             if (!v->active || v->stage == 4u)
                 continue;
@@ -737,8 +740,10 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
             if (mode == V_POLY && v->gate && (low == NVOICE || v->note < V(t, low).note))
                 low = i;                            /* lowest_held(), here */
         }
+        if (!cnt)
+            continue;                               /* FASE 3/4: no sounding slot, no candidate to weigh */
         over = cnt > share ? 0u : 1u;
-        for (i = 0; i < NVOICE; i++) {
+        for (i = 0; i < t->vn; i++) {
             const voice_t *v = &V(t, i);
             uint32_t c, e, bucket, fresh;              /* over: the part's, from the count above (not a second one here) */
             if (!v->active || v->stage == 4u)
@@ -1431,7 +1436,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         return;
     }
     mod_note(t, note, vel);                             /* the matrix's VEL / KEY / RAND */
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < t->vn; i++)
         any |= V(t, i).gate;
     if (!any && t->p[P_LPHASE] >= 0) {                 /* fresh phrase, PHASE set: the LFO from PHASE, FADE from 0.
                                                          * (1.2.1-GW, JIANT 0.9.18) FREE (PHASE -1) restarts neither:
@@ -1497,7 +1502,7 @@ static void trk_note_off(track_t *t, uint32_t note)
             }
         }
     }
-    for (i = 0; i < NVOICE; i++)                        /* a fallback above already has its new pitch */
+    for (i = 0; i < t->vn; i++)                         /* a fallback above already has its new pitch */
         if (V(t, i).note == note && V(t, i).gate) {
             V(t, i).gate = 0;
             V(t, i).stage = 3;
@@ -1507,7 +1512,7 @@ static void trk_note_off(track_t *t, uint32_t note)
 static void trk_all_off(track_t *t)
 {
     uint32_t i;
-    for (i = 0; i < NVOICE; i++) {
+    for (i = 0; i < t->vn; i++) {
         voice_t *v = &V(t, i);
         v->gate = 0;
         if (!v->active)
@@ -1540,7 +1545,7 @@ static uint32_t xf_held(const track_t *t, uint8_t *nt, uint8_t *vl)   /* the not
     uint32_t i, k, n = 0;
     if (eng_kit(t->engine) || eng_kit(t->eng_req))
         return 0;                                       /* (hits: nothing held) */
-    for (i = 0; i < NVOICE; i++) {
+    for (i = 0; i < t->vn; i++) {
         const voice_t *v = &V(t, i);
         if (!v->active || !v->gate)
             continue;
@@ -1580,7 +1585,7 @@ static void engine_block(track_t *t)
     }
     if (t->xf_on || t->eng_req != t->engine) {
         if (!t->xf_on) {
-            for (i = 0; i < NVOICE; i++)
+            for (i = 0; i < t->vn; i++)
                 any |= V(t, i).active;
             if (any) {
                 t->xf_on = 1;
@@ -1598,7 +1603,7 @@ static void engine_block(track_t *t)
                 t->pe_old[i] = t->p[P_E0 + i];
             return;
         }
-        for (i = 0; i < NVOICE; i++) {                  /* faded to 0: gone */
+        for (i = 0; i < t->vn; i++) {                   /* faded to 0: gone */
             voice_t *v = &V(t, i);
             if (v->active)
                 voice_live--;                           /* (FASE 3) the live count */
@@ -1653,7 +1658,7 @@ static void trk_fade_out(track_t *t)
     uint32_t i, any = 0;
     if (t->xf_on)
         return;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < t->vn; i++)
         any |= V(t, i).active;
     if (any) {
         t->xf_on = 1;

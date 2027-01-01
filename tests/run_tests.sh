@@ -1187,6 +1187,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "DRUM-X MULTITRACK: matrix A-E, 8 lanes, ownership, FX, record/play, cycles, extremes (host, 5 parts)" "$OUT/drumx_multitrack" build/drumx_mt
     run "DRUM-X MULTITRACK: experimental six-part build (NPART=6), matrix A-F and long cycles (host)" "$OUT/drumx_multitrack6" build/drumx_mt
     run "DRUM-X MULTITRACK WAV: golden WAVs of the multitrack matrix are byte-identical" python3 tests/drumx_multitrack_wav_test.py build/drumx_mt
+    # (FASE 3/4 2027-01-01) BENCHMARK MULTIPISTA: coste por bloque con NPART=3/4/5/6, motores, DRUM-X,
+    # FX, asignacion de voces y estructuras. Medida HOST x86-64; falla si el audio deja de ser finito,
+    # se pasa del techo de pico o un bloque supera los 725 us del presupuesto del dispositivo.
+    for _np in 3 4 5 6; do
+        $CC -O2 -ffp-contract=off -w -DNPART=$_np -Ibuild/gen -Ifirmware/src -o "$OUT/multitrack_bench$_np" tests/multitrack_bench.c -lm
+        run "MULTITRACK BENCH: audio, timing, engines, DRUM-X, FX, allocation and structs (host, NPART=$_np)" "$OUT/multitrack_bench$_np" 160
+    done
     # (FASE 6/12 2026-12-29) los hechos del mapa de memoria: las cuatro imagenes de proyecto, los tamanos congelados,
     # los dos ASSERT de ventana y las longitudes de app.ld contra tools/memmap.py. Sin ELF: lee el snapshot y el fuente.
     run "MEMORY LAYOUT: the four project images, the frozen sizes, the window ASSERTs and app.ld vs memmap" python3 tests/memory_layout_test.py
