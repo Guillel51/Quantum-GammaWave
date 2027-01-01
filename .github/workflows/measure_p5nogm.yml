@@ -1,0 +1,45 @@
+name: measure p5 opts
+on:
+  push:
+    branches: [ "measure/p5nogm" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/../AC79_SDK
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r tools/requirements.txt
+      - uses: ./.github/actions/jieli-toolchain
+        with:
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+      - name: loop builds
+        run: |
+          python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+          mkdir -p build/opts
+          for item in "base|" "nogm|-mllvm -enable-global-merge=false"; do
+            name="${item%%|*}"
+            flags="${item#*|}"
+            rm -rf "build/opts/$name" && mkdir -p "build/opts/$name"
+            set +e
+            FELUCCA_EXTRA_CFLAGS="$flags" python3 tools/build.py > "build/opts/$name/log.txt" 2>&1
+            rc=$?
+            set -e
+            echo "$name rc=$rc"
+            if [ "$rc" -eq 0 ]; then
+              cp build/felucca.elf build/felucca.syms build/felucca.dis build/felucca.map build/felucca.bin "build/opts/$name/" 2>/dev/null || true
+            else tail -8 "build/opts/$name/log.txt"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p5opts
+          path: build/opts
+          if-no-files-found: warn
