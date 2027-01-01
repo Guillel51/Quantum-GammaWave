@@ -2668,9 +2668,12 @@ static __attribute__((noinline)) void dx_mot_block(uint32_t n)
         dx_mot_v = 0;
         return;
     }
-    len = beat_samples() * Q8[r] / 4u;                  /* (a quarter = 4 sixteenths) */
-    if (r == 8u)
-        len = beat_samples() / 8u;
+    {
+        uint32_t b = beat_samples();                    /* (FASE 6) one cache read for the cycle */
+        len = b * Q8[r] / 4u;                           /* (a quarter = 4 sixteenths) */
+        if (r == 8u)
+            len = b / 8u;
+    }
     if (len < 64u)
         len = 64u;
     pos = song.playing ? ms_clock : dx_mot_free;

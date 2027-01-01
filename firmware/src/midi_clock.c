@@ -67,20 +67,23 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
             song.g[G_BPM] = (int16_t)clamp((int32_t)((15000u + dt / 2u) / dt), 40, 240);
         }
     }
+    uint32_t beat = beat_samples();                 /* (FASE 6) one cache read for the three users below */
     if (song.playing) {
         if (midi_clock.have_pulse) {
             uint32_t interval = ms - midi_clock.last_ms;
             if (interval >= 8u && interval <= 80u)
                 midi_clock.interval_ms = interval;
-            q = beat_samples() + midi_clock.rem;
-            midi_clock.pos += q / 24u;
-            midi_clock.rem = q % 24u;
+            uint32_t d;
+            q = beat + midi_clock.rem;
+            d = q / 24u;
+            midi_clock.pos += d;
+            midi_clock.rem = q - d * 24u;           /* one divide, no modulo */
         }
         midi_clock.have_pulse = 1;
     }
-    midi_clock.pulse_samples = beat_samples() / 24u;
+    midi_clock.pulse_samples = beat / 24u;
     if (!midi_clock.interval_ms)
-        midi_clock.interval_ms = beat_samples() * 1000u / ((uint32_t)FS * 24u);
+        midi_clock.interval_ms = beat * 1000u / ((uint32_t)FS * 24u);
     midi_clock.interp_q8 = midi_clock.pulse_samples * 256u / midi_clock.interval_ms;
     midi_clock.last_ms = ms;
 }

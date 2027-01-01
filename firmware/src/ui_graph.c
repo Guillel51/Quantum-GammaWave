@@ -4848,7 +4848,15 @@ static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t 
                 x1 = 164;                       /* (the bar's own column: the selected row keeps its pattern
                                                      * number at 186 and the star at 214 clear of it) */
         }
-        list_row(y, sel, tag, T_DIM, nm, T_TEXT, x1);
+        /* (FASE 6) PRESETS: the 4-letter engine tag carries its factory category's heat colour (the
+         * existing ramp, no extra table); a favourite's star sits on an ACCENT badge. Selected row
+         * keeps its INK on THEME bevel in both cases. */
+        uint16_t tc = T_DIM;
+        if (e != NENGINES) {
+            uint32_t cat = pcat_of(e, k);
+            tc = heat_col(40 + (int32_t)(cat < PCAT_N ? cat : 0u) * 22);
+        }
+        list_row(y, sel, tag, tc, nm, T_TEXT, x1);
         if (e != NENGINES && snd_edited(gt) && e == (uint32_t)(gt->eng_req % NENGINES) &&
             k == (uint32_t)(gt->preset % ENGINES[e]->npresets))
             cv_rect(230, y + 6, 4, 4, sel ? T_INK : T_ACCENT);   /* (1.2.6) this one is SOUND EDITED */
@@ -4858,7 +4866,7 @@ static __attribute__((noinline)) void graph_browse (const track_t *gt, uint16_t 
         }
         if (favorite_has(e, k)) {
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row star centred up/down");
-            cv_icon_bands(214, y, 0, 16, 12, ICON_X_STAR, sel ? T_INK : T_ACCENT, sel ? T_THEME : T_SURF);
+            cv_icon_bands(214, y, 0, 16, 12, ICON_X_STAR, sel ? T_INK : T_SURF, sel ? T_THEME : T_ACCENT);
         }
     }
     }
@@ -4921,7 +4929,8 @@ static __attribute__((noinline)) void graph_pop_plate(int32_t x0, int32_t oy)
         } else {
             str_cpy(b, ENGINES[e]->name, sizeof b);
             str_cpy(b + str_len(b), " ", 2);
-            str_cat(b, sizeof b, PCAT_NAME[pcat_of(e, k) < PCAT_N ? pcat_of(e, k) : 0u]);
+            uint32_t cat = pcat_of(e, k);
+            str_cat(b, sizeof b, PCAT_NAME[cat < PCAT_N ? cat : 0u]);
             cv_text(x0 + 9, y0 + 4, &AF_S, b, T_TEXT);
         }
         cv_text_r(x0 + w - 9, y0 + 4, &AF_S, bq, T_TEXT, T_SURF);

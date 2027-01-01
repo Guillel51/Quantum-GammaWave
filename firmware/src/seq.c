@@ -2438,12 +2438,16 @@ static __attribute__((noinline)) void events_block(uint32_t n)
     for (i = 0; i < NPART; i++)
         arp_step(&trk[i], clock_mode ? seq_n : n, clock_mode && song.playing ? seq_n : n);
     beat_pos += clock_mode ? seq_n : n;               /* the beat the ARP LED flashes on (ui_leds) */
-    if (beat_pos >= beat_samples()) {
-        beat_pos -= beat_samples();
-        beat_pos = beat_pos < beat_samples() ? beat_pos : 0u;
-        beat_n = (beat_n + 1u) & 3u;
-        if (!beat_n && song.playing)
-            bar_n++;
+    {
+        uint32_t b = beat_samples();                  /* (FASE 6) one cache read for the beat wrap */
+        if (beat_pos >= b) {
+            beat_pos -= b;
+            if (beat_pos >= b)
+                beat_pos = 0u;
+            beat_n = (beat_n + 1u) & 3u;
+            if (!beat_n && song.playing)
+                bar_n++;
+        }
     }
     if (song.playing)
         song.tick++;

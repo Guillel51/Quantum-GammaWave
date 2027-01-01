@@ -316,6 +316,15 @@ static const param_desc_t *ch_desc(const engine_t *e, uint32_t k)
 {
     return e->ch && k < e->ch_n ? &e->ch[k] : 0;
 }
+/* (FASE 6) the two CHARACTER / MORPH descriptor lookups shared by the track page and the editor protocol */
+static const param_desc_t *char_desc(const engine_t *e, uint32_t id)
+{
+    if (id == P_X0 || id == P_X1)
+        return ch_desc(e, id == P_X0 ? 0u : 1u);
+    if (id == P_MORPH && !(e == &ENG_ANALOG || e == &ENG_PHASE || e == &ENG_LOFI))
+        return ch_desc(e, 2u);
+    return 0;
+}
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)]; /* (FASE 8 2026-12-10) read once: eight branches asked the
@@ -324,15 +333,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
     }
-    if (id == P_X0 || id == P_X1) {                   /* (FASE 2) CHARACTER 1 / 2 */
-        const param_desc_t *d = ch_desc(e, id == P_X0 ? 0u : 1u);
-        if (d)
-            return d;
-    }
-    if (id == P_MORPH && !(e == &ENG_ANALOG ||
-                            e == &ENG_PHASE ||
-                            e == &ENG_LOFI)) {
-        const param_desc_t *d = ch_desc(e, 2u);   /* CHARACTER 3 */
+    {
+        const param_desc_t *d = char_desc(e, id);
         if (d)
             return d;
     }
@@ -372,13 +374,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     const engine_t *en = ENGINES[e < NENGINES ? e : 0u];
-    if (id == P_X0 || id == P_X1) {
-        const param_desc_t *d = ch_desc(en, id == P_X0 ? 0u : 1u);
-        if (d)
-            return d;
-    }
-    if (id == P_MORPH && !(en == &ENG_ANALOG || en == &ENG_PHASE || en == &ENG_LOFI)) {
-        const param_desc_t *d = ch_desc(en, 2u);
+    {
+        const param_desc_t *d = char_desc(en, id);
         if (d)
             return d;
     }

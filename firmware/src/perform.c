@@ -188,12 +188,15 @@ static void pb_release_idle(void)
 static const uint8_t PF_DEN[PF_R32 + 1] = {2, 4, 8};
 static uint32_t perf_len(uint32_t e)
 {
+    uint32_t b = beat_samples();                    /* (FASE 6) one cache read for every branch */
     if (e <= PF_R32)
-        return beat_samples() / PF_DEN[e];
+        return b / PF_DEN[e];
     if (e == PF_REV || e == PF_FRZ || e == PF_TAPE || e == PF_GLCH)
-        return beat_samples() > PB_MAX ? PB_MAX : beat_samples();   /* one beat, the loop's room */
-    if (e == PF_RTRG)
-        return beat_samples() / 8u > PB_MAX ? PB_MAX : beat_samples() / 8u;
+        return b > PB_MAX ? PB_MAX : b;             /* one beat, the loop's room */
+    if (e == PF_RTRG) {
+        uint32_t r = b / 8u;
+        return r > PB_MAX ? PB_MAX : r;
+    }
     return 0u;
 }
 /* the effects that can run at the tempo: a REPEAT longer than the loop cannot */
