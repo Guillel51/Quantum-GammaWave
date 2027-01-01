@@ -14,7 +14,7 @@
   ".shstrtab": 126,
   ".strtab": 39757,
   ".symtab": 57264,
-  ".text": 577396,
+  ".text": 577412,
   "NULL": 0
  },
  "symbols": {
@@ -216,7 +216,7 @@
   },
   ".Lswitch.table": {
    "kind": "OBJECT",
-   "size": 28
+   "size": 32
   },
   ".Lswitch.table.2082": {
    "kind": "OBJECT",
@@ -3232,7 +3232,7 @@
   },
   "crash_show": {
    "kind": "FUNC",
-   "size": 1364
+   "size": 1382
   },
   "crid": {
    "kind": "FUNC",
@@ -13176,9 +13176,9 @@
   }
  },
  "xip": {
-  "accepted_below_ideal": "v3.7.0 P0 forensic capture: +28 B NOINIT/.noinit and +188 B .text (fm1_fc 28 B + page 2 rows SF/RX/RE/L0/L1 + tail copy); XIP 580296 of 584306 B, 4010 B free (floor 2304, ideal 4096, 86 under)). No caps/floors moved; snapshot is the run 53059482017 ELF.",
-  "free": 4202,
+  "accepted_below_ideal": "v3.7.1 P0 FASE 3/5: CPU EXCEPTION vs INTERRUPT classification and INISR suffix on the C1 row (+12 B in graph (the pages), 120058/120064, 6 free); XIP 580308 B, 3998 B free, floor 2304, 98 under ideal 4096; no caps/floors moved; snapshot from run 53073157803 ELF.",
+  "free": 4014,
   "ideal": 4096,
-  "under_ideal": 0
+  "under_ideal": 82
  }
 }
