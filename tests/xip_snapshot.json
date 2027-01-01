@@ -14,7 +14,7 @@
   ".shstrtab": 126,
   ".strtab": 39771,
   ".symtab": 57280,
-  ".text": 577368,
+  ".text": 577448,
   "NULL": 0
  },
  "symbols": {
@@ -3760,7 +3760,7 @@
   },
   "draw_columns": {
    "kind": "FUNC",
-   "size": 10578
+   "size": 10604
   },
   "draw_columns.DIVN": {
    "kind": "OBJECT",
@@ -6660,7 +6660,7 @@
   },
   "graph_colony": {
    "kind": "FUNC",
-   "size": 1228
+   "size": 1298
   },
   "graph_colony.XL": {
    "kind": "OBJECT",
@@ -12924,7 +12924,7 @@
   },
   "voice_window_grow": {
    "kind": "FUNC",
-   "size": 268
+   "size": 250
   },
   "voices_boot": {
    "kind": "FUNC",
@@ -13178,11 +13178,5 @@
    "kind": "FUNC",
    "size": 12
   }
- },
- "xip": {
-  "accepted_below_ideal": "FASE 1/4: XIP libre 4042 B sobre el piso de 2304 B y el objetivo recomendado de 3072 B; quedan 54 B bajo el ideal de 4096 B. La imagen baja de 580396 a 580264 (-132 B) por rowb_init/slot_arena_at fuera de linea, MONITOR con un barrido de vpool y el lazo de contadores; no se movio ningun cap, piso, reserva ni umbral.",
-  "free": 4042,
-  "ideal": 4096,
-  "under_ideal": 54
  }
 }

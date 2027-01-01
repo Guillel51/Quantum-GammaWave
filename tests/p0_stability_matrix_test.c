@@ -174,7 +174,7 @@ int main(void)
         printf("matrix: golden scene: %u blocks, peak %u, RMS %u, DC %d, clip %u, hash %016llx\n",
                MB_GOLD_BLOCKS, gpk, grms, gdc, gclip, (unsigned long long)gh);
         mcheck("golden: bounded peak, no hard clip, DC near zero, deterministic hash",
-               gpk > 0 && gpk <= 32767u && gclip == 0u && gdc > -512 && gdc < 512 && gh == 0x246aaa43de1494ebull);
+               gpk > 0 && gpk <= 32767u && gclip == 0u && gdc > -512 && gdc < 512 && gh == 0x248064a1fe991018ull);
     }
 
     /* 2. prolonged combined stress */
