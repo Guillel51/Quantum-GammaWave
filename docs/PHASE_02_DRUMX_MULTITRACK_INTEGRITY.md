@@ -180,9 +180,18 @@ En `firmware/src/ui_being.c` (`graph_colony`) y `firmware/src/ui_dx.c` (`dx_card
 
 ## 7. Validación de build y pendientes
 
-- Build AC791N `target build` en CI sobre el commit de la fase: ver sección de estado al final del informe y
-  la release v3.7.5. No se movieron caps, pisos, reservas, umbrales ni `--allow-growth`.
+Build AC791N en CI (`target build`, `workflow_dispatch` sobre el commit de la fase, clase CI AC791N/ELF):
+
+| build | resultado | XIP / margen | módulos |
+|---|---|---|---|
+| `npart=5` (distribuido) | **success** en `53155262825` | imagen 580 344 / 584 306; libre **3 962 B** (baseline 4 042, +996 autorizado; gate verde) | `graph (the pages)` 119 988 / 120 064 (76 libres), `ui (the rest)` 133 364 / 133 376 (12 libres, +216 autorizado), `voice + mod` 17 530 / 17 664 (134 libres, −44), `engines` 30 602 (−4); RAM/POOL/LOWBUF/NOINIT/RAMTEXT con gate verde |
+| `npart=6` (experimental) | link **falla por overflow XIP de 734 B** (Fase 1 medía 686 B); no se distribuye | — | sigue en cuarentena (`tests/six_parts_quarantine_test.py` verde) |
+
+En el mismo run de 5 partes, `WASM builds and matches the native render` y `FELUCCA_FLASH=0 build (no
+storage, no OTA)` también terminaron **success** (clase CI, no FM-1 física). No se movieron caps, pisos,
+reservas, umbrales ni `--allow-growth`.
+
 - **NO MEDIDO:** FM-1 física, DMA/ISR, underruns/overruns reales, watchdog, pilas reales. La sexta pista
   sigue experimental y no se habilita en el firmware distribuido.
 - Pendiente para fases siguientes: si se quisiera seis partes en el firmware distribuido, liberar el
-  overflow XIP medido en Fase 1/esta fase (no se hace aquí).
+  overflow XIP de 734 B medido aquí (no se hace en este cambio).
