@@ -1,0 +1,58 @@
+name: measure final check
+on:
+  push:
+    branches: [ "measure/finalcheck" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/../AC79_SDK
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r tools/requirements.txt
+      - uses: ./.github/actions/jieli-toolchain
+        with:
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+      - name: full builds p5 and p6
+        run: |
+          mkdir -p build/final
+          for np in 5 6; do
+            rm -rf build/final/p$np && mkdir -p build/final/p$np
+            echo "=== NPART=$np ==="
+            set +e
+            FELUCCA_NPART=$np ./build.sh > build/final/p$np/build.log 2>&1
+            rc=$?
+            set -e
+            echo "build rc=$rc"
+            if [ "$rc" -eq 0 ]; then
+              export PATH="$JIELI_TOOLCHAIN/common/bin:$PATH"
+              python3 tools/budget.py --gate > build/final/p$np/budget_gate.log 2>&1
+              echo "budget rc=$?"
+              python3 tests/target_budget.py build/felucca.dis > build/final/p$np/target_budget.log 2>&1
+              echo "target_budget rc=$?"
+              python3 tests/image_layout_test.py --require build/felucca.elf build/felucca.bin > build/final/p$np/image_layout.log 2>&1
+              echo "image_layout rc=$?"
+              python3 tools/stack_scan.py build/felucca.dis build/felucca.elf --gate > build/final/p$np/stack_scan.log 2>&1
+              echo "stack_scan rc=$?"
+              if [ "$np" = "5" ]; then
+                python3 tests/xip_gate.py > build/final/p$np/xip_gate.log 2>&1
+                echo "xip_gate rc=$?"
+              fi
+              cp build/felucca.elf build/felucca.syms build/felucca.dis build/felucca.map build/felucca.bin build/felucca.fwsc build/resources.json build/final/p$np/ 2>/dev/null || true
+            else
+              tail -20 build/final/p$np/build.log
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finalcheck
+          path: build/final
+          if-no-files-found: warn
