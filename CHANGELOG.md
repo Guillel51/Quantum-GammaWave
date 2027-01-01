@@ -1,3 +1,11 @@
+## v3.7.6 — Fase 3/4: voice allocation y monitor de carga; liberación de recursos para 6 pistas
+
+Fase 3/4: voice allocation y monitor de carga; liberación de recursos para 6 pistas
+- Voice allocation recorre la ventana real y la pool; monitor de carga por pista y estado DRUM-X; baseline de píxeles del runner ubuntu-24.04.
+- Con -mllvm -global-merge-ignore-single-use=false el ELF de 6 pistas enlaza con app.ld original (imagen 577 784 B, 6 522 B libres de XIP, todos los caps ok) y el de 5 pistas queda en 577 572 B, 6 734 B libres (sobre el ideal 4 096); fx + slicer 26 650 / 26 652 bajo cap 26 880.
+- Sin mover caps, pisos, reservas, umbrales ni presupuestos; sin cambios de audio; 6 pistas sigue experimental y no se habilita en el firmware distribuido.
+- Snapshot XIP rebasado desde el ELF AC791N final (6 734 B libres). Evidencia CI: runs 53184719790 y 53187457011.
+
 ## v3.7.5 — FASE 2/4: DRUM-X multitrack integrity. voice_window_grow() solo presta el ultimo slot inactivo y no reempaqueta indices (evita que una voz DRUM-X activa pierda su lane con >3 pistas); test multipista A-F, ownership, FX, grabacion, ciclos, extremos, fuzz y goldens WAV; mejora ligera UI DRUM-X > SOUND solo con la lane seleccionada dibujando onda. Host y target 5 partes verdes (XIP libre 3962 B, graph pages 119988/120064, ui rest 133364/133376, voice+mod 17530/17664); 6 partes sigue experimental con overflow XIP 734 B. Informe en docs/PHASE_02_DRUMX_MULTITRACK_INTEGRITY.md.
 
 FASE 2/4: DRUM-X multitrack integrity. voice_window_grow() solo presta el ultimo slot inactivo y no reempaqueta indices (evita que una voz DRUM-X activa pierda su lane con >3 pistas); test multipista A-F, ownership, FX, grabacion, ciclos, extremos, fuzz y goldens WAV; mejora ligera UI DRUM-X > SOUND solo con la lane seleccionada dibujando onda. Host y target 5 partes verdes (XIP libre 3962 B, graph pages 119988/120064, ui rest 133364/133376, voice+mod 17530/17664); 6 partes sigue experimental con overflow XIP 734 B. Informe en docs/PHASE_02_DRUMX_MULTITRACK_INTEGRITY.md.
