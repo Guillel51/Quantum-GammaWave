@@ -77,7 +77,7 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # smaller in BOTH profiles: 6 parts image 583 380 -> 578 496 B (5 810 B free in the slot, over the 4 096 ideal),
 # 5 parts image 580 492 -> 578 316 B (5 990 B free, was 3 814 B); RAM .bss still grows only with the part arrays.
 # The output bytes do not change; the build flag is a code-size lever, measured, like the three above.
-CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0",
+CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"] + os.environ.get("FELUCCA_EXTRA_CFLAGS", "").split()
           "-mllvm", "-enable-global-merge=false",
           "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables",
           "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]

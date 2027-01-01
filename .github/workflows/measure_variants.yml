@@ -1,0 +1,53 @@
+name: measure gm variants
+on:
+  push:
+    branches: [ "measure/variants" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/../AC79_SDK
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r tools/requirements.txt
+      - uses: ./.github/actions/jieli-toolchain
+        with:
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+      - name: variants
+        run: |
+          python3 -c "import sys; sys.path.insert(0,'tools'); import build; build.generate()" >/dev/null
+          export PATH="$JIELI_TOOLCHAIN/common/bin:$PATH"
+          mkdir -p build/var
+          variants=("nogm:-mllvm -enable-global-merge=false" "off255:-mllvm -global-merge-max-offset=255" "off1024:-mllvm -global-merge-max-offset=1024" "off4096:-mllvm -global-merge-max-offset=4096" "grpuse:-mllvm -global-merge-group-by-use=false" "ignsingle:-mllvm -global-merge-ignore-single-use=false")
+          for np in 5 6; do
+            for item in "${variants[@]}"; do
+              name="${item%%:*}"; flags="${item#*:}"
+              rm -rf "build/var/p${np}_${name}" && mkdir -p "build/var/p${np}_${name}"
+              set +e
+              FELUCCA_NPART=$np FELUCCA_EXTRA_CFLAGS="$flags" python3 tools/build.py > "build/var/p${np}_${name}/build.log" 2>&1
+              rc=$?
+              set -e
+              echo "=== p$np $name rc=$rc"
+              grep -E "image:|error:|Error|FAIL" "build/var/p${np}_${name}/build.log" | tail -5 || true
+              if [ "$rc" -eq 0 ]; then
+                python3 tools/budget.py --gate > "build/var/p${np}_${name}/budget.log" 2>&1 || true
+                grep -E "XIP \(app|fx \+ slicer" "build/var/p${np}_${name}/budget.log" || true
+                cp build/felucca.elf build/felucca.syms "build/var/p${np}_${name}/" 2>/dev/null || true
+              else
+                tail -4 "build/var/p${np}_${name}/build.log"
+              fi
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: variants
+          path: build/var
+          if-no-files-found: warn
