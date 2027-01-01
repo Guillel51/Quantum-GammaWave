@@ -1,3 +1,12 @@
+## v3.7.3 — FASE 5/16 pendiente y FASE 6/16 segunda ronda XIP, optimizacion global y PRESETS (validacion fisica NO MEDIDA):
+
+- Fase 6/16: `char_desc()` compartido en `params.c` (`core + unattributed` 47 356 -> 47 318, -38 B); una lectura de `beat_samples()` en `midi_clock_pulse` (con resto `q - d*24` sin `% 24`), `perf_len`, `events_block` y `dx_mot_block` (`graph + sequencer` 71 336 -> 71 314, -22 B; `fx + slicer` 26 848 -> 26 844, -4 B).
+- XIP final ELF codigo `2eee0382` (run AC791N 53126500974): imagen 580 396/584 306 (3 910 libres, +32 vs Fase 5 y +1 036 vs baseline Fase 1); `.text` 577 500; reach 8 320; RAMTEXT 3 904/4 976; `.data+.bss` 86 752/98 304; LOWBUF 26 332/32 768; POOL 308 020; NOINIT 11 840/15 696; margin_gate 0 fallos sin mover caps, pisos, reservas ni umbrales. Modulos: core 47 318, engines 30 602, fx 26 844, graph pages 120 042, graph+seq 71 314, storage 20 062, ui 133 338, usb 4 172, voice 17 572, libc 330.
+- PRESETS: tag de motor coloreado por categoria de fabrica con la rampa `heat_col` existente (usuario en `T_DIM`) y favorito con estrella sobre badge `T_ACCENT`; sin tabla nueva ni almacenamiento nuevo. Baseline de pixeles rebasado desde runner ubuntu-24.04 (run 53123369624): 90 frames cambiados, 0 desaparecidos, 0 nuevos de 7 601; `ui_pixels.meta.json` sellado.
+- Audio/voz: se retira el `continue` de Fase 4/5 tras `e->amp()` (cambiaba 17 golden LOFI/DRUM) y `voice_live--` pasa a `lofi_amp`/`drum_amp` donde se limpia `active`; 329 golden renders 0 cambiados y hash P0 `246aaa43de1494eb` intacto. Intentos revertidos y medidos: reestructura de `page_desc` LFO y division de `dx_mot_block` (+20 B en fx).
+- Pendientes de Fase 5/16 incluidos: NOINIT/RAMTEXT/DMA/ABOUT, baseline de pixeles/XIP y documentacion `docs/PHASE05_NOINIT_RAMTEXT_DMA.md`; nuevo documento `docs/PHASE06_XIP_SECOND_PASS.md`.
+- Snapshot XIP rebasado desde ELF final (`tests/xip_snapshot.json`: `.text` 577 500, XIP libre 3 910, `under_ideal` 186 con motivo). Release v3.7.3 publicada desde el mismo commit por CI; DMA/ISR reales, underruns, watchdog y la FM-1 siguen NO MEDIDOS; no se flasheo ninguna unidad.
+
 ## v3.7.2 — P0 FASE 4/5 y FASE 5/16 NOINIT/RAMTEXT/DMA/ABOUT (validacion fisica NO MEDIDA):
 
 P0 FASE 4/5 y FASE 5/16 NOINIT/RAMTEXT/DMA/ABOUT (validacion fisica NO MEDIDA):
