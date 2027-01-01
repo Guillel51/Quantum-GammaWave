@@ -212,8 +212,9 @@ En `firmware/src/ui_graph.c`, con telemetría existente y un solo barrido de `vp
 - No se añaden estadísticas pesadas por frame; el barrido de la pool es de 17 slots y el render
   no cambia.
 
-La baseline de píxeles se actualizará desde el runner `ubuntu-24.04`; el cambio de dibujo solo
-afecta al MONITOR y a las pantallas DRUM-X (como en la release anterior).
+La baseline de píxeles se tomó del runner `ubuntu-24.04` (run `53170300612`, barrido completo
+de `tests/ui_render`): **30 frames cambiados, 0 perdidos, 0 nuevos** de 7 601; solo afecta al
+MONITOR y a las pantallas DRUM-X, como en la release anterior.
 
 ## 6. Tests y comprobaciones
 
