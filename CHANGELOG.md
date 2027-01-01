@@ -1,6 +1,12 @@
-## v3.7.2 — P0 FASE 4/5, estabilidad integral, memoria, audio y UI (fase 5/5 fisica NO MEDIDA):
+## v3.7.2 — P0 FASE 4/5 y FASE 5/16 NOINIT/RAMTEXT/DMA/ABOUT (validacion fisica NO MEDIDA):
 
-P0 FASE 4/5, estabilidad integral, memoria, audio y UI (fase 5/5 fisica NO MEDIDA):
+P0 FASE 4/5 y FASE 5/16 NOINIT/RAMTEXT/DMA/ABOUT (validacion fisica NO MEDIDA):
+
+- Fase 5/16: auditoria NOINIT sin duplicados eliminables; mapa completo, magics `CRSH`/`FFC1`/`DBG1`/`JAR1`/`PAN5`/`SET4`/`PER5`/`FUN*` y compatibilidad SysEx 0x14 (96 B, `CRSH`) conservados. NOINIT 11 840/15 696 (3 856 libres).
+- RAMTEXT: reach 8 152 -> 8 288 B (piso 8 192) sin mover funciones ni caps; `.ram_text`+`.c1_text` 3 904/4 976 B. XIP 580 428/584 306 (3 878 libres); `graph (the pages)` 120 022/120 064; `fx + slicer` 26 848/26 880 (+52 autorizado); `core + unattributed` 47 356/47 360; `.data+.bss` 86 752/98 304; LOWBUF 26 332/32 768; POOL 308 020/320 512. Run AC791N 53115050930, commit `f0f2bf33`; margin_gate 0 fallos, sin mover caps, pisos, reservas ni umbrales.
+- DMA/buffers: prueba nueva `dma_buffers()` en `tests/audio_test.c` (alineacion 4, tamano `2*HALF_WORDS`, canarios por mitad sin solapamiento, contadores y limpieza de `audio_init`); ack antes de render, `late`/`audio_lost` y golden P0 conservados.
+- ABOUT: titulo `AUDIO + BUFFERS`, fila viva `RENDER n% OK/HIGH` o `RENDER -- WAIT`, fila acumulada `MAX m%  DMA LATE l  VOICES CUT v` solo con `load_diag.valid`, y estados `DSP CORES 2 (RUNNING)` / `DSP CORE 1 (...)`; prueba `qg_about_load()` ampliada para `valid=0` sin fuga de telemetria vieja.
+- Documento: `docs/PHASE05_NOINIT_RAMTEXT_DMA.md`. DMA/ISR reales, underruns, watchdog y la FM-1 siguen NO MEDIDOS; no se flasheo ninguna unidad.
 
 - Presupuesto de voces: `trk_all_off()` ya no devuelve a release las voces en fade (`stage 4`); el stress con 12 voces y cambios de preset deja de saltar a 15. `voice_live` se mantiene cuando `lofi_amp`/`drum_amp` terminan una voz.
 - Overflows reales corregidos: preview WTABLE HOLD (`wt_chr_samp`) usa la misma division exacta que el render; el ancho M/S de `master_out()` usa `mw_mul15()` sin salir de `int32_t`.
