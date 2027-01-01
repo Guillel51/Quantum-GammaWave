@@ -78,9 +78,6 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # 5 parts image 580 492 -> 578 316 B (5 990 B free, was 3 814 B); RAM .bss still grows only with the part arrays.
 # The output bytes do not change; the build flag is a code-size lever, measured, like the three above.
 CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"] + os.environ.get("FELUCCA_EXTRA_CFLAGS", "").split()
-          "-mllvm", "-enable-global-merge=false",
-          "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables",
-          "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
