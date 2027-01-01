@@ -3205,4 +3205,3 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
         out[2u * i + 1u] = r;
     }
 }
-}
