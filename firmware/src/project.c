@@ -687,20 +687,25 @@ static int proj_import(project_t *q, const void *b, int n)
 }
 static int proj_import_any(project_t *q, const void *b, int n)
 {
-    if (n == PROJ_STORE_SIZE && ((const uint32_t *)b)[0] == PROJ_MAGIC)
+    uint32_t m0 = 0, m1 = 0;
+    if (n >= 4)
+        memcpy(&m0, b, 4);
+    if (n >= 8)
+        memcpy(&m1, (const uint8_t *)b + 4, 4);
+    if (n == PROJ_STORE_SIZE && m0 == PROJ_MAGIC)
         return proj_unpack_c(q, b);                     /* (JIANT 0.6: six tracks, packed) */
-    if (n == PROJ_STORE_SIZE && ((const uint32_t *)b)[0] == PROJ_MAGIC_VB)
+    if (n == PROJ_STORE_SIZE && m0 == PROJ_MAGIC_VB)
         return proj_unpack(q, b, PROJ_STORE_SIZE);
-    if (n == PROJ_STORE_SIZE && ((const uint32_t *)b)[1] >= 8u && ((const uint32_t *)b)[1] < PROJ_STORE_SIZE)
-        n = (int)((const uint32_t *)b)[1];      /* a retained slot holding an older, shorter record: its own size
-                                                 * (every format checks its magic and hash) */
-    if (n == (int)PROJ_STORE_VA && ((const uint32_t *)b)[0] == PROJ_MAGIC_VA)
+    if (n == PROJ_STORE_SIZE && m1 >= 8u && m1 < PROJ_STORE_SIZE)
+        n = (int)m1;                                    /* a retained slot holding an older, shorter record: its own size
+                                                         * (every format checks its magic and hash) */
+    if (n == (int)PROJ_STORE_VA && m0 == PROJ_MAGIC_VA)
         return proj_unpack(q, b, PROJ_STORE_VA);      /* (JIANT 0.1: 99 parameters, no new globals) */
-    if (n == (int)PROJ_STORE_V9 && ((const uint32_t *)b)[0] == PROJ_MAGIC_V9)
+    if (n == (int)PROJ_STORE_V9 && m0 == PROJ_MAGIC_V9)
         return proj_unpack(q, b, PROJ_STORE_V9);
-    if (n == (int)PROJ_STORE_V8 && ((const uint32_t *)b)[0] == PROJ_MAGIC_V8)
+    if (n == (int)PROJ_STORE_V8 && m0 == PROJ_MAGIC_V8)
         return proj_unpack(q, b, PROJ_STORE_V8);
-    if (n == (int)PROJ_STORE_V7 && ((const uint32_t *)b)[0] == PROJ_MAGIC_V7)
+    if (n == (int)PROJ_STORE_V7 && m0 == PROJ_MAGIC_V7)
         return proj_unpack(q, b, PROJ_STORE_V7);
     if (n == (int)sizeof *q && proj_ok((const project_t *)b)) {
         memcpy(q, b, sizeof *q);

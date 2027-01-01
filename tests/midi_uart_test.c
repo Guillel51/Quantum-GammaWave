@@ -15,8 +15,10 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #include "../firmware/src/midi_uart.c"
 
 static uint32_t now_ms;
+static uint32_t idle_calls;
+static int freeze_idle;                            /* (P0) the clock stopped while waiting */
 static uint32_t ota_now_ms(void) { return now_ms; }
-static void ota_idle(void) { now_ms++; }
+static void ota_idle(void) { idle_calls++; if (!freeze_idle) now_ms++; }
 
 static int check(const char *what, int ok)
 {
@@ -96,6 +98,16 @@ static int test_usb_sysex(void)
     usb.config = 1;
     bad += check("usb: send with a full ring times out (200 ms)",
                  ota_wire_send(msg, 9) == -1 && !sx_busy && now_ms > 200u && now_ms < 210u);
+    so_r = so_w;
+    /* (P0 2027-01-01) the same wait with TIMER5 frozen: the time deadline cannot move, the spin bound must exit */
+    now_ms = 500u;
+    freeze_idle = 1;
+    idle_calls = 0u;
+    so_w = so_r + SXQ;
+    bad += check("usb: full ring with a frozen clock exits by the spin bound",
+                 ota_wire_send(msg, 9) == -1 && !sx_busy && now_ms == 500u && idle_calls > 0u &&
+                 idle_calls < 2000000u);
+    freeze_idle = 0;
     so_r = so_w;
     return bad;
 }

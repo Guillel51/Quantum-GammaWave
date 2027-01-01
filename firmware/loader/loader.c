@@ -47,9 +47,12 @@ static void ldr_poll(void)                          /* USB at ~2 kHz, watchdog *
 {
     static uint32_t last;
     uint32_t now = fm1_ticks();
-    fm1_wdt_feed();
+    /* (P0 2027-01-01) THE FEED IS A PROGRESS CLAIM: only when TIMER4 moved since the last poll. A stopped clock used to
+     * be fed on every pass of the loader loop and of ota_read()/ota_wire_send(), hiding the stall until the host gave
+     * up. With the clock moving this still feeds every 0.5 ms (same poll cadence, well inside the 8 s watchdog). */
     if (now - last >= 500u * FM1_TICKS_PER_US) {
         last = now;
+        fm1_wdt_feed();
         usb_poll();
     }
 }

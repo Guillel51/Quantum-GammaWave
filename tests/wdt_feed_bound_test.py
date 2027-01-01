@@ -42,7 +42,7 @@ REGISTRY = [
     ("firmware/src/editor_backup.c", 1, "count", "i < ED_BK_N"),
     ("firmware/src/main.c", 1, "count", "n < span / 4u + 400u"),
     ("firmware/src/main.c", 2, "stall", "felucca_dbg.stage != 10u"),
-    ("firmware/src/ota_hw.c", 1, "one-shot", "static void ota_idle(void) { fm1_wdt_feed(); }"),
+    ("firmware/src/ota_hw.c", 1, "counter", "now != last"),
     ("firmware/src/ota_hw.c", 2, "count", "k < 15u"),
     ("firmware/src/storage.c", 1, "one-shot", "fm1_wdt_feed();"),
     ("firmware/src/storage.c", 2, "one-shot", "fm1_wdt_feed();"),

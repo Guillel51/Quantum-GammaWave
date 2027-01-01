@@ -191,7 +191,20 @@ SECTIONS
     ASSERT(_rd_end <= ORIGIN(RAMTEXT) + LENGTH(RAMTEXT), "RAMTEXT is full: the RAM code and its cold data outgrew the window")
     .data : { . = ALIGN(4); _data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); _data_end = .; } > RAM AT > XIP
     _data_load = LOADADDR(.data);
-    .bss (NOLOAD) : { _bss_start = .; *(.bss*) *(.sbss*) *(COMMON) . = ALIGN(4); _bss_end = .; } > RAM
+    /* (P0 2027-01-01) THE GLOBAL-MERGE GROUPS ARE PACKED AT 4 BYTES. Each .L_MergedGlobals section was aligned to
+     * 16 and left 1..15 bytes of anonymous padding before the next one: 407 B in the 5-part ELF and 479 B in the
+     * 6-part ELF, over the 315 B baseline. SUBALIGN(4) packs them without touching caps or baselines; the two
+     * objects with a real alignment requirement keep it: fm1_mc_box on its 64-byte cache lines and um_ring on 16. */
+    .bss (NOLOAD) : SUBALIGN(4) {
+        _bss_start = .;
+        . = ALIGN(64);
+        *(.bss.fm1_mc_box)
+        . = ALIGN(16);
+        *(.bss.um_ring)
+        *(.bss*) *(.sbss*) *(COMMON)
+        . = ALIGN(4);
+        _bss_end = .;
+    } > RAM
     .pool (NOLOAD) : { _pool_start = .; *(.pool*) . = ALIGN(4); _pool_end = .; } > POOL
     /* (JIANT 0.6.71) the second core's stacks (hal/fm1_multicore.h): 6 KiB for the render, 1 KiB for an exception */
     .c1_stacks (NOLOAD) : { . = ALIGN(32); _c1_stack_lo = .; . += 7168; _c1_stack_hi = .; } > POOL

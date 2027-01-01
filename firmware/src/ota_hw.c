@@ -6,7 +6,15 @@
  * OTA area, the progress screen, the commit (record into RAM, core reset). The host test
  * (ota_test.c) provides its own. */
 static uint32_t ota_now_ms(void) { return fm1_ms; }
-static void ota_idle(void) { fm1_wdt_feed(); }
+/* (P0 2027-01-01) A WATCHDOG FEED IS A PROGRESS CLAIM. Feeding on every spin kept the unit alive while the main loop
+ * sat in ota_read()/ota_wire_send() with TIMER5 frozen and the millisecond clock stopped. Feed only when fm1_ms has
+ * moved since the previous call: a live clock is real progress of the OTA wait; a stopped one lets the watchdog act. */
+static void ota_idle(void)
+{
+    static uint32_t last;
+    uint32_t now = fm1_ms;
+    if (now != last) { last = now; fm1_wdt_feed(); }
+}
 static int ota_in_area(uint32_t off, uint32_t n) { return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
 static int ota_erase(uint32_t off)
 {

@@ -112,6 +112,8 @@ static uint32_t fm1_mc_max_ticks;               /* the longest wait for a job (T
  * machine the image runs: a job that never returns, then the revive. */
 static int fm1_mc_start_answer;              /* the test: what the next start answers (0: core 1 does not) */
 static int fm1_mc_start_calls;               /* the test: how many starts were tried */
+static int fm1_mc_barred_host;               /* the test: the barred latch (a fault beside core 1) */
+static int fm1_mc_barred(void) { return fm1_mc_barred_host; }
 static inline void fm1_mc_hold(void) { fm1_mc_on = 0; }
 static int fm1_mc_start(void)
 {
@@ -166,7 +168,7 @@ static uint8_t fm1_mc_revive_n;
 static uint8_t fm1_mc_revs;
 static int fm1_mc_revive(void)
 {
-    if (fm1_mc_on || !fm1_mc_lost) {            /* up, or nothing lost: the count starts over */
+    if (fm1_mc_on || !fm1_mc_lost || fm1_mc_barred()) {   /* up, nothing lost, or barred by a fault */
         fm1_mc_revive_n = 0;
         return 0;
     }
@@ -399,7 +401,7 @@ static uint8_t fm1_mc_revive_n;
 static uint8_t fm1_mc_revs;
 static int fm1_mc_revive(void)
 {
-    if (fm1_mc_on || !fm1_mc_lost) {            /* up, or nothing lost: the count starts over */
+    if (fm1_mc_on || !fm1_mc_lost || fm1_mc_barred()) {   /* up, nothing lost, or barred by a fault */
         fm1_mc_revive_n = 0;
         return 0;
     }
