@@ -223,6 +223,9 @@ static inline uint32_t voice_user_budget(void)
                                   * above: it builds and is measured, it is not what build.sh produces */
 #endif
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
+/* (FASE 3/4) what the monitor reads per part: voices given up and note-ons denied, reset with the peak */
+extern uint16_t vpart_taken[NPART];
+extern uint16_t vpart_denied[NPART];
 /* (FASE 1) THE ACCIDENTAL THE FX LAYER'S FIVE EFFECT KEYS START AT. The track mutes take the first NTRK accidentals
  * and the effects used to follow them, so dropping the sixth mute would have moved G#4 VIBRATO and every key after it
  * one place. They keep their keys: the mute keys are the first five, one accidental between them and the effects. */
