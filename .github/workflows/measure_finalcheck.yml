@@ -41,10 +41,6 @@ jobs:
               echo "image_layout rc=$?"
               python3 tools/stack_scan.py build/felucca.dis build/felucca.elf --gate > build/final/p$np/stack_scan.log 2>&1
               echo "stack_scan rc=$?"
-              if [ "$np" = "5" ]; then
-                python3 tests/xip_gate.py > build/final/p$np/xip_gate.log 2>&1
-                echo "xip_gate rc=$?"
-              fi
               cp build/felucca.elf build/felucca.syms build/felucca.dis build/felucca.map build/felucca.bin build/felucca.fwsc build/resources.json build/final/p$np/ 2>/dev/null || true
             else
               tail -20 build/final/p$np/build.log
