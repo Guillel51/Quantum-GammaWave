@@ -98,8 +98,10 @@ Resultado final **[ELF AC791N]** (run `53115050930`, commit `f0f2bf33`):
 
 - `RAMTEXT`: 3 904 B usados / 4 976 B de ventana (1 072 B libres, piso 1 024).
 - `reach`: **8 288 B** (piso 8 192; +136 B de margen), 136 B más que el rojo base de 8 152.
-- `XIP image`: **580 428 B** / 584 306 B (**3 878 B libres**, piso 2 304; +856 B vs. baseline de 6 248); `.text`
-  `code` 471 824 B.
+- `XIP image`: **580 428 B** / 584 306 B (**3 878 B libres**, piso 2 304; +912 B contra el baseline de
+  `margin_gate`, autorizado 3 916); `.text` 577 532 B (+120 B contra `tests/xip_snapshot.json`, que se rebasa
+  desde este ELF con la razón aceptada: 3 878 B libres siguen sobre el objetivo de 3 072 B y el piso de 2 304 B;
+  ningún cap ni piso se movió). `code` 471 824 B.
 - Módulos: `core + unattributed` 47 356 / 47 360 (+20 autorizado); `engines` 30 582 / 30 720 (−24 vs. baseline);
   `fx + slicer` 26 848 / 26 880 (+52 autorizado); `graph (the pages)` 120 022 / 120 064 (−30 vs. baseline);
   `graph + sequencer` 71 336 / 71 680 (−242); `storage + ota` 20 062 / 20 224 (+110); `ui (the rest)`
@@ -108,6 +110,9 @@ Resultado final **[ELF AC791N]** (run `53115050930`, commit `f0f2bf33`):
 - `.data+.bss`: 86 752 B / 98 304 B (11 552 libres); `LOWBUF` 26 332 / 32 768 (6 436); `POOL` 308 020 /
   320 512 (12 492); `NOINIT` 11 840 / 15 696 (3 856). Stacks: usuario 14 080 B, excepción 7 936 B.
 - `margin_gate`: 0 fallos, 0 ventanas justas, 0 trasvases; ningún cap, piso, reserva o umbral movido.
+- `tests/xip_snapshot.json`: rebasado desde el ELF final (`.text` 577 532 B, `.data` 868, `.bss` 85 856,
+  `.pool` 308 020, `.lowbuf` 26 332, `.noinit` 11 840, `.ram_text` 3 732, `.c1_text` 172; `xip.free` 3 878,
+  `under_ideal` 218 aceptado por el motivo escrito en el snapshot).
 
 ## 3. DMA y buffers
 
