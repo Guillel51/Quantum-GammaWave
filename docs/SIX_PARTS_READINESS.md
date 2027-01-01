@@ -208,3 +208,23 @@ en ejecución, barrido de píxeles de la UI de seis, WASM/paquete de seis, `targ
 Para abrir la sexta, primero una fase de **espacio de código** que libere al menos 4 354 B de XIP
 (idealmente más, para no dejar la imagen de seis contra el piso), defina `TRK_DEF` de la sexta y
 agregue la validación de CPU/soak/unidad. Hasta entonces la quinta parte sigue siendo la producción.
+
+## 9. Actualización FASE 1/4 (2026-01-01, v3.7.4)
+
+Medición nueva sobre el ELF de cinco partes `76fe4fb3` (run `target build` `53140710651`):
+imagen **580 264 B** de 584 306 (XIP libre **4 042 B**, +132 B vs v3.7.3), reach **8 456 B**
+(+136 B), RAM/POOL/LOWBUF/NOINIT/RAMTEXT sin cambio. Módulos: `graph (the pages)` 119 918
+(−124), `voice + mod` 17 548 (−24), resto igual salvo atribución LTO; ningún cap/piso movido.
+
+El enlace de seis con `npart=6` sobre el mismo commit (run **`53140063373`**, job AC791N
+`164555604547`, `FELUCCA_NPART: 6`) falla ahora por:
+
+```
+ld: build/felucca.elf section `.data' will not fit in region `XIP'
+ld: region `XIP' overflowed by 686 bytes
+```
+
+El sobrepaso baja de **886 B** a **686 B**; el delta proyectado de la sexta es **4 728 B** y
+faltan **2 990 B** para enlazar con el piso de 2 304 B. La arquitectura de seis (formato `FUNC`,
+pool compartida, `MC_PM`, proyecto de 3 840 B) no cambió y sigue en cuarentena: `NPART` por
+defecto continúa en 5. Detalle de la fase en `docs/PHASE_01_RESOURCE_MARGIN.md`.
