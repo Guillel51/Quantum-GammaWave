@@ -3,19 +3,19 @@
 /* (FASE 4/5) HOME > MIXER: the voice load and the master limiter feedback come from real measurements.
  *
  * hv_mix draws the pool's active voices (all parts, /12) and a LIM mark that lights when fx_lim_env()
- * is above FX_LIM_T. This test uses the drawn pixels of the last row:
- *   - with no active voices the row shows 0/12; activating real voices changes it (and only that row);
- *   - with the limiter open (lim_env == LIM_T) the LIM mark is dim; a real envelope above the threshold
- *     lights it, and hv_view_sig() notices the change without ui.force;
+ * is above FX_LIM_T, in the MIXER title row. This test uses its drawn pixels:
+ *   - with no active voices the title shows 0/12; activating real voices changes it in that row;
+ *   - with the limiter open (lim_env == LIM_T) the LIM mark is absent; a real envelope above the threshold
+ *     adds and lights it, and hv_view_sig() notices the change without ui.force;
  *   - the audio path is untouched: these are reads of voice.active and the fx.c envelope.
  */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
 #define FB_X0 10
-#define FB_Y0 188
-#define FB_W  220
-#define FB_H  16
+#define FB_Y0 24
+#define FB_W  150
+#define FB_H  20
 
 static void fb_snap(uint16_t *dst)
 {
@@ -80,9 +80,9 @@ int main(void)
     frames(64);
     fb_snap(shot);
     ok = fb_diff(base, shot, &x0, &x1, &y0, &y1, &n);
-    ok &= x0 + FB_X0 >= 10 && x0 + FB_X0 <= 130 && y0 + FB_Y0 >= 192 && y1 + FB_Y0 <= 203;
-    ok &= x1 + FB_X0 >= 62;                         /* the "5" digit is drawn at x 62 */
-    bad += mfcheck("MIXER last row shows the real pool load (0/12 -> 5/12), only in that row", ok);
+    ok &= x0 + FB_X0 >= 10 && x1 + FB_X0 <= 159 && y0 + FB_Y0 >= 24 && y1 + FB_Y0 <= 43;
+    ok &= x1 + FB_X0 >= 50;                         /* the "5" digit follows "MIXER " in the title */
+    bad += mfcheck("MIXER title shows the real pool load (0/12 -> 5/12) in its row", ok);
 
     /* limiter opens: the LIM mark lights from the real fx_lim_env() threshold */
     for (p = 0; p < NTRK; p++)
@@ -96,18 +96,18 @@ int main(void)
     frames(64);
     fb_snap(shot);
     ok = fb_diff(base, shot, &x0, &x1, &y0, &y1, &n);
-    ok &= x0 + FB_X0 >= 170 && y0 + FB_Y0 >= 192 && y1 + FB_Y0 <= 203;
+    ok &= y0 + FB_Y0 >= 24 && y1 + FB_Y0 <= 43;
+    ok &= x1 + FB_X0 >= 90;                         /* the LIM mark extends the title past "MIXER 0/12" */
     bad += mfcheck("MIXER lights LIM from a real limiter envelope above FX_LIM_T (sig redraw, no force)", ok);
 
     lim_env = FX_LIM_T;
     ui.force = 0;
     frames(64);
-    fb_snap(shot);
     ok = 1;
-    for (y0 = 194; y0 <= 203; y0++)
-        for (x0 = 176; x0 <= 229; x0++)
-            ok &= host_screen[y0 * 240u + (uint32_t)x0] == base[(y0 - FB_Y0) * FB_W + (x0 - FB_X0)];
-    bad += mfcheck("MIXER returns LIM to dim when the limiter envelope is open again", ok);
+    for (y0 = 0; y0 < FB_H; y0++)
+        for (x0 = 0; x0 < FB_W; x0++)
+            ok &= host_screen[(FB_Y0 + y0) * 240u + (uint32_t)(FB_X0 + x0)] == base[y0 * FB_W + x0];
+    bad += mfcheck("MIXER removes LIM when the limiter envelope is open again (sig redraw)", ok);
 
     printf("mixfb: %s\n", bad ? "FAILED" : "all passed");
     return bad ? 1 : 0;

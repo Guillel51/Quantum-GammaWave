@@ -596,11 +596,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/mix_peak_test" tests/mix_peak_test.c -lm
     run "HOME > MIXER: the peak tick stands at the level it reached (50 % and 88 % in different places, nothing left at the old fixed dot)" \
         "$OUT/mix_peak_test"
-    # (FASE 4/5 P0) THE MIXER'S NEW DIAGNOSTIC ROW ON ITS PIXELS: the voice load counts real active voices
+    # (FASE 4/5 P0) THE MIXER'S TITLE FEEDBACK ON ITS PIXELS: the voice load counts real active voices
     # in the shared pool (/12) and LIM lights from the real limiter envelope, with hv_view_sig() noticing
     # the change without ui.force.
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/mix_feedback_test" tests/mix_feedback_test.c -lm
-    run "HOME > MIXER: real pool load (0/12 -> 5/12) and LIM from the real limiter envelope, only on the new row, no forced redraw" \
+    run "HOME > MIXER: real pool load (0/12 -> 5/12) and LIM from the real limiter envelope in the title row, no forced redraw" \
         "$OUT/mix_feedback_test"
     # (FASE 4/5 P0) THE INTEGRAL STABILITY MATRIX: a deterministic golden render, then 12 000 blocks with
     # five parts, DRUM-X, dense chords, stealing, FX, automation, MIDI, sequencer, recording, preset/engine

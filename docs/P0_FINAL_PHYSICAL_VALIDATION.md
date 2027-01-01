@@ -46,7 +46,7 @@ Tiempo total de prueba física: **0 h** (no iniciada).
 
 - **[HOST]** `p0_stability_matrix_test`: 12 000 bloques, máximo 12 voces, pico 20 474, RMS 6 792,
   DC -2, 0 clips, `fx_bad` nunca, DRUM-X sin corrupción de lanes; `matrix: all passed`.
-- **[HOST]** `mix_feedback_test`: fila MIXER `VOICES`/`LIM` por píxeles y firma; `mixfb: all passed`.
+- **[HOST]** `mix_feedback_test`: título MIXER con carga real `n/12` y `LIM` por píxeles y firma; `mixfb: all passed`.
 - **[HOST]** ASan/UBSan del matrix: `matrix: all passed` con las mismas métricas (12 voces, 0 clips); encontró y se corrigieron dos overflows reales (preview WTABLE HOLD en `eng_wavetable.c` y ancho M/S en `fx.c`).
 - **[HOST]** correcciones de `voice_live` (LOFI/DRUM) y de `trk_all_off` (fade); detalle en
   `docs/P0_FULL_STABILITY_STRESS.md`.

@@ -148,7 +148,7 @@ static uint32_t hv_voices(const track_t *t)
  * (a meter advances by a whole segment, the embers by 1/8 of a frame), so a steady screen costs nothing and a moving
  * one repaints exactly when a pixel would differ. `ui.force` still wins: a page change, a theme change or a pop-up
  * repaints regardless. */
-static uint32_t hv_sig_was;
+static uint32_t hv_sig_was, hv_pool, hv_lim;
 static uint32_t hv_view_sig(void)
 {
     uint32_t h = 2166136261u, i, v = 0;
@@ -179,8 +179,10 @@ static uint32_t hv_view_sig(void)
         h = (h ^ (uint32_t)(q->eng_req * 8u + q->preset)) * 16777619u;
         h = (h ^ (uint32_t)(q->engine * 4u + q->user)) * 16777619u;
     }
+    hv_pool = v;                                /* (FASE 4/5) the real active voices across every part */
     h = (h ^ v) * 16777619u;
-    h = (h ^ (uint32_t)(fx_lim_env() > FX_LIM_T)) * 16777619u;   /* (FASE 4) the limiter mark */
+    hv_lim = fx_lim_env() > FX_LIM_T;           /* (FASE 4/5) the limiter mark, read once for hash and title */
+    h = (h ^ hv_lim) * 16777619u;
     for (i = 0; i < 4u; i++) {
         int16_t *vp = 0;
         home_param(i, &vp);
@@ -367,7 +369,9 @@ static void hv_mix(const track_t *t, uint16_t c)
     hv_grad();
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 1u, 1);
     hv_strip(28, c);
-    cv_text(14, 28, &AF_S, "MIXER", T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
+    str_kv(b, sizeof b, "MIXER ", (int32_t)hv_pool);
+    hv_cat(b, hv_lim ? "/12 LIM" : "/12", sizeof b);
+    cv_text(14, 28, &AF_S, b, hv_lim ? T_ACCENT : T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */         /* (3.5) its own title, where the knob strip was */
     cv_rect(14, 41, 212, 1, T_LINE);
     hv_knobs(c, 160, 30, 66, 8);
@@ -430,33 +434,16 @@ static void hv_mix(const track_t *t, uint16_t c)
      * and the render lint calls a rounded rect a cell, so text sitting on it spills by definition. */
     cv_rect(14, 149, 212, 1, ux_mix(T_SURF, T_LINE, 40));
     cv_text(16, 151, &AF_S, "MASTER", T_THEME);
-    for (k = 0; k < 2u; k++) {
-        int32_t y = 168 + (int32_t)k * 12, v = fx_vu[6u + k] > 0 ? (int32_t)((uint32_t)fx_vu[6u + k] * 100u / 32767u) : 0;
-        cv_text(72, y, &AF_S, k ? "R" : "L", T_DIM);
-        hv_seg(82, y + 1, 112, 7, v, 100, 16, k ? T_THEME : c, T_RAISE);
+    for (k = 0; k < 3u; k++) {
+        int32_t y = k < 2u ? 168 + (int32_t)k * 12 : 155;
+        int32_t v = k < 2u ? (fx_vu[6u + k] > 0 ? (int32_t)((uint32_t)fx_vu[6u + k] * 100u / 32767u) : 0)
+                           : (int32_t)(song.master_q12 >> 4);
+        if (k < 2u)
+            cv_text(72, y, &AF_S, k ? "R" : "L", T_DIM);
+        hv_seg(82, y + 1, 112, k < 2u ? 7 : 6, v, 100, 16, k == 1u ? T_THEME : c, T_RAISE);
         fmt_int(b, v);
         hv_cat(b, "%", sizeof b);
         cv_text_r(226, y, &AF_S, b, T_MID, T_SURF);
-    }
-    {   int32_t mv = (int32_t)(song.master_q12 >> 4);
-        hv_seg(82, 156, 112, 6, mv, 100, 16, c, T_RAISE);
-        fmt_int(b, mv);
-        hv_cat(b, "%", sizeof b);
-        cv_text_r(226, 155, &AF_S, b, T_MID, T_SURF);
-    }
-    /* (FASE 4) the pool's real load and the master limiter's real state, on the last free row: hv_voices()
-     * counts the active voices of every part (the same pool count PERFORMANCE and the console read) and
-     * fx_lim_env() is the fx.c limiter envelope (above FX_LIM_T = it is reducing gain this block). */
-    {   uint32_t tot = 0;
-        int lim;
-        for (k = 0; k < NTRK; k++)
-            tot += hv_voices(&trk[k]);
-        lim = fx_lim_env() > FX_LIM_T;
-        cv_text(16, 192, &AF_S, "VOICES", T_DIM);
-        fmt_int(b, (int32_t)tot);
-        hv_cat(b, "/12", sizeof b);
-        cv_text(62, 192, &AF_S, b, tot >= NVOICE ? T_ACCENT : T_MID);
-        cv_text(180, 192, &AF_S, "LIM", lim ? T_ACCENT : T_DIM);
     }
 }
 
@@ -536,12 +523,8 @@ static void hv_perf(const track_t *t, uint16_t c)
     fmt_int(b, (int32_t)song.g[G_BPM]);
     hv_cat(b, " BPM", sizeof b);
     cv_text(96, 64, &AF_S, b, T_TEXT);
-    {   char n[8];
-        fmt_int(n, (int32_t)song.g[G_SWING]);
-        str_cpy(q, "SWING ", sizeof q);
-        hv_cat(q, n, sizeof q);
-        hv_cat(q, "%", sizeof q);
-    }
+    str_kv(q, sizeof q, "SWING ", (int32_t)song.g[G_SWING]);
+    hv_cat(q, "%", sizeof q);
     cv_text(150, 64, &AF_S, q, T_MID);
     /* the arpeggiator: the four knobs HOME turns, and what they are set to */
     cv_text(14, 77, &AF_S, "ARPEGGIO", T_THEME);

@@ -16,8 +16,8 @@ Clases de evidencia: **[HOST]** tests y ejecutables nativos x86-64 (DSP entero d
 | 1 | `voice_live` derivaba a la baja al terminar voces LOFI (`lofi_amp` ponía `active=0` sin descontar). | El contador de voces vivas solo se actualizaba en `voice.c`; el callback de amplitud del motor cambiaba `active` por su cuenta. | En `track_render`, tras `e->amp`, si `was_active && !v->active` se hace `voice_live--` y `continue`. Cubre también `drum_amp`. | `p0_stability_matrix_test` (stress, `P0LIVE` sin divergencia), `regress` de presupuesto. |
 | 2 | `trk_all_off()` convertía voces en fade (`stage 4`) en release (`stage 3`). | El bucle ponía `stage = active ? 3 : 0` sin respetar `stage 4`. Un cambio de preset/panic con el pool lleno devolvía a `voices_busy()` voces que ya habían pagado su robo. | `trk_all_off` deja `stage 4` intacto; solo pasa a `stage 3` una voz activa que no está en fade. | `p0_stability_matrix_test`: el bloque 4940 (preset de UI con 12 voces + 3 fades) ya no salta a 15; máximo 12. |
 | 3 | `wt_chr_samp()` (preview WTABLE, modo HOLD) multiplicaba `(h - ph) * warp` en `int32_t` y desbordaba. | El render ya usaba una división exacta en 7 bits desde la fase 2/6; el preview de la página no se actualizó. | Se aplica la misma división exacta que `wt_render` (sin cambio de salida, sin UB). | ASan/UBSan del matrix (encontró el overflow) y `wavetable_test` en CI. |
-| 4 | `master_out()` multiplicaba `mid * k`, `side * w`, `side * k` en `int32_t` cuando `G_MWIDTH != 64`; con señales grandes el producto salía de rango. | El ancho M/S se calculaba con `>> 15` sobre un producto de hasta 35 bits. | Helper `mw_mul15()`: divide en 15 bits sin salir de `int32_t`; resultado exacto para ambos signos y sin multiplicación de 64 bits en la ruta de audio. | ASan/UBSan del matrix (encontró el overflow), `mwide_hoist_test` (hash y ancho neutro). |
-| 5 | El feedback de saturación y carga de voces en MIXER no existía como fila de diagnóstico. | Mejora pedida en la fase 4/5 P0. | Nueva fila y=192 en `hv_mix`: `VOICES n/12` con el conteo real del pool (`hv_voices` de todas las pistas) y `LIM` iluminada con `fx_lim_env() > FX_LIM_T` (`FX_LIM_T = 18000` en `core.h`). `hv_view_sig` incluye el estado del limitador para redibujar sin `ui.force`. | `mix_feedback_test` (píxeles de la fila y redraw por firma). |
+| 4 | `master_out()` multiplicaba `mid * k`, `side * w`, `side * k` en `int32_t` cuando `G_MWIDTH != 64`; con señales grandes el producto salía de rango. | El ancho M/S se calculaba con `>> 15` sobre un producto de hasta 35 bits. | Helper `mw_mul15()` (`noinline`): divide en 15 bits sin salir de `int32_t`; resultado exacto para ambos signos y sin multiplicación de 64 bits en la ruta de audio. | ASan/UBSan del matrix (encontró el overflow), `mwide_hoist_test` (hash y ancho neutro). |
+| 5 | El feedback de saturación y carga de voces en MIXER no existía. | Mejora pedida en la fase 4/5 P0. | El título de `hv_mix` muestra `MIXER n/12 LIM` (sin `LIM` cuando el limitador está cerrado): `n` es el conteo real del pool (`hv_voices` de todas las pistas, guardado en `hv_view_sig`) y `LIM` se ilumina con `fx_lim_env() > FX_LIM_T` (`FX_LIM_T = 18000` en `core.h`). El bloque de medidores L/R/master comparte un bucle para no crecer el módulo `graph (the pages)` por encima de su tope. | `mix_feedback_test` (píxeles del título y redraw por firma). |
 
 `fx.c` usa `#define LIM_T FX_LIM_T` y ya no redefine `FX_LIM_T`; el umbral es una sola macro en
 `core.h`.
@@ -80,11 +80,11 @@ voz de las otras pistas queda activa.
 ## 3. Pruebas de memoria y concurrencia
 
 - `p0_stability_matrix_test` se ejecuta en la suite normal y dentro del bloque ASan/UBSan. En este host, el build ASan/UBSan (mismas banderas que la suite, `-O0` local) pasa con los mismos valores de stress: 12 000 bloques, 16 852 note-ons, máximo 12 voces, pico 20 474, RMS 6 792, DC -2, 0 clips, `matrix: all passed`. Durante esa ejecución se detectaron y corrigieron los overflows de `wt_chr_samp()` (preview WTABLE HOLD) y `master_out()` (ancho M/S), ya incluidos arriba.
-- `mix_feedback_test` verifica píxeles de la fila nueva y que `hv_view_sig()` detecte el cambio de
+- `mix_feedback_test` verifica píxeles del título de MIXER y que `hv_view_sig()` detecte el cambio de
   limitador sin `ui.force`; no añade ninguna ruta de audio.
 - Los tests previos de concurrencia/memoria de la suite (`mc_*`, `irq_*`, `xip_*`, `flash_window`,
   `fuzz_proj`, `uBSan strict` de `ui_test` y `stress_live`) siguen sin cambios de aserciones.
-- No se añadió `malloc` ni memoria nueva en la ruta de audio. La fila MIXER solo lee contadores y
+- No se añadió `malloc` ni memoria nueva en la ruta de audio. El título de MIXER solo lee contadores y
   el sobre del limitador.
 
 ## 4. Watchdog y capturas previas

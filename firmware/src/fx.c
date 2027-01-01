@@ -1019,7 +1019,7 @@ static const uint16_t MW_COMP[64] = {
 static int32_t mw_on, mw_k = 32768, mw_w = 32768;
 /* (FASE 4/5) (a * b) >> 15 without leaving int32: split a at 2^15; (a >> 15) * b is tiny and the low half
  * times b stays under 2^31 for b <= 65024. Exact floor result for both signs, without a 64-bit multiply. */
-static inline int32_t mw_mul15(int32_t a, int32_t b)
+static __attribute__((noinline)) int32_t mw_mul15(int32_t a, int32_t b)
 {
     return (a >> 15) * b + (((a & 32767) * b) >> 15);
 }
