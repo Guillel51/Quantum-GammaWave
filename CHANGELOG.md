@@ -1,3 +1,22 @@
+## v3.7.1 — release notes
+
+P0 FASE 3/5, parche de diagnostico y contexto (sin afirmar causa fisica resuelta):
+
+- La excepcion de CPU (vector 1) sin bits de causa se nombra `CPU EXCEPTION`, no `INTERRUPT`; una IRQ
+  adjunta (por ejemplo vector 24) sigue siendo `INTERRUPT`. Los bits de causa conservan su prioridad.
+- La fila `C1` de la pagina roja muestra `ISR` tambien cuando el registro conserva `FM1_CR_INISR`
+  (excepcion de CPU ocurrida dentro de una ISR), no solo por el bit de audio; reutiliza el texto
+  existente y no anade filas ni `.noinit`.
+- Se verifica en Fase 3 el contrato de render sin flash/`proj_scratch` corregido en Fase 2
+  (`render_flash_test.py`, `p0_v3630_sequence_test.py`) y la captura FULL cruda de 28 B de v3.7.0
+  (`SF/RX/RE/L0/L1`).
+- Tests actualizados: `crash_record_test.c`, `crash_report_test.c`, `crash_part_ctx_source_test.py`.
+- Recursos AC791N (run 53073157803): `graph (the pages)` 120 058/120 064 (6 B libres), `core +
+  unattributed` 47 356/47 360 (4 B), XIP 580 308/584 306 (3 998 libres, 98 bajo ideal aceptado),
+  NOINIT 11 840/15 696, RAM/POOL/LOWBUF/RAMTEXT verdes. Sin mover caps, pisos ni reservas.
+- Documento: `docs/P0_V3630_ROOT_FIX.md`. La causa fisica del fetch rechazado en `isr_timer5+2` sigue
+  no demostrada; el timeout DMA de `fm1_lcd_wait` sigue documentado sin corregir. La FM-1 no se flasheo.
+
 ## v3.7.0 — release notes
 
 Fase forense P0 del PC repetido 0x0207330C (v3.6.30/v3.6.31): informe docs/FORENSICS_REPEATED_PC_0207330C.md con ELF/MAP/DIS exactos, PC = isr_timer5+2 (instruccion valida, misma direccion y bytes en ambos builds), RETS en contextos distintos (v3.6.30 lcd_sync+0x16; v3.6.31 fm1_alnk0_irq+0x18 con ISR activo), TR/PV/CA demostrados (PV = .noinit viejo en POWER-ON, no incidente actual), causa raiz fisica no demostrada y ninguna afirmacion de hardware. Captura FULL corregida: fm1_fc_t de 28 B en .noinit copia antes de pisar icfg/etm el SFC_CON crudo, rete/retx y PC_LIMIT0_L/H; pagina 2 muestra SF/RX/RE/L0/L1 solo con magia y count actuales; --allow-growth NOINIT=28 sin mover caps, pisos ni reservas. AC791N run 53058480606: NOINIT 11840/15696 (3856 libre), XIP 580296/584306 (4010 libre), core + unattributed 47356/47360 (4 libre), graph pages 120040/120064 (24 libre), RAMTEXT reach 8336, RAM/POOL/LOWBUF verdes. Host focal verde; FM-1 no flasheada. La instrumentacion es la prueba para el proximo incidente.
