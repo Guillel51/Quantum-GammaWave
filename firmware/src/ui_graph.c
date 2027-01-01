@@ -2435,26 +2435,28 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
      * the same. Now the block is accent while a key or the sequencer holds a voice and theme-coloured when only its
      * release tails are left, with a bar under it as long as the tails still ringing: the two things the POLYPHONY row
      * counts for the whole instrument, per part. */
-    for (i = 0; i < 6u; i++) {
-        int32_t tx = 16 + (int32_t)i * 35;
-        uint32_t v, tg = 0, tr = 0;
-        char tb[4] = {'T', (char)('1' + i), 0, 0};
-        int32_t live = i < trk_live;
-        if (live)
-            for (v = 0; v < NVOICE; v++) {
-                const voice_t *tvv = &V(&trk[i], v);
-                if (!tvv->active)
-                    continue;
-                if (tvv->gate && tvv->stage != 4u)
-                    tg++;
-                else
-                    tr++;
-            }
-        cv_text(tx, 68, &AF_S, tb, live ? T_DIM : T_LINE);
-        cv_rrect(tx + 16, 68, 14, 10, 2,
-                 tg ? T_ACCENT : tr ? T_THEME : live && !trk[i].p[P_MUTE] ? T_RAISE : T_LINE, T_SURF);
-        if (tr)
-            cv_rect(tx + 16, 79, (int32_t)(tr > 14u ? 14u : tr), 1, T_MID);
+    {
+        uint8_t tg[NTRK] = {0}, tr[NTRK] = {0};
+        for (i = 0; i < VDEAD; i++) {               /* the pool's owner map: one pass, no per-track scan */
+            const voice_t *tvv = &vpool[i];
+            uint32_t p = vown[i];
+            if (!tvv->active || !p)
+                continue;
+            if (tvv->gate && tvv->stage != 4u)
+                tg[p - 1u]++;
+            else
+                tr[p - 1u]++;
+        }
+        for (i = 0; i < 6u; i++) {
+            int32_t tx = 16 + (int32_t)i * 35, live = i < trk_live;
+            uint32_t g = live ? tg[i] : 0u, r = live ? tr[i] : 0u;
+            char tb[4] = {'T', (char)('1' + i), 0, 0};
+            cv_text(tx, 68, &AF_S, tb, live ? T_DIM : T_LINE);
+            cv_rrect(tx + 16, 68, 14, 10, 2,
+                     g ? T_ACCENT : r ? T_THEME : live && !trk[i].p[P_MUTE] ? T_RAISE : T_LINE, T_SURF);
+            if (r)
+                cv_rect(tx + 16, 79, (int32_t)(r > 14u ? 14u : r), 1, T_MID);
+        }
     }
 
     /* Row 6: the sequencer's real position (seq.c seq_src: the step the selected part plays now) */

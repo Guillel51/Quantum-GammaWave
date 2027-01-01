@@ -11639,20 +11639,22 @@ static int qg_monitor_follows(void)
     load_diag.late = 0; load_diag.shed = 0;
     {   /* (FASE 1/4) VOICES: active / budget with FREE, and the recent peak, are separate live values */
         uint32_t op = voice_peak, ok = voice_kills, od = voice_denied, v0, v1, v2;
-        trk_note_on(&trk[0], 60, 100);
+        voice_t *v0p = &V(&trk[0], 0), *v1p = &V(&trk[0], 1);
+        memset(v0p, 0, sizeof *v0p);
+        memset(v1p, 0, sizeof *v1p);
+        v0p->active = 1u; v0p->gate = 1u; v0p->stage = 1u;
+        voice_peak = 0u;
         fm1_ms += 120u; frame(); frame();
-        v0 = qg_band(8, 232, 126, 141);                /* row 4: label VOICES + active/free/peak */
-        trk_note_on(&trk[0], 64, 100);
+        v0 = qg_band(8, 232, 126, 150);                /* row 4: VOICES active/free/peak + second line */
+        v1p->active = 1u; v1p->gate = 1u; v1p->stage = 1u;
         fm1_ms += 120u; frame(); frame();
-        v1 = qg_band(8, 232, 126, 141);
+        v1 = qg_band(8, 232, 126, 150);
         voice_peak = 9u;
         fm1_ms += 120u; frame(); frame();
-        v2 = qg_band(8, 232, 126, 141);
+        v2 = qg_band(8, 232, 126, 150);
         bad += check("GLO > MONITOR: VOICES shows active / budget with FREE and follows the active count",
                      v0 != v1);
         bad += check("GLO > MONITOR: VOICES repaints when only the recent peak changes", v1 != v2);
-        trk_note_off(&trk[0], 60);
-        trk_note_off(&trk[0], 64);
         voices_clear(&trk[0]);
         voice_live = 0u; voice_peak = op; voice_kills = ok; voice_denied = od;
         fm1_ms += 120u; frame(); frame();

@@ -779,20 +779,19 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 static void voice_stats(uint32_t *sounding, uint32_t *release, uint32_t *fading, uint32_t *peak, uint32_t *steals,
                         uint32_t *denied)
 {
-    uint32_t p, i;
+    uint32_t i;
     *sounding = *release = *fading = 0;
-    for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++) {
-            const voice_t *v = &V(&trk[p], i);
-            if (!v->active)
-                continue;
-            if (v->stage == 4u)
-                (*fading)++;
-            else if (v->gate)
-                (*sounding)++;
-            else
-                (*release)++;
-        }
+    for (i = 0; i < VPOOLN; i++) {                       /* one pass over the pool, not NPART x NVOICE */
+        const voice_t *v = &vpool[i];
+        if (!v->active)
+            continue;
+        if (v->stage == 4u)
+            (*fading)++;
+        else if (v->gate)
+            (*sounding)++;
+        else
+            (*release)++;
+    }
     voice_live = *sounding + *release + *fading;         /* self-healing: the count matches the pool again */
     if (*sounding + *release > voice_peak)              /* (FASE 3) the fading ones are replaced voices, not
                                                           * polyphony: the peak is what sounded, and it can

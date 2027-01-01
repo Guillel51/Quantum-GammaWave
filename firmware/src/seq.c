@@ -822,13 +822,8 @@ static uint32_t step_samples(const track_t *t, uint32_t period, uint32_t idx)
  * wrapping inside LEN). Live recording writes there too, so a note recorded plays where it was heard */
 static uint32_t seq_src(const track_t *t, uint32_t idx)
 {
-    uint32_t len = (uint32_t)(t->p[P_SLEN] > 0 ? t->p[P_SLEN] : 1);
-    int32_t o = t->p[P_SOFS] % (int32_t)len;
-    uint32_t r = idx % len;
-    if (o < 0)
-        o += (int32_t)len;                          /* the same residue, now in 0..len-1 */
-    r = (uint32_t)((int32_t)r - o + (int32_t)len);  /* 1 .. 2*len-1: one subtract is % len */
-    return r >= len ? r - len : r;
+    int32_t len = t->p[P_SLEN] > 0 ? t->p[P_SLEN] : 1, o = t->p[P_SOFS] % len;
+    return (uint32_t)(((int32_t)(idx % (uint32_t)len) - o + len) % len);
 }
 
 /* live recording: the note goes into the nearest step, as swung (the one playing, or
