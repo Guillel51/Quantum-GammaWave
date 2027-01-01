@@ -250,7 +250,12 @@ static void test_classes(void)
 
     memset(&c, 0, sizeof c);
     c.vec = 1u;
-    eq_u("an interrupt with no cause bits", strcmp(cr_kind_name(cr_kind(&c)), "INTERRUPT") == 0, 1u);
+    eq_u("a CPU exception with no cause bits is not a plain IRQ",
+         strcmp(cr_kind_name(cr_kind(&c)), "CPU EXCEPTION") == 0, 1u);
+    c.vec = 24u;
+    eq_u("an attached IRQ with no cause bits is INTERRUPT",
+         strcmp(cr_kind_name(cr_kind(&c)), "INTERRUPT") == 0, 1u);
+    c.vec = 1u;
     c.emu = 1u << 3;
     eq_u("the stack limit wins", strcmp(cr_kind_name(cr_kind(&c)), "STACK LIMIT") == 0, 1u);
     c.emu = 0u;

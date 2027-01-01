@@ -92,6 +92,8 @@ int main(void)
     eq_u("dbg 18 core1 -> INVALID BUS", cr_kind(&c), CR_K_BUS);
     c = rec(1u, 0u, 1u << 7, 0u);
     eq_u("dbg 7 core0 -> MMU", cr_kind(&c), CR_K_MMU);
+    c = rec(1u, 0u, 0u, 0u);
+    eq_u("the CPU exception without cause bits -> CPU EXCEPTION", cr_kind(&c), CR_K_CPU);
     c = rec(24u, 0u, 0u, 0u);
     eq_u("a plain IRQ -> INTERRUPT", cr_kind(&c), CR_K_IRQ);
     c = rec(0u, 0u, 0u, 0u);
@@ -113,6 +115,8 @@ int main(void)
     eq_s("kind stack", cr_kind_name(CR_K_STACK), "STACK LIMIT");
     eq_s("kind bus", cr_kind_name(CR_K_BUS), "INVALID BUS ACCESS");
     eq_s("kind none", cr_kind_name(CR_K_NONE), "NO CAUSE BITS");
+    eq_s("kind irq", cr_kind_name(CR_K_IRQ), "INTERRUPT");
+    eq_s("kind cpu", cr_kind_name(CR_K_CPU), "CPU EXCEPTION");
     eq_s("reset wdt", cr_reset_name(CR_RST_WDT | CR_RST_POWER), "WATCHDOG");
     eq_s("reset soft", cr_reset_name(CR_RST_SOFT), "SOFT");
     eq_s("reset power", cr_reset_name(CR_RST_POWER), "POWER-ON");

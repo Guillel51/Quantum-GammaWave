@@ -64,7 +64,7 @@ static __attribute__((noinline)) const char *cr_vec_name(uint32_t vec)
  * overflow), then the core's write / PC limits, then the bus and MMU bits of its own core, then the
  * interrupt itself. 0 = nothing the debug unit flagged: the vector was taken without an EMU/DBG cause
  * (a software interrupt, or a trap the core raised), and the caller says so instead of inventing one. */
-enum { CR_K_NONE, CR_K_STACK, CR_K_WRITE, CR_K_PC, CR_K_BUS, CR_K_MMU, CR_K_IRQ, CR_K_HANG };
+enum { CR_K_NONE, CR_K_STACK, CR_K_WRITE, CR_K_PC, CR_K_BUS, CR_K_MMU, CR_K_IRQ, CR_K_CPU, CR_K_HANG };
 
 static uint32_t cr_core(const fm1_crash_t *c)
 {
@@ -89,6 +89,7 @@ static uint32_t cr_kind(const fm1_crash_t *c)
     if (c->dbg & pc) return CR_K_PC;                /* fetch outside XIP / the RAM code */
     if (c->dbg & bus) return CR_K_BUS;              /* bus-invalid fetch / read / write */
     if (c->dbg & mmu) return CR_K_MMU;
+    if (c->vec == 1u) return CR_K_CPU;              /* (P0 FASE 3/5) vector 1 is the CPU exception, not a plain IRQ */
     if (c->vec) return CR_K_IRQ;
     return CR_K_NONE;
 }
@@ -102,6 +103,7 @@ static const char *cr_kind_name(uint32_t kind)
     case CR_K_BUS: return "INVALID BUS ACCESS";
     case CR_K_MMU: return "MMU";
     case CR_K_IRQ: return "INTERRUPT";
+    case CR_K_CPU: return "CPU EXCEPTION";
     case CR_K_HANG: return "HANG (WDT)";
     default: return "NO CAUSE BITS";
     }

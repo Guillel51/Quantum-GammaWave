@@ -231,7 +231,9 @@ static void crash_page(const fm1_crash_t *c)
     {
         d = af(b, "C1 ", cr_ic_c1(c->icfg), CR_BYTE);
         d = af(d, " PK ", cr_ic_peak(c->icfg), CR_BYTE);
-        if (cr_ic_in(c->icfg))
+        /* (P0 FASE 3/5) ISR also names a CPU exception that interrupted an ISR (the record's INISR
+         * bit), not only the audio-in flag the packed word carries; v3.6.31 had INISR and the page could not say it. */
+        if (cr_ic_in(c->icfg) || cr_in_isr(c))
             d = ap(d, " ISR");
         /* (FASE 3) the record's own verdict, one call: 2ND = a second fault kept the first record, SP! = the frame's sp
          * was outside the supervisor stack (both at once reads 2ND SP!) */

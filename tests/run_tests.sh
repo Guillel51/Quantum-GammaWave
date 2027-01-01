@@ -980,7 +980,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     # second fault at every capture point, and the page's PART/ISR/"--" contract over the sources.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_part_ctx" tests/crash_part_ctx_test.c -lm
     run "crash record: PART keeps its ISR context, rete/retx and the raw SFC word; second fault at every point" "$OUT/crash_part_ctx"
-    run "crash page: untouched for the PART fix (it names neither INISR nor cr_in_isr; source contract)" python3 tests/crash_part_ctx_source_test.py
+    run "crash page: PART capture, FULL raw copy (28 B), CPU vs IRQ and ISR context (source contract)" python3 tests/crash_part_ctx_source_test.py
     # (FASE 3/3 2026-12-30) THE OLD HANDLER FAILS THESE CHECKS, THE NEW ONE PASSES THEM: the v3.6.17 condition
     # (SFC busy + XIP on) under both store orders, the bounded wait (20 000 reads), XIP off, and the tail's INISR.
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/crash_v3617_fix" tests/crash_v3617_fix_test.c -lm

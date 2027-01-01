@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 IRQ = (ROOT / "firmware/hal/fm1_irq.h").read_text(encoding="utf-8", errors="replace")
 CRH = (ROOT / "firmware/hal/fm1_crash.h").read_text(encoding="utf-8", errors="replace")
+CI = (ROOT / "firmware/src/crash_info.h").read_text(encoding="utf-8", errors="replace")
 PAGE = (ROOT / "firmware/src/ui_dxb_crash.c").read_text(encoding="utf-8", errors="replace")
 
 bad = 0
@@ -56,8 +57,9 @@ check("the tail overwrites icfg with fm1_dbg_pack() and all four etm words befor
       and tl.index("fm1_crash.icfg = fm1_dbg_pack();") < tl.index("fm1_crash.etm[i] = FM1_ETM_PC(i);"))
 check("the tail keeps the RAM block's ISR context in nested",
       "fm1_crash.nested = (uint8_t)(fm1_cr_marks | (fm1_crash.nested & FM1_CR_INISR));" in tl)
-check("the crash page is untouched (pages module at +12 B): it names neither INISR nor cr_in_isr",
-      "FM1_CR_INISR" not in PAGE and "cr_in_isr" not in PAGE)
+check("the crash page names ISR also from FM1_CR_INISR (P0 FASE 3/5), not only from the audio flag",
+      "FM1_CR_INISR" not in PAGE and "cr_ic_in(c->icfg) || cr_in_isr(c)" in PAGE
+      and "static uint32_t cr_in_isr(const fm1_crash_t *c)" in CI)
 # (P0 2026-12-31) FULL capture keeps the raw fault words in a compact .noinit copy before the tail overwrites
 # icfg/etm, and page 2 shows them only when magic and count match the current incident.
 check("forensic copy is 28 B in .noinit with its magic written last",
@@ -73,6 +75,9 @@ check("tail copies raw SFC/rete/retx and PC limits before overwriting icfg and e
 check("page 2 shows SF/RX/RE/L0/L1 only with matching magic and count",
       "fm1_fc.magic == FM1_FC_MAGIC && fm1_fc.count == c->count" in PAGE
       and all(s in PAGE for s in ('"SF "', '"RX "', '"RE "', '"L0 "', '"L1 "')))
+check("CPU exception (vector 1) without cause bits is named separately from a plain IRQ",
+      "CR_K_CPU" in CI and "if (c->vec == 1u) return CR_K_CPU;" in CI
+      and 'case CR_K_CPU: return "CPU EXCEPTION";' in CI)
 
 if bad:
     print(f"partctx-src: FAILED ({bad})")
