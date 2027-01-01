@@ -2409,21 +2409,16 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
         rowb_str(&r, "  PK ");
         rowb_int(&r, (int32_t)peak);                 /* the most active voices since the screen opened */
         rowb_init(&r2, e, sizeof e);
-        if (release) {
-            rowb_str(&r2, "REL ");
-            rowb_int(&r2, (int32_t)release);
-        }
-        if (fading) {
-            rowb_str(&r2, (r2.n ? " FADE " : "FADE "));
-            rowb_int(&r2, (int32_t)fading);
-        }
-        if (steals) {
-            rowb_str(&r2, (r2.n ? " STL " : "STL "));
-            rowb_int(&r2, (int32_t)steals);
-        }
-        if (denied) {                               /* a note that found no voice at all: never a silent steal */
-            rowb_str(&r2, (r2.n ? " DEN " : "DEN "));
-            rowb_int(&r2, (int32_t)denied);
+        {   /* the four counters, in one loop instead of four branches with their own separators */
+            static const char *const CN[4] = {"REL", "FADE", "STL", "DEN"};
+            uint32_t cv[4] = {release, fading, steals, denied}, k;
+            for (k = 0; k < 4u; k++)
+                if (cv[k]) {                        /* a note that found no voice at all: never a silent steal */
+                    rowb_str(&r2, r2.n ? " " : "");
+                    rowb_str(&r2, CN[k]);
+                    rowb_str(&r2, " ");
+                    rowb_int(&r2, (int32_t)cv[k]);
+                }
         }
     }
     cv_text_r(224, 43, &AF_S, b, freev ? T_TEXT : T_ACCENT, T_SURF);

@@ -11642,11 +11642,11 @@ static int qg_monitor_follows(void)
         voice_t *v0p = &V(&trk[0], 0), *v1p = &V(&trk[0], 1);
         memset(v0p, 0, sizeof *v0p);
         memset(v1p, 0, sizeof *v1p);
-        v0p->active = 1u; v0p->gate = 1u; v0p->stage = 1u;
+        v0p->active = 1u; v0p->gate = 1u; v0p->stage = 1u; voice_live = 1u;
         voice_peak = 0u;
         fm1_ms += 120u; frame(); frame();
         v0 = qg_band(8, 232, 126, 150);                /* row 4: VOICES active/free/peak + second line */
-        v1p->active = 1u; v1p->gate = 1u; v1p->stage = 1u;
+        v1p->active = 1u; v1p->gate = 1u; v1p->stage = 1u; voice_live = 2u;
         fm1_ms += 120u; frame(); frame();
         v1 = qg_band(8, 232, 126, 150);
         voice_peak = 9u;
