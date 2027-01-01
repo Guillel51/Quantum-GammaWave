@@ -264,10 +264,30 @@ presupuestos.
 Recursos medidos antes del cambio (ELF v3.6.31, `build/measure_3631/felucca.map`): NOINIT ventana
 15 696 B, usado 11 812 B, libre 3 884 B; RAMTEXT libre 1 072 B (piso 1 024 B, no se toca); XIP libre
 ~4 2xx B; RAM libre 11 5xx B; POOL libre 12 480 B; LOWBUF libre 6 436 B. Medido en el build AC791N del
-run 53057566875 (código con `fm1_fc_t` de 36 B): NOINIT 11 848 de 15 696 L (3 848 libres), XIP imagen
-580 312 B (3 994 libres), RAM 11 552 libres, POOL 12 492 libres, LOWBUF 6 436 libres, RAMTEXT reach 8 328
-(piso 8 192); solo falló `core + unattributed` 47 366 / 47 360 B. Con `PC_LIMIT1` fuera, el build de este
-commit queda pendiente de medir en CI (no se afirma aquí).
+run 53057566875 (código con `fm1_fc_t` de 36 B, con `PC_LIMIT1`): NOINIT 11 848 de 15 696 L (3 848
+libres), XIP imagen 580 312 B (3 994 libres), RAM 11 552 libres, POOL 12 492 libres, LOWBUF 6 436
+libres, RAMTEXT reach 8 328 (piso 8 192); solo falló `core + unattributed` 47 366 / 47 360 B.
+
+**Medido en el build AC791N del run 53058480606 (commit `19f70aa8`, código final de 28 B):
+
+| Ventana / módulo | Usado | Límite | Libre |
+|---|---:|---:|---:|
+| NOINIT | 11 840 | 15 696 | 3 856 (−28 contra baseline, autorizado 28) |
+| XIP (app) | 580 296 | 584 306 | 4 010 |
+| RAMTEXT (+ reach 8 336) | 3 904 | 10 416 | 6 512 |
+| `.data+.bss` | 86 752 | 98 304 | 11 552 |
+| POOL | 308 020 | 320 512 | 12 492 |
+| LOWBUF | 26 332 | 32 768 | 6 436 |
+| `core + unattributed` | 47 356 | 47 360 | 4 |
+| `graph (the pages)` | 120 040 | 120 064 | 24 |
+| `ui (the rest)` | 133 326 | 133 376 | 50 |
+
+`margin_gate`: 0 fallos, 0 ventanas justas, 0 trasvases; `resource_map`: todas las ventanas sobre su piso.
+Desensamblado exacto de la copia en `fm1_fault_tail` (`build/measure_new/felucca.dis`, `2001c1e..2001c4a`):
+`r7 = &fm1_fc (0x01C7C0D4)`; `[r7+] = {r2, r1}` (sfc, rete); `[r7+8] = r3` (retx); `r1 = PC_LIMIT0_H`
+(`0x1EEE380`) -> `[r7+12]`; `r1 = PC_LIMIT0_L` (`0x1EEE384`) -> `[r7+16]`; `[r7+20] = count`;
+`r0 = 0x31434646` -> `[r7+24] = magic`; despues `call fm1_dbg_pack` y `[r6+36] = r0` (pisado de `icfg`
+despues de la copia). `fm1_fc` queda en `.noinit` en `0x01C7C0D4`, 28 B.
 
 ## 10. Tests nuevos/actualizados
 
