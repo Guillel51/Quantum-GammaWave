@@ -1070,8 +1070,10 @@ static inline void master_out(int32_t *l, int32_t *r)
     /* (FASE 2) the bound is symmetric: clamp_sym is the same clamp in one unsigned compare (dsp.c), and this is
      * the one line of the master that runs on every sample of both channels. Bit-identical by construction: for
      * |x| <= k it returns x and outside it the sign's bound, exactly what clamp(x, -k, k) did. */
-    *l = (clamp_sym(*l, 262143) * (lev_cur >> 4)) >> 11;   /* (JIANT 0.5) the leveler's gain (lev_block) */
-    *r = (clamp_sym(*r, 262143) * (lev_cur >> 4)) >> 11;
+    {   int32_t lv = lev_cur >> 4;                          /* (FASE 5/16) one load for both channels: *l could alias the global */
+        *l = (clamp_sym(*l, 262143) * lv) >> 11;            /* (JIANT 0.5) the leveler's gain (lev_block) */
+        *r = (clamp_sym(*r, 262143) * lv) >> 11;
+    }
     lev_cur += lev_dg;
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
