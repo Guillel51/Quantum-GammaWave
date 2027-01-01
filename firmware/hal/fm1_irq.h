@@ -49,11 +49,10 @@
 #define FM1_DBG_MSG (*(volatile uint32_t *)0x1EEE244u)
 #define FM1_DBG_MSG_CLR (*(volatile uint32_t *)0x1EEE248u)
 #define FM1_DBG_EN (*(volatile uint32_t *)0x1EEE340u)
-/* PC_LIMIT0/1 bounds, read by the fault tail for the forensic copy (same addresses as hal/fm1_guard.h). */
+/* PC_LIMIT0 bounds (the XIP window), read by the fault tail for the forensic copy (same addresses as
+ * hal/fm1_guard.h). PC_LIMIT1 is not copied: it costs XIP in `core + unattributed`, 6 B over its cap. */
 #define FM1_PC_LIMIT0_H_R (*(volatile uint32_t *)0x1EEE380u)
 #define FM1_PC_LIMIT0_L_R (*(volatile uint32_t *)0x1EEE384u)
-#define FM1_PC_LIMIT1_H_R (*(volatile uint32_t *)0x1EEE388u)
-#define FM1_PC_LIMIT1_L_R (*(volatile uint32_t *)0x1EEE38Cu)
 /* (JIANT 0.6.71) DBG_MSG's error bits by core (SDK cpu/wl82/debug.c, as Melodee found them): MMU, PC / write limits,
  * bus-invalid fetch / read / write */
 #define FM1_DBG_C1 ((1u << 6) | (1u << 8) | (1u << 10) | (1u << 11) | (7u << 16))
@@ -419,7 +418,6 @@ static void fm1_fault_tail(uint32_t *f)
     fm1_fc.rete = fm1_crash.etm[1];        /* f[17] */
     fm1_fc.retx = fm1_crash.etm[2];        /* f[18] */
     fm1_fc.lim0l = FM1_PC_LIMIT0_L_R; fm1_fc.lim0h = FM1_PC_LIMIT0_H_R;
-    fm1_fc.lim1l = FM1_PC_LIMIT1_L_R; fm1_fc.lim1h = FM1_PC_LIMIT1_H_R;
     fm1_fc.count = fm1_crash.count;
     fm1_fc.magic = FM1_FC_MAGIC;           /* last: a tail that stops earlier leaves no new record */
     fm1_crash.icfg = fm1_dbg_pack();       /* (FASE 9) packed diag: engine, core1, wdt, audio */

@@ -315,8 +315,9 @@ jobs:
           # NTRK=5, glen_last 2) viven en .bss, mas el eco de G_COUNT en ed_w (2 x 2) y el redondeo de song (+4):
           # RAM libre 9624 contra baseline 9656, piso 4096. Medido en el ELF AC791N de f9b850cd; ningun cap, piso,
           # reserva ni baseline se movio.
-          # (P0 2026-12-31) NOINIT=36: the FULL fault capture keeps the raw SFC_CON/rete/retx and PC_LIMIT0/1
-          # bounds in a compact fm1_fc_t beside fm1_crash (helper `fm1_fault_tail`); no cap, floor or reserve moves.
+          # (P0 2026-12-31) NOINIT=28: the FULL fault capture keeps the raw SFC_CON/rete/retx and the PC_LIMIT0
+          # XIP bounds in a compact fm1_fc_t beside fm1_crash (helper `fm1_fault_tail`); no cap, floor or reserve moves.
+          # PC_LIMIT1 is not copied: its stores took `core + unattributed` 6 B over the 47 360 B cap (run 53057566875).
           python3 tools/margin_gate.py --resources build/resources.json --budget build/budget.json \
             --allow-growth XIP=3916 --allow-growth "fx + slicer=52" \
             --allow-growth "graph (the pages)=966" --allow-growth "core + unattributed=390" \
@@ -324,7 +325,7 @@ jobs:
             --allow-growth "graph + sequencer=180" \
             --allow-growth "ui (the rest)=298" --allow-growth RAMTEXT=1024 \
             --allow-growth "storage + ota=150" --allow-growth "usb + midi=62" \
-            --allow-growth LOWBUF=4 --allow-growth RAM=32 --allow-growth NOINIT=36
+            --allow-growth LOWBUF=4 --allow-growth RAM=32 --allow-growth NOINIT=28
           # (FASE 12/12 2026-12-29, v3.6.18) "storage + ota" 94 -> 150: el EQ de master y M-WIDTH viajan con el
           # proyecto (bloque 'E' 'M', 7 B empaquetados cuando no estan en su default). Medido en el ELF AC791N de
           # 86a5b414: 19 802 -> 19 952 B, 16 B BAJO su tope de 19 968 sin mover el cap (tres recortes del propio

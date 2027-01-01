@@ -224,8 +224,9 @@ tampoco se actualiza en un fallo normal, por lo que `PV` puede ser basura de `.n
   es lo primero que capturará la instrumentación nueva (`SF`).
 - **Corrupción de `PC_LIMIT0/1` o del debug unit:** no hay escritura de runtime fuera de
   `fm1_guard_enable`/`fm1_guard_pc_open`; no se observa en el ELF ni en las capturas una causa para ello.
-  **No demostrado**; la instrumentación nueva guarda los cuatro límites (`L0/L1` en pantalla y todos en
-  `.noinit`).
+  **No demostrado**; la instrumentación nueva guarda los dos límites de `PC_LIMIT0` (la ventana XIP), en
+  pantalla y en `.noinit`. `PC_LIMIT1` no se copia: sus dos stores dejaron `core + unattributed` 6 B sobre
+  el cap de 47 360 B (run 53057566875); no se movió el cap.
 - **Retorno/pila/puntero corrupto en ALNK0/mix_block:** `EMU=0`, `SP` dentro de `_ustack`, `FETCH` no
   apunta a un retorno; `fm1_alnk0_irq` no tiene llamadas indirectas en su cuerpo. No hay evidencia de
   corrupción de pila en las dos capturas. **No demostrado**.
@@ -244,10 +245,11 @@ presupuestos.
 
 ## 9. Cambio realizado (instrumentación persistente mínima)
 
-1. **Estructura compacta `fm1_fc_t` (36 B) en `.noinit`** (`firmware/hal/fm1_crash.h`):
+1. **Estructura compacta `fm1_fc_t` (28 B) en `.noinit`** (`firmware/hal/fm1_crash.h`):
    `sfc` (SFC_CON crudo del fallo, tomado de `icfg` antes de que el tail lo pise), `rete`, `retx`,
-   `lim0l/lim0h/lim1l/lim1h` (límites PC de la guarda), `count` y `magic` (`FFC1` escrito al final).
-   No amplía `fm1_crash_t` (sigue afirmado en 96 B) ni toca el protocolo `0x14`.
+   `lim0l/lim0h` (límites de `PC_LIMIT0`, la ventana XIP), `count` y `magic` (`FFC1` escrito al final).
+   No amplía `fm1_crash_t` (sigue afirmado en 96 B) ni toca el protocolo `0x14`. El primer intento con
+   `PC_LIMIT1` (36 B) falló el gate AC791N: `core + unattributed` 47 366 de 47 360 B (run 53057566875).
 2. **El tail XIP copia esos campos antes de reemplazar `icfg`/`etm`**
    (`firmware/hal/fm1_irq.h`, `fm1_fault_tail`). No se añadió código al bloque RAM del fallo, así que
    `RAMTEXT`/reach no cambian. Si el tail no corre (PART), el registro conserva el comportamiento anterior
@@ -256,17 +258,20 @@ presupuestos.
    `fm1_fc.magic == FM1_FC_MAGIC && fm1_fc.count == c->count`:
    `SF` (SFC_CON), `RX` (retx), `RE` (rete), `L0` (PC_LIMIT0_L), `L1` (PC_LIMIT0_H). La página 2 no entra
    en el barrido de píxeles (`ui_pixels.txt`), y las filas caben dentro de 240×240.
-4. **Presupuesto declarado** (`.github/workflows/target.yml`): `--allow-growth NOINIT=36` por la estructura
+4. **Presupuesto declarado** (`.github/workflows/target.yml`): `--allow-growth NOINIT=28` por la estructura
    nueva; no se mueve ningún cap, piso, reserva ni límite.
 
 Recursos medidos antes del cambio (ELF v3.6.31, `build/measure_3631/felucca.map`): NOINIT ventana
 15 696 B, usado 11 812 B, libre 3 884 B; RAMTEXT libre 1 072 B (piso 1 024 B, no se toca); XIP libre
-~4 2xx B; RAM libre 11 5xx B; POOL libre 12 480 B; LOWBUF libre 6 436 B. Después: NOINIT libre 3 848 B
-(−36 B); el resto queda pendiente de la medición del target CI de este commit (no se afirma aquí).
+~4 2xx B; RAM libre 11 5xx B; POOL libre 12 480 B; LOWBUF libre 6 436 B. Medido en el build AC791N del
+run 53057566875 (código con `fm1_fc_t` de 36 B): NOINIT 11 848 de 15 696 L (3 848 libres), XIP imagen
+580 312 B (3 994 libres), RAM 11 552 libres, POOL 12 492 libres, LOWBUF 6 436 libres, RAMTEXT reach 8 328
+(piso 8 192); solo falló `core + unattributed` 47 366 / 47 360 B. Con `PC_LIMIT1` fuera, el build de este
+commit queda pendiente de medir en CI (no se afirma aquí).
 
 ## 10. Tests nuevos/actualizados
 
-- `tests/crash_part_ctx_source_test.py`: verifica el tamaño 36 B en `.noinit`, que el tail copia
+- `tests/crash_part_ctx_source_test.py`: verifica el tamaño 28 B en `.noinit`, que el tail copia
   `icfg`/`etm[1]`/`etm[2]` y límites **antes** de pisarlos, la magia escrita al final, y que la página 2
   solo imprime `SF/RX/RE/L0/L1` con magia y `count` coincidentes.
 - Tests host ejecutados en este árbol `[HOST]`, todos verdes:
@@ -280,7 +285,7 @@ Recursos medidos antes del cambio (ELF v3.6.31, `build/measure_3631/felucca.map`
 - **Antes (v3.6.31, FULL):** `icfg` = paquete (`C1 00 PK 7D ISR`), `etm` = traza (`TR ...`); el `SFC_CON`
   crudo y `rete/retx` ya no estaban en el registro. `PV` podía ser basura de `.noinit`.
 - **Después (próximo build):** si es FULL, la página 2 añade `SF <SFC_CON crudo>`, `RX <retx>`,
-  `RE <rete>`, `L0 <PC_LIMIT0_L>`, `L1 <PC_LIMIT0_H>`. Lectura:
+  `RE <rete>`, `L0 <PC_LIMIT0_L>`, `L1 <PC_LIMIT0_H>`. Lectura (estos dos límites son la ventana XIP):
   - `SF = 0` -> XIP apagado en el fallo (ventana flash abierta sin máscara o equivalente);
   - `SF` con bit 31 = 1 -> parte ocupada (refill/cache/busy) en el fallo, XIP encendido;
   - `SF` positivo con bit 31 = 0 -> XIP encendido e idle: el PC-limit no se explica por SFC ocupado;
@@ -300,6 +305,7 @@ Recursos medidos antes del cambio (ELF v3.6.31, `build/measure_3631/felucca.map`
    oficial; no se usan como prueba.
 5. `PV` puede seguir mostrando un valor viejo de `.noinit` en un arranque POWER-ON sin rama ambiental; no
    debe leerse como incidente actual.
-6. Los límites `PC_LIMIT0/1` se leen en el tail (después de la espera acotada de SFC busy); si el tail no
+6. Los límites `PC_LIMIT0` se leen en el tail (después de la espera acotada de SFC busy); si el tail no
    corre, no se capturan en `fm1_fc` (PART ya aporta `SFC_CON` crudo). Un cambio de límites entre el fallo
-   y el tail no está observado, pero no está imposibilitado por diseño.
+   y el tail no está observado, pero no está imposibilitado por diseño. `PC_LIMIT1` (RAMTEXT) no se copia
+   por el cap de `core + unattributed`; si el próximo incidente lo necesita, se libera espacio antes.

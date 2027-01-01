@@ -60,15 +60,16 @@ check("the crash page is untouched (pages module at +12 B): it names neither INI
       "FM1_CR_INISR" not in PAGE and "cr_in_isr" not in PAGE)
 # (P0 2026-12-31) FULL capture keeps the raw fault words in a compact .noinit copy before the tail overwrites
 # icfg/etm, and page 2 shows them only when magic and count match the current incident.
-check("forensic copy is 36 B in .noinit with its magic written last",
-      "_Static_assert(sizeof(fm1_fc_t) == 36" in CRH
+check("forensic copy is 28 B in .noinit with its magic written last",
+      "_Static_assert(sizeof(fm1_fc_t) == 28" in CRH
       and 'static fm1_fc_t fm1_fc __attribute__((section(".noinit"), used));' in CRH)
 check("tail copies raw SFC/rete/retx and PC limits before overwriting icfg and etm",
       tl.index("fm1_fc.sfc = fm1_crash.icfg;") < tl.index("fm1_crash.icfg = fm1_dbg_pack();")
       and tl.index("fm1_fc.rete = fm1_crash.etm[1];") < tl.index("for (i = 0; i < 4u; i++)")
       and tl.index("fm1_fc.retx = fm1_crash.etm[2];") < tl.index("for (i = 0; i < 4u; i++)")
       and "fm1_fc.magic = FM1_FC_MAGIC;" in tl and "fm1_fc.count = fm1_crash.count;" in tl
-      and "fm1_fc.lim0l" in tl and "fm1_fc.lim1h" in tl)
+      and "fm1_fc.lim0l" in tl and "fm1_fc.lim0h" in tl
+      and "FM1_PC_LIMIT1" not in tl and "lim1l" not in CRH)
 check("page 2 shows SF/RX/RE/L0/L1 only with matching magic and count",
       "fm1_fc.magic == FM1_FC_MAGIC && fm1_fc.count == c->count" in PAGE
       and all(s in PAGE for s in ('"SF "', '"RX "', '"RE "', '"L0 "', '"L1 "')))

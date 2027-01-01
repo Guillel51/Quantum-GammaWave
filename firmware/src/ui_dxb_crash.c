@@ -281,8 +281,9 @@ static void crash_page2(const fm1_crash_t *c)
         crl(b);
     }
     /* (P0 2026-12-31) THE RAW FAULT WORDS A FULL CAPTURE USED TO LOSE: SFC_CON at the fault, retx, rete and
-     * PC_LIMIT0's two bounds. Shown only when the tail stamped this incident's count, so a PART or a stale
-     * copy never reads as the current fault. Rows fit below TR/PV inside page 2 (not in the pixel sweep). */
+     * PC_LIMIT0's two bounds (the XIP window). Shown only when the tail stamped this incident's count, so a
+     * PART or a stale copy never reads as the current fault. Rows fit below TR/PV inside page 2 (not in
+     * the pixel sweep). PC_LIMIT1 is not kept: its stores put `core + unattributed` 6 B over its cap. */
     if (fm1_fc.magic == FM1_FC_MAGIC && fm1_fc.count == c->count) {
         d = af(b, "SF ", fm1_fc.sfc, CR_HEX); crl(b);
         d = af(b, "RX ", fm1_fc.retx, CR_HEX); crl(b);
