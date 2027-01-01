@@ -34,15 +34,15 @@ uint8_t slot_eng[VPOOLN];
  * add were emitted at every call site, inside `add_render` and `wheel_render`. One call is four bytes. */
 void *slot_arena_at(uint32_t vi)
 {
-    return slot_arena[vi % VPOOLN].b;
+    /* Every caller passes VSLOT() of a voice in vpool: 0 .. VPOOLN-1. The old modulo by 17
+     * emitted a divide here; the index is already in range by construction. */
+    return slot_arena[vi].b;
 }
 /* (FASE 3) THE LIVE COUNT. The monitor's peak used to walk all NPART x NVOICE voices inside every note-on
  * (voices_busy()): on the host that scan cost more than starting the note itself (tests/alloc_bench.c,
  * 270 ns -> 143 ns a note with it moved out). The count is kept where a voice starts and where it ends
  * (voice_start, the envelope's last tick and the engine envelopes), and voice_stats() re-counts it once a
  * frame, so any path not seen here heals at the next monitor read. */
-static uint32_t voice_peak;                             /* the most since the last reset */
-static uint32_t voice_denied;                           /* note-ons that found no voice at all */
 /* (FASE 2 de esta ronda) WHO LOST THE VOICE. The pool's totals say a voice was taken; they do not say from which
  * part, and that is the question a listener asks when the pad disappears and the lead keeps its chord. Two 16-bit
  * counters a part (24 B of .bss, no code on any render path): the voices the pool took from it -- the allocator,
@@ -769,7 +769,6 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
     return best;
 }
 
-static uint32_t voice_kills;                            /* voices given up (budget, overload): console, hostsim */
 /* (FASE 2, issue #107) THE MONITOR'S OWN PEAK. The peak of the polyphony used to be whatever the UI happened to
  * sample on its next frame, so a chord that rose and fell between two frames read as if it never happened, and a
  * voice taken for the budget read as a voice that simply stopped. The peak and the kills are counted where the
@@ -1055,12 +1054,19 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             }
         }
     } else {
+        if (t->rr >= np)
+            t->rr = 0;                                  /* a window or cap that shrank since the last note */
         for (i = 0; i < np && best == np; i++) {
-            uint32_t k = (t->rr + i) % np;
+            uint32_t k = t->rr + i;                     /* rr and i are each below np: one subtract is % np */
+            if (k >= np)
+                k -= np;
             if (!V(t, k).active)
                 best = k;
         }
-        t->rr = (uint8_t)((best == np ? t->rr : best) + 1u) % np;
+        {
+            uint32_t nr = (best == np ? t->rr : best) + 1u;
+            t->rr = (uint8_t)(nr >= np ? nr - np : nr);
+        }
     }
     if (best < np)
         return &V(t, best);

@@ -32,7 +32,7 @@ static inline void rowb_init(rowb_t *r, char *b, uint32_t cap)
         b[0] = 0;
 }
 
-static inline void rowb_str(rowb_t *r, const char *s)
+static __attribute__((noinline)) void rowb_str(rowb_t *r, const char *s)
 {
     while (s && *s && r->n + 1u < r->cap)
         r->b[r->n++] = *s++;
@@ -57,7 +57,7 @@ static inline void rowb_i32(char *t, int32_t v)
     *t = 0;
 }
 
-static inline void rowb_int(rowb_t *r, int32_t v)
+static __attribute__((noinline)) void rowb_int(rowb_t *r, int32_t v)
 {
     char t[12];
     rowb_i32(t, v);

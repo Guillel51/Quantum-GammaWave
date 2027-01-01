@@ -11637,6 +11637,23 @@ static int qg_monitor_follows(void)
     bad += check("GLO > MONITOR: LATE/SHED follows load_diag (the ISR's counters, not a constant)",
                  l0 != l1);
     load_diag.late = 0; load_diag.shed = 0;
+    {   /* (FASE 1/4) VOICES: active / budget with FREE, and the recent peak, are separate live values */
+        uint32_t ol = voice_live, op = voice_peak, ok = voice_kills, od = voice_denied, v0, v1, v2;
+        voice_live = 3u; voice_peak = 5u; voice_kills = 0u; voice_denied = 0u;
+        fm1_ms += 120u; frame(); frame();
+        v0 = qg_band(8, 232, 126, 141);                /* row 4: label VOICES + active/free/peak */
+        voice_live = 4u;
+        fm1_ms += 120u; frame(); frame();
+        v1 = qg_band(8, 232, 126, 141);
+        voice_peak = 8u;
+        fm1_ms += 120u; frame(); frame();
+        v2 = qg_band(8, 232, 126, 141);
+        bad += check("GLO > MONITOR: VOICES shows active / budget with FREE and follows the active count",
+                     v0 != v1);
+        bad += check("GLO > MONITOR: VOICES repaints when only the recent peak changes", v1 != v2);
+        voice_live = ol; voice_peak = op; voice_kills = ok; voice_denied = od;
+        fm1_ms += 120u; frame(); frame();
+    }
     {   /* the header's five-segment load meter (ui_draw.c head_load) reads the same measurement */
         uint32_t h0, h1;
         song.cpu_q8 = 40u; fm1_ms += 120u; frame(); frame();

@@ -182,6 +182,9 @@ extern volatile uint8_t voice_ucap;
 /* (FASE 6) the live voice count; declared here so the engine amp callbacks (eng_lofi.c, eng_drum.c, included
  * before voice.c) can retire a voice where they clear active, and voice.c owns the rest of the accounting */
 static uint32_t voice_live;
+/* The monitor's counters: kept where voices start and end (voice.c), read by the UI and the
+ * MONITOR signature without walking the pool on every frame. */
+static uint32_t voice_peak, voice_denied, voice_kills;
 #define VOICE_UCAP_N 3u               /* 8, 10, 12 (menu_items.c VOICES_N, in that order) */
 uint32_t voice_budget(void);            /* voice.c: the cap the allocator applies right now */
 static inline uint32_t voice_user_budget(void)

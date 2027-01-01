@@ -2299,8 +2299,8 @@ static __attribute__((noinline)) void graph_steps(const track_t *t, uint16_t c);
  * published before `done`), plus the late blocks and the voices shed for them (audio.c load_diag). Every figure has
  * a writer; none is a constant. */
 static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c) {
-    uint32_t i, n1 = 0, n0, step = 0, slen = 1, sounding, release, fading, peak, steals, denied, cap;
-    char b[80], e[64];             /* b: the main value of each row; e: POLYPHONY's second line */
+    uint32_t i, n1 = 0, n0, step = 0, slen = 1, sounding, release, fading, peak, steals, denied, cap, freev;
+    char b[80], e[64];             /* b: the main value of each row; e: VOICES' second line */
     if (ui.force)                                   /* (FASE 2, #107) the peak is since this screen was opened */
         voice_stats_reset();
     voice_stats(&sounding, &release, &fading, &peak, &steals, &denied);
@@ -2392,27 +2392,22 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
      * invisible.) The row grew with the counters and ran under the label: the main figure and the pool stay on
      * the label's line, and the release / fade / steal / denied counters take the dedicated line below it, so no
      * value can reach "POLYPHONY" even while a hand holds the keys. */
-    cv_text(16, 43, &AF_S, "POLYPHONY", T_MID);
+    cv_text(16, 43, &AF_S, "VOICES", T_MID);
     cap = voice_budget();                           /* (v1.5.13) the cap in force, not the pool's size: LOAD ECO
                                                      * shares 6 voices between the parts and this row printed 12
                                                      * anyway, which is the figure a player compares a chord to */
     {
         rowb_t r, r2;
-        uint32_t u = 0, ps;
-        for (ps = 0; ps < VDEAD; ps++)
-            u += vpool[ps].active ? 1u : 0u;
+        uint32_t used = sounding + release;          /* active: a held note plus its release tail; fading is separate */
+        freev = cap > used ? cap - used : 0u;
         rowb_init(&r, b, sizeof b);
-        rowb_int(&r, (int32_t)sounding);
-        rowb_str(&r, " / ");
-        rowb_int(&r, (int32_t)cap);
-        rowb_str(&r, "V POOL ");
-        rowb_int(&r, (int32_t)u);
+        rowb_int(&r, (int32_t)used);
         rowb_str(&r, "/");
-        rowb_int(&r, (int32_t)VDEAD);
-        if (peak) {
-            rowb_str(&r, " PK ");
-            rowb_int(&r, (int32_t)peak);
-        }
+        rowb_int(&r, (int32_t)cap);
+        rowb_str(&r, " ACT  FREE ");
+        rowb_int(&r, (int32_t)freev);
+        rowb_str(&r, "  PK ");
+        rowb_int(&r, (int32_t)peak);                 /* the most active voices since the screen opened */
         rowb_init(&r2, e, sizeof e);
         if (release) {
             rowb_str(&r2, "REL ");
@@ -2431,7 +2426,7 @@ static __attribute__((noinline)) void graph_diag (const track_t *gt, uint16_t c)
             rowb_int(&r2, (int32_t)denied);
         }
     }
-    cv_text_r(224, 43, &AF_S, b, sounding + 1u >= cap ? T_ACCENT : T_TEXT, T_SURF);
+    cv_text_r(224, 43, &AF_S, b, freev ? T_TEXT : T_ACCENT, T_SURF);
     if (e[0])
         cv_text_on(16, 55, &AF_S, e, T_TEXT, T_SURF);
 
@@ -4710,15 +4705,10 @@ static uint32_t graph_signature(void)
         }
     }
     if (pg->graph == GR_DIAG) {                     /* (QG-1) GLO > MONITOR: the live numbers it draws */
-        uint32_t av = 0, k;
-        for (k = 0; k < trk_live; k++) {
-            uint32_t v;
-            for (v = 0; v < NVOICE; v++)
-                av = av + (V(&trk[k], v).active != 0);
-        }
         h = (h ^ song.cpu_q8 * 3329u ^ load_diag.peak * 1931u ^ load_diag.late * 2671u ^
              load_diag.shed * 6151u ^ (load_diag.valid ? 1u : 0u) * 7919u) * 16777619u;   /* (3.0) N/A -> % */
-        h = (h ^ mc_fx_tk * 40503u ^ fx_trips * 7919u ^ trk_live * 104729u ^ av * 131u) * 16777619u;
+        h = (h ^ mc_fx_tk * 40503u ^ fx_trips * 7919u ^ trk_live * 104729u ^
+             voice_live * 131u ^ voice_peak * 3571u ^ voice_kills * 65537u ^ voice_denied * 131071u) * 16777619u;
         /* (QG-1 v1.5) the rows added on top of those: the part split, core 1's job and the multicore state.
          * Without these the page kept the figure it first drew: mc_status() and CORE SPLIT never moved, because
          * nothing in the old hash changed when they did (that is the "data that does not update"). */
