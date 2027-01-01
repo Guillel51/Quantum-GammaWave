@@ -976,25 +976,27 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
             return d;
         }
     }
-    if (pg->id[0] == P_LSHP && pg->id[1] == P_X2 && slot == 3u) {   /* (3.0) LFO CURVE: RETRIG. The LFO's restart was a
+    if (pg->id[0] == P_LSHP && pg->id[1] == P_X2) {     /* (FASE 6) one page test for RETRIG and SLEW/INVERT */
+        if (slot == 3u) {                       /* (3.0) LFO CURVE: RETRIG. The LFO's restart was a
                                      * value hidden inside PHASE (LFO page: -1 FREE, never restarted by a note); the card
                                      * says it as OFF/ON and writes the same byte, so the two pages never disagree */
-        lfo_rt_ui = (int16_t)(TSEL->p[P_LPHASE] >= 0);
-        *valp = &lfo_rt_ui;
-        return &RETRIG_DESC;
-    }
-    if (pg->id[0] == P_LSHP && pg->id[1] == P_X2 && slot >= 1u && slot <= 2u) {   /* (this phase) LFO CURVE: SLEW,
+            lfo_rt_ui = (int16_t)(TSEL->p[P_LPHASE] >= 0);
+            *valp = &lfo_rt_ui;
+            return &RETRIG_DESC;
+        }
+        if (slot >= 1u && slot <= 2u) {         /* (this phase) LFO CURVE: SLEW,
                                      * INVERT. Slot 0 is CURVE itself and falls through to PARAMS below */
-        /* pointers, not copies: the target's clang 4.0.1 does not fold a const struct with
-         * pointer members into another static initializer (a copy is not a C constant expression) */
-        static const param_desc_t *const D[2] = {&SLEW_DESC, &INVERT_DESC};
-        /* (1.4.1) KNOBS 3 AND 4 ARE EMPTY, AND SAID SO. This page has two parameters and the table
-         * ({P_X2, P_X3, 0xFF, 0xFF}) names them; the branch returned D[slot & 1] and &p[slot ? P_X3 : P_X2]
-         * for EVERY slot, so knob 2 read INVERT, knob 3 read SLEW and knob 4 read INVERT again, and all
-         * three wrote the same byte (P_X3): turning any of them moved the other two. The owner's report is
-         * exactly that. Slots the table leaves empty answer with nothing, as every other page does. */
-        *valp = &TSEL->p[slot == 1u ? P_X2 : P_X3];
-        return D[slot - 1u];
+            /* pointers, not copies: the target's clang 4.0.1 does not fold a const struct with
+             * pointer members into another static initializer (a copy is not a C constant expression) */
+            static const param_desc_t *const D[2] = {&SLEW_DESC, &INVERT_DESC};
+            /* (1.4.1) KNOBS 3 AND 4 ARE EMPTY, AND SAID SO. This page has two parameters and the table
+             * ({P_X2, P_X3, 0xFF, 0xFF}) names them; the branch returned D[slot & 1] and &p[slot ? P_X3 : P_X2]
+             * for EVERY slot, so knob 2 read INVERT, knob 3 read SLEW and knob 4 read INVERT again, and all
+             * three wrote the same byte (P_X3): turning any of them moved the other two. The owner's report is
+             * exactly that. Slots the table leaves empty answer with nothing, as every other page does. */
+            *valp = &TSEL->p[slot == 1u ? P_X2 : P_X3];
+            return D[slot - 1u];
+        }
     }
     /* A TRACK PARAMETER ID IS NOT A GLOBAL ONE. P_DXIMG (P_FM3_REL) is 74 and G_MWIDTH (MASTER > STEREO M/S,
      * v1.4) is also 74, so this branch -- which runs before the scope check and matches a bare number -- answered

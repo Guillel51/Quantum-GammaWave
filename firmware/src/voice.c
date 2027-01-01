@@ -1834,11 +1834,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             if (e->amp) {                               /* the engine's own amplitude curve */
                 int was_active = v->active;
                 env = e->amp(t, v, env);
-                if (was_active && !v->active) {         /* (FASE 4) an engine amp (LOFI STEP, DRUM-X) ended its voice here:
-                                                         * keep the live count */
+                if (was_active && !v->active)           /* (FASE 4) an engine amp (LOFI STEP, DRUM-X) ended its voice here:
+                                                         * keep the live count; (FASE 6) the last block still renders, as it
+                                                         * always did: skipping it changed 17 LOFI/DRUM goldens */
                     voice_live--;
-                    continue;
-                }
             }
             m.envq15 = e->ownenv ? 0 : env;
             {   /* (FASE 2) ENV VEL (non-DRUM): 127 = no velocity, 0 = the full curve it always had */
