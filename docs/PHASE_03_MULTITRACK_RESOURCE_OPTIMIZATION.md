@@ -12,8 +12,9 @@ Clases de evidencia, sin mezclarlas:
 - **[CI]**: runs de GitHub Actions.
 - **[HOST]**: build y ejecución local x86-64 con clang del host (las cifras de tiempo son
   ruidosas y no predicen el ciclo del AC791N).
-- **[NO MEDIDO]**: todo lo físico (DMA/ISR reales, underruns, watchdog, pilas en ejecución) y
-  el ELF AC791N de seis partes, que no enlaza.
+- **[NO MEDIDO]**: todo lo físico (DMA/ISR reales, underruns, watchdog, pilas en ejecución); el
+  ELF AC791N de seis partes sí se midió en esta fase (enlaza y pasa sus gates), pero sigue
+  experimental y no se habilita en el firmware distribuido.
 
 ## 1. Medición del coste real por pista
 
@@ -81,60 +82,79 @@ el relleno de alineación de `.bss` y **no** cambian `.data+.bss` (86 856 B de `
 
 ### 1.3 ELF real de cinco pistas y seis pistas [ELF AC791N]
 
-Run `target build` **`53167013381`** sobre la rama de medición `measure/phase3_p5`
-(`a8788b54`):
+Run **`53184719790`** (`measure/variants`, commit `806ca906`, misma fuente de Fase 3/4 y
+`tools/build.py` con `-mllvm -global-merge-ignore-single-use=false`), perfil de cinco pistas:
 
-| magnitud | v3.7.5 (`3e2e3c13`) | Fase 3 (`a8788b54`) | delta |
+| magnitud | v3.7.5 (`3e2e3c13`) | Fase 3/4 (`806ca906`) | delta |
 |---|---:|---:|---:|
-| imagen / XIP usado | 580 344 B | **580 492 B** | +148 B |
-| XIP libre (ventana 584 306) | 3 962 B | **3 814 B** | −148 B |
-| `.text` | 577 448 B | **577 596 B** | +148 B |
-| funciones / constantes en `.text` | 1599 / 471 612 B · 715 / 87 938 B | **1599 / 471 762 B · 715 / 87 938 B** | +150 B en funciones |
-| RAM `.data+.bss` | 86 752 / 98 304 B | **86 752 / 98 304 B** | 0 |
+| imagen / XIP usado | 580 344 B | **577 572 B** | −2 772 B |
+| XIP libre (ventana 584 306) | 3 962 B | **6 734 B** | +2 772 B |
+| `.text` | 577 448 B | **574 684 B** | −2 764 B |
+| funciones / constantes en `.text` | 1599 / 715 | **1599 / 715** | 0 |
+| RAM `.data+.bss` | 86 752 / 98 304 B | **86 916 / 98 304 B** | +164 B (11 388 libres) |
 | POOL (incluye stacks) | 315 200 / 327 680 B | **315 200 / 327 680 B** | 0 |
 | LOWBUF | 26 332 / 32 768 B | **26 332 / 32 768 B** | 0 |
 | NOINIT | 11 840 / 15 696 B | **11 840 / 15 696 B** | 0 |
-| RAMTEXT | 3 904 / 4 976 B | **3 904 / 4 976 B** | 0 |
+| RAMTEXT | 3 904 / 4 976 B | **3 900 / 4 976 B** | −4 B; reach 10 392 → **11 144 B** |
 | stacks user / exception / core 1 | 14 080 / 7 936 / 7 180 B | **14 080 / 7 936 / 7 180 B** | 0 |
 
 Módulos XIP del ELF final:
 
-| módulo | v3.7.5 | Fase 3 | delta | cap | libre |
+| módulo | v3.7.5 | Fase 3/4 | delta | cap | libre |
 |---|---:|---:|---:|---:|---:|
-| `ui (the rest)` | 133 364 | 133 364 | 0 | 133 376 | **12** |
-| `graph (the pages)` | 119 988 | 120 064 | **+76** | 120 064 | **0** |
-| `graph + sequencer` | 71 314 | 71 350 | +36 | 71 680 | 330 |
-| `core + unattributed` | 47 332 | 47 344 | +12 | 47 360 | 16 |
-| `engines` | 30 602 | 30 602 | 0 | 30 720 | 118 |
-| `fx + slicer` | 26 844 | 26 844 | 0 | 26 880 | 36 |
-| `storage + ota` | 20 062 | 20 062 | 0 | 20 224 | 162 |
-| `voice + mod` | 17 530 | 17 556 | +26 | 17 664 | 108 |
-| `usb + midi` | 4 172 | 4 172 | 0 | 4 352 | 180 |
-| `libc` | 330 | 330 | 0 | 512 | 182 |
+| `ui (the rest)` | 133 364 | 133 170 | −194 | 133 376 | **206** |
+| `graph (the pages)` | 119 988 | 119 088 | −900 | 120 064 | **976** |
+| `graph + sequencer` | 71 314 | 70 702 | −612 | 71 680 | **978** |
+| `core + unattributed` | 47 332 | 46 922 | −410 | 47 360 | **438** |
+| `engines` | 30 602 | 30 494 | −108 | 30 720 | **226** |
+| `fx + slicer` | 26 844 | 26 650 | −194 | 26 880 | **230** |
+| `storage + ota` | 20 062 | 20 010 | −52 | 20 224 | **214** |
+| `voice + mod` | 17 530 | 17 450 | −80 | 17 664 | **214** |
+| `usb + midi` | 4 172 | 3 964 | −208 | 4 352 | **388** |
+| `libc` | 330 | 326 | −4 | 512 | **186** |
 
 El primer intento de monitor dejó `graph (the pages)` en **120 070 B** (run `53165969545`,
-6 B sobre el cap). Se recortó la barra de carga (sin multiplicación/división por 7/6) y se quitó
-un ternario de la fila `DX`; el run `53167013381` queda justo en el cap y el resto de módulos
-sigue dentro. No se movió ningún cap.
+6 B sobre el cap); se recortó la barra de carga y un ternario de la fila `DX`. Después, para
+liberar las seis pistas sin mover caps, se midieron variantes del pase GlobalMerge de LLVM
+(run `53184719790`):
 
-### 1.4 Seis pistas: medición real del enlace [CI + ELF AC791N]
+| variante | 5 pistas imagen / libre | 6 pistas imagen / libre | `fx + slicer` 5 / 6 | resultado |
+|---|---:|---:|---:|---|
+| merge por defecto | 580 492 / 3 814 | 583 380 / 926 (no enlaza, +950) | 26 844 / — | 6 pistas fuera |
+| `-enable-global-merge=false` | 578 316 / 5 990 | 578 496 / 5 810 | 27 088 / 27 088 | FAIL −208 en FX |
+| **`-global-merge-ignore-single-use=false`** | **577 572 / 6 734** | **577 784 / 6 522** | **26 650 / 26 652** | **verde en ambos** |
 
-Run `target build` con `npart=6` **`53167015961`** sobre `measure/phase3_p6` (`a8788b54`):
+La variante elegida fusiona también los globales de un solo uso, lo que cambia la
+agrupación/offset en pi32v2: libera XIP en ambos perfiles y a la vez deja `fx + slicer` con
++230 B (5) y +228 B (6) bajo su cap. No se tocó ningún cap, piso, reserva ni umbral; el audio
+y los datos no cambian (solo la dirección de los estáticos que el compilador agrupa). El
+`.data+.bss` sube 164 B en 5 pistas por el relleno de los grupos fusionados, con 11 388 B
+libres (reserva 4 096 B).
 
-```
-ld: build/felucca.elf section `.c1_text' will not fit in region `XIP'
-ld: region `XIP' overflowed by 950 bytes
-```
+### 1.4 Seis pistas: ELF real y gates [CI + ELF AC791N]
 
-| six partes | Fase 1/4 (`76fe4fb3`) | v3.7.5 | Fase 3/4 |
-|---|---:|---:|---:|
-| sobrepaso de enlace `XIP` | 686 B | 734 B | **950 B** |
-| falta para enlazar con el piso 2 304 B | 2 990 B | 3 038 B | **3 254 B** |
-| estado | cuarentena | cuarentena | **cuarentena** |
+Run **`53184719790`** (`measure/variants`, commit `806ca906`), perfil `FELUCCA_NPART=6` con
+`app.ld` original (sin ampliar la ventana XIP), `tools/build.py` completo y `tools/budget.py --gate`:
 
-No hay ELF de seis partes, por lo que su RAM/ventanas y su coste AC791N de seis pistas son
-**[NO MEDIDO]**; el coste HOST de estructuras es el de §1.2 y el enlace falla antes de producir
-imagen. El build de seis sigue experimental y no se habilita en el firmware distribuido.
+| seis pistas | Fase 1/4 (`76fe4fb3`) | v3.7.5 | Fase 3/4 antes (`a8788b54`) | **Fase 3/4 final (`806ca906`)** |
+|---|---:|---:|---:|---:|
+| imagen / XIP usado | — | — | sin enlace (+950 B) | **577 784 B** |
+| XIP libre (ventana 584 306) | — | — | −950 B | **6 522 B** (sobre ideal 4 096 por +2 426) |
+| `.text` | — | — | — | **574 896 B** |
+| RAM `.data+.bss` | — | — | — | **91 740 / 98 304 B** (6 564 libres) |
+| LOWBUF | — | — | — | **29 524 / 32 768 B** (3 244 libres) |
+| RAMTEXT / reach | — | — | — | **3 900 / 10 416 B; reach 10 932 B** |
+| estado | cuarentena | cuarentena | cuarentena | **enlaza; checks, bootpack y caps verdes (experimental)** |
+
+Módulos XIP de seis pistas (todos dentro de su cap, sin mover ninguno): `ui (the rest)`
+133 166/133 376 (+210), `graph (the pages)` 119 112/120 064 (+952), `graph + sequencer`
+70 652/71 680 (+1 028), `core + unattributed` 46 940/47 360 (+420), `engines`
+30 502/30 720 (+218), `fx + slicer` 26 652/26 880 (+228), `storage + ota` 20 214/20 224
+(**+10**, el más ajustado), `voice + mod` 17 462/17 664 (+202), `usb + midi`
+3 962/4 352 (+390), `libc` 326/512 (+186). `build.py` verificó bootpack, reach y checks de
+memoria; el paquete de 6 pistas se generó (identidad FM-1_965). El build de seis sigue
+experimental y no se habilita en el firmware distribuido hasta Fase 4; no se tocaron
+`NVOICE`, `ENG_ARENA_BYTES` ni `SLOT_ARENA_BYTES`.
 
 ## 2. Optimización de voice allocation
 
@@ -184,21 +204,24 @@ audio o el formato; las rutas se dejaron intactas y el coste XIP real es el de �
 
 Auditoría repetida sobre el ELF final (§1.3) y las estructuras HOST (§1.2):
 
-- **XIP**: 3 814 B libres, sobre el piso 2 304 (+1 510) y sobre el recomendado 3 072 (+742),
-  282 B bajo el ideal 4 096. Frente a Fase 1/4 (4 042 libres) el margen baja 228 B: +148 B
-  respecto a v3.7.5, concentrados en `graph_diag` (+76 B por el monitor) y ajustes LTO/ventanas
-  de `voice.c` (+36 en graph+seq, +12 en core, +26 en voice). Se recortó lo necesario para no
-  pasar el cap de `graph (the pages)` (120 064/120 064) y no se encontró un recorte seguro de
-  ~230 B que no cambie UI/rutas de audio; **no se alcanza a mejorar el margen XIP de Fase 1** y
-  se declara en vez de esconderlo. Caps, pisos y reservas no se movieron.
-- **RAM / `.data` / `.bss` / POOL / LOWBUF / NOINIT / RAMTEXT / stacks**: idénticos a v3.7.5 y a
-  Fase 1/4 en el ELF de cinco pistas (86 752 B usados de RAM, 12 480 B libres de POOL, 6 436 B
-  libres de LOWBUF, 3 856 B de NOINIT, 1 072 B de RAMTEXT; stacks 14 080/7 936/7 180 B). Las
-  tablas nuevas de telemetría caben en el relleno de alineación de `.bss`.
-- **Seis pistas**: el enlace falla por 950 B de XIP; faltan 3 254 B para el piso. Se explica en
-  §1.4; no se tocaron `NVOICE`, `ENG_ARENA_BYTES` ni `SLOT_ARENA_BYTES`.
-- `tests/xip_snapshot.json` se rebasó desde el ELF de `a8788b54` con `--accept-below-ideal`
-  (3 814 B libres) y queda como referencia del commit de cierre.
+- **XIP**: **6 734 B libres** (5 pistas), sobre el piso 2 304 (+4 430) y sobre el recomendado
+  3 072 (+3 662), y **+2 638 B sobre el ideal 4 096** (el ideal se supera; ya no hace falta
+  `--accept-below-ideal`). Frente a v3.7.5 (3 962) el margen sube 2 772 B. El cambio es la
+  bandera medida `-mllvm -global-merge-ignore-single-use=false`; no se movieron caps, pisos,
+  reservas ni umbrales.
+- **RAM / `.data` / `.bss` / POOL / LOWBUF / NOINIT / RAMTEXT / stacks**: `.data+.bss`
+  86 916 B de 98 304 (11 388 libres, +164 B respecto a v3.7.5 por el relleno de los grupos
+  que fusiona el compilador; sigue muy por encima de la reserva de 4 096). POOL 315 200/327 680
+  y LOWBUF 26 332/32 768 sin cambio; NOINIT 11 840/15 696; RAMTEXT 3 900/4 976 con reach
+  **11 144 B** (+752); stacks 14 080/7 936/7 180 B.
+- **Seis pistas**: enlaza con `app.ld` original y **6 522 B libres de XIP** (sobre ideal 4 096
+  por +2 426), RAM `.data+.bss` 91 740/98 304 (6 564 libres), LOWBUF 29 524/32 768 (3 244
+  libres), reach 10 932 B; todos los módulos bajo su cap (`storage + ota` +10 B, `ui +210`,
+  `fx +slicer +228`). Se explica en §1.4; `NVOICE`, `ENG_ARENA_BYTES` y `SLOT_ARENA_BYTES`
+  no se tocaron. Sigue experimental hasta Fase 4 y la medición física.
+- `tests/xip_snapshot.json` se rebasó desde el ELF AC791N de `806ca906` (run `53184719790`)
+  con `tools/xip_audit.py --save` sin `--accept-below-ideal`: 6 734 B libres, por encima del
+  ideal 4 096. Refleja `.text` 574 684, `.data` 884 y `.bss` 86 020.
 
 ## 5. Mini mejora UI (GLO > MONITOR)
 
@@ -224,20 +247,23 @@ MONITOR y a las pantallas DRUM-X, como en la release anterior.
 | `tests/drumx_multitrack_test.c` NPART=5 y 6 tras los cambios de voz | HOST | **all passed**; WAV locales byte a byte iguales a antes |
 | `tests/poly_parts_test.c` / `tests/poly_test.c` | HOST | **all passed** / **all checks ok** |
 | `tests/six_parts_size.c` NPART=3/4/5/6 | HOST | sumas y pendientes de §1.2 |
-| `target build` 5 partes `53167013381` | CI + ELF AC791N + WASM | **verde**; imagen 580 492 B, XIP libre 3 814 B; caps/márgenes verdes |
-| `target build` 6 partes `53167015961` | CI + ELF AC791N | fallo esperado de enlace: `XIP overflowed by 950 bytes` |
-| `target build` 5 partes `53165969545` (intento previo) | CI + ELF AC791N | rojo solo por `graph (the pages)` 120 070/120 064; corregido y re-medido |
-| `xip_audit.py --save tests/xip_snapshot.json` | HOST sobre ELF AC791N | snapshot guardado; 3 814 B libres (282 bajo ideal, declarado) |
+| `tools/build.py` + `budget.py --gate` 5 y 6 pistas, variante `ignsingle` `53184719790` | CI + ELF AC791N | **verde**; 5: imagen 577 572, libre 6 734, fx 26 650 (+230), todos los caps ok; 6: imagen 577 784, libre 6 522, fx 26 652 (+228), todos los caps ok, reach 10 932 B |
+| `tools/build.py` + `budget.py --gate` variantes `nogm`/`off*`/`grpuse` `53184719790` | CI + ELF AC791N | `nogm` p5/p6 578 316/578 496 libre pero `fx + slicer` 27 088 **FAIL −208**; `off255/1024/4096` no mejoran 5 y rompen reach en 6; `grpuse` rompe reach; descartadas |
+| `target build` 5 partes `53167013381` (medición previa) | CI + ELF AC791N + WASM | verde histórico; imagen 580 492, libre 3 814; superado por la variante final |
+| `target build` 6 partes `53167015961` (medición previa) | CI + ELF AC791N | fallo histórico de enlace: `XIP overflowed by 950 bytes`; resuelto en `806ca906` |
+| `xip_audit.py --save tests/xip_snapshot.json` | HOST sobre ELF AC791N | snapshot guardado; 6 734 B libres (> ideal 4 096), sin deuda declarada |
+| `tools/target_budget.py` sobre `.dis` final 5 y 6 pistas | CI + ELF AC791N | se ejecuta en la verificación final del commit de cierre |
 | `host tests` / ASan / UBSan / emulador / WASM / release package | CI | se verifican en el push de `main` de v3.7.6 (mismo commit de la release) |
 | FM-1 física | — | **[NO MEDIDO]**: no se conectó, no se flasheó, bootloader/particiones intactos |
 
 ## 7. Riesgos y pendientes
 
-- **XIP**: 3 814 B libres; `graph (the pages)` queda exactamente en su cap y `ui (the rest)` a
-  12 B. Cualquier cambio de UI futuro necesita recuperar bytes antes. No se mejoró el margen de
-  Fase 1 (4 042 B) y se justifica arriba.
-- **Seis pistas**: sigue en cuarentena con 950 B de sobrepaso y 3 254 B de falta para el piso;
-  no se promete soporte hasta Fase 4 y la medición física.
+- **XIP**: 6 734 B libres (5 pistas) y 6 522 B (6 pistas), ambas por encima del ideal 4 096.
+  Los módulos más ajustados son `ui (the rest)` +206 B en 5 pistas y `storage + ota` +10 B en
+  6 pistas: cualquier cambio futuro de UI o de storage/OTA debe recuperar bytes antes. No se
+  movieron caps, pisos ni reservas.
+- **Seis pistas**: enlaza y pasa todos los gates de recursos en CI; sigue experimental hasta
+  Fase 4 y la medición en FM-1 física. El firmware distribuido sigue con `NPART=5`.
 - **Físico**: **[NO MEDIDO]**; no hay evidencia de hardware en esta fase.
 - **Audio**: sin cambios de DSP; los goldens de 25 WAV DRUM-X, multipista y P0 son la red de
   seguridad. Las cifras de tiempo HOST tienen ruido y no sustituyen una medición AC791N.
