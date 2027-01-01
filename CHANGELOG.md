@@ -1,3 +1,7 @@
+## v3.7.4 — FASE 1/4: liberacion profunda de recursos y preparacion multipista. XIP libre 3910 -> 4042 B (+132 B, imagen 580396 -> 580264), reach 8320 -> 8456 B (+136 B), sin mover caps, pisos ni umbrales. rowb_init fuera de linea, slot_arena_at directo noinline, MONITOR con voces activas/libres/pico y contadores en un lazo, voice_stats en un barrido de vpool; sexta pista medida con XIP overflowed by 686 bytes (antes 886) y sigue en cuarentena. Informe en docs/PHASE_01_RESOURCE_MARGIN.md.
+
+FASE 1/4: liberacion profunda de recursos y preparacion multipista. XIP libre 3910 -> 4042 B (+132 B, imagen 580396 -> 580264), reach 8320 -> 8456 B (+136 B), sin mover caps, pisos ni umbrales. rowb_init fuera de linea, slot_arena_at directo noinline, MONITOR con voces activas/libres/pico y contadores en un lazo, voice_stats en un barrido de vpool; sexta pista medida con XIP overflowed by 686 bytes (antes 886) y sigue en cuarentena. Informe en docs/PHASE_01_RESOURCE_MARGIN.md.
+
 ## v3.7.3 — FASE 5/16 pendiente y FASE 6/16 segunda ronda XIP, optimizacion global y PRESETS (validacion fisica NO MEDIDA):
 
 - Fase 6/16: `char_desc()` compartido en `params.c` (`core + unattributed` 47 356 -> 47 318, -38 B); una lectura de `beat_samples()` en `midi_clock_pulse` (con resto `q - d*24` sin `% 24`), `perf_len`, `events_block` y `dx_mot_block` (`graph + sequencer` 71 336 -> 71 314, -22 B; `fx + slicer` 26 848 -> 26 844, -4 B).
