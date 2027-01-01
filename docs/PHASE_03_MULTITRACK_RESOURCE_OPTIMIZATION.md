@@ -252,7 +252,7 @@ MONITOR y a las pantallas DRUM-X, como en la release anterior.
 | `target build` 5 partes `53167013381` (medición previa) | CI + ELF AC791N + WASM | verde histórico; imagen 580 492, libre 3 814; superado por la variante final |
 | `target build` 6 partes `53167015961` (medición previa) | CI + ELF AC791N | fallo histórico de enlace: `XIP overflowed by 950 bytes`; resuelto en `806ca906` |
 | `xip_audit.py --save tests/xip_snapshot.json` | HOST sobre ELF AC791N | snapshot guardado; 6 734 B libres (> ideal 4 096), sin deuda declarada |
-| `tools/target_budget.py` sobre `.dis` final 5 y 6 pistas | CI + ELF AC791N | se ejecuta en la verificación final del commit de cierre |
+| verificación final `build.sh` + `budget.py --gate` + `target_budget.py` + `image_layout` + `stack_scan` 5 y 6 pistas, run `53187457011` (`9fa8bee5`) | CI + ELF AC791N | **todo rc=0**; 5: 577 572 / 6 734 libres, `xip_gate` rc=0 (0 B de crecimiento); 6: 577 784 / 6 522 libres; `BLOCK_PATH` 8243/8247 ≤ 8305, `DRUM_PATH` 1099 ≤ 1001 con +10 % en el límite, `FM6_PATH` 428 ≤ 400 con +7 %; layout y stack scan ok |
 | `host tests` / ASan / UBSan / emulador / WASM / release package | CI | se verifican en el push de `main` de v3.7.6 (mismo commit de la release) |
 | FM-1 física | — | **[NO MEDIDO]**: no se conectó, no se flasheó, bootloader/particiones intactos |
 
