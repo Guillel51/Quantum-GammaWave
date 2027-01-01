@@ -73,7 +73,7 @@ static int ldr_chip_key(uint32_t *key)
         ota_jl_enc(e, 32);
         if (ota_crc16(e + 2, 30, 0) != ota_rd16(e))
             return -2;
-        if (!ota_memeq(e + 16, (const uint8_t *)"isd_config.ini", 15)) {
+        if (memcmp(e + 16, "isd_config.ini", 15)) {
             if (ota_rd16(e + 14))
                 return -3;                               /* last entry, not found */
             continue;
@@ -185,7 +185,7 @@ static int ldr_session(void)
         }
         if (ldr_fread(s, cur, 0x1000u))
             return -8;
-        if (!ota_memeq(sec, cur, 0x1000u)) {
+        if (memcmp(sec, cur, 0x1000u)) {
             uint32_t tries;
             for (tries = 0; tries < 2u; tries++) {
                 if (ldr_erase(s))
@@ -195,7 +195,7 @@ static int ldr_session(void)
                         return -10;
                 if (ldr_fread(s, cur, 0x1000u))
                     return -8;
-                if (ota_memeq(sec, cur, 0x1000u))
+                if (!memcmp(sec, cur, 0x1000u))
                     break;
             }
             if (tries == 2u)
@@ -207,7 +207,7 @@ static int ldr_session(void)
     /* 4. finish: only the exact host acknowledgement commits the update. A reply with
      * any other bytes is not a confirmation: keep the record so the loader can resume. */
     for (i = 0; i < 4u; i++)
-        if (!ota_read(0xF0000000u, sec, 8) && ota_memeq(sec, (const uint8_t *)"success", 8))
+        if (!ota_read(0xF0000000u, sec, 8) && !memcmp(sec, "success", 8))
             break;
     if (i == 4u)
         return -14;                                 /* missing or wrong final ACK: no commit */
