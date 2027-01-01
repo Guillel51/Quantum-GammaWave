@@ -2851,22 +2851,14 @@ static __attribute__((noinline)) void graph_colony(const track_t *t, int32_t sel
 
             cv_shadow(px, py, pw, ph, 4, is_sel ? T_ACCENT : muted ? T_DIM : e > 12 ? bg_col(140 + e / 2) : T_THEME);
             gw_oct_panel(px, py, pw, ph, 4, fill, brd, is_sel || e > 16, is_sel ? T_ACCENT : T_THEME);
-            if (is_sel)                                 /* marca clara de la lane editada, en el hueco de fila */
+            if (is_sel)                                 /* marca clara de la lane editada */
                 cv_rect(px + 8, py - 2, pw - 16, 2, T_ACCENT);
             cv_text_on(px + 5, py + 2, &AF_S, drum_lane_txt(t, l, 1),
                        is_sel ? T_ACCENT : muted ? T_DIM : T_TEXT, fill);
             if (!muted && e > 8)
                 cv_rect(px + pw - 9, py + 5, 4, 4, bg_col(180 + (e >> 2)));
-            if (!sound_page || is_sel) {
+            if (!sound_page || is_sel)                   /* en SOUND solo la lane editada dibuja su onda */
                 gw_drum_wave(t, l, px + 6, py + 23, pw - 12, muted ? T_DIM : e > 8 ? bg_col(160 + e / 3) : T_THEME);
-                if (is_sel && !muted && e > 8)           /* pulso de golpe: una línea que sigue el ataque */
-                    cv_rect(px + 7, py + 18, (pw - 14) * (e > 255 ? 255 : e) / 255, 2, bg_col(200 + (e >> 3)));
-            } else {
-                int32_t aw = muted ? 0 : (pw - 14) * (e > 255 ? 255 : e) / 255;
-                cv_rect(px + 7, py + 22, pw - 14, 1, T_LINE);   /* línea de fondo, sin osciloscopio */
-                if (aw > 0)
-                    cv_rect(px + 7, py + 21, aw, 3, bg_col(140 + e / 2));
-            }
             gw_segbar(px + 5, py + ph - 8, pw - 10, 5, 6, muted ? 0 : (e > 256 ? 256 : e), 72, 0);
         }
     }
