@@ -1,0 +1,43 @@
+name: measure p6 map
+on:
+  push:
+    branches: [ "measure/p6map" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/../AC79_SDK
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r tools/requirements.txt
+      - uses: ./.github/actions/jieli-toolchain
+        with:
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+      - name: generate headers
+        run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - name: build six with enlarged slot (measurement only)
+        run: |
+          set +e
+          FELUCCA_NPART=6 python3 tools/build.py > build/p6build.log 2>&1
+          rc=$?
+          echo rc=$rc
+          tail -30 build/p6build.log
+          ls -l build/felucca.elf build/felucca.map build/felucca.dis build/felucca.syms 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p6map
+          path: |
+            build/felucca.elf
+            build/felucca.map
+            build/felucca.dis
+            build/felucca.syms
+            build/p6build.log
+          if-no-files-found: warn
