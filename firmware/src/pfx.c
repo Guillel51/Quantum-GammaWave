@@ -197,6 +197,10 @@ static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
         x = b ? pfx_dvn * 256u / b : 0u;
         pfx_vib = (int16_t)(((hl & PF_BIT(PF_VIB)) ? (sine_i(pfx_vph << 16) * 8) >> 15 : 0) - (int32_t)((384u * x * x) >> 16));
     }
+    /* (FASE 3/4, 2027-01-01) ONE COPY OF THE TRACK BODY: the loop is not unrolled. At 6 parts the unrolled
+     * form was 76 B larger and put `fx + slicer` 208 B over its XIP cap with global merge off; the loop runs
+     * only while an effect is held or latched (the early return above), and the body is the same. */
+    #pragma clang loop unroll(disable)
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         int drum = t->engine == ENGI_DRUM;

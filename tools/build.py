@@ -69,7 +69,18 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # twin of equal bytes, and pi32v2 already defaults to no frame pointer and no canary). They came out of
 # CFLAGS in v3.4.24, so the list holds only levers with a number behind them. Do not put them back without
 # one: the bytes are already spent elsewhere.
-CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0", "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+# (FASE 3/4, 2027-01-01) GLOBAL MERGE OFF: MEASURED ON BOTH PROFILES.
+# LLVM's GlobalMerge pass packs static globals into .L_MergedGlobals and reaches them as base + offset. On pi32v2
+# the base/offset choice changes with NPART, and the 6-part image re-grouped `ann` with `song`, pushing song.sel
+# past 255 (the offset the load can carry): every access grew to a separate r0 = 300; b[r10+r0]. That was
+# +2 884 B of .text (and +950 B over the XIP region in the raw link). With the pass off, the same source links
+# smaller in BOTH profiles: 6 parts image 583 380 -> 578 496 B (5 810 B free in the slot, over the 4 096 ideal),
+# 5 parts image 580 492 -> 578 316 B (5 990 B free, was 3 814 B); RAM .bss still grows only with the part arrays.
+# The output bytes do not change; the build flag is a code-size lever, measured, like the three above.
+CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0",
+          "-mllvm", "-enable-global-merge=false",
+          "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables",
+          "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
