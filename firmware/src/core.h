@@ -1147,7 +1147,7 @@ extern slot_arena_t slot_arena[VPOOLN];         /* the active engine's state, pe
  * eng_noise.c's nz_slot were the same modulo and add five times over; as a macro each call site paid them inline
  * (`add_render` +50 B, `wheel_render` +44 B against the version that called it). One definition in voice.c, beside
  * the array it walks: a call is four bytes, the modulo is written once. */
-void *slot_arena_at(uint32_t vi);
+void *slot_arena_at(uint32_t vi) __attribute__((noinline));
 extern uint8_t slot_eng[VPOOLN];                /* its engine tag; 0 (ANALOG) means no arena engine has taken
                                                  * it -- ANALOG keeps no per-slot state, so the zeroed .bss is
                                                  * already a valid "untaken" tag and voices_boot, which never

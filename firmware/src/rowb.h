@@ -23,7 +23,7 @@ typedef struct {
     uint32_t n, cap;
 } rowb_t;
 
-static inline void rowb_init(rowb_t *r, char *b, uint32_t cap)
+static __attribute__((noinline)) void rowb_init(rowb_t *r, char *b, uint32_t cap)
 {
     r->b = b;
     r->n = 0;

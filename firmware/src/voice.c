@@ -32,7 +32,7 @@ static inline int32_t mulq12_wide(int32_t a, int32_t b)
 uint8_t slot_eng[VPOOLN];
 /* (3.3.39) the slot's address, written once for WHEEL, ADDITIVE and NOISE (core.h): as a macro the modulo and the
  * add were emitted at every call site, inside `add_render` and `wheel_render`. One call is four bytes. */
-void *slot_arena_at(uint32_t vi)
+__attribute__((noinline)) void *slot_arena_at(uint32_t vi)
 {
     /* Every caller passes VSLOT() of a voice in vpool: 0 .. VPOOLN-1. The old modulo by 17
      * emitted a divide here; the index is already in range by construction. */
@@ -773,17 +773,6 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
  * sample on its next frame, so a chord that rose and fell between two frames read as if it never happened, and a
  * voice taken for the budget read as a voice that simply stopped. The peak and the kills are counted where the
  * voices start and end (the allocator), and the UI reads them; sounding / release / fading are read on demand. */
-static void voice_peak_now(void)                        /* O(1): the count is kept, not scanned.
-                                                          * (FASE 3) The count includes the voices in
-                                                          * their ~6 ms fade, and those are already replaced:
-                                                          * reporting them made the peak read 17 on a budget
-                                                          * of 12. The peak is what sounded, so it is taken
-                                                          * in voice_stats (sounding + release) once a frame;
-                                                          * a burst shorter than a frame is not polyphony the
-                                                          * player heard. */
-{
-    (void)voice_live;
-}
 /* what the MONITOR prints: sounding (a key or the sequencer holds it), release (let go, still ringing), fading
  * (given up by the allocator or the overload guard: the ~6 ms fade), the peak since the last reset, and the
  * voices the allocator has taken since power-on. Every figure has a writer; N/A is never printed here. */
@@ -1054,19 +1043,12 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             }
         }
     } else {
-        if (t->rr >= np)
-            t->rr = 0;                                  /* a window or cap that shrank since the last note */
         for (i = 0; i < np && best == np; i++) {
-            uint32_t k = t->rr + i;                     /* rr and i are each below np: one subtract is % np */
-            if (k >= np)
-                k -= np;
+            uint32_t k = (t->rr + i) % np;
             if (!V(t, k).active)
                 best = k;
         }
-        {
-            uint32_t nr = (best == np ? t->rr : best) + 1u;
-            t->rr = (uint8_t)(nr >= np ? nr - np : nr);
-        }
+        t->rr = (uint8_t)((best == np ? t->rr : best) + 1u) % np;
     }
     if (best < np)
         return &V(t, best);
@@ -1466,7 +1448,6 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         t->mono_note = 0;
         v->fine = 0;
         voice_start(t, v, note, vel, t->p[P_GLIDE] != 0 && !ENGINES[t->engine]->oneshot);
-        voice_peak_now();                               /* (FASE 2) the peak, kept where the voices start */
         return;
     }
     {
@@ -1482,7 +1463,6 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
             mono_play(t, want, vel, 1, t->p[P_GLIDE] != 0 || t->slide_glide);
         else                                            /* LEGATO / UNISON: glide only between held notes */
             mono_play(t, want, vel, !sounding, sounding && (t->p[P_GLIDE] != 0 || t->slide_glide));
-        voice_peak_now();                               /* (FASE 2) UNISON is a peak too */
     }
 }
 

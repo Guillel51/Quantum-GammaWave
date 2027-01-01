@@ -752,7 +752,7 @@ static uint32_t fx_ratio_q15(uint32_t n, uint32_t d)
     if (!d)
         return 0;
     q = n / d;
-    rem = n % d;
+    rem = n - q * d;                             /* the same remainder without a second divide */
     return (q << 15) + ((rem << 15) / d);
 }
 
