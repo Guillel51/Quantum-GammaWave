@@ -687,25 +687,19 @@ static int proj_import(project_t *q, const void *b, int n)
 }
 static int proj_import_any(project_t *q, const void *b, int n)
 {
-    uint32_t m0 = 0, m1 = 0;
-    if (n >= 4)
-        memcpy(&m0, b, 4);
-    if (n >= 8)
-        memcpy(&m1, (const uint8_t *)b + 4, 4);
-    if (n == PROJ_STORE_SIZE && m0 == PROJ_MAGIC)
-        return proj_unpack_c(q, b);                     /* (JIANT 0.6: six tracks, packed) */
-    if (n == PROJ_STORE_SIZE && m0 == PROJ_MAGIC_VB)
-        return proj_unpack(q, b, PROJ_STORE_SIZE);
-    if (n == PROJ_STORE_SIZE && m1 >= 8u && m1 < PROJ_STORE_SIZE)
-        n = (int)m1;                                    /* a retained slot holding an older, shorter record: its own size
-                                                         * (every format checks its magic and hash) */
-    if (n == (int)PROJ_STORE_VA && m0 == PROJ_MAGIC_VA)
+    const uint32_t *w = b;
+    if (n == PROJ_STORE_SIZE) {
+        if (w[0] == PROJ_MAGIC) return proj_unpack_c(q, b);                 /* (JIANT 0.6: six tracks, packed) */
+        if (w[0] == PROJ_MAGIC_VB) return proj_unpack(q, b, PROJ_STORE_SIZE);
+        if (w[1] >= 8u && w[1] < PROJ_STORE_SIZE) n = (int)w[1];  /* older shorter slot: its own size/hash check */
+    }
+    if (n == (int)PROJ_STORE_VA && w[0] == PROJ_MAGIC_VA)
         return proj_unpack(q, b, PROJ_STORE_VA);      /* (JIANT 0.1: 99 parameters, no new globals) */
-    if (n == (int)PROJ_STORE_V9 && m0 == PROJ_MAGIC_V9)
+    if (n == (int)PROJ_STORE_V9 && w[0] == PROJ_MAGIC_V9)
         return proj_unpack(q, b, PROJ_STORE_V9);
-    if (n == (int)PROJ_STORE_V8 && m0 == PROJ_MAGIC_V8)
+    if (n == (int)PROJ_STORE_V8 && w[0] == PROJ_MAGIC_V8)
         return proj_unpack(q, b, PROJ_STORE_V8);
-    if (n == (int)PROJ_STORE_V7 && m0 == PROJ_MAGIC_V7)
+    if (n == (int)PROJ_STORE_V7 && w[0] == PROJ_MAGIC_V7)
         return proj_unpack(q, b, PROJ_STORE_V7);
     if (n == (int)sizeof *q && proj_ok((const project_t *)b)) {
         memcpy(q, b, sizeof *q);
@@ -1614,28 +1608,29 @@ static int project_save_as(uint32_t slot, const char *name)
         memset(p->name, 0, sizeof p->name);
         memcpy(p->name, name, str_len(name) < PROJ_NAME_LEN ? str_len(name) : PROJ_NAME_LEN);
     }
+    /* (P0 2027-01-01) ONE TAIL FOR THE FLASH AND RAM SAVE; flash_ok gates the write and the dirty bit, so a RAM
+     * save keeps the slot marked dirty. The common slot index is computed once. */
+    uint32_t s = slot & 3u;
     proj_wire_gen++;
     if (!proj_pack(&proj_wire, p)) { ui_message(proj_full ? "SECTION FULL" : "SAVE FORMAT ERROR"); return 2; }
 
 #if FELUCCA_FLASH
+    if (flash_ok && st_save(proj_obj(slot), &proj_wire, sizeof proj_wire)) {
+        ui_message("SAVE ERROR");
+        return 2;
+    }
+#endif
+    memcpy(proj_slot_at(s), &proj_wire, sizeof proj_wire);
+    proj_name_get(proj_name, (const uint8_t *)p->name);
+    proj_cur = (uint8_t)s;
+    live.cur = (int8_t)s;                           /* (0.6.12: the section playing, SAVE > PROJECT shows it) */
+#if FELUCCA_FLASH
     if (flash_ok) {
-        if (st_save(proj_obj(slot), &proj_wire, sizeof proj_wire)) {
-            ui_message("SAVE ERROR");
-            return 2;
-        }
-        memcpy(proj_slot_at(slot & 3u), &proj_wire, sizeof proj_wire);
-        proj_name_get(proj_name, (const uint8_t *)p->name);
-        proj_cur = (uint8_t)(slot & 3u);
-        live.cur = (int8_t)(slot & 3u);                 /* (0.6.12: the section playing, SAVE > PROJECT shows it) */
-        live.dirty &= (uint8_t)~(1u << (slot & 3u));    /* (stored in flash now) */
+        live.dirty &= (uint8_t)~(1u << s);              /* (stored in flash now) */
         ui_message("SAVED");
         return 0;
     }
 #endif
-    memcpy(proj_slot_at(slot & 3u), &proj_wire, sizeof proj_wire);
-    proj_name_get(proj_name, (const uint8_t *)p->name);
-    proj_cur = (uint8_t)(slot & 3u);
-    live.cur = (int8_t)(slot & 3u);
     ui_message("SAVED (RAM)");
     return 0;
 }
@@ -1703,7 +1698,7 @@ static void sound_put(project_t *p, uint32_t k);
 static int project_recall_sound(uint32_t slot, uint32_t k)
 {
     project_t *p = &proj_scratch;
-    if (slot > 3u || !proj_import(p, proj_slot_at(slot), sizeof(project_store_t)) || !proj_ok(p) || !proj_engines_ok(p))
+    if (slot > 3u || !proj_import(p, proj_slot_at(slot), sizeof(project_store_t)))
         return 1;
     sound_put(p, k);
     return 0;
@@ -2114,10 +2109,14 @@ static int undo_sound(uint32_t k)
 
 static void project_load(uint32_t slot)
 {
+    int ok = proj_import(&proj_scratch, proj_slot_at(slot & 3u), sizeof(project_store_t));
 #if FELUCCA_FLASH
-    if (flash_ok && !proj_import(&proj_scratch, proj_slot_at(slot & 3u), sizeof(project_store_t))) proj_fetch(slot);
+    if (!ok && flash_ok) {
+        proj_fetch(slot);
+        ok = proj_import(&proj_scratch, proj_slot_at(slot & 3u), sizeof(project_store_t));
+    }
 #endif
-    if (!proj_import(&proj_scratch, proj_slot_at(slot & 3u), sizeof(project_store_t))) { ui_message("EMPTY SLOT"); return; }
+    if (!ok) { ui_message("EMPTY SLOT"); return; }
     proj_bound(&proj_scratch);                          /* a retained RAM slot of an older format: as from flash */
     if (!project_restore_runtime(&proj_scratch)) {
         proj_cur = (uint8_t)(slot & 3u);

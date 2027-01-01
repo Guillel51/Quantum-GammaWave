@@ -255,14 +255,6 @@ static int ota_read(uint32_t addr, uint8_t *dst, uint32_t len)
     return -1;
 }
 
-static int ota_memeq(const uint8_t *a, const uint8_t *b, uint32_t n)
-{
-    while (n--)
-        if (*a++ != *b++)
-            return 0;
-    return 1;
-}
-
 /* JLFS head "LOADER.BIN" in front of the staged loader (vm_update_defrag), written last */
 static int ota_stage_head(uint32_t len)
 {
@@ -366,7 +358,7 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
         return -7;
     official = ota_rd16(OTA_B) == OTA_LDR_HCRC && ota_rd16(OTA_B + 2) == OTA_LDR_DCRC && len == OTA_LDR_LEN;
     for (i = 0x48, own = 0; i + 16u <= 0x48u + 64u && !own; i++)    /* first LZ4 literals: crt0_ldr.S */
-        own = ota_memeq(OTA_B + i, (const uint8_t *)"FELUCCA-LOADER-1", 16) && ota_rd32(OTA_B + 0x20 + 4) <= 0x14000u;
+        own = !memcmp(OTA_B + i, "FELUCCA-LOADER-1", 16) && ota_rd32(OTA_B + 0x20 + 4) <= 0x14000u;
     if (!official && !own)
         return -7;
     if (official) {                    /* the official loader writes the head: it must equal ours */
@@ -374,7 +366,7 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
         for (i = 0; i < 0x4000u; i += 512u) {
             if (ota_read(fl_off + i, OTA_B, 512) || ota_fread(i, OTA_MINE, 512))
                 return -4;
-            if (!ota_memeq(OTA_B, OTA_MINE, 512))
+            if (memcmp(OTA_B, OTA_MINE, 512))
                 return -5;
         }
     }
@@ -412,7 +404,7 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
     /* 6. the host confirms: nothing is committed without it */
     ota_show(4, 0);
     for (i = 0; i < 4u; i++)
-        if (!ota_read(0xE0000000u, OTA_B, 8) && ota_memeq(OTA_B, (const uint8_t *)"success", 8))
+        if (!ota_read(0xE0000000u, OTA_B, 8) && !memcmp(OTA_B, "success", 8))
             return 0;
     return -13;
 }
@@ -461,7 +453,7 @@ static int ota_session(void)
                                                      * cycle leaves a broken loader behind) */
 #endif
     if (!FELUCCA_OTA_RAMONLY && (ota_prog(OTA_RES, parm, sizeof parm) || ota_fread(OTA_RES, back, sizeof back) ||
-        !ota_memeq(back, parm, sizeof parm))) {
+        memcmp(back, parm, sizeof parm))) {
         ota_unstage();
         ota_show(9, -14);
         return -14;
@@ -551,7 +543,7 @@ static int ota_cap_ok(uint32_t cap)
     uint8_t a[16], b[16];
     if (ota_rawread(cap - 16u, a, sizeof a) || ota_rawread(cap - 16u, b, sizeof b))
         return 0;
-    if (!ota_memeq(a, b, sizeof a))
+    if (memcmp(a, b, sizeof a))
         return 0;
     return ota_rawread(cap, b, sizeof b) != 0;
 }
