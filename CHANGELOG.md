@@ -1,3 +1,13 @@
+## v3.7.2 — P0 FASE 4/5, estabilidad integral, memoria, audio y UI (fase 5/5 fisica NO MEDIDA):
+
+P0 FASE 4/5, estabilidad integral, memoria, audio y UI (fase 5/5 fisica NO MEDIDA):
+
+- Presupuesto de voces: `trk_all_off()` ya no devuelve a release las voces en fade (`stage 4`); el stress con 12 voces y cambios de preset deja de saltar a 15. `voice_live` se mantiene cuando `lofi_amp`/`drum_amp` terminan una voz.
+- Overflows reales corregidos: preview WTABLE HOLD (`wt_chr_samp`) usa la misma division exacta que el render; el ancho M/S de `master_out()` usa `mw_mul15()` sin salir de `int32_t`.
+- MIXER: nueva fila con carga real de voces (`VOICES n/12`) y `LIM` desde `fx_lim_env() > FX_LIM_T` (18000), con redraw por `hv_view_sig` sin `ui.force`.
+- Tests nuevos: `mix_feedback_test` (pixeles y firma) y `p0_stability_matrix_test` (golden 384 bloques hash 246aaa43de1494eb; 12000 bloques, 16852 note-ons, max 12 voces, pico 20474, RMS 6792, DC -2, 0 clips, limitador 11939 bloques; DRUM-X aislado) en suite normal y ASan/UBSan.
+- Documentos: `docs/P0_FULL_STABILITY_STRESS.md` y `docs/P0_FINAL_PHYSICAL_VALIDATION.md`. La validacion fisica A-E, DMA/ISR reales, watchdog y underruns en la FM-1 quedan NO MEDIDOS: no hay unidad conectada ni autorizacion de flasheo; no se flasheo ninguna FM-1.
+
 ## v3.7.1 — release notes
 
 P0 FASE 3/5, parche de diagnostico y contexto (sin afirmar causa fisica resuelta):
