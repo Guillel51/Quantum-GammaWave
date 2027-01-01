@@ -371,8 +371,8 @@ def build_app():
     ld = OUT / "gen" / "app_boot.ld" if os.environ.get("FELUCCA_BOOT_LZ4") == "1" else FW / "app.ld"
     if not ld.exists():
         raise SystemExit(f"build: {ld} is missing (tools/bootpack.py --ld firmware/app.ld {ld})")
-    tc("pi32v2/bin/ld", "-T", ld, "--gc-sections", "--sort-section=alignment", "-Map", OUT / "felucca.map",
-       OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "felucca.o", "-o", elf)
+    tc("pi32v2/bin/ld", "-T", ld, "--gc-sections", *os.environ.get("FELUCCA_LD_SORT", "--sort-section=alignment").split(),
+       "-Map", OUT / "felucca.map", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "felucca.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin", "bootblob.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".boot_blob", elf, OUT / "bootblob.bin"),

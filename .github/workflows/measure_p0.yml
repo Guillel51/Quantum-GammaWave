@@ -24,17 +24,13 @@ jobs:
         run: |
           python3 -c "import sys; sys.path.insert(0,'tools'); import build; build.generate()" >/dev/null
           mkdir -p build/p0var
-          variants=("base::" "off64::-mllvm -global-merge-max-offset=64" "off128::-mllvm -global-merge-max-offset=128" "off255::-mllvm -global-merge-max-offset=255" "def::")
+          variants=("align::--sort-section=alignment" "none::" "name::--sort-section=name")
           for np in 5 6; do
             for item in "${variants[@]}"; do
-              name="${item%%::*}"; flags="${item#*::}"
+              name="${item%%::*}"; sortflag="${item#*::}"
               rm -rf "build/p0var/p${np}_${name}" && mkdir -p "build/p0var/p${np}_${name}"
               set +e
-              if [ "$name" = "def" ]; then
-                FELUCCA_NPART=$np FELUCCA_GM_FLAGS="" FELUCCA_EXTRA_CFLAGS="$flags" python3 tools/build.py > "build/p0var/p${np}_${name}/build.log" 2>&1
-              else
-                FELUCCA_NPART=$np FELUCCA_EXTRA_CFLAGS="$flags" python3 tools/build.py > "build/p0var/p${np}_${name}/build.log" 2>&1
-              fi
+              FELUCCA_NPART=$np FELUCCA_LD_SORT="$sortflag" python3 tools/build.py > "build/p0var/p${np}_${name}/build.log" 2>&1
               rc=$?
               set -e
               echo "=== p$np $name rc=$rc"

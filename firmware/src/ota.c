@@ -228,11 +228,16 @@ static int ota_read(uint32_t addr, uint8_t *dst, uint32_t len)
         uint32_t last = ota_now_ms(), stalled = 0u;
         if (ota_send_msg(0x30, q, 8))
             return -1;
-        for (t = last; ota_now_ms() - t < 5000u;) {
+        t = last;
+        for (;;) {
+            uint32_t now;
             ota_idle();
             d = ota_take();
-            if (ota_now_ms() != last) {
-                last = ota_now_ms();
+            now = ota_now_ms();
+            if (now - t >= 5000u)
+                break;
+            if (now != last) {
+                last = now;
                 stalled = 0u;
             } else if (++stalled >= OTA_RX_STALL_SPINS) {
                 break;                              /* clock frozen and no reply: do not spin for ever */
