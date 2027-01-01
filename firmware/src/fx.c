@@ -2678,7 +2678,9 @@ static __attribute__((noinline)) void dx_mot_block(uint32_t n)
         len = 64u;
     pos = song.playing ? ms_clock : dx_mot_free;
     cyc = pos / len;
-    ph = (uint32_t)(((uint64_t)(pos % len) << 32) / len);
+    {   uint32_t rem = pos - cyc * len;                  /* (FASE 6) one divide, no modulo */
+        ph = (uint32_t)(((uint64_t)rem << 32) / len);
+    }
     switch (dx_mot[XM_SHPE]) {
     case 1: w = ph < 0x80000000u ? (int32_t)(ph >> 15) - 32768 : 98303 - (int32_t)(ph >> 15); break;   /* TRI */
     case 2: w = (int32_t)(ph >> 16) - 32768; break;                                                   /* SAW */
