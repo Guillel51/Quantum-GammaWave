@@ -104,8 +104,10 @@ static int ota_frame_get(const uint8_t **p, uint32_t *n)
     return 1;
 }
 static void ota_frame_done(void) { rx_full = 0; }
+static uint32_t idle_calls;
+static int freeze_idle;                            /* (P0) the clock stopped while waiting */
 static uint32_t ota_now_ms(void) { return now_ms; }
-static void ota_idle(void) { now_ms += 1; }
+static void ota_idle(void) { idle_calls++; if (!freeze_idle) now_ms += 1; }
 static int ota_erase(uint32_t off)
 {
     if (off < 0xE0000u || off >= 0xE5000u || (off & 0xFFFu)) { bad_erase++; return -8; }
@@ -333,6 +335,21 @@ int main(int argc, char **argv)
         bad += check("0x13 without a session refused", qry_read(0, 16, 0x1234u, &qry_len) == 4);
         bad += check("identification and reads write nothing",
                      bad_erase == 0 && !committed && nor[0xE0000] == 0xFF && nor[0xE4F00] == 0xFF);
+    }
+
+    {   /* (P0 2027-01-01) host reply wait with TIMER5 frozen: the time deadline cannot move, the spin bound exits */
+        uint8_t tmp[8];
+        reset_dev();
+        mute_after = 0;
+        ota_deadline = 0;
+        now_ms = 700u;
+        freeze_idle = 1;
+        idle_calls = 0;
+        bad += check("0x30 read with a frozen clock exits by the spin bound, no hang",
+                     ota_read(0x400, tmp, 8) == -1 && now_ms == 700u && idle_calls > 0u &&
+                     idle_calls < 4u * OTA_RX_STALL_SPINS);
+        freeze_idle = 0;
+        reset_dev();
     }
 
     printf("%s\n", bad ? "OTA TEST FAILED" : "ota test passed");

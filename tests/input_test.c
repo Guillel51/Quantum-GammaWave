@@ -35,7 +35,8 @@ static uint32_t host_now;                          /* TIMER4 ticks (24 MHz) */
 #include "../firmware/hal/fm1_gpio.h"
 static volatile uint32_t host_reg[16][64];        /* the GPIO registers, as memory (the LED test below) */
 static uint32_t host_step = 2400u;                /* TIMER4 ticks per read of the clock (the LED test: finer) */
-static uint32_t host_ticks(void) { return host_now += host_step; }
+static uint32_t host_reads;                        /* fm1_ticks() calls: the frozen-TIMER4 bound test */
+static uint32_t host_ticks(void) { host_reads++; return host_now += host_step; }
 /* every write of the LED lines (fm1__led_lines), with the time it happened */
 #define LED_NW 8
 static uint32_t led_w[LED_NW], led_wt[LED_NW], led_nw, led_now, latch_lit, latches;
@@ -1008,6 +1009,27 @@ int main(void)
             memset(fm1_led_breath, 0, sizeof fm1_led_breath);
             printf("LEDs: host %.1f ns per tick without dim LEDs, %.1f ns with, %.1f ns with a breath too\n", ns[0], ns[1],
                    ns[2]);
+        }
+        {   /* (P0 2027-01-01) TIMER4 frozen in the dim-pulse wait: fm1_input_tick must return by its own spin bound.
+             * Before the fix `while (k == 16u && d < T)` never left when fm1_ticks() did not move (the physical v3.7.3
+             * capture: TIMER5 stuck in t5_key_scan with the loop stopped at 990622 ms). */
+            uint32_t reads0;
+            memset(fm1_led, 0, sizeof fm1_led);
+            memset(fm1_led_dim, 0x1E, sizeof fm1_led_dim);
+            memset(fm1_led_breath, 0, sizeof fm1_led_breath);
+            fm1__dim_k = 16u;
+            fm1__dim_t = (uint16_t)FM1__DIM_T(FM1_LED_DIM_NS);
+            fm1__tick_col = 3u;
+            host_step = 0u;                            /* TIMER4 stopped: every fm1_ticks() answers the same */
+            host_now = 5000u;
+            fm1_in_stat.last = host_now;
+            reads0 = host_reads;
+            fm1_input_tick();
+            check("LED dim wait: frozen TIMER4 exits by the spin bound", host_reads - reads0 > 0u &&
+                  host_reads - reads0 < 2u * FM1_INPUT_DIM_SPINS + 64u);
+            host_step = 2400u;
+            memset(fm1_led_dim, 0, sizeof fm1_led_dim);
+            fm1__dim_k = 16u;
         }
     }
 

@@ -84,6 +84,23 @@ int main(void)
           "the second attempt after a failure does bring it back");
     CHECK(fm1_mc_revs == 2u, "and only the success counted: two recoveries in two losses");
 
+    /* 5. (P0 2027-01-01) barred by a fault beside core 1: the revive must not start it again */
+    fm1_mc_barred_host = 1;
+    fm1_mc_hold();
+    fm1_mc_lost = 2u;
+    fm1_mc_start_answer = 1;
+    for (i = 0; i < 240; i++)
+        r = fm1_mc_revive();
+    CHECK(r == 0 && fm1_mc_start_calls == 3 && fm1_mc_on == 0 && fm1_mc_lost == 2u,
+          "barred by a fault: no start, no revive, core stays held");
+    fm1_mc_barred_host = 0;
+    for (i = 0; i < 239; i++)
+        r = fm1_mc_revive();
+    CHECK(r == 0 && fm1_mc_start_calls == 3, "barred passes did not build up an attempt");
+    r = fm1_mc_revive();
+    CHECK(r == 1 && fm1_mc_start_calls == 4 && fm1_mc_on == 1 && fm1_mc_lost == 0u,
+          "when the bar clears, the normal recovery still works");
+
     printf("mc revive: %s\n", bad ? "FAILED" : "all passed");
     return bad ? 1 : 0;
 }

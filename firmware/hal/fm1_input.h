@@ -134,6 +134,9 @@
 #ifndef FM1_LED_TICK_US
 #define FM1_LED_TICK_US 100u          /* fm1_input_tick's period (TIMER5, 10 kHz): a lit LED's time a frame */
 #endif
+#ifndef FM1_INPUT_DIM_SPINS
+#define FM1_INPUT_DIM_SPINS 256u      /* (P0 2027-01-01) independent exit of the dim-pulse wait when TIMER4 stops */
+#endif
 #ifndef FM1_LED_TRACE
 #define FM1_LED_TRACE(rowmask) ((void)0)   /* input_test.c: every write of the LED lines */
 #endif
@@ -553,8 +556,17 @@ static void fm1_input_tick(void)
             fm1__sr_bits(w, 0, k);                 /* (the 595 still drives column p) */
         }
         d = fm1_ticks() - t1;
-        while (k == 16u && d < T)                 /* only a shift shorter than the pulse waits */
+        /* (P0 2027-01-01) THE DIM PULSE WAITS ON TIMER4, AND TIMER5 (THIS ISR) USED TO SPIN FOR EVER IF TIMER4
+         * STOPPED: `while (k == 16u && d < T)` reads `d = fm1_ticks() - t1` every pass with only the clock as exit.
+         * The measured physical capture of v3.7.3 (`LOOP 990622ms AUD+3 TOGETHER`, TIMER5 stuck with ALNK0 and core 0)
+         * matches that loop in `t5_key_scan` (0x0201600e..0x02016018 in its exact ELF). The count is independent of
+         * TIMER4; it is far above the 1..3 passes a live timer takes for a 3.2 us pulse (256 passes ~tens of us), so
+         * the pulse width is unchanged while TIMER4 runs and the ISR always returns when it does not. */
+        b = 0u;
+        while (k == 16u && d < T && b < FM1_INPUT_DIM_SPINS) {
             d = fm1_ticks() - t1;
+            b++;
+        }
         fm1__led_lines(0);
         fm1__dim_k = (uint8_t)(d > T ? (k ? k - 1u : 0u) : d < T && k < 16u ? k + 1u : k);
         fm1_in_stat.dim_n++;
@@ -581,8 +593,17 @@ static void fm1_input_tick(void)
         fm1_in_stat.cost_max = g;
 }
 
-/* main-loop critical section against fm1_input_tick (main loop only: it
- * re-enables interrupts unconditionally) */
+/* main-loop critical section against fm1_input_tick (main loop only). In the firmware the pair is the counted
+ * IRQ save/restore from fm1_irq.h (nested sections do not re-enable interrupts early); the host test has no IRQ
+ * header and keeps the raw pair. */
+#if defined(FM1_IRQ_TARGET)
+static inline uint32_t fm1__lock(void) { return fm1_irq_save(); }
+static inline void fm1__unlock(uint32_t v)
+{
+    (void)v;
+    fm1_irq_restore(v);
+}
+#else
 static inline uint32_t fm1__lock(void)
 {
     __asm__ volatile("cli" ::: "memory");
@@ -593,6 +614,7 @@ static inline void fm1__unlock(uint32_t v)
     (void)v;
     __asm__ volatile("csync\n\tsti" ::: "memory");
 }
+#endif
 
 /* detent steps turned since the last call, + = clockwise */
 static int32_t fm1_enc_take(uint32_t e)

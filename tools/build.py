@@ -80,9 +80,10 @@ DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 # .data+.bss 86 916 (5 parts) / 91 740 (6 parts), still far above the reserve. The output bytes do not change;
 # this is a code-layout flag with a measurement behind it, like the three above. Evidence: run 53184719790.
 CFLAGS = ["-Oz", "-mllvm", "-inline-threshold=1", "-mllvm", "-tail-dup-size=0",
-          "-mllvm", "-global-merge-ignore-single-use=false",
+          *os.environ.get("FELUCCA_GM_FLAGS", "-mllvm -global-merge-ignore-single-use=false").split(),
           "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-fno-unwind-tables",
-          "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function"]
+          "-fno-asynchronous-unwind-tables", "-Wall", "-Wno-unused-function",
+          *os.environ.get("FELUCCA_EXTRA_CFLAGS", "").split()]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)

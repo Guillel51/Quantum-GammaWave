@@ -1,0 +1,58 @@
+name: measure P0 merge variants
+on:
+  push:
+    branches: [ "measure/p0" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/../AC79_SDK
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r tools/requirements.txt
+      - uses: ./.github/actions/jieli-toolchain
+        with:
+          toolchain-sha256: ${{ vars.JIELI_TOOLCHAIN_SHA256 }}
+      - name: variants
+        run: |
+          python3 -c "import sys; sys.path.insert(0,'tools'); import build; build.generate()" >/dev/null
+          mkdir -p build/p0var
+          variants=("base::" "off64::-mllvm -global-merge-max-offset=64" "off128::-mllvm -global-merge-max-offset=128" "off255::-mllvm -global-merge-max-offset=255" "def::")
+          for np in 5 6; do
+            for item in "${variants[@]}"; do
+              name="${item%%::*}"; flags="${item#*::}"
+              rm -rf "build/p0var/p${np}_${name}" && mkdir -p "build/p0var/p${np}_${name}"
+              set +e
+              if [ "$name" = "def" ]; then
+                FELUCCA_NPART=$np FELUCCA_GM_FLAGS="" FELUCCA_EXTRA_CFLAGS="$flags" python3 tools/build.py > "build/p0var/p${np}_${name}/build.log" 2>&1
+              else
+                FELUCCA_NPART=$np FELUCCA_EXTRA_CFLAGS="$flags" python3 tools/build.py > "build/p0var/p${np}_${name}/build.log" 2>&1
+              fi
+              rc=$?
+              set -e
+              echo "=== p$np $name rc=$rc"
+              grep -E "image:|error:|Error|FAIL|ok    core|ok    fx|ok    XIP|reach" "build/p0var/p${np}_${name}/build.log" | tail -15 || true
+              if [ -f build/felucca.elf ]; then
+                cp build/felucca.elf build/felucca.syms build/felucca.map build/felucca.dis "build/p0var/p${np}_${name}/" 2>/dev/null || true
+                cp build/resources.json build/budget.json "build/p0var/p${np}_${name}/" 2>/dev/null || true
+                python3 tools/ram_holes.py --elf build/felucca.elf --json "build/p0var/p${np}_${name}/holes.json" > "build/p0var/p${np}_${name}/holes.log" 2>&1 || true
+                cat "build/p0var/p${np}_${name}/holes.log"
+                python3 tools/budget.py --gate > "build/p0var/p${np}_${name}/budget.log" 2>&1 || true
+                grep -E "core \+ unattributed|fx \+ slicer|storage \+ ota|usb \+ midi|XIP \(app|^FAIL|budget:" "build/p0var/p${np}_${name}/budget.log" | head -20 || true
+              fi
+              rm -f build/felucca.elf build/felucca.syms build/felucca.map build/felucca.dis
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p0var
+          path: build/p0var
+          if-no-files-found: warn

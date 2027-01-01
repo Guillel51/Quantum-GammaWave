@@ -205,6 +205,13 @@ static void ota_service(void)
 
 /* one read request (3 tries x 5 s); data -> dst */
 static uint32_t ota_deadline;                    /* 0 = none; else ota_now_ms() limit of the session */
+/* (P0 2027-01-01) INDEPENDENT EXIT OF THE HOST-REPLY WAIT. The 5 s deadline uses ota_now_ms() (TIMER5); if that
+ * clock stops, ota_idle() stops feeding the watchdog too, but the loop must still return instead of spinning on a
+ * frozen clock. This count resets whenever the millisecond clock advances; a pass with neither clock movement nor
+ * a valid reply is a stall, and 1 000 000 stalled passes end the try with -1 (~12 ms at 50 MHz, far below 8 s). */
+#ifndef OTA_RX_STALL_SPINS
+#define OTA_RX_STALL_SPINS 1000000u
+#endif
 
 static int ota_read(uint32_t addr, uint8_t *dst, uint32_t len)
 {
@@ -218,11 +225,18 @@ static int ota_read(uint32_t addr, uint8_t *dst, uint32_t len)
     q[6] = (uint8_t)(len >> 8);
     q[7] = 0;
     for (tries = 0; tries < 3u; tries++) {
+        uint32_t last = ota_now_ms(), stalled = 0u;
         if (ota_send_msg(0x30, q, 8))
             return -1;
-        for (t = ota_now_ms(); ota_now_ms() - t < 5000u;) {
+        for (t = last; ota_now_ms() - t < 5000u;) {
             ota_idle();
             d = ota_take();
+            if (ota_now_ms() != last) {
+                last = ota_now_ms();
+                stalled = 0u;
+            } else if (++stalled >= OTA_RX_STALL_SPINS) {
+                break;                              /* clock frozen and no reply: do not spin for ever */
+            }
             if (!d)
                 continue;
             if (d == 7u && ota_dec[2] == 0x11) {

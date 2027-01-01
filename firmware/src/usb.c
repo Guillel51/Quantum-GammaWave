@@ -900,6 +900,12 @@ static void ep1_rx(void)                                /* leaves the packet (NA
 static uint32_t ota_now_ms(void);
 static void ota_idle(void);
 
+/* (P0 2027-01-01) INDEPENDENT EXIT OF THE SYSEx RING WAIT. The 200 ms deadline reads ota_now_ms() (TIMER5); with a
+ * frozen clock the ring never drains either (USB runs from the same ISR), so the pass count ends the wait. It
+ * resets when the clock or the consumer (so_r) advances; 200 ms at 50 MHz cannot reach 1 000 000 passes. */
+#ifndef OTA_TX_STALL_SPINS
+#define OTA_TX_STALL_SPINS 1000000u
+#endif
 static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI SysEx packets */
 {
     uint32_t i = 0, t0 = ota_now_ms();
@@ -907,12 +913,20 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI S
     while (i < n) {
         uint32_t k = n - i >= 3u ? 3u : n - i, pkt;
         uint32_t cin = k == 3u && i + 3u < n ? 4u : k == 3u ? 7u : 4u + k;   /* 4 continues; 5/6/7 end */
+        uint32_t last = ota_now_ms(), last_r = so_r, stalled = 0u;
         pkt = cin | (uint32_t)p[i] << 8 | (k > 1u ? (uint32_t)p[i + 1] << 16 : 0u) |
               (k > 2u ? (uint32_t)p[i + 2] << 24 : 0u);
         while (so_w - so_r >= SXQ) {
-            if (!*(volatile uint8_t *)&usb.config || ota_now_ms() - t0 > 200u) {
+            uint32_t now = ota_now_ms();
+            if (!*(volatile uint8_t *)&usb.config || now - t0 > 200u ||
+                (now == last && so_r == last_r && ++stalled >= OTA_TX_STALL_SPINS)) {
                 sx_busy = 0;
                 return -1;
+            }
+            if (now != last || so_r != last_r) {
+                last = now;
+                last_r = so_r;
+                stalled = 0u;
             }
             ota_idle();
         }

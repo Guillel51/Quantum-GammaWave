@@ -35,9 +35,11 @@ FW = ROOT / "firmware"
 POLLS = re.compile(
     r"(T4_CNT|T5_CNT|SFC_CON|SPI0_CON|CACHE_CON|FM1_LCD_SPI_CON|_done\s*\(|_ready\b|_busy\b|\bbusy\b|ready\b|"
     r"fm1_ms\b|\busb\.|mc_box|chain_busy|song\.playing|flash_ok\b|cdc\.|_pending\b|\brunning\b|_queue\b|\bdma\b)")
+BODY_POLLS = re.compile(r"\bfm1_ticks\s*\(")
 
 BOUNDS = re.compile(
     r"(--\s*\w+|\w+\s*--|\+\+\s*_\w+|_s\s*<|\bSPINS\b|FM1_WAIT_SPINS|FM1_WAIT_TICKS|FM1_WAIT_UNTIL|"
+    r"FM1_INPUT_DIM_SPINS|OTA_RX_STALL_SPINS|OTA_TX_STALL_SPINS|"
     r"\bt0\b|\blim\b|\bTICKS\b|\btimeout\b|< *\d+u)")
 # the count forms are the ones this tree writes; see hal/fm1_wait.h and hal/fm1_flash.h
 
@@ -156,7 +158,9 @@ def audit(text, name, filekey):
             # a `for (;;)` / `while (1)` has no condition to read: what it waits on is in its body, and that is the
             # shape of the two waits this phase is about (fl_wait_ready, fm1_mc_wait)
             bare = cond.strip() in ("", "1", "1u", ";", ";;")
-            if not (POLLS.search(cond) or (bare and POLLS.search(loop))):
+            # (P0 2027-01-01) the LED dim-pulse loop waits on TIMER4 through fm1_ticks() in its BODY, not in its
+            # condition (`while (k == 16u && d < T)`); a poll anywhere in a non-counted loop is a wait too.
+            if not (POLLS.search(cond) or (bare and POLLS.search(loop)) or BODY_POLLS.search(loop)):
                 continue
             bounded = bool(BOUNDS.search(loop))
             # a declared hold covers the loop only when the loop has no way out of its own: a `break` or a `return`
@@ -183,6 +187,17 @@ def sample_checks():
     _, unb = audit(hold, "sample", "hal/fm1_sys.h")
     if unb:
         bad.append("self-check: the declared hold fm1_reset_now was reported")
+    led_bad = ("static void tick(void)\n{\n    uint32_t k = 16u, d = 0u, T = 76u, t1 = 0u, b;\n"
+               "    while (k == 16u && d < T)\n        d = fm1_ticks() - t1;\n}\n")
+    led_ok = ("static void tick(void)\n{\n    uint32_t k = 16u, d = 0u, T = 76u, t1 = 0u, b = 0u;\n"
+              "    while (k == 16u && d < T && b < FM1_INPUT_DIM_SPINS) {\n"
+              "        d = fm1_ticks() - t1;\n        b++;\n    }\n}\n")
+    _, unb = audit(led_bad, "sample", "sample.c")
+    if not unb:
+        bad.append("self-check: the unbounded LED dim-pulse wait on fm1_ticks() passed")
+    _, unb = audit(led_ok, "sample", "sample.c")
+    if unb:
+        bad.append("self-check: the bounded LED dim-pulse wait was reported")
     return bad
 
 
