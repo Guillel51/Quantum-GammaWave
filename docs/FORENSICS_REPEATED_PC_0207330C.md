@@ -289,6 +289,11 @@ Desensamblado exacto de la copia en `fm1_fault_tail` (`build/measure_new/felucca
 `r0 = 0x31434646` -> `[r7+24] = magic`; despues `call fm1_dbg_pack` y `[r6+36] = r0` (pisado de `icfg`
 despues de la copia). `fm1_fc` queda en `.noinit` en `0x01C7C0D4`, 28 B.
 
+`tests/xip_snapshot.json` se rebaso con ese ELF (run 53059482017): `.text` 577 396 B (+188),
+`.noinit` 11 840 B (+28), `.data` 876 B, `.bss` 85 856 B, `.pool` 308 020 B, `.lowbuf` 26 332 B,
+`.ram_text` 3 732 B, `.c1_stacks` 7 180 B. XIP libre 4 010 B: sobre el piso 2 304 B, 86 B bajo el
+ideal 4 096 B; aceptado con motivo en el snapshot (`accepted_below_ideal`), sin bajar pisos ni caps.
+
 ## 10. Tests nuevos/actualizados
 
 - `tests/crash_part_ctx_source_test.py`: verifica el tamaño 28 B en `.noinit`, que el tail copia
