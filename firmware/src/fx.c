@@ -3070,15 +3070,15 @@ static __attribute__((noinline)) void fx_trip(uint32_t c1, uint32_t n)
 static const char *mc_status(void)                      /* MENU > ABOUT's line */
 {
 #if FELUCCA_DUAL_CORE
-    static const char *const LOST[4] = {"DSP CORE 1 (FAULT BEFORE)", "DSP CORE 1 (BAD READ)",
-                                        "DSP CORE 1 (NO ANSWER)", "DSP CORE 1 (FAULT)"};
+    static const char *const LOST[4] = {"DSP CORE 1 (FAULT PRIOR)", "DSP CORE 1 (BAD READ)",
+                                        "DSP CORE 1 (NO RESP)", "DSP CORE 1 (FAULT)"};
     if (fm1_mc_on)
         return "DSP CORES 2 (RUNNING)";
     if (mc_off)
-        return "DSP CORE 1 (REC HELD)";
+        return "DSP CORE 1 (REC ON)";
     if (fm1_mc_lost)
         return LOST[fm1_mc_lost & 3u];
-    return fm1_mc_barred() ? LOST[0] : "DSP CORE 1 (NOT STARTED)";
+    return fm1_mc_barred() ? LOST[0] : "DSP CORE 1 (NO START)";
 #else
     return mc_host ? "DSP CORES 2 (RUNNING)" : "DSP CORE 1";
 #endif
@@ -3204,4 +3204,6 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
         out[2u * i] = l;
         out[2u * i + 1u] = r;
     }
+}
+  }
 }

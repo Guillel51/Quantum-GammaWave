@@ -354,19 +354,19 @@ static void hv_seg(int32_t x, int32_t y, int32_t w, int32_t h, int32_t v, int32_
 #define HV_MIX_ROW_PITCH 22
 static void hv_mix(const track_t *t, uint16_t c)
 {
-    char b[28], q[16];
+    char b[28];
     uint32_t k;
+    uint32_t lim = lim_env > FX_LIM_T;
     (void)t;
     hv_grad();
     hv_air(HV_BODY_Y0, HV_BODY_H - 2, c, 1u, 1);
     hv_strip(28, c);
     str_kv(b, sizeof b, "MIXER ", (int32_t)voice_live);
-    str_cat(b, sizeof b, lim_env > FX_LIM_T ? "/12 LIM" : "/12");
-    cv_text(14, 28, &AF_S, b, lim_env > FX_LIM_T ? T_ACCENT : T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
+    str_cat(b, sizeof b, lim ? "/12 LIM" : "/12");
+    cv_text(14, 28, &AF_S, b, lim ? T_ACCENT : T_THEME);          /* (1.3.9) y = 28, not 34: AF_S's capitals are rows 3..11
                                                         * own row, clear of the panel's border and of the rule */         /* (3.5) its own title, where the knob strip was */
     cv_rect(14, 41, 212, 1, T_LINE);
     hv_knobs(c, 160, 30, 66, 8);
-    (void)q;
     for (k = 0; k < NTRK; k++) {
         const track_t *q2 = &trk[k];
         const engine_t *e = ENGINES[q2->eng_req % NENGINES];
