@@ -312,7 +312,7 @@ void fx_preset_flush(void)
 /* master: peak limiter in front of the soft clipper. Fast attack (~0.1 ms),
  * ~150 ms release, threshold where tanh is still nearly linear, so chords
  * get quieter instead of crushed. */
-#define LIM_T 18000
+#define LIM_T FX_LIM_T
 static int32_t lim_env = LIM_T;
 /* (JIANT) CLIP (G_CLIP 0..100): the mix driven x1 .. x4 into the soft clip ahead of the limiter, its level kept near
  * -4 dBFS (as DRUM's DRV); 0: out of the chain. Set each block (master_begin) */
@@ -999,7 +999,6 @@ static inline int32_t spk_bass(int32_t m)
  * loads of values the ISR writes: no tearing on pi32v2, no lock, no cost in the block. */
 int32_t fx_master_g(void) { return lev_cur; }
 int32_t fx_lim_env(void) { return lim_env; }
-#define FX_LIM_T LIM_T
 
 /* (5.0) M-WIDE's power compensation, width 64..127: 32768*sqrt(2/(1+g^2)) in Q15 with g = w/64
  * (unity at 64 and below, 0.637 at 127: the widened pair keeps the power of the un-widened one).
@@ -1018,6 +1017,12 @@ static const uint16_t MW_COMP[64] = {
 /* the M-WIDE terms of one block (master_out): computed once, not per sample. A caller that does not go
  * through mix_block (tests/fx_probe) calls mw_prep() itself, as the block does */
 static int32_t mw_on, mw_k = 32768, mw_w = 32768;
+/* (FASE 4/5) (a * b) >> 15 without leaving int32: split a at 2^15; (a >> 15) * b is tiny and the low half
+ * times b stays under 2^31 for b <= 65024. Exact floor result for both signs, without a 64-bit multiply. */
+static inline int32_t mw_mul15(int32_t a, int32_t b)
+{
+    return (a >> 15) * b + (((a & 32767) * b) >> 15);
+}
 static void mw_prep(void)
 {
     int16_t mwidth = song.g[G_MWIDTH];
@@ -1057,9 +1062,9 @@ static inline void master_out(int32_t *l, int32_t *r)
         int32_t w = mw_w;                                   /* 0..65024, Q15: 32768 at 64 */
         int32_t k = mw_k;                                   /* (5.0) wider, same power: no +3.8 dB into
                                                              * the limiter when the knob is turned up */
-        mid = (mid * k) >> 15;
-        side = (side * w) >> 15;
-        side = (side * k) >> 15;
+        mid = mw_mul15(mid, k);
+        side = mw_mul15(side, w);
+        side = mw_mul15(side, k);
         *l = mid + side;
         *r = mid - side;
     }

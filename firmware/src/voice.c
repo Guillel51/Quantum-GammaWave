@@ -1520,8 +1520,13 @@ static void trk_all_off(track_t *t)
 {
     uint32_t i;
     for (i = 0; i < NVOICE; i++) {
-        V(t, i).gate = 0;
-        V(t, i).stage = V(t, i).active ? 3 : 0;
+        voice_t *v = &V(t, i);
+        v->gate = 0;
+        if (!v->active)
+            v->stage = 0;
+        else if (v->stage != 4u)                         /* (FASE 4/5) a fading voice stays on its fade:
+                                                          * turning it back to release counted it as busy again */
+            v->stage = 3;
     }
     t->nmono = 0;
     t->mono_note = 0;
@@ -1826,8 +1831,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                     env = 32767;
                 }
             }
-            if (e->amp)                                 /* the engine's own amplitude curve */
+            if (e->amp) {                               /* the engine's own amplitude curve */
+                int was_active = v->active;
                 env = e->amp(t, v, env);
+                if (was_active && !v->active) {         /* (FASE 4) an engine amp (LOFI STEP, DRUM-X) ended its voice here:
+                                                         * keep the live count */
+                    voice_live--;
+                    continue;
+                }
+            }
             m.envq15 = e->ownenv ? 0 : env;
             {   /* (FASE 2) ENV VEL (non-DRUM): 127 = no velocity, 0 = the full curve it always had */
                 int32_t velq = v->vel * 258;

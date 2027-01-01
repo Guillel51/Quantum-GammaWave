@@ -474,6 +474,7 @@ enum {                          /* global parameters */
 void perf_reset(void);   /* (2.1) a new preset: the punch-in latches, the macros and the buffers */
 int32_t fx_master_g(void);
 int32_t fx_lim_env(void);
+#define FX_LIM_T 18000                 /* (FASE 4) limiter open above this envelope (fx.c LIM_T) */
 void fx_preset_flush(void);   /* (2.1) a new preset: the buses' short state and their small lines */
 /* (v3.5.11) THE GRAPH DISPATCH BREADCRUMB. ui_graph.c writes it where the dispatcher branches, the fault tail
  * reads it into the record and the red screen prints it; main.c defines the pair over felucca_dbg. It is declared

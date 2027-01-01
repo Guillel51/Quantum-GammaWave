@@ -596,6 +596,19 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/mix_peak_test" tests/mix_peak_test.c -lm
     run "HOME > MIXER: the peak tick stands at the level it reached (50 % and 88 % in different places, nothing left at the old fixed dot)" \
         "$OUT/mix_peak_test"
+    # (FASE 4/5 P0) THE MIXER'S NEW DIAGNOSTIC ROW ON ITS PIXELS: the voice load counts real active voices
+    # in the shared pool (/12) and LIM lights from the real limiter envelope, with hv_view_sig() noticing
+    # the change without ui.force.
+    $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/mix_feedback_test" tests/mix_feedback_test.c -lm
+    run "HOME > MIXER: real pool load (0/12 -> 5/12) and LIM from the real limiter envelope, only on the new row, no forced redraw" \
+        "$OUT/mix_feedback_test"
+    # (FASE 4/5 P0) THE INTEGRAL STABILITY MATRIX: a deterministic golden render, then 12 000 blocks with
+    # five parts, DRUM-X, dense chords, stealing, FX, automation, MIDI, sequencer, recording, preset/engine
+    # changes, UI navigation/knobs/redraws and project save/load cycles; then DRUM-X alone against the other
+    # parts. No sample out of range, no clip, no voice over NVOICE, no lane out of 0..7.
+    $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/p0_stability_matrix" tests/p0_stability_matrix_test.c -lm
+    run "P0 stability matrix: golden render (hash, peak, RMS, DC, 0 clips) + 12 000 blocks of full-load stress and DRUM-X isolation" \
+        "$OUT/p0_stability_matrix"
     $CC -O1 -w -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/scl_test" tests/scl_test.c -lm
     run "SCL as a player's tool (FASE 3): every chord shape recognised, the inversions named from the bass, ambiguity marked, the keybed's picture and its hit test agree, a tapped chord reaches the panel" \
         "$OUT/scl_test"
@@ -1283,6 +1296,12 @@ else
     # with the strict flags a single undefined operation stops it.
     $UBSCC -o "$A/ub_live" tests/stress_live_test.c -lm
     UBSAN_OPTIONS=halt_on_error=1 run "UBSan strict: stress_live, every engine under sustained notes (the churn run)" "$A/ub_live"
+    # (FASE 4/5 P0) THE SAME INTEGRAL MATRIX UNDER ASan/UBSan: every note, UI redraw, DRUM-X hit, preset
+    # and engine change and project save/load of the host stress run, with the sanitizers watching memory
+    # and undefined arithmetic.
+    FV=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)
+    $SCC -DUI_NO_DRIFT=1 "-DFELUCCA_VERSION=\"$FV\"" -Itests -o "$A/p0_stability_matrix_san" tests/p0_stability_matrix_test.c -lm
+    run "ASan/UBSan: P0 stability matrix, 12 000 blocks of combined load and DRUM-X isolation" "$A/p0_stability_matrix_san"
 fi
 
 # (v1.5.12) the RAM windows, when there is a target build to read: the map is what the linker wrote, and a

@@ -158,9 +158,10 @@ static int32_t wt_chr_samp(const void *cc, int32_t i)
     if (q->warp) {
         if (q->mode == 1u)
             wp = ph + (uint32_t)((sine_i(ph) + (sine_i(ph * 2u) >> 1)) * (q->warp * 172));
-        else if (q->mode == 2u) {
-            uint32_t h = (ph + 0x04000000u) & 0xF8000000u;
-            wp = ph + (uint32_t)(((int32_t)(h - ph) * q->warp) >> 7);
+        else if (q->mode == 2u) {                     /* HOLD: same exact split as the render (eng_wavetable.c
+                                                        * wt_render, FASE 2/6): the product needs 35 bits */
+            int32_t xd = (int32_t)(((ph + 0x04000000u) & 0xF8000000u) - ph);
+            wp = ph + (uint32_t)((xd >> 7) * q->warp + (((xd & 127) * q->warp) >> 7));
         } else if (q->mode == 3u) {
             int32_t a = wt_preview(q->morph, 0, ph), b = wt_preview(q->morph, 0, ph * 2u);
             v = a + (((b - a) * q->warp) >> 7);

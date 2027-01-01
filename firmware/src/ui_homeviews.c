@@ -180,6 +180,7 @@ static uint32_t hv_view_sig(void)
         h = (h ^ (uint32_t)(q->engine * 4u + q->user)) * 16777619u;
     }
     h = (h ^ v) * 16777619u;
+    h = (h ^ (uint32_t)(fx_lim_env() > FX_LIM_T)) * 16777619u;   /* (FASE 4) the limiter mark */
     for (i = 0; i < 4u; i++) {
         int16_t *vp = 0;
         home_param(i, &vp);
@@ -442,6 +443,20 @@ static void hv_mix(const track_t *t, uint16_t c)
         fmt_int(b, mv);
         hv_cat(b, "%", sizeof b);
         cv_text_r(226, 155, &AF_S, b, T_MID, T_SURF);
+    }
+    /* (FASE 4) the pool's real load and the master limiter's real state, on the last free row: hv_voices()
+     * counts the active voices of every part (the same pool count PERFORMANCE and the console read) and
+     * fx_lim_env() is the fx.c limiter envelope (above FX_LIM_T = it is reducing gain this block). */
+    {   uint32_t tot = 0;
+        int lim;
+        for (k = 0; k < NTRK; k++)
+            tot += hv_voices(&trk[k]);
+        lim = fx_lim_env() > FX_LIM_T;
+        cv_text(16, 192, &AF_S, "VOICES", T_DIM);
+        fmt_int(b, (int32_t)tot);
+        hv_cat(b, "/12", sizeof b);
+        cv_text(62, 192, &AF_S, b, tot >= NVOICE ? T_ACCENT : T_MID);
+        cv_text(180, 192, &AF_S, "LIM", lim ? T_ACCENT : T_DIM);
     }
 }
 
