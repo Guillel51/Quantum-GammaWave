@@ -756,7 +756,7 @@ static int menu_protocol(void)
         {"SPEAKER EQ", "FLAT,LOWCUT,BASS+"}, {"USB LEVEL", "MASTER,FIXED"}, {"USB SERIAL", "ON,OFF"},
         {"CLICK", "OFF,REC,ON"}, {"CLICK LEVEL", "LOW,MID,HIGH"}, {"COUNT-IN", "OFF,1 BAR,2 BARS"},   /* (1.1: appended) */
         {"RESTORE LAST", "OFF,ON"}, {"SCALE LEDS", "OFF,ON"},                                        /* (1.2) */
-        {"SCREEN OFF", "NEVER,5 MIN,15 MIN,30 MIN,60 MIN"}, {"TRACKS", "4 ECO,5 BAL"},               /* (FASE 1: five is the ceiling, six is gone) */
+        {"SCREEN OFF", "NEVER,5 MIN,15 MIN,30 MIN,60 MIN"}, {"TRACKS", "4 ECO,5 BAL,6 FULL"},           /* (v3.7.8: six parts ship again) */
         {"LOAD", "ECO,LITE,FULL"}};                                                                 /* (0.6.30) */
     static const int32_t DEF[20] = {-1, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 2};   /* (COLOR: the default palette) */
     static const uint8_t TAB[20] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 2, 2, 2, 3, 1, 0, 2, 3};      /* DISPLAY CONTROL AUDIO SYSTEM */
@@ -912,10 +912,10 @@ static int menu_protocol(void)
          click_mode == CLICK_ON && cin_bars == 2u);
     MSET("SCREEN OFF: 0, 9 clamped to 4, 2 and ui_scr", menu_set(17, 0) == 3 && scr_get() == 0u && menu_set(17, 9) == 3 &&
          scr_get() == 4u && menu_set(17, 2) == 3 && scr_get() == 2u && ui_scr == 1u);
-    /* (FASE 1) TRACKS is 4 ECO / 5 BAL now: no choice writes the six-track bit older firmware reads (2 clamps to 5) */
-    MSET("TRACKS: 0 and 2 never write the six-track bit", menu_set(18, 0) == 3 && !(ui_rec_prefs & 0x80u) &&
-         menu_set(18, 2) == 3 && !(ui_rec_prefs & 0x80u));
-    MSET("TRACKS: 1 keeps the bit clear", menu_set(18, 1) == 3 && !(ui_rec_prefs & 0x80u));
+    /* (v3.7.8) TRACKS is 4 ECO / 5 BAL / 6 FULL: only six writes the six-track bit older firmware reads */
+    MSET("TRACKS: 0 and 1 keep the bit clear, 2 writes it", menu_set(18, 0) == 3 && !(ui_rec_prefs & 0x80u) &&
+         menu_set(18, 1) == 3 && !(ui_rec_prefs & 0x80u) && menu_set(18, 2) == 3 && (ui_rec_prefs & 0x80u));
+    MSET("TRACKS: back to 1 clears the bit", menu_set(18, 1) == 3 && !(ui_rec_prefs & 0x80u));
     MSET("LOAD: ui_load and sys_load ECO", menu_set(19, 0) == 3 && ui_load == 2u && sys_load == LOAD_ECO);
     for (i = 0; i < 20u; i++) {                         /* MENU_DESC reads them back */
         static const int32_t SET[20] = {2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 0};

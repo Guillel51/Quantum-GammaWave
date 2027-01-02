@@ -35,6 +35,13 @@ static void check(const char *what, int ok)
     bad += !ok;
 }
 
+/* twelve notes spread over every part: 3+3+2+2+2 on five parts, 3+3+2+2+1+1 on six */
+static uint32_t d_notes(uint32_t p)
+{
+    if (NPART >= 6u)
+        return p < 2u ? 3u : p < 4u ? 2u : 1u;
+    return p < 2u ? 3u : 2u;
+}
 static uint32_t gated_part(const track_t *t)
 {
     uint32_t i, n = 0;
@@ -232,24 +239,24 @@ int main(void)
 
     /* ---- D: accumulated releases, then a new chord: the tails pay, the chord is kept ------------------ */
     fresh();
-    for (p = 0; p < NPART; p++) {                  /* (FASE 1) 3+3+2+2+2: a long release, twelve tails at once */
-        uint32_t n = p < 2u ? 3u : 2u, j;
+    for (p = 0; p < NPART; p++) {                  /* a long release, twelve tails at once */
+        uint32_t n = d_notes(p), j;
         trk[p].p[P_REL] = 110;
         for (j = 0; j < n; j++) trk_note_on(&trk[p], (uint8_t)(45u + p * 4u + 7u * j), 100u);
     }
     blocks(16u);                                   /* the envelopes are up: a note released before its first
                                                     * block has no level to release, and would end at once */
     for (p = 0; p < NPART; p++) {
-        uint32_t n = p < 2u ? 3u : 2u, j;
+        uint32_t n = d_notes(p), j;
         for (j = 0; j < n; j++) trk_note_off(&trk[p], (uint8_t)(45u + p * 4u + 7u * j));
     }
     blocks(2u);
     k = voice_kills;
     printf("phase2: D accumulated  release %u busy %u\n", release_all(), voices_busy());
     check("D: twelve tails ring (twelve released voices, nothing given up yet)", release_all() == 12u && k == 0u);
-    for (p = 0; p < NPART; p++) {                  /* the new chord, 3+3+2+2+2 above the old ones: a note that
+    for (p = 0; p < NPART; p++) {                  /* the new chord above the old ones: a note that
                                                     * repeats would be a retrigger, not a steal */
-        uint32_t n = p < 2u ? 3u : 2u, j;
+        uint32_t n = d_notes(p), j;
         for (j = 0; j < n; j++) trk_note_on(&trk[p], (uint8_t)(90u + p + 3u * j), 100u);
     }
     s = gated_all();
@@ -261,23 +268,27 @@ int main(void)
     blocks(400u);
     check("D: with the tails gone the pool still holds the chord", gated_all() == 12u);
 
-    /* ---- E: the parts competing: one asks for eight beside the other four holding two each ------------ */
+    /* ---- E: the parts competing: one asks for eight beside every other part holding two each ------ */
     fresh();
     for (p = 1; p < NPART; p++)
         for (i = 0; i < 2u; i++)
-            trk_note_on(&trk[p], 48u + 3u * p + i, 100u);   /* eight voices held elsewhere */
+            trk_note_on(&trk[p], 48u + 3u * p + i, 100u);   /* two voices held on every other part */
     k = voice_kills;
     for (i = 0; i < 8u; i++)
         trk_note_on(&trk[0], 60u + i, 100u);
-    printf("phase2: E competition  part0 %u (window %u)  others %u %u %u %u  busy %u kills +%u\n",
-           gated_part(&trk[0]), trk[0].vn, gated_part(&trk[1]), gated_part(&trk[2]), gated_part(&trk[3]),
-           gated_part(&trk[4]), voices_busy(), voice_kills - k);
-    check("E: the part that asked for eight really holds more than the two it started with",
-          gated_part(&trk[0]) >= 6u && trk[0].vn >= 6u);
-    check("E: the pool is exactly the budget, no note refused", voices_busy() == 12u && voice_denied == 0u);
-    check("E: every part that was holding a note still holds one (a bass is never taken)",
-          gated_part(&trk[1]) > 0u && gated_part(&trk[2]) > 0u && gated_part(&trk[3]) > 0u &&
-          gated_part(&trk[4]) > 0u);
+    {
+        int all_kept = 1;
+        printf("phase2: E competition  part0 %u (window %u)  others", gated_part(&trk[0]), trk[0].vn);
+        for (p = 1; p < NPART; p++) {
+            printf(" %u", gated_part(&trk[p]));
+            all_kept &= gated_part(&trk[p]) > 0u;
+        }
+        printf("  busy %u kills +%u\n", voices_busy(), voice_kills - k);
+        check("E: the part that asked for eight really holds more than the two it started with",
+              gated_part(&trk[0]) >= 6u && trk[0].vn >= 6u);
+        check("E: the pool is exactly the budget, no note refused", voices_busy() == 12u && voice_denied == 0u);
+        check("E: every part that was holding a note still holds one (a bass is never taken)", all_kept);
+    }
     for (i = 0; i < 8u; i++)
         trk_note_off(&trk[0], 60u + i);
     blocks(400u);                                  /* its tails end, and the slots it lent go back */
@@ -288,8 +299,8 @@ int main(void)
 
     /* ---- F: a preset change (same engine) under the chord, FX on -------------------------------------- */
     fresh();
-    for (p = 0; p < NPART; p++) {                  /* (FASE 1) 3+3+2+2+2 under the FX */
-        uint32_t n = p < 2u ? 3u : 2u, j;
+    for (p = 0; p < NPART; p++) {                  /* twelve notes over every part, under the FX */
+        uint32_t n = d_notes(p), j;
         trk[p].p[P_CHOR] = 40;
         trk[p].p[P_DLY] = 35;
         trk[p].p[P_REV] = 30;

@@ -1181,7 +1181,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "DRUM WAV: the 25 rendered WAVs of the DRUM engine are byte-identical to tests/data/drumx_wav.sha256" python3 tests/drum_wav_test.py build/drumx_demo
     # (FASE 2/4 2027-01-01) DRUM-X con mas de tres pistas: matriz A-F, ocho lanes, ownership, FX, grabacion,
     # ciclos, extremos y el repro exacto del prestamo de ventana que perdia una lane activa. Build de 5 y 6.
-    $CC -O2 -w -DWAV_MT=1 -Ibuild/gen -Ifirmware/src -o "$OUT/drumx_multitrack" tests/drumx_multitrack_test.c -lm
+    $CC -O2 -w -DWAV_MT=1 -DNPART=5 -Ibuild/gen -Ifirmware/src -o "$OUT/drumx_multitrack" tests/drumx_multitrack_test.c -lm
     $CC -O2 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -o "$OUT/drumx_multitrack6" tests/drumx_multitrack_test.c -lm
     mkdir -p build/drumx_mt
     run "DRUM-X MULTITRACK: matrix A-E, 8 lanes, ownership, FX, record/play, cycles, extremes (host, 5 parts)" "$OUT/drumx_multitrack" build/drumx_mt
