@@ -78,11 +78,12 @@ const char *pn_name(unsigned int off)
  * comparten un arena del tamano del mayor, y el que llega segundo pisa al primero. Medido en el ELF AC791N:
  * .data+.bss -1 952 B; el precio es una expansion LZ4 cuando cambia el blob que se lee, nunca por cuadro ni por
  * muestra. La tabla de offsets y longitudes evita los tres cuerpos de switch (XIP); ver docs/FASE4_15_RECURSOS. */
-#define LZ4_ARENA_LEN ((LZ4_FM6_LEN > LZ4_FM6F_LEN) ? ((LZ4_FM6_LEN > LZ4_DM_LEN) ? LZ4_FM6_LEN : LZ4_DM_LEN)                                                      : ((LZ4_FM6F_LEN > LZ4_DM_LEN) ? LZ4_FM6F_LEN : LZ4_DM_LEN))
+#define LZ4_ARENA_MAX2(a, b) ((a) > (b) ? (a) : (b))
+#define LZ4_ARENA_LEN LZ4_ARENA_MAX2(LZ4_ARENA_MAX2(LZ4_FM6_LEN, LZ4_FM6F_LEN), LZ4_ARENA_MAX2(LZ4_DM_LEN, LZ4_BASS_LEN))
 static uint8_t lz4_arena[LZ4_ARENA_LEN ? LZ4_ARENA_LEN : 1];
-static uint8_t lz4_arena_has;                    /* 0 none, 1 rom bank, 2 factory, 3 drum grids */
-_Static_assert(LZ4_ARENA_LEN >= LZ4_FM6_LEN && LZ4_ARENA_LEN >= LZ4_FM6F_LEN && LZ4_ARENA_LEN >= LZ4_DM_LEN,
-               "the arena holds the largest of the three blobs whole");
+static uint8_t lz4_arena_has;                    /* 0 none, 1 rom bank, 2 factory, 3 drum grids, 4 bass figures */
+_Static_assert(LZ4_ARENA_LEN >= LZ4_FM6_LEN && LZ4_ARENA_LEN >= LZ4_FM6F_LEN && LZ4_ARENA_LEN >= LZ4_DM_LEN
+               && LZ4_ARENA_LEN >= LZ4_BASS_LEN, "the arena holds the largest of the four blobs whole");
 /* (FASE 7) the 26 px face's bitmaps and FM6's factory patches: 1 264 B less XIP, 5 972 B of .bss in all with the
  * two above (ui_fonts.h and felucca_fm6.h point at these when the pass that packs them is not the one compiling) */
 /* (FASE 8/9) was in .bss: RAMTEXT keeps 9 008 B of .ramdata besides the RAM code and only 1 772 B were left
@@ -178,14 +179,16 @@ void lz4_boot_expand(uint8_t *dst, const uint8_t *src, uint32_t clen)
  * copia se hace en la misma expresion que la lectura (una fila, un parche), asi que nadie guarda un puntero de un
  * blob que la proxima expansion puede pisar. */
 void lz4_tables_need(void);
-static const uint16_t LZ4_ARENA_OFF[3] = {
+static const uint16_t LZ4_ARENA_OFF[4] = {
     0,
     (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN),
     (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN + LZ4_AI12_CLEN + LZ4_AI16_CLEN
                + LZ4_KC_CLEN + LZ4_DS_CLEN),
+    (uint16_t)(LZ4_FM6_CLEN + LZ4_AFL_CLEN + LZ4_AFM_CLEN + LZ4_FM6F_CLEN + LZ4_AI12_CLEN + LZ4_AI16_CLEN
+               + LZ4_KC_CLEN + LZ4_DS_CLEN + LZ4_DM_CLEN + LZ4_AFS_CLEN),
 };
-static const uint16_t LZ4_ARENA_CLEN[3] = { LZ4_FM6_CLEN, LZ4_FM6F_CLEN, LZ4_DM_CLEN };
-__attribute__((noinline)) uint8_t *lz4_arena_get(uint32_t which)  /* 1: FM6 ROM bank, 2: factory, 3: drum grids */
+static const uint16_t LZ4_ARENA_CLEN[4] = { LZ4_FM6_CLEN, LZ4_FM6F_CLEN, LZ4_DM_CLEN, LZ4_BASS_CLEN };
+__attribute__((noinline)) uint8_t *lz4_arena_get(uint32_t which)  /* 1: FM6 ROM bank, 2: factory, 3: drum grids, 4: bass figures */
 {
     if (lz4_arena_has != which) {
         lz4_tables_need();

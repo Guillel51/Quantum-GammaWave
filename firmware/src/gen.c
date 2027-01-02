@@ -600,19 +600,28 @@ static int gen_808(track_t *t, uint32_t len)
     }
     return 1;
 }
+/* (v3.7.9) BASS_F_PACK (gen_tables.c): three bits a character, offsets still characters */
+static char bass_f_char(uint32_t idx)
+{
+    uint32_t bit = idx * 3u, k = bit >> 3;
+    uint32_t v = ((uint32_t)BASS_F_PACK[k] | ((uint32_t)BASS_F_PACK[k + 1u] << 8)) >> (bit & 7u);
+    static const char T[5] = {0, '.', 'a', 's', 'g'};
+    return T[v & 7u];
+}
 static void gen_bass(track_t *t, uint32_t len)
 {
     const ggenre_t *g = gs.g;
     const barch_t *a = &BASS_ARCH[gs.ba];
-    const char *an = BASS_N_BLOB + a->n, *af = a->f ? BASS_F_BLOB + a->f : 0;
+    const char *an;
     int32_t lo = g->bass_lo, prev = -1;
     uint32_t i, alen = 16u * a->bars, held = 0;
     gseed(GS_BASS);
     if (gs.ba == BA_ACID) { gen_acid(t, len, lo); return; }
     if (g->kick_mode == KM_808 && gen_808(t, len)) return;
+    an = BASS_N_BLOB + a->n;
     for (i = 0; i < len; i++) {
         step_t *s = &t->step[i];
-        char c = an[i % alen], f = af ? af[i % alen] : '.';
+        char c = an[i % alen], f = a->f ? bass_f_char(a->f + i % alen) : '.';
         int32_t cd = gchord_deg(i), nd = gchord_deg(i + gs.csteps - i % gs.csteps), root, n[1], vel = 96;
         uint32_t fl = 0;
         if (c == '.') { held = 0; continue; }
