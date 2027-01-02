@@ -65,7 +65,7 @@ def symbols(elf):
         if len(f) < 8 or f[3] not in ("FUNC", "OBJECT") or f[6] == "UND":
             continue
         try:
-            size, addr = int(f[2]), int(f[1], 16)
+            size, addr = int(f[2], 0), int(f[1], 16)
         except ValueError:
             continue
         if size:
