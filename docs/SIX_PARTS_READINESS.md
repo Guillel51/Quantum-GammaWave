@@ -228,3 +228,32 @@ El sobrepaso baja de **886 B** a **686 B**; el delta proyectado de la sexta es *
 faltan **2 990 B** para enlazar con el piso de 2 304 B. La arquitectura de seis (formato `FUNC`,
 pool compartida, `MC_PM`, proyecto de 3 840 B) no cambió y sigue en cuarentena: `NPART` por
 defecto continúa en 5. Detalle de la fase en `docs/PHASE_01_RESOURCE_MARGIN.md`.
+
+## 10. Seis pistas publicadas (v3.7.8, 2026-01-02)
+
+La sexta pista deja de ser cuarentena: `NPART` por defecto es 6, `TRACKS` vuelve a tener 4 ECO / 5 BAL /
+6 FULL (con `PREF_TRK6`), `TRK_DEF` arranca T6 en WHEEL y el reparto multicore usa la máscara de seis
+(`MC_PM` 0x3F). El perfil de cinco sigue existiendo como `-DNPART=5` (y su baseline
+`tests/margin_baseline.json` intacto); el baseline de márgenes de seis es
+`tests/margin_baseline_npart6.json`. `tests/six_parts_shipped_test.py` verifica que el default no vuelva
+a cinco. No se movió ningún cap, piso, reserva ni umbral.
+
+Números del ELF AC791N de seis de v3.7.7 (commit `3fa1e6c2`, base de este cambio; el ELF de v3.7.8 lo
+mide el `target build` del commit de release): XIP 577 496 usados / 6 810 libres; RAM 91 476 / 6 828
+libres; LOWBUF 29 524 / 3 244 libres; POOL libre 12 492; NOINIT 11 840 usados / 3 856 libres; RAMTEXT
+3 900 usados / 1 076 libres; `storage + ota` 20 070 / 20 224; `usb + midi` 4 010 / 4 352. El perfil de
+cinco del mismo día mide 7 038 libres de XIP, 11 592 de RAM, 6 436 de LOWBUF.
+
+Pendientes cerrados en este cambio:
+
+- UI de seis: el MIXER de HOME usa paso 17 px con seis filas (T6 en y 130, fuera de la banda MASTER) y el
+  bus del SLICER dibuja T1..T6 + FX (`NTRK + 1` chips; antes el bucle `NTRK + 2` dibujaba un chip "7"
+  fuera de la pantalla). El barrido `ui_render` local queda con 0 hallazgos de lint en `home_mix`,
+  `slicer` y `slbus`. Los píxeles de `home_mix` y del bus cambian y la baseline se adopta del runner.
+- Persistencia: se quitó el scratch legacy de `project.c`; con `NPART` 6 los proyectos de seis entran
+  directos, sin asignar de más.
+- Estabilidad: los tests de seis y doce voces corren con el perfil publicado (`load`, `stress`,
+  `poly_stress`, `poly_parts`, `voice_steal`, `voice_defer`, `poly_voices`, `project`, `mix_sum`,
+  `multitrack_out`, `mc_six`, `soak` de 13 minutos con seis pistas y 0 over/NaN, `ui_test` completo).
+  Clase: HOST x86-64. El soak y la CPU en la FM-1 física siguen **NO MEDIDOS** (no hay unidad en este
+  host y no se flashea).

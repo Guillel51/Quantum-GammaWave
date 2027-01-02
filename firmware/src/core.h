@@ -207,28 +207,23 @@ static inline uint32_t voice_user_budget(void)
 #ifndef FELUCCA_MC_BUSY
 #define FELUCCA_MC_BUSY() 0
 #endif
-/* (FASE 2 de la ronda de seis pistas) THE COUNT IS A BUILD FLAG, NOT AN EDIT. It used to be a bare `#define NPART 5`
- * with nothing that could ask for a sixth part, so a six-part image could only be made by editing this line and putting
- * it back by hand. The count is `#ifndef NPART` now, and `-DNPART=6` is how a six-part image is built today:
- * tests/run_tests.sh compiles `multitrack_out_test` and `mc_six6_test` that way (FASE 1/6 P0 2026-12-26), and fx.c's
- * MC_PM is `(1u << NPART) - 1`, so the mask reaches part six, with a _Static_assert that keeps NPART at six or less.
- * The image that ships is still five: build.sh and tools/build.py pass no flag, and six parts still need margin in the
- * pool and in the memory map (docs/FASE2_PREPARACION_SEIS_PISTAS.md, docs/FASE1_6_P0_ARRANQUE_2026-12-26.md). Every
- * array that counts parts is sized from NTRK (= NPART), so nothing else changes -- except TRK_DEF (engines.c), which
- * lists the five power-on parts: with -DNPART=6 the sixth starts at zero (engine 0, preset 0), and that is one reason
- * six is a measurement build and not a shipped one. */
+/* (v3.7.8) SIX PARTS SHIP. The count is still a build flag (`#ifndef NPART`), so the five-part profile
+ * (`-DNPART=5`, the margin baseline and the historical tests) still builds and is measured beside it:
+ * tools/build.py accepts FELUCCA_NPART 5 or 6 and defaults to the shipped six; fx.c's MC_PM is
+ * `(1u << NPART) - 1`, with a _Static_assert that keeps NPART at six or less. MENU > AUDIO > TRACKS
+ * still chooses how many of the six play (4 ECO / 5 BAL / 6 FULL): the sixth part has its power-on
+ * sound in TRK_DEF (engines.c), its column in the six-column MIXER (ui_graph.c) and its project slot. */
 #ifndef NPART
-#define NPART 5                  /* synth parts: tracks 1..5, what ships (FASE 1: was 6; four and five are the
-                                  * two that play -- MENU > AUDIO > TRACKS). A six-part image is -DNPART=6, see
-                                  * above: it builds and is measured, it is not what build.sh produces */
+#define NPART 6                  /* synth parts: tracks 1..6, what ships. -DNPART=5 builds the five-part
+                                  * measurement profile (tests/margin_baseline.json) */
 #endif
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 /* (FASE 3/4) what the monitor reads per part: voices given up and note-ons denied, reset with the peak */
 extern uint16_t vpart_taken[NPART];
 extern uint16_t vpart_denied[NPART];
-/* (FASE 1) THE ACCIDENTAL THE FX LAYER'S FIVE EFFECT KEYS START AT. The track mutes take the first NTRK accidentals
- * and the effects used to follow them, so dropping the sixth mute would have moved G#4 VIBRATO and every key after it
- * one place. They keep their keys: the mute keys are the first five, one accidental between them and the effects. */
+/* THE ACCIDENTAL THE FX LAYER'S EFFECT KEYS START AT. The track mutes take the first NTRK accidentals
+ * (six with NPART 6) and the effects follow: G#4 VIBRATO and every key after it keep their place. With the
+ * five-part measurement profile the mutes take five and one accidental is left unbound, never moved. */
 #define FX_KEY0 6u
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */

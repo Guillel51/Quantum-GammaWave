@@ -418,7 +418,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (FASE 1 2026-12-05) this one builds without <sys/wait.h> but NEEDS it: the two renders of every transition
     # run in separate processes, and without fork it falls back to one process, prints "THE RUNS ARE NOT
     # COMPARABLE" and fails five checks it cannot decide. A check that cannot be decided is blocked, not red.
-    posix_test morph_five_test morph_five_test.c "MORPH under load: five parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" -O1
+    posix_test morph_five_test morph_five_test.c "MORPH under load: five parts, the FX buses, MIDI notes and a preset load -- every transition measured (latency, slew to 90%, click) with the two renders bit-identical before the turn" -O1 -DNPART=5
     run "the particle pool bays: EDIT ribbon draws none, HOME and the visualizer keep theirs inside their own rect, no allocation" python3 tests/particle_bounds_test.py
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/ratchet_test" tests/ratchet_test.c -lm
     run "RATCH: x1..x4 in a step (notes, chords, drum hits), gates, chance, swing, projects, user presets, CHANCE page" "$OUT/ratchet_test"
@@ -694,7 +694,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (v1.5.17) THE WHOLE INSTRUMENT: five live tracks and twelve voices together, concentrated, distributed and
     # saturated, with releases, the load governor, the FX, a preset change under the chord, TRACKS 4's sleep, and the
     # cost of waking T5 measured on the same machine in the same run.
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_five_test" tests/poly_five_test.c -lm
+    $CC -O2 -w -DNPART=5 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/poly_five_test" tests/poly_five_test.c -lm
     run "POLY FIVE: five tracks 3+3+2+2+2 = twelve sounding, twelve in one part, 4+4+2+1+1, releases (six ringing), at the cap the released voice goes not a held one, the load governor does not cut a tail with room in the budget, ten with the FX on, a preset change under the chord, TRACKS 4 sleeps, saturation refuses nothing, and the host cost of 4 vs 5 tracks" "$OUT/poly_five_test"
     # (FASE 1/9) WHAT THE ALLOCATOR GIVES UP AND HOW: twelve at once, saturation, sixty rounds of stealing, long
     # releases (the inaudible tail goes, the audible one rings), a chord's fundamental, MONO / LEGATO / UNISON,
@@ -1131,7 +1131,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/mc_six6_test" tests/mc_six_test.c -lm
     run "SIX PARTS (FASE 3) built -DNPART=6: the mask reaches the sixth part and nothing else claims its bits" "$OUT/mc_six6_test"
     # (FASE 11/12 2026-12-29) SIX PARTS READY: the sixth part under MIDI, dense chords, an engine change, the
-    # sequencer and recording. Built -DNPART=6; the shipped image stays five (core.h, six_parts_quarantine_test.py).
+    # sequencer and recording. Built -DNPART=6; the shipped image is six (core.h, six_parts_shipped_test.py).
     $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/six_parts_ready_test" tests/six_parts_ready_test.c -lm
     run "SIX PARTS READY: MIDI note-ons into all six channels sound on six engines with the pool at 12 and no click; 18 notes asked keep a gated voice on every part; an engine change on part six cuts nobody; the sequencer reaches all six; recording armed on part six writes only part six; a reverb send on part six reaches the FX bus; a six-part project packs and imports with the sixth track intact" "$OUT/six_parts_ready_test"
     # (FASE 9/10 2026-12-30) the old project formats and the current store in a six-part build: every FUN1..FUN8
@@ -1230,7 +1230,10 @@ for t in eq_dc_test eq_response_test eq_state_test eq_sweep_test filter_types_te
             "$OUT/$t"
         continue
     fi
-    $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/$t" "tests/$t.c" -lm
+    # (v3.7.8) five_track_test and five_track_live_test are the five-part profile (-DNPART=5), with their
+    # golden; the six-part live loads are load_test, stress_test and soak_test at the shipped NPART 6.
+    _np=""; { [ "$t" = five_track_test ] || [ "$t" = five_track_live_test ]; } && _np="-DNPART=5"
+    $CC $_np -w -Ibuild/gen -Ifirmware/src -o "$OUT/$t" "tests/$t.c" -lm
     run "EQ / load ($t): DC gain against the coefficients, 11-bit state, stability, response, six tracks, and the six-track live scene" \
         "$OUT/$t"
 done

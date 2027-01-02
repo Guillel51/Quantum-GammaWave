@@ -18,15 +18,14 @@ on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
-    # (FASE 3/8 2026-12-28) THE SIX-PART IMAGE HAS A KNOB. The image that ships has NPART 5; a six-part one is the
-    # same tree with -DNPART=6 (tools/build.py FELUCCA_NPART). Without this input, "six parts" could only be measured
-    # by editing the tree, and the host tests that already build six could never be checked against the real link.
-    # The push and pull_request runs get '5': this input only decides what a hand-started run builds.
+    # (v3.7.8) THE PART COUNT IS A KNOB. Six parts ship (core.h NPART 6, tools/build.py FELUCCA_NPART default 6);
+    # -DNPART=5 builds the five-part measurement profile (tests/margin_baseline.json). A hand-started run with
+    # npart=5 still measures the five-part image; push and pull_request runs get the shipped six.
     inputs:
       npart:
-        description: "synth parts in the image (5 shipped, 6 the six-part image)"
+        description: "synth parts in the image (6 shipped, 5 the five-part profile)"
         required: false
-        default: "5"
+        default: "6"
         type: choice
         options: ["5", "6"]
 
@@ -88,7 +87,7 @@ jobs:
 
       - name: build (app, loader, package; the budget checks run inside)
         env:
-          FELUCCA_NPART: ${{ inputs.npart || '5' }}
+          FELUCCA_NPART: ${{ inputs.npart || '6' }}
         run: ./build.sh
 
       - name: the emulator this record names, at this commit (after the build that writes its tables)
@@ -155,15 +154,15 @@ jobs:
       - name: el margen de cada ventana, antes de llegar al límite
         if: always()
         env:
-          FELUCCA_NPART: ${{ inputs.npart || '5' }}
+          FELUCCA_NPART: ${{ inputs.npart || '6' }}
         run: |
           set -eu
           python3 tools/resource_map.py --json build/resources.json
-          # (P0 2027-01-02) THE SIX-PART IMAGE HAS ITS OWN BASELINE. The windows are the same and the caps, floors and
+          # (P0 2027-01-02) EACH PART COUNT HAS ITS OWN BASELINE. The windows are the same and the caps, floors and
           # reserves are the same, but six tracks hold a sixth track_t, comb_buf slot and project scratch: comparing
           # their free bytes with the five-part baseline would always fail for the shape and say nothing. The shipped
-          # five-part image keeps tests/margin_baseline.json untouched; the measured six-part ELF records its own
-          # numbers in tests/margin_baseline_npart6.json, so a real regression in six tracks is still caught.
+          # six-part image keeps baseline numbers in tests/margin_baseline_npart6.json; the five-part profile
+          # (-DNPART=5) keeps tests/margin_baseline.json untouched, so a regression in either is still caught.
           baseline=tests/margin_baseline.json
           [ "$FELUCCA_NPART" = "6" ] && baseline=tests/margin_baseline_npart6.json
           # (FASE 4 2026-12-11) AND THE RESERVE THAT ONLY budget.py STATES. The gate read the map alone, so it

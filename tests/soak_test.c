@@ -72,9 +72,9 @@ static void soak_song(void)
     }
 }
 
-/* (FASE 5/6) THE MANDATORY SCENARIO: five synth parts and a drum kit, all playing, with the transport, the tempo,
- * the engines and the knobs moving under the notes. soak_song() is four parts of one shape; this one is the box at the
- * width it is sold at */
+/* (FASE 5/6) THE MANDATORY SCENARIO: six tracks (five synth parts and the drum kit on T6), all playing, with the
+ * transport, the tempo, the engines and the knobs moving under the notes. soak_song() is four parts of one shape;
+ * this one is the box at the width it is sold at (v3.7.8: NPART 6) */
 static void soak_song_mix(void)
 {
     static const uint8_t SEED[5] = { 45u, 52u, 57u, 64u, 69u };
@@ -257,8 +257,8 @@ int main(void)
         printf("soak: FAIL (%u over, %u blocks run, %u expected)\n", over, blocks_run, secs * FS / CTL + 160u);
         return 1;
     }
-    printf("soak: ok (%u minutes of audio: idle, playing, loading, under 1 kHz MIDI, and five parts plus a kit with "
-           "transport, tempo, engines and knobs moving under the notes -- nothing left the field, no voice over the "
-           "budget, the ISR never stopped)\n", secs / 60u);
+    printf("soak: ok (%u minutes of audio: idle, playing, loading, under 1 kHz MIDI, and six tracks (five synth parts "
+           "+ kit) with transport, tempo, engines and knobs moving under the notes -- nothing left the field, no voice "
+           "over the budget, the ISR never stopped)\n", secs / 60u);
     return 0;
 }

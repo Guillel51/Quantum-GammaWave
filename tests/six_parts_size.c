@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * (FASE 11/12 2026-12-29) WHAT ONE MORE PART COSTS IN STATIC RAM, measured on the host from the real sources.
  * Built twice, -DNPART=5 and -DNPART=6; the ubuntu runner builds it with gcc and the suite's clang. It does not
- * change the shipped firmware: NPART is a build flag and core.h defaults to 5 (tests/six_parts_quarantine_test.py).
+ * change the shipped firmware: NPART is a build flag; since v3.7.8 core.h defaults to 6 and the five-part
+ * profile is -DNPART=5 (tests/six_parts_shipped_test.py).
  *   clang -w -DNPART=5 -Ibuild/gen -Ifirmware/src -Itests -o sz5 tests/six_parts_size.c -lm
  *   clang -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Itests -o sz6 tests/six_parts_size.c -lm
  * Only the objects of tests/hostsim.c are here (core, engines, params, mod, voice, slicer, fx, seq); the engine

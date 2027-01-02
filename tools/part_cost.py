@@ -67,7 +67,7 @@ def constants():
         m = re.search(r"^#define\s+%s\s+(\d+)" % name, src, re.M)
         return int(m.group(1)) if m else default
 
-    npart = one("NPART", 5)
+    npart = one("NPART", 6)
     ntrk = one("NTRK", npart)
     nvoice = one("NVOICE", 12)
     return npart, ntrk, nvoice

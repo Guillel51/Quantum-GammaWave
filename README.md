@@ -4,7 +4,7 @@
 
 # QUANTUM GAMMAWAVE
 
-**Five synth tracks and a drum machine. Twelve voices. Ten engines. One M-VAVE FM-1.**
+**Six synth tracks and a drum machine. Twelve voices. Ten engines. One M-VAVE FM-1.**
 
 `v3.7.7` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
 
@@ -31,7 +31,7 @@ same one in [`.github/FUNDING.yml`](.github/FUNDING.yml) and on the [portal](htt
 ## What it is
 
 Quantum GammaWave (QG-1) replaces the stock firmware of the **M-VAVE FM-1** — a desktop groovebox with a
-240 × 240 screen, fourteen buttons and seven encoders — with an instrument: five synth tracks plus a drum lane, twelve shared voices
+240 × 240 screen, fourteen buttons and seven encoders — with an instrument: six synth tracks plus a drum lane, twelve shared voices
 and ten synthesis engines, sequenced, played and mixed on the unit itself. Real DSP, no samples, no streaming,
 no computer in the loop.
 
@@ -90,7 +90,7 @@ an old project loads the sound it saved: 311 entries in the engine tables, count
 
 ## Voices, tracks and CPU
 
-The instrument has **five synth parts** (`NPART 5`) plus the drum lane, and **twelve voices** shared by all of
+The instrument has **six synth parts** (`NPART 6`) plus the drum lane, and **twelve voices** shared by all of
 them. `LOAD` changes how much the unit renders, never how many tracks exist:
 
 | Setting | Voices and effects |
@@ -102,11 +102,12 @@ them. `LOAD` changes how much the unit renders, never how many tracks exist:
 Twelve voices are shared by the parts, with psychoacoustic stealing: a released tail about to die goes first,
 then the quietest note, and the lowest held note of a POLY part is protected. The policy is selectable
 (release, quietest, oldest, hybrid; automatic by default) and the suite checks that the bass note survives in
-all of them. Core 0 renders the master buses, the UI and tracks 1–3; core 1 renders tracks 4–5.
+all of them. Core 0 renders the master buses, the UI and part of the tracks; core 1 renders the rest of them,
+split every block by each part's measured cost.
 
 ## Sequencing and performance
 
-- **64 steps a track**, five synth tracks plus the drum lane, with per-step velocity, gate, timing, ratchet, conditions and parameter
+- **64 steps a track**, six synth tracks plus the drum lane, with per-step velocity, gate, timing, ratchet, conditions and parameter
   locks.
 - **Patterns** per engine with `PATTERNS`, and **MUTATE** to vary what is already playing.
 - **ARP** with modes, octaves, walk and chord memory; **SCALES / CHORDS**; **STRUM**; **ROLL**.

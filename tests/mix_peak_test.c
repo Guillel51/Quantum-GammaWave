@@ -21,9 +21,10 @@
 
 #define MP_X0 56                      /* the band under test: the meter (62..125) and the old dot (127..128) */
 #define MP_ROW_Y (HV_MIX_ROW_Y0 + 3 * HV_MIX_ROW_PITCH)   /* (v3.4.25) T4's row, from the view's own two numbers:
-                                       * the pitch is 22 now (the meters cleared the identity row), and this test
-                                       * kept 12 for two releases, measuring a gap between rows instead of the
-                                       * tick. The view defines both; the test never copies a number again. */
+                                       * the pitch is 22 with five tracks and 17 with six (v3.7.8, so T6 clears the
+                                       * MASTER band), and this test kept 12 for two releases, measuring a gap
+                                       * between rows instead of the tick. The view defines both; the test never
+                                       * copies a number again. */
 #define MP_TICK_Y0 (MP_ROW_Y + 2)     /* the tick: cv_rect(62 + pk * 61 / 100, y + 2, 2, 4) */
 #define MP_TICK_Y1 (MP_ROW_Y + 5)
 #define MP_Y0 (MP_ROW_Y + 1)          /* the band: the meter's own six rows, hv_seg(62, y + 1, 62, 6, ...). It used to

@@ -2553,7 +2553,7 @@ static int regions_main(void)
             c3 = rrect("T3", T6_X(2) + 4, Y_GRAPH + 5, T6_X(2) + 20, Y_GRAPH + 21),
             c4 = rrect("T4", T6_X(3) + 4, Y_GRAPH + 5, T6_X(3) + 20, Y_GRAPH + 21);
         printf("  %s: el tempo x %d..%d, y %d..%d; almohadillas y %d..%d; solapamiento T3 %u px, T4 %u px\n",
-               k ? "LARGE (cuatro pistas)" : "cinco columnas", rw[0], rw[2], rw[1], rw[3], c3.y0, c3.y1,
+               k ? "LARGE (cuatro pistas)" : "seis columnas", rw[0], rw[2], rw[1], rw[3], c3.y0, c3.y1,
                rcell(&c3), rcell(&c4));
         if (rcell(&c3) || rcell(&c4)) {
             printf("  FALLA: el badge del tempo comparte pixel con los numeros de T3/T4\n");
@@ -2571,9 +2571,12 @@ static int regions_main(void)
     printf("  el frame entero, forzado: %u px escritos\n", rframe());
     rsnap();
     {
-        static const reg_t col[4] = {{"T1", 3, 78, 48, 200}, {"T2", 50, 78, 95, 200},   /* (FASE 1: five columns */
-                                     {"T3", 97, 78, 142, 200}, {"T4", 144, 78, 189, 200}};   /* 46 px wide, 47 apart) */
-        uint32_t old = song.sel, inside = 0, total;
+        /* (v3.7.8) the columns' boxes follow the layout the mixer really draws (T6_W / T6_X: 38 px with six) */
+        static const char *const CN[6] = {{"T1", "T2", "T3", "T4", "T5", "T6"}};
+        reg_t col[NTRK];
+        uint32_t old = song.sel, inside = 0, total, c;
+        for (c = 0; c < NTRK; c++)
+            col[c] = rrect(CN[c], T6_X(c), Y_GRAPH, T6_X(c) + T6_W - 1, Y_GRAPH + H_GRAPH - 1);
         track_select((old + 1u) % trk_live);        /* the ALGORITHM encoder's own call: its invalidation */
         written = rnext();
         printf("  el cambio de pista: %u px escritos\n", written);

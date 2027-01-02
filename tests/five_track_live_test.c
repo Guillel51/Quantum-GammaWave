@@ -113,7 +113,8 @@ int main(void)
     static int32_t out[2 * CTL];
     static uint64_t t[100000], h[600];
     uint64_t *tv = t, *hv = h;                                /* a longer run needs more room than a minute */
-    /* ten notes over five tracks: 3 + 2 + 3 + 1 + 1 = the ten voices */
+    /* ten notes over five tracks: 3 + 2 + 3 + 1 + 1 = the ten voices (built -DNPART=5: this is the
+     * five-part live profile, its golden stays; the six-part live loads are load_test and stress_test) */
     static const uint8_t NOTE[NTRK][3] = {{48, 55, 64}, {41, 53, 60}, {45, 57, 69}, {50, 0, 0}, {36, 0, 0}};
     static const uint8_t CNT[NTRK] = {3, 2, 3, 1, 1};
     uint32_t secs = getenv("FIVE_LIVE_SECS") ? (uint32_t)atoi(getenv("FIVE_LIVE_SECS")) : 60u;
@@ -154,7 +155,7 @@ int main(void)
     pf.lc = PF_TOP;                                          /* the punch-in layer, as the panel leaves it */
     for (i = 0; i < NTRK; i++) pf.mg[i] = 32768;
     pfx_tgt = 0;
-    check("the scene asks for exactly ten notes over five tracks (3+2+3+1+1)", noted == 10u);
+    check("the scene asks for exactly ten notes over five tracks (3+2+3+1+1)", noted == 10u && NTRK == 5);
     check("all ten voices are sounding before the first block", voices_busy() == 10u);
     kills0 = voice_kills;
     if (secs != 60u) {                                        /* beyond a minute: the buffers grow, the golden does not */

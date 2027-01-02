@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * (FASE 11/12 2026-12-29) SIX PARTS READY: the sixth part under the situations the five-part suite does not hold.
- * Built with -DNPART=6 (tests/run_tests.sh); the image that ships is still five (core.h defaults to 5, and
- * tests/six_parts_quarantine_test.py fails if that moves). Class: HOST x86-64 on the real sources (tests/hostsim.c).
- * It says nothing about the FM-1 and nothing about XIP: the target build of 86e0bd0a reports the six-part link.
+ * Built with -DNPART=6 (tests/run_tests.sh); since v3.7.8 that is the image that ships (core.h defaults to 6,
+ * tests/six_parts_shipped_test.py). Class: HOST x86-64 on the real sources (tests/hostsim.c). It says nothing
+ * about the FM-1; the AC791N link and window numbers are the CI target build's.
  *   A. six parts, six engines (ANALOG, FM6, PHASE, WAVETABLE, ADDITIVE, DRUM), a MIDI note-on into each channel:
  *      all six sound, the pool never exceeds NVOICE, no non-finite sample nor a step a click would make;
  *   B. dense chords: three notes on each of the six parts (18 asks): the pool holds at most twelve and each part

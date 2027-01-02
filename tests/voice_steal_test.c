@@ -7,7 +7,7 @@
  * includes voice.c, audio.c's guard, fx.c, seq.c and the MIDI parser). Every number is counted where the
  * allocator counts it, never inferred from the mix:
  *
- *   A. twelve voices at once, five parts (3+3+2+2+2), nothing given up, nothing refused;
+ *   A. twelve voices at once, six parts (3+3+2+2+1+1), nothing given up, nothing refused;
  *   B. saturation: 24 notes into a budget of twelve, the pool holds twelve on every block, no part starved,
  *      nothing denied while a voice could be taken;
  *   C. repeated stealing: sixty rounds of note-ons over a full pool, the budget holds, the parts keep a voice,
@@ -147,15 +147,15 @@ static void test_twelve(void)
     uint32_t p, i, k0;
     fresh(V_POLY);
     k0 = voice_kills;
-    for (p = 0; p < NPART; p++)                     /* (FASE 1) 3+3+2+2+2: twelve over five parts */
-        for (i = 0; i < (p < 2u ? 3u : 2u); i++)
+    for (p = 0; p < NPART; p++)                     /* (v3.7.8) 3+3+2+2+1+1: twelve over six parts */
+        for (i = 0; i < (p < 2u ? 3u : p < 4u ? 2u : 1u); i++)
             trk_note_on(&trk[p], 48u + 5u * p + i, 100);
     blocks(1);
-    check("A: five parts (3+3+2+2+2) are twelve sounding voices", busy_all() == NVOICE);
+    check("A: six parts (3+3+2+2+1+1) are twelve sounding voices", busy_all() == NVOICE && NPART == 6);
     check("A: .. the budget is the shipped one, not lowered for the test", voice_budget() == NVOICE);
     check("A: .. and not one of them was given up to fit", voice_kills == k0);
-    check("A: .. every part still has its own (3+3+2+2+2)", ({ uint32_t q, ok = 1; for (q = 0; q < NPART; q++)
-              ok &= gated_part(&trk[q]) == (q < 2u ? 3u : 2u); ok; }));
+    check("A: .. every part still has its own (3+3+2+2+1+1)", ({ uint32_t q, ok = 1; for (q = 0; q < NPART; q++)
+              ok &= gated_part(&trk[q]) == (q < 2u ? 3u : q < 4u ? 2u : 1u); ok; }));
 }
 
 /* B. saturation, nothing refused while a steal is possible */

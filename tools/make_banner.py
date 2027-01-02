@@ -72,7 +72,7 @@ def counts():
     # NPART is the number of synth parts the code allocates; the drum is its own lane, so the banner says "parts"
     # and does not turn a UI with six channels into six synth tracks.
     return {"presets": presets, "palettes": pals, "voices": n("NVOICE", 12),
-            "tracks": n("NPART", 5), "steps": n("NSTEP", 64)}
+            "tracks": n("NPART", 6), "steps": n("NSTEP", 64)}
 
 
 NUM = counts()
@@ -367,7 +367,7 @@ def banner_hero():
            fill=(116, 146, 186, 205))
 
     # the real screens, right: three frames, each its own thin bezel
-    shots = [("quantum_01_home.png", "HOME / ORBITAL", "five tracks, spectrum, filter"),
+    shots = [("quantum_01_home.png", "HOME / ORBITAL", "six tracks, spectrum, filter"),
              ("quantum_03_fm6_algorithm.png", "FM6 / ALGORITHM", "six operators, 32 routings"),
              ("quantum_12_fx_rack.png", "FX / THE RACK", "chorus, delay, reverb, drive")]
     scale = 1.18

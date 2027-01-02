@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (c) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* THE WHOLE INSTRUMENT UNDER LOAD (FASE 2/9): five parts playing at once, twelve voices, five different engines,
+/* THE WHOLE INSTRUMENT UNDER LOAD (FASE 2/9): six parts playing at once, twelve voices, six different engines,
  * the sends and their buses, the master EQ, the modulation matrix and the LFO, an ARP step and the sequencer,
  * knobs and presets changing while it sounds, a release and a steal in the same block -- and each part's own
  * output checked apart from the mix.
@@ -65,7 +65,7 @@ static double rms_of(const int32_t *b, uint32_t n)
     return sqrt(s / (double)(2u * n));
 }
 
-/* (FASE 2) the instrument as the phase describes it: five parts, five engines, sends on four of them, the
+/* (FASE 2) the instrument as the phase describes it: six parts, six engines, sends on four of them, the
  * master's EQ and the matrix alive, the transport running an ARP step on T5 and a plain step on T4. */
 static void load_scene(uint32_t with_eq)
 {
@@ -76,7 +76,7 @@ static void load_scene(uint32_t with_eq)
     voices_boot();
     host_tracks_init();
     for (p = 0; p < NPART; p++) {
-        host_preset(&trk[p], p, 0);                 /* five different engines: 0 .. 4 */
+        host_preset(&trk[p], p, 0);                 /* six different engines: 0 .. 5 */
         trk[p].p[P_VOICE] = V_POLY;
         trk[p].p[P_LEVEL] = 96;
         trk[p].p[P_MUTE] = 0;
@@ -115,7 +115,7 @@ static void load_scene(uint32_t with_eq)
     asleep_hit = 0;
 }
 
-static void two_notes(uint32_t p)                       /* (FASE 1) 3+3+2+2+2: twelve over five parts */
+static void two_notes(uint32_t p)                       /* (FASE 1) 3+3+2+2+2+2 asked: twelve over six parts */
 {
     uint32_t k, n = p < 2u ? 3u : 2u;
     for (k = 0; k < n; k++) trk_note_on(&trk[p], (uint8_t)(40u + p * 5u + 12u * k), k ? 96u : 104u);
@@ -141,15 +141,15 @@ int main(void)
     voices = gated_all();
     kills0 = voice_kills;
     denies0 = voice_denied;
-    printf("load: five parts, five engines, %u gated, master EQ %d, FX on 4 parts, ARP+SEQ running\n",
-           voices, master_eq.active);
-    check("five parts hold twelve gated voices at once (3+3+2+2+2)", voices == 12u);
-    check("the five parts really carry five different engines",
-          trk[0].engine != trk[1].engine && trk[1].engine != trk[2].engine && trk[2].engine != trk[3].engine &&
-          trk[3].engine != trk[4].engine &&
-          trk[0].engine != trk[2].engine && trk[0].engine != trk[3].engine && trk[0].engine != trk[4].engine &&
-          trk[1].engine != trk[3].engine && trk[1].engine != trk[4].engine &&
-          trk[2].engine != trk[4].engine);
+    printf("load: %u parts, %u engines, %u gated, master EQ %d, FX on 4 parts, ARP+SEQ running\n",
+           (unsigned)NPART, (unsigned)NPART, voices, master_eq.active);
+    check("six parts hold twelve gated voices at once (3+3+2+2+2+2 asked)", voices == 12u && NPART == 6);
+    {   uint32_t a, c, distinct = 1;
+        for (a = 0; a < NPART; a++)
+            for (c = a + 1u; c < NPART; c++)
+                distinct &= trk[a].engine != trk[c].engine;
+        check("the six parts really carry six different engines", distinct);
+    }
     check("the master EQ's biquads are in the mix, not bypassed", master_eq.active == 1);
 
     /* ---- the scene, block by block: knobs and presets moving while it plays --------------------------- */
@@ -206,8 +206,9 @@ int main(void)
         rms[p] = rms_of(out, CTL);
         printf("load: solo T%u  rms %7.1f  peak %6d\n", p + 1u, rms[p], peak_of(out, CTL));
     }
-    check("every one of the five parts carries signal on its own output",
-          rms[0] > 100.0 && rms[1] > 100.0 && rms[2] > 100.0 && rms[3] > 100.0 && rms[4] > 100.0);
+    check("every one of the six parts carries signal on its own output",
+          rms[0] > 100.0 && rms[1] > 100.0 && rms[2] > 100.0 && rms[3] > 100.0 && rms[4] > 100.0 &&
+          (NPART < 6u || rms[5] > 100.0));
 
     /* ---- the buses: with every part muted the returns must still ring (the sends feed them) ----------- */
     for (p = 0; p < NPART; p++)

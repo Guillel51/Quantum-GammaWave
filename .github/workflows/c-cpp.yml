@@ -169,12 +169,12 @@ jobs:
       - name: a function that only calls itself
         run: python3 tests/no_self_call_test.py
 
-      # (FASE 1/6 2026-12-28) SIX PARTS STAY AN EXPERIMENT. The six-part image reached the linker and stopped on an XIP
-      # overflow; the shipped configuration is five, and this test fails if a later edit makes six the default, adds an
-      # unguarded six-part branch, or lets the five-part scratch grow. A test the suite does not run is the same as no
-      # test, so it lives here, beside the other source-only checks.
-      - name: six parts are quarantined (the shipped image has five)
-        run: python3 tests/six_parts_quarantine_test.py
+      # (v3.7.8) SIX PARTS SHIP. The default NPART is six, TRK_DEF has the sixth power-on part, MENU > AUDIO > TRACKS
+      # offers 4 ECO / 5 BAL / 6 FULL, and the five-part measurement profile (-DNPART=5) still builds. This test
+      # fails if a later edit moves any of those, or lets the six-part SCRATCH branch leave the source. A test the
+      # suite does not run is the same as no test, so it lives here, beside the other source-only checks.
+      - name: six parts are the shipped configuration
+        run: python3 tests/six_parts_shipped_test.py
 
       # (FASE 1/6 2026-12-28) THE SOURCE-ONLY TESTS THAT NOBODY RAN. Five tests under tests/ existed, passed on this
       # host and were named by no workflow and not by tests/run_tests.sh -- a regression in any of them could not turn a

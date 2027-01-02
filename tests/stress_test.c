@@ -7,7 +7,8 @@
  * while all of it happens. This runs those on the host build of the same seq/voice/fx sources the firmware uses
  * (tests/hostsim.c) and checks the invariants a fault would break:
  *
- *   A. every configuration runs: NTRK 4 and 5, the pool, the engine switches, the drum kit, the FX churn --
+ *   A. every configuration runs: 4, 5 and 6 live tracks of the shipped six, the pool, the engine switches,
+ *      the drum kit, the FX churn --
  *      no voice beyond the pool, no meset output outside 16 bits, fx_bad never set (fx_run's own out-of-range
  *      detector), and the delay's loop level stays under its guard;
  *   B. high FEEDBK with presets changed under it: the delay never pins, and it decays after the input stops;
@@ -88,7 +89,7 @@ int main(void)
     int32_t pl, pr, wl = 0, wr = 0;
 
     /* ---------------- A. the configurations, churning everything ---------------- */
-    for (nt = 4; nt <= 5; nt++) {
+    for (nt = 4; nt <= NPART; nt++) {
         host_tracks_init();
         trk_live = nt;
         song.g[G_BPM] = 120;
@@ -138,7 +139,8 @@ int main(void)
         printf("stress: %u tracks: %u voices at once (pool %u), peaks %u / %u, fx trips %u, delay %d\n",
                nt, vmax, (unsigned)NVOICE, peak_l, peak_r, (unsigned)fx_trips, fx.dly_env);
         check(nt == 4u ? "TRACKS 4: presets, engines, drum and FX changed under the sequencer"
-                       : "TRACKS 5: presets, engines, drum and FX changed under the sequencer", 1);
+                       : nt == 5u ? "TRACKS 5: presets, engines, drum and FX changed under the sequencer"
+                                  : "TRACKS 6: presets, engines, drum and FX changed under the sequencer", 1);
         check("no voice beyond the pool was ever handed out", vmax <= NVOICE);
         check("the mix stayed inside 16 bits on both channels", peak_l <= 32767u && peak_r <= 32767u);
         check("fx_run's out-of-range detector never fired (fx_bad)", fx_bad == 0);
@@ -147,8 +149,8 @@ int main(void)
 
     /* ---------------- B. high feedback, presets changed under it, then silence ---------------- */
     host_tracks_init();
-    trk_live = 5;
-    for (k = 0; k < 5u; k++) {
+    trk_live = NTRK;
+    for (k = 0; k < NTRK; k++) {
         host_preset(&trk[k], rnd((uint32_t)NENGINES), rnd(8));
         lane(&trk[k], k, 0);
     }
@@ -187,6 +189,6 @@ int main(void)
     not_measured("the watchdog and the fault vectors (hal, needs the AC791N)");
     not_measured("DMA underrun and the audio clock (hal, needs the AC791N)");
 
-    printf("stress: %s (%d checks, %d not measured)\n", bad ? "FAILED" : "all invariants held", 10, nm);
+    printf("stress: %s (%d checks, %d not measured)\n", bad ? "FAILED" : "all invariants held", 12, nm);
     return bad ? 1 : 0;
 }

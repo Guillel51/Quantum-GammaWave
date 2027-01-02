@@ -1998,11 +1998,14 @@ static __attribute__((noinline)) void graph_slicer (const track_t *gt, uint16_t 
     fx_emblem(228 - 17 - 2, 88, 17, 31, mode == SL_OFF ? 0 : (int32_t)((pat & 1u) ? 190 : 90));   /* (v3.4.41) a
                                                                                                   * little smaller and
                                                                                                   * a little higher */
-    for (i = 0; i < NTRK + 2u; i++) {                   /* T1..T6, FX: in or not */
-        int32_t x = 8 + 32 * (int32_t)i, on = song.g[i == NTRK + 1u ? G_SLFX : i == NTRK ? G_SLT6 : G_SLT1 + i] != 0;
+    for (i = 0; i < NTRK + 1u; i++) {                   /* T1..T6, FX: in or not. G_SLT6 is G_SLT1 + 5, so the
+                                                         * NTRK tracks are G_SLT1 + i and only FX is extra; with
+                                                         * NPART 6 the old NTRK + 2 drew a seventh chip "7" at
+                                                         * x 232, past the 240-px screen (v3.7.8) */
+        int32_t x = 8 + 32 * (int32_t)i, on = song.g[i == NTRK ? G_SLFX : G_SLT1 + i] != 0;
         uint16_t fill = on ? (mode == SL_OFF ? T_MID : c) : T_RAISE, ink = on ? T_INK : T_DIM;
         char b[3] = {(char)('1' + i), 0, 0};
-        if (i == NTRK + 1u) { b[0] = 'F'; b[1] = 'X'; }
+        if (i == NTRK) { b[0] = 'F'; b[1] = 'X'; }
         GFX_HOOK_ALIGN(x, 74, x + 26, 90, AL_HV, "SLICER bus chip label centred");
         cv_pill(x, 74, 26, 16, 4, &AF_S, b, CAP_IN(S, 16), ink, fill, T_SURF);
     }
