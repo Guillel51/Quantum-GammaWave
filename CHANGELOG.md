@@ -1,3 +1,15 @@
+## v3.7.7 — P0: cierra esperas sin reloj y libera recursos para 5 y 6 pistas
+
+P0: cierra esperas sin reloj y libera recursos para 5 y 6 pistas
+
+- LED dim, OTA RX/TX, ota_idle y loader solo alimentan o salen con reloj o progreso real.
+- Recuperacion de core 1 respeta el latch barred tras fallo.
+- El enlace .bssmerged empaqueta los grupos GlobalMerge a 4 B; fm1_mc_box y um_ring conservan su alineacion.
+- project.c comparte lectores y cola de guardado: storage + ota queda en 19852 B (5 pistas) y 20070 B (6 pistas) contra cap 20224.
+- La imagen de 6 pistas compila, enlaza y queda con 6810 B libres de XIP, 6828 de RAM y 3244 de LOWBUF; tiene baseline propio tests/margin_baseline_npart6.json.
+- Tests host de TIMER4 congelado, reloj congelado en OTA/MIDI, core 1 barred, formatos de proyecto y backup.
+- Evidencia fisica de v3.7.3 y pendientes de FM-1 en docs/P0_WATCHDOG_ROOT_CAUSE_V373_PHYSICAL.md; nada fisico medido.
+
 ## v3.7.6 — Fase 3/4: voice allocation y monitor de carga; liberación de recursos para 6 pistas
 
 Fase 3/4: voice allocation y monitor de carga; liberación de recursos para 6 pistas
