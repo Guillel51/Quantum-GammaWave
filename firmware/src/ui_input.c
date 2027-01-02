@@ -1071,6 +1071,20 @@ static void edit_param(uint32_t slot, int32_t steps)
     if ((pg->scope == SC_STEP || pg->graph == GR_STEPS) && busy_stop())
         return;
     if (pg->scope == SC_STEP) {
+        /* (v3.7.8) THE PATTERN'S LEN FROM THE SEQ'S FIRST PAGE: ACC + KNOB 1 is the same gesture the
+         * DRUM grid already has, and the first page of SEQ (STEP) now shares it, so a pattern's length
+         * can be changed without walking to PATTERN or GLOB > LENGTH. While GLOB > LENGTH links the
+         * patterns, glen_sync carries the new value to every track. */
+        if (slot == 0u && black_held(GK_ACC)) {
+            int32_t n;
+            char m[20];
+            if (busy_stop()) return;
+            n = (int32_t)seq_len_turn(TSEL, steps > 0 ? 1 : -1);
+            if (ui.cursor >= (uint32_t)n) cursor_set(n - 1);
+            str_kv(m, sizeof m, "LEN ", n);
+            ui_message(m);
+            return;
+        }
         step_edit(slot, steps);
         return;
     }
@@ -1526,6 +1540,16 @@ static void presets_turn(int32_t s)
 {
     const page_t *pg = cur_page();
     uint32_t g = pg->graph;
+    /* (v3.7.8) ACC + PRESETS jumps to the next / previous engine from the popup and the Save/PRESETS
+     * page too: the browser's KNOB 2 did this only on GR_BROWSE, while the transient HUD and SAVE had
+     * no engine step. It loads the engine's first preset, as KNOB 2 does. */
+    if (black_held(GK_ACC) && (ui.home || g == GR_BROWSE || pg->fam == FAM_SAVE)) {
+        select_engine(eng_step(TSEL->eng_req, s > 0 ? 1 : -1));
+        ui.home_pulse = ui.frame;
+        ui.preset_pop_ms = fm1_ms ? fm1_ms : 1u;
+        ui.graph_sig = 0;
+        return;
+    }
     if (ui.home || g == GR_BROWSE) {
         ui.home_pulse = ui.frame;                        /* (v1.11) a knob turned on HOME: same response */
         preset_step(s);

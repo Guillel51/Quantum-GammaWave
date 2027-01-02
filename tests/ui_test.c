@@ -5860,6 +5860,23 @@ static int test_fm4_retired(void)
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
                  eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_DRUM);
+    {   /* (v3.7.8) ACC + PRESETS on HOME / the transient popup and on SAVE: next / previous engine */
+        ui_power_on();
+        set_engine_of(TSEL, 0);
+        go_home(); frame();
+        fm1_in.notes |= 1u << key_at(1, GK_ACC); frame();
+        turn(EN_PRESET, 1);
+        ok = TSEL->eng_req == ENGI_FM6 && ui.preset_pop_ms != 0;
+        turn(EN_PRESET, -1);
+        fm1_in.notes = 0; frame();
+        ok &= TSEL->eng_req == 0u;
+        go_page(GR_BROWSE); frame();
+        fm1_in.notes |= 1u << key_at(1, GK_ACC); frame();
+        turn(EN_PRESET, 1);
+        fm1_in.notes = 0; frame();
+        ok &= TSEL->eng_req == ENGI_FM6;
+        bad += check("ACC + PRESETS: jumps to the next / previous engine from HOME's popup and PRESETS", ok);
+    }
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE", "LOFI", "VOICE", "WHEEL", "NOISE", "WTABLE", "ADDTV",
                                             "DRUM"};
@@ -13001,6 +13018,18 @@ static int test_global_len(void)
     ok &= grid_on() && song.g[G_GLEN] == 34 && trk[0].p[P_SLEN] == 34;
     for (k = 1; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 34;
     bad += check("DRUM grid ACC + KNOB 1 LEN while linked: 32 + 2 = 34 on every pattern", ok);
+    /* (v3.7.8) the SEQ's first page (STEP) has the same ACC + KNOB 1 LEN, and it follows GLOB > LENGTH */
+    ui_power_on();
+    for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = (int16_t)own[k];
+    go_title("LENGTH"); turn(EN_K1, 32);
+    open_family(FAM_SEQ); frame();
+    ok = cur_page()->scope == SC_STEP && cur_page()->graph == GR_ROLL && trk[0].p[P_SLEN] == 32;
+    fm1_in.notes |= 1u << key_at(1, GK_ACC); frame();
+    turn(EN_K1, 1); turn(EN_K1, 1);
+    fm1_in.notes = 0; frame();
+    ok &= song.g[G_GLEN] == 34 && trk[0].p[P_SLEN] == 34;
+    for (k = 1; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == 34;
+    bad += check("SEQ > STEP ACC + KNOB 1 LEN while linked: 32 + 2 = 34 on every pattern", ok);
     go_title("LENGTH"); turn(EN_K1, -64);
     ok = song.g[G_GLEN] == 0;
     for (k = 0; k < NTRK; k++) ok &= trk[k].p[P_SLEN] == (int16_t)own[k];

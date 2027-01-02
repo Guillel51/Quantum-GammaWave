@@ -2576,7 +2576,7 @@ static int regions_main(void)
         reg_t col[NTRK];
         uint32_t old = song.sel, inside = 0, total, c;
         for (c = 0; c < NTRK; c++)
-            col[c] = rrect(CN[c], T6_X(c), Y_GRAPH, T6_X(c) + T6_W - 1, Y_GRAPH + H_GRAPH - 1);
+            col[c] = rrect(CN[c], T6_X(c), Y_GRAPH, T6_X(c) + T6_W, Y_GRAPH + H_GRAPH);   /* bounds are exclusive */
         track_select((old + 1u) % trk_live);        /* the ALGORITHM encoder's own call: its invalidation */
         written = rnext();
         printf("  el cambio de pista: %u px escritos\n", written);
