@@ -1853,7 +1853,7 @@ async function startWatch(rq) {
 }
 
 /* ------------------------------------------------------------ mixer (v3) --- */
-/* The TRACKS page in the editor: TRACK (engine, preset, level, mute, armed of all four) and TRACK_DUMP
+/* The TRACKS page in the editor: TRACK (engine, preset, level, mute, armed of all six) and TRACK_DUMP
    of each track for its P_PAN. Level and mute go through TRACK_MIX (any track). Pan: TRACK_PARAM (v4, any track); with v3 firmware a plain SET, which reaches only the
    selected track: another track is selected for it and the selection is put back (TRACK pushes no
    RELOAD). ids: {pan: P_PAN id} */
@@ -3672,7 +3672,7 @@ function showTab(name) {
   if (name === "fm6" && prev !== "fm6" && dev && dev.dump && dev.info.fm6 && !fm6Listing) op(fm6Refresh);
 }
 function renderPanels() {
-  /* the Tracks tab only with a four-track firmware */
+  /* the Tracks tab only with a firmware that reports tracks (NTRK; six in the current build) */
   const tracksOk = !dev || hasTracks() || !dev.info;
   const fm6Off = !!dev && !!dev.info && !dev.info.fm6;             /* the 6-OP FM tab: a hint without FM6 firmware */
   const want = tab === "tracks" && dev && dev.info && !hasTracks() ? "sound" : tab;

@@ -1,3 +1,5 @@
+<!-- SUPERSEDED: v3.7.8 publicó seis partes por defecto (tests/six_parts_shipped_test.py). Estado actual y
+     auditoría de la Fase 4/4 en docs/PHASE_04_SIX_TRACK_READINESS.md. Este documento queda como historia. -->
 # SIX PARTS READINESS — preparación para volver a seis pistas (2026-12-30)
 
 **Decisión: seis partes NO se habilitan.** La imagen que se publica sigue siendo de **cinco partes**

@@ -6,7 +6,7 @@
 
 **Six synth tracks and a drum machine. Twelve voices. Ten engines. One M-VAVE FM-1.**
 
-`v3.7.9` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
+`v3.7.10` · identity `FM-1_965` · GPL-3.0-only · JieLi AC791N · 240 × 240
 
 [**Portal**](https://guillel51.github.io/Quantum-GammaWave/) ·
 [**Web Emulator**](https://guillel51.github.io/Quantum-GammaWave/emulator/) ·
@@ -16,7 +16,7 @@
 
 </div>
 
-![The firmware's HOME screen: orbital system, spectrum with the filter curve, encoder row and the five-track strip](assets/screenshots/quantum_01_home.png)
+![The firmware's HOME screen: orbital system, spectrum with the filter curve, encoder row and the six-track strip](assets/screenshots/quantum_01_home.png)
 
 *Rendered by the firmware's own drawing code at 240 × 240. Every image in this README comes from that code; there is no mock-up of the instrument, no photograph of a device this project does not have, and no illustration of a panel it does not draw.*
 

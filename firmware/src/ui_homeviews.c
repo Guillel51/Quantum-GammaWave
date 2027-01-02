@@ -6,8 +6,8 @@
  * the same list of screens, the last one returning to the first (ui.c go_home). Two of them are here:
  *
  *   OVERVIEW  what is loaded and what it is doing: the track's engine and sound, the tempo, the transport, and the
- *             five tracks' patterns as 64 cells each, so a project's shape is read at a glance.
- *   MIXER     the five tracks' levels, pan, mute and voices at once, so a desk's last look is the same on HOME.
+ *             six tracks' patterns as 64 cells each, so a project's shape is read at a glance.
+ *   MIXER     the six tracks' levels, pan, mute and voices at once, so a desk's last look is the same on HOME.
  *   SYSTEM    how the instrument itself is: the version, the audio ISR's measured load, the voices in use, the
  *             battery's step, the clock source and the uptime -- every row a number the firmware already keeps,
  *             none of them invented.
@@ -193,6 +193,10 @@ static void hv_knobs(uint16_t c, int32_t x, int32_t y, int32_t w, int32_t h)
     }
     cv_rect(x, y, sum >> 3, h, c);
 }
+/* (FASE 4/4) SIX ROWS, SIX PATTERNS. With NPART 6 the sixth OVERVIEW row sat at y = 210, below the body's
+ * last row (204); six rows use a 17 px pitch, which lands T6 on y = 185 and keeps its cells and meter inside
+ * the body. The five-part profile keeps the original 22 px pitch. */
+#define HV_OVERVIEW_ROW_PITCH (NTRK > 5 ? 17 : 22)
 static void hv_overview(const track_t *t, uint16_t c)
 {
     char b[28], pn[20];
@@ -258,13 +262,13 @@ static void hv_overview(const track_t *t, uint16_t c)
 
     /* (v3.4.23) THE MASTER BAR LEAVES THIS SCREEN. It sat at row 84 with its percentage at 82: both fell on the
      * STATE row (ink 83..91) and on the first track's cells, and MIXER already draws the same two numbers as its
-     * own band. The row it took is the row the five tracks needed. */
+     * own band. The row it took is the row the tracks needed. */
 
-    /* pass 1: the five parts' patterns, 64 steps each (a cell every 3 px, 2 wide) */
+    /* pass 1: the six parts' patterns, 64 steps each (a cell every 3 px, 2 wide) */
     {   uint32_t k, i;
         for (k = 0; k < NTRK; k++) {
             const track_t *q = &trk[k];
-            int32_t y = 100 + (int32_t)k * 22;
+            int32_t y = 100 + (int32_t)k * HV_OVERVIEW_ROW_PITCH;
             int32_t used = 0;
             b[0] = 'T';
             fmt_int(b + 1, (int32_t)k + 1);

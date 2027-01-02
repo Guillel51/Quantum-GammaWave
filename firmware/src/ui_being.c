@@ -2599,7 +2599,7 @@ static __attribute__((noinline)) void graph_being(const track_t *t)
 }
 
 /* ============================================================================
- * 5. SCREEN 1 (HOME): SPECTROGRAM FILTER BAY + BLAZING SUN/MOON + HEARTH & 5 TRACKS
+ * 5. SCREEN 1 (HOME): SPECTROGRAM FILTER BAY + BLAZING SUN/MOON + HEARTH & 6 TRACKS
  *    (Matches planned_1_home.png & latest GammaWave screenshot)
  * ============================================================================ */
 /* (FASE 3 VISUAL v3.4.11) HOME 1/5 AND 2/5 SAY WHO THEY ARE. Track, engine, preset and BPM were spread over
@@ -2712,18 +2712,30 @@ static __attribute__((noinline)) void graph_ecosys(void)
     }
     cv_rect(104, 92, 124, 1, T_LINE);
 
-    /* 6 Compact Track Ingot Indicators (T1..T6) at bottom of Hearth Bay */
+    /* 6 Compact Track Ingot Indicators (T1..T6) at bottom of Hearth Bay.
+     * (FASE 4/4) Each ingot names its track and its engine (track digit + two engine letters, e.g. "1AN"),
+     * dims when muted and keeps a lit bar for its level; the selected one pulses its fill (frozen with ANIM
+     * OFF), the soloed one carries an accent rail above it and the soloed sel gets the coloured rim. No ISR
+     * work: all of it is drawing from state the audio side already publishes. */
     for (c = 0; c < NTRK; c++) {
         track_t *t = &trk[c];
+        const engine_t *e = ENGINES[t->eng_req % NENGINES];
         int32_t x = 104 + (int32_t)c * 21, y = 95, w = 19, h = 20;
         int32_t v = t->vu * 256 / 7000;
-        int sel = (c == song.sel), muted = (t->p[P_MUTE] || c >= trk_live);
-        char num[2] = {(char)('1' + c), 0};
+        int sel = (c == song.sel), muted = (t->p[P_MUTE] || c >= trk_live), solo = (int32_t)((perf_solo >> c) & 1u);
+        int32_t pulse = dt ? (int32_t)((ui.frame / 2u) % 12u) : 0;
+        char num[4] = {(char)('1' + c), e->name[0], e->name[1], 0};
+        uint16_t fill;
+        if (pulse > 6) pulse = 12 - pulse;
+        fill = sel ? ux_mix(T_RAISE, T_ACCENT, 18 + pulse * 22)
+                   : solo ? ux_mix(T_BG, T_ACCENT, 26) : T_BG;
         if (v > 256) v = 256;
         if (dt)
             en[c] = v > en[c] ? v : en[c] + (v - en[c]) / 4;
-        cv_pill(x, y, w, h, 2, &AF_S, num, 1, sel ? T_ACCENT : muted ? T_DIM : T_TEXT,
-                sel ? T_RAISE : T_BG, T_BG);
+        if (solo)
+            cv_rect(x + 2, y - 2, w - 4, 1, T_ACCENT);
+        cv_pill(x, y, w, h, 2, &AF_S, num, 1, sel ? T_TEXT : muted ? T_DIM : T_TEXT,
+                fill, sel ? c : T_BG);
         gw_segbar(x + 2, y + 14, w - 4, 4, 3, muted ? 0 : en[c], 72, 0);   /* (v1.9) no floor: silence reads as silence */
     }
     /* (v3.4.12) NO IDENTITY CHIP ON HOME 1/5. The chip the last version put at (14, 5) landed inside the forge

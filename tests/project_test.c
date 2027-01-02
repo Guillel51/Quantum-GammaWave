@@ -931,10 +931,11 @@ int main(void)
               !memcmp(g.name, "SIX", 3) && !memcmp(g.g, f.g, sizeof f.g) && !memcmp(g.dx, f.dx, sizeof f.dx);
         ok &= MOTION_TRK(&g.motion.event[0]) == 3u && MOTION_STEP(&g.motion.event[0]) == 9u && MOTION_VAL(&g.motion.event[0]) == 33 &&
               MOTION_TRK(&g.motion.event[1]) == 4u && MOTION_VAL(&g.motion.event[1]) == -20;
-        bad += check("FUNC: five tracks round trip (steps, ratchet, chance, patches, T4 / T5 motion, name, globals)", ok);
+        bad += check("FUNC: six tracks round trip (steps, ratchet, chance, patches, T5 / T6 motion, name, globals)", ok);
         ok = proj_pack_vb(&gs, &f) && proj_import(&h, &gs, sizeof gs) && !memcmp(h.t, f.t, PROJ_LT * sizeof f.t[0]) &&
-             h.t[4].engine == trk_def_engine(4u) && h.t[4].step[0].time == ST_REST;
-        bad += check("FUNB (0.5) -> five tracks: its four kept, T5 at its power-on sound, empty", ok);
+             h.t[4].engine == trk_def_engine(4u) && h.t[4].step[0].time == ST_REST &&
+             h.t[5].engine == trk_def_engine(5u) && h.t[5].step[0].time == ST_REST;
+        bad += check("FUNB (0.5) -> six tracks: its four kept, T5 and T6 at their power-on sounds, empty", ok);
         {   /* (FASE 12/12 2026-12-29) the master EQ and M-WIDTH round trip; a project without the block reads their defaults;
              * the defaults write no block, so a project that never touched them is packed as it was */
             static project_t s1, s2;
@@ -1009,7 +1010,45 @@ int main(void)
         ok = !proj_pack(&fs, &f) && proj_full;
         f.t[0].step[0].n = 9;                           /* (a value out of range: not for room) */
         ok &= !proj_pack(&fs, &f) && !proj_full;
-        bad += check("FUNC: five full tracks do not fit: not packed, proj_full (SECTION FULL); a bad value: not proj_full", ok && n);
+        bad += check("FUNC: six full tracks do not fit: not packed, proj_full (SECTION FULL); a bad value: not proj_full", ok && n);
+    }
+    {   /* (FASE 4/4) A FIVE-TRACK FUNC OF v3.7.7 (NPART=5) IN THE SIX-PART BUILD: T1..T5 keep every value and T6 takes
+         * its power-on sound (TRK_DEF[5]: WHEEL, PROJ_DEF_SOUND) with no steps, its init patch and no motion. The
+         * fixture is the real packed store written by this source with -DNPART=5 (tests/fixtures/func5_project.bin). */
+        static project_t q5;
+        static project_store_t s5;
+        uint32_t k;
+        FILE *fp = fopen("tests/fixtures/func5_project.bin", "rb");
+        size_t got;
+        int ok = 0;
+        if (!fp)
+            fp = fopen("../tests/fixtures/func5_project.bin", "rb");
+        if (fp) {
+            got = fread(s5.raw, 1, sizeof s5, fp);
+            fclose(fp);
+            ok = got == sizeof s5 && s5.raw[67] == 5u && ((const uint32_t *)s5.raw)[0] == PROJ_MAGIC;
+        }
+        ok = ok ? proj_import(&q5, &s5, sizeof s5) != 0 : 0;
+        ok = ok && q5.parts == NPART && q5.sel == 4u && !memcmp(q5.name, "FIVE", 4) && q5.motion.count == 1u;
+        ok = ok && q5.t[0].step[0].note[0] == 48u && q5.t[1].step[1].note[0] == 55u &&
+             q5.t[2].step[2].note[0] == 67u && q5.t[3].engine == ENGI_DRUM && q5.t[3].step[3].note[0] == 36u;
+        ok = ok && q5.t[4].engine == ENGI_PHASE && q5.t[4].preset == 1u && q5.t[4].p[P_LEVEL] == 71 &&
+             q5.t[4].p[P_PAN] == -12 && q5.t[4].p[P_REV] == 33 && q5.t[4].p[P_ATK] == 17 &&
+             q5.t[4].step[4].time == ST_NOTE && q5.t[4].step[4].n == 3u && q5.t[4].step[4].note[0] == 60u &&
+             q5.t[4].step[4].note[2] == 67u && MOTION_TRK(&q5.motion.event[0]) == 4u &&
+             MOTION_STEP(&q5.motion.event[0]) == 4u && MOTION_VAL(&q5.motion.event[0]) == -17;
+        bad += check("FUNC v3.7.7 (5 tracks, b[67]=5) -> six: T1..T5 keep engine, preset, params, steps and motion", ok);
+        ok = q5.t[5].engine == trk_def_engine(5u) && q5.t[5].preset == PROJ_DEF_SOUND;
+        for (k = 0; k < NSTEP && ok; k++)
+            if (q5.t[5].step[k].time != ST_REST || q5.t[5].step[k].n)
+                ok = 0;
+        ok = ok && q5.t[5].p[P_LEVEL] == param_desc_of(trk_def_engine(5u), P_LEVEL)->def &&
+             q5.t[5].p[P_REV] == param_desc_of(trk_def_engine(5u), P_REV)->def &&
+             !memcmp(q5.fm6[5], FM6_INIT, FM6_PACKED) && trk_def_engine(5u) == ENGI_WHEEL;
+        for (k = 0; k < q5.motion.count && ok; k++)
+            if (MOTION_TRK(&q5.motion.event[k]) == 5u)
+                ok = 0;
+        bad += check("  T6 takes its power-on sound (WHEEL, PROJ_DEF_SOUND), default params, init patch, no steps nor motion", ok);
     }
     {   /* (FASE 8) the matrix's slots 5..8 travel in the project, in its own 'M' 'X' block (none before) */
         project_t f8;

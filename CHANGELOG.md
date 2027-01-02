@@ -1,3 +1,15 @@
+## v3.7.10 — FASE 4/4: SIX TRACK READINESS (auditoría e integración completa de seis pistas)
+
+FASE 4/4 SIX TRACK READINESS: seis pistas integradas en firmware, UI, secuenciador, proyectos, editor, MIDI, Web Studio, emulador y documentación.
+
+- Arquitectura: `NPART=NTRK=6` por defecto, `NVOICE=12`, `VPOOLN=18`, `trk[6]`, `eng_arena[6]`, `slot_arena[6]`, `vpart_taken/denied[6]`, máscara `MC_PM=0x3F`; T6 arranca en WHEEL/preset 0 (`TRK_DEF[5]`), no en ANALOG. Sin límites activos de 5 ni cambios de caps, pisos, umbrales o voces.
+- UI: OVERVIEW con seis filas a 17 px (T6 en el cuerpo, fuera del pie); HOME1 con selector T1–T6 de ingot por pista (código de pista + dos letras de motor), pulso de selección sin ISR, congelado con ANIM OFF, rail accent en solo y mute atenuado; MIXER de seis filas verificado por nivel; textos activos y públicos actualizados a seis pistas.
+- Proyectos: FUNC de 3 840 B guarda NTRK=6, checksum/daño/fuzz; compatibilidad FUNC de 5 pistas con fixture real (`tests/fixtures/func5_project.bin`: T6 toma el sonido de arranque) y FUN1..FUNB sin reinterpretar; SECTION FULL con seis llenas; DRUM-X y patch FM6 por pista intactos.
+- MIDI/secuencia/automatización: CH1–6 → T1–T6, 7–16 ignorados, ROUT SEL sobre T6; locks y automatización de T6 aislados de T5; grabación T6 solo en T6; 24 notas densas con pool ≤ 12 y voz por parte.
+- Nuevo test integral `tests/six_tracks_phase4_test.c` (layout/memoria/defaults, UI OVERVIEW/MIXER/HOME1, MIDI, locks T6, dos combos de seis motores con DRUM-X + los diez motores, 600 bloques de audio, 24 notas, hexa guardado/carga, páginas) y ampliación de `tests/project_test.c`, `web/test_web.mjs`, `tests/six_parts_shipped_test.py` y `tests/run_tests.sh`.
+- Mediciones HOST: trk 12 048 B (2 008 B/pista), vpool 1 872 B, eng_arena 7 200 B, slot_arena 1 656 B, project_t 9 644 B, project_store 3 840 B, motion 260 B; combos de 600 bloques (0.44 s audio): 6–8 % y 26–35 % de tiempo real HOST (wall 26–34 ms / 112–153 ms), peak ≤ 18 491, jumps ≤ 16 967, 0 NaN, 0 clips, seis partes oídas `0x3F`.
+- Informe: `docs/PHASE_04_SIX_TRACK_READINESS.md` con matriz IMPLEMENTADO/TESTEADO/MEDIDO/PENDIENTE. Medición AC791N/XIP/RAM/LOWBUF/POOL/RAMTEXT de v3.7.10 y baseline de píxeles: se registran con el `target build` y `host tests` del commit de release. Nada físico medido (FM-1 no disponible).
+
 ## v3.7.9 — recursos: más margen de XIP que v3.7.7 (7 390 B libres) y de RAM (6 956 B)
 
 Recursos: más margen de XIP que v3.7.7 (7 390 B libres) y de RAM (6 956 B)

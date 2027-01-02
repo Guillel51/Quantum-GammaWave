@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Six parts are the shipped configuration (v3.7.8).\n\n    python3 tests/six_parts_shipped_test.py\n\nThe firmware now builds with NPART 6 by default: TRK_DEF has the sixth power-on sound, MENU > AUDIO >\nTRACKS offers 4 ECO / 5 BAL / 6 FULL, the MIXER has six columns, and the five-part measurement profile\nstill builds with -DNPART=5 (tests/margin_baseline.json). This source test holds those promises so a\nlater edit cannot quietly drop back to five or break the five-part profile:\n\n  1. firmware/src/core.h is overridable and defaults to 6;\n  2. tools/build.py accepts only 5 or 6, passes no unconditional count, and prints the right default;\n  3. build.sh passes no part count of its own;\n  4. TRK_DEF lists a sixth power-on part (WHEEL's first), behind NPART >= 6 so the five-part profile builds;\n  5. the TRACKS menu has three names (4 ECO / 5 BAL / 6 FULL) and three values;\n  6. the six-column MIXER and the six-part project scratch are guarded by NPART;\n  7. the target workflow builds six by default and still accepts the five-part profile.\n"""
+"""Six parts are the shipped configuration (v3.7.8).\n\n    python3 tests/six_parts_shipped_test.py\n\nThe firmware now builds with NPART 6 by default: TRK_DEF has the sixth power-on sound, MENU > AUDIO >\nTRACKS offers 4 ECO / 5 BAL / 6 FULL, the MIXER has six columns, and the five-part measurement profile\nstill builds with -DNPART=5 (tests/margin_baseline.json). This source test holds those promises so a\nlater edit cannot quietly drop back to five or break the five-part profile:\n\n  1. firmware/src/core.h is overridable and defaults to 6;\n  2. tools/build.py accepts only 5 or 6, passes no unconditional count, and prints the right default;\n  3. build.sh passes no part count of its own;\n  4. TRK_DEF lists a sixth power-on part (WHEEL's first), behind NPART >= 6 so the five-part profile builds;\n  5. the TRACKS menu has three names (4 ECO / 5 BAL / 6 FULL) and three values;\n  6. the six-column MIXER and the six-part project scratch are guarded by NPART;\n  7. the target workflow builds six by default and still accepts the five-part profile;\n  8. FASE 4/4: six-row OVERVIEW/MIXER, animatable T1..T6 selector, CH1-6 comments and web tests for T5/T6.\n"""
 import re
 import sys
 from pathlib import Path
@@ -26,6 +26,12 @@ def main():
     storage = (ROOT / "firmware/src/storage.c").read_text()
     graph = (ROOT / "firmware/src/ui_graph.c").read_text()
     target = (ROOT / ".github/workflows/target.yml").read_text()
+    homeviews = (ROOT / "firmware/src/ui_homeviews.c").read_text()
+    being = (ROOT / "firmware/src/ui_being.c").read_text()
+    seq = (ROOT / "firmware/src/seq.c").read_text()
+    midi = (ROOT / "firmware/src/midi_control.c").read_text()
+    editor = (ROOT / "web/editor.html").read_text()
+    webtest = (ROOT / "web/test_web.mjs").read_text()
 
     # 1. the default is six, and an override is possible
     m = re.search(r"#ifndef NPART\s*\n#define NPART (\d+)", core)
@@ -69,6 +75,22 @@ def main():
           re.search(r"inputs:\s*\n\s*npart:[^\n]*\n(?:.*\n){0,5}?\s*default: \"6\"", target) is not None)
     check("target.yml: FELUCCA_NPART falls back to 6",
           target.count("inputs.npart || '6'") >= 2)
+
+    # 8. FASE 4/4 six-track UI, comments and web coverage
+    check("ui_homeviews.c: OVERVIEW rows use the six-row pitch (17 px) and fit inside the body",
+          re.search(r"#define HV_OVERVIEW_ROW_PITCH \(NTRK > 5 \? 17 : 22\)", homeviews) is not None and
+          "k * HV_OVERVIEW_ROW_PITCH" in homeviews)
+    check("ui_being.c: HOME1 T1..T6 selector names the engine (two letters) and shows solo/mute",
+          "e->name[0], e->name[1]" in being and "perf_solo" in being and "muted ? T_DIM" in being)
+    check("ui_being.c: selector pulse is gated by dt (ANIM OFF) and has no ISR work",
+          "dt ? (int32_t)((ui.frame / 2u) % 12u) : 0" in being)
+    check("MIDI route comments say CH1-6, not CH1-4",
+          "CH1-4" not in core and "CH1-4" not in seq and "CH1-4" not in midi and "CH1-6" in core and "CH1-6" in seq)
+    check("ui_homeviews.c: no stale five-tracks text", "five tracks" not in homeviews and "five parts" not in homeviews)
+    check("web/editor.html: NTRK is 6 and TRACK_MIX / TRACK_STEP accept track 6",
+          "const NTRK = 6;" in editor and "a[0] >= NTRK" in editor)
+    check("web/test_web.mjs: T5/T6 track selection, step and mix are covered",
+          "E.req.track(5)" in webtest and "E.req.trackMix(5" in webtest and "T5/T6" in webtest)
 
     print("six parts: shipped" if not OK else "six parts: THE SHIPPED CONFIGURATION MOVED")
     return OK

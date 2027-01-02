@@ -206,7 +206,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_CDEPTH] = PD(PL_DEPTH, F_PCT, 0, 127, 60),
     [G_MIDI] = { PL_MIDI, F_ENUM, 0, 1, 0, PN(N_CLOCK_1)},   /* USB, TRS: N_CLOCK's last two */
     [G_DREL] = PD(PL_REL, F_PCT, 0, 100, 30),     /* DUCK's release: 40 .. 600 ms (fx.c duck_block) */
-    [G_ROUTE] = PE(PL_ROUTE, N_ROUTE, 0),          /* (was "--": stored 0 = CH1-4, as MIDI IN always was) */
+    [G_ROUTE] = PE(PL_ROUTE, N_ROUTE, 0),          /* (was "--": stored 0 = CH1-6, as MIDI IN always was) */
     [G_INFO] = PD(PL_CPU, F_INT, 0, 0, 0),
     [G_SLOT] = PD(PL_SLOT, F_INT, 1, 4, 1),
     [G_NAME] = PE(PL_NAME, N_DASH, 0),

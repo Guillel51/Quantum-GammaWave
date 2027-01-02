@@ -1134,6 +1134,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     # sequencer and recording. Built -DNPART=6; the shipped image is six (core.h, six_parts_shipped_test.py).
     $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/six_parts_ready_test" tests/six_parts_ready_test.c -lm
     run "SIX PARTS READY: MIDI note-ons into all six channels sound on six engines with the pool at 12 and no click; 18 notes asked keep a gated voice on every part; an engine change on part six cuts nobody; the sequencer reaches all six; recording armed on part six writes only part six; a reverb send on part six reaches the FX bus; a six-part project packs and imports with the sixth track intact" "$OUT/six_parts_ready_test"
+    # (FASE 4/4 2027-01-02) SIX TRACK READINESS: layout, six-row HOME OVERVIEW/MIXER and HOME1 selector,
+    # MIDI routing, automation/locks on T6, all ten engines across two six-part combinations, dense chords,
+    # voice stealing, DRUM-X lanes, six-track save/load and EDIT/SEQ selection/page memory.
+    $CC -O1 -w -DNPART=6 -DUI_NO_DRIFT=1 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/six_tracks_phase4_test" tests/six_tracks_phase4_test.c -lm
+    run "SIX TRACKS PHASE 4/4: layout/defaults, UI T1..T6 (OVERVIEW, MIXER, HOME selector), MIDI routing, T6 automation/locks, 24-note stealing, DRUM-X + all ten engines, save/load six tracks" "$OUT/six_tracks_phase4_test"
     # (FASE 9/10 2026-12-30) the old project formats and the current store in a six-part build: every FUN1..FUN8
     # converts into six parts, the packed record stays one 3 840 B flash sector, and the matrix survives six.
     $CC -O1 -w -DNPART=6 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/project6_test" tests/project_test.c -lm

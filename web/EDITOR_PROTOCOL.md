@@ -404,16 +404,19 @@ grid lives in the steps themselves, so every engine has it:
   reverb send) keep their ids, and `G_COUNT` stays 27. `G_DRLVL` and `G_DRREV` are inert: `DESC` gives
   label "-", range 0..0, and no page shows them. Id 24 (`G_DRCH`, never read since 1.0) is `G_RTYPE`
   since 1.0: the reverb's model, `DESC` label "TYPE", enum ROOM (0) / SPRING (1), on the REVERB
-  page (FX); projects of formats before FUN7 load it as ROOM. MIDI channel 10 is no longer special (channels 1..4 play
-  tracks 1..4, channels 5..16 are ignored since 1.0.3; with ROUT SEL every channel the selected track).
+  page (FX); projects of formats before FUN7 load it as ROOM. MIDI channel 10 is no longer special (channels 1..6 play
+  tracks 1..6, channels 7..16 are ignored since six parts; with ROUT SEL every channel the selected track).
 - Selecting a track with `TRACK` does not push `RELOAD` (the editor re-reads `DUMP`, the steps and the
   engine `DESC` itself); selecting one on the device does (`RELOAD` with the new track).
 - Pushes are about the selected track only: `CHANGED` (scope 0) and `STEP_CHANGED` refer to it, and
   changes to other tracks (live recording from MIDI into another track, `TRACK_*` writes) push nothing.
 - Level and mute are also `P_LEVEL` / `P_MUTE` of the selected track (`SET`); `TRACK_MIX` reaches the
   others. Presets and user presets change a part's sound but keep its `P_LEVEL`, `P_PAN`, `P_MUTE`.
-- Projects (`PROJECT`) save and load all four tracks, the selection, the song chain and the motion (FUN7;
-  FUN5 added the drum grid, FUN6 the chain). Formats 6..1 are converted; a format 1 project loads into track 1. A project saved before
+- Projects (`PROJECT`) save and load all six tracks, the selection, the song chain and the motion. FUNC
+  (packed record, 3840 bytes) stores NTRK tracks: the sixth track travels in it and an older packed project
+  with five tracks loads with its sixth track at its power-on sound. FUNB and FUN7.. load their tracks and
+  fill the rest at power-on; FUN5 added the drum grid, FUN6 the chain. Formats 6..1 are converted; a
+  format 1 project loads into track 1. A project saved before
   1.0 loads its drum track as track 4 with DRUM's kit (SAMPLE PERC until 1.0.2), its steps kept.
 - Older firmware (no NTRK in `INFO`): one instrument; skip the track UI.
 
@@ -503,7 +506,7 @@ are meaningful only while running. Rows always start from 0; the last row stops.
 
 **JIANT (FELUCCA TONIC):** a row is a section (the saved project slot 0..3 = A..D) and the bars it plays (1..64, a
 4/4 bar of 1/16 steps at the tempo); before, its second byte was the repeats of track 1's loop (1..16). A section is
-the whole project: the four tracks' sounds (engine, parameters, FM6 patch), steps and motion, swapped in on the bar,
+the whole project: the six tracks' sounds (engine, parameters, FM6 patch), steps and motion, swapped in on the bar,
 every track from its step 0; the song's tempo and globals stay. The music as it was before the start comes back when
 the song ends or stops. Sources are shared project slots; overwriting a slot changes its uses on the next start.
 
@@ -526,7 +529,7 @@ when the track's engine is not the saved one).
   device rolls once each time a step comes round, for all of it: its notes, its drum hits and a TIE. A failed
   roll plays nothing and releases what rang before. Chance is saved in projects (FUN7) and in song rows; a
   user preset does not store it. Changing it on the device pushes `STEP_CHANGED`.
-- **Motion** is knob moves recorded per step: 64 events shared by the four tracks. An event is (track, step
+- **Motion** is knob moves recorded per step: 64 events shared by the six tracks. An event is (track, step
   0..63, parameter id, value). While a track plays its motion, the step sets the value at the step and it
   holds until another step changes it; the loop restarts from the sound's own value, and stopping puts the
   sound's own values back. Parameters that can be recorded (`motion_param`): ids 0..16 (LEVEL, ENV, LFO),
@@ -611,7 +614,7 @@ ratchet byte (read every step as 1).
 
 INFO advertises `4C 01 1` after the ratchet tag (`52 01 4`). Firmware without it has no locks.
 
-- A **lock** is a motion record (the same 64 shared by the four tracks, one per track, step and id, of either kind)
+- A **lock** is a motion record (the same 64 shared by the six tracks, one per track, step and id, of either kind)
   whose value sounds on its step only. When the step plays (its chance passed; a step that does not play applies
   none of its locks) the value is set at the step's start, before its notes, and lasts the whole step (its ratchet
   parts too); the next step puts back what sounds without it: the latest automation event of that id at a step up

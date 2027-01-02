@@ -1014,7 +1014,20 @@ async function editorTracks() {
   const rl = ev.pushes.find((f) => f.cmd === C.RELOAD), sc = ev.pushes.find((f) => f.cmd === C.STEP_CHANGED);
   ok(rl && E.parse[C.RELOAD](rl.a).track === 2 && sc && E.parse[C.STEP_CHANGED](sc.a).track === 2 && E.parse[C.STEP_CHANGED](sc.a).index === 4,
     "tracks: RELOAD / STEP_CHANGED carry the selected track");
-  /* projects keep all four tracks */
+  /* T5 and T6: selection, steps and mix on the two highest tracks */
+  await rq(E.req.track(5));
+  await rq(E.req.trackStep(5, 2, { n: 1, notes: [49, 0, 0, 0], time: 0, flags: 0, vel: 80 }));
+  const mx5 = E.parse[C.TRACK_MIX](await rq(E.req.trackMix(5, 66, 1)));
+  const tr5 = E.parse[C.TRACK](await rq(E.req.track()));
+  const st5 = E.parse[C.TRACK_STEP](await rq(E.req.trackStep(5, 2)));
+  ok(mx5.track === 5 && mx5.level === 66 && mx5.mute === 1 && tr5.sel === 5 && tr5.ntrk === 6
+    && tr5.tracks.length === 6 && tr5.tracks[5].engine === 7 && tr5.tracks[5].level === 66
+    && tr5.tracks[5].mute === 1 && st5.track === 5 && st5.n === 1 && st5.notes[0] === 49,
+    "tracks: T5/T6 select, step and TRACK_MIX act on the highest tracks");
+  await rq(E.req.trackMix(5, 90, 0));
+  await rq(E.req.trackStep(5, 2, { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0 }));
+  await rq(E.req.track(2));
+  /* projects keep all six tracks */
   await rq(E.req.project(1, 3), { timeout: 4000, retries: 0 });
   await rq(E.req.trackStep(2, 5, { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0 }));
   await rq(E.req.track(0));
@@ -1022,6 +1035,10 @@ async function editorTracks() {
   const back = E.parse[C.TRACK_STEP](await rq(E.req.trackStep(2, 5)));
   const sel = E.parse[C.TRACK](await rq(E.req.track())).sel;
   ok(back.n === 2 && back.notes[0] === 60 && sel === 2, "tracks: PROJECT save / load keeps every track and the selection");
+  await rq(E.req.track(5));
+  const p6 = E.parse[C.TRACK](await rq(E.req.track()));
+  ok(p6.tracks.length === 6 && p6.tracks[5].engine === 7, "tracks: PROJECT keeps track 6 after save / load");
+  await rq(E.req.track(0));
   /* older firmware: no NTRK in INFO, no RELOAD track byte */
   const o = attachMock({ legacy: true });
   const oi = E.parse[C.INFO](await o.rq(E.req.info()));

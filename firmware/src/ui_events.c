@@ -13,7 +13,7 @@
  *          LOCK <-> AUTO (an automation event holds its value until the next one, a lock sounds on its step only)
  *   EDIT   deletes the record;  OCT- goes HOME (as on the other action pages)
  * Not while a song plays
- * (STOP TO EDIT). The 64 records are shared by the four tracks: AUTOMATION FULL when they are used */
+ * (STOP TO EDIT). The 64 records are shared by the six tracks: AUTOMATION FULL when they are used */
 static int32_t accel(uint32_t role, int32_t s, int32_t range);
 
 /* id has a row's name on track t: motion records it, and the track's sound has it (DRUM's lane levels on a DRUM
