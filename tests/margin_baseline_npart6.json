@@ -1,0 +1,89 @@
+{
+ "commit": "3fa1e6c2",
+ "modules": {
+  "core + unattributed": {
+   "cap": 47360,
+   "xip": 46764
+  },
+  "engines": {
+   "cap": 30720,
+   "xip": 30502
+  },
+  "fx + slicer": {
+   "cap": 26880,
+   "xip": 26660
+  },
+  "graph (the pages)": {
+   "cap": 120064,
+   "xip": 119112
+  },
+  "graph + sequencer": {
+   "cap": 71680,
+   "xip": 70652
+  },
+  "libc": {
+   "cap": 512,
+   "xip": 326
+  },
+  "storage + ota": {
+   "cap": 20224,
+   "xip": 20070
+  },
+  "ui (the rest)": {
+   "cap": 133376,
+   "xip": 133142
+  },
+  "usb + midi": {
+   "cap": 4352,
+   "xip": 4010
+  },
+  "voice + mod": {
+   "cap": 17664,
+   "xip": 17462
+  }
+ },
+ "windows": {
+  "LOWBUF": {
+   "floor": 1024,
+   "free": 3244,
+   "reserve": 1024,
+   "used": 29524,
+   "window": 32768
+  },
+  "NOINIT": {
+   "floor": 0,
+   "free": 3856,
+   "reserve": 0,
+   "used": 11840,
+   "window": 15696
+  },
+  "POOL": {
+   "floor": 8192,
+   "free": 12492,
+   "reserve": 8192,
+   "used": 308020,
+   "window": 320512
+  },
+  "RAM": {
+   "floor": 4096,
+   "free": 6828,
+   "reserve": null,
+   "used": 91476,
+   "window": 98304
+  },
+  "RAMTEXT": {
+   "floor": null,
+   "free": 1076,
+   "reserve": null,
+   "used": 3900,
+   "window": 4976
+  },
+  "XIP": {
+   "floor": 2304,
+   "free": 6810,
+   "reserve": 2304,
+   "used": 577496,
+   "window": 584306
+  }
+ }
+}

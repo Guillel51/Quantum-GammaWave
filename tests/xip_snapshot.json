@@ -1,7 +1,8 @@
 {
  "sections": {
   ".boot_blob": 2716,
-  ".bss": 86020,
+  ".bss": 78200,
+  ".bssmerged": 7614,
   ".c1_stacks": 7180,
   ".c1_text": 172,
   ".data": 884,
@@ -11,10 +12,10 @@
   ".pool": 308020,
   ".ram_text": 3728,
   ".ramdata": 0,
-  ".shstrtab": 126,
-  ".strtab": 40783,
-  ".symtab": 58016,
-  ".text": 574684,
+  ".shstrtab": 137,
+  ".strtab": 40821,
+  ".symtab": 58080,
+  ".text": 574380,
   "NULL": 0
  },
  "symbols": {
@@ -3360,7 +3361,7 @@
   },
   "confirm_yes": {
    "kind": "FUNC",
-   "size": 2068
+   "size": 2042
   },
   "copy_ram": {
    "kind": "FUNC",
@@ -5220,7 +5221,7 @@
   },
   "fm1__unlock": {
    "kind": "FUNC",
-   "size": 6
+   "size": 4
   },
   "fm1_adc_read": {
    "kind": "FUNC",
@@ -5332,7 +5333,7 @@
   },
   "fm1_enc_take": {
    "kind": "FUNC",
-   "size": 32
+   "size": 34
   },
   "fm1_enter_uboot": {
    "kind": "FUNC",
@@ -5376,7 +5377,7 @@
   },
   "fm1_input_edges": {
    "kind": "FUNC",
-   "size": 26
+   "size": 28
   },
   "fm1_input_init.LEDP": {
    "kind": "OBJECT",
@@ -5436,7 +5437,7 @@
   },
   "fm1_main": {
    "kind": "FUNC",
-   "size": 18272
+   "size": 18070
   },
   "fm1_main.t0": {
    "kind": "OBJECT",
@@ -6124,7 +6125,7 @@
   },
   "fx_rev_service": {
    "kind": "FUNC",
-   "size": 178
+   "size": 186
   },
   "fx_run": {
    "kind": "FUNC",
@@ -9470,10 +9471,6 @@
    "kind": "FUNC",
    "size": 4
   },
-  "ota_idle": {
-   "kind": "FUNC",
-   "size": 4
-  },
   "ota_in_area": {
    "kind": "FUNC",
    "size": 32
@@ -9486,17 +9483,17 @@
    "kind": "FUNC",
    "size": 38
   },
-  "ota_memeq": {
-   "kind": "FUNC",
-   "size": 22
-  },
   "ota_msg": {
    "kind": "OBJECT",
    "size": 40
   },
   "ota_now_ms": {
    "kind": "FUNC",
-   "size": 10
+   "size": 32
+  },
+  "ota_now_ms.last": {
+   "kind": "OBJECT",
+   "size": 4
   },
   "ota_pack7": {
    "kind": "FUNC",
@@ -9544,7 +9541,7 @@
   },
   "ota_read": {
    "kind": "FUNC",
-   "size": 220
+   "size": 256
   },
   "ota_reply_identity": {
    "kind": "FUNC",
@@ -9608,7 +9605,7 @@
   },
   "ota_wire_send": {
    "kind": "FUNC",
-   "size": 168
+   "size": 216
   },
   "ota_wr16": {
    "kind": "FUNC",
@@ -9772,7 +9769,7 @@
   },
   "panel_setup": {
    "kind": "FUNC",
-   "size": 654
+   "size": 656
   },
   "panic_req": {
    "kind": "OBJECT",
@@ -10470,6 +10467,10 @@
    "kind": "FUNC",
    "size": 104
   },
+  "proj_dx_kit": {
+   "kind": "FUNC",
+   "size": 100
+  },
   "proj_em_def": {
    "kind": "OBJECT",
    "size": 10
@@ -10518,13 +10519,17 @@
    "kind": "FUNC",
    "size": 44
   },
+  "proj_gx": {
+   "kind": "FUNC",
+   "size": 92
+  },
   "proj_hash": {
    "kind": "FUNC",
    "size": 14
   },
   "proj_import": {
    "kind": "FUNC",
-   "size": 3718
+   "size": 3540
   },
   "proj_legacy_drums.FX_DEF": {
    "kind": "OBJECT",
@@ -10545,6 +10550,10 @@
   "proj_name_get": {
    "kind": "FUNC",
    "size": 56
+  },
+  "proj_name_set": {
+   "kind": "FUNC",
+   "size": 26
   },
   "proj_new_tracks": {
    "kind": "FUNC",
@@ -10568,7 +10577,7 @@
   },
   "proj_pack": {
    "kind": "FUNC",
-   "size": 1546
+   "size": 1534
   },
   "proj_packed_size": {
    "kind": "FUNC",
@@ -10581,6 +10590,10 @@
   "proj_perc": {
    "kind": "FUNC",
    "size": 68
+  },
+  "proj_pfx_load": {
+   "kind": "FUNC",
+   "size": 66
   },
   "proj_phys": {
    "kind": "FUNC",
@@ -10644,7 +10657,7 @@
   },
   "proj_unpack": {
    "kind": "FUNC",
-   "size": 1526
+   "size": 1276
   },
   "proj_wire_gen": {
    "kind": "OBJECT",
@@ -10684,7 +10697,7 @@
   },
   "project_save_as": {
    "kind": "FUNC",
-   "size": 282
+   "size": 248
   },
   "project_used": {
    "kind": "FUNC",
@@ -12060,7 +12073,7 @@
   },
   "t5_key_scan": {
    "kind": "FUNC",
-   "size": 1576
+   "size": 1600
   },
   "t5_ms_account": {
    "kind": "FUNC",
@@ -13365,7 +13378,7 @@
  },
  "xip": {
   "accepted_below_ideal": null,
-  "free": 6734,
+  "free": 7038,
   "ideal": 4096,
   "under_ideal": 0
  }

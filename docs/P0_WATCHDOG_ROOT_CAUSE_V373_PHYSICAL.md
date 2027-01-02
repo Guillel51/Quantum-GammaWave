@@ -172,6 +172,12 @@ resuelta; queda abierto con esta corrección de simbolización exacta.
 - `firmware/src/project.c`: `project_save_as` comparte la cola de guardado flash/RAM (el escrito y el bit dirty siguen
   bajo `flash_ok`); `project_load` no reimporta dos veces el mismo slot cuando flash ya respondió; `project_recall_sound`
   no repite `proj_ok`/`proj_engines_ok` que ya exige `proj_import`; `proj_import_any` compacta sus pruebas de formato.
+- `firmware/src/project.c` (P0 2027-01-02): `proj_unpack_c` y `proj_unpack` comparten en helpers los globals nuevos
+  (`proj_gx`), el kit DRUM-X con sus límites (`proj_dx_kit`), el lane/macros (`proj_pfx_load`) y el nombre
+  (`proj_name_set`); las cuatro migraciones leen el marcador de versión una vez. Mismos bytes y mismas comprobaciones;
+  **−156 B** en `storage + ota` de 5 pistas y **−138 B** en 6 pistas.
+- `.github/workflows/target.yml`: la imagen de 6 pistas usa `tests/margin_baseline_npart6.json`, medido de su propio ELF
+  (commit `3fa1e6c2`); el baseline de 5 pistas, los caps, pisos, reservas y `--allow-growth` no se mueven.
 
 No se tocaron caps, pisos, reservas, umbrales, presupuestos, `--allow-growth`, motores, voces, presets, FX, pistas ni
 calidad de audio. No se flasheó ninguna FM-1.
@@ -187,13 +193,22 @@ HOST (clang local, `tests/host_clock.h`):
 - `tests/mc_revive_test.c` (UBSan): barred no revive; recuperación posterior ok.
 - `tests/wait_audit_test.py`: 17 esperas, 0 sin segunda salida (9 holds).
 - `tests/wdt_feed_bound_test.py`: 15 feeds, 0 fallos.
-- `tests/project_test.c` y `tests/project_test.c -DNPART=6`: formatos FUN1..FUN8, round-trip y seis pistas ok.
+- `tests/project_test.c` y `tests/project_test.c -DNPART=6` (y con `-fsanitize=undefined,bounds`): formatos
+  FUN1..FUN8/FUNC, round-trip y seis pistas ok tras unificar los lectores.
+- `tests/backup_test.c`, `tests/irq_pairs_test.py` (16 sitios, 7 nombrados), `tests/wait_audit_test.py`,
+  `tests/wdt_feed_bound_test.py`: ok tras el cambio de `project.c`.
 - `tests/memory_layout_test.py`: ok.
 - Gates Python: `time_wrap_test.py`, `irq_masked_spin_test.py`, `mc_wait_bound_test.py`, `blocking_waits_test.py`,
   `irq_priority_test.py`, `irq_pairs_test.py` verdes antes de este commit.
 
-AC791N / CI: los resultados de `target build` de 5 y 6 pistas de este commit se registran en la entrega y en el
-`CHANGELOG`; un build no es una prueba de la unidad física.
+AC791N / CI (clase build, no unidad física):
+
+- `target build` de 5 pistas del commit `3fa1e6c2` (run `53225061922`): `success`; `WASM builds and matches the native
+  render` y `FELUCCA_FLASH=0` también verdes.
+- `target build` de 6 pistas del mismo commit (dispatch run `53225071175`): `success`; compila, enlaza y pasa
+  `resource_map`, `budget.py --gate`, `margin_gate` con `tests/margin_baseline_npart6.json` y `ram_holes`.
+- `host tests`, `release package`, `coherence` y `emulator`: `release package`, `coherence` y `emulator` verdes en
+  `3fa1e6c2`; `host tests` se comprueba en el commit de release `v3.7.7`.
 
 ## 9. Recursos antes / después
 
@@ -203,7 +218,26 @@ Medido en ELF AC791N exacto; se actualiza con los números del build de este com
   NOINIT 11 840; RAMTEXT 3 904; reach 8 320.
 - v3.7.6 previo al P0 (`0b178d2d`): 5 pistas con XIP libre 6 734 pero `ram_holes` 407 B (baseline 315, +92); 6 pistas
   con XIP libre 6 522, `storage + ota` -54 B y `ram_holes` 479 B (+164). No se publicó release de ese estado.
-- Este commit: ver `CHANGELOG.md` v3.7.7 y `tools/budget.py --gate` / `ram_holes.py` de los runs de CI.
+Medido en el ELF AC791N de `3fa1e6c2` (run `53225061922` target build 5 pistas; run `53225071175` dispatch 6 pistas);
+clase build, no lectura de la FM-1:
+
+| ventana / módulo | 5 pistas | 6 pistas | piso / cap |
+|---|---|---|---|
+| imagen XIP | 577 268 B, libre 7 038 | 577 496 B, libre 6 810 | piso 2 304; ideal 4 096 |
+| `.data+.bss` (RAM) | 86 712 B, libre 11 592 | 91 476 B, libre 6 828 | piso 4 096 |
+| LOWBUF | 26 332 B, libre 6 436 | 29 524 B, libre 3 244 | piso 1 024 |
+| POOL | usado 308 020, libre 12 492 | usado 308 020, libre 12 492 | piso 8 192 |
+| NOINIT | 11 840 B, libre 3 856 | 11 840 B, libre 3 856 | piso 0 |
+| RAMTEXT | 3 900 B de 4 976, libre 1 076 | 3 900 B de 4 976, libre 1 076 | reach 11 448 (> 8 192) |
+| `storage + ota` | 19 852 / 20 224 (+372) | 20 070 / 20 224 (+154) | baseline 19 952; 5 pistas −100 |
+| `usb + midi` | 4 012 / 4 352 (+340) | 4 010 / 4 352 (+342) | baseline 4 160 |
+| `ram_holes` | 199 B | 211 B | baseline 315 |
+
+Las demás ventanas y módulos quedan dentro de su baseline con los `--allow-growth` vigentes (5 pistas: 0 fallos;
+6 pistas: 0 fallos contra `tests/margin_baseline_npart6.json`, 0 ventanas justas, 0 trasvases). La imagen de 6 pistas
+no existía como build válido antes de este P0: hoy compila, enlaza y deja 6 810 B libres de XIP, 6 828 B de RAM y
+3 244 B de LOWBUF sobre sus pisos. El `storage + ota` de 6 pistas queda con 154 B bajo su cap; es el siguiente
+candidato de recorte si se pide más margen. `CHANGELOG.md` v3.7.7 registra el release.
 
 ## 10. Pendiente que requiere la FM-1 física (NO MEDIDO)
 
