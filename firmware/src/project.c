@@ -771,6 +771,12 @@ static uint32_t proj_name_get(char *d, const uint8_t *s)   /* its length */
     d[i] = 0;
     return i;
 }
+/* a stored name into a destination: only its bytes, the caller's zero padding is the rest */
+static void proj_name_set(char *d, const uint8_t *s)
+{
+    char n[PROJ_NAME_LEN + 1u];
+    memcpy(d, n, proj_name_get(n, s));
+}
 
 /* A stable serialized schema: first header retains FUN6's fields; at byte66
  * np, format flags, then four byte-param tracks and nine-byte steps; FUN8: the patches at PROJ_FM6_OFF (FUNB:
@@ -1009,10 +1015,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     b[PROJC_DX_OFF + sizeof q->dx + 2u] = 4u;           /* (FUNB's marker 4: the values as today's) */
     memcpy(b + PROJC_DX_OFF + sizeof q->dx + 3u, q->dx_mot, sizeof q->dx_mot);
     b[PROJC_DX_OFF + sizeof q->dx + 7u] = q->dx_tone;   /* (0.6.36) TONE: 0 before it (off) */
-    {   /* the name (0-padded; stops at the first 0) */
-        char n[PROJ_NAME_LEN + 1u];
-        memcpy(b + PROJ_NAME_OFF, n, proj_name_get(n, (const uint8_t *)q->name));
-    }
+    proj_name_set((char *)b + PROJ_NAME_OFF, (const uint8_t *)q->name);   /* the name (0-padded; stops at the first 0) */
     sum = proj_hash(b, PROJ_STORE_SIZE - 4u); memcpy(b + PROJ_STORE_SIZE - 4u, &sum, 4);
     return 1;
 }
@@ -1088,10 +1091,7 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
     memcpy(b + PROJ_DX_OFF + sizeof q->dx + 3u, q->dx_mot, sizeof q->dx_mot);   /* (0.5.1) X-MOD: 0 before it (off) */
     b[PROJ_DX_OFF + sizeof q->dx + 7u] = q->dx_tone;
     memcpy(b + PROJ_FM6_OFF, q->fm6, PROJ_LT * FM6_PACKED);
-    {   /* the name (0-padded; stops at the first 0) */
-        char n[PROJ_NAME_LEN + 1u];
-        memcpy(b + PROJ_NAME_OFF, n, proj_name_get(n, (const uint8_t *)q->name));
-    }
+    proj_name_set((char *)b + PROJ_NAME_OFF, (const uint8_t *)q->name);   /* the name (0-padded; stops at the first 0) */
     sum = proj_hash(b, PROJ_STORE_SIZE - 4u); memcpy(b + PROJ_STORE_SIZE - 4u, &sum, 4);
     return 1;
 }
@@ -1107,6 +1107,43 @@ _Static_assert(sizeof(proj_trk_t) <= sizeof main_scratch, "main_scratch holds th
 static proj_trk_t proj_drop_trk __attribute__((section(".pool")));
 #endif
 static uint8_t proj_drop_fm6[FM6_PACKED];
+/* (P0 2027-01-02) THE READERS SHARE THEIR BLOCKS INSTEAD OF COPYING THEM. proj_unpack_c (FUNC) and proj_unpack
+ * (FUNB..FUN7) parsed the same new-globals block, the same DRUM-X kit (its mute, X-MOD and TONE clamped to their
+ * bytes), the same punch-in lane and macros, and the same stored name; the four migrations read the version
+ * marker from the same byte each time. Each block is one helper now, with the same checks and the same bytes.
+ * Measured on the AC791N ELF of v3.7.7: storage + ota drops for 5 and 6 parts (see docs/P0_WATCHDOG_ROOT_CAUSE_V373_PHYSICAL.md).
+ * No format, value, threshold or cap changes. */
+/* the new globals after G_NSTORE (marker 1: five, 2: nine, 3: ten), else their defaults; gx NULL for none */
+static void proj_gx(project_t *q, const uint8_t *gx)
+{
+    uint32_t i, gm = gx ? *gx : 0u;
+    for (i = G_NSTORE; i < G_COUNT; i++)
+        q->g[i] = gm && gm <= 3u && i < G_NSTORE + (gm == 1u ? 5u : gm == 2u ? 9u : 10u)
+                      ? (int16_t)clamp((int32_t)gx[1u + i - G_NSTORE] - 64, GP[i].min, GP[i].max) : GP[i].def;
+}
+/* the DRUM-X kit at p: the kit and its mute, X-MOD and TONE, back inside their bytes; 0 = not a kit */
+static int proj_dx_kit(project_t *q, const uint8_t *p)
+{
+    memcpy(q->dx, p, sizeof q->dx);
+    if (!dx_kit_ok(q->dx)) return 0;
+    q->dx_mute = (uint16_t)((p[sizeof q->dx] & DXG_ALL) | p[sizeof q->dx + 1u] << 8);
+    memcpy(q->dx_mot, p + sizeof q->dx + 3u, sizeof q->dx_mot);
+    q->dx_tone = p[sizeof q->dx + 7u];
+    q->dx_mot[XM_RATE] = q->dx_mot[XM_RATE] > 8u ? 0u : q->dx_mot[XM_RATE];
+    q->dx_mot[XM_DPTH] &= 127u;
+    q->dx_mot[XM_SHPE] = q->dx_mot[XM_SHPE] > 4u ? 0u : q->dx_mot[XM_SHPE];
+    q->dx_mot[XM_RAND] &= 127u;
+    return 1;
+}
+/* the punch-in lane, its tracks and the macros at lo */
+static void proj_pfx_load(project_t *q, const uint8_t *lo)
+{
+    uint32_t i;
+    memcpy(q->pfx_lane, lo, sizeof q->pfx_lane);
+    q->pfx_ltgt = lo[sizeof q->pfx_lane] > 2u ? 0u : lo[sizeof q->pfx_lane];
+    for (i = 0; i < 4u; i++)
+        q->macro[i] = lo[sizeof q->pfx_lane + 1u + i] & 127u;
+}
 static int proj_unpack_c(project_t *q, const uint8_t *b)
 {
     uint32_t pos = 68u, t, i, size, sum, np = b[66], nt = b[67], room = PROJC_PFX_OFF,
@@ -1117,11 +1154,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, G_NSTORE * 2u); q->sel = b[62];
-    for (i = G_NSTORE; i < G_COUNT; i++) {
-        uint32_t gm = b[PROJC_GX_OFF];
-        q->g[i] = gm && gm <= 3u && i < G_NSTORE + (gm == 1u ? 5u : gm == 2u ? 9u : 10u)
-                      ? (int16_t)clamp((int32_t)b[PROJC_GX_OFF + 1u + i - G_NSTORE] - 64, GP[i].min, GP[i].max) : GP[i].def;
-    }
+    proj_gx(q, b + PROJC_GX_OFF);
     q->parts = b[63]; q->phys = b[64];
     q->g[G_GLEN] = (int16_t)b[65];                      /* (FASE 6/8: 0 in older projects; restore clamps) */
     for (t = 0; t < nt; t++) {
@@ -1283,23 +1316,9 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     proj_new_tracks(q, keep);                           /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = keep; t < NTRK; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
-    memcpy(q->pfx_lane, b + PROJC_PFX_OFF, sizeof q->pfx_lane);
-    q->pfx_ltgt = b[PROJC_PFX_OFF + sizeof q->pfx_lane] > 2u ? 0u : b[PROJC_PFX_OFF + sizeof q->pfx_lane];
-    for (i = 0; i < 4u; i++)
-        q->macro[i] = b[PROJC_PFX_OFF + sizeof q->pfx_lane + 1u + i] & 127u;
-    memcpy(q->dx, b + PROJC_DX_OFF, sizeof q->dx);
-    if (!dx_kit_ok(q->dx)) return 0;
-    q->dx_mute = (uint16_t)((b[PROJC_DX_OFF + sizeof q->dx] & DXG_ALL) | b[PROJC_DX_OFF + sizeof q->dx + 1u] << 8);
-    memcpy(q->dx_mot, b + PROJC_DX_OFF + sizeof q->dx + 3u, sizeof q->dx_mot);
-    q->dx_tone = b[PROJC_DX_OFF + sizeof q->dx + 7u];
-    q->dx_mot[XM_RATE] = q->dx_mot[XM_RATE] > 8u ? 0u : q->dx_mot[XM_RATE];
-    q->dx_mot[XM_DPTH] &= 127u;
-    q->dx_mot[XM_SHPE] = q->dx_mot[XM_SHPE] > 4u ? 0u : q->dx_mot[XM_SHPE];
-    q->dx_mot[XM_RAND] &= 127u;
-    {
-        char n[PROJ_NAME_LEN + 1u];
-        memcpy(q->name, n, proj_name_get(n, b + PROJ_NAME_OFF));
-    }
+    proj_pfx_load(q, b + PROJC_PFX_OFF);
+    if (!proj_dx_kit(q, b + PROJC_DX_OFF)) return 0;
+    proj_name_set(q->name, b + PROJ_NAME_OFF);
     q->parts = NPART;
     q->sum = proj_sum(q);
     return 1;
@@ -1336,11 +1355,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, G_NSTORE * 2u); q->sel = b[62];
-    for (i = G_NSTORE; i < G_COUNT; i++) {              /* the new globals: FUNB's (marker 1: the first five, 2: nine, 3: ten), */
-        uint32_t gm = vb ? b[end - 48u + 37u] : 0u;     /* else their defaults */
-        q->g[i] = gm && gm <= 3u && i < G_NSTORE + (gm == 1u ? 5u : gm == 2u ? 9u : 10u)
-                      ? (int16_t)clamp((int32_t)b[end - 48u + 38u + i - G_NSTORE] - 64, GP[i].min, GP[i].max) : GP[i].def;
-    }
+    proj_gx(q, vb ? b + end - 48u + 37u : 0);            /* the new globals: FUNB's, else their defaults */
     q->parts = b[63]; q->phys = b[64];
     if (v7 && (q->g[G_RTYPE] < 0 || q->g[G_RTYPE] > 1))   /* a FUN7 may still hold the old drum channel there */
         proj_rtype_room(q->g);
@@ -1377,40 +1392,28 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     memset(q->pfx_lane, 0, sizeof q->pfx_lane);
     q->pfx_ltgt = 0;
     memset(q->macro, 0, sizeof q->macro);
-    if (va) {                                           /* the punch-in lane (JIANT's; a FUN9's spare is zeros) */
-        uint32_t lo = end - 48u;
-        memcpy(q->pfx_lane, b + lo, sizeof q->pfx_lane);
-        q->pfx_ltgt = b[lo + sizeof q->pfx_lane] > 2u ? 0u : b[lo + sizeof q->pfx_lane];
-        for (i = 0; i < 4u; i++)                        /* the macros (0 before them) */
-            q->macro[i] = b[lo + sizeof q->pfx_lane + 1u + i] & 127u;
-    }
+    if (va)                                             /* the punch-in lane (JIANT's; a FUN9's spare is zeros) */
+        proj_pfx_load(q, b + end - 48u);
     if (va) {                                           /* the DRUM-X kit (a broken one: not a project) */
-        memcpy(q->dx, b + end, sizeof q->dx);
-        if (!dx_kit_ok(q->dx)) return 0;
-        q->dx_mute = (uint16_t)((b[end + sizeof q->dx] & DXG_ALL) | b[end + sizeof q->dx + 1u] << 8);
-        memcpy(q->dx_mot, b + end + sizeof q->dx + 3u, sizeof q->dx_mot);
-        q->dx_tone = b[end + sizeof q->dx + 7u];
-        q->dx_mot[XM_RATE] = q->dx_mot[XM_RATE] > 8u ? 0u : q->dx_mot[XM_RATE];   /* (out of range: off) */
-        q->dx_mot[XM_DPTH] &= 127u;
-        q->dx_mot[XM_SHPE] = q->dx_mot[XM_SHPE] > 4u ? 0u : q->dx_mot[XM_SHPE];
-        q->dx_mot[XM_RAND] &= 127u;
+        if (!proj_dx_kit(q, b + end)) return 0;
     }
-    if (!va || b[end + sizeof q->dx + 2u] < 1u || b[end + sizeof q->dx + 2u] > 4u)   /* written before SHIFT: */
-        for (t = 0; t < PROJ_LT; t++)                      /* its chord keys are no offset */
-            q->t[t].p[P_SOFS] = q->t[t].p[P_POFS] = 0;
-    if (!va || b[end + sizeof q->dx + 2u] < 2u || b[end + sizeof q->dx + 2u] > 4u)   /* (JIANT) before FM: DRUM's E5 */
-        for (t = 0; t < PROJ_LT; t++)                      /* was ACC: FM off */
-            if (q->t[t].engine == ENGI_DRUM)
-                q->t[t].p[P_E5] = 0;
-    if (!va || b[end + sizeof q->dx + 2u] < 3u || b[end + sizeof q->dx + 2u] > 4u)   /* (JIANT 0.4) LOFI's, ANALOG's E
-                                                         * values as today's */
-        for (t = 0; t < PROJ_LT; t++)
-            sound_v04(q->t[t].engine, &q->t[t].p[P_E0]);
-    if (!va || b[end + sizeof q->dx + 2u] < 4u || b[end + sizeof q->dx + 2u] > 4u)   /* (0.5.4) a LOFI BYTE / FLOAT: E4 was
-                                                         * the old CUT (MOTN as written: 64), E5 its RES (GRIT, DCY: 0) */
-        for (t = 0; t < PROJ_LT; t++)
-            if (q->t[t].engine == 3u && q->t[t].p[P_E1] >= 5)
-                q->t[t].p[P_E4] = 64, q->t[t].p[P_E5] = 0;
+    {   /* (0.4 .. 0.5.4) the version marker after the kit: each migration reads the blocks older than it */
+        uint32_t ver = va ? b[end + sizeof q->dx + 2u] : 0u;
+        if (ver < 1u || ver > 4u)                           /* written before SHIFT: its chord keys are no offset */
+            for (t = 0; t < PROJ_LT; t++)
+                q->t[t].p[P_SOFS] = q->t[t].p[P_POFS] = 0;
+        if (ver < 2u || ver > 4u)                           /* (JIANT) before FM: DRUM's E5 was ACC: FM off */
+            for (t = 0; t < PROJ_LT; t++)
+                if (q->t[t].engine == ENGI_DRUM)
+                    q->t[t].p[P_E5] = 0;
+        if (ver < 3u || ver > 4u)                           /* (JIANT 0.4) LOFI's, ANALOG's E values as today's */
+            for (t = 0; t < PROJ_LT; t++)
+                sound_v04(q->t[t].engine, &q->t[t].p[P_E0]);
+        if (ver < 4u || ver > 4u)                           /* (0.5.4) LOFI BYTE / FLOAT: E4 the old CUT (64), E5 0 */
+            for (t = 0; t < PROJ_LT; t++)
+                if (q->t[t].engine == 3u && q->t[t].p[P_E1] >= 5)
+                    q->t[t].p[P_E4] = 64, q->t[t].p[P_E5] = 0;
+    }
     if (!va) {
         memcpy(q->dx, DX_KIT_DEF, sizeof q->dx);
         q->dx_mute = 0;
@@ -1422,10 +1425,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     memset(q->dx_mdl, 0, sizeof q->dx_mdl);            /* (1.0-GW) */
     memset(q->fugue, 0, sizeof q->fugue);              /* (0.6.52) */
     proj_new_tracks(q, PROJ_LT);                       /* (JIANT 0.6: tracks 5, 6 their power-on sounds) */
-    {
-        char n[PROJ_NAME_LEN + 1u];
-        memcpy(q->name, n, proj_name_get(n, b + name_off));
-    }
+    proj_name_set(q->name, b + name_off);
     q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
     return 1;
 }
