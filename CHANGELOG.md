@@ -1,3 +1,11 @@
+## v3.7.9 — recursos: más margen de XIP que v3.7.7 (7 390 B libres) y de RAM (6 956 B)
+
+Recursos: más margen de XIP que v3.7.7 (7 390 B libres) y de RAM (6 956 B)
+
+- `BASS_N_BLOB` (1 392 B) se empaqueta como cuarto blob del arena LZ4 compartido (663 B); se expande al generar el bajo, sin RAM permanente. `BASS_F_BLOB` (438 B) pasa a 165 B con decodificador de tres bits. Sin cambio de sonido, texto ni formato.
+- Imagen AC791N de seis pistas: 576 916 B (XIP libre 7 390 B; v3.7.8 6 442, v3.7.7 6 810). RAM `.data+.bss` 91 348 B (6 956 libres; +128 sobre v3.7.7). LOWBUF 29 524, POOL 308 020, NOINIT 11 840, RAMTEXT 3 900; margin gate 0 fallos. Reach 10 864 B (piso 8 192).
+- Evidencia: target build run 53271963031 y host tests del release. Nada físico medido.
+
 ## v3.7.8 — v3.7.8: seis pistas publicadas, TRACKS 4/5/6, mixer y bus de seis; doce voces y tests de estabilidad
 
 v3.7.8: seis pistas publicadas, TRACKS 4/5/6, mixer y bus de seis; doce voces y tests de estabilidad

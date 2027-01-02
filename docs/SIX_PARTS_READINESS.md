@@ -272,3 +272,15 @@ hexadecimal que imprime GNU readelf.
 Gestos nuevos: ACC+KNOB 1 en SEQ > STEP (primera página) ajusta `P_SLEN` con `seq_len_turn` y
 `GLOB > LENGTH` lo replica en todas las pistas cuando está enlazado; ACC+PRESETS salta al motor
 siguiente/anterior desde el HUD temporal y desde Save/PRESETS (`eng_step` + `select_engine`).
+
+### 10.2 Medición v3.7.9 (commit `f7f4e8f8`, `target build` 53271963031)
+
+XIP recuperado sin tocar topes ni pisos: `BASS_N_BLOB` (1 392 B) pasa al arena LZ4 compartido como
+cuarto blob (663 B; se expande al generar el bajo y no ocupa RAM permanente) y `BASS_F_BLOB`
+(438 B) se empaqueta a tres bits en 165 B con el mismo offset de carácter. Imagen AC791N de seis:
+**576 916 B**, XIP libre **7 390 B** (v3.7.8 6 442; v3.7.7 6 810 → **+580 B** sobre v3.7.7).
+`.text` 574 028 B (código 469 248 + constantes 104 780); reach 10 864 B (piso 8 192).
+RAM `.data+.bss` 91 348 B (6 956 libres, +128 sobre v3.7.7), LOWBUF 29 524 (3 244), POOL 308 020
+(12 492), NOINIT 11 840 (3 856), RAMTEXT 3 900 (1 076); `margin gate`: 0 fallos, 0 trasvases.
+`tests/xip_snapshot.json` rehecho del ELF de `f7f4e8f8`; `xip_gate` verde; la compilación WASM
+coincidió con el render nativo.

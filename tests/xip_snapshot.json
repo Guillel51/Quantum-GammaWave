@@ -13,9 +13,9 @@
   ".ram_text": 3728,
   ".ramdata": 0,
   ".shstrtab": 137,
-  ".strtab": 40809,
+  ".strtab": 40811,
   ".symtab": 58080,
-  ".text": 574976,
+  ".text": 574028,
   "NULL": 0
  },
  "symbols": {
@@ -659,13 +659,9 @@
    "kind": "OBJECT",
    "size": 384
   },
-  "BASS_F_BLOB": {
+  "BASS_F_PACK": {
    "kind": "OBJECT",
-   "size": 438
-  },
-  "BASS_N_BLOB": {
-   "kind": "OBJECT",
-   "size": 1392
+   "size": 165
   },
   "BYTE_T0": {
    "kind": "OBJECT",
@@ -1445,15 +1441,15 @@
   },
   "LZ4_ARENA_CLEN": {
    "kind": "OBJECT",
-   "size": 6
+   "size": 8
   },
   "LZ4_ARENA_OFF": {
    "kind": "OBJECT",
-   "size": 6
+   "size": 8
   },
   "LZ4_TAB_BLOB": {
    "kind": "OBJECT",
-   "size": 29479
+   "size": 30142
   },
   "MAC1_DESC": {
    "kind": "OBJECT",
@@ -2818,6 +2814,10 @@
   "bar_x": {
    "kind": "FUNC",
    "size": 18
+  },
+  "bass_f_char.T": {
+   "kind": "OBJECT",
+   "size": 5
   },
   "batt_level": {
    "kind": "FUNC",
@@ -6325,7 +6325,7 @@
   },
   "gen_bass": {
    "kind": "FUNC",
-   "size": 1910
+   "size": 1968
   },
   "gen_code_back": {
    "kind": "FUNC",
@@ -13378,8 +13378,8 @@
  },
  "xip": {
   "accepted_below_ideal": null,
-  "free": null,
+  "free": 7390,
   "ideal": 4096,
-  "under_ideal": null
+  "under_ideal": 0
  }
 }
