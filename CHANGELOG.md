@@ -1,3 +1,7 @@
+## v3.7.8 — v3.7.8: seis pistas publicadas, TRACKS 4/5/6, mixer y bus de seis; doce voces y tests de estabilidad
+
+v3.7.8: seis pistas publicadas, TRACKS 4/5/6, mixer y bus de seis; doce voces y tests de estabilidad
+
 ## v3.7.7 — P0: cierra esperas sin reloj y libera recursos para 5 y 6 pistas
 
 P0: cierra esperas sin reloj y libera recursos para 5 y 6 pistas
