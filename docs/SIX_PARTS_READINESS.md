@@ -257,3 +257,18 @@ Pendientes cerrados en este cambio:
   `multitrack_out`, `mc_six`, `soak` de 13 minutos con seis pistas y 0 over/NaN, `ui_test` completo).
   Clase: HOST x86-64. El soak y la CPU en la FM-1 física siguen **NO MEDIDOS** (no hay unidad en este
   host y no se flashea).
+
+### 10.1 Medición v3.7.8 (commit `83de2c8f`, `target build` 53256362023)
+
+ELF AC791N de seis partes: XIP 577 864 B de 584 306 (6 442 libres; v3.7.7 dejó 6 810, la sexta
+pista y sus gestos cuestan 368 B), RAM `.data+.bss` 91 348 B de 98 304 (6 956 libres; +128 B
+respecto de 6 828), LOWBUF 29 524 (3 244 libres), POOL 308 020 (12 492 libres), NOINIT 11 840
+(3 856 libres), RAMTEXT 3 900 (1 076 libres). `margin gate`: 0 fallos, 0 ventanas justas, 0 trasvases.
+`tests/xip_snapshot.json` se rehízo en el runner con el `.text` de 574 976 B; `tests/golden.txt`
+rebasó 33 renders por la sexta pista; la referencia de `audio_quality` pasa a la mezcla real de
+seis; `memory_layout_test` fija `qg_scratch` en 9 680 B y `tools/xip_audit.py` acepta el tamaño
+hexadecimal que imprime GNU readelf.
+
+Gestos nuevos: ACC+KNOB 1 en SEQ > STEP (primera página) ajusta `P_SLEN` con `seq_len_turn` y
+`GLOB > LENGTH` lo replica en todas las pistas cuando está enlazado; ACC+PRESETS salta al motor
+siguiente/anterior desde el HUD temporal y desde Save/PRESETS (`eng_step` + `select_engine`).
